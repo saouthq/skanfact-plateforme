@@ -33075,6 +33075,11 @@ prouver 'l exemple du Cabinet dont l exercice d avant n a pas de bulletins' web/
   "        await paieDuMois(Y1, m, true);" "        void paieDuMois;" \
   'un clic charge un dossier d'"'"'exemple complet'
 
+# 1.390.27 — CAB-20 : une adresse mal écrite à l invitation ne disait pas ce qui clochait.
+prouver 'l invitation qui ne dit pas ce qui cloche dans l adresse' modules/socle/ecrans/cabinet/app-2.js \
+  "          : \`« \${email} » n'est pas une adresse e-mail : il y manque le « @ », par exemple « nom@cabinet.tn ».\`);" "          : 'Écris son adresse e-mail.');" \
+  'inviter par l'"'"'adresse, rejoindre par le lien'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

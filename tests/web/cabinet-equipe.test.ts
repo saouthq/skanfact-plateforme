@@ -85,6 +85,15 @@ describe('l\'équipe du cabinet, à la souris', () => {
     expect(await p.locator(`[data-rowmenu="EQ:${moi}"]`).count()).toBe(0);
     const adresse = `amine-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
     await ouvrir('#eq-add', '#eq-email');
+    // (1.390.27, issue 6 CAB-20) Une adresse mal écrite dit ce qui cloche, et pas seulement « écris son adresse ».
+    const refusDe = async (texte: string) => {
+      await fenetre.locator('#eq-email').fill(texte);
+      await fenetre.locator('#eq-ok').click();
+      await expect.poll(() => p.locator('#toast .toast-txt').innerText().then((t) => t.replace(/\s+/g, ' '))).toContain(texte);
+      return (await p.locator('#toast .toast-txt').innerText()).replace(/\s+/g, ' ');
+    };
+    expect(await refusDe('pas-une-adresse')).toContain('il y manque le « @ »');
+    expect(await refusDe('amine@cabinet')).toContain('il manque la fin');
     await fenetre.locator('#eq-email').fill(adresse);
     await fenetre.locator('#eq-role').selectOption('validation');
     await fenetre.locator('#eq-ok').click();

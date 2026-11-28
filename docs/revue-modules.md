@@ -8470,3 +8470,15 @@ la déclaration d'employeur ou la CNSS de l'an dernier n'y trouvait rien.
   banque comme dans l'exercice en cours — y compris la CNSS du dernier trimestre, payée en janvier.
 
 Essai : `tests/web/cabinet-exemple-1370.test.ts`.
+
+## 1.390.27 — Une adresse mal écrite à l'invitation dit ce qui cloche (issue 6, CAB-20)
+
+Pas corrigé à la contre-vérification : inviter « pas-une-adresse » rougissait le champ et répétait « Écris son adresse
+e-mail : c'est avec elle qu'il rejoindra le cabinet. » — la même phrase que pour un champ vide, qui laissait chercher ce
+qu'on avait oublié.
+
+- Un champ vide garde sa phrase (au neutre : « la personne », pas « il »).
+- Une adresse sans « @ » le dit, avec un exemple ; une adresse sans sa fin (« amine@cabinet ») aussi. La phrase reprend
+  ce qui a été tapé.
+
+Essai : `tests/web/cabinet-equipe.test.ts`.

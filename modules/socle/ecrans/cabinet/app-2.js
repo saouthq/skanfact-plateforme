@@ -7615,7 +7615,12 @@
           return;
         }
         const email = $('#eq-email', couche).value.trim();
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refus($('#eq-email', couche), 'Écris son adresse e-mail : c\'est avec elle qu\'il rejoindra le cabinet.');
+        // (1.390.27, issue 6 CAB-20) Une adresse mal écrite dit ce qui cloche : la même phrase pour un champ vide et
+        // pour « pas-une-adresse » laissait chercher ce qu'on avait oublié.
+        if (!email) return refus($('#eq-email', couche), 'Écris son adresse e-mail : c\'est avec elle que la personne rejoindra le cabinet.');
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return refus($('#eq-email', couche), /@/.test(email)
+          ? `« ${email} » n'est pas une adresse complète : il manque la fin, par exemple « @gmail.com ».`
+          : `« ${email} » n'est pas une adresse e-mail : il y manque le « @ », par exemple « nom@cabinet.tn ».`);
         try {
           const inv = await api.inviterCollaborateur({ email, role: r.value });
           equipe = await api.collaborateurs();
