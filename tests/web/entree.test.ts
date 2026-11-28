@@ -411,6 +411,8 @@ describe('l\'entrée refaite, à la souris', () => {
     // 2,6 secondes d'une confirmation), sinon il s'efface avant la fin de sa phrase.
     await bouton(p, 'ecran.code_pose.bouton').click();
     await expect.poll(() => p.locator('#toast.show').innerText().catch(() => '')).toBe(phrase('ecran.code_pose.garde_avant'));
+    // (1.390.36, issue 4 ENTREE-18) Le message passager parle dans la police de l'entrée, pas dans celle du système.
+    expect(await p.locator('#toast').evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"?Instrument Sans Variable/);
     await p.waitForTimeout(3_500);
     expect(await p.locator('#toast.show').innerText().catch(() => '')).toBe(phrase('ecran.code_pose.garde_avant'));
     // La case cochée, un code faux n'active rien : le refus le dit, sur son champ, et le compte n'a toujours pas de code.

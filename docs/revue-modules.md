@@ -8580,3 +8580,12 @@ est à 888 px sur les trois écrans. La place du bouton suit toujours la largeur
 quand l'aperçu de la facture est à côté).
 
 Essai : `tests/web/assistant.test.ts`.
+
+## 1.390.36 — Le message passager et la bulle « i » de l'entrée parlent dans sa police (issue 4, ENTREE-18)
+
+Pas corrigé à la contre-vérification : sur les écrans d'entrée (connexion, inscription, code), le message passager en haut
+de l'écran et la bulle « i » s'affichaient dans la police du système, au milieu d'écrans en Instrument Sans. Ils vivent
+hors du cadre de l'entrée, qui ne leur passait pas sa police ; ils la prennent maintenant. La place de la bulle à côté de
+son champ et la taille des « i » ne changent pas ici.
+
+Essai : `tests/web/entree.test.ts`.

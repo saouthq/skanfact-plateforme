@@ -33135,6 +33135,11 @@ prouver 'le continuer de l assistant sous le pli' web/public/plateforme/assistan
   '  position: sticky; bottom: 0; z-index: 2;' '  z-index: 2;' \
   'la porte, puis l'"'"'assistant'
 
+# 1.390.36 — ENTREE-18 : le message passager de l'entrée en police système.
+prouver 'le message de l entree en police systeme' web/src/entree.css \
+  '#toast, #info-pop { font-family: '"'"'Instrument Sans Variable'"'"', '"'"'Segoe UI'"'"', system-ui, sans-serif; }' '#info-pop { font-family: '"'"'Instrument Sans Variable'"'"', '"'"'Segoe UI'"'"', system-ui, sans-serif; }' \
+  'la sécurité du comptable d'"'"'un cabinet'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
