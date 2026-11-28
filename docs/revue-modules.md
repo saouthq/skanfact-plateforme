@@ -8362,3 +8362,14 @@ ligne à l'autre. La fenêtre de l'écriture, elle, renvoie au bouton « Actions
   n'est pas proposé deux fois.
 
 Essai : `tests/web/livres-1378-3.test.ts` (le miroir d'une contre-passation, dans un dossier tenu au cabinet).
+
+## 1.390.18 — Échap ferme la bulle « i » du Cabinet (issue 9, CABDECLARER-29)
+
+Pas corrigé à la contre-vérification : la bulle « i » de l'État de la déclaration s'ouvrait sur les étapes, Échap ne la
+fermait pas, et « Préparée » et « Écriture du mois passée » restaient recouverts tant qu'on ne trouvait pas la croix.
+L'app entreprise fermait sa bulle à Échap depuis longtemps ; le Cabinet, jamais (le jumeau manquant).
+
+- **Échap ferme la bulle**, et elle seule : une fenêtre ouverte dessous ne se ferme pas du même coup.
+- Le curseur **revient sur le « i »** qui l'a ouverte.
+
+Essai : `tests/web/livres-1378-3.test.ts`.

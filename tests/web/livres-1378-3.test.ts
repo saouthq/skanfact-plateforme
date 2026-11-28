@@ -262,6 +262,13 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     const boutons = (await p.locator('tr[data-ecr] .row-actions button').allInnerTexts()).map(net);
     expect(boutons.length).toBeGreaterThanOrEqual(2);
     expect(new Set(boutons)).toEqual(new Set(['Actions']));
+    // (1.390.18, issue 9 CABDECLARER-29) Échap ferme la bulle « i » ; le curseur revient sur le « i » qui l'a ouverte.
+    const i = p.locator('#view .i[data-info]:visible').first();
+    await i.click();
+    await p.locator('#info-pop').waitFor({ timeout: 5_000 });
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('#info-pop').count()).toBe(0);
+    expect(await i.evaluate((b) => b === document.activeElement)).toBe(true);
     // Le menu du miroir (avril) : l'écriture entière d'abord, et elle s'ouvre.
     await p.locator('tr[data-ecr]').filter({ hasText: '02/04/2026' }).first().locator('.row-actions button').click();
     const items = (await p.getByRole('menuitem').allInnerTexts()).map((x) => net(x.split('\n')[0] ?? ''));

@@ -33022,6 +33022,11 @@ prouver 'une écriture à un seul geste qui n'\''a pas « Actions »' modules/so
   "    const a = voirLignes ? [] : [{ icon: 'loupe'" "    const a = true ? [] : [{ icon: 'loupe'" \
   '(1.390.17) chaque ligne du journal porte'
 
+# 1.390.18 — CABDECLARER-29 : Échap ne fermait pas la bulle « i » du Cabinet.
+prouver 'la bulle « i » du Cabinet qu'\''Échap ne ferme pas' modules/socle/ecrans/cabinet/app-1.js \
+  "    const btn = \$\$('.i[data-info]').find(b => b.dataset.info === pop._key);" "    return;" \
+  '(1.390.17) chaque ligne du journal porte'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

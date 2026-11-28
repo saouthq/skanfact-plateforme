@@ -444,6 +444,18 @@
     if (!e.target.closest('#info-pop')) closeInfoPop();
   }, true);
   window.addEventListener('resize', closeInfoPop);
+  // (1.390.18, issue 9 CABDECLARER-29) Échap ferme la bulle, comme dans l'app entreprise (le jumeau manquant) : seule la
+  // croix la fermait, et elle recouvrait l'état de la déclaration. En capture, et elle seule : une fenêtre ouverte dessous
+  // ne se ferme pas avec elle. Le curseur revient sur le « i » qui l'a ouverte.
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const pop = $('#info-pop');
+    if (!pop) return;
+    e.preventDefault(); e.stopPropagation();
+    const btn = $$('.i[data-info]').find(b => b.dataset.info === pop._key);
+    closeInfoPop();
+    if (btn) btn.focus();
+  }, true);
 
   // Une fenêtre = une couche. Jamais `innerHTML` sur le conteneur : cela détruirait la fenêtre du
   // dessous et la saisie en cours (règle apprise en 2.4.0 côté entreprise).
