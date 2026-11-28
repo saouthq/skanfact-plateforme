@@ -8589,3 +8589,12 @@ hors du cadre de l'entrée, qui ne leur passait pas sa police ; ils la prennent 
 son champ et la taille des « i » ne changent pas ici.
 
 Essai : `tests/web/entree.test.ts`.
+
+## 1.390.37 — Le fil d'Ariane du Service de la console a une seule forme (issue 5, CONSOLE-16, en partie)
+
+Pas corrigé à la contre-vérification : la vue d'ensemble du Service disait « Console › La plateforme › Service », un onglet
+« Console › Service › Alertes ». Elle dit maintenant « Console › Service », et un onglet « Console › Service ›
+Performances ». La recherche et « Chaque geste est tracé » restent sur l'accueil seul, comme la maquette les pose ; une
+recherche qui propose pendant la frappe reste à faire.
+
+Essai : `tests/web/console-service.test.ts`.

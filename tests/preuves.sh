@@ -33140,6 +33140,11 @@ prouver 'le message de l entree en police systeme' web/src/entree.css \
   '#toast, #info-pop { font-family: '"'"'Instrument Sans Variable'"'"', '"'"'Segoe UI'"'"', system-ui, sans-serif; }' '#info-pop { font-family: '"'"'Instrument Sans Variable'"'"', '"'"'Segoe UI'"'"', system-ui, sans-serif; }' \
   'la sécurité du comptable d'"'"'un cabinet'
 
+# 1.390.37 — CONSOLE-16 : le fil d'Ariane du Service écrit de deux façons.
+prouver 'le fil du service ecrit de deux facons' web/console/src/ecrans/Service.tsx \
+  '          {vue === '"'"'vue'"'"' ? <span aria-current="page">{titre(`${K}.fil.service`)}</span>' '          {vue === '"'"'vue'"'"' ? <><span>{titre(`${K}.fil.console`)}</span><Icone nom="droite" taille={14} /><span aria-current="page">{titre(`${K}.fil.service`)}</span></>' \
+  'ce qui vient de se passer'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

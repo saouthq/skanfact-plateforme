@@ -221,6 +221,8 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     const carte = p.locator('section[aria-labelledby="sv-journal"]');
     const lignes = carte.locator('ol.c-sv-evenements > li');
     await expect.poll(() => lignes.count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    // (1.390.37, issue 5 CONSOLE-16) Le fil d'Ariane a une seule forme : « Console › Service », puis l'onglet.
+    expect(net(await p.locator('.c-fil').innerText())).toBe('Console Service');
     const filtres = carte.locator('.c-sv-filtres .c-pilule');
     expect((await filtres.allInnerTexts()).map((x) => net(x).replace(/\s\d+$/, ''))).toEqual(['Tout', 'Alertes', 'Versions', 'Sauvegardes']);
     for (let i = 0; i < 4; i++) {
@@ -251,6 +253,7 @@ describe('le service de la console, à la souris, sur de vraies mesures', () => 
     const p = await ouvrir(await jetonConsole(direction), '#/service/performances');
     const budgets = p.locator('section[aria-labelledby="pf-budgets"] tbody tr');
     await expect.poll(() => budgets.count(), { timeout: 15_000 }).toBe(7);
+    expect(net(await p.locator('.c-fil').innerText())).toBe('Console Service Performances');
     // Les lectures de la collecte prennent 40 ms : le budget des listes (300 ms) est tenu ; ce qui se mesure sur le poste ne l'est pas.
     expect(net(await budgets.first().innerText())).toMatch(/Afficher une liste.*côté serveur.*300 ms.*40 ms.*Tenu/);
     expect(net(await budgets.last().innerText())).toMatch(/Non mesuré/);

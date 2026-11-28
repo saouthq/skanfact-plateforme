@@ -1783,7 +1783,6 @@ declarerTextes({
   'console.ecran.service.releve': 'relu à {heure}, puis chaque minute tant que tu es là',
   'console.ecran.service.fil': 'où tu es dans la console',
   'console.ecran.service.fil.console': 'console',
-  'console.ecran.service.fil.plateforme': 'la plateforme',
   'console.ecran.service.fil.service': 'service',
   'console.ecran.service.direct.groupe': 'la relecture de l\'écran, chaque minute tant que tu es là',
   'console.ecran.service.direct.en_direct': 'en direct',

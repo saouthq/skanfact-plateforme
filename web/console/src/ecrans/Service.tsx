@@ -839,9 +839,10 @@ export function EnteteService({ vue, d, relire, occupe, periode }: {
       <div className="c-sv-entete-haut">
         <nav className="c-fil" aria-label={titre(`${K}.fil`)}>
           <a href="#/">{titre(`${K}.fil.console`)}</a><Icone nom="droite" taille={14} />
-          {vue === 'vue' ? <span>{titre(`${K}.fil.plateforme`)}</span> : <a href="#/service">{titre(`${K}.fil.service`)}</a>}
-          <Icone nom="droite" taille={14} />
-          <span aria-current="page">{titre(vue === 'vue' ? `${K}.fil.service` : `${K}.onglet.${vue}`)}</span>
+          {/* (1.390.37, issue 5 CONSOLE-16) Une seule forme : « Console › Service » sur la vue d'ensemble, « Console › Service ›
+              Alertes » sur un onglet (la vue d'ensemble disait « Console › La plateforme › Service »). */}
+          {vue === 'vue' ? <span aria-current="page">{titre(`${K}.fil.service`)}</span>
+            : <><a href="#/service">{titre(`${K}.fil.service`)}</a><Icone nom="droite" taille={14} /><span aria-current="page">{titre(`${K}.onglet.${vue}`)}</span></>}
         </nav>
         <EnDirect maintenant={d?.maintenant ?? null} relire={relire} occupe={occupe} />
       </div>
