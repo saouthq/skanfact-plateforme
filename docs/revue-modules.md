@@ -8398,3 +8398,14 @@ du dossier, et il quitte le dossier.
   retour de l'aller-retour (on exporte, on corrige dans son tableur, on réimporte).
 
 Essai : `tests/web/livres-1378-3.test.ts`.
+
+## 1.390.21 — Le compte rendu du lettrage automatique se lit dans la page (issue 9, CABDECLARER-38)
+
+Pas corrigé à la contre-vérification : après « Lettrer automatiquement », la phrase « 17 lettres posées ; 8 lignes validées
+restent ouvertes… » arrivait en bandeau passager, en bas au centre, par-dessus l'en-tête et la première ligne du tableau
+qu'on venait justement de lettrer.
+
+- Le compte rendu se lit **sous la barre du lettrage**, à sa place dans la page, et il y reste tant qu'on regarde le même
+  compte du même exercice du même client.
+
+Essai : `tests/web/paiement-groupe-1360.test.ts`.

@@ -203,13 +203,15 @@ describe('un client règle plusieurs factures d\'un seul virement (1.360.0)', ()
       await q.locator('#lv-auto').click();
     };
     await lettrage();
-    await expect.poll(async () => net(await q.locator('#toast').innerText().catch(() => '')), { timeout: 15_000 })
+    // (1.390.21, CABDECLARER-38) Le compte rendu se lit sous la barre, à sa place dans la page : plus en bandeau sur le tableau.
+    await expect.poll(async () => net(await q.locator('#lv-auto-bilan').innerText().catch(() => '')), { timeout: 15_000 })
       .toBe('Rien à lettrer d\'office : 3 lignes validées ouvertes, aucune paire qui se solde sans ambiguïté. 2 lignes au brouillard ne se lettrent qu\'une fois validées.');
     await q.screenshot({ path: path.join(PHOTOS, 'paiement-groupe-1360-2-lettrage.png') });
     expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, leila, { ids: (await reglements()).map((e) => e.id) })).statut).toBe(200);
     await lettrage();
-    await expect.poll(async () => net(await q.locator('#toast').innerText().catch(() => '')), { timeout: 15_000 })
+    await expect.poll(async () => net(await q.locator('#lv-auto-bilan').innerText().catch(() => '')), { timeout: 15_000 })
       .toBe('2 lettres posées ; 1 ligne validée reste ouverte.');
+    expect(net(await q.locator('#toast').innerText().catch(() => ''))).not.toContain('lettres posées');
     const ouvertes = (await ecritures()).flatMap((e) => e.lignes).filter((l) => l.compte.startsWith('411') && !l.lettre);
     expect(ouvertes.map((l) => l.debit)).toEqual(['239.000']);
     expect(erreurs).toEqual([]);

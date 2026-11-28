@@ -33042,6 +33042,11 @@ prouver 'l'\''export de tous les clients absent du menu « Exporter »' modules/
   "          { icon: 'extraire', label: 'Exporter les écritures de tous les clients…'" "          null && { icon: 'extraire', label: 'Exporter les écritures de tous les clients…'" \
   '(1.390.17) chaque ligne du journal porte'
 
+# 1.390.21 — CABDECLARER-38 : le compte rendu du lettrage automatique se posait en bandeau sur le tableau.
+prouver 'le compte rendu du lettrage automatique qui ne se lit pas dans la page' modules/socle/ecrans/cabinet/app-2.js \
+  "        s.autoBilan = { dossier: dossier.id," "        s.autoBilanPerdu = { dossier: dossier.id," \
+  'un règlement par facture, et le lettrage du Cabinet'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

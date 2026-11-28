@@ -9708,6 +9708,9 @@
     const nomC = nomDeCompte();
     return `${barreLivres(`<select id="lv-compte" aria-label="Le compte à lettrer"><option value="">411 — ${esc(nomC('411') || 'Clients')}</option>${comptes.filter(c => c !== '411').map(c => `<option value="${esc(c)}" ${s.compte === c ? 'selected' : ''}>${esc(c)}${nomC(c) ? ` — ${esc(nomC(c))}` : ''}</option>`).join('')}</select>
       ${s.livre ? `<button class="btn btn-sm" id="lv-auto">Lettrer automatiquement</button>${info('bq.lettrageAuto')}` : ''}`, 'Exporter le lettrage')}
+      ${/* (1.390.21, issue 9 CABDECLARER-38) Le compte rendu du lettrage automatique se lit DANS la page, sous la barre : en
+            bandeau passager, il se posait en bas au centre, sur l'en-tête et la première ligne du tableau qu'on venait de lettrer. */''}
+      ${s.autoBilan && s.autoBilan.dossier === s.dossierId && s.autoBilan.compte === (s.compte || '411') && s.autoBilan.annee === s.annee ? `<p class="small lv-auto-bilan" id="lv-auto-bilan" role="status">${esc(s.autoBilan.texte)}</p>` : ''}
       ${verdict}
       ${agee.total ? `<div class="panel mt"><h2>${sens < 0 ? 'Ce qui reste à payer' : 'Ce qui reste dû'}, par ancienneté ${info('bq.agee')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Tiers</th>
