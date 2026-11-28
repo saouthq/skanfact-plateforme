@@ -8482,3 +8482,16 @@ qu'on avait oublié.
   ce qui a été tapé.
 
 Essai : `tests/web/cabinet-equipe.test.ts`.
+
+## 1.390.28 — Les phrases qui parlent d'une personne ne lui choisissent plus un genre (issue 6, CAB-19)
+
+Pas corrigé à la contre-vérification : « Retirer Rim Toumi ? Son nom reste sur les écritures qu'il a validées… Il
+n'ouvrira plus le cabinet », « Sarra n'a jamais été relancé », et un collaborateur à qui l'on disait « ton jour de
+relance » alors que c'est le cabinet qui l'a réglé.
+
+- Retirer un collaborateur : « les écritures validées sous son nom », « Rim Toumi n'ouvrira plus le cabinet », et le
+  message « … ne fait plus partie du cabinet ».
+- La fiche d'un dossier : « Aucune relance n'a encore été envoyée à Sarra. »
+- Les Relances : « le jour de relance du cabinet », qui vaut pour chacun.
+
+Essais : `tests/web/cabinet-equipe.test.ts`, `tests/web/fiche-dossier-cabinet.test.ts`.

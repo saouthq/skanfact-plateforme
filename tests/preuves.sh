@@ -33080,6 +33080,14 @@ prouver 'l invitation qui ne dit pas ce qui cloche dans l adresse' modules/socle
   "          : \`« \${email} » n'est pas une adresse e-mail : il y manque le « @ », par exemple « nom@cabinet.tn ».\`);" "          : 'Écris son adresse e-mail.');" \
   'inviter par l'"'"'adresse, rejoindre par le lien'
 
+# 1.390.28 — CAB-19 : les phrases qui parlent d'une personne lui choisissaient un genre.
+prouver 'le collaborateur retiré dit au masculin' modules/socle/ecrans/cabinet/app-2.js \
+  "      toast(\`\${c.nom} ne fait plus partie du cabinet.\`);" "      toast(\`\${c.nom} a été retiré du cabinet.\`);" \
+  'inviter par l'"'"'adresse, rejoindre par le lien'
+prouver 'le client jamais relancé dit au masculin' modules/socle/ecrans/cabinet/app-1.js \
+  "(prenom ? \`Aucune relance n'a encore été envoyée à \${prenom}.\`" "(prenom ? \`\${prenom} n'a jamais été relancé.\`" \
+  'au bureau : rien reçu depuis juillet, un seul geste'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

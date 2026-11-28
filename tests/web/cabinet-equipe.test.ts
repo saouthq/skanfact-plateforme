@@ -154,8 +154,12 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await expect.poll(toast).toBe('Rôle enregistré.');
     await expect.poll(async () => (await equipe()).membres.find((m) => m.nom === 'Amine')?.roles).toEqual(['saisie']);
     await menu(`EQ:${utilAmine}`, 'Retirer du cabinet');
+    // (1.390.28, issue 6 CAB-19) La question et le message disent la personne par son nom, sans lui choisir un genre.
+    const question = (await fenetre.innerText()).replace(/\s+/g, ' ');
+    expect(question).toContain('Amine n\'ouvrira plus le cabinet');
+    expect(question).not.toMatch(/qu'il a validées|Il n'ouvrira/);
     await fenetre.getByRole('button', { name: 'Retirer', exact: true }).click();
-    await expect.poll(toast).toMatch(/Amine a été retiré du cabinet\./);
+    await expect.poll(toast).toMatch(/Amine ne fait plus partie du cabinet\./);
     expect((await equipe()).membres.map((m) => m.nom)).toEqual(['associe']);
     expect((await api('GET', '/cabinets', amine)).corps.cabinets).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-2-retire.png') });

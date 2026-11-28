@@ -5371,7 +5371,7 @@
     const versSaisie = `#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie`;
     // Les mois où rien n'est arrivé du client (les retards, et le mois qui se dépose) : un seul geste, « Relancer ».
     const sansRien = d.manual ? [] : [...tard, ...(!tard.includes(mp) && (!d.from || d.from <= mp) ? [mp] : [])].filter(m => etatMoisFd(d, m, L, tard, mc)[0] === 'manque');
-    const relanceTxt = (d.relances || []).length ? `${derniereRelanceCd(d)}.` : `${prenom || 'Le client'} n'a jamais été relancé.`;
+    const relanceTxt = (d.relances || []).length ? `${derniereRelanceCd(d)}.` : (prenom ? `Aucune relance n'a encore été envoyée à ${prenom}.` : 'Aucune relance n\'a encore été envoyée pour ce dossier.');
     const quandMp = (() => { const lim = limiteDe(mp, d); return lim === aujourdhui ? 'se dépose aujourd\'hui' : lim > aujourdhui ? `se dépose d'ici le ${jjmm(lim)}` : 'reste à déposer'; })();
     if (sansRien.length) {
       const noms = sansRien.map(moisLong), titre = `${cap(noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0])} · rien reçu`;

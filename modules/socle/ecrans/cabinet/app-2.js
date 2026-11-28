@@ -6367,7 +6367,7 @@
       ${/* `rel.due` vaut « le jour de relance est ATTEINT », pas « c'est aujourd'hui » : le 23 avec
             un jour réglé au 10, la phrase doit dire que le jour est passé, pas que c'est lui. */''}
       ${rel.due && rel.total ? `<p class="small mb" id="rl-jour">On est le <strong>${rel.jour}</strong>${rel.jour === rel.day
-    ? ', ton jour de relance.' : ` : ton jour de relance, le ${rel.day}, est passé.`}
+    ? ', le jour de relance du cabinet.' : ` : le jour de relance du cabinet, le ${rel.day}, est passé.`}
         ${[
     rel.count ? `${pl(rel.count, 'dossier')} ${rel.count > 1 ? 'ont' : 'a'} des mois manquants` : '',
     rel.provisoires ? `${pl(rel.provisoires, rel.count ? 'autre' : 'dossier')} ${rel.provisoires > 1 ? 'ont' : 'a'} envoyé un mois qui n'est pas clôturé` : ''
@@ -7578,7 +7578,7 @@
         { icon: 'modifier', label: 'Changer son rôle', detail: 'Son nom est celui de son compte.', run: () => formCollaborateur(c) },
         { sep: true },
         { icon: 'supprimer', label: 'Retirer du cabinet', danger: true,
-          detail: 'Son nom reste sur les écritures qu\'il a validées : une piste d\'audit ne s\'efface pas.',
+          detail: 'Son nom reste sur les écritures validées sous son nom : une piste d\'audit ne s\'efface pas.',
           run: () => retirerCollaborateur(c) }
       ];
     });
@@ -7654,15 +7654,16 @@
 
   async function retirerCollaborateur(c) {
     const ok = await confirmDialog(`Retirer ${c.nom} ?`,
-      '<p>Son nom <strong>reste</strong> sur les écritures qu\'il a validées : une piste d\'audit ne s\'efface pas, '
-      + 'et c\'est elle que lit un contrôle.</p><p>Il n\'ouvrira plus le cabinet ni les dossiers qui lui étaient confiés ; '
+      // (1.390.28, issue 6 CAB-19) Le neutre : « qu'il a validées », « Il n'ouvrira plus » se lisaient pour Rim comme pour Karim.
+      '<p>Son nom <strong>reste</strong> sur les écritures validées sous son nom : une piste d\'audit ne s\'efface pas, '
+      + `et c'est elle que lit un contrôle.</p><p>${esc(c.nom)} n'ouvrira plus le cabinet ni les dossiers qui lui étaient confiés ; `
       + 'son compte, lui, reste le sien.</p>', 'Retirer', true);
     if (!ok) return;
     try {
       S = await api.retirerCollaborateur(c.id);
       equipe = await api.collaborateurs();
       dessinerEquipe(document, true);
-      toast(`${c.nom} a été retiré du cabinet.`);
+      toast(`${c.nom} ne fait plus partie du cabinet.`);
     } catch (e) { await infoDialog('Ce collaborateur reste en place', plainError(e)); }
   }
 

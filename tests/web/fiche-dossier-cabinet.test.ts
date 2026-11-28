@@ -87,7 +87,7 @@ describe('la fiche du dossier au Cabinet, à la souris', () => {
     // Août (en retard) et septembre (à déposer aujourd'hui) n'ont rien reçu : une seule ligne, un seul geste.
     const lignes = p.locator('.fd-afs > li');
     expect(await lignes.count()).toBe(1);
-    expect(await lignes.first().innerText()).toMatch(/Août et septembre · rien reçu[\s\S]*Aucune écriture depuis le 15\/07\. Août est en retard depuis le 28\/09 ; Septembre se dépose aujourd'hui\. Hédi n'a jamais été relancé\./);
+    expect(await lignes.first().innerText()).toMatch(/Août et septembre · rien reçu[\s\S]*Aucune écriture depuis le 15\/07\. Août est en retard depuis le 28\/09 ; Septembre se dépose aujourd'hui\. Aucune relance n'a encore été envoyée à Hédi\./);
     expect(await p.locator('#page-fd .btn-primary').allInnerTexts()).toEqual(['Relancer Hédi…']);
     expect(await p.locator('.fd-phrase').innerText()).toBe('Rien reçu depuis le 15/07 · août en retard · septembre à déposer aujourd\'hui · jamais relancé');
     // L'espace fine avant « : » se pose un instant après le dessin (lue avant sur une machine rapide, après sur GitHub) : la
