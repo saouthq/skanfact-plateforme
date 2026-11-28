@@ -88,6 +88,8 @@ describe('l\'assistant de démarrage, à la souris', () => {
   const assistant = (p: Page) => p.locator('#setup.as');
   const ecran = (p: Page, texte: string) => assistant(p).getByRole('heading', { level: 1, name: fine(texte), exact: true }).waitFor({ timeout: 15_000 });
   const suite = (p: Page) => assistant(p).locator('#as-suite');
+  // (1.390.35, issue 4 ENTREE-22) « Continuer » se voit sans descendre : le pied colle au bas de l'écran.
+  const continuerVisible = async (p: Page) => expect(await suite(p).evaluate((b) => b.getBoundingClientRect().bottom <= innerHeight)).toBe(true);
   // La porte : « Commencer avec mon entreprise », sa raison sociale et son matricule, « Créer mon entreprise ».
   async function parLaPorte(p: Page, raison: string, matricule: string) {
     await p.goto(serveur.adresse);
@@ -191,6 +193,7 @@ describe('l\'assistant de démarrage, à la souris', () => {
     expect(net(await bloc.locator('.as-info').allInnerTexts().then((x) => x.join(' | ')))).toBe(net(
       'Tes factures s\'appelleront « notes d\'honoraires », comme le veut ta profession. | À l\'écran suivant, « Exonéré » sera déjà choisi : c\'est souvent le cas de ton métier (À VÉRIFIER avec ton comptable).'));
     expect(await assistant(p).getByRole('checkbox', { name: 'Ajouter ces 3 articles à mon catalogue' }).isChecked()).toBe(true);
+    await continuerVisible(p);
     await p.screenshot({ path: path.join(PHOTOS, 'assistant-3-activite.png'), fullPage: true });
     await suite(p).click();
 
@@ -228,6 +231,7 @@ describe('l\'assistant de démarrage, à la souris', () => {
     // 4. De quoi as-tu besoin ? Les modules proposés pour le métier sont allumés ; le vrai menu se range pendant qu'on
     // choisit.
     await ecran(p, 'De quoi as-tu besoin ?');
+    await continuerVisible(p);
     const interrupteur = (nom: string) => assistant(p).getByRole('switch', { name: new RegExp(`^${nom}`) });
     expect(await interrupteur('Achats et fournisseurs').isChecked()).toBe(true);
     expect(await interrupteur('Proforma, bons et contrats').isChecked()).toBe(true);

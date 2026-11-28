@@ -33130,6 +33130,11 @@ prouver 'le total à régler qui disparaît' web/public/plateforme/abonnement.js
   '<dd>précisé sur la facture</dd></div>'"'"'}' '<dd></dd></div>'"'"' && '"'"''"'"'}' \
   'connu : le montant ; inconnu : précisé sur la facture'
 
+# 1.390.35 — ENTREE-22 : le pied de l'assistant sous le bas de l'écran.
+prouver 'le continuer de l assistant sous le pli' web/public/plateforme/assistant.css \
+  '  position: sticky; bottom: 0; z-index: 2;' '  z-index: 2;' \
+  'la porte, puis l'"'"'assistant'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

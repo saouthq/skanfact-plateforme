@@ -8570,3 +8570,13 @@ Essais : `tests/moteur/accueil-phrase-1390.test.ts`, `tests/web/accueil-au-trava
 - Mettre une offre en avant (« conseillée ») reste à décider par Skander.
 
 Essai : `tests/moteur/abonnement-ttc-1390.test.ts`.
+
+## 1.390.35 — « Continuer » de l'assistant se voit sans descendre (issue 4, ENTREE-22)
+
+Pas corrigé à la contre-vérification, et mesuré sur un écran de 1440 × 900 : sur « Que fais-tu ? » (dix-huit métiers), le
+bouton « Continuer » était à 1 006 px de haut, sous le bas de l'écran, et à 936 px sur « De quoi as-tu besoin ? ». Le pied
+(Retour, Plus tard, Continuer) colle maintenant au bas de l'écran, sur son fond, en clair comme en sombre : « Continuer »
+est à 888 px sur les trois écrans. La place du bouton suit toujours la largeur de sa colonne (à droite du formulaire
+quand l'aperçu de la facture est à côté).
+
+Essai : `tests/web/assistant.test.ts`.
