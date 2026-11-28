@@ -257,8 +257,8 @@ describe('la messagerie entre l\'entreprise et son cabinet, à la souris', () =>
     // conversation », sur une autre page.
     await c.p.locator('.msg-boite [data-msg-fil]').waitFor({ timeout: 15_000 });
     expect(await c.p.getByRole('button', { name: 'Ouvrir la conversation', exact: true }).count()).toBe(0);
-    await expect.poll(async () => net(await c.p.locator('[data-msg-fil]').innerText()), { timeout: 15_000 }).toMatch(/Amine · \d\d:\d\d En réponse à : La facture STEG d'août La voici\. facture-steg-aout\.png Photo · 1 Ko Ouvrir/);
-    expect(net(await c.p.locator('[data-msg-fil]').innerText())).toMatch(/Amine · \d\d:\d\d Réponse à la question « Paiement » sur DEV-2026-004 Oui, accepté le 7 octobre\./);
+    await expect.poll(async () => net(await c.p.locator('[data-msg-fil]').innerText()), { timeout: 15_000 }).toMatch(/Amine · \d{1,2} h \d\d En réponse à : La facture STEG d'août La voici\. facture-steg-aout\.png Photo · 1 Ko Ouvrir/);
+    expect(net(await c.p.locator('[data-msg-fil]').innerText())).toMatch(/Amine · \d{1,2} h \d\d Réponse à la question « Paiement » sur DEV-2026-004 Oui, accepté le 7 octobre\./);
     // Amine a ouvert le fil : sa pièce demandée, qui ne compte pas comme un message non lu, est pourtant lue. (1.181.0)
     // Comme une messagerie, « Lue » se dit une fois, sous le dernier message du groupe (les deux demandes qui suivent).
     expect(net(await c.p.locator('[data-msg-fil]').innerText())).toMatch(/Pièce demandée par \S+ La facture STEG d'août Demandée \d\d\/\d\d Reçue \d\d\/\d\d Reçue Pièce demandée par \S+ Le contrat de location Demandée \d\d\/\d\d Reçue \d\d\/\d\d Reçue Lue/);

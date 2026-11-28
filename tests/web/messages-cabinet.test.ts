@@ -119,7 +119,7 @@ describe('les Messages du Cabinet, à la souris', () => {
     await ecrire.locator('[data-msg-texte]').fill('La STEG de septembre manque : à demander avec la déclaration.');
     await ecrire.getByRole('button', { name: 'Noter', exact: true }).click();
     await expect.poll(async () => net(await p.locator('[data-msg-fil] .msg-note').innerText().catch(() => '')), { timeout: 15_000 })
-      .toMatch(/^Note pour l'équipe · toi · \d\d:\d\d La STEG de septembre manque : à demander avec la déclaration\.$/);
+      .toMatch(/^Note pour l'équipe · toi · \d{1,2} h \d\d La STEG de septembre manque : à demander avec la déclaration\.$/);
     expect(await ecrire.locator('[data-msg-texte]').inputValue()).toBe('');
     // Hela ne la lit pas : son fil ne la porte pas (la conversation de l'entreprise ne lit que les messages).
     const vuParHela = JSON.stringify((await api('GET', `/entreprises/${hela.ent}/messages?cote=entreprise`, hela.j)).corps);

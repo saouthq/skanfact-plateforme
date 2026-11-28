@@ -26,7 +26,9 @@
   const LIMITE = 10 * 1_048_576;
 
   /** @param {string} iso */
-  const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
+  // (1.390.30, issue 6 CAB-21) L'heure s'écrit comme partout ailleurs dans les deux applications (« 15 h 39 ») : les Pièces
+  // reçues disaient « 15 h 39 », les Messages « 15:39 ».
+  const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).replace(':', ' h ');
   /** @param {string | number | Date} d */
   const jourCle = (d) => new Date(d).toLocaleDateString('en-CA', { timeZone: TZ });
   /** @param {string} jour aaaa-mm-jj */

@@ -33096,6 +33096,11 @@ prouver 'la fiche qui dit deux fois tenu au cabinet' modules/socle/ecrans/cabine
   "|| d.matricule || (d.manual ? '' : 'sur SkanFact'); return qui" "|| d.matricule || (d.manual ? 'tenu au cabinet' : 'sur SkanFact'); return qui" \
   'un dossier tenu au cabinet au nom long'
 
+# 1.390.30 — CAB-21 : l'heure d'un message s'écrivait « 15:39 », celle d'une pièce « 15 h 39 ».
+prouver 'la messagerie qui écrit l heure autrement' web/public/plateforme/messagerie.js \
+  "hour: 'numeric', minute: '2-digit' }).replace(':', ' h ');" "hour: '2-digit', minute: '2-digit' });" \
+  '15 h 39, à l'"'"'heure de Tunis'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

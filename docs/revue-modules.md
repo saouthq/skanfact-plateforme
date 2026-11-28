@@ -8508,3 +8508,14 @@ seul tenant.
 - Dans la comptabilité, la pastille s'écarte du nom.
 
 Essai : `tests/web/fiche-dossier-cabinet.test.ts`.
+
+## 1.390.30 — L'heure d'un message s'écrit comme partout (issue 6, CAB-21, première moitié)
+
+Pas corrigé à la contre-vérification : dans la même application, les Pièces reçues disaient « 15 h 39 », les Messages
+« 15:39 ».
+
+- La messagerie (les deux applications la partagent) écrit **« 15 h 39 »**, et « 9 h 05 » sans zéro devant l'heure.
+- La seconde moitié du constat — quatre façons de nommer le cabinet côté client (« Mon comptable », « ton cabinet »,
+  « Ton cabinet comptable », « ton comptable ») — demande un mot choisi, et reste notée à décider.
+
+Essais : `tests/moteur/heure-messagerie-1390.test.ts`, `tests/web/messagerie.test.ts`, `tests/web/messages-cabinet.test.ts`.
