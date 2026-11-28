@@ -8432,3 +8432,14 @@ par un autre geste, qui n'écrivait que la marque de validation.
 - Remettre ou noter payé un bulletin validé ne change pas ce jour-là.
 
 Essai : `tests/moteur/bulletin-etabli-le-valide-1387.test.ts`.
+
+## 1.390.24 — La fenêtre du bulletin du Cabinet a sa largeur dès l'ouverture (issue 9, CABPAIE-28)
+
+Pas corrigé à la contre-vérification : sur un bulletin sans prime, la fenêtre passait de 580 à 860 pixels au clic sur
+« + Prime », et tout ce qu'on visait bougeait sous le curseur. La règle qui la rend large d'emblée (1.59.0) ne reconnaissait
+que le bulletin de l'entreprise, par son « bon à payer » ; celui du Cabinet n'en a pas.
+
+- La règle reconnaît aussi le bulletin du Cabinet, par ses primes : la fenêtre s'ouvre à sa largeur, la première prime ne
+  la change pas.
+
+Essai : `tests/web/cabinet-paie-primes.test.ts`.

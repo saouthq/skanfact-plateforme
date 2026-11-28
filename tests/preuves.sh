@@ -16937,8 +16937,8 @@ prouver 'la liste des salariés du Cabinet qui tait les primes de la fiche' modu
   '+ ${esc(money(0))} de primes' \
   'la fiche garde les primes de chaque mois, et un bulletin nouveau les reprend, la prime au jour suivant les jours payés'
 prouver 'la fiche d'"'"'un salarié au Cabinet qui s'"'"'élargit à la première prime' 'web/public/v10/style.css' \
-  '#ef-primes-p, #bf-bon, #sf-primes-p))' \
-  '#ef-primes-p, #bf-bon))' \
+  '#ef-primes-p, #bf-bon, #bf-primes, #sf-primes-p))' \
+  '#ef-primes-p, #bf-bon, #bf-primes))' \
   'la fiche garde les primes de chaque mois, et un bulletin nouveau les reprend, la prime au jour suivant les jours payés'
 # 1.69.0 : le pointage au Cabinet (docs/paie.md, « Le pointage au Cabinet »).
 prouver 'le pointage du client tenu sans le mandat de la paie' 'base/migrations/0149_paie_pointage_au_cabinet.sql' \
@@ -33059,6 +33059,11 @@ prouver 'la validation qui oublie le jour établi' web/public/plateforme/pont-ca
 prouver 'la lecture qui garde la date du dernier enregistrement' web/public/plateforme/pont-cabinet.js \
   "        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => (o.contenu && o.contenu.valideLe" "        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => (o.contenu && false" \
   'un bulletin validé avant la 1.390.23 se lit au jour'
+
+# 1.390.24 — CABPAIE-28 : la fenêtre du bulletin du Cabinet passait de 580 à 860 pixels à la première prime.
+prouver 'le bulletin du Cabinet qui s élargit à la première prime' web/public/v10/style.css \
+  ".modal:where(:has(#ef-primes-p, #bf-bon, #bf-primes, #sf-primes-p)) { width: 860px; }" ".modal:where(:has(#ef-primes-p, #bf-bon, #sf-primes-p)) { width: 860px; }" \
+  'la fiche garde les primes de chaque mois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

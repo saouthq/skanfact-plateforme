@@ -130,6 +130,21 @@ describe('les primes de chaque mois au Cabinet, à la souris', () => {
     await fenetre.locator('#ok').click();
     await expect.poll(() => p.locator('#sf').count()).toBe(0);
 
+    // (1.390.24) CABPAIE-28 — un bulletin sans prime : la fenêtre a déjà sa largeur, la première prime ne l'élargit pas sous
+    // le curseur (la fenêtre de l'entreprise l'était depuis la 1.59.0, celle du Cabinet non).
+    await ouvrir('#pa-bulletin', '#bf');
+    await fenetre.locator('[name=salarieId]').selectOption({ label: 'Salarié Numéro Trois' });
+    await expect.poll(lignes).toEqual([]);
+    const largeurBulletin = (await fenetre.boundingBox())?.width;
+    expect(largeurBulletin).toBeGreaterThan(650);
+    await fenetre.locator('#bf-plus-prime').click();
+    await expect.poll(async () => (await lignes()).length).toBe(1);
+    expect((await fenetre.boundingBox())?.width).toBe(largeurBulletin);
+    // Fermée sans rien enregistrer : la fenêtre demande d'abord (un salarié choisi est une saisie).
+    await fenetre.locator('[data-close]').first().click();
+    await p.getByRole('button', { name: 'Abandonner', exact: true }).click();
+    await expect.poll(() => p.locator('#bf').count()).toBe(0);
+
     // ── Les primes proposées suivent le salarié choisi ──────────────────────────────────────────────────────────
     await ouvrir('#pa-bulletin', '#bf');
     const choisir = (nom: string) => fenetre.locator('[name=salarieId]').selectOption({ label: nom });
