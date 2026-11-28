@@ -2225,7 +2225,10 @@
       const objets = [...(paieLue.get(ent) || new Map()).values()];
       return {
         employees: objets.filter((o) => o.collection === 'employees').map((o) => o.contenu),
-        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => o.contenu),
+        // 1.390.23 — un bulletin validé est établi le jour de sa validation : un bulletin validé avant que la validation
+        // n'écrive cette date (« Établi le » au jour de l'enregistrement) se lit au bon jour.
+        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => (o.contenu && o.contenu.valideLe
+          ? { ...o.contenu, issuedAt: jourDeTunis(o.contenu.valideLe) } : o.contenu)),
         // 1.72.0 — ses congés et ses avances : le solde de tout compte en compte les congés non pris (et dit ce qui reste dû
         // sur les avances).
         leaves: objets.filter((o) => o.collection === 'leaves').map((o) => o.contenu),
@@ -2272,6 +2275,9 @@
         if (avant.contenu.valideLe && !annuler && Object.keys(champs).some((k) => k !== 'remisLe' && k !== 'paidDate')) throw new Error('Ce bulletin est validé : il ne change plus.'); if ('paidDate' in champs && !avant.contenu.valideLe) throw new Error('Un salaire se note payé une fois son bulletin validé.');
         // null ou '' efface la marque : elle ne part pas avec le contenu.
         const contenu = Object.fromEntries(Object.entries({ ...avant.contenu, ...champs }).filter(([k, v]) => !(k in champs && (v === null || v === ''))));
+        // 1.390.23 — validé = établi ce jour-là (1.387.21) : la validation écrit la date que le bulletin imprimera, ici
+        // comme chez le client qui le reçoit.
+        if (champs.valideLe) contenu.issuedAt = jourDeTunis(champs.valideLe);
         return { collection: 'payslips', cle: id, rang: avant.rang, revision: avant.revision, contenu: encoder(contenu) };
       });
       if (changements.length) await appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements });

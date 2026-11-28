@@ -8420,3 +8420,15 @@ restait actif et un clic ne faisait rien — la saisie retombait sur le journal,
 - La page grisée « telle qu'elle deviendra » derrière l'encart est un travail de dessin à part, avec les autres états vides.
 
 Essai : `tests/web/livres-1378-3.test.ts`.
+
+## 1.390.23 — Un bulletin validé est établi le jour de sa validation, aussi quand il se valide (issue 9, CABPAIE-36)
+
+Pas corrigé à la contre-vérification : le bulletin d'octobre de Hédi, validé le 31/10, s'imprimait « Établi le 23/11/2026 ».
+La 1.387.21 avait posé la règle « validé = établi ce jour-là » à l'enregistrement d'un bulletin ; or un bulletin se valide
+par un autre geste, qui n'écrivait que la marque de validation.
+
+- **Valider écrit le jour établi** sur le bulletin envoyé : le Cabinet et le client qui le reçoit impriment la même date.
+- **Un bulletin validé avant cette version se lit au jour de sa validation** : il n'y a rien à refaire.
+- Remettre ou noter payé un bulletin validé ne change pas ce jour-là.
+
+Essai : `tests/moteur/bulletin-etabli-le-valide-1387.test.ts`.

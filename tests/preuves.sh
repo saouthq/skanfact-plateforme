@@ -16769,8 +16769,8 @@ prouver 'l'"'"'employeur absent des documents de la paie du Cabinet' modules/per
   'const societe = { name: '"'"''"'"',' \
   'un bulletin du client à trois primes et deux retenues, modifié au Cabinet : aucune ligne ne se perd, ni ses marques, ni son prorata, et il se calcule comme dans l'"'"'entreprise'
 prouver 'les documents du Cabinet sans les bulletins du dossier' 'web/public/plateforme/pont-cabinet.js' \
-  '        payslips: objets.filter((o) => o.collection === '"'"'payslips'"'"').map((o) => o.contenu),' \
-  '        payslips: [],' \
+  '        payslips: objets.filter((o) => o.collection === '"'"'payslips'"'"').map((o) => (o.contenu && o.contenu.valideLe' \
+  '        payslips: [].map((o) => (o.contenu && o.contenu.valideLe' \
   'un bulletin du client à trois primes et deux retenues, modifié au Cabinet : aucune ligne ne se perd, ni ses marques, ni son prorata, et il se calcule comme dans l'"'"'entreprise'
 prouver 'l'"'"'état récapitulatif du Cabinet sur un autre trimestre' modules/personnel/ecrans/cabinet/paie.js \
   'const trimestre = trimestreCnss(s.livre, s);' \
@@ -33051,6 +33051,14 @@ prouver 'le compte rendu du lettrage automatique qui ne se lit pas dans la page'
 prouver '« Une écriture » sans livre qui ne fait rien' modules/socle/ecrans/cabinet/app-1.js \
   "      if (livresState.livreEtat === 'absent') {" "      if (false) {" \
   '(1.390.22) sans livre, « Une écriture » mène au geste'
+
+# 1.390.23 — CABPAIE-36 : un bulletin validé le 31/10 imprimait « Établi le » au jour de son dernier enregistrement.
+prouver 'la validation qui oublie le jour établi' web/public/plateforme/pont-cabinet.js \
+  "        if (champs.valideLe) contenu.issuedAt = jourDeTunis(champs.valideLe);" "        if (false) contenu.issuedAt = jourDeTunis(champs.valideLe);" \
+  'valider le 31/10 pose issuedAt au 31/10'
+prouver 'la lecture qui garde la date du dernier enregistrement' web/public/plateforme/pont-cabinet.js \
+  "        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => (o.contenu && o.contenu.valideLe" "        payslips: objets.filter((o) => o.collection === 'payslips').map((o) => (o.contenu && false" \
+  'un bulletin validé avant la 1.390.23 se lit au jour'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
