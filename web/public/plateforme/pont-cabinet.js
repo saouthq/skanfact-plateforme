@@ -1588,7 +1588,10 @@
       // pas le livre : l'onglet Paie reste vide, et le serveur dit pourquoi au premier geste.
       // (1.124.0) Ce mandat-là, on le sait d'avance : la paie n'est pas demandée (un refus du serveur à chaque ouverture du
       // dossier, revue du mois d'un client, point 12). Un dossier tenu, ou un mandat dont on ne connaît pas l'étendue, la lit.
-      const sansPaie = !!d.perimetre && !d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('paie');
+      // (1.390.31, issue 6 CAB-23) Un refus déjà reçu pour cette personne (son rôle ne lui ouvre pas la paie) ne se
+      // redemande pas à chaque ouverture du livre — la déclaration, la saisie : rien ne changeait à l'écran, mais le serveur
+      // répondait 403 à chaque fois. Un geste de paie, lui, la redemande (et dit le refus) ; recharger la page aussi.
+      const sansPaie = (!!d.perimetre && !d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('paie')) || paieRefus.has(id);
       const paie = sansPaie ? Promise.resolve(paieLue.delete(id))
         : paieDe(id).catch((/** @type {any} */ e) => { if (e && e.statut === 403) { paieLue.delete(id); paieRefus.set(id, String(e.message || '')); return []; } throw e; });
       const [ecritures] = await Promise.all([ecrituresDe(id, `${annee}-01-01`, `${annee}-12-31`), exercicesDe(id), paie]);

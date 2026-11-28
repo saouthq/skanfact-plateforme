@@ -8519,3 +8519,15 @@ Pas corrigé à la contre-vérification : dans la même application, les Pièces
   « Ton cabinet comptable », « ton comptable ») — demande un mot choisi, et reste notée à décider.
 
 Essais : `tests/moteur/heure-messagerie-1390.test.ts`, `tests/web/messagerie.test.ts`, `tests/web/messages-cabinet.test.ts`.
+
+## 1.390.31 — Une paie refusée au rôle ne se redemande plus à chaque ouverture du livre (issue 6, CAB-23)
+
+Pas corrigé à la contre-vérification : sur la comptabilité de Boulangerie El Amal, un collaborateur dont le rôle n'ouvre
+pas la paie faisait répondre 403 au serveur à chaque ouverture du livre (deux fois en Déclaration, quatre fois pour un
+autre, une fois en Saisie). Rien ne changeait à l'écran : le livre s'ouvrait sans la paie, et redemandait au geste suivant.
+
+- Le refus reçu une fois se garde pour ce dossier : le livre ne redemande plus la paie. L'onglet Paie le dit toujours
+  (« la paie refusée au rôle se dit à l'ouverture », 1.388.64), et un geste de paie la redemande ; recharger la page aussi.
+- Un dossier dont la paie répond la relit à chaque ouverture, comme avant.
+
+Essai : `tests/moteur/paie-refusee-livre-1390.test.ts`.

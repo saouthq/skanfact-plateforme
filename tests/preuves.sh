@@ -19873,7 +19873,7 @@ prouver 'mois 124 : une visite neuve qui garde la lecture d'\''avant la validati
   "    ceMoisLu = null; // une visite neuve" "    void 0; // une visite neuve" \
   'Sarra et Hatem : un seul vert, la date dans l'\''« À faire », la photo jointe à l'\''achat déjà saisi, le bandeau honnête'
 prouver 'mois 124 : la paie demandée à chaque ouverture d'\''un dossier qui ne la confie pas' web/public/plateforme/pont-cabinet.js \
-  "const sansPaie = !!d.perimetre" "const sansPaie = false && !!d.perimetre" \
+  "const sansPaie = (!!d.perimetre" "const sansPaie = (false && !!d.perimetre" \
   'Sarra et Hatem : un seul vert, la date dans l'\''« À faire », la photo jointe à l'\''achat déjà saisi, le bandeau honnête'
 
 # ── 1.125.0 : le cabinet sait si l'achat du client a son justificatif, oui ou non (docs/revue-mois-client.md, 7, 8, 13) ──
@@ -33100,6 +33100,11 @@ prouver 'la fiche qui dit deux fois tenu au cabinet' modules/socle/ecrans/cabine
 prouver 'la messagerie qui écrit l heure autrement' web/public/plateforme/messagerie.js \
   "hour: 'numeric', minute: '2-digit' }).replace(':', ' h ');" "hour: '2-digit', minute: '2-digit' });" \
   '15 h 39, à l'"'"'heure de Tunis'
+
+# 1.390.31 — CAB-23 : la paie refusée au rôle se redemandait à chaque ouverture du livre (403 en silence).
+prouver 'le livre qui redemande une paie refusée' web/public/plateforme/pont-cabinet.js \
+  "!d.perimetre.includes('paie')) || paieRefus.has(id);" "!d.perimetre.includes('paie'));" \
+  'trois ouvertures du livre, un seul appel refusé'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
