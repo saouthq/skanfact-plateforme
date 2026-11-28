@@ -8565,7 +8565,7 @@ prouver "l'écran qui part sans les codes de secours mis de côté" web/src/ecra
   "    if (!garde) { toast(" "    if (false) { toast(" \
   "le refus montre la case"
 prouver "le téléphone perdu qui ne fait pas taper un code de secours" web/src/ecrans/Code.tsx \
-  "onClick={() => { setSecours(!secours); setCode(''); }}" "onClick={() => { setCode(''); }}" \
+  "onClick={() => { setSecours(!secours); setCode(''); g.effacer(); }}" "onClick={() => { setCode(''); g.effacer(); }}" \
   "$PARC"
 # Ce que le parcours sur app.skanfact.tn a relevé une fois l'entrée en ligne (06/10/2026).
 KEW5="l'entrée ne bouge pas sous la frappe et dit vrai : la clé se coupe entre ses groupes, le refus montre la case, rien ne se dit fait avant la vérification"
@@ -33105,6 +33105,17 @@ prouver 'la messagerie qui écrit l heure autrement' web/public/plateforme/messa
 prouver 'le livre qui redemande une paie refusée' web/public/plateforme/pont-cabinet.js \
   "!d.perimetre.includes('paie')) || paieRefus.has(id);" "!d.perimetre.includes('paie'));" \
   'trois ouvertures du livre, un seul appel refusé'
+
+# 1.390.32 — ENTREE-24 : l'écran du code et le mot de passe.
+prouver 'le refus du code qui suit sur le code de secours' web/src/ecrans/Code.tsx \
+  "setSecours(!secours); setCode(''); g.effacer(); }}" "setSecours(!secours); setCode(''); }}" \
+  'du compte à la facture émise par le serveur'
+prouver 'le même mot de passe accepté comme un changement' serveur/compte.ts \
+  "  if (nouveau === actuel) return { ok: false, motif: motif('compte.mot_de_passe_meme'), champ: 'nouveau' };" "" \
+  'la même règle qu'"'"'à l'"'"'inscription'
+prouver 'les codes de secours restants jamais dits' serveur/connexion.ts \
+  "  if (secours) {" "  if (false) {" \
+  'les nouveaux remplacent le code une fois'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

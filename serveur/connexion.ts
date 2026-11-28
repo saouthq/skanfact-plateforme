@@ -84,7 +84,7 @@ export type ResultatConnexion =
   | { etat: 'code'; defi: string; methode: 'sms'; appareil: string; telephone: string; envoi: 'parti' | 'rate' | 'limite' }
   // Le code par e-mail : à l'adresse du compte, qui le reçoit (« inscription » : l'adresse n'est pas encore vérifiée).
   | { etat: 'code'; defi: string; methode: 'courriel'; appareil: string; adresse: string; raison: 'inscription' | 'appareil' }
-  | { etat: 'connecte'; jeton: string; appareil: string | null; codeAConfigurer: boolean };
+  | { etat: 'connecte'; jeton: string; appareil: string | null; codeAConfigurer: boolean; secoursRestants?: number };
 
 const sha256 = (t: string) => createHash('sha256').update(t, 'utf8').digest('hex');
 const DUREE_DEFI = '10 minutes';
@@ -255,6 +255,12 @@ export async function validerCode(ctx: Contexte, demande: {
     if (lu.methode === 'courriel') await tx.query('select socle.prouver_adresse($1, $2)', [demande.defi, maintenant]);
     await tx.query('select socle.effacer_erreurs($1)', [lu.email]);
   });
+  // (1.390.32, issue 4 ENTREE-24) Entré par un code de secours, on dit combien il en reste : le jour où il n'en reste
+  // plus, le téléphone perdu ferme la porte.
+  if (secours) {
+    const reste = (await enTantQue(ctx.pool, null, async (tx) => (await tx.query('select * from socle.codes_secours_restants($1)', [lu.utilisateur])).rows)).length;
+    return { etat: 'connecte', jeton, appareil: lu.appareil, codeAConfigurer: false, secoursRestants: reste };
+  }
   return { etat: 'connecte', jeton, appareil: lu.appareil, codeAConfigurer: false };
 }
 

@@ -435,6 +435,23 @@ describe('l\'entrée refaite, à la souris', () => {
       lignes: [titre('ecran.ouverture.compte'), titre('ecran.ouverture.protege'), titre('ecran.ouverture.cabinet'), titre('ecran.ouverture.charge')],
     });
     await p.context().close();
+    // (1.390.32, issue 4 ENTREE-24) Un autre appareil, par un code de secours : l'écran dit combien il en reste avant
+    // d'ouvrir le cabinet (un message passager ne survivrait pas au chargement de l'application).
+    const q = await page(undefined, sansCourriel.adresse);
+    await q.goto(sansCourriel.adresse);
+    await champ(q, 'ecran.connexion.email').fill(email);
+    await champ(q, 'ecran.connexion.mot_de_passe').fill(MDP_PERSONNE);
+    await bouton(q, 'ecran.connexion.bouton').click();
+    await ecran(q, 'ecran.code.titre');
+    await q.locator('#code-perdu').click();
+    await ecran(q, 'ecran.code.titre_secours');
+    await champ(q, 'ecran.code.champ_secours').fill(codes[0] ?? '');
+    await bouton(q, 'ecran.code.bouton').click();
+    await ecran(q, 'ecran.code.entre_secours');
+    expect(await q.locator('.ent-carte').innerText()).toContain(phrase('ecran.code.secours_reste', { n: 9 }));
+    await bouton(q, 'ecran.code.continuer').click();
+    await q.waitForURL(/\/v10\/cabinet\/\?c=[0-9a-f-]{36}/, { timeout: 15_000 });
+    await q.context().close();
   });
 
   // Ce que le parcours sur app.skanfact.tn a relevé le 06/10/2026, une fois l'entrée en ligne.

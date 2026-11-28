@@ -98,6 +98,7 @@ declarerTextes({
   'compte.code_attente_perimee': 'plus d\'une heure a passé depuis le début de l\'activation : recommence-la (supprime l\'ancienne ligne SkanFact de ton application)',
   'compte.mot_de_passe_actuel_faux': 'ce n\'est pas ton mot de passe actuel',
   'compte.adresse_meme': 'c\'est déjà l\'adresse de ton compte',
+  'compte.mot_de_passe_meme': 'c\'est déjà ton mot de passe : choisis-en un différent de l\'actuel',
   'compte.adresse_objet': 'Ton code SkanFact : {code}',
   'compte.adresse_texte': 'Bonjour,\n\nVoici ton code pour confirmer ta nouvelle adresse e-mail sur SkanFact :\n\n{code}\n\nIl reste valable {minutes} minutes.\n\nCe n\'est pas toi ? Ne fais rien : l\'adresse du compte ne change pas sans ce code.\n\nSkanFact',
   'compte.adresse_changee_objet': 'L\'adresse de ton compte SkanFact a changé',

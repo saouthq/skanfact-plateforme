@@ -221,6 +221,9 @@ export async function changerMotDePasse(ctx: Contexte, qui: Qui, actuel: string,
   const bloque = await attente(ctx, email, tx);
   if (bloque) return bloque;
   if (!await motDePasseBon(ctx, email, actuel, tx)) return erreur(ctx, email, { ok: false, motif: motif('compte.mot_de_passe_actuel_faux'), champ: 'actuel' }, tx);
+  // (1.390.32, issue 4 ENTREE-24) Le même mot de passe n'est pas un changement : « Mot de passe changé » sur un mot de
+  // passe qui n'a pas bougé laissait croire à une protection neuve.
+  if (nouveau === actuel) return { ok: false, motif: motif('compte.mot_de_passe_meme'), champ: 'nouveau' };
   const politique = verifierPolitique(nouveau, ctx.listeVolee);
   if (!politique.ok) return { ok: false, motif: politique.motif, champ: 'nouveau' };
   const e = await empreinte(nouveau);

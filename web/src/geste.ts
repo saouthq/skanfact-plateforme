@@ -70,5 +70,8 @@ export function useGeste(deconnecte: () => void) {
     const refuse = vise || aussi !== undefined;
     return { faute: refuse, n: refuse ? faute?.n : undefined, refus: vise ? faute?.texte : aussi, vise };
   };
-  return { faute, occupe, api, geste, refuser, refuserTous, sur };
+  // (1.390.32, issue 4 ENTREE-24) Effacer un refus quand l'écran change de question (le code du téléphone devient un
+  // code de secours) : il ne suit pas sur une case vide qui n'a rien refusé.
+  const effacer = useCallback(() => setFaute(null), []);
+  return { faute, occupe, api, geste, refuser, refuserTous, sur, effacer };
 }

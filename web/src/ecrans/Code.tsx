@@ -30,15 +30,21 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
   const [envoi, setEnvoi] = useState(defi.methode === 'sms' ? defi.envoi : 'parti');
   const [renvoye, setRenvoye] = useState(false);
   const [perime, setPerime] = useState(false);
+  const [restants, setRestants] = useState<number | null>(null);
   const decompte = useDecompte();
   const sms = defi.methode === 'sms';
 
   const envoyer = () => g.geste(async () => {
     let r;
     try {
-      r = await appeler<{ etat: string; jeton?: string }>('POST', '/connexion/code', { defi: defi.defi, code: code.replace(/\s/g, ''), posteDUnAutre: defi.posteDUnAutre });
+      r = await appeler<{ etat: string; jeton?: string; secoursRestants?: number }>('POST', '/connexion/code', { defi: defi.defi, code: code.replace(/\s/g, ''), posteDUnAutre: defi.posteDUnAutre });
     } catch (x) { g.refuser({ texte: phrase(x instanceof ErreurReseau ? 'ecran.erreur_reseau' : 'ecran.erreur_serveur'), champ: null }); return; }
-    if (r.corps.etat === 'connecte' && r.corps.jeton) { session.ouvrir(r.corps.jeton, !defi.posteDUnAutre); connecte(); }
+    if (r.corps.etat === 'connecte' && r.corps.jeton) {
+      session.ouvrir(r.corps.jeton, !defi.posteDUnAutre);
+      // (1.390.32, issue 4 ENTREE-24) Entré par un code de secours : on dit combien il en reste avant d'ouvrir l'application
+      // (un message passager ne survivrait pas à son chargement), et quoi faire quand c'est peu.
+      if (typeof r.corps.secoursRestants === 'number') setRestants(r.corps.secoursRestants); else connecte();
+    }
     // Un code faux tient au champ du code, même quand le serveur ne le nomme pas.
     // (ENTREE-10) Un défi périmé ne se répare pas en retapant : on recommence la connexion.
     else if ((r.corps as { perime?: boolean }).perime) { setPerime(true); g.refuser({ ...refusDe(r), champ: null }); }
@@ -63,6 +69,12 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
     </span>
   ) : null;
 
+  if (restants !== null) return (
+    <Carte icone="cle" titre={titre('ecran.code.entre_secours')}
+      sous={phrase(restants === 0 ? 'ecran.code.secours_aucun' : restants === 1 ? 'ecran.code.secours_reste_un' : 'ecran.code.secours_reste', { n: restants })}
+      onSubmit={connecte} pied={<Bouton principal type="submit">{titre('ecran.code.continuer')}</Bouton>} />
+  );
+
   return (
     <Carte icone={secours ? 'cle' : 'telephone'} titre={titre(secours ? 'ecran.code.titre_secours' : 'ecran.code.titre')}
       sous={secours ? phrase('ecran.code.sous_secours') : sousSms ?? phrase('ecran.code.application')}
@@ -72,7 +84,7 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
       aide={<>
         {renvoi}
         <b>{titre(secours ? 'ecran.code.retrouve' : 'ecran.code.perdu')}</b>
-        <button type="button" id="code-perdu" className="ent-lien" onClick={() => { setSecours(!secours); setCode(''); }}>{titre(secours ? 'ecran.code.utiliser_telephone' : 'ecran.code.utiliser_secours')}</button>
+        <button type="button" id="code-perdu" className="ent-lien" onClick={() => { setSecours(!secours); setCode(''); g.effacer(); }}>{titre(secours ? 'ecran.code.utiliser_telephone' : 'ecran.code.utiliser_secours')}</button>
       </>}>
       <Champ key={secours ? 'secours' : 'telephone'} classe={`ent-code${secours ? ' secours' : ''}`} libelle={titre(secours ? 'ecran.code.champ_secours' : sms ? 'ecran.code.sms_champ' : 'ecran.code.champ')}
         aide={phrase('ecran.code.champ_aide')} valeur={code} changer={setCode} autoComplete="one-time-code" inputMode={secours ? 'text' : 'numeric'} premier

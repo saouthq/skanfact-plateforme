@@ -8531,3 +8531,19 @@ autre, une fois en Saisie). Rien ne changeait à l'écran : le livre s'ouvrait s
 - Un dossier dont la paie répond la relit à chaque ouverture, comme avant.
 
 Essai : `tests/moteur/paie-refusee-livre-1390.test.ts`.
+
+## 1.390.32 — L'écran du code et le mot de passe (issue 4, ENTREE-24)
+
+Pas corrigé à la contre-vérification, quatre détails :
+
+- Un code faux, puis « Utiliser un code de secours » : le refus suivait sur la case vide du code de secours, et revenait
+  au retour. Il s'efface quand l'écran change de question.
+- Entré par un code de secours, rien ne disait combien il en restait. L'écran le dit avant d'ouvrir l'application
+  (« Il te reste 9 codes de secours »), et, quand il en reste un ou aucun, où en faire une liste neuve (« Nouveaux codes
+  de secours… », dans le compte). Un message passager ne survivait pas au chargement de l'application : c'est un écran,
+  avec « Continuer ».
+- « Changer le mot de passe » avec le même : « Mot de passe changé », alors que rien n'avait bougé. Le serveur le refuse
+  maintenant, sur la case du nouveau mot de passe.
+- Le contraste du lien en thème sombre reste à mesurer.
+
+Essais : `tests/socle/compte.test.ts`, `tests/web/entree.test.ts`, `tests/web/parcours.test.ts`.

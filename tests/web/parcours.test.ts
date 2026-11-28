@@ -298,6 +298,13 @@ describe('le parcours, à la souris', () => {
     await champ(q, 'ecran.code.champ').fill('000000');
     await bouton(q, 'ecran.code.bouton').click();
     await expect.poll(() => q.getByRole('alert').first().innerText()).toBe(phrase('connexion.code_faux'));
+    // (1.390.32, issue 4 ENTREE-24) Le refus du code ne suit pas sur la case vide du code de secours, ni au retour.
+    await q.locator('#code-perdu').click();
+    await ecran(q, 'ecran.code.titre_secours');
+    expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
+    await q.locator('#code-perdu').click();
+    await ecran(q, 'ecran.code.titre');
+    expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
     await champ(q, 'ecran.code.champ').fill(codeTotp(depuisBase32(secret), Date.now()));
     await bouton(q, 'ecran.code.bouton').click();
     await q.waitForURL(new RegExp(`/v10/\\?e=${ent}`), { timeout: 15_000 });

@@ -198,6 +198,14 @@ describe('de nouveaux codes de secours', () => {
     };
     expect(await essai(p.secours[0] ?? '')).toBe('refuse');
     expect(await essai(r.codes[0] ?? '')).toBe('connecte');
+    // (1.390.32, issue 4 ENTREE-24) Entré par un code de secours, on sait combien il en reste ; par le code du téléphone, rien.
+    const avec = async (code: string) => {
+      const c = await connecter(sansRelais, { email: p.email, motDePasse: MDP, appareil: POSTE });
+      if (c.etat !== 'code') throw new Error('code attendu');
+      return validerCode(sansRelais, { defi: c.defi, code });
+    };
+    expect(await avec(r.codes[1] ?? '')).toMatchObject({ etat: 'connecte', secoursRestants: 8 });
+    expect('secoursRestants' in (await avec(codeDe(p.secret)))).toBe(false);
   });
 });
 
@@ -208,6 +216,8 @@ describe('changer son mot de passe', () => {
     if (autre.etat !== 'connecte') throw new Error('connexion attendue');
     expect(await changerMotDePasse(ctx, p.qui, 'pas-le-bon-du-tout', 'Un-nouveau-mot-de-passe')).toMatchObject({ ok: false, champ: 'actuel' });
     expect(await changerMotDePasse(ctx, p.qui, MDP, 'court')).toMatchObject({ ok: false, champ: 'nouveau' });
+    // (1.390.32, issue 4 ENTREE-24) Le même mot de passe n'est pas un changement.
+    expect(await changerMotDePasse(ctx, p.qui, MDP, MDP)).toMatchObject({ ok: false, champ: 'nouveau' });
     expect(await changerMotDePasse(ctx, p.qui, MDP, 'Un-nouveau-mot-de-passe')).toEqual({ ok: true });
     expect(await quiEst(sansRelais, p.jeton)).not.toBeNull();
     expect(await quiEst(sansRelais, autre.jeton)).toBeNull();
