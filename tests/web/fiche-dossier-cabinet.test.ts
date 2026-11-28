@@ -140,11 +140,26 @@ describe('la fiche du dossier au Cabinet, à la souris', () => {
     expect(await p.locator('#fd-bv').innerText()).toBe('Bienvenue au cabinet, Hôtel Les Pins');
     expect(await p.locator('#page-fd .btn-primary').allInnerTexts()).toEqual(['Écrire à Mounir']);
 
+
     // Un dossier qui n'est plus dans le portefeuille : il le dit, et ramène aux dossiers.
     await p.evaluate(() => { location.hash = '#/dossier/inconnu-123'; });
     await expect.poll(() => p.locator('#page-fd-x').innerText().catch(() => '')).toMatch(/Ce dossier n'est plus dans ton portefeuille/);
     await p.getByRole('button', { name: 'Revenir à Tous les dossiers' }).click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/dossiers');
+    expect(erreurs).toEqual([]);
+  });
+
+  it('un dossier tenu au cabinet au nom long : « Écrire au client », « tenu au cabinet » une fois', async () => {
+    const { associe, cab } = await unCabinet();
+    const { p, erreurs } = await contexte(associe);
+    // (1.390.29, issue 6 CAB-18) Un dossier tenu au cabinet, au nom long et sans contact : le bouton dit « au client »
+    // (le nom entier en infobulle), et « tenu au cabinet » ne s'écrit qu'une fois sous le titre.
+    const long = 'Essai Société de Transport et de Logistique du Grand Tunis et du Cap Bon';
+    const tenuLong = String((await api('POST', `/cabinets/${cab.id}/dossiers`, associe, { raisonSociale: long })).corps.entreprise);
+    await ouvrir(p, cab.id, tenuLong, '#fd-ecrire-hors');
+    expect((await p.locator('#fd-ecrire-hors').innerText()).trim()).toBe('Écrire au client…');
+    expect(await p.locator('#fd-ecrire-hors').getAttribute('title')).toBe(`Écrire à ${long}`);
+    expect(((await p.locator('.fd-tete .fd-sous').innerText()).match(/tenu au cabinet/g) || []).length).toBe(1);
     expect(erreurs).toEqual([]);
   });
 

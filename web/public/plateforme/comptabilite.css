@@ -107,3 +107,6 @@
   .cp-mo { flex: 0 0 78px; min-height: 44px; scroll-snap-align: start; }
   .cp-ex { flex: 0 0 auto; }
 }
+/* (1.390.29, issue 6 CAB-18) Sous le titre de la comptabilité, le nom du dossier et sa pastille « tenu au cabinet » se
+   lisaient d'un seul tenant (« …du Cap Bon tenu au cabinet ») : la pastille s'écarte du nom. */
+.cp-tete .fd-sous > .cd-li { margin-inline-start: 8px; }

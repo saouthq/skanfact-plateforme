@@ -8495,3 +8495,16 @@ relance » alors que c'est le cabinet qui l'a réglé.
 - Les Relances : « le jour de relance du cabinet », qui vaut pour chacun.
 
 Essais : `tests/web/cabinet-equipe.test.ts`, `tests/web/fiche-dossier-cabinet.test.ts`.
+
+## 1.390.29 — Le nom long d'un dossier ne déborde plus de son en-tête (issue 6, CAB-18)
+
+Pas corrigé à la contre-vérification : sur « Essai Société de Transport et de Logistique du Grand Tunis et du Cap Bon »,
+le bouton « Écrire à Essai Société … du Cap Bon… » prenait presque toute la largeur ; « tenu au cabinet » s'écrivait deux
+fois sous le titre (le texte, puis la pastille) ; et dans la comptabilité, « …du Cap Bon tenu au cabinet » se lisait d'un
+seul tenant.
+
+- Sans prénom de contact, le bouton dit **« Écrire au client »** ; le nom entier vit dans son infobulle.
+- Sous le titre, la pastille « tenu au cabinet » suffit : le texte ne la répète plus.
+- Dans la comptabilité, la pastille s'écarte du nom.
+
+Essai : `tests/web/fiche-dossier-cabinet.test.ts`.

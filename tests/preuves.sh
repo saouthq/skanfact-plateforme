@@ -33088,6 +33088,14 @@ prouver 'le client jamais relancé dit au masculin' modules/socle/ecrans/cabinet
   "(prenom ? \`Aucune relance n'a encore été envoyée à \${prenom}.\`" "(prenom ? \`\${prenom} n'a jamais été relancé.\`" \
   'au bureau : rien reçu depuis juillet, un seul geste'
 
+# 1.390.29 — CAB-18 : sur un dossier au nom long, « Écrire à <raison sociale> » et « tenu au cabinet » deux fois.
+prouver 'la fiche qui écrit à la raison sociale entière' modules/socle/ecrans/cabinet/app-1.js \
+  "    const aQui = prenom ? \`à \${esc(prenom)}\` : 'au client'," "    const aQui = \`à \${esc(prenom || d.name)}\`," \
+  'un dossier tenu au cabinet au nom long'
+prouver 'la fiche qui dit deux fois tenu au cabinet' modules/socle/ecrans/cabinet/app-1.js \
+  "|| d.matricule || (d.manual ? '' : 'sur SkanFact'); return qui" "|| d.matricule || (d.manual ? 'tenu au cabinet' : 'sur SkanFact'); return qui" \
+  'un dossier tenu au cabinet au nom long'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
