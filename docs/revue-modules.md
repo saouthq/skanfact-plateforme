@@ -8456,3 +8456,17 @@ mois doit le reverser.
   version d'après.
 
 Essai : `tests/web/cabinet-exemple-1370.test.ts`.
+
+## 1.390.26 — La paie de l'exercice d'avant de l'exemple passe par les bulletins (issue 9, CABDECLARER-40, fin)
+
+Dans le dossier d'exemple, l'exercice d'avant écrivait sa paie à la main : chaque mois une pièce « 640 au débit, 425 au
+crédit » de 4 320 DT, et le virement, sans CNSS, sans retenue à la source, sans TFP ni FOPROLOS. Un comptable qui ouvrait
+la déclaration d'employeur ou la CNSS de l'an dernier n'y trouvait rien.
+
+- L'exercice d'avant passe par **la même porte que l'exercice en cours** : un bulletin par salarié et par mois, validé,
+  payé et remis le dernier jour ; l'écriture de paie et le virement sont ceux du serveur. L'apprenti, embauché en février,
+  n'a pas de bulletin de janvier.
+- Ce que la paie laisse à payer (retenues, TFP et FOPROLOS le 25 du mois d'après, la CNSS chaque trimestre) part de la
+  banque comme dans l'exercice en cours — y compris la CNSS du dernier trimestre, payée en janvier.
+
+Essai : `tests/web/cabinet-exemple-1370.test.ts`.

@@ -33070,6 +33070,11 @@ prouver 'l exemple du Cabinet sans timbre sur ses factures' web/public/plateform
   "    const TIMBRE = 1_000;" "    const TIMBRE = 0;" \
   'un clic charge un dossier d'"'"'exemple complet'
 
+# 1.390.26 — CABDECLARER-40 : la paie de l'exercice d'avant de l'exemple était écrite à la main, sans CNSS ni retenue.
+prouver 'l exemple du Cabinet dont l exercice d avant n a pas de bulletins' web/public/plateforme/exemple-cabinet.js \
+  "        await paieDuMois(Y1, m, true);" "        void paieDuMois;" \
+  'un clic charge un dossier d'"'"'exemple complet'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -105,6 +105,9 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
           // (1.378.4, issue 9 CABDECLARER-39) « loyer d'octobre », jamais « loyer de octobre ».
           malElides: l.ecritures.filter((e) => / de (avril|août|octobre)/.test(e.libelle ?? '')).length, elides: l.ecritures.filter((e) => / d'(avril|août|octobre)/.test(e.libelle ?? '')).length,
           // (1.390.25, issue 9 CABDECLARER-40) Les factures de l'hôtel et du café portent leur timbre, que la déclaration reverse.
+          // (1.390.26, CABDECLARER-40) La paie de l'exercice d'avant passe par les bulletins : sa CNSS et ses retenues y sont.
+          cnssPaie: l.ecritures.some((e) => e.journal === 'PAIE' && e.lignes.some((x) => /^453/.test(String(x.compte)))),
+          retenuesPaie: l.ecritures.some((e) => e.journal === 'PAIE' && e.lignes.some((x) => /^432/.test(String(x.compte)))),
           timbres: l.ecritures.filter((e) => e.journal === 'VT' && e.lignes.some((x) => String(x.compte) === '4368')).length,
           soldeTimbre: Math.round(1000 * l.ecritures.reduce((t, e) => t + e.lignes.filter((x) => String(x.compte) === '4368').reduce((u, x) => u + (Number(x.debit) || 0) - (Number(x.credit) || 0), 0), 0)),
           bulletins: l.bulletins.length, salaries: l.salaries.length, dotation: l.ecritures.some((e) => e.lignes.some((x) => String(x.compte).startsWith('681'))), paie: l.ecritures.filter((e) => e.journal === 'PAIE').length };
@@ -122,6 +125,9 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect([lu.avant.immobilisations, lu.avant.inventaires, lu.avant.dotation]).toEqual([1, 1, true]);
     // Vingt-quatre factures à timbre, tous reversés par les douze déclarations : le 4368 finit soldé.
     expect([lu.avant.timbres, lu.avant.soldeTimbre]).toEqual([24, 0]);
+    // La paie de l'exercice d'avant : un bulletin par salarié et par mois (l'apprenti, embauché en février, n'a pas de
+    // bulletin de janvier), avec sa CNSS et ses retenues, comme l'exercice en cours.
+    expect([lu.avant.bulletins, lu.avant.paie >= 12, lu.avant.cnssPaie, lu.avant.retenuesPaie]).toEqual([35, true, true, true]);
     // L'exercice en cours : ouvert, déclaré jusqu'à l'avant-dernier mois ; le brouillard n'est que du mois en cours.
     expect(lu.cours.clos).toBe(false);
     expect(lu.cours.deposees).toEqual(Array.from({ length: Math.max(0, M - 2) }, (_, i) => mois(A, i + 1)));

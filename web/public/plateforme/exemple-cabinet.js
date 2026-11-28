@@ -110,6 +110,53 @@
           lignes: [{ compte: '4365', tiers: '', libelle: '', debit: dt(Number(ligne.credit) * 1000), credit: '' }, { compte: '532', tiers: '', libelle: '', debit: '', credit: dt(Number(ligne.credit) * 1000) }] } : null;
       };
 
+      // ── Les salariés et la paie d'un mois, par la porte de la paie, pour les deux exercices ──
+      // (1.390.26, issue 9 CABDECLARER-40) L'exercice d'avant écrivait sa paie à la main (640 au débit, 425 au crédit),
+      // sans CNSS, sans retenue, sans TFP ni FOPROLOS. Il passe par les bulletins, comme l'exercice en cours.
+      /** @type {{ id: string, brut: number, embauche: string }[]} */ const salaries = [];
+      for (const sal of [{ nom: 'Hédi Ben Salem', emploi: 'Boulanger', brut: 1650, embauche: `${Y1 - 2}-03-01` }, { nom: 'Amel Trabelsi', emploi: 'Vendeuse', brut: 980, embauche: `${Y1 - 1}-09-01` },
+        { nom: 'Youssef Mejri', emploi: 'Apprenti pâtissier', brut: 780, embauche: `${Y1}-02-01` }]) {
+        const r = await api.saveSalarie({ dossierId: id, annee: Y1, salarie: sal });
+        salaries.push({ id: String(r.salarie.id), brut: sal.brut, embauche: sal.embauche });
+      }
+      // Ce qu'un mois laisse à payer le mois d'après : la TVA, les retenues sur salaires ; la CNSS, chaque trimestre.
+      /** @type {any[]} */ let aPayer = [];
+      let cnssDuTrimestre = 0;
+      /** @type {any} */ let livre = null;
+      const bq = (/** @type {string} */ date, /** @type {string} */ ref, /** @type {string} */ libelle, /** @type {string} */ compte, /** @type {number} */ millimes) => ({ date, journal: 'BQ', piece: ref, libelle,
+        lignes: [{ compte, tiers: '', libelle: '', debit: dt(millimes), credit: '' }, { compte: '532', tiers: '', libelle: '', debit: '', credit: dt(millimes) }] });
+      /** Ce qu'un mois laisse à payer dans le mois courant, retiré de la liste. @param {number} a @param {number} m @param {number} limite */
+      const payesDuMois = (a, m, limite) => {
+        const duMois = aPayer.filter((x) => x.date.slice(0, 7) === `${a}-${deux(m)}` && Number(x.date.slice(8)) <= limite);
+        aPayer = aPayer.filter((x) => !duMois.includes(x) && x.date.slice(0, 7) > `${a}-${deux(m)}`);
+        return duMois;
+      };
+      // La paie du mois : un bulletin par salarié embauché (une prime en juin, une absence en mars), validés puis payés le
+      // dernier jour ; le serveur tient l'écriture de paie et le virement des salaires. Le mois se valide ensuite.
+      /** @param {number} a @param {number} m @param {boolean} remis */
+      const paieDuMois = async (a, m, remis) => {
+        /** @type {string[]} */ const bulletins = [];
+        const dernier = jour(a, m, 31), sa = m === 12 ? a + 1 : a, sm = m === 12 ? 1 : m + 1;
+        for (const [k, sal] of salaries.entries()) {
+          if (sal.embauche > dernier) continue;
+          const r = await api.saveBulletin({ dossierId: id, annee: a, bulletin: { salarieId: sal.id, annee: a, mois: m, brut: sal.brut, joursTravailles: 26, joursAbsence: m === 3 && k === 1 ? 2 : 0,
+            primes: m === 6 ? [{ label: 'Prime de l\'Aïd', amount: 150, taxable: true }] : [], retenues: [] } });
+          bulletins.push(String(r.bulletin.id));
+        }
+        await api.marquerBulletins({ dossierId: id, annee: a, ids: bulletins, champs: { valideLe: dernier } });
+        // Payés le dernier jour ; remis aux salariés, sauf ceux du mois dernier (un geste laissé au comptable).
+        await api.marquerBulletins({ dossierId: id, annee: a, ids: bulletins, champs: { paidDate: dernier, ...(remis ? { remisLe: dernier } : {}) } });
+        livre = (await validerLeMois(a, m)).livre;
+        // Les dettes de la paie, lues sur son écriture : les retenues et les taxes se paient le 25, la CNSS chaque trimestre.
+        const credits = (/** @type {RegExp} */ comptes) => Math.round(1000 * (livre.ecritures || []).filter((/** @type {any} */ e) => e.journal === 'PAIE' && String(e.date).slice(0, 7) === `${a}-${deux(m)}`)
+          .reduce((/** @type {number} */ t, /** @type {any} */ e) => t + e.lignes.filter((/** @type {any} */ l) => comptes.test(String(l.compte))).reduce((/** @type {number} */ u, /** @type {any} */ l) => u + (Number(l.credit) || 0), 0), 0));
+        const comptesDe = (/** @type {RegExp} */ comptes) => [...new Set((livre.ecritures || []).filter((/** @type {any} */ e) => e.journal === 'PAIE').flatMap((/** @type {any} */ e) => e.lignes.map((/** @type {any} */ l) => String(l.compte))).filter((/** @type {string} */ c) => comptes.test(c)))];
+        for (const c of comptesDe(/^43[23]/)) { const n = credits(new RegExp(`^${c}$`)); if (n > 0) aPayer.push(bq(jour(sa, sm, 25), `${/^432/.test(c) ? 'IRPP' : 'TFP'}-${deux(m)}`, `Télépaiement ${/^432/.test(c) ? 'retenues sur salaires' : 'TFP et FOPROLOS'} ${deMois(m)}`, c, n)); }
+        cnssDuTrimestre += credits(/^453/);
+        if (m % 3 === 0 && cnssDuTrimestre > 0) { aPayer.push(bq(jour(sa, sm, 15), `CNSS-T${m / 3}`, `CNSS du ${m / 3}${m === 3 ? 'er' : 'e'} trimestre`, comptesDe(/^453/)[0] || '4531', cnssDuTrimestre)); cnssDuTrimestre = 0; }
+        return dernier;
+      };
+
       // ── L'exercice d'avant : repris sur ses soldes, tenu douze mois, inventorié, amorti, clôturé ──
       dire(`L'exercice ${Y1} : la reprise des soldes…`);
       await api.reprendre({ dossierId: id, annee: Y1, ouverture: [
@@ -121,17 +168,12 @@
         valeur: 36000, residuelle: 0, duree: 10, methode: 'lineaire', compte: '223' } });
       /** @type {{ hotel: number, cafe: number, farine: number } | null} */ let avant = null;
       /** @type {{ hotel: number, cafe: number, farine: number } | null} */ let ancien = null;
-      /** @type {any} */ let tva = null;
       let rang = 0;
-      const salairesY1 = 4_320_000;
       for (let m = 1; m <= 12; m++, rang++) {
         dire(`L'exercice ${Y1} : ${NOMS_MOIS[m - 1]}…`);
         const mois = piecesDuMois(Y1, m, rang);
-        const pieces = [...mois.pieces, ...(avant ? reglementsDuMois(Y1, m, avant, undefined, ancien) : []), ...(tva ? [tva] : []),
-          { date: jour(Y1, m, 31), journal: 'PAIE', piece: `PAIE-${deux(m)}`, libelle: `Salaires ${deMois(m)} · 3 salariés`, lignes: [{ compte: '640', tiers: '', libelle: '', debit: dt(salairesY1), credit: '' }, { compte: '425', tiers: '', libelle: '', debit: '', credit: dt(salairesY1) }] },
-          { date: jour(Y1, m, 31), journal: 'BQ', piece: `VIR-SAL-${deux(m)}`, libelle: 'VIR salaires', lignes: [{ compte: '425', tiers: '', libelle: '', debit: dt(salairesY1), credit: '' }, { compte: '532', tiers: '', libelle: '', debit: '', credit: dt(salairesY1) }] }];
-        await ecrire(pieces);
-        await validerLeMois(Y1, m);
+        await ecrire([...mois.pieces, ...(avant ? reglementsDuMois(Y1, m, avant, undefined, ancien) : []), ...payesDuMois(Y1, m, 31)]);
+        await paieDuMois(Y1, m, true);
         if (m === 12) {
           // Les écritures d'inventaire, avant que décembre ne se ferme : le stock compté, les dotations de l'année.
           dire(`L'exercice ${Y1} : l'inventaire et les amortissements…`);
@@ -142,7 +184,7 @@
           await api.ecrireDotations({ dossierId: id, annee: Y1 });
           await api.validerLot({ dossierId: id, annee: Y1 });
         }
-        tva = await declarer(Y1, m);
+        const tva = await declarer(Y1, m); if (tva) aPayer.push(tva);
         ancien = avant; avant = mois;
       }
       dire(`L'exercice ${Y1} : la clôture, les à-nouveaux…`);
@@ -151,46 +193,13 @@
       await api.validerLot({ dossierId: id, annee: A });
 
       // ── L'exercice en cours : tenu jusqu'au mois dernier, déclaré jusqu'à l'avant-dernier ──
-      /** @type {{ id: string, brut: number }[]} */ const salaries = [];
-      for (const sal of [{ nom: 'Hédi Ben Salem', emploi: 'Boulanger', brut: 1650, embauche: `${Y1 - 2}-03-01` }, { nom: 'Amel Trabelsi', emploi: 'Vendeuse', brut: 980, embauche: `${Y1 - 1}-09-01` },
-        { nom: 'Youssef Mejri', emploi: 'Apprenti pâtissier', brut: 780, embauche: `${Y1}-02-01` }]) {
-        const r = await api.saveSalarie({ dossierId: id, annee: A, salarie: sal });
-        salaries.push({ id: String(r.salarie.id), brut: sal.brut });
-      }
-      // Ce qu'un mois laisse à payer le mois d'après : la TVA, les retenues sur salaires ; la CNSS, chaque trimestre.
-      /** @type {any[]} */ let aPayer = tva ? [tva] : [];
-      let cnssDuTrimestre = 0;
-      /** @type {any} */ let livre = null;
-      const bq = (/** @type {string} */ date, /** @type {string} */ ref, /** @type {string} */ libelle, /** @type {string} */ compte, /** @type {number} */ millimes) => ({ date, journal: 'BQ', piece: ref, libelle,
-        lignes: [{ compte, tiers: '', libelle: '', debit: dt(millimes), credit: '' }, { compte: '532', tiers: '', libelle: '', debit: '', credit: dt(millimes) }] });
       for (let m = 1; m <= M; m++, rang++) {
         const enCours = m === M, limite = enCours ? J : 31;
         dire(`L'exercice ${A} : ${NOMS_MOIS[m - 1]}…`);
         const mois = piecesDuMois(A, m, rang, enCours ? J : undefined);
-        const duMois = aPayer.filter((x) => x.date.slice(0, 7) === `${A}-${deux(m)}` && Number(x.date.slice(8)) <= limite);
-        aPayer = aPayer.filter((x) => !duMois.includes(x) && x.date.slice(0, 7) > `${A}-${deux(m)}`);
-        await ecrire([...mois.pieces, ...(avant ? reglementsDuMois(A, m, avant, enCours ? J : undefined, ancien) : []), ...duMois]);
+        await ecrire([...mois.pieces, ...(avant ? reglementsDuMois(A, m, avant, enCours ? J : undefined, ancien) : []), ...payesDuMois(A, m, limite)]);
         if (enCours) break;
-        // La paie du mois, par la porte de la paie : un bulletin par salarié (une prime en juin, une absence en mars),
-        // validés puis payés le dernier jour ; le serveur tient l'écriture de paie et le virement des salaires.
-        /** @type {string[]} */ const bulletins = [];
-        for (const [k, sal] of salaries.entries()) {
-          const r = await api.saveBulletin({ dossierId: id, annee: A, bulletin: { salarieId: sal.id, annee: A, mois: m, brut: sal.brut, joursTravailles: 26, joursAbsence: m === 3 && k === 1 ? 2 : 0,
-            primes: m === 6 ? [{ label: 'Prime de l\'Aïd', amount: 150, taxable: true }] : [], retenues: [] } });
-          bulletins.push(String(r.bulletin.id));
-        }
-        const dernier = jour(A, m, 31), sa = m === 12 ? A + 1 : A, sm = m === 12 ? 1 : m + 1;
-        await api.marquerBulletins({ dossierId: id, annee: A, ids: bulletins, champs: { valideLe: dernier } });
-        // Payés le dernier jour ; remis aux salariés, sauf ceux du mois dernier (un geste laissé au comptable).
-        await api.marquerBulletins({ dossierId: id, annee: A, ids: bulletins, champs: { paidDate: dernier, ...(m < M - 1 ? { remisLe: dernier } : {}) } });
-        livre = (await validerLeMois(A, m)).livre;
-        // Les dettes de la paie, lues sur son écriture : les retenues et les taxes se paient le 25, la CNSS chaque trimestre.
-        const credits = (/** @type {RegExp} */ comptes) => Math.round(1000 * (livre.ecritures || []).filter((/** @type {any} */ e) => e.journal === 'PAIE' && String(e.date).slice(0, 7) === `${A}-${deux(m)}`)
-          .reduce((/** @type {number} */ t, /** @type {any} */ e) => t + e.lignes.filter((/** @type {any} */ l) => comptes.test(String(l.compte))).reduce((/** @type {number} */ u, /** @type {any} */ l) => u + (Number(l.credit) || 0), 0), 0));
-        const comptesDe = (/** @type {RegExp} */ comptes) => [...new Set((livre.ecritures || []).filter((/** @type {any} */ e) => e.journal === 'PAIE').flatMap((/** @type {any} */ e) => e.lignes.map((/** @type {any} */ l) => String(l.compte))).filter((/** @type {string} */ c) => comptes.test(c)))];
-        for (const c of comptesDe(/^43[23]/)) { const n = credits(new RegExp(`^${c}$`)); if (n > 0) aPayer.push(bq(jour(sa, sm, 25), `${/^432/.test(c) ? 'IRPP' : 'TFP'}-${deux(m)}`, `Télépaiement ${/^432/.test(c) ? 'retenues sur salaires' : 'TFP et FOPROLOS'} ${deMois(m)}`, c, n)); }
-        cnssDuTrimestre += credits(/^453/);
-        if (m % 3 === 0 && cnssDuTrimestre > 0) { aPayer.push(bq(jour(sa, sm, 15), `CNSS-T${m / 3}`, `CNSS du ${m / 3}${m === 3 ? 'er' : 'e'} trimestre`, comptesDe(/^453/)[0] || '4531', cnssDuTrimestre)); cnssDuTrimestre = 0; }
+        const dernier = await paieDuMois(A, m, m < M - 1);
         if (m < M - 1) { const t = await declarer(A, m); if (t) aPayer.push(t); } else await valider(dernier);
         ancien = avant; avant = mois;
       }
