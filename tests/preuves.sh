@@ -20125,7 +20125,7 @@ prouver 'ux3 147 : « 0 en retard » sous « Reste à encaisser »' modules/socl
   "(late.length ? \`dont \${nb(lateAmount)} en retard\` : 'rien en retard')" "(\`dont \${nb(lateAmount)} en retard\`)" \
   'avant la première facture, la bienvenue en tête ; une facture émise, l'"'"'À faire et les chiffres d'"'"'abord, puis ce qui reste'
 prouver 'ux3 147 : « 0 devis envoyé » sous « Devis en attente »' modules/socle/ecrans/entreprise/app-1.js \
-  " : 'aucun devis en attente de réponse', devisX," " : '0 devis envoyé', devisX," \
+  ' : `${h(cur)} · aucun devis en attente de réponse`, devisX,' ' : '"'"'0 devis envoyé'"'"', devisX,' \
   'avant la première facture, la bienvenue en tête ; une facture émise, l'"'"'À faire et les chiffres d'"'"'abord, puis ce qui reste'
 # (1.289.0) « ux3 148 : les filtres du téléphone… » retirée : le test du Cabinet reste vert sans la règle (mesuré).
 # À reprendre : « Preuves à recouvrir ».
@@ -33116,6 +33116,14 @@ prouver 'le même mot de passe accepté comme un changement' serveur/compte.ts \
 prouver 'les codes de secours restants jamais dits' serveur/connexion.ts \
   "  if (secours) {" "  if (false) {" \
   'les nouveaux remplacent le code une fois'
+
+# 1.390.33 — ENTREE-19 : l'Accueil réduit à « . », et un zéro sans sa devise.
+prouver 'la phrase de l accueil réduite à un point' modules/socle/ecrans/entreprise/app-1.js \
+  '|| `${pl(quandItems.length, '"'"'chose'"'"')} quand tu peux`) + '"'"'.'"'"';' '+ '"'"'.'"'"' || `${pl(quandItems.length, '"'"'chose'"'"')} quand tu peux.`);' \
+  'seulement des choses « quand tu peux »'
+prouver 'le zéro de l accueil sans sa devise' modules/socle/ecrans/entreprise/app-1.js \
+  '`${h(cur)} · aucun devis en attente de réponse`' ''"'"'aucun devis en attente de réponse'"'"'' \
+  'avant la première facture, la bienvenue en tête'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

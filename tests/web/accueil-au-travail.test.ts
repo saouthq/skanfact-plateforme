@@ -99,7 +99,9 @@ describe('l\'Accueil d\'une entreprise qui travaille déjà', () => {
     // (1.147.0) Les chiffres qui valent zéro le disent en mots, pas « 0 en retard » ni « 0 devis envoyé ».
     expect((await p.locator('[data-stat=encaisser] .sub').innerText()).replace(/\s+/g, ' ').trim()).toBe('DT · 1 facture');
     expect((await p.locator('[data-stat=encaisser] .x').innerText()).replace(/\s+/g, ' ').trim()).toBe('rien en retard');
-    expect((await p.locator('[data-stat=devis] .sub').innerText()).replace(/\s+/g, ' ').trim()).toBe('aucun devis en attente de réponse');
+    expect((await p.locator('[data-stat=devis] .sub').innerText()).replace(/\s+/g, ' ').trim()).toBe('DT · aucun devis en attente de réponse');
+    // (1.390.33, issue 4 ENTREE-19) Un zéro porte sa devise, comme les autres chiffres de l'Accueil.
+    if (await p.locator('[data-stat=dois]').count()) expect((await p.locator('[data-stat=dois] .sub').innerText()).replace(/\s+/g, ' ').trim()).toMatch(/^DT · /);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

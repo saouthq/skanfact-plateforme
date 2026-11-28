@@ -8547,3 +8547,15 @@ Pas corrigé à la contre-vérification, quatre détails :
 - Le contraste du lien en thème sombre reste à mesurer.
 
 Essais : `tests/socle/compte.test.ts`, `tests/web/entree.test.ts`, `tests/web/parcours.test.ts`.
+
+## 1.390.33 — L'Accueil : la phrase jamais réduite à « . », un zéro avec sa devise (issue 4, ENTREE-19)
+
+Pas corrigé à la contre-vérification :
+
+- Une entreprise qui n'avait que des choses « quand tu peux » lisait en tête de l'Accueil une phrase réduite à « . » : la
+  phrase ajoutait le point avant de choisir son repli, donc le repli ne servait jamais. Elle dit maintenant « 2 choses
+  quand tu peux. ».
+- « Tu dois », « On te doit » et « Devis en attente » à zéro écrivaient « 0,000 » sans « DT » (« rien à payer »), quand
+  les mêmes cartes l'écrivent dès qu'il y a un montant. Le zéro porte sa devise : « DT · rien à payer ».
+
+Essais : `tests/moteur/accueil-phrase-1390.test.ts`, `tests/web/accueil-au-travail.test.ts`.

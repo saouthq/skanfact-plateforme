@@ -4552,7 +4552,9 @@
     const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable();
     const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Commence par l'un de ces chemins.`
       : !quandItems.length ? 'Rien ne t\'attend aujourd\'hui. Tout ce qui devait partir est parti, tout ce qui est échu est payé.'
-      : [coute ? `${pl(coute, 'chose coûte', 'choses coûtent')} maintenant` : '', attend ? pl(attend, 'geste t\'attend', 'gestes t\'attendent') : ''].filter(Boolean).join(', ') + '.' || `${pl(quandItems.length, 'chose')} quand tu peux.`;
+      // (1.390.33, issue 4 ENTREE-19) La liste d'abord, le repli quand elle est vide : « '' + '.' » n'était jamais vide, et
+      // l'Accueil d'une entreprise qui n'a que des choses « quand tu peux » disait « . ».
+      : ([coute ? `${pl(coute, 'chose coûte', 'choses coûtent')} maintenant` : '', attend ? pl(attend, 'geste t\'attend', 'gestes t\'attendent') : ''].filter(Boolean).join(', ') || `${pl(quandItems.length, 'chose')} quand tu peux`) + '.';
     // (1.157.0) Le commercial : ses chiffres de vente, sans ce que l'entreprise doit ni son chiffre d'affaires (ils restent
     // au propriétaire et aux administrateurs). SkanFact ne sait pas encore qui a fait chaque pièce : les chiffres sont ceux
     // des pièces de l'entreprise, sans « mes » (une phrase que rien ne tient serait un bug).
@@ -4565,7 +4567,7 @@
       : plusVieuxDevis ? `${pendingQuotes.length > 1 ? 'le plus ancien daté' : 'daté'} ${ilYa(C.daysBetween(plusVieuxDevis, C.today()))}` : '';
     const jourLong = new Date(C.today() + 'T12:00:00Z').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
     const carte = (id, nom, v, sub, x, ton, titre) => `<div class="stat ch-c" data-stat="${id}" role="button" tabindex="0" title="${h(titre)}"><span class="lbl">${nom}</span><span class="val">${v}</span><span class="sub">${sub}</span>${x ? `<span class="x ${ton || ''}">${x}</span>` : ''}</div>`;
-    const carteDevis = () => carte('devis', 'Devis en attente', nb(sumQ(pendingQuotes)), pendingQuotes.length ? `${h(cur)} TTC · ${pl(pendingQuotes.length, 'devis', 'devis')}` : 'aucun devis en attente de réponse', devisX, expiredQuotes.length ? 'attire' : '', 'Voir les devis envoyés sans réponse');
+    const carteDevis = () => carte('devis', 'Devis en attente', nb(sumQ(pendingQuotes)), pendingQuotes.length ? `${h(cur)} TTC · ${pl(pendingQuotes.length, 'devis', 'devis')}` : `${h(cur)} · aucun devis en attente de réponse`, devisX, expiredQuotes.length ? 'attire' : '', 'Voir les devis envoyés sans réponse');
     const derniers = recent.slice(0, 6);
     const ligneDerniere = d => {
       const st = d.type === 'facture' || d.type === 'avoir' ? lfEtiquette(d, lfStatut(d)) : `<span class="badge ${h(effStatus(d))}">${h(C.statusLabel(effStatus(d), d.type).replace(/^./, x => x.toUpperCase()))}</span>`;
@@ -4583,8 +4585,8 @@
       ${!duGrain ? (urgentDabord ? pas : todoPanel(pasEnCours)) : `
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
-        ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${pl(open.length, 'facture')}` : 'rien à encaisser', open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
-        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : 'rien à payer', dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
+        ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
+        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : `${h(cur)} · rien à payer`, dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial ? '' : carteDevis()}
       </div>
