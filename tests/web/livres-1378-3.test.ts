@@ -288,4 +288,23 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     expect(erreurs).toEqual([]);
     await ctx.close();
   }, 120_000);
+
+  it('(1.390.22) sans livre, « Une écriture » mène au geste qui le commence', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Menuiserie Sans Livre' })).corps.entreprise);
+    const erreurs: string[] = [];
+    const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/journal/2026`);
+    await p.locator('#lv-reprendre').waitFor({ timeout: 15_000 });
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await p.locator('#cp-ecrire').click();
+    await expect.poll(() => p.locator('#toast').innerText().catch(() => '')).toBe('2026 n\'a pas encore de livre : commence-le, la saisie s\'ouvre ensuite.');
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('lv-reprendre');
+    expect(erreurs).toEqual([]);
+    await ctx.close();
+  }, 120_000);
 });

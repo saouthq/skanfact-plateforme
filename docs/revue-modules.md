@@ -8409,3 +8409,14 @@ qu'on venait justement de lettrer.
   compte du même exercice du même client.
 
 Essai : `tests/web/paiement-groupe-1360.test.ts`.
+
+## 1.390.22 — Sans livre, « + Une écriture » mène au geste qui le commence (issue 9, CABDECLARER-42)
+
+Pas corrigé à la contre-vérification : sur un dossier qui n'a pas encore de livre, le bouton « + Une écriture » de l'en-tête
+restait actif et un clic ne faisait rien — la saisie retombait sur le journal, sans grille.
+
+- Le clic **amène le curseur sur « Commencer le livre de 2026… »** et le dit : « 2026 n'a pas encore de livre : commence-le,
+  la saisie s'ouvre ensuite. » C'est la même parade que l'exercice clos (CABSAISIE-27).
+- La page grisée « telle qu'elle deviendra » derrière l'encart est un travail de dessin à part, avec les autres états vides.
+
+Essai : `tests/web/livres-1378-3.test.ts`.

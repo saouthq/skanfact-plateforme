@@ -7915,6 +7915,13 @@
         toast(`L'exercice ${livresState.annee} est clos : on n'y saisit plus.`);
         return;
       }
+      // (1.390.22, issue 9 CABDECLARER-42) Sans livre, le bouton ne restait pas sans effet non plus : la saisie retombait sur
+      // le journal, sans grille, et rien ne bougeait. Il mène au geste qui commence le livre, et dit pourquoi.
+      if (livresState.livreEtat === 'absent') {
+        const rp = $('#lv-reprendre'); if (rp) { rp.scrollIntoView({ block: 'center' }); rp.focus(); }
+        toast(`${livresState.annee} n'a pas encore de livre : commence-le, la saisie s'ouvre ensuite.`);
+        return;
+      }
       if (sxState.mode === 'km' && !sxState.grille) { sxState.grille = true; if (livresState.onglet === 'saisie') drawLivres(view, dossier); } if (livresState.onglet !== 'saisie') allerSousOnglet(view, dossier, 'saisie'); const champ = $('#sa-date'); if (champ) { champ.scrollIntoView({ block: 'center' }); champ.focus(); } };
     $$('[data-ident]', view).forEach(b3 => { b3.onclick = () => dossierForm(dossier); });
     const cy = $('#ca-year');

@@ -33047,6 +33047,11 @@ prouver 'le compte rendu du lettrage automatique qui ne se lit pas dans la page'
   "        s.autoBilan = { dossier: dossier.id," "        s.autoBilanPerdu = { dossier: dossier.id," \
   'un règlement par facture, et le lettrage du Cabinet'
 
+# 1.390.22 — CABDECLARER-42 : « Une écriture » sans livre ne faisait rien.
+prouver '« Une écriture » sans livre qui ne fait rien' modules/socle/ecrans/cabinet/app-1.js \
+  "      if (livresState.livreEtat === 'absent') {" "      if (false) {" \
+  '(1.390.22) sans livre, « Une écriture » mène au geste'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
