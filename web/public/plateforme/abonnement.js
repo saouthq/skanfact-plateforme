@@ -587,7 +587,9 @@
           corps: `<dl class="abo-recap">
               <div><dt>Abonnement ${esc(nom)}</dt><dd>${esc(montant(ht))} HT ${par}</dd></div>
               ${infos.remise ? `<div><dt>Remise de ${esc(String(infos.remise.taux))} %</dt><dd>déduite sur la facture</dd></div>` : ''}
-              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler${infos.remise ? ', avant la remise' : ''}<span>TVA et timbre fiscal compris</span></dt><dd>${esc(montant(ttc, true))} ${par}</dd></div>` : ''}
+              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler${infos.remise ? ', avant la remise' : ''}<span>TVA et timbre fiscal compris</span></dt><dd>${esc(montant(ttc, true))} ${par}</dd></div>`
+                // (1.390.34, issue 4 ENTREE-25) Sans le total connu, la ligne le dit au lieu de disparaître : on ne paie pas un HT.
+                : '<div class="abo-recap-total"><dt>Total à régler<span>TVA et timbre fiscal compris</span></dt><dd>précisé sur la facture</dd></div>'}
             </dl>
             <ul class="abo-suite">
               <li>${actif ? 'Pour la période qui suit celle qui est payée. ' : ''}${infos.auto ? 'Ta facture est faite tout de suite : elle arrive ici, dans « Tes factures », et un e-mail te la confirme.' : 'SkanFact prépare ta facture sur ce choix : elle arrive ici, dans « Tes factures », et un e-mail te prévient quand elle est prête.'}</li>

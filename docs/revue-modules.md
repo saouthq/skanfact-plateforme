@@ -8559,3 +8559,14 @@ Pas corrigé à la contre-vérification :
   les mêmes cartes l'écrivent dès qu'il y a un montant. Le zéro porte sa devise : « DT · rien à payer ».
 
 Essais : `tests/moteur/accueil-phrase-1390.test.ts`, `tests/web/accueil-au-travail.test.ts`.
+
+## 1.390.34 — Le total à régler d'un abonnement ne disparaît plus (issue 4, ENTREE-25, en partie)
+
+- Le récapitulatif avant de choisir une offre ne montrait le total TVA et timbre compris que si le serveur le
+  connaissait ; sinon la ligne disparaissait, et la fenêtre ne disait qu'un montant hors taxe. Elle dit maintenant
+  « Total à régler : précisé sur la facture ».
+- La barre de l'essai pleine le premier jour n'est pas changée : elle montre les jours qui restent, comme celle de la
+  période de grâce (« Encore 12 jours de grâce, sur 15 »).
+- Mettre une offre en avant (« conseillée ») reste à décider par Skander.
+
+Essai : `tests/moteur/abonnement-ttc-1390.test.ts`.
