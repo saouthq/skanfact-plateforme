@@ -33037,6 +33037,11 @@ prouver 'un congé neuf qui porte une liste vide' modules/personnel/ecrans/cabin
   "...(marques.length || neufs.length ? { apresValidation: marques.concat(neufs) } : {}) } });" "apresValidation: marques.concat(neufs) } });" \
   'un dossier tenu : le solde de chacun, un congé saisi'
 
+# 1.390.20 — CABDECLARER-35 : l'export de tout le portefeuille dans la barre d'un seul dossier.
+prouver 'l'\''export de tous les clients absent du menu « Exporter »' modules/socle/ecrans/cabinet/app-2.js \
+  "          { icon: 'extraire', label: 'Exporter les écritures de tous les clients…'" "          null && { icon: 'extraire', label: 'Exporter les écritures de tous les clients…'" \
+  '(1.390.17) chaque ligne du journal porte'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

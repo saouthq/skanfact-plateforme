@@ -8385,3 +8385,16 @@ Vérifier était rouge depuis la 1.390.11, sur deux tests :
   trouve, et écrivait la liste même quand elle n'avait rien à retenir. Elle ne s'écrit plus que pleine.
 
 Essais : `tests/web/cabinet-telephone.test.ts`, `tests/web/cabinet-paie-conges.test.ts`.
+
+## 1.390.20 — L'export de tout le portefeuille quitte la barre d'un seul dossier (issue 9, CABDECLARER-35)
+
+Pas corrigé à la contre-vérification : « Exporter les écritures de tous les clients… » était dans la barre de chacun des
+quatre livres d'un seul dossier (journal, grand livre, balance, lettrage), à côté de « Exporter ». Il se lisait comme un geste
+du dossier, et il quitte le dossier.
+
+- Il vit désormais **en dernier dans le menu « Exporter »**, après un trait, avec ce qu'il fait : « Quitte ce dossier : la
+  page Écritures regroupe les écritures de tous les clients d'un mois ».
+- « Importer un tableur ou un FEC… » reste à côté de l'export du livre-journal, le seul écran qui le propose : c'est le
+  retour de l'aller-retour (on exporte, on corrige dans son tableur, on réimporte).
+
+Essai : `tests/web/livres-1378-3.test.ts`.

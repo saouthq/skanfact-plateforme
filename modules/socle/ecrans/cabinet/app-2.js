@@ -2431,11 +2431,9 @@
   const barreLivres = (controles, libelleExport, reimport) => `<div class="filters" data-export="${esc(libelleExport)}"${reimport ? ' data-fec' : ''}>${controles}
     ${RowMenu.bouton('EXP', 'Exporter', 'btn btn-sm btn-ghost')}${reimport ? info('lv.fec') : ''}
     ${reimport ? `<button class="btn btn-sm btn-ghost" id="lv-reimport" title="Le livre-journal exporté et corrigé dans ton tableur, ou le FEC de ton ancien logiciel : ce qu'il change entre en brouillard, rien n'est supprimé">Importer un tableur ou un FEC…</button>` : ''}
-    ${/* Un libellé décrit l'écran d'ARRIVÉE (7.29.0). L'ancien libellé (« Regrouper… ») se lisait comme
-          « donner à chacun son sous-compte » — deux lecteurs sur deux (T-42) — alors qu'il quitte le
-          dossier pour la page Écritures, l'export de tout le portefeuille. Le mot « Exporter » le
-          range avec son voisin, et le titre dit qu'on change de page. */''}
-    <button class="btn btn-sm btn-ghost" id="lv-tous" title="Quitte ce dossier : la page Écritures regroupe les écritures de tous les clients d'un mois">Exporter les écritures de tous les clients…</button></div>`;
+    ${/* (1.390.20, issue 9 CABDECLARER-35) « Exporter les écritures de tous les clients… » est passé dans le menu
+          « Exporter », en dernier, après un trait : posé dans la barre de chacun des quatre livres d'UN dossier, il se
+          lisait comme un geste du dossier. */''}</div>`;
 
   const fmtJour = iso => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
@@ -5444,7 +5442,6 @@
     const a = $('#lv-aux', el); if (a) a.onclick = () => { s.aux = !s.aux; s.page = 1; redraw(); };
     const ar = $('#lv-aux-role', el); if (ar) ar.onchange = () => { s.auxRole = ar.value; s.page = 1; redraw(); };
     const ri = $('#lv-reimport', el); if (ri) ri.onclick = () => importerTableur(root, dossier);
-    const tt = $('#lv-tous', el); if (tt) tt.onclick = () => vers('#/ecritures');
     // Le lettrage automatique (9.5.0). Il DIT ce qu'il a posé et ce qu'il a laissé : « 12 lignes
     // traitées » laisserait croire que tout est réglé alors que la moitié attend une décision.
     const au = $('#lv-auto', el);
@@ -5513,7 +5510,10 @@
         return [
           { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: 'Ce que tu vois, dans un fichier CSV que tout tableur ouvre', run: () => exporterLivre(lignes) },
           { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: 'Ce que tu vois, en PDF : à imprimer, ou à remettre au client ou au banquier', run: () => exporterLivre(lignes, 'pdf') },
-          s.livre && barre && barre.hasAttribute('data-fec') ? { icon: 'extraire', label: 'Fichier FEC…', cle: 'export-fec', hint: 'Les écritures validées de l\'exercice, au format que Sage, EBP ou Cegid importent', run: () => exporterFec() } : null
+          s.livre && barre && barre.hasAttribute('data-fec') ? { icon: 'extraire', label: 'Fichier FEC…', cle: 'export-fec', hint: 'Les écritures validées de l\'exercice, au format que Sage, EBP ou Cegid importent', run: () => exporterFec() } : null,
+          // Un libellé décrit l'écran d'ARRIVÉE (7.29.0) : il quitte ce dossier pour la page Écritures, l'export de tout le portefeuille.
+          { sep: true },
+          { icon: 'extraire', label: 'Exporter les écritures de tous les clients…', cle: 'export-tous', hint: 'Quitte ce dossier : la page Écritures regroupe les écritures de tous les clients d\'un mois', run: () => vers('#/ecritures') }
         ];
       }
       // Sur le LIVRE, la clé désigne l'écriture : c'est elle qui se valide et se contre-passe.

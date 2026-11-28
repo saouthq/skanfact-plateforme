@@ -269,6 +269,14 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#info-pop').count()).toBe(0);
     expect(await i.evaluate((b) => b === document.activeElement)).toBe(true);
+    // (1.390.20, issue 9 CABDECLARER-35) L'export de tout le portefeuille vit dans le menu « Exporter », en dernier : plus
+    // dans la barre d'un seul dossier.
+    expect(await p.locator('#lv-tous').count()).toBe(0);
+    expect(await p.locator('.filters button', { hasText: 'tous les clients' }).count()).toBe(0);
+    await p.locator('.filters [data-rowmenu="EXP"]').click();
+    const exports = (await p.getByRole('menuitem').allInnerTexts()).map((x) => net(x.split('\n')[0] ?? ''));
+    expect(exports.at(-1)).toBe('Exporter les écritures de tous les clients…');
+    await p.keyboard.press('Escape');
     // Le menu du miroir (avril) : l'écriture entière d'abord, et elle s'ouvre.
     await p.locator('tr[data-ecr]').filter({ hasText: '02/04/2026' }).first().locator('.row-actions button').click();
     const items = (await p.getByRole('menuitem').allInnerTexts()).map((x) => net(x.split('\n')[0] ?? ''));
