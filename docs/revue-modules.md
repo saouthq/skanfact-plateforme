@@ -8443,3 +8443,16 @@ que le bulletin de l'entreprise, par son « bon à payer » ; celui du Cabinet n
   la change pas.
 
 Essai : `tests/web/cabinet-paie-primes.test.ts`.
+
+## 1.390.25 — Les factures du dossier d'exemple portent leur timbre fiscal (issue 9, CABDECLARER-40, première moitié)
+
+Pas corrigé à la contre-vérification : dans le dossier d'exemple du Cabinet, les factures de l'hôtel et du café n'avaient
+que le client, la vente et la TVA — aucun timbre, alors qu'une facture tunisienne en porte un, et que la déclaration du
+mois doit le reverser.
+
+- Chaque facture de l'hôtel et du café porte **1 DT de timbre au 4368**, dû par le client avec la facture (le règlement
+  le comprend). La déclaration de chaque mois le reverse : le 4368 de l'exercice clos finit soldé.
+- La seconde moitié du constat — la paie de l'exercice d'avant, écrite à la main sans CNSS ni retenue — suit dans la
+  version d'après.
+
+Essai : `tests/web/cabinet-exemple-1370.test.ts`.

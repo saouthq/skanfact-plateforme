@@ -104,6 +104,9 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
           releves: l.releves.map((r) => [r.lignes.length, r.lignes.filter((x) => x.rapprochement.ecritureId).length]), immobilisations: l.immobilisations.length, inventaires: l.inventaires.length,
           // (1.378.4, issue 9 CABDECLARER-39) « loyer d'octobre », jamais « loyer de octobre ».
           malElides: l.ecritures.filter((e) => / de (avril|août|octobre)/.test(e.libelle ?? '')).length, elides: l.ecritures.filter((e) => / d'(avril|août|octobre)/.test(e.libelle ?? '')).length,
+          // (1.390.25, issue 9 CABDECLARER-40) Les factures de l'hôtel et du café portent leur timbre, que la déclaration reverse.
+          timbres: l.ecritures.filter((e) => e.journal === 'VT' && e.lignes.some((x) => String(x.compte) === '4368')).length,
+          soldeTimbre: Math.round(1000 * l.ecritures.reduce((t, e) => t + e.lignes.filter((x) => String(x.compte) === '4368').reduce((u, x) => u + (Number(x.debit) || 0) - (Number(x.credit) || 0), 0), 0)),
           bulletins: l.bulletins.length, salaries: l.salaries.length, dotation: l.ecritures.some((e) => e.lignes.some((x) => String(x.compte).startsWith('681'))), paie: l.ecritures.filter((e) => e.journal === 'PAIE').length };
       };
       return { dossiers: d.map((x) => [x.name, x.manual]), avant: await de(Number(a) - 1), cours: await de(Number(a)) };
@@ -117,6 +120,8 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect(lu.avant.brouillards).toEqual([]);
     expect(lu.avant.deposees).toEqual(Array.from({ length: 12 }, (_, i) => mois(A - 1, i + 1)));
     expect([lu.avant.immobilisations, lu.avant.inventaires, lu.avant.dotation]).toEqual([1, 1, true]);
+    // Vingt-quatre factures à timbre, tous reversés par les douze déclarations : le 4368 finit soldé.
+    expect([lu.avant.timbres, lu.avant.soldeTimbre]).toEqual([24, 0]);
     // L'exercice en cours : ouvert, déclaré jusqu'à l'avant-dernier mois ; le brouillard n'est que du mois en cours.
     expect(lu.cours.clos).toBe(false);
     expect(lu.cours.deposees).toEqual(Array.from({ length: Math.max(0, M - 2) }, (_, i) => mois(A, i + 1)));

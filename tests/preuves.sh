@@ -33065,6 +33065,11 @@ prouver 'le bulletin du Cabinet qui s élargit à la première prime' web/public
   ".modal:where(:has(#ef-primes-p, #bf-bon, #bf-primes, #sf-primes-p)) { width: 860px; }" ".modal:where(:has(#ef-primes-p, #bf-bon, #sf-primes-p)) { width: 860px; }" \
   'la fiche garde les primes de chaque mois'
 
+# 1.390.25 — CABDECLARER-40 : aucune facture de l'exemple du Cabinet ne portait de timbre fiscal.
+prouver 'l exemple du Cabinet sans timbre sur ses factures' web/public/plateforme/exemple-cabinet.js \
+  "    const TIMBRE = 1_000;" "    const TIMBRE = 0;" \
+  'un clic charge un dossier d'"'"'exemple complet'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -37,8 +37,11 @@
       piece(j, 'VT', `Z-${mm}${deux(j)}`, `Ventes au comptoir · ${j === 15 ? 'du 1er au 15' : `du 16 au ${j}`}`, [{ c: '54', d: ttc }, { c: '701', k: h }, { c: '4367', k: ttc - h }]);
     }
     const hotel = 2_140_000 + rang * 38_000, cafe = 486_000 + rang * 9_000;
-    piece(20, 'VT', `FV-${a}-${mm}1`, `${HOTEL} · gâteaux et viennoiseries ${deMois(m)}`, [{ c: '411', t: HOTEL, d: hotel }, { c: '701', k: ht(hotel, TVA) }, { c: '4367', k: hotel - ht(hotel, TVA) }]);
-    piece(25, 'VT', `FV-${a}-${mm}2`, `${CAFE} · livraisons ${deMois(m)}`, [{ c: '411', t: CAFE, d: cafe }, { c: '701', k: ht(cafe, TVA) }, { c: '4367', k: cafe - ht(cafe, TVA) }]);
+    // (1.390.25) Une facture porte son timbre fiscal (1 DT, au 4368) : le client le doit avec la facture, et la
+    // déclaration du mois le reverse ; l'exemple n'en montrait aucun.
+    const TIMBRE = 1_000;
+    piece(20, 'VT', `FV-${a}-${mm}1`, `${HOTEL} · gâteaux et viennoiseries ${deMois(m)}`, [{ c: '411', t: HOTEL, d: hotel + TIMBRE }, { c: '701', k: ht(hotel, TVA) }, { c: '4367', k: hotel - ht(hotel, TVA) }, { c: '4368', k: TIMBRE }]);
+    piece(25, 'VT', `FV-${a}-${mm}2`, `${CAFE} · livraisons ${deMois(m)}`, [{ c: '411', t: CAFE, d: cafe + TIMBRE }, { c: '701', k: ht(cafe, TVA) }, { c: '4367', k: cafe - ht(cafe, TVA) }, { c: '4368', k: TIMBRE }]);
     // Les achats : la farine (payée le mois d'après), le loyer et l'électricité (payés dans le mois).
     const farine = 8_330_000 + rang * 95_200, loyer = 1_428_000, steg = 618_800 + (m % 4) * 35_700;
     piece(6, 'AC', `FA-${mm}06`, `${MINOTERIE} · farine, beurre et sucre`, [{ c: '601', d: ht(farine, TVA) }, { c: '4366', d: farine - ht(farine, TVA) }, { c: '401', t: MINOTERIE, k: farine }]);
@@ -52,7 +55,7 @@
     piece(22, 'BQ', `PRLV-STEG-${mm}`, 'PRLV STEG', [{ c: '401', t: STEG, d: steg }, { c: '532', k: steg }]);
     piece(5, 'BQ', `ECH-${mm}`, 'Échéance emprunt BIAT', [{ c: '16', d: 400_000 }, { c: '651', d: 62_500 }, { c: '532', k: 462_500 }]);
     piece(26, 'BQ', `FRAIS-${mm}`, 'Frais de tenue de compte', [{ c: '627', d: 11_900 }, { c: '532', k: 11_900 }]);
-    return { pieces: p, hotel, cafe, farine };
+    return { pieces: p, hotel: hotel + TIMBRE, cafe: cafe + TIMBRE, farine };
   }
   // Ce qu'un mois règle des mois d'avant : l'hôtel paie à trente jours, la farine se paie ; le café, lui, paie avec un
   // mois de retard de plus (il reste donc toujours une facture ouverte à lettrer et à relancer).
