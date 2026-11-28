@@ -31231,8 +31231,8 @@ prouver $'cabdeclarer12-frise-ignoree-par-la-revision' modules/socle/ecrans/cabi
   $'      if (false) { s.revPeriode = m || String(s.annee); s.revisionRev = \'\'; }' \
   $'(1.348.0) chaque compte dans son cycle, la table d\'avant suivie, le sens du compte, « Signer » d\'un clic, l\'exercice qui court dit avant d\'arrêter, le curseur dans la question neuve'
 prouver $'cabdeclarer12-bande-periode-sur-la-revision' web/public/plateforme/comptabilite.css \
-  $'#c-compta.cp-modele:is([data-onglet="declaration"], [data-onglet="revision"], [data-onglet="recherche"], [data-onglet="exercice"], [data-onglet="liasse"]) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, #lv-du, #lv-au),' \
-  $'#c-compta.cp-modele:is([data-onglet="declaration"], [data-onglet="recherche"], [data-onglet="exercice"], [data-onglet="liasse"]) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, #lv-du, #lv-au),' \
+  $'#c-compta.cp-modele:is([data-onglet="declaration"], [data-onglet="revision"], [data-onglet="recherche"], [data-onglet="exercice"], [data-onglet="liasse"]) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, .lv-intervalle),' \
+  $'#c-compta.cp-modele:is([data-onglet="declaration"], [data-onglet="recherche"], [data-onglet="exercice"], [data-onglet="liasse"]) .c-barre > :is(.f-lab, #lv-mode, #lv-mois, .lv-intervalle),' \
   $'(1.348.0) chaque compte dans son cycle, la table d\'avant suivie, le sens du compte, « Signer » d\'un clic, l\'exercice qui court dit avant d\'arrêter, le curseur dans la question neuve'
 prouver $'cabdeclarer13-entete-colle-sous-la-barre' modules/socle/ecrans/cabinet/app-1.js \
   $'sx.classList.toggle(\'lv-colle\', !!t && t.getBoundingClientRect().width <= sx.clientWidth + 1);' \
@@ -32901,7 +32901,7 @@ prouver "un classeur qui exporte un paiement annulé" modules/socle/ecrans/cabin
 
 # 1.390.4 — Une absence posée après la validation, sur un bulletin aux jours tapés, est à régulariser (issue 10, CABPAIE-1).
 prouver "une absence posée sur un mois validé qui ne garde pas son bulletin" modules/personnel/ecrans/cabinet/paie.js \
-  "paid: v.paid === '' ? null : v.paid === '1', note: v.note, apresValidation: marques.concat(neufs) } });" "paid: v.paid === '' ? null : v.paid === '1', note: v.note } });" \
+  "...(marques.length || neufs.length ? { apresValidation: marques.concat(neufs) } : {}) } });" "} });" \
   "bulletin qui portait déjà des jours tapés est à régulariser"
 prouver "le pont qui jette la marque de l'absence" web/public/plateforme/pont-cabinet.js \
   "...(Array.isArray(c.apresValidation) ? {" "...(false ? {" \
@@ -33026,6 +33026,16 @@ prouver 'une écriture à un seul geste qui n'\''a pas « Actions »' modules/so
 prouver 'la bulle « i » du Cabinet qu'\''Échap ne ferme pas' modules/socle/ecrans/cabinet/app-1.js \
   "    const btn = \$\$('.i[data-info]').find(b => b.dataset.info === pop._key);" "    return;" \
   '(1.390.17) chaque ligne du journal porte'
+
+# 1.390.19 — la bande « Période » qui revenait sous la frise au téléphone (règle restée sur #lv-du après la 1.390.16).
+prouver 'la bande « Période » sous la frise du téléphone' web/public/plateforme/comptabilite.css \
+  '  #c-compta.cp-modele:has(.cp-an):not(:has(.lv-intervalle:not([hidden])))' '  #c-compta.cp-modele:has(.cp-absente)' \
+  'les pages du Cabinet, sur un téléphone et un ordinateur'
+
+# 1.390.19 — un congé neuf portait « apresValidation: [] ».
+prouver 'un congé neuf qui porte une liste vide' modules/personnel/ecrans/cabinet/paie.js \
+  "...(marques.length || neufs.length ? { apresValidation: marques.concat(neufs) } : {}) } });" "apresValidation: marques.concat(neufs) } });" \
+  'un dossier tenu : le solde de chacun, un congé saisi'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

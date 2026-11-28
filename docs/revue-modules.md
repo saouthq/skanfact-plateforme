@@ -8373,3 +8373,15 @@ L'app entreprise fermait sa bulle à Échap depuis longtemps ; le Cabinet, jamai
 - Le curseur **revient sur le « i »** qui l'a ouverte.
 
 Essai : `tests/web/livres-1378-3.test.ts`.
+
+## 1.390.19 — Deux rouges de Vérifier : la bande « Période » au téléphone, et un congé neuf
+
+Vérifier était rouge depuis la 1.390.11, sur deux tests :
+
+- **Au téléphone, la bande « Période » revenait sous la frise des mois** (CABDECLARER-26, déjà corrigé en 1.388) : la 1.390.16
+  a rangé « du » et « au » dans un même groupe, et les deux règles qui les cachaient visaient encore les champs seuls. Elles
+  visent le groupe.
+- **Un congé neuf portait une liste vide** (`apresValidation: []`) : la 1.390.4 retient le bulletin validé qu'une absence
+  trouve, et écrivait la liste même quand elle n'avait rien à retenir. Elle ne s'écrit plus que pleine.
+
+Essais : `tests/web/cabinet-telephone.test.ts`, `tests/web/cabinet-paie-conges.test.ts`.

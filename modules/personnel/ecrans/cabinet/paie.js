@@ -2120,7 +2120,7 @@
           const neufs = change ? (L.bulletins || []).filter(x => x.salarieId === v.employeeId && x.valideLe && `${x.annee}-${String(x.mois).padStart(2, '0')}` >= v.from.slice(0, 7)
             && `${x.annee}-${String(x.mois).padStart(2, '0')}` <= v.to.slice(0, 7) && !marques.some(m => m.bulletin === x.id)).map(x => ({ bulletin: x.id, absences: KC.round3(Number(x.joursAbsence) || 0) })) : [];
           const r = await api.saveConge({ dossierId: dossier.id, conge: { id, employeeId: v.employeeId, kind: v.kind, from: v.from, to: v.to,
-            paid: v.paid === '' ? null : v.paid === '1', note: v.note, apresValidation: marques.concat(neufs) } });
+            paid: v.paid === '' ? null : v.paid === '1', note: v.note, ...(marques.length || neufs.length ? { apresValidation: marques.concat(neufs) } : {}) } });
           L.conges = r.conges;
           close();
           const payeeV = v.paid === '' ? KC.leaveIsPaid(v.kind) : v.paid === '1', bv = !payeeV && dejaValide(v);
