@@ -8751,3 +8751,10 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
 - « Tes appareils » alignait sept « Chrome sur Linux — dernière activité le 23/11 » qu'on ne pouvait pas distinguer.
   Chaque ligne dit maintenant « Connecté la première fois le … à … · dernière activité le … » (ou « retiré le … »).
   Le lieu approché reste une décision à prendre : il demanderait d'enregistrer l'adresse de connexion.
+
+## 1.390.51 — les finitions du téléphone (issue 8, DIR-29)
+
+- Une pastille (Devise, Retenue) écrit son libellé à 16 px, comme sa valeur ; l'échéance « à 30 jours · 23/12/2026 »
+  passe à la ligne au lieu d'être coupée ; la ligne Affaire du résumé garde l'affaire et « Changer » côte à côte.
+- Une pièce gardée en cours de saisie le dit « sur cet appareil » (un téléphone n'est pas un ordinateur) ; les phrases
+  qui parlent vraiment du poste (partagé, fenêtre privée, clés) gardent « ordinateur ».

@@ -93,7 +93,7 @@ describe('quitter une pièce neuve, la reprendre, à la souris', () => {
     await p.locator('.ed-chemin a.ed-retour').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/factures');
     expect(await p.locator('#modal-root .modal').count()).toBe(0);
-    await expect.poll(async () => net(await p.locator('#toast').innerText())).toBe('Facture gardée sur cet ordinateur : « Nouvelle facture » te proposera de la reprendre Rouvrir');
+    await expect.poll(async () => net(await p.locator('#toast').innerText())).toBe('Facture gardée sur cet appareil : « Nouvelle facture » te proposera de la reprendre Rouvrir');
     await p.screenshot({ path: path.join(PHOTOS, 'reprendre-1-toast.png') });
     await p.locator('#toast #toast-undo').click();
     await expect.poll(() => lignes(p), { timeout: 10_000 }).toEqual(['Audit du réseau, 3 sites']);
@@ -148,7 +148,7 @@ describe('quitter une pièce neuve, la reprendre, à la souris', () => {
     await aller(p, ent, '/commandef/new');
     const bandeau = p.locator('#cf-reprendre');
     await bandeau.waitFor({ timeout: 20_000 });
-    expect(net(await bandeau.innerText())).toMatch(/^Commande commencée le \d\d\/\d\d à \d\d h \d\d, pas encore enregistrée 1 ligne\. Gardée sur cet ordinateur seulement : elle prend son numéro quand tu l'enregistres\. Reprendre Le jeter$/);
+    expect(net(await bandeau.innerText())).toMatch(/^Commande commencée le \d\d\/\d\d à \d\d h \d\d, pas encore enregistrée 1 ligne\. Gardée sur cet appareil seulement : elle prend son numéro quand tu l'enregistres\. Reprendre Le jeter$/);
     await p.locator('#cf-reprendre-ok').click();
     await expect.poll(() => p.locator('#cf-lines input[data-k=label]').first().inputValue(), { timeout: 10_000 }).toBe('Câble réseau Cat6, 305 m');
     // Enregistrée, elle n'attend plus : la page neuve suivante n'a rien à reprendre.

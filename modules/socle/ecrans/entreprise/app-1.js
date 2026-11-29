@@ -7613,7 +7613,7 @@
       peutGarder: () => gardeLocale() && docADuContenu(),
       estGarde: () => gardeLocale() && etatGardeLocal === JSON.stringify(doc),
       avantSortie: () => garderDocMaintenant(),
-      gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet ordinateur : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
+      gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet appareil : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
       rouvrir: () => { const cible = `#/doc/new/${doc.type}`, copie = deepCopy(doc); docReprise = { hash: cible, doc: copie }; navigate(cible); },
       posteSansGarde: () => isNew && charte && !!bridge.brouillon && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
     });
@@ -7643,7 +7643,7 @@
         if (!d || Date.now() - (b.contenu.le || 0) > 7 * 86400000 || data.documents.some(x => x.id === d.id)) { if (d) brouillonD.effacer(); return serveur(); }
         const cl = clientById(d.clientId);
         poser(bandeauReprise({ id: 'ed-reprendre', titre: `${nomDe(d)}${cl ? ` pour ${cl.name}` : ''} commencé${fem(d)} ${quandCommence(b.contenu.le)}, pas encore enregistré${fem(d)}`,
-          texte: `${resume(d) ? resume(d) + (cl ? '' : ', sans client encore') + '. ' : ''}Gardé${fem(d)} sur cet ordinateur seulement : ${d.type === 'facture' || d.type === 'avoir' ? (cl ? `rien n'est encore dans tes factures : reprends-l${fem(d) ? 'a' : 'e'} pour l'enregistrer.` : 'rien n\'est dans tes factures tant que tu n\'as pas choisi le client.') : `${fem(d) ? 'elle prend son' : 'il prend son'} numéro quand tu l'enregistres.`}`,
+          texte: `${resume(d) ? resume(d) + (cl ? '' : ', sans client encore') + '. ' : ''}Gardé${fem(d)} sur cet appareil seulement : ${d.type === 'facture' || d.type === 'avoir' ? (cl ? `rien n'est encore dans tes factures : reprends-l${fem(d) ? 'a' : 'e'} pour l'enregistrer.` : 'rien n\'est dans tes factures tant que tu n\'as pas choisi le client.') : `${fem(d) ? 'elle prend son' : 'il prend son'} numéro quand tu l'enregistres.`}`,
           ok: 'Reprendre', non: 'Le jeter',
           surOk: () => { docReprise = { hash: location.hash, doc: d }; render(true); },
           surNon: el => { (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) { /* déjà parti */ } }); brouillonD.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré'); } }));
@@ -17649,7 +17649,7 @@
       peutGarder: () => !!brouillonCf && cfADuContenu() && !commandesF().some(x => x.id === o.id),
       estGarde: () => !!brouillonCf && cfEtatGarde === JSON.stringify(o),
       avantSortie: () => garderCfMaintenant(),
-      gardeTexte: () => `${o.status === 'demande' ? 'Demande de prix gardée' : 'Commande gardée'} sur cet ordinateur : la page neuve te proposera de la reprendre`,
+      gardeTexte: () => `${o.status === 'demande' ? 'Demande de prix gardée' : 'Commande gardée'} sur cet appareil : la page neuve te proposera de la reprendre`,
       rouvrir: () => { const cible = o.status === 'demande' ? '#/commandef/new/demande' : '#/commandef/new'; cfReprise = { hash: cible, o: deepCopy(o) }; navigate(cible); },
       posteSansGarde: () => isNew && !brouillonCf && !!bridge.brouillon && cfADuContenu() };
     setGuard(garde);
@@ -17663,7 +17663,7 @@
       const sup = supplierById(d.supplierId), dem = d.status === 'demande';
       const nl = (d.lines || []).filter(l => String(l.label || '').trim()).length;
       t0.after(bandeauReprise({ id: 'cf-reprendre', titre: `${dem ? 'Demande de prix' : 'Commande'}${sup ? ` à ${sup.name}` : ''} commencée ${quandCommence(b.contenu.le)}, pas encore enregistrée`,
-        texte: `${nl ? pl(nl, 'ligne') + '. ' : ''}Gardée sur cet ordinateur seulement : elle prend son numéro quand tu l'enregistres.`,
+        texte: `${nl ? pl(nl, 'ligne') + '. ' : ''}Gardée sur cet appareil seulement : elle prend son numéro quand tu l'enregistres.`,
         ok: 'Reprendre', non: 'Le jeter',
         surOk: () => { cfReprise = { hash: location.hash, o: d }; render(true); },
         surNon: el => { brouillonCf.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré'); } }));
@@ -19332,7 +19332,7 @@
       peutGarder: () => !!brouillonA && isNew && aDuContenu(),
       estGarde: () => !!brouillonA && isNew && etatGardeAchat === JSON.stringify(p),
       avantSortie: () => garderAchatMaintenant(),
-      gardeTexte: () => `${motsDeNature(p.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase())} gardé${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'e' : ''} sur cet ordinateur : « ${motsDePiece(p.kind).titre} » te proposera de ${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'la' : 'le'} reprendre`,
+      gardeTexte: () => `${motsDeNature(p.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase())} gardé${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'e' : ''} sur cet appareil : « ${motsDePiece(p.kind).titre} » te proposera de ${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'la' : 'le'} reprendre`,
       rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep }; navigate('#/achat/new'); },
       posteSansGarde: () => isNew && !brouillonA && !!bridge.brouillonAchat && aDuContenu() });
 
@@ -20132,7 +20132,7 @@
       const pjs = (d.attachments || []).length;
       g.prepend(bandeauReprise({ id: 'ac-reprendre',
         titre: `${nom}${sup ? ` ${/^[aeiouhéè]/i.test(sup.name) ? 'd\'' : 'de '}${sup.name}` : ''} commencé${fem} ${quandCommence(b.le)}, pas encore enregistré${fem}`,
-        texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet ordinateur seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
+        texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet appareil seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
         ok: 'Reprendre', non: 'Le jeter',
         surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep }; render(true); },
         surNon: el => {

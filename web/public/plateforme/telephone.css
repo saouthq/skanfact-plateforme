@@ -110,6 +110,10 @@
   /* (1.357.9) Le lien d'une ligne du résumé (« Ranger dans une affaire », « Changer ») se touche au doigt : 15 points de haut
      au téléphone, la sonde des cibles l'a dit sur l'achat (rouge GitHub de la 1.357.8). */
   .lp-ligne .lien-fl { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  /* (1.390.51, DIR-29) La ligne Affaire du résumé : l'affaire et « Changer » côte à côte, la phrase dessous — trois liens
+     de 44 px empilés laissaient trois lignes à trous. */
+  #lp-affaire dd { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; }
+  #lp-affaire dd > small { flex-basis: 100%; }
   /* (1.357.9) « Voir le mouvement », « Lui écrire » sous la TVA du mois : des liens qu'on touche aussi au doigt. */
   .cpt-cab .btn-lien { display: inline-flex; align-items: center; min-height: 44px; }
   .d-btn { width: 44px; height: 44px; inset-inline-end: 0; }
@@ -236,6 +240,11 @@
      trop petites pour un doigt. L'instrument ne les voyait pas (il n'ouvrait qu'un achat neuf, sans lignes). */
   .puce-champ { min-height: 44px; }
   #view .puce-champ select, #view .puce-champ input[type=number], #view .puce-champ input[data-montant] { min-width: 44px; height: 42px; flex-shrink: 0; }
+  /* (1.390.51, DIR-29) Le libellé d'une pastille à la taille de sa valeur : la liste passe à 16 px au téléphone (sans quoi
+     iOS zoome), « Devise » restait à 13 px et paraissait une note sous un chiffre. */
+  #view .puce-champ { font-size: 16px; }
+  /* (1.390.51, DIR-29) L'échéance « à 30 jours · 23/12/2026 » se coupait à « 23/12/202 » : elle passe à la ligne. */
+  #view .ed-ech { height: auto; min-height: 44px; padding-block: 8px; white-space: normal; flex-wrap: wrap; }
   #b-lines select[data-k="destination"] { min-height: 44px; }
 
   /* Les lignes d'un achat et celles d'une photo relue : la désignation sur toute la largeur, les chiffres en dessous,

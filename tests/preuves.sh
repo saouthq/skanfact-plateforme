@@ -33229,6 +33229,17 @@ prouver 'les appareils se ressemblent tous' web/public/plateforme/compte.js \
   'const premier = a.premierVu ? `connecté la première fois le ${jour(a.premierVu)} à ${heure(a.premierVu)}` : '"'"''"'"';' 'const premier = '"'"''"'"';' \
   'le bureau retire le portable perdu'
 
+# 1.390.51 — les finitions du téléphone (DIR-29).
+prouver 'le libelle de pastille reste petit au telephone' web/public/plateforme/telephone.css \
+  '  #view .puce-champ { font-size: 16px; }' '  #view .puce-champ { }' \
+  'une pastille écrit son libellé'
+prouver 'l echeance se coupe au telephone' web/public/plateforme/telephone.css \
+  '  #view .ed-ech { height: auto; min-height: 44px; padding-block: 8px; white-space: normal; flex-wrap: wrap; }' '  #view .ed-ech { min-height: 44px; }' \
+  'une pastille écrit son libellé'
+prouver 'une piece gardee sur cet ordinateur' modules/socle/ecrans/entreprise/app-1.js \
+  'sur cet appareil : la page neuve te proposera de la reprendre' 'sur cet ordinateur : la page neuve te proposera de la reprendre' \
+  'une pièce gardée le dit'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
