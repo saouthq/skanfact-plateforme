@@ -10,7 +10,8 @@
 /* Chaque ligne est sa propre grille : aucune colonne ne dépend de son contenu (10.12.0), sinon les rôles changent de place
    d'une ligne à l'autre selon qu'elle porte un bouton « Actions » ou non. */
 .eqp-ligne { display: grid; grid-template-columns: 36px minmax(0, 1.3fr) minmax(0, 1.6fr) 8rem; align-items: center; gap: 12px 16px; padding: 12px 16px; }
-.eqp-ligne > .row-menu-btn { justify-self: end; }
+/* (1.390.38, issue 7 COLLAB-31) 76 × 23 px se manquait au doigt : 32 px de haut au moins. */
+.eqp-ligne > .row-menu-btn { justify-self: end; min-height: 32px; }
 .eqp-ligne + .eqp-ligne { border-top: 1px solid var(--border); }
 .eqp-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: flex; align-items: center; justify-content: center; font-weight: 700; }
 .eqp-attente .eqp-avatar { background: var(--ink-soft); color: var(--muted); }

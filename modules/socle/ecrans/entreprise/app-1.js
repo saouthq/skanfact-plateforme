@@ -2661,15 +2661,17 @@
   const routeOf = hash => (hash || '').replace(/^#\/?/, '').split('/')[0] || 'dashboard';
   // `skip` saute les pages du même type : depuis l'Aide, on veut retrouver ce qu'on faisait avant,
   // pas repasser un à un par les articles déjà lus.
+  // (1.390.38, issue 7 COLLAB-31) Ni une page que son rôle ne lui ouvre plus : « ← » menait à un écran « interdit ».
+  const retourPermis = (hash, skip) => routeOf(hash) !== skip && !pageCachee(routeOf(hash));
   function backTarget(fallback, skip) {
-    for (let i = navStack.length - 1; i >= 0; i--) if (routeOf(navStack[i]) !== skip) return navStack[i];
+    for (let i = navStack.length - 1; i >= 0; i--) if (retourPermis(navStack[i], skip)) return navStack[i];
     return fallback;
   }
   function goBack(fallback, skip) {
     let target = null;
     while (navStack.length) {
       const candidate = navStack.pop();
-      if (routeOf(candidate) !== skip) { target = candidate; break; }
+      if (retourPermis(candidate, skip)) { target = candidate; break; }
     }
     target = target || fallback || '#/dashboard';
     // Si on y est déjà, aucun hashchange ne se déclenche : sans ce cas, le drapeau resterait armé

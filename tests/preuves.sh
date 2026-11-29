@@ -33145,6 +33145,14 @@ prouver 'le fil du service ecrit de deux facons' web/console/src/ecrans/Service.
   '          {vue === '"'"'vue'"'"' ? <span aria-current="page">{titre(`${K}.fil.service`)}</span>' '          {vue === '"'"'vue'"'"' ? <><span>{titre(`${K}.fil.console`)}</span><Icone nom="droite" taille={14} /><span aria-current="page">{titre(`${K}.fil.service`)}</span></>' \
   'ce qui vient de se passer'
 
+# 1.390.38 — COLLAB-31 : le retour vers une page interdite, le menu de l'équipe trop petit.
+prouver 'le retour vers une page que le role n ouvre pas' modules/socle/ecrans/entreprise/app-1.js \
+  '  const retourPermis = (hash, skip) => routeOf(hash) !== skip && !pageCachee(routeOf(hash));' '  const retourPermis = (hash, skip) => routeOf(hash) !== skip;' \
+  'saute les achats cachés'
+prouver 'le menu de l equipe trop petit au doigt' web/public/plateforme/equipe.css \
+  '.eqp-ligne > .row-menu-btn { justify-self: end; min-height: 32px; }' '.eqp-ligne > .row-menu-btn { justify-self: end; }' \
+  'céder la propriété'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

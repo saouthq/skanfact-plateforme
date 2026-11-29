@@ -235,6 +235,8 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     await parametres(p, ent);
     await p.locator('#set-tabs [data-tab="equipe"]').click();
     await p.locator('#eqp-inviter').waitFor({ timeout: 15_000 });
+    // (1.390.38, issue 7 COLLAB-31) Le menu d'une ligne se touche du doigt : 32 px de haut au moins (la hauteur calculée : l'écran peut être zoomé).
+    expect(await p.locator('#eqp-membres [data-rowmenu]').first().evaluate((b) => getComputedStyle(b).minHeight)).toBe('32px');
     await p.locator('#eqp-membres [data-rowmenu]').first().click();
     await p.getByRole('menuitem').filter({ hasText: 'Lui céder la propriété' }).click();
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Lui céder la propriété', exact: true }).click();

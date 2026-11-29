@@ -8598,3 +8598,15 @@ Performances ». La recherche et « Chaque geste est tracé » restent sur l'acc
 recherche qui propose pendant la frappe reste à faire.
 
 Essai : `tests/web/console-service.test.ts`.
+
+## 1.390.38 — Le retour ne mène plus à une page interdite, le menu de l'équipe se touche du doigt (issue 7, COLLAB-31, en partie)
+
+Pas corrigé à la contre-vérification :
+
+- « ← » sautait seulement les pages du même type ; il menait à une page que le rôle de la personne ne lui ouvre pas (une
+  adresse visitée avant que son rôle change, ou ouverte par un lien), et l'écran disait « interdit ». Il saute maintenant
+  aussi ces pages, et revient à la dernière qu'elle peut ouvrir.
+- Le menu « Actions » d'une ligne de L'équipe faisait 23 px de haut : il en fait 32 au moins.
+- La page des licences, ouverte à tous, n'est pas changée ici : elle ne montre rien à qui n'en a pas.
+
+Essais : `tests/moteur/retour-page-cachee-1390.test.ts`, `tests/web/equipe-entreprise.test.ts`.
