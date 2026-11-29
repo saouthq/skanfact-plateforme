@@ -93,7 +93,7 @@ describe('la fiche d\'un contrat récurrent', () => {
     await expect.poll(async () => p.locator('#ed-geste .btn-primary').getAttribute('id').catch(() => ''), { timeout: 10_000 }).toBe('c-emettre');
     expect(net(await p.locator('#c-emettre').innerText())).toMatch(/^Émettre la facture de \S+ \d{4}$/);
     expect(await p.locator('#c-gen2').count()).toBe(0);
-    expect(net(await p.locator('#c-docs').innerText())).toContain('brouillon');
+    expect(net(await p.locator('#c-docs').innerText())).toContain('Brouillon');
     await p.screenshot({ path: path.join(PHOTOS, 'contrat-fiche-2-a-emettre.png') });
     await p.locator('#c-emettre').click();
     await expect.poll(() => p.url(), { timeout: 10_000 }).toMatch(/#\/doc\/[^/]+$/);

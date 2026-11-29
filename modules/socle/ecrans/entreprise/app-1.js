@@ -5191,13 +5191,13 @@
       { key: 'status', label: 'Statut', val: d => effStatus(d), get: d => `${statusBadge(d)}${d.type === 'devis' ? dejaFacture(d) : ''}${bridge.etatsTtn && company().efacture === true && (d.type === 'facture' || d.type === 'avoir') && d.number && !d.ticket ? `<span class="ttn-etat" data-ttn="${h(d.id)}"></span>` : ''}` },
       // Le tri compare des montants CONVERTIS (10.14.1, DEV-15) : trier 952,30 € après 2 000 DT
       // classait une facture de 3 190 DT derrière une de 2 000. L'affichage reste dans la devise de la pièce.
-      { key: 'amount', label: opts.extra === 'proforma' || !opts.quotes ? 'Net à payer' : 'Total TTC', r: true, val: d => C.toBase(d, amountOf(d), company()), get: d => C.money(amountOf(d), cur(d)) }
+      { key: 'amount', label: opts.extra === 'proforma' || !opts.quotes ? 'Net à payer' : 'Total TTC', r: true, val: d => C.toBase(d, amountOf(d), company()), get: d => lfMontant(amountOf(d), cur(d)) }
     ];
     // (1.362.0) Sur la fiche d'un contrat, toutes les lignes sont des factures du même contrat, à l'objet qui se répète :
     // la colonne utile est le mois couvert. « Type » et l'objet en entier écrasaient l'objet sur cinq lignes.
     if (opts.contrat) cols.splice(1, 2, { key: 'periode', label: 'Période', val: d => d.periode || d.date || '',
       get: d => { const m = String(C.monthLabel(d.periode || d.date) || ''); return `<span title="${h(d.subject || '')}">${h(m.charAt(0).toUpperCase() + m.slice(1))}</span>`; } });
-    if (!opts.quotes) cols.push({ key: 'rest', label: 'Reste', r: true, val: d => C.toBase(d, restOf(d) || 0, company()), get: d => { const x = restOf(d); return x != null && x > 0.0005 ? C.money(x, cur(d)) : '<span class="muted">—</span>'; } });
+    if (!opts.quotes) cols.push({ key: 'rest', label: 'Reste', r: true, val: d => C.toBase(d, restOf(d) || 0, company()), get: d => { const x = restOf(d); return x != null && x > 0.0005 ? lfMontant(x, cur(d)) : '<span class="muted">—</span>'; } });
     return { cols, amountOf, restOf };
   }
 
@@ -5290,8 +5290,8 @@
         ${rowMenuCell(d.id)}</tr>`).join('')}
     </tbody>${opts.noFoot ? '' : `<tfoot><tr>
       <td colspan="${Math.max(1, cols.length - (opts.quotes ? 1 : 2))}">${pl(sorted.length, 'document')} · ${melange ? 'factures et avoirs : ' : ''}${C.money(totalHT, cur)} HT${mixed ? ` <span class="muted">(devises étrangères converties en ${h(cur)})</span>` : ''}</td>
-      <td class="r">${C.money(totalAmount, cur)}</td>
-      ${opts.quotes ? '' : `<td class="r">${totalRest > 0.0005 ? C.money(totalRest, cur) : '<span class="muted">—</span>'}</td>`}
+      <td class="r nw">${lfMontant(totalAmount, cur)} <small class="dv">${h(symboleDevise(cur))}</small></td>
+      ${opts.quotes ? '' : `<td class="r nw">${totalRest > 0.0005 ? lfMontant(totalRest, cur) : '<span class="muted">—</span>'}</td>`}
       <td></td></tr></tfoot>`}</table>
       ${paged.pg ? pagerBar(paged.pg, { noun: 'document', grandTotal: opts.grandTotal }) : ''}`;
   }

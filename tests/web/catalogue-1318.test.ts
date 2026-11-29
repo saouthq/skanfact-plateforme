@@ -214,10 +214,10 @@ describe('le catalogue 1.318.0 : la droguerie, ce qu\'elle revend, ce qu\'elle f
     await c.waitForTimeout(3000);
     const livre = await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const entree = `Facture ${numero} — Hôtel Les Jasmins`;
-    expect(livre).toContain(`707 Hôtel Les Jasmins ${entree} (HT 19 %) 253,650 DT`);
-    expect(livre).toContain(`706 Hôtel Les Jasmins ${entree} (HT 19 %) 59,375 DT`);
-    expect(livre).toContain(`701 Hôtel Les Jasmins ${entree} (HT 19 %) 22,942 DT`);
-    expect(livre).toContain(`707 Hôtel Les Jasmins ${entree} (HT 7 %) 8,930 DT`);
+    expect(livre).toContain(`707 Hôtel Les Jasmins ${entree} (HT 19 %) 253,650`);
+    expect(livre).toContain(`706 Hôtel Les Jasmins ${entree} (HT 19 %) 59,375`);
+    expect(livre).toContain(`701 Hôtel Les Jasmins ${entree} (HT 19 %) 22,942`);
+    expect(livre).toContain(`707 Hôtel Les Jasmins ${entree} (HT 7 %) 8,930`);
     await c.screenshot({ path: path.join(PHOTOS, 'catalogue-1318-e-cabinet.png'), fullPage: true });
     await cxC.close();
     expect(erreurs).toEqual([]);

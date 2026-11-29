@@ -8703,3 +8703,17 @@ pas de réglage du SMIG et n'en invente pas ; la fiche le dit maintenant sous le
 SkanFact : vérifie que ce brut le respecte » —, comme le contrôle du mois le dit déjà au Cabinet.
 
 Essai : `tests/moteur/smig-fiche-1390-46.test.ts`.
+
+## 1.390.47 — Les listes de pièces écrivent leurs montants comme celle des factures (issue 8, DIR-22)
+
+Pas corrigé à la contre-vérification : la liste des factures écrit « 1 190,000 » et dit la devise une fois, au pied ;
+les listes des devis, des autres pièces, de la fiche d'un client, d'un contrat ou d'une affaire écrivaient
+« 1 190,000 DT » sur chaque ligne. Elles passent maintenant par le même format : la devise de l'entreprise ne se répète
+plus, une pièce dans une autre devise garde son symbole, et le pied porte le total avec la devise. L'ordre des colonnes
+ne bouge pas (il suit celui des devis) ; les tuiles de l'accueil disaient déjà leur unité. Le signe « −  » reste celui
+de tout le projet.
+
+Au passage, quatre tests du parcours suivaient encore l'ancien format du journal du Cabinet (« 536,500 DT », changé en
+1.390.39) et la pastille « brouillon » en minuscule (changée en 1.390.44) : ils lisent l'écran d'aujourd'hui.
+
+Essai : `tests/moteur/montants-listes-1390-47.test.ts`.

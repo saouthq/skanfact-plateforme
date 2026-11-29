@@ -242,10 +242,10 @@ describe('le contrat mensuel 1.362.0 : la pâtisserie facture ses abonnements, j
     const livre = await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim()));
     noter('==== N journal du Cabinet', livre);
     const export2 = livre.filter((x) => x.includes(FAC2));
-    expect(export2.some((x) => /(^| )411 /.test(x) && x.includes('1 020,000 DT'))).toBe(true);
-    expect(export2.some((x) => /(^| )706 /.test(x) && x.includes('1 020,000 DT'))).toBe(true);
+    expect(export2.some((x) => /(^| )411 /.test(x) && x.includes('1 020,000'))).toBe(true);
+    expect(export2.some((x) => /(^| )706 /.test(x) && x.includes('1 020,000'))).toBe(true);
     expect(export2.some((x) => /(^| )436[78] /.test(x))).toBe(false);
-    expect(livre.filter((x) => x.includes(FAC1)).some((x) => /(^| )411 /.test(x) && x.includes('1 429,000 DT'))).toBe(true);
+    expect(livre.filter((x) => x.includes(FAC1)).some((x) => /(^| )411 /.test(x) && x.includes('1 429,000'))).toBe(true);
     await c.screenshot({ path: path.join(PHOTOS, 'contrat-mensuel-1362-n-cabinet.png'), fullPage: true });
     await cxC.close();
     noter('erreurs', erreurs);

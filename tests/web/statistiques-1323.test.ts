@@ -218,7 +218,7 @@ describe('les statistiques 1.323.0 : le chiffre d\'affaires de la boulangerie, l
     // Les écritures nées des pièces du client attendent au brouillard : le comptable les montre.
     await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
     await c.locator('#lv-brouillard').check();
-    await expect.poll(async () => net(await c.locator('#c-livres').innerText().catch(() => '')), { timeout: 30_000 }).toContain(`775 Boulangerie Jaziri Facture ${facture} — Boulangerie Jaziri (HT 19 %) 9 450,500 DT`);
+    await expect.poll(async () => net(await c.locator('#c-livres').innerText().catch(() => '')), { timeout: 30_000 }).toContain(`775 Boulangerie Jaziri Facture ${facture} — Boulangerie Jaziri (HT 19 %) 9 450,500`);
     expect(net(await c.locator('#c-livres').innerText())).toContain('706 Hôtel Les Dunes Facture FAC-');
     await photo(c, 'e-journal');
     expect(ce).toEqual([]);

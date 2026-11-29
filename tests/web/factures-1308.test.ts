@@ -244,10 +244,10 @@ describe('les factures 1.308.0 : encaisser, relancer, corriger', () => {
     const lignes = await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim()));
     noter('D journal', lignes);
     // La retenue naît à chaque paiement (4358), l'avoir recrédite le client, les espèces vont en caisse.
-    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 30,452 DT');
-    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 58,825 DT');
-    expect(lignes.some((x) => x.startsWith(`brouillard ${jourDe(0).split('-').reverse().join('/')} VT AVO-2026-001 411 Café El Medina Avoir AVO-2026-001`) && x.includes('172,848 DT'))).toBe(true);
-    expect(lignes).toContain('411 Café El Medina Règlement FAC-2026-003 — Café El Medina 1 317,437 DT');
+    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 30,452');
+    expect(lignes).toContain('4358 Hôtel Thyna Retenue à la source subie FAC-2026-001 58,825');
+    expect(lignes.some((x) => x.startsWith(`brouillard ${jourDe(0).split('-').reverse().join('/')} VT AVO-2026-001 411 Café El Medina Avoir AVO-2026-001`) && x.includes('172,848'))).toBe(true);
+    expect(lignes).toContain('411 Café El Medina Règlement FAC-2026-003 — Café El Medina 1 317,437');
     await c.screenshot({ path: path.join(PHOTOS, 'factures-1308-d-cabinet.png'), fullPage: true });
     noter('erreurs', erreurs);
     await cxC.close();

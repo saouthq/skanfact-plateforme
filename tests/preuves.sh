@@ -33197,6 +33197,11 @@ prouver 'la fiche du salarie muette sur le smig' modules/personnel/ecrans/entrep
   ' Le SMIG n'"'"'est pas réglé dans SkanFact : vérifie que ce brut le respecte. <em>' ' <em>' \
   'une phrase invite à vérifier le SMIG'
 
+# 1.390.47 — DIR-22 : les listes de pièces répétaient « DT » sur chaque ligne.
+prouver 'les listes de pieces repetent la devise' modules/socle/ecrans/entreprise/app-1.js \
+  'get: d => lfMontant(amountOf(d), cur(d)) }' 'get: d => C.money(amountOf(d), cur(d)) }' \
+  'les colonnes Net à payer et Reste passent par lfMontant'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

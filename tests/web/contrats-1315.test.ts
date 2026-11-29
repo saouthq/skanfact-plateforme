@@ -224,8 +224,8 @@ describe('la facturation récurrente 1.315.0 : les contrats de la société de m
     // K. Le comptable lit la vente au jour où elle est partie, et le mois qu'elle couvre : ce qu'il lui faut pour la rattacher.
     const livre = await c.evaluate(() => [...document.querySelectorAll('#c-livres tbody tr')].map((tr) => (tr.textContent ?? '').replace(/\s+/g, ' ').trim()));
     const entree = `Facture ${FAC} — Clinique Les Oliviers · période ${de(leMois(moisDecale(-3)))}`;
-    expect(livre.some((x) => x.startsWith(`brouillard ${fr(auj)} VT ${FAC} 411 Clinique Les Oliviers ${entree} 536,500 DT`))).toBe(true);
-    expect(livre).toContain(`706 Clinique Les Oliviers ${entree} (HT 19 %) 450,000 DT`);
+    expect(livre.some((x) => x.startsWith(`brouillard ${fr(auj)} VT ${FAC} 411 Clinique Les Oliviers ${entree} 536,500`))).toBe(true);
+    expect(livre).toContain(`706 Clinique Les Oliviers ${entree} (HT 19 %) 450,000`);
     await c.screenshot({ path: path.join(PHOTOS, 'contrats-1315-k-cabinet.png'), fullPage: true });
     await cxC.close();
     // L. Le livre de l'entreprise elle-même.
