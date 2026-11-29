@@ -178,7 +178,7 @@ declarerTextes({
   'ecran.code.champ_aide': 'six chiffres, ou l\'un de tes codes de secours',
   'ecran.code.change': 'il change toutes les 30 secondes : tape celui qui s\'affiche maintenant',
   'ecran.code.titre_secours': 'un code de secours',
-  'ecran.code.sous_secours': 'tape l\'un des codes que SkanFact t\'a donnés en mettant le code en place (sur ta photo ou ton papier)',
+  'ecran.code.sous_secours': 'tape l\'un des codes que SkanFact t\'a donnés en mettant le code en place (ceux que tu as copiés, téléchargés ou notés)',
   'ecran.code.champ_secours': 'code de secours',
   'ecran.code.secours_aide': 'chaque code de secours ne sert qu\'une fois',
   'ecran.code.entre_secours': 'connexion faite avec un code de secours',

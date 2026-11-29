@@ -8650,3 +8650,20 @@ Pas corrigé à la contre-vérification :
   n'étaient pas revérifiés à l'écran : ils restent à rejouer avant d'être corrigés.
 
 Essai : `tests/moteur/stock-negatif-bandeau-1390-41.test.ts`.
+
+## 1.390.42 — Les mots de l'entrée (issue 4, ENTREE-21, en partie)
+
+Pas corrigé à la contre-vérification :
+
+- « Abandonner cette saisie ? » posait un « Annuler » au-dessus de l'« Annuler » de la fenêtre : on ne savait plus lequel
+  gardait la saisie. Le bouton de la question dit « Continuer la saisie ».
+- Les codes de secours, à l'écran du code : « sur ta photo ou ton papier » alors que l'écran les avait proposés à copier
+  et à télécharger. Il dit « ceux que tu as copiés, téléchargés ou notés ».
+- « Le serveur donne le numéro » (émission d'une facture) : « SkanFact donne le numéro ».
+- Déjà justes : « la page où tu étais (Accueil) » (le nom de la page n'est plus écrit) ; « Email » dans Mon entreprise
+  (« E-mail »).
+- Laissés, et pourquoi : « Ce serveur n'envoie pas encore d'e-mails » ne paraît que sur un serveur d'essai sans e-mails
+  (jamais en production) ; « Raison sociale » est le mot du registre de commerce, la bulle l'explique ; « SkanFact est
+  écrit par une seule personne » est un choix de ton.
+
+Essai : `tests/moteur/mots-entree-1390-42.test.ts`.

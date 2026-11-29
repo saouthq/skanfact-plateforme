@@ -1265,7 +1265,9 @@
         // « ce que tu viens de taper » à quelqu'un qui n'a rien tapé fait relire la fenêtre (10.14.0).
         const perte = (opts && opts.perte) || 'Ce que tu viens de taper dans cette fenêtre ne sera pas enregistré.';
         // (#27, IFACE-7) Le curseur sur « Annuler » : un Entrée de trop ne jette pas ce qu'on vient de taper.
-        const jeter = await confirmDialog('Abandonner cette saisie ?\n' + perte, 'Abandonner la saisie', true, { prudent: true });
+        // (1.390.42, issue 4 ENTREE-21) « Annuler » au-dessus d'un autre « Annuler » : on ne savait plus lequel gardait la
+        // saisie. Celui de la question dit ce qu'il fait.
+        const jeter = await confirmDialog('Abandonner cette saisie ?\n' + perte, 'Abandonner la saisie', true, { prudent: true, annuler: 'Continuer la saisie' });
         question = false;
         if (!jeter) return;
       }
@@ -1386,7 +1388,7 @@
       // l'exemple. `opts.titre` quand l'appelant sait mieux, sinon `C.titreQuestion` le déduit.
       const q = opts && opts.titre ? { titre: opts.titre, corps: String(msg) } : C.titreQuestion(msg, okLabel);
       modal(`<h2>${numerosInsecables(h(enTete(q.titre)))}</h2>${q.corps ? `<p>${numerosInsecables(C.nl2br(enTete(q.corps)))}</p>` : ''}
-        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn ${danger === false ? 'btn-primary' : 'btn-danger'}" id="ok">${h(okLabel || C.gesteQuestion(q.titre) || 'Confirmer')}</button></div>`,
+        <div class="modal-actions"><button class="btn" data-close>${h((opts && opts.annuler) || 'Annuler')}</button><button class="btn ${danger === false ? 'btn-primary' : 'btn-danger'}" id="ok">${h(okLabel || C.gesteQuestion(q.titre) || 'Confirmer')}</button></div>`,
         (root, close) => {
           $('#ok', root).onclick = () => finish(close, true); $('[data-close]', root).onclick = () => finish(close, false);
           if (opts && opts.prudent) $('[data-close]', root).focus();
@@ -6952,7 +6954,7 @@
       if (!figee) {
         return `<div class="panel ed-geste" id="ed-geste">${net}
           <button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="issue">${lfIc('coche', 17, 2.4)}${isInv ? 'Émettre ' + laPiece() : 'Émettre l\'avoir'}</button> ${info('ed.issue')}
-          <p class="ed-phrase" id="ed-phrase-geste">${isInv ? `Le serveur donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.'}</p>
+          <p class="ed-phrase" id="ed-phrase-geste">${isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.'}</p>
           <div class="ed-deux"><button class="btn" id="save">Garder le brouillon</button></div>
         </div>`;
       }
@@ -9069,7 +9071,7 @@
             pill.textContent = bloque ? 'Brouillon · pas émise' : manque.length === 2 ? 'Brouillon' : 'Brouillon · numéro à l\'émission';
             pill.classList.toggle('retard', !!bloque); pill.classList.toggle('brouillon', !bloque);
           }
-          ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `Le serveur donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.';
+          ph.textContent = horsLigne ? 'Pas de réseau : l\'émission attend la connexion.' : manque.length ? `Il manque ${manque.join(' et ')}.` : bloque ? `Rien ne s'émet tant que ${bloque}.` : isInv ? `SkanFact donne le numéro ; ${laPiece()} ne se modifie plus, elle se corrige par un avoir.` : 'L\'avoir prend son numéro et part à El Fatoora.';
         }
         dessinerAvant();
         dessinerBandeaux();
