@@ -33182,6 +33182,11 @@ prouver 'les codes de secours sur une photo' web/src/textes.ts \
   '(ceux que tu as copiés, téléchargés ou notés)'"'"'' '(sur ta photo ou ton papier)'"'"'' \
   'ce que l'"'"'écran a proposé'
 
+# 1.390.43 — DIR-27 : la tuile « Produits − charges » coupée après le signe.
+prouver 'la tuile produits charges coupee apres le signe' modules/socle/ecrans/entreprise/app-2.js \
+  '<span class="nw">${C.money(e.produits.total, cur)}</span> <span class="nw">−\u00a0${C.money(e.charges.total, cur)}</span>' '${C.money(e.produits.total, cur)} − ${C.money(e.charges.total, cur)}' \
+  'chaque montant d'"'"'un bloc'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

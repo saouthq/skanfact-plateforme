@@ -6287,7 +6287,7 @@
             <div><div class="k-label">Total actif</div><div class="v">${C.money(e.totalActif, cur)}</div></div>
             <div><div class="k-label">Total passif</div><div class="v ${e.equilibre ? 'ok' : 'due'}">${C.money(e.totalPassif, cur)}</div></div>
             <div><div class="k-label">Résultat de l'exercice</div><div class="v ${e.resultat >= 0 ? 'ok' : 'due'}" id="et-resultat">${C.money(e.resultat, cur)}</div></div>
-            <div><div class="k-label">Produits − charges</div><div class="v">${C.money(e.produits.total, cur)} − ${C.money(e.charges.total, cur)}</div></div>
+            <div><div class="k-label">Produits − charges</div>${/* (1.390.43, issue 8 DIR-27) « 45 132,000 DT − » puis « 49 508,692 DT » : le signe restait seul en bout de ligne. Il part avec le montant qu'il retranche. */''}<div class="v"><span class="nw">${C.money(e.produits.total, cur)}</span> <span class="nw">−\u00a0${C.money(e.charges.total, cur)}</span></div></div>
           </div>
           ${e.equilibre ? '<div class="todo-ok" id="et-ok">Actif = passif : le bilan tient debout.</div>' : '<div class="banner" id="et-ko"><span>Le bilan ne tombe pas juste — signale-le avant d\'envoyer quoi que ce soit.</span></div>'}
           ${enAttente}

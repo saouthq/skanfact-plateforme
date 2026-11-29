@@ -8667,3 +8667,11 @@ Pas corrigé à la contre-vérification :
   écrit par une seule personne » est un choix de ton.
 
 Essai : `tests/moteur/mots-entree-1390-42.test.ts`.
+
+## 1.390.43 — La tuile « Produits − charges » ne coupe plus son signe (issue 8, DIR-27)
+
+Pas corrigé à la contre-vérification : dans les états financiers, la tuile se cassait en « 45 132,000 DT − » puis
+« 49 508,692 DT ». Chaque montant se lit maintenant d'un bloc, et le signe moins part à la ligne avec le montant qu'il
+retranche (« − 49 508,692 DT »).
+
+Essai : `tests/moteur/tuile-resultat-1390-43.test.ts`.
