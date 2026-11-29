@@ -307,7 +307,7 @@ describe('les Messages du Cabinet, à la souris', () => {
     await p.locator('.msg-tete-integre h2').waitFor({ timeout: 15_000 });
     await cx.setOffline(true);
     await expect.poll(async () => net(await p.locator('[data-msg-hors]').innerText().catch(() => '')), { timeout: 10_000 })
-      .toMatch(/^Hors ligne · tes conversations telles qu'elles étaient à \d\d h \d\d ; écrire revient avec le réseau se reconnecte tout seul$/);
+      .toMatch(/^Hors ligne · tes conversations telles qu'elles étaient à \d{1,2} h \d\d ; écrire revient avec le réseau se reconnecte tout seul$/);
     const champ = p.locator('[data-msg-texte]');
     expect([await champ.isDisabled(), await champ.getAttribute('placeholder')]).toEqual([true, 'Écrire revient avec le réseau']);
     expect(await p.locator('#msg-plusieurs').isDisabled()).toBe(true);

@@ -70,7 +70,7 @@ describe('IFACE-7 : au clavier, la fenêtre garde le curseur', () => {
     expect(APP1).toMatch(/premier\.focus\(\)/);
   });
   it('« Abandonner cette saisie ? » pose le curseur sur le choix qui ne jette rien', () => {
-    expect(APP1).toMatch(/confirmDialog\('Abandonner cette saisie \?\\n' \+ perte, 'Abandonner la saisie', true, \{ prudent: true \}\)/);
+    expect(APP1).toMatch(/confirmDialog\('Abandonner cette saisie \?\\n' \+ perte, 'Abandonner la saisie', true, \{ prudent: true[,} ]/);
   });
   it('après une fenêtre ouverte par Ctrl K, le curseur revient sur la page (son titre)', () => {
     expect(APP1).toMatch(/document\.querySelector\('#view h1'\)/);

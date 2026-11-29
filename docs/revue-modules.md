@@ -8779,3 +8779,10 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   `virgule.js`), un message passager le disait, et « Enregistrer » posait un objectif de 5 DT. Dans une fenêtre, le signe
   reste écrit dans la case, et le bouton principal refuse sur la case (« ne peut pas être négatif ») avant le geste de la
   fenêtre. Dans une page (lignes d'une pièce, Paramètres), le signe reste retiré et dit, comme avant.
+
+## 1.390.55 — deux tests suivent le code (rouge de Vérifier sur 1.390.48)
+
+- `iface-1388-65` exigeait les options de « Abandonner cette saisie ? » au caractère près : la 1.390.42 y a ajouté
+  `annuler: 'Continuer la saisie'`. Le test exige désormais `prudent: true`, quelles que soient les options qui suivent.
+- `messages-cabinet` attendait une heure à deux chiffres ; la messagerie écrit « 2 h 46 », ce qui est juste. Le test
+  ne tombait qu'avant 10 h (heure de Tunis) : il accepte une heure à un ou deux chiffres.
