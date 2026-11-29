@@ -7221,6 +7221,10 @@
     };
     // (1.155.8) « Ce que le client a reçu », tant qu'il n'a pas répondu (maquette du devis) : ce qui est parti, jusqu'à
     // quand le devis vaut, et ce que la facture ajoutera. Rien sur la version lue : SkanFact ne la suit pas.
+    // (1.390.53, DIR-4) Ce qui est VRAIMENT parti : l'envoi retient s'il portait le PDF et le lien. « Le PDF et le lien »
+    // s'affichait après un e-mail qui n'avait que le lien. Un envoi d'avant ne le sait pas : il dit seulement « par e-mail ».
+    const ceQuiEstParti = (e) => e.pdf === undefined && e.lien === undefined ? 'Le devis par e-mail'
+      : e.pdf && e.lien ? 'Le PDF et le lien pour le lire' : e.pdf ? 'Le PDF du devis' : e.lien ? 'Le lien pour lire le devis' : 'Le message, sans le devis';
     const recuDevis = () => {
       if (!stored || !devisFacturable || ['accepté', 'refusé'].includes(effStatus(stored))) return '';
       const envois = (stored.emails || []).filter(x => !/^relance/.test(x.kind || ''));
@@ -7229,7 +7233,7 @@
       const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
       const manque = [tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean);
       const l = [
-        dernier.canal === 'whatsapp' ? `Le devis par WhatsApp, le ${lfJm(dernier.date)}` : `Le PDF et le lien pour le lire, le ${lfJm(dernier.date)}`,
+        dernier.canal === 'whatsapp' ? `Le devis par WhatsApp, le ${lfJm(dernier.date)}` : `${ceQuiEstParti(dernier)}, le ${lfJm(dernier.date)}`,
         doc.dueDate ? `Valable jusqu'au ${C.fmtDate(doc.dueDate)}` : '',
         manque.length ? `Sans ${manque.join(' ni ')} : ${manque.length > 1 ? 'ils viendront' : 'il viendra'} sur la facture` : '',
       ].filter(Boolean);
@@ -14385,7 +14389,7 @@
           $('#mf-envoye', root).onclick = () => {
             if (!client.email) { client.email = v.to; }
             const stored = docById(doc.id) || doc;
-            stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind });
+            stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: !!attachment, lien: !!(lien && v.lien) });
             // (1.306.0) Reparti : le client sait ce qui a changé.
             delete stored.modifieApresEnvoi; // reparti par e-mail
             if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }

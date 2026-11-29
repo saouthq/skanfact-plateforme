@@ -69,7 +69,7 @@ describe('la réponse du client à un devis, à la souris', () => {
 
     // Tant qu'il n'a pas répondu : ce que le client a reçu (le timbre viendra sur la facture).
     await ouvrir(p, 'q1');
-    expect(await p.locator('.ed-recu li').allInnerTexts()).toEqual([`Le PDF et le lien pour le lire, le ${jm(jour)}`, `Valable jusqu'au ${plusTard.split('-').reverse().join('/')}`, 'Sans timbre : il viendra sur la facture']);
+    expect(await p.locator('.ed-recu li').allInnerTexts()).toEqual([`Le devis par e-mail, le ${jm(jour)}`, `Valable jusqu'au ${plusTard.split('-').reverse().join('/')}`, 'Sans timbre : il viendra sur la facture']);
 
     // Accepter : la fenêtre dit le devis et son total ; « Par e-mail » se choisit ; « Accepter seulement ».
     await p.locator('#accepter').click();

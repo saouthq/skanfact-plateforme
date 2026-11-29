@@ -8766,3 +8766,9 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   visite des relances cite le bouton tel qu'il est écrit (« Relancer par e-mail »).
 - Restent à trancher par Skander : « Prestations » sous « Catalogue » (le titre suit l'onglet ouvert, règle 1.278.0) et
   le mot « Paramètres » / « Réglages de cette entreprise ».
+
+## 1.390.53 — le devis dit ce qui est vraiment parti (issue 8, DIR-4)
+
+- Après un e-mail qui ne portait que le lien de la pièce, le volet du devis disait « Ce que le client a reçu : le PDF et
+  le lien pour le lire ». L'envoi noté retient s'il portait le PDF et le lien ; le volet dit « Le lien pour lire le
+  devis », « Le PDF du devis » ou les deux. Un envoi d'avant cette version ne le sait pas : « Le devis par e-mail ».

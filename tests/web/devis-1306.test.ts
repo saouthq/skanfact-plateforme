@@ -120,7 +120,7 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     // A. Ines a demandé une porte miroir : la pose passe de 350 à 420 DT. Tant qu'on n'a rien changé de ce qu'elle lit, rien ;
     // retaper le même prix non plus.
     await ouvrir('q1');
-    expect(await p.locator('.ed-recu li').allInnerTexts()).toEqual([`Le PDF et le lien pour le lire, le ${jm(jourDe(-12))}`, `Valable jusqu'au ${fr(jourDe(18))}`, 'Sans timbre : il viendra sur la facture']);
+    expect(await p.locator('.ed-recu li').allInnerTexts()).toEqual([`Le devis par e-mail, le ${jm(jourDe(-12))}`, `Valable jusqu'au ${fr(jourDe(18))}`, 'Sans timbre : il viendra sur la facture']);
     expect(await change().isVisible()).toBe(false);
     expect(net(await p.locator('.ed-cl-puces').innerText())).toContain('premier document pour ce client');
     await prix(2).fill('350');
@@ -168,7 +168,7 @@ describe('les devis 1.306.0 : le devis changé après l\'envoi, la réponse not�
     expect(((await devisLu('q1')).emails as Obj[]).map((x) => x.date)).toEqual([jourDe(-12), auj]);
     await ouvrir('q1');
     expect(await change().isVisible()).toBe(false);
-    expect((await p.locator('.ed-recu li').allInnerTexts())[0]).toBe(`Le PDF et le lien pour le lire, le ${jm(auj)}`);
+    expect((await p.locator('.ed-recu li').allInnerTexts())[0]).toBe(`Le lien pour lire le devis, le ${jm(auj)}`);
 
     // B. Depuis la fiche d'Ines : le menu de son devis est celui de la liste des devis. Elle a dit oui au téléphone hier.
     const menuDe = async (numero: string) => {

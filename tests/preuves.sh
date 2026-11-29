@@ -33254,6 +33254,14 @@ prouver 'un texte visible ecrit envoi des emails' modules/socle/ecrans/entrepris
   'titre: '"'"'Envoi des e-mails'"'"',' 'titre: '"'"'Envoi des emails'"'"',' \
   'les textes visibles écrivent « e-mail »'
 
+# 1.390.53 — le devis dit ce qui est vraiment parti (DIR-4).
+prouver 'le devis dit le pdf et le lien apres un lien seul' modules/socle/ecrans/entreprise/app-1.js \
+  ': e.pdf && e.lien ? '"'"'Le PDF et le lien pour le lire'"'"' : e.pdf ? '"'"'Le PDF du devis'"'"' : e.lien ? '"'"'Le lien pour lire le devis'"'"' : '"'"'Le message, sans le devis'"'"';' ': '"'"'Le PDF et le lien pour le lire'"'"';' \
+  'le lien seul, le PDF seul'
+prouver 'l envoi ne retient pas ce qui est parti' modules/socle/ecrans/entreprise/app-1.js \
+  'kind, pdf: !!attachment, lien: !!(lien && v.lien) });' 'kind });' \
+  'l'"'"'envoi noté retient'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
