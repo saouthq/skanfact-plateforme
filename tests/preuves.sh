@@ -27831,7 +27831,7 @@ prouver 'absence 1.355.1 a : le bouton dit « Poser le congé » d'\''une absenc
 ' '' \
   "$PS1355W"
 prouver 'absence 1.355.1 b : la fenêtre rapetisse quand la nature change' modules/personnel/ecrans/entreprise/paie.js \
-  ' : days ? effetAbsence(employeeById(v.employeeId), days, paid, v, bal) : '\'''\'')' ' : '\'''\'')' \
+  ': effetAbsence(employeeById(v.employeeId), days, paid, v, bal))' ': '"'"''"'"')' \
   "$PS1355W"
 prouver 'absence 1.355.1 c : le brut retenu ne se dit pas' modules/personnel/ecrans/entreprise/paie.js \
   '`− ${C.money(retenu, cur)}`], ['\''Son brut après'\''' "'au prorata'], ['Son brut après'" \
@@ -27982,7 +27982,7 @@ prouver 'paie 1.355.7 g : la frise ne reçoit pas le dépôt du cabinet' 'module
   ', depot: depotDeLaDeclaration(`dm-${y}-${String(m).padStart(2, '\''0'\'')}`, relireDepotPaie) }).etapes;' ' }).etapes;' \
   "$PS13556X"
 prouver 'paie 1.355.7 h : la pastille du mois dit « à déclarer » sous un dépôt du cabinet' 'modules/personnel/ecrans/entreprise/paie.js' \
-  ': depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie) ? ['\''ambre'\'', '\''à verser'\''] :' ': false ? ['\''ambre'\'', '\''à verser'\''] :' \
+  'return deposee ? (passee ?' 'return false ? (passee ?' \
   "$PS13556X"
 prouver 'paie 1.355.7 i : une fenêtre plus haute que l'\''écran s'\''ouvre défilée jusqu'\''à son premier champ' 'modules/socle/ecrans/entreprise/app-1.js' \
   '{ try { cible.focus({ preventScroll: true }); } catch (_) { cible.focus(); } }' 'cible.focus();' \
