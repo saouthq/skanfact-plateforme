@@ -7496,7 +7496,7 @@ prouver "la vente reprise qui efface le ticket en cours" modules/socle/ecrans/en
 " "" \
   "$TAC"
 prouver "le ticket annulé sans retour en arrière" modules/socle/ecrans/entreprise/app-2.js \
-  "          toastUndo('Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); });" "          toast('Ticket annulé.');" \
+  "          toastUndo('Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');" "          toast('Ticket annulé.');" \
   "$TAC"
 prouver "l'écran du client qui, ouvert, ne sait pas ce que la caisse montre" modules/socle/ecrans/entreprise/app-2.js \
   "canalClient.onmessage = m => { if (m.data && m.data.demande && pourLeClient) canalClient.postMessage(pourLeClient); };" "canalClient.onmessage = null;" \
@@ -33160,6 +33160,14 @@ prouver 'l ouverture du grand livre par un signe' modules/socle/ecrans/cabinet/a
 prouver 'le journal ecrit DT a cote des montants' modules/socle/ecrans/cabinet/app-1.js \
   '<td class="r nw">${e.debit ? esc(e.currency && e.currency !== '"'"'DT'"'"' ? money(e.debit, e.currency) : montant(e.debit)) : '"'"''"'"'}</td>' '<td class="r nw">${e.debit ? esc(money(e.debit, e.currency)) : '"'"''"'"'}</td>' \
   'sans « DT »'
+
+# 1.390.40 — COLLAB-29 : des mots qui se contredisaient.
+prouver 'lire le catalogue pas les modifier' modules/socle/ecrans/entreprise/app-1.js \
+  '  const pronomLecture = nom => (/^les /.test(nom) ? '"'"'les'"'"' : /^le /.test(nom) ? '"'"'le'"'"' : '"'"'la'"'"');' '  const pronomLecture = () => '"'"'les'"'"';' \
+  'accorde son pronom'
+prouver 'le tiroir doit contenir zero ce soir' modules/socle/ecrans/entreprise/app-2.js \
+  '    if (b.tiroir != null && Math.abs(Number(b.tiroir) || 0) < 0.0005) return '"'"'Le tiroir doit être vide ce soir'"'"';' '' \
+  'tiroir vide se dit vide'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

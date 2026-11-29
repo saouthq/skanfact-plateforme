@@ -8623,3 +8623,18 @@ Pas corrigé à la contre-vérification :
   rien à changer.
 
 Essai : `tests/moteur/montants-livres-1390-39.test.ts`.
+
+## 1.390.40 — Des mots qui ne se contredisent plus (issue 7, COLLAB-29)
+
+Pas corrigé à la contre-vérification :
+
+- « Ton rôle te laisse lire le catalogue, pas les modifier » : le pronom suit maintenant ce qu'on nomme (« pas le
+  modifier »), dans le refus comme dans le bandeau « Lecture seule ».
+- « Que veut-on faire ? » dans la question des modifications non enregistrées : « Que veux-tu faire ? ».
+- Caisse (encore « Prochainement ») : « Le tiroir doit contenir 0,000 DT ce soir, fond de caisse compris » devient « Le
+  tiroir doit être vide ce soir » ; le bouton du message « Ticket annulé. » dit « Reprendre le ticket » au lieu
+  d'« Annuler ».
+- Déjà justes : la ligne de l'accueil réduite à un point (1.390.32) ; le refus du prix TTC disparaît avec la fenêtre
+  quand le prix est juste.
+
+Essai : `tests/moteur/mots-1390-40.test.ts`.

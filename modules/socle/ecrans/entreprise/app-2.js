@@ -406,6 +406,8 @@
       const z = caisseEtat.dernierZ;
       if (z && jourTunis(z.fermeeLe) === b.jour) return `Au Z, le tiroir devait contenir <b>${h(argentCaisse(z.attendu))}</b> ; compté : ${h(argentCaisse(z.compte))}.`;
     }
+    // (1.390.40, issue 7 COLLAB-29) « Le tiroir doit contenir 0,000 DT ce soir, fond de caisse compris » : il doit être vide.
+    if (b.tiroir != null && Math.abs(Number(b.tiroir) || 0) < 0.0005) return 'Le tiroir doit être vide ce soir';
     return b.tiroir != null ? `Le tiroir doit contenir <b>${C.money(b.tiroir, cur)}</b> ce soir, fond de caisse compris` : 'aucun compte de caisse';
   }
   const bilanAImprimer = b => (caisseDuJour(b.jour) ? Object.assign({}, b, { tiroir: null }) : b);
@@ -840,7 +842,7 @@
           const avant = { panier: s.panier.slice(), remise: s.remise, clientId: s.clientId };
           s.panier = []; s.remise = ''; s.clientId = '';
           drawTicket(); drawArticles(); scan();
-          toastUndo('Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); });
+          toastUndo('Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');
         };
         $('#cs-encaisser').onclick = versPaiement;
         if ($('#cs-creer-caisse')) $('#cs-creer-caisse').onclick = () => creerCaisse(() => drawTicket());

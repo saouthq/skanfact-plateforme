@@ -2535,7 +2535,7 @@
     const manque = typeof g.manque === 'function' ? String(g.manque() || '') : '';
     const c = await choiceDialog(partage ? 'Quitter sans enregistrer ?' : 'Modifications non enregistrées',
       (partage ? `Rien ne se garde sur cet ordinateur : tu es connecté sans « mon ordinateur » (un poste partagé, ou une fenêtre privée). En quittant, ${g.what || 'la pièce'} commencé${/^(cette|la) /.test(g.what || '') ? 'e' : ''} est perdu${/^(cette|la) /.test(g.what || '') ? 'e' : ''}.`
-        : `Tu as modifié ${g.what || 'cette page'} sans enregistrer.${manque ? '' : ' Que veut-on faire ?'}`)
+        : `Tu as modifié ${g.what || 'cette page'} sans enregistrer.${manque ? '' : ' Que veux-tu faire ?'}`)
         + (manque ? ` Pour l'enregistrer, ${manque} : reste pour compléter, ou quitte sans enregistrer.` : ''),
       manque ? 'Rester pour compléter' : 'Enregistrer et continuer', 'Quitter sans enregistrer');
     if (c === null) return false;
@@ -11605,6 +11605,8 @@
   const NOMS_EN_LECTURE = { documents: 'les pièces de vente', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
+  // (1.390.40, issue 7 COLLAB-29) « lire le catalogue, pas les modifier » : le pronom suit ce qu'on nomme.
+  const pronomLecture = nom => (/^les /.test(nom) ? 'les' : /^le /.test(nom) ? 'le' : 'la');
   // (1.387.85, issue 7, COLLAB-3) La caisse et la banque ne se créent ni ne se modifient que par le propriétaire ou un
   // administrateur (serveur/v10/droits.ts, tresorerie.comptes.modifier) : un autre rôle ne lit jamais un « créé » que le
   // serveur jette à l'envoi. Le refus passe AVANT la saisie, et la phrase du comptoir nomme qui crée le compte.
@@ -11617,7 +11619,7 @@
     if (/^Aucun compte de caisse/.test(m)) return `Aucun compte de caisse : les espèces vont dans le tiroir, pas à la banque. Ton rôle ne crée pas de compte : ${quiCreeLesComptes()} crée la caisse${/rends l'argent/.test(m) ? '. En attendant, rends l\'argent par carte ou par chèque' : ''}.`;
     return m;
   };
-  const refusLecture = (partie, fait) => `Ton rôle te laisse lire ${NOMS_EN_LECTURE[partie] || 'cette partie de l\'entreprise'}, pas les modifier : rien n'a été ${fait || 'enregistré'}. Le propriétaire ou un administrateur peut te donner le rôle qui le permet.`;
+  const refusLecture = (partie, fait) => `Ton rôle te laisse lire ${NOMS_EN_LECTURE[partie] || 'cette partie de l\'entreprise'}, pas ${pronomLecture(NOMS_EN_LECTURE[partie] || 'cette')} modifier : rien n'a été ${fait || 'enregistré'}. Le propriétaire ou un administrateur peut te donner le rôle qui le permet.`;
   // Un brouillon fait par un autre (brique 117 ; 03 § 1) : seul son auteur, le propriétaire ou un administrateur le
   // supprime. Le serveur dit l'auteur de chaque pièce qu'un autre a faite ; le geste se refuse AVANT, en le disant.
   const auteurAutre = (partie, id) => (bridge.auteurAutre ? bridge.auteurAutre(partie, id) : null);
@@ -11646,7 +11648,7 @@
     if (name === 'caisse' && (bridge.droitsDossier() || {}).caisse) return;
     const tete = $('#view .page-head');
     if (!tete) return;
-    tete.insertAdjacentHTML('afterend', `<div class="banner info lock-banner" id="bandeau-lecture"><span><b>Lecture seule.</b> Ton rôle te laisse lire ${h(NOMS_EN_LECTURE[p] || 'cette page')}, pas les modifier : un geste qui les changerait sera refusé, en le disant.</span></div>`);
+    tete.insertAdjacentHTML('afterend', `<div class="banner info lock-banner" id="bandeau-lecture"><span><b>Lecture seule.</b> Ton rôle te laisse lire ${h(NOMS_EN_LECTURE[p] || 'cette page')}, pas ${pronomLecture(NOMS_EN_LECTURE[p] || 'cette')} modifier : un geste qui ${pronomLecture(NOMS_EN_LECTURE[p] || 'cette')} changerait sera refusé, en le disant.</span></div>`);
   }
   // (1.387.63, ENTACHATS-18) Un téléphone se juge sur ses CHIFFRES : « xyz » s'affichait dans la liste et ouvrait un WhatsApp
   // vers personne. On ne refuse que ce qui n'est pas un numéro (moins de six chiffres, ou des lettres) ; l'indicatif reste libre.
