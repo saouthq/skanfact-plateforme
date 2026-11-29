@@ -8684,3 +8684,14 @@ une majuscule (« Brouillon », « Validée », « Livrée en partie ») ; la va
 
 Essai : `tests/moteur/statut-majuscule-1390-44.test.ts` ; `tests/web/autres-fiche.test.ts` et
 `tests/web/livraisons.test.ts` lisent les pastilles avec leur majuscule.
+
+## 1.390.45 — Une preuve qui dépendait du calendrier
+
+Trouvé aux preuves complètes de la 1.390.19 : la preuve « accueil-un-seul-vert » ne tombait plus. Le test regardait
+l'accueil d'une entreprise neuve, dont la liste « À faire » dépendait du jour (une échéance fiscale à moins de 15 jours,
+ou rien du tout) ; fin novembre elle était vide, et le vert remis sur « À faire » n'avait plus de ligne à colorer. Le
+test pose maintenant un brouillon de facture dès la première ouverture — une ligne « Quand tu peux » qui ne dépend pas
+de la date — et exige qu'au moins une ligne à geste soit là avant de juger qu'aucune n'est verte. Aucun changement de
+l'application.
+
+Essai : `tests/web/coquille-1387.test.ts`.

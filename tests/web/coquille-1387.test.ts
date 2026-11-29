@@ -241,9 +241,24 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
     await p.locator('#view .premiers-pas').first().waitFor({ timeout: 30_000 });
     await plusTard(p);
+    // (1.390.45) Le brouillon est posé dès la première ouverture (qui donne son nom à l'entreprise), puis l'accueil se recharge : il y met toujours une ligne « Quand tu peux ». Sans lui, la
+    // liste d'une entreprise neuve dépendait du calendrier (une échéance fiscale à moins de 15 jours, ou rien), et le jour où
+    // elle était vide, le vert remis sur « À faire » n'avait plus de ligne à colorer : la preuve ne tombait plus.
+    const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, sami, { changements: [
+      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Garage Ben Ali', city: 'Sfax', email: '', paymentTermsDays: 30, withholdingRate: 0 } },
+      { collection: 'documents', cle: 'f9', rang: 0, revision: null, contenu: { id: 'f9', type: 'facture', number: '', status: 'brouillon', date: '2026-10-11', dueDate: '2026-11-11', clientId: 'c1', createdAt: 6,
+        subject: 'Clés', lines: [{ label: 'Clés', description: '', qty: n('1'), unit: '', unitPrice: n('10.000'), vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1,
+        notes: '', currency: 'DT', regimeTva: 'reel', payments: [] } },
+    ] });
+    expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
+    await p.reload();
+    await p.locator('#view .premiers-pas').first().waitFor({ timeout: 30_000 });
+    await plusTard(p);
     // Un seul vert : celui des premiers pas ; « À faire » ne le reprend pas pour une ligne « Quand tu peux ».
     await expect.poll(() => p.locator('#view .btn-primary').filter({ visible: true }).count(), { timeout: 10_000 }).toBeLessThanOrEqual(1);
     expect(await p.locator('#view [data-todo].btn-primary').count()).toBe(0);
+    // La liste porte au moins une ligne à geste : sans elle, « aucun vert dans À faire » ne prouverait rien.
+    expect(await p.locator('#view [data-todo]').count()).toBeGreaterThan(0);
     // Le nom long de l'entreprise se lit en entier au survol de l'en-tête.
     await expect.poll(async () => String(await p.locator('#brand-btn').getAttribute('title')), { timeout: 10_000 }).toContain('Quincaillerie du Port de Sfax et de sa Région SARL');
     // Un commerce dont la caisse est « à venir » garde quatre gestes dans « Créer », sans deux fois la même touche.
@@ -263,13 +278,6 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     expect(new Set(creer.map((a) => a.touche)).size).toBe(creer.length);
     // Une pièce figée (ici un brouillon d'un mois clôturé) ne se modifie plus : ses raccourcis ne promettent ni « Ajouter un
     // article » ni « Émettre ».
-    const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, sami, { changements: [
-      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Garage Ben Ali', city: 'Sfax', email: '', paymentTermsDays: 30, withholdingRate: 0 } },
-      { collection: 'documents', cle: 'f9', rang: 0, revision: null, contenu: { id: 'f9', type: 'facture', number: '', status: 'brouillon', date: '2026-10-11', dueDate: '2026-11-11', clientId: 'c1', createdAt: 6,
-        subject: 'Clés', lines: [{ label: 'Clés', description: '', qty: n('1'), unit: '', unitPrice: n('10.000'), vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1,
-        notes: '', currency: 'DT', regimeTva: 'reel', payments: [] } },
-    ] });
-    expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
     await p.reload();
     await p.locator('#view .premiers-pas').first().waitFor({ timeout: 30_000 });
     await p.evaluate(() => { (window as unknown as { __data: { closedUntil: string } }).__data.closedUntil = '2026-10-31'; location.hash = '#/doc/f9'; });
