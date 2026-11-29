@@ -243,7 +243,8 @@ describe('les autres pièces au squelette des pièces', () => {
     await p.locator('table.list tbody tr').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
     const badges = await p.locator('table.list tbody tr').evaluateAll((trs) => Object.fromEntries(trs.map((tr) => [(tr.querySelector('td')?.textContent || '').trim(), (tr.querySelector('.badge')?.textContent || '').trim()])));
-    expect(badges).toEqual({ 'BL-2026-001': 'brouillon', 'BL-2026-002': 'signé', 'BL-2026-003': 'signé', 'BL-2026-004': 'signé', 'BL-2026-005': 'facturé' });
+    // (1.390.44, DIR-21) La pastille commence par une majuscule, comme celle des factures.
+    expect(badges).toEqual({ 'BL-2026-001': 'Brouillon', 'BL-2026-002': 'Signé', 'BL-2026-003': 'Signé', 'BL-2026-004': 'Signé', 'BL-2026-005': 'Facturé' });
     // Le bon facturé : la pastille dit « Facturé », la puce Statut « Signé · facturé » ; la VALEUR reste « signé ».
     await ouvrir('#/doc/b4');
     expect(net(await p.locator('.ed-pill').first().innerText())).toBe('Facturé');

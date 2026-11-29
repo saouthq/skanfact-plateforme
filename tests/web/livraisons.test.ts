@@ -128,7 +128,7 @@ describe('une commande livrée en deux fois, et ses bons facturés en une factur
     await p.screenshot({ path: path.join(PHOTOS, 'livraisons-1-commande-en-partie.png') });
     // Le menu de la commande, dans sa liste, propose la même chose.
     await p.evaluate(() => { location.hash = '#/autres/commande'; });
-    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/BC-2026-001 .*livrée en partie/);
+    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/BC-2026-001 .*Livrée en partie/);
     await p.locator('[data-rowmenu="bc1"]').first().click();
     expect(net(await p.getByRole('menu').innerText())).toContain('Livrer le reste Reste à livrer sur 2 lignes');
     await p.keyboard.press('Escape');
@@ -142,13 +142,13 @@ describe('une commande livrée en deux fois, et ses bons facturés en une factur
 
     // 3. La commande est livrée : la liste le dit, et son menu ne propose plus de livrer.
     await p.evaluate(() => { location.hash = '#/autres/commande'; });
-    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/BC-2026-001 .*livrée/);
+    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/BC-2026-001 .*Livrée/);
     await p.locator('[data-rowmenu="bc1"]').first().click();
     expect(net(await p.getByRole('menu').innerText())).toContain(`Voir ${bl2}`);
     expect(net(await p.getByRole('menu').innerText())).not.toContain('Livrer le reste');
     await p.keyboard.press('Escape');
     await p.locator('#st').selectOption('livrée');
-    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/^.*BC-2026-001 .*livrée/);
+    await expect.poll(async () => net(await p.locator('#list-wrap').innerText()), { timeout: 10_000 }).toMatch(/^.*BC-2026-001 .*Livrée/);
     await p.locator('#st').selectOption('');
 
     // 4. Les bons attendent leur facture : « Facturer des bons… », les deux cochés, une facture.

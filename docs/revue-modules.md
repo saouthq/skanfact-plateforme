@@ -8675,3 +8675,12 @@ Pas corrigé à la contre-vérification : dans les états financiers, la tuile s
 retranche (« − 49 508,692 DT »).
 
 Essai : `tests/moteur/tuile-resultat-1390-43.test.ts`.
+
+## 1.390.44 — Les pastilles de statut commencent toutes par une majuscule (issue 8, DIR-21)
+
+Pas corrigé à la contre-vérification : les commandes « brouillon », les réceptions « validée », les proformas « envoyée »
+s'écrivaient en minuscules, à côté des factures « Payée » et « Émise ». Toute pastille de statut commence maintenant par
+une majuscule (« Brouillon », « Validée », « Livrée en partie ») ; la valeur rangée et la classe de couleur ne changent pas.
+
+Essai : `tests/moteur/statut-majuscule-1390-44.test.ts` ; `tests/web/autres-fiche.test.ts` et
+`tests/web/livraisons.test.ts` lisent les pastilles avec leur majuscule.

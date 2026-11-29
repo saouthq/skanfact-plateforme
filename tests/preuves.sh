@@ -33187,6 +33187,11 @@ prouver 'la tuile produits charges coupee apres le signe' modules/socle/ecrans/e
   '<span class="nw">${C.money(e.produits.total, cur)}</span> <span class="nw">−\u00a0${C.money(e.charges.total, cur)}</span>' '${C.money(e.produits.total, cur)} − ${C.money(e.charges.total, cur)}' \
   'chaque montant d'"'"'un bloc'
 
+# 1.390.44 — DIR-21 : les statuts changeaient de casse d'un écran à l'autre.
+prouver 'les statuts en minuscules dans les pastilles' modules/socle/ecrans/entreprise/app-1.js \
+  '${h(statutEnTete(C.statusLabel(status, type)))}' '${h(C.statusLabel(status, type))}' \
+  'prennent leur majuscule'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

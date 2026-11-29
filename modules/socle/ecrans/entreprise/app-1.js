@@ -2331,7 +2331,10 @@
     };
   }
 
-  function badge(status, type) { return `<span class="badge ${h(status)}">${h(C.statusLabel(status, type))}</span>`; }
+  // (1.390.44, issue 8 DIR-21) Une pastille commence par une majuscule, partout : « brouillon », « validée », « envoyée » en
+  // minuscules à côté de « Payée » et « Émise » faisaient croire à deux sortes d'états. La VALEUR rangée ne change pas.
+  const statutEnTete = s => String(s || '').replace(/^./, x => x.toUpperCase());
+  function badge(status, type) { return `<span class="badge ${h(status)}">${h(statutEnTete(C.statusLabel(status, type)))}</span>`; }
   // Statut d'un achat : « à payer » contient une espace, qui ferait deux classes CSS au lieu d'une.
   const BUY_BADGE = { 'à payer': 'b-due', partiel: 'b-part', retard: 'b-late', 'payée': 'b-paid', 'remboursé': 'b-paid' };
   function buyBadge(status) { return `<span class="badge ${BUY_BADGE[status] || ''}">${h(status)}</span>`; }
