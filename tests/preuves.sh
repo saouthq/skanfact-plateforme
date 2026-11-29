@@ -33262,6 +33262,15 @@ prouver 'l envoi ne retient pas ce qui est parti' modules/socle/ecrans/entrepris
   'kind, pdf: !!attachment, lien: !!(lien && v.lien) });' 'kind });' \
   'l'"'"'envoi noté retient'
 
+# 1.390.54 — un nombre négatif tapé dans une fenêtre se refuse (GEST-18).
+prouver 'un moins tape dans une fenetre est retire en silence' web/public/plateforme/virgule.js \
+  '    if (el.closest('"'"'.modal'"'"')) return;
+' '' \
+  '« -5 » tapé dans l'"'"'objectif est refusé'
+prouver 'une fenetre enregistre un nombre negatif' modules/socle/ecrans/entreprise/app-1.js \
+  'x.validity && x.validity.rangeUnderflow && !x.disabled' 'false' \
+  '« -5 » tapé dans l'"'"'objectif est refusé'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

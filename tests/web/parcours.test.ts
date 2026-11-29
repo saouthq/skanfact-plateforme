@@ -468,8 +468,12 @@ describe('le parcours, à la souris', () => {
     const champ = st.locator('#gf [name=target]');
     await champ.fill('');
     await champ.pressSequentially('-5');
+    // (1.390.54, GEST-18) Dans une fenêtre, le signe reste écrit et l'enregistrement le refuse sur la case : « -5 »
+    // devenait 5 et s'enregistrait.
+    expect(await champ.inputValue()).toBe('-5');
+    await st.locator('#modal-root #ok').click();
     await expect.poll(() => st.locator('#toast').innerText()).toMatch(/ne peut pas être négatif/);
-    expect(await champ.inputValue()).toBe('5');
+    expect(await st.locator('#modal-root #gf').count()).toBe(1);
     await champ.fill('1000');
     await st.locator('#modal-root #ok').click();
     await expect.poll(() => st.locator('#s-goal').innerText()).toBe('Changer l\'objectif…');

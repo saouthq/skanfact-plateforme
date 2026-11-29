@@ -1318,6 +1318,15 @@
       const main = $('.modal-actions .btn-primary', layer) || $('.modal-actions .btn-danger', layer);
       if (main && !main.disabled) { e.preventDefault(); main.click(); }
     });
+    // (1.390.54, issue 16 GEST-18) Dans une fenêtre, un signe moins tapé dans une case qui ne descend pas sous zéro reste
+    // écrit (virgule.js) : « -5 » devenait 5 et s'enregistrait. Le bouton principal refuse sur la case, avant le geste.
+    layer.addEventListener('click', e => {
+      const b = e.target instanceof Element ? e.target.closest('#ok, .modal-actions .btn-primary') : null;
+      const faux = b && [...layer.querySelectorAll('input[type=number]')].find(x => x.validity && x.validity.rangeUnderflow && !x.disabled);
+      if (!faux) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      refus(faux, `Ce nombre ne peut pas être négatif (au moins ${String(faux.min).replace('.', ',')}) : retire le signe moins.`);
+    }, true);
     if (onMount) onMount(layer, close);
     // Les montants se complètent AVANT l'instantané (10.14.1) : l'observateur le ferait au tour
     // suivant, et « 633,37 » devenu « 633,370 » passerait pour une frappe — fermer une fenêtre
@@ -1819,7 +1828,7 @@
   document.addEventListener('keydown', e => {
     const x = e.target;
     if (!(x instanceof HTMLInputElement) || x.type !== 'number' || (e.key !== '-' && e.key !== 'Subtract') || x.dataset.signeDit) return;
-    if (x.min === '' || Number(x.min) < 0) return;
+    if (x.min === '' || Number(x.min) < 0 || x.closest('.modal')) return;
     x.dataset.signeDit = '1'; toast(`Ce nombre ne peut pas être négatif : le signe moins ne s'écrit pas dans cette case (au moins ${String(x.min).replace('.', ',')}).`, true);
   }, true);
   // (1.356.9) En quittant une case chiffrée, son nombre s'écrit en français : « 2.5 » devient « 2,5 », « 1200,5 » devient

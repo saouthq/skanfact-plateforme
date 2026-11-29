@@ -8772,3 +8772,10 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
 - Après un e-mail qui ne portait que le lien de la pièce, le volet du devis disait « Ce que le client a reçu : le PDF et
   le lien pour le lire ». L'envoi noté retient s'il portait le PDF et le lien ; le volet dit « Le lien pour lire le
   devis », « Le PDF du devis » ou les deux. Un envoi d'avant cette version ne le sait pas : « Le devis par e-mail ».
+
+## 1.390.54 — un nombre négatif tapé dans une fenêtre se refuse (issue 16, GEST-18)
+
+- « -5 » tapé au clavier dans l'objectif de chiffre d'affaires devenait 5 (le signe retiré à la frappe par
+  `virgule.js`), un message passager le disait, et « Enregistrer » posait un objectif de 5 DT. Dans une fenêtre, le signe
+  reste écrit dans la case, et le bouton principal refuse sur la case (« ne peut pas être négatif ») avant le geste de la
+  fenêtre. Dans une page (lignes d'une pièce, Paramètres), le signe reste retiré et dit, comme avant.

@@ -36,6 +36,9 @@
   document.addEventListener('beforeinput', (e) => {
     const el = e.target;
     if (!(el instanceof HTMLInputElement) || el.type !== 'number' || el.min === '' || Number(el.min) < 0) return;
+    // (1.390.54, issue 16 GEST-18) Dans une FENÊTRE, le signe reste écrit : « -5 » retiré devenait un objectif de 5 DT
+    // enregistré après un message passager. La fenêtre refuse la case au moment d'enregistrer (app-1.js, `modal`).
+    if (el.closest('.modal')) return;
     const texte = e.data || '', sansMoins = texte.replace(/-/g, '');
     if (sansMoins === texte) return;
     // Le texte tapé ou collé passe sans son signe moins.
