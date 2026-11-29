@@ -118,7 +118,7 @@ describe('tes appareils, à la souris', () => {
     await expect.poll(() => panneau.getByRole('alert').innerText()).toBe('«\u202fChrome sur Windows\u202f» ne pourra plus rien ouvrir, et ce qu\'il garde s\'effacera à sa prochaine connexion.');
     expect((await api('GET', '/moi', portableJeton)).statut).toBe(200);
     await ligne.getByRole('button', { name: 'Oui, le retirer', exact: true }).click();
-    await expect.poll(() => panneau.locator('tr').filter({ hasText: 'Chrome sur Windows' }).innerText(), { timeout: 15_000 }).toMatch(/Retiré le \d\d\/\d\d\/\d{4}/);
+    await expect.poll(() => panneau.locator('tr').filter({ hasText: 'Chrome sur Windows' }).innerText(), { timeout: 15_000 }).toMatch(/Connecté la première fois le \d\d\/\d\d\/\d{4} à \d\d:\d\d · retiré le \d\d\/\d\d\/\d{4}/);
     expect(await panneau.locator('tr').filter({ hasText: 'Chrome sur Windows' }).getByRole('button').count()).toBe(0);
     await bureau.screenshot({ path: path.join(PHOTOS, 'appareils-2-retire.png') });
 

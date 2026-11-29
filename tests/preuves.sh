@@ -33224,6 +33224,11 @@ prouver 'les devises gardent deux formes' modules/socle/moteur/core-1.js \
   'return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(c || '"'"''"'"');' 'return libelleDevise(k);' \
   'chaque devise a son nom'
 
+# 1.390.50 — chaque appareil dit quand il s'est connecté la première fois (DIR-28).
+prouver 'les appareils se ressemblent tous' web/public/plateforme/compte.js \
+  'const premier = a.premierVu ? `connecté la première fois le ${jour(a.premierVu)} à ${heure(a.premierVu)}` : '"'"''"'"';' 'const premier = '"'"''"'"';' \
+  'le bureau retire le portable perdu'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

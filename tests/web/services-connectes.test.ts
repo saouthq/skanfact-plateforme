@@ -93,7 +93,7 @@ describe('services connectés, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'services-1-liste.png') });
     // Le jour à Tunis aussi dans « Tes appareils », passé dans l'onglet Ton compte (lot onboarding).
     await p.getByRole('tab', { name: 'Ton compte', exact: true }).click();
-    await expect.poll(() => p.locator('#p-appareils tr').filter({ hasText: 'Préparation' }).innerText(), { timeout: 15_000 }).toContain('Dernière activité le 01/10/2026');
+    await expect.poll(() => p.locator('#p-appareils tr').filter({ hasText: 'Préparation' }).innerText(), { timeout: 15_000 }).toContain('dernière activité le 01/10/2026');
     await p.getByRole('tab', { name: 'Données et sécurité', exact: true }).click();
 
     // « Couper l'accès… » demande d'abord ; rien n'est coupé tant qu'on n'a pas confirmé.

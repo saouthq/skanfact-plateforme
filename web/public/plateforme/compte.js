@@ -666,13 +666,23 @@
   }
 
   // ── Tes appareils (brique 74 ; docs/hors-ligne.md, H9) : les voir, en retirer un ─────────────────────────────────
+  // (1.390.50, DIR-28) Sept lignes « Chrome sur Linux — dernière activité le 23/11 » ne se distinguaient pas : chaque
+  // appareil dit aussi quand il s'est connecté la première fois, à l'heure près (deux navigateurs du même jour).
+  /** @param {{ premierVu?: string, derniereActivite?: string | null, retireLe?: string | null }} a */
+  const quandAppareil = (a) => {
+    const heure = (/** @type {string} */ iso) => new Date(iso).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
+    const premier = a.premierVu ? `connecté la première fois le ${jour(a.premierVu)} à ${heure(a.premierVu)}` : '';
+    const ensuite = a.retireLe ? `retiré le ${jour(a.retireLe)}` : a.derniereActivite ? `dernière activité le ${jour(a.derniereActivite)}` : '';
+    const t = [premier, ensuite].filter(Boolean).join(' · ');
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  };
   /** @param {HTMLElement} el @param {{ appel: Outils['appel'] }} outils */
   async function appareils(el, outils) {
     /** @type {any[]} */ let liste;
     try { liste = (await outils.appel('GET', '/moi/appareils')).appareils; } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
     el.innerHTML = `<p class="small muted mb">Chaque navigateur ou téléphone où tu t'es connecté. Un appareil perdu, volé ou donné se retire ici : il ne peut plus rien ouvrir, et ce qu'il garde pour travailler sans réseau s'efface à sa prochaine connexion.</p>
       <table class="list compact" id="appareils-liste"><tbody>${liste.map((a) => `<tr><td><strong>${esc(a.nom)}</strong>${a.celuiCi ? ' <span class="badge">cet appareil</span>' : ''}
-        <div class="small muted">${a.retireLe ? `Retiré le ${esc(jour(a.retireLe))}` : a.derniereActivite ? `Dernière activité le ${esc(jour(a.derniereActivite))}` : ''}</div></td>
+        <div class="small muted">${esc(quandAppareil(a))}</div></td>
         <td class="r">${a.celuiCi || a.retireLe ? '' : `<button type="button" class="btn btn-sm" data-retirer="${esc(a.id)}">Retirer…</button>`}</td></tr>`).join('')}</tbody></table>
       <p class="small" role="alert"></p>`;
     /** @param {unknown} x */

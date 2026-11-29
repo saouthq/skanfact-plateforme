@@ -8745,3 +8745,9 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
 - Une pièce en anglais ne propose plus ses unités (« session », « package ») aux pièces en français.
 - L'exemple du champ « Famille » suit le métier (`exempleFamilles`) : plus de « Pain, Boissons » chez un informaticien.
 - Deux preuves de la paie (1.355.1 b, 1.355.7 h) ré-ancrées sur le code de la 1.390.48.
+
+## 1.390.50 — chaque appareil dit quand il s'est connecté la première fois (issue 8, DIR-28)
+
+- « Tes appareils » alignait sept « Chrome sur Linux — dernière activité le 23/11 » qu'on ne pouvait pas distinguer.
+  Chaque ligne dit maintenant « Connecté la première fois le … à … · dernière activité le … » (ou « retiré le … »).
+  Le lieu approché reste une décision à prendre : il demanderait d'enregistrer l'adresse de connexion.
