@@ -24,6 +24,10 @@ const net = (t: string) => t.replace(/\s+/g, ' ').trim();
 const noter = (...x: unknown[]) => fs.appendFileSync(path.join(RACINE, 'dist/photos/compta-1301.txt'), `${x.map((y) => (typeof y === 'string' ? y : JSON.stringify(y, null, 1))).join(' ')}\n`);
 const C = ecranDeLaPlateforme('core.js') as Obj;
 
+// Le jour de Tunis, celui que l'application compare à la date limite : passé le 28/11, la phrase dit « la date limite
+// était le » (1.390.48 — le test ne dépend plus du jour où il tourne).
+const jourDeTunis = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
+
 describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
@@ -183,14 +187,14 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await p.locator('#c-tabs').waitFor({ timeout: 20_000 });
     await mois('10');
     await onglet('tva');
-    await expect.poll(async () => lire('#vat-cabinet'), { timeout: 15_000 }).toBe('Ton cabinet ne l\'a pas encore déposée : il a jusqu\'au 28/11/2026. Lui écrire');
+    await expect.poll(async () => lire('#vat-cabinet'), { timeout: 15_000 }).toBe(`Ton cabinet ne l'a pas encore déposée : ${jourDeTunis() > '2026-11-28' ? 'la date limite était le' : 'il a jusqu\'au'} 28/11/2026. Lui écrire`);
     expect(await lire('#vat-ventes')).toBe('Voir les ventes d\'octobre');
     expect(await p.locator('#vat-ecart').count()).toBe(0);
 
     // ── 4. Le calendrier : les déclarations chez le cabinet, la plus récente d'abord ; « Ce qui arrive » sait qu'il dépose.
     await onglet('calendrier');
     await expect.poll(async () => p.locator('#decl-cabinet tbody tr').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.periode)), { timeout: 15_000 }).toEqual(['2026-10', '2026-09']);
-    expect(net(await p.locator('#decl-cabinet tr[data-periode="2026-10"]').innerText())).toBe('octobre 2026 28/11/2026 à préparer Lui écrire');
+    expect(net(await p.locator('#decl-cabinet tr[data-periode="2026-10"]').innerText())).toBe(`octobre 2026 28/11/2026 ${jourDeTunis() > '2026-11-28' ? 'en retard pas encore préparée' : 'à préparer'} Lui écrire`);
     expect(net(await p.locator('#decl-cabinet tr[data-periode="2026-09"]').innerText())).toBe('septembre 2026 28/10/2026 Déposée le 27/10/2026 réf. TEJ-2026-0927 tes pièces du mois ont changé depuis Voir la TVA');
     const tva = p.locator('#c-body tr', { hasText: 'Déclaration mensuelle de TVA' }).first();
     expect(net(await tva.locator('td.actions').innerText())).toBe('Ton cabinet la dépose Je l\'ai déposée moi-même');

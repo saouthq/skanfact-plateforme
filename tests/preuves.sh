@@ -33202,6 +33202,17 @@ prouver 'les listes de pieces repetent la devise' modules/socle/ecrans/entrepris
   'get: d => lfMontant(amountOf(d), cur(d)) }' 'get: d => C.money(amountOf(d), cur(d)) }' \
   'les colonnes Net à payer et Reste passent par lfMontant'
 
+# 1.390.48 — ce qui changeait de sens passé une date ou un dimanche.
+prouver 'la pastille dit non declaree sur une declaration deposee' modules/personnel/ecrans/entreprise/paie.js \
+  'return deposee ? (passee ? ['"'"'rouge'"'"', '"'"'en retard'"'"'] : ['"'"'ambre'"'"', '"'"'à verser'"'"']) : passee ? ['"'"'rouge'"'"', '"'"'non déclarée'"'"'] : ['"'"'ambre'"'"', '"'"'à déclarer'"'"'];' 'return passee ? ['"'"'rouge'"'"', '"'"'non déclarée'"'"'] : deposee ? ['"'"'ambre'"'"', '"'"'à verser'"'"'] : ['"'"'ambre'"'"', '"'"'à déclarer'"'"'];' \
+  'jamais « non déclarée »'
+prouver 'un mois valide en retard saute la preparation' modules/socle/ecrans/cabinet/app-1.js \
+  'else if (cl === '"'"'pret'"'"' && (mot === '"'"'révisé'"'"' || mot === '"'"'validé'"'"')) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' 'else if (false) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' \
+  'un mois validé en retard propose de préparer'
+prouver 'un conge un dimanche montre un solde a zero' modules/personnel/ecrans/entreprise/paie.js \
+  '+ (!days ? '"'"''"'"' : bal && v.kind === '"'"'conges'"'"' ? soldeApresConge(' '+ (bal && v.kind === '"'"'conges'"'"' ? soldeApresConge(' \
+  'sans jour ouvrable'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

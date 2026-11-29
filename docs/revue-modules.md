@@ -8717,3 +8717,23 @@ Au passage, quatre tests du parcours suivaient encore l'ancien format du journal
 1.390.39) et la pastille « brouillon » en minuscule (changée en 1.390.44) : ils lisent l'écran d'aujourd'hui.
 
 Essai : `tests/moteur/montants-listes-1390-47.test.ts`.
+
+## 1.390.48 — Ce qui changeait de sens passé une date ou un dimanche
+
+Trouvé par la vérification en ligne, le lendemain du 28/11 (date limite de la TVA d'octobre) — et un dimanche :
+
+- **La pastille d'un mois de paie** disait « non déclarée » au-dessus de « déposée le … par ton cabinet · il te reste à la
+  verser », dès la date limite passée. Une déclaration déposée par le cabinet reste « à verser », puis « en retard » ;
+  « non déclarée » ne se dit plus que d'une déclaration que personne n'a déposée.
+- **Au Cabinet, « Ce qui attend »** proposait, pour un mois validé en retard, « Sa déclaration se dépose sur e-jibaya »
+  alors qu'elle n'était même pas préparée ; à l'heure, le même mois disait « Préparer la déclaration ». Il le dit
+  maintenant en retard aussi.
+- **Un congé posé un jour sans jour ouvrable** (un dimanche, le jour proposé) affichait « Ce congé − 0 jour » ; passer à
+  une absence faisait disparaître ce tableau et la fenêtre perdait 97 px sous le curseur. Sans jour ouvrable, rien ne se
+  retranche : aucun tableau, quelle que soit la nature.
+
+Deux phrases du test du grossiste attendaient « il a jusqu'au 28/11 » quel que soit le jour : elles lisent maintenant le
+jour de Tunis. La limite de taille du pont du Cabinet passe à 2 826 lignes, avec sa raison (la balance d'ouverture de
+« Toute l'année », la date d'un bulletin validé, le refus de la paie retenu).
+
+Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.

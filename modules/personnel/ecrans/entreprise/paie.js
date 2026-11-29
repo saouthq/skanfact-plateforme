@@ -1493,7 +1493,9 @@
           $('#lf-hint', root).innerHTML = `<span class="small ${days ? 'muted' : 'warn-text'}">`
             + (days ? `<b>${pct(days)} jour${sPl(days)} ouvrable${sPl(days)}</b>${joursDeRepos() ? `, ${joursDeRepos()} exclus` : ', tous les jours de la semaine comptés'}. ` : 'Aucun jour ouvrable dans cette période — vérifie les dates. ')
             + (paid ? 'Payée : le salaire du mois n\'est pas réduit.' : (b => b ? `Non payée, mais son bulletin de ${h(`${MONTHS_LONG[Number(b.month) - 1]} ${b.year}`)} est déjà ${b.paidDate ? 'payé' : b.valideLe ? 'validé par ton cabinet' : 'dans une période clôturée'} : il ne change pas. La retenue est à régulariser sur un prochain bulletin (une retenue « Absence du … »). ` : 'Non payée : retenue sur le brut du mois.')(bulletinTenuDe(v.employeeId, v.from)))
-            + (bal && v.kind === 'conges' ? soldeApresConge(bal.remaining, days, leave, v) : days ? effetAbsence(employeeById(v.employeeId), days, paid, v, bal) : '')
+            // (1.390.48) Sans jour ouvrable, rien ne se retranche : un tableau « Ce congé − 0 jour » n'apprend rien, et la
+            // fenêtre changeait de hauteur en passant d'un congé à une absence (un dimanche, le jour proposé).
+            + (!days ? '' : bal && v.kind === 'conges' ? soldeApresConge(bal.remaining, days, leave, v) : effetAbsence(employeeById(v.employeeId), days, paid, v, bal))
             + '</span>'
             + (() => { const r = v.employeeId ? manqueEquipe(v.employeeId, v.from, v.to) : null; return r ? `<span class="small warn-text lf-min" role="status">${lfIc('alerte', 13, 2)} ${h(manqueDit(r))} Tu peux le poser quand même.</span>` : ''; })();
         };
@@ -2303,7 +2305,10 @@
         if (!dE.salaries) return ['ok', 'payée'];
         // (1.355.7) Le cabinet l'a déposée : il reste à la verser. La pastille disait « à déclarer » au-dessus de la ligne
         // « déposée le … par ton cabinet ».
-        return dE.dueDate < C.today() ? ['rouge', 'non déclarée'] : depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie) ? ['ambre', 'à verser'] : ['ambre', 'à déclarer'];
+        // (1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite) : passé le 28, la
+        // pastille disait « non déclarée » au-dessus de la ligne « déposée le … par ton cabinet ».
+        const deposee = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie), passee = dE.dueDate < C.today();
+        return deposee ? (passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
       }
       return ['ok', 'déclarée'];
     };
