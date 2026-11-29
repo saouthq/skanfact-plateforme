@@ -826,7 +826,7 @@
     catalogue: "Modifier sa fiche, la dupliquer, faire un devis avec, voir son stock.",
     contrats: "Ouvrir la fiche, modifier le contrat, le suspendre ou le reprendre, générer maintenant.",
     contrat: "Ouvrir, envoyer, enregistrer un paiement.",
-    relances: "Relancer par email, noter un appel, reporter, noter un paiement, envoyer le relevé.",
+    relances: "Relancer par e-mail, noter un appel, reporter, noter un paiement, envoyer le relevé.",
     fournisseurs: "Ouvrir la fiche, modifier le fournisseur, saisir un achat.",
     achats: "Ouvrir la pièce, la dupliquer, saisir un avoir ou un acompte du fournisseur.",
     achat: "Modifier ou supprimer ce règlement.",
@@ -1474,10 +1474,10 @@
           titre: 'Le menu de la ligne', texte: 'Tout ce qu\'on peut faire pour une facture en retard vit dans son menu : la relancer, noter un appel, un paiement reçu, ou la mettre en pause.',
           action: 'Clique sur <b>« Actions »</b> au bout d\'une ligne.', fait: () => !!$('.row-menu'), essai: { clic: true } },
         { cible: '.row-menu [data-act="relancer-mail"]', zone: '.row-menu', cote: 'gauche', faire: 'clic',
-          titre: 'Relancer par email', texte: 'Le mail est écrit au ton du niveau de la facture. Tu préfères appeler ? <b>« Noter un appel téléphonique »</b>, juste en dessous, garde la trace de ce que le client a répondu — ça compte aussi comme une relance.',
+          titre: 'Relancer par e-mail', texte: 'Le mail est écrit au ton du niveau de la facture. Tu préfères appeler ? <b>« Noter un appel téléphonique »</b>, juste en dessous, garde la trace de ce que le client a répondu — ça compte aussi comme une relance.',
           // Fait quand une fenêtre s'ouvre (la question de l'exemple, le choix de messagerie ou le mail) :
           // un menu refermé n'est pas une relance commencée.
-          action: 'Clique sur <b>« Relancer par email »</b>.', fait: () => !$('.row-menu') && !aucuneFenetre(), essai: { clic: true } },
+          action: 'Clique sur <b>« Relancer par e-mail »</b>.', fait: () => !$('.row-menu') && !aucuneFenetre(), essai: { clic: true } },
         { si: () => !!$('#demo-q'), cible: '#modal-root .modal #b', zone: '#modal-root .modal', cote: 'gauche', faire: 'clic',
           titre: 'Des données d\'exemple', texte: 'Avant tout envoi depuis l\'exemple, SkanFact te le rappelle : ces clients et leurs adresses sont inventés.',
           action: 'Pour la visite, <b>« Continuer quand même »</b> : rien ne part tant que tu n\'as pas cliqué sur Envoyer dans ta messagerie.',

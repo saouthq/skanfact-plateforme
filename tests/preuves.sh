@@ -9358,7 +9358,7 @@ prouver "l'onglet de l'équipe montré à qui ne la gère pas" modules/socle/ecr
   "    const TABS = SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()));" "    const TABS = SETTINGS_TABS.filter(t => t[0] !== 'abonnement' || abonnementVisible());" \
   "$EQW"
 prouver "un rôle coché d'avance à l'invitation" web/public/plateforme/equipe.js \
-  "\${casesRoles(donnables, [], 'Ce qu\\'il pourra faire')}" "\${casesRoles(donnables, ['commercial'], 'Ce qu\\'il pourra faire')}" \
+  "\${casesRoles(donnables, [], 'Ce qu\\'elle pourra faire')}" "\${casesRoles(donnables, ['commercial'], 'Ce qu\\'elle pourra faire')}" \
   "$EQW"
 prouver "une invitation sans rôle envoyée au serveur" web/public/plateforme/equipe.js \
   "        if (!roles.length) { refuser(racine, AU_MOINS_UN(), cases); return; }
@@ -33239,6 +33239,20 @@ prouver 'l echeance se coupe au telephone' web/public/plateforme/telephone.css \
 prouver 'une piece gardee sur cet ordinateur' modules/socle/ecrans/entreprise/app-1.js \
   'sur cet appareil : la page neuve te proposera de la reprendre' 'sur cet ordinateur : la page neuve te proposera de la reprendre' \
   'une pièce gardée le dit'
+
+# 1.390.52 — un seul mot pour une même chose (DIR-23).
+prouver 'la paie dit un salarie sur un bouton' modules/personnel/ecrans/entreprise/paie.js \
+  'salaries: ['"'"'new-emp'"'"', '"'"'Embaucher'"'"'],' 'salaries: ['"'"'new-emp'"'"', '"'"'Un salarié'"'"'],' \
+  'la Paie dit « Embaucher » partout'
+prouver 'l invitation dit il pour la personne' web/public/plateforme/equipe.js \
+  'casesRoles(donnables, [], '"'"'Ce qu\'"'"'elle pourra faire'"'"')' 'casesRoles(donnables, [], '"'"'Ce qu\'"'"'il pourra faire'"'"')' \
+  'l'"'"'invitation parle de « la personne »'
+prouver 'la visite cite relancer par email' modules/socle/visites/visites.js \
+  'action: '"'"'Clique sur <b>« Relancer par e-mail »</b>.'"'"'' 'action: '"'"'Clique sur <b>« Relancer par email »</b>.'"'"'' \
+  'les textes visibles écrivent « e-mail »'
+prouver 'un texte visible ecrit envoi des emails' modules/socle/ecrans/entreprise/app-1.js \
+  'titre: '"'"'Envoi des e-mails'"'"',' 'titre: '"'"'Envoi des emails'"'"',' \
+  'les textes visibles écrivent « e-mail »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

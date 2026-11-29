@@ -2134,7 +2134,7 @@
     // boutons verts sur un écran, et le mauvais à la place canonique. Le Catalogue sait faire ça
     // depuis la 1.9.0 (`head()` redessiné à chaque onglet) : on reprend son mécanisme.
     const P_ACTION = {
-      salaries: ['new-emp', 'Un salarié'],
+      salaries: ['new-emp', 'Embaucher'],
       conges: ['new-lv', 'Un congé ou une absence'],
       avances: ['new-av', 'Une avance']
     };
@@ -2237,7 +2237,7 @@
       const y = Number(s.year), m = Number(s.month);
       const enPoste = data.employees.filter(e => e.active !== false && !(e.endDate && e.endDate < C.today())).length;
       let prin = '';
-      if (!data.employees.length) prin = `<button class="btn" id="new-emp">${lfIc('croix', 15, 2.4)} Un salarié</button>`;
+      if (!data.employees.length) prin = `<button class="btn" id="new-emp">${lfIc('croix', 15, 2.4)} Embaucher</button>`;
       // (1.267.0) Sur « Le mois », le bouton vert est le geste suivant de l'étape ouverte : sur « Bulletins », établir ou
       // approuver, puis (les bulletins prêts) payer et remettre, l'étape suivante ; sur « Payer », payer puis remettre.
       // « Pointer » et « Déclarer » portent le leur dans leur carte (valider, déposer).
@@ -2262,7 +2262,7 @@
         const p = principalDuJour();
         if (p && !p.avant) prin = `<button class="btn btn-primary" id="p-jour-go">${lfIc(p.ic, 15, 2.2)} ${h(p.dit)}</button>`;
       } else if (P_ACTION[s.tab]) prin = `<button class="btn btn-primary" id="${P_ACTION[s.tab][0]}">${lfIc('croix', 15, 2.4)} ${P_ACTION[s.tab][1]}</button>`;
-      // (1.267.0) « Embaucher » sur chaque vue (la maquette) ; sur « L'équipe », c'est le vert « Un salarié ».
+      // (1.267.0) « Embaucher » sur chaque vue (la maquette) ; sur « L'équipe », c'est le vert « Embaucher » (1.390.52, DIR-23 : un seul mot).
       const embaucher = data.employees.length && s.tab !== 'salaries' && s.tab !== 'baremes' && !enLecture('employees') ? `<button type="button" class="btn" id="p-embaucher">${lfIc('croix', 15, 2.4)} Embaucher</button>` : '';
       // (plateforme) 1.232.0 — un geste qu'on ne peut pas faire ne s'offre pas (docs/revue-paie.md, P4) : en lecture, aucun
       // bouton principal ; sans réseau, il se voit mais attend, et dit pourquoi (P5 : la paie reste en ligne, docs/hors-ligne.md).

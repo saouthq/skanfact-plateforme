@@ -7393,7 +7393,7 @@
               <!-- Le lien vers la fiche vit dans la LIGNE DU LIBELLÉ (10.12.0). Posé sous le champ,
                    il apparaissait au choix du client et poussait tout le formulaire de 45 px : le
                    clic visé sur « Objet » tombait dans le vide, et la frappe avec. -->
-              <div class="field"><span class="fl-ligne">${lbl('Client', 'ed.client')}<button type="button" class="lien-fl" id="cl-edit" ${doc.clientId ? '' : 'hidden'} title="Corriger l'adresse, le matricule, l'email de ce client">✎ Modifier la fiche</button></span>
+              <div class="field"><span class="fl-ligne">${lbl('Client', 'ed.client')}<button type="button" class="lien-fl" id="cl-edit" ${doc.clientId ? '' : 'hidden'} title="Corriger l'adresse, le matricule, l'e-mail de ce client">✎ Modifier la fiche</button></span>
                 ${combo({ name: 'clientId', value: doc.clientId, items: clientItems(doc.clientId), placeholder: '— Choisir un client —', search: 'Rechercher : nom, contact, MF…', add: figee ? null : '+ Nouveau client', ro: figee })}
               </div>
               ${isAv ? `<div class="field span-2">${lbl('Facture concernée', 'ed.creditOf')}${combo({ name: 'creditOf', value: doc.creditOf, items: invoiceItems(), placeholder: '— Facture concernée —', search: 'Rechercher : n°, client, objet…', ro: figee })}</div>` : ''}
@@ -8497,7 +8497,7 @@
         derniere ? `<span class="ed-chip">dernière : <b>${h(derniere.number)}</b> · ${lfJmA(derniere.date)} · ${C.money(C.computeTotals(derniere, company()).netToPay, docCur(derniere))}${figee ? '' : ` · <button type="button" class="lien" id="cl-refaire" data-refaire="${h(derniere.id)}">la refaire</button>`}</span>` : '',
       ].filter(Boolean).join('');
       return `<div class="ed-cl-tete">${pastilleClient(c.id)}<div class="ed-cl-nom"><b><a class="ed-cl-page" id="cl-page" href="#/client/${h(c.id)}" title="Ouvrir la page de ${h(c.name)} : ses pièces, ses règlements">${h(c.name)}</a></b><span>${qui}</span></div>
-        <div class="ed-cl-gestes">${figee ? '' : '<button type="button" class="btn btn-sm" id="cl-changer">Changer</button>'}<button type="button" class="btn btn-sm" id="cl-edit" title="Corriger l'adresse, le matricule, l'email de ce client">Fiche</button></div></div>
+        <div class="ed-cl-gestes">${figee ? '' : '<button type="button" class="btn btn-sm" id="cl-changer">Changer</button>'}<button type="button" class="btn btn-sm" id="cl-edit" title="Corriger l'adresse, le matricule, l'e-mail de ce client">Fiche</button></div></div>
         <div class="ed-cl-puces">${puces}</div>`;
     };
     const majFicheClient = () => {
@@ -14325,7 +14325,7 @@
         <label class="field span-2">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie, sans pièce jointe : un navigateur ne sait pas en joindre. Pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite au message.'} Modèles d'email : Paramètres → Envois.</p>
+      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie, sans pièce jointe : un navigateur ne sait pas en joindre. Pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite au message.'} Modèles d'e-mail : Paramètres → Envois.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
       (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine);
         if (charteM) {
@@ -14429,7 +14429,7 @@
         <p class="small muted span-2 annonce-stable" id="wf-num"></p>
         <label class="field span-2">${lbl('Message', 'wa.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'email (Paramètres → Envois).</p>
+      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'e-mail (Paramètres → Envois).</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir WhatsApp</button></div>`,
       (root, close) => {
         if (lien) bridge.lienBascule(root, m.body, corpsOrigine);
@@ -15064,7 +15064,7 @@
   };
 
   // ---------- relances ----------
-  // Relance notée à la main (téléphone, visite) : elle compte dans l'historique comme un email.
+  // Relance notée à la main (téléphone, visite) : elle compte dans l'historique comme un e-mail.
   function phoneReminderForm(item, done) {
     const d = item.doc;
     modal(`<h2>Relance par téléphone — ${h(d.number)}</h2>
@@ -15346,7 +15346,7 @@
       });
       $('#r-wrap').innerHTML = rienDuTout ? etatVide('Relancer tes impayés',
         [...(prochaine ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="#/doc/${h(prochaine.doc.id)}">${h(prochaine.doc.number)}</a> (${h(clientName(prochaine.doc.clientId))}, ${C.money(prochaine.remaining, docCur(prochaine.doc))}) le <b>${C.fmtDate(prochaine.dueDate)}</b>${aVenir.length > 1 ? `, puis ${pl(aVenir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(aVenir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
-         'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un email prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
+         'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un e-mail prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
          'Trois tons, choisis pour toi selon le retard : rappel amical jusqu\'à 15 jours, relance jusqu\'à 45 jours, dernière relance au-delà. Les textes se modifient dans Paramètres → Envois.'],
         aDesFactures ? [['rel-vers-fac', 'Voir mes factures', true]] : [['rel-vers-new', '+ Créer ma première facture', true]])
         : `
@@ -15939,7 +15939,7 @@
     'p-paiement': { onglet: 'documents', titre: 'Paiement en ligne', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !!bridge.dessinerPaiement && !aVenir('paiement') && !fermeParConsole('paiement') },
     'p-caisse': { onglet: 'documents', titre: 'Caisse et tickets', mots: 'caisse ticket comptoir imprimante thermique 80 mm 58 mm papier timbre message douchette' },
     'p-imprimante': { onglet: 'documents', titre: 'Imprimante de tickets', mots: 'imprimante ticket thermique tiroir caisse reseau port usb essai bureau', visible: () => !!bridge.dessinerImprimante },
-    'p-envoi': { onglet: 'envois', titre: 'Envoi des emails', mots: 'mail messagerie apple mailto envoyer piece jointe' },
+    'p-envoi': { onglet: 'envois', titre: 'Envoi des e-mails', mots: 'mail messagerie apple mailto envoyer piece jointe' },
     // (plateforme) 1.75.0 — « Ton comptable » (une adresse) et « Ton cabinet comptable » (un code) se suivaient sous Envois,
     // et la recherche proposait les deux sous le même mot (recette du 20/10/2026) : le premier dit ce qu'il fait.
     'p-comptable': { onglet: 'envois', titre: 'Envoyer tes écritures par e-mail', mots: 'comptable email adresse envoyer journaux ecritures' },

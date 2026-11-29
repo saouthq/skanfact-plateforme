@@ -8758,3 +8758,11 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   passe à la ligne au lieu d'être coupée ; la ligne Affaire du résumé garde l'affaire et « Changer » côte à côte.
 - Une pièce gardée en cours de saisie le dit « sur cet appareil » (un téléphone n'est pas un ordinateur) ; les phrases
   qui parlent vraiment du poste (partagé, fenêtre privée, clés) gardent « ordinateur ».
+
+## 1.390.52 — un seul mot pour une même chose (issue 8, DIR-23)
+
+- La Paie dit « Embaucher » sur toutes ses vues (L'équipe disait « + Un salarié ») ; l'invitation d'un collaborateur dit
+  « Ce qu'elle pourra faire » (le sujet est « la personne ») ; les textes visibles écrivent « e-mail » partout, et la
+  visite des relances cite le bouton tel qu'il est écrit (« Relancer par e-mail »).
+- Restent à trancher par Skander : « Prestations » sous « Catalogue » (le titre suit l'onglet ouvert, règle 1.278.0) et
+  le mot « Paramètres » / « Réglages de cette entreprise ».

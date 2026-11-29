@@ -10094,7 +10094,7 @@
         <button class="btn" data-close>Fermer</button>
         ${inv ? '<button class="btn" id="cle-fact">Ouvrir la facture</button>' : ''}
         <button class="btn" id="cle-copier">Copier la clé</button>
-        <button class="btn btn-primary" id="cle-mail">Envoyer par email</button></div>`,
+        <button class="btn btn-primary" id="cle-mail">Envoyer par e-mail</button></div>`,
       (root, close) => {
         $('#cle-copier', root).onclick = () => copierTexte(lic.key, 'Clé de licence copiée');
         $('#cle-mail', root).onclick = () => { close(); envoyerLicence(lic); };

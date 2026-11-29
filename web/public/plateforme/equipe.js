@@ -165,7 +165,7 @@
       <p class="small muted">La personne reçoit un lien, par e-mail quand SkanFact peut l'envoyer. Elle l'ouvre, se connecte avec l'adresse que tu tapes ici — ou crée son compte avec elle — et rejoint ${esc(nomEntreprise)} avec les rôles que tu coches.</p>
       <form class="cpt-form" novalidate>
         <label class="field">Son adresse e-mail<input type="email" id="eqp-email" autocomplete="off" inputmode="email" spellcheck="false"></label>
-        ${casesRoles(donnables, [], 'Ce qu\'il pourra faire')}
+        ${casesRoles(donnables, [], 'Ce qu\'elle pourra faire')}
         <p class="small muted">Commence par le plus étroit : tu pourras lui en donner plus ensuite, d'un clic.</p>
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="submit" class="btn btn-primary" id="eqp-ok">Inviter</button></div>
         <p class="small cpt-alerte" role="alert"></p>
