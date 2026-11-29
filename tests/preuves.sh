@@ -33192,6 +33192,11 @@ prouver 'les statuts en minuscules dans les pastilles' modules/socle/ecrans/entr
   '${h(statutEnTete(C.statusLabel(status, type)))}' '${h(C.statusLabel(status, type))}' \
   'prennent leur majuscule'
 
+# 1.390.46 — DIR-19 : la fiche du salarié se taisait sur le SMIG.
+prouver 'la fiche du salarie muette sur le smig' modules/personnel/ecrans/entreprise/paie.js \
+  ' Le SMIG n'"'"'est pas réglé dans SkanFact : vérifie que ce brut le respecte. <em>' ' <em>' \
+  'une phrase invite à vérifier le SMIG'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -8695,3 +8695,11 @@ de la date — et exige qu'au moins une ligne à geste soit là avant de juger q
 l'application.
 
 Essai : `tests/web/coquille-1387.test.ts`.
+
+## 1.390.46 — La fiche du salarié parle du SMIG (issue 8, DIR-19)
+
+Pas corrigé à la contre-vérification : une embauche à 50 DT de brut s'enregistrait sans un mot du SMIG. SkanFact n'a
+pas de réglage du SMIG et n'en invente pas ; la fiche le dit maintenant sous le brut — « Le SMIG n'est pas réglé dans
+SkanFact : vérifie que ce brut le respecte » —, comme le contrôle du mois le dit déjà au Cabinet.
+
+Essai : `tests/moteur/smig-fiche-1390-46.test.ts`.
