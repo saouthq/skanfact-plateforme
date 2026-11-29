@@ -8737,3 +8737,11 @@ jour de Tunis. La limite de taille du pont du Cabinet passe à 2 826 lignes, ave
 « Toute l'année », la date d'un bulletin validé, le refus de la paie retenu).
 
 Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
+
+## 1.390.49 — devises, unités et familles parlent la même langue (issue 8, DIR-24)
+
+- La liste des devises d'un achat et celle de l'éditeur de devis écrivaient « Euro, Dollar, Livre sterling » puis
+  « CHF — franc suisse » : une liste, deux formes. Un seul nom par devise (`nomDeDevise`), lu dans la table du libellé.
+- Une pièce en anglais ne propose plus ses unités (« session », « package ») aux pièces en français.
+- L'exemple du champ « Famille » suit le métier (`exempleFamilles`) : plus de « Pain, Boissons » chez un informaticien.
+- Deux preuves de la paie (1.355.1 b, 1.355.7 h) ré-ancrées sur le code de la 1.390.48.

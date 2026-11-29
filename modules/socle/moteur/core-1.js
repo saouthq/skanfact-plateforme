@@ -1078,6 +1078,24 @@
   const DEVISES_NOMS = { DT: 'dinar tunisien', EUR: 'euro', USD: 'dollar américain', GBP: 'livre sterling',
     CHF: 'franc suisse', MAD: 'dirham marocain', DZD: 'dinar algérien' };
   function libelleDevise(c) { const n = DEVISES_NOMS[c]; return n ? `${c} — ${n}` : String(c || ''); }
+  // Le nom seul, avec sa majuscule, pour une liste où le code se lit déjà ailleurs (1.390.49, DIR-24) :
+  // deux écrans écrivaient « Euro, Dollar, Livre sterling » puis « CHF — franc suisse », une même
+  // liste à deux formes. Une seule table, celle du libellé complet.
+  function nomDeDevise(c) {
+    const k = normCurrency(c), n = k === 'DT' ? 'dinar' : DEVISES_NOMS[k];
+    return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(c || '');
+  }
+  // L'exemple de familles d'articles suit le métier (1.390.49, DIR-24) : « Pain, Boissons, Épicerie »
+  // se lisait dans une société d'informatique. Ce n'est qu'une invite : rien n'est imposé.
+  const FAMILLES_EXEMPLE = {
+    boulangerie: 'Pain, Viennoiseries, Pâtisseries…', alimentation: 'Épicerie, Boissons, Produits frais…',
+    restauration: 'Plats, Boissons, Desserts…', commerce: 'Vêtements, Accessoires, Maison…',
+    informatique: 'Matériel, Logiciels, Prestations…', batiment: 'Matériaux, Main-d\'œuvre, Location…',
+    artisanat: 'Matières, Créations, Commandes…', sante: 'Consultations, Soins, Produits…',
+    automobile: 'Pièces, Main-d\'œuvre, Pneus…', beaute: 'Soins, Produits, Forfaits…',
+    transport: 'Courses, Livraisons, Location…'
+  };
+  function exempleFamilles(activite) { return FAMILLES_EXEMPLE[activite] || 'Prestations, Produits, Forfaits…'; }
   // La devise de l'entreprise se réglait dans un champ de TEXTE LIBRE, alors que l'éditeur de
   // document et la fiche client n'offrent que ces sept codes depuis la 2.4.0. On pouvait donc y
   // écrire « Dinar », « TND », « dt » ou n'importe quoi — et le nombre de décimales, lui, ne

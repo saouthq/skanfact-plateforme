@@ -33213,6 +33213,17 @@ prouver 'un conge un dimanche montre un solde a zero' modules/personnel/ecrans/e
   '+ (!days ? '"'"''"'"' : bal && v.kind === '"'"'conges'"'"' ? soldeApresConge(' '+ (bal && v.kind === '"'"'conges'"'"' ? soldeApresConge(' \
   'sans jour ouvrable'
 
+# 1.390.49 — devises, unités et familles parlent la même langue (DIR-24).
+prouver 'les unites anglaises se proposent en francais' modules/socle/moteur/core-2.js \
+  'forEach(d => { if (d.lang !== '"'"'en'"'"') (d.lines || []).forEach(l => add(l.unit)); });' 'forEach(d => { if (true) (d.lines || []).forEach(l => add(l.unit)); });' \
+  'une pièce en anglais ne propose pas ses unités'
+prouver 'la famille propose du pain partout' modules/socle/moteur/core-1.js \
+  'return FAMILLES_EXEMPLE[activite] || '"'"'Prestations, Produits, Forfaits…'"'"';' 'return '"'"'Pain, Boissons, Épicerie…'"'"';' \
+  'l'"'"'exemple de familles suit le métier'
+prouver 'les devises gardent deux formes' modules/socle/moteur/core-1.js \
+  'return n ? n.charAt(0).toUpperCase() + n.slice(1) : String(c || '"'"''"'"');' 'return libelleDevise(k);' \
+  'chaque devise a son nom'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
