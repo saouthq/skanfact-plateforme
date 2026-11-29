@@ -33169,6 +33169,11 @@ prouver 'le tiroir doit contenir zero ce soir' modules/socle/ecrans/entreprise/a
   '    if (b.tiroir != null && Math.abs(Number(b.tiroir) || 0) < 0.0005) return '"'"'Le tiroir doit être vide ce soir'"'"';' '' \
   'tiroir vide se dit vide'
 
+# 1.390.41 — ENTACHATS-24 : le stock négatif de la fiche article, un panneau posé à la main.
+prouver 'le stock negatif en panneau pose a la main' modules/socle/ecrans/entreprise/app-2.js \
+  '<div class="banner danger" id="art-negatif"><span><b>Stock négatif</b> — d'"'"'après' '<div class="panel" id="art-negatif"><h2>Stock négatif</h2><span>D'"'"'après' \
+  'pose le bandeau rouge'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

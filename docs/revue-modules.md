@@ -8638,3 +8638,15 @@ Pas corrigé à la contre-vérification :
   quand le prix est juste.
 
 Essai : `tests/moteur/mots-1390-40.test.ts`.
+
+## 1.390.41 — Le stock négatif d'un article est une alerte comme les autres (issue 5, ENTACHATS-24, en partie)
+
+Pas corrigé à la contre-vérification :
+
+- Sur la fiche d'un article, « Stock négatif » était un panneau posé à la main (une bordure rouge, un titre de section) :
+  c'est maintenant le bandeau d'alerte rouge commun, comme le retard d'un client. Le geste qui le règle reste le bouton
+  principal de l'en-tête, « Saisir l'achat oublié… ».
+- Les autres petits défauts d'aspect de ce constat (texte coupé dans la fenêtre d'un article, éléments du téléphone)
+  n'étaient pas revérifiés à l'écran : ils restent à rejouer avant d'être corrigés.
+
+Essai : `tests/moteur/stock-negatif-bandeau-1390-41.test.ts`.
