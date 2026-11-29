@@ -8610,3 +8610,16 @@ Pas corrigé à la contre-vérification :
 - La page des licences, ouverte à tous, n'est pas changée ici : elle ne montre rien à qui n'en a pas.
 
 Essais : `tests/moteur/retour-page-cachee-1390.test.ts`, `tests/web/equipe-entreprise.test.ts`.
+
+## 1.390.39 — Les montants des livres du Cabinet n'ont plus qu'une forme (issue 10, CABDECLARER-32)
+
+Pas corrigé à la contre-vérification :
+
+- Le livre-journal écrivait « 1 200,000 DT » quand le grand livre et la Recherche écrivent « 1 200,000 » : il écrit
+  maintenant comme eux. Une pièce en devise garde sa devise.
+- L'ouverture d'un compte du grand livre se disait par un signe (« −30 000,000 DT ») quand son solde se dit par son
+  sens : elle dit « 30 000,000 DT créditeur ».
+- Les colonnes Débit, Crédit et Solde des comptes repliés étaient déjà alignées (largeur réservée, chiffres à droite) :
+  rien à changer.
+
+Essai : `tests/moteur/montants-livres-1390-39.test.ts`.

@@ -9473,8 +9473,10 @@
         <td class="nw" title="${esc(nomCj(e.account))}">${esc(e.account)}</td>
         <td class="tronq" title="${esc(e.tiers)}">${esc(e.tiers)}</td>
         <td class="tronq lg" title="${esc(e.label)}">${esc(e.label)}</td>
-        <td class="r nw">${e.debit ? esc(money(e.debit, e.currency)) : ''}</td>
-        <td class="r nw">${e.credit ? esc(money(e.credit, e.currency)) : ''}</td>
+        ${/* (1.390.39, issue 10 CABDECLARER-32) Le journal écrit ses montants comme le grand livre et la Recherche : sans « DT » ;
+            une pièce en devise garde la sienne. */''}
+        <td class="r nw">${e.debit ? esc(e.currency && e.currency !== 'DT' ? money(e.debit, e.currency) : montant(e.debit)) : ''}</td>
+        <td class="r nw">${e.credit ? esc(e.currency && e.currency !== 'DT' ? money(e.credit, e.currency) : montant(e.credit)) : ''}</td>
         ${e.premiere ? rowMenuCell(e.ecritureId ? 'E:' + e.ecritureId : [e.piece, e.mois || '', e.journal || '', e.date || ''].join('|')) : '<td class="row-actions"></td>'}</tr>`).join('')
         || `<tr id="lv-rien"><td colspan="10" class="muted">Rien ne correspond${s.q ? ` à «\u00a0${esc(s.q)}\u00a0»` : ''}${s.journal ? ` dans le journal ${esc(s.journal)}` : ''} sur cette période. <button class="btn btn-sm btn-ghost" id="lv-q-vider">Tout montrer</button></td></tr>`}</tbody>
       <tfoot><tr><td colspan="7"><strong>Total de la sélection</strong> <span class="muted small">— toutes les pièces, pas seulement la page affichée</span></td>
@@ -9546,7 +9548,7 @@
             les ouvre tous — un grand livre imprimé plié serait une feuille vide. */''}
       ${paginate(gl.comptes, s).map(c => `<details class="panel mt gl-compte" data-gl="${esc(c.account)}" ${s.compte || gl.comptes.length === 1 || glOuverts().has(c.account) ? 'open' : ''}>
         <summary class="gl-tete"><span class="gl-nom">${esc(c.account)}${c.label ? ' — ' + esc(c.label) : ''}</span>
-          <span class="gl-chiffres"><span class="muted gl-mv">${pl(c.lignes.length, 'mouvement')}${c.ouverture ? ` · ouverture ${esc(money(c.ouverture))}` : ''}</span>
+          <span class="gl-chiffres"><span class="muted gl-mv">${pl(c.lignes.length, 'mouvement')}${c.ouverture ? ` · ouverture ${soldeCarte(c.ouverture)}` : ''}</span>
             <span class="gl-m">D ${esc(money(c.debit))}</span><span class="gl-m">C ${esc(money(c.credit))}</span>
             <strong class="gl-m gl-solde">${esc(soldeTete(c.solde))}</strong></span></summary>
         <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Date</th><th class="nw">Jal</th><th class="nw">Pièce</th><th>Libellé</th>

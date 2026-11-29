@@ -33153,6 +33153,14 @@ prouver 'le menu de l equipe trop petit au doigt' web/public/plateforme/equipe.c
   '.eqp-ligne > .row-menu-btn { justify-self: end; min-height: 32px; }' '.eqp-ligne > .row-menu-btn { justify-self: end; }' \
   'céder la propriété'
 
+# 1.390.39 — CABDECLARER-32 : les montants des livres du Cabinet sous deux formes.
+prouver 'l ouverture du grand livre par un signe' modules/socle/ecrans/cabinet/app-1.js \
+  '${c.ouverture ? ` · ouverture ${soldeCarte(c.ouverture)}` : '"'"''"'"'}' '${c.ouverture ? ` · ouverture ${esc(money(c.ouverture))}` : '"'"''"'"'}' \
+  'par son sens'
+prouver 'le journal ecrit DT a cote des montants' modules/socle/ecrans/cabinet/app-1.js \
+  '<td class="r nw">${e.debit ? esc(e.currency && e.currency !== '"'"'DT'"'"' ? money(e.debit, e.currency) : montant(e.debit)) : '"'"''"'"'}</td>' '<td class="r nw">${e.debit ? esc(money(e.debit, e.currency)) : '"'"''"'"'}</td>' \
+  'sans « DT »'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
