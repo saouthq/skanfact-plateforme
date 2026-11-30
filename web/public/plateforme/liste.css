@@ -495,6 +495,8 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lc.lfo table.lfo-table thead th:nth-child(4) { width: 16% !important; }
   .lc.lfo table.lfo-table thead th:nth-child(5) { width: 19% !important; }
   .lc.lfo table.lfo-table thead th:nth-child(7) { width: 15% !important; }
+  /* (VIFACE-2) « dont 1 880,000 en retard » passe à la ligne au lieu d'être coupé sous « Régler ». */
+  .lc.lfo table.lfo-table td small { white-space: normal; overflow: visible; text-overflow: clip; }
 }
 /* (1.205.0) La fiche d'un fournisseur : ses achats tiennent dans leur carte (ils défilent dans elle,
    jamais sous la colonne de droite), et le fil de la relation se lit d'un coup d'œil. Que la carte puisse rétrécir, c'est
@@ -671,9 +673,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
   .lf.mg .mg-point { border-left: 0; border-top: 1px solid var(--sb-trait); }
 }
 /* (1.262.0) Au téléphone, les tableaux des marges en lignes compactes (pas les cartes génériques, qui écrivaient « ACTIONS ») :
-   la première case en titre, le menu ⋯ à droite, les montants alignés à droite, sans titres de colonne. */
-@media (max-width: 760px) {
+   la première case en titre, le menu ⋯ à droite, les montants alignés à droite, sans titres de colonne.
+   (1.390.106, revue du 30/11, VIFACE-2) Et à la tablette debout : à 768, « Marge » et « En caisse » — la raison de la page —
+   étaient hors du cadre, derrière un défilement que rien n'annonce. */
+@media (max-width: 1023px) {
   .lf.mg table.mg-table thead { display: none; }
+  .lf.mg table.mg-table td.mg-barre { display: none; }
   .lf.mg table.mg-table, .lf.mg table.mg-table tbody, .lf.mg table.mg-table tfoot { display: block; }
   .lf.mg table.mg-table tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 14px; border-bottom: 1px solid var(--sb-trait); }
   .lf.mg table.mg-table td { display: block; padding: 0 !important; border: 0 !important; background: none !important; min-width: 0; }

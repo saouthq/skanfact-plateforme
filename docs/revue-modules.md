@@ -9587,3 +9587,18 @@ Revue indépendante, issue #38 : UXC-1, UXC-2, UXC-3, UXC-5, UXC-7 à UXC-12.
 - **Reprendre un dossier en cours d'année** : un « Du » après le 1er janvier se dit avant le clic (« un exercice de
   2 mois : celui d'une société créée en cours d'année ; pour une reprise, garde le 1er janvier »). **À FAIRE VÉRIFIER
   par un expert** : la façon attendue de reprendre en cours d'exercice (balance de reprise datée, cumuls 6 et 7).
+
+## 1.390.107 — La tablette debout et le téléphone (30/11/2026)
+
+Revue indépendante, issue #39 : VIFACE-1 à VIFACE-3.
+
+- **Marges, à la tablette debout (jusqu'à 1 023 px)** : les tableaux passent en lignes compactes, comme au téléphone —
+  chaque montant porte son nom, la barre se retire. À 768, « Marge » et « En caisse » étaient hors du cadre, derrière un
+  défilement que rien n'annonçait.
+- **Fournisseurs, à la tablette** : « dont 1 880,000 en retard » passe à la ligne au lieu d'être coupé sous « Régler ».
+- **VIFACE-1** (« Nouvelle prestation » et « Nouvelle proforma » cachés au téléphone) était déjà réglé par la 1.390.70 :
+  le bouton ne se cache que quand le « + » du bas propose le même geste. Un test le tient désormais.
+- **VIFACE-3, non fait — à décider** : la page « Cette entreprise ne t'est pas ouverte » laisse 8 réponses 404 dans le
+  journal du navigateur (rien ne fuit). Les lectures partent ensemble exprès (docs/leger.md, S2 : trois allers-retours
+  de moins) ; vérifier l'accès d'abord ajouterait un aller-retour à chaque première ouverture d'une entreprise sur un
+  appareil. Le choix (latence contre propreté du journal) revient à Skander.

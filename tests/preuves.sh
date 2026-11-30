@@ -33855,6 +33855,15 @@ prouver 'v10 1.390.106 i : l exercice court ne se dit pas' modules/socle/ecrans/
   '          const court = ex.ok && String(ex.du).slice(5) !== '\''01-01'\'';' '          const court = false;' \
   "$V10AE9"
 
+V10AF1='à la tablette debout, les marges se lisent en lignes compactes, la marge comprise (VIFACE-2)'
+V10AF2='la liste des fournisseurs ne coupe pas « en retard » à la tablette (VIFACE-2)'
+prouver 'v10 1.390.107 a : les marges défilent hors du cadre à la tablette' web/public/plateforme/liste.css \
+  '  .lf.mg table.mg-table td.mg-barre { display: none; }' '' \
+  "$V10AF1"
+prouver 'v10 1.390.107 b : en retard coupé chez les fournisseurs' web/public/plateforme/liste.css \
+  '  .lc.lfo table.lfo-table td small { white-space: normal; overflow: visible; text-overflow: clip; }' '' \
+  "$V10AF2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
