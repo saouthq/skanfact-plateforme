@@ -8853,3 +8853,18 @@ entreprise ».
   L'ancien assistant le savait, le nouveau l'avait oublié. La case est éteinte, porte « À venir », dit pourquoi, et
   rien ne l'enregistre dans le menu.
 - « un ticket de 80 mm » : le nombre et son unité ne se séparent plus en fin de ligne.
+
+## 1.390.61 — deux courses que GitHub a vues
+
+La vérification de GitHub sur la 1.390.57 est tombée sur deux tests, sur une seule des quatre machines, et ils
+passaient ici. Ce n'était pas du hasard : deux vraies courses, rendues reproductibles dans leur test.
+
+- Banque du Cabinet : « Retenir ce modèle » enregistre les colonnes puis relit le fichier. Si un autre relevé était
+  choisi pendant l'attente, la réponse en retard relisait le NOUVEAU fichier avec les colonnes de l'ancien : les débits
+  passaient en crédits, et « Importer » répondait « ce relevé ne se boucle pas ». La réponse en retard ne touche plus un
+  autre fichier que le sien (pareil pour « Oublier ce modèle »). Le test tient la réponse le temps de choisir l'autre
+  fichier.
+- Paie du Cabinet : la lecture du classeur, lancée par la frise d'une autre vue, n'était pas partagée. Le bloc de
+  l'accusé CNSS la voyait en route, n'y accrochait rien, et restait sur « lecture du classeur… » dès que la frise n'était
+  plus à l'écran. Une lecture en route se partage désormais : celui qui arrive pendant qu'elle court attend la même. La
+  déclaration du mois (accusé de dépôt) en profite aussi. Le test tient la lecture jusqu'au passage à « CNSS ».

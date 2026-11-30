@@ -5819,14 +5819,21 @@
     redessinerCl(d);
   }
   // Les documents que le cabinet a rangés (0180), et si le dossier est fermé à l'écriture.
-  async function chargerDocsCl(d, force) {
+  // (1.390.61) Une lecture déjà en route se partage : celui qui arrive pendant qu'elle court attend LA MÊME (`attente`),
+  // au lieu de rentrer les mains vides. Avant, la Paie (son bloc CNSS) voyait la lecture lancée par la frise, n'y
+  // accrochait rien, et restait sur « lecture du classeur… » dès que la frise n'était plus à l'écran (rouge de GitHub).
+  function chargerDocsCl(d, force) {
     const x = clState.docs.get(d.id);
-    if (x && !force && (x.lu || x.lecture)) return;
+    if (x && !force && x.lu) return Promise.resolve();
+    if (x && !force && x.lecture) return x.attente || Promise.resolve();
     const e = x || { lu: false, documents: [], lectureSeule: null };
     e.lecture = true; clState.docs.set(d.id, e);
-    try { const r = await api.classeur.documents(d.id); Object.assign(e, { lu: true, documents: r.documents || [], lectureSeule: r.lectureSeule || null }); } catch { e.lu = true; }
-    e.lecture = false;
-    redessinerCl(d);
+    e.attente = (async () => {
+      try { const r = await api.classeur.documents(d.id); Object.assign(e, { lu: true, documents: r.documents || [], lectureSeule: r.lectureSeule || null }); } catch { e.lu = true; }
+      e.lecture = false;
+      redessinerCl(d);
+    })();
+    return e.attente;
   }
   // (1.173.0, 0181) Les lectures des pièces (le fournisseur, le numéro, la date, le total), et si la lecture par l'IA se
   // propose pour ce dossier (la clé du serveur, et le client ne l'a pas coupée).
@@ -9900,7 +9907,7 @@
   function ligneAccuseDeclaration(dossier, per) {
     if (!api.classeur) return '';
     const e = clState.docs.get(dossier.id);
-    if (!e || (!e.lu && !e.lecture)) void chargerDocsCl(dossier).then(() => { if ($('#dc-accuse')) drawLivres($('#view'), dossier); });
+    if (!e || !e.lu) void chargerDocsCl(dossier).then(() => { if ($('#dc-accuse')) drawLivres($('#view'), dossier); });
     if (!e || !e.lu) return '<p class="small muted mt" id="dc-accuse">L\'accusé de dépôt : lecture du classeur…</p>';
     const a = accuseDeDeclaration(dossier, per);
     return a

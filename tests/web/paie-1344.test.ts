@@ -140,6 +140,13 @@ describe('la paie d\'un dossier au Cabinet, jouée comme un comptable (1.344.0)'
     expect(espace(await p.locator('#pa-masse-ailleurs').innerText())).toMatch(/les salaires bruts de l'exercice font 1 600,000 DT\.$/);
     // Un 640 qui bouge dans un mois qui A ses bulletins reste un écart, et le dit.
     await saisir('2025-03-31', 'OD-1', [['640', '50', ''], ['425', '', '50']]);
+    // (1.390.61, rouge de GitHub) La lecture du classeur, lancée par la frise d'une autre vue, arrive APRÈS le passage à
+    // « CNSS » : tenue ici exprès jusque-là. Le bloc de l'accusé l'attend (la même lecture), au lieu de rester sur
+    // « lecture du classeur… » parce que la frise n'est plus à l'écran pour redessiner.
+    let lacher = () => {};
+    const tenue = new Promise<void>((r) => { lacher = r; });
+    const classeur = /\/classeur\/[^/]+\/documents$/;
+    await p.route(classeur, async (route) => { const rep = await route.fetch(); await tenue; await route.fulfill({ response: rep }).catch(() => {}); });
     await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
     await vue('annee').catch(() => {});
@@ -148,6 +155,7 @@ describe('la paie d\'un dossier au Cabinet, jouée comme un comptable (1.344.0)'
 
     // ── Le fichier CNSS : une ligne par salarié, « la fiche d'Amira » ; un trimestre terminé propose son accusé ───
     await vue('cnss');
+    lacher();
     await expect.poll(() => p.locator('#pa-fichier-bloc').innerText().then(espace).catch(() => ''), { timeout: 15_000 })
       .toMatch(/Amira Ben Salah — Son numéro d'assuré CNSS manque\. Aussi : son identité CNSS reprend le nom de sa fiche\. Ouvrir la fiche d'Amira Ben Salah…/);
     expect(await p.locator('#pa-fichier-bloc .pa-avert [data-pa-sal]').count()).toBe(0);

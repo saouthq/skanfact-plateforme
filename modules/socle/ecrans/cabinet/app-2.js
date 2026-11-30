@@ -2336,8 +2336,14 @@
             // (1.209.0, maquette « une banque nouvelle ») Le modèle se retient dès qu'on le valide, pour cette banque.
             // Le modèle se range AVEC les titres du fichier qui l'a fait naître : il ne vaut que pour eux.
             const garde = { ...assoc, titres: titresBq(lu.entetes) };
+            // (1.390.61) Le fichier que ces colonnes décrivent : si un autre est choisi pendant l'attente, la réponse en
+            // retard ne le relit pas avec les colonnes de l'ancien (les débits passaient en crédits — rouge de GitHub).
+            const fichier = lu.fichier;
             if (v('banque')) { try { S = await api.saveBanque({ banques: { ...banques, [v('banque')]: garde } }); banques[v('banque')] = garde; } catch (e) { toast(plainError(e), 'error'); } }
-            lu = { ...await api.lireReleve({ chemin: lu.fichier, assoc }), assoc, devine: true, modele: true };
+            if (!lu || lu.fichier !== fichier) return;
+            const relu = await api.lireReleve({ chemin: fichier, assoc });
+            if (!lu || lu.fichier !== fichier) return;
+            lu = { ...relu, assoc, devine: true, modele: true };
             montrer();
           };
           // Ce qui a été lu d'après un modèle retenu se DIT, se revoit, et le modèle s'oublie d'un geste.
@@ -2345,10 +2351,13 @@
           if (revoir) revoir.onclick = () => { lu = { ...lu, modele: true, parModele: '' }; montrer(); };
           const oublier = $('#rv-oublier', rootModal);
           if (oublier) oublier.onclick = async () => {
-            const nom = lu.parModele, reste = { ...banques };
+            const nom = lu.parModele, reste = { ...banques }, fichier = lu.fichier;
             delete reste[nom];
             try { S = await api.saveBanque({ banques: reste }); delete banques[nom]; } catch (e) { return toast(plainError(e), 'error'); }
-            lu = { ...await api.lireReleve({ chemin: lu.fichier }), devine: false };
+            if (!lu || lu.fichier !== fichier) return;
+            const relu = await api.lireReleve({ chemin: fichier });
+            if (!lu || lu.fichier !== fichier) return;
+            lu = { ...relu, devine: false };
             lu.assoc = lu.colonnes;
             montrer();
           };

@@ -362,7 +362,7 @@
     let accuse = null;
     if (trimFini) {
       const e = clState.docs.get(dossier.id);
-      if (!e || (!e.lu && !e.lecture)) void chargerDocsCl(dossier).then(() => { if ($('#pa-frise')) drawLivres($('#view'), dossier); });
+      if (!e || !e.lu) void chargerDocsCl(dossier).then(() => { if ($('#pa-frise')) drawLivres($('#view'), dossier); });
       accuse = e && e.lu ? accuseCnssDe(dossier, annee, q) : null;
     }
     // (1.362.3, bout en bout 27) Un trimestre (ou un mois) où personne n'était en poste n'a rien à déposer : la frise de
@@ -1918,7 +1918,7 @@
   }
   function paieAccuseCnss(dossier, annee, t) {
     const e = clState.docs.get(dossier.id);
-    if (!e || (!e.lu && !e.lecture)) { void chargerDocsCl(dossier).then(() => { if ($('#pa-cnss-accuse')) drawLivres($('#view'), dossier); }); }
+    if (!e || !e.lu) { void chargerDocsCl(dossier).then(() => { if ($('#pa-cnss-accuse')) drawLivres($('#view'), dossier); }); }
     if (!e || !e.lu) return '<p class="small muted mt" id="pa-cnss-accuse">L\'accusé de dépôt : lecture du classeur…</p>';
     const a = accuseCnssDe(dossier, annee, t);
     return a

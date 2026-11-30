@@ -33334,6 +33334,23 @@ prouver 'l assistant laisse allumer la caisse a venir' web/public/plateforme/ass
 ' \
   'au téléphone : aucun écran de l'"'"'assistant'
 
+# 1.390.61 — deux courses que GitHub a vues : la banque relue avec les colonnes d'un autre fichier, l'accusé CNSS sans fin.
+prouver 'l accuse cnss reste sur lecture du classeur' modules/personnel/ecrans/cabinet/paie.js \
+  '    if (!e || !e.lu) { void chargerDocsCl(dossier).then(() => { if ($('"'"'#pa-cnss-accuse'"'"')) drawLivres($('"'"'#view'"'"'), dossier); }); }' '    if (!e || (!e.lu && !e.lecture)) { void chargerDocsCl(dossier).then(() => { if ($('"'"'#pa-cnss-accuse'"'"')) drawLivres($('"'"'#view'"'"'), dossier); }); }' \
+  'l'"'"'écriture validée depuis la Paie'
+prouver 'une lecture du classeur en route ne se partage pas' modules/socle/ecrans/cabinet/app-1.js \
+  '    if (x && !force && x.lecture) return x.attente || Promise.resolve();
+' '    if (x && !force && x.lecture) return Promise.resolve();
+' \
+  'l'"'"'écriture validée depuis la Paie'
+prouver 'la reponse en retard relit un autre releve avec les colonnes de l ancien' modules/socle/ecrans/cabinet/app-2.js \
+  '            if (!lu || lu.fichier !== fichier) return;
+            const relu = await api.lireReleve({ chemin: fichier, assoc });
+            if (!lu || lu.fichier !== fichier) return;
+' '            const relu = await api.lireReleve({ chemin: lu.fichier, assoc });
+' \
+  'un modèle de banque ne lit pas un fichier aux titres clairs'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

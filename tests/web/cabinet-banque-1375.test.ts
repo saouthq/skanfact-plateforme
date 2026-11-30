@@ -95,11 +95,30 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     expect(await imp.locator('#ok').isDisabled()).toBe(true);
     // Les colonnes dites à la main : le modèle se range avec les titres de CE fichier.
     for (const [i, v] of [[0, 'date'], [1, 'libelle'], [2, 'debit'], [3, 'credit']] as const) await imp.locator(`[data-col-i="${i}"]`).selectOption(v);
+    // (1.390.61, rouge de GitHub) La réponse du réglage arrive APRÈS qu'un autre fichier a été choisi : tenue ici exprès,
+    // elle ne doit pas relire le nouveau fichier avec les colonnes de l'ancien (les débits passaient en crédits, et
+    // « Importer » tombait sur « ce relevé ne se boucle pas : −321,500 de mouvements »).
+    let lacher = () => {}, servie = () => {};
+    const tenue = new Promise<void>((r) => { lacher = r; });
+    const rendue = new Promise<void>((r) => { servie = r; });
+    const reglage = /\/cabinets\/[^/]+\/reglages$/;
+    await p.route(reglage, async (route) => {
+      if (route.request().method() !== 'PUT') return route.continue();
+      const rep = await route.fetch();
+      await tenue;
+      await route.fulfill({ response: rep });
+      servie();
+    });
     await imp.locator('#rv-relire').click();
     await expect.poll(async () => (await reglages(cabinet, associe)).contenu.banques?.BIAT).toEqual({ date: 0, libelle: 1, debit: 2, credit: 3, titres: ['j', 'texte', 's', 'e'] });
     // Le fichier clair, rechoisi : toujours lu à ses titres ; il s'importe.
     await choisir('releve-clair.csv', clair);
     await expect.poll(() => imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
+    lacher();
+    await rendue;
+    await p.unroute(reglage);
+    await p.waitForTimeout(1200);
+    expect(await imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
     expect(await imp.locator('#rv-par-modele').count()).toBe(0);
     await imp.locator('[name=compte]').fill('532');
     await imp.locator('[name=debut]').fill('10000');
