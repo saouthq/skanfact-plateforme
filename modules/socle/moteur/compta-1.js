@@ -854,14 +854,18 @@
     Object.keys(pieces).forEach(k => {
       const p = pieces[k];
       if (!p.lettre) return;
-      const c = `${p.r.tiersId || p.r.tiers}|${p.lettre}`;
-      parLettre[c] = parLettre[c] || { tiers: p.r.tiers, lettre: p.lettre, debit: 0, credit: 0, pieces: 0 };
+      // (1.390.94, revue du 30/11, CALCC-3) Une lettre se juge EN ENTIER : une facture saisie au 411 sans client, lettrée
+      // avec le règlement qui porte le client, faisait deux moitiés « qui ne se soldent pas » — l'application posait une
+      // lettre puis la dénonçait. Une lettre est propre à son compte : on la somme sur tous ses tiers.
+      const c = `${p.r.account}|${p.lettre}`;
+      parLettre[c] = parLettre[c] || { tiers: '', lettre: p.lettre, debit: 0, credit: 0, pieces: 0 };
+      if (p.r.tiers && p.r.tiers !== '(sans tiers)' && !parLettre[c].tiers.split(', ').includes(p.r.tiers)) parLettre[c].tiers = [parLettre[c].tiers, p.r.tiers].filter(Boolean).join(', ');
       parLettre[c].debit = round3(parLettre[c].debit + p.debit);
       parLettre[c].credit = round3(parLettre[c].credit + p.credit);
       parLettre[c].pieces++;
     });
     const lettragesFaux = Object.keys(parLettre).map(k => parLettre[k])
-      .map(l => ({ ...l, ecart: round3(l.debit - l.credit) }))
+      .map(l => ({ ...l, tiers: l.tiers || '(sans tiers)', ecart: round3(l.debit - l.credit) }))
       .filter(l => l.ecart !== 0);
 
     Object.keys(pieces).forEach(k => {
@@ -4364,6 +4368,9 @@
       if (quantite === null) refus.push({ ligne: n, motif: `Ligne ${n} (${libelle || ref || '?'}) : la quantité manque.` });
       else if (Number.isNaN(quantite)) refus.push({ ligne: n, motif: `Ligne ${n} (${libelle || ref || '?'}) : « ${q} » n'est pas une quantité. Écris-la en chiffres.` });
       if (Number.isNaN(cout)) refus.push({ ligne: n, motif: `Ligne ${n} (${libelle || ref || '?'}) : « ${c} » n'est pas un coût unitaire. Écris-le en chiffres.` });
+      // (1.390.94, revue du 30/11, CALCC-10) Un coût au-delà du millime est REFUSÉ, pas arrondi en silence : l'aperçu
+      // annonçait 2 450,321 et l'inventaire enregistré gardait 2 450,320 (245,0321 devenu 245,032).
+      else if (cout !== null && /[.,]\d{4,}$/.test(String(c || '').replace(/\s/g, ''))) refus.push({ ligne: n, motif: `Ligne ${n} (${libelle || ref || '?'}) : « ${c} » a plus de trois décimales ; un coût se dit au millime.` });
       if (Number.isNaN(valeur)) refus.push({ ligne: n, motif: `Ligne ${n} (${libelle || ref || '?'}) : « ${v} » n'est pas une valeur. Écris-la en chiffres.` });
       lignes.push({ ref: ref || '', libelle: libelle || '', quantite: Number.isNaN(quantite) || quantite === null ? 0 : quantite, cout: Number.isNaN(cout) || cout === null ? 0 : cout,
         ...(valeur === null || Number.isNaN(valeur) ? {} : { valeur }) });

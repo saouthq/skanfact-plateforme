@@ -9396,3 +9396,16 @@ Revue indépendante, NCONS-1.
   facture préparée après le choix l'écartait : la console proposait encore « Préparer sa facture… » pour une seconde
   année, le client lisait « SkanFact prépare ta facture sur ce choix », et le facturier l'aurait préparée seul. Les cinq
   lectures du choix qui attend en tiennent compte (migration 0248) ; un choix fait après ce paiement attend de nouveau.
+
+## 1.390.94 — Le lettrage et l'inventaire du Cabinet (30/11/2026)
+
+Revue indépendante, CALCC-2, CALCC-3 et CALCC-10.
+
+- **Sur « Un mois », le lettrage lit ce qui est ouvert à la fin du mois**, depuis le début de l'exercice. Sur le seul
+  mois, « le solde du compte » était le mouvement de novembre (−7 672,034 au lieu de 10 720,944 au débit), et le
+  règlement d'une facture d'octobre devenait un « reste dû » négatif. Le verdict dit la date.
+- **Une lettre se juge en entier.** Une facture saisie au 411 sans client, lettrée avec le règlement qui porte le client,
+  faisait deux moitiés « qui ne se soldent pas » : l'application posait la lettre puis la dénonçait. Une lettre qui ne
+  se solde vraiment pas reste nommée, avec ses clients.
+- **Un coût d'inventaire au-delà du millime est refusé**, ligne nommée : l'aperçu annonçait 2 450,321 et l'inventaire
+  enregistré gardait 2 450,320.

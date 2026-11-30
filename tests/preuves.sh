@@ -33615,6 +33615,19 @@ $$;' '   order by c.le desc limit 1
 $$;' \
   "$V10P1"
 
+V10Q1='une lettre qui relie une facture sans client à son règlement se juge en entier : elle se solde (CALCC-3)'
+V10Q2='sur « Un mois », le lettrage lit le livre depuis le début de l'\''exercice jusqu'\''à la fin du mois (CALCC-2)'
+V10Q3='un coût d'\''inventaire au-delà du millime est refusé, pas arrondi en silence (CALCC-10)'
+prouver 'v10 1.390.94 a : une lettre coupée par client' modules/socle/moteur/compta-1.js \
+  '      const c = `${p.r.account}|${p.lettre}`;' '      const c = `${p.r.tiersId || p.r.tiers}|${p.lettre}`;' \
+  "$V10Q1"
+prouver 'v10 1.390.94 b : le lettrage du seul mois' modules/socle/ecrans/cabinet/app-1.js \
+  '    if (auJour) lignes = [...P.avant, ...lignes];' '' \
+  "$V10Q2"
+prouver 'v10 1.390.94 c : le coût arrondi en silence' modules/socle/moteur/compta-1.js \
+  '      else if (cout !== null && /[.,]\d{4,}$/.test(' '      else if (false && /[.,]\d{4,}$/.test(' \
+  "$V10Q3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

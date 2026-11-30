@@ -8662,6 +8662,13 @@
     // y vivent aussi, et lettrer de la TVA n'a aucun sens. Ma première version prenait « 4 » et
     // annonçait un écart qui ne voulait rien dire.
     const prefixe = s.compte || '411';
+    // (1.390.94, revue du 30/11, CALCC-2) Un lettrage se lit sur tout ce qui est ouvert AU JOUR DIT : sur « Un mois », le
+    // livre lu depuis le début de l'exercice jusqu'à la fin du mois. Sur le seul mois, « le solde du compte » était le
+    // mouvement de novembre (−7 672,034 au lieu de 10 720,944 au débit), et le règlement d'une facture d'octobre devenait
+    // un « reste dû » négatif.
+    const P = s.periode || {};
+    const auJour = P.source === 'livre' && (P.avant || []).length ? P.au : '';
+    if (auJour) lignes = [...P.avant, ...lignes];
     const l = KC.lettrageDepuisLignes(lignes, prefixe, K.today());
     const comptes = [...new Set(lignes.map(x => x.account).filter(a => /^4/.test(a)))].sort();
     // (1.347.0) Les montants se disent dans le SENS DU COMPTE : ce qu'on doit à la Minoterie est
@@ -8677,7 +8684,7 @@
     // février n'a pas sa facture en face, et l'écart est NORMAL. Le crier en rouge apprendrait au
     // comptable à ignorer le rouge — c'est exactement ce que ce projet s'interdit. On explique.
     const verdict = l.concorde
-      ? `<div class="ok-box mb" id="lv-verdict">Ce qui reste ouvert est bien le solde du compte : ${esc(m(l.resteOuvert))}${motSens}.</div>`
+      ? `<div class="ok-box mb" id="lv-verdict">Ce qui reste ouvert ${auJour ? `au ${esc(fmtJour(new Date(Date.UTC(Number(auJour.slice(0, 4)), Number(auJour.slice(5, 7)), 0)).toISOString().slice(0, 10)))} ` : ''}est bien le solde du compte : ${esc(m(l.resteOuvert))}${motSens}.</div>`
       : `<div class="info-box mb" id="lv-verdict">Reste ouvert ${esc(m(l.resteOuvert))}, solde du compte ${esc(m(l.soldeCompte))}${motSens} — écart de ${esc(money(Math.abs(l.ecart)))}.
          <div class="small">C'est <strong>attendu</strong> sur un livre lu mois par mois : un règlement reçu ce mois-ci pour une facture d'un mois précédent n'a pas sa facture en face. Le contrôle ne vaut que sur un livre complet, avec ses à-nouveaux.</div></div>`;
     // La balance âgée et le lettrage automatique (9.5.0). Ils lisent les MÊMES lignes non lettrées
