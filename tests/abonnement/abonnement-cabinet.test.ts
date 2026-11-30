@@ -380,6 +380,10 @@ describe('l\'abonnement d\'un cabinet', () => {
     await admin.query('insert into plateforme.facture_cabinet_refus (cabinet, debut, motif) values ($1, $2::date, $3)', [autre.id, jour, 'La fiche de SkanFact est incomplète.']);
     const accueil = await appeler('GET', '/console/accueil', amira.console);
     expect(accueil.corps.decider).toEqual(expect.arrayContaining([expect.objectContaining({ sorte: 'facture_cabinet', cabinet: { id: autre.id, nom: 'Cabinet du Refus' }, debut: jour, motif: 'La fiche de SkanFact est incomplète.' })]));
+    // (NCONS-3) La fiche d'une entreprise ne la montre pas : elle n'est pas à elle (« un essai qui finit le — (NaN jours) »).
+    const ficheEnt = await appeler('GET', `/console/entreprises/${editeur}`, amira.console);
+    expect(ficheEnt.statut).toBe(200);
+    expect(JSON.stringify(ficheEnt.corps)).not.toContain('facture_cabinet');
     await admin.query('delete from plateforme.facture_cabinet_refus where cabinet = $1', [autre.id]);
   });
   // (1.380.0 ; 0220) Demandé par Skander le 17/11/2026 : ouvrir plus de dossiers à UN cabinet sans changer la règle de tous.

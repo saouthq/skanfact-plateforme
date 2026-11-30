@@ -33694,6 +33694,20 @@ prouver 'v10 1.390.97 d : le barème refusé par le serveur' serveur/cabinet/rou
   '    preavisJours: JOURS_DE_DEPART.optional(), indemniteJoursParAn: JOURS_DE_DEPART.optional(),' '' \
   "$V10U3"
 
+V10W1='la console : les règles des cabinets se préparent et se retirent, la fiche dit l'\''abonnement, « À décider » la facture qui ne s'\''est pas faite'
+V10W2='l'\''éditeur dit la lecture seule et son heure, sans réessayer toutes les cinq secondes (NCONS-2)'
+V10W3='le pont relit le bandeau quand le serveur dit « lecture seule », quand une écriture repasse, et toutes les cinq minutes (NCONS-2)'
+prouver 'v10 1.390.98 a : la facture du cabinet sur chaque fiche' serveur/console/routes.ts \
+  '.filter((c) => c.cabinet.id === id) } : null;' ' } : null;' \
+  "$V10W1"
+prouver 'v10 1.390.98 b : la lecture seule dite panne' modules/socle/ecrans/entreprise/app-1.js \
+  '      if (e && e.lectureSeule && e.lectureSeule.fin) {' '      if (false) {' \
+  "$V10W2"
+prouver 'v10 1.390.98 c : le bandeau jamais relu' web/public/plateforme/message.js \
+  '    enLecture = lecture;
+    relire();' '    enLecture = lecture;' \
+  "$V10W3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

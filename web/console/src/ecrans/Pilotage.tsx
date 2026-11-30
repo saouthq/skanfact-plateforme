@@ -46,6 +46,7 @@ function FenetrePoser({ d, fermer, fait }: { d: Donnees; fermer: () => void; fai
   const api = useApi();
   const { moi } = useConsole();
   const maintenant = Date.parse(d.maintenant) || Date.now();
+  const [ouverteLe] = useState(() => Date.now());
   const [quand, setQuand] = useState<'maintenant' | 'date'>('maintenant');
   const [debutTexte, setDebutTexte] = useState('');
   const [duree, setDuree] = useState<number>(60);
@@ -63,9 +64,12 @@ function FenetrePoser({ d, fermer, fait }: { d: Donnees; fermer: () => void; fai
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', '/console/lecture-seule', { motif: motif.trim(), message: message.trim() || null, debut: debutIso, fin: finIso });
+        // (1.390.98, revue indépendante NCONS-2) « Tout de suite, 30 min » se compte depuis le GESTE, pas depuis l'ouverture de
+        // la page (posée à 05:48:57, elle finissait à 06:17) : l'heure du serveur, avancée du temps passé sur la page.
+        const fin = debutIso ? finIso : new Date(maintenant + (Date.now() - ouverteLe) + duree * 60_000).toISOString();
+        const r = await api('POST', '/console/lecture-seule', { motif: motif.trim(), message: message.trim() || null, debut: debutIso, fin });
         if (!r) return;
-        if (r.statut === 200 || r.statut === 201) { toast(phrase(debutIso ? `${K}.ls.fait_prevue` : `${K}.ls.fait`, { fin: leJour(finIso) })); fait(); return; }
+        if (r.statut === 200 || r.statut === 201) { toast(phrase(debutIso ? `${K}.ls.fait_prevue` : `${K}.ls.fait`, { fin: leJour(fin) })); fait(); return; }
         setRefus(refusDe(r));
       } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
     })();

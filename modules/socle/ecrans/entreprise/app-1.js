@@ -6538,6 +6538,18 @@
     if (charte && !figee && !isQ && !isExtra) echecDansLaPage = e => {
       const z = $('#ed-bandeaux'); if (!z || !document.contains(z)) { echecDansLaPage = null; return false; }
       if (e && (e.statut === 403 || e.conflict)) return false;
+      // (1.390.98, revue indépendante NCONS-2) Une lecture seule n'est pas un serveur qui ne répond pas : il répond, et dit
+      // jusqu'à quand. Une phrase calme, aucun essai toutes les cinq secondes (l'enregistrement repart de lui-même, à la fin).
+      if (e && e.lectureSeule && e.lectureSeule.fin) {
+        const heure = new Date(String(e.lectureSeule.fin)).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' }).replace(':', ' h ');
+        const b = $('#ed-echec'); if (b) b.remove();
+        z.insertAdjacentHTML('afterbegin', `<div class="bandeau info" id="ed-echec" role="status">${lfIc('info', 18)}<span class="txt"><b>SkanFact est en lecture seule jusqu'à ${h(heure)}</b><span>Ta saisie reste dans cette page et s'enregistre d'elle-même à la fin. Garde l'onglet ouvert : un rechargement reprendrait le dernier enregistrement.</span></span></div>`);
+        z.hidden = false;
+        const t = $('#ed-enreg-t'), en = $('#ed-enreg'); if (t && en) { en.hidden = false; en.classList.add('ko'); t.textContent = `pas encore enregistré · lecture seule jusqu'à ${heure}`; }
+        clearTimeout(window.__essaiEnreg);
+        fermerEchec = () => { const b2 = $('#ed-echec'); if (b2) b2.remove(); const en2 = $('#ed-enreg'); if (en2) en2.classList.remove('ko'); fermerEchec = null; majEnreg(); };
+        return true;
+      }
       if (!$('#ed-echec')) z.insertAdjacentHTML('afterbegin', `<div class="bandeau ambre" id="ed-echec" role="alert">${lfIc('alerte', 18)}<span class="txt"><b>Le serveur ne répond pas : ta saisie est gardée sur cet appareil</b><span>Elle repart toute seule dès qu'il répond. Tu peux continuer à écrire ; ne ferme pas l'onglet avant « enregistré ».</span></span><button type="button" class="btn btn-sm" id="ed-echec-go">Réessayer</button></div>`);
       z.hidden = false;
       const t = $('#ed-enreg-t'), en = $('#ed-enreg'); if (t && en) { en.hidden = false; en.classList.add('ko'); t.textContent = 'pas encore enregistré · nouvel essai dans 5 s'; }

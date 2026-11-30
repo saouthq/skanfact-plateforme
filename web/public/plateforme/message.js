@@ -61,5 +61,18 @@
     suivi?.vu(m.id);
   }
 
-  /** @type {any} */ (window).SkanMessage = { poser };
+  // (1.390.98, revue indépendante NCONS-2) Le bandeau suit l'état du site sur la page restée ouverte. Le pont l'apprend de ce
+  // que le serveur répond (un refus « lecture seule », puis une écriture acceptée : levée) et le relit à chaque changement,
+  // jamais à chaque appel ; et toutes les cinq minutes tant que la page est visible : une lecture seule prévue puis annulée
+  // ne reste pas annoncée une heure.
+  let enLecture = false, minuteur = /** @type {any} */ (0);
+  /** @param {boolean} lecture @param {() => void} relire @param {{ sorte: string } | null} courant */
+  function etat(lecture, relire, courant) {
+    if (lecture === enLecture && !(lecture === false && courant && courant.sorte === 'lecture')) return;
+    enLecture = lecture;
+    relire();
+  }
+  /** @param {() => void} relire */
+  function suivre(relire) { if (!minuteur) minuteur = setInterval(() => { if (document.visibilityState !== 'hidden') relire(); }, 5 * 60 * 1000); }
+  /** @type {any} */ (window).SkanMessage = { poser, etat, suivre };
 })();

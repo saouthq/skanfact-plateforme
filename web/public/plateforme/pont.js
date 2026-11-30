@@ -162,7 +162,7 @@
     if (garder) octetsGardes -= taille;
     poste.enLigne();
     /** @type {any} */
-    const lu = lire(r, await r.text());
+    const lu = lire(r, await r.text()); if ((lu && lu.lectureSeule && !r.ok) || (r.ok && methode !== 'GET')) etatDuSite(!r.ok); // (1.390.98, NCONS-2) le bandeau suit le site
     // La session est finie : retour à la connexion, qui dit pourquoi (un appareil retiré remet d'abord ce
     // qui attendait le réseau, puis efface ce qu'il garde : briques 74 et 74 bis).
     if (r.status === 401) { await finDeSession(lu); throw new Error('Ta session est terminée : reconnecte-toi.'); }
@@ -1175,7 +1175,7 @@
     dessinerAbonnement,
     // La licence de la v10, tirée de l'abonnement : sa pastille, sa carte d'essai, et sa porte de création (licenceBlock).
     licenceStatus: async () => {
-      void lireMessageClients();
+      void lireMessageClients(); /** @type {any} */ (window).SkanMessage?.suivre(lireMessageClients); // (NCONS-2) et toutes les cinq minutes
       return /** @type {any} */ (window).SkanAbonnement.licence(await abonnementPourLaV10());
     },
     poserMessage,
@@ -2031,7 +2031,7 @@
   // ── Le message de SkanFact à ses clients (0093 ; message.js, docs/console.md C28) : relu avec la licence de la v10 (au
   // chargement, chaque heure, au retour au premier plan), posé en haut de la page ouverte, puis de chaque page que le
   // routeur dessine. Sans réponse du serveur, le dernier connu reste.
-  /** @type {{ id: string, sorte: string, texte: string } | null} */ let messageClients = null;
+  /** @type {{ id: string, sorte: string, texte: string } | null} */ let messageClients = null; const etatDuSite = (/** @type {boolean} */ x) => /** @type {any} */ (window).SkanMessage?.etat(x, lireMessageClients, messageClients);
   // Sa diffusion (0139, C63) : montré, puis caché, une fois chacun par visite ; le message et l'entreprise seuls (le chemin),
   // jamais la personne ni l'appareil. Le support qui lit en lecture seule ne compte pas : rien ne part.
   /** @type {Set<string>} */ const diffuses = new Set();

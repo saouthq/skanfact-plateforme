@@ -9448,3 +9448,16 @@ Revue indépendante, CALCP-6.
   l'entreprise proposait 367 DT pour le même départ.
 - **Les taux de la paie d'un dossier règlent le préavis et l'indemnité** (jours de salaire par année d'ancienneté). À
   VÉRIFIER : le Code du travail et la convention collective du client.
+
+## 1.390.98 — La page ouverte suit la lecture seule ; la fiche d'un client ne montre que lui (30/11/2026)
+
+Revue indépendante, NCONS-2 et NCONS-3.
+
+- **Pendant une lecture seule, l'éditeur le dit**, avec l'heure de fin : il affirmait « Le serveur ne répond pas » et
+  réessayait toutes les cinq secondes, alors que le serveur répondait. L'enregistrement repart de lui-même à la fin.
+- **Le bandeau de la lecture seule suit la page restée ouverte** : posé dès le premier refus, relu à la première
+  écriture acceptée après la levée, et toutes les cinq minutes — une lecture seule annulée ne reste plus annoncée.
+- **« Tout de suite, 30 minutes » se compte depuis le geste**, pas depuis l'ouverture de la page Pilotage.
+- **La fiche d'un client de la console ne montre que ce qui le concerne** : la facture d'un cabinet qui ne s'était pas
+  faite seule paraissait sur chaque fiche, en « essai qui finit le — (il y a NaN jours) », avec un « Préparer sa
+  facture… » qui proposait une année d'avance. Et la ligne « offre choisie » dit pourquoi sa facture n'est pas partie.

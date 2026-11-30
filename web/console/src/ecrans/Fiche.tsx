@@ -106,7 +106,7 @@ type Attente =
   | { sorte: 'facture_defaite'; numero: string | null; payeeLe: string; fin: string; ecran: string; cause: 'avoir' | 'reglement'; trop: string | null }
   | { sorte: 'a_emettre'; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
   | { sorte: 'a_facturer'; jusquAu: string; jours: number; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel' }
-  | { sorte: 'offre_choisie'; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null }
+  | { sorte: 'offre_choisie'; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus?: string | null }
   | { sorte: 'trop_percu'; numero: string | null; trop: string; devise: string; annulee: boolean; ecran: string }
   | { sorte: 'contestation'; numero: string | null; ouverteLe: string; jours: number }
   | { sorte: 'remboursement_a_noter'; numero: string | null; montant: string; le: string | null }
@@ -1355,7 +1355,8 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
         desc: phrase('console.ecran.decider.a_emettre', { le: jourCourt(a.prepareLe), debut: jourCourt(a.debut), fin: jourCourt(a.fin) }) };
     case 'offre_choisie':
       return { icone: 'facture', titre: titre('console.ecran.fiche.attend.offre_choisie_titre', { quoi: offreEtPeriode(a.offre, a.periodicite) }), urgence: 'aujourdhui',
-        desc: phrase('console.ecran.decider.offre_choisie', { qui: a.par ?? dire('console.ecran.decider.offre_choisie_quelquun'), le: jourCourt(jourDe(a.le)) }) };
+        // (1.390.98, NCONS-3) Une facture qui ne s'est pas faite seule dit pourquoi, comme « À décider ».
+        desc: phrase(a.refus ? 'console.ecran.decider.offre_choisie_refus' : 'console.ecran.decider.offre_choisie', { qui: a.par ?? dire('console.ecran.decider.offre_choisie_quelquun'), le: jourCourt(jourDe(a.le)), motif: a.refus ?? '' }) };
     case 'a_facturer':
       return { icone: 'calendrier', titre: titre('console.ecran.fiche.attend.a_facturer_titre'), urgence: a.jours <= 15 ? 'aujourdhui' : 'semaine',
         desc: phrase('console.ecran.decider.a_facturer', { quoi: dire('console.ecran.abo.offre_periodicite', { offre: dire(`console.ecran.abo.offre.${a.offre}`), periodicite: dire(`console.ecran.abo.periodicite.${a.periodicite}`) }),
@@ -1371,7 +1372,7 @@ function attenteEnMots(a: Attente, aujourdhui: string): { icone: NomIcone; titre
     case 'trop_percu':
       return { icone: 'alerte', titre: titre('console.ecran.fiche.attend.trop_titre', { montant: montant(a.trop) }), urgence: 'semaine',
         desc: phrase(a.annulee ? 'console.ecran.decider.trop_annulee' : 'console.ecran.decider.trop', { numero: a.numero ?? dire('console.ecran.decider.sans_numero') }) };
-    default:
+    case 'essai_sans_usage':
       return { icone: 'sablier', titre: titre('console.ecran.fiche.attend.essai_sans_usage'), urgence: a.jours <= 1 ? 'aujourdhui' : 'semaine',
         desc: phrase('console.ecran.decider.sans_usage', { le: jourCourt(a.jusquAu), dans: dans(a.jusquAu, aujourdhui) }) };
   }

@@ -1118,7 +1118,7 @@
     return (livre.salaries || []).filter(s => (s.actif || (s.sortie && s.sortie >= premier)) && (!s.embauche || s.embauche <= dernier) && (!s.sortie || s.sortie >= premier));
   }
   // Le socle ne nomme pas une fonction d'un module (1.276.1) : l'écran de la Paie du Cabinet la lit dans ses ajouts.
-  Object.assign(ajoutsDesModules, { salariesDuMois });
+  Object.assign(ajoutsDesModules, { salariesDuMois, MOTIFS_SORTIE });
 
   const bulletinsDuMois = (livre, annee, mois) => (livre.bulletins || [])
     .filter(b => Number(b.annee) === Number(annee) && Number(b.mois) === Number(mois));

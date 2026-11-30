@@ -535,7 +535,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         ? { ...argentADecider(lirePaiements(await lireJson(transaction(tx), 'select plateforme.console_paiements($1::date) v', [`${jour.slice(0, 7)}-01`])), liste, jour, contestations),
             sorties: sortie && !sortie.close ? [{ ...sortie, entreprise: { id, nom: String(fiche.raisonSociale ?? '') } }] : [],
             choisies: lireChoisies(await lireJson(transaction(tx), 'select plateforme.console_offres_choisies() v')),
-        cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')) } : null;
+        // (1.390.98, revue indépendante NCONS-3) La fiche d'un client ne montre que ce qui le concerne : la facture d'un
+        // cabinet qui ne s'est pas faite seule paraissait sur CHAQUE fiche, en « essai qui finit le — (il y a NaN jours) ».
+        cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => c.cabinet.id === id) } : null;
       const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent);
       const instant = maintenant();
       // Ses factures d'abonnement (docs/abonnement.md B2–B4), et l'entreprise SkanFact où elles naissent.
