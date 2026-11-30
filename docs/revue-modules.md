@@ -9377,3 +9377,13 @@ Revue indépendante, BACK-2.
   0. Il compare désormais ce barème à celui que le moteur de l'écran tire des réglages de paie du dossier et du régime du
   contrat (un CIVP ne cotise pas). Les autres écarts passent : les taux d'un mois passé ont pu être autres, et le serveur
   ne garde pas leur histoire. Un bulletin qui garde son barème figé n'est pas recontrôlé.
+
+## 1.390.92 — La banque et le lot du Cabinet (30/11/2026)
+
+Revue indépendante, UXC-4 et UXC-6.
+
+- **La contrepartie d'une ligne de relevé n'est jamais le compte de banque du relevé.** « BIAT » dans le libellé
+  proposait le 532 en tête, et la ligne s'écrivait 532 contre 532, « rapprochée », sans rien bouger au livre. Le compte
+  du relevé n'est plus proposé, et la fenêtre refuse en disant ce qu'il faut choisir.
+- **Valider un lot laisse au brouillard les écritures d'un mois déjà déposé**, comme la fenêtre le promettait : elles
+  partaient quand même, se validaient et se numérotaient dans un mois déclaré. Le compte rendu les nomme avec leur mois.

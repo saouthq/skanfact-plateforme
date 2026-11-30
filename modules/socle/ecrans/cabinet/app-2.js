@@ -1999,7 +1999,9 @@
         // viennent du relevé ; il se posait dans « Journal », et la frappe partait au mauvais endroit.
         if (!contre.compte) setTimeout(() => { try { champC.focus(); } catch (_) { /* rien */ } }, 0);
         champC.addEventListener('input', () => { $('#bf-nom', rootModal).textContent = nomDe(champC.value.trim()); });
-        suggererCompte(champC, () => KC.comptesProposables(s.livre.plan || []), c => { $('#bf-nom', rootModal).textContent = nomDe(c.compte); }, () => ligne.libelle);
+        // (1.390.92, revue du 30/11, UXC-4) Le compte de banque du relevé n'est jamais sa propre contrepartie : « BIAT » dans
+        // le libellé proposait le 532 en tête, et la ligne s'écrivait 532 contre 532, « rapprochée », sans bouger le livre.
+        suggererCompte(champC, () => KC.comptesProposables(s.livre.plan || []).filter(c => String(c.compte) !== String(R.compte)), c => { $('#bf-nom', rootModal).textContent = nomDe(c.compte); }, () => ligne.libelle);
         $('#ok', rootModal).onclick = async () => {
           const v = n => (($(`[name=${n}]`, rootModal) || {}).value || '').trim();
           const compte = v('compte');
@@ -2007,6 +2009,7 @@
           if (mv) { const z = $('#bf-err', rootModal); z.textContent = mv; z.hidden = false; const cd = $('[name=date]', rootModal); if (cd) cd.focus(); return; }
           if (!compte) return refus($('[name=compte]', rootModal), 'Choisis le compte de contrepartie : sans lui, l\'écriture ne s\'enregistre pas.');
           if (!/^\d{1,12}$/.test(compte)) return refus($('[name=compte]', rootModal), `« ${compte} » n'est pas un numéro de compte : cherche-le par son nom dans la liste qui s'ouvre sous la case.`);
+          if (compte === String(R.compte)) return refus($('[name=compte]', rootModal), `La contrepartie ne peut pas être le compte ${compte} lui-même : l'écriture ne bougerait pas la banque. Choisis ce que la ligne paie ou encaisse — l'emprunt, les frais bancaires, le client, le fournisseur…`);
           const cocheR = $('[name=retenir]', rootModal);
           if (cocheR && cocheR.checked && v('motif') && !KC.motifDeLibelle(v('motif'))) {
             return refus($('[name=motif]', rootModal), `« ${v('motif')} » se trouve sur trop de lignes de relevé pour décider d'un compte : garde un mot propre à ce tiers (STEG, SONEDE, le nom du client…), ou décoche.`);
@@ -4929,8 +4932,16 @@
         : '<p class="small muted lot-regle">Chacune reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'}${verif}${avert}</div>`,
       une ? 'Valider l\'écriture' : `Valider les ${cibles.length} écritures`);
     if (!ok) return;
+    // (1.390.92, revue du 30/11, UXC-6) La fenêtre promet que les écritures d'un mois DÉPOSÉ restent au brouillard : elles
+    // partaient quand même dans le lot, se validaient et se numérotaient dans un mois déjà déclaré. Elles ne partent plus,
+    // et le compte rendu les nomme avec les refusées du serveur.
+    const aValider = cibles.filter(e => !deposes.includes(e));
+    const gardees = deposes.map(e => ({ journal: e.journal, piece: e.piece, date: e.date,
+      motif: `${cap(moisLong(String(e.date || '').slice(0, 7)))} est déjà déclaré : elle reste au brouillard (une écriture validée ne changerait plus la déclaration déposée)` }));
+    if (!aValider.length) { await infoDialog('Validation', [`${pl(gardees.length, 'écriture reste', 'écritures restent')} au brouillard :`, ...gardees.slice(0, 10).map(x => `  • ${x.journal} ${x.piece || '(sans pièce)'} du ${fmtJour(x.date)} : ${x.motif}`)].join('\n')); return; }
     try {
-      const r = await api.validerLot({ dossierId: dossier.id, annee: s.annee, journal: filtre.journal, mois: filtre.mois, ids: cibles.map(e => e.id) });
+      const r0 = await api.validerLot({ dossierId: dossier.id, annee: s.annee, journal: filtre.journal, mois: filtre.mois, ids: aValider.map(e => e.id) });
+      const r = { ...r0, refusees: [...(r0.refusees || []), ...gardees] };
       s.livre = r.livre;
       // Les numéros pris se DISENT : c'est ce que le comptable reporte sur la pièce papier, et « 3
       // écritures validées » l'obligeait à rouvrir le journal pour les lire (vu au test humain).

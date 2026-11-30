@@ -33598,6 +33598,15 @@ prouver 'v10 1.390.91 a : le barème du poste cru sur parole' serveur/v10/paie.t
   '    if (attendu && ((b.bareme.cnssSalarie === 0n' '    if (false && ((b.bareme.cnssSalarie === 0n' \
   "$V10N1"
 
+V10O1='la contrepartie d'\''une ligne de relevé n'\''est jamais le compte de banque du relevé (UXC-4)'
+V10O2='un lot ne valide pas les écritures d'\''un mois déposé : elles restent au brouillard et se nomment (UXC-6)'
+prouver 'v10 1.390.92 a : la banque contre elle-même' modules/socle/ecrans/cabinet/app-2.js \
+  '          if (compte === String(R.compte)) return refus(' '          if (false) return refus(' \
+  "$V10O1"
+prouver 'v10 1.390.92 b : le mois déposé validé quand même' modules/socle/ecrans/cabinet/app-2.js \
+  'ids: aValider.map(e => e.id)' 'ids: cibles.map(e => e.id)' \
+  "$V10O2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
