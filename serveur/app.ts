@@ -205,6 +205,21 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
     });
   }
 
+  // (1.390.96, revue du 30/11, BACK-8) Ce que la bibliothèque refuse avant toute route (un JSON cassé, un corps trop gros,
+  // un type de contenu inconnu) et une adresse qui ne mène à aucune route se disent en français, comme tout refus :
+  // « Body is not valid JSON… » et « Route PATCH:/v1/… not found » remontaient tels quels.
+  app.setErrorHandler((e: { statusCode?: number; code?: string }, requete, reponse) => {
+    const langue = langueDe(requete.headers);
+    const statut = typeof e.statusCode === 'number' && e.statusCode >= 400 && e.statusCode < 500 ? e.statusCode : 500;
+    if (statut === 500) {
+      noterPanne(`${requete.method} ${requete.routeOptions.url ?? '(sans route)'}`, e);
+      return reponse.code(500).send(rendreTout({ motif: motif('commun.erreur_serveur') }, langue));
+    }
+    const cle = statut === 413 ? 'commun.corps_trop_gros' : statut === 415 ? 'commun.corps_type' : e.code === 'FST_ERR_CTP_INVALID_JSON_BODY' || e.code === 'FST_ERR_CTP_EMPTY_JSON_BODY' ? 'commun.corps_illisible' : 'commun.requete_invalide';
+    return reponse.code(statut).send(rendreTout({ motif: motif(cle) }, langue));
+  });
+  app.setNotFoundHandler((requete, reponse) => reponse.code(404).send(rendreTout({ motif: motif('commun.adresse_inconnue') }, langueDe(requete.headers))));
+
   // La documentation de l'API, écrite depuis les routes elles-mêmes : jamais en retard sur elles.
   const doc = documentation(routes);
   app.get(`${VERSION}/documentation`, async () => doc);

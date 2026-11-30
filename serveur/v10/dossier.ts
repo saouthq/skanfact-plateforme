@@ -20,6 +20,7 @@ import { REGLEMENTS_VENTES, tenirReglements } from '../reglements.ts';
 import { annoncerReglements, resteAvant } from '../ventes/annonces.ts';
 import { tracer } from '../trace.ts';
 import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonSaisi } from '../ventes/pieces.ts';
+import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
 import { regle } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
 import { archiveVisible, mesRoles, permet, verifierEcriture } from './droits.ts';
@@ -35,7 +36,7 @@ import { reecrireLesMouvements, suivreMouvements } from '../compta/mouvements.ts
 import { suivreLeTiroir } from '../caisse/porte.ts';
 import { suivreOperations } from '../compta/porte.ts';
 import { ecrireFamilleDeVente, reecrireLesVentes } from '../compta/ventes.ts';
-import { canonique, deviseV10 as devise, enNombreV10, estObjet, lirePaiements, nombreEnTexte, type Json } from './lecture.ts';
+import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
 import { commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
@@ -404,6 +405,40 @@ export function natureDeLaLigne(l: LigneV10, article: Json | null): 'marchandise
 // qui en a trop est refusé par le calcul, sur la pièce).
 const decimal = (v: unknown, dec: number) => { const t = nombreEnTexte(v); depuisTexte(t, dec); return t; };
 
+// (1.390.96, revue du 30/11, BACK-6) Ce que le poste envoie de travers se refuse en le nommant, AVANT tout geste : une
+// remise ou une TVA de 150 %, un prix à sept décimales, un montant qui fait déborder la base, une devise inconnue ou sans
+// cours, un 31 février, une pièce sans ligne — tout cela tombait en erreur 500 (« réessaie », sans fin). Les bornes sont
+// celles de la base et du calcul (BACK-1 : les taux de TVA admis, la retenue au plus haut taux connu).
+async function lirePieceAEmettre(tx: Transaction, doc: Json) {
+  if (!estJour(doc.date)) throw new Refus('v10.date_illisible', { valeurs: { date: String(doc.date ?? '').slice(0, 30) } });
+  const enPourcent = (x: bigint) => `${versTexte(x, DECIMALES.taux).replace(/\.?0+$/, '').replace('.', ',')} %`;
+  const lire = (v: unknown, dec: number, quoi: ReturnType<typeof t>): bigint => {
+    const texte = nombreEnTexte(v ?? 0);
+    try { return depuisTexte(texte, dec); } catch { throw new Refus('v10.nombre_illisible', { valeurs: { quoi, valeur: texte.slice(0, 40), decimales: String(dec) } }); }
+  };
+  const retenue = lire(doc.withholdingRate, DECIMALES.taux, t('v10.quoi.retenue'));
+  if (retenue < 0n || retenue > TAUX_RETENUE_MAX) throw new Refus('ventes.taux_retenue_inconnu', { valeurs: { taux: enPourcent(retenue), max: enPourcent(TAUX_RETENUE_MAX) } });
+  const dev = devise(doc.currency);
+  if (dev !== 'TND') {
+    const connue = await requetes(tx).selectFrom('socle.devise').select('code').where('code', '=', dev).executeTakeFirst();
+    if (!connue) throw new Refus('v10.devise_inconnue', { valeurs: { devise: dev.slice(0, 10) } });
+    if (lire(doc.exchangeRate, DECIMALES.cours, t('v10.quoi.cours')) <= 0n) throw new Refus('v10.cours_manquant', { valeurs: { devise: dev } });
+  }
+  const lignes = (Array.isArray(doc.lines) ? doc.lines as LigneV10[] : []).filter((l) => estObjet(l) && l.kind !== 'titre');
+  if (!lignes.length) throw new Refus('ventes.sans_ligne');
+  const plafond = PLAFOND_UNITES * 10n ** BigInt(DECIMALES.quantite + DECIMALES.prix);
+  for (const l of lignes) {
+    const nom = String(l.label ?? '').trim().slice(0, 60) || '—';
+    const q = lire(l.qty, DECIMALES.quantite, t('v10.quoi.quantite', { ligne: nom }));
+    const p = lire(l.unitPrice, DECIMALES.prix, t('v10.quoi.prix', { ligne: nom }));
+    if ((q < 0n ? -q : q) * (p < 0n ? -p : p) > plafond) throw new Refus('v10.ligne_trop_grande', { valeurs: { ligne: nom } });
+    const tva = doc.export === true ? 0n : lire(l.vatRate, DECIMALES.taux, t('v10.quoi.tva', { ligne: nom }));
+    if (!TAUX_TVA_ADMIS.includes(tva)) throw new Refus('ventes.taux_tva_inconnu', { valeurs: { taux: enPourcent(tva), ligne: nom, admis: TAUX_TVA_ADMIS.map(enPourcent).join(', ') } });
+    const remise = lire(l.discount, DECIMALES.taux, t('v10.quoi.remise', { ligne: nom }));
+    if (remise < 0n || remise > 1_000_000n) throw new Refus('v10.remise_ligne_hors_bornes', { valeurs: { ligne: nom } });
+  }
+}
+
 // `type` : la pièce que la route émet (chacune a son geste : un commercial émet une facture, pas un
 // avoir, 03 § 2.1). Une pièce d'un autre type ne passe pas par cette route.
 // `ticket` (brique 115) : un ticket de caisse, par sa route à lui ; il a sa série (TIC) et peut se vendre à un passant
@@ -427,6 +462,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   // numéro, en la nommant (le timbre « non renseigné au 01/01/1900 » parlait d'autre chose).
   const jourPiece = Date.parse(String(doc.date ?? '') + 'T00:00:00Z');
   if (Number.isFinite(jourPiece) && (jourPiece - Date.now() > 366 * 86400000 || String(doc.date) < '2000-01-01')) throw new Refus('v10.date_absurde', { valeurs: { date: String(doc.date).split('-').reverse().join('/') } });
+  await lirePieceAEmettre(tx, doc);
   const stocke = await db.selectFrom('socle.dossier_v10').select(['contenu', 'revision'])
     .where('entreprise', '=', entreprise).where('collection', '=', 'documents').where('cle', '=', cle).forUpdate().executeTakeFirst();
   if ((stocke ? Number(stocke.revision) : null) !== demande.revision) throw new Conflit([{ collection: 'documents', cle }]);

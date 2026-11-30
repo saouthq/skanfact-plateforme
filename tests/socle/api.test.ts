@@ -92,6 +92,17 @@ describe('chaque route déclare son geste (03 D2)', () => {
     expect(r.corps.champ).toBe('email');
   });
 
+  it('un JSON cassé, une adresse qui ne mène à rien, un corps trop gros : un refus en français, jamais la phrase de la bibliothèque (BACK-8)', async () => {
+    const brut = async (method: 'POST' | 'PATCH', url: string, payload: string) => {
+      const r = await app.inject({ method, url: VERSION + url, headers: { 'content-type': 'application/json' }, payload });
+      return { statut: r.statusCode, corps: r.json() as Record<string, unknown> };
+    };
+    expect(await brut('POST', '/inscription', '{pas du json')).toEqual({ statut: 400, corps: { motif: 'Ce qui a été envoyé n\'est pas un JSON lisible : rien n\'a été enregistré.' } });
+    expect(await brut('PATCH', '/moi/rien', '{}')).toEqual({ statut: 404, corps: { motif: 'Cette adresse ne mène à rien : vérifie le chemin et la méthode.' } });
+    const gros = await brut('POST', '/inscription', JSON.stringify({ email: 'x@exemple.tn', nom: 'x'.repeat(3_000_000) }));
+    expect(gros).toEqual({ statut: 413, corps: { motif: 'Ce qui a été envoyé est trop gros pour cette adresse : rien n\'a été enregistré.' } });
+  });
+
   // Vu le 19/10/2026 : une adresse qui a déjà son compte recevait « une erreur de notre côté » (500, et une panne notée
   // pour l'exploitant), ce qui disait justement qu'elle existe. On ne dit jamais si une adresse a un compte (docs/entree.md).
   it('s\'inscrire avec une adresse qui a déjà son compte : la même réponse qu\'une inscription, rien de changé, et le lien du mot de passe oublié par e-mail', async () => {

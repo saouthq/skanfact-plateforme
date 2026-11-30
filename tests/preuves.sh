@@ -33655,6 +33655,29 @@ prouver 'v10 1.390.95 g : la facture à zéro' serveur/ventes/pieces.ts \
   '  if (horsTimbre === 0n) throw' '  if (false && horsTimbre === 0n) throw' \
   "$V10R5"
 
+V10S1='ce que le poste envoie de travers à l'\''émission est refusé en le nommant, jamais une erreur 500 (BACK-6)'
+V10S2='un achat ou son règlement daté de 1900, ou de dans trois ans, ne s'\''enregistre pas (BACK-3)'
+V10S3='un JSON cassé, une adresse qui ne mène à rien, un corps trop gros : un refus en français, jamais la phrase de la bibliothèque (BACK-8)'
+prouver 'v10 1.390.96 a : l'\''émission sans contrôle' serveur/v10/dossier.ts \
+  '  await lirePieceAEmettre(tx, doc);
+' '' \
+  "$V10S1"
+prouver 'v10 1.390.96 b : le paiement sans plafond' serveur/v10/lecture.ts \
+  '    if ((montant < 0n ? -montant : montant) > PLAFOND_UNITES' '    if (false && (montant < 0n ? -montant : montant) > PLAFOND_UNITES' \
+  "$V10S1"
+prouver 'v10 1.390.96 c : l'\''achat sans plafond' serveur/v10/achats.ts \
+  'tauxTva > CENT_POUR_CENT || geante) {' 'tauxTva > CENT_POUR_CENT || false) {' \
+  "$V10S2"
+prouver 'v10 1.390.96 d : le JSON cassé en anglais' serveur/app.ts \
+  ''\''commun.corps_illisible'\'' : '\''commun.requete_invalide'\''' ''\''commun.requete_invalide'\'' : '\''commun.requete_invalide'\''' \
+  "$V10S3"
+prouver 'v10 1.390.96 e : la route inconnue en anglais' serveur/app.ts \
+  '  app.setNotFoundHandler(' '  void (' \
+  "$V10S3"
+prouver 'v10 1.390.96 f : le corps trop gros en anglais' serveur/app.ts \
+  'statut === 413 ? '\''commun.corps_trop_gros'\'' : ' '' \
+  "$V10S3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

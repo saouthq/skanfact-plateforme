@@ -62,6 +62,9 @@ export const estJour = (v: unknown): v is string => {
 // plus d'un an d'aujourd'hui), pour un règlement, un achat et une écriture. Un paiement daté de 1900 ouvrait un journal
 // « CA-1900 » au livre.
 export const jourPlausible = (v: unknown): v is string => estJour(v) && v >= '2000-01-01' && Date.parse(`${v}T00:00:00Z`) - Date.now() <= 366 * 86400000;
+// (1.390.96, revue du 30/11, BACK-6) Le plus grand montant qu'une ligne, un paiement ou une pièce peut porter : mille
+// milliards de la devise. Au-delà, la base débordait (une erreur 500, « réessaie » sans fin) : c'est une faute de frappe.
+export const PLAFOND_UNITES = 10n ** 12n;
 export const texteOuNul = (v: unknown, max: number) => (typeof v === 'string' && v.trim() !== '' ? v.slice(0, max) : null);
 
 // La devise de la v10 (« DT », ou rien : celle de l'entreprise) et celle du serveur (« TND »).
@@ -85,6 +88,7 @@ export function lirePaiements(paiements: unknown, numero: string, decimales: num
     let montant: bigint;
     try { montant = depuisTexte(texte, decimales); } catch { throw new Refus('v10.reglement_decimales', { valeurs: { devise, decimales: String(decimales), montant: texte } }); }
     if (montant === 0n) throw new Refus(`${refus}_montant`, { valeurs: { numero } });
+    if ((montant < 0n ? -montant : montant) > PLAFOND_UNITES * 10n ** BigInt(decimales)) throw new Refus(`${refus}_trop_grand`, { valeurs: { numero } });
     let cours: bigint | null = null;
     if (p.exchangeRate !== undefined && p.exchangeRate !== null && p.exchangeRate !== '') {
       try { cours = depuisTexte(nombreEnTexte(p.exchangeRate), DECIMALES_COURS); } catch { cours = 0n; }

@@ -264,6 +264,42 @@ describe('le dossier v10 tenu par le serveur', () => {
     expect(String(encore.corps.motif)).toMatch(/n'a plus que 0,000 à corriger/);
   });
 
+  it('ce que le poste envoie de travers à l\'émission est refusé en le nommant, jamais une erreur 500 (BACK-6)', async () => {
+    const e = await essai();
+    const client = (await e.lire()).find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
+    if (!client) throw new Error('client d\'exemple absent');
+    const ligne = { label: 'Table en chêne massif', description: '', qty: 2, unit: '', unitPrice: { '~n': '450.5' }, vatRate: 19 };
+    let n = 0;
+    const essayer = async (changement: Record<string, unknown>) => {
+      const cle = `t${++n}`;
+      const doc = { ...brouillon(cle, client.cle), ...changement };
+      expect((await e.envoyer([{ collection: 'documents', cle, rang: n, revision: null, contenu: doc }])).statut).toBe(200);
+      const r = await appeler('POST', `/entreprises/${e.ent}/dossier-v10/emettre`, e.jeton, { document: doc, client: client.contenu, revision: 1, rang: n, netAPayer: '1073.190' });
+      expect(r.statut).toBe(403);
+      return String(r.corps.motif);
+    };
+    expect(await essayer({ lines: [{ ...ligne, discount: 150 }] })).toBe('La remise de la ligne « Table en chêne massif » va de 0 à 100 % : corrige-la avant d\'émettre.');
+    expect(await essayer({ lines: [{ ...ligne, discount: -10 }] })).toMatch(/^La remise de la ligne/);
+    expect(await essayer({ lines: [{ ...ligne, vatRate: 150 }] })).toMatch(/porte une TVA de 150 %, un taux qui n'existe pas/);
+    expect(await essayer({ lines: [{ ...ligne, vatRate: -19 }] })).toMatch(/porte une TVA de -19 %/);
+    expect(await essayer({ lines: [{ ...ligne, qty: { '~n': '1.2345' } }] })).toBe('La quantité de la ligne « Table en chêne massif » (1.2345) n\'est pas un nombre à 3 décimales au plus : corrige-le avant d\'émettre.');
+    expect(await essayer({ lines: [{ ...ligne, unitPrice: { '~n': '1.1234567' } }] })).toMatch(/^Le prix de la ligne .* 6 décimales au plus/);
+    expect(await essayer({ lines: [{ ...ligne, qty: 999999999, unitPrice: 999999999999 }] })).toMatch(/dépasse ce qu'une pièce peut porter/);
+    expect(await essayer({ withholdingRate: 150 })).toMatch(/^Une retenue à la source de 150 % n'existe pas/);
+    expect(await essayer({ currency: 'EUR', exchangeRate: '' })).toMatch(/a besoin de son cours/);
+    expect(await essayer({ currency: 'EUR', exchangeRate: 0 })).toMatch(/a besoin de son cours/);
+    expect(await essayer({ currency: 'XYZ', exchangeRate: 3 })).toBe('La devise « XYZ » n\'est pas connue : choisis-en une de la liste avant d\'émettre.');
+    expect(await essayer({ date: '2026-02-31' })).toBe('La date de la pièce (2026-02-31) n\'est pas un jour du calendrier : corrige-la avant d\'émettre.');
+    expect(await essayer({ date: 'pas-une-date' })).toMatch(/n'est pas un jour du calendrier/);
+    expect(await essayer({ lines: [] })).toBe('Une facture sans ligne ne s\'émet pas.');
+    expect((await admin.query(`select count(*)::int n from ventes.piece where entreprise = $1 and statut = 'emise'`, [e.ent])).rows[0].n).toBe(0);
+    // Un paiement de cent mille milliards, sur une facture émise : refusé, rien n'est gardé.
+    const f = await factureEmise(e, 'f1', brouillon('f1', client.cle), '1073.190');
+    const geant = await e.envoyer([{ collection: 'documents', cle: 'f1', rang: 0, revision: f.revision, contenu: { ...f.contenu, payments: [{ id: 'p1', date: '2026-10-05', amount: { '~n': '99999999999999999' } }] } }]);
+    expect(geant.statut).toBe(403);
+    expect(String(geant.corps.motif)).toMatch(/^Un paiement de la facture FAC-2026-001 dépasse ce qu'une pièce peut porter/);
+  });
+
   it('l\'avoir s\'émet par le serveur : série AVO, lié à sa facture et scellé avec elle ; refusé sans facture émise ; seulement par sa route', async () => {
     const e = await essai();
     const client = (await e.lire()).find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));

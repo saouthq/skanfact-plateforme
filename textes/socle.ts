@@ -6,6 +6,11 @@ import { declarerTextes } from './textes.ts';
 declarerTextes({
   // ── Le serveur ──────────────────────────────────────────────────────────────────────────────
   'commun.introuvable': 'introuvable',
+  'commun.adresse_inconnue': 'cette adresse ne mène à rien : vérifie le chemin et la méthode',
+  'commun.corps_illisible': 'ce qui a été envoyé n\'est pas un JSON lisible : rien n\'a été enregistré',
+  'commun.corps_trop_gros': 'ce qui a été envoyé est trop gros pour cette adresse : rien n\'a été enregistré',
+  'commun.corps_type': 'ce type de contenu n\'est pas accepté ici (seulement du JSON) : rien n\'a été enregistré',
+  'commun.requete_invalide': 'cette demande n\'est pas lisible : rien n\'a été enregistré',
   // Le tableau de bord du groupe (brique 113, serveur/groupe.ts).
   'groupe.sans_chiffres': 'ton rôle dans cette société ne te montre pas ses livres : ses chiffres n\'y sont pas',
   'commun.refuse': 'refusé',

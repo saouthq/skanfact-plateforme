@@ -9424,3 +9424,14 @@ Revue indépendante, BACK-3, BACK-4, BACK-5 et BACK-7.
   un trop-perçu est un remboursement.
 - **Une facture sans montant ne s'émet pas** : une facture « à zéro » s'émettait pour son seul timbre. Les refus de
   montant s'écrivent à la française (« −119,000 »).
+
+## 1.390.96 — Ce qui est envoyé de travers reçoit un refus, en français (30/11/2026)
+
+Revue indépendante, BACK-6 et BACK-8.
+
+- **À l'émission, ce que le poste envoie de travers est refusé en le nommant**, avant tout geste : une remise ou une
+  TVA de 150 %, un prix à sept décimales, une ligne de mille milliards, une devise inconnue ou sans cours, un
+  31 février, une pièce sans ligne. Tout cela tombait en « erreur de notre côté, réessaie » — et réessayer ne changeait
+  rien. Un paiement ou une ligne d'achat de cette taille est refusé de même.
+- **Un JSON cassé, une adresse qui ne mène à rien, un corps trop gros** se disent en français, comme tout refus : la
+  phrase anglaise de la bibliothèque remontait telle quelle.

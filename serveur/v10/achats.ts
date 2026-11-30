@@ -16,7 +16,7 @@ import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
 import { REGLEMENTS_ACHATS, tenirReglements } from '../reglements.ts';
 import { tracer } from '../trace.ts';
-import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
+import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, PLAFOND_UNITES, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
 import './textes.ts';
 
 const NATURES: NatureAchat[] = ['facture', 'depense', 'avoir', 'acompte'];
@@ -79,14 +79,16 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
     if (cours === null || cours <= 0n) throw new Refus('v10.achat_cours', { valeurs: { numero, devise } });
   }
   const frais = exact(p.fees ?? 0, d.decimales);
-  if (frais === null) throw new Refus('v10.achat_frais', { valeurs: { numero, devise, decimales: String(d.decimales) } });
+  if (frais === null || (frais < 0n ? -frais : frais) > PLAFOND_UNITES * 10n ** BigInt(d.decimales)) throw new Refus('v10.achat_frais', { valeurs: { numero, devise, decimales: String(d.decimales) } });
   const tauxRetenue = exact(p.withholdingRate ?? 0, DEC.taux);
   if (tauxRetenue === null || tauxRetenue < 0n || tauxRetenue > CENT_POUR_CENT) throw new Refus('v10.achat_retenue', { valeurs: { numero } });
 
   const lignes = (Array.isArray(p.lines) ? p.lines : []).map((l, i) => {
     const x = estObjet(l) ? l : {};
     const quantite = exact(x.qty ?? 0, DEC.quantite), prixUnitaire = exact(x.unitPrice ?? 0, DEC.prix), tauxTva = exact(x.vatRate ?? 0, DEC.taux);
-    if (quantite === null || prixUnitaire === null || tauxTva === null || tauxTva < 0n || tauxTva > CENT_POUR_CENT) {
+    // (1.390.96, BACK-6) Une ligne de mille milliards fait déborder la base : une faute de frappe, nommée comme les autres.
+    const geante = quantite !== null && prixUnitaire !== null && (quantite < 0n ? -quantite : quantite) * (prixUnitaire < 0n ? -prixUnitaire : prixUnitaire) > PLAFOND_UNITES * 10n ** BigInt(DEC.quantite + DEC.prix);
+    if (quantite === null || prixUnitaire === null || tauxTva === null || tauxTva < 0n || tauxTva > CENT_POUR_CENT || geante) {
       throw new Refus('v10.achat_ligne', { valeurs: { numero, rang: String(i + 1) } });
     }
     const destination = (DESTINATIONS as unknown[]).includes(x.destination) ? x.destination as Destination : 'charge';

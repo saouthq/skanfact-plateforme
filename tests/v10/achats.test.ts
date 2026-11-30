@@ -207,6 +207,10 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     expect(String(r2.corps.motif)).toMatch(/^Un règlement de l'achat FA-a1 n'a pas de date valable \(avant l'an 2000/);
     expect((await admin.query('select count(*)::int n from achats.piece where entreprise = $1', [e.ent])).rows[0].n).toBe(0);
     expect((await e.envoyer('purchases', [['a1', facture('a1', 's1')]])).statut).toBe(200);
+    // (BACK-6) Un achat de mille milliards fait déborder la base : refusé en nommant la ligne, jamais une erreur 500.
+    const geant = await e.envoyer('purchases', [['a2', facture('a2', 's1', { lines: [{ label: 'Papier', qty: 999999999, unitPrice: 999999999999, vatRate: 19, destination: 'charge', deductible: true }] })]]);
+    expect(geant.statut).toBe(403);
+    expect(String(geant.corps.motif)).toMatch(/^La ligne 1 de l'achat FA-a2/);
   });
 
   it('un achat se modifie et se supprime comme dans la v10, chaque geste avec sa trace ; une pièce qui n\'a fait que changer de place ne se recalcule pas', async () => {
