@@ -148,6 +148,9 @@
 /* Au téléphone (la maquette, vue téléphone) */
 @media (max-width: 760px) {
   #page-bord .a-tete h1 { font-size: 24px; }
+  /* (1.390.62) La tête du tableau de bord se range en colonne au téléphone (telephone.css) ; son « align-items: flex-end »
+     poussait alors le titre et « Guide-moi » contre le bord droit, à 82 px de la marge. */
+  #page-bord .a-tete { align-items: stretch; }
   .tb-avoir-b { min-height: 44px; } /* (1.362.5) « À voir · 3 » se touche au doigt (rouge de la nuit du 16/11) */
   #page-bord .lf table.tb-t td.cl { min-width: 0; }
   #page-bord .lf table.tb-t td.cl b { max-width: 130px; }
@@ -172,7 +175,12 @@
   .tb-et-fini, .tb-et-recu:not(.vide) { background: none; }
   .tb-et.vide { display: none; }
   #page-bord .tb-afaire .afaire-ligne { flex-wrap: wrap; }
-  #page-bord .tb-grille .lf-tab { overflow-x: auto; margin-inline: -18px; padding-inline: 18px; }
+  /* (1.390.62) Le tableau prend la largeur de la carte (sa marge vaut le rembourrage de la carte, 14 px au téléphone) :
+     avec -18 px il dépassait de 4 px de chaque côté, et le pied « Déclarés » débordait de la carte. La case vide d'en-tête
+     de la colonne des menus (th.cx, cachée au téléphone par liste.css avec les cases à cocher) reste : sans elle l'en-tête
+     s'arrêtait une colonne avant le tableau. */
+  #page-bord .tb-grille .lf-tab { overflow-x: auto; margin-inline: -14px; padding-inline: 0; }
+  #page-bord .tb-t th.cx { display: table-cell; }
   #page-bord .tb-grille .filtres { display: flex; gap: 8px; min-width: 0; }
   #page-bord .tb-grille .cherche { min-width: 0; width: 100%; box-sizing: border-box; }
   #page-bord .panel.tb-p { padding: 14px; }

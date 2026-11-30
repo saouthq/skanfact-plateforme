@@ -320,6 +320,9 @@ body.dark .ent-choix .reco { background: var(--e-nuit-2); }
 .ent-deux > .ent-apercu { flex: 1 1 420px; min-width: 0; }
 .ent-apercu.ent-apercu-mini { display: none; }
 @media (max-width: 760px) {
+  /* (1.390.62) Au téléphone le pied d'une carte passe sur deux rangées (le bouton principal en bas, sous le pouce) : le
+     geste discret qui reste seul sur la sienne (« Retour ») se centre, au lieu de flotter contre le bord droit. */
+  .ent-carte-pied { justify-content: center; }
   .ent-deux > .ent-apercu > :not(.ent-aide) { display: none; }
   .ent-deux { gap: 18px; }
   .ent-apercu.ent-apercu-mini { display: flex; gap: 6px; position: sticky; top: 0; z-index: 2; margin-inline: -16px; padding: 8px 16px 10px; background: var(--e-fond, #f5f7f6); }

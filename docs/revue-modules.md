@@ -8868,3 +8868,29 @@ passaient ici. Ce n'était pas du hasard : deux vraies courses, rendues reproduc
   l'accusé CNSS la voyait en route, n'y accrochait rien, et restait sur « lecture du classeur… » dès que la frise n'était
   plus à l'écran. Une lecture en route se partage désormais : celui qui arrive pendant qu'elle court attend la même. La
   déclaration du mois (accusé de dépôt) en profite aussi. Le test tient la lecture jusqu'au passage à « CNSS ».
+
+## 1.390.62 — le premier écran du comptable, au téléphone
+
+Le test au téléphone continue côté cabinet : Hela crée son compte, son cabinet, puis charge le dossier d'exemple. Le
+tableau de bord est le premier écran qu'elle voit, et il avait quatre défauts qu'aucun test ne regardait.
+
+- Le titre « Tableau de bord », sa date et « Guide-moi » partaient à 82 points de la marge, collés au bord droit. Au
+  téléphone, la tête de page se range en colonne ; une règle propre au tableau de bord gardait son alignement « en
+  bas », qui, en colonne, veut dire « à droite ». Le titre part maintenant de la marge, et « Guide-moi » prend la
+  largeur.
+- « Tes premiers pas » d'un cabinet vide : le bouton de chaque étape restait à côté de sa phrase et la serrait dans une
+  colonne de 140 points (« Charger le dossier d'exemple » sur trois lignes, son explication sur neuf). Le bouton passe
+  sous la phrase, aligné sur elle, comme dans les premiers pas d'une entreprise.
+- La grille des dossiers dépassait de sa carte de quatre points de chaque côté (son pied « Déclarés » débordait), et
+  son en-tête s'arrêtait une colonne avant le tableau : la case vide de la colonne des menus était cachée avec les cases
+  à cocher. La grille prend exactement la largeur de la carte, sans défilement de côté, et l'en-tête la couvre.
+- « Ton cabinet » : sous le nom du cabinet, « Retour » flottait seul contre le bord droit, au-dessus de « Créer mon
+  cabinet ». Il se centre sur sa rangée ; le bouton principal reste en bas, sous le pouce.
+- Côté entreprise, « Nouvelle facture d'achat » : la carte « Lire une e-facture » était plus étroite que « Saisir à la
+  main » juste dessous, et sa bulle « i » chevauchait son bord. La bulle, rentrée par une marge négative, retranchait sa
+  largeur à la carte. Elle se pose maintenant dans le coin de la carte, qui garde toute la largeur de sa colonne (au
+  téléphone comme à l'ordinateur).
+
+Vu aussi, et ce n'est pas un défaut : au retour sur l'application (le navigateur fermé puis rouvert), la porte propose
+de nouveau les trois choix, dont « Je suis un cabinet comptable ». Le choix fait au début ne vit que le temps de la
+visite ; la porte le redemande, elle ne le perd pas.

@@ -33351,6 +33351,32 @@ prouver 'la reponse en retard relit un autre releve avec les colonnes de l ancie
 ' \
   'un modèle de banque ne lit pas un fichier aux titres clairs'
 
+# 1.390.62 — le premier écran du comptable au téléphone : la tête, les étapes, la grille, le pied de la carte du cabinet.
+prouver 'la tete du tableau de bord poussee contre le bord droit' web/public/plateforme/tableau-de-bord.css \
+  '  #page-bord .a-tete { align-items: stretch; }
+' '' \
+  'le tableau de bord d'"'"'un cabinet neuf, au téléphone'
+prouver 'les gestes des premiers pas serrent leur phrase' web/public/plateforme/barre-cabinet.css \
+  '  .cab-neuf .afaire-ligne { flex-wrap: wrap; row-gap: 10px; }
+' '' \
+  'le tableau de bord d'"'"'un cabinet neuf, au téléphone'
+prouver 'la grille deborde de sa carte au telephone' web/public/plateforme/tableau-de-bord.css \
+  'margin-inline: -14px; padding-inline: 0; }' 'margin-inline: -18px; padding-inline: 18px; }' \
+  'au téléphone : rien ne déborde, la grille défile dans son cadre'
+prouver 'l en-tete de la grille perd la colonne des menus' web/public/plateforme/tableau-de-bord.css \
+  '  #page-bord .tb-t th.cx { display: table-cell; }
+' '' \
+  'au téléphone : rien ne déborde, la grille défile dans son cadre'
+prouver 'retour flotte contre le bord droit de la carte du cabinet' web/src/entree.css \
+  '  .ent-carte-pied { justify-content: center; }
+' '' \
+  'l'"'"'entrée ne bouge pas sous la frappe et dit vrai'
+prouver 'la bulle d un choix retranche sa largeur a la carte' web/public/plateforme/piece.css \
+  '.ac-choix-grille > .colle-bouton > .btn { flex: 1 1 auto; min-width: 0; padding-inline-end: 38px; }
+.ac-choix-grille > .colle-bouton > .i { position: absolute; top: 10px; inset-inline-end: 10px; margin: 0; }
+' '.ac-choix-grille > .colle-bouton > .i { align-self: flex-start; margin: 10px 0 0 -30px; }
+' \
+  'la photo choisie en cliquant la zone se joint à la pièce'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -339,8 +339,12 @@
 .ac-ar-tete { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .ac-ar-tete h2 { margin: 0; font-size: 15px; }
 .ac-choix-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.ac-choix-grille > .colle-bouton { display: flex; align-items: stretch; gap: 0; }
-.ac-choix-grille > .colle-bouton > .i { align-self: flex-start; margin: 10px 0 0 -30px; }
+.ac-choix-grille > .colle-bouton { display: flex; align-items: stretch; gap: 0; position: relative; }
+/* (1.390.62) La bulle « i » d'un choix se pose dans le coin de sa carte, qui garde toute la largeur de sa colonne et réserve
+   la place de la bulle. Rentrée par une marge négative, elle retranchait sa largeur à la carte : « Lire une e-facture »
+   finissait 14 points avant « Saisir à la main », et la bulle chevauchait son bord (au téléphone). */
+.ac-choix-grille > .colle-bouton > .btn { flex: 1 1 auto; min-width: 0; padding-inline-end: 38px; }
+.ac-choix-grille > .colle-bouton > .i { position: absolute; top: 10px; inset-inline-end: 10px; margin: 0; }
 .ac-choix { display: flex !important; align-items: flex-start; gap: 12px; width: 100%; height: auto !important; min-height: 78px; padding: 14px 16px !important; text-align: start; white-space: normal; border-radius: 12px; background: var(--sb-papier); text-decoration: none; color: var(--sb-encre); }
 .ac-choix:hover { border-color: var(--sb-sarcelle); }
 .ac-ic { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--sb-doux); color: var(--sb-doux-texte); }

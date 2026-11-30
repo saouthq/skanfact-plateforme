@@ -192,4 +192,42 @@ describe('le Cabinet au téléphone', () => {
       await contexte.close();
     }
   }, 120_000);
+
+  // (1.390.62) Le tableau de bord d'un cabinet tout neuf, au téléphone : le premier écran d'un comptable. Le geste de chaque
+  // étape (« Charger le dossier d'exemple », le code et « Copier »…) passe sous sa phrase, aligné sur elle : à côté, il la
+  // serrait dans une colonne de 140 points, un mot ou deux par ligne. Et le titre part de la marge.
+  it('le tableau de bord d\'un cabinet neuf, au téléphone : chaque étape garde sa phrase en entier, son geste dessous', async () => {
+    const associe = await personne('neuf');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Trabelsi' })).corps.id);
+    const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'fr-FR', isMobile: true, hasTouch: true });
+    await contexte.addInitScript((j) => sessionStorage.setItem('skanfact.jeton', j), associe);
+    const page = await contexte.newPage();
+    const erreurs: string[] = [];
+    page.on('pageerror', (x) => erreurs.push(x.message));
+    try {
+      await page.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/production`);
+      const carte = page.locator('#view .cab-neuf');
+      await carte.locator('.afaire-ligne').first().waitFor({ timeout: 15_000 });
+      for (let i = 0; i < 3 && await page.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await page.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+      await page.waitForTimeout(300);
+      await page.screenshot({ path: path.join(PHOTOS, 'cabinet-neuf-tableau-390.png'), fullPage: true });
+      expect(await page.evaluate(problemes, [true, 390] as [boolean, number])).toEqual([]);
+      const deTravers = await carte.evaluate((el) => {
+        const ecarts: string[] = [];
+        for (const l of el.querySelectorAll('.afaire-ligne')) {
+          const texte = l.querySelector('.afaire-txt')?.getBoundingClientRect();
+          const geste = l.querySelector('.gestes-etape > :first-child')?.getBoundingClientRect();
+          if (texte && geste && (geste.top < texte.bottom - 1 || Math.abs(geste.left - texte.left) > 1)) ecarts.push(l.querySelector('b')?.textContent ?? '');
+        }
+        return ecarts;
+      });
+      expect(deTravers).toEqual([]);
+      expect(await carte.locator('.gestes-etape').count()).toBeGreaterThan(2);
+      const tete = await page.locator('#page-bord .a-tete').evaluate((h) => Math.abs((h.querySelector('h1') as HTMLElement).getBoundingClientRect().left - h.getBoundingClientRect().left));
+      expect(tete).toBeLessThan(1);
+      expect(erreurs).toEqual([]);
+    } finally {
+      await contexte.close();
+    }
+  }, 120_000);
 });

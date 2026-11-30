@@ -301,6 +301,18 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/achat/new');
     await p.locator('#ac-zone').waitFor({ timeout: 15_000 });
     expect(net(await p.locator('#ac-zone').innerText())).toMatch(/Tu as la photo ou le PDF de la facture \? Clique ici pour le choisir, ou glisse-le/);
+    // (1.390.62) Une carte du choix qui porte une bulle « i » garde toute la largeur de sa case, et sa bulle se pose dans
+    // son coin : rentrée par une marge négative, elle retranchait sa largeur à la carte (« Lire une e-facture » plus
+    // étroite que les autres au téléphone, la bulle à cheval sur son bord). À l'ordinateur, puis au téléphone.
+    const cartes = (q: typeof p) => q.locator('.ac-choix-grille > .colle-bouton:visible').evaluateAll((l) => l.map((c) => {
+      const r = c.getBoundingClientRect(), b = (c.querySelector('.ac-choix') as HTMLElement).getBoundingClientRect(), i = (c.querySelector('.i') as HTMLElement).getBoundingClientRect();
+      return Math.abs(b.width - r.width) < 1 && i.left >= b.left && i.right <= b.right && i.top >= b.top && i.bottom <= b.bottom;
+    }));
+    expect(await cartes(p)).toEqual([true]);
+    const tel = await ouvrir(jeton, ent, '#/achat/new', { width: 390, height: 844 });
+    await tel.p.locator('#ac-zone').waitFor({ timeout: 15_000 });
+    expect(await cartes(tel.p)).toEqual([true]);
+    await tel.fermer();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const [choix] = await Promise.all([p.waitForEvent('filechooser', { timeout: 10_000 }), p.locator('#ac-zone').click()]);
     expect(await choix.element().getAttribute('accept')).toMatch(/image\/jpeg.*application\/pdf/);

@@ -522,6 +522,19 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(vu).toBe(true);
     expect(await mini.locator('.ent-apercu-nom').innerText()).toMatch(/^Gharbi Informatique SARL/);
     expect(await p.locator('.ent-deux > .ent-apercu > .ent-aide').isVisible()).toBe(true);
+    // (1.390.62) La carte du cabinet, au téléphone : le pied passe sur deux rangées (le bouton principal en bas) ;
+    // « Retour », seul sur la sienne, se centre au lieu de flotter contre le bord droit.
+    await bouton(p, 'ecran.porte.retour').click();
+    await bouton(p, 'ecran.porte.cabinet_lien').click();
+    await ecran(p, 'ecran.porte.cabinet_titre');
+    const decale = await p.locator('.ent-carte-pied').evaluate((pied) => {
+      const r = pied.getBoundingClientRect();
+      const autre = [...pied.children].find((e) => !e.matches('.btn-primary, .ent-principal')) as HTMLElement;
+      const b = autre.getBoundingClientRect(), pr = (pied.querySelector('.btn-primary, .ent-principal') as HTMLElement).getBoundingClientRect();
+      return { centre: Math.abs((b.left + b.right) / 2 - (r.left + r.right) / 2), dessus: b.bottom <= pr.top + 1 };
+    });
+    expect(decale.dessus).toBe(true);
+    expect(decale.centre).toBeLessThan(2);
     await p.setViewportSize({ width: 1440, height: 900 });
     // L'écran du code, que seul le comptable d'un cabinet met en place d'abord (0076), sur un serveur sans e-mails (0081).
     await exigerLeCode((c, x) => api('POST', c, jeton, x), admin, String((await api('POST', '/cabinets', jeton, { nom: 'Cabinet Gharbi' })).id));

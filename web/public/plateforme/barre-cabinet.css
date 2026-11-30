@@ -156,6 +156,12 @@ body.barre-repliee #barre .nav-dossier .dossier .lib, body.barre-repliee #barre 
   .cab-page .afaire-txt b { font-size: 14px; }
   .cab-page .afaire-txt span { font-size: 12.5px; }
   .cab-page .afaire-ligne .btn { flex: none; min-height: 44px; max-width: 112px; white-space: normal; line-height: 1.2; text-align: center; }
+  /* (1.390.62) Les premiers pas d'un cabinet vide : le geste passe sous la phrase, aligné sur elle, au lieu de la serrer
+     dans une colonne de 140 px (« Charger le dossier d'exemple » sur trois lignes, son explication sur neuf). */
+  .cab-neuf .afaire-ligne { flex-wrap: wrap; row-gap: 10px; }
+  .cab-neuf .afaire-txt { flex-basis: calc(100% - 38px); }
+  .cab-neuf .gestes-etape { flex-basis: 100%; padding-inline-start: 38px; flex-wrap: wrap; }
+  .cab-neuf .afaire-ligne .btn { max-width: none; }
   .pr-table thead { display: none; }
   .pr-table tr { display: grid; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--sb-trait); }
   .pr-table td { display: block; padding: 0; border: 0; }
