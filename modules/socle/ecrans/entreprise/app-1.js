@@ -11435,7 +11435,7 @@
   function releveForm(clientId) {
     const c = clientById(clientId);
     if (!c) return;
-    let au = C.today();
+    let au = C.today(), fermer = null;
     // Le relevé qu'on envoie parle la devise et la langue du client (10.14.1, DEV-12) : ce qu'on
     // regarde ici est ce qui partira, au centime près.
     const releve = () => C.releveClient(data, c.id, company(), { date: au, natif: true });
@@ -11455,7 +11455,8 @@
           : `Total dû au ${C.fmtDate(r.date)}${r.echu > 0.0005 ? ` — dont ${C.money(r.echu, cur)} échu` : ' — rien n\'est encore échu'}`}</td>
           <td class="r"><strong>${C.money(Math.abs(r.total), cur)}</strong></td></tr></tfoot></table>`
         : '<div class="empty mini">Rien d\'ouvert à cette date : le compte de ce client est soldé. Le relevé le dira, et c\'est une bonne nouvelle à envoyer.</div>';
-      $$('#rv-body tr[data-go]', root).forEach(tr => tr.onclick = () => navigate('#/doc/' + tr.dataset.go));
+      // (1.390.118, revue du 30/11, N15-1) La pièce s'ouvre fenêtre fermée : elle s'ouvrait DERRIÈRE le relevé resté par-dessus.
+      $$('#rv-body tr[data-go]', root).forEach(tr => tr.onclick = () => { if (fermer) fermer(); navigate('#/doc/' + tr.dataset.go); });
     };
     modal(`<h2>Relevé de compte — ${h(c.name)}</h2>
       <p class="small muted">Ce que le client devait à la date choisie : les pièces ouvertes ce jour-là, et leur total. Clique une ligne pour ouvrir la pièce.</p>
@@ -11465,8 +11466,11 @@
         <button class="btn" id="rv-mail">Envoyer au client…</button>
         <button class="btn btn-primary" id="rv-pdf">Exporter en PDF</button></div>`,
       (root, close) => {
+        fermer = close;
         dessiner(root);
         $('#rvf', root).onchange = () => { au = formValues($('#rvf', root)).au || C.today(); dessiner(root); };
+        // (1.390.118, N15-1) Entrée dans la date la pose et redessine le relevé ; elle ne lance plus « Exporter en PDF ».
+        $('#rvf', root).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); } });
         const html = () => C.releveHtml(releve(), company(), { stampText: C.estDemo(data) ? 'EXEMPLE' : '' });
         const nom = () => `Releve_${String(c.name).replace(/[^\w\- àâäéèêëïîôöùûüç]/gi, '').trim().replace(/\s+/g, '_')}_${au}.pdf`;
         $('#rv-pdf', root).onclick = async () => {

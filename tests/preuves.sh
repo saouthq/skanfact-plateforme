@@ -34073,6 +34073,15 @@ prouver 'v10 1.390.117 b : la ligne a 100 % de remise se tait' modules/socle/ecr
 prouver 'v10 1.390.117 c : la fenetre d emission ne redit pas la remise' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (gratuites.length) w.push(' $'      if (false) w.push(' \
   "$V10AP3"
+V10AQ1=$'une ligne ouvre sa pièce fenêtre fermée'
+V10AQ2=$'Entrée dans la date ne lance pas l\'export'
+prouver 'v10 1.390.118 a : la piece du releve s ouvre derriere la fenetre' modules/socle/ecrans/entreprise/app-1.js \
+  $'tr.onclick = () => { if (fermer) fermer(); navigate(\'#/doc/\' + tr.dataset.go); });' $'tr.onclick = () => { navigate(\'#/doc/\' + tr.dataset.go); });' \
+  "$V10AQ1"
+prouver 'v10 1.390.118 b : Entree dans la date du releve exporte' modules/socle/ecrans/entreprise/app-1.js \
+  $'        $(\'#rvf\', root).addEventListener(\'keydown\', e => { if (e.key === \'Enter\') { e.preventDefault(); e.stopPropagation(); } });
+' $'' \
+  "$V10AQ2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -9747,3 +9747,8 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   dessous (« remise de 100 % : cette ligne ne rapporte rien »), et la fenêtre d'émission le redit avant le numéro — pour une
   ligne comme pour la remise de toute la pièce, dont la case se marque aussi (sa classe d'erreur n'avait pas de couleur).
   On peut toujours émettre : une ligne offerte existe ; elle ne passe plus inaperçue.
+
+## 1.390.118 — La fenêtre du relevé de compte (revue du 30/11, N15-1)
+
+- **N15-1** : Entrée dans « Situation arrêtée au » lançait « Exporter en PDF » ; elle pose maintenant la date et redessine
+  le relevé. Et une ligne du relevé ouvrait sa facture DERRIÈRE la fenêtre restée par-dessus : la fenêtre se ferme d'abord.
