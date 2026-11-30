@@ -33395,6 +33395,10 @@ prouver 'guide-moi garde son mot dans l en-tete d une piece au telephone' web/pu
 prouver 'apercu et pdf gardent leur dessin a cote de whatsapp au telephone' web/public/plateforme/piece.css \
   '  #view .ed-tete .actions:has(#wa-tel) :is(#ed-grand, #pdf) > svg { display: none; }' '  #view .ed-tete .actions:has(#wa-tel) :is(#ed-grand, #pdf) > svg { display: inline; }' \
   'une pièce au téléphone'
+prouver 'l invitation premiere fois couvre les chiffres d un dossier au telephone' modules/socle/ecrans/cabinet/app-2.js \
+  '    if (window.matchMedia && window.matchMedia('"'"'(max-width: 760px)'"'"').matches) return;
+' '' \
+  'les pages du Cabinet, sur un téléphone'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

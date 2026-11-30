@@ -80,7 +80,8 @@ describe('le Cabinet au téléphone', () => {
     ];
     const faux: string[] = [];
     let vus = 0;
-    let invitationsFermees = 0;
+    const invitationsTelephone: string[] = [];
+    let invitationsOrdinateur = 0;
     for (const largeur of [390, 1440]) {
       const doigt = largeur < 760;
       const contexte = await navigateur.newContext({ viewport: { width: largeur, height: 844 }, deviceScaleFactor: 1, locale: 'fr-FR', isMobile: doigt, hasTouch: doigt });
@@ -97,19 +98,10 @@ describe('le Cabinet au téléphone', () => {
         await page.locator('#view h1').first().waitFor({ timeout: 10_000 });
         // Les pages du Cabinet se dessinent souvent en deux temps (le serveur répond) : on attend que la page tienne.
         await page.waitForTimeout(1200);
-        // Au téléphone, la page entière défile : l'invitation « Première fois ? » se ferme au défilement (1.87.7), au lieu de
-        // rester posée sur l'écran.
-        if (doigt && await page.locator('#guide-appel').count()) {
-          // (1.387.98, issue 6, CAB-16) Au téléphone, l'invitation tient en son titre et ses deux gestes : elle ne couvre plus la liste.
-          const haut = (await page.locator('#guide-appel').boundingBox())?.height ?? 0;
-          if (haut > 130) faux.push(`${nom} : l'invitation fait ${Math.round(haut)} px de haut`);
-          // (1.169.0) La liste des dossiers en cartes est courte : une page trop courte pour défiler s'allonge le temps du geste.
-          await page.evaluate(() => { if (document.documentElement.scrollHeight < innerHeight + 300) (document.querySelector('#view') as HTMLElement).style.paddingBottom = '700px'; });
-          await page.evaluate(() => window.scrollTo(0, 300));
-          await expect.poll(() => page.locator('#guide-appel').count()).toBe(0);
-          await page.evaluate(() => { window.scrollTo(0, 0); (document.querySelector('#view') as HTMLElement).style.paddingBottom = ''; });
-          invitationsFermees++;
-        }
+        // (1.390.65) Au téléphone, l'invitation « Première fois sur cet écran ? » ne se pose plus (elle couvrait les chiffres de la
+        // fiche d'un dossier) : la visite reste dans « Guide-moi », comme dans l'app entreprise (DIR-16).
+        if (doigt && await page.locator('#guide-appel').count()) invitationsTelephone.push(nom);
+        if (!doigt && await page.locator('#guide-appel').count()) invitationsOrdinateur++;
         for (let i = 0; i < 3 && await page.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await page.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
         await page.waitForTimeout(300);
         faux.push(...(await page.evaluate(problemes, [doigt, largeur] as [boolean, number])).map((x) => `${nom} : ${x}`));
@@ -143,7 +135,9 @@ describe('le Cabinet au téléphone', () => {
     }
     expect(faux).toEqual([]);
     expect(vus).toBe(PAGES.length * 2);
-    expect(invitationsFermees).toBeGreaterThan(0);
+    expect(invitationsTelephone).toEqual([]);
+    // À l'ordinateur, elle se propose toujours : la règle est celle du téléphone seul.
+    expect(invitationsOrdinateur).toBeGreaterThan(0);
   }, 400_000);
 
   // « Tes premiers pas » du Cabinet : le corps de la page Dossiers tant qu'elle est vide (le cabinet du test précédent a

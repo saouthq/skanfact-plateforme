@@ -9726,6 +9726,9 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     const cle = CV.cleDePage(location.hash);
     // (1.387.98, issue 6, CAB-16) Pas d'invitation sous une fenêtre ouverte : elle passerait derrière la question, ou la couvrirait.
     if (!S || Visite.enCours() || cle === 'guide' || cle === 'aide' || document.getElementById('ex-charge') || document.querySelector('#modal-root > *')) return;
+    // (1.390.65) Au téléphone, l'invitation couvrait les chiffres de la fiche d'un dossier : comme dans l'app entreprise (DIR-16),
+    // la visite reste à un toucher, dans « Guide-moi », et l'écran ne compte pas comme vu.
+    if (window.matchMedia && window.matchMedia('(max-width: 760px)').matches) return;
     const p = visitePage(cle);
     const et = visitesEtat();
     if (!p || visiteManque(p) || !et.proposer || et.faites[p.id] || (!reprise && (et.vues[cle] || 0) >= VISITE_PROPOSEE_MAX)) return;

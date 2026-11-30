@@ -8917,3 +8917,9 @@ Au téléphone aussi, l'en-tête d'une pièce passait sur deux lignes : « Guide
 (six boutons et 438 points pour une pièce enregistrée, avec WhatsApp). « Guide-moi » et WhatsApp n'y gardent plus que leur
 dessin — leur nom reste lu par un lecteur d'écran et s'affiche au survol —, et à côté de WhatsApp, « Aperçu » et « PDF »
 gardent leur mot sans leur dessin : la rangée tient sur une ligne.
+
+## 1.390.65 — au téléphone, le Cabinet ne pose plus « Première fois sur cet écran ? » sur ses chiffres
+
+Sur la fiche d'un dossier, au téléphone, l'invitation « Première fois sur cet écran ? » se posait par-dessus les chiffres
+du dossier, à chaque écran neuf. L'application de l'entreprise ne la pose plus au téléphone depuis longtemps : la visite
+de chaque écran reste à un toucher, dans « Guide-moi ». Le Cabinet fait de même ; à l'ordinateur, rien ne change.
