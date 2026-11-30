@@ -14,10 +14,6 @@
   // dans le Cabinet). SkanFact est distribué sous Windows : « glisse le PDF affiché dans le Finder »
   // ne voulait rien dire à qui ne l'a jamais vu. Aucun autre endroit n'écrit le nom en clair.
   const EXPLORATEUR = SUR_MAC ? 'le Finder' : 'l\'Explorateur';
-  // Le dossier en ligne qu'on a déjà sur son ordinateur : iCloud Drive sur un Mac, OneDrive sous
-  // Windows. Proposer « iCloud Drive » à un utilisateur Windows, c'est le même défaut que le Finder
-  // (E-14) — la seule phrase de l'assistant qui décide de la sécurité de ses données.
-  const NUAGE = SUR_MAC ? 'iCloud Drive' : 'OneDrive';
   // L'invite de l'Objet ne suppose aucun métier : « Ex : Audit de sécurité du réseau » s'affichait
   // dans le devis d'une menuiserie (10.12.0), et le premier article du catalogue du métier
   // (« Main-d'œuvre ») n'est pas un objet de devis. Une consigne vaut mieux qu'un exemple faux.
@@ -30,14 +26,11 @@
 
   // ---------- pont Electron (avec repli navigateur pour les tests) ----------
   const bridge = Object.assign({
-    _mem: null,
     loadData: async () => { try { return { data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null }; } catch { return { data: null, corruptFile: null }; } },
     saveData: async (d) => { localStorage.setItem('skanfact', JSON.stringify(d)); return true; },
     dataPath: async () => 'localStorage (mode navigateur)',
-    exportData: async () => null,
-    importData: async () => null, unlock: async () => ({ ok: false }), lock: async () => true, securityInfo: async () => ({ encrypted: false }), setPassword: async () => ({ ok: true, encrypted: false }),
-    externalBackupInfo: async () => ({ dir: null }), setExternalBackup: async () => ({ dir: null }), chooseExternalBackup: async () => null,
-    openBackups: async () => {}, createBackup: async () => null, listBackups: async () => [],
+    externalBackupInfo: async () => ({ dir: null }),
+    createBackup: async () => null, listBackups: async () => [],
     peekBackup: async () => ({ ok: false, error: 'indisponible' }), restoreBackup: async () => ({ ok: false, error: 'indisponible' }),
     pickLogo: async () => null,
     exportPdf: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return null; },
@@ -45,27 +38,12 @@
     ticketPdf: async () => null,
     exportPdfMany: async () => null, saveText: async () => null, exportPdfSilent: async () => null, saveTextSilent: async () => null, composeMail: async () => ({ state: 'mailto' }),
     openPath: async () => {}, showInFolder: async () => {}, setDirty: () => {},
-    changelog: async () => '', onMenuAction: () => {}, setTitle: () => {},
+    onMenuAction: () => {}, setTitle: () => {},
     onAlivePing: () => {}, onFreezeNotice: () => {}, supportInfo: async () => ({ version: 'dev', platform: 'browser', log: '', lines: 0 }), openLog: async () => {}, supportErreur: async () => false,
     updateVersion: async () => ({ version: 'dev', packaged: false, platform: 'browser', macSigned: false }),
-    updateCheck: async () => ({ state: 'dev' }), updateDownload: async () => ({ state: 'dev' }), updateInstall: async () => ({ state: 'dev' }), updateSetToken: async () => ({ hasToken: false }),
-    updateSetBeta: async () => ({ beta: false }),
-    updateOpenReleases: async () => {},
     licenceStatus: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false }),
     licenceSet: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false }),
-    licenceMail: async () => ({ subject: 'Demande de licence SkanFact', body: '' }),
-    licenceEmettre: async () => { throw new Error('Pas de clé privée dans un navigateur.'); },
-    editeurStatus: async () => ({ actif: false, offres: {}, durees: [] }),
-    editeurKeygen: async () => ({ actif: false }), editeurImporter: async () => ({ canceled: true }),
-    editeurExporter: async () => ({ canceled: true }), editeurCopierPublique: async () => ({ ok: false }),
-    cleReponseCreer: async () => ({ actif: false, offres: {}, durees: [], reponse: {} }),
-    cleReponseCopier: async () => ({ ok: false }),
-    pontStatus: async () => ({ editeur: false, base: '', configure: false }),
-    pontSetSecret: async () => ({ configure: false }),
-    pontRequete: async () => { throw new Error('Le pont comptable n\'existe que dans l\'application installée.'); },
-    cleServeurCreer: async () => ({ actif: false, offres: {}, durees: [], reponse: {}, serveur: {} }),
-    cleServeurCopier: async () => ({ ok: false }),
-    onUpdateEvent: () => {}
+    licenceMail: async () => ({ subject: 'Demande de licence SkanFact', body: '' })
   }, window.skanfact || {});
 
   // ---------- état ----------
@@ -130,9 +108,6 @@
   // (plateforme) Le point de contact mène à un panneau des Paramètres (brique 74 bis).
   window.__allerParametres = (tab, focus) => allerParametres(tab, focus);
   function allerParametres(tab, focus) {
-    // (plateforme, abonnement) La licence de la v10 est l'abonnement : ses raccourcis (la pastille, la carte de l'essai,
-    // la fenêtre d'un refus) mènent à lui.
-    if (focus === 'p-licence' && bridge.dessinerAbonnement) { allerAbonnement(); return; }
     if (location.hash === '#/parametres' && amenerDansParametres && $('#pf')) { amenerDansParametres(focus || ''); return; }
     settingsTab = tab || 'societe'; settingsFocus = focus || ''; navigate('#/parametres');
   }
@@ -149,30 +124,6 @@
   };
   let aideArticle = '';          // article ouvert dans l'Aide
 
-  // Écran de verrouillage : demande le mot de passe tant que le fichier n'est pas déchiffré.
-  function showLockScreen() {
-    return new Promise(resolve => {
-      const el = document.createElement('div'); el.id = 'lock-screen';
-      el.innerHTML = `<div class="lock-card"><div class="brand-mark">SF</div><h2>SkanFact est verrouillé</h2><p class="muted small">Les données sont chiffrées sur ce disque. Entre ton mot de passe pour continuer.</p>
-        <form id="lock-form"><input type="password" id="lock-pw" placeholder="Mot de passe" autocomplete="current-password"><div class="lock-err" id="lock-err" hidden>Mot de passe incorrect.</div><button class="btn btn-primary" type="submit" id="lock-ok">Déverrouiller</button></form></div>`;
-      document.body.appendChild(el);
-      const input = $('#lock-pw', el); input.focus();
-      const err = $('#lock-err', el);
-      // 10.14.1 — le reproche part quand on retape (le jumeau du Cabinet) : « Mot de passe
-      // incorrect. » restait écrit sous le mot de passe qu'on était en train de corriger. Et un
-      // champ vide ne se dit pas « incorrect » : il n'a rien été essayé.
-      input.addEventListener('input', () => { err.hidden = true; });
-      $('#lock-form', el).onsubmit = async e => {
-        e.preventDefault();
-        if (!input.value) { err.textContent = 'Entre ton mot de passe.'; err.hidden = false; input.focus(); return; }
-        const b = $('#lock-ok', el); b.disabled = true;
-        const r = await bridge.unlock(input.value);
-        if (r && r.ok) { el.remove(); resolve(r.data); }
-        else { b.disabled = false; err.textContent = 'Mot de passe incorrect.'; err.hidden = false; input.value = ''; input.focus(); }
-      };
-    });
-  }
-
   // Le message est prêt, mais sans adresse il faudra la taper à la main à chaque envoi. Un bandeau
   // qui nomme « Paramètres » sans y mener laisse chercher dans sept onglets.
   // Après un envoi au comptable : ce qui s'est passé (`messageOuvert` — le fichier à glisser est
@@ -184,70 +135,6 @@
     if (c === 'a') allerParametres('envois', 'p-comptable');
   }
 
-  async function lockNow() {
-    // Un refus dit trois choses : ce qui est refusé, pourquoi, et le bouton qui débloque. Celui-ci
-    // était un bandeau de 2,6 s qui nommait en plus un onglet inexistant (« Sécurité »).
-    if (!security.encrypted) {
-      const c = await choiceDialog('Rien à verrouiller pour l\'instant',
-        'Le verrouillage demande un mot de passe à l\'ouverture de l\'application. Tu n\'en as pas encore : le fichier de données est en clair sur ce disque.',
-        'Activer un mot de passe…', null, 'Plus tard');
-      if (c === 'a') allerParametres('donnees', 'p-motdepasse');
-      return;
-    }
-    await save(true);
-    bridge.lock();
-  }
-
-  // `opts.copie` (10.14.0) : la même porte, ouverte au moment où la copie externe vient d'être posée.
-  // Cette copie part sur une clé USB, un disque, un dossier iCloud ou OneDrive — EN CLAIR : qui ouvre
-  // ce dossier lit toute la comptabilité. C'est le seul moment où la question du mot de passe se
-  // comprend sans explication ; plus tard, elle redevient abstraite, et on la saute.
-  function passwordDialog(mode, opts) { // 'set' | 'change' | 'remove'
-    const copie = mode === 'set' && opts && opts.copie ? String(opts.copie) : '';
-    const title = copie ? 'Protéger aussi cette copie ?' : mode === 'set' ? 'Activer le mot de passe' : mode === 'change' ? 'Changer le mot de passe' : 'Retirer le mot de passe';
-    modal(`<h2>${title}</h2>
-      ${copie ? `<p id="pw-copie">Ta copie est en place dans <code>${h(copie)}</code>. Elle est <b>en clair</b> : qui ouvre ce dossier — une clé USB oubliée, un compte partagé — lit toute ta comptabilité. Un mot de passe chiffre tes données, leurs sauvegardes <b>et</b> cette copie.</p>` : ''}
-      ${mode === 'set' ? '<p class="small muted">Le fichier de données et ses sauvegardes seront chiffrés (AES-256). Sans ce mot de passe, personne ne peut les lire — toi non plus : garde-le en lieu sûr, il n\'y a pas de récupération possible.</p>' : ''}
-      ${/* Un geste qui baisse la protection le dit AVANT (règle 9.4.2) : la fenêtre ne portait qu'un
-           champ et un bouton rouge, sans dire ce qui change sur le disque. */''}
-      ${mode === 'remove' ? '<p class="small muted">Le fichier de données et ses sauvegardes seront réécrits en clair sur ce disque : quiconque ouvre cet ordinateur pourra les lire. Tu pourras remettre un mot de passe quand tu veux.</p>' : ''}
-      <form id="pwf" class="grid-2">
-        ${/* L'ancien sur SA rangée : dans la grille à deux colonnes, « Confirmation » tombait sous
-             « Mot de passe actuel », loin du nouveau qu'elle confirme. */''}
-        ${mode !== 'set' ? '<label class="field span-2">' + lbl('Mot de passe actuel', 'sec.pwCurrent') + '<input type="password" name="current" value="" autocomplete="current-password"></label>' : ''}
-        ${mode !== 'remove' ? field(lbl('Nouveau mot de passe', 'sec.pwNew'), 'password', '', 'password', 'autocomplete="new-password"') + field(lbl('Confirmation', 'sec.pwConfirm'), 'confirm', '', 'password', 'autocomplete="new-password"') : ''}
-      </form>
-      ${/* « Pas maintenant » plutôt qu'« Annuler » : la copie, elle, est faite — il n'y a rien à
-           annuler, seulement une protection à remettre à plus tard (le panneau du dessous l'attend). */''}
-      <div class="modal-actions"><button class="btn" data-close>${copie ? 'Pas maintenant' : 'Annuler'}</button><button class="btn ${mode === 'remove' ? 'btn-danger' : 'btn-primary'}" id="ok">${mode === 'remove' ? 'Retirer' : copie ? 'Protéger par ce mot de passe' : 'Enregistrer'}</button></div>`,
-      (root, close) => {
-      enchainerConfirmation($('[name=password]', root), $('[name=confirm]', root));
-      $('#ok', root).onclick = async () => {
-        const v = formValues($('#pwf', root));
-        if (mode !== 'remove') {
-          // Les mêmes mots que le Cabinet (`verdictMotDePasse`, jumeau comparé) : une confirmation
-          // vide se NOMME, et c'est elle qu'on refait — jamais le mot de passe qu'on vient de choisir.
-          const vm = C.verdictMotDePasse(v.password, v.confirm, 6);
-          if (!vm.ok) return refus($(vm.champ === 'confirmation' ? '[name=confirm]' : '[name=password]', root), vm.message);
-        }
-        const b = $('#ok', root); b.disabled = true; b.textContent = 'Chiffrement…';
-        // Ce geste finit par `render()` : sans ça, activer un mot de passe depuis les Paramètres
-        // jetait tout ce qui venait d'être tapé sur la page, sans un mot. Et il faut enregistrer
-        // AVANT, parce que c'est `data` tel qu'il est ici qui part se faire chiffrer.
-        enregistrerEnCours();
-        const r = await bridge.setPassword({ data, password: mode === 'remove' ? '' : v.password, current: v.current || '' });
-        if (!r || !r.ok) {
-          b.disabled = false; b.textContent = mode === 'remove' ? 'Retirer' : 'Enregistrer';
-          const message = (r && r.error) || 'Le mot de passe n\'a pas pu être appliqué. Rien n\'a été changé.';
-          // L'ancien mot de passe faux est une faute de SAISIE : on montre la case (règle 7.20.0).
-          return r && r.champ && $(`[name=${r.champ}]`, root) ? refus($(`[name=${r.champ}]`, root), message) : toast(message, true);
-        }
-        security.encrypted = r.encrypted; close(); toast(r.encrypted ? 'Données chiffrées — mot de passe demandé à chaque ouverture' : 'Mot de passe retiré : données en clair');
-        // Le redessin ramenait en haut de l'onglet, sur les Dossiers : on revient au panneau où l'on
-        // vient d'agir, qui dit maintenant « Changer » et « Retirer ».
-        settingsFocus = 'p-motdepasse'; render();
-      }; });
-  }
 
   // Enregistrement. Si un autre poste a écrit dans le dossier partagé entre-temps, le stockage
   // REFUSE d'écraser et nous rend sa version : on fusionne pièce par pièce, on réécrit, et on dit
@@ -500,7 +387,7 @@
         <li>Ce sont des écrans de comptable : grand livre, balance, états financiers. Ton cabinet, lui, les a toujours.</li>
       </ul>
       <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="go-opt">Voir l'abonnement</button></div>`,
-      (root, close) => { $('#go-opt', root).onclick = () => { close(); allerParametres('app', 'p-licence'); }; });
+      (root, close) => { $('#go-opt', root).onclick = () => { close(); allerAbonnement(); }; });
     return true;
   }
 
@@ -519,7 +406,7 @@
           ${regle ? '' : '<li>C\'est le propriétaire de l\'entreprise, ou un administrateur, qui règle l\'abonnement : préviens-le.</li>'}
         </ul>
         <div class="modal-actions">${regle ? `<button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="go-lic">${abo ? 'Voir l\'abonnement' : 'Voir ma licence'}</button>` : '<button class="btn btn-primary" data-close>Compris</button>'}</div>`,
-        (root, close) => { const b = $('#go-lic', root); if (b) b.onclick = () => { close(); allerParametres('app', 'p-licence'); }; });
+        (root, close) => { const b = $('#go-lic', root); if (b) b.onclick = () => { close(); allerAbonnement(); }; });
       return true;
     }
     if (module && enPause(module)) {
@@ -540,7 +427,7 @@
         <li>Seule la création de nouvelles pièces dans ce module attend l'offre Complet.</li>
       </ul>
       <div class="modal-actions"><button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="go-lic">Voir l'abonnement</button></div>`,
-      (root, close) => { $('#go-lic', root).onclick = () => { close(); allerParametres('app', 'p-licence'); }; });
+      (root, close) => { $('#go-lic', root).onclick = () => { close(); allerAbonnement(); }; });
     return true;
   }
   // Le nom d'un module fermé, tel que l'offre le dit. Le module Pilotage s'appelle « Trésorerie,
@@ -599,20 +486,6 @@
     return false;
   }
 
-  // 10.14.0 — un mot de passe se tape puis se confirme, et Entrée DESCEND de l'un à l'autre tant que
-  // la confirmation est vide : valider une fenêtre sur une confirmation vide ne ferait qu'afficher
-  // un refus pour un pas normal (`stopPropagation` : la fenêtre valide sur Entrée). Vu à la souris
-  // sur le premier écran du Cabinet, où Tab passait par « Afficher » et la confirmation partait dans
-  // le vide ; on AJOUTE un chemin, on n'en coupe pas un (règle 9.3.0).
-  // Le jumeau vit dans src/cabinet/renderer/app.js, corps comparé par un test.
-  function enchainerConfirmation(champ, confirmation) {
-    if (!champ || !confirmation) return;
-    champ.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || confirmation.value) return;
-      e.preventDefault(); e.stopPropagation();
-      confirmation.focus();
-    });
-  }
 
   // Le nom du poste, tel que le stockage l'estampille à chaque écriture (3.2.0). Il sert à dire QUI
   // a clôturé ou rouvert une période : sur un dossier partagé, c'est la première question posée.
@@ -3033,8 +2906,7 @@
       <div class="trait"></div>
       ${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe" title="Les chiffres de tes sociétés, côte à côte">${ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}<span class="lib">Le groupe<small>Tes sociétés, côte à côte</small></span></button>` : ''}
       <button type="button" id="dm-new" title="Créer une autre entreprise, séparée de celle-ci">${ic('<path d="M12 5v14M5 12h14"/>')}<span class="lib">Ajouter une entreprise</span></button>
-      ${responsable ? `<button type="button" id="dm-reglages">${ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')}<span class="lib">Réglages de cette entreprise</span></button>` : ''}
-      ${(bridge.panneauxAbsents || []).includes('p-dossiers') ? '' : '<button type="button" id="dm-manage" title="Renommer, retirer de la liste, voir où vivent les fichiers"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span><span class="lib">Gérer les dossiers…</span></button>'}`;
+      ${responsable ? `<button type="button" id="dm-reglages">${ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')}<span class="lib">Réglages de cette entreprise</span></button>` : ''}`;
     m.hidden = false;
     bouton.setAttribute('aria-expanded', 'true');
     $$('[data-dos]', m).forEach(b => b.onclick = async () => {
@@ -3061,7 +2933,6 @@
       rejoindreDossier({ autre: partageable
         ? 'Si c\'est toi qui as le dossier et que tu veux le partager, c\'est l\'entrée juste au-dessus dans ce menu\u00a0: «\u00a0Partager cette entreprise\u00a0».' : '' });
     };
-    if ($('#dm-manage', m)) $('#dm-manage', m).onclick = () => { fermerDossiers(); allerParametres('donnees', 'p-dossiers'); };
   }
 
   // UNE porte pour créer une entreprise. Le menu du haut et les Paramètres en portaient chacun une
@@ -3429,7 +3300,7 @@
     const act = (C.ACTIVITIES || []).find(a => a.id === (company().activity || '').trim());
     const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
     return { metier: act ? act.label : '', role: roleBarre(), responsable: !d || !!d.responsable, lectureSeule: aboBloque(true),
-      cabinet: messagerieVue || null, version: (upd.app && upd.app.version) || '' };
+      cabinet: messagerieVue || null, version: versionApp };
   };
   window.__allerAbonnement = () => allerAbonnement();
   // (27/10/2026, maquette « Mon comptable ») Inviter son comptable, c'est la page « Mon comptable » dessinée pour cela, quand
@@ -3684,7 +3555,7 @@
     // (1.259.0) L'en-tête n'est pas toujours un enfant direct de la vue (la paie l'enveloppe dans .pm) : le bandeau se pose
     // à côté de lui, chez son parent (insertBefore sur la vue levait une erreur et le bandeau ne venait jamais).
     if (head && head.parentNode) head.parentNode.insertBefore(el, head.nextSibling); else view.appendChild(el);
-    $('#offre-voir').onclick = () => allerParametres('app', 'p-licence');
+    $('#offre-voir').onclick = () => allerAbonnement();
   }
 
   // (1.388.70) Une partie en pause (fermée depuis la console, avec des données chez toi) : le dire en haut de la page.
@@ -4217,6 +4088,8 @@
   // L'état de la copie externe vit sur le poste, pas dans les données : on le lit une fois et on le
   // garde, pour que `firstSteps` reste une fonction pure qu'on peut tester sans Electron.
   let copieExterne = null;
+  // Le numéro de la version qui tourne (`updateVersion`, lu au démarrage) : la barre le montre.
+  let versionApp = '';
   // Un dossier PARTAGÉ ne reçoit pas de copie externe : il vit déjà hors de cet ordinateur (10.14.0).
   let dossierPartage = false;
 
@@ -15961,18 +15834,11 @@
     'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail courriel mot de passe changer code telephone authentification double secours activer desactiver appareil verifier', visible: () => !!bridge.dessinerCompte },
     'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie', visible: () => !!bridge.dessinerAppareils },
     'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier', visible: () => !!bridge.dessinerServices },
-    'p-dossiers': { onglet: 'donnees', titre: 'Dossiers — plusieurs entreprises sur cet ordinateur', mots: 'dossier entreprise changer basculer partager deux postes rejoindre poste ordinateur nom appareil machine' },
-    'p-sauvegardes': { onglet: 'donnees', titre: 'Sauvegardes', mots: 'sauvegarde restaurer restauration perdu recuperer export import fichier donnees backup' },
-    'p-externe': { onglet: 'donnees', titre: 'Copie externe', mots: 'copie externe icloud onedrive usb disque reseau miroir abri' },
-    'p-motdepasse': { onglet: 'donnees', titre: 'Mot de passe', mots: 'mot de passe chiffrement verrouiller securite aes protection vol' },
     'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', visible: () => !OCR_EN_PAUSE || !!bridge.lectureSurLeServeur },
     'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
-    'p-danger': { onglet: 'donnees', titre: 'Zone sensible', classe: 'danger-zone', mots: 'effacer supprimer tout remise a zero vider' },
     'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme sombre clair systeme langue anglais francais apparence' },
     'p-modules': { onglet: 'app', titre: 'Ce que l\'application t\'affiche', mots: 'modules menu masquer afficher pages barre laterale assistant demarrage' },
     'p-volontaire': { onglet: 'app', titre: 'Les nouveautés en avant-première', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille', visible: () => !!bridge.dessinerVolontaire },
-    'p-maj': { onglet: 'app', titre: 'Mises à jour', mots: 'mise a jour version nouveautes beta jeton token telecharger installer maj' },
-    'p-licence': { onglet: 'app', titre: 'Licence', mots: 'licence cle activation essai expiration acheter abonnement offre independant entreprise' },
     'p-abonnement': { onglet: 'abonnement', titre: 'Ton abonnement', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
     'p-depannage': { onglet: 'app', titre: 'Aide et dépannage', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque' }
   };

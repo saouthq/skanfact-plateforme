@@ -51,7 +51,7 @@
     <!-- La barre (maquette « Barre v3 », 26/10/2026 ; docs/maquettes-appliquees.md) : l'entreprise et la cloche, « Créer »
          et la recherche, puis « Au quotidien » et « Tout le reste » (dessinés par drawNav et plateforme/barre.js), et le
          pied : la mise à jour, l'abonnement, la personne et ses trois boutons. Les identifiants que le reste du code
-         emploie (brand-btn, brand-company, dos-menu, nav-search, nav, lic-banner, update-pill, app-version,
+         emploie (brand-btn, brand-company, dos-menu, nav-search, nav, lic-banner, app-version,
          foot-comptable, nav-support) sont gardés. -->
     <aside class="sidebar barre" id="barre">
       <div class="tete-barre">
@@ -77,7 +77,6 @@
         <nav id="nav" aria-label="Navigation principale"><noscript><a href="#/dashboard">Accueil</a> · <a href="#/factures">Factures</a> · <a href="#/aide">Aide</a></noscript></nav>
       </div>
       <div class="sidebar-foot pied-bas">
-        <button type="button" class="update-pill" id="update-pill" hidden></button>
         <button type="button" class="maj" id="b-maj" hidden><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></span><span class="lib">Mise à jour prête</span><u>Recharger</u></button>
         <button type="button" class="abo" id="lic-banner" hidden></button>
         <!-- « Mon comptable » et « Tous les modules » : posés ici, drawNav les range dans la liste (cachés jusque-là : au rechargement, « Ajouter un module » apparaissait en bas, 26/10/2026). -->
@@ -116,9 +115,6 @@
   <script src="placement.js"></script>
   <!-- Le sommaire et la recherche des pages de réglages, partagés eux aussi (voir reglages.js). -->
   <script src="reglages.js"></script>
-  <!-- L'écran des mises à jour, le même dans les deux applications (voir majui.js). -->
-  <script src="majui.js"></script>
-  <script src="nouveautes.js"></script>
   <!-- La visite guidée (10.14.0) : le moteur (visite.js) et le contenu (visites.js) se chargent au premier geste qui les
        demande (1.273.0, docs/leger.md, L9 : app-2.js, `chargerVisites`), comme le texte de l'aide (guide-textes.js). -->
   <script src="app.js"></script>

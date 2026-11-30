@@ -7366,16 +7366,6 @@ prouver "le fond proposé qui ne lit pas le compte de caisse" modules/socle/ecra
   "const dansLeTiroir = idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const dansLeTiroir = 0;" \
   "compter le tiroir au clavier tout de suite ; 9 millimes d'écart ne sont pas un manque ; les tickets dans la DA"
 
-# Les nouveautés de la v10 (l'application de bureau) jamais montrées sur la plateforme (vu sur le vrai serveur le
-# 05/10/2026 : « Nouveau dans SkanFact 10.15.0 » chez qui avait retenu « vdev »).
-NV10="un navigateur qui avait retenu « vdev » voit la version du code, et aucune nouveauté de la v10"
-prouver "les nouveautés de l'application de bureau montrées en ligne" modules/socle/ecrans/entreprise/app-2.js \
-  "typeof Nouveautes !== 'undefined' && !bridge.sansNouveautesV10 && Nouveautes.presenter({" "typeof Nouveautes !== 'undefined' && Nouveautes.presenter({" \
-  "$NV10"
-prouver "le point de contact qui laisse passer les nouveautés de la v10" web/public/plateforme/pont.js \
-  "    sansNouveautesV10: true," "    sansNouveautesV10: false," \
-  "$NV10"
-
 # Le premier article créé depuis une caisse vide (vu sur le vrai serveur le 05/10/2026 : « Nouvelle prestation »).
 CPA="« + Nouvel article » ouvre « Nouvel article » ; tapé « 12,500 » HT, il arrive dans la caisse à 14,875 DT"
 prouver "la caisse qui ouvre une « Nouvelle prestation »" modules/socle/ecrans/entreprise/app-2.js \
@@ -7895,9 +7885,6 @@ prouver "le bandeau de l'exemple qui dit « Quitter » quand il n'y a pas encore
   "$EPV5"
 prouver "« Le groupe » proposé avec l'exemple et une seule vraie entreprise" modules/socle/ecrans/entreprise/app-1.js \
   "\${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ?" "\${bridge.groupe && autres.length ?" \
-  "$EPV4"
-prouver "« Gérer les dossiers… » proposé en ligne, vers un panneau absent" modules/socle/ecrans/entreprise/app-1.js \
-  "\${(bridge.panneauxAbsents || []).includes('p-dossiers') ? '' : '<button type=\"button\" id=\"dm-manage\"" "\${false ? '' : '<button type=\"button\" id=\"dm-manage\"" \
   "$EPV4"
 prouver "« Nouvelle entreprise… » qui demande un nom dans une petite fenêtre" modules/socle/ecrans/entreprise/app-1.js \
   "    if (bridge.nouvelleEntreprise) { bridge.nouvelleEntreprise(); return; }
@@ -10136,10 +10123,6 @@ prouver 'la v10 qui ne lit pas l'"'"'abonnement' web/public/plateforme/pont.js \
       return /** @type {any} */ (window).SkanAbonnement.licence(await abonnementPourLaV10());
     },
 ' '' \
-  "$AW1"
-prouver 'la carte de l'"'"'essai qui mène à la licence de la v10' modules/socle/ecrans/entreprise/app-1.js \
-  "    if (focus === 'p-licence' && bridge.dessinerAbonnement) { allerAbonnement(); return; }
-" '' \
   "$AW1"
 prouver 'une nouvelle pièce qui ne dit la lecture seule qu'"'"'à l'"'"'enregistrement' modules/socle/ecrans/entreprise/app-1.js \
   "      \${bandeauAbonnement(isNew, charte, isInv ? 'une facture neuve' : isAv ? 'un avoir neuf' : '')}
@@ -26867,9 +26850,6 @@ prouver 'aide 1.331.0 d : rien trouvé, la question ne part pas au support telle
   "$AIDE1331Q"
 prouver 'aide 1.331.0 e : le curseur ne va pas au bout de la question préremplie' modules/socle/ecrans/entreprise/app-2.js \
   'if (pre && pre.texte && tx) requestAnimationFrame(' 'if (false && pre && pre.texte && tx) requestAnimationFrame(' \
-  "$AIDE1331Q"
-prouver 'aide 1.331.0 f : « Nouveautés » revient en ligne, où il n'\''ouvre que « Historique indisponible »' modules/socle/ecrans/entreprise/app-2.js \
-  'typeof bridge.changelog === '\''function'\'' && !bridge.sansNouveautesV10 ? '\''<div><b>Ce qui a changé' 'typeof bridge.changelog === '\''function'\'' ? '\''<div><b>Ce qui a changé' \
   "$AIDE1331Q"
 prouver 'aide 1.331.0 g : « ← Accueil » redouble le chemin dans l'\''en-tête de l'\''Aide' modules/socle/ecrans/entreprise/app-2.js \
   '${routeOf(retourAide) !== '\''dashboard'\'' ? backButton('\''#/dashboard'\'', '\''aide'\'') : '\'''\''}' '${backButton('\''#/dashboard'\'', '\''aide'\'')}' \

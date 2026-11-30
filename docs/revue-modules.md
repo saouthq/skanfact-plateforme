@@ -9090,3 +9090,23 @@ licence ». Dans le moteur : le suivi des licences émises (`licenceRows`, `lice
 d'historique « Porte la licence n° … » d'une facture. Le reste de l'écran licence (le panneau caché « Licence » de
 l'ancienne clé collée à la main, les sauvegardes locales, le mot de passe du fichier, les mises à jour) suit dans les lots
 suivants.
+
+## 1.390.74 — Nettoyage 3 : le verrouillage, l'import, les nouveautés et les mises à jour de l'ancienne application (30/11/2026)
+
+Suite de la demande de Skander. En ligne, les données vivent sur le serveur : il n'y a ni fichier à déverrouiller, ni
+fichier à importer, ni application à mettre à jour. Le pont ne pose jamais `locked`, `encrypted` ni `corruptFile`, et
+ne donne au clavier que cinq raccourcis (Ctrl+S, Ctrl+P sur une pièce, Ctrl+[, Ctrl+, et Ctrl+?). Tout le reste était
+écrit pour l'application de bureau et ne pouvait plus s'ouvrir.
+
+Retirés côté entreprise : les panneaux des Paramètres que le pont cachait (« Dossiers » de l'ordinateur,
+« Sauvegardes » locales et leur restauration, mot de passe du fichier, « Effacer », mises à jour, licence collée à la
+main), l'écran de verrouillage et « Verrouiller maintenant », l'export et l'import d'un fichier
+JSON complet (et la fenêtre « fichier de données illisible » qui y menait), les raccourcis du menu de bureau (nouvelle
+pièce, export, import, verrouiller, grand aperçu, nouveautés), la fenêtre « Nouveautés » de l'Aide et son rendu du
+CHANGELOG, le panneau et la fenêtre des mises à jour, la pastille de mise à jour du menu, et une trentaine de fonctions
+de remplacement du pont qu'aucun écran n'appelait plus (clés d'éditeur, mises à jour, mot de passe, copie externe…).
+Le module des « nouveautés de la version » (`nouveautes.js`) est supprimé dans les deux applications : ses phrases
+décrivaient l'application de bureau 10.x, la plateforme ne les montrait jamais, et le Cabinet l'appelait encore sans
+garde — il les aurait montrées le jour où la plateforme atteindrait un numéro 10. Les deux tests qui vérifiaient que la
+carte et le bouton « Nouveautés » ne s'affichent pas en ligne restent, et passent toujours ; leurs preuves, qui
+retiraient une garde qui n'existe plus, sont retirées.

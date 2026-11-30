@@ -1068,14 +1068,6 @@
         $('#lock-screen').remove();
         $('#app').hidden = false;
         start(r.created, r.reorganized, aRecuperer, r.exemple);
-        // Les nouveautés de la version, au premier lancement (10.14.1, S-06) — le jumeau de l'app
-        // entreprise, même module : jamais à un cabinet qu'on vient de créer, jamais par-dessus une
-        // fenêtre, l'assistant ou une visite.
-        if (typeof Nouveautes !== 'undefined') Nouveautes.presenter({
-          app: 'cabinet', nomApp: 'SkanFact Cabinet', version: st.version,
-          installationNeuve: !!r.created || (!S.cabinet.name && !(S.dossiers || []).length),
-          peutMontrer: () => !$('#modal-root').children.length && !$('#setup') && !(typeof Visite !== 'undefined' && Visite.enCours())
-        });
       } catch (ex) {
         // L'écran de verrouillage a la place d'un code, et c'est le seul refus qu'on ne peut pas
         // dépanner en regardant l'application : elle n'est pas encore ouverte.

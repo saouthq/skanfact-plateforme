@@ -1640,9 +1640,6 @@
     // ── Les fichiers : ce que le navigateur sait faire ────────────────────────────────────────
     // Enregistrer = télécharger : le fichier arrive dans « Téléchargements », sous son nom.
     saveText: async (/** @type {string} */ nom, /** @type {string} */ contenu) => telecharger(nom, contenu),
-    // « Jamais de données en otage » : tout le dossier se télécharge, comme l'export de la v10.
-    exportData: async (/** @type {unknown} */ data) => telecharger(`skanfact-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2)),
-    importData: pasEncore('Remplacer toutes les données par un fichier'),
     // Une saisie pas encore enregistrée : le navigateur demande avant de fermer l'onglet, comme la
     // fenêtre de la v10 demandait avant de se fermer.
     setDirty: (/** @type {boolean} */ sale) => { window.onbeforeunload = sale ? (e) => { e.preventDefault(); return ''; } : null; },
@@ -1823,8 +1820,6 @@
       const [numero, envoi] = (document.querySelector('meta[name="skanfact-code"]')?.getAttribute('content') || 'dev').split(' · ');
       return { version: numero || 'dev', envoi: envoi || null, packaged: false, platform: 'web', macSigned: false };
     },
-    // Les nouveautés de la v10 décrivent l'application de bureau (10.x) : la plateforme ne les montre pas.
-    sansNouveautesV10: true,
     // Les données vivent sur le serveur, plus sur l'ordinateur : l'étape « Mettre tes données à l'abri »
     // de la v10 (une copie vers iCloud ou une clé) est faite d'elle-même.
     externalBackupInfo: async () => ({ dir: 'Serveur SkanFact', partage: false }),

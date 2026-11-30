@@ -7231,8 +7231,6 @@
         </div>
       </div>
       ${bridge.dessinerVolontaire ? `${panneau('p-volontaire')}<div id="volontaire-panel"></div></div>` : ''}
-      ${panneau('p-maj')}<div id="update-panel"></div></div>
-      ${panneau('p-licence', info('lic.etat'))}<div id="lic-panel"></div></div>
       ${panneau('p-depannage')}
         <p class="small muted mb">Quand quelque chose ne va pas, le journal vaut mieux qu'une description : il dit où
         ${bridge.journalDeLEcran ? 'l\'écran s\'est arrêté ; tu le lis avant, et il ne part avec ta demande que si tu le coches.' : 'l\'application s\'est arrêtée, et il ne contient ni nom de client, ni montant.'} Et quand quelque chose manque,
@@ -7266,53 +7264,6 @@
       ${exportVisible() && bridge.dessinerSauvegardes ? `${panneau('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>` : ''}
       ${bridge.quarantaine && bridge.quarantaine() ? `${panneau('p-quarantaine')}<div id="quarantaine-panel"></div></div>` : ''}
       ${bridge.dessinerServices ? `${panneau('p-services')}<div id="services-panel"></div></div>` : ''}
-      ${panneau('p-dossiers', info('data.dossiers'))}
-        <p class="small muted mb">Chaque dossier est une entreprise : ses clients, ses documents, ses achats, ses sauvegardes. Ils ne se mélangent jamais. Tu passes de l'un à l'autre en un clic, l'application se recharge.</p>
-        <div id="dossiers-list"></div>
-        <div class="inline mt"><button type="button" class="btn" id="dos-add">+ Nouveau dossier sur cet ordinateur</button>
-          <button type="button" class="btn" id="dos-share">↔ Partager ce dossier à deux…</button>
-          <button type="button" class="btn" id="dos-join">↓ Rejoindre un dossier déjà partagé…</button>${info('data.shared')}</div>
-        ${/* 10.12.0 — « le premier bouton… le second » décrivait deux boutons quand la rangée en
-             porte trois : le « premier » était « + Nouveau dossier ». Un bouton se désigne par son nom. */''}
-        <p class="small muted mt"><b>Partager ce dossier à deux</b> pose le dossier ouvert, avec tout ce qu'il contient, dans ${NUAGE}, sur une clé ou un disque réseau. <b>Rejoindre un dossier déjà partagé</b> sert sur le <b>deuxième ordinateur</b>, pour ouvrir ce que le premier vient d'y poser.</p>
-        <!-- « Ce poste » avait son propre panneau pour UN champ, qui ne sert qu'à une chose : dire
-             qui a enregistré en dernier sur un dossier partagé. Il vit donc sous les dossiers, là
-             où cette question se pose, au lieu de faire un titre pour une ligne. -->
-        <h3 class="mt">Le nom de cet ordinateur ${info('data.device')}</h3>
-        <p class="small muted mb">Il dit qui a enregistré en dernier quand vous travaillez à deux sur un dossier partagé. Il part aussi, avec la version installée, dans le signal de présence que l'application envoie à SkanFact toutes les quatre heures : choisissez un nom qui ne vous gêne pas, comme « PC du bureau ».</p>
-        <div class="inline"><input type="text" id="dev-name" value="" style="max-width:280px"><button type="button" class="btn" id="dev-save">Renommer</button></div>
-      </div>
-      ${panneau('p-sauvegardes', info('data.backups'))}
-        <p class="small muted">Fichier de données : <code>${h(path)}</code></p>
-        <p class="small">${pl(data.documents.length, 'document')}, ${pl(data.clients.length, 'client')}, ${pl(data.catalog.length, 'prestation')}.</p>
-        <p class="small muted">Chaque jour, avant la première modification, l'état est copié dans le dossier <code>backups</code> (30 jours conservés) ; une copie est aussi prise avant tout import, avant l'exemple et avant un effacement.</p>
-        <div class="inline mt">
-          <button class="btn" id="backup-now">Sauvegarder maintenant</button>
-          <button class="btn" id="open-backups">Ouvrir le dossier des sauvegardes</button>
-          <button class="btn" id="export-data">Exporter les données…</button>
-          <button class="btn" id="import-data">Importer…</button>
-        </div>
-        <!-- Le moteur sait restaurer depuis la 7.0.0 (backups:peek et backups:restore), et
-             AUCUN écran ne l'appelait : seule la sortie du jeu d'exemple s'en servait. Le seul
-             chemin proposé à quelqu'un qui vient de perdre quelque chose était « Importer et
-             choisis un fichier de ce dossier » — c'est-à-dire naviguer dans un dossier caché, y
-             reconnaître un nom de fichier, et remplacer TOUT sans savoir ce qu'on perd. Le jour où
-             on en a besoin est le pire jour pour apprendre un chemin. -->
-        <div id="backup-list" class="mt"></div>
-      </div>
-      ${panneau('p-externe', info('data.external'))}
-        <p class="small muted">${NUAGE}, clé USB, disque réseau. À chaque enregistrement, le fichier de données et les sauvegardes y sont copiés. Si cet ordinateur meurt, tout est ailleurs. <b>C'est le réglage le plus important de cette page.</b></p>
-        <div id="ext-status" class="small mt"></div>
-        <div class="inline mt"><button class="btn btn-primary" id="ext-choose">Choisir un dossier…</button><button class="btn btn-ghost" id="ext-remove" hidden>Retirer</button></div>
-      </div>
-      ${panneau('p-motdepasse', info('sec.password'))}
-        <p id="sec-status">${security.encrypted ? `🔒 Mot de passe activé : le fichier de données et ses sauvegardes sont chiffrés (AES-256). Verrouiller : menu Fichier ou ${MOD}+L.` : 'Le fichier de données est en clair sur ce disque. Tu peux le protéger par un mot de passe demandé à chaque ouverture.'}</p>
-        ${/* 10.12.0 — « il n'existe aucune récupération » se lisait SOUS le bouton qui l'engage :
-             un avertissement se lit avant le geste (9.4.2). Et le bouton n'est plus vert d'office :
-             la copie externe est l'étape d'avant, c'est elle qui l'allume (drawExternal). */''}
-        <p class="small muted mt">Le mot de passe protège les fichiers sur le disque (ordinateur perdu ou volé). Il n'existe aucune récupération : sans lui, les données sont définitivement illisibles, <b>y compris pour toi</b>.</p>
-        <div class="inline mt">${security.encrypted ? '<button class="btn" id="sec-change">Changer le mot de passe…</button><button class="btn" id="sec-lock">Verrouiller maintenant</button><button class="btn btn-danger" id="sec-remove">Retirer le mot de passe…</button>' : '<button class="btn" id="sec-set">Activer un mot de passe…</button>'}</div>
-      </div>
       <!-- La lecture de photo était rangée sous « Mises à jour », par accident d'histoire : c'est
            là qu'était le seul autre panneau qui parle à internet. Mais ce n'est pas un réglage du
            logiciel — c'est la SEULE fonction qui fait sortir quelque chose de cet ordinateur, et
@@ -7330,13 +7281,6 @@
               ? 'Ton entreprise d\'essai, remplie de cinq ans d\'activité inventée, pour cliquer partout sans rien risquer. Elle vit à part : rien de ce que tu y fais ne touche cette entreprise, et rien n\'est remplacé ici.'
               : 'Remplace tes données par cinq ans d\'activité fictive, pour cliquer partout sans rien casser. Une sauvegarde est prise avant, ta fiche société est conservée, et le bandeau de l\'exemple te rendra tes données d\'un clic.'}</div></div>
           <button class="btn" id="load-demo">${bridge.exemple ? 'Ouvrir l\'exemple' : 'Charger l\'exemple'}</button>
-        </div>
-      </div>
-      ${panneau('p-danger')}
-        <div class="dz-row">
-          <div><b>Tout effacer</b> ${info('data.wipe')}
-            <div class="small muted">Supprime clients, prestations, documents, contrats, modèles et textes. Les paramètres société restent. Une sauvegarde est prise avant.</div></div>
-          <button class="btn btn-danger" id="wipe-data">Tout effacer…</button>
         </div>
       </div>
       </section>
@@ -7384,26 +7328,12 @@
     // qui ouvrait la fiche société en haut laissait chercher la case parmi douze. La même porte sert
     // aux renvois d'un panneau à l'autre (`data-vers-champ`) : `allerParametres` depuis la page
     // elle-même viserait l'adresse courante, et ne redessinerait rien (7.15.0).
-    // Déclarée AVANT `amenerChamp`, qui la lit : une `const` posée plus bas dans la même route est une
-    // zone morte, et la ReferenceError, levée dans une route asynchrone, était avalée par `render` —
-    // les panneaux Mises à jour et Licence restaient vides, sans une ligne dans aucune console.
-    let majLue = null;
     const amenerChamp = spec => {
       const [vise, champ] = String(spec).split(':');
       reg.montrer(vise);
       // Le champ visé reçoit le curseur, et ce qu'il contient déjà est sélectionné : « Saisir la
       // nouvelle » attestation remplace l'ancien numéro à la première frappe (10.15.0, H7).
       if (champ) setTimeout(() => { const el = $(`#pf [name="${champ}"]`); if (el) { el.focus(); if (el.value && typeof el.select === 'function') el.select(); } }, 80);
-      // Les panneaux qui se remplissent APRÈS le dessin (la version et l'état des mises à jour,
-      // l'achat de la licence) poussent ce qui est dessous : la palette amenait « Licence » et le
-      // laissait 900 px sous le bord (10.14.0). On revise une fois qu'ils ont fini — la règle du
-      // Cabinet (`reg.montrer` attend ses panneaux), portée ici.
-      setTimeout(() => Promise.allSettled([majLue, achatDessine]).then(() => {
-        const cible = document.getElementById(vise);
-        if (!cible || location.hash !== '#/parametres') return;
-        const r = cible.getBoundingClientRect(), vue = $('#view').getBoundingClientRect();
-        if (r.top < vue.top || r.top > vue.bottom - 80) reg.montrer(vise);
-      }), 0);
     };
     amenerDansParametres = spec => { if (spec) amenerChamp(spec); };
     $$('#pf [data-vers-champ]').forEach(b => b.onclick = () => amenerChamp(b.dataset.versChamp));
@@ -7593,11 +7523,6 @@
     if (bridge.dessinerSignataire && $('#signataire-panel')) void bridge.dessinerSignataire($('#signataire-panel'));
     if (bridge.dessinerTtn && $('#ttn-panel')) void bridge.dessinerTtn($('#ttn-panel'));
     if (bridge.dessinerImprimante && $('#imprimante-panel')) void bridge.dessinerImprimante($('#imprimante-panel'));
-    drawLicencePanel();
-    drawUpdatePanel();
-    // Les vérifications silencieuses (toutes les quatre heures) n'envoient rien quand il n'y a rien
-    // à annoncer : sans cette relecture, la date affichée serait celle du démarrage, pour toujours.
-    majLue = bridge.updateVersion().then(v => { upd.app = v; drawUpdatePanel(); ouvrirPanneauMaj(); }).catch(() => {});
     drawOcrPanel();
     $('#go-modules').onclick = () => navigate('#/modules');
     $$('#redo-setup, #redo-setup-2').forEach(b => b.onclick = rejouerAssistant);
@@ -7608,192 +7533,6 @@
     $('#set-idee').onclick = ideeForm;
     $('#set-log').onclick = () => bridge.journalDeLEcran ? voirJournal(bridge.journalDeLEcran()) : bridge.openLog();
     $('#set-aide').onclick = () => navigate('#/aide');
-    $('#backup-now').onclick = async () => { const p = await bridge.createBackup(); toast(p ? 'Sauvegarde créée : elle est en tête de la liste ci-dessous.' : 'Rien à sauvegarder pour l\'instant'); drawExternal(); drawBackups(); };
-
-    // La liste des sauvegardes, avec le bouton qui les remet. Chaque nom est traduit : « avant-demo »
-    // ne veut rien dire pour quelqu'un qui n'a pas écrit le code. La quotidienne s'appelle
-    // « skanfact-AAAA-MM-JJ.json » (storage.js) : la règle qui l'attendait en DÉBUT de nom ne l'a
-    // jamais reconnue, et la plus fréquente des sauvegardes se disait « Sauvegarde », sans rien dire.
-    const NOM_SAUVEGARDE = [
-      [/^avant-demo/, 'Juste avant de charger l\'exemple'],
-      [/^avant-restauration/, 'Juste avant une restauration'],
-      [/^avant-effacement/, 'Juste avant « Tout effacer »'],
-      [/^avant-import/, 'Juste avant un import'],
-      [/^avant-beta/, 'Juste avant de recevoir les versions bêta'],
-      [/^manuelle/, 'Sauvegarde que tu as demandée'],
-      [/^skanfact-\d{4}-\d{2}-\d{2}\.json$/, 'Début de journée, avant la première modification']
-    ];
-    const nommer = f => (NOM_SAUVEGARDE.find(([re]) => re.test(f)) || [null, 'Sauvegarde'])[1];
-    async function drawBackups() {
-      if (!$('#backup-list')) return;
-      let liste = [];
-      try { liste = (await bridge.listBackups()) || []; } catch (_) {}
-      // Redemandé APRÈS l'attente : changer de page pendant la question laisse une poignée détachée.
-      const el = $('#backup-list'); if (!el) return;
-      if (!liste.length) {
-        el.innerHTML = '<p class="small muted">Aucune sauvegarde pour l\'instant. La première sera prise demain matin, ou tout de suite avec le bouton ci-dessus.</p>';
-        return;
-      }
-      const vues = liste.slice(0, 12);
-      el.innerHTML = `<p class="small muted mb"><b>Revenir en arrière.</b> Restaurer remet l'application dans l'état de la sauvegarde choisie.
-        L'état actuel est mis de côté juste avant, donc ce geste se défait.</p>
-        <table class="list compact"><thead><tr><th>Quand</th><th>Ce que c'était</th><th></th></tr></thead><tbody>
-        ${vues.map(b => `<tr><td class="nw">${h(new Date(b.mtime).toLocaleString('fr-FR'))}</td>
-          <td>${h(nommer(b.name))}<div class="small muted">${h(b.name)}</div></td>
-          <td class="r"><button type="button" class="btn btn-sm" data-restore="${h(b.name)}">Restaurer…</button></td></tr>`).join('')}
-        </tbody></table>
-        ${liste.length > vues.length ? `<p class="small muted mt">${pl(liste.length - vues.length, 'sauvegarde')} plus ancienne${sPl(liste.length - vues.length)} dans le dossier.</p>` : ''}`;
-      $$('[data-restore]', el).forEach(b => b.onclick = () => restaurer(b.dataset.restore));
-    }
-    // On REGARDE d'abord, et on dit ce qu'on va perdre. Sans ça, une restauration est un pari.
-    async function restaurer(nom) {
-      const vu = await bridge.peekBackup(nom);
-      if (!vu || !vu.ok) return toast('Sauvegarde illisible : ' + ((vu && vu.error) || 'erreur inconnue'), true);
-      const ici = { documents: data.documents.length, clients: data.clients.length, catalog: data.catalog.length };
-      const dit = c => `${pl(c.documents, 'document')}, ${pl(c.clients, 'client')}, ${pl(c.catalog, 'prestation')}`;
-      const ok = await confirmDialog(
-        `Revenir à la sauvegarde du ${new Date(vu.mtime).toLocaleString('fr-FR')} ?\n${nommer(nom)}.\n\n`
-        + `Elle contient : ${dit(vu.compte)}${vu.societe ? ' — ' + vu.societe : ''}${vu.demo ? '\n⚠ C\'est le jeu d\'exemple, pas de vraies données.' : ''}\n`
-        + `Aujourd'hui tu as : ${dit(ici)}\n\n`
-        + 'Ton état actuel est sauvegardé juste avant, sous « avant-restauration » : ce geste se défait.',
-        'Restaurer', false)
-        || false;
-      if (!ok) return;
-      if (!await closedWipeOk('Une restauration remplace tout.')) return;
-      const r = await bridge.restoreBackup(nom);
-      if (!r || !r.ok) return toast('Restauration impossible : ' + ((r && r.error) || 'erreur inconnue'), true);
-      data = C.migrateData(r.data);
-      try { window.__data = data; } catch (_) {}
-      applyTheme();
-      $('#brand-company').textContent = data.company.name || 'Ton entreprise';
-      drawNav();
-      toast('Restauré : ' + dit(vu.compte));
-      navigate('#/dashboard');
-    }
-    drawBackups();
-    const drawExternal = async () => {
-      const i = await bridge.externalBackupInfo();
-      // « Tes premiers pas » lit cet état ; sans cette ligne, choisir enfin un dossier de copie
-      // laissait l'étape « Mettre tes données à l'abri » décochée jusqu'au prochain démarrage.
-      // Une copie qui ÉCHOUE ne coche pas l'étape : un dossier iCloud pas encore synchronisé ou une
-      // clé en lecture seule ne protègent rien. La règle vivait dans l'écran de sauvegarde de
-      // l'assistant ; depuis que la copie est une étape des premiers pas (10.14.0), elle vit ici.
-      const copieOk = !!(i && i.dir && !i.lastError);
-      copieExterne = copieOk;
-      dossierPartage = !!(i && i.partage);
-      const el = $('#ext-status'); if (!el) return;
-      el.innerHTML = i.dir ? `Dossier : <code>${h(i.dir)}</code>, sous-dossier <b>${h(i.sub || 'SkanFact')}</b> pour cette entreprise<br>${i.lastError ? `<span style="color:var(--danger)">Dernière copie impossible : ${h(i.lastError)}</span>` : (i.lastCopy ? `Dernière copie : ${h(new Date(i.lastCopy).toLocaleString('fr-FR'))}` : 'Copie à la prochaine sauvegarde.')}` : '<span class="muted">Aucun dossier de copie externe.</span>';
-      $('#ext-remove').hidden = !i.dir;
-      // Un seul vert sur l'onglet, et c'est l'étape suivante (U-11) : tant qu'aucune copie n'existe,
-      // c'est elle ; une fois posée, « Choisir » devient « Changer » et le vert passe au mot de passe.
-      const etapeMotDePasse = ok => {
-        $('#ext-choose').classList.toggle('btn-primary', !ok);
-        if ($('#sec-set')) $('#sec-set').classList.toggle('btn-primary', ok);
-      };
-      $('#ext-choose').textContent = i.dir ? 'Changer de dossier…' : 'Choisir un dossier…';
-      // Tant que la copie échoue, l'étape suivante reste de la réparer : le vert ne passe pas au mot
-      // de passe au-dessus d'une ligne rouge « Dernière copie impossible ».
-      etapeMotDePasse(copieOk);
-      // Un dossier PARTAGÉ ne reçoit pas de copie externe : il vit déjà hors de cet ordinateur, et
-      // la recopier reviendrait à dupliquer ce que les deux postes s'échangent. C'est le
-      // comportement depuis la 3.2.0, mais il n'était écrit nulle part — on le disait d'autant
-      // moins qu'on ne pouvait pas partager un dossier existant. Le silence est le vrai danger d'un
-      // dossier partagé (règle 3.2.0) : il vaut pour l'application autant que pour les données.
-      const liste = await bridge.listDossiers();
-      // La page a pu changer pendant l'attente (règle 7.6.0) : on n'écrit que dans un panneau encore
-      // affiché — sinon `$('#ext-remove')` vaut null et l'exception échappe.
-      if (!el.isConnected) return;
-      const ouvert = (liste.dossiers || []).find(d => d.id === liste.current);
-      if (ouvert && ouvert.shared) {
-        el.innerHTML = `<span class="muted">Ce dossier est <b>partagé</b> : il vit déjà hors de cet ordinateur (<code>${h(ouvert.dir)}</code>), et c'est cette copie-là que les deux postes ouvrent. La copie externe ne s'applique qu'aux dossiers rangés sur cet ordinateur.</span>`;
-        $('#ext-remove').hidden = true;
-        // Proposer de choisir un dossier qui ne servirait pas serait un bouton qui ne fait rien.
-        $('#ext-choose').hidden = true;
-        etapeMotDePasse(true);
-      }
-    };
-    drawExternal();
-
-    // --- dossiers (plusieurs entreprises, et le dossier partagé à deux)
-    async function drawDossiers() {
-      const el = $('#dossiers-list'); if (!el) return;
-      const r = await bridge.listDossiers();
-      // Même règle (7.6.0), trouvée par e2e:aide qui quitte les Paramètres avant la réponse :
-      // `#dev-name` n'existait plus, et « Cannot set properties of null » échappait à tout le monde.
-      if (!el.isConnected) return;
-      const nomPoste = $('#dev-name'); if (nomPoste) nomPoste.value = r.device.name || '';
-      // Une ligne garde au plus UN bouton visible (7.29.0) : « Ouvrir ». Renommer et retirer passent
-      // par le menu d'actions, où chacun dit ce qu'il fait — trois boutons côte à côte se lisaient
-      // comme trois gestes de même poids, et « Retirer » était à un pixel de « Renommer ».
-      el.innerHTML = `<table class="list compact"><thead><tr><th>Dossier</th><th>Emplacement</th><th class="row-actions-h"></th></tr></thead><tbody>
-        ${r.dossiers.map(d => `<tr class="${d.id === r.current ? 'row-ok' : ''}">
-          <td><strong>${h(d.name)}</strong>${d.id === r.current ? ' <span class="badge b-paid">ouvert</span>' : ''}${d.shared ? ' <span class="badge b-due">partagé</span>' : ''}</td>
-          <td class="small muted">${h(d.dir)}</td>
-          ${rowMenuCell(d.id, d.id === r.current ? '' : `<button type="button" class="btn btn-sm" data-open="${h(d.id)}">Ouvrir</button>`)}</tr>`).join('')}
-      </tbody></table>
-      ${(r.retires || []).length ? `<div class="small mt" id="dos-retires"><b>Retirés de la liste</b> <span class="muted">— leurs fichiers sont restés sur le disque</span>
-        ${r.retires.map(d => `<div class="inline mt-s"><span>${h(d.name)}</span> <span class="muted">${h(d.dir)}</span> <button type="button" class="btn btn-sm" data-remettre="${h(d.id)}">Remettre dans la liste</button></div>`).join('')}</div>` : ''}`;
-      $$('[data-open]', el).forEach(b => b.onclick = async () => {
-        if (setDirty && !await confirmDialog('Des paramètres ne sont pas enregistrés. Changer de dossier maintenant ?', 'Changer quand même', undefined, { titre: 'Des paramètres ne sont pas enregistrés' })) return;
-        await bridge.switchDossier(b.dataset.open);
-      });
-      bindRowMenus(el, id => {
-        const d = r.dossiers.find(x => x.id === id); if (!d) return [];
-        return [
-          { icon: 'modifier', label: 'Renommer ce dossier', hint: 'Le nom affiché dans le menu du haut', run: () =>
-            promptDialog('Renommer le dossier', 'Nom du dossier', d.name, async v => { await bridge.renameDossier({ id: d.id, name: v }); drawDossiers(); }, 'text', { info: 'data.dossiers' }) },
-          ...(r.dossiers.length > 1 && d.id !== r.current ? [{ sep: true },
-            { icon: 'supprimer', label: 'Retirer de la liste', hint: 'Ses fichiers restent sur le disque', danger: true, run: async () => {
-              if (!await confirmDialog(`Retirer « ${d.name} » de la liste ? Ses fichiers ne sont PAS supprimés : ils restent dans ${d.dir}.\n\nIl apparaîtra sous « Retirés de la liste », dans ce panneau, avec un bouton pour l'y remettre.`, 'Retirer de la liste')) return;
-              await bridge.forgetDossier(d.id);
-            } }] : [])
-        ];
-      });
-      $$('[data-remettre]', el).forEach(b => b.onclick = async () => {
-        const res = await bridge.restoreDossier(b.dataset.remettre);
-        if (res && res.ok) { toast(`« ${res.dossier.name} » est de retour dans la liste`); drawDossiers(); }
-        else toast((res && res.error) || 'Ce dossier n\'a pas pu être remis dans la liste.', true);
-      });
-    }
-    drawDossiers();
-    $('#dos-add').onclick = nouvelleEntreprise;
-    $('#dos-share').onclick = partagerDossier;
-    $('#dos-join').onclick = rejoindreDossier;
-    $('#dev-save').onclick = async () => {
-      const r = await bridge.renameDevice($('#dev-name').value);
-      if (r && r.ok) toast('Ce poste s\'appelle maintenant « ' + r.name + ' »');
-    };
-
-    // 10.14.0 — le mot de passe se propose AVEC la copie : elle part sur une clé USB ou un dossier
-    // synchronisé, en clair, et c'est le seul moment où la question se comprend sans explication.
-    // `aria-busy` tient le bouton « occupé » jusqu'à ce que la question soit posée : la visite guidée
-    // (« Mettre mes données à l'abri ») attend ce moment pour passer à l'étape qui en parle — sans
-    // lui, elle pouvait annoncer « C'est tout » une fraction de seconde avant que la fenêtre s'ouvre.
-    $('#ext-choose').onclick = async () => {
-      const b = $('#ext-choose');
-      const i = await bridge.chooseExternalBackup();
-      if (!i) return;
-      if (i.lastError) { toast('Dossier choisi, mais copie impossible : ' + i.lastError, true); drawExternal(); return; }
-      b.setAttribute('aria-busy', 'true');
-      try {
-        await drawExternal();
-        if (security.encrypted) toast('Copie externe activée');
-        else passwordDialog('set', { copie: i.dir });
-      } finally { b.removeAttribute('aria-busy'); }
-    };
-    // Le panneau lui-même écrit « C'est le réglage le plus important de cette page » — et le bouton
-    // qui l'éteint s'exécutait sans une question, à côté de celui qui l'allume.
-    $('#ext-remove').onclick = async () => {
-      if (!await confirmDialog('Arrêter la copie externe ?\n\nLes fichiers déjà copiés restent où ils sont, mais plus rien n\'y sera copié : si cet ordinateur tombe en panne, tout ce que tu enregistreras à partir de maintenant sera perdu.', 'Arrêter la copie', true)) return;
-      await bridge.setExternalBackup(null); toast('Copie externe désactivée'); drawExternal();
-    };
-    if ($('#sec-set')) $('#sec-set').onclick = () => passwordDialog('set');
-    if ($('#sec-change')) $('#sec-change').onclick = () => passwordDialog('change');
-    if ($('#sec-remove')) $('#sec-remove').onclick = () => passwordDialog('remove');
-    if ($('#sec-lock')) $('#sec-lock').onclick = lockNow;
-    $('#open-backups').onclick = () => bridge.openBackups();
-    $('#export-data').onclick = exportAll;
-    $('#import-data').onclick = importAll;
     // Choisir une image redessine toute la page : sans ce `applySettings()` préalable, tout ce qui était
     // saisi et pas encore enregistré dans le formulaire disparaissait en silence (défaut de l'audit).
     // UNE porte pour le logo, le cachet et les couleurs : la fenêtre qui les montre sur la prochaine
@@ -7803,63 +7542,6 @@
     // le redessin qui suit l'effacerait (5.2.1).
     $('#marque-apercu').onclick = () => { if (applySettings() === false) return; imageDeMarque(() => render()); };
     $('#load-demo').onclick = loadDemo;
-    // Effacement définitif : on demande d'écrire le mot, pas juste de cliquer
-    $('#wipe-data').onclick = () => {
-      // Le décompte est calculé, pas écrit à la main : jusqu'à la 7.0.0 la fenêtre annonçait trois
-      // chiffres et l'action en vidait sept listes sur trente — elle en vide maintenant trente, et
-      // il serait malhonnête de continuer à n'en annoncer que trois.
-      // On n'énumère que ce qui a un nom en français : les listes techniques (pièces supprimées,
-      // archive de fusion, journal des clôtures) partent aussi, mais les annoncer n'apprendrait rien.
-      const compte = Object.keys(C.LIST_LABELS)
-        .filter(k => Array.isArray(data[k]) && data[k].length)
-        .map(k => C.compteListe(k, data[k].length));
-      const empruntee = !!(data.company && data.company.demo);
-      // Rien à effacer : on le dit au lieu de faire taper EFFACER pour vider le néant (vérifier que
-      // l'univers n'est pas vide, 7.0.0). La fiche société d'un exemple, elle, reste à rendre.
-      if (!compte.length && !empruntee) {
-        modal(`<h2>Rien à effacer</h2><p>Ce dossier ne contient encore aucune donnée : ni client, ni document, ni prestation. Tes paramètres société, eux, ne partent jamais avec « Tout effacer ».</p>
-          <div class="modal-actions"><button class="btn btn-primary" data-close>Compris</button></div>`, null, null, { garde: false });
-        return;
-      }
-      const emises = data.documents.filter(d => (d.type === 'facture' || d.type === 'avoir') && C.isIssued(d)).length;
-      // Revenir en arrière se fait par la liste des sauvegardes, juste au-dessus : la fenêtre
-      // envoyait vers « Importer », c'est-à-dire chercher un fichier dans un dossier caché — le chemin
-      // que la 7.3.0 a remplacé parce que le jour d'une restauration est le pire jour pour l'apprendre.
-      modal(`<h2>Tout effacer</h2>
-        <p>Cette action supprime <b>tout ce que contient ce dossier</b> : ${h(compte.join(', '))}.${emises ? ` ${emises > 1 ? `Les ${emises} factures et avoirs émis partent aussi` : 'La pièce émise part aussi'}.` : ''}</p>
-        <p class="small muted">Une sauvegarde est prise juste avant : pour revenir en arrière, le panneau <em>Sauvegardes</em> de cet onglet la montrera en tête de liste, avec son bouton <em>Restaurer…</em>. ${empruntee
-          ? '<b>La fiche société part également</b>, parce qu\'elle vient du jeu d\'exemple : garder un matricule et un RIB inventés ferait partir ta première vraie facture dans le vide.'
-          : 'Tes paramètres société sont conservés.'}</p>
-        <form id="wf"><label class="field"><span>Pour confirmer, écris <b>EFFACER</b> ci-dessous</span><input type="text" name="w" autocomplete="off" spellcheck="false" placeholder="EFFACER"></label></form>
-        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-danger" id="ok" disabled>Tout effacer</button></div>`,
-        (root, close) => {
-          const inp = $('input[name=w]', root), ok = $('#ok', root);
-          inp.oninput = () => { ok.disabled = inp.value.trim().toUpperCase() !== 'EFFACER'; };
-          ok.onclick = async () => {
-            close();
-            if (!await closedWipeOk('Tout effacer.')) return;
-            clearGuard();                       // les données partent : plus rien à protéger
-            await bridge.createBackup('avant-effacement');
-            // La liste des choses à vider se déduit des données (core.wipeData) : écrite à la main,
-            // elle avait raté treize modules sur vingt — après le jeu d'exemple il restait de faux
-            // fournisseurs, de faux salariés et de faux comptes bancaires.
-            // La fiche société est conservée SAUF si elle vient de l'exemple : garder un faux
-            // matricule et un faux RIB, c'est envoyer la première vraie facture dans le vide.
-            const identiteEmpruntee = !!(data.company && data.company.demo);
-            C.wipeData(data, { garderSociete: !identiteEmpruntee });
-            save(true);
-            toast(identiteEmpruntee
-              ? 'Données effacées — la fiche société de l\'exemple aussi : remplis la tienne dans Paramètres'
-              : 'Données effacées');
-            if (identiteEmpruntee) allerParametres('societe', 'p-identite'); else render();
-            $('#brand-company').textContent = data.company.name;
-          };
-        },
-        // Un mot de CONFIRMATION n'est pas un travail à protéger (10.12.0) : renoncer à tout effacer
-        // ne demande pas « Abandonner cette saisie ? ». Le jumeau du Cabinet (`confirmTyped`) n'a pas
-        // de formulaire, donc pas de garde-fou d'office : les deux répondent pareil.
-        null, { garde: false });
-    };
   };
 
   // ---------- Aide ----------
@@ -8063,14 +7745,11 @@
       }).join('')}</div>
     </section>`;
 
-  // (1.331.0) Le bas de l'accueil : ce qui n'est pas une question (une idée, ce qui a changé), sorti de l'en-tête. « Ce qui
-  // a changé » ne se montre que si l'historique existe : en ligne (`sansNouveautesV10`), le bouton ouvrait « Historique
-  // indisponible ».
+  // (1.331.0) Le bas de l'accueil : ce qui n'est pas une question (une idée), sorti de l'en-tête.
   const aideAccueil = () => `<div class="help-rail">${G.THEMES.map(aideChip).join('')}</div>
     <div class="help-secs">${G.THEMES.map(aideSection).join('')}</div>
     <div class="help-bas">
       <div><b>Une idée pour SkanFact ?</b><span>Dis ce qui te manque, et comment tu fais aujourd'hui : l'équipe te répond ici.</span><button class="btn btn-sm" id="aide-idee">Proposer une amélioration</button></div>
-      ${typeof bridge.changelog === 'function' && !bridge.sansNouveautesV10 ? '<div><b>Ce qui a changé</b><span>Les nouveautés de la version que tu utilises, en clair.</span><button class="btn btn-sm" id="aide-changelog">Nouveautés de la version</button></div>' : ''}
     </div>`;
 
   // Le sommaire d'un article long. Onze intertitres dans « Ta comptabilité mois par mois », sept
@@ -8694,7 +8373,7 @@
     if (prochain) ($('#g-reprendre') || $('#g-prochain')).onclick = prochain.run;
     $$('[data-visite]').forEach(b => b.onclick = () => lancerVisite(visiteParId(b.dataset.visite)));
     $('#g-aide').onclick = () => navigate('#/aide');
-    if ($('#g-licence')) $('#g-licence').onclick = () => allerParametres('app', 'p-licence');
+    if ($('#g-licence')) $('#g-licence').onclick = () => allerAbonnement();
     $('#guide-proposer').onchange = e => visitesPoser(x => { x.proposer = e.target.checked; if (e.target.checked) x.vues = {}; });
     // Chercher ne redessine rien : on montre ou on cache des lignes déjà là. Le champ garde donc
     // sa frappe et son curseur (10.12.0 : un champ qui redessine son écran perd ce qu'on tape).
@@ -8876,7 +8555,6 @@
     q.onkeydown = e => { if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; chercher(); } };
     if (aideQ) chercher();
     bindBack('#/dashboard', 'aide');
-    if ($('#aide-changelog')) $('#aide-changelog').onclick = showChangelog;
     if ($('#aide-guide')) $('#aide-guide').onclick = () => navigate('#/guide');
     $('#aide-support').onclick = supportForm;
     if ($('#aide-idee')) $('#aide-idee').onclick = ideeForm;
@@ -8975,22 +8653,6 @@
       });
   }
 
-  // ---------- mises à jour ----------
-  const upd = { state: 'idle', version: '', percent: 0, message: '', notes: '', app: null, canaux: null };
-  bridge.onUpdateEvent(ev => {
-    upd.state = ev.state;
-    if (ev.version) upd.version = ev.version;
-    if (ev.percent != null) upd.percent = ev.percent;
-    upd.transferred = ev.transferred; upd.total = ev.total;
-    if (ev.message) upd.message = ev.message;
-    if (ev.detail != null) upd.detail = ev.detail;
-    if (ev.soft != null) upd.soft = !!ev.soft;
-    if (ev.notes != null) upd.notes = ev.notes;
-    drawUpdatePanel();
-    drawUpdatePill();
-    if (ev.state === 'downloaded') proposerInstallation(ev);
-  });
-
   // ---------- lecture de factures : la clé et le consentement (4.2.0) ----------
   // Sans clé, aucune requête ne part de l'ordinateur. Le panneau le dit avant de proposer quoi que ce soit.
   async function drawOcrPanel() {
@@ -9086,44 +8748,8 @@
       });
   }
 
-  function drawUpdatePill() {
-    const pill = $('#update-pill'); if (!pill) return;
-    const show = upd.state === 'available' || upd.state === 'downloading' || upd.state === 'downloaded';
-    pill.hidden = !show;
-    if (show) pill.textContent = upd.state === 'downloaded' ? `Version ${upd.version} prête` : `Version ${upd.version} en cours de téléchargement…`;
-  }
 
-  // Notes de version (markdown simple : titres et puces) → HTML sûr
-  // Les notes de version viennent du CHANGELOG, qui est du Markdown. Le rendu ne traitait que les
-  // titres et les listes : tout le reste s'affichait TEL QUEL, astérisques et accents graves
-  // compris. Sur un écran que l'utilisateur regarde au moment précis où il décide d'installer une
-  // mise à jour, ça donnait « **Les sélecteurs de période étirés** » et des `backticks` partout.
-  //
-  // On échappe D'ABORD, puis on remet la mise en forme : l'inverse laisserait passer du HTML venu
-  // d'un fichier qu'on ne contrôle pas entièrement. Un lien devient son seul texte — il n'y a rien
-  // à ouvrir depuis ce panneau, et un lien mort est pire qu'une phrase.
-  function inlineMd(texte) {
-    return h(texte)
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
-      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');
-  }
 
-  function notesHtml(md) {
-    const lines = String(md || '').split('\n').map(l => l.trim()).filter(Boolean);
-    if (!lines.length) return '';
-    let out = '', inList = false;
-    for (const l of lines) {
-      if (/^[-*] /.test(l)) { if (!inList) { out += '<ul>'; inList = true; } out += `<li>${inlineMd(l.slice(2))}</li>`; continue; }
-      if (inList) { out += '</ul>'; inList = false; }
-      if (/^#+ /.test(l)) out += `<h3>${inlineMd(l.replace(/^#+ /, ''))}</h3>`;
-      else if (/^> /.test(l)) out += `<blockquote>${inlineMd(l.slice(2))}</blockquote>`;
-      else out += `<p>${inlineMd(l)}</p>`;
-    }
-    if (inList) out += '</ul>';
-    return `<div class="notes-md">${out}</div>`;
-  }
 
   // Ce qu'on dit juste après avoir enregistré une clé, au même mot près depuis la porte de l'assistant
   // et depuis le panneau : « Licence enregistrée : active jusqu'au 24/09/2027 — offre Entreprise ».
@@ -9430,195 +9056,22 @@
     catch (_) { toast('Impossible d\'accéder au presse-papiers.', true); }
   }
 
-  // Quand une vérification a eu lieu, écrit comme on le dirait. Une date seule (« 14/09/2026
-  // 09:12 ») oblige à la comparer mentalement à aujourd'hui ; ce qu'on veut savoir, c'est si c'est
-  // récent. Des JOURS DE CALENDRIER au-delà d'une heure, pas des tranches de 24 h (règle Cabinet).
-  function quandVerif(ms) {
-    if (!ms) return '';
-    const d = new Date(ms);
-    const p = x => String(x).padStart(2, '0');
-    const heure = `${p(d.getHours())}:${p(d.getMinutes())}`;
-    const mn = Math.floor((Date.now() - ms) / 60000);
-    if (mn < 1) return 'à l\'instant';
-    if (mn < 60) return `il y a ${pl(mn, 'minute')}`;
-    const jour = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
-    const j = Math.round((jour(new Date()) - jour(d)) / 86400000);
-    if (j <= 0) return `aujourd'hui à ${heure}`;
-    if (j === 1) return `hier à ${heure}`;
-    return `le ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} à ${heure}`;
-  }
 
-  // L'écran des mises à jour vit dans `src/renderer/majui.js` depuis le 23/09/2026, le même que
-  // celui du Cabinet : « le même workflow que Apple » (Skander). Ici ne restent que ce qui est propre
-  // à cette application — le jeton d'accès, la panne de relais — et les branchements.
-  function drawUpdatePanel() {
-    const el = $('#update-panel'); if (!el) return;
-    const a = upd.app || {};
-    const isMacUnsigned = a.platform === 'darwin' && !a.macSigned;
-    // Quand le relais est en place, il n'y a plus rien à saisir : c'est lui qui détient l'accès au
-    // dépôt. Montrer un champ « token » que personne n'a à remplir ne ferait qu'inquiéter.
-    // Et si le relais a échoué, on le DIT et on remontre le champ : un écran qui affirme « rien à
-    // configurer » devant une mise à jour impossible est pire que pas d'écran du tout.
-    const relayNote = a.relayFailure ? `<p class="small mt" style="color:var(--danger)">${h(a.relayFailure)}</p>` : '';
-    // Trois états, et un seul interrupteur pour passer de l'un à l'autre (`a.private`, qui vaut
-    // `GITHUB.private` dans main.js) :
-    //
-    //  1. relais en place  → rien à saisir, c'est lui qui détient l'accès ;
-    //  2. dépôt PRIVÉ      → le champ où coller un jeton, parce que sans lui rien ne se télécharge ;
-    //  3. dépôt PUBLIC     → rien à saisir non plus ; on ne garde qu'un bouton pour RETIRER un
-    //     ancien jeton, hérité de l'époque où le dépôt était privé.
-    //
-    // La 7.24.0 avait supprimé le champ purement et simplement, le dépôt venant de passer public.
-    // Remettre le dépôt en privé aurait alors donné un cul-de-sac : l'écran aurait écrit « colle
-    // ton jeton ci-dessous » au-dessus de rien du tout.
-    const tokenBlock = a.relay
-      // Un vieux jeton peut traîner sur le poste (le dépôt a été privé). Il ne sert plus à rien et
-      // il n'est plus lu : le dire ici n'apprend rien à personne et donne l'air d'un réglage à
-      // faire. On ne le mentionne QUE là où on peut le retirer — les deux autres branches.
-      // Depuis le 23/09/2026, la ligne « Mises à jour automatiques — Activées » le dit déjà.
-      ? ''
-      : a.private ? relayNote + `<div class="token-box">
-      <div class="k-label">Jeton d'accès au dépôt</div>
-      <p class="small muted">SkanFact est distribué depuis un dépôt <b>privé</b> : un jeton de lecture est nécessaire pour recevoir les mises à jour. Il reste sur cet ordinateur et n'est envoyé à personne d'autre qu'à GitHub. ${info('upd.token')}</p>
-      <div class="inline"><input type="password" id="upd-token" placeholder="github_pat_…" autocomplete="off" spellcheck="false"><button class="btn btn-sm" id="upd-token-save">Enregistrer</button>${a.hasToken ? `<button class="btn btn-sm btn-ghost" id="upd-token-clear">Retirer</button>` : ''}</div>
-      ${a.hasToken ? '<p class="small muted">Un jeton est déjà enregistré sur cet ordinateur.</p>' : ''}
-    </div>`
-        : relayNote + (a.hasToken ? `<div class="token-box">
-      <div class="k-label">Ancien jeton d'accès</div>
-      <p class="small muted">Le dépôt de SkanFact est <b>public</b> : les mises à jour arrivent sans rien présenter. Un jeton datant de l'époque où il était privé est encore enregistré sur cet ordinateur ; il ne sert plus à rien.</p>
-      <div class="inline"><button class="btn btn-sm btn-ghost" id="upd-token-clear">Retirer ce jeton</button></div>
-    </div>` : '');
-    el.innerHTML = MajUI.panneau({
-      p: 'upd', nom: 'SkanFact', icone: '<span class="brand-mark">SF</span>', a, u: upd,
-      notes: notesHtml(upd.notes), quand: quandVerif(a.lastCheck), macNonSigne: isMacUnsigned,
-      tokenManquant: !a.relay && a.private && (upd.state === 'token' || !a.hasToken),
-      heures: a.autoEvery ? Math.round(a.autoEvery / 3600000) : 0,
-      canaux: upd.canaux, aideEssai: info('upd.beta'), avecNouveautes: true, fin: tokenBlock
-    });
-    $('#upd-changelog').onclick = showChangelog;
-    if ($('#upd-beta')) $('#upd-beta').onchange = e => setBeta(e.target.checked);
-    if ($('#upd-token-save')) $('#upd-token-save').onclick = async () => {
-      const t = $('#upd-token').value.trim(); if (!t) return refus('#upd-token', 'Colle d\'abord le jeton d\'accès.');
-      if (!/^(github_pat_|ghp_|gho_|ghs_)[A-Za-z0-9_]+$/.test(t)) return refus('#upd-token', 'Ce n\'est pas un jeton GitHub : il commence par github_pat_ ou ghp_.');
-      const r = await bridge.updateSetToken(t); upd.app.hasToken = r.hasToken; upd.state = 'idle'; toast('Jeton enregistré');
-      runCheck();
-    };
-    if ($('#upd-token-clear')) $('#upd-token-clear').onclick = async () => { const r = await bridge.updateSetToken(''); upd.app.hasToken = r.hasToken; upd.state = 'idle'; drawUpdatePanel(); };
-    if ($('#upd-check')) $('#upd-check').onclick = runCheck;
-    if ($('#upd-retry')) $('#upd-retry').onclick = async () => {
-      upd.percent = 0; drawUpdatePanel();
-      const r = await bridge.updateDownload();
-      if (r && r.state === 'error') { upd.state = 'error'; upd.message = r.message; upd.detail = r.detail || ''; upd.soft = !!r.soft; drawUpdatePanel(); }
-    };
-    if ($('#upd-releases')) $('#upd-releases').onclick = () => bridge.updateOpenReleases();
-    if ($('#upd-log')) $('#upd-log').onclick = () => bridge.openLog();
-    if ($('#upd-install')) $('#upd-install').onclick = () => installerMaj($('#upd-install'));
-  }
 
-  // Installer, d'où que vienne le clic (le panneau ou la fenêtre « prête »).
-  async function installerMaj(b) {
-    if (b) { b.disabled = true; b.textContent = 'Redémarrage…'; }
-    const r = await bridge.updateInstall();
-    if (r && r.state === 'error') { upd.state = 'error'; upd.message = r.message; upd.detail = r.detail || ''; upd.soft = !!r.soft; drawUpdatePanel(); }
-  }
 
-  // À l'ouverture du panneau, comme le panneau « Mise à jour de logiciels » de macOS : on relit les
-  // canaux publiés (la vraie dernière version d'essai), et on cherche si la dernière recherche date.
-  function ouvrirPanneauMaj() {
-    bridge.updateCanaux().then(c => { upd.canaux = c || null; drawUpdatePanel(); }).catch(() => {});
-    const a = upd.app || {};
-    if (a.packaged && (upd.state === 'idle' || upd.state === 'none') && Date.now() - (a.lastCheck || 0) > 60 * 1000) runCheck();
-  }
 
-  // La fenêtre de Sparkle : une version vient de finir de se télécharger. Une fois par version et
-  // par jour au plus, jamais par-dessus une autre question, et pas quand le panneau est déjà sous
-  // les yeux — il dit la même chose, avec le même bouton.
-  function proposerInstallation(ev) {
-    const panneau = $('#update-panel');
-    if (panneau && panneau.offsetParent) return;
-    if (document.querySelector('#modal-root .modal')) return;
-    const lire = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-    const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* rappel perdu, rien de grave */ } };
-    if (!MajUI.doitProposer(ev.version, lire, Date.now())) return;
-    MajUI.noterProposee(ev.version, ecrire, Date.now());
-    const a = upd.app || {};
-    modal(MajUI.fenetrePrete({
-      nom: 'SkanFact', icone: '<span class="brand-mark">SF</span>', version: ev.version, installee: a.version,
-      notes: notesHtml(ev.notes || upd.notes), macNonSigne: a.platform === 'darwin' && !a.macSigned
-    }), (root, close) => { $('#maj-go', root).onclick = () => { close(); installerMaj(); }; });
-  }
 
-  // Le canal bêta (7.25.0). Ce que fait l'interrupteur « Versions d'essai » : il choisit QUELLES
-  // versions cet ordinateur reçoit. Désactivé — et il l'est chez tout le monde tant que personne n'y
-  // touche — l'application ignore les essais, y compris publiés le jour même. Une question avant de
-  // l'activer : une bêta s'installe PAR-DESSUS l'application qui tient la vraie comptabilité. On
-  // prévient, on prend une sauvegarde nommée, on n'interdit pas.
-  async function setBeta(on) {
-    const box = $('#upd-beta');
-    if (on) {
-      const ok = await confirmDialog(
-        'Les versions bêta sont des versions d\'essai : elles arrivent avant les autres et peuvent contenir des défauts.\n\n' +
-        'Elles s\'installent par-dessus SkanFact et travaillent sur les mêmes données. Une sauvegarde va être prise tout de suite, avant tout changement.\n\n' +
-        'Tu pourras revenir au canal normal à tout moment en désactivant « Versions d\'essai ».',
-        'Recevoir les bêtas', false);
-      if (!ok) { if (box) box.checked = false; return; }
-      // Le filet, pris AVANT d'armer le canal : au moment où la bêta s'installera, l'utilisateur
-      // sera peut-être ailleurs, et c'est trop tard pour y penser.
-      try { await bridge.createBackup('avant-beta'); } catch (_) { /* pas de filet ≠ pas de canal */ }
-    }
-    const r = await bridge.updateSetBeta(!!on);
-    upd.app.beta = r.beta;
-    upd.state = 'idle';
-    drawUpdatePanel();
-    toast(r.beta ? 'Canal bêta activé — sauvegarde « avant-beta » prise' : 'Retour au canal normal');
-    runCheck();
-  }
 
-  async function runCheck() {
-    // Pendant un téléchargement seulement : une version PRÊTE n'empêche plus de chercher la suivante
-    // (23/09/2026 — la 10.9.3 prête cachait la 10.10.0 publiée entre-temps).
-    if (upd.state === 'downloading') return drawUpdatePanel();
-    upd.state = 'checking'; drawUpdatePanel();
-    const r = await bridge.updateCheck();
-    // Le détail technique et la gravité voyagent avec le message : sans eux, « Détails techniques »
-    // et le gris ne servent que pour les erreurs venues d'un ÉVÉNEMENT, jamais pour celles que
-    // `update:check` renvoie directement — c'est-à-dire justement celles qu'on lit après un clic.
-    if (r.state === 'error') { upd.state = 'error'; upd.message = r.message; upd.detail = r.detail || ''; upd.soft = !!r.soft; drawUpdatePanel(); }
-    else if (r.state === 'dev') { upd.state = 'idle'; drawUpdatePanel(); toast('Disponible uniquement dans l\'application installée'); }
-    else if (r.state === 'unconfigured') { upd.state = 'unconfigured'; drawUpdatePanel(); }
-    else if (r.state === 'token') { upd.state = 'token'; drawUpdatePanel(); const i = $('#upd-token'); if (i) i.focus(); }
-    // Le repli automatique a pu débrancher le relais pendant la vérification : on relit l'état de
-    // l'application, sinon l'écran continue d'annoncer « rien à configurer » à tort.
-    bridge.updateVersion().then(v => { upd.app = v; drawUpdatePanel(); });
-    // sinon : les événements (none / available / downloading / downloaded) mettent le panneau à jour
-  }
 
-  async function showChangelog() {
-    const md = await bridge.changelog();
-    const body = md ? notesHtml(md.replace(/^# .*\n/, '').replace(/^Format[\s\S]*?\n\n/, '')) : '<p class="muted">Historique indisponible.</p>';
-    modal(`<h2>Nouveautés</h2><div class="changelog">${body}</div><div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`);
-  }
-
-  // ---------- actions du menu de l'application ----------
+  // ---------- les raccourcis clavier ----------
+  // Le pont (plateforme/pont.js) ne pose que ceux qu'un navigateur laisse à la page : Ctrl+S, Ctrl+P sur une pièce,
+  // Ctrl+[, Ctrl+, et Ctrl+?. Les autres noms du menu de l'application de bureau ne peuvent plus arriver.
   bridge.onMenuAction(name => {
     const click = sel => { const b = $(sel); if (b) b.click(); else toast('Ouvre d\'abord un devis ou une facture.', true); };
-    if (name === 'new-devis') navigate('#/doc/new/devis');
-    else if (name === 'new-facture') navigate('#/doc/new/facture');
-    else if (name === 'new-avoir') navigate('#/doc/new/avoir');
-    else if (name === 'save') click('#save');
+    if (name === 'save') click('#save');
     else if (name === 'pdf') click('#pdf');
     else if (name === 'settings') navigate('#/parametres');
-    else if (name === 'export-data') exportAll();
-    else if (name === 'import-data') importAll();
-    else if (name === 'changelog') showChangelog();
-    else if (name === 'search') openPalette();
-    else if (name === 'lock') lockNow();
     else if (name === 'back') go(() => goBack());
-    else if (name === 'apercu') {
-      if (pleinEcranCourant) pleinEcranCourant();
-      else toast('Le grand aperçu s\'ouvre depuis un devis ou une facture.', true);
-    }
-    else if (name.startsWith('help:')) navigate('#/aide/' + name.slice(5));
     else if (name.startsWith('go:')) navigate('#/' + name.slice(3));
   });
 
@@ -10039,35 +9492,6 @@
     render();
   }
 
-  // ---------- import / export ----------
-  async function exportAll() {
-    if (security.encrypted && !await confirmDialog('L\'export JSON est en clair (non chiffré). Continuer ?', 'Exporter', false, { titre: 'Exporter en clair ?' })) return;
-    const p = await bridge.exportData(data); if (p) toast('Exporté : ' + p.split(/[\\/]/).pop());
-  }
-  async function importAll() {
-    // La question nomme ce qui sera remplacé et le geste qui suit : « Confirmer » ne disait ni
-    // l'un ni l'autre, et le fichier ne se choisit qu'après.
-    if (!await confirmDialog(`Importer un fichier remplacera toutes les données de ${data.company.name || 'cette entreprise'}. Une sauvegarde de l'état actuel est prise juste avant, et le panneau Sauvegardes pourra la restaurer.`, 'Choisir le fichier à importer…')) return;
-    if (!await closedWipeOk('Importer un fichier remplace tout.')) return;
-    try {
-      let r = await bridge.importData();
-      if (r && r.needPassword) {
-        r = await new Promise(resolve => promptDialog('Fichier chiffré', 'Mot de passe de ce fichier', '', async pw => resolve(await bridge.importData({ retry: true, password: pw })), 'password'));
-      }
-      if (r && r.needPassword) return toast('Mot de passe incorrect.', true);
-      const d = r && r.data;
-      // `save` autant que `clearGuard` comptent : sans l'enregistrement, quitter juste après un import
-      // reperdait le fichier importé ; sans le désarmement, le garde-fou réclamait ensuite des
-      // modifications qui n'existent plus.
-      if (d) { clearGuard(); data = migrate(d); save(true); applyTheme(); $('#brand-company').textContent = data.company.name; toast(r.piecesJointes ? `Données importées, avec ${pl(r.piecesJointes, 'pièce jointe reprise', 'pièces jointes reprises')} de la copie` : 'Données importées'); render(); }
-    } catch (e) { toast('Import impossible : ' + plainError(e), true); }
-  }
-  // « Exporter » et « Importer » vivaient dans le pied de la barre latérale, donc toujours visibles,
-  // alors que « Paramètres » et « Aide » ne l'étaient jamais. Les deux boutons dont un débutant n'a
-  // pas besoin occupaient la place des deux dont il a besoin. Ils n'ont pas disparu : ils étaient
-  // déjà en double dans Paramètres → Données et sécurité (#export-data / #import-data), à côté des
-  // sauvegardes, c'est-à-dire là où on les cherche.
-
   // ---------- le garde-fou d'erreur (9.1.0, SPEC-OUT-004) ----------
   //
   // Posé ICI, avant tout le reste : une exception levée pendant la séquence de démarrage est la
@@ -10132,8 +9556,6 @@
     const loaded = await bridge.loadData();
     if (lent) clearTimeout(lent);
     let raw = loaded && loaded.data;
-    security.encrypted = !!(loaded && loaded.encrypted);
-    if (loaded && loaded.locked) raw = await showLockScreen();
     data = migrate(raw);
     // (1.379.6, docs/leger.md L13) Le dessin des codes QR ne se charge que si une pièce porte un QR de la TTN.
     if (window.SkanQr && window.SkanQr.charger && (data.documents || []).some(d => d && d.ttn && d.ttn.reference)) window.SkanQr.charger();
@@ -10235,28 +9657,14 @@
       $('#nav-search').onclick = () => openPalette();
     }
     bridge.updateVersion().then(v => {
-      upd.app = v; const el = $('#app-version'); if (el) el.textContent = 'v' + v.version;
+      versionApp = v.version || ''; const el = $('#app-version'); if (el) el.textContent = 'v' + v.version;
       // (plateforme) L'envoi qui tourne, au survol du numéro (serveur/ecrans.ts).
       if (el && v.envoi) el.title = 'Envoi ' + v.envoi;
       // Le repère se pose sur la VERSION INSTALLÉE, jamais sur le canal choisi : ce qui compte,
       // c'est ce qui tourne. Quelqu'un qui vient de décocher la case tourne encore sur une bêta.
       const tag = $('#beta-tag'); if (tag) tag.hidden = !C.estBeta(v.version);
-      // Les nouveautés de la version, dites en phrases de tous les jours, au premier lancement (10.14.1,
-      // S-06). Une installation neuve n'a rien qui change ; l'écran doit être libre (ni fenêtre, ni
-      // assistant, ni visite) — la carte attend son tour, elle ne passe jamais par-dessus une question.
-      const presentee = typeof Nouveautes !== 'undefined' && !bridge.sansNouveautesV10 && Nouveautes.presenter({
-        app: 'entreprise', nomApp: 'SkanFact', version: v.version,
-        installationNeuve: premierLancement || (!data.company.name && !(data.documents || []).length && !(data.clients || []).length),
-        peutMontrer: () => !$('.modal-bg') && !$('#setup') && !(typeof Visite !== 'undefined' && Visite.enCours())
-      });
-      if (v.lastUpdate) {
-        if (v.lastUpdate.ok && !presentee) toast('SkanFact mis à jour en version ' + v.version);
-        else modal(`<h2>Mise à jour non installée</h2><p>${h(v.lastUpdate.message || 'Erreur inconnue')}.</p><p class="small muted">Tu peux installer la nouvelle version à la main depuis la page des versions, ou réessayer depuis Paramètres → L'application → Mises à jour.</p>
-          <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="open-rel">Voir les versions</button></div>`, (root) => { $('#open-rel', root).onclick = () => bridge.updateOpenReleases(); });
-      }
     });
-    $('#update-pill').onclick = () => allerParametres('app', 'p-maj');
-    $('#lic-banner').onclick = () => allerParametres('app', 'p-licence');
+    $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
     render();
     if (decouvrirDabord) decouvrirDepuisLaPorte();
@@ -10269,12 +9677,5 @@
       else if (demandee) lancerVisite(demandee);
     }
     if (bridge.ouvertureDemandee && bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
-    if (loaded && loaded.corruptFile) {
-      modal(`<h2>Fichier de données illisible</h2>
-        <p>Le fichier de données n'a pas pu être lu. Il n'a pas été effacé : il a été renommé en<br><code>${h(loaded.corruptFile.split(/[\\/]/).pop())}</code>.</p>
-        <p>Pour retrouver tes données : <strong>Importer</strong> puis choisis la sauvegarde la plus récente dans le dossier <code>backups</code>.</p>
-        <div class="modal-actions"><button class="btn" data-close>Plus tard</button><button class="btn" id="c-open">Ouvrir le dossier des sauvegardes</button><button class="btn btn-primary" id="c-import">Importer une sauvegarde</button></div>`,
-        (root, close) => { $('#c-open', root).onclick = () => bridge.openBackups(); $('#c-import', root).onclick = () => { close(); importAll(); }; });
-    }
   })();
 })();

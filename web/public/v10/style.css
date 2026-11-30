@@ -2735,24 +2735,6 @@ body.dark .g-ligne.faite .g-l-ico { color: #0d1418; }
   #chargement-page .cp-roue { animation-duration: 2.4s; }
 }
 
-/* 10.14.1 (S-06) — les nouveautés d'une version, au premier lancement : une carte au coin de l'écran,
-   pas une fenêtre (elle ne bloque rien, on peut travailler à côté), sous les questions (400) et au-dessus
-   de la page. Partagée par les deux applications. */
-#nouveautes { position: fixed; inset-block-end: 22px; inset-inline-end: 22px; z-index: 380; width: min(400px, calc(100vw - 44px));
-  background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 14px;
-  box-shadow: 0 18px 48px rgba(20, 40, 60, .22); padding: 18px 18px 14px; animation: nouv-entre .28s ease-out; }
-#nouveautes.sort { opacity: 0; transform: translateY(8px); transition: opacity .18s, transform .18s; }
-#nouveautes .nouv-tete { display: flex; gap: 12px; align-items: flex-start; margin-block-end: 10px; }
-#nouveautes .nouv-ico { flex: none; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
-  background: var(--primary-soft); color: var(--primary); font-size: 16px; }
-#nouveautes .nouv-titre { font-size: 15px; font-weight: 700; }
-#nouveautes .nouv-sous { font-size: 12.5px; color: var(--muted); margin-block-start: 2px; }
-#nouveautes .nouv-liste { margin: 0; padding-inline-start: 20px; display: grid; gap: 7px; font-size: 13.5px; line-height: 1.45;
-  max-height: 46vh; overflow-y: auto; }
-#nouveautes .nouv-actions { display: flex; justify-content: flex-end; margin-block-start: 14px; }
-@keyframes nouv-entre { from { opacity: 0; transform: translateY(12px); } }
-@media (prefers-reduced-motion: reduce) { #nouveautes, #nouveautes.sort { animation: none; transition: none; } }
-
 /* La facture électronique (10.15.0) : ce qui manque avant le fichier El Fatoora, chaque point avec
    le bouton qui ouvre la fiche à corriger, sur la même ligne ; puis les deux gestes qui restent. */
 .teif-manques { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 10px; }
