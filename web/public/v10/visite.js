@@ -1392,6 +1392,31 @@
   }, true);
 
   const rect = (el, pad) => { const b = el.getBoundingClientRect(); return { l: b.left - pad, t: b.top - pad, r: b.right + pad, b: b.bottom + pad }; };
+  // (1.390.67) Ce qui COLLE au bas de l'écran — la barre d'onglets d'un téléphone, le pied d'une pièce avec son total et
+  // ses boutons — cache ce qui passe dessous : au téléphone, « Dans un devis : les lignes » amenait les lignes au bas de la
+  // fenêtre, sous le pied de la pièce, et l'anneau entourait « Facturer ce devis ». On remonte de l'écran : chaque bande
+  // fixe ou collante trouvée au bas relève la limite au-dessus d'elle. Une cible qui vit DANS une telle bande (un bouton du
+  // pied) n'en tient pas compte : elle ne défile pas.
+  const duMoteur = x => [els.voile, els.nommes, els.anneau, els.point, els.bulle].some(z => z && (z === x || z.contains(x)));
+  function bandeCollee(x) {
+    for (let a = x; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+      const pos = getComputedStyle(a).position;
+      if (pos === 'fixed' || pos === 'sticky') return a;
+    }
+    return null;
+  }
+  function basLibre(W, H) {
+    let bas = H;
+    if (typeof document.elementsFromPoint !== 'function') return bas;
+    for (let n = 0; n < 4 && bas > H * 0.4; n++) {
+      const dessus = document.elementsFromPoint(W / 2, bas - 2).find(x => !duMoteur(x));
+      const bande = dessus ? bandeCollee(dessus) : null;
+      const haut = bande ? bande.getBoundingClientRect().top : bas;
+      if (haut >= bas - 4) break;
+      bas = haut;
+    }
+    return bas;
+  }
   // Fait défiler de `dy` pixels le premier ancêtre de `el` qui défile (la page, sinon la fenêtre).
   function defilerDe(el, dy) {
     if (!dy) return;
@@ -1467,18 +1492,39 @@
       if (cur.defile && !cur.redefile && !cur.mini && Date.now() - cur.t0 < 3000) {
         const rr = zoneEl.getBoundingClientRect();
         if (rr.bottom < 0 || rr.top > H) { cur.defile = false; cur.redefile = true; }
+        // (1.390.67) Ou une bande collée en bas est arrivée après coup (le pied d'une pièce se pose une fois la page
+        // dessinée) et couvre la cible : on la recentre au-dessus, une fois.
+        else if (!bandeCollee(zoneEl)) {
+          const b = basLibre(W, H);
+          if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true; defilerDe(zoneEl, Math.round(rr.top - (60 + (b - 60 - rr.height) / 2))); }
+        }
       }
       if (!cur.defile && !cur.mini) {
         cur.defile = true;
         const rr = zoneEl.getBoundingClientRect();
-        if (rr.top < 60 || rr.bottom > H - 40) { try { zoneEl.scrollIntoView({ block: rr.height > H * 0.7 ? 'start' : 'center', inline: 'nearest' }); } catch (_) { /* rien */ } }
+        const libre = () => (bandeCollee(zoneEl) ? H : basLibre(W, H));
+        let bas = libre();
+        if (rr.top < 60 || rr.bottom > bas - 40) {
+          // Une bande collée en bas : la cible se centre dans ce qui RESTE visible, pas dans la fenêtre entière.
+          if (bas < H - 4 && rr.height < bas - 80) defilerDe(zoneEl, Math.round(rr.top - (60 + (bas - 60 - rr.height) / 2)));
+          else { try { zoneEl.scrollIntoView({ block: rr.height > H * 0.7 ? 'start' : 'center', inline: 'nearest' }); } catch (_) { /* rien */ } }
+          // Une bande peut changer de taille avec le défilement (le pied d'une pièce s'étoffe une fois la page descendue) : on
+          // remesure, et on recentre une fois.
+          const bas2 = libre(), r2 = zoneEl.getBoundingClientRect();
+          if (bas2 < H - 4 && r2.height < bas2 - 80 && (r2.bottom > bas2 - 10 || r2.top < 50)) defilerDe(zoneEl, Math.round(r2.top - (60 + (bas2 - 60 - r2.height) / 2)));
+          bas = bas2;
+        }
         // Puis on libère le côté de la bulle, s'il n'en reste aucun (`hautPourBulle`). Pas pendant un
         // geste : sa cible est un bouton, et il a toujours un côté libre.
         const r0 = rect(zoneEl, 6);
         const taille = { w: els.bulle.offsetWidth, h: els.bulle.offsetHeight };
-        const haut = faire ? null : hautPourBulle(r0, taille, { w: W, h: H }, e.cote);
+        const haut0 = faire ? null : hautPourBulle(r0, taille, { w: W, h: H }, e.cote);
+        // Libérer un côté de la bulle ne doit pas renvoyer la cible sous la bande collée du bas.
+        const haut = haut0 != null && haut0 + (r0.b - r0.t) > bas + 6 ? null : haut0;
+        // Une cible déjà centrée au-dessus d'une bande collée ne se découpe pas non plus : la couper la renverrait dessous.
+        const centree = bas < H - 4 && r0.b - r0.t < bas - 80;
         if (haut != null) defilerDe(zoneEl, Math.round(r0.t - haut));
-        else if (!faire) {
+        else if (!faire && haut0 == null && !centree) {
           const hc = hautPourCouper(r0, taille, { w: W, h: H });
           if (hc != null) { cur.couper = true; defilerDe(zoneEl, Math.round(r0.t - hc)); }
         }

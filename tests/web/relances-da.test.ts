@@ -122,6 +122,20 @@ describe('les Relances dans la nouvelle DA', () => {
       return { page: document.documentElement.scrollWidth - largeur, hors };
     });
     expect(debord).toEqual({ page: 0, hors: 0 });
+    // (1.390.67) La carte d'une facture porte deux boutons en haut (« Relancer », « Actions ») : le titre et l'objet de la
+    // facture leur laissent la place — l'objet passait dessous, coupé en plein mot (« Hébergement et superv… »).
+    const sousLesBoutons = await p.evaluate(() => [...document.querySelectorAll('table.list[data-cartes] > tbody > tr')].flatMap((tr) => {
+      const act = tr.querySelector(':scope > td.row-actions');
+      const titre = tr.querySelector(':scope > [data-tel="titre"]');
+      if (!act || !titre || act.querySelectorAll('button').length < 2) return [];
+      const b = act.getBoundingClientRect();
+      return [...titre.querySelectorAll('*')].filter((x) => {
+        const r = x.getBoundingClientRect();
+        return r.width > 0 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5;
+      }).map((x) => (x.textContent || '').trim().slice(0, 40));
+    }));
+    expect(await p.locator('table.list[data-cartes] td.row-actions:has(button + button)').count()).toBeGreaterThan(0);
+    expect(sousLesBoutons).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'relances-da-2-telephone.png'), fullPage: true });
     expect(erreurs).toEqual([]);
     await cx.close();

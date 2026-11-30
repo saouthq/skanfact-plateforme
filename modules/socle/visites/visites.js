@@ -927,6 +927,10 @@
     // « Passer au chapitre suivant » saute ce qui ne concerne pas. Chaque chapitre montre l'essentiel — le
     // détail de chaque bouton vit dans la visite de la page.
     const fiche = cle => () => ctx.premier(cle);
+    // (1.390.67) Au téléphone, la même page se range autrement : la liste est faite de cartes (le bouton « ••• » en haut de
+    // chacune), les lignes d'une pièce se lisent une par rangée, et l'aperçu est AU-DESSUS. Une étape qui dirait « à droite »
+    // ou « au bout de chaque ligne » décrirait un écran que le visiteur n'a pas sous les yeux.
+    const auDoigt = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
     visite({
       id: 'decouvrir', theme: 'demarrer', type: 'decouverte', exemple: true, duree: '12 min',
       titre: 'Découvrir SkanFact avec un exemple',
@@ -966,12 +970,17 @@
         // — Vendre
         { chapitre: 'Vendre', couleur: 'vendre', page: '#/devis', cible: ['#list-wrap table.list', '#view table.list'], zone: ['#list-wrap table.list', '#view table.list'], cote: 'dessus', titre: 'Les devis',
           texte: 'Tes propositions de prix. Le statut dit où en est chacun : brouillon, envoyé, accepté, refusé, expiré. <b>Une ligne s\'ouvre d\'un clic</b>.' },
-        { page: '#/devis', cible: '#view table.list [data-rowmenu]', cote: 'gauche', titre: 'Le bouton « Actions »',
-          texte: 'Au bout de chaque ligne : tous les autres gestes, <b>chacun avec sa phrase</b> — envoyer, dupliquer, noter que le client a dit oui, facturer.' },
-        { page: fiche('devis'), cible: ['table:has(> #lines)', '#lines'], cote: 'dessus', titre: 'Dans un devis : les lignes',
-          texte: 'Ce que tu vends, ligne par ligne : la désignation, la quantité, le prix hors taxe, la TVA. <b>Le total se calcule tout seul</b>, et chaque ligne se reprend du catalogue d\'un clic.' },
+        { page: '#/devis', cible: '#view table.list [data-rowmenu]', cote: 'gauche',
+          get titre() { return auDoigt() ? 'Le bouton « ••• »' : 'Le bouton « Actions »'; },
+          get texte() { return (auDoigt() ? 'En haut de chaque carte' : 'Au bout de chaque ligne') + ' : tous les autres gestes, <b>chacun avec sa phrase</b> — envoyer, dupliquer, noter que le client a dit oui, facturer.'; } },
+        { page: fiche('devis'), cible: ['#ed-tel-l', 'table:has(> #lines)', '#lines'], cote: 'dessus', titre: 'Dans un devis : les lignes',
+          get texte() { return auDoigt()
+            ? 'Ce que tu vends, une ligne par rangée : la désignation, son total, et « quantité × prix » dessous. <b>Touche une ligne</b> pour la changer ; <b>« Ajouter une ligne »</b> la reprend du catalogue. Le total se calcule tout seul.'
+            : 'Ce que tu vends, ligne par ligne : la désignation, la quantité, le prix hors taxe, la TVA. <b>Le total se calcule tout seul</b>, et chaque ligne se reprend du catalogue d\'un clic.'; } },
         { page: fiche('devis'), cible: '#view .preview', cote: 'gauche', titre: 'L\'aperçu',
-          texte: 'À droite, le document <b>tel que ton client le recevra</b>, mis à jour à chaque frappe. Le repère « 1 page » dit combien de feuilles il fera une fois imprimé, et « Agrandir » l\'ouvre en grand pour le relire.' },
+          get texte() { return auDoigt()
+            ? 'Le document <b>tel que ton client le recevra</b>, mis à jour à chaque changement. Le repère « 1 page » dit combien de feuilles il fera une fois imprimé, et le bouton « Aperçu », en haut, l\'ouvre en grand pour le relire.'
+            : 'À droite, le document <b>tel que ton client le recevra</b>, mis à jour à chaque frappe. Le repère « 1 page » dit combien de feuilles il fera une fois imprimé, et « Agrandir » l\'ouvre en grand pour le relire.'; } },
         { page: fiche('devis'), cible: ['#convert', '#bill-btn', '#email'], cote: 'dessous', titre: 'Du devis à la facture',
           texte: 'Quand le client dit oui, <b>« Facturer ce devis »</b> fabrique la facture sans rien ressaisir. Tu peux aussi facturer un acompte, puis le solde.' },
         { page: '#/factures', cible: ['#list-wrap table.list', '#view table.list'], zone: ['#list-wrap table.list', '#view table.list'], cote: 'dessus', titre: 'Les factures',

@@ -8932,3 +8932,25 @@ cabinet) : le bouton du justificatif et le formulaire n'existent qu'après ce ch
 dessus d'un écran qui ne le montrait pas encore. Elle commence maintenant par ce choix (« Saisir à la main »), puis montre
 le justificatif. Le test de l'assistant attend aussi qu'il se soit redessiné après un rechargement, avant de lire son
 écran : sur une machine de GitHub chargée, il a dépassé son délai une fois sur quatre.
+
+## 1.390.67 — la découverte au téléphone décrit l'écran du téléphone
+
+La visite « Découvrir SkanFact », jouée au téléphone comme un premier visiteur, décrivait trois fois l'écran de
+l'ordinateur :
+
+- « Le bouton « Actions », au bout de chaque ligne » montrait un bouton « ••• » en haut d'une carte : au téléphone elle
+  dit maintenant « Le bouton « ••• », en haut de chaque carte » ;
+- « Dans un devis : les lignes » visait le tableau des lignes, caché au téléphone (les lignes s'y lisent une par rangée) :
+  la bulle restait au milieu de l'écran sans rien montrer. Elle éclaire maintenant ces rangées et dit comment s'en servir
+  au doigt (« Touche une ligne », « Ajouter une ligne ») ;
+- « L'aperçu » commençait par « À droite » sur un écran où il est au-dessus, et citait « Agrandir », que le téléphone
+  nomme « Aperçu ».
+
+Une fois les lignes visées, la visite les amenait sous le pied collé de la pièce (le total, « Facturer ce devis »,
+« Facture d'acompte… ») : l'anneau entourait ces boutons, et les lignes restaient cachées dessous. La visite comptait la
+hauteur de la fenêtre ; elle mesure maintenant ce qui colle au bas de l'écran — la barre d'onglets, le pied d'une
+pièce, même quand il se pose après le premier défilement — et centre ce qu'elle montre dans ce qui reste visible.
+
+Dans les Relances, au téléphone, la carte d'une facture porte deux boutons en haut (« Relancer » et « Actions ») ; son
+titre ne leur laissait la place que d'un seul, et l'objet de la facture passait dessous, coupé en plein mot
+(« Hébergement et superv… »). La place se mesure maintenant sur les boutons de chaque carte.

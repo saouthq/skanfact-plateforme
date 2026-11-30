@@ -76,6 +76,13 @@
           // (1.143.0) Le client ou le fournisseur se lit juste sous les montants : « Type : Facture » passait avant lui (UX 3).
           poser(td, 'data-tel-tiers', !nomme && !vide && /^(client|fournisseur|tiers)( et objet)?$/i.test(titre) ? 'oui' : '');
         }
+        // (1.390.67) Le titre de la carte laisse la place des boutons d'en haut : 118 points ne couvraient qu'un bouton, et
+        // une relance en porte deux (« Relancer », « Actions ») — l'objet de la facture passait dessous, coupé en plein mot.
+        // La place se MESURE (la largeur des boutons change avec leurs mots) ; le titre la reprend par `--tel-actions`.
+        const act = tr.querySelector(':scope > td.row-actions');
+        const place = act ? Math.ceil(act.getBoundingClientRect().width) : 0;
+        const valeur = place ? `${place + 18}px` : '';
+        if (tr.style.getPropertyValue('--tel-actions') !== valeur) { if (valeur) tr.style.setProperty('--tel-actions', valeur); else tr.style.removeProperty('--tel-actions'); }
       }
     }
   }

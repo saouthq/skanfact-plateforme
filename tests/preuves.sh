@@ -33404,6 +33404,21 @@ prouver 'la visite de l achat saute le choix de la piece et parle du fournisseur
 ' '        { cible: '"'"'#ac-main-absent'"'"', cote: '"'"'dessous'"'"', faire: '"'"'clic'"'"', facultatif: true,
 ' \
   'Nadia commande, reçoit en deux fois'
+prouver 'le titre d une carte laisse la place de deux boutons au telephone' web/public/plateforme/telephone.css \
+  'padding-inline-end: max(118px, var(--tel-actions, 0px));' 'padding-inline-end: 118px;' \
+  'les quatre chiffres sur toutes les factures'
+prouver 'la decouverte decrit l ecran du telephone' modules/socle/visites/visites.js \
+  'const auDoigt = () => typeof matchMedia' 'const auDoigt = () => false && typeof matchMedia' \
+  'au téléphone : le bouton'
+prouver 'l etape des lignes eclaire les lignes du telephone' modules/socle/visites/visites.js \
+  'cible: ['"'"'#ed-tel-l'"'"', '"'"'table:has(> #lines)'"'"'' 'cible: ['"'"'table:has(> #lines)'"'"'' \
+  'l'"'"'étape des lignes éclaire d'"'"'abord'
+prouver 'la visite mesure la bande collee du bas' web/public/v10/visite.js \
+  'const libre = () => (bandeCollee(zoneEl) ? H : basLibre(W, H));' 'const libre = () => H;' \
+  'pied qui se pose après'
+prouver 'la visite recentre quand le pied arrive apres coup' web/public/v10/visite.js \
+  'if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true;' 'if (false && b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true;' \
+  'pied qui se pose après'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
