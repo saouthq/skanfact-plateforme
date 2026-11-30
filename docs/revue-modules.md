@@ -9202,3 +9202,14 @@ ordinaire ne lançait pas) :
   de réception pour faire redessiner la page au retour dans la fenêtre ; il garde le second dessin lent, sans elle.
 - La mesure de cohérence des écrans lisait les couleurs du thème sombre juste après l'avoir posé : sur une machine lente,
   elle tombait sur des teintes à mi-transition et comptait quatre couleurs de trop. Elle coupe les transitions avant de lire.
+
+## 1.390.80 — L'émission de l'interface relit la fiche du client (30/11/2026)
+
+Première correction issue de la revue indépendante. Les routes qui servent l'interface de l'application (le dossier de
+travail de l'écran) ne servent que l'interface : un logiciel branché par une clé passe par les routes de chaque module,
+qui ont leurs propres règles. Une route peut désormais le dire (`sansCle`), et toutes celles du dossier de l'interface le
+disent.
+
+Et l'émission d'une facture depuis l'interface ne reprend plus le nom ni le matricule du client tels que l'écran les
+envoie : elle relit la fiche rangée dans le dossier. Deux copies de la même fiche finissent toujours par diverger, et
+c'est la fiche du dossier qui fait foi. Le passage au comptoir garde son client de caisse.

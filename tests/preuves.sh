@@ -33424,6 +33424,14 @@ EXAPP1="le Cabinet (écran et pont) n'appelle aucune fonction de cabcore qui ne 
 prouver 'exports appelés 1.390.79 a : le Cabinet appelle une fonction retirée des exports' web/public/v10/cabinet/cabcore.js \
   "missingLabel, addMonth, monthsBetween, moisDeTravail" "missingLabel, addMonth, moisDeTravail" \
   "$EXAPP1"
+# 1.390.80 — l'émission de l'interface (tests/socle/cle-v10-1390-80.test.ts).
+V10E1="une clé de l'API, même avec le geste d'émettre, n'entre pas dans la route du dossier ; la fiche du client reste celle du dossier"
+prouver 'v10 1.390.80 a : la règle sansCle n'\''est plus lue' serveur/app.ts \
+  "        if (qui.cle && r.sansCle) return" "        if (false && qui.cle && r.sansCle) return" \
+  "$V10E1"
+prouver 'v10 1.390.80 b : la fiche du client vient de la demande' serveur/v10/dossier.ts \
+  ": estObjet(rangee) ? rangee as Json : demande.client;" ": demande.client;" \
+  "$V10E1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

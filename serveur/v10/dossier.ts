@@ -438,7 +438,11 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   // place. Elle se range sur la même fiche « au comptoir » ; le nom et l'identifiant tapés restent sur la pièce (scellés).
   const passage = type === 'facture' && !ticket && !doc.clientId && estObjet(doc.passage);
   const comptoir = (ticket || retour || passage) && !doc.clientId;
-  const client: Json | null = comptoir ? { id: '__comptoir', name: rendre(t('caisse.comptoir'), 'fr') } : demande.client;
+  // Le client : sa fiche telle que le dossier la garde, jamais celle que la demande apporte (qui émet n'a pas forcément le
+  // droit de changer une fiche client). La demande ne sert que si la fiche n'est pas encore rangée.
+  const rangee = comptoir || typeof doc.clientId !== 'string' ? undefined : (await db.selectFrom('socle.dossier_v10').select('contenu')
+    .where('entreprise', '=', entreprise).where('collection', '=', 'clients').where('cle', '=', doc.clientId).executeTakeFirst())?.contenu;
+  const client: Json | null = comptoir ? { id: '__comptoir', name: rendre(t('caisse.comptoir'), 'fr') } : estObjet(rangee) ? rangee as Json : demande.client;
   if (!client || typeof client.id !== 'string' || (!comptoir && client.id !== doc.clientId)) throw new Refus('v10.client_manquant');
   // La facture électronique (brique 80) : la fiche de l'entreprise dit si elle y est soumise. Soumise, une
   // pièce dont le fichier TEIF serait refusé (un matricule, l'identifiant du client) ne s'émet pas : c'est

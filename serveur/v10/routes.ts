@@ -45,7 +45,8 @@ const PARTIES_DE_LA_PAIE = ['employees', 'payslips', 'advances', 'socialFilings'
 
 export function routesV10(ctx: Contexte): Route<never>[] {
   const routes: Route<never>[] = [];
-  const ajouter = <C>(r: Route<C>) => { routes.push(r as unknown as Route<never>); };
+  // Ce qui sert l'interface (le dossier v10) se ferme aux clés de l'API, quel que soit son geste.
+  const ajouter = <C>(r: Route<C>) => { routes.push((r.chemin.includes('/dossier-v10') ? { ...r, sansCle: true } : r) as unknown as Route<never>); };
   routes.push(...routesPresence());
 
   ajouter({

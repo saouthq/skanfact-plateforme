@@ -53,6 +53,9 @@ export type Route<C = unknown> = {
   limiteCorps?: number;
   // Toutes les lectures du travail voient la base au même instant (enTantQue, `instantane`) : l'export complet.
   instantane?: true;
+  // Une clé de l'API n'y entre jamais, quel que soit son geste : la route sert l'interface (le dossier v10), et un
+  // logiciel branché passe par les routes de chaque module.
+  sansCle?: true;
 };
 
 export class RouteSansGeste extends Error {}
@@ -311,6 +314,7 @@ export function creerApp(ctx: Contexte, routes: Route<never>[], options: { limit
         }
         // Une clé n'est pas une personne : son compte, ses appareils, ses invitations ne la regardent pas.
         if (qui.cle && !GESTES.has(r.geste)) return envoyer(403, { motif: motif('porte.cle_personnelle'), qui: [], bouton: null });
+        if (qui.cle && r.sansCle) return envoyer(403, { motif: motif('porte.cle_refuse', { geste: t(`geste.${r.geste}`) }), qui: [], bouton: null });
         // Une session ouverte par un code de caisse (brique 123) ne sert qu'à SA caisse : ni le compte (sauf se
         // déconnecter), ni une autre entreprise de la personne. Quatre chiffres n'ouvrent rien d'autre.
         if (qui.caisseDe) {
