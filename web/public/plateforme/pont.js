@@ -911,10 +911,14 @@
       if (m.statut === 'actif' && !b.dataset.confirme) {
         b.dataset.confirme = '1';
         b.textContent = 'Oui, arrêter : il ne verra plus mes livres';
-        refus(`${m.cabinet.nom} ne verra plus tes livres à partir d'aujourd'hui. Ce qu'il a déjà validé reste validé, et votre conversation reste lisible.`);
+        // (1.390.119, revue du 30/11, PONT-10) La fenêtre d'arrêt dit ce qui s'arrête : ce que le mandat confiait, et ce qui
+        // attendait encore le cabinet (les pièces envoyées qu'il n'a pas classées, il ne les verra plus).
+        const confie = PERIMETRES.filter(([k]) => (m.perimetre || []).includes(k)).map(([, l]) => l.toLowerCase());
+        refus(`${m.cabinet.nom} ne verra plus tes livres à partir d'aujourd'hui${confie.length ? ` : il ne fera plus ${confie.length > 1 ? 'ce que tu lui confiais' : 'ce que tu lui confiais'} (${confie.join(', ')})` : ''}. Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. Ce qu'il a déjà validé reste validé, votre conversation reste lisible, et un message le lui dit.`);
         b.insertAdjacentHTML('afterend', '<button type="button" class="btn" id="mandat-garder">Non, garder mon cabinet</button>'); /** @type {HTMLElement} */ (el.querySelector('#mandat-garder')).onclick = () => { void dessinerMandat(el, true); }; return;
       }
-      void agir(() => appel('DELETE', '/mandat'), b);
+      // (1.390.119, PONT-9) Le cabinet l'apprend par la conversation, AVANT qu'elle ne se ferme pour lui : il ne le savait pas.
+      void agir(async () => { await appel('POST', '/messages', { cote: 'entreprise', texte: 'J\'arrête de te confier mon dossier à partir d\'aujourd\'hui. Merci pour ton travail.' }).catch(() => null); await appel('DELETE', '/mandat'); }, b);
     };
   }
 

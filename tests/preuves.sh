@@ -34086,6 +34086,14 @@ V10AQ3=$'« à envoyer : … », par facture comme par client'
 prouver 'v10 1.390.118 c : la pastille du client se lit comme une relance faite' modules/socle/ecrans/entreprise/app-1.js \
   $'<span class="level l${g.level}" title="La relance à envoyer maintenant, d\'après le retard">à envoyer : ${h(C.REMINDER_LABELS[g.level]).toLowerCase()}</span>' $'<span class="level l${g.level}">${h(C.REMINDER_LABELS[g.level])}</span>' \
   "$V10AQ3"
+V10AR1=$'la fenêtre d\'arrêt dit ce qui était confié et ce qui attendait'
+V10AR2=$'le cabinet reçoit un message AVANT l\'arrêt'
+prouver 'v10 1.390.119 a : l arret tait ce qui attendait' web/public/plateforme/pont.js \
+  $'Les pièces que tu lui as envoyées et qu\'il n\'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. ' $'' \
+  "$V10AR1"
+prouver 'v10 1.390.119 b : le cabinet n apprend pas l arret' web/public/plateforme/pont.js \
+  $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: \'J\\\'arrête de te confier mon dossier à partir d\\\'aujourd\\\'hui. Merci pour ton travail.\' }).catch(() => null); ' $'' \
+  "$V10AR2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

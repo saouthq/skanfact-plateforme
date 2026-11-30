@@ -9754,3 +9754,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   le relevé. Et une ligne du relevé ouvrait sa facture DERRIÈRE la fenêtre restée par-dessus : la fenêtre se ferme d'abord.
 - **V-15** : la pastille de la colonne « Retard » des relances dit la relance À ENVOYER (« 1396 j · à envoyer : dernière
   relance ») : « Dernière relance » seule se lisait comme une relance déjà faite, à côté de « Dernière relance : jamais ».
+
+## 1.390.119 — Arrêter son cabinet : ce qui s'arrête, et le cabinet prévenu (revue du 30/11, PONT-9, PONT-10)
+
+- **PONT-10** : la fenêtre d'arrêt dit ce que le mandat confiait (« la comptabilité, les déclarations… ») et ce qui
+  attendait encore le cabinet : les pièces envoyées et pas encore classées, il ne les verra plus.
+- **PONT-9** : le cabinet n'apprenait l'arrêt que par un « Introuvable. ». Un message part dans la conversation AVANT
+  l'arrêt (« J'arrête de te confier mon dossier à partir d'aujourd'hui »). Reste : le portefeuille du cabinet ne garde pas
+  la trace d'un dossier dont le mandat s'est arrêté (une liste « mandats arrêtés » demande un écran à décider).
