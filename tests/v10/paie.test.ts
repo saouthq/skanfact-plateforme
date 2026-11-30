@@ -208,6 +208,9 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
       salaries.push(s);
       bulletins.push(b);
     }
+    // (1.390.91) Les régimes de contrat vivent dans les réglages de paie du dossier, comme chez un client : le serveur y
+    // lit qu'un CIVP ne cotise pas et ne paie pas d'impôt.
+    expect((await e.envoyer('_racine', [['payrollSettings', { regimesContrat: { civp: { cnssEmployee: 0, cnssEmployer: 0, sansIrpp: true }, cdd: { cnssEmployer: 12.5 }, saisonnier: { solidarity: 0.5 } } }]])).statut).toBe(200);
     expect((await e.envoyer('employees', salaries.map((s) => [s.id, s]))).statut).toBe(200);
     const envoi = await e.envoyer('payslips', bulletins.map((b) => [b.id, b]));
     expect(envoi.statut, JSON.stringify(envoi.corps)).toBe(200);
@@ -222,6 +225,21 @@ describe('la paie du dossier v10, tenue par le serveur', () => {
     // Le banc a mesuré quelque chose : des régimes sans IRPP, des familles au plafond, des primes libres.
     expect(bulletins.filter((b) => (b.computed.regime as { sansIrpp?: boolean } | null)?.sansIrpp).length).toBeGreaterThan(10);
     expect(bulletins.filter((b) => Number(b.computed.freeBonus) > 0).length).toBeGreaterThan(10);
+  });
+
+  it('un bulletin calculé sans la CNSS ou sans l\'impôt que l\'entreprise applique est refusé, rien n\'est écrit (BACK-2)', async () => {
+    const e = await essai();
+    const s = salarie('s1', { name: 'Sonia Khelifi', contract: 'cdi', grossSalary: 1500 });
+    expect((await e.envoyer('employees', [[s.id, s]])).statut).toBe(200);
+    // Le poste envoie un barème sans CNSS ni impôt : la déclaration CNSS aurait dit 0.
+    const sansRien = ecran.baremesPaie({ cnssEmployee: 0, cnssEmployer: 0, brackets: [{ upTo: null, rate: 0 }] });
+    const faux = await e.envoyer('payslips', [['b1', bulletin('b1', s, 2026, 10, {}, sansRien)]]);
+    expect(faux.statut).toBe(403);
+    expect(String(faux.corps.motif)).toBe('Le bulletin de Sonia Khelifi (10/2026) a été calculé sans la CNSS ou sans l\'impôt que l\'entreprise applique : recharge la page et refais le bulletin — rien n\'a été enregistré.');
+    expect((await admin.query('select count(*) n from paie.bulletin where entreprise = $1', [e.ent])).rows[0].n).toBe(0n);
+    // Le barème de l'entreprise passe ; un taux de CNSS d'un autre mois (non nul) aussi.
+    const juste = await e.envoyer('payslips', [['b1', bulletin('b1', s, 2026, 10, {}, ecran.baremesPaie({}))], ['b2', bulletin('b2', s, 2026, 9, {}, ecran.baremesPaie({ cnssEmployee: 8.5 }))]]);
+    expect(juste.statut, JSON.stringify(juste.corps)).toBe(200);
   });
 
   it('un bulletin garde son barème : une loi de finances plus tard, il se relit et se paie au même millime', async () => {

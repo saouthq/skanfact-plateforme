@@ -9367,3 +9367,13 @@ Revue indépendante, BACK-1.
 - **Une retenue à la source au-delà de 25 % ne s'émet pas.** La liste des taux reste ouverte (« Autre taux… ») ; au-delà
   du plus haut taux connu, ce n'est plus une retenue.
 - Un test confronte ces listes à celles que l'écran propose. À VÉRIFIER à chaque loi de finances.
+
+## 1.390.91 — Le barème d'un bulletin reçu par le serveur (30/11/2026)
+
+Revue indépendante, BACK-2.
+
+- **Un bulletin calculé sans la CNSS ou sans l'impôt que l'entreprise applique est refusé.** Le serveur recalculait le
+  bulletin avec le barème que le poste lui envoyait : un barème sans CNSS ni impôt passait, et la déclaration CNSS disait
+  0. Il compare désormais ce barème à celui que le moteur de l'écran tire des réglages de paie du dossier et du régime du
+  contrat (un CIVP ne cotise pas). Les autres écarts passent : les taux d'un mois passé ont pu être autres, et le serveur
+  ne garde pas leur histoire. Un bulletin qui garde son barème figé n'est pas recontrôlé.

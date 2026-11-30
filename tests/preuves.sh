@@ -33593,6 +33593,11 @@ prouver 'v10 1.390.90 b : une retenue à 40 % scellée' serveur/ventes/pieces.ts
   '  if (p.taux_retenue > TAUX_RETENUE_MAX) throw' '  if (false) throw' \
   "$V10M2"
 
+V10N1='un bulletin calculé sans la CNSS ou sans l'\''impôt que l'\''entreprise applique est refusé, rien n'\''est écrit (BACK-2)'
+prouver 'v10 1.390.91 a : le barème du poste cru sur parole' serveur/v10/paie.ts \
+  '    if (attendu && ((b.bareme.cnssSalarie === 0n' '    if (false && ((b.bareme.cnssSalarie === 0n' \
+  "$V10N1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

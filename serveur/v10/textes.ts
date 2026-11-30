@@ -30,6 +30,7 @@ declarerTextes({
   'v10.bulletin_salarie': 'un bulletin de {periode} nomme un salarié qui n\'existe plus : rien n\'a été enregistré',
   'v10.bulletin_periode': 'un bulletin de {salarie} n\'a pas de mois valable : rien n\'a été enregistré',
   'v10.bulletin_sans_bareme': 'le bulletin de {salarie} ({periode}) n\'a pas gardé le barème qui l\'a calculé : ouvre-le et enregistre-le à nouveau. Rien n\'a été enregistré',
+  'v10.bulletin_bareme_autre': 'le bulletin de {salarie} ({periode}) a été calculé sans la CNSS ou sans l\'impôt que l\'entreprise applique : recharge la page et refais le bulletin — rien n\'a été enregistré',
   'v10.bulletin_bareme': 'le barème du bulletin de {salarie} ({periode}) est illisible (un taux entre 0 et 100 à quatre décimales au plus, un montant au millime) : rien n\'a été enregistré',
   'v10.bulletin_css_finie': 'le bulletin de {salarie} ({periode}) retient une contribution sociale de solidarité alors que sa règle s\'arrête le {fin} : recharge la page, puis ouvre ce bulletin et enregistre-le à nouveau (il se recalcule sans elle). Rien n\'a été enregistré',
   'v10.bulletin_saisie': 'le bulletin de {salarie} ({periode}) a un brut, des jours, une prime ou une retenue illisible (un montant au millime, positif pour une retenue ; des jours au millième) : rien n\'a été enregistré',

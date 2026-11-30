@@ -19,7 +19,7 @@ import { Refus } from '../erreurs.ts';
 import '../paie/textes.ts';
 import { tracer } from '../trace.ts';
 import { aVraimentChange, canonique, estJour, estObjet, exact, nombreEnTexte, objetDuDossier, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
-import { codeDeLEcran } from './teif.ts';
+import { codeDeLEcran, commeLaV10 } from './teif.ts';
 import './textes.ts';
 
 // (1.266.3) Les règles datées de la paie, les MÊMES que l'écran (cadrage 16 § 10.1, point 1) : lues dans son moteur.
@@ -184,10 +184,39 @@ async function lireBulletin(tx: Transaction, entreprise: string, utilisateur: st
   };
 }
 
+// (1.390.91, revue du 30/11, BACK-2) Le barème que l'entreprise applique aujourd'hui à CE salarié : ses réglages de paie
+// (`_racine/payrollSettings`), le régime de son contrat et la fin de la CSS — calculé par le moteur de l'écran lui-même.
+// Le serveur croyait le barème que le poste lui envoyait : un bulletin sans CNSS ni impôt était gardé, et la déclaration
+// CNSS disait 0.
+type Coeur = { payrollSettings: (d: unknown) => unknown; computePayslip: (e: unknown, i: unknown, s: unknown) => { bareme?: unknown } };
+async function baremeAttendu(tx: Transaction, entreprise: string, ref: string, annee: number, mois: number): Promise<BaremePaie | null> {
+  const lu = async (collection: string, cle: string) => { const o = await objetDuDossier(tx, entreprise, collection, cle); return o === null ? {} : commeLaV10(o); };
+  const coeur = codeDeLEcran<Coeur>('core.js');
+  const reglages = coeur.payrollSettings({ payrollSettings: await lu('_racine', 'payrollSettings'), company: await lu('_racine', 'company') });
+  const c = coeur.computePayslip(ref === '' ? {} : await lu('employees', ref), { year: annee, month: mois, gross: 0 }, reglages);
+  return estObjet(c.bareme) ? lireBareme(c.bareme) : null;
+}
+const baremeFige = (q: unknown) => {
+  const c = estObjet(q) && estObjet(q.computed) ? q.computed : null;
+  const b = c && estObjet(c.bareme) ? lireBareme(c.bareme) : null;
+  return b ? baremeEnJson(b) : null;
+};
+
 // ── Tenir un bulletin au serveur ─────────────────────────────────────────────────────────────────
-async function tenirBulletin(tx: Transaction, entreprise: string, utilisateur: string, cle: string, p: Json): Promise<void> {
+async function tenirBulletin(tx: Transaction, entreprise: string, utilisateur: string, cle: string, p: Json, avant: unknown = null): Promise<void> {
   const db = requetes(tx);
   const b = await lireBulletin(tx, entreprise, utilisateur, p);
+  // Un barème qui change (un bulletin nouveau, ou recalculé) ne peut pas OUBLIER ce que l'entreprise applique : la CNSS
+  // (salarié, employeur) et l'impôt. Les autres écarts passent — les taux d'un mois passé ont pu être autres, et le
+  // serveur ne garde pas leur histoire. Un bulletin qui garde son barème figé (5.0.0) passe tel quel.
+  if (baremeFige(avant) !== baremeEnJson(b.bareme)) {
+    const attendu = await baremeAttendu(tx, entreprise, typeof p.employeeId === 'string' ? p.employeeId : '', b.annee, b.mois);
+    const sansImpot = (x: BaremePaie) => x.sansIrpp === true || !x.tranches.some((t) => t.taux > 0n);
+    if (attendu && ((b.bareme.cnssSalarie === 0n && attendu.cnssSalarie > 0n) || (b.bareme.cnssEmployeur === 0n && attendu.cnssEmployeur > 0n)
+      || (sansImpot(b.bareme) && !sansImpot(attendu)))) {
+      throw new Refus('v10.bulletin_bareme_autre', { valeurs: { salarie: b.salarie.nom, periode: `${String(b.mois).padStart(2, '0')}/${b.annee}` } });
+    }
+  }
   const k = b.calcul;
   const champs = {
     salarie: b.salarie.id, annee: b.annee, mois: b.mois,
@@ -367,7 +396,7 @@ export async function suivrePaie(tx: Transaction, entreprise: string, utilisateu
 
   // 3. Chaque bulletin changé, recalculé et tenu : ceux qui existaient d'abord (un bulletin qui change de mois libère le sien).
   const tenus = bulletins.filter((c) => estObjet(c.apres)).sort((x, y) => Number(x.avant === null) - Number(y.avant === null));
-  for (const c of tenus) await tenirBulletin(tx, entreprise, utilisateur, c.cle, c.apres as Json);
+  for (const c of tenus) await tenirBulletin(tx, entreprise, utilisateur, c.cle, c.apres as Json, c.avant);
 
   // 4. Les écritures des mois touchés, avant et après l'envoi (en totaux, sans un nom).
   if (bulletins.length) {
