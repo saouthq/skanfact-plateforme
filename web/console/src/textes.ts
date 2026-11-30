@@ -5006,6 +5006,8 @@ declarerTextes({
   'console.ecran.reglages.g.contenu.abonnes_n': '{n} entreprises ont {offre} aujourd\'hui : à leur prochaine période, elles le liront sur leur facture',
   'console.ecran.reglages.g.contenu.perdent_0': 'aucune entreprise n\'a {offre} aujourd\'hui',
   'console.ecran.reglages.g.contenu.perdent_1': 'une entreprise a {offre} aujourd\'hui : à sa prochaine période, ce module se fermera chez elle, sauf acheté seul depuis sa fiche',
+  'console.ecran.reglages.g.contenu.perdent_seul_1': 'une entreprise a {offre} aujourd\'hui : à sa prochaine période, ce module se fermera chez elle (il ne s\'achète pas seul)',
+  'console.ecran.reglages.g.contenu.perdent_seul_n': '{n} entreprises ont {offre} aujourd\'hui : à leur prochaine période, ce module se fermera chez elles (il ne s\'achète pas seul)',
   'console.ecran.reglages.g.contenu.perdent_n': '{n} entreprises ont {offre} aujourd\'hui : à leur prochaine période, ce module se fermera chez elles, sauf acheté seul depuis leur fiche',
   'console.ecran.reglages.g.contenu.motif_aide': 'pourquoi ce changement : il ira dans le journal, avec ton nom',
   'console.ecran.reglages.g.contenu.bouton': 'préparer ce changement',

@@ -113,6 +113,8 @@ type ContenuDuJour = Record<QuoiContenu, number | null>;
 type ContenuAVenir = { offre: Offre; quoi: QuoiContenu; nombre: number; aPartirDu: string; motif: string | null; par: string | null; le: string | null };
 type Contenus = { duJour: Record<Offre, ContenuDuJour>; aVenir: ContenuAVenir[] };
 const estModule = (q: QuoiContenu) => MODULES_DE_CONTENU.includes(q);
+// (1.390.99, NCONS-4) Les modules qui s'achètent seuls (la paie, la comptabilité complète) : « sauf acheté seul » ne se dit que d'eux.
+const MODULES_ACHETABLES: readonly QuoiContenu[] = ['paie', 'compta'];
 // Ce que dit la case d'un module : « comprise » / « achetée seule » pour ce qui s'achète seul, « compris » / « non compris »
 // pour le reste (accordé à son nom).
 const etatDuModule = (q: QuoiContenu, n: number) => dire(q === 'paie' || q === 'compta' ? `${K}.c.module_${n === 1 ? 'compris' : 'seul'}` : `${K}.c.etat.${q}_${n === 1 ? 'oui' : 'non'}`);
@@ -1403,7 +1405,7 @@ function FenetreContenu({ d, offreDepart, quoiDepart, fermer, fait }: { d: Donne
                     <p>{maj(dire(`${K}.p.offre.${offre}`))} : {avant !== null ? <><del data-donnee>{contenuEnMots(quoi, avant)}</del> → </> : null}
                       <ins data-donnee>{contenuEnMots(quoi, nombre)}</ins></p>
                     {inverse ? <p className="c-rg-prix-attention">{phrase(`${K}.g.contenu.inverse.${offre}`, { ...valeurs, chez: contenuEnMots(quoi, chezLAutre ?? 0) })}</p>
-                      : estModule(quoi) && nombre === 0 && abonnes > 0 ? <p className="c-rg-prix-attention">{maj(selon(abonnes, `${K}.g.contenu.perdent`, valeurs))}.</p>
+                      : estModule(quoi) && nombre === 0 && abonnes > 0 ? <p className="c-rg-prix-attention">{maj(selon(abonnes, `${K}.g.contenu.${MODULES_ACHETABLES.includes(quoi) ? 'perdent' : 'perdent_seul'}`, valeurs))}.</p>
                         : <p className="c-sous">{maj(selon(abonnes, `${K}.g.contenu.abonnes`, valeurs))}.</p>}
                   </div>
                 )}

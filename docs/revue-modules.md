@@ -9461,3 +9461,17 @@ Revue indépendante, NCONS-2 et NCONS-3.
 - **La fiche d'un client de la console ne montre que ce qui le concerne** : la facture d'un cabinet qui ne s'était pas
   faite seule paraissait sur chaque fiche, en « essai qui finit le — (il y a NaN jours) », avec un « Préparer sa
   facture… » qui proposait une année d'avance. Et la ligne « offre choisie » dit pourquoi sa facture n'est pas partie.
+
+## 1.390.99 — Un changement d'offre préparé ne ferme rien avant sa date (30/11/2026)
+
+Revue indépendante, NCONS-4.
+
+- **Le contenu d'une offre qui décide aujourd'hui** est celui du premier jour de la période payée QUI COURT. Une période
+  payée d'avance pendant l'essai (B6) ne court pas encore : c'est le contenu d'aujourd'hui qui décide jusqu'à son premier
+  jour (`jourDuContenu`). Préparer « le stock non compris dans Essentiel » au 30/12 fermait le stock dès le 30/11 chez
+  une entreprise en essai qui avait payé Essentiel à partir du 31/12 ; la paie et la comptabilité, que son offre ne
+  comprend pas aujourd'hui non plus, restent fermées tout de suite (B6). Le compte de ce que l'offre comprend lit le
+  même jour.
+- **La carte du client** écrit une liste « la paie, la comptabilité complète et le stock », jamais « et … et ».
+- **La console** ne dit « sauf acheté seul » que d'un module qui s'achète seul (la paie, la comptabilité complète) ; pour
+  le stock et la trésorerie, « il ne s'achète pas seul ».

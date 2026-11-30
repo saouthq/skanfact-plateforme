@@ -46,13 +46,21 @@ export function offreQuiDecide(f: Faits, e: Etat): Offre | null {
   return null;
 }
 
+// Le jour dont le contenu de l'offre décide : le premier de la période payée qui court. (1.390.99, revue du 30/11,
+// NCONS-4) Une période payée d'avance pendant l'essai (B6) ne commence pas encore : c'est le contenu d'AUJOURD'HUI qui
+// décide jusqu'à son premier jour — un changement préparé pour cette date ne ferme rien avant elle.
+export function jourDuContenu(f: Faits, jour: string): string {
+  const debut = debutDeLaPeriode(f);
+  return debut && debut <= jour ? debut : jour;
+}
+
 export function modulesFermes(f: Faits | null, jour: string): ModuleDeLOffre[] {
   if (!f) return [];
   const offre = offreQuiDecide(f, etatAbonnement(f, jour));
   if (!offre) return [];
   // Fermé : l'offre ne le contient pas au premier jour de la période (0 ; un contenu inconnu ne ferme rien), et il n'est
   // pas acheté seul (14c, deuxième partie).
-  const au = debutDeLaPeriode(f) ?? jour;
+  const au = jourDuContenu(f, jour);
   return MODULES_OPTIONNELS.filter((m) => regleAu(f.contenu?.[offre]?.[m] ?? [], au)?.[0] === 0 && !(f.modules ?? []).some((x) => x === m));
 }
 
@@ -84,14 +92,14 @@ export async function cabinetTientLaPaie(tx: Transaction, entreprise: string, jo
 
 // Avant d'écrire dans le dossier : un objet NOUVEAU dans une partie d'un module fermé est refusé, quoi que l'écran
 // envoie ; le refus dit ce qui est fermé, ce qui reste, et mène à l'abonnement.
-export async function refuserHorsOffre(tx: Transaction, entreprise: string, nouveaux: readonly { collection: string }[]): Promise<void> {
+export async function refuserHorsOffre(tx: Transaction, entreprise: string, nouveaux: readonly { collection: string }[], jour = aujourdhuiATunis()): Promise<void> {
   const touches = MODULES_OPTIONNELS.filter((m) => nouveaux.some((c) => PARTIES_DU_MODULE[m].includes(c.collection)));
   if (!touches.length) return;
-  const fermes = await modulesFermesPourMoi(tx, entreprise);
+  const fermes = await modulesFermesPourMoi(tx, entreprise, jour);
   for (const m of touches) {
     if (!fermes.includes(m)) continue;
     const faitsSeuls = m === 'paie' && nouveaux.every((c) => !PARTIES_DU_MODULE.paie.includes(c.collection) || FAITS_DU_CLIENT.includes(c.collection));
-    if (faitsSeuls && await cabinetTientLaPaie(tx, entreprise)) continue;
+    if (faitsSeuls && await cabinetTientLaPaie(tx, entreprise, jour)) continue;
     throw new Refus(`abonnement.offre.${m}`, { bouton: 'socle.abonnement.voir' });
   }
 }
@@ -111,7 +119,7 @@ export async function ceQueLOffreCompte(tx: Transaction, entreprise: string, jou
   const offre = offreQuiDecide(f, etatAbonnement(f, jour));
   if (!offre) return null;
   // Ce que l'offre comprend : le contenu de la période qui court (son premier jour), comme sa facture l'a compté.
-  const v = (await tx.query('select plateforme.ce_que_l_offre_compte($1, $2, $3::date, $4::date) v', [entreprise, offre, jour, debutDeLaPeriode(f) ?? jour])).rows[0]?.v as
+  const v = (await tx.query('select plateforme.ce_que_l_offre_compte($1, $2, $3::date, $4::date) v', [entreprise, offre, jour, jourDuContenu(f, jour)])).rows[0]?.v as
     { comptes?: Record<string, unknown>; inclus?: Record<string, unknown> } | null | undefined;
   if (!v?.comptes || !v.inclus) return null;
   const c = v.comptes, i = v.inclus;

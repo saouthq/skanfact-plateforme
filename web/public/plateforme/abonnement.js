@@ -93,7 +93,8 @@
   // (1.388.78) Ceux qui s'achètent seuls ; le stock et la trésorerie, eux, viennent avec l'offre qui les comprend.
   const ACHETABLES = ['paie', 'compta'];
   /** @param {string[]} ms */
-  const enListe = (ms) => ms.map((m) => MODULES[m] || m).join(' et ');
+  // (1.390.99, NCONS-4) « la paie, la comptabilité complète et le stock » : une virgule avant le dernier, jamais « et … et ».
+  const enListe = (ms) => { const n = ms.map((m) => MODULES[m] || m); return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : n.join(''); };
 
   // Les lignes d'une carte : les fonctions de l'offre, puis ce qu'elle compte. Un nombre inconnu ne se dit pas.
   /** @param {string} k @param {Contenu} c @param {Contenu} [essentiel] */

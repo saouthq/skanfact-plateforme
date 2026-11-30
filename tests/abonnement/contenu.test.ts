@@ -19,7 +19,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { ajouter as ajouterALEquipe, titulaire as designerTitulaire } from '../../base/equipe.ts';
 import { lireFaits, plusJours, plusMois, type Faits } from '../../serveur/abonnement/etat.ts';
-import { modulesFermes } from '../../serveur/abonnement/offre.ts';
+import { modulesFermes, refuserHorsOffre } from '../../serveur/abonnement/offre.ts';
 import { routesAbonnement } from '../../serveur/abonnement/routes.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
@@ -263,13 +263,18 @@ describe('ce que chaque offre comprend, réglé dans la console', () => {
     const lendemain = plusJours(date, 1);
     expect(modulesFermes(await faitsSi(plusJours(date, 300)), lendemain)).toEqual(['paie', 'compta']);
     expect(modulesFermes(await faitsSi(plusJours(plusMois(date, 12), -1)), lendemain)).toEqual(['paie', 'stock', 'pilotage']);
-    // La période qui court commence à la date : le serveur refuse un mouvement de stock, une affaire, un compte NEUFS,
-    // en disant ce qui reste ; ce qui existe se corrige et se supprime ; les achats restent ouverts.
+    // (1.390.99, NCONS-4) Payée d'avance, la période commence à la date : AUJOURD'HUI, le contenu d'aujourd'hui décide et le
+    // stock reste ouvert — un changement préparé ne ferme rien avant sa date.
+    expect(modulesFermes(await faitsSi(plusJours(plusMois(date, 12), -1)), jour)).toEqual(['paie', 'compta']);
+    const avantLaDate = await ecrire([nouveau('stockAdjustments', 'aj-avance', { itemId: 'farine', qty: 1, reason: 'inventaire' })]);
+    expect(avantLaDate.statut, JSON.stringify(avantLaDate.corps)).toBe(200);
+    // Le lendemain de la date, la période qui court commence à la date : le serveur refuse un mouvement de stock, une
+    // affaire, un compte NEUFS, en disant ce qui reste ; ce qui existe se corrige et se supprime ; les achats restent ouverts.
+    // (L'horloge du serveur ne se déplace pas : la porte se juge au lendemain de la date, par la fonction que l'écriture appelle.)
     for (const [collection, module] of [['stockAdjustments', 'stock'], ['serials', 'stock'], ['depots', 'stock'], ['accounts', 'pilotage'], ['movements', 'pilotage'], ['projects', 'pilotage']]) {
-      const r = await ecrire([nouveau(collection ?? '', `${collection}-neuf`)]);
-      expect(r.statut, collection).toBe(403);
-      expect(r.corps.bouton).toBe('socle.abonnement.voir');
-      expect(String(r.corps.motif)).toMatch(module === 'stock' ? /^Le stock n'est pas dans ton offre/ : /^La trésorerie et les affaires ne sont pas dans ton offre/);
+      const refus = await enTantQue(pool, qui?.utilisateur ?? null, (tx) => refuserHorsOffre(tx, ent, [{ collection: collection ?? '' }], lendemain).then(() => null, (e: unknown) => e as { message?: string; bouton?: string | null }));
+      expect(refus?.bouton, collection).toBe('socle.abonnement.voir');
+      expect(String(refus?.message)).toMatch(module === 'stock' ? /^Le stock n'est pas dans ton offre/ : /^La trésorerie et les affaires ne sont pas dans ton offre/);
     }
     const lus = (await appeler('GET', `/entreprises/${ent}/dossier-v10`, p.jeton)).corps.objets as Objet[];
     const aj = lus.find((o) => o.collection === 'stockAdjustments' && o.cle === 'aj-1');

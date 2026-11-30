@@ -33708,6 +33708,18 @@ prouver 'v10 1.390.98 c : le bandeau jamais relu' web/public/plateforme/message.
     relire();' '    enLecture = lecture;' \
   "$V10W3"
 
+V10X1='payé d'\''avance pendant l'\''essai : la paie et la comptabilité ferment (B6), le stock reste ouvert jusqu'\''au premier jour de la période (NCONS-4)'
+V10X2='la carte du client écrit sa liste « a, b et c », et la console ne dit « sauf acheté seul » que de ce qui s'\''achète seul'
+prouver 'v10 1.390.99 a : le contenu de demain décide aujourd'"'"'hui' serveur/abonnement/offre.ts \
+  '  return debut && debut <= jour ? debut : jour;' '  return debut ?? jour;' \
+  "$V10X1"
+prouver 'v10 1.390.99 b : la liste « et … et »' web/public/plateforme/abonnement.js \
+  'return n.length > 1 ? `${n.slice(0, -1).join('"'"', '"'"')} et ${n[n.length - 1]}` : n.join('"'"''"'"');' 'return n.join('"'"' et '"'"');' \
+  "$V10X2"
+prouver 'v10 1.390.99 c : sauf acheté seul pour le stock' web/console/src/ecrans/Reglages.tsx \
+  "MODULES_ACHETABLES.includes(quoi) ? 'perdent' : 'perdent_seul'" "'perdent'" \
+  "$V10X2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
