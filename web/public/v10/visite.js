@@ -706,7 +706,7 @@
     if (sens < 0) cur.consequences = false;
     if (i < 0) i = 0;
     if (i >= cur.p.etapes.length) { finir(); return; }
-    cur.i = i; cur.t0 = Date.now(); cur.defile = false; cur.redefile = false; cur.couper = false; cur.clic = 0; cur.pret = false; cur.valeur0 = undefined; cur.perdu = false; cur.pointe = -1; cur.sens = sens;
+    cur.i = i; cur.t0 = Date.now(); cur.defile = false; cur.redefile = 0; cur.couper = false; cur.clic = 0; cur.pret = false; cur.valeur0 = undefined; cur.perdu = false; cur.pointe = -1; cur.sens = sens;
     (cur.montrees || (cur.montrees = new Set())).add(i);
     // Ce qui ne vaut que pour l'étape qu'on quitte : un essai en cours, un geste, la zone déjà vue,
     // l'état du geste à l'entrée, les boutons nommés.
@@ -1489,14 +1489,18 @@
       // (1.390.59) La page se dessinait encore quand on a amené la cible à l'écran : ce qui s'est posé
       // au-dessus l'a repoussée sous le bas de l'écran (au téléphone, « Les relances » à 925 px pour
       // 664). Une fois, dans les premières secondes de l'étape, on la ramène.
-      if (cur.defile && !cur.redefile && !cur.mini && Date.now() - cur.t0 < 3000) {
+      if (cur.defile && cur.redefile < 2 && !cur.mini && Date.now() - cur.t0 < 3000) {
         const rr = zoneEl.getBoundingClientRect();
-        if (rr.bottom < 0 || rr.top > H) { cur.defile = false; cur.redefile = true; }
+        // (1.390.68) Ou une zone plus haute que ce qui reste d'écran est redescendue : la page s'est redessinée et
+        // remise en haut après le premier défilement (au téléphone, la liste des clients ne dépassait plus que de
+        // 33 px sous la barre ; le panneau du cabinet commençait à 490 px). On la reprend — deux fois au plus.
+        const grandeDescendue = () => { const bl = basLibre(W, H); return rr.top > 120 && rr.height >= bl - 80 && rr.bottom > bl - 10; };
+        if (rr.bottom < 0 || rr.top > H || (!bandeCollee(zoneEl) && grandeDescendue())) { cur.defile = false; cur.redefile++; }
         // (1.390.67) Ou une bande collée en bas est arrivée après coup (le pied d'une pièce se pose une fois la page
         // dessinée) et couvre la cible : on la recentre au-dessus, une fois.
         else if (!bandeCollee(zoneEl)) {
           const b = basLibre(W, H);
-          if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true; defilerDe(zoneEl, Math.round(rr.top - (60 + (b - 60 - rr.height) / 2))); }
+          if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = 2; defilerDe(zoneEl, Math.round(rr.top - (60 + (b - 60 - rr.height) / 2))); }
         }
       }
       if (!cur.defile && !cur.mini) {

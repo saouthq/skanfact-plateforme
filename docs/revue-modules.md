@@ -8954,3 +8954,20 @@ pièce, même quand il se pose après le premier défilement — et centre ce qu
 Dans les Relances, au téléphone, la carte d'une facture porte deux boutons en haut (« Relancer » et « Actions ») ; son
 titre ne leur laissait la place que d'un seul, et l'objet de la facture passait dessous, coupé en plein mot
 (« Hébergement et superv… »). La place se mesure maintenant sur les boutons de chaque carte.
+
+## 1.390.68 — au téléphone, chaque étape de la découverte éclaire quelque chose
+
+Jouée jusqu'au bout au téléphone, la découverte avait encore dix étapes qui n'éclairaient rien : la bulle restait au
+milieu de l'écran, sans anneau. Elles visaient ce que le téléphone ne montre pas :
+
+- les tableaux des clients, des fournisseurs, des achats et des bulletins — au téléphone, ce sont des cartes ; le panneau
+  des statistiques — au téléphone, une colonne de chiffres. Chaque étape garde sa cible d'ordinateur en tête, et éclaire
+  les cartes quand le tableau est caché ;
+- le pied du menu (« Me guider », « L'Aide », la version en service) — au téléphone, il vit dans « Plus », en bas de
+  l'écran. L'étape éclaire ce bouton, et sa phrase le dit (« Au téléphone, l'Aide est dans « Plus » »).
+
+Une fois visées, les listes des clients et des fournisseurs restaient en bas, sous la barre d'onglets : la page se
+redessine après le premier défilement et se remet en haut, et la visite ne reprenait qu'une cible entièrement hors de
+l'écran — la liste dépassait encore de 33 px. Une zone plus haute que ce qui reste d'écran, redescendue dans les trois
+premières secondes, se reprend maintenant, deux fois au plus (un onglet qui se pose, puis son contenu : le panneau du
+cabinet comptable, une fois sur deux, s'arrêtait à 490 px).

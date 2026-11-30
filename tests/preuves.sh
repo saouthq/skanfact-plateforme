@@ -7918,7 +7918,7 @@ prouver "une étape du devis qui attend un panneau absent en ligne" modules/socl
   "        { cible: '#p-pj', cote: 'dessus', titre: 'Les pièces jointes', facultatif: true," "        { cible: '#p-maj', cote: 'dessus', titre: 'Les pièces jointes'," \
   "$VEL"
 prouver "la découverte qui attend le panneau des mises à jour" modules/socle/visites/visites.js \
-  "        { page: '#/parametres', cible: '#app-version', cote: 'droite', titre: 'Les mises à jour'," "        { page: '#/parametres', cible: '#p-maj', cote: 'droite', titre: 'Les mises à jour'," \
+  "        { page: '#/parametres', cible: ['#app-version', PLUS_TEL], cote: 'droite', titre: 'Les mises à jour'," "        { page: '#/parametres', cible: '#p-maj', cote: 'droite', titre: 'Les mises à jour'," \
   "$VEL"
 prouver "la découverte qui attend la copie vers une clé" modules/socle/visites/visites.js \
   "cible: '#p-appareils', cote: 'dessous', titre: 'Tes données à l\\'abri'," "cible: '#p-externe', cote: 'dessous', titre: 'Tes données à l\\'abri'," \
@@ -33417,8 +33417,21 @@ prouver 'la visite mesure la bande collee du bas' web/public/v10/visite.js \
   'const libre = () => (bandeCollee(zoneEl) ? H : basLibre(W, H));' 'const libre = () => H;' \
   'pied qui se pose après'
 prouver 'la visite recentre quand le pied arrive apres coup' web/public/v10/visite.js \
-  'if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true;' 'if (false && b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = true;' \
+  'if (b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = 2;' 'if (false && b < H - 4 && rr.height < b - 80 && rr.bottom > b - 10) { cur.redefile = 2;' \
   'pied qui se pose après'
+# (1.390.68) La découverte au téléphone : chaque étape éclaire quelque chose.
+prouver 'les listes de la decouverte visent leurs cartes au telephone' modules/socle/visites/visites.js \
+  "page: '#/clients', cible: ['#list-wrap table.list', '#view table.list', '#list-wrap .lc-cartes']" "page: '#/clients', cible: ['#list-wrap table.list', '#view table.list']" \
+  'les listes visent aussi leurs cartes'
+prouver 'le pied du menu se cherche dans Plus au telephone' modules/socle/visites/visites.js \
+  "const PLUS_TEL = '.sb-onglets [data-tel=\"plus\"]';" "const PLUS_TEL = '#rien';" \
+  'ce que porte le pied du menu'
+prouver 'une grande zone redescendue apres le rendu se reprend' web/public/v10/visite.js \
+  '(!bandeCollee(zoneEl) && grandeDescendue())' '(!bandeCollee(zoneEl) && false)' \
+  'se remet en haut après le premier'
+prouver 'une grande zone se reprend deux fois au plus' web/public/v10/visite.js \
+  'if (cur.defile && cur.redefile < 2 && !cur.mini' 'if (cur.defile && cur.redefile < 1 && !cur.mini' \
+  'deux fois (l'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

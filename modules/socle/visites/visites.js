@@ -931,6 +931,10 @@
     // chacune), les lignes d'une pièce se lisent une par rangée, et l'aperçu est AU-DESSUS. Une étape qui dirait « à droite »
     // ou « au bout de chaque ligne » décrirait un écran que le visiteur n'a pas sous les yeux.
     const auDoigt = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+  // (1.390.68) Au téléphone, le pied du menu n'existe pas : ce qu'il porte (Me guider, l'Aide, la version) vit
+  // dans « Plus », en bas de l'écran. L'étape éclaire ce bouton, et sa phrase dit où chercher.
+  const PLUS_TEL = '.sb-onglets [data-tel="plus"]';
+  const dansPlus = (texte, ou) => (auDoigt() ? `${texte} Au téléphone, ${ou} dans <b>« Plus »</b>, en bas de l'écran.` : texte);
     visite({
       id: 'decouvrir', theme: 'demarrer', type: 'decouverte', exemple: true, duree: '12 min',
       titre: 'Découvrir SkanFact avec un exemple',
@@ -996,20 +1000,20 @@
         { page: '#/contrats', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'La facturation récurrente',
           texte: 'Un client que tu factures chaque mois du même montant ? Un contrat prépare la facture à la date prévue ; tu n\'as qu\'à l\'émettre.' },
         // — Clients et catalogue
-        { chapitre: 'Clients et catalogue', couleur: 'vendre', page: '#/clients', cible: ['#list-wrap table.list', '#view table.list'], zone: ['#list-wrap table.list', '#view table.list'], cote: 'dessus', titre: 'Les clients',
+        { chapitre: 'Clients et catalogue', couleur: 'vendre', page: '#/clients', cible: ['#list-wrap table.list', '#view table.list', '#list-wrap .lc-cartes'], zone: ['#list-wrap table.list', '#view table.list', '#list-wrap .lc-cartes'], cote: 'dessus', titre: 'Les clients',
           texte: 'Tes clients, et <b>ce que chacun te doit</b>. Une ligne ouvre sa fiche.' },
         { page: fiche('client'), cible: '#view .page-head', cote: 'dessous', titre: 'La fiche d\'un client',
           texte: 'Tout ce qui le concerne : ses pièces, ce qu\'il te doit, ses contrats. Le menu <b>« Actions »</b> en haut prépare son <b>relevé de compte</b> à lui envoyer.' },
         { page: '#/catalogue', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'Le catalogue',
           texte: 'Ce que tu vends, décrit une fois pour toutes avec son prix. <b>Chaque devis le reprend d\'un clic</b>, et les onglets gardent tes modèles et tes textes prédéfinis.' },
         // — Acheter
-        { chapitre: 'Acheter', couleur: 'acheter', page: '#/achats', cible: ['#list-wrap table.list', '#view table.list'], zone: ['#list-wrap table.list', '#view table.list'], cote: 'dessus', titre: 'Achats et dépenses',
+        { chapitre: 'Acheter', couleur: 'acheter', page: '#/achats', cible: ['#list-wrap table.list', '#view table.list', '#list-wrap .la-cartes'], zone: ['#list-wrap table.list', '#view table.list', '#list-wrap .la-cartes'], cote: 'dessus', titre: 'Achats et dépenses',
           texte: 'Tout ce que tu paies. C\'est d\'ici que vient <b>la TVA que tu récupères</b> : un achat oublié, c\'est de la TVA payée deux fois.' },
         { page: '#/achats', cible: '#view .page-head .actions', cote: 'dessous', titre: 'Deux façons de saisir',
           texte: '<b>« + Facture d\'achat »</b> pour une facture en bonne et due forme ; <b>« + Dépense »</b> pour le quotidien (carburant, fournitures). Dans les deux, <b>« Lire avec l\'IA »</b> remplit la pièce depuis la photo de la facture du fournisseur.' },
         { page: fiche('achat'), cible: '#b-lines, #view table', cote: 'dessus', titre: 'Où va chaque ligne',
           texte: 'Pour chaque ligne, sa <b>destination</b> : une charge du mois, du stock (à revendre), ou une immobilisation (gardée des années). C\'est ce qui rend ton résultat juste.' },
-        { page: '#/fournisseurs', cible: '#view table.list, #view .panel', cote: 'dessous', titre: 'Les fournisseurs',
+        { page: '#/fournisseurs', cible: ['#view table.list', '#list-wrap .lc-cartes', '#view .panel'], cote: 'dessous', titre: 'Les fournisseurs',
           texte: 'Ceux qui te facturent, et <b>ce que tu leur dois</b>. « Régler » note ton paiement.' },
         // — L'argent
         { chapitre: 'L\'argent', couleur: 'encaisser', page: '#/tresorerie', avant: onglet('#t-tabs', 'position'), cible: ['#tr-resume', '#view .stats', '#view .panel'], cote: 'dessous', titre: 'Où tu en es',
@@ -1019,9 +1023,9 @@
         { page: '#/tresorerie', avant: onglet('#t-tabs', 'rapprochement'), cible: ['#view .panel', '#view .lf.mg .cf-carte:not(.mg-resume)', '#tr-resume'], cote: 'dessus', titre: 'Rapprocher sa banque',
           texte: 'Tu compares ton relevé à SkanFact et tu coches ce qui correspond : ce qui reste non coché est ce qu\'il faut regarder.' },
         // — Le personnel
-        { chapitre: 'Le personnel', couleur: 'equipe', page: '#/paie', avant: onglet('#p-tabs', 'bulletins'), cible: ['#view table.list', '#view .panel', '#view .cf-carte', '#view .lf'], cote: 'dessus', titre: 'Les bulletins',
+        { chapitre: 'Le personnel', couleur: 'equipe', page: '#/paie', avant: onglet('#p-tabs', 'bulletins'), cible: ['#view table.list', '#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'Les bulletins',
           texte: 'Chaque mois, les bulletins de tes salariés : SkanFact les calcule à partir de leur fiche, de leurs congés et de leurs avances. <b>Les taux sont réglables</b> (dans les Réglages de la paie) : ton comptable les vérifie une fois.' },
-        { page: '#/paie', avant: onglet('#p-tabs', 'declarations'), cible: ['#view .panel', '#view .cf-carte', '#view .lf'], cote: 'dessus', titre: 'La CNSS',
+        { page: '#/paie', avant: onglet('#p-tabs', 'declarations'), cible: ['#view .panel', '#view .cf-carte', '#view .lf', '#p-body'], cote: 'dessus', titre: 'La CNSS',
           texte: 'La déclaration du trimestre, prête à recopier ou à envoyer à ton comptable. « Marquer déposée » est un pense-bête : SkanFact ne dépose rien à ta place.' },
         // — Stock et biens
         { chapitre: 'Stock et biens', couleur: 'acheter', page: '#/stock', avant: onglet('#st-tabs', 'etat'), cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Le stock',
@@ -1029,7 +1033,7 @@
         { page: '#/immos', cible: '#view table.list, #view .panel', cote: 'dessus', titre: 'Les immobilisations',
           texte: 'Ce que tu gardes plusieurs années ne se déduit pas d\'un coup : <b>il s\'amortit</b>. SkanFact tient le plan de chaque bien.' },
         // — Piloter
-        { chapitre: 'Piloter', couleur: 'piloter', page: '#/stats', cible: '#view .panel', cote: 'dessus', titre: 'Les statistiques',
+        { chapitre: 'Piloter', couleur: 'piloter', page: '#/stats', cible: ['#view .panel', '#view .lf.mg'], cote: 'dessus', titre: 'Les statistiques',
           texte: 'Ton chiffre d\'affaires comparé à l\'an dernier, tes meilleurs clients, ce qui se vend, et <b>qui paie en retard</b>.' },
         { page: '#/marges', cible: '#view .panel, #view table.list', cote: 'dessus', titre: 'Les marges',
           texte: '<b>Gagnes-tu de l\'argent, et où ?</b> Par affaire, par client, par prestation — et le chiffre d\'affaires qu\'il te faut pour couvrir tes frais.' },
@@ -1040,7 +1044,7 @@
           texte: 'Une fois le mois déclaré, tu le <b>clôtures</b> : plus aucune pièce de ce mois ne peut changer. C\'est ce qui rend tes déclarations définitives.' },
         { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-cabinet-mandat', cote: 'dessus', titre: 'Ton cabinet comptable',
           texte: 'Ton comptable tient tes livres <b>ici même</b> : il lit tes écritures à jour, et valide tes mois. Rien à lui envoyer : tu lui confies ton entreprise une fois, avec le code de son cabinet, et c\'est tout.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', cote: 'dessus', titre: 'Ses questions',
+        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: ['#p-questions', '#view .panel'], cote: 'dessus', titre: 'Ses questions',
           texte: 'Quand ton comptable a une question, elle arrive ici <b>et sur la pièce qu\'elle vise</b>. Tu réponds en une phrase ; il la lit dès que tu l\'enregistres.' },
 
         // — Réglages
@@ -1048,15 +1052,15 @@
           texte: 'Raison sociale, matricule fiscal, adresse, RIB, logo : <b>tout ce qui s\'imprime</b> en haut de tes documents.' },
         { page: '#/parametres', avant: onglet('#set-tabs', 'compte'), cible: '#p-appareils', cote: 'dessous', titre: 'Tes données à l\'abri',
           texte: 'Tes données vivent sur le serveur SkanFact, sauvegardé chaque nuit : rien à copier de ton côté. Ce qui se règle ici, ce sont <b>tes appareils</b> : un téléphone perdu ou un ordinateur donné se retire d\'un clic, et il ne peut plus rien ouvrir.' },
-        { page: '#/parametres', cible: '#app-version', cote: 'droite', titre: 'Les mises à jour',
-          texte: 'SkanFact se met à jour tout seul, sur le serveur : <b>rien à installer</b> de ton côté, et tes données ne bougent pas. La version en service s\'écrit ici, au pied du menu : c\'est elle que tu donnes si tu signales un problème.' },
+        { page: '#/parametres', cible: ['#app-version', PLUS_TEL], cote: 'droite', titre: 'Les mises à jour',
+          get texte() { return `SkanFact se met à jour tout seul, sur le serveur : <b>rien à installer</b> de ton côté, et tes données ne bougent pas. La version en service s'écrit ${auDoigt() ? 'en bas de <b>« Plus »</b>' : 'ici, au pied du menu'} : c'est elle que tu donnes si tu signales un problème.`; } },
         // « Guide-moi » (10.14.1, S-03) : l'assistant à portée de main, au même endroit sur chaque page.
         { chapitre: 'Pour la suite', couleur: 'commencer', page: '#/dashboard', cible: '#guide-moi', cote: 'dessous', titre: 'Guide-moi, sur chaque page',
           texte: 'En haut de chaque page, <b>« Guide-moi »</b> liste tout ce qu\'on peut y faire : la visite de la page, chaque geste montré <b>pas à pas sur ton vrai écran</b>, et l\'article qui l\'explique. Il est toujours au même endroit : c\'est là qu\'il faut cliquer quand tu ne sais plus.' },
-        { page: '#/dashboard', cible: '.sidebar-foot a[data-route="guide"]', cote: 'droite', titre: 'Me guider : toutes les visites',
-          texte: 'Toutes les visites d\'un coup, rangées par ce que tu veux faire : la découverte, chaque page <b>bouton par bouton</b>, et chaque geste guidé clic par clic — ceux du métier comme les techniques (répondre à ton comptable, retrouver un fichier, installer une mise à jour, revenir à une sauvegarde).' },
-        { page: '#/dashboard', cible: '.sidebar-foot a[data-route="aide"]', cote: 'droite', titre: 'L\'Aide',
-          texte: 'Pour comprendre plus en détail : la facturation, la TVA, la routine du mois. Chaque page a son article (la dernière ligne de <b>« Guide-moi »</b>), et chaque petit <b>i</b> explique le mot à côté.' }
+        { page: '#/dashboard', cible: ['.sidebar-foot a[data-route="guide"]', PLUS_TEL], cote: 'droite', titre: 'Me guider : toutes les visites',
+          get texte() { return dansPlus('Toutes les visites d\'un coup, rangées par ce que tu veux faire : la découverte, chaque page <b>bouton par bouton</b>, et chaque geste guidé clic par clic — ceux du métier comme les techniques (répondre à ton comptable, retrouver un fichier, installer une mise à jour, revenir à une sauvegarde).', 'elles sont'); } },
+        { page: '#/dashboard', cible: ['.sidebar-foot a[data-route="aide"]', PLUS_TEL], cote: 'droite', titre: 'L\'Aide',
+          get texte() { return dansPlus('Pour comprendre plus en détail : la facturation, la TVA, la routine du mois. Chaque page a son article (la dernière ligne de <b>« Guide-moi »</b>), et chaque petit <b>i</b> explique le mot à côté.', 'l\'Aide est'); } }
       ]
     });
 
@@ -1078,8 +1082,8 @@
           texte: 'Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ton RIB si on te paie par virement, la protection de ton compte, ton premier client et ton premier devis. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.' },
         { page: '#/dashboard', cible: '.premiers-pas .encours .pp-go', cote: 'gauche', titre: 'Le bouton de chaque étape', facultatif: true,
           texte: 'Il t\'emmène au bon endroit. <b>« Me guider »</b>, juste à côté, t\'y emmène en te montrant où cliquer, clic par clic.' },
-        { page: '#/dashboard', cible: '.sidebar-foot a[data-route="guide"]', cote: 'droite', titre: 'Me guider',
-          texte: 'Toutes les visites guidées : « Compléter ma fiche société », « Ajouter un client », « Faire un devis »… Chacune t\'accompagne jusqu\'au bout.' }
+        { page: '#/dashboard', cible: ['.sidebar-foot a[data-route="guide"]', PLUS_TEL], cote: 'droite', titre: 'Me guider',
+          get texte() { return dansPlus('Toutes les visites guidées : « Compléter ma fiche société », « Ajouter un client », « Faire un devis »… Chacune t\'accompagne jusqu\'au bout.', 'elles sont'); } }
       ]
     });
 
@@ -1914,7 +1918,7 @@
       bravo: 'Tu sais lui répondre',
       conclusion: 'Ton comptable lit ta réponse dès que tu l\'enregistres : il n\'y a rien d\'autre à envoyer.',
       etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', cote: 'dessus', titre: 'Ses questions',
+        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: ['#p-questions', '#view .panel'], cote: 'dessus', titre: 'Ses questions',
           texte: 'Quand ton comptable t\'envoie une question, elle arrive ici d\'elle-même. Chacune vise une pièce, et dit ce qu\'il attend — une pièce, une explication ou une confirmation.' },
         { page: () => ctx.premier('pieceQuestion'), si: () => !!ctx.premier('pieceQuestion'), cible: '#q-piece', cote: 'dessous',
           titre: 'Sur la pièce elle-même', texte: 'La question s\'affiche aussi en haut de la pièce qu\'elle vise : tu la vois en travaillant, et tu réponds sans chercher.' },
