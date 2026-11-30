@@ -5841,7 +5841,7 @@
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
-          ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
+          ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(cur)}</small></span></div>
         ${showWords ? `<div class="words">${wordsIntro} <strong>${escapeHtml(amountToWords(grandValue, cur, lang).toLowerCase())}</strong>.</div>` : ''}

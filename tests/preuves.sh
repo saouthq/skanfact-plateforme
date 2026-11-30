@@ -33481,6 +33481,19 @@ prouver 'v10 1.390.82 f : « À faire » oublie la TVA échue' modules/socle/mot
   "const tvaRetard = opts && opts.tvaEchue === false ? [] : tvaEchue(data, company, t);" "const tvaRetard = [];" \
   "$V10T5"
 
+V10F1="un cours de change s'écrit en entier, les milliers groupés dans la seule partie entière"
+V10F2="la retenue dit sa base (le TTC hors timbre), sur la pièce imprimée"
+V10F3="« Un produit que je fabrique » coche la FODEC de l'article, une autre nature la décoche"
+prouver 'v10 1.390.83 a : les milliers se groupent dans les décimales' modules/socle/moteur/core-1.js \
+  "    const s = ent.replace(/\\B(?=(\\d{3})+(?!\\d))/g, en ? ',' : '\\u00a0') + (frac ? (en ? '.' : ',') + frac : '');" "    const s = (ent + (frac ? (en ? '.' : ',') + frac : '')).replace(/\\B(?=(\\d{3})+(?!\\d))/g, en ? ',' : '\\u00a0');" \
+  "$V10F1"
+prouver 'v10 1.390.83 b : la retenue tait sa base' modules/socle/moteur/core-2.js \
+  '${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : '"''"'}' "" \
+  "$V10F2"
+prouver 'v10 1.390.83 c : la nature ne coche pas la FODEC' modules/socle/ecrans/entreprise/app-1.js \
+  "          if (caseFodec && caseFodec.checked !== fabrique) { caseFodec.checked = fabrique; caseFodec.dispatchEvent(new Event('change', { bubbles: true })); }" "" \
+  "$V10F3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

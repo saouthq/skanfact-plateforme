@@ -6928,6 +6928,10 @@
     return '<p class="small mt"><strong>Ton cabinet fait tes déclarations :</strong> ce régime change ce qu\'il dépose pour toi. Décide-le avec lui — à l\'enregistrement, SkanFact te propose de le lui écrire.</p>';
   }
   routes.parametres = async () => {
+    // (1.390.82) La page se dessine APRÈS que `render` a remis le défilement en haut : le panneau visé (« Désigner le
+    // signataire », « Brancher le compte El Fatoora ») y descend ensuite et reste à l'écran. C'était l'effet de bord d'une
+    // lecture du chemin du fichier de bureau, retirée en 1.390.79 avec lui : le champ visé arrivait, puis remontait.
+    await Promise.resolve();
     const c = company();
     const TABS = SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()));
     if (!TABS.some(t => t[0] === settingsTab)) settingsTab = 'societe';

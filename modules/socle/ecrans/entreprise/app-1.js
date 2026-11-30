@@ -1397,7 +1397,7 @@
           ${ligne(isAv ? 'Montant de l\'avoir' : 'Net à payer', `<strong>${C.money(t.netToPay, cur)}</strong>`)}
           ${stockDeLAvoir(doc) ? ligne('Stock', stockDeLAvoir(doc)) : ''}
           ${C.normCurrency(cur) !== C.normCurrency(company().currency) && !C.missingRate(doc, company())
-            ? ligne('Taux de change', `1 ${h(cur)} = ${C.money(C.rateOf(doc, company()), company().currency)} · soit ${C.money(C.toBase(doc, t.netToPay, company()), company().currency)} à ce taux`) : ''}
+            ? ligne('Taux de change', `1 ${h(cur)} = ${tauxLu(C.rateOf(doc, company()))} ${h(company().currency)} · soit ${C.money(C.toBase(doc, t.netToPay, company()), company().currency)} à ce taux`) : ''}
         </div>
         <p class="small">Le numéro devient définitif et ${isAv ? 'l\'avoir' : laPiece()} ne se modifie plus.${isAv ? '' : ' Pour corriger après coup, on fait un avoir.'}${exporter ? ` « Exporter le brouillon » donne un PDF marqué « Brouillon », sans numéro : ${isAv ? 'l\'avoir' : laPiece()} reste modifiable.` : ''}</p>
         ${surplus ? `<div class="warn-box mb">${numerosInsecables(surplus)}</div>` : ''}
@@ -5469,7 +5469,7 @@
         <td class="ech">${lfEcheance(d, st, etat)}</td>
         <td class="st">${lfEtiquette(d, st)}</td>
         ${ttn ? `<td class="tt">${num && !d.ticket && st !== 'brouillon' ? `<span class="ttn-etat" data-forme="colonne" data-ttn="${h(d.id)}"></span>` : ''}</td>` : ''}
-        <td class="r m nw cm">${lfMontant(m, cur(d))}${devise ? `<small class="conv">${C.money(versBase(d, m), base)} au taux ${Number(C.rateOf(d, company())).toFixed(3).replace('.', ',')}</small>` : ''}</td>
+        <td class="r m nw cm">${lfMontant(m, cur(d))}${devise ? `<small class="conv">${C.money(versBase(d, m), base)} au taux ${tauxLu(C.rateOf(d, company()))}</small>` : ''}</td>
         <td class="r m nw">${r > 0.0005 ? lfMontant(r, cur(d)) : r < -0.0005 ? `<span class="trop" title="Au crédit du client : à lui rendre, ou à déduire de sa prochaine facture">${lfMontant(-r, cur(d))} à son crédit</span>` : '<span class="mu">—</span>'}</td>
         <td class="actions row-actions lf-act">${peutPayer && !enLecture('documents') ? `<button type="button" class="btn ico enc" data-enc="${h(d.id)}" title="Enregistrer un paiement · reste ${h(C.money(r, cur(d)))}" aria-label="Enregistrer un paiement sur ${h(num)}">${lfIc('carte', 16)}</button>` : '<span class="enc-v"></span>'}<button type="button" class="row-menu-btn btn ico" data-rowmenu="${h(d.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions de ${h(num || 'ce brouillon')}">${lfIc('plus', 16)}</button></td></tr>`;
     }
@@ -5881,7 +5881,7 @@
         <td class="ech">${ldValidite(d, st)}</td>
         <td class="st">${ldEtiquette(st)}</td>
         <td class="ld-suite">${ldSuite(d, st)}</td>
-        <td class="r m nw cm">${lfMontant(t, cur(d))}${devise ? `<small class="conv">${C.money(versBase(d, t), base)} au taux ${Number(C.rateOf(d, company())).toFixed(3).replace('.', ',')}</small>` : ''}</td>
+        <td class="r m nw cm">${lfMontant(t, cur(d))}${devise ? `<small class="conv">${C.money(versBase(d, t), base)} au taux ${tauxLu(C.rateOf(d, company()))}</small>` : ''}</td>
         <td class="actions row-actions lf-act">${vite ? `<button type="button" class="btn ico enc" data-vite="${vite[0]}" data-id-vite="${h(d.id)}" title="${h(vite[2])}" aria-label="${h(vite[2])}">${lfIc(vite[1], 16)}</button>` : '<span class="enc-v"></span>'}<button type="button" class="row-menu-btn btn ico" data-rowmenu="${h(d.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions de ${h(num || 'ce devis')}">${lfIc('plus', 16)}</button></td></tr>`;
     }
 
@@ -8792,7 +8792,7 @@
           ${lignesTva}
           ${doc.export ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
           <tr class="trait"><td>Total TTC</td><td>${nu(t.totalTTC)}</td></tr>
-          ${t.withholding ? `<tr class="retenue"><td>Retenue à la source ${pct(t.withholdingRate)} %</td><td>${t.withholding < 0 ? '+' : '−'}${nu(Math.abs(t.withholding))}</td></tr>` : ''}
+          ${t.withholding ? `<tr class="retenue"><td>Retenue à la source ${pct(t.withholdingRate)} %${t.withholdingBase ? ` <span class="muted">sur ${nu(t.withholdingBase)}</span>` : ''}</td><td>${t.withholding < 0 ? '+' : '−'}${nu(Math.abs(t.withholding))}</td></tr>` : ''}
         </table>
         ${isQ ? `<div class="ed-net"><span class="k">Total du devis TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(cur)}</small></span><span class="s">${doc.dueDate ? `valable jusqu'au ${C.fmtDate(doc.dueDate)}` : 'sans date de validité'}</span></div>${(() => {
           // Ce que le client paiera quand le devis deviendra une facture : le timbre et la retenue de sa fiche s'y ajoutent.
@@ -8871,7 +8871,7 @@
         ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} %</td><td>${C.money(t.fodec, cur)}</td></tr>` : ''}
         <tr><td>TVA</td><td>${C.money(t.totalVAT, cur)}</td></tr>
         ${t.stamp ? `<tr><td>Timbre fiscal</td><td>${C.money(t.stamp, cur)}</td></tr>` : ''}
-        ${t.withholding ? `<tr><td>Total TTC</td><td>${C.money(t.totalTTC, cur)}</td></tr><tr><td>Retenue à la source ${pct(t.withholdingRate)}%</td><td>${C.money(-t.withholding, cur)}</td></tr>` : ''}
+        ${t.withholding ? `<tr><td>Total TTC</td><td>${C.money(t.totalTTC, cur)}</td></tr><tr><td>Retenue à la source ${pct(t.withholdingRate)} %${t.withholdingBase ? ` sur ${C.money(t.withholdingBase, cur)}` : ''}</td><td>${C.money(-t.withholding, cur)}</td></tr>` : ''}
         <tr class="grand"><td>${isInv || isProforma ? 'Net à payer' : isAv ? 'Montant de l\'avoir' : 'Total TTC'}</td><td>${C.money(isInv || isAv || isProforma ? t.netToPay : t.totalTTC, cur)}</td></tr></table>`;
       }
       // Marge estimée : affichée seulement quand au moins une ligne a un coût connu, et jamais sur un avoir
@@ -9902,7 +9902,7 @@
         const liberal = C.estLiberal(company());
         const depots = C.depotsDe(data);
         const pr = doc.projectId ? projectById(doc.projectId) : null;
-        const tauxDevise = cur !== base ? (Number(doc.exchangeRate) > 0 ? `${nomDevise(cur)} · 1 ${symb(cur)} = ${C.money(doc.exchangeRate, null, 3)} ${base}` : `${nomDevise(cur)} · taux à indiquer`) : nomDevise(cur);
+        const tauxDevise = cur !== base ? (Number(doc.exchangeRate) > 0 ? `${nomDevise(cur)} · 1 ${symb(cur)} = ${tauxLu(doc.exchangeRate)} ${base}` : `${nomDevise(cur)} · taux à indiquer`) : nomDevise(cur);
         const html = [
           etq('lang', 'Langue', doc.lang === 'en' ? 'Anglais' : 'Français', doc.lang === 'en' ? 'chg' : ''),
           etq('devise', 'Devise', tauxDevise, cur !== base ? (Number(doc.exchangeRate) > 0 ? 'chg' : 'ko') : ''),
@@ -13167,7 +13167,15 @@
         // stock » propose la marchandise ; une fois choisi, il ne bouge plus.
         const choixNature = $('#cat-nature', root);
         let natureChoisie = !!it.nature;
-        choixNature.onchange = () => { natureChoisie = true; };
+        // (1.390.83, revue indépendante CALCV-3) Choisir « Un produit que je fabrique » coche la FODEC de l'article chez une entreprise
+        // qui fabrique — l'inverse le faisait déjà. Sans elle, l'industrielle facturait sans la FODEC qu'elle doit, la case
+        // restée décochée juste sous la nature. Une autre nature la décoche : la FODEC ne porte que sur ce qu'on fabrique.
+        choixNature.onchange = () => {
+          natureChoisie = true;
+          const caseFodec = $('input[name=fodec]', root);
+          const fabrique = choixNature.value === 'produits';
+          if (caseFodec && caseFodec.checked !== fabrique) { caseFodec.checked = fabrique; caseFodec.dispatchEvent(new Event('change', { bubbles: true })); }
+        };
         const proposerNature = () => {
           if (natureChoisie) return;
           const caseFodec = $('input[name=fodec]', root);

@@ -195,8 +195,9 @@ describe('le pont de la trésorerie 1.299.0 : la remise de chèques, de l\'entre
     await c.locator('#bq-revoir').click();
     // (1.343.0) Tout est rapproché : les rapprochées sont dépliées d'office, « Les voir » n'a plus rien à ouvrir.
     expect(await c.locator('#bq-voir-faites').count()).toBe(0);
-    // La ligne nomme ce que la remise encaisse : les trois chèques, pas le premier seul.
-    expect(net(await ligne('REMISE CHEQUES').innerText())).toMatch(/avec FAC-2026-001 et 2 autres écritures \(une remise\)\s*encaissement de c1, c2, c3\s*depuis SkanFact/);
+    // La ligne nomme ce que la remise encaisse : les trois chèques, pas le premier seul — et les clients par leur nom (1.390.80 :
+    // l'émission relit la fiche du dossier ; « c1, c2, c3 » étaient les identifiants que l'écran envoyait à la place du nom).
+    expect(net(await ligne('REMISE CHEQUES').innerText())).toMatch(/avec FAC-2026-001 et 2 autres écritures \(une remise\)\s*encaissement de M\. Karray, École Les Oliviers, Café Zitouna\s*depuis SkanFact/);
     await choisir('REMISE CHEQUES');
     expect(await livre()).toMatch(/Rapprochée avec 3 écritures : une remise.*La ligne \+?3 495,982 DT 3 écritures 3 495,982 DT .*écart 0/);
     expect(await c.locator('.bq-livre [data-bq-voir-ecriture]').count()).toBe(3);

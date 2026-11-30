@@ -9244,3 +9244,21 @@ chaîne, les timbres, les retenues opérées, la part paie) : en tête du calend
 et nommée dans « À faire » avec le geste qui mène au calendrier. Un mois qui n'a rien à payer n'est pas crié (une
 déclaration à zéro a pu être déposée sans être pointée) ; les trois derniers mois seulement. Quand un cabinet tient les
 déclarations, leur retard se lit dans ses livres (le panneau « Tes déclarations de TVA, chez ton cabinet »), pas ici.
+
+## 1.390.83 — Trois finitions de la revue (30/11/2026)
+
+Revue indépendante, CALCV-3, CALCV-5 et CALCV-6.
+
+- **La nature d'un article coche sa FODEC.** Choisir « Un produit que je fabrique » dans la fiche d'un article coche la
+  FODEC, une autre nature la décoche : la FODEC suit ce qu'on fabrique, et l'oublier sur un produit fabriqué laissait la
+  facture sans elle.
+- **La retenue à la source dit sa base**, comme la TVA et la FODEC : « Retenue à la source 1,5 % sur 2 885,750 » sur la
+  pièce imprimée et dans l'éditeur. La base est le TTC hors timbre, la règle déjà appliquée par le calcul ; elle est
+  maintenant lisible par le client qui doit la vérifier.
+- **Un cours de change s'écrit en entier.** « 3,412 75 » se lisait comme deux nombres : le séparateur de milliers ne
+  groupe plus que la partie entière, et les cours affichés dans les listes, le récapitulatif et l'éditeur gardent toutes
+  leurs décimales.
+
+Au passage, deux tests de l'interface qui tombaient depuis la 1.390.79 sont réparés : la page des Paramètres se dessine
+après que l'écran a remis le défilement en haut (le panneau visé par un lien y arrive de nouveau), et la phrase de la
+remise au cabinet nomme les clients par leur nom — l'assertion attendait encore leurs identifiants.

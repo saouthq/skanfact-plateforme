@@ -1032,7 +1032,10 @@
     // 190,09499…, et `toFixed(2)` l'écrivait « 190,09 » pendant que le total, arrondi par
     // `arrondiDevise`, disait 190,10. Le même epsilon que `arrondiDevise` : un chiffre, une règle.
     const p = 10 ** dec, a = Math.round(Math.abs(v) * p * (1 + 4 * Number.EPSILON)) / p;
-    const s = a.toFixed(dec).replace('.', en ? '.' : ',').replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '\u00a0');
+    // (1.390.83, CALCV-6) Les milliers se groupent dans la partie ENTIÈRE seulement : un cours à cinq décimales s'écrivait
+    // « 3,41 275 » — une espace de milliers dans les décimales.
+    const [ent, frac] = a.toFixed(dec).split('.');
+    const s = ent.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '\u00a0') + (frac ? (en ? '.' : ',') + frac : '');
     const out = (neg && a ? '−\u00a0' : '') + s;
     return currency ? `${out}\u00a0${currency}` : out;
   }
@@ -1644,7 +1647,8 @@
     // Le timbre en DINARS, tel que la loi le fixe : c'est lui qui se déclare et qui va au 4368. Converti
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
-    return { lines, totalHT, discountRate, discount, netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, netToPay, sousLeSeuil };
+    // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
+    return { lines, totalHT, discountRate, discount, netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------
