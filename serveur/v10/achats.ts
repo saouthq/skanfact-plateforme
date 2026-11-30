@@ -10,12 +10,13 @@
 
 import { sql } from 'kysely';
 import { calculerAchat, DESTINATIONS, type Achat, type Destination, type NatureAchat } from '../../moteur/achats.ts';
+import { versTexte } from '../../moteur/argent.ts';
 import { famillesDesAchats, reecrireFamillesDAchat } from '../compta/achats.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
 import { REGLEMENTS_ACHATS, tenirReglements } from '../reglements.ts';
 import { tracer } from '../trace.ts';
-import { aVraimentChange, deviseV10, estJour, estObjet, exact, lirePaiements, objetDuDossier, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
+import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
 import './textes.ts';
 
 const NATURES: NatureAchat[] = ['facture', 'depense', 'avoir', 'acompte'];
@@ -62,7 +63,7 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
   const numero = nomDe(p);
   const nature = p.kind as NatureAchat;
   if (!NATURES.includes(nature)) throw new Refus('v10.achat_nature', { valeurs: { numero } });
-  if (!estJour(p.date)) throw new Refus('v10.achat_date', { valeurs: { numero } });
+  if (!jourPlausible(p.date)) throw new Refus('v10.achat_date', { valeurs: { numero } });
   const echeance = p.dueDate === undefined || p.dueDate === null || p.dueDate === '' ? null : p.dueDate;
   if (echeance !== null && !estJour(echeance)) throw new Refus('v10.achat_echeance', { valeurs: { numero } });
 
@@ -129,6 +130,11 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
   const db = requetes(tx);
   const a = await lireAchat(tx, entreprise, p, recuperable);
   const t = totauxDansSaDevise(a);
+  // (1.390.95, revue du 30/11, BACK-4) Une pièce d'achat négative est un avoir mal nommé : elle s'enregistrait « payée »,
+  // avec un reste négatif. Refusée en le disant, comme une facture de vente négative. (Un avoir se saisit en positif.)
+  if (t.totalTTC < 0n) {
+    throw new Refus('v10.achat_negatif', { valeurs: { numero: nomDe(p), montant: versTexte(t.totalTTC, a.decimales).replace('-', '−').replace('.', ',') } });
+  }
   const champs = {
     nature: a.nature, fournisseur: a.fournisseur, numero_fournisseur: a.numero, date_piece: a.date, echeance: a.echeance,
     devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, frais: a.frais, tva_recuperable: a.tvaRecuperable,

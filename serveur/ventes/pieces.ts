@@ -275,8 +275,26 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
   // avoir mal nommé. Un avoir nul ne corrige rien. Hors timbre : le dinar du timbre masquait une petite facture négative.
   // Contrôlé avant le numéro : rien n'est pris.
   const horsTimbre = t.netHT + t.fodec + t.totalTVA;
-  if (horsTimbre < 0n || (p.type === 'avoir' && horsTimbre === 0n)) {
-    throw new Refus(p.type === 'avoir' ? 'ventes.avoir_negatif' : 'ventes.facture_negative', { valeurs: { montant: versTexte(horsTimbre, calcul.devise.decimales) } });
+  // Un montant s'écrit dans un refus comme à l'écran : « −119,000 », pas « -119.000 » (revue du 30/11, BACK-4).
+  const enFr = (x: bigint) => versTexte(x, calcul.devise.decimales).replace('-', '−').replace('.', ',');
+  if (horsTimbre < 0n) {
+    throw new Refus(p.type === 'avoir' ? 'ventes.avoir_negatif' : 'ventes.facture_negative', { valeurs: { montant: enFr(horsTimbre) } });
+  }
+  // (1.390.95, revue du 30/11, BACK-7) Une pièce sans montant ne s'émet pas : une facture « à zéro » s'émettait pour son seul
+  // timbre (net 1,000), et sans timbre le refus parlait d'« écriture à deux lignes ».
+  if (horsTimbre === 0n) throw new Refus(p.type === 'avoir' ? 'ventes.avoir_negatif' : 'ventes.facture_nulle', { valeurs: { montant: enFr(horsTimbre) } });
+  // (1.390.95, revue du 30/11, BACK-5) Un avoir ne rend pas plus que la facture n'a vendu, moins ce que ses avoirs déjà
+  // émis ont rendu (hors timbre, des deux côtés) : un avoir de 35,700 sur une facture de 12,900 s'émettait, et la facture
+  // passait « annulée » avec un reste de −22,800. Rendre un trop-perçu est un remboursement, pas un avoir.
+  if (p.type === 'avoir' && p.corrige) {
+    const f = await lirePieceBrute(tx, entreprise, p.corrige);
+    const vendu = (f.totaux?.total_ttc ?? 0n) - (f.totaux?.timbre ?? 0n);
+    const deja = await db.selectFrom('ventes.piece').select(['total_ttc', 'timbre']).where('entreprise', '=', entreprise)
+      .where('corrige', '=', p.corrige).where('type', '=', 'avoir').where('statut', '=', 'emise').execute();
+    const rendu = deja.reduce((s, x) => s + (x.total_ttc ?? 0n) - (x.timbre ?? 0n), 0n);
+    if (horsTimbre > vendu - rendu) {
+      throw new Refus('ventes.avoir_trop_grand', { valeurs: { montant: enFr(horsTimbre), facture: f.numero_texte ?? '', reste: enFr(vendu - rendu) } });
+    }
   }
   if (calcul.timbreManquant) {
     // Le jour comme on l'écrit (« 05/10/2026 »), pas comme la base le range.

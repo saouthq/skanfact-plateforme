@@ -58,6 +58,10 @@ export const estJour = (v: unknown): v is string => {
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 };
+// (1.390.95, revue du 30/11, BACK-3) Un jour PLAUSIBLE : la borne de l'émission d'une facture (ni avant l'an 2000, ni à
+// plus d'un an d'aujourd'hui), pour un règlement, un achat et une écriture. Un paiement daté de 1900 ouvrait un journal
+// « CA-1900 » au livre.
+export const jourPlausible = (v: unknown): v is string => estJour(v) && v >= '2000-01-01' && Date.parse(`${v}T00:00:00Z`) - Date.now() <= 366 * 86400000;
 export const texteOuNul = (v: unknown, max: number) => (typeof v === 'string' && v.trim() !== '' ? v.slice(0, max) : null);
 
 // La devise de la v10 (« DT », ou rien : celle de l'entreprise) et celle du serveur (« TND »).
@@ -76,7 +80,7 @@ export function lirePaiements(paiements: unknown, numero: string, decimales: num
     if (!estObjet(p) || typeof p.id !== 'string' || p.id === '' || p.id.length > 200) throw new Refus(`${refus}_sans_identifiant`, { valeurs: { numero } });
     if (vus.has(p.id)) throw new Refus(`${refus}_double`, { valeurs: { numero } });
     vus.add(p.id);
-    if (!estJour(p.date)) throw new Refus(`${refus}_date`, { valeurs: { numero } });
+    if (!jourPlausible(p.date)) throw new Refus(`${refus}_date`, { valeurs: { numero } });
     const texte = nombreEnTexte(p.amount);
     let montant: bigint;
     try { montant = depuisTexte(texte, decimales); } catch { throw new Refus('v10.reglement_decimales', { valeurs: { devise, decimales: String(decimales), montant: texte } }); }

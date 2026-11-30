@@ -128,6 +128,12 @@ describe('la saisie dans les livres du serveur', () => {
     expect(await refus(od('2026-08-20', [['6132', '10', '10'], ['401', '', '10']]))).toBe('Ligne 1 : une ligne va au débit ou au crédit, pas les deux.');
     expect(await refus(od('2026-08-20', [['6132', '10', ''], ['401', '', '']]))).toBe('Ligne 2 : aucun montant.');
     expect(await refus(od('2026-08-20', [['6132', '10', ''], ['401', '', '10']], { libelle: '' }))).toBe('Le libellé manque : écris-le sur la pièce ou sur une ligne.');
+    // (1.390.95, BACK-3) Une écriture datée de 1900, ou de dans trois ans, est une faute de frappe.
+    for (const jour of ['1900-08-20', `${new Date().getUTCFullYear() + 3}-08-20`]) {
+      const r = await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, od(jour, [['6132', '10', ''], ['401', '', '10']]));
+      expect(r.statut).toBe(400);
+      expect(JSON.stringify(r.corps)).toMatch(/an 2000/);
+    }
     expect((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, od('2026-08-20', [['6132', '-10', ''], ['401', '', '-10']]))).statut).toBe(400);
 
     // Modifier : la révision vue ; un autre poste qui n'a pas relu est refusé, rien n'est écrasé.

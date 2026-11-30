@@ -243,6 +243,27 @@ describe('le dossier v10 tenu par le serveur', () => {
     lines: lignes, discountRate: 0, applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [],
   });
 
+  it('un avoir ne rend pas plus que la facture n\'a vendu, moins ses avoirs déjà émis (BACK-5)', async () => {
+    const e = await essai();
+    const client = (await e.lire()).find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
+    if (!client) throw new Error('client d\'exemple absent');
+    await factureEmise(e, 'f1', brouillon('f1', client.cle), '1073.190');
+    const emettreAvoir = (doc: Record<string, unknown>, netAPayer: string, rang: number) =>
+      appeler('POST', `/entreprises/${e.ent}/dossier-v10/emettre-avoir`, e.jeton, { document: doc, client: client.contenu, revision: null, rang, netAPayer });
+    const table = (qty: number) => [{ label: 'Table en chêne massif', description: '', qty, unit: '', unitPrice: { '~n': '450.5' }, vatRate: 19 }];
+    // La facture a vendu 1 072,190 hors timbre. Trois tables (1 608,285) : refusé, avant le numéro.
+    const trop = await emettreAvoir(avoirDe('a1', client.cle, 'f1', table(3)), '1608.285', 1);
+    expect(trop.statut).toBe(403);
+    expect(trop.corps.motif).toBe('Cet avoir rend 1608,285 ; la facture FAC-2026-001 n\'a plus que 1072,190 à corriger (ce qu\'elle a vendu, moins ses avoirs déjà émis) : un avoir ne rend pas plus — un trop-perçu se rembourse.');
+    expect((await admin.query(`select count(*)::int n from ventes.piece where entreprise = $1 and type = 'avoir' and statut = 'emise'`, [e.ent])).rows[0].n).toBe(0);
+    // Une table (536,095), puis une autre : 1 072,190 en tout, juste ce que la facture a vendu.
+    expect((await emettreAvoir(avoirDe('a2', client.cle, 'f1'), '536.095', 2)).statut).toBe(200);
+    expect((await emettreAvoir(avoirDe('a3', client.cle, 'f1'), '536.095', 3)).statut).toBe(200);
+    // Une troisième ne corrige plus rien.
+    const encore = await emettreAvoir(avoirDe('a4', client.cle, 'f1'), '536.095', 4);
+    expect(String(encore.corps.motif)).toMatch(/n'a plus que 0,000 à corriger/);
+  });
+
   it('l\'avoir s\'émet par le serveur : série AVO, lié à sa facture et scellé avec elle ; refusé sans facture émise ; seulement par sa route', async () => {
     const e = await essai();
     const client = (await e.lire()).find((o) => o.collection === 'clients' && String(o.contenu.name).startsWith('Menuiserie'));
@@ -299,14 +320,15 @@ describe('le dossier v10 tenu par le serveur', () => {
     const remise = { ...brouillon('fn', client.cle), lines: [{ label: 'Remise', description: '', qty: 1, unit: '', unitPrice: { '~n': '-0.5' }, vatRate: 19 }] };
     await e.envoyer([{ collection: 'documents', cle: 'fn', rang: 0, revision: null, contenu: remise }]);
     expect((await appeler('POST', `/entreprises/${e.ent}/dossier-v10/emettre`, e.jeton, { document: remise, client: client.contenu, revision: 1, rang: 0, netAPayer: '0.405' })).corps.motif)
-      .toBe('Cette facture fait -0.595 : une facture négative ne s\'émet pas ; pour rendre de l\'argent, on fait un avoir.');
+      // (1.390.95, BACK-4) Le montant s'écrit comme à l'écran.
+      .toBe('Cette facture fait −0,595 : une facture négative ne s\'émet pas ; pour rendre de l\'argent, on fait un avoir.');
     await factureEmise(e, 'f1', brouillon('f1', client.cle), '1073.190');
     const emettreAvoir = (doc: Record<string, unknown>, netAPayer: string) =>
       appeler('POST', `/entreprises/${e.ent}/dossier-v10/emettre-avoir`, e.jeton, { document: doc, client: client.contenu, revision: null, rang: 1, netAPayer });
     // L'avoir d'une facture de solde : la ligne de l'acompte déduit plus que la ligne corrigée (10 − 24 = −14 HT).
     const negatif = avoirDe('a1', client.cle, 'f1', [{ label: 'Pose', description: '', qty: 1, unit: '', unitPrice: { '~n': '10' }, vatRate: 19 },
       { label: 'Acompte déjà facturé', description: '', qty: 1, unit: '', unitPrice: { '~n': '-24' }, vatRate: 19 }]);
-    expect((await emettreAvoir(negatif, '-16.660')).corps.motif).toMatch(/^Cet avoir fait -16\.660 : un avoir rend de l'argent, son montant est positif/);
+    expect((await emettreAvoir(negatif, '-16.660')).corps.motif).toMatch(/^Cet avoir fait −16,660 : un avoir rend de l'argent, son montant est positif/);
     expect((await emettreAvoir(avoirDe('a1', client.cle, 'f1', [{ label: 'Pose', description: '', qty: 1, unit: '', unitPrice: { '~n': '0' }, vatRate: 19 }]), '0.000')).statut).toBe(403);
     expect((await admin.query(`select count(*)::int n from ventes.piece where entreprise = $1 and type = 'avoir' and statut = 'emise'`, [e.ent])).rows[0].n).toBe(0);
     expect((await admin.query(`select count(*)::int n from socle.compteur c join socle.serie s on s.id = c.serie where s.entreprise = $1 and s.prefixe = 'AVO'`, [e.ent])).rows[0].n).toBe(0);

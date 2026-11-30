@@ -35,6 +35,7 @@ declarerTextes({
   'champ.inconnus': 'champs inconnus : {cles}',
   'champ.valeur': 'valeur invalide',
   'champ.jour': 'un jour du calendrier (AAAA-MM-JJ)',
+  'champ.jour_plausible': 'un jour entre l\'an 2000 et un an après aujourd\'hui (une faute de frappe ?)',
   'champ.https': 'une adresse qui commence par https://',
   'champ.code_regle': 'un code de règle (ex. « rs.taux »)',
   'champ.prefixe': '1 à 10 lettres majuscules ou chiffres',

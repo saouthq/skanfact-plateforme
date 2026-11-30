@@ -183,6 +183,32 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     expect(achats.filter((p) => p.currency !== 'DT').length).toBeGreaterThan(30);
   }, 60_000);   // un banc de deux cents pièces : voir le précédent
 
+  it('une pièce d\'achat négative ne s\'enregistre pas : c\'est un avoir fournisseur, en positif (BACK-4)', async () => {
+    const e = await essai();
+    await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);
+    // −10 × 2 = −20 HT ; TVA 19 % : −3,800 ; sans frais : −23,800.
+    const r = await e.envoyer('purchases', [['a1', facture('a1', 's1', { fees: 0, withholdingRate: 0, lines: [{ label: 'Retour', qty: -10, unitPrice: 2, vatRate: 19, destination: 'charge', deductible: true }] })]]);
+    expect(r.statut).toBe(403);
+    expect(String(r.corps.motif)).toBe('L\'achat FA-a1 fait −23,800 : une pièce d\'achat négative ne s\'enregistre pas ; ce que le fournisseur te rend se saisit en avoir fournisseur, en positif — rien n\'a été enregistré.');
+    expect((await admin.query('select count(*)::int n from achats.piece where entreprise = $1', [e.ent])).rows[0].n).toBe(0);
+    // Une ligne de remise négative dans une facture positive passe.
+    expect((await e.envoyer('purchases', [['a2', facture('a2', 's1', { lines: [{ label: 'Papier', qty: 10, unitPrice: 12, vatRate: 19, destination: 'charge', deductible: true }, { label: 'Remise', qty: 1, unitPrice: -5, vatRate: 19, destination: 'charge', deductible: true }] })]])).statut).toBe(200);
+  });
+
+  it('un achat ou son règlement daté de 1900, ou de dans trois ans, ne s\'enregistre pas (BACK-3)', async () => {
+    const e = await essai();
+    await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);
+    const r1 = await e.envoyer('purchases', [['a1', facture('a1', 's1', { date: '1900-01-01' })]]);
+    expect(r1.statut).toBe(403);
+    expect(String(r1.corps.motif)).toMatch(/^L'achat FA-a1 n'a pas de date valable \(avant l'an 2000 ou à plus d'un an d'aujourd'hui/);
+    const loin = `${new Date().getUTCFullYear() + 3}-06-15`;
+    const r2 = await e.envoyer('purchases', [['a1', { ...facture('a1', 's1'), payments: [{ id: 'r1', date: loin, amount: 10 }] }]]);
+    expect(r2.statut).toBe(403);
+    expect(String(r2.corps.motif)).toMatch(/^Un règlement de l'achat FA-a1 n'a pas de date valable \(avant l'an 2000/);
+    expect((await admin.query('select count(*)::int n from achats.piece where entreprise = $1', [e.ent])).rows[0].n).toBe(0);
+    expect((await e.envoyer('purchases', [['a1', facture('a1', 's1')]])).statut).toBe(200);
+  });
+
   it('un achat se modifie et se supprime comme dans la v10, chaque geste avec sa trace ; une pièce qui n\'a fait que changer de place ne se recalcule pas', async () => {
     const e = await essai();
     await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);

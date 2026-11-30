@@ -49,6 +49,8 @@ declarerTextes({
   'ventes.avoir_autre_devise': 'un avoir se fait dans la devise de la facture qu\'il corrige ({devise})',
   'ventes.sans_ligne': 'une facture sans ligne ne s\'émet pas',
   'ventes.avoir_negatif': 'cet avoir fait {montant} : un avoir rend de l\'argent, son montant est positif — corrige ses lignes (une ligne qui déduit ne dépasse pas ce qu\'il rend)',
+  'ventes.facture_nulle': 'cette facture ne porte aucun montant : une facture sans montant ne s\'émet pas',
+  'ventes.avoir_trop_grand': 'cet avoir rend {montant} ; la facture {facture} n\'a plus que {reste} à corriger (ce qu\'elle a vendu, moins ses avoirs déjà émis) : un avoir ne rend pas plus — un trop-perçu se rembourse',
   'ventes.facture_negative': 'cette facture fait {montant} : une facture négative ne s\'émet pas ; pour rendre de l\'argent, on fait un avoir',
   'ventes.taux_tva_inconnu': 'la ligne « {ligne} » porte une TVA de {taux}, un taux qui n\'existe pas ({admis}) : la facture ne s\'émet pas',
   'ventes.taux_retenue_inconnu': 'une retenue à la source de {taux} n\'existe pas (au plus {max}) : la facture ne s\'émet pas',

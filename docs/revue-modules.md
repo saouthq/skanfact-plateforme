@@ -9409,3 +9409,18 @@ Revue indépendante, CALCC-2, CALCC-3 et CALCC-10.
   se solde vraiment pas reste nommée, avec ses clients.
 - **Un coût d'inventaire au-delà du millime est refusé**, ligne nommée : l'aperçu annonçait 2 450,321 et l'inventaire
   enregistré gardait 2 450,320.
+
+## 1.390.95 — Ce que le serveur refuse avant d'enregistrer (30/11/2026)
+
+Revue indépendante, BACK-3, BACK-4, BACK-5 et BACK-7.
+
+- **Une date d'avant l'an 2000, ou à plus d'un an d'aujourd'hui, est une faute de frappe** : un règlement, un achat ou
+  une écriture saisie ne s'enregistrent plus avec, et le refus dit pourquoi. Un paiement daté de 1900 ouvrait un journal
+  « CA-1900 » au livre.
+- **Une pièce d'achat négative ne s'enregistre pas** : elle passait « payée » avec un reste négatif. Ce que le
+  fournisseur rend se saisit en avoir fournisseur, en positif — le refus le dit, avec le montant écrit comme à l'écran.
+- **Un avoir ne rend pas plus que sa facture n'a vendu**, moins ce que ses avoirs déjà émis ont rendu (hors timbre). Un
+  avoir de 35,700 sur une facture de 12,900 s'émettait, et la facture passait « annulée » avec un reste négatif. Rendre
+  un trop-perçu est un remboursement.
+- **Une facture sans montant ne s'émet pas** : une facture « à zéro » s'émettait pour son seul timbre. Les refus de
+  montant s'écrivent à la française (« −119,000 »).

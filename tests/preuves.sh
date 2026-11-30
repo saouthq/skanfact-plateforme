@@ -33628,6 +33628,33 @@ prouver 'v10 1.390.94 c : le coût arrondi en silence' modules/socle/moteur/comp
   '      else if (cout !== null && /[.,]\d{4,}$/.test(' '      else if (false && /[.,]\d{4,}$/.test(' \
   "$V10Q3"
 
+V10R1='un achat ou son règlement daté de 1900, ou de dans trois ans, ne s'\''enregistre pas (BACK-3)'
+V10R2='saisir au brouillard avec les contrôles de la v10, modifier sans écraser un autre poste, supprimer ; une écriture née d'\''une pièce ne se change pas'
+V10R3='une pièce d'\''achat négative ne s'\''enregistre pas : c'\''est un avoir fournisseur, en positif (BACK-4)'
+V10R4='un avoir ne rend pas plus que la facture n'\''a vendu, moins ses avoirs déjà émis (BACK-5)'
+V10R5='une facture sans montant ne s'\''émet pas, même avec son timbre (BACK-7)'
+prouver 'v10 1.390.95 a : le règlement daté de 1900' serveur/v10/lecture.ts \
+  '    if (!jourPlausible(p.date)) throw new Refus(`${refus}_date`' '    if (!estJour(p.date)) throw new Refus(`${refus}_date`' \
+  "$V10R1"
+prouver 'v10 1.390.95 b : l'\''achat daté de 1900' serveur/v10/achats.ts \
+  '  if (!jourPlausible(p.date)) throw new Refus('\''v10.achat_date'\''' '  if (!estJour(p.date)) throw new Refus('\''v10.achat_date'\''' \
+  "$V10R1"
+prouver 'v10 1.390.95 c : l'\''écriture datée de 1900' serveur/compta/saisie.ts \
+  '    .refine((v) => v >= '\''2000-01-01'\''' '    .refine((v) => true || v >= '\''2000-01-01'\''' \
+  "$V10R2"
+prouver 'v10 1.390.95 d : l'\''achat négatif' serveur/v10/achats.ts \
+  '  if (t.totalTTC < 0n) {' '  if (false && t.totalTTC < 0n) {' \
+  "$V10R3"
+prouver 'v10 1.390.95 e : l'\''avoir plus grand que la facture' serveur/ventes/pieces.ts \
+  '    if (horsTimbre > vendu - rendu) {' '    if (false && horsTimbre > vendu - rendu) {' \
+  "$V10R4"
+prouver 'v10 1.390.95 f : les avoirs déjà émis oubliés' serveur/ventes/pieces.ts \
+  '    const rendu = deja.reduce((s, x) => s + (x.total_ttc ?? 0n) - (x.timbre ?? 0n), 0n);' '    const rendu = deja.length * 0 === 0 ? 0n : 0n;' \
+  "$V10R4"
+prouver 'v10 1.390.95 g : la facture à zéro' serveur/ventes/pieces.ts \
+  '  if (horsTimbre === 0n) throw' '  if (false && horsTimbre === 0n) throw' \
+  "$V10R5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -36,7 +36,9 @@ export const LIGNE = z.object({
   credit: z.string().max(20).optional(),
 }).strict();
 export const ECRITURE = z.object({
-  date: z.string().refine(estJour, { message: 'champ.jour' }),
+  date: z.string().refine(estJour, { message: 'champ.jour' })
+    // (1.390.95, revue du 30/11, BACK-3) Ni avant l'an 2000, ni à plus d'un an d'aujourd'hui : un « OD-1900-000001 ».
+    .refine((v) => v >= '2000-01-01' && Date.parse(`${v}T00:00:00Z`) - Date.now() <= 366 * 86400000, { message: 'champ.jour_plausible' }),
   journal: z.enum(JOURNAUX, { message: 'compta.champ.journal' }),
   piece: z.string().max(200).optional(),
   libelle: z.string().max(500).optional(),

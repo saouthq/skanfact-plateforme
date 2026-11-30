@@ -274,6 +274,14 @@ describe('1.390.90 — les taux d\'une facture émise', () => {
     expect((await admin.query('select count(*) n from socle.compteur where serie = $1', [e.serie])).rows[0].n).toBe(0n);
   });
 
+  it('une facture sans montant ne s\'émet pas, même avec son timbre (BACK-7)', async () => {
+    const e = await entreprise();
+    const zero = await brouillon(e, { type: 'facture', tiers: e.client, datePiece: '2026-10-03', lignes: [{ designation: 'Porte', quantite: '0', prixUnitaire: '10', tauxTva: '19' }] });
+    const refus = await appeler('POST', `/entreprises/${e.ent}/ventes/${zero}/emettre`, e.proprio.jeton);
+    expect(refus).toMatchObject({ statut: 403, corps: { motif: 'Cette facture ne porte aucun montant : une facture sans montant ne s\'émet pas.' } });
+    expect((await admin.query('select count(*) n from socle.compteur where serie = $1', [e.serie])).rows[0].n).toBe(0n);
+  });
+
   it('une retenue à la source de 40 % ne s\'émet pas ; 1,5 % s\'émet', async () => {
     const e = await entreprise();
     const trop = await brouillon(e, { ...FACTURE(e.client, '2026-10-03'), tauxRetenue: '40' });
