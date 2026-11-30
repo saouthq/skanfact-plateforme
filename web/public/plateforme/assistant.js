@@ -129,10 +129,19 @@
 
       // ── Ce qui s'enregistre ──────────────────────────────────────────────────────────────────────────────────────
       // Le menu tel qu'il s'enregistrera : le cœur (toujours là) et ce qui est choisi.
+      // (1.390.60) Un module « à venir » (la caisse : toutes ses pages le sont, dit le serveur) ne se coche pas et ne
+      // s'enregistre pas : il s'annonce. Le jumeau de l'ancien assistant (app-2.js, `pret`), oublié au nouveau style —
+      // un premier visiteur pouvait allumer la Caisse, qui ne s'ouvre pas.
+      const moduleAVenir = (/** @type {any} */ m) => {
+        const P = /** @type {any} */ (window).__pastilles;
+        if (P && P.moduleAVenir) return !!P.moduleAVenir(m);
+        const av = /** @type {any} */ (window).__aVenir || [];
+        return !!m && Array.isArray(m.pages) && m.pages.length > 0 && m.pages.every((/** @type {string} */ x) => av.includes(x));
+      };
       const modulesChoisis = () => {
         const coeur = C.MODULES.filter((/** @type {any} */ m) => m.toujours).map((/** @type {any} */ m) => m.id);
         const liste = Array.isArray(a.modules) ? a.modules : C.modulesSuggeres(a.activity);
-        return coeur.concat(liste.filter((/** @type {string} */ x) => C.moduleById(x) && !C.moduleById(x).toujours));
+        return coeur.concat(liste.filter((/** @type {string} */ x) => C.moduleById(x) && !C.moduleById(x).toujours && !moduleAVenir(C.moduleById(x))));
       };
       // Les réponses d'une étape intermédiaire : sans le catalogue (il se verse à la fin), et sans un menu qu'on n'a pas
       // encore choisi (sinon une reprise le croirait choisi, et ne le rangerait plus d'après le métier).
@@ -291,7 +300,7 @@
       // ── 2. Que fais-tu ? ────────────────────────────────────────────────────────────────────────────────────────
       /** @param {any} x */
       const detailMetier = (x) => !x.catalog.length ? 'catalogue vide'
-        : `${x.catalog.length} ${x.catalog.length > 1 ? 'articles proposés' : 'article proposé'}${x.honoraires ? ' ·\u00a0honoraires' : ''}`;
+        : `${x.catalog.length} ${x.catalog.length > 1 ? 'articles proposés' : 'article proposé'}${x.honoraires ? '\u00a0·\u00a0honoraires' : ''}`;
       const corpsActivite = () => `${tete(ACTIVITE, 'On te prépare un catalogue de départ et le bon nom pour tes factures. Rien n\'est figé : tout se change ensuite dans Paramètres.')}
         <div class="as-refus" id="as-refus-metier" role="alert" hidden></div>
         <fieldset class="as-grille" id="as-metiers" aria-label="Ton métier">
@@ -429,7 +438,10 @@
           ${tete(MENU, 'On range ton menu d\'après ton métier. Rien n\'est supprimé : ce qui n\'y est pas se retrouve par la recherche, et revient tout seul dès qu\'il sert.')}
           <div class="as-toujours">${dessin('coche')}<span><b>${dit('Toujours là :')}</b> ${esc(coeur.join(', '))}.</span></div>
           <div class="as-modules" role="group" aria-label="Les modules de ton menu">
-            ${C.MODULES.filter((/** @type {any} */ m) => !m.toujours).map((/** @type {any} */ m) => `<label class="as-module"><input type="checkbox" role="switch" data-module="${esc(m.id)}"${a.modules.includes(m.id) ? ' checked' : ''}>
+            ${C.MODULES.filter((/** @type {any} */ m) => !m.toujours).map((/** @type {any} */ m) => moduleAVenir(m)
+              ? `<label class="as-module bientot"><input type="checkbox" role="switch" data-module="${esc(m.id)}" disabled aria-describedby="as-bientot-${esc(m.id)}">
+              <span class="piste" aria-hidden="true"></span><span class="txt"><b>${esc(m.label)} <span class="as-avenir">À venir</span></b><span>${dit(m.quoi)}</span><span id="as-bientot-${esc(m.id)}">${dit('Pas encore ouvert : il apparaîtra dans ton menu de lui-même, le jour où il sera prêt.')}</span></span></label>`
+              : `<label class="as-module"><input type="checkbox" role="switch" data-module="${esc(m.id)}"${a.modules.includes(m.id) ? ' checked' : ''}>
               <span class="piste" aria-hidden="true"></span><span class="txt"><b>${esc(m.label)}</b><span>${dit(m.quoi)}</span>${proposes.includes(m.id) ? '<span class="propose">Proposé pour ton métier</span>' : ''}</span></label>`).join('')}
           </div>
           <div class="as-pied"><div class="as-pied-gauche">${retour}</div>${suite(rejoue ? 'Enregistrer mes réponses' : 'Ouvrir mon entreprise')}</div>

@@ -369,7 +369,7 @@
       quoi: 'Les gens à qui tu vends et ce que tu vends.',
       pages: ['clients', 'catalogue'] },
     { id: 'caisse', label: 'Caisse',
-      quoi: 'Vendre au comptoir : scanner ou choisir un article, encaisser, imprimer un ticket de 80 mm.',
+      quoi: 'Vendre au comptoir : scanner ou choisir un article, encaisser, imprimer un ticket de 80\u00a0mm.',
       pages: ['caisse'],
       compte: d => (d.documents || []).filter(estTicket).length },
     { id: 'pieces', label: 'Proforma, bons et contrats',

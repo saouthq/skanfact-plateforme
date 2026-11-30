@@ -26,10 +26,13 @@ export function AideMatricule({ matricule }: { matricule: string }) {
   );
 }
 
-export function ApercuEntete({ raison, matricule, note }: { raison: string; matricule: string; note: string }) {
+// (1.390.60) Au téléphone, le grand aperçu passe sous le bouton : invisible pendant qu'on tape, alors que la phrase
+// promet « regarde-le se dessiner pendant que tu tapes ». La version « mini » (le haut seul) se pose entre le titre et
+// le premier champ, et ne paraît qu'au téléphone ; la grande ne paraît qu'au-delà (entree.css).
+export function ApercuEntete({ raison, matricule, note, mini = false }: { raison: string; matricule: string; note: string; mini?: boolean }) {
   const lisible = matriculeCanonique(matricule) ?? matricule.trim().toUpperCase();
   return (
-    <div className="ent-apercu" aria-hidden="true">
+    <div className={mini ? 'ent-apercu ent-apercu-mini' : 'ent-apercu'} aria-hidden="true">
       <span className="ent-apercu-etiquette">{dire('ecran.porte.apercu')}</span>
       <div className="ent-apercu-page">
         <div className="ent-apercu-haut">
@@ -42,11 +45,11 @@ export function ApercuEntete({ raison, matricule, note }: { raison: string; matr
           </div>
           <span className="ent-apercu-type">{dire('ecran.porte.apercu_type')}</span>
         </div>
-        <div className="ent-apercu-lignes">
+        {mini ? null : <div className="ent-apercu-lignes">
           <i style={{ width: '62%' }} /><i style={{ width: '48%' }} />
           <div className="ligne"><i style={{ width: '40%' }} /><i style={{ width: '14%' }} /></div>
           <div className="ligne"><i style={{ width: '34%' }} /><i style={{ width: '12%' }} /></div>
-        </div>
+        </div>}
       </div>
       <span className="ent-aide">{note}</span>
     </div>

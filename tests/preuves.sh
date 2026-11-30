@@ -33312,6 +33312,28 @@ prouver 'le message du compte cree couvre se deconnecter au telephone' web/src/e
 ' '' \
   'se pose sous « Se déconnecter »'
 
+# 1.390.60 — le premier contact au téléphone, suite : l'entreprise créée, l'assistant.
+prouver 'le haut de la facture ne se voit pas pendant la frappe au telephone' web/src/ecrans/Porte.tsx \
+  '            <ApercuEntete mini raison={raison} matricule={matricule} note={phrase('"'"'ecran.porte.apercu_note'"'"')} />
+' '' \
+  'l'"'"'entrée ne bouge pas sous la frappe'
+prouver 'le haut de la facture defile avec la page au telephone' web/src/entree.css \
+  'position: sticky; top: 0; z-index: 2; ' '' \
+  'l'"'"'entrée ne bouge pas sous la frappe'
+prouver 'le champ touche se tape sous le pied colle de l assistant' web/public/plateforme/assistant.css \
+  '#setup.as { scroll-padding-block-end: 96px; }
+@media (max-width: 720px) { #setup.as { scroll-padding-block-end: 150px; } }
+' '' \
+  'au téléphone : aucun écran de l'"'"'assistant'
+prouver 'le point median commence une ligne sous honoraires' web/public/plateforme/assistant.js \
+  ''"'"'\u00a0·\u00a0honoraires'"'"'' ''"'"' ·\u00a0honoraires'"'"'' \
+  'au téléphone : aucun écran de l'"'"'assistant'
+prouver 'l assistant laisse allumer la caisse a venir' web/public/plateforme/assistant.js \
+  '.map((/** @type {any} */ m) => moduleAVenir(m)
+' '.map((/** @type {any} */ m) => false
+' \
+  'au téléphone : aucun écran de l'"'"'assistant'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

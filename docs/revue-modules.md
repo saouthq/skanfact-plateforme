@@ -8834,3 +8834,22 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
 - La page de connexion, premier écran d'un visiteur, s'intitulait « Bon retour » : elle dit « Bienvenue sur SkanFact »,
   juste pour qui revient comme pour qui arrive.
 - Au téléphone, « Ton compte est créé » recouvrait « Besoin d'aide ? » et « Se déconnecter » : il se pose sous eux.
+
+## 1.390.60 — le premier contact au téléphone, suite : l'entreprise créée, l'assistant
+
+Le test du premier visiteur au téléphone, poursuivi avec un compte neuf, de « Créer mon entreprise » à « Ouvrir mon
+entreprise ».
+
+- « Ton entreprise » promet de voir le haut de la facture « se dessiner pendant que tu tapes ». Au téléphone, il était
+  sous le bouton, donc jamais en vue pendant la frappe. Un petit aperçu (le nom, le matricule) se pose désormais entre
+  le titre et le premier champ, et reste collé en haut de l'écran pendant qu'on remplit les champs suivants. Le grand
+  aperçu reste à côté du formulaire sur un ordinateur. La phrase « l'adresse, le logo, le RIB… se règlent ensuite »
+  reste lisible sous le bouton.
+- Dans l'assistant, le pied (« Continuer », « Je le ferai plus tard ») colle au bas de l'écran. Un champ qu'on vient
+  de toucher, « Téléphone » par exemple, se tapait à moitié caché dessous. Il s'arrête maintenant au-dessus du pied.
+- « 3 articles proposés · honoraires » : au téléphone, le point médian partait seul en début de ligne devant
+  « honoraires ». Il reste collé au mot qui le précède.
+- « De quoi as-tu besoin ? » proposait d'allumer la Caisse, que le serveur dit « à venir » et qui ne s'ouvre pas.
+  L'ancien assistant le savait, le nouveau l'avait oublié. La case est éteinte, porte « À venir », dit pourquoi, et
+  rien ne l'enregistre dans le menu.
+- « un ticket de 80 mm » : le nombre et son unité ne se séparent plus en fin de ligne.

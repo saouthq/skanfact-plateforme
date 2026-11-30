@@ -125,6 +125,10 @@ body.dark #setup.as .as-logo { background: #0f9d8f; color: #fff; }
 #setup.as .as-pied { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: center; gap: 12px;
   position: sticky; bottom: 0; z-index: 2; padding-block: 12px; margin-block: -6px -12px; background: var(--e-fond); border-block-start: 1px solid var(--e-trait); }
 #setup.as .as-pied-gauche { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+/* (1.390.60) Un champ qu'on vient de toucher se pose au-dessus du pied collé, jamais dessous : au téléphone le pied fait
+   135 px (le bouton principal, puis « Je le ferai plus tard »), et « Téléphone » se tapait à moitié caché sous « Continuer ». */
+#setup.as { scroll-padding-block-end: 96px; }
+@media (max-width: 720px) { #setup.as { scroll-padding-block-end: 150px; } }
 
 /* ── Les champs ─────────────────────────────────────────────────────────────────────────────────────────────────── */
 #setup.as .as-rang { display: flex; flex-wrap: wrap; gap: 16px; }
@@ -279,6 +283,10 @@ body.dark #setup.as .as-avertir b { color: var(--e-alerte-texte); }
 #setup.as .as-module .txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #setup.as .as-module .txt b { font-size: 15px; font-weight: 600; }
 #setup.as .as-module .txt > span { font-size: 13px; line-height: 1.45; color: var(--e-gris); }
+/* (1.390.60) Un module à venir : la case se voit, éteinte, et dit pourquoi ; jamais une case qu'on allume pour rien. */
+#setup.as .as-module.bientot { cursor: default; background: var(--e-fond); border-style: dashed; }
+#setup.as .as-module.bientot .piste { opacity: .45; }
+#setup.as .as-module .as-avenir { display: inline-block; margin-inline-start: 6px; padding: 1px 8px; border-radius: 999px; background: var(--e-trait); color: var(--e-gris); font-size: 11px; font-weight: 700; vertical-align: middle; white-space: nowrap; }
 #setup.as .as-module .propose { align-self: flex-start; margin-top: 2px; padding: 2px 8px; border-radius: 999px; background: var(--e-doux); color: var(--e-doux-texte); font-size: 12px; font-weight: 600; }
 #setup.as .as-menu { padding: 18px 14px; border-radius: 18px; background: var(--e-papier); border: 1px solid var(--e-trait); box-shadow: 0 24px 60px rgba(11, 39, 36, .10); display: flex; flex-direction: column; gap: 2px; margin: 0; list-style: none; }
 #setup.as .as-menu .qui { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; }

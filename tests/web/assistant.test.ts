@@ -404,7 +404,11 @@ describe('l\'assistant de démarrage, à la souris', () => {
   it('au téléphone : aucun écran de l\'assistant ne défile de côté, tout se touche du doigt, et « Plus tard » mène au bout', async () => {
     const { jeton } = await personne('rania');
     const { p, erreurs } = await page(jeton, 390, 844);
-    await parLaPorte(p, 'Rania Chebbi', '');
+    const entRania = await parLaPorte(p, 'Rania Chebbi', '');
+    // (1.390.60) La caisse « à venir » pour cette entreprise, comme en ligne (la console la dit ainsi pour tous).
+    const par = String((await admin.query('select id from socle.utilisateur limit 1')).rows[0]?.id);
+    await admin.query(`insert into plateforme.module_etat (module, entreprise, etat, motif, le, par) values ('caisse', $1, 'a_venir', 'Pas encore ouverte', now(), $2)`, [entRania, par]);
+    await p.reload();
     const verifier = async (nom: string) => {
       const pb = await p.evaluate(problemes, [true, 390] as [boolean, number]);
       expect(pb, nom).toEqual([]);
@@ -414,6 +418,21 @@ describe('l\'assistant de démarrage, à la souris', () => {
     };
     await ecran(p, 'Où te joindre ?');
     await verifier('coordonnees');
+    // (1.390.60) Sur un écran plus court (le clavier ouvert en prend la moitié), chaque champ touché se pose au-dessus du
+    // pied collé, jamais dessous : « Téléphone » se tapait à moitié caché sous « Continuer ».
+    await p.setViewportSize({ width: 390, height: 664 });
+    const cases = assistant(p).locator('.as-champ input:not([type=hidden]), .as-champ textarea');
+    const sousLePied: string[] = [];
+    for (let i = 0; i < await cases.count(); i += 1) {
+      await cases.nth(i).click();
+      const r = await p.evaluate(() => {
+        const a = (document.activeElement as HTMLElement).getBoundingClientRect(), f = (document.querySelector('#setup.as .as-pied') as HTMLElement).getBoundingClientRect();
+        return { bas: Math.round(a.bottom), pied: Math.round(f.top), nom: (document.activeElement as HTMLInputElement).name || (document.activeElement as HTMLElement).id };
+      });
+      if (r.bas > r.pied) sousLePied.push(`${r.nom} : ${r.bas} > ${r.pied}`);
+    }
+    expect(sousLePied).toEqual([]);
+    await p.setViewportSize({ width: 390, height: 844 });
     await assistant(p).getByRole('button', { name: 'Je le ferai plus tard', exact: true }).click();
     await ecran(p, 'Que fais-tu ?');
     // Deux métiers par ligne ; l'icône passe au-dessus du nom, qui garde la largeur de sa tuile (vu à la souris : à côté
@@ -425,12 +444,37 @@ describe('l\'assistant de démarrage, à la souris', () => {
       const txt = (x.querySelector('.txt') as HTMLElement).getBoundingClientRect();
       return Math.abs(txt.left - ico.left) > 1 || txt.top < ico.bottom;
     }).map((x) => x.textContent?.trim()))).toEqual([]);
+    // (1.390.60) « 3 articles proposés · honoraires » : le point médian ne commence jamais une ligne (au téléphone, il
+    // partait seul devant « honoraires »). Il reste sur la ligne du mot qui le précède.
+    const pointsEnTete = await assistant(p).locator('.as-tuile').evaluateAll((ts) => ts.flatMap((x) => {
+      const w = document.createTreeWalker(x, NodeFilter.SHOW_TEXT);
+      const fautes: string[] = [];
+      for (let n = w.nextNode() as Text | null; n; n = w.nextNode() as Text | null) {
+        const i = n.data.indexOf('·');
+        if (i < 1) continue;
+        const r = document.createRange();
+        let j = i - 1; while (j > 0 && /\s/.test(n.data[j] ?? "")) j -= 1;
+        r.setStart(n, j); r.setEnd(n, j + 1); const avant = r.getBoundingClientRect().top;
+        r.setStart(n, i); r.setEnd(n, i + 1); const point = r.getBoundingClientRect().top;
+        if (Math.abs(point - avant) > 2) fautes.push(x.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+      }
+      return fautes;
+    }));
+    expect(await assistant(p).locator('.as-tuile', { hasText: '·' }).count()).toBeGreaterThan(0);
+    expect(pointsEnTete).toEqual([]);
     await verifier('activite');
     await assistant(p).getByRole('button', { name: 'Plus tard', exact: true }).click();
     await ecran(p, 'Factures-tu la TVA ?');
     await verifier('tva');
     await suite(p).click();
     await ecran(p, 'De quoi as-tu besoin ?');
+    // (1.390.60) Un module que le serveur dit « à venir » (la caisse) ne s'allume pas ici : sa case est éteinte, il dit
+    // « À venir », et rien ne l'enregistre (le jumeau de l'ancien assistant, oublié au nouveau style).
+    expect(await p.evaluate(() => ((window as unknown as { __aVenir?: string[] }).__aVenir || []).includes('caisse'))).toBe(true);
+    const caisse = assistant(p).locator('input[data-module="caisse"]');
+    expect(await caisse.isDisabled()).toBe(true);
+    expect(await caisse.isChecked()).toBe(false);
+    expect(net(await assistant(p).locator('.as-module', { has: p.locator('input[data-module="caisse"]') }).innerText())).toContain('À venir');
     await verifier('menu');
     await suite(p).click();
     await p.locator('#view h1').first().waitFor({ timeout: 15_000 });

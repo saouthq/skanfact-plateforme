@@ -347,7 +347,7 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(await aide.innerText()).toBe(phrase('ecran.porte.mf_faux'));
     await champ(p, 'ecran.porte.matricule').fill('1234567 a a m 000');
     expect(await aide.innerText()).toBe(phrase('ecran.porte.mf_ok'));
-    expect(await p.locator('.ent-apercu-nom').innerText()).toBe(`Gharbi Informatique SARL\n${rendre(t('ecran.porte.apercu_mf'), 'fr')} : 1234567A/A/M/000`);
+    expect(await p.locator('.ent-deux > .ent-apercu .ent-apercu-nom').innerText()).toBe(`Gharbi Informatique SARL\n${rendre(t('ecran.porte.apercu_mf'), 'fr')} : 1234567A/A/M/000`);
     await p.screenshot({ path: path.join(PHOTOS, 'entree-ton-entreprise.png') });
     // (issue 18, ENT2-8) Recharger en route ne ramène pas à la porte : « Ton entreprise » reste, avec ce qui est tapé.
     await p.reload();
@@ -499,12 +499,29 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(await haut()).toBe(enHaut);
     await p.locator('#essai-hauteur').evaluate((d) => d.remove());
     await p.setViewportSize({ width: 1440, height: 900 });
-    // Au téléphone, le haut de la facture passe sous le formulaire : la phrase ne dit pas qu'il est « à côté ».
-    await p.setViewportSize({ width: 390, height: 844 });
-    const form = await p.locator('.ent-deux > form').boundingBox();
-    const apercu = await p.locator('.ent-apercu').boundingBox();
-    expect((apercu?.y ?? 0) >= (form?.y ?? 0) + (form?.height ?? 0)).toBe(true);
+    // Au téléphone, la phrase ne dit pas « à côté » ; et (1.390.60) elle promet de le voir « se dessiner pendant que tu
+    // tapes » : le grand aperçu, sous le bouton, ne se voyait pas. Le haut de la facture se pose entre le titre et le
+    // premier champ, reste en vue pendant la frappe du dernier champ, et la note (« se règlent ensuite ») reste lisible.
+    await p.setViewportSize({ width: 390, height: 664 });
     expect(await p.locator('.ent-titre-page p').innerText()).not.toMatch(/à côté/);
+    const mini = p.locator('.ent-apercu-mini');
+    expect(await mini.isVisible()).toBe(true);
+    expect(await p.locator('.ent-deux > .ent-apercu .ent-apercu-page').isVisible()).toBe(false);
+    const ordre = await p.locator('.ent-deux > form').evaluate((f) => {
+      const r = (q: string) => (f.querySelector(q) as HTMLElement).getBoundingClientRect();
+      const m = r('.ent-apercu-mini'), t = r('.ent-titre-page'), c = r('input');
+      return t.bottom <= m.top + 1 && m.bottom <= c.top + 1;
+    });
+    expect(ordre).toBe(true);
+    await champ(p, 'ecran.porte.ville').click();
+    await champ(p, 'ecran.porte.ville').fill('Sfax');
+    const vu = await p.evaluate(() => {
+      const m = (document.querySelector('.ent-apercu-mini') as HTMLElement).getBoundingClientRect(), a = (document.activeElement as HTMLElement).getBoundingClientRect();
+      return m.top >= 0 && m.bottom <= a.top && a.bottom <= innerHeight;
+    });
+    expect(vu).toBe(true);
+    expect(await mini.locator('.ent-apercu-nom').innerText()).toMatch(/^Gharbi Informatique SARL/);
+    expect(await p.locator('.ent-deux > .ent-apercu > .ent-aide').isVisible()).toBe(true);
     await p.setViewportSize({ width: 1440, height: 900 });
     // L'écran du code, que seul le comptable d'un cabinet met en place d'abord (0076), sur un serveur sans e-mails (0081).
     await exigerLeCode((c, x) => api('POST', c, jeton, x), admin, String((await api('POST', '/cabinets', jeton, { nom: 'Cabinet Gharbi' })).id));
