@@ -33550,6 +33550,23 @@ prouver 'v10 1.390.87 e : le signe moins s efface dans une fenêtre' modules/soc
   "    const garderSigne = x.hasAttribute('data-signe') || !!x.closest('.modal');" "    const garderSigne = x.hasAttribute('data-signe');" \
   "$V10J5"
 
+V10K1='une balance d'\''ouverture n'\''est pas l'\''écriture de déclaration de janvier (CALCC-1)'
+V10K2='l'\''écriture du mois solde chaque sous-compte de TVA collectée, pas le 4367 (CALCC-8)'
+V10K3='un mois d'\''un seul taux dit quel compte a servi, sur un dossier qui en tient trois (CALCC-5)'
+V10K4='le complément d'\''une vente saisie après l'\''écriture du mois se pose sur son sous-compte (CALCC-8)'
+prouver 'v10 1.390.88 a : l AN pris pour une déclaration' modules/socle/moteur/compta-1.js \
+  '    if (e && (e.journal === '\''AN'\'' || e.source === '\''an'\'')) return false;' '' \
+  "$V10K1"
+prouver 'v10 1.390.88 b : le 4367 débité seul' modules/socle/moteur/compta-1.js \
+  '    if (collectee && refait) parCompte.forEach(' '    if (false && refait) parCompte.forEach(' \
+  "$V10K2"
+prouver 'v10 1.390.88 c : un seul compte de TVA collectée' modules/socle/moteur/compta-1.js \
+  '    if (Number(decl && decl.sousDuPlan) < 2) return' '    if (true) return' \
+  "$V10K3"
+prouver 'v10 1.390.88 d : le complément au 4367' modules/socle/moteur/compta-1.js \
+  '    const cle = compte => { const r = roleDe(compte); return r === '\''collectee'\'' ? '\''collectee:'\'' + txt(compte) : r; };' '    const cle = compte => roleDe(compte);' \
+  "$V10K4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

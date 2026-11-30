@@ -9327,3 +9327,18 @@ Revue indépendante, CALCP-1 à CALCP-5 et CALCP-7 à CALCP-10.
 
 Reste : le motif de sortie et le barème de licenciement au Cabinet pour un dossier tenu (CALCP-6), qui demandent leurs
 réglages et leur fenêtre.
+
+## 1.390.88 — La TVA d'un dossier tenu au Cabinet (30/11/2026)
+
+Revue indépendante, CALCC-1, CALCC-5 et CALCC-8.
+
+- **Une balance d'ouverture n'est plus prise pour l'écriture de déclaration de janvier.** Une reprise qui porte un crédit
+  de TVA (4366) et la TVA de décembre à payer (4365) en avait la forme : janvier cochait « Écriture du mois passée » et
+  plus aucun bouton ne l'écrivait. Un à-nouveau n'est jamais une écriture de déclaration.
+- **L'écriture du mois solde chaque compte de TVA collectée.** Un dossier qui tient un sous-compte par taux (43671,
+  43672) voyait le 4367 débité seul : les sous-comptes restaient créditeurs, le 4367 débiteur, et le bilan les rangeait
+  de part et d'autre — une créance sur l'État qui n'existe pas. Chaque sous-compte est soldé de ce qu'il a reçu ; le
+  complément d'une vente saisie après l'écriture du mois se pose sur son sous-compte. Une déclaration enregistrée avant
+  cette version, sans le détail par compte, écrit comme avant.
+- **« Ce dossier n'a qu'un compte de TVA collectée » ne se dit plus d'un dossier qui en tient trois** : le compte se
+  fait sur le plan, et le mois dit quel compte a servi.
