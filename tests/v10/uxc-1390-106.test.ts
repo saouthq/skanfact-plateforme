@@ -73,7 +73,9 @@ describe('1.390.106 — la revue UXC du Cabinet', () => {
     expect(cab).not.toContain('`WhatsApp de ${prenom}`');
     expect(cab).toContain("${String(deposeeLe).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'}");
     expect(lire('web/src/textes.ts')).toContain("'ecran.vitrine.cabinet_cabinet': 'son nom : une minute',");
-    expect(lire('web/public/plateforme/comptabilite.css')).toContain('@media (max-width: 1480px) { .cp-mo small { white-space: normal;');
+    // (1.390.108) La frise garde sa forme à 1 440 (la charte) ; l'état coupé se lit entier au survol de la case.
+    expect(lire('web/public/plateforme/comptabilite.css')).toContain('@media (max-width: 1240px) { .cp-mo small { white-space: normal;');
+    expect(cab).toContain('title="${esc(`${moisLong(m)} ${an} : ${dit}`)}"');
   });
 
   it('un exercice qui ne commence pas au 1er janvier se dit avant le clic (UXC-1)', () => {

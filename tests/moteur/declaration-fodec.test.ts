@@ -24,12 +24,14 @@ const vente = (id: string, date: string): Ecriture => ({ id, date, journal: 'VT'
 ] });
 
 describe('la FODEC dans la déclaration du mois', () => {
-  it('lue sur son compte, rangée dans sa rubrique et dans le récapitulatif, hors de l\'écriture à décaisser', () => {
+  it('lue sur son compte, rangée dans sa rubrique et dans le récapitulatif, et dans le total à décaisser (1.390.108)', () => {
     const livre = KC.livreVide('d1', 2026);
     livre.ecritures = [vente('e1', '2026-10-12'), vente('e2', '2026-09-30')];
     const decl = KC.declarationMensuelle(livre, '2026-10');
     expect(decl.cases.fodec?.montant).toBe(12.346);
-    expect(decl.cases.fodec?.horsTotal).toMatch(/À VÉRIFIER/);
+    // (1.390.108, FISC-2) Elle se verse avec la déclaration : dans le total à décaisser, comme dans le récapitulatif.
+    expect(decl.cases.fodec?.horsTotal).toBeUndefined();
+    expect(decl.cases.aDecaisser?.montant).toBe(249.259);
     const f = KC.formulaireMensuel(livre, decl);
     expect(f.rubriques.map((r) => r.id)).toEqual(['rs', 'tfp', 'foprolos', 'tva', 'fodec', 'timbre', 'tcl']);
     expect(f.rubriques.find((r) => r.id === 'fodec')?.lignes[0]?.montant).toBe(12.346);

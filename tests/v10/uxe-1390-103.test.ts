@@ -10,8 +10,8 @@ import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 const C = ecranDeLaPlateforme('core.js') as {
   versementDuMois: (data: unknown, company: unknown, y: number, m: number) => { tva: number; timbres: number; total: number; date: string };
-  salairesAPayer: (data: unknown) => { n: number; total: number };
-  missingPayslips: (data: unknown, y: number, m: number) => { id: string }[];
+  salairesDus: (data: unknown) => { n: number; total: number };
+  missingPayslips: (data: unknown, y: number, m: number, o?: unknown) => { id: string }[];
   todoList: (data: unknown, company: unknown, t?: string) => { id: string; detail?: string }[];
 };
 const societe = { currency: 'DT', stampFee: 1, regimeTva: 'reel' };
@@ -22,18 +22,21 @@ describe('1.390.103 — les retours d\'ergonomie de la revue (UXE)', () => {
   it('UXE-10 : la paie n\'est pas réclamée avant le premier mois fait dans SkanFact', () => {
     // Saisi le 2 novembre, embauché en 2023 : octobre a été payé ailleurs.
     const arrive = { company: societe, employees: [salarie({ saisiLe: '2026-11-02' })], payslips: [] };
-    expect(C.missingPayslips(arrive, 2026, 10)).toEqual([]);
-    expect(C.missingPayslips(arrive, 2026, 11).map((e) => e.id)).toEqual(['e1']);
+    const R = { reclamer: true };
+    expect(C.missingPayslips(arrive, 2026, 10, R)).toEqual([]);
+    expect(C.missingPayslips(arrive, 2026, 11, R).map((e) => e.id)).toEqual(['e1']);
     expect(C.todoList(arrive, societe, '2026-11-30').find((l) => l.id === 'bulletins')).toBeUndefined();
+    // (1.390.108) Ce qui ÉTABLIT n'est pas borné : saisi le 2 novembre, son bulletin d'octobre se fait encore.
+    expect(C.missingPayslips(arrive, 2026, 10).map((e) => e.id)).toEqual(['e1']);
     // Le premier bulletin établi ici borne aussi : septembre (fait ailleurs) n'est pas réclamé, un trou après l'est.
     const suivi = { company: societe, employees: [salarie()], payslips: [bulletin(2026, 9, 1000), bulletin(2026, 11, 1000)] };
-    expect(C.missingPayslips(suivi, 2026, 8)).toEqual([]);
-    expect(C.missingPayslips(suivi, 2026, 10).map((e) => e.id)).toEqual(['e1']);
+    expect(C.missingPayslips(suivi, 2026, 8, R)).toEqual([]);
+    expect(C.missingPayslips(suivi, 2026, 10, R).map((e) => e.id)).toEqual(['e1']);
     // Le mois dit par l'entreprise passe avant tout.
     const dit = { company: { ...societe, paieDepuis: '2026-12' }, employees: [salarie()], payslips: [bulletin(2026, 9, 1000)] };
-    expect(C.missingPayslips(dit, 2026, 11)).toEqual([]);
+    expect(C.missingPayslips(dit, 2026, 11, R)).toEqual([]);
     // Une fiche d'avant (ni date de saisie, ni bulletin) : rien ne change.
-    expect(C.missingPayslips({ company: societe, employees: [salarie()], payslips: [] }, 2025, 1).map((e) => e.id)).toEqual(['e1']);
+    expect(C.missingPayslips({ company: societe, employees: [salarie()], payslips: [] }, 2025, 1, R).map((e) => e.id)).toEqual(['e1']);
   });
 
   it('UXE-10 : la ligne « À faire » ne parle plus d\'oubli, et la fiche neuve porte sa date de saisie', () => {
@@ -46,10 +49,10 @@ describe('1.390.103 — les retours d\'ergonomie de la revue (UXE)', () => {
 
   it('UXE-9 : « Tu dois » compte les salaires établis et pas encore payés', () => {
     const data = { company: societe, employees: [salarie()], payslips: [bulletin(2026, 10, 980.5, '2026-11-05'), bulletin(2026, 11, 1012.25)] };
-    expect(C.salairesAPayer(data)).toEqual({ n: 1, total: 1012.25 });
-    expect(C.salairesAPayer({ payslips: [] })).toEqual({ n: 0, total: 0 });
+    expect(C.salairesDus(data)).toEqual({ n: 1, total: 1012.25 });
+    expect(C.salairesDus({ payslips: [] })).toEqual({ n: 0, total: 0 });
     const app = lireEcran('v10/app.js');
-    expect(app).toContain('const salDus = C.salairesAPayer(data);');
+    expect(app).toContain('const salDus = C.salairesDus(data);');
     expect(app).toContain('id="dois-salaires"');
   });
 

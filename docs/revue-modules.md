@@ -9582,8 +9582,8 @@ Revue indépendante, issue #38 : UXC-1, UXC-2, UXC-3, UXC-5, UXC-7 à UXC-12.
 - **Échéances** : une TVA déjà notée déposée le dit dans les échéances à venir (« Déposée · à payer d'ici le … »,
   montant), et l'en-tête compte les dossiers qui DOIVENT les échéances pressantes (un seul se nomme).
 - **Petits mots** : « WhatsApp du client » sans interlocuteur ; « Déposée le 30/11 — avant la date limite du 28/12 » ;
-  l'inscription annonce « son nom : une minute » ; les états des mois de la Saisie passent à la ligne jusqu'à 1 480 px
-  au lieu de se couper.
+  l'inscription annonce « son nom : une minute » ; l'état d'un mois de la Saisie coupé à 1 280 ou 1 440 se lit entier
+  au survol de sa case (la 1.390.108 a retiré le passage à la ligne : la frise y perdait la forme de la charte).
 - **Reprendre un dossier en cours d'année** : un « Du » après le 1er janvier se dit avant le clic (« un exercice de
   2 mois : celui d'une société créée en cours d'année ; pour une reprise, garde le 1er janvier »). **À FAIRE VÉRIFIER
   par un expert** : la façon attendue de reprendre en cours d'exercice (balance de reprise datée, cumuls 6 et 7).
@@ -9602,3 +9602,33 @@ Revue indépendante, issue #39 : VIFACE-1 à VIFACE-3.
   journal du navigateur (rien ne fuit). Les lectures partent ensemble exprès (docs/leger.md, S2 : trois allers-retours
   de moins) ; vérifier l'accès d'abord ajouterait un aller-retour à chaque première ouverture d'une entreprise sur un
   appareil. Le choix (latence contre propreté du journal) revient à Skander.
+
+## 1.390.108 — Trois chiffres d'argent, et ce que le lot complet a fait tomber (30/11/2026)
+
+Revue indépendante, contre-vérifications des issues #3 à #29 : GEST-13, V-3, FISC-2. Puis la relance de toutes les
+suites, qui a trouvé quatre défauts des versions 1.390.91 à 1.390.106.
+
+- **L'indemnité de congés non pris** se calcule sur le salaire d'un jour EXACT : elle multipliait un salaire journalier
+  déjà arrondi au millime (1 200 de brut, 26 jours, 4,5 jours restants : 207,693 au lieu de 207,692 ; 1 234,567 et
+  10,5 jours : 498,572 au lieu de 498,575). Le journalier arrondi reste à l'écran.
+- **La remise d'une facture de solde** dit sa base sur l'imprimé (« Remise 10 % sur 1 000,000 ») quand une ligne de
+  déduction d'acompte n'y entre pas : sans elle, le client lisait une remise de 100 sur un total de 700.
+- **La FODEC collectée se verse avec la déclaration du mois**, dans les deux applications :
+  - chez le client, elle entre dans « À déclarer », dans la phrase « Combien et pour quand », dans la prévision de
+    trésorerie (elle ne sortait nulle part), dans les TVA échues, et dans l'écriture du mois (le 4369 se solde au 4365,
+    comme le timbre) ;
+  - au Cabinet, « Total à décaisser » la compte (le récapitulatif du formulaire la comptait déjà : deux totaux pour un
+    versement), l'écriture du mois et son complément la soldent.
+  La vérité comptable et la parité entre les deux applications tiennent avec elle. **À VÉRIFIER avec le comptable** :
+  la ligne du formulaire où se porte la FODEC, et son versement avec la déclaration.
+- **Deux fonctions du même nom dans un écran assemblé** : la 1.390.103 avait ajouté au moteur une seconde
+  `salairesAPayer` (les salaires dus, pour « Ce qui reste à payer »). Les fragments partagent une seule portée : la
+  seconde déclaration écrasait la première, sans un mot, et l'écran qui lisait l'ancienne recevait l'autre. Renommée
+  `salairesDus` ; un test refuse désormais toute fonction déclarée deux fois dans un écran assemblé.
+- **Le premier mois de paie** (1.390.103) ne borne plus que ce qu'on RÉCLAME (le rappel, la pastille) : il empêchait
+  aussi d'établir un bulletin d'un mois plus ancien, ce qu'une reprise d'historique doit pouvoir faire.
+- **Le contrôle du serveur sur les taux du CIVP** (1.390.91) lit aussi les taux réglés dans la fiche du Cabinet : il
+  refusait au Cabinet le bulletin d'un salarié en CIVP que son propre panneau proposait.
+- **La frise des mois de la Saisie** retrouve sa forme à 1 440 (la charte) : le passage à la ligne de la 1.390.106
+  décalait les cases de 58 px. L'état coupé se lit entier au survol de sa case.
+- Les tests qui décrivaient les anciens textes ou les anciens arrondis ont été retournés vers la règle.

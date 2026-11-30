@@ -426,7 +426,7 @@ describe('le dossier v10 tenu par le serveur', () => {
     const avant = await auServeur();
     const refus = async (payments: unknown[]) => (await payer(payments)).corps.motif;
     expect(await refus([p2, { id: 'p4', date: '2026-11-03', amount: 0 }])).toBe('Un paiement de la facture FAC-2026-001 n\'a pas de montant : rien n\'a été enregistré.');
-    expect(await refus([p2, { id: 'p4', date: '2026-13-01', amount: 5 }])).toBe('Un paiement de la facture FAC-2026-001 n\'a pas de date valable : rien n\'a été enregistré.');
+    expect(await refus([p2, { id: 'p4', date: '2026-13-01', amount: 5 }])).toBe('Un paiement de la facture FAC-2026-001 n\'a pas de date valable (avant l\'an 2000 ou à plus d\'un an d\'aujourd\'hui : une faute de frappe ?) : rien n\'a été enregistré.');
     expect(await refus([p2, { ...p2 }])).toBe('Deux paiements de la facture FAC-2026-001 portent le même identifiant : rien n\'a été enregistré.');
     expect(await refus([p2, { id: 'p4', date: '2026-11-03', amount: { '~n': '1.2345' } }])).toBe('Un paiement en TND se compte à 3 décimales au plus (1.2345) : rien n\'a été enregistré.');
     expect(await auServeur()).toEqual(avant);

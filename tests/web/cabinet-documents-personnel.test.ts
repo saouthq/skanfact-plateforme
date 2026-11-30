@@ -75,7 +75,8 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     expect(await ecrire('advances', 'a1', avance)).toBe(200);
     // L'indemnité que l'entreprise proposerait, sur les mêmes données (deux chemins, un chiffre).
     const indemnite = compta.indemniteConges({ employees: [une], payslips: [juillet], leaves: [], payrollSettings: {} }, 's1', '2026-10-20').montant;
-    expect(indemnite).toBe(525.504);
+    // (1.390.108, GEST-13) 1 301,25 × 10,5 ÷ 26 = 525,5058 → 525,505 (le salaire d'un jour n'est plus arrondi avant).
+    expect(indemnite).toBe(525.505);
 
     const erreurs: string[] = [];
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
@@ -138,7 +139,7 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     await fenetre.locator('[name=kind]').selectOption('solde');
     const valeurs = (sel: string) => fenetre.locator(sel).evaluateAll((els) => els.map((e) => (e as HTMLInputElement).value));
     expect(await valeurs('#dp-lignes [data-dl=label]')).toEqual(['Salaire du mois en cours (s\'il n\'est pas sur un bulletin)', 'Indemnité de congés non pris (10,5 jours)', 'Indemnité de préavis', 'Indemnité de fin de contrat']);
-    expect(await valeurs('#dp-lignes [data-dl=amount]')).toEqual(['', '525,504', '', '']);
+    expect(await valeurs('#dp-lignes [data-dl=amount]')).toEqual(['', '525,505', '', '']);
     expect((await fenetre.locator('#dp-avances').innerText()).replace(/[\u00a0\u202f]/g, ' ')).toContain('Il reste 1 000,750 DT à rembourser sur ses avances. Ce document ne les retient pas');
     await fenetre.locator('#dp-plus').click();
     await fenetre.locator('#dp-lignes [data-dl=label]').last().fill('Prime de fin d\'année');
@@ -152,7 +153,7 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     expect(await p.evaluate(() => (document.activeElement as HTMLInputElement | null)?.value)).toBe('deux cents');
     expect(fenetresOuvertes).toBe(0);
     await fenetre.locator('#dp-lignes [data-dl=amount]').last().fill('200');
-    await expect.poll(() => fenetre.locator('#dp-total').innerText().then((t) => t.replace(/[\u00a0\u202f]/g, ' '))).toBe('725,504 DT');
+    await expect.poll(() => fenetre.locator('#dp-total').innerText().then((t) => t.replace(/[\u00a0\u202f]/g, ' '))).toBe('725,505 DT');
 
     // Le document en PDF fait par le serveur (1.92.0), sous le nom que l'entreprise lui donne.
     const imprimer = async (geste: () => Promise<unknown>, nom: string) => {
@@ -163,12 +164,12 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     const solde = await imprimer(() => fenetre.locator('#ok').click(), 'Solde_de_tout_compte_Salariée_Numéro_Une.pdf');
     expect(solde).toContain('SOLDE DE TOUT COMPTE');
     expect(solde).toContain('et Madame Salariée Numéro Une, CIN n° 07123456, employée du 10/03/2025 au 14/08/2026');
-    expect(solde).toContain('Indemnité de congés non pris (10,5 jours) 525,504');
+    expect(solde).toContain('Indemnité de congés non pris (10,5 jours) 525,505');
     expect(solde).toContain('Prime de fin d\'année 200,000');
     // (1.387.27, issue 16, constat 13) Les lignes sont des montants bruts (l'indemnité de congés sur le dernier salaire) : jamais « Net ».
-    expect(solde).toContain('Total du solde 725,504 DT');
+    expect(solde).toContain('Total du solde 725,505 DT');
     expect(solde).not.toContain('Net à percevoir');
-    expect(solde).toContain('Solde de congés non pris au départ : 10,5 jours, soit 525,504 DT');
+    expect(solde).toContain('Solde de congés non pris au départ : 10,5 jours, soit 525,505 DT');
     expect(solde).toContain('Rue du Port 2000 Le Bardo');
     // Le texte d'un PDF ne se lit pas dans le même ordre d'une machine à l'autre (ses polices) : la signature, en deux.
     expect(solde).toContain('Pour la société');

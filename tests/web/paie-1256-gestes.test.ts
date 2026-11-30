@@ -256,11 +256,15 @@ describe('la paie 1.256.0 : fin d\'essai, primes du mois, augmentation en lot', 
     await p.locator('#p-sous [data-sous="bulletins"]').click();
     await expect.poll(() => p.locator('#p-relus').innerText().then(espace).catch(() => '')).toContain('Barèmes de 2027 pas encore relus.');
     expect(espace(await p.locator('#p-relus').innerText())).toBe('Barèmes de 2027 pas encore relus. SkanFact n\'a pas encore lu la loi de finances 2027 : les bulletins de janvier ne retiennent aucune contribution sociale de solidarité (sa règle s\'arrête le 31/12/2026) et gardent les autres taux de tes réglages. À VÉRIFIER avec ton comptable avant de payer.');
-    // (1.267.0) Janvier attend d'abord que ses journées soient validées (ce qui change un montant retient les bulletins).
-    await p.locator('#p-regler').click();
-    await p.locator('#pt-jav').click();
-    await p.locator('#modal-root #jav-ok').click();
-    await p.locator('#p-sous [data-sous="bulletins"]').click();
+    // (1.267.0) Janvier attend d'abord que ses journées soient validées (ce qui change un montant retient les bulletins) ;
+    // (1.390.105, UXE-11) une entreprise qui ne pointe pas établit sur le contrat, sans valider de journées vides.
+    await p.locator('#p-gen, #p-regler').first().waitFor({ timeout: 20_000 });
+    if (await p.locator('#p-regler').count()) {
+      await p.locator('#p-regler').click();
+      await p.locator('#pt-jav').click();
+      await p.locator('#modal-root #jav-ok').click();
+      await p.locator('#p-sous [data-sous="bulletins"]').click();
+    }
     await p.locator('#p-gen').click();
     await expect.poll(() => p.locator('#p-etab-relus').count()).toBe(1);
     expect(espace(await p.locator('#p-etab-relus').innerText())).toContain('Barèmes de 2027 pas encore relus.');

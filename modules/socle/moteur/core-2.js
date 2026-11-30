@@ -1070,9 +1070,11 @@
             }
             // (1.388.60, issue 23, CHIFFRE-1) Les timbres des factures du mois se déclarent avec la TVA : l'écriture du mois
             // les porte au 4365 (`toPay + stamps + withheldOnBuys`), la prévision aussi. Un seul montant de la déclaration.
-            const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + sal);
+            // (1.390.108, revue du 30/11, FISC-2) La FODEC collectée se verse avec la même déclaration : la prévision la sortait
+            // nulle part (57,275 DT de moins que ce qui partira). À VÉRIFIER avec le comptable : la ligne du formulaire.
+            const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
             if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: `${tva.label} — ${MONTHS_FR[mois - 1]} ${yy}`, id: fiscalFilingId('tva', d),
-              detail: { tva: round3(v.toPay || 0), timbres: round3(v.stamps || 0), retenues: round3(v.withheldOnBuys || 0), salaires: sal } });
+              detail: { tva: round3(v.toPay || 0), timbres: round3(v.stamps || 0), retenues: round3(v.withheldOnBuys || 0), fodec: round3(v.fodec || 0), salaires: sal } });
           }
           d = nextDeadline(tva, addDays(d, 1));
         }
@@ -1697,12 +1699,14 @@
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     const suivant = mois === 12 ? `${y + 1}-01-01` : `${y}-${pad2(mois + 1)}-01`;
     const paie = socialesDeposees(data).has(`dm-${y}-${pad2(mois)}`) ? 0 : partPaieDuMois(data, y, mois);
-    const tva = round3(v.toPay || 0), timbres = round3(v.stamps || 0), retenues = round3(v.withheldOnBuys || 0);
-    return { tva, timbres, retenues, paie: round3(paie), total: round3(tva + timbres + retenues + paie), date: r ? nextDeadline(r, suivant) : '' };
+    const tva = round3(v.toPay || 0), timbres = round3(v.stamps || 0), retenues = round3(v.withheldOnBuys || 0), fodec = round3(v.fodec || 0);
+    return { tva, timbres, retenues, fodec, paie: round3(paie), total: round3(tva + timbres + retenues + fodec + paie), date: r ? nextDeadline(r, suivant) : '' };
   }
   // (1.390.103, revue du 30/11, UXE-9) Les salaires établis et pas encore payés : le net que versent les bulletins (la même
   // règle que la prévision de trésorerie). L'Accueil disait « Tu dois 0,000 DT · rien à payer » à côté de 1 911 DT de paie.
-  function salairesAPayer(data) {
+  // (1.390.108) Renommée : « salairesAPayer » est la fonction de la paie (les bulletins d'un mois, avec leur RIB) ; la
+  // redéclarer ici l'écrasait dans le même fichier assemblé, et « Payer les salaires » ne recevait plus de liste.
+  function salairesDus(data) {
     let n = 0, total = 0;
     (data.payslips || []).forEach(sl => {
       if (sl.paidDate) return; // déjà payé : plus rien à devoir
@@ -1725,7 +1729,7 @@
         const v = vatChain(data, company, yy, mois)[mois - 1] || {};
         let sal = 0;
         if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = partPaieDuMois(data, yy, mois);
-        const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + sal);
+        const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
         if (aDeclarer > 0.0005) out.push({ id: 'tva', label: r.label, note: r.note || '', date: d, days: daysBetween(t, d), filingId: fiscalFilingId('tva', d),
           socialId: '', fin: '', enCours: false, retard: true, amount: aDeclarer, mois: `${yy}-${pad2(mois)}`, moisLabel: `${MONTHS_FR[mois - 1]} ${yy}` });
       }
@@ -1933,7 +1937,7 @@
     for (let i = 0, m = from.slice(0, 7); i < nbMois; i++, m = addMonths(m + '-01', 1, 1).slice(0, 7)) months.push(m);
     let slipsMissing = 0, premierManque = '';
     months.forEach(mm => {
-      const n = missingPayslips(data, Number(mm.slice(0, 4)), Number(mm.slice(5, 7))).length;
+      const n = missingPayslips(data, Number(mm.slice(0, 4)), Number(mm.slice(5, 7)), { reclamer: true }).length;
       if (n && !premierManque) premierManque = mm;
       slipsMissing += n;
     });
@@ -2749,14 +2753,17 @@
           // DOIT (10.14.1) : l'avoir reprend de la TVA déjà déduite (déductible négative), la chaîne
           // annonce une TVA à reverser, et sans cette écriture le 4366 restait créditeur pour
           // toujours pendant que le 4365 ignorait ce qu'on devait.
-          if (!m.collected && !m.stamps && !m.withheldOnBuys && !m.toPay) return;
+          if (!m.collected && !m.stamps && !m.withheldOnBuys && !m.toPay && !m.fodec) return;
           const e = entrySet({ date: dernier, journal: 'OD', piece: `TVA-${m.month}`, tiers: '', tiersId: '', source: 'declaration', docId: 'tva-' + m.month, currency: cur });
           const label = `Déclaration mensuelle ${m.label} ${y}`;
           e.debit(acc.tvaCollectee, `TVA collectée — ${label}`, m.collected);
           e.debit(acc.timbre, `Timbres fiscaux — ${label}`, m.stamps);
           e.debit(acc.rsOperee, `Retenues à la source opérées — ${label}`, m.withheldOnBuys);
+          // (1.390.108, revue du 30/11, FISC-2) La FODEC collectée se solde avec la déclaration du mois, comme le timbre : le
+          // 4369 restait créditeur pour toujours, et « À déclarer » l'oubliait. À VÉRIFIER : la ligne du formulaire.
+          e.debit(acc.fodec, `FODEC collectée — ${label}`, m.fodec || 0);
           e.credit(acc.tvaDeductible, `TVA déductible imputée — ${label}`, round3(m.collected - m.toPay));
-          e.credit(acc.tvaAPayer, `Net à payer — ${label}`, round3(m.toPay + m.stamps + m.withheldOnBuys));
+          e.credit(acc.tvaAPayer, `Net à payer — ${label}`, round3(m.toPay + m.stamps + m.withheldOnBuys + (m.fodec || 0)));
           out.push(...e.done());
         });
       });
@@ -4856,7 +4863,7 @@
     if ((data.employees || []).length) {
       const prev = addMonths(`${t.slice(0, 7)}-01`, -1, 1);
       const py = Number(prev.slice(0, 4)), pm = Number(prev.slice(5, 7));
-      const miss = missingPayslips(data, py, pm);
+      const miss = missingPayslips(data, py, pm, { reclamer: true });
       if (miss.length) out.push({
         id: 'bulletins', level: 'warn',
         label: `${miss.length} bulletin${miss.length > 1 ? 's' : ''} de paie à établir pour ${monthLabel(prev)}`,
@@ -5985,7 +5992,7 @@
       ${noPrices ? '' : `<div class="card">
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
+          ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
@@ -7344,7 +7351,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
-    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesAPayer, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
     lineCost, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

@@ -119,8 +119,10 @@
     return saisis[0] || '';
   }
 
-  function missingPayslips(data, year, month) {
-    const debut = debutDePaie(data);
+  // (1.390.108) Le premier mois de paie ne borne que ce qui RÉCLAME (`opts.reclamer` : « À faire », la pastille, la clôture) :
+  // il bornait aussi l'établissement, et un salarié saisi le 2 décembre ne pouvait plus avoir son bulletin de novembre.
+  function missingPayslips(data, year, month, opts) {
+    const debut = opts && opts.reclamer ? debutDePaie(data) : '';
     if (debut && `${year}-${String(month).padStart(2, '0')}` < debut) return [];
     const done = new Set((data.payslips || []).filter(p => Number(p.year) === Number(year) && Number(p.month) === Number(month)).map(p => p.employeeId));
     const first = `${year}-${String(month).padStart(2, '0')}-01`, last = addDays(first, daysInMonth(year, month) - 1);

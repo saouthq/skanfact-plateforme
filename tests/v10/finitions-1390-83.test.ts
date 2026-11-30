@@ -11,7 +11,7 @@ const C = ecranDeLaPlateforme('core.js') as {
   documentHtml: (doc: unknown, client: unknown, company: unknown, opts?: unknown) => string;
 };
 const societe = { currency: 'DT', stampFee: 1, name: 'Acier Sud', regimeTva: 'reel' };
-const texte = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/[\s  ]+/g, ' ');
+const texte = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
 // 2 425 HT à 19 %, retenue 1,5 % : TTC hors timbre 2 885,750 ; retenue 43,286 ; TTC 2 886,750 (timbre compris).
 const facture = { type: 'facture', status: 'envoyée', number: 'FAC-2026-010', date: '2026-10-10', withholdingRate: 1.5, applyStamp: true,
   lines: [{ label: 'Poutrelle', qty: 1, unitPrice: 2425, vatRate: 19 }] };

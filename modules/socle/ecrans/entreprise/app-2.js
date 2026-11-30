@@ -5682,7 +5682,7 @@
       const year = comptaState.year;
       const chain = C.vatChain(data, company(), year, 12);
       // Le montant de la déclaration d'un mois, comme l'écriture le porte au 4365 et comme la prévision le paie (CHIFFRE-1).
-      const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0));
+      const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));
       // (1.357.9, bout en bout 17 ; règle U-12) La TVA d'un mois se déclare et se paie le mois SUIVANT : tant qu'on n'a pas choisi
       // de mois, l'onglet s'ouvrait sur le mois en cours, vide le 13 novembre (« Rien à déclarer »), pendant que la TVA d'octobre
       // — déposée par le cabinet, à verser avant le 28 — attendait trois écrans plus bas. Le mois en cours n'est pas terminé :
@@ -5803,7 +5803,7 @@
               // retenues et la part paie font ce qu'on verse ; la date vient du calendrier fiscal (réglable).
               const vv = C.versementDuMois(data, company(), year, upTo);
               if (!(vv.total > 0.0005)) return '';
-              const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
+              const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['FODEC', vv.fodec], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
               return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 ? ` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER avec ton comptable.</em></p>`;
             })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>

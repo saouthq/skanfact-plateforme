@@ -110,7 +110,7 @@ describe('le retour d\'une commande en ligne', () => {
     // Rendre plus que la commande : refusé, rien n'est émis.
     const plus = await retourner('SK-2001', { id: 'ret-3', date: '2026-10-05', timbre: false,
       lignes: [{ designation: 'Collier argent', quantite: '2', prixUnitaireTTC: '29.900', tauxTva: '19' }] });
-    expect(plus).toMatchObject({ statut: 403, corps: { motif: 'Ce retour ferait 59.800 alors qu\'il ne reste que 50.400 de la commande à rendre : rien n\'a été enregistré.' } });
+    expect(plus).toMatchObject({ statut: 403, corps: { motif: expect.stringMatching(/^Cet avoir rend 59,800 ; la facture FAC-2026-001 n'a plus que 49,400 à corriger/) } });
     // Toute la commande, une fois qu'une partie est déjà rendue : il faut dire les lignes.
     expect(await retourner('SK-2001', { id: 'ret-4', date: '2026-10-05', timbre: false })).toMatchObject({ statut: 409 });
     expect((await admin.query(`select count(*)::int n from ventes.piece where entreprise = $1 and type = 'avoir'`, [ent])).rows[0].n).toBe(1);

@@ -10056,7 +10056,7 @@ prouver 'un renouvellement qui repart de la fin de l'"'"'essai' serveur/abonneme
 AW1='l'"'"'essai qui finit se dit ; en lecture seule, une nouvelle pièce le dit avant la saisie et rien n'"'"'arrive au serveur'
 prouver 'la v10 qui ne lit pas l'"'"'abonnement' web/public/plateforme/pont.js \
   '    licenceStatus: async () => {
-      void lireMessageClients();
+      void lireMessageClients(); /** @type {any} */ (window).SkanMessage?.suivre(lireMessageClients); // (NCONS-2) et toutes les cinq minutes
       return /** @type {any} */ (window).SkanAbonnement.licence(await abonnementPourLaV10());
     },
 ' '' \
@@ -11235,7 +11235,7 @@ prouver 'une pilule de membre qui ne filtre pas le journal' 'web/console/src/ecr
 # par la même fonction, et se relit après un geste.
 FI1='le support : de 7 à 30 jours, dit à sa place ; un clic à côté ne ferme pas la fenêtre ; la pastille se recompte'
 prouver 'la fiche qui ne dit pas ce qui attend pour son client' 'serveur/console/routes.ts' \
-  "const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent);" \
+  "const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null);" \
   'const attend: ReturnType<typeof aDecider> = [];' \
   "$FI1"
 prouver 'ce qui attend, dit avec le nom du client sur sa propre fiche' 'web/console/src/ecrans/Fiche.tsx' \
@@ -12607,7 +12607,7 @@ prouver 'la facture comptée au contenu d'"'"'aujourd'"'"'hui' base/migrations/0
   '  v_contenu jsonb := plateforme.contenu_du_jour(p_offre, p_prix_au);|||  v_inclus := plateforme.inclus_de_l_offre(p_offre, v_modules, p_prix_au);' '  v_contenu jsonb := plateforme.contenu_du_jour(p_offre, p_jour);|||  v_inclus := plateforme.inclus_de_l_offre(p_offre, v_modules, p_jour);' \
   "$CTC2"
 prouver 'la porte qui lit le contenu du jour au milieu d'"'"'une période' serveur/abonnement/offre.ts \
-  '  const au = debutDeLaPeriode(f) ?? jour;' '  const au = jour;' \
+  '  return debut && debut <= jour ? debut : jour;' '  return jour;' \
   "$CTC3"
 prouver 'un contenu inconnu qui ferme quand même' serveur/abonnement/offre.ts \
   'regleAu(f.contenu?.[offre]?.[m] ?? [], au)?.[0] === 0' '(regleAu(f.contenu?.[offre]?.[m] ?? [], au)?.[0] ?? 0) === 0' \
@@ -16895,8 +16895,8 @@ prouver 'le pointage enregistré sans ses heures supplémentaires' 'web/public/p
   'jours: { ...(t.jours || {}) }, hs: {} };' \
   'un client sur SkanFact : sa grille, son pointage gardé, et un bulletin nouveau qui part du mois du salarié'
 prouver 'les heures supplémentaires d'"'"'un dossier tenu jamais gardées dans sa fiche' 'web/public/plateforme/pont-cabinet.js' \
-  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'leaveDaysPerYear'"'"'];' \
-  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'leaveDaysPerYear'"'"'];' \
+  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'leaveDaysPerYear'"'"', '"'"'preavisJours'"'"', '"'"'indemniteJoursParAn'"'"'];' \
+  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'leaveDaysPerYear'"'"', '"'"'preavisJours'"'"', '"'"'indemniteJoursParAn'"'"'];' \
   'un dossier tenu : la grille dit où régler les heures supplémentaires, la fenêtre des taux les garde, la colonne paraît'
 prouver 'un bulletin nouveau sans le prorata de l'"'"'entrée' modules/personnel/moteur/compta-paie.js \
   'dernier) motifs.push(`sortie le ${jjmmaaaa(employee.endDate)}`);
@@ -16997,8 +16997,8 @@ prouver 'un droit annuel de zéro jour gardé dans la fiche' 'serveur/cabinet/ro
   '.refine((v) => Number(v) <= 60);' \
   '(1.70.0) le droit annuel aux congés payés d'"'"'un dossier tenu se garde dans la fiche, en jours ouvrables ; une forme fausse est refusée'
 prouver 'le droit annuel d'"'"'un dossier tenu jamais gardé dans sa fiche' 'web/public/plateforme/pont-cabinet.js' \
-  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'leaveDaysPerYear'"'"'];' \
-  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"'];' \
+  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'leaveDaysPerYear'"'"', '"'"'preavisJours'"'"', '"'"'indemniteJoursParAn'"'"'];' \
+  'const TAUX_DU_DOSSIER = ['"'"'accidentRate'"'"', '"'"'tfpRate'"'"', '"'"'foprolosRate'"'"', '"'"'heuresMois'"'"', '"'"'hsMaj1'"'"', '"'"'hsMaj2'"'"', '"'"'hsMaj3'"'"', '"'"'preavisJours'"'"', '"'"'indemniteJoursParAn'"'"'];' \
   'un dossier tenu : le solde de chacun, un congé saisi qui se pose sur le pointage, corrigé, supprimé ; le droit annuel'
 prouver 'un congé jamais enregistré' 'web/public/plateforme/pont-cabinet.js' \
   'await ecrirePaieDuDossier(o.dossierId, '"'"'leaves'"'"', c.id, { ...(paieAvant(o.dossierId, '"'"'leaves'"'"', c.id) || {}), ...garde });' \
@@ -17228,10 +17228,8 @@ prouver 'l'"'"'indemnité de congés sur les bulletins de tous les salariés' mo
   '    const dernier = (data.payslips || []).filter(p => p.computed)' \
   'l'"'"'indemnité de congés non pris : au jour de la sortie, au salaire d'"'"'un jour d'"'"'un mois complet (sa fiche)'
 prouver 'des congés pris d'"'"'avance qui s'"'"'indemnisent en négatif' modules/personnel/moteur/compta-paie.js \
-  '    const jours = Math.max(0, solde);
-    return { solde, jours, journalier,' \
-  '    const jours = solde;
-    return { solde, jours, journalier,' \
+  '    const jours = Math.max(0, solde);' \
+  '    const jours = solde;' \
   'l'"'"'indemnité de congés non pris : au jour de la sortie, au salaire d'"'"'un jour d'"'"'un mois complet (sa fiche)'
 prouver 'sans bulletin, une indemnité de congés nulle' modules/personnel/moteur/compta-paie.js \
   '    const base = fiche || (dernier ? Number(' \
@@ -17971,8 +17969,8 @@ prouver 'l'"'"'avoir de −16,660 DT proposé à l'"'"'émission' modules/socle/
   '' \
   'un avoir négatif ne s'"'"'émet pas : le refus vient avant la fenêtre d'"'"'émission'
 prouver 'le serveur qui scelle un avoir négatif' 'serveur/ventes/pieces.ts' \
-  "if (horsTimbre < 0n || (p.type === 'avoir' && horsTimbre === 0n)) {" \
-  "if (false) {" \
+  "  if (horsTimbre < 0n) {" \
+  "  if (false) {" \
   '1.81.0 : une pièce négative ne se scelle pas — ni une facture négative, ni un avoir nul ou négatif — et aucun numéro n'"'"'est pris'
 prouver 'la petite facture négative que le dinar du timbre cache' 'serveur/ventes/pieces.ts' \
   "const horsTimbre = t.netHT + t.fodec + t.totalTVA;" \
@@ -18050,14 +18048,14 @@ prouver 'un mensuel « à facturer » dès trente jours' 'serveur/console/decide
   's.jours > A_FACTURER_JOURS[s.periodicite]' \
   's.jours > 30' \
   'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
-prouver 'un choix d'"'"'offre qui reste en attente après sa facture' 'base/migrations/0171_abonnement_au_choix.sql' \
+prouver 'un choix d'"'"'offre qui reste en attente après sa facture' 'base/migrations/0248_choix_paye_dans_la_console.sql' \
   '   where c.entreprise = p_entreprise
      and not exists (select 1 from plateforme.facture_abonnement f where f.entreprise = c.entreprise and f.prepare_le >= c.le)' \
   '   where c.entreprise = p_entreprise' \
   'la propriétaire choisit ; la console la voit dans « À décider » et prépare la facture sur elle ; préparée, le choix s'"'"'éteint'
-prouver 'la console qui voit encore un choix déjà facturé' 'base/migrations/0171_abonnement_au_choix.sql' \
-  '     where not exists (select 1 from plateforme.facture_abonnement f where f.entreprise = c.entreprise and f.prepare_le >= c.le)) x);' \
-  '     where true) x);' \
+prouver 'la console qui voit encore un choix déjà facturé' 'base/migrations/0248_choix_paye_dans_la_console.sql' \
+  '     where not exists (select 1 from plateforme.facture_abonnement f where f.entreprise = c.entreprise and f.prepare_le >= c.le)' \
+  '     where true' \
   'la propriétaire choisit ; la console la voit dans « À décider » et prépare la facture sur elle ; préparée, le choix s'"'"'éteint'
 prouver 'un choix d'"'"'offre accepté pendant qu'"'"'une facture attend son paiement' 'serveur/abonnement/routes.ts' \
   '      if (doit) return { statut: 409,' \
@@ -18388,7 +18386,7 @@ prouver 'le .zip des PDF avec une somme de contrôle fausse' web/public/platefor
   $'return (c ^ 0xffffffff) >>> 0; };' $'return 0; };' \
   'Exporter tous les PDF de la période'
 prouver 'le .zip des PDF qui ne dit pas son nom' modules/socle/ecrans/entreprise/app-2.js \
-  $'toast(`${files.length} PDF exportés dans ${dir.split(/[\\\\/]/).pop()}`)' $'toast(`${files.length} PDF exportés`)' \
+  $'if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\\\/]/).pop()}`)' $'if (dir) { toast(`${files.length} PDF exportés`)' \
   'Exporter tous les PDF de la période'
 
 # (1.166.2) Preuve retirée, « au clavier, « + description » entre la désignation et la quantité d'une ligne » : la ligne de la charte n'a plus de « + description » dans la rangée (il est dans son menu ⋯) : rien ne se glisse entre la désignation et la quantité ; le test tape toujours la ligne d'un trait.
@@ -18575,7 +18573,7 @@ prouver 'un lot qui demande à valider la pièce de demain' modules/socle/ecrans
   '&& (!filtre.mois || String(e.date || '\'''\'').slice(0, 7) === filtre.mois));' \
   'la Paie, le brouillard et le menu disent le jour ; le lot ne valide que la pièce du jour'
 prouver 'un lot qui envoie au serveur la pièce de demain' modules/socle/ecrans/cabinet/app-2.js \
-  'mois: filtre.mois, ids: cibles.map(e => e.id) });' \
+  'mois: filtre.mois, ids: aValider.map(e => e.id) });' \
   'mois: filtre.mois });' \
   'la Paie, le brouillard et le menu disent le jour ; le lot ne valide que la pièce du jour'
 prouver '« Valider l'\''écriture de paie » qui repart dans la grille au lieu de valider en place (1.344.0)' modules/personnel/ecrans/cabinet/paie.js \
@@ -19396,26 +19394,28 @@ prouver 'abo 119 : la facture au choix notée comme celle de la console' $AM119 
 prouver 'abo 119 : un refus qui ne se note pas' $AF119 \
   "      await enTantQue(ctx.pool, null, async (tx) => { await tx.query('select plateforme.choix_refus_noter(\$1, \$2)', [a.choix, motif]); });" "" \
   "$T119R"
-prouver 'abo 119 : un choix refusé retenté à chaque minute' $AM119 \
+prouver 'abo 119 : un choix refusé retenté à chaque minute' base/migrations/0248_choix_paye_dans_la_console.sql \
   "     and not exists (select 1 from plateforme.choix_refuse r where r.choix = c.id and r.le > now() - interval '1 day')" "" \
   "$T119R"
-prouver 'abo 119 : le refus que la console ne lit pas' $AM119 \
+prouver 'abo 119 : le refus que la console ne lit pas' base/migrations/0248_choix_paye_dans_la_console.sql \
   "             'refus', (select r.motif from plateforme.choix_refuse r where r.choix = c.id)) v" "             'refus', null) v" \
   "$T119R"
 prouver 'abo 119 : le refus perdu en lisant la console' serveur/console/decider.ts \
   "      refus: typeof x.refus === 'string' && x.refus ? x.refus : null }];" "      refus: null }];" \
   "$T119R"
 prouver 'abo 119 : le refus perdu dans « À décider »' serveur/console/decider.ts \
-  "le: c.le, par: c.par, refus: c.refus ?? null }]);" "le: c.le, par: c.par, refus: null }]);" \
+  "le: c.le, par: c.par, refus: c.refus ?? null, rib:" "le: c.le, par: c.par, refus: null, rib:" \
   "$T119R"
-prouver 'abo 119 : l'\''abonnée qui ne sait pas que SkanFact prend la main' $AM119 \
+prouver 'abo 119 : l'\''abonnée qui ne sait pas que SkanFact prend la main' base/migrations/0248_choix_paye_dans_la_console.sql \
   "           'refuse', exists (select 1 from plateforme.choix_refuse r where r.choix = c.id))" "           'refuse', false)" \
   "$T119R"
-prouver 'abo 119 : un abonnement offert facturé seul' $AM119 \
-  "     and not a.offert and a.suspendu_le is null
-" "" \
+prouver 'abo 119 : un abonnement offert facturé seul' base/migrations/0248_choix_paye_dans_la_console.sql \
+  "e.tenue_par is null
+     and not a.offert and a.suspendu_le is null
+" "e.tenue_par is null
+" \
   "$T119C"
-prouver 'abo 119 : un dossier qui ne se renouvelle plus facturé seul' $AM119 \
+prouver 'abo 119 : un dossier qui ne se renouvelle plus facturé seul' base/migrations/0248_choix_paye_dans_la_console.sql \
   "     and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= (now() at time zone 'Africa/Tunis')::date)
 " "" \
   "$T119C"
@@ -21088,7 +21088,7 @@ prouver 'pièces reçues 13 : l'\''achat enregistré laisse dans la saisie' modu
   '        if (jointe && dc.retour) {' '        if (false) {' \
   'les pièces reçues : « Saisir l'\''achat » ouvre la saisie préparée, et l'\''achat enregistré prend la pièce, qui sort de la boîte'
 prouver 'pièces reçues 14 : la saisie ne dit pas qu'\''un mois est déjà déclaré' modules/socle/ecrans/cabinet/app-2.js \
-  '      b.hidden = !(dc && dc.deposee);' '      b.hidden = true;' \
+  "    if (!(dc && dc.deposee)) return '';" "    return '';" \
   'les pièces reçues : « Saisir l'\''achat » ouvre la saisie préparée, et l'\''achat enregistré prend la pièce, qui sort de la boîte'
 prouver 'pièces reçues 15 : « Classées » dit « Classée » d'\''une pièce jointe' modules/socle/ecrans/cabinet/app-1.js \
   'jointe: '\''Jointe à son écriture'\'' };' '};' \
@@ -21974,7 +21974,7 @@ prouver 'saisie 37 : à 1 024 pixels, la fiche part sous la pièce' web/public/p
   "@media (max-width: 1100px) and (min-width: 901px) { .sx-face { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }" "" \
   "$WSX4"
 prouver 'saisie 38 : l'\''état d'\''un mois se tronque (« en ret… »)' web/public/plateforme/comptabilite.css \
-  "@media (max-width: 1480px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }" "" \
+  "@media (max-width: 1240px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }" "" \
   "$WSX4"
 prouver 'saisie 39 : le choix du mode reste à droite de la bande (la maquette : dessous)' web/public/plateforme/saisie.css \
   ".sx-barre .sx-esp { flex: 0 0 100%; height: 0; }" "" \
@@ -23896,7 +23896,7 @@ WE2="paie vérifiée : tu fais tout, ton comptable relit ; payer avant sa relect
 WE3="le cabinet qui a le mandat de la paie la fait toujours, quelle que soit l'offre du client ; le client, lui, ne crée plus"
 F268=modules/personnel/ecrans/entreprise/paie.js
 prouver 'paie 1.268 a : en Essentiel, le congé du client refusé même quand son cabinet tient la paie' serveur/abonnement/offre.ts \
-  "    if (faitsSeuls && await cabinetTientLaPaie(tx, entreprise)) continue;" "" \
+  "    if (faitsSeuls && await cabinetTientLaPaie(tx, entreprise, jour)) continue;" "" \
   "$WE3"
 prouver 'paie 1.268 b : en Essentiel, un salarié du client passe avec un congé' serveur/abonnement/offre.ts \
   "nouveaux.every((c) => !PARTIES_DU_MODULE.paie.includes(c.collection) || FAITS_DU_CLIENT.includes(c.collection));" "nouveaux.some((c) => FAITS_DU_CLIENT.includes(c.collection));" \
@@ -29986,8 +29986,8 @@ prouver $'revue 1.377.1 b : un salarié sorti le 20 n\'a plus son bulletin du mo
   $'filter(s => (s.actif) &&' \
   $'la sortie d\'un salarié se note avec son jour'
 prouver $'revue 1.377.1 c : la sortie notée sans son jour' modules/personnel/ecrans/cabinet/paie.js \
-  $'salarie: { ...x, sortie: le, actif: le >= aujourdhui() }' \
-  $'salarie: { ...x, sortie: \'\', actif: le >= aujourdhui() }' \
+  $'salarie: { ...x, sortie: le, sortieMotif: m.value, actif: le >= aujourdhui() }' \
+  $'salarie: { ...x, sortie: \'\', sortieMotif: m.value, actif: le >= aujourdhui() }' \
   $'la sortie d\'un salarié se note avec son jour'
 prouver $'revue 1.377.1 d : une sortie d\'avant l\'entrée acceptée' modules/personnel/ecrans/cabinet/paie.js \
   $'if (x.embauche && le < x.embauche) return refus(i, `Son entrée est le' \
@@ -32072,10 +32072,10 @@ prouver 'le Cabinet sans la comptabilité qui propose « Réessayer » (1.388.60
   'if (s.data.erreur && Array.isArray(dossier.perimetre) && !dossier.perimetre.includes('\''comptabilite'\'')) {' 'if (false) {' \
   'au Cabinet, un dossier sans la comptabilité dit quoi demander, sans « Réessayer »'
 prouver 'la prévision qui oublie les timbres de la déclaration (1.388.61)' modules/socle/moteur/core-2.js \
-  'const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + sal);' 'const montant = round3((v.toPay || 0) + (v.withheldOnBuys || 0) + sal);' \
+  'const montant = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);' 'const montant = round3((v.toPay || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi'
 prouver 'la TVA mois par mois sans le montant à déclarer (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  'const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0));' 'const aDeclarer = m => C.round3(m.toPay || 0);' \
+  'const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));' 'const aDeclarer = m => C.round3(m.toPay || 0);' \
   'la TVA mois par mois dit « À déclarer »'
 prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
@@ -32617,14 +32617,14 @@ prouver "valider un inventaire sans décision de lecture seule" serveur/abonneme
 " "" \
   "chaque geste qui écrit a sa décision"
 # 1.389.4 — La désignation de l'entreprise SkanFact dit ce qui partira dans la minute (CONS3-4).
-prouver "un choix d'offre qui attend l'entreprise SkanFact sans le dire" base/migrations/0241_editeur_en_attente.sql \
+prouver "un choix d'offre qui attend l'entreprise SkanFact sans le dire" base/migrations/0248_choix_paye_dans_la_console.sql \
   "jsonb_build_object('sorte', 'client', 'id', e.id," "jsonb_build_object('sorte', 'cabinet', 'id', e.id," \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture au choix ne part pas : elle attend dans « À décider », et part une fois le RIB posé"
-prouver "un choix déjà facturé encore annoncé comme à partir" base/migrations/0241_editeur_en_attente.sql \
+prouver "un choix déjà facturé encore annoncé comme à partir" base/migrations/0248_choix_paye_dans_la_console.sql \
   "       and not exists (select 1 from plateforme.facture_abonnement f where f.entreprise = c.entreprise and f.prepare_le >= c.le)
 " "" \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture au choix ne part pas : elle attend dans « À décider », et part une fois le RIB posé"
-prouver "un abonnement offert annoncé comme une facture qui partira" base/migrations/0241_editeur_en_attente.sql \
+prouver "un abonnement offert annoncé comme une facture qui partira" base/migrations/0248_choix_paye_dans_la_console.sql \
   "       and not a.offert and a.suspendu_le is null
        and not (a.resilie_le is not null and a.paye_jusqu_au is not null and a.paye_jusqu_au >= p_jour)" "       and a.suspendu_le is null" \
   "ni pour un abonnement offert, ni pour un dossier qui ne se renouvelle plus : la console garde ces cas"
@@ -33595,7 +33595,7 @@ prouver 'v10 1.390.90 b : une retenue à 40 % scellée' serveur/ventes/pieces.ts
 
 V10N1='un bulletin calculé sans la CNSS ou sans l'\''impôt que l'\''entreprise applique est refusé, rien n'\''est écrit (BACK-2)'
 prouver 'v10 1.390.91 a : le barème du poste cru sur parole' serveur/v10/paie.ts \
-  '    if (attendu && ((b.bareme.cnssSalarie === 0n' '    if (false && ((b.bareme.cnssSalarie === 0n' \
+  '    if (attendus.length && attendus.every(oublie)) {' '    if (false) {' \
   "$V10N1"
 
 V10O1='la contrepartie d'\''une ligne de relevé n'\''est jamais le compte de banque du relevé (UXC-4)'
@@ -33773,7 +33773,7 @@ prouver 'v10 1.390.103 c : un bulletin payé compté dans Tu dois' modules/socle
   'if (sl.paidDate) return; // déjà payé' 'if (false) return; // déjà payé' \
   "$V10AB3"
 prouver 'v10 1.390.103 d : les timbres oubliés du versement' modules/socle/moteur/core-2.js \
-  'total: round3(tva + timbres + retenues + paie)' 'total: round3(tva + retenues + paie)' \
+  'total: round3(tva + timbres + retenues + fodec + paie)' 'total: round3(tva + retenues + fodec + paie)' \
   "$V10AB4"
 
 V10AC1='UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour une pièce sans ligne'
@@ -33863,6 +33863,41 @@ prouver 'v10 1.390.107 a : les marges défilent hors du cadre à la tablette' we
 prouver 'v10 1.390.107 b : en retard coupé chez les fournisseurs' web/public/plateforme/liste.css \
   '  .lc.lfo table.lfo-table td small { white-space: normal; overflow: visible; text-overflow: clip; }' '' \
   "$V10AF2"
+
+# (1.390.108) Trois chiffres d'argent, et ce que le lot complet a fait tomber
+V10AG1='l'"'"'indemnité de congés se calcule sur le salaire d'"'"'un jour exact (GEST-13)'
+V10AG2='la remise d'"'"'une facture de solde dit sur quelle base elle porte (V-3)'
+V10AG3='la FODEC collectée entre dans « À déclarer », la prévision et l'"'"'écriture du mois, chez le client (FISC-2)'
+V10AG4='au Cabinet, la FODEC entre dans le total à décaisser et dans l'"'"'écriture du mois (FISC-2)'
+V10AG5='aucun écran assemblé ne déclare deux fois la même fonction : la seconde écrase la première, sans un mot'
+V10AG6='les taux du client et ceux du CIVP se gardent dans la fiche, le panneau les dit, et le bulletin d'"'"'un salarié en CIVP les suit'
+prouver 'v10 1.390.108 a : l indemnité de congés sur un salaire d un jour arrondi' modules/personnel/moteur/compta-paie.js \
+  'montant: ouvrables > 0 ? round3(base * jours / ouvrables) : 0 };' 'montant: round3(journalier * jours) };' \
+  "$V10AG1"
+prouver 'v10 1.390.108 b : la remise du solde sans sa base' modules/socle/moteur/core-2.js \
+  '${t.discountPartiel ?' '${false ?' \
+  "$V10AG2"
+prouver 'v10 1.390.108 c : la FODEC laissée au 4369 par l écriture du mois' modules/socle/moteur/core-2.js \
+  '          e.debit(acc.fodec, `FODEC collectée — ${label}`, m.fodec || 0);' '' \
+  "$V10AG3"
+prouver 'v10 1.390.108 d : la FODEC hors du versement du mois' modules/socle/moteur/core-2.js \
+  'fodec = round3(v.fodec || 0);' 'fodec = 0;' \
+  "$V10AG3"
+prouver 'v10 1.390.108 e : au Cabinet, la FODEC hors de l écriture du mois' modules/socle/moteur/compta-1.js \
+  '    if (fodec) lignes.push({ compte: compteDuRole(livre, '"'"'fodec'"'"'), libelle: '"'"'FODEC collectée du mois'"'"', debit: fodec, credit: 0 });' '' \
+  "$V10AG4"
+prouver 'v10 1.390.108 f : au Cabinet, la FODEC hors du total à décaisser' modules/socle/moteur/compta-1.js \
+  'rsOp.v + fodec.v), []), composantes: ['"'"'netAPayer'"'"', '"'"'timbre'"'"', '"'"'retenuesOperees'"'"', '"'"'fodec'"'"']' 'rsOp.v), []), composantes: ['"'"'netAPayer'"'"', '"'"'timbre'"'"', '"'"'retenuesOperees'"'"']' \
+  "$V10AG4"
+prouver 'v10 1.390.108 g : une fonction redéclarée sous le nom d une autre' modules/socle/moteur/core-2.js \
+  '  function salairesDus(data) {' '  function salairesAPayer(data) {' \
+  "$V10AG5"
+prouver 'v10 1.390.108 h : le premier mois de paie borne aussi l établissement' modules/personnel/moteur/core-paie.js \
+  '    const debut = opts && opts.reclamer ? debutDePaie(data) : '"'"''"'"';' '    const debut = debutDePaie(data);' \
+  "$V10AB1"
+prouver 'v10 1.390.108 i : le barème réglé au Cabinet refusé par le serveur' serveur/v10/paie.ts \
+  '  const sources = [await lu('"'"'_racine'"'"', '"'"'payrollSettings'"'"'), ...fiches.map((f) => f.paie).filter(estObjet)];' '  const sources = [await lu('"'"'_racine'"'"', '"'"'payrollSettings'"'"')];' \
+  "$V10AG6"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

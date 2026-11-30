@@ -80,6 +80,8 @@ describe('le mois de la paie, en frise, et la fiche d\'un salarié tapée à la 
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       { collection: 'employees', cle: 'e1', rang: 0, revision: null, contenu: salarie('e1', 'Hédi Trabelsi', 1250, '') },
       { collection: 'employees', cle: 'e2', rang: 1, revision: null, contenu: salarie('e2', 'Amira Ben Salah', 600, '') },
+      // (1.390.105, UXE-11) Une boulangerie qui POINTE : son pointage réglé, ses journées retiennent les bulletins.
+      { collection: '_racine', cle: 'payrollSettings', rang: null, revision: null, contenu: { pointageRegle: '2026-01-01' } },
     ] })).statut).toBe(200);
     // La fiche de la boulangerie est faite : l'assistant ne s'ouvre pas par-dessus la paie.
     const objets = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; revision: number; contenu: Record<string, unknown> }[];

@@ -1648,7 +1648,7 @@
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
     // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
-    return { lines, totalHT, discountRate, discount, netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil };
+    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------

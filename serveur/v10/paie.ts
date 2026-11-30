@@ -189,12 +189,24 @@ async function lireBulletin(tx: Transaction, entreprise: string, utilisateur: st
 // Le serveur croyait le barème que le poste lui envoyait : un bulletin sans CNSS ni impôt était gardé, et la déclaration
 // CNSS disait 0.
 type Coeur = { payrollSettings: (d: unknown) => unknown; computePayslip: (e: unknown, i: unknown, s: unknown) => { bareme?: unknown } };
-async function baremeAttendu(tx: Transaction, entreprise: string, ref: string, annee: number, mois: number): Promise<BaremePaie | null> {
+// (1.390.108) Les barèmes ADMIS : celui de l'entreprise, et celui que chaque cabinet qui tient ce dossier a réglé dans sa fiche
+// (`paie` : taux du client et des contrats — c'est avec eux que la paie du Cabinet calcule). Un CIVP sans CNSS employeur,
+// réglé au Cabinet, était refusé comme un bulletin qui OUBLIE la CNSS. La garde tient : un bulletin qui n'en suit aucun est
+// refusé.
+async function baremesAttendus(tx: Transaction, entreprise: string, ref: string, annee: number, mois: number): Promise<BaremePaie[]> {
   const lu = async (collection: string, cle: string) => { const o = await objetDuDossier(tx, entreprise, collection, cle); return o === null ? {} : commeLaV10(o); };
   const coeur = codeDeLEcran<Coeur>('core.js');
-  const reglages = coeur.payrollSettings({ payrollSettings: await lu('_racine', 'payrollSettings'), company: await lu('_racine', 'company') });
-  const c = coeur.computePayslip(ref === '' ? {} : await lu('employees', ref), { year: annee, month: mois, gross: 0 }, reglages);
-  return estObjet(c.bareme) ? lireBareme(c.bareme) : null;
+  const company = await lu('_racine', 'company');
+  const salarie = ref === '' ? {} : await lu('employees', ref);
+  const fiches = (await tx.query('select contenu -> \'paie\' paie from cabinet.fiche where entreprise = $1', [entreprise])).rows as { paie: unknown }[];
+  const sources = [await lu('_racine', 'payrollSettings'), ...fiches.map((f) => f.paie).filter(estObjet)];
+  const out: BaremePaie[] = [];
+  for (const payrollSettings of sources) {
+    const c = coeur.computePayslip(salarie, { year: annee, month: mois, gross: 0 }, coeur.payrollSettings({ payrollSettings, company }));
+    const bareme = estObjet(c.bareme) ? lireBareme(c.bareme) : null;
+    if (bareme) out.push(bareme);
+  }
+  return out;
 }
 const baremeFige = (q: unknown) => {
   const c = estObjet(q) && estObjet(q.computed) ? q.computed : null;
@@ -210,10 +222,11 @@ async function tenirBulletin(tx: Transaction, entreprise: string, utilisateur: s
   // (salarié, employeur) et l'impôt. Les autres écarts passent — les taux d'un mois passé ont pu être autres, et le
   // serveur ne garde pas leur histoire. Un bulletin qui garde son barème figé (5.0.0) passe tel quel.
   if (baremeFige(avant) !== baremeEnJson(b.bareme)) {
-    const attendu = await baremeAttendu(tx, entreprise, typeof p.employeeId === 'string' ? p.employeeId : '', b.annee, b.mois);
+    const attendus = await baremesAttendus(tx, entreprise, typeof p.employeeId === 'string' ? p.employeeId : '', b.annee, b.mois);
     const sansImpot = (x: BaremePaie) => x.sansIrpp === true || !x.tranches.some((t) => t.taux > 0n);
-    if (attendu && ((b.bareme.cnssSalarie === 0n && attendu.cnssSalarie > 0n) || (b.bareme.cnssEmployeur === 0n && attendu.cnssEmployeur > 0n)
-      || (sansImpot(b.bareme) && !sansImpot(attendu)))) {
+    const oublie = (attendu: BaremePaie) => (b.bareme.cnssSalarie === 0n && attendu.cnssSalarie > 0n) || (b.bareme.cnssEmployeur === 0n && attendu.cnssEmployeur > 0n)
+      || (sansImpot(b.bareme) && !sansImpot(attendu));
+    if (attendus.length && attendus.every(oublie)) {
       throw new Refus('v10.bulletin_bareme_autre', { valeurs: { salarie: b.salarie.nom, periode: `${String(b.mois).padStart(2, '0')}/${b.annee}` } });
     }
   }

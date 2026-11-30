@@ -109,7 +109,7 @@ describe('la lecture seule générale (base et serveur)', () => {
     expect(prevue.statut).toBe(200);
     const annonce = (await appeler('GET', `/entreprises/${ent}/message`, jeton)).corps.message as Corps;
     expect(annonce).toMatchObject({ sorte: 'lecture_prevue' });
-    expect(String(annonce.texte)).toMatch(/^De .+ à .+ : pendant ce temps, tu pourras tout consulter, mais rien ne s'enregistrera\. Nous changeons de serveur\.$/);
+    expect(String(annonce.texte)).toMatch(/^(?:De|Aujourd'hui, de) .+ à .+ : pendant ce temps, tu pourras tout consulter, mais rien ne s'enregistrera\. Nous changeons de serveur\.$/);
     expect((await ecrire(false)).statut).toBe(200);
     // Une autre au même créneau est refusée ; l'annuler retire aussi l'annonce.
     expect((await poser({ motif: 'Essai lecture chevauche', debut: dans(150), fin: dans(200) })).statut).toBeGreaterThanOrEqual(400);

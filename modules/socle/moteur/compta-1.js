@@ -3050,9 +3050,9 @@
     if (!a) return false;
     const lignes = (e && e.lignes) || [];
     const touche = p => !!p && lignes.some(l => txt(l.compte).startsWith(p));
-    if (touche(a) && [coll, ded, txt(c.timbre), txt(c.rsOperee)].some(touche)) return true;
+    if (touche(a) && [coll, ded, txt(c.timbre), txt(c.rsOperee), txt(c.fodec)].some(touche)) return true;
     if (!coll || !ded || !touche(coll) || !touche(ded)) return false;
-    const fiscaux = [a, coll, ded, txt(c.timbre), txt(c.rsOperee)].filter(Boolean);
+    const fiscaux = [a, coll, ded, txt(c.timbre), txt(c.rsOperee), txt(c.fodec)].filter(Boolean);
     if (!lignes.every(l => fiscaux.some(p => txt(l.compte).startsWith(p)))) return false;
     const d = txt(e.date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
@@ -3169,7 +3169,7 @@
     const au = p + '-' + String(new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0');
     const cColl = compteDuRole(livre, 'tvaCollectee');
     const cDed = compteDuRole(livre, 'tvaDeductible');
-    const comptes = { collectee: cColl, deductible: cDed, aPayer: compteDuRole(livre, 'tvaAPayer'), timbre: compteDuRole(livre, 'timbre'), rsOperee: compteDuRole(livre, 'rsOperee') };
+    const comptes = { collectee: cColl, deductible: cDed, aPayer: compteDuRole(livre, 'tvaAPayer'), timbre: compteDuRole(livre, 'timbre'), rsOperee: compteDuRole(livre, 'rsOperee'), fodec: compteDuRole(livre, 'fodec') };
     // L'écriture de déclaration du mois — la nôtre ou celle que le client a déjà passée dans ses
     // propres livres — ne compte PAS dans ce qu'elle déclare : elle solde ce qu'on est en train de
     // lire. L'inclure ferait afficher zéro sur un mois plein.
@@ -3240,9 +3240,10 @@
       netAPayer: caseDe(Math.max(0, net), []),
       creditAReporter: caseDe(Math.max(0, -net), []),
       timbre: caseDe(timbre.v, timbre.e),
-      // La FODEC n'entre pas dans le total à décaisser de l'écriture du mois : elle se verse depuis son propre compte, comme
-      // la TFP. Sa ligne du formulaire, son taux et son versement sont À VÉRIFIER avec le comptable.
-      fodec: { ...caseDe(fodec.v, fodec.e), horsTotal: 'Non compris dans le total à décaisser — ' + A_VERIFIER + ' : la ligne du formulaire et le versement de la FODEC.' },
+      // (1.390.108, revue du 30/11, FISC-2) La FODEC se verse avec la déclaration du mois : le récapitulatif du formulaire
+      // la comptait dans son total pendant que « Total à décaisser » la laissait dehors — deux totaux pour un versement. Elle
+      // entre dans le total et dans l'écriture du mois, comme le timbre. Sa ligne du formulaire et son taux : À VÉRIFIER.
+      fodec: caseDe(fodec.v, fodec.e),
       retenuesOperees: caseDe(rsOp.v, rsOp.e),
       // Une somme qu'on RÉCUPÈRE, jamais qu'on paie : rangée après le total, sans ce mot, elle se
       // lisait comme une ligne oubliée du total (T-16).
@@ -3256,7 +3257,7 @@
       irpp: { ...caseDe(irpp.v, irpp.e), horsTotal: 'Non compris dans le total à décaisser — ' + A_VERIFIER + ' : selon le régime, l\'IRPP retenu se reverse avec cette déclaration ou à part.' },
       // Le total NOMME ce qu'il additionne (`composantes`) : c'est ce qui permet à l'écran de
       // l'écrire dans le libellé, et à un test de refuser une composante ajoutée sans son nom.
-      aDecaisser: { ...caseDe(round3(Math.max(0, net) + timbre.v + rsOp.v), []), composantes: ['netAPayer', 'timbre', 'retenuesOperees'] }
+      aDecaisser: { ...caseDe(round3(Math.max(0, net) + timbre.v + rsOp.v + fodec.v), []), composantes: ['netAPayer', 'timbre', 'retenuesOperees', 'fodec'] }
     };
     // TFP et FOPROLOS (10.12.0). « Aucun compte du plan ne la porte » était FAUX pour tout dossier
     // dont la paie est tenue : l'écriture de paie — celle du Cabinet comme celle de l'app entreprise —
@@ -3553,6 +3554,7 @@
     const utilisee = round3(Math.min(round3(deductible + reporte), collectee));
     const timbre = c.timbre.montant || 0;
     const rs = c.retenuesOperees.montant || 0;
+    const fodec = (c.fodec && c.fodec.montant) || 0;
     const lignes = [];
     // (1.390.88, CALCC-8) Chaque compte de TVA collectée se solde de ce qu'il a reçu : un sous-compte par taux (43671…)
     // ne se solde pas par un débit au 4367. Quand les comptes ne refont pas la case (une déclaration enregistrée avant),
@@ -3564,7 +3566,8 @@
     if (utilisee) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA déductible imputée', debit: 0, credit: utilisee });
     if (timbre) lignes.push({ compte: compteDuRole(livre, 'timbre'), libelle: 'Timbre fiscal du mois', debit: timbre, credit: 0 });
     if (rs) lignes.push({ compte: compteDuRole(livre, 'rsOperee'), libelle: 'Retenues opérées du mois', debit: rs, credit: 0 });
-    const aPayer = round3(net + timbre + rs);
+    if (fodec) lignes.push({ compte: compteDuRole(livre, 'fodec'), libelle: 'FODEC collectée du mois', debit: fodec, credit: 0 });
+    const aPayer = round3(net + timbre + rs + fodec);
     if (aPayer) lignes.push({ compte: decl.comptes.aPayer, libelle: 'À décaisser', debit: 0, credit: aPayer });
     return {
       journal: 'OD', date: decl.au, piece: 'DECL-' + decl.periode,
@@ -3589,11 +3592,11 @@
     if (!servis.length) return 'Aucun compte de TVA collectée n\'a servi ce mois-ci.';
     return servis.length === 1 ? `Ce mois-ci, un seul compte de TVA collectée a servi : ${servis[0]}.` : `Ce mois-ci, la TVA collectée est passée par ${servis.join(', ')}.`;
   }
-  const LIBELLE_COMPLEMENT = { collectee: 'TVA collectée', deductible: 'TVA déductible imputée', timbre: 'Timbre fiscal', rsOperee: 'Retenues opérées', aPayer: 'À décaisser' };
+  const LIBELLE_COMPLEMENT = { collectee: 'TVA collectée', deductible: 'TVA déductible imputée', timbre: 'Timbre fiscal', rsOperee: 'Retenues opérées', fodec: 'FODEC collectée', aPayer: 'À décaisser' };
   function ecritureComplementDeclaration(livre, decl) {
     if (!decl || !decl.ok || !decl.cases) return null;
     const comptes = decl.comptes || {};
-    const roles = ['collectee', 'deductible', 'timbre', 'rsOperee', 'aPayer'].filter(r => txt(comptes[r]));
+    const roles = ['collectee', 'deductible', 'timbre', 'rsOperee', 'fodec', 'aPayer'].filter(r => txt(comptes[r]));
     // Le rôle d'un compte : le préfixe le PLUS LONG qui le porte (règle des correspondances, 9.3.0).
     const roleDe = c => roles.filter(r => txt(c).startsWith(txt(comptes[r]))).sort((a, b) => txt(comptes[b]).length - txt(comptes[a]).length)[0] || '';
     const passees = (livre.ecritures || []).filter(e => e.date >= decl.du && e.date <= decl.au && e.statut !== 'contrepassee' && !e.contrepasseDe && estEcritureDeclaration(e, comptes));

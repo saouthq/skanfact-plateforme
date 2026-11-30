@@ -32,7 +32,6 @@ describe('1.390.99 — un changement préparé ne ferme rien avant sa date', () 
   it('la carte du client écrit sa liste « a, b et c », et la console ne dit « sauf acheté seul » que de ce qui s\'achète seul', () => {
     const carte = fs.readFileSync('web/public/plateforme/abonnement.js', 'utf8');
     const corps = carte.slice(carte.indexOf('const enListe ='), carte.indexOf('\n', carte.indexOf('const enListe =')));
-    // eslint-disable-next-line no-new-func
     const enListe = new Function('MODULES', `${corps}; return enListe;`)({ paie: 'la paie', compta: 'la comptabilité complète', stock: 'le stock' });
     expect(enListe(['paie', 'compta', 'stock'])).toBe('la paie, la comptabilité complète et le stock');
     expect(enListe(['paie', 'compta'])).toBe('la paie et la comptabilité complète');

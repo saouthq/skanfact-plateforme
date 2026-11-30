@@ -42,19 +42,21 @@ describe('les documents du personnel, dans le moteur commun', () => {
   // 1 234,567 ÷ 26 = 47,483), jamais sur le dernier bulletin — celui du mois de départ est raboté par le prorata.
   it('l\'indemnité de congés non pris : au jour de la sortie, au salaire d\'un jour d\'un mois complet (sa fiche)', () => {
     // Sortie le 14 août : sept mois de 2026 (1,5 jour par mois), quel que soit le jour du document.
-    const attendue = { solde: 10.5, jours: 10.5, journalier: 47.483, montant: 498.572 };
+    // (1.390.108, GEST-13) Le montant sur le salaire d'un jour EXACT : 1 234,567 × 10,5 ÷ 26 = 498,5751 → 498,575 (l'arrondi
+    // d'abord, 47,483 × 10,5, donnait 498,572) ; 4,5 j : 213,6750 → 213,675 ; 1 301,25 × 10,5 ÷ 26 = 525,5048 → 525,505.
+    const attendue = { solde: 10.5, jours: 10.5, journalier: 47.483, montant: 498.575 };
     expect(compta.indemniteConges(donnees(), 's1', '2026-06-30')).toMatchObject(attendue);
     expect(compta.indemniteConges(donnees(), 's1', '2026-12-31')).toMatchObject(attendue);
     // Sans sortie, la date donnée arrête le compte (trois mois, 4,5 jours) ; sans bulletin, le salaire de sa fiche.
     const d = donnees();
     d.employees = [{ ...une, endDate: '' }, deux];
     d.payslips = [];
-    expect(compta.indemniteConges(d, 's1', '2026-03-31')).toMatchObject({ solde: 4.5, jours: 4.5, journalier: 47.483, montant: 213.674 });
+    expect(compta.indemniteConges(d, 's1', '2026-03-31')).toMatchObject({ solde: 4.5, jours: 4.5, journalier: 47.483, montant: 213.675 });
     // Une fiche sans salaire : le salaire d'un jour se prend sur SON bulletin le plus récent (juillet, 1 301,250 ÷ 26 = 50,048),
     // jamais sur un plus ancien ni sur celui d'un autre salarié.
     const f = donnees();
     f.employees = [{ ...une, grossSalary: 0 }, deux];
-    expect(compta.indemniteConges(f, 's1', '2026-08-14')).toMatchObject({ solde: 10.5, jours: 10.5, journalier: 50.048, montant: 525.504 });
+    expect(compta.indemniteConges(f, 's1', '2026-08-14')).toMatchObject({ solde: 10.5, jours: 10.5, journalier: 50.048, montant: 525.505 });
     // Des congés pris d'avance : le solde est négatif, l'indemnité nulle.
     const e = donnees();
     e.leaves = [{ id: 'l1', employeeId: 's1', kind: 'conges', from: '2026-06-01', to: '2026-06-30', days: 25 }];
@@ -67,7 +69,7 @@ describe('les documents du personnel, dans le moteur commun', () => {
     type Bonus = { label: string; amount: number; taxable?: boolean; conges?: boolean };
     const m = compta as unknown as { regulsDuMois: (e: Objet, y: number, mo: number, d?: Objet) => Bonus[]; saisieDuMois: (d: Objet, e: Objet, y: number, mo: number) => { bonuses: Bonus[] } };
     const c = core as unknown as { payslipInputFor: (d: Objet, e: Objet, y: number, mo: number) => { bonuses: Bonus[] } };
-    const ligne = { label: 'Indemnité de congés non pris (10,5 jours)', amount: 498.572, taxable: true, conges: true };
+    const ligne = { label: 'Indemnité de congés non pris (10,5 jours)', amount: 498.575, taxable: true, conges: true };
     // Le mois de la sortie, et lui seul : l'entreprise (`payslipInputFor`) et le Cabinet (`saisieDuMois`) la posent pareil.
     expect(m.regulsDuMois(une, 2026, 8, donnees())).toEqual([ligne]);
     expect(m.regulsDuMois(une, 2026, 7, donnees())).toEqual([]);
@@ -83,13 +85,13 @@ describe('les documents du personnel, dans le moteur commun', () => {
   it('deux chemins, un chiffre : la ligne que la fenêtre propose est celle que le document imprime', () => {
     const lignes = compta.lignesDuSolde(donnees(), 's1', '2026-08-20');
     expect(lignes.map((l) => [l.label, l.amount])).toEqual([
-      ['Salaire du mois en cours (s\'il n\'est pas sur un bulletin)', 0], ['Indemnité de congés non pris (10,5 jours)', 498.572], ['Indemnité de préavis', 0], ['Indemnité de fin de contrat', 0]]);
-    expect(lignes.find((l) => l.cle === 'conges')?.amount).toBe(498.572);
+      ['Salaire du mois en cours (s\'il n\'est pas sur un bulletin)', 0], ['Indemnité de congés non pris (10,5 jours)', 498.575], ['Indemnité de préavis', 0], ['Indemnité de fin de contrat', 0]]);
+    expect(lignes.find((l) => l.cle === 'conges')?.amount).toBe(498.575);
     // Le document, daté deux mois avant la sortie (préparé d'avance : au 15 juin, il compterait 7,5 jours), compte au jour
     // de la sortie, comme la fenêtre.
     const doc = texte(core.hrDocumentHtml('solde', une, donnees(), societe, { date: '2026-06-15', lines: lignes }));
-    expect(doc).toContain('Indemnité de congés non pris (10,5 jours) 498,572');
-    expect(doc).toContain('Solde de congés non pris au départ : 10,5 jours , soit 498,572 DT sur la base d\'un mois complet');
+    expect(doc).toContain('Indemnité de congés non pris (10,5 jours) 498,575');
+    expect(doc).toContain('Solde de congés non pris au départ : 10,5 jours , soit 498,575 DT sur la base d\'un mois complet');
     // core.js reprend la liste du moteur commun : une seule copie.
     expect(core.HR_DOCS).toEqual(compta.HR_DOCS);
     expect(compta.HR_DOCS.map((d) => d[0])).toEqual(['contrat', 'avenant', 'attestation', 'certificat', 'salaire', 'annuelle', 'essai', 'solde']);

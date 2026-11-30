@@ -293,7 +293,7 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     expect(await refus(facture('x', 's1', { currency: 'EUR' }))).toBe('L\'achat FA-x est en EUR : indique son taux de change (combien vaut 1 EUR en dinars). Rien n\'a été enregistré.');
     expect(await refus(facture('x', 's1', { currency: 'EUR', exchangeRate: 3.35, fees: 1.255 }))).toBe('Les frais de l\'achat FA-x en EUR se comptent à 2 décimales au plus : rien n\'a été enregistré.');
     expect(await refus(facture('x', 's1', { lines: [{ label: 'Vis', qty: 1.2345, unitPrice: 1, vatRate: 19 }] }))).toMatch(/^La ligne 1 de l'achat FA-x/);
-    expect(await refus(facture('x', 's1', { date: '2026-02-30' }))).toBe('L\'achat FA-x n\'a pas de date valable : rien n\'a été enregistré.');
+    expect(await refus(facture('x', 's1', { date: '2026-02-30' }))).toBe('L\'achat FA-x n\'a pas de date valable (avant l\'an 2000 ou à plus d\'un an d\'aujourd\'hui : une faute de frappe ?) : rien n\'a été enregistré.');
     expect(await refus(facture('x', 's9'))).toBe('Le fournisseur de l\'achat FA-x n\'existe plus : choisis-en un autre. Rien n\'a été enregistré.');
     expect(await refus(facture('x', 's1', { currency: 'EUR', exchangeRate: 3.35, payments: [{ id: 'r1', date: '2026-09-10', amount: 10.005 }] })))
       .toBe('Un paiement en EUR se compte à 2 décimales au plus (10.005) : rien n\'a été enregistré.');

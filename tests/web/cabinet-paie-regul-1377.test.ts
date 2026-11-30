@@ -292,6 +292,8 @@ describe('la régularisation d\'une absence arrivée après la validation, au Ca
     await fenetre.locator('#pa-sortie-ok').click();
     await expect.poll(toast).toBe('Son entrée est le 01/01/2025 : la sortie ne peut pas la précéder.');
     await fenetre.locator('#pa-sortie-le').fill('20/10/2025');
+    // (1.390.97, CALCP-6) Le motif se choisit : un licenciement porte son indemnité au solde de tout compte.
+    await fenetre.locator('#pa-sortie-motif').selectOption('demission');
     await fenetre.locator('#pa-sortie-ok').click();
     await expect.poll(toast).toBe('Sortie d\'Amel Trabelsi notée au 20/10/2025.');
     await expect.poll(async () => { const f = await fiche('s1'); return [f.endDate, f.active]; }).toEqual(['2025-10-20', false]);

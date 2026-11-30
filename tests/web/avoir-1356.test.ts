@@ -104,7 +104,7 @@ describe('bout en bout 1.356.6 : l\'avoir partiel sur une facture qui porte sa r
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f-grande`);
     await p.locator('#ed-geste #issue').waitFor({ timeout: 20_000 });
     await plusTard(p);
-    await expect.poll(totaux, { timeout: 10_000 }).toContain('Retenue à la source 1 % −14,994');
+    await expect.poll(totaux, { timeout: 10_000 }).toContain('Retenue à la source 1 % sur 1 499,400 −14,994');
     const numGrande = await emettre();
     // L'hôtel la règle en entier : 1 485,406 DT par virement (il garde ses 14,994 de retenue).
     await p.locator('#ed-geste #pay').click();
@@ -122,7 +122,7 @@ describe('bout en bout 1.356.6 : l\'avoir partiel sur une facture qui porte sa r
     await qte.press('Tab');
     await p.locator('#lines tr').nth(1).locator('[data-rowmenu]').click();
     await p.getByRole('menuitem', { name: /^Supprimer la ligne/ }).click();
-    await expect.poll(totaux, { timeout: 10_000 }).toContain('Total TTC 154,700 Retenue à la source 1 % −1,547');
+    await expect.poll(totaux, { timeout: 10_000 }).toContain('Total TTC 154,700 Retenue à la source 1 % sur 154,700 −1,547');
     expect(net(await p.locator('#ed-puces [data-etq="rs"]').innerText())).toBe('Retenue 1 % · du client');
     await p.screenshot({ path: path.join(PHOTOS, 'avoir-1356-1-avoir.png') });
     const numAvoir = await emettre();

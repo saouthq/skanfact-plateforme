@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
-const pont = readFileSync(path.join(import.meta.dirname, '../../web/public/plateforme/pont.js'), 'utf8');
+const pont = lireEcran('plateforme/pont.js');
 const message = readFileSync(path.join(import.meta.dirname, '../../web/public/plateforme/message.js'), 'utf8');
 
 describe('1.390.98 — la lecture seule apprise par la page ouverte', () => {

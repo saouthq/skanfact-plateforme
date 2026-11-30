@@ -75,7 +75,9 @@ describe('la paie 1.268.0 : avec un cabinet, chaque étape dit qui la fait', () 
     const o = (await api('GET', `/entreprises/${ent}/dossier-v10`, j)).corps.objets as { collection: string; cle: string; revision: number; contenu: Record<string, unknown> }[];
     const f = o.find((x) => x.collection === '_racine' && x.cle === 'company');
     await api('POST', `/entreprises/${ent}/dossier-v10`, j, { changements: [{ collection: '_racine', cle: 'company', rang: null, revision: f ? f.revision : null,
-      contenu: { ...(f ? f.contenu : {}), setupDone: true, managerName: 'Sarra Ayed', paieMode: mode, paieModeDes: '2020-01' } }] });
+      contenu: { ...(f ? f.contenu : {}), setupDone: true, managerName: 'Sarra Ayed', paieMode: mode, paieModeDes: '2020-01' } },
+      // (1.390.105, UXE-11) Une entreprise qui POINTE : son pointage réglé, ses journées retiennent les bulletins.
+      { collection: '_racine', cle: 'payrollSettings', rang: null, revision: null, contenu: { pointageRegle: '2026-01-01' } }] });
     return { j, ent, an, mo, nom: MOIS[mo - 1] ?? '' };
   };
   const erreurs: string[] = [];

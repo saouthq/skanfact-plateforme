@@ -30,7 +30,7 @@ describe('1.390.104 — les finitions de la revue (UXE)', () => {
 
   it('UXE-13 : sur une tablette, la frise des mois passe sur deux rangées de six', () => {
     const css = lire('web/public/plateforme/comptabilite.css');
-    expect(css).toMatch(/@media \(min-width: 761px\) and \(max-width: 1000px\) \{\n  \.cp-an \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
+    expect(css).toMatch(/@media \(min-width: 761px\) and \(max-width: 1000px\) \{\n {2}\.cp-an \{ grid-template-columns: repeat\(6, minmax\(0, 1fr\)\); \}/);
   });
 
   it('UXE-15 : au téléphone, « Facturé ce mois » reste, avant « Tu dois »', () => {

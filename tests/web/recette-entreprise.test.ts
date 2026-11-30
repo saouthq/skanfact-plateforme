@@ -224,7 +224,10 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     expect(await montant.getAttribute('autocomplete')).toBe('off');
     await p.keyboard.press('Control+A');
     await p.keyboard.type('-50');
-    expect(await montant.inputValue()).toBe('50');
+    // (1.390.87, CALCP-10) Dans une fenêtre, le signe moins reste écrit et le bouton principal refuse sur la case.
+    expect(await montant.inputValue()).toBe('-50');
+    await p.locator('#modal-root').getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect.poll(() => p.locator('#toast').innerText().then(net).catch(() => '')).toBe('Ce montant ne peut pas être négatif : retire le signe moins.');
     await montant.fill('');
     await p.locator('#modal-root').getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect.poll(() => p.locator('#toast').innerText().then(net).catch(() => '')).toBe('Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');

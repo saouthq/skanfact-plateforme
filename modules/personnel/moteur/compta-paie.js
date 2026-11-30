@@ -444,7 +444,9 @@
     const base = fiche || (dernier ? Number((dernier.prorata && dernier.prorata.brutFiche) || dernier.gross || dernier.computed.gross) || 0 : 0);
     const journalier = round3(base / ouvrables);
     const jours = Math.max(0, solde);
-    return { solde, jours, journalier, journalierExact: ouvrables > 0 ? base / ouvrables : 0, montant: round3(journalier * jours) };
+    // (1.390.108, revue du 30/11, GEST-13) Le montant se calcule sur le salaire d'un jour EXACT : arrondi d'abord, puis
+    // multiplié, il perdait ou gagnait des millimes (4,5 j : 155,768 pour 155,769). Le journalier arrondi reste pour l'affichage.
+    return { solde, jours, journalier, journalierExact: ouvrables > 0 ? base / ouvrables : 0, montant: ouvrables > 0 ? round3(base * jours / ouvrables) : 0 };
   }
 
   // (1.388.42, SOCIAL-1) L'indemnité de congés non pris arrive sur le bulletin du mois de la sortie : elle est soumise à la CNSS

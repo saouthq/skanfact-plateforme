@@ -14,7 +14,7 @@ const app2 = lire('modules/socle/ecrans/entreprise/app-2.js');
 describe('le rapport #23', () => {
   // CHIFFRE-1 : la TVA mois par mois montre le montant de la déclaration, timbres et retenues opérées compris.
   it('la TVA mois par mois dit « À déclarer » : TVA, timbres et retenues opérées, comme l\'écriture du mois', () => {
-    expect(app2).toMatch(/const aDeclarer = m => C\.round3\(\(m\.toPay \|\| 0\) \+ \(m\.stamps \|\| 0\) \+ \(m\.withheldOnBuys \|\| 0\)\);/);
+    expect(app2).toMatch(/const aDeclarer = m => C\.round3\(\(m\.toPay \|\| 0\) \+ \(m\.stamps \|\| 0\) \+ \(m\.withheldOnBuys \|\| 0\) \+ \(m\.fodec \|\| 0\)\);/);
     expect(app2).toMatch(/<td class="r nw" data-vm-declarer>\$\{aDeclarer\(m\) \?/);
     expect(app2).toMatch(/<th class="r">TVA à payer<\/th><th class="r" title="[^"]+">À déclarer<\/th>/);
   });

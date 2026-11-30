@@ -4372,7 +4372,7 @@
       return `<a class="der-l" href="#/doc/${h(d.id)}"><span class="der-n"><b>${h(d.number || `${({ facture: 'Facture', devis: 'Devis', avoir: 'Avoir' })[d.type] || 'Pièce'} sans numéro`)}</b><small>${h(nomClientPiece(d) || '—')} · ${lfJm(d.date)}</small></span><span class="der-m"><b>${m}</b>${st}</span></a>`;
     };
     // (1.390.103, UXE-9) « Tu dois » compte les fournisseurs ; les salaires établis et pas payés se disent à côté.
-    const salDus = C.salairesAPayer(data);
+    const salDus = C.salairesDus(data);
     $('#view').innerHTML = `
       <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
       ${bandeauHorsLigne}
@@ -15752,7 +15752,7 @@
       const prev = C.addMonths(t.slice(0, 7) + '-01', -1, 1);
       // Les bulletins du mois dernier ET les déclarations sociales en retard (10.13.0) : « À faire »
       // criait en rouge « 1 déclaration sociale à déposer » pendant que l'entrée Paie ne portait rien.
-      const n = data.employees.length ? C.missingPayslips(data, Number(prev.slice(0, 4)), Number(prev.slice(5, 7))).length
+      const n = data.employees.length ? C.missingPayslips(data, Number(prev.slice(0, 4)), Number(prev.slice(5, 7)), { reclamer: true }).length
         + C.socialDue(data, t).filter(x => x.late).length : 0;
       pay.hidden = !n; pay.textContent = n;
     }
