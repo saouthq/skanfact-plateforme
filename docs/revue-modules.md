@@ -9342,3 +9342,17 @@ Revue indépendante, CALCC-1, CALCC-5 et CALCC-8.
   cette version, sans le détail par compte, écrit comme avant.
 - **« Ce dossier n'a qu'un compte de TVA collectée » ne se dit plus d'un dossier qui en tient trois** : le compte se
   fait sur le plan, et le mois dit quel compte a servi.
+
+## 1.390.89 — Les biens d'un dossier tenu au Cabinet (30/11/2026)
+
+Revue indépendante, CALCC-4, CALCC-6, CALCC-7 et CALCC-9.
+
+- **Le cumul d'amortissement à une date part du plan**, dont chaque annuité est arrondie : un bien de 45 000,002 DT sur
+  5 ans donnait 13 500,001 au 31/12/2025 quand les deux dotations écrites font 13 500,000. La sortie d'un bien reprenait
+  un cumul jamais écrit, et le compte d'amortissement restait à un millime.
+- **Un bien repris se compare à son compte d'amortissement** (2824 pour un 224), proposé d'après le plan du dossier, et
+  non à tous les comptes 28 : chaque bien affichait en rouge l'amortissement de tous les autres.
+- **Une ligne au compte d'immobilisation sans fiche fait tomber le contrôle de clôture** : ce bien ne s'amortit nulle
+  part, et le contrôle cochait « rien à signaler » pendant que l'onglet Immobilisations le disait.
+- **« + Une écriture » sur un mois où tout est saisi ouvre la grille** : la carte « tout est saisi » remplaçait la
+  grille, et le bouton ne faisait rien.

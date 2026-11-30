@@ -3853,7 +3853,20 @@
   // linéairement dans le temps et qu'une règle de trois sur la durée totale donnerait un faux.
   function cumulDuBien(fiche, dateIso) {
     const f = fiche || {};
-    if (txt(f.methode) !== 'degressif') return cappedCumulated(bienVersActif(f), dateIso);
+    if (txt(f.methode) !== 'degressif') {
+      // (1.390.89, revue du 30/11, CALCC-6) Le cumul à une date part du PLAN (des annuités arrondies chaque année), pas d'un
+      // calcul d'un seul tenant : 45 000,002 DT sur 5 ans donnait 13 250,001 au 31/12/2025 quand les deux dotations écrites
+      // font 13 250,000 — la sortie reprenait un cumul que les dotations n'ont jamais écrit, et le 2824 restait à 0,001.
+      const actif = bienVersActif(f);
+      const brut = cappedCumulated(actif, dateIso);
+      if (!estUnJour(dateIso)) return brut;
+      const an = Number(dateIso.slice(0, 4));
+      const plan = assetSchedule(actif);
+      const ligne = plan.find(r => r.year === an);
+      if (ligne && dateIso >= `${an}-12-31`) return ligne.cumulated;
+      const prec = plan.filter(r => r.year < an).pop();
+      return prec ? round3(prec.cumulated + round3(brut - cappedCumulated(actif, `${an - 1}-12-31`))) : brut;
+    }
     const rows = planDegressif(f);
     if (!rows.length || !estUnJour(dateIso)) return 0;
     let cumul = 0;
@@ -4616,11 +4629,15 @@
     // Les dotations de l'exercice sont-elles passées ? C'est le contrôle qui relie la 9.7.0 à la
     // clôture : sans dotation, le résultat est faux de tout l'amortissement de l'année.
     const etatImmo = etatImmobilisations(livre, Number(String(au).slice(0, 4)));
+    // (1.390.89, revue du 30/11, CALCC-9) Une ligne au compte d'immobilisation SANS fiche ne s'amortit nulle part : le
+    // contrôle cochait « rien à signaler » pendant que l'onglet Immobilisations le disait. Même fonction que l'onglet.
+    const sansFiche = immobilisationsACreer(livre, Number(String(au).slice(0, 4)));
     out.push({
-      id: 'dotations', ok: !etatImmo.aEcrire,
-      detail: etatImmo.aEcrire
-        ? `${plFr(etatImmo.aEcrire, 'bien')} dont la dotation n'est pas passée : le résultat est faux de ce montant. Onglet Immobilisations.`
-        : ''
+      id: 'dotations', ok: !etatImmo.aEcrire && !sansFiche.length,
+      detail: [
+        etatImmo.aEcrire ? `${plFr(etatImmo.aEcrire, 'bien')} dont la dotation n'est pas passée : le résultat est faux de ce montant.` : '',
+        sansFiche.length ? `${plFr(sansFiche.length, 'ligne')} au compte d'immobilisation sans fiche : ${sansFiche.length > 1 ? 'ces biens ne s\'amortissent' : 'ce bien ne s\'amortit'} nulle part, le résultat est trop fort de ${sansFiche.length > 1 ? 'leur' : 'sa'} dotation.` : ''
+      ].filter(Boolean).join(' ') + (etatImmo.aEcrire || sansFiche.length ? ' Onglet Immobilisations.' : '')
     });
 
     // 10.10.0 (C-10) — le tableau d'amortissement et le compte 28 se RAPPROCHENT, comme la balance

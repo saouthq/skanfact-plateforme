@@ -7034,7 +7034,11 @@
         toast(`${livresState.annee} n'a pas encore de livre : commence-le, la saisie s'ouvre ensuite.`);
         return;
       }
-      if (sxState.mode === 'km' && !sxState.grille) { sxState.grille = true; if (livresState.onglet === 'saisie') drawLivres(view, dossier); } if (livresState.onglet !== 'saisie') allerSousOnglet(view, dossier, 'saisie'); const champ = $('#sa-date'); if (champ) { champ.scrollIntoView({ block: 'center' }); champ.focus(); } };
+      if (sxState.mode === 'km' && !sxState.grille) { sxState.grille = true; if (livresState.onglet === 'saisie') drawLivres(view, dossier); } if (livresState.onglet !== 'saisie') allerSousOnglet(view, dossier, 'saisie');
+      // (1.390.89, revue du 30/11, CALCC-4) Sur un mois « tout est saisi », la carte remplace la grille : le bouton ne
+      // trouvait pas de date où poser le curseur, et rien ne bougeait. Il ouvre la grille sur le mois regardé.
+      if (!$('#sa-date')) { montrerLaGrille(); drawLivres(view, dossier); }
+      const champ = $('#sa-date'); if (champ) { champ.scrollIntoView({ block: 'center' }); champ.focus(); } };
     $$('[data-ident]', view).forEach(b3 => { b3.onclick = () => dossierForm(dossier); });
     const rel = $('#rel'); if (rel) rel.onclick = () => writeRelance(row);
     $('#note-rel').onclick = () => noteRelanceForm(row);
@@ -11008,9 +11012,18 @@
     // Ce que le compte 28 reprend au premier jour de l'exercice : le chiffre à reconstituer quand on
     // crée la fiche d'un bien repris.
     const du = (s.livre.exercice || {}).du || '';
-    const deja28 = f.reprise ? KC.round3(KC.lignesDuLivre(s.livre, { du, au: du })
-      .filter(x => String(x.account).startsWith('28')).reduce((t, x) => t + (Number(x.credit) || 0) - (Number(x.debit) || 0), 0)
-      + Object.entries(KC.soldesDepuisOuverture(s.livre)).filter(([c]) => c.startsWith('28')).reduce((t, [, v]) => t - v, 0)) : 0;
+    // (1.390.89, revue du 30/11, CALCC-7) Le compte d'amortissement du BIEN (2824 pour un 224), jamais tous les 28 : chaque
+    // bien repris se comparait à l'amortissement des trois (14 594,444 en rouge à côté de chacun). Proposé : le 28 du
+    // compte du bien que le plan tient (« 28 » + le compte sans son 2), sinon son préfixe le plus long, sinon 28.
+    const amortDe = compte => {
+      const cible = '28' + String(compte || '').slice(1);
+      return comptes.filter(c => String(c).startsWith('28') && cible.startsWith(String(c))).sort((a, b) => String(b).length - String(a).length)[0] || '28';
+    };
+    const deja28De = pref => (f.reprise ? KC.round3(KC.lignesDuLivre(s.livre, { du, au: du })
+      .filter(x => String(x.account).startsWith(pref)).reduce((t, x) => t + (Number(x.credit) || 0) - (Number(x.debit) || 0), 0)
+      + Object.entries(KC.soldesDepuisOuverture(s.livre)).filter(([c]) => c.startsWith(pref)).reduce((t, [, v]) => t - v, 0)) : 0);
+    const amortInitial = f.compteAmort || (f.reprise || neuf ? amortDe(f.compte || KC.compteDeFamille(f.famille) || '22') : '28');
+    const deja28 = deja28De(amortInitial);
     modal(`<h2>${neuf ? 'Ajouter un bien' : 'Modifier ' + esc(f.libelle)}</h2>
       ${neuf && !f.reprise && !f.libelle ? '<p class="small nd-plusieurs">Tout un tableau d\'un coup ? <button type="button" class="btn btn-sm" id="im-coller">Coller le tableau des immobilisations…</button></p>' : ''}
       <form id="im" class="grid-2">
@@ -11046,7 +11059,7 @@
         <label class="field obligatoire">${lbl('Compte du bien', 'im.compte')}
           <input name="compte" value="${esc(f.compte || KC.compteDeFamille(f.famille) || '22')}" list="im-c1"><datalist id="im-c1">${dl('2').map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
         <label class="field">${lbl('Compte d\'amortissement', 'im.compteAmort')}
-          <input name="compteAmort" value="${esc(f.compteAmort || '28')}" list="im-c1"></label>
+          <input name="compteAmort" value="${esc(amortInitial)}" list="im-c1"></label>
         <label class="field">${lbl('Compte de dotation', 'im.compteDotation')}
           <input name="compteDotation" value="${esc(f.compteDotation || '681')}" list="im-c2"><datalist id="im-c2">${dl('6').map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
         <label class="field">${lbl('Subvention reçue (DT, À VÉRIFIER)', 'im.subvention')}
@@ -11058,7 +11071,7 @@
           <input name="cessionPrix" class="num montant" inputmode="decimal" placeholder="0,000" value="${esc(montantChamp(f.cession && f.cession.prix))}"></label>
       </form>
       ${f.reprise ? `<div class="warn-box mt"><b>Cette ligne est un à-nouveau.</b> Elle porte un bien — ou tout un parc —
-        <b>déjà amorti</b>${deja28 ? ` : le compte 28 en reprend ${esc(money(deja28))} au même jour` : ''}. Indique sa <b>vraie</b> date de
+        <b>déjà amorti</b>${deja28 ? ` : le compte ${esc(amortInitial)} en reprend ${esc(money(deja28))} au même jour` : ''}. Indique sa <b>vraie</b> date de
         mise en service, pas le 1<sup>er</sup> janvier : c'est elle qui reconstitue ce qui a déjà été amorti. Un parc
         entier se reprend mieux bien par bien — une fiche par bien, chacune à sa date.</div>` : ''}
       ${/* 10.14.1 — l'aperçu passe d'une ligne (ce qui manque) à trois (le plan) : sans hauteur
@@ -11121,6 +11134,7 @@
         // Le cumul déjà pratiqué au premier jour de l'exercice : c'est ce qu'on vérifie quand on
         // reprend un bien, et la fiche l'annonce avant qu'on l'enregistre (C-10).
         const avant = KC.cumulDuBien(p, `${Number(s.annee) - 1}-12-31`);
+        const comptAm = String(p.compteAmort || '28'), repris = f.reprise ? deja28De(comptAm) : 0;
         // (1.345.0) La sortie annonce sa plus ou moins-value AVANT d'enregistrer, par la même fonction que le plan affichera
         // ensuite : elle ne se lisait qu'une fois la fiche fermée.
         const ced = p.cession ? KC.resultatCession(p) : null;
@@ -11133,8 +11147,8 @@
           première dotation ${esc(money(plan.length ? plan[0].dotation : 0))},
           dernière ${esc(money(derniere ? derniere.dotation : 0))},
           VNC finale ${esc(money(derniere ? derniere.vnc : 0))}.`}
-          <br><b>Déjà amorti au 01/01/${esc(s.annee)} : ${esc(money(avant))}</b>${f.reprise && deja28 && Math.abs(KC.round3(avant - deja28)) >= 0.001
-    ? ` <span class="err-inline">— le compte 28 en reprend ${esc(money(deja28))}</span>` : ''}.${ced
+          <br><b>Déjà amorti au 01/01/${esc(s.annee)} : ${esc(money(avant))}</b>${f.reprise && repris && Math.abs(KC.round3(avant - repris)) >= 0.001
+    ? ` <span class="err-inline">— le compte ${esc(comptAm)} en reprend ${esc(money(repris))}</span>` : ''}.${ced
     ? `<br>${esc(ced.motif === 'rebut' ? 'Mise au rebut' : 'Sortie')} le ${esc(fmtJour(ced.date))} : valeur comptable ${esc(money(ced.vnc))}, prix ${esc(money(ced.prix))},
       <b>${esc(ced.resultat >= 0 ? 'plus-value' : 'moins-value')} de ${esc(money(Math.abs(ced.resultat)))}</b>.` : ''}</div>`;
       };

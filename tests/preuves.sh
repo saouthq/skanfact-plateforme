@@ -33567,6 +33567,23 @@ prouver 'v10 1.390.88 d : le complément au 4367' modules/socle/moteur/compta-1.
   '    const cle = compte => { const r = roleDe(compte); return r === '\''collectee'\'' ? '\''collectee:'\'' + txt(compte) : r; };' '    const cle = compte => roleDe(compte);' \
   "$V10K4"
 
+V10L1='le cumul à une fin d'\''exercice est celui du plan (les dotations écrites), pas un calcul d'\''un seul tenant (CALCC-6)'
+V10L2='une ligne au compte d'\''immobilisation sans fiche fait tomber le contrôle de clôture (CALCC-9)'
+V10L3='la reprise compare le bien à SON compte 28 (2824 pour un 224), pas à tous les 28 (CALCC-7)'
+V10L4='« + Une écriture » sur un mois tout saisi ouvre la grille (CALCC-4)'
+prouver 'v10 1.390.89 a : le cumul d un seul tenant' modules/socle/moteur/compta-1.js \
+  '      if (ligne && dateIso >= `${an}-12-31`) return ligne.cumulated;' '      if (false) return ligne.cumulated;' \
+  "$V10L1"
+prouver 'v10 1.390.89 b : la ligne sans fiche passe la clôture' modules/socle/moteur/compta-1.js \
+  '      id: '\''dotations'\'', ok: !etatImmo.aEcrire && !sansFiche.length,' '      id: '\''dotations'\'', ok: !etatImmo.aEcrire,' \
+  "$V10L2"
+prouver 'v10 1.390.89 c : tous les 28 comparés à chaque bien' modules/socle/ecrans/cabinet/app-1.js \
+  '      const cible = '\''28'\'' + String(compte || '\'''\'').slice(1);' '      const cible = '\''28'\'';' \
+  "$V10L3"
+prouver 'v10 1.390.89 d : le bouton qui ne trouve pas la grille' modules/socle/ecrans/cabinet/app-1.js \
+  '      if (!$('\''#sa-date'\'')) { montrerLaGrille(); drawLivres(view, dossier); }' '' \
+  "$V10L4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
