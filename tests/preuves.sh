@@ -33279,6 +33279,13 @@ prouver 'le mouvement de la CNSS garde son article' modules/socle/moteur/core-2.
   'label: libelleMouvementSocial(f.label), party:' 'label: f.label || '"'"'Déclaration sociale'"'"', party:' \
   'le mouvement de la CNSS payée'
 
+# 1.390.58 — un dossier neuf lu deux fois à la fois naît une fois.
+prouver 'deux lectures d un dossier neuf l amorcent deux fois' serveur/v10/dossier.ts \
+  '  await tx.query('"'"'select pg_advisory_xact_lock(hashtextextended($1, 0))'"'"', [`dossier-v10:${entreprise}`]);
+  if (await db.selectFrom('"'"'socle.dossier_v10'"'"').select('"'"'cle'"'"').where('"'"'entreprise'"'"', '"'"'='"'"', entreprise).limit(1).executeTakeFirst()) return;
+' '' \
+  'naît une fois : chaque lecture répond'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

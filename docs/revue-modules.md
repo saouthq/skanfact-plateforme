@@ -8807,3 +8807,10 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
 - `statuts-1389` exigeait le corps de `badge` d'avant la majuscule du statut (`statutEnTete`) : il l'accepte.
 - La preuve « le refus du code qui suit sur le code de secours » n'était tombée qu'une fois sur deux : le test ne
   comptait que la case marquée. Il vérifie aussi que la phrase du refus a disparu.
+
+## 1.390.58 — le premier écran de l'exemple ne tombe plus en erreur (test du premier contact au téléphone)
+
+- Joué au téléphone comme un visiteur : compte créé, « Commencer la découverte », puis la page fermée pendant « On
+  prépare l'exemple » (un téléphone qu'on verrouille). À la réouverture : « SkanFact n'a pas pu ouvrir ton entreprise ».
+  Le versement de l'exemple et la page lisaient tous deux le dossier neuf, le trouvaient vide et l'amorçaient : le second
+  tombait sur la clé déjà posée. Un dossier naît désormais une fois : un verrou par entreprise, puis on regarde de nouveau.

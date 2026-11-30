@@ -147,6 +147,12 @@ async function suivreReglements(tx: Transaction, entreprise: string, utilisateur
 // clients (ceux de l'entreprise d'essai, par exemple).
 async function amorcer(tx: Transaction, entreprise: string, utilisateur: string) {
   const db = requetes(tx);
+  // (1.390.58) Un dossier naît UNE fois. Au téléphone, « On prépare l'exemple » verse l'exemple pendant que la page lit le
+  // dossier : les deux le trouvaient vide, les deux l'amorçaient, et le second tombait sur la clé déjà posée — « SkanFact
+  // n'a pas pu ouvrir ton entreprise » au premier écran (vu au test du premier contact, 30/11/2026). Un verrou par
+  // entreprise, puis on regarde de nouveau : celui qui attendait trouve le dossier né.
+  await tx.query('select pg_advisory_xact_lock(hashtextextended($1, 0))', [`dossier-v10:${entreprise}`]);
+  if (await db.selectFrom('socle.dossier_v10').select('cle').where('entreprise', '=', entreprise).limit(1).executeTakeFirst()) return;
   const e = await db.selectFrom('socle.entreprise').select(['raison_sociale', 'matricule_fiscal', 'ville']).where('id', '=', entreprise).executeTakeFirstOrThrow();
   const tiers = await db.selectFrom('socle.tiers').select(['id', 'raison_sociale', 'identifiant', 'adresse', 'email', 'telephone', 'devise'])
     .where('entreprise', '=', entreprise).where('ref_v10', 'is', null).execute();
