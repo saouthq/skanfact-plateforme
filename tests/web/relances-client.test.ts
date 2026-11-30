@@ -96,7 +96,7 @@ describe('les relances par client et l\'attente d\'une réponse', () => {
     expect(net(await p.locator('#r-wrap .banner').first().innerText())).toBe('3 factures à relancer chez 1 client — 6 486,095 DT à récupérer');
     const ligne = net(await p.locator('tr[data-groupe=c1]').innerText());
     expect(ligne).toContain('3 factures : FAC-');
-    expect(ligne).toContain('60 j Dernière relance');
+    expect(ligne).toContain('60 j à envoyer : dernière relance');
     await p.screenshot({ path: path.join(PHOTOS, 'relances-client-1.png') });
     // Un message pour toutes ; on décoche la plus récente : le total suit, et la phrase n'invente pas de relance passée.
     await p.locator('[data-rel-client=c1]').click();

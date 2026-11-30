@@ -15240,7 +15240,7 @@
         <td><strong><a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a></strong><div class="small muted">${h(x.doc.subject || '')}</div></td>
         <td><a href="#/client/${x.doc.clientId}">${h(clientName(x.doc.clientId))}</a></td>
         <td>${C.fmtDate(x.doc.dueDate)}</td>
-        <td class="r">${x.daysLate} j <span class="level l${x.level}">${h(C.REMINDER_LABELS[x.level])}</span></td>
+        <td class="r">${x.daysLate} j <span class="level l${x.level}" title="La relance à envoyer maintenant, d'après le retard">à envoyer : ${h(C.REMINDER_LABELS[x.level]).toLowerCase()}</span></td>
         <td class="r">${C.money(x.remaining, docCur(x.doc))}</td>
         <td>${derniereRelance(x)}
           ${x.snoozed ? `<div class="small warn-link">reporté au ${C.fmtDate(x.remindAfter)}</div>` : ''}
@@ -15253,11 +15253,13 @@
       const vue = relState.vue === 'client' ? 'client' : 'facture';
       const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
         <td><a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a><div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
-        <td class="r nw">${g.retard} j <span class="level l${g.level}">${h(C.REMINDER_LABELS[g.level])}</span></td>
+        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="La relance à envoyer maintenant, d'après le retard">à envoyer : ${h(C.REMINDER_LABELS[g.level]).toLowerCase()}</span></td>
         <td class="r nw">${C.money(g.reste, cur)}${g.devises.length > 1 || g.devises[0] !== cur ? '<div class="small muted">converti en ' + h(cur) + '</div>' : ''}</td>
         <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
         <td class="actions nw"><button type="button" class="btn btn-sm" data-rel-client="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>
           <button type="button" class="btn btn-sm btn-lien" data-releve="${h(g.clientId)}">Relevé</button></td></tr>`;
+      // (1.390.118, revue du 30/11, V-15) La pastille du retard dit la relance À ENVOYER : « 1396 j · Dernière relance » se lisait
+      // comme une relance déjà faite, à côté de la colonne « Dernière relance : jamais ».
       const relCols = [
         { key: 'number', label: 'Facture', asc: true, val: x => x.doc.number || '' },
         { key: 'client', label: 'Client', asc: true, val: x => clientName(x.doc.clientId).toLowerCase() },

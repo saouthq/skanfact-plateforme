@@ -9752,3 +9752,5 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 
 - **N15-1** : Entrée dans « Situation arrêtée au » lançait « Exporter en PDF » ; elle pose maintenant la date et redessine
   le relevé. Et une ligne du relevé ouvrait sa facture DERRIÈRE la fenêtre restée par-dessus : la fenêtre se ferme d'abord.
+- **V-15** : la pastille de la colonne « Retard » des relances dit la relance À ENVOYER (« 1396 j · à envoyer : dernière
+  relance ») : « Dernière relance » seule se lisait comme une relance déjà faite, à côté de « Dernière relance : jamais ».

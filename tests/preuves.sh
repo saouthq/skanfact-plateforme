@@ -34082,6 +34082,10 @@ prouver 'v10 1.390.118 b : Entree dans la date du releve exporte' modules/socle/
   $'        $(\'#rvf\', root).addEventListener(\'keydown\', e => { if (e.key === \'Enter\') { e.preventDefault(); e.stopPropagation(); } });
 ' $'' \
   "$V10AQ2"
+V10AQ3=$'« à envoyer : … », par facture comme par client'
+prouver 'v10 1.390.118 c : la pastille du client se lit comme une relance faite' modules/socle/ecrans/entreprise/app-1.js \
+  $'<span class="level l${g.level}" title="La relance à envoyer maintenant, d\'après le retard">à envoyer : ${h(C.REMINDER_LABELS[g.level]).toLowerCase()}</span>' $'<span class="level l${g.level}">${h(C.REMINDER_LABELS[g.level])}</span>' \
+  "$V10AQ3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
