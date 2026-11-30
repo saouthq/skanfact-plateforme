@@ -33392,6 +33392,14 @@ prouver 'L16 le controle avant emission ne laisse pas passer' modules/socle/ecra
 prouver 'L16 la lecture d un XML attend le module' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (!await chargerTeif()) return refusTeif(' $'      if (false) return refusTeif(' \
   'ne part plus avec la page : chaque usage'
+# 1.390.77 — l'Aide dit où vivent les données : hébergé en France (tests/v10/hebergement-1390-77.test.ts).
+HEB1="aucune phrase ne place le serveur de SkanFact en Tunisie"
+prouver 'hébergement 1.390.77 a : l'\''Aide de l'\''entreprise place encore le serveur en Tunisie' modules/socle/aide/guide.js \
+  'Tes données vivent sur le <b>serveur de SkanFact</b>, hébergé en France (conforme au RGPD) — pas' 'Tes données vivent sur le <b>serveur de SkanFact</b>, en Tunisie — pas' \
+  "$HEB1"
+prouver 'hébergement 1.390.77 b : l'\''Aide du Cabinet place encore le serveur en Tunisie' modules/socle/aide/cabguide.js \
+  'vivent sur le serveur de SkanFact, hébergé en France (conforme au RGPD), copiés' 'vivent sur le serveur de SkanFact, en Tunisie, copiés' \
+  "$HEB1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

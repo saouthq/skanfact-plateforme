@@ -9152,3 +9152,10 @@ serveur. Tout ce qui servait l'application de bureau, et que le pont cachait par
 
 Les preuves qui visaient ces listes sont retirées (le code qu'elles abîmaient n'existe plus) ; celles dont la ligne a
 seulement changé de forme sont réancrées, et rejouées.
+
+## 1.390.77 — L'Aide dit où vivent les données (30/11/2026)
+
+Trouvé en nettoyant le Cabinet : quatre phrases de l'Aide (deux dans chaque application) disaient que les données
+vivent « sur le serveur de SkanFact, en Tunisie ». La décision du 18/11/2026 (`docs/cadrage/06-securite-et-hebergement.md`)
+l'a remplacée : l'hébergement reste en France, conforme au RGPD. Les quatre phrases le disent désormais, et un test
+interdit qu'une phrase de l'Aide place de nouveau le serveur en Tunisie.
