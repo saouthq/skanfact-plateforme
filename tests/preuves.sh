@@ -33507,6 +33507,11 @@ prouver 'v10 1.390.84 c : le bon refacture tout' modules/socle/ecrans/entreprise
   "      : src.type === 'livraison' && t === 'facture' && C.resteDuBon(data, src)" "      : false" \
   "$V10G3"
 
+V10H1="1 000 HT fabriqués : la ligne porte 191,900 de TVA et 1 201,900 de TTC, comme la pièce"
+prouver 'v10 1.390.85 a : la TVA de la ligne oublie la FODEC' moteur/piece.ts \
+  "    const tva = auTaux(ht + fodecLigne, l.tauxTva);" "    const tva = auTaux(ht, l.tauxTva);" \
+  "$V10H1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

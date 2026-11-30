@@ -119,8 +119,11 @@ export function calculerPiece(p: Piece): TotauxPiece {
   const lignes: LigneCalculee[] = p.lignes.map((l) => {
     const brut = diviserArrondi(l.quantite * l.prixUnitaire * s, MILLE * MILLION);
     const ht = brut - auTaux(brut, l.tauxRemise ?? 0n);
-    const tva = auTaux(ht, l.tauxTva);
-    return { ...l, brut, ht, tva, ttc: ht + tva };
+    // (1.390.85, revue indépendante CALCV-7) La FODEC d'une ligne entre dans la base de sa TVA : la TVA et le TTC de la
+    // ligne la comptent, sinon un logiciel qui additionne les lignes ne retrouve pas la TVA de la pièce.
+    const fodecLigne = l.fodec ? auTaux(ht, p.tauxFodec ?? 0n) : 0n;
+    const tva = auTaux(ht + fodecLigne, l.tauxTva);
+    return { ...l, brut, ht, tva, ttc: ht + fodecLigne + tva };
   });
   const totalHT = lignes.reduce((t, l) => t + l.ht, 0n);
   const remisable = lignes.filter((l) => !l.sansRemise).reduce((t, l) => t + l.ht, 0n);

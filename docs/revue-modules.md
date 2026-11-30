@@ -9274,3 +9274,11 @@ article par article (sinon par désignation), et une ligne qui regroupe plusieur
 bon facturé en partie se dit « facturé en partie », reste dans les bons à facturer (la tuile, « À faire », « Facturer des
 bons… ») pour ce qui reste seulement, et son geste devient « Facturer le reste ». Une facture d'avant ce suivi, ou une
 facture de toute la vente (tirée du devis ou de la commande), couvre toujours le bon en entier.
+
+## 1.390.85 — La TVA d'une ligne compte sa FODEC (30/11/2026)
+
+Revue indépendante, CALCV-7. L'API d'une pièce donnait, pour une ligne fabriquée (1 000 DT HT, FODEC 1 %, TVA 19 %),
+190,000 de TVA quand la pièce en porte 191,900 : la FODEC entre dans la base de la TVA, et la ligne l'oubliait. Un
+logiciel qui additionne les lignes ne retrouvait pas la TVA de la facture. La TVA et le TTC d'une ligne comptent
+désormais sa FODEC ; une ligne sans FODEC ne change pas. Les pièces déjà émises gardent les montants rangés à leur
+émission.
