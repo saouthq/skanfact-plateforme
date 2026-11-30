@@ -2674,6 +2674,8 @@
   // (plateforme, lot messagerie) Ce qui attend dans le fil du cabinet, lu au serveur (null : pas encore lu, ou pas pour
   // ce rôle) ; et la photo d'un message en route vers un achat.
   let messagerieVue = null;
+  // (1.390.82, CALCV-2) Un cabinet qui tient les déclarations de TVA : leur retard se lit dans ses livres, pas dans nos pointages.
+  const tvaChezCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.declarationsConfiees);
   // (DIR-10) La carte « Confier au cabinet » d'un achat neuf, sans cabinet relié : elle mène à « Mon comptable » et le dit.
   // Tant que la messagerie n'est pas lue, on ne sait pas : la phrase d'origine reste.
   const ditCarteCabinet = () => (messagerieVue && !messagerieVue.cabinet
@@ -15390,6 +15392,7 @@
     // Les treize qui ne menaient nulle part.
     cloture: { label: 'Clôturer un mois', run: vers('#/compta', () => { comptaState.tab = 'clotures'; }) },
     fiscal: { label: 'Voir le calendrier', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
+    'tva-retard': { label: 'Voir le calendrier', run: vers('#/compta', () => { comptaState.tab = 'calendrier'; }) },
     'fournisseurs-retard': { label: 'Voir les achats', run: vers('#/achats', () => filtreAchats('retard')) },
     'fournisseurs-echeances': { label: 'Voir les achats', run: vers('#/achats', () => filtreAchats('à payer')) },
     // (1.356.8) La comptabilité des achats ne montre aucune attestation à remettre : un seul fournisseur concerné, et la ligne ouvre
@@ -15465,7 +15468,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [] });
+    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet() });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme
@@ -15617,7 +15620,7 @@
     const tr = $('#nav-treso');
     if (tr) {
       // Le compteur ne s'allume que pour un trou prévu : une alerte permanente n'alerte plus personne.
-      const hole = data.accounts.length ? C.cashForecast(data, company(), 30, C.today()).shortfall : null;
+      const hole = data.accounts.length ? C.cashForecast(data, company(), 30, C.today(), { tvaEchue: !tvaChezCabinet() }).shortfall : null;
       tr.hidden = !hole; tr.textContent = '!';
       tr.className = 'nav-count compte alerte';
     }

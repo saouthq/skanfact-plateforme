@@ -33457,6 +33457,30 @@ prouver 'v10 1.390.81 f : la page du devis compte un acompte défait' modules/so
   "    const acomptes = tous.filter(d => d.status !== 'brouillon' && !defaite(d));" "    const acomptes = tous.filter(d => d.status !== 'brouillon');" \
   "$V10AD"
 
+V10T1="septembre (28/10) et octobre (28/11) sont en retard, avec leur montant ; novembre n'est pas encore échue"
+V10T2="marquée déposée, elle sort ; un mois sans rien à payer n'est pas crié"
+V10T3="le calendrier la montre en tête, « en retard » — pas quand le cabinet tient les déclarations"
+V10T4="la Trésorerie la compte à payer aujourd'hui, et une seule fois"
+V10T5="« À faire » la nomme avec son montant"
+prouver 'v10 1.390.82 a : la TVA échue n'\''est plus regardée' modules/socle/moteur/core-2.js \
+  "    while (d && d < t && garde++ < 6) {" "    while (false) {" \
+  "$V10T1"
+prouver 'v10 1.390.82 b : un mois marqué déposé reste en retard' modules/socle/moteur/core-2.js \
+  "      if (!deposees.has(fiscalFilingId('tva', d))) {" "      if (true) {" \
+  "$V10T2"
+prouver 'v10 1.390.82 c : un mois à zéro est crié' modules/socle/moteur/core-2.js \
+  "if (aDeclarer > 0.0005) out.push({ id: 'tva'," "if (aDeclarer > -1) out.push({ id: 'tva'," \
+  "$V10T2"
+prouver 'v10 1.390.82 d : le calendrier oublie la TVA échue' modules/personnel/moteur/core-paie.js \
+  "if (opts && opts.company && opts.tvaEchue !== false) tvaEchue(" "if (false) tvaEchue(" \
+  "$V10T3"
+prouver 'v10 1.390.82 e : la Trésorerie oublie la TVA échue' modules/socle/moteur/core-2.js \
+  "if (tva && o.tvaEchue !== false) tvaEchue(" "if (false) tvaEchue(" \
+  "$V10T4"
+prouver 'v10 1.390.82 f : « À faire » oublie la TVA échue' modules/socle/moteur/core-2.js \
+  "const tvaRetard = opts && opts.tvaEchue === false ? [] : tvaEchue(data, company, t);" "const tvaRetard = [];" \
+  "$V10T5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

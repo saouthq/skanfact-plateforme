@@ -124,7 +124,8 @@ describe('la trésorerie 1.298.0 : loyer pas noté, remise de chèques, frais, s
     await expect.poll(() => p.locator('#t-body li.tr-s-rep').count(), { timeout: 5_000 }).toBe(0);
     await p.locator('#t-tabs [data-tab="prevision"]').click();
     await p.locator('#t-prev').waitFor({ timeout: 10_000 });
-    expect(await p.locator('#t-prev tbody tr', { hasText: 'déjà échue' }).count()).toBe(0);
+    // (1.390.82) Le loyer noté n'est plus « déjà échu » ; une TVA échue et pas déposée, elle, peut l'être (CALCV-2).
+    expect(await p.locator('#t-prev tbody tr', { hasText: 'déjà échue' }).filter({ hasText: 'Loyer de l\'atelier' }).count()).toBe(0);
 
     // 3. Le relevé : le loyer d'origine se retrouve un pour un, la remise retrouve ses trois chèques, les frais sont absents.
     await p.locator('#t-tabs [data-tab="rapprochement"]').click();

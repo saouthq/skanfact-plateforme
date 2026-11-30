@@ -9232,3 +9232,15 @@ la corrigent, taux par taux (`baseRestanteParTaux`, `acompteRestantTtc`) ; une f
 (`pieceDefaite`) et ne compte plus. La facture de solde, la carte « La facture de solde » du devis, la fenêtre d'acompte,
 la page du devis et « À faire » lisent toutes cette règle ; les pièces défaites restent nommées dans la liste des devis
 (« (acompte, annulé) »).
+
+## 1.390.82 — La TVA échue et pas déposée ne disparaît plus (30/11/2026)
+
+Revue indépendante, CALCV-2. Sans cabinet, une déclaration de TVA dont la date était passée sans être marquée déposée
+s'effaçait de partout le lendemain : le calendrier ne regardait que devant, la Trésorerie ne prévoyait que les échéances à
+venir, « À faire » n'en disait rien. C'est la gérante qui a oublié de déclarer qui en avait le plus besoin.
+
+Elle reste désormais, « en retard de N jours », avec son montant (celui de la colonne « À déclarer » : la TVA de la
+chaîne, les timbres, les retenues opérées, la part paie) : en tête du calendrier, à payer aujourd'hui dans la Trésorerie,
+et nommée dans « À faire » avec le geste qui mène au calendrier. Un mois qui n'a rien à payer n'est pas crié (une
+déclaration à zéro a pu être déposée sans être pointée) ; les trois derniers mois seulement. Quand un cabinet tient les
+déclarations, leur retard se lit dans ses livres (le panneau « Tes déclarations de TVA, chez ton cabinet »), pas ici.

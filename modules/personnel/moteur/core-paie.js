@@ -1317,11 +1317,15 @@
   // nulle part, sur la page faite pour ne rien oublier. Seules les déclarations sociales ont un
   // retard qu'on SAIT (`socialDue` connaît les bulletins) ; une TVA non pointée peut avoir été
   // déposée sans être pointée, et la crier en retard chaque mois serait du bruit.
-  function calendrierFiscal(data, todayIso, withinDays) {
+  // (1.390.82, revue indépendante CALCV-2) La TVA aussi, quand elle porte un montant à payer (`tvaEchue`) : la TVA d'octobre,
+  // échue le 28/11 et jamais pointée, n'était plus nulle part. Il faut la société (le calcul de la chaîne) ; un cabinet qui tient
+  // les déclarations les dit dans son propre panneau (`tvaEchue: false`).
+  function calendrierFiscal(data, todayIso, withinDays, opts) {
     const t = todayIso || today();
     const retards = socialDue(data, t).filter(x => x.late).map(x => ({ id: x.kind, label: x.label, note: '',
       date: x.dueDate, days: daysBetween(t, x.dueDate), filingId: '', socialId: x.id, fin: '', enCours: false,
       retard: true, amount: x.amount }));
+    if (opts && opts.company && opts.tvaEchue !== false) tvaEchue(data, opts.company, t).forEach(x => retards.push(x));
     return retards.concat(upcomingFiscal(data, t, withinDays).map(x => ({ ...x, retard: false })));
   }
 

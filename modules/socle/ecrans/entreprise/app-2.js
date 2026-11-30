@@ -3670,8 +3670,8 @@
     // une seule carte. Le trou de trésorerie se dit en bandeau, sur toutes les vues : c'est la seule chose qui presse.
     const t0 = C.today();
     const pos0 = C.cashPosition(data, company(), t0);
-    const f30 = C.cashForecast(data, company(), 30, t0);
-    const p30 = C.cashForecast(data, company(), 30, t0, { prudent: true });
+    const f30 = C.cashForecast(data, company(), 30, t0, { tvaEchue: !tvaChezCabinet() });
+    const p30 = C.cashForecast(data, company(), 30, t0, { prudent: true, tvaEchue: !tvaChezCabinet() });
     // (1.266.0) Le seuil que l'entreprise se fixe (zéro par défaut) : les phrases le nomment quand il n'est pas zéro.
     const seuilT = f30.seuil;
     const sousSeuil = seuilT ? `sous ton seuil (${C.money(seuilT, cur)})` : 'sous zéro';
@@ -3752,7 +3752,7 @@
       // (1.358.0, bout en bout 18) Ce que le gérant a avancé de sa poche (`C.POCHE`) : l'entreprise le lui doit, et rien ne le
       // disait — la banque n'a pas bougé, donc aucune ligne de la trésorerie ne le portait.
       const avancesG = C.avancesDuGerant(data, company());
-      const fiscEst = fisc ? C.cashForecast(data, company(), 45, t0).events.find(e => e.kind === 'fiscal' && (e.id === fisc.filingId || (fisc.socialId && e.id === fisc.socialId))) : null;
+      const fiscEst = fisc ? C.cashForecast(data, company(), 45, t0, { tvaEchue: !tvaChezCabinet() }).events.find(e => e.kind === 'fiscal' && (e.id === fisc.filingId || (fisc.socialId && e.id === fisc.socialId))) : null;
       // (issue 16, GEST-3) Un compte déjà dans le rouge passe en tête de « À surveiller » : un découvert se paie dès aujourd'hui,
       // une échéance attend sa date. Une caisse négative n'est pas un découvert : il lui manque une entrée d'espèces.
       const aDecouvert = pos.accounts.filter(a => a.balance < -0.0005);
@@ -3936,8 +3936,8 @@
     function drawForecast() {
       const dec = s.decalages || {};
       const nbDec = Object.keys(dec).length;
-      const f = C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode, decalages: dec });
-      const sansEssai = nbDec ? C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode }) : null;
+      const f = C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() });
+      const sansEssai = nbDec ? C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode, tvaEchue: !tvaChezCabinet() }) : null;
       const brutes = C.semainesTreso(f);
       const sem = semainesFusionnees(brutes);
       const prevPage = paginate(f.events.map((_, i) => i), s.prevision);
@@ -6650,7 +6650,7 @@
       const rules = C.fiscalDeadlines(data);
       // En retard d'abord, puis ce qui arrive : une déclaration sociale jamais déposée ne sortait plus
       // du calendrier une fois sa date passée (10.14.0).
-      const up = C.calendrierFiscal(data, C.today(), 120);
+      const up = C.calendrierFiscal(data, C.today(), 120, { company: company(), tvaEchue: !tvaChezCabinet() });
       // Une échéance marquée déposée quitte « Ce qui arrive » sur-le-champ. Le « Annuler » du
       // bandeau dure huit secondes ; passé ce délai, l'occurrence pointée par erreur n'était plus
       // NULLE PART, et le seul recours restant était de désactiver la règle — donc de perdre aussi

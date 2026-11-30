@@ -1051,6 +1051,9 @@
       const regles = fiscalDeadlines(data).filter(r => r.active !== false);
       const done = fiscalDone(data), sociales = socialesDeposees(data);
       const tva = regles.find(r => r.id === 'tva');
+      // (1.390.82, CALCV-2) La TVA échue et pas déposée se paie AUJOURD'HUI, en retard : elle n'était plus nulle part.
+      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t).forEach(x => events.push({ date: t, amount: -x.amount, kind: 'fiscal', estime: true, late: true,
+        label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId }));
       if (tva) {
         let d = nextDeadline(tva, t), garde = 0;
         while (d && d <= horizon && garde++ < 12) {
@@ -1062,7 +1065,7 @@
             // pas une seconde fois. Sinon, celle des bulletins faits, plus l'estimation de ceux qui manquent.
             let sal = 0;
             if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) {
-              try { sal = round3((declarationMensuelleSalaires(data, yy, mois) || {}).total || 0); } catch (_) { sal = 0; }
+              sal = partPaieDuMois(data, yy, mois);
               sal = round3(sansBulletin(yy, mois).reduce((a, e) => { const c = ficheDe(e, yy, mois); return round3(a + (c.irpp || 0) + (c.css || 0) + (c.tfp || 0) + (c.foprolos || 0)); }, sal));
             }
             // (1.388.60, issue 23, CHIFFRE-1) Les timbres des factures du mois se déclarent avec la TVA : l'écriture du mois
@@ -1658,6 +1661,38 @@
         filingId: fiscalFilingId(r.id, date), socialId: soc ? soc.id : '', fin: soc ? soc.fin : '',
         enCours: !!(soc && t <= soc.fin) } : null;
     }).filter(x => x && x.days <= within).sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  // (1.390.82, revue indépendante CALCV-2) La déclaration de TVA ÉCHUE et pas marquée déposée, quand elle porte quelque chose
+  // à payer. `upcomingFiscal` ne regarde que devant : la TVA d'octobre, échue le 28/11, disparaissait du calendrier, de la
+  // Trésorerie et de « À faire » le 29 — chez toute gérante qui a oublié de déclarer, sans un mot. Un mois sans rien à payer
+  // n'est pas crié (une déclaration à zéro a pu être déposée sans être pointée : ce serait du bruit) ; un mois qui porte un
+  // montant, si. Les trois derniers mois : plus loin, c'est le comptable qui le dira. Le montant est celui de la ligne
+  // « À déclarer » (la TVA de la chaîne, les timbres, les retenues opérées, la part paie).
+  // La part paie d'une déclaration mensuelle (IRPP, CSS, TFP, FOPROLOS des bulletins du mois), lue en UN endroit du socle.
+  function partPaieDuMois(data, y, m) {
+    try { return round3((declarationMensuelleSalaires(data, y, m) || {}).total || 0); } catch (_) { return 0; }
+  }
+  function tvaEchue(data, company, todayIso) {
+    const t = todayIso || today();
+    const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
+    if (!r) return [];
+    const deposees = fiscalDone(data), sociales = socialesDeposees(data);
+    const out = [];
+    let d = nextDeadline(r, addDays(t, -95)), garde = 0;
+    while (d && d < t && garde++ < 6) {
+      if (!deposees.has(fiscalFilingId('tva', d))) {
+        const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
+        const v = vatChain(data, company, yy, mois)[mois - 1] || {};
+        let sal = 0;
+        if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = partPaieDuMois(data, yy, mois);
+        const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + sal);
+        if (aDeclarer > 0.0005) out.push({ id: 'tva', label: r.label, note: r.note || '', date: d, days: daysBetween(t, d), filingId: fiscalFilingId('tva', d),
+          socialId: '', fin: '', enCours: false, retard: true, amount: aDeclarer, mois: `${yy}-${pad2(mois)}`, moisLabel: `${MONTHS_FR[mois - 1]} ${yy}` });
+      }
+      d = nextDeadline(r, addDays(d, 1));
+    }
+    return out;
   }
 
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
@@ -4828,6 +4863,15 @@
     // les dates et la périodicité relèvent du « À VÉRIFIER avec ton comptable ».
     // Une échéance du calendrier qui rappelle une déclaration déjà annoncée plus haut (« déclarations
     // sociales à déposer ») ne se compte pas deux fois (10.12.0).
+    // (1.390.82, CALCV-2) Une déclaration de TVA échue et pas marquée déposée, avec son montant.
+    // Un cabinet qui tient les déclarations les dépose depuis ses livres : l'écran le dit ailleurs (`tvaEchue: false`).
+    const tvaRetard = opts && opts.tvaEchue === false ? [] : tvaEchue(data, company, t);
+    if (tvaRetard.length) out.push({
+      id: 'tva-retard', level: 'warn',
+      label: `${plFr(tvaRetard.length, 'déclaration de TVA', 'déclarations de TVA')} en retard`,
+      detail: tvaRetard.map(x => `${x.moisLabel} : ${fmt(x.amount)}, à déclarer avant le ${fmtDate(x.date)}`).join(' · ') + '. Déjà déposée ? « Marquer déposée » dans le calendrier.',
+      count: tvaRetard.length, amount: round3(tvaRetard.reduce((a, x) => a + x.amount, 0)), route: '#/compta', docs: []
+    });
     const annoncees = new Set(soc.map(x => x.id));
     const fisc = upcomingFiscal(data, t, 14).filter(x => !(x.socialId && annoncees.has(x.socialId)));
     if (fisc.length) out.push({
@@ -7152,7 +7196,7 @@
     BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
-    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
     lineCost, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
