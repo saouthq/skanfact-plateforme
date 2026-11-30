@@ -158,6 +158,20 @@
     text-transform: uppercase; color: var(--muted); }
   table.list[data-cartes] > * > tr > [data-tel="titre"], table.list[data-cartes] > * > tr > td[colspan] { grid-column: 1 / -1; font-size: 15px; }
   table.list[data-cartes] > * > tr > [data-tel="vide"] { display: none; }
+  /* (1.390.59) Le titre d'un mois (« Novembre 2026 ») est un intertitre, pas une carte : il s'affichait dans un cadre,
+     avec sous lui les titres de trois cases vides (« Facturé par », « Total TTC », « Actions »). */
+  table.list[data-cartes] > tbody > tr.mois { display: block; padding: 8px 2px 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  table.list[data-cartes] > tbody > tr.mois > td[data-tel="vide"] { display: none; }
+  /* (1.390.59) Un brouillon se teinte sur toute sa carte, pas case par case : chaque case gardait son fond gris, en
+     pavés détachés sur le fond blanc de la carte. Et « Actions » au-dessus du bouton « ••• » ne dit rien de plus. */
+  .lf table.list.lf-table[data-cartes] > tbody > tr.brl { background: color-mix(in srgb, var(--sb-papier-2) 70%, var(--sb-papier)); }
+  .lf table.list.lf-table[data-cartes] > tbody > tr.brl > td { background: none; }
+  table.list[data-cartes] > * > tr > td.row-actions[data-label]::before { content: none; }
+  table.list[data-cartes] > * > tr > td.row-actions { box-shadow: none; background: none; }
+  /* (1.390.59) Au téléphone, les filtres d'une liste passent par ses pastilles et son volet « Filtres » : la règle qui
+     rangeait les onglets du bureau (liste.css) perdait depuis la charte des vues (1.368.0, « #view :is(… .segment …) »),
+     et Clients montrait deux fois « Te doivent 14 · En retard 14 · À compléter 2 ». Les achats, sans volet, les gardent. */
+  #view .lf:is(.lc, :has(#lf-feuille)) #lf-filtres .segment { display: none; }
   /* (DIR-15, issue 8) La liste des factures, compacte comme celle des achats : le numéro, puis client | net, statut | reste,
      l'échéance en petit ; la date et la case à cocher se replient (le choix en lot reste à l'ordinateur). Devis, clients et
      fournisseurs portent aussi `lf-table` : ils gardent la carte générique. */

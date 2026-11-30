@@ -82,7 +82,7 @@ declarerTextes({
   'ecran.etape.cabinet': 'ton cabinet',
   'ecran.etape.depart': 'ton départ',
 
-  'ecran.connexion.titre': 'bon retour',
+  'ecran.connexion.titre': 'bienvenue sur SkanFact',
   'ecran.connexion.sous': 'connecte-toi pour retrouver ta gestion, ou les dossiers de ton cabinet',
   'ecran.connexion.email': 'adresse e-mail',
   'ecran.connexion.email_aide': 'celle avec laquelle tu as créé ton compte',

@@ -8814,3 +8814,23 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   prépare l'exemple » (un téléphone qu'on verrouille). À la réouverture : « SkanFact n'a pas pu ouvrir ton entreprise ».
   Le versement de l'exemple et la page lisaient tous deux le dossier neuf, le trouvaient vide et l'amorçaient : le second
   tombait sur la clé déjà posée. Un dossier naît désormais une fois : un verrou par entreprise, puis on regarde de nouveau.
+
+## 1.390.59 — la visite et les listes au téléphone (test du premier contact)
+
+- La visite reprise au téléphone ouvrait « Les relances » avec sa bulle à moitié sous le bas de l'écran : la page
+  n'avait pas fini de se dessiner quand on y avait amené le panneau, il a été repoussé à 925 px pour un écran de 664, et
+  la bulle s'est posée « dessus », hors de l'écran — « Suivant » ne se touchait plus. Une bulle ne se pose plus jamais
+  hors de l'écran, et une cible repoussée ainsi est ramenée une fois dans les premières secondes de l'étape.
+- « Tout trouver » (la recherche du menu, replié au téléphone) paraissait une seconde au milieu de l'écran, sans rien
+  éclairer, avant d'être sautée. Une étape facultative dont la zone manque ne se montre plus.
+- La liste des devis en cartes : le titre du mois (« Novembre 2026 ») s'affichait dans un cadre avec les titres de trois
+  cases vides ; c'est un intertitre. Un brouillon se teinte sur toute sa carte (et non case par case), et le bouton
+  « ••• » ne porte plus le titre « Actions » ni l'ombre de la colonne collée de l'ordinateur.
+- Clients et Fournisseurs montraient deux fois leurs filtres au téléphone (« Te doivent 14 · En retard 14 · À compléter 2 »
+  en pastilles, puis en onglets), et Factures redoublait son volet « Filtres » : la règle qui range les onglets du
+  bureau au téléphone perdait contre celle de la charte des vues (1.368.0). Les achats, sans volet, gardent leurs onglets.
+- Dans un devis ou une facture neuve, la liste des clients proposait « + Nouveau client « … » » avant qu'on ait rien
+  tapé : elle dit « + Nouveau client ».
+- La page de connexion, premier écran d'un visiteur, s'intitulait « Bon retour » : elle dit « Bienvenue sur SkanFact »,
+  juste pour qui revient comme pour qui arrive.
+- Au téléphone, « Ton compte est créé » recouvrait « Besoin d'aide ? » et « Se déconnecter » : il se pose sous eux.

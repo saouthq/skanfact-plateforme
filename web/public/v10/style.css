@@ -2234,6 +2234,8 @@ body.dark .scroll-x table.list:has(td.row-actions) thead th:last-child { box-sha
   background: var(--panel); color: var(--text); border: 1px solid color-mix(in srgb, var(--th) 24%, var(--border)); border-radius: 18px;
   box-shadow: 0 30px 70px -20px rgba(10, 18, 28, .5), 0 12px 28px -14px rgba(10, 18, 28, .3);
   font-size: 14px; line-height: 1.55; animation: vb-apparait .32s cubic-bezier(.2, .8, .2, 1) both; }
+/* (1.390.59) Une étape facultative qui attend sa zone ne se montre pas (`attendSaZone`, visite.js). */
+.visite-bulle.vb-attend { visibility: hidden; }
 @keyframes vb-apparait { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 .visite-bulle.glisse { transition: top .42s cubic-bezier(.2, .8, .2, 1), left .42s cubic-bezier(.2, .8, .2, 1); }
 .visite-bulle.liste { width: 448px; }

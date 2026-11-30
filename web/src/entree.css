@@ -457,6 +457,10 @@ body.dark .ent-etapes-courtes .num { background: var(--e-menthe); color: var(--e
    annonçait la première faite (recette de l'abonnement, 23/10/2026). */
 #toast { top: calc(env(safe-area-inset-top, 0px) + 84px); bottom: auto; transform: translateX(-50%) translateY(-6px); }
 #toast.show { transform: translateX(-50%) translateY(0); }
+/* (1.390.59) Au téléphone, la rangée « Se déconnecter » / « Besoin d'aide ? » passe sous la barre des étapes, à 84 px :
+   le message la recouvrait pendant qu'il disait « Ton compte est créé » (test du premier contact au téléphone). Il se
+   pose sous elle. */
+@media (max-width: 760px) { #toast { top: calc(env(safe-area-inset-top, 0px) + 122px); } }
 /* (1.390.36, issue 4 ENTREE-18) Le message passager et la bulle « i » vivent hors de .ent (au bout de la page) : ils
    gardaient la police du système au milieu d'écrans en Instrument Sans. Ils prennent celle de l'entrée. */
 #toast, #info-pop { font-family: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif; }

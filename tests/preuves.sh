@@ -33286,6 +33286,32 @@ prouver 'deux lectures d un dossier neuf l amorcent deux fois' serveur/v10/dossi
 ' '' \
   'naît une fois : chaque lecture répond'
 
+# 1.390.59 — la visite et les listes au téléphone, jouées comme un premier visiteur.
+prouver 'la bulle se pose a moitie hors de l ecran au telephone' web/public/v10/visite.js \
+  'if (p.ok && dansLEcran(p)) return' 'if (p.ok) return' \
+  'une bulle ne se pose jamais hors de'
+prouver 'une etape facultative sans sa zone se montre au milieu de l ecran' web/public/v10/visite.js \
+  'function attendSaZone(e, present, vu) { return !!(e && e.facultatif && e.cible && !present && !vu); }' 'function attendSaZone(e, present, vu) { return false; }' \
+  'une étape facultative dont la zone manque'
+prouver 'le titre d un mois redevient une carte vide au telephone' web/public/plateforme/telephone.css \
+  '  table.list[data-cartes] > tbody > tr.mois > td[data-tel="vide"] { display: none; }
+' '' \
+  'le titre d'"'"'un mois'
+prouver 'les filtres d une liste reparaissent deux fois au telephone' web/public/plateforme/telephone.css \
+  '  #view .lf:is(.lc, :has(#lf-feuille)) #lf-filtres .segment { display: none; }
+' '' \
+  'les onglets du bureau ne doublent pas'
+prouver 'nouveau client cite des points de suspension' modules/socle/ecrans/entreprise/app-1.js \
+  '<b>${brut ? `Nouveau client « ${h(brut)} »` : '"'"'Nouveau client'"'"'}</b>' '<b>Nouveau client « ${h(brut || '"'"'…'"'"')} »</b>' \
+  'sans rien tapé ne cite pas'
+prouver 'la connexion dit bon retour a un premier visiteur' web/src/textes.ts \
+  ''"'"'ecran.connexion.titre'"'"': '"'"'bienvenue sur SkanFact'"'"',' ''"'"'ecran.connexion.titre'"'"': '"'"'bon retour'"'"',' \
+  'ne dit pas « bon retour »'
+prouver 'le message du compte cree couvre se deconnecter au telephone' web/src/entree.css \
+  '@media (max-width: 760px) { #toast { top: calc(env(safe-area-inset-top, 0px) + 122px); } }
+' '' \
+  'se pose sous « Se déconnecter »'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

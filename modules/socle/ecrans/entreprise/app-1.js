@@ -10316,7 +10316,7 @@
         $('#ed-pq-liste', pq).innerHTML = pqListe.map((c, i) => `<button type="button" role="option" class="ed-pq-o${i === pqSel ? ' sel' : ''}" data-cl="${h(c.id)}" aria-selected="${i === pqSel}">${pastilleClient(c.id)}<span><b>${h(c.name)}</b><small>${phraseClient(c)}</small></span></button>`).join('')
           + (pqListe.length || brut ? '' : '<p class="pop-vide">Aucun client pour l\'instant.</p>')
           + (pqTous.length > pqListe.length ? `<p class="pop-vide" id="ed-pq-plus">${pl(pqTous.length - pqListe.length, 'autre client', 'autres clients')} « ${h(brut)} » : tape la suite du nom pour le trouver.</p>` : '')
-          + `<button type="button" role="option" class="ed-pq-nv${pqSel === pqListe.length ? ' sel' : ''}" id="ed-pq-nv">${lfIc('ajout', 15, 2.4)}<b>Nouveau client « ${h(brut || '…')} »</b><small>sans quitter ${isQ ? 'le devis' : isAv ? 'l\'avoir' : isExtra ? h(leAutre) : 'la facture'}</small></button>`;
+          + `<button type="button" role="option" class="ed-pq-nv${pqSel === pqListe.length ? ' sel' : ''}" id="ed-pq-nv">${lfIc('ajout', 15, 2.4)}<b>${brut ? `Nouveau client « ${h(brut)} »` : 'Nouveau client'}</b><small>sans quitter ${isQ ? 'le devis' : isAv ? 'l\'avoir' : isExtra ? h(leAutre) : 'la facture'}</small></button>`;
         $$('[data-cl]', pq).forEach(x => x.onclick = () => choisirClient(x.dataset.cl));
         $('#ed-pq-nv', pq).onclick = () => clientForm(null, c => { clientCombo.setItems(clientItems(doc.clientId)); choisirClient(c.id); }, { name: brut });
         // (maquette « client de passage ») Une facture sans fiche, pour un particulier qui paie sur place.

@@ -197,7 +197,7 @@ describe('le Cabinet, à la souris', () => {
     for (const absent of ['Boîte de réception', 'Sauvegardes', 'AES-256', 'clé de secours', 'Changer le mot de passe']) expect(reglages).not.toContain(absent);
     await p.locator('#s-lock').click();
     await p.locator('#modal-root #ok').click();
-    await p.getByRole('heading', { level: 1, name: 'Bon retour' }).waitFor({ timeout: 15_000 });
+    await p.getByRole('heading', { level: 1, name: 'Bienvenue sur SkanFact' }).waitFor({ timeout: 15_000 });
     expect((await api('GET', '/moi', jeton)).statut).toBe(401);
     expect(erreurs).toEqual([]);
   }, 120_000);

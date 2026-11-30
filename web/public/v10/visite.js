@@ -72,9 +72,13 @@
       dessus: () => ({ x: midX, y: zone.t - ECART - bh, ok: zone.t - ECART - bh >= MARGE })
     };
     const ordre = (opts.cotes || [opts.pref, 'droite', 'gauche', 'dessous', 'dessus']).filter((c, i, a) => c && essais[c] && a.indexOf(c) === i);
+    // (1.390.59) Un côté ne vaut que si la bulle y tient ENTIÈRE dans l'écran : une cible encore sous le
+    // bas de l'écran (la page n'a pas fini de se dessiner quand on l'y a amenée) donnait « dessus » une
+    // bulle posée à moitié hors de l'écran — au téléphone, « Suivant » ne se touchait plus (Les relances).
+    const dansLEcran = p => p.y >= MARGE && p.y + bh <= H - MARGE && p.x >= MARGE && p.x + bw <= W - MARGE;
     for (const c of ordre) {
       const p = essais[c]();
-      if (p.ok) return { x: Math.round(p.x), y: Math.round(p.y), cote: c };
+      if (p.ok && dansLEcran(p)) return { x: Math.round(p.x), y: Math.round(p.y), cote: c };
     }
     // Des côtés IMPOSÉS qui ne tiennent pas : l'appelant a un autre plan (`placerPres`).
     if (opts.cotes) return null;
@@ -195,6 +199,11 @@
   // `s` : { cible, el, vu, facultatif, faire, mode, aFait, fait, faitAvant, entree, clic, clicRecent,
   //         geste, essai, t } — rend 'sauter' | 'avance' | 'valeur' | 'dejaFait' | 'avancer' |
   //         'attendre' | 'perdu' | 'present' | null.
+  // (1.390.59) Une étape FACULTATIVE dont la zone n'est pas (encore) à l'écran ne se montre pas : elle
+  // attend sa zone ou se saute. Au téléphone, « Tout trouver » (la recherche du menu, replié) paraissait
+  // une seconde au milieu de l'écran, sans rien éclairer, avant d'être sautée — et un doigt sur
+  // « Suivant » à ce moment-là la faisait lire. Pure.
+  function attendSaZone(e, present, vu) { return !!(e && e.facultatif && e.cible && !present && !vu); }
   function decider(s) {
     if (!s || s.essai) return null;
     if (!s.el && s.cible && s.facultatif && !s.vu && s.t > PATIENCE_FACULTATIVE) return 'sauter';
@@ -697,7 +706,7 @@
     if (sens < 0) cur.consequences = false;
     if (i < 0) i = 0;
     if (i >= cur.p.etapes.length) { finir(); return; }
-    cur.i = i; cur.t0 = Date.now(); cur.defile = false; cur.couper = false; cur.clic = 0; cur.pret = false; cur.valeur0 = undefined; cur.perdu = false; cur.pointe = -1; cur.sens = sens;
+    cur.i = i; cur.t0 = Date.now(); cur.defile = false; cur.redefile = false; cur.couper = false; cur.clic = 0; cur.pret = false; cur.valeur0 = undefined; cur.perdu = false; cur.pointe = -1; cur.sens = sens;
     (cur.montrees || (cur.montrees = new Set())).add(i);
     // Ce qui ne vaut que pour l'étape qu'on quitte : un essai en cours, un geste, la zone déjà vue,
     // l'état du geste à l'entrée, les boutons nommés.
@@ -1209,6 +1218,7 @@
     }
     const el = cibleDe(e);
     if (el) cur.vu = true;
+    if (els.bulle) els.bulle.classList.toggle('vb-attend', attendSaZone(e, !!el, cur.vu));
     // Pendant un essai sur une CASE, le choix fait change le bouton principal de la bulle réduite.
     if (cur.essai && cur.essai.v0 != null) {
       const liste = genreDeCase(caseDe(el)) === 'liste';
@@ -1451,6 +1461,13 @@
       // faire défiler la page pour regarder autour.
       // Une liste ouverte se referme au moindre défilement (`rowmenu.js`) : on ne la fait pas bouger.
       if (!cur.defile && !cur.mini && zoneEstUneListe) cur.defile = true;
+      // (1.390.59) La page se dessinait encore quand on a amené la cible à l'écran : ce qui s'est posé
+      // au-dessus l'a repoussée sous le bas de l'écran (au téléphone, « Les relances » à 925 px pour
+      // 664). Une fois, dans les premières secondes de l'étape, on la ramène.
+      if (cur.defile && !cur.redefile && !cur.mini && Date.now() - cur.t0 < 3000) {
+        const rr = zoneEl.getBoundingClientRect();
+        if (rr.bottom < 0 || rr.top > H) { cur.defile = false; cur.redefile = true; }
+      }
       if (!cur.defile && !cur.mini) {
         cur.defile = true;
         const rr = zoneEl.getBoundingClientRect();
@@ -1775,7 +1792,7 @@
     cur.items = e.liste && !cur.perdu && !cur.attente ? listerControles(e) : [];
     cur.bruts = e.liste ? compterBruts(e) : 0;
     els.bulle.className = 'visite-bulle' + (faire ? ' faire' : '') + (cur.items.length ? ' liste' : '') + (cur.perdu ? ' perdu' : '')
-      + (neuve ? (cur.sens < 0 ? ' entre-arriere' : ' entre') : '') + (neuve && t.debutChap && cur.sens > 0 ? ' nouveau-chapitre' : '');
+      + (neuve ? (cur.sens < 0 ? ' entre-arriere' : ' entre') : '') + (neuve && t.debutChap && cur.sens > 0 ? ' nouveau-chapitre' : '') + (attendSaZone(e, !!cibleDe(e), cur.vu) ? ' vb-attend' : '');
     teinter(els.bulle, coul);
     const dernier = cur.i === n - 1;
     const champLibre = !faire && !cur.perdu && !cur.items.length ? consigneDeLaCible(e, dernier) : '';
@@ -2479,7 +2496,7 @@
   const etapeCourante = () => { const e = etape(); if (!e) return null; const c = Object.assign({}, e); delete c.el; return c; };
 
   const api = { installer, lancer, quitter, enCours, etapeCourante, suivant, precedent, chapitreSuivant, reprendre, gestePasse, consequenceDuGeste, gesteQuiOuvre, issueDeFin, phrasePasses, texteDeFin, selonFin, finsHonnetes,
-    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
+    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
     chapitres, resoudre, visible, listerControles, etapesDeLaVue, blocsDe, cheminDe, PATIENCE, PATIENCE_FACULTATIVE, CONTROLES,
     nettoie, libelleDe, resumeBulle, routeDe, expliqueur, zoneur, phraseDuHaut, texteDuHaut };
   global.Visite = api;
