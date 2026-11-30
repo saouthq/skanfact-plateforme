@@ -9262,3 +9262,15 @@ Revue indépendante, CALCV-3, CALCV-5 et CALCV-6.
 Au passage, deux tests de l'interface qui tombaient depuis la 1.390.79 sont réparés : la page des Paramètres se dessine
 après que l'écran a remis le défilement en haut (le panneau visé par un lien y arrive de nouveau), et la phrase de la
 remise au cabinet nomme les clients par leur nom — l'assertion attendait encore leurs identifiants.
+
+## 1.390.84 — Un bon de livraison facturé en partie reste à facturer (30/11/2026)
+
+Revue indépendante, CALCV-4. Une facture tirée d'un bon dont on baisse la quantité (4 poutrelles sur 10 livrées)
+couvrait le bon en entier : il passait « facturé », la tuile disait « À facturer 0 », et les 6 poutrelles parties chez
+le client n'étaient plus jamais réclamées.
+
+Chaque ligne d'une facture qui vient d'un bon dit de quel bon elle vient ; sa quantité se compte désormais sur ce bon,
+article par article (sinon par désignation), et une ligne qui regroupe plusieurs bons se répartit dans leur ordre. Un
+bon facturé en partie se dit « facturé en partie », reste dans les bons à facturer (la tuile, « À faire », « Facturer des
+bons… ») pour ce qui reste seulement, et son geste devient « Facturer le reste ». Une facture d'avant ce suivi, ou une
+facture de toute la vente (tirée du devis ou de la commande), couvre toujours le bon en entier.

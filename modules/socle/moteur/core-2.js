@@ -3761,9 +3761,82 @@
     const x = facturesDesBons(data);
     return x.parBon.get(bon.id) || x.parVente.get(x.racine(bon)) || null;
   }
-  // Les bons émis ou signés qu'aucune facture ne couvre : de la marchandise partie sans être facturée.
+  // (1.390.84, revue indépendante CALCV-4) Ce qu'un bon a déjà facturé, ligne par ligne. Une facture tirée d'un bon dont
+  // on baisse la quantité (4 poutrelles sur 10 livrées) le couvrait en entier : les 6 autres, parties chez le client,
+  // n'étaient plus jamais réclamées. Chaque ligne d'une facture qui vient d'un bon le dit (`fromBon`, un ou plusieurs
+  // numéros) ; sa quantité se répartit sur ces bons dans leur ordre, par article (sinon par désignation), sans dépasser
+  // ce que chacun a livré. Une facture d'avant `fromBon`, ou une facture de la vente (tirée du devis, de la commande),
+  // couvre le bon en entier : on ne réclame pas ce qu'on ne sait pas compter.
+  const cleLigneBon = l => (l && l.itemId) ? 'i:' + l.itemId : 'l:' + String((l && l.label) || '').trim().toLowerCase();
+  function facturesParLigneDeBon(data) {
+    return duLot(data, 'facture-par-ligne-de-bon', () => {
+      const docs = data.documents || [];
+      const parNumero = new Map(docs.filter(d => d.type === 'livraison' && d.number).map(d => [d.number, d]));
+      const livre = new Map();   // bon.id → Map(clé → quantité livrée)
+      const livreDe = b => {
+        if (!livre.has(b.id)) {
+          const m = new Map();
+          (b.lines || []).forEach(l => { if (!l || estTitre(l)) return; const k = cleLigneBon(l); m.set(k, round3((m.get(k) || 0) + (Number(l.qty) || 0))); });
+          livre.set(b.id, m);
+        }
+        return livre.get(b.id);
+      };
+      const facture = new Map(); // bon.id → Map(clé → quantité facturée)
+      const entier = new Set();  // bons couverts en entier
+      docs.forEach(f => {
+        if (f.type !== 'facture' || effectiveStatus(f, data, data.company) === 'annulée') return;
+        const bons = bonsDeFacture(f);
+        if (!bons.length) return;
+        if (!(f.lines || []).some(l => l && l.fromBon)) { bons.forEach(b => entier.add(b.id)); return; }
+        (f.lines || []).forEach(l => {
+          if (!l || !l.fromBon || l.noDiscount) return;
+          const k = cleLigneBon(l);
+          let reste = round3(Number(l.qty) || 0);
+          String(l.fromBon).split(', ').forEach(num => {
+            const b = parNumero.get(num);
+            if (!b || reste <= 0) return;
+            if (!facture.has(b.id)) facture.set(b.id, new Map());
+            const m = facture.get(b.id);
+            const pris = Math.max(0, Math.min(reste, round3((livreDe(b).get(k) || 0) - (m.get(k) || 0))));
+            m.set(k, round3((m.get(k) || 0) + pris));
+            reste = round3(reste - pris);
+          });
+        });
+      });
+      return { facture, entier };
+    });
+  }
+  // Le bon tel qu'il reste à facturer : une copie, ses lignes ramenées à ce qu'aucune facture n'a pris. Rien qui reste
+  // (tout est facturé, ou aucune facture ne le couvre encore : c'est alors le bon entier qui attend) : null.
+  function resteDuBon(data, bon) {
+    if (!bon || !bon.id || !factureDuBon(data, bon)) return null;
+    const x = facturesParLigneDeBon(data);
+    if (x.entier.has(bon.id) || !x.facture.has(bon.id)) return null;
+    const pris = new Map(x.facture.get(bon.id));
+    const lignes = [];
+    (bon.lines || []).forEach(l => {
+      if (!l || estTitre(l)) return;
+      const k = cleLigneBon(l);
+      const q = round3(Number(l.qty) || 0);
+      const deja = Math.min(q, pris.get(k) || 0);
+      pris.set(k, round3((pris.get(k) || 0) - deja));
+      if (round3(q - deja) > 0) lignes.push({ ...l, qty: round3(q - deja) });
+    });
+    return lignes.length ? { ...bon, lines: lignes, resteAFacturer: true } : null;
+  }
+  // « Reste à facturer : Poutrelle (6) » : la même phrase dans le menu du bon et sur sa page.
+  function resteAFacturerDit(reste) {
+    const r = (reste && reste.lines) || [];
+    if (!r.length) return '';
+    const une = l => `${l.label || 'ligne sans désignation'} (${String(l.qty).replace('.', ',')}${l.unit ? ' ' + l.unit : ''})`;
+    return r.length === 1 ? `Reste à facturer : ${une(r[0])}` : `Reste à facturer sur ${r.length} lignes : ${une(r[0])}, …`;
+  }
+  // Les bons émis ou signés qu'aucune facture ne couvre : de la marchandise partie sans être facturée. Un bon facturé en
+  // partie y reste, réduit à ce qui reste (1.390.84) : la tuile, « À faire » et « Facturer des bons… » le comptent et le
+  // facturent pour ce reste seulement.
   function bonsAFacturer(data) {
-    return enLot(() => (data.documents || []).filter(d => d.type === 'livraison' && BON_LIVRE.includes(d.status) && !factureDuBon(data, d)));
+    return enLot(() => (data.documents || []).filter(d => d.type === 'livraison' && BON_LIVRE.includes(d.status))
+      .map(d => (!factureDuBon(data, d) ? d : resteDuBon(data, d))).filter(Boolean));
   }
   // Une facture pour plusieurs bons de livraison d'un même client, dans une même devise : leurs lignes à la
   // suite, aux prix qu'ils portent (ceux de la commande), et les bons qu'elle regroupe, imprimés sur elle.
@@ -7193,7 +7266,7 @@
     reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
-    BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, bonsAFacturer, factureDeBons,
+    BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

@@ -33494,6 +33494,19 @@ prouver 'v10 1.390.83 c : la nature ne coche pas la FODEC' modules/socle/ecrans/
   "          if (caseFodec && caseFodec.checked !== fabrique) { caseFodec.checked = fabrique; caseFodec.dispatchEvent(new Event('change', { bubbles: true })); }" "" \
   "$V10F3"
 
+V10G1="4 poutrelles facturées sur 10 : le bon reste à facturer pour 6, la tuile et « À faire » le comptent"
+V10G2="une ligne qui regroupe deux bons se répartit dans leur ordre"
+V10G3="l'écran facture le reste, et le dit (« Facturer le reste », « facturé en partie »)"
+prouver 'v10 1.390.84 a : un bon facturé en partie sort de la liste' modules/socle/moteur/core-2.js \
+  "      .map(d => (!factureDuBon(data, d) ? d : resteDuBon(data, d))).filter(Boolean));" "      .filter(d => !factureDuBon(data, d)));" \
+  "$V10G1"
+prouver 'v10 1.390.84 b : une ligne de deux bons compte deux fois' modules/socle/moteur/core-2.js \
+  "            reste = round3(reste - pris);" "" \
+  "$V10G2"
+prouver 'v10 1.390.84 c : le bon refacture tout' modules/socle/ecrans/entreprise/app-1.js \
+  "      : src.type === 'livraison' && t === 'facture' && C.resteDuBon(data, src)" "      : false" \
+  "$V10G3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

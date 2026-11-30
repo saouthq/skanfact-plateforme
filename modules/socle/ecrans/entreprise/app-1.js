@@ -542,6 +542,9 @@
     // sienne (brique 86) : la commande se livre en plusieurs fois.
     const out = src.type === 'commande' && t === 'livraison'
       ? C.livraisonDeCommande(data, src, company(), C.today(), clientById(src.clientId))
+      // (1.390.84, CALCV-4) Un bon déjà facturé en partie se facture pour ce qui reste, pas une seconde fois en entier.
+      : src.type === 'livraison' && t === 'facture' && C.resteDuBon(data, src)
+        ? C.convertDoc(C.resteDuBon(data, src), t, company(), C.today(), clientById(src.clientId))
       : C.convertDoc(src, t, company(), C.today(), clientById(src.clientId));
     if (!out) return toast(`Rien ne reste à livrer sur ${src.number || 'ce bon de commande'} : tout est livré, ou dans un bon en préparation.`);
     data.documents.push(out); save(true);
@@ -2204,7 +2207,8 @@
   // (1.390.44, issue 8 DIR-21) Une pastille commence par une majuscule, partout : « brouillon », « validée », « envoyée » en
   // minuscules à côté de « Payée » et « Émise » faisaient croire à deux sortes d'états. La VALEUR rangée ne change pas.
   const statutEnTete = s => String(s || '').replace(/^./, x => x.toUpperCase());
-  function badge(status, type) { return `<span class="badge ${h(status)}">${h(statutEnTete(C.statusLabel(status, type)))}</span>`; }
+  // (1.390.84) « facturé en partie » prend la couleur d'un état partiel (une espace ferait trois classes).
+  function badge(status, type) { return `<span class="badge ${h(/ en partie$/.test(status || '') ? 'partielle' : status)}">${h(statutEnTete(C.statusLabel(status, type)))}</span>`; }
   // Statut d'un achat : « à payer » contient une espace, qui ferait deux classes CSS au lieu d'une.
   const BUY_BADGE = { 'à payer': 'b-due', partiel: 'b-part', retard: 'b-late', 'payée': 'b-paid', 'remboursé': 'b-paid' };
   function buyBadge(status) { return `<span class="badge ${BUY_BADGE[status] || ''}">${h(status)}</span>`; }
@@ -2216,7 +2220,8 @@
     const st = effStatus(doc);
     if (!doc || doc.type !== 'livraison' || !C.BON_LIVRE.includes(st)) return st;
     const f = C.factureDuBon(data, doc);
-    return f && f.number && !['brouillon', 'annulée'].includes(effStatus(f)) ? 'facturé' : st;
+    // (1.390.84, CALCV-4) Facturé pour une partie seulement : il le dit, et il reste à facturer.
+    return f && f.number && !['brouillon', 'annulée'].includes(effStatus(f)) ? (C.resteDuBon(data, doc) ? 'facturé en partie' : 'facturé') : st;
   }
   function statusBadge(doc) { return badge(etatAffichePiece(doc), doc && doc.type); }
   // (1.358.0) « poche » n'est pas un mode de la liste : c'est un achat payé avec l'argent personnel du gérant (`C.POCHE`).
@@ -5132,6 +5137,12 @@
             a.push({ icon: ICONE_CONVERSION[t], label: 'Livrer le reste', hint: C.resteALivrerDit(suivi), run: () => transformerPiece(d, t) });
             return;
           }
+          // (1.390.84, CALCV-4) Un bon facturé en partie : le geste est « Facturer le reste ».
+          const resteBon = d.type === 'livraison' && t === 'facture' ? C.resteDuBon(data, d) : null;
+          if (resteBon) {
+            a.push({ icon: ICONE_CONVERSION[t], label: 'Facturer le reste', hint: C.resteAFacturerDit(resteBon), run: () => transformerPiece(d, t) });
+            return;
+          }
           const deja = suivi ? (suivi.brouillons[0] || suivi.bons[suivi.bons.length - 1])
             : d.type === 'livraison' && t === 'facture' ? C.factureDuBon(data, d)
             : C.chaineDePieces(data, d).find(x => x.type === t && !/^annul/.test(x.status || ''));
@@ -5142,7 +5153,7 @@
       }
       // Un bon de livraison qui attend sa facture, quand son client en a d'autres (brique 86) : une seule
       // facture pour tous.
-      if (d.type === 'livraison' && C.BON_LIVRE.includes(d.status) && !C.factureDuBon(data, d)
+      if (d.type === 'livraison' && C.BON_LIVRE.includes(d.status) && C.bonsAFacturer(data).some(b => b.id === d.id)
         && C.bonsAFacturer(data).filter(b => b.clientId === d.clientId).length > 1)
         a.push({ icon: 'facture', label: 'Facturer avec d\'autres bons…', hint: 'Une seule facture pour plusieurs bons de ce client', run: () => facturerDesBons(d.clientId) });
       return a;
@@ -6390,7 +6401,7 @@
     const title = titreHistoire ? titreHistoire : (isInv || isAv) && doc.number && !isNew ? doc.number : isNew || ((isInv || isAv) && !doc.number) ? (isQ ? 'Nouveau devis' : isInv ? (C.estLiberal(company()) ? 'Nouvelle note d\'honoraires' : 'Nouvelle facture') : isAv ? 'Nouvel avoir' : NEW_TITLES[doc.type]) : docLabel(doc);
     // (1.357.3) La case Statut d'un bon facturé dit « Signé · facturé » : la pastille dit « Facturé », la case disait
     // « Signé » à côté. La VALEUR ne change pas (on ne choisit pas « facturé » : la facture le dit).
-    const optionStatutPiece = st => `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) === 'facturé' ? ' · facturé' : ''}`;
+    const optionStatutPiece = st => `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
     const statusCell = isQ || isExtra
       ? `<label class="field">${lbl('Statut', isQ ? 'ed.statusQuote' : 'ed.statusExtra')}<select name="status">${C.STATUSES[doc.type].map(st => `<option value="${h(st)}" ${st === doc.status ? 'selected' : ''}>${h(optionStatutPiece(st))}</option>`).join('')}</select></label>`
       : `<div class="field">${lbl('Statut', isInv ? 'ed.statusInvoice' : '')}<div class="status-cell">${isNew || doc.status === 'brouillon' ? `${badge('brouillon')}<span class="small muted">numéro attribué à l'émission</span> ${info('ed.draftNumber')}` : (isInv ? statusBadge(stored) : badge(doc.status, doc.type))}</div></div>`;
@@ -6477,7 +6488,7 @@
       : doc.type === 'livraison' && doc.status === 'brouillon' ? 'pdf'
       // Brique 86 : un bon de livraison se facture tant qu'aucune facture ne le couvre (les bons d'une
       // commande livrée en plusieurs fois se facturent chacun) ; une commande livrée en partie se livre encore.
-      : !/^annul/.test(doc.status || '') && doc.type === 'livraison' ? (C.factureDuBon(data, stored || doc) ? '' : 'transform')
+      : !/^annul/.test(doc.status || '') && doc.type === 'livraison' ? (C.factureDuBon(data, stored || doc) && !C.resteDuBon(data, stored || doc) ? '' : 'transform')
       : resteALivrer ? 'transform'
       : !/^annul/.test(doc.status || '') && convertibles.length && !C.chaineDePieces(data, doc).some(x => convertibles.includes(x.type) && !/^annul/.test(x.status || '')) ? 'transform' : '';
     // 10.14.0 — « Transformer ▾ » a son bouton quand c'est l'étape suivante ; sinon ses entrées vont
@@ -6493,7 +6504,9 @@
     // envoyé attend sa réponse, et c'est « Facturer ce devis » qui a la place. Facture et avoir
     // gardent le leur : l'envoi y est le geste de la pièce, émise ou pas.
     const emailDansPlus = (isQ || isExtra) && !envoiSuivant && avecPlus;
-    const convBoutons = convertibles.map(t => `<button data-conv="${t}">${h(t === 'livraison' && resteALivrer ? 'Livrer le reste' : (C.CONVERSION_LABELS[t] || C.TITLES[t]))}</button>`).join('');
+    // (1.390.84, CALCV-4) Un bon facturé en partie se facture pour ce qui reste.
+    const resteBon = doc.type === 'livraison' && stored ? C.resteDuBon(data, stored) : null;
+    const convBoutons = convertibles.map(t => `<button data-conv="${t}">${h(t === 'livraison' && resteALivrer ? 'Livrer le reste' : t === 'facture' && resteBon ? 'Facturer le reste' : (C.CONVERSION_LABELS[t] || C.TITLES[t]))}</button>`).join('');
     const transformMenu = convertibles.length && !convDansPlus ? `<div class="more"><button class="btn${suiteExtra === 'transform' ? ' btn-primary' : ''}" id="conv-btn">Transformer ▾</button><div class="more-list" id="conv-list" hidden>
         ${convBoutons}
       </div></div>` : '';
@@ -6902,7 +6915,7 @@
       const sauver = figee ? '' : neuve
         ? `<button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="save">${lfIc('coche', 17, 2.4)}Enregistrer ${h(leAutre)}</button>`
         : '<button class="btn" id="save" hidden>Enregistrer les modifications</button>';
-      const libConv = x => x === 'livraison' && resteALivrer ? 'Livrer le reste' : (C.CONVERSION_LABELS[x] || C.TITLES[x]);
+      const libConv = x => x === 'livraison' && resteALivrer ? 'Livrer le reste' : x === 'facture' && resteBon ? 'Facturer le reste' : (C.CONVERSION_LABELS[x] || C.TITLES[x]);
       if (neuve && !figee) return `<div class="panel ed-geste" id="ed-geste">${net}${sauver}
         <p class="ed-phrase">${fem ? 'Elle' : 'Il'} prend son numéro (${h(peekNumber(doc.type, doc.date))}) en s'enregistrant ; ${fem ? 'elle' : 'il'} reste modifiable ensuite. Aucune valeur comptable : seule la facture compte.</p></div>`;
       if (envoiSuivant) return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" id="email">${lfIc('envoi', 17)}Envoyer ${h(leAutre)}</button>
@@ -6928,7 +6941,8 @@
           <p class="ed-phrase">Ce client a aussi ${h(noms)} à facturer : une seule facture pour tous, en brouillon ; tu décoches ceux qui attendent.</p>${sauver}
           <div class="ed-deux"><button class="btn" data-conv="facture">Facturer ce bon seul</button>${signer}</div></div>`;
         }
-        const phraseT = premier === 'facture' ? `La facture arrive en brouillon, avec les lignes ${fem ? 'de la proforma' : 'du ' + nomAutre} ; tu l'émets quand tu veux.`
+        const phraseT = premier === 'facture' && resteBon ? `Une facture couvre déjà une partie du bon. ${h(C.resteAFacturerDit(resteBon))} : la nouvelle facture arrive en brouillon avec ce reste.`
+          : premier === 'facture' ? `La facture arrive en brouillon, avec les lignes ${fem ? 'de la proforma' : 'du ' + nomAutre} ; tu l'émets quand tu veux.`
           : premier === 'livraison' ? (resteALivrer ? `${pl(suiviCde.bons.length, 'bon')} déjà fait${sPl(suiviCde.bons.length)} : le nouveau bon reprend ce qui reste à livrer.` : 'Le bon de livraison arrive en brouillon, avec les mêmes lignes.')
           : `${h(C.TITLES[premier] || '')} : en brouillon, avec les mêmes lignes.`;
         return `<div class="panel ed-geste" id="ed-geste">${net}<button class="btn btn-primary btn-grand" data-conv="${h(premier)}">${lfIc(premier === 'facture' ? 'carte' : 'depot', 17)}${h(libConv(premier))}</button>
