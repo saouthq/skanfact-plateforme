@@ -20,7 +20,8 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE } from '../modules-pilotes.ts';
 import { etatAbonnement, lireDelai, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
 import { calculerGeste, GESTES_ABONNEMENT, MOYENS_RECUS, type GesteAbonnement, type LigneAbonnement, type PaiementRecu } from '../abonnement/gestes.ts';
-import { lireFacturesAbonnement, lireLignesEnPlus, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
+import { lireFacturesAbonnement, lireLignesEnPlus, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
+import type { Json } from '../v10/lecture.ts';
 import { lireRemise } from '../abonnement/remise.ts';
 import { lireApercuGroupe, lireGroupeDe } from './groupes.ts';
 import { motif, rendre, t, type Valeurs } from '../../textes/index.ts';
@@ -903,7 +904,14 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     if (corps.apercu && geste === 'payer' && corps.offre && corps.periodicite && typeof details.debut === 'string') {
       const prix = lirePrix(await lireJson(tx, 'select plateforme.prix_du_jour($1::date) v', [details.debut])).get(`${corps.offre}/${corps.periodicite}`) ?? null;
       const nos = await lireJson<{ editeur: unknown }>(tx, 'select plateforme.console_editeur() v');
-      Object.assign(details, { prixHt: prix === null ? null : versTexte(prix, 3), sansEditeur: !nos?.editeur });
+      // (1.390.109, revue du 30/11, CONS2-1) Le montant reçu est TTC : il se compare au prix TTC de la période (TVA et timbre
+      // compris, par le calcul de la facture — `netDUneOffre`), pas au hors-taxes. Sans entreprise SkanFact désignée, pas
+      // de fiche pour calculer la TVA : seul le HT se dit, comme avant.
+      const societe = (await tx.query('select plateforme.fiche_editeur_pour_prix() f')).rows[0]?.f as Json | null;
+      const offre = corps.offre, per = corps.periodicite;
+      const prixTtc = prix !== null && societe && (offre === 'essentiel' || offre === 'complet') && (per === 'annuel' || per === 'mensuel')
+        ? netDUneOffre(societe, offre, per, prix, details.debut).net : null;
+      Object.assign(details, { prixHt: prix === null ? null : versTexte(prix, 3), prixTtc, sansEditeur: !nos?.editeur });
     }
     if (corps.apercu) return { corps: { apercu: true, avant: etatAbonnement(faits, jour), apres: etatApres, details, modules: apres.modules, modulesARetirer: apres.modules_a_retirer ?? [] } };
     // Le motif reste dans l'histoire de l'abonnement (C1) : l'aperçu s'en passe, le geste jamais.

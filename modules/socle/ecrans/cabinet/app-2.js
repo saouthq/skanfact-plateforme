@@ -9106,6 +9106,9 @@
     document.body.appendChild(root);
     const close = () => { root.remove(); document.removeEventListener('keydown', onKey, true); fermerPalette = null; };
     let sel = 0, items = [];
+    // (1.390.109, revue du 30/11, ENT2-1) Les entreprises de la personne et ses autres cabinets, comme le menu « Le cabinet » :
+    // « Ctrl K » et le nom de sa société répondaient « Rien ne correspond ». Lus au serveur à l'ouverture.
+    let ailleurs = [];
 
     // Chaque entrée dit ce qu'elle EST (U-07) : un réglage étiqueté « action » faisait croire que
     // taper « tva » lançait quelque chose.
@@ -9187,7 +9190,8 @@
           vers(`#/pieces/${encodeURIComponent(pc.entreprise)}`);
         }
       })) : [];
-      items = ecrans.concat(rows, pieces, acts, qa ? aidesPour(brut) : []);
+      const autresEspaces = qa ? ailleurs.filter(x => K.sansAccents(`${x.main} ${x.text}`.toLowerCase()).includes(qa.toLowerCase())) : [];
+      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa ? aidesPour(brut) : []);
       if (sel >= items.length) sel = Math.max(0, items.length - 1);
       $('#pal-res', root).innerHTML = items.length
         ? items.map((x, i) => `<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}">
@@ -9217,6 +9221,15 @@
     $('#pal-q', root).oninput = () => { sel = 0; draw(); };
     draw();
     $('#pal-q', root).focus();
+    if (typeof api.entrees === 'function') void api.entrees().then(x => {
+      if (!root.isConnected || !x) return;
+      const ici = new URLSearchParams(location.search).get('c');
+      ailleurs = [
+        ...(x.entreprises || []).map(e => ({ kind: 'entreprise', main: e.name, sub: 's\'ouvre dans SkanFact', text: 'entreprise societe ouvrir', go: () => location.assign(`/v10/?e=${encodeURIComponent(e.id)}`) })),
+        ...(x.cabinets || []).filter(c => c.id !== ici).map(c => ({ kind: 'cabinet', main: c.name, sub: 'un autre cabinet', text: 'cabinet ouvrir', go: () => location.assign(`/v10/cabinet/?c=${encodeURIComponent(c.id)}`) })),
+      ];
+      if ($('#pal-q', root).value.trim()) draw();
+    }).catch(() => {});
   }
 
   // ---------- aide (refondue en 7.28.0) ----------

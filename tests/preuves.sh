@@ -31047,8 +31047,8 @@ prouver $'cabportefeuille26-tout-lu-sans-nouvelle' web/public/plateforme/barre.j
   $'<b>Nouvelles</b>${true ? `<button type="button" data-tout-lu' \
   $'au bureau : les deux groupes, un lien par page, le volet à côté, l\'épingle, ranger, « Créer », la cloche, le pied'
 prouver $'cab5-palette-sans-pieces' modules/socle/ecrans/cabinet/app-2.js \
-  $'      items = ecrans.concat(rows, pieces, acts, qa ? aidesPour(brut) : []);' \
-  $'      items = ecrans.concat(rows, acts, qa ? aidesPour(brut) : []);' \
+  $'      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa ? aidesPour(brut) : []);' \
+  $'      items = ecrans.concat(rows, autresEspaces, acts, qa ? aidesPour(brut) : []);' \
   $'(issue 6, CAB-5) Ctrl K trouve une pièce reçue : elle s\'ouvre elle-même, dans son dossier ; une écriture se cherche dans le dossier'
 prouver $'cab5-ouvre-la-premiere-piece' modules/socle/ecrans/cabinet/app-2.js \
   $'          Object.assign(pieceState, { onglet: \'aclasser\', sel: pc.id, q: \'\', filtre: \'tout\' });' \
@@ -31918,7 +31918,7 @@ prouver "la fiche reclame la TVA au non-assujetti" modules/socle/ecrans/cabinet/
   "      !sansTva && !tard.includes(mp) && etats" "      !tard.includes(mp) && etats" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 prouver "la campagne compte le non-assujetti" modules/socle/ecrans/cabinet/app-1.js \
-  "L.filter(x => !x.sansTva && x.mois.has(moisC)" "L.filter(x => x.mois.has(moisC)" \
+  "const mens = L.filter(x => !x.sansTva && x.mois.has(moisC)" "const mens = L.filter(x => x.mois.has(moisC)" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 
 prouver "le menu de l'entreprise ignore le cabinet" web/public/plateforme/pont.js \
@@ -33898,6 +33898,36 @@ prouver 'v10 1.390.108 h : le premier mois de paie borne aussi l établissement'
 prouver 'v10 1.390.108 i : le barème réglé au Cabinet refusé par le serveur' serveur/v10/paie.ts \
   '  const sources = [await lu('"'"'_racine'"'"', '"'"'payrollSettings'"'"'), ...fiches.map((f) => f.paie).filter(estObjet)];' '  const sources = [await lu('"'"'_racine'"'"', '"'"'payrollSettings'"'"')];' \
   "$V10AG6"
+
+# (1.390.109) Les derniers bloquants des contre-vérifications
+V10AH1='une pièce en devise au taux 1 n'"'"'a pas de taux'
+V10AH2='une date d'"'"'une autre année se dit avant'
+V10AH3='un rôle en lecture ne règle pas un achat'
+V10AH4='une lecture de douchette ne finit jamais'
+V10AH5='Ctrl K passe d'"'"'une entreprise à son cabinet'
+V10AH6='un dossier sans TVA à déclarer le dit'
+V10AH7='le montant reçu se compare au prix TTC'
+prouver 'v10 1.390.109 a : une pièce en devise au taux 1 compte comme sans taux' modules/socle/moteur/core-1.js \
+  'return !(r > 0) || r === 1;' 'return !(r > 0);' \
+  "$V10AH1"
+prouver 'v10 1.390.109 b : une date d autre année passe sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  'else if (doc.date.slice(0, 4) !== C.today().slice(0, 4) && !doc.number) {' 'else if (false) {' \
+  "$V10AH2"
+prouver 'v10 1.390.109 c : un rôle en lecture règle un achat' modules/socle/ecrans/entreprise/app-1.js \
+  'if (enLecture('"'"'purchases'"'"')) { toast(refusLecture('"'"'purchases'"'"'), true); return; }' '' \
+  "$V10AH3"
+prouver 'v10 1.390.109 d : un code de douchette inconnu devient une ligne libre' modules/socle/ecrans/entreprise/app-1.js \
+  'if (!parCode && /^\d{8,14}$/' 'if (false && /^\d{8,14}$/' \
+  "$V10AH4"
+prouver 'v10 1.390.109 e : Ctrl K du Cabinet ignore les entreprises' modules/socle/ecrans/cabinet/app-2.js \
+  'items = ecrans.concat(rows, pieces, autresEspaces, acts,' 'items = ecrans.concat(rows, pieces, acts,' \
+  "$V10AH5"
+prouver 'v10 1.390.109 f : un dossier sans TVA compte dans la campagne du mois' modules/socle/ecrans/cabinet/app-1.js \
+  'const sur = moisC ? L.filter(x => !x.sansTva && ' 'const sur = moisC ? L.filter(x => ' \
+  "$V10AH6"
+prouver 'v10 1.390.109 g : le montant reçu se compare au hors-taxes' serveur/console/routes.ts \
+  '? netDUneOffre(societe, offre, per, prix, details.debut).net : null' '? null : null' \
+  "$V10AH7"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

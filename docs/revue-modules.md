@@ -9632,3 +9632,20 @@ suites, qui a trouvé quatre défauts des versions 1.390.91 à 1.390.106.
 - **La frise des mois de la Saisie** retrouve sa forme à 1 440 (la charte) : le passage à la ligne de la 1.390.106
   décalait les cases de 58 px. L'état coupé se lit entier au survol de sa case.
 - Les tests qui décrivaient les anciens textes ou les anciens arrondis ont été retournés vers la règle.
+
+## 1.390.109 — Les derniers bloquants des contre-vérifications (#3 à #29)
+
+Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés » ou « à moitié » :
+
+- **Une devise au taux 1 n'a pas de taux** (NEW-1). Un achat neuf naît au taux de la société ; passé à l'euro, le 1
+  restait et 1 000 € comptaient 1 000 DT. Le taux se vide au passage à une devise étrangère, revient à 1 au retour, et
+  `missingRate` tient un taux de 1 pour une devise étrangère comme un taux manquant.
+- **Une date d'une autre année se dit avant l'émission** (ROB-7) : le numéro qu'elle prendra, la série qu'elle ouvre,
+  l'exercice où elle sera déclarée.
+- **Un rôle en lecture ne règle pas un achat et ne crée pas d'affaire** (COLLAB-15) : le refus vient à l'ouverture de la
+  fenêtre, et « + Nouvelle affaire » ne s'affiche pas.
+- **Une lecture de douchette ne finit pas dans une quantité** (MET1-1) : un code inconnu reste dans la barre d'ajout, et
+  une rafale de chiffres terminée par Entrée dans une quantité repart dans la barre.
+- **Ctrl K passe de l'entreprise à son cabinet et inversement** (ENT2-1), comme le menu du haut.
+- **Un dossier sans TVA à déclarer le dit sur sa fiche** et ne compte pas dans la campagne du mois (CAB2-2).
+- **Le montant reçu se compare au prix TTC** (CONS2-1), calculé par la facture elle-même (`netDUneOffre`).

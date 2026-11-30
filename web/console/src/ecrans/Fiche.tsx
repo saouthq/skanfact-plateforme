@@ -296,7 +296,10 @@ function FenetreGeste({ geste, fiche, role, fermer, fait }: { geste: Geste; fich
   // (1.388.58 ; issue 19, CONS2-1) Le montant reçu se lit à côté du prix de la période : moins que le prix hors taxes,
   // c'est presque toujours une faute de frappe (un zéro oublié) ; la fenêtre le dit avant le geste, sans le refuser
   // (une remise, un geste commercial restent possibles).
-  const recuM = millimesDe(recu), prixM = typeof details.prixHt === 'string' ? millimesDe(details.prixHt) : null;
+  // (1.390.109, CONS2-1) Le montant reçu est TTC : il se compare au prix TTC (TVA et timbre compris) quand le serveur sait le
+  // calculer — comparé au HT, 400 DT reçus pour 465 dus passaient sans un mot.
+  const ttc = typeof details.prixTtc === 'string' ? details.prixTtc : null;
+  const recuM = millimesDe(recu), prixM = ttc !== null ? millimesDe(ttc) : typeof details.prixHt === 'string' ? millimesDe(details.prixHt) : null;
   const sousLePrix = geste === 'payer' && recuM !== null && prixM !== null && recuM > 0n && recuM < prixM;
   return (
     <Dialogue titre={nom} sous={sous} pour={pourQui(fiche)} fermer={fermer} occupe={occupe}
@@ -325,8 +328,10 @@ function FenetreGeste({ geste, fiche, role, fermer, fait }: { geste: Geste; fich
               options={MOYENS_RECUS.map((m) => ({ valeur: m, texte: titre(`console.ecran.geste.recu.moyen.${m}`) }))} />
             <Champ libelle={titre('console.ecran.geste.recu.le')} type="date" max={fiche.aujourdhui} valeur={le} changer={setLe} {...fauteDe('le')} />
           </div>
-          {typeof details.prixHt === 'string' ? <p className="c-sous">{phrase('console.ecran.geste.recu.prix', { prix: montant(details.prixHt) })}</p> : null}
-          {sousLePrix && typeof details.prixHt === 'string' ? <Alerte ton="attention">{phrase('console.ecran.geste.recu.sous_le_prix', { recu: montant(`${(recuM ?? 0n) / 1000n}.${String((recuM ?? 0n) % 1000n).padStart(3, '0')}`), prix: montant(details.prixHt) })}</Alerte> : null}
+          {typeof details.prixHt === 'string' ? <p className="c-sous">{ttc !== null
+            ? phrase('console.ecran.geste.recu.prix_ttc', { prix: montant(details.prixHt), ttc: montant(ttc) })
+            : phrase('console.ecran.geste.recu.prix', { prix: montant(details.prixHt) })}</p> : null}
+          {sousLePrix && typeof details.prixHt === 'string' ? <Alerte ton="attention">{phrase(ttc !== null ? 'console.ecran.geste.recu.sous_le_prix_ttc' : 'console.ecran.geste.recu.sous_le_prix', { recu: montant(`${(recuM ?? 0n) / 1000n}.${String((recuM ?? 0n) % 1000n).padStart(3, '0')}`), prix: montant(ttc ?? details.prixHt) })}</Alerte> : null}
           {details.sansEditeur === true ? <Alerte ton="attention">{phrase('console.ecran.geste.recu.sans_editeur')}</Alerte> : null}
         </>
       ) : null}

@@ -1219,7 +1219,10 @@
   function missingRate(doc, company) {
     const cur = (doc || {}).currency || (company || {}).currency;
     if (!cur || cur === (company || {}).currency) return false;
-    return !(Number((doc || {}).exchangeRate) > 0);
+    // (1.390.109, NEW-1 de #13) Un taux de 1 pour une devise étrangère n'est pas un taux saisi : c'est celui de la devise de
+    // la société, resté là. Aucune monnaie ne vaut un dinar ; le dire vaut mieux que compter 1 EUR = 1 DT.
+    const r = Number((doc || {}).exchangeRate);
+    return !(r > 0) || r === 1;
   }
 
   function toBase(doc, amount, company) {

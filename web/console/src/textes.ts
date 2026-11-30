@@ -6542,6 +6542,8 @@ declarerTextes({
   'console.ecran.geste.recu.montant': 'montant reçu',
   'console.ecran.geste.recu.montant_aide': 'en dinars, toutes taxes comprises',
   'console.ecran.geste.recu.prix': 'prix de l\'offre pour cette période : {prix} HT (sans la remise ni les modules ; la TVA et le timbre s\'ajoutent)',
+  'console.ecran.geste.recu.prix_ttc': 'prix de l\'offre pour cette période : {prix} HT, soit {ttc} TVA et timbre compris (sans la remise ni les modules)',
+  'console.ecran.geste.recu.sous_le_prix_ttc': '{recu} reçus pour {prix} TTC attendus : vérifie le montant avant de noter le paiement (un zéro oublié ?)',
   'console.ecran.geste.recu.sous_le_prix': '{recu} reçus pour {prix} HT attendus : vérifie le montant avant de noter le paiement (un zéro oublié ?)',
   'console.ecran.geste.recu.sans_editeur': 'aucune entreprise SkanFact n\'est désignée : ce paiement prolonge l\'abonnement, mais il ne comptera dans aucun encaissé, même après la désignation. Désigne-la d\'abord dans les Réglages si ce paiement doit être compté',
   'console.ecran.geste.recu.moyen': 'moyen',

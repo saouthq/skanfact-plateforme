@@ -9160,6 +9160,12 @@
         const ecartJ = (Date.parse(doc.date + 'T00:00:00Z') - Date.parse(C.today() + 'T00:00:00Z')) / 86400000;
         if (ecartJ > 366) w.push(`La date de la pièce, le ${C.fmtDate(doc.date)}, est à plus d'un an dans l'avenir : une faute de frappe ? Elle serait déclarée dans l'exercice ${doc.date.slice(0, 4)}.`);
         else if (Number(doc.date.slice(0, 4)) < Number(C.today().slice(0, 4)) - 10) w.push(`La date de la pièce est en ${doc.date.slice(0, 4)}, il y a plus de dix ans : une faute de frappe ?`);
+        // (1.390.109, revue du 30/11, ROB-7) Une date d'une AUTRE année (le 15/01/2027 tapé pour le 15/01/2026) restait muette :
+        // elle ouvrait la série FAC-2027 et se déclarait dans l'exercice 2027. On le dit, avec le numéro qu'elle prendra.
+        else if (doc.date.slice(0, 4) !== C.today().slice(0, 4) && !doc.number) {
+          const an = doc.date.slice(0, 4), e = C.etatNumerotation(data, doc.type, an);
+          w.push(`La pièce est datée de ${an}, pas de ${C.today().slice(0, 4)} : elle prendra le numéro ${e.prochaine}${e.piecesIci ? '' : `, le premier de la série ${e.prefix}-${an}`}, et sera déclarée dans l'exercice ${an}. Une faute de frappe ?`);
+        } else if (ecartJ > 30) w.push(`La date de la pièce, le ${C.fmtDate(doc.date)}, est dans ${Math.round(ecartJ)} jours : une faute de frappe ? Elle serait déclarée au mois de cette date.`);
       }
       // L'encours autorisé du client (brique 91 ; 14 § 3.2) : dit AVANT d'émettre, avec ses chiffres ; la personne décide.
       const enc = isInv || doc.type === 'livraison' ? C.depassementEncours(data, doc, co) : null;
@@ -10243,6 +10249,28 @@
         }
         if (ajout) ajout.focus();
       }
+      // (1.390.109, MET1-1) Une rafale de chiffres tapés en quelques millisecondes dans une QUANTITÉ, finie par Entrée, est une
+      // lecture de douchette qui a trouvé le curseur dans la ligne (après un article choisi par son nom) : la quantité revient
+      // à ce qu'elle était, et le code repart dans la barre d'ajout. Personne ne tape huit chiffres à moins de 60 ms d'écart.
+      if (linesBody && ajout && !linesBody.dataset.rafale) {
+        linesBody.dataset.rafale = '1';
+        linesBody.addEventListener('keydown', e => {
+          const q = e.target;
+          if (!q || !q.matches || !q.matches('input[data-k=qty]')) return;
+          const t = Date.now(), r = q._rafale;
+          if (/^\d$/.test(e.key)) {
+            if (r && t - r.dernier < 60) { r.code += e.key; r.dernier = t; } else q._rafale = { code: e.key, dernier: t, avant: q.value };
+            return;
+          }
+          if (e.key === 'Enter' && r && r.code.length >= 8 && t - r.dernier < 120) {
+            e.preventDefault(); e.stopPropagation();
+            q.value = r.avant; q._rafale = null;
+            q.dispatchEvent(new Event('input', { bubbles: true }));
+            ajout.value = r.code; ajout.focus();
+            ajout.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+          } else if (e.key !== 'Shift') q._rafale = null;
+        }, true);
+      }
       function ajouterArticle(it) {
         if (!it) return;
         const prix = C.prixArticlePour(data, it, doc.clientId, doc.date, 1);
@@ -10312,6 +10340,13 @@
             if (!brut) { ajouterLibre(''); return; }
             // La douchette : un code-barres exact ajoute son article tout de suite (Entrée, comme elle le tape).
             const parCode = data.catalog.find(c => c.code && String(c.code).replace(/\s+/g, '').toUpperCase() === brut.replace(/\s+/g, '').toUpperCase());
+            // (1.390.109, revue du 30/11, MET1-1) Un code INCONNU (8 à 14 chiffres, ce que lit une douchette) n'ajoute pas une ligne
+            // libre au nom d'un code, et le curseur reste dans la barre : la lecture suivante ne s'écrit pas dans une quantité.
+            if (!parCode && /^\d{8,14}$/.test(brut.replace(/\s+/g, ''))) {
+              ajout.select();
+              toast(`Aucun article ne porte le code ${brut} : choisis « Créer… » (flèche du bas) pour l'ajouter au catalogue, ou tape son nom.`, true);
+              return;
+            }
             const c = parCode || montres[selA];
             // (1.357.1) Entrée sur « Créer … » (choisi à la flèche) crée l'article, comme le clic : elle ajoutait une ligne libre.
             if (!parCode && creerA && selA === montres.length) { creerDepuisBarre(brut); return; }
@@ -11505,7 +11540,7 @@
 
   // Les parties qu'une personne lit sans pouvoir les écrire (plateforme, brique 102) : le geste est refusé AVANT,
   // en le disant ; jamais un « Enregistré » que le serveur n'aura pas reçu.
-  const NOMS_EN_LECTURE = { documents: 'les pièces de vente', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs',
+  const NOMS_EN_LECTURE = { documents: 'les pièces de vente', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
   // (1.390.40, issue 7 COLLAB-29) « lire le catalogue, pas les modifier » : le pronom suit ce qu'on nomme.
@@ -16171,6 +16206,18 @@
     };
     root.onclick = e => { if (e.target === root) closePalette(); };
     draw(); input.focus();
+    // (1.390.109, revue du 30/11, ENT2-1) Les autres entreprises de la personne et son cabinet, comme le menu du haut : « Ctrl K
+    // cabinet » répondait « Rien ne correspond ». La liste arrive du serveur : elle s'ajoute dès qu'elle est là.
+    if (bridge.listDossiers) bridge.listDossiers().then(r => {
+      if (root.hidden || !r) return;
+      (r.dossiers || []).filter(d => d.id !== r.current).forEach(d => all.push({ kind: 'Entreprise', main: d.name, sub: 'Ouvrir cette entreprise',
+        text: `${d.name} entreprise societe ouvrir changer`.toLowerCase(),
+        run: async () => { if (!await leaveOk()) return; try { await bridge.switchDossier(d.id); } catch (e) { toast(plainError(e), true); } } }));
+      (r.cabinets || []).forEach(c => all.push({ kind: 'Cabinet', main: c.name, sub: 'Ouvrir dans SkanFact Cabinet',
+        text: `${c.name} cabinet comptable ouvrir`.toLowerCase(),
+        run: async () => { if (!await leaveOk()) return; location.assign(`/v10/cabinet/?c=${encodeURIComponent(c.id)}`); } }));
+      if (input.value.trim()) draw();
+    }).catch(() => {});
     // (1.273.0, L9) La recherche cherche aussi dans les visites et dans le corps des articles : ouvrir la palette les
     // charge, et ses résultats se refont dès qu'ils sont là (sans réseau, elle cherche dans le reste).
     if (!visitesChargees() || !textesPrets()) {
@@ -18281,6 +18328,9 @@
   const natureAchat = k => (C.PURCHASE_KINDS.find(x => x[0] === k) || C.PURCHASE_KINDS[0])[1];
   function supplierPaymentForm(p, done, pay, recu) {
     if (!p) return;
+    // (1.390.109, revue du 30/11, COLLAB-15) Un rôle qui ne fait que lire les achats ne règle pas : la fenêtre s'ouvrait et
+    // enregistrait. Le refus vient à l'ouverture, avant la saisie, et le serveur refuse de toute façon.
+    if (enLecture('purchases')) { toast(refusLecture('purchases'), true); return; }
     const cur = p.currency || company().currency;
     // `data` : sans lui, les avoirs et acomptes imputés ne comptent pas, et la fenêtre proposait de
     // régler 1 309 DT sur un achat qui n'en doit plus que 1 071 — un trop-payé prérempli (10.14.0).
@@ -19740,6 +19790,12 @@
       // change » tout court se remplit à l'envers une fois sur deux.
       if (e && e.target && e.target.name === 'currency') {
         cur = p.currency || company().currency;
+        // (1.390.109, revue du 30/11, NEW-1 de #13) Un achat neuf naît au taux 1 (la devise de la société) : passé à l'euro,
+        // ce 1 restait, la coche verte s'allumait, et 1 000 € comptaient 1 000 DT partout. Le taux se vide au passage à une
+        // devise étrangère (il se tape), et revient à 1 au retour à la devise de la société — comme la facture de vente.
+        const txAvant = $('[name=exchangeRate]', head);
+        if (cur !== company().currency && Number(p.exchangeRate) === 1) { p.exchangeRate = ''; if (txAvant) txAvant.value = ''; }
+        else if (cur === company().currency) { p.exchangeRate = 1; if (txAvant) txAvant.value = '1'; }
         poserDevise(head, cur);
         const rf = $('#b-rate-field', head);
         // (1.358.1) Son nom aussi : il restait « combien de DT pour 1 DT » après le choix de l'euro.
@@ -21332,6 +21388,9 @@
     .map(p => { const cl = p.clientId ? clientName(p.clientId) : ''; return { v: p.id, label: p.name, sub: [cl, p.status].filter(Boolean).join(' · '), text: `${p.name} ${cl}`.trim() }; }));
 
   function projectForm(proj, done, preset, focus) {
+    // (1.390.109, COLLAB-15) Une affaire est une écriture de la partie des ventes : un rôle qui la lit seulement ne la crée
+    // ni ne la modifie.
+    if (enLecture('projects')) { toast(refusLecture('projects', proj ? 'modifié' : 'créé'), true); return; }
     // (plateforme) 1.134.0 — le refus arrive à l'ouverture, avant la saisie.
     if (!proj && licenceBlock('Créer une affaire', 'pilotage')) return;
     const p = proj || Object.assign({ id: C.uid(), name: '', clientId: '', status: 'en cours', startDate: C.today(), endDate: '', notes: '' }, preset || {});
@@ -21712,6 +21771,7 @@
     });
     $('#mg-year').onchange = e => { s.year = e.target.value; draw(); };
     $('#new-proj').onclick = () => projectForm(null, () => render());
+    if (enLecture('projects')) $('#new-proj').hidden = true;
     if ($('#mg-etat')) $('#mg-etat').onclick = () => etatChantiersFenetre();
     draw();
   };
