@@ -4160,7 +4160,11 @@
     // (#26, PONT-8) Un client sur SkanFact archivé garde son mandat : il compte encore sur le cabinet pour ses déclarations. La
     // fenêtre le dit avant le geste, au lieu de laisser croire que plus rien n'est dû.
     const relies = l.filter(d => !d.manual && !d.demo);
-    const mandat = !archiver || !relies.length ? '' : `<div class="warn-box"><b>Archiver ne met pas fin au mandat.</b> ${relies.length === l.length ? (un ? `${esc(l[0].name)} compte` : 'Ces clients comptent') : `${pl(relies.length, 'client sur SkanFact', 'clients sur SkanFact')} compte${relies.length > 1 ? 'nt' : ''}`} toujours sur toi : ce que le mandat te confie (les déclarations, la saisie, la paie) reste dû, et l'écran du client continue de dire que tu t'en charges. Pour vous séparer, écris-lui d'abord : c'est le client qui arrête le mandat, dans sa Comptabilité › Cabinet.</div>`;
+    // (1.390.110, revue du 30/11, PONT-8) Ce que le mandat confie VRAIMENT (son périmètre, réuni sur les dossiers choisis) :
+    // la phrase citait « les déclarations, la saisie, la paie » quel que soit le mandat.
+    const NOMS_MISSION = { comptabilite: 'la comptabilité', declarations: 'les déclarations', saisie_achats: 'la saisie des achats', paie: 'la paie' };
+    const confie = [...new Set(relies.flatMap(d => (Array.isArray(d.perimetre) ? d.perimetre : ['comptabilite', 'declarations'])))].filter(p => NOMS_MISSION[p]).map(p => NOMS_MISSION[p]);
+    const mandat = !archiver || !relies.length ? '' : `<div class="warn-box"><b>Archiver ne met pas fin au mandat.</b> ${relies.length === l.length ? (un ? `${esc(l[0].name)} compte` : 'Ces clients comptent') : `${pl(relies.length, 'client sur SkanFact', 'clients sur SkanFact')} compte${relies.length > 1 ? 'nt' : ''}`} toujours sur toi : ce que le mandat te confie (${esc(confie.join(', ') || 'la comptabilité')}) reste dû, et l'écran du client continue de dire que tu t'en charges. Pour vous séparer, écris-lui d'abord : c'est le client qui arrête le mandat, dans sa Comptabilité › Cabinet.</div>`;
     const corps = `${noms}${mandat}<p>${archiver ? `${sujet} quitte${nt} les listes, le Tableau de bord, les Relances et les Échéances : rien ne ${un ? 'lui' : 'leur'} est plus réclamé. ${sujet} se li${un ? 't' : 'sent'} et s'exporte${nt} toujours, depuis la vue « Archivés ». ${info('d.archived')}` : `${sujet} revien${un ? 't' : 'nent'} dans les listes, le Tableau de bord, les Relances et les Échéances, avec ${un ? 'ses' : 'leurs'} mois et ${un ? 'ses' : 'leurs'} écritures.`}</p>${abo}`;
     const verbe = archiver ? 'Archiver' : 'Désarchiver';
     if (!await confirmDialog(`${verbe} ${nom} ?`, corps, un ? `${verbe} le dossier` : `${verbe} les ${l.length} dossiers`)) return;
@@ -4183,7 +4187,11 @@
     return `<div class="row-menu cd-cf" role="menu" aria-label="Confier à"><p class="cd-cf-h">Confier ${ds.length > 1 ? `les ${ds.length} dossiers` : esc(ds[0] ? ds[0].name : '')} à</p>${equipeRangee().map(c => {
       const deja = suiveurs.size === 1 && suiveurs.has(c.id);
       return `<button type="button" role="menuitemradio" aria-checked="${deja}" class="cd-cf-i" data-cd-a="${esc(c.id)}"${deja ? ' disabled' : ''}>${persCd(c, 28)}<span class="rm-t"><span class="rm-l">${esc(c.nom)}</span><span class="rm-h">${esc(nomRoleCd(c.role))} · suit ${pl(charge(c), 'dossier')}</span></span>${deja ? '<span class="cd-cf-a">les suit</span>' : ''}</button>`;
-    }).join('')}<p class="cd-cf-n">Qui valide ne change pas. La conversation de chaque client suit le dossier.</p></div>`;
+    }).join('')}<p class="cd-cf-n">Qui valide ne change pas. La conversation de chaque client suit le dossier.${(() => {
+      // (1.390.110, revue du 30/11, CAB2-7) Qui suit le dossier aujourd'hui, et ce qui arrive à sa pièce en cours : dit avant le geste.
+      const noms = [...new Set(ds.map(d => (equipeDe(d).suit || {}).nom).filter(Boolean))];
+      return noms.length ? ` ${esc(noms.join(', '))} le suit aujourd'hui : une pièce en cours de frappe ne s'enregistrera pas (son écran la lui montre), ses brouillards restent au livre.` : '';
+    })()}</p></div>`;
   }
   // Confier : la personne choisie prend le suivi de chaque dossier (son rôle du cabinet), celle qui le suivait le quitte ;
   // la direction qui valide reste. « Annuler » remet les droits d'avant.

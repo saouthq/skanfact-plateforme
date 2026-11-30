@@ -18630,6 +18630,12 @@
     lire();
     const minuteur = setInterval(() => { if (!location.hash.endsWith('/achat/envoyee')) { clearInterval(minuteur); return; } lire(); }, 20_000);
   }
+  // (1.390.110, revue du 30/11, PONT-2) Une pièce dont l'écriture était VALIDÉE et qu'on vient de modifier : la contre-passation
+  // se fait au serveur, après l'envoi. D'ici là, le serveur répond encore « validée » — la fiche le disait sous le nouveau
+  // montant. On retient la pièce telle qu'elle était au moment de « Modifier quand même » ; changée depuis, elle se dit
+  // « corrigée depuis la validation, à revalider » jusqu'à ce que le serveur le dise lui-même.
+  const signaturesValidees = new Map();
+  const signatureAchat = x => JSON.stringify([x.date, x.number, x.supplierId, x.lines, x.fees, x.currency, x.exchangeRate]);
   routes.achat = (parts) => {
     if (parts[0] === 'envoyee') { pageEnvoiCabinet(); return; }
     let p, isNew = false, repris = false, luParIA = null, payeeInit = 'especes', parAnnuler = false, repriseSale = false;
@@ -19935,7 +19941,12 @@
     let ecrAchatP = null;
     const ecritureDeLAchat = () => {
       if (!stored || !String(stored.number || '').trim() || !bridge.messagerie || !bridge.messagerie.ecritureAchat) return Promise.resolve(null);
-      if (!ecrAchatP) ecrAchatP = Promise.resolve(bridge.messagerie.ecritureAchat(stored.id, String(stored.number).trim())).catch(() => null);
+      if (!ecrAchatP) ecrAchatP = Promise.resolve(bridge.messagerie.ecritureAchat(stored.id, String(stored.number).trim())).catch(() => null)
+        .then(x => {
+          const sig = signaturesValidees.get(stored.id);
+          if (!x || x.statut !== 'validee' || sig === undefined) { if (x && x.statut !== 'validee') signaturesValidees.delete(stored.id); return x; }
+          return sig === signatureAchat(stored) ? x : { ...x, statut: 'brouillard', corrigee: { numero: x.numero } };
+        });
       return ecrAchatP;
     };
     const remplirCabinetFrise = () => {
@@ -21186,6 +21197,7 @@
           'Modifier quand même', cab ? 'Écrire d\'abord à mon comptable' : null, 'Annuler');
         if (r === 'b') { ecrireAuComptable(`Je dois corriger la pièce ${String(p.number || '').trim()} (${quoi}), déjà validée.`); return; }
         if (r !== 'a') return;
+        const st = purchaseById(p.id); if (st) signaturesValidees.set(p.id, signatureAchat(st));
       }
       remplacerPage('#/achat/' + p.id + '/modifier');
     };

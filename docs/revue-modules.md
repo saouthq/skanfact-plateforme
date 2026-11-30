@@ -9649,3 +9649,18 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **Ctrl K passe de l'entreprise à son cabinet et inversement** (ENT2-1), comme le menu du haut.
 - **Un dossier sans TVA à déclarer le dit sur sa fiche** et ne compte pas dans la campagne du mois (CAB2-2).
 - **Le montant reçu se compare au prix TTC** (CONS2-1), calculé par la facture elle-même (`netDUneOffre`).
+
+## 1.390.110 — Une sortie notée après le bulletin, et ce qui change sous les pieds de l'autre
+
+- **SOCIAL-1** : une sortie notée APRÈS le bulletin du mois le refait (prorata et indemnité de congés, avec leur CNSS et
+  leur impôt) ; payé, validé ou clôturé, il ne bouge plus, et la fenêtre ne promet plus de « l'ajouter » : elle dit que
+  l'indemnité part au solde, à régulariser. Au Cabinet, le volet du départ dit qu'un bulletin du mois existe déjà sans elle.
+  « Annuler » remet la fiche et les bulletins.
+- **CAB2-7** : « Confier à… » et « Retirer du cabinet » disent qui suit le dossier et ce qui arrive à une pièce en cours de
+  frappe ; l'Aide nomme le rôle « Supervision ».
+- **PONT-2** : une pièce d'achat validée puis modifiée ne se dit plus « Validée » en attendant que le serveur ait
+  contre-passé son écriture. Reste : « Valider les écritures d'un mois » ne ferme pas la période côté client (geste à part).
+- **PONT-3** : changer ce qu'on confie au cabinet le lui dit, par un message dans la conversation.
+- **PONT-8** : archiver un dossier sous mandat cite ce que CE mandat confie.
+- **ROB-3** : le bandeau « fait sur un autre poste » reste d'une page à l'autre jusqu'à « Mettre à jour », et compte les
+  fiches clients créées ailleurs.

@@ -321,7 +321,7 @@
       <p class="small">Le menu ⋯ de sa ligne, puis « Archiver le dossier… ». Il quitte les listes et on ne lui réclame plus rien, mais il reste lisible et s'exporte toujours ; un dossier archivé ne compte pas dans ton abonnement. Tes archivés : le menu ⋯ de la page, « Les dossiers archivés » ; « Désarchiver le dossier… » en ramène un.</p>
       <h3>Retirer un dossier créé par erreur</h3>
       <p class="small">Le menu ⋯ de sa ligne, « Modifier la fiche », puis « Retirer du portefeuille… » : tu tapes RETIRER pour confirmer. Un dossier que tu tiens ne se retire que s'il n'a aucune écriture ; s'il en a, archive-le. Un client sur SkanFact garde ses livres chez lui : pour que ton cabinet le reprenne, il devra te confier son dossier à nouveau.</p>
-      <p class="small">Ajouter, inviter, confier, archiver et retirer : des gestes de la direction du cabinet.</p>` },
+      <p class="small">Ajouter, inviter, confier, archiver et retirer : des gestes réservés au rôle « Supervision » du cabinet.</p>` },
     {
       id: 'saisir', t: 'Saisir au kilomètre',
       s: 'Le brouillard, la validation, et ce qui ne se modifie plus', couleur: 'th-declarer', geste: { label: 'Voir mes dossiers', hash: '#/' },

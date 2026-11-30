@@ -1723,6 +1723,12 @@
       $('#fe-sortie', root).onclick = () => { fermer(); sortieFenetre(employeeById(e.id), done, { motif: 'essai', jour: e.trialEnd < C.today() ? C.today() : e.trialEnd }); };
     });
   }
+  // (1.390.110, SOCIAL-1) Le bulletin du mois d'une date de sortie, s'il existe.
+  function bulletinDuDepart(e, iso) {
+    if (!e || !iso) return null;
+    const yy = Number(String(iso).slice(0, 4)), mm = Number(String(iso).slice(5, 7));
+    return (data.payslips || []).find(p => p.employeeId === e.id && Number(p.year) === yy && Number(p.month) === mm) || null;
+  }
   function sortieFenetre(e, done, opts) {
     if (!e) return;
     const o = opts || {};
@@ -1748,12 +1754,20 @@
         const v = formValues($('#so', root)), d = v.endDate; if (!d) { $('#so-bul', root).innerHTML = ''; return; }
         const ic = C.indemniteConges(data, e.id, d);
         const il = v.motif === 'licenciement' ? C.indemniteLicenciement({ ...data, employees: data.employees.map(x => (x.id === e.id ? { ...x, sortieMotif: 'licenciement', endDate: d } : x)) }, e.id, d) : null;
-        const mo = MONTHS_LONG[Number(d.slice(5, 7)) - 1];
-        $('#so-bul', root).innerHTML = `<div class="sect">Ce que son départ ajoute au bulletin ${/^[aeiouyéè]/i.test(mo) ? 'd\'' : 'de '}${h(mo)}</div>
+        const mo = MONTHS_LONG[Number(d.slice(5, 7)) - 1], deMo = `${/^[aeiouyéè]/i.test(mo) ? 'd\'' : 'de '}${h(mo)}`;
+        // (1.390.110, revue du 30/11, SOCIAL-1) Le bulletin du mois de sa sortie existe déjà : établi, il est REFAIT à
+        // l'enregistrement (l'indemnité y entre, avec sa CNSS et son impôt) ; payé, validé ou clôturé, il ne bouge plus, et
+        // la fenêtre ne promet plus de « l'ajouter » : l'indemnité part au solde, à régulariser — dit avant le geste.
+        const b = bulletinDuDepart(e, d), fige = b && (b.paidDate || b.valideLe || C.isClosedDate(data, C.payslipDate(b)));
+        const titreBul = !b ? `Ce que son départ ajoute au bulletin ${deMo}`
+          : fige ? `Son bulletin ${deMo} est déjà ${b.paidDate ? 'payé' : b.valideLe ? 'validé' : 'dans une période clôturée'} : l'indemnité ne s'y ajoute plus`
+          : `Ce que son départ ajoute à son bulletin ${deMo}, déjà établi : il est refait à l'enregistrement`;
+        $('#so-bul', root).innerHTML = `<div class="sect" id="so-bul-titre">${titreBul}</div>
           <table class="mini lu" id="so-bul-t"><tbody>
             <tr><td>Congés pas pris : ${pct(ic.jours)} jour${ic.jours > 1 ? 's' : ''}<small class="muted"> · ${C.money(ic.journalier, curS)} par jour (le calcul au jour ou au dixième : À VÉRIFIER)</small></td><td class="r">${C.money(ic.montant, curS)}</td></tr>
           </tbody></table>
           ${il ? `<div class="sect">Dans son solde de tout compte</div><table class="mini lu" id="so-sol-t"><tbody><tr><td>${h(il.label)}</td><td class="r">${il.jpa > 0 ? C.money(il.montant, curS) : '<span class="muted">non réglée</span>'}</td></tr></tbody></table>` : ''}
+          ${fige && ic.montant > 0 ? `<p class="small warn-text" id="so-bul-fige">Elle part dans son solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus : à régulariser avec ton comptable (À VÉRIFIER).</p>` : ''}
           <p class="small muted">Son salaire du mois, au prorata de ses jours, vient du bulletin lui-même, avec ses primes et ses retenues.${il ? ' L\'indemnité de licenciement ne passe pas par le bulletin : elle se paie avec le solde de tout compte.' : ''}</p>`;
       };
       const anc = () => { const d = formValues($('#so', root)).endDate; $('#so-anc', root).textContent = d && e.hireDate ? `Ancienneté au dernier jour : ${ancienneteDe(e, d)}.` : ''; bulletinDe(); };
@@ -1772,10 +1786,26 @@
         if (!v.motif) return refus('Le motif manque : choisis-le dans les cartes ci-dessus.', $('[name=motif]', root));
         const x = employeeById(e.id); if (!x) return fermer();
         const avant = { endDate: x.endDate, sortieMotif: x.sortieMotif, sortieNote: x.sortieNote, sortieNotifieeLe: x.sortieNotifieeLe };
+        // (1.390.110, SOCIAL-1) Les bulletins encore ouverts du mois de la sortie (et de l'ancienne date, si elle change de
+        // mois) sont refaits par le constructeur des bulletins : le prorata et l'indemnité de congés y entrent — ou en sortent.
+        const touches = [bulletinDuDepart(x, v.endDate), x.endDate ? bulletinDuDepart(x, x.endDate) : null]
+          .filter((p, i, t) => p && t.indexOf(p) === i && !p.paidDate && !p.valideLe && !C.isClosedDate(data, C.payslipDate(p)));
+        const avantBul = touches.map(p => deepCopy(p));
         x.endDate = v.endDate; x.sortieMotif = v.motif; x.sortieNote = String(v.note || '').trim();
         if (v.notifie) x.sortieNotifieeLe = v.notifie; else delete x.sortieNotifieeLe;
+        touches.forEach(p => {
+          const f = C.payslipInputFor(data, x, Number(p.year), Number(p.month));
+          p.gross = f.gross; p.workedDays = f.workedDays; p.prorata = f.prorata || null;
+          p.bonuses = (p.bonuses || []).filter(l => !(l && l.conges)).concat((f.bonuses || []).filter(l => l && l.conges));
+          recalculerBulletin(p, x);
+        });
         save(true); fermer(); if (done) done();
-        toastUndo(`Sortie ${deNomP(x.name)} notée au ${C.fmtDate(v.endDate)} : ${motifSortie(v.motif).toLowerCase()}`, () => { const y = employeeById(e.id); if (y) { Object.assign(y, avant); save(true); if (done) done(); } });
+        const refaits = touches.map(p => MONTHS_LONG[Number(p.month) - 1]);
+        toastUndo(`Sortie ${deNomP(x.name)} notée au ${C.fmtDate(v.endDate)} : ${motifSortie(v.motif).toLowerCase()}${refaits.length ? ` ; son bulletin ${refaits.length > 1 ? 'de ' : ''}${refaits.join(' et ')} est refait` : ''}`, () => {
+          const y = employeeById(e.id); if (y) { Object.assign(y, avant); }
+          avantBul.forEach(b0 => { const i = data.payslips.findIndex(p => p.id === b0.id); if (i >= 0) data.payslips[i] = b0; });
+          save(true); if (done) done();
+        });
       };
     });
   }

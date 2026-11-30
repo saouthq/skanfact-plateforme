@@ -422,10 +422,17 @@
   });
   // (audit #30, ROB-3) Ce qu'un autre poste a fait depuis l'ouverture (le point de contact le relit avec les questions) : la page
   // ne le montrait pas, et les listes et les totaux restaient faux jusqu'au rechargement. On le dit, avec le geste qui met à jour.
+  // (1.390.110, revue du 30/11, ROB-3) Le bandeau RESTE tant que la page n'est pas remise à jour : il se repose après chaque
+  // changement de page (il disparaissait au premier clic), et un client fait ailleurs se compte aussi (on le recréait).
+  let ailleursVu = null;
+  const poserAilleurs = () => { if (ailleursVu) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: ailleursVu })); };
+  window.addEventListener('hashchange', () => { if (ailleursVu) setTimeout(poserAilleurs, 60); });
   window.addEventListener('skanfact-ailleurs', e => {
     const d = e.detail || {}, v = $('#view');
+    if (d.n > 0) ailleursVu = d;
     if (!v || $('#maj-ailleurs') || !(d.n > 0)) return;
-    const quoi = d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
+    const morceaux = [d.documents > 0 ? `${pl(d.documents, 'pièce')} faite${sPl(d.documents)} ou changée${sPl(d.documents)}` : '', d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''].filter(Boolean);
+    const quoi = morceaux.length ? `${morceaux.join(' et ')} sur un autre poste` : `${d.n > 1 ? 'Des changements faits' : 'Un changement fait'} sur un autre poste`;
     v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => location.reload();
   });

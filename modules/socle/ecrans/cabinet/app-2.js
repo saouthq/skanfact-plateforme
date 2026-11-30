@@ -7449,7 +7449,14 @@
       // (1.390.28, issue 6 CAB-19) Le neutre : « qu'il a validées », « Il n'ouvrira plus » se lisaient pour Rim comme pour Karim.
       '<p>Son nom <strong>reste</strong> sur les écritures validées sous son nom : une piste d\'audit ne s\'efface pas, '
       + `et c'est elle que lit un contrôle.</p><p>${esc(c.nom)} n'ouvrira plus le cabinet ni les dossiers qui lui étaient confiés ; `
-      + 'son compte, lui, reste le sien.</p>', 'Retirer', true);
+      + 'son compte, lui, reste le sien.</p>'
+      // (1.390.110, revue du 30/11, CAB2-7) Ce qui est en cours chez cette personne, dit avant le geste : les dossiers qu'elle
+      // suit reviennent au cabinet, une pièce qu'elle tape ne s'enregistrera pas (son écran la lui montre), ses brouillards restent.
+      + (() => {
+        const suivis = (S.dossiers || []).filter(d => !d.archived && (equipeDe(d).suit || {}).id === c.id);
+        return `<p>${suivis.length ? `${esc(pl(suivis.length, 'dossier qu\'elle ou il suit', 'dossiers qu\'elle ou il suit'))} (${esc(suivis.slice(0, 3).map(d => d.name).join(', '))}${suivis.length > 3 ? '…' : ''}) ${suivis.length > 1 ? 'reviennent' : 'revient'} au cabinet. ` : ''}`
+          + 'Une pièce qu\'elle ou il tape en ce moment ne s\'enregistrera pas : son écran la lui montre, pour la transmettre. Ses écritures au brouillard restent dans le livre de chaque dossier.</p>';
+      })(), 'Retirer', true);
     if (!ok) return;
     try {
       S = await api.retirerCollaborateur(c.id);

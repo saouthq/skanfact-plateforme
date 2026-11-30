@@ -33929,6 +33929,32 @@ prouver 'v10 1.390.109 g : le montant reçu se compare au hors-taxes' serveur/co
   '? netDUneOffre(societe, offre, per, prix, details.debut).net : null' '? null : null' \
   "$V10AH7"
 
+# (1.390.110) Une sortie notée après le bulletin, et ce qui change sous les pieds de l'autre
+V10AI1='une sortie notée après le bulletin du mois le refait'
+V10AI2='au Cabinet, le volet du départ dit'
+V10AI3='confier un dossier ou retirer quelqu'"'"'un'
+V10AI4='une pièce validée modifiée ne se dit plus'
+V10AI5='changer ce qu'"'"'on confie prévient le cabinet'
+V10AI6='le bandeau « fait sur un autre poste » reste'
+prouver 'v10 1.390.110 a : une sortie après le bulletin ne le refait pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'        touches.forEach(p => {\n' $'        [].forEach(p => {\n' \
+  "$V10AI1"
+prouver 'v10 1.390.110 b : le volet du départ du Cabinet tait le bulletin déjà là' modules/personnel/ecrans/cabinet/paie.js \
+  $'</table>${avisBul}</div>' $'</table></div>' \
+  "$V10AI2"
+prouver 'v10 1.390.110 c : retirer quelqu un tait sa pièce en cours' modules/socle/ecrans/cabinet/app-2.js \
+  $'Ses écritures au brouillard restent dans le livre de chaque dossier.</p>\';' $'</p>\';' \
+  "$V10AI3"
+prouver 'v10 1.390.110 d : la pièce modifiée se dit encore validée' modules/socle/ecrans/entreprise/app-1.js \
+  $'return sig === signatureAchat(stored) ? x : { ...x, statut: \'brouillard\', corrigee: { numero: x.numero } };' $'return x;' \
+  "$V10AI4"
+prouver 'v10 1.390.110 e : le cabinet n est pas prévenu du mandat changé' web/public/plateforme/pont.js \
+  $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: `J\'ai changé ce que je te confie.' $'void (\'/messages\', { cote: \'entreprise\', texte: `J\'ai changé ce que je te confie.' \
+  "$V10AI5"
+prouver 'v10 1.390.110 f : le bandeau d ailleurs disparaît au changement de page' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (d.n > 0) ailleursVu = d;\n' $'' \
+  "$V10AI6"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

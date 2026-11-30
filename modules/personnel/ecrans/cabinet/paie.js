@@ -1872,6 +1872,13 @@
     } catch { /* sans données de paie : le brut de la fiche, et zéro de congés, dits tels quels */ }
     const salaire = KC.round3(Number(sal.gross) || 0);
     const brut = KC.round3(salaire + ic.montant);
+    // (1.390.110, revue du 30/11, SOCIAL-1) Le bulletin du mois de sa sortie existe déjà, sans l'indemnité de congés : il ne
+    // la portera pas tout seul. Préparé, il se refait ; validé, l'indemnité part au solde, à régulariser — dit ici.
+    const bulMois = (L.bulletins || []).find(b => b.salarieId === x.id && Number(b.annee) === Number(an) && Number(b.mois) === mois);
+    const sansIndemnite = bulMois && ic.montant > 0 && !(bulMois.primes || []).some(p => p && p.conges);
+    const avisBul = !sansIndemnite ? ''
+      : bulMois.valideLe ? `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà validé (brut ${esc(money(bulMois.brut))}), sans l'indemnité de congés : elle part au solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus — à régulariser (À VÉRIFIER).</p>`
+      : `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà préparé (brut ${esc(money(bulMois.brut))}), sans ce départ : supprime-le et prépare-le de nouveau, il portera le prorata et l'indemnité.</p>`;
     const ligne = (t, sous, v) => `<tr><td>${t}<div class="small muted">${sous}</div></td><td class="r nw">${v}</td></tr>`;
     const envoyer = api.messagerie && !dossier.manual && P.mode !== 'cabinet';
     return `<section class="panel mt" id="pa-depart" aria-label="Le départ ${esc(deNom(x.nom))}">
@@ -1884,7 +1891,7 @@
             ${ligne(`Congés pas pris : ${esc(joursFr(ic.jours))} j`, ic.solde < 0 ? `il a pris ${esc(joursFr(-ic.solde))} j de plus qu'il n'en a acquis : rien à indemniser` : `le solde au ${esc(fmtJour(x.sortie))} · ${esc(joursFr(ic.jours))} × ${esc(money(ic.journalier))} (son brut sur les jours d'un mois complet)`, esc(money(ic.montant)))}
             ${lic ? ligne(esc(lic.label), lic.jpa > 0 ? `au solde de tout compte · ${esc(joursFr(lic.jpa))} j de salaire par année d'ancienneté (les taux de la paie ; À VÉRIFIER : le Code du travail et la convention)` : 'le barème se règle dans les taux de la paie (À VÉRIFIER : le Code du travail et la convention)', lic.jpa > 0 ? esc(money(lic.montant)) : '<span class="muted">—</span>')
     : ligne('Indemnité de fin de contrat', 'selon son contrat et la convention collective (À VÉRIFIER)', '<span class="muted">—</span>')}
-          </tbody><tfoot><tr><th>Brut du dernier bulletin</th><th class="r nw" id="pa-depart-brut">${esc(money(brut))}</th></tr></tfoot></table></div>
+          </tbody><tfoot><tr><th>Brut du dernier bulletin</th><th class="r nw" id="pa-depart-brut">${esc(money(brut))}</th></tr></tfoot></table>${avisBul}</div>
         <div><h4>Ce que son départ demande</h4><dl class="cp-pa-fi" id="pa-depart-demande">
           <dt>Certificat de travail</dt><dd>daté du ${esc(fmtJour(x.sortie))}, à remettre</dd>
           <dt>Solde de tout compte</dt><dd>le reçu, signé par ${esc(x.nom.split(' ')[0])}</dd>
