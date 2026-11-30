@@ -9356,3 +9356,14 @@ Revue indépendante, CALCC-4, CALCC-6, CALCC-7 et CALCC-9.
   part, et le contrôle cochait « rien à signaler » pendant que l'onglet Immobilisations le disait.
 - **« + Une écriture » sur un mois où tout est saisi ouvre la grille** : la carte « tout est saisi » remplaçait la
   grille, et le bouton ne faisait rien.
+
+## 1.390.90 — Les taux d'une facture émise (30/11/2026)
+
+Revue indépendante, BACK-1.
+
+- **Une facture ne s'émet qu'avec un taux de TVA qui existe** (0, 7, 13 ou 19 %) : une ligne à 23 % s'émettait, et l'écran
+  la rangeait « TVA 0 % », si bien que sa TVA disparaissait des déclarations. Le refus nomme la ligne et les taux admis,
+  et passe avant le numéro : il ne troue pas la série.
+- **Une retenue à la source au-delà de 25 % ne s'émet pas.** La liste des taux reste ouverte (« Autre taux… ») ; au-delà
+  du plus haut taux connu, ce n'est plus une retenue.
+- Un test confronte ces listes à celles que l'écran propose. À VÉRIFIER à chaque loi de finances.

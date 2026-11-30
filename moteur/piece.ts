@@ -32,6 +32,13 @@ export type LignePiece = {
 };
 export type NatureVente = 'marchandises' | 'produits';
 export const NATURES_VENTE: readonly NatureVente[] = ['marchandises', 'produits'];
+// (1.390.90, revue du 30/11, BACK-1) Les taux de TVA qu'une vente peut porter, à 4 décimales (19 % → 190 000) : ceux de
+// l'écran (`VAT_RATES`, core-1.js), qu'un test confronte à cette liste. Une facture à 23 % s'émettait, scellée, et l'écran
+// la rangeait « TVA 0 % » : sa TVA disparaissait des déclarations. À VÉRIFIER à chaque loi de finances.
+export const TAUX_TVA_ADMIS: readonly bigint[] = [0n, 70_000n, 130_000n, 190_000n];
+// Le plus haut taux de retenue à la source que l'écran propose (`WITHHOLDING_RATES`) : la liste reste OUVERTE (« Autre
+// taux… »), mais une retenue au-delà du plus haut taux connu (25 %) n'en est pas une. À VÉRIFIER.
+export const TAUX_RETENUE_MAX = 250_000n;
 
 export type Piece = {
   type: TypePiece;

@@ -262,3 +262,24 @@ describe('1.155.0 : la FODEC, du brouillon à l\'émission (maquette de la factu
     expect(await enTantQue(pool, e.proprio.id, (tx) => controler(tx, e.ent, `serie:${e.serie}`, relire(tx)))).toEqual({ ok: true });
   });
 });
+
+// 1.390.90 — Un taux qui n'existe pas ne se scelle pas (revue indépendante du 30/11/2026, BACK-1). Une facture à 23 %
+// s'émettait, scellée, et l'écran la rangeait « TVA 0 % » : sa TVA disparaissait des déclarations.
+describe('1.390.90 — les taux d\'une facture émise', () => {
+  it('une ligne à 23 % ne s\'émet pas, et le refus ne troue pas la série', async () => {
+    const e = await entreprise();
+    const faux = await brouillon(e, { type: 'facture', tiers: e.client, datePiece: '2026-10-03', lignes: [{ designation: 'Porte', quantite: '1', prixUnitaire: '500', tauxTva: '23' }] });
+    const refus = await appeler('POST', `/entreprises/${e.ent}/ventes/${faux}/emettre`, e.proprio.jeton);
+    expect(refus).toMatchObject({ statut: 403, corps: { motif: 'La ligne « Porte » porte une TVA de 23 %, un taux qui n\'existe pas (0 %, 7 %, 13 %, 19 %) : la facture ne s\'émet pas.' } });
+    expect((await admin.query('select count(*) n from socle.compteur where serie = $1', [e.serie])).rows[0].n).toBe(0n);
+  });
+
+  it('une retenue à la source de 40 % ne s\'émet pas ; 1,5 % s\'émet', async () => {
+    const e = await entreprise();
+    const trop = await brouillon(e, { ...FACTURE(e.client, '2026-10-03'), tauxRetenue: '40' });
+    const refus = await appeler('POST', `/entreprises/${e.ent}/ventes/${trop}/emettre`, e.proprio.jeton);
+    expect(refus).toMatchObject({ statut: 403, corps: { motif: 'Une retenue à la source de 40 % n\'existe pas (au plus 25 %) : la facture ne s\'émet pas.' } });
+    const bon = await brouillon(e, { ...FACTURE(e.client, '2026-10-04'), tauxRetenue: '1.5' });
+    expect((await appeler('POST', `/entreprises/${e.ent}/ventes/${bon}/emettre`, e.proprio.jeton)).corps.numero).toBe('FAC-2026-001');
+  });
+});

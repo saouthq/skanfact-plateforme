@@ -50,6 +50,8 @@ declarerTextes({
   'ventes.sans_ligne': 'une facture sans ligne ne s\'émet pas',
   'ventes.avoir_negatif': 'cet avoir fait {montant} : un avoir rend de l\'argent, son montant est positif — corrige ses lignes (une ligne qui déduit ne dépasse pas ce qu\'il rend)',
   'ventes.facture_negative': 'cette facture fait {montant} : une facture négative ne s\'émet pas ; pour rendre de l\'argent, on fait un avoir',
+  'ventes.taux_tva_inconnu': 'la ligne « {ligne} » porte une TVA de {taux}, un taux qui n\'existe pas ({admis}) : la facture ne s\'émet pas',
+  'ventes.taux_retenue_inconnu': 'une retenue à la source de {taux} n\'existe pas (au plus {max}) : la facture ne s\'émet pas',
   'ventes.timbre_manquant': 'le timbre fiscal n\'est pas renseigné au {date} : la facture ne s\'émet pas sans lui',
   'ventes.sans_serie': 'aucune série de factures n\'existe encore : crée-la dans les réglages',
   'ventes.avertissement_timbre': 'le timbre fiscal n\'est pas renseigné à cette date : la facture ne pourra pas être émise',

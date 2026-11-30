@@ -8,7 +8,7 @@
 import { sql, type Selectable } from 'kysely';
 import type { BaseDeDonnees } from '../../base/types.ts';
 import { depuisTexte, versTexte, type Devise } from '../../moteur/argent.ts';
-import { calculerPiece, NATURES_VENTE, timbreApplique, type NatureVente, type Piece, type TotauxPiece, type TypePiece } from '../../moteur/piece.ts';
+import { calculerPiece, NATURES_VENTE, TAUX_RETENUE_MAX, TAUX_TVA_ADMIS, timbreApplique, type NatureVente, type Piece, type TotauxPiece, type TypePiece } from '../../moteur/piece.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Introuvable, Perimee, Refus } from '../erreurs.ts';
 import { annoncerReglements, resteAvant } from './annonces.ts';
@@ -261,6 +261,13 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
   }
   const lignes = await lireLignes(tx, id);
   if (!lignes.length) throw new Refus('ventes.sans_ligne');
+  // (1.390.90, revue du 30/11, BACK-1) Un taux qui n'existe pas ne se scelle pas : contrôlé avant le numéro.
+  const enPourcent = (x: bigint) => `${versTexte(x, DECIMALES.taux).replace(/\.?0+$/, '').replace('.', ',')} %`;
+  const inconnue = lignes.find((l) => !TAUX_TVA_ADMIS.includes(l.taux_tva));
+  if (inconnue) {
+    throw new Refus('ventes.taux_tva_inconnu', { valeurs: { taux: enPourcent(inconnue.taux_tva), ligne: inconnue.designation, admis: TAUX_TVA_ADMIS.map(enPourcent).join(', ') } });
+  }
+  if (p.taux_retenue > TAUX_RETENUE_MAX) throw new Refus('ventes.taux_retenue_inconnu', { valeurs: { taux: enPourcent(p.taux_retenue), max: enPourcent(TAUX_RETENUE_MAX) } });
   const calcul = await calculer(tx, p, lignes);
   const t = calcul.totaux;
   // Un montant négatif ne se scelle pas (1.80.0, recette du 20/10/2026) : un avoir de « −16,660 DT » — la ligne de l'acompte

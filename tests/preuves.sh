@@ -33584,6 +33584,15 @@ prouver 'v10 1.390.89 d : le bouton qui ne trouve pas la grille' modules/socle/e
   '      if (!$('\''#sa-date'\'')) { montrerLaGrille(); drawLivres(view, dossier); }' '' \
   "$V10L4"
 
+V10M1='une ligne à 23 % ne s'\''émet pas, et le refus ne troue pas la série'
+V10M2='une retenue à la source de 40 % ne s'\''émet pas ; 1,5 % s'\''émet'
+prouver 'v10 1.390.90 a : une TVA à 23 % scellée' serveur/ventes/pieces.ts \
+  '  const inconnue = lignes.find((l) => !TAUX_TVA_ADMIS.includes(l.taux_tva));' '  const inconnue = lignes.find((l) => !l);' \
+  "$V10M1"
+prouver 'v10 1.390.90 b : une retenue à 40 % scellée' serveur/ventes/pieces.ts \
+  '  if (p.taux_retenue > TAUX_RETENUE_MAX) throw' '  if (false) throw' \
+  "$V10M2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
