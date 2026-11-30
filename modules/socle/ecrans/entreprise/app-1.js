@@ -7630,7 +7630,9 @@
       const it = C.itemOfLine(l, data);
       if (l.fromBon) r.push(`<span>${it && it.tracked ? `${h(l.fromBon)} · déjà sorti du stock` : `livré avec ${h(l.fromBon)}`}</span>`);
       if (it && it.tracked && !l.fromBon && !isAv) {
-        const st = C.stockOf(data, it.id).qty, q = Number(l.qty) || 0;
+        // (1.390.116, NEW-3) Le stock du dépôt de la pièce, face à ce que TOUTE la pièce sort de cet article.
+        const ep = C.stockDeLaPiece(doc, data).get(it.id);
+        const st = ep ? ep.have : C.stockOf(data, it.id).qty, q = ep ? ep.need : Number(l.qty) || 0;
         r.push(q > st ? `<span class="alerte">stock : ${pct(st)}, il en manque ${pct(C.round3(q - st))}</span>` : `<span class="${st > 0 ? 'ok' : 'alerte'}">en stock : ${pct(st)}</span>`);
       }
       // (1.362.4, bout en bout 28) La marchandise d'un avoir revient-elle en rayon ? Le motif décide d'office (un retour, une
@@ -8722,14 +8724,8 @@
         : aE ? '' : 'Fais-la régler avant, ou demande l\'accord.';
       if (enc) poser('ambre', 'equipe', `${cl.name} dépasserait son encours autorisé de ${C.money(enc.depasse, base)}`, `${cl.name} doit déjà ${C.money(enc.encours, base)} (factures non réglées et bons livrés à facturer) ; avec celle-ci, ${C.money(enc.apres, base)} pour ${C.money(enc.plafond, base)} permis. ${suiteEnc}`, { id: 'fiche', lib: 'Voir ce qu\'il doit' });
       if (isInv) {
-        const manque = doc.lines.map(l => {
-          if (C.estTitre(l) || l.fromBon) return null;
-          const it = C.itemOfLine(l, data); if (!it || !it.tracked) return null;
-          const dep = doc.depotId || C.DEPOT_PRINCIPAL;
-          const par = C.stockParDepot(data, it.id).find(x => x.depotId === dep);
-          const st = par ? par.qty : C.stockOf(data, it.id).qty, q = Number(l.qty) || 0;
-          return q > st ? { it, st, q } : null;
-        }).filter(Boolean)[0];
+        // (1.390.116, NEW-3) Toutes les lignes d'un article réunies, au dépôt de la pièce : la même fonction que la fenêtre d'émission.
+        const manque = C.stockImpact(doc, data).map(x => ({ it: { label: x.label }, st: x.have, q: x.need }))[0];
         if (manque) {
           const dn = (C.depotsDe(data).find(d => d.id === (doc.depotId || C.DEPOT_PRINCIPAL)) || {}).nom || 'principal';
           poser('ambre', 'etiquette', `Stock insuffisant sur « ${manque.it.label} » dans le dépôt ${dn.replace(/^d[ée]p[ôo]t\s+/i, '')}`, `Il en reste ${pct(manque.st)} et cette facture en sort ${pct(manque.q)} : le stock passerait à ${pct(C.round3(manque.st - manque.q)).replace('-', '−')}. Vérifie le stock, ou émets quand même.`, { id: 'stock', lib: 'Voir le stock', item: manque.it.id });

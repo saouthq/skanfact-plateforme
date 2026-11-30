@@ -9727,3 +9727,15 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   acompte 30 % (FODEC 7,500) + solde (17,500) retombent sur la facture directe (25,000), TVA comprise.
 - Ce qui reste de l'acompte (« À faire », la fenêtre du solde) compte la FODEC dans le TTC, et la TVA d'un taux se calcule
   une fois sur ses deux parts, comme la facture.
+
+## 1.390.116 — Le stock d'une pièce entière, et l'effet réel d'un inventaire (revue du 30/11, NEW-3, NEW-2)
+
+- **NEW-3 — ce qu'une pièce sort d'un article se compte sur toutes ses lignes, au dépôt de la pièce.** Deux lignes de café
+  à 20 sur 31 au dépôt passaient chacune sans un mot (« en stock : 36 », tous dépôts confondus), et deux lignes d'huile à 1
+  sur un stock de 0 annonçaient « −1 ». `stockDeLaPiece` réunit les lignes par article ; le bandeau « Stock insuffisant »,
+  la ligne (« stock : 31, il en manque 9 ») et la fenêtre d'émission lisent la même fonction.
+- **NEW-2 — « Inventaires passés » dit l'effet que l'inventaire a vraiment sur le stock.** L'annonce du comptage restait
+  affichée (« − 16,164 DT ») quand un achat daté avant faisait sortir l'écart à un autre coût moyen (16,650) : l'écran et
+  la valeur du stock ne disaient plus la même chose. L'effet se relit sur le déroulé du stock (`effetsDesAjustements`) ;
+  un comptage qui attend sa validation garde son annonce, puisqu'il n'a encore rien fait. Les inventaires enregistrés avant
+  que SkanFact retienne la valeur de chaque écart affichent maintenant, eux aussi, leur effet relu.

@@ -1744,10 +1744,14 @@
     const peutValiderInv = () => !bridge.droitsDossier || (bridge.droitsDossier() || {}).validerInventaire !== false;
     const inventairesPasses = () => {
       const g = new Map();
+      // (1.390.116, NEW-2) Un écart validé dit l'effet qu'il a VRAIMENT sur le stock, relu sur le déroulé ; un écart qui attend
+      // sa validation n'en a encore aucun : il garde l'annonce faite au comptage.
+      const effets = C.effetsDesAjustements(data);
       (data.stockAdjustments || []).filter(a => a.source === 'inventaire').forEach(a => {
         const k = a.inventaireId || `ancien|${a.date}|${a.depotId || ''}`;
         if (!g.has(k)) g.set(k, { cle: k, date: a.date, depotId: a.depotId || '', ids: [], valeur: 0, ancien: !a.inventaireId, attend: false });
-        const x = g.get(k); x.ids.push(a.id); x.valeur = C.round3(x.valeur + (Number(a.valeurInventaire) || 0));
+        const x = g.get(k); x.ids.push(a.id); x.valeur = C.round3(x.valeur + (!a.aValider && effets.has(a.id) ? effets.get(a.id) : Number(a.valeurInventaire) || 0));
+        if (!a.aValider && effets.has(a.id)) x.relu = true;
         if (a.aValider) x.attend = true;
       });
       return [...g.values()].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
@@ -1760,7 +1764,7 @@
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th>${plusieurs ? '<th>Dépôt</th>' : ''}<th class="r">Écarts</th><th class="r">Effet sur la valeur</th><th>État ${info('stk.invEtat')}</th><th></th></tr></thead><tbody>
         ${pg.rows.map(x => `<tr${x.attend ? ' data-inv-attend' : ''}><td class="nw">${C.fmtDate(x.date)}</td>${plusieurs ? `<td>${h(C.nomDepot(data, x.depotId))}</td>` : ''}
           <td class="r nw">${pl(x.ids.length, 'écart')}</td>
-          <td class="r nw">${x.ancien ? '<span class="muted" title="Enregistré avant que SkanFact retienne la valeur de chaque écart">—</span>' : moneySigne(x.valeur, cur)}</td>
+          <td class="r nw">${x.ancien && !x.relu ? '<span class="muted" title="Enregistré avant que SkanFact retienne la valeur de chaque écart">—</span>' : moneySigne(x.valeur, cur)}</td>
           <td class="nw">${x.attend ? '<span class="badge b-due">À valider</span>' : '<span class="muted">Dans le stock</span>'}</td>
           <td class="r nw">${x.attend && peutValiderInv() ? `<button type="button" class="btn btn-sm btn-primary" data-inv-decider="${h(x.cle)}">Valider ou refuser…</button>`
             : x.attend || peutValiderInv() ? `<button type="button" class="btn btn-sm" data-inv-annuler="${h(x.cle)}">Annuler cet inventaire</button>` : ''}</td></tr>`).join('')}

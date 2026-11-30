@@ -34049,6 +34049,18 @@ prouver 'v10 1.390.115 b : le solde recollecte la FODEC de l acompte' modules/so
 prouver 'v10 1.390.115 c : l acompte en montant n a pas de FODEC' modules/socle/moteur/core-1.js \
   $'      if (!(fb > 0) || !tf || !(v.base > 0)) { ligne(meilleur.essai[i], false); return; }' $'      if (true) { ligne(meilleur.essai[i], false); return; }' \
   "$V10AN3"
+V10AO1=$'deux lignes du même article se réunissent face au stock'
+V10AO2=$'le bandeau et la ligne lisent la pièce entière'
+V10AO3=$'un achat daté avant l\'inventaire change son effet'
+prouver 'v10 1.390.116 a : chaque ligne seule face au stock' modules/socle/moteur/core-1.js \
+  $'      e.need = round3(e.need + qty);' $'      e.need = qty;' \
+  "$V10AO1"
+prouver 'v10 1.390.116 b : la ligne lit le stock de tous les depots' modules/socle/ecrans/entreprise/app-1.js \
+  $'        const ep = C.stockDeLaPiece(doc, data).get(it.id);' $'        const ep = null;' \
+  "$V10AO2"
+prouver 'v10 1.390.116 c : l inventaire passe garde l annonce' modules/socle/moteur/core-1.js \
+  $'        if (manuels.has(r.id)) out.set(r.id, round3(r.valueAfter - avant));' $'        if (false) out.set(r.id, round3(r.valueAfter - avant));' \
+  "$V10AO3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

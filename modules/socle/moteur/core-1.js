@@ -4457,6 +4457,22 @@
   }
 
   // Le journal des mouvements, tous articles confondus, avec le stock de l'article après chaque ligne.
+  // (1.390.116, revue du 30/11, NEW-2) L'effet RÉEL de chaque mouvement saisi à la main, relu sur le déroulé du stock : la
+  // variation de valeur que la ligne a faite. « Inventaires passés » gardait l'annonce du jour (« − 16,164 DT ») quand un
+  // achat daté avant faisait sortir l'écart à un autre coût (16,650) : l'écran et le stock ne disaient plus la même chose.
+  function effetsDesAjustements(data) {
+    const manuels = new Set((data.stockAdjustments || []).map(a => a.id));
+    const out = new Map();
+    if (!manuels.size) return out;
+    trackedItems(data).forEach(c => {
+      let avant = 0;
+      runningStock(stockMovements(data, c.id)).rows.forEach(r => {
+        if (manuels.has(r.id)) out.set(r.id, round3(r.valueAfter - avant));
+        avant = r.valueAfter;
+      });
+    });
+    return out;
+  }
   function stockJournal(data, period) {
     const byItem = {};
     trackedItems(data).forEach(c => { byItem[c.id] = runningStock(stockMovements(data, c.id)).rows; });
@@ -4642,23 +4658,35 @@
     if (l.fromBon) return true;
     return d.fromDocType === 'livraison' && !(d.lines || []).some(x => x && x.fromBon);
   }
-  function stockImpact(doc, data) {
-    const out = [];
+  // (1.390.116, revue du 30/11, NEW-3) Ce que la pièce sort de chaque article, TOUTES ses lignes réunies, face au stock du
+  // dépôt de la pièce : deux lignes de café à 20 sur 31 au dépôt passaient chacune sans un mot (« en stock : 36 », tous
+  // dépôts), et le bandeau disait « −1 » pour deux lignes d'huile à 1 sur un stock de 0. Le bandeau, la ligne et la fenêtre
+  // d'émission lisent cette fonction : un compte et ce qu'il annonce se calculent d'une seule façon.
+  function stockDeLaPiece(doc, data) {
+    const out = new Map();
     lignesDeStock((doc.lines || []).filter(l => !sortieAuBon(doc, l)), data).forEach(l => {
       if (l.noDiscount) return;
       const c = itemOfLine(l, data);
       if (!c || !c.tracked) return;
       const qty = Number(l.qty) || 0;
       if (qty <= 0) return;
-      // Le stock actuel ne compte pas ce document tant qu'il n'est pas émis.
-      const s = stockOf(data, c.id);
-      // Avec plusieurs dépôts (brique 95), c'est le dépôt de la pièce qui doit l'avoir ; `total` dit si
-      // les autres en ont assez, pour proposer un transfert plutôt qu'un achat oublié.
-      const depot = depotsDe(data).length > 1 ? (doc.depotId || DEPOT_PRINCIPAL) : '';
-      const have = depot ? (stockParDepot(data, c.id).find(x => x.depotId === depot) || { qty: 0 }).qty : s.qty;
-      const after = round3(have - qty);
-      if (after < 0) out.push({ itemId: c.id, label: c.label, unit: c.unit || '', have, need: qty, after, depot: depot ? nomDepot(data, depot) : '', total: s.qty });
+      let e = out.get(c.id);
+      if (!e) {
+        // Le stock actuel ne compte pas ce document tant qu'il n'est pas émis.
+        const s = stockOf(data, c.id);
+        // Avec plusieurs dépôts (brique 95), c'est le dépôt de la pièce qui doit l'avoir ; `total` dit si
+        // les autres en ont assez, pour proposer un transfert plutôt qu'un achat oublié.
+        const depot = depotsDe(data).length > 1 ? (doc.depotId || DEPOT_PRINCIPAL) : '';
+        const have = depot ? (stockParDepot(data, c.id).find(x => x.depotId === depot) || { qty: 0 }).qty : s.qty;
+        e = { itemId: c.id, label: c.label, unit: c.unit || '', have, need: 0, depot: depot ? nomDepot(data, depot) : '', total: s.qty };
+        out.set(c.id, e);
+      }
+      e.need = round3(e.need + qty);
     });
+    out.forEach(e => { e.after = round3(e.have - e.need); });
     return out;
+  }
+  function stockImpact(doc, data) {
+    return [...stockDeLaPiece(doc, data).values()].filter(e => e.after < 0);
   }
 
