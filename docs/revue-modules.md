@@ -9717,3 +9717,13 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **DIR-12 — un prix hors d'échelle se dit.** Un prix de 99 999 999 999 999 passait sans un mot, et l'écran donnait trois
   sommes différentes pour la même ligne (au-delà, le calcul perd le millime). Sous la ligne : « montant de ligne au-delà
   d'un milliard : vérifie le prix et la quantité ».
+
+## 1.390.115 — La FODEC d'un acompte (revue du 30/11, FISC-1)
+
+- **Une facture d'acompte tirée d'un devis de produits fabriqués porte sa part de FODEC.** Elle était facturée comme du
+  hors-taxe au 706 : la FODEC collectée du mois ne bougeait pas, et celle des acomptes n'arrivait qu'avec le solde — perdue
+  si le solde n'était jamais facturé. La part du devis qui porte la FODEC devient une ligne « (soumis à la FODEC) », en
+  pourcentage comme en montant (le montant tombe toujours juste), et le solde la déduit sur une ligne qui la porte aussi :
+  acompte 30 % (FODEC 7,500) + solde (17,500) retombent sur la facture directe (25,000), TVA comprise.
+- Ce qui reste de l'acompte (« À faire », la fenêtre du solde) compte la FODEC dans le TTC, et la TVA d'un taux se calcule
+  une fois sur ses deux parts, comme la facture.

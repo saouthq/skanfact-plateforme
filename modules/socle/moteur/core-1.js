@@ -1605,6 +1605,8 @@
         if (n) vatByRate[l.vatRate][n] = rd((vatByRate[l.vatRate][n] || 0) + remisee);
         if (!regle2) vatByRate[l.vatRate].vat = rd(vatByRate[l.vatRate].vat + base * l.vatRate / 100);
         if (f) vatByRate[l.vatRate].fodec = rd((vatByRate[l.vatRate].fodec || 0) + f);
+        // (1.390.115, FISC-1) La base remisée des lignes qui portent la FODEC, par taux : l'acompte en reprend sa part.
+        if (f) vatByRate[l.vatRate].fodecBase = rd((vatByRate[l.vatRate].fodecBase || 0) + remisee);
       });
       if (regle2) Object.keys(vatByRate).forEach(k => { vatByRate[k].vat = rd(vatByRate[k].base * Number(k) / 100); });
     }
@@ -1853,15 +1855,27 @@
   // décimales de la devise du devis, comme la pièce qui la portera (`computeTotals`). Au millime, 17 %
   // d'un devis de 333,33 € donnaient une ligne à 56,666 € — un prix qu'aucun client ne peut payer,
   // affiché tel quel dans la grille de la facture d'acompte pendant que le PDF écrivait 56,67.
+  // (1.390.115, revue du 30/11, FISC-1) Un devis de produits fabriqués porte la FODEC : sa part revient à l'acompte, sur une
+  // ligne qui la porte (`fodec`), et la facture d'acompte la collecte — elle était facturée comme du hors-taxe au 706, la
+  // FODEC du mois ne bougeait pas, et celle des acomptes se perdait si le solde n'était jamais facturé.
   function depositLines(quote, percent, company) {
     const t = computeTotals(quote, company);
     const pct = Number(percent) || 0;
     const rd = arrondiDevise(quote.currency || (company || {}).currency);
-    return Object.keys(t.vatByRate).sort((a, b) => a - b).map(rate => ({
-      label: `Acompte de ${String(pct).replace('.', ',')} % sur le devis ${quote.number}`,
-      description: quote.subject || '',
-      qty: 1, unit: '', unitPrice: rd(t.vatByRate[rate].base * pct / 100), vatRate: Number(rate), noDiscount: true
-    }));
+    const label = `Acompte de ${String(pct).replace('.', ',')} % sur le devis ${quote.number}`;
+    const out = [];
+    Object.keys(t.vatByRate).sort((a, b) => a - b).forEach(rate => {
+      const v = t.vatByRate[rate];
+      const fb = Number(v.fodecBase) || 0;
+      const ht = rd((Number(v.base) || 0) - (Number(v.fodec) || 0));
+      const ligne = (montant, fodec) => out.push({ label: fodec ? `${label} (soumis à la FODEC)` : label, description: quote.subject || '',
+        qty: 1, unit: '', unitPrice: montant, vatRate: Number(rate), noDiscount: true, ...(fodec ? { fodec: true } : {}) });
+      if (!(fb > 0)) { ligne(rd(v.base * pct / 100), false); return; }
+      ligne(rd(fb * pct / 100), true);
+      const reste = rd((ht - fb) * pct / 100);
+      if (reste > 0) ligne(reste, false);
+    });
+    return out;
   }
 
   // Un acompte demandé en MONTANT fait ce montant (10.14.1, ACP-01). La fenêtre convertissait le
@@ -1902,11 +1916,23 @@
       }
       if (meilleur && Math.abs(meilleur.ecart) < 1e-9) break;
     }
-    return taux.map((rate, i) => ({
-      label: `Acompte de ${money(vise, cur)} TTC sur le devis ${quote.number}`,
-      description: quote.subject || '',
-      qty: 1, unit: '', unitPrice: meilleur.essai[i], vatRate: rate, noDiscount: true
-    }));
+    // (1.390.115, FISC-1) La part d'un taux qui porte la FODEC se sépare sur une ligne `fodec` ; l'autre ligne prend le reste,
+    // de sorte que la base du taux (hors taxe + FODEC) reste celle qui fait tomber le montant juste.
+    const tf = Number(quote.fodecRate) || 0;
+    const label = `Acompte de ${money(vise, cur)} TTC sur le devis ${quote.number}`;
+    const out = [];
+    taux.forEach((rate, i) => {
+      const v = t.vatByRate[rate];
+      const ligne = (montant, fodec) => out.push({ label: fodec ? `${label} (soumis à la FODEC)` : label, description: quote.subject || '',
+        qty: 1, unit: '', unitPrice: montant, vatRate: rate, noDiscount: true, ...(fodec ? { fodec: true } : {}) });
+      const fb = Number(v.fodecBase) || 0;
+      if (!(fb > 0) || !tf || !(v.base > 0)) { ligne(meilleur.essai[i], false); return; }
+      const a = rd(meilleur.essai[i] * (fb + (Number(v.fodec) || 0)) / v.base / (1 + tf / 100));
+      const b = rd(meilleur.essai[i] - a - rd(a * tf / 100));
+      ligne(a, true);
+      if (b > 0) ligne(b, false);
+    });
+    return out;
   }
 
   // Ce qu'un acompte demande, dit comme il a été demandé : « 500,000 DT TTC » quand on a tapé un
@@ -1929,10 +1955,16 @@
     const rd = arrondiDevise(inv.currency || (company || {}).currency);
     const ttc = inv.prixTtc === true;   // une pièce saisie en TTC : ses montants de ligne sont TTC, l'avoir se lit pareil
     const out = {};
-    (inv.lines || []).forEach(l => { if (l.titre) return; const r = Number(l.vatRate) || 0; out[r] = rd((out[r] || 0) + rd((Number(l.qty) || 0) * (Number(l.unitPrice) || 0))); });
+    // (1.390.115, FISC-1) La part qui porte la FODEC se compte à part (« 19F ») : le solde la déduit sur une ligne `fodec`,
+    // sinon la FODEC de l'acompte serait collectée deux fois.
+    (inv.lines || []).forEach(l => { if (l.titre) return; const r = (Number(l.vatRate) || 0) + (l.fodec === true ? 'F' : ''); out[r] = rd((out[r] || 0) + rd((Number(l.qty) || 0) * (Number(l.unitPrice) || 0))); });
     (inv.id ? creditsFor(data, inv.id) : []).forEach(a => {
       const ta = computeTotals(a, company);
-      Object.keys(ta.vatByRate).forEach(r => { const v = ta.vatByRate[r]; out[r] = rd((out[r] || 0) - montantDansDeviseDe(a, ttc ? v.base + v.vat : v.base, inv, company)); });
+      Object.keys(ta.vatByRate).forEach(r => {
+        const v = ta.vatByRate[r]; const fb = Number(v.fodecBase) || 0;
+        if (fb) out[r + 'F'] = rd((out[r + 'F'] || 0) - montantDansDeviseDe(a, fb, inv, company));
+        out[r] = rd((out[r] || 0) - montantDansDeviseDe(a, ttc ? v.base + v.vat : v.base - (Number(v.fodec) || 0) - fb, inv, company));
+      });
     });
     Object.keys(out).forEach(r => { if (!(out[r] > 0.0005)) delete out[r]; });
     return out;
@@ -1941,7 +1973,12 @@
   function acompteRestantTtc(inv, data, company) {
     const rd = arrondiDevise(inv.currency || (company || {}).currency);
     const reste = baseRestanteParTaux(inv, data, company);
-    return rd(Object.keys(reste).reduce((s, r) => s + (inv.prixTtc === true ? reste[r] : reste[r] + rd(reste[r] * Number(r) / 100)), 0));
+    if (inv.prixTtc === true) return rd(Object.keys(reste).reduce((s, r) => s + reste[r], 0));
+    // La base d'un taux réunit sa part avec FODEC (FODEC comprise) et sans : sa TVA se calcule une fois, comme la facture.
+    const tf = Number(inv.fodecRate) || 0;
+    const parTaux = {};
+    Object.keys(reste).forEach(r => { const k = parseFloat(r); parTaux[k] = rd((parTaux[k] || 0) + reste[r] + (/F$/.test(r) ? rd(reste[r] * tf / 100) : 0)); });
+    return rd(Object.keys(parTaux).reduce((s, k) => s + parTaux[k] + rd(parTaux[k] * Number(k) / 100), 0));
   }
   // Une facture du devis que ses avoirs (ou son statut) ont entièrement défaite : elle ne compte plus — ni comme acompte
   // déduit, ni comme facture qui ferme le devis (un solde annulé redonne « Facture de solde »).
@@ -1956,9 +1993,9 @@
     const lines = (quote.lines || []).map(l => ({ ...l }));
     (depositInvoices || []).forEach(inv => {
       const reste = baseRestanteParTaux(inv, data || {}, company);
-      Object.keys(reste).sort((a, b) => a - b).forEach(r => lines.push({
+      Object.keys(reste).sort((a, b) => parseFloat(a) - parseFloat(b) || a.length - b.length).forEach(r => lines.push({
         label: `Acompte déjà facturé (${inv.number})`, description: '', qty: 1, unit: '',
-        unitPrice: -reste[r], vatRate: Number(r) || 0, noDiscount: true
+        unitPrice: -reste[r], vatRate: parseFloat(r) || 0, noDiscount: true, ...(/F$/.test(r) ? { fodec: true } : {})
       }));
     });
     return lines;

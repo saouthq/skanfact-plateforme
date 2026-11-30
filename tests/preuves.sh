@@ -34037,6 +34037,18 @@ prouver 'v10 1.390.114 b : le cout fige suit le cout du jour' modules/socle/mote
 prouver 'v10 1.390.114 c : la ligne hors d echelle se tait' modules/socle/ecrans/entreprise/app-1.js \
   $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push(' $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e99) r.push(' \
   "$V10AM3"
+V10AN1=$'l\'acompte de 30 % porte sa part de FODEC'
+V10AN2=$'l\'acompte de 30 % porte sa part de FODEC'
+V10AN3=$'un acompte en montant tombe juste ET porte sa FODEC'
+prouver 'v10 1.390.115 a : l acompte n a pas de FODEC' modules/socle/moteur/core-1.js \
+  $'      if (!(fb > 0)) { ligne(rd(v.base * pct / 100), false); return; }' $'      if (true) { ligne(rd(v.base * pct / 100), false); return; }' \
+  "$V10AN1"
+prouver 'v10 1.390.115 b : le solde recollecte la FODEC de l acompte' modules/socle/moteur/core-1.js \
+  $'noDiscount: true, ...(/F$/.test(r) ? { fodec: true } : {})' $'noDiscount: true, ...({})' \
+  "$V10AN2"
+prouver 'v10 1.390.115 c : l acompte en montant n a pas de FODEC' modules/socle/moteur/core-1.js \
+  $'      if (!(fb > 0) || !tf || !(v.base > 0)) { ligne(meilleur.essai[i], false); return; }' $'      if (true) { ligne(meilleur.essai[i], false); return; }' \
+  "$V10AN3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
