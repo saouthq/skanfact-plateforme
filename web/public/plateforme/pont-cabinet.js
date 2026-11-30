@@ -279,7 +279,7 @@
   // heures supplémentaires du pointage : les heures d'un mois complet, trois majorations. Gardés en texte décimal, comme
   // les taux par contrat, et lus tels quels : le moteur de la v10 les compte en nombres (computePayslip, heuresSupDuMois).
   // (1.70.0) Et le droit annuel aux congés payés (leaveBalance).
-  const TAUX_DU_DOSSIER = ['accidentRate', 'tfpRate', 'foprolosRate', 'heuresMois', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'leaveDaysPerYear'];
+  const TAUX_DU_DOSSIER = ['accidentRate', 'tfpRate', 'foprolosRate', 'heuresMois', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'leaveDaysPerYear', 'preavisJours', 'indemniteJoursParAn'];
   /** @param {Record<string, unknown>} c */
   const depuisFiche = (c) => ({ ...c, fees: Number(c.fees || 0) / 1000,
     // Les abonnements (brique 51) : leur montant, gardé en texte décimal, redevient un nombre pour la v10.
@@ -772,7 +772,7 @@
     id: e.id, nom: e.name || '', cin: e.cin || '', cnss: e.cnss || '', identiteCnss: e.cnssName || e.identiteCnss || '', poste: e.position || '',
     // 1.72.0 — sa civilité (l'accord des documents du personnel).
     genre: e.gender === 'f' || e.gender === 'm' ? e.gender : '',
-    contrat: e.contract || 'cdi', embauche: e.hireDate || '', sortie: e.endDate || '', brut: Number(e.grossSalary) || 0,
+    contrat: e.contract || 'cdi', embauche: e.hireDate || '', sortie: e.endDate || '', sortieMotif: e.endDate ? e.sortieMotif || '' : '', brut: Number(e.grossSalary) || 0,
     chefDeFamille: !!e.headOfFamily, enfants: Number(e.children) || 0, actif: e.active !== false, note: e.notes || '',
     // 1.237.0 — son RIB, que l'écran ne montre que masqué (« ··· 0918 »), et le mode de paiement de sa fiche.
     rib: e.iban || '', methode: e.method || '',
@@ -789,6 +789,8 @@
       // 1.72.0 — sa civilité.
       gender: s.genre || '',
       contract: s.contrat, hireDate: s.embauche, endDate: s.sortie, grossSalary: s.brut, headOfFamily: s.chefDeFamille, children: s.enfants,
+      // 1.390.97 (CALCP-6) — le motif de sa sortie, la même clé que l'entreprise ; une sortie annulée n'en garde aucun.
+      sortieMotif: s.sortie ? s.sortieMotif || garde.sortieMotif || '' : '',
       active: s.actif !== false, notes: s.note,
       // 1.68.0 — ses primes de chaque mois, dans la forme de l'entreprise.
       primes: Array.isArray(s.primes) ? s.primes : ((avant && avant.primes) || []), ...(Array.isArray(s.regularisations) ? { regularisations: s.regularisations } : {}),

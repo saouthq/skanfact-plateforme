@@ -33678,6 +33678,22 @@ prouver 'v10 1.390.96 f : le corps trop gros en anglais' serveur/app.ts \
   'statut === 413 ? '\''commun.corps_trop_gros'\'' : ' '' \
   "$V10S3"
 
+V10U1='le salarié du Cabinet garde le motif de sa sortie, et le perd quand la sortie est annulée'
+V10U2='un licenciement porte son indemnité au volet du départ, celle du solde de tout compte (CALCP-6)'
+V10U3='le préavis et l'\''indemnité de licenciement d'\''un dossier se règlent comme dans l'\''entreprise (CALCP-6)'
+prouver 'v10 1.390.97 a : le motif jeté' modules/personnel/moteur/compta-paie.js \
+  '      sortieMotif: e.sortie && MOTIFS_SORTIE.some(m => m[0] === e.sortieMotif) ? e.sortieMotif : '\'''\'',' '      sortieMotif: '\'''\'',' \
+  "$V10U1"
+prouver 'v10 1.390.97 b : le volet sans indemnité' modules/personnel/ecrans/cabinet/paie.js \
+  '      lic = KC.indemniteLicenciement(data, x.id, x.sortie);' '' \
+  "$V10U2"
+prouver 'v10 1.390.97 c : la sortie sans motif' modules/personnel/ecrans/cabinet/paie.js \
+  'if (!m.value) return refus(m,' 'if (false) return refus(m,' \
+  "$V10U2"
+prouver 'v10 1.390.97 d : le barème refusé par le serveur' serveur/cabinet/routes.ts \
+  '    preavisJours: JOURS_DE_DEPART.optional(), indemniteJoursParAn: JOURS_DE_DEPART.optional(),' '' \
+  "$V10U3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

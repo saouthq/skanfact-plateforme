@@ -70,6 +70,7 @@ const TAUX_POUR_CENT = z.string().regex(/^(100(\.0{1,4})?|\d{1,2}(\.\d{1,4})?)$/
 const HEURES_DU_MOIS = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).refine((v) => Number(v) >= 1 && Number(v) <= 400);
 // (1.70.0) Le droit annuel aux congés payés d'un dossier tenu, en jours ouvrables (18 au barème : À VÉRIFIER avec la
 // convention collective du client) : en texte décimal, deux décimales au plus, de 1 à 60.
+const JOURS_DE_DEPART = z.string().regex(/^\d{1,3}(\.\d{1,2})?$/).refine((v) => Number(v) <= 365);
 const JOURS_DE_CONGE = z.string().regex(/^\d{1,2}(\.\d{1,2})?$/).refine((v) => Number(v) >= 1 && Number(v) <= 60);
 const REGIME_DE_CONTRAT = z.object({
   cnssEmployee: TAUX_POUR_CENT, cnssEmployer: TAUX_POUR_CENT, accidentRate: TAUX_POUR_CENT, tfpRate: TAUX_POUR_CENT,
@@ -105,6 +106,9 @@ const FICHE = z.object({
     accidentRate: TAUX_POUR_CENT.optional(), tfpRate: TAUX_POUR_CENT.optional(), foprolosRate: TAUX_POUR_CENT.optional(),
     heuresMois: HEURES_DU_MOIS.optional(), hsMaj1: TAUX_POUR_CENT.optional(), hsMaj2: TAUX_POUR_CENT.optional(), hsMaj3: TAUX_POUR_CENT.optional(),
     leaveDaysPerYear: JOURS_DE_CONGE.optional(),
+    // (1.390.97, CALCP-6) Le préavis (jours calendaires) et l'indemnité de licenciement (jours de salaire par année
+    // d'ancienneté), comme les réglages de la paie de l'entreprise. À VÉRIFIER : le Code du travail et la convention.
+    preavisJours: JOURS_DE_DEPART.optional(), indemniteJoursParAn: JOURS_DE_DEPART.optional(),
     // (1.246.0) Qui l'a réglé, quand, et d'après quel dossier : écrit par le SERVEUR quand la paie change (ce que le poste
     // envoie ici est remplacé) ; `copieDe` (un dossier du portefeuille) ne se garde pas tel quel, il devient son nom.
     regle: z.object({ le: z.string().max(40), par: z.string().max(200), copieDe: z.string().max(300).optional() }).strict().optional(),

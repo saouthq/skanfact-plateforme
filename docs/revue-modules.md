@@ -9435,3 +9435,16 @@ Revue indépendante, BACK-6 et BACK-8.
   rien. Un paiement ou une ligne d'achat de cette taille est refusé de même.
 - **Un JSON cassé, une adresse qui ne mène à rien, un corps trop gros** se disent en français, comme tout refus : la
   phrase anglaise de la bibliothèque remontait telle quelle.
+
+## 1.390.97 — Le motif de la sortie d'un salarié, au Cabinet aussi (30/11/2026)
+
+Revue indépendante, CALCP-6.
+
+- **Noter la sortie d'un salarié demande son motif**, comme dans l'entreprise (démission, fin de CDD, licenciement,
+  rupture d'un commun accord, fin d'essai, retraite, autre). Le motif part au dossier du client sous la même clé, et un
+  motif noté par le client se lit au Cabinet.
+- **Le volet du départ d'un salarié licencié porte son indemnité de licenciement**, la même que son solde de tout
+  compte et que celui de l'entreprise : il disait « fin de son CDI » et « Indemnité de fin de contrat — », pendant que
+  l'entreprise proposait 367 DT pour le même départ.
+- **Les taux de la paie d'un dossier règlent le préavis et l'indemnité** (jours de salaire par année d'ancienneté). À
+  VÉRIFIER : le Code du travail et la convention collective du client.

@@ -1740,21 +1740,25 @@
             modal(`<h2>La sortie ${esc(deNom(x.nom))}</h2>
               <p class="small">Il reste compté dans les mois où il était là (son dernier bulletin, ses documents de sortie), et n'est plus proposé ensuite. Son nom reste sur les bulletins déjà établis.</p>
               <label class="field obligatoire"><span>Son dernier jour travaillé</span><input id="pa-sortie-le" placeholder="JJ/MM/AAAA" value="${esc(fmtJour(x.sortie || aujourdhui()))}"></label>
+              ${/* (1.390.97, revue indépendante CALCP-6) Le motif, comme dans l'entreprise : un licenciement porte son indemnité au solde de tout compte. */''}
+              <label class="field obligatoire">${lbl('Le motif de sa sortie', 'pa.sortieMotif')}<select id="pa-sortie-motif"><option value="">— Choisis —</option>${KC.MOTIFS_SORTIE.filter(([k]) => k !== 'fin-cdd' || x.contrat === 'cdd' || x.sortieMotif === 'fin-cdd').map(([k, l]) => `<option value="${k}" ${(x.sortieMotif || (x.contrat === 'cdd' ? 'fin-cdd' : '')) === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
               <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="pa-sortie-ok">Noter la sortie</button></div>`, (layer, close) => {
               $('#pa-sortie-ok', layer).onclick = async () => {
                 const i = $('#pa-sortie-le', layer), tape = String(i.value || '').trim(), le = tape ? K.dateTapee(tape, s.annee) : '';
                 if (!le) return refus(i, tape ? `« ${tape} » n'est pas une date lisible. Écris-la JJ/MM/AAAA.` : 'Indique son dernier jour travaillé.');
                 if (x.embauche && le < x.embauche) return refus(i, `Son entrée est le ${fmtJour(x.embauche)} : la sortie ne peut pas la précéder.`);
+                const m = $('#pa-sortie-motif', layer);
+                if (!m.value) return refus(m, 'Choisis le motif de sa sortie : un licenciement porte son indemnité au solde de tout compte.');
                 try {
                   // Un dernier jour à venir (un CDD qui finit) : il reste en poste jusque-là.
-                  const r = await api.saveSalarie({ dossierId: dossier.id, annee: s.annee, salarie: { ...x, sortie: le, actif: le >= aujourdhui() } });
+                  const r = await api.saveSalarie({ dossierId: dossier.id, annee: s.annee, salarie: { ...x, sortie: le, sortieMotif: m.value, actif: le >= aujourdhui() } });
                   s.livre = r.livre; close(); toast(`Sortie ${deNom(x.nom)} notée au ${fmtJour(le)}.`); redraw();
                 } catch (err) { toast(plainError(err), 'error'); }
               };
             });
           } });
         else a.push({ sep: true }, { icon: 'oui', label: 'Annuler la sortie', hint: 'Il revient en poste, sans date de sortie', run: async () => {
-          try { const r = await api.saveSalarie({ dossierId: dossier.id, annee: s.annee, salarie: { ...x, sortie: '', actif: true } }); s.livre = r.livre; toast(`${x.nom} est de nouveau en poste.`); redraw(); }
+          try { const r = await api.saveSalarie({ dossierId: dossier.id, annee: s.annee, salarie: { ...x, sortie: '', sortieMotif: '', actif: true } }); s.livre = r.livre; toast(`${x.nom} est de nouveau en poste.`); redraw(); }
           catch (err) { toast(plainError(err), 'error'); }
         } });
         return a;
@@ -1853,10 +1857,15 @@
   // que son départ demande. Rien ne s'écrit : le projet s'envoie au client, les documents se préparent un par un.
   function paieDepart(dossier, L, x, P) {
     const an = x.sortie.slice(0, 4), mois = Number(x.sortie.slice(5, 7)), tri = Math.ceil(mois / 3);
-    let ic = { jours: 0, journalier: 0, montant: 0, solde: 0 }, sal = { gross: Number(x.brut) || 0, prorata: null };
+    let ic = { jours: 0, journalier: 0, montant: 0, solde: 0 }, sal = { gross: Number(x.brut) || 0, prorata: null }, lic = null;
+    // (1.390.97, revue indépendante CALCP-6) Le motif de la sortie (celui du Cabinet, sinon celui que le client a noté) : un
+    // licenciement porte son indemnité, la même que le solde de tout compte de l'entreprise.
+    const motif = x.sortieMotif || '';
     try {
-      const data = { ...api.paieDuDossierV10(dossier.id), payrollSettings: reglagesPaie(dossier, L) };
+      const d0 = { ...api.paieDuDossierV10(dossier.id), payrollSettings: reglagesPaie(dossier, L) };
+      const data = { ...d0, employees: (d0.employees || []).map(y => (y.id === x.id && motif ? { ...y, sortieMotif: motif, endDate: x.sortie } : y)) };
       ic = KC.indemniteConges(data, x.id, x.sortie);
+      lic = KC.indemniteLicenciement(data, x.id, x.sortie);
       // Le salaire du mois de sa sortie, au prorata s'il part avant la fin du mois : le calcul du bulletin lui-même.
       const e = (data.employees || []).find(y => y.id === x.id);
       if (e) sal = KC.saisieDuMois(data, e, Number(an), mois);
@@ -1866,14 +1875,15 @@
     const ligne = (t, sous, v) => `<tr><td>${t}<div class="small muted">${sous}</div></td><td class="r nw">${v}</td></tr>`;
     const envoyer = api.messagerie && !dossier.manual && P.mode !== 'cabinet';
     return `<section class="panel mt" id="pa-depart" aria-label="Le départ ${esc(deNom(x.nom))}">
-      <div class="cp-pa-volet-t"><div><b>Le départ ${esc(deNom(x.nom))}, le ${esc(fmtJour(x.sortie))}</b><small class="muted">${x.contrat === 'cdi' || !x.contrat ? `fin de son CDI · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : `${esc(KC.contractLabel(x.contrat).split(' —')[0])} qui arrive à son terme · le projet se prépare avec ${esc(P.client)} : le renouveler, ou le laisser finir`}</small></div>
+      <div class="cp-pa-volet-t"><div><b>Le départ ${esc(deNom(x.nom))}, le ${esc(fmtJour(x.sortie))}</b><small class="muted">${motif && motif !== 'fin-cdd' ? `${esc((KC.MOTIFS_SORTIE.find(m => m[0] === motif) || [, motif])[1])} · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : x.contrat === 'cdi' || !x.contrat ? `fin de son CDI · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : `${esc(KC.contractLabel(x.contrat).split(' —')[0])} qui arrive à son terme · le projet se prépare avec ${esc(P.client)} : le renouveler, ou le laisser finir`}</small></div>
         <button type="button" class="btn btn-sm btn-ghost" id="pa-depart-x" aria-label="Fermer le départ">✕</button></div>
       <div class="cp-pa-grille avec-volet">
         <div><h4>Son dernier bulletin, ${esc(KC.moisPaie(mois))} ${esc(an)} <span class="muted small">· À VÉRIFIER : la règle des congés et l'indemnité de fin de contrat</span></h4>
           <table class="list compact" id="pa-depart-bul"><tbody>
             ${ligne(`Salaire ${esc(KC.deMois(KC.moisPaie(mois)))}`, sal.prorata ? `au prorata : ${esc(joursFr(sal.prorata.jours))} j sur ${esc(joursFr(sal.prorata.sur))} (${esc(sal.prorata.motif)}) · ${esc(money(sal.prorata.brutFiche))} pour un mois complet` : 'le brut de sa fiche, pour un mois complet', esc(money(salaire)))}
             ${ligne(`Congés pas pris : ${esc(joursFr(ic.jours))} j`, ic.solde < 0 ? `il a pris ${esc(joursFr(-ic.solde))} j de plus qu'il n'en a acquis : rien à indemniser` : `le solde au ${esc(fmtJour(x.sortie))} · ${esc(joursFr(ic.jours))} × ${esc(money(ic.journalier))} (son brut sur les jours d'un mois complet)`, esc(money(ic.montant)))}
-            ${ligne('Indemnité de fin de contrat', 'selon son contrat et la convention collective (À VÉRIFIER)', '<span class="muted">—</span>')}
+            ${lic ? ligne(esc(lic.label), lic.jpa > 0 ? `au solde de tout compte · ${esc(joursFr(lic.jpa))} j de salaire par année d'ancienneté (les taux de la paie ; À VÉRIFIER : le Code du travail et la convention)` : 'le barème se règle dans les taux de la paie (À VÉRIFIER : le Code du travail et la convention)', lic.jpa > 0 ? esc(money(lic.montant)) : '<span class="muted">—</span>')
+    : ligne('Indemnité de fin de contrat', 'selon son contrat et la convention collective (À VÉRIFIER)', '<span class="muted">—</span>')}
           </tbody><tfoot><tr><th>Brut du dernier bulletin</th><th class="r nw" id="pa-depart-brut">${esc(money(brut))}</th></tr></tfoot></table></div>
         <div><h4>Ce que son départ demande</h4><dl class="cp-pa-fi" id="pa-depart-demande">
           <dt>Certificat de travail</dt><dd>daté du ${esc(fmtJour(x.sortie))}, à remettre</dd>
@@ -2461,7 +2471,7 @@
     const duClient = new Map((client.employees || []).filter(e => e && e.id).map(e => [e.id, e]));
     const autres = id => duClient.get(id) || {};
     return {
-      employees: (L.salaries || []).map(x => ({ id: x.id, name: x.nom, hireDate: x.embauche || '', endDate: x.sortie || '', grossSalary: x.brut, primes: x.primes || [], regularisations: x.regularisations || [],
+      employees: (L.salaries || []).map(x => ({ id: x.id, name: x.nom, hireDate: x.embauche || '', endDate: x.sortie || '', sortieMotif: x.sortieMotif || autres(x.id).sortieMotif || '', grossSalary: x.brut, primes: x.primes || [], regularisations: x.regularisations || [],
         variables: x.variables || autres(x.id).variables || [], saisies: x.saisies || autres(x.id).saisies || [] })),
       leaves: L.conges || [], timesheets: L.pointages, payrollSettings: reglagesPaie(dossier, L),
       // (plateforme) 1.71.0 — les avances, et les retenues de TOUS les bulletins du dossier qui les remboursent (une avance
@@ -2549,6 +2559,13 @@
       client, souvent plus favorable que le minimum du Code du travail.</p>
       <div class="grid-3" id="rc-conges" style="grid-template-columns:minmax(0,260px)"><label class="field">${lbl('Congés payés par an (jours ouvrables)', 'pa.congesDroit')}<input type="text" inputmode="decimal" class="num" data-cg-k="leaveDaysPerYear"
         value="${(dossier.paie || {}).leaveDaysPerYear != null && (dossier.paie || {}).leaveDaysPerYear !== '' ? esc(pct(Number(dossier.paie.leaveDaysPerYear))) : ''}" placeholder="${esc(pct(tauxGeneraux.leaveDaysPerYear))}"></label></div>
+      ${/* (1.390.97, revue indépendante CALCP-6) Le préavis et l'indemnité de licenciement, comme dans les réglages de l'entreprise. */''}
+      <h3 class="mt">Le départ d'un salarié</h3>
+      <p class="small">Le préavis d'une démission ou d'un licenciement, en jours, et l'indemnité de licenciement, en jours de
+      salaire par année d'ancienneté : le solde de tout compte d'un salarié licencié la calcule. Laisse une case <b>vide</b>
+      si ce client n'en a pas. <b>À VÉRIFIER</b> : le Code du travail et la convention collective du client.</p>
+      <div class="grid-3" id="rc-depart" style="grid-template-columns:repeat(2,minmax(0,260px))">${[['preavisJours', 'Préavis (jours)', 'pa.preavis'], ['indemniteJoursParAn', 'Indemnité de licenciement (jours par année)', 'pa.indemnite']].map(([k, lab, aide]) => `<label class="field">${lbl(lab, aide)}<input type="text" inputmode="decimal" class="num" data-dp-k="${k}"
+        value="${Number((dossier.paie || {})[k]) > 0 ? esc(pct(Number(dossier.paie[k]))) : ''}"></label>`).join('')}</div>
       <h3 class="mt">Les taux par contrat</h3>
       <p class="small">Laisse une case <b>vide</b> pour appliquer le taux général (en gris) ; mets <b>0</b> pour une exonération.
       Chaque bulletin de ce client pour un salarié sous ce contrat suivra la ligne, et gardera ses taux une fois établi.
@@ -2603,6 +2620,14 @@
           const n = Number(t.replace(/\s/g, '').replace(',', '.'));
           if (!Number.isFinite(n) || n < 1 || n > 60 || Math.round(n * 100) / 100 !== n) return refus(i, `« ${t} » n'est pas un nombre de jours entre 1 et 60 (deux décimales au plus) : 18, ou 24. Laisse la case vide pour celui du barème.`);
           taux[i.dataset.cgK] = n;
+        }
+        // (1.390.97, CALCP-6) Le préavis et l'indemnité : de 0 à 365 jours, deux décimales au plus.
+        for (const i of $$('[data-dp-k]', layer)) {
+          const t = i.value.trim();
+          if (!t) continue;
+          const n = Number(t.replace(/\s/g, '').replace(',', '.'));
+          if (!Number.isFinite(n) || n < 0 || n > 365 || Math.round(n * 100) / 100 !== n) return refus(i, `« ${t} » n'est pas un nombre de jours entre 0 et 365 (deux décimales au plus). Laisse la case vide si ce client n'en a pas.`);
+          taux[i.dataset.dpK] = n;
         }
         const rc = {};
         for (const i of $$('[data-rc]', layer)) {

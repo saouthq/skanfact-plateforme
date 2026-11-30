@@ -23,6 +23,10 @@
     ['autre', 'Autre']
   ];
   const contractLabel = k => (CONTRACT_TYPES.find(x => x[0] === k) || [, k])[1];
+  // (1.390.97, revue indépendante CALCP-6) Les motifs d'une sortie, partagés : le Cabinet ne connaissait que le jour, et le
+  // même départ donnait un solde avec l'indemnité de licenciement dans l'entreprise, sans elle au Cabinet.
+  const MOTIFS_SORTIE = [['demission', 'Démission'], ['fin-cdd', 'Fin de CDD'], ['licenciement', 'Licenciement'], ['commun', 'Rupture d\'un commun accord'],
+    ['essai', 'Fin de la période d\'essai'], ['retraite', 'Départ à la retraite'], ['autre', 'Autre motif']];
 
   // Le RÉGIME d'un type de contrat (H4, 10.15.0) : les taux qui s'écartent du barème général pour ce
   // contrat, et l'exonération d'impôt. Un CIVP, un contrat Karama peuvent être exonérés de charges —
@@ -1064,6 +1068,8 @@
       genre: CIVILITES.some(c => c[0] === e.genre) ? e.genre : '',
       contrat: CONTRACT_TYPES.some(c => c[0] === e.contrat) ? e.contrat : 'cdi',
       embauche: String(e.embauche || ''), sortie: String(e.sortie || ''),
+      // (1.390.97, CALCP-6) Le motif d'une sortie (`MOTIFS_SORTIE`) ; sans sortie, aucun.
+      sortieMotif: e.sortie && MOTIFS_SORTIE.some(m => m[0] === e.sortieMotif) ? e.sortieMotif : '',
       brut: round3(Number(e.brut) || 0),
       chefDeFamille: !!e.chefDeFamille, enfants: Math.max(0, Number(e.enfants) || 0),
       actif: e.actif !== false, note: String(e.note || ''),

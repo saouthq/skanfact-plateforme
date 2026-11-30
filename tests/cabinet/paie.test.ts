@@ -202,6 +202,16 @@ describe('la paie tenue par le cabinet', () => {
     expect((await fiche()).find((f) => f.entreprise === ent2)?.revision).toBe(1);
   });
 
+  it('le préavis et l\'indemnité de licenciement d\'un dossier se règlent comme dans l\'entreprise (CALCP-6)', async () => {
+    const d = await dossier();
+    const poser = (contenu: unknown, revision: number | null) => appeler('PUT', `/cabinets/${d.cabinet}/fiches/${d.ent}`, d.associe.jeton, { contenu, revision });
+    const r = await poser({ paie: { regimesContrat: {}, preavisJours: '30', indemniteJoursParAn: '2.5' } }, null);
+    expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+    const fiches = (await appeler('GET', `/cabinets/${d.cabinet}/fiches`, d.associe.jeton)).corps.fiches as { entreprise: string; contenu: { paie?: Record<string, unknown> } }[];
+    expect(fiches.find((f) => f.entreprise === d.ent)?.contenu.paie).toEqual(expect.objectContaining({ preavisJours: '30', indemniteJoursParAn: '2.5' }));
+    expect((await poser({ paie: { regimesContrat: {}, indemniteJoursParAn: '400' } }, 1)).statut).toBe(400);
+  });
+
   it('(1.244.0) la paie de tous mes dossiers : une ligne par dossier dont je fais la paie, ses bulletins étape par étape ; un dossier sans la paie au mandat n\'y est pas, ni pour un collaborateur comptable', async () => {
     const d = await dossier();
     const lire = (p: Personne, mois = '2025-03') => appeler('GET', `/cabinets/${d.cabinet}/paie?mois=${mois}`, p.jeton);
