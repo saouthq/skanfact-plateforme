@@ -61,11 +61,14 @@ const livre = (immobilisations: Obj[], ecritures: Obj[] = []): Obj => ({ ecritur
 const bien = (plus: Obj = {}) => ({ id: 'cam', libelle: 'Camionnette', date: '2026-07-01', valeur: '30000', residuelle: '0', duree: '5', achat: '', entree: '2026-11-01', sortie: null, ...plus });
 
 describe('le bien que rien n\'a fait entrer au livre (Cabinet)', () => {
-  it('son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, le report à nouveau en face', () => {
+  it('son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, et en face ce qui l\'a payé (à choisir)', () => {
     const r = KC.entreesManquantes(livre([fiche()]), 2026, [bien()]);
     expect(r.length).toBe(1);
     expect([r[0].date, r[0].piece, r[0].journal]).toEqual(['2026-11-01', 'ENT-3195', 'OD']);
-    expect(r[0].lignes.map((l: Obj) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['224 30000 0', '12 0 30000']);
+    // (1.390.112, CABPAIE-14) Acquis le 01/07/2026, DANS l'exercice : pas une reprise. Le report à nouveau (12) ne l'a jamais
+    // payé ; on propose le fournisseur d'immobilisations (404), et l'écran demande qui a payé.
+    expect(r[0].lignes.map((l: Obj) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['224 30000 0', '404 0 30000']);
+    expect(r[0].aChoisir).toBe(true);
   });
 
   it('un bien né d\'un achat chez le client ne se propose pas : sa facture le fait entrer', () => {

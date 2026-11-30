@@ -894,7 +894,8 @@
         ev.push({ quand: q.envoyeeLe, sorte: 'question', x: q });
         if (q.reponse && q.reponduLe) ev.push({ quand: q.reponduLe, sorte: 'reponse', x: q });
         const m = q.reponse && q.reponduLe ? portes.get(q.reponseMessage) : null;
-        if (m) { portes.delete(m.id); ev.push({ quand: q.reponduLe, sorte: 'message', x: { ...m, texte: '' }, porte: true }); }
+        // (1.390.112, N1) Une réponse CORRIGÉE garde son texte de liaison : il dit qu'elle remplace la précédente (et laquelle).
+        if (m) { portes.delete(m.id); ev.push({ quand: q.reponduLe, sorte: 'message', x: { ...m, texte: /^Réponse corrigée/.test(m.texte || '') ? m.texte : '' }, porte: true }); }
       }
       for (const m of portes.values()) ev.push({ quand: m.ecritLe, sorte: 'message', x: m });
       for (const n of notes) ev.push({ quand: n.ecritLe, sorte: 'note', x: n });

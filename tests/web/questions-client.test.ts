@@ -137,6 +137,14 @@ describe('les questions du cabinet chez le client, à la souris', () => {
     expect(await ecranFil()).not.toContain('Pour ta question « Caisse ».');
     await expect.poll(async () => (await lues()).find((q) => q.id === generale)).toMatchObject({ statut: 'repondue', reponse: 'Oui, 200 DT, compté ce matin.' });
 
+    // (1.390.112, revue du 30/11, N1) Une réponse CORRIGÉE le dit et garde la précédente lisible ; le fichier remplacé sort
+    // des pièces à saisir du cabinet (classé « en double » de la nouvelle réponse, qu'il peut remettre à classer).
+    expect((await api('POST', `${url}/${generale}/repondre`, client, { texte: 'Non : 150 DT depuis lundi.', piece: { genre: 'achat', id: 'a1', libelle: 'FF-12' } })).statut).toBe(200);
+    const fil2 = (await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, client)).corps.messages as { texte: string; fichier: { nom: string } | null }[];
+    expect(fil2.map((m) => m.texte)).toContain('Réponse corrigée pour ta question « Caisse ». Elle remplace la précédente (« Oui, 200 DT, compté ce matin. ») et sa pièce jointe.');
+    const auCabinet = (await api('GET', `/entreprises/${ent}/messages?cote=cabinet`, associe)).corps.messages as { fichier: { nom: string } | null; classee: { raison: string } | null }[];
+    expect(auCabinet.filter((m) => m.fichier).map((m) => [m.fichier?.nom, m.classee?.raison ?? null])).toEqual([['fond-de-caisse.png', 'double']]);
+
     // (1.388.88) « Corriger ma réponse » rouvre la fenêtre : son fichier se choisit par un bouton en français, et le nom
     // choisi s'affiche à côté — plus le champ du navigateur (« Choose File », dans la langue du système).
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);

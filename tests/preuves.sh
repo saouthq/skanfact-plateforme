@@ -33981,6 +33981,24 @@ prouver 'v10 1.390.111 f : l impôt annuel arrondit le demi-millime en dessous' 
   $'    return Math.round(tax / 1e6) / 1000;' $'    return Math.round(tax / 1e6 - 1e-9) / 1000;' \
   "$V10AJ6"
 
+# (1.390.112) Le Cabinet : l'entrée d'un bien, le tableau des biens, un retard oublié, la réponse corrigée
+V10AK1=$'un bien acquis dans l\'exercice entre contre ce qui l\'a payé'
+V10AK2=$'la ligne d\'un bien sorti lit sa VNC du jour de la sortie'
+V10AK3=$'un mois validé et pas déclaré, plus ancien que les échéances'
+V10AK4=$'une réponse corrigée le dit'
+prouver 'v10 1.390.112 a : le bien acquis dans l exercice repart au report à nouveau' modules/socle/moteur/compta-1.js \
+  $'      const acquis = mes >= debut;' $'      const acquis = false;' \
+  "$V10AK1"
+prouver 'v10 1.390.112 b : la ligne du bien sorti relit une VNC à zéro' modules/socle/ecrans/cabinet/app-1.js \
+  $'${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}' $'${esc(money(r.vnc))}' \
+  "$V10AK2"
+prouver 'v10 1.390.112 c : le mois validé ancien ne compte pas en retard' modules/socle/ecrans/cabinet/app-1.js \
+  $'.filter(m => m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois))' \
+  "$V10AK3"
+prouver 'v10 1.390.112 d : la réponse corrigée ne le dit pas' serveur/compta/questions.ts \
+  $'      const liaison = q.reponse_message && q.reponse\n' $'      const liaison = false && q.reponse_message && q.reponse\n' \
+  "$V10AK4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

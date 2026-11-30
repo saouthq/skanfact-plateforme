@@ -35,6 +35,7 @@ declarerTextes({
   'compta.champ.annee_ou_questions': 'l\'année, ou les questions qui partent : l\'une ou l\'autre',
   // (1.388.86) La réponse jointe : le message qui part dans la conversation, et la réponse écrite quand rien n'est tapé.
   'compta.question.reponse_message': 'Pour ta question « {question} ».',
+  'compta.question.reponse_corrigee': 'Réponse corrigée pour ta question « {question} ». Elle remplace la précédente (« {ancienne} ») et sa pièce jointe.',
   'compta.question.reponse_fichier': 'La réponse est dans le fichier joint.',
   'compta.question.reponse_piece': 'La réponse est la pièce {piece}.',
   'compta.libelle.contre_passation': 'Contre-passation de {numero}',

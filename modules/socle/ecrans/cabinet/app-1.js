@@ -1128,14 +1128,8 @@
     chev: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>',
   };
   // Les mois en retard de chaque dossier (les déclarations mensuelles passées sans dépôt) : la lecture de la liste des Dossiers.
-  function retardsTva() {
-    const retard = new Map();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() })) {
-      if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
-      for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
-    }
-    return retard;
-  }
+  // (1.390.112) Une seule lecture : elle avait une jumelle à l'identique (`retardsConnus`), qui seule aurait appris N2.
+  function retardsTva() { return retardsConnus(); }
   // L'année d'un client, mois par mois : déposé, prêt, en cours, en retard, à venir (ses déclarations connues).
   function anneeMsg(d, tard) {
     const auj = K.today().slice(0, 7), an = auj.slice(0, 4);
@@ -4386,10 +4380,21 @@
   const sansTvaCd = d => ['aucune', 'non-assujetti'].includes(K.periodeTva(S, d));
   // Les mois en retard de chaque dossier : la même lecture que la liste des Dossiers (K.echeances).
   function retardsConnus() {
-    const retard = new Map();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() })) {
+    const retard = new Map(), tenus = tenusConnus(), declares = declaresConnus();
+    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus, declares })) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
       for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
+    }
+    // (1.390.112, revue du 30/11, N2) Les échéances ne regardent que les quatre derniers mois terminés : un dossier TENU dont
+    // un mois plus ancien porte des écritures VALIDÉES sans déclaration déposée (une vente de février, huit mois plus tard)
+    // disparaissait de « en retard », pendant que sa Déclaration disait « date limite dépassée ». Ce mois-là s'y ajoute,
+    // en tête : c'est le seul qui a vraiment quelque chose à déclarer. Les mois vides restent ceux des échéances.
+    const fenetre = K.addMonth(K.addMonth(K.today().slice(0, 7), -1), -3);
+    for (const d of (S.dossiers || []).filter(x => x.manual && !x.archived && !x.demo && K.periodeTva(S, x) === 'mensuelle')) {
+      const deja = new Set(retard.get(d.name) || []), faits = new Set(declares[d.id] || []);
+      const anciens = K.productionDuDossier(d, tenus[d.id] || null, K.today(), Number((S.settings || {}).relanceDay) || 0)
+        .filter(m => m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
+      if (anciens.length) retard.set(d.name, [...anciens, ...deja].sort());
     }
     return retard;
   }
@@ -10805,7 +10810,9 @@
         <td class="r nw">${esc(money(r.ouverture))}</td>
         <td class="r nw">${esc(money(r.dotation))}</td>
         <td class="r nw">${esc(money(r.cumul))}</td>
-        <td class="r nw">${esc(money(r.vnc))}</td>
+        ${/* (1.390.112, revue du 30/11, CABPAIE-16) Un bien sorti lit sa VNC le jour de la SORTIE, comme la ligne « tout » du
+              pied : la colonne s'additionne (la ligne « dont sortis » la retire), au lieu d'un 0 qui ne tombait sur rien. */''}
+        <td class="r nw"${r.cession ? ` title="Valeur nette le jour de la sortie (${esc(fmtJour(r.cession.date))}) : elle sort de l'actif, la ligne « dont sortis » du pied la retire"` : ''}>${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}</td>
         ${RowMenu.cellule('IM:' + r.id)}</tr>`).join('')}</tbody>
       ${/* (1.387.2, issue 10, CABPAIE-16) Un bien sorti gardait sa dotation dans le total, sa valeur et son cumul « hors
             total » : « cumul au 01/01 + dotation » ne retombait plus sur « cumul ». Le pied additionne TOUT, puis retire
@@ -10992,8 +10999,18 @@
         if (!x) return;
         // (1.387.1, issue 10, CABPAIE-14) L'entrée se montre avant de s'écrire (sa contrepartie ne se voyait pas), et une
         // date dans la période validée ne se propose plus pour se refuser : elle passe au premier jour ouvert.
-        const y = { ...x, date: dateEntreeIm(x) };
-        if (!await confirmDialog(`Passer l'entrée de « ${x.bien} » ?`, `${y.date !== x.date ? `<p class="small">Mis en service le ${esc(fmtJour(x.date))} ; la période est validée jusqu'au ${esc(fmtJour(valideIm()))} : l'entrée s'écrit au premier jour ouvert.</p>` : ''}${apercuEcrituresIm([y])}<p class="small muted">Au brouillard : elle se relit et se valide dans la Saisie.</p>`, 'Passer l\'entrée')) return;
+        let y = { ...x, date: dateEntreeIm(x) };
+        // (1.390.112, revue du 30/11, CABPAIE-14) Un bien acquis dans l'exercice, sans facture d'achat saisie : on demande QUI
+        // l'a payé, au lieu de créditer le report à nouveau (qui ne l'a jamais payé). L'aperçu suit le choix.
+        const roleIm = r => String(((livresState.livre || {}).plan || []).find(c => c.role === r)?.compte || '');
+        const contreparties = x.aChoisir ? [['404', 'Le fournisseur, pas encore payé (404)'], [roleIm('banque') || '532', `La banque, déjà payé (${roleIm('banque') || '532'})`],
+          [roleIm('caisse') || '54', `La caisse, payé en espèces (${roleIm('caisse') || '54'})`], ['455', 'L\'associé, de sa poche (455)']] : [];
+        const avecContre = c => ({ ...y, lignes: y.lignes.map((l, i) => i === y.lignes.length - 1 && x.aChoisir ? { ...l, compte: c } : l) });
+        const question = confirmDialog(`Passer l'entrée de « ${x.bien} » ?`, `${y.date !== x.date ? `<p class="small">Mis en service le ${esc(fmtJour(x.date))} ; la période est validée jusqu'au ${esc(fmtJour(valideIm()))} : l'entrée s'écrit au premier jour ouvert.</p>` : ''}${x.aChoisir ? `<label class="field"><span>Qui l'a payé ? ${info('im.entree.contre')}</span><select id="im-ent-c">${contreparties.map(([c, t]) => `<option value="${esc(c)}">${esc(t)}</option>`).join('')}</select></label>
+          <p class="small muted">Acheté dans l'exercice : ce n'est pas une reprise, le report à nouveau ne l'a pas payé.</p>` : ''}<div id="im-ent-ap">${apercuEcrituresIm([y])}</div><p class="small muted">Au brouillard : elle se relit et se valide dans la Saisie.</p>`, 'Passer l\'entrée');
+        const choix = document.getElementById('im-ent-c');
+        if (choix) choix.onchange = () => { y = avecContre(choix.value); const ap = document.getElementById('im-ent-ap'); if (ap) ap.innerHTML = apercuEcrituresIm([y]); };
+        if (!await question) return;
         bt.disabled = true;
         try {
           const r = await api.saisir(dossier.id, s.annee, y);

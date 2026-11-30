@@ -186,13 +186,19 @@ export function routesQuestions(ctx: Contexte): Route<never>[] {
         await tx.query('select compta.repondre_question($1, $2, $3)', [params.entreprise ?? '', params.question, corps.texte]);
         return { corps: { id: params.question, message: null } };
       }
-      const q = (await tx.query('select objet, texte from compta.question where id = $1 and entreprise = $2', [params.question, params.entreprise ?? ''])).rows[0] as
-        { objet: string; texte: string } | undefined;
+      const q = (await tx.query('select objet, texte, reponse, reponse_message from compta.question where id = $1 and entreprise = $2', [params.question, params.entreprise ?? ''])).rows[0] as
+        { objet: string; texte: string; reponse: string | null; reponse_message: string | null } | undefined;
       if (!q) return introuvable;
       const titre = (q.objet || q.texte).slice(0, 120);
       const joint = corps.fichier ? t('compta.question.reponse_fichier') : t('compta.question.reponse_piece', { piece: corps.piece?.libelle ?? '' });
       const texte = corps.texte.trim() || rendre(joint, 'fr');
-      const message = { texte: rendre(t('compta.question.reponse_message', { question: titre }), 'fr'), fichier: corps.fichier, piece: corps.piece };
+      // (1.390.112, revue du 30/11, N1) Une réponse CORRIGÉE le dit, et garde la précédente lisible dans le fil : la
+      // question ne porte que la dernière réponse, l'ancienne n'existait plus nulle part. Son fichier sort des pièces à
+      // saisir du cabinet (0249).
+      const liaison = q.reponse_message && q.reponse
+        ? t('compta.question.reponse_corrigee', { question: titre, ancienne: q.reponse.length > 300 ? `${q.reponse.slice(0, 299)}…` : q.reponse })
+        : t('compta.question.reponse_message', { question: titre });
+      const message = { texte: rendre(liaison, 'fr'), fichier: corps.fichier, piece: corps.piece };
       const m = (await tx.query('select compta.repondre_question($1, $2, $3, $4::jsonb) m', [params.entreprise ?? '', params.question, texte, JSON.stringify(message)])).rows[0];
       return { corps: { id: params.question, message: m.m as string } };
     },

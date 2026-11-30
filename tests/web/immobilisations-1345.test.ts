@@ -154,6 +154,10 @@ describe('les immobilisations du Cabinet (1.345.0), à la souris', () => {
     await expect.poll(() => entreeOrdi.innerText().catch(() => ''), { timeout: 15_000 }).toBe('Passer son entrée au 01/02/2026');
     await entreeOrdi.click();
     await expect.poll(async () => (await fenetre.innerText()).replace(/\s+/g, ' ')).toMatch(/^Passer l'entrée de « Ordinateur de caisse » \? Mis en service le 15\/01\/2026 ; la période est validée jusqu'au 31\/01\/2026 : l'entrée s'écrit au premier jour ouvert\. .*ENT-\S+ · 01\/02\/2026.*2 400,000 DT/);
+    // (1.390.112, CABPAIE-14) Acheté dans l'exercice : la fenêtre demande qui l'a payé (404 proposé), l'aperçu suit le choix.
+    expect(await fenetre.locator('#im-ent-ap').innerText()).toContain('404');
+    await fenetre.locator('#im-ent-c').selectOption({ index: 1 });
+    await expect.poll(() => fenetre.locator('#im-ent-ap').innerText()).toMatch(/\b532\b/);
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Entrée de « Ordinateur de caisse » passée en brouillard, au 01/02/2026.');
     await expect.poll(() => p.locator('#im-entrees').count(), { timeout: 15_000 }).toBe(0);

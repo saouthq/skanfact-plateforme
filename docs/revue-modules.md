@@ -9678,3 +9678,18 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   (13,4055) s'arrondissait à 13,405 ; il compte désormais en entiers (millimes × dix-millièmes de point), comme le
   serveur : 13,406. Le banc de la paie (contre la v10 figée) admet cet écart d'un millime sur l'annuel seul, à condition
   que l'impôt du mois et le net soient identiques.
+
+## 1.390.112 — Le Cabinet : l'entrée d'un bien, le tableau des biens, un retard oublié, la réponse corrigée
+
+- **CABPAIE-14** : l'entrée d'un bien ACQUIS dans l'exercice sans facture d'achat saisie ne crédite plus le report à
+  nouveau (12), qui ne l'a jamais payé : le moteur propose le fournisseur d'immobilisations (404), et la fenêtre « Passer
+  l'entrée » demande qui l'a payé (fournisseur, banque, caisse, associé) ; l'aperçu suit le choix. Un bien d'un exercice
+  passé garde le report à nouveau (et ses amortissements antérieurs).
+- **CABPAIE-16** : dans « Les biens de l'exercice », la ligne d'un bien sorti lit sa VNC du jour de la sortie (et non 0) :
+  la colonne s'additionne jusqu'à la ligne « tout » du pied, et « dont sortis » la retire.
+- **N2 (#9)** : un dossier tenu dont un mois plus ancien que les quatre derniers porte des écritures validées sans
+  déclaration déposée (une vente de février, huit mois plus tard) compte en retard, en tête ; les deux lectures jumelles des
+  retards n'en font plus qu'une.
+- **N1 (#26)** : « Corriger ma réponse » avec un fichier ou une pièce : le nouveau message dit « Réponse corrigée … elle
+  remplace la précédente (« … ») et sa pièce jointe » (l'ancienne réponse reste lisible) ; l'ancien fichier sort des pièces à
+  saisir du cabinet, classé « en double » de la nouvelle réponse (migration 0249), et le cabinet peut le remettre à classer.

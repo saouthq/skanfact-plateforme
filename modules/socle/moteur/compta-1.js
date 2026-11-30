@@ -4301,8 +4301,14 @@
       const ran = txt(((livre.plan || []).find(c => c.role === 'reportANouveau') || {}).compte) || '12';   // le compte du client (DEFAULT_ACCOUNTS.reportANouveau) : deux chemins, un chiffre
       const lignes = [{ compte, libelle: `Entrée — ${f.libelle}`, debit: valeur, credit: 0 }];
       if (anterieurs) lignes.push({ compte: txt(f.compteAmort) || compteImmo(livre, 'amortissements'), libelle: 'Amortissements antérieurs', debit: 0, credit: anterieurs });
-      if (round3(valeur - anterieurs)) lignes.push({ compte: ran, libelle: 'Bien entré sans facture d\'achat', debit: 0, credit: round3(valeur - anterieurs) });
-      out.push({ immoId: f.id, bien: txt(f.libelle), compte, valeur, journal: 'OD', date, piece, libelle: `Entrée — ${f.libelle} (saisie à la main)`, source: 'inventaire', lignes });
+      // (1.390.112, revue du 30/11, CABPAIE-14) Un bien ACQUIS dans l'exercice n'est pas une reprise : le report à nouveau
+      // ne l'a jamais payé. Sa contrepartie se CHOISIT (fournisseur, banque, caisse, associé) ; on propose le fournisseur
+      // d'immobilisations (404), que le règlement soldera. Un bien d'un exercice passé garde le report à nouveau.
+      const acquis = mes >= debut;
+      if (round3(valeur - anterieurs)) lignes.push(acquis
+        ? { compte: '404', libelle: `Acquisition — ${f.libelle}`, debit: 0, credit: round3(valeur - anterieurs) }
+        : { compte: ran, libelle: 'Bien entré sans facture d\'achat', debit: 0, credit: round3(valeur - anterieurs) });
+      out.push({ immoId: f.id, bien: txt(f.libelle), compte, valeur, journal: 'OD', date, piece, libelle: `Entrée — ${f.libelle} (saisie à la main)`, source: 'inventaire', lignes, ...(acquis ? { aChoisir: true } : {}) });
     });
     return out;
   }
