@@ -407,7 +407,8 @@
     return t > 0.0005 ? t : 0;
   };
   /** @param {PieceAbo} p */
-  const tropEnMots = (p) => `${somme(String(enTrop(p)), p.devise)} payés en trop après l'avoir : SkanFact te les doit`;
+  // (1.390.102, NCONS-7) « après l'avoir » seulement quand un avoir a crédité la facture : un simple trop-perçu n'en a pas.
+  const tropEnMots = (p) => `${somme(String(enTrop(p)), p.devise)} payés en trop${Number(p.credite || 0) > 0 ? ' après l\'avoir' : ''} : SkanFact te les doit`;
   /** @param {PieceAbo} p */
   function ouEnEst(p) {
     if (enTrop(p)) return esc(tropEnMots(p));

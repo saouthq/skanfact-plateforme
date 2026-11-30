@@ -9496,3 +9496,19 @@ Revue indépendante, NCONS-6 et NCONS-8.
   une seule consigne (le renseigner), et pour un client « ne la prépare pas à la main » — plus jamais « elle repartira
   seule » à côté de « prépare-la ».
 - **Le motif d'un refus** est une phrase entière : il vient après un point, jamais après deux-points (« : La fiche… »).
+
+## 1.390.102 — Les petites phrases du pilotage et de la carte du client (30/11/2026)
+
+Revue indépendante, NCONS-7, NCONS-9 et NCONS-10.
+
+- **Un simple trop-perçu** se dit « payés en trop : SkanFact te les doit » ; « après l'avoir » seulement quand un avoir
+  a crédité la facture.
+- **La carte du retour d'un module** (« Comme tout le monde », « Revenir au réglage du serveur ») dit l'état de tout le
+  monde, ou du serveur — jamais l'état qu'on est en train de cocher. Revenir à l'état d'avant dit ce que vaut « réglage
+  du serveur » aujourd'hui.
+- **Le pilotage** : « les modules d'Epicerie… » (l'élision) ; le lien « modules de ce client » se cherche dans l'onglet
+  Journal de la fiche, et la page le dit ; un début programmé déjà passé se dit dans « Ce qui va se passer » ; « 45,7 »
+  se refuse comme un nombre qui n'est pas entier, et la même valeur qu'aujourd'hui éteint le bouton ; « retirer la
+  lecture seule prévue » au lieu d'un second « Annuler » ; les droits par offre renvoient à l'onglet « Modules » ; une
+  organisation rangée avec les tests dit sa date en français, et « Remettre dans la liste » propose son propre motif ;
+  une lecture seule prévue le jour même dit « Aujourd'hui, de 7 h 30 à 8 h 30 ».

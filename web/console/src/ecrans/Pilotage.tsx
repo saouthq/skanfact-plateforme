@@ -413,8 +413,12 @@ function FenetreReglage({ r, actuel, change, fermer, fait }: { r: ReglageD; actu
   const lisible = quoi === 'origine' || (/^\s*\d[\d\s]*$/.test(texte) && Number.isInteger(n));
   const dansLesBornes = quoi === 'origine' || (lisible && n >= r.min && n <= r.max);
   const nouvelle = quoi === 'origine' ? r.defaut : n;
+  // (1.390.102, NCONS-10) Ce qui n'est pas un nombre entier se dit comme tel (« 45,7 » tient dans les bornes) ; et la même
+  // valeur qu'aujourd'hui ne change rien : le bouton s'éteint.
+  const horsBornes = () => phrase(lisible ? `${K}.rd.g.bornes` : `${K}.rd.g.entier`, { min: avecUnite(r, r.min), max: avecUnite(r, r.max) });
+  const pareil = quoi === 'valeur' && lisible && n === actuel;
   const faire = () => {
-    if (!dansLesBornes) { setRefus(phrase(`${K}.rd.g.bornes`, { min: avecUnite(r, r.min), max: avecUnite(r, r.max) })); return; }
+    if (!dansLesBornes) { setRefus(horsBornes()); return; }
     if (motif.trim().length < 3) { setRefus(phrase('console.ecran.geste.motif_court')); setFaute((x) => x + 1); return; }
     void (async () => {
       setOccupe(true);
@@ -430,7 +434,7 @@ function FenetreReglage({ r, actuel, change, fermer, fait }: { r: ReglageD; actu
     <Dialogue titre={titre(`${K}.rd.g.titre`, { reglage: dire(`${K}.rd.r.${r.cle}`) })} fermer={fermer} occupe={occupe}
       pied={<>
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
-        <Bouton ton="principal" occupe={occupe} onClick={faire}>{titre(quoi === 'origine' ? `${K}.rd.g.bouton_origine` : `${K}.rd.g.bouton`)}</Bouton>
+        <Bouton ton="principal" occupe={occupe} desactive={pareil} onClick={faire}>{titre(quoi === 'origine' ? `${K}.rd.g.bouton_origine` : `${K}.rd.g.bouton`)}</Bouton>
       </>}>
       <p>{phrase(`${K}.rd.q.${r.cle}`)}</p>
       {change ? (
@@ -451,7 +455,7 @@ function FenetreReglage({ r, actuel, change, fermer, fait }: { r: ReglageD; actu
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
-          <li><b>{dansLesBornes ? phrase(`${K}.rd.g.va.avant_apres`, { avant: avecUnite(r, actuel), apres: avecUnite(r, nouvelle) }) : phrase(`${K}.rd.g.bornes`, { min: avecUnite(r, r.min), max: avecUnite(r, r.max) })}</b></li>
+          <li><b>{dansLesBornes ? phrase(`${K}.rd.g.va.avant_apres`, { avant: avecUnite(r, actuel), apres: avecUnite(r, nouvelle) }) : horsBornes()}</b></li>
           <li>{phrase(`${K}.rd.e.${r.cle}`)}</li>
           <li>{phrase(`${K}.rd.g.va.delai`)}</li>
         </ul>

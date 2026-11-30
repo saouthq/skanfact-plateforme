@@ -62,6 +62,8 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
   const [finTexte, setFinTexte] = useState('');
   const debutIso = quand === 'date' ? versIso(debutTexte) : null;
   const depart = debutIso ? Date.parse(debutIso) : maintenant;
+  // (1.390.102, NCONS-10) Un début déjà passé se dit dans « Ce qui va se passer », pas seulement au refus d'« Enregistrer ».
+  const debutPasse = debutIso !== null && Date.parse(debutIso) <= Date.now();
   const dureeH = DUREES.find((x) => x.v === duree)?.h ?? 0;
   const finIso = duree === 'date' ? versIso(finTexte) : dureeH ? new Date(depart + dureeH * 3_600_000).toISOString() : null;
   const [message, setMessage] = useState(posee?.message ?? '');
@@ -78,6 +80,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
       setOccupe(true);
       try {
         if (quand === 'date' && !debutIso) { setRefus(phrase(`${K}.g.date_manque`)); return; }
+        if (etat !== 'serveur' && debutPasse) { setRefus(phrase(`${K}.g.debut_passe`)); return; }
     if (duree === 'date' && !finIso) { setRefus(phrase(`${K}.g.date_manque`)); return; }
     const r = await api('POST', '/console/modules', { module: m.id, entreprise: ent, etat, motif: motif.trim(), message: etat === 'serveur' ? null : message.trim() || null,
       debut: etat === 'serveur' ? null : debutIso, fin: etat === 'serveur' ? null : finIso, part: etat === 'progressif' ? part : null });
@@ -92,7 +95,10 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
   // Une ouverture progressive porte sur l'ensemble des entreprises : elle ne se pose pas pour une seule.
   const choix: { valeur: string; etat: Etat | null }[] = [...ETATS.filter((e) => !(ent && e === 'progressif')).map((e) => ({ valeur: e, etat: e as Etat })), { valeur: 'serveur', etat: null }];
   const aujourdhui = actuel.source === (ent ? 'entreprise' : 'general') ? actuel.etat : 'serveur';
-  const apres: Etat = etat === 'serveur' ? (ent ? etatQuiVaut(m, d.poses.filter((p) => p.entreprise !== ent), null).etat : m.serveur) : etat as Etat;
+  // (1.390.102, NCONS-9) Où l'on revient sans exception : l'état de tout le monde (ou du serveur), quel que soit le choix
+  // qu'on est en train de faire — la carte du retour ne dit jamais l'état qu'on coche.
+  const retour: Etat = ent ? etatQuiVaut(m, d.poses.filter((p) => p.entreprise !== ent), null).etat : m.serveur;
+  const apres: Etat = etat === 'serveur' ? retour : etat as Etat;
   const change = etat !== aujourdhui || quand === 'date' || !!duree || (etat !== 'serveur' && message.trim() !== (posee?.message ?? '')) || (etat === 'progressif' && part !== (posee?.part ?? null));
   return (
     <Dialogue titre={titre(`${K}.g.titre`)} sous={ent ? `${m.nom} · ${entreprise?.nom ?? ''}` : m.nom} sousDonnee fermer={fermer} occupe={occupe}
@@ -109,7 +115,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
               {c.etat ? <Pastille etat={c.etat} /> : <b>{titre(ent ? `${K}.comme_tous` : `${K}.revenir_serveur`)}</b>}
               {c.valeur === aujourdhui ? <span className="c-mod-actuel">{dire(`${K}.g.actuel`)}</span> : null}
             </span>
-            <span className="c-sous">{c.etat ? dire(`${K}.etat_quoi.${c.etat}`, { n: d.volontaires?.n ?? 0 }) : dire(ent ? `${K}.g.comme_tous_quoi` : `${K}.g.serveur_quoi`, { etat: dire(`${K}.etat.${apres}`) })}</span>
+            <span className="c-sous">{c.etat ? dire(`${K}.etat_quoi.${c.etat}`, { n: d.volontaires?.n ?? 0 }) : dire(ent ? `${K}.g.comme_tous_quoi` : `${K}.g.serveur_quoi`, { etat: dire(`${K}.etat.${retour}`) })}</span>
           </label>
         ))}
       </fieldset>
@@ -128,7 +134,7 @@ function FenetreModule({ m, d, entreprise, fermer, fait }: { m: Module; d: Donne
           <ul>
             <li>{phrase(`${K}.g.va.etat`, { module: m.nom, avant: dire(`${K}.etat.${actuel.etat}`), apres: dire(`${K}.etat.${apres}`) })}</li>
             <li>{phrase(ent ? `${K}.g.va.qui_une` : `${K}.g.va.qui_tous`, { nom: entreprise?.nom ?? '' })}</li>
-            {etat !== 'serveur' && debutIso ? <li><b>{phrase(`${K}.g.va.a_partir`, { quand: leJour(debutIso), avant: dire(`${K}.etat.${actuel.etat}`) })}</b></li> : null}
+            {etat !== 'serveur' && debutPasse ? <li><b>{phrase(`${K}.g.debut_passe`)}</b></li> : etat !== 'serveur' && debutIso ? <li><b>{phrase(`${K}.g.va.a_partir`, { quand: leJour(debutIso), avant: dire(`${K}.etat.${actuel.etat}`) })}</b></li> : null}
             {etat !== 'serveur' && finIso ? <li><b>{phrase(`${K}.g.va.jusqua`, { quand: leJour(finIso), retour: dire(`${K}.etat.${ent ? etatQuiVaut(m, d.poses.filter((p) => p.entreprise !== ent), null, Date.parse(finIso)).etat : m.serveur}`) })}</b></li> : null}
             <li>{phrase(`${K}.g.va.effet.${apres}`)}</li>
             {apres === 'progressif' ? <li><b>{phrase(`${K}.g.va.prog_${(nProg(part) ?? 0) === 0 ? '0' : nProg(part) === 1 ? '1' : 'n'}`, { n: nProg(part) ?? 0, total: compteProg?.total ?? 0, part })}</b></li> : null}
@@ -210,7 +216,7 @@ function FenetreRetour({ t, m, fermer, fait }: { t: Trace; m: Module; fermer: ()
       <div className="c-al-ce-qui-va">
         <span className="c-champ-libelle">{titre('console.ecran.service.al.geste.ce_qui_va')}</span>
         <ul>
-          <li>{phrase(`${K}.g.va.etat`, { module: m.nom, avant: nomEtat(t.apres?.etat ?? 'serveur'), apres: nomEtat(avant) })}</li>
+          <li>{phrase(`${K}.g.va.etat`, { module: m.nom, avant: nomEtat(t.apres?.etat ?? 'serveur'), apres: avant === 'serveur' && !t.entreprise ? dire(`${K}.h.serveur_vaut`, { etat: dire(`${K}.etat.${m.serveur}`) }) : nomEtat(avant) })}</li>
           <li>{phrase(t.entreprise ? `${K}.g.va.qui_une` : `${K}.g.va.qui_tous`, { nom: t.nom ?? '' })}</li>
           <li>{t.avant?.message ? phrase(`${K}.h.message_revient`, { message: t.avant.message }) : phrase(`${K}.h.sans_message`)}</li>
         </ul>
@@ -317,7 +323,7 @@ export function Modules({ entreprise: demandee }: { entreprise: string | null })
     <section className="c-carte c-rg" aria-labelledby="rg-modules">
       <div className="c-al-section-tete">
         <div>
-          <h2 id="rg-modules">{ent ? titre(`${K}.titre_une`, { nom: ent.nom }) : titre(`${K}.titre`)}</h2>
+          <h2 id="rg-modules">{ent ? titre(`${K}.titre_une`, { de_nom: /^[aeiouyhâàéèêëîïôöûüœæ]/i.test(ent.nom) ? `d’${ent.nom}` : `de ${ent.nom}` }) : titre(`${K}.titre`)}</h2>
           <p className="c-carte-sous">{phrase(ent ? `${K}.sous_une` : `${K}.sous`)}</p>
         </div>
         {ent ? <a className="c-lien" href="#/reglages?onglet=modules">{titre(`${K}.voir_tous`)}</a> : null}

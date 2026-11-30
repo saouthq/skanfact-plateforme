@@ -33742,6 +33742,23 @@ prouver 'v10 1.390.101 b : la majuscule après les deux-points' web/console/src/
   'ne s\'\''est pas facturée seule. {motif} Corrige' 'ne s\'\''est pas facturée seule : {motif} Corrige' \
   "$V10Z2"
 
+V10AA1='un simple trop-perçu ne parle pas d'\''avoir ; « après l'\''avoir » seulement quand un avoir a crédité la facture (NCONS-7)'
+V10AA2='la carte du retour dit où l'\''on revient, jamais l'\''état qu'\''on coche (NCONS-9)'
+V10AA3='les phrases du pilotage : l'\''élision, l'\''onglet qui porte le lien, un début passé, un nombre qui n'\''est pas entier, deux « Annuler » (NCONS-10)'
+V10AA4='une lecture seule prévue le jour même dit « Aujourd'\''hui » (NCONS-10)'
+prouver 'v10 1.390.102 a : après un avoir qui n existe pas' web/public/plateforme/abonnement.js \
+  'payés en trop${Number(p.credite || 0) > 0 ? '\'' après l\'\''avoir'\'' : '\'''\''} : SkanFact' 'payés en trop après l\'\''avoir : SkanFact' \
+  "$V10AA1"
+prouver 'v10 1.390.102 b : la carte du retour dit l état coché' web/console/src/ecrans/Modules.tsx \
+  '{ etat: dire(`${K}.etat.${retour}`) }' '{ etat: dire(`${K}.etat.${apres}`) }' \
+  "$V10AA2"
+prouver 'v10 1.390.102 c : le début passé annoncé comme à venir' web/console/src/ecrans/Modules.tsx \
+  'etat !== '\''serveur'\'' && debutPasse ? <li><b>{phrase(`${K}.g.debut_passe`)}</b></li> : ' '' \
+  "$V10AA3"
+prouver 'v10 1.390.102 d : de sept heures, sans le jour' serveur/lecture-seule.ts \
+  'finDite(r.p.debut, maintenant).includes('\''/'\'') ? '\''lecture_seule.bandeau_prevu'\'' : '\''lecture_seule.bandeau_prevu_aujourdhui'\''' ''\''lecture_seule.bandeau_prevu'\''' \
+  "$V10AA4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

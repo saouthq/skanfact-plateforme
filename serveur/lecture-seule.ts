@@ -68,7 +68,7 @@ export async function bandeauLectureSeule(tx: Transaction, maintenant: Date): Pr
     return { id: `lecture-${String(r.c.id)}`, sorte: 'lecture', texte: ajoute(rendre(t('lecture_seule.bandeau', { fin: finDite(r.c.fin, maintenant) }), 'fr'), r.c.message), du: jour(maintenant.toISOString()), au: jour(r.c.fin) };
   }
   if (r?.p && typeof r.p.debut === 'string' && typeof r.p.fin === 'string') {
-    return { id: `lecture-prevue-${String(r.p.id)}`, sorte: 'lecture_prevue', texte: ajoute(rendre(t('lecture_seule.bandeau_prevu', { debut: finDite(r.p.debut, maintenant), fin: finDite(r.p.fin, maintenant) }), 'fr'), r.p.message), du: jour(maintenant.toISOString()), au: jour(r.p.fin) };
+    return { id: `lecture-prevue-${String(r.p.id)}`, sorte: 'lecture_prevue', texte: ajoute(rendre(t(finDite(r.p.debut, maintenant).includes('/') ? 'lecture_seule.bandeau_prevu' : 'lecture_seule.bandeau_prevu_aujourdhui', { debut: finDite(r.p.debut, maintenant), fin: finDite(r.p.fin, maintenant) }), 'fr'), r.p.message), du: jour(maintenant.toISOString()), au: jour(r.p.fin) };
   }
   return null;
 }

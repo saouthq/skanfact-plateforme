@@ -274,7 +274,7 @@ function RangerTest({ client, remettre, fermer, fait }: { client: { id: string; 
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(remettre ? 'console.ecran.clients.te.bouton_remettre' : 'console.ecran.clients.te.bouton')}</Bouton>
       </>}>
       <p>{phrase(remettre ? 'console.ecran.clients.te.explique_remettre' : 'console.ecran.clients.te.explique')}</p>
-      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase('console.ecran.clients.te.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
+      <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(remettre ? 'console.ecran.clients.te.motif_aide_remettre' : 'console.ecran.clients.te.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
       <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
     </Dialogue>
@@ -292,7 +292,7 @@ function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre:
         : liste.length === 0 ? <p>{phrase('console.ecran.clients.te.liste_vide')}</p>
           : <ul className="c-te-liste">{liste.map((o) => (
             <li key={o.id}>
-              <span><b data-donnee>{o.nom}</b><span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourDe(o.le.slice(0, 10)), par: o.par ?? '—', motif: o.motif })}</span></span>
+              <span><b data-donnee>{o.nom}</b><span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourCourt(jourDe(o.le)), par: o.par ?? '—', motif: o.motif })}</span></span>
               <Bouton petit onClick={() => remettre({ id: o.id, nom: o.nom })}>{titre('console.ecran.clients.te.bouton_remettre')}</Bouton>
             </li>))}</ul>}
     </Dialogue>
