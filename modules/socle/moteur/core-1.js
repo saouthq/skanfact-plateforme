@@ -951,9 +951,6 @@
     // Les questions reçues du cabinet (9.10.0). Elles ne touchent AUCUN chiffre : elles s'affichent
     // en face de la pièce qu'elles visent, on y répond, et la réponse repart dans le paquet suivant.
     questionsCabinet: [],
-    // La signature du cabinet, retenue au premier envoi signé (10.13.0) : { empreinte, depuis }.
-    // Les envois suivants lui sont comparés (`verdictEnvoiCabinet`). `null` tant qu'aucun n'est arrivé.
-    cabinetSignature: null,
     packs: [],               // paquets mensuels construits pour le cabinet (6.1.0)
     demo: false,             // ces données viennent du jeu d'exemple (7.0.0) — l'app le dit à l'écran
     // De quelle version sort l'exemple chargé, et sur quel mois il a été bâti — `{ version, mois }`.
@@ -2157,9 +2154,6 @@
     // 9.10.0 : les questions du cabinet. Absentes de cette liste, elles seraient jetées au prochain
     // chargement et le comptable n'aurait jamais de réponse — sans un mot (défaut `matricule`, 6.8.0).
     if (!Array.isArray(data.questionsCabinet)) data.questionsCabinet = [];
-    // 10.13.0 : la signature retenue du cabinet. Une forme qu'on ne reconnaît pas ne se garde pas —
-    // une empreinte vide retenue ferait refuser tous les envois signés, sans raison lisible.
-    if (!data.cabinetSignature || typeof data.cabinetSignature !== 'object' || !String(data.cabinetSignature.empreinte || '').trim()) data.cabinetSignature = null;
     if (!Array.isArray(data.packs)) data.packs = [];   // 6.1.0 : historique des envois au cabinet
     if (!Array.isArray(data.ecrituresOD)) data.ecrituresOD = [];   // 8.9.0 : opérations diverses
     data.catalog.forEach(c => {

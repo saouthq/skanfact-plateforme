@@ -6462,30 +6462,6 @@
           <button class="btn btn-danger" id="do-reopen">Rouvrir une période…</button>
         </div>` : ''}
 
-        <div class="panel" id="p-cloture-cabinet"><h2>La clôture de ton comptable ${info('clot.cabinet')}</h2>
-          ${(data.clotures || []).length
-            ? `<table class="list compact"><thead><tr><th>Exercice</th><th>Reçu le</th><th>Origine</th><th class="r nw">Résultat</th><th>Verrou</th><th></th></tr></thead><tbody>
-                ${(data.clotures || []).slice().sort((a, b) => String(b.exercice).localeCompare(String(a.exercice))).map(c => `<tr>
-                  <td class="nw">${h(c.exercice)}</td>
-                  <td class="nw">${C.fmtDate(C.jourDeLInstant(c.recuLe))}</td>
-                  <td>${c.origine === 'prouvee'
-                    ? `<span class="badge b-paid">signée</span> <span class="small muted mono">${h(c.empreinte || '')}</span>`
-                    : '<span class="badge b-late">origine non prouvée</span>'}</td>
-                  <td class="r nw">${C.money(c.resultat || 0, company().currency)}</td>
-                  <td>${c.verrouille === false
-                    ? `<span class="badge b-due">verrou en attente</span><div class="small muted">${h(c.verrouMotif || '')}</div>`
-                    : '<span class="badge b-paid">verrouillé</span>'}</td>
-                  <td class="r nw">${c.etatsHtml ? `<button class="btn btn-sm" data-etats="${h(c.exercice)}">Voir les états</button>` : ''}</td></tr>`).join('')}
-              </tbody></table>
-              <p class="small muted">Les à-nouveaux officiels de ton comptable sont posés. Quand l'exercice est
-              <strong>verrouillé</strong>, plus aucune pièce datée dedans ne bouge : c'est ce qui garantit que
-              ton bilan et le sien disent la même chose. Un exercice qui n'est pas encore terminé sur ce poste
-              n'est pas verrouillé tout de suite, et la ligne le dit.</p>`
-            : `<div class="empty mini">Aucune clôture reçue. Quand ton comptable a fini un exercice, il t'envoie un
-               fichier <code>.skanclose</code> : il porte les à-nouveaux officiels et tes états financiers.</div>`}
-          <div class="inline mt"><button class="btn" id="cl-import">Importer un dossier de clôture…</button></div>
-        </div>
-
         <div class="panel"><h2>Journal des clôtures ${info('clot.journal')}</h2>
           ${log.length
             ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Action</th><th>Jusqu'au</th><th>Le</th><th>Par</th><th>Motif</th>${avecCab ? '<th></th>' : ''}</tr></thead><tbody>
@@ -6505,81 +6481,6 @@
       // Même table, même branchement — un manque qu'on ne peut pas ouvrir n'est pas un manque,
       // c'est un reproche.
       $$('[data-check]').forEach(b => b.onclick = () => actionDeControle(b.dataset.check).run(checks.find(c => c.id === b.dataset.check)));
-
-      // 9.8.0 — le flux RETOUR. Le fichier de clôture pose les à-nouveaux OFFICIELS du comptable et
-      // verrouille l'exercice : on montre donc ce qui va changer AVANT d'écrire quoi que ce soit.
-      $$('[data-etats]').forEach(b => b.onclick = async () => {
-        const c = (data.clotures || []).find(x => String(x.exercice) === b.dataset.etats);
-        if (!c) return;
-        try { const r = await bridge.ouvrirEtatsCloture({ source: c.exercice, html: c.etatsHtml }); ditOuverture(r, r && r.path ? r.path.split(/[\\/]/).pop() : `les états de ${c.exercice}`); }
-        catch (e) { toast(plainError(e), true); }
-      });
-      if ($('#cl-import')) $('#cl-import').onclick = () => importerCloture();
-
-      async function importerCloture(motDePasse) {
-        let lu;
-        try { lu = await bridge.lireCloture({ motDePasse }); }
-        catch (e) {
-          // Un fichier scellé n'est pas une panne : c'est le cas normal quand le comptable a choisi
-          // un mot de passe. On le demande au lieu d'afficher du rouge (règle 8.0.1).
-          if (codeErreur(e) === 'ERR-ENT-081' && !motDePasse) {
-            promptDialog('Le mot de passe du dossier de clôture',
-              'Ton comptable te le dit au téléphone, jamais dans le même mail que le fichier.', '',
-              v => { if (v) importerCloture(v); }, 'password', { champ: 'Mot de passe', ok: 'Ouvrir le fichier' });
-            return;
-          }
-          return toast(plainError(e), true);
-        }
-        if (!lu) return;
-        const v = C.clotureValide(lu.cloture, { matricule: company().taxId });
-        if (!v.ok) return toast(v.motifs[0], true);
-        const orig = await origineAcceptee(lu, 'Dossier de clôture');
-        if (!orig) return;
-        const cl = lu.cloture;
-        const fin = (cl.exercice && cl.exercice.au) || '';
-        const deja = (data.clotures || []).find(x => String(x.exercice) === String(cl.exercice.annee));
-        const ok = await confirmDialog(
-          `Reprendre la clôture ${cl.exercice.annee} de ton comptable ?\n\n`
-          + `• ${pl(cl.anouveaux.length, 'à-nouveau officiel', 'à-nouveaux officiels')} seront enregistrés.\n`
-          + `• Ton exercice sera VERROUILLÉ jusqu'au ${C.fmtDate(fin)} : plus aucune pièce datée dedans ne pourra être créée, modifiée ou supprimée.\n`
-          + `• ${orig.ligne}\n`
-          + (deja ? `\nUne clôture ${cl.exercice.annee} a déjà été reprise : celle-ci la remplacera.` : ''),
-          'Reprendre la clôture', !!orig.alerte);
-        if (!ok) return;
-        retenirSignature(orig);
-        data.clotures = (data.clotures || []).filter(x => String(x.exercice) !== String(cl.exercice.annee));
-        data.clotures.push({
-          exercice: String(cl.exercice.annee), du: cl.exercice.du, au: fin,
-          recuLe: new Date().toISOString(), cabinet: cl.cabinet || '',
-          origine: lu.origine.niveau, empreinte: lu.origine.empreinte || '',
-          anouveaux: cl.anouveaux, inventaire: cl.inventaire || [], resultat: cl.resultat || 0,
-          etats: cl.etats || null, etatsHtml: lu.etatsHtml || ''
-        });
-        // Le VERROU. Deux règles, et la seconde n'existe que parce que le parcours réel l'a montrée :
-        //  — on ne recule jamais le verrou : si le client avait clôturé plus loin que son comptable,
-        //    lui retirer sa clôture rouvrirait des mois qu'il avait arrêtés ;
-        //  — on ne verrouille pas une période qui n'est pas TERMINÉE sur ce poste. Un cabinet qui
-        //    clôture un exercice encore en cours, ou deux horloges qui ne disent pas la même date,
-        //    ce n'est pas rien : on le DIT, au lieu d'avaler un refus en silence et de laisser
-        //    croire que l'exercice est verrouillé alors qu'il ne l'est pas.
-        const entree = data.clotures[data.clotures.length - 1];
-        let mot = `Clôture ${cl.exercice.annee} reprise`;
-        if (fin > C.today()) {
-          entree.verrouille = false;
-          entree.verrouMotif = `L'exercice finit le ${C.fmtDate(fin)} : il n'est pas encore terminé sur ce poste. Le verrou se posera quand il le sera.`;
-          mot += ` — le verrou attend la fin de l'exercice (${C.fmtDate(fin)}).`;
-        } else if (fin > C.closedUntil(data)) {
-          const r = C.closePeriod(data, fin, { at: Date.now(), by: 'clôture du cabinet', reason: `Clôture ${cl.exercice.annee} reçue du cabinet` });
-          if (r.error) { entree.verrouille = false; entree.verrouMotif = r.error; mot += ` — ${r.error}`; }
-          else { entree.verrouille = true; mot += ` — exercice verrouillé jusqu'au ${C.fmtDate(fin)}.`; }
-        } else {
-          entree.verrouille = true;
-          mot += ` — déjà verrouillé jusqu'au ${C.fmtDate(C.closedUntil(data))}.`;
-        }
-        save(true);
-        toast(mot);
-        draw(); updateNavCounts();
-      }
 
       if ($('#do-close')) $('#do-close').onclick = async () => {
         const warn = blocking.length
@@ -7311,8 +7212,6 @@
       nomOnglet: pane => (SETTINGS_TABS.find(t => t[0] === pane) || [pane, pane])[1],
       ouvrirOnglet: pane => showTab(pane),
       ongletCourant: () => settingsTab,
-      // (plateforme) Les panneaux sans objet en ligne (cachés) ne se comptent ni ne se trouvent.
-      exclus: bridge.panneauxAbsents || [],
       pluriel: pl,
       rienTrouve: (mots, phrase) => `<div class="empty"><p>${phrase} Ou regarde dans l'Aide, qui explique à quoi
         sert chaque réglage.</p>
@@ -7808,10 +7707,8 @@
     return RESUME_VISITES[id] || null;
   }
   const visites = () => VISITES || (!visitesChargees() ? [] : VISITES = SkanVisites.parcours({
-    data: () => data, premier: premierObjet, estDemo: () => C.estDemo(data), Visite, G,
-    // Les données sont-elles déjà chiffrées ? La visite du mot de passe n'a alors plus rien à faire.
-    chiffre: () => !!security.encrypted
-  }).filter(v => !(bridge.visitesAbsentes || []).includes(v.id)));
+    data: () => data, premier: premierObjet, estDemo: () => C.estDemo(data), Visite, G
+  }));
   const visiteParId = id => visites().find(v => v.id === id) || null;
   // Les visites qui concernent CE poste : celle des licences n'existe que chez l'éditeur.
   const visitesVisibles = () => visites().filter(v => typeof v.visible !== 'function' || v.visible());
@@ -8321,7 +8218,7 @@
         <ul class="g-liste">${liste.map(ligne).join('')}</ul></section>`;
     }).join('');
     // Tes réussites : jamais sur l'exemple — celles d'une entreprise inventée ne sont pas les tiennes.
-    const rr = exemple ? null : C.reussites(data, company(), { copieExterne, partage: dossierPartage, enLigne: !!bridge.dessinerAbonnement, comptable: !!($('#foot-comptable') && !$('#foot-comptable').hidden) });
+    const rr = exemple ? null : C.reussites(data, company(), { comptable: !!($('#foot-comptable') && !$('#foot-comptable').hidden) });
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Me guider</span></div><h1>Me guider</h1></div>
         <div class="actions"><button type="button" class="btn" id="g-aide">Ouvrir l'Aide</button></div></div>
@@ -9639,15 +9536,6 @@
       document.addEventListener('visibilitychange', () => { void relireSupport(); });
     }
     if (licence && licence.commande) verifierAchat(false);
-    // La copie de sauvegarde externe ne vit pas dans les données : on la lit une fois ici pour que
-    // « Tes premiers pas » sache si l'étape est faite. Un échec n'empêche rien : l'étape s'affiche
-    // simplement comme à faire.
-    bridge.externalBackupInfo().then(i => {
-      const avant = copieExterne, avantPartage = dossierPartage;
-      copieExterne = !!(i && i.dir && !i.lastError);   // une copie en échec ne coche pas l'étape
-      dossierPartage = !!(i && i.partage);
-      if ((copieExterne !== avant || dossierPartage !== avantPartage) && location.hash === '#/dashboard') render(true);
-    }).catch(() => {});
     $('#brand-company').textContent = data.company.name || 'Ton entreprise';
     accorderNomDossier();
     // La recherche générale, enfin visible et cliquable. La touche est écrite sur le bouton : c'est

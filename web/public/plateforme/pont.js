@@ -810,26 +810,9 @@
     return qs;
   }
 
-  // Les panneaux des Paramètres sans objet sur la plateforme (voir `panneauxAbsents`), avec leur puce du sommaire et leur
-  // résultat de recherche (reglages.js lit l'écran : un panneau caché y restait, et sa puce ne menait nulle part — vu
-  // dans Données et sécurité le 05/10/2026 : « Dossiers », « Sauvegardes », « Copie externe », « Mot de passe »…).
-  // « La clôture de ton comptable » attendait un fichier .skanclose : le cabinet clôt l'exercice ici même (brique 45).
-  // (27/10/2026) « Lecture des factures d'achat » revient : elle dit où la photo est lue, et coupe l'IA de Claude.
-  const PANNEAUX_ABSENTS = ['p-dossiers', 'p-sauvegardes', 'p-externe', 'p-motdepasse', 'p-danger', 'p-maj', 'p-licence', 'p-editeur', 'p-cloture-cabinet'];
   const style = document.createElement('style');
-  style.textContent = `${PANNEAUX_ABSENTS.flatMap((id) => [`#${id}`, `[data-somm="${id}"]`, `[data-go="${id}"]`]).join(', ')} { display: none !important; }
-    .ttn-etat { display: block; min-height: 1.4em; }`;
+  style.textContent = '.ttn-etat { display: block; min-height: 1.4em; }';
   document.head.appendChild(style);
-  // Les visites guidées que « Guide-moi » ne propose pas (adaptation de `visites`, web/v10/exemple.txt) : celles dont
-  // le sujet n'existe pas en ligne (les fichiers et les sauvegardes de l'ordinateur, sa copie de sécurité, les mises à
-  // jour, la licence, un dossier partagé entre deux ordinateurs, la clôture du comptable reçue en fichier), et celles
-  // d'un geste pas encore en ligne, qui reviennent avec leur brique (aucune aujourd'hui : le justificatif joint est
-  // revenu avec les pièces jointes, 1.89.0, et le signalement avec le journal de cet écran, 1.91.0).
-  // Le paquet du mois n'existe plus : le cabinet lit les livres ici même (« Confier mon dossier à mon comptable »,
-  // adaptée dans web/v10/exemple.txt).
-  const VISITES_SANS_OBJET = ['sauvegarde', 'restaurer', 'fichiers', 'mise-a-jour', 'licence', 'partager', 'recevoir-cloture', 'paquet'];
-  /** @type {string[]} */
-  const VISITES_PAS_ENCORE = [];
 
   // ── L'entreprise d'essai, vue à l'ouverture (lot onboarding ; docs/entree.md) ───────────────────
   // Remplie de l'exemple, son bandeau dit « Créer ma vraie entreprise » tant que le compte n'en a pas (`aUneVraieEntreprise`).
@@ -1804,8 +1787,6 @@
       fichiersALire.set(chemin, fichier);
       return { path: chemin, name: fichier.name, size: fichier.size, type: fichier.type };
     },
-    lireCloture: pasEncore('La clôture envoyée par le cabinet'),
-    ouvrirEtatsCloture: pasEncore('Les états de clôture du cabinet'),
     achatTarifs: async () => ({ ouvert: false, raison: 'L\'abonnement se prendra ici quand la plateforme sera ouverte au public.' }),
     achatVerifier: pasEncore('L\'abonnement'),
     achatCommander: pasEncore('L\'abonnement'),
@@ -1820,14 +1801,6 @@
       const [numero, envoi] = (document.querySelector('meta[name="skanfact-code"]')?.getAttribute('content') || 'dev').split(' · ');
       return { version: numero || 'dev', envoi: envoi || null, packaged: false, platform: 'web', macSigned: false };
     },
-    // Les données vivent sur le serveur, plus sur l'ordinateur : l'étape « Mettre tes données à l'abri »
-    // de la v10 (une copie vers iCloud ou une clé) est faite d'elle-même.
-    externalBackupInfo: async () => ({ dir: 'Serveur SkanFact', partage: false }),
-    // Les panneaux des Paramètres qui parlent de l'ordinateur (fichiers, copies, mot de passe du
-    // fichier, licence, mises à jour) : ils n'ont pas d'objet ici. La palette (Ctrl K) les tait aussi.
-    panneauxAbsents: PANNEAUX_ABSENTS,
-    visitesAbsentes: [...VISITES_SANS_OBJET, ...VISITES_PAS_ENCORE],
-
     // L'exemple rempli de la v10 remplaçait les données du dossier par des pièces inventées. Sur la
     // plateforme, l'exemple est l'entreprise d'essai, à part : jamais une pièce inventée dans une
     // vraie entreprise (adaptation de `loadDemo`). La première fois, le serveur la remplit du jeu de la v10

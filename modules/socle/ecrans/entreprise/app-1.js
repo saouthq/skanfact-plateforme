@@ -29,7 +29,6 @@
     loadData: async () => { try { return { data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null }; } catch { return { data: null, corruptFile: null }; } },
     saveData: async (d) => { localStorage.setItem('skanfact', JSON.stringify(d)); return true; },
     dataPath: async () => 'localStorage (mode navigateur)',
-    externalBackupInfo: async () => ({ dir: null }),
     createBackup: async () => null, listBackups: async () => [],
     peekBackup: async () => ({ ok: false, error: 'indisponible' }), restoreBackup: async () => ({ ok: false, error: 'indisponible' }),
     pickLogo: async () => null,
@@ -61,7 +60,6 @@
   let data = null;
   let saveTimer = null;
   const unlockedIds = new Set(); // factures émises déverrouillées « quand même » pour la session
-  const security = { encrypted: false };
   // Aperçu masqué (petit écran) : préférence gardée d'une session à l'autre
   let previewHidden = false;
   try { previewHidden = localStorage.getItem('skanfact.preview') === '0'; } catch (_) {}
@@ -4085,13 +4083,8 @@
 
   // ---------- Accueil ----------
 
-  // L'état de la copie externe vit sur le poste, pas dans les données : on le lit une fois et on le
-  // garde, pour que `firstSteps` reste une fonction pure qu'on peut tester sans Electron.
-  let copieExterne = null;
   // Le numéro de la version qui tourne (`updateVersion`, lu au démarrage) : la barre le montre.
   let versionApp = '';
-  // Un dossier PARTAGÉ ne reçoit pas de copie externe : il vit déjà hors de cet ordinateur (10.14.0).
-  let dossierPartage = false;
 
   // Les premiers pas. Sept étapes, dont l'état est DÉDUIT des données — jamais coché à la main.
   // Le panneau prend la place des quatre compteurs à zéro tant que rien n'a été fait, et disparaît
@@ -4110,7 +4103,6 @@
     // marqués « + Créer un devis » pour deux gestes différents.
     envoiDevis: ['Ouvrir mes devis', () => navigate('#/devis')],
     factures: ['Voir mes factures', () => navigate('#/factures')],
-    sauvegarde: ['Choisir un dossier', () => allerParametres('donnees', 'p-externe')],
     // Les deux étapes facultatives (10.14.0). La découverte REPREND là où elle s'était arrêtée : la
     // recommencer au début ferait relire dix bulles déjà lues.
     decouverte: ['Faire la découverte', () => { const r = decouverteEnPause(); lancerVisite('decouvrir', r ? r.i : 0); }],
@@ -4125,9 +4117,7 @@
     // (plateforme) 1.94.0 — et le curseur se pose sur l'adresse de son comptable (`versInvitation`, lu par l'onglet Cabinet).
     mandat: ['Inviter mon comptable', () => allerInviterComptable()]
   };
-  // Les premiers pas, lus de la MÊME façon partout (accueil, jauge de fin de visite, « Me guider ») :
-  // la copie externe vit sur le poste et la découverte sur la personne — ni l'une ni l'autre dans les
-  // données —, et `firstSteps` reste une fonction pure qu'on teste sans Electron.
+  // Les premiers pas, lus de la MÊME façon partout (accueil, jauge de fin de visite, « Me guider »).
   // (plateforme, lot onboarding) Les premiers pas de la plateforme (plateforme/premiers-pas.js). Ce qui vit sur le serveur
   // (l'adresse vérifiée, le code du téléphone, le mandat) se lit dès le chargement, puis se relit à chaque passage sur
   // l'accueil (au plus toutes les cinq secondes) : un code activé dans Ton compte s'y coche au retour.
@@ -4144,9 +4134,7 @@
     }).catch(() => {}).then(() => { lectureDemarrage = null; });
   }
   relireDemarrage();
-  const lesPas = () => (window.SkanPremiersPas && bridge.etatDuDemarrage
-    ? SkanPremiersPas.etapes(C, data, company(), etatDemarrage || {})
-    : C.firstSteps(data, company(), { copieExterne, partage: dossierPartage, decouverte: !!visitesEtat().faites.decouvrir }));
+  const lesPas = () => SkanPremiersPas.etapes(C, data, company(), etatDemarrage || {});
   // Le panneau est-il à l'écran ? `todoPanel` a besoin de le savoir pour ne pas répéter l'étape 1.
   // Le panneau ne s'affiche que pendant le démarrage : une fois une facture partie, il proposerait
   // « crée ton premier client » à quelqu'un qui a deux ans d'activité — et reprendrait tout l'écran,
@@ -4156,7 +4144,7 @@
   // guider » y mène EN MONTRANT où cliquer, clic par clic.
   const PAS_IMPORT = { client: ['clients', 'Ta liste est dans un tableur ? Importe-la d\'un coup'], catalogue: ['catalogue', 'Tes prix sont dans un tableur ? Importe-les d\'un coup'] };
   const PAS_VISITES = { societe: 'societe', marque: 'marque', client: 'premier-client', catalogue: 'article', devis: 'premier-devis',
-    envoiDevis: 'envoyer', factures: 'devis-facture', sauvegarde: 'sauvegarde', decouverte: 'decouvrir', comptable: 'relier-comptable', mandat: 'relier-comptable' };
+    envoiDevis: 'envoyer', factures: 'devis-facture', decouverte: 'decouvrir', comptable: 'relier-comptable', mandat: 'relier-comptable' };
   // L'accueil de la toute première fois (10.14.0). Skander : « appliquer la visite guidée au début,
   // sur un exemple de données ; et quand il passe à sa vraie entreprise, la visite pour le guider
   // dans chaque étape ». Il vit DANS le panneau des premiers pas, pas dans une fenêtre : une fenêtre
@@ -15370,21 +15358,6 @@
   // l'onglet Cabinet, et le bandeau posé en face de la pièce que la question vise. Recopiée dans
   // les deux, elle divergerait au premier ajustement (7.29.0).
   const repondue = q => !!(q && q.reponse && (String(q.reponse.texte || '').trim() || q.reponse.piece));
-  // 10.13.0 — l'ORIGINE d'un envoi du cabinet (clôture, questions), jugée par la règle du cœur
-  // (`C.verdictEnvoiCabinet`). Rend null quand l'envoi est refusé — et le dit —, sinon le verdict :
-  // sa `ligne` s'écrit dans la confirmation, et la signature à retenir (`epingler`) ne se retient
-  // qu'une fois l'import ACCEPTÉ, jamais avant. Une autre clé n'est pas un cul-de-sac : on peut
-  // l'accepter, mais seulement en disant qu'on a lu l'empreinte au comptable (règle 9.2.0).
-  async function origineAcceptee(lu, quoi) {
-    const v = C.verdictEnvoiCabinet(data.cabinetSignature, lu.origine);
-    if (v.ok) return v;
-    if (v.etat !== 'autre-cle') { await infoDialog(quoi + ' refusé', v.texte); return null; }
-    const force = await confirmDialog(v.texte + '\n\nAccepter cette nouvelle signature ?', 'J\'ai vérifié avec mon comptable : accepter', true, { prudent: true, titre: 'Une autre signature pour ton comptable' });
-    if (!force) return null;
-    return { ok: true, etat: 'nouvelle', alerte: true, epingler: v.recue,
-      ligne: `Nouvelle signature de ton cabinet (${v.recue}) : elle remplacera celle qui était retenue.` };
-  }
-  const retenirSignature = v => { if (v && v.epingler) data.cabinetSignature = { empreinte: v.epingler, depuis: Date.now() }; };
 
   // 10.13.0 — la pièce qu'une question NOMME s'ouvre (7.15.0) : « FAC-2026-022 » en gras, sans lien,
   // obligeait à la chercher dans la liste des factures pour lire ce que le comptable demande. Une
@@ -15540,7 +15513,6 @@
     // Les avoirs et acomptes sans facture (10.2.0). On pose le filtre sur la liste : arriver sur
     // quarante achats quand deux posent question est la même impasse que ne pas pouvoir cliquer.
     'achat-impute': { label: 'Voir les pièces à rattacher', run: vers('#/achats', () => filtreAchats(A_RATTACHER)) },
-    sauvegarde: { label: 'Choisir un dossier', run: vers('#/parametres', () => { settingsTab = 'donnees'; settingsFocus = 'p-externe'; }) },
     // Les questions du comptable (9.10.0). Elles vivent dans l'onglet Cabinet, à côté du paquet
     // qui les a apportées et de celui qui emportera les réponses.
     questions: { label: 'Voir les questions', run: vers('#/compta', () => { comptaState.tab = 'cabinet'; pageFocus = 'p-questions'; }) }
@@ -15583,8 +15555,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { copieExterne,
-      reserves: licence.reserves || [] });
+    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [] });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme
@@ -15945,7 +15916,7 @@
   // « → Apparence »…) ne correspondaient plus à aucune entrée, donc ne rendaient plus rien du tout.
   // Engendrés depuis `SETTINGS_PANNEAUX`, ils ne peuvent plus se périmer.
   function reglagesDePalette() {
-    return Object.keys(SETTINGS_PANNEAUX).filter(id => !(bridge.panneauxAbsents || []).includes(id)).filter(id => !SETTINGS_PANNEAUX[id].visible || SETTINGS_PANNEAUX[id].visible()).map(id => {
+    return Object.keys(SETTINGS_PANNEAUX).filter(id => !SETTINGS_PANNEAUX[id].visible || SETTINGS_PANNEAUX[id].visible()).map(id => {
       const p = SETTINGS_PANNEAUX[id];
       const court = p.titre.split(' — ')[0];
       return {

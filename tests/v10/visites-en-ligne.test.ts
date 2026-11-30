@@ -45,9 +45,9 @@ function charger(etat: { donnees?: () => unknown; fenetre?: () => boolean; hash?
   bac.self = bac;
   vm.createContext(bac);
   for (const f of ['plateforme/pont.js', 'v10/visite.js', 'v10/visites.js']) vm.runInContext(lireEcran(f), bac, { filename: f });
-  const pont = bac.skanfact as { panneauxAbsents: string[]; piecesJointes?: boolean; visitesAbsentes?: string[]; dessinerMandat: (el: unknown) => Promise<void> };
+  const pont = bac.skanfact as { piecesJointes?: boolean; dessinerMandat: (el: unknown) => Promise<void> };
   const visites = (bac.SkanVisites as { parcours: (ctx: unknown) => Visite[] }).parcours({
-    data: () => etat.donnees?.() ?? {}, premier: () => null, estDemo: () => false, editeur: () => false, Visite: bac.Visite, G: { INFO: {} }, chiffre: () => false,
+    data: () => etat.donnees?.() ?? {}, premier: () => null, estDemo: () => false, editeur: () => false, Visite: bac.Visite, G: { INFO: {} },
   });
   return { pont, visites, moteur: bac.Visite as { decider: (s: Record<string, unknown>) => string | null } };
 }
@@ -70,9 +70,10 @@ function alternatives(cible: unknown): string[] {
 
 describe('les visites de l\'entreprise, en ligne', () => {
   const { pont, visites, moteur } = charger();
-  // Ce que la version en ligne ne montre pas : les panneaux des Paramètres sans objet (pont.js, `panneauxAbsents`), et
-  // le bouton du justificatif tant que le serveur ne garde pas les fichiers (`piecesJointes`, web/v10/achats-lot.txt).
-  const absents = [...pont.panneauxAbsents.map((id) => `#${id}`), ...(pont.piecesJointes === false ? ['#attach-top'] : [])];
+  // Ce que la version en ligne ne montre pas : le bouton du justificatif tant que le serveur ne garde pas les fichiers
+  // (`piecesJointes`, web/v10/achats-lot.txt). (1.390.75) Les panneaux de l'application de bureau ne sont plus cachés :
+  // ils n'existent plus, et le test qui suit exige que les visites n'en visent aucun.
+  const absents = pont.piecesJointes === false ? ['#attach-top'] : [];
   const absente = (alt: string) => absents.some((a) => new RegExp(`${a}(?![\\w-])`).test(alt));
   const surUnAbsent = (e: Etape) => { const a = alternatives(e.cible); return a.length > 0 && a.every(absente); };
 
@@ -87,16 +88,18 @@ describe('les visites de l\'entreprise, en ligne', () => {
   });
 
   // Retour de Skander (05/10/2026 ; docs/exemple.md) : en refaisant la découverte en ligne, neuf visites attendaient un
-  // panneau absent (les sauvegardes, les mises à jour, la licence…). « Guide-moi » ne propose pas celles que le point de
-  // contact nomme (`visitesAbsentes`, adaptation de `visites`) ; toutes les autres vont au bout.
-  it('une visite que « Guide-moi » propose en ligne n\'attend jamais un élément que la version en ligne ne montre pas', () => {
-    const retirees = new Set(pont.visitesAbsentes ?? []);
-    // Chaque visite retirée existe : une liste qui nomme une visite disparue ne retire rien.
-    expect([...retirees].filter((id) => !visites.some((v) => v.id === id))).toEqual([]);
-    const enAttente = (v: Visite) => (v.etapes ?? []).filter((e) => surUnAbsent(e) && !e.facultatif).map((e) => `${v.id} : ${e.titre}`);
-    expect(visites.filter((v) => !retirees.has(v.id)).flatMap(enAttente)).toEqual([]);
-    // Le test mesure : sans la liste, des visites attendraient un panneau absent.
-    expect(visites.filter((v) => retirees.has(v.id)).flatMap(enAttente).length).toBeGreaterThan(0);
+  // panneau absent (les sauvegardes, les mises à jour, la licence…). (1.390.75) Ces visites et ces panneaux sont retirés
+  // du code : une visite ne vise plus aucun panneau des Paramètres qui n'existe pas dans l'application.
+  it('aucune visite ne vise un panneau des Paramètres que l\'application ne pose pas', () => {
+    const app = lireEcran('v10/app.js');
+    const poses = new Set([...app.matchAll(/'(p-[a-z0-9-]+)': \{ onglet:/g)].map((m) => m[1]));
+    for (const m of app.matchAll(/id="(p-[a-z0-9-]+)"/g)) poses.add(m[1]);
+    const vises = visites.flatMap((v) => (v.etapes ?? []).flatMap((e) => alternatives(e.cible))
+      .flatMap((c) => [...c.matchAll(/#(p-[a-z0-9-]+)/g)].map((m) => ({ visite: v.id, panneau: m[1] }))));
+    // Le test mesure : des visites visent bien des panneaux des Paramètres.
+    expect(vises.length).toBeGreaterThan(3);
+    expect(vises.filter((x) => !poses.has(x.panneau)).map((x) => `${x.visite} : #${x.panneau}`)).toEqual([]);
+    expect(visites.filter((v) => ['sauvegarde', 'restaurer', 'motdepasse', 'mise-a-jour', 'licence', 'paquet', 'recevoir-cloture'].includes(v.id))).toEqual([]);
   });
 
   // Lot onboarding (09/10/2026) : « Relier mon comptable » faisait taper son adresse et importer son fichier
@@ -119,7 +122,7 @@ describe('les visites de l\'entreprise, en ligne', () => {
     expect(cibles).toEqual(['#p-cabinet-mandat', '#mandat-perimetre', '#mandat-inviter', '#mandat-code', '#mandat-confier']);
     expect(cibles.filter((c) => !dessines.has(c))).toEqual([]);
     expect(JSON.stringify(relier)).not.toMatch(/appairage|paquet|adresse de ton comptable/i);
-    expect(pont.visitesAbsentes).toContain('paquet');
+    expect(visites.some((v) => v.id === 'paquet')).toBe(false);
   });
 
   // La découverte, jouée en entier sur l'exemple versé (05/10/2026), décrivait l'application de bureau en cinq bulles :
@@ -149,9 +152,8 @@ describe('les visites de l\'entreprise, en ligne', () => {
   // parler la bulle des pièces jointes, que la version en ligne ne montre pas (vu à la souris). Une étape facultative
   // posée sur un élément absent se saute d'elle-même ; ce qu'une étape éclaire À CÔTÉ de sa cible, lui, ne se saute pas.
   it('ce qu\'une étape éclaire à côté de sa cible existe en ligne : la bulle ne décrit pas un panneau absent', () => {
-    const retirees = new Set(pont.visitesAbsentes ?? []);
     const eclaire = (e: Etape) => alternatives(e.eclairer);
-    const fautives = visites.filter((v) => !retirees.has(v.id))
+    const fautives = visites
       .flatMap((v) => (v.etapes ?? []).filter((e) => eclaire(e).some(absente)).map((e) => `${v.id} : ${e.titre}`));
     expect(fautives).toEqual([]);
     // Le test mesure : des étapes éclairent bien quelque chose à côté de leur cible.

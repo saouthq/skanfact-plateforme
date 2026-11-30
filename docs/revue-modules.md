@@ -9110,3 +9110,22 @@ décrivaient l'application de bureau 10.x, la plateforme ne les montrait jamais,
 garde — il les aurait montrées le jour où la plateforme atteindrait un numéro 10. Les deux tests qui vérifiaient que la
 carte et le bouton « Nouveautés » ne s'affichent pas en ligne restent, et passent toujours ; leurs preuves, qui
 retiraient une garde qui n'existe plus, sont retirées.
+
+## 1.390.75 — Nettoyage 4 : les visites, les bulles et les étapes de l'application de bureau (30/11/2026)
+
+Le lot précédent avait retiré les écrans ; restait tout ce qui les décrivait ou y menait, et que le pont cachait par une
+liste (`panneauxAbsents`, `visitesAbsentes`). Ces listes n'ont plus rien à cacher : elles sont retirées, et le test des
+visites exige désormais qu'aucune ne vise un panneau des Paramètres que l'application ne pose pas.
+
+- **Neuf visites guidées** retirées : la copie de sécurité, le mot de passe du fichier, la restauration d'une
+  sauvegarde, le dossier partagé entre deux ordinateurs, le paquet du mois, la clôture reçue en fichier, les fichiers
+  de l'ordinateur, les mises à jour et la licence collée. Celle du mot de passe était encore proposée en ligne et menait
+  à un panneau caché. Les « suites » qui les nommaient sont recollées, et 41 explications de boutons disparus
+  (sauvegardes, copie externe, mot de passe, mises à jour, paquet…) quittent la visite guidée.
+- **Le panneau « La clôture de ton comptable »** et son import d'un fichier `.skanclose` : en ligne, le cabinet clôt
+  l'exercice ici même, et le pont répondait « pas encore en ligne ». Avec lui partent la vérification de la signature
+  du cabinet (`verdictEnvoiCabinet`) et la signature retenue dans les données.
+- **L'étape « Mettre tes données à l'abri »** (copie vers une clé USB ou iCloud), sa ligne « À faire », et l'ancienne
+  liste des premiers pas du moteur (`firstSteps`) : en ligne, les premiers pas viennent de `premiers-pas.js` et les
+  données vivent sur le serveur. « Tes réussites » ne dit plus que ce qui est vrai en ligne.
+- **66 bulles d'aide (« i »)** que plus aucun écran ne posait (licences, mot de passe, sauvegardes, trésorerie de la v10…).

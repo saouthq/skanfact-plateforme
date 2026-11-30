@@ -1171,9 +1171,6 @@ prouver "l'exemple écrit dans la vraie entreprise" $PONT \
       return {};" "      void appelCompte('POST', \`/entreprises/\${encodeURIComponent(ent)}/exemple\`);
       return {};" \
   "ailleurs, l'exemple part vers l'écran qui le prépare, la visite dans son adresse : rien ne se crée ni ne se verse d'ici"
-prouver "« Tout effacer » laissé sur la plateforme" $PONT \
-  "'p-motdepasse', 'p-danger', 'p-maj'" "'p-motdepasse', 'p-maj'" \
-  "$VR"
 prouver "un fichier exporté qui perd son nom" $PONT \
   "    a.href = url; a.download = propre; a.hidden = true;" "    a.href = url; a.download = 'export.txt'; a.hidden = true;" \
   "$VR"
@@ -7642,9 +7639,6 @@ prouver 'l'"'"'attestation de retenue sans dire où elle s'"'"'établit' modules
 prouver "le bouton du justificatif encore absent en ligne" web/public/plateforme/pont.js \
   "    piecesJointes: true," "    piecesJointes: false," \
   "dans « Saisir une facture d'achat », l'étape du justificatif vise un bouton qui existe en ligne (1.89.0)"
-prouver "la visite « Joindre un justificatif » encore cachée en ligne" web/public/plateforme/pont.js \
-  "  const VISITES_PAS_ENCORE = [];" "  const VISITES_PAS_ENCORE = ['justificatif'];" \
-  "Skander, sur un compte neuf : l'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu'au brouillon"
 prouver "l'objet d'un avoir qui invite à dire ce qu'on a acheté" modules/socle/ecrans/entreprise/app-1.js \
   "        if (objet) objet.placeholder = inviteObjet(p.kind);
 " "" \
@@ -7731,7 +7725,7 @@ EPV5="l'exemple déjà là s'ouvre aussitôt ; sans vraie entreprise, son bandea
 PPE="jamais dans une entreprise d'essai, même sans l'exemple"
 VMA="« Confier mon dossier à mon comptable » ne vise que le panneau du mandat"
 EXP=web/src/ecrans/ExemplePrepare.tsx
-VEL="une visite que « Guide-moi » propose en ligne n'attend jamais un élément que la version en ligne ne montre pas"
+VEL="aucune visite ne vise un panneau des Paramètres que l'application ne pose pas"
 VELT="la découverte proposée en ligne ne décrit pas l'application de bureau"
 EXV=serveur/v10/exemple.ts
 prouver "l'exemple versé dans une vraie entreprise" $EXV \
@@ -7813,9 +7807,6 @@ prouver "l'entreprise d'essai ouverte « telle quelle » renvoyée vers la prép
   "    try { if (sessionStorage.getItem('skanfact.essai_tel_quel') === ent) return; } catch { /* sans stockage : la préparation */ }
 " "" \
   "$EPV1"
-prouver "« Guide-moi » qui propose encore d'envoyer le paquet du mois" $PONT \
-  ", 'recevoir-cloture', 'paquet'];" ", 'recevoir-cloture'];" \
-  "$VMA"
 prouver "le panneau du mandat sans cadre pour ce qu'on confie" $PONT \
   '<div id="mandat-perimetre">${PERIMETRES.map(([k, l, d]) => `<label class="check"><input type="checkbox" data-perimetre="${k}"${k === '"'"'paie'"'"'' '<div>${PERIMETRES.map(([k, l, d]) => `<label class="check"><input type="checkbox" data-perimetre="${k}"${k === '"'"'paie'"'"'' \
   "$VMA"
@@ -7857,12 +7848,6 @@ prouver "le lien qui revient ne mène pas à l'entreprise quittée" web/src/ecra
 prouver "la page de la vraie entreprise qui oublie la visite demandée" web/src/ecrans/EntrepriseNeuve.tsx \
   "    creee(r.corps.id, visite);" "    creee(r.corps.id, '');" \
   "$EPV5"
-prouver "« Guide-moi » qui propose en ligne de revenir à une sauvegarde" $PONT \
-  "  const VISITES_SANS_OBJET = ['sauvegarde', 'restaurer'," "  const VISITES_SANS_OBJET = ['sauvegarde'," \
-  "$VEL"
-prouver "les puces des Paramètres qui mènent à un panneau absent" $PONT \
-  "PANNEAUX_ABSENTS.flatMap((id) => [\`#\${id}\`, \`[data-somm=\"\${id}\"]\`, \`[data-go=\"\${id}\"]\`])" "PANNEAUX_ABSENTS.flatMap((id) => [\`#\${id}\`])" \
-  "$VR"
 prouver "« Commencer la découverte » qui ouvre l'exemple sans la découverte" web/src/App.tsx \
   "setDemande({ ecran: 'exemple', visite: 'decouvrir' })" "setDemande({ ecran: 'exemple', visite: 'exemple' })" \
   "$EXW"
@@ -7893,9 +7878,6 @@ prouver "« Nouvelle entreprise… » qui demande un nom dans une petite fenêtr
 prouver "la visite du comptable qui vise encore le fichier d'appairage" modules/socle/visites/visites.js \
   "si: () => !!\$('#mandat-perimetre'), cible: '#mandat-perimetre'," "si: () => !!\$('#mandat-perimetre'), cible: '#cab-import'," \
   "$VMA"
-prouver "« Me guider » qui propose en ligne les visites sans objet" modules/socle/ecrans/entreprise/app-2.js \
-  "  }).filter(v => !(bridge.visitesAbsentes || []).includes(v.id)));" "  }));" \
-  "$EXW"
 prouver "« Guide-moi » d'une nouvelle facture sans « Faire une facture »" modules/socle/visites/visites.js \
   "      surLaPage: cle => cle !== 'doc' || /^#\\/doc\\/new\\/facture/.test(hash())," "      surLaPage: () => false," \
   "$EXW"
@@ -8439,9 +8421,6 @@ prouver "le mot de passe de SkanFact posé par Chrome dans celui d'El Fatoora" w
 prouver "le mot de passe de SkanFact posé par Chrome dans la clé Konnect" web/public/plateforme/pont.js \
   '<input data-champ="cle" type="password" autocomplete="new-password"' '<input data-champ="cle" type="password" autocomplete="off"' \
   "$KDK"
-prouver "la recherche des réglages compte des panneaux absents" modules/socle/ecrans/entreprise/app-2.js \
-  "      exclus: bridge.panneauxAbsents || []," "      exclus: []," \
-  "$KD1"
 prouver "le bandeau « Il manque » qui ne se redessine pas à l'enregistrement" modules/socle/ecrans/entreprise/app-2.js \
   "      if (\$('#set-manque-zone')) \$('#set-manque-zone').innerHTML = bandeauManques(C.companyGaps(company()));" "      if (false) \$('#set-manque-zone').innerHTML = bandeauManques(C.companyGaps(company()));" \
   "$KD1"
@@ -9064,9 +9043,6 @@ prouver "l'adresse à vérifier lue comme vérifiée" web/public/plateforme/pont
 prouver "le relais d'e-mails du serveur jamais lu" web/public/plateforme/pont.js \
   "courriel: !!c.courriel," "courriel: false," \
   "$PPW2"
-prouver "les premiers pas de la v10 sur la plateforme" modules/socle/ecrans/entreprise/app-1.js \
-  "  const lesPas = () => (window.SkanPremiersPas && bridge.etatDuDemarrage" "  const lesPas = () => (false" \
-  "$PPW1"
 prouver "l'accueil qui ne relit pas le serveur" modules/socle/ecrans/entreprise/app-1.js \
   "    relireDemarrage();
     const p = lesPas();" "    const p = lesPas();" \
@@ -18359,9 +18335,6 @@ prouver 'une pièce jointe reconnue à son nom (un SVG appelé .pdf accepté)' s
 prouver 'une pièce jointe de plus de 10 Mo acceptée' serveur/v10/pieces-jointes.ts \
   $'if (fichier.length > LIMITE_PIECE) {' $'if (fichier.length > LIMITE_PIECE * 2) {' \
   'ni photo ni PDF (aux octets, pas au nom), ou plus de 10 Mo : refusé, rien de gardé'
-prouver 'le panneau des pièces jointes encore caché sur la plateforme' web/public/plateforme/pont.js \
-  $'\'p-editeur\', \'p-cloture-cabinet\'' $'\'p-editeur\', \'p-pj\', \'p-cloture-cabinet\'' \
-  'joint, ouvert, téléchargé, gardé après un rechargement, puis retiré'
 prouver '« Ouvrir » une pièce jointe qui laisse un onglet vide' modules/socle/ecrans/entreprise/app-1.js \
   "\${image ? \`<img src=\"\${lu.adresse}\" alt=\"\${h(nom)}\">\`" "\${image ? \`<img alt=\"\${h(nom)}\">\`" \
   "joint, ouvert, téléchargé, gardé après un rechargement, puis retiré"
@@ -18412,9 +18385,6 @@ prouver 'une erreur de l'\''écran que le journal ne note pas' web/public/platef
   'l'\''erreur de l'\''écran se lit, part avec la demande si on le coche, et pas sinon'
 prouver 'le journal de l'\''écran envoyé même décoché' modules/socle/ecrans/entreprise/app-2.js \
   $'          if ($(\'#sup-journal\', root) && $(\'#sup-journal\', root).checked) texte = avecJournal(texte, journalEcran);' $'          if ($(\'#sup-journal\', root)) texte = avecJournal(texte, journalEcran);' \
-  'l'\''erreur de l'\''écran se lit, part avec la demande si on le coche, et pas sinon'
-prouver '« Aide et dépannage » encore caché en ligne' web/public/plateforme/pont.js \
-  $'\'p-editeur\', \'p-cloture-cabinet\'' $'\'p-editeur\', \'p-depannage\', \'p-cloture-cabinet\'' \
   'l'\''erreur de l'\''écran se lit, part avec la demande si on le coche, et pas sinon'
 prouver 'la case du journal décochée d'\''avance' modules/socle/ecrans/entreprise/app-2.js \
   $'<input type="checkbox" id="sup-journal" checked>' $'<input type="checkbox" id="sup-journal">' \
@@ -30958,13 +30928,13 @@ prouver $'numerotation-cases-nommees' modules/socle/ecrans/entreprise/app-2.js \
   $'facture: \'Dernier numéro\'' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
 prouver $'reussites-abri-en-ligne' modules/socle/moteur/core-2.js \
-  $'fait: !!o.enLigne || !!o.copieExterne || !!o.partage,' \
-  $'fait: !!o.copieExterne || !!o.partage,' \
-  $'en ligne, les données sont à l’abri sans copie ni dossier partagé, et la phrase ne parle plus de « cet ordinateur » comme d’un coffre'
+  $'{ id: \'abri\', titre: \'Données à l\\\'abri\', fait: true,' \
+  $'{ id: \'abri\', titre: \'Données à l\\\'abri\', fait: false,' \
+  $'les données sont à l’abri en ligne, et la phrase ne parle plus de « cet ordinateur » comme d’un coffre'
 prouver $'reussites-comptable-relie' modules/socle/moteur/core-2.js \
-  $'titre: o.enLigne ? \'Ton comptable relié\' : \'Premier paquet au comptable\'' \
-  $'titre: \'Premier paquet au comptable\'' \
-  $'en ligne, la ligne du comptable s’appelle « Ton comptable relié » et se coche quand un cabinet est relié, pas à un paquet'
+  $'{ id: \'comptable\', titre: \'Ton comptable relié\',' \
+  $'{ id: \'comptable\', titre: \'Premier paquet au comptable\',' \
+  $'la ligne du comptable s’appelle « Ton comptable relié » et se coche quand un cabinet est relié, pas à un paquet'
 prouver $'barre-famille-de-la-page' modules/socle/ecrans/entreprise/app-1.js \
   $'b.classList.toggle(\'ici\', !auQuotidien' \
   $'b.classList.toggle(\'ici\', false && !auQuotidien' \

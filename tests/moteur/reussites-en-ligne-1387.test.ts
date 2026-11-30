@@ -17,21 +17,20 @@ const ligne = (o: Record<string, unknown>, id: string): Ligne => {
 };
 
 describe('les réussites en ligne (issue 14, ENTSOCLE-21)', () => {
-  it('en ligne, les données sont à l’abri sans copie ni dossier partagé, et la phrase ne parle plus de « cet ordinateur » comme d’un coffre', () => {
-    const l = ligne({ enLigne: true }, 'abri');
+  it('les données sont à l’abri en ligne, et la phrase ne parle plus de « cet ordinateur » comme d’un coffre', () => {
+    const l = ligne({}, 'abri');
     expect(l.fait).toBe(true);
     expect(l.quoi).toContain('en ligne');
     expect(l.quoi).not.toContain('copie automatique');
   });
-  it('en ligne, la ligne du comptable s’appelle « Ton comptable relié » et se coche quand un cabinet est relié, pas à un paquet', () => {
-    expect(ligne({ enLigne: true, comptable: false }, 'comptable').titre).toBe('Ton comptable relié');
-    expect(ligne({ enLigne: true, comptable: false }, 'comptable').fait).toBe(false);
-    expect(ligne({ enLigne: true, comptable: true }, 'comptable').fait).toBe(true);
-    expect(ligne({ enLigne: true, comptable: true }, 'comptable').quoi).not.toContain('paquet');
+  it('la ligne du comptable s’appelle « Ton comptable relié » et se coche quand un cabinet est relié, pas à un paquet', () => {
+    expect(ligne({ comptable: false }, 'comptable').titre).toBe('Ton comptable relié');
+    expect(ligne({ comptable: false }, 'comptable').fait).toBe(false);
+    expect(ligne({ comptable: true }, 'comptable').fait).toBe(true);
+    expect(ligne({ comptable: true }, 'comptable').quoi).not.toContain('paquet');
   });
-  it('hors ligne, rien ne change : la copie externe et le premier paquet', () => {
-    expect(ligne({}, 'abri').fait).toBe(false);
-    expect(ligne({ copieExterne: true }, 'abri').quoi).toContain('copie automatique');
-    expect(ligne({}, 'comptable').titre).toBe('Premier paquet au comptable');
+  // (1.390.75) La version de bureau (copie externe, premier paquet) est retirée : il n'y a plus de « hors ligne ».
+  it('aucune réussite ne parle de copie ni de paquet', () => {
+    expect(lignes({}).map((x) => `${x.titre} ${x.quoi}`).join(' ')).not.toMatch(/copie automatique|paquet/);
   });
 });

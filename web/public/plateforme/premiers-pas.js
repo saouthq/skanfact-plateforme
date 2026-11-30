@@ -4,9 +4,8 @@
 // porte et l'assistant viennent de faire), ton RIB quand on te paie par virement, la protection de ton compte, ton
 // premier client, ton premier devis ; puis, facultatifs, ta facture à ton image et ton comptable.
 //
-// Ils remplacent ceux de la v10 (`C.firstSteps`) sur la plateforme, et gardent leur forme : la v10 les lit partout de la
-// même façon (l'accueil, la jauge de fin de visite, « Me guider »), et un compteur se calcule avec la liste qu'il
-// annonce. Ce qui vit sur le serveur (l'adresse vérifiée, le code du téléphone, le mandat confié à un cabinet) arrive
+// La v10 les lit partout de la même façon (l'accueil, la jauge de fin de visite, « Me guider »), et un compteur se
+// calcule avec la liste qu'il annonce. Ce qui vit sur le serveur (l'adresse vérifiée, le code du téléphone, le mandat confié à un cabinet) arrive
 // par le point de contact (`etatDuDemarrage`) ; tant qu'il n'est pas lu, rien ne se dit fait ni à faire de travers : le
 // compte compte comme fait, le code comme à faire.
 (function () {
@@ -16,7 +15,7 @@
   const txt = (v) => String(v == null ? '' : v).trim();
 
   /**
-   * Une étape, sous la forme que la v10 lit (`C.firstSteps`) ; `badge`, `reco`, `recommande` et `attente` sont de la
+   * Une étape, sous la forme que la v10 lit ; `badge`, `reco`, `recommande` et `attente` sont de la
    * plateforme.
    * @typedef {{ id: string, titre: string, fait: boolean, action: string | null, quoi: string, badge?: string,
    *   reco?: boolean, recommande?: boolean, facultatif?: boolean, attente?: string }} Etape

@@ -285,7 +285,6 @@
   b('#rel-q', "Cherche une facture à relancer : numéro, client, objet.", { nom: 'Recherche' });
   b('#f', "Ne garder que ceux qui ont un impayé, ou aucun document.", { nom: 'Filtre' });
   b('#cat', "Ne garder qu'une catégorie de dépense.", { nom: 'Catégorie' });
-  b('#pay-h', "Replie ou déplie la liste de ce que tu dois payer.", { nom: 'À payer' });
   b('[data-payx]', "Note le règlement de cette facture fournisseur.", { nom: 'Régler' });
 
   // ---------- l'éditeur de pièce ----------
@@ -353,7 +352,6 @@
   // ---------- clients et fournisseurs ----------
   b('#new-fac', "Crée une facture pour ce client, déjà rempli.");
   b('#new-dev', "Crée un devis pour ce client, déjà rempli.");
-  b('#go-rel', "Ouvre la page Relances filtrée sur ce client : seules ses factures en retard restent à l'écran. Efface la recherche pour revoir tout le monde.");
   b('#cl-notes', "Ce qu'il faut se rappeler sur ce client (habitudes de paiement, interlocuteur). Enregistré tout seul, jamais imprimé.", { nom: 'Notes internes' });
   b('#asuivre-ok', "Ouvre la fiche du client.");
   b('#buy', "Saisis un achat chez ce fournisseur, déjà rempli.");
@@ -371,7 +369,6 @@
   b('#c-toggle', "Suspend le contrat (plus aucune facture) ou le reprend.");
   b('#c-gen', "Prépare tout de suite la prochaine facture, sans attendre la date.");
   b('#c-gen2', "Prépare le brouillon de la prochaine facture.");
-  b('#c-more-btn', "Les gestes plus rares : supprimer le contrat.");
 
   // ---------- achats ----------
   b('#new-dep', "Saisis une dépense du quotidien (carburant, fournitures) — plus courte qu'une facture d'achat.");
@@ -428,8 +425,6 @@
   b('#rf-save', "Enregistre les barèmes. Les bulletins déjà établis ne changent pas : ils gardent leur calcul.");
   b('#edit-emp', "Modifie la fiche du salarié.");
   b('#new-slip', "Établit un bulletin pour ce salarié.");
-  b('#hr-doc', "Établit un document : attestation de travail, certificat, solde de tout compte.");
-  b('#hf-gerant-go', "Ouvre ta fiche société sur le nom du gérant : c'est lui que l'attestation nomme « Je soussigné ».");
   b('[data-hr]', "Établit un document pour ce salarié.", { nom: 'Établir un document' });
   b('#add-lv', "Note un congé ou une absence.");
   b('#add-av', "Note une avance sur salaire.");
@@ -583,13 +578,6 @@
   b('#do-close', "Clôture ce mois : plus aucune pièce datée de ce mois ne pourra changer. SkanFact fait ses contrôles avant, sans jamais bloquer.");
   b('#close-to', "Clôture d'un coup jusqu'à un mois plus récent.");
   b('#do-reopen', "Rouvre une période clôturée — avec un motif : c'est la seule trace qui expliquera pourquoi un chiffre a changé.");
-  b('#cl-import', "Importe le dossier de clôture de ton comptable : ses à-nouveaux officiels.");
-  b('#cab-month', "Le mois du paquet.", { nom: 'Mois' });
-  b('#cab-build', "Fabrique le paquet du mois : journaux, pièces et justificatifs, en un fichier.");
-  b('#cab-mail', "Envoie le paquet à ton comptable.");
-  b('#cab-goclose', "Clôture le mois avant de l'envoyer : un paquet n'est définitif que si le mois est clôturé.");
-  b('#cab-vers-factures', "Ouvre les factures.");
-  b('#cab-vers-mois', "Ouvre le mois cité.");
   b('#c-plus', "L'option « Comptabilité complète » : grand livre, balance, états financiers.");
 
   // ---------- paramètres ----------
@@ -612,30 +600,10 @@
   b('#set-idee', "Propose une amélioration : ce que tu aimerais faire, et comment tu t'en sors aujourd'hui.");
   b('#set-log', "Ouvre le journal technique (utile quand on te dépanne).");
   b('#set-aide', "Ouvre l'Aide.");
-  b('#dos-add', "Crée une autre entreprise sur cet ordinateur (chacune a ses propres données).");
-  b('#dos-share', "Partage ce dossier avec quelqu'un (dans un dossier commun) : vous travaillez tous les deux sur les mêmes données.");
-  b('#dos-join', "Ouvre un dossier déjà partagé par quelqu'un d'autre.");
-  b('#dev-name', "Le nom de cet ordinateur, tel qu'il apparaît quand vous travaillez à deux.", { nom: 'Nom du poste' });
-  b('#dev-save', "Renomme cet ordinateur.");
-  b('#backup-now', "Prend une sauvegarde tout de suite (SkanFact en prend déjà une chaque jour).");
-  b('#open-backups', "Ouvre le dossier des sauvegardes.");
   b('[data-restore]', "Remet tes données dans l'état de cette sauvegarde. SkanFact te dit d'abord ce que tu vas perdre.", { nom: 'Restaurer…', cle: 'restore' });
-  b('#export-data', "Exporte toutes tes données en un fichier.");
-  b('#import-data', "Remplace tes données par un fichier exporté (une sauvegarde est prise avant).");
-  b('#ext-choose', "Choisis un dossier (clé USB, iCloud, OneDrive) où SkanFact recopie tes données tout seul : l'étape que tout le monde saute, et la seule dont l'absence coûte tout.");
-  b('#ext-remove', "Arrête la copie automatique.");
-  b('#sec-set', "Protège tes données par un mot de passe : sans lui, personne ne peut les ouvrir.");
-  b('#sec-change', "Change le mot de passe.");
-  b('#sec-lock', "Verrouille SkanFact tout de suite.");
-  b('#sec-remove', "Retire le mot de passe.");
   b('#load-demo', "Charge l'entreprise d'exemple (cinq ans d'activité) ; tes données sont mises de côté.");
-  b('#wipe-data', "Efface toutes tes données (une sauvegarde est prise avant, et il faut taper EFFACER).");
   b('#cancel-set', "Oublie les modifications non enregistrées de la page.");
   b('#set-vers-aide', "Ouvre l'Aide.");
-  b('#cab-import', "Importe le fichier d'appairage de ton cabinet : tes paquets lui seront chiffrés.");
-  b('#cab-repair', "Remplace le cabinet appairé par un autre.");
-  b('#cab-unpair', "Retire le cabinet appairé.");
-  b('#cab-oublier-sig', "Oublie la signature retenue de ton cabinet (après un changement de clé confirmé avec lui).");
   b('#lic-save', "Enregistre la clé de licence collée ci-dessus.");
   b('#lic-ask', "Prépare le mail qui demande une licence.");
   b('#lic-clear', "Retire la clé de licence.");
@@ -644,16 +612,6 @@
   b('#achat-oublier', "Oublie cette commande sur cet ordinateur (rien n'a été payé, rien à annuler).");
   b('[data-acheter]', "Récapitule l'offre et son prix, puis ouvre le paiement dans ton navigateur.");
   b('#lic-copier-emp', "Copie l'empreinte de ta licence (pour la vérifier sur skanfact.tn).");
-  b('#lic-param', "Ouvre ta licence dans les Paramètres.");
-  b('#upd-check', "Cherche tout de suite une nouvelle version.");
-  b('#upd-changelog', "Ce qui a changé dans chaque version.");
-  b('#upd-beta', "Reçois les versions d'essai avant tout le monde (une sauvegarde est prise avant).", { nom: 'Versions d\'essai' });
-  // 10.14.1 — les boutons que le panneau montre selon l'état (prête, interrompue, en panne) : aucun
-  // ne s'expliquait, parce qu'aucun parcours ne met l'application dans ces états.
-  b('#upd-install', "Redémarre SkanFact sur la nouvelle version, déjà téléchargée et vérifiée.");
-  b('#upd-retry', "Relance le téléchargement qui s'est interrompu.");
-  b('#upd-releases', "Ouvre la page des versions publiées.");
-  b('#upd-log', "Ouvre le journal de l'application : c'est lui qui dit ce qui a bloqué.");
   b('#ocr-key', "Active la lecture des photos de factures (demande une clé d'accès payante).");
   b('#ocr-off', "Désactive la lecture et efface la clé.");
 
@@ -676,7 +634,6 @@
   b('#aide-demandes', "Tes demandes au support, et les réponses de l'équipe.");
   b('[data-home]', "Revient à l'accueil de l'Aide.", { nom: 'Aide', cle: 'home' });
   b('#aide-idee', "Propose une amélioration : ce qui te manque, et comment tu fais aujourd'hui.");
-  b('#aide-changelog', "Ce qui a changé dans cette version.");
   b('#aide-guide', "Ouvre « Me guider » : au lieu de lire, on te montre où cliquer, sur ton vrai écran.");
   b('#guide-q', "Écris ce que tu veux faire : les visites qui correspondent restent.", { nom: 'Recherche' });
   b('[data-visite]', "Lance cette visite.", { nom: 'Une visite', cle: 'visite' });
@@ -1125,7 +1082,7 @@
       titre: 'Compléter ma fiche société',
       resume: 'Raison sociale, matricule fiscal, adresse, RIB : ce qui s\'imprime sur chaque document.',
       mots: ['societe', 'entreprise', 'matricule', 'rib', 'adresse', 'fiche', 'logo'],
-      suite: ['premier-client', 'sauvegarde'],
+      suite: ['premier-client'],
       // La fiche est à jour quand ce qui s'imprime y est ET qu'elle est enregistrée — jugé à la fin : une
       // fiche déjà complète en arrivant est déjà à jour, sans rien retaper (10.14.1).
       preuve: () => ficheComplete() && parametresEnregistres(),
@@ -1706,7 +1663,7 @@
       mots: ['justificatif', 'piece jointe', 'photo', 'scan', 'pdf', 'fichier', 'joindre', 'trombone', 'retrouver'],
       si: () => !!ctx.premier('achatSansJustif'),
       manque: { texte: 'Il te faut d\'abord une facture d\'achat.', visite: 'achat' },
-      suite: ['fichiers', 'repondre-comptable'],
+      suite: ['repondre-comptable'],
       bravo: 'Tu sais joindre un justificatif',
       conclusion: 'SkanFact le garde dix ans avec tes données : il se retrouve depuis l\'achat, qui porte un 📎 dans la liste.',
       etapes: [
@@ -1719,107 +1676,6 @@
           texte: 'Dans la liste des achats, 📎 marque ceux qui ont leur justificatif — survole-le pour lire le nom du fichier. Ceux qui n\'en ont pas sont ceux que ton comptable te réclamera : le filtre <b>« Sans justificatif »</b> les rassemble.' },
         { page: '#/achats', cible: '#q', cote: 'dessous', titre: 'Le retrouver par son nom',
           texte: 'Tape un morceau du nom du fichier (quittance, steg, facture de mars…) dans la recherche de la liste, ou n\'importe où avec <b>Ctrl K</b> : la pièce qui le porte remonte, et un clic l\'ouvre sur ses pièces jointes.' }
-      ]
-    });
-
-    visite({
-      id: 'sauvegarde', theme: 'reglages', type: 'faire', reel: true, duree: '1 min', page: '#/parametres',
-      titre: 'Mettre mes données à l\'abri',
-      resume: 'Une copie automatique vers une clé USB, iCloud ou OneDrive.',
-      mots: ['sauvegarde', 'copie', 'usb', 'icloud', 'onedrive', 'securite', 'perte'],
-      suite: ['motdepasse'],
-      // La copie est posée quand « Retirer » l'est : jugé à la fin (10.14.1).
-      preuve: () => { const r = $('#ext-remove'); return !!(r && !r.hidden); },
-      echec: 'Aucun dossier de copie n\'est choisi : le choix a peut-être été annulé. Sans lui, tes données ne vivent que sur cet ordinateur.',
-      bravo: 'Tes données sont à l\'abri',
-      conclusion: 'À chaque enregistrement, SkanFact recopie tes données dans ce dossier. Si ton ordinateur tombe en panne, tout est là.',
-      etapes: [
-        // Le geste est fait quand la copie est posée ET que la question qui la suit est posée (10.14.0) :
-        // le bouton reste « occupé » (`aria-busy`) jusque-là, sinon l'étape d'après pouvait s'ouvrir
-        // une fraction de seconde avant la fenêtre qu'elle doit montrer.
-        { page: '#/parametres', avant: onglet('#set-tabs', 'donnees'), cible: '#ext-choose', cote: 'dessous', faire: 'clic',
-          titre: 'Choisir un dossier', texte: 'SkanFact sauvegarde chaque jour sur cet ordinateur. Mais si l\'ordinateur tombe en panne ? Une copie ailleurs — clé USB, iCloud, OneDrive — c\'est la seule protection contre ça.',
-          action: 'Clique sur <b>« Choisir un dossier… »</b>.', fait: () => { const r = $('#ext-remove'), c = $('#ext-choose'); return !!(r && !r.hidden) && !(c && c.getAttribute('aria-busy')); }, essai: { clic: true } },
-        // La copie part en clair : la question du mot de passe arrive avec elle, quand les données ne
-        // sont pas encore protégées. Une donnée déjà chiffrée ne la pose pas, et l'étape se saute.
-        { si: () => !!$('#pw-copie'), cible: '#pw-copie', zone: '#modal-root .modal', cote: 'gauche', faire: 'clic',
-          titre: 'Et un mot de passe ?', texte: 'Ta copie est en clair : qui ouvre ce dossier lit toute ta comptabilité. Un mot de passe la chiffre — avec tes données et leurs sauvegardes.',
-          action: 'Choisis-en un, ou <b>« Pas maintenant »</b> : il t\'attendra juste en dessous, dans le panneau du mot de passe.',
-          fait: () => !$('#pw-copie'), essai: { clic: true } },
-        // « Recopié là » désigne le panneau de la COPIE, qui montre le dossier choisi. `#view .panel`
-        // éclairait le premier panneau de l'onglet — « Dossiers » —, c'est-à-dire autre chose que ce
-        // que la phrase montre (10.14.0, vu en jouant la visite à la souris).
-        { page: '#/parametres', cible: '#p-externe', cote: 'dessous', titre: 'C\'est tout', texte: 'Dès maintenant, chaque enregistrement est recopié dans ce dossier. Rien d\'autre à faire.' }
-      ]
-    });
-
-    visite({
-      id: 'motdepasse', theme: 'reglages', type: 'faire', reel: true, duree: '1 min', page: '#/parametres',
-      titre: 'Protéger mes données par un mot de passe',
-      resume: 'Sans lui, personne ne peut ouvrir tes données — pas même depuis une copie.',
-      mots: ['mot de passe', 'securite', 'chiffrer', 'proteger', 'verrouiller'],
-      // Déjà chiffrées : il n'y a plus rien à activer — le changer se fait depuis le même panneau.
-      si: () => !(ctx.chiffre && ctx.chiffre()),
-      manque: { texte: 'Tes données sont déjà protégées par un mot de passe. Pour le changer, Paramètres → Sécurité et données → « Changer le mot de passe… ».' },
-      // Protégées quand le panneau propose « Changer le mot de passe » — la visite finissait sur la
-      // fenêtre à peine ouverte, et félicitait des données restées en clair (10.14.1).
-      preuve: () => !!$('#sec-change') && aucuneFenetre(),
-      echec: 'Tes données ne sont pas chiffrées — c\'est « Enregistrer », dans la fenêtre du mot de passe, qui les chiffre. Elles restent lisibles par qui ouvre cet ordinateur ou ta copie.',
-      bravo: 'Tes données sont protégées',
-      conclusion: 'Retiens-le bien : sans lui, tes données ne s\'ouvrent plus, et personne ne peut le retrouver. SkanFact te le demandera à chaque ouverture.',
-      etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'donnees'), cible: '#sec-set', cote: 'dessous', faire: 'clic',
-          titre: 'Activer un mot de passe', texte: 'Tes données, tes sauvegardes et ta copie de sécurité seront <b>chiffrées</b> : sans le mot de passe, personne ne peut les lire — ni quelqu\'un qui emprunte ton ordinateur, ni qui trouve ta clé USB.',
-          action: 'Clique sur <b>« Activer un mot de passe… »</b>.', fait: () => !!$('#modal-root [name="password"]'), essai: { clic: true } },
-        { cible: '#modal-root .modal input[name="password"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
-          titre: 'Le mot de passe', texte: 'Six caractères au moins ; une phrase que toi seul connais est plus sûre qu\'un mot court. Il n\'y a <b>aucun moyen</b> de le retrouver si tu l\'oublies : note-le dans un endroit sûr, loin de l\'ordinateur.',
-          action: 'Tape ton mot de passe.', essai: { taper: 'Visite-2026' } },
-        { cible: '#modal-root .modal input[name="confirm"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
-          titre: 'La confirmation', texte: 'Le même, une seconde fois : c\'est ce qui évite une faute de frappe que tu ne pourrais plus jamais rattraper.',
-          action: 'Tape-le une seconde fois.', essai: { taper: 'Visite-2026' } },
-        { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
-          titre: 'Enregistrer', texte: 'SkanFact chiffre tes données et leurs sauvegardes. À la prochaine ouverture, il te demandera ce mot de passe.',
-          action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'restaurer', theme: 'reglages', type: 'faire', duree: '1 min', page: '#/parametres',
-      titre: 'Revenir à une sauvegarde',
-      resume: 'Une erreur, une pièce effacée : tes données d\'un jour précédent reviennent — et le retour se défait.',
-      mots: ['restaurer', 'sauvegarde', 'revenir', 'perdu', 'erreur', 'efface', 'recuperer', 'backup', 'ordinateur'],
-      suite: ['sauvegarde', 'fichiers'],
-      bravo: 'Tu sais revenir en arrière',
-      conclusion: 'Rien ne se perd en silence : chaque remplacement — import, exemple, effacement, restauration — prend d\'abord une sauvegarde de ce qu\'il remplace.',
-      etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'donnees'), cible: '#p-sauvegardes', cote: 'dessus', titre: 'Tes sauvegardes',
-          texte: 'Chaque jour, avant la première modification, SkanFact garde l\'état de tes données — trente jours durant. Une copie est prise aussi avant un import, avant l\'exemple et avant un effacement.' },
-        { page: '#/parametres', cible: ['#backup-list [data-restore]', '#backup-list'], cote: 'gauche', facultatif: true, titre: 'Revenir en arrière',
-          texte: '<b>« Restaurer… »</b> te dit d\'abord ce que la sauvegarde contient, et ce que tu as aujourd\'hui. Ton état actuel est mis de côté juste avant : le retour se défait.' },
-        { page: '#/parametres', cible: '#backup-now', cote: 'dessous', titre: 'Sauvegarder maintenant',
-          texte: 'Avant un geste important, prends-en une toi-même : elle arrive en tête de la liste.' },
-        { page: '#/parametres', cible: '#export-data', cote: 'dessous', facultatif: true, titre: 'Changer d\'ordinateur',
-          texte: '<b>« Exporter les données… »</b> fait un seul fichier de tout ; sur le nouvel ordinateur, <b>« Importer… »</b> le reprend — avec les fichiers joints, s\'ils sont dans ta copie de sécurité.' }
-      ]
-    });
-
-    visite({
-      id: 'partager', theme: 'reglages', type: 'faire', duree: '2 min', page: '#/parametres',
-      titre: 'Travailler à deux, ou gérer plusieurs entreprises',
-      resume: 'Une entreprise par dossier ; un dossier partagé pour travailler à deux, chacun sur son ordinateur.',
-      mots: ['partager', 'deux', 'plusieurs', 'entreprise', 'dossier', 'poste', 'ordinateur', 'rejoindre', 'associe', 'famille'],
-      suite: ['sauvegarde', 'restaurer'],
-      bravo: 'Tu sais partager',
-      conclusion: 'Deux postes travaillent sur le même dossier à tour de rôle : SkanFact fusionne, et te dit ce qu\'il a fait. Une seule règle : une seule personne émet les factures, pour que deux numéros ne se croisent jamais.',
-      etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'donnees'), cible: '#p-dossiers', cote: 'dessus', titre: 'Tes entreprises',
-          texte: 'Chaque dossier est une entreprise, avec ses propres données : elles ne se mélangent jamais. Tu passes de l\'une à l\'autre depuis son nom, en haut du menu.' },
-        { page: '#/parametres', cible: '#dos-share', cote: 'dessous', titre: 'Partager ce dossier',
-          texte: 'Il pose ton entreprise, avec tout ce qu\'elle contient, dans un dossier commun — OneDrive, iCloud Drive, une clé ou un disque réseau. Ton dossier d\'origine reste intact : SkanFact ne bascule sur la copie qu\'une fois celle-ci complète.' },
-        { page: '#/parametres', cible: '#dos-join', cote: 'dessous', titre: 'Sur le deuxième ordinateur',
-          texte: '<b>« Rejoindre un dossier déjà partagé »</b> ouvre ce que le premier y a posé — sans assistant, sans rien retaper.' },
-        { page: '#/parametres', cible: '#dev-name', cote: 'droite', facultatif: true, titre: 'Le nom de cet ordinateur',
-          texte: 'Il dit qui a enregistré en dernier quand vous êtes deux.' }
       ]
     });
 
@@ -1846,7 +1702,6 @@
       titre: 'Clôturer un mois',
       resume: 'Une fois déclaré, le mois se fige : plus rien ne change en silence.',
       mots: ['cloturer', 'cloture', 'mois', 'figer', 'declaration'],
-      suite: ['paquet'],
       si: () => !!ctx.premier('moisACloturer'),
       manque: { texte: 'Aucun mois n\'est à clôturer — un mois se clôture une fois terminé, et ceux qui le sont le sont déjà.' },
       // Un mois clôturé de plus : la date de clôture avance. Le geste était facultatif, et la fin disait
@@ -1869,38 +1724,6 @@
     });
 
     // Les questions du comptable restées sans réponse : ce qu'elles attendent passe avant le paquet.
-    const questionsOuvertes = () => (data().questionsCabinet || []).filter(q => !(q.reponse && String(q.reponse.texte || '').trim()));
-    const cabinetRelie = () => { const c = (data().company || {}).cabinet; return !!(c && c.publicKey); };
-    visite({
-      id: 'paquet', theme: 'compta', type: 'faire', duree: '3 min', page: '#/compta',
-      titre: 'Envoyer le mois à mon comptable',
-      resume: 'Un fichier : journaux, pièces et justificatifs — zéro ressaisie de son côté.',
-      mots: ['paquet', 'comptable', 'cabinet', 'envoyer', 'mois', 'skanpack', 'fichier'],
-      suite: ['repondre-comptable', 'relier-comptable'],
-      // Un paquet de plus — jugé à la FIN, pour que « L'envoyer » et « Où est le fichier » se lisent
-      // encore après la fabrication (10.14.1). Le geste était facultatif, et la fin disait « Le paquet
-      // est prêt » d'un paquet jamais fabriqué.
-      mesure: () => nb('packs'), preuve: n0 => nb('packs') > n0,
-      echec: 'Aucun paquet n\'est fabriqué — c\'est « Fabriquer le paquet » qui l\'écrit. Ton comptable n\'a rien reçu de ce mois.',
-      bravo: 'Le paquet est prêt',
-      conclusion: 'Ton comptable reçoit tout, déjà écrit. Ses questions reviendront sur la bonne pièce — « Répondre aux questions de mon comptable » te montre comment y répondre.',
-      etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#cab-month', cote: 'dessous', titre: 'Le mois', texte: 'Choisis le mois à envoyer. Un mois clôturé part « définitif » : ton comptable sait que rien ne bougera.', facultatif: true },
-        { page: '#/compta', cible: '#view .panel', cote: 'dessus', titre: 'Ce qui partira', texte: 'La liste exacte de ce que contient le paquet — pièces en PDF, journaux, justificatifs, bulletins — <b>avant</b> de le fabriquer.' },
-        { page: '#/compta', cible: '#p-manques', cote: 'dessus', facultatif: true, titre: 'Ce qui manque',
-          texte: 'Un justificatif absent, une pièce restée en brouillon : chaque manque a son bouton. Tu peux envoyer quand même — la page de garde le dira à ton comptable, c\'est mieux qu\'un dossier qu\'il croit complet.' },
-        { page: '#/compta', si: () => questionsOuvertes().length > 0, cible: '#p-questions', cote: 'dessus', facultatif: true, titre: 'Ses questions d\'abord',
-          texte: 'Réponds avant de fabriquer : tes réponses partent <b>dans ce paquet</b>.' },
-        { page: '#/compta', cible: ['#cab-build'], cote: 'dessous', faire: 'clic',
-          avant: () => { paquetsAvant = nb('packs'); },
-          titre: 'Fabriquer le paquet', texte: 'Un seul fichier, chiffré pour ton cabinet s\'il est relié — sinon protégé par un mot de passe, si tu en choisis un.', action: 'Clique sur {bouton}.',
-          fait: () => nb('packs') > paquetsAvant, essai: { clic: true } },
-        { page: '#/compta', cible: '#cab-mail', cote: 'dessous', facultatif: true, titre: 'L\'envoyer',
-          texte: 'Ta messagerie s\'ouvre avec le paquet déjà joint et le message écrit : tu relis, et tu envoies.' },
-        { page: '#/compta', cible: ['#p-paquets [data-reveal]', '#p-paquets'], cote: 'dessus', facultatif: true, titre: 'Où est le fichier',
-          texte: 'Chaque paquet fabriqué reste listé ici. <b>« Montrer le fichier »</b> le retrouve dans son dossier — même six mois après, quand ton comptable te le redemande.' }
-      ]
-    });
 
     // ======================================================================= LE LIEN AVEC LE COMPTABLE
     // Skander : « as-tu couvert les parties techniques, genre répondre à son comptable, faire le
@@ -1961,24 +1784,6 @@
           titre: 'Ta réponse', texte: 'S\'il attend une pièce, dis-lui où la trouver.', action: 'Tape ta réponse.', essai: { taper: 'Oui : elle reste au bureau plusieurs années.' } },
         { si: () => fenetre('Répondre'), cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer ta réponse', texte: 'Tu pourras la reprendre : « Corriger ma réponse », dans la liste de ses questions.', action: 'Clique sur <b>« Enregistrer ma réponse »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'recevoir-cloture', theme: 'compta', type: 'faire', duree: '1 min', page: '#/compta',
-      titre: 'Recevoir la clôture de mon comptable',
-      resume: 'Le fichier de fin d\'exercice : ses à-nouveaux officiels et tes états financiers.',
-      mots: ['cloture', 'exercice', 'bilan', 'skanclose', 'a-nouveaux', 'etats financiers', 'annee'],
-      suite: ['cloturer', 'paquet'],
-      bravo: 'Tu sais recevoir sa clôture',
-      conclusion: 'Quand l\'exercice est verrouillé, plus aucune pièce datée dedans ne bouge : ton bilan et le sien disent la même chose.',
-      etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'clotures'), cible: '#p-cloture-cabinet', cote: 'dessus', titre: 'La clôture de ton comptable',
-          texte: 'Quand il a fini ton exercice, ton comptable t\'envoie un fichier <b>.skanclose</b> : ses à-nouveaux officiels, et tes états financiers.' },
-        { page: '#/compta', cible: '#cl-import', cote: 'dessous', titre: 'L\'importer',
-          texte: 'SkanFact lit sa signature — la première fois il la retient, ensuite il la compare — et te montre <b>ce qui va changer</b> avant d\'écrire quoi que ce soit.' },
-        { page: '#/compta', cible: '#p-cloture-cabinet [data-etats]', cote: 'gauche', facultatif: true, titre: 'Ses états',
-          texte: 'Le bilan et le compte de résultat qu\'il a arrêtés, tels qu\'il te les a envoyés.' }
       ]
     });
 
@@ -2562,75 +2367,12 @@
     });
 
     // ======================================================================= L'APPLICATION ET TES FICHIERS
-    visite({
-      id: 'fichiers', theme: 'appli', type: 'faire', duree: '2 min', page: '#/factures', pages: ['factures', 'devis', 'achats', 'autres', 'dashboard'],
-      titre: 'Retrouver un document ou un fichier',
-      resume: 'Le PDF d\'une pièce, un fichier joint, un paquet envoyé, tes sauvegardes : où se trouve chacun.',
-      mots: ['fichier', 'document', 'pdf', 'retrouver', 'ou est', 'dossier', 'piece jointe', 'sauvegarde', 'exporter', 'imprimer'],
-      suite: ['justificatif', 'restaurer'],
-      bravo: 'Tu sais où sont tes fichiers',
-      conclusion: 'Ce que SkanFact fabrique — un PDF, un paquet — se range là où tu le choisis. Ce que tu joins, il en garde une copie à côté de tes données. Et ta copie de sécurité emporte tout.',
-      etapes: [
-        { page: () => ctx.premier('factureEmise') || ctx.premier('devis'), si: () => !!(ctx.premier('factureEmise') || ctx.premier('devis')), cible: '#pdf', cote: 'dessous',
-          titre: 'Le PDF d\'une pièce', texte: '<b>« PDF »</b> l\'enregistre là où tu le choisis sur ton ordinateur, puis l\'ouvre. Pour l\'envoyer, <b>« E-mail »</b> prépare le message avec le lien de la pièce ; un navigateur ne joint pas de fichier : le PDF, tu le joins toi-même.' },
-        { si: () => !!$('#attachments'), cible: '.panel:has(> #attachments)', cote: 'dessus', facultatif: true,
-          titre: 'Les fichiers joints à une pièce', texte: 'Le bon signé, une photo du chantier : le nom ouvre le fichier, le menu <b>« Actions »</b> de sa ligne le montre dans son dossier sur ton ordinateur. Pour en retrouver un sans savoir sur quelle pièce il est, tape son nom dans <b>Ctrl K</b>.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'ventes'), cible: '#exp-pdfs', cote: 'dessous', facultatif: true,
-          titre: 'Tous les PDF d\'un coup', texte: 'Les PDF de toutes les pièces d\'une période, enregistrés en une fois dans le dossier que tu choisis.' },
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-paquets', cote: 'dessus', facultatif: true,
-          titre: 'Les paquets envoyés', texte: 'Chaque paquet du mois reste listé, avec <b>« Montrer le fichier »</b> : il le retrouve dans son dossier, même six mois après.' },
-        { page: '#/parametres', avant: onglet('#set-tabs', 'donnees'), cible: '#open-backups', cote: 'dessous',
-          titre: 'Tes sauvegardes', texte: 'Une par jour, gardées trente jours. <b>« Ouvrir le dossier des sauvegardes »</b> te montre où elles sont ; la liste juste en dessous sait revenir en arrière.' },
-        { page: '#/parametres', cible: '#p-externe', cote: 'dessus', titre: 'Ta copie de sécurité',
-          texte: 'Le dossier que tu as choisi — une clé USB, OneDrive, iCloud Drive — reçoit tout à chaque enregistrement : tes données, tes sauvegardes, et les fichiers joints.' }
-      ]
-    });
-
-    visite({
-      id: 'mise-a-jour', theme: 'appli', type: 'faire', duree: '1 min', page: '#/parametres',
-      titre: 'Installer une mise à jour',
-      resume: 'SkanFact cherche et télécharge tout seul ; rien ne s\'installe sans ton accord.',
-      mots: ['mise a jour', 'version', 'installer', 'nouveautes', 'redemarrer', 'beta', 'essai', 'maj', 'nouvelle version'],
-      suite: ['licence', 'signaler'],
-      bravo: 'Tu sais te mettre à jour',
-      conclusion: 'Tu n\'as rien à surveiller : quand une version est prête, une fenêtre te propose « Redémarrer maintenant » ou « Plus tard ». Ce que tu as enregistré ne bouge pas.',
-      etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'app'), cible: '#p-maj', cote: 'dessus', titre: 'Tes mises à jour',
-          texte: 'SkanFact cherche une nouvelle version <b>toutes les quatre heures</b> et au retour sur l\'application, et la télécharge en arrière-plan. <b>Rien ne s\'installe sans ton accord.</b>' },
-        { page: '#/parametres', cible: '#upd-check', cote: 'dessous', facultatif: true, titre: 'Chercher tout de suite',
-          texte: '« Rechercher les mises à jour » cherche sans attendre. Quand une version est prête, le bouton devient <b>« Redémarrer maintenant »</b> : l\'application se ferme, s\'installe et se relance.' },
-        { page: '#/parametres', cible: '#upd-changelog', cote: 'gauche', facultatif: true, titre: 'Les nouveautés', texte: 'Ce qui a changé dans chaque version, en français.' },
-        { page: '#/parametres', cible: '#upd-beta', cote: 'gauche', facultatif: true, titre: 'Les versions d\'essai',
-          texte: 'Laisse-les <b>désactivées</b> sur l\'ordinateur qui tient ta vraie comptabilité : une version d\'essai sert à tester une nouveauté avant les autres. Une sauvegarde est prise avant.' }
-      ]
-    });
-
-    visite({
-      id: 'licence', theme: 'appli', type: 'faire', duree: '1 min', page: '#/parametres',
-      titre: 'Activer ma licence',
-      resume: 'Où en est ton essai, et où coller ta clé quand tu l\'as reçue.',
-      mots: ['licence', 'cle', 'activer', 'essai', 'acheter', 'abonnement', 'offre', 'payer'],
-      suite: ['mise-a-jour'],
-      bravo: 'Tu sais activer ta licence',
-      conclusion: 'Licence ou pas, tes données restent à toi : tu gardes toujours la lecture, l\'impression, l\'export et l\'envoi à ton comptable. Seule la création de nouvelles pièces attend ta licence.',
-      etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'app'), cible: '#p-licence', cote: 'dessus', titre: 'Ta licence',
-          texte: 'Où en est ton essai ou ta licence, jusqu\'à quand, et ce qu\'elle ouvre.' },
-        { page: '#/parametres', cible: '#lic-achat', cote: 'dessus', facultatif: true, titre: 'Acheter sans quitter SkanFact',
-          texte: 'Choisis ton offre : la commande part de ta fiche société, le paiement s\'ouvre dans ton navigateur, et <b>la clé revient ici toute seule</b> quand tu reviens dans SkanFact.' },
-        { page: '#/parametres', cible: '#lic-key', cote: 'droite', facultatif: true, titre: 'Ta clé',
-          texte: 'Quand tu la reçois — elle commence par <b>SKAN1.</b> —, colle-la ici, puis <b>« Enregistrer la clé »</b> : SkanFact la vérifie tout de suite, sans connexion.' },
-        { page: '#/parametres', cible: '#lic-ask', cote: 'dessous', facultatif: true, titre: 'Pas encore de clé ?',
-          texte: '<b>« Demander une licence »</b> prépare le mail qui la demande, avec ce qu\'il faut pour l\'établir à ton nom : ta raison sociale et ton matricule fiscal.' }
-      ]
-    });
 
     visite({
       id: 'signaler', theme: 'appli', type: 'faire', duree: '1 min', page: '#/parametres',
       titre: 'Signaler un problème ou proposer une idée',
       resume: 'Une demande au support, avec la version, la page et, si tu le coches, le journal de cet écran ; la réponse revient ici.',
       mots: ['probleme', 'bug', 'signaler', 'support', 'idee', 'amelioration', 'journal', 'depannage', 'contact'],
-      suite: ['mise-a-jour'],
       bravo: 'Tu sais à qui parler',
       conclusion: 'SkanFact est écrit par une seule personne : ce que tu signales, et ce que tu proposes, décide de la suite.',
       etapes: [

@@ -277,52 +277,6 @@
   const repondreQuestion = Compta.repondreQuestion;
   const questionsEnRetard = Compta.questionsEnRetard;
 
-  // ---------------------------------------------------------- l'origine d'un envoi du cabinet (10.13.0)
-  //
-  // Le dossier de clôture (.skanclose) arrive SIGNÉ (les questions arrivent, elles, par le serveur). Jusqu'ici, « Origine
-  // vérifiée » voulait seulement dire « la signature correspond à la clé que le fichier présente » —
-  // or n'importe qui peut fabriquer une paire de clés et signer un fichier au nom du cabinet : le
-  // matricule du client est public. La clôture importée VERROUILLE un exercice ; la dire « vérifiée »
-  // sur un fichier auto-signé, c'était prétendre ce qu'on ne peut pas prouver (Cabinet 1.0.0).
-  //
-  // La règle est celle que le Cabinet applique aux paquets de ses clients depuis la 9.2.0 (confiance
-  // au premier usage, `cabcore.verdictOrigine`), vue de l'autre côté :
-  //   1. signature fausse ou manifeste modifié → REFUSÉ ;
-  //   2. pas de signature, rien de retenu → accepté, « origine non prouvée », en rouge ;
-  //   3. pas de signature, une signature retenue → REFUSÉ : ne plus signer est une régression, ou
-  //      quelqu'un d'autre ;
-  //   4. signature valable, rien de retenu → accepté ET retenu (`epingler`) : les suivants lui seront
-  //      comparés ;
-  //   5. signature valable, la même → « origine vérifiée », et cette fois c'est vrai ;
-  //   6. signature valable, une AUTRE → refusé en nommant les deux empreintes. La reprise passe par
-  //      un geste humain (l'empreinte lue au téléphone), jamais par une acceptation automatique.
-  //   epinglee : `data.cabinetSignature` ({ empreinte }) ou null
-  //   origine  : ce que main.js a vérifié ({ niveau: 'prouvee'|'non-prouvee'|'refusee', empreinte, motif })
-  function verdictEnvoiCabinet(epinglee, origine) {
-    const pin = (epinglee && String(epinglee.empreinte || '')) || '';
-    const o = origine || {};
-    const recue = String(o.empreinte || '');
-    if (o.niveau === 'refusee') {
-      return { ok: false, etat: 'refusee',
-        texte: `La signature de ce fichier n'est pas valable${o.motif ? ` (${String(o.motif).replace(/\.$/, '')})` : ''} : il a été modifié après son envoi, ou il ne vient pas de ton cabinet. Demande à ton comptable de te le renvoyer.` };
-    }
-    if (o.niveau !== 'prouvee') {
-      return pin
-        ? { ok: false, etat: 'signature-manquante',
-            texte: `Ce fichier n'est pas signé, alors que les envois précédents de ton cabinet l'étaient (signature ${pin}). Rien ne prouve qu'il vient de lui : demande-lui de te le renvoyer depuis SkanFact Cabinet.` }
-        : { ok: true, etat: 'non-prouvee', alerte: true,
-            ligne: `ORIGINE NON PROUVÉE : ${o.motif || 'ce fichier n\'est pas signé.'} Vérifie avec ton comptable avant d'accepter.` };
-    }
-    if (!pin) {
-      return { ok: true, etat: 'premiere', epingler: recue,
-        ligne: `Signé par ton cabinet (signature ${recue}). C'est la première signature que tu reçois de lui : elle sera retenue, et les envois suivants lui seront comparés.` };
-    }
-    if (pin !== recue) {
-      return { ok: false, etat: 'autre-cle', attendue: pin, recue,
-        texte: `Ce fichier est signé par une autre clé que celle de ton cabinet.\n\nAttendue : ${pin}\nReçue : ${recue}\n\nSi ton comptable a changé de clé, fais-lui lire la nouvelle empreinte au téléphone avant de l'accepter : c'est la seule façon de savoir que le fichier vient de lui.` };
-    }
-    return { ok: true, etat: 'signe', ligne: `Origine vérifiée : signé par ton cabinet (signature ${recue}), la même que ses envois précédents.` };
-  }
 
   // L'état des immobilisations pour un exercice : une ligne par bien, avec la dotation de l'année.
   // (1.364.0) Le jour où un bien entre dans les livres : sa mise en service, sauf s'il a été enregistré alors que ce jour
@@ -4516,8 +4470,6 @@
 
   // Le panneau « À faire » de l'accueil. Renvoie des groupes ordonnés du plus urgent au moins urgent.
   // Chaque groupe : { id, level (danger|warn|info), label, detail, count, amount, route, docs }
-  // `opts.copieExterne` : l'état de la copie de sauvegarde vit sur le poste, pas dans les données.
-  // L'appelant le fournit ; absent, la ligne correspondante ne s'allume simplement pas.
   function todoList(data, company, todayIso, opts) {
     const t = todayIso || today();
     const out = [];
@@ -4906,16 +4858,6 @@
       count: draftQuotes.length, route: '#/devis', docs: draftQuotes
     });
 
-    // La copie de sauvegarde, quand c'est la seule étape de démarrage qui manque. Elle quitte alors
-    // le panneau « Tes premiers pas » (qui disparaît) pour devenir une ligne ordinaire : c'est
-    // l'étape que tout le monde saute, et la seule dont l'absence coûte tout.
-    const pas = firstSteps(data, company, opts || {});
-    if (pas.sauvegardeSeule) out.push({
-      id: 'sauvegarde', level: 'warn', label: 'Tes données ne sont copiées nulle part',
-      detail: 'Un disque qui lâche, un ordinateur volé, et tout est perdu. Une copie automatique vers iCloud ou OneDrive, un disque ou une clé USB prend deux minutes à mettre en place.',
-      count: 1, route: '#/parametres'
-    });
-
     // Les pièces en devise étrangère sans taux de change. Elles ne se signalaient nulle part et
     // faisaient compter 1 euro = 1 dinar dans le journal des ventes, la TVA à déclarer, le chiffre
     // d'affaires et le paquet envoyé au comptable. Depuis la 7.0.1 la saisie les refuse ; celles qui
@@ -5019,46 +4961,6 @@
     return { ok: false, court: 'ni RIB ni IBAN', raison: 'Un RIB tunisien s\'écrit en 20 chiffres, un IBAN commence par le code de son pays (TN59…).' };
   }
 
-  // ---------- les premiers pas (7.0.0) ----------
-  //
-  // Ce que quelqu'un qui vient d'installer SkanFact doit faire, dans l'ordre, pour que l'application
-  // lui serve à quelque chose. Sept étapes, et un principe : **l'état de chacune est DÉDUIT des
-  // données**, jamais coché à la main. Une case qu'on coche soi-même ment le jour où on l'a cochée
-  // par erreur, ou reste vide le jour où on a fait le geste par un autre chemin.
-  //
-  // Pourquoi ça n'existait pas : jusqu'ici, le premier jour, l'accueil montrait quatre compteurs à
-  // zéro, un graphique de douze mois vides, un « Top clients » vide — et, huit cents pixels plus bas,
-  // deux boutons. La seule autre orientation était un toast de deux secondes et demie et un article
-  // d'aide que rien ne proposait. La première phrase que l'application adressait à son utilisateur
-  // était « Fiche société incomplète », c'est-à-dire un reproche, juste après un assistant qu'il
-  // venait de mener jusqu'au bout.
-  //
-  // `opts.copieExterne` : la copie de sauvegarde vers un dossier externe ne vit pas dans les données
-  // (elle est dans app-config.json, propre au poste), donc l'appelant la fournit. Elle est ici parce
-  // que c'est l'étape que tout le monde saute et la seule dont l'absence coûte tout.
-  // 10.12.0 — une prestation ne compte que si l'utilisateur l'a DÉCIDÉE : créée par lui, ou
-  // enregistrée par lui (`catalogForm` retire alors `fromSetup`). La règle d'avant — « un prix
-  // non nul suffit » — supposait que l'assistant pose des prix à 0 ; or les quinze métiers
-  // proposent tous des prix d'exemple (« Main-d'œuvre » à 20 DT pour l'artisanat) : l'étape se
-  // cochait donc toute seule, pour TOUT le monde, à la seconde où l'assistant se refermait. C'est
-  // le défaut que la 7.18.0 croyait avoir corrigé — le test prenait « un prix posé » pour « un prix
-  // ajusté », deux choses que les données ne distinguaient pas.
-  function catalogueStep(d) {
-    const cat = d.catalog || [];
-    const exemples = cat.filter(c => c.fromSetup);
-    const propre = cat.some(c => !c.fromSetup);
-    if (cat.length && !propre) {
-      const sansPrix = exemples.filter(c => !(Number(c.unitPrice) > 0)).length;
-      return { id: 'catalogue', titre: 'Ajuster les prix de ton catalogue', fait: false,
-        quoi: `L'assistant t'a proposé ${cat.length} prestation${cat.length > 1 ? 's' : ''}`
-          + (sansPrix ? `, dont ${sansPrix} sans prix` : '')
-          + ` : ce sont des exemples, pas tes tarifs. Ouvre-en une, mets ton prix et enregistre : elle devient la tienne.`,
-        action: 'catalogue' };
-    }
-    return { id: 'catalogue', titre: 'Remplir ton catalogue', fait: propre,
-      quoi: 'Ce que tu vends, avec son prix et sa TVA. Une ligne de devis se choisit alors dans une liste au lieu d\'être retapée.',
-      action: 'catalogue' };
-  }
 
   // ---------- « Ta facture à ton image » (10.14.0) ----------
   //
@@ -5108,103 +5010,9 @@
       || autre(c.accentColor, DEFAULT_COMPANY.accentColor) || autre(c.primaryColor, DEFAULT_COMPANY.primaryColor));
   }
 
-  function firstSteps(data, company, opts) {
-    const d = data || {};
-    const o = opts || {};
-    const docs = d.documents || [];
-    const devis = docs.filter(x => x.type === 'devis');
-    const gaps = companyGaps(company);
-    const facturesEmises = docs.filter(x => x.type === 'facture' && x.status !== 'brouillon');
-    const unPaiement = docs.some(x => (x.payments || []).length);
-
-    const cab = (company && company.cabinet) || {};
-    const comptableRelie = !!(cab.publicKey || String((company && company.accountantEmail) || '').trim());
-    const etapes = [
-      // La découverte (10.14.0). Faite, elle compte : la liste démarre à « 1 sur n », et une liste
-      // déjà commencée se termine bien plus souvent qu'une liste à zéro. Pas faite, elle reste
-      // proposée sans jamais passer devant une étape du métier (`facultatif`) : elle n'est pas un
-      // devoir, et quelqu'un qui connaît déjà la facturation ne doit pas la voir en tête de liste.
-      { id: 'decouverte', titre: 'Découvrir SkanFact avec l\'exemple', fait: !!o.decouverte, facultatif: true,
-        quoi: o.decouverte
-          ? 'Tu as fait le tour, sur une entreprise d\'exemple de cinq ans : tu sais où est chaque chose.'
-          : 'Le grand tour sur une entreprise d\'exemple de cinq ans : chaque page remplie, sans rien risquer. Tes données sont mises de côté pendant ce temps.',
-        action: 'decouverte' },
-      { id: 'societe', titre: 'Compléter ta fiche société', fait: !gaps.length,
-        quoi: gaps.length
-          ? `Il manque ${liste(gaps)}. Ces informations s'impriment en haut de chaque document, et une facture sans matricule fiscal n'est pas conforme.`
-          : 'Raison sociale, matricule fiscal et RIB sont renseignés : tes documents sont en règle.',
-        action: 'societe' },
-      // Ta facture à ton image (10.14.0) : juste après la fiche société, parce que c'est la même
-      // question — ce qui s'imprime en haut de chaque pièce. Facultative : une facture sans logo est
-      // une facture en règle, et l'étape ne passe jamais devant une étape du métier.
-      { id: 'marque', titre: 'Ta facture à ton image', fait: marquePersonnalisee(company), facultatif: true,
-        quoi: marquePersonnalisee(company)
-          ? 'Ton logo et tes couleurs habillent chaque devis et chaque facture.'
-          : 'Ton logo, ton cachet et ta couleur sur chaque devis et chaque facture — tu vois le résultat sur une vraie facture avant d\'enregistrer.',
-        action: 'marque' },
-      { id: 'client', titre: 'Enregistrer ton premier client', fait: (d.clients || []).length > 0,
-        quoi: 'Son adresse et son matricule se reporteront tout seuls sur chaque devis et chaque facture.',
-        action: 'client' },
-      // Une étape ne peut pas se cocher parce que l'ASSISTANT l'a faite. Il propose les prestations
-      // du métier avec des prix à 0 ; tant que le catalogue n'est que celui-là et qu'il reste des
-      // zéros, il n'y a pas de catalogue — il y a des exemples. L'étape change alors de titre.
-      catalogueStep(d),
-      { id: 'devis', titre: 'Faire ton premier devis', fait: devis.length > 0,
-        quoi: 'Un devis annonce un prix avant de travailler. C\'est la pièce par laquelle presque tout commence.',
-        action: 'devis' },
-      // La copie de sécurité vient JUSTE APRÈS le premier devis (10.14.0). Elle était le dernier écran
-      // de l'assistant, avant qu'il existe quoi que ce soit à copier : une question abstraite, qu'on
-      // passait. Après le premier devis, elle protège quelque chose de réel — c'est le moment où l'on
-      // accepte de prendre deux minutes pour elle.
-      // Un dossier PARTAGÉ vit déjà hors de cet ordinateur : l'étape est faite, et elle le DIT — sans
-      // quoi elle menait à un panneau où le bouton « Choisir un dossier » est caché exprès.
-      { id: 'sauvegarde', titre: 'Mettre tes données à l\'abri', fait: !!o.copieExterne || !!o.partage,
-        quoi: o.partage && !o.copieExterne
-          ? 'Ce dossier est partagé : il vit déjà hors de cet ordinateur, et c\'est cette copie-là que les deux postes ouvrent.'
-          : 'Une copie automatique vers iCloud ou OneDrive, un disque ou une clé USB. C\'est l\'étape que tout le monde saute, et la seule dont l\'absence coûte tout.',
-        action: 'sauvegarde' },
-      { id: 'envoi', titre: 'L\'envoyer à ton client', fait: devis.some(x => x.status && x.status !== 'brouillon'),
-        quoi: 'Ouvre le devis, puis « Envoyer » : le PDF part en pièce jointe. Tant qu\'un devis reste en brouillon, SkanFact ne le compte nulle part.',
-        action: devis.length ? 'envoiDevis' : null },
-      { id: 'facture', titre: 'Transformer un devis accepté en facture', fait: facturesEmises.length > 0,
-        quoi: 'En un clic, sans rien ressaisir. C\'est à ce moment-là que le numéro est attribué et que la pièce se verrouille.',
-        action: 'factures' },
-      // Le comptable (10.14.0) : son adresse suffit pour lui envoyer le paquet du mois ; son fichier
-      // d'appairage, s'il a SkanFact Cabinet, chiffre ce paquet pour lui seul. Facultatif : certains
-      // n'en ont pas encore, et ce n'est pas à nous de décider qu'ils en ont besoin.
-      { id: 'comptable', titre: 'Relier ton comptable', fait: comptableRelie, facultatif: true,
-        quoi: comptableRelie
-          ? (cab.publicKey ? `Tes paquets partent chiffrés pour ${cab.name || 'ton cabinet'}.` : 'Son adresse est enregistrée : « Envoyer au comptable » s\'en sert.')
-          : 'Son adresse, et son fichier d\'appairage s\'il utilise SkanFact Cabinet : chaque mois, le paquet de tes pièces part en deux clics, sans rien ressaisir de son côté.',
-        action: 'comptable' }
-    ];
-    if (unPaiement) {
-      etapes.push({ id: 'encaissement', titre: 'Encaisser', fait: true,
-        quoi: 'Un paiement enregistré fait basculer la facture toute seule : tu ne saisis jamais « payée » à la main.', action: 'factures' });
-    }
-    const faits = etapes.filter(x => x.fait).length;
-    // Le panneau ne vaut que pendant le DÉMARRAGE. Une fois qu'une facture est partie, quelqu'un qui
-    // a deux ans d'activité n'a plus rien à faire d'un écran qui lui propose « crée ton premier
-    // client » — et le panneau reprendrait tout l'écran, exactement le défaut qu'il corrige.
-    // La copie de sauvegarde, elle, reste importante : quand c'est la seule étape qui manque, elle
-    // devient une ligne de « À faire », pas un panneau.
-    // Les étapes FACULTATIVES (la découverte, le comptable) ne retiennent pas le panneau : un panneau
-    // qui ne disparaîtrait jamais parce qu'on n'a pas de comptable serait le panneau qu'on apprend à
-    // ne plus lire.
-    const metier = etapes.filter(x => x.id !== 'sauvegarde' && !x.facultatif);
-    const demarrage = metier.some(x => !x.fait);
-    // L'étape SUIVANTE, calculée ici une fois pour l'accueil, la jauge de fin de visite et « Me
-    // guider » : la première qui n'est ni faite ni facultative. Trois endroits qui la recalculaient
-    // chacun avec `find(e => !e.fait)` auraient proposé « découvrir l'exemple » à quelqu'un qui vient
-    // de refuser la découverte, en tête et en vert, devant sa fiche société.
-    const suivante = etapes.find(x => !x.fait && !x.facultatif) || null;
-    return { etapes, faits, total: etapes.length, fini: faits === etapes.length, demarrage, suivante,
-      sauvegardeSeule: !demarrage && !etapes.find(x => x.id === 'sauvegarde').fait };
-  }
-
   // Les RÉUSSITES (10.14.0) : les premières fois qui comptent dans la vie d'une entreprise sur
-  // SkanFact — le premier devis envoyé, la première facture émise, le premier paiement, le premier
-  // paquet parti chez le comptable. Toutes DÉDUITES des données : une réussite qu'on cocherait soi-même
+  // SkanFact — le premier devis envoyé, la première facture émise, le premier paiement, le comptable
+  // relié. Toutes DÉDUITES des données : une réussite qu'on cocherait soi-même
   // mentirait le jour où on l'a cochée par erreur (7.0.0). L'hôte ne les montre jamais sur l'exemple :
   // celles d'une entreprise inventée ne sont pas les tiennes.
   function reussites(data, company, opts) {
@@ -5219,11 +5027,10 @@
       { id: 'facture', titre: 'Première facture émise', quoi: 'Numérotée, verrouillée, comptée dans ton chiffre d\'affaires et ta TVA.', fait: docs.some(x => x.type === 'facture' && emise(x)) },
       { id: 'paiement', titre: 'Premier paiement encaissé', quoi: 'La facture s\'est soldée toute seule, et l\'argent est arrivé dans ta trésorerie.', fait: docs.some(x => (x.payments || []).length > 0) },
       { id: 'achat', titre: 'Premier achat saisi', quoi: 'La TVA que tu récupères commence à compter.', fait: (d.purchases || []).length > 0 },
-      // (1.387.76, issue 14 ENTSOCLE-10) En ligne, il n'y a ni « cet ordinateur » ni « paquet » : les données vivent sur le
-      // serveur (sauvegardé), et le cabinet lit les livres ici même. Les deux réussites disent ce qui est vrai là où l'on est.
-      { id: 'abri', titre: 'Données à l\'abri', fait: !!o.enLigne || !!o.copieExterne || !!o.partage,
-        quoi: o.enLigne ? 'Tes données vivent en ligne : un ordinateur perdu ne les emporte pas.' : o.partage && !o.copieExterne ? 'Ton dossier partagé vit hors de cet ordinateur.' : 'Une copie automatique vit hors de cet ordinateur.' },
-      { id: 'comptable', titre: o.enLigne ? 'Ton comptable relié' : 'Premier paquet au comptable', quoi: o.enLigne ? 'Ton cabinet lit tes écritures ici même, à jour : zéro ressaisie, rien à lui envoyer.' : 'Ton comptable a reçu ton mois, déjà écrit : zéro ressaisie.', fait: o.enLigne ? !!o.comptable : (d.packs || []).length > 0 },
+      // (1.387.76, issue 14 ENTSOCLE-10) Les données vivent sur le serveur (sauvegardé), et le cabinet lit les livres ici
+      // même : ni copie à poser, ni paquet à envoyer.
+      { id: 'abri', titre: 'Données à l\'abri', fait: true, quoi: 'Tes données vivent en ligne : un ordinateur perdu ne les emporte pas.' },
+      { id: 'comptable', titre: 'Ton comptable relié', quoi: 'Ton cabinet lit tes écritures ici même, à jour : zéro ressaisie, rien à lui envoyer.', fait: !!o.comptable },
       { id: 'cloture', titre: 'Premier mois clôturé', quoi: 'Un mois déclaré, et qui ne bougera plus.', fait: !!d.closedUntil }
     ];
     return { liste, faites: liste.filter(x => x.fait).length, total: liste.length };
@@ -7326,7 +7133,7 @@
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, journalEntries,
     entriesBalance, entriesByAccount, entryCsvColumns, fecEntreprise, MOVE_ACCOUNTS, COMPTES_CONTREPARTIE, journalDeCompte, clotureValide,
     // Les questions du cabinet (9.10.0)
-    QUESTION_ATTENDUS, questionsDeLaPiece, repondreQuestion, questionsEnRetard, verdictEnvoiCabinet,
+    QUESTION_ATTENDUS, questionsDeLaPiece, repondreQuestion, questionsEnRetard,
     numerosDuJournal, livreJournal, journalCentralisateur, centralisateurCsvColumns, centralisateurRows, inPeriod,
     odValide, odPiece, comptesProposes, lettrage, SECTIONS_ECRITURES,
     etatRapprochement, etatsFinanciers, etatsCsvRows, etatsCsvColumns, employerChargesOf,
@@ -7378,7 +7185,7 @@
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,
-    MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, exemplePerime, verdictMotDePasse, firstSteps, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
+    MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, exemplePerime, verdictMotDePasse, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
     canalDe, estBeta, pastilleLicence,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
@@ -7394,7 +7201,7 @@
     'cashForecast', 'cashMovements', 'payablesList', 'detteFournisseurs', 'stockList', 'stockTotals', 'stockJournal', 'stockAlerts',
     'inventoryDiff', 'costOfGoodsSold', 'salesTotals', 'revenueByMonth', 'topItems', 'clientMovement', 'payerRanking',
     'quoteFunnel', 'releveClient', 'closureChecks', 'simpleResult', 'breakEven',
-    'marginBy', 'projectList', 'projectMargin', 'suiviAffaire', 'margeMoisParMois', 'affaireHtml', 'clientSummary', 'supplierSummary', 'balanceGenerale', 'grandLivre', 'etatsFinanciers', 'lettrage', 'firstSteps', 'reussites']
+    'marginBy', 'projectList', 'projectMargin', 'suiviAffaire', 'margeMoisParMois', 'affaireHtml', 'clientSummary', 'supplierSummary', 'balanceGenerale', 'grandLivre', 'etatsFinanciers', 'lettrage', 'reussites']
     .forEach(n => { const f = api[n]; if (typeof f === 'function') api[n] = function () { return enLot(() => f.apply(this, arguments)); }; });
   return api;
 });
