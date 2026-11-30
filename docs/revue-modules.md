@@ -8986,3 +8986,34 @@ Deux rouges de GitHub sur la 1.390.67, réparés ici :
 - depuis la 1.390.62, la conclusion de la découverte est une fonction (elle suit la largeur de l'écran) : le test qui
   vérifie que la découverte en ligne ne parle ni de licence ni de paquet ne lisait plus que des textes, et ne voyait plus
   la fin qu'il garde. Il appelle maintenant la conclusion.
+
+## 1.390.70 — au téléphone, faire un devis, une facture ou une proforma avec la visite, jusqu'au bout
+
+Jouées au téléphone comme un premier visiteur, les visites « Faire un devis », « Faire une facture » et « Faire une
+proforma » s'arrêtaient en route :
+
+- **le premier geste visait un bouton caché.** Au téléphone, « Nouveau devis » et « Nouvelle facture » ne sont pas dans
+  l'en-tête : on crée par le « + » du bas, puis la tuile de la pièce. L'étape éclaire maintenant le « + », puis la tuile
+  dès qu'elle paraît (chaque tuile porte son nom, son rang changeant avec le métier), et la phrase le dit ;
+- **les lignes se tapaient dans une grille qui n'existe pas au doigt.** Au téléphone, « Ajouter une ligne » ouvre un
+  panneau (chercher dans le catalogue, ou garder une ligne libre), puis la ligne s'ouvre dans sa fiche (quantité, prix,
+  TVA, « Valider »). Les étapes de la grille restent pour l'ordinateur ; celles de la fiche les remplacent au doigt. Elles
+  comptent dès l'ouverture de la pièce : le total d'étapes ne saute plus (« 6 sur 11 », puis « 7 sur 15 ») ;
+- **« Ça s'est refermé — Revenir à « Le taux de change » ».** Le geste à refaire désignait une étape SAUTÉE (le taux
+  d'un client en dinars, qui n'apparaît pas) : la visite tournait sur ce bouton. Une étape qui ne s'applique pas n'a rien
+  ouvert, et n'est plus jamais désignée ;
+- **la bulle se posait sur le bouton qu'elle demandait de toucher.** Une bulle de 400 px et « Nouvelle proforma » au
+  milieu de l'écran n'avaient de place ni dessus ni dessous ; la page défile maintenant pendant un geste aussi, et
+  s'arrête sous la barre fixe du haut (la première version y faisait passer le bouton).
+
+Et un trou de l'application elle-même, trouvé en jouant la proforma : au téléphone, le bouton « Nouveau… » des listes
+était caché partout, parce que le « + » du bas le remplace. Il ne le remplace que pour quatre gestes du métier : une
+proforma, un bon de commande, un bon de livraison, un contrat à signer — et une prestation pour qui n'a pas « Article »
+dans son « + », un devis pour un restaurant — ne pouvaient plus être créés au doigt. Le bouton ne se cache plus que si le
+« + » propose le même geste ; la page pose la liste de ce que le « + » propose (`data-creer`).
+
+Le moteur dit aussi « touche » plutôt que « clique sur » sous une case déjà remplie, au téléphone.
+
+Un rouge de GitHub réparé au passage : le test de la 1.390.59 recopiait la forme de la reprise d'une cible (« une fois »,
+un drapeau) que la 1.390.68 a changée en compte borné (deux fois au plus). Il exige maintenant la règle : la reprise est
+bornée à deux, une cible sortie de l'écran se ramène, et l'entrée dans une étape remet le compte à zéro.

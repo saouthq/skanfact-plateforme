@@ -31077,12 +31077,12 @@ prouver $'collab3-phrase-qui-demande-de-creer' modules/socle/ecrans/entreprise/a
   $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
 # (1.387.86, issue 7, COLLAB-2) La magasinière : « Créer » et la page Stock ne proposent que ce qu'elle peut finir.
 prouver $'collab2-creer-propose-ce-qui-se-refuse' modules/socle/ecrans/entreprise/app-1.js \
-  $'    const actions = cles.filter(finissable).map(k => A[k]);' \
-  $'    const actions = cles.map(k => A[k]).filter(a => a && vues.has(a[0]));' \
+  $'    const pris = cles.filter(finissable);' \
+  $'    const pris = cles.filter(k => A[k] && vues.has(A[k][0]));' \
   $'la magasinière ne se voit proposer que ce qu\'elle peut finir (issue 7, COLLAB-2)'
 prouver $'collab2-remplissage-remet-article' modules/socle/ecrans/entreprise/app-1.js \
-  $'        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) actions.push(x);' \
-  $'        if (x && vues.has(x[0]) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) actions.push(x);' \
+  $'        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }' \
+  $'        if (x && vues.has(x[0]) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }' \
   $'la magasinière ne se voit proposer que ce qu\'elle peut finir (issue 7, COLLAB-2)'
 prouver $'collab2-stock-tend-le-catalogue' modules/socle/ecrans/entreprise/app-2.js \
   $'        marqueStock ? [[\'st-new\', \'+ Nouvel article suivi\', true],' \
@@ -33435,6 +33435,34 @@ prouver 'une grande zone se reprend deux fois au plus' web/public/v10/visite.js 
 prouver 'une pastille garde sa forme dans le volet Plus' web/public/plateforme/barre.js \
   "          return entree(a, nomSans(a.querySelector('b')) || nomSans(a));" "          return entree(a, a.querySelector('b')?.textContent || a.textContent?.trim() || '');" \
   'au téléphone'
+# (1.390.70) Au téléphone, les visites de pièce passent par le « + » et la fiche de la ligne ; « Nouveau… » des listes.
+prouver 'au doigt les etapes de la grille ne s appliquent pas' modules/socle/visites/visites.js \
+  '  const auBureau = e => { const si = e.si; return Object.assign(e, { si: () => !auDoigt() && (typeof si !== '"'"'function'"'"' || si()) }); };' '  const auBureau = e => e;' \
+  'seules les étapes de la grille'
+prouver 'le devis a ses etapes du doigt' modules/socle/visites/visites.js \
+  '        ...lignesAuDoigt(),' '        // (preuve)' \
+  'ET celles du doigt'
+prouver 'nouveau devis eclaire le plus puis la tuile' modules/socle/visites/visites.js \
+  ''"'"'.page-head #new'"'"', '"'"'.sb-feuille button[data-titre="Devis"]'"'"', PLUS_CREER],' ''"'"'.page-head #new'"'"'],' \
+  'puis la tuile'
+prouver 'revenir a ne designe pas une etape sautee' web/public/v10/visite.js \
+  '&& !g.facultatif && !nonApplicable(g)) return k;' '&& !g.facultatif) return k;' \
+  'ne désigne jamais une étape sautée'
+prouver 'la bulle laisse la barre fixe du haut' web/public/v10/visite.js \
+  '    const haut = Math.max(MARGE + 48, (ecran.haut || 0) + MARGE);' '    const haut = MARGE + 48;' \
+  'sous la barre fixe du haut'
+prouver 'un geste libere aussi un cote de la bulle' web/public/v10/visite.js \
+  '        const haut0 = hautPourBulle(r0, taille, { w: W, h: H, haut: hautLibre(W) }, e.cote);' '        const haut0 = faire ? null : hautPourBulle(r0, taille, { w: W, h: H, haut: hautLibre(W) }, e.cote);' \
+  'sous la barre fixe du haut'
+prouver 'nouveau ne se cache que si le plus le propose' web/public/plateforme/liste.css \
+  '.lf .puces-f, .lf-tete #new-avoir { display: none; }' '.lf .puces-f, .lf-tete #new, .lf-tete #new-avoir { display: none; }' \
+  'la règle qui cache dépend de ce que le'
+prouver 'la page pose ce que le plus propose' modules/socle/ecrans/entreprise/app-1.js \
+  'try { document.documentElement.dataset.creer = aboBloque(true) ? '"'"''"'"' : pris.join('"'"' '"'"'); }' 'try { void pris; }' \
+  'la page pose ce que le'
+prouver 'la reprise d une cible reste bornee' web/public/v10/visite.js \
+  'if (cur.defile && cur.redefile < 2 && !cur.mini' 'if (cur.defile && cur.redefile < 5 && !cur.mini' \
+  'repoussée sous'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

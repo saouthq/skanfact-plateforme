@@ -3515,16 +3515,21 @@
     const finissable = k => { const a = A[k]; if (!a || !vues.has(a[0])) return false;
       if (['vente', 'ticket', 'encaissement'].includes(k)) return !d || !!d.caisse || peutEcrireDossier('documents');
       return !ECRIT[k] || peutEcrireDossier(ECRIT[k]); };
-    const actions = cles.filter(finissable).map(k => A[k]);
+    const pris = cles.filter(finissable);
+    const actions = pris.map(k => A[k]);
     // (1.387.78, issue 14 ENTSOCLE-20) Une entrée dont la page est fermée (la caisse « Prochainement ») laissait « Créer » à
     // moitié vide : la place revient aux gestes suivants du métier, sans doublon de touche.
     if (role !== 'commercial' && role !== 'caissier' && role !== 'lecture') {
       for (const k of ['facture', 'devis', 'client', 'article', 'depense', 'photo', 'mouvement', 'inventaire']) {
         if (actions.length >= 4) break;
         const x = A[k];
-        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) actions.push(x);
+        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }
       }
     }
+    // (1.390.70) Au téléphone, le « Nouveau… » d'une liste se cache quand le « + » du bas fait la même chose : la page le
+    // lit ici (`html[data-creer~="devis"]`). Ce que le « + » ne propose pas (une proforma, une prestation pour un
+    // prestataire, un devis pour un restaurant) garde son bouton : sinon, au doigt, rien ne permettait de le créer.
+    try { document.documentElement.dataset.creer = aboBloque(true) ? '' : pris.join(' '); } catch (_) { /* sans document : rien à poser */ }
     return {
       role,
       bloque: aboBloque(true) ? { texte: `${licence.label}. ${licence.detail || ''}`.trim(), bouton: abonnementVisible() ? 'Régler ma facture' : '', aller: () => allerAbonnement() } : null,
@@ -5778,7 +5783,7 @@
       : { titre: 'Factures', nouvelle: 'Nouvelle facture', une: 'Une facture', uneMin: 'une facture', premiere: 'ma première facture' };
     const avoirPossible = !commercial && !lecture && data.documents.some(d => d.type === 'facture' && d.status !== 'brouillon' && d.number);
     $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${h(NOM_LF.titre)}</span></div><h1>${h(NOM_LF.titre)}</h1><p class="sous">Ce qu'on te doit, ce qui est payé${ttn ? ', ce qui part à El Fatoora' : ''}</p></div>
+      <div class="page-head lf-tete" data-nouveau="facture"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${h(NOM_LF.titre)}</span></div><h1>${h(NOM_LF.titre)}</h1><p class="sous">Ce qu'on te doit, ce qui est payé${ttn ? ', ce qui part à El Fatoora' : ''}</p></div>
         <div class="actions">${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
           : `${avoirPossible ? `<button class="btn" id="new-avoir" title="Choisis la facture qu'il corrige">${lfIc('annuler', 15)} Nouvel avoir</button>` : ''}<button class="btn ${mine.length ? 'btn-primary' : ''}" id="new" aria-keyshortcuts="N F">${lfIc('croix', 15, 2.4)} ${h(NOM_LF.nouvelle)} <kbd aria-hidden="true">N</kbd><kbd aria-hidden="true">F</kbd></button>`}</div></div>
       ${mine.length ? `<div class="lf" id="lf">${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div>
@@ -6174,7 +6179,7 @@
 
     const lecture = aboBloque(true);
     $('#view').innerHTML = `
-      <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Devis</span></div><h1>Devis</h1><p class="sous">Ce que tu as proposé, ce que le client a répondu, ce qui reste à facturer</p></div>
+      <div class="page-head lf-tete" data-nouveau="devis"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Devis</span></div><h1>Devis</h1><p class="sous">Ce que tu as proposé, ce que le client a répondu, ce qui reste à facturer</p></div>
         <div class="actions">${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
           : `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="new" aria-keyshortcuts="N D">${lfIc('croix', 15, 2.4)} Nouveau devis <kbd aria-hidden="true">N</kbd><kbd aria-hidden="true">D</kbd></button>`}</div></div>
       ${mine.length ? `<div class="lf" id="lf" data-liste="devis">${puces()}<div id="lf-barre"></div><div id="list-wrap"></div>
@@ -14082,7 +14087,7 @@
         ${catalogTab === 'modeles' ? '<span class="small muted">Depuis un devis ou une facture : Plus ▾ → « Enregistrer comme modèle »</span>' : ''}
       </div>`;
     };
-    $('#view').innerHTML = `<div class="page-head lf-tete" id="cat-head">${head()}</div>
+    $('#view').innerHTML = `<div class="page-head lf-tete" id="cat-head" data-nouveau="article">${head()}</div>
       <div class="lf mg ca">
         <div class="cf-carte mg-resume" id="cat-resume"></div>
         <div class="mg-barre"><div class="pa-seg" id="cat-tabs" role="tablist" aria-label="Le catalogue">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === catalogTab}" class="${id === catalogTab ? 'active' : ''}">${label}</button>`).join('')}</div></div>

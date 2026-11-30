@@ -134,8 +134,11 @@
     const dessus = r.t - ECART - bh >= MARGE, dessous = r.b + ECART + bh <= H - MARGE;
     if (aCote || dessus || dessous) return null;
     const hauteur = r.b - r.t;
-    if (hauteur + ECART + bh + 2 * MARGE + JEU > H) return null;
-    return pref === 'dessus' ? MARGE + bh + ECART + JEU : Math.min(MARGE + 48, H - MARGE - bh - ECART - hauteur - JEU);
+    // (1.390.70) Le haut LIBRE de l'écran : sous une barre fixe (l'en-tête du téléphone), une cible amenée à 56 px du
+    // haut passait dessous, et le doigt touchait la barre.
+    const haut = Math.max(MARGE + 48, (ecran.haut || 0) + MARGE);
+    if (hauteur + ECART + bh + MARGE + Math.max(MARGE, (ecran.haut || 0) + MARGE) + JEU > H) return null;
+    return pref === 'dessus' ? Math.max(MARGE + bh + ECART + JEU, haut) : Math.min(haut, H - MARGE - bh - ECART - hauteur - JEU);
   }
 
   // Une zone LARGE qu'aucun défilement ne sépare de sa bulle (PUR : les tests le jouent) : plus haute
@@ -815,10 +818,16 @@
   }
   // Le geste qui a ouvert ce qu'une étape montre : le plus proche, avant elle, qu'on FAIT (pas
   // facultatif). Pure. -1 quand il n'y en a pas.
+  function nonApplicable(g) {
+    if (typeof g.si !== 'function') return false;
+    try { return !g.si(); } catch (_) { return false; }
+  }
   function gesteQuiOuvre(etapes, i) {
     for (let k = Math.min(i, (etapes || []).length) - 1; k >= 0; k--) {
       const g = etapes[k];
-      if (g && estFaire(g) && !g.facultatif) return k;
+      // (1.390.70) Une étape qui ne s'applique pas ici (son `si` dit non : le taux d'un client en dinars) n'a rien ouvert :
+      // « Revenir à « Le taux de change » » menait à une étape sautée, et la visite tournait sur « Ça s'est refermé ».
+      if (g && estFaire(g) && !g.facultatif && !nonApplicable(g)) return k;
     }
     return -1;
   }
@@ -1405,6 +1414,13 @@
     }
     return null;
   }
+  // Le bas de la bande collée en HAUT de l'écran (l'en-tête du téléphone), 0 sans elle.
+  function hautLibre(W) {
+    if (typeof document.elementsFromPoint !== 'function') return 0;
+    const dessus = document.elementsFromPoint(W / 2, 2).find(x => !duMoteur(x));
+    const bande = dessus ? bandeCollee(dessus) : null;
+    return bande ? Math.max(0, Math.round(bande.getBoundingClientRect().bottom)) : 0;
+  }
   function basLibre(W, H) {
     let bas = H;
     if (typeof document.elementsFromPoint !== 'function') return bas;
@@ -1518,11 +1534,13 @@
           if (bas2 < H - 4 && r2.height < bas2 - 80 && (r2.bottom > bas2 - 10 || r2.top < 50)) defilerDe(zoneEl, Math.round(r2.top - (60 + (bas2 - 60 - r2.height) / 2)));
           bas = bas2;
         }
-        // Puis on libère le côté de la bulle, s'il n'en reste aucun (`hautPourBulle`). Pas pendant un
-        // geste : sa cible est un bouton, et il a toujours un côté libre.
+        // Puis on libère le côté de la bulle, s'il n'en reste aucun (`hautPourBulle`) — pendant un geste aussi :
+        // (1.390.70) au téléphone, une bulle de 400 px et un bouton au milieu de l'écran n'ont de place ni dessus ni
+        // dessous, et la bulle se posait SUR « Nouvelle proforma », le bouton même qu'elle demandait de toucher. Au
+        // bureau, un bouton a toujours un côté libre : `hautPourBulle` rend null, rien ne bouge.
         const r0 = rect(zoneEl, 6);
         const taille = { w: els.bulle.offsetWidth, h: els.bulle.offsetHeight };
-        const haut0 = faire ? null : hautPourBulle(r0, taille, { w: W, h: H }, e.cote);
+        const haut0 = hautPourBulle(r0, taille, { w: W, h: H, haut: hautLibre(W) }, e.cote);
         // Libérer un côté de la bulle ne doit pas renvoyer la cible sous la bande collée du bas.
         const haut = haut0 != null && haut0 + (r0.b - r0.t) > bas + 6 ? null : haut0;
         // Une cible déjà centrée au-dessus d'une bande collée ne se découpe pas non plus : la couper la renverrait dessous.
@@ -1895,7 +1913,7 @@
                // 26/09 — une case remplie PAR DÉFAUT n'est pas une case juste : la date de la saisie
                // porte le jour d'aujourd'hui, et « garde ce qui est écrit » faisait passer une facture
                // d'août en septembre, avec sa TVA. L'étape dit alors ce qu'il faut VÉRIFIER (`rempli`).
-               ? `<div class="vb-afaire${e.rempli ? '' : ' fait'}"><span class="vb-atoi">${e.rempli ? ICONE_INFO + 'À vérifier' : ICONE_COCHE + 'Déjà rempli'}</span><span class="vb-action">${e.rempli || 'Cette case est déjà remplie : garde ce qui est écrit ou change-le'}, puis clique sur <b>« ${h(e.bouton || 'C\'est fait')} »</b>.</span></div>`
+               ? `<div class="vb-afaire${e.rempli ? '' : ' fait'}"><span class="vb-atoi">${e.rempli ? ICONE_INFO + 'À vérifier' : ICONE_COCHE + 'Déjà rempli'}</span><span class="vb-action">${e.rempli || 'Cette case est déjà remplie : garde ce qui est écrit ou change-le'}, puis ${auDoigtV() ? 'touche' : 'clique sur'} <b>« ${h(e.bouton || 'C\'est fait')} »</b>.</span></div>`
                : `<div class="vb-afaire"><span class="vb-atoi">${ICONE_MAIN}À toi</span><span class="vb-action">${action(e)}</span></div>`) : ''}
            ${champLibre ? `<div class="vb-afaire vb-libre"><span class="vb-atoi">${ICONE_MAIN}Si tu veux</span><span class="vb-action">${champLibre}</span></div>` : ''}
            ${!champLibre && noteEssai(e, faire) ? `<div class="vb-essai-note">${ICONE_MAIN}<span>Tu peux cliquer ce qui est éclairé pour l'essayer : je m'efface le temps que tu regardes, puis tu reprends la visite.</span></div>` : ''}
@@ -1975,6 +1993,8 @@
     if (tag === 'INPUT' && /^(checkbox|radio)$/i.test(c.type || '')) return 'case';
     return 'texte';
   }
+  // (1.390.70) Au téléphone, on TOUCHE : « clique sur « C'est fait » » sous le doigt se lisait comme une consigne de bureau.
+  function auDoigtV() { return !!(global.matchMedia && global.matchMedia('(max-width: 760px)').matches); }
   function consigneDeCase(genre, o) {
     o = o || {};
     if (!genre || o.desactive) return '';

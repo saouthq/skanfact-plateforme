@@ -32,8 +32,15 @@ describe('la visite au téléphone (1.390.59)', () => {
   });
 
   it('une cible repoussée sous l\'écran pendant que la page se dessine est ramenée, une fois', () => {
-    expect(code).toMatch(/if \(cur\.defile && !cur\.redefile && !cur\.mini && Date\.now\(\) - cur\.t0 < 3000\) \{\s*const rr = zoneEl\.getBoundingClientRect\(\);\s*if \(rr\.bottom < 0 \|\| rr\.top > H\) \{ cur\.defile = false; cur\.redefile = true; \}/);
-    expect(code).toMatch(/cur\.defile = false; cur\.redefile = false;/);
+    // (1.390.70) La règle, pas la forme : depuis la 1.390.68 la reprise est un COMPTE (une grande zone redescendue se
+    // reprend aussi), borné — jamais une boucle. Une cible entièrement sortie de l'écran se ramène, et l'entrée dans
+    // une étape remet le compte à zéro.
+    const garde = /if \(cur\.defile && cur\.redefile < (\d) && !cur\.mini && Date\.now\(\) - cur\.t0 < 3000\) \{/.exec(code);
+    expect(garde).not.toBeNull();
+    expect(Number(garde?.[1])).toBeLessThanOrEqual(2);
+    const suite = code.slice(code.indexOf(garde?.[0] ?? '\u0000'), code.indexOf(garde?.[0] ?? '\u0000') + 1400);
+    expect(suite).toMatch(/if \(rr\.bottom < 0 \|\| rr\.top > H\b[^{]*\) \{ cur\.defile = false; cur\.redefile\+\+; \}/);
+    expect(code).toMatch(/cur\.defile = false; cur\.redefile = 0;/);
   });
 
   it('une étape facultative dont la zone manque ne se montre pas', () => {

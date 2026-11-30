@@ -647,7 +647,8 @@
     const actions = c.actions.slice();
     const photo = actions.findIndex((/** @type {any} */ a) => /^Photo/.test(a.titre));
     if (photo > 0) actions.unshift(actions.splice(photo, 1)[0]);
-    const tuiles = actions.map((/** @type {any} */ a) => `<button type="button" data-action="${c.actions.indexOf(a)}"><span class="tuile-ic">${a.icone}</span><b>${esc(/^Photo/.test(a.titre) ? 'Photo d\'une pièce' : a.titre)}</b></button>`).join('');
+    // (1.390.70) Chaque tuile porte son nom (`data-titre`) : une visite guidée l'éclaire (« Devis »), son rang change avec le métier.
+    const tuiles = actions.map((/** @type {any} */ a) => `<button type="button" data-action="${c.actions.indexOf(a)}" data-titre="${esc(a.titre)}"><span class="tuile-ic">${a.icone}</span><b>${esc(/^Photo/.test(a.titre) ? 'Photo d\'une pièce' : a.titre)}</b></button>`).join('');
     const el = ouvrir('sb-feuille', `<span class="poignee" aria-hidden="true"></span><h4>Créer</h4>${refus || `<div class="grille-creer">${tuiles}</div>`}`, bouton, 'Créer', 'dialog');
     const voile = document.createElement('div');
     voile.className = 'sb sb-feuille-voile';

@@ -201,7 +201,11 @@ body.dark .lf .tag { color: #b9a0f5; background: color-mix(in srgb, #8a5cf2 24%,
 }
 @media (max-width: 760px) {
   .lf-tete { align-items: flex-start; }
-  .lf-tete .actions kbd, .lf .raccourcis, .lf .barre-choix, .lf .puces-f, .lf-tete #new, .lf-tete #new-avoir { display: none; }
+  .lf-tete .actions kbd, .lf .raccourcis, .lf .barre-choix, .lf .puces-f, .lf-tete #new-avoir { display: none; }
+  /* (1.390.70) « Nouveau… » se cache seulement quand le « + » du bas propose le même geste (la liste `data-creer` que pose
+     la page) : une proforma, une prestation ou un devis que le « + » n'offre pas gardaient sinon le seul bouton qui les crée. */
+  html[data-creer~="devis"] .lf-tete[data-nouveau="devis"] #new, html[data-creer~="facture"] .lf-tete[data-nouveau="facture"] #new,
+  html[data-creer~="article"] .lf-tete[data-nouveau="article"] #new { display: none; }
   /* Le chemin devient le retour de la maquette : « ‹ Accueil ». */
   .lf-tete .chemin svg, .lf-tete .chemin span { display: none; }
   .lf-tete .chemin a::before { content: '‹ '; }

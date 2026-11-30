@@ -934,7 +934,39 @@
   // (1.390.68) Au téléphone, le pied du menu n'existe pas : ce qu'il porte (Me guider, l'Aide, la version) vit
   // dans « Plus », en bas de l'écran. L'étape éclaire ce bouton, et sa phrase dit où chercher.
   const PLUS_TEL = '.sb-onglets [data-tel="plus"]';
+  const PLUS_CREER = '.sb-onglets [data-tel="creer"]';
   const dansPlus = (texte, ou) => (auDoigt() ? `${texte} Au téléphone, ${ou} dans <b>« Plus »</b>, en bas de l'écran.` : texte);
+  // (1.390.70) Au téléphone, les lignes d'une pièce ne se tapent pas dans une grille : « Ajouter une ligne » ouvre un panneau
+  // (chercher dans le catalogue, ou garder une ligne libre), puis la ligne s'ouvre dans sa fiche (quantité, prix, TVA,
+  // « Valider »). Les étapes de la grille se gardent pour le bureau (`auBureau`) ; celles-ci les remplacent au doigt — sinon
+  // la visite éclairait une barre cachée, et finissait sur « Ça s'est refermé ».
+  const auBureau = e => { const si = e.si; return Object.assign(e, { si: () => !auDoigt() && (typeof si !== 'function' || si()) }); };
+  const T_AJOUT = '.t-feuille[aria-label="Ajouter une ligne"]';
+  const T_LIGNE = '.t-feuille[aria-label="Modifier la ligne"]';
+  const LIGNE_1 = '#lines tr:first-child input[data-k="label"]';
+  const montantTape = sel => Number(valeur(sel).replace(/[\s\u00a0\u202f]/g, '').replace(',', '.')) || 0;
+  // Les étapes de la fiche se comptent dès le départ (le total « Étape 6 sur 11 » devenait « 7 sur 15 » à l'ouverture
+  // de la fiche) : elles s'appliquent dès que la pièce s'édite au doigt, et la TVA seulement si l'entreprise en facture.
+  const sansTvaTel = () => !!$('.ed-lignes.sans-tva');
+  const lignesAuDoigt = ({ vendre = 'ce que tu vends', essai = 'Pose de vitrage', quantite = true, tva = true, prix = null } = {}) => [
+    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: '#ed-tel-ajout', cote: 'dessus', faire: 'clic', titre: 'Ajouter une ligne',
+      texte: 'Une ligne par chose vendue. Le bouton ouvre un panneau en bas de l\'écran : tu y cherches dans ton catalogue, ou tu gardes une ligne libre.',
+      action: 'Touche <b>« Ajouter une ligne »</b>.', fait: () => !!$(T_AJOUT) || !!$(LIGNE_1), essai: { clic: true } },
+    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_AJOUT + ' input', cote: 'dessus', faire: 'valeur', titre: 'La désignation', eclairer: T_AJOUT + ' .tf-res',
+      texte: `Tape ${vendre} : SkanFact te propose ce qui ressemble dans ton catalogue, avec son prix. « Ligne libre » garde ce que tu as tapé.`,
+      action: 'Tape la désignation, puis touche l\'article proposé ou <b>« Ligne libre »</b>.', fait: () => !!$(LIGNE_1), essai: { taper: essai } },
+    ...(quantite ? [{ si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf="qty"]', cote: 'dessus', faire: 'valeur', titre: 'La quantité',
+      texte: 'Des heures, des pièces, un forfait : « − » et « + » la changent d\'une unité, ou tape-la.',
+      action: 'Indique la quantité.', fait: () => montantTape(T_LIGNE + ' [data-tf="qty"]') > 0, essai: { taper: '2' } }] : []),
+    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf="unitPrice"]', cote: 'dessus', faire: 'valeur', titre: prix || 'Le prix unitaire hors taxe',
+      texte: 'Le prix d\'une unité, <b>hors TVA</b>. Si tu connais plutôt ton prix TTC, tape-le juste dessous : SkanFact retrouve le hors taxe.',
+      action: 'Tape le prix unitaire HT.', fait: () => montantTape(T_LIGNE + ' [data-tf="unitPrice"]') > 0, essai: { taper: '350' } },
+    ...(tva ? [{ si: () => auDoigt() && !!$('#ed-tel-ajout') && !sansTvaTel(), cible: T_LIGNE + ' [data-tva]', zone: T_LIGNE + ' .tf-ch:has([data-tva])', cote: 'dessus', titre: 'La TVA de la ligne',
+      texte: 'Elle vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }] : []),
+    { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
+      texte: 'La ligne rejoint la pièce. Touche-la plus tard pour la changer, ou ajoute la suivante.',
+      action: 'Touche <b>« Valider »</b>.', fait: () => !$(T_LIGNE) && !!$(LIGNE_1), essai: { clic: true } }
+  ];
     visite({
       id: 'decouvrir', theme: 'demarrer', type: 'decouverte', exemple: true, duree: '12 min',
       titre: 'Découvrir SkanFact avec un exemple',
@@ -1218,10 +1250,12 @@
       etapes: [
         // Lancée depuis un devis neuf déjà ouvert (« Guide-moi » de l'éditeur), la visite y reste : la
         // ramener à la liste pour recliquer « Nouveau devis » faisait croire le devis perdu (10.14.1).
-        { page: '#/devis', cible: ['.vide-utile .btn-primary', '.page-head #new'], cote: 'dessous', faire: 'clic',
+        // (1.390.70) Au téléphone, « Nouveau devis » n'est pas dans l'en-tête : on crée par le « + » de la barre du bas, puis
+        // « Devis » dans la feuille qui s'ouvre. L'étape éclaire l'un, puis l'autre (la tuile passe devant dès qu'elle paraît).
+        { page: '#/devis', cible: ['.vide-utile .btn-primary', '.page-head #new', '.sb-feuille button[data-titre="Devis"]', PLUS_CREER], cote: 'dessous', faire: 'clic',
           si: () => !/^#\/doc\/new\/devis/.test(hash()),
           titre: 'Nouveau devis', texte: 'Un devis dit à ton client ce que tu vas faire, et combien ça coûte. Il n\'engage personne tant qu\'il n\'est pas accepté.',
-          action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/new\/devis/.test(hash()), essai: { clic: true } },
+          get action() { return auDoigt() ? 'Touche le <b>« + »</b>, en bas de l\'écran, puis <b>« Devis »</b>.' : 'Clique sur {bouton}.'; }, fait: () => /^#\/doc\/new\/devis/.test(hash()), essai: { clic: true } },
         { cible: ['#ed-pourqui', '#ed-client', combo('clientId')], cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',
           titre: 'Choisis le client', texte: 'Clique dans la liste, tape les premières lettres de son nom, et choisis-le. S\'il n\'existe pas encore, « + Nouveau client » en bas de la liste le crée sans quitter le devis.',
           action: 'Choisis ton client dans la liste.', fait: () => !!valeur('input[name="clientId"]'), essai: { combo: 1 } },
@@ -1249,22 +1283,23 @@
         // dans l'ombre (10.14.1 — « ce dont le guide parle, je dois pouvoir cliquer dessus »).
         // 1.166.2 — la facture de la charte n'a aucune ligne avant la barre d'ajout : la visite y fait
         // ajouter la première (Entrée), sinon « La désignation » visait une case qui n'existe pas (perdue).
-        { si: () => !!$('#ed-ajout'), cible: '#ed-ajout', cote: 'dessous', faire: 'valeur', titre: 'Ajouter une ligne',
+        auBureau({ si: () => !!$('#ed-ajout'), cible: '#ed-ajout', cote: 'dessous', faire: 'valeur', titre: 'Ajouter une ligne',
           texte: 'Tape ce que tu vends : SkanFact te propose ce qui ressemble dans ton catalogue, avec son prix. <b>Entrée</b> ajoute l\'article choisi, ou une ligne libre avec ce que tu as tapé.',
-          action: 'Tape ce que tu vends, puis appuie sur <b>Entrée</b>.', fait: () => !!$('#lines tr:first-child input[data-k="label"]') },
-        { si: () => !$('#ed-ajout'), cible: ['#cat-pick .combo-btn', '#add-line'], cote: 'dessus', titre: 'Ajouter une ligne', eclairer: '#lines tr:first-child input[data-k="label"]',
-          texte: '« Ajouter depuis le catalogue » reprend une prestation déjà décrite, avec son prix. « + Ligne vide » en crée une à la main. Tu peux aussi taper directement dans la désignation (la case éclairée plus bas) : SkanFact te propose ce qui ressemble dans ton catalogue.' },
-        { cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
+          action: 'Tape ce que tu vends, puis appuie sur <b>Entrée</b>.', fait: () => !!$('#lines tr:first-child input[data-k="label"]') }),
+        auBureau({ si: () => !$('#ed-ajout'), cible: ['#cat-pick .combo-btn', '#add-line'], cote: 'dessus', titre: 'Ajouter une ligne', eclairer: '#lines tr:first-child input[data-k="label"]',
+          texte: '« Ajouter depuis le catalogue » reprend une prestation déjà décrite, avec son prix. « + Ligne vide » en crée une à la main. Tu peux aussi taper directement dans la désignation (la case éclairée plus bas) : SkanFact te propose ce qui ressemble dans ton catalogue.' }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
           titre: 'La désignation', texte: 'Ce que tu vends, en quelques mots. « + description » sous la case ajoute une phrase plus longue.',
-          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Pose de vitrage' } },
-        { cible: '#lines tr:first-child input[data-k="qty"]', cote: 'dessous', faire: 'valeur',
+          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Pose de vitrage' } }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="qty"]', cote: 'dessous', faire: 'valeur',
           titre: 'La quantité', texte: 'Des heures, des pièces, un forfait : l\'unité se choisit juste à côté.',
-          action: 'Indique la quantité.', fait: () => Number(valeur('#lines tr:first-child input[data-k="qty"]')) > 0, essai: { taper: '2' } },
-        { cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
+          action: 'Indique la quantité.', fait: () => Number(valeur('#lines tr:first-child input[data-k="qty"]')) > 0, essai: { taper: '2' } }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA et le total se calculent tout seuls.',
-          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } },
-        { cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' },
+          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
+        auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+        ...lignesAuDoigt(),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit ce que tu tapes, ligne par ligne. Rien à calculer. Dessous, la <b>marge estimée</b> retire le coût de revient de chaque ligne (celui de ton catalogue) : c\'est pour toi, elle ne s\'imprime pas.' },
         // 10.14.1 — les deux panneaux sous les lignes, que la visite laissait seuls (vu au guide).
         { cible: '#p-pj', cote: 'dessus', titre: 'Les pièces jointes', facultatif: true,
@@ -1296,10 +1331,10 @@
       bravo: 'Ta facture est prête',
       conclusion: 'Elle est enregistrée en brouillon : tu peux encore tout y changer. Quand elle est juste, <b>« Émettre la facture »</b> lui donne son numéro définitif — la visite « Émettre une facture » te montre ce geste.',
       etapes: [
-        { page: '#/factures', cible: ['.vide-utile .btn-primary', '.page-head #new'], cote: 'dessous', faire: 'clic',
+        { page: '#/factures', cible: ['.vide-utile .btn-primary', '.page-head #new', '.sb-feuille button[data-titre="Facture"]', '.sb-feuille button[data-titre="Note d\'honoraires"]', PLUS_CREER], cote: 'dessous', faire: 'clic',
           si: () => !/^#\/doc\/new\/facture/.test(hash()),
           titre: 'Nouvelle facture', texte: 'Une facture réclame le paiement de ce que tu as vendu ou fait. Elle naît en brouillon : tu la relis avant de l\'émettre.',
-          action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/new\/facture/.test(hash()), essai: { clic: true } },
+          get action() { return auDoigt() ? 'Touche le <b>« + »</b>, en bas de l\'écran, puis <b>« Facture »</b>.' : 'Clique sur {bouton}.'; }, fait: () => /^#\/doc\/new\/facture/.test(hash()), essai: { clic: true } },
         { cible: ['#ed-pourqui', '#ed-client', combo('clientId')], cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',
           titre: 'Choisis le client', texte: 'Clique dans la liste, tape les premières lettres de son nom, et choisis-le. S\'il n\'existe pas encore, « + Nouveau client » en bas de la liste le crée sans quitter la facture.',
           action: 'Choisis ton client dans la liste.', fait: () => !!valeur('input[name="clientId"]'), essai: { combo: 1 } },
@@ -1321,22 +1356,23 @@
           texte: 'Chaque facture porte un timbre fiscal, ajouté au total et compté à part dans ta déclaration. Un client exonéré (exportateur, secteur public…) le voit retiré d\'office. <b>À VÉRIFIER</b> avec ton comptable.' },
         // 1.166.2 — la facture de la charte n'a aucune ligne avant la barre d'ajout : la visite y fait
         // ajouter la première (Entrée), sinon « La désignation » visait une case qui n'existe pas (perdue).
-        { si: () => !!$('#ed-ajout'), cible: '#ed-ajout', cote: 'dessous', faire: 'valeur', titre: 'Ajouter une ligne',
+        auBureau({ si: () => !!$('#ed-ajout'), cible: '#ed-ajout', cote: 'dessous', faire: 'valeur', titre: 'Ajouter une ligne',
           texte: 'Tape ce que tu vends : SkanFact te propose ce qui ressemble dans ton catalogue, avec son prix. <b>Entrée</b> ajoute l\'article choisi, ou une ligne libre avec ce que tu as tapé.',
-          action: 'Tape ce que tu factures, puis appuie sur <b>Entrée</b>.', fait: () => !!$('#lines tr:first-child input[data-k="label"]') },
-        { si: () => !$('#ed-ajout'), cible: ['#cat-pick .combo-btn', '#add-line'], cote: 'dessus', titre: 'Ajouter une ligne', eclairer: '#lines tr:first-child input[data-k="label"]',
-          texte: '« Ajouter depuis le catalogue » reprend une prestation ou un article déjà décrit, avec son prix. « + Ligne vide » en crée une à la main. Tu peux aussi taper directement dans la désignation (la case éclairée plus bas) : SkanFact te propose ce qui ressemble dans ton catalogue.' },
-        { cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
+          action: 'Tape ce que tu factures, puis appuie sur <b>Entrée</b>.', fait: () => !!$('#lines tr:first-child input[data-k="label"]') }),
+        auBureau({ si: () => !$('#ed-ajout'), cible: ['#cat-pick .combo-btn', '#add-line'], cote: 'dessus', titre: 'Ajouter une ligne', eclairer: '#lines tr:first-child input[data-k="label"]',
+          texte: '« Ajouter depuis le catalogue » reprend une prestation ou un article déjà décrit, avec son prix. « + Ligne vide » en crée une à la main. Tu peux aussi taper directement dans la désignation (la case éclairée plus bas) : SkanFact te propose ce qui ressemble dans ton catalogue.' }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
           titre: 'La désignation', texte: 'Ce que tu factures, en quelques mots. « + description » sous la case ajoute une phrase plus longue.',
-          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Pose de vitrage' } },
-        { cible: '#lines tr:first-child input[data-k="qty"]', cote: 'dessous', faire: 'valeur',
+          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Pose de vitrage' } }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="qty"]', cote: 'dessous', faire: 'valeur',
           titre: 'La quantité', texte: 'Des heures, des pièces, un forfait : l\'unité se choisit juste à côté.',
-          action: 'Indique la quantité.', fait: () => Number(valeur('#lines tr:first-child input[data-k="qty"]')) > 0, essai: { taper: '2' } },
-        { cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
+          action: 'Indique la quantité.', fait: () => Number(valeur('#lines tr:first-child input[data-k="qty"]')) > 0, essai: { taper: '2' } }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA, le timbre et le total se calculent tout seuls.',
-          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } },
-        { cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' },
+          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
+        auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+        ...lignesAuDoigt({ vendre: 'ce que tu factures', essai: 'Pose de vitrage' }),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux',
           texte: 'Hors taxe, TVA, timbre, total, et le <b>net à payer</b> (la retenue déduite) : tout suit ce que tu tapes, ligne par ligne. Rien à calculer.' },
         { cible: '#notes', cote: 'dessus', titre: 'Les notes',
@@ -2381,12 +2417,13 @@
         { cible: ['#ed-pourqui', '#ed-client', combo('clientId')], cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',
           titre: 'Le client', texte: 'Son nom, son adresse et son matricule s\'impriment sur la pièce : c\'est à lui qu\'elle est adressée.', action: 'Choisis le client dans la liste.', fait: () => !!valeur('input[name="clientId"]'), essai: { combo: 1 } },
         etapeTaux('#rate-field'),
-        { cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
+        auBureau({ cible: '#lines tr:first-child input[data-k="label"]', cote: 'dessous', faire: 'valeur',
           titre: 'Ce que tu proposes', texte: 'Les lignes se remplissent comme sur un devis : désignation, quantité, prix hors taxe.',
-          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Fourniture et pose' } },
-        { cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
+          action: 'Écris la désignation de la première ligne.', essai: { taper: 'Fourniture et pose' } }),
+        auBureau({ cible: '#lines tr:first-child input[data-k="unitPrice"]', cote: 'dessous', faire: 'valeur',
           titre: 'Le prix ferme', texte: 'C\'est tout l\'intérêt d\'une proforma : le prix que tu t\'engages à tenir, <b>hors TVA</b>. La TVA et le total se calculent tout seuls, comme sur un devis.',
-          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } },
+          action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
+        ...lignesAuDoigt({ vendre: 'ce que tu proposes', essai: 'Fourniture et pose', quantite: false, tva: false, prix: 'Le prix ferme' }),
         { cible: '#save', cote: 'dessous', faire: 'clic',
           titre: 'Enregistrer', texte: 'Elle reçoit son numéro (PRO-…) à l\'enregistrement, et reste modifiable ensuite : ce n\'est pas une facture.',
           action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => /^#\/doc\/(?!new)/.test(hash()), essai: { clic: true } }
