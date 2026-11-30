@@ -838,7 +838,8 @@
           // (1.330.0) Le RIB s'enregistre sans ses espaces (« 08 123 … 52 ») : sa fin se lisait « ··· 0 52 » sur les bulletins.
           Object.assign(e, v, { iban: String(v.iban || '').replace(/\s+/g, ''), grossSalary: Number(v.grossSalary) || 0, children: Number(v.children) || 0, headOfFamily: !!v.headOfFamily, primes: gardees });
           if (!v.weeklyHours) delete e.weeklyHours;
-          if (!employee) data.employees.push(e);
+          // (1.390.103, UXE-10) Le jour où la fiche entre dans SkanFact : la paie n'est pas réclamée avant ce mois-là.
+          if (!employee) { if (!e.saisiLe) e.saisiLe = C.today(); data.employees.push(e); }
           save(true); close(); if (done) done(e);
           // (plateforme) 1.230.0 — une augmentation datée d'un mois passé : les bulletins d'après se refont ou se rappellent.
           if (aDesBulletins && ancien !== nouveau) rappelApresAugmentation(e, desM, done ? () => done(e) : null);

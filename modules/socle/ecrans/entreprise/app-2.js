@@ -3336,6 +3336,8 @@
 
   // Le compte que la fiche société porte déjà, s'il n'existe pas encore (`C.compteDepuisFiche`).
   const modeleCompte = () => C.compteDepuisFiche(company(), data.accounts);
+  // (1.390.103, UXE-1) La caisse d'une boutique : le tiroir des espèces, nommée, sans banque ni RIB.
+  const CAISSE_NEUVE = () => ({ kind: 'caisse', name: 'Caisse', bank: '', rib: '' });
   // Le bouton NOMME la banque quand la fiche la porte : « Créer le compte « BIAT » » dit ce qui va
   // naître, « Créer un compte » laisse deviner qu'il faudra tout retaper.
   const libelleCompteDepuisFiche = (avecBanque, sans) => { const m = modeleCompte(); return m && m.bank ? `${avecBanque} « ${h(m.bank)} »` : sans; };
@@ -3658,11 +3660,13 @@
       const quoi = m ? [m.bank ? `ta banque (<b>${h(m.bank)}</b>)` : '', m.rib ? 'ton RIB' : ''].filter(Boolean).join(' et ') : '';
       $('#view').innerHTML = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Trésorerie</span></div><h1>Trésorerie</h1><p class="sous">Ce que tu as, ce qui va rentrer et sortir, et ton relevé pointé</p></div></div>
         ${etatVide('Est-ce que j\'aurai de quoi payer le mois prochain ?', [
-          'Pour y répondre, SkanFact a besoin de savoir ce que tu as aujourd\'hui. Crée ton compte bancaire et saisis son solde actuel — il reprendra ensuite tout seul tes encaissements et tes règlements.',
+          // (1.390.103, revue du 30/11, UXE-1) Une boutique vit d'espèces : la caisse (le tiroir) se crée d'ici aussi.
+          'Pour y répondre, SkanFact a besoin de savoir ce que tu as aujourd\'hui. Crée ton compte bancaire — et ta caisse, si tu encaisses en espèces — avec son solde actuel : ils reprendront ensuite tout seuls tes encaissements et tes règlements.',
           ...(m ? [`<span id="tre-depuis-fiche">Ta fiche société porte déjà ${quoi} : le compte naît avec. Il ne te reste que son solde d'aujourd'hui.</span>`] : []),
           'Rien à ressaisir : les paiements clients et les règlements fournisseurs déjà enregistrés remontent automatiquement.'],
-          [['first-acc', '+ ' + (m && m.bank ? `Créer le compte « ${m.bank} »` : 'Créer mon premier compte'), true]])}`;
+          [['first-acc', '+ ' + (m && m.bank ? `Créer le compte « ${m.bank} »` : 'Créer mon premier compte'), true], ['first-caisse', '+ Créer ma caisse (les espèces)', false]])}`;
       $('#first-acc').onclick = () => accountForm(null, () => render(), modeleCompte());
+      $('#first-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
       return;
     }
     // (1.266.0, Skander 03/11 : « go la trésorerie », dans la nouvelle DA, comme les marges) L'en-tête des listes (chemin,
@@ -5021,8 +5025,9 @@
         // Ce qui est entré ne se compare pas seulement à l'an dernier : ce qui reste dû aujourd'hui se lit à côté (l'onglet
         // Clients le range par retard).
         + chiffre('s-c-encaisse', 'Encaissé', montantU(enc.montant, cur), aging.total > 0.0005 ? `${pl(enc.reglements, 'règlement')} · <span class="ambre">${h(C.money(aging.total, cur))} encore dus</span>` : compare(enc.montant, encPrev.montant, an), '', 'stat.encaisse', 'clients')
-        + chiffre('s-c-marge', 'Marge estimée', lignesMarge.length ? `${montantU(marge, cur)}${margeIncomplete ? ' <span class="u" title="Des prestations n\'ont pas de coût connu : la marge est surestimée">≈</span>' : ''}` : '—',
-          lignesMarge.length ? `${vendu ? `${pct(Math.round(marge / vendu * 1000) / 10)} % de ce qui est vendu` : ''} · voir les marges` : 'aucune vente sur la période', marge < 0 ? 'rouge' : '', 'stat.marge', 'marges')
+        + chiffre('s-c-marge', 'Marge estimée', lignesMarge.length ? `${montantU(marge, cur)}${margeIncomplete ? ' <span class="u" title="Des articles n\'ont pas de coût connu : la marge est surestimée">≈</span>' : ''}` : '—',
+          // (1.390.103, revue du 30/11, UXE-2) La réserve se LIT, pas seulement au survol (qui n'existe pas au téléphone).
+          lignesMarge.length ? `${vendu ? `${pct(Math.round(marge / vendu * 1000) / 10)} % de ce qui est vendu` : ''}${margeIncomplete ? ' · <span class="ambre" id="s-c-marge-sur">surestimée : des articles n\'ont pas de coût</span>' : ''} · voir les marges` : 'aucune vente sur la période', marge < 0 ? 'rouge' : '', 'stat.marge', 'marges')
         + chiffre('s-c-achats', 'Acheté HT', montantU(ach.ht, cur), compare(ach.ht, achPrev.ht, an, true), '', 'stat.achats', 'achats');
       if (sansMarge && $('#s-c-marge')) $('#s-c-marge').remove();
       if (sansAchats && $('#s-c-achats')) $('#s-c-achats').remove();
@@ -5790,7 +5795,14 @@
             // mois, donc `cur1` n'est jamais null — elle faisait croire que le cas était traité.
             ? `<p>Rien à déclarer pour ${h(MONTHS[upTo - 1])} ${year} : aucune vente, aucun achat sur ce mois.</p>
                <p class="small muted">Cette page calculera <b>TVA collectée sur tes ventes − TVA déductible sur tes achats</b>. Si le résultat est négatif, le crédit se reporte sur le mois suivant tout seul. <em>À VÉRIFIER avec ton comptable : ta périodicité de dépôt et les taux qui s'appliquent à ton activité.</em></p>`
-            : cur1 ? `<div class="vat-box">
+            : cur1 ? `${(() => {
+              // (1.390.103, revue du 30/11, UXE-6) Combien et pour quand, en une phrase en tête : la TVA, les timbres, les
+              // retenues et la part paie font ce qu'on verse ; la date vient du calendrier fiscal (réglable).
+              const vv = C.versementDuMois(data, company(), year, upTo);
+              if (!(vv.total > 0.0005)) return '';
+              const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
+              return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 ? ` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER avec ton comptable.</em></p>`;
+            })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>
             <div class="vat-line minus"><span>− TVA déductible sur tes achats</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
             ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}

@@ -1668,6 +1668,8 @@ button.i + button.i { margin-inline-start: 6px; }
 .buy-editor > div { max-width: 1080px; }
 /* ---------- déclaration de TVA : trois lignes et un résultat, lisibles d'un coup d'œil ---------- */
 .vat-box { max-width: 620px; }
+/* (1.390.103, UXE-6) Combien et pour quand, en tête de la déclaration du mois. */
+.vat-tete { margin: 0 0 12px; max-width: 620px; }
 .vat-line { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
 .vat-line .num { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
 .vat-line.minus { color: var(--muted); }

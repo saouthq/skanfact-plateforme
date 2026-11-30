@@ -9512,3 +9512,19 @@ Revue indépendante, NCONS-7, NCONS-9 et NCONS-10.
   lecture seule prévue » au lieu d'un second « Annuler » ; les droits par offre renvoient à l'onglet « Modules » ; une
   organisation rangée avec les tests dit sa date en français, et « Remettre dans la liste » propose son propre motif ;
   une lecture seule prévue le jour même dit « Aujourd'hui, de 7 h 30 à 8 h 30 ».
+
+## 1.390.103 — Ce qu'on verse, ce qu'on doit, la caisse, et la paie d'avant SkanFact (30/11/2026)
+
+Revue indépendante, UXE-1, UXE-2, UXE-6, UXE-7, UXE-9 et UXE-10.
+
+- **Un paiement en espèces sans aucun compte** dit où il ira, selon le mode choisi, et propose « Créer ma caisse… » sur
+  place ; la Trésorerie vide propose aussi la caisse, à côté du premier compte bancaire.
+- **La marge** dit qu'elle est surestimée quand des articles n'ont pas de coût, sur la tuile elle-même.
+- **L'onglet TVA** commence par une phrase : « Pour novembre, tu verses X (TVA, timbres…), avant le 28 décembre »,
+  calculée par la chaîne qui déclare (`versementDuMois`). À VÉRIFIER avec le comptable.
+- **Le métier choisi** dans l'assistant reste à l'écran : la suite ne se cherche plus sous le bas de la fenêtre.
+- **« Tu dois »** compte les salaires établis et pas encore payés (`salairesAPayer`), plus seulement les fournisseurs.
+- **La paie ne se réclame qu'à partir du premier mois fait dans SkanFact** (`debutDePaie`) : le mois dit par
+  l'entreprise, sinon celui du premier bulletin, sinon celui où le premier salarié a été saisi (`saisiLe`, posé à la
+  création de la fiche). Une entreprise qui arrive en novembre ne se fait plus réclamer octobre, et la ligne « À faire »
+  ne parle plus d'« oubli ». Une fiche d'avant, sans bulletin ni date de saisie, n'est pas bornée.

@@ -353,6 +353,9 @@
             $('#as-refus-metier').hidden = true;
             bloc.innerHTML = blocCatalogue();
             brancherCase();
+            // (1.390.103, revue du 30/11, UXE-7) Les articles proposés étaient sous le pli (deux écrans au téléphone) : on
+            // les ajoutait sans les avoir vus. Le choix du métier amène la liste et sa case à l'écran.
+            bloc.scrollIntoView({ block: 'nearest' });
           };
         });
         $('#as-suite').onclick = () => {

@@ -1673,6 +1673,29 @@
   function partPaieDuMois(data, y, m) {
     try { return round3((declarationMensuelleSalaires(data, y, m) || {}).total || 0); } catch (_) { return 0; }
   }
+  // (1.390.103, revue du 30/11, UXE-6) La déclaration d'un mois en une phrase : ce qu'on VERSE (la TVA de la chaîne, les
+  // timbres, les retenues opérées, la part paie — la même somme que « À déclarer » et que `tvaEchue`) et pour quand (la
+  // règle du calendrier, réglable). `date` vaut '' quand la règle est éteinte : on ne promet pas de date.
+  function versementDuMois(data, company, y, mois) {
+    const v = vatChain(data, company, y, mois)[mois - 1] || {};
+    const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
+    const suivant = mois === 12 ? `${y + 1}-01-01` : `${y}-${pad2(mois + 1)}-01`;
+    const paie = socialesDeposees(data).has(`dm-${y}-${pad2(mois)}`) ? 0 : partPaieDuMois(data, y, mois);
+    const tva = round3(v.toPay || 0), timbres = round3(v.stamps || 0), retenues = round3(v.withheldOnBuys || 0);
+    return { tva, timbres, retenues, paie: round3(paie), total: round3(tva + timbres + retenues + paie), date: r ? nextDeadline(r, suivant) : '' };
+  }
+  // (1.390.103, revue du 30/11, UXE-9) Les salaires établis et pas encore payés : le net que versent les bulletins (la même
+  // règle que la prévision de trésorerie). L'Accueil disait « Tu dois 0,000 DT · rien à payer » à côté de 1 911 DT de paie.
+  function salairesAPayer(data) {
+    let n = 0, total = 0;
+    (data.payslips || []).forEach(sl => {
+      if (sl.paidDate) return; // déjà payé : plus rien à devoir
+      const net = round3(((sl.computed || {}).net) || 0);
+      if (net <= 0.0005) return;
+      n++; total = round3(total + net);
+    });
+    return { n, total };
+  }
   function tvaEchue(data, company, todayIso) {
     const t = todayIso || today();
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
@@ -4821,7 +4844,7 @@
       if (miss.length) out.push({
         id: 'bulletins', level: 'warn',
         label: `${miss.length} bulletin${miss.length > 1 ? 's' : ''} de paie à établir pour ${monthLabel(prev)}`,
-        detail: `${miss.map(e => e.name).slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}. Un salarié actif sans bulletin, c'est un oubli.`,
+        detail: `${miss.map(e => e.name).slice(0, 4).join(', ')}${miss.length > 4 ? '…' : ''}. Un salarié en poste ce mois-là attend son bulletin.`,
         count: miss.length, route: '#/paie', docs: []
       });
       // E-04 : un bulletin impossible enregistré avant la garde. Rouge, parce qu'il fausse une
@@ -7305,7 +7328,7 @@
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
-    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesAPayer, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
     lineCost, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,

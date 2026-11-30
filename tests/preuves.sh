@@ -33759,6 +33759,23 @@ prouver 'v10 1.390.102 d : de sept heures, sans le jour' serveur/lecture-seule.t
   'finDite(r.p.debut, maintenant).includes('\''/'\'') ? '\''lecture_seule.bandeau_prevu'\'' : '\''lecture_seule.bandeau_prevu_aujourdhui'\''' ''\''lecture_seule.bandeau_prevu'\''' \
   "$V10AA4"
 
+V10AB1='UXE-10 : la paie n'\''est pas réclamée avant le premier mois fait dans SkanFact'
+V10AB2='UXE-10 : la ligne « À faire » ne parle plus d'\''oubli, et la fiche neuve porte sa date de saisie'
+V10AB3='UXE-9 : « Tu dois » compte les salaires établis et pas encore payés'
+V10AB4='UXE-6 : ce qu'\''on verse pour le mois, dans une phrase, par la fonction qui déclare'
+prouver 'v10 1.390.103 a : la paie d octobre réclamée à qui arrive en novembre' modules/personnel/moteur/core-paie.js \
+  '    if (debut && `${year}' '    if (false && debut && `${year}' \
+  "$V10AB1"
+prouver 'v10 1.390.103 b : la fiche neuve sans date de saisie' modules/personnel/ecrans/entreprise/paie.js \
+  'if (!employee) { if (!e.saisiLe) e.saisiLe = C.today(); data.employees.push(e); }' 'if (!employee) { data.employees.push(e); }' \
+  "$V10AB2"
+prouver 'v10 1.390.103 c : un bulletin payé compté dans Tu dois' modules/socle/moteur/core-2.js \
+  'if (sl.paidDate) return; // déjà payé' 'if (false) return; // déjà payé' \
+  "$V10AB3"
+prouver 'v10 1.390.103 d : les timbres oubliés du versement' modules/socle/moteur/core-2.js \
+  'total: round3(tva + timbres + retenues + paie)' 'total: round3(tva + retenues + paie)' \
+  "$V10AB4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

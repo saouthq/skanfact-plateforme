@@ -4371,6 +4371,8 @@
       const m = d.status === 'brouillon' && !C.computeTotals(d, company()).totalTTC ? '—' : lfMontant(montantDeListe(d), docCur(d));
       return `<a class="der-l" href="#/doc/${h(d.id)}"><span class="der-n"><b>${h(d.number || `${({ facture: 'Facture', devis: 'Devis', avoir: 'Avoir' })[d.type] || 'Pièce'} sans numéro`)}</b><small>${h(nomClientPiece(d) || '—')} · ${lfJm(d.date)}</small></span><span class="der-m"><b>${m}</b>${st}</span></a>`;
     };
+    // (1.390.103, UXE-9) « Tu dois » compte les fournisseurs ; les salaires établis et pas payés se disent à côté.
+    const salDus = C.salairesAPayer(data);
     $('#view').innerHTML = `
       <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
       ${bandeauHorsLigne}
@@ -4381,7 +4383,7 @@
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
         ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
-        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : `${h(cur)} · rien à payer`, dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
+        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<span id="dois-salaires">et ${nb(salDus.total)} de salaires établis à payer</span>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial ? '' : carteDevis()}
       </div>
@@ -10984,6 +10986,12 @@
   // La date à enregistrer : l'échéance d'un effet qui vient après la date de réception, sinon la date tapée.
   const echeanceEffet = v => (estEffet(v.method) && v.echeance && v.echeance > v.date ? v.echeance : '');
 
+  // (1.390.103, revue du 30/11, UXE-1) Sans aucun compte : la phrase suit le mode choisi. Des espèces vont dans la caisse
+  // (le tiroir), qu'il suffit de créer ; un virement ou un chèque, dans un compte bancaire.
+  const phraseSansCompte = (rend, mode) => mode === 'especes'
+    ? `Ces espèces ne vont encore dans aucune caisse : crée ta caisse, et la Trésorerie suivra ce qui est dans le tiroir.`
+    : `Aucun compte de trésorerie : ${rend ? 'ce remboursement' : 'ce paiement'} ne sera rattaché à aucun compte.`;
+
   function paymentForm(inv, done, pay, rembourser) {
     const b = balance(inv); const cur = docCur(inv);
     const p0 = pay || null;
@@ -11037,8 +11045,8 @@
       ${avertValideHtml('pf-avant')}
       ${/* 10.12.0 — la fiche société porte déjà la banque et le RIB ; le paiement disait « aucun compte » et
          n'offrait qu'un lien vers la Trésorerie, qui QUITTAIT la fenêtre et jetait la saisie. Le compte
-         se crée par-dessus, prérempli avec ce que l'entreprise a déjà donné. */''}${/* (1.353.0) Une caisse pour seul compte : un virement n'y tombe plus (`compteSansNom`), et la fenêtre le dit. */''}${!(data.accounts || []).some(x => x.kind !== 'caisse') ? `<div class="inline small muted mt" id="pf-sans-compte">${(data.accounts || []).length ? `Pas encore de compte bancaire : un virement, un chèque ou une carte ne sera rattaché à aucun compte (ta caisse ne reçoit que les espèces).` : `Aucun compte de trésorerie : ${rend ? 'ce remboursement' : 'ce paiement'} ne sera rattaché à aucun compte.`}
-        ${peutComptes() ? `<button type="button" class="btn btn-sm" id="pf-compte">${libelleCompteDepuisFiche('Créer le compte', 'Créer un compte')}…</button>` : `${h(quiCreeLesComptes())} crée les comptes dans la Trésorerie.`}</div>` : ''}
+         se crée par-dessus, prérempli avec ce que l'entreprise a déjà donné. */''}${/* (1.353.0) Une caisse pour seul compte : un virement n'y tombe plus (`compteSansNom`), et la fenêtre le dit. */''}${!(data.accounts || []).some(x => x.kind !== 'caisse') ? `<div class="inline small muted mt" id="pf-sans-compte">${(data.accounts || []).length ? `Pas encore de compte bancaire : un virement, un chèque ou une carte ne sera rattaché à aucun compte (ta caisse ne reçoit que les espèces).` : `<span id="pf-sans-compte-dit">${phraseSansCompte(rend, (p0 && p0.method) || (modesP[0] || [])[0])}</span>`}
+        ${peutComptes() ? `<button type="button" class="btn btn-sm" id="pf-compte">${libelleCompteDepuisFiche('Créer le compte', 'Créer un compte bancaire')}…</button>${(data.accounts || []).length ? '' : ' <button type="button" class="btn btn-sm" id="pf-caisse">Créer ma caisse…</button>'}` : `${h(quiCreeLesComptes())} crée les comptes dans la Trésorerie.`}</div>` : ''}
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${rend ? 'Enregistrer le remboursement' : 'Enregistrer'}</button></div>`,
       (root, close) => {
         brancherTauxReglement(root, inv, !rend, rend ? 'Rendu' : 'Reçu');
@@ -11089,10 +11097,17 @@
           $('#pf2', root).addEventListener('change', annoncer);
           annoncer();
         }
-        if ($('#pf-compte', root)) $('#pf-compte', root).onclick = () => accountForm(null, a => {
+        const rattache = a => {
           const z = $('#pf-sans-compte', root);
           if (a && z) z.textContent = `Ce paiement sera rattaché au compte « ${a.name} ».`;
-        }, modeleCompte());
+        };
+        if ($('#pf-compte', root)) $('#pf-compte', root).onclick = () => accountForm(null, rattache, modeleCompte());
+        // (1.390.103, revue du 30/11, UXE-1) Des espèces sans aucun compte : la caisse naît d'un geste, et la phrase suit le mode.
+        if ($('#pf-caisse', root)) $('#pf-caisse', root).onclick = () => accountForm(null, rattache, CAISSE_NEUVE());
+        if ($('#pf-sans-compte-dit', root) && $('select[name=method]', root)) $('select[name=method]', root).addEventListener('change', e => {
+          const d = $('#pf-sans-compte-dit', root);
+          if (d) d.textContent = phraseSansCompte(rend, e.target.value);
+        });
         $('#ok', root).onclick = async () => {
         const v = formValues($('#pf2', root));
         if (enLecture('documents')) return refus($('[name=amount]', root), refusLecture('documents'));

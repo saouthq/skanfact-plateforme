@@ -105,7 +105,23 @@
         net: round3(Number(p.computed.net) || 0), gross: round3(Number(p.computed.gross) || 0) }));
   }
 
+  // (1.390.103, revue du 30/11, UXE-10) Le premier mois que la paie se fait DANS SkanFact. Une entreprise qui arrive en
+  // novembre a payé octobre ailleurs : le lui réclamer comme « un oubli », c'est accuser ce qui a été fait. Dans l'ordre :
+  // le mois que l'entreprise a dit (`company.paieDepuis`, AAAA-MM), le mois du premier bulletin établi ici, le mois où le
+  // premier salarié a été saisi (`saisiLe`, posé à la création de la fiche). Sans aucun des trois (une fiche d'avant), '' :
+  // rien n'est borné, comme avant.
+  function debutDePaie(data) {
+    const dit = String((data.company || {}).paieDepuis || '');
+    if (/^\d{4}-\d{2}$/.test(dit)) return dit;
+    const mois = (data.payslips || []).map(p => Number(p.year) > 1900 ? `${p.year}-${String(p.month).padStart(2, '0')}` : '').filter(Boolean).sort();
+    if (mois.length) return mois[0];
+    const saisis = (data.employees || []).map(e => String(e.saisiLe || '').slice(0, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)).sort();
+    return saisis[0] || '';
+  }
+
   function missingPayslips(data, year, month) {
+    const debut = debutDePaie(data);
+    if (debut && `${year}-${String(month).padStart(2, '0')}` < debut) return [];
     const done = new Set((data.payslips || []).filter(p => Number(p.year) === Number(year) && Number(p.month) === Number(month)).map(p => p.employeeId));
     const first = `${year}-${String(month).padStart(2, '0')}-01`, last = addDays(first, daysInMonth(year, month) - 1);
     // (1.248.0) En poste UN jour du mois suffit, comme au Cabinet : un CDD qui finit le 20 a son bulletin du 1er au 20
