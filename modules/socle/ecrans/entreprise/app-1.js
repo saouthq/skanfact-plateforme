@@ -7620,6 +7620,10 @@
       // (DIR-12, issue 8) Une quantité négative sur une facture ou un devis se DIT sous la ligne, pendant la frappe : elle
       // passait en silence. Reprendre de la marchandise, rendre de l'argent : un avoir.
       if ((isInv || isQ) && !l.noDiscount && (Number(l.qty) || 0) < 0) r.push('<span class="alerte">quantité négative : pour reprendre de la marchandise ou rendre de l\'argent, fais un avoir</span>');
+      // (1.390.114, revue du 30/11, DIR-12) Un prix hors d'échelle (99 999 999 999 999) passait sans un mot, et l'écran
+      // donnait trois sommes différentes pour la même ligne (le calcul en virgule flottante perd le millime au-delà) :
+      // la ligne le DIT, au-delà d'un milliard.
+      if (Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push('<span class="alerte">montant de ligne au-delà d\'un milliard : vérifie le prix et la quantité</span>');
       const k = l.itemId || String(l.label || '').trim().toLowerCase();
       const v = k && ventes ? ventes.get(k) : null;
       if (v) r.push(`<span>dernière vente à ce client : ${C.money(v.pu, null, C.decimalsFor(v.cur))} le ${lfJmA(v.date)}</span>`);
@@ -9355,6 +9359,8 @@
       // Le timbre se fige ici, avec le numéro : les deux deviennent définitifs au même instant.
       // Sans ça, changer le réglage du timbre réécrivait le total des factures déjà envoyées.
       if (doc.stampFee === undefined || doc.stampFee === null || doc.stampFee === '') doc.stampFee = Number(company().stampFee) || 0;
+      // Le coût de chaque ligne aussi (1.390.114, ENTACHATS-5) : la marge d'une pièce émise ne suit plus le coût du jour.
+      if (doc.type === 'facture' || doc.type === 'avoir') C.figerCouts(doc, data, company());
       // Le régime de TVA aussi (10.14.1, MR-06) : il décide de la colonne TVA et de la mention légale.
       doc.regimeTva = C.regimeOf(company()).id;
       // (plateforme) Le taux de retenue part en nombre, tel que la v10 le relit à chaque chargement (`migrateData`) :

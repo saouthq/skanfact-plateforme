@@ -9706,3 +9706,14 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   et la phrase ne promet plus qu'un comptable lit.
 - **CONS2-4 (#19)** : l'application du client refuse d'ouvrir un module pendant qu'une période payée d'avance attend son
   premier jour, comme la console (migration 0250) : l'année de paie n'est plus perdue entre deux factures.
+
+## 1.390.114 — La marge figée à l'émission, et la ligne hors d'échelle (revue du 30/11)
+
+- **ENTACHATS-5 — la marge d'une facture émise ne bouge plus.** Le coût d'une ligne était relu au coût moyen du JOUR :
+  un achat plus cher après coup faisait baisser la marge d'une facture déjà émise (FAC-2026-001 à « 24,600 DT » au lieu de
+  26,544), et Marges et Statistiques suivaient. Le coût se fige maintenant sur chaque ligne à l'émission (`figerCouts`),
+  comme le timbre et le régime : une ligne qui porte déjà son coût le garde, une ligne sans article connu n'en reçoit pas
+  (zéro n'est pas un coût décidé). Les factures émises AVANT cette version gardent l'ancien calcul.
+- **DIR-12 — un prix hors d'échelle se dit.** Un prix de 99 999 999 999 999 passait sans un mot, et l'écran donnait trois
+  sommes différentes pour la même ligne (au-delà, le calcul perd le millime). Sous la ligne : « montant de ligne au-delà
+  d'un milliard : vérifie le prix et la quantité ».

@@ -3277,6 +3277,22 @@
     return 0;
   }
 
+  // (1.390.114, revue du 30/11, ENTACHATS-5) Le coût d'une ligne se FIGE à l'émission, comme le timbre : sans ça, la marge
+  // d'une facture émise suivait le coût moyen du jour, et un achat plus cher après coup la faisait baisser (FAC-2026-001 à
+  // « 24,600 DT » au lieu de 26,544, Marges et Statistiques à 40,500 au lieu de 43,416). Une ligne qui porte déjà son coût
+  // le garde ; une ligne sans article connu n'en reçoit pas (zéro n'est pas un coût décidé).
+  function figerCouts(doc, data, company) {
+    for (const l of (doc && doc.lines) || []) {
+      if (l.noDiscount || l.kind === 'titre') continue;
+      if (l.unitCost !== '' && l.unitCost != null && Number.isFinite(Number(l.unitCost))) continue;
+      const q = Number(l.qty) || 0;
+      if (!q) continue;
+      const c = lineCost(l, data, doc, company);
+      if (c > 0) l.unitCost = round3(c / q);
+    }
+    return doc;
+  }
+
   // Marge d'un document de vente. Les lignes de déduction d'acompte ne sont pas des ventes : elles
   // ne portent ni chiffre d'affaires ni coût.
   // Ce que la remise globale laisse d'une ligne remisable. La remise ne porte PAS sur les lignes

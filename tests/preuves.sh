@@ -34025,6 +34025,18 @@ prouver 'v10 1.390.113 f : le module s ouvre pendant la période payée d avance
   $'  if v_a.a_venir_le is not null and v_a.a_venir_le > p_jour then' $'  if false then' \
   "$V10AL6"
 
+V10AM1=$'le coût se fige à l\'émission'
+V10AM2=$'le coût se fige à l\'émission'
+V10AM3=$'une ligne au-delà d\'un milliard'
+prouver 'v10 1.390.114 a : l emission ne fige pas le cout' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (doc.type === \'facture\' || doc.type === \'avoir\') C.figerCouts(doc, data, company());' $'if (false) C.figerCouts(doc, data, company());' \
+  "$V10AM1"
+prouver 'v10 1.390.114 b : le cout fige suit le cout du jour' modules/socle/moteur/core-1.js \
+  $'      if (c > 0) l.unitCost = round3(c / q);' $'      void c;' \
+  "$V10AM2"
+prouver 'v10 1.390.114 c : la ligne hors d echelle se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push(' $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e99) r.push(' \
+  "$V10AM3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
