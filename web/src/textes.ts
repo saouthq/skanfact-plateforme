@@ -126,7 +126,7 @@ declarerTextes({
   'ecran.porte.deux_facons': 'deux façons de commencer : essayer sur un exemple, ou créer tout de suite ta vraie entreprise',
   'ecran.vitrine.cabinet_titre': 'ton cabinet, et les livres de tes clients, au même endroit',
   'ecran.vitrine.cabinet_sous': 'que tes clients soient sur SkanFact ou non : tu saisis, tu déclares, tu clôtures',
-  'ecran.vitrine.cabinet_cabinet': 'son nom et sa ville : une minute',
+  'ecran.vitrine.cabinet_cabinet': 'son nom : une minute',
   'ecran.vitrine.cabinet_depart_titre': 'un dossier d\'exemple, ou tes clients',
   'ecran.vitrine.cabinet_depart': 'essaie sur un dossier déjà rempli, ou crée tout de suite ton premier client',
   'ecran.inscription.nom': 'ton nom',

@@ -19778,7 +19778,7 @@ prouver 'mois 124 : la carte qui ne mène pas aux achats sans justificatif' modu
   "action: sansPiece ? {" "action: false ? {" \
   'Sarra et Hatem : un seul vert, la date dans l'\''« À faire », la photo jointe à l'\''achat déjà saisi, le bandeau honnête'
 prouver 'mois 124 : « tout le mois » validé qui ne se dit pas' modules/socle/ecrans/entreprise/app-2.js \
-  "if (!r.brouillard) return \`Ton cabinet a validé tout le mois" "if (false) return \`Ton cabinet a validé tout le mois" \
+  "if (!r.brouillard) return mois === courant ? \`Ton cabinet a enregistré et validé" "if (false) return mois === courant ? \`Ton cabinet a enregistré et validé" \
   'Sarra et Hatem : un seul vert, la date dans l'\''« À faire », la photo jointe à l'\''achat déjà saisi, le bandeau honnête'
 prouver 'mois 124 : une visite neuve qui garde la lecture d'\''avant la validation' modules/socle/ecrans/entreprise/app-2.js \
   "    ceMoisLu = null; // une visite neuve" "    void 0; // une visite neuve" \
@@ -21974,7 +21974,7 @@ prouver 'saisie 37 : à 1 024 pixels, la fiche part sous la pièce' web/public/p
   "@media (max-width: 1100px) and (min-width: 901px) { .sx-face { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }" "" \
   "$WSX4"
 prouver 'saisie 38 : l'\''état d'\''un mois se tronque (« en ret… »)' web/public/plateforme/comptabilite.css \
-  "@media (max-width: 1240px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }" "" \
+  "@media (max-width: 1480px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }" "" \
   "$WSX4"
 prouver 'saisie 39 : le choix du mode reste à droite de la bande (la maquette : dessous)' web/public/plateforme/saisie.css \
   ".sx-barre .sx-esp { flex: 0 0 100%; height: 0; }" "" \
@@ -33817,6 +33817,43 @@ prouver 'v10 1.390.105 d : le choix d abonnement tait qu il se fige' web/public/
 prouver 'v10 1.390.105 e : les trimestres mal comptés' modules/socle/ecrans/entreprise/app-1.js \
   'to: fin(yy, qq * 3) });' 'to: fin(yy, qq * 3 - 1) });' \
   "$V10AD5"
+
+V10AE1='un mois pas fini se dit « en cours », sans cadenas, et le vide se dit comme ailleurs (UXC-3)'
+V10AE2='la fenêtre « Écrire » de la Banque prévient d'\''un mois déjà déclaré, par la phrase de la grille (UXC-5)'
+V10AE3='le classeur ne propose jamais un mois d'\''avant la mission (UXC-2)'
+V10AE4='le rôle « Saisie » ne se voit pas proposer d'\''ouvrir un livre qu'\''on lui refusera (UXC-7)'
+V10AE5='chez le client, un mois pas fini n'\''est jamais « validé tout le mois » (UXC-8)'
+V10AE6='une pièce demandée ou une question sort la conversation de « À traiter » (UXC-9)'
+V10AE7='une échéance à venir dit une déclaration déjà déposée, et compte les dossiers qui la doivent (UXC-10, UXC-11)'
+V10AE8='les petits mots : « du client », « avant la date limite », le nom seul, le mois qui ne se coupe pas (UXC-12)'
+V10AE9='un exercice qui ne commence pas au 1er janvier se dit avant le clic (UXC-1)'
+prouver 'v10 1.390.106 a : le mois en cours se dit validé' modules/socle/ecrans/cabinet/app-1.js \
+  '    if (r.lastMonth >= K.today().slice(0, 7)) return { texte: `${nom} en cours`, clos: false, r };' '' \
+  "$V10AE1"
+prouver 'v10 1.390.106 b : la Banque se tait sur le mois déclaré' modules/socle/ecrans/cabinet/app-2.js \
+  '      <div class="warn-box mb" id="bf-decl"${avisMoisDeclare(brouillon.date) ? '\'''\'' : '\'' hidden'\''}>${avisMoisDeclare(brouillon.date)}</div>' '' \
+  "$V10AE2"
+prouver 'v10 1.390.106 c : le dépôt propose les mois d avant la mission' modules/socle/ecrans/cabinet/app-1.js \
+  'i < 14 && (!debutMission || m >= debutMission)' 'i < 14' \
+  "$V10AE3"
+prouver 'v10 1.390.106 d : la saisie se voit proposer d ouvrir le livre' modules/socle/ecrans/cabinet/app-1.js \
+  '      const ouvre = peutValiderCl(dossier);' '      const ouvre = true;' \
+  "$V10AE4"
+prouver 'v10 1.390.106 e : le client lit validé tout le mois en cours' modules/socle/ecrans/entreprise/app-2.js \
+  'if (!r.brouillard) return mois === courant ? `Ton cabinet a enregistré et validé' 'if (!r.brouillard) return false ? `Ton cabinet a enregistré et validé' \
+  "$V10AE5"
+prouver 'v10 1.390.106 f : la pièce demandée laisse à traiter' serveur/messagerie/routes.ts \
+  'where cote = '\''cabinet'\'' group by entreprise),' 'where cote = '\''cabinet'\'' and sorte = '\''message'\'' group by entreprise),' \
+  "$V10AE6"
+prouver 'v10 1.390.106 g : l échéance à venir tait le dépôt' modules/socle/ecrans/cabinet/app-2.js \
+  '      const decl = e.id === '\''tva-m'\'' ? declarationConnue(d.id, e.mois[e.mois.length - 1]) : null;' '      const decl = null;' \
+  "$V10AE7"
+prouver 'v10 1.390.106 h : whatsapp de le client' modules/socle/ecrans/cabinet/app-1.js \
+  '    const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : '\''du client'\'';' '    const deQui = `de ${prenom}`;' \
+  "$V10AE8"
+prouver 'v10 1.390.106 i : l exercice court ne se dit pas' modules/socle/ecrans/cabinet/app-1.js \
+  '          const court = ex.ok && String(ex.du).slice(5) !== '\''01-01'\'';' '          const court = false;' \
+  "$V10AE9"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -189,7 +189,7 @@ describe('le mois d\'un client vu des deux côtés, à la souris', () => {
     expect(valide.statut, JSON.stringify(valide.corps)).toBe(200);
     await s.p.bringToFront(); await s.p.goto(`${serveur.adresse}/v10/?e=${ent}#/comptable`);
     await expect.poll(async () => net(await s.p.locator('[data-msg-mois]').innerText().catch(() => '')), { timeout: 15_000 })
-      .toBe(`Ce mois-ci · ${nomDuMois} Aucune vente · 1 achat. Ton cabinet a validé tout le mois : 1 écriture (dernière validation le ${fr(aujourdhui)}).`);
+      .toBe(`Ce mois-ci · ${nomDuMois} Aucune vente · 1 achat. Ton cabinet a enregistré et validé 1 écriture (dernière validation le ${fr(aujourdhui)}) ; le mois n'est pas encore fini.`);
     await s.p.screenshot({ path: path.join(PHOTOS, 'mois-client-ce-mois.png') });
     expect(s.erreurs).toEqual([]);
   }, 240_000);

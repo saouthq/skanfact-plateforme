@@ -1769,8 +1769,13 @@
   // La ligne du dossier ouvert : son dernier mois écrit, et s'il est validé.
   function etatDuDossier(d) {
     const r = K.dossierRow(d, null, Number((S.settings || {}).relanceDay) || 0);
-    if (!r.lastMonth) return { texte: d.manual ? 'aucun mois saisi' : 'aucun mois écrit', clos: false, r };
-    return { texte: `${K.monthLabel(r.lastMonth).split(' ')[0]} ${r.lastDefinitive ? 'validé' : 'au brouillard'}`, clos: r.lastDefinitive, r };
+    // (1.390.106, revue du 30/11, UXC-3) Un mois qui n'est pas fini est « en cours », jamais « validé » sous un cadenas : la
+    // carte passait à « 🔒 novembre validé » dès la première écriture validée, pendant que la Déclaration disait « Novembre
+    // n'est pas terminé ». Le cadenas va à un mois terminé dont tout est validé ; et le vide se dit comme ailleurs.
+    if (!r.lastMonth) return { texte: 'rien d\'écrit encore', clos: false, r };
+    const nom = K.monthLabel(r.lastMonth).split(' ')[0];
+    if (r.lastMonth >= K.today().slice(0, 7)) return { texte: `${nom} en cours`, clos: false, r };
+    return { texte: `${nom} ${r.lastDefinitive ? 'validé' : 'au brouillard'}`, clos: r.lastDefinitive, r };
   }
 
   // Ce que la barre compte : chaque nombre sort de la même fonction que la page qui le montre (règle 6.8.1).
@@ -2118,7 +2123,7 @@
       const r = K.dossierRow(d, null, Number((S.settings || {}).relanceDay) || 0);
       const etat = r.level === 'danger' ? '<span class="etat alerte">en retard</span>' : r.level === 'warn' ? '<span class="etat attire">à valider</span>' : '';
       const k = ++n;
-      const surSa = r.missingCount ? `${pl(r.missingCount, 'mois', 'mois')} sans écriture` : r.provisionalCount ? `${pl(r.provisionalCount, 'mois', 'mois')} à valider` : r.lastMonth ? `${K.monthLabel(r.lastMonth)}${r.lastDefinitive ? ' validé' : ''}` : 'rien d\'écrit encore';
+      const surSa = r.missingCount ? `${pl(r.missingCount, 'mois', 'mois')} sans écriture` : r.provisionalCount ? `${pl(r.provisionalCount, 'mois', 'mois')} à valider` : r.lastMonth ? `${K.monthLabel(r.lastMonth)}${r.lastMonth >= K.today().slice(0, 7) ? ' en cours' : r.lastDefinitive ? ' validé' : ''}` : 'rien d\'écrit encore';
       return `<div class="ligne-d" data-nom-d="${esc(K.sansAccents ? K.sansAccents(d.name) : d.name.toLowerCase())}"><button type="button" role="menuitem" data-aller-dossier="${esc(d.id)}">${marqueD(d)}<span class="lib">${esc(d.name)}<small>${typeD(d)} · ${esc(surSa)}</small></span>`
         + `${D && d.id === D.id ? `<span class="coche">${icB('coche', 17, 2.2)}</span>` : etat}${k <= 9 ? `<kbd class="k-d">Ctrl ${k}</kbd>` : ''}</button>`
         + `<button type="button" class="etoile${fav.includes(d.id) ? ' on' : ''}" data-etoile="${esc(d.id)}" aria-pressed="${fav.includes(d.id)}" aria-label="${fav.includes(d.id) ? 'Retirer des favoris' : 'Épingler en favori'} : ${esc(d.name)}" title="${fav.includes(d.id) ? 'Retirer des favoris' : 'Épingler en favori'}">${icB('etoile', 15, 2)}</button></div>`;
@@ -5587,8 +5592,15 @@
   // Déposer des pièces : ce que le client a donné en main propre, par e-mail ou par WhatsApp ; rangées dans un mois.
   function fenDeposerCl(d, moisDefaut, opts = {}) {
     const prenom = prenomCl(d.contact) || 'le client';
+    // (1.390.106, revue du 30/11, UXC-12) « WhatsApp de le client » : sans interlocuteur, l'élision se fait.
+    const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : 'du client';
     const mois = [];
-    for (let m = K.today().slice(0, 7), i = 0; i < 14; i++, m = moisPrecedent(m)) mois.push(m);
+    // (1.390.106, revue du 30/11, UXC-2) Un mois d'avant la mission ne se propose pas : la pièce y partait d'office, et sa
+    // saisie tombait hors de l'exercice. La liste commence au début de mission ; le mois proposé y est ramené.
+    const debutMission = d.from || (d.manual ? '' : K.debutDeMission(d));
+    for (let m = K.today().slice(0, 7), i = 0; i < 14 && (!debutMission || m >= debutMission); i++, m = moisPrecedent(m)) mois.push(m);
+    if (!mois.length) mois.push(K.today().slice(0, 7));
+    if (!mois.includes(moisDefaut)) moisDefaut = moisDefaut && debutMission && moisDefaut < debutMission ? mois[mois.length - 1] : mois[0];
     let fichiers = [];
     const rubrique = opts.rubrique || 'piece';
     // (1.173.2) Le même fichier (même nom, même taille) déjà dans le classeur : la ligne le dit, et la pièce déposée
@@ -5608,7 +5620,7 @@
       <label class="cl-zone" id="dp-zone"><span class="cl-zone-i" aria-hidden="true">${CL_IC.deposer}</span><b>Glisse les fichiers ici</b><span>photos, PDF, un fichier par pièce ou un PDF de plusieurs pages ; ou <u>choisis-les</u></span><input type="file" id="dp-f" multiple accept="image/jpeg,image/png,image/webp,application/pdf" hidden></label>
       <ul class="cl-dp-l" id="dp-l"></ul>
       ${rubrique === 'piece' ? `<div class="cl-dp-g"><label class="field">Où les ranger<span class="sel cd-selw"><select id="dp-m">${mois.map(m => `<option value="${m}"${m === moisDefaut ? ' selected' : ''}>${esc(cap(moisLong(m)))} ${m.slice(0, 4)} · chaque pièce dans sa rubrique</option>`).join('')}</select></span></label>
-        <label class="field">D'où elles viennent<span class="sel cd-selw"><select id="dp-o">${[`WhatsApp de ${prenom}`, `E-mail de ${prenom}`, `Remises en main propre par ${prenom}`, 'Scannées au cabinet'].map(o => `<option>${esc(o)}</option>`).join('')}</select></span></label></div>`
+        <label class="field">D'où elles viennent<span class="sel cd-selw"><select id="dp-o">${[`WhatsApp ${deQui}`, `E-mail ${deQui}`, `Remises en main propre par ${prenom}`, 'Scannées au cabinet'].map(o => `<option>${esc(o)}</option>`).join('')}</select></span></label></div>`
         : `<div class="cl-dp-g"><label class="field">Ce que c'est<input type="text" id="dp-titre" maxlength="200" value="${esc(opts.titre || '')}" placeholder="${rubrique === 'courrier' ? 'CNSS · demande de mise à jour' : 'Attestation de régularité fiscale'}"></label>
         ${rubrique === 'courrier' ? `<label class="field">Reçu en<input type="month" id="dp-cm" max="${K.today().slice(0, 7)}" value="${esc(opts.periode || K.today().slice(0, 7))}"></label>` : ''}
         ${rubrique === 'permanent' ? `<label class="field">La rubrique<span class="sel cd-selw"><select id="dp-c">${CL_CATS.map(([k, n]) => `<option value="${k}"${k === opts.categorie ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></span></label>` : ''}
@@ -5987,7 +5999,9 @@
       // Le mois qui attend un geste : des pièces à traiter, même dans le mois en cours (un dossier tenu les reçoit au fil
       // du mois) ; sinon le plus récent qui a un trou ou un retard.
       const attend = [...parMois].reverse().find(x => x.m <= mc && x.traiter) || [...parMois].reverse().find(x => x.m <= mp && (x.traiter || x.manque || x.cl === 'rouge'));
-      clState.mois = (attend || trouve(mp) || parMois[parMois.length - 1] || { m: mc }).m;
+      // (1.390.106, UXC-2) Jamais un mois d'avant la mission : le classeur s'ouvrait sur octobre, « avant la mission ».
+      const dansMission = x => x && x.cl !== 'avant' ? x : null;
+      clState.mois = (attend || dansMission(trouve(mp)) || dansMission(trouve(mc)) || [...parMois].reverse().find(x => x.cl !== 'avant') || parMois[parMois.length - 1] || { m: mc }).m;
       clState.moisAuto = clState.mois;
       if (passe && !clState.vue) clState.vue = 'annee';
     }
@@ -7617,8 +7631,13 @@
         const majExo = () => {
           const ex = KC.exerciceDeReprise(champ('annee').value, jourRp(champ('du').value, champ('annee').value), jourRp(champ('au').value, champ('annee').value));
           const lb = $('#rf-exo', rootModal);
-          lb.textContent = ex.ok ? `Le livre ouvrira le ${KC.fmtJour(ex.du)} et finira le ${KC.fmtJour(ex.au)}. La balance d'ouverture ci-dessous est celle du ${KC.fmtJour(ex.du)}.` : ex.motif;
-          lb.className = 'annonce-stable span-3 ' + (ex.ok ? 'muted' : 'err-inline');
+          // (1.390.106, revue du 30/11, UXC-1) Un « Du » après le 1er janvier fait un exercice court, sans un mot : pour un dossier
+          // repris en cours d'année, janvier à octobre devenaient « hors exercice ». Il se dit avant le clic. À FAIRE VÉRIFIER
+          // par un expert : la façon attendue de reprendre en cours d'exercice.
+          const court = ex.ok && String(ex.du).slice(5) !== '01-01';
+          const nMois = court ? (Number(ex.au.slice(0, 4)) - Number(ex.du.slice(0, 4))) * 12 + Number(ex.au.slice(5, 7)) - Number(ex.du.slice(5, 7)) + 1 : 0;
+          lb.textContent = ex.ok ? `Le livre ouvrira le ${KC.fmtJour(ex.du)} et finira le ${KC.fmtJour(ex.au)}. La balance d'ouverture ci-dessous est celle du ${KC.fmtJour(ex.du)}.${court ? ` Un exercice de ${nMois} mois : c'est celui d'une société créée en cours d'année. Pour reprendre un dossier en cours d'année, garde le 1er janvier — les mois d'avant seraient hors exercice.` : ''}` : ex.motif;
+          lb.className = 'annonce-stable span-3 ' + (ex.ok ? (court ? 'warn-inline' : 'muted') : 'err-inline');
         };
         champ('annee').addEventListener('input', () => {
           const a = champ('annee').value.trim();
@@ -8055,13 +8074,17 @@
       // année qui n'a pas de livre ; et l'écran parlait d'un client « qui démarre » à un dossier qui a déjà ses livres.
       // Pour un dossier tenu au cabinet : un client sur SkanFact garde sa phrase (ses pièces arriveront d'elles-mêmes).
       const autres = !dossier.manual ? [] : (s.data.exercices || []).map(x => String(x.annee)).filter(y => y !== String(s.annee)).sort();
+      // (1.390.106, revue du 30/11, UXC-7) Ouvrir un livre est un geste de validation : le rôle « Saisie » se le voyait proposer
+      // en bouton principal, puis refuser après la fenêtre entière. Le refus se dit avant, et nomme qui ouvre le livre.
+      const ouvre = peutValiderCl(dossier);
+      const quiOuvre = `<span class="fd-qui" id="lv-qui-ouvre">${esc(cap(reviseurCl(dossier)))} ouvre le livre de ${esc(s.annee)} : demande-le-lui.</span>`;
       const barreAbs = $('#c-livre-etat', root) || $('#c-livre-etat');
       if (barreAbs) barreAbs.innerHTML = `<b>${esc(s.annee)} n'a pas encore de livre</b>`;
       el.innerHTML = autres.length ? `<div class="info-box mb" id="lv-sans-livre"><b>${esc(s.annee)} n'a pas de livre.</b>
           Les livres de ce dossier : ${esc(autres.join(', '))}. Pour reprendre ${esc(s.annee)} ici (sa balance ou son fichier
           d'écritures, pour comparer et pour la liasse), ouvre cet exercice ; sinon, reviens à ses livres.</div>
         <div class="modal-actions mb">
-          <button class="btn" id="lv-reprendre">Commencer le livre de ${esc(s.annee)}…</button>
+          ${ouvre ? `<button class="btn" id="lv-reprendre">Commencer le livre de ${esc(s.annee)}…</button>` : quiOuvre}
           <button class="btn btn-primary" id="lv-revenir">Revenir à ${esc(autres[autres.length - 1])}</button>
         </div>` : `<div class="info-box mb"><b>${dossier.manual
         ? 'Ce client n\'utilise pas SkanFact : sa comptabilité se tient ici, à la main.'
@@ -8070,7 +8093,7 @@
           (laisse-la vide pour un client qui démarre). S'ouvrent alors la <b>Saisie</b> et tous les onglets du livre.
           ${dossier.manual ? '' : 'Les pièces qu\'il enregistre dans SkanFact s\'y ajouteront d\'elles-mêmes.'}</div>
         <div class="modal-actions mb">
-          <button class="btn btn-primary" id="lv-reprendre">Commencer le livre de ${esc(s.annee)}…</button>
+          ${ouvre ? `<button class="btn btn-primary" id="lv-reprendre">Commencer le livre de ${esc(s.annee)}…</button>` : quiOuvre}
           ${dossier.manual ? '' : '<button class="btn" id="lv-ecrire">Écrire au client</button>'}
         </div>`;
       const b = $('#lv-ecrire', el); if (b) b.onclick = () => writeRelance(K.dossierRow(dossier));
@@ -8784,7 +8807,7 @@
     const lien = `<a class="btn btn-sm btn-ghost" id="${esc(idLien || 'dc-portail')}" href="${esc(portail.url)}" target="_blank" rel="noopener">Ouvrir ${esc(portail.label)} ↗</a>`;
     const retard = !deposeeLe && !payeeAuLivre && limite < K.today();
     const phrase = payeeAuLivre && !deposeeLe ? `<span class="ok-text">Payée</span> : le versement est au livre — la date limite était le ${esc(fmtJour(limite))}.`
-      : deposeeLe ? `Déposée le ${esc(fmtJour(deposeeLe))} — la date limite était le ${esc(fmtJour(limite))}.`
+      : deposeeLe ? `Déposée le ${esc(fmtJour(deposeeLe))} — ${String(deposeeLe).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'} ${esc(fmtJour(limite))}.`
       : retard ? `<b>Date limite dépassée</b> : c'était le ${esc(fmtJour(limite))}.`
         : `À déposer au plus tard le <b>${esc(fmtJour(limite))}</b>.`;
     return `<div class="dc-echeance${retard ? ' retard' : ''}"><span>${phrase}</span>${lien}${info('dc.portail')}</div>`;

@@ -93,6 +93,7 @@
 /* Une réserve « À VÉRIFIER » posée sous le champ qu'elle concerne (U-20) : du texte, pas un libellé. */
 .champ-note { font-weight: 400; line-height: 1.45; margin: 0; }
 .err-inline { color: var(--danger); font-weight: 600; }
+.warn-inline { color: var(--warning); font-weight: 600; }
 .ok-inline { color: var(--success); font-weight: 600; }
 
 /* Dans une fenêtre modale, style.css met déjà ces boutons en ligne et à droite. Dans un PANNEAU,

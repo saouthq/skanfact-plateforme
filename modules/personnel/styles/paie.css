@@ -533,7 +533,7 @@ tr.pa-pied td .mu { margin-left: 10px; font-weight: 400; font-size: 13px; color:
 #p-mois.pa-mois { display: block; height: auto; padding: 0; border: 0; background: none; margin: 12px 0 2px; }
 .pa-bande .pa-bande-an { gap: 2px; }
 .pa-bande .pa-bande-an b { font-size: 14px; min-width: 40px; text-align: center; }
-@media (max-width: 1240px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }
+@media (max-width: 1480px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } } /* 1.390.106, UXC-12 : « hors exercice » coupé à 1280 et 1440 */
 @media (max-width: 760px) {
   .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }
   .cp-an-t { flex: 0 0 auto; }

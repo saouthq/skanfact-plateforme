@@ -1965,6 +1965,7 @@
     modal(`<h2>Écrire ${esc(fmtJour(ligne.date))} · ${esc(money(ligne.montant))}</h2>
       <p class="small muted">${esc(ligne.libelle)}</p>
       ${fermee ? `<div class="warn-box mb" id="bf-fermee">La période est validée jusqu'au ${esc(fmtJour(((s.livre || {}).exercice || {}).valideJusqua))} : l'écriture ne peut plus se dater du ${esc(fmtJour(dateReleve))}. Elle est proposée au ${esc(fmtJour(brouillon.date))}, premier jour ouvert ; la ligne du relevé se rapproche quand même.</div>` : ''}
+      <div class="warn-box mb" id="bf-decl"${avisMoisDeclare(brouillon.date) ? '' : ' hidden'}>${avisMoisDeclare(brouillon.date)}</div>
       <div class="warn-box mb" id="bf-err" role="alert" hidden></div>
       ${repTexte ? `<div class="ok-box mb" id="bf-reponse"><b>${esc(contactBq(dossier) || 'Le client')} a répondu :</b> «\u00a0${esc(repTexte.trim().slice(0, 300)).replace(/(\w)-(?=\d)/g, '$1\u2011')}\u00a0»${tiersR ? `<br>Le compte de ${esc(tiersR.nom)} (${esc(tiersR.compte)}) est proposé.` : ''}</div>`
       : brouillon.regle
@@ -1999,6 +2000,8 @@
         // viennent du relevé ; il se posait dans « Journal », et la frappe partait au mauvais endroit.
         if (!contre.compte) setTimeout(() => { try { champC.focus(); } catch (_) { /* rien */ } }, 0);
         champC.addEventListener('input', () => { $('#bf-nom', rootModal).textContent = nomDe(champC.value.trim()); });
+        const champD = $('[name=date]', rootModal), zDecl = $('#bf-decl', rootModal);
+        if (champD && zDecl) champD.addEventListener('input', () => { const avis = avisMoisDeclare(champD.value); zDecl.hidden = !avis; zDecl.innerHTML = avis; });
         // (1.390.92, revue du 30/11, UXC-4) Le compte de banque du relevé n'est jamais sa propre contrepartie : « BIAT » dans
         // le libellé proposait le 532 en tête, et la ligne s'écrivait 532 contre 532, « rapprochée », sans bouger le livre.
         suggererCompte(champC, () => KC.comptesProposables(s.livre.plan || []).filter(c => String(c.compte) !== String(R.compte)), c => { $('#bf-nom', rootModal).textContent = nomDe(c.compte); }, () => ligne.libelle);
@@ -2672,6 +2675,14 @@
     if (!vj || !date || String(date) > vj) return '';
     const d = new Date(vj + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1);
     return `La période est validée jusqu'au ${fmtJour(vj)} : une écriture ne s'y écrit plus. Date-la du ${fmtJour(d.toISOString().slice(0, 10))} ou après.`;
+  };
+  // (1.390.106, revue du 30/11, UXC-5) Un mois dont la déclaration est déposée : l'écriture le change après coup. La grille le
+  // disait avant le geste, la fenêtre « Écrire » de la Banque non. UNE phrase pour les deux, dite avant le bouton.
+  const avisMoisDeclare = date => {
+    const m = String(date || '').slice(0, 7);
+    const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
+    if (!(dc && dc.deposee)) return '';
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date, et sa TVA se récupère sur une déclaration suivante (À VÉRIFIER : le délai et la façon de la reporter).</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {
@@ -4502,9 +4513,9 @@
       const b = $('#sa-decl', el); if (!b) return;
       // (1.345.0) Dans la période validée, l'écriture ne s'y écrit plus du tout : le refus le dit sous la grille, et cet
       // encadré (« une facture arrivée en retard garde sa date ») promettait le contraire juste au-dessus.
-      const m = String(p.date || '').slice(0, 7), dc = m && !motifPeriodeValidee(p.date) ? lireLivreFd(s.livre).decl[m] : null;
-      b.hidden = !(dc && dc.deposee);
-      if (dc && dc.deposee) b.innerHTML = `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date, et sa TVA se récupère sur une déclaration suivante (À VÉRIFIER : le délai et la façon de la reporter).</span></span>`;
+      const avis = avisMoisDeclare(p.date);
+      b.hidden = !avis;
+      if (avis) b.innerHTML = avis;
     };
     majDecl();
     const dt = $('#sa-date', el);
@@ -6503,7 +6514,12 @@
     const enGroupe = g => toutes.filter(x => x.groupe === g).sort(['bientot', 'jour', 'avenir'].includes(g) ? (a, b) => -parDate(a, b) : parDate);
     const choisie = toutes.find(x => x.cle === st.sel) || ordreGroupe.map(g => enGroupe(g)[0]).find(Boolean);
     st.sel = choisie.cle;
-    const nPresse = toutes.filter(x => x.groupe === 'retard' || x.groupe === 'jour' || (x.groupe === 'bientot' && x.e.jours <= 7)).length;
+    const presse = toutes.filter(x => x.groupe === 'retard' || x.groupe === 'jour' || (x.groupe === 'bientot' && x.e.jours <= 7));
+    const nPresse = presse.length;
+    // (1.390.106, revue du 30/11, UXC-11) « pour 5 dossiers » comptait le cabinet entier : les dossiers qui DOIVENT ces
+    // échéances se comptent sur leurs restants, et un seul se nomme.
+    const mesNoms = new Set(mesDossiers().map(d => d.name));
+    const nomsPresse = [...new Set(presse.flatMap(x => (x.e.restants || []).filter(n => mesNoms.has(n) && !(x.e.deposes || []).includes(n))))];
 
     const ton = x => ({ retard: 'rouge', jour: 'rouge', bientot: x.afaire && x.e.jours <= 10 ? 'rouge' : 'gris', avenir: 'gris', depose: 'vert' }[x.groupe]);
     // (1.334.0) Ce qui reste à faire n'est rouge que si l'échéance presse (le ton de sa carte) : la déclaration d'octobre, due
@@ -6609,7 +6625,7 @@
     const nD = mesDossiers().length;
     const toutFait = !toutes.some(y => ['retard', 'jour', 'bientot'].includes(y.groupe));
     const dernierFait = enGroupe('depose')[0];
-    const sousTitre = toutFait && dernierFait ? `Tout est déposé jusqu'à ${dernierFait.t.moisNom}.` : `${nPresse ? `${pl(nPresse, 'échéance')} en retard ou dans les 7 jours` : 'Rien en retard ni dans les 7 jours'}, pour ${pl(nD, 'dossier')}`;
+    const sousTitre = toutFait && dernierFait ? `Tout est déposé jusqu'à ${dernierFait.t.moisNom}.` : `${nPresse ? `${pl(nPresse, 'échéance')} en retard ou dans les 7 jours` : 'Rien en retard ni dans les 7 jours'}, ${nPresse && nomsPresse.length === 1 ? `${nPresse > 1 ? 'toutes ' : ''}pour ${nomsPresse[0]}` : nPresse && nomsPresse.length ? `pour ${nomsPresse.length} dossiers sur ${nD}` : `pour ${pl(nD, 'dossier')}`}`;
     const bandeauHors = hors ? '<div class="pr-ban gris"><b>Pas de réseau : ce poste montre ce qu\'il savait à sa dernière lecture.</b><span>Les dates et les dossiers se lisent ; « Marquer déposée » et les relances attendent le retour du réseau. Ce qu\'un collègue a déposé depuis n\'est pas encore là.</span></div>' : '';
     view.innerHTML = `<div class="cab-page${st.ouverte ? ' ec-ouverte' : ''}" id="page-ech">${ctxCabinet()}
       <div class="page-head"><div><h1>Échéances ${info('ec.dates')}</h1><p class="muted">${esc(sousTitre)}</p></div>
@@ -6726,6 +6742,13 @@
       const n = e.mois.reduce((s, m) => s + ecrituresConnues(d.id, m), 0);
       const suivi = suiviPar(d);
       const geste = emp ? ['paie', 'Ouvrir sa paie'] : ['dossier', 'Ouvrir le dossier'];
+      // (1.390.106, revue du 30/11, UXC-10) Une déclaration déjà notée déposée se dit, même avant la fin du mois : « Le mois
+      // continue » répondait à « la TVA d'Atelier est-elle déposée ? » sur une TVA déposée le 30/11.
+      const decl = e.id === 'tva-m' ? declarationConnue(d.id, e.mois[e.mois.length - 1]) : null;
+      if (decl && decl.deposeeLe) {
+        const paye = !!decl.payeeLe;
+        return `<div class="ec-r"><span class="ec-rd">${marqueD(d)}<span><b>${esc(d.name)}</b><small>${typeD(d)}${suivi ? `<span>suivi par ${esc(suivi)}</span>` : ''}</small></span></span><span class="ec-re"><span class="ec-st vert">${paye ? 'Déposée et payée' : 'Déposée'}</span><small>déposée le ${esc(jourMois(decl.deposeeLe))}${paye ? ` et payée le ${esc(jourMois(decl.payeeLe))}` : ` · à payer d'ici le ${esc(jourMois(e.date))}`}</small></span><span class="ec-rm">${decl.montant != null ? `<b>${enDinars(decl.montant)} DT</b><small>${paye ? 'payé' : 'à payer'}</small>` : '<span class="muted">—</span>'}</span><span class="ec-rg"><button type="button" class="btn btn-sm" data-ec-geste="${geste[0]}" data-ec-d="${esc(d.id)}">${geste[1]}</button></span></div>`;
+      }
       return `<div class="ec-r doux"><span class="ec-rd">${marqueD(d)}<span><b>${esc(d.name)}</b><small>${typeD(d)}${K.personnePhysique(S, d) ? '<span>personne physique</span>' : ''}${suivi ? `<span>suivi par ${esc(suivi)}</span>` : ''}</small></span></span><span class="ec-re"><span class="ec-st gris">${emp || e.exerciceEnCours ? 'L\'année continue' : 'Le mois continue'}</span><small>${emp ? 'employeur, d\'après sa paie ou ses comptes' : n ? `${pl(n, 'écriture')} déjà là${cnss ? ' sur le trimestre' : ''}` : d.manual ? 'pas encore saisi au cabinet' : 'rien pour l\'instant'}</small></span><span class="ec-rm"><span class="muted">—</span></span><span class="ec-rg"><button type="button" class="btn btn-sm" data-ec-geste="${geste[0]}" data-ec-d="${esc(d.id)}">${geste[1]}</button></span></div>`;
     }).join('') || `<p class="muted small" style="padding:12px 18px">Aucun dossier ne la dépose pour l'instant.</p>`;
   }

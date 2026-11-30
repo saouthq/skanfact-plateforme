@@ -129,7 +129,9 @@ async function etatsDesDossiers(tx: Transaction, cabinet: string, entreprise: st
     ),
     dernier as (select distinct on (e.entreprise) e.* from evenements e order by e.entreprise, e.quand desc, e.id desc),
     client as (select entreprise, max(quand) quand from evenements where cote = 'entreprise' group by entreprise),
-    cabinet as (select entreprise, max(quand) quand from evenements where cote = 'cabinet' and sorte = 'message' group by entreprise),
+    -- (1.390.106, revue du 30/11, UXC-9) Toute réponse du cabinet compte : un message, une pièce demandée, une question, un
+    -- fichier. Seul le message comptait : après « Demander », la conversation restait « À traiter ».
+    cabinet as (select entreprise, max(quand) quand from evenements where cote = 'cabinet' group by entreprise),
     attend as (
       select entreprise, count(*) n from (
         select q.entreprise from compta.question q where q.cabinet = $1 and q.statut = 'envoyee'

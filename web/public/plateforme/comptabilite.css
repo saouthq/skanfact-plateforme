@@ -100,7 +100,7 @@
    1 240 px), « 2 mois à valider » ne se coupe plus en deux lignes, et au téléphone les douze mois tiennent sur une rangée
    qui défile au doigt (ils prenaient trois rangées avant le contenu). */
 .cp-tete .fd-sous .warn-text { white-space: nowrap; }
-@media (max-width: 1240px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }
+@media (max-width: 1480px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } } /* 1.390.106, UXC-12 : « hors exercice » coupé à 1280 et 1440 */
 /* (1.390.104, revue du 30/11, UXE-13) Sur une tablette (768), douze cases de 29 px : « en cours » sortait de la case de
    novembre, « à venir » de celle de décembre. Entre le téléphone et l'ordinateur, la frise passe sur deux rangées de six. */
 @media (min-width: 761px) and (max-width: 1000px) {

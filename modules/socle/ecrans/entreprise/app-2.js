@@ -4695,7 +4695,9 @@
         const ventes = data.documents.filter(d => emise(d) && (d.date || '').startsWith(mois)).length;
         const achats = (data.purchases || []).filter(p => (p.date || '').startsWith(mois));
         const sansPiece = achats.filter(p => C.sansJustificatif(p)).length;
-        const pieces = !ventes && !achats.length ? 'Aucune vente ni aucun achat enregistré ce mois-ci.'
+        // (1.390.106, revue du 30/11, UXC-8) Les achats que le cabinet saisit vivent dans ses livres, pas dans tes achats :
+        // « aucun achat enregistré » à côté de « ton achat FA-1120 » se contredisait. La ligne dit ce qui est saisi DE TON CÔTÉ.
+        const pieces = !ventes && !achats.length ? 'Rien de saisi de ton côté ce mois-ci.'
           : `${ventes ? pl(ventes, 'vente') : 'Aucune vente'} · ${achats.length ? pl(achats.length, 'achat') : 'aucun achat'}${sansPiece ? `, dont ${sansPiece} sans justificatif` : ''}.`;
         if (!ceMoisLu || ceMoisLu.du !== du) {
           ceMoisLu = { du, r: bridge.messagerie.resume ? bridge.messagerie.resume(du, au) : Promise.resolve(null) };
@@ -4705,7 +4707,8 @@
           const le = r.valideeLe ? ` (dernière validation le ${C.fmtDate(r.valideeLe)})` : '';
           if (!r.validees && !r.brouillard) return 'Rien encore dans tes livres pour ce mois.';
           if (!r.validees) return `Ton cabinet n'a encore rien validé : ${pl(r.brouillard, 'écriture attend', 'écritures attendent')} au brouillard.`;
-          if (!r.brouillard) return `Ton cabinet a validé tout le mois : ${pl(r.validees, 'écriture')}${le}.`;
+          // (UXC-8) « Validé tout le mois » se lisait « le mois est bouclé » sur un mois pas fini : le mot n'y va plus.
+          if (!r.brouillard) return mois === courant ? `Ton cabinet a enregistré et validé ${pl(r.validees, 'écriture')}${le} ; le mois n'est pas encore fini.` : `Ton cabinet a validé tout le mois : ${pl(r.validees, 'écriture')}${le}.`;
           return `Ton cabinet a validé ${pl(r.validees, 'écriture')}${le} ; ${pl(r.brouillard, 'autre attend', 'autres attendent')} au brouillard.`;
         });
         const nom = new Date(du + 'T00:00:00Z').toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' });

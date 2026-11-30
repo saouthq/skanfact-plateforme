@@ -9560,3 +9560,30 @@ Revue indépendante, UXE-11, UXE-12, UXE-14 et UXE-16.
 - **Choisir une offre** dit, avant le geste, que le choix ne se change plus d'ici une fois la facture faite.
 - **La liste des factures** a « Exporter… » : un des huit derniers trimestres, une année, ou du… au… ; le journal des
   ventes en CSV ou les PDF des pièces. Ctrl K « exporter mes factures » y mène.
+
+## 1.390.106 — Ce que le Cabinet dit d'un mois, d'une déclaration et d'une échéance (30/11/2026)
+
+Revue indépendante, issue #38 : UXC-1, UXC-2, UXC-3, UXC-5, UXC-7 à UXC-12.
+
+- **La carte du dossier** dit « novembre en cours » pour le mois qui n'est pas fini — plus de cadenas « validé » le
+  30/11 ; « validé » et le cadenas restent pour un mois terminé. Le sélecteur de dossiers dit la même chose, et un
+  dossier vide se dit « rien d'écrit encore » partout.
+- **La fenêtre « Écrire » de la Banque** prévient d'un mois déjà déclaré avant « Créer le brouillard », avec la phrase
+  de la grille (une seule fonction pour les deux), et la redit quand on change la date.
+- **Le classeur** ne propose plus un mois d'avant la mission : la liste « Où les ranger » commence au début de mission,
+  et la page s'ouvre sur un mois de la mission.
+- **Le rôle « Saisie »** ne voit plus « Commencer le livre » en bouton principal (refusé après la fenêtre entière) :
+  l'écran nomme qui ouvre le livre.
+- **Chez le client**, « Ce mois-ci » dit « Rien de saisi de ton côté » (les achats saisis par le cabinet vivent dans ses
+  livres) et, sur le mois en cours, « Ton cabinet a enregistré et validé … ; le mois n'est pas encore fini » au lieu de
+  « a validé tout le mois ».
+- **Messages** : une pièce demandée, une question ou un fichier du cabinet comptent comme sa réponse ; la conversation
+  sort de « À traiter ».
+- **Échéances** : une TVA déjà notée déposée le dit dans les échéances à venir (« Déposée · à payer d'ici le … »,
+  montant), et l'en-tête compte les dossiers qui DOIVENT les échéances pressantes (un seul se nomme).
+- **Petits mots** : « WhatsApp du client » sans interlocuteur ; « Déposée le 30/11 — avant la date limite du 28/12 » ;
+  l'inscription annonce « son nom : une minute » ; les états des mois de la Saisie passent à la ligne jusqu'à 1 480 px
+  au lieu de se couper.
+- **Reprendre un dossier en cours d'année** : un « Du » après le 1er janvier se dit avant le clic (« un exercice de
+  2 mois : celui d'une société créée en cours d'année ; pour une reprise, garde le 1er janvier »). **À FAIRE VÉRIFIER
+  par un expert** : la façon attendue de reprendre en cours d'exercice (balance de reprise datée, cumuls 6 et 7).
