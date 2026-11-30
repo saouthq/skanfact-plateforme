@@ -380,7 +380,8 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')),
         // À l'accueil seulement (la fiche le dit déjà dans son onglet Factures) : sans entreprise SkanFact désignée, les
         // factures à préparer cèdent la place à une seule ligne (issue 5, CONSOLE-13).
-        sansEditeur: !paiements.editeur } : null;
+        sansEditeur: !paiements.editeur,
+        ribPose: (await lireJson<{ editeur: { sansRib?: unknown } | null }>(transaction(tx), 'select plateforme.console_editeur() v'))?.editeur?.sansRib === false } : null;
       // La tuile « Inscriptions » compte les lignes de la liste qu'elle ouvre, par la fonction de la liste (C3 ; 0114).
       const inscriptions = base ? selectionClients(base.valeur, jour, { nouvelles: '1' }).dansVue.length : 0;
       const { revenusDuMois, ...pourLeSupport } = tableau(liste, veille, jour, demandes, instant, revenus, inscriptions);
@@ -554,10 +555,10 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         // (1.390.98, revue indépendante NCONS-3) La fiche d'un client ne montre que ce qui le concerne : la facture d'un
         // cabinet qui ne s'est pas faite seule paraissait sur CHAQUE fiche, en « essai qui finit le — (il y a NaN jours) ».
         cabinets: lireCabinetsRefuses(await lireJson(transaction(tx), 'select plateforme.console_factures_cabinet_refusees() v')).filter((c) => c.cabinet.id === id) } : null;
-      const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent);
-      const instant = maintenant();
       // Ses factures d'abonnement (docs/abonnement.md B2–B4), et l'entreprise SkanFact où elles naissent.
       const nos = await lireJson<{ editeur: Record<string, unknown> | null }>(transaction(tx), 'select plateforme.console_editeur() v');
+      const attend = aDecider(liste, { etat: 'absente' }, jour, role, support.ouvertes, maintenant(), argent ? { ...argent, ribPose: nos?.editeur?.sansRib === false } : null);
+      const instant = maintenant();
       const factures = { lignes: lireFacturesAbonnement(await lireJson(transaction(tx), 'select plateforme.console_factures_abonnement($1) v', [id]), jour), editeur: nos?.editeur ?? null };
       // Son groupe, les sociétés de la même propriétaire, et la remise de sa prochaine période (0106) : la période que la
       // prochaine facture paierait, par la même règle que la facture.

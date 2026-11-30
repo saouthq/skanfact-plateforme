@@ -9486,3 +9486,13 @@ Revue indépendante, NCONS-5.
 - **Un réglage à distance** se nomme (« lien « mot de passe oublié » »), avec sa valeur d'avant et la nouvelle, et « la
   valeur d'origine » quand on y revient ; il retombait sur « le message aux clients ».
 - **Une lecture seule** posée, prévue, levée ou annulée dit ses heures.
+
+## 1.390.101 — « À décider » relit le RIB de l'entreprise SkanFact (30/11/2026)
+
+Revue indépendante, NCONS-6 et NCONS-8.
+
+- **Le refus « pas de RIB »** est gardé tel qu'il a été écrit au refus ; « À décider » le relit contre la fiche
+  d'aujourd'hui (`ribDuRefus`). RIB posé : « la facture partira d'elle-même demain, rien à préparer » ; encore absent :
+  une seule consigne (le renseigner), et pour un client « ne la prépare pas à la main » — plus jamais « elle repartira
+  seule » à côté de « prépare-la ».
+- **Le motif d'un refus** est une phrase entière : il vient après un point, jamais après deux-points (« : La fiche… »).

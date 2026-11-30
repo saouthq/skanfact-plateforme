@@ -37,9 +37,9 @@ export type Ligne =
   | { sorte: 'a_emettre'; ouvre: 'facture'; entreprise: Qui; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
   | { sorte: 'designer_editeur'; ouvre: 'reglages'; bloquees: number }
   | { sorte: 'a_facturer'; ouvre: 'fiche'; entreprise: Qui; jusquAu: string; jours: number; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel' }
-  | { sorte: 'offre_choisie'; ouvre: 'fiche'; entreprise: Qui; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus?: string | null }
+  | { sorte: 'offre_choisie'; ouvre: 'fiche'; entreprise: Qui; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus?: string | null; rib?: 'attend' | 'pose' | null }
   // 0172 : la facture d'une période de cabinet que le serveur n'a pas pu faire seul, et pourquoi.
-  | { sorte: 'facture_cabinet'; ouvre: 'cabinet'; cabinet: Qui; debut: string; le: string; motif: string }
+  | { sorte: 'facture_cabinet'; ouvre: 'cabinet'; cabinet: Qui; debut: string; le: string; motif: string; rib?: 'attend' | 'pose' | null }
   | { sorte: 'trop_percu'; ouvre: 'paiements'; entreprise: Qui; numero: string | null; trop: string; devise: string; annulee: boolean; ecran: string }
   // 0129 : une facture contestée qui attend sa régularisation depuis une semaine.
   | { sorte: 'contestation'; ouvre: 'fiche'; entreprise: Qui; numero: string | null; ouverteLe: string; jours: number }
@@ -179,11 +179,11 @@ function voir(l: Ligne, aujourdhui: string): Vue {
         meta: null, urgence: l.debut <= aujourdhui ? 'aujourdhui' : 'semaine', href: l.ecran, bouton: titre('console.ecran.decider.ouvrir_facture'), ailleurs: true };
     case 'offre_choisie':
       return { icone: 'facture', titre: titre('console.ecran.decider.offre_choisie_titre', { nom: l.entreprise.nom, quoi: dire('console.ecran.abo.offre_periodicite', { offre: dire(`console.ecran.abo.offre.${l.offre}`), periodicite: dire(`console.ecran.abo.periodicite.${l.periodicite}`) }) }),
-        desc: phrase(l.refus ? 'console.ecran.decider.offre_choisie_refus' : 'console.ecran.decider.offre_choisie', { qui: l.par ?? dire('console.ecran.decider.offre_choisie_quelquun'), le: jourCourt(jourDe(l.le)), motif: l.refus ?? '' }),
+        desc: phrase(l.rib ? `console.ecran.decider.offre_choisie_rib${l.rib === 'pose' ? '_pose' : ''}` : l.refus ? 'console.ecran.decider.offre_choisie_refus' : 'console.ecran.decider.offre_choisie', { qui: l.par ?? dire('console.ecran.decider.offre_choisie_quelquun'), le: jourCourt(jourDe(l.le)), motif: l.refus ?? '' }),
         meta: null, urgence: 'aujourdhui', href: fiche(l.entreprise), bouton: titre('console.ecran.decider.ouvrir_fiche') };
     case 'facture_cabinet':
       return { icone: 'facture', titre: titre('console.ecran.decider.facture_cabinet_titre', { nom: l.cabinet.nom }),
-        desc: phrase('console.ecran.decider.facture_cabinet', { debut: jourCourt(l.debut), motif: l.motif }),
+        desc: phrase(l.rib ? `console.ecran.decider.facture_cabinet_rib${l.rib === 'pose' ? '_pose' : ''}` : 'console.ecran.decider.facture_cabinet', { debut: jourCourt(l.debut), motif: l.motif }),
         meta: null, urgence: 'aujourdhui', href: `#/cabinets/${l.cabinet.id}`, bouton: titre('console.ecran.decider.ouvrir_cabinet') };
     case 'designer_editeur':
       return { icone: 'facture', titre: titre('console.ecran.decider.designer_titre'),

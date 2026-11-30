@@ -7,6 +7,8 @@
 import { confirme } from '../../exploitation/veille.ts';
 import { etatAbonnement, joursEntre, lireFaits, plusJours, type Delai, type Etat, type Faits, type AVenir, type ModuleAchete, type OffreSuivante, type Regles } from '../abonnement/etat.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
+import { motif as texteDe, rendre } from '../../textes/index.ts';
+import '../abonnement/textes.ts';
 import type { RoleConsole } from './gestes.ts';
 import type { AEmettre, Defaite, MesureEncaisse, Trop } from './paiements.ts';
 import { compter, etatDe, type LigneDemande } from './support.ts';
@@ -191,9 +193,9 @@ export type Ligne =
   | { sorte: 'a_emettre'; ouvre: 'facture'; entreprise: { id: string; nom: string }; debut: string; fin: string; prepareLe: string; jours: number; ecran: string }
   // Un abonnement payé qui finit bientôt sans facture pour la période suivante (1.83.0) : la préparer.
   // Une offre choisie dans l'application (1.84.0, 0158), dont la facture n'est pas encore préparée.
-  | { sorte: 'offre_choisie'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus: string | null }
+  | { sorte: 'offre_choisie'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus: string | null; rib?: RibDuRefus }
   // La facture d'une période de cabinet que le serveur n'a pas pu faire seul (lot 3, 0172) : son motif.
-  | { sorte: 'facture_cabinet'; ouvre: 'cabinet'; cabinet: { id: string; nom: string }; debut: string; le: string; motif: string }
+  | { sorte: 'facture_cabinet'; ouvre: 'cabinet'; cabinet: { id: string; nom: string }; debut: string; le: string; motif: string; rib?: RibDuRefus }
   // L'entreprise SkanFact n'est pas désignée : UNE ligne, à la place de celles qu'elle bloque (les factures à préparer).
   | { sorte: 'designer_editeur'; ouvre: 'reglages'; bloquees: number }
   | { sorte: 'a_facturer'; ouvre: 'fiche'; entreprise: { id: string; nom: string }; jusquAu: string; jours: number; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel' }
@@ -214,6 +216,14 @@ export type Ligne =
 export type TravauxADecider = { pauses: readonly Pause[]; enPanne: { n: number; depuis: string | null; heures: number } };
 // Les périodes de cabinet refusées (0172, plateforme.console_factures_cabinet_refusees), lues prudemment : une ligne
 // illisible se tait.
+// (1.390.101, revue du 30/11, NCONS-6) Un refus « pas de RIB » est gardé tel qu'il a été écrit au refus ; relu ici
+// contre la fiche d'AUJOURD'HUI : le RIB posé, la ligne le dit (la facture repartira d'elle-même le lendemain) au lieu de
+// répéter qu'il manque ; encore absent, une seule consigne, jamais « prépare-la » à côté de « elle repartira seule ».
+export type RibDuRefus = 'attend' | 'pose' | null;
+const MOTIF_SANS_RIB = rendre(texteDe('abonnement.facture.sans_rib'), 'fr');
+export const ribDuRefus = (m: string | null | undefined, ribPose: boolean | undefined): RibDuRefus =>
+  (m && m.trim() === MOTIF_SANS_RIB ? (ribPose ? 'pose' : 'attend') : null);
+
 export function lireCabinetsRefuses(brut: unknown): NonNullable<Argent['cabinets']>[number][] {
   if (!Array.isArray(brut)) return [];
   return brut.flatMap((x: Record<string, unknown>) => {
@@ -250,7 +260,9 @@ export type Argent = { defaites: readonly Defaite[]; aEmettre: readonly AEmettre
   // `choisies` (1.84.0) : les offres choisies dans l'application qui attendent leur facture.
   choisies?: readonly { entreprise: { id: string; nom: string }; offre: 'essentiel' | 'complet'; periodicite: 'annuel' | 'mensuel'; le: string; par: string | null; refus?: string | null }[];
   // `cabinets` (lot 3, 0172) : les périodes de cabinet qui ne se sont pas facturées seules, et pourquoi.
-  cabinets?: readonly { cabinet: { id: string; nom: string }; debut: string; le: string; motif: string }[] };
+  cabinets?: readonly { cabinet: { id: string; nom: string }; debut: string; le: string; motif: string }[];
+  // (1.390.101, NCONS-6) La fiche de l'entreprise SkanFact porte-t-elle son RIB AUJOURD'HUI (plateforme.console_editeur) ?
+  ribPose?: boolean };
 // Une facture préparée attend d'être émise : au-delà de deux jours, elle demande un geste (l'émettre, ou la supprimer).
 export const A_EMETTRE_JOURS = 2;
 // Un abonnement payé se facture avant sa fin (1.83.0, recette du 20/10/2026) : trente jours avant pour une année (la
@@ -336,9 +348,9 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
     for (const c of argent.choisies ?? []) {
       if (!ici.has(c.entreprise.id) || partent.has(c.entreprise.id)) continue;
       choisies.add(c.entreprise.id);
-      lignes.push([2.4, Date.parse(c.le), { sorte: 'offre_choisie', ouvre: 'fiche', entreprise: c.entreprise, offre: c.offre, periodicite: c.periodicite, le: c.le, par: c.par, refus: c.refus ?? null }]);
+      lignes.push([2.4, Date.parse(c.le), { sorte: 'offre_choisie', ouvre: 'fiche', entreprise: c.entreprise, offre: c.offre, periodicite: c.periodicite, le: c.le, par: c.par, refus: c.refus ?? null, rib: ribDuRefus(c.refus, argent.ribPose) }]);
     }
-    for (const c of argent.cabinets ?? []) lignes.push([2.45, Date.parse(c.le), { sorte: 'facture_cabinet', ouvre: 'cabinet', cabinet: c.cabinet, debut: c.debut, le: c.le, motif: c.motif }]);
+    for (const c of argent.cabinets ?? []) lignes.push([2.45, Date.parse(c.le), { sorte: 'facture_cabinet', ouvre: 'cabinet', cabinet: c.cabinet, debut: c.debut, le: c.le, motif: c.motif, rib: ribDuRefus(c.motif, argent.ribPose) }]);
     for (const e of liste) {
       const s = e.etat;
       if (s.etat !== 'actif' || s.resilie || partent.has(e.id) || choisies.has(e.id) || s.jours < 0 || s.jours > A_FACTURER_JOURS[s.periodicite]) continue;

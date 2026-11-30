@@ -33733,6 +33733,15 @@ prouver 'v10 1.390.100 c : le journal en UTC' web/console/src/ecrans/Journal.tsx
   '{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />' '{l.systeme ? <GesteDuSysteme l={l} /> : false ? <LeModule m={l.module} />' \
   "$V10Y3"
 
+V10Z1='le refus « pas de RIB » se relit contre la fiche d'\''aujourd'\''hui ; un autre refus reste ce qu'\''il est (NCONS-6)'
+V10Z2='la console a une phrase par état du RIB, une seule consigne chacune, et le motif vient après un point (NCONS-6, NCONS-8)'
+prouver 'v10 1.390.101 a : le RIB posé, toujours dit manquant' serveur/console/decider.ts \
+  '(m && m.trim() === MOTIF_SANS_RIB ? (ribPose ? '\''pose'\'' : '\''attend'\'') : null);' '(m && m.trim() === MOTIF_SANS_RIB ? '\''attend'\'' : null);' \
+  "$V10Z1"
+prouver 'v10 1.390.101 b : la majuscule après les deux-points' web/console/src/textes.ts \
+  'ne s\'\''est pas facturée seule. {motif} Corrige' 'ne s\'\''est pas facturée seule : {motif} Corrige' \
+  "$V10Z2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

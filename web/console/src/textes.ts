@@ -6581,13 +6581,19 @@ declarerTextes({
   'console.ecran.decider.defaite_avoir': '{numero} a été payée le {le}, puis un avoir l\'a annulée ; l\'abonnement court jusqu\'au {fin}. Retire la période, ou fais une nouvelle facture',
   'console.ecran.decider.defaite_avoir_trop': '{numero} a été payée le {le}, puis un avoir l\'a annulée : {montant} sont à rendre, et l\'abonnement court jusqu\'au {fin}. Rembourse et retire la période, ou garde la somme pour une nouvelle facture',
   'console.ecran.decider.facture_cabinet_titre': 'la facture de {nom} ne s\'est pas faite',
-  'console.ecran.decider.facture_cabinet': 'sa période du {debut} ne s\'est pas facturée seule : {motif} Corrige ce qui manque (le plus souvent la fiche de l\'entreprise SkanFact) : le serveur réessaie le lendemain',
+  // (1.390.101, NCONS-8) Le motif est une phrase entière (sa majuscule, son point) : il vient APRÈS un point, jamais
+  // après deux-points ; et le RIB a ses deux phrases, une seule consigne chacune (NCONS-6).
+  'console.ecran.decider.facture_cabinet': 'sa période du {debut} ne s\'est pas facturée seule. {motif} Corrige ce qui manque (le plus souvent la fiche de l\'entreprise SkanFact) : le serveur réessaie chaque jour',
+  'console.ecran.decider.facture_cabinet_rib': 'sa période du {debut} attend le RIB de l\'entreprise SkanFact : renseigne-le dans SkanFact (Paramètres → Mon entreprise), et la facture partira d\'elle-même le lendemain',
+  'console.ecran.decider.facture_cabinet_rib_pose': 'sa période du {debut} attendait le RIB de l\'entreprise SkanFact ; il est posé : la facture partira d\'elle-même demain, rien à faire',
   'console.ecran.decider.ouvrir_cabinet': 'ouvrir le cabinet',
   'console.ecran.decider.offre_choisie_titre': '{nom} a choisi {quoi}',
   'console.ecran.decider.offre_choisie': 'choisie dans l\'application par {qui}, le {le} : prépare sa facture sur cette offre ; elle arrive dans son onglet « Ton abonnement »',
   'console.ecran.decider.offre_choisie_quelquun': 'quelqu\'un de son équipe',
   // 1.119.0 : sa facture ne s'est pas faite seule (0171) : pourquoi, et ce qui reste à faire.
-  'console.ecran.decider.offre_choisie_refus': 'choisie dans l\'application par {qui}, le {le}, mais sa facture ne s\'est pas faite seule : {motif} Prépare-la sur cette offre ; elle arrive dans son onglet « Ton abonnement »',
+  'console.ecran.decider.offre_choisie_refus': 'choisie dans l\'application par {qui}, le {le}, mais sa facture ne s\'est pas faite seule. {motif} Prépare-la sur cette offre ; elle arrive dans son onglet « Ton abonnement »',
+  'console.ecran.decider.offre_choisie_rib': 'choisie dans l\'application par {qui}, le {le} ; sa facture attend le RIB de l\'entreprise SkanFact : renseigne-le dans SkanFact (Paramètres → Mon entreprise), et elle partira d\'elle-même le lendemain — ne la prépare pas à la main',
+  'console.ecran.decider.offre_choisie_rib_pose': 'choisie dans l\'application par {qui}, le {le} ; sa facture attendait le RIB de l\'entreprise SkanFact, qui est posé : elle partira d\'elle-même demain, rien à préparer',
   'console.ecran.decider.a_facturer_titre': '{nom} : son renouvellement est à facturer',
   'console.ecran.decider.designer_titre': 'désigner l\'entreprise SkanFact, pour pouvoir facturer',
   'console.ecran.decider.designer_1': 'une facture attend d\'être préparée, et aucune ne peut l\'être tant que l\'entreprise qui les émet n\'est pas désignée. Cela se fait une fois, dans les Réglages',
