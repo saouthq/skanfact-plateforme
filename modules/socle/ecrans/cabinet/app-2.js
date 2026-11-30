@@ -5661,56 +5661,6 @@
     });
   }
 
-  // Le chiffre d'affaires mois par mois, en barres. Une fiche client qui ne montre que des cases
-  // « reçu / pas reçu » ne dit rien du client lui-même : c'est 60 % de blanc et aucune information
-  // que le comptable ne connaisse déjà.
-  // Les douze mois de l'année sont toujours dessinés, ceux sans paquet estompés : un graphique
-  // réduit aux trois mois reçus n'apprend rien (règle de la 2.5.0 côté entreprise).
-  // Ce que dit le panneau quand la courbe n'a rien à montrer — et pourquoi (10.14.1). Une explication
-  // fausse est pire qu'une explication absente (10.14.0) : « les paquets de cette année ne portent pas
-  // de chiffres (fabriqués avant la 6.2.1) » s'affichait pour une année qui n'en avait reçu AUCUN.
-  function caSansChiffre(packs, annee) {
-    return packs.some(p => String(p.month || '').slice(0, 4) === annee)
-      ? `Les paquets de ${annee} ne portent pas de chiffres : ils ont été fabriqués avant la 6.2.1.`
-      : `Aucun paquet reçu pour ${annee} : le chiffre d'affaires vient des paquets du client.`;
-  }
-  function caChart(packs, annee) {
-    const parMois = {};
-    packs.forEach(p => { if (p.month.slice(0, 4) === annee && p.figures) parMois[p.month] = Number(p.figures.ca) || 0; });
-    const mois = Array.from({ length: 12 }, (_, i) => `${annee}-${String(i + 1).padStart(2, '0')}`);
-    const vals = mois.map(m => parMois[m]);
-    const max = Math.max(1, ...vals.map(v => v || 0));
-    const total = vals.reduce((s, v) => s + (v || 0), 0);
-    const recus = vals.filter(v => v != null).length;
-    if (!recus) return '';
-    const devise = (packs.find(p => p.figures) || { figures: {} }).figures.devise || 'DT';
-    // Sous trois mois reçus, une courbe n'apprend rien : douze colonnes de 200 px de haut pour une
-    // ou deux barres, et onze « pas reçu ». L'information réelle EST le chiffre — et le fait qu'il
-    // ne porte que sur deux mois, ce qu'aucun graphique ne dit aussi clairement qu'une phrase.
-    if (recus < 3) {
-      const nommes = K.monthListLabel(mois.filter((m, i) => vals[i] != null));
-      return `<div class="ca-maigre">
-        <div><span class="eyebrow">Chiffre d'affaires déclaré</span>
-          <div class="ca-somme">${esc(money(total, devise))}</div></div>
-        <div class="muted small">sur ${pl(recus, 'mois', 'mois')} seulement — ${esc(nommes)}.
-          La courbe des douze mois apparaîtra quand tu auras reçu au moins trois mois.</div></div>`;
-    }
-    return `<div class="ca-chart">
-      <div class="ca-bars">${mois.map((m, i) => {
-        const v = vals[i];
-        const haut = v == null ? 0 : Math.max(2, Math.round((v / max) * 100));
-        return `<div class="ca-col${v == null ? ' off' : ''}" title="${esc(K.monthLabel(m))} : ${v == null ? 'pas reçu' : esc(money(v, devise))}">
-          <div class="ca-v">${v == null ? '' : esc(money(v, devise).replace(/\s\S+$/, ''))}</div>
-          <div class="ca-bar" style="height:${haut}%"></div>
-          <div class="ca-m">${esc(K.MONTHS_FR[i].slice(0, 3))}</div></div>`;
-      }).join('')}</div>
-      <div class="ca-foot"><span class="muted small">${pl(recus, 'mois', 'mois')} reçu${recus > 1 ? 's' : ''} sur 12</span>
-        <strong>${esc(money(total, devise))}</strong></div></div>`;
-  }
-
-
-
-
   // ---------- les formulaires de dossier ----------
   function dossierFields(d) {
     return `<div class="grid-2">

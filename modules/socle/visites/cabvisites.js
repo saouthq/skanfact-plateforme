@@ -145,7 +145,7 @@
 
   // Les blocs de l'écran que la visite d'une page nomme — les plus précis d'abord.
   const ZONES = [
-    { sel: '#demo-banner', titre: 'Des dossiers d\'exemple', texte: 'Ils sont fictifs : rien de ce que tu fais dessus ne compte. Ils disparaissent au premier vrai paquet, ou d\'un clic.' },
+    { sel: '#demo-banner', titre: 'Des dossiers d\'exemple', texte: 'Ils sont fictifs : rien de ce que tu fais dessus ne compte. « Retirer l\'exemple », sur ce bandeau, les enlève d\'un clic.' },
     // L'invitation « Première fois sur cet écran ? » (10.14.1, S-03) s'accroche à « Guide-moi ».
     { sel: '#guide-appel', titre: 'La visite de cet écran', texte: 'Proposée les trois premières fois que tu l\'ouvres. Tu la retrouves ensuite dans « Guide-moi », avec tout ce qu\'on peut faire ici.' },
     { sel: '.premiers-pas', titre: 'Tes premiers pas', texte: 'L\'ordre des choses pour démarrer le Cabinet. Chaque étape se coche <b>toute seule</b> quand c\'est fait.' },
@@ -253,8 +253,7 @@
   const ONGLETS = {
     'dossier:suivi': 'Les douze mois de l\'année, dans le sens du temps : validé, à valider, manquant, hors mission. Ses relances et ta note.',
     'dossier:comptabilite': 'Son livre : la saisie, la banque, la paie, les biens, les journaux, la déclaration, la révision et la clôture.',
-    'dossier:paquets': 'Chaque paquet reçu, vérifié pièce par pièce, et le chiffre d\'affaires mois par mois.',
-    suivi: 'Les douze mois du client, ses relances, ta note.', comptabilite: 'Son livre, en quatorze écrans.', paquets: 'Les paquets qu\'il t\'a envoyés.',
+    suivi: 'Les douze mois du client, ses relances, ta note.', comptabilite: 'Son livre, en quatorze écrans.',
     saisie: 'La grille où l\'on tape les pièces au clavier, le brouillard et la validation.',
     banque: 'Le relevé importé, et chaque ligne rapprochée de son écriture.',
     paie: 'Les salariés du client et leurs bulletins, et l\'écriture de paie du mois.',
@@ -476,7 +475,7 @@
   b('[data-rel]', 'Écrit la relance de ce client : le mail est prêt, tu le relis.', { nom: 'Écrire', cle: 'relancer' });
   b('#rl-all', 'Coche ou décoche tous les clients affichés.', { nom: 'Tout cocher' });
   b('#rl-tout', 'Relance tous les clients cochés, d\'un geste.');
-  b('#e-go', 'Fabrique le fichier des écritures de la période, pour tous les paquets reçus.');
+  b('#e-go', 'Fabrique le fichier des écritures de la période, pour tous les clients qui en ont.');
   b('#e-from, #e-to', 'Le début et la fin de la période exportée.', { nom: 'Période', cle: 'periode' });
   b('input[data-sel]', 'Coche ce client pour le relancer avec les autres, d\'un seul geste : le bouton de groupe, au-dessus de la liste, écrit à tous les cochés.', { nom: 'Cocher', cle: 'cocher-relance' });
   b('[data-relq]', 'Ouvre les Relances sur ces clients-là seulement : ceux à qui il manque des pièces pour cette échéance.', { nom: 'Les relancer', cle: 'relq' });

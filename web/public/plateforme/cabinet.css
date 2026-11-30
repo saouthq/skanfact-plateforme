@@ -1,7 +1,3 @@
-/* Le Cabinet sur la plateforme (brique 37, docs/cabinet.md) : il n'y a plus de paquets (C4). L'onglet qui
-   les listait sur la fiche d'un dossier se cache ; sa page reste joignable par son adresse. */
-[role="tab"][data-tab="paquets"] { display: none !important; }
-
 /* (1.104.0) « Se déconnecter », au pied de la barre : un bouton dessiné comme les liens du pied (style.css, .foot-link). */
 .sidebar-foot button.foot-link { background: none; border: 0; cursor: pointer; font-family: inherit; width: 100%; text-align: start; }
 

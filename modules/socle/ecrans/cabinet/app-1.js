@@ -783,10 +783,6 @@
     if (msg) { note.textContent = msg; note.hidden = false; note.__case = el; }
     else if (note.__case === el || !note.__case || !note.__case.isConnected) { note.hidden = true; note.textContent = ''; note.__case = null; }
   }
-  // Une virgule décimale, comme les montants juste à côté : « 2.4 Mo » dans un tableau où tout le
-  // reste s'écrit « 46 800,000 DT » se voit tout de suite.
-  const fmtBytes = n => !n ? '—' : n >= 1073741824 ? (n / 1073741824).toFixed(1).replace('.', ',') + ' Go'
-    : n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.max(1, Math.round(n / 1024)) + ' Ko';
   function fmtWhen(ms) {
     if (!ms) return '—';
     const d = new Date(ms);
@@ -4210,7 +4206,6 @@
   function inboxBanner() { return api.bandeauMandats(); }
 
   // ---------- la fiche d'un dossier ----------
-  let ficheYear = '';                    // l'exercice choisi sur la fiche, entre deux redessins
   // ---------- la fiche d'un dossier : un en-tête, des alertes, trois onglets (9.2.2) ----------
   //
   // Skander : « le dossier est mal fait et pas pratique, tout est mis dans la même page ». Mesuré
@@ -4226,7 +4221,7 @@
   // ne range pas ce qu'il ne faut pas ranger (7.32.0). L'onglet vit dans l'ADRESSE
   // (`#/dossier/<id>/<onglet>`) : ce qui traverse un onglet doit l'ouvrir, et « précédent » marche.
   // L'impression, elle, imprime tout : la fiche imprimée reste la fiche entière.
-  const ONGLETS_DOSSIER = ['suivi', 'comptabilite', 'paquets'];
+  const ONGLETS_DOSSIER = ['suivi', 'comptabilite'];
   let ficheOnglet = 'suivi';
   let ficheDossierId = '';
 
@@ -6808,12 +6803,11 @@
     const years = [...new Set(months.map(m => m.month.slice(0, 4)))].sort().reverse();
     // L'exercice choisi ne suit pas d'un client à l'autre : sans ce garde-fou, passer d'un dossier
     // qui a 2025 à un dossier qui n'a que 2026 afficherait un graphique vide sans raison visible.
-    const anneeVue = years.includes(ficheYear) ? ficheYear : years[0];
+    const anneeVue = years[0];
     // Un chiffre venu d'un paquet peut être une chaîne : additionné tel quel, il se CONCATÈNE (6.8.1).
     // Et ce total ne s'appelle plus `totalCA` : une constante locale qui porte le nom d'une fonction
     // du module la MASQUE dans tout le corps (10.8.0).
     const caDe = p => { const n = Number(p.figures && p.figures.ca); return isFinite(n) ? n : 0; };
-    const caTousMois = packs.reduce((s, p) => s + caDe(p), 0);
     // L'onglet : celui de l'adresse s'il en porte un ; sinon celui où l'on était sur CE dossier ;
     // sinon Suivi, l'écran du quotidien.
     const onglet = ONGLETS_DOSSIER.includes(ongletDemande) ? ongletDemande : (ficheDossierId === dossier.id ? ficheOnglet : 'suivi');
@@ -6837,10 +6831,7 @@
       row.missingCount ? `<span class="warn-text">${pl(row.missingCount, 'manquant')}</span>` : '',
       // « N mois à valider » est posée avec le premier morceau (1.82.0) : elle se met à jour seule.
       dernierRecu ? 'mis à jour le ' + esc(fmtDay(dernierRecu)) : '',
-      packs.length && anneeVue ? `CA ${esc(periodeCA)} : <strong>${esc(money(caAnnee))}</strong>` : '',
-      // Les points signalés dans ses paquets (achats sans justificatif, brouillons…) : la colonne
-      // « Signalé » de la liste les comptait, la fiche ne les nommait nulle part avant l'onglet Paquets.
-      row.issues ? `<button type="button" class="lien-manque" data-vers="paquets">${esc(pl(row.issues, 'point signalé', 'points signalés'))}</button>` : ''
+      packs.length && anneeVue ? `CA ${esc(periodeCA)} : <strong>${esc(money(caAnnee))}</strong>` : ''
     ].filter(Boolean).join(' · ');
     // L'identité, compacte, sans tiret : ce qui n'est pas renseigné ne prend pas de place — sauf
     // l'email et le téléphone, qui servent à relancer.
@@ -6858,8 +6849,6 @@
       dossier.from ? 'mission depuis ' + esc(K.monthLabel(dossier.from)) : '',
       dossier.fees ? esc(money(dossier.fees)) + ' / mois' : ''
     ].filter(Boolean).join(' · ');
-    const altere = packs.some(p => p.integrity && (p.integrity.bad || []).length);
-    const intrus = packs.some(p => p.integrity && (p.integrity.intrus || []).length);
     const ongletBtn = (o, label, n) => `<button role="tab" data-tab="${o}" class="${onglet === o ? 'active' : ''}" aria-selected="${onglet === o}">${label}${n ? `<span class="tab-n">${n}</span>` : ''}</button>`;
     // (plateforme) 1.207.0 — la comptabilité a l'en-tête de sa maquette (docs/maquettes/cabinet/comptabilite.html) : le fil
     // « Dossier ouvert · … › Saisir », la pastille du dossier, le NOM DE L'ÉCRAN en titre (Banque, Saisie…), l'état du dossier
@@ -6903,17 +6892,9 @@
       <div class="d-meta"><div class="d-ident">${ident}</div><div class="d-etat" id="d-etat">${etat}</div></div></div>`}
       <div class="print-only print-head">${esc(S.cabinet.name || 'Cabinet')} — fiche client imprimée le ${esc(fmtDay(Date.now()))}</div>
 
-      ${altere
-        ? `<div class="warn-box mb"><strong>Au moins un paquet de ce client contient un fichier qui ne correspond pas à l'empreinte annoncée.</strong>
-           Ce n'est pas ce qui a été envoyé : redemande-le avant de déclarer. ${onglet !== 'paquets' ? '<button class="btn btn-sm" data-vers="paquets">Voir les paquets</button>' : ''}</div>` : ''}
-      ${intrus
-        ? `<div class="warn-box mb"><strong>Au moins un paquet de ce client contient un fichier que son manifeste n'annonce pas ${info('p.intrus')}</strong>
-           Personne ne l'a vérifié et il ne compte pas dans les pièces intactes. Ouvre-le seulement si tu sais d'où il vient. ${onglet !== 'paquets' ? '<button class="btn btn-sm" data-vers="paquets">Voir les paquets</button>' : ''}</div>` : ''}
-
       ${enCompta ? '' : `<div class="tabs" id="d-tabs" role="tablist" aria-label="La fiche ${esc(deFr(dossier.name))}">
         ${ongletBtn('suivi', 'Suivi', row.missingCount)}
         ${ongletBtn('comptabilite', 'Comptabilité' + pointSale(dossier.id), 0)}
-        ${ongletBtn('paquets', 'Paquets', packs.length)}
       </div>`}
 
       <section data-onglet="suivi" ${onglet === 'suivi' ? '' : 'hidden'}>
@@ -7030,54 +7011,12 @@
         </div>
         <div id="c-livres"><div class="empty">Lecture de la comptabilité…</div></div>
       </div>
-      </section>
-
-      <section data-onglet="paquets" ${onglet === 'paquets' ? '' : 'hidden'}>
-      ${/* 10.14.1 — le chiffre d'affaires se lit dans les PAQUETS : un dossier qui n'en a reçu aucun
-            (tenu au cabinet, ou pas encore d'envoi) n'a pas ce panneau, « Aucun paquet reçu » le dit
-            juste dessous. Et une année sans paquet ne se dit plus « sans chiffres » (`caSansChiffre`). */''}
-      ${years.length && packs.length ? `<div class="panel"><h2>Chiffre d'affaires ${info('d.ca')}</h2>
-        ${years.length > 1 ? `<div class="filters"><label class="inline small">Exercice
-          <select id="ca-year">${years.map(y => `<option value="${esc(y)}" ${y === anneeVue ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label></div>` : ''}
-        ${caChart(packs, anneeVue) || `<div class="empty mini">${esc(caSansChiffre(packs, anneeVue))}</div>`}
-      </div>` : ''}
-
-      ${/* 10.12.0 (U-25) — deux bulles côte à côte sur le même titre se lisaient comme une seule, et
-            la seconde ne s'ouvrait qu'en visant au pixel. Celle qui explique « Vérifiées » vit sur
-            SA colonne : un en-tête de colonne peut porter une bulle (7.0.0). */''}
-      <div class="panel"><h2>Paquets reçus ${info('p.actions')}</h2>
-      ${packs.length ? `<div class="scroll-x"><table class="list compact">
-        <thead><tr><th class="nw">Mois</th><th>État</th><th class="r nw">Chiffre d'affaires</th><th class="r nw">TVA à décaisser</th>
-        <th class="r nw">Vérifiées ${info('p.integrity')}</th><th class="r">Signalé</th><th class="nw">Reçu le</th><th class="nw">Fabriqué le</th><th></th></tr></thead>
-        <tbody>${packs.map(p => `<tr>
-          <td class="nw">${esc(p.label)}</td>
-          <td>${p.definitive ? '<span class="badge accepté">définitif</span>' : '<span class="badge partielle">provisoire</span>'}</td>
-          <td class="r nw">${esc(p.figures ? money(p.figures.ca, p.figures.devise) : '—')}</td>
-          <td class="r nw">${esc(p.figures ? money(p.figures.tvaADecaisser, p.figures.devise) : '—')}</td>
-          <td class="r">${p.integrity && (p.integrity.bad || []).length
-            ? `<span class="err-inline" title="${esc((p.integrity.bad || []).join(', '))}">⚠ ${p.integrity.bad.length}</span>`
-            : p.integrity ? `<span class="ok-inline" title="empreintes vérifiées à la réception">✓ ${p.integrity.checked}</span>` : p.files}
-            ${p.integrity && (p.integrity.intrus || []).length
-              ? `<span class="err-inline" title="${esc('non annoncés par le manifeste : ' + (p.integrity.intrus || []).join(', '))}">⚠ +${p.integrity.intrus.length}</span>`
-              : ''}</td>
-          <td class="r">${(p.missing || []).reduce((s, m) => s + (m.count || 0), 0) || '—'}</td>
-          <td class="muted nw">${esc(fmtWhen(p.receivedAt))}</td>
-          <td class="muted nw" title="${esc('Poids du fichier : ' + fmtBytes(p.bytes))}">${esc(p.generatedAt ? fmtWhen(Date.parse(p.generatedAt)) : '—')}</td>
-          ${/* (1.323.0) Le mois d'un client relié vient de ses livres sur SkanFact : il s'ouvre sur ses écritures. Il se disait
-                « exemple », comme les paquets inventés du cabinet d'exemple, à côté d'un chiffre d'affaires bien réel. */''}${p.livre ? `<td class="row-actions"><a class="btn btn-sm" href="#/dossier/${esc(encodeURIComponent(dossier.id))}/comptabilite/journal/${esc(String(p.month).slice(0, 4))}" title="Ce mois vient des livres du client sur SkanFact">Voir les écritures</a></td>`
-              : '<td class="row-actions"><span class="muted small">exemple</span></td>'}</tr>`).join('')}</tbody>
-        <tfoot><tr><td class="nw"><strong>${pl(packs.length, 'mois', 'mois')}</strong></td><td></td>
-          <td class="r nw"><strong>${esc(money(caTousMois))}</strong></td><td colspan="6"></td></tr></tfoot></table></div>
-        `
-        : '<div class="empty mini">Aucun paquet reçu.</div>'}
-      </div>
       </section>`;
 
     const bk = $('#back'); if (bk) bk.onclick = () => { location.hash = '#/dossiers'; };
     // Changer d'onglet, c'est changer d'adresse : « précédent » revient dessus, et une autre page
     // peut y emmener directement.
     $$('#d-tabs button', view).forEach(b => b.onclick = () => versOnglet(b.dataset.tab));
-    $$('[data-vers]', view).forEach(b => b.onclick = () => versOnglet(b.dataset.vers));
     const ed = $('#edit'); if (ed) ed.onclick = () => dossierForm(dossier);
     const ce = $('#cp-ecrire', view); if (ce) ce.onclick = () => {
       // (1.384.4, issue 11, CABSAISIE-27) Sur un exercice clos, le bouton ne restait pas sans effet : il mène à la raison
@@ -7097,8 +7036,6 @@
       }
       if (sxState.mode === 'km' && !sxState.grille) { sxState.grille = true; if (livresState.onglet === 'saisie') drawLivres(view, dossier); } if (livresState.onglet !== 'saisie') allerSousOnglet(view, dossier, 'saisie'); const champ = $('#sa-date'); if (champ) { champ.scrollIntoView({ block: 'center' }); champ.focus(); } };
     $$('[data-ident]', view).forEach(b3 => { b3.onclick = () => dossierForm(dossier); });
-    const cy = $('#ca-year');
-    if (cy) cy.onchange = e => { ficheYear = e.target.value; render(); };
     const rel = $('#rel'); if (rel) rel.onclick = () => writeRelance(row);
     $('#note-rel').onclick = () => noteRelanceForm(row);
     brancherDroits(view, dossier);
@@ -7133,7 +7070,7 @@
 
     // Les livres du dossier (9.1.0). L'état de la période est propre au dossier : passer d'un
     // client à l'autre en gardant « mars 2026 » afficherait un livre vide sans raison visible
-    // (même garde-fou que `ficheYear`, plus haut).
+    // (même garde-fou que l'onglet de la fiche, plus haut).
     if ($('#c-compta', view)) {
       changerDeDossierCompta(dossier.id);
       // Le sous-onglet de l'ADRESSE passe avant la mémoire (U-06) : « précédent », la palette et

@@ -120,18 +120,6 @@
 .year-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
 .year-lab { font-size: 12px; font-weight: 700; color: var(--muted); width: 38px; flex-shrink: 0; padding-top: 9px; }
 
-/* Le chiffre d'affaires du client, mois par mois. Les douze mois sont toujours dessinés : un
-   graphique réduit aux trois mois reçus n'apprend rien. */
-.ca-chart { margin-top: 4px; }
-.ca-bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; }
-.ca-col { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; }
-.ca-col .ca-bar { background: var(--primary); border-radius: 5px 5px 0 0; min-height: 2px; transition: height .2s; }
-.ca-col.off .ca-bar { background: var(--ink-soft); }
-.ca-col .ca-v { font-size: 10px; color: var(--muted); font-variant-numeric: tabular-nums; margin-bottom: 3px; white-space: nowrap; overflow: hidden; }
-.ca-col .ca-m { font-size: 10.5px; color: var(--muted); margin-top: 5px; text-transform: capitalize; }
-.ca-col.off .ca-m { opacity: .5; }
-.ca-foot { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
-
 /* Imprimer la fiche d'un client pour le dossier papier : la barre latérale, les boutons et les
    bulles n'ont rien à y faire. */
 .print-only { display: none; }
@@ -228,7 +216,6 @@ main:has(.c-nav) { scroll-padding-block-start: calc(var(--c-nav-h) + 10px); }
   .print-only { display: block; margin-bottom: 14px; font-size: 11px; color: #666; }
   body, #app, main#view { display: block; background: #fff; padding: 0; margin: 0; }
   .panel { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; margin-bottom: 12px; }
-  .ca-bars { height: 110px; }
   a[href]::after { content: ""; }
 }
 
@@ -432,13 +419,6 @@ input.touche-in:not([type="checkbox"]):not([type="radio"]):not([type="file"]):no
    sa droite, et une touche plus large le pousserait sous le curseur au moment où on appuie — ce qui
    répond à un geste ne se déplace pas sous lui (10.12.0). Les champs s'alignent d'une rangée à l'autre. */
 .touche-vue { white-space: nowrap; display: inline-block; min-width: 8.5rem; }
-/* La colonne de sélection : au plus étroit, et sa case centrée sous l'en-tête qui la coche.
-   Cocher est un geste de masse — la colonne ne doit pas reprendre la largeur du nom du client. */
-/* Le chiffre seul, quand la courbe n'a pas de quoi être une courbe (9.4.9). Ce n'est pas un repli
-   au rabais : c'est la forme JUSTE de l'information quand on n'a que deux mois. */
-.ca-maigre { display: flex; gap: 20px; align-items: baseline; flex-wrap: wrap; }
-.ca-maigre .muted { max-width: 42ch; }
-.ca-somme { font-size: 24px; font-weight: 700; letter-spacing: -.4px; font-variant-numeric: tabular-nums; margin-block-start: 4px; }
 
 .sel-col { width: 1%; text-align: center; }
 .sel-col input { margin: 0; cursor: pointer; }

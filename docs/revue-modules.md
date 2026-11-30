@@ -9159,3 +9159,16 @@ Trouvé en nettoyant le Cabinet : quatre phrases de l'Aide (deux dans chaque app
 vivent « sur le serveur de SkanFact, en Tunisie ». La décision du 18/11/2026 (`docs/cadrage/06-securite-et-hebergement.md`)
 l'a remplacée : l'hébergement reste en France, conforme au RGPD. Les quatre phrases le disent désormais, et un test
 interdit qu'une phrase de l'Aide place de nouveau le serveur en Tunisie.
+
+## 1.390.78 — Nettoyage 6 : l'onglet « Paquets » de la fiche d'un dossier (30/11/2026)
+
+Dernier reste du Cabinet de bureau que la plateforme se contentait de cacher. En ligne, les « paquets » d'un dossier ne
+sont que les mois de ses livres : aucun fichier, aucune empreinte. L'onglet « Paquets » de la fiche était masqué par
+une règle de style ; son graphique de chiffre d'affaires, son tableau des paquets reçus (« Vérifiées », « Signalé »,
+« Fabriqué le »), les deux alertes d'empreinte et le lien « points signalés » ne pouvaient jamais s'afficher. Tout est
+retiré, avec la règle qui cachait, les styles du graphique et quatre bulles de l'Aide.
+
+Le chiffre d'affaires de l'année reste lu dans l'état du dossier (onglet Suivi), et le test du pont « Vendu HT » le
+vérifie désormais là. Deux textes encore visibles parlaient de paquets : le bandeau du jeu d'exemple (« ils
+disparaissent au premier vrai paquet » — faux en ligne, on les retire d'un clic) et le bouton de l'export des écritures.
+Ils sont réécrits ; le test des textes du Cabinet n'exempte plus aucun élément.

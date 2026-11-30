@@ -201,20 +201,16 @@ describe('les statistiques 1.323.0 : le chiffre d\'affaires de la boulangerie, l
     const c = await cxC.newPage();
     const ce: string[] = [];
     c.on('pageerror', (e) => ce.push(e.message));
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/paquets`);
-    const paquets = c.locator('section[data-onglet="paquets"]');
-    await expect.poll(async () => net(await paquets.locator('tbody tr').first().innerText().catch(() => '')), { timeout: 30_000 }).toMatch(/ provisoire 905,049 DT /);
+    // (1.390.78) L'onglet « Paquets » de la fiche est retiré : en ligne il ne montrait que les mois des livres. Le chiffre
+    // d'affaires de l'année se lit dans l'état du dossier (Suivi), et les écritures s'ouvrent dans le journal.
+    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/suivi`);
+    await expect.poll(async () => net(await c.locator('#d-etat').innerText().catch(() => '')), { timeout: 30_000 }).toMatch(/CA [^:]+ : 905,049 DT/);
     // (1.356.2, rouge GitHub de la 1.356.0) Le fond de caisse du 1er janvier (50 DT) arrive au Cabinet depuis la 1.356.0 : janvier
-    // porte cette écriture d'ouverture, sans chiffre d'affaires. Deux mois au livre ; le chiffre d'affaires ne bouge pas.
-    // (En janvier, les deux tombent dans le même mois.)
+    // porte cette écriture d'ouverture, sans chiffre d'affaires — le chiffre d'affaires ne bouge pas.
     const janvierAPart = auj.slice(5, 7) !== '01';
-    if (janvierAPart) expect(net(await paquets.locator('tbody tr').nth(1).innerText())).toMatch(new RegExp(`^janvier ${an} provisoire 0,000 DT `));
-    expect(net(await paquets.locator('tfoot').innerText())).toBe(`${janvierAPart ? 2 : 1} mois 905,049 DT`);
-    // Le mois vient des livres du client : il s'ouvre sur ses écritures (il se disait « exemple »). La revente y est au 775.
-    expect(net(await paquets.locator('tbody tr .row-actions').first().innerText())).toBe('Voir les écritures');
+    expect(net(await c.locator('#d-etat').innerText())).toContain(`${janvierAPart ? 2 : 1} mois écrit`);
     await photo(c, 'd-cabinet');
-    await paquets.locator('tbody tr .row-actions a').first().click();
-    await expect.poll(() => c.evaluate(() => location.hash)).toBe(`#/dossier/${ent}/comptabilite/journal/${an}`);
+    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/journal/${an}`);
     // Les écritures nées des pièces du client attendent au brouillard : le comptable les montre.
     await c.locator('#lv-brouillard').waitFor({ timeout: 30_000 });
     await c.locator('#lv-brouillard').check();

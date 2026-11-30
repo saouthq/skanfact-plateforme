@@ -2,8 +2,8 @@
 // parcours à la souris (tests/web/cabinet-mots.test.ts) lit ce que chaque écran affiche ; celui-ci lit
 // ce que le Cabinet peut montrer SANS qu'on l'ait ouvert : chaque bulle « i », chaque article de l'Aide,
 // chaque visite que « Me guider » propose en ligne (ses étapes, sa fin), et ce qu'une visite dit d'un
-// écran, d'un bouton ou d'un champ. Aucune phrase ne parle encore de paquet — sauf celles d'un élément
-// que la version en ligne ne montre jamais, nommées ici une par une, avec leur raison.
+// écran, d'un bouton ou d'un champ. Aucune phrase ne parle encore de paquet, sans exception : depuis la
+// 1.390.78, plus aucun élément n'est seulement caché en ligne, il est retiré.
 //
 // Les textes sont lus tels que le navigateur les reçoit : les fichiers repris (adaptations comprises) et
 // le point de contact, exécutés dans un bac à sable.
@@ -14,19 +14,6 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 // Les mots des paquets (les mêmes que le parcours à la souris, plus le fichier d'appairage).
 const INTERDIT = /paquet|skanpack|skanpair|appairage|clé de secours|mois reçus?\b|reçu le|n'a envoyé|a envoyé ses|t'envoie ses|t'envoient|envoie (?:encore )?ses|ne t'a rien envoyé|pas envoyé|rien envoyé|mois clôturés?|provisoire/i;
-
-// Ce que la version en ligne ne montre jamais, et pourquoi. (1.390.76) Ce qui était seulement CACHÉ — les panneaux,
-// boutons, visites et articles du bureau — est parti : il ne reste que l'onglet des paquets d'une fiche (caché, sa page
-// joignable par son adresse), le bandeau de l'exemple, et l'export de toutes les écritures, qui lit les livres reçus.
-const JAMAIS_MONTRE = {
-  pages: [], onglets: ['dossier:paquets', 'paquets'], menus: [], zones: ['#demo-banner'],
-  boutons: ['#e-go'], // l'export de toutes les écritures
-  bulles: [
-    'd.ca', 'p.integrity', 'p.intrus', 'p.actions', // l'onglet des paquets
-    'e.periode', 'e.provisoire', 'e.manquants', // l'export de toutes les écritures
-    'eq.production', 'dc.etat', // la production et la déclaration : leur brique réécrit l'écran avec
-  ],
-};
 
 function charger() {
   const document = { createElement: () => ({}), head: { appendChild: () => undefined }, addEventListener: () => undefined };
@@ -68,7 +55,6 @@ function phrases(o: unknown, chemin: string, out: string[], vus = new Set<unknow
     phrases(v, `${chemin}.${k}`, out, vus);
   }
 }
-const sauf = <T>(o: Record<string, T>, cles: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !cles.includes(k)));
 
 describe('le Cabinet sans paquets, dans tous ses textes', () => {
   const { CabGuide: G, CabVisites: CV, Visite } = charger();
@@ -83,11 +69,11 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
     const proposees = visites;
     for (const v of proposees) phrases(v, `visite ${v.id}`, trouve);
     phrases(CV.THEMES, 'famille', trouve);
-    phrases(sauf(CV.PAGES, JAMAIS_MONTRE.pages), 'écran', trouve);
-    phrases(sauf(CV.ONGLETS, JAMAIS_MONTRE.onglets), 'onglet', trouve);
-    phrases(sauf(CV.MENUS, JAMAIS_MONTRE.menus), 'menu', trouve);
-    phrases(CV.ZONES.filter((z) => !JAMAIS_MONTRE.zones.includes(z.sel)), 'bloc', trouve);
-    phrases(CV.BOUTONS.filter((b) => !JAMAIS_MONTRE.boutons.includes(b.id ? `#${b.id}` : String(b.sel))), 'bouton', trouve);
+    phrases(CV.PAGES, 'écran', trouve);
+    phrases(CV.ONGLETS, 'onglet', trouve);
+    phrases(CV.MENUS, 'menu', trouve);
+    phrases(CV.ZONES, 'bloc', trouve);
+    phrases(CV.BOUTONS, 'bouton', trouve);
     phrases(CV.CHAMPS, 'champ', trouve);
     expect(trouve).toEqual([]);
     // Le test lit vraiment quelque chose : des dizaines de visites, et celles du bureau sont parties.
@@ -97,23 +83,12 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
 
   it('chaque bulle « i » et chaque article de l\'Aide se lit sans un mot de paquet', () => {
     const trouve: string[] = [];
-    phrases(sauf(G.INFO, JAMAIS_MONTRE.bulles), 'bulle', trouve);
+    phrases(G.INFO, 'bulle', trouve);
     phrases(G.ARTICLES, 'article', trouve);
     expect(trouve).toEqual([]);
     // Les articles du bureau sont partis ; tous les autres sont proposés.
     expect(G.ARTICLES.map((a) => a.id)).not.toContain('filets');
     expect(G.ARTICLES.length).toBeGreaterThan(10);
     expect(Object.keys(G.INFO).length).toBeGreaterThan(100);
-  });
-
-  it('ce qui est déclaré « jamais montré » existe encore : une liste qui nomme un disparu ne protège rien', () => {
-    const pages = Object.keys(CV.PAGES), onglets = Object.keys(CV.ONGLETS), menus = Object.keys(CV.MENUS), bulles = Object.keys(G.INFO);
-    const boutons = CV.BOUTONS.map((b) => (b.id ? `#${b.id}` : String(b.sel)));
-    expect(JAMAIS_MONTRE.pages.filter((x) => !pages.includes(x))).toEqual([]);
-    expect(JAMAIS_MONTRE.onglets.filter((x) => !onglets.includes(x))).toEqual([]);
-    expect(JAMAIS_MONTRE.menus.filter((x) => !menus.includes(x))).toEqual([]);
-    expect(JAMAIS_MONTRE.zones.filter((x) => !CV.ZONES.some((z) => z.sel === x))).toEqual([]);
-    expect(JAMAIS_MONTRE.boutons.filter((x) => !boutons.includes(x))).toEqual([]);
-    expect(JAMAIS_MONTRE.bulles.filter((x) => !bulles.includes(x))).toEqual([]);
   });
 });

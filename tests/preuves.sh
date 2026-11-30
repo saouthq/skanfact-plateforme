@@ -2054,7 +2054,7 @@ R1="un mois vide se relance, un mois au brouillard se valide ; la relance part d
 MO1="chaque écran du Cabinet, et chaque bulle qu'il porte, se lit sans un mot de paquet"
 TX1="chaque visite proposée en ligne, chaque écran, bouton et champ qu'une visite explique, se lit sans un mot de paquet"
 TX2="chaque bulle « i » et chaque article de l'Aide se lit sans un mot de paquet"
-TX3="ce qui est déclaré « jamais montré » existe encore : une liste qui nomme un disparu ne protège rien"
+# TX3 (« ce qui est déclaré jamais montré existe encore ») : test retiré en 1.390.78, la liste est vide.
 prouver "un mois au brouillard relancé chez le client" $CC \
   "    return dossierList(state, todayIso).filter(r => r.missingCount > 0);" "    return dossierList(state, todayIso).filter(r => r.missingCount > 0 || r.provisionalCount > 0);" \
   "$R1"
@@ -2115,9 +2115,7 @@ prouver "un article de l'Aide qui parle encore de paquets" modules/socle/aide/ca
   "      <p class=\"small\">Un mois est <b>validé</b> quand plus aucune" "      <p class=\"small\">Un paquet est <b>validé</b> quand plus aucune" \
   "$TX2"
 # Retirée le 30/11/2026 (1.390.76) : un article sans objet proposé en ligne — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
-prouver "une liste « jamais montré » qui nomme un disparu" modules/socle/aide/cabguide.js \
-  '    '"'"'eq.production'"'"': { t: '"'"'Le tableau de production'"'"'' '    '"'"'eq.productio'"'"': { t: '"'"'Le tableau de production'"'"'' \
-  "$TX3"
+# Retirée le 30/11/2026 (1.390.78) : une liste « jamais montré » qui nomme un disparu — ce qu'elle visait (l'onglet Paquets d'une fiche, la liste « jamais montré ») n'existe plus.
 
 # ── Brique 39 : l'exercice et sa balance d'ouverture ; la reprise d'un client (docs/cabinet.md, C16, C17) ──
 M22=base/migrations/0022_compta_exercice.sql
@@ -26367,9 +26365,7 @@ prouver 'statistiques 1.323 u : le montant de la revente reste seul en bout de l
 prouver 'statistiques 1.323 v : au Cabinet, le mois tiré des livres se dit « exemple »' web/public/plateforme/pont-cabinet.js \
   'integrity: null, livre: true,' 'integrity: null,' \
   "$STAW"
-prouver 'statistiques 1.323 w : au Cabinet, le mois des livres ne s'\''ouvre pas sur ses écritures' modules/socle/ecrans/cabinet/app-1.js \
-  '${p.livre ? `<td class="row-actions"><a class="btn btn-sm"' '${false ? `<td class="row-actions"><a class="btn btn-sm"' \
-  "$STAW"
+# Retirée le 30/11/2026 (1.390.78) : statistiques 1.323 w : au Cabinet, le mois des livres ne s'ouvre pas sur ses écritures — ce qu'elle visait (l'onglet Paquets d'une fiche, la liste « jamais montré ») n'existe plus.
 prouver 'statistiques 1.323 x : le serveur passe la revente aux ventes' serveur/compta/ventes.ts \
   'ventes: cession ? plan.plan.produitsCession : plan.plan.ventes,' 'ventes: plan.plan.ventes,' \
   "$STAW"
@@ -33400,6 +33396,18 @@ prouver 'hébergement 1.390.77 a : l'\''Aide de l'\''entreprise place encore le 
 prouver 'hébergement 1.390.77 b : l'\''Aide du Cabinet place encore le serveur en Tunisie' modules/socle/aide/cabguide.js \
   'vivent sur le serveur de SkanFact, hébergé en France (conforme au RGPD), copiés' 'vivent sur le serveur de SkanFact, en Tunisie, copiés' \
   "$HEB1"
+# 1.390.78 — la fiche d'un dossier sans onglet « Paquets » (tests/v10/cabinet-sans-paquets-1390-78.test.ts) ; le bandeau de
+# l'exemple et le bouton de l'export ne parlent plus de paquets (tests/v10/cabinet-textes.test.ts, « $TX1 »).
+SANSPQ1="la fiche n'a que deux onglets, et rien ne mène plus à un troisième"
+prouver 'sans paquets 1.390.78 a : la fiche du dossier rouvre un onglet « Paquets »' modules/socle/ecrans/cabinet/app-1.js \
+  "  const ONGLETS_DOSSIER = ['suivi', 'comptabilite'];" "  const ONGLETS_DOSSIER = ['suivi', 'comptabilite', 'paquets'];" \
+  "$SANSPQ1"
+prouver 'sans paquets 1.390.78 b : le bandeau de l'\''exemple promet de partir au premier vrai paquet' modules/socle/visites/cabvisites.js \
+  "« Retirer l\\'exemple », sur ce bandeau, les enlève d\\'un clic." "Ils disparaissent au premier vrai paquet, ou d\\'un clic." \
+  "$TX1"
+prouver 'sans paquets 1.390.78 c : le bouton de l'\''export parle encore des paquets reçus' modules/socle/visites/cabvisites.js \
+  "pour tous les clients qui en ont.');" "pour tous les paquets reçus.');" \
+  "$TX1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
