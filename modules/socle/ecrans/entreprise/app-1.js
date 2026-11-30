@@ -18132,8 +18132,16 @@
     // À l'écran, un numéro de pièce ne se coupe pas à son tiret (« PK- » d'un côté, « AV-2611-02 » de l'autre).
     const moinsLieesHtml = moinsLiees ? ` (${C.money(brutPiece, cur)} moins ${lieesA.map(x => `${x.kind === 'acompte' ? 'l\'acompte' : 'l\'avoir'}${x.number ? ` <span class="nw">${h(x.number)}</span>` : ''}`).join(' et ')})` : '';
     const reglements = (pur.payments || []).filter(x => !C.estRemboursementAchat(pur, x)).map(x => C.fmtDate(x.date)).join(', ');
+    // (1.390.86, revue indépendante CALCA-4) Une pièce réglée EN PARTIE : la retenue n'a porté que sur ce qui a été réglé. Le
+    // brut de toute la pièce à côté de la retenue d'une partie, le fournisseur ne refaisait pas le calcul (1,5 % de 3 201,100
+    // n'est pas 30,448). L'attestation dit aussi le brut de ce qui est réglé : le versé plus la retenue opérée dessus.
+    const verse = C.round3((pur.payments || []).filter(x => !C.estRemboursementAchat(pur, x)).reduce((s, x) => s + (Number(x.amount) || 0), 0));
+    const partiel = rs.operee > 0.0005 && rs.operee < rs.due - 0.0005;
+    const brutRegle = C.round3(verse + rs.operee);
     const lignes = [['Bénéficiaire', `<b>${h(sup.name || 'Fournisseur')}</b>${sup.matricule ? ` · MF ${h(sup.matricule)}` : ''}`], ['Pièce', `${h(pur.number || C.referenceAchat(pur, data))} du ${C.fmtDate(pur.date)}`],
-      ['Montant brut', `${C.money(brut, cur)} TTC hors timbre${moinsLieesHtml}`], ['Retenue', `<b>${C.money(rs.operee, cur)}</b> · ${pct(t.withholdingRate)} %`], ['Réglée le', h(reglements || '—')]];
+      ['Montant brut', `${C.money(brut, cur)} TTC hors timbre${moinsLieesHtml}`],
+      ...(partiel ? [['Brut réglé', `<b>${C.money(brutRegle, cur)}</b> · ${C.money(verse, cur)} versés + ${C.money(rs.operee, cur)} retenus : la retenue porte sur ce montant`]] : []),
+      ['Retenue', `<b>${C.money(rs.operee, cur)}</b> · ${pct(t.withholdingRate)} %`], ['Réglée le', h(reglements || '—')]];
     modal(`<h2>Attestation de retenue à la source</h2>
       <dl class="ac-recap">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
       <p class="small muted">Elle se remet au fournisseur au règlement ; la retenue se déclare et se reverse le mois suivant. Le modèle officiel de l'attestation : À VÉRIFIER.</p>
@@ -18149,7 +18157,7 @@
           <div class="p"><div><small>Payeur</small><b>${h(co.name || '')}</b>${co.matricule ? `MF ${h(co.matricule)}` : ''}<br>${h(co.address || '').replace(/\n/g, '<br>')}</div>
           <div><small>Bénéficiaire</small><b>${h(sup.name || '')}</b>${sup.matricule ? `MF ${h(sup.matricule)}` : ''}<br>${h(sup.address || '').replace(/\n/g, '<br>')}</div></div>
           <table><tr><td>Pièce</td><td>${h(pur.number || C.referenceAchat(pur, data))} du ${C.fmtDate(pur.date)}</td></tr>
-          <tr><td>Montant brut (TTC hors timbre)${moinsLiees ? `<br><small>${h(moinsLiees.slice(2, -1))}</small>` : ''}</td><td>${C.money(brut, cur)}</td></tr><tr><td>Taux de la retenue</td><td>${pct(t.withholdingRate)} %</td></tr>
+          <tr><td>Montant brut (TTC hors timbre)${moinsLiees ? `<br><small>${h(moinsLiees.slice(2, -1))}</small>` : ''}</td><td>${C.money(brut, cur)}</td></tr>${partiel ? `<tr><td>Brut réglé (versé ${C.money(verse, cur)} + retenue)</td><td>${C.money(brutRegle, cur)}</td></tr>` : ''}<tr><td>Taux de la retenue</td><td>${pct(t.withholdingRate)} %</td></tr>
           <tr><td>Retenue opérée</td><td>${C.money(rs.operee, cur)}</td></tr><tr><td>Réglée le</td><td>${h(reglements || '—')}</td></tr></table>
           <p class="n">Le modèle officiel de cette attestation, ses mentions et sa numérotation sont À VÉRIFIER avec ton comptable.</p></body></html>`;
         try {
@@ -19482,6 +19490,7 @@
         const sansTva = p.lines.filter(l => String(l.label || '').trim() && !l.destination).length;
         // (1.358.1) Une facture d'un fournisseur à l'étranger ne porte pas de TVA tunisienne : une ligne qui en porte la ferait
         // récupérer sur une pièce qui ne la montre pas. On le dit avant d'enregistrer, avec le geste ; on ne bloque pas.
+        const tvaEchueAchat = p.date && p.kind !== 'acompte' ? C.tvaEchueDuMois(data, p.date, C.today()) : null;
         const tvaEtrangere = supEtranger && p.kind !== 'avoir' ? p.lines.filter(l => String(l.label || '').trim() && Number(l.vatRate) > 0).length : 0;
         const pts = [
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
@@ -19496,7 +19505,9 @@
           // frappe, la liste ne le disait qu'au clic), et une pièce datée de plus de trois mois dans le futur est presque toujours
           // une faute de frappe (« 2031 » pour « 2026 »). Le geste ramène le curseur dans la date ; rien n'est bloqué ici.
           ...(p.date && C.isClosedDate(data, p.date) ? [[false, `Le ${lfJm(p.date)} est dans un mois clôturé : l'achat ne s'enregistrera pas à cette date`, '<button type="button" class="lien" data-avant="date">Changer la date</button>']]
-            : p.date && p.date > C.addDays(C.today(), 92) ? [[false, `Datée du ${C.fmtDate(p.date)}, dans plus de trois mois : est-ce bien l'année ?`, '<button type="button" class="lien" data-avant="date">Changer la date</button>', 'aide']] : []),
+            : p.date && p.date > C.addDays(C.today(), 92) ? [[false, `Datée du ${C.fmtDate(p.date)}, dans plus de trois mois : est-ce bien l'année ?`, '<button type="button" class="lien" data-avant="date">Changer la date</button>', 'aide']]
+            // (1.390.86, CALCA-3) Un mois dont la déclaration de TVA est échue : l'achat la change, et on le dit avant.
+            : tvaEchueAchat ? [[false, `La TVA de ${h(tvaEchueAchat.moisLabel)}, à déclarer avant le ${C.fmtDate(tvaEchueAchat.echeance)}, ${tvaEchueAchat.deposee ? 'est marquée déposée' : 'est échue'} : cet achat la change. Si elle est déjà déclarée, date-le plutôt d'aujourd'hui`, '<button type="button" class="lien" data-avant="date">Changer la date</button>']] : []),
           ...(cur !== company().currency ? [[!C.missingRate(p, company()), C.missingRate(p, company()) ? `Le taux de change manque : 1 ${h(cur)} = ? ${h(company().currency)}` : `Le taux de change est saisi : 1 ${h(cur)} = ${pct(t.rate)} ${h(company().currency)}`, '']] : []),
           ...lignesAFicher().map(({ l, i }) => { const fi = ficheDe(i, l); return [!!fi.category, fi.category ? `La fiche du bien est prête : ${pl(Number(fi.years) || 0, 'an')}, dès le ${lfJm(fi.date)}` : `La famille de « ${h(l.label)} » est à choisir`, fi.category ? '' : `<button type="button" class="lien" data-avant="fiche-bien" data-i="${i}">Choisir</button>`]; }),
         ];
@@ -21513,7 +21524,11 @@
       // variable » en boutons segmentés, une charge par ligne (règle H-E1 : rien ne bouge sous le curseur).
       const ligne = (signe, txt, v, cls, bulle) => `<div class="mg-c ${cls || ''}"><span><i>${signe}</i>${txt}${bulle ? ' ' + info(bulle) : ''}</span><b>${C.money(v, cur)}</b></div>`;
       const dont = (txt, v, bulle) => v ? `<div class="mg-c dont"><span>dont ${txt}${bulle ? ' ' + info(bulle) : ''}</span><b>${C.money(v, cur)}</b></div>` : '';
-      $('#mg-body').innerHTML = b.breakEven == null
+      // (1.390.86, CALCA-1) Des ventes dont les charges variables dépassent le chiffre d'affaires n'ont pas de seuil : ce
+      // n'est pas « aucune vente », c'est une marge sur coûts variables négative, et l'écran le dit avec ses deux chiffres.
+      $('#mg-body').innerHTML = b.breakEven == null && b.revenue > 0
+        ? `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>Pas de seuil de rentabilité en ${h(s.year)}</b><span>Les charges variables (${C.money(b.variable, cur)}) dépassent le chiffre d'affaires (${C.money(b.revenue, cur)}) : chaque vente coûte plus qu'elle ne rapporte. Vérifie le classement « fixe ou variable » de tes charges, et tes prix.</span></div>`
+        : b.breakEven == null
         ? `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>Aucune vente en ${h(s.year)}</b><span>Le seuil se calcule dès la première facture émise de l'année.</span></div>`
         : `<div class="mg-seuil-g">
           <div class="mg-cascade"><div class="mg-st"><b>Le résultat de ${h(s.year)}</b>${info('mg.breakeven')}</div>

@@ -9282,3 +9282,22 @@ Revue indépendante, CALCV-7. L'API d'une pièce donnait, pour une ligne fabriqu
 logiciel qui additionne les lignes ne retrouvait pas la TVA de la facture. La TVA et le TTC d'une ligne comptent
 désormais sa FODEC ; une ligne sans FODEC ne change pas. Les pièces déjà émises gardent les montants rangés à leur
 émission.
+
+## 1.390.86 — La revue des achats (30/11/2026)
+
+Revue indépendante, CALCA-1, CALCA-3 et CALCA-4.
+
+- **La marchandise reçue par une réception n'est pas une charge.** Une facture d'achat saisie depuis ses réceptions ne
+  fait pas entrer la marchandise (ce sont les réceptions qui l'ont fait) ; le résultat simplifié la rangeait donc parmi
+  les « marchandises sans article suivi » et la comptait en charge. Un mois de réassort annonçait une perte de 1 596 DT là
+  où l'entreprise en perdait 48 (le seul transport sans article) ; sur l'année, − 868 DT au lieu de + 1 420. Le seuil de
+  rentabilité, qui en dépend, se calcule de nouveau. Et une marge sur coûts variables négative ne se dit plus « Aucune
+  vente » : l'écran donne les charges variables et le chiffre d'affaires.
+- **Un achat daté d'un mois dont la TVA est échue le dit avant d'enregistrer** : « La TVA de septembre 2026, à déclarer
+  avant le 28/10/2026, est échue : cet achat la change. Si elle est déjà déclarée, date-le plutôt d'aujourd'hui », avec
+  « Changer la date ». Rien n'est bloqué ; un mois clôturé garde sa propre porte.
+- **L'attestation de retenue d'un règlement partiel dit le brut réglé** (le versé plus la retenue opérée dessus), à côté
+  du brut de la pièce : le fournisseur peut refaire le calcul.
+
+Reste « À VÉRIFIER » avec un expert (CALCA-2) : faire entrer le transport et les droits payés pour faire venir la
+marchandise dans son coût (NC 04). Rien n'est changé tant que la règle n'est pas confirmée.

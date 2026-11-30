@@ -1695,6 +1695,38 @@
     return out;
   }
 
+  // (1.390.86, revue indépendante CALCA-3) La déclaration de TVA du mois d'une date, quand son échéance est déjà passée : un
+  // achat daté d'un mois déjà échu change une TVA qui a pu être déclarée, et rien ne le disait. Un mois clôturé a sa propre
+  // porte (il refuse) ; ici, il ne s'agit que de prévenir. Rien d'échu (ou pas de règle de TVA) : null.
+  function tvaEchueDuMois(data, dateIso, todayIso) {
+    const t = todayIso || today();
+    if (!dateIso || isClosedDate(data, dateIso)) return null;
+    const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
+    if (!r) return null;
+    const y = Number(dateIso.slice(0, 4)), m = Number(dateIso.slice(5, 7));
+    const debutSuivant = m === 12 ? `${y + 1}-01-01` : `${y}-${pad2(m + 1)}-01`;
+    const echeance = nextDeadline(r, debutSuivant);
+    if (!echeance || echeance >= t) return null;
+    return { mois: `${y}-${pad2(m)}`, moisLabel: `${MONTHS_FR[m - 1]} ${y}`, echeance, deposee: fiscalDone(data).has(fiscalFilingId('tva', echeance)) };
+  }
+
+  // Le coût des lignes d'achat en destination « stock » saisies depuis une réception d'un article suivi (la réception les a
+  // fait entrer en stock) : valorisées comme `stockMovements` valoriserait la ligne, en devise de base, avec le sens de la pièce.
+  function recuesSuivies(data, company, period) {
+    let total = 0;
+    (data.purchases || []).filter(p => p.kind !== 'acompte' && inPeriod(p.date, period && period.from, period && period.to)).forEach(p => {
+      const sens = p.kind === 'avoir' ? -1 : 1;
+      (p.lines || []).forEach(l => {
+        if (l.destination !== 'stock' || !l.recue) return;
+        const c = itemOfLine(l, data);
+        if (!c || !c.tracked) return;
+        const unit = toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, company) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), company || {});
+        total += sens * (Number(l.qty) || 0) * unit;
+      });
+    });
+    return round3(total);
+  }
+
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
@@ -1717,7 +1749,11 @@
     // sortie ne la valorisera jamais. Elle ne peut être qu'une charge — c'est ce que fait l'écriture
     // (607, sans inventaire). Sans cette ligne, le résultat simplifié l'oubliait (10.14.0).
     const entreesSuivies = round3(stockJournal(data, period).filter(m => m.source === 'achat')
-      .reduce((s2, m) => s2 + (Number(m.qty) || 0) * (Number(m.unitApplied) || 0), 0));
+      .reduce((s2, m) => s2 + (Number(m.qty) || 0) * (Number(m.unitApplied) || 0), 0)
+      // (1.390.86, revue indépendante CALCA-1) Une ligne saisie depuis une RÉCEPTION (`recue`) d'un article suivi : la
+      // marchandise est entrée en stock par la réception, pas par la facture. Elle n'est pas « sans article suivi » : la
+      // compter là la passait en charge, et le résultat d'un mois de réassort annonçait une perte au lieu d'un bénéfice.
+      + recuesSuivies(data, company, period));
     const horsSuivi = round3(stock - entreesSuivies);
     // Ce qui passe au résultat SANS être un achat, une vente ni un bulletin : des frais bancaires
     // payés par un mouvement, une assurance passée en OD, la valeur d'un bien cédé et le prix de sa
@@ -7266,7 +7302,7 @@
     reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
-    BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,

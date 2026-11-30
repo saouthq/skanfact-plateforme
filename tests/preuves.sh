@@ -33512,6 +33512,23 @@ prouver 'v10 1.390.85 a : la TVA de la ligne oublie la FODEC' moteur/piece.ts \
   "    const tva = auTaux(ht + fodecLigne, l.tauxTva);" "    const tva = auTaux(ht, l.tauxTva);" \
   "$V10H1"
 
+V10I1="la marchandise reçue par une réception n'est pas « sans article suivi » : seul le transport l'est"
+V10I2="une marge sur coûts variables négative n'est pas « aucune vente »"
+V10I3="un achat daté d'un mois dont la TVA est échue le sait ; le mois en cours et le mois dont l'échéance vient, non"
+V10I4="l'attestation d'un règlement partiel dit le brut réglé, sur lequel la retenue a porté"
+prouver 'v10 1.390.86 a : la réception passe en charge' modules/socle/moteur/core-2.js \
+  "      + recuesSuivies(data, company, period));" "      );" \
+  "$V10I1"
+prouver 'v10 1.390.86 b : une marge négative se dit « aucune vente »' modules/socle/ecrans/entreprise/app-1.js \
+  "      \$('#mg-body').innerHTML = b.breakEven == null && b.revenue > 0" "      \$('#mg-body').innerHTML = false" \
+  "$V10I2"
+prouver 'v10 1.390.86 c : un mois échu se tait' modules/socle/moteur/core-2.js \
+  "    if (!echeance || echeance >= t) return null;" "    return null;" \
+  "$V10I3"
+prouver 'v10 1.390.86 d : le brut réglé disparaît du document remis au fournisseur' modules/socle/ecrans/entreprise/app-1.js \
+  "    const partiel = rs.operee > 0.0005 && rs.operee < rs.due - 0.0005;" "    const partiel = false;" \
+  "$V10I4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
