@@ -33377,6 +33377,11 @@ prouver 'la bulle d un choix retranche sa largeur a la carte' web/public/platefo
 ' '.ac-choix-grille > .colle-bouton > .i { align-self: flex-start; margin: 10px 0 0 -30px; }
 ' \
   'la photo choisie en cliquant la zone se joint à la pièce'
+prouver 'la fin de la decouverte parle du menu a gauche au telephone' modules/socle/visites/visites.js \
+  '      conclusion: () => (matchMedia('"'"'(max-width: 760px)'"'"').matches
+' '      conclusion: () => (false
+' \
+  'la fin de la découverte, au téléphone'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -249,4 +249,27 @@ describe('le lot débutant (1), à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 120_000);
+
+  // (1.390.62) La fin de la grande visite dit où sont les choses SUR l'écran qu'on a : à l'ordinateur, le menu à gauche et
+  // Ctrl K ; au téléphone, il n'y a ni l'un ni l'autre — tout est rangé dans « Plus », en bas, avec sa recherche et
+  // « Me guider ».
+  it('la fin de la découverte, au téléphone : « Plus » en bas de l\'écran, ni menu à gauche ni Ctrl K', async () => {
+    const { jeton, ent } = await personne(false);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/parametres');
+    await p.locator('#guide-moi').click();
+    await p.waitForFunction(() => 'SkanVisites' in window);
+    await p.keyboard.press('Escape');
+    const fin = () => p.evaluate(() => {
+      const w = window as unknown as { SkanVisites: { parcours: (c: unknown) => { id: string; conclusion?: string | (() => string) }[] }; __data: unknown };
+      const c = w.SkanVisites.parcours({ data: () => w.__data, estDemo: () => true }).find((v) => v.id === 'decouvrir')?.conclusion;
+      return typeof c === 'function' ? c() : (c ?? '');
+    });
+    expect(await fin()).toMatch(/menu<\/b> à gauche.*Ctrl/);
+    await p.setViewportSize({ width: 390, height: 844 });
+    const tel = await fin();
+    expect(tel).not.toMatch(/à gauche|Ctrl/);
+    expect(tel).toMatch(/« Plus »<\/b>, en bas de l'écran.*« Me guider »/);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 120_000);
 });

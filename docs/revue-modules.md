@@ -8894,3 +8894,11 @@ tableau de bord est le premier écran qu'elle voit, et il avait quatre défauts 
 Vu aussi, et ce n'est pas un défaut : au retour sur l'application (le navigateur fermé puis rouvert), la porte propose
 de nouveau les trois choix, dont « Je suis un cabinet comptable ». Le choix fait au début ne vit que le temps de la
 visite ; la porte le redemande, elle ne le perd pas.
+
+## 1.390.63 — la fin de la découverte dit où sont les choses sur un téléphone
+
+La grande visite de l'exemple (« Découvrir SkanFact ») finit sur une phrase à retenir : « le menu à gauche, Ctrl K pour
+tout trouver, et Me guider en bas à gauche ». Au téléphone, il n'y a ni menu à gauche ni touche Ctrl : la phrase
+envoyait le premier visiteur chercher des choses qui n'existent pas sur son écran. Au téléphone, elle dit maintenant
+« Plus », en bas de l'écran : tout SkanFact y est rangé, sa recherche trouve un client, une facture ou une page, et
+« Me guider », tout en bas, garde la visite de chaque page. À l'ordinateur, la phrase ne change pas.

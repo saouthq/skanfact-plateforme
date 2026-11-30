@@ -934,7 +934,12 @@
       mots: ['visite', 'decouvrir', 'commencer', 'exemple', 'tour', 'debutant', 'interface'],
       suite: ['page-dashboard', 'premier-devis'],
       bravo: 'Tu as fait le tour !',
-      conclusion: '<p>Tu as vu chaque partie de SkanFact, remplie. Retiens : <b>le menu</b> à gauche, <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, et <b>« Me guider »</b> en bas à gauche — chaque page y a sa visite, bouton par bouton.</p><p>Quand tu es prêt, passe à ta vraie entreprise : je te guiderai pour chaque premier geste. Tout ce que tu y saisis t\'appartient — pendant l\'essai et après, abonnement réglé ou pas, tu gardes la lecture, l\'impression et l\'export.</p>',
+      // (1.390.62) Au téléphone, il n'y a ni menu à gauche ni touche Ctrl : tout est rangé dans « Plus », en bas de l'écran,
+      // avec sa recherche en tête et « Me guider » tout en bas.
+      conclusion: () => (matchMedia('(max-width: 760px)').matches
+        ? '<p>Tu as vu chaque partie de SkanFact, remplie. Retiens : <b>« Plus »</b>, en bas de l\'écran — tout SkanFact y est rangé, sa recherche trouve un client, une facture ou une page, et <b>« Me guider »</b>, tout en bas, garde la visite de chaque page, bouton par bouton.</p>'
+        : '<p>Tu as vu chaque partie de SkanFact, remplie. Retiens : <b>le menu</b> à gauche, <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver, et <b>« Me guider »</b> en bas à gauche — chaque page y a sa visite, bouton par bouton.</p>')
+        + '<p>Quand tu es prêt, passe à ta vraie entreprise : je te guiderai pour chaque premier geste. Tout ce que tu y saisis t\'appartient — pendant l\'essai et après, abonnement réglé ou pas, tu gardes la lecture, l\'impression et l\'export.</p>',
       actions: () => ctx.estDemo() ? [
         { id: 'passer-au-reel', label: 'Passer à ma vraie entreprise', principal: true },
         { id: 'rester', label: 'Continuer à explorer l\'exemple', detail: 'Le bandeau te ramène à tes données quand tu veux' }
