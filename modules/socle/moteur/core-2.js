@@ -708,12 +708,18 @@
     // (plateforme) 1.228.0 — une déclaration sociale PAYÉE (la CNSS du trimestre, les retenues et taxes d'un mois) est de
     // l'argent qui sort : « Marquer déposée » ne gardait qu'une date, la trésorerie ne voyait jamais partir la CNSS ni la
     // retenue, et le grand livre gardait ces dettes pour toujours. Le montant est celui de la déclaration, figé au paiement.
+    // (1.390.56, issue 16, GEST-22) Le pense-bête est rangé comme on le dit dans une phrase (« la déclaration CNSS T3
+    // 2026 ») ; en libellé de mouvement, on l'écrit comme les autres : sans article, avec sa majuscule.
+    const libelleMouvementSocial = l => {
+      const t = String(l || '').trim().replace(/^(la |le |les |l['\u2019])/i, '');
+      return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Déclaration sociale';
+    };
     (data.socialFilings || []).forEach(f => {
       const montant = round3(Number(f.amount) || 0);
       if (!f.paidDate || !montant || !inPeriod(f.paidDate, period && period.from, period && period.to) || !keep(f.accountId, f.method)) return;
       out.push({
         id: 'soc-' + f.id, kind: 'sortie', date: f.paidDate, accountId: compteDe(f.accountId, f.method),
-        label: f.label || 'Déclaration sociale', party: /^cnss-/.test(f.id) ? 'CNSS' : 'Recette des finances',
+        label: libelleMouvementSocial(f.label), party: /^cnss-/.test(f.id) ? 'CNSS' : 'Recette des finances',
         amount: -montant, method: f.method || 'virement', reference: f.reference || '',
         socialId: f.id, reconciled: !!f.reconciled, source: 'social'
       });

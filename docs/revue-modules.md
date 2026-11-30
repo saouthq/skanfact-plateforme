@@ -8786,3 +8786,16 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   `annuler: 'Continuer la saisie'`. Le test exige désormais `prudent: true`, quelles que soient les options qui suivent.
 - `messages-cabinet` attendait une heure à deux chiffres ; la messagerie écrit « 2 h 46 », ce qui est juste. Le test
   ne tombait qu'avant 10 h (heure de Tunis) : il accepte une heure à un ou deux chiffres.
+
+## 1.390.56 — les mots de la paie (issue 16, GEST-22)
+
+- « le bulletin de Ahmed », « la sortie de Imed » : trente-cinq phrases de la paie passent par une seule élision
+  (`deNomP`) — « d'Ahmed », « de Karim ».
+- « si il n'en a pas » devient « s'il n'en a pas » ; « RIB à demander » (la liste « À traiter ») et « RIB à renseigner »
+  (l'ordre de virement) disent la même chose : « RIB à renseigner » partout côté entreprise (le Cabinet, qui ne voit
+  pas le RIB, garde « RIB à demander »).
+- « l'onglet Barèmes » et « Barèmes → … » nomment l'onglet par son nom : « Réglages de la paie ».
+- « Net à verser » sur les écrans, « Net à payer » sur le bulletin et au Cabinet : un seul mot, « Net à payer » (« Net
+  versé » une fois payé).
+- Un mouvement de trésorerie « la déclaration CNSS T3 2026 » s'écrit comme les autres : « Déclaration CNSS T3 2026 ».
+  Le pense-bête garde sa phrase ; seul le libellé du mouvement est mis en forme.

@@ -310,7 +310,7 @@
     const nu = v => String(v || '').replace(/[\s-]/g, ''), premier = { cnss: {}, iban: {} };
     (data.employees || []).filter(e => e.active !== false && !(e.endDate && e.endDate < t)).forEach(e => {
       const base = { salarie: e.id, vue: 'salaries', initiales: initialesDe(e.name), couleur: couleurDe(e.name) };
-      if ((e.method || 'virement') !== 'especes' && !String(e.iban || '').trim()) L.push({ ...base, focus: 'iban', titre: `${e.name} : RIB à demander`, dit: 'payé par virement : sans RIB, le salaire ne peut pas partir', geste: 'Compléter' });
+      if ((e.method || 'virement') !== 'especes' && !String(e.iban || '').trim()) L.push({ ...base, focus: 'iban', titre: `${e.name} : RIB à renseigner`, dit: 'payé par virement : sans RIB, le salaire ne peut pas partir', geste: 'Compléter' });
       if (!String(e.cnss || '').trim()) L.push({ ...base, focus: 'cnss', titre: `${e.name} : n° CNSS à demander`, dit: 'la déclaration du trimestre l\'attend', geste: 'Compléter' });
       [['cnss', 'n° CNSS', 'la déclaration du trimestre mettrait leurs deux salaires sur un seul assuré'], ['iban', 'RIB', 'son salaire partirait sur le compte d\'un autre']].forEach(([k, quoi, dit]) => {
         if (k === 'iban' && (e.method || 'virement') === 'especes') return;

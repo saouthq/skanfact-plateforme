@@ -267,7 +267,7 @@ describe('la paie 1.267.0 : la journée de la maquette, le mois qui attend le po
     const avant = await pastille(), n = await rib.count();
     await rib.first().getByRole('button', { name: /^Plus tard/ }).click();
     await expect.poll(() => rib.count()).toBe(n - 1);
-    expect(await toast(p)).toMatch(/« Nadia Ben Salah : RIB à demander » revient le lundi \d\d\/\d\d Annuler$/);
+    expect(await toast(p)).toMatch(/« Nadia Ben Salah : RIB à renseigner » revient le lundi \d\d\/\d\d Annuler$/);
     expect(await pastille()).toBe(avant - 1);
     await p.locator('#toast-undo').click();
     await expect.poll(() => rib.count()).toBe(n);

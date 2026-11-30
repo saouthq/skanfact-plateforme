@@ -124,7 +124,7 @@ describe('la paie : le mois, tel que sa maquette', () => {
     // compte ces choses-là ─────────────────────────────────────────────────────────────────────────────────────────────
     expect(await p.locator('#p-auj .pa-auj-d #p-traiter').count()).toBe(1);
     const traiter = await p.locator('#p-traiter li b').allInnerTexts();
-    expect(traiter).toEqual(['Karim Sans Rib : RIB à demander', 'Nadia Sans Cnss : n° CNSS à demander', expect.stringMatching(/^Le CDD de Hamza En Cdd finit le \d{2}\/\d{2}\/\d{4}$/),
+    expect(traiter).toEqual(['Karim Sans Rib : RIB à renseigner', 'Nadia Sans Cnss : n° CNSS à demander', expect.stringMatching(/^Le CDD de Hamza En Cdd finit le \d{2}\/\d{2}\/\d{4}$/),
       'N° CNSS employeur manquant']); // (1.355.2) la fiche de l'entreprise n'a pas son n° : il se réclame aussi ; « L'équipe » ne le compte pas
     expect(await p.locator('#p-tabs [data-af="salaries"]').innerText()).toBe('3');
     expect(await p.locator('#p-tabs [data-af="salaries"]').isHidden()).toBe(false);
@@ -170,7 +170,7 @@ describe('la paie : le mois, tel que sa maquette', () => {
     expect(await p.locator('#p-head .btn-primary').count()).toBe(1);
     expect(await texte('#p-head .btn-primary')).toBe(`Payer les salaires · ${montant(totalNet)} DT`);
     expect(await p.locator('#p-body .btn-primary').count()).toBe(0);
-    expect(await texte('#p-chiffres .tuile:nth-child(1) .tu-t')).toMatch(/^Net à verser( |$)/);
+    expect(await texte('#p-chiffres .tuile:nth-child(1) .tu-t')).toMatch(/^Net à payer( |$)/);
     expect(await texte('#p-chiffres .tuile:nth-child(1) .tu-m')).toBe(`${montant(totalNet)} DT`);
     expect(await texte('#p-chiffres .tuile:nth-child(1) .tu-s')).toContain(`${montant(netDu(bulletin(nadia, annee, mois, nadia.grossSalary)))} DT en espèces`);
     const cout = Math.round(ceMois.reduce((a, b) => a + Number(b.computed.employerCost), 0) * 1000) / 1000;

@@ -18024,8 +18024,8 @@ prouver 'le fournisseur créé depuis la commande qui n'"'"'y est pas choisi' mo
   'cfFournisseur.setItems(fournisseursCF()); touch();' \
   'une commande fournisseur crée son fournisseur sans quitter la pièce, et le prend'
 prouver 'le seul bouton « Renseigner son RIB… » qui ouvre le compte sous le nom du salarié' modules/personnel/ecrans/entreprise/paie.js \
-  "'Corriger'} le RIB de \${h(l.name)}…</button>\`).join('')}</div>\`);" \
-  "'Corriger'} le RIB de \${h(l.name)}…</button>\`).slice(0, 0).join('')}</div>\`);" \
+  "'Corriger'} le RIB \${deNomP(h(l.name))}…</button>\`).join('')}</div>\`);" \
+  "'Corriger'} le RIB \${deNomP(h(l.name))}…</button>\`).slice(0, 0).join('')}</div>\`);" \
   '« Payer les salaires » : chaque RIB manquant a son bouton, qui dit de qui'
 prouver 'le bouton du compte qui ne dit pas qu'"'"'il est celui du compte' modules/personnel/ecrans/entreprise/paie.js \
   'id="ps-compte-go">Renseigner le RIB du compte…</button>' \
@@ -22164,7 +22164,7 @@ prouver 'paie 1.222 e : les bulletins qui changent ne passent plus d'\''abord' m
   "const change = month.filter(x => r.avant[x.employeeId] == null || Math.abs(x.c.net - r.avant[x.employeeId]) >= 0.0005)" "const change = month.filter(x => r.avant[x.employeeId] == null)" \
   "$WPAIE1"
 prouver 'paie 1.222 f : tout payé, la tuile promet encore un versement' modules/personnel/ecrans/entreprise/paie.js \
-  "tuile(month.every(x => x.paidDate) ? 'Net versé' : 'Net à verser'" "tuile('Net à verser'" \
+  "tuile(month.every(x => x.paidDate) ? 'Net versé' : 'Net à payer'" "tuile('Net à payer'" \
   "$WPAIE1"
 
 WPAIE2="le bulletin en aperçu, puis les documents du personnel : la feuille à droite suit chaque choix, les montants viennent des bulletins"
@@ -33270,6 +33270,14 @@ prouver 'un moins tape dans une fenetre est retire en silence' web/public/platef
 prouver 'une fenetre enregistre un nombre negatif' modules/socle/ecrans/entreprise/app-1.js \
   'x.validity && x.validity.rangeUnderflow && !x.disabled' 'false' \
   '« -5 » tapé dans l'"'"'objectif est refusé'
+
+# 1.390.56 — les mots de la paie (GEST-22).
+prouver 'un prenom a voyelle ne s elide pas' modules/personnel/ecrans/entreprise/paie.js \
+  '/^[aeiouyàâäéèêëîïôöùûü]/i.test(String(n || '"'"''"'"').trim()) ? `d'"'"'${n}`' 'false ? `d'"'"'${n}`' \
+  'un prénom qui commence par une voyelle'
+prouver 'le mouvement de la CNSS garde son article' modules/socle/moteur/core-2.js \
+  'label: libelleMouvementSocial(f.label), party:' 'label: f.label || '"'"'Déclaration sociale'"'"', party:' \
+  'le mouvement de la CNSS payée'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
