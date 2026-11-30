@@ -24,7 +24,9 @@ describe('le statut d\'une pièce se dit avec le mot des listes (ENTSOCLE-17)', 
   });
   it('statusBadge dit « émise » d\'une facture émise, jamais « envoyée »', () => {
     const app1 = lire(ECRANS[0] as string);
-    expect(app1).toMatch(/function badge\(status, type\) \{ return `<span class="badge \$\{h\(status\)\}">\$\{h\((statutEnTete\()?C\.statusLabel\(status, type\)\)?\)\}<\/span>`; \}/);
+    // (1.390.84) La classe du badge peut se déduire du statut (« facturé en partie » → partielle) : le TEXTE, lui, passe
+    // toujours par statusLabel.
+    expect(app1).toMatch(/function badge\(status, type\) \{ return `<span class="badge \$\{h\([^`]*\)\}">\$\{h\((statutEnTete\()?C\.statusLabel\(status, type\)\)?\)\}<\/span>`; \}/);
     expect(app1).toMatch(/function statusBadge\(doc\) \{ return badge\(etatAffichePiece\(doc\), doc && doc\.type\); \}/);
   });
 });

@@ -34,6 +34,15 @@
   // plus : l'écart passe sur le premier mois suivant qui n'est pas encore payé, en régularisation. Le moteur commun
   // (compta.js, `regulsDuMois`) la reprend sur le bulletin de ce mois quand il s'établit ; s'il existe déjà, elle s'y ajoute.
   const ymDe = (y, m) => `${y}-${String(m).padStart(2, '0')}`;
+  // (1.390.87, revue indépendante CALCP-8) Les mois dont ce salarié a déjà un bulletin PAYÉ, et le premier mois de paie qui n'en
+  // a pas : « Changer son salaire » et « Une saisie sur salaire » proposaient octobre, déjà payé, sans le dire.
+  const moisPayesDe = e => new Set((data.payslips || []).filter(b => e && b.employeeId === e.id && b.paidDate).map(b => ymDe(b.year, b.month)));
+  const premierMoisNonPaye = e => {
+    const mp = C.moisDePaie(data), payes = moisPayesDe(e);
+    let t = mp.year * 12 + mp.month - 1;
+    for (let k = 0; k < 24 && payes.has(ymDe(Math.floor(t / 12), t % 12 + 1)); k++) t++;
+    return ymDe(Math.floor(t / 12), t % 12 + 1);
+  };
   function moisLibreApres(empId, y, m) {
     let yy = Number(y), mm = Number(m);
     for (let k = 0; k < 36; k++) {
@@ -395,14 +404,14 @@
   function changerSalaireFenetre(e0, done) {
     if (!e0) return;
     if (enLecture('employees')) { toast(refusLecture('employees'), true); return; }
-    const cur = company().currency, st = C.payrollSettings(data), mp = C.moisDePaie(data), defaut = ymDe(mp.year, mp.month);
+    const cur = company().currency, st = C.payrollSettings(data), mp = C.moisDePaie(data), defaut = premierMoisNonPaye(e0), payes = moisPayesDe(e0);
     const mois = Array.from({ length: 25 }, (_, i) => { const t = (mp.year * 12 + mp.month - 1) - 12 + i; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; });
     const actuel = C.round3(Number(e0.grossSalary) || 0);
     const coutDe = brut => C.computePayslip({ ...e0, grossSalary: brut }, C.saisieDeLaFiche({ ...e0, grossSalary: brut }, st), st).employerCost;
     modal(`<h2>${h(e0.name || '')} · ce qui change</h2><p class="sous-f">un changement de salaire ou de poste se date, et se signe dans un avenant</p>
       <form id="cs" class="grid-2">
         <label class="field">${lbl(`Salaire de base (${h(C.normCurrency(cur))})`, 'pay.gross')}<small class="cs-avant" id="cs-avant"></small><input type="text" inputmode="decimal" data-montant autocomplete="off" name="brut" value="${h(C.money(actuel, null, 3))}" class="num"></label>
-        <label class="field">${lbl('À partir de', 'pay.salaireDes')}<small class="muted" id="cs-des-d"></small><select name="des">${mois.map(v => `<option value="${v}" ${v === defaut ? 'selected' : ''}>${h(MONTHS_LONG[Number(v.slice(5, 7)) - 1])} ${v.slice(0, 4)}${v < defaut ? ' (passé)' : ''}</option>`).join('')}</select></label>
+        <label class="field">${lbl('À partir de', 'pay.salaireDes')}<small class="muted" id="cs-des-d"></small><select name="des">${mois.map(v => `<option value="${v}" ${v === defaut ? 'selected' : ''}>${h(MONTHS_LONG[Number(v.slice(5, 7)) - 1])} ${v.slice(0, 4)}${payes.has(v) ? ' (payé)' : v < defaut ? ' (passé)' : ''}</option>`).join('')}</select></label>
         ${field(lbl('Poste', 'pay.position'), 'position', e0.position || '', 'text', 'placeholder="Chef boulanger"')}
         ${field(lbl('Catégorie et échelon', 'pay.categorie'), 'categorie', e0.categorie || '', 'text', 'placeholder="de la grille de ta convention"')}
       </form>
@@ -504,7 +513,7 @@
   // versement au créancier. La retenue se fait toute seule sur les bulletins (compta.js, `saisiesDuMois`).
   function saisieFenetre(emp, saisie, done) {
     if (enLecture('employees')) { toast(refusLecture('employees'), true); return; }
-    const cur = company().currency, x = saisie || { id: C.uid(), creancier: '', total: '', monthly: '', debut: ymDe(C.moisDePaie(data).year, C.moisDePaie(data).month), reference: '', versements: [] };
+    const cur = company().currency, x = saisie || { id: C.uid(), creancier: '', total: '', monthly: '', debut: premierMoisNonPaye(emp), reference: '', versements: [] };
     const etat = saisie ? C.saisiesOf(data, emp).find(s2 => s2.id === saisie.id) : null;
     // (1.257) La fenêtre de la maquette (O07) : ce qu'est une saisie en une phrase claire, le montant et le mois d'abord,
     // à qui elle se verse, puis ce que l'application tient en plus (le total, la référence) ; la règle en pied.
@@ -1325,9 +1334,9 @@
       <div class="bul-t"><div><b>${h(co.name || '')}</b><span>${co.matricule ? `MF ${h(co.matricule)}` : 'matricule fiscal <a href="#" class="ambre" data-bg-fiche="matricule">à renseigner</a>'} · CNSS employeur ${co.cnss ? h(co.cnss) : '<a href="#" class="ambre" data-bg-fiche="cnss">à renseigner</a>'}</span><span>accident du travail : ${pc((c.rates || {}).accidentRate)} % (le taux de ton dossier)</span></div>
         <div><b>${h(emp.name || '')}</b><span>${h(emp.position || 'poste à saisir')}${emp.categorie ? ` · ${h(emp.categorie)}` : ''}</span><span>${emp.cin ? `CIN ${h(emp.cin)}` : 'CIN à saisir'} · n° CNSS ${emp.cnss ? h(emp.cnss) : '<b class="ambre">à demander</b>'}</span><span>${h(String(C.contractLabel(emp.contract || 'cdi')).split(' —')[0])}${emp.hireDate ? ` · depuis ${C.fmtDate(emp.hireDate)}` : ''} · ${h(sit)}</span></div>
         <div><span>Période</span><b>du 01/${String(m).padStart(2, '0')} au ${C.fmtDate(fin)} · ${pct(Number(v.workedDays) || Number(c.workedDays) || 0)} jours payés sur ${total}</b></div><div><span>${v.paidDate ? 'Payé le' : 'Paiement'}</span><b>${v.paidDate ? `${C.fmtDate(v.paidDate)} · ` : 'pas encore payé · '}${mode}</b></div></div>
-      <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce qu'il gagne</th><th class="r"></th></tr></thead><tbody>${l('Salaire de base', f(base), Number(c.absenceCut) ? `${f(C.round3(base + Number(c.absenceCut)))} moins ${nbJours(Number(c.absentDays) || 0)} sans solde` : '')}${(c.bonuses || []).map(b => l(h(b.label || 'Prime'), f(b.amount), b.taxable === false ? 'non imposable' : '')).join('')}</tbody><tfoot><tr><td>Brut</td><td class="r">${f(c.gross)}</td></tr></tfoot></table>
-        <table class="mini lu"><thead><tr><th>Ce qui est retenu</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', `− ${f(c.cnssEmployee)}`, `${pc((c.rates || {}).cnssEmployee)} % du brut (À VÉRIFIER)`)}${l('<i>Salaire imposable</i>', `<i>${f(c.afterCnss)}</i>`, 'brut moins CNSS ; frais professionnels et déductions de famille appliqués par le barème')}${l('Impôt sur le revenu (IRPP)', `− ${f(c.irpp)}`, `barème de l'année · ${h(sit)}`)}${Number(c.css) ? l('Contribution sociale de solidarité', `− ${f(c.css)}`, `${pc((c.rates || {}).solidarity)} %`) : c.cssFinie ? l('Contribution sociale de solidarité', f(0), `non retenue : sa règle s'arrête le ${C.fmtDate(c.cssFinie)}`) : ''}${(c.deductions || []).map(d => l(h(d.label || 'Retenue'), `− ${f(d.amount)}`)).join('')}</tbody><tfoot><tr><td>Net à payer</td><td class="r">${montantU(Number(c.net) || 0, cur)}</td></tr></tfoot></table></div>
-      <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce que paie l'entreprise</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', f(c.cnssEmployer), `${pc((c.rates || {}).cnssEmployer)} % du brut (À VÉRIFIER)`)}${l('Accident du travail', f(c.accident), `${pc((c.rates || {}).accidentRate)} %`)}${l('TFP · FOPROLOS', f(C.round3((Number(c.tfp) || 0) + (Number(c.foprolos) || 0))), `${pc((c.rates || {}).tfpRate)} % · ${pc((c.rates || {}).foprolosRate)} %`)}</tbody><tfoot><tr><td>Coût total</td><td class="r">${montantU(Number(c.employerCost) || 0, cur)}</td></tr></tfoot></table>
+      <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce qu'il gagne</th><th class="r"></th></tr></thead><tbody>${l('Salaire de base', f(base))}${Number(c.absenceCut) ? l(`Absence (${nbJours(Number(c.absentDays) || 0)} sans solde)`, `− ${f(Math.abs(Number(c.absenceCut)))}`) : ''}${(c.bonuses || []).map(b => l(h(b.label || 'Prime'), f(b.amount), b.taxable === false ? 'non imposable' : '')).join('')}</tbody><tfoot><tr><td>Brut</td><td class="r">${f(c.gross)}</td></tr></tfoot></table>
+        <table class="mini lu"><thead><tr><th>Ce qui est retenu</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', `− ${f(c.cnssEmployee)}`, `${pc((c.rates || {}).cnssEmployee)} % de ${f(c.cnssBase)}, le brut cotisable (À VÉRIFIER)`)}${l('<i>Salaire imposable</i>', `<i>${f(c.afterCnss)}</i>`, 'brut moins CNSS ; frais professionnels et déductions de famille appliqués par le barème')}${l('Impôt sur le revenu (IRPP)', `− ${f(c.irpp)}`, `barème de l'année · ${h(sit)}`)}${Number(c.css) ? l('Contribution sociale de solidarité', `− ${f(c.css)}`, `${pc((c.rates || {}).solidarity)} %`) : c.cssFinie ? l('Contribution sociale de solidarité', f(0), `non retenue : sa règle s'arrête le ${C.fmtDate(c.cssFinie)}`) : ''}${(c.deductions || []).map(d => l(h(d.label || 'Retenue'), `− ${f(d.amount)}`)).join('')}</tbody><tfoot><tr><td>Net à payer</td><td class="r">${montantU(Number(c.net) || 0, cur)}</td></tr></tfoot></table></div>
+      <div class="bul-2"><table class="mini lu"><thead><tr><th>Ce que paie l'entreprise</th><th class="r"></th></tr></thead><tbody>${l('CNSS, sa part', f(c.cnssEmployer), `${pc((c.rates || {}).cnssEmployer)} % de ${f(c.cnssBase)}, le brut cotisable (À VÉRIFIER)`)}${l('Accident du travail', f(c.accident), `${pc((c.rates || {}).accidentRate)} %`)}${l('TFP · FOPROLOS', f(C.round3((Number(c.tfp) || 0) + (Number(c.foprolos) || 0))), `${pc((c.rates || {}).tfpRate)} % · ${pc((c.rates || {}).foprolosRate)} %`)}</tbody><tfoot><tr><td>Coût total</td><td class="r">${montantU(Number(c.employerCost) || 0, cur)}</td></tr></tfoot></table>
         <table class="mini lu"><thead><tr><th>Depuis janvier</th><th class="r"></th></tr></thead><tbody>${l('Brut', f(ytd.gross), pl(ytd.n, 'mois', 'mois'))}${l('CNSS et impôt retenus', f(ytd.ret))}${l('Net des bulletins', f(ytd.net))}${cg ? l('Congés', `${pct(cg.remaining)} j restants`, `${pct(cg.acquired)} acquis, ${pct(cg.taken)} pris`) : ''}</tbody></table></div>
       <p class="regle">${lfIc('coche', 13, 2.4)} Calculé avec les taux de tes réglages et le pointage du mois. À garder sans limite de durée ; les mentions obligatoires du bulletin : À VÉRIFIER avec ton comptable.</p>
       <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button><button type="button" class="btn" id="bg-doc">${lfIc('oeil', 15)} Le document</button>${gestes.join('')}</div>`, (root, fermer) => {
@@ -1742,9 +1751,9 @@
         $('#so-bul', root).innerHTML = `<div class="sect">Ce que son départ ajoute au bulletin ${/^[aeiouyéè]/i.test(mo) ? 'd\'' : 'de '}${h(mo)}</div>
           <table class="mini lu" id="so-bul-t"><tbody>
             <tr><td>Congés pas pris : ${pct(ic.jours)} jour${ic.jours > 1 ? 's' : ''}<small class="muted"> · ${C.money(ic.journalier, curS)} par jour (le calcul au jour ou au dixième : À VÉRIFIER)</small></td><td class="r">${C.money(ic.montant, curS)}</td></tr>
-            ${il ? `<tr><td>${h(il.label)}</td><td class="r">${il.jpa > 0 ? C.money(il.montant, curS) : '<span class="muted">non réglée</span>'}</td></tr>` : ''}
           </tbody></table>
-          <p class="small muted">Son salaire du mois, au prorata de ses jours, vient du bulletin lui-même, avec ses primes et ses retenues.</p>`;
+          ${il ? `<div class="sect">Dans son solde de tout compte</div><table class="mini lu" id="so-sol-t"><tbody><tr><td>${h(il.label)}</td><td class="r">${il.jpa > 0 ? C.money(il.montant, curS) : '<span class="muted">non réglée</span>'}</td></tr></tbody></table>` : ''}
+          <p class="small muted">Son salaire du mois, au prorata de ses jours, vient du bulletin lui-même, avec ses primes et ses retenues.${il ? ' L\'indemnité de licenciement ne passe pas par le bulletin : elle se paie avec le solde de tout compte.' : ''}</p>`;
       };
       const anc = () => { const d = formValues($('#so', root)).endDate; $('#so-anc', root).textContent = d && e.hireDate ? `Ancienneté au dernier jour : ${ancienneteDe(e, d)}.` : ''; bulletinDe(); };
       let notifAvant = (formValues($('#so', root)).notifie || '');
@@ -1901,7 +1910,7 @@
       <div class="hf-pret" id="hf-pret"></div>
       <div id="hf-manque"></div>
       <div class="panel" id="hf-solde" hidden><h2>Solde de tout compte (${h(C.normCurrency(company().currency))})</h2>
-        <p class="small muted mb">Ce que tu dois encore au salarié à son départ. Les montants sont à toi : SkanFact propose seulement l'indemnité de congés non pris, calculée sur son dernier salaire. <em>À VÉRIFIER : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
+        <p class="small muted mb">Ce que tu dois encore au salarié à son départ. Les montants sont à toi : SkanFact propose l'indemnité de congés non pris, calculée sur son dernier salaire, et l'indemnité de licenciement quand le départ en est un (le barème des Réglages). <em>À VÉRIFIER : les indemnités dépendent du motif de la rupture et de la convention collective.</em></p>
         <div id="hf-lines"></div>
         ${bal.remaining < 0 ? `<p class="small warn-text mt">Il a pris ${pct(-bal.remaining)} jour${sPl(-bal.remaining)} de congé de plus qu'il n'en a acquis : l'indemnité ci-dessus vaut donc zéro. <em>À VÉRIFIER avec ton comptable : ces jours peuvent se retenir sur le solde.</em></p>` : ''}
         ${(() => {
@@ -5672,6 +5681,12 @@
       if (e.hireDate && e.hireDate.slice(0, 7) > auj.slice(0, 7)) { toast(`${e.name || 'Ce salarié'} entre le ${C.fmtDate(e.hireDate)} : son premier bulletin sera celui de ce mois-là.`, true); return; }
       if (e.hireDate && ym < e.hireDate.slice(0, 7)) ym = e.hireDate.slice(0, 7);
       if (e.endDate && ym > e.endDate.slice(0, 7)) ym = e.endDate.slice(0, 7);
+      // (1.390.87, revue indépendante CALCP-2) Le mois proposé n'a pas déjà son bulletin : « Un bulletin » ouvrait octobre, déjà
+      // établi et payé ; le serveur refusait, et le doublon restait à l'écran avec « Payer les salaires » une seconde fois.
+      const aSonBulletin = x => (data.payslips || []).some(b => b.employeeId === e.id && `${b.year}-${String(b.month).padStart(2, '0')}` === x);
+      const fin = e.endDate ? e.endDate.slice(0, 7) : auj.slice(0, 7);
+      while (aSonBulletin(ym) && ym < fin) ym = C.addMonths(ym + '-01', 1, 1).slice(0, 7);
+      if (aSonBulletin(ym)) { toast(`${e.name || 'Ce salarié'} a déjà son bulletin de ${C.monthLabel(ym)} : ouvre-le dans la liste pour le corriger.`, true); return; }
       payslipForm(null, e, Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), rouvrir);
     };
     $$('#view [data-voir]').forEach(bt => bt.onclick = ev => { ev.stopPropagation(); apercuBulletin(payslipById(bt.dataset.voir), rouvrir); });

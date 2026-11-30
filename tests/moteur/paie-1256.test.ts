@@ -93,7 +93,10 @@ describe('la paie 1.256.0 : ce que le métier demandait', () => {
     const r = C.indemniteLicenciement(d(2, 'licenciement'), 'a', '2026-10-20');
     if (!r) throw new Error('pas d\'indemnité');
     expect(r.annees).toBe(3.58); // du 10/03/2023 au 20/10/2026 : 3 ans et 7 mois
-    expect(r.montant).toBe(C.round3(r.journalier * 2 * 3.58));
+    // (1.390.87, CALCP) Retourné vers la règle : le salaire d'un jour EXACT × les années EXACTES (3 ans et 7 mois), jamais
+    // deux nombres déjà arrondis multipliés entre eux.
+    const fiche = 1100.125; // le brut de la fiche de `sal()`, un mois complet de 26 jours
+    expect(r.montant).toBe(C.round3((fiche / 26) * 2 * (3 + 7 / 12)));
     expect(r.label).toBe('Indemnité de licenciement (2 j × 3,58 ans)');
   });
 

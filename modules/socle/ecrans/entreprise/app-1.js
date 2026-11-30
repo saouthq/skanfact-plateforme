@@ -228,17 +228,22 @@
     const code = codeErreur(e);
     // (1.388.84, CE2-02) Un gros enregistrement part par lots : un refus au deuxième lot laisse le premier sur le serveur.
     const deja = Number(e && e.dejaEnregistres) || 0;
+    // (1.390.87, revue indépendante CALCP-2) Un refus qui demande de recharger (un bulletin déjà établi pour ce mois) ne passe
+    // pas mieux au second essai, et ce qu'il a refusé reste à l'écran (« Payer les salaires » une seconde fois) : le geste
+    // proposé est de recharger, ce qui rend l'écran tel que le serveur le garde.
+    const recharger = /Recharge la page/.test(plainError(e));
     modal(`<h2>${deja ? 'Une partie seulement a été enregistrée' : 'Rien n\'a été enregistré'}</h2>
       <p>${h(plainError(e))}</p>${deja ? `<p>Les ${deja} premiers changements sont enregistrés ; le reste ne l'est pas encore.</p>` : ''}
       <p class="small muted">Ce que tu vois à l'écran est intact : rien n'est perdu tant que
       l'application reste ouverte.${code ? ` <span class="mono">${h(code)}</span>` : ''}</p>
       <div class="modal-actions">
         <button class="btn" data-close>Fermer</button>
-        <button class="btn btn-primary" id="reessayer">Réessayer</button>
+        ${recharger ? '<button class="btn btn-primary" id="recharger-echec">Recharger la page</button>' : '<button class="btn btn-primary" id="reessayer">Réessayer</button>'}
       </div>`, (root, close) => {
       // `close()` déclenche `onDismiss`, qui rouvre la porte : si le second essai échoue aussi, la
       // fenêtre revient. C'est voulu — on ne se tait pas parce qu'on a déjà parlé une fois.
       fermerEchec = close;
+      if (recharger) { $('#recharger-echec', root).onclick = () => location.reload(); return; }
       $('#reessayer', root).onclick = () => { close(); save(true); };
     }, () => { echecOuvert = false; fermerEchec = null; });
   }
@@ -1187,6 +1192,8 @@
     layer.addEventListener('click', e => {
       const b = e.target instanceof Element ? e.target.closest('#ok, .modal-actions .btn-primary') : null;
       const faux = b && [...layer.querySelectorAll('input[type=number]')].find(x => x.validity && x.validity.rangeUnderflow && !x.disabled);
+      const montantFaux = b && !faux && [...layer.querySelectorAll('input[data-montant]:not([data-signe])')].find(x => !x.disabled && /-/.test(x.value));
+      if (montantFaux) { e.preventDefault(); e.stopImmediatePropagation(); refus(montantFaux, 'Ce montant ne peut pas être négatif : retire le signe moins.'); return; }
       if (!faux) return;
       e.preventDefault(); e.stopImmediatePropagation();
       refus(faux, `Ce nombre ne peut pas être négatif (au moins ${String(faux.min).replace('.', ',')}) : retire le signe moins.`);
@@ -1675,10 +1682,13 @@
   document.addEventListener('input', e => {
     const x = e.target;
     if (!(x instanceof HTMLInputElement) || !x.hasAttribute('data-montant')) return;
-    const propre = x.value.replace(x.hasAttribute('data-signe') ? /[^\d\s\u202f\u00a0,.-]/g : /[^\d\s\u202f\u00a0,.]/g, '');
+    // (1.390.87, revue indépendante CALCP-10) Dans une FENÊTRE, le signe moins reste écrit et le bouton principal refuse sur
+    // la case (la règle GEST-18 des cases numériques, 1.390.54) : « -500 » devenait un salaire de 500 enregistré.
+    const garderSigne = x.hasAttribute('data-signe') || !!x.closest('.modal');
+    const propre = x.value.replace(garderSigne ? /[^\d\s\u202f\u00a0,.-]/g : /[^\d\s\u202f\u00a0,.]/g, '');
     // (1.387.29, issue 16, constat 18) Le signe moins retiré se DIT : « -5 » devenait 5 sans un mot, et on croyait
     // avoir enregistré le contraire de ce qu'on avait tapé. Une fois par case, le temps de la frappe.
-    if (propre !== x.value && !x.hasAttribute('data-signe') && x.value.includes('-') && !x.dataset.signeDit) {
+    if (propre !== x.value && !garderSigne && x.value.includes('-') && !x.dataset.signeDit) {
       x.dataset.signeDit = '1'; toast('Ce montant ne peut pas être négatif : le signe moins ne s\'écrit pas dans cette case.', true);
     }
     // (DIR-18, issue 8) Une lettre retirée se DIT aussi : « 12abc » devenait 12 sans un mot. Une fois par case.

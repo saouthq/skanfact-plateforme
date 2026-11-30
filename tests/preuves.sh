@@ -4507,7 +4507,7 @@ prouver "des bons de deux clients ou de deux devises sur une facture" modules/so
   "    if (bons.some(b => b.clientId !== bons[0].clientId || devise(b) !== devise(bons[0]))) return null;" "" \
   "$LC3"
 prouver "un bon facturé encore proposé" modules/socle/moteur/core-2.js \
-  "BON_LIVRE.includes(d.status) && !factureDuBon(data, d)));" "BON_LIVRE.includes(d.status)));" \
+  '.map(d => (!factureDuBon(data, d) ? d : resteDuBon(data, d))).filter(Boolean));' ');' \
   "$LC3"
 prouver "l'historique d'un bon sans la facture qui le regroupe" modules/socle/moteur/core-2.js \
   "    return (data.documents || []).filter(d => d.fromDocId === doc.id || (d.type === 'facture' && Array.isArray(d.bonsLivraison) && d.bonsLivraison.some(b => b.id === doc.id)))" "    return (data.documents || []).filter(d => d.fromDocId === doc.id)" \
@@ -17152,8 +17152,8 @@ prouver 'le livre du Cabinet sans ses avances' 'web/public/plateforme/pont-cabin
   '    Object.assign(livre, {});' \
   'un dossier tenu : une avance saisie, son versement écrit, retenue par un bulletin nouveau, corrigée au clavier, supprimée'
 prouver 'la paie du dossier sans ce qui rembourse les avances' modules/personnel/ecrans/cabinet/paie.js \
-  '      advances: L.avances || [], payslips: L.remboursements || []' \
-  '      advances: L.avances || [], payslips: []' \
+  '      advances: L.avances || [], payslips: [...(L.remboursements || []), ' \
+  '      advances: L.avances || [], payslips: [...[], ' \
   'un dossier tenu : une avance saisie, son versement écrit, retenue par un bulletin nouveau, corrigée au clavier, supprimée'
 prouver 'un bulletin nouveau du Cabinet sans les échéances' modules/personnel/ecrans/cabinet/paie.js \
   '      retenues: depart ? depart.deductions : [] };' \
@@ -28332,10 +28332,10 @@ prouver 'tournée 1.357.3 h : la fenêtre des bons ne dit que le HT' 'modules/so
   ', ${C.money(tInv.netToPay, devises[0])} à payer${tInv.stamp > 0 ? '\'', timbre compris'\'' : '\'''\''}.`' '.`' \
   "$BLT"
 prouver 'tournée 1.357.3 i : un bon facturé se dit encore « signé » dans la liste' 'modules/socle/ecrans/entreprise/app-1.js' \
-  'return f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? '\''facturé'\'' : st;' 'return st;' \
+  'return f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? (C.resteDuBon(data, doc) ? '\''facturé en partie'\'' : '\''facturé'\'') : st;' 'return st;' \
   "$BLT"
 prouver 'tournée 1.357.3 j : un bon dont la facture attend en brouillon se dit « facturé »' 'modules/socle/ecrans/entreprise/app-1.js' \
-  'f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? '\''facturé'\''' 'f ? '\''facturé'\''' \
+  'f && f.number && !['\''brouillon'\'', '\''annulée'\''].includes(effStatus(f)) ? (C.resteDuBon' 'f ? (C.resteDuBon' \
   "$BLT"
 prouver 'tournée 1.357.3 k : la pastille d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
   'const st = stored && doc.type === '\''livraison'\'' ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || '\''brouillon'\'';' 'const st = (stored && stored.status) || doc.status || '\''brouillon'\'';' \
@@ -28344,7 +28344,7 @@ prouver 'tournée 1.357.3 l : la puce Statut d'\''un bon facturé dit « Signé 
   'etq('\''statut'\'', '\''Statut'\'', optionStatutPiece(doc.status), '\'''\'')' 'etq('\''statut'\'', '\''Statut'\'', optionStatut(doc.status, doc.type), '\'''\'')' \
   "$BLT"
 prouver 'tournée 1.357.3 m : la case Statut d'\''un bon facturé dit « Signé »' 'modules/socle/ecrans/entreprise/app-1.js' \
-  '${isDelivery && stored && st === doc.status && etatAffichePiece(stored) === '\''facturé'\'' ? '\'' · facturé'\'' : '\'''\''}' '' \
+  '${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? '\'' · '\'' + etatAffichePiece(stored) : '\'''\''}' '' \
   "$BLT"
 RLV="la boulangerie corrige son solde de départ sous le chiffre, envoie l'état, et le Cabinet a le même solde"
 prouver 'relevé 1.357.4 a : pas de « corriger » sous le solde de départ' 'modules/socle/ecrans/entreprise/app-2.js' \
@@ -33528,6 +33528,27 @@ prouver 'v10 1.390.86 c : un mois échu se tait' modules/socle/moteur/core-2.js 
 prouver 'v10 1.390.86 d : le brut réglé disparaît du document remis au fournisseur' modules/socle/ecrans/entreprise/app-1.js \
   "    const partiel = rs.operee > 0.0005 && rs.operee < rs.due - 0.0005;" "    const partiel = false;" \
   "$V10I4"
+
+V10J1="l'indemnité de congés posée sur le bulletin de sortie garde sa marque au rangement du Cabinet"
+V10J2="le Cabinet passe au moteur les primes du mois et les saisies d'un client relié"
+V10J3="« Un bulletin » saute les mois qui ont déjà le leur, et un refus « recharge la page » propose de recharger"
+V10J4="l'indemnité de licenciement compte l'ancienneté en fraction exacte (3 ans et 8 mois), arrondie une fois"
+V10J5="dans une fenêtre, « -500 » reste écrit dans une case de montant, et le bouton principal refuse sur la case"
+prouver 'v10 1.390.87 a : le Cabinet perd la marque des congés' modules/personnel/moteur/compta-paie.js \
+  "  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId', 'conges'];" "  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId'];" \
+  "$V10J1"
+prouver 'v10 1.390.87 b : le Cabinet oublie les primes du mois du client' modules/personnel/ecrans/cabinet/paie.js \
+  "        variables: x.variables || autres(x.id).variables || [], saisies: x.saisies || autres(x.id).saisies || [] })),"  "        })),"  \
+  "$V10J2"
+prouver 'v10 1.390.87 c : un bulletin refait un mois payé' modules/personnel/ecrans/entreprise/paie.js \
+  "      while (aSonBulletin(ym) && ym < fin) ym = C.addMonths(ym + '-01', 1, 1).slice(0, 7);" "" \
+  "$V10J3"
+prouver 'v10 1.390.87 d : l ancienneté arrondie au centième' modules/personnel/moteur/compta-paie.js \
+  "    const montant = jpa > 0 ? round3(ic.journalierExact * jpa * exactes) : 0;" "    const montant = jpa > 0 ? round3(ic.journalier * jpa * annees) : 0;" \
+  "$V10J4"
+prouver 'v10 1.390.87 e : le signe moins s efface dans une fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+  "    const garderSigne = x.hasAttribute('data-signe') || !!x.closest('.modal');" "    const garderSigne = x.hasAttribute('data-signe');" \
+  "$V10J5"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -2454,12 +2454,21 @@
   // pointage, les réglages de la paie. Le pointage est le tableau du livre lui-même : ce que la grille pose s'y écrit.
   const donneesDuPointage = (dossier, L) => {
     if (!Array.isArray(L.pointages)) L.pointages = [];
+    // (1.390.87, revue indépendante CALCP-9) Un dossier relié : les primes et retenues que le client a posées pour un mois (un
+    // 13e mois) et ses saisies sur salaire vivent sur SES salariés. Le bulletin préparé au Cabinet les oubliait (Mounir sans son
+    // 13e mois de 2 000 DT ni la retenue ordonnée par le tribunal), alors que celui de l'entreprise les reprend.
+    const client = (dossier && dossier.id && typeof api.paieDuDossierV10 === 'function' ? api.paieDuDossierV10(dossier.id) : null) || {};
+    const duClient = new Map((client.employees || []).filter(e => e && e.id).map(e => [e.id, e]));
+    const autres = id => duClient.get(id) || {};
     return {
-      employees: (L.salaries || []).map(x => ({ id: x.id, name: x.nom, hireDate: x.embauche || '', endDate: x.sortie || '', grossSalary: x.brut, primes: x.primes || [], regularisations: x.regularisations || [] })),
+      employees: (L.salaries || []).map(x => ({ id: x.id, name: x.nom, hireDate: x.embauche || '', endDate: x.sortie || '', grossSalary: x.brut, primes: x.primes || [], regularisations: x.regularisations || [],
+        variables: x.variables || autres(x.id).variables || [], saisies: x.saisies || autres(x.id).saisies || [] })),
       leaves: L.conges || [], timesheets: L.pointages, payrollSettings: reglagesPaie(dossier, L),
       // (plateforme) 1.71.0 — les avances, et les retenues de TOUS les bulletins du dossier qui les remboursent (une avance
       // d'une année se retient souvent sur la suivante) : le moteur commun en tire ce qui reste, et l'échéance du mois.
-      advances: L.avances || [], payslips: L.remboursements || []
+      // (1.390.87) Et ce que les bulletins du client ont déjà retenu sur chaque saisie : la saisie s'arrête à son total.
+      advances: L.avances || [], payslips: [...(L.remboursements || []), ...(client.payslips || []).filter(p => p && (p.deductions || []).some(d => d && d.saisieId))
+        .map(p => ({ employeeId: p.employeeId, year: p.year, month: p.month, deductions: (p.deductions || []).filter(d => d && d.saisieId) }))]
     };
   };
   // Un bulletin du Cabinet dans la forme de l'entreprise, que le pointage compare et reprend.
@@ -2873,7 +2882,10 @@
     // (1.377.3, CABPAIE-6) Un bulletin nouveau s'ouvre sur le premier salarié qui n'a PAS encore le sien ce mois-ci : la
     // fenêtre repartait du premier de la liste, déjà servi, bouton éteint, et il fallait choisir le suivant à chaque fois.
     const dejaServis = new Set(KC.bulletinsDuMois(L, s.annee, s.paieMois).map(x => x.salarieId));
-    const aServir = actifs.filter(x => !dejaServis.has(x.id));
+    // (1.390.87, revue indépendante CALCP-7) Seuls les salariés DU MOIS (ceux que le compteur compte) : un salarié qui entre le
+    // 17 novembre n'a rien à recevoir en octobre, et « passer au suivant » s'arrêtait sur lui, brut à zéro, bouton éteint.
+    const duMoisIds = new Set(KC.salariesDuMois(L, s.annee, s.paieMois).map(x => x.id));
+    const aServir = actifs.filter(x => !dejaServis.has(x.id) && duMoisIds.has(x.id));
     const premier = aServir[0] || actifs[0] || {};
     const depart = b ? null : saisieDe(premier.id, s.paieMois);
     const e = b || { mois: s.paieMois, annee: s.annee, joursTravailles: depart ? depart.workedDays : 26, joursAbsence: depart ? depart.absentDays : 0,

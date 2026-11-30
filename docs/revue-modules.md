@@ -9301,3 +9301,29 @@ Revue indépendante, CALCA-1, CALCA-3 et CALCA-4.
 
 Reste « À VÉRIFIER » avec un expert (CALCA-2) : faire entrer le transport et les droits payés pour faire venir la
 marchandise dans son coût (NC 04). Rien n'est changé tant que la règle n'est pas confirmée.
+
+## 1.390.87 — La revue de la paie (30/11/2026)
+
+Revue indépendante, CALCP-1 à CALCP-5 et CALCP-7 à CALCP-10.
+
+- **L'indemnité de congés n'est plus payée deux fois au Cabinet.** Posée sur le bulletin de sortie, elle perdait sa
+  marque au rangement du bulletin dans le livre du Cabinet : le solde de tout compte la reproposait (825 DT de plus).
+- **« Un bulletin » ne refait plus un mois déjà établi** : la fiche d'un salarié propose le premier mois sans bulletin.
+  Et un refus du serveur qui demande de recharger propose « Recharger la page » au lieu de « Réessayer » : l'écran
+  reprend ce que le serveur garde, sans le doublon qui invitait à payer une seconde fois.
+- **Le bulletin préparé au Cabinet pour un client relié reprend ce que le client a posé** : les primes et retenues du
+  mois (un 13e mois) et les saisies sur salaire, comme le bulletin établi dans l'entreprise.
+- **Le bulletin à l'écran se lit comme son document** : « Salaire de base 2 000,000 » puis « Absence (1 jour sans solde)
+  − 76,923 », et la CNSS dit sa base, le brut cotisable (les primes non imposables n'y entrent pas).
+- **L'indemnité de licenciement compte l'ancienneté en fraction exacte** (3 ans et 8 mois = 3 + 8/12), sur le salaire
+  d'un jour non arrondi, arrondie une fois : 366,667 et non 367,000. La fenêtre de sortie la montre sous « Dans son
+  solde de tout compte », et non plus parmi ce que le départ ajoute au bulletin.
+- **Au Cabinet, « Enregistrer et passer au suivant » ne sert que les salariés du mois** : il s'arrêtait sur un salarié
+  pas encore entré, brut à zéro.
+- **« Changer son salaire » et « Une saisie sur salaire » proposent le premier mois pas encore payé**, et la liste marque
+  « (payé) » les mois payés.
+- **Dans une fenêtre, « -500 » reste écrit dans une case de montant** et le bouton principal refuse sur la case (la règle
+  des cases numériques) : il devenait un salaire de 500 enregistré.
+
+Reste : le motif de sortie et le barème de licenciement au Cabinet pour un dossier tenu (CALCP-6), qui demandent leurs
+réglages et leur fenêtre.

@@ -440,7 +440,7 @@
     const base = fiche || (dernier ? Number((dernier.prorata && dernier.prorata.brutFiche) || dernier.gross || dernier.computed.gross) || 0 : 0);
     const journalier = round3(base / ouvrables);
     const jours = Math.max(0, solde);
-    return { solde, jours, journalier, montant: round3(journalier * jours) };
+    return { solde, jours, journalier, journalierExact: ouvrables > 0 ? base / ouvrables : 0, montant: round3(journalier * jours) };
   }
 
   // (1.388.42, SOCIAL-1) L'indemnité de congés non pris arrive sur le bulletin du mois de la sortie : elle est soumise à la CNSS
@@ -486,9 +486,13 @@
     const ans = anneesAnciennete(e, fin);
     let mois = 0;
     if (e.hireDate) { const m = (Number(fin.slice(0, 4)) - Number(e.hireDate.slice(0, 4))) * 12 + Number(fin.slice(5, 7)) - Number(e.hireDate.slice(5, 7)) - (fin.slice(8, 10) < e.hireDate.slice(8, 10) ? 1 : 0); mois = Math.max(0, m - ans * 12); }
-    const annees = Math.round((ans + mois / 12) * 100) / 100;
+    // (1.390.87, revue indépendante CALCP-5) L'ancienneté se compte en fraction exacte (3 ans et 8 mois = 3 + 8/12), sur le
+    // salaire d'un jour non arrondi, et le montant s'arrondit une fois : l'ancienneté arrondie au centième d'année donnait
+    // 367,000 pour 366,667, et l'écart changeait de sens d'un mois à l'autre. L'écran garde l'ancienneté au centième.
+    const exactes = ans + mois / 12;
+    const annees = Math.round(exactes * 100) / 100;
     const ic = indemniteConges(data, employeeId, dateIso);
-    const montant = jpa > 0 ? round3(ic.journalier * jpa * annees) : 0;
+    const montant = jpa > 0 ? round3(ic.journalierExact * jpa * exactes) : 0;
     const v = n => String(n).replace('.', ',');
     return { jpa, annees, journalier: ic.journalier, montant,
       label: jpa > 0 ? `Indemnité de licenciement (${v(jpa)} j × ${v(annees)} an${annees >= 2 ? 's' : ''})` : 'Indemnité de licenciement (barème à régler dans les réglages de la paie)' };
@@ -1127,7 +1131,9 @@
   // majoration, ses heures : le journal la range dans sa colonne, et reprendre le pointage la remplace au lieu de
   // l'ajouter une seconde fois), une prime au jour (son montant d'un mois plein, ses jours payés, ceux du mois).
   // (1.377.0) `regulId` : la ligne d'une régularisation garde le lien vers elle (ce qui est repris se lit sur le bulletin).
-  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId'];
+  // (1.390.87, revue indépendante CALCP-1) `conges` : l'indemnité de congés posée par `congesDuDepart`. Perdue au rangement, le
+  // solde de tout compte du Cabinet la reproposait une seconde fois (825 DT payés deux fois).
+  const MARQUES_DE_PRIME = ['hs', 'heures', 'parJour', 'mensuel', 'jours', 'sur', 'regulId', 'conges'];
   const marquesDePrime = p => Object.fromEntries(MARQUES_DE_PRIME.filter(k => p && p[k] != null && p[k] !== '').map(k => [k, p[k]]));
   // Le prorata d'une entrée ou d'une sortie que porte le bulletin (1.62.0), tant que son brut est celui que le prorata
   // a calculé : retouché à la main, il n'est plus proratisé (la règle de l'entreprise).
