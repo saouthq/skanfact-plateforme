@@ -15,7 +15,7 @@ import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
-import { rendre, t } from '../../textes/index.ts';
+import { rendre, t, typoFr } from '../../textes/index.ts';
 import '../../web/src/textes.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -126,7 +126,7 @@ describe('tes appareils, à la souris', () => {
     await portable.reload();
     await portable.waitForURL((u) => !u.pathname.startsWith('/v10'), { timeout: 20_000 });
     await expect.poll(() => portable.locator('#session-finie').innerText(), { timeout: 15_000 })
-      .toBe('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé ; reconnecte-toi pour continuer.');
+      .toBe(typoFr('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé ; reconnecte-toi pour continuer.'));
     await portable.screenshot({ path: path.join(PHOTOS, 'appareils-3-efface.png') });
     expect(await portable.evaluate(() => sessionStorage.getItem('test.poste_apres'))).toBe('efface');
     expect(await posteGarde(portable)).toBe(false);
@@ -143,7 +143,7 @@ describe('tes appareils, à la souris', () => {
     expect((await api('DELETE', `/moi/appareils/${macAppareil}`, bureauJeton)).statut).toBe(200);
     await mac.goto(`${serveur.adresse}/`);
     await expect.poll(() => mac.locator('#session-finie').innerText(), { timeout: 15_000 })
-      .toBe('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé ; reconnecte-toi pour continuer.');
+      .toBe(typoFr('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé ; reconnecte-toi pour continuer.'));
     await expect.poll(() => posteGarde(mac), { timeout: 10_000 }).toBe(false);
     expect(await mac.evaluate(() => [localStorage.getItem('skanfact.jeton'), localStorage.getItem('skanfact.poste_de')])).toEqual([null, null]);
     // « Reconnecte-toi pour continuer » : par l'entrée, avec le code. Le Mac revient comme un appareil

@@ -698,11 +698,21 @@
     // ou un relais vers son bouton (Équipe, Modèles) ; les tuiles de la comptabilité du dossier aussi (elles manquaient).
     // Au cabinet, les pages du quotidien que la barre du bas ne porte pas (Pièces reçues…) ouvrent le menu.
     relais = [];
+    // (1.390.68) Une pastille (« À venir », « Bêta ») suit le nom de la page DANS le volet, avec sa forme : lue en texte,
+    // elle se collait au nom (« Caisse À venir »), et se lisait comme le titre d'une autre page.
+    const PASTILLES = '.pastille-avenir, .pastille-beta';
+    const nomSans = (/** @type {Element | null} */ x) => {
+      if (!x) return '';
+      const c = /** @type {Element} */ (x.cloneNode(true));
+      c.querySelectorAll(PASTILLES).forEach((y) => y.remove());
+      return (c.textContent || '').trim();
+    };
     const entree = (/** @type {HTMLElement} */ a, /** @type {string} */ titre) => {
       const route = a.dataset.route || a.dataset.aller || '';
       if (route === 'reglages' && i.responsable) return '';
       const svg = a.querySelector('.tuile-ic, .ic')?.innerHTML || '';
-      const corps = ligne(`<span class="ic">${svg}</span><span class="lib">${esc(titre)}</span>`, route ? compteDuLien(lienDe(route)) : null);
+      const pastilles = [...a.querySelectorAll(PASTILLES)].map((y) => `<span class="${y.classList.contains('pastille-beta') ? 'pastille-beta' : 'pastille-avenir'}">${esc((y.textContent || '').trim())}</span>`).join('');
+      const corps = ligne(`<span class="ic">${svg}</span><span class="lib">${esc(titre)}${pastilles ? ` ${pastilles}` : ''}</span>`, route ? compteDuLien(lienDe(route)) : null);
       const href = a.getAttribute('href');
       if (href) return `<a href="${esc(href)}">${corps}</a>`;
       if (route) return `<a href="#/${esc(route)}">${corps}</a>`;
@@ -712,13 +722,13 @@
     const bas = new Set(['production', ...(typeof w.__ongletsTel === 'function' ? w.__ongletsTel() : [])]);
     const quotidien = auCabinet() ? [...document.querySelectorAll('#nav .nav-quotidien > a.lien[data-route]')]
       .filter((a) => !bas.has(/** @type {HTMLElement} */ (a).dataset.route || ''))
-      .map((a) => entree(/** @type {HTMLElement} */ (a), /** @type {HTMLElement} */ (a).dataset.tip?.split(' · ')[0] || a.textContent || '')).join('') : '';
+      .map((a) => entree(/** @type {HTMLElement} */ (a), /** @type {HTMLElement} */ (a).dataset.tip?.split(' · ')[0] || nomSans(a))).join('') : '';
     const familles = (quotidien ? `<div class="plus-section"><span class="plus-titre">Au quotidien</span><div class="liste-tel">${quotidien}</div></div>` : '')
       + [...document.querySelectorAll('#nav .nav-fam')].map((f) => {
         const nom = /** @type {HTMLElement} */ (f).dataset.famille || '';
         const lignes = [...f.querySelectorAll('.volet .ligne .pl-l, .volet .pl-c')].map((x) => {
           const a = /** @type {HTMLElement} */ (x);
-          return entree(a, a.querySelector('b')?.textContent || a.textContent?.trim() || '');
+          return entree(a, nomSans(a.querySelector('b')) || nomSans(a));
         }).join('');
         return lignes ? `<div class="plus-section"><span class="plus-titre">${esc(nom)}</span><div class="liste-tel">${lignes}</div></div>` : '';
       }).join('');

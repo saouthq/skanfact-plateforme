@@ -8971,3 +8971,18 @@ redessine après le premier défilement et se remet en haut, et la visite ne rep
 l'écran — la liste dépassait encore de 33 px. Une zone plus haute que ce qui reste d'écran, redescendue dans les trois
 premières secondes, se reprend maintenant, deux fois au plus (un onglet qui se pose, puis son contenu : le panneau du
 cabinet comptable, une fois sur deux, s'arrêtait à 490 px).
+
+## 1.390.69 — dans « Plus », une page « À venir » garde sa pastille
+
+Au téléphone, le volet « Plus » recopiait le texte des lignes de la barre : la pastille « À venir » de la Caisse se
+collait au nom (« Caisse À venir »), et se lisait comme le titre d'une autre page ; la pastille « Bêta » de la Paie de
+même. Le volet reprend maintenant le nom seul, et pose la pastille à côté, avec sa forme.
+
+Deux rouges de GitHub sur la 1.390.67, réparés ici :
+
+- trois tests (`appareils`, `quarantaine`, `exemple-puis-vraie`) attendaient encore une espace ordinaire devant « : » et
+  « ; » dans les messages de l'entrée, que la 1.390.64 a rendus insécables ; ils comparent maintenant au texte passé par
+  `typoFr`, comme les cinq tests que la 1.390.64 avait déjà adaptés ;
+- depuis la 1.390.62, la conclusion de la découverte est une fonction (elle suit la largeur de l'écran) : le test qui
+  vérifie que la découverte en ligne ne parle ni de licence ni de paquet ne lisait plus que des textes, et ne voyait plus
+  la fin qu'il garde. Il appelle maintenant la conclusion.

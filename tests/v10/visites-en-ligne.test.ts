@@ -135,6 +135,11 @@ describe('les visites de l\'entreprise, en ligne', () => {
       for (const v of Object.values(o)) lire(v, vus);
     };
     lire(decouvrir);
+    // (1.390.69) Sa fin aussi : depuis la 1.390.62, la conclusion est une fonction (elle suit la largeur de l'écran), et ce
+    // test ne lisait plus que des textes — il ne voyait plus la phrase qu'il garde.
+    const conclusion = (decouvrir as { conclusion?: unknown } | undefined)?.conclusion;
+    expect(typeof conclusion).toBe('function');
+    lire((conclusion as () => string)());
     // Le test mesure : la découverte est lue, bulle par bulle.
     expect(phrases.length).toBeGreaterThan(40);
     expect(phrases.filter((t) => /paquet|clé USB|iCloud|OneDrive|licence|fichier de clôture|t'envoie sa clôture|rend tes (vraies )?données|mises de côté/i.test(t))).toEqual([]);

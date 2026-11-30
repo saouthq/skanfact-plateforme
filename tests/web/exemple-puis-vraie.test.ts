@@ -18,6 +18,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
+import { typoFr } from '../../textes/index.ts';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
@@ -91,7 +92,7 @@ describe('l\'exemple puis la vraie entreprise, autour du versement', () => {
 
     // Coupée à chaque fois (la demande et ses quatre reprises) : une phrase qui dit quoi faire, et « Réessayer ».
     const alerte = ecran.locator('[role=alert]');
-    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 30_000 }).toBe('La connexion au serveur a coupé avant la fin : réessaie, ce qui est déjà fait est gardé.');
+    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 30_000 }).toBe(typoFr('La connexion au serveur a coupé avant la fin : réessaie, ce qui est déjà fait est gardé.'));
     expect(demandes).toBe(5);
     expect(await p.locator('body').innerText()).not.toMatch(/upstream/i);
     expect(await ecran.getByRole('button', { name: 'Ouvrir mon entreprise d\'essai telle quelle' }).count()).toBe(0);
@@ -103,12 +104,12 @@ describe('l\'exemple puis la vraie entreprise, autour du versement', () => {
     reponses.push({ status: 409, body: JSON.stringify({ motif: 'Quelqu\'un d\'autre vient de modifier ce dossier : rien n\'a été enregistré.' }) },
       { status: 500, body: JSON.stringify({ motif: trebuche }) });
     await ecran.getByRole('button', { name: 'Réessayer', exact: true }).click();
-    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 15_000 }).toBe(trebuche);
+    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 15_000 }).toBe(typoFr(trebuche));
     expect(demandes).toBe(7);
     // Réessayé : cette fois un refus, lu en entier ; un refus ne se réessaie pas (rien à attendre d'une seconde demande).
     reponses.push({ status: 403, body: JSON.stringify({ motif: 'Ton rôle ne permet pas de remplir cette entreprise : rien n\'a été fait.' }) });
     await ecran.getByRole('button', { name: 'Réessayer', exact: true }).click();
-    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 15_000 }).toBe('Ton rôle ne permet pas de remplir cette entreprise : rien n\'a été fait.');
+    await expect.poll(() => alerte.innerText().catch(() => ''), { timeout: 15_000 }).toBe(typoFr('Ton rôle ne permet pas de remplir cette entreprise : rien n\'a été fait.'));
     expect(demandes).toBe(8);
     expect(await ecran.getByRole('button', { name: 'Réessayer', exact: true }).count()).toBe(0);
 

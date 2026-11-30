@@ -33432,6 +33432,9 @@ prouver 'une grande zone redescendue apres le rendu se reprend' web/public/v10/v
 prouver 'une grande zone se reprend deux fois au plus' web/public/v10/visite.js \
   'if (cur.defile && cur.redefile < 2 && !cur.mini' 'if (cur.defile && cur.redefile < 1 && !cur.mini' \
   'deux fois (l'
+prouver 'une pastille garde sa forme dans le volet Plus' web/public/plateforme/barre.js \
+  "          return entree(a, nomSans(a.querySelector('b')) || nomSans(a));" "          return entree(a, a.querySelector('b')?.textContent || a.textContent?.trim() || '');" \
+  'au téléphone'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

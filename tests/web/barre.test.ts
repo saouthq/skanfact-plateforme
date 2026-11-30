@@ -341,10 +341,26 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     expect(boite && fin <= boite.y).toBe(true);
     await p.evaluate(() => window.scrollTo(0, 0));
     // « Plus » : une page de listes, par famille ; une page choisie la referme.
+    // (1.390.68) La ligne des Fournisseurs reçoit la pastille que l'écran pose sur une page « À venir » (la Caisse) :
+    // la société du test n'en a aucune.
+    await p.evaluate(() => {
+      const b = document.querySelector('#nav .nav-fam .volet [data-route="fournisseurs"] b, #nav .nav-fam .volet [data-aller="fournisseurs"] b');
+      if (b) b.insertAdjacentHTML('beforeend', ' <span class="pastille-avenir">À venir</span>');
+    });
     await bas.locator('[data-tel="plus"]').click();
     const plus = p.locator('.sb-plus');
     await expect.poll(() => plus.isVisible(), { timeout: 5_000 }).toBe(true);
     expect(await plus.locator('.plus-titre').allInnerTexts()).toEqual(expect.arrayContaining(['Vendre', 'Acheter', 'Articles et stock', 'Personnel', 'Argent', 'Piloter', 'Mon compte']));
+    // (1.390.68) Une page « À venir » ou « Bêta » garde sa pastille dans « Plus » : lue en texte, elle se collait au nom
+    // (« Caisse À venir ») et se lisait comme le titre d'une autre page.
+    const libs = await plus.locator('.lib').evaluateAll((ls) => ls.map((l) => {
+      const c = l.cloneNode(true) as HTMLElement;
+      const pastilles = [...c.querySelectorAll('.pastille-avenir, .pastille-beta')].map((x) => x.textContent?.trim());
+      c.querySelectorAll('.pastille-avenir, .pastille-beta').forEach((x) => x.remove());
+      return { nom: (c.textContent || '').trim(), pastilles };
+    }));
+    expect(libs.flatMap((l) => l.pastilles)).toEqual(expect.arrayContaining(['À venir']));
+    expect(libs.filter((l) => /À venir|Bêta/.test(l.nom))).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'barre-telephone-plus.png') });
     await plus.locator('a[href="#/fournisseurs"]').click();
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toBe('#/fournisseurs');

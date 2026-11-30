@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { build } from 'vite';
+import { typoFr } from '../../textes/index.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
@@ -132,7 +133,7 @@ describe('la quarantaine, à la souris', () => {
     await p.getByRole('button', { name: 'Réessayer', exact: true }).click();
     // (issue 18, ENT2-2) Le vrai motif reste sur l'écran de connexion, seul : plus de « ta session a été fermée » à côté.
     await expect.poll(() => p.locator('#session-finie').innerText(), { timeout: 30_000 })
-      .toBe('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé, et tes 2 changements pas encore envoyés sont mis de côté au serveur, où le propriétaire ou un administrateur de l\'entreprise les acceptera ou les rejettera (Paramètres › Données et sécurité) ; reconnecte-toi pour continuer.');
+      .toBe(typoFr('Cet appareil a été retiré de ton compte : ce qu\'il gardait pour travailler sans réseau est effacé, et tes 2 changements pas encore envoyés sont mis de côté au serveur, où le propriétaire ou un administrateur de l\'entreprise les acceptera ou les rejettera (Paramètres › Données et sécurité) ; reconnecte-toi pour continuer.'));
     await p.screenshot({ path: path.join(PHOTOS, 'quarantaine-1-portable.png') });
     await expect.poll(() => posteGarde(p), { timeout: 10_000 }).toBe(false);
     expect(await p.evaluate(() => [localStorage.getItem('skanfact.jeton'), localStorage.getItem('skanfact.hors_ligne')])).toEqual([null, null]);
