@@ -1899,12 +1899,8 @@ prouver "une fiche aux champs non comptés" serveur/cabinet/routes.ts \
 prouver "l'entrée qui ouvre l'entreprise d'un client comme la sienne" web/src/App.tsx \
   "    const siennes = moi.entreprises.filter((x) => !x.parCabinet);" "    const siennes = moi.entreprises;" \
   "$W1"
-prouver "« Tes premiers pas » qui réclame encore l'appairage et la clé de secours" $PC \
-  "const ETAPES_ABSENTES = ['appairage', 'cle', 'copie'];" "const ETAPES_ABSENTES = [];" \
-  "$W2"
-prouver "les réglages de la boîte de réception et des sauvegardes sur l'ordinateur" $PC \
-  "const PANNEAUX_ABSENTS = ['pan-inbox', 'pan-backup', 'pan-maj', 'pan-comptes'];" "const PANNEAUX_ABSENTS = ['pan-maj'];" \
-  "$W2"
+# Retirée le 30/11/2026 (1.390.76) : « Tes premiers pas » qui réclame encore l'appairage et la clé de secours — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
+# Retirée le 30/11/2026 (1.390.76) : les réglages de la boîte de réception et des sauvegardes sur l'ordinateur — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "« Verrouiller » qui laisse la session ouverte" $PC \
   "      try { await fetch('/v1/deconnexion', { method: 'POST', headers: { authorization: \`Bearer \${jeton}\` } }); } catch { /* la session se ferme de toute façon ici */ }" "" \
   "$W2"
@@ -2101,9 +2097,7 @@ prouver "une relance qui porte un champ de plus" serveur/cabinet/routes.ts \
 }).strict();" "note: texte(500),
 });" \
   "$E3"
-prouver "« Tenir un premier livre » caché des premiers pas" $PC \
-  "const ETAPES_ABSENTES = ['appairage', 'cle', 'copie'];" "const ETAPES_ABSENTES = ['appairage', 'cle', 'copie', 'travail'];" \
-  "$W2"
+# Retirée le 30/11/2026 (1.390.76) : « Tenir un premier livre » caché des premiers pas — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 # Retirée le 31/10/2026 : « un mot de paquet revenu sur le portefeuille » visait portfolioPanel, le panneau du
 # portefeuille d'avant la liste de la maquette (1.169.0), que plus rien n'appelait : il est parti avec le code mort.
 # Retirées le 31/10/2026 : « la clé de secours réclamée en ligne » et « … par l'écran » ne tombaient plus. La clé de
@@ -2116,17 +2110,13 @@ prouver "une bulle visible qui parle encore de paquets" modules/socle/aide/cabgu
 prouver "une visite qui parle encore de paquets" modules/socle/visites/cabvisites.js \
   "texte: 'Chaque client sur SkanFact dont un mois passé n\\'a aucune écriture. Le mois en cours n\\'est jamais réclamé.' }," "texte: 'Chaque client qui ne t\\'a pas envoyé un mois terminé, ou seulement du provisoire. Le mois en cours n\\'est jamais réclamé.' }," \
   "$TX1"
-prouver "une visite sans objet proposée en ligne" $PC \
-  "'copie-externe', 'recevoir-paquet', 'lire-paquet'," "'copie-externe', 'lire-paquet'," \
-  "$TX1"
+# Retirée le 30/11/2026 (1.390.76) : une visite sans objet proposée en ligne — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "un article de l'Aide qui parle encore de paquets" modules/socle/aide/cabguide.js \
   "      <p class=\"small\">Un mois est <b>validé</b> quand plus aucune" "      <p class=\"small\">Un paquet est <b>validé</b> quand plus aucune" \
   "$TX2"
-prouver "un article sans objet proposé en ligne" $PC \
-  "const ARTICLES_ABSENTS = ['filets', 'demenager', 'licence', 'maj'];" "const ARTICLES_ABSENTS = ['demenager', 'licence', 'maj'];" \
-  "$TX2"
+# Retirée le 30/11/2026 (1.390.76) : un article sans objet proposé en ligne — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "une liste « jamais montré » qui nomme un disparu" modules/socle/aide/cabguide.js \
-  '    '"'"'lic.cle'"'"': { t: '"'"'Coller ta clé'"'"'' '    '"'"'lic.clef'"'"': { t: '"'"'Coller ta clé'"'"'' \
+  '    '"'"'eq.production'"'"': { t: '"'"'Le tableau de production'"'"'' '    '"'"'eq.productio'"'"': { t: '"'"'Le tableau de production'"'"'' \
   "$TX3"
 
 # ── Brique 39 : l'exercice et sa balance d'ouverture ; la reprise d'un client (docs/cabinet.md, C16, C17) ──
@@ -2288,12 +2278,7 @@ prouver "le CSV sous un nom de fichier brut" $PC \
 prouver "le FEC qui ne se télécharge pas" $PC \
   "    exportFec: async (" "    exportFecAbsent: async (" \
   "$TB1"
-prouver "la visite « Commencer le livre » encore cachée en ligne" $PC \
-  "  const VISITES_PAS_ENCORE = [
-" "  const VISITES_PAS_ENCORE = [
-    'premier-livre',
-" \
-  "$TB1"
+# Retirée le 30/11/2026 (1.390.76) : la visite « Commencer le livre » encore cachée en ligne — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "la visite « Commencer le livre » qui choisit un client sur SkanFact" modules/socle/visites/cabvisites.js \
   "      const libre = d => !!d && !!d.manual && !d.demo" "      const libre = d => !!d && !d.demo" \
   "$TB1"
@@ -2528,12 +2513,7 @@ prouver "un client hors SkanFact sans écriture tu" $CCC \
 prouver "les mois proposés qui attendent un fichier reçu" modules/socle/ecrans/cabinet/app-2.js \
   "(S.dossiers || []).filter(d => !(d.demo && vrais)).forEach(d => (d.packs || []).forEach(p => { s.add(p.month); }));" "(S.dossiers || []).filter(d => !(d.demo && vrais)).forEach(d => (d.packs || []).forEach(p => { if (p.path) s.add(p.month); }));" \
   "$WE1"
-prouver "la visite de l'export encore absente" $PC \
-  "  const VISITES_PAS_ENCORE = [
-" "  const VISITES_PAS_ENCORE = [
-    'exporter-ecritures',
-" \
-  "$WE1"
+# Retirée le 30/11/2026 (1.390.76) : la visite de l'export encore absente — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 
 # ── Brique 41 ter : la liasse et l'annuel (docs/cabinet.md, C26 et C27) ──
 M25=base/migrations/0025_compta_annuel.sql
@@ -3068,12 +3048,7 @@ prouver "une adresse illisible envoyée sans un mot sur le champ" modules/socle/
 prouver "un nom vide refusé sans montrer le champ" modules/socle/ecrans/cabinet/app-2.js \
   "      if (!\$('#c-name').value.trim()) return refus('#c-name'," "      if (false) return refus('#c-name'," \
   "$WF1"
-prouver "la visite « Nommer mon cabinet » encore cachée" $PC \
-  "  const VISITES_PAS_ENCORE = [
-" "  const VISITES_PAS_ENCORE = [
-    'nommer-cabinet',
-" \
-  "$WF1"
+# Retirée le 30/11/2026 (1.390.76) : la visite « Nommer mon cabinet » encore cachée — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "la visite qui promet encore un fichier d'appairage" modules/socle/visites/cabvisites.js \
   "      conclusion: 'Il signe désormais tes relances, et tes clients le lisent quand ils te confient leur dossier.'," "      conclusion: 'Il signe désormais tes relances et le fichier d\\'appairage que tes clients importent.'," \
   "$WF1"
@@ -3134,12 +3109,7 @@ prouver "la légende qui parle encore de reçu" modules/socle/ecrans/cabinet/app
 prouver "la visite de la production qui parle encore de paquets" modules/socle/visites/cabvisites.js \
   "      conclusion: 'Le tableau lit les livres : un dossier apparaît dès que sa comptabilité a des écritures," "      conclusion: 'Le tableau lit les livres, pas les paquets : un dossier apparaît dès que sa comptabilité a des écritures," \
   "$WP1"
-prouver "la visite de la production encore cachée" $PC \
-  "  const VISITES_PAS_ENCORE = [
-" "  const VISITES_PAS_ENCORE = [
-    'suivre-production',
-" \
-  "$WP1"
+# Retirée le 30/11/2026 (1.390.76) : la visite de la production encore cachée — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 
 prouver "la bulle de la production qui parle encore de paquets" modules/socle/aide/cabguide.js \
   "Tout est <b>lu</b> — les écritures des livres, les révisions arrêtées" "Tout est <b>lu</b> — les paquets reçus, les révisions arrêtées" \
@@ -3258,12 +3228,7 @@ prouver "les coordonnées d'une liste collée perdues" $PC \
 
 # ── Brique 53 : la visite « Travailler à plusieurs » (docs/cabinet.md, C43) ──
 WV1="la visite « Travailler à plusieurs » invite par l'adresse et se joue jusqu'au bout"
-prouver "la visite de l'équipe encore cachée" $PC \
-  "  const VISITES_PAS_ENCORE = [
-" "  const VISITES_PAS_ENCORE = [
-    'equipe',
-" \
-  "$WV1"
+# Retirée le 30/11/2026 (1.390.76) : la visite de l'équipe encore cachée — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver "la visite de l'équipe qui attend un collaborateur déclaré" modules/socle/visites/cabvisites.js \
   "      but: n0 => document.querySelectorAll('#eq-invitations [data-inv]').length > n0 && aucuneFenetre()," "      but: n0 => collaborateursActifs() > n0 && aucuneFenetre()," \
   "$WV1"
@@ -20830,12 +20795,9 @@ prouver 'justificatifs en grand 7 : la colonne de droite qui défile seule' web/
 # avec la preuve. La règle qui la cache, elle, est tenue par `tests/web/rendu.test.ts` (rien ne sort de l'écran).
 # ── Le Cabinet n'appelle plus les paquets quand on glisse (1.166.1, vu par Skander le 28/10/2026) ──
 T_VOILE='au bureau : la tête et son menu, « Mon cabinet » et ses chiffres'
-prouver 'voile des paquets 1 : un fichier glissé qui appelle les paquets absents de la plateforme' modules/socle/ecrans/cabinet/app-1.js \
-  "const paquets = 'pathForFile' in api;" "const paquets = typeof api.pathForFile === 'function';" "$T_VOILE"
-prouver 'voile des paquets 2 : une entrée de la barre glissée qui appelle les paquets' modules/socle/ecrans/cabinet/app-1.js \
-  "    const paquets = 'pathForFile' in api;
-    const fichier = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');" "    const paquets = true;
-    const fichier = () => true;" "$T_VOILE"
+prouver 'voile des paquets 1 : le voile « lâche ici les paquets » revenu dans la page' web/public/v10/cabinet/index.html \
+  '  <div id="toast"></div>' '  <div id="toast"></div><div id="drop-veil"></div>' "$T_VOILE"
+# Retirée le 30/11/2026 (1.390.76) : voile des paquets 2 : une entrée de la barre glissée qui appelle les paquets — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 # 1.166.2 — la visite « Faire une facture » sur la facture de la charte, la compression préparée (L7), le menu « ⋯ ».
 T_FACG="Skander, sur un compte neuf : l'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu'au brouillon"
 prouver 'facture guidée 1 : la barre d’ajout passée, la désignation visée dans une ligne qui n’existe pas' modules/socle/visites/visites.js \
@@ -26406,7 +26368,7 @@ prouver 'statistiques 1.323 v : au Cabinet, le mois tiré des livres se dit « e
   'integrity: null, livre: true,' 'integrity: null,' \
   "$STAW"
 prouver 'statistiques 1.323 w : au Cabinet, le mois des livres ne s'\''ouvre pas sur ses écritures' modules/socle/ecrans/cabinet/app-1.js \
-  ': p.livre ? `<td class="row-actions"><a class="btn btn-sm"' ': false ? `<td class="row-actions"><a class="btn btn-sm"' \
+  '${p.livre ? `<td class="row-actions"><a class="btn btn-sm"' '${false ? `<td class="row-actions"><a class="btn btn-sm"' \
   "$STAW"
 prouver 'statistiques 1.323 x : le serveur passe la revente aux ventes' serveur/compta/ventes.ts \
   'ventes: cession ? plan.plan.produitsCession : plan.plan.ventes,' 'ventes: plan.plan.ventes,' \
@@ -26845,9 +26807,7 @@ prouver 'aide 1.331.0 m : l'\''article de l'\''abonnement renvoie à la licence 
 prouver 'aide 1.331.0 n : l'\''équipe du Cabinet se rejoint par la copie externe' modules/socle/aide/cabguide.js \
   'Inviter un collaborateur…</b>, avec son adresse' 'Ajouter un poste par la copie externe</b>, avec son adresse' \
   "$AIDE1331C"
-prouver 'aide 1.331.0 o : « Le dossier pour le client… » se montre en ligne, où il ne sait que refuser' web/public/plateforme/pont-cabinet.js \
-  '#rec-banniere, #cl-fichier { display' '#rec-banniere { display' \
-  "$AIDE1331C"
+# Retirée le 30/11/2026 (1.390.76) : aide 1.331.0 o : « Le dossier pour le client… » se montre en ligne, où il ne sait que refuser — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 # 1.332.0 — l'Aide et le support du Cabinet (tests/support/support-cabinet-1332.test.ts, tests/web/support-cabinet-1332.test.ts,
 # tests/v10/aide-recherche.test.ts) : le Cabinet écrit à l'équipe SkanFact, la recherche de l'Aide est une pour les deux.
 SUP1332A='la demande emporte sa version et le nom de sa page ; la console dit qu'\''elle vient d'\''un cabinet'
@@ -26887,9 +26847,7 @@ prouver 'support 1.332.0 i : l'\''Aide du Cabinet exige de nouveau chaque mot ta
 prouver 'support 1.332.0 j : une demande emporte l'\''Aide ou les Réglages au lieu de la page où l'\''on travaillait' modules/socle/ecrans/cabinet/app-1.js \
   'if (!PAGES_DU_SUPPORT_CAB.includes(route)) routeDeTravail = route;' 'routeDeTravail = route;' \
   "$SUP1332W3"
-prouver 'support 1.332.0 k : une idée prépare de nouveau un mail signé « ? · ? »' modules/socle/ecrans/cabinet/app-2.js \
-  'if (supportCab()) return ecrireAuSupportCab('\''idee'\'');' 'if (false && supportCab()) return ecrireAuSupportCab('\''idee'\'');' \
-  "$SUP1332W3"
+# Retirée le 30/11/2026 (1.390.76) : support 1.332.0 k : une idée prépare de nouveau un mail signé « ? · ? » — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 prouver 'support 1.332.0 l : la page des demandes du Cabinet part de l'\''Accueil de l'\''entreprise' modules/socle/ecrans/cabinet/app-2.js \
   '      accueil: { href: '\''#/production'\'', nom: '\''Tableau de bord'\'' },' '' \
   "$SUP1332W2"
@@ -26911,9 +26869,7 @@ prouver 'support 1.332.0 q : la console propose l'\''Aide de l'\''entreprise à 
 prouver 'support 1.332.0 r : un article de l'\''Aide de l'\''entreprise part chez un cabinet' serveur/console/routes.ts \
   'if (!articleConnu(corps.article, cabinet)) return' 'if (false && !articleConnu(corps.article, cabinet)) return' \
   "$SUP1332A"
-prouver 'support 1.332.0 s : la console propose à un cabinet les articles du bureau qu'\''il ne voit pas' serveur/console/support.ts \
-  '    if (cabinet) bac.window = { cabinet: { articlesAbsents: articlesAbsentsDuCabinet() } };' '' \
-  "$SUP1332A"
+# Retirée le 30/11/2026 (1.390.76) : support 1.332.0 s : la console propose à un cabinet les articles du bureau qu'il ne voit pas — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 
 # 1.333.0 : les Réglages du Cabinet en ligne (Tes données, une touche par geste, les jours de dépôt, le nom du cabinet).
 REG1333A='le cabinet lit les MÊMES faits que l'\''entreprise, sans remise à lui ; un collaborateur aussi ; un inconnu, non'
@@ -27524,9 +27480,7 @@ prouver 'clôture 1.349.0 b : le bouton reste allumé, le refus ne se lit qu'\''
 prouver 'clôture 1.349.0 c : un exercice qui court se laisse clôturer' modules/socle/ecrans/cabinet/app-1.js \
   '(annee, controles) => (!exerciceTermine(annee)' '(annee, controles) => (false' \
   "$CL1349"
-prouver 'clôture 1.349.0 d : « Le dossier pour le client » offert en ligne, où il n'\''écrit rien' modules/socle/ecrans/cabinet/app-1.js \
-  '${'\''ecrireCloture'\'' in api ? '\''<button class="btn btn-sm" id="cl-fichier">' '${true ? '\''<button class="btn btn-sm" id="cl-fichier">' \
-  "$CL1349"
+# Retirée le 30/11/2026 (1.390.76) : clôture 1.349.0 d : « Le dossier pour le client » offert en ligne, où il n'écrit rien — le code qu'elle visait (ce qui cachait en ligne ce que le bureau gardait, ou ce qui n'appelait que lui) n'existe plus.
 DM1350A='sans les écritures de déclaration des mois précédents, le crédit se refait mois par mois, et la case le dit'
 DM1350C='sur un compte tenu, c'\''est le compte qui parle : une régularisation du crédit se lit'
 DE1350A='(1.350.0) le mois à déposer d'\''abord, la frise et la liste d'\''accord, le crédit refait mois par mois, le vert sur la validation, l'\''écran qui reste sur son mois'
@@ -29691,7 +29645,7 @@ prouver $'exemple 1.370.0 e : le corps de la demande nomme ou marque le dossier 
   $'chemin: \'/cabinets/:cabinet/exemple\', geste: \'compte.cabinet.gerer\', corps: z.object({}).passthrough(),' \
   $'seul un associé de CE cabinet le charge et le retire ; un dossier tenu ordinaire n\'est jamais un exemple'
 prouver $'exemple 1.370.0 f : le premier écran d\'un cabinet neuf n\'offre pas l\'exemple' modules/socle/ecrans/cabinet/app-1.js \
-  $'    const exemple = api.exempleEnLigne && estAssocie();' \
+  $'    const exemple = estAssocie();' \
   $'    const exemple = false;' \
   $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement, qui se retire d\'un geste'
 prouver $'exemple 1.370.0 g : l\'exercice d\'avant de l\'exemple n\'est pas clôturé' web/public/plateforme/exemple-cabinet.js \
@@ -29707,8 +29661,8 @@ prouver $'exemple 1.370.0 i : le relevé du mois dernier arrive déjà rapproch�
   $'          if (r.releve) await api.rapprocherAuto(' \
   $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement, qui se retire d\'un geste'
 prouver $'exemple 1.370.0 j : le bandeau de l\'exemple se pose sur le tableau de bord du cabinet' modules/socle/ecrans/cabinet/app-1.js \
-  $'      if (!ici || !ex || decodeURIComponent(ici[1]) !== ex.id) return \'\';' \
-  $'      if (!ex) return \'\';' \
+  $'    if (!ici || !ex || decodeURIComponent(ici[1]) !== ex.id) return \'\';' \
+  $'    if (!ex) return \'\';' \
   $'un clic charge un dossier d\'exemple complet (deux exercices, la paie, la banque, les déclarations), hors abonnement, qui se retire d\'un geste'
 prouver $'exemple 1.370.0 k : les bulletins de l\'exemple ne s\'écrivent pas' web/public/plateforme/exemple-cabinet.js \
   $'          bulletins.push(String(r.bulletin.id));' \
@@ -29889,8 +29843,8 @@ prouver $'entrée 1.373.0 e : un cabinet nommé d\'une seule lettre' serveur/cab
   $'    corps: z.object({ nom: z.string().trim().min(1).max(200) }),' \
   $'la porte, le refus sans perdre le curseur, l\'exemple chargé et visité, le premier vrai dossier, puis le code au huitième jour'
 prouver $'entrée 1.373.0 f : l\'exemple choisi à la porte ne se charge pas' modules/socle/ecrans/cabinet/app-1.js \
-  $'if (voulu === new URLSearchParams(location.search).get(\'c\') && api.exempleEnLigne && estAssocie()) {' \
-  $'if (false && voulu === new URLSearchParams(location.search).get(\'c\') && api.exempleEnLigne && estAssocie()) {' \
+  $'if (voulu === new URLSearchParams(location.search).get(\'c\') && estAssocie()) {' \
+  $'if (false && voulu === new URLSearchParams(location.search).get(\'c\') && estAssocie()) {' \
   $'la porte, le refus sans perdre le curseur, l\'exemple chargé et visité, le premier vrai dossier, puis le code au huitième jour'
 prouver $'entrée 1.373.0 g : l\'exemple compté dans les dossiers du cabinet' modules/socle/ecrans/cabinet/app-1.js \
   $'    const nb = dossiersActifs().filter(x => !x.demo).length, exSeul = !nb && dossiersActifs().some(x => x.demo);' \
@@ -31315,7 +31269,7 @@ prouver $'cabportefeuille5-le-brouillard-du-mois' modules/socle/ecrans/cabinet/a
   $'>${r.rv.brouillards ? pl(r.rv.brouillards, \'écriture\') : \'aucune\'}</b></span></div>' \
   $'Révision, Bilans et la fiche d\'un mois : tout est lu dans les livres'
 prouver $'cabportefeuille6-la-declaration-en-retard-en-tete' modules/socle/ecrans/cabinet/app-1.js \
-  $'    urgent.splice(urgent.filter(x => x.cle === \'cle-secours\' || x.cle === \'licence\').length, 0, ...lignesRetard);' \
+  $'    urgent.splice(urgent.filter(x => x.cle === \'licence\').length, 0, ...lignesRetard);' \
   $'    void lignesRetard;' \
   $'une page : À faire, la campagne du mois, la grille, la charge ; une personne vaut pour toute la page'
 prouver $'cabportefeuille6-la-piece-deposee-au-cabinet' modules/socle/ecrans/cabinet/app-1.js \

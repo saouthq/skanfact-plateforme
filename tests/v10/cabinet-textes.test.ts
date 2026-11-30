@@ -15,26 +15,16 @@ import { lireEcran } from '../../commun/assemblage.ts';
 // Les mots des paquets (les mêmes que le parcours à la souris, plus le fichier d'appairage).
 const INTERDIT = /paquet|skanpack|skanpair|appairage|clé de secours|mois reçus?\b|reçu le|n'a envoyé|a envoyé ses|t'envoie ses|t'envoient|envoie (?:encore )?ses|ne t'a rien envoyé|pas envoyé|rien envoyé|mois clôturés?|provisoire/i;
 
-// Ce que la version en ligne ne montre jamais, et pourquoi.
+// Ce que la version en ligne ne montre jamais, et pourquoi. (1.390.76) Ce qui était seulement CACHÉ — les panneaux,
+// boutons, visites et articles du bureau — est parti : il ne reste que l'onglet des paquets d'une fiche (caché, sa page
+// joignable par son adresse), le bandeau de l'exemple, et l'export de toutes les écritures, qui lit les livres reçus.
 const JAMAIS_MONTRE = {
-  // L'onglet des paquets d'un dossier est caché (plateforme/cabinet.css), et le bandeau de l'exemple
-  // n'apparaît qu'avec l'exemple, qui n'est pas en ligne.
-  pages: ['dossier-paquets'], onglets: ['dossier:paquets', 'paquets'], menus: ['dossier-paquets'], zones: ['#demo-banner'],
-  // Des boutons cachés (plateforme/cabinet.css), rangés dans un panneau absent (pont-cabinet.js,
-  // PANNEAUX_ABSENTS), retirés par une adaptation, ou sur une page pas encore en ligne (l'export).
-  boutons: ['#imp', '#rl-imp', '#demo-on', '#lv-relire', '#lv-relire2', // cachés
-    '#i-pick', '#s-rec', '#s-rec-in', '#sr-corr-save', '#sr-corr input[data-k="de"]', // panneaux absents
-    '#ech-pair', '#c-pair', '#inbox-go', '#inbox-skip', // retirés (adaptations)
-    '#rec-banniere', '#rec-go', // la clé de secours (pont-cabinet.js les cache)
-    '#e-go'], // l'export de toutes les écritures (pas encore en ligne)
+  pages: [], onglets: ['dossier:paquets', 'paquets'], menus: [], zones: ['#demo-banner'],
+  boutons: ['#e-go'], // l'export de toutes les écritures
   bulles: [
-    'cab.fingerprint', // l'empreinte du fichier d'appairage : le panneau devient celui du code du cabinet
-    'd.ca', 'p.integrity', 'p.intrus', 'p.actions', 'p.arret', 'lv.relire', // l'onglet des paquets, l'import
-    'e.periode', 'e.provisoire', 'e.manquants', // l'export de toutes les écritures : pas encore en ligne
-    'b.external', 'b.recovery', 'b.password', 'b.inbox', 'b.where', 'b.pwOuvrir', 'b.pwCabinet', 'b.pwFichier', 'b.reprise', // l'ordinateur
-    'lic.cab', 'lic.comptes', 'lic.cle', // la licence
-    'cl.produits', // les fichiers de clôture envoyés au client : le client lit les mêmes livres
-    'eq.production', 'dc.etat', // la production et la déclaration : pas encore en ligne, leur brique réécrit l'écran avec
+    'd.ca', 'p.integrity', 'p.intrus', 'p.actions', // l'onglet des paquets
+    'e.periode', 'e.provisoire', 'e.manquants', // l'export de toutes les écritures
+    'eq.production', 'dc.etat', // la production et la déclaration : leur brique réécrit l'écran avec
   ],
 };
 
@@ -50,11 +40,10 @@ function charger() {
   bac.window = bac;
   bac.self = bac;
   vm.createContext(bac);
-  for (const f of ['plateforme/pont-cabinet.js', 'v10/visite.js', 'v10/cabinet/cabguide.js', 'v10/cabinet/cabvisites.js']) {
+  for (const f of ['v10/visite.js', 'v10/cabinet/cabguide.js', 'v10/cabinet/cabvisites.js']) {
     vm.runInContext(lireEcran(f), bac, { filename: f });
   }
   return bac as unknown as {
-    cabinet: { visitesAbsentes: string[]; articlesAbsents: string[] };
     CabGuide: { INFO: Record<string, unknown>; ARTICLES: { id: string }[] };
     CabVisites: {
       parcours: (ctx: unknown) => { id: string }[]; THEMES: unknown; PAGES: Record<string, unknown>; ZONES: { sel: string }[];
@@ -82,7 +71,7 @@ function phrases(o: unknown, chemin: string, out: string[], vus = new Set<unknow
 const sauf = <T>(o: Record<string, T>, cles: string[]) => Object.fromEntries(Object.entries(o).filter(([k]) => !cles.includes(k)));
 
 describe('le Cabinet sans paquets, dans tous ses textes', () => {
-  const { cabinet, CabGuide: G, CabVisites: CV, Visite } = charger();
+  const { CabGuide: G, CabVisites: CV, Visite } = charger();
   const visites = CV.parcours({
     state: () => ({ cabinet: { name: 'Cabinet Ennour' }, dossiers: [], settings: {} }), dossier: () => null, exercices: () => [],
     estExemple: () => false, cleSecours: () => null, copieExterne: () => false, ecritures: () => 0, brouillards: () => 0,
@@ -91,7 +80,7 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
 
   it('chaque visite proposée en ligne, chaque écran, bouton et champ qu\'une visite explique, se lit sans un mot de paquet', () => {
     const trouve: string[] = [];
-    const proposees = visites.filter((v) => !cabinet.visitesAbsentes.includes(v.id));
+    const proposees = visites;
     for (const v of proposees) phrases(v, `visite ${v.id}`, trouve);
     phrases(CV.THEMES, 'famille', trouve);
     phrases(sauf(CV.PAGES, JAMAIS_MONTRE.pages), 'écran', trouve);
@@ -101,9 +90,9 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
     phrases(CV.BOUTONS.filter((b) => !JAMAIS_MONTRE.boutons.includes(b.id ? `#${b.id}` : String(b.sel))), 'bouton', trouve);
     phrases(CV.CHAMPS, 'champ', trouve);
     expect(trouve).toEqual([]);
-    // Le test lit vraiment quelque chose : des dizaines de visites, et celles qui sont absentes le sont.
+    // Le test lit vraiment quelque chose : des dizaines de visites, et celles du bureau sont parties.
     expect(proposees.length).toBeGreaterThan(40);
-    expect(proposees.map((v) => v.id)).not.toContain('recevoir-paquet');
+    expect(proposees.map((v) => v.id).filter((id) => ['recevoir-paquet', 'cle-secours', 'sauvegardes', 'mises-a-jour'].includes(id))).toEqual([]);
   });
 
   it('chaque bulle « i » et chaque article de l\'Aide se lit sans un mot de paquet', () => {
@@ -111,7 +100,7 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
     phrases(sauf(G.INFO, JAMAIS_MONTRE.bulles), 'bulle', trouve);
     phrases(G.ARTICLES, 'article', trouve);
     expect(trouve).toEqual([]);
-    // Les articles sans objet en ligne ne sont plus proposés ; les autres le sont tous.
+    // Les articles du bureau sont partis ; tous les autres sont proposés.
     expect(G.ARTICLES.map((a) => a.id)).not.toContain('filets');
     expect(G.ARTICLES.length).toBeGreaterThan(10);
     expect(Object.keys(G.INFO).length).toBeGreaterThan(100);
@@ -126,7 +115,5 @@ describe('le Cabinet sans paquets, dans tous ses textes', () => {
     expect(JAMAIS_MONTRE.zones.filter((x) => !CV.ZONES.some((z) => z.sel === x))).toEqual([]);
     expect(JAMAIS_MONTRE.boutons.filter((x) => !boutons.includes(x))).toEqual([]);
     expect(JAMAIS_MONTRE.bulles.filter((x) => !bulles.includes(x))).toEqual([]);
-    // Et chaque visite ou article déclaré absent par le point de contact existe dans le Cabinet v10.
-    expect(cabinet.visitesAbsentes.filter((x) => !visites.some((v) => v.id === x))).toEqual([]);
   });
 });

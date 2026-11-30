@@ -188,13 +188,6 @@ export function compter(lignes: LigneDemande[], maintenant: Date): { ouvertes: n
 export type Article = { id: string; titre: string; sous: string };
 type Aide = { articles: Article[]; parPage: Record<string, string> };
 const aides: { entreprise?: Aide; cabinet?: Aide } = {};
-// La liste des articles que le Cabinet en ligne n'affiche pas, lue dans le pont qui la sert (`ARTICLES_ABSENTS`) : une seule
-// liste. Introuvable, la lecture échoue, et l'Aide du Cabinet se lit vide à la console (un test le voit).
-function articlesAbsentsDuCabinet(): string[] {
-  const m = /const ARTICLES_ABSENTS = \[([^\]]*)\]/.exec(lireEcran('plateforme/pont-cabinet.js'));
-  if (!m) throw new Error('ARTICLES_ABSENTS introuvable dans le pont du Cabinet');
-  return [...(m[1] ?? '').matchAll(/'([a-z][a-z0-9_-]*)'/g)].map((x) => x[1] ?? '');
-}
 function lireAide(cabinet = false): Aide {
   const cle = cabinet ? 'cabinet' : 'entreprise';
   const deja = aides[cle];
@@ -203,10 +196,6 @@ function lireAide(cabinet = false): Aide {
   try {
     const bac: Record<string, unknown> = {};
     bac.self = bac;
-    // (1.332.0) Le Cabinet en ligne n'a pas les articles du bureau (les sauvegardes, changer d'ordinateur, la licence, les mises
-    // à jour) : cabguide.js retire ceux que le pont lui nomme. La console lit la même liste, celle du pont : sinon elle
-    // proposerait à un cabinet un article qu'il ne peut pas ouvrir, et la réponse le lui citerait.
-    if (cabinet) bac.window = { cabinet: { articlesAbsents: articlesAbsentsDuCabinet() } };
     vm.createContext(bac);
     const fichier = cabinet ? 'v10/cabinet/cabguide.js' : 'v10/guide.js';
     vm.runInContext(lireEcran(fichier), bac, { filename: fichier, timeout: 2000 });

@@ -9129,3 +9129,26 @@ visites exige désormais qu'aucune ne vise un panneau des Paramètres que l'appl
   liste des premiers pas du moteur (`firstSteps`) : en ligne, les premiers pas viennent de `premiers-pas.js` et les
   données vivent sur le serveur. « Tes réussites » ne dit plus que ce qui est vrai en ligne.
 - **66 bulles d'aide (« i »)** que plus aucun écran ne posait (licences, mot de passe, sauvegardes, trésorerie de la v10…).
+
+## 1.390.76 — Nettoyage 5 : le Cabinet de l'application de bureau (30/11/2026)
+
+Même demande, côté Cabinet. En ligne, le cabinet n'a ni fichier chiffré à ouvrir, ni boîte de réception de paquets,
+ni sauvegarde locale, ni clé de secours, ni mise à jour à installer : son portefeuille et ses livres vivent sur le
+serveur. Tout ce qui servait l'application de bureau, et que le pont cachait par des listes, est retiré.
+
+- **L'écran de verrouillage, l'assistant de première utilisation et le voile « lâche ici les paquets »** : le Cabinet
+  s'ouvre sur la session ; un cabinet en ligne a toujours un nom (le serveur l'exige), l'assistant ne pouvait donc
+  jamais se lancer. Un fichier glissé par erreur sur la page reste sans effet, comme avant.
+- **L'import des paquets** (la fenêtre, son avancement, son compte rendu, la boîte de réception et sa bannière), la
+  reprise d'un cabinet depuis une copie externe, la fusion de deux livres, les sauvegardes, la clé de secours et sa
+  bannière, le changement de mot de passe du fichier, les mises à jour (`majui.js` est supprimé), le fichier
+  d'appairage à remettre aux clients et le « dossier pour le client » d'une clôture.
+- **Les listes qui cachaient en ligne** (`ETAPES_ABSENTES`, `PANNEAUX_ABSENTS`, `VISITES_PAS_ENCORE`,
+  `ARTICLES_ABSENTS` du pont, et leur reflet dans la console du support) : il n'y a plus rien à cacher. Avec elles
+  partent quinze visites guidées (dont celle de la page « Paquets » d'un client, que la plateforme cache), quatre articles et 44 bulles de l'Aide, 53 explications de boutons disparus, les
+  fonctions de `cabcore.js` que seul le bureau appelait, et environ 85 règles de style des deux feuilles du Cabinet.
+- **Le geste « Extourner à l'ouverture de N+1 »** ne pouvait jamais s'afficher (sa condition était fausse en ligne) :
+  il part, avec `prevoirExtourne` du moteur.
+
+Les preuves qui visaient ces listes sont retirées (le code qu'elles abîmaient n'existe plus) ; celles dont la ligne a
+seulement changé de forme sont réancrées, et rejouées.

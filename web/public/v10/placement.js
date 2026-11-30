@@ -12,7 +12,7 @@
 // au-dessus du milieu géométrique. Ensuite elle ne bouge plus : elle grandit vers le bas, et ne
 // remonte que si elle allait sortir de l'écran, jamais pour se recentrer. Une fenêtre haute tombe
 // naturellement sur la hauteur minimale (`--haut-fenetre`) ; une question tombe au milieu du regard.
-// Une seule règle, pour toutes les fenêtres et l'écran de verrouillage des deux applications.
+// Une seule règle, pour toutes les fenêtres des deux applications.
 //
 // La palette (Ctrl K) et l'assistant n'y passent PAS : la palette grandit avec ses résultats et doit
 // garder son champ de recherche immobile (c'est la convention de toute palette de commandes), et
@@ -20,8 +20,8 @@
 (function (global) {
   'use strict';
 
-  // Ce qui est placé, et par qui : la fenêtre dans son fond, la carte dans l'écran de verrouillage.
-  const CIBLES = '.modal-bg > .modal, #lock-screen > .lock-card';
+  // Ce qui est placé : la fenêtre dans son fond.
+  const CIBLES = '.modal-bg > .modal';
   const PART_AU_DESSUS = 0.4;
 
   // PUR, et c'est lui que les tests jouent : le haut d'une fenêtre de hauteur `h` dans un écran de

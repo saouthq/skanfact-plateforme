@@ -52,7 +52,7 @@
   // La couleur de la visite d'une page : celle de son domaine.
   const COULEUR_PAGE = {
     dossiers: 'vendre', relances: 'encaisser', echeances: 'declarer', ecritures: 'declarer', production: 'piloter',
-    reglages: 'piloter', aide: 'commencer', guide: 'commencer', dossier: 'vendre', 'dossier-paquets': 'encaisser', 'dossier-classeur': 'vendre', pieces: 'acheter', compta: 'declarer',
+    reglages: 'piloter', aide: 'commencer', guide: 'commencer', dossier: 'vendre', 'dossier-classeur': 'vendre', pieces: 'acheter', compta: 'declarer',
     'compta-saisie': 'acheter', 'compta-banque': 'encaisser', 'compta-paie': 'equipe', 'compta-immobilisations': 'acheter',
     'compta-inventaire': 'acheter', 'compta-journal': 'declarer', 'compta-grand-livre': 'declarer', 'compta-balance': 'declarer',
     'compta-lettrage': 'encaisser', 'compta-recherche': 'piloter', 'compta-declaration': 'declarer', 'compta-revision': 'declarer',
@@ -76,7 +76,7 @@
     if (r !== 'dossier') return r;
     const o = decodeURIComponent(p[2] || 'suivi');
     if (o === 'comptabilite') return p[3] ? 'compta-' + decodeURIComponent(p[3]) : 'compta';
-    return o === 'paquets' ? 'dossier-paquets' : o === 'classeur' ? 'dossier-classeur' : 'dossier';
+    return o === 'classeur' ? 'dossier-classeur' : 'dossier';
   }
 
   // ========================================================================== CE QUE CHAQUE ÉCRAN EST
@@ -107,8 +107,6 @@
     // (1.172.0) « Tout le dossier » : le classeur du client (maquette « Classeur »).
     'dossier-classeur': { titre: 'Tout le dossier', resume: 'Le permanent, les mois, une pièce et son écriture.', dossier: 'client',
       texte: '<p>Le classeur, comme sur l\'étagère : <b>le dossier permanent</b> en haut, puis chaque mois de l\'exercice. Un mois se déplie en rubriques : ventes, achats, banque, paie, retenues, déclaration. Son point dit s\'il est complet.</p><p>Chaque pièce montre ce qu\'elle est devenue dans les livres ; ce qui manque se voit, avec son geste. Rien ne s\'efface : une pièce se classe, se remplace ou se marque.</p>' },
-    'dossier-paquets': { titre: 'Les paquets d\'un client', resume: 'Chaque paquet reçu, vérifié pièce par pièce.', dossier: 'skanfact',
-      texte: '<p>Chaque mois reçu : définitif ou provisoire, son chiffre d\'affaires, et le verdict de la vérification — <b>chaque pièce comparée à son empreinte</b>. Un paquet s\'ouvre pour lire ses journaux et ses justificatifs.</p>' },
     compta: { titre: 'La comptabilité d\'un dossier', resume: 'Le livre du client, rangé en trois groupes.', dossier: 'livre',
       // 26/09 — un client hors SkanFact qu'on vient d'ajouter n'a PAS de livre : la visite décrivait
       // quatorze écrans absents au-dessus du seul bouton qui existe. Elle commence alors par lui.
@@ -319,31 +317,14 @@
   // (10.14.0). Chacun dit son propre geste.
   b('#nd', 'Ajoute tes clients : un par un, ou toute la liste collée depuis ton tableur. Leurs échéances apparaissent ici dès que leurs livres ont une écriture.');
   b('#rl-nd', 'Ajoute tes clients : un par un, ou toute la liste collée depuis ton tableur. Ceux à qui il manque un mois arrivent ensuite ici, la relance déjà écrite.');
-  b('#rl-imp', 'Importe un paquet reçu par mail (.skanpack) : le client entre dans ton portefeuille avec ses mois.');
   b('#ech-livre', 'Ouvre la comptabilité d\'un client que tu tiens toi-même : dès que son livre existe, ses déclarations entrent dans le calendrier.');
-  b('#ech-pair', 'Enregistre le fichier à remettre à tes clients et prépare le message qui l\'envoie : quand ils l\'importent dans SkanFact, leurs paquets arrivent chez toi, et leurs échéances ici.');
   b('#lv-ecrire', 'Écrit au client qu\'aucune pièce n\'est encore enregistrée : le message est prêt, tu le relis avant qu\'il parte.');
   b('#rv-relire', 'Relit le fichier avec les colonnes que tu viens d\'associer : les lignes lues s\'affichent avant que rien n\'entre.');
-  b('#s-rec-in', 'Restaure une clé de secours enregistrée ailleurs : les paquets qu\'elle ouvre redeviennent lisibles sur ce poste.');
-  b('#imp', 'Importe un paquet reçu par mail (.skanpack). Tu peux aussi le glisser sur la fenêtre, ou le double-cliquer.');
-  b('#demo-on', 'Charge six dossiers fictifs, pour voir chaque situation remplie. Ils disparaissent au premier vrai paquet.');
   b('#demo-off', 'Quitte l\'exemple : ses dossiers partent, tes vrais dossiers ne bougent pas.');
   b('#dz-retour', 'Ramène au portefeuille : le dossier qu\'on regardait n\'existe plus.');
-  b('#demo-visite', 'Lance la découverte guidée sur les dossiers de l\'exemple.');
   b('#q', 'Tape un nom, un matricule, un téléphone : la liste se réduit pendant la frappe.', { nom: 'Chercher' });
-  b('#arch', 'Montre aussi les clients archivés (partis) : ils ne sont plus relancés.', { nom: 'Archivés' });
-  b('#onlysf', 'Ne garde que les clients qui sont sur SkanFact, dont tu lis les livres en direct.', { nom: 'Sur SkanFact seulement' });
-  b('#par-urgence', 'Remet la liste dans l\'ordre de l\'urgence : les retards d\'abord.');
-  b('#csv', 'Enregistre la liste affichée dans un fichier que ton tableur ouvre.', { nom: 'Exporter en CSV' });
-  b('#col-tout', 'Affiche les colonnes vides que la liste masquait pour laisser la place aux autres.');
-  b('#col-vides', 'Masque les colonnes qui n\'ont aucune valeur : les autres gagnent la place.');
-  b('#todo-toggle', 'Replie ou déplie « À faire ». Le choix est retenu.', { nom: 'À faire' });
-  b('#todo-plus', 'Montre les autres lignes de « À faire », ou les replie.');
   b('[data-todo]', 'T\'emmène là où ce qui attend se règle — le bouton dit où.', { nom: 'Le geste d\'une ligne', cle: 'todo' });
   b('[data-pf]', 'Ouvre la liste que cette carte résume.', { nom: 'Une carte du portefeuille', cle: 'carte' });
-  b('#inbox-go', 'Importe les paquets arrivés dans ta boîte de réception.');
-  b('#inbox-skip', 'Laisse ces paquets pour plus tard : ils restent dans la boîte.');
-  b('#rec-banniere', 'Enregistre ta clé de secours : sans elle, perdre cet ordinateur rend les paquets reçus illisibles pour toujours.');
   b('[data-pas]', 'T\'emmène là où cette étape se fait.', { nom: 'Le geste d\'une étape', cle: 'pas' });
   b('[data-pas-guide]', 'Je te montre où cliquer pour cette étape, clic par clic.', { nom: 'Me guider', cle: 'pas-guide' });
 
@@ -402,8 +383,6 @@
   b('#d-tabs button', null, { onglet: true });
   b('#note-rel', 'Note une relance faite ailleurs (un appel, un message) : l\'historique la garde.');
   b('[data-m]', 'Ce mois-là : validé ou à valider. Un clic ouvre ses écritures — sa saisie s\'il reste à valider ; un mois manquant porte le geste qui le réclame.', { nom: 'Un mois', cle: 'mois' });
-  b('#lv-relire', 'Crée le livre de ce client à partir des paquets reçus : ses écritures arrivent déjà écrites.');
-  b('#lv-relire2', 'Relit les paquets reçus pour mettre le livre à jour.');
   b('#lv-saisir', 'Ouvre la saisie de ce dossier.');
   b('#lv-relancer', 'Prépare la relance de ce client pour les mois qui manquent.');
   b('#lv-reprendre', 'Commence le livre de l\'exercice : vide pour un client qui démarre, ou avec les soldes de départ d\'un client qui arrive au cabinet.');
@@ -427,9 +406,7 @@
 
   // ---------- la banque ----------
   b('#bq-import', 'Importe le relevé de la banque (CSV). Tu vérifies les colonnes et les soldes avant qu\'il entre.');
-  b('#bq-auto', 'Rapproche automatiquement ce qui est certain. Une ambiguïté t\'est proposée, jamais tranchée.');
   b('#bq-releve', 'Choisis le relevé à regarder.', { nom: 'Relevé' });
-  b('#bq-filtre', 'Filtre les lignes du relevé : à rapprocher, rapprochées, toutes.', { nom: 'Filtre' });
 
   // ---------- la déclaration ----------
   b('#dc-preparer', 'Fige les cases du mois dans le livre. Tant que rien n\'est déposé, tu peux recalculer.');
@@ -454,7 +431,6 @@
   b('#rv-question', 'Pose une question au client sur une pièce.');
   b('#cl-cloturer', 'Clôture l\'exercice, après les contrôles : c\'est définitif et tracé.');
   b('#cl-rouvrir', 'Rouvre un exercice clôturé. Un motif est demandé : c\'est la trace qui explique pourquoi un chiffre a changé.');
-  b('#cl-fichier', 'Enregistre le fichier de clôture à remettre au client.');
   b('#cl-suivant', 'L\'année d\'après : l\'ouvrir, refaire ou compléter son ouverture, ajuster ses à-nouveaux quand cet exercice a changé après leur validation — ou les voir quand tout est reporté. Le bouton dit lequel.');
   b('#li-modele', 'Ajuste le modèle de rubriques de la liasse : ce qui va dans chaque case.');
   b('#li-csv', 'Enregistre la liasse dans un fichier.');
@@ -502,9 +478,6 @@
   b('#rl-tout', 'Relance tous les clients cochés, d\'un geste.');
   b('#e-go', 'Fabrique le fichier des écritures de la période, pour tous les paquets reçus.');
   b('#e-from, #e-to', 'Le début et la fin de la période exportée.', { nom: 'Période', cle: 'periode' });
-  b('#pr-collab', 'Ne montre que les dossiers confiés à ce collaborateur.', { nom: 'Collaborateur' });
-  b('#pr-vers-dossiers', 'Revient à la liste des dossiers.');
-  b('#pr-mois', 'Combien de mois le tableau montre : six, douze ou vingt-quatre.', { nom: 'Nombre de mois' });
   b('input[data-sel]', 'Coche ce client pour le relancer avec les autres, d\'un seul geste : le bouton de groupe, au-dessus de la liste, écrit à tous les cochés.', { nom: 'Cocher', cle: 'cocher-relance' });
   b('[data-relq]', 'Ouvre les Relances sur ces clients-là seulement : ceux à qui il manque des pièces pour cette échéance.', { nom: 'Les relancer', cle: 'relq' });
   b('[data-saisir-tenu]', 'Ce client est tenu au cabinet : il n\'envoie rien. Ouvre directement la saisie de son mois, au lieu de le relancer.', { nom: 'Ouvrir sa saisie', cle: 'saisir-tenu' });
@@ -532,21 +505,8 @@
   b('#set-tabs button', null, { onglet: true });
   b('#set-q', 'Tape le nom d\'un réglage : la recherche dit dans quel onglet il est rangé.', { nom: 'Chercher un réglage' });
   b('#c-save', 'Enregistre les informations de ton cabinet.');
-  b('#c-pair', 'Enregistre le fichier d\'appairage, puis prépare le message qui l\'envoie à tes clients : il ne contient rien de secret.');
-  b('#ap-ecrire', 'Ouvre ta messagerie avec le message tout prêt : tes clients en copie cachée, ce qu\'ils doivent faire, et l\'empreinte à vérifier.');
-  b('#ap-montrer', 'Montre le fichier dans son dossier, pour le glisser dans le message.');
   b('#c-copier-emp, #w-copier-emp, #lic-copier-emp', 'Copie l\'empreinte de ton cabinet, pour la dicter ou l\'envoyer.', { nom: 'Copier', cle: 'copier-emp' });
   b('#eq-add', 'Invite un collaborateur par son adresse, avec son rôle : qui saisit, qui valide.');
-  b('#lic-ask', 'Prépare le mail de demande de licence, avec l\'empreinte de ton cabinet.');
-  b('#lic-save', 'Enregistre la clé de licence collée.');
-  b('#lic-clear', 'Retire la clé de licence de ce poste.');
-  b('#b-now', 'Prend une sauvegarde tout de suite, en plus de celle du matin.');
-  b('#b-ext', 'Choisit le dossier où tout est recopié hors de cet ordinateur : clé USB, disque, iCloud ou OneDrive.');
-  b('#b-ext-off', 'Arrête la copie externe. Ce qui est déjà copié reste là-bas.');
-  b('#b-mirror', 'Recopie tout de suite vers la copie externe.');
-  b('#b-open', 'Montre le dossier des sauvegardes dans l\'explorateur de fichiers.');
-  b('#s-rec', 'Enregistre la clé de secours : un fichier protégé par son propre mot de passe, à ranger ailleurs que sur cet ordinateur.');
-  b('#s-pw', 'Change le mot de passe du cabinet : les sauvegardes et les livres sont rechiffrés.');
   b('#s-lock', 'Verrouille le Cabinet tout de suite : le mot de passe sera redemandé.');
   // (1.332.0) En ligne, la demande part à l'équipe SkanFact, et la réponse revient dans le Cabinet.
   b('#s-support', 'Écris à l\'équipe SkanFact : une question, ou quelque chose qui ne marche pas. Elle te répond ici, en général dans la journée.');
@@ -555,8 +515,6 @@
   b('#s-idee', 'Propose une amélioration : ce que tu aimerais faire, et comment tu fais aujourd\'hui.');
   b('#r-demo-on', 'Charge les six dossiers de l\'exemple.');
   b('#r-demo-off', 'Efface les dossiers de l\'exemple.');
-  b('#i-pick', 'Choisit le dossier où tu ranges les paquets reçus : le Cabinet y regarde à chaque retour.');
-  b('#i-off', 'Arrête de surveiller la boîte de réception.');
   b('[data-restore]', 'Restaure cette sauvegarde, après t\'avoir dit ce que tu perdrais. L\'état actuel est mis de côté d\'abord.', { nom: 'Restaurer', cle: 'restaurer' });
 
   // 10.14.1 — ce que la visite passait sous silence. Un bloc dont aucun contrôle n'est expliqué
@@ -565,12 +523,9 @@
   b('[data-somm]', 'Descend au panneau nommé, dans cet onglet.', { nom: 'Le sommaire', cle: 'somm' });
   b('[data-cl-sec]', 'Descend à la partie nommée de cet écran.', { nom: 'Le sommaire', cle: 'cl-sec' });
   b('[data-ctrl]', 'Ouvre l\'écran où ce contrôle se règle : la saisie, la déclaration, les biens ou la balance.', { nom: 'Régler ce point', cle: 'cl-ctrl' });
-  b('#rec-go', 'Enregistre ta clé de secours : sans elle, si cet ordinateur disparaît, plus aucun paquet déjà reçu ne pourra être rouvert.');
   b('[data-touche-reset]', 'Remet la touche que le Cabinet propose au départ pour ce geste.', { nom: 'Remettre d\'origine', cle: 'touche-reset' });
   b('#sr-save', 'Enregistre la grille : les touches, le journal proposé à l\'ouverture et la façon de taper la date. La saisie les suit aussitôt.');
   b('#sr-guide-new', 'Écrit un guide d\'écriture : les comptes et le libellé d\'une pièce qui revient (le loyer, les honoraires), préremplis ensuite dans la saisie.');
-  b('#sr-corr-add', 'Ajoute une ligne : un compte tel que ton client l\'écrit, et le compte de ton plan où il doit aller.');
-  b('#sr-corr-save', 'Enregistre la correspondance : elle traduit les comptes à l\'import des paquets et à l\'export — jamais une écriture déjà validée.');
   b('#sr-cycles-add', 'Ajoute un cycle de révision : son nom et les comptes qu\'il révise. Dès que tu en écris un, ta liste remplace les sept proposés.');
   b('#sr-cycles-reset', 'Revient aux sept cycles proposés. Rien ne change dans tes dossiers avant « Enregistrer ma méthode ».');
   b('#sr-quest-add', 'Ajoute une question à ton questionnaire de fin d\'exercice : elle se pose ensuite sur chaque exercice, d\'un clic.');
@@ -594,16 +549,6 @@
   b('#sr-cycles [data-cyx]', 'Retire ce cycle de ta méthode. Rien ne change avant « Enregistrer ma méthode ».', { nom: 'Retirer', cle: 'cy-retirer' });
   b('#sr-quest input[data-q]', 'Une question que tu poses à chaque client en fin d\'exercice : dans la Révision d\'un dossier, elle se pose d\'un clic.', { nom: 'Question', cle: 'quest' });
   b('#sr-quest [data-qx]', 'Retire cette question. Rien ne change avant « Enregistrer ma méthode ».', { nom: 'Retirer', cle: 'quest-retirer' });
-  b('#sr-corr input[data-k="de"]', 'Le compte tel que ton client l\'écrit dans ses paquets.', { nom: 'Compte du client', cle: 'corr-de' });
-  b('#sr-corr input[data-k="vers"]', 'Le compte de ton plan où il doit aller.', { nom: 'Compte du cabinet', cle: 'corr-vers' });
-  b('#sr-corr input[data-k="prefixe"]', 'Coché, la ligne vaut pour toute la famille : 411 traduit aussi 411001, 411002… La correspondance la plus précise gagne.', { nom: 'Toute la famille', cle: 'corr-prefixe' });
-  b('#sr-corr [data-cs]', 'Retire cette correspondance. Rien ne change avant « Enregistrer la correspondance ».', { nom: 'Retirer', cle: 'corr-retirer' });
-  b('#u-check', 'Cherche tout de suite une nouvelle version. Le Cabinet cherche aussi tout seul, régulièrement.');
-  b('#u-beta', 'Reçois les versions d\'essai avant tout le monde ; une sauvegarde est prise avant. Décocher te ramène à la version stable.', { nom: 'Versions d\'essai' });
-  b('#u-install', 'Redémarre le Cabinet sur la nouvelle version, déjà téléchargée et vérifiée.');
-  b('#u-retry', 'Relance le téléchargement qui s\'est interrompu.');
-  b('#u-releases', 'Ouvre la page des versions publiées.');
-  b('#u-log', 'Ouvre le journal de l\'application : c\'est lui qui dit ce qui a bloqué.');
 
   // ---------- l'aide et le guide ----------
   b('#aide-q, #guide-q', 'Tape un mot ou une question : la recherche lit le contenu.', { nom: 'Chercher' });
@@ -644,7 +589,6 @@
   const MENUS = {
     dossiers: 'Ouvrir la fiche, écrire la relance, noter une relance, modifier ou archiver le client.',
     relances: 'Ouvrir la fiche, noter une relance faite ailleurs, voir l\'historique.',
-    'dossier-paquets': 'Ouvrir le paquet, lire ses journaux et ses justificatifs, le montrer dans le dossier, le retirer.',
     pieces: 'Rien à saisir, déjà saisie, en double, illisible (la redemander), joindre à un achat déjà saisi.',
     'dossier-classeur': 'Ouvrir la pièce en grand, la télécharger, la joindre à un achat, la remplacer, la marquer en double, la demander au client, voir son historique.',
     'compta-saisie': 'Modifier, valider, joindre un justificatif, supprimer un brouillard.',
@@ -676,17 +620,13 @@
   //                          livre), 'client' (n'importe lequel) — celui qu'on regarde d'abord, sinon celui
   //                          de l'exemple ; ou null
   //   ctx.estExemple()       l'exemple est-il chargé ?
-  //   ctx.cleSecours()       true / false / null (on ne sait pas encore)
-  //   ctx.copieExterne()     une copie hors de l'ordinateur est-elle posée ?
   function parcours(ctx) {
     const S = () => ctx.state() || {};
     const aucuneFenetre = () => !document.querySelector('#modal-root .modal');
     const reels = () => (S().dossiers || []).filter(d => !d.demo);
-    const paquets = () => reels().reduce((n, d) => n + (d.packs || []).length, 0);
     // Ce que chaque geste laisse dans l'ÉTAT (10.14.1) : une fin qui affirme un fait le prouve par
     // l'un d'eux — « Annuler » ferme la fenêtre aussi. Un test (Visite.finsHonnetes) le tient.
     const derniereRelance = () => (S().dossiers || []).reduce((m, d) => Math.max(m, ...((d.relances || []).map(r => Number(r.at) || 0)), 0), 0);
-    const collaborateursActifs = () => (S().collaborateurs || []).filter(c => c && c.actif !== false).length;
     const nomEnregistre = () => {
       const n = String((S().cabinet || {}).name || '').trim();
       const el = document.querySelector('#c-name');
@@ -706,8 +646,8 @@
     const laFiche = Object.assign(() => { const id = ctx.dossier('client'); return id ? '#/dossier/' + encodeURIComponent(id) : null; }, { sorte: 'client' });
     // Le dossier ouvert à l'écran, ou null.
     const dossierOuvert = () => { const m = /^#\/dossier\/([^/]+)/.exec((typeof location !== 'undefined' && location.hash) || ''); return m ? decodeURIComponent(m[1]) : null; };
-    // Les écrans qui vivent DANS un dossier : la fiche, ses paquets, et chaque écran de comptabilité.
-    const ecranDeDossier = cle => cle === 'dossier' || cle === 'dossier-paquets' || cle === 'dossier-classeur' || /^compta/.test(cle);
+    // Les écrans qui vivent DANS un dossier : la fiche, son classeur, et chaque écran de comptabilité.
+    const ecranDeDossier = cle => cle === 'dossier' || cle === 'dossier-classeur' || /^compta/.test(cle);
     const DOSSIER_MANQUE = {
       skanfact: { texte: 'Il faut un client sur SkanFact qui t\'a confié son dossier : donne-lui le code de ton cabinet (Réglages → Mon cabinet), puis accepte son dossier sur la page Dossiers.' },
       hors: { texte: 'Il faut un client que tu tiens au cabinet : ajoute-le depuis « Tous les dossiers », ses livres s\'ouvrent aussitôt.', visite: 'ajouter-client' },
@@ -751,145 +691,6 @@
       L.push(v); return v;
     };
 
-    // ======================================================================= LA DÉCOUVERTE
-    // Le grand tour, sur l'exemple : six dossiers qui montrent chaque situation remplie. Le compte des
-    // chapitres n'est écrit dans aucune bulle : il se lit dans l'en-tête, calculé.
-    const beji = sous => dans('skanfact', sous);
-    // Le garage de l'exemple tient DEUX exercices (10.14.0) : le précédent, clos — rouvert une fois
-    // avec son motif, puis reclos —, et le courant, ouvert par ses à-nouveaux. L'exercice vit dans
-    // l'adresse (`…/comptabilite/<écran>/<année>`) : chaque étape dit lequel elle montre, au lieu de
-    // dépendre de celui que la page avait en mémoire. Aucune année n'est écrite ici : elles se lisent
-    // dans le résumé des index (`ctx.exercices`), sans ouvrir un livre.
-    const anneeDuGarage = clos => {
-      const l = (typeof ctx.exercices === 'function' ? ctx.exercices('hors') : []).filter(e => !!e.clos === !!clos).map(e => String(e.annee)).sort();
-      return l.length ? l[l.length - 1] : '';
-    };
-    const garageEn = (clos, suite) => () => {
-      const id = ctx.dossier('hors');
-      if (!id) return null;
-      const a = anneeDuGarage(clos);
-      return '#/dossier/' + encodeURIComponent(id) + '/' + suite + (a ? '/' + a : '');
-    };
-    const garage = sous => garageEn(false, sous);
-    const garageDeuxExercices = () => !!anneeDuGarage(true) && !!anneeDuGarage(false);
-    // Déplie une section repliée quand la page l'a posée (le livre se lit de façon asynchrone) ;
-    // l'étape attend la promesse, bornée par le moteur.
-    const ouvrirPli = sel => () => new Promise(res => {
-      const limite = Date.now() + 2200;
-      const essayer = () => {
-        const d = typeof document !== 'undefined' ? document.querySelector(sel) : null;
-        if (d) { if (d.tagName === 'DETAILS' && !d.open) d.open = true; res(true); return; }
-        if (Date.now() >= limite) { res(false); return; }
-        setTimeout(essayer, 60);
-      };
-      essayer();
-    });
-    visite({
-      id: 'decouvrir', theme: 'demarrer', type: 'decouverte', exemple: true, duree: '10 min',
-      titre: 'Découvrir le Cabinet avec l\'exemple',
-      resume: 'Le grand tour sur six dossiers fictifs : chaque écran rempli, du portefeuille à la liasse, sans rien risquer.',
-      mots: ['visite', 'decouvrir', 'commencer', 'exemple', 'tour', 'debutant', 'demo'],
-      suite: ['nommer-cabinet', 'ajouter-client', 'page-dossiers'],
-      bravo: 'Tu as fait le tour !',
-      conclusion: '<p>Tu as vu le Cabinet rempli, du portefeuille à la liasse. Retiens : <b>le menu</b> à gauche, <kbd>Ctrl</kbd> <kbd>K</kbd> pour tout trouver — un client, un écran, un réglage —, <b>« Guide-moi »</b> en haut de chaque écran (sa visite, chaque geste pas à pas, son article) et <b>« Me guider »</b> dans le menu, qui rassemble toutes les visites.</p><p>Les dossiers de l\'exemple restent tant que tu veux ; ils s\'effacent au premier vrai paquet reçu, ou d\'un clic.</p>',
-      actions: () => [{ id: 'poser-cabinet', label: 'Poser mon cabinet', principal: true },
-        { id: 'rester', label: 'Continuer à explorer l\'exemple', detail: 'Les dossiers fictifs restent jusqu\'à ce que tu les effaces' }],
-      etapes: [
-        // — Bienvenue
-        { chapitre: 'Bienvenue', couleur: 'commencer', page: '#/dossiers', titre: 'Bienvenue dans l\'exemple',
-          texte: '<p>Voici <b>six dossiers fictifs</b> : un client à jour, un en retard, un qui n\'envoie que du provisoire, un endormi, un dont tu rapproches la banque et révises l\'exercice — et un client hors SkanFact dont tu tiens toute la comptabilité, paie et biens compris.</p><p>Je te fais faire le tour, chapitre par chapitre. <b>« Passer au chapitre suivant »</b> saute ce qui ne te concerne pas ; la croix met en pause, tu reprendras depuis « Me guider ».</p>' },
-        { page: '#/dossiers', cible: '#demo-banner', cote: 'dessous', titre: 'Des dossiers d\'exemple',
-          texte: 'Ce bandeau le rappelle tant que l\'exemple est là. Rien de ce que tu fais dessus ne compte, et tes vrais dossiers ne sont jamais touchés. <b>« Quitter l\'exemple »</b> les retire d\'un clic.' },
-        { page: '#/dossiers', cible: '.sidebar nav', cote: 'droite', titre: 'Le menu',
-          texte: 'Les dossiers, les relances, les échéances, l\'export d\'écritures, la production, les réglages — et <b>« Me guider »</b>. Au clavier, <kbd>Ctrl</kbd> <kbd>K</kbd> trouve un client, un écran ou un réglage de n\'importe où.' },
-        // « Guide-moi » (10.14.1, S-03) : l'assistant à portée de main, au même endroit sur chaque écran.
-        { page: '#/dossiers', cible: '#guide-moi', cote: 'dessous', titre: 'Guide-moi, sur chaque écran',
-          texte: 'En haut de chaque écran, <b>« Guide-moi »</b> liste tout ce qu\'on peut y faire : la visite de l\'écran, chaque geste montré <b>pas à pas sur ton vrai écran</b>, et l\'article qui l\'explique. Toujours au même endroit : c\'est là qu\'il faut cliquer quand tu ne sais plus.' },
-        // — Le portefeuille
-        { chapitre: 'Le portefeuille', couleur: 'vendre', page: '#/dossiers', cible: '#view .stats', cote: 'dessous', titre: 'Les chiffres du portefeuille',
-          texte: 'Combien de clients, combien sur SkanFact, combien sont à jour, combien sont en retard. <b>Chaque carte s\'ouvre</b> sur la liste qu\'elle résume.' },
-        { page: '#/dossiers', cible: '.panel.todo', cote: 'dessous', titre: 'À faire',
-          texte: 'Ce qui attend un geste de ta part, <b>du plus urgent au moins urgent</b> : un mois qui manque, une échéance proche, une question sans réponse. Chaque ligne a son bouton, qui dit où il mène.' },
-        { page: '#/dossiers', cible: ['#view table.list', '#view .scroll-x'], zone: ['#view table.list', '#view .scroll-x'], cote: 'dessus', titre: 'Un client par ligne',
-          texte: 'Le dernier mois reçu, son chiffre d\'affaires, ce qui manque — et la dernière relance quand il y en a eu une (une colonne vide se masque). La pastille de couleur dit l\'état — sa légende est sous le tableau. <b>Une ligne ouvre la fiche</b> du client.' },
-        { page: '#/dossiers', cible: '#imp', cote: 'dessous', titre: 'Recevoir un paquet',
-          texte: 'Chaque mois, un client sur SkanFact t\'envoie son paquet. <b>« Importer un paquet… »</b>, ou tu le glisses simplement sur la fenêtre : il est vérifié pièce par pièce, et rangé dans son dossier.' },
-        // — Un client sur SkanFact
-        { chapitre: 'Un client sur SkanFact', couleur: 'encaisser', page: beji('suivi'), cible: '#d-tabs', cote: 'dessous', titre: 'La fiche d\'un client',
-          texte: 'Trois onglets : <b>Suivi</b> (ses douze mois, ses relances, ta note), <b>Comptabilité</b> (son livre) et <b>Paquets</b>. L\'onglet vit dans l\'adresse : « ← » revient dessus.' },
-        { page: beji('suivi'), cible: ['#view .mois-annee', '#view .panel'], cote: 'dessous', titre: 'Ses douze mois',
-          texte: 'L\'année dans le sens du temps : reçu, provisoire, manquant. <b>Un mois manquant porte le geste qui le réclame</b> — la relance part sur ce mois-là.' },
-        { page: beji('paquets'), cible: ['#view table.list', '#view .panel'], cote: 'dessus', titre: 'Ses paquets',
-          texte: 'Chaque paquet reçu, avec le verdict de la vérification : <b>chaque pièce comparée à son empreinte</b>. Un paquet s\'ouvre pour lire ses journaux et ses justificatifs.' },
-        { page: beji('comptabilite/journal'), cible: '#c-groupes', cote: 'dessous', titre: 'Son livre, en trois groupes',
-          texte: 'Ses écritures arrivent <b>déjà écrites</b>, depuis ses paquets. Trois groupes dans l\'ordre du mois : <b>Saisir</b>, <b>Consulter</b>, <b>Déclarer et clôturer</b>. Le chiffre sur un groupe dit ce qui y attend une décision.' },
-        { page: beji('comptabilite/journal'), cible: ['#view table.list', '#c-livres .panel'], cote: 'dessus', titre: 'Le livre-journal',
-          texte: 'Chaque pièce, datée et numérotée. Le numéro naît à la <b>validation</b> et ne bouge plus ; une validée ne se modifie jamais : elle se contre-passe.' },
-        { page: beji('comptabilite/balance'), cible: ['#view table.list', '#c-livres .panel'], cote: 'dessus', titre: 'La balance',
-          texte: 'Un compte par ligne, et les totaux qui tombent juste. L\'auxiliaire clients se confronte à son collectif : <b>les deux doivent dire la même chose</b>.' },
-        { page: beji('comptabilite/banque'), cible: ['#bq-auto', '#c-livres .panel'], cote: 'dessous', titre: 'La banque',
-          texte: 'Le relevé importé, et chaque ligne rapprochée de son écriture. <b>L\'automatique ne pose que le certain</b> ; une ambiguïté t\'est proposée, jamais tranchée.' },
-        { page: beji('comptabilite/revision'), cible: ['#c-livres .panel'], cote: 'dessus', titre: 'La révision',
-          texte: 'Chaque cycle et ses comptes, que tu signes un par un. Une question au client <b>naît sur une ligne</b> — et s\'affiche chez lui, dans SkanFact, en face de la pièce. Sa réponse revient dans son paquet suivant.' },
-        // — Un client que tu tiens
-        { chapitre: 'Un client que tu tiens', couleur: 'acheter', page: garage('comptabilite/saisie'), cible: ['#sa-tete', '#c-livres .panel'], cote: 'dessous', titre: 'La saisie',
-          texte: 'Pour un client hors SkanFact, tu saisis ici. <b>Tout se fait au clavier</b> : la date (12/08 : le jour et le mois), le journal, puis les lignes — Entrée descend, Tab solde la pièce.' },
-        { page: garage('comptabilite/saisie'), cible: ['#sa-ok', '#sa-okvalider'], cote: 'dessus', titre: 'Brouillard, puis validation',
-          texte: '<b>« Enregistrer en brouillard »</b> : la pièce se corrige encore. <b>« Enregistrer et valider »</b> : elle reçoit son numéro et ne se modifie plus.' },
-        { page: garage('comptabilite/paie'), cible: ['#c-livres .panel'], cote: 'dessus', titre: 'Sa paie',
-          texte: 'Ses salariés, leurs bulletins mois par mois, et l\'écriture de paie passée <b>en brouillard</b> au dernier jour du mois. Les taux sont des barèmes réglables.' },
-        { page: garage('comptabilite/immobilisations'), cible: ['#c-livres .panel'], cote: 'dessus', titre: 'Ses biens',
-          texte: 'Ce qu\'il garde plusieurs années, et leur plan d\'amortissement. Les dotations se passent en fin d\'exercice, en brouillard.' },
-        // — Déclarer et clôturer
-        { chapitre: 'Déclarer et clôturer', couleur: 'declarer', page: beji('comptabilite/declaration'), cible: ['#dc-suite', '#c-livres .panel'], cote: 'dessous', titre: 'La déclaration du mois',
-          texte: 'Les cases que tu recopies sur le portail. Une case dont la règle n\'est pas connue vaut <b>« — »</b>, jamais zéro. Puis quatre gestes dans l\'ordre, et le bouton en couleur est toujours le suivant.' },
-        { page: beji('comptabilite/exercice'), cible: ['#cl-cloturer', '#c-livres .panel'], cote: 'dessus', titre: 'La clôture de l\'exercice',
-          texte: 'Les contrôles nomment ce qui manque <b>sans jamais bloquer</b>. Puis la clôture : définitive, tracée, et le fichier qui part chez le client — son bilan et le tien disent alors la même chose.' },
-        { page: beji('comptabilite/liasse'), cible: ['#c-livres .panel'], cote: 'dessus', titre: 'La liasse',
-          texte: 'Le bilan et l\'état de résultat, rubrique par rubrique, selon un modèle que <b>tu ajustes</b>. Ce qu\'aucune rubrique ne capte est montré, jamais perdu.' },
-        // — D'un exercice à l'autre (10.14.0) : le garage tient deux exercices, et c'est là qu'on VOIT
-        // ce que la clôture fige, ce qu'une réouverture laisse comme trace, et ce qui passe à l'année
-        // suivante. Sauté si le livre n'a pas (encore) ses deux exercices.
-        { chapitre: 'D\'un exercice à l\'autre', couleur: 'equipe', si: garageDeuxExercices, page: garageEn(true, 'comptabilite/exercice'),
-          cible: ['#cl-clos', '#c-livres .panel'], cote: 'dessous', titre: 'Un exercice clos',
-          texte: 'Le garage a deux exercices, et celui de l\'an dernier est <b>clos</b> : plus rien n\'y bouge, aucun écran n\'y écrit plus. Tout s\'y lit encore — son journal, sa balance, ses états.' },
-        { si: garageDeuxExercices, page: garageEn(true, 'comptabilite/exercice'), avant: ouvrirPli('#cl-historique'),
-          cible: '#cl-historique', cote: 'dessous', titre: 'Rouvert, avec son motif',
-          texte: 'Un prélèvement de décembre, vu sur le relevé de janvier <b>après</b> la clôture. Pour le passer, il a fallu rouvrir l\'exercice — et <b>une réouverture exige un motif</b> : c\'est la seule trace qui expliquera pourquoi un chiffre a changé après coup. Puis il a été clos à nouveau.' },
-        { si: garageDeuxExercices, page: garageEn(true, 'comptabilite/exercice'), avant: ouvrirPli('#cl-sec-an'),
-          cible: '#cl-sec-an', cote: 'dessus', titre: 'Ce qu\'il laisse au suivant',
-          texte: 'Les <b>à-nouveaux</b> : chaque compte de bilan avec son solde de clôture, et le résultat de l\'année. Le bouton de l\'année suivante les pose en une seule pièce, et dit ce qu\'il fera : une fois posés, il emmène les voir. Et le registre suit : les biens encore là, avec leur plan d\'amortissement, et les salariés encore présents.' },
-        { si: garageDeuxExercices, page: garageEn(false, 'comptabilite/journal'),
-          cible: ['#c-livres table.list tbody tr', '#c-livres .panel'], cote: 'dessous', titre: 'Les à-nouveaux reçus',
-          texte: 'L\'exercice suivant commence par cette pièce, au 1<sup>er</sup> janvier : journal <b>AN</b>, <b>validée</b>, numéro 1. Ce que l\'an dernier a laissé, sans une ligne ressaisie.' },
-        { si: garageDeuxExercices, page: garageEn(false, 'comptabilite/immobilisations'),
-          cible: ['#c-livres [data-repris]', '#c-livres .panel'], cote: 'dessous', titre: 'Le registre a suivi',
-          texte: 'Ce bien vient de l\'exercice précédent : son <b>cumul au 1<sup>er</sup> janvier</b> reprend là où il s\'était arrêté, et sa dotation de l\'année continue le même plan. Dans la paie, le salarié repris porte la même marque — ses bulletins, eux, restent dans leur mois.' },
-        // — Tout le portefeuille
-        { chapitre: 'Tout le portefeuille', couleur: 'encaisser', page: '#/relances', cible: ['#view table.list', '#view .panel'], cote: 'dessus', titre: 'Les relances',
-          texte: 'Qui te doit un mois, et le mail tout prêt pour chacun. <b>« Écrire »</b> ouvre le mail ; tu relis, tu envoies. Tu peux aussi relancer plusieurs clients d\'un coup.' },
-        { page: '#/echeances', cible: ['#view .panel'], cote: 'dessus', titre: 'Les échéances',
-          texte: 'Chaque date fiscale, et <b>les clients dont tu n\'as pas les pièces</b> avant elle. Tu pointes le dépôt : un pense-bête.' },
-        { page: '#/ecritures', cible: ['#view .panel'], cote: 'dessus', titre: 'L\'export d\'écritures',
-          texte: 'Les écritures de tous les paquets d\'une période, <b>en un seul fichier</b>, pour ton logiciel.' },
-        { page: '#/production', cible: ['#tb-dossiers', '#view .panel'], cote: 'dessus', titre: 'Le tableau de bord',
-          texte: 'Ce qui presse, puis chaque dossier, chaque mois : sans pièces, à saisir, à réviser, prêt, déposé. Le choix d\'une personne en haut, c\'est <b>son « À faire »</b>.' },
-        // — Ton cabinet
-        { chapitre: 'Ton cabinet', couleur: 'piloter', page: '#/reglages', avant: onglet('#set-tabs', 'cabinet'), cible: '#pan-appairage', cote: 'dessus', titre: 'Le fichier à remettre',
-          texte: 'Chaque client l\'importe <b>une fois</b> dans son SkanFact : ses paquets sont ensuite chiffrés pour toi seul. Il ne contient rien de secret — un mail suffit.' },
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-secu', cote: 'dessus', titre: 'La clé de secours',
-          texte: 'Sans elle, si cet ordinateur disparaît, <b>aucun paquet déjà reçu ne pourra plus être ouvert</b>. Un fichier protégé par son propre mot de passe, à ranger ailleurs.' },
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-backup', cote: 'dessus', titre: 'Les sauvegardes',
-          texte: 'Une chaque matin, trente jours gardés, et la <b>copie externe</b> vers une clé USB, un disque, iCloud ou OneDrive : c\'est elle qui te sauve si l\'ordinateur disparaît.' },
-        { page: '#/reglages', avant: onglet('#set-tabs', 'app'), cible: '#pan-maj', cote: 'dessus', titre: 'Les mises à jour',
-          texte: 'Le Cabinet se met à jour tout seul, en arrière-plan, et <b>n\'installe rien sans ton accord</b>. Tes dossiers ne bougent pas.' },
-        { chapitre: 'Pour la suite', couleur: 'commencer', page: '#/dossiers', cible: '.sidebar nav a[data-route="guide"]', cote: 'droite', titre: 'Me guider, toujours là',
-          texte: 'Chaque écran a sa visite, <b>bouton par bouton</b>, et chaque geste se fait guidé, clic par clic : nommer ton cabinet, ajouter tes clients, remettre le fichier d\'appairage, saisir une pièce, déclarer, restaurer une sauvegarde.' },
-        { page: '#/dossiers', cible: '.sidebar nav a[data-route="aide"]', cote: 'droite', titre: 'L\'Aide',
-          texte: 'Pour comprendre plus en détail : les paquets, la tenue, la banque, la déclaration, la révision, la clôture. Chaque petit <b>i</b> explique le mot à côté, et mène à son article.' }
-      ]
-    });
-
     // ======================================================================= LES PREMIERS PAS
     visite({
       id: 'premiers-pas', theme: 'demarrer', type: 'faire', duree: '2 min', page: '#/dossiers',
@@ -920,7 +721,7 @@
       titre: 'Nommer mon cabinet',
       resume: 'Le nom, l\'adresse et le téléphone qui signent tes relances.',
       mots: ['nom', 'cabinet', 'coordonnees', 'email', 'telephone'],
-      suite: ['ajouter-client', 'appairage'],
+      suite: ['ajouter-client'],
       // Nommé quand le nom est ENREGISTRÉ — celui qu'on voit dans la case, pas un nom tapé et laissé là.
       preuve: nomEnregistre,
       echec: 'Le nom du cabinet n\'est pas enregistré : sans « Enregistrer mon cabinet », il ne signe pas tes relances.',
@@ -966,88 +767,6 @@
           texte: 'Au-delà des dossiers que ton abonnement offre, un dossier tenu au cabinet se paie : la fenêtre te le dit ici, avant de le créer. Le dossier d\'un client qui a son propre abonnement SkanFact ne compte pas.' },
         { page: '#/dossiers', cible: '#modal-root #ok', cote: 'dessus', faire: 'clic', fait: () => reels().length > clientsAvant && aucuneFenetre(),
           titre: 'Créer', texte: 'La fiche s\'ouvre juste après.', action: 'Clique sur <b>« Créer le dossier »</b>.', essai: { clic: true } }
-      ]
-    });
-
-    let pairAvant = '';
-    visite({
-      id: 'appairage', theme: 'demarrer', type: 'faire', duree: '1 min', page: '#/reglages',
-      titre: 'Remettre le fichier d\'appairage à mes clients',
-      resume: 'Le fichier que chaque client importe une fois : ses paquets sont ensuite chiffrés pour toi seul.',
-      mots: ['appairage', 'fichier', 'skanpair', 'empreinte', 'relier', 'client'],
-      suite: ['cle-secours', 'recevoir-paquet'],
-      si: () => !!String((S().cabinet || {}).name || '').trim(),
-      manque: { texte: 'Il faut d\'abord nommer ton cabinet : le nom entre dans le fichier.', visite: 'nommer-cabinet' },
-      mesure: () => String((S().cabinet || {}).pairingExportedAt || ''),
-      preuve: avant => String((S().cabinet || {}).pairingExportedAt || '') !== avant,
-      echec: 'Le fichier n\'a pas été enregistré : le choix de l\'endroit a peut-être été annulé.',
-      bravo: 'Le fichier est prêt',
-      conclusion: 'Joins le fichier au message avant de l\'envoyer : il ne contient rien de secret. S\'ils te lisent au téléphone l\'empreinte qu\'ils voient, et qu\'elle correspond, c\'est bien à toi qu\'ils envoient.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'cabinet'), cible: '#pan-appairage', cote: 'dessus', titre: 'Le fichier et l\'empreinte',
-          texte: 'L\'<b>empreinte</b> est courte exprès : elle se dicte au téléphone. C\'est elle qui prouve à ton client que le fichier vient de toi.' },
-        { page: '#/reglages', cible: '#c-pair', cote: 'dessus', faire: 'clic', avant: () => { pairAvant = (S().cabinet || {}).pairingExportedAt || ''; },
-          fait: () => ((S().cabinet || {}).pairingExportedAt || '') !== pairAvant,
-          titre: 'Enregistrer le fichier', texte: 'Choisis où l\'enregistrer : le message qui l\'envoie se prépare juste après.', action: 'Clique sur <b>« Remettre le fichier à mes clients… »</b>, puis choisis un endroit.', essai: { clic: true } },
-        // Le geste ouvre une fenêtre : la dernière étape la MONTRE (on ne termine pas par-dessus ce
-        // qu'on vient d'ouvrir) et ne clique rien — écrire à soixante clients ne se joue pas « pour voir ».
-        { page: '#/reglages', cible: '#modal-root #ap-ecrire', cote: 'dessus', titre: 'Le message tout prêt',
-          texte: '<b>« Écrire à mes clients… »</b> ouvre ta messagerie : tes clients qui ont une adresse sont en <b>copie cachée</b>, et le message leur dit où importer le fichier et quelle empreinte vérifier. Il ne te reste qu\'à joindre le fichier, montré dans son dossier.' }
-      ]
-    });
-
-    visite({
-      id: 'cle-secours', theme: 'cabinet', type: 'faire', duree: '2 min', page: '#/reglages',
-      titre: 'Enregistrer ma clé de secours',
-      resume: 'Le fichier qui rouvre tes paquets si cet ordinateur disparaît.',
-      mots: ['cle', 'secours', 'perdre', 'recuperer', 'ordinateur', 'securite'],
-      suite: ['copie-externe', 'changer-ordinateur'],
-      preuve: () => ctx.cleSecours() === true,
-      echec: 'Ta clé de secours n\'est pas enregistrée — c\'est le choix de l\'endroit, au bout de la fenêtre, qui l\'écrit. Sans elle, perdre cet ordinateur rendrait illisibles les paquets déjà reçus.',
-      bravo: 'Ta clé de secours est enregistrée',
-      conclusion: 'Range-la ailleurs que sur cet ordinateur — une clé USB, un coffre, un autre poste — avec son mot de passe noté à part.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-secu', cote: 'dessus', titre: 'Pourquoi elle compte',
-          texte: 'La clé du cabinet ouvre les paquets de tes clients. Elle vit sur cet ordinateur : <b>perdu, il emporterait tout</b>, et personne — ni nous — ne pourrait rouvrir un paquet déjà reçu.' },
-        { page: '#/reglages', cible: '#s-rec', cote: 'dessus', faire: 'clic', fait: () => ctx.cleSecours() === true,
-          titre: 'Enregistrer la clé', texte: 'Le Cabinet te demande un mot de passe propre à la clé, puis où l\'enregistrer.', action: 'Clique sur <b>« Enregistrer ma clé de secours… »</b> et suis la fenêtre.', essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'copie-externe', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
-      titre: 'Mettre mon cabinet à l\'abri',
-      resume: 'Une copie automatique hors de cet ordinateur, à chaque enregistrement.',
-      mots: ['copie', 'externe', 'usb', 'icloud', 'onedrive', 'sauvegarde', 'abri'],
-      suite: ['sauvegardes', 'cle-secours'],
-      preuve: () => !!ctx.copieExterne(),
-      echec: 'Aucun dossier de copie n\'est choisi : le choix a peut-être été annulé. Tes données ne vivent encore que sur cet ordinateur.',
-      bravo: 'Ton cabinet est à l\'abri',
-      conclusion: 'La base, les livres, les sauvegardes et les paquets y sont recopiés à chaque enregistrement.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-backup', cote: 'dessus', titre: 'Les sauvegardes',
-          texte: 'Une chaque matin, trente jours gardés — <b>sur cet ordinateur</b>. S\'il disparaît, elles disparaissent avec lui : c\'est la copie externe qui les sauve.' },
-        { page: '#/reglages', cible: '#b-ext', cote: 'dessus', faire: 'clic', fait: () => !!ctx.copieExterne(),
-          titre: 'Choisir le dossier', texte: 'Une clé USB, un disque, ou un dossier synchronisé (iCloud, OneDrive).', action: 'Clique sur <b>« Choisir un dossier de copie… »</b> et choisis un dossier.', essai: { clic: true } }
-      ]
-    });
-
-    let paquetsAvant = 0;
-    visite({
-      id: 'recevoir-paquet', theme: 'recevoir', type: 'faire', duree: '1 min', page: '#/dossiers', pages: ['dossiers', 'dossier-paquets'],
-      titre: 'Recevoir le paquet d\'un client',
-      resume: 'Le fichier du mois qu\'un client t\'envoie depuis SkanFact : vérifié, rangé, prêt à lire.',
-      mots: ['paquet', 'skanpack', 'importer', 'recevoir', 'mail', 'glisser'],
-      suite: ['page-dossier-paquets', 'page-compta-journal'],
-      mesure: () => paquets(), preuve: n0 => paquets() > n0,
-      echec: 'Aucun paquet n\'est importé — c\'est le choix d\'un paquet (un fichier .skanpack) qui l\'importe. S\'il a été refusé, la fenêtre qui l\'a refusé disait pourquoi.',
-      bravo: 'Le paquet est rangé',
-      conclusion: 'Il est vérifié pièce par pièce, rangé dans le dossier du client, et ses écritures sont prêtes pour son livre.',
-      etapes: [
-        { page: '#/dossiers', titre: 'D\'où vient un paquet', texte: '<p>Ton client importe une fois ton <b>fichier d\'appairage</b> ; chaque mois, il fabrique son paquet dans SkanFact et te l\'envoie par mail.</p><p>Tu enregistres la pièce jointe, puis tu l\'importes ici — ou tu la glisses simplement sur la fenêtre.</p>' },
-        { page: '#/dossiers', cible: '#imp', cote: 'dessous', faire: 'clic', avant: () => { paquetsAvant = paquets(); },
-          fait: () => paquets() > paquetsAvant && aucuneFenetre(),
-          titre: 'Importer', texte: 'Tu peux en choisir plusieurs d\'un coup.', action: 'Clique sur <b>« Importer un paquet… »</b> et choisis le fichier reçu.', essai: { clic: true } }
       ]
     });
 
@@ -1534,74 +1253,6 @@
       ]
     });
 
-    // ======================================================================= LES GESTES TECHNIQUES
-    visite({
-      id: 'sauvegardes', theme: 'cabinet', type: 'faire', duree: '2 min', page: '#/reglages',
-      titre: 'Revenir à une sauvegarde',
-      resume: 'Les sauvegardes du cabinet, et comment en restaurer une sans rien perdre.',
-      mots: ['sauvegarde', 'restaurer', 'revenir', 'annuler', 'perdu', 'erreur'],
-      suite: ['copie-externe', 'cle-secours'],
-      bravo: 'Tu sais revenir en arrière',
-      conclusion: 'Avant de restaurer, le Cabinet te dit ce que tu perdrais, et met l\'état actuel de côté : une restauration n\'est jamais un pari.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-backup', cote: 'dessus', titre: 'Tes sauvegardes',
-          texte: 'Une <b>chaque matin</b> (l\'état du début de journée), et une avant chaque geste risqué : un import, une suppression. Trente jours gardés.' },
-        { page: '#/reglages', cible: '#b-now', cote: 'dessus', faire: 'clic', facultatif: true,
-          titre: 'Sauvegarder maintenant', texte: 'Avant une grosse saisie, par exemple.', action: 'Clique sur <b>« Sauvegarder maintenant »</b>.', essai: { clic: true } },
-        { page: '#/reglages', cible: ['#pan-backup table.list', '#pan-backup'], cote: 'dessus', titre: 'Restaurer',
-          texte: 'Au bout d\'une ligne, <b>« Restaurer »</b> : le Cabinet dit d\'abord ce que la sauvegarde contient et ce que tu perdrais, puis met l\'état actuel de côté avant d\'écraser.' }
-      ]
-    });
-
-    visite({
-      id: 'changer-ordinateur', theme: 'cabinet', type: 'faire', duree: '2 min', page: '#/reglages',
-      sansGeste: 'Reprendre un cabinet remplace celui du poste : un geste qu\'on ne joue pas pour essayer.',
-      titre: 'Changer d\'ordinateur',
-      resume: 'Reprendre ton cabinet sur un poste neuf, avec la même empreinte.',
-      mots: ['ordinateur', 'nouveau', 'demenager', 'changer', 'poste', 'reprendre'],
-      suite: ['cle-secours', 'copie-externe'],
-      bravo: 'Tu sais déménager',
-      conclusion: 'Sur le poste neuf, l\'écran d\'ouverture propose « J\'ai déjà un cabinet sur un autre ordinateur… » : il reprend la copie externe et la clé de secours, avec la MÊME empreinte — tes clients n\'ont rien à refaire.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-secu', cote: 'dessus', titre: 'Ce qu\'il faut emporter',
-          texte: 'Deux choses : ta <b>copie externe</b> (la base, les livres, les paquets) et ta <b>clé de secours</b> (la clé qui ouvre les paquets). Sans la seconde, un poste neuf fabriquerait une autre empreinte, et tes clients seraient refusés.' },
-        { page: '#/reglages', cible: '#pan-backup', cote: 'dessus', titre: 'La copie externe',
-          texte: 'Branche-la sur le poste neuf : l\'écran d\'ouverture la reprend.' }
-      ]
-    });
-
-    visite({
-      id: 'mises-a-jour', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
-      titre: 'Installer une mise à jour',
-      resume: 'Comment le Cabinet se met à jour, et ce que tu décides.',
-      mots: ['mise a jour', 'version', 'installer', 'nouveau', 'maj', 'beta', 'essai'],
-      suite: ['sauvegardes'],
-      bravo: 'Tu sais te mettre à jour',
-      conclusion: 'Une version prête se propose une fois par jour au plus ; « Plus tard » te laisse finir ton travail. Tes dossiers ne bougent pas.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'app'), cible: '#pan-maj', cote: 'dessus', titre: 'Les mises à jour',
-          texte: 'Le Cabinet cherche tout seul, télécharge en arrière-plan, et <b>n\'installe rien sans ton accord</b>. Tu peux aussi chercher toi-même, ici.' },
-        { page: '#/reglages', avant: onglet('#set-tabs', 'app'), cible: '#u-check', cote: 'dessous', faire: 'clic', facultatif: true,
-          titre: 'Chercher maintenant', texte: 'Le Cabinet demande la dernière version ; il ne l\'installera pas sans toi.',
-          action: 'Clique sur le bouton de recherche.', essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'licence', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
-      sansGeste: 'Demander une licence compose un mail : un geste qui sort du Cabinet.',
-      titre: 'Comprendre ma licence',
-      resume: 'Ce qui est gratuit, ce qui est compté, et comment demander une licence.',
-      mots: ['licence', 'prix', 'payer', 'gratuit', 'quota', 'dossiers', 'acheter'],
-      suite: ['equipe'],
-      bravo: 'Tu connais ta licence',
-      conclusion: 'Rien ne se ferme jamais sur tes données : sans licence, seule la validation au-delà du quota attend. Lire, importer, saisir et exporter restent toujours ouverts.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'cabinet'), cible: '#pan-licence', cote: 'dessus', titre: 'Ce qui est compté',
-          texte: 'Les dossiers dont le client est sur SkanFact sont <b>gratuits</b>, ainsi que trois dossiers hors SkanFact. Au-delà, une licence. Le panneau nomme chaque dossier compté, et pourquoi.' }
-      ]
-    });
-
     visite({
       id: 'equipe', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
       titre: 'Travailler à plusieurs',
@@ -1632,21 +1283,6 @@
     });
 
     visite({
-      id: 'boite-reception', theme: 'recevoir', type: 'faire', duree: '1 min', page: '#/reglages',
-      sansGeste: 'Choisir la boîte ouvre le sélecteur de dossiers du système, hors du Cabinet.',
-      titre: 'Ranger les paquets reçus d\'un seul endroit',
-      resume: 'Le dossier où tu enregistres les pièces jointes : le Cabinet y regarde tout seul.',
-      mots: ['boite', 'reception', 'dossier', 'surveiller', 'paquets', 'mail'],
-      suite: ['recevoir-paquet'],
-      bravo: 'Tu sais où poser ta boîte de réception',
-      conclusion: 'À chaque retour sur la fenêtre, le Cabinet regarde ce dossier et te propose les paquets arrivés. Il n\'importe jamais tout seul.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-inbox', cote: 'dessus', titre: 'La boîte de réception',
-          texte: 'Tu enregistres les pièces jointes de tes clients dans un dossier ; le Cabinet le surveille et te <b>propose</b> les paquets nouveaux.' }
-      ]
-    });
-
-    visite({
       id: 'exporter-ecritures', theme: 'recevoir', type: 'faire', duree: '1 min', page: '#/ecritures',
       titre: 'Exporter les écritures vers mon logiciel',
       resume: 'Les écritures de tous tes clients sur une période, en un seul fichier.',
@@ -1669,7 +1305,7 @@
       titre: 'Écrire au support',
       resume: 'Une question à l\'équipe SkanFact, et sa réponse dans le Cabinet.',
       mots: ['probleme', 'bug', 'panne', 'signaler', 'aide', 'support', 'idee', 'question', 'demande'],
-      suite: ['mises-a-jour'],
+      suite: ['apparence'],
       bravo: 'Tu sais où demander de l\'aide',
       conclusion: 'La réponse revient dans « Tes demandes au support », et un e-mail te prévient qu\'elle t\'attend. Ta demande emporte la version du Cabinet et le nom de la page où tu étais — aucun client, aucun dossier, aucun montant.',
       etapes: [
@@ -1937,27 +1573,6 @@
         { page: '#/production', cible: '#view tr[data-tb-id]', cote: 'dessous', faire: 'clic',
           titre: 'Ouvre un dossier', texte: 'La ligne mène à sa comptabilité ; son menu ⋯, à ses échéances, sa conversation et sa fiche.',
           action: 'Clique sur la ligne d\'un client.', essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'lire-paquet', theme: 'recevoir', type: 'faire', duree: '1 min',
-      page: dans('skanfact', 'paquets'),
-      titre: 'Relire un paquet reçu',
-      resume: 'Ce que le client a envoyé, vérifié à la réception, et ce qu\'il y manque.',
-      mots: ['paquet', 'recu', 'integrite', 'verifie', 'fichier', 'mois', 'skanpack'],
-      si: () => !!ctx.dossier('skanfact'), manque: DOSSIER_MANQUE.skanfact,
-      suite: ['saisir-piece', 'page-dossier-paquets'],
-      bravo: 'Tu sais relire un paquet',
-      conclusion: 'Un paquet provisoire reste ouvert chez le client ; un paquet définitif porte un mois clôturé. Reçu deux fois, le mois le plus récent remplace l\'autre, et l\'écran le dit.',
-      etapes: [
-        { page: dans('skanfact', 'paquets'), cible: 'section[data-onglet="paquets"] table.list', cote: 'dessus', titre: 'Un mois par ligne',
-          texte: 'Définitif ou provisoire, le chiffre d\'affaires, la TVA à décaisser ; « Vérifiées » : chaque fichier comparé à son empreinte ; « Signalé » : ce que le paquet dit lui-même qu\'il manque (une pièce sans justificatif, un brouillon).' },
-        { page: dans('skanfact', 'paquets'), cible: 'section[data-onglet="paquets"] [data-rowmenu]', cote: 'dessous', faire: 'clic',
-          titre: 'Ses gestes', texte: 'Ouvrir un fichier du paquet, le montrer sur le disque, ou le retirer.',
-          action: 'Ouvre le menu d\'un paquet.', essai: { clic: true } },
-        { page: dans('skanfact', 'paquets'), cible: '.row-menu', cote: 'gauche', titre: 'Le menu du paquet',
-          texte: 'Chaque geste porte sa phrase. <b>Supprimer</b>, en bas et en rouge, fait redevenir le mois manquant : c\'est le seul qui détruit, et il demande avant.' }
       ]
     });
 
@@ -2284,29 +1899,12 @@
       resume: 'Les à-nouveaux en brouillard, pour saisir janvier sans attendre la clôture.',
       mots: ['exercice suivant', 'a-nouveaux', 'nouvel exercice', 'janvier', 'ouvrir', 'report'],
       si: () => !!ctx.dossier('livre'), manque: DOSSIER_MANQUE.livre,
-      suite: ['cloturer', 'envoyer-cloture'],
+      suite: ['cloturer'],
       bravo: 'Tu sais ouvrir l\'exercice suivant',
       conclusion: 'Les à-nouveaux se refont tant qu\'ils ne sont pas validés : un exercice qui bouge encore change son report. Une extourne déjà validée n\'est jamais reposée.',
       etapes: [
         { page: dans('livre', 'comptabilite/exercice'), cible: ['#cl-suivant', '#c-livres .panel'], cote: 'dessous', titre: 'Ouvrir l\'année d\'après',
           texte: 'Le bouton dit ce qu\'il fera : ouvrir l\'année d\'après, refaire ses à-nouveaux, compléter son ouverture, ajuster ses à-nouveaux si cet exercice a changé après leur validation — ou, quand tout est déjà reporté, aller les voir. Les soldes des comptes de bilan passent en à-nouveaux, en brouillard ; le résultat va au report à nouveau. Tu relis, puis tu valides.' }
-      ]
-    });
-
-    visite({
-      id: 'envoyer-cloture', theme: 'recevoir', type: 'faire', duree: '1 min',
-      sansGeste: 'Le dossier de clôture est un fichier signé destiné au client : il ne se fabrique pas pour essayer.',
-      page: dans('skanfact', 'comptabilite/exercice'),
-      titre: 'Envoyer la clôture au client',
-      resume: 'Le fichier signé qui verrouille son exercice et lui donne tes à-nouveaux.',
-      mots: ['cloture', 'fichier', 'client', 'envoyer', 'skanclose', 'verrouiller', 'bilan'],
-      si: () => !!ctx.dossier('skanfact'), manque: DOSSIER_MANQUE.skanfact,
-      suite: ['cloturer', 'questions-client'],
-      bravo: 'Tu sais envoyer la clôture',
-      conclusion: 'Le fichier est signé par ton cabinet : ton client retient cette signature la première fois, puis refuse un envoi qui en porterait une autre. Son bilan et le tien disent alors la même chose.',
-      etapes: [
-        { page: dans('skanfact', 'comptabilite/exercice'), cible: ['#cl-fichier', '#c-livres .panel'], cote: 'dessous', titre: 'Le dossier pour le client',
-          texte: 'Les états en HTML et en PDF, le résultat, et la signature. <b>Le fichier s\'écrit sur ton disque</b> : c\'est toi qui l\'envoies.' }
       ]
     });
 
@@ -2397,43 +1995,11 @@
     });
 
     visite({
-      id: 'correspondance', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
-      titre: 'Traduire les comptes de mes clients',
-      resume: 'Un compte du client vers le tien, à l\'import comme à l\'export.',
-      mots: ['correspondance', 'compte', 'plan comptable', 'traduire', 'import', 'export'],
-      suite: ['recevoir-paquet', 'exporter-ecritures'],
-      bravo: 'Tu sais traduire les comptes',
-      conclusion: 'La correspondance la plus précise gagne (411001 avant 411). Elle traduit à l\'import et à l\'export, jamais en réécrivant une écriture validée.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'compta'), cible: '#pan-comptes', cote: 'dessus', titre: 'La correspondance',
-          texte: 'Si ton plan diffère de celui des paquets : 4367 vers 4366, par exemple.' },
-        { page: '#/reglages', cible: '#sr-corr-save', cote: 'dessus', faire: 'clic', facultatif: true,
-          titre: 'Enregistrer', texte: 'Elle s\'applique aux prochains imports.', action: 'Clique sur <b>« Enregistrer la correspondance »</b>.', essai: { clic: true } }
-      ]
-    });
-
-    visite({
-      id: 'mot-de-passe', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
-      titre: 'Changer le mot de passe du cabinet',
-      resume: 'Le mot de passe qui chiffre ta base, tes livres et tes sauvegardes.',
-      mots: ['mot de passe', 'changer', 'securite', 'chiffrement', 'verrouiller'],
-      suite: ['cle-secours', 'sauvegardes'],
-      bravo: 'Tu sais changer ton mot de passe',
-      conclusion: 'L\'ancien mot de passe est redemandé, et TOUT ce qu\'il protégeait est rechiffré : la base, les livres, les sauvegardes. Personne — ni nous — ne peut le récupérer : note-le.',
-      etapes: [
-        { page: '#/reglages', avant: onglet('#set-tabs', 'donnees'), cible: '#pan-secu', cote: 'dessus', titre: 'La sécurité',
-          texte: 'Le fichier du cabinet est chiffré avec ce mot de passe : sans lui, personne ne lit les comptabilités de tes clients.' },
-        { page: '#/reglages', cible: '#s-pw', cote: 'dessus', faire: 'clic', facultatif: true,
-          titre: 'Changer le mot de passe', texte: 'L\'ancien, puis le nouveau deux fois.', action: 'Clique sur <b>« Changer le mot de passe… »</b>.', essai: { clic: true } }
-      ]
-    });
-
-    visite({
       id: 'apparence', theme: 'cabinet', type: 'faire', duree: '1 min', page: '#/reglages',
       titre: 'Choisir l\'apparence',
       resume: 'Clair, sombre, ou comme ton ordinateur.',
       mots: ['apparence', 'theme', 'sombre', 'clair', 'nuit', 'couleur'],
-      suite: ['mises-a-jour'],
+      suite: ['depannage'],
       bravo: 'Tu sais choisir ton apparence',
       conclusion: 'Elle s\'applique tout de suite, avant d\'être enregistrée : on choisit une apparence en la voyant.',
       etapes: [
@@ -2556,7 +2122,7 @@
     Object.keys(PAGES).forEach(k => {
       const P = PAGES[k];
       const sorte = P.dossier;
-      const suite = k === 'dossier' ? 'suivi' : k === 'dossier-paquets' ? 'paquets' : k === 'dossier-classeur' ? 'classeur' : k === 'compta' ? 'comptabilite' : k.startsWith('compta-') ? 'comptabilite/' + k.slice(7) : '';
+      const suite = k === 'dossier' ? 'suivi' : k === 'dossier-classeur' ? 'classeur' : k === 'compta' ? 'comptabilite' : k.startsWith('compta-') ? 'comptabilite/' + k.slice(7) : '';
       const ouvrir = sorte ? () => (cleDePage() === k ? location.hash : dans(sorte, suite)()) : '#/' + k;
       visite({
         id: 'page-' + k, theme: 'pages', type: 'page', route: k, duree: '2 min', titre: P.titre, resume: P.resume,

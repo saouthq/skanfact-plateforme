@@ -188,7 +188,7 @@ body.dark #barre .btn-creer { background: var(--sb-sarcelle); color: var(--sb-ba
 #barre .btn-icone svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: 1; }
 #barre .btn-icone .pt-aide { position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; min-width: 0; padding: 0; border-radius: 99px; background: var(--sb-sarcelle); box-shadow: 0 0 0 2px var(--sb-barre); font-size: 0; color: transparent; }
 #barre .btn-icone .pt-aide[hidden] { display: none; }
-#barre .update-pill, #barre .app-version { display: none !important; }
+#barre .app-version { display: none !important; }
 #barre .replier { position: absolute; top: 20px; right: -12px; width: 24px; height: 24px; border-radius: 99px; border: 1px solid var(--sb-trait); background: var(--sb-papier); color: var(--sb-gris); display: grid; place-items: center; cursor: pointer; z-index: 5; box-shadow: var(--sb-ombre); opacity: .9; padding: 0; }
 #barre .replier:hover { color: var(--sb-encre); opacity: 1; }
 #barre .replier svg { transition: transform .2s; }

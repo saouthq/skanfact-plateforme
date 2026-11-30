@@ -93,6 +93,7 @@ describe('la barre du Cabinet, à la souris', () => {
     // ── (1.166.1) Glisser n'appelle jamais les paquets : ils n'existent pas sur la plateforme (C4) ──
     // Le geste de Skander, le 28/10 : attraper une entrée de la barre et la promener sur la page.
     const voile = p.locator('#drop-veil');
+    expect(await voile.count()).toBe(0);
     const entree = p.locator('#nav .nav-quotidien > a.lien[data-route="pieces"]');
     // La barre se redessine quand ses chiffres arrivent : l'entrée d'avant peut quitter la page entre deux lectures.
     let pieces = null;
@@ -108,7 +109,8 @@ describe('la barre du Cabinet, à la souris', () => {
       dt.items.add(new File(['x'], 'avril.skanpack'));
       const ev = (type: string) => { const e = new DragEvent(type, { dataTransfer: dt, bubbles: true, cancelable: true }); document.querySelector('#view')?.dispatchEvent(e); return e; };
       ev('dragenter');
-      const vu = !(document.querySelector('#drop-veil') as HTMLElement).hidden;
+      // (1.390.76) Le voile « lâche ici les paquets » n'existe plus du tout.
+      const vu = !!document.querySelector('#drop-veil');
       return { vu, retenu: ev('drop').defaultPrevented };
     });
     expect(lache).toEqual({ vu: false, retenu: true });

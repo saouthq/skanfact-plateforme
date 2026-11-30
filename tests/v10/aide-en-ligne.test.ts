@@ -68,16 +68,16 @@ describe('l\'Aide de l\'entreprise, en ligne', () => {
     vm.createContext(bac);
     vm.runInContext(lireEcran('v10/cabinet/cabguide.js'), bac, { filename: 'v10/cabinet/cabguide.js' });
     const arts = (bac.CabGuide as { ARTICLES: { id: string; t: string; s: string; d: string }[] }).ARTICLES;
-    // Les articles que le Cabinet en ligne cache (`articlesAbsents` : sauvegardes, déménagement, licence, mises à jour)
-    // parlent du bureau exprès ; les autres non.
-    const absents = /ARTICLES_ABSENTS = \[([^\]]*)\]/.exec(lireEcran('plateforme/pont-cabinet.js'))?.[1] ?? '';
-    const montres = arts.filter((a) => !absents.includes(`'${a.id}'`));
-    expect(montres.length).toBeGreaterThan(10);
+    // (1.390.76) Les articles du bureau (sauvegardes, déménagement, licence, mises à jour) ne sont plus cachés : ils sont
+    // partis. Chaque article de l'Aide est donc montré, et aucun ne parle du bureau.
+    expect(arts.length).toBeGreaterThan(10);
+    expect(arts.map((a) => a.id).filter((id) => ['filets', 'demenager', 'licence', 'maj'].includes(id))).toEqual([]);
     const faux = /\.skanclose|copie externe|identité de ce poste|second poste|Deux postes, un cabinet/i;
-    expect(montres.filter((a) => faux.test(`${a.t} ${a.s} ${a.d}`)).map((a) => a.id)).toEqual([]);
+    expect(arts.filter((a) => faux.test(`${a.t} ${a.s} ${a.d}`)).map((a) => a.id)).toEqual([]);
     const equipe = arts.find((a) => a.id === 'equipe');
     expect(equipe?.d).toContain('Inviter un collaborateur…');
-    // Le bouton qui fabriquait le .skanclose ne se montre pas en ligne (il ne savait que refuser).
-    expect(lireEcran('plateforme/pont-cabinet.js')).toMatch(/#cl-fichier \{ display: none !important; \}/);
+    // Le bouton qui fabriquait le .skanclose n'existe plus (il ne savait que refuser), ni la feuille qui le cachait.
+    expect(lireEcran('v10/cabinet/app.js')).not.toContain('cl-fichier');
+    expect(lireEcran('plateforme/pont-cabinet.js')).not.toContain('display: none !important');
   });
 });

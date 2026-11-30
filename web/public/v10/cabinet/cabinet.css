@@ -43,72 +43,10 @@
 /* L'empreinte et son « Copier » sur une ligne : le bouton se lit comme appartenant à ce qu'il copie. */
 .empreinte-ligne { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 
-/* Le résultat d'un import : une ligne par paquet, dite en français. */
-.imp-list { list-style: none; margin: 0; padding: 0; }
-.imp-list li { padding: 10px 0; border-top: 1px solid var(--border); font-size: 13.5px; }
-.imp-list li:first-child { border-top: none; }
-.imp-list .imp-err { color: var(--danger); }
-.imp-list .imp-sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-
-/* Le voile de dépôt : il couvre toute la fenêtre dès qu'un fichier la survole. Le geste naturel est
-   d'attraper le paquet reçu par mail et de le lâcher n'importe où, pas de viser un cadre. */
-#drop-veil {
-  position: fixed; inset: 0; z-index: 800; display: flex; align-items: center; justify-content: center;
-  background: rgba(27,36,48,.45); backdrop-filter: blur(2px); pointer-events: none;
-}
-#drop-veil .drop-card {
-  background: var(--panel); border: 2px dashed var(--primary); border-radius: 18px;
-  padding: 40px 56px; text-align: center; box-shadow: 0 24px 70px rgba(20,40,60,.3);
-}
-#drop-veil svg { width: 40px; height: 40px; fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#drop-veil .drop-title { font-size: 17px; font-weight: 700; margin-top: 10px; }
-#drop-veil .drop-sub { font-size: 13px; color: var(--muted); margin-top: 4px; }
-
 /* La marque du cabinet : ardoise et dossier, comme son icône. Les deux applications portaient la
    même pastille vert d'eau, et une fois ouvertes plus rien ne les distinguait. */
 .brand-mark.cab { background: #33414f; display: flex; align-items: center; justify-content: center; }
 .brand-mark.cab svg { width: 19px; height: 19px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linejoin: round; }
-.lock-card .brand-mark.cab { width: 46px; height: 46px; border-radius: 13px; margin: 0 auto; }
-.lock-card .brand-mark.cab svg { width: 24px; height: 24px; }
-.brand-tag {
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px;
-  background: #33414f; color: #fff; border-radius: 5px; padding: 1px 5px; margin-inline-start: 3px; vertical-align: 2px;
-}
-
-/* L'écran de verrouillage : des étiquettes, un bouton pour relire, et l'avertissement qui compte
-   écrit comme un avertissement. */
-.lock-card .lock-field { width: 100%; text-align: start; margin-top: 4px; }
-/* Un champ sous une étiquette alignée à gauche commence à gauche : la règle partagée centre le
-   champ de l'écran de verrouillage (un champ seul, sans étiquette), et le curseur flottait au milieu
-   d'une case qui porte « Afficher » à sa droite (vu à la souris, 26/09). */
-.lock-card .lock-field input { text-align: start; }
-/* Le verdict de solidité appartient au champ de gauche : centré, il flottait entre les deux. */
-.lock-card #lock-strength { width: 100%; text-align: start; }
-.pw-wrap { position: relative; display: block; }
-.pw-wrap input { width: 100%; padding-inline-end: 82px; }
-.pw-eye {
-  position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%);
-  background: transparent; border: none; color: var(--muted); font: inherit; font-size: 12px;
-  cursor: pointer; padding: 4px 8px; border-radius: 7px;
-}
-.pw-eye:hover { color: var(--primary); background: var(--primary-soft); }
-/* 10.14.0 — Tab passe par « Afficher » : il doit le MONTRER. Sans anneau, la frappe qui suivait
-   partait sur le bouton sans que rien à l'écran ne dise où était le curseur (vu à la souris). */
-.pw-eye:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; color: var(--primary); }
-/* Une case refusée se marque même quand elle vit dans l'enveloppe du bouton « Afficher » : la
-   règle partagée ne vise que l'enfant direct d'un `.field`. */
-.champ-faute > .pw-wrap > input { border-color: var(--danger) !important; box-shadow: 0 0 0 3px var(--danger-soft); }
-/* La ligne qui juge un mot de passe garde sa place AVANT d'avoir quelque chose à dire : née pendant
-   la frappe, elle poussait la confirmation de seize pixels sous le curseur (règle 10.12.0) — sur
-   l'écran de création comme dans « Changer le mot de passe ». */
-.ligne-reservee { display: block; min-block-size: 1lh; }
-.lock-warn { color: var(--danger); font-weight: 700; }
-/* Le texte courant de la carte est centré (titre, sous-titre) ; une phrase de trois lignes centrée
-   ne se lit pas. Tout ce qui est une PHRASE y revient à gauche. */
-.lock-card .lock-note { text-align: start; width: 100%; margin: 6px 0 16px; }
-/* Une note vide ne doit pas laisser son écart derrière elle. */
-.lock-card .lock-note:empty { display: none; }
-.lock-card .lock-note:empty + .btn { margin-top: 16px; }
 
 /* `.warn-box` et `.code-box` vivent dans la feuille partagée depuis la 10.12.0 : l'app entreprise
    les posait sans que sa feuille les connaisse. */
@@ -177,38 +115,10 @@
 .field.narrow input { max-width: 120px; }
 
 .path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; word-break: break-all; }
-.kv.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 24px; }
-@media (max-width: 1100px) { .kv.two { grid-template-columns: 1fr; } }
 
 /* Les mois groupés par année : une bande sans fin devient illisible au bout de deux ans. */
 .year-row { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
 .year-lab { font-size: 12px; font-weight: 700; color: var(--muted); width: 38px; flex-shrink: 0; padding-top: 9px; }
-
-/* L'assistant de première utilisation. C'est le premier contact d'un comptable avec le produit :
-   il doit ressembler à un produit fini, pas à un formulaire de réglages avec un message passager. */
-#setup .wiz-card {
-  background: var(--panel); border-radius: 18px; box-shadow: var(--shadow);
-  width: 720px; max-width: 100%; padding: 32px 36px 26px; max-height: calc(100vh - var(--haut-fenetre) - 24px); display: flex; flex-direction: column;
-}
-#setup h1 { font-size: 23px; margin: 4px 0 16px; letter-spacing: -.4px; }
-#setup .wiz-body { overflow-y: auto; flex: 1; }
-#setup .wiz-dots { display: flex; gap: 6px; align-items: center; }
-/* `:not(.wiz-compte)` : la règle générale des pastilles vise TOUS les `span` de la barre, et elle
-   aurait réduit le compteur « Écran 2 sur 5 » à une barre de 26×4 px sans texte visible. Même
-   famille que le `th.r` (7.23.0) — le HTML est juste, c'est la feuille qui décide. */
-#setup .wiz-dots span:not(.wiz-compte) { width: 26px; height: 4px; border-radius: 3px; background: var(--border); }
-#setup .wiz-compte { font-size: 11.5px; color: var(--muted); margin-inline-end: 8px; white-space: nowrap; }
-#setup .wiz-dots span.on { background: var(--primary); }
-#setup .wiz-dots span.done { background: var(--primary-soft-2, var(--primary-soft)); }
-#setup .wiz-actions { display: flex; align-items: center; gap: 8px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border); }
-#setup .wiz-steps { display: flex; flex-direction: column; gap: 10px; }
-#setup .wiz-step {
-  display: flex; align-items: center; gap: 14px; padding: 13px 15px;
-  border: 1px solid var(--border); border-radius: 12px;
-}
-#setup .wiz-step > div:first-child { flex: 1; min-width: 0; }
-#setup textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
-@media (max-width: 760px) { #setup .wiz-step { flex-wrap: wrap; } }
 
 /* Le chiffre d'affaires du client, mois par mois. Les douze mois sont toujours dessinés : un
    graphique réduit aux trois mois reçus n'apprend rien. */
@@ -302,12 +212,9 @@ main:has(.c-nav) { scroll-padding-block-start: calc(var(--c-nav-h) + 10px); }
   position: absolute; inset-block-start: 3px; inset-inline-end: 3px;
   color: var(--warning); font-size: 9px; line-height: 1; pointer-events: none;
 }
-/* Le compte rendu d'un geste (U-27) : des paragraphes et des listes, pas un bloc de texte brut. */
-.cr-corps p { margin: 0 0 10px; font-size: 13.5px; line-height: 1.55; }
-.cr-liste { margin: 0 0 12px; padding-inline-start: 18px; font-size: 13px; line-height: 1.6; }
 
 @media print {
-  .sidebar, .page-head .actions, .btn-back, button.i, .filters, .row-actions, #toast, #drop-veil { display: none !important; }
+  .sidebar, .page-head .actions, .btn-back, button.i, .filters, .row-actions, #toast { display: none !important; }
   /* La fiche imprimée reste la fiche ENTIÈRE : les onglets ne sont qu'un rangement d'écran. */
   #d-tabs, .c-nav { display: none !important; }
   section[data-onglet][hidden] { display: block !important; }
@@ -358,53 +265,12 @@ main:has(.c-nav) { scroll-padding-block-start: calc(var(--c-nav-h) + 10px); }
 /* La suite d'un compte déplié (10.14.0, saturation) : la phrase qui dit où est le reste, et les deux gestes. */
 .gl-suite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-block-start: 10px; }
 .gl-suite .small { flex: 1 1 320px; }
-
-/* Les échéances : une date lisible à gauche, ce qui manque à droite. Ce qui compte n'est pas la
-   date (le comptable la connaît) mais le nombre de clients dont il n'a pas les pièces. */
-.ech-list { display: flex; flex-direction: column; gap: 10px; }
 .ech { display: flex; gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; border-inline-start-width: 3px; }
-.ech.lvl-ok { border-inline-start-color: var(--success); }
-.ech.lvl-warn { border-inline-start-color: var(--warning); }
-.ech.lvl-danger { border-inline-start-color: var(--danger); }
-.ech-date { text-align: center; min-width: 46px; flex-shrink: 0; }
-.ech-j { font-size: 21px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ech-m { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
-.ech-txt { flex: 1; min-width: 0; }
-.ech-lab { font-weight: 650; font-size: 14px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.ech-when { font-size: 11.5px; color: var(--muted); font-weight: 400; }
-.ech-bar { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12.5px; }
-/* Les clients qui manquent, et le geste qui va avec : « Les relancer » était un lien souligné au
-   milieu d'une phrase. Un geste est un bouton (Cabinet 1.0.0, 9.4.2). */
-.ech-qui { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
-/* Le pointage, séparé du reste par un filet : c'est un geste, pas une information de plus. */
-.ech-fin {
-  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
-  margin-block-start: 8px; padding-block-start: 8px; border-block-start: 1px solid var(--border);
-}
-/* Une échéance pointée reste LISIBLE : on la grise un peu, on ne la barre pas. Elle sert encore —
-   c'est la trace de ce qui a été déposé, et elle se dépointe. */
-.ech-fait { opacity: .72; }
-.warn-inline { color: var(--warning); font-weight: 600; }
 
 .dot-lvl.hors { background: #9aa7b4; }
 .badge.b-hors { background: #eceff2; color: #5b6b7b; }
 body.dark .badge.b-hors { background: #2a3440; color: #9aa7b4; }
 .btn-ghost.danger:hover { color: var(--danger); background: var(--danger-soft); }
-
-/* Le panneau des mises à jour vit dans la feuille partagée depuis le 23/09/2026 (`.maj-*`, voir
-   src/renderer/majui.js) : les deux applications ont le même écran. */
-
-/* Reprendre un cabinet venu d'un autre ordinateur : les mêmes lignes que l'assistant, mais dans une
-   fenêtre. `#setup .wiz-step` est accroché à l'assistant, il ne s'applique pas ici — et réutiliser un
-   nom de la feuille partagée hériterait en silence de règles pensées pour l'autre application. */
-.reprise-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
-.reprise-row {
-  display: flex; align-items: center; gap: 14px; padding: 13px 15px;
-  border: 1px solid var(--border); border-radius: 12px;
-}
-.reprise-row > div:first-child { flex: 1; min-width: 0; }
-.reprise-row .btn { flex-shrink: 0; }
-@media (max-width: 760px) { .reprise-row { flex-wrap: wrap; } }
 
 /* Une écriture en BROUILLARD se distingue à l'œil, sans qu'on ait à lire une colonne (9.2.0).
    L'italique et le fond estompé disent « pas encore de la comptabilité » ; la pastille dans la
@@ -462,7 +328,6 @@ tr.cp-miroir td { background: var(--info-soft); }
 #sa-guide-montant { width: 160px; flex: none; }
 /* Et le sens d'une ligne de guide se LIT : la colonne serrée coupait « Débit » en « D. ». */
 #g-lignes select { min-width: 104px; }
-.sa-aide { flex: 1; min-width: 200px; text-align: end; }
 
 /* La grille elle-même. Les champs remplissent leur cellule et perdent leur bordure : ce qu'on
    regarde en saisissant, c'est l'alignement des colonnes, pas cinquante rectangles. */
@@ -622,12 +487,6 @@ input.touche-in:not([type="checkbox"]):not([type="radio"]):not([type="file"]):no
    depuis toujours dans la feuille partagée — même mesure, même raison. */
 #view p { max-width: 760px; }
 
-/* Le « Passer » de l'assistant : le seul `btn-ghost` du Cabinet qui n'a pas à porter de bordure —
-   il vit à côté du bouton principal et se lit comme l'échappatoire qu'il est. Il porte alors
-   l'autre signe exigé, une couleur qui n'est pas celle du texte courant. La règle est ici et non
-   dans la feuille partagée : `wiz-actions` est une classe du Cabinet. */
-.wiz-actions .btn-ghost { border-color: transparent; color: var(--muted); }
-
 /* ---------- le choix du thème (9.4.3) ----------
    Trois cartes, pas une liste déroulante : une apparence se choisit en la VOYANT. Chaque carte
    porte une maquette miniature — une barre latérale et une page — peinte aux couleurs du thème
@@ -678,18 +537,10 @@ body.dark .theme-ap { border-color: #3c4654; }
 .theme-ap[data-ap="auto"] i { inline-size: 50%; background: var(--pg); }
 .theme-ap[data-ap="auto"] b { inline-size: 50%; --sb: #1a2029; --pg: #12161c; --ln: #343e4c; }
 .theme-ap[data-ap="auto"] i::before { inset-inline: 9px; inset-block-start: 9px; block-size: 24px; border-radius: 4px; background: var(--sb); box-shadow: 0 0 0 1px var(--ln); }
-
-/* « Voir 4 autres lignes » — le bouton qui déplie le reste d'« À faire » (9.4.4). Il suit
-   directement la liste, et rien ne l'en séparait : il se collait à la dernière ligne, donc au texte
-   de l'alerte la plus urgente. Un geste collé à ce qu'il prolonge se lit comme une sixième ligne de
-   la liste, pas comme un bouton. */
-#todo-plus { margin-block-start: 10px; }
-
 /* ------------------------------------------------------------------ la production (9.9.0)
    Une grille client × mois. Chaque case porte UNE pastille, et la pastille porte un signe en plus
    de sa couleur : une couleur seule n'est pas une information (9.4.4) — ni pour qui distingue mal
    le rouge du vert, ni sur une impression, ni pour qui découvre l'écran. */
-.prod-c { inline-size: 1%; padding-inline: 4px !important; }
 .prod-p {
   display: inline-flex; align-items: center; justify-content: center;
   inline-size: 20px; block-size: 20px; border-radius: 5px;
@@ -727,55 +578,16 @@ body.dark .theme-ap { border-color: #3c4654; }
 #c-livres td.tronq .face { display: flex; min-width: 0; }
 #c-livres td.tronq .face-p { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 #c-livres td.tronq .face-m { flex: none; margin-inline-start: 4px; }
-/* « 2 / 5 » : l'univers du compte, plus discret que le compte. */
-.stat .val-sur { font-weight: 600; color: var(--muted); font-size: .8em; }
-/* La liste des dossiers : la colonne Client est SOUPLE — elle prend ce que les chiffres laissent,
-   et le nom se tronque ; jamais sa pastille ni son badge. `max-width: 0` sur la cellule est ce qui
-   lui permet de descendre sous la largeur du texte (même mécanisme que les livres). */
-/* 10.12.0 (H-9, trouvé par `e2e:cabinet` sur dix dossiers) — et un PLANCHER. Sans lui, dès que la
-   colonne « Honoraires » apparaît, `max-width: 0` laissait la colonne descendre à 92 px : TOUS les
-   noms tombaient à quatre lettres (« Phar… », « Tran… »), pendant que le tableau défilait déjà sur
-   le côté — l'écrasement ne gagnait donc rien. L'exemple seul masque cette colonne : le test humain,
-   fait sur l'exemple, ne pouvait pas le voir. 220 px tiennent « Menuiserie Trabelsi SUARL ». */
-/* 10.12.0 (H-9 bis, trouvé par `e2e:cabinet-rendu`) — mais un plancher PREND de la place : posé
-   seul, il faisait déborder la liste de 29 px à 1280 et de 18 px à 1366 (le portable le plus
-   courant, qu'aucun instrument ne mesurait), et la colonne d'actions recouvrait « Reçu le ». La
-   place s'est trouvée ailleurs, sans rien retirer : le badge « provisoire » passe SOUS le mois quand
-   la ligne manque de place (`dl-mois`, le mois lui-même ne se coupe jamais), et les cellules gardent
-   12 px de marge au lieu de 16 au-dessus de 1340. Et la colonne Client ne réclame que 20 % : à 30 %,
-   elle prenait la place avant que « Dernier mois » ait la sienne, et le badge passait à la ligne sur
-   un écran où il tenait. Mesuré dans l'app, sur l'exemple : 1280, 1340, 1341, 1366, 1440, 1920 — le
-   tableau tient partout, aucun nom n'est coupé, le badge reste sur la ligne dès 1340. */
-.dl-table td.dl-client { max-width: 0; width: 20%; min-width: 220px; }
-.dl-table td.dl-mois { white-space: normal; }
-.dl-table td.dl-mois .badge { white-space: nowrap; }
-@media (min-width: 1341px) {
-  table.list.dl-table th, table.list.dl-table td { padding-inline: 12px; }
-}
-.dl-table .dl-cell { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.dl-table .dl-cell .dot-lvl { flex: none; margin-inline-end: 1px; }
-.dl-table .dl-cell .badge { flex: none; }
-.dl-table .dl-nom { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Le nom se tronque, le badge reste entier (U-29). */
-.prod-client { white-space: nowrap; }
-.prod-client .prod-nom { display: inline-block; max-inline-size: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 body.dark .prod-recu   { background: #3a1f20; border-color: #6a3436; color: #f0b4b4; }
 body.dark .prod-saisi  { background: #3a1f20; border-color: #7d3a3c; color: #f6bcbc; }
 body.dark .prod-revise { background: #3a2f18; border-color: #6d5726; color: #f0d29a; }
 body.dark .prod-declare{ background: #1e2a45; border-color: #3a5288; color: #bcd0f5; }
 body.dark .prod-fini   { background: #1c3527; border-color: #2f6045; color: #a8dcc0; }
-/* La légende : une rangée qui passe à la ligne, jamais six lignes empilées sous le tableau. */
-.prod-leg { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-block-start: 12px; align-items: center; }
-.prod-leg span { display: inline-flex; align-items: center; gap: 6px; }
 table.prod tbody tr { cursor: pointer; }
 
 /* ------------------------------------------------------------------ l'équipe (9.9.0) */
 /* La ligne de la personne qui travaille sur CE poste : un repère discret, pas une alarme. */
 tr.eq-moi > td { background: var(--primary-soft); }
-/* Le sélecteur « Je suis » vit DANS le bandeau, sous sa phrase : posé à côté, il se lisait comme
-   un filtre de la page. Un écart de rangée, pas une marge posée à la main — au premier passage à
-   la ligne, une marge horizontale seule ne décide de rien (T-56). */
-.mt-s { margin-block-start: 8px; }
 #eq-moi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 /* 10.14.0 — la phrase prend toute la rangée : le sélecteur passe dessous, comme le dit la règle
    ci-dessus, au lieu de se glisser à côté du nom. */
@@ -834,17 +646,6 @@ a.lien-aide:hover, a.lien-aide:focus-visible { text-decoration-thickness: 2px; }
    se coupe, alignée à droite comme un chemin. */
 .palette .res .main:has(+ .sub) { flex: 0 1 auto; }
 .palette .res .main + .sub { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: end; }
-
-/* 10.14.0 (l'assistant, jusqu'au bout) — la place où la fenêtre du fichier d'appairage dit à qui le
-   message partira, puis ce qui est VRAIMENT parti. La réponse est plus longue que la question : sans
-   hauteur réservée, elle poussait les boutons sous le curseur au moment même du clic (H-E1, dans une
-   fenêtre). */
-.ap-etat { min-height: calc(4 * 1.55 * 13px + 22px); }
-/* Les deux états sont le MÊME encadré (annonce, puis réponse), de la même hauteur : quatre lignes
-   de `.info-box` / `.ok-box` (13 px, interligne 1,55, 11 px de marge intérieure en haut et en bas).
-   Une place réservée en `lh` sur la police du paragraphe laissait l'encadré de la réponse la
-   dépasser de 4 px — et les boutons descendaient sous le curseur au moment du clic (H-E1). */
-.ap-etat > div { min-height: inherit; box-sizing: border-box; }
 
 /* 10.14.1 — La fenêtre de réimport depuis un tableur. Le bilan peut nommer des dizaines de lignes
    écartées : il défile dans la fenêtre, jamais la fenêtre hors de l'écran. */

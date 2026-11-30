@@ -84,20 +84,6 @@
     const trimEnCours = K.today() <= finTrim ? `Le ${KC.TRIMESTRES_PAIE[t - 1][1]} ${s.annee} se termine le ${fmtJour(finTrim)} : on le déclare une fois terminé, sinon il manquerait ses derniers bulletins.` : '';
     const actifs = (L.salaries || []).filter(x => x.actif);
 
-    const lignesBulletins = bulletins.map(b => {
-      const c = b.calcul || {};
-      return `<tr data-bul="${esc(b.id)}">
-        <td class="tronq" title="${esc(nomDe(b.salarieId))}">${esc(nomDe(b.salarieId))}</td>
-        <td class="r nw">${esc(money(c.gross))}</td>
-        <td class="r nw">${esc(money(c.cnssEmployee))}</td>
-        <td class="r nw">${esc(money(KC.round3((c.irpp || 0) + (c.css || 0))))}</td>
-        <td class="r nw"><b>${esc(money(c.net))}</b></td>
-        <td class="r nw">${esc(money(KC.employerChargesOf(c)))}</td>
-        <td class="r nw">${esc(money(c.employerCost))}</td>
-        <td class="nw">${{ 'a-passer': '<span class="badge b-due">à passer</span>', brouillard: '<span class="badge b-part">au brouillard</span>', ecrite: '<span class="badge b-paid">écrite</span>' }[etatDe(b)]}</td>
-        ${RowMenu.cellule('PAIE:' + b.id)}</tr>`;
-    }).join('');
-
     // U-11 — le bouton en couleur est l'ÉTAPE SUIVANTE du mois : un salarié à déclarer, puis les
     // bulletins qui manquent, puis l'écriture. « + Bulletin… » était vert sur un dossier sans
     // salarié — principal ET éteint, c'est-à-dire un geste qu'on montre du doigt et qu'on refuse.
@@ -105,13 +91,6 @@
     // Au brouillard, l'étape suivante est de VALIDER : la paie n'entre dans les livres qu'à ce moment.
     const suivante = !actifs.length ? 'salarie' : manquants ? 'bulletin' : aPasser ? 'ecrire' : auBrouillard ? 'valider' : '';
     const cls = pas => 'btn btn-sm' + (pas === suivante ? ' btn-primary' : '');
-    // U-23 — un bouton éteint dit POURQUOI à côté de lui, pas seulement au survol : l'infobulle ne
-    // se voit ni au clavier ni au doigt (règle 9.4.5). Le `title` reste, pour qui survole.
-    const pourquoiBulletin = actifs.length ? '' : 'Déclare d\'abord un salarié.';
-    const pourquoiEcrire = aPasser ? '' : (bulletins.length ? 'L\'écriture de ce mois est déjà passée : la repasser compterait la paie deux fois.' : 'Aucun bulletin pour ce mois.');
-    const motifs = [pourquoiBulletin && '« + Bulletin » attend un salarié : déclare-le d\'abord.',
-      pourquoiEcrire && (bulletins.length ? '« Passer l\'écriture de paie » : celle de ce mois est déjà passée — la repasser compterait la paie deux fois.'
-        : '« Passer l\'écriture de paie » attend les bulletins du mois.')].filter(Boolean);
     // (plateforme) 1.235.0 — la paie du Cabinet telle que sa maquette (docs/revue-paie-cabinet.md, lots C1 à C3) : qui fait la
     // paie (le choix écrit du client), cinq vues, la frise du mois, un seul bouton principal (l'étape suivante, selon le
     // parcours : tenue au cabinet avec l'accord du client, faite par le client et vérifiée, ou seule), les bulletins rangés

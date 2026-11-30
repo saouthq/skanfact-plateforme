@@ -1904,26 +1904,6 @@
     return { ok: true, ecriture: miroir };
   }
 
-  // 10.10.0 (C-06) — l'extourne d'une écriture de DÉCEMBRE. Elle tombe au 1er janvier, dans le
-  // livre de l'exercice suivant : `extourner` la refuse à juste titre, mais le geste était PROPOSÉ,
-  // puis refusé sans porte. La porte existe depuis la 9.8.0 : « Ouvrir N+1 » pose les extournes des
-  // écritures qui portent le drapeau `extourne`. Ce geste-ci pose le drapeau, et rien d'autre — il
-  // ne touche à aucun chiffre ni à aucun compte d'une validée (même règle que le justificatif joint
-  // à une validée, 9.3.0), et la piste d'audit le nomme.
-  function prevoirExtourne(livre, id, qui, quand) {
-    const e = (livre.ecritures || []).find(x => x.id === id);
-    if (!e) return { ok: false, motif: 'Cette écriture n\'existe pas.' };
-    if (e.statut !== 'validee') return { ok: false, motif: 'On extourne une écriture validée. Un brouillard se modifie ou se supprime.' };
-    if (livre.ecritures.some(x => x.extourneDe === id) || e.extourneeLe) return { ok: false, motif: 'Cette écriture a déjà été extournée.' };
-    if (e.extourne) return { ok: false, motif: `Son extourne est déjà prévue à l'ouverture de ${Number(livre.exercice.annee) + 1}.` };
-    const date = premierDuMoisSuivant(e.date);
-    if (!date || date <= String(livre.exercice.au)) {
-      return { ok: false, motif: `Son extourne tombe le ${fmtJour(date)}, dans cet exercice : extourne-la directement.` };
-    }
-    e.extourne = true;
-    trace(livre, qui, 'extourne prévue', `${e.journal} ${e.piece || ''} n° ${e.numero} → ${fmtJour(date)}, à l'ouverture de ${Number(livre.exercice.annee) + 1}`, quand);
-    return { ok: true, date, annee: Number(livre.exercice.annee) + 1 };
-  }
 
   // Chercher dans tout le journal de l'exercice : pièce, tiers, libellé, compte, numéro, montant.
   // Un comptable cherche « le virement de 1 191 » aussi souvent que « la facture Trabelsi » — un

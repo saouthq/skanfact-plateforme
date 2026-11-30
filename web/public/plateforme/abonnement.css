@@ -89,9 +89,6 @@ body.dark .abo-tete { box-shadow: inset 0 0 0 1px rgba(127, 224, 211, .12); }
 .abo-confirmer[hidden] { display: none; }
 .abo-confirmer p { margin: 0; }
 .abo-confirmer-gestes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-/* (1.122.0) La pastille du pied du menu prend le rouge de l'état quand il est rouge (la grâce, la lecture seule, le dernier
-   jour de l'essai) : orange, elle disait moins que le bandeau rouge de l'accueil (recette du 23/10/2026). */
-.update-pill.warn.alerte { color: var(--danger); background: var(--danger-soft); }
 /* « Ne pas renouveler », en bas de l'onglet, discret : il n'est jamais l'étape suivante. */
 .abo-arret-bas p { margin: 0; }
 .abo-arret-bas .abo-section-tete p { max-width: 68ch; }

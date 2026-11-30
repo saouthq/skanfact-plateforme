@@ -1720,7 +1720,6 @@
   // égalité ; « provisoire » tant qu'il reste des lignes du relevé à écrire. La page part au serveur, qui en fait le PDF.
   const moiNom = () => { const c = ((S && S.collaborateurs) || []).find(x => x.id === S.moi) || {}; return c.nom || c.name || ''; };
   function etatRapprochementHtml(dossier, R, EC) {
-    const L = livresState.livre;
     // Provisoire tant qu'une ligne du relevé n'a pas d'écriture ; une ligne écrite après la date du relevé est un décalage
     // de dates, pas un manque.
     const lignesB = EC.banqueAll, aEcrire = lignesB.filter(x => !x.ecritLe).length, provisoire = aEcrire > 0;
@@ -4691,7 +4690,6 @@
       }
       // « Enregistrer et valider » sans licence : on le dit AVANT d'écrire quoi que ce soit, et la
       // pièce reste dans la grille — elle s'enregistre en brouillard d'un clic (10.14.0).
-      if (puisValider && await refusLicence('Valider une écriture')) return;
       const deux = doublonDe();
       if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.journal)} ${esc(deux.piece)} du ${esc(fmtJour(deux.date))} porte déjà ce numéro. L'enregistrer encore compterait la pièce deux fois.</p>`, 'L\'enregistrer quand même')) return;
       // (plateforme) 1.105.0 — sans réseau, valider attend le serveur : on le dit avant d'écrire, la pièce reste ici.
@@ -4903,7 +4901,6 @@
     const enDemande = toutes.filter(e => achatSx(e) && dateDemandeeSx(dossier, e));
     const cibles = toutes.filter(e => !enDemande.includes(e));
     if (!cibles.length) { await infoDialog('Rien à valider', enDemande.length ? `${enDemande.map(e => e.piece || e.libelle).join(', ')} : sa date est demandée au client ; elle se validera une fois corrigée.` : 'Aucune écriture en brouillard ne correspond.'); return; }
-    if (await refusLicence('Valider un lot d\'écritures')) return;
     // (1.217.0, maquette) « de septembre » : l'exercice est déjà dans la page.
     const quoi = filtre.tout ? 'du brouillard' : filtre.journal ? `du journal ${filtre.journal}` : String(filtre.mois).slice(0, 4) === String(s.annee) ? deMois(filtre.mois) : KC.deMois(moisLabelCourt(filtre.mois));
     // L'accord suit le nombre (10.12.0, vu au test humain) : « Chacune… Celles qui… » sous « Valider
@@ -5299,23 +5296,13 @@
       const dm = KC.dateDuMiroir(livresState.livre, e, jour);
       a.push({ icon: 'contrat', label: 'Contre-passer cette écriture', hint: dm === jour ? 'Une écriture miroir, à la date du jour' : `Une écriture miroir, au ${fmtJour(dm)}`,
         run: () => contrepasserEcriture(root, dossier, e) });
-      // Une écriture de DÉCEMBRE ne s'extourne pas dans ce livre : son extourne tombe au 1er janvier,
-      // dans l'exercice suivant. On ne PROPOSE pas le geste qui sera refusé (C-06) : on propose
-      // celui qui marche — la prévoir, pour qu'« Ouvrir N+1 » la pose.
       // Ni des à-nouveaux (ils ouvrent l'exercice : rien à défaire au 1er février), ni un MIROIR
       // (l'extourne d'une contre-passation rétablirait l'erreur un mois plus tard) : l'extourne est
       // le geste des charges à payer et des produits à recevoir, et de rien d'autre (10.14.0).
       const extournable = e.source !== 'an' && !e.contrepasseDe && !e.extourneDe;
-      const dejaExt = indexDuLivre(livresState.livre).extournees.has(e.id);
-      const dateExt = KC.premierDuMoisSuivant(e.date);
-      const auSuivant = false;
-      const suivante = Number((livresState.livre.exercice || {}).annee) + 1;
-      if (extournable && !dejaExt && !auSuivant) {
+      if (extournable && !indexDuLivre(livresState.livre).extournees.has(e.id)) {
         a.push({ icon: 'horloge', label: 'Extourner au 1er du mois suivant', hint: 'Pour une charge à payer ou un produit à recevoir',
           run: () => extournerEcriture(root, dossier, e) });
-      } else if (extournable && !dejaExt && !e.extourne) {
-        a.push({ icon: 'horloge', label: `Extourner à l'ouverture de ${suivante}`, hint: `Elle sera posée au ${fmtJour(dateExt)}, dans le livre de ${suivante}`,
-          run: () => prevoirExtourneEcriture(root, dossier, e, dateExt, suivante) });
       }
     }
     a.push({ icon: 'texte', label: e.pieceJointe ? 'Remplacer le justificatif…' : 'Joindre un justificatif…',
@@ -5324,7 +5311,6 @@
     // (plateforme) 1.105.0 — la pièce n'est pas encore au serveur : son justificatif attend qu'elle y soit.
     if (e.attente) Object.assign(a[a.length - 1], { hint: 'Une fois partie au serveur, au retour du réseau', off: true,
       run: () => infoDialog('Elle attend le réseau', 'Cette écriture est gardée sur ce poste : son justificatif se joint une fois qu\'elle est partie au serveur, au retour du réseau.') });
-    a.push(...actionsJustifsClient(e));
     // (plateforme) 1.135.0 — l'achat du client porte un justificatif : il s'ouvre d'ici (il n'était que dans le fil).
     if (e.justifClient === true && !e.attente && api.justificatifsEcriture) {
       a.push({ icon: 'ouvrir', label: 'Ouvrir le justificatif du client', court: 'Justificatif',
@@ -5345,10 +5331,6 @@
           { hors: true, apres: async () => {} });
         } });
     }
-    if (e.pieceJointe) {
-      a.push({ icon: 'ouvrir', label: 'Ouvrir le justificatif', hint: esc(e.pieceJointe),
-        run: async () => { try { ditOuverture(await api.ouvrirJustificatif(dossier.id, e.pieceJointe), String(e.pieceJointe).split(/[\\/]/).pop()); } catch (x) { await infoDialog('Justificatif introuvable', plainError(x)); } } });
-    }
     // (plateforme) 1.189.0 — une question au client sur CETTE écriture, posée d'ici (la fenêtre de la révision) : elle porte
     // l'écriture, sa pièce et sa période ; « Envoyer maintenant » ou « Garder pour l'envoi groupé ».
     if (!dossier.manual && api.messagerie && api.question && e.statut !== 'extournee') {
@@ -5367,7 +5349,6 @@
   }
 
   async function extournerEcriture(root, dossier, e) {
-    if (await refusLicence('Extourner une écriture')) return;
     const date = KC.premierDuMoisSuivant(e.date);
     const ok = await confirmDialog('Extourner cette écriture ?',
       `<p>${esc(e.journal)} ${esc(e.piece || '(sans pièce)')} n° ${esc(String(e.numero))} du ${esc(fmtJour(e.date))}.</p><p>Une écriture miroir sera créée et VALIDÉE au ${esc(fmtJour(date))}. L'écriture d'origine ne bouge pas : elle reste dans son mois, avec son numéro — c'est ce qui distingue une extourne d'une contre-passation.</p>`,
@@ -5381,39 +5362,6 @@
     } catch (err) { await infoDialog('Extourne impossible', plainError(err)); }
   }
 
-  async function prevoirExtourneEcriture(root, dossier, e, date, suivante) {
-    const ok = await confirmDialog(`Extourner à l'ouverture de ${suivante} ?`,
-      `<p>${esc(e.journal)} ${esc(e.piece || '(sans pièce)')} n° ${esc(String(e.numero))} du ${esc(fmtJour(e.date))}.</p>
-       <p>Son extourne tombe le <b>${esc(fmtJour(date))}</b> : elle vit dans le livre de ${esc(String(suivante))}, pas dans celui-ci.
-       Elle y sera posée depuis l'onglet <b>Exercice</b>, avec les à-nouveaux de ${esc(String(suivante))}. L'écriture d'origine ne bouge pas.</p>`,
-      'Prévoir l\'extourne');
-    if (!ok) return;
-    try {
-      const r = await api.prevoirExtourne({ dossierId: dossier.id, annee: livresState.annee, id: e.id });
-      livresState.livre = r.livre;
-      drawLivres(root, dossier);
-      if (r.suivantOuvert) {
-        // L'exercice suivant existe déjà : ses à-nouveaux ont été posés SANS elle. On propose le même
-        // geste qu'« Ouvrir N+1 », nommé d'après ce qu'il FERA (10.14.0) : des à-nouveaux validés ne
-        // se refont pas — seule l'extourne entre ; la question disait « Refaire les à-nouveaux », et
-        // le clic répondait « déjà validés » en rouge.
-        const e = r.suivantEtat;
-        const refaire = await confirmDialog(`${r.annee} est déjà ouvert`,
-          e === 'completer'
-            ? `<p>Ses à-nouveaux sont déjà validés : ils ne bougent pas. L'extourne, elle, peut y entrer maintenant, au ${esc(fmtJour(r.date))}, en brouillard.</p>`
-            : e === 'ouvrir'
-              ? `<p>Ses à-nouveaux ne sont pas encore posés : les poser maintenant y fait entrer l'extourne au ${esc(fmtJour(r.date))}.</p>`
-              : `<p>Ses à-nouveaux ont été posés avant cette extourne. Les refaire maintenant la fait entrer au ${esc(fmtJour(r.date))}.</p>`,
-          e === 'completer' ? 'Poser l\'extourne' : e === 'ouvrir' ? 'Poser les à-nouveaux' : 'Refaire les à-nouveaux', false, 'Plus tard');
-        if (refaire) {
-          const o = await api.ouvrirSuivant({ dossierId: dossier.id, annee: livresState.annee });
-          toast(`Extourne posée au ${fmtJour(r.date)} dans le livre de ${o.annee}.`);
-        }
-      } else {
-        toast(`Extourne prévue : elle sera posée au ${fmtJour(r.date)} à l'ouverture de ${r.annee}.`);
-      }
-    } catch (err) { await infoDialog('Extourne impossible', plainError(err)); }
-  }
 
   function brancherVue(el, root, dossier, lignes) {
     const s = livresState;
@@ -5528,20 +5476,9 @@
         if (!e) return [];
         // La MÊME table que la recherche et le brouillard : trois listes séparées auraient divergé
         // au premier ajout (règle 7.29.0).
-        const actions = actionsEcriture(root, dossier, e);
-        if (e.mois && (s.data.paquets || []).some(z => z.month === e.mois && z.path)) {
-          actions.push({ icon: 'loupe', label: 'Voir dans le paquet', court: 'Paquet', hint: `${e.piece} · ${moisLabelCourt(e.mois)}`,
-            run: () => openPack(dossier, e.mois) });
-        }
-        return actions;
+        return actionsEcriture(root, dossier, e);
       }
-      const [piece, mois, journal, date] = String(cle).split('|');
-      const p = (s.data.paquets || []).find(z => z.month === mois);
-      if (!p || !p.path) return [];
-      // 10.14.1 — seule sur sa ligne, l'action porte son mot court (10.12.0) : à 1280 px, « Voir dans
-      // le paquet » (170 px, collé au bord) recouvrait le Crédit du livre-journal lu dans les paquets.
-      return actionsJustifsClient({ piece, mois, journal, date }).concat([{ icon: 'loupe', label: 'Voir dans le paquet', court: 'Paquet', hint: `${piece} · ${moisLabelCourt(mois)}`,
-        run: () => openPack(dossier, mois) }]);
+      return [];
     });
   }
 
@@ -5709,7 +5646,6 @@
       majOk();
       ok.onclick = async () => {
         const corriger = !!(coche && coche.checked);
-        if (corriger && await refusLicence('Contre-passer une écriture')) return;
         ok.disabled = true;
         try {
           const r = await api.importerEcrituresTableur(dossier.id, s.annee, lu.fichier, corriger);
@@ -5772,112 +5708,8 @@
         <strong>${esc(money(total, devise))}</strong></div></div>`;
   }
 
-  // Ouvrir un paquet : on montre ce qu'il contient, on n'extrait que ce qui est demandé.
-  async function openPack(dossier, month) {
-    const p = (dossier.packs || []).find(x => x.month === month);
-    if (!p || !p.path) return;
-    let files, password = null;
-    try { files = await api.listPack(p.path); }
-    catch (e) {
-      const msg = plainError(e);
-      if (/ENOENT|introuvable|no such file/i.test(msg)) {
-        return toast('Le fichier de ce paquet est introuvable sur le disque. Restaure une sauvegarde, ou demande-le à nouveau à ton client.', 'error');
-      }
-      if (!/mot de passe|déchiffr|authenticate/i.test(msg)) return toast(msg, 'error');
-      password = await askPassword('Paquet protégé', 'Ce paquet est scellé par un mot de passe.');
-      if (!password) return;
-      try { files = await api.listPack(p.path, password); }
-      catch (e2) { return toast(plainError(e2), 'error'); }
-    }
-    const order = f => (f.name === '00-page-de-garde.pdf' ? 0 : f.name.startsWith('journaux/') ? 1 : f.name === 'manifeste.json' ? 9 : 5);
-    files.sort((a, b) => order(a) - order(b) || K.parNom(a.name, b.name));
-    // Ce que le manifeste n'annonce pas n'a été comparé à rien — ni son empreinte, ni son existence.
-    // Un paquet fabriqué par SkanFact n'en contient jamais.
-    const trop = files.filter(f => f.annonce === false);
-    modal(
-      `<h2>${esc(dossier.name)} — ${esc(p.label)}</h2>
-       ${/* 10.14.1 — la page de garde se CITE si elle est là : les paquets de l'exemple (fabriqués sans
-             imprimante) n'en ont pas, et « commence par la page de garde » envoyait chercher un fichier
-             absent de la liste juste en dessous. */''}
-       <p class="muted small">${pl(files.length, 'fichier')}. ${files.some(f => f.name === '00-page-de-garde.pdf')
-         ? 'Commence par la page de garde : elle résume le mois et liste ce qui manque.'
-         : 'Ce paquet n\'a pas de page de garde : les journaux s\'ouvrent dans ton tableur, et le manifeste dit ce que ton client a envoyé.'}</p>
-       ${trop.length ? `<div class="warn-box mt"><strong>${pl(trop.length, 'fichier')} ${trop.length > 1 ? 'ne sont pas annoncés' : 'n\'est pas annoncé'} par le manifeste de ton client ${info('p.intrus')}</strong>
-         ${trop.length > 1 ? 'Ils n\'ont' : 'Il n\'a'} été ${trop.length > 1 ? 'vérifiés' : 'vérifié'} par personne : ${trop.length > 1 ? 'ils portent' : 'il porte'} un « ? » dans la liste, et SkanFact pose une question avant l'ouverture.</div>` : ''}
-       <table class="list compact mt"><tbody>${files.map((f, i) => `<tr class="clickable" data-i="${i}">
-         <td>${esc(f.name)}${f.annonce === false ? ' <span class="err-inline" title="non annoncé par le manifeste">?</span>' : ''}</td><td class="r muted nw">${esc(fmtBytes(f.size))}</td></tr>`).join('')}</tbody></table>
-       <div class="modal-actions"><button class="btn" id="xtr">Tout extraire…</button><button class="btn btn-primary" id="ok">Fermer</button></div>`,
-      (layer, close) => {
-        $('#ok', layer).onclick = close;
-        $('#xtr', layer).onclick = () => { close(); extractPack(dossier, month, password); };
-        $$('tr[data-i]', layer).forEach(tr => {
-          tr.onclick = async () => {
-            const f = files[Number(tr.dataset.i)];
-            // Un fichier que le manifeste n'annonce pas a pu être glissé dans le paquet après coup,
-            // par quelqu'un d'autre que le client. Le contrôle d'extension reste le filet du dessous ;
-            // celui-ci prévient AVANT, quand on peut encore ne pas cliquer.
-            if (f.annonce === false) {
-              const suite = await confirmDialog('Ce fichier n\'est pas annoncé par ton client',
-                `<p><strong>${esc(f.name)}</strong> se trouve dans le paquet, mais le manifeste ne le mentionne pas : son empreinte n'a été comparée à rien.</p>
-                 <p class="muted small">Un paquet fabriqué par SkanFact n'en contient jamais. Ouvre-le seulement si tu sais d'où il vient, et demande à ton client dans le doute.</p>`,
-                'Ouvrir quand même', true);
-              if (!suite) return;
-            }
-            try {
-              // Un fichier dont l'extension n'est pas celle d'un document n'est pas lancé : c'est le
-              // nom choisi par l'expéditeur qui déciderait sinon quel programme s'exécute.
-              ditOuverture(await api.openInPack(p.path, f.name, password), f.name);
-            } catch (e) { toast(plainError(e), 'error'); }
-          };
-        });
-      }
-    );
-  }
 
-  // Prévenir le client que son envoi est arrivé. Il envoie son mois et n'entend plus parler de rien :
-  // il ne sait ni si c'est arrivé, ni si c'était lisible, ni s'il manquait quelque chose. Trois
-  // lignes du comptable valent mieux que trois relances du client.
-  function accuseReception(dossier, pack, onDone) {
-    const m = K.accuseMail(S.cabinet, dossier, pack);
-    let change = () => false;
-    modal(
-      `<h2>Accuser réception à ${esc(dossier.name)}</h2>
-       <label class="field">${lbl('Destinataire', 'r.mailTo')}<input type="text" id="a-to" value="${esc(m.to)}" placeholder="adresse@client.tn"></label>
-       <label class="field mt">${lbl('Objet', 'r.mailObjet')}<input type="text" id="a-sub" value="${esc(m.subject)}"></label>
-       <label class="field mt">${lbl('Message', 'r.mailMessage')}<textarea id="a-body" rows="10">${esc(m.body)}</textarea></label>
-       <p class="muted small mt">Le message s'ouvre dans ta messagerie : rien ne part sans que tu cliques sur « Envoyer ».</p>
-       <div class="modal-actions"><button class="btn" id="no">${onDone ? 'Passer' : 'Annuler'}</button>
-       <button class="btn" id="copy">Copier</button>
-       <button class="btn btn-primary" id="ok">Ouvrir dans ma messagerie</button></div>`,
-      (layer, close) => {
-        change = suivreSaisie(layer);
-        $('#no', layer).onclick = () => { close(); if (onDone) onDone(); };
-        $('#copy', layer).onclick = async () => {
-          try { await navigator.clipboard.writeText($('#a-body', layer).value); toast('Texte copié.'); }
-          catch { toast('Copie impossible.', 'error'); }
-        };
-        $('#ok', layer).onclick = async () => {
-          const to = $('#a-to', layer).value.trim();
-          if (to && to !== dossier.email) { try { await api.saveDossier(dossier.id, { email: to }); } catch {} }
-          await api.mail({ to, subject: $('#a-sub', layer).value, body: $('#a-body', layer).value });
-          close(); if (onDone) onDone();
-        };
-      },
-      () => { if (onDone) onDone(); },
-      { garde: () => change() }
-    );
-  }
 
-  async function extractPack(dossier, month, password) {
-    const p = (dossier.packs || []).find(x => x.month === month);
-    if (!p || !p.path) return;
-    try {
-      const r = await api.extractPack(p.path, password, `${dossier.name}-${month}`);
-      if (!r) return;
-      toast(`${pl(r.files, 'fichier')} extrait${r.files > 1 ? 's' : ''}.`);
-      api.reveal(r.dir);
-    } catch (e) { toast(plainError(e), 'error'); }
-  }
 
   // ---------- les formulaires de dossier ----------
   function dossierFields(d) {
@@ -6315,10 +6147,8 @@
           <p>Cette page réunit les clients dont il te manque un mois, avec le message déjà écrit : les mois
           manquants sont nommés dedans, et la relance est enregistrée pour que tu saches, lundi, qui tu as
           déjà relancé.</p>
-          <div class="modal-actions"><button class="btn btn-primary" id="rl-nd">Ajouter un client…</button>
-          <button class="btn" id="rl-imp">Importer un paquet…</button></div></div>`;
+          <div class="modal-actions"><button class="btn btn-primary" id="rl-nd">Ajouter un client…</button></div></div>`;
       $('#rl-nd').onclick = () => newDossierForm();
-      $('#rl-imp').onclick = () => doImport();
       return;
     }
     // 10.12.0 (U-11) — un seul vert : le geste de GROUPE quand il y a plusieurs clients à relancer,
@@ -7408,12 +7238,9 @@
   // deuxième, 0,6 pour le troisième. Le troisième reste léger — c'est le prix de la symétrie avec
   // l'autre application, et c'est pour ça que « Signaler un problème » a quitté Sécurité, où il
   // n'avait rien à faire, pour rejoindre « Aide et dépannage ».
-  // ---------------------------------------------------------------- la licence du cabinet (9.4.0)
+  // ---------------------------------------------------------------- l'abonnement du cabinet
   //
-  // Elle se lit dans le processus principal (hors ligne, `licence.js`) et arrive ici toute faite :
-  // l'état, ce qui est compté, et POURQUOI chaque dossier compte ou ne compte pas. Un écran qui
-  // annoncerait « 7 dossiers comptés » sans pouvoir les nommer serait un chiffre qu'on ne croit pas
-  // — et c'est un chiffre qui décide d'une facture.
+  // Le serveur le déduit (pont-cabinet.js, `licenceStatus`) : l'état, ce qui est compté, et la pastille du haut.
   let licCab = null;
 
   async function chargerLicence() {
@@ -7421,25 +7248,15 @@
     majBandeauLicence();
   }
 
-  // Le bandeau, à trois tons. La décision vient de `licence.pastille`, dont un test exige qu'elle
-  // soit le JUMEAU EXACT de `core.pastilleLicence` : les deux applications doivent dire la même
-  // chose de la même échéance, et aucune ne peut charger le module de l'autre.
+  // Le bandeau, à trois tons.
   function majBandeauLicence() {
     const el = $('#lic-banner');
     if (!el) return;
     const p = (licCab && licCab.pastille) || { show: false };
     // (1.152.0) La pastille de la barre du Cabinet, dessinée comme celle de l'abonnement (deux lignes, son ton).
-    if (window.SkanAbonnementCabinet && window.SkanAbonnementCabinet.peindre) { window.SkanAbonnementCabinet.peindre(el, p); return; }
-    el.hidden = !p.show;
-    el.classList.toggle('warn', p.ton === 'alerte' || p.ton === 'attire');
-    el.classList.toggle('calme', p.ton === 'calme');
-    if (p.show) el.textContent = p.texte;
+    window.SkanAbonnementCabinet.peindre(el, p);
   }
 
-  // Le panneau RELIT l'état à chaque affichage. Le compte change à chaque dossier créé, archivé ou
-  // reçu : un panneau qui garderait l'état lu au démarrage annoncerait un chiffre périmé — et c'est
-  // un chiffre qui décide d'une facture (règle 7.1.x : « un état lu une fois au démarrage se
-  // périme »). Le coût est un appel au processus principal, et rien d'autre.
   // Les droits d'un dossier (9.9.0). Le tableau se dessine à partir de l'état déjà chargé (`S`) :
   // pas d'appel, donc pas de panneau qui apparaît une seconde après le reste.
   function panneauDroits(dossier) {
@@ -7545,18 +7362,6 @@
       <strong>qui</strong> a validé une écriture, et évitent qu'elle le soit par quelqu'un dont ce n'est pas le travail. Un associé
       voit tous les dossiers ; un collaborateur, ceux qu'un associé lui confie, sur la fiche du dossier : <strong>Confier à…</strong>, dans « L'équipe ».</p>`;
 
-    const sel = $('#eq-je-suis', box);
-    if (sel) {
-      sel.onchange = async () => {
-        try {
-          await api.jeSuis(sel.value);
-          S = await api.state();
-          equipe = await api.collaborateurs();
-          dessinerEquipe(document, true);
-          toast(sel.value ? 'C\'est noté : tes gestes porteront ton nom.' : 'Plus personne n\'est déclaré sur ce poste.');
-        } catch (e) { toast(plainError(e), 'error'); }
-      };
-    }
     const add = $('#eq-add', box);
     if (add) add.onclick = () => formCollaborateur(null);
     const caseCode = $('#eq-code', box);
@@ -7670,99 +7475,20 @@
     } catch (e) { await infoDialog('Ce collaborateur reste en place', plainError(e)); }
   }
 
-  async function dessinerLicence(view, dejaLu) {
+  async function dessinerLicence(view) {
     // (plateforme, abonnement du cabinet) Le panneau dit l'abonnement que le serveur déduit, et la pastille du haut avec.
-    if (api.dessinerAbonnementCabinet) {
-      const boite = $('#lic-panel', view);
-      if (boite) await api.dessinerAbonnementCabinet(boite);
-      await chargerLicence();
-      return;
-    }
-    if (!dejaLu) {
-      await chargerLicence();
-      // La page a pu changer pendant l'attente : on redemande l'élément APRÈS, jamais avant
-      // (règle 7.6.0). Sinon on écrit dans un élément détaché, sans que rien ne s'affiche.
-      return dessinerLicence(document, true);
-    }
-    const box = $('#lic-panel', view);
-    if (!box) return;
-    if (!licCab) { box.innerHTML = '<p class="muted small">Chargement…</p>'; return; }
-    if (licCab.erreur) { box.innerHTML = `<div class="warn-box">${esc(licCab.erreur)}</div>`; return; }
-    const c = licCab.comptage || { comptes: 0, liste: [], libres: [], raisons: {} };
-    const boite = licCab.locked ? 'warn-box' : licCab.state === 'active' ? 'ok-box' : 'info-box';
-    box.innerHTML = `
-      <div class="${boite} mb"><b>${esc(licCab.label || '')}</b>${licCab.detail ? '<br>' + esc(licCab.detail) : ''}</div>
-      <p class="small">On vend des <strong>dossiers</strong>, jamais des postes : installe SkanFact Cabinet sur autant
-      d'ordinateurs que tu veux. Ce qui se compte, ce sont tes dossiers <strong>hors SkanFact</strong> —
-      ceux dont le client n'a pas l'application. Les ${licCab.gratuits} premiers sont gratuits.</p>
-      <div class="grid-2 mt">
-        <div><div class="k-label">Comptés</div><div class="ver">${c.comptes}</div></div>
-        <div><div class="k-label">Couverts</div><div class="ver">${licCab.autorises == null ? 'sans limite' : licCab.autorises}</div></div>
-      </div>
-      ${c.comptes ? `<h3 class="mt">Les dossiers comptés ${info('lic.comptes')}</h3>
-        <ul class="small">${c.liste.slice(0, 40).map(d => `<li>${esc(d.name || d.id)} <span class="muted">— ${esc(d.raison)}</span></li>`).join('')}</ul>`
-        : `<p class="muted small mt">Aucun dossier compté pour l'instant.</p>`}
-      ${Object.keys(c.raisons).length ? `<h3 class="mt">Ce qui ne compte pas</h3>
-        <ul class="small">${Object.keys(c.raisons).map(r => `<li>${esc(r)} <span class="muted">— ${pl(c.raisons[r], 'dossier')}</span></li>`).join('')}</ul>` : ''}
-      <h3 class="mt">Ta clé ${info('lic.cle')}</h3>
-      ${licCab.empreinte ? `<p class="small">Empreinte de ta licence ${info('lic.empreinteCle')} :
-        <span class="mono">${esc(licCab.empreinte)}</span>
-        <button type="button" class="btn btn-sm" id="lic-copier-emp">Copier</button></p>` : ''}
-      <label class="field">${lbl('Colle ta clé ici', 'lic.cle')}<textarea id="lic-key" rows="3" spellcheck="false" placeholder="SKAN1.…">${esc(licCab.key || '')}</textarea></label>
-      <div class="modal-actions">
-        ${licCab.key ? '<button class="btn" id="lic-clear">Retirer la clé</button>' : ''}
-        <button class="btn" id="lic-ask">Demander une licence…</button>
-        <button class="btn" id="lic-save" data-enreg>Enregistrer la clé</button>
-      </div>
-      <p class="muted small">Ce qui part dans la demande : ton <strong>empreinte</strong>, le nombre de dossiers comptés
-      et la version. <strong>Jamais un nom de client</strong> — ton portefeuille ne sort pas d'ici.</p>`;
-
-    // Trente-deux caractères affichés sans bouton pour les prendre se recopient à la main,
-    // donc se recopient faux (10.9.2).
-    const cp = $('#lic-copier-emp', box);
-    if (cp) {
-      cp.onclick = () => copierEmpreinte(licCab.empreinte);
-    }
-    const sv = $('#lic-save', box);
-    if (sv) {
-      sv.onclick = async () => {
-        try {
-          licCab = await api.licenceSet($('#lic-key', box).value.trim());
-          majBandeauLicence(); dessinerLicence(document, true);
-          toast('Licence enregistrée.');
-        } catch (e) { await infoDialog('Cette clé n\'a pas été retenue', plainError(e)); }
-      };
-    }
-    const cl = $('#lic-clear', box);
-    if (cl) {
-      cl.onclick = async () => {
-        const ok = await confirmDialog('Retirer la clé ?',
-          '<p>Tu repasses à l\'offre gratuite : trois dossiers hors SkanFact.</p><p>Rien n\'est effacé, et tout reste lisible, importable et exportable — seule la validation d\'une écriture peut attendre si tu dépasses.</p>',
-          'Retirer', true);
-        if (!ok) return;
-        try { licCab = await api.licenceSet(''); majBandeauLicence(); dessinerLicence(document, true); toast('Clé retirée.'); }
-        catch (e) { toast(plainError(e), 'error'); }
-      };
-    }
-    const ask = $('#lic-ask', box);
-    if (ask) {
-      ask.onclick = async () => {
-        try {
-          const m = await api.licenceRequestMail();
-          await api.mail({ to: 'contact@skanfact.tn', subject: m.subject, body: m.body });
-        } catch (e) { await infoDialog('Impossible d\'ouvrir le message', plainError(e)); }
-      };
-    }
+    const boite = $('#lic-panel', view);
+    if (boite) await api.dessinerAbonnementCabinet(boite);
+    await chargerLicence();
   }
 
   // ---------------------------------------------------------------- Réglages → Comptabilité (9.3.0)
   //
-  // Trois panneaux : les touches de la grille, les guides, la correspondance des comptes. Aucun n'a
+  // Les touches de la grille et les guides d'écritures. Aucun n'a
   // de valeur imposée — c'est toute la raison d'être de cet onglet. Les touches surtout : elles se
   // reprennent de l'ancien logiciel du comptable, elles ne s'inventent pas.
 
   const SENS = [['debit', 'Débit'], ['credit', 'Crédit']];
-  let corrBrouillon = null;                 // la table en cours d'édition, tant qu'on n'a pas enregistré
 
   function brancherReglagesCompta(view) {
     // La capture : on APPUIE sur la touche, elle s'inscrit. Tab est une touche comme une autre ici
@@ -7875,29 +7601,6 @@
       } catch (e) { toast(plainError(e), 'error'); }
     };
     dessinerRegimes(view);
-
-    const add = $('#sr-corr-add', view);
-    if (add) {
-      add.onclick = () => {
-        corrBrouillon = lireCorrespondance(view).concat([{ de: '', vers: '', prefixe: false }]);
-        dessinerCorrespondance(view);
-      };
-    }
-    const sv = $('#sr-corr-save', view);
-    if (sv) {
-      sv.onclick = async () => {
-        const table = lireCorrespondance(view).filter(r => r.de || r.vers);
-        const v = KC.correspondanceValide(table);
-        if (!v.ok) { await infoDialog('Cette correspondance n\'entre pas', v.motifs.join('\n')); return; }
-        try {
-          S = await api.saveCorrespondance(table);
-          corrBrouillon = null;
-          dessinerCorrespondance(view);
-          flash($('#sr-corr-saved', view));
-        } catch (e) { toast(plainError(e), 'error'); }
-      };
-    }
-    dessinerCorrespondance(view);
 
     // 9.10.0 — les cycles de révision et le questionnaire de fin d'exercice. Les deux se saisissent
     // et s'enregistrent ENSEMBLE : ce sont les deux moitiés d'une même chose, la méthode du cabinet.
@@ -8267,37 +7970,6 @@
     );
   }
 
-  const lireCorrespondance = view => $$('#sr-corr tr[data-c]', view).map(tr => ({
-    de: $('[data-k=de]', tr).value.trim(),
-    vers: $('[data-k=vers]', tr).value.trim(),
-    prefixe: $('[data-k=prefixe]', tr).checked
-  }));
-
-  function dessinerCorrespondance(view) {
-    const box = $('#sr-corr', view);
-    if (!box) return;
-    const table = corrBrouillon || (S.correspondance || []);
-    box.innerHTML = !table.length
-      ? `<div class="sa-vide">Aucune correspondance. Tant qu'il n'y en a pas, les comptes de tes clients entrent tels quels — ce qui est le bon réglage si ton plan est le leur.</div>`
-      : `<div class="scroll-x"><table class="list compact sa-table"><thead><tr>
-          <th class="nw">Compte du client</th><th class="nw">Compte du cabinet</th><th class="nw">Toute la famille</th><th></th></tr></thead>
-        <tbody>${table.map((r, i) => `<tr data-c="${i}">
-          <td><input data-k="de" value="${esc(r.de || '')}" placeholder="411"></td>
-          <td><input data-k="vers" value="${esc(r.vers || '')}" placeholder="3411"></td>
-          <td><label class="check"><input type="checkbox" data-k="prefixe" ${r.prefixe ? 'checked' : ''}> préfixe</label></td>
-          <td class="sa-sup"><button type="button" class="btn btn-sm" data-cs="${i}" aria-label="Retirer cette correspondance">✕</button></td>
-        </tr>`).join('')}</tbody></table></div>`;
-    $$('[data-cs]', box).forEach(b => {
-      b.onclick = () => {
-        const t = lireCorrespondance(view);
-        t.splice(Number(b.dataset.cs), 1);
-        corrBrouillon = t;
-        dessinerCorrespondance(view);
-      };
-    });
-    if (corrBrouillon !== null) sale(box);
-  }
-
   const REG_TABS = [['compte', 'Ton compte'], ['cabinet', 'Mon cabinet'], ['compta', 'Comptabilité'], ['donnees', 'Données et sécurité'], ['app', 'L\'application']];
 
   // Une seule table pour TROIS choses qui, écrites à trois endroits, divergent toujours : le titre du
@@ -8310,21 +7982,15 @@
     'pan-cabinet': { onglet: 'cabinet', titre: 'Ton cabinet', mots: 'cabinet nom email telephone jour relance tva cnss depot echeance' },
     'pan-appairage': { onglet: 'cabinet', titre: 'Le code de ton cabinet', mots: 'code cabinet client confier dossier mandat accepter' },
     'pan-equipe': { onglet: 'cabinet', titre: 'L\'équipe', mots: 'equipe collaborateur collaborateurs qui saisit valide supervision role droits personne poste partage plusieurs assistant stagiaire chef mission' },
-    'pan-licence': api.dessinerAbonnementCabinet
-      ? { onglet: 'cabinet', titre: 'Ton abonnement', mots: 'abonnement licence payer prix dossiers tenus gratuits payants plafond facture echeance lecture seule anniversaire prorata' }
-      : { onglet: 'cabinet', titre: 'Licence', mots: 'licence cle payer prix dossiers hors skanfact quota gratuit acheter abonnement facture' },
+    'pan-licence': { onglet: 'cabinet', titre: 'Ton abonnement', mots: 'abonnement licence payer prix dossiers tenus gratuits payants plafond facture echeance lecture seule anniversaire prorata' },
     'pan-saisie': { onglet: 'compta', titre: 'La grille de saisie', mots: 'saisie clavier touches raccourci solder recopier dupliquer journal date kilometre grille brouillard validation' },
     'pan-guides': { onglet: 'compta', titre: 'Guides d\'écritures', mots: 'guide modele ecriture type loyer salaire achat tva honoraires steg prerempli abonnement recurrent' },
-    'pan-comptes': { onglet: 'compta', titre: 'Correspondance des comptes', mots: 'correspondance compte plan client cabinet traduire import export numero prefixe' },
     'pan-regimes': { onglet: 'cabinet', titre: 'Les régimes et leurs échéances', mots: 'regime regimes forfaitaire reel tva mensuelle trimestrielle cnss echeance annuelle calendrier fiscal depot' },
     'pan-liasse': { onglet: 'compta', titre: 'Le modèle de liasse', mots: 'liasse nct fiscale bilan actif passif resultat rubrique rubriques etats financiers annuel depot modele' },
     'pan-questionnaire': { onglet: 'compta', titre: 'Révision : cycles et questionnaire', mots: 'revision cycle cycles feuille maitresse lead schedule questionnaire fin exercice question client trésorerie ventes achats immobilisations personnel fiscal capitaux' },
     'pan-donnees': { onglet: 'donnees', titre: 'Tes données', mots: 'donnees sauvegarde sauvegardes copie nuit serveur tunisie restaurer revenir arriere erreur exporter reprendre livres' },
-    'pan-inbox': { onglet: 'donnees', titre: 'Boîte de réception', mots: 'boite reception dossier surveille paquets arrives import mail' },
-    'pan-backup': { onglet: 'donnees', titre: 'Sauvegardes', mots: 'sauvegarde restaurer copie externe usb icloud filet perdu' },
-    'pan-secu': { onglet: 'donnees', titre: 'Sécurité', mots: 'securite mot de passe cle de secours verrouiller chiffrement empreinte' },
+    'pan-secu': { onglet: 'donnees', titre: 'Sécurité', mots: 'securite deconnecter deconnexion session fermer quitter poste' },
     'pan-theme': { onglet: 'app', titre: 'Apparence', mots: 'theme apparence sombre clair nuit dark mode couleur fond ecran yeux' },
-    'pan-maj': { onglet: 'app', titre: 'Mises à jour', mots: 'mise a jour version telecharger installer jeton token maj' },
     'pan-support': { onglet: 'app', titre: 'Aide et dépannage', mots: 'probleme bug journal log support signaler panne aide idee suggestion amelioration proposer fonctionnalite demande manque' },
     'pan-exemple': { onglet: 'app', titre: 'Exemple', mots: 'exemple demo dossiers fictifs essayer decouvrir' }
   };
@@ -8361,10 +8027,6 @@
         </div></div>
       ${reglagesRetour ? `<p class="set-retour"><a class="btn btn-sm" id="set-retour" href="${esc(reglagesRetour.hash)}">← Revenir à ${esc(reglagesRetour.nom)}</a></p>` : ''}
       <div id="set-res" class="set-res" hidden></div>
-      ${/* U-13 — le bandeau existe pour que l'alerte ne se cache pas derrière un onglet (7.32.0).
-            Sur l'onglet qui porte le panneau Sécurité, elle y est dite en entier : le bandeau se tait,
-            sinon la clé de secours se lisait trois fois sur le même écran. */''}
-      <div id="rec-banniere">${recoveryBanner()}</div>
       <div id="set-corps">
       <div class="tabs" id="set-tabs" role="tablist" aria-label="Les réglages du cabinet">${REG_TABS.map(([id, label]) =>
         `<button role="tab" data-tab="${id}" class="${id === reglagesTab ? 'active' : ''}">${label}</button>`).join('')}</div>
@@ -8417,7 +8079,7 @@
         <div id="eq-panel"><p class="muted small">Chargement…</p></div>
       </div>
 
-      ${panneauReg('pan-licence', info(api.dessinerAbonnementCabinet ? 'abo.cab' : 'lic.cab'))}
+      ${panneauReg('pan-licence', info('abo.cab'))}
         <div id="lic-panel"><p class="muted small">Chargement…</p></div>
       </div>
 
@@ -8478,14 +8140,6 @@
         <div class="modal-actions"><button class="btn" id="sr-guide-new">Nouveau guide…</button></div>
       </div>
 
-      ${panneauReg('pan-comptes', info('sa.correspondance'))}
-        <p class="small">Traduire les comptes de tes clients vers les tiens, <strong>à l'import et à l'export</strong>.
-        Une écriture déjà validée n'est jamais réécrite : elle porte le compte sous lequel tu l'as validée.</p>
-        <div id="sr-corr"></div>
-        <div class="sous-table"><button class="btn btn-sm" id="sr-corr-add">Ajouter une ligne</button></div>
-        <div class="modal-actions"><span class="saved" id="sr-corr-saved" hidden></span><button class="btn" id="sr-corr-save" data-enreg>Enregistrer la correspondance</button></div>
-      </div>
-
       ${panneauReg('pan-questionnaire', info('rv.reglages'))}
         <p class="small">Ta méthode de révision, écrite <strong>une fois pour tous tes dossiers</strong>. Les sept cycles
         proposés rattachent un compte à sa feuille maîtresse par son préfixe — le plus long gagne. Si ton cabinet range
@@ -8515,14 +8169,11 @@
       </div>
       </section>
 
-      <!-- Les trois panneaux ci-dessous sont remplis APRÈS coup par drawBackupPanels(). Ils restent
-           donc dans le document quel que soit l'onglet affiché — un onglet dessiné paresseusement
-           les laisserait sur « Chargement… » pour toujours, sans une erreur dans aucune console. -->
       <section data-pane="donnees"${reglagesTab === 'donnees' ? '' : ' hidden'}>
       ${/* (1.333.0) En ligne, l'onglet ne gardait que « Se déconnecter » : les filets du bureau (la copie sur une clé, la clé de
             secours) n'ont plus d'objet, et rien ne disait où sont les livres ni comment les reprendre. Le panneau dit ce que
             la veille du serveur a vu des copies (les mêmes phrases que l'entreprise), et comment reprendre ou défaire. */''}
-      ${api.dessinerSauvegardes ? `${panneauReg('pan-donnees', info('b.donnees'))}
+      ${panneauReg('pan-donnees', info('b.donnees'))}
         <p class="small">Les livres de tes dossiers vivent sur le serveur de SkanFact, en Tunisie : tu les retrouves depuis n'importe quel
         ordinateur en te connectant. Les copies se font toutes seules, sans réglage ; ce qui suit dit ce que la surveillance du serveur en a vu.</p>
         <div id="sv-panel"><p class="muted small">Chargement…</p></div>
@@ -8532,10 +8183,9 @@
         <p class="small">Une erreur à défaire (un import, une suppression) ? Écris au support : l'équipe regarde avec toi ce qui peut revenir,
         dossier par dossier, et te dit ce qui changerait avant de faire quoi que ce soit.</p>
         <div class="modal-actions"><button class="btn" id="sv-support">Défaire une erreur : écrire au support…</button></div>
-      </div>` : ''}
-      ${panneauReg('pan-inbox')}<p class="muted small">Chargement…</p></div>
-      ${panneauReg('pan-backup')}<p class="muted small">Chargement…</p></div>
-      ${panneauReg('pan-secu')}<p class="muted small">Chargement…</p></div>
+      </div>
+      ${panneauReg('pan-secu')}<p class="small">La session ouverte sur ce poste se ferme, et ce qu'il gardait pour consulter tes dossiers sans réseau s'efface.</p>
+        <div class="modal-actions"><button class="btn" id="s-lock">Se déconnecter</button></div></div>
       </section>
 
       <section data-pane="app"${reglagesTab === 'app' ? '' : ' hidden'}>
@@ -8555,49 +8205,30 @@
         </div>
       </div>
 
-      ${panneauReg('pan-maj')}<div id="upd-panel"><p class="muted small">Chargement…</p></div></div>
-
       ${panneauReg('pan-support')}
-        ${supportCab()
-          // (1.332.0) En ligne, la demande part à l'équipe SkanFact et sa réponse revient dans le Cabinet : le panneau le dit,
-          // au lieu de promettre un rapport de l'application de bureau qu'on ne pouvait envoyer nulle part.
-          ? `<p class="small">Une question, quelque chose qui ne marche pas comme prévu : écris à l'équipe SkanFact. Elle te répond ici, dans
+        ${/* (1.332.0) La demande part à l'équipe SkanFact et sa réponse revient dans le Cabinet. */''}
+        <p class="small">Une question, quelque chose qui ne marche pas comme prévu : écris à l'équipe SkanFact. Elle te répond ici, dans
         « Tes demandes au support », en général dans la journée, et un e-mail te prévient que la réponse t'attend.</p>
         <p class="small">Et s'il manque quelque chose, dis-le : ce sont les cabinets qui s'en servent qui décident de la suite.</p>
         <div class="modal-actions"><button class="btn" id="s-support">Écrire au support…</button>
         <button class="btn" id="s-idee">Proposer une amélioration…</button>
-        <button class="btn" id="s-demandes">Tes demandes au support</button></div>`
-          : `<p class="small">Si quelque chose ne va pas, cette fenêtre rassemble ce qu'il faut pour le comprendre :
-        la version, le système, et le journal de l'application. Rien n'en part tout seul.</p>
-        <p class="small">Et s'il manque quelque chose, dis-le : ce sont les cabinets qui s'en servent qui décident de la suite.</p>
-        <div class="modal-actions"><button class="btn" id="s-support">Signaler un problème…</button>
-        <button class="btn" id="s-idee">Proposer une amélioration…</button></div>`}
+        <button class="btn" id="s-demandes">Tes demandes au support</button></div>
       </div>
 
       ${panneauReg('pan-exemple')}
-        ${api.exempleEnLigne ? ((S.dossiers || []).some(d => d.demo)
+        ${(S.dossiers || []).some(d => d.demo)
           ? `<p>Ton <strong>dossier d'exemple</strong> est chargé : une pâtisserie inventée, tenue de A à Z. Rien de ce que tu y fais ne compte, et il n'entre pas dans ton abonnement.</p>
              <div class="modal-actions"><button class="btn" id="r-demo-voir">Ouvrir le dossier d'exemple</button><button class="btn btn-danger" id="r-demo-off">Retirer l'exemple</button></div>`
           : `<p>Charge un <strong>dossier d'exemple</strong> pour essayer le Cabinet sans toucher à un vrai client : une pâtisserie inventée, avec un exercice clôturé,
              un exercice en cours, la paie de trois salariés, deux relevés de banque et ses déclarations. Il te reste ce qu'on fait un vrai matin : déclarer le mois dernier,
              valider le brouillard, rapprocher un relevé.</p>
              <p class="small muted">Il n'entre pas dans ton abonnement, il se retire d'un geste, et tes vrais dossiers ne bougent pas.</p>
-             <div class="modal-actions"><button class="btn" id="r-demo-on">Charger le dossier d'exemple</button></div>`)
-        : (S.dossiers || []).some(d => d.demo)
-          ? `<p>${nbExemple()} dossiers <strong>fictifs</strong> sont chargés : ils montrent les situations que tu rencontreras, dont un client hors SkanFact.
-             Ils disparaîtront d'eux-mêmes au premier vrai paquet importé.</p>
-             <div class="modal-actions"><button class="btn btn-danger" id="r-demo-off">Effacer l'exemple</button></div>`
-          : `<p>Tu peux charger ${nbExemple()} clients fictifs pour voir à quoi ressemble l'application pleine : un client à jour,
-             un en retard, un qui n'a envoyé que du provisoire, un dont les pièces sont incomplètes, et un client hors SkanFact.</p>
-             <p class="small muted">C'est aussi ce qu'il faut montrer à un confrère à qui tu parles de SkanFact.
-             L'exemple s'efface tout seul dès qu'un vrai paquet arrive : aucun risque de mélange.</p>
-             <div class="modal-actions"><button class="btn" id="r-demo-on">Charger l'exemple</button></div>`}
+             <div class="modal-actions"><button class="btn" id="r-demo-on">Charger le dossier d'exemple</button></div>`}
       </div>
       </section>
       </div>`;
-    drawUpdatePanel();
-    drawBackupPanels();
-    if (api.dessinerSauvegardes && $('#sv-panel')) void api.dessinerSauvegardes($('#sv-panel'));
+    if ($('#sv-panel')) void api.dessinerSauvegardes($('#sv-panel'));
+    $('#s-lock').onclick = () => seDeconnecter();
     const svs = $('#sv-support');
     if (svs) svs.onclick = () => ecrireAuSupportCab('question', { sujet: 'Défaire une erreur',
       texte: 'Le dossier : \nCe qui s\'est passé : \nLe jour et l\'heure, juste avant l\'erreur : ', curseur: 'Le dossier : '.length, trous: true });
@@ -8609,7 +8240,6 @@
     // silencieusement inerte, et on atterrit sur le bon panneau dans un onglet masqué.
     const showTab = id => {
       reglagesTab = id;
-      const rb = $('#rec-banniere'); if (rb) rb.hidden = id === REG_PANNEAUX['pan-secu'].onglet;
       $$('#set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
       $$('[data-pane]').forEach(p => { p.hidden = p.dataset.pane !== id; });
       reg.rafraichirSommaire(id);
@@ -8671,19 +8301,16 @@
       if (lieu) { defileur.scrollTop = lieu.haut; window.scrollTo(0, lieu.page); }
       if (vise && location.hash.startsWith('#/reglages')) {
         // (plateforme, abonnement du cabinet) Le panneau est plus haut que l'écran : il arrive par son haut, sans glisser.
-        const haut = vise === 'pan-licence' && api.dessinerAbonnementCabinet ? document.getElementById(vise) : null;
+        const haut = vise === 'pan-licence' ? document.getElementById(vise) : null;
         if (haut) { haut.scrollIntoView({ block: 'start' }); haut.classList.add('flash'); setTimeout(() => haut.classList.remove('flash'), 1600); } else reg.montrer(vise);
       }
       if (aRefuser && location.hash.startsWith('#/reglages')) refus(aRefuser.sel, aRefuser.message);
     });
-    bindRecoveryBanner(view);
-    if ($('#r-demo-on')) $('#r-demo-on').onclick = () => (api.exempleEnLigne ? ouvrirExemple() : (async () => {
-      S = await chargerOuRetirerExemple(true); toast(phraseExemple()); location.hash = '#/dossiers';
-    })());
+    if ($('#r-demo-on')) $('#r-demo-on').onclick = () => ouvrirExemple();
     if ($('#r-demo-voir')) $('#r-demo-voir').onclick = () => ouvrirExemple();
     if ($('#r-demo-off')) $('#r-demo-off').onclick = async () => {
-      if (api.exempleEnLigne && !await confirmerRetraitExemple()) return;
-      try { S = await chargerOuRetirerExemple(false); render(); toast(api.exempleEnLigne ? 'Dossier d\'exemple retiré.' : 'Exemple effacé.'); } catch (e) { toast(plainError(e), 'error'); }
+      if (!await confirmerRetraitExemple()) return;
+      try { S = await chargerOuRetirerExemple(false); render(); toast('Dossier d\'exemple retiré.'); } catch (e) { toast(plainError(e), 'error'); }
     };
     $('#c-save').onclick = async () => {
       // Les trois jours sont bornés côté processus principal, qui écarte SILENCIEUSEMENT ce qui
@@ -8728,254 +8355,18 @@
       } catch (e) { toast(plainError(e), 'error'); }
     };
     if ($('#c-copier-emp')) $('#c-copier-emp').onclick = () => copierEmpreinte(S.cabinet.fingerprint);
-    if ($('#c-pair')) $('#c-pair').onclick = () => remettreAppairage();
   }
 
-  // 10.14.0 (l'assistant, jusqu'au bout) — le fichier d'appairage PART. Enregistré, il ne servait à
-  // rien tant que le comptable n'avait pas écrit lui-même le mail, retrouvé soixante adresses et
-  // expliqué où cliquer dans une application qu'il n'utilise pas. UNE porte pour les deux boutons (le
-  // panneau des Réglages et « Tes premiers pas ») : l'enregistrement, puis le message tout prêt
-  // (`K.mailAppairage`), adressé en copie cachée à chaque client qui a une adresse. Et l'écran dit ce
-  // qui est VRAIMENT parti (E-14) : un lien `mailto:` ne joint pas de fichier, et trop d'adresses le
-  // feraient couper par Windows — elles vont alors dans le presse-papiers, en le disant.
-  async function remettreAppairage() {
-    if (!(S.cabinet.name || '').trim()) {
-      versReglages('pan-cabinet', { sel: '#c-name', message: 'Nomme d\'abord ton cabinet : son nom entre dans le fichier que tes clients importent.' });
-      return;
-    }
-    let r;
-    try { r = await api.exportPairing(); } catch (e) { toast(plainError(e), 'error'); return; }
-    if (!r) return;
-    // L'état porte la date de la remise (10.14.0) : « Tes premiers pas » la lisent.
-    if (r.state) S = r.state;
-    const nomFichier = String(r.path || '').split(/[\\/]/).pop();
-    const m = K.mailAppairage(S.cabinet, S.dossiers, r.fingerprint, nomFichier);
-    const qui = m.avecAdresse
-      ? `<b>${pl(m.avecAdresse, 'client')}</b> ${m.avecAdresse > 1 ? 'ont' : 'a'} une adresse : le message ${m.avecAdresse > 1 ? 'leur' : 'lui'} sera adressé en copie cachée.`
-        + (m.sansAdresse ? ` ${pl(m.sansAdresse, 'autre client', 'autres clients')} n'en ${m.sansAdresse > 1 ? 'ont' : 'a'} pas : ajoute-la sur sa fiche, ou écris-lui à part.` : '')
-      : 'Aucun de tes clients n\'a encore d\'adresse : le message s\'ouvrira sans destinataire, et tu choisiras à qui l\'envoyer.';
-    modal(`<h2>Le fichier est prêt ${info('cab.pairing')}</h2>
-      <p class="small">Il ne contient rien de secret : il s'envoie par mail. Chacun de tes clients qui utilise SkanFact l'importe une fois,
-      puis te lit au téléphone l'empreinte qu'il voit — si c'est la tienne, c'est bien à toi qu'il envoie.</p>
-      <div class="kv mt"><div><span>Fichier</span><span class="small">${esc(r.path)}</span></div>
-        <div><span>Empreinte</span><span class="fingerprint">${esc(r.fingerprint || '')}</span></div></div>
-      <div class="ap-etat mt" id="ap-etat" aria-live="polite"><div class="info-box">${qui}</div></div>
-      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn" id="ap-montrer">Le montrer dans le dossier</button><button class="btn btn-primary" id="ap-ecrire">Écrire à mes clients…</button></div>`,
-      layer => {
-        $('#ap-montrer', layer).onclick = () => api.reveal(r.path);
-        $('#ap-ecrire', layer).onclick = async () => {
-          let res;
-          try { res = await api.mail({ bcc: m.bcc, subject: m.subject, body: m.body, attachment: r.path }); }
-          catch (e) { toast(plainError(e), 'error'); return; }
-          let copiees = false;
-          if (m.bcc.length && !(res && res.bccInclus)) {
-            try { await navigator.clipboard.writeText(m.bcc.join(', ')); copiees = true; } catch (_) { copiees = false; }
-          }
-          const dest = !m.bcc.length ? 'Choisis tes destinataires : aucun client n\'a d\'adresse.'
-            : res && res.bccInclus ? `${m.bcc.length > 1 ? `Les ${m.bcc.length} adresses sont` : 'L\'adresse est'} en copie cachée.`
-              : copiees ? `${m.bcc.length > 1 ? `Les ${m.bcc.length} adresses sont copiées` : 'L\'adresse est copiée'} : colle-${m.bcc.length > 1 ? 'les' : 'la'} dans le champ « Cci ».`
-                : `Ajoute ${m.bcc.length > 1 ? 'ces adresses' : 'cette adresse'} dans le champ « Cci » : ${esc(m.bcc.join(', '))}.`;
-          const piece = res && res.montre ? 'Le fichier est montré dans son dossier : glisse-le dans le message pour le joindre.'
-            : `Joins le fichier au message : ${esc(r.path)}.`;
-          $('#ap-etat', layer).innerHTML = `<div class="ok-box"><b>Ta messagerie s'ouvre avec le message tout prêt.</b> ${dest} ${piece}</div>`;
-          // L'étape suivante n'est plus d'écrire : c'est de fermer (U-11). Le message se rouvre au besoin.
-          const b = $('#ap-ecrire', layer); b.classList.remove('btn-primary'); b.textContent = 'Rouvrir le message…';
-          $('[data-close]', layer).classList.add('btn-primary');
-        };
-      });
-  }
 
-  // ---------- les filets : sauvegardes et sécurité ----------
-  function drawBackupPanels() {
-    const b = $('#pan-backup'), s = $('#pan-secu'), inb = $('#pan-inbox');
-    if (!b || !s || !inb) return;
-    const inf = backupInfo || { list: [], external: {}, packs: {}, dir: '' };
-    const ext = inf.external || {};
-    const list = inf.list || [];
 
-    b.innerHTML = `<h2>Sauvegardes ${info('b.daily')}</h2>
-      <p class="small">Chaque jour, avant la première modification, SkanFact met de côté ton fichier tel qu'il était ce matin-là.
-      Une sauvegarde est prise aussi avant chaque import et avant chaque suppression. Trente jours sont conservés.</p>
-
-      <div class="kv mt">
-        <div><span>Sauvegardes</span><span>${list.length ? `${pl(list.length, 'fichier')} · la plus récente ${esc(fmtWhen(list[0].mtime))}` : '<span class="muted">aucune pour l\'instant</span>'}</span></div>
-        <div><span>${lbl('Copie externe', 'b.external')}</span><span>${ext.dir
-          ? esc(ext.dir) + (ext.lastError ? ` <span class="err-inline">⚠ ${esc(ext.lastError)}</span>` : ext.lastCopy ? ` <span class="muted small">copié ${esc(fmtWhen(Date.parse(ext.lastCopy)))}</span>` : '')
-          : '<span class="muted">aucune — c\'est le seul filet qui te protège d\'une panne de disque</span>'}</span></div>
-        <div><span>Paquets sur ce poste</span><span>${inf.packs && inf.packs.files ? `${pl(inf.packs.files, 'fichier')} · ${esc(fmtBytes(inf.packs.bytes))}` : '<span class="muted">aucun</span>'}</span></div>
-        <div><span>${lbl('Emplacement', 'b.where')}</span><span class="path">${esc(inf.dir || '')}</span></div>
-      </div>
-
-      ${!ext.dir ? `<div class="warn-box mt"><strong>Aucune copie hors de cet ordinateur.</strong>
-        Les sauvegardes quotidiennes sont sur le même disque que tes données : elles ne te sauveront pas d'une panne, d'un vol ou d'un vol d'ordinateur.
-        Choisis une clé USB, un disque externe ou un dossier synchronisé (iCloud Drive, OneDrive).</div>` : ''}
-
-      <h3 class="mt">Sauvegardes et copies</h3>
-      <div class="modal-actions wrap">
-        <button class="btn" id="b-now">Sauvegarder maintenant</button>
-        <button class="btn" id="b-ext">${ext.dir ? 'Changer le dossier de copie…' : 'Choisir un dossier de copie…'}</button>
-        ${ext.dir ? '<button class="btn" id="b-mirror">Copier maintenant</button><button class="btn btn-ghost" id="b-ext-off">Ne plus copier</button>' : ''}
-        <span class="grow"></span>
-        <button class="btn" id="b-open">Ouvrir le dossier</button>
-      </div>
-
-      ${list.length ? `<h3 class="mt">${lbl('Restaurer une sauvegarde', 'b.restore')}</h3>
-      <div class="scroll-x"><table class="list compact"><thead><tr><th>Sauvegarde</th><th class="nw">Date</th><th class="r">Taille</th><th></th></tr></thead>
-      <tbody>${list.slice(0, 40).map((x, i) => `<tr>
-        <td>${esc(x.daily ? 'Quotidienne' : x.name.replace(/-\d{4}-\d{2}-\d{2}_.*$/, '').replace(/_/g, ' '))}
-          <span class="muted small">${x.livres ? '· avec les livres' : '· sans les livres'}</span></td>
-        <td class="nw">${esc(fmtWhen(x.mtime))} <span class="muted small">${esc(ago(x.mtime))}</span></td>
-        <td class="r muted nw">${esc(fmtBytes(x.size + (x.livresSize || 0)))}</td>
-        <!-- Un bouton fantôme n'a ni bordure ni couleur, et c'est ici le bouton du pire jour :
-             celui où l'on vient rechercher ce qu'on a perdu. Il ressemble maintenant à un bouton. -->
-        <td class="actions row-actions"><button class="btn btn-sm" data-restore="${i}">Restaurer cette sauvegarde…</button></td></tr>`).join('')}</tbody></table></div>` : ''}`;
-
-    // La boîte de réception vivait DANS le panneau des sauvegardes, sous un simple <h3>. Ce n'est
-    // pas un filet : c'est la porte par laquelle les paquets ARRIVENT, le geste le plus fréquent de
-    // l'application. Elle a son panneau, et il passe avant les filets.
-    inb.innerHTML = `<h2>${lbl('Boîte de réception', 'b.inbox')}</h2>
-      <p class="small">Le dossier où tu ranges les paquets reçus par mail. SkanFact regarde ce qui est arrivé et te le propose —
-      il n'importe jamais tout seul, et n'efface jamais rien.</p>
-      <div class="kv">
-        <div><span>Dossier surveillé</span><span>${inboxInfo && inboxInfo.dir
-          ? esc(inboxInfo.dir) + (inboxInfo.erreur ? ` <span class="err-inline">⚠ ${esc(inboxInfo.erreur)}</span>`
-            : ` <span class="muted small">${(inboxInfo.nouveaux || []).length ? pl(inboxInfo.nouveaux.length, 'paquet') + ' en attente' : 'rien de nouveau'}</span>`)
-          : '<span class="muted">aucun — tu importes les paquets un par un</span>'}</span></div>
-      </div>
-      <div class="modal-actions wrap">
-        <button class="btn" id="i-pick">${inboxInfo && inboxInfo.dir ? 'Changer de dossier…' : 'Choisir un dossier…'}</button>
-        ${inboxInfo && inboxInfo.dir ? '<button class="btn" id="i-off">Ne plus surveiller</button>' : ''}
-      </div>`;
-
-    s.innerHTML = `<h2>Sécurité</h2>
-      <p class="small">Le fichier de ce cabinet est chiffré avec ton mot de passe (AES-256). Il contient la clé qui ouvre les paquets de
-      tes clients : si ce poste est perdu ou volé, personne ne peut les lire.</p>
-
-      ${/* U-13 — UNE phrase, et l'orange seulement quand il y a un geste à faire. Le panneau disait
-            « Ta clé n'existe qu'ici » dans un encadré orange MÊME une fois la clé enregistrée, puis
-            la même chose une seconde fois dans sa ligne d'état. `undefined` = on ne sait pas encore
-            (la date arrive par une promesse) : on ne crie pas. */''}
-      ${/* 10.14.1 — sans paquet VRAI reçu, la clé ne protège encore rien : l'orange et le bouton vert
-            répétaient au cabinet neuf une menace (« aucun paquet déjà reçu… ») sur des paquets qui
-            n'existent pas, pendant que la visite « Mettre mon cabinet à l'abri » l'amenait ici pour la
-            copie. Le bandeau de la page (`recoveryBanner`) fait déjà ce choix depuis la 9.4.4. */''}
-      ${recoveryAt === null && !paquetsReelsRecus() ? `<p class="small muted mt" id="s-rec-plus-tard">${lbl('Pas encore de clé de secours.', 'b.recovery')}
-      Elle ne protège que les paquets reçus de tes clients, et tu n'en as reçu aucun : enregistre-la au premier paquet — l'application te le rappellera.</p>`
-    : recoveryAt === null ? `<div class="warn-box mt"><strong>${lbl('Tu n\'as jamais enregistré de clé de secours.', 'b.recovery')}</strong>
-      Elle n'existe qu'ici : ni nous, ni personne d'autre ne peut la reconstituer. Sans elle et sans cet ordinateur,
-      <strong>aucun paquet déjà reçu ne pourra plus être ouvert</strong>, et tes clients devront tous réimporter un nouveau
-      fichier d'appairage. Trois minutes maintenant, une fois pour toutes.</div>`
-    : recoveryAt ? `<p class="small ligne-ok mt" id="s-rec-ok"><span aria-hidden="true">✓</span> Clé de secours enregistrée le ${esc(fmtDay(recoveryAt))}
-      ${info('b.recovery')} — vérifie qu'elle n'est pas sur ${CE_POSTE()}.</p>` : ''}
-
-      <div class="modal-actions wrap">
-        <button class="btn${recoveryAt === null && paquetsReelsRecus() ? ' btn-primary' : ''}" id="s-rec">Enregistrer ma clé de secours…</button>
-        <button class="btn" id="s-rec-in">Restaurer une clé de secours…</button>
-        <span class="grow"></span>
-        <button class="btn" id="s-pw">Changer le mot de passe…</button>${info('b.password')}
-        <button class="btn" id="s-lock">Se déconnecter</button>
-      </div>
-
-      <p class="muted small mt">Tu changes d'ordinateur ? N'y crée <strong>jamais</strong> un cabinet neuf : il aurait une autre empreinte,
-      et les paquets de tes clients y seraient refusés. Emporte ton dossier de copie, puis reprends-le depuis l'écran de mot de passe
-      (« J'ai déjà un cabinet sur un autre ordinateur »). <a href="#/aide">Aide → Changer d'ordinateur</a>.</p>
-
-      <p class="muted small mt">À VÉRIFIER avec ton assureur ou ton Ordre : la conservation des pièces de tes clients sur ce poste
-      relève des mêmes obligations que tes archives papier.</p>`;
-
-    const ip = $('#i-pick', inb);
-    if (ip) ip.onclick = async () => {
-      try {
-        const r = await api.pickInbox();
-        if (r) { inboxInfo = r; drawBackupPanels(); toast(r.nouveaux.length ? `${pl(r.nouveaux.length, 'paquet')} en attente dans ce dossier.` : 'Dossier surveillé.'); }
-      } catch (e) { toast(plainError(e), 'error'); }
-    };
-    const io = $('#i-off', inb);
-    if (io) io.onclick = async () => { inboxInfo = await api.clearInbox(); drawBackupPanels(); };
-    $('#b-now').onclick = quickBackup;
-    $('#b-open').onclick = () => api.openDataDir();
-    $('#b-ext').onclick = async () => {
-      try {
-        const r = await api.pickExternal();
-        if (r) { backupInfo = await api.backups(); drawBackupPanels(); toast(r.lastError ? 'Dossier choisi, mais la copie a échoué : ' + r.lastError : 'Copie faite.'); }
-      } catch (e) { toast(plainError(e), 'error'); }
-    };
-    const off = $('#b-ext-off');
-    if (off) off.onclick = async () => {
-      const ok = await confirmDialog('Ne plus copier ?', '<p>Les fichiers déjà copiés restent où ils sont. Plus rien n\'y sera ajouté.</p>', 'Arrêter la copie', true);
-      if (!ok) return;
-      await api.clearExternal(); backupInfo = await api.backups(); drawBackupPanels();
-    };
-    const mir = $('#b-mirror');
-    if (mir) mir.onclick = async () => {
-      const r = await api.mirrorNow();
-      backupInfo = await api.backups(); drawBackupPanels();
-      toast(r.ok ? 'Copie faite.' : 'Copie impossible : ' + (r.lastError || 'support introuvable'), r.ok ? '' : 'error');
-    };
-    $$('[data-restore]', b).forEach(btn => { btn.onclick = () => doRestore(list[Number(btn.dataset.restore)]); });
-
-    $('#s-rec').onclick = exportRecovery;
-    $('#s-rec-in').onclick = importRecovery;
-    $('#s-pw').onclick = changePassword;
-    $('#s-lock').onclick = () => seDeconnecter();
-  }
-
-  // Le bandeau qui ne peut pas se cacher derrière un onglet. Les onglets rangent — mais ils rangent
-  // AUSSI ce qu'il ne faut jamais ranger : cet avertissement-ci ne vivait que dans le panneau
-  // Sécurité, à un écran et demi de défilement. Il est maintenant au-dessus de la barre d'onglets,
-  // et dans « À faire » sur la page d'accueil. Il disparaît le jour où la clé est enregistrée.
-  // Un paquet VRAI, c'est-à-dire reçu d'un client : ceux du jeu d'exemple sont fictifs, et leur perte ne
-  // coûterait rien (10.14.0 — la découverte criait la clé de secours en rouge dès son premier écran).
-  function paquetsReelsRecus() {
-    return (S.dossiers || []).some(d => !d.demo && (d.packs || []).length);
-  }
   // Un exercice est TERMINÉ le lendemain de son 31 décembre (jour local, 5.2.3). Avant, clôturer
   // reste possible mais n'est jamais l'étape suivante : le bouton ne se colore pas (U-11).
   function exerciceTermine(annee) {
     return K.today() > `${annee}-12-31`;
   }
-  function recoveryBanner() {
-    if (recoveryAt !== null) return '';
-    // 9.4.4 — l'avertissement est juste, le MOMENT ne l'était pas. Le tout premier écran d'un
-    // comptable, avant qu'il ait un seul client, était un bandeau rouge : un premier contact qui
-    // menace, et un rouge permanent dès le jour 0 apprend à ignorer le rouge. Tant qu'aucun paquet
-    // n'est arrivé, il n'y a rien à perdre — c'est la règle « un filet se réclame au moment où il
-    // protège encore » (QUESTIONS.md), prise par l'autre bout. Le rouge apparaît au premier paquet,
-    // c'est-à-dire le jour où quelque chose d'irremplaçable est sur ce disque.
-    if (!paquetsReelsRecus()) {
-      return `<div class="banner"><span><strong>Pense à enregistrer ta clé de secours.</strong>
-        C'est elle qui te rendra tes paquets si tu changes d'ordinateur ou si celui-ci est perdu.
-        Trois minutes, une fois pour toutes.</span>
-        <button class="btn btn-sm nw" id="rec-go">Enregistrer ma clé…</button></div>`;
-    }
-    return `<div class="banner danger"><span><strong>Tu n'as pas de clé de secours.</strong>
-      Si cet ordinateur est perdu, aucun paquet déjà reçu ne pourra plus être ouvert et tes clients devront tous
-      refaire leur appairage.</span>
-      <button class="btn btn-primary btn-sm nw" id="rec-go">Enregistrer ma clé…</button></div>`;
-  }
-  // `recoveryAt` vaut `undefined` tant qu'on ne sait pas (la date vit dans app-config.json et arrive
-  // par une promesse), `null` quand il n'y en a pas, un nombre sinon. La distinction compte : sur
-  // « je ne sais pas encore », on ne crie pas.
-  let recoveryAt;
-  // Une seule demande par session : l'import est déjà fait quand on la pose, et redemander à chaque
-  // fois ferait cliquer « Plus tard » sans lire.
-  let cleReclameeCetteSession = false;
-  function chargerRecovery(redessiner) {
-    // (plateforme) Pas de clé de secours en ligne (C4) : « on ne sait pas » reste la réponse, et rien
-    // ne se réclame (ni ligne dans « À faire », ni bandeau).
-    if (api.sansCleDeSecours === true) return Promise.resolve();
-    if (!api.recoveryStatus) { recoveryAt = null; return Promise.resolve(); }
-    const avant = recoveryAt;
-    return api.recoveryStatus().then(r => {
-      recoveryAt = (r && r.exportedAt) || null;
-      // Un état lu une fois au démarrage se périme (règle 7.1.x) : on ne redessine que s'il a
-      // vraiment changé, pour ne pas effacer une saisie en cours.
-      if (redessiner && recoveryAt !== avant && !$('#modal-root').children.length && !$('#palette-root')) render();
-    }).catch(() => { recoveryAt = null; });
-  }
 
   // Les questions sans réponse, résumées dossier par dossier (9.10.0). Lues dans les INDEX, jamais
-  // en déchiffrant soixante livres (mesure de la 9.1.0), et comme `recoveryAt` : on ne redessine
+  // en déchiffrant soixante livres (mesure de la 9.1.0) : on ne redessine
   // que si le chiffre a vraiment changé, pour ne pas effacer une saisie en cours.
   let questionsAttente = [];
   // Ce que les livres savent des employeurs, mois par mois, lu dans le même résumé des index
@@ -9014,142 +8405,10 @@
     });
   }
 
-  async function doRestore(entry) {
-    if (!entry) return;
-    let peek;
-    try { peek = await api.peekBackup(entry.path); }
-    catch (e) {
-      const msg = plainError(e);
-      if (!/autre mot de passe/i.test(msg)) return toast(msg, 'error');
-      const pw = await askPassword('Sauvegarde d\'un autre mot de passe', 'Cette sauvegarde a été chiffrée avec un mot de passe différent de celui d\'aujourd\'hui.', 'Lire');
-      if (!pw) return;
-      try { peek = await api.peekBackup(entry.path, pw); } catch (e2) { return toast(plainError(e2), 'error'); }
-      return confirmRestore(entry, peek, pw);
-    }
-    confirmRestore(entry, peek, null);
-  }
 
-  async function confirmRestore(entry, peek, password) {
-    const dd = peek.actuels.dossiers - peek.dossiers;
-    const dp = peek.actuels.paquets - peek.paquets;
-    const ok = await confirmDialog('Restaurer cette sauvegarde ?',
-      `<p>Sauvegarde du <strong>${esc(fmtWhen(entry.mtime))}</strong>.</p>
-       <table class="list compact"><thead><tr><th></th><th class="r">La sauvegarde</th><th class="r">Maintenant</th></tr></thead>
-       <tbody><tr><td>Dossiers</td><td class="r">${peek.dossiers}</td><td class="r">${peek.actuels.dossiers}</td></tr>
-       <tr><td>Paquets</td><td class="r">${peek.paquets}</td><td class="r">${peek.actuels.paquets}</td></tr>
-       <tr><td>Livres (écritures du cabinet)</td><td class="r">${peek.livres == null ? '<span class="muted">aucun</span>' : peek.livres}</td><td class="r">${peek.actuels.livres || 0}</td></tr></tbody></table>
-       ${dd > 0 || dp > 0 ? `<p class="warn-box mt">Tu perdrais <strong>${dd > 0 ? pl(dd, 'dossier') : ''}${dd > 0 && dp > 0 ? ' et ' : ''}${dp > 0 ? pl(dp, 'paquet') : ''}</strong> enregistrés depuis.</p>` : ''}
-       ${/* Une restauration dit d'abord ce qu'elle ne rendra PAS (T-35) : une quotidienne, ou une
-             sauvegarde d'avant la 9.8.8, ne porte pas les livres. Ils resteront tels qu'ils sont —
-             ni rendus, ni détruits — et c'est écrit avant le clic. */''}
-       ${peek.livres == null && peek.actuels.livres
-         ? `<p class="warn-box mt">Cette sauvegarde <strong>ne porte pas les livres</strong> (${pl(peek.actuels.livres, 'livre')} aujourd'hui) : ils resteront tels qu'ils sont. Seules les sauvegardes prises à la main (« Sauvegarder maintenant ») et celles d'avant un geste important les emportent — pas la sauvegarde quotidienne.</p>`
-         : peek.livres > 1 ? `<p class="small">Les ${pl(peek.livres, 'livre')} de la sauvegarde remplaceront ceux d'aujourd'hui qui portent le même nom.</p>`
-         : peek.livres === 1 ? '<p class="small">Le livre de la sauvegarde remplacera celui d\'aujourd\'hui qui porte le même nom.</p>'
-         : peek.livres === 0 ? '<p class="small">La sauvegarde ne porte aucun livre : ceux d\'aujourd\'hui resteront tels qu\'ils sont.</p>' : ''}
-       <p class="muted small">Une sauvegarde de l'état actuel, livres compris, est prise juste avant : tu pourras revenir en arrière.</p>`,
-      'Restaurer', dd > 0 || dp > 0);
-    if (!ok) return;
-    try {
-      S = await api.restore(entry.path, password);
-      backupInfo = await api.backups();
-      render(); toast('Sauvegarde restaurée.');
-    } catch (e) { toast(plainError(e), 'error'); }
-  }
 
-  function exportRecovery(onDone) {
-    modal(
-      `<h2>Clé de secours</h2>
-       <p class="small">Ce fichier contient la clé qui <strong>ouvre les paquets de tes clients</strong>. Protège-le par un mot de passe
-       (différent de celui de l'application : ce fichier a vocation à quitter cet ordinateur).</p>
-       <div class="warn-box">Range-le <strong>ailleurs que sur ${CE_POSTE()}</strong> : une clé USB dans un tiroir, un coffre, chez ton associé.
-       Une clé de secours posée à côté de l'ordinateur ne protège de rien.</div>
-       <label class="field mt">${lbl('Mot de passe du cabinet', 'b.pwCabinet')}<input type="password" id="p0" autocomplete="current-password"></label>
-       <p class="muted small">Redemandé parce que ce fichier ouvre les comptabilités de tous tes clients : sans ça, n'importe qui passant devant ce poste déverrouillé repartirait avec.</p>
-       <label class="field mt">${lbl('Mot de passe de ce fichier', 'b.pwFichier')}<span class="pw-wrap"><input type="password" id="p1" autocomplete="new-password"><button type="button" class="pw-eye" id="eye">Afficher</button></span></label>
-       <label class="field mt">${lbl('Confirme', 'b.pwConfirme')}<input type="password" id="p2" autocomplete="new-password"></label>
-       <div class="modal-actions"><button class="btn" id="no" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer le fichier…</button></div>`,
-      (layer, close) => {
-        const p1 = $('#p1', layer), p2 = $('#p2', layer);
-        $('#eye', layer).onclick = () => {
-          const t = p1.type === 'password' ? 'text' : 'password';
-          p1.type = t; p2.type = t; $('#eye', layer).textContent = t === 'password' ? 'Afficher' : 'Masquer';
-        };
-        enchainerConfirmation(p1, p2);
-        $('#no', layer).onclick = close;
-        $('#ok', layer).onclick = async () => {
-          // Le refus MONTRE la case (règle 7.20.0) ; un toast seul laissait chercher laquelle.
-          const vm = K.verdictMotDePasse(p1.value, p2.value, 8);
-          if (!vm.ok) return refus(vm.champ === 'confirmation' ? p2 : p1, vm.message);
-          try {
-            const r = await api.exportRecovery(p1.value, $('#p0', layer).value);
-            if (!r) return;
-            close();
-            recoveryAt = Date.now();
-            // Le bandeau et la ligne « À faire » vivent hors de ces trois panneaux : sans un
-            // redessin complet, l'application continuerait de reprocher à quelqu'un ce qu'il vient
-            // très exactement de faire (règle 7.17.0).
-            drawBackupPanels();
-            if (location.hash.startsWith('#/reglages') || location.hash.startsWith('#/dossiers')) render();
-            if (onDone) onDone();
-            const show = await confirmDialog('Clé de secours enregistrée',
-              `<p class="muted small">${esc(r.path)}</p><p>Copie-la maintenant sur une clé USB ou un disque que tu ranges ailleurs, et <strong>efface-la de ${CE_POSTE()}</strong>.</p>`,
-              'La montrer dans le dossier', false, 'Fermer');
-            if (show) api.reveal(r.path);
-          } catch (e) { toast(plainError(e), 'error'); }
-        };
-      }
-    );
-  }
 
-  async function importRecovery() {
-    const ok = await confirmDialog('Restaurer une clé de secours ?',
-      `<p>La clé actuelle de ce cabinet sera <strong>remplacée</strong> par celle du fichier.</p>
-       <p class="muted small">À faire quand tu réinstalles l'application sur un nouvel ordinateur. Si tu le fais par erreur,
-       les paquets déjà reçus avec l'ancienne clé ne s'ouvriront plus. Une sauvegarde est prise juste avant.</p>`,
-      'Continuer', true);
-    if (!ok) return;
-    const pw = await askPassword('Mot de passe de la clé de secours', 'Celui que tu as choisi en l\'enregistrant.', 'Restaurer');
-    if (!pw) return;
-    try {
-      const r = await api.importRecovery(pw);
-      if (!r) return;
-      await refresh(); render();
-      toast('Clé restaurée. Empreinte : ' + r.fingerprint);
-    } catch (e) { toast(plainError(e), 'error'); }
-  }
 
-  function changePassword() {
-    modal(
-      `<h2>Changer le mot de passe</h2>
-       <p class="small">Le fichier du cabinet et toutes ses sauvegardes seront rechiffrés avec le nouveau mot de passe.</p>
-       <label class="field">${lbl('Mot de passe actuel', 'b.pwActuel')}<input type="password" id="p0" autocomplete="current-password"></label>
-       <label class="field mt">${lbl('Nouveau mot de passe', 'b.pwNouveau')}<span class="pw-wrap"><input type="password" id="p1" autocomplete="new-password"><button type="button" class="pw-eye" id="eye">Afficher</button></span><span class="muted small ligne-reservee" id="str"></span></label>
-       <label class="field mt">${lbl('Confirme', 'b.pwConfirme')}<input type="password" id="p2" autocomplete="new-password"></label>
-       <div class="warn-box mt">Il n'y a toujours aucun moyen de le récupérer. Note le nouveau avant de valider.</div>
-       <div class="modal-actions"><button class="btn" id="no" data-close>Annuler</button><button class="btn btn-primary" id="ok">Changer</button></div>`,
-      (layer, close) => {
-        const p1 = $('#p1', layer), p2 = $('#p2', layer);
-        p1.oninput = () => { $('#str', layer).textContent = strengthText(p1.value); };
-        $('#eye', layer).onclick = () => {
-          const t = p1.type === 'password' ? 'text' : 'password';
-          p1.type = t; p2.type = t; $('#eye', layer).textContent = t === 'password' ? 'Afficher' : 'Masquer';
-        };
-        enchainerConfirmation(p1, p2);
-        $('#no', layer).onclick = close;
-        $('#ok', layer).onclick = async () => {
-          const vm = K.verdictMotDePasse(p1.value, p2.value, 8);
-          if (!vm.ok) return refus(vm.champ === 'confirmation' ? p2 : p1, vm.message);
-          try {
-            await api.changePassword($('#p0', layer).value, p1.value);
-            close();
-            backupInfo = await api.backups(); drawBackupPanels();
-            toast('Mot de passe changé. Les sauvegardes ont été rechiffrées.');
-          } catch (e) { toast(plainError(e), 'error'); }
-        };
-      }
-    );
-  }
 
   // ---------- le support de SkanFact, en ligne (1.332.0) ----------
   //
@@ -9283,80 +8542,10 @@
     });
   }
 
-  async function supportDialog() {
-    // (1.332.0) En ligne, le problème part au support de SkanFact : le rapport de bureau ne servait à rien ici.
-    if (supportCab()) return ecrireAuSupportCab('probleme');
-    let inf = {};
-    try { inf = await api.support(); } catch {}
-    // Un gel passé est la première chose à joindre à un rapport : c'est justement ce dont aucune
-    // console n'aurait gardé la trace.
-    const gel = inf.dernierGel ? `\nDernier blocage : ${inf.dernierGel.at} (${inf.dernierGel.silence} s sans réponse)` : '';
-    modal(
-      `<h2>Signaler un problème</h2>
-       <p class="small">Copie ces informations dans ton message : elles disent où en est ton installation, sans rien révéler du contenu de tes dossiers.</p>
-       <pre class="code-box" id="sup">SkanFact Cabinet ${esc(inf.version || '')}
-Système : ${esc(inf.platform || '')} ${esc(inf.arch || '')} · Electron ${esc(inf.electron || '')}
-Dossiers : ${inf.dossiers || 0} · Paquets : ${inf.paquets || 0}
-Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.external && inf.external.lastError ? ' (erreur : ' + esc(inf.external.lastError) + ')' : ''}${esc(gel)}</pre>
-       <div class="modal-actions"><button class="btn" id="log">Ouvrir le journal technique</button><span class="grow"></span>
-       <button class="btn" id="copy">Copier</button><button class="btn btn-primary" id="ok">Fermer</button></div>`,
-      (layer, close) => {
-        $('#ok', layer).onclick = close;
-        $('#log', layer).onclick = () => api.openLog();
-        $('#copy', layer).onclick = async () => {
-          try { await navigator.clipboard.writeText($('#sup', layer).textContent); toast('Copié.'); }
-          catch { toast('Copie impossible.', 'error'); }
-        };
-      }
-    );
-  }
-
-  // ---------- proposer une amélioration (8.1.0) ----------
-  //
-  // Le pendant de « Signaler un problème ». L'application savait recevoir ce qui ne marche pas et
-  // n'avait aucune porte pour ce qui manque — alors qu'un cabinet qui traite soixante dossiers voit
-  // en un mois ce que l'éditeur ne verrait pas en un an.
-  //
-  // Contrairement au signalement, elle n'emporte NI journal NI état du portefeuille : une idée n'a
-  // pas de trace technique, et joindre le nombre de dossiers « au cas où » serait prendre une
-  // information sur le cabinet sans raison. Seule la version part, pour pouvoir répondre que la
-  // chose existe déjà.
-  //
-  // Les deux questions ne sont pas interchangeables : on demande ce qu'on aimerait faire, PUIS
-  // comment on s'en sort aujourd'hui. C'est la seconde qui apprend quelque chose — on propose
-  // toujours une solution, et la solution imaginée est rarement la meilleure.
-  async function ideeDialog() {
-    // (1.332.0) En ligne, l'idée part au support de SkanFact, avec ses deux questions ; la réponse revient ici.
-    if (supportCab()) return ecrireAuSupportCab('idee');
-    let inf = {};
-    try { inf = await api.support(); } catch {}
-    const tech = `SkanFact Cabinet ${inf.version || '?'} · ${inf.platform || '?'}`;
-    modal(
-      `<h2>Proposer une amélioration</h2>
-       <p class="small">SkanFact Cabinet est écrit par une seule personne, et ce sont les cabinets qui s'en servent tous les jours qui décident de la suite. Dis ce qui te manque — même si ça te paraît petit.</p>
-       <label class="field">${lbl('Ce que tu aimerais faire', 'b.ideeQuoi')}
-         <textarea id="idee-quoi" rows="3" placeholder="Ex. : relancer d'un seul geste tous les clients qui n'ont pas envoyé août."></textarea></label>
-       <label class="field">${lbl('Comment tu fais aujourd\'hui', 'b.ideeAuj')}
-         <textarea id="idee-auj" rows="3" placeholder="Ex. : j'ouvre chaque dossier et j'écris un mail à la main."></textarea></label>
-       <p class="small muted">Cette seconde question est celle qui sert le plus : elle dit le vrai problème, et pas seulement la solution imaginée.</p>
-       <p class="small muted">Joint automatiquement : ${esc(tech)}. Rien d'autre — ni journal, ni nom de dossier, ni chiffre de tes clients.</p>
-       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
-       <button class="btn btn-primary" id="idee-send">Préparer le message</button></div>`,
-      (layer, close) => {
-        $('#idee-send', layer).onclick = async () => {
-          const quoi = $('#idee-quoi', layer).value.trim();
-          if (!quoi) return refus('#idee-quoi', 'Dis en une phrase ce que tu aimerais faire.');
-          const auj = $('#idee-auj', layer).value.trim();
-          const body = 'Bonjour,\n\nUne idée pour SkanFact Cabinet.\n\n'
-            + `Ce que j'aimerais faire :\n${quoi}\n\n`
-            + `Comment je fais aujourd'hui :\n${auj || '(non précisé)'}\n\n`
-            + `--- version ---\n${tech}\n`;
-          await api.mail({ to: 'contact@skanfact.tn', subject: `Idée pour SkanFact Cabinet ${inf.version || ''}`, body });
-          close(); toast('Message préparé — relis-le avant de l\'envoyer.');
-        };
-      }
-    );
-  }
+  // (1.332.0) Le problème, comme l'idée, part au support de SkanFact (deux questions pour l'idée : ce qu'on aimerait
+  // faire, PUIS comment on s'en sort aujourd'hui) ; la réponse revient dans le Cabinet.
+  function supportDialog() { return ecrireAuSupportCab('probleme'); }
+  function ideeDialog() { return ecrireAuSupportCab('idee'); }
 
   // ---------- La visite guidée (10.14.0) ----------
   //
@@ -9368,7 +8557,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
   // La progression décrit la PERSONNE, pas le cabinet : elle vit sur ce poste (`prefs`), jamais dans la
   // base chiffrée ni dans les sauvegardes.
   const VISITES_PREF = 'visites';
-  const visitesEtat = () => Object.assign({ faites: {}, reprise: null, vues: {}, proposer: true, porteVue: false }, prefs.get(VISITES_PREF, {}) || {});
+  const visitesEtat = () => Object.assign({ faites: {}, reprise: null, vues: {}, proposer: true }, prefs.get(VISITES_PREF, {}) || {});
   const visitesPoser = modif => { const e = visitesEtat(); modif(e); prefs.set(VISITES_PREF, e); };
   // Les dossiers qui ont leur livre : ceux que l'index connaît, et celui qu'on regarde s'il est ouvert.
   const avecLivre = () => {
@@ -9403,18 +8592,9 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     const r = tous.find(convient);
     return r ? r.id : null;
   }
-  // Les exercices d'un dossier tenu au cabinet, lus dans le résumé des index (jamais dans un livre) :
-  // c'est ce qui permet à la découverte de désigner l'exercice CLOS du garage de l'exemple.
-  function exercicesDe(sorte) {
-    const id = dossierPour(sorte);
-    const q = id && (questionsAttente || []).find(x => x.dossierId === id);
-    return ((q && q.tenu && q.tenu.exercices) || []).map(e => ({ annee: String(e.annee), clos: !!e.clos }));
-  }
   let VISITES = null;
   const visites = () => VISITES || (VISITES = CV.parcours({
-    state: () => S, dossier: dossierPour, exercices: exercicesDe, estExemple: () => (S.dossiers || []).some(d => d.demo),
-    cleSecours: () => (recoveryAt === undefined ? null : recoveryAt !== null),
-    copieExterne: () => !!(backupInfo && backupInfo.external && backupInfo.external.dir),
+    state: () => S, dossier: dossierPour, estExemple: () => (S.dossiers || []).some(d => d.demo),
     // Le nombre d'écritures du livre ouvert : la preuve qu'une pièce a été enregistrée (10.14.1).
     ecritures: () => ((livresState.livre && livresState.livre.ecritures) || []).length,
     // Et ses brouillards : la preuve qu'une pièce vient d'être validée (10.14.1).
@@ -9425,10 +8605,9 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     // Les dossiers qui ont leur livre, et leur nombre : la preuve qu'un livre vient d'être créé (26/09).
     avecLivre: () => avecLivre(), livres: () => avecLivre().size,
     Visite
-  }).filter(v => !(api.visitesAbsentes || []).includes(v.id)));
+  }));
   const visiteParId = id => visites().find(v => v.id === id) || null;
   const visitePage = cle => visiteParId('page-' + cle);
-  const decouverteEnPause = () => { const r = visitesEtat().reprise; return r && r.id === 'decouvrir' ? r : null; };
 
   // Ce qui manque à une visite pour se dérouler, ou null — UNE fonction pour le bouton éteint de « Me
   // guider » et pour le refus au lancement : les deux ne peuvent pas diverger (9.4.5).
@@ -9489,7 +8668,6 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
   }
   async function actionDeVisite(id) {
     if (id === 'poser-cabinet') {
-      if (!String((S.cabinet || {}).name || '').trim()) { await runSetup({ sansPorte: true }); render(); }
       lancerVisite(visiteParId('premiers-pas'));
     } else if (id === 'rester') {
       toast('Bonne exploration ! « Retirer l\'exemple », sur le bandeau du dossier d\'exemple ou dans les Réglages, le retire.');
@@ -9499,10 +8677,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
 
   // Tes premiers pas (10.14.0) : lus sur l'état, jamais cochés à la main (`K.premiersPas`).
   const lesPas = () => K.premiersPas(S, {
-    cleSecours: recoveryAt === undefined ? null : recoveryAt !== null,
-    copieExterne: !!(backupInfo && backupInfo.external && backupInfo.external.dir),
-    tenus: tenusConnus(), decouverte: !!visitesEtat().faites.decouvrir,
-    exempleEnLigne: !!api.exempleEnLigne, exempleCharge: (S.dossiers || []).some(d => d.demo)
+    tenus: tenusConnus(), exempleCharge: (S.dossiers || []).some(d => d.demo)
   });
   // (1.370.0) Le dossier d'exemple en ligne : chargé s'il ne l'est pas (une demi-minute, qui se dit), puis ouvert sur sa
   // comptabilité — c'est là qu'il montre ce que le Cabinet fait.
@@ -9514,14 +8689,10 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     } catch (e) { toast(plainError(e), 'error'); render(); }
   }
   const PAS_ACTIONS = {
-    decouverte: api.exempleEnLigne ? ['Charger le dossier d\'exemple', () => ouvrirExemple()]
-      : ['Faire la découverte', () => { const r = decouverteEnPause(); lancerVisite(visiteParId('decouvrir'), r ? r.i : 0); }],
+    decouverte: ['Charger le dossier d\'exemple', () => ouvrirExemple()],
     cabinet: ['Nommer mon cabinet', () => versReglages('pan-cabinet')],
     equipe: ['Inviter mon équipe', () => versReglages('pan-equipe')],
     clients: ['Ajouter un client…', () => newDossierForm()],
-    appairage: ['Remettre le fichier à mes clients…', () => remettreAppairage()],
-    cle: ['Enregistrer ma clé…', () => versReglages('pan-secu')],
-    copie: ['Choisir un dossier de copie…', () => versReglages('pan-backup')],
     saisie: ['Régler ma grille', () => versReglages('pan-saisie')],
     // (plateforme) Le livre de chaque dossier existe déjà : le premier geste est d'y saisir (C2).
     livre: ['Ouvrir sa saisie', () => ouvrirPremierLivre()]
@@ -9530,8 +8701,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     const e = lesPas().etapes.find(x => x.id === 'travail');
     location.hash = e && e.dossierId ? '#/dossier/' + encodeURIComponent(e.dossierId) + '/comptabilite/saisie' : '#/dossiers';
   }
-  const PAS_VISITES = { decouverte: 'decouvrir', cabinet: 'nommer-cabinet', equipe: 'equipe', clients: 'ajouter-client', appairage: 'appairage',
-    cle: 'cle-secours', copie: 'copie-externe', saisie: 'grille-saisie', livre: 'saisir-piece' };
+  const PAS_VISITES = { cabinet: 'nommer-cabinet', equipe: 'equipe', clients: 'ajouter-client', saisie: 'grille-saisie', livre: 'saisir-piece' };
   const ICONE_GUIDE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>';
   const ICONE_LECTURE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10.2 8.6l5 3.4-5 3.4z"/></svg>';
   const ICONE_COCHE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -9555,7 +8725,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
         const a = PAS_ACTIONS[e.action];
         const encours = e === suivante;
         const guide = !e.fait && PAS_VISITES[e.action] && visiteParId(PAS_VISITES[e.action]) ? PAS_VISITES[e.action] : '';
-        const libelle = a && e.action === 'decouverte' && !api.exempleEnLigne && decouverteEnPause() ? 'Reprendre la découverte' : a && a[0];
+        const libelle = a && a[0];
         return `<li class="${e.fait ? 'fait' : ''}${encours ? ' encours' : ''}">
           <span class="pp-marque">${e.fait ? '✓' : ''}</span>
           <span class="pp-txt"><strong>${esc(e.titre)}${e.facultatif && !e.fait ? ' <span class="pp-facult">facultatif</span>' : ''}</strong><span class="small muted">${esc(e.quoi)}</span></span>
@@ -9815,22 +8985,14 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     const repriseI = rep ? rep.i : 0;
     const exemple = (S.dossiers || []).some(d => d.demo);
     const pp = lesPas();
-    const dec = visiteParId('decouvrir');
     const pas = pp.suivante && visiteParId(PAS_VISITES[pp.suivante.action]);
     const pasPret = !!(pas && !visiteManque(pas));
-    // 26/09 — la découverte est FACULTATIVE : elle ne passe jamais devant un premier pas du métier
-    // (règle des premiers pas, 10.14.0). Elle mène quand l'exemple est chargé (on est en train de
-    // découvrir) ou quand aucun premier pas n'attend. Un cabinet qui tient déjà ses clients ne se
-    // voit plus proposer « Charger l'exemple » en vert à la place de ce qui lui manque.
-    const decouvrirDabord = !!(dec && !et.faites.decouvrir && (exemple || !pasPret));
     const prochain = reprise
       ? { etiq: 'En pause', label: 'Reprendre', titre: reprise.titre, sous: rep.note ? `${rep.texte} — ${rep.note}` : rep.texte, run: () => lancerVisite(reprise, repriseI) }
-      : decouvrirDabord
-        ? { etiq: 'Pour commencer', label: exemple ? 'Commencer la découverte' : 'Charger l\'exemple et découvrir', titre: dec.titre, sous: `${dec.duree} · ${pl(Visite.chapitres(dec.etapes).length, 'chapitre')}`, run: () => lancerVisite(dec) }
-        : pasPret
+      : pasPret
           ? { etiq: 'Prochaine étape', label: 'Me guider', titre: pas.titre, sous: `Premier pas ${pp.etapes.indexOf(pp.suivante) + 1} sur ${pp.total} · ${pas.duree}`, run: () => lancerVisite(pas) }
           : null;
-    const titreHero = reprise ? 'Reprends ta visite là où tu l\'as laissée' : decouvrirDabord ? 'Apprends le Cabinet en le faisant'
+    const titreHero = reprise ? 'Reprends ta visite là où tu l\'as laissée'
       : pp.demarrage ? 'Continue tes premiers pas' : 'Tu as les bases — explore à ton rythme';
     const anneauPas = pp.demarrage;
     const aFait = anneauPas ? pp.faits : nbFaites;
@@ -9883,7 +9045,6 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
           <ul class="g-chiffres">
             <li><b>${gestesFaits}<small> / ${gestes.length}</small></b><span>${gestes.length > 1 ? 'gestes guidés réussis' : 'geste guidé réussi'}</span></li>
             <li><b>${pagesFaites}<small> / ${pages.length}</small></b><span>${pages.length > 1 ? 'écrans découverts' : 'écran découvert'}</span></li>
-            <li><b>${et.faites.decouvrir ? 'Faite' : 'À faire'}</b><span>la découverte de l'exemple</span></li>
           </ul></div>
       </section>
       ${pp.demarrage ? premiersPasPanel(!!prochain) : ''}
@@ -9935,162 +9096,9 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     if (guideQ) filtrer();
   }
 
-  // ---------- assistant de première utilisation ----------
-  //
-  // C'est le premier contact d'un comptable avec le produit. Jusqu'à la 10.13.0, cinq écrans avant de
-  // montrer quoi que ce soit : se nommer, entrer ses clients, poser ses filets, produire le fichier à
-  // remettre. Les trois derniers se passaient — ils protégeaient un portefeuille vide et remettaient un
-  // fichier à des clients qu'on n'avait pas encore.
-  //
-  // 10.14.0 (Skander : « oublie pas le onboarding aussi, et fais le même système : la démo avant l'écran
-  // de démarrage ») — la PORTE d'abord, comme dans l'application entreprise : « Découvrir avec
-  // l'exemple » ou « Commencer avec mon cabinet ». Puis deux questions seulement. Le reste vit dans
-  // « Tes premiers pas », au moment où il sert, chaque étape avec sa visite guidée.
-  //
-  // Le mot de passe reste AVANT la porte : l'état du cabinet est chiffré, exemple compris, et il n'y a
-  // pas de cabinet sans lui.
-  //
-  // Rend 'decouvrir' quand on a choisi la découverte (l'assistant reste EN ATTENTE : le nom manque, il
-  // reprendra à la sortie de l'exemple, sans la porte), sinon rien. `o.sansPorte` : la reprise.
-  function runSetup(o) {
-    const opts = o || {};
-    return new Promise(resolve => {
-      const el = document.createElement('div');
-      el.id = 'setup';
-      document.body.appendChild(el);
-      let etape = 0;
-      const fin = r => { el.remove(); resolve(r); };
-      const et = visitesEtat();
-      const porte = !opts.sansPorte && !et.porteVue && !et.faites.decouvrir;
-      const porteVue = () => visitesPoser(e => { e.porteVue = true; });
-
-      const etapes = [
-        ...(porte ? [{
-          t: 'Bienvenue dans SkanFact Cabinet',
-          porte: true,
-          html: () => {
-            const dec = visiteParId('decouvrir');
-            const nChap = dec ? Visite.chapitres(dec.etapes).length : 0;
-            return `
-            ${/* 10.10.0 (C-03) — cet écran ne peut pas mentir sur ce qu'est le Cabinet : il tient la
-                  comptabilité de chaque dossier, avec ou sans SkanFact chez le client. */''}
-            <p class="lead">Le logiciel de comptabilité de ton cabinet — et <strong>le trait d'union avec ceux de tes clients qui utilisent SkanFact</strong>.</p>
-            <div class="setup-porte mt">
-              <p class="sp-lead">Deux façons de commencer — et tu peux faire l'une puis l'autre.</p>
-              <div class="sp-choix">
-                <article class="pp-choix reco"><span class="pp-choix-badge">Recommandé</span>
-                  <span class="pp-choix-ico">${ICONE_DECOUVRIR}</span>
-                  <h3>Découvrir avec l'exemple</h3>
-                  <p>Six dossiers fictifs, tout remplis : un client à jour, un en retard, un que tu tiens de bout en bout, paie et biens compris. Je te fais faire le tour, sans rien risquer.</p>
-                  <ul class="pp-choix-meta">${dec ? `<li>${esc(dec.duree)}</li>` : ''}${nChap ? `<li>${pl(nChap, 'chapitre')}</li>` : ''}</ul>
-                  <button type="button" class="btn btn-primary" id="w-decouvrir">Commencer la découverte</button></article>
-                <article class="pp-choix"><span class="pp-choix-ico">${ICONE_DEMARRER}</span>
-                  <h3>Commencer avec mon cabinet</h3>
-                  <p>Son nom, puis tes clients — et je te guide ensuite pour chaque premier geste : le fichier à remettre à tes clients, ta clé de secours, ta copie externe.</p>
-                  <ul class="pp-choix-meta"><li>${['', 'Une', 'Deux', 'Trois'][QUESTIONS] || QUESTIONS} ${QUESTIONS > 1 ? 'questions' : 'question'}</li></ul>
-                  <button type="button" class="btn" id="w-next">Commencer avec mon cabinet</button></article>
-              </div>
-              <div class="sp-note"><p>Ce qu'il fait : il tient le livre de chaque dossier — saisie, banque, déclaration, paie, immobilisations, clôture et liasse. Ce qu'il ne fait pas : il ne modifie <strong>jamais</strong> la comptabilité d'un client chez lui, et ne dépose aucune déclaration à ta place. Ce qu'il coûte : rien pour les dossiers dont le client est sur SkanFact, ni pour trois dossiers hors SkanFact ; au-delà, une licence.</p></div>
-            </div>`;
-          },
-          mount: () => {
-            $('#w-decouvrir', el).onclick = () => { porteVue(); fin('decouvrir'); };
-          },
-          next: () => { porteVue(); return true; }
-        }] : []),
-        {
-          t: 'Ton cabinet',
-          html: () => `
-            <p class="small">Ce nom apparaît en bas des relances que tu envoies et dans le fichier que tes clients importeront.</p>
-            <div class="grid-2 mt">
-              <label class="field obligatoire span-2">${lbl('Nom du cabinet', 'cab.name')}<input type="text" id="w-name" value="${esc(S.cabinet.name || '')}" placeholder="Cabinet Ben Salah"></label>
-              <label class="field">${lbl('Email', 'cab.email')}<input type="email" id="w-email" value="${esc(S.cabinet.email || '')}" placeholder="contact@cabinet.tn"></label>
-              <label class="field">${lbl('Téléphone', 'cab.phone')}<input type="tel" id="w-phone" value="${esc(S.cabinet.phone || '')}" placeholder="+216 …"></label>
-              <label class="field narrow">${lbl('Jour de relance', 'cab.relanceDay')}
-                <span class="suffixe"><span class="suffixe-av">le</span><input type="number" id="w-day" min="1" max="28" value="${Number((S.settings || {}).relanceDay) || 10}"><span class="suffixe-ap">de chaque mois</span></span></label>
-            </div>`,
-          next: async () => {
-            const nom = $('#w-name', el).value.trim();
-            // 10.10.0 (C-01) — le refus se MONTRE (7.0.0) : un message passager de deux secondes et
-            // un bouton qui ne bouge pas se lisaient comme « le bouton ne marche pas ». On amène le
-            // champ, on y met le curseur, on le marque — et l'étoile dit, avant le clic, qu'il est
-            // obligatoire.
-            if (!nom) return refus($('#w-name', el), 'Donne un nom à ton cabinet : il signe tes relances et le fichier que tes clients importent.');
-            S = await api.saveCabinet({
-              name: nom, email: $('#w-email', el).value.trim(), phone: $('#w-phone', el).value.trim(),
-              settings: { relanceDay: Number($('#w-day', el).value) }
-            });
-            return true;
-          }
-        },
-        {
-          t: 'Tes clients',
-          mount: () => brancherApercuListe($('#w-clients', el), $('#w-apercu', el), null),
-          html: () => `
-            <p class="small">Mets-les <strong>tous</strong>, même ceux qui n'utilisent pas encore SkanFact : l'application devient le tableau de bord
-            de ton portefeuille, et rien n'est réclamé à ceux qui n'ont pas commencé.</p>
-            <label class="field mt">${lbl('Un client par ligne', 'd.liste')}
-              <textarea id="w-clients" rows="8" placeholder="Menuiserie Trabelsi SUARL ; 1122334A/M/P/000 ; contact@trabelsi.tn ; +216 22 333 444&#10;Pharmacie El Menzah&#10;Café des Jasmins ; ; jasmins@example.tn"></textarea></label>
-            <div id="w-apercu" class="apercu-liste" aria-live="polite"></div>
-            <p class="muted small">${CONSIGNE_LISTE}</p>
-            <p class="muted small">Pas envie maintenant ? Passe : tu pourras charger un jeu d'exemple ou ajouter tes clients un par un.</p>`,
-          next: async () => {
-            const txt = $('#w-clients', el).value.trim();
-            if (!txt) return true;
-            const r = await api.importDossiers(txt);
-            S = r.state;
-            if (r.added) toast(`${pl(r.added, 'client')} ajouté${r.added > 1 ? 's' : ''}.`);
-            if (r.ignorés && r.ignorés.length) toast(`${pl(r.ignorés.length, 'doublon')} ignoré${r.ignorés.length > 1 ? 's' : ''} : ${r.ignorés.slice(0, 3).join(', ')}`, 'error');
-            return true;
-          }
-        },
-      ];
-      // Le nombre de questions se DÉDUIT des écrans (la porte n'en est pas une) : écrit à la main, il
-      // mentirait au premier écran ajouté (9.4.2).
-      const QUESTIONS = etapes.filter(e => !e.porte).length;
-
-      function draw() {
-        const e = etapes[etape];
-        const derniere = etape === etapes.length - 1;
-        el.innerHTML = `<div class="wiz-card${e.porte ? ' wiz-porte' : ''}">
-          ${/* Le compte se DÉDUIT du nombre d'écrans — écrit à la main, il mentirait au premier écran
-                ajouté (défaut corrigé en 9.4.2). La porte n'est pas un écran de questions. */''}
-          ${e.porte ? '' : `<div class="wiz-dots"><span class="wiz-compte">Question ${etapes.filter(x => !x.porte).indexOf(e) + 1} sur ${QUESTIONS}</span>
-            ${etapes.filter(x => !x.porte).map(x => `<span class="${x === e ? 'on' : etapes.indexOf(x) < etape ? 'done' : ''}"></span>`).join('')}</div>`}
-          <h1>${esc(e.t)}</h1>
-          <div class="wiz-body">${e.html()}</div>
-          ${e.porte ? '' : `<div class="wiz-actions">
-            ${etape > 0 && !etapes[etape - 1].porte ? '<button class="btn" id="w-back">← Retour</button>' : ''}
-            <span class="grow"></span>
-            <button class="btn btn-ghost" id="w-skip">Passer</button>
-            <button class="btn btn-primary" id="w-next">${derniere ? 'Commencer' : 'Continuer'}</button>
-          </div>`}</div>`;
-        if (e.mount) e.mount();
-        typographie(el);
-        const b = $('#w-back', el); if (b) b.onclick = () => { etape--; draw(); };
-        const s = $('#w-skip', el); if (s) s.onclick = () => { if (derniere) { fin(); render(); return; } etape++; draw(); };
-        $('#w-next', el).onclick = async () => {
-          const btn = $('#w-next', el);
-          btn.disabled = true;
-          let ok = true;
-          try { ok = await e.next(); } catch (ex) { toast(plainError(ex), 'error'); ok = false; }
-          btn.disabled = false;
-          if (!ok) return;
-          if (derniere) { fin(); render(); return; }
-          etape++; draw();
-        };
-        const first = el.querySelector('input, textarea');
-        if (first) first.focus();
-        else if (e.porte) $('#w-decouvrir', el).focus();
-      }
-      draw();
-    });
-  }
-
   // ---------- recherche rapide (Cmd+K) ----------
   //
-  // La palette vit à z-index 60 dans la feuille partagée, sous les fenêtres (400), sous l'assistant
-  // (250) et sous l'écran de verrouillage (200). Elle s'ouvrait quand même — DERRIÈRE — et prenait
+  // La palette vit à z-index 60 dans la feuille partagée, sous les fenêtres (400). Elle s'ouvrait quand même — DERRIÈRE — et prenait
   // le clavier avec `focus()` : la frappe suivante partait dans un champ invisible. Rien à l'écran,
   // rien en console, et le comptable en concluait que l'application était bloquée. C'est le
   // symptôme exact de la 5.2.2, réintroduit par une palette neuve.
@@ -10099,9 +9107,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
   // — une fenêtre qui s'ouvre pendant que la palette est là — est tenu par `modal()`, qui la referme.
   function palettePossible() {
     return !$('#palette-root')
-      && !$('#modal-root').children.length
-      && !$('#setup')
-      && !($('#lock-screen') && !$('#lock-screen').hidden);
+      && !$('#modal-root').children.length;
   }
 
   function openPalette() {
@@ -10128,7 +9134,7 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
       // Un réglage par PANNEAU, engendré depuis REG_PANNEAUX : taper « clé de secours » mène au
       // panneau Sécurité, pas en haut d'une page. Une liste écrite à la main se périmerait au
       // prochain découpage — c'est exactement ce qui est arrivé côté entreprise en 7.30.0.
-      ...Object.keys(REG_PANNEAUX).filter(id => !(api.panneauxAbsents || []).includes(id)).map(id => ({
+      ...Object.keys(REG_PANNEAUX).map(id => ({
         kind: 'réglage', main: `Réglages → ${REG_PANNEAUX[id].titre}`,
         text: K.sansAccents('reglages ' + REG_PANNEAUX[id].titre + ' ' + REG_PANNEAUX[id].mots),
         go: () => versReglages(id)
@@ -10227,173 +9233,6 @@ Copie externe : ${esc((inf.external && inf.external.dir) || 'aucune')}${inf.exte
     $('#pal-q', root).oninput = () => { sel = 0; draw(); };
     draw();
     $('#pal-q', root).focus();
-  }
-
-  // ---------- mises à jour ----------
-  // Même mécanique que dans SkanFact, avec un canal séparé : l'app cabinet ne reçoit QUE ses
-  // versions à elle. Sur macOS l'app n'est pas signée, donc elle se remplace elle-même dans le
-  // dossier Applications puis se relance — c'est ce que fait mac-update.sh.
-  // L'écran vit dans `src/renderer/majui.js` depuis le 23/09/2026, le même que celui de l'app
-  // entreprise (« le même workflow que Apple », Skander). Ici ne restent que le jeton d'accès, la
-  // panne de relais et les branchements.
-  const ICONE_CAB = '<span class="brand-mark cab"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>';
-  function drawUpdatePanel() {
-    const el = $('#upd-panel'); if (!el) return;
-    const a = upd.app || {};
-    const macNonSigne = a.platform === 'darwin' && !a.macSigned;
-    // Avec le relais, il n'y a rien à saisir : c'est lui qui détient l'accès au dépôt. On ne montre
-    // pas un champ que personne n'a à remplir.
-    // Un relais en panne se dit : un écran qui affirme « rien à configurer » devant une mise à jour
-    // impossible laisse le comptable sans recours.
-    const noteRelais = a.relayFailure ? `<p class="small mt" style="color:var(--danger)">${esc(a.relayFailure)}</p>` : '';
-    // Trois états, un seul interrupteur (`a.private`, qui vaut `GITHUB.private` dans main.js) :
-    // relais en place → rien à saisir ; dépôt privé → le champ jeton ; dépôt public → rien non plus,
-    // sinon un bouton pour retirer un jeton devenu inutile. Avant la 7.26.0, cet écran affirmait
-    // « SkanFact est distribué depuis un dépôt privé » alors que le dépôt était public depuis
-    // treize versions : le comptable cherchait un jeton que personne n'avait à lui donner.
-    const jeton = a.relay
-      // La ligne « Mises à jour automatiques — Activées » le dit déjà (23/09/2026).
-      ? ''
-      : a.private ? noteRelais + `<div class="token-box">
-      <div class="k-label">Accès au dépôt</div>
-      <p class="small muted">SkanFact est distribué depuis un dépôt privé : un jeton de lecture est nécessaire pour recevoir les mises à jour.
-      Demande-le à qui t'a remis l'application. Il reste sur cet ordinateur et ne sert qu'à télécharger les nouvelles versions.</p>
-      <div class="inline"><input type="text" id="u-token" placeholder="${a.hasToken ? 'Jeton enregistré ✓ — en coller un nouveau pour le remplacer' : 'github_pat_… ou ghp_…'}" autocomplete="off" spellcheck="false">
-      <button class="btn btn-sm" id="u-token-save">Enregistrer le jeton</button>${a.hasToken ? '<button class="btn btn-sm btn-ghost" id="u-token-clear">Retirer</button>' : ''}</div>
-    </div>`
-        : noteRelais + (a.hasToken ? `<div class="token-box">
-      <div class="k-label">Ancien jeton d'accès</div>
-      <p class="small muted">Les mises à jour arrivent sans rien présenter. Un jeton datant de l'époque où le dépôt était privé est encore enregistré sur cet ordinateur ; il ne sert plus à rien.</p>
-      <div class="inline"><button class="btn btn-sm btn-ghost" id="u-token-clear">Retirer ce jeton</button></div>
-    </div>` : '');
-
-    el.innerHTML = MajUI.panneau({
-      p: 'u', nom: 'SkanFact Cabinet', icone: ICONE_CAB, a, u: upd,
-      notes: notesMaj(upd.notes), quand: quandVerif(a.lastCheck), macNonSigne,
-      tokenManquant: !a.relay && a.private && (upd.state === 'token' || !a.hasToken),
-      heures: a.autoEvery ? Math.round(a.autoEvery / 3600000) : 0,
-      canaux: upd.canaux, aideEssai: info('u.essai'), fin: jeton
-    });
-
-    const relire = async () => { upd.app = await api.updVersion(); drawUpdatePanel(); };
-    const verifier = async () => {
-      upd.state = 'checking'; drawUpdatePanel();
-      const r = await api.updCheck();
-      if (r && (r.state === 'dev' || r.state === 'token' || r.state === 'error')) {
-        upd.state = r.state === 'dev' ? 'idle' : r.state; upd.message = r.message || '';
-        // Le détail et la gravité voyagent avec le message, sinon « Détails techniques » et le gris
-        // ne servent que pour les erreurs venues d'un événement — jamais pour celles qu'on lit
-        // après avoir cliqué.
-        upd.detail = r.detail || ''; upd.soft = !!r.soft;
-        drawUpdatePanel();
-      }
-      // Le repli automatique a pu débrancher le relais : on relit l'état plutôt que de continuer à
-      // annoncer « rien à configurer ».
-      upd.app = await api.updVersion();
-      drawUpdatePanel();
-    };
-    if ($('#u-check')) $('#u-check').onclick = verifier;
-    if ($('#u-retry')) $('#u-retry').onclick = async () => {
-      upd.percent = 0; drawUpdatePanel();
-      const r = await api.updDownload();
-      if (r && r.state === 'error') { upd.state = 'error'; upd.message = r.message || ''; upd.detail = r.detail || ''; upd.soft = !!r.soft; drawUpdatePanel(); }
-    };
-    if ($('#u-releases')) $('#u-releases').onclick = () => api.updOpenReleases();
-    if ($('#u-log')) $('#u-log').onclick = () => api.openLog();
-    if ($('#u-beta')) $('#u-beta').onchange = async (ev) => {
-      const on = ev.target.checked;
-      if (on) {
-        const ok = await confirmDialog('Recevoir les versions d\'essai',
-          '<p>Les versions d\'essai arrivent avant les autres et peuvent contenir des défauts.</p>' +
-          '<p class="small">Elles s\'installent <b>par-dessus SkanFact Cabinet</b> et travaillent sur les mêmes dossiers, les mêmes paquets et la même clé. Une sauvegarde va être prise tout de suite, avant tout changement.</p>' +
-          '<p class="small">Tu pourras revenir au canal normal à tout moment en désactivant « Versions d\'essai ».</p>',
-          'Recevoir les versions d\'essai');
-        // Un refus DÉCOCHE vraiment la case : la laisser cochée après un « Annuler » ferait croire
-        // que le canal est armé alors qu'il ne l'est pas.
-        if (!ok) { ev.target.checked = false; return; }
-        // Le filet, pris AVANT d'armer le canal : au moment où la bêta s'installera, le comptable
-        // sera ailleurs, et il sera trop tard pour y penser.
-        try { await api.backupNow('avant-beta'); } catch { /* pas de filet ≠ pas de canal */ }
-      }
-      const r = await api.updSetBeta(on);
-      upd.app = { ...(upd.app || {}), beta: r.beta };
-      upd.state = 'idle';
-      drawUpdatePanel();
-      toast(r.beta ? 'Versions d\'essai activées — sauvegarde « avant-beta » prise' : 'Retour au canal normal');
-      verifier();
-    };
-    if ($('#u-install')) $('#u-install').onclick = () => installerMaj($('#u-install'));
-    if ($('#u-token-save')) $('#u-token-save').onclick = async () => {
-      const t = $('#u-token').value.trim();
-      if (!t) return toast('Colle un jeton d\'abord', 'error');
-      if (!/^(github_pat_|ghp_|gho_|ghs_)[A-Za-z0-9_]+$/.test(t)) return toast('Ce n\'est pas un jeton GitHub : il commence par github_pat_ ou ghp_', 'error');
-      const r = await api.updSetToken(t);
-      upd.app = { ...(upd.app || {}), hasToken: r.hasToken };
-      upd.state = 'idle'; toast('Jeton enregistré');
-      verifier();
-    };
-    if ($('#u-token-clear')) $('#u-token-clear').onclick = async () => {
-      const r = await api.updSetToken('');
-      upd.app = { ...(upd.app || {}), hasToken: r.hasToken };
-      upd.state = 'idle'; drawUpdatePanel();
-    };
-    // Le panneau vient d'APPARAÎTRE (un nouvel élément, pas un redessin par un événement) : on
-    // relit les canaux et on cherche, comme macOS quand on ouvre « Mise à jour de logiciels ».
-    const neuf = !el.dataset.monte;
-    el.dataset.monte = '1';
-    if (!upd.app) relire().then(ouvrirPanneauMaj);
-    else if (neuf) ouvrirPanneauMaj();
-  }
-
-  async function installerMaj(b) {
-    // U-09 : redémarrer pour installer ferme l'application SANS passer par la question de la
-    // fermeture (l'installeur de Windows arrête le processus, le script de macOS attend sa fin). On
-    // pose donc la même question AVANT, ici.
-    const enCours = nomsDesSaisies();
-    let force = false;
-    if (enCours.length) {
-      const ok = await confirmDialog(
-        enCours.length > 1 ? 'Des pièces ne sont pas enregistrées' : 'Une pièce n\'est pas enregistrée',
-        `<p>${enCours.length > 1
-          ? `Des pièces commencées ne sont pas enregistrées : <b>${enCours.map(esc).join('</b>, <b>')}</b>.`
-          : `Une pièce commencée pour <b>${esc(enCours[0])}</b> n'est pas enregistrée.`}
-          Redémarrer maintenant la perd. Enregistre-la en brouillard d'abord : elle ne prend aucun numéro.</p>`,
-        'Redémarrer sans l\'enregistrer', true);
-      if (!ok) return;
-      force = true;
-    }
-    if (b) { b.disabled = true; b.textContent = 'Redémarrage…'; }
-    const r = await api.updInstall(force ? { force: true } : undefined);
-    if (r && r.state === 'error') { upd.state = 'error'; upd.message = r.message; upd.detail = r.detail || ''; upd.soft = !!r.soft; drawUpdatePanel(); }
-  }
-
-  // Les notes de version (le CHANGELOG, en Markdown) rendues par le module partagé.
-  const notesMaj = md => MajUI.notesHtml(md);
-
-  // À l'ouverture du panneau, comme macOS : la vraie dernière version d'essai publiée, et une
-  // recherche si la dernière date.
-  function ouvrirPanneauMaj() {
-    api.updCanaux().then(c => { upd.canaux = c || null; drawUpdatePanel(); }).catch(() => {});
-    const a = upd.app || {};
-    if (a.packaged && (!upd.state || upd.state === 'idle' || upd.state === 'none') && Date.now() - (a.lastCheck || 0) > 60 * 1000) {
-      const b = $('#u-check'); if (b) b.click();
-    }
-  }
-
-  // La fenêtre de Sparkle, une fois par version et par jour au plus (voir majui.js).
-  function proposerInstallation(ev) {
-    const p = $('#upd-panel');
-    if (p && p.offsetParent) return;
-    if (document.querySelector('#modal-root .modal')) return;
-    const lire = k => { try { return localStorage.getItem(k); } catch (_) { return null; } };
-    const ecrire = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* rappel perdu, rien de grave */ } };
-    if (!MajUI.doitProposer(ev.version, lire, Date.now())) return;
-    MajUI.noterProposee(ev.version, ecrire, Date.now());
-    const a = upd.app || {};
-    modal(MajUI.fenetrePrete({
-      nom: 'SkanFact Cabinet', icone: ICONE_CAB, version: ev.version, installee: a.version,
-      notes: notesMaj(ev.notes || upd.notes), macNonSigne: a.platform === 'darwin' && !a.macSigned
-    }), (root, close) => { $('#maj-go', root).onclick = () => { close(); installerMaj(); }; });
   }
 
   // ---------- aide (refondue en 7.28.0) ----------

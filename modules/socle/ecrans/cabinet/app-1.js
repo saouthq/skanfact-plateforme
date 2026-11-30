@@ -14,29 +14,18 @@
   const api = window.cabinet;
 
   let S = null;                          // l'état du cabinet (sans la clé privée)
-  let backupInfo = null;                 // sauvegardes, copie externe, place disque
-  let inboxInfo = null;                  // la boîte de réception : dossier surveillé, paquets nouveaux
-  let exempleRefait = null;              // l'exemple vient d'être remis à jour à l'ouverture (9.4.2)
 
-  // Charger ou retirer l'exemple à la main passe par ici, et NON par `api.demo` directement : le
-  // bandeau « ils viennent d'être remis à jour » ne doit pas survivre à un exemple qu'on vient de
-  // recharger soi-même — il annoncerait un rattrapage qui n'a pas eu lieu.
-  // Ce que dit le chargement de l'exemple : il COMPTE ses dossiers. La phrase disait « ces cinq
-  // dossiers » depuis la 9.4.2 ; le dossier hors SkanFact (10.0.0) en a fait six, et la phrase n'a
-  // pas suivi — une phrase qu'on écrit en dur se périme au premier dossier ajouté (7.3.0).
+  // Ce que dit le chargement de l'exemple : en ligne, c'est UN dossier tenu au cabinet.
   function phraseExemple() {
-    if (api.exempleEnLigne) return 'Ton dossier d\'exemple est prêt : ouvre, saisis, déclare — rien n\'y compte.';
-    const n = (S.dossiers || []).filter(d => d.demo).length;
-    return n === 1 ? 'Exemple chargé : ce dossier est fictif.' : `Exemple chargé : ces ${n} dossiers sont fictifs.`;
+    return 'Ton dossier d\'exemple est prêt : ouvre, saisis, déclare — rien n\'y compte.';
   }
 
   // (1.370.0) En ligne, l'exemple est UN dossier tenu que le pont remplit par ses propres gestes : une demi-minute, qui
   // se dit (une fenêtre sans bouton, l'étape en cours) plutôt qu'un bouton qui ne répond pas.
   const exempleEnLigne = () => (S && (S.dossiers || []).find(d => d.demo)) || null;
   async function chargerOuRetirerExemple(on) {
-    exempleRefait = null;
     let voile = null;
-    if (on && api.exempleEnLigne) {
+    if (on) {
       voile = document.createElement('div'); voile.className = 'modal-bg'; voile.id = 'ex-charge';
       voile.innerHTML = `<div class="modal" role="status" aria-live="polite"><h2>Je prépare ton dossier d'exemple</h2>
         <p>Une pâtisserie inventée, tenue de A à Z : deux exercices, la paie, la banque, les déclarations. Compte une à deux minutes : tu peux lire pendant ce temps, la fenêtre se ferme toute seule.</p>
@@ -85,7 +74,7 @@
     setTimeout(() => cible.classList.remove('flash'), 1600);
   }
   // Mises à jour : l'état de la dernière vérification, partagé entre le panneau et la pastille.
-  const upd = { state: 'idle', version: '', percent: 0, message: '', app: null };
+  let versionApp = '';                   // la version servie, que la barre affiche
 
   // Les préférences d'affichage vivent sur le poste, pas dans la base chiffrée : ce n'est pas une
   // donnée de cabinet, et une colonne triée n'a pas à être sauvegardée avec les comptabilités.
@@ -126,26 +115,12 @@
   const rowMenuCell = RowMenu.cellule;
   const bindRowMenus = RowMenu.brancherMenus;
 
-  // Une erreur venue du processus principal arrive habillée en « Error invoking remote method '…' ».
-  // On ne montre que la phrase écrite pour l'utilisateur.
-  // Windows est une cible de construction : l'application parlait pourtant de « ce Mac », du
-  // « Finder » et de « Time Machine » à un comptable tunisien qui l'aura très probablement installée
-  // sur Windows. `upd.app.platform` arrive au démarrage ; avant, on reste neutre.
-  const surMac = () => !upd.app || upd.app.platform === 'darwin';
-  const CE_POSTE = () => (surMac() ? 'ce Mac' : 'cet ordinateur');
-  const EXPLORATEUR = () => (surMac() ? 'le Finder' : 'l\'Explorateur');
-
   // Depuis la 9.4.10 chaque refus finit par son code entre crochets (« … [ERR-CAB-009] »). Le code
-  // sert au dépannage, pas à la lecture : on le détache de la phrase. `codeErreur` le rend à qui a
-  // la place de l'afficher — jamais dans un bandeau de 2,6 secondes.
+  // sert au dépannage, pas à la lecture : on le détache de la phrase.
   const RE_CODE = /\s*\[(ERR-[A-Z]+-\d+)\]\s*$/;
   const plainError = e => String((e && e.message) || e || '')
     .replace(/^Error invoking remote method '[^']*':\s*/, '').replace(/^Error:\s*/, '')
     .replace(RE_CODE, '').trim() || 'Erreur inconnue.';
-  const codeErreur = e => {
-    const m = String((e && e.message) || e || '').match(RE_CODE);
-    return (m && m[1]) || (e && e.code) || '';
-  };
 
   // (plateforme) 1.153.0 — le toast de la charte (docs/maquettes/charte.html), le même qu'à l'entreprise : en bas, sombre,
   // une coche (ou un signe d'alerte pour un refus) et sa barre de temps ; le temps de lire, 6 à 8 secondes.
@@ -270,21 +245,6 @@
     return false;
   }
 
-  // 10.14.0 — un mot de passe se tape puis se confirme, et Entrée DESCEND de l'un à l'autre tant que
-  // la confirmation est vide. Tab passe par « Afficher », et ça reste : le sortir de l'ordre de
-  // tabulation rendrait le bouton inatteignable au clavier (règle 9.3.0 — on AJOUTE un chemin, on
-  // n'en coupe pas un). Vu à la souris : taper le mot de passe, Tab, la confirmation… et la
-  // confirmation partait sur le bouton. `stopPropagation` : la fenêtre valide sur Entrée, et
-  // valider une confirmation vide ne ferait qu'afficher un refus pour un pas normal.
-  // Le jumeau vit dans src/renderer/app.js, corps comparé par un test.
-  function enchainerConfirmation(champ, confirmation) {
-    if (!champ || !confirmation) return;
-    champ.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || e.shiftKey || e.isComposing || confirmation.value) return;
-      e.preventDefault(); e.stopPropagation();
-      confirmation.focus();
-    });
-  }
 
   // 10.14.0 — un NOM dans une cellule tronquée, et ses marques à côté : le nom se coupe, les marques
   // jamais (le motif « En face » du livre-journal, T-12). `nomHtml` et les marques sont déjà échappés.
@@ -719,29 +679,6 @@
     });
   }
 
-  function askPassword(title, note, okLabel) {
-    return new Promise(resolve => {
-      modal(
-        `<h2>${esc(title)}</h2><p class="muted small">${esc(note || '')}</p>
-         <label class="field mt">${lbl('Mot de passe', 'b.pwOuvrir')}<span class="pw-wrap"><input type="password" id="pw" autocomplete="off"><button type="button" class="pw-eye" id="eye" aria-label="Afficher le mot de passe">Afficher</button></span></label>
-         <div class="modal-actions"><button class="btn" id="no">Annuler</button>
-         <button class="btn btn-primary" id="ok">${esc(okLabel || 'Ouvrir')}</button></div>`,
-        (layer, close) => {
-          const pw = $('#pw', layer);
-          const go = () => { const v = pw.value; close(); resolve(v); };
-          $('#eye', layer).onclick = () => {
-            pw.type = pw.type === 'password' ? 'text' : 'password';
-            $('#eye', layer).textContent = pw.type === 'password' ? 'Afficher' : 'Masquer';
-            pw.focus();
-          };
-          pw.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } };
-          $('#no', layer).onclick = () => { close(); resolve(null); };
-          $('#ok', layer).onclick = go;
-        },
-        () => resolve(null)
-      );
-    });
-  }
 
   // « 1 dossier(s) » : personne n'écrit ça non plus. Un logiciel qui parle mal donne l'impression
   // d'être bâclé, et c'est le premier contact d'un comptable avec SkanFact.
@@ -767,15 +704,6 @@
   // Même règle que côté entreprise : le dinar se compte en millimes (trois décimales), les autres
   // devises en centimes. « DT » et « TND » désignent la même monnaie.
   const dinar = cur => !cur || cur === 'DT' || cur === 'TND';
-  // Recopié de core.js en 1.0.0 — en perdant le signe. Un mois d'avoirs (chiffre d'affaires négatif)
-  // s'affichait donc comme un bon mois, et les lignes ne faisaient plus le total.
-  // Le nombre de dossiers du jeu d'exemple : ceux qui sont chargés, sinon ceux que `demoDossiers`
-  // chargerait. Écrit à la main, il a menti dès que l'exemple a gagné un dossier (C-15).
-  // (« Cinq dossiers » était écrit à la main avant que l'exemple gagne son client hors SkanFact en
-  // 10.0.0 : deux écrans comptaient six, le troisième en annonçait cinq.)
-  const nbExemple = () => (S && (S.dossiers || []).filter(d => d.demo).length)
-    || (api.exempleEnLigne ? 1 : K.demoDossiers(K.today()).length);
-
   // 10.12.0 — un montant ne se COUPE jamais en fin de ligne : l'espace des milliers est l'espace
   // insécable fine du moteur (`fmtMontant`, U+202F), et la devise tient au nombre par une insécable.
   // « coût employeur 1 500,225 DT » se lisait « …coût employeur 1 » / « 500,225 DT » dans l'aperçu
@@ -871,25 +799,6 @@
     const p = x => String(x).padStart(2, '0');
     return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
   }
-  // « il y a 3 jours » : devant une colonne de dates, c'est ce qu'on cherche vraiment à savoir.
-  // Des JOURS DE CALENDRIER, pas des tranches de 24 h. « 11/09/2026 (aujourd'hui) » affiché le 12 au
-  // matin : la cellule se contredisait elle-même.
-  // Quand une vérification a eu lieu, écrit comme on le dirait. Une date seule oblige à la comparer
-  // mentalement à aujourd'hui ; ce qu'on veut savoir, c'est si c'est récent.
-  function quandVerif(ms) {
-    if (!ms) return '';
-    const d = new Date(ms);
-    const p = x => String(x).padStart(2, '0');
-    const heure = `${p(d.getHours())}:${p(d.getMinutes())}`;
-    const mn = Math.floor((Date.now() - ms) / 60000);
-    if (mn < 1) return 'à l\'instant';
-    if (mn < 60) return 'il y a ' + pl(mn, 'minute');
-    const jour = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
-    const j = Math.round((jour(new Date()) - jour(d)) / 86400000);
-    if (j <= 0) return `aujourd'hui à ${heure}`;
-    if (j === 1) return `hier à ${heure}`;
-    return `le ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} à ${heure}`;
-  }
 
   function ago(ms) {
     if (!ms) return '';
@@ -901,17 +810,6 @@
   // ---------- listes : tri et pagination ----------
   // À soixante dossiers, une liste sans tri ni pages devient un mur. Les totaux et les exports
   // portent toujours sur la SÉLECTION ENTIÈRE, jamais sur la page affichée (règle de la 2.2.0).
-  // `droite` (9.4.3) : une colonne de CHIFFRES s'aligne à droite, et son en-tête avec elle. Sans ce
-  // paramètre, `sortHead` posait toujours un en-tête à gauche : « Mois manquants » se lisait donc
-  // à gauche au-dessus de valeurs alignées à droite, et on lisait la ligne de travers. C'est la
-  // famille du `th.r` de la 7.23.0, et elle est revenue ici parce qu'aucun instrument ne mesurait
-  // les colonnes du Cabinet — `e2e:cabinet-rendu` le fait depuis cette version.
-  function sortHead(label, key, help, droite) {
-    const on = listState.sort === key;
-    // `sortable-h` : c'est le nom que connaît la feuille partagée. Avec `sortable`, l'en-tête n'avait
-    // ni curseur, ni survol, ni flèche lisible — rien ne disait qu'on pouvait cliquer.
-    return `<th class="nw sortable-h${droite ? ' r' : ''}${on ? ' sorted' : ''}" data-sort="${esc(key)}" title="Trier">${esc(label)}${help ? ' ' + info(help) : ''}<span class="sort-ar">${on ? (listState.desc ? '↓' : '↑') : '⇅'}</span></th>`;
-  }
   // Les trois aides de pagination prennent un ÉTAT, et retombent sur celui de la liste des
   // dossiers. Avant la 9.4.5 elles étaient câblées sur `listState` en dur : les vingt tableaux de
   // la comptabilité d'un dossier ne pouvaient donc pas s'en servir, et le grand livre d'un client
@@ -964,244 +862,13 @@
 
   // ---------- ouverture ----------
   async function boot() {
-    const st = await api.status();
     // (plateforme) La session ouvre le cabinet : ni mot de passe du cabinet, ni écran de verrouillage.
-    if (st.session) {
-      const r = await api.unlock('');
-      S = r.state;
-      appliquerTheme();
-      $('#lock-screen').remove();
-      $('#app').hidden = false;
-      $('#se-deconnecter').onclick = () => seDeconnecter();
-      start(false, null, false, null);
-      return;
-    }
-    $('#app-version').textContent = 'v' + st.version;
-    const sub = $('#lock-sub'), pw2wrap = $('#lock-pw2-wrap'), note = $('#lock-note');
-    if (st.corruptFile) {
-      $('#lock-err').innerHTML = 'Le fichier du cabinet était illisible. Il a été <b>mis de côté sans être effacé</b> : ouvre avec ton mot de passe, puis restaure une sauvegarde dans Réglages.';
-      $('#lock-err').hidden = false;
-    }
-    // Le pire des cas : plus de fichier de données, mais des sauvegardes. Sans ce message, l'écran
-    // dit « Bienvenue, choisis un mot de passe » — exactement comme au premier jour — et le
-    // comptable croit avoir tout perdu alors que tout est là, à côté.
-    const aRecuperer = !st.exists && st.backups > 0;
-    if (aRecuperer) {
-      $('#lock-err').innerHTML = `Le fichier principal de ce cabinet a disparu, mais <b>${st.backups === 1 ? 'une sauvegarde est là' : `${st.backups} sauvegardes sont là`}</b>.
-        Choisis un mot de passe pour rouvrir l'application : elle te proposera aussitôt de restaurer.
-        <br>Si tu connais ton ancien mot de passe, reprends-le : les sauvegardes sont chiffrées avec lui.`;
-      $('#lock-err').hidden = false;
-    }
-    if (st.exists) {
-      sub.textContent = 'Entre le mot de passe de ton cabinet.';
-      note.innerHTML = 'Le dossier est chiffré sur ce poste : sans ce mot de passe, personne ne peut lire les comptabilités de tes clients.';
-    } else {
-      $('#lock-title').textContent = 'Bienvenue';
-      sub.textContent = 'Choisis le mot de passe de ton cabinet. Il chiffre tout ce que tes clients t\'enverront.';
-      pw2wrap.hidden = false;
-      $('#lock-go').textContent = 'Créer mon cabinet';
-      // L'avertissement le plus important de toute l'application était jusqu'ici la ligne la plus
-      // petite et la plus grise de l'écran. Il est maintenant impossible à manquer.
-      // L'avertissement le plus important de toute l'application était la ligne la plus petite et la
-      // plus grise de l'écran ; il est ensuite devenu rouge, mais CENTRÉ sur trois lignes et posé
-      // SOUS le bouton. Un encadré, aligné à gauche, au-dessus du geste : c'est exactement ce à quoi
-      // `.warn-box` sert — « ce qui doit être lu avant d'agir, jamais une ligne grise de plus ».
-      note.className = 'lock-note warn-box grave';
-      note.innerHTML = '<span class="lock-warn">⚠ Il n\'y a aucun moyen de récupérer ce mot de passe.</span> '
-        + 'Ni nous, ni personne. Note-le maintenant, quelque part de sûr — c\'est le prix à payer pour qu\'un ordinateur volé n\'emporte pas les comptabilités de tes clients.';
-    }
-    const pw = $('#lock-pw'), pw2 = $('#lock-pw2');
-    $('#lock-eye').onclick = () => {
-      const t = pw.type === 'password' ? 'text' : 'password';
-      pw.type = t; pw2.type = t;
-      $('#lock-eye').textContent = t === 'password' ? 'Afficher' : 'Masquer';
-      pw.focus();
-    };
-    if (!st.exists) pw.oninput = () => { $('#lock-strength').textContent = strengthText(pw.value); };
-    // 10.14.0 (vu à la souris) — Entrée descend vers la confirmation, et la ligne qui juge le mot de
-    // passe garde sa place avant d'avoir quelque chose à dire : née pendant la frappe, elle poussait
-    // la confirmation de seize pixels sous le curseur (règle 10.12.0).
-    if (!st.exists) { enchainerConfirmation(pw, pw2); $('#lock-strength').classList.add('ligne-reservee'); }
-    // 10.14.0 — le curseur est dans le champ : on arrive ici pour taper un mot de passe, et rien
-    // d'autre. Sans lui, la frappe partait dans le vide (vu à la souris) ; l'app entreprise le
-    // posait depuis toujours — le jumeau manquant (7.3.0).
-    pw.focus();
-    // Le seul chemin de sortie pour qui change d'ordinateur. Proposé dans les DEUX cas : on y arrive
-    // aussi après avoir créé un cabinet neuf par erreur, et c'est même le cas le plus fréquent.
-    $('#lock-move').onclick = repriseDialog;
-
-    $('#lock-form').onsubmit = async e => {
-      e.preventDefault();
-      const err = $('#lock-err');
-      err.hidden = true;
-      const v = pw.value;
-      // Le refus MONTRE la case (règle 7.20.0) : le curseur y va, elle se marque. Et quand la
-      // confirmation manque ou ne correspond pas, c'est ELLE qu'on refait — jamais le mot de passe
-      // qu'on vient de choisir. « Les deux mots de passe ne sont pas les mêmes » sur une
-      // confirmation vide disait faux : elle avait été tapée sur « Afficher » (10.14.0).
-      const refuse = (champ, message) => {
-        err.textContent = message; err.hidden = false;
-        const marque = champ.closest('.field') || champ;
-        marque.classList.add('champ-faute'); champ.setAttribute('aria-invalid', 'true');
-        // 10.14.1 — et le reproche part avec la faute : « Entre ton mot de passe. » restait écrit
-        // sous un mot de passe qu'on était en train de taper.
-        champ.addEventListener('input', () => { marque.classList.remove('champ-faute'); champ.removeAttribute('aria-invalid'); err.hidden = true; }, { once: true });
-        champ.focus();
-        if (champ.value) champ.select();
-      };
-      if (st.exists && v.length < 1) return refuse(pw, 'Entre ton mot de passe.');
-      if (!st.exists) {
-        const vm = K.verdictMotDePasse(v, pw2.value, 8);
-        if (!vm.ok) {
-          return refuse(vm.champ === 'confirmation' ? pw2 : pw, vm.champ === 'motDePasse'
-            ? 'Huit caractères au minimum : ce mot de passe protège les comptes de tous tes clients.' : vm.message);
-        }
-      }
-      const go = $('#lock-go');
-      go.disabled = true; go.textContent = 'Ouverture…';
-      try {
-        const r = await api.unlock(v);
-        S = r.state;
-        // Avant de montrer l'application, pas après : le thème n'est lisible qu'une fois l'état
-        // déchiffré, et une image blanche d'une frame sur un poste en sombre se voit.
-        appliquerTheme();
-        $('#lock-screen').remove();
-        $('#app').hidden = false;
-        start(r.created, r.reorganized, aRecuperer, r.exemple);
-      } catch (ex) {
-        // L'écran de verrouillage a la place d'un code, et c'est le seul refus qu'on ne peut pas
-        // dépanner en regardant l'application : elle n'est pas encore ouverte.
-        const code = codeErreur(ex);
-        err.innerHTML = esc(plainError(ex)) + (code ? ' <span class="muted small">' + esc(code) + '</span>' : '');
-        err.hidden = false;
-        go.disabled = false;
-        go.textContent = st.exists ? 'Ouvrir' : 'Créer mon cabinet';
-        pw.select();
-        pw.addEventListener('input', () => { err.hidden = true; }, { once: true });
-      }
-    };
-    pw.focus();
-  }
-
-  function strengthText(v) {
-    if (!v) return '';
-    const varie = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter(r => r.test(v)).length;
-    if (v.length < 8) return 'Trop court (8 caractères minimum).';
-    if (v.length >= 16 || (v.length >= 12 && varie >= 3)) return 'Solide.';
-    if (v.length >= 10 && varie >= 2) return 'Correct.';
-    return 'Faible : allonge-le, une phrase entière vaut mieux qu\'un mot compliqué.';
-  }
-
-  // ---------- reprendre un cabinet venu d'un autre ordinateur ----------
-  //
-  // Le comptable qui change de poste a TOUT sur sa clé USB — et, jusqu'ici, aucun bouton pour le
-  // dire. L'application lui répondait « Bienvenue », lui fabriquait une clé neuve, et les paquets que
-  // ses clients enverraient ensuite étaient refusés : « adressé à un autre cabinet ». La question se
-  // pose donc ici, sur l'écran de mot de passe, avant toute création de clé.
-  let repriseParCle = false;             // « je n'ai que ma clé de secours » : à faire dès l'ouverture
-
-  function repriseDialog() {
-    modal(
-      `<h2>${lbl('Reprendre un cabinet existant', 'b.reprise')}</h2>
-       <p class="small">Tu changes d'ordinateur, ou tu réinstalles l'application ? <strong>Ne crée pas un cabinet neuf.</strong>
-       Il aurait une autre empreinte, et les paquets que tes clients t'enverraient ensuite seraient refusés : « adressé à un autre cabinet ».</p>
-       <div class="reprise-list">
-         <div class="reprise-row"><div><strong>J'ai mon dossier de copie</strong>
-           <div class="muted small">La clé USB, le disque externe ou le dossier synchronisé (iCloud Drive, OneDrive) choisi dans Réglages. Il s'appelle
-           <code>SkanFact Cabinet</code> et contient aussi <strong>tes paquets</strong> : c'est celui qu'il faut préférer.</div></div>
-           <button class="btn btn-primary" id="rp-dir">Choisir le dossier…</button></div>
-         <div class="reprise-row"><div><strong>J'ai le fichier de mon cabinet</strong>
-           <div class="muted small"><code>cabinet-data.json</code>, ou une sauvegarde du dossier <code>sauvegardes</code>.
-           Tes dossiers et ta clé reviennent ; les paquets déjà reçus, non.</div></div>
-           <button class="btn" id="rp-file">Choisir le fichier…</button></div>
-         <div class="reprise-row"><div><strong>Je n'ai que ma clé de secours</strong>
-           <div class="muted small">Le fichier <code>.skanrecover</code>. Il rend ta clé — donc ton empreinte, donc tes clients —
-           mais ni tes dossiers ni tes paquets.</div></div>
-           <button class="btn" id="rp-key">Faire comme ça</button></div>
-       </div>
-       <div class="modal-actions"><span class="grow"></span><button class="btn" id="rp-no">Annuler</button></div>`,
-      (layer, close) => {
-        $('#rp-no', layer).onclick = close;
-        $('#rp-dir', layer).onclick = () => { close(); repriseChoisir('dossier'); };
-        $('#rp-file', layer).onclick = () => { close(); repriseChoisir('fichier'); };
-        $('#rp-key', layer).onclick = () => {
-          close();
-          // Une clé de secours ne se restaure qu'une fois un cabinet ouvert : on crée donc d'abord, et
-          // `start()` réclame le fichier aussitôt après. Le dire maintenant évite de croire qu'on
-          // s'est trompé de bouton.
-          repriseParCle = true;
-          // Une EXPLICATION, pas une question : « Annuler » à côté de « J'ai compris » faisait la même
-          // chose et laissait croire qu'on pouvait renoncer à ce qu'on vient de choisir (10.13.0).
-          infoHtml('Avec la clé de secours',
-            `<p>Une clé de secours ne contient <strong>que la clé</strong> du cabinet : ni tes dossiers, ni tes paquets.</p>
-             <p class="small">Choisis un mot de passe pour ce poste, puis l'application te demandera tout de suite ton fichier
-             <code>.skanrecover</code>. Ton empreinte redeviendra la même : tes clients n'auront rien à refaire.</p>`,
-            'J\'ai compris');
-        };
-      }
-    );
-  }
-
-  async function repriseChoisir(mode) {
-    let vu;
-    try { vu = await api.pickRecover(mode); }
-    catch (e) { return toast(plainError(e), 'error'); }
-    if (!vu) return;                                    // fenêtre annulée
-    const trouve = [];
-    if (vu.base) trouve.push('le fichier du cabinet');
-    if (vu.backups) trouve.push(pl(vu.backups, 'sauvegarde'));
-    if (vu.packs) trouve.push(`${pl(vu.packs, 'paquet')} (${fmtBytes(vu.bytes)})`);
-    modal(
-      `<h2>Reprendre ce cabinet</h2>
-       <p class="path">${esc(vu.path)}</p>
-       <div class="kv mt"><div><span>On y trouve</span><span>${esc(trouve.join(' · ') || 'une sauvegarde')}</span></div></div>
-       ${vu.packs ? '' : `<div class="warn-box mt">Aucun paquet là-dedans : tes dossiers et ta clé reviendront, pas les pièces déjà reçues.
-         Si tu as le dossier <code>paquets</code> ailleurs, recopie-le ensuite dans le dossier de l'application
-         (Réglages → Données et sécurité → Sauvegardes, « Ouvrir le dossier ») : elles seront retrouvées à l'ouverture suivante.</div>`}
-       <label class="field mt">${lbl('Le mot de passe de ce cabinet', 'b.pwReprise')}<span class="pw-wrap">
-         <input type="password" id="rp-pw" autocomplete="current-password"><button type="button" class="pw-eye" id="rp-eye">Afficher</button></span></label>
-       <p class="muted small">Celui de l'autre ordinateur : c'est lui qui chiffre ce fichier, il n'a pas changé.</p>
-       <div class="modal-actions"><button class="btn" id="rp-no">Annuler</button><button class="btn btn-primary" id="rp-go">Reprendre ce cabinet</button></div>`,
-      (layer, close) => {
-        const pw = $('#rp-pw', layer), go = $('#rp-go', layer);
-        $('#rp-eye', layer).onclick = () => {
-          pw.type = pw.type === 'password' ? 'text' : 'password';
-          $('#rp-eye', layer).textContent = pw.type === 'password' ? 'Afficher' : 'Masquer';
-          pw.focus();
-        };
-        $('#rp-no', layer).onclick = close;
-        pw.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } };
-        go.onclick = async () => {
-          if (!pw.value) return toast('Entre le mot de passe de ce cabinet.', 'error');
-          go.disabled = true; go.textContent = 'Reprise…';
-          let r;
-          try { r = await api.adopt(vu.path, pw.value); }
-          catch (e) {
-            go.disabled = false; go.textContent = 'Reprendre ce cabinet';
-            pw.select();
-            return toast(plainError(e), 'error');
-          }
-          close();
-          S = r.state;
-          $('#lock-screen').remove();
-          $('#app').hidden = false;
-          start(false, r.reorganized, false);
-          const ok = await confirmDialog('Cabinet repris',
-            `<div class="kv"><div><span>Dossiers</span><span>${r.repris.dossiers}</span></div>
-             <div><span>Paquets repris</span><span>${r.repris.paquets}</span></div>
-             <div><span>Sauvegardes</span><span>${r.repris.sauvegardes}</span></div>
-             <div><span>Empreinte</span><span class="fingerprint">${esc(S.cabinet.fingerprint || '—')}</span></div></div>
-             <p class="small mt">Vérifie cette empreinte : c'est celle que tes clients connaissent. Si elle a changé, tu as repris le mauvais fichier.</p>
-             <div class="warn-box mt">Ce poste-ci n'a encore <strong>aucune copie de sauvegarde</strong> : celle de l'autre ordinateur
-             désignait un support branché là-bas. Choisis-en une maintenant — « plus tard » est exactement le moment où l'on oublie.</div>`,
-            'Choisir un dossier de copie…', false, 'Plus tard');
-          if (ok) {
-            try { await api.pickExternal(); refreshBackupInfo(); }
-            catch (e) { toast(plainError(e), 'error'); }
-          }
-        };
-      }
-    );
+    const r = await api.unlock('');
+    S = r.state;
+    appliquerTheme();
+    $('#app').hidden = false;
+    $('#se-deconnecter').onclick = () => seDeconnecter();
+    start();
   }
 
   // « Précédent » et « Suivant » (10.12.0, U-06) : l'historique du navigateur, puisque chaque écran a
@@ -1212,10 +879,13 @@
     if (sens === 'back') history.back(); else history.forward();
   }
 
-  function start(created, reorganized, aRecuperer, exemple) {
-    // L'exemple a pu être refait pendant l'ouverture (9.4.2). Le bandeau des dossiers fictifs le
-    // dit — un toast de trois secondes sur un jeu de données qui a changé n'informe personne.
-    exempleRefait = exemple || null;
+  function start() {
+    // Un fichier lâché à côté d'une zone de dépôt (pièces, relevé) n'ouvre jamais le navigateur ailleurs que dans
+    // l'application : il est retenu, sans rien faire. Une zone qui l'accepte l'a déjà pris (`preventDefault`) avant
+    // que l'événement remonte jusqu'ici.
+    const fichierGlisse = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+    window.addEventListener('dragover', e => { if (fichierGlisse(e) && !e.defaultPrevented) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; } });
+    window.addEventListener('drop', e => { if (fichierGlisse(e)) e.preventDefault(); });
     // Un AUTRE écran commence en haut (10.12.0, vu au test humain) : la position de défilement de
     // l'écran quitté ne dit rien du suivant, et la Paie ouverte depuis une Saisie défilée arrivait à
     // mi-page, sous les bulletins qu'on venait chercher. Seul un vrai changement d'adresse remet en
@@ -1226,53 +896,15 @@
       if (vue) vue.scrollTop = 0;
       renderAvecChargement();
     });
-    api.onUpdateEvent(ev => {
-      upd.state = ev.state;
-      if (ev.version) upd.version = ev.version;
-      if (ev.percent != null) upd.percent = ev.percent;
-      upd.transferred = ev.transferred; upd.total = ev.total;
-      if (ev.message) upd.message = ev.message;
-      if (ev.detail != null) upd.detail = ev.detail;
-      if (ev.soft != null) upd.soft = !!ev.soft;
-      if (ev.notes != null) upd.notes = ev.notes;
-      drawUpdatePanel();
-      updateBanner();
-      if (ev.state === 'downloaded') proposerInstallation(ev);
-    });
-    api.updVersion().then(v => {
-      upd.app = v;
-      const el = $('#app-version'); if (el) el.textContent = 'v' + v.version;
-      // Résultat de la mise à jour précédente sur macOS : l'app vient de se relancer, on le dit.
-      if (v.lastUpdate) {
-        if (v.lastUpdate.ok) toast('SkanFact Cabinet mis à jour en version ' + v.version);
-        else toast('Mise à jour non installée : ' + (v.lastUpdate.message || 'erreur inconnue'), 'error');
-      }
-    }).catch(() => {});
-    // L'avancement d'un import : la fenêtre s'ouvre au premier signal reçu, que les fichiers aient
-    // été choisis ici (glisser-déposer, boîte de réception) ou dans la fenêtre du système.
-    api.onImportProgress(suivreImport);
-    api.onMenuAction(name => {
-      if (name === 'import') doImport();
-      else if (name === 'new-dossier') newDossierForm();
-      else if (name === 'backup') quickBackup();
-      else if (name === 'palette') openPalette();
-      else if (name === 'support') supportDialog();
-      else if (name === 'back' || name === 'forward') naviguerHistorique(name);
-      else if (name.startsWith('go:')) location.hash = '#/' + name.slice(3);
-    });
+    api.updVersion().then(v => { versionApp = v.version; const el = $('#app-version'); if (el) el.textContent = 'v' + v.version; }).catch(() => {});
     // Les boutons latéraux de la souris font ce qu'ils font partout ailleurs.
     window.addEventListener('mouseup', e => {
       if (e.button === 3) { e.preventDefault(); naviguerHistorique('back'); }
       else if (e.button === 4) { e.preventDefault(); naviguerHistorique('forward'); }
     });
-    // Un paquet double-cliqué dans le Finder : c'est le geste le plus naturel après avoir reçu un mail.
-    api.onFileOpen(f => handleDropped([f]));
-    api.takePending().then(list => { if (list && list.length) handleDropped(list); }).catch(() => {});
-    setupDrop();
     document.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
     });
-    $('#upd-pill').onclick = () => versReglages('pan-maj');
     // « Rechercher… » s'ouvre au clic comme au clavier : sans ce branchement, seul Ctrl K l'ouvrait (issue 12).
     { const ns = $('#nav-search'); if (ns) ns.addEventListener('click', e => { e.stopPropagation(); openPalette(); }); }
     document.addEventListener('click', e => { if (e.target instanceof Element && e.target.closest('[data-rappel-code]')) { e.preventDefault(); versReglages('pan-compte'); } });
@@ -1294,67 +926,13 @@
     // disant où il en est, puis s'ouvre. Le mot ne sert qu'une fois, et seulement pour CE cabinet.
     try {
       const voulu = sessionStorage.getItem('skanfact.cabinet.exemple');
-      if (voulu) { sessionStorage.removeItem('skanfact.cabinet.exemple'); if (voulu === new URLSearchParams(location.search).get('c') && api.exempleEnLigne && estAssocie()) {
+      if (voulu) { sessionStorage.removeItem('skanfact.cabinet.exemple'); if (voulu === new URLSearchParams(location.search).get('c') && estAssocie()) {
         // Arrivé sur l'exemple, la visite de sa fiche part toute seule : il a choisi « découvrir », on lui fait faire le tour.
         ouvrirExemple().then(() => setTimeout(() => { try { const v = visitePage(CV.cleDePage(location.hash)); if (v && !Visite.enCours() && exempleEnLigne()) lancerVisite(v, 0); } catch (_) { /* la visite reste dans « Guide-moi » */ } }, 1500));
       } }
     } catch (_) { /* sans stockage : l'exemple reste proposé dans « Par où commencer » */ }
     relirePieces();
-    refreshBackupInfo();
-    refreshInbox(true);
-    // L'état de la clé de secours arrive par une promesse : sans ce redessin, le bandeau et la ligne
-    // « À faire » n'apparaîtraient qu'au prochain changement de page.
-    chargerRecovery(true);
     chargerQuestionsAttente(true);
-    // Le comptable enregistre ses pièces jointes dans sa messagerie, puis revient ici : c'est le
-    // moment exact où il faut regarder la boîte. Sans ça, il faudrait redémarrer l'application pour
-    // voir arriver ce qu'on vient d'y déposer.
-    let dernierCoupDOeil = 0;
-    window.addEventListener('focus', () => {
-      const t = Date.now();
-      if (t - dernierCoupDOeil < 4000) return;      // revenir deux fois de suite ne relance pas deux scans
-      dernierCoupDOeil = t;
-      const avant = inboxInfo && inboxInfo.nouveaux ? inboxInfo.nouveaux.length : 0;
-      refreshInbox(false).then(() => {
-        const apres = inboxInfo && inboxInfo.nouveaux ? inboxInfo.nouveaux.length : 0;
-        // On ne redessine que si quelque chose a changé : redessiner sous les doigts de quelqu'un
-        // qui revient à sa fenêtre lui ferait perdre sa saisie en cours.
-        if (apres !== avant && !$('#modal-root').children.length && !$('#palette-root')) render();
-      });
-    });
-    if (reorganized && (reorganized.moved || reorganized.recovered)) {
-      const dits = [];
-      if (reorganized.moved) dits.push(`${pl(reorganized.moved, 'paquet')} rangé${reorganized.moved > 1 ? 's' : ''} par client et par année`);
-      // Un paquet repris d'un autre poste porte le chemin de cet autre poste : on l'a retrouvé sur ce
-      // disque-ci. Le dire vaut mieux que de le compter perdu en silence.
-      if (reorganized.recovered) dits.push(`${pl(reorganized.recovered, 'paquet')} retrouvé${reorganized.recovered > 1 ? 's' : ''} sur ce poste`);
-      toast(dits.join(' · ') + '.');
-    }
-    // Un cabinet qui vient de perdre son fichier ne veut pas d'un assistant de bienvenue : il veut
-    // ses données. On l'emmène directement là où elles sont.
-    if (aRecuperer) {
-      // Par la même porte que tout le reste : elle ouvre l'onglet AVANT d'amener le panneau. Un
-      // scrollIntoView écrit à la main ici ferait défiler vers un panneau resté masqué.
-      versReglages('pan-backup');
-      setTimeout(() => toast('Choisis la sauvegarde à restaurer.', 'error'), 600);
-      return;
-    }
-    // « Je n'ai que ma clé de secours » : le cabinet qu'on vient de créer est neuf, il lui manque la
-    // clé qui ouvre les paquets déjà reçus — et qui fait que les clients n'ont rien à refaire. On la
-    // demande tout de suite : c'est le seul moment où l'on est sûr qu'il l'a sous la main.
-    if (created && repriseParCle) {
-      repriseParCle = false;
-      importRecovery().then(() => { if (!(S.cabinet.name || '').trim()) runSetup({ sansPorte: true }); });
-      return;
-    }
-    // Premier lancement : la porte, puis l'assistant — pas un formulaire de réglages et un message
-    // passager. Pendant qu'on explore l'exemple sans avoir nommé son cabinet, l'assistant attend : il
-    // reprend à la sortie de l'exemple (10.14.0).
-    const sansNom = !(S.cabinet.name || '').trim();
-    const dansLExemple = (S.dossiers || []).some(d => d.demo);
-    if (created || (sansNom && !dansLExemple)) {
-      runSetup().then(r => { if (r === 'decouvrir') lancerVisite(visiteParId('decouvrir')); });
-    }
   }
 
   async function refresh() { S = await api.state(); }
@@ -1370,18 +948,6 @@
       if ((location.hash.replace(/^#\//, '') || 'dossiers').split('/')[0] === 'dossiers') render();
     }).catch(() => {}).then(() => { lecturePortefeuille = null; });
   }
-  async function refreshBackupInfo() {
-    try { backupInfo = await api.backups(); } catch { backupInfo = null; }
-    if (location.hash.startsWith('#/reglages')) drawBackupPanels();
-  }
-
-  // La boîte de réception : le dossier où le comptable range les paquets reçus par mail. On regarde,
-  // on propose, on n'importe jamais tout seul.
-  async function refreshInbox(redraw) {
-    try { inboxInfo = await api.inbox(); } catch { inboxInfo = null; }
-    if (redraw) render();
-  }
-
   // ---------- un champ de nombre prérempli se remplace, il ne se complète pas ----------
   // Le jumeau de la règle de l'app entreprise (10.12.0, « 850 » devenu 8 500 DT), jamais porté ici
   // (7.3.0) : vu en suivant la visite de la paie au guide (10.14.1), « Jours d'absence » prérempli
@@ -1404,295 +970,7 @@
     nombreJusteEntre = null;
   });
 
-  // ---------- glisser-déposer ----------
-  // Le geste le plus naturel — attraper le .skanpack reçu par mail et le lâcher sur la fenêtre.
-  // (plateforme, 1.166.1) Le voile ne paraît que pour un FICHIER, et seulement là où les paquets existent : sur la
-  // plateforme il n'y en a plus (C4), et glisser une entrée de la barre ou un lien faisait paraître « Lâche ici les
-  // paquets reçus » sur la page (vu par Skander le 28/10). Un fichier lâché à côté d'une zone n'ouvre jamais le
-  // navigateur ailleurs que dans l'application : il est retenu, sans rien faire. Le pont de la plateforme répond une
-  // fonction à TOUT nom (pont-cabinet.js) : on demande donc s'il PORTE le geste, pas ce qu'il rend.
-  function setupDrop() {
-    const veil = $('#drop-veil');
-    const paquets = 'pathForFile' in api;
-    const fichier = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-    let depth = 0;
-    const show = on => { veil.hidden = !on; };
-    window.addEventListener('dragenter', e => { if (!fichier(e)) return; e.preventDefault(); if (!paquets) return; depth++; show(true); });
-    window.addEventListener('dragover', e => { if (!fichier(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = paquets ? 'copy' : 'none'; });
-    window.addEventListener('dragleave', e => { if (!fichier(e) || !paquets) return; e.preventDefault(); depth = Math.max(0, depth - 1); if (!depth) show(false); });
-    window.addEventListener('drop', e => {
-      if (!fichier(e)) return;
-      e.preventDefault(); depth = 0; show(false);
-      if (!paquets) return;
-      const files = [...(e.dataTransfer.files || [])].map(f => api.pathForFile(f)).filter(Boolean);
-      if (files.length) handleDropped(files);
-    });
-  }
-
-  function handleDropped(paths) {
-    const packs = paths.filter(p => /\.(skanpack|zip)$/i.test(p));
-    const others = paths.filter(p => !/\.(skanpack|zip)$/i.test(p));
-    if (packs.length) doImport(packs);
-    if (others.length && !packs.length) {
-      toast(others.some(p => /\.skanpair$/i.test(p))
-        ? 'Ce fichier d\'appairage est celui que TU remets à tes clients : il s\'importe dans leur SkanFact, pas ici.'
-        : 'Dépose un paquet .skanpack reçu d\'un client.', 'error');
-    }
-  }
-
-  // ---------- import d'un paquet ----------
-  //
-  // Vingt paquets de cinquante mégaoctets, c'est une vingtaine de secondes. Sans un mot à l'écran,
-  // on croit l'application morte — et on la tue en plein rangement. On montre donc où on en est, et
-  // on laisse arrêter : l'arrêt prend effet APRÈS le paquet en cours, jamais au milieu.
-  //
-  // La fenêtre s'ouvre tout de suite s'il y a plusieurs paquets, et seulement après une demi-seconde
-  // s'il n'y en a qu'un : un petit paquet part et revient en un clin d'œil, et une fenêtre qui
-  // clignote pour rien fait douter de tout le reste.
-  // `importEnCours` dit si un import est vraiment en train de tourner. Sans lui, le DERNIER message
-  // d'avancement — envoyé par le processus principal juste après le dernier paquet — pouvait arriver
-  // APRÈS la fermeture de la fenêtre et la rouvrir pour toujours, par-dessus le compte rendu : le
-  // bouton « Fermer » restait visible et parfaitement inerte, recouvert par une fenêtre qui
-  // annonçait un travail déjà fini.
-  let importUI = null, importTimer = null, importDernier = null, importEnCours = false;
-
-  function importProgress() {
-    const etat = { annule: false, close: null, maj: () => {} };
-    const stop = layer => {
-      if (etat.annule) return;
-      etat.annule = true;
-      api.cancelImport();
-      const b = $('#ip-stop', layer), t = $('#ip-txt', layer);
-      if (b) b.disabled = true;
-      if (t) t.textContent = 'Arrêt demandé — on termine le paquet en cours, puis on s\'arrête.';
-    };
-    etat.close = modal(
-      `<h2>Rangement des paquets ${info('p.arret')}</h2>
-       <p id="ip-txt">Ouverture du premier paquet…</p>
-       <div class="progress"><div id="ip-bar" style="width:0%"></div></div>
-       <p class="muted small mt">Chaque paquet est ouvert, vérifié pièce par pièce, puis copié dans le dossier de l'application. Un gros mois prend une seconde ou deux.</p>
-       <div class="modal-actions"><span class="grow"></span><button class="btn" id="ip-stop">Arrêter</button></div>`,
-      (layer) => { $('#ip-stop', layer).onclick = () => stop(layer); },
-      // Échap et le clic à côté valent « Arrêter », pas « rien » : une fenêtre d'avancement qui
-      // disparaît pendant que le travail continue laisserait le comptable devant une application
-      // muette, exactement ce qu'on est en train de corriger.
-      () => { etat.annule = true; api.cancelImport(); }
-    );
-    etat.maj = p => {
-      if (etat.annule) return;                 // on n'écrase pas « Arrêt demandé… »
-      const t = $('#ip-txt'), b = $('#ip-bar');
-      const total = Math.max(1, p.total || 1);
-      if (t) t.textContent = `Paquet ${p.numero || 1} sur ${total}${p.nom ? ' — ' + p.nom : ''}`;
-      if (b) b.style.width = Math.round(((p.faits || 0) / total) * 100) + '%';
-    };
-    return etat;
-  }
-
-  function ouvrirImport() {
-    importTimer = null;
-    if (!importUI) importUI = importProgress();
-    if (importDernier) importUI.maj(importDernier);
-  }
-
-  function suivreImport(p) {
-    if (!importEnCours) return;              // message en retard : l'import est déjà fini
-    importDernier = p;
-    if (importUI) return importUI.maj(p);
-    if (importTimer) return;
-    if (p.total > 1) ouvrirImport(); else importTimer = setTimeout(ouvrirImport, 500);
-  }
-
-  function fermerImport() {
-    importEnCours = false;
-    clearTimeout(importTimer);
-    importTimer = null;
-    importDernier = null;
-    if (importUI) { importUI.close(); importUI = null; }
-  }
-
-  async function doImport(paths) {
-    // Un seul chemin vers l'import : la fenêtre d'avancement s'ouvre au premier signal et se referme
-    // ici, que l'import ait réussi, échoué ou été arrêté.
-    const ranger = async opts => {
-      importEnCours = true;
-      try { return await api.importPack(opts); } finally { fermerImport(); }
-    };
-    let r;
-    try { r = await ranger({ paths }); }
-    catch (e) { return toast(plainError(e), 'error'); }
-    if (!r) return;                                     // fenêtre annulée
-    S = r.state;
-
-    // Un paquet protégé par mot de passe : on le redemande une fois, pour ces fichiers-là seulement.
-    const locked = r.results.filter(x => x.error && /mot de passe/i.test(x.error));
-    if (locked.length) {
-      const pw = await askPassword('Paquet protégé', `${pl(locked.length, 'paquet')} ${locked.length > 1 ? 'sont scellés' : 'est scellé'} par un mot de passe. Demande-le à ton client s'il ne te l'a pas donné.`);
-      if (pw) {
-        try {
-          const r2 = await ranger({ paths: locked.map(x => x.file), password: pw });
-          if (r2) {
-            S = r2.state;
-            r = { results: r.results.filter(x => !locked.includes(x)).concat(r2.results), state: r2.state, demoRemoved: r.demoRemoved || r2.demoRemoved, restants: (r.restants || 0) + (r2.restants || 0) };
-          }
-        } catch (e) { toast(plainError(e), 'error'); }
-      }
-    }
-    // 10.13.0 — un paquet peut ÉCRIRE dans le livre de son dossier (les réponses du client) : le
-    // livre gardé en mémoire est alors périmé, et la Révision annonçait « 1 question attend sa
-    // réponse » sur une question répondue. On oublie ce qu'on avait lu du dossier ouvert.
-    if (r.results.some(x => !x.error && x.dossier && x.dossier.id === livresState.dossierId)) {
-      livresState.livreCle = ''; livresState.revision = null;
-    }
-    const rapportLu = showImportReport(r.results, r.demoRemoved, r.restants || 0);
-    render();
-    // La clé de secours, réclamée AU PREMIER IMPORT (9.1.0). Elle était criée en rouge sur la page
-    // Réglages depuis la 6.8.0, mais rien n'empêchait d'importer soixante paquets avant de
-    // l'exporter — et sans elle, un poste perdu rend illisible POUR TOUJOURS tout ce qui a été
-    // reçu. **Un filet se réclame au moment où il protège encore**, c'est-à-dire à la seconde où
-    // il y a quelque chose à perdre : le premier paquet rangé sur ce poste.
-    //
-    // Une seule fois, et jamais bloquant : « Plus tard » existe, l'import est déjà fait. Une
-    // question à chaque import ne se lirait plus au troisième (règle du droit à l'erreur, 7.12.0).
-    if (recoveryAt === null && r.results.some(x => !x.error) && !cleReclameeCetteSession) {
-      cleReclameeCetteSession = true;
-      await rapportLu;                 // on ne parle pas par-dessus le rapport qu'il est en train de lire
-      // 10.13.0 — « ton premier paquet » se disait à chaque première importation de la SESSION : au
-      // second paquet d'un mois déjà reçu, la phrase était fausse. Le premier se reconnaît à ce que le
-      // portefeuille ne portait rien avant cet import.
-      const rangesAvant = (S.dossiers || []).filter(d => !d.demo).reduce((n, d) => n + (d.packs || []).length, 0)
-        - r.results.filter(x => !x.error && !x.replaced).length;
-      const premier = rangesAvant <= 0 && !r.results.some(x => x.replaced);
-      const ok = await confirmDialog('Mets ta clé de secours à l\'abri',
-        (premier
-          ? '<p>Tu viens de ranger ton premier paquet. À partir de maintenant, <strong>tu as quelque chose à perdre</strong>.</p>'
-          : '<p>Les paquets de tes clients sont rangés sur ce poste : <strong>tu as quelque chose à perdre</strong>, et ta clé n\'est encore nulle part ailleurs.</p>') +
-        '<p class="small">Les paquets de tes clients sont chiffrés avec la clé de ce cabinet. Si cet ordinateur tombe en panne ou est volé et que tu n\'as pas sa clé ailleurs, <strong>tout ce que tu as reçu devient illisible pour toujours</strong> — les sauvegardes comprises.</p>' +
-        '<p class="small">La clé de secours est un petit fichier. Mets-le sur une clé USB ou dans un coffre, pas à côté de l\'ordinateur.</p>',
-        'Exporter ma clé de secours', false, 'Plus tard');
-      if (ok) exportRecovery(() => chargerRecovery(true));
-    }
-    refreshBackupInfo();
-    refreshInbox(true);
-    // (La boîte de réception est déjà surveillée depuis start() : y reposer un écouteur ici en
-    // ajouterait un par import — vingt imports, vingt scans à chaque retour dans la fenêtre.)
-  }
-
-  function importLine(x) {
-    const file = esc((x.file || '').split(/[\\/]/).pop());
-    if (x.error) return `<li><span class="imp-err">✕ ${file}</span><div class="imp-sub">${esc(x.error)}</div></li>`;
-    const d = x.dossier || {};
-    const bits = [];
-    if (x.created) bits.push('nouveau dossier');
-    if (x.adopted) bits.push('✓ ce client s\'est mis à SkanFact');
-    // 10.14.1 — un mois reçu deux fois DIT de combien ses chiffres ont bougé : le moteur le calcule
-    // (`filePack` → `ecart`) depuis la 9.x, et le rapport se contentait de « les chiffres ont pu
-    // changer ». Une rectificative se lit en montant, sinon on ouvre les deux paquets pour comparer.
-    if (x.replaced) {
-      const e = x.ecart;
-      const signe = n => (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n), e.devise);
-      const chiffres = !e ? (x.wasDefinitive && !x.nowDefinitive ? ' — les chiffres ont pu changer' : '')
-        : (e.ca === 0 && e.tvaADecaisser === 0) ? ' — chiffres inchangés'
-        : ` — chiffre d'affaires ${signe(e.ca)}, TVA à décaisser ${signe(e.tvaADecaisser)}`;
-      bits.push((x.wasDefinitive && !x.nowDefinitive ? '⚠ remplace un mois qui était définitif' : 'remplace le mois déjà reçu') + chiffres);
-    }
-    bits.push(x.nowDefinitive ? 'mois clôturé (définitif)' : 'mois non clôturé (provisoire)');
-    const integ = x.integrity || {};
-    const bad = (integ.bad || []).length;
-    bits.push(bad
-      ? `⚠ ${pl(bad, 'fichier')} ne ${bad > 1 ? 'correspondent' : 'correspond'} pas à l'empreinte annoncée`
-      : `${pl(integ.checked || 0, 'pièce')} ${(integ.checked || 0) > 1 ? 'vérifiées, intactes' : 'vérifiée, intacte'}`);
-    // Un fichier que le manifeste n'annonce pas n'a été comparé à rien : il ne compte pas parmi les
-    // pièces vérifiées, et il se dit à part — sinon le paquet aurait l'air entièrement contrôlé.
-    // La même alerte était dite deux fois, sous deux tournures (10.13.0) : deux phrases font croire
-    // à deux problèmes.
-    const trop = (integ.intrus || []).length;
-    if (trop) bits.push(`⚠ ${pl(trop, 'fichier')} ${trop > 1 ? 'présents' : 'présent'} mais non ${trop > 1 ? 'annoncés' : 'annoncé'} par ton client`);
-    const miss = (x.summary && x.summary.missing || []).reduce((s, m) => s + (m.count || 0), 0);
-    if (miss) bits.push(`${pl(miss, 'point signalé', 'points signalés')} par le client`);
-    // 10.13.0 (test humain du pont) — les RÉPONSES du client étaient rangées sur leurs questions
-    // (`posterReponses`) et le rapport n'en disait rien : c'est pourtant ce que le comptable qui a
-    // posé une question cherche en ouvrant le paquet. Elles se disent, et mènent à la Révision.
-    const rep = x.reponses || {};
-    if (rep.posees) bits.push(`${pl(rep.posees, 'réponse', 'réponses')} du client à tes questions`);
-    if (rep.inconnues) bits.push(`${pl(rep.inconnues, 'réponse', 'réponses')} à une question que ce dossier ne porte plus`);
-    return `<li><strong>✓ ${esc(d.name || '')}</strong> — ${esc((x.summary && x.summary.label) || x.month || '')}
-            <div class="imp-sub">${bits.map(esc).join(' · ')}</div>
-            ${rep.posees && d.id ? `<div class="imp-sub mt-s"><button class="btn btn-sm" data-imp-rev="${esc(d.id)}">${rep.posees > 1 ? 'Lire les réponses' : 'Lire la réponse'}</button></div>` : ''}</li>`;
-  }
-
-  // Rend une promesse résolue à la FERMETURE du rapport. Sans elle, une question posée juste après
-  // s'empile PAR-DESSUS lui : le comptable voit une fenêtre qui en cache une autre, et ne lit ni
-  // l'une ni l'autre. C'est le défaut de la 5.2.2 (l'ordre des couches) vu à l'envers — ici les
-  // deux fenêtres sont légitimes, c'est leur ENCHAÎNEMENT qui manquait.
-  function showImportReport(results, demoRemoved, restants) {
-    let fini;
-    const attendue = new Promise(res => { fini = res; });
-    const ok = results.filter(x => !x.error).length;
-    const ko = results.length - ok;
-    // Un import arrêté n'est pas un import raté : ce qui est rangé l'est pour de bon, et le reste
-    // attend sagement là où il était.
-    const arret = restants > 0
-      ? `<p class="small mt">Import arrêté : ${pl(restants, 'paquet')} ${restants > 1 ? 'n\'ont pas été ouverts' : 'n\'a pas été ouvert'}. Redépose-les quand tu veux, rien n'est perdu.</p>`
-      : '';
-    // Le bon moment pour accuser réception, c'est maintenant — pas en retournant fiche par fiche.
-    const aPrevenir = results.filter(x => !x.error && x.dossier && !x.dossier.demo);
-    modal(
-      `<h2>${ok ? `${pl(ok, 'paquet')} ${ok > 1 ? 'rangés' : 'rangé'}` : 'Aucun paquet rangé'}${ko ? ` · ${pl(ko, 'refusé')}` : ''}</h2>
-       <ul class="imp-list">${results.map(importLine).join('')}</ul>
-       ${arret}
-       ${demoRemoved ? '<p class="small mt">Les dossiers d\'exemple ont été effacés : place aux vrais.</p>' : ''}
-       <p class="muted small mt">Les paquets sont copiés dans le dossier de l'application, rangés par client et par année : le fichier d'origine reste où il est.</p>
-       <div class="modal-actions">
-         ${aPrevenir.length ? `<button class="btn" id="acc-all">Prévenir ${aPrevenir.length > 1 ? 'les clients' : 'le client'}…</button>` : ''}
-         <span class="grow"></span><button class="btn btn-primary" id="ok">Fermer</button></div>`,
-      (layer, close) => {
-        $('#ok', layer).onclick = () => { close(); fini(); };
-        $$('[data-imp-rev]', layer).forEach(b => b.onclick = () => {
-          close(); fini();
-          livresState.revViser = 'rv-questions';
-          vers('#/dossier/' + encodeURIComponent(b.dataset.impRev) + '/comptabilite/revision');
-        });
-        const a = $('#acc-all', layer);
-        if (a) a.onclick = () => {
-          close(); fini();
-          const file = aPrevenir.slice();
-          const suivant = () => {
-            const x = file.shift();
-            if (!x) return;
-            const d = (S.dossiers || []).find(y => y.id === x.dossier.id);
-            if (d) accuseReception(d, x.summary, suivant); else suivant();
-          };
-          suivant();
-        };
-      },
-      // Échap et le clic à côté ferment aussi : une promesse posée par une fenêtre doit TOUJOURS
-      // se résoudre, sinon la question suivante n'arrive jamais et rien ne le dit (règle 5.2.2).
-      () => fini()
-    );
-    return attendue;
-  }
-
-  async function quickBackup() {
-    try {
-      const r = await api.backupNow('manuelle');
-      backupInfo = await api.backups();
-      toast('Sauvegarde prise.');
-      if (location.hash.startsWith('#/reglages')) drawBackupPanels();
-      return r;
-    } catch (e) { toast(plainError(e), 'error'); }
-  }
-
   // ---------- rendu ----------
-  // Une pastille, et seulement quand il y a vraiment quelque chose à installer.
-  function updateBanner() {
-    const el = $('#upd-pill'); if (!el) return;
-    const montre = upd.state === 'available' || upd.state === 'downloading' || upd.state === 'downloaded';
-    el.hidden = !montre;
-    el.textContent = upd.state === 'downloaded' ? `Version ${upd.version} prête à installer`
-      : upd.state === 'downloading' ? `Téléchargement… ${upd.percent} %`
-      : `Version ${upd.version} disponible`;
-  }
-
   // Le thème (9.4.3). L'app entreprise en a un depuis la 1.6.0 ; le Cabinet n'en avait aucun, donc
   // une fenêtre blanche à côté de tout le reste sur un poste réglé en sombre. « auto » suit le
   // système et RÉAGIT quand il change : un réglage lu une fois au démarrage se périme (7.1.x), et
@@ -2318,7 +1596,6 @@
     // (1.152.0) Le dossier où l'on entre devient le dossier ouvert de la barre.
     if (route === 'dossier' && arg && (S.dossiers || []).some(d => d.id === decodeURIComponent(arg))) prefs.set('dossierOuvert', decodeURIComponent(arg));
     drawNav();
-    updateBanner();
     // La pastille compte EXACTEMENT les lignes de la page Relances. Deux chiffres pour la même chose
     // faisaient douter de tout le reste.
     const relCount = lignesRelances().length;
@@ -2505,7 +1782,7 @@
   function prioritesDuJour() {
     const ids = new Set(mesDossiers().map(d => d.id));
     const todo = K.cabinetTodo({ ...S, dossiers: (S.dossiers || []).filter(d => ids.has(d.id)) }, null,
-      { cleSecours: null, licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+      { licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
     const urgent = [], avoir = [];
     const nomDe = id => ((S.dossiers || []).find(d => d.id === id) || {}).name || '';
     for (const t of todo) {
@@ -2543,7 +1820,7 @@
       : enRetard.map(x => ({ cle: `ech-${x.cle}`, dossier: null, dossiers: x.lignes.filter(l => !EC_FAIT(l.st)).map(l => l.d), quoi: x.t.titre,
         sous: `${quandEch(x.e, false)} · ${x.afaire === x.lignes.length ? `${pl(x.afaire, 'dossier')} à faire` : `${x.afaire} sur ${pl(x.lignes.length, 'dossier')} à faire`}`,
         ton: 'alerte', retard: true, geste: 'Voir l\'échéance', faire: () => { echState.sel = x.cle; echState.filtre = 'tout'; echState.ouverte = true; vers('#/echeances'); } }));
-    urgent.splice(urgent.filter(x => x.cle === 'cle-secours' || x.cle === 'licence').length, 0, ...lignesRetard);
+    urgent.splice(urgent.filter(x => x.cle === 'licence').length, 0, ...lignesRetard);
     // Tes premiers pas (10.14.0), tant que le cabinet démarre : l'étape suivante, guidée.
     const pas = lignePremiersPas();
     if (pas) avoir.push({ cle: 'premiers-pas', dossier: null, quoi: pas.label, sous: pas.detail, ton: 'attire', geste: 'Me guider pas à pas', faire: () => lancerPasSuivant() });
@@ -2732,7 +2009,7 @@
 
   // Ce que la coquille lit (plateforme/barre.js).
   window.__barreInfos = () => ({ app: 'cabinet', accueil: 'production', reglages: 'reglages', metier: '', role: S ? `cabinet-${monRole()}` : 'cabinet',
-    responsable: !!S && estAssocie(), lectureSeule: false, cabinet: null, version: (upd.app && upd.app.version) || '' });
+    responsable: !!S && estAssocie(), lectureSeule: false, cabinet: null, version: versionApp });
   window.__naviguer = hash => { location.hash = hash; };
   window.__allerParametres = tab => versReglages(tab === 'equipe' ? 'pan-equipe' : 'pan-compte');
   window.__allerAbonnement = () => versReglages('pan-licence');
@@ -2765,7 +2042,7 @@
     if (estAssocie()) a.push({ titre: 'Ajouter un client…', sous: 'Un client, avec ou sans SkanFact', touche: 'O', icone: icB('nouveau'), faire: () => newDossierForm() });
     // (1.373.0) Le dossier d'exemple reste à un clic : « Par où commencer » disparaît au premier vrai dossier, et l'offre
     // partait avec lui.
-    if (estAssocie() && api.exempleEnLigne) a.push(exempleEnLigne()
+    if (estAssocie()) a.push(exempleEnLigne()
       ? { titre: 'Ouvrir le dossier d\'exemple', sous: 'Pour essayer : rien n\'y compte', touche: 'X', icone: icB('etoile'), faire: () => ouvrirExemple() }
       : { titre: 'Charger un dossier d\'exemple', sous: 'Une pâtisserie inventée, pour tout essayer', touche: 'X', icone: icB('etoile'), faire: () => ouvrirExemple() });
     return { titre: D ? `Créer · ${D.name}` : 'Créer', actions: a, bloque: null };
@@ -3635,7 +2912,7 @@
     const code = api.codeCabinet ? api.codeCabinet() : '';
     // (1.370.0) D'abord essayer : un cabinet neuf n'a rien à ouvrir, et la plupart de ses clients ne sont pas sur SkanFact.
     // Le dossier d'exemple porte le seul bouton vert de l'écran ; créer un vrai dossier vient ensuite.
-    const exemple = api.exempleEnLigne && estAssocie();
+    const exemple = estAssocie();
     const etapes = [
       ...(exemple ? [['Essaie d\'abord sur un dossier d\'exemple', 'Une pâtisserie inventée, tenue de A à Z : deux exercices, la paie, la banque, les déclarations. Rien n\'y compte, il n\'entre pas dans ton abonnement, et tu le retires quand tu veux.',
         '<button type="button" class="btn btn-primary btn-sm" data-pas="decouverte">Charger le dossier d\'exemple</button>']] : []),
@@ -4244,44 +3521,16 @@
   // ---------- le bandeau de l'exemple ----------
   //
   // 10.14.0 — le MÊME bandeau que l'app entreprise (classes `.demo-banner` de la feuille partagée) : un
-  // BAC À SABLE, pas une alerte. Il ne vivait que sur la page Dossiers, en orange, au milieu du
-  // portefeuille : sur une fiche, un livre ou une déclaration, rien ne rappelait que les chiffres
-  // étaient inventés (demandé par Skander : « l'alerte du jeu d'exemple doit devenir comme celle de
-  // l'app entreprise »). Il dit ce qu'on PEUT faire (tout), ce qui est à l'abri (tes vrais dossiers),
-  // et les deux portes : se faire guider, et quitter l'exemple. Une page dessinée plus tard (une
-  // fiche lit son livre) réécrit `#view` : un observateur le repose, une fois, en tête.
+  // BAC À SABLE, pas une alerte. (1.370.0) L'exemple vit À CÔTÉ des vrais dossiers : le bandeau ne se
+  // pose que sur ses pages à lui, sinon il dirait « rien ne compte » au-dessus du tableau de bord d'un
+  // vrai cabinet. Une page dessinée plus tard (une fiche lit son livre) réécrit `#view` : un
+  // observateur le repose, une fois, en tête.
   function htmlBandeauDemo() {
-    const demoCount = (S.dossiers || []).filter(d => d.demo).length;
-    if (!demoCount) return '';
-    // (1.370.0) En ligne, l'exemple vit À CÔTÉ des vrais dossiers : le bandeau ne se pose que sur ses pages à lui, sinon
-    // il dirait « rien ne compte » au-dessus du tableau de bord d'un vrai cabinet.
-    if (api.exempleEnLigne) {
-      const ici = /^#\/dossier\/([^/]+)/.exec(location.hash), ex = exempleEnLigne();
-      if (!ici || !ex || decodeURIComponent(ici[1]) !== ex.id) return '';
-      return `<div class="banner demo-banner court" id="demo-banner"><span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
-        <span class="db-txt" title="Une pâtisserie inventée, tenue de A à Z. Rien de ce que tu fais dans ce dossier ne compte ; il n'entre pas dans ton abonnement, et tu le retires quand tu veux."><b>Dossier d'exemple</b> : saisis, valide, déclare, clôture — rien ne compte ici, et tes vrais dossiers ne bougent pas.</span>
-        <span class="db-actions"><button class="btn btn-sm" id="demo-off" title="Le dossier d'exemple part avec ses livres ; tes vrais dossiers ne bougent pas">Retirer l'exemple</button></span></div>`;
-    }
-    const refait = exempleRefait ? ` <b>${demoCount > 1 ? 'Ils viennent' : 'Il vient'} d'être refait${demoCount > 1 ? 's' : ''}</b>
-      ${exempleRefait.raison === 'version' ? `pour la version ${esc(exempleRefait.version)}` : 'sur le mois en cours'} : un exemple qui date
-      montre des retards qui n'existent pas.${exempleRefait.livres
-        ? ` ${pl(exempleRefait.livres, 'livre de démonstration est parti', 'livres de démonstration sont partis')} avec l'ancien exemple.` : ''}` : '';
-    const enVisite = typeof Visite !== 'undefined' && Visite.enCours();
-    // 10.14.1 — sur la page Dossiers il s'EXPLIQUE ; ailleurs il se RAPPELLE, sur une ligne. Trois
-    // lignes de la même phrase en tête de chaque écran poussaient la grille de saisie à 573 px sur un
-    // portable (seuil 480, `e2e:cabinet-jour1`) : une explication se lit une fois, un rappel suffit
-    // ensuite. Les deux portes restent, la phrase entière est au survol. Le MÊME choix que l'app
-    // entreprise (son `htmlBandeauDemo`).
-    const court = (location.hash.replace(/^#\/?/, '') || 'dossiers').split('/')[0] !== 'dossiers';
-    const texte = court
-      ? `<b>Cabinet d'exemple</b> : ici, rien ne compte — tes vrais dossiers sont à l'abri.`
-      : `<b>Tu explores un cabinet d'exemple</b> — ${demoCount > 1 ? `${pl(demoCount, 'dossier')} inventés` : 'un dossier inventé'},
-      du client en retard à celui dont tu tiens toute la comptabilité. Ouvre, saisis, déclare : rien de ce que tu fais ici ne compte, et
-      tes vrais dossiers sont à l'abri. L'exemple s'efface tout seul au premier vrai paquet.${refait}`;
-    return `<div class="banner demo-banner${court ? ' court' : ''}" id="demo-banner"><span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
-      <span class="db-txt"${court ? ` title="Tu explores un cabinet d'exemple : des dossiers inventés, du client en retard à celui dont tu tiens toute la comptabilité. Rien de ce que tu fais ici ne compte, et l'exemple s'efface tout seul au premier vrai paquet."` : ''}>${texte}</span>
-      <span class="db-actions">${enVisite ? '' : `<button class="btn btn-sm" id="demo-visite">${decouverteEnPause() ? 'Reprendre la visite' : 'Visite guidée'}</button>`}
-      <button class="btn btn-sm" id="demo-off" title="Les dossiers de l'exemple partent ; tes vrais dossiers ne bougent pas">Quitter l'exemple</button></span></div>`;
+    const ici = /^#\/dossier\/([^/]+)/.exec(location.hash), ex = exempleEnLigne();
+    if (!ici || !ex || decodeURIComponent(ici[1]) !== ex.id) return '';
+    return `<div class="banner demo-banner court" id="demo-banner"><span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
+      <span class="db-txt" title="Une pâtisserie inventée, tenue de A à Z. Rien de ce que tu fais dans ce dossier ne compte ; il n'entre pas dans ton abonnement, et tu le retires quand tu veux."><b>Dossier d'exemple</b> : saisis, valide, déclare, clôture — rien ne compte ici, et tes vrais dossiers ne bougent pas.</span>
+      <span class="db-actions"><button class="btn btn-sm" id="demo-off" title="Le dossier d'exemple part avec ses livres ; tes vrais dossiers ne bougent pas">Retirer l'exemple</button></span></div>`;
   }
   function bandeauDemo() {
     const view = $('#view');
@@ -4294,20 +3543,15 @@
     const off = $('#demo-off', el);
     off.onclick = async () => {
       // (1.379.11, issue 12 constat 9) Le bandeau retirait l'exemple d'un clic ; les Réglages demandaient. Une seule façon.
-      if (api.exempleEnLigne && !await confirmerRetraitExemple()) return;
+      if (!await confirmerRetraitExemple()) return;
       S = await chargerOuRetirerExemple(false); VISITES = null;
       // Quitté depuis la fiche d'un dossier FICTIF, on revient au portefeuille : l'écran restait sur
       // un dossier qui venait de partir (vu à la souris). Sur la fiche d'un vrai dossier, on reste.
       const ici = /^#\/dossier\/([^/]+)/.exec(location.hash);
       if (ici && !(S.dossiers || []).some(d => d.id === decodeURIComponent(ici[1]))) location.hash = '#/dossiers';
       else render();
-      toast(api.exempleEnLigne ? 'Dossier d\'exemple retiré.' : 'Exemple effacé.');
-      // Après la découverte, l'assistant reprend là où la porte l'a laissé : posé à quelqu'un qui sait
-      // maintenant à quoi servent les questions (10.14.0).
-      if (!String((S.cabinet || {}).name || '').trim()) { await runSetup({ sansPorte: true }); render(); }
+      toast('Dossier d\'exemple retiré.');
     };
-    const vis = $('#demo-visite', el);
-    if (vis) vis.onclick = () => { const r = decouverteEnPause(); lancerVisite(visiteParId('decouvrir'), r ? r.i : 0); };
   }
   // Une page asynchrone réécrit `#view` après `render()` : le bandeau revient tout seul.
   let observeDemo = null;
@@ -4331,7 +3575,7 @@
   // seule la prose est concernée (les titres, les libellés et les cellules de tableau gardent leurs
   // espaces ordinaires, donc rien de ce qu'un test compare ne change). U+202F est l'espace fine
   // insécable, celle de la typographie française.
-  const PROSE = 'p, .lead, .help-body, .wiz-body, .warn-box, .banner span, .empty, .kv span';
+  const PROSE = 'p, .lead, .help-body, .warn-box, .banner span, .empty, .kv span';
   // La même règle sur un TEXTE (10.14.0) : ce qui se pose par `textContent` pendant la frappe — la
   // phrase de la grille de saisie — ne passe par aucune prose déjà posée, et son « « » finissait une
   // ligne pendant que le nom du compte commençait la suivante. Une règle, deux entrées ; jamais deux
@@ -4357,7 +3601,6 @@
   // Un test confronte les identifiants que `cabinetTodo` peut produire aux clés de cette table :
   // une ligne ajoutée demain sans son action fait tomber le test, pas l'utilisateur.
   const TODO_ACTIONS = {
-    'cle-secours': { texte: 'Enregistrer ma clé…', run: () => versReglages('pan-secu') },
     'licence': { texte: 'Voir ce qui est compté…', run: () => versReglages('pan-licence') },
     // 9.4.4 — cinq libellés « Voir » identiques. Un libellé décrit l'écran d'ARRIVÉE (règle
     // 7.29.0) : « Voir » ne dit pas si on part aux Relances, aux Échéances ou dans un dossier, donc
@@ -4423,18 +3666,12 @@
       q: listState.q, withArchived: listState.withArchived, onlySkanfact: listState.onlySkanfact,
       sort: listState.sort, desc: listState.desc
     });
-    // `recoveryAt` vaut `undefined` tant que la réponse n'est pas revenue : on ne réclame que sur un
-    // non franc. La date ne vit pas dans l'état chiffré, elle ne peut donc pas venir de `S`.
-    // 10.14.0 — la ligne rouge ne se pose que le jour où un VRAI paquet est sur le disque (9.4.4) :
-    // les paquets de l'exemple sont fictifs, les perdre ne coûte rien, et un rouge au premier écran de
-    // la découverte apprend à ignorer le rouge. Avant, « Tes premiers pas » la propose calmement.
-    const cleReclamee = recoveryAt === undefined ? null : recoveryAt !== null ? true : paquetsReelsRecus() ? false : null;
-    const todo = K.cabinetTodo(S, null, { cleSecours: cleReclamee, licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const todo = K.cabinetTodo(S, null, { licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
     // Tes premiers pas (10.14.0), quand le portefeuille a déjà des dossiers : UNE ligne de « À faire »,
     // juste après ce qui presse — jamais un panneau qui repousserait la liste des clients sous la ligne
-    // de flottaison (9.4.4). La clé de secours déjà réclamée en rouge ne se réclame pas deux fois.
+    // de flottaison (9.4.4).
     const lignePas = lignePremiersPas();
-    if (lignePas && !(lesPas().suivante.id === 'cle' && todo.some(t => t.id === 'cle-secours'))) {
+    if (lignePas) {
       const apresUrgent = todo.filter(t => t.level === 'danger').length;
       todo.splice(apresUrgent, 0, lignePas);
     }
@@ -4453,8 +3690,6 @@
       view.innerHTML = `
         <div class="page-head"><h1>Dossiers</h1>
           <div class="actions">
-            <button class="btn" id="demo-on">Voir un exemple (${nbExemple()} clients fictifs)</button>
-            <button class="btn" id="imp">Importer un paquet…</button>
             <button class="btn${/btn-primary/.test(inboxBanner()) ? '' : ' btn-primary'}" id="new-d">Ajouter un client…</button>
           </div></div>
         ${/* 10.14.0 — la ligne calme de la clé de secours doublait l'étape « Enregistrer ta clé de secours »
@@ -4472,11 +3707,7 @@
           ${/* (plateforme) L'exemple à six clients fictifs n'est pas dans la version en ligne (C4). */''}
         </div>
         ${api.commentUnClientArrive()}`;
-      $('#imp').onclick = () => doImport();
       $('#new-d').onclick = () => newDossierForm();
-      $('#demo-on').onclick = async () => { S = await chargerOuRetirerExemple(true); VISITES = null; render(); toast(phraseExemple()); };
-      bindInboxBanner(view);
-      bindRecoveryBanner(view);
       bindPremiersPas(view);
       return;
     }
@@ -4800,7 +4031,6 @@
     // ---------- les gestes ----------
     const redessiner = () => drawDossiersCd(view);
     const ouvrirD = id => { st.kb = id; st.menu = ''; st.confier = ''; location.hash = '#/dossier/' + encodeURIComponent(id); };
-    bindInboxBanner(view);
     const nd = $('#new-d', view); if (nd) nd.onclick = () => newDossierForm();
     const ajQ = $('#cd-ajouter-q', view); if (ajQ) ajQ.onclick = () => newDossierForm();
     const champ = $('#q', view);
@@ -4976,50 +4206,8 @@
     } catch (x) { toast(plainError(x), 'error'); render(); }
   }
   // La fiche d'un client, posée à droite de la liste : son année, sa mission, l'équipe, le client, le contact, ce qui est partagé.
-  // Le bouton du bandeau de la clé de secours. Il vit sur DEUX écrans (Dossiers et Réglages) : le
-  // brancher au même endroit que le bandeau évite qu'un des deux devienne un rectangle inerte.
-  function bindRecoveryBanner(root) {
-    const b = $('#rec-go', root || document);
-    if (b) b.onclick = () => exportRecovery();
-  }
-
-  // À soixante clients, le geste quotidien n'est pas d'importer UN paquet, c'est d'en importer douze.
-  // L'application regarde le dossier désigné et dit ce qui est arrivé ; elle n'importe jamais toute
-  // seule — c'est la même règle que la lecture de photo côté entreprise.
-  function inboxBanner() {
-    if (api.bandeauMandats) return api.bandeauMandats();
-    if (!inboxInfo || !inboxInfo.dir) return '';
-    if (inboxInfo.erreur) {
-      return `<div class="banner"><span><strong>Boîte de réception introuvable</strong> — ${esc(inboxInfo.erreur)}
-        <span class="muted small">${esc(inboxInfo.dir)}</span></span>
-        <a class="btn btn-ghost btn-sm nw" href="#/reglages">Réglages</a></div>`;
-    }
-    const n = (inboxInfo.nouveaux || []).length;
-    if (!n) return '';
-    return `<div class="banner"><span><strong>${pl(n, 'nouveau paquet', 'nouveaux paquets')}</strong> dans ta boîte de réception :
-      ${esc((inboxInfo.nouveaux || []).slice(0, 3).map(x => x.name).join(', '))}${n > 3 ? '…' : ''}</span>
-      <button class="btn btn-ghost btn-sm nw" id="inbox-skip">Ignorer</button>
-      <button class="btn btn-primary btn-sm nw" id="inbox-go">Tout importer</button></div>`;
-  }
-
-  function bindInboxBanner(view) {
-    const go = $('#inbox-go', view);
-    if (go) go.onclick = async () => {
-      const paths = (inboxInfo.nouveaux || []).map(x => x.path);
-      await doImport(paths);
-      await refreshInbox(true);
-    };
-    const skip = $('#inbox-skip', view);
-    if (skip) skip.onclick = async () => {
-      const n = (inboxInfo.nouveaux || []).length;
-      const ok = await confirmDialog('Ne plus proposer ces paquets ?',
-        `<p>${pl(n, 'fichier')} ${n > 1 ? 'resteront' : 'restera'} dans ton dossier — on ne les efface pas, ce sont les pièces de tes clients.
-         Ils ne te seront simplement plus proposés.</p>`, 'Ignorer');
-      if (!ok) return;
-      try { inboxInfo = await api.inboxIgnore((inboxInfo.nouveaux || []).map(x => x.path)); render(); }
-      catch (e) { toast(plainError(e), 'error'); }
-    };
-  }
+  // Le bandeau des propositions : un client qui demande à être suivi attend une réponse (pont-cabinet.js).
+  function inboxBanner() { return api.bandeauMandats(); }
 
   // ---------- la fiche d'un dossier ----------
   let ficheYear = '';                    // l'exercice choisi sur la fiche, entre deux redessins
@@ -5334,7 +4522,6 @@
     const q = (questionsAttente || []).find(x => x.dossierId === d.id) || {};
     const nP = (comptesBarre.piecesParDossier && comptesBarre.piecesParDossier.get(d.id)) || 0;
     const prenom = String(d.contact || '').split(' ')[0] || d.contact || '';
-    const x = { d, mo: moisDuDossier(d, retard), eq };
 
     // L'année : douze mois.
     const mois = MOIS_CD.map((_, i) => `${annee}-${String(i + 1).padStart(2, '0')}`);
@@ -5428,7 +4615,7 @@
     const lignesAt = attend.map(([ic, ton, t, s, g], i) => {
       let geste = '';
       if (g) {
-        const [lib, vers, autre] = g;
+        const [lib, , autre] = g;
         const bloque = hors && /Relancer|Répondre|Préparer/.test(lib) ? 'Attend le retour du réseau' : '';
         if (autre) geste = `<span class="fd-qui">${esc(autre)}</span>`;
         else { const p = !vert && !bloque; if (p) vert = true; geste = `<button type="button" class="btn btn-sm${p ? ' btn-primary' : ''}" data-fd-geste="${i}"${bloque ? ` disabled title="${bloque}"` : ''}>${esc(lib)}</button>`; }
@@ -7876,10 +7063,8 @@
           <td class="r">${(p.missing || []).reduce((s, m) => s + (m.count || 0), 0) || '—'}</td>
           <td class="muted nw">${esc(fmtWhen(p.receivedAt))}</td>
           <td class="muted nw" title="${esc('Poids du fichier : ' + fmtBytes(p.bytes))}">${esc(p.generatedAt ? fmtWhen(Date.parse(p.generatedAt)) : '—')}</td>
-          ${p.path ? rowMenuCell(p.month)
-            // (1.323.0) Le mois d'un client relié vient de ses livres sur SkanFact : il s'ouvre sur ses écritures. Il se disait
-            // « exemple », comme les paquets inventés du cabinet d'exemple, à côté d'un chiffre d'affaires bien réel.
-            : p.livre ? `<td class="row-actions"><a class="btn btn-sm" href="#/dossier/${esc(encodeURIComponent(dossier.id))}/comptabilite/journal/${esc(String(p.month).slice(0, 4))}" title="Ce mois vient des livres du client sur SkanFact">Voir les écritures</a></td>`
+          ${/* (1.323.0) Le mois d'un client relié vient de ses livres sur SkanFact : il s'ouvre sur ses écritures. Il se disait
+                « exemple », comme les paquets inventés du cabinet d'exemple, à côté d'un chiffre d'affaires bien réel. */''}${p.livre ? `<td class="row-actions"><a class="btn btn-sm" href="#/dossier/${esc(encodeURIComponent(dossier.id))}/comptabilite/journal/${esc(String(p.month).slice(0, 4))}" title="Ce mois vient des livres du client sur SkanFact">Voir les écritures</a></td>`
               : '<td class="row-actions"><span class="muted small">exemple</span></td>'}</tr>`).join('')}</tbody>
         <tfoot><tr><td class="nw"><strong>${pl(packs.length, 'mois', 'mois')}</strong></td><td></td>
           <td class="r nw"><strong>${esc(money(caTousMois))}</strong></td><td colspan="6"></td></tr></tfoot></table></div>
@@ -8024,18 +7209,6 @@
       else if (livresState.data) { livresState.livreCle = cle; chargerLeLivre(dossier).then(apres, apres); }
       else chargerLivres(dossier).then(apres, apres);
     }
-    // Les cinq boutons fantômes de cette ligne — dont un « ✕ » muet qui EFFACE un paquet reçu —
-    // sont devenus un menu d'actions écrites en toutes lettres (7.29.0), comme dans l'app
-    // entreprise. Le geste destructif y porte enfin son nom, et vit tout en bas, après un trait.
-    const supprimerPaquet = async (p) => {
-      const ok = await confirmDialog('Supprimer ce paquet ?',
-        `<p>Le paquet <strong>${esc(p.label)}</strong> ${esc(deFr(dossier.name))} sera effacé de ton disque, et ce mois redeviendra « manquant » pour ce client.</p>
-         <p class="muted small">Une sauvegarde est prise juste avant. À réserver à un paquet arrivé par erreur.</p>
-         ${backupInfo && backupInfo.external && backupInfo.external.dir ? '<p class="muted small">La copie externe n\'est pas touchée : une sauvegarde qui efface ce que tu effaces n\'en est plus une. Va l\'y supprimer à la main si c\'est ce que tu veux.</p>' : ''}`, 'Supprimer', true);
-      if (!ok) return;
-      try { S = await api.deletePack(dossier.id, p.month); render(); toast('Paquet supprimé.'); refreshBackupInfo(); }
-      catch (e) { toast(plainError(e), 'error'); }
-    };
     // UNE seule table d'actions par racine : `bindRowMenus` écrase le gestionnaire précédent, donc
     // une seconde table rendrait la première parfaitement inerte — sans une erreur nulle part.
     const actionsVue = cle => {
@@ -8072,26 +7245,7 @@
             } } : null
         ].filter(Boolean);
       }
-      const mois = cle;
-      const p = packs.find(x => x.month === mois);
-      if (!p || !p.path) return [];
-      return [
-        { icon: 'loupe', label: 'Ouvrir le paquet', hint: 'Les pièces du mois, une par une', run: () => openPack(dossier, p.month) },
-        { icon: 'extraire', label: 'Extraire dans un dossier…', hint: 'Tout le contenu, pour ton logiciel ou pour le rendre au client', run: () => extractPack(dossier, p.month) },
-        { icon: 'dossier', label: 'Montrer le fichier reçu', hint: 'Dans l\'explorateur de fichiers', run: () => api.reveal(p.path) },
-        { sep: true },
-        { icon: 'email', label: 'Accuser réception', hint: 'Prévenir le client que c\'est bien arrivé', run: () => accuseReception(dossier, p) },
-        { sep: true },
-        // Le geste qui SUIT l'arrivée d'un mois : en faire des écritures. Rien n'y menait depuis un
-        // paquet — il fallait savoir qu'un bouton existait, deux onglets plus loin.
-        aUnLivre(dossier.id)
-          ? { icon: 'contrat', label: 'Voir ses écritures', hint: 'Le livre-journal de ce client',
-            run: () => { location.hash = '#/dossier/' + encodeURIComponent(dossier.id) + '/comptabilite'; } }
-          : { icon: 'contrat', label: 'Créer le livre de ce client', hint: 'À partir des paquets reçus, écriture par écriture',
-            run: () => { location.hash = '#/dossier/' + encodeURIComponent(dossier.id) + '/comptabilite'; } },
-        { sep: true },
-        { icon: 'supprimer', label: 'Supprimer ce paquet', hint: 'Le mois redeviendra manquant pour ce client', danger: true, run: () => supprimerPaquet(p) }
-      ];
+      return [];
     };
     bindRowMenus(view, actionsVue);
     // (1.207.0) Le ⋯ de l'en-tête de la comptabilité se recalcule après chaque dessin de l'écran (ses gestes en dépendent :
@@ -8114,8 +7268,6 @@
   const KC = window.SkanCompta;
   // dossier → a-t-il au moins un livre ? (lu dans l'index à l'ouverture de sa fiche)
   const livresConnus = new Map();
-  const aUnLivre = id => livresConnus.has(id) ? livresConnus.get(id)
-    : !!(livresState.livre && String(livresState.livreCle || '').startsWith(id + '|'));
   const livresState = {
     dossierId: '', mode: 'exercice', annee: '', mois: '', du: '', au: '',
     onglet: 'journal', compte: '', journal: '', q: '', aux: false, data: null,
@@ -8415,60 +7567,7 @@
 
   // ---------------------------------------------------------------- reprendre / relire (9.2.0)
 
-  // Créer le livre à partir de ce qui a déjà été reçu. Rejouer ne double RIEN : chaque mois
-  // remplace ses brouillards et laisse les validées intactes — c'est la même fonction que l'import
-  // d'un paquet neuf, donc le geste est sûr à répéter, et c'est ce qui le rend utilisable.
-  // Un compte rendu qui PROPOSE la suite (10.12.0, U-27). « Créer le livre » finissait sur une
-  // fenêtre à un seul bouton, « OK » : on venait de créer quelque chose, et l'écran ne disait pas
-  // quoi en faire. Chaque écran finit par le geste suivant (7.27.0, 9.4.9). Le geste principal vient
-  // en dernier, à droite, là où l'œil finit la lecture ; « Fermer » reste toujours là.
-  function compteRendu(title, html, gestes) {
-    const ordre = (gestes || []).slice().sort((a, b) => (a.primaire ? 1 : 0) - (b.primaire ? 1 : 0));
-    return new Promise(resolve => {
-      modal(`<h2>${esc(title)}</h2><div class="cr-corps">${html}</div>
-        <div class="modal-actions"><button class="btn" id="cr-fermer">Fermer</button>
-        ${ordre.map((g, i) => `<button class="btn${g.primaire ? ' btn-primary' : ''}"${g.primaire ? ' id="ok"' : ''} data-cr="${i}">${esc(g.label)}</button>`).join('')}</div>`,
-      (layer, close) => {
-        $('#cr-fermer', layer).onclick = () => { close(); resolve(null); };
-        $$('[data-cr]', layer).forEach(b => { b.onclick = () => { close(); resolve(ordre[Number(b.dataset.cr)]); }; });
-      }, () => resolve(null));
-    });
-  }
 
-  async function relireLesPaquets(root, dossier) {
-    const s = livresState;
-    const creation = !s.livre;
-    try {
-      const r = await api.relireLesPaquets(dossier.id, s.annee);
-      s.livre = r.livre; s.livreEtat = r.livre ? 'ouvert' : s.livreEtat;
-      // Le compte rendu s'écrit en HTML, chaque morceau venu des données échappé UNE fois : écrit en
-      // texte puis passé à `infoDialog`, une pièce « A&B » s'affichait « A&amp;B » (échappée deux fois).
-      const puces = l => `<ul class="cr-liste">${l.join('')}</ul>`;
-      const blocs = [
-        `<p>${esc(pl(r.mois, 'mois', 'mois'))} relu${r.mois > 1 ? 's' : ''} : ${esc(pl(r.ajoutees, 'écriture ajoutée', 'écritures ajoutées'))}${r.validees ? `, dont ${esc(pl(r.validees, 'validée', 'validées'))} (mois définitifs)` : ' (en brouillard)'}.</p>`,
-        r.remplacees ? `<p>${esc(pl(r.remplacees, 'écriture remplacée', 'écritures remplacées'))} par une version renvoyée.</p>` : '',
-        // Les écarts ne s'appliquent JAMAIS seuls : on les montre, le comptable tranche.
-        r.ecarts.length ? `<p>${esc(pl(r.ecarts.length, 'écriture validée diffère', 'écritures validées diffèrent'))} du mois renvoyé — elles n'ont pas été touchées :</p>` +
-          puces(r.ecarts.slice(0, 8).map(e => `<li>${esc(e.piece || e.id)} (${esc(moisLabelCourt(e.mois))}) : ${esc(montant(e.avant))} → ${esc(montant(e.apres))}</li>`)) : '',
-        // Un mois définitif dont une pièce n'a pas pu être VALIDÉE reste en brouillard : on le dit,
-        // sinon le mois paraît classé alors que deux pièces attendent encore (règle 9.8.0).
-        (r.nonValidees || []).length ? `<p>${esc(pl(r.nonValidees.length, 'écriture n\'a pas pu être validée', 'écritures n\'ont pas pu être validées'))} et ${r.nonValidees.length > 1 ? 'restent' : 'reste'} en brouillard :</p>` +
-          puces(r.nonValidees.slice(0, 8).map(x => `<li>${esc(x.journal || '')} ${esc(x.piece || '(sans référence)')} (${esc(moisLabelCourt(x.mois))}) : ${esc(x.motif || '')}</li>`)) : '',
-        r.illisibles.length ? `<p>${esc(pl(r.illisibles.length, 'mois', 'mois'))} illisible${r.illisibles.length > 1 ? 's' : ''} : ${esc(K.monthListLabel(r.illisibles.map(x => x.mois)))}.</p>` : ''
-      ].filter(Boolean);
-      // La suite : le brouillard s'il en reste — c'est lui qui attend une décision —, sinon le
-      // livre-journal, pour relire ce qui vient d'entrer.
-      const br = ((s.livre || {}).ecritures || []).filter(e => e.statut === 'brouillard').length;
-      const suite = await compteRendu(creation ? `Le livre de ${s.annee} est créé` : `Le livre de ${s.annee} : paquets relus`, blocs.join(''), [
-        { label: 'Voir le livre-journal', onglet: 'journal', primaire: !br },
-        // Le libellé dit l'écran d'ARRIVÉE (7.29.0) : le geste ouvre la Saisie, où le brouillard se
-        // relit et se valide — il ne valide rien lui-même.
-        { label: br ? `Voir le brouillard (${br})` : 'Ouvrir la saisie', onglet: 'saisie', primaire: !!br }
-      ]);
-      if (suite && s.livre) allerSousOnglet(root, dossier, suite.onglet);
-      else drawLivres(root, dossier);
-    } catch (e) { await infoDialog('Impossible de relire les paquets', plainError(e)); }
-  }
 
   // Reprendre un dossier venu d'ailleurs : exercice, plan, balance d'ouverture. L'écart s'affiche
   // EN DIRECT pendant la saisie — découvrir à l'enregistrement qu'il manque 3 000 DT sur vingt
@@ -8648,21 +7747,11 @@
   // Les deux gestes du comptable sur une écriture. Chacun DEMANDE d'abord et dit ce qu'il fait —
   // valider est irréversible (le numéro est pris pour toujours), contre-passer laisse une trace
   // dans le journal que personne ne pourra effacer.
-  // La licence se vérifie AVANT la question (10.14.0) : sans ça, le comptable confirmait « Valider
-  // 3 526 écritures ? » pour lire ensuite que c'était impossible. Rend `true` si c'est refusé.
-  async function refusLicence(quoi) {
-    let v = null;
-    try { v = await api.licenceVerifier(quoi); } catch (_) { return false; }
-    if (v && v.ok === false) { await infoDialog('Validation impossible', plainError({ message: v.motif })); return true; }
-    return false;
-  }
-
   async function validerEcriture(root, dossier, e) {
     // Ce qu'on valide se NOMME (T-51). La fenêtre écrivait « AC — » sur une pièce sans référence ni
     // libellé : on lisait un tiret et on cliquait. Ce qui manque est écrit en toutes lettres — et la
     // référence n'est pas exigée pour autant (savoir si un cabinet l'impose est une règle
     // d'organisation que personne n'a confirmée, règle 9.1.1) : on la montre, et on laisse passer.
-    if (await refusLicence('Valider une écriture')) return;
     const quoi = [esc(e.journal), e.piece ? esc(e.piece) : '<i>sans référence</i>'].filter(Boolean).join(' ');
     const ok = await confirmDialog('Valider cette écriture ?',
       `<p><b>${quoi}</b>${e.libelle ? ' — ' + esc(e.libelle) : ''}</p>
@@ -8719,7 +7808,6 @@
   }
 
   async function contrepasserEcriture(root, dossier, e) {
-    if (await refusLicence('Contre-passer une écriture')) return;
     const jour = K.today();
     const ok = await confirmDialog('Contre-passer cette écriture ?',
       `<p><b>n° ${esc(String(e.numero))} — ${esc(e.journal)} ${esc(e.piece)}</b></p>
@@ -9071,7 +8159,6 @@
           ${/* Sans points de suspension (U-27) : ils promettent une fenêtre qui demande quelque chose
                 avant d'agir, et ce geste-là agit tout de suite — sûrement : il ne touche à aucune
                 validée, et son compte rendu propose la suite. */''}
-          <button class="btn btn-primary" id="lv-relire">Créer le livre à partir des paquets reçus</button>
           <button class="btn" id="lv-reprendre">Reprendre ce dossier (balance d'ouverture)…</button>
         </div>`
       : s.livreEtat === 'illisible' || s.livreEtat === 'version-inconnue' || s.livreEtat === 'erreur'
@@ -9282,7 +8369,6 @@
     // La case du brouillard et « Relire » vivent dans la barre de la période, HORS de `el`.
     const cb = $('#lv-brouillard');
     if (cb) cb.onchange = () => { s.brouillard = cb.checked; drawLivres(root, dossier); };
-    [$('#lv-relire', el), $('#lv-relire2')].forEach(b => { if (b) b.onclick = () => relireLesPaquets(root, dossier); });
     const rp = $('#lv-reprendre', el); if (rp) rp.onclick = () => repriseForm(root, dossier);
     const ov = $('#lv-ouvrir'); if (ov) ov.onclick = () => repriseForm(root, dossier);
     const vs = $('#lv-vers-saisie', el); if (vs) vs.onclick = () => { if (/brouillard/.test(vs.textContent || '')) pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); };
@@ -9333,15 +8419,11 @@
       : '';
 
   // Le 📎 d'une pièce (10.14.1, S-04) : le justificatif que le CABINET a joint (`pieceJointe`,
-  // 9.3.0) et ceux du CLIENT, arrivés dans son paquet avec la pièce qu'ils prouvent. Skander : « c'est
-  // grâce à ça qu'on prouve tout ». UNE forme pour le livre-journal, le grand livre et la recherche —
-  // la recherche posait un 📎 à la main qui ne disait que la moitié (le fichier du cabinet), et le
-  // journal n'en montrait aucun.
-  const justifsDuClient = e => K.justificatifsDeLigne((livresState.data && livresState.data.paquets) || [], e);
+  // 9.3.0) et celui que le CLIENT a joint à son achat. Skander : « c'est grâce à ça qu'on prouve
+  // tout ». UNE forme pour le livre-journal, le grand livre et la recherche.
   function marqueJustif(e, pieceJointe) {
     const noms = [];
     if (pieceJointe) noms.push(`${String(pieceJointe).split(/[\\/]/).pop()} (joint au cabinet)`);
-    justifsDuClient(e).forEach(j => noms.push(`${j.nom} (joint par le client)`));
     // (plateforme) 1.125.0 — en ligne, le serveur dit seulement si l'achat du client porte un justificatif (oui ou non,
     // jamais le fichier) : le 📎 le dit, et une ligne d'achat sans lui le montre (revue du mois d'un client, point 7).
     const ec = e && e.justifClient !== undefined ? e : (e && e.ecritureId && livresState.livre ? ecritureDuLivre(livresState.livre, e.ecritureId) : null);
@@ -9349,30 +8431,6 @@
     if (!noms.length) return ec && ec.justifClient === false ? ' <span class="badge b-part" title="L\'achat du client n\'a pas encore de justificatif : demande-le-lui depuis le menu de la ligne.">sans justificatif</span>' : '';
     const dit = `${pl(noms.length, 'justificatif')} : ${noms.join(', ')}`;
     return ` <span class="att-mark" role="img" aria-label="${esc(dit)}" title="${esc(dit)}">📎</span>`;
-  }
-  // Le fichier du client s'ouvre DANS le paquet, comme n'importe quelle pièce du paquet : extrait en
-  // lecture, jamais lancé s'il n'est pas un document (6.8.1). Un paquet protégé demande son mot de passe.
-  // Ce que le processus principal rend quand un fichier ne s'ouvre pas, dit en français avec son nom :
-  // un fichier qui n'est pas un document n'est jamais lancé (sa raison vient du pont), et un document
-  // qu'aucun programme de l'ordinateur n'ouvre est montré dans son dossier (`ouvrirOuMontrer`, main.js).
-  // Sans cette phrase, le clic était accepté et rien ne s'ouvrait. Rien quand tout va bien.
-  function ditOuverture(r, nom) {
-    if (!r || (r.opened !== false && r.ouvert !== false)) return;
-    if (r.reason) return toast(r.reason, 'error');
-    if (r.absent) return toast(`« ${nom} » n'est plus sur le disque : il a peut-être été déplacé ou supprimé.`, 'error');
-    if (r.sansProgramme) toast(`Aucun programme de cet ordinateur n'ouvre « ${nom} » : SkanFact le montre dans ${EXPLORATEUR()}, ouvre-le avec le programme de ton choix.`, 'error');
-  }
-  async function ouvrirJustifClient(j) {
-    const ouvrir = async password => {
-      ditOuverture(await api.openInPack(j.path, j.chemin, password), j.nom);
-    };
-    try { await ouvrir(); } catch (e) {
-      const msg = plainError(e);
-      if (!/mot de passe|déchiffr|authenticate/i.test(msg)) return toast(/absent/i.test(msg) ? `« ${j.nom} » n'est plus dans le paquet ${K.de(moisLabelCourt(j.month))}.` : msg, 'error');
-      const password = await askPassword('Paquet protégé', 'Ce paquet est scellé par un mot de passe.');
-      if (!password) return;
-      try { await ouvrir(password); } catch (e2) { toast(plainError(e2), 'error'); }
-    }
   }
   // (plateforme) 1.135.0 — en ligne, le justificatif que le client a joint à son achat : un s'ouvre dans un onglet,
   // plusieurs se nomment dans une fenêtre (revue du mois d'un client, point 13).
@@ -9391,13 +8449,6 @@
       // La feuille d'une facture El Fatoora passe au-dessus de tout : la fenêtre se ferme d'abord (un PDF, lui, s'ouvre à côté).
       $$('[data-jc]', layer).forEach(b => { b.onclick = () => { const f = l[Number(b.dataset.jc)]; if (estEfactureCl(f)) close(); void ouvrir(f); }; });
     });
-  }
-  // Les gestes d'ouverture d'une pièce : un par justificatif du client (trois au plus, le paquet
-  // montre le reste). Rangés par la table d'actions de l'écriture ET par celle d'une ligne de paquet.
-  function actionsJustifsClient(e) {
-    const l = justifsDuClient(e);
-    return l.slice(0, 3).map(j => ({ icon: 'ouvrir', label: l.length > 1 ? `Ouvrir « ${j.nom} »` : 'Ouvrir le justificatif du client',
-      court: 'Justificatif', hint: `${j.nom} — joint par le client, dans son paquet ${K.de(moisLabelCourt(j.month))}`, run: () => ouvrirJustifClient(j) }));
   }
 
   // (1.388.4, issue 9, CABDECLARER-9) Ce que le livre-journal GARDE — le journal choisi, la recherche qui garde des PIÈCES
@@ -10438,16 +9489,9 @@
       ${ex.clos ? '<button class="btn btn-sm" id="cl-rouvrir">Rouvrir (motif exigé)…</button>'
     : (motif => `<button class="btn btn-sm${motif ? '' : ' btn-primary'}" id="cl-cloturer"${motif ? ' disabled aria-describedby="cl-cloturer-motif"' : ''}>Clôturer l'exercice…</button>`)(motifPasDeCloture(ex.annee, d.controles))}
       <button class="btn btn-sm${suivantPrincipal(su, ex.clos) ? ' btn-primary' : ''}" id="cl-suivant" data-etat="${esc(su.etat)}"${su.etat === 'refus' ? ' disabled aria-describedby="cl-suivant-motif"' : ''}>${esc(libelleSuivant(su))}</button>
-      ${/* (1.349.0) Le fichier de clôture n'existe pas encore en ligne : la fenêtre demandait un mot de passe, puis
-            répondait « rien n'a été fait ». Un geste qui n'existe pas ne se propose pas. */''}
       ${/* (1.371.0) Un livre commencé sans balance : la reprise s'offre en tête, pas seulement au fond des états financiers.
             Le serveur l'accepte tant que l'exercice n'a aucune ouverture (0215). */''}
       ${!ex.clos && sansOuverture ? '<button class="btn btn-sm" id="cl-reprise-haut">Reprendre les soldes d\'ouverture…</button>' : ''}
-      ${'ecrireCloture' in api ? '<button class="btn btn-sm" id="cl-fichier">Le dossier pour le client…</button>' : ''}
-      ${/* Réunir deux postes (9.9.0). Ici, et pas dans la Saisie : c'est un geste d'exercice, rare,
-            et qui touche le livre entier. Quand les deux postes voient le même fichier, il ne sert
-            à rien — l'application s'en aperçoit toute seule à l'enregistrement, fusionne et le
-            dit. Il ne reste que le cas où les deux ne se sont jamais vus. */''}
 
     </div>
     ${/* Un bouton éteint dit POURQUOI sous ses yeux, jamais dans une infobulle (9.4.5) — et par la
@@ -10488,15 +9532,6 @@
           empilait les pastilles en quatre barres pleine largeur — le piège du fil d'Ariane (7.27.0). */''}
     <div class="set-somm cl-somm" role="navigation" aria-label="Les sections de l'exercice">${SECTIONS.map(([k, , l]) =>
       `<button type="button" class="somm-chip" data-cl-sec="${k}">${esc(l)}</button>`).join('')}</div>
-    ${/* Le dossier de clôture produit laisse une TRACE (T-27) : quand, où, scellé ou non, et le
-          bouton qui retrouve le fichier — un fichier qu'on ne retrouve pas est un fichier qu'on ne
-          peut pas envoyer. C'est ce qui répond, le lundi matin, à « lesquels ont reçu le leur ? ». */''}
-    ${(ex.dossiersProduits || []).length ? `<div class="panel mt" id="cl-produits"><h2>Dossiers de clôture produits ${info('cl.produits')}</h2>
-      <table class="list compact"><tbody>${ex.dossiersProduits.slice().reverse().map((p, i) => `<tr>
-        <td class="nw">${esc(fmtJour(KC.jourDeLInstant(p.le)))}${p.par ? ` <span class="muted small">par ${esc(p.par)}</span>` : ''}</td>
-        <td class="tronq lg" title="${esc(p.chemin)}">${esc(String(p.chemin || '').split(/[\\/]/).pop())}</td>
-        <td class="nw small muted">${p.scelle ? 'scellé' : 'non scellé'} · ${p.pdf ? 'avec PDF' : 'sans PDF'}${p.signe ? ' · signé' : ''}</td>
-        <td class="row-actions"><button type="button" class="btn btn-sm" data-reveal="${esc(p.chemin)}">Ouvrir le dossier</button></td></tr>`).join('')}</tbody></table></div>` : ''}
     ${(ex.reouvertures || []).length || ex.clos ? `<details class="mt" id="cl-historique"><summary>Clôtures et réouvertures ${info('cl.historique')}</summary>
       <ul class="small">${(ex.reouvertures || []).map(d => `<li>Clos${d.closLe ? ' le ' + esc(fmtJour(KC.jourDeLInstant(d.closLe))) : ''}, rouvert${d.le ? ' le ' + esc(fmtJour(KC.jourDeLInstant(d.le))) : ''}${d.par ? ' par ' + esc(d.par) : ''} : « ${esc(d.motif || '')} »</li>`).join('')}${
         ex.clos ? `<li>Clos${ex.closLe ? ' le ' + esc(fmtJour(KC.jourDeLInstant(ex.closLe))) : ''}${ex.closPar ? ' par ' + esc(ex.closPar) : ''} — en cours.</li>` : ''}</ul></details>` : ''}
@@ -10570,33 +9605,6 @@
         au 1er janvier : elles partiront avec les à-nouveaux. L'originale, elle, reste dans son exercice avec son numéro.</p>` : ''}`)}`;
   }
 
-  // Réunir le livre d'un autre poste (9.9.0). Le compte rendu n'est jamais un « c'est fait » : il
-  // nomme ce qui est ENTRÉ et, surtout, ce qui est À REGARDER — un conflit résolu en silence est
-  // encore un silence, et c'est très exactement ce que le partage à deux doit cesser de faire.
-  async function fusionnerLivre(root, dossier) {
-    const s = livresState;
-    try {
-      const r = await api.fusionner(dossier.id, s.annee);
-      if (r.annule) return;
-      const q = r.rapport;
-      const bloc = (titre, liste, quoi) => liste.length
-        ? `<p><b>${esc(titre)}</b></p><ul>${liste.slice(0, 12).map(x => `<li>${esc(quoi(x))}</li>`).join('')}</ul>`
-          + (liste.length > 12 ? `<p class="muted small">… et ${liste.length - 12} de plus.</p>` : '')
-        : '';
-      await infoHtml(`Les deux livres sont réunis`,
-        `<p>${pl(q.valideesAjoutees.length, 'écriture validée', 'écritures validées')} et ${pl(q.brouillardsAjoutes.length, 'brouillard')} `
-        + `${q.valideesAjoutees.length + q.brouillardsAjoutes.length > 1 ? 'sont arrivés' : 'est arrivé'} de l'autre poste.</p>`
-        + bloc('À regarder — même numéro que chez toi, sur une autre écriture :', q.numerosEnDoublon,
-          x => `n° ${x.numero} · ${x.piece} du ${fmtJour(x.date)} — un numéro naît à la validation et ne se réattribue jamais ; il faut en contre-passer une`)
-        + bloc('À regarder — la même écriture validée des deux côtés, avec un contenu différent :', q.valideesEnConflit,
-          x => `${x.piece} du ${fmtJour(x.date)} — la tienne est gardée telle quelle`)
-        + bloc('À regarder — un brouillard modifié des deux côtés :', q.brouillardsEnConflit,
-          x => `${x.piece} du ${fmtJour(x.date)} — les DEUX sont gardés, à toi de choisir`)
-        + (q.aRegarder ? '' : '<p class="muted small">Rien à trancher : les deux versions se complétaient.</p>'));
-      s.livre = r.livre;
-      render();
-    } catch (e) { await infoDialog('Les livres n\'ont pas été réunis', plainError(e)); }
-  }
 
   function brancherCloture(el, root, dossier) {
     const s = livresState;
@@ -10643,11 +9651,8 @@
       try { const f = await api.exportPdf(html, `etats-financiers-${s.annee}-${dossier.matricule || dossier.name}.pdf`); if (f) toast(`PDF enregistré : ${f}`); }
       catch (x) { toast(plainError(x), 'error'); }
     };
-    const fus = $('#cl-fusion', el);
-    if (fus) fus.onclick = () => fusionnerLivre(root, dossier);
     const clo = $('#cl-cloturer', el);
     if (clo) clo.onclick = async () => {
-      if (await refusLicence('Clôturer un exercice')) return;
       const echecs = (s.cloture.controles || []).filter(c => !c.ok);
       // Le corps d'un `confirmDialog` du Cabinet est du HTML (T-25) : les `\n` et les puces d'une
       // chaîne brute s'y aplatissaient en un pavé de six lignes, et deux avertissements collés ne
@@ -10733,9 +9738,6 @@
       // livre de N n'a pas bougé, donc rien d'autre ne relancerait la lecture de l'exercice.
       await chargerCloture(root, dossier);
     };
-    const fi = $('#cl-fichier', el);
-    if (fi) fi.onclick = () => clotureFichierForm(root, dossier);
-    $$('[data-reveal]', el).forEach(b => { b.onclick = () => api.reveal(b.dataset.reveal); });
   }
 
   // Aller à un autre exercice du même dossier, comme le sélecteur le fait — et sur l'onglet voulu.
@@ -11066,7 +10068,6 @@
     const d = r.dossier;
     const cycle = s.revCycle || '';
     const feuille = cycle ? d.feuilles.find(f => f.cycle === cycle) : null;
-    const money0 = n => esc(money(n));
     const mois = [''].concat(Array.from({ length: 12 }, (_, i) => `${s.annee}-${String(i + 1).padStart(2, '0')}`));
     const ligneCompte = c => `<tr class="${c.revu ? '' : 'row-warn'}">
       <td class="nw">${esc(c.compte)}</td>
@@ -11695,35 +10696,6 @@
     });
   }
 
-  function clotureFichierForm(root, dossier) {
-    const s = livresState;
-    modal(`<h2>Le dossier de clôture pour ${esc(dossier.name || 'ce client')}</h2>
-      <p class="small muted">Un fichier <code>.skanclose</code> : les à-nouveaux officiels, les écritures
-      d'inventaire, et les états en <b>HTML et PDF</b> — lisibles par n'importe qui, même par un client
-      qui ne met jamais son application à jour. Sans lui, son bilan et le tien divergent pour toujours.</p>
-      <label class="field">${lbl('Mot de passe (facultatif)', 'cl.mdp')}
-        <input id="cl-mdp" type="password" placeholder="Laisse vide pour un fichier non scellé"></label>
-      <p class="small muted">Le mot de passe se dit au téléphone, jamais dans le même mail que le fichier.
-      La clé de signature de ton cabinet, elle, est posée automatiquement : c'est elle qui prouve que ce
-      dossier vient bien de toi.</p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button>
-        <button class="btn btn-primary" id="ok">Produire le fichier…</button></div>`,
-    (rootModal, close) => {
-      $('#ok', rootModal).onclick = async () => {
-        const b = $('#ok', rootModal); b.disabled = true;
-        try {
-          const r = await api.ecrireCloture({ dossierId: dossier.id, annee: s.annee, motDePasse: $('#cl-mdp', rootModal).value });
-          close();
-          if (r.annule) { b.disabled = false; return; }
-          if (r.livre) s.livre = r.livre;
-          toast(`Dossier de clôture écrit${r.pdf ? ' (avec le PDF)' : ' — le PDF n\'a pas pu être produit, l\'HTML est là'}.`);
-          // La trace est dans le livre : l'onglet la montre, avec le bouton qui retrouve le fichier.
-          pageFocus = 'cl-produits';
-          await chargerCloture(root, dossier);
-        } catch (err) { toast(plainError(err), 'error'); b.disabled = false; }
-      };
-    });
-  }
 
   // ---------------------------------------------------------------- les immobilisations (9.7.0)
   //

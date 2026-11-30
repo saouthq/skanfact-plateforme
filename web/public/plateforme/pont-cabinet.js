@@ -1108,31 +1108,6 @@
   // Les moyens d'une relance, ceux que le serveur garde (serveur/cabinet/routes.ts, RELANCE).
   const MOYENS = ['email', 'tel', 'whatsapp', 'conversation', 'autre'];
 
-  // C4 (docs/cabinet.md) : ce qui n'a plus d'objet sans paquets ni fichier sur l'ordinateur. Les
-  // panneaux des Réglages se cachent, leur pastille et leur résultat de recherche aussi ; la
-  // palette ne les propose plus (adaptation). Du panneau Sécurité ne reste que « Verrouiller ». La correspondance des
-  // comptes traduisait ceux d'un paquet importé : le client et son cabinet tiennent les mêmes livres. (1.370.0) L'exemple
-  // revient : UN dossier tenu, marqué par le serveur (0214), rempli par les gestes du pont (plateforme/exemple-cabinet.js).
-  // Le panneau « Licence » revient sous le nom « Ton abonnement » (lot 3 de l'abonnement, 23/10/2026 ; abonnement-cabinet.js).
-  const PANNEAUX_ABSENTS = ['pan-inbox', 'pan-backup', 'pan-maj', 'pan-comptes'];
-  // Les étapes de « Tes premiers pas » sans objet : l'appairage, la clé de secours, la copie sur un disque
-  // (1.370.0 : la découverte revient, sur le dossier d'exemple). « Tenir un premier livre » revient avec la saisie (38 bis).
-  const ETAPES_ABSENTES = ['appairage', 'cle', 'copie'];
-  // Les visites guidées que « Me guider » ne propose pas (adaptation de `visites`) : celles dont le sujet a disparu avec les
-  // paquets (C4), et celles d'un geste pas encore en ligne, qui reviennent avec leur brique.
-  const VISITES_SANS_OBJET = ['decouvrir', 'appairage', 'cle-secours', 'copie-externe', 'recevoir-paquet', 'lire-paquet',
-    'boite-reception', 'sauvegardes', 'changer-ordinateur', 'mises-a-jour', 'licence', 'mot-de-passe', 'envoyer-cloture',
-    'correspondance', 'page-dossier-paquets'];
-  /** @type {string[]} */
-  const VISITES_PAS_ENCORE = [
-  ];
-  // Les articles de l'Aide sans objet en ligne : les sauvegardes, changer d'ordinateur, la licence,
-  // les mises à jour (le serveur garde les livres ; rien à installer) ; ni #cl-fichier (1.331.0 : le client lit ses Clôtures).
-  const ARTICLES_ABSENTS = ['filets', 'demenager', 'licence', 'maj'];
-  const style = document.createElement('style');
-  style.textContent = `${PANNEAUX_ABSENTS.flatMap((id) => [`#${id}`, `[data-somm="${id}"]`, `[data-go="${id}"]`]).join(', ')},
-    #pan-secu > :not(h2):not(.modal-actions), #pan-secu .modal-actions > :not(#s-lock), #rec-banniere, #cl-fichier { display: none !important; }`;
-  document.head.appendChild(style);
 
   // ── Comment un client arrive : le code du cabinet, et les dossiers qu'on lui confie ────────
   // Un client sur SkanFact propose le mandat en tapant ce code ; l'associé l'accepte ou le refuse.
@@ -1340,11 +1315,8 @@
     commentUnClientArrive,
     dessinerRejoindre,
     bandeauMandats,
-    panneauxAbsents: PANNEAUX_ABSENTS, exempleEnLigne: true, // (1.370.0) l'exemple : le serveur le crée et le marque, exemple-cabinet.js le remplit
+    // (1.370.0) L'exemple : le serveur le crée et le marque, exemple-cabinet.js le remplit.
     demo: async (/** @type {boolean} */ on, /** @type {any} */ suivi) => { if (on) await (await exempleCabinet()).charger({ api: pont, appel, cabinet: cabinetId, suivi }); else await appel('DELETE', `/cabinets/${cabinetId}/exemple`); return construireEtat(); },
-    etapesAbsentes: ETAPES_ABSENTES,
-    visitesAbsentes: [...VISITES_SANS_OBJET, ...VISITES_PAS_ENCORE],
-    articlesAbsents: ARTICLES_ABSENTS,
     // Le PDF fait par le serveur (docs/pdf.md) : les documents de la paie d'un dossier.
     exportPdf,
     // Ton compte (lot onboarding, 0076 ; compte.js, le même que dans l'entreprise) et tes appareils (brique 74).

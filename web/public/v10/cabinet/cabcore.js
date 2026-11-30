@@ -280,40 +280,7 @@
     return Object.assign({}, p, { integrity: Object.assign({}, ig, { intrus, ok: !(ig.bad || []).length && !intrus.length }) });
   }
 
-  // ================================================================ L'EXEMPLE PÉRIMÉ (9.4.2)
-  //
-  // Un jeu d'exemple est RELATIF à aujourd'hui, et il est enrichi de version en version. Personne ne
-  // pense à l'effacer puis à le recharger : la décision se prend donc toute seule, et elle vit ici,
-  // pure et testable, plutôt que dans le processus principal où rien ne peut la vérifier.
-  //
-  // Rend le MOTIF ('version' ou 'mois') ou une chaîne vide s'il n'y a rien à refaire. Ce n'est pas
-  // elle qui sait s'il existe un exemple : l'appelant le sait, et lui seul.
-  //
-  // Le corps est identique à `exemplePerime` de src/renderer/core.js — les deux applications doivent
-  // décider pareil, et aucune ne peut charger le module de l'autre. Un test compare les deux corps
-  // caractère par caractère, comme pour `round3` et `pastille`.
-  function exemplePerime(repere, version, mois) {
-    if (!version) return '';
-    const r = (repere && typeof repere === 'object') ? repere : {};
-    if (!r.version || r.version !== version) return 'version';
-    if (r.mois !== mois) return 'mois';
-    return '';
-  }
 
-  // 10.14.0 — un mot de passe à confirmer : le verdict, ET la case qu'il faut montrer. Vu à la souris
-  // sur le premier écran de cette application : Tab pose le curseur sur « Afficher », la
-  // confirmation part dans le vide, et le refus disait « les deux mots de passe ne sont pas les
-  // mêmes » sans montrer aucune case. Une confirmation vide se NOMME, une confirmation fausse aussi.
-  //
-  // Le corps est identique à `verdictMotDePasse` de src/renderer/core.js : les deux applications
-  // refusent avec les mêmes mots, et un test compare les deux corps (comme `exemplePerime`).
-  function verdictMotDePasse(motDePasse, confirmation, min) {
-    const a = String(motDePasse || ''), b = String(confirmation || '');
-    if (a.length < min) return { ok: false, champ: 'motDePasse', message: `Mot de passe : ${min} caractères au minimum.` };
-    if (!b) return { ok: false, champ: 'confirmation', message: 'Retape le mot de passe dans la case de confirmation.' };
-    if (a !== b) return { ok: false, champ: 'confirmation', message: 'La confirmation ne correspond pas au mot de passe : retape-la.' };
-    return { ok: true, champ: '', message: '' };
-  }
 
   // ================================================================ LES COLLABORATEURS (9.9.0)
   //
@@ -674,16 +641,6 @@
     return nom ? 'NOM:' + nom : '';
   }
 
-  // Les justificatifs d'une LIGNE : ceux du paquet de SON mois qui désignent SA pièce (même clé que
-  // `cleDePiece` : journal, pièce, date). Une ligne saisie au cabinet qui porte la même pièce les
-  // montre aussi — c'est la même pièce. Rend aussi le paquet, pour savoir où ouvrir.
-  function justificatifsDeLigne(paquets, l) {
-    if (!l || !l.piece || !l.mois) return [];
-    const p = (paquets || []).find(z => z && z.month === l.mois && z.path);
-    if (!p || !Array.isArray(p.justificatifs)) return [];
-    return p.justificatifs.filter(j => j.piece === l.piece && j.journal === l.journal && (!j.date || j.date === l.date))
-      .map(j => ({ ...j, path: p.path, month: p.month }));
-  }
 
   // Vérifier ce qu'annonce le manifeste contre ce qu'on a réellement reçu. `hashes` est un objet
   // { chemin: empreinte } calculé par le processus principal (le calcul, lui, a besoin de Node).
@@ -1201,25 +1158,13 @@
     return dossierList(state, todayIso).filter(r => r.missingCount > 0);
   }
 
-  // Ce que le cabinet a sur le feu, tous dossiers confondus. C'est ce qu'il regarde en arrivant.
-  // `opts.cleSecours` : true si une clé de secours a déjà été enregistrée, false si on sait qu'il n'y
-  // en a aucune, absent si on ne sait pas encore (la date vit dans app-config.json, pas dans l'état
-  // chiffré, et elle arrive par une promesse). On ne réclame QUE sur un false franc : afficher
-  // l'alerte sur un « je ne sais pas encore » la ferait clignoter à chaque démarrage, et une alerte
-  // qui clignote ne se lit plus.
   // ---------- Tes premiers pas (10.14.0) ----------
   //
   // Skander : « quelqu'un qui découvre n'a pas envie de lire l'Aide » ; puis « si on tombe sur un
-  // formulaire au début, on a tendance à passer ». L'assistant du Cabinet posait CINQ écrans avant de
-  // montrer quoi que ce soit — nom, clients, copie externe, clé de secours, fichier d'appairage — et
-  // les trois derniers se passaient : ils protégeaient un portefeuille vide et remettaient un fichier
-  // à des clients qu'on n'avait pas encore. Ils vivent ici, au moment où ils servent, et chaque étape
-  // se DÉDUIT de l'état (jamais une case qu'on coche : elle mentirait le jour d'une fausse manœuvre).
+  // formulaire au début, on a tendance à passer ». Chaque étape vit ici, au moment où elle sert, et se
+  // DÉDUIT de l'état (jamais une case qu'on coche : elle mentirait le jour d'une fausse manœuvre).
   //
-  // `ctx` : ce que l'état chiffré ne porte pas — la clé de secours (`true` enregistrée, `false` jamais,
-  // `null` on ne sait pas encore), la copie externe, les dossiers tenus au cabinet, la découverte.
-  // « Ne pas savoir » n'est pas « non » (9.9.0) : une clé dont la réponse n'est pas revenue ne se
-  // réclame pas, elle ne se coche pas non plus.
+  // `ctx` : ce que l'état ne porte pas — les dossiers tenus au cabinet, et si l'exemple est chargé.
   function premiersPas(state, ctx) {
     const s = state || {};
     const c = ctx || {};
@@ -1232,18 +1177,12 @@
     // (plateforme) Un client tenu au cabinet d'abord : un client sur SkanFact remplit ses livres lui-même.
     const sansLivre = d => !d.archived && !(d.packs || []).length && !tenus[d.id];
     const aTenir = reels.find(d => d.manual && sansLivre(d)) || reels.find(sansLivre) || null;
-    const sansPaquet = unLivre && !unPaquet;
     const etapes = [
-      // La découverte : facultative, comme dans l'application entreprise. Faite, elle compte ; pas
-      // faite, elle attend sans jamais passer devant une étape du métier.
-      // (plateforme, 1.370.0) En ligne, l'exemple est UN dossier tenu, dans son propre cabinet : l'étape se coche quand il est chargé.
-      c.exempleEnLigne ? { id: 'decouverte', titre: 'Essayer sur un dossier d\'exemple', fait: !!c.exempleCharge, facultatif: true,
+      // La découverte : facultative, comme dans l'application entreprise. (1.370.0) L'exemple est UN dossier tenu,
+      // dans son propre cabinet : l'étape se coche quand il est chargé.
+      { id: 'decouverte', titre: 'Essayer sur un dossier d\'exemple', fait: !!c.exempleCharge, facultatif: true,
         quoi: c.exempleCharge ? 'Le dossier d\'exemple est dans ton cabinet : saisis, valide, déclare, clôture — rien n\'y compte. Tu le retires quand tu veux (Réglages, « Exemple »).'
           : 'Une pâtisserie inventée, tenue de A à Z : un exercice clôturé, un exercice en cours, la paie, la banque, les déclarations. Rien de ce que tu y fais ne compte, et il n\'entre pas dans ton abonnement.',
-        action: 'decouverte' } :
-      { id: 'decouverte', titre: 'Découvrir le Cabinet avec l\'exemple', fait: !!c.decouverte, facultatif: true,
-        quoi: c.decouverte ? 'Tu as fait le tour sur les six dossiers de l\'exemple : tu sais où est chaque chose.'
-          : 'Le grand tour sur six dossiers fictifs : un client à jour, un en retard, un que tu tiens de bout en bout. Rien de ce que tu y fais ne compte.',
         action: 'decouverte' },
       { id: 'cabinet', titre: 'Nommer ton cabinet', fait: !!String(cab.name || '').trim(),
         quoi: 'Ce nom signe tes relances, et tes clients le lisent quand ils te confient leur dossier.', action: 'cabinet' },
@@ -1253,10 +1192,10 @@
       // telle quelle. Chacun se coche sur un GESTE du comptable, jamais sur une valeur posée par le
       // logiciel (10.12.0) : `migrate` remplit les réglages de saisie d'office, donc leur présence ne
       // prouve rien — c'est l'enregistrement du panneau qui laisse `regleLe`.
-      // (1.373.0) En ligne, le fondateur est déjà dans l'équipe : seul, il n'a rien « déclaré », et l'étape se cochait
+      // (1.373.0) Le fondateur est déjà dans l'équipe : seul, il n'a rien « déclaré », et l'étape se cochait
       // sans qu'il ait rien fait (revue du 16/11/2026). Elle se coche au premier collaborateur invité.
-      { id: 'equipe', titre: c.exempleEnLigne ? 'Inviter ton équipe' : 'Déclarer ton équipe', fait: collaborateurs(state).length > (c.exempleEnLigne ? 1 : 0), facultatif: true,
-        quoi: collaborateurs(state).length > (c.exempleEnLigne ? 1 : 0) ? 'Ton équipe est déclarée : la piste d\'audit porte le nom de chacun, et chacun ne fait que ce que son rôle permet.'
+      { id: 'equipe', titre: 'Inviter ton équipe', fait: collaborateurs(state).length > 1, facultatif: true,
+        quoi: collaborateurs(state).length > 1 ? 'Ton équipe est déclarée : la piste d\'audit porte le nom de chacun, et chacun ne fait que ce que son rôle permet.'
           : 'Si tu n\'es pas seul : chaque collaborateur, son rôle (saisie, validation, supervision) et les dossiers qu\'on lui confie. Seul, il n\'y a rien à faire : rien n\'est restreint tant que personne n\'est déclaré.',
         action: 'equipe' },
       { id: 'clients', titre: 'Ajouter tes clients', fait: reels.length > 0,
@@ -1273,27 +1212,11 @@
           : aTenir ? 'Ouvre ' + aTenir.name + ' et saisis sa première pièce. Un client sur SkanFact, lui, remplit ses livres en enregistrant ses pièces : tu les vois ici dès qu\'elles y sont.'
             : 'Un client sur SkanFact remplit ses livres en enregistrant ses pièces ; pour un client hors SkanFact, tu saisis ici.',
         action: 'livre', dossierId: aTenir ? aTenir.id : null },
-      // 26/09 — un cabinet qui TIENT ses livres sans avoir reçu un seul paquet (le premier jour d'un
-      // comptable dont les clients sont hors SkanFact) n'a encore rien à chiffrer ni à ouvrir :
-      // l'appairage et la clé de secours ne protègent que des paquets. Ils restent listés, mais ne
-      // passent plus devant la copie, qui protège ce qu'il vient de saisir (« un filet se réclame
-      // quand il protège quelque chose de réel »). Le premier paquet reçu les rend à nouveau dus.
-      { id: 'appairage', titre: 'Remettre le fichier d\'appairage à tes clients', fait: !!cab.pairingExportedAt, facultatif: sansPaquet,
-        quoi: (sansPaquet ? 'Pour le jour où un client adopte SkanFact : tes clients hors SkanFact n\'en ont pas besoin. ' : '')
-          + 'Un fichier sans rien de secret : le Cabinet prépare le message qui l\'envoie à tes clients. Chacun l\'importe une fois, et ses paquets sont ensuite chiffrés pour toi seul.',
-        action: 'appairage' },
-      { id: 'cle', titre: 'Enregistrer ta clé de secours', fait: c.cleSecours === true, facultatif: sansPaquet,
-        quoi: sansPaquet ? 'Elle protège la clé qui ouvre les paquets de tes clients : elle deviendra indispensable au premier paquet reçu. Tes livres, eux, sont protégés par la copie.'
-          : 'Sans elle, si cet ordinateur disparaît, aucun paquet déjà reçu ne pourra plus être ouvert — ni par nous, ni par personne.',
-        action: 'cle' },
-      { id: 'copie', titre: 'Mettre ton cabinet à l\'abri', fait: !!c.copieExterne,
-        quoi: 'Une copie automatique hors de cet ordinateur : clé USB, disque, iCloud ou OneDrive. La base, les livres et les paquets y sont recopiés à chaque enregistrement.',
-        action: 'copie' },
       { id: 'saisie', titre: 'Régler ta grille de saisie', fait: !!(((s.settings || {}).saisie || {}).regleLe), facultatif: true,
         quoi: (((s.settings || {}).saisie || {}).regleLe) ? 'Ta grille est réglée : ses touches et le journal proposé valent pour tous tes dossiers.'
           : 'Les touches (solder la pièce, recopier la ligne, valider), le journal proposé, la date : reprends celles de ton logiciel actuel, pour saisir sans y penser. Telle quelle, la grille marche déjà.',
         action: 'saisie' },
-    ].filter(x => !((typeof window !== 'undefined' && window.cabinet && window.cabinet.etapesAbsentes) || []).includes(x.id));
+    ];
     const faits = etapes.filter(x => x.fait).length;
     // Le panneau ne vaut que pendant le DÉMARRAGE : les facultatives ne le retiennent pas (un panneau
     // qui ne disparaîtrait jamais parce qu'on n'a pas fait la découverte est celui qu'on apprend à ne
@@ -1303,6 +1226,7 @@
     return { etapes, faits, total: etapes.length, demarrage, suivante };
   }
 
+  // Ce que le cabinet a sur le feu, tous dossiers confondus. C'est ce qu'il regarde en arrivant.
   function cabinetTodo(state, todayIso, opts) {
     // « À faire » par collaborateur (9.9.0). On restreint le PORTEFEUILLE, pas la liste d'arrivée :
     // filtrer les lignes après coup laisserait chaque libellé annoncer le compte du cabinet entier
@@ -1311,17 +1235,6 @@
     if (opts && opts.collabId) state = { ...state, dossiers: dossiersConfies(state, opts.collabId) };
     const rows = dossierList(state, todayIso);
     const out = [];
-    // La clé de secours passe AVANT tout le reste. C'est le seul manque irréparable de cette
-    // application : une relance oubliée se rattrape le lendemain, un poste perdu sans clé rend
-    // illisibles POUR TOUJOURS tous les paquets déjà reçus, et oblige chaque client à refaire son
-    // appairage. Jusqu'ici l'avertissement ne vivait qu'au milieu de la page Réglages.
-    if (opts && opts.cleSecours === false) out.push({
-      id: 'cle-secours', level: 'danger',
-      label: 'Ta clé de secours n\'est enregistrée nulle part',
-      detail: 'Sans elle, si cet ordinateur est perdu ou volé, aucun paquet déjà reçu ne pourra plus être ouvert, '
-        + 'et tous tes clients devront refaire leur appairage. Trois minutes, une fois.',
-      count: 0, rows: []
-    });
     // La licence (9.4.0), juste après la clé de secours : c'est le second manque qui BLOQUE un
     // geste. On ne le dit qu'une fois le quota dépassé — un cabinet dans les trois dossiers
     // gratuits n'a rien à faire, et lui poser une ligne « À faire » reviendrait à lui vendre
@@ -1474,31 +1387,6 @@
     return { to: row.email || '', subject: sujet, body: corps };
   }
 
-  // L'accusé de réception. Le client envoie son mois et n'entend plus parler de rien : il ne sait pas
-  // si c'est arrivé, si c'était lisible, s'il manquait quelque chose. Trois lignes du comptable
-  // valent mieux que trois relances du client — et c'est ce qui l'entretient dans l'habitude
-  // d'envoyer chaque mois.
-  function accuseMail(cabinet, dossier, pack) {
-    const p = pack || {};
-    const label = p.label || monthLabel(p.month);
-    const manques = (p.missing || []).reduce((s, m) => s + (m.count || 0), 0);
-    const detail = (p.missing || []).filter(m => m.count)
-      .map(m => `  · ${m.count} ${m.label}`).join('\n');
-    const corps = `Bonjour,\n\n`
-      + `J'ai bien reçu votre dossier ${de(label)}`
-      + (p.files ? `, ${pl(p.files, 'pièce')} en tout` : '')
-      + (p.definitive ? ' (mois clôturé).' : ' — il est marqué « provisoire » : le mois n\'a pas été clôturé dans SkanFact, donc les chiffres peuvent encore changer.')
-      + '\n\n'
-      + (manques
-        ? `Il me manque encore ${pl(manques, 'élément')} que SkanFact a signalé${manques > 1 ? 's' : ''} :\n${detail}\n\nQuand ce sera complété, clôturez le mois et renvoyez-moi le paquet.\n\n`
-        : (p.definitive ? 'Rien ne manque : je peux travailler dessus.\n\n' : 'Quand tout est saisi, clôturez le mois et renvoyez-moi le paquet : je pourrai alors déclarer sans risque.\n\n'))
-      + `Bien à vous,\n${(cabinet && cabinet.name) || ''}`;
-    return {
-      to: (dossier && dossier.email) || '',
-      subject: `Bien reçu : votre dossier ${de(label)}`,
-      body: corps
-    };
-  }
 
   // Un jeu d'exemple. Un comptable qui ouvre l'application pour la première fois tombe sinon sur un
   // écran vide, et ne voit pas ce qu'elle lui apporterait. Six dossiers montrent ce qu'un cabinet
@@ -2090,37 +1978,6 @@
     return out;
   }
 
-  // 10.14.0 (l'assistant, jusqu'au bout) — le fichier d'appairage PART. Il s'enregistrait sur le disque
-  // et l'écran disait « envoie-le à tes clients » : il fallait écrire soi-même le mail, retrouver les
-  // soixante adresses, et expliquer où cliquer dans une application qu'on n'utilise pas. Le message se
-  // prépare ici — pur et testé — et le comptable n'a plus qu'à joindre le fichier et envoyer.
-  // Les destinataires : les VRAIS dossiers (jamais l'exemple), non archivés, qui ont une adresse — en
-  // copie cachée, parce qu'un client n'a pas à lire la liste des autres. Le message dit quoi faire à
-  // celui qui n'utilise pas SkanFact : rien.
-  // Vouvoiement : c'est le comptable qui écrit à ses clients (comme `relanceMail`).
-  // Deux comptes, qui ne disent pas la même chose : les CLIENTS qui ont une adresse (ce que l'écran
-  // annonce avant l'envoi) et les ADRESSES distinctes (ce qui part en copie cachée) — deux dossiers
-  // d'un même groupe partagent souvent la même boîte, et un seul message y suffit.
-  function mailAppairage(cabinet, dossiers, empreinte, nomFichier) {
-    const cab = cabinet || {};
-    const reels = (dossiers || []).filter(d => !d.demo && !d.archived);
-    const adresse = d => String(d.email || '').trim().toLowerCase();
-    const valide = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
-    const bcc = [...new Set(reels.map(adresse).filter(valide))];
-    const nom = String(cab.name || '').trim();
-    const fichier = nomFichier || 'le fichier joint';
-    const subject = `Vos envois ${nom ? 'à ' + nom : 'à votre cabinet'} : un fichier à importer une fois dans SkanFact`;
-    const body = 'Bonjour,\n\n'
-      + `Pour m'envoyer votre comptabilité chaque mois depuis SkanFact, importez une seule fois le fichier joint (« ${fichier} ») : `
-      + 'dans SkanFact, « Paramètres → Envois → Ton cabinet comptable », puis « Importer le fichier du cabinet… ».\n\n'
-      + `SkanFact vous montre alors une empreinte. Elle doit être exactement celle-ci : ${empreinte || '—'}\n`
-      + 'Si elle est différente, n\'allez pas plus loin et appelez-moi.\n\n'
-      + 'Ensuite, vos paquets mensuels me parviennent chiffrés pour moi seul : plus aucun mot de passe à échanger.\n\n'
-      + 'Vous n\'utilisez pas SkanFact ? Ne tenez pas compte de ce message : rien ne change pour vous.\n\n'
-      + `Bien à vous,\n${nom}`;
-    const avecAdresse = reels.filter(d => valide(adresse(d))).length;
-    return { subject, body, bcc, avecAdresse, sansAdresse: reels.length - avecAdresse };
-  }
 
   // Un lien `mailto:` a une LONGUEUR qui ne se voit pas : au-delà d'environ deux mille caractères,
   // Windows (et Outlook) le coupent ou ne l'ouvrent pas du tout — sans une erreur. Soixante adresses
@@ -2180,27 +2037,19 @@
   return {
     nbFr,
     parNom,
-    mailAppairage, mailtoUrl, LIMITE_MAILTO,
-    FORMAT, MONTHS_FR, DEFAULT_STATE, DEFAULT_SETTINGS, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, SORTS,
-    GESTES_DE_SAISIE, toucheEnDouble,
+    mailtoUrl, MONTHS_FR, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, GESTES_DE_SAISIE, toucheEnDouble,
     sansAccents, paletteCompta,
     guidesDuDossier, dateTapee,
-    monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, monthsBetween, moisDeTravail, moisADeclarer, today, de, libelleLot,
+    monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, moisDeTravail, moisADeclarer, today, de, libelleLot,
     cleEcheance, echeanceDeposee,
     FORMATS_COPIE, montantPortail, PORTAILS, dateLimiteDeclaration,
-    migrate, migrateDossier, dossierKey, demoDossiers, HORS_MANIFESTE,
-    justificatifsDeLigne,
-    exemplePerime, verdictMotDePasse,
-    newDossier, parseDossierLines, parseSalariesLines, parseBiensLines, emailDouteux, noteRelance, portfolio, caDuPortefeuille, relanceDue, relanceRows, accuseMail,
-    parseCsv, csvDangereux, toCsvLine, csvMontant, csvDate, mergeEcritures, ecrituresPlan, packsAvecOuvertures,
-    DEFAULT_DEADLINES, deadlineSettings, echeances, enRetard, dayOf,
-    TVA_PERIODES, migrateRegime, regimes, regimeDe, choixRegimes, regimeEnPhrase, periodeTva, deposeCnss, personnePhysique, jourTva,
+    migrate, migrateDossier, demoDossiers, newDossier, parseDossierLines, parseSalariesLines, parseBiensLines, emailDouteux, noteRelance, portfolio, relanceDue, relanceRows, toCsvLine, csvMontant, csvDate, mergeEcritures, ecrituresPlan, packsAvecOuvertures,
+    deadlineSettings, echeances, enRetard, dayOf,
+    TVA_PERIODES, regimes, regimeDe, choixRegimes, regimeEnPhrase, periodeTva, personnePhysique, jourTva,
     dossierMonths, debutDeMission, dossierRow, dossierList, cabinetTodo, premiersPas, relanceMail,
     moisManquants,
     // Le cabinet à plusieurs (9.9.0)
-    ROLES_COLLAB, RANG_ROLE, LIBELLE_ROLE, DETAIL_ROLE, ETAPES_PRODUCTION,
-    migrateCollaborateur, collaborateurs, collaborateurDe,
-    roleSurDossier, peut, dossiersConfies, CHEMIN_EQUIPE,
-    productionDuDossier, production
+    ROLES_COLLAB, LIBELLE_ROLE, DETAIL_ROLE, ETAPES_PRODUCTION,
+    collaborateurs, peut, productionDuDossier, production
   };
 }));

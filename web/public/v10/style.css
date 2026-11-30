@@ -63,9 +63,7 @@ body {
 }
 .brand:hover, .brand[aria-expanded="true"] { background: var(--ink-soft); border-color: var(--border); }
 .brand-txt { min-width: 0; flex: 1 1 auto; display: block; }
-.brand-chev { font-size: 10px; color: var(--muted); flex-shrink: 0; }
 .brand-mark { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #12b3a2, #0f9d8f 60%, #0b7f74); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 15px; letter-spacing: -.5px; box-shadow: 0 4px 12px rgba(15,157,143,.28); flex-shrink: 0; }
-.brand-name { font-size: 16px; font-weight: 700; letter-spacing: -.2px; line-height: 1.1; display: block; }
 .brand-sub { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 
 /* Le menu des dossiers. Au-dessus de la barre latérale mais sous les fenêtres modales (400) : une
@@ -85,11 +83,7 @@ body {
 }
 .dos-menu button:hover { background: var(--ink-soft); }
 .dos-menu button.on { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
-.dos-menu .dm-mark { width: 14px; flex-shrink: 0; font-size: 11px; }
-.dos-menu .dm-nom { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dos-menu .dm-tag { font-size: 10px; color: var(--muted); flex-shrink: 0; }
 .dos-menu hr { border: none; border-top: 1px solid var(--border); margin: 6px 4px; }
-.dos-menu .dm-titre { font-size: 10px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); font-weight: 700; padding: 6px 10px 2px; }
 nav { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
 /* 10.12.0 — la barre de l'app entreprise ne défile QUE quand `ajusterNav` (app.js) l'a décidé, sur
    sa mise en page SANS barre de défilement. En `auto` permanent, un débordement d'UN pixel faisait
@@ -120,11 +114,7 @@ button.nav-group {
 .nav-fam:first-child > button.nav-group { margin-top: 0; }
 button.nav-group:hover { background: var(--ink-soft); color: var(--muted); }
 button.nav-group:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.nav-group .ng-chev { width: 12px; height: 12px; flex: none; stroke: currentColor; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transform: rotate(90deg); transition: transform .15s; }
-.nav-fam.repliee .ng-chev { transform: rotate(0deg); }
-.nav-group .ng-nom { flex: 1 1 auto; }
 .nav-group .ng-count { text-transform: none; letter-spacing: 0; font-size: 11px; }
-@media (prefers-reduced-motion: reduce) { .nav-group .ng-chev { transition: none; } }
 nav a {
   color: #4b5563; text-decoration: none; padding: 8px 12px; border-radius: 10px; font-weight: 500;
   display: flex; align-items: center; gap: 10px; transition: background .12s, color .12s;
@@ -299,8 +289,7 @@ body.dark .lock-banner .btn:not(.btn-primary):not(.btn-danger) { background: rgb
 
 /* Le champ que la validation vient de refuser (7.0.0) : on l'amène à l'écran, on y met le curseur,
    et on le marque — le message seul obligeait à relire tout le formulaire pour trouver lequel. */
-.champ-faute > input, .champ-faute > textarea, .champ-faute > select,
-.champ-faute .combo-btn, .champ-faute .d-in, input.champ-faute, .combo.champ-faute .combo-btn {
+.champ-faute > input, .champ-faute > textarea, .champ-faute > select, .champ-faute .combo-btn, input.champ-faute, .combo.champ-faute .combo-btn {
   border-color: var(--danger) !important;
   box-shadow: 0 0 0 3px var(--danger-soft);
 }
@@ -504,12 +493,6 @@ input[type=color] {
    fond ET la couleur, sans gras — un état actif ne change pas la géométrie. */
 .fv-liste { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 .fv-ligne { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--border); font-size: 13px; }
-.choix2 { display: inline-flex; flex: none; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
-.choix2 label { position: relative; cursor: pointer; }
-.choix2 input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.choix2 label span { display: block; padding: 3px 10px; border-radius: 6px; font-size: 12px; color: var(--muted); }
-.choix2 input:checked + span { background: var(--primary-soft); color: var(--primary); }
-.choix2 input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 1px; }
 @media (max-width: 1100px) { .fv-liste { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- buttons ---------- */
@@ -577,9 +560,6 @@ td.r, th.r { text-align: end; font-variant-numeric: tabular-nums; }
 td.tronq { max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Un morceau de texte coupé DANS une cellule (une adresse email sous un téléphone) : la cellule
    garde ses deux lignes, le morceau garde la sienne (10.14.0). */
-/* Le nom d'un tiers est ce qu'on lit d'abord : « Ahmed Ben Amor » se cassait sur trois lignes à
-   côté de colonnes insécables (10.14.0). */
-td.nom-tiers { min-width: 120px; }
 .ellipse { display: inline-block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 td.tronq.lg { max-width: 320px; }
 /* Un piège de SPÉCIFICITÉ, vieux comme les tableaux de l'application. `table.list th` (une classe,
@@ -627,7 +607,6 @@ td:not(.row-actions):not(.line-tools) .btn + .btn { margin-inline-start: 6px; }
 .badge.retard { background: var(--danger-soft); color: var(--danger); }
 .badge.émis { background: var(--info-soft); color: var(--info); }
 .status-cell { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.lock-note { margin-top: 4px; }
 .page-head > div > h1 { margin: 0; }
 
 /* ---------- paiements ---------- */
@@ -818,23 +797,8 @@ body.dark .toast-undo:hover { background: rgba(18,22,28,.1); }
    une recherche à étirer.) */
 .filters > input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]) { width: auto; flex: 1 1 260px; max-width: 440px; }
 .filters select { width: auto; background: #fff; }
-.logo-preview { max-height: 60px; max-width: 200px; display: block; margin-bottom: 8px; border: 1px solid var(--border); padding: 6px; border-radius: 10px; background: #fff; }
 code { background: var(--ink-soft); padding: 2px 6px; border-radius: 6px; font-size: 12px; }
 table.lines-edit select { padding-inline-end: 4px; min-width: 70px; }
-
-/* ---------- mises à jour ---------- */
-.update-pill { font: inherit; font-size: 12px; font-weight: 600; color: var(--primary); background: var(--primary-soft); border: none; border-radius: 999px; padding: 7px 12px; cursor: pointer; margin-bottom: 8px; text-align: start; }
-.update-pill:hover { background: var(--primary-soft-2); }
-/* Licence : la même pastille, mais orange quand il faut agir — fin d'essai, licence qui se termine,
-   création bloquée. Une information qui demande une action ne doit pas ressembler à une bonne
-   nouvelle. */
-.update-pill.warn { color: var(--warning); background: var(--warning-soft); }
-/* Et grise, à peine plus marquée que le numéro de version juste en dessous, pendant les trois
-   premières semaines de l'essai (8.0.1) : il faut que ça se voie sans ouvrir les Paramètres, et il
-   ne faut pas que ça crie tous les matins — un bandeau qu'on apprend à ignorer emmène avec lui
-   ceux qui comptent. */
-.update-pill.calme { color: var(--muted); background: var(--ink-soft); font-weight: 500; }
-.update-pill.calme:hover { background: var(--border); }
 .app-version { font-size: 11px; color: #b0b8c2; padding: 8px 12px 0; }
 .notes-md { background: var(--bg); border-radius: 10px; padding: 10px 14px; margin: 8px 0 12px; font-size: 13px; }
 .notes-md h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin: 10px 0 4px; }
@@ -842,66 +806,8 @@ table.lines-edit select { padding-inline-end: 4px; min-width: 70px; }
 .notes-md p { margin: 4px 0; }
 .notes-md ul { margin: 4px 0 6px; padding-inline-start: 20px; }
 .notes-md li { margin: 2px 0; }
-.changelog { max-height: 60vh; overflow-y: auto; }
-.changelog .notes-md { background: transparent; padding: 0; }
-/* L'écran des mises à jour (src/renderer/majui.js, 23/09/2026), le même dans les deux
-   applications, dessiné d'après le panneau « Mise à jour de logiciels » de macOS : l'application et
-   sa version en tête, UN bloc d'état qui répond à « suis-je à jour ? », et des lignes de réglage
-   avec leur valeur ou leur interrupteur à droite. Tout passe par les jetons de couleur : le
-   panneau se retourne en sombre avec le reste. */
-.maj { display: flex; flex-direction: column; gap: 16px; }
-.maj-app { display: flex; align-items: center; gap: 14px; }
-.maj-icone { flex: none; display: flex; }
-.maj-icone .brand-mark { width: 52px; height: 52px; border-radius: 13px; font-size: 19px; margin: 0; }
-.maj-icone .brand-mark svg { width: 26px; height: 26px; }
-.maj-icone.grande .brand-mark { width: 60px; height: 60px; border-radius: 15px; }
-.maj-id { flex: 1; min-width: 0; }
-.maj-nom { font-size: 17px; font-weight: 700; }
-.maj-ver { color: var(--muted); font-size: 13px; margin-top: 2px; }
-.maj-etat { display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-.maj-pictos { flex: none; display: flex; color: var(--muted); }
-.maj-pictos svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.maj-ajour .maj-pictos { color: var(--success); }
-.maj-dispo .maj-pictos, .maj-pret .maj-pictos { color: var(--primary); }
-.maj-erreur .maj-pictos, .maj-erreur > .maj-txt > .maj-sous { color: var(--danger); }
-.maj-pret { border-color: var(--primary); background: var(--primary-soft); }
-.maj-txt { flex: 1; min-width: 0; }
-.maj-titre { font-weight: 700; font-size: 15px; }
-.maj-sous { color: var(--muted); font-size: 13px; line-height: 1.5; margin-top: 3px; }
-.maj-sous.maj-note { color: var(--text); }
-.maj-droite { flex: none; align-self: center; }
-.maj-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.maj-etat .progress { max-width: 460px; margin-top: 10px; }
-.maj-notes { margin-top: 10px; font-size: 13px; }
-.maj-notes summary { cursor: pointer; color: var(--primary); font-weight: 600; width: max-content; }
-.maj-notes .notes-md { max-height: 240px; overflow: auto; background: var(--panel); }
-.maj-spin { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--border); border-top-color: var(--primary); animation: maj-tourne .8s linear infinite; }
+/* La roue qui tourne pendant qu'une page se charge (#chargement-page). */
 @keyframes maj-tourne { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .maj-spin { animation-duration: 2.4s; } }
-.maj-lignes { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-.maj-ligne { display: flex; align-items: center; gap: 16px; padding: 13px 16px; }
-.maj-ligne + .maj-ligne { border-top: 1px solid var(--border); }
-.maj-ligne-txt { flex: 1; min-width: 0; }
-.maj-ligne-titre { font-weight: 600; font-size: 14px; }
-.maj-valeur { flex: none; color: var(--muted); font-size: 13px; }
-/* L'interrupteur des réglages : la case elle-même, redessinée (et non une case cachée sous un
-   décor) — elle garde son clavier, son étiquette et ce que les tests cliquent. */
-input.switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 40px; height: 24px; margin: 0; padding: 0; border: none; border-radius: 12px; background: var(--border); cursor: pointer; transition: background .15s; }
-input.switch::before { content: ''; position: absolute; top: 2px; inset-inline-start: 2px; width: 20px; height: 20px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); transition: inset-inline-start .15s; }
-input.switch:checked { background: var(--primary); }
-input.switch:checked::before { inset-inline-start: 18px; }
-input.switch:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-/* La fenêtre « prête à installer », celle de Sparkle. */
-.maj-fenetre-tete { display: flex; align-items: flex-start; gap: 16px; }
-.maj-fenetre h2 { margin: 0 0 6px; font-size: 17px; }
-.maj-fenetre-notes { margin-top: 16px; padding: 12px 14px; max-height: 280px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); font-size: 13px; }
-.maj-fenetre-notes .notes-md { background: transparent; padding: 0; margin: 6px 0 0; }
-.progress { height: 8px; background: var(--ink-soft); border-radius: 999px; overflow: hidden; margin-top: 8px; }
-.progress div { height: 100%; background: var(--primary); border-radius: 999px; transition: width .2s; }
-
-.token-box { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
-.token-box .k-label { margin-bottom: 6px; }
-.token-box input { max-width: 520px; font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 12px; }
 
 /* « Détails techniques » (7.26.0) : la cause exacte d'un échec de mise à jour, repliée.
    Elle ne s'adresse pas à l'utilisateur — elle s'adresse à celui qui dépanne — mais la jeter
@@ -993,7 +899,6 @@ nav a.active .nav-count { background: #fff; }
 .banner .btn:not(.btn-primary):not(.btn-danger) { background: #fff; }
 .level { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: var(--ink-soft); color: var(--muted); }
 .level.l2 { background: var(--warning-soft); color: var(--warning); }
-.level.l3 { background: var(--danger-soft); color: var(--danger); }
 /* Une relance reportée se lit en retrait — mais pas son bouton : pâli, il paraissait éteint (vu au test
    humain, 10.14.1). Le geste reste entier ; seul ce qu'on lit recule. */
 table.list tr.snoozed td:not(.row-actions):not(.actions) { opacity: .62; }
@@ -1078,7 +983,6 @@ table.mini input, table.mini select { padding: 6px 8px; font-size: 13px; }
 .warn-text { color: var(--warning); }
 .danger-text { color: var(--danger); }
 .ok-text { color: var(--success); }
-.err-text { color: var(--danger); }
 /* `class="mono"` était posé sur l'empreinte du cabinet depuis la 6.2.0 et n'a JAMAIS été défini :
    elle s'affichait dans la police du texte, là où c'est exactement l'endroit qui a besoin d'une
    chasse fixe — une empreinte se lit caractère par caractère, et c'est ainsi qu'on distingue un 0
@@ -1087,7 +991,6 @@ table.mini input, table.mini select { padding: 6px 8px; font-size: 13px; }
 .inline > .grow { flex: 1 1 auto; min-width: 0; }
 .sub-h { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: 16px 0 8px; }
 .panel > .sub-h:first-of-type { margin-top: 4px; }
-.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 /* Jauge d'objectif : la barre est le réalisé, le trait vertical le rythme théorique du jour. */
 .gauge { margin-top: 4px; }
 .g-bar { position: relative; height: 14px; border-radius: 999px; background: var(--ink-soft); overflow: hidden; }
@@ -1099,24 +1002,18 @@ table.mini input, table.mini select { padding: 6px 8px; font-size: 13px; }
 .list .bar i { display: block; height: 100%; border-radius: 999px; background: var(--primary); }
 .list .bar i.f-ok { background: var(--success); }
 .list .bar i.f-bad { background: var(--danger); }
-.list .bar i.f-warn { background: var(--warning); }
 .list .bar i.f-neutral { background: #9aa7b4; }
 tr.row-warn td { background: var(--warning-soft); }
 /* L'exercice en cours dans un plan d'amortissement : repéré sans être alarmant. */
 tr.row-now td { background: rgba(15, 157, 143, .08); }
 .chart .bar-prev { fill: #9aa7b4; opacity: .55; }
-/* ---------- courbe de trésorerie : c'est le passage sous zéro qui doit sauter aux yeux ---------- */
-.chart.forecast { height: 210px; }
-.fc-area { fill: var(--primary); opacity: .10; }
-.fc-line { stroke: var(--primary); stroke-width: 2; stroke-linejoin: round; }
-.fc-zero { stroke: var(--danger); stroke-width: 1; stroke-dasharray: 4 3; opacity: .7; }
 .chart .bar-off { opacity: .28; }   /* mois hors de la période choisie : présents pour le contexte, en retrait */
 /* Deux panneaux de poids égal, contrairement à .dash-grid (2fr 1fr) qui met un graphique en vedette.
    minmax(0, 1fr) : sans lui, un tableau large impose sa largeur et casse le partage en deux. */
 .split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 #s-kind { min-width: 152px; }
 #s-n { min-width: 208px; }
-@media (max-width: 1100px) { .two-col, .split { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } }
 
 /* Bouton retour : présent mais discret, il ne doit pas concurrencer l'action principale de la page. */
 .btn-back { background: none; border-color: var(--border); color: var(--muted); font-weight: 500; }
@@ -1129,7 +1026,6 @@ body.dark .btn-back { border-color: #2b3540; }
    sur les vingt-huit écrans d'un dossier, dans les deux thèmes et aux deux largeurs. La règle vise
    donc le placement autonome (enfant direct de la page), jamais le bouton en soi. */
 #view > .btn-back { margin-block-end: 14px; }
-.stamp-preview { max-height: 70px; max-width: 220px; display: block; margin-bottom: 8px; border: 1px solid var(--border); padding: 6px; border-radius: 10px; background: #fff; }
 
 /* ---------- thème sombre ---------- */
 body.dark {
@@ -1191,7 +1087,6 @@ body.dark .modal { background: var(--panel); border: 1px solid var(--line); }
 body.dark .palette input { background: var(--panel); color: var(--text); }
 body.dark .banner .btn:not(.btn-primary):not(.btn-danger),
 body.dark .banner.info .btn:not(.btn-primary):not(.btn-danger) { background: var(--panel); color: var(--text); }
-body.dark .logo-preview, body.dark .stamp-preview { background: #fff; }
 body.dark #toast { background: #e6eaf0; color: #12161c; }
 body.dark #toast.error { background: var(--danger); color: #fff; }
 body.dark .app-version { color: #5c6875; }
@@ -1516,12 +1411,6 @@ body.dark .cal-d.out { color: #5b6572; }
   background: var(--info-soft); border-inline-start: 3px solid var(--info); border-radius: 8px;
   padding: 11px 14px; font-size: 13px; line-height: 1.55;
 }
-/* Une clé se copie d'un bloc et n'a pas d'espace : sans `overflow-wrap`, elle sortait du cadre. */
-.code-box {
-  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7;
-  white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
-}
 /* Une fenêtre qui porte des LIGNES de facture s'élargit (10.12.0) : dans les 580 px d'une fenêtre
    ordinaire, la désignation — la colonne qu'on lit — n'avait que 135 px à côté de quatre colonnes
    de chiffres. La leçon de la grille des lignes de l'éditeur, portée aux formulaires.
@@ -1754,13 +1643,8 @@ button.i + button.i { margin-inline-start: 6px; }
 .save-bar span { margin-inline-end: auto; font-size: 13px; font-weight: 600; color: var(--warning); }
 /* (1.327.0) Enregistrée, la barre se tait sans rendre sa place : la page ne raccourcit pas sous le curseur. */
 .save-bar.save-bar-repos { visibility: hidden; }
-
-/* ---------- zone sensible ---------- */
-.danger-zone { border-color: #f0d5d2; }
-.danger-zone h2 { color: var(--danger); }
 .dz-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--border); }
 .dz-row:first-of-type { border-top: none; padding-top: 0; }
-body.dark .danger-zone { border-color: #4a2a2a; }
 
 /* ---------- éditeur : marqueur, aperçu, outils de ligne ---------- */
 /* Le marqueur « modifications non enregistrées » vit HORS du flux, dans la marge sous l'en-tête
@@ -1778,9 +1662,6 @@ body.dark .danger-zone { border-color: #4a2a2a; }
 .pv-pages { margin-inline-start: auto; font-size: 11px; color: var(--muted); background: var(--ink-soft); border-radius: 999px; padding: 2px 9px; font-weight: 600; }
 .pv-pages.warn { background: var(--warning-soft); color: var(--warning); }
 .preview iframe { flex: 1 1 auto; height: auto; min-height: 0; }
-/* Fiche de contrat : l'aperçu se cale sur la hauteur du contenu, la liste des factures
-   passe dessous sur toute la largeur — à sept colonnes elle ne tient pas dans une demi-page. */
-.editor-short .preview { height: auto; min-height: 420px; max-height: calc(100vh - 140px); }
 .editor.no-preview { grid-template-columns: 1fr; }
 /* Saisie d'un achat : pas d'aperçu (le document existe déjà, c'est celui du fournisseur), donc pleine
    largeur — mais bornée, une ligne de formulaire de 1400 px ne se lit pas. */
@@ -1958,14 +1839,6 @@ body.dark .ha-ico { color: #0d1418; }
    elle qui leur donne leur panneau. */
 .help-res { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
 
-/* Le fil d'Ariane : d'où vient cet article, et comment remonter d'un cran. `flex-direction: row`
-   est écrit noir sur blanc — c'est un <div> maintenant, mais la valeur par défaut d'un flex ne se
-   devine pas quand une règle d'élément peut la renverser ailleurs. */
-.help-fil { display: flex; flex-direction: row; align-items: center; gap: 7px; margin: 0 0 14px; color: var(--muted); flex-wrap: wrap; font-size: 13px; }
-.help-fil button { background: none; border: 0; padding: 0; cursor: pointer; color: var(--primary); font-weight: 600; font-size: inherit; }
-.help-fil button:hover { text-decoration: underline; }
-.help-fil .sep { opacity: .5; }
-
 /* L'article et son sommaire, côte à côte. Les deux colonnes sont bornées : « article suivant »
    vivait jusqu'ici à l'extrémité droite de la PAGE, très loin de la colonne qu'il prolonge. */
 .help-layout { display: grid; grid-template-columns: minmax(0, 800px) minmax(0, 238px); gap: 26px; align-items: start; }
@@ -2017,7 +1890,6 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
      aussi. */
   .editor { grid-template-columns: minmax(0, 1fr) 320px; }
   .dash-grid { grid-template-columns: 1fr; }
-  .help-grid { grid-template-columns: 220px 1fr; }
   /* Les listes à huit colonnes débordaient de quelques dizaines de pixels et forçaient un
      défilement horizontal de toute la page. Des cellules plus serrées suffisent à les faire tenir. */
   table.list th, table.list td, table.list tfoot td { padding-inline-start: 10px; padding-inline-end: 10px; }
@@ -2029,9 +1901,6 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
   .editor { grid-template-columns: 1fr; }
   .editor .preview { position: static; height: 70vh; }
   .stats, .pay-grid { grid-template-columns: 1fr 1fr; }
-  .help-grid { grid-template-columns: 1fr; }
-  .help-nav { position: static; flex-direction: row; flex-wrap: wrap; }
-  .help-nav .hs { display: none; }
 }
 
 /* ---------- assistant de première utilisation ---------- */
@@ -2074,19 +1943,6 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
 .act-s { font-size: 11.5px; color: var(--muted); }
 .act.sel .act-l { color: var(--primary); }
 
-/* ---------- écran de verrouillage ---------- */
-#lock-screen { position: fixed; inset: 0; background: var(--bg); z-index: 200; display: flex; align-items: flex-start; justify-content: center; padding-top: var(--haut-fenetre); overflow-y: auto; }
-.lock-card { width: 400px; max-width: 92vw; background: var(--panel); border: 1px solid var(--border); border-radius: 20px; padding: 32px 30px; box-shadow: 0 24px 70px rgba(20,40,60,.18); text-align: center; }
-.lock-card .brand-mark { margin: 0 auto 14px; width: 44px; height: 44px; font-size: 18px; border-radius: 13px; }
-.lock-card h2 { margin: 0 0 6px; font-size: 18px; }
-.lock-card input { text-align: center; font-size: 16px; margin: 16px 0 12px; }
-.lock-card .btn { width: 100%; justify-content: center; }
-/* Deux boutons pleine largeur l'un sous l'autre se lisent comme UN bloc à deux étages : le
-   second (« J'ai déjà un cabinet… ») touchait « Ouvrir » à zéro pixel. L'écart se pose ici, pour
-   les deux applications, et non sur un identifiant. */
-.lock-card .btn + .btn { margin-top: 10px; }
-.lock-err { color: var(--danger); font-size: 13px; margin-bottom: 10px; }
-
 /* ---------- Paramètres : le sommaire, la recherche, ce qui manque (7.30.0) ----------
    Trois ajouts qui répondent au même défaut : soixante réglages rangés dans des onglets dont on ne
    devine pas le contenu. Le sommaire montre ce que l'onglet ouvert contient, la recherche répond
@@ -2118,7 +1974,6 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
 /* « Il manque : matricule fiscal, RIB » — dit là où on le remplit, pas seulement dans « À faire ». */
 .set-manque { background: var(--warning-soft); color: var(--warning); border-radius: var(--radius); padding: 12px 16px; font-size: 13px; }
 .set-manque b { font-weight: 700; }
-.upd-quand { margin-top: 10px; }
 
 /* ---------- la rangée de chiffres (9.4.4) ----------
    Variante COMPACTE de `.stats`. Elle vit ici, avec le composant qu'elle décline, et pas dans la
@@ -2128,7 +1983,6 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
    un écran de 800 px de haut. Les mêmes quatre chiffres tiennent sur 72 px. */
 .stats.rangee { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
 .stats.rangee .stat { padding: 11px 14px; display: block; text-align: start; }
-.stats.rangee .pf-l { display: flex; align-items: baseline; gap: 7px; min-inline-size: 0; }
 .stats.rangee .val { font-size: 19px; margin: 0; white-space: nowrap; }
 .stats.rangee .lbl { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stats.rangee .sub { margin-top: 2px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2476,7 +2330,7 @@ body.dark .visite-bulle .vb-m-coche { stroke: #0d1418; }
 .guide-band .gb-ico svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; display: block; }
 body.dark .guide-band .gb-ico { color: #0d1418; }
 .guide-band .gb-txt { flex: 1 1 320px; min-width: 0; }
-.guide-band .gb-go svg, .g-prochain .btn svg, .g-ligne .g-l-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.g-prochain .btn svg, .g-ligne .g-l-ico svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 /* Sur l'Aide, la même ligne calme propose de se faire montrer plutôt que de lire. */
 .aide-guide { margin: 0 0 16px; max-width: 980px; }
 
@@ -2761,17 +2615,11 @@ body.dark .g-ligne.faite .g-l-ico { color: #0d1418; }
 .cs-art-prix.warn-text { color: var(--warning); }
 .cs-art-stock { font-size: 12px; color: var(--muted); }
 .cs-plus { grid-column: 1 / -1; }
-.cs-lignes input.num { width: 72px; }
 /* La zone des lignes a une hauteur FIXE : sans elle, chaque article scanné repoussait les boutons de
    paiement d'une ligne (45 px au premier), et le clic visé sur « Carte » tombait à côté (H-E1). Au-delà
    de trois lignes, la zone défile ; les totaux et « Encaisser » ne bougent plus. */
 .cs-zone { position: relative; height: 170px; overflow-y: auto; scrollbar-gutter: stable; border-radius: 10px; }
-.cs-lignes th { white-space: nowrap; }
 .cs-zone table.list { margin: 0; }
-.cs-vide { padding: 14px 0; height: 100%; box-sizing: border-box; margin: 0; display: grid; place-items: center; text-align: center;
-  border: 1px dashed var(--border); border-radius: 10px; }
-.cs-totaux { display: grid; gap: 4px; margin: 14px 0 12px; font-variant-numeric: tabular-nums; }
-.cs-totaux > div { display: flex; justify-content: space-between; gap: 12px; }
 .cs-total { font-size: 24px; font-weight: 700; padding-top: 8px; border-top: 1px solid var(--border); }
 .cs-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .cs-mode { font: inherit; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
@@ -2780,18 +2628,9 @@ body.dark .g-ligne.faite .g-l-ico { color: #0d1418; }
 /* Le reçu ne sert qu'aux espèces, mais sa PLACE reste : passer à « Carte » faisait remonter tout le
    bas du ticket de 66 px, et « Encaisser » avec lui, sous le curseur (H-E1). */
 .cs-recu { min-height: 66px; }
-.cs-sans-recu { grid-column: 1 / -1; align-self: center; margin: 0; }
-.cs-rendre { display: flex; flex-direction: column; align-items: flex-end; padding-bottom: 6px; }
-.cs-rendre strong { font-size: 20px; font-variant-numeric: tabular-nums; }
-.cs-client { margin-top: 10px; }
 .cs-motif { min-height: 2lh; margin: 10px 0 6px; }
-.cs-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .cs-encaisser { font-size: 16px; padding: 12px 22px; }
-.cs-dernier { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .cs-apercu { width: 330px; height: 460px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #fff; display: block; margin: 0 auto 6px; }
-/* Le ticket reste sous les yeux pendant qu'on fait défiler les articles. */
-.cs-droite { position: sticky; top: 0; }
-@media (max-width: 1100px) { .cs-droite { position: static; } }
 
 /* ---------- Le calculateur de prix (10.15.0, H6) ---------- */
 /* Le résultat change à chaque frappe, et d'une seule ligne (« tape un coefficient ») à un tableau
