@@ -1243,11 +1243,11 @@
   // l'autre version pour qu'elle reste consultable. Rien n'est détruit sans trace.
 
   // Les listes du fichier qui se fusionnent pièce par pièce, grâce à leur identifiant.
-  const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'licences', 'ecrituresOD'];
+  const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'ecrituresOD'];
   const LIST_LABELS = {
     clients: 'client', catalog: 'prestation', documents: 'document', recurring: 'contrat récurrent',
     templates: 'modèle', snippets: 'texte', suppliers: 'fournisseur', purchases: 'achat',
-    accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', licences: 'licence émise', ecrituresOD: 'opération diverse'
+    accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse'
   };
   // Le pluriel de chaque étiquette, écrit EN ENTIER (E-13) : « 2 bulletins de paie », pas « 2 bulletin
   // de paie » ni « 2 bulletin de paies ». Ajouter un « s » au bout n'accorde que le dernier mot, et
@@ -1255,7 +1255,7 @@
   const LIST_PLURIELS = {
     clients: 'clients', catalog: 'prestations', documents: 'documents', recurring: 'contrats récurrents',
     templates: 'modèles', snippets: 'textes', suppliers: 'fournisseurs', purchases: 'achats',
-    accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', licences: 'licences émises', ecrituresOD: 'opérations diverses'
+    accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses'
   };
   // « 5 prestations », « 1 bulletin de paie » : le compte d'une liste, accordé.
   const compteListe = (k, n) => plFr(n, LIST_LABELS[k] || k, LIST_PLURIELS[k]);
@@ -1938,8 +1938,6 @@
     return (Array.isArray(data.closureLog) ? data.closureLog : []).slice().reverse();
   }
 
-
-
   // Les colonnes des journaux, définies une seule fois : le CSV exporté à la main et celui du paquet
   // doivent dire exactement la même chose, sinon deux exports du même mois ne se ressemblent pas.
   function salesCsvColumns() {
@@ -1988,14 +1986,12 @@
     ];
   }
 
-
   // Le mois, borné aux vrais jours du calendrier.
   function packPeriod(year, month) {
     const y = Number(year), m = Number(month);
     const mm = String(m).padStart(2, '0');
     return { month: `${y}-${mm}`, from: `${y}-${mm}-01`, to: `${y}-${mm}-${pad2(daysInMonth(y, m))}`, label: monthLabel(`${y}-${mm}-01`) };
   }
-
 
   // ---------- les justificatifs (10.14.1, S-04) ----------
   //
@@ -2031,9 +2027,6 @@
   // « quittance août.pdf » en « quittance ao_t.pdf » — et deux noms en arabe en le même « ____.pdf ».
   const dossierDuPaquet = s => String(s || '').replace(/[^\p{L}\p{N}_.-]+/gu, '_') || 'piece';
   const nomDansPaquet = a => String(a.name || a.file || '').replace(/[^\p{L}\p{N}_.\- ]+/gu, '_').trim() || 'fichier';
-
-
-
 
   // ---------- écritures comptables (Cabinet 1.1.0) ----------
   //
@@ -4515,170 +4508,9 @@
       .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || (a.doc.number || '').localeCompare(b.doc.number || ''));
   }
 
-  // ---------- les licences émises par l'éditeur (7.33.0) ----------
-  //
-  // L'éditeur de SkanFact vend des licences depuis SA propre application : la vente est une facture
-  // comme une autre (journal des ventes, TVA, paquet du comptable), et l'historique vit ici, dans
-  // `data.licences`. Chaque ligne garde la clé signée (elle n'a rien de secret : c'est celle qu'a
-  // le client), l'offre, la date de fin, et la facture qui l'a portée.
-  const LICENCE_PREAVIS = 30;   // jours avant l'échéance où une licence passe « à renouveler »
-  // L'état d'une licence émise, vu de l'éditeur : 'vie' (sans fin), 'active', 'bientot' (elle finit
-  // dans les trente jours — c'est le moment de facturer le renouvellement), 'expiree'.
-  function licenceEtat(lic, todayIso) {
-    const t = todayIso || today();
-    // Une licence révoquée passe avant tout le reste : elle n'est plus ni active, ni à renouveler,
-    // et surtout elle ne doit plus rien réclamer (8.2.0). Ce que la révocation ne fait PAS, c'est
-    // désactiver la clé chez le client — voir `licenceRevoquee` et la phrase qui l'accompagne.
-    if (lic && lic.revoqueeLe) return { etat: 'revoquee', jours: null };
-    if (!lic || !lic.exp) return { etat: 'vie', jours: null };
-    const jours = daysBetween(t, lic.exp);
-    return { etat: jours < 0 ? 'expiree' : jours <= LICENCE_PREAVIS ? 'bientot' : 'active', jours };
-  }
-  const LICENCE_ETAT_LABELS = { vie: 'À vie', active: 'Active', bientot: 'À renouveler', expiree: 'Expirée', revoquee: 'Révoquée' };
-  // Pourquoi une licence a été remplacée. Un renouvellement, un changement d'offre et une correction
-  // de matricule fabriquent tous une clé neuve — l'offre et le matricule voyagent DANS la charge
-  // signée, on ne peut pas les changer sans re-signer — mais ce ne sont pas le même geste, et la
-  // liste mentirait en les montrant tous comme « renouvelée ».
-  const LICENCE_MOTIFS = { renouvellement: 'Renouvelée', offre: 'Offre changée', matricule: 'Matricule corrigé' };
-
-  // Le prorata d'un changement d'offre. On ne refait pas une année : on facture la DIFFÉRENCE de
-  // prix sur les jours qui restent, et la date de fin ne bouge pas. Sans ça, passer d'Indépendant à
-  // Entreprise au sixième mois coûterait une année pleine au client — ce qui est un très bon moyen
-  // de lui faire refuser la montée en gamme.
-  //   `total` : la durée de la licence en cours, du jour d'émission à la date de fin.
-  //   `jours` : ce qui reste à courir depuis aujourd'hui.
-  // Une licence à vie n'a pas de prorata : la différence se facture en entier (il n'y a pas de fin
-  // sur laquelle répartir), et `jours`/`total` valent null pour que l'écran le dise au lieu
-  // d'afficher un ratio inventé.
-  function prorataOffre(lic, prixNouveau, prixAncien, todayIso) {
-    const t = todayIso || today();
-    const diff = Math.max(0, (Number(prixNouveau) || 0) - (Number(prixAncien) || 0));
-    if (!lic || !lic.exp) return { jours: null, total: null, part: 1, montant: round3(diff) };
-    const total = Math.max(1, daysBetween(lic.emisLe || t, lic.exp));
-    const jours = Math.max(0, daysBetween(t, lic.exp));
-    const part = Math.min(1, jours / total);
-    return { jours, total, part, montant: round3(diff * part) };
-  }
-
-  // Ce qu'on sait d'une licence côté ARGENT et côté ENVOI. Deux questions que la page posait
-  // nulle part : la clé est-elle partie, et la vente est-elle facturée puis encaissée ? Une licence
-  // émise, jamais envoyée et jamais facturée est le pire des cas — le client attend, et la vente
-  // n'existe pour personne.
-  // `company` est un TROISIÈME argument chez `invoiceBalance` et `effectiveStatus`, jamais lu dans
-  // `data` : l'oublier ne lève rien ici mais fait planter `computeTotals` sur `company.stampFee`.
-  // On le laisse facultatif avec un repli sur `data.company`, qui est bien la société du dossier.
-  function licenceSuivi(lic, data, company) {
-    const co = company || (data && data.company) || {};
-    const envois = (lic && lic.emails) || [];
-    const inv = lic && lic.invoiceId ? (data.documents || []).find(d => d.id === lic.invoiceId) : null;
-    const emise = !!(inv && inv.number);
-    const st = inv && emise ? effectiveStatus(inv, data, co) : '';
-    const reste = inv && emise ? invoiceBalance(inv, data, co).remaining : 0;
-    // Une licence vendue par la CONSOLE (8.7.0, `origine: 'console'`) a été envoyée par elle, et
-    // c'est elle qui le sait : la date arrive avec la vente, et compte comme un envoi.
-    const envoyeeConsole = (lic && lic.origine === 'console' && lic.envoyeeConsoleLe) || '';
-    return {
-      envoyee: envois.length > 0 || !!envoyeeConsole,
-      envoyeeLe: envois.length ? envois[envois.length - 1].date : envoyeeConsole,
-      envois: envois.length,
-      facture: inv || null, brouillon: !!(inv && !emise), facturee: emise,
-      statutFacture: st, reste, payee: emise && reste <= 0
-    };
-  }
-
-  // Les trois manques que « À faire » doit remonter, dans cet ordre de gravité. Une licence
-  // révoquée n'y figure jamais : on ne réclame pas l'argent qu'on vient de rendre.
-  // L'export de la base de la console : depuis combien de jours, et faut-il le réclamer ?
-  // Réclamé au bout de trente jours — et tout de suite s'il n'a JAMAIS eu lieu, parce que « jamais »
-  // n'est pas un retard, c'est un filet qui n'existe pas.
-  const EXPORT_CONSOLE_DELAI = 30;
-  function exportConsoleAFaire(data, todayIso) {
-    const t = todayIso || today();
-    const du = String((data && data.exportConsole) || '').slice(0, 10);
-    if (!du) return { du: '', jours: null, reclame: true };
-    const jours = daysBetween(du, t);
-    return { du, jours, reclame: jours > EXPORT_CONSOLE_DELAI };
-  }
-
-  function licencesAFaire(data, company, todayIso) {
-    const t = todayIso || today();
-    const vivantes = (data.licences || []).filter(l => l && !l.revoqueeLe && !l.remplaceePar);
-    // L'envoi d'une clé vendue par la console est l'affaire de la console (elle l'envoie au
-    // paiement) : la réclamer ici ferait envoyer deux fois, ou avant que le client ait payé.
-    const jamaisEnvoyees = vivantes.filter(l => l.origine !== 'console' && !licenceSuivi(l, data, company).envoyee);
-    const nonFacturees = vivantes.filter(l => { const s = licenceSuivi(l, data, company); return !s.facturee; });
-    const impayees = vivantes.filter(l => { const s = licenceSuivi(l, data, company); return s.facturee && !s.payee; });
-    return { jamaisEnvoyees, nonFacturees, impayees, expirant: licencesExpirant(data, t) };
-  }
-  // Les lignes de la page Licences : ce qui presse d'abord (à renouveler, puis expirées), puis les
-  // actives par date de fin, puis celles à vie. Une licence renouvelée pointe sur sa remplaçante
-  // (`remplaceePar`) : elle sort du compte des choses à faire.
-  function licenceRows(data, todayIso, company) {
-    const t = todayIso || today();
-    const ordre = { bientot: 0, expiree: 1, active: 2, vie: 3, revoquee: 4 };
-    return (data.licences || []).map(l => {
-      const e = licenceEtat(l, t);
-      const suivi = licenceSuivi(l, data, company);
-      return { ...l, etat: e.etat, jours: e.jours, etatLabel: LICENCE_ETAT_LABELS[e.etat],
-        renouvelee: !!l.remplaceePar, motifLabel: l.remplaceePar ? (LICENCE_MOTIFS[l.motif] || LICENCE_MOTIFS.renouvellement) : '',
-        envoyee: suivi.envoyee, envoyeeLe: suivi.envoyeeLe, facturee: suivi.facturee, payee: suivi.payee, resteDu: suivi.reste };
-    }).sort((a, b) => (ordre[a.etat] - ordre[b.etat]) || ((a.exp || '9999').localeCompare(b.exp || '9999')) || (a.nom || '').localeCompare(b.nom || ''));
-  }
-  // ---------- le pont comptable (8.7.0) ----------
-  //
-  // La console (api.skanfact.tn) vend ; SkanFact facture. Trois choses pures ici, testées sans
-  // Electron : retrouver le client d'une vente, la liste exacte de ce que l'historique envoie UNE
-  // fois à la console, et les factures dont le numéro est à rendre.
-
-  // Le client d'une vente de la console : par les sept chiffres du matricule d'abord (un matricule
-  // s'écrit de dix façons — « MF 1234567A », « 1234567/A/M/000 »), par le nom ensuite, jamais créé
-  // ici : créer est une décision de l'appelant.
+  // Les sept chiffres d'un matricule fiscal, qui s'écrit de dix façons (« MF 1234567A », « 1234567/A/M/000 ») :
+  // c'est par eux qu'un client importé se reconnaît (`memeClient`).
   const chiffresMatricule = s => { const m = String(s || '').toUpperCase().match(/\d{7}/); return m ? m[0] : ''; };
-  function clientPourVente(clients, vente) {
-    const liste = clients || [];
-    const ch = chiffresMatricule(vente && vente.matricule);
-    if (ch) { const c = liste.find(x => chiffresMatricule(x.matricule) === ch); if (c) return c; }
-    const nom = String((vente && vente.client) || '').trim().toLowerCase();
-    if (nom) { const c = liste.find(x => String(x.name || '').trim().toLowerCase() === nom); if (c) return c; }
-    return null;
-  }
-
-  // Ce que l'historique envoie à la console au premier branchement : les licences émises DANS
-  // SkanFact (jamais celles qui en viennent — elle les connaît déjà). Chaque champ est nommé :
-  // un test compte ce qui part, et rien d'autre ne doit s'y glisser.
-  function chargeHistorique(data, company) {
-    const co = company || data.company || {};
-    return (data.licences || []).filter(l => l && l.key && l.origine !== 'console').map(l => {
-      const inv = l.invoiceId ? (data.documents || []).find(d => d.id === l.invoiceId) : null;
-      const client = l.clientId ? (data.clients || []).find(c => c.id === l.clientId) : null;
-      const suivi = licenceSuivi(l, data, co);
-      let facture = null;
-      if (inv && inv.number) {
-        facture = { numero: inv.number, montant: round3(computeTotals(inv, co).netHT), payeeLe: suivi.payee ? derniereDatePaiement(inv) : '' };
-      }
-      return {
-        id: l.id, cle: l.key, nom: l.nom || (client ? client.name : ''), matricule: l.matricule || (client ? client.matricule : '') || '',
-        email: (client && client.email) || '', offre: l.offre || 'entreprise', exp: l.exp || '', emisLe: l.emisLe || '',
-        cabinet: l.cabinet || '', prix: Number(l.prix) || 0, devise: (inv && inv.currency) || co.currency || 'TND',
-        remise: inv ? Number(inv.discountRate) || 0 : 0, motif: l.motif || '', remplaceePar: l.remplaceePar || '',
-        revoqueeLe: l.revoqueeLe || '', revoqueeMotif: l.revoqueeMotif || '', envoyeeLe: suivi.envoyeeLe || '', facture,
-        // 9.4.1 — le type et le quota d'une licence de CABINET : sans eux, la console la rangerait en
-        // « Entreprise » et la renouvellerait comme telle.
-        type: l.type === 'cabinet' ? 'cabinet' : 'entreprise', dossiersHors: l.type === 'cabinet' ? Math.max(0, Math.round(Number(l.dossiersHors) || 0)) : 0
-      };
-    });
-  }
-  function derniereDatePaiement(inv) { return dateDernierReglement(inv); }
-
-  // Les factures issues d'une vente de la console, émises, dont le numéro n'a pas encore été rendu.
-  function facturesAAnnoncer(data) {
-    return (data.documents || []).filter(d => d && d.type === 'facture' && d.venteConsoleId && d.number && !d.factureeAnnoncee);
-  }
-
-  // Les licences qui finissent dans les trente jours et qu'on n'a pas encore renouvelées.
-  function licencesExpirant(data, todayIso) {
-    return licenceRows(data, todayIso).filter(l => l.etat === 'bientot' && !l.renouvelee && !l.revoqueeLe);
-  }
 
   // ---------- ce qui demande une action ----------
 
@@ -5120,57 +4952,6 @@
       count: nonImputes.length, route: '#/achats', purchases: nonImputes
     });
 
-    // Les licences que l'ÉDITEUR a émises et qui finissent dans les trente jours — sur son poste
-    // seulement (`opts.editeur` : la clé privée existe sur cet ordinateur). Chez un client, cette
-    // liste est vide et la ligne n'existe pas : elle parlerait de licences qu'il n'a pas émises.
-    const editeurIci = (opts || {}).editeur;
-    // Ce qui suit l'émission d'une licence, dans l'ordre où ça coûte cher (8.2.0). Une clé signée
-    // est un produit livré : tant qu'elle n'est pas partie, un client paie et attend ; tant que la
-    // facture est un brouillon, la vente n'existe ni pour la TVA ni pour le journal ; tant qu'elle
-    // n'est pas réglée, c'est un client qui a le produit et pas l'éditeur l'argent. Aucune de ces
-    // trois lignes ne se voyait nulle part.
-    const licSuite = editeurIci ? licencesAFaire(data, company, t) : { jamaisEnvoyees: [], nonFacturees: [], impayees: [], expirant: [] };
-    if (licSuite.jamaisEnvoyees.length) out.push({
-      id: 'licences-a-envoyer', level: 'bad',
-      label: `${plFr(licSuite.jamaisEnvoyees.length, 'clé de licence', 'clés de licence')} jamais ${licSuite.jamaisEnvoyees.length > 1 ? 'envoyées' : 'envoyée'}`,
-      detail: 'La clé est signée mais n\'a jamais quitté cet ordinateur : le client l\'attend, et il a peut-être déjà payé. « Envoyer la clé par email » depuis la page Licences.',
-      count: licSuite.jamaisEnvoyees.length, route: '#/licences', docs: []
-    });
-    if (licSuite.nonFacturees.length) out.push({
-      id: 'licences-sans-facture', level: 'bad',
-      label: `${plFr(licSuite.nonFacturees.length, 'licence')} dont la facture est restée en brouillon`,
-      detail: 'Un brouillon n\'a pas de numéro : cette vente n\'entre ni dans ton journal, ni dans ta TVA, ni dans le dossier du comptable. Ouvre la facture et émets-la.',
-      count: licSuite.nonFacturees.length, route: '#/licences', docs: []
-    });
-    if (licSuite.impayees.length) out.push({
-      id: 'licences-impayees', level: 'warn',
-      label: `${plFr(licSuite.impayees.length, 'licence')} ${licSuite.impayees.length > 1 ? 'livrées' : 'livrée'} et pas encore ${licSuite.impayees.length > 1 ? 'payées' : 'payée'}`,
-      detail: 'Le client a sa clé, elle fonctionne, et la facture n\'est pas réglée. C\'est le cas qui coûte : une licence hors ligne ne se reprend pas.',
-      count: licSuite.impayees.length, route: '#/licences', docs: []
-    });
-    // L'export de la base de la console (10.4.0). C'est la SEULE chose dont la disparition ne se
-    // rattrape pas : la base D1 est le seul endroit où vit « qui a acheté quelle clé », et sans
-    // elle aucune licence vendue ne peut plus être renvoyée, renouvelée ni révoquée. Décidé avant
-    // la première vente (QUESTIONS.md, 4e relecture) ; la ligne ne vit que sur le poste de
-    // l'éditeur, comme les quatre du dessus.
-    if (editeurIci) {
-      const ex = exportConsoleAFaire(data, t);
-      if (ex.reclame) out.push({
-        id: 'console-export', level: ex.du ? 'warn' : 'danger',
-        label: ex.du ? `La base de la console n'a pas été exportée depuis ${plFr(ex.jours, 'jour')}` : 'La base de la console n\'a jamais été exportée',
-        detail: 'Un export la range en un fichier dans ~/.skanfact/. Sans lui, une base perdue emporte toutes les ventes : plus aucune clé vendue ne peut être renvoyée ni révoquée. Paramètres → L\'application → Éditeur.',
-        count: 1, route: '#/licences'
-      });
-    }
-
-    const licExp = licSuite.expirant;
-    if (licExp.length) out.push({
-      id: 'licences-expirent', level: 'warn',
-      label: `${plFr(licExp.length, 'licence')} ${licExp.length > 1 ? 'expirent' : 'expire'} dans les ${LICENCE_PREAVIS} jours`,
-      detail: 'Renouveler, c\'est une facture de plus — et un client qui n\'est pas interrompu. Chaque ligne se renouvelle en un clic depuis la page Licences.',
-      count: licExp.length, route: '#/licences', docs: []
-    });
-
     // Le commentaire en tête de cette fonction promet « du plus urgent au moins urgent » depuis la
     // 1.10.0, et l'ordre réel était celui du code — c'est-à-dire l'ordre dans lequel les modules ont
     // été écrits. Sur le jeu d'exemple, « 3 factures en retard » (rouge) se retrouvait au-dessus,
@@ -5482,13 +5263,6 @@
     (Array.isArray(doc.bonsLivraison) ? doc.bonsLivraison : []).filter(b => b.id !== doc.fromDocId).forEach(b => ev.push({
       date: doc.date, kind: 'source', id: b.id, label: `Établi à partir du bon de livraison ${b.number || '(brouillon)'}`
     }));
-    // Une facture de licence (7.33.0) dit quelle clé elle a portée : la ligne renvoie à la page
-    // Licences de l'éditeur, où la clé se copie et se renvoie.
-    if (doc.licenceId) {
-      const lic = (data.licences || []).find(l => l.id === doc.licenceId);
-      ev.push({ date: doc.date, kind: 'licence', label: `Porte la licence n° ${doc.licenceId}`,
-        detail: lic ? `${lic.offre === 'independant' ? 'Indépendant' : 'Entreprise'}${lic.exp ? ', jusqu\'au ' + fmtDate(lic.exp) : ', à vie'}` : 'licence introuvable dans l\'historique' });
-    }
     if (doc.number && doc.status !== 'brouillon') ev.push({ date: doc.date, ...(doc.issuedTs ? { ts: doc.issuedTs } : {}), kind: 'emis', label: `${TITLES[doc.type]} ${doc.number} ${doc.type === 'facture' ? 'émise' : 'émis'}` });
     // Ce qui en découle : la proforma tirée du devis, le bon de livraison tiré de la commande, etc.
     derivedDocs(doc, data).forEach(d => ev.push({
@@ -5541,15 +5315,7 @@
     proforma: { subject: 'Facture proforma {numero} — {societe}', body: 'Bonjour,\n\nVeuillez trouver ci-joint notre facture proforma {numero} d\'un montant de {montant}, concernant : {objet}.\nCe document est établi pour vos démarches : il n\'a pas de valeur comptable et sera suivi d\'une facture définitive.\n\nCordialement,\n{societe}' },
     commande: { subject: 'Bon de commande {numero} — {societe}', body: 'Bonjour,\n\nVeuillez trouver ci-joint le bon de commande {numero} ({montant} TTC) reprenant votre demande concernant : {objet}.\nMerci de nous le retourner daté et signé pour que nous lancions l\'exécution.\n\nCordialement,\n{societe}' },
     livraison: { subject: 'Bon de livraison {numero} — {societe}', body: 'Bonjour,\n\nVeuillez trouver ci-joint le bon de livraison {numero} concernant : {objet}.\nMerci de nous le retourner signé après réception.\n\nCordialement,\n{societe}' },
-    contrat: { subject: 'Contrat de prestation {numero} — {societe}', body: 'Bonjour,\n\nVeuillez trouver ci-joint notre contrat de prestation {numero} concernant : {objet}.\nAprès lecture, merci de nous le retourner daté, signé et revêtu de votre cachet.\n\nNous restons à votre disposition pour en discuter les termes.\n\nCordialement,\n{societe}' },
-    // La clé de licence envoyée par l'éditeur de SkanFact à son client (7.33.0). `{cle}` est la
-    // chaîne « SKAN1.… », `{offre}` et `{fin}` viennent de la licence, `{facture}` est la phrase
-    // « Votre facture N est jointe… » — présente SEULEMENT quand la pièce part vraiment avec.
-    licence: { subject: 'Votre licence SkanFact — {offre}', body: 'Bonjour,\n\nVoici votre clé de licence SkanFact ({offre}{fin}) :\n\n{cle}\n\nPour l\'activer : dans SkanFact, ouvrez Paramètres → L\'application → Licence, collez la clé en entier (de « SKAN1. » jusqu\'au dernier caractère) et cliquez sur « Enregistrer la clé ». Aucune connexion n\'est nécessaire.\n\n{facture}Merci de votre confiance.\n\nCordialement,\n{societe}' },
-    // 9.4.1 — la clé d'un CABINET se colle dans SkanFact Cabinet, pas dans SkanFact : le chemin
-    // d'activation est celui de ses Réglages, et `{quota}` remplace l'offre. La console
-    // (`mailLicence`) écrit la même phrase, et un test les compare.
-    licenceCabinet: { subject: 'Votre licence SkanFact Cabinet — {quota}', body: 'Bonjour,\n\nVoici votre clé de licence SkanFact Cabinet ({quota} hors SkanFact en plus des trois gratuits{fin}) :\n\n{cle}\n\nPour l\'activer : dans SkanFact Cabinet, ouvrez Réglages → Mon cabinet → Licence, collez la clé en entier (de « SKAN1. » jusqu\'au dernier caractère) et cliquez sur « Enregistrer la clé ». Aucune connexion n\'est nécessaire.\n\n{facture}Merci de votre confiance.\n\nCordialement,\n{societe}' }
+    contrat: { subject: 'Contrat de prestation {numero} — {societe}', body: 'Bonjour,\n\nVeuillez trouver ci-joint notre contrat de prestation {numero} concernant : {objet}.\nAprès lecture, merci de nous le retourner daté, signé et revêtu de votre cachet.\n\nNous restons à votre disposition pour en discuter les termes.\n\nCordialement,\n{societe}' }
   };
 
   const DEFAULT_EMAIL_TEMPLATES_EN = {
@@ -5561,11 +5327,7 @@
     relance2: { subject: 'Second reminder — invoice {numero} is {jours} days overdue', body: 'Hello,\n\nOur invoice {numero} for {montant}, due on {echeance}, remains unpaid ({jours} days overdue).\nPlease proceed with payment as soon as possible or let us know the expected date.\n\nBest regards,\n{societe}' },
     relance3: { subject: 'Final reminder — invoice {numero}', body: 'Hello,\n\nDespite our previous reminders, invoice {numero} ({montant}, due on {echeance}) remains unpaid after {jours} days.\nWithout payment within 8 days, we will have to start a recovery procedure.\n\nBest regards,\n{societe}' },
     relanceDevis: { subject: 'Our quote {numero} — {objet}', body: 'Hello,\n\nWe sent you quote {numero} ({montant} incl. VAT) for: {objet}.\nHave you had a chance to review it? We remain available to discuss or adjust it.\n\nBest regards,\n{societe}' },
-    comptable: { subject: 'Accounting {objet} — {societe}', body: 'Hello,\n\nPlease find attached the sales journal for {objet}.\n\nBest regards,\n{societe}' },
-    // L'interface de SkanFact est en français : le mail anglais cite les libellés RÉELS des menus,
-    // avec leur traduction — un client anglophone doit pouvoir les retrouver à l'écran.
-    licence: { subject: 'Your SkanFact licence — {offre}', body: 'Hello,\n\nHere is your SkanFact licence key ({offre}{fin}):\n\n{cle}\n\nTo activate it: in SkanFact, open « Paramètres → L\'application → Licence » (Settings → The application → Licence), paste the whole key (from "SKAN1." to the last character) and click « Enregistrer la clé » (Save the key). No internet connection is needed.\n\n{facture}Thank you for your trust.\n\nBest regards,\n{societe}' },
-    licenceCabinet: { subject: 'Your SkanFact Cabinet licence — {quota}', body: 'Hello,\n\nHere is your SkanFact Cabinet licence key ({quota} outside SkanFact, on top of the three free ones{fin}):\n\n{cle}\n\nTo activate it: in SkanFact Cabinet, open « Réglages → Mon cabinet → Licence » (Settings → My firm → Licence), paste the whole key (from "SKAN1." to the last character) and click « Enregistrer la clé » (Save the key). No internet connection is needed.\n\n{facture}Thank you for your trust.\n\nBest regards,\n{societe}' }
+    comptable: { subject: 'Accounting {objet} — {societe}', body: 'Hello,\n\nPlease find attached the sales journal for {objet}.\n\nBest regards,\n{societe}' }
   };
   // 10.14.1 (MR-09) — une profession libérale émet une NOTE D'HONORAIRES (7.22.0) : la pièce s'appelait
   // ainsi, et le mail qui l'emportait disait « Facture FAC-… » et « notre facture ». Mêmes phrases, le nom
@@ -5602,7 +5364,6 @@
     const pick = f => (p[f] === undefined || p[f] === null || p[f] === b[f] || p[f] === d[f]) ? d[f] : p[f];
     return { subject: pick('subject'), body: pick('body') };
   }
-
 
   // `data` (10.14.1) : une RELANCE réclame ce qui reste dû, jamais le total — une facture de 1 190 DT
   // payée de 1 000 partait « d'un montant de 1 190,000 DT… n'a pas été réglée », au client qui venait
@@ -6467,7 +6228,6 @@
       return abandon();
     }
   }
-
 
   // ---------- unités de facturation ----------
   // Liste proposée dans les lignes de document et dans le catalogue. Elle couvre les métiers
@@ -7620,11 +7380,7 @@
     sousModuleOn, sousModuleById, sousModules,
     MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, exemplePerime, verdictMotDePasse, firstSteps, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
-    canalDe, estBeta, pastilleLicence, empreinteCabinet, licencesDuCabinet,
-    LICENCE_MOTIFS, prorataOffre, licenceSuivi, licencesAFaire,
-    EXPORT_CONSOLE_DELAI, exportConsoleAFaire,
-    LICENCE_PREAVIS, licenceEtat, licenceRows, licencesExpirant,
-    clientPourVente, chargeHistorique, facturesAAnnoncer,
+    canalDe, estBeta, pastilleLicence,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, uniteImport,
     planImport, appliquerImport, lireFichierTexte,

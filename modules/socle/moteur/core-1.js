@@ -476,8 +476,6 @@
     // La page de l'ÉDITEUR de SkanFact (7.33.0) : les licences qu'il a émises. Hors menu ici parce
     // que sa présence dépend du POSTE (la clé privée existe-t-elle sur cet ordinateur ?), que la
     // barre ajoute elle-même quand c'est le cas — jamais d'un réglage du dossier.
-    { id: 'licences', titre: 'Licences', module: null, horsMenu: true,
-      quoi: 'Les licences SkanFact que tu as émises : à qui, quelle offre, jusqu\'à quand.' },
     // (plateforme, lot messagerie) Le fil avec le cabinet : hors du menu des modules, le pied de la barre la montre quand
     // un cabinet tient le dossier (plateforme/messagerie.js).
     { id: 'comptable', titre: 'Mon comptable', module: null, horsMenu: true,
@@ -537,43 +535,6 @@
       return { show: true, ton: 'attire', texte: (l.label || '') + ' — pense à la renouveler' };
     }
     return { show: false, ton: '', texte: '' };
-  }
-
-  // ---------- l'empreinte d'un cabinet (8.1.0) ----------
-  //
-  // Une empreinte est le condensé SHA-256 de la clé publique du cabinet, réduit à vingt caractères
-  // HEXADÉCIMAUX et groupé par quatre (`src/zip.js`, `keyFingerprint`) — assez court pour être dicté
-  // au téléphone. Et c'est exactement pour ça qu'elle se trompe : elle arrive chez l'éditeur recopiée
-  // d'un message, d'un appel ou d'une capture.
-  //
-  // Ce qu'on PEUT vérifier ici : la forme. Une empreinte mal recopiée ne désigne aucun cabinet, donc
-  // la preuve du parrainage ne vaut rien et la remise n'est rattachable à personne — et ça ne se voit
-  // jamais, parce que rien ne plante.
-  // Ce qu'on ne peut PAS vérifier : qu'elle appartienne à un vrai cabinet. Il faudrait sa clé
-  // publique, que l'éditeur n'a pas. L'écran doit le dire au lieu d'afficher un vert rassurant.
-  //
-  // La saisie est tolérante (minuscules, espaces, tirets absents ou en trop) mais la validation ne
-  // l'est pas : on retire les SÉPARATEURS, puis on exige vingt caractères hexadécimaux. Retirer tout
-  // ce qui n'est pas hexadécimal laisserait passer un « G » tapé à la place d'un « 6 » en décalant
-  // tout le reste — la faute deviendrait invisible au lieu d'être signalée.
-  function empreinteCabinet(txt) {
-    const brut = String(txt == null ? '' : txt).trim();
-    if (!brut) return { ok: false, valeur: '', raison: 'vide' };
-    const nu = brut.replace(/[\s.:_-]/g, '').toUpperCase();
-    if (!/^[0-9A-F]*$/.test(nu)) return { ok: false, valeur: brut, raison: 'caracteres' };
-    if (nu.length !== 20) return { ok: false, valeur: brut, raison: nu.length < 20 ? 'courte' : 'longue', longueur: nu.length };
-    return { ok: true, valeur: nu.match(/.{4}/g).join('-'), raison: '' };
-  }
-
-  // Les licences déjà émises qui portent cette empreinte : c'est la seule corroboration disponible
-  // hors ligne. Un cabinet qui a déjà parrainé quelqu'un est un cabinet dont l'empreinte a déjà été
-  // recopiée juste au moins une fois.
-  function licencesDuCabinet(licences, empreinte, sauf) {
-    const e = empreinteCabinet(empreinte);
-    if (!e.ok) return [];
-    // La licence du cabinet LUI-MÊME (9.4.0) porte aussi son empreinte — comme sujet, pas comme
-    // parrainage. Elle ne compte pas parmi « les clients qu'il a amenés ».
-    return (licences || []).filter(l => l && l.id !== sauf && l.type !== 'cabinet' && empreinteCabinet(l.cabinet).valeur === e.valeur);
   }
 
   // ---------- tout effacer (7.0.0) ----------
@@ -981,8 +942,6 @@
     movements: [],           // mouvements libres : salaires, impôts, apports — ce qui n'a ni facture ni achat
     auxiliaires: false,      // comptes auxiliaires par tiers (411001, 401001…) dans les écritures (8.8.0)
     ecrituresOD: [],         // opérations diverses saisies à la main : { id, date, piece, label, lignes:[{compte,label,debit,credit}] } (8.9.0)
-    licences: [],            // licences SkanFact ÉMISES par l'éditeur depuis ce dossier (7.33.0) — vide chez un client
-    pontImporte: '',         // jour où l'historique des licences est parti vers la console (8.7.0) — vide chez un client
     exportConsole: '',       // jour du dernier export de la base de la console (10.4.0) — vide chez un client
     deleted: [],             // pièces supprimées, pour qu'elles ne reviennent pas d'un autre poste (v4)
     conflictArchive: [],     // versions écartées lors d'une fusion : rien n'est détruit sans trace
@@ -2202,7 +2161,6 @@
     // une empreinte vide retenue ferait refuser tous les envois signés, sans raison lisible.
     if (!data.cabinetSignature || typeof data.cabinetSignature !== 'object' || !String(data.cabinetSignature.empreinte || '').trim()) data.cabinetSignature = null;
     if (!Array.isArray(data.packs)) data.packs = [];   // 6.1.0 : historique des envois au cabinet
-    if (!Array.isArray(data.licences)) data.licences = [];   // 7.33.0 : licences émises par l'éditeur
     if (!Array.isArray(data.ecrituresOD)) data.ecrituresOD = [];   // 8.9.0 : opérations diverses
     data.catalog.forEach(c => {
       c.tracked = c.tracked === true;

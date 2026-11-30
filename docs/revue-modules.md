@@ -9072,3 +9072,21 @@ fonction ancienne qu'on utilise pas ». Premier lot, le plus sûr : ce qu'AUCUN 
 Restent pour les lots suivants (vivants dans le code, mais sans issue dans l'application en ligne) : les écrans de
 l'application de bureau (licence d'éditeur, sauvegardes locales, mot de passe du fichier, mises à jour, chien de garde)
 et les gestes que le pont déclare « pas encore en ligne » (glisser un .skanpack sur le Cabinet…).
+
+## 1.390.73 — Nettoyage 2 : l'éditeur de licences de l'ancienne application, retiré (30/11/2026)
+
+Suite de la demande de Skander (« pas de code mort ni de fonction ancienne »). L'ancienne application de bureau savait
+VENDRE SkanFact depuis le poste de l'éditeur : signer des clés de licence, les envoyer par e-mail, les renouveler, les
+révoquer, brancher la console et rapatrier ses ventes. En ligne, ce métier vit dans la console d'exploitation (serveur) :
+l'application ne se croyait jamais sur le poste de l'éditeur (`licence.editeur` vaut toujours faux), et tout ce code était
+invisible.
+
+Retirés côté entreprise : la page « Licences » (route, entrée de menu, compteur, icône, visite guidée), le panneau
+« Éditeur » des Paramètres et son entrée de palette, la fenêtre d'émission et ses quatre gestes (quota, offre, matricule,
+révocation), les clés du serveur et de réponse, le pont vers la console (envoi de l'historique, ventes à facturer,
+numéros rendus), les lignes « À faire » des licences et de l'export de la base, et les modèles d'e-mail « clé de
+licence ». Dans le moteur : le suivi des licences émises (`licenceRows`, `licenceSuivi`, `licencesAFaire`,
+`licencesExpirant`…), le prorata d'un changement d'offre, la liste `licences` des données et sa fusion, et la ligne
+d'historique « Porte la licence n° … » d'une facture. Le reste de l'écran licence (le panneau caché « Licence » de
+l'ancienne clé collée à la main, les sauvegardes locales, le mot de passe du fichier, les mises à jour) suit dans les lots
+suivants.

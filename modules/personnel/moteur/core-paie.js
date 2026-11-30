@@ -349,7 +349,6 @@
     return L;
   }
 
-
   // Le bulletin imprimé. Même langage visuel que les factures (accent de la société, cases claires),
   // mais un contenu réglementé : identité complète, période, détail des cotisations, cumuls de l'année.
   // La mention d'avertissement s'imprime tant que l'utilisateur ne l'a pas retirée (voir `payrollSettings`).

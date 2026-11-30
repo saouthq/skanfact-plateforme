@@ -1178,8 +1178,6 @@
     };
   }
 
-
-
   // Une écriture CONTRE-PASSÉE ou supprimée ne porte plus rien (10.12.0). Quatre objets retenaient
   // son identifiant — les bulletins d'une paie, la ligne d'une dotation dans le plan d'un bien, une
   // déclaration, un inventaire — et continuaient de se dire « écrits ». Le refus disait
@@ -1371,8 +1369,6 @@
     return { ok: true, ecriture: miroir, liberes };
   }
 
-
-
   // Lettrer : relier des écritures d'un même compte dont la somme débit − crédit fait zéro. C'est le
   // geste qui dit « cette facture est payée par ce règlement », et la somme nulle EST la preuve.
   const LETTRES = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -1429,7 +1425,6 @@
     return { ok: true };
   }
 
-
   // Les écritures du livre, aplaties en LIGNES — la matière des quatre lectures de la 9.1.0. Un
   // brouillard n'entre pas dans une balance : ce n'est pas encore de la comptabilité.
   function lignesDuLivre(livre, opts) {
@@ -1464,7 +1459,6 @@
         origineNumero: numeroDe(e.contrepasseDe || e.extourneDe)
       })));
   }
-
 
   // ================================================================ LA SAISIE (9.3.0)
   //
@@ -1845,7 +1839,6 @@
     return res;
   }
 
-
   // Valider un LOT — un journal, un mois, ou une sélection. Chaque pièce passe par `validerEcriture`
   // une par une : c'est ce qui garantit que le contrôle reste avant l'attribution, donc qu'une pièce
   // refusée au milieu du lot ne troue pas la numérotation. Les refusées sont NOMMÉES : un lot qui
@@ -2089,8 +2082,6 @@
     return { ok: !motifs.length, motif: motifs[0] || '', motifs };
   }
 
-
-
   // ---------------------------------------------------------------- les deux imports CSV
   //
   // Par NOM de colonne, jamais par position (règle 6.8.0) : un plan exporté d'un autre logiciel n'a
@@ -2107,7 +2098,6 @@
     });
     return out;
   }
-
 
   function balanceDepuisCsv(rows) {
     const r = Array.isArray(rows) ? rows : [];
@@ -2755,8 +2745,6 @@
     const pieceNom = (pieces || []).map(p => txt(p.piece)).filter(Boolean);
     return { journal: txt(o.journal) || 'BQ', date: txt(l.date), piece: txt(l.reference) || pieceNom.join(' ').slice(0, 60), libelle: lib, source: 'banque', lignes };
   }
-
-
 
   // Les suspens, DANS LES DEUX SENS (règle 6.8.1) : ce que la banque porte et que le livre n'a pas,
   // et ce que le livre porte et que la banque n'a pas. Ne regarder qu'un seul côté laisserait
@@ -4287,7 +4275,6 @@
     return out;
   }
 
-
   // ---------- l'inventaire de stock (9.7.0) ----------
   //
   // Inventaire INTERMITTENT : on compte ce qui reste au dernier jour, et la variation devient une
@@ -4678,8 +4665,6 @@
     return o;
   }
 
-
-
   // Une réouverture exige un MOTIF : c'est la seule trace qui explique pourquoi un chiffre a changé
   // après que le client l'a reçu (règle 6.0.0).
   function rouvrirExercice(livre, motif, qui, quand) {
@@ -4693,7 +4678,6 @@
     trace(livre, qui, 'exercice rouvert', m, quand);
     return { ok: true };
   }
-
 
   // Les à-nouveaux de l'exercice SUIVANT, calculés sur les écritures RÉELLES de celui-ci plus son
   // ouverture. Les classes 1 à 5 se reportent ; le net des classes 6 et 7 va au compte de résultat.
@@ -5148,7 +5132,6 @@
       etats: e
     };
   }
-
 
   // Ce que le CLIENT en fait. Pur, et il refuse plus qu'il n'accepte : un fichier de clôture pose
   // les à-nouveaux officiels de son comptable, c'est-à-dire qu'il écrase ce que le client croyait.
@@ -6006,8 +5989,6 @@
   // se relancent par e-mail chaque semaine, et le comptable ne peut pas arrêter le mois tant qu'elles restent en l'air.
   const questionsEnRetard = (liste, aujourdhui) => (Array.isArray(liste) ? liste : [])
     .filter(q => !(q.reponse && (txt(q.reponse.texte) || q.reponse.piece)) && txt(q.pourLe) && txt(q.pourLe) < txt(aujourdhui));
-
-
 
   // ---------- la pièce équilibrée et l'amortissement (9.6.1) ----------
   //

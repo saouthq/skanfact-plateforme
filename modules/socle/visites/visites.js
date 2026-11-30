@@ -60,7 +60,7 @@
     dashboard: 'commencer', devis: 'vendre', factures: 'vendre', relances: 'encaisser', contrats: 'vendre', autres: 'vendre',
     clients: 'vendre', catalogue: 'vendre', caisse: 'vendre', fournisseurs: 'acheter', achats: 'acheter', stock: 'acheter', garanties: 'acheter',
     immos: 'acheter', tresorerie: 'encaisser', marges: 'piloter', stats: 'piloter', paie: 'equipe', compta: 'declarer',
-    licences: 'piloter', modules: 'commencer', parametres: 'piloter', aide: 'commencer', guide: 'commencer',
+    modules: 'commencer', parametres: 'piloter', aide: 'commencer', guide: 'commencer',
     doc: 'vendre', client: 'vendre', contrat: 'vendre', fournisseur: 'acheter', achat: 'acheter', affaire: 'piloter',
     salarie: 'equipe', article: 'acheter', immo: 'acheter'
   };
@@ -117,8 +117,6 @@
       texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER).</p>" },
     compta: { titre: "La comptabilité", resume: "Ce que tu déclares, et ce que tu envoies à ton comptable.",
       texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et le paquet que tu envoies à ton comptable.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
-    licences: { titre: "Les licences", resume: "Les licences que tu as vendues (éditeur).",
-      texte: "<p>Les licences de SkanFact que tu as émises, leur date de fin, leur facture et leur envoi.</p>" },
     modules: { titre: "Tous les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué.",
       texte: "<p>Tous les modules de SkanFact, y compris ceux que tu as retirés du menu. Rien n'est jamais supprimé : un module masqué garde ses données et revient d'un clic.</p>" },
     parametres: { titre: "Les paramètres", resume: "Ta fiche société, tes documents, tes envois, tes données.",
@@ -834,8 +832,7 @@
     paie: "Modifier le bulletin, l'exporter en PDF, le supprimer.",
     compta: "Modifier ou supprimer l'opération diverse.",
     parametres: "Ouvrir, renommer ou retirer ce dossier d'entreprise.",
-    affaire: "Ouvrir, envoyer, facturer.",
-    licences: "Voir la clé, la copier, renouveler, révoquer."
+    affaire: "Ouvrir, envoyer, facturer."
   };
 
   // Les familles de champs propres à cette application, reconnues à leur forme : un numéro de compte
@@ -2673,8 +2670,6 @@
         mots: [r, P.titre.toLowerCase()], suite: [],
         si: cle ? () => !!(route() === r || ctx.premier(cle)) : null,
         manque: cle ? FICHE_MANQUE[cle] : null,
-        // Les licences ne concernent que l'éditeur de SkanFact : chez un client, la visite n'existe pas.
-        visible: r === 'licences' ? () => !!(ctx.editeur && ctx.editeur()) || nb('licences') > 0 : null,
         bravo: 'Tu connais cette page',
         conclusion: 'Chaque bouton a son explication. Tu retrouveras cette visite dans « Guide-moi », en haut de la page, avec l\'article complet et tout ce qu\'on peut y faire.',
         etapes: [

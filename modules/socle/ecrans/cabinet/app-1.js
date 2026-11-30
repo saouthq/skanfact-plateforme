@@ -4405,11 +4405,6 @@
     else location.hash = '#/reglages';
   }
 
-
-
-
-
-
   const CSV_COLS = [
     { label: 'Client', get: r => r.name },
     { label: 'Matricule', get: r => r.matricule },
@@ -8115,7 +8110,6 @@
 
   const labelOf = (list, id) => { const x = (list || []).find(o => o.id === id); return x ? x.label : ''; };
 
-
   // ---------------------------------------------------------------- les livres du dossier (9.1.0)
   //
   // SPEC-UI-CAB-001. Le Cabinet LIT une comptabilité dans les paquets reçus : livre-journal, grand
@@ -8967,7 +8961,6 @@
     if (!el || !d) return;
     el.innerHTML = etatComptaHtml(d, K.dossierRow(d));
   }
-
 
   // (1.221.0, l'épreuve d'un mois) Le cabinet garde son onglet ouvert pendant que le client répond (une date corrigée, une
   // photo reprise, la réponse à un chèque) : en ARRIVANT sur la Saisie ou la Banque (on y vient d'une autre page, ou d'un
@@ -12279,5 +12272,4 @@
   // Inventaire INTERMITTENT : on compte ce qui reste au dernier jour, la variation devient une
   // écriture. C'est ce que fait un cabinet pour un dossier sans logiciel de stock — et un dossier
   // SkanFact tient déjà le sien depuis la 4.0.0.
-
 

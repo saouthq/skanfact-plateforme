@@ -247,7 +247,6 @@
   // 9.0.0 n'a ni TFP ni FOPROLOS, et ne doit pas en gagner après coup.
   const employerChargesOf = c => round3((Number(c.cnssEmployer) || 0) + (Number(c.accident) || 0) + (Number(c.tfp) || 0) + (Number(c.foprolos) || 0));
 
-
   // La fusion des barèmes, pure : les valeurs livrées, écrasées par ce que l'utilisateur a réglé.
   // `core.payrollSettings(data)` l'appelle puis ajoute la TFP PROPOSÉE par le métier (9.1.1), qui
   // demande `data.company` — c'est la moitié qui reste du côté de l'entreprise.
@@ -1261,7 +1260,6 @@
     return { ok: true };
   }
 
-
   function masseSalariale(bulletins) {
     const z = { brut: 0, cnssSalarie: 0, irpp: 0, css: 0, retenues: 0, net: 0,
       cnssEmployeur: 0, accident: 0, tfp: 0, foprolos: 0, chargesPatronales: 0, cout: 0, assiette: 0 };
@@ -1315,8 +1313,6 @@
     }
     return out;
   }
-
-
 
   // La déclaration CNSS d'un trimestre : un salarié par ligne, son assiette et les deux parts.
   // SkanFact ne DÉPOSE rien et ne se connecte à aucune administration (règle 5.2.0) : c'est un

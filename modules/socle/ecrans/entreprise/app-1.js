@@ -76,10 +76,6 @@
   // `editeur` : la clé privée de signature existe sur CET ordinateur — c'est l'état du poste de
   // l'éditeur de SkanFact, jamais une donnée du dossier.
   let licence = { state: 'libre', locked: false, label: '', detail: '', offre: 'entreprise', reserves: [], editeur: false };
-  let editeur = null;   // l'état complet de l'éditeur (clés, offres, durées), lu quand `licence.editeur` est vrai
-  // Le pont comptable (8.7.0) : la console vend, SkanFact facture. `configure` = un secret
-  // d'administration est posé sur ce poste ; sans lui, rien de ce qui suit n'est affiché.
-  let pont = { editeur: false, base: '', configure: false };
   let licenceMatriculeVu = null;   // le matricule pour lequel `licence` a été calculée (voir render)
   // À qui s'adresse une demande de licence. Une seule ligne à changer le jour où ce sera une adresse
   // de société plutôt qu'une adresse personnelle.
@@ -988,7 +984,7 @@
   }
   // Quelqu'un qui envoyait déjà depuis SkanFact a fait son choix sans qu'on le lui demande : Mail, qui
   // marchait. Lui poser la question à la mise à jour, ce serait lui faire douter d'un geste qui marche.
-  const dejaEnvoye = () => (data.documents || []).some(d => (d.emails || []).length) || (data.licences || []).some(l => (l.emails || []).length);
+  const dejaEnvoye = () => (data.documents || []).some(d => (d.emails || []).length);
   async function messagerie() {
     // (plateforme) Rien à choisir : le navigateur ouvre la messagerie de l'appareil (brique 79).
     if (bridge.ajouterLien) return 'mailto';
@@ -2604,7 +2600,7 @@
   const PAGE_LABELS = {
     dashboard: 'Accueil', devis: 'Devis', factures: 'Factures', relances: 'Relances', contrats: 'Facturation récurrente',
     contrat: 'le contrat', autres: 'Proforma, bons et contrats', clients: 'Clients', client: 'la fiche client', catalogue: 'Catalogue', listesprix: 'Listes de prix', listeprix: 'la liste de prix',
-    tresorerie: 'Trésorerie', stats: 'Statistiques', compta: 'Comptabilité', parametres: 'Paramètres', aide: 'Aide', doc: 'le document', licences: 'Licences', comptable: 'Mon comptable', support: 'Tes demandes au support',
+    tresorerie: 'Trésorerie', stats: 'Statistiques', compta: 'Comptabilité', parametres: 'Paramètres', aide: 'Aide', doc: 'le document', comptable: 'Mon comptable', support: 'Tes demandes au support',
     achats: 'Achats et dépenses', achat: 'l\'achat', fournisseurs: 'Fournisseurs', fournisseur: 'la fiche fournisseur',
     commandesf: 'Commandes fournisseurs', commandef: 'la commande fournisseur', reception: 'la réception',
     marges: 'Marges', affaire: 'l\'affaire', immos: 'Immobilisations', immo: 'l\'immobilisation', groupe: 'Le groupe',
@@ -2778,7 +2774,6 @@
     depense: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M15.5 15h2"/>',
     article: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/>',
     pointage: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>',
-    licences: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M17 6l2 2M14 9l2 2"/>',
   };
   const icone = id => `<svg viewBox="0 0 24 24">${ICONES[id] || ICONES.modules}</svg>`;
   // Le cadenas d'un module fermé par l'offre (7.33.0), à côté du titre dans la barre.
@@ -2811,7 +2806,7 @@
   }
   // Les compteurs de la barre : ils vivaient en dur dans index.html (<span id="nav-relances">…).
   // Maintenant qu'on dessine, on les pose en même temps que le lien.
-  const NAV_COMPTEURS = { factures: 'nav-factures', devis: 'nav-devis', caisse: 'nav-caisse', relances: 'nav-relances', contrats: 'nav-contrats', achats: 'nav-achats', tresorerie: 'nav-treso', paie: 'nav-paie', stock: 'nav-stock', immos: 'nav-immos', licences: 'nav-licences' };
+  const NAV_COMPTEURS = { factures: 'nav-factures', devis: 'nav-devis', caisse: 'nav-caisse', relances: 'nav-relances', contrats: 'nav-contrats', achats: 'nav-achats', tresorerie: 'nav-treso', paie: 'nav-paie', stock: 'nav-stock', immos: 'nav-immos' };
   const NAV_INFO = ['contrats', 'immos'];          // compteur bleu « pour information », pas une alerte
   // (plateforme, lot messagerie) Ce qui attend dans le fil du cabinet, lu au serveur (null : pas encore lu, ou pas pour
   // ce rôle) ; et la photo d'un message en route vers un achat.
@@ -3343,7 +3338,6 @@
   function drawNav() {
     // (1.379.3) Une page encore « à venir » garde sa ligne, à sa place, grisée avec sa pastille : on sait qu'elle arrive.
     const pages = C.navPages(data).filter(p => !pageCachee(p.id) || aVenir(p.id));
-    if (licence.editeur) pages.push({ ...C.pageById('licences'), famille: 'Éditeur' });
     const role = roleBarre();
     // (1.381.0) Une page à venir ne prend pas une place « Au quotidien » (la première, chez un commerçant) : elle reste dans son volet.
     const quotidien = navQuotidien(pages.filter(p => !aVenir(p.id)));
@@ -9536,9 +9530,6 @@
         const cl = clientById(doc.clientId);
         direAuComptableApres(ditEmis, { fait: 'd\'émettre', fem: isInv, quoi: `${isAv ? 'l\'avoir' : 'la facture'} ${doc.number} daté${isInv ? 'e' : ''} du ${C.fmtDate(dvEmis)} (${cl ? `${cl.name}, ` : ''}${C.money(C.computeTotals(doc, company()).netToPay, docCur(doc))})` });
       } else toast(ditEmis);
-      // Une facture tirée d'une vente de la console lui rend son numéro dès l'émission (8.7.0) ;
-      // en cas d'échec, la page Licences réessaiera — jamais un message rouge ici.
-      if (doc.venteConsoleId) annoncerFacturesConsole().catch(() => {});
       return true;
     }
     bindBack(backTo);
@@ -15677,18 +15668,9 @@
     // quarante achats quand deux posent question est la même impasse que ne pas pouvoir cliquer.
     'achat-impute': { label: 'Voir les pièces à rattacher', run: vers('#/achats', () => filtreAchats(A_RATTACHER)) },
     sauvegarde: { label: 'Choisir un dossier', run: vers('#/parametres', () => { settingsTab = 'donnees'; settingsFocus = 'p-externe'; }) },
-    'licences-expirent': { label: 'Voir les licences', run: vers('#/licences') },
-    // Chaque ligne emmène sur la liste AVEC sa vue : arriver sur cent licences quand trois seulement
-    // posent problème, c'est la même impasse que de ne pas pouvoir cliquer du tout (7.15.0).
-    'licences-a-envoyer': { label: 'Voir les clés à envoyer', run: vers('#/licences', () => { licState.q = ''; licState.st = ''; licState.tri = 'envoi'; licState.page = 1; }) },
-    'licences-sans-facture': { label: 'Voir les factures à émettre', run: vers('#/licences', () => { licState.q = ''; licState.st = ''; licState.tri = 'facture'; licState.page = 1; }) },
-    'licences-impayees': { label: 'Voir les impayées', run: vers('#/licences', () => { licState.q = ''; licState.st = ''; licState.tri = 'impaye'; licState.page = 1; }) },
     // Les questions du comptable (9.10.0). Elles vivent dans l'onglet Cabinet, à côté du paquet
     // qui les a apportées et de celui qui emportera les réponses.
-    questions: { label: 'Voir les questions', run: vers('#/compta', () => { comptaState.tab = 'cabinet'; pageFocus = 'p-questions'; }) },
-    // L'export de la base de la console (10.4.0) : le bouton vit dans le panneau Éditeur, et la
-    // ligne y mène directement — un raccourci vise un PANNEAU, pas une page (7.18.0).
-    'console-export': { label: 'Exporter la base', run: vers('#/parametres', () => { settingsTab = 'app'; settingsFocus = 'p-editeur'; }) }
+    questions: { label: 'Voir les questions', run: vers('#/compta', () => { comptaState.tab = 'cabinet'; pageFocus = 'p-questions'; }) }
   };
 
   // « Ce qui manque » (Comptabilité → Cabinet) et les contrôles avant clôture disent exactement ce
@@ -15728,7 +15710,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { copieExterne, editeur: !!licence.editeur,
+    let items = C.todoList(data, company(), null, { copieExterne,
       reserves: licence.reserves || [] });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
@@ -15878,8 +15860,6 @@
       ach.hidden = !l.length; ach.textContent = l.length > 99 ? '99+' : l.length;
       ton(ach, late ? 'alerte' : 'attire', late ? `${l.length} à payer, ${late} en retard` : `${l.length} à payer`);
     }
-    const lic = $('#nav-licences');
-    if (lic) { const n = C.licencesExpirant(data, C.today()).length; lic.hidden = !n; lic.textContent = n; }
     const tr = $('#nav-treso');
     if (tr) {
       // Le compteur ne s'allume que pour un trou prévu : une alerte permanente n'alerte plus personne.
@@ -15994,9 +15974,6 @@
     'p-maj': { onglet: 'app', titre: 'Mises à jour', mots: 'mise a jour version nouveautes beta jeton token telecharger installer maj' },
     'p-licence': { onglet: 'app', titre: 'Licence', mots: 'licence cle activation essai expiration acheter abonnement offre independant entreprise' },
     'p-abonnement': { onglet: 'abonnement', titre: 'Ton abonnement', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
-    // `visible` : le panneau n'est posé que sur le poste de l'éditeur — et la palette Cmd+K, qui
-    // engendre une entrée par panneau, doit le taire au même moment (sinon elle mène nulle part).
-    'p-editeur': { onglet: 'app', titre: 'Éditeur de SkanFact — tes clés de signature', mots: 'editeur cle privee publique signature vendre licences emettre armer', visible: () => !!licence.editeur },
     'p-depannage': { onglet: 'app', titre: 'Aide et dépannage', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque' }
   };
   // L'ouverture d'un panneau de réglages. `extra` est la bulle « i » qui suit le titre.
@@ -16171,9 +16148,7 @@
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
       // qui rend le filtrage de la barre latérale inoffensif.
       ['Tous les modules', () => navigate('#/modules')],
-      ['Revoir l\'assistant de démarrage', () => rejouerAssistant()],
-      // La page de l'éditeur n'existe que sur son poste : la palette ne la propose qu'à lui.
-      ...(licence.editeur ? [['Licences émises', () => navigate('#/licences')], ['Émettre une licence', () => licenceForm(null, () => render())]] : [])
+      ['Revoir l\'assistant de démarrage', () => rejouerAssistant()]
     // (plateforme, 17 § 3.3, lot P1b) Les gestes que les modules posent dans la palette, chacun à son rang (la paie).
     ], Socle.entrees('palette'), e => [e.libelle, e.faire])
       // Les ONGLETS. La palette n'en connaissait aucun : « TVA » ne rendait que des articles à lire,
@@ -20966,7 +20941,6 @@
       }, () => {});
     }
 
-
     // --- règlements
     function drawPayments() {
       const el = $('#b-pay'); if (!el) return;
@@ -22024,7 +21998,6 @@
       <div class="mg-pr-g">${kase('Vendu HT', P.revenue, m.revenue, 'haut')}${kase('Coût', P.cost, m.cost, 'bas')}${kase('Marge', P.margin, m.margin, 'haut')}</div>
       ${av ? `<p class="mg-av-l" id="p-avancement">Chantier en cours : <b>${pct(av.pourcent)} %</b> du coût prévu est engagé. Les travaux faits valent environ <b>${h(C.money(av.faits, cur))}</b> ; ${h(C.money(m.revenue, cur))} ${m.revenue > 0.0005 ? 'sont facturés' : 'facturés'}${av.ecart > 0.0005 ? ` : <b>${h(C.money(av.ecart, cur))}</b> restent à facturer` : av.ecart < -0.0005 ? ` : ${h(C.money(-av.ecart, cur))} sont facturés d'avance` : ''}. ${av.attendue < 0 ? 'Perte attendue à la fin' : 'Marge attendue à la fin'} : <b class="${av.attendue < 0 ? 'rouge' : ''}">${h(C.money(av.attendue, cur))}</b>${av.taux == null ? '' : ` (${pct(av.taux)} %)`}. ${info('mg.avancement')}</p>` : ''}</div>`;
   };
-
 
   // « 7,5 », « 7.5 », « 7 » : des heures comme on les écrit.
   const heuresLues = x => Number(String(x == null ? '' : x).replace(/\s/g, '').replace(',', '.')) || 0;

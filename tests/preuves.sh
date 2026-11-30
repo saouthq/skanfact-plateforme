@@ -32789,9 +32789,6 @@ prouver "l'expression courante comptée comme un mot tapé" modules/socle/aide/r
 prouver "la fiche d'une affaire qui dit « envoyée » d'une facture émise" modules/socle/ecrans/entreprise/app-1.js \
   "{ label: 'Statut', cls: 'st', get: d => statusBadge(d) }," "{ label: 'Statut', cls: 'st', get: d => \`<span class=\"badge \${h(effStatus(d))}\">\${h(effStatus(d))}</span>\` }," \
   "aucun badge n'écrit la valeur brute de effStatus : il passe par statusBadge (ou statusLabel)"
-prouver "la page des licences qui dit « envoyée » de sa facture" modules/socle/ecrans/entreprise/app-2.js \
-  "d.status !== 'brouillon' ? \` \${statusBadge(d)}\` : ''" "d.status !== 'brouillon' ? \` <span class=\"badge \${h(effStatus(d))}\">\${h(effStatus(d))}</span>\` : ''" \
-  "aucun badge n'écrit la valeur brute de effStatus : il passe par statusBadge (ou statusLabel)"
 # 1.389.11 — Les commandes fournisseurs disent ce qui reste à recevoir, se cherchent et se trient (ENTACHATS-23).
 prouver "une commande qui ne dit pas ce qui reste à recevoir" modules/socle/ecrans/entreprise/app-1.js \
   "      { key: 'reste', label: 'Reste à recevoir HT', r: true, val: x => C.toBase(x, resteCF(x), company()) },

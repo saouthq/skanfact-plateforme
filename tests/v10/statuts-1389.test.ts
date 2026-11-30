@@ -20,7 +20,7 @@ describe('le statut d\'une pièce se dit avec le mot des listes (ENTSOCLE-17)', 
     }
     const app1 = code(lire(ECRANS[0] as string));
     expect(app1).toMatch(/\{ label: 'Statut', cls: 'st', get: d => statusBadge\(d\) \}/);
-    expect(code(lire(ECRANS[1] as string))).toMatch(/d\.status !== 'brouillon' \? ` \$\{statusBadge\(d\)\}` : ''/);
+    // (1.390.73) La page des licences de l'éditeur n'existe plus : la fiche d'une affaire reste le second écran tenu.
   });
   it('statusBadge dit « émise » d\'une facture émise, jamais « envoyée »', () => {
     const app1 = lire(ECRANS[0] as string);

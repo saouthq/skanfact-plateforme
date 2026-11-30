@@ -409,9 +409,6 @@
   // confronte aux onglets et aux panneaux réels des Réglages.
   const CHEMIN_EQUIPE = 'Réglages → Mon cabinet → L\'équipe';
 
-
-
-
   // Les dossiers CONFIÉS à quelqu'un : ceux où un droit est posé explicitement pour lui. C'est une
   // question différente de « a-t-il le droit d'y toucher ? » — tout le monde a un rôle général, donc
   // tout le monde peut travailler partout tant qu'on ne restreint rien. Ce qui fait un « À faire »
@@ -615,11 +612,6 @@
     return s;
   }
 
-
-
-
-
-
   // Une date TAPÉE, dans la grille de saisie (9.3.0). Le comptable tape « 4 », « 4/3 », « 04/03/26 »,
   // « 2026-03-04 » ou « 040326 » au pavé numérique — et il tape vite. N'accepter qu'une seule forme,
   // c'est lui faire lever les mains du clavier pour aller chercher un calendrier à la souris : très
@@ -661,7 +653,6 @@
     return Array.from(par.values()).sort((a, b) => parNom(a.nom, b.nom));
   }
 
-
   // L'identité d'un dossier vient du MATRICULE FISCAL quand il existe : c'est le seul identifiant
   // stable d'une entreprise. Un nom se corrige, se raccourcit, change de forme juridique — et deux
   // clients peuvent s'appeler « Ben Ali ». Sans matricule, on retombe sur le nom normalisé.
@@ -682,7 +673,6 @@
     // Jamais de clé vide : elle ferait tomber tous les sans-nom dans le même dossier.
     return nom ? 'NOM:' + nom : '';
   }
-
 
   // Les justificatifs d'une LIGNE : ceux du paquet de SON mois qui désignent SA pièce (même clé que
   // `cleDePiece` : journal, pièce, date). Une ligne saisie au cabinet qui porte la même pièce les
@@ -712,8 +702,6 @@
   // tous, depuis la 9.2.0 — au cœur de la seule affirmation rigoureuse de cette application
   // (10.13.0, trouvé en envoyant un vrai paquet d'une application à l'autre).
   const HORS_MANIFESTE = ['manifeste.json', 'signature.json'];
-
-
 
   // Créer un dossier à la main : le cabinet a soixante clients, deux sous SkanFact. Sans ça,
   // l'application ne montre que la portion congrue de son portefeuille et ne sert à rien tant que
@@ -1570,7 +1558,6 @@
     ];
   }
 
-
   // ---------- le calendrier des échéances ----------
   //
   // La vie d'un comptable, ce sont des dates. Mais une liste de dates, il en a déjà une. Ce que
@@ -1962,7 +1949,6 @@
   // colonne qui décide, et un texte qui ressemble à un nombre — un téléphone — doit être protégé.
   const estNombreCsv = cellule => /^[-+]?[\d\s]*[.,]?\d+$/.test(cellule);
 
-
   // Un MONTANT et une DATE dans un CSV du Cabinet s'écrivent comme dans ceux de l'app entreprise
   // (`core.toCsv`, 10.14.1 — C2) : trois décimales à la virgule, jour/mois/année. Le Cabinet écrivait
   // « 1234,5 » et « 2026-09-01 » — un format de machine, et deux formats pour les mêmes chiffres selon
@@ -2104,10 +2090,6 @@
     return out;
   }
 
-
-
-
-
   // 10.14.0 (l'assistant, jusqu'au bout) — le fichier d'appairage PART. Il s'enregistrait sur le disque
   // et l'écran disait « envoie-le à tes clients » : il fallait écrire soi-même le mail, retrouver les
   // soixante adresses, et expliquer où cliquer dans une application qu'on n'utilise pas. Le message se
@@ -2155,7 +2137,6 @@
     if (!(o.bcc || []).length || avec.length <= max) return { url: avec, bccInclus: (o.bcc || []).length > 0 };
     return { url: `mailto:${encodeURIComponent(o.to || '')}?${params(false)}`, bccInclus: false };
   }
-
 
   // 10.12.0 (U-07) — la palette connaît la comptabilité. « balance » rendait « Rien ne correspond. » :
   // elle ne cherchait que des clients, six pages et les panneaux des Réglages, alors que le comptable
