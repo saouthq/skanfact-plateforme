@@ -8923,3 +8923,12 @@ gardent leur mot sans leur dessin : la rangée tient sur une ligne.
 Sur la fiche d'un dossier, au téléphone, l'invitation « Première fois sur cet écran ? » se posait par-dessus les chiffres
 du dossier, à chaque écran neuf. L'application de l'entreprise ne la pose plus au téléphone depuis longtemps : la visite
 de chaque écran reste à un toucher, dans « Guide-moi ». Le Cabinet fait de même ; à l'ordinateur, rien ne change.
+
+## 1.390.66 — la visite « Saisir une facture d'achat » passe par le choix de la pièce
+
+Une facture d'achat neuve s'ouvre sur « Comment arrive cette pièce ? » (lire une e-facture, saisir à la main, confier au
+cabinet) : le bouton du justificatif et le formulaire n'existent qu'après ce choix. Depuis que la visite ne montre plus une
+étape dont la zone n'est pas à l'écran (1.390.59), elle sautait « Le justificatif d'abord » et parlait du fournisseur au-
+dessus d'un écran qui ne le montrait pas encore. Elle commence maintenant par ce choix (« Saisir à la main »), puis montre
+le justificatif. Le test de l'assistant attend aussi qu'il se soit redessiné après un rechargement, avant de lire son
+écran : sur une machine de GitHub chargée, il a dépassé son délai une fois sur quatre.

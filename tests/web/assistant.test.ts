@@ -416,6 +416,9 @@ describe('l\'assistant de démarrage, à la souris', () => {
       expect(await assistant(p).locator('h1').evaluate((h) => Math.round(h.getBoundingClientRect().left)), nom).toBe(16);
       await p.screenshot({ path: path.join(PHOTOS, `assistant-telephone-${nom}.png`), fullPage: true });
     };
+    // (1.390.66) Après le rechargement, l'assistant se redessine en entier : sur une machine de GitHub chargée, il a passé les
+    // quinze secondes d'`ecran` une fois sur quatre. On attend qu'il soit là avant de lire son écran.
+    await assistant(p).waitFor({ timeout: 45_000 });
     await ecran(p, 'Où te joindre ?');
     await verifier('coordonnees');
     // (1.390.60) Sur un écran plus court (le clavier ouvert en prend la moitié), chaque champ touché se pose au-dessus du

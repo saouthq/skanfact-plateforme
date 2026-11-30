@@ -33399,6 +33399,11 @@ prouver 'l invitation premiere fois couvre les chiffres d un dossier au telephon
   '    if (window.matchMedia && window.matchMedia('"'"'(max-width: 760px)'"'"').matches) return;
 ' '' \
   'les pages du Cabinet, sur un téléphone'
+prouver 'la visite de l achat saute le choix de la piece et parle du fournisseur' modules/socle/visites/visites.js \
+  '        { cible: '"'"'#ac-main'"'"', cote: '"'"'dessous'"'"', faire: '"'"'clic'"'"', facultatif: true,
+' '        { cible: '"'"'#ac-main-absent'"'"', cote: '"'"'dessous'"'"', faire: '"'"'clic'"'"', facultatif: true,
+' \
+  'Nadia commande, reçoit en deux fois'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

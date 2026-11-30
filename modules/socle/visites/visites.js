@@ -1605,6 +1605,12 @@
         { page: '#/achats', cible: ['.vide-utile .btn-primary', '.page-head #new'], cote: 'dessous', faire: 'clic',
           titre: 'Nouvelle facture d\'achat', texte: 'Pour une dépense du quotidien (carburant, fournitures), « + Dépense » est plus court.',
           action: 'Clique sur {bouton}.', fait: () => /^#\/achat\//.test(hash()), essai: { clic: true } },
+        // (1.390.66) Une facture neuve demande d'abord « Comment arrive cette pièce ? » : le bouton du justificatif et le
+        // formulaire n'existent qu'après ce choix. Sans cette étape, la visite sautait le justificatif (caché) et parlait du
+        // fournisseur sous un écran qui ne le montrait pas. Facultative : une pièce qui arrive déjà remplie n'a pas ce choix.
+        { cible: '#ac-main', cote: 'dessous', faire: 'clic', facultatif: true,
+          titre: 'Comment arrive la pièce ?', texte: 'Le fichier d\'une e-facture se lit tout seul ; une facture papier ou un PDF se saisit à la main.',
+          action: 'Clique sur « Saisir à la main ».', fait: () => !document.querySelector('#ac-arrivee'), essai: { clic: true } },
         { cible: '#attach-top', cote: 'dessous', titre: 'Le justificatif d\'abord', facultatif: true,
           texte: 'Joins la photo ou le PDF de la facture <b>avant</b> de saisir : tu recopies en la regardant, et ton comptable l\'aura.' },
         { cible: combo('supplierId'), cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',

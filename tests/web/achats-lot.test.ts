@@ -305,6 +305,9 @@ describe('le lot achats, à l\'écran', () => {
     await p.locator('.guide-menu').getByText('Saisir une facture d\'achat', { exact: true }).click();
     await expect.poll(async () => net(await p.locator('#visite-titre').innerText()), { timeout: 5_000 }).toBe('Nouvelle facture d\'achat');
     await p.locator('.page-head #new').click();
+    // (1.390.66) La pièce neuve demande d'abord comment elle arrive : la visite le montre, puis le justificatif.
+    await expect.poll(async () => net(await p.locator('#visite-titre').innerText()), { timeout: 8_000 }).toBe('Comment arrive la pièce ?');
+    await p.locator('#ac-main').click();
     await expect.poll(async () => net(await p.locator('#visite-titre').innerText()), { timeout: 8_000 }).toBe('Le justificatif d\'abord');
     expect(await p.locator('#visite-bulle').getAttribute('class')).not.toContain('perdu');
     await p.keyboard.press('Escape');
