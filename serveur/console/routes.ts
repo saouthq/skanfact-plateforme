@@ -256,6 +256,22 @@ type BaseDesClients = {
   identites: ReturnType<typeof lireIdentites>['entreprises']; toutes: ReturnType<typeof organisations>;
 };
 
+// (1.390.100, revue du 30/11, NCONS-5) Un geste sur l'état d'un module (0227, 0229) : son NOM, l'état d'avant et le nouveau,
+// ses heures et sa part. Sans lui, le journal disait « Période payée, au 2026-11-30T05:42:40+00:00 ».
+export function moduleDuGeste(geste: string, avant: Record<string, unknown> | null, apres: Record<string, unknown> | null) {
+  if (geste !== 'modules.etat' && geste !== 'modules.annuler') return undefined;
+  const id = typeof (apres?.module ?? avant?.module) === 'string' ? String(apres?.module ?? avant?.module) : '';
+  if (!moduleConnu(id)) return undefined;
+  const v = geste === 'modules.annuler' ? avant : apres;
+  const quand = (x: unknown) => (typeof x === 'string' && !Number.isNaN(Date.parse(x)) ? new Date(x).toISOString() : null);
+  const etat = (x: unknown) => (typeof x === 'string' ? x : null);
+  return {
+    nom: rendre(nomModule(id).nom, 'fr'), annule: geste === 'modules.annuler',
+    avant: geste === 'modules.annuler' ? null : etat(avant?.etat), apres: etat(v?.etat),
+    debut: quand(v?.debut), fin: quand(v?.fin), part: typeof v?.part === 'number' ? v.part : null,
+  };
+}
+
 export function routesConsole(ctx: Contexte, options: { veille?: string | null; consoleFraisMs?: number } = {}): Route<never>[] {
   const routes: Route<never>[] = [];
   // Le calcul de la liste des clients, partagé par l'équipe (C65 ; serveur/console/instantane.ts ; plus bas, lesClients).
@@ -1014,7 +1030,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
         corps: {
           aujourdhui: jour, role: roleDe(qui), plage: f.plage, chiffres,
           lignes: lignes.map((l) => ({ ...l, curseur: undefined, reserve: reserveALaDirection(l.geste), service: sujetDuService(l.geste, l.avant, l.apres) ?? undefined,
-            reglages: avecNomDeNouveaute(sujetDesReglages(l.geste, l.avant, l.apres)) ?? undefined })),
+            reglages: avecNomDeNouveaute(sujetDesReglages(l.geste, l.avant, l.apres)) ?? undefined, module: moduleDuGeste(l.geste, l.avant, l.apres) })),
           suite: lignes.length === n && derniere ? `${derniere.curseur}|${derniere.id}` : null,
         },
       };

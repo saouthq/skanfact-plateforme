@@ -33720,6 +33720,19 @@ prouver 'v10 1.390.99 c : sauf acheté seul pour le stock' web/console/src/ecran
   "MODULES_ACHETABLES.includes(quoi) ? 'perdent' : 'perdent_seul'" "'perdent'" \
   "$V10X2"
 
+V10Y1='un module : son nom, l'\''état d'\''avant et le nouveau, ses heures et sa part ; une annulation, ce qu'\''elle retire'
+V10Y2='un réglage à distance : sa clé, son unité, sa valeur d'\''origine ; ramené à l'\''origine, la nouvelle vaut `null`'
+V10Y3='l'\''écran du journal lit le module, le réglage à distance et les heures d'\''une lecture seule, à l'\''heure de Tunis'
+prouver 'v10 1.390.100 a : le module sans nom' serveur/console/routes.ts \
+  '  if (geste !== '\''modules.etat'\'' && geste !== '\''modules.annuler'\'') return undefined;' '  return undefined;' \
+  "$V10Y1"
+prouver 'v10 1.390.100 b : le réglage dit message' serveur/console/reglages.ts \
+  '    distant: distantDuGeste(geste, avant, apres),' '    distant: null,' \
+  "$V10Y2"
+prouver 'v10 1.390.100 c : le journal en UTC' web/console/src/ecrans/Journal.tsx \
+  '{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />' '{l.systeme ? <GesteDuSysteme l={l} /> : false ? <LeModule m={l.module} />' \
+  "$V10Y3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

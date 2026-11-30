@@ -30,7 +30,11 @@ type Ligne = {
     remise?: { code: 'groupe' | 'cabinet'; aPartirDu: string | null; avant: { taux: number; mois: number | null } | null; apres: { taux: number; mois: number | null } | null } | null;
     // Une nouveauté (0120) : son code, et son nom tant que la version en service la porte.
     nouveaute?: string | null; nomNouveaute?: string | null;
+    // (1.390.100, NCONS-5) Un réglage à distance (0232) : sa clé, son unité, sa valeur d'origine, l'ancienne et la nouvelle.
+    distant?: { cle: string; unite: string; defaut: number; avant: number | null; apres: number | null } | null;
   };
+  // (1.390.100, NCONS-5) L'état d'un module changé ou un changement programmé annulé (serveur/console/routes.ts, `moduleDuGeste`).
+  module?: { nom: string; annule: boolean; avant: string | null; apres: string | null; debut: string | null; fin: string | null; part: number | null };
 };
 type Membre = { utilisateur: string; nom: string; actif: boolean };
 
@@ -62,6 +66,7 @@ function SurLesReglages({ r }: { r: NonNullable<Ligne['reglages']> }) {
   if (r.nouveaute) return <a href="#/reglages?onglet=nouveautes">{titre('console.ecran.journal.sur_nouveaute')} « <span data-donnee>{r.nomNouveaute ?? r.nouveaute}</span> »</a>;
   if (r.regleAbonnement) return <a href="#/reglages">{titre(`console.ecran.journal.sur_regle_abo.${r.regleAbonnement.code}`)}</a>;
   if (r.remise) return <a href="#/reglages">{titre(`console.ecran.journal.sur_remise.${r.remise.code}`)}</a>;
+  if (r.distant) return <a href="#/reglages?onglet=pilotage">{titre(`console.ecran.pilotage.rd.r.${r.distant.cle}`)}</a>;
   if (r.contenu) return <a href="#/reglages">{titre('console.ecran.journal.sur_contenu', { offre: dire(`console.ecran.reglages.p.offre.${r.contenu.offre}`), quoi: dire(`console.ecran.reglages.c.quoi.${r.contenu.quoi}`) })}</a>;
   return r.regle ? <a href="#/reglages?onglet=regles">{titre('console.ecran.journal.sur_regle_commune', { code: r.regle })}</a>
     : <a href="#/reglages?onglet=messages">{titre('console.ecran.journal.sur_message')}</a>;
@@ -114,6 +119,16 @@ function ChangeDesReglages({ geste, r }: { geste: string; r: NonNullable<Ligne['
       </span></span>
     );
   }
+  // (1.390.100, NCONS-5) Un réglage à distance : la valeur d'avant barrée, la nouvelle ; `null` est la valeur d'origine.
+  if (r.distant) {
+    const d = r.distant;
+    const val = (n: number | null) => {
+      const v = n ?? d.defaut;
+      const t = dire(`console.ecran.pilotage.rd.unite.${d.unite}_${v > 1 ? 'n' : '1'}`, { n: v });
+      return n === null ? dire('console.ecran.journal.distant_origine', { valeur: t }) : t;
+    };
+    return <span className="c-changes"><span className="c-change"><del data-donnee>{val(d.avant)}</del> → <ins data-donnee>{val(d.apres)}</ins></span></span>;
+  }
   // Une nouveauté allumée ou éteinte : laquelle, puisque le « sur qui » est l'entreprise. Ouverte ou refermée : le « sur
   // quoi » la nomme déjà.
   if (r.nouveaute) {
@@ -123,6 +138,28 @@ function ChangeDesReglages({ geste, r }: { geste: string; r: NonNullable<Ligne['
   const t = r.regle && r.reluePar ? dire(`console.ecran.journal.relue_${r.avis === 'a_corriger' ? 'corriger' : 'juste'}`, { qui: r.reluePar })
     : r.du && r.au ? dire('console.ecran.journal.du_au', { du: jourCourt(r.du), au: jourCourt(r.au) }) : null;
   return t ? <span className="c-changes"><span className="c-change" data-donnee>{t}</span></span> : null;
+}
+
+// (1.390.100, NCONS-5) Un module : son nom, l'état d'avant barré et le nouveau, ses heures (de Tunis) et sa part. Sans
+// entreprise, le geste vaut pour tout le monde, et « Sur quoi » le dit.
+const quandTunis = (iso: string) => dire('console.ecran.journal.le_a', { jour: jourCourt(jourDe(iso)), heure: heureDe(iso) });
+function LeModule({ m }: { m: NonNullable<Ligne['module']> }) {
+  const etat = (e: string | null) => (e ? dire(e === 'serveur' ? 'console.ecran.modules.source.serveur' : `console.ecran.modules.etat.${e}`) : '—');
+  const heures = m.debut && m.fin ? dire('console.ecran.journal.du_au', { du: quandTunis(m.debut), au: quandTunis(m.fin) })
+    : m.debut ? dire('console.ecran.journal.a_partir_du', { jour: quandTunis(m.debut) }) : m.fin ? dire('console.ecran.journal.jusqu_au', { quand: quandTunis(m.fin) }) : null;
+  return (
+    <span className="c-changes"><span className="c-change">
+      <b data-donnee>{m.nom}</b> : {m.annule ? <del data-donnee>{etat(m.apres)}</del> : <>{m.avant ? <><del data-donnee>{etat(m.avant)}</del> → </> : null}<ins data-donnee>{etat(m.apres)}</ins></>}
+      {m.part !== null ? ` · ${dire('console.ecran.journal.module_part', { part: m.part })}` : ''}{heures ? ` · ${heures}` : ''}
+    </span></span>
+  );
+}
+// (1.390.100, NCONS-5) Une lecture seule posée, prévue, levée ou annulée : ses heures, de Tunis.
+function LaLectureSeule({ avant, apres }: { avant: Record<string, unknown> | null; apres: Record<string, unknown> | null }) {
+  const v = apres ?? avant;
+  const debut = typeof v?.debut === 'string' ? v.debut : null, fin = typeof v?.fin === 'string' ? v.fin : null;
+  if (!debut || !fin) return null;
+  return <span className="c-changes"><span className="c-change" data-donnee>{maj(dire('console.ecran.journal.du_au', { du: quandTunis(debut), au: quandTunis(fin) }))}</span></span>;
 }
 
 // La famille d'un geste, lue dans son nom : l'abonnement d'un client, l'équipe, le service, les réglages, le support, nos
@@ -397,11 +434,14 @@ export function Journal({ entreprise, qui: quiDemande }: { entreprise: string | 
                                 <td className="c-jr-sur" data-libelle={titre(`${J}.colonne.sur`)}>
                                   {l.entreprise ? <a href={`#/clients/${l.entreprise.id}`} data-donnee>{l.entreprise.raisonSociale}</a>
                                     : l.membre ? <span data-donnee>{l.membre.nom}</span>
+                                      : l.module ? <a href="#/reglages?onglet=modules">{titre('console.ecran.journal.module_tous')}</a>
                                       : l.service ? <SurLeService s={l.service} /> : l.reglages ? <SurLesReglages r={l.reglages} />
                                         : famille === 'paiements' ? <SurLesCouts avant={l.avant} apres={l.apres} /> : '—'}
                                 </td>
                                 <td data-libelle={titre(`${J}.colonne.motif`)}>{l.systeme || !l.motif ? <span className="c-attente">—</span> : <span className="c-jr-motif" data-donnee>{'« '}{l.motif}{' »'}</span>}</td>
-                                <td className="c-jr-change" data-libelle={titre(`${J}.colonne.change`)}>{l.systeme ? <GesteDuSysteme l={l} /> : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
+                                <td className="c-jr-change" data-libelle={titre(`${J}.colonne.change`)}>{l.systeme ? <GesteDuSysteme l={l} /> : l.module ? <LeModule m={l.module} />
+                                  : l.geste.startsWith('service.lecture_seule') ? <LaLectureSeule avant={l.avant} apres={l.apres} />
+                                  : l.service ? <ChangeDuService geste={l.geste} s={l.service} /> : l.reglages ? <ChangeDesReglages geste={l.geste} r={l.reglages} />
                                   : famille === 'support' ? <LaDemande avant={l.avant} apres={l.apres} />
                                     : famille === 'groupes' ? <LeGroupe geste={l.geste} avant={l.avant} apres={l.apres} />
                                       : famille === 'paiements' ? <LeCout avant={l.avant} apres={l.apres} /> : <Changements avant={l.avant} apres={l.apres} empile />}</td>

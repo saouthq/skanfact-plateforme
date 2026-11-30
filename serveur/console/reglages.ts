@@ -7,6 +7,7 @@
 import { diviserArrondi, versTexte } from '../../moteur/argent.ts';
 import type { Offre, Periodicite } from '../abonnement/etat.ts';
 import type { Entreprise } from './decider.ts';
+import { REGLAGES_DISTANTS, type Unite } from '../reglages-distants.ts';
 
 export type PrixLu = { offre: Offre; periodicite: Periodicite; aPartirDu: string; montantHt: bigint };
 export type Relecture = { reluePar: string; avis: 'juste' | 'a_corriger'; dit: string | null; motif: string; par: string; le: string };
@@ -322,7 +323,16 @@ export type SujetDesReglages = {
   remise: { code: CodeRemise; aPartirDu: string | null; avant: { taux: number; mois: number | null } | null; apres: { taux: number; mois: number | null } | null } | null;
   // Une nouveauté allumée, éteinte, ouverte à tous ou refermée (0120) : son code ; le serveur y joint son nom.
   nouveaute: string | null;
+  // (1.390.100, revue du 30/11, NCONS-5) Un réglage à distance (0232) : sa clé, la valeur d'avant et la nouvelle (`null` :
+  // celle d'origine). Sans lui, le journal le disait « le message aux clients ».
+  distant: { cle: string; unite: Unite; defaut: number; avant: number | null; apres: number | null } | null;
 };
+function distantDuGeste(geste: string, avant: Record<string, unknown> | null, apres: Record<string, unknown> | null): SujetDesReglages['distant'] {
+  if (geste !== 'reglages.distant' && geste !== 'reglages.distant_origine') return null;
+  const r = REGLAGES_DISTANTS.find((x) => x.cle === (apres?.cle ?? avant?.cle));
+  return r ? { cle: r.cle, unite: r.unite, defaut: r.defaut, avant: nombreOuRien(avant?.valeur), apres: nombreOuRien(apres?.valeur) } : null;
+}
+const nombreOuRien = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const dinars = (x: unknown) => (typeof x === 'string' && /^\d+\.\d{3}$/.test(x) ? x : null);
 const jours = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : null);
 // Un contenu préparé : de ce que l'offre comprenait au nouveau, à sa date. Retiré : celui qui est retiré (à sa date), et
@@ -367,5 +377,6 @@ export function sujetDesReglages(geste: string, avant: Record<string, unknown> |
     contenu: contenuDuGeste(geste, avant, apres),
     remise: remiseDuGeste(geste, avant, apres),
     nouveaute: geste.startsWith('reglages.nouveaute_') ? texte(apres?.nouveaute) ?? texte(avant?.nouveaute) : null,
+    distant: distantDuGeste(geste, avant, apres),
   };
 }

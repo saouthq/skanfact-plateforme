@@ -9475,3 +9475,14 @@ Revue indépendante, NCONS-4.
 - **La carte du client** écrit une liste « la paie, la comptabilité complète et le stock », jamais « et … et ».
 - **La console** ne dit « sauf acheté seul » que d'un module qui s'achète seul (la paie, la comptabilité complète) ; pour
   le stock et la trésorerie, « il ne s'achète pas seul ».
+
+## 1.390.100 — Le journal de la console dit les gestes du pilotage (30/11/2026)
+
+Revue indépendante, NCONS-5.
+
+- **L'état d'un module** se lit par son nom, l'état d'avant barré et le nouveau, sa part et ses heures — à l'heure de
+  Tunis (`moduleDuGeste`) ; il écrivait « Période payée, au 2026-11-30T05:42:40+00:00 », sans dire le module. Un geste
+  pour tout le monde dit « tous les clients » dans « Sur quoi ».
+- **Un réglage à distance** se nomme (« lien « mot de passe oublié » »), avec sa valeur d'avant et la nouvelle, et « la
+  valeur d'origine » quand on y revient ; il retombait sur « le message aux clients ».
+- **Une lecture seule** posée, prévue, levée ou annulée dit ses heures.
