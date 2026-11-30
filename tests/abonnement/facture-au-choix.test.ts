@@ -329,6 +329,19 @@ describe('ce que le client fait lui-même', () => {
     expect([r.statut, String(r.corps.motif)]).toEqual([403, expect.stringMatching(/période suivante est déjà faite.*contact@skanfact\.tn/)]);
   });
 
+  it('une période payée d\'avance qui attend son jour : le module ne s\'ouvre pas dans l\'application non plus (CONS2-4, 0250)', async () => {
+    // La console le refusait depuis la 1.388.58 ; « Ouvrir la paie maintenant… » l'ouvrait, et l'année qui court n'était
+    // facturée nulle part.
+    const a = await abonnee('Droguerie Payée d\'Avance', 2);
+    await payee(a, plusJours(jour, -10), plusJours(jour, 60));
+    await admin.query("update plateforme.abonnement set a_venir_le = $2::date, a_venir_offre = 'essentiel', a_venir_periodicite = 'mensuel' where entreprise = $1", [a.id, plusJours(jour, 21)]);
+    for (const apercu of [true, false]) {
+      const r = await appeler('POST', `/entreprises/${a.id}/abonnement/module`, a.jeton, { module: 'paie', apercu });
+      expect([r.statut, String(r.corps.motif)]).toEqual([403, expect.stringMatching(/période payée d'avance commence le .* pourra s'ouvrir à partir de ce jour-là/)]);
+    }
+    expect((await admin.query("select count(*)::int n from plateforme.evenement_abonnement where entreprise = $1 and nature = 'module_ouvert'", [a.id])).rows[0].n).toBe(0);
+  });
+
   it('chaque offre dit son prix TTC, par le moteur de la facture (TVA et timbre de l\'entreprise SkanFact)', async () => {
     const h = await abonnee('Librairie TTC', 9);
     const prix = (await sonAbonnement(h)).prix as { offre: string; periodicite: string; montantHt: string; net: string | null }[];

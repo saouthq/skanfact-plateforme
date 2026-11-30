@@ -6629,6 +6629,9 @@
       const premiere = qs.find(q => !repondue(q));
       const attendu = id => (C.QUESTION_ATTENDUS.find(x => x.id === id) || {}).label || 'Une explication';
       const jour = ms => ms ? C.fmtDate(new Date(ms).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })) : '';
+      // (1.390.112, revue du 30/11, issue 26 N2) Le mandat arrêté, plus personne ne lit les réponses : les questions se
+      // relisent pour mémoire, sans « Répondre » ni « Corriger », et rien ne promet qu'un comptable les lit.
+      const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);
       return `<div class="panel" id="p-questions"><h2>Les questions de ton comptable ${info('cab.questions')}</h2>
         ${retard.size ? `<div class="warn-box grave mb">${h(pl(retard.size, 'question attend', 'questions attendent'))} ta réponse depuis la date
           que ton comptable avait demandée : il en a besoin pour finir ton mois.</div>` : ''}
@@ -6644,9 +6647,10 @@
                 <td>${repondue(q)
                   ? `<span class="badge b-paid">répondue</span><div class="small">${h(C.typoFr(q.reponse.texte || ''))}</div>`
                   : '<span class="badge b-due">sans réponse</span>'}</td>
-                <td class="actions r nw"><button class="btn btn-sm${q === premiere ? ' btn-primary' : ''}" data-rep="${h(q.id)}">${repondue(q) ? 'Corriger ma réponse' : 'Répondre'}</button></td></tr>`).join('')}
+                <td class="actions r nw">${arrete ? '' : `<button class="btn btn-sm${q === premiere ? ' btn-primary' : ''}" data-rep="${h(q.id)}">${repondue(q) ? 'Corriger ma réponse' : 'Répondre'}</button>`}</td></tr>`).join('')}
             </tbody></table></div>
-            <p class="small muted mt">Ton comptable lit tes réponses dès que tu les enregistres : il n'y a rien d'autre à envoyer.</p>`
+            <p class="small muted mt" id="q-qui-lit">${arrete ? 'Aucun cabinet ne suit plus ton dossier : ces questions restent ici pour mémoire, et une réponse ne serait lue par personne.'
+              : 'Ton comptable lit tes réponses dès que tu les enregistres : il n\'y a rien d\'autre à envoyer.'}</p>`
           : `<div class="empty mini">Aucune question reçue. Quand ton comptable a besoin d'une pièce ou d'une explication,
              sa question arrive ici d'elle-même, et en face de la pièce qu'elle vise.</div>`}
       </div>`;

@@ -1437,12 +1437,17 @@
         <tr><td><b>${c[0]}</b></td><td class="r"><b>${c[1]}</b></td></tr></tbody></table><span class="small">`;
     if (!paid && emp) {
       const y = Number((v.from || C.today()).slice(0, 4)), m = Number((v.from || C.today()).slice(5, 7)), cur = company().currency;
-      const brut = C.brutDuMois(emp, y, m) || Number(emp.grossSalary) || 0;
+      // (1.390.113, revue du 30/11, SOCIAL-6) Le brut du mois est celui de SON bulletin quand il existe (2 250 sur le
+      // bulletin, 1 850 sur la fiche) ; et un bulletin déjà payé ne change pas : le tableau ne dit plus « Son brut après ».
+      const bul = (data.payslips || []).find(p => p.employeeId === emp.id && Number(p.year) === y && Number(p.month) === m);
+      const tenu = bulletinTenuDe(emp.id, v.from);
+      const brut = (bul && bul.computed && Number(bul.computed.gross)) || C.brutDuMois(emp, y, m) || Number(emp.grossSalary) || 0;
       // (1.388.84, CE2-05) Le bulletin répartit une absence mois par mois (leaveDaysInMonth) : l'annonce aussi. Une absence à
       // cheval sur deux mois ne retire du brut du premier que SES jours, et dit que le reste ira sur le mois suivant.
       const ici = v.to ? C.leaveDaysInMonth({ from: v.from, to: v.to }, y, m, C.payrollSettings(data).offDays) : jours, reste = Math.max(0, jours - ici);
       const retenu = C.round3(brut / (Number(C.payrollSettings(data).workedDays) || 26) * ici);
       // Le reste se dit DANS la ligne : une phrase de plus sous le tableau pousserait « Poser l'absence » sous le curseur.
+      if (tenu) return t([`Son bulletin de ${MONTHS_LONG[m - 1]} ${y}`, tenu.paidDate ? 'déjà payé' : 'déjà arrêté'], [`${j(ici)} non payé${sPl(ici)}${reste ? ` · ${j(reste)} le mois suivant` : ''}`, `− ${C.money(retenu, cur)}`], ['À régulariser sur un prochain bulletin', `− ${C.money(retenu, cur)}`]);
       return t(['Son brut du mois', C.money(brut, cur)], [`${j(ici)} non payé${sPl(ici)}${reste ? ` · ${j(reste)} le mois suivant` : ''}`, `− ${C.money(retenu, cur)}`], ['Son brut après', C.money(C.round3(brut - retenu), cur)]);
     }
     if (bal) return t(['Son solde de congés', j(bal.remaining)], ['Cette absence', 'n\'y touche pas'], ['Son solde après', j(bal.remaining)]);
@@ -1457,6 +1462,32 @@
     const b = (data.payslips || []).find(p => p.employeeId === empId && Number(p.year) === y && Number(p.month) === m);
     return b && (b.paidDate || b.valideLe || C.isClosedDate(data, C.payslipDate(b))) ? b : null;
   }
+  // (1.390.113, revue du 30/11, SOCIAL-6) Une absence posée, changée ou retirée refait le bulletin ÉTABLI et encore ouvert
+  // de ses mois (pas payé, pas validé, pas clôturé) : octobre restait à 1 850 pendant que la liste disait « retirée du
+  // salaire ». Un bulletin payé ne bouge pas : sa fenêtre le dit (à régulariser).
+  function refaireBulletinsAbsence(empIds, plages) {
+    const mois = new Set();
+    plages.filter(p => p && p.from).forEach(p => {
+      let m = String(p.from).slice(0, 7);
+      const fin = String(p.to || p.from).slice(0, 7);
+      for (let k = 0; m <= fin && k < 24; k++) { mois.add(m); const [yy, mm] = m.split('-').map(Number); m = mm === 12 ? `${yy + 1}-01` : `${yy}-${String(mm + 1).padStart(2, '0')}`; }
+    });
+    const refaits = [];
+    [...new Set(empIds.filter(Boolean))].forEach(id => {
+      const emp = employeeById(id);
+      if (!emp) return;
+      (data.payslips || []).filter(p => p.employeeId === id && mois.has(`${p.year}-${String(p.month).padStart(2, '0')}`)
+        && !p.paidDate && !p.valideLe && !C.isClosedDate(data, C.payslipDate(p))).forEach(p => {
+        const f = C.payslipInputFor(data, emp, Number(p.year), Number(p.month));
+        if (Number(p.absentDays || 0) === Number(f.absentDays || 0)) return;
+        p.absentDays = f.absentDays;
+        recalculerBulletin(p, emp);
+        refaits.push(p);
+      });
+    });
+    return refaits;
+  }
+  const ditRefaits = r => (r.length ? ` Son bulletin de ${r.map(p => `${MONTHS_LONG[Number(p.month) - 1]} ${p.year}`).join(' et ')} est refait avec cette absence.` : '');
   const effetNonPayee = l => (bulletinTenuDe(l.employeeId, l.from) ? '<span class="warn-text" data-lv-regul>pas retenue : à régulariser</span>' : '<span class="warn-text">retirée du salaire</span>');
   const libellePoser = k => (k === 'conges' ? 'Poser le congé' : k === 'maladie' ? 'Poser l\'arrêt maladie' : 'Poser l\'absence');
 
@@ -1546,19 +1577,24 @@
           if (v.kind !== 'maladie') { delete v.certificatLe; delete v.cnssLe; delete l.certificatLe; delete l.cnssLe; }
           else { if (!v.certificatLe) { delete v.certificatLe; delete l.certificatLe; } if (!v.cnssLe) { delete v.cnssLe; delete l.cnssLe; } }
           if (v.kind === 'maladie' && pjL.length && !v.certificatLe) v.certificatLe = C.today();
+          const avantLv = leave ? { from: l.from, to: l.to, employeeId: l.employeeId } : null;
           Object.assign(l, v, { paid: v.paid === '' ? null : v.paid === '1' });
           if (v.kind === 'maladie' && pjL.length) l.attachments = pjL; else delete l.attachments;
           if (statut) l.statut = statut; else delete l.statut;
           if (statut === 'demande' && !l.demandeLe) l.demandeLe = C.today();
           if (!leave) data.leaves.push(l);
+          const refaitsLv = refaireBulletinsAbsence([l.employeeId, avantLv && avantLv.employeeId], [avantLv, l]);
           save(true); close(); if (done) done(l);
+          if (refaitsLv.length) toast(ditRefaits(refaitsLv).trim());
         };
         if ($('#del-lv', root)) $('#del-lv', root).onclick = async () => {
-          if (!await confirmDialog('Supprimer cette absence ? Les bulletins déjà établis ne changeront pas.')) return;
+          if (!await confirmDialog('Supprimer cette absence ? Un bulletin déjà payé ou validé ne changera pas ; un bulletin encore ouvert se refait.')) return;
           if (closedBlock([l.from, l.to], 'Cette absence')) return;
           forget('leaves', l.id, C.leaveKindLabel(l.kind));
           data.leaves = data.leaves.filter(x => x.id !== l.id);
+          const refaitsDel = refaireBulletinsAbsence([l.employeeId], [l]);
           save(true); close(); if (done) done();
+          if (refaitsDel.length) toast(ditRefaits(refaitsDel).replace('avec cette absence', 'sans cette absence').trim());
         };
       });
   }

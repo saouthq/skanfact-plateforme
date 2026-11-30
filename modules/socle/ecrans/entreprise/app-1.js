@@ -15815,7 +15815,8 @@
   // ce qu'elle vend : des marchandises (vu à la souris). Le mot du catalogue suit le métier — les métiers qui vendent des
   // produits disent « article », les autres gardent « prestation ». Une fonction, lue à chaque dessin : changer de métier
   // dans l'assistant change le mot.
-  const METIERS_ARTICLES = ['commerce', 'restauration', 'artisanat'];
+  // (1.390.113, revue du 30/11, MET1-10) L'épicier et le boulanger vendent des articles, comme le commerçant.
+  const METIERS_ARTICLES = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];
   function motsCatalogue() {
     return METIERS_ARTICLES.includes(company().activity)
       ? { un: 'article', des: 'Articles', nouveau: 'Nouvel article', le: 'l\'article', unNom: 'un article', suivi: 'suivi' }

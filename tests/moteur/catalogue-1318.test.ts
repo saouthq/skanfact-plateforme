@@ -110,6 +110,9 @@ describe('le compte de chaque vente (1.318.0)', () => {
       [{ activity: 'commerce' }, false, 'marchandises'],   // un commerce revend, même au catalogue
       [{ activity: 'restauration' }, true, 'produits'],    // ce qu'un restaurant vend, il le fabrique
       [{ activity: 'artisanat' }, false, 'produits'],
+      // (1.390.113, MET1-10) L'épicier revend, le boulanger fabrique : au catalogue comme au comptoir.
+      [{ activity: 'alimentation' }, false, 'marchandises'],
+      [{ activity: 'boulangerie' }, false, 'produits'],
       [{ activity: 'informatique' }, false, 'services'],   // un métier de service reste une prestation
       [{ activity: 'informatique' }, true, 'marchandises'],// sauf au comptoir, où l'on vend ce qu'on a sur l'étagère
     ];

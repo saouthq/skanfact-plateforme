@@ -9693,3 +9693,16 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **N1 (#26)** : « Corriger ma réponse » avec un fichier ou une pièce : le nouveau message dit « Réponse corrigée … elle
   remplace la précédente (« … ») et sa pièce jointe » (l'ancienne réponse reste lisible) ; l'ancien fichier sort des pièces à
   saisir du cabinet, classé « en double » de la nouvelle réponse (migration 0249), et le cabinet peut le remettre à classer.
+
+## 1.390.113 — L'absence qui refait le bulletin, l'épicier, le mandat arrêté, le module payé d'avance
+
+- **SOCIAL-6 (#20)** : poser, changer ou retirer une absence non payée refait le bulletin ÉTABLI et encore ouvert de ses
+  mois (ni payé, ni validé, ni clôturé) — octobre restait à 1 850 pendant que la liste disait « retirée du salaire » ; la
+  fenêtre d'une absence sur un mois déjà payé ne dit plus « Son brut après » (le bulletin ne change pas) mais « À
+  régulariser sur un prochain bulletin », et le brut du mois est celui de son bulletin.
+- **MET1-10 (#21)** : l'épicier (« Alimentation et épicerie ») et le boulanger lisent « Articles », « + Nouvel article » ;
+  l'article neuf de l'épicier est une marchandise (707), celui du boulanger un produit fabriqué (701).
+- **N2 (#26)** : le mandat arrêté, les questions du comptable se relisent pour mémoire, sans « Répondre » ni « Corriger »,
+  et la phrase ne promet plus qu'un comptable lit.
+- **CONS2-4 (#19)** : l'application du client refuse d'ouvrir un module pendant qu'une période payée d'avance attend son
+  premier jour, comme la console (migration 0250) : l'année de paie n'est plus perdue entre deux factures.

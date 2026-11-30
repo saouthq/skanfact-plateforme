@@ -1979,8 +1979,9 @@
   // une prestation, comme avant. Une nature choisie ne passe jamais par ici.
   function natureProposee(company, auComptoir) {
     const a = String((company && company.activity) || '').trim();
-    if (a === 'commerce') return 'marchandises';
-    if (a === 'artisanat' || a === 'restauration') return 'produits';
+    // (1.390.113, revue du 30/11, MET1-10) L'épicier revend (707) ; le boulanger fabrique (701).
+    if (a === 'commerce' || a === 'alimentation') return 'marchandises';
+    if (a === 'artisanat' || a === 'restauration' || a === 'boulangerie') return 'produits';
     return auComptoir ? 'marchandises' : 'services';
   }
   function natureDeLArticle(item) {

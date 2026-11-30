@@ -33999,6 +33999,32 @@ prouver 'v10 1.390.112 d : la réponse corrigée ne le dit pas' serveur/compta/q
   $'      const liaison = q.reponse_message && q.reponse\n' $'      const liaison = false && q.reponse_message && q.reponse\n' \
   "$V10AK4"
 
+# (1.390.113) L'absence qui refait le bulletin, l'épicier, le mandat arrêté, le module payé d'avance
+V10AL1=$'une absence refait le bulletin établi et encore ouvert'
+V10AL2=$'une absence refait le bulletin établi et encore ouvert'
+V10AL3=$'l\'épicier et le boulanger lisent « Articles »'
+V10AL4=$'la nature proposée à une fiche neuve'
+V10AL5=$'un mandat arrêté : les questions se relisent'
+V10AL6=$'une période payée d\'avance qui attend son jour'
+prouver 'v10 1.390.113 a : l absence ne refait pas le bulletin ouvert' modules/personnel/ecrans/entreprise/paie.js \
+  $'const refaitsLv = refaireBulletinsAbsence([l.employeeId, avantLv && avantLv.employeeId], [avantLv, l]);' $'const refaitsLv = [];' \
+  "$V10AL1"
+prouver 'v10 1.390.113 b : le mois payé dit encore son brut après' modules/personnel/ecrans/entreprise/paie.js \
+  $'      if (tenu) return t([' $'      if (false && tenu) return t([' \
+  "$V10AL2"
+prouver 'v10 1.390.113 c : l épicier lit encore Prestations' modules/socle/ecrans/entreprise/app-1.js \
+  $'const METIERS_ARTICLES = [\'commerce\', \'alimentation\', \'boulangerie\', \'restauration\', \'artisanat\'];' $'const METIERS_ARTICLES = [\'commerce\', \'restauration\', \'artisanat\'];' \
+  "$V10AL3"
+prouver 'v10 1.390.113 d : l article de l épicier naît prestation' modules/socle/moteur/core-1.js \
+  $'    if (a === \'commerce\' || a === \'alimentation\') return \'marchandises\';' $'    if (a === \'commerce\') return \'marchandises\';' \
+  "$V10AL4"
+prouver 'v10 1.390.113 e : le mandat arrêté garde Corriger ma réponse' modules/socle/ecrans/entreprise/app-2.js \
+  $'const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);' $'const arrete = false;' \
+  "$V10AL5"
+prouver 'v10 1.390.113 f : le module s ouvre pendant la période payée d avance' base/migrations/0250_module_periode_avance.sql \
+  $'  if v_a.a_venir_le is not null and v_a.a_venir_le > p_jour then' $'  if false then' \
+  "$V10AL6"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
