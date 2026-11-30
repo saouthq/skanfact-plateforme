@@ -2765,9 +2765,6 @@
 
     // Ce qui n'a pas d'objet en ligne, et que l'ouverture demande : sans réponse, sans erreur.
     updVersion: async () => ({ version: VERSION }),
-    takePending: async () => [],
-    backups: async () => ({ entries: [] }),
-    inbox: async () => ({ nouveaux: [] }),
     // Ce que le Cabinet envoie sans attendre de réponse (le signalement d'une erreur, « une saisie
     // est en cours ») : ils ne doivent jamais échouer, sinon l'échec se signale à son tour, sans fin.
     supportErreur: async () => undefined,

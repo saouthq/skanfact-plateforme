@@ -122,7 +122,15 @@ describe('la cohérence des écrans : une identité, les mêmes formes d\'une pa
       const vu: Vu = { familles: {}, horsCharte: {}, pages: 0 };
       rapport[cle] = vu;
       // Le thème sombre se pose sur le corps de la page ; un redessin peut le reprendre, on le repose avant chaque lecture.
-      const lire = async (): Promise<Releve> => { if (mode === 'sombre') await page.evaluate(() => { document.body.classList.add('dark'); }); return page.evaluate(releve); };
+      // (1.390.79) Sans transitions : une couleur lue juste après la bascule est une couleur À MI-CHEMIN entre le clair et
+      // le sombre (rouge sur la CI le 30/11/2026, « 22 couleurs pour 18 », quatre teintes de passage des bulles « i »).
+      const lire = async (): Promise<Releve> => {
+        if (mode === 'sombre') await page.evaluate(() => {
+          if (!document.getElementById('sans-transition')) document.head.insertAdjacentHTML('beforeend', '<style id="sans-transition">*,*::before,*::after{transition:none!important;animation:none!important}</style>');
+          document.body.classList.add('dark');
+        });
+        return page.evaluate(releve);
+      };
       for (const hash of tour.pages) {
         await page.evaluate((h) => { location.hash = h; }, hash);
         await page.waitForTimeout(250);

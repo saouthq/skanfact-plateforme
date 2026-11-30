@@ -61,23 +61,23 @@ vaut pour tout le dépôt.*
 - **L'encours autorisé** (brique 91, `docs/encours.md`) : `creditLimit` sur la fiche du client ;
   `encoursClient` (factures non réglées + bons livrés à facturer, en dinars) ; au-delà, la fenêtre d'émission
   le dit avant, avec les chiffres ; la personne décide.
-- **Le prix par quantité** (brique 92, `docs/prix-quantite.md`, `web/v10/prix-quantite.txt`) : `paliers`
+- **Le prix par quantité** (brique 92, `docs/prix-quantite.md`, ancienne fiche prix-quantite.txt) : `paliers`
   sur l'article ; la ligne suit le palier de sa quantité tant que son prix n'est pas tapé (`prixManuel`).
-- **Les listes de prix** (brique 93, `docs/listes-prix.md`, `web/v10/listes-prix.txt`) : `priceLists` (catégorie
+- **Les listes de prix** (brique 93, `docs/listes-prix.md`, ancienne fiche listes-prix.txt) : `priceLists` (catégorie
   `categorieTarif` du client ou clients choisis, dates d'effet) ; `prixArticlePour` : liste qui nomme le client,
   puis sa catégorie, puis palier, puis catalogue ; les lignes déjà faites gardent leur prix.
-- **Le stock par dépôt** (briques 94-95, `docs/depots.md`, `web/v10/depots.txt`) : le dépôt principal (`principal`)
+- **Le stock par dépôt** (briques 94-95, `docs/depots.md`, ancienne fiche depots.txt) : le dépôt principal (`principal`)
   plus `depots` ; chaque mouvement porte le `depotId` de sa pièce (réception, facture, BL, avoir, achat : le champ
   « Dépôt » n'apparaît qu'à partir de deux dépôts) ; `stockImpact` lit le dépôt de la pièce ; un transfert = deux ajustements sans coût (`transfertId`),
   supprimés ensemble. Une seule adaptation par texte : une adaptation ne s'ancre jamais au milieu du texte
   posé par une autre ; elle s'ancre avant son début (règle d'avant la 1.151.0).
-- **Les kits** (brique 96, `docs/kits.md`, `web/v10/kits.txt`) : un article non suivi qui porte `composants`
+- **Les kits** (brique 96, `docs/kits.md`, ancienne fiche kits.txt) : un article non suivi qui porte `composants`
   ([{ itemId, qty }], des articles suivis) ; `lignesDeStock` déplie la ligne d'un kit en ses composants (pour
   `stockImpact`), `stockMovements` sort chaque composant ; `kitsPossibles`, `coutDuKit`.
-- **Les lots** (brique 97, `docs/lots.md`, `web/v10/lots.txt`) : `parLot` sur l'article ; `lot`/`peremption` sur
+- **Les lots** (brique 97, `docs/lots.md`, ancienne fiche lots.txt) : `parLot` sur l'article ; `lot`/`peremption` sur
   les lignes d'entrée, `lot` sur les lignes de sortie ; `stockMovements` pose `lot`, `peremption` (celle de
   l'entrée) ; `stockParLot`, `lotConseille`, `lotsAPerimer`, `lotsDeLaPiece`.
-- **Les fiches reprises d'un autre logiciel** (1.51.0, `docs/reprise-fiches.md`, `web/v10/reprise-fiches.txt`) : la
+- **Les fiches reprises d'un autre logiciel** (1.51.0, `docs/reprise-fiches.md`, ancienne fiche reprise-fiches.txt) : la
   fenêtre d'import de la v10 reprend aussi les fournisseurs (`IMPORT_CHAMPS.fournisseurs` : banque, RIB ;
   `fournisseurVierge`), la référence d'un article (`code`, qui décide du même article quand les deux en ont une), et
   les titres d'Odoo et de Sage ; l'import se refuse avant pour qui lit seulement. Tests `tests/v10/reprise-fiches.test.ts`,
@@ -85,7 +85,7 @@ vaut pour tout le dépôt.*
 - **L'accord d'un responsable** (brique 98, `docs/accords.md`, `serveur/v10/accords.ts`, `0052`) : le serveur calcule
   le dépassement d'encours avec `core.js` (chargé par `codeDeLEcran`, comme `teif.js`) sur le dossier en base ;
   `ventes.accord` ; un déclencheur réserve `creditLimit` et `encoursAccord` aux responsables. Les écrans (brique 100,
-  `web/v10/accords.txt`) : réglage, « Demander l'accord » dans le refus, bandeau de la facture, accueil, `#/accords` ;
+  ancienne fiche accords.txt) : réglage, « Demander l'accord » dans le refus, bandeau de la facture, accueil, `#/accords` ;
   `droits.responsable` grise à l'écran ce que la base refuserait.
   La remise (brique 103, `0054`) : `remiseAccordAuDela` (%) sur la fiche ; geste `remise` (taux, seuil en centièmes de
   %) ; `controlerRemise` avant `controlerEncours` ; la pièce émise porte `accordRemise`.
@@ -95,11 +95,11 @@ vaut pour tout le dépôt.*
 - **Les droits dans le dossier** (brique 99, `docs/droits-dossier.md`, `serveur/v10/droits.ts`) : chaque partie du
   dossier a un geste pour la lire et un pour l'écrire ; le GET filtre et rend `droits` (`cachees`, `lectureSeule`,
   `ecrivables`, `tout`, `responsable`) ; `appliquer` refuse une partie interdite ; `pont.js` ne renvoie que la liste blanche (ni
-  modification ni suppression du reste) ; l'écran refuse avant le geste (`peutEcrireDossier`, `web/v10/droits.txt`).
+  modification ni suppression du reste) ; l'écran refuse avant le geste (`peutEcrireDossier`, ancienne fiche droits.txt).
   Une nouvelle partie du dossier (une nouvelle liste de la v10) **doit** recevoir sa règle, sinon seuls P et A la voient.
-  Le menu selon le rôle (brique 101, `web/v10/menu-role.txt`) : une page déclare ses parties (`PARTIES_DES_PAGES`) ;
+  Le menu selon le rôle (brique 101, ancienne fiche menu-role.txt) : une page déclare ses parties (`PARTIES_DES_PAGES`) ;
   cachée, elle quitte le menu et son adresse dit pourquoi. Une nouvelle page **doit** y déclarer les siennes.
-  Les pages en lecture seule (brique 102, `web/v10/lecture-seule.txt`) : bandeau, et un geste qui modifierait une
+  Les pages en lecture seule (brique 102, ancienne fiche lecture-seule.txt) : bandeau, et un geste qui modifierait une
   partie en lecture refuse avant (`enLecture`, `refusLecture`) : jamais un « Enregistré » que le serveur n'a pas reçu.
 - Les limites d'appels par clé (`serveur/limites.ts`, 28/09/2026) : 600 par minute, rafales de 60,
   un seau par clé dans la mémoire du programme (à partager le jour où il y aura plusieurs programmes).
@@ -120,10 +120,10 @@ vaut pour tout le dépôt.*
   (`ConfigurationFausse`, `console.*`) sont hors du catalogue.
 - **L'application web EST le code de la v10** (Skander, 28/09/2026 : « récupérer le même code et
   l'adapter », `VISION-ARCHITECTURE.md` § 4.8). Les fichiers de
-  `src/renderer` (branche `beta`, figés depuis le 13/10/2026 dans `web/v10/source`) ont été copiés dans
-  `web/public/v10`, avec les retouches de `web/v10/adaptations.mjs`. Depuis la 1.151.0 (26/10/2026), ce code
+  `src/renderer` (branche `beta`, figés depuis le 13/10/2026 dans l'ancien dossier web/v10/source) ont été copiés dans
+  `web/public/v10`, avec les retouches de l'ancien script adaptations.mjs. Depuis la 1.151.0 (26/10/2026), ce code
   est le nôtre et se modifie directement : la reprise et le test de provenance sont retirés
-  (`web/v10/LISEZMOI.md`) ; une correction urgente de la v10 en entretien se reporte à la main. Aucun lien vivant
+  (l'ancien LISEZMOI.md du dossier web/v10) ; une correction urgente de la v10 en entretien se reporte à la main. Aucun lien vivant
   avec le dépôt `skanfact`. **À la construction**, nos scripts et nos styles (`v10`, `plateforme`, `espace`) perdent leurs
   commentaires et rien d'autre, chaque ligne à sa place (`web/alleger.ts`, 05/10/2026, `docs/leger.md` L6 : la
   première ouverture dépassait son seuil) ; un test relit l'arbre de syntaxe de chaque écran construit contre le
@@ -214,7 +214,7 @@ vaut pour tout le dépôt.*
     (`sha256(précédente || sha256(ticket))`, la même formule dans `pont.js`), garde ses tickets chiffrés, les remet dans
     l'ordre avant le dossier ; le serveur compare et ne corrige jamais : `caisse.alerte` (numero, chaine, empreinte,
     apres_fermeture), vue du propriétaire ; 7 jours au plus sans le serveur. **La caisse tactile** (05/10/2026,
-    maquette validée par Skander ; `web/v10/caisse-tactile.txt`, `plateforme/caisse.css`, `plateforme/ecran-client.*`) :
+    maquette validée par Skander ; ancienne fiche caisse-tactile.txt, `plateforme/caisse.css`, `plateforme/ecran-client.*`) :
     tout l'écran (`body.mode-caisse`, posé par `render`) ; fermée, elle s'ouvre d'abord (`drawFermee`) ; vendre,
     encaisser, la monnaie et le comptage sont des écrans (`caisseState.ecran`), le panier et les ventes en attente
     vivent en mémoire ; le comptage part avec le total (`comptage` : [{valeur, nombre}], qui doit y tomber au millime,
@@ -261,33 +261,33 @@ vaut pour tout le dépôt.*
     la masse salariale, sans nom, par `paie.masse_salariale`. Dans un test, l'écran de la
     plateforme se charge par `ecranDeLaPlateforme` (tests/moteur/v10.ts).
     Le métier de la paie de 2026 (1.59.0, `docs/paie.md`) : les taux des documents réels (CNSS 9,68 % et
-    17,07 %, CSS 0,5 %), les primes de chaque mois sur la fiche, au jour (`web/v10/paie-2026.txt`) ; un vrai
+    17,07 %, CSS 0,5 %), les primes de chaque mois sur la fiche, au jour (ancienne fiche paie-2026.txt) ; un vrai
     journal de paie recalculé au millime, sans un nom (`tests/moteur/paie-journal-reel.test.ts`). Le pointage
-    (1.60.0) : une grille par mois, les heures supplémentaires, le bulletin qui le suit (`web/v10/paie-pointage.txt`,
+    (1.60.0) : une grille par mois, les heures supplémentaires, le bulletin qui le suit (ancienne fiche paie-pointage.txt,
     collection `timesheets` de la paie ; `tests/moteur/paie-pointage.test.ts`). Le journal de paie et les états
     (1.61.0) : le journal du mois, l'état récapitulatif CNSS du trimestre, ce que la paie ajoute à la déclaration
-    mensuelle (`web/v10/paie-etats.txt` ; `tests/moteur/paie-etats.test.ts`, les montants réels dans
+    mensuelle (ancienne fiche paie-etats.txt ; `tests/moteur/paie-etats.test.ts`, les montants réels dans
     `tests/moteur/paie-reel.ts`). L'absence du mois d'une entrée (1.62.0) : au taux du salaire du contrat, à l'écran
-    (`web/v10/paie-absence.txt`) et au serveur (`brutDuMois`, `paie.bulletin.brut_du_mois`, 0147). Le bulletin imprimé
-    tient sur une page (1.62.0 ; `web/v10/paie-impression.txt`, ses pages comptées dans un navigateur :
+    (ancienne fiche paie-absence.txt) et au serveur (`brutDuMois`, `paie.bulletin.brut_du_mois`, 0147). Le bulletin imprimé
+    tient sur une page (1.62.0 ; ancienne fiche paie-impression.txt, ses pages comptées dans un navigateur :
     `tests/v10/bulletin-imprime.test.ts`). Le Cabinet ne perd rien d'un bulletin (1.63.0) : la paie lue à l'ouverture du
-    livre (`pont-cabinet.js`, `poserLaPaie`), toutes les lignes et leurs marques (`web/v10/paie-cabinet.txt` ;
+    livre (`pont-cabinet.js`, `poserLaPaie`), toutes les lignes et leurs marques (ancienne fiche paie-cabinet.txt ;
     `tests/moteur/paie-cabinet.test.ts`, `tests/web/cabinet-paie.test.ts`). Un bulletin modifié au Cabinet garde son
-    barème (1.64.0 ; `web/v10/paie-cabinet-bareme.txt`, `baremesDuBulletin`). Les documents de la paie au Cabinet
-    (1.65.0 ; `web/v10/paie-cabinet-documents.txt`, `paieDuDossierV10`) : le bulletin, le journal, l'état CNSS. Les
-    taux propres d'un dossier au Cabinet (1.66.0 ; `web/v10/paie-cabinet-taux.txt`, `FICHE.paie`) : accident du
+    barème (1.64.0 ; ancienne fiche paie-cabinet-bareme.txt, `baremesDuBulletin`). Les documents de la paie au Cabinet
+    (1.65.0 ; ancienne fiche paie-cabinet-documents.txt, `paieDuDossierV10`) : le bulletin, le journal, l'état CNSS. Les
+    taux propres d'un dossier au Cabinet (1.66.0 ; ancienne fiche paie-cabinet-taux.txt, `FICHE.paie`) : accident du
     travail, TFP, FOPROLOS. Le Cabinet lit les réglages de paie du client (1.67.0 ; migration 0148, `GET …/paie/dossier`,
-    `reglagesDuClient` et `L.reglagesPaie`, `web/v10/paie-cabinet-reglages.txt`). Les primes de chaque mois au Cabinet
-    (1.68.0 ; `web/v10/paie-cabinet-primes.txt`, `primesDuMois` dans `compta.js`, `salarieDe`/`employeDe`). Le pointage
-    au Cabinet (1.69.0 ; migration 0149, `web/v10/paie-cabinet-pointage.txt`, le moteur du pointage et `saisieDuMois` dans
+    `reglagesDuClient` et `L.reglagesPaie`, ancienne fiche paie-cabinet-reglages.txt). Les primes de chaque mois au Cabinet
+    (1.68.0 ; ancienne fiche paie-cabinet-primes.txt, `primesDuMois` dans `compta.js`, `salarieDe`/`employeDe`). Le pointage
+    au Cabinet (1.69.0 ; migration 0149, ancienne fiche paie-cabinet-pointage.txt, le moteur du pointage et `saisieDuMois` dans
     `compta.js`, `savePointage`, `L.pointages` et `L.conges`). Les congés au Cabinet (1.70.0 ; migration 0150,
-    `web/v10/paie-cabinet-conges.txt`, le moteur des congés dans `compta.js`, `saveConge`/`supprimerConge`, `FICHE.paie.leaveDaysPerYear`).
-    Les avances au Cabinet (1.71.0 ; migration 0151, `web/v10/paie-cabinet-avances.txt`, le moteur des avances dans
+    ancienne fiche paie-cabinet-conges.txt, le moteur des congés dans `compta.js`, `saveConge`/`supprimerConge`, `FICHE.paie.leaveDaysPerYear`).
+    Les avances au Cabinet (1.71.0 ; migration 0151, ancienne fiche paie-cabinet-avances.txt, le moteur des avances dans
     `compta.js`, `saveAvance`/`supprimerAvance`, `L.avances` et `L.remboursements`). Les documents du personnel au Cabinet
-    (1.72.0 ; `web/v10/paie-cabinet-documents-personnel.txt`, `HR_DOCS`/`indemniteConges`/`lignesDuSolde`/`CIVILITES` dans
+    (1.72.0 ; ancienne fiche paie-cabinet-documents-personnel.txt, `HR_DOCS`/`indemniteConges`/`lignesDuSolde`/`CIVILITES` dans
     `compta.js`, `FICHE.adresse`/`FICHE.gerant`, `paieDuDossierV10`). La déclaration annuelle d'employeur au Cabinet
-    (1.73.0 ; `web/v10/paie-cabinet-declaration-employeur.txt`, `salairesDeLAnnee`/`COLONNES_SALAIRES_ANNEE`/`ecartsEmployeur`
-    dans `compta.js`, la Liasse). Payer les salaires du mois, dans l'entreprise (1.74.0 ; `web/v10/paie-virement-salaires.txt`,
+    (1.73.0 ; ancienne fiche paie-cabinet-declaration-employeur.txt, `salairesDeLAnnee`/`COLONNES_SALAIRES_ANNEE`/`ecartsEmployeur`
+    dans `compta.js`, la Liasse). Payer les salaires du mois, dans l'entreprise (1.74.0 ; ancienne fiche paie-virement-salaires.txt,
     `salairesAPayer`/`ordreDeVirementHtml` dans `core.js`, la fenêtre « Payer les salaires… »). La paie appliquée, lot 1 :
     « Le mois » tel que la maquette (1.222.0 ; `docs/maquettes/paie.html`, `docs/paie.md` « La paie appliquée » ;
     `paieDuMois`/`paieATraiter` dans `core.js`, `pHead`/`drawSlips`/`remettreBulletins`/`drawAnnee` dans `app.js`,
@@ -350,7 +350,7 @@ vaut pour tout le dépôt.*
     tableau du portefeuille lit `GET /cabinets/:c/mois` (les mois des livres, en « paquets »).
   - **Le Cabinet sans paquets, dans les mots** (brique 38 bis, C14, C15) : un mois écrit, validé, à
     valider (le travail du cabinet, jamais une relance), manquant (le seul qu'on relance). Les
-    adaptations de texte s'écrivent telles quelles dans `web/v10/sans-paquets.txt`. Un parcours lit
+    adaptations de texte s'écrivent telles quelles dans ancienne fiche sans-paquets.txt. Un parcours lit
     chaque écran, un test lit chaque bulle, article et visite : aucun mot de paquet, sauf ce que la
     version en ligne ne montre jamais, nommé avec sa raison. La relance se note dans la fiche.
   - **La reprise d'un client** (brique 39, 0022, C16, C17) : l'exercice s'ouvre sur le serveur, une
@@ -360,14 +360,14 @@ vaut pour tout le dépôt.*
     mois (`mois_du_portefeuille` redéfinie en 0022 ; l'alerte du livre de même) ; un brouillard écrit
     son mois. La balance se lit dans un CSV ou un classeur Excel, dans le navigateur (le ZIP s'ouvre
     par `DecompressionStream`) ; seules ses lignes partent au serveur. Adaptations :
-    `web/v10/reprise.txt`.
+    ancienne fiche reprise.txt.
   - **La balance d'ouverture lue dans un FEC** (1.50.0, C61 ; l'étude `docs/etudes/FORMATS-REPRISE.md`) : le
     lecteur `web/public/plateforme/fec.js` (`SkanFec` : lire, les soldes au premier jour par `anouveauxDe`
     recomptés en millimes, le rapport) ; `importerBalance` et `reprendre` dans `pont-cabinet.js` ; adaptations
-    `web/v10/reprise-fec.txt` ; tests `tests/v10/fec.test.ts`, `tests/web/cabinet-reprise-fec.test.ts`.
+    ancienne fiche reprise-fec.txt ; tests `tests/v10/fec.test.ts`, `tests/web/cabinet-reprise-fec.test.ts`.
   - **Les écritures d'un FEC dans le livre** (1.52.0, C62) : `SkanFec.versLeLivre` (les lignes de l'exercice, les
     journaux traduits, au format du tableur du livre) et `rapportLivre` ; `lireEcrituresTableur` dans `pont-cabinet.js` ;
-    adaptations `web/v10/reprise-fec-livre.txt` ; test `tests/web/cabinet-fec-livre.test.ts`.
+    adaptations ancienne fiche reprise-fec-livre.txt ; test `tests/web/cabinet-fec-livre.test.ts`.
   - **Les écritures par tableur** (brique 39 bis, C18) : les CSV du livre et le FEC se téléchargent
     (rien ne part au serveur) ; le réimport lit le fichier dans le navigateur, l'analyse de la v10 le
     compare au livre du serveur et la fenêtre dit tout avant le clic ; une pièce qui ne tombe pas juste
@@ -390,7 +390,7 @@ vaut pour tout le dépôt.*
     ici « les déclarations »). Le serveur ne recalcule pas la déclaration : l'écart avant un dépôt se
     juge dans le point de contact.
   - **La page Écritures** (brique 41 bis, C25) : les mois où les clients ont des écritures (plus de
-    fichier reçu : `web/v10/ecritures.txt`) ; l'export lit les livres au serveur, colonnes du
+    fichier reçu : ancienne fiche ecritures.txt) ; l'export lit les livres au serveur, colonnes du
     livre-journal + état, regroupées par `mergeEcritures` de la v10, téléchargées.
   - **La liasse et l'annuel** (brique 41 ter, 0025, C26, C27) : calculés par la v10 sur le livre du
     serveur ; `compta.annuel` garde par année les retraitements (millimes) et le taux d'impôt (entier
@@ -471,7 +471,7 @@ vaut pour tout le dépôt.*
     Skander ; migration 0152). Son histoire reste dans `docs/cabinet.md` ; la reprise d'un FEC (C61) reste.
   - **Le téléphone** : la même page, une mise en page de plus (`web/public/plateforme/telephone.css`
     et `telephone.js`, sous 760 points) ; sur un ordinateur, c'est la v10 au pixel près. Depuis la brique 105
-    les deux pages de la v10 disent leur largeur (`<meta name="viewport">`, `web/v10/telephone.txt`) : sans elle,
+    les deux pages de la v10 disent leur largeur (`<meta name="viewport">`, ancienne fiche telephone.txt) : sans elle,
     un vrai téléphone les affichait comme un ordinateur réduit, et l'instrument de rendu (qui ne simulait
     qu'une fenêtre étroite) ne le voyait pas. Il simule maintenant un vrai téléphone (`isMobile`), et repère
     un texte écrasé (plus de 60 lettres dans moins de 140 points). Depuis la brique 106 il passe 16 pages du
@@ -483,8 +483,8 @@ vaut pour tout le dépôt.*
     tablette (820 points, au doigt) : la taille du doigt suit l'écran tactile (`pointer: coarse`), pas la largeur
     (`telephone.css` a deux blocs : la mise en page sous 760 points, la taille du doigt au téléphone ET sur tout
     écran tactile). Les pages pensées pour un ordinateur (comptabilité, paie, salarié, immobilisations,
-    statistiques, marges : 14 § 2.6) le disent sous leur titre au téléphone (`web/v10/petit-ecran.txt`). Le
-    Cabinet aussi, depuis la brique 110 (`web/v10/cabinet-telephone.txt`) : sa page ne chargeait pas la mise en
+    statistiques, marges : 14 § 2.6) le disent sous leur titre au téléphone (ancienne fiche petit-ecran.txt). Le
+    Cabinet aussi, depuis la brique 110 (ancienne fiche cabinet-telephone.txt) : sa page ne chargeait pas la mise en
     page du téléphone ; elle la charge, et `tests/web/cabinet-telephone.test.ts` le passe au même instrument
     (`tests/instrument-rendu.ts`, partagé). Un lien DANS une phrase est exempté de la taille du doigt (WCAG 2.5.8).
   - **Le parcours du jalon J2** (brique 107, `tests/web/jalon-j2.test.ts`) : une entreprise, d'un bout à l'autre, à la
@@ -494,7 +494,7 @@ vaut pour tout le dépôt.*
     générale : le jalon lui-même attend les accès de test réels (El Fatoora, DigiGo). Il exige « Un changement
     attend le réseau » pour un seul client noté hors ligne (brique 108) : un objet que le chargement de la v10
     retouche (`migrateData`) partait du poste suivant compté comme un geste de la personne ; un tel objet naît
-    maintenant complet (l'achat et sa devise : `web/v10/compte-hors-ligne.txt`).
+    maintenant complet (l'achat et sa devise : ancienne fiche compte-hors-ligne.txt).
   - **L'entrée** (se connecter, créer son compte, le code du téléphone, la porte de la première
     fois ; `docs/entree.md`) : les seuls écrans écrits pour la plateforme, en React (`web/src`), à l'habillage de la
     v10 ; leurs phrases viennent du catalogue. Le jeton de session vit dans l'onglet
@@ -506,10 +506,10 @@ vaut pour tout le dépôt.*
     **Ton compte**, premier onglet des Paramètres et des Réglages du Cabinet (`plateforme/compte.js`, partagé), qui porte
     aussi l'adresse, le mot de passe et « Tes appareils ». Un serveur qui sait envoyer des e-mails vérifie l'adresse à
     l'inscription et un appareil inconnu par un code à six chiffres (« Vérifie ton e-mail », « C'est bien toi ? »).
-    **L'assistant de démarrage** (lot onboarding, 09/10/2026 ; `plateforme/assistant.js`, `web/v10/assistant.txt`) :
+    **L'assistant de démarrage** (lot onboarding, 09/10/2026 ; `plateforme/assistant.js`, ancienne fiche assistant.txt) :
     l'entreprise créée par la porte s'ouvre sur « Où te joindre ? », puis le métier, la TVA et le menu, au dessin de
     l'entrée ; il écrit par `OB.applySetup` de la v10 et montre la vraie facture et le vrai menu, jamais recomposés.
-    **Les premiers pas** (même lot ; `plateforme/premiers-pas.js`, `web/v10/premiers-pas.txt`) remplacent
+    **Les premiers pas** (même lot ; `plateforme/premiers-pas.js`, ancienne fiche premiers-pas.txt) remplacent
     `C.firstSteps` sur la plateforme, sous sa forme (l'accueil, la jauge des visites et « Me guider » les lisent) : le
     compte (l'adresse à vérifier en tête quand le serveur sait envoyer le code ; « Vérifier mon adresse » dans Ton compte,
     `0077`), l'entreprise, l'activité, le RIB si l'on attend un virement, le code de connexion (recommandé : il ne
@@ -536,20 +536,20 @@ vaut pour tout le dépôt.*
     `0168`) La pièce demandée a une date « pour le » et se relance par e-mail, sans rien de la demande (le jour venu,
     puis chaque semaine, trois au plus : `messagerie.relances_dues`, `relancerLesDemandes` dans `postier.ts`) ;
     plusieurs pièces en une demande, la même à plusieurs clients ; « Ouvrir » et « Saisir cette pièce » chez le cabinet
-    (adaptation de `web/v10/messagerie.txt`). (1.117.0, `0169`) Les modèles du cabinet (`messagerie.modele`, hors de
+    (adaptation de ancienne fiche messagerie.txt). (1.117.0, `0169`) Les modèles du cabinet (`messagerie.modele`, hors de
     l'export), chercher dans un fil (`/messages/recherche`, `messagerie.plier`) et un client dans la boîte, la pastille
     des messages sur la liste des dossiers du Cabinet. (1.123.0 à 1.135.0 ; `docs/revue-mois-client.md`,
-    `web/v10/mois-client.txt`, `web/v10/achats-confies.txt`, `web/v10/ce-mois-cabinet.txt`, `web/v10/invitation-d-abord.txt`, `web/v10/visites-une-fois.txt`, `web/v10/envoyer-par-email.txt`, `web/v10/valider-sans-fenetre.txt`, `web/v10/fiche-courte.txt`, `web/v10/lecture-piece.txt`) La photo jointe à l'achat que la demande cite ; la date de la pièce dans l'« À faire »
+    ancienne fiche mois-client.txt, ancienne fiche achats-confies.txt, ancienne fiche ce-mois-cabinet.txt, ancienne fiche invitation-d-abord.txt, ancienne fiche visites-une-fois.txt, ancienne fiche envoyer-par-email.txt, ancienne fiche valider-sans-fenetre.txt, ancienne fiche fiche-courte.txt, ancienne fiche lecture-piece.txt) La photo jointe à l'achat que la demande cite ; la date de la pièce dans l'« À faire »
     (`pourLe`) ; « Ce mois-ci » dans « Mon comptable » (`GET /compta/resume`) ; au Cabinet, le oui ou non du
     justificatif d'un achat (`compta.achats_justifies`, `0173`), « Demander le justificatif » depuis la ligne, la
-    validation qui le dit ; la page Achats qui, les achats confiés au cabinet (`achatsConfies`), envoie d'abord la photo ; « Ce mois-ci » dans le Suivi d'un dossier au Cabinet, avec son geste ; l'invitation du comptable d'abord, son vert là où est le curseur ; une proposition de visite par ouverture, et « Ne plus me proposer de visites » ; « Envoyer par e-mail… » quand un cabinet lit déjà tout ; la validation d'un lot qui finit sur l'étape suivante ; une fiche neuve en quatre cases ; une facture émise qui se lit (son résumé, et son écriture au journal des ventes : `GET /compta/ecritures?piece=`) ; (1.135.0, `0174`, `web/v10/justificatif-cabinet.txt`, `web/v10/declaration-mois-avant.txt`) au Cabinet, le justificatif d'une écriture qui s'ouvre (`GET /compta/ecritures/:e/justificatifs`), et le mois d'avant le livre qui se déclare à sa date. (1.136.0 à 1.139.0) L'ouverture qui tarde ou que le serveur refuse le dit (`poste.js`) ; au Cabinet, les lectures refusées disent « Réessayer » (`web/v10/etats-cabinet.txt`) ; l'Accueil d'une entreprise qui facture déjà, dans l'ordre du travail (`web/v10/accueil-au-travail.txt`).
+    validation qui le dit ; la page Achats qui, les achats confiés au cabinet (`achatsConfies`), envoie d'abord la photo ; « Ce mois-ci » dans le Suivi d'un dossier au Cabinet, avec son geste ; l'invitation du comptable d'abord, son vert là où est le curseur ; une proposition de visite par ouverture, et « Ne plus me proposer de visites » ; « Envoyer par e-mail… » quand un cabinet lit déjà tout ; la validation d'un lot qui finit sur l'étape suivante ; une fiche neuve en quatre cases ; une facture émise qui se lit (son résumé, et son écriture au journal des ventes : `GET /compta/ecritures?piece=`) ; (1.135.0, `0174`, ancienne fiche justificatif-cabinet.txt, ancienne fiche declaration-mois-avant.txt) au Cabinet, le justificatif d'une écriture qui s'ouvre (`GET /compta/ecritures/:e/justificatifs`), et le mois d'avant le livre qui se déclare à sa date. (1.136.0 à 1.139.0) L'ouverture qui tarde ou que le serveur refuse le dit (`poste.js`) ; au Cabinet, les lectures refusées disent « Réessayer » (ancienne fiche etats-cabinet.txt) ; l'Accueil d'une entreprise qui facture déjà, dans l'ordre du travail (ancienne fiche accueil-au-travail.txt).
   - **Les e-mails du serveur sont habillés** (12/10/2026, maquette validée par Skander ; `serveur/courriel.ts`,
     `serveur/courriel.html`) : la version HTML dit EXACTEMENT le texte (qui part aussi), le code en grand, le lien en
     bouton qui nomme son geste (`…_bouton` au catalogue : un e-mail neuf qui porte un lien en déclare un, un test le
     lit), la marque et un pied fixes, l'expéditeur « SkanFact ». Jamais une image ni rien de chargé à distance (une
     image distante dirait qui a ouvert, et d'où), jamais une phrase dans `courriel.html` : elles vont au catalogue.
   - **L'équipe de l'entreprise** (lot équipe, 12/10/2026 ; `docs/equipe.md`, `0079`, `web/public/plateforme/equipe.js`,
-    `web/v10/equipe-entreprise.txt`) : l'onglet « L'équipe » des Paramètres, pour le propriétaire et un administrateur
+    ancienne fiche equipe-entreprise.txt) : l'onglet « L'équipe » des Paramètres, pour le propriétaire et un administrateur
     seuls (03 D3). Inviter coche des rôles, aucun d'avance (D5) ; une invitation par adresse (la nouvelle remplace
     l'ancienne : « Donner un nouveau lien ») ; ni sa propre ligne ni celle du propriétaire n'ont de menu (D6, D4). Le
     lien se montre une fois et part par les moyens de qui invite (copier, WhatsApp, sa messagerie) : le serveur
@@ -566,13 +566,13 @@ vaut pour tout le dépôt.*
     demandés et parmi ceux qui touchent l'entreprise : **une table de référence nouvelle a sa fonction**
     (`REFERENCES_PAR_FONCTION`), sinon l'export de l'entreprise refuse. Deux brouillons du cabinet ne partent plus (une
     question non envoyée, un fichier non joint).
-  - **La recette d'une entreprise neuve** (1.75.0, 20/10/2026 ; `docs/recette.md`, `web/v10/recette-entreprise.txt`) : la
+  - **La recette d'une entreprise neuve** (1.75.0, 20/10/2026 ; `docs/recette.md`, ancienne fiche recette-entreprise.txt) : la
     touche Tab sans les « i » d'aide (`Info.tsx`, `info()` de l'application et du Cabinet), le message de l'entrée en haut
     (`entree.css`), la ville de la porte dans l'adresse (`serveur/v10/dossier.ts`), la pièce neuve qui prend le seul
     client, le refus d'un montant qui dit ce qui est attendu, le signe moins et les propositions du navigateur hors des
     champs de nombre (`virgule.js`), ce qui reste des premiers pas (`restesDesPremiersPas`), l'adresse du comptable
     renommée, deux prix voisins écrits pareil (`abonnement.js`).
-  - **La recette du Cabinet et de la console** (1.76.0, 20/10/2026 ; `docs/recette.md`, `web/v10/recette-cabinet.txt`) :
+  - **La recette du Cabinet et de la console** (1.76.0, 20/10/2026 ; `docs/recette.md`, ancienne fiche recette-cabinet.txt) :
     Dossiers relu au retour (`relirePortefeuille`), les phrases du mois en cours et du brouillard, « Écritures qui
     reviennent », « Adresse du client », la version du serveur au pied (`pont-cabinet.js`) ; l'e-mail et le téléphone
     de la fiche d'un client sous mandat actif (`socle.coordonnees_de_mes_clients`, 0153 ; `coordonnees` du
@@ -582,27 +582,27 @@ vaut pour tout le dépôt.*
     `/cabinets/:c/invitations-comptable/rejoindre` (`serveur/cabinet/routes.ts`) ; l'e-mail `invitation.comptable`
     (`invitation-courriel.ts`, `lienComptable`) ; l'entrée (`App.tsx`, `?comptable=`, `VitrineComptable`, la porte
     `pourUnClient`) ; le panneau (`pont.js`, `dessinerInvitationComptable`, `.mandat-chemins`) ; la proposition en tête
-    de Dossiers (`web/v10/inviter-comptable.txt`).
+    de Dossiers (ancienne fiche inviter-comptable.txt).
   - **Le client tenu rejoint son dossier** (1.78.0 ; 0155 ; `docs/recette.md`) : `socle.invitation_client_tenu` et ses
     quatre fonctions ; les routes `/cabinets/:c/dossiers/:dossier/invitation`, `/invitations-dossier/apercu` et
     `/rejoindre` ; l'e-mail `invitation.dossier` (`lienDossier`) ; l'entrée (`App.tsx`, `?dossier=`, `VitrineDossier`) ;
-    le panneau du dossier tenu (`pont-cabinet.js`, `dessinerRejoindre` ; `web/v10/rejoindre-dossier.txt`).
+    le panneau du dossier tenu (`pont-cabinet.js`, `dessinerRejoindre` ; ancienne fiche rejoindre-dossier.txt).
   - **La recette alpha** (1.79.0 ; 0156 ; `docs/recette.md`) : les mouvements de trésorerie (`serveur/compta/mouvements.ts`,
     branché dans `serveur/v10/dossier.ts`) ; l'écart du Z (`noterEcartDuZ`, `serveur/caisse/routes.ts`) ; l'invitation
     des visites, le pied des fenêtres, l'achat réglé, la rangée de la caisse, la case de date qui se sélectionne
-    (`web/v10/visite-proposee.txt`) ; le livre du Cabinet relu quand il a bougé (`relireLeLivreSiChange`,
-    `web/v10/livre-a-jour.txt`).
+    (ancienne fiche visite-proposee.txt) ; le livre du Cabinet relu quand il a bougé (`relireLeLivreSiChange`,
+    ancienne fiche livre-a-jour.txt).
   - **La recette alpha, suite** (1.80.0 ; `docs/recette.md`) : le choix du Stock (`choisirArticleAStocker`) et « Relancer »
-    sur la ligne (`web/v10/stock-choisir.txt`) ; l'échéance pas prête et le calendrier vide du Cabinet
-    (`web/v10/echeance-avant.txt`).
+    sur la ligne (ancienne fiche stock-choisir.txt) ; l'échéance pas prête et le calendrier vide du Cabinet
+    (ancienne fiche echeance-avant.txt).
   - **La recette alpha, suite** (1.81.0 ; `docs/recette.md`) : pas de pièce négative, à l'écran (`montantNonEmettable`,
-    `web/v10/montant-negatif.txt`) et au serveur (`emettre`, `serveur/ventes/pieces.ts`) ; le client « à valider » d'une
-    échéance du Cabinet et sa saisie (`web/v10/echeance-valider.txt`).
+    ancienne fiche montant-negatif.txt) et au serveur (`emettre`, `serveur/ventes/pieces.ts`) ; le client « à valider » d'une
+    échéance du Cabinet et sa saisie (ancienne fiche echeance-valider.txt).
   - **L'offre choisie dans l'application** (1.84.0 ; `docs/abonnement.md` C19) : `plateforme.offre_choisie`
     (`base/migrations/0158_offre_choisie.sql`), `POST /entreprises/:e/abonnement/choisir` (`serveur/abonnement/routes.ts`),
     les choix de « Ton abonnement » (`brancherChoix`, `web/public/plateforme/abonnement.js`), la ligne `offre_choisie`
     d'« À décider » (`serveur/console/decider.ts`). (1.118.0, après la revue du 22/10/2026, `docs/revue-abonnement.md`,
-    `docs/abonnement.md` C20 ; `0170`) Le bandeau de l'accueil (`bandeau`, `web/v10/abonnement-revue.txt`, `aFaire` de
+    `docs/abonnement.md` C20 ; `0170`) Le bandeau de l'accueil (`bandeau`, ancienne fiche abonnement-revue.txt, `aFaire` de
     `/abonnement/etat`), un bouton par offre confirmé sous lui, la prochaine facture (`plateforme.ma_prochaine_facture`,
     `aRenouveler`), les rappels déjà partis (`plateforme.mes_rappels`), les e-mails « facture prête » et « paiement reçu »
     (`serveur/abonnement/courriels.ts`, `plateforme.factures_a_annoncer`, avec le postier). (1.119.0, `docs/abonnement.md`
@@ -615,7 +615,7 @@ vaut pour tout le dépôt.*
     les règles datées (`plateforme.regle_cabinet`), les dossiers comptés (`plateforme.dossiers_du_cabinet`), l'état
     (`plateforme.etat_cabinet`), le calcul de la facture (`plateforme.calcul_facture_cabinet`), la facture émise seule
     (`serveur/abonnement/cabinet.ts`), la lecture seule des payants (`serveur/abonnement/condition.ts`), « Ton
-    abonnement » du Cabinet (`web/public/plateforme/abonnement-cabinet.js`, `web/v10/abonnement-cabinet.txt`, le pont
+    abonnement » du Cabinet (`web/public/plateforme/abonnement-cabinet.js`, ancienne fiche abonnement-cabinet.txt, le pont
     `licenceStatus`, `dessinerAbonnementCabinet`, `creationDossier`), et la console (`Reglages.tsx`, « L'abonnement des
     cabinets » ; `Cabinet.tsx`, « Son abonnement » ; la ligne `facture_cabinet` d'« À décider »).
   - **L'abonnement de bout en bout** (1.83.0 ; `docs/recette.md`) : la première abonnée d'un groupe est celle qui a payé
@@ -624,10 +624,10 @@ vaut pour tout le dépôt.*
     `serveur/console/paiements.ts`) ; les personnes d'un groupe comptées une fois (`plateforme.console_personnes`).
   - **La recette alpha, suite** (1.82.0 ; `docs/recette.md`) : le nom du tiers de chaque écriture (`tiersNom`,
     `serveur/compta/routes.ts`, porté sur les lignes par `web/public/plateforme/pont-cabinet.js`) ; l'en-tête du dossier
-    qui suit ses validations (`majAValider`, `web/v10/entete-a-valider.txt`) ; « Ce qui reste dû » sans les soldés
-    (`web/v10/agee-sans-zero.txt`) ; la TFP d'un mois sans paie (`web/v10/declaration-paie-a-venir.txt`) ; l'écart du Z
+    qui suit ses validations (`majAValider`, ancienne fiche entete-a-valider.txt) ; « Ce qui reste dû » sans les soldés
+    (ancienne fiche agee-sans-zero.txt) ; la TFP d'un mois sans paie (ancienne fiche declaration-paie-a-venir.txt) ; l'écart du Z
     rendu avec le Z (`noterEcartDuZ`, `serveur/caisse/routes.ts`) et ajouté à l'écran (`fermerCaisse`, `pont.js`).
-  - **Le lot débutant (2)** (12/10/2026 ; `docs/debutant.md`, `web/v10/debutant-2.txt`) : les gênants d'un commerçant
+  - **Le lot débutant (2)** (12/10/2026 ; `docs/debutant.md`, ancienne fiche debutant-2.txt) : les gênants d'un commerçant
     qui débute, refaits à la souris sur une quincaillerie. Le mot du catalogue suit le métier (`motsCatalogue` :
     « article » pour le commerce, la restauration, l'artisanat) ; une dépense sans fournisseur se range sous UNE fiche
     « Dépenses diverses » (`divers: true`, créée à l'enregistrement, `fournisseurDivers`) ; l'avoir neuf reprend les
@@ -639,7 +639,7 @@ vaut pour tout le dépôt.*
     test le tient). Et **ce qui change de hauteur pendant la frappe garde sa place** : « Ton entreprise » empile les
     quatre phrases du matricule, invisibles, dans la même case (`AideMatricule`).
   - **L'abonnement de l'entreprise** (lot des fonctions qui manquent, 14a, 12/10/2026 ; `docs/abonnement.md`, `0082`,
-    `serveur/abonnement/`, `web/public/plateforme/abonnement.js`, `web/v10/abonnement-essai.txt`) : un essai de trente
+    `serveur/abonnement/`, `web/public/plateforme/abonnement.js`, ancienne fiche abonnement-essai.txt) : un essai de trente
     jours né avec l'entreprise, sept jours de grâce après l'échéance, puis la lecture seule. **On garde des faits, l'état
     se déduit du jour de Tunis** (`etatAbonnement`) : un état écrit se périmerait à minuit. **Chaque geste qui écrit a SA
     décision de lecture seule** (`POLITIQUE_LECTURE_SEULE` : fermé à la porte, ouvert, ou décidé par la route ; un test
@@ -647,7 +647,7 @@ vaut pour tout le dépôt.*
     une facture d'achat), jamais une lecture, un export ni ce que la loi demande pour l'existant. **L'écran retient la
     création AVANT le geste**, à l'ouverture de l'éditeur ou de la caisse (`licenceBlock` de la v10 nourri par l'état) :
     un refus pris à « Enregistrer » jette la saisie ; l'état vide d'une liste dont la création attend mène à
-    l'abonnement, et un « + Nouveau… » de tête n'y est plus vert (1.134.0, `web/v10/lecture-seule-listes.txt`). Les relances (15 j, 7 j, la veille, la lecture seule ; une fois par
+    l'abonnement, et un « + Nouveau… » de tête n'y est plus vert (1.134.0, ancienne fiche lecture-seule-listes.txt). Les relances (15 j, 7 j, la veille, la lecture seule ; une fois par
     échéance) ne disent pas le nom de l'entreprise. Les gestes de SkanFact (`exploitation/abonnement.sh`, et la console
     depuis Console 1, une seule règle : `serveur/abonnement/gestes.ts`) exigent un motif et laissent un événement qu'on
     ne modifie ni n'efface ; l'entreprise ne voit jamais le motif. Le paiement en ligne est venu en 14b ; ce qui
@@ -727,14 +727,14 @@ vaut pour tout le dépôt.*
     s'encaisse dans l'application de SkanFact, et **réglée en entier, elle paie l'abonnement** jusqu'à la fin de sa
     période, une fois (jamais en partie, jamais annulée par son avoir).
   - **L'abonné et ses factures** (abonnement 14b, seconde partie, 1.6.0 ; `docs/abonnement.md` B5, `0098`,
-    `serveur/abonnement/routes.ts`, `web/public/plateforme/abonnement.js`, `web/v10/abonnement-factures.txt`) : dans
+    `serveur/abonnement/routes.ts`, `web/public/plateforme/abonnement.js`, ancienne fiche abonnement-factures.txt) : dans
     « Ton abonnement », le propriétaire et les administrateurs lisent les factures que l'entreprise SkanFact leur a
     émises et leurs avoirs, réduits à ce qu'ils impriment (les listes fermées de l'espace client), et règlent le reste
     en ligne, sur le Konnect de l'entreprise SkanFact, même en lecture seule : la même règle que l'espace client
     (`ventes.paiement_noter`, `serveur/v10/paiement.ts`), puis B4 fait suivre l'abonnement. Le retour de Konnect
     ramène à l'onglet « Ton abonnement ».
   - **Ce que l'offre ouvre** (abonnement 14c, première partie, 1.7.0 ; `docs/abonnement.md` « 14c »,
-    `serveur/abonnement/offre.ts`, `web/v10/offre-complet.txt`) : en Essentiel, la paie et la comptabilité complète
+    `serveur/abonnement/offre.ts`, ancienne fiche offre-complet.txt) : en Essentiel, la paie et la comptabilité complète
     sont fermées — tout ce qui existe se lit, s'imprime, s'exporte et se corrige, rien de NEUF ne s'y crée (02 § 6). Le
     serveur refuse lui-même un salarié, un bulletin, une absence, une avance ou une immobilisation nouveaux ; l'écran
     retient la création à l'ouverture du formulaire (les portes de la v10, 7.33.0, avec les mots de l'abonnement). Ce que
@@ -919,7 +919,7 @@ vaut pour tout le dépôt.*
     vérifié, le remboursement déclaré puis rapproché, l'e-mail d'invitation « à envoyer » dans sa transaction) ;
     `serveur/console/contestations.ts` et `sortie.ts` (le rapprochement lu), `serveur/invitation-courriel.ts` (`etatVu`,
     « sans réponse ») ; écrans `Contestations.tsx`, `Sortie.tsx`, `Equipe.tsx`, `web/public/plateforme/equipe.js`, le
-    patron `web/v10/equipe.txt` (cabinet).
+    patron ancienne fiche equipe.txt (cabinet).
   - **La communication ciblée** (1.47.0 ; `docs/console.md` C63) : base `0139_messages_cibles.sql` (le public d'un
     message, sa diffusion) ; `serveur/console/diffusion.ts` (pur : les publics d'une entreprise, ce que chacun atteint),
     `serveur/console/message-clients.ts` (la lecture qui compare, la diffusion notée) ; écran `Reglages.tsx` (« À qui »,

@@ -1,6 +1,6 @@
 {
   "_": "Le cliquet du contrôle des frontières (docs/cadrage/17-rangement.md § 4.2 ; outils/rangement/frontieres.ts). « ecarts » : les écarts d'aujourd'hui, comptés ; un écart neuf fait tomber le contrôle, un écart disparu mais encore listé aussi ; la liste ne peut que baisser (`npm run frontieres -- --ecrire`). « lignes » : les lignes de chaque gros fichier hors de modules/, au plus (F12). « empreinte » : les écrans servis à la dernière écriture (un déplacement à l'identique, et lui seul, peut inscrire les écarts qu'il révèle).",
-  "empreinte": "af29c74630b0c3463e12a3125a3e3adca6dec0eb8972470738c03727630806a3",
+  "empreinte": "772afcabd2ffd030eed643689f8c818e4c4040ed57b51ec5c6ef16e1e3cce03a",
   "lignes": {
     "v10/app.js": {
       "auPlus": 0,
@@ -35,11 +35,11 @@
       "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro après le lot A1 (17 § 5)"
     },
     "plateforme/pont.js": {
-      "auPlus": 3129,
+      "auPlus": 3096,
       "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro quand les deux ponts sont découpés (lots de fin, 17 § 5) ; relevé de 3 127 à 3 142 au 1.358.2 (13/11/2026) pour le 1.358.1 : l'enregistrement en arrière-plan survit à la page qu'on ferme ou qu'on recharge (keepalive, borné à 60 Ko en route) ; c'est la fonction d'envoi elle-même, elle ne se sort pas du pont ; redescendu à 3 129 au 1.362.2 (13/11/2026) : le chargement de la messagerie et de sa feuille du fil passe par les portes de l'application (SkanChargerMessagerie, app-1.js)"
     },
     "plateforme/pont-cabinet.js": {
-      "auPlus": 2826,
+      "auPlus": 2798,
       "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro quand les deux ponts sont découpés (lots de fin, 17 § 5) ; relevé de 2 788 à 2 797 au lot 1.301.0 (07/11/2026) pour le 1.299.0 : une ligne du relevé répond de plusieurs écritures (la remise de chèques), ce qui change la traduction d'un rapprochement que le pont faisait déjà (dans ses fonctions, rien qu'un morceau de module puisse porter) ; relevé de 2 797 à 2 803 au 1.319.0 (07/11/2026) : l'état du stock envoyé par le client se lit avec l'inventaire de l'année et une ligne d'inventaire garde sa valeur dite, dans les fonctions de l'inventaire que le pont traduisait déjà (rien qu'un morceau de module puisse porter) ; puis à 2 804 au 1.320.0 : ce qui est reçu sans facture, lu avec l'état ; puis à 2 805 au 1.321.0 : l'état des impayés du client, lu avec l'inventaire ; puis à 2 806 au 1.325.1 : la lecture du fichier El Fatoora joint à l'achat d'une écriture, à côté du fichier lui-même ; puis à 2 809 au 1.358.2 (13/11/2026) : l'identifiant du tiers voyage avec chaque ligne, dans les deux sens (0210) ; la règle du nom que porte un seul tiers vit dans compta.js (tiersParNomUnique) ; puis à 2 817 au 1.388.81 (25/11/2026, vérification du Cabinet) : le jour de Tunis au lieu du jour UTC dans les dates que le pont posait déjà, un montant de plus de trois décimales refusé au lieu d'arrondi, la fiche envoyée avec le dossier qu'elle accompagne, et les copies d'un dossier qui n'est plus au portefeuille oubliées — des corrections dans les fonctions du pont, rien qu'un morceau de module puisse porter ; puis à 2 826 au 1.390.48 (29/11/2026) : la balance d'ouverture de chaque client portée par « Toute l'année » (1.390.13) et la date d'établissement d'un bulletin validé, posée à la validation et relue pour les bulletins d'avant (1.390.23), et un refus de la paie retenu pour ne pas la redemander à chaque ouverture du livre (1.390.31) — dans les fonctions du pont qui lisaient et écrivaient déjà ces pièces"
     }
   },
@@ -207,7 +207,7 @@
     "F4 v10/core.js socle→personnel anneesDePaie": 1,
     "F4 v10/core.js socle→personnel bulletinsImpossibles": 2,
     "F4 v10/core.js socle→personnel calendrierFiscal": 1,
-    "F4 v10/core.js socle→personnel cnssDeclaration": 3,
+    "F4 v10/core.js socle→personnel cnssDeclaration": 2,
     "F4 v10/core.js socle→personnel cnssNonDeclaree": 1,
     "F4 v10/core.js socle→personnel colonnesCsvJournal": 1,
     "F4 v10/core.js socle→personnel computePayslip": 4,

@@ -28,7 +28,6 @@
   const bridge = Object.assign({
     loadData: async () => { try { return { data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null }; } catch { return { data: null, corruptFile: null }; } },
     saveData: async (d) => { localStorage.setItem('skanfact', JSON.stringify(d)); return true; },
-    dataPath: async () => 'localStorage (mode navigateur)',
     createBackup: async () => null, listBackups: async () => [],
     peekBackup: async () => ({ ok: false, error: 'indisponible' }), restoreBackup: async () => ({ ok: false, error: 'indisponible' }),
     pickLogo: async () => null,
@@ -319,13 +318,6 @@
     }
   }
 
-  // Remplacer toutes les données efface aussi les périodes clôturées. On ne l'interdit pas — c'est un
-  // geste volontaire — mais on prévient : le dossier que le comptable a reçu ne correspondra plus.
-  async function closedWipeOk(what) {
-    const c = C.closedUntil(data);
-    if (!c) return true;
-    return await confirmDialog(`${what}\n\nTes données sont clôturées jusqu'au ${C.fmtDate(c)}. Ce que ton comptable a déjà reçu ne correspondra plus à ce que contient l'application. Une sauvegarde de l'état actuel est prise avant.`, 'Continuer quand même', undefined, { titre: 'Des mois sont déjà clôturés' });
-  }
 
   // ---------- garde-fou de clôture (6.0.0) ----------
   // Une seule porte pour toute l'application. On lui donne la ou les dates concernées ; si l'une
@@ -3027,8 +3019,6 @@
   //   - au premier jour, « Vendre » est ouverte (le geste quotidien), les autres repliées.
   // Une famille d'UNE entrée ne se replie pas : un clic pour découvrir une seule ligne ne sert à rien.
   // La règle vit dans core.js (`familleNavOuverte`), pure et testée ; ici, seulement l'écran.
-  let navActif = null;
-  let repliIci = null;              // { famille, page } : la famille de la page ouverte, repliée à la main
 
   // Les parties du dossier que chaque page lit (plateforme, brique 101) : une page dont une partie est cachée à la
   // personne ne se propose pas, et ne s'ouvre pas (sans point de contact : toutes s'ouvrent).
@@ -3409,8 +3399,6 @@
     const etat = prefs.get('navFamilles', null) || {};
     etat[famille] = bloc.classList.contains('repliee');
     prefs.set('navFamilles', etat);
-    const page = $$('#nav a.active').map(a => a.closest('.nav-fam')).find(Boolean);
-    repliIci = !etat[famille] && page === bloc ? { famille, page: navActif } : null;
     bloc.classList.toggle('repliee', !etat[famille]);
     $('.nav-fam-liens', bloc).hidden = !etat[famille];
     const b = $('.nav-group', bloc);
@@ -3582,48 +3570,6 @@
   // relancer un client qui n'existe pas, ou pire, envoyer une facture au nom d'une société inventée.
   // Le bandeau porte la sortie, parce que « revenir à mes données » passait par Paramètres →
   // Sécurité et données → Importer → choisir le bon fichier dans le dossier des sauvegardes.
-  // ---------- l'exemple se refait tout seul (9.4.2) ----------
-  //
-  // Skander : « on part du principe que celui qui essaie ne va pas effacer l'exemple puis le
-  // recharger à chaque mise à jour ». Et le jeu d'exemple est RELATIF à aujourd'hui (`buildDemoData`
-  // date tout par rapport au jour courant) : chargé en septembre et rouvert en décembre, il montre
-  // des relances de trois mois et une TVA jamais déclarée. Un exemple périmé apprend des choses
-  // fausses sur le produit.
-  //
-  // Le garde-fou tient en une ligne : on ne remplace QUE des données qui sont déjà l'exemple
-  // (`estDemo`). Une seule vraie facture ne peut donc jamais passer par ici.
-  //
-  // Et surtout : on ne prend PAS de sauvegarde. `demoSortie` reprend la sauvegarde « avant-demo » la
-  // PLUS RÉCENTE — c'est le seul chemin de retour vers les vraies données. En écrire une ici, ce
-  // serait ranger l'exemple par-dessus, et « Repartir de mes données » rendrait… l'exemple d'avant.
-  let exempleRefait = null;
-
-  // La version installée n'est connue que par le processus principal, et elle arrive par une
-  // promesse. Une seule porte pour la poser : deux endroits qui écrivent ces repères finiraient
-  // par en écrire un seul (la moitié des cas), et l'exemple se referait à chaque démarrage.
-  const versionInstallee = async () => {
-    try { return ((await bridge.updateVersion()) || {}).version || ''; } catch (_) { return ''; }
-  };
-
-  // Une seule porte pour poser le repère : deux endroits qui l'écrivent finiraient par n'en écrire
-  // qu'une moitié, et l'exemple se referait à chaque démarrage.
-  async function marquerExemple() {
-    data.exemple = { version: await versionInstallee(), mois: C.today().slice(0, 7) };
-  }
-
-  async function rafraichirExemple() {
-    if (!data || !C.estDemo(data)) return;
-    // (plateforme) L'exemple est l'entreprise d'essai, versé une fois par le serveur, ses factures émises et chaînées :
-    // le refaire ici, c'était réécrire des pièces émises (le serveur l'aurait refusé), et perdre ce qu'on y a essayé.
-    if (bridge.exemple) return;
-    const v = await versionInstallee();
-    const raison = C.exemplePerime(data.exemple, v, C.today().slice(0, 7));
-    if (!raison) return;                 // sans numéro de version non plus : on ne décide rien
-    data = window.SkanDemo.buildDemoData(data.company);
-    await marquerExemple();
-    save(true);
-    exempleRefait = { version: v, raison };
-  }
 
   // 10.14.0 — un BAC À SABLE, pas une alerte. Skander : « il faut que l'utilisateur n'ait pas peur
   // ni ne se sente perdu quand il joue avec le jeu de données ». L'orange disait « attention » à
@@ -3646,10 +3592,7 @@
     const texte = court
       ? `<b>Entreprise d'exemple</b><span class="db-suite"> : ici, rien ne compte — tes vraies données sont à l'abri.</span>`
       : `<b>Tu explores une entreprise d'exemple</b> — cinq ans d'activité inventée. Clique, ouvre, modifie :
-      rien de ce que tu fais ici ne compte, et tes vraies données sont à l'abri.${exempleRefait
-        ? ` <b>Il vient d'être refait</b> ${exempleRefait.raison === 'version' ? `pour la version ${h(exempleRefait.version)}` : 'sur le mois en cours'} :
-          un exemple qui date montre des retards qui n'existent pas.`
-        : ''}`;
+      rien de ce que tu fais ici ne compte, et tes vraies données sont à l'abri.`;
     return { court, html: `<span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
       <span class="db-txt"${court ? ` title="Tu explores une entreprise d'exemple : cinq ans d'activité inventée. Clique, ouvre, modifie — rien de ce que tu fais ici ne compte."` : ''}>${texte}</span>
       <span class="db-actions">${enVisite ? '' : `<button class="btn btn-sm" id="demo-visite">${decouverteEnPause() ? 'Reprendre la visite' : 'Visite guidée'}</button>`}
@@ -3679,54 +3622,11 @@
   // Rend `true` quand l'exemple est chargé, `false` quand on a renoncé : la visite guidée de
   // découverte (10.14.0) ne se lance que sur un exemple réellement là.
   async function loadDemo(visite) {
-    if (bridge.exemple) {
-      try {
-        const r = await bridge.exemple({ visite: typeof visite === 'string' ? visite : '' });
-        return !!(r && r.pret);
-      } catch (e) { toast(plainError(e), true); }
-      return false;
-    }
-    // `hasData` ne regardait que les documents et les clients : DEUX listes sur vingt. L'assistant
-    // en remplit une troisième — le catalogue du métier déclaré — et quelqu'un qui venait de finir
-    // l'assistant puis cliquait « Voir un exemple rempli » perdait ses quatre prestations sans une
-    // question et sans sauvegarde, alors que l'article d'aide promet « tes données sont mises de
-    // côté avant ». Mêmes victimes : fournisseurs, achats, salariés, immobilisations, comptes.
-    // On DÉDUIT de `LIST_LABELS`, comme « Tout effacer » le fait déjà — une liste écrite à la main
-    // dérive à chaque module ajouté, c'est la leçon de la 7.0.0.
-    const listes = Object.keys(C.LIST_LABELS).filter(k => Array.isArray(data[k]) && data[k].length);
-    const remplies = listes.map(k => C.compteListe(k, data[k].length));
-    // Ce que l'ASSISTANT a posé (le catalogue d'exemple du métier, marqué `fromSetup`) n'est pas une
-    // donnée de la personne (7.18.0, 10.12.0) : lui demander s'il faut « remplacer tes données »
-    // juste après l'assistant, pour quatre prestations qu'elle n'a pas écrites, fait peur pour rien.
-    // La sauvegarde est prise quand même, et « Quitter l'exemple » les rend.
-    const seulementAssistant = listes.length === 1 && listes[0] === 'catalog' && data.catalog.every(c => c.fromSetup);
-    if (remplies.length && !seulementAssistant && !await confirmDialog(
-      `Remplacer tes données par le jeu d'exemple ?\n\nCe qui sera remplacé : ${C.liste(remplies)}.\n\n`
-      + 'Une sauvegarde est prise juste avant, et le bandeau de l\'exemple te les rendra d\'un clic (« Quitter l\'exemple »). '
-      + 'Tes paramètres société (nom, logo, cachet, thème…) sont conservés.',
-      'Charger l\'exemple', false)) return false;
-    // Toutes les données sont remplacées : le garde-fou de la page en cours n'a plus d'objet, et
-    // laisser sa question surgir ensuite revenait à demander s'il faut enregistrer ce qu'on vient
-    // d'effacer sciemment. Posé AVANT la sauvegarde : dans l'autre ordre, refuser cette seconde
-    // question laissait une sauvegarde orpheline. C'est l'ordre de « Tout effacer ».
-    if (!await closedWipeOk('Charger l\'exemple remplace tout.')) return false;
-    // La fenêtre promet que « tes paramètres société sont conservés » : encore faut-il qu'ils
-    // soient enregistrés. Fait AVANT la sauvegarde, sinon le filet de retour ne les contiendrait pas.
-    enregistrerEnCours();
-    // Sans condition : elle coûte un fichier, et c'est le seul chemin de retour.
-    await bridge.createBackup('avant-demo');
-    clearGuard();
-    data = window.SkanDemo.buildDemoData(data.company);
-    // Les deux repères de fraîcheur (9.4.2) : sans eux, l'exemple qu'on vient de charger se
-    // referait au prochain démarrage, et le bandeau annoncerait un rattrapage qui n'a pas eu lieu.
-    await marquerExemple();
-    exempleRefait = null;
-    save(true); applyTheme();
-    $('#brand-company').textContent = data.company.name;
-    toast('Jeu de démonstration chargé');
-    navigate('#/dashboard');
-    render();
-    return true;
+    try {
+      const r = await bridge.exemple({ visite: typeof visite === 'string' ? visite : '' });
+      return !!(r && r.pret);
+    } catch (e) { toast(plainError(e), true); }
+    return false;
   }
 
   // La sortie de l'exemple. Deux chemins, et l'app dit lequel elle propose :
@@ -3904,7 +3804,6 @@
     else if (name === 'salarie') active = 'paie';
     // La barre se redessine à chaque navigation : un module qui vient de recevoir sa première ligne
     // doit apparaître tout de suite, pas au prochain démarrage.
-    navActif = active;
     drawNav();
     // La licence est attachée au matricule : si celui-ci a changé par un chemin qui remplace les
     // données (import, restauration, exemple, effacement, assistant rejoué), on la relit — sans
@@ -3971,7 +3870,7 @@
     // (plateforme) 1.134.0 — en lecture seule, un « + Nouveau… » en tête de liste n'est plus le vert de la page : l'étape
     // suivante est l'abonnement (le bandeau et l'état vide y mènent), pas une création que la fenêtre refuse.
     if (aboBloque(true)) $$('.page-head .btn-primary', view).forEach(b => { if (/^\+/.test(b.textContent.trim())) b.classList.remove('btn-primary'); });
-    // Une route ASYNCHRONE pose son écran après ce bloc : les Paramètres attendent `dataPath()`
+    // Une route ASYNCHRONE pose son écran après ce bloc : les Paramètres attendent le serveur
     // avant d'écrire leur HTML, donc les deux branchements ci-dessus travaillaient sur la page
     // qu'on venait de quitter — un champ date ou un taux libre y restait inerte, sans une erreur
     // nulle part. On rebranche quand elle a fini ; les deux fonctions sont idempotentes.
@@ -5927,7 +5826,6 @@
     const base = company().currency;
     const cur = d => docCur(d);
     const versBase = (d, m) => C.toBase(d, m, company());
-    const m = n => C.money(n, '', C.decimalsFor(base));
     const cols = [
       { key: 'number', label: 'Numéro', asc: true, val: d => d.number || '' },
       { key: 'client', label: 'Client et objet', asc: true, val: d => nomClientPiece(d).toLowerCase() },
@@ -8706,7 +8604,6 @@
       const el = $('#ed-bandeaux'); if (!el || figee || isQ) return;
       const co = company(), base = co.currency;
       const cl = clientById(doc.clientId);
-      const t = C.computeTotals(doc, co);
       const nomP = isAv ? 'l\'avoir' : laPiece();
       const b = [];
       const sy = ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur;
@@ -18610,12 +18507,6 @@
     // remet d'aplomb si le régime d'alors était une erreur (10.14.0). Un avoir ou un acompte rattaché
     // suit sa pièce : il n'a pas de règle à lui.
     const horsRegime = () => C.tvaRecuperable(p, company()) !== C.assujettiTVA(company()) && !(p.achatLie && purchaseById(p.achatLie));
-    const phraseRegle = () => {
-      const t = C.purchaseTotals({ ...p, tvaRecuperable: true }, company());
-      return C.tvaRecuperable(p, company())
-        ? `Saisie quand ton entreprise récupérait la TVA : sa TVA (${C.money(t.base.deductibleVAT, company().currency)}) est récupérée. Si ce régime était une erreur, applique celui d'aujourd'hui.`
-        : `Saisie quand ton entreprise ne récupérait pas la TVA : sa TVA (${C.money(t.base.deductibleVAT, company().currency)}) est dans son coût. Si ce régime était une erreur, applique celui d'aujourd'hui.`;
-    };
     const motsDePiece = kind => {
       const m = motsDeNature(kind);
       if (!C.tvaRecuperable(p, company())) m.lignes = 'Saisis le total hors taxes et le taux de TVA écrits par le fournisseur : ton régime ne récupère pas cette TVA, elle entre dans le coût de l\'achat.';

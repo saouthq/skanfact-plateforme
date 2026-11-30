@@ -242,7 +242,6 @@
     emps.forEach(e => { val[e.id] = {}; (e.variables || []).filter(v => v.mois === ym).forEach(v => { val[e.id][v.rubrique || v.id] = Number(v.amount) || ''; }); });
     // (16 § 10.1, point 7) Un bulletin d'un mois clos ne change plus non plus, comme un bulletin payé : sa case se lit.
     const fige = e => { const b = (data.payslips || []).find(p => p.employeeId === e.id && Number(p.year) === y && Number(p.month) === m); return b && (b.paidDate || b.valideLe || C.isClosedDate(data, C.payslipDate(b))) ? (b.paidDate ? 'payé' : b.valideLe ? 'validé' : 'd\'une période clôturée') : ''; };
-    let modifie = false;
     modal(`<div class="pv-fen"><h2>Les primes et retenues ${/^[aeiouyéè]/i.test(mois) ? 'd\'' : 'de '}${h(mois)}</h2>
       <p class="small muted">Ce qui change un bulletin ce mois-ci, au-delà de la fiche et du pointage. Chaque rubrique est réglée une fois : elle sait si elle s'ajoute au salaire (et porte la CNSS et l'impôt) ou se retient du net. Une case vide : rien.</p>
       <div class="scroll-x"><table class="list compact pv-t" id="pv-t"></table></div>
@@ -258,7 +257,7 @@
         totaux();
       };
       const totaux = () => rub.forEach(r => { const t = C.round3(emps.reduce((a, e) => a + (Number(val[e.id][r.id]) || 0), 0)); const c = $(`[data-pv-tot="${CSS.escape(r.id)}"]`, root); if (c) c.textContent = t ? C.money(t, cur) : '—'; });
-      $('#pv-t', root).addEventListener('input', ev => { const c = ev.target.closest('[data-pv-r]'); if (!c) return; val[c.closest('tr').dataset.pv][c.dataset.pvR] = c.value.trim() === '' ? '' : lireMontant(c.value); modifie = true; totaux(); });
+      $('#pv-t', root).addEventListener('input', ev => { const c = ev.target.closest('[data-pv-r]'); if (!c) return; val[c.closest('tr').dataset.pv][c.dataset.pvR] = c.value.trim() === '' ? '' : lireMontant(c.value); totaux(); });
       // Entrée passe à la case du dessous, comme un tableur.
       $('#pv-t', root).addEventListener('keydown', ev => { if (ev.key !== 'Enter' || !ev.target.matches('.pv-c')) return; ev.preventDefault(); const td = ev.target.closest('td'), tr = td.closest('tr'), i = [...tr.children].indexOf(td); const nx = tr.nextElementSibling && tr.nextElementSibling.children[i]; const inp = nx && nx.querySelector('input:not([disabled])'); if (inp) { inp.focus(); inp.select(); } });
       dessiner();
@@ -267,7 +266,7 @@
         const l = $('#pv-rub-l', root).value.trim(); if (!l) { $('#pv-rub-l', root).focus(); return; }
         if (rub.some(r => r.label.toLowerCase() === l.toLowerCase())) { toast(`La rubrique « ${l} » existe déjà.`, true); return; }
         rub.push({ id: C.uid(), label: l, sorte: $('#pv-rub-s', root).value, taxable: $('#pv-rub-t', root).checked, cree: C.today() });
-        modifie = true; $('#pv-rub-f', root).hidden = true; $('#pv-rub-l', root).value = ''; dessiner();
+        $('#pv-rub-f', root).hidden = true; $('#pv-rub-l', root).value = ''; dessiner();
       };
       $('#pv-coller', root).onclick = () => { const f = $('#pv-coller-f', root); f.hidden = !f.hidden; $('#pv-rub-f', root).hidden = true; if (!f.hidden) $('#pv-coller-t', root).focus(); };
       let lu = null;
@@ -288,7 +287,7 @@
         r0.innerHTML = `${pris.length ? `<b>${pl(pris.length, 'montant lu', 'montants lus')}</b>` : 'Aucun montant lu'}${inconnues.length ? ` · <span class="warn-text">colonne${inconnues.length > 1 ? 's' : ''} sans rubrique : ${h(inconnues.join(', '))} (crée-la d'abord, ou renomme le titre)</span>` : ''}${absents.length ? ` · <span class="warn-text">pas en poste en ${h(MONTHS_LONG[m - 1])} : ${h(absents.join(', '))}</span>` : ''}${illisibles.length ? ` · <span class="warn-text">illisible : ${h(illisibles.join(' ; '))}</span>` : ''}`;
         $('#pv-coller-ok', root).disabled = !pris.length;
       };
-      $('#pv-coller-ok', root).onclick = () => { if (!lu) return; lu.filter(x => !fige(x.e)).forEach(x => { val[x.e.id][x.r.id] = x.n; }); modifie = true; $('#pv-coller-f', root).hidden = true; dessiner(); toast(`${pl(lu.length, 'montant')} dans la grille : relis, puis « Enregistrer ».`); };
+      $('#pv-coller-ok', root).onclick = () => { if (!lu) return; lu.filter(x => !fige(x.e)).forEach(x => { val[x.e.id][x.r.id] = x.n; }); $('#pv-coller-f', root).hidden = true; dessiner(); toast(`${pl(lu.length, 'montant')} dans la grille : relis, puis « Enregistrer ».`); };
       $('#pv-ok', root).onclick = () => {
         const avant = emps.map(e => ({ id: e.id, variables: deepCopy(e.variables || []) })), rubAvant = deepCopy((data.payrollSettings || {}).rubriques);
         const avantBul = deepCopy((data.payslips || []).filter(p => Number(p.year) === y && Number(p.month) === m));
@@ -301,7 +300,7 @@
           e.variables = garde;
           if (appliquerVariables(e, y, m)) refaits++;
         });
-        save(true); modifie = false; fermer(); if (done) done();
+        save(true); fermer(); if (done) done();
         toastUndo(`Les primes et retenues ${/^[aeiouyéè]/i.test(mois) ? 'd\'' : 'de '}${mois} enregistrées${refaits ? ` · ${pl(refaits, 'bulletin')} refait${refaits > 1 ? 's' : ''}` : ''}`, () => {
           avant.forEach(a => { const e = employeeById(a.id); if (e) e.variables = a.variables; });
           data.payrollSettings = { ...(data.payrollSettings || {}), rubriques: rubAvant }; if (!rubAvant) delete data.payrollSettings.rubriques;
@@ -1875,7 +1874,6 @@
   function hrDocForm(employee, done, kindDemande, dateDemande) {
     const e = employee;
     const cur = company().currency;
-    const st = C.payrollSettings(data);
     // (plateforme) 1.72.0 — les lignes proposées et l'indemnité de congés non pris viennent du moteur commun (compta.js) :
     // celles que le document imprime, et que le Cabinet propose aussi.
     const lines = C.lignesDuSolde(data, e.id, C.today());
@@ -3061,7 +3059,6 @@
     // (plateforme) 1.224.0 — pointer à la main, sans pointeuse (la maquette de la paie, demande de Skander : « il faut pouvoir
     // faire le pointage manuellement si on n'a pas de pointeuse »). Chacun est présent par défaut ; on note ce qui change.
     const avPaie = e => `<span class="pa-av" style="--c:${h(C.couleurDe(e.name || ''))}">${h(C.initialesDe(e.name || ''))}</span>`;
-    const CODES_JOUR = [['P', 'Présent'], ['A', 'Absent'], ['C', 'Congé'], ['M', 'Malade'], ['D', 'Demi-journée']];
     const JOURS_SEM = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
     const enPosteLe = (iso) => data.employees.filter(e => e.active !== false && (!e.hireDate || e.hireDate <= iso) && (!e.endDate || e.endDate >= iso))
       .slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr'));
@@ -4177,7 +4174,6 @@
     }
     function drawPtHoraires() {
       const st = C.payrollSettings(data), off = Array.isArray(st.offDays) ? st.offDays : [0];
-      const ligne = (t, v, d) => `<tr><td><b>${t}</b></td><td>${v}</td><td class="small muted">${d}</td></tr>`;
       const val = k => (Number(st[k]) > 0 ? String(st[k]) : '');
       // (1.356.9) Un nombre à virgule (un pas qui n'est pas « 1 ») s'écrit en français : une case de texte, que `formValues` relit.
       const chiffre = attrs => !/\bstep="1"/.test(attrs);
@@ -5555,7 +5551,6 @@
     if (ficheSal.pgDe !== `${e.id}:${og}`) { ficheSal.pgDe = `${e.id}:${og}`; ficheSal.pg = { page: 1 }; }
     const pag = (L, noun, pluriel) => { const r = paginate(L, ficheSal.pg); return { rows: r.rows, bar: pagerBar(r.pg, { noun, pluriel }) }; };
     const docsFaits = (e.documentsFaits || []).slice().reverse();
-    const pjSal = e.attachments || [];
     const pjArrets = (data.leaves || []).filter(l => l.employeeId === e.id).flatMap(l => (l.attachments || []).map(a => ({ a, l })));
     // (1.253.0) Les jours « absent » posés à la main au pointage de l'année (un congé saisi se lit déjà dans le tableau).
     const pointesAn = og !== 'conges' ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].flatMap(mm => C.pointageEnregistre(data, e.id, Number(year), mm)

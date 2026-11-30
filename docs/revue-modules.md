@@ -9172,3 +9172,33 @@ Le chiffre d'affaires de l'année reste lu dans l'état du dossier (onglet Suivi
 vérifie désormais là. Deux textes encore visibles parlaient de paquets : le bandeau du jeu d'exemple (« ils
 disparaissent au premier vrai paquet » — faux en ligne, on les retire d'un clic) et le bouton de l'export des écritures.
 Ils sont réécrits ; le test des textes du Cabinet n'exempte plus aucun élément.
+
+## 1.390.79 — Nettoyage 7 : l'exemple local et les restes de l'app entreprise (30/11/2026)
+
+Même demande, côté entreprise. En ligne, le jeu d'exemple est toujours fabriqué et rangé par le serveur
+(`bridge.exemple`) : la branche qui le construisait dans le navigateur, le remplaçait à chaque nouvelle version
+(« Il vient d'être refait ») et prévenait des mois clôturés qu'il effaçait ne pouvait jamais s'exécuter. Elle part,
+avec `exemplePerime` du moteur, le repère de version qu'elle tenait et la fenêtre de clôture qu'elle seule appelait.
+Le panneau « Le jeu d'exemple » des Paramètres ne propose plus que « Ouvrir l'exemple ».
+
+Partent aussi les variables que le nettoyage a laissées sans lecteur (lint de l'application assemblée, zéro
+avertissement) : `verdictMotDePasse` (le mot de passe du fichier de bureau), le chemin du fichier de données
+(`dataPath`, côté écran et côté pont), la famille active de la barre latérale, la phrase de régime d'un achat que
+plus aucun écran n'affichait, et six restes dans la paie (l'indicateur « modifié » des primes jamais relu, les codes
+de pointage d'une feuille de présence disparue, trois calculs dont le résultat n'était lu par personne).
+
+Et ce que les nettoyages 1 à 6 avaient cassé, vu rouge sur GitHub (les tests à la souris et ceux du dépôt, que mon lot
+ordinaire ne lançait pas) :
+
+- **La fiche d'un dossier ne s'ouvrait plus au Cabinet** (« K.monthsBetween is not a function ») : le nettoyage 1
+  (1.390.72) avait retiré `monthsBetween` des exports du moteur du Cabinet alors que son pont l'appelle encore pour les
+  mois clôturés. Il est rendu, et un test lit désormais chaque appel `K.…` du Cabinet et `C.…` de l'entreprise et exige
+  qu'il soit exporté : une fonction appelée et retirée ne se voit qu'à l'exécution, et seulement sur l'écran qui l'appelle.
+- La page « Licences » de l'éditeur, retirée en 1.390.73, restait déclarée dans la fiche du socle ; les consignes et la
+  carte renvoyaient encore aux fiches de retouche de l'ancien dossier `web/v10` ; la liste des écarts de frontières
+  pouvait baisser. Les trois sont remis d'aplomb.
+- Le pont du Cabinet gardait trois réponses vides que plus rien n'appelle (la boîte de réception des paquets, les
+  sauvegardes locales, les envois en attente) : elles partent. Le test de l'abonnement du cabinet comptait sur la boîte
+  de réception pour faire redessiner la page au retour dans la fenêtre ; il garde le second dessin lent, sans elle.
+- La mesure de cohérence des écrans lisait les couleurs du thème sombre juste après l'avoir posé : sur une machine lente,
+  elle tombait sur des teintes à mi-transition et comptait quatre couleurs de trop. Elle coupe les transitions avant de lire.

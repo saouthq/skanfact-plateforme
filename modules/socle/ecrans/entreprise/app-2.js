@@ -6929,7 +6929,6 @@
   }
   routes.parametres = async () => {
     const c = company();
-    const path = await bridge.dataPath();
     const TABS = SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()));
     if (!TABS.some(t => t[0] === settingsTab)) settingsTab = 'societe';
     const manques = C.companyGaps(c);
@@ -7177,11 +7176,9 @@
            prenait le bouton écarlate d'à côté pour en sortir, et on perdait tout. -->
       ${panneau('p-exemple', info('data.demo'))}
         <div class="dz-row">
-          <div><b>${bridge.exemple ? 'Ouvrir l\'exemple' : 'Charger le jeu d\'exemple'}</b>
-            <div class="small muted">${bridge.exemple
-              ? 'Ton entreprise d\'essai, remplie de cinq ans d\'activité inventée, pour cliquer partout sans rien risquer. Elle vit à part : rien de ce que tu y fais ne touche cette entreprise, et rien n\'est remplacé ici.'
-              : 'Remplace tes données par cinq ans d\'activité fictive, pour cliquer partout sans rien casser. Une sauvegarde est prise avant, ta fiche société est conservée, et le bandeau de l\'exemple te rendra tes données d\'un clic.'}</div></div>
-          <button class="btn" id="load-demo">${bridge.exemple ? 'Ouvrir l\'exemple' : 'Charger l\'exemple'}</button>
+          <div><b>Ouvrir l'exemple</b>
+            <div class="small muted">Ton entreprise d'essai, remplie de cinq ans d'activité inventée, pour cliquer partout sans rien risquer. Elle vit à part : rien de ce que tu y fais ne touche cette entreprise, et rien n'est remplacé ici.</div></div>
+          <button class="btn" id="load-demo">Ouvrir l'exemple</button>
         </div>
       </div>
       </section>
@@ -8730,7 +8727,7 @@
       await bridge.composeMail({ to: LICENCE_CONTACT, subject: m.subject, body: m.body, mode: modeEnvoi() });
       toast('Message préparé');
     };
-    achatDessine = dessinerAchat();
+    dessinerAchat();
   }
 
   // ---------- acheter depuis l'application (10.14.0) ----------
@@ -8741,7 +8738,7 @@
   //
   // Les prix ne sont écrits nulle part ici : ils viennent du serveur, qui les lit dans les réglages
   // de la console (10.5.0). Un prix écrit dans l'application serait faux au premier changement.
-  let tarifsAchat = null, tarifsLusA = 0, achatDessine = null;
+  let tarifsAchat = null, tarifsLusA = 0;
   // On achète quand on n'a pas de licence payée en cours. Un renouvellement pendant qu'une licence
   // court encore partirait d'AUJOURD'HUI et perdrait les jours déjà payés (règle 7.33.0) : il se
   // demande par mail tant que le serveur ne sait pas partir de la fin de la licence en cours.
@@ -9457,10 +9454,6 @@
     // (1.379.6, docs/leger.md L13) Le dessin des codes QR ne se charge que si une pièce porte un QR de la TTN.
     if (window.SkanQr && window.SkanQr.charger && (data.documents || []).some(d => d && d.ttn && d.ttn.reference)) window.SkanQr.charger();
     if (raw && (raw.version || 1) < 3) save(true); // données migrées vers le nouveau format : on enregistre tout de suite
-    // Le jeu d'exemple se refait tout seul quand l'application a changé de version, ou quand on a
-    // changé de mois (9.4.2) : personne ne pense à l'effacer puis à le recharger, et un exemple
-    // périmé raconte des retards qui n'existent pas. Ne touche rien d'autre que l'exemple.
-    await rafraichirExemple();
     // (plateforme 1.173.0) Les achats que le cabinet a justifiés dans son classeur le sont ici aussi, dès l'ouverture.
     if (bridge.messagerie && bridge.messagerie.range) bridge.messagerie.range().then(l => { if (marquerJustifsCabinet(l) && /^#\/(achat|purchases|dashboard)/.test(location.hash)) render(true); }, () => null);
     applyTheme();

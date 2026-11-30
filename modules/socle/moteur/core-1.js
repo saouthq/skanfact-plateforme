@@ -584,42 +584,6 @@
   // sortir, ni empêcher sa fausse identité de servir à une vraie facture.
   const estDemo = data => !!(data && data.demo);
 
-  // Un jeu d'exemple est RELATIF à aujourd'hui, et il est enrichi de version en version. Personne ne
-  // pense à l'effacer puis à le recharger : la décision se prend donc toute seule, et elle vit ici,
-  // pure et testable, plutôt que dans la séquence de démarrage où rien ne peut la vérifier.
-  //
-  // Rend le MOTIF ('version' ou 'mois') ou une chaîne vide s'il n'y a rien à refaire. Ce n'est pas
-  // elle qui sait s'il existe un exemple : l'appelant le sait, et lui seul.
-  //
-  // Le corps est identique à `exemplePerime` de src/cabinet/cabcore.js — les deux applications
-  // doivent décider pareil, et aucune ne peut charger le module de l'autre. Un test compare les deux
-  // corps caractère par caractère, comme pour `round3` et `pastille`.
-  function exemplePerime(repere, version, mois) {
-    if (!version) return '';
-    const r = (repere && typeof repere === 'object') ? repere : {};
-    if (!r.version || r.version !== version) return 'version';
-    if (r.mois !== mois) return 'mois';
-    return '';
-  }
-
-  // 10.14.0 — un mot de passe à confirmer : le verdict, ET la case qu'il faut montrer. « Les deux
-  // mots de passe ne sont pas les mêmes » sur une confirmation VIDE disait faux : vu à la souris sur
-  // le premier écran du Cabinet, la confirmation avait été tapée sur le bouton « Afficher », où Tab
-  // pose le curseur, et le refus ne montrait aucune case. Une confirmation vide se NOMME, une
-  // confirmation fausse aussi — et c'est elle qu'on refait, jamais le mot de passe qu'on vient de
-  // choisir. `min` vient de l'appelant : c'est la seule chose que les deux applications ne partagent
-  // pas (six caractères ici, huit pour le Cabinet, qui chiffre la comptabilité de soixante clients).
-  //
-  // Le corps est identique à `verdictMotDePasse` de src/cabinet/cabcore.js : les deux applications
-  // refusent avec les mêmes mots, et un test compare les deux corps (comme `exemplePerime`).
-  function verdictMotDePasse(motDePasse, confirmation, min) {
-    const a = String(motDePasse || ''), b = String(confirmation || '');
-    if (a.length < min) return { ok: false, champ: 'motDePasse', message: `Mot de passe : ${min} caractères au minimum.` };
-    if (!b) return { ok: false, champ: 'confirmation', message: 'Retape le mot de passe dans la case de confirmation.' };
-    if (a !== b) return { ok: false, champ: 'confirmation', message: 'La confirmation ne correspond pas au mot de passe : retape-la.' };
-    return { ok: true, champ: '', message: '' };
-  }
-
   // Le taux de TVA d'une ligne neuve. Il se règle dans Paramètres et l'assistant le pose à partir du
   // métier déclaré. `''`, `null` ou `undefined` = 19 % ; `0` est une valeur légitime (exonération),
   // d'où le test explicite plutôt qu'un `||`.
@@ -953,10 +917,8 @@
     questionsCabinet: [],
     packs: [],               // paquets mensuels construits pour le cabinet (6.1.0)
     demo: false,             // ces données viennent du jeu d'exemple (7.0.0) — l'app le dit à l'écran
-    // De quelle version sort l'exemple chargé, et sur quel mois il a été bâti — `{ version, mois }`.
-    // Le jeu d'exemple est RELATIF à aujourd'hui : chargé en septembre et regardé en décembre, il
-    // montre des relances qui n'ont plus de sens. Ces deux repères le font se REFAIRE tout seul
-    // (9.4.2, `exemplePerime`). `null` hors exemple — même forme que dans l'app du cabinet.
+    // (1.390.79) Plus lu : l'exemple se refaisait tout seul sur le poste (9.4.2) ; en ligne, c'est l'entreprise d'essai,
+    // versée une fois par le serveur. La clé reste dans la forme des données, que le serveur range avec l'exemple.
     exemple: null,
     counters: {}
   };

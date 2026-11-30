@@ -24,7 +24,7 @@ qu'une règle qui vaut pour TOUT le dépôt, en une ou deux lignes.*
   domaine : sa ligne dans `docs/carte.md`, puis son document.**
 - **L'application web EST notre code** (repris de la v10 le 28/09/2026, servi sous `v10/` ; le Cabinet dans `cabinet/`) :
   **depuis le 26/10/2026 il se modifie directement** (Skander : « la vraie version à jour est dans skanfact-plateforme ») ;
-  les fiches de retouche d'avant (l'ancien `web/v10/`) ont été supprimées le 30/11/2026 (1.390.72) : l'historique Git les garde. Le pont
+  les fiches de retouche d'avant (l'ancien dossier web/v10) ont été supprimées le 30/11/2026 (1.390.72) : l'historique Git les garde. Le pont
   (`web/public/plateforme/pont.js`) remplace ce que la v10 demandait à l'ordinateur ; la coquille (barre, menus) vit dans
   `web/public/plateforme/barre.js`. Les écrans écrits pour la plateforme (l'entrée, la console) sont en React. Les gros
   fichiers sont **assemblés** de leurs morceaux (`modules/assemblage.json`), rangés sous `modules/` depuis le lot A1 : Node

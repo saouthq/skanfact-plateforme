@@ -2040,7 +2040,7 @@
     mailtoUrl, MONTHS_FR, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, GESTES_DE_SAISIE, toucheEnDouble,
     sansAccents, paletteCompta,
     guidesDuDossier, dateTapee,
-    monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, moisDeTravail, moisADeclarer, today, de, libelleLot,
+    monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, monthsBetween, moisDeTravail, moisADeclarer, today, de, libelleLot,
     cleEcheance, echeanceDeposee,
     FORMATS_COPIE, montantPortail, PORTAILS, dateLimiteDeclaration,
     migrate, migrateDossier, demoDossiers, newDossier, parseDossierLines, parseSalariesLines, parseBiensLines, emailDouteux, noteRelance, portfolio, relanceDue, relanceRows, toCsvLine, csvMontant, csvDate, mergeEcritures, ecrituresPlan, packsAvecOuvertures,

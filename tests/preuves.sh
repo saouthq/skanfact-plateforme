@@ -7815,9 +7815,7 @@ prouver "« Commencer la découverte » qui ouvre l'exemple sans la découverte"
   "setDemande({ ecran: 'exemple', visite: 'decouvrir' })" "setDemande({ ecran: 'exemple', visite: 'exemple' })" \
   "$EXW"
 prouver "l'exemple chargé à l'écran au lieu d'être versé par le serveur" modules/socle/ecrans/entreprise/app-1.js \
-  "  async function loadDemo(visite) {
-    if (bridge.exemple) {" "  async function loadDemo(visite) {
-    if (false) {" \
+  "      const r = await bridge.exemple({ visite: typeof visite === 'string' ? visite : '' });" "      const r = null;" \
   "$EXW"
 prouver "la visite demandée jamais lancée une fois la page chargée" modules/socle/ecrans/entreprise/app-2.js \
   "      else if (demandee) lancerVisite(demandee);" "      else if (demandee) void demandee;" \
@@ -33408,6 +33406,24 @@ prouver 'sans paquets 1.390.78 b : le bandeau de l'\''exemple promet de partir a
 prouver 'sans paquets 1.390.78 c : le bouton de l'\''export parle encore des paquets reçus' modules/socle/visites/cabvisites.js \
   "pour tous les clients qui en ont.');" "pour tous les paquets reçus.');" \
   "$TX1"
+# 1.390.79 — l'exemple de l'app entreprise vient du serveur, sans repli local (tests/v10/exemple-serveur-1390-79.test.ts).
+EXSRV1="charger l'exemple ne fait qu'appeler le serveur"
+EXSRV2="les restes du repli local sont partis de l'écran, du moteur et du pont"
+prouver 'exemple serveur 1.390.79 a : le chargement retrouve une branche locale' modules/socle/ecrans/entreprise/app-1.js \
+  "  async function loadDemo(visite) {
+    try {" "  async function loadDemo(visite) {
+    if (bridge.exemple) {} else return closedWipeOk([]);
+    try {" \
+  "$EXSRV1"
+prouver 'exemple serveur 1.390.79 b : le pont redonne le chemin d'\''un fichier de données' web/public/plateforme/pont.js \
+  "    composeMail: async (" "    dataPath: async () => 'Serveur SkanFact',
+    composeMail: async (" \
+  "$EXSRV2"
+# 1.390.79 — ce que les écrans appellent, le moteur l'exporte (tests/v10/exports-appeles-1390-79.test.ts).
+EXAPP1="le Cabinet (écran et pont) n'appelle aucune fonction de cabcore qui ne soit exportée"
+prouver 'exports appelés 1.390.79 a : le Cabinet appelle une fonction retirée des exports' web/public/v10/cabinet/cabcore.js \
+  "missingLabel, addMonth, monthsBetween, moisDeTravail" "missingLabel, addMonth, moisDeTravail" \
+  "$EXAPP1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

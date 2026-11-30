@@ -1381,7 +1381,6 @@
     // La lecture pour le support : l'accès, sa fin (lue avec le dossier), et le nom de la page (plateforme/lecture.js).
     lecture: LECTURE ? { acces: accesLu, entreprise: ent, fin: () => lectureFin, nom: () => lectureNom, page: pageLue, noter: noterLaPage,
       poser: (/** @type {HTMLElement} */ view) => /** @type {any} */ (window).SkanLecture.poser(view) } : null,
-    dataPath: async () => 'Serveur SkanFact',
     setTitle: (/** @type {string} */ t) => { document.title = t; },
     // Les raccourcis du menu de la v10 de bureau (1.80.0 ; docs/recette.md) : Electron les tenait par son menu, le
     // navigateur ne les donnait plus — Ctrl+S ouvrait « Enregistrer la page », et l'Aide les promettait. Seuls ceux

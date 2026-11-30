@@ -1,0 +1,27 @@
+// 1.390.79 — Une fonction que l'écran appelle existe dans ce que le moteur exporte. Le nettoyage du 30/11/2026 (1.390.72)
+// avait retiré `monthsBetween` des exports du Cabinet alors que son pont l'appelait encore : la fiche d'un dossier ne
+// s'ouvrait plus (« K.monthsBetween is not a function »), et seuls trois parcours à la souris l'ont vu, en ligne. Ce test
+// lit chaque appel `K.…` (le moteur du Cabinet) et `C.…` (celui de l'entreprise) et exige qu'il soit exporté.
+import { describe, expect, it } from 'vitest';
+import { lireEcran } from '../../commun/assemblage.ts';
+import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+
+// Le code sans ses commentaires : un nom cité dans une explication n'est pas un appel.
+const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+const appels = (source: string, objet: string) => [...code(source).matchAll(new RegExp(`(?<![\\w.$])${objet}\\.([A-Za-z_$][\\w$]*)`, 'g'))].map((m) => m[1] ?? '');
+const absents = (sources: string[], objet: string, exporte: Record<string, unknown>) =>
+  [...new Set(sources.flatMap((s) => appels(lireEcran(s), objet)))].filter((n) => !(n in exporte)).sort();
+
+describe('1.390.79 — ce que les écrans appellent, le moteur l\'exporte', () => {
+  it('le Cabinet (écran et pont) n\'appelle aucune fonction de cabcore qui ne soit exportée', () => {
+    const K = ecranDeLaPlateforme('cabinet/cabcore.js') as Record<string, unknown>;
+    expect(Object.keys(K).length).toBeGreaterThan(50);
+    expect(absents(['v10/cabinet/app.js', 'plateforme/pont-cabinet.js'], 'K', K)).toEqual([]);
+  });
+
+  it('l\'écran de l\'entreprise n\'appelle aucune fonction du moteur qui ne soit exportée', () => {
+    const C = ecranDeLaPlateforme('core.js') as Record<string, unknown>;
+    expect(Object.keys(C).length).toBeGreaterThan(200);
+    expect(absents(['v10/app.js'], 'C', C)).toEqual([]);
+  });
+});

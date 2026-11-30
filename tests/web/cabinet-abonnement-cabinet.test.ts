@@ -144,11 +144,11 @@ describe('l\'abonnement du cabinet, à la souris', () => {
     await expect.poll(() => p.locator('h1').innerText().catch(() => ''), { timeout: 15_000 }).toBe('Paiement reçu');
     // Le lien mène au Cabinet de CE cabinet (pas à une entreprise, ni à la dernière ouverte).
     expect(await p.getByRole('link', { name: 'Revenir à ton abonnement' }).getAttribute('href')).toBe(`/v10/cabinet/?c=${encodeURIComponent(cabinet)}`);
-    // Les Réglages se redessinent quand une relecture arrive après leur premier dessin : au démarrage (la boîte de
-    // réception, aussitôt lue), puis au retour dans la fenêtre (elle a changé). Rouge le 23/10/2026 sous la charge de la
-    // batterie : le second dessin ne savait plus quel panneau amener, la page revenait en haut.
+    // Les Réglages se redessinent quand une relecture arrive après leur premier dessin. Rouge le 23/10/2026 sous la charge
+    // de la batterie : le second dessin ne savait plus quel panneau amener, la page revenait en haut. (1.390.79) La boîte
+    // de réception des paquets, qui faisait aussi redessiner la page au retour dans la fenêtre, n'existe plus en ligne.
     await p.addInitScript(() => {
-      const w = window as unknown as { cabinet?: Record<string, unknown>; __boiteLue?: number };
+      const w = window as unknown as { cabinet?: Record<string, unknown> };
       let pont: Record<string, unknown> | undefined;
       Object.defineProperty(w, 'cabinet', { configurable: true, get: () => pont, set: (v: Record<string, unknown>) => {
         pont = v;
@@ -156,12 +156,6 @@ describe('l\'abonnement du cabinet, à la souris', () => {
         const dessiner = v.dessinerAbonnementCabinet as (...a: unknown[]) => Promise<unknown>;
         let dessins = 0;
         v.dessinerAbonnementCabinet = async (...a: unknown[]) => { dessins += 1; if (dessins === 2) await new Promise((r) => setTimeout(r, 1500)); return dessiner(...a); };
-        const lire = v.inbox as () => Promise<{ nouveaux: unknown[] }>;
-        v.inbox = async () => {
-          const r = await lire();
-          w.__boiteLue = (w.__boiteLue ?? 0) + 1;
-          return w.__boiteLue === 1 ? r : { ...r, nouveaux: [{ name: 'paquet.skanpack', path: 'paquet.skanpack' }] };
-        };
       } });
     });
     await cliquer(p.getByRole('link', { name: 'Revenir à ton abonnement' }));
@@ -169,20 +163,12 @@ describe('l\'abonnement du cabinet, à la souris', () => {
     await expect.poll(() => p.locator('#lic-panel #abo-etat h3').innerText().then(net).catch(() => ''), { timeout: 20_000 })
       .toBe(`Ton abonnement est payé jusqu'au ${jourEnFrancais(fin)}`);
     expect(new URL(p.url()).searchParams.get('c')).toBe(cabinet);
-    // Le panneau arrive par son haut (son état), pas centré ni en bas des Réglages ; et il y reste quand la page se redessine.
+    // Le panneau arrive par son haut (son état), pas centré ni en bas des Réglages, même quand le second dessin arrive
+    // après le premier.
     const enHaut = () => p.locator('#pan-licence').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= -2 && r.top < 80; });
     await expect.poll(enHaut, { timeout: 10_000 }).toBe(true);
-    // Nadia descend un peu lire ses dossiers ; la page se redessine (elle revient dans la fenêtre) : elle reste où elle était.
-    const haut = () => p.locator('#pan-licence').evaluate((el) => Math.round(el.getBoundingClientRect().top));
-    const arrivee = await haut();
-    await p.mouse.move(900, 500);
-    await p.mouse.wheel(0, 300);
-    await expect.poll(haut, { timeout: 5_000 }).toBeLessThan(arrivee - 150);
-    const lu = await haut();
-    await p.evaluate(() => window.dispatchEvent(new Event('focus')));
-    await expect.poll(() => p.evaluate(() => (window as unknown as { __boiteLue?: number }).__boiteLue), { timeout: 10_000 }).toBe(2);
-    await p.waitForTimeout(1500);
-    expect(Math.abs((await haut()) - lu)).toBeLessThanOrEqual(2);
+    await p.waitForTimeout(1600);
+    expect(await enHaut()).toBe(true);
     expect(net(await panneau.locator('#abo-factures .abo-fa-etat').first().innerText())).toBe('Payée');
     await expect.poll(() => p.locator('#lic-banner').isVisible(), { timeout: 10_000 }).toBe(false);
     const ligne = (await admin.query('select paye_jusqu_au::text paye from plateforme.abonnement_cabinet where cabinet = $1', [cabinet])).rows[0] as { paye: string };
