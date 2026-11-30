@@ -299,6 +299,8 @@ describe('léger sur une connexion lente', () => {
       // leur départ a libérée ne doit pas servir à les y remettre sans que rien ne le dise.
       const avantDessin = [...s1.demandes, ...s2.demandes].map((d) => new URL(d.chemin, 'http://x').pathname);
       expect(avantDessin.filter((c) => /\/plateforme\/(compte|assistant)\.js$/.test(c))).toEqual([]);
+      // (L16, 1.390.71) La facture électronique (teif.js) non plus : elle se charge avec le premier fichier El Fatoora.
+      expect(avantDessin.filter((c) => /\/v10\/teif\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

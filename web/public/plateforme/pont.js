@@ -1968,7 +1968,7 @@
   // v10 les rangeait dans un dossier de l'ordinateur). Chaque PDF est fait par le serveur, deux à la fois (sa file), et
   // tous se réunissent dans UN fichier .zip qui se télécharge : un navigateur demande avant d'enregistrer dix fichiers
   // d'un coup. Sans l'outil sur ce serveur, rien ne part : le refus le dit (pas cinquante fenêtres d'impression).
-  /** @param {{ name: string, html: string }[]} fichiers @param {string} nom */
+  /** (1.390.71) `piece` : un justificatif en ligne, lu tel quel. @param {{ name: string, html?: string, piece?: string }[]} fichiers @param {string} nom */
   async function exportPdfMany(fichiers, nom) {
     const liste = Array.isArray(fichiers) ? fichiers : [];
     /** @type {{ nom: string, octets: Uint8Array }[]} */ const faits = [];
@@ -1978,8 +1978,8 @@
         const i = suivant++;
         const f = liste[i];
         if (!f) continue;
-        /** @type {any} */ const lu = await appelCompte('POST', '/pdf', { html: f.html, nom: f.name });
-        faits[i] = { nom: String(lu.nom), octets: Uint8Array.from(atob(String(lu.pdf)), (c) => c.charCodeAt(0)) };
+        /** @type {any} */ const lu = f.piece ? await appel('GET', `/pieces-jointes/${f.piece}`) : await appelCompte('POST', '/pdf', { html: f.html, nom: f.name });
+        faits[i] = { nom: String(f.piece ? f.name : lu.nom), octets: Uint8Array.from(atob(String(f.piece ? lu.contenu : lu.pdf)), (c) => c.charCodeAt(0)) };
       }
     };
     await Promise.all([ouvrier(), ouvrier()]);

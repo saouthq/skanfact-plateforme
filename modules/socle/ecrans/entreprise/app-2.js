@@ -5439,7 +5439,7 @@
           <p class="small muted mt">Timbres fiscaux : ${C.money(sum.timbre, cur)}${sum.fodec ? ` · FODEC collectée : ${C.money(sum.fodec, cur)} (dans la base de la TVA)` : ''} · TTC facturé : ${C.money(sum.ttc, cur)} · Retenues à la source subies sur les encaissements de la période : ${C.money(rsSubies, cur)}${Math.abs(sum.rs - rsSubies) > 0.0005 ? ` (les factures de la période en portent ${C.money(sum.rs, cur)} : un client la retient en payant)` : ''}. <em>À VÉRIFIER avec le comptable</em> avant déclaration.</p>
         </div>
         <div class="panel"><h2>Journal des ventes — ${h(periodLabel())} ${info('compta.journal')}</h2>
-          <div class="inline mb"><button class="btn" id="exp-journal">Exporter en CSV</button><button class="btn" id="exp-pdfs">Exporter tous les PDF de la période</button><button class="btn${messagerieVue && messagerieVue.cabinet ? '' : ' btn-primary'}" id="exp-comptable">${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable…'}</button>${info('compta.comptable')}</div>
+          <div class="inline mb"><button class="btn" id="exp-journal">Exporter en CSV</button><button class="btn" id="exp-pdfs">Exporter tous les PDF de la période</button><button class="btn" id="exp-dossier">Le dossier du mois (pièces seules)…</button><button class="btn${messagerieVue && messagerieVue.cabinet ? '' : ' btn-primary'}" id="exp-comptable">${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable…'}</button>${info('compta.comptable')}</div>
           ${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mb" id="exp-cabinet-lit">Ton cabinet lit ces ventes en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail.</p>' : ''}
           ${rows.length ? `<div class="scroll-x" id="j-wrap"><table class="list compact sortable"><thead>${sortHead(journalCols, comptaState.journal.sort)}</thead><tbody>
             ${jPage.rows.map(r => `<tr class="clickable" data-id="${r.id}">${journalCols.map(c => `<td class="${c.r ? 'r nw' : ''}">${c.get(r)}</td>`).join('')}</tr>`).join('')}
@@ -5497,8 +5497,9 @@
             <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="8">${h(C.fillTemplate(tpl.body, vars).replace(/(^|\D)1 documents\b/, (m, avant) => `${avant}1 document`))}</textarea></label>
           </form>
           <p class="small muted">${bridge.dessinerMandat ? 'Le journal des ventes se télécharge en CSV : joins-le au message (un navigateur ne joint pas de fichier lui-même).' : 'Le journal des ventes est joint en CSV.'} Les encaissements et les PDF s'exportent séparément si ton comptable les demande.</p>
+          <p class="small muted">Ton comptable saisit tout lui-même ? <button type="button" class="btn btn-sm" id="cpf-dossier">Le dossier du mois (pièces seules)…</button></p>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
-          (root, close) => { $('#ok', root).onclick = async () => {
+          (root, close) => { $('#cpf-dossier', root).onclick = () => { close(); dossierPiecesSeules(); }; $('#ok', root).onclick = async () => {
             const v = formValues($('#cpf', root));
             if (!v.to || !emailsBienFormes(v.to)) return refus($('[name=to]', root), REFUS_EMAIL);
             const b = $('#ok', root); b.disabled = true; b.textContent = 'Préparation…';
@@ -5533,6 +5534,33 @@
         try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); ditOuverture(await bridge.openPath(dir), dir.split(/[\\/]/).pop()); } }
         catch (e) { toast(plainError(e), true); }
       };
+      // (1.390.71) Le dossier du mois pour le comptable qui saisit TOUT lui-même (Skander, 30/11/2026 : « il faut bloquer
+      // personne ») : les pièces seules — factures et avoirs en PDF, justificatifs des achats, et la liste des pièces à
+      // cocher —, aucune écriture. Toute la période, quelle que soit la recherche : c'est le mois qu'on remet, pas un extrait.
+      const dossierPiecesSeules = async () => {
+        if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return toast('Le dossier du mois ne s\'est pas chargé : vérifie la connexion et réessaie.', true);
+        const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });
+        if (!dm.ventes.length && !dm.achats.length) return toast('Aucune facture ni aucun achat sur cette période : il n\'y a pas de pièce à remettre.', true);
+        const joints = dossier => dm.fichiers.filter(f => f.piece && f.name.startsWith(dossier + '/')).length;
+        const nbJoints = joints('achats'), nbJointsV = joints('ventes');
+        modal(`<h2>Le dossier du mois pour ton comptable</h2>
+          <p class="small muted">${h(periodLabel())} · pour un comptable qui saisit tout lui-même : les pièces seules, sans aucune écriture ni journal.</p>
+          <ul class="small">
+            <li>${pl(dm.ventes.length, 'pièce de vente', 'pièces de vente')} (factures et avoirs émis), en PDF${nbJointsV ? `, et ${pl(nbJointsV, 'fichier joint', 'fichiers joints')} à ces pièces` : ''}, dans le dossier « ventes »</li>
+            <li>${dm.achats.length ? `${nbJoints ? pl(nbJoints, 'justificatif') : 'aucun justificatif'} pour ${pl(dm.achats.length, 'achat')} de la période, dans le dossier « achats »` : 'aucun achat sur la période'}</li>
+            <li>la liste des pièces à imprimer et cocher (« liste-des-pieces.pdf »)</li>
+          </ul>
+          ${dm.sansJustif.length ? `<p class="warn-box small"><b>${pl(dm.sansJustif.length, 'achat')} sans justificatif</b> : ${h(dm.sansJustif.map(x => `${x.number} (${x.tiers})`).join(', '))}. La liste le dit ; joins la photo sur l'achat si tu l'as.</p>` : ''}
+          ${dm.resteSurOrdinateur.length ? `<p class="warn-box small">${pl(dm.resteSurOrdinateur.length, 'fichier')} joint dans l'application de bureau ne part pas : il est resté sur son ordinateur. La liste le nomme.</p>` : ''}
+          <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dm-ok">Télécharger le dossier (.zip)</button></div>`,
+          (root, close) => { $('#dm-ok', root).onclick = async () => {
+            const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
+            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = docById(f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+            try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); ditOuverture(await bridge.openPath(dir), dir.split(/[\\/]/).pop()); } }
+            catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
+          }; });
+      };
+      $('#exp-dossier').onclick = dossierPiecesSeules;
     });
     // ---------- onglet Achats : le journal symétrique de celui des ventes ----------
     function drawBuyJournal(p, label) {

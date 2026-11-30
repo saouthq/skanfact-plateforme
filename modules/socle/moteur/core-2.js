@@ -7898,7 +7898,7 @@
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,
     plier, correspondRecherche, rangRecherche, classerRecherche, delaiJours, typoFr,
     CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, closableMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
-    PACK_FORMAT, packPeriod, packPlan, packChecklist, packFileName, packCoverHtml,
+    PACK_FORMAT, packPeriod, packPlan, dossierDuPaquet, nomDansPaquet, packChecklist, packFileName, packCoverHtml,
     // Les justificatifs (10.14.1, S-04)
     nomsJustificatifs, justificatifsDe, sansJustificatif, referenceAchat,
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, journalEntries,

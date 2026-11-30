@@ -9017,3 +9017,36 @@ Le moteur dit aussi « touche » plutôt que « clique sur » sous une case déj
 Un rouge de GitHub réparé au passage : le test de la 1.390.59 recopiait la forme de la reprise d'une cible (« une fois »,
 un drapeau) que la 1.390.68 a changée en compte borné (deux fois au plus). Il exige maintenant la règle : la reprise est
 bornée à deux, une cible sortie de l'écran se ramène, et l'entrée dans une étape remet le compte à zéro.
+
+## 1.390.71 — le dossier du mois pour le comptable qui saisit tout lui-même
+
+Question de Skander : « est-ce qu'on peut exporter tout pour le comptable, mais pas en trucs déjà saisis, juste du brut,
+pour un comptable qui veut tout faire à la main ? Il faut bloquer personne. » La réponse était non : la Comptabilité
+proposait le journal des ventes en CSV (déjà une saisie), les PDF des factures seuls, et un e-mail avec le journal. Les
+justificatifs des achats ne sortaient que pièce par pièce.
+
+Comptabilité → Ventes propose maintenant **« Le dossier du mois (pièces seules)… »**, dans la barre du journal et dans la
+fenêtre « Envoyer au comptable » (« Ton comptable saisit tout lui-même ? »). Un seul fichier .zip, sans aucune écriture ni
+aucun journal :
+
+- `ventes/` : chaque facture et chaque avoir émis de la période, en PDF (le même qu'à l'impression, tampon compris), et
+  les fichiers joints à ces pièces ;
+- `achats/` : les justificatifs des achats de la période, tels qu'ils ont été joints (photo ou PDF), nommés d'après la
+  pièce et le fournisseur ;
+- `liste-des-pieces.pdf` : la liste à imprimer et cocher — numéro, date, client ou fournisseur, montant TTC (un avoir en
+  moins), le fichier qui la porte, et un total par tableau.
+
+Ce qui ne part pas est **nommé**, jamais oublié en silence : un achat sans justificatif est écrit « sans justificatif »
+dans la liste (et la fenêtre les nomme avant le téléchargement), un fichier joint dans l'ancienne application de bureau est
+resté sur son ordinateur et la liste le dit. Le dossier porte toute la période, quelle que soit la recherche tapée au-dessus
+du journal : c'est le mois qu'on remet, pas un extrait. Deux justificatifs du même nom ne s'écrasent pas.
+
+La règle vit dans le moteur (`dossierDuMois`, sans navigateur, testée) ; le pont n'a gagné qu'une chose : une entrée
+`piece` se lit telle quelle au lieu d'être imprimée (sans une ligne de plus, la limite du pont est tenue). Joué à la souris
+et au doigt sur l'entreprise d'exemple : un justificatif joint au téléphone ressort à l'octet près dans le dossier.
+
+Le dossier se charge à la demande (`plateforme/dossier-du-mois.js`) : la première ouverture de l'entreprise n'en porte pas
+le poids. Elle dépassait déjà son seuil de 1 Ko depuis la 1.390.70 (1 301 Ko pour 1 300) : la facture électronique
+(`teif.js`) se charge maintenant elle aussi quand on s'en sert (docs/leger.md, L16). Une preuve de la 1.388.29
+(ENTACHATS-22) est recalée sur la règle qui garde « Facture d'achat » au téléphone depuis la 1.390.70, et la règle qui le
+remontrait, devenue sans effet, est retirée.

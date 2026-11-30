@@ -20687,7 +20687,7 @@ prouver 'écarts 26 : la pièce lue d'"'"'El Fatoora sans son bandeau' modules/s
   '${luParIA ? (luParIA.teif ? bandeauLuTeif(luParIA) : bandeauLuParIA(luParIA)) : '"'"''"'"'}' '${luParIA && !luParIA.teif ? bandeauLuParIA(luParIA) : '"'"''"'"'}' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'écarts 27 : le XML joint montré comme une icône' modules/socle/ecrans/entreprise/app-1.js \
-  'if (/xml/i.test(r.type) && window.SkanTeif && r.blob) {' 'if (false) {' \
+  'if (/xml/i.test(r.type) && r.blob) {' 'if (false) {' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'écarts 28 : le XML d'"'"'une facture électronique refusé comme justificatif' serveur/v10/pieces-jointes.ts \
   '      const sorte = sorteJointeDe(fichier);' '      const sorte = sorteDe(fichier);' \
@@ -31872,9 +31872,11 @@ prouver $'l6-x3-la-date-illisible-reste' modules/socle/ecrans/entreprise/app-1.j
   $'if (!iso) { el.dataset.illisible = \'1\'; txt.setAttribute(\'aria-invalid\', \'true\');' \
   $'if (!iso) { txt.value = C.fmtDateInput(hidden.value);' \
   $'(1.387.57, ENTACHATS-17) la date d\'un achat se dit dans « Avant d\'enregistrer » : dans plus de trois mois, ou dans un mois clôturé'
+# (1.390.71) Recalée : depuis la 1.390.70, « Nouveau… » ne se cache plus au téléphone que si le « + » propose le même geste ;
+# c'est cette règle qui garde « Facture d'achat » (la tête des achats n'a pas de `data-nouveau`), plus la règle qui le remontrait.
 prouver $'l6-ea16-facture-d-achat-au-telephone' web/public/plateforme/liste.css \
-  $'  .lc-tete #new, .la-tete #new { display: inline-flex; }' \
-  $'  .lc-tete #new { display: inline-flex; }' \
+  $'.lf .puces-f, .lf-tete #new-avoir { display: none; }' \
+  $'.lf .puces-f, .lf-tete #new, .lf-tete #new-avoir { display: none; }' \
   $'(1.387.67, ENTACHATS-22) un commerce importe des ARTICLES : l\'aperçu, le bouton et le compte rendu parlent son métier'
 prouver $'l6-ea10-la-commande-est-elle-partie' modules/socle/ecrans/entreprise/app-1.js \
   $'        if (partie !== \'a\') { b.disabled' \
@@ -33463,6 +33465,44 @@ prouver 'la page pose ce que le plus propose' modules/socle/ecrans/entreprise/ap
 prouver 'la reprise d une cible reste bornee' web/public/v10/visite.js \
   'if (cur.defile && cur.redefile < 2 && !cur.mini' 'if (cur.defile && cur.redefile < 5 && !cur.mini' \
   'repoussée sous'
+# ── 1.390.71 : le dossier du mois pour le comptable qui saisit tout lui-même ──
+prouver 'dossier du mois lit le justificatif tel quel' web/public/plateforme/pont.js \
+  'const lu = f.piece ? await appel('"'"'GET'"'"', `/pieces-jointes/${f.piece}`) : await appelCompte(' 'const lu = await appelCompte(' \
+  'le pont lit un justificatif tel quel'
+prouver 'dossier du mois ne renomme pas le justificatif' web/public/plateforme/pont.js \
+  'nom: String(f.piece ? f.name : lu.nom)' 'nom: String(lu.nom)' \
+  'le pont lit un justificatif tel quel'
+prouver 'dossier du mois deux fichiers du meme nom' web/public/plateforme/dossier-du-mois.js \
+  '      while (pris.has(n.toLowerCase())) n = ' '      while (false && pris.has(n.toLowerCase())) n = ' \
+  'un second du même nom'
+prouver 'dossier du mois nomme le fichier du bureau' web/public/plateforme/dossier-du-mois.js \
+  '      if (!PIECE_EN_LIGNE.test(String(a.file || '"'"''"'"'))) {' '      if (false) {' \
+  'un second du même nom'
+prouver 'dossier du mois avoir en moins' web/public/plateforme/dossier-du-mois.js \
+  'type: r.type, tiers: r.client || '"'"''"'"', ttc: r.ttc,' 'type: r.type, tiers: r.client || '"'"''"'"', ttc: Math.abs(r.ttc),' \
+  'le dernier fichier : montants faits'
+prouver 'dossier du mois echappe la societe' web/public/plateforme/dossier-du-mois.js \
+  '<p class="sub">${esc(company.name || '"'"'Entreprise'"'"')}' '<p class="sub">${company.name || '"'"'Entreprise'"'"'}' \
+  'le dernier fichier : montants faits'
+prouver 'dossier du mois toute la periode' modules/socle/ecrans/entreprise/app-2.js \
+  'const dm = window.SkanDossierDuMois(C, data, company(), p, { label: periodLabel() });' 'const dm = window.SkanDossierDuMois(C, data, company(), { from: rows.length ? rows[0].date : p.from, to: p.to }, { label: periodLabel() });' \
+  'sur toute la période, depuis la barre'
+prouver 'dossier du mois charge a la demande' modules/socle/ecrans/entreprise/app-2.js \
+  "if (!window.SkanDossierDuMois && !await chargerScript('../plateforme/dossier-du-mois.js')) return" 'if (false) return' \
+  'sur toute la période, depuis la barre'
+prouver 'dossier du mois depuis envoyer au comptable' modules/socle/ecrans/entreprise/app-2.js \
+  '$('"'"'#cpf-dossier'"'"', root).onclick = () => { close(); dossierPiecesSeules(); }; ' '' \
+  'sur toute la période, depuis la barre'
+# ── 1.390.71, L16 : la facture électronique à la demande (docs/leger.md) ──
+prouver 'L16 teif se charge a la demande' web/public/v10/index.html \
+  $'  <script src="onboarding.js"></script>' $'  <script src="onboarding.js"></script>\n  <script src="teif.js"></script>' \
+  'S1 et S2 : la première ouverture et la suivante'
+prouver 'L16 le controle avant emission ne laisse pas passer' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!window.SkanTeif) { chargerTeif(); toast(' $'    if (!window.SkanTeif) return false; if (0) { chargerTeif(); toast(' \
+  'ne part plus avec la page : chaque usage'
+prouver 'L16 la lecture d un XML attend le module' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!await chargerTeif()) return refusTeif(' $'      if (false) return refusTeif(' \
+  'ne part plus avec la page : chaque usage'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

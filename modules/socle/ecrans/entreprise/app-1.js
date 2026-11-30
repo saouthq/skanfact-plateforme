@@ -887,6 +887,9 @@
   });
   // Le texte de l'aide : déjà là quand guide.js est entier (le développement), sinon chargé.
   const textesPrets = () => !G.textesPrets || G.textesPrets();
+  // (1.390.71, L16 ; docs/leger.md) La facture électronique (teif.js, 12 Ko) ne part plus avec la page : elle se charge quand
+  // on lit ou écrit un fichier El Fatoora, et à l'ouverture d'une facture d'une entreprise qui y est soumise.
+  const chargerTeif = () => (window.SkanTeif ? Promise.resolve(true) : chargerScript('teif.js'));
   const chargerTextes = () => (textesPrets() ? Promise.resolve(true) : chargerScript('guide-textes.js').then(ok => ok && textesPrets()));
   const SANS_RESEAU_AIDE = 'L\'aide n\'est pas encore sur ce poste, et le réseau manque : elle se charge dès qu\'il revient.';
   function info(key) {
@@ -5160,8 +5163,9 @@
         bridge.apercuPdf(r.blob, 600).then(im => { if (im && b.isConnected) { b.classList.add('vue'); b.innerHTML = `<span class="ac-pj-img"><img src="${im.adresse}" alt=""></span>${im.pages > 1 ? `<span class="ac-pdf-pages">page 1 sur ${im.pages}</span>` : ''}`; } });
         return;
       }
-      if (/xml/i.test(r.type) && window.SkanTeif && r.blob) {
-        r.blob.text().then(t => {
+      if (/xml/i.test(r.type) && r.blob) {
+        Promise.all([r.blob.text(), chargerTeif()]).then(([t]) => {
+          if (!window.SkanTeif) return;
           const l = window.SkanTeif.lireTeif(t, company()); if (!l.ok || !b.isConnected) return;
           const x = l.lecture, cu = x.currency || company().currency, mt = v => C.money(v, null, C.decimalsFor(cu));
           const ville = String((x.fournisseur && x.fournisseur.adresse) || '').split(/\n|,/).map(y => y.replace(/\b\d{4}\b/g, '').trim()).filter(Boolean).pop() || '';
@@ -9910,6 +9914,7 @@
     if ($('#wa-tel')) $('#wa-tel').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#lien-client')) $('#lien-client').onclick = () => bridge.lienClient(docById(doc.id) || doc, modal);
     if ($('#as-template')) $('#as-template').onclick = () => saveAsTemplate(doc);
+    if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif();
     if ($('#teif')) $('#teif').onclick = () => exporterTeif(docById(doc.id) || doc);
     if ($('#signer')) $('#signer').onclick = () => bridge.signerPiece(docById(doc.id) || doc, modal, () => exporterTeif(docById(doc.id) || doc));
     if ($('#make-recurring')) $('#make-recurring').onclick = () => recurrenceForm(recurrenceFromInvoice(doc), () => { toast('Contrat créé'); navigate('#/contrats'); });
@@ -11588,7 +11593,9 @@
   // Soumise à la facture électronique, une pièce dont le fichier serait refusé ne s'émet pas : c'est dit
   // avant le numéro (le serveur le refuserait de toute façon).
   function bloqueParEfacture(doc) {
-    if (!bridge.teifDuServeur || aVenir('efacture') || !company().efacture || !window.SkanTeif || !['facture', 'avoir'].includes(doc.type) || C.estTicket(doc)) return false;
+    if (!bridge.teifDuServeur || aVenir('efacture') || !company().efacture || !['facture', 'avoir'].includes(doc.type) || C.estTicket(doc)) return false;
+    // Chargé à l'ouverture de la pièce ; s'il manque encore (réseau lent), on ne laisse pas passer sans contrôle.
+    if (!window.SkanTeif) { chargerTeif(); toast('Un instant : le contrôle de la facture électronique se charge. Réessaie dans quelques secondes.', true); return true; }
     const cl = clientById(doc.clientId) || null;
     const ctl = window.SkanTeif.controleTeif(Object.assign({}, doc, { number: doc.number || 'A-EMETTRE', status: 'envoyée' }), cl, company());
     if (ctl.ok) return false;
@@ -11596,6 +11603,7 @@
     return true;
   }
   async function exporterTeif(doc) {
+    if (!await chargerTeif()) return toast('La facture électronique ne s\'est pas chargée : vérifie la connexion, puis réessaie.', true);
     const T = window.SkanTeif;
     const cl = clientById(doc.clientId);
     const orig = doc.type === 'avoir' && doc.creditOf ? docById(doc.creditOf) : null;
@@ -20364,10 +20372,11 @@
       $('#tf-r-main', root).onclick = () => { close(); sortirDuChoix(); };
       if ($('#tf-r-autre', root)) $('#tf-r-autre', root).onclick = () => { close(); const b = $('#teif-lire'); if (b) b.click(); };
     });
-    const lireTeifDe = r => {
+    const lireTeifDe = async r => {
       const nom = r.nom ? `« ${r.nom} »` : 'Ce fichier';
       const suite = 'Choisis le fichier XML que ton fournisseur ou la plateforme El Fatoora t\'a envoyé, ou saisis la pièce à la main.';
       if (!r.ok) return refusTeif(`${nom} ne se lit pas`, `${r.motif} ${suite}`);
+      if (!await chargerTeif()) return refusTeif(`${nom} ne se lit pas`, 'La lecture des factures électroniques ne s\'est pas chargée : vérifie la connexion, puis réessaie.');
       const l = window.SkanTeif.lireTeif(r.texte, company());
       if (!l.ok) return refusTeif(`${nom} n'est pas une facture électronique`, `SkanFact y cherche une facture El Fatoora et n'en trouve pas. ${suite}`, l.motif);
       const fichier = { name: r.nom, path: r.chemin || '', size: r.taille != null ? r.taille : (r.texte || '').length };

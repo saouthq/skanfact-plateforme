@@ -266,6 +266,18 @@ S1 mesurait **1 303 Ko** après la 1.388.32 (les lots de l'entreprise avaient re
   qu'elle avait dans la page). Sans réseau, l'ancien assistant prend le relais : rien n'est bloqué, et l'appel suivant
   réessaie.
 
+## L16 : la facture électronique à la demande (30/11/2026, 1.390.71)
+
+GitHub a mesuré S1 à **1 301 Ko** sur la 1.390.70. Le levier :
+
+- **`v10/teif.js`** (12 Ko en brotli) ne part plus avec la page de l'entreprise : la facture électronique est
+  « Prochainement » pour presque tous, et le module ne sert qu'à lire ou écrire un fichier El Fatoora. `app-1.js` le
+  charge par `chargerTeif()` (`chargerScript`, le contrat de L8) : à l'aperçu d'un XML joint, à la lecture d'une facture
+  reçue, à l'export du fichier, et dès l'ouverture d'une facture ou d'un avoir d'une entreprise soumise. Le contrôle avant
+  émission ne laisse jamais passer une pièce sans être vérifiée : s'il n'est pas encore là, il le dit et l'émission attend.
+- Le dossier du mois pour le comptable (1.390.71, `plateforme/dossier-du-mois.js`) naît chargé à la demande, pour la même
+  raison : il ne sert qu'une fois par mois.
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à
