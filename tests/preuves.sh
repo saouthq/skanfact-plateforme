@@ -34061,6 +34061,18 @@ prouver 'v10 1.390.116 b : la ligne lit le stock de tous les depots' modules/soc
 prouver 'v10 1.390.116 c : l inventaire passe garde l annonce' modules/socle/moteur/core-1.js \
   $'        if (manuels.has(r.id)) out.set(r.id, round3(r.valueAfter - avant));' $'        if (false) out.set(r.id, round3(r.valueAfter - avant));' \
   "$V10AO3"
+V10AP1=$'la case de remise d\'une ligne se marque, et la ligne le dit'
+V10AP2=$'la case de remise d\'une ligne se marque, et la ligne le dit'
+V10AP3=$'la fenêtre d\'émission redit une remise de 100 % avant le numéro'
+prouver 'v10 1.390.117 a : la remise de ligne a 150 ne se marque pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'              el.classList.toggle(\'champ-faute\', horsBornes);' $'              void horsBornes;' \
+  "$V10AP1"
+prouver 'v10 1.390.117 b : la ligne a 100 % de remise se tait' modules/socle/ecrans/entreprise/app-1.js \
+  $'(Number(l.discount) || 0) >= 100) r.push(\'<span class="alerte">remise de 100 %' $'(Number(l.discount) || 0) >= 1e9) r.push(\'<span class="alerte">remise de 100 %' \
+  "$V10AP2"
+prouver 'v10 1.390.117 c : la fenetre d emission ne redit pas la remise' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (gratuites.length) w.push(' $'      if (false) w.push(' \
+  "$V10AP3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

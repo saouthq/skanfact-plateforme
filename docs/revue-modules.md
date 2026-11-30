@@ -9739,3 +9739,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   la valeur du stock ne disaient plus la même chose. L'effet se relit sur le déroulé du stock (`effetsDesAjustements`) ;
   un comptage qui attend sa validation garde son annonce, puisqu'il n'a encore rien fait. Les inventaires enregistrés avant
   que SkanFact retienne la valeur de chaque écart affichent maintenant, eux aussi, leur effet relu.
+
+## 1.390.117 — Une remise hors bornes ne s'émet plus sans un mot (revue du 30/11, ROB-8)
+
+- **ROB-8** : « 150 » dans la case Remise d'une ligne se comptait 100 % sans rien dire, et la facture s'émettait à son seul
+  timbre. La case se marque en rouge (« Une remise va de 0 à 100 % : elle est comptée à 100 % » au survol), la ligne le dit
+  dessous (« remise de 100 % : cette ligne ne rapporte rien »), et la fenêtre d'émission le redit avant le numéro — pour une
+  ligne comme pour la remise de toute la pièce, dont la case se marque aussi (sa classe d'erreur n'avait pas de couleur).
+  On peut toujours émettre : une ligne offerte existe ; elle ne passe plus inaperçue.

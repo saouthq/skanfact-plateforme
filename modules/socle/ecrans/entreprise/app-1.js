@@ -7623,6 +7623,8 @@
       // (1.390.114, revue du 30/11, DIR-12) Un prix hors d'échelle (99 999 999 999 999) passait sans un mot, et l'écran
       // donnait trois sommes différentes pour la même ligne (le calcul en virgule flottante perd le millime au-delà) :
       // la ligne le DIT, au-delà d'un milliard.
+      // (1.390.117, ROB-8) Une remise de 100 % (ou plus, comptée 100) : la ligne ne rapporte plus rien, et on le dit sous elle.
+      if ((isInv || isQ) && !l.noDiscount && (Number(l.discount) || 0) >= 100) r.push('<span class="alerte">remise de 100 % : cette ligne ne rapporte rien — une remise va de 0 à 100 %</span>');
       if (Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push('<span class="alerte">montant de ligne au-delà d\'un milliard : vérifie le prix et la quantité</span>');
       const k = l.itemId || String(l.label || '').trim().toLowerCase();
       const v = k && ventes ? ventes.get(k) : null;
@@ -7731,6 +7733,10 @@
             if (el.dataset.k === 'discount') {
               el.classList.toggle('on', !videCh && Number(el.value) > 0);
               l.discount = videCh ? 0 : Math.max(0, Math.min(100, Number(el.value)));
+              // (1.390.117, revue du 30/11, ROB-8) « 150 » se comptait 100 % sans un mot : la case se marque, et la ligne le dit.
+              const horsBornes = !videCh && (Number(el.value) > 100 || Number(el.value) < 0);
+              el.classList.toggle('champ-faute', horsBornes);
+              el.title = horsBornes ? `Une remise va de 0 à 100 % : elle est comptée à ${frChiffre(l.discount)} %.` : '';
               touch(); refreshTotals(); return;
             }
             el.classList.toggle('champ-faute', videCh);
@@ -9167,6 +9173,11 @@
           w.push(`La pièce est datée de ${an}, pas de ${C.today().slice(0, 4)} : elle prendra le numéro ${e.prochaine}${e.piecesIci ? '' : `, le premier de la série ${e.prefix}-${an}`}, et sera déclarée dans l'exercice ${an}. Une faute de frappe ?`);
         } else if (ecartJ > 30) w.push(`La date de la pièce, le ${C.fmtDate(doc.date)}, est dans ${Math.round(ecartJ)} jours : une faute de frappe ? Elle serait déclarée au mois de cette date.`);
       }
+      // (1.390.117, revue du 30/11, ROB-8) Une remise de 100 % (une ligne, ou la pièce entière) se redit avant le numéro définitif :
+      // « 150 » se comptait 100 % et la facture s'émettait à son seul timbre.
+      const gratuites = (doc.lines || []).filter(l => !l.noDiscount && !C.estTitre(l) && (Number(l.discount) || 0) >= 100);
+      if (gratuites.length) w.push(`${gratuites.length > 1 ? `${gratuites.length} lignes ont` : `« ${gratuites[0].label || 'Une ligne'} » a`} une remise de 100 % : ${gratuites.length > 1 ? 'elles ne rapportent' : 'elle ne rapporte'} rien. Une remise va de 0 à 100 % : vérifie la case Remise.`);
+      if ((Number(doc.discountRate) || 0) >= 100) w.push('La remise sur toute la pièce est de 100 % : la facture ne porterait que son timbre. Vérifie la remise au pied des lignes.');
       // L'encours autorisé du client (brique 91 ; 14 § 3.2) : dit AVANT d'émettre, avec ses chiffres ; la personne décide.
       const enc = isInv || doc.type === 'livraison' ? C.depassementEncours(data, doc, co) : null;
       // (1.328.0) Un dépassement qu'un responsable a ACCORDÉ pour ce montant n'est plus un avertissement : le bouton disait
@@ -9977,6 +9988,8 @@
         const lu = chiffreLisible(er) ? lireMontant(er.value) : 0;
         const borne = Math.min(100, Math.max(0, lu));
         er.classList.toggle('erreur', borne !== lu);
+        // (1.390.117, ROB-8) La classe « erreur » n'a pas de couleur ici : la case se marque comme toute saisie refusée.
+        er.classList.toggle('champ-faute', borne !== lu);
         er.title = borne !== lu ? 'Une remise va de 0 à 100 % : elle est comptée à ' + frChiffre(borne) + ' %.' : '';
         champ.value = String(borne);
         head.oninput({ target: champ });
