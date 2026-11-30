@@ -8799,3 +8799,11 @@ Essai : `tests/moteur/apres-la-date-1390-48.test.ts`.
   versé » une fois payé).
 - Un mouvement de trésorerie « la déclaration CNSS T3 2026 » s'écrit comme les autres : « Déclaration CNSS T3 2026 ».
   Le pense-bête garde sa phrase ; seul le libellé du mouvement est mis en forme.
+
+## 1.390.57 — trois rouges de GitHub (tests qui suivent le code, ou qui attendent)
+
+- `cabinet-paie-1330` lisait la frise de la paie avant que sa feuille, chargée à la demande, soit là : les deux lignes
+  d'une étape se collaient (« 2Bulletins »). Le test attend le texte.
+- `statuts-1389` exigeait le corps de `badge` d'avant la majuscule du statut (`statutEnTete`) : il l'accepte.
+- La preuve « le refus du code qui suit sur le code de secours » n'était tombée qu'une fois sur deux : le test ne
+  comptait que la case marquée. Il vérifie aussi que la phrase du refus a disparu.

@@ -302,9 +302,12 @@ describe('le parcours, à la souris', () => {
     await q.locator('#code-perdu').click();
     await ecran(q, 'ecran.code.titre_secours');
     expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
+    // Ni la case marquée, ni la phrase du refus : celle-ci est le signe qui ne dépend pas du moment où la case se marque.
+    expect(await q.getByText(phrase('connexion.code_faux')).count()).toBe(0);
     await q.locator('#code-perdu').click();
     await ecran(q, 'ecran.code.titre');
     expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
+    expect(await q.getByText(phrase('connexion.code_faux')).count()).toBe(0);
     await champ(q, 'ecran.code.champ').fill(codeTotp(depuisBase32(secret), Date.now()));
     await bouton(q, 'ecran.code.bouton').click();
     await q.waitForURL(new RegExp(`/v10/\\?e=${ent}`), { timeout: 15_000 });

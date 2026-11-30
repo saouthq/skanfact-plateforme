@@ -141,8 +141,9 @@ describe('le pointage validé par le client, lu au Cabinet (1.330.0)', () => {
         paidDate: paye, accountId: '', method: 'especes', reference: '', issuedAt: paye }) }] })).statut).toBe(200);
     await p.reload();
     await p.locator('#pa-frise').waitFor({ timeout: 15_000 });
+    // La feuille de la paie se charge à la demande : tant qu'elle n'est pas là, les deux lignes d'une étape se collent.
+    await expect.poll(async () => espace((await p.locator('#pa-frise li').allInnerTexts())[1] || ''), { timeout: 10_000 }).toBe('2 Bulletins 1 préparé');
     const frise = (await p.locator('#pa-frise li').allInnerTexts()).map(espace);
-    expect(frise[1]).toBe('2 Bulletins 1 préparé');
     expect(frise[3]).toBe('✓ Salaires payés le seul');
     expect(erreurs).toEqual([]);
   }, 180_000);
