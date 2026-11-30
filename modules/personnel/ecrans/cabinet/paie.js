@@ -1001,7 +1001,7 @@
       ...(c.bonuses || []).map(p => { const d = src.prime(p.label); return ligne(p.label, d === 'pointage' ? calculHs(src.primeDe(p.label) || p) : d, money(p.amount)); }),
       ligne('Brut', '', money(c.gross), 'dc-total')].join('');
     const ret = [ligne('CNSS, part du salarié', `${String(r.cnssEmployee).replace('.', ',')} % du brut cotisable`, `− ${money(c.cnssEmployee)}`),
-      ligne('IRPP', `barème annuel${x.chefFamille || (c.situation || {}).headOfFamily ? ' · chef de famille' : ''}${(c.situation || {}).children ? ` · ${c.situation.children} enfant${c.situation.children > 1 ? 's' : ''}` : ''}`, `− ${money(c.irpp)}`),
+      ligne('IRPP', `barème annuel${x.chefFamille || (c.situation || {}).headOfFamily ? ' · chef de famille' : ''}${(c.situation || {}).children ? ` · ${c.situation.children} enfant${c.situation.children > 1 ? 's' : ''}${c.situation.enfantsDeduits === 0 ? ' non déduits (pas chef de famille ; À VÉRIFIER)' : ''}` : ''}`, `− ${money(c.irpp)}`),
       ligne('Contribution sociale de solidarité', `${String(r.solidarity).replace('.', ',')} % de l'imposable`, `− ${money(c.css)}`),
       ...(c.deductions || []).map(d => ligne(d.label, 'retenue', `− ${money(d.amount)}`)),
       ligne('Net à payer', [avant ? `${Number(c.net) - Number((avant.calcul || {}).net) >= 0 ? '+' : '−'} ${money(Math.abs(KC.round3(Number(c.net) - Number((avant.calcul || {}).net))))} sur le mois d'avant` : '', paiement].filter(Boolean).join(' · '), money(c.net), 'dc-total')].join('');

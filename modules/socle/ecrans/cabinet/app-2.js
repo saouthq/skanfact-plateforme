@@ -2213,6 +2213,9 @@
           }
           // Le verdict APRÈS les deux soldes : jugé avant le début, il comparait la fin à un 0.
           if (finLue) verdictFin('lu dans le relevé');
+          // (1.390.111, revue du 30/11, N1 de #11) Une fin TAPÉE se rejuge sur le fichier qu'on vient de choisir : l'écart
+          // de l'ancien fichier restait écrit en rouge sous la case.
+          else if (finTouche) verdictFin('');
           return debutLu;
         };
         const proposerDebut = lignes => {

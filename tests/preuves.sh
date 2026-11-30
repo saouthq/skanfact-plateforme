@@ -33955,6 +33955,32 @@ prouver 'v10 1.390.110 f : le bandeau d ailleurs disparaît au changement de pag
   $'    if (d.n > 0) ailleursVu = d;\n' $'' \
   "$V10AI6"
 
+# (1.390.111) Quatre chiffres
+V10AJ1='les enfants ne se déduisent que chez le chef de famille'
+V10AJ2='les enfants ne se déduisent que chez le chef de famille'
+V10AJ3='un paiement groupé plus grand'
+V10AJ4='la fiche client dit le jour où un chèque a été reçu'
+V10AJ5='l'"'"'écart d'"'"'un relevé se rejuge'
+prouver 'v10 1.390.111 a : les enfants se déduisent sans chef de famille' modules/personnel/moteur/compta-paie.js \
+  $'const children = emp.headOfFamily ? Math.min(Number(emp.children) || 0, Number(s.maxChildren) || 0) : 0;' $'const children = Math.min(Number(emp.children) || 0, Number(s.maxChildren) || 0);' \
+  "$V10AJ1"
+prouver 'v10 1.390.111 b : le serveur déduit les enfants sans chef de famille' moteur/paie.ts \
+  $'const enfants = salarie.chefDeFamille ? Math.min(salarie.enfants ?? 0, bareme.enfantsMax) : 0;' $'const enfants = Math.min(salarie.enfants ?? 0, bareme.enfantsMax);' \
+  "$V10AJ2"
+prouver 'v10 1.390.111 c : le paiement groupé de trop garde son bouton vert' modules/socle/ecrans/entreprise/app-1.js \
+  $'        $(\'#ok\', root).disabled = trop;\n' $'' \
+  "$V10AJ3"
+prouver 'v10 1.390.111 d : la fiche client date le chèque à son échéance' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.fmtDate((p.effet && p.effet.recuLe) || p.date)}${p.effet && p.effet.recuLe && p.effet.recuLe !== p.date ? `<small>à la banque' $'${C.fmtDate(p.date)}${p.effet && p.effet.recuLe && p.effet.recuLe !== p.date ? `<small>à la banque' \
+  "$V10AJ4"
+prouver 'v10 1.390.111 e : l écart du relevé reste celui de l ancien fichier' modules/socle/ecrans/cabinet/app-2.js \
+  $'          else if (finTouche) verdictFin(\'\');\n' $'' \
+  "$V10AJ5"
+V10AJ6='l'"'"'impôt annuel s'"'"'arrondit juste au demi-millime'
+prouver 'v10 1.390.111 f : l impôt annuel arrondit le demi-millime en dessous' modules/personnel/moteur/compta-paie.js \
+  $'    return Math.round(tax / 1e6) / 1000;' $'    return Math.round(tax / 1e6 - 1e-9) / 1000;' \
+  "$V10AJ6"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -46,7 +46,10 @@ describe('le bulletin de paie', () => {
   it('un régime sans IRPP n\'en retient pas ; les enfants au-delà du plafond ne comptent pas', () => {
     const saisie = { brut: 3_000_000n, joursOuvrables: 26_000n };
     expect(calculerBulletin({}, saisie, { ...BAREME, sansIrpp: true }).irpp).toBe(0n);
-    expect(calculerBulletin({ enfants: 6 }, saisie, BAREME).deductionsFamille).toBe(400_000n);
+    // Chef de famille : 300 + 4 enfants au plus × 100 (6 déclarés) = 700 DT.
+    expect(calculerBulletin({ chefDeFamille: true, enfants: 6 }, saisie, BAREME).deductionsFamille).toBe(700_000n);
+    // (1.390.111, N10-1) Pas chef de famille : les enfants ne se déduisent pas (Code de l'IRPP, art. 40 ; À VÉRIFIER).
+    expect(calculerBulletin({ enfants: 2 }, saisie, BAREME).deductionsFamille).toBe(0n);
   });
 
   it('l\'écriture du bulletin : le brut et les charges au débit ; l\'État, la CNSS et le salarié au crédit', () => {

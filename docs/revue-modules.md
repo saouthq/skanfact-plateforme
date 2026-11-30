@@ -9664,3 +9664,17 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **PONT-8** : archiver un dossier sous mandat cite ce que CE mandat confie.
 - **ROB-3** : le bandeau « fait sur un autre poste » reste d'une page à l'autre jusqu'à « Mettre à jour », et compte les
   fiches clients créées ailleurs.
+
+## 1.390.111 — Quatre chiffres
+
+- **N10-1** : les enfants à charge se déduisent chez le CHEF DE FAMILLE seulement (Code de l'IRPP, art. 40 — À VÉRIFIER
+  avec l'expert-comptable), dans le moteur de l'écran (`computePayslip`) comme dans celui du serveur (`moteur/paie.ts`) ;
+  la ligne IRPP du bulletin du Cabinet dit « non déduits » quand c'est le cas. Une salariée « pas chef de famille » avec
+  deux enfants : 98,031 d'IRPP par mois au lieu de 93,864.
+- **V-12** : un paiement groupé plus grand que ce que doivent les factures cochées éteint son bouton, et dit pourquoi.
+- **V-13** : l'onglet Paiements de la fiche client dit le jour où un chèque ou une traite a été REÇU, l'échéance dessous.
+- **N1 (#11)** : l'écart d'un relevé bancaire se rejuge sur le fichier qu'on vient de choisir.
+- **Impôt annuel, le demi-millime** : l'écran calculait le barème progressif en virgule flottante, et 89,370 × 15 %
+  (13,4055) s'arrondissait à 13,405 ; il compte désormais en entiers (millimes × dix-millièmes de point), comme le
+  serveur : 13,406. Le banc de la paie (contre la v10 figée) admet cet écart d'un millime sur l'annuel seul, à condition
+  que l'impôt du mois et le net soient identiques.

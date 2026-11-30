@@ -11313,6 +11313,11 @@
         const nb = parts.filter(([, m]) => m > 0.0005).length, tc = totalC();
         $('#ok', root).innerHTML = `${lfIc('coche', 15, 2.4)}Enregistrer${montant > 0 && nb ? ` sur ${pl(nb, 'facture')}${montant > tc + 0.0005 ? ` · ${C.money(C.round3(montant - tc), cur)} de trop` : montant < tc - 0.0005 ? ` · reste dû ${C.money(C.round3(tc - montant), cur)}` : ' · toutes soldées'}` : ''}`;
         majAvertValide($('#ee-valide', root), dateDansLaPeriodeValidee([v.date], annoncer), v.date, { sujet: 'Ce paiement', fem: false, neuve: true, geste: 'En l\'enregistrant' });
+        // (1.390.111, revue du 30/11, V-12) Un montant plus grand que ce que les factures cochées doivent : le bouton s'éteint et
+        // dit pourquoi, par la phrase du refus — il restait vert et refusait au clic.
+        const trop = montant > tc + 0.0005;
+        $('#ok', root).disabled = trop;
+        $('#ok', root).title = trop ? `Les factures cochées ne doivent plus que ${C.money(tc, cur)} : coche une facture de plus, ou enregistre le surplus sur la facture qu'il règle.` : '';
       }
       $$('[data-coche]', root).forEach(x => x.onchange = () => { mE.value = C.money(totalC(), null, C.decimalsFor(cur)); annoncer(); });
       fE.addEventListener('input', annoncer); fE.addEventListener('change', annoncer); annoncer();
@@ -12618,7 +12623,7 @@
       const total = C.round3(recus.reduce((t, x) => t + enBase(x), 0)), rendu = C.round3(-rendus.reduce((t, x) => t + enBase(x), 0));
       return `<div class="cf-o-t"><span class="mu">${recus.length ? `${pl(recus.length, 'paiement')} · ${mo(total)} reçus` : 'Rien de reçu'}${rendus.length ? ` · ${pl(rendus.length, 'remboursement')} · ${mo(rendu)} rendus` : ''}${sum.rsASubir > 0.0005 ? ` · il gardera encore ${mo(sum.rsASubir)} de retenue à la source en payant, pour l'État` : ''}</span></div>
         <div class="scroll-x"><table class="cf-mini"><thead><tr><th>Reçu le</th><th>Sur</th><th>Moyen</th><th class="r">Montant</th></tr></thead><tbody>
-        ${(fpPaiements = feuilletFiche(c.id, 'paiements', paiements)).rows.map(({ p, d }) => `<tr class="clic" data-doc="${h(d.id)}"><td class="nw">${C.fmtDate(p.date)}</td><td><b>${h(d.number)}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}</td><td>${h(methodLabel(p.method))}${p.reference ? `<small>${h(p.reference)}</small>` : ''}</td><td class="r">${C.money(Number(p.amount) || 0, d.currency || cur)}${C.estRemboursement && C.estRemboursement(p) ? '<small>rendu au client</small>' : ''}</td></tr>`).join('')}
+        ${(fpPaiements = feuilletFiche(c.id, 'paiements', paiements)).rows.map(({ p, d }) => `<tr class="clic" data-doc="${h(d.id)}"><td class="nw">${/* (1.390.111, revue du 30/11, V-13) Un chèque ou une traite : le jour où on l'a REÇU, l'échéance dessous. */''}${C.fmtDate((p.effet && p.effet.recuLe) || p.date)}${p.effet && p.effet.recuLe && p.effet.recuLe !== p.date ? `<small>à la banque le ${C.fmtDate(p.date)}</small>` : ''}</td><td><b>${h(d.number)}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}</td><td>${h(methodLabel(p.method))}${p.reference ? `<small>${h(p.reference)}</small>` : ''}</td><td class="r">${C.money(Number(p.amount) || 0, d.currency || cur)}${C.estRemboursement && C.estRemboursement(p) ? '<small>rendu au client</small>' : ''}</td></tr>`).join('')}
         </tbody></table></div>${fpPaiements.pied('paiement')}
         <p class="cf-pied">${lfIc('aide', 13)} Un paiement s'enregistre sur la facture qu'il règle.</p>`;
     }

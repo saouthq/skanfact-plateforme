@@ -152,11 +152,13 @@
       // La tranche ne porte que sur la part du revenu comprise entre `from` et `to` — surtout pas sur
       // toute la tranche quand le revenu s'arrête au milieu (c'est l'erreur classique du barème).
       const slice = Math.max(0, Math.min(total, to) - from);
-      if (slice > 0) tax += slice * (Number(b.rate) || 0) / 100;
+      // (1.390.111) En millimes et en dix-millièmes de point, entiers : en virgule flottante, 89,370 × 15 % donnait
+      // 13,40549… et s'arrondissait à 13,405 au lieu de 13,406 (le demi-millime pile). Le serveur calcule en entiers.
+      if (slice > 0) tax += Math.round(slice * 1000) * Math.round((Number(b.rate) || 0) * 10000);
       from = to;
       if (from >= total) break;
     }
-    return round3(tax);
+    return Math.round(tax / 1e6) / 1000;
   }
 
   // Le calcul d'un bulletin. `input` porte ce qui varie d'un mois à l'autre :
@@ -197,7 +199,10 @@
     const afterCnss = round3(cnssBase - cnssEmployee);
     const annualAfterCnss = round3(afterCnss * 12);
     const pro = round3(Math.min(annualAfterCnss * (Number(s.proRate) || 0) / 100, Number(s.proCap) || 0));
-    const children = Math.min(Number(emp.children) || 0, Number(s.maxChildren) || 0);
+    // (1.390.111, revue du 30/11, N10-1) Les enfants à charge se déduisent chez le CHEF DE FAMILLE seulement (Code de l'IRPP,
+    // art. 40) : une salariée « pas chef de famille » avec deux enfants voyait 200 DT par an retranchés de son imposable.
+    // À VÉRIFIER avec l'expert-comptable (cas du conjoint qui ne travaille pas, de la garde).
+    const children = emp.headOfFamily ? Math.min(Number(emp.children) || 0, Number(s.maxChildren) || 0) : 0;
     const family = round3((emp.headOfFamily ? (Number(s.headOfFamily) || 0) : 0) + children * (Number(s.perChild) || 0));
     const annualTaxable = round3(Math.max(0, annualAfterCnss - pro - family));
     const irppYear = regime.sansIrpp ? 0 : irppAnnual(annualTaxable, s.brackets || DEFAULT_PAYROLL.brackets);
@@ -243,7 +248,7 @@
         perChild: Number(s.perChild) || 0, maxChildren: Number(s.maxChildren) || 0, sansIrpp: !!regime.sansIrpp,
         brackets: (s.brackets || DEFAULT_PAYROLL.brackets).map(b => ({ upTo: b.upTo == null ? null : Number(b.upTo), rate: Number(b.rate) || 0 }))
       },
-      situation: { headOfFamily: !!emp.headOfFamily, children: Number(emp.children) || 0 },
+      situation: { headOfFamily: !!emp.headOfFamily, children: Number(emp.children) || 0, enfantsDeduits: children },
       ...(cssFinie ? { cssFinie: CSS_JUSQU_AU } : {})
     };
   }

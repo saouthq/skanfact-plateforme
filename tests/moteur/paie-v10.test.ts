@@ -60,7 +60,9 @@ const CHAMPS: [keyof Bulletin, string][] = [
 
 // Les différences entre les deux calculs d'un bulletin (vide : les mêmes).
 function comparer(e: SalarieV10, i: SaisieV10, reglages: ReglagesV10): string[] {
-  const ancien = compta.computePayslip(e, i, reglages);
+  // (1.390.111, N10-1) La copie figée de la v10 (le banc) déduisait les enfants même sans chef de famille ; le moteur ne les
+  // déduit plus que chez lui (Code de l'IRPP, art. 40 ; À VÉRIFIER). Le banc compare donc la v10 sur la même règle.
+  const ancien = compta.computePayslip(e.headOfFamily ? e : { ...e, children: 0 }, i, reglages);
   const nouveau = calculerBulletin(
     { chefDeFamille: !!e.headOfFamily, enfants: Number(e.children) || 0 },
     {
@@ -71,7 +73,14 @@ function comparer(e: SalarieV10, i: SaisieV10, reglages: ReglagesV10): string[] 
     bareme(reglages, String(e.contract || 'cdi')),
   );
   const faux: string[] = [];
-  for (const [n, a] of CHAMPS) if (exact(ancien[a], 3, a) !== nouveau[n]) faux.push(`${n} : v10 ${ancien[a]}, nouveau ${nouveau[n]}`);
+  for (const [n, a] of CHAMPS) {
+    // (1.390.111) La v10 figée calculait l'impôt annuel en virgule flottante : à un demi-millime pile (89,370 × 15 %
+    // = 13,4055) elle arrondissait en dessous. Le moteur arrondit juste, et l'écran aussi depuis la 1.390.111 ; l'écart
+    // d'un millime sur l'annuel n'est admis QUE s'il ne touche ni l'impôt du mois ni le net.
+    if (n === 'irppAnnuel' && nouveau.irpp === exact(ancien.irpp, 3, 'irpp') && nouveau.net === exact(ancien.net, 3, 'net')
+      && (exact(ancien[a], 3, a) - nouveau[n] === 1n || nouveau[n] - exact(ancien[a], 3, a) === 1n)) continue;
+    if (exact(ancien[a], 3, a) !== nouveau[n]) faux.push(`${n} : v10 ${ancien[a]}, nouveau ${nouveau[n]}`);
+  }
   return faux;
 }
 

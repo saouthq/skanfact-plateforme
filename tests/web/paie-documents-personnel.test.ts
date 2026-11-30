@@ -71,7 +71,8 @@ describe('les documents du personnel de l\'entreprise', () => {
     // Ce que le moteur commun propose, sans sortie, au 31 mars puis au 30 juin (deux chemins, un chiffre).
     const donnees = { employees: [un], payslips: [fevrier], leaves: [], payrollSettings: {} };
     const auMars = compta.indemniteConges(donnees, 's1', '2026-03-31').montant, auJuin = compta.indemniteConges(donnees, 's1', '2026-06-30').montant;
-    expect([auMars, auJuin]).toEqual([225.216, 450.432]);
+    // (1.390.108, GEST-13) Calculé sur le salaire d'un jour EXACT : 1 301,25 × 9 / 26 = 450,4327 (450,432 en arrondissant d'abord le jour).
+    expect([auMars, auJuin]).toEqual([225.216, 450.433]);
 
     const erreurs: string[] = [];
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();

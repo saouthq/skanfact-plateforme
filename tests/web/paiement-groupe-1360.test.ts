@@ -120,8 +120,9 @@ describe('un client règle plusieurs factures d\'un seul virement (1.360.0)', ()
     await fenetre().locator('[name=amount]').fill('3000');
     // (1.388.27, issue 15 V-12) Le trop se dit sur le bouton pendant la frappe (3 000 − 2 026 = 974).
     await expect.poll(async () => net(await fenetre().locator('#ok').innerText())).toMatch(/· 974,000 DT de trop$/);
-    await fenetre().locator('#ok').click();
-    await expect.poll(async () => net(await p.locator('body').innerText()), { timeout: 10_000 }).toContain('Les factures cochées ne doivent plus que 2 026,000 DT');
+    // (1.390.111, V-12) Le bouton s'éteint et dit pourquoi : il restait vert et refusait au clic.
+    expect(await fenetre().locator('#ok').isDisabled()).toBe(true);
+    expect(net(String(await fenetre().locator('#ok').getAttribute('title')))).toContain('Les factures cochées ne doivent plus que 2 026,000 DT');
     expect(await p.locator('#modal-root .modal').count()).toBe(1);
     await fermerFenetres();
 

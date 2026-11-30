@@ -82,7 +82,9 @@ export function calculerBulletin(salarie: Salarie, saisie: SaisieMois, bareme: B
   const annuel = apresCnss * 12n;
   const pro = auTaux(annuel, bareme.fraisPro);
   const fraisPro = pro < bareme.plafondFraisPro ? pro : bareme.plafondFraisPro;
-  const enfants = Math.min(salarie.enfants ?? 0, bareme.enfantsMax);
+  // (1.390.111, revue du 30/11, N10-1) Les enfants se déduisent chez le chef de famille seulement (Code de l'IRPP, art. 40 ;
+  // À VÉRIFIER) : le même calcul que l'écran (`computePayslip`, compta-paie.js).
+  const enfants = salarie.chefDeFamille ? Math.min(salarie.enfants ?? 0, bareme.enfantsMax) : 0;
   const deductionsFamille = (salarie.chefDeFamille ? bareme.chefDeFamille : 0n) + BigInt(enfants) * bareme.parEnfant;
   const reste = annuel - fraisPro - deductionsFamille;
   const imposableAnnuel = reste > 0n ? reste : 0n;
