@@ -229,6 +229,28 @@ describe('la facture au choix', () => {
   });
 });
 
+describe('1.390.93 — un paiement noté dans la console', () => {
+  it('clôt le choix d\'offre qui l\'attendait : plus de facture préparée sur ce choix ; un choix suivant attend de nouveau (NCONS-1)', async () => {
+    const c = await abonnee('Menuiserie Payée', 3);
+    const par = (await admin.query("select utilisateur from socle.membre where entreprise = $1 and 'proprietaire' = any(roles)", [c.id])).rows[0].utilisateur;
+    await admin.query("insert into plateforme.offre_choisie (entreprise, offre, periodicite, par, le) values ($1, 'essentiel', 'annuel', $2, now() - interval '1 hour')", [c.id, par]);
+    const attente = async () => (await admin.query('select plateforme.offre_choisie_en_attente($1) v', [c.id])).rows[0].v;
+    const aFacturer = async () => (await admin.query('select plateforme.choix_a_facturer($1) v', [c.id])).rows[0].v as unknown[];
+    expect(await attente()).toMatchObject({ offre: 'essentiel', periodicite: 'annuel' });
+    expect(await aFacturer()).toHaveLength(1);
+    // Un paiement en ligne (« systeme ») suit une facture déjà préparée : il ne clôt rien de plus.
+    await admin.query("insert into plateforme.evenement_abonnement (entreprise, nature, par, motif) values ($1, 'paye', 'systeme', 'payée en ligne')", [c.id]);
+    expect(await aFacturer()).toHaveLength(1);
+    // La direction note le virement d'une facture faite ailleurs : le choix est payé, rien ne se prépare sur lui.
+    await admin.query("insert into plateforme.evenement_abonnement (entreprise, nature, par, motif) values ($1, 'paye', 'exploitation', 'virement reçu')", [c.id]);
+    expect(await attente()).toBeNull();
+    expect(await aFacturer()).toEqual([]);
+    // Un choix fait APRÈS ce paiement attend de nouveau.
+    await admin.query("insert into plateforme.offre_choisie (entreprise, offre, periodicite, par, le) values ($1, 'complet', 'mensuel', $2, now() + interval '1 second')", [c.id, par]);
+    expect(await attente()).toMatchObject({ offre: 'complet' });
+  });
+});
+
 describe('ce que le client fait lui-même', () => {
   it('« Ne pas renouveler » puis le reprendre, pendant la période payée ; l\'histoire dit que c\'est le client ; un commercial ne le fait pas', async () => {
     const e = await abonnee('Pressing Hésitant', 2);

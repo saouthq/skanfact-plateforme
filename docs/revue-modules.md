@@ -9387,3 +9387,12 @@ Revue indépendante, UXC-4 et UXC-6.
   du relevé n'est plus proposé, et la fenêtre refuse en disant ce qu'il faut choisir.
 - **Valider un lot laisse au brouillard les écritures d'un mois déjà déposé**, comme la fenêtre le promettait : elles
   partaient quand même, se validaient et se numérotaient dans un mois déclaré. Le compte rendu les nomme avec leur mois.
+
+## 1.390.93 — Un paiement noté dans la console clôt le choix d'offre (30/11/2026)
+
+Revue indépendante, NCONS-1.
+
+- **Le virement d'une facture faite ailleurs, noté dans la console, clôt le choix d'offre qui l'attendait.** Seule une
+  facture préparée après le choix l'écartait : la console proposait encore « Préparer sa facture… » pour une seconde
+  année, le client lisait « SkanFact prépare ta facture sur ce choix », et le facturier l'aurait préparée seul. Les cinq
+  lectures du choix qui attend en tiennent compte (migration 0248) ; un choix fait après ce paiement attend de nouveau.

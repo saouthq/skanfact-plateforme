@@ -33607,6 +33607,14 @@ prouver 'v10 1.390.92 b : le mois déposé validé quand même' modules/socle/ec
   'ids: aValider.map(e => e.id)' 'ids: cibles.map(e => e.id)' \
   "$V10O2"
 
+V10P1='clôt le choix d'\''offre qui l'\''attendait : plus de facture préparée sur ce choix ; un choix suivant attend de nouveau (NCONS-1)'
+prouver 'v10 1.390.93 a : le choix payé reste en attente' base/migrations/0248_choix_paye_dans_la_console.sql \
+  '     and not exists (select 1 from plateforme.evenement_abonnement ev where ev.entreprise = c.entreprise and ev.nature = '\''paye'\'' and ev.par = '\''exploitation'\'' and ev.le >= c.le)
+   order by c.le desc limit 1
+$$;' '   order by c.le desc limit 1
+$$;' \
+  "$V10P1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
