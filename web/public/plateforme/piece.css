@@ -1450,7 +1450,11 @@
   #view:has(> .a-deux) > .a-deux { order: 2; display: block; }
   #view:has(> .a-deux) > .stats.a-ch { order: 3; margin-top: 16px; }
   #view .a-deux .a-graph, #view .a-deux .a-d { display: none; }
-  #view .stats.a-ch > .stat.ch-c:nth-child(n+3) { display: none; }
+  /* (1.390.104, revue du 30/11, UXE-15) « Facturé en novembre » reste au téléphone, avant « Tu dois » : c'est ce qu'une
+     commerçante vient lire le lendemain de sa première vente. Les autres cartes restent à l'ordinateur. */
+  #view .stats.a-ch > .stat.ch-c:not([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: none; }
+  #view .stats.a-ch > .stat.ch-c[data-stat="ca-mois"] { order: 1; }
+  #view .stats.a-ch > .stat.ch-c[data-stat="dois"] { order: 2; }
 }
 
 /* (1.157.0) L'accueil : les bandeaux dans la charte, le commercial, le hors ligne, la bulle d'un mois, la fenêtre d'accord. */

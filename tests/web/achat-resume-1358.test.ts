@@ -106,7 +106,7 @@ describe('1.357.8 : le résumé de l\'achat dit ce qu\'en a fait le cabinet, ran
 
     // 1. Au brouillard : le résumé le dit, la frise aussi (« vue », plus « attend le justificatif ») — même le cabinet appris tard.
     const p = await ouvrir(true);
-    await expect.poll(() => compta(p), { timeout: 15_000 }).toMatch(/^Comptabilité Au journal des achats, au brouillard : (ton cabinet la validera|pas encore validée)\. · voir l'écriture$/);
+    await expect.poll(() => compta(p), { timeout: 15_000 }).toMatch(/^Comptabilité (Ton comptable la retrouve dans ses livres et la validera|Rangée dans ta comptabilité : rien à faire de ton côté)\. · voir l'écriture$/);
     await expect.poll(() => etape(p), { timeout: 15_000 }).toBe('vue, pas encore validée');
     expect(await p.locator('#ed-fr-cab').getAttribute('class')).not.toMatch(/\bfait\b/);
 
@@ -205,7 +205,7 @@ describe('1.357.8 : le résumé de l\'achat dit ce qu\'en a fait le cabinet, ran
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/achat/a-1`);
     await p.reload();
     await p.locator('#lecture-piece').waitFor({ timeout: 20_000 });
-    await expect.poll(() => compta(p), { timeout: 15_000 }).toMatch(new RegExp(`^Comptabilité Au journal des achats, au brouillard : (ton cabinet la validera|pas encore validée)\\. Modifiée après la validation de l'écriture n° ${numero} : (ton cabinet|la comptabilité) reçoit la correction\\. · voir l'écriture$`));
+    await expect.poll(() => compta(p), { timeout: 15_000 }).toMatch(new RegExp(`^Comptabilité (Ton comptable la retrouve dans ses livres et la validera|Rangée dans ta comptabilité : rien à faire de ton côté)\\. Modifiée après la validation de l'écriture n° ${numero} : (ton cabinet|la comptabilité) reçoit la correction\\. · voir l'écriture$`));
     await expect.poll(() => etape(p), { timeout: 15_000 }).toBe('corrigée depuis la validation, à revalider');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'achat-resume-1358-3-corrigee.png') });
 

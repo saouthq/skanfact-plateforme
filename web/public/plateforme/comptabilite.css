@@ -101,6 +101,12 @@
    qui défile au doigt (ils prenaient trois rangées avant le contenu). */
 .cp-tete .fd-sous .warn-text { white-space: nowrap; }
 @media (max-width: 1240px) { .cp-mo small { white-space: normal; overflow: visible; line-height: 1.2; } }
+/* (1.390.104, revue du 30/11, UXE-13) Sur une tablette (768), douze cases de 29 px : « en cours » sortait de la case de
+   novembre, « à venir » de celle de décembre. Entre le téléphone et l'ordinateur, la frise passe sur deux rangées de six. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .cp-an { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .cp-an-t, .cp-ex { grid-column: 1 / -1; }
+}
 @media (max-width: 760px) {
   .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }
   .cp-an-t { flex: 0 0 auto; }

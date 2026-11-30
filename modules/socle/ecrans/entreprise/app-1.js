@@ -4683,6 +4683,9 @@
   // AVO-2026-001 à « 506,940 DT » pendant que la liste des factures, sur le même poste, disait
   // « − 506,940 DT » — et une facture en euros y passait en dinars. Deux écrans qui montrent la
   // même pièce ne peuvent pas dire deux montants (règle 6.8.1).
+  // (1.390.104, revue du 30/11, UXE-4) Une pièce rangée au journal, pas encore validée : ce que la gérante en sait, sans les
+  // mots du comptable. La vente comme l'achat.
+  const enComptabiliteDit = cab => (cab ? 'Ton comptable la retrouve dans ses livres et la validera.' : 'Rangée dans ta comptabilité : rien à faire de ton côté.');
   const montantDeListe = d => { const t = C.computeTotals(d, company()); return d.type === 'avoir' ? -t.netToPay : (['facture', 'proforma'].includes(d.type) ? t.netToPay : t.totalTTC); };
 
   // Colonnes d'une liste de documents. `get` sert à l'affichage, `val` au tri (nombre ou texte comparable).
@@ -7321,7 +7324,8 @@
         const cab = !!(messagerieVue && messagerieVue.cabinet);
         el.querySelector('dd').innerHTML = (x.statut === 'validee'
           ? `Validée${cab ? ' par ton cabinet' : ''} le ${C.fmtDate(x.valideeLe)}${x.numero ? `, écriture n° ${h(String(x.numero))}` : ''}.`
-          : `Au journal des ventes, au brouillard : ${cab ? 'ton cabinet la validera' : 'pas encore validée'}.`) + (charte && x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');
+          // (1.390.104, UXE-4) Un commerçant ne lit pas « au brouillard : pas encore validée » : il croit qu'il manque un geste.
+          : enComptabiliteDit(cab)) + (charte && x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');
         el.hidden = false;
         // (maquette « l'écriture ») Les lignes que la vente a passées au journal, débit et crédit, telles que le comptable les lit.
         const lien = $('#lp-ecriture', el);
@@ -8860,7 +8864,8 @@
         })()}` : isExtra && !isProforma ? `<div class="ed-net"><span class="k">Total TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s">rien n'est dû sur ${h(leAutre)} : seule la facture se paie</span></div>` : `<div class="ed-net"><span class="k">${isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><span class="v"><b>${nu(net)}</b> <small>${h(({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(cur)] || cur)}</small></span><span class="s${cur !== company().currency && !(Number(doc.exchangeRate) > 0) ? ' ko' : ''}">${cur !== company().currency
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
-        const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(isQ || (isExtra && !isProforma) ? t.totalTTC : net, cur);
+        // (1.390.104, UXE-3) Le pied du téléphone dit le montant de la carte : une pièce sans ligne ne doit rien, pas le timbre.
+        const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || (isExtra && !isProforma) ? t.totalTTC : net, cur);
         const rs = $('#rs-du-client');
         if (rs) {
           const duClient = doc.clientId && Number(doc.withholdingRate) > 0 && Number(doc.withholdingRate) === Number(clientWithholding(doc.clientId));
@@ -19846,7 +19851,7 @@
         const dd = el.querySelector('dd');
         dd.innerHTML = (x.statut === 'validee'
           ? `Validée${cab ? ' par ton cabinet' : ''}${x.valideeLe ? ` le ${C.fmtDate(x.valideeLe)}` : ''}${x.numero ? `, écriture n° ${h(String(x.numero))}` : ''}.`
-          : `Au journal des achats, au brouillard : ${cab ? 'ton cabinet la validera' : 'pas encore validée'}.`)
+          : enComptabiliteDit(cab))
           // (1.388.41, PONT-2) Modifiée après la validation : l'écriture validée a été contre-passée, la nouvelle attend.
           + (x.corrigee ? ` Modifiée après la validation${x.corrigee.numero ? ` de l'écriture n° ${h(String(x.corrigee.numero))}` : ''} : ${cab ? 'ton cabinet' : 'la comptabilité'} reçoit la correction.` : '')
           + (x.lignes && x.lignes.length ? ' · <a href="#" id="lp-ecriture">voir l\'écriture</a>' : '');

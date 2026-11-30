@@ -67,7 +67,7 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
   it('au clavier, le compte se crée case après case ; le message se lit en haut ; la ville ouvre l\'adresse', async () => {
     const { p, erreurs } = await nouvellePage();
     await p.goto(serveur.adresse);
-    await p.getByRole('button', { name: 'Je gère une entreprise', exact: true }).click();
+    await p.getByRole('button', { name: 'Créer mon compte entreprise', exact: true }).click();
     const caseDe = (libelle: RegExp) => p.locator('label.field').filter({ hasText: libelle }).locator('input');
     await expect.poll(() => caseDe(/ton nom/i).evaluate((e) => e === document.activeElement)).toBe(true);
     // Aucun « i » d'aide dans l'ordre de la touche Tab : tapé d'une traite, chaque morceau tombe dans sa case.

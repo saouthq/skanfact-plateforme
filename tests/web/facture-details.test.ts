@@ -217,7 +217,7 @@ describe('le lot facture, à l\'écran', () => {
     // (1.162.0) La maquette ne dessine pas l'affaire d'une pièce émise : elle ne se choisit qu'au brouillon (écart écrit
     // dans docs/maquettes-appliquees.md, à dessiner avant de revenir).
     expect(await p.locator('#ed-affaire').isVisible()).toBe(false);
-    await expect.poll(() => p.locator('#lp-compta').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Comptabilité Au journal des ventes, au brouillard : pas encore validée. · voir l\'écriture');
+    await expect.poll(() => p.locator('#lp-compta').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toBe('Comptabilité Rangée dans ta comptabilité : rien à faire de ton côté. · voir l\'écriture');
     const vente = ((await api('GET', `/entreprises/${ent}/compta/ecritures?journal=VT&piece=FAC-2026-001`, jeton)).corps.ecritures as { id: string }[]);
     expect(vente.length).toBe(1);
     const validee = await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, jeton, { ids: [vente[0]?.id] });

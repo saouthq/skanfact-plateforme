@@ -33776,6 +33776,27 @@ prouver 'v10 1.390.103 d : les timbres oubliés du versement' modules/socle/mote
   'total: round3(tva + timbres + retenues + paie)' 'total: round3(tva + retenues + paie)' \
   "$V10AB4"
 
+V10AC1='UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour une pièce sans ligne'
+V10AC2='UXE-4 : la pièce rangée au journal se dit sans les mots du comptable, vente et achat'
+V10AC3='UXE-5 et UXE-8 : on crée son compte, et la vitrine ne promet pas El Fatoora'
+V10AC4='UXE-13 : sur une tablette, la frise des mois passe sur deux rangées de six'
+V10AC5='UXE-15 : au téléphone, « Facturé ce mois » reste, avant « Tu dois »'
+prouver 'v10 1.390.104 a : le pied du téléphone compte le timbre d une pièce vide' modules/socle/ecrans/entreprise/app-1.js \
+  'C.money(sansLigne && !isQ ? 0 : isQ ||' 'C.money(isQ ||' \
+  "$V10AC1"
+prouver 'v10 1.390.104 b : la vente au brouillard pas encore validée' modules/socle/ecrans/entreprise/app-1.js \
+  'const enComptabiliteDit = cab => (cab ? '\''Ton comptable la retrouve dans ses livres et la validera.'\'' : '\''Rangée dans ta comptabilité : rien à faire de ton côté.'\'');' 'const enComptabiliteDit = cab => `au brouillard : ${cab ? '\''ton cabinet la validera'\'' : '\''pas encore validée'\''}.`;' \
+  "$V10AC2"
+prouver 'v10 1.390.104 c : la vitrine acceptée par El Fatoora' web/src/textes.ts \
+  ''\''ecran.vitrine.acceptee'\'': '\''numérotée et scellée'\'',' ''\''ecran.vitrine.acceptee'\'': '\''acceptée par El Fatoora'\'',' \
+  "$V10AC3"
+prouver 'v10 1.390.104 d : la frise des mois serrée sur une tablette' web/public/plateforme/comptabilite.css \
+  '  .cp-an { grid-template-columns: repeat(6, minmax(0, 1fr)); }' '  .cp-an { grid-template-columns: auto repeat(12, minmax(0, 1fr)) auto; }' \
+  "$V10AC4"
+prouver 'v10 1.390.104 e : Facturé caché au téléphone' web/public/plateforme/piece.css \
+  '  #view .stats.a-ch > .stat.ch-c:not([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: none; }' '  #view .stats.a-ch > .stat.ch-c:nth-child(n+3) { display: none; }' \
+  "$V10AC5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

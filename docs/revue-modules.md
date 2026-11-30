@@ -9528,3 +9528,19 @@ Revue indépendante, UXE-1, UXE-2, UXE-6, UXE-7, UXE-9 et UXE-10.
   l'entreprise, sinon celui du premier bulletin, sinon celui où le premier salarié a été saisi (`saisiLe`, posé à la
   création de la fiche). Une entreprise qui arrive en novembre ne se fait plus réclamer octobre, et la ligne « À faire »
   ne parle plus d'« oubli ». Une fiche d'avant, sans bulletin ni date de saisie, n'est pas bornée.
+
+## 1.390.104 — Six finitions : la facture vide, les mots du comptable, l'entrée, la vitrine, la tablette, le téléphone (30/11/2026)
+
+Revue indépendante, UXE-3, UXE-4, UXE-5, UXE-8, UXE-13 et UXE-15.
+
+- **Une facture sans ligne** dit « Net à payer 0,000 » dans la carte ET dans le pied du téléphone (il comptait le timbre).
+- **La pièce rangée au journal** ne parle plus de « brouillard » ni de « pas encore validée » : « Rangée dans ta
+  comptabilité : rien à faire de ton côté », ou « Ton comptable la retrouve dans ses livres et la validera ». Vente et
+  achat. Une écriture validée garde sa phrase.
+- **L'entrée** propose « Créer mon compte entreprise » et « Créer mon compte comptable » (et plus « Je gère une
+  entreprise »).
+- **La facture d'exemple de la vitrine** est « numérotée et scellée », plus « acceptée par El Fatoora » : El Fatoora est
+  « à venir ».
+- **Sur une tablette (761 à 1 000 px)**, la frise des douze mois passe sur deux rangées de six : « en cours » et
+  « à venir » sortaient de leur case.
+- **Au téléphone**, l'Accueil garde « Facturé en novembre », entre « On te doit » et « Tu dois ».
