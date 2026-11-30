@@ -9213,3 +9213,22 @@ disent.
 Et l'émission d'une facture depuis l'interface ne reprend plus le nom ni le matricule du client tels que l'écran les
 envoie : elle relit la fiche rangée dans le dossier. Deux copies de la même fiche finissent toujours par diverger, et
 c'est la fiche du dossier qui fait foi. Le passage au comptoir garde son client de caisse.
+
+## 1.390.81 — Un acompte compte pour ce qu'il porte encore (30/11/2026)
+
+Revue indépendante, CALCV-1. Un avoir sur une facture d'acompte n'était vu par rien de ce qui se déduit du devis :
+
+- un avoir partiel (300 DT HT sur un acompte de 666,660 HT) laissait la facture de solde déduire l'acompte en entier — le
+  client aurait payé 357 DT de moins que le devis ;
+- un acompte annulé par son avoir restait compté comme payé dans la fenêtre d'acompte (« Déjà facturé en acompte : 30 % »,
+  « Il reste 70 % ») ;
+- un solde annulé par un avoir fermait le devis pour toujours : seul « Refacturer la totalité… » restait, qui aurait
+  refacturé l'acompte une seconde fois ;
+- « À faire » (les devis acceptés à facturer) retranchait les acomptes tels qu'émis et oubliait les devis dont le solde
+  avait été annulé.
+
+Une règle, dans le moteur : ce qu'une facture tirée d'un devis porte encore, ce sont ses lignes moins les avoirs émis qui
+la corrigent, taux par taux (`baseRestanteParTaux`, `acompteRestantTtc`) ; une facture dont il ne reste rien est défaite
+(`pieceDefaite`) et ne compte plus. La facture de solde, la carte « La facture de solde » du devis, la fenêtre d'acompte,
+la page du devis et « À faire » lisent toutes cette règle ; les pièces défaites restent nommées dans la liste des devis
+(« (acompte, annulé) »).

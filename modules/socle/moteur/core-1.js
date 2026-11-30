@@ -1914,13 +1914,44 @@
   // La déduction reprend le HT de la ligne d'acompte tel que SA facture l'a compté — aux décimales de
   // sa devise (DEV-16) : un acompte en euros né avant la 10.14.1 porte encore 56,666, et sa facture a
   // compté 56,67.
-  function settlementLines(quote, depositInvoices) {
+  // (1.390.81, revue indépendante CALCV-1) Ce qu'une facture tirée d'un devis porte ENCORE : ses lignes taux par taux (HT, ou
+  // TTC pour une pièce saisie en TTC), moins les avoirs émis qui la corrigent (dans la devise de la facture). Un avoir de 300 DT sur un acompte de 666,660 HT laissait
+  // la facture de solde déduire l'acompte en entier : 357 DT que le client ne paierait jamais. Le timbre n'y est pas — un
+  // acompte ne le déduit pas du devis — : un avoir qui rend tout le HT annule l'acompte même s'il laisse son dinar dû.
+  function baseRestanteParTaux(inv, data, company) {
+    const rd = arrondiDevise(inv.currency || (company || {}).currency);
+    const ttc = inv.prixTtc === true;   // une pièce saisie en TTC : ses montants de ligne sont TTC, l'avoir se lit pareil
+    const out = {};
+    (inv.lines || []).forEach(l => { if (l.titre) return; const r = Number(l.vatRate) || 0; out[r] = rd((out[r] || 0) + rd((Number(l.qty) || 0) * (Number(l.unitPrice) || 0))); });
+    (inv.id ? creditsFor(data, inv.id) : []).forEach(a => {
+      const ta = computeTotals(a, company);
+      Object.keys(ta.vatByRate).forEach(r => { const v = ta.vatByRate[r]; out[r] = rd((out[r] || 0) - montantDansDeviseDe(a, ttc ? v.base + v.vat : v.base, inv, company)); });
+    });
+    Object.keys(out).forEach(r => { if (!(out[r] > 0.0005)) delete out[r]; });
+    return out;
+  }
+  // Ce que l'acompte porte encore, TTC hors timbre (la part du devis qu'il couvre) : la fenêtre d'acompte et « À faire ».
+  function acompteRestantTtc(inv, data, company) {
+    const rd = arrondiDevise(inv.currency || (company || {}).currency);
+    const reste = baseRestanteParTaux(inv, data, company);
+    return rd(Object.keys(reste).reduce((s, r) => s + (inv.prixTtc === true ? reste[r] : reste[r] + rd(reste[r] * Number(r) / 100)), 0));
+  }
+  // Une facture du devis que ses avoirs (ou son statut) ont entièrement défaite : elle ne compte plus — ni comme acompte
+  // déduit, ni comme facture qui ferme le devis (un solde annulé redonne « Facture de solde »).
+  function pieceDefaite(inv, data, company) {
+    if (inv.status === 'brouillon') return false;
+    if (inv.status === 'annulée') return true;
+    return !Object.keys(baseRestanteParTaux(inv, data, company)).length;
+  }
+  // Les lignes d'une facture de solde : le devis, moins ce que chaque acompte porte ENCORE (ses avoirs déduits). `data` est
+  // obligatoire (le relire ici est la règle, pas une option : un appelant qui l'oublierait déduirait l'acompte entier).
+  function settlementLines(quote, depositInvoices, data, company) {
     const lines = (quote.lines || []).map(l => ({ ...l }));
     (depositInvoices || []).forEach(inv => {
-      const rd = arrondiDevise(inv.currency || quote.currency);
-      (inv.lines || []).forEach(l => lines.push({
+      const reste = baseRestanteParTaux(inv, data || {}, company);
+      Object.keys(reste).sort((a, b) => a - b).forEach(r => lines.push({
         label: `Acompte déjà facturé (${inv.number})`, description: '', qty: 1, unit: '',
-        unitPrice: -rd((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)), vatRate: Number(l.vatRate) || 0, noDiscount: true
+        unitPrice: -reste[r], vatRate: Number(r) || 0, noDiscount: true
       }));
     });
     return lines;

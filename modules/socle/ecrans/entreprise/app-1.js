@@ -5806,8 +5806,12 @@
       return st === 'à facturer' ? '<small class="ambre">à facturer</small>' : '';
     }
     const p = piecesDuDevis(d.id);
-    const dit = x => `${x.number ? h(x.number) : 'en brouillon'}${x.deposit ? ' (acompte)' : x.settles ? ' (solde)' : ''}`;
-    const l = p.acomptes.concat(p.totales, p.brouillons);
+    const dit = x => {
+      const nature = x.deposit ? 'acompte' : x.settles ? 'solde' : '';
+      const mots = [nature, p.defaites.includes(x) ? (nature ? 'annulé' : 'annulée') : ''].filter(Boolean).join(', ');
+      return `${x.number ? h(x.number) : 'en brouillon'}${mots ? ` (${mots})` : ''}`;
+    };
+    const l = p.acomptes.concat(p.totales, p.brouillons, p.defaites);
     return `<small class="${st === 'facturé' ? 'mu' : 'ambre'}">${l.map(dit).join(' · ')}${st === 'en facturation' && p.acomptes.length && !p.totales.length ? ' · solde à facturer' : ''}</small>`;
   }
   function ldEtiquette(st) { return `<span class="badge ${h(st === 'à facturer' || st === 'en facturation' ? 'accepté' : st)}">${h(LD_STATUTS[st] || st)}</span>`; }
@@ -6360,7 +6364,8 @@
     // de livraison, et seulement si une de ses lignes porte un article suivi par numéro.
     const hasSerials = (isInv || doc.type === 'livraison')
       && (doc.lines || []).some(l => { const it = C.itemOfLine(l, data); return it && it.serialized; });
-    const issuedDeposits = isQ && !isNew ? data.documents.filter(d => d.type === 'facture' && d.deposit && d.deposit.quoteId === doc.id && d.status !== 'brouillon') : [];
+    // (1.390.81, CALCV-1) Les acomptes qui portent encore quelque chose : un acompte défait par ses avoirs ne se déduit plus.
+    const issuedDeposits = isQ && !isNew ? piecesDuDevis(doc.id).acomptes : [];
 
     let lignesReprises = '', objetRepris = '', creditCombo = null;
     // (1.379.6, issue 15 V-2) Un avoir dont le client est choisi ne propose que SES factures : la liste montrait celles de
@@ -8797,12 +8802,13 @@
           // (1.387.73, issue 15 V-18) Un devis vide annonçait « Le client paiera 1,000 » : le timbre seul.
           if (!(t.totalTTC > 0.0005)) return '';
           const solde = pdq.acomptes.length > 0;
-          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes), doc.discountRate) : invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
+          const tf = C.computeTotals(solde ? invoiceFromQuote(doc, C.settlementLines(doc, pdq.acomptes, data, company()), doc.discountRate) : invoiceFromQuote(doc, doc.lines, doc.discountRate), company());
           // Ce que les acomptes ôtent au devis, en TTC : la ligne qui fait tomber le compte juste (devis − acomptes + timbre − retenue).
           // (audit #30, MET2-7) Le montant que les acomptes ont VRAIMENT facturé (hors timbre), pas la différence : celle-ci
           // portait l'arrondi de TVA des deux pièces, et le client lisait un acompte déduit d'un millime qui n'existe sur
           // aucune facture. L'arrondi, s'il reste, se dit pour ce qu'il est.
-          const deduit = solde ? C.round3(pdq.acomptes.reduce((x, a) => { const ta = C.computeTotals(a, company()); return x + (Number(ta.totalTTC) || 0) - (Number(ta.stamp) || 0); }, 0)) : 0;
+          // (1.390.81, CALCV-1) Ce que chaque acompte porte ENCORE, ses avoirs déduits.
+          const deduit = solde ? C.round3(pdq.acomptes.reduce((x, a) => x + C.acompteRestantTtc(a, data, company()), 0)) : 0;
           const arrondi = solde ? C.round3((tf.totalTTC - (Number(tf.stamp) || 0)) - (t.totalTTC - deduit)) : 0;
           if (!tf.stamp && !tf.withholding && !deduit) return '';
           return `<div class="ed-si-facture"><span class="k">${solde ? 'La facture de solde' : 'Si le devis devient une facture'}</span><table>
@@ -9449,7 +9455,8 @@
       // retranchait que le nouvel acompte. Ce qui reste se compte en TTC hors timbre, comme l'acompte se demande.
       const { acomptes: acEmis, brouillons: acBrouillons } = piecesDuDevis(doc.id);
       const avant = [...acEmis, ...acBrouillons];
-      const horsTimbre = d => { const t = C.computeTotals(d, company()); return C.round3((Number(t.totalTTC) || 0) - (Number(t.stamp) || 0)); };
+      // (1.390.81, CALCV-1) Ce que chaque acompte porte ENCORE, ses avoirs déduits.
+      const horsTimbre = d => C.acompteRestantTtc(d, data, company());
       const dejaTtc = C.round3(avant.reduce((x, d) => x + horsTimbre(d), 0));
       const resteTtc = C.round3(ttcDevis - dejaTtc);
       const dejaPct = ttcDevis > 0 ? C.round3((dejaTtc / ttcDevis) * 100) : 0;
@@ -9500,9 +9507,10 @@
           // solde, deux dinars de moins que la vraie facture — le chiffre qu'on annonce au client au
           // téléphone. Et un client exonéré de timbre n'en a sur aucune des deux.
           const acompte = invoiceFromQuote(doc, q.lignes, 0);
-          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte]), doc.discountRate);
+          const solde = invoiceFromQuote(doc, C.settlementLines(doc, [...avant, acompte], data, company()), doc.discountRate);
           const ta = C.computeTotals(acompte, company()), ts = C.computeTotals(solde, company());
-          const dejaNet = C.round3(avant.reduce((x, d) => x + (Number(C.computeTotals(d, company()).netToPay) || 0), 0));
+          // Ce que le client paie sur les acomptes d'avant : leur net, moins leurs avoirs (CALCV-1).
+          const dejaNet = C.round3(avant.reduce((x, d) => { const b = C.invoiceBalance(d, data, company()); return x + (Number(b.totals.netToPay) || 0) - (Number(b.credited) || 0); }, 0));
           const detail = t => detailAPayer(t, cur);
           const deDeux = C.round3(dejaNet + ta.netToPay + ts.netToPay - toutEnUne.netToPay);
           const nFact = avant.length + 2, enLettres = ['', '', 'Deux', 'Trois', 'Quatre', 'Cinq', 'Six'][nFact] || String(nFact);
@@ -10505,7 +10513,11 @@
     return [...acomptes.map(f => `acompte ${n(f)}`), ...factures.map(f => `${f.settles ? 'solde ' : ''}${n(f)}`)].join(', ');
   }
   function piecesDuDevis(quoteId) {
-    const totales = C.facturesDuDevis(data, quoteId).filter(d => !d.deposit);
+    // (1.390.81, revue indépendante CALCV-1) Une facture que ses avoirs ont entièrement défaite ne compte plus : un solde annulé
+    // redonne « Facturer le solde », un acompte annulé ne se déduit plus. Elles restent nommées (`defaites`).
+    const defaite = d => C.pieceDefaite(d, data, company());
+    const tirees = C.facturesDuDevis(data, quoteId).filter(d => !d.deposit);
+    const totales = tirees.filter(d => !defaite(d));
     // Les acomptes rangés par devis une fois par lot (10.14.0) : la page « Me guider » cherchait le
     // devis accepté le plus récent en relisant toutes les pièces pour chacun des deux mille devis.
     const parDevis = C.duLot(data, 'acomptesDuDevis', () => {
@@ -10514,12 +10526,13 @@
       return m;
     });
     const tous = parDevis.get(quoteId) || [];
-    const acomptes = tous.filter(d => d.status !== 'brouillon');
+    const acomptes = tous.filter(d => d.status !== 'brouillon' && !defaite(d));
     // Un acompte encore en BROUILLON compte aussi (rapport QA E-03) : il n'était vu nulle part, et
     // « Facturer ce devis » fabriquait une facture complète à côté de lui, sans une question — deux
     // brouillons qui se recouvrent, 150 % du devis.
     const brouillons = tous.filter(d => d.status === 'brouillon');
-    return { totales, acomptes, brouillons };
+    const defaites = tirees.concat(tous).filter(d => d.status !== 'brouillon' && defaite(d));
+    return { totales, acomptes, brouillons, defaites };
   }
   // Le nom d'une pièce tirée d'un devis, dans une question : un brouillon n'a pas de numéro, et
   // « brouillon » seul ne dit ni ce que c'est ni combien.
@@ -10652,7 +10665,7 @@
     if (totales.length && !await confirmDialog(
       `Ce devis a déjà donné ${totales.map(nomDePiece).join(', ')}.\n\nUne facture de solde de plus facturerait une seconde fois ce qui reste à payer.`,
       'Créer quand même', true, { titre: 'Une seconde facture de solde ?' })) return;
-    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes), q.discountRate);
+    const inv = invoiceFromQuote(q, C.settlementLines(q, acomptes, data, company()), q.discountRate);
     // (audit #30, MET2-1) Des acomptes qui dépassent le devis feraient un « solde » négatif : on le dit, on ne le propose pas.
     if (C.computeTotals(inv, company()).totalHT < -0.0005) {
       const cur0 = docCur(q), tq0 = C.computeTotals(q, company());

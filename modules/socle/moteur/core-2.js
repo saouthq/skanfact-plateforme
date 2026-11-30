@@ -4585,11 +4585,12 @@
     // avait facturé son acompte). Seule une facture totale ou de solde ferme la ligne ; les acomptes,
     // eux, se retranchent du montant annoncé — sans leur timbre, que le devis ne portait pas.
     const tirees = (data.documents || []).filter(d => d.type === 'facture' && d.fromQuoteId);
-    const billed = new Set(tirees.filter(d => !d.deposit).map(d => d.fromQuoteId));
-    const acomptesDe = id => tirees.filter(d => d.deposit && d.fromQuoteId === id && effectiveStatus(d, data, company, t) !== 'annulée');
+    // (1.390.81, CALCV-1) Une facture défaite par ses avoirs ne ferme plus le devis, et un acompte compte pour ce qu'il porte encore.
+    const billed = new Set(tirees.filter(d => !d.deposit && !pieceDefaite(d, data, company)).map(d => d.fromQuoteId));
+    const acomptesDe = id => tirees.filter(d => d.deposit && d.fromQuoteId === id && !pieceDefaite(d, data, company));
     const accepted = (data.documents || []).filter(d => d.type === 'devis' && d.status === 'accepté' && !billed.has(d.id));
     const resteDe = q => Math.max(0, round3(toBase(q, computeTotals(q, company).totalTTC, company)
-      - acomptesDe(q.id).reduce((s, a) => { const ta = computeTotals(a, company); return s + toBase(a, ta.totalTTC - (ta.stamp || 0), company); }, 0)));
+      - acomptesDe(q.id).reduce((s, a) => s + toBase(a, acompteRestantTtc(a, data, company), company), 0)));
     const acceptedAmount = round3(accepted.reduce((s, d) => s + resteDe(d), 0));
     const avecAcompte = accepted.filter(q => acomptesDe(q.id).length).length;
     if (accepted.length) out.push({
@@ -7142,7 +7143,7 @@
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
     estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
-    depositLines, depositLinesMontant, acompteDit, settlementLines, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
+    depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,

@@ -31888,7 +31888,7 @@ prouver "le second acompte au-dela du devis" modules/socle/ecrans/entreprise/app
   "const ok = p > 0 && p < restePct;" "const ok = p > 0 && p < 100;" \
   "Fathi demande un second acompte : la fenêtre dit les 30 % déjà facturés, refuse 80 %, et annonce le solde après les deux"
 prouver "le solde annonce sans les acomptes d'avant" modules/socle/ecrans/entreprise/app-1.js \
-  "C.settlementLines(doc, [...avant, acompte])" "C.settlementLines(doc, [acompte])" \
+  "C.settlementLines(doc, [...avant, acompte], data, company())" "C.settlementLines(doc, [acompte], data, company())" \
   "Fathi demande un second acompte : la fenêtre dit les 30 % déjà facturés, refuse 80 %, et annonce le solde après les deux"
 prouver "la fenetre d'acompte muette sur le deja facture" modules/socle/ecrans/entreprise/app-1.js \
   "const avant = [...acEmis, ...acBrouillons];" "const avant = [];" \
@@ -33432,6 +33432,31 @@ prouver 'v10 1.390.80 a : la règle sansCle n'\''est plus lue' serveur/app.ts \
 prouver 'v10 1.390.80 b : la fiche du client vient de la demande' serveur/v10/dossier.ts \
   ": estObjet(rangee) ? rangee as Json : demande.client;" ": demande.client;" \
   "$V10E1"
+V10AP="un avoir partiel de 300 HT : l'acompte ne déduit plus que 366,660 HT (436,325 TTC)"
+V10AL="un avoir en brouillon ne compte pas, et une pièce sans identifiant ne ramasse pas les avoirs libres"
+V10AS="un solde annulé par un avoir ne ferme plus le devis : « À faire » le réclame, acompte déduit"
+V10AF="« À faire » retranche ce que l'acompte porte encore, pas l'acompte émis"
+V10AE="chaque facture de solde de l'écran passe les données (sans elles, l'acompte serait déduit en entier)"
+V10AD="la page du devis écarte les pièces défaites, des factures comme des acomptes"
+prouver 'v10 1.390.81 a : le solde ignore les avoirs de l'\''acompte' modules/socle/moteur/core-1.js \
+  "    (inv.id ? creditsFor(data, inv.id) : []).forEach(a => {" "    [].forEach(a => {" \
+  "$V10AP"
+prouver 'v10 1.390.81 b : une pièce sans identifiant ramasse les avoirs libres' modules/socle/moteur/core-1.js \
+  "    (inv.id ? creditsFor(data, inv.id) : []).forEach(a => {" "    creditsFor(data, inv.id).forEach(a => {" \
+  "$V10AL"
+prouver 'v10 1.390.81 c : un solde annulé ferme le devis' modules/socle/moteur/core-2.js \
+  "d => !d.deposit && !pieceDefaite(d, data, company)" "d => !d.deposit" \
+  "$V10AS"
+prouver 'v10 1.390.81 d : « À faire » retranche l'\''acompte émis' modules/socle/moteur/core-2.js \
+  "s + toBase(a, acompteRestantTtc(a, data, company), company)" "s + toBase(a, computeTotals(a, company).totalTTC - (computeTotals(a, company).stamp || 0), company)" \
+  "$V10AF"
+prouver 'v10 1.390.81 e : la fenêtre de solde oublie les données' modules/socle/ecrans/entreprise/app-1.js \
+  "C.settlementLines(q, acomptes, data, company())" "C.settlementLines(q, acomptes)" \
+  "$V10AE"
+prouver 'v10 1.390.81 f : la page du devis compte un acompte défait' modules/socle/ecrans/entreprise/app-1.js \
+  "    const acomptes = tous.filter(d => d.status !== 'brouillon' && !defaite(d));" "    const acomptes = tous.filter(d => d.status !== 'brouillon');" \
+  "$V10AD"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
