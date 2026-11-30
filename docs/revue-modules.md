@@ -9050,3 +9050,25 @@ le poids. Elle dépassait déjà son seuil de 1 Ko depuis la 1.390.70 (1 301 Ko 
 (`teif.js`) se charge maintenant elle aussi quand on s'en sert (docs/leger.md, L16). Une preuve de la 1.388.29
 (ENTACHATS-22) est recalée sur la règle qui garde « Facture d'achat » au téléphone depuis la 1.390.70, et la règle qui le
 remontrait, devenue sans effet, est retirée.
+
+## 1.390.72 — Nettoyage : le paquet mensuel et l'ancienne application, retirés (30/11/2026)
+
+Skander : « tout ce qui touche au paquet, ou de l'ancienne appli, faut le nettoyer : je veux pas de code mort ni de
+fonction ancienne qu'on utilise pas ». Premier lot, le plus sûr : ce qu'AUCUN code ne peut plus appeler.
+
+- **74 fonctions et constantes retirées** du moteur partagé (core, compta, paie) et du Cabinet (cabcore, écrans), sans
+  appelant dans l'application en ligne : la fabrication du paquet mensuel (`packPlan`, `packChecklist`, `packCoverHtml`,
+  `packFileName`, son sceau et ses écarts), sa réception au Cabinet (`filePack`, `checkIntegrity`, `verdictOrigine`,
+  `rebaserPaquet`, le fichier d'appairage), l'ancien livre local du Cabinet (import d'un paquet, clôture, fusion de deux
+  postes, rapprochement fait sur le poste — le serveur le fait depuis la 1.206.0), les licences de l'ancien cabinet et
+  les mises à jour par index de version. Plus de 1 500 lignes. Chaque retrait a été fait par l'arbre du code (jamais par
+  motif de texte), tour après tour jusqu'à ce qu'il ne reste rien sans appelant.
+- **L'archive `web/v10/` est supprimée** (7 Mo : les fiches de retouche de la v10, sa source figée). Aucun code ni test
+  ne la lisait ; l'historique Git la garde.
+- Deux tests s'appuyaient sur du code retiré : la remise de chèques (1.299.0) lit maintenant une remise telle que le
+  serveur la rend — c'est lui qui la pose et refuse une somme fausse, et ses preuves restent —, et le test du matricule
+  ne vérifie plus la page de garde d'un paquet qui n'existe plus.
+
+Restent pour les lots suivants (vivants dans le code, mais sans issue dans l'application en ligne) : les écrans de
+l'application de bureau (licence d'éditeur, sauvegardes locales, mot de passe du fichier, mises à jour, chien de garde)
+et les gestes que le pont déclare « pas encore en ligne » (glisser un .skanpack sur le Cabinet…).

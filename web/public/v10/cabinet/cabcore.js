@@ -409,38 +409,8 @@
   // confronte aux onglets et aux panneaux réels des Réglages.
   const CHEMIN_EQUIPE = 'Réglages → Mon cabinet → L\'équipe';
 
-  // Le rôle proposé à un collaborateur NEUF (10.14.0). Le premier déclaré devient l'identité de ce
-  // poste (9.9.0) — c'est presque toujours le comptable qui ouvre l'application. « Saisie », la
-  // première option de la liste, lui retirait la validation de ses propres écritures au moment
-  // précis où « Tes premiers pas » l'envoyaient déclarer son équipe. Le premier est proposé
-  // « Supervision » (tout, gestion de l'équipe comprise) ; les suivants « Saisie », le rôle le plus
-  // étroit — on élargit un droit en le décidant, jamais par défaut.
-  const roleProposeCollab = state => collaborateurs(state).length ? 'saisie' : 'supervision';
 
-  // Qui a le droit de créer ou de retirer un collaborateur. Tant qu'AUCUN superviseur n'existe, la
-  // porte est ouverte — sinon le premier cabinet qui déclare deux saisisseurs et ferme l'écran ne
-  // pourrait plus jamais y revenir. Dès qu'un superviseur existe, lui seul.
-  function peutGererCollaborateurs(state, collabId) {
-    const sup = collaborateurs(state).filter(c => c.role === 'supervision');
-    if (!sup.length) return { ok: true, amorce: true };
-    const c = collaborateurDe(state, collabId);
-    if (c && c.role === 'supervision') return { ok: true };
-    return {
-      ok: false,
-      motif: 'Seul un superviseur ajoute ou retire un collaborateur.',
-      geste: `${sup.map(x => x.nom).join(', ')} ${sup.length > 1 ? 'peuvent' : 'peut'} le faire.`
-    };
-  }
 
-  function collaborateurValide(state, c, idExistant) {
-    const nom = String((c && c.nom) || '').trim();
-    if (nom.length < 2) return { ok: false, motif: 'Un collaborateur a besoin d\'un nom d\'au moins deux caractères.' };
-    if (!ROLES_COLLAB.includes(c && c.role)) return { ok: false, motif: 'Choisis un rôle.' };
-    const pris = (state.collaborateurs || []).some(x => x.id !== idExistant && x.actif !== false
-      && x.nom.toLowerCase() === nom.toLowerCase());
-    if (pris) return { ok: false, motif: `« ${nom} » existe déjà : deux personnes du même nom ne se distingueraient pas dans la piste d'audit.` };
-    return { ok: true, nom };
-  }
 
   // Les dossiers CONFIÉS à quelqu'un : ceux où un droit est posé explicitement pour lui. C'est une
   // question différente de « a-t-il le droit d'y toucher ? » — tout le monde a un rôle général, donc
@@ -645,82 +615,10 @@
     return s;
   }
 
-  // ================================================================ CE QUI SE COMPTE (9.4.0)
-  //
-  // On vend des DOSSIERS, jamais des postes. Ce qui se compte, ce sont les dossiers **hors
-  // SkanFact** : ceux dont le client n'a pas l'application. Un cabinet dont les soixante clients
-  // sont sur SkanFact ne paie jamais rien — c'est le cœur du modèle, et c'est ce qui donne au
-  // comptable une raison d'y amener ses clients.
-  //
-  // Cette fonction est PURE et dit POURQUOI chaque dossier compte ou ne compte pas. Un écran qui
-  // annoncerait « 7 dossiers comptés » sans pouvoir les nommer serait exactement le genre de
-  // chiffre qu'on ne croit pas — et ici c'est un chiffre qui décide d'une facture.
-  const GRACE_MOIS = 12;
-  const DORMANT_MOIS = 12;
 
-  function dossierFacturable(d, aujourdhui) {
-    const t = aujourdhui || today();
-    const ilYA = n => {
-      const j = new Date(String(t) + 'T00:00:00Z');
-      return isoJour(new Date(Date.UTC(j.getUTCFullYear(), j.getUTCMonth() - n, j.getUTCDate())));
-    };
-    if (!d) return { compte: false, raison: 'dossier introuvable' };
-    if (d.archived) return { compte: false, raison: 'archivé' };
-    if (d.demo) return { compte: false, raison: 'jeu d\'exemple' };
 
-    // Un dossier qu'on ne travaille plus ne se facture pas. « Sans écriture validée depuis douze
-    // mois » : c'est le client parti dont on garde les archives, et le faire payer serait une
-    // facture pour du vide.
-    const derniere = String(d.derniereValidation || '');
-    if (derniere && derniere < ilYA(DORMANT_MOIS)) {
-      return { compte: false, raison: `aucune écriture validée depuis ${DORMANT_MOIS} mois` };
-    }
 
-    const recu = Array.isArray(d.packs) && d.packs.length;
-    if (!recu) return { compte: true, raison: 'hors SkanFact' };
 
-    // Le client utilise SkanFact. Reste à savoir si sa licence à lui couvre le dossier — et c'est
-    // là que **le doute profite au cabinet** : un paquet d'avant la 9.4.0 ne porte pas cette
-    // information, et on ne fait pas payer un cabinet pour ce qu'on n'a pas su lire. L'écran le
-    // dit, plutôt que de compter en silence dans un sens ou dans l'autre.
-    const lic = d.clientLicence || null;
-    if (!lic || !lic.etat) return { compte: false, raison: 'sur SkanFact (paquet d\'avant la 9.4.0 : licence non renseignée)' };
-    if (lic.etat === 'active' || lic.etat === 'libre' || lic.etat === 'editeur') return { compte: false, raison: 'sur SkanFact' };
-    if (lic.etat === 'essai') return { compte: false, raison: 'sur SkanFact (essai en cours)' };
-    // Expirée : douze mois de grâce, mais SEULEMENT après une licence payée. Sans ce garde-fou,
-    // « avoir essayé » coûterait moins cher au cabinet que « n'avoir jamais essayé », et on
-    // fabriquerait la catégorie qu'on veut éviter.
-    if (lic.etat === 'expiree' && lic.payee && String(lic.exp || '') >= ilYA(GRACE_MOIS)) {
-      return { compte: false, raison: `licence du client expirée le ${String(lic.exp).replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2/$1')} — ${GRACE_MOIS} mois de grâce` };
-    }
-    if (lic.etat === 'expiree' && lic.payee) return { compte: true, raison: `licence du client expirée depuis plus de ${GRACE_MOIS} mois` };
-    return { compte: true, raison: 'sur SkanFact, mais sans licence payée' };
-  }
-
-  const isoJour = d => d.toISOString().slice(0, 10);
-
-  function comptageDossiers(state, aujourdhui) {
-    const t = aujourdhui || today();
-    const tous = (state && Array.isArray(state.dossiers) ? state.dossiers : [])
-      .map(d => ({ id: d.id, name: d.name || '', ...dossierFacturable(d, t) }));
-    const comptes = tous.filter(x => x.compte);
-    return {
-      total: tous.length,
-      comptes: comptes.length,
-      liste: comptes,
-      libres: tous.filter(x => !x.compte),
-      // Les raisons, groupées : c'est ce que l'écran affiche pour que le chiffre s'explique tout seul.
-      raisons: tous.filter(x => !x.compte).reduce((a, x) => { a[x.raison] = (a[x.raison] || 0) + 1; return a; }, {})
-    };
-  }
-
-  // Ce que le manifeste d'un paquet dit de la licence du CLIENT (9.4.0). Facultatif à la lecture :
-  // un paquet plus ancien n'en a pas, et on ne devine pas — `null`, et le doute profite au cabinet.
-  function licenceDuPaquet(manifest) {
-    const l = manifest && manifest.licence;
-    if (!l || typeof l !== 'object' || !l.etat) return null;
-    return { etat: String(l.etat), exp: String(l.exp || ''), payee: !!l.payee, vuLe: String((manifest && manifest.genereLe) || '').slice(0, 10) };
-  }
 
   // Une date TAPÉE, dans la grille de saisie (9.3.0). Le comptable tape « 4 », « 4/3 », « 04/03/26 »,
   // « 2026-03-04 » ou « 040326 » au pavé numérique — et il tape vite. N'accepter qu'une seule forme,
@@ -763,18 +661,6 @@
     return Array.from(par.values()).sort((a, b) => parNom(a.nom, b.nom));
   }
 
-  // La correspondance qui s'applique à un dossier : celle du cabinet, puis ses exceptions. Une
-  // exception du dossier sur le MÊME compte de départ l'emporte — sinon « exception » ne voudrait
-  // rien dire. L'ordre compte : la fonction qui l'applique (`compta.compteCorrespondant`) choisit
-  // déjà la plus précise, mais deux règles sur le même `de` ne peuvent pas coexister.
-  function correspondanceDuDossier(state, dossier) {
-    const cab = Array.isArray(state && state.correspondance) ? state.correspondance : [];
-    const loc = Array.isArray(dossier && dossier.correspondance) ? dossier.correspondance : [];
-    const par = new Map();
-    cab.forEach(r => par.set(String(r.de), { ...r, portee: 'cabinet' }));
-    loc.forEach(r => par.set(String(r.de), { ...r, portee: 'dossier' }));
-    return Array.from(par.values());
-  }
 
   // L'identité d'un dossier vient du MATRICULE FISCAL quand il existe : c'est le seul identifiant
   // stable d'une entreprise. Un nom se corrige, se raccourcit, change de forme juridique — et deux
@@ -797,62 +683,7 @@
     return nom ? 'NOM:' + nom : '';
   }
 
-  // Ce qu'on retient d'un paquet reçu. On ne garde pas les fichiers ici : ils restent dans le paquet,
-  // sur le disque. Ce qu'on garde, c'est de quoi répondre sans l'ouvrir.
-  function packSummary(manifest, extra) {
-    extra = extra || {};
-    const per = (manifest && manifest.periode) || {};
-    return {
-      month: per.mois || '',
-      label: per.libelle || monthLabel(per.mois),
-      definitive: !!(manifest && manifest.definitif),
-      receivedAt: extra.receivedAt || null,
-      generatedAt: (manifest && manifest.genereLe) || null,
-      files: ((manifest && manifest.fichiers) || []).length,
-      missing: ((manifest && manifest.manques) || []).map(m => ({ id: m.id, level: m.niveau, label: m.quoi, count: m.combien })),
-      absent: ((manifest && manifest.absents) || []).length,
-      digest: extra.digest || '',
-      bytes: extra.bytes || 0,
-      path: extra.path || '',
-      sealed: !!extra.sealed,
-      appVersion: (manifest && manifest.versionApp) || '',
-      // Les chiffres du mois, quand le paquet les porte (paquets fabriqués à partir de la 6.2.1).
-      // Un paquet plus ancien n'en a pas : l'interface doit afficher « — », pas zéro.
-      figures: (manifest && manifest.chiffres) || null,
-      // Le verdict de la vérification des empreintes — la SEULE affirmation rigoureuse de cette
-      // application. Il vivait deux secondes dans une fenêtre puis disparaissait : un paquet dont un
-      // fichier ne correspondait pas redevenait un mois vert « définitif » dès la fenêtre fermée.
-      integrity: extra.integrity || null,
-      // Les réceptions précédentes de CE mois, quand il en a eu (voir filePack).
-      precedents: extra.precedents || undefined
-    };
-  }
 
-  // ---------- les justificatifs du client (10.14.1, S-04) ----------
-  //
-  // Le paquet emporte les fichiers que le client a joints à ses pièces (la facture d'un fournisseur,
-  // le bon de commande d'un client, la quittance d'un loyer), et `justificatifs.json` dit à quelle
-  // pièce du fichier des écritures chacun appartient : journal, pièce, date. C'est ce qui permet de
-  // poser le 📎 sur la LIGNE d'écriture qu'il prouve, et de l'ouvrir d'un clic — le comptable n'a
-  // plus à chercher la facture de l'achat F-99 dans une liste de soixante fichiers.
-  //
-  // Le fichier vient de l'EXTÉRIEUR (6.8.1) : on n'en garde que ce qu'on sait lire, borné, et un
-  // chemin qui remonte (« .. ») ou qui part de la racine ne désigne rien — il ne sert qu'à retrouver
-  // une entrée DANS le paquet, jamais un fichier du disque.
-  function justificatifsDuPaquet(obj) {
-    if (!obj || Number(obj.format) !== 1 || !Array.isArray(obj.justificatifs)) return [];
-    const txt = (v, max) => String(v == null ? '' : v).slice(0, max);
-    return obj.justificatifs.slice(0, 5000).map(j => {
-      if (!j || typeof j !== 'object') return null;
-      const chemin = txt(j.chemin, 400);
-      if (!chemin || chemin.startsWith('/') || chemin.split('/').includes('..')) return null;
-      return {
-        chemin, nom: txt(j.nom, 200) || chemin.split('/').pop(),
-        journal: txt(j.journal, 20), piece: txt(j.piece, 120),
-        date: /^\d{4}-\d{2}-\d{2}$/.test(String(j.date || '')) ? String(j.date) : ''
-      };
-    }).filter(Boolean);
-  }
   // Les justificatifs d'une LIGNE : ceux du paquet de SON mois qui désignent SA pièce (même clé que
   // `cleDePiece` : journal, pièce, date). Une ligne saisie au cabinet qui porte la même pièce les
   // montre aussi — c'est la même pièce. Rend aussi le paquet, pour savoir où ouvrir.
@@ -882,87 +713,7 @@
   // (10.13.0, trouvé en envoyant un vrai paquet d'une application à l'autre).
   const HORS_MANIFESTE = ['manifeste.json', 'signature.json'];
 
-  function checkIntegrity(manifest, hashes) {
-    const bad = [];
-    const intrus = [];
-    const annonces = new Set();
-    let checked = 0;
-    ((manifest && manifest.fichiers) || []).forEach(f => {
-      annonces.add(f.chemin);
-      if (f.chemin === 'manifeste.json') return;
-      const h = hashes && Object.prototype.hasOwnProperty.call(hashes, f.chemin) ? hashes[f.chemin] : null;
-      if (h == null) return bad.push(f.chemin + ' (absent)');
-      checked++;
-      if (h !== f.empreinte) bad.push(f.chemin + ' (modifié)');
-    });
-    // Le manifeste ne peut pas porter sa propre empreinte : il est attendu, jamais intrus.
-    Object.keys(hashes || {}).forEach(chemin => {
-      if (HORS_MANIFESTE.includes(chemin) || annonces.has(chemin)) return;
-      intrus.push(chemin);
-    });
-    intrus.sort();
-    return { checked, bad, intrus, ok: bad.length === 0 && intrus.length === 0 };
-  }
 
-  // Ranger un paquet dans le bon dossier. Renvoie ce qui s'est passé, pour que l'interface puisse le
-  // DIRE : un mois reçu deux fois n'est pas une erreur, c'est une information — le client a rouvert
-  // sa période, et les chiffres qu'on avait ne sont plus les bons.
-  function filePack(state, manifest, extra) {
-    const key = dossierKey(manifest);
-    const e = (manifest && manifest.entreprise) || {};
-    let dossier = state.dossiers.find(d => d.id === key);
-    let created = false;
-    let adopted = false;
-    if (!dossier) {
-      dossier = migrateDossier({ id: key, name: e.nom || '(sans nom)', matricule: e.matricule || '' });
-      state.dossiers.push(dossier);
-      created = true;
-    } else if (e.nom && e.nom !== dossier.name) {
-      dossier.name = e.nom;                     // l'entreprise a changé de raison sociale : on suit
-    }
-    // Un dossier créé à la main qui reçoit son premier paquet cesse d'être « hors SkanFact ». C'est
-    // le moment que le cabinet attendait : son client s'y est mis. On le dit à l'interface.
-    if (dossier.manual) { dossier.manual = false; adopted = true; }
-    const sum = packSummary(manifest, extra);
-    const avant = dossier.packs.find(p => p.month === sum.month) || null;
-
-    // Un paquet ANTÉRIEUR ne détrône pas un plus récent. En rattrapant une boîte mail en retard, un
-    // vieux provisoire remontait : le chiffre d'affaires tombait, le mois repassait « provisoire »,
-    // et le cabinet réclamait à son client un mois qu'il avait déjà reçu définitif. C'est la relance
-    // qui fait perdre la confiance d'un client.
-    const quand = x => Date.parse((x && x.generatedAt) || 0) || (x && x.receivedAt) || 0;
-    const plusAncien = !!avant && quand(sum) > 0 && quand(avant) > 0 && quand(sum) < quand(avant);
-    if (plusAncien) {
-      return {
-        dossier, created, adopted, replaced: false, ignored: true,
-        wasDefinitive: !!avant.definitive, nowDefinitive: avant.definitive,
-        month: sum.month, summary: avant, refuse: sum
-      };
-    }
-
-    // On garde la trace de ce qu'on remplace. Le comptable a déclaré sur des chiffres : il doit
-    // pouvoir dire lesquels, et de combien ils ont bougé — c'est exactement une rectificative.
-    if (avant) {
-      sum.precedents = (avant.precedents || []).concat([{
-        digest: avant.digest, receivedAt: avant.receivedAt, generatedAt: avant.generatedAt,
-        definitive: avant.definitive, figures: avant.figures || null, path: avant.path || '', files: avant.files || 0
-      }]).slice(-10);
-    }
-    dossier.packs = dossier.packs.filter(p => p.month !== sum.month).concat([sum])
-      .sort((a, b) => a.month < b.month ? 1 : a.month > b.month ? -1 : 0);
-    return {
-      dossier, created, adopted, replaced: !!avant,
-      wasDefinitive: !!(avant && avant.definitive),
-      nowDefinitive: sum.definitive,
-      // De combien les chiffres ont bougé : ce que « les chiffres ont pu changer » ne disait pas.
-      ecart: avant && avant.figures && sum.figures ? {
-        ca: round3((Number(sum.figures.ca) || 0) - (Number(avant.figures.ca) || 0)),
-        tvaADecaisser: round3((Number(sum.figures.tvaADecaisser) || 0) - (Number(avant.figures.tvaADecaisser) || 0)),
-        devise: sum.figures.devise || avant.figures.devise || 'DT'
-      } : null,
-      month: sum.month, summary: sum
-    };
-  }
 
   // Créer un dossier à la main : le cabinet a soixante clients, deux sous SkanFact. Sans ça,
   // l'application ne montre que la portion congrue de son portefeuille et ne sert à rien tant que
@@ -1819,63 +1570,6 @@
     ];
   }
 
-  // ---------- l'exemple : recaler un paquet pré-calculé sur le mois courant (9.2.2) ----------
-  //
-  // Les journaux de l'exemple sont calculés une fois pour toutes par `scripts/exemple-cabinet.js`
-  // (avec le moteur de l'app entreprise, que le Cabinet n'embarque pas) pour une date de référence
-  // FIXE. Ici on les recale sur le mois demandé : chaque date glisse du même nombre de mois, le jour
-  // est borné au mois d'arrivée (le 31 août ne devient pas un 31 février), et l'année des numéros
-  // de pièce suit (« FAC-2026-022 » devient « FAC-2027-022 » quand le mois passe l'an). Les montants
-  // ne bougent pas : les chiffres du manifeste restent ceux des écritures, au millime.
-  //
-  // Pure : les empreintes des fichiers, qui ont besoin de Node, sont posées par main.js.
-  function rebaserPaquet(gabarit, cible) {
-    const [ys, ms] = String(gabarit.mois).split('-').map(Number);
-    const [yc, mc] = String(cible.mois).split('-').map(Number);
-    const delta = (yc * 12 + mc) - (ys * 12 + ms);
-    const dernierJour = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
-    const glisser = (y, m) => { const t = y * 12 + (m - 1) + delta; return [Math.floor(t / 12), (t % 12) + 1]; };
-    const jourBorne = (j, y2, m2) => pad2(Math.min(Number(j), dernierJour(y2, m2)));
-    const recaler = texte => String(texte)
-      // AAAA-MM-JJ (les JSON) : la date glisse, le jour se borne.
-      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (_, y, m, j) => {
-        const [y2, m2] = glisser(Number(y), Number(m));
-        return `${y2}-${pad2(m2)}-${jourBorne(j, y2, m2)}`;
-      })
-      // JJ/MM/AAAA (les CSV, tels que l'app entreprise les écrit) : même règle.
-      .replace(/\b(\d{2})\/(\d{2})\/(\d{4})\b/g, (_, j, m, y) => {
-        const [y2, m2] = glisser(Number(y), Number(m));
-        return `${jourBorne(j, y2, m2)}/${pad2(m2)}/${y2}`;
-      })
-      // « juillet 2026 » dans un libellé (salaire, TVA du mois) : le nom du mois suit, sinon un
-      // paquet de juin dirait « salaire juillet ».
-      .replace(/\b(janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre) (\d{4})\b/gi, (_, nom, y) => {
-        const i = MONTHS_FR.findIndex(x => x.toLowerCase() === nom.toLowerCase());
-        if (i < 0) return `${nom} ${y}`;
-        const [y2, m2] = glisser(Number(y), i + 1);
-        const nom2 = MONTHS_FR[m2 - 1];
-        return `${nom === nom.toLowerCase() ? nom2.toLowerCase() : nom2} ${y2}`;
-      })
-      // AAAA-MM seul (le mois d'un loyer, la période de la TVA) : le mois glisse.
-      .replace(/\b(\d{4})-(\d{2})\b(?!-\d)/g, (_, y, m) => { const [y2, m2] = glisser(Number(y), Number(m)); return `${y2}-${pad2(m2)}`; })
-      // Les numéros de pièce : l'année suit celle du mois d'arrivée.
-      .replace(/\b([A-Z]{2,5})-(\d{4})-(\d{3,4})\b/g, (_, p, y, n) => `${p}-${Number(y) + (yc - ys)}-${n}`);
-    const au = `${cible.mois}-${pad2(dernierJour(yc, mc))}`;
-    const manifest = {
-      ...gabarit.manifest,
-      entreprise: { ...(cible.entreprise || {}) },
-      periode: { mois: cible.mois, du: `${cible.mois}-01`, au, libelle: monthLabel(cible.mois) },
-      definitif: !!cible.definitif,
-      cloturéJusquAu: cible.definitif ? au : null,
-      genereLe: cible.genereLe || null,
-      versionApp: cible.versionApp || '',
-      poste: 'poste-exemple',
-      manques: (cible.manques || []).map(m => ({ id: m.id, niveau: m.niveau, quoi: m.quoi, combien: m.combien })),
-      absents: [],
-      fichiers: []
-    };
-    return { manifest, fichiers: (gabarit.fichiers || []).map(f => ({ chemin: f.chemin, texte: recaler(f.texte) })) };
-  }
 
   // ---------- le calendrier des échéances ----------
   //
@@ -2268,52 +1962,6 @@
   // colonne qui décide, et un texte qui ressemble à un nombre — un téléphone — doit être protégé.
   const estNombreCsv = cellule => /^[-+]?[\d\s]*[.,]?\d+$/.test(cellule);
 
-  // ---------------------------------------------------------------- l'origine d'un paquet (9.2.0)
-  //
-  // La DÉCISION, pure et testable : que fait-on d'un paquet selon ce que sa signature vaut et ce
-  // que le dossier sait déjà ? `main.js` se contente de vérifier la signature (crypto) et
-  // d'appliquer ce verdict — la règle, elle, vit ici, où elle se prouve sans Electron.
-  //
-  // Les quatre cas, et pourquoi chacun est ce qu'il est :
-  //
-  //   1. **Pas de signature, dossier sans clé épinglée** → accepté, « origine non prouvée ». C'est
-  //      le paquet d'un client encore en 9.1.x : le refuser couperait tous les clients d'un coup le
-  //      jour de la mise à jour du cabinet. On le dit en gris, on ne crie pas.
-  //   2. **Pas de signature, dossier AVEC clé épinglée** → REFUSÉ. Confiance au premier usage : une
-  //      fois qu'un client a signé, ne plus signer est soit une régression, soit quelqu'un d'autre.
-  //      La tolérance du cas 1 s'éteint donc d'elle-même, client par client, sans date butoir.
-  //   3. **Signature valable, dossier sans clé** → on ÉPINGLE. C'est le premier paquet signé : sa
-  //      clé devient celle de ce client, et tout ce qui suivra sera comparé à elle.
-  //   4. **Signature valable, mais une AUTRE clé** → refusé en nommant les deux empreintes. Un
-  //      client qui réinstalle sans son dossier change de clé : c'est légitime, et c'est justement
-  //      pour ça que la reprise passe par un geste humain (l'empreinte dictée au téléphone), jamais
-  //      par une acceptation automatique — sinon la vérification ne vérifierait plus rien.
-  function verdictOrigine(dossier, signature) {
-    const epinglee = (dossier && dossier.cleEmpreinte) || '';
-    const s = signature || null;
-    if (!s) {
-      return epinglee
-        ? { ok: false, etat: 'signature-manquante', code: 'ERR-CAB-031',
-            texte: 'Ce paquet n\'est pas signé, alors que les précédents de ce client l\'étaient. Demande-lui de mettre SkanFact à jour — ou, s\'il a réinstallé l\'application, accepte sa nouvelle clé après l\'avoir vérifiée avec lui.' }
-        : { ok: true, etat: 'non-prouvee', epingler: null,
-            texte: 'Origine non prouvée : ce paquet vient d\'une version de SkanFact antérieure à la 9.2.0.' };
-    }
-    if (!s.ok) {
-      return { ok: false, etat: s.motif || 'signature-fausse',
-        code: s.motif === 'manifeste-modifie' ? 'ERR-CAB-032' : 'ERR-CAB-032',
-        texte: s.texte || 'La signature de ce paquet n\'est pas valable.' };
-    }
-    if (!epinglee) {
-      return { ok: true, etat: 'epinglee', epingler: s.cle, empreinte: s.empreinte,
-        texte: `Signature enregistrée pour ce client : ${s.empreinte}. Les prochains paquets seront comparés à elle.` };
-    }
-    if (epinglee !== s.empreinte) {
-      return { ok: false, etat: 'autre-cle', code: 'ERR-CAB-030',
-        attendue: epinglee, recue: s.empreinte,
-        texte: `Ce paquet est signé par une autre clé que celle de ce dossier.\nAttendue : ${epinglee}\nReçue : ${s.empreinte}\nSi ton client a réinstallé SkanFact, vérifie cette empreinte avec lui de vive voix avant d'accepter sa nouvelle clé.` };
-    }
-    return { ok: true, etat: 'signe', empreinte: s.empreinte, epingler: null, texte: `Signé par le client (${s.empreinte}).` };
-  }
 
   // Un MONTANT et une DATE dans un CSV du Cabinet s'écrivent comme dans ceux de l'app entreprise
   // (`core.toCsv`, 10.14.1 — C2) : trois décimales à la virgule, jour/mois/année. Le Cabinet écrivait
@@ -2456,57 +2104,9 @@
     return out;
   }
 
-  // ---------- le canal d'essai, sans le fournisseur GitHub d'electron-updater (9.8.8-beta.2) ----------
-  //
-  // Le fournisseur GitHub d'electron-updater ne connaît que DEUX canaux de préversion, « alpha » et
-  // « beta » : un tag `v9.8.8-beta.1` porte le canal « beta », et une application dont le canal est
-  // `cabinet-beta` ne trouve donc jamais rien (« No published versions on GitHub »). Et si elle
-  // trouvait, elle irait chercher `beta-mac.yml` — l'index de l'app ENTREPRISE. Le Cabinet choisit
-  // donc lui-même la release qui porte son index, puis laisse le fournisseur GÉNÉRIQUE lire cette
-  // page. La règle est la même que celle du relais (`releaseAdmissible`) : un brouillon ne sert
-  // rien, et un index STABLE ne vient jamais d'une préversion — c'est l'accident de la 9.8.8-beta.1.
-  const INDEX_STABLES = ['cabinet.yml', 'cabinet-mac.yml', 'cabinet-linux.yml', 'latest.yml', 'latest-mac.yml', 'latest-linux.yml'];
 
-  // Le nom de l'index qu'electron-updater demandera pour ce canal sur cette plateforme
-  // (`getChannelFilename` : `-mac` sur macOS, `-linux` sur Linux, rien sur Windows).
-  function nomIndex(canal, plateforme) {
-    const suffixe = plateforme === 'darwin' ? '-mac' : plateforme === 'linux' ? '-linux' : '';
-    return `${canal}${suffixe}.yml`;
-  }
 
-  // La première release (l'API les rend de la plus récente à la plus ancienne) qui porte ce fichier
-  // et a le droit de le servir. `null` si aucune : c'est « pas encore de version d'essai », pas une panne.
-  function releasePourIndex(releases, fichier) {
-    const stable = INDEX_STABLES.includes(String(fichier || ''));
-    for (const rel of Array.isArray(releases) ? releases : []) {
-      if (!rel || rel.draft) continue;
-      if (rel.prerelease && stable) continue;
-      const assets = Array.isArray(rel.assets) ? rel.assets : [];
-      if (assets.some(a => a && a.name === fichier)) return { tag: String(rel.tag_name || ''), prerelease: !!rel.prerelease };
-    }
-    return null;
-  }
 
-  // La même règle, sans croire la LISTE (23/09/2026, jumelle de `trouveDans` dans le relais) : la
-  // liste des releases de l'API GitHub a rendu la 10.10.0 SANS aucun fichier, selon le serveur qui
-  // répondait, une heure après sa publication. On relit une release qui paraît vide de ce fichier
-  // avant de passer à la suivante — trois au plus. `relire(rel)` rend ses fichiers, ou `null`.
-  async function releasePourIndexRelue(releases, fichier, relire, max = 3) {
-    const stable = INDEX_STABLES.includes(String(fichier || ''));
-    let relues = 0;
-    for (const rel of Array.isArray(releases) ? releases : []) {
-      if (!rel || rel.draft) continue;
-      if (rel.prerelease && stable) continue;
-      let assets = Array.isArray(rel.assets) ? rel.assets : [];
-      if (!assets.some(a => a && a.name === fichier) && relire && relues < max) {
-        relues++;
-        const frais = await relire(rel);
-        if (Array.isArray(frais)) assets = frais;
-      }
-      if (assets.some(a => a && a.name === fichier)) return { tag: String(rel.tag_name || ''), prerelease: !!rel.prerelease };
-    }
-    return null;
-  }
 
   // 10.14.0 (l'assistant, jusqu'au bout) — le fichier d'appairage PART. Il s'enregistrait sur le disque
   // et l'écran disait « envoie-le à tes clients » : il fallait écrire soi-même le mail, retrouver les
@@ -2556,15 +2156,6 @@
     return { url: `mailto:${encodeURIComponent(o.to || '')}?${params(false)}`, bccInclus: false };
   }
 
-  // Le fichier d'appairage remis aux clients. Il ne contient QUE la clé publique : rien de secret,
-  // mais tout ce qu'il faut pour que leurs paquets n'appartiennent qu'à ce cabinet.
-  function pairingFile(cabinet, fingerprint) {
-    return {
-      format: FORMAT, kind: 'cabinet',
-      name: cabinet.name || '', email: cabinet.email || '',
-      publicKey: cabinet.publicKey || '', fingerprint: fingerprint || ''
-    };
-  }
 
   // 10.12.0 (U-07) — la palette connaît la comptabilité. « balance » rendait « Rien ne correspond. » :
   // elle ne cherchait que des clients, six pages et les panneaux des Réglages, alors que le comptable
@@ -2612,24 +2203,23 @@
     FORMAT, MONTHS_FR, DEFAULT_STATE, DEFAULT_SETTINGS, DEFAULT_SAISIE, TVA_PERIODS, REGIMES, RELANCE_WAYS, SORTS,
     GESTES_DE_SAISIE, toucheEnDouble,
     sansAccents, paletteCompta,
-    guidesDuDossier, correspondanceDuDossier, dateTapee,
-    GRACE_MOIS, DORMANT_MOIS, dossierFacturable, comptageDossiers, licenceDuPaquet,
+    guidesDuDossier, dateTapee,
     monthLabel, moisTape, moisAffiche, monthListLabel, missingLabel, addMonth, monthsBetween, moisDeTravail, moisADeclarer, today, de, libelleLot,
     cleEcheance, echeanceDeposee,
     FORMATS_COPIE, montantPortail, PORTAILS, dateLimiteDeclaration,
-    migrate, migrateDossier, dossierKey, packSummary, filePack, demoDossiers, rebaserPaquet, checkIntegrity, HORS_MANIFESTE,
-    justificatifsDuPaquet, justificatifsDeLigne,
+    migrate, migrateDossier, dossierKey, demoDossiers, HORS_MANIFESTE,
+    justificatifsDeLigne,
     exemplePerime, verdictMotDePasse,
     newDossier, parseDossierLines, parseSalariesLines, parseBiensLines, emailDouteux, noteRelance, portfolio, caDuPortefeuille, relanceDue, relanceRows, accuseMail,
-    parseCsv, verdictOrigine, csvDangereux, toCsvLine, csvMontant, csvDate, mergeEcritures, ecrituresPlan, packsAvecOuvertures,
+    parseCsv, csvDangereux, toCsvLine, csvMontant, csvDate, mergeEcritures, ecrituresPlan, packsAvecOuvertures,
     DEFAULT_DEADLINES, deadlineSettings, echeances, enRetard, dayOf,
     TVA_PERIODES, migrateRegime, regimes, regimeDe, choixRegimes, regimeEnPhrase, periodeTva, deposeCnss, personnePhysique, jourTva,
-    dossierMonths, debutDeMission, dossierRow, dossierList, cabinetTodo, premiersPas, relanceMail, pairingFile,
-    INDEX_STABLES, nomIndex, releasePourIndex, releasePourIndexRelue, moisManquants,
+    dossierMonths, debutDeMission, dossierRow, dossierList, cabinetTodo, premiersPas, relanceMail,
+    moisManquants,
     // Le cabinet à plusieurs (9.9.0)
     ROLES_COLLAB, RANG_ROLE, LIBELLE_ROLE, DETAIL_ROLE, ETAPES_PRODUCTION,
-    migrateCollaborateur, collaborateurs, collaborateurDe, collaborateurValide,
-    roleSurDossier, peut, peutGererCollaborateurs, dossiersConfies, CHEMIN_EQUIPE, roleProposeCollab,
+    migrateCollaborateur, collaborateurs, collaborateurDe,
+    roleSurDossier, peut, dossiersConfies, CHEMIN_EQUIPE,
     productionDuDossier, production
   };
 }));

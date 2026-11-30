@@ -953,7 +953,6 @@
   // à glisser (`mail:compose`). L'écran le dit avant, et `messageOuvert` le dit après, d'après ce
   // qui s'est VRAIMENT passé (`r.state` : Mail peut refuser l'automatisation et retomber sur mailto).
   const modeEnvoi = () => (company().mailClient === 'mailto' ? 'mailto' : 'auto');
-  const envoiParMail = () => SUR_MAC && modeEnvoi() !== 'mailto';
 
   // 10.14.0 — Sur Mac, SkanFact écrit dans Mail (l'application d'Apple), le PDF déjà joint : c'était
   // le choix par défaut, et rien ne le demandait avant les Paramètres. Quelqu'un qui écrit depuis Gmail
@@ -3166,7 +3165,6 @@
   // La règle vit dans core.js (`familleNavOuverte`), pure et testée ; ici, seulement l'écran.
   let navActif = null;
   let repliIci = null;              // { famille, page } : la famille de la page ouverte, repliée à la main
-  const CHEVRON_FAMILLE = '<svg class="ng-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
   // Les parties du dossier que chaque page lit (plateforme, brique 101) : une page dont une partie est cachée à la
   // personne ne se propose pas, et ne s'ouvre pas (sans point de contact : toutes s'ouvrent).
@@ -15698,7 +15696,7 @@
   // c'étaient des lignes de texte inerte : un libellé, un compteur, et rien à cliquer. On lisait le
   // reproche, on retrouvait la page à la main, puis on cherchait lesquels. Même famille que les
   // treize boutons « Voir » morts de la 7.0.0, et même parade : une table, et un test de couverture
-  // entre ce que `core.packChecklist` peut PRODUIRE et ce que l'interface sait ouvrir.
+  // entre ce que `core.closureChecks` peut PRODUIRE et ce que l'interface sait ouvrir.
   const CHECK_ACTIONS = {
     brouillons: { label: 'Voir les brouillons', run: vers('#/factures', filtre('facture', 'brouillon')) },
     // Les achats SANS justificatif de la période du contrôle, et eux seuls (10.14.1, S-04) : « Voir les
@@ -16465,7 +16463,6 @@
   const decColumns = () => C.supplierPayCsvColumns();
 
   const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
-  const cabinetState = { month: '', seal: false };
   const comptaState = {
     tab: 'ventes',
     year: C.today().slice(0, 4), month: C.today().slice(5, 7),
@@ -21479,7 +21476,6 @@
   // fiche du client) le disent de la même façon, par cette seule règle (10.12.0).
   // (1.263.0) Rien n'a encore coûté : ni achat, ni sortie de stock, ni heure. La marge à 100 % n'en est pas une.
   const margeSansAchat = x => !x.buysCount && !x.stockSorti && !x.timeCount && x.revenue > 0;
-  const NOTE_SANS_ACHAT = '<div class="small muted">aucun achat rattaché</div>';
   // Liste utilisée par tous les sélecteurs d'affaire : les affaires en cours d'abord. Elle commence
   // par « — Aucune affaire — » : sans cette entrée, une affaire choisie par erreur ne se retirait
   // plus jamais d'une pièce (10.12.0) — ce qui se saisit doit pouvoir se corriger (7.3.0).

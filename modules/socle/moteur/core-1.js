@@ -867,10 +867,6 @@
     return null;
   }
   const sousModules = () => MODULES.flatMap(m => (m.sousModules || []).map(sm => ({ ...sm, module: m.id })));
-  // Le nom d'une option, tel qu'il s'écrit à l'écran et sur une facture de licence. Il vit ICI, à
-  // côté du sous-module qui la porte, et pas dans `licence.js` : le renderer ne charge pas
-  // `licence.js`, et une seconde table ailleurs finirait par dire autre chose.
-  const OPTION_LABELS = { compta: 'Comptabilité' };
 
   // Pourquoi ce module est visible — ou ne l'est pas : 'coeur', 'choisi', 'tout' (aucun choix
   // enregistré) ou 'masque'.
@@ -913,14 +909,6 @@
     return PAGES.filter(p => !p.horsMenu && !p.pied && (!p.module || moduleOn(data, p.module))).map(p => pageDuMetier(p, co));
   }
 
-  // Une famille de la barre est-elle ouverte ? (10.13.0) — pure, pour que la règle se teste sans
-  // écran. `etat` est ce que l'utilisateur a choisi en cliquant les intertitres ; `active` la famille
-  // de la page ouverte ; `repliIci` la famille qu'il a repliée alors qu'il était DANS cette page.
-  //   - un choix de l'utilisateur fait foi ;
-  //   - sans choix, « Vendre » est ouverte (le geste de tous les jours), les autres repliées ;
-  //   - la famille de la page ouverte s'ouvre le temps d'y être, SANS toucher au choix — sauf si
-  //     l'utilisateur vient de la replier sur cette page même.
-  const FAMILLES_OUVERTES_AU_DEBUT = ['Vendre'];
   // (1.269.0 ; 17 § 1) Les six familles du menu, dans leur ordre : « Tout le reste » les range ainsi, quel que soit
   // l'ordre des pages (le Catalogue vient avant les Achats dans la liste, mais Acheter passe avant Articles et stock).
   const FAMILLES_DU_MENU = ['Vendre', 'Acheter', 'Articles et stock', 'Personnel', 'Argent', 'Piloter'];
@@ -932,11 +920,6 @@
     if (!parent) return [];
     const l = [parent, ...PAGES.filter(x => x.vueDe === parent.id)].filter(x => !x.module || moduleOn(data, x.module)).map(x => pageDuMetier(x, data && data.company));
     return l.length > 1 ? l : [];
-  }
-  function familleNavOuverte(famille, etat, active, repliIci) {
-    const choisi = etat && Object.prototype.hasOwnProperty.call(etat, famille) ? !!etat[famille] : FAMILLES_OUVERTES_AU_DEBUT.includes(famille);
-    if (choisi) return true;
-    return !!active && famille === active && repliIci !== famille;
   }
 
   // Ce que l'assistant de première utilisation allume selon le métier déclaré. Rien n'est imposé :
@@ -3523,10 +3506,6 @@
   function partageEntreAffaires(p) {
     const s = new Set((p.lines || []).map(l => affaireDeLigne(p, l)));
     return s.size > 1;
-  }
-  // Les affaires d'un achat, pour le dire sur sa ligne.
-  function affairesDeLAchat(p) {
-    return [...new Set((p.lines || []).map(l => affaireDeLigne(p, l)).concat(p.lines && p.lines.length ? [] : [p.projectId || '']))].filter(Boolean);
   }
   // Ce qu'un achat coûte À UNE AFFAIRE (1.263.0). Les mêmes morceaux que `coutAchat` — HT, TVA non déductible,
   // frais — pris ligne par ligne, les frais répartis au prorata du HT de chaque ligne. Les montants se convertissent

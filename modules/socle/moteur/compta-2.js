@@ -122,21 +122,21 @@
     journalDepuisLignes, centralisateurDepuisLignes,
     lettrageDepuisLignes,
     // Le livre (9.2.0)
-    LIVRE_FORMAT, STATUTS_ECRITURE, NATURES_COMPTE, SOURCES_ECRITURE, JOURNAUX_PAR_DEFAUT,
-    PLAN_COMPTABLE, libelleDuPlan, migrerLivre,
-    natureDeCompte, livreVide, exerciceDeReprise, isValidLivre, livreVersionInconnue, assurerCompte,
-    ajouterEcriture, validerEcriture, contrepasser, importerPaquet, piecesDepuisLignes,
-    lettrer, lignesDuTiers, delettrer, prochaineLettre, balanceOuverture, lignesDuLivre,
-    planDepuisCsv, balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, estAuPlan, nommerSousCompte, comptesDeLEcriture,
+    LIVRE_FORMAT, SOURCES_ECRITURE, JOURNAUX_PAR_DEFAUT,
+    PLAN_COMPTABLE, libelleDuPlan,
+    natureDeCompte, livreVide, exerciceDeReprise, assurerCompte,
+    ajouterEcriture, validerEcriture, contrepasser,
+    lettrer, lignesDuTiers, delettrer, prochaineLettre, lignesDuLivre,
+    balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, estAuPlan, nommerSousCompte, comptesDeLEcriture,
     // La saisie (9.3.0)
     premierDuMoisSuivant, ajouterMoisIso, sansAccents, soldeDeLignes, comptesQuiCorrespondent, comptesProposables, MOTS_COURANTS, motsCourantsDe,
-    modifierEcriture, supprimerEcriture, analyserImportEcritures, appliquerImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, separateurCsv, validerLot, extourner, prevoirExtourne, chercherEcritures, ceQuePorte,
+    modifierEcriture, supprimerEcriture, analyserImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, separateurCsv, validerLot, extourner, prevoirExtourne, chercherEcritures, ceQuePorte,
     guideValide, ecritureDepuisGuide, occurrencesAGenerer,
-    correspondanceValide, compteCorrespondant, appliquerCorrespondance,
+    correspondanceValide,
     // La banque (9.5.0)
-    RELEVE_NIVEAUX, RELEVE_JOURS, AGING_BUCKETS,
+    RELEVE_JOURS, AGING_BUCKETS,
     colonnesReleve, releveDepuisCsv, releveValide, releveDejaImporte, ajouterReleve, supprimerReleve,
-    lignesBancaires, lignesARapprocher, candidatsDeLigne, remiseDeLigne, facesDuRapprochement, piecesOuvertes, retenueDeReglement, reponsesDeLigne, ecritureDeReglement, rapprocherAuto, rapprocherLigne, derapprocherReleve, suspens,
+    lignesBancaires, lignesARapprocher, candidatsDeLigne, remiseDeLigne, facesDuRapprochement, piecesOuvertes, retenueDeReglement, reponsesDeLigne, ecritureDeReglement, rapprocherAuto, suspens,
     compteDuLibelle, regleAdmet, motifDeLibelle, ecritureProposee, lettrageAuto,
     echeancierDepuisLignes, balanceAgeeDepuisLignes,
     // La déclaration mensuelle (9.6.0)
@@ -148,15 +148,14 @@
     bienVersActif, planDegressif, planDuBien, cumulDuBien, vncDuBien,
     resultatCession, repriseSubvention, immoValide,
     ajouterImmobilisation, modifierImmobilisation, supprimerImmobilisation,
-    etatImmobilisations, aReclamerImmobilisations, immobilisationsACreer, biensDuClient, bienDuClientPourLaLigne, ficheARattacher, ficheDuClient, ecrituresImmobilisations, entreesManquantes, noterEcritureImmo,
+    etatImmobilisations, aReclamerImmobilisations, immobilisationsACreer, biensDuClient, bienDuClientPourLaLigne, ficheARattacher, ficheDuClient, ecrituresImmobilisations, entreesManquantes,
     inventaireValide, lignesInventaireDepuisTexte, totalInventaire, poserInventaire, variationDeStock, ecritureFacturesNonParvenues, ecritureProvisionCreance, ecritureProvisionGaranties,
     // La clôture d'exercice (9.8.0)
     GUIDES_INVENTAIRE, controlesCloture, piecesDeCase, soldesDepuisOuverture, soldesRepris,
-    cloturerExercice, rouvrirExercice, noterDossierCloture, anouveauxDe, ecritureAnouveaux, extournesDe,
-    FIGE_A_LA_CLOTURE, empreinteFigee, refusExerciceClos,
+    rouvrirExercice, anouveauxDe, ecritureAnouveaux, extournesDe,
     biensAReprendre, salariesAReprendre, reporterBiens, reporterSalaries, ouvrirExerciceSuivant,
     anEnVigueur, livreSuivantVide, ecartAnouveaux, lignesComplementAnouveaux, poserComplementAnouveaux, etatExerciceSuivant, dateDuMiroir,
-    etatsDepuisLignes, groupesDesEtats, sigDepuisLignes, dossierDeCloture, clotureValide,
+    etatsDepuisLignes, groupesDesEtats, sigDepuisLignes, clotureValide,
     // Le fichier des écritures (H3)
     FEC_COLONNES, fichierFec, fecAuxDeTiers, fecMontant, fecNom,
     // La liasse et l'annuel (10.0.0)
@@ -166,7 +165,7 @@
     // (plateforme) 1.73.0 — les salaires de l'année par salarié, et leurs écarts avec le livre.
     salairesDeLAnnee, COLONNES_SALAIRES_ANNEE, ecartsEmployeur,
     // La révision et les questions (9.10.0)
-    CYCLES_REVISION, cyclesEcrits, cyclesEnVigueur, QUESTION_STATUTS, QUESTION_ATTENDUS,
+    CYCLES_REVISION, cyclesEcrits, cyclesEnVigueur, QUESTION_ATTENDUS,
     cycleDuCompte, libelleCycle, nomDuCompte,
     revisionVide, revisionDe, assurerRevision, feuilleMaitresse, dossierDeRevision,
     signerCompte, ajouterNoteRevue, leverNoteRevue,
@@ -175,13 +174,12 @@
     questionsAEnvoyer, questionsOuvertes,
     questionsDeLaPiece, repondreQuestion, questionsEnRetard,
     // Le cabinet à plusieurs (9.9.0)
-    fusionnerLivres, empreinteEcriture,
     // La paie (10.3.0)
     CONTRACT_TYPES, contractLabel, REGIME_TAUX, regimeDuContrat, normaliserRegimes, libelleRegime, DEFAULT_PAYROLL, baremesPaie,
     irppAnnual, computePayslip, employerChargesOf, CSS_JUSQU_AU, cssPoseePour, baremesNonRelus,
     COMPTES_PAIE, MOIS_PAIE, moisPaie, TRIMESTRES_PAIE,
     salarieValide, normaliserSalarie, ajouterSalarie, retirerSalarie,
-    bulletinsDuMois, bulletinValide, saisiePaieValide, ajouterBulletin, supprimerBulletin, masseSalariale, virementsRevenus, moisEmployeur,
+    bulletinsDuMois, bulletinValide, saisiePaieValide, ajouterBulletin, supprimerBulletin, masseSalariale, virementsRevenus,
     // (plateforme) 1.64.0
     baremesDuBulletin,
     // (plateforme) 1.68.0
@@ -200,7 +198,7 @@
     advancesOf, advanceBalance, echeancesDuMois, avancesDeLAnnee,
     // (plateforme) 1.72.0 — les documents du personnel.
     HR_DOCS, hrDocLabel, CIVILITES, indemniteConges, lignesDuSolde,
-    ecritureDePaie, noterEcriturePaie, cnssDuTrimestre, controlesPaie,
+    cnssDuTrimestre, controlesPaie,
     fichierCnss, fichierCnssDuLivre, lireMatriculeCnss, identiteCnss, motifIdentiteCnss, FORMAT_CNSS,
     // La pièce équilibrée et l'amortissement (9.6.1)
     ajouterJoursIso, entrySet,

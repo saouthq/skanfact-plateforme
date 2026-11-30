@@ -4409,18 +4409,6 @@
 
 
 
-  // Le pied de la colonne « CA du dernier mois ». Il additionnait le dernier mois de CHAQUE client —
-  // mars de l'un, août de l'autre — et le pied d'une colonne est lu comme sa somme (9.8.8) : il
-  // porte donc le total d'UN mois nommé, le même que la carte du dessus (`caDuPortefeuille`, 6.8.1),
-  // et dit combien de clients l'ont envoyé. Il rend du HTML : chaque morceau est échappé ici.
-  function totalCA(rows) {
-    const ids = new Set(rows.map(r => r.id));
-    const ca = K.caDuPortefeuille((S.dossiers || []).filter(d => ids.has(d.id)));
-    if (!ca.mois) return '—';
-    const quand = `en ${esc(K.monthLabel(ca.mois))}${ca.clients < ca.sur ? ` · ${esc(`${ca.clients} sur ${ca.sur}`)}` : ''}`;
-    if (ca.montant == null) return `<strong>${esc(pl(ca.devises, 'devise'))}</strong><div class="small muted nw">pas de total ${quand}</div>`;
-    return `<strong>${esc(money(ca.montant, ca.devise))}</strong><div class="small muted nw">${quand}</div>`;
-  }
 
   const CSV_COLS = [
     { label: 'Client', get: r => r.name },

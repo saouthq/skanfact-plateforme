@@ -1261,31 +1261,6 @@
     return { ok: true };
   }
 
-  // La masse salariale d'un lot de bulletins. Tout se lit sur la COPIE figée (`calcul`) : un
-  // bulletin d'avant la 9.0.0 n'a ni TFP ni FOPROLOS, et ne doit pas en gagner après coup.
-  // 10.12.0 (U-21) — ce que le livre SAIT de la qualité d'employeur d'un dossier, mois par mois :
-  // `true` si le mois porte un bulletin ou une écriture sur les rémunérations ou la CNSS, `false`
-  // si le mois a des écritures et aucune de personnel. Un mois sans écriture n'a PAS de clé : ne pas
-  // savoir n'est pas « non » (règle 9.6.0). Le calendrier ne retire un client de la CNSS que sur un
-  // trimestre entièrement saisi sans une ligne de personnel — jamais sur un livre qui commence.
-  function moisEmployeur(livre) {
-    const out = {};
-    if (!livre) return out;
-    const compteDe = role => txt((((livre.plan || []).find(c => c.role === role)) || {}).compte) || COMPTES_PAIE[role];
-    const prefixes = [compteDe('salairesBruts'), compteDe('cnss')].filter(Boolean);
-    (livre.ecritures || []).forEach(e => {
-      if (e.statut === 'contrepassee') return;
-      const m = String(e.mois || String(e.date || '').slice(0, 7));
-      if (!/^\d{4}-\d{2}$/.test(m)) return;
-      const perso = (e.lignes || []).some(l => prefixes.some(p => txt(l.compte).startsWith(p)));
-      out[m] = !!(out[m] || perso);
-    });
-    (livre.bulletins || []).forEach(b => {
-      const m = `${b.annee}-${String(b.mois).padStart(2, '0')}`;
-      if (/^\d{4}-\d{2}$/.test(m)) out[m] = true;
-    });
-    return out;
-  }
 
   function masseSalariale(bulletins) {
     const z = { brut: 0, cnssSalarie: 0, irpp: 0, css: 0, retenues: 0, net: 0,
@@ -1341,58 +1316,7 @@
     return out;
   }
 
-  // L'écriture de paie du mois, en BROUILLARD. Les comptes sont ceux du dossier quand il en a, et
-  // le schéma est EXACTEMENT celui de l'app entreprise (`journalEntries`, section `paie`) : deux
-  // moteurs divergent, et le client et son comptable auraient alors deux écritures pour le même
-  // mois sans savoir laquelle croire.
-  function ecritureDePaie(livre, annee, mois, opts) {
-    const o = opts || {};
-    const comptes = { ...COMPTES_PAIE, ...(o.comptes || {}) };
-    const lot = bulletinsDuMois(livre, annee, mois).filter(b => !b.ecritureId);
-    if (!lot.length) return { ok: false, motif: 'Aucun bulletin à passer pour ce mois.' };
-    // Un bulletin enregistré AVANT la 10.10.0 a pu passer avec un brut ou un net négatif (C-11).
-    // Il ne devient jamais une écriture : elle inverserait les colonnes et resterait plausible.
-    const faux = lot.filter(b => !((b.calcul || {}).gross > 0) || (b.calcul || {}).net < 0);
-    if (faux.length) {
-      const noms = faux.map(b => ((livre.salaries || []).find(s => s.id === b.salarieId) || {}).nom || 'un salarié');
-      return { ok: false, motif: `Le bulletin de ${noms.join(', ')} porte un salaire négatif : corrige-le avant de passer l'écriture de paie.` };
-    }
-    const dernier = new Date(Date.UTC(Number(annee), Number(mois), 0)).getUTCDate();
-    const date = o.date || `${annee}-${String(mois).padStart(2, '0')}-${String(dernier).padStart(2, '0')}`;
-    const nomDe = id => ((livre.salaries || []).find(s => s.id === id) || {}).nom || '';
-    const set = entrySet({ date, journal: o.journal || 'PAIE', piece: `PAIE-${annee}-${String(mois).padStart(2, '0')}` });
-    lot.forEach(b => {
-      const c = b.calcul || {};
-      const qui = nomDe(b.salarieId);
-      const label = `Salaire ${qui} ${moisPaie(mois)} ${annee}`;
-      set.debit(comptes.salairesBruts, label, c.gross);
-      set.debit(comptes.chargesPatronales, `Charges patronales — ${qui}`, round3((c.cnssEmployer || 0) + (c.accident || 0)));
-      set.debit(comptes.taxesSalaires, `TFP et FOPROLOS — ${qui}`, round3((c.tfp || 0) + (c.foprolos || 0)));
-      set.credit(comptes.tfpFoprolos, `TFP et FOPROLOS à payer — ${qui}`, round3((c.tfp || 0) + (c.foprolos || 0)));
-      set.credit(comptes.cnss, `CNSS — ${qui}`, round3((c.cnssEmployee || 0) + (c.cnssEmployer || 0) + (c.accident || 0)));
-      set.credit(comptes.irpp, `IRPP et contribution sociale — ${qui}`, round3((c.irpp || 0) + (c.css || 0)));
-      set.credit(comptes.personnel, label, round3((c.net || 0) + (c.otherDeductions || 0)));
-    });
-    return {
-      ok: true, date, lot: lot.map(b => b.id),
-      ecriture: {
-        date, journal: o.journal || 'PAIE', piece: `PAIE-${annee}-${String(mois).padStart(2, '0')}`,
-        libelle: `Paie ${deMois(moisPaie(mois))} ${annee}`, source: 'saisie',
-        lignes: set.done().map(l => ({ compte: l.account, libelle: l.label, debit: l.debit, credit: l.credit }))
-      }
-    };
-  }
 
-  // L'écriture est passée : chaque bulletin du lot la porte. Sans ce report, le bouton se
-  // rallumerait et la paie du mois serait comptée deux fois (défaut de la dotation, 9.7.0).
-  function noterEcriturePaie(livre, ids, ecritureId, qui, quand) {
-    (ids || []).forEach(id => {
-      const b = (livre.bulletins || []).find(x => x.id === id);
-      if (b) b.ecritureId = ecritureId;
-    });
-    trace(livre, qui, 'paie-ecriture', plFr((ids || []).length, 'bulletin'), quand);
-    return { ok: true };
-  }
 
   // La déclaration CNSS d'un trimestre : un salarié par ligne, son assiette et les deux parts.
   // SkanFact ne DÉPOSE rien et ne se connecte à aucune administration (règle 5.2.0) : c'est un

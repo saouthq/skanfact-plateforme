@@ -2055,12 +2055,6 @@
       });
   }
 
-  // L'import d'un relevé, en DEUX temps. On lit le fichier, on montre ce qu'on a compris, et on
-  // demande ce que le fichier ne dit pas : le compte bancaire, et les deux soldes du relevé papier.
-  // C'est ce contrôle-là qui refuse un fichier auquel il manque des lignes (ERR-CAB-040).
-  // Le nom d'une colonne de relevé tel qu'on l'écrit, accents compris : « Debit » et « Credit »,
-  // fabriqués depuis la clé technique, se lisaient comme des fautes (IMP-01).
-  const NOM_COLONNE_RELEVE = { date: 'Date', libelle: 'Libellé', montant: 'Montant (signé)', debit: 'Débit', credit: 'Crédit', reference: 'Référence' };
   // (1.209.0, maquette « importer le relevé ») L'import est une page de la Banque, plus une fenêtre : le fichier lu, les
   // colonnes reconnues, « Avant d'importer » (la période, le solde de début contre la fin du relevé d'avant, début +
   // mouvements = fin, aucun doublon), et un mois qui manque se dit AVANT que rien n'entre.

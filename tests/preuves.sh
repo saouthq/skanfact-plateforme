@@ -8108,9 +8108,6 @@ prouver 'le relevé de compte qui imprime le matricule du client tel que tapé' 
 prouver 'le pied du relevé de compte qui imprime le matricule tel que tapé' modules/socle/moteur/core-2.js \
   '` — ${W.mf} ` + escapeHtml(matriculeLisible(company.matricule))' '` — ${W.mf} ` + escapeHtml(company.matricule)' \
   "$MAT3"
-prouver 'la page de garde du paquet qui imprime le matricule tel que tapé' modules/socle/moteur/core-2.js \
-  'esc(matriculeLisible(company.matricule))' 'esc(company.matricule)' \
-  "$MAT3"
 prouver 'la fiche complétée qui garde le matricule tel que tapé' modules/socle/ecrans/entreprise/app-1.js \
   'if (manqueMf) co.matricule = C.matriculeLisible(v.matricule);' 'if (manqueMf) co.matricule = v.matricule;' \
   "$FDW"
@@ -24905,7 +24902,6 @@ BQ99=serveur/compta/banque.ts
 PONT99=web/public/plateforme/pont-cabinet.js
 T99M1='trois écritures des vingt jours qui font la ligne au millime, et seulement elles'
 T99M3="hors des vingt jours, d'un autre sens, à plus de quatre, ou déjà prise par une autre ligne : pas de remise"
-T99M5='une somme qui ne fait pas la ligne, une écriture deux fois, une hors du compte, une déjà prise : refusées en le disant'
 T99W="l'entreprise encaisse, pointe et écrit ; le comptable rapproche la remise avec ses trois écritures"
 prouver 'la remise au Cabinet passée pour « rien dans le livre en face »' "$C1" \
   'if (trouvees.length === 1) return { ecritures: enOrdre(trouvees[0]), possibles: [], combinaisons: 1 };' \
@@ -24935,18 +24931,10 @@ prouver 'une écriture de la remise reproposée à une autre ligne du relevé' "
   'return [{ ecritureId: r.ecritureId, ligne: r.ligne }].concat((Array.isArray(r.autres) ? r.autres : []).filter(a => a && a.ecritureId));' \
   'return [{ ecritureId: r.ecritureId, ligne: r.ligne }];' \
   "posée, la ligne porte les trois écritures ; aucune ne se propose plus ailleurs, aucune n'est un suspens"
-prouver 'une remise rapprochée qui ne fait pas la ligne' "$C1" \
-  'if (total !== Math.round(num(l.montant) * 1000)) {' \
-  'if (false) {' \
-  "$T99M5"
-prouver 'une écriture rapprochée deux fois, dans une remise' "$C1" \
-  "if (ailleurs.has(f.ecritureId + '#' + f.ligne)) return" \
-  'if (false) return' \
-  "$T99M5"
 prouver 'une écriture de la remise modifiée en douce' "$C1" \
   '[R0].concat(Array.isArray(R0.autres) ? R0.autres : []).forEach(f => { if (f && f.ecritureId === e.id) liens.push(f); });' \
   '[R0].forEach(f => { if (f && f.ecritureId === e.id) liens.push(f); });' \
-  "une écriture de la remise ne se supprime pas en douce ; son montant ne change pas sans défaire ; défaire rend les trois"
+  "une écriture de la remise ne se supprime pas en douce ; son montant ne change pas sans défaire ; défaite, la remise se repropose"
 prouver 'le serveur pose une remise qui ne fait pas la ligne' "$MIG99" \
   'if v_somme <> v_montant then' \
   'if false then' \

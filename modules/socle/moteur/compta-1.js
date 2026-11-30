@@ -916,8 +916,6 @@
   //      mois — serait la pire chose que ce logiciel puisse faire.
 
   const LIVRE_FORMAT = 1;
-  const STATUTS_ECRITURE = ['brouillard', 'validee', 'contrepassee'];
-  const NATURES_COMPTE = ['bilan', 'gestion', 'tiers', 'tresorerie'];
   const SOURCES_ECRITURE = ['skanfact', 'saisie', 'banque', 'inventaire', 'an', 'import', 'od'];
 
   // Les journaux d'un dossier neuf. Le comptable les modifie ; ce ne sont que des propositions.
@@ -1180,62 +1178,7 @@
     };
   }
 
-  // Ce qu'on relit du disque avant d'y toucher. Un `false` ici veut dire « ce fichier n'est pas un
-  // livre » : on le met de côté sans jamais l'écraser (même règle que `skanfact-data.json`).
-  //
-  // Une version SUPÉRIEURE est refusée à part (`versionInconnue`) : ouvrir un livre écrit par une
-  // version plus récente et le réécrire avec nos règles à nous perdrait ce qu'elle y avait mis.
-  function isValidLivre(obj) {
-    if (!obj || typeof obj !== 'object') return false;
-    if (obj.format !== LIVRE_FORMAT) return false;
-    if (typeof obj.dossier !== 'string') return false;
-    if (!obj.exercice || typeof obj.exercice !== 'object') return false;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(obj.exercice.du))) return false;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(obj.exercice.au))) return false;
-    if (String(obj.exercice.du) > String(obj.exercice.au)) return false;
-    const listes = ['plan', 'journaux', 'ecritures', 'lettrages', 'releves', 'immobilisations', 'declarations', 'audit'];
-    if (listes.some(k => !Array.isArray(obj[k]))) return false;
-    return obj.ecritures.every(e => e && typeof e === 'object'
-      && STATUTS_ECRITURE.includes(e.statut) && Array.isArray(e.lignes));
-  }
-  const livreVersionInconnue = obj => !!(obj && typeof obj === 'object'
-    && typeof obj.format === 'number' && obj.format > LIVRE_FORMAT);
 
-  // Ce qu'un livre écrit AVANT la 9.8.5 doit recevoir en le relisant. Deux choses, et aucune ne
-  // touche à un chiffre :
-  //
-  //  1. La case `tiers` sur chaque ligne. Absente, elle vaut `''` — et non le libellé, qui est
-  //     précisément la confusion qu'on répare. Les lignes déjà écrites restent donc sans tiers
-  //     jusqu'à ce que leurs paquets soient relus : « (sans tiers) » est honnête, un nom de tiers
-  //     inventé ne l'est pas.
-  //  2. Le nom des comptes créés à l'import. Ils portaient le libellé de la première écriture qui
-  //     les touchait ; on leur rend leur nom de compte. Un compte que le cabinet a nommé lui-même
-  //     (`source` autre qu'`import`) n'est JAMAIS renommé — c'est son choix, pas notre table.
-  //
-  // Pure et idempotente : la relancer sur un livre déjà migré ne change rien.
-  function migrerLivre(livre) {
-    if (!livre || typeof livre !== 'object') return livre;
-    // Les listes AJOUTÉES après coup valent `[]` à la lecture (10.3.0) : un livre écrit par une
-    // version d'avant n'en porte pas, et l'écran qui les lit ne doit pas tomber. Une liste ajoutée
-    // est compatible ; un champ renommé ne l'est pas (9.7.0).
-    ['salaries', 'bulletins', 'inventaires', 'revisions', 'questions'].forEach(k => {
-      if (!Array.isArray(livre[k])) livre[k] = [];
-    });
-    (livre.ecritures || []).forEach(e => {
-      (e.lignes || []).forEach(l => { if (typeof l.tiers !== 'string') l.tiers = ''; });
-    });
-    (livre.plan || []).forEach(c => {
-      if (c.source !== 'import') return;
-      const nom = libelleDuPlan(c.compte);
-      if (nom) c.libelle = nom;
-    });
-    // Un livre écrit avant la 10.12.0 garde les liens vers des écritures CONTRE-PASSÉES (ou des
-    // brouillards supprimés) : ils se défont à la lecture, sans réécrire aucune écriture — comme les
-    // noms de compte ci-dessus, une migration rend un état, jamais un chiffre.
-    const enVigueur = new Set((livre.ecritures || []).filter(e => e.statut !== 'contrepassee').map(e => e.id));
-    liensMorts(livre, id => !enVigueur.has(id));
-    return livre;
-  }
 
   // Une écriture CONTRE-PASSÉE ou supprimée ne porte plus rien (10.12.0). Quatre objets retenaient
   // son identifiant — les bulletins d'une paie, la ligne d'une dotation dans le plan d'un bien, une
@@ -1428,65 +1371,7 @@
     return { ok: true, ecriture: miroir, liberes };
   }
 
-  // La clé d'une écriture venue d'un paquet : c'est elle qui dit « c'est la même pièce, renvoyée ».
-  // Le `docId` d'abord quand il existe (il ne change jamais), la pièce ensuite.
-  const cleDuPaquet = e => e.docId ? 'D:' + e.docId : 'P:' + (e.journal || '') + '|' + (e.piece || '');
-  // La somme d'une écriture, pour dire en UN chiffre que deux versions diffèrent.
-  const totalEcriture = e => round3((e.lignes || []).reduce((s, l) => s + (Number(l.debit) || 0), 0));
 
-  // Importer un mois reçu. Les trois cas, et leur raison :
-  //   — le mois n'était pas là → on ajoute (brouillard, ou validé si le mois est définitif) ;
-  //   — il était là en brouillard → on REMPLACE : le client a rouvert son mois, sa version fait foi
-  //     tant que le comptable n'a rien validé ;
-  //   — il était là VALIDÉ → on ne touche à rien et on calcule l'écart. C'est la règle 3.
-  function importerPaquet(livre, mois, ecritures, definitif, qui, quand) {
-    const m = String(mois || '');
-    const avant = livre.ecritures.filter(e => e.source === 'skanfact' && e.mois === m);
-    const parCle = {};
-    avant.forEach(e => { parCle[cleDuPaquet(e)] = e; });
-    const res = { ajoutees: 0, remplacees: 0, ecarts: [], validees: 0, nonValidees: [], corrigeesGardees: 0 };
-
-    // Les brouillards du mois s'en vont : ils seront réécrits depuis ce que le paquet dit — SAUF ceux
-    // que le cabinet a corrigés (10.14.1). Un comptable qui reprend la compta mal tenue d'un client
-    // la corrige pièce par pièce ; le paquet relu effaçait sa correction et reposait la pièce fausse,
-    // sans un mot. Une pièce corrigée se traite comme une validée : elle ne bouge pas, et l'écart
-    // se DIT (règle 3 : le paquet du client ne gagne jamais contre le cabinet).
-    const garde = e => e.statut !== 'brouillard' || !!e.corrigeeLe;
-    const aJeter = avant.filter(e => !garde(e)).map(e => e.id);
-    livre.ecritures = livre.ecritures.filter(e => !aJeter.includes(e.id));
-
-    (Array.isArray(ecritures) ? ecritures : []).forEach(src => {
-      const e = { ...src, source: 'skanfact', mois: m };
-      const ancienne = parCle[cleDuPaquet(e)];
-      if (ancienne && garde(ancienne)) {
-        // Une validée ne bouge pas. On DIT l'écart, et c'est tout : l'appliquer serait écraser le
-        // travail du comptable au nom de ce que le client a refait de son côté.
-        const apres = totalEcriture(e);
-        if (round3(apres - totalEcriture(ancienne)) !== 0) {
-          res.ecarts.push({ id: ancienne.id, piece: ancienne.piece, avant: totalEcriture(ancienne), apres });
-        }
-        if (ancienne.statut === 'brouillard') res.corrigeesGardees++;
-        return;
-      }
-      const nouvelle = ajouterEcriture(livre, e, qui || 'import', quand);
-      if (ancienne) res.remplacees++; else res.ajoutees++;
-      // Un mois DÉFINITIF (clôturé chez le client) entre validé : il ne bougera plus chez lui non
-      // plus. Un mois provisoire reste en brouillard — le valider reviendrait à s'engager sur des
-      // chiffres que le client peut encore changer.
-      //
-      // Une validation REFUSÉE ici (une pièce du client qu'aucun libellé ne nomme, par exemple) ne
-      // s'avale pas : elle reste en brouillard, et elle est NOMMÉE. Un refus silencieux ferait
-      // croire le mois classé alors que deux pièces attendent (règle 9.8.0).
-      if (definitif) {
-        const r = validerEcriture(livre, nouvelle.id, qui || 'import', quand);
-        if (r.ok) res.validees++;
-        else res.nonValidees.push({ piece: nouvelle.piece || '', journal: nouvelle.journal || '', motif: r.motif });
-      }
-    });
-    trace(livre, qui || 'import', 'import-paquet',
-      `${m}${definitif ? ' (définitif)' : ''} — ${plFr(res.ajoutees, 'ajoutée')}, ${plFr(res.remplacees, 'remplacée')}, ${plFr(res.ecarts.length, 'écart')}`, quand);
-    return res;
-  }
 
   // Lettrer : relier des écritures d'un même compte dont la somme débit − crédit fait zéro. C'est le
   // geste qui dit « cette facture est payée par ce règlement », et la somme nulle EST la preuve.
@@ -1544,40 +1429,6 @@
     return { ok: true };
   }
 
-  // La balance d'ouverture d'un dossier repris ailleurs : une SEULE écriture AN, pièce OUVERTURE.
-  // Refusée déséquilibrée, avec l'écart — une reprise fausse fausse tout l'exercice, et on ne la
-  // découvrirait qu'au bilan.
-  function balanceOuverture(livre, lignes, dateIso, source, qui, quand) {
-    const L = (Array.isArray(lignes) ? lignes : [])
-      .map(l => ({
-        compte: String((l && l.compte) || '').trim(),
-        libelle: String((l && l.libelle) || ''),
-        debit: round3(Math.max(0, Number(l && l.debit) || 0)),
-        credit: round3(Math.max(0, Number(l && l.credit) || 0))
-      }))
-      .filter(l => l.compte && (l.debit || l.credit));
-    if (!L.length) return { ok: false, motif: 'La balance d\'ouverture est vide.' };
-    const d = round3(L.reduce((s, l) => s + l.debit, 0));
-    const c = round3(L.reduce((s, l) => s + l.credit, 0));
-    if (round3(d - c) !== 0) return { ok: false, motif: `La balance ne s'équilibre pas : ${fmtMontant(d)} au débit contre ${fmtMontant(c)} au crédit.`, ecart: round3(d - c) };
-    // Une seule ouverture par livre : la refaire remplace la précédente, elle ne s'y ajoute pas.
-    const ancienne = livre.ecritures.filter(e => e.journal === 'AN' && e.piece === 'OUVERTURE');
-    if (ancienne.some(e => e.statut === 'validee' && livre.ecritures.length > ancienne.length)) {
-      // On ne retire une ouverture validée que si elle est seule : sinon tout ce qui suit s'appuie
-      // dessus, et la remplacer en silence changerait chaque solde du livre.
-      return { ok: false, motif: 'Ce livre porte déjà une ouverture validée et des écritures : reprendre le dossier à zéro effacerait leur point de départ.' };
-    }
-    livre.ecritures = livre.ecritures.filter(e => !(e.journal === 'AN' && e.piece === 'OUVERTURE'));
-    const e = ajouterEcriture(livre, {
-      date: dateIso, journal: 'AN', piece: 'OUVERTURE', libelle: 'Balance d\'ouverture',
-      source: 'an', mois: String(dateIso).slice(0, 7), lignes: L
-    }, qui, quand);
-    const v = validerEcriture(livre, e.id, qui, quand);
-    if (!v.ok) { livre.ecritures = livre.ecritures.filter(x => x.id !== e.id); return v; }
-    livre.ouverture = { date: String(dateIso || ''), source: source || 'balance', lignes: L.map(l => ({ compte: l.compte, debit: l.debit, credit: l.credit })) };
-    trace(livre, qui, 'reprise', `${plFr(L.length, 'compte')}, ${fmtMontant(d)}`, quand);
-    return { ok: true, ecriture: e, total: d };
-  }
 
   // Les écritures du livre, aplaties en LIGNES — la matière des quatre lectures de la 9.1.0. Un
   // brouillard n'entre pas dans une balance : ce n'est pas encore de la comptabilité.
@@ -1614,37 +1465,6 @@
       })));
   }
 
-  // Regrouper des LIGNES plates (celles du CSV d'un paquet) en ÉCRITURES. Le CSV du paquet est une
-  // liste de lignes ; le livre, lui, raisonne en pièces — c'est la pièce qui s'équilibre, qui porte
-  // un numéro et qui se contre-passe. La clé est celle de `cleDePiece` : journal, pièce, date.
-  //
-  // Ce que cette fonction NE fait pas : juger. Une pièce déséquilibrée passe telle quelle et se
-  // fera refuser à la validation, avec son motif. La rejeter ici la ferait disparaître du livre
-  // sans que personne sache qu'elle existait — le contraire de ce qu'un comptable veut.
-  function piecesDepuisLignes(lignes) {
-    const par = new Map();
-    (lignes || []).forEach(l => {
-      const cle = cleDePiece(l);
-      if (!par.has(cle)) {
-        par.set(cle, {
-          date: l.date || '', journal: l.journal || '', piece: l.piece || '',
-          libelle: l.label || '', lignes: []
-        });
-      }
-      const e = par.get(cle);
-      if (!e.libelle && l.label) e.libelle = l.label;
-      e.lignes.push({
-        compte: txt(l.account), tiersId: l.tiersId || null,
-        // Le tiers a désormais SA case (9.8.5). Avant, il servait de repli au libellé et
-        // disparaissait dès que le libellé existait — c'est-à-dire toujours.
-        tiers: txt(l.tiers),
-        libelle: l.label || l.tiers || '',
-        debit: round3(num(l.debit)), credit: round3(num(l.credit)),
-        lettre: l.lettre || ''
-      });
-    });
-    return Array.from(par.values());
-  }
 
   // ================================================================ LA SAISIE (9.3.0)
   //
@@ -2025,37 +1845,6 @@
     return res;
   }
 
-  // Appliquer ce que l'analyse a montré. `corrigerValidees` : le geste que la fenêtre propose pour
-  // une validée que le fichier change — la contre-passer (au jour du miroir, `dateDuMiroir`) et
-  // poser la version corrigée en brouillard. Sans lui, les validées ne bougent pas et sont nommées.
-  function appliquerImportEcritures(livre, analyse, opts) {
-    const o = opts || {};
-    const out = { ajoutees: 0, remplacees: 0, corrigees: 0, identiques: 0, refusees: [], validees: [], desequilibrees: [], comptesNouveaux: (analyse.comptesNouveaux || []).slice() };
-    (analyse.pieces || []).forEach(p => {
-      const nom = `${p.journal || '?'} ${p.piece || '(sans pièce)'} du ${String(p.date || '').split('-').reverse().join('/')}`;
-      const lignes = p.lignes.map(l => ({ compte: l.compte, tiersId: l.tiersId || null, libelle: l.libelle, debit: l.debit, credit: l.credit, lettre: l.lettre,
-        ...(analyse.avecTiers ? { tiers: l.tiers } : {}) }));
-      const tete = { date: p.date, journal: p.journal, piece: p.piece, libelle: p.libelle };
-      if (p.action === 'identique') { out.identiques++; return; }
-      if (p.action === 'refusee') { out.refusees.push({ nom, lignes: p.lignes_csv, motif: p.motif }); return; }
-      if (p.action === 'nouvelle') {
-        ajouterEcriture(livre, { ...tete, source: 'import', lignes }, o.qui, o.quand);
-        out.ajoutees++;
-      } else if (p.action === 'brouillard') {
-        const r = modifierEcriture(livre, p.cibleId, { ...tete, lignes }, o.quand);
-        if (!r.ok) { out.refusees.push({ nom, lignes: p.lignes_csv, motif: r.motif }); return; }
-        out.remplacees++;
-      } else if (p.action === 'validee') {
-        if (!o.corrigerValidees) { out.validees.push({ nom, numero: p.cibleNumero, lignes: p.lignes_csv }); return; }
-        const r = contrepasser(livre, p.cibleId, o.qui, o.jour, o.quand);
-        if (!r.ok) { out.refusees.push({ nom, lignes: p.lignes_csv, motif: r.motif }); return; }
-        ajouterEcriture(livre, { ...tete, source: 'import', lignes }, o.qui, o.quand);
-        out.corrigees++;
-      }
-      if (round3(p.ecart) !== 0) out.desequilibrees.push({ nom, ecart: p.ecart, lignes: p.lignes_csv });
-    });
-    return out;
-  }
 
   // Valider un LOT — un journal, un mois, ou une sélection. Chaque pièce passe par `validerEcriture`
   // une par une : c'est ce qui garantit que le contrôle reste avant l'attribution, donc qu'une pièce
@@ -2300,41 +2089,7 @@
     return { ok: !motifs.length, motif: motifs[0] || '', motifs };
   }
 
-  // La correspondance la PLUS PRÉCISE gagne : 411001 avant 411. Sans cette règle, une ligne
-  // « 4 → 5 » écraserait tout le reste selon l'ordre du tableau, et personne ne saurait laquelle a
-  // servi. Un préfixe traduit la TÊTE et garde la queue : 411001 par « 411 → 3411 » donne 3411001.
-  function compteCorrespondant(table, compte) {
-    const n = txt(compte);
-    if (!n) return n;
-    let choix = null;
-    (Array.isArray(table) ? table : []).forEach(r => {
-      const de = txt(r && r.de);
-      if (!de || !txt(r && r.vers)) return;
-      if (n !== de && !(r.prefixe && n.startsWith(de))) return;
-      if (!choix || de.length > txt(choix.de).length) choix = r;
-    });
-    if (!choix) return n;
-    const de = txt(choix.de), vers = txt(choix.vers);
-    return n === de ? vers : vers + n.slice(de.length);
-  }
 
-  // Les lignes traduites. Le contrat des lignes plates (`account`, 9.1.0) et celui du livre
-  // (`compte`) coexistent : on traduit celui que la ligne porte, sans jamais inventer l'autre.
-  function appliquerCorrespondance(lignes, table) {
-    const t = (Array.isArray(table) ? table : []).filter(r => txt(r && r.de) && txt(r && r.vers));
-    const L = Array.isArray(lignes) ? lignes : [];
-    if (!t.length) return { lignes: L.slice(), traduites: 0 };
-    let traduites = 0;
-    const out = L.map(l => {
-      const cle = l && l.compte !== undefined ? 'compte' : 'account';
-      const avant = txt(l && l[cle]);
-      const apres = compteCorrespondant(t, avant);
-      if (!avant || apres === avant) return l;
-      traduites++;
-      return { ...l, [cle]: apres };
-    });
-    return { lignes: out, traduites };
-  }
 
   // ---------------------------------------------------------------- les deux imports CSV
   //
@@ -2353,43 +2108,6 @@
     return out;
   }
 
-  function planDepuisCsv(rows) {
-    const r = Array.isArray(rows) ? rows : [];
-    if (!r.length) return { comptes: [], ignorees: [], motif: 'Le fichier est vide.' };
-    const ALIAS = {
-      compte: ['compte', 'numero', 'numerodecompte', 'ncompte', 'code'],
-      libelle: ['libelle', 'intitule', 'nom', 'designation'],
-      nature: ['nature', 'type', 'classe'],
-      parent: ['parent', 'rattachea', 'collectif']
-    };
-    // Un plan exporté d'un autre logiciel porte souvent un titre au-dessus du tableau (IMP-01).
-    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS); return c.compte !== undefined && c.libelle !== undefined; });
-    const col = colonnesPar(r[h], ALIAS);
-    if (col.compte === undefined || col.libelle === undefined) {
-      return { comptes: [], ignorees: [], motif: 'Il faut au moins une colonne « Compte » et une colonne « Libellé ».' };
-    }
-    const comptes = [], ignorees = [], vus = new Set();
-    r.slice(h + 1).forEach((ligne, i) => {
-      // Le numéro de ligne est celui du TABLEUR (la rangée le porte), pas un rang recompté.
-      const no = ligne.no || (h + i + 2);
-      const n = String(ligne[col.compte] || '').trim();
-      const lib = String(ligne[col.libelle] || '').trim();
-      if (!n && !lib) return;                                  // ligne vide : on n'en parle pas
-      if (ligneDeTotal(n)) return;                            // « Total classe 4 » : un total, pas un compte
-      if (!/^\d{1,12}$/.test(n)) { ignorees.push({ ligne: no, motif: `« ${n || '(vide)'} » n'est pas un numéro de compte`, valeur: n }); return; }
-      if (!lib) { ignorees.push({ ligne: no, motif: `le compte ${n} n'a pas de libellé`, valeur: n }); return; }
-      if (vus.has(n)) { ignorees.push({ ligne: no, motif: `le compte ${n} figure deux fois`, valeur: n }); return; }
-      vus.add(n);
-      const nat = col.nature !== undefined ? normEntete(ligne[col.nature]) : '';
-      comptes.push({
-        compte: n, libelle: lib,
-        nature: NATURES_COMPTE.includes(nat) ? nat : natureDeCompte(n),
-        parent: col.parent !== undefined ? String(ligne[col.parent] || '').trim() || undefined : undefined,
-        source: 'import'
-      });
-    });
-    return { comptes, ignorees, motif: '' };
-  }
 
   function balanceDepuisCsv(rows) {
     const r = Array.isArray(rows) ? rows : [];
@@ -2472,19 +2190,6 @@
     return { lignes: out.filter(l => (Number(l.debit) || 0) || (Number(l.credit) || 0)), gestion: nb, charges, produits, resultat, compteResultat, debit, credit, ecart: round3(debit - credit) };
   }
 
-  // ============================================================================ LA BANQUE (9.5.0)
-  //
-  // Deux choses qu'on confond tout le temps, et qui n'ont ni le même modèle ni le même écran :
-  // le RAPPROCHEMENT confronte le relevé de la banque au compte 532 (« la banque et mon livre
-  // disent-ils la même chose ? ») ; le LETTRAGE relie une facture et son règlement sur le compte
-  // d'un tiers (« ce client me doit-il encore quelque chose ? »). Deux modèles, deux tests.
-  //
-  // La question qui bloquait cette version — « quelles banques, et quel format chacune exporte ? »
-  // — n'a pas de réponse, et n'en aura pas avant que le cabinet pilote ouvre ses fichiers. C'est
-  // pour ça que rien ici ne connaît une banque : on associe les colonnes PAR NOM, et l'association
-  // qu'un comptable corrige une fois se retient. Écrire un lecteur par banque aurait fait de chaque
-  // nouvelle banque une nouvelle version du logiciel.
-  const RELEVE_NIVEAUX = ['certain', 'probable', 'a-confirmer', 'aucun'];
   const RELEVE_JOURS = 3;          // ± n jours pour apparier une date — réglable, À VÉRIFIER
 
   const ALIAS_RELEVE = {
@@ -3051,73 +2756,7 @@
     return { journal: txt(o.journal) || 'BQ', date: txt(l.date), piece: txt(l.reference) || pieceNom.join(' ').slice(0, 60), libelle: lib, source: 'banque', lignes };
   }
 
-  // Poser ou défaire un rapprochement à la main. Même `certain` reste défaisable : l'automatique
-  // propose, le comptable décide, et un logiciel qui ne se laisse pas contredire est un logiciel
-  // qu'on finit par contourner ailleurs.
-  function rapprocherLigne(livre, releveId, ligneId, choix, qui, quand) {
-    const R = (livre.releves || []).find(x => x.id === releveId);
-    if (!R) return { ok: false, motif: 'Ce relevé n\'existe pas.' };
-    const l = R.lignes.find(x => x.id === ligneId);
-    if (!l) return { ok: false, motif: 'Cette ligne de relevé n\'existe pas.' };
-    const c = choix || {};
-    if (!c.ecritureId) {
-      l.rapprochement = { niveau: 'aucun', ecritureId: '', ligne: -1, le: '', par: '' };
-      trace(livre, qui, 'rapprochement défait', `${R.compte} ${fmtJour(l.date)} ${fmtMontant(num(l.montant))}`, quand);
-      return { ok: true, niveau: 'aucun' };
-    }
-    const e = (livre.ecritures || []).find(x => x.id === c.ecritureId);
-    if (!e) return { ok: false, motif: 'Cette écriture n\'existe pas.' };
-    const i = Number(c.ligne);
-    if (!(e.lignes || [])[i] || txt(e.lignes[i].compte) !== txt(R.compte)) {
-      return { ok: false, motif: `Cette ligne d'écriture ne touche pas le compte ${R.compte}.` };
-    }
-    const niveau = RELEVE_NIVEAUX.includes(c.niveau) ? c.niveau : 'certain';
-    if (niveau === 'aucun') return { ok: false, motif: 'Un rapprochement posé ne peut pas être « aucun » : c\'est ce que veut dire le défaire.' };
-    // (1.299.0) Une remise : les `autres` écritures qui font la ligne avec la première. Chacune touche le compte, aucune
-    // n'est déjà prise par une autre ligne, aucune n'est deux fois, et leur somme fait la ligne AU MILLIME — sinon le
-    // relevé dirait « rapproché » d'un montant qui n'est pas le sien.
-    const autres = Array.isArray(c.autres) ? c.autres : [];
-    if (autres.length) {
-      if (autres.length > 49) return { ok: false, motif: 'Une ligne de relevé se rapproche de cinquante écritures au plus.' };
-      const faces = [{ ecritureId: e.id, ligne: i }].concat(autres.map(a => ({ ecritureId: txt(a && a.ecritureId), ligne: Number(a && a.ligne) })));
-      const cles = faces.map(f => f.ecritureId + '#' + f.ligne);
-      if (new Set(cles).size !== cles.length) return { ok: false, motif: 'La même ligne d\'écriture est choisie deux fois.' };
-      const ailleurs = new Set();
-      (livre.releves || []).forEach(x => x.lignes.forEach(y => { if (y.id !== l.id) facesDuRapprochement(y.rapprochement).forEach(f => ailleurs.add(f.ecritureId + '#' + f.ligne)); }));
-      let total = 0;
-      for (const f of faces) {
-        const ef = (livre.ecritures || []).find(x => x.id === f.ecritureId);
-        const lf = ef && (ef.lignes || [])[f.ligne];
-        if (!lf || txt(lf.compte) !== txt(R.compte)) return { ok: false, motif: `Une des écritures choisies ne touche pas le compte ${R.compte}.` };
-        if (ailleurs.has(f.ecritureId + '#' + f.ligne)) return { ok: false, motif: `${ef.piece || ef.libelle || 'Une des écritures'} répond déjà d'une autre ligne du relevé : défais ce rapprochement d'abord.` };
-        total += Math.round((num(lf.debit) - num(lf.credit)) * 1000);
-      }
-      if (total !== Math.round(num(l.montant) * 1000)) {
-        return { ok: false, motif: `Les ${faces.length} écritures font ${fmtMontant(total / 1000)}, la ligne ${fmtMontant(num(l.montant))} : une remise se rapproche quand ses écritures font la ligne au millime.` };
-      }
-      l.rapprochement = { niveau, ecritureId: e.id, ligne: i, le: txt(c.date), par: txt(qui), autres: faces.slice(1) };
-      trace(livre, qui, 'rapprochement', `${R.compte} ${fmtJour(l.date)} ${fmtMontant(num(l.montant))} → ${faces.length} écritures (remise)`, quand);
-      return { ok: true, niveau };
-    }
-    l.rapprochement = { niveau, ecritureId: e.id, ligne: i, le: txt(c.date), par: txt(qui) };
-    trace(livre, qui, 'rapprochement', `${R.compte} ${fmtJour(l.date)} ${fmtMontant(num(l.montant))} → ${e.journal} ${e.piece || ''}`, quand);
-    return { ok: true, niveau };
-  }
 
-  // Tout défaire d'un coup. Après un rapprochement automatique qui s'est trompé de relevé ou de
-  // compte, défaire ligne par ligne serait trente clics — et trente occasions d'en oublier une.
-  function derapprocherReleve(livre, releveId, qui, quand) {
-    const R = (livre.releves || []).find(x => x.id === releveId);
-    if (!R) return { ok: false, motif: 'Ce relevé n\'existe pas.' };
-    let n = 0;
-    R.lignes.forEach(l => {
-      if (!(l.rapprochement && l.rapprochement.ecritureId)) return;
-      l.rapprochement = { niveau: 'aucun', ecritureId: '', ligne: -1, le: '', par: '' };
-      n++;
-    });
-    if (n) trace(livre, qui, 'rapprochements défaits', `${R.compte} ${R.du} → ${R.au} — ${n}`, quand);
-    return { ok: true, defaits: n };
-  }
 
   // Les suspens, DANS LES DEUX SENS (règle 6.8.1) : ce que la banque porte et que le livre n'a pas,
   // et ce que le livre porte et que la banque n'a pas. Ne regarder qu'un seul côté laisserait
@@ -4648,17 +4287,6 @@
     return out;
   }
 
-  // Rattacher une écriture passée à la ligne de plan qu'elle porte : c'est ce qui éteint le bouton
-  // et ce qui empêche de passer deux fois la même dotation.
-  function noterEcritureImmo(livre, immoId, annee, ecritureId) {
-    const f = (livre.immobilisations || []).find(x => x.id === immoId);
-    if (!f) return { ok: false, motif: 'Cette immobilisation n\'existe pas.' };
-    f.plan = planDuBien(f);
-    const ligne = f.plan.find(p => p.annee === Number(annee));
-    if (!ligne) return { ok: false, motif: `Le plan de ${f.libelle} ne porte rien en ${annee}.` };
-    ligne.ecritureId = txt(ecritureId);
-    return { ok: true, fiche: f };
-  }
 
   // ---------- l'inventaire de stock (9.7.0) ----------
   //
@@ -5050,37 +4678,7 @@
     return o;
   }
 
-  function cloturerExercice(livre, qui, quand) {
-    if (livre.exercice.clos) {
-      return { ok: false, motif: `L'exercice ${livre.exercice.annee} est déjà clos depuis le ${String(livre.exercice.closLe || '').slice(0, 10)}.` };
-    }
-    const brouillards = (livre.ecritures || []).filter(e => e.statut === 'brouillard');
-    livre.exercice.clos = true;
-    livre.exercice.closLe = Number(quand) || 0;
-    livre.exercice.closPar = txt(qui);
-    trace(livre, qui, 'exercice clos', String(livre.exercice.annee), quand);
-    // On DIT ce qui a été laissé de côté. Clôturer en avalant douze brouillards en silence, c'est
-    // exactement le genre de chiffre qu'on découvre six mois après.
-    return { ok: true, brouillards: brouillards.length };
-  }
 
-  // 10.14.0 — ce qu'un exercice CLOS ne laisse plus bouger. « Après la clôture, plus aucune écriture
-  // de cet exercice ne bouge » : la question de clôture le promettait, et seule la grille de saisie
-  // le tenait. La paie, les biens, la banque, la déclaration, l'inventaire et les menus de ligne
-  // écrivaient dans un exercice clos sans un mot — c'est l'exemple sur deux exercices, en mettant un
-  // exercice clos sous les yeux, qui l'a montré. La règle vit donc à la porte d'écriture (main.js),
-  // pour TOUS les gestes, et se juge ici. Ce qui reste mobile ne change aucun chiffre : la clôture
-  // elle-même et sa réouverture, la piste d'audit, le lettrage, la révision et les questions au client.
-  const FIGE_A_LA_CLOTURE = ['plan', 'journaux', 'ecritures', 'releves', 'immobilisations', 'declarations',
-    'inventaires', 'salaries', 'bulletins', 'ouverture'];
-  function empreinteFigee(livre) {
-    const l = livre || {};
-    return JSON.stringify(FIGE_A_LA_CLOTURE.map(k => (l[k] === undefined ? null : l[k])));
-  }
-  function refusExerciceClos(livre) {
-    const a = livre && livre.exercice ? livre.exercice.annee : '';
-    return `L'exercice ${a} est clos : plus rien n'y bouge. Rouvre-le (onglet Exercice, motif exigé) si tu dois vraiment y toucher — la réouverture est la seule trace qui expliquera pourquoi un chiffre a changé après coup.`;
-  }
 
   // Une réouverture exige un MOTIF : c'est la seule trace qui explique pourquoi un chiffre a changé
   // après que le client l'a reçu (règle 6.0.0).
@@ -5096,18 +4694,6 @@
     return { ok: true };
   }
 
-  // Le dossier de clôture PRODUIT laisse une trace dans le livre (T-27) : quand, où, scellé ou non,
-  // avec ou sans PDF. Sans elle, « lesquels de mes soixante clients ont reçu leur dossier ? » n'a
-  // aucune réponse le lundi matin — et c'est le geste final du flux retour. Une LISTE ajoutée à
-  // l'exercice, jamais un champ renommé : un livre écrit avant la 9.8.8 la lit vide (règle 9.7.0).
-  function noterDossierCloture(livre, infos, qui, quand) {
-    const i = infos || {};
-    livre.exercice.dossiersProduits = Array.isArray(livre.exercice.dossiersProduits) ? livre.exercice.dossiersProduits : [];
-    const d = { le: Number(quand) || 0, par: txt(qui), chemin: txt(i.chemin), scelle: !!i.scelle, pdf: !!i.pdf, signe: !!i.signe };
-    livre.exercice.dossiersProduits.push(d);
-    trace(livre, qui, 'dossier de clôture produit', txt(i.chemin).split(/[\\/]/).pop(), quand);
-    return d;
-  }
 
   // Les à-nouveaux de l'exercice SUIVANT, calculés sur les écritures RÉELLES de celui-ci plus son
   // ouverture. Les classes 1 à 5 se reportent ; le net des classes 6 et 7 va au compte de résultat.
@@ -5563,29 +5149,6 @@
     };
   }
 
-  // Le contenu du fichier de clôture (`.skanclose`) : ce que le client doit recevoir pour que son
-  // bilan et celui du cabinet ne divergent jamais. Pur — le fichier lui-même est fabriqué par
-  // l'appelant, qui seul sait chiffrer et écrire sur le disque.
-  function dossierDeCloture(livre, opts) {
-    const o = opts || {};
-    const an = anouveauxDe(livre, o);
-    const inventaire = (livre.ecritures || [])
-      .filter(e => e.source === 'inventaire' && e.statut === 'validee' && e.date >= livre.exercice.du && e.date <= livre.exercice.au)
-      .map(e => ({ id: e.id, numero: e.numero, date: e.date, journal: e.journal, piece: e.piece, libelle: e.libelle, extourne: !!e.extourne, lignes: e.lignes }));
-    const lignes = lignesDuLivre(livre, { du: livre.exercice.du, au: livre.exercice.au });
-    const etats = etatsDepuisLignes(lignes, soldesDepuisOuverture(livre), o);
-    return {
-      format: 1,
-      dossier: livre.dossier,
-      exercice: { annee: livre.exercice.annee, du: livre.exercice.du, au: livre.exercice.au },
-      closLe: livre.exercice.closLe || null,
-      closPar: livre.exercice.closPar || null,
-      anouveaux: an.lignes,
-      resultat: an.resultat,
-      inventaire,
-      etats: { totalActif: etats.totalActif, totalPassif: etats.totalPassif, resultat: etats.resultat, equilibre: etats.equilibre }
-    };
-  }
 
   // Ce que le CLIENT en fait. Pur, et il refuse plus qu'il n'accepte : un fichier de clôture pose
   // les à-nouveaux officiels de son comptable, c'est-à-dire qu'il écrase ce que le client croyait.
@@ -6307,7 +5870,6 @@
 
   // ------------------------------------------------------------------- les questions au client
 
-  const QUESTION_STATUTS = ['ouverte', 'envoyee', 'repondue', 'close'];
   // Ce qu'on attend en retour. Trois valeurs seulement, et « correction proposée » n'en est PAS
   // une : le format d'une correction venue du client n'est pas décidé (il attend les cinq
   // questions les plus fréquentes du pilote), et une case qu'on ne sait pas traiter est pire
@@ -6445,143 +6007,7 @@
   const questionsEnRetard = (liste, aujourdhui) => (Array.isArray(liste) ? liste : [])
     .filter(q => !(q.reponse && (txt(q.reponse.texte) || q.reponse.piece)) && txt(q.pourLe) && txt(q.pourLe) < txt(aujourdhui));
 
-  // ---------------------------------------------------------------- la fusion de deux livres (9.9.0)
-  //
-  // Deux postes ont travaillé sur le même exercice pendant que le dossier réseau était coupé. Le
-  // verrou (`livre-<AAAA>.lock`) empêche l'écrasement quand les deux voient le même fichier ; il ne
-  // peut rien quand ils ne le voient pas. C'est là que la fusion sert, et elle suit la règle de la
-  // 3.2.0 : **le danger du partage n'est pas la panne, c'est le SILENCE**.
-  //
-  // Les trois règles, dans cet ordre :
-  //
-  //  1. **Une écriture validée ne se fusionne jamais : elle existe, ou elle n'existe pas.** On ne
-  //     recompose pas deux versions d'une validée en une troisième — c'est la règle qui vaut depuis
-  //     `mergeData` (3.2.0), et elle est ici plus forte encore : une validée est numérotée, datée,
-  //     signée par celui qui l'a passée. Si les deux livres en portent une sous le même `id` avec
-  //     un contenu différent, la NÔTRE est gardée et l'écart est RAPPORTÉ. Jamais réécrit.
-  //  2. **Une validée de l'autre poste n'est jamais perdue.** Absente de chez nous, elle entre,
-  //     telle quelle, avec son numéro. Et si ce numéro est déjà pris par une AUTRE écriture, elle
-  //     entre quand même — signalée comme doublon de numéro, jamais renumérotée (un numéro naît à
-  //     la validation et ne bouge plus, 9.2.0) et jamais jetée. C'est le seul cas insoluble du
-  //     partage, exactement comme deux factures émises hors ligne sous le même numéro en 3.2.0 :
-  //     la parade est organisationnelle (« une seule personne valide »), pas technique, et le rôle
-  //     `validation` par dossier existe pour ça.
-  //  3. **Un brouillard n'est jamais résolu en silence.** Même `id` des deux côtés avec un contenu
-  //     différent : les DEUX sont gardés — le nôtre intact, le sien ajouté sous un `id` neuf qui
-  //     dit d'où il vient — et le conflit est montré. Un brouillard est un travail en cours ; en
-  //     choisir un pour l'utilisateur, c'est jeter la demi-journée de quelqu'un.
-  //
-  // Ce qui n'est PAS fusionné, et pourquoi : l'exercice (ses dates, sa clôture), l'ouverture et le
-  // plan nommé par le cabinet appartiennent au dossier, pas au poste. Les listes qui portent un
-  // état (relevés, immobilisations, déclarations, inventaires, lettrages) se fusionnent par
-  // identifiant, à l'ajout seul — ce qui manque entre, ce qui existe des deux côtés reste chez
-  // nous. Rien ne s'y écrase.
-  const empreinteEcriture = e => JSON.stringify([
-    txt(e.date), txt(e.journal), txt(e.piece), txt(e.libelle), e.numero == null ? null : num(e.numero),
-    (Array.isArray(e.lignes) ? e.lignes : []).map(l => [txt(l.compte), txt(l.tiers), txt(l.libelle), num(l.debit), num(l.credit)])
-  ]);
 
-  function fusionnerLivres(mien, autre, quand) {
-    const r = {
-      valideesAjoutees: [], valideesEnConflit: [], numerosEnDoublon: [],
-      brouillardsAjoutes: [], brouillardsEnConflit: [], listes: {}
-    };
-    if (!isValidLivre(mien)) return { ok: false, motif: 'Le livre de ce poste n\'est pas lisible.', rapport: r };
-    if (!isValidLivre(autre)) return { ok: false, motif: 'Le fichier choisi n\'est pas un livre.', rapport: r };
-    if (txt(mien.dossier) !== txt(autre.dossier)) {
-      return { ok: false, motif: 'Ce livre appartient à un autre dossier.', rapport: r };
-    }
-    if (num(mien.exercice.annee) !== num(autre.exercice.annee)) {
-      return { ok: false, motif: `Ce livre porte l'exercice ${num(autre.exercice.annee)}, pas ${num(mien.exercice.annee)}.`, rapport: r };
-    }
-    // D'où vient l'autre livre : le dernier geste de SA piste d'audit le nomme. Un livre ne porte
-    // pas de champ « poste » — c'est l'audit qui sait qui a écrit, et c'est lui qui doit le dire.
-    const dernier = (autre.audit || [])[(autre.audit || []).length - 1] || {};
-    const nomAutre = txt(dernier.poste) || txt(dernier.qui) || 'autre poste';
-    const parId = new Map(mien.ecritures.map(e => [txt(e.id), e]));
-    // Les numéros DÉJÀ pris chez nous, écriture par écriture : c'est contre eux qu'un numéro venu
-    // de l'autre poste se compare, et pas contre le plus grand — deux postes qui valident chacun
-    // de leur côté produisent des suites qui se chevauchent, pas qui se suivent.
-    const numeros = new Map();
-    mien.ecritures.forEach(e => { if (e.numero != null) numeros.set(num(e.numero), txt(e.id)); });
-
-    autre.ecritures.forEach(e => {
-      const id = txt(e.id);
-      const chezMoi = parId.get(id);
-      const valide = e.statut !== 'brouillard';
-      if (chezMoi) {
-        if (empreinteEcriture(chezMoi) === empreinteEcriture(e)) return;      // identiques : rien à dire
-        if (valide || chezMoi.statut !== 'brouillard') {
-          r.valideesEnConflit.push({ id, numero: chezMoi.numero, piece: txt(chezMoi.piece), date: txt(chezMoi.date),
-            garde: 'ce poste', motif: 'les deux postes portent cette écriture sous le même identifiant avec un contenu différent' });
-          return;
-        }
-        // Deux brouillards du même identifiant, différents : les DEUX sont gardés.
-        // Un identifiant neuf, et qui reste neuf si l'on refusionne : `+fusion` posé deux fois
-        // écraserait la copie du premier tour, c'est-à-dire le travail qu'on vient de sauver.
-        let neuf = id + '+fusion';
-        for (let n = 2; parId.has(neuf); n++) neuf = id + '+fusion' + n;
-        const copie = { ...e, id: neuf, lignes: (e.lignes || []).map(l => ({ ...l })), venuDe: { poste: nomAutre, id }, statut: 'brouillard', numero: null };
-        mien.ecritures.push(copie);
-        parId.set(neuf, copie);
-        copie.lignes.forEach(l => assurerCompte(mien, l.compte, l.libelle));
-        r.brouillardsEnConflit.push({ id, copie: copie.id, piece: txt(e.piece), date: txt(e.date) });
-        return;
-      }
-      const venue = { ...e };
-      if (valide && venue.numero != null && numeros.has(num(venue.numero))) {
-        r.numerosEnDoublon.push({ id, numero: num(venue.numero), piece: txt(venue.piece), date: txt(venue.date),
-          avec: numeros.get(num(venue.numero)) });
-      }
-      mien.ecritures.push(venue);
-      (Array.isArray(venue.lignes) ? venue.lignes : []).forEach(l => assurerCompte(mien, l.compte, l.libelle));
-      if (valide) { if (venue.numero != null) numeros.set(num(venue.numero), id); r.valideesAjoutees.push({ id, numero: venue.numero, piece: txt(venue.piece), date: txt(venue.date) }); }
-      else r.brouillardsAjoutes.push({ id, piece: txt(venue.piece), date: txt(venue.date) });
-    });
-
-    // Les listes à état : ce qui MANQUE entre, ce qui existe des deux côtés ne bouge pas.
-    ['lettrages', 'releves', 'immobilisations', 'declarations', 'inventaires', 'questions'].forEach(k => {
-      const miens = Array.isArray(mien[k]) ? mien[k] : (mien[k] = []);
-      const vus = new Set(miens.map(x => txt(x && x.id)));
-      const neufs = (Array.isArray(autre[k]) ? autre[k] : []).filter(x => x && !vus.has(txt(x.id)));
-      neufs.forEach(x => miens.push(x));
-      if (neufs.length) r.listes[k] = neufs.length;
-    });
-    // La révision se fusionne par PÉRIODE, jamais par identifiant : chaque poste tient la sienne,
-    // et ce qui compte est le travail fait — un compte signé sur un poste l'est pour le dossier.
-    // Une période arrêtée d'un côté et pas de l'autre reste arrêtée : on ne défait pas une
-    // révision qu'un collègue a terminée parce que notre copie ne l'avait pas vue.
-    {
-      const miennes = Array.isArray(mien.revisions) ? mien.revisions : (mien.revisions = []);
-      let touchees = 0;
-      (Array.isArray(autre.revisions) ? autre.revisions : []).forEach(v => {
-        if (!v || !txt(v.periode)) return;
-        const m = miennes.find(x => txt(x.periode) === txt(v.periode));
-        if (!m) { miennes.push(v); touchees++; return; }
-        const avant = (m.comptes || []).length + (m.notes || []).length + (m.questionnaire || []).length;
-        const vusC = new Set((m.comptes || []).map(c => txt(c.compte)));
-        (v.comptes || []).forEach(c => { if (!vusC.has(txt(c.compte))) m.comptes.push(c); });
-        ['notes', 'questionnaire'].forEach(k => {
-          const vus = new Set((m[k] || []).map(x => txt(x.id)));
-          (v[k] || []).forEach(x => { if (x && !vus.has(txt(x.id))) m[k].push(x); });
-        });
-        if (v.faite && !m.faite) { m.faite = true; m.faiteLe = v.faiteLe; m.faitePar = v.faitePar; }
-        if ((m.comptes || []).length + (m.notes || []).length + (m.questionnaire || []).length !== avant) touchees++;
-      });
-      if (touchees) r.listes.revisions = touchees;
-    }
-    // La piste d'audit des deux postes se recolle dans l'ordre du temps : c'est elle qui dit qui a
-    // fait quoi, et amputer la moitié venue de l'autre poste reviendrait à effacer son travail.
-    const vusAudit = new Set((mien.audit || []).map(a => JSON.stringify([a.quand, a.qui, a.quoi, a.detail])));
-    (autre.audit || []).forEach(a => {
-      const k = JSON.stringify([a.quand, a.qui, a.quoi, a.detail]);
-      if (!vusAudit.has(k)) { vusAudit.add(k); mien.audit.push(a); }
-    });
-    mien.audit.sort((a, b) => num(a.quand) - num(b.quand));
-    r.total = r.valideesAjoutees.length + r.brouillardsAjoutes.length + r.brouillardsEnConflit.length;
-    r.aRegarder = r.valideesEnConflit.length + r.numerosEnDoublon.length + r.brouillardsEnConflit.length;
-    return { ok: true, livre: mien, rapport: r, quand: Number(quand) || 0 };
-  }
 
   // ---------- la pièce équilibrée et l'amortissement (9.6.1) ----------
   //

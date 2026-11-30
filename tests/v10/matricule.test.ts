@@ -17,7 +17,6 @@ type Core = {
   payslipHtml: (slip: Objet, data: Objet, company: Objet, opts: Objet) => string;
   hrDocumentHtml: (kind: string, employee: Objet, data: Objet, company: Objet, opts: Objet) => string;
   releveHtml: (releve: Objet, company: Objet, opts: Objet) => string;
-  packCoverHtml: (plan: Objet, company: Objet, opts: Objet) => string;
 };
 const C = ecranDeLaPlateforme('core.js') as Core;
 
@@ -70,7 +69,6 @@ describe('la forme d\'un matricule fiscal, à l\'écran et au serveur', () => {
       certificat: C.hrDocumentHtml('certificat', amine, donnees, societe, {}),
       solde: C.hrDocumentHtml('solde', amine, donnees, societe, {}),
       releve: C.releveHtml({ client: hotel, date: '2026-10-05', lignes: [], solde: 0 }, societe, {}),
-      paquet: C.packCoverHtml({ period: { label: 'Septembre 2026', from: '2026-09-01', to: '2026-09-30' }, totaux: {}, checklist: [], manifest: {}, balance: {} }, societe, {}),
     };
     for (const [nom, html] of Object.entries(pieces)) {
       const texte = html.replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');

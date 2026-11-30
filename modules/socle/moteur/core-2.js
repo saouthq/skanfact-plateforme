@@ -573,11 +573,6 @@
     if (!depart && (!m.accountId || !vers)) depart = defaut ? defaut.id : '';
     return { depart, vers, neutre: !!depart && depart === vers };
   }
-  // Le compte d'arrivée d'un virement, ou '' (10.14.0) : le seul lecteur qui n'a besoin que de lui.
-  function virementVers(data, m) {
-    const c = virementCotes(data, m);
-    return c && !c.neutre && c.depart ? c.vers : '';
-  }
 
   // 10.14.0 — Le compte bancaire naît de la FICHE SOCIÉTÉ. L'entreprise a déjà donné sa banque et
   // son RIB (la fiche, « Tes premiers pas ») ; les retaper dans la Trésorerie, c'est la ressaisie
@@ -1944,11 +1939,6 @@
   }
 
 
-  // ---------- le paquet mensuel pour le cabinet (6.1.0) ----------
-  // Un fichier unique, complet, vérifiable, que le comptable ouvre sans rien installer. Tout ce qui
-  // décide de son CONTENU vit ici : c'est pur, donc testable sans Electron. L'écriture du fichier
-  // (zip, chiffrement, PDF) est dans main.js, parce qu'elle a besoin du disque.
-  const PACK_FORMAT = 1;
 
   // Les colonnes des journaux, définies une seule fois : le CSV exporté à la main et celui du paquet
   // doivent dire exactement la même chose, sinon deux exports du même mois ne se ressemblent pas.
@@ -1997,38 +1987,7 @@
       { key: 'method', label: 'Mode' }, { key: 'reference', label: 'Référence' }, { key: 'note', label: 'Note' }
     ];
   }
-  function cashCsvColumns() {
-    return [
-      { key: 'date', label: 'Date', type: 'date' }, { key: 'label', label: 'Libellé' }, { key: 'kindLabel', label: 'Nature' },
-      { key: 'accountName', label: 'Compte' }, { key: 'inAmount', label: 'Entrée', type: 'money' }, { key: 'outAmount', label: 'Sortie', type: 'money' },
-      { key: 'reference', label: 'Référence' }, { key: 'reconciled', label: 'Pointé' }
-    ];
-  }
-  // Les LIGNES du journal de trésorerie, dans la forme que ses colonnes réclament. `cashMovements`
-  // rend `kind`, `accountId` et un `amount` signé ; les colonnes demandaient `kindLabel`,
-  // `accountName`, `inAmount` et `outAmount` — quatre clés que personne n'écrivait, donc quatre
-  // colonnes vides dans CHAQUE paquet envoyé depuis la 6.1.0, sans qu'aucun message ne le dise
-  // (T-01). Un test confronte désormais chaque clé des colonnes aux lignes produites ici.
-  function cashCsvRows(data, moves) {
-    const accName = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
-    const nature = m => m.source === 'vente' ? (m.amount < 0 ? 'Remboursement client' : 'Encaissement client')
-      : m.source === 'achat' ? (m.amount > 0 ? 'Remboursement fournisseur' : 'Règlement fournisseur')
-        : m.source === 'paie' ? 'Salaire'
-          : m.party || 'Mouvement';
-    return (moves || []).map(m => ({
-      ...m,
-      kindLabel: nature(m), accountName: accName(m.accountId),
-      inAmount: m.amount > 0 ? m.amount : 0, outAmount: m.amount < 0 ? round3(-m.amount) : 0,
-      reconciled: m.reconciled ? 'oui' : 'non'
-    }));
-  }
 
-  // Nom de fichier : lisible d'un coup d'œil dans une boîte mail encombrée, et triable.
-  function packFileName(company, period, definitive) {
-    const slug = String(company.name || 'entreprise').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'entreprise';
-    return `${slug}-${period.month}${definitive ? '' : '-provisoire'}.skanpack`;
-  }
 
   // Le mois, borné aux vrais jours du calendrier.
   function packPeriod(year, month) {
@@ -2037,21 +1996,6 @@
     return { month: `${y}-${mm}`, from: `${y}-${mm}-01`, to: `${y}-${mm}-${pad2(daysInMonth(y, m))}`, label: monthLabel(`${y}-${mm}-01`) };
   }
 
-  // Ce qui manque dans ce mois, du point de vue du comptable. On reprend les contrôles de clôture —
-  // ce sont les mêmes questions — et on ajoute ce qui ne se voit qu'à l'envoi.
-  function packChecklist(data, company, period, opts) {
-    const out = closureChecks(data, company, period.from, period.to, opts).slice();
-    // Un client qui t'a payé ce mois en gardant une retenue à la source, et dont l'attestation n'est
-    // pas arrivée. C'est LUI qui la remet (10.14.0) : la phrase disait l'inverse — « non remise… ton
-    // client ne peut pas justifier » —, et elle comptait les factures DATÉES du mois, payées ou non.
-    const certs = attestationsARecevoir(data, company, period);
-    if (certs.length) out.push({
-      id: 'attestations', level: 'warn', count: certs.length,
-      label: `${plFr(certs.length, 'attestation')} de retenue à la source à recevoir de tes clients`,
-      detail: 'Un client qui te paie en gardant une retenue te remet son attestation : sans elle, tu ne peux pas déduire cette retenue de ton impôt.'
-    });
-    return out;
-  }
 
   // ---------- les justificatifs (10.14.1, S-04) ----------
   //
@@ -2088,270 +2032,8 @@
   const dossierDuPaquet = s => String(s || '').replace(/[^\p{L}\p{N}_.-]+/gu, '_') || 'piece';
   const nomDansPaquet = a => String(a.name || a.file || '').replace(/[^\p{L}\p{N}_.\- ]+/gu, '_').trim() || 'fichier';
 
-  // Le plan du paquet : la liste exacte de ce qu'il contiendra, chaque entrée sachant d'où vient son
-  // contenu. main.js n'a plus qu'à exécuter ce plan. Le séparer ainsi permet de le tester entièrement
-  // sans Electron, et de montrer à l'utilisateur ce qui va partir AVANT de le fabriquer.
-  function packPlan(data, company, period, opts) {
-    opts = opts || {};
-    const entries = [];
-    const inRange = d => d && d >= period.from && d <= period.to;
-    // Deux fichiers ne partent jamais sous le même chemin (10.14.1, S-04) : deux justificatifs nommés
-    // « facture.pdf » sur la même pièce faisaient deux entrées identiques dans le ZIP, et le
-    // comptable n'en voyait qu'une. Le second devient « facture (2).pdf ».
-    const pris = new Set();
-    const unique = chemin => {
-      let c = chemin, n = 2;
-      while (pris.has(c)) { c = chemin.replace(/(\.[^./]*)?$/, m => ` (${n})${m}`); n++; }
-      pris.add(c); return c;
-    };
-    const add = e => { e.path = unique(e.path); entries.push(e); return e; };
 
-    // 1. Les journaux, en CSV — ce que le comptable saisit dans son logiciel.
-    const sales = salesJournal(data, company, period);
-    const buys = purchaseJournal(data, company, period);
-    const pays = paymentsJournal(data, company, period);
-    const supPays = supplierPayments(data, company, period);
-    const cash = cashMovements(data, company, period);
-    add({ path: 'journaux/ventes.csv', kind: 'text', label: 'Journal des ventes', text: toCsv(sales, salesCsvColumns()), rows: sales.length });
-    add({ path: 'journaux/achats.csv', kind: 'text', label: 'Journal des achats', text: toCsv(buys, buyCsvColumns()), rows: buys.length });
-    add({ path: 'journaux/encaissements.csv', kind: 'text', label: 'Encaissements clients', text: toCsv(pays, payCsvColumns()), rows: pays.length });
-    add({ path: 'journaux/reglements-fournisseurs.csv', kind: 'text', label: 'Règlements fournisseurs', text: toCsv(supPays, supplierPayCsvColumns()), rows: supPays.length });
-    add({ path: 'journaux/tresorerie.csv', kind: 'text', label: 'Mouvements de trésorerie', text: toCsv(cashCsvRows(data, cash), cashCsvColumns()), rows: cash.length });
 
-    // 1 bis. Les écritures en partie double. C'est le fichier qui fait gagner des heures au cabinet :
-    // il l'importe au lieu de retaper les pièces une à une. Les numéros de compte sont ceux réglés
-    // par l'entreprise — À VÉRIFIER, et c'est écrit dans le fichier comme sur la page de garde.
-    // Par `livreJournal`, comme l'écran (rapport QA E-07) : `journalEntries` ne numérote pas, et la
-    // colonne « N° » du fichier — celle qui regroupe les lignes en pièces à l'import — partait VIDE,
-    // pendant que l'écran promettait des numéros qui ne bougent plus.
-    const ecritures = livreJournal(data, company, period, {});
-    const balance = entriesBalance(ecritures);
-    add({ path: 'journaux/ecritures.csv', kind: 'text', label: 'Écritures comptables (partie double)', text: toCsv(ecritures, entryCsvColumns()), rows: ecritures.length });
-    // 1 ter. La balance du mois (8.8.0) : ouverture, mouvements, soldes — le premier document que le
-    // cabinet tire pour contrôler un dossier, et le seul qui dise d'un coup d'œil où en sont les tiers.
-    const bal = balanceGenerale(data, company, period, {});
-    add({ path: 'journaux/balance.csv', kind: 'text', label: 'Balance générale', text: toCsv(bal.rows, balanceCsvColumns()), rows: bal.rows.length });
-
-    // 2. La TVA du mois, avec son report : un mois isolé sans le crédit reporté donne un chiffre faux.
-    // Le mois tel que la CHAÎNE des déclarations le calcule (10.14.0). Avant, le paquet reprenait
-    // le crédit de début d'année pour CHAQUE mois : dès qu'un mois laissait un crédit, le suivant
-    // annonçait au comptable une TVA à décaisser qui l'ignorait (mars de l'exemple : 286,729 DT au
-    // lieu de 52,079), et un crédit saisi en janvier se déduisait douze fois. Une déclaration isolée
-    // ignore le report (3.1.0) : seule `vatChain` le porte.
-    const [anVat, moisVat] = period.month.split('-').map(Number);
-    const vat = { ...vatChain(data, company, anVat, moisVat)[moisVat - 1], period };
-    add({ path: 'journaux/tva.json', kind: 'text', label: 'TVA du mois', text: JSON.stringify(vat, null, 2) });
-
-    // (plateforme) 1.388.86 — les réponses aux questions du cabinet ne voyagent plus dans le paquet (`reponses.json`) :
-    // elles partent au serveur au moment où le client répond, et le cabinet les lit en direct.
-
-    // 3. Le PDF de chaque pièce émise. C'est le justificatif, pas le tableau.
-    const issued = (data.documents || []).filter(d => (d.type === 'facture' || d.type === 'avoir')
-      && inRange(d.date) && d.status !== 'brouillon');
-    issued.forEach(d => add({
-      path: `ventes/${(d.number || d.id).replace(/[^\w.-]+/g, '_')}.pdf`,
-      kind: 'pdf', label: `${TITLES[d.type] || 'Pièce'} ${d.number || ''}`, docId: d.id, docType: d.type
-    }));
-    // 3 bis. Ce que l'utilisateur a joint à une pièce de vente émise (10.14.1, S-04) : le bon de
-    // commande du client, le devis signé, le procès-verbal de réception. Il l'a joint pour prouver
-    // quelque chose, et c'est au comptable que la preuve sert. Rangé à côté du PDF de la pièce.
-    issued.forEach(d => (d.attachments || []).forEach(a => add({
-      path: `ventes/${dossierDuPaquet(d.number || d.id)}/${nomDansPaquet(a)}`,
-      kind: 'attachment', label: `Justificatif ${d.number || ''}`, ownerId: d.id, file: a.file
-    })));
-
-    // 4. Les justificatifs d'achat. Sans eux, la TVA déductible n'est pas récupérable.
-    (data.purchases || []).filter(p => inRange(p.date)).forEach(p => {
-      (p.attachments || []).forEach(a => add({
-        path: `achats/${dossierDuPaquet(referenceAchat(p, data))}/${nomDansPaquet(a)}`,
-        kind: 'attachment', label: `Justificatif ${referenceAchat(p, data)}`, ownerId: p.id, file: a.file
-      }));
-    });
-    // 4 bis. Ceux d'un mouvement libre (10.14.1, S-04) : la quittance d'un loyer payé sans facture,
-    // l'avis d'imposition, le relevé qui prouve des frais bancaires. Un mouvement sans facture n'a
-    // QUE ce fichier pour se justifier.
-    (data.movements || []).filter(m => inRange(m.date)).forEach(m => {
-      (m.attachments || []).forEach(a => add({
-        path: `tresorerie/${dossierDuPaquet(`${m.date}_${m.reference || m.label || m.id}`)}/${nomDansPaquet(a)}`,
-        kind: 'attachment', label: `Justificatif du mouvement ${m.label || m.reference || ''}`.trim(), ownerId: m.id, file: a.file
-      }));
-    });
-    // 4 ter. Où va chaque justificatif (10.14.1, S-04) : la pièce comptable qu'il prouve, par la clé
-    // qui la désigne dans `ecritures.csv` (journal, pièce, date). Le cabinet s'en sert pour poser le
-    // 📎 sur l'écriture et l'ouvrir d'un clic. On lit la clé dans les ÉCRITURES du mois plutôt que de
-    // la refabriquer : un règlement ou une imputation porte le même document, et seule l'écriture de
-    // la pièce elle-même (vente, achat, mouvement) désigne le justificatif.
-    const piecesJointes = entries.filter(e => e.kind === 'attachment');
-    if (piecesJointes.length) {
-      const cleDe = {};
-      ecritures.forEach(e => {
-        if (!e.docId || cleDe[e.docId] || !['vente', 'achat', 'mouvement'].includes(e.source)) return;
-        cleDe[e.docId] = { journal: e.journal, piece: e.piece, date: e.date };
-      });
-      const liens = piecesJointes.map(e => ({ chemin: e.path, nom: e.path.split('/').pop(), ...(cleDe[e.ownerId] || {}) }));
-      add({ path: 'justificatifs.json', kind: 'text', label: 'Où va chaque justificatif',
-        text: JSON.stringify({ format: 1, justificatifs: liens }, null, 2), rows: liens.length });
-    }
-
-    // 5. Les bulletins du mois.
-    const slips = (data.payslips || []).filter(s => `${s.year}-${String(s.month).padStart(2, '0')}` === period.month);
-    slips.forEach(s => {
-      const emp = (data.employees || []).find(e => e.id === s.employeeId) || {};
-      add({ path: `paie/${String(emp.name || s.employeeId).replace(/[^\w.-]+/g, '_')}.pdf`, kind: 'payslip', label: `Bulletin ${emp.name || ''}`, slipId: s.id });
-    });
-
-    // 6. La déclaration CNSS, seulement si le trimestre se termine ce mois-ci.
-    const m = Number(period.month.slice(5, 7));
-    if (m % 3 === 0 && (data.employees || []).length) {
-      const q = m / 3;
-      const dec = cnssDeclaration(data, Number(period.month.slice(0, 4)), q);
-      if (dec && dec.rows && dec.rows.length) {
-        add({ path: `social/cnss-T${q}.json`, kind: 'text', label: `Déclaration CNSS T${q}`, text: JSON.stringify(dec, null, 2) });
-      }
-    }
-
-    const checklist = packChecklist(data, company, period, opts);
-    const definitive = isClosedDate(data, period.to);
-    const manifest = {
-      format: PACK_FORMAT,
-      app: 'SkanFact',
-      entreprise: { nom: company.name || '', matricule: company.matricule || '', devise: company.currency || 'TND' },
-      periode: { mois: period.month, du: period.from, au: period.to, libelle: period.label },
-      definitif: definitive,
-      cloturéJusquAu: closedUntil(data) || null,
-      genereLe: opts.at || null,
-      poste: opts.device || '',
-      manques: checklist.map(c => ({ id: c.id, niveau: c.level, quoi: c.label, combien: c.count })),
-      fichiers: []          // rempli par main.js une fois chaque fichier produit, avec son empreinte
-    };
-
-    const vs = vatSummary(sales);
-    const bs = purchaseSummary(buys);
-
-    // Les chiffres du mois DANS le manifeste : le cabinet peut alors afficher le chiffre d'affaires
-    // et la TVA de chaque dossier sans ouvrir un seul CSV. Champ ajouté après coup, donc toujours
-    // facultatif à la lecture — un paquet d'une version antérieure n'en a pas.
-    manifest.chiffres = {
-      ca: vs.ht, tvaCollectee: vs.tva, tvaDeductible: (bs && bs.deductible) || 0,
-      tvaADecaisser: vat.toPay, creditTva: vat.carryOut,
-      encaisse: round3(pays.reduce((s2, r) => s2 + (Number(r.amount) || 0), 0)),
-      devise: company.currency || 'TND'
-    };
-    manifest.compte = {
-      ventes: sales.length, achats: buys.length, encaissements: pays.length,
-      pieces: issued.length, justificatifs: entries.filter(e => e.kind === 'attachment').length,
-      bulletins: slips.length
-    };
-    return {
-      manifest, entries, checklist, definitive, period, balance, sceau: sceauEcritures(ecritures),
-      ca: vs.ht, tvaCollectee: vs.tva, tvaDeductible: (bs && bs.deductible) || 0,
-      encaisse: round3(pays.reduce((s2, r) => s2 + (Number(r.amount) || 0), 0)),
-      totaux: {
-        ventes: sales.length, achats: buys.length, encaissements: pays.length,
-        pieces: issued.length, justificatifs: entries.filter(e => e.kind === 'attachment').length,
-        bulletins: slips.length
-      }
-    };
-  }
-
-  // Ce que le comptable a reçu, résumé : le débit et le crédit de chaque compte du mois (10.14.0).
-  // Rangé avec le paquet, il permet de DIRE qu'un mois a changé depuis son envoi — une réouverture,
-  // ou une version de SkanFact qui corrige un calcul. Un paquet fabriqué ne se réécrit pas : c'est
-  // l'utilisateur qui doit le refaire, et il ne le fera que si on le lui dit.
-  function sceauEcritures(lignes) {
-    const c = {};
-    (lignes || []).forEach(e => {
-      const x = c[e.account] || (c[e.account] = [0, 0]);
-      x[0] = round3(x[0] + (Number(e.debit) || 0)); x[1] = round3(x[1] + (Number(e.credit) || 0));
-    });
-    return c;
-  }
-  // Les comptes dont le débit ou le crédit n'est plus le même, triés par numéro.
-  function ecartsSceau(avant, maintenant) {
-    const a = avant || {}, b = maintenant || {};
-    return [...new Set([...Object.keys(a), ...Object.keys(b)])].sort()
-      .map(account => ({ account, avant: a[account] || [0, 0], maintenant: b[account] || [0, 0] }))
-      .filter(x => Math.abs(x.avant[0] - x.maintenant[0]) > 0.0005 || Math.abs(x.avant[1] - x.maintenant[1]) > 0.0005);
-  }
-
-  // La page de garde du paquet : la première chose que le comptable ouvre. Elle répond à trois
-  // questions dans cet ordre — de qui, pour quel mois, et **qu'est-ce qui manque**. Un dossier dont
-  // on connaît les trous vaut mieux qu'un dossier qu'on croit complet.
-  function packCoverHtml(plan, company, opts) {
-    opts = opts || {};
-    const cur = company.currency || 'TND';
-    const m = n => money(n, cur);
-    const accent = company.accentColor || '#0f9d8f';
-    const p = plan.period;
-    const t = plan.totaux;
-    const rows = (plan.checklist || []);
-    const esc = escapeHtml;
-    return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
-      @page { size: A4; margin: 16mm 14mm; }
-      * { box-sizing: border-box; }
-      body { font: 11pt/1.45 -apple-system, "Segoe UI", Roboto, sans-serif; color: #1b2430; margin: 0; }
-      h1 { font-size: 20pt; margin: 0 0 2mm; }
-      h2 { font-size: 12pt; margin: 8mm 0 2mm; padding-bottom: 1.5mm; border-bottom: 1.5pt solid ${esc(accent)}; }
-      .sub { color: #5c6875; margin: 0 0 6mm; }
-      .tag { display: inline-block; padding: 1mm 3mm; border-radius: 3mm; font-size: 9pt; font-weight: 600; }
-      .def { background: ${esc(accent)}22; color: ${esc(accent)}; }
-      .prov { background: #fbf1e0; color: #a15c00; }
-      table { width: 100%; border-collapse: collapse; font-size: 10pt; }
-      td, th { text-align: left; padding: 1.6mm 2mm; border-bottom: 0.4pt solid #e3e8ee; vertical-align: top; }
-      th { color: #5c6875; font-weight: 600; font-size: 9pt; text-transform: uppercase; letter-spacing: .04em; }
-      .r { text-align: right; font-variant-numeric: tabular-nums; }
-      .grid { display: flex; gap: 4mm; flex-wrap: wrap; }
-      .card { flex: 1 1 34mm; border: 0.5pt solid #e3e8ee; border-radius: 2mm; padding: 3mm; }
-      .card .k { font-size: 8.5pt; color: #5c6875; }
-      .card .v { font-size: 15pt; font-weight: 600; }
-      .warn td { background: #fdf6ec; }
-      .danger td { background: #fdeeec; }
-      .none { color: ${esc(accent)}; font-weight: 600; }
-      .foot { margin-top: 10mm; font-size: 8.5pt; color: #5c6875; border-top: 0.4pt solid #e3e8ee; padding-top: 2.5mm; }
-    </style></head><body>
-      <h1>${esc(company.name || 'Entreprise')} — ${esc(p.label)}</h1>
-      <p class="sub">${company.matricule ? 'Matricule fiscal ' + esc(matriculeLisible(company.matricule)) + ' · ' : ''}du ${fmtDate(p.from)} au ${fmtDate(p.to)}
-        &nbsp; <span class="tag ${plan.definitive ? 'def' : 'prov'}">${plan.definitive ? 'DÉFINITIF — mois clôturé' : 'PROVISOIRE — mois non clôturé'}</span></p>
-
-      ${plan.definitive ? '' : '<p style="background:#fbf1e0;padding:3mm;border-radius:2mm;font-size:9.5pt;margin:0 0 5mm"><b>Ce dossier peut encore changer.</b> Le mois n\'a pas été clôturé dans SkanFact : des pièces peuvent encore y être ajoutées ou modifiées. Un envoi définitif suivra une fois le mois clôturé.</p>'}
-
-      <h2>Le mois en chiffres</h2>
-      <div class="grid">
-        <div class="card"><div class="k">Chiffre d'affaires HT</div><div class="v">${m(plan.ca || 0)}</div></div>
-        <div class="card"><div class="k">TVA collectée</div><div class="v">${m(plan.tvaCollectee || 0)}</div></div>
-        <div class="card"><div class="k">TVA déductible</div><div class="v">${m(plan.tvaDeductible || 0)}</div></div>
-        <div class="card"><div class="k">Encaissé</div><div class="v">${m(plan.encaisse || 0)}</div></div>
-      </div>
-
-      <h2>Ce que contient ce paquet</h2>
-      <table><tbody>
-        <tr><td>Pièces de vente émises (PDF joints)</td><td class="r">${t.pieces}</td></tr>
-        <tr><td>Lignes au journal des ventes</td><td class="r">${t.ventes}</td></tr>
-        <tr><td>Lignes au journal des achats</td><td class="r">${t.achats}</td></tr>
-        <tr><td>Justificatifs joints (achats, ventes, mouvements)</td><td class="r">${t.justificatifs}</td></tr>
-        <tr><td>Encaissements clients</td><td class="r">${t.encaissements}</td></tr>
-        <tr><td>Bulletins de paie</td><td class="r">${t.bulletins}</td></tr>
-      </tbody></table>
-
-      <h2>Écritures comptables</h2>
-      <p>Le fichier <b>journaux/ecritures.csv</b> contient ${plan.balance ? plan.balance.lines : 0} lignes d'écritures en partie double
-      (${plan.balance ? plan.balance.pieces : 0} pièces), ${plan.balance && plan.balance.balanced ? 'équilibrées&nbsp;: débit = crédit = ' + esc(m(plan.balance.debit)) : '<b>déséquilibrées — à vérifier avant import</b>'}.
-      Les numéros de compte sont ceux réglés dans SkanFact par l'entreprise&nbsp;: <i>à adapter au plan du cabinet si besoin</i>.</p>
-
-      <h2>Ce qui manque</h2>
-      ${rows.length
-        ? `<table><thead><tr><th>Point</th><th class="r">Nombre</th></tr></thead><tbody>
-            ${rows.map(c => `<tr class="${esc(c.level)}"><td><b>${esc(c.label)}</b><div style="color:#5c6875;font-size:9pt">${esc(c.detail)}</div></td><td class="r">${c.count}</td></tr>`).join('')}
-          </tbody></table>`
-        : '<p class="none">Rien à signaler : le dossier est complet.</p>'}
-
-      <div class="foot">
-        Paquet produit par SkanFact${opts.version ? ' ' + esc(opts.version) : ''}${opts.at ? ' le ' + esc(opts.at) : ''}${plan.manifest.poste ? ' depuis « ' + esc(plan.manifest.poste) + ' »' : ''}.
-        Le fichier <b>manifeste.json</b> liste chaque fichier du paquet avec son empreinte : elles permettent de vérifier que rien n'a été modifié depuis l'envoi.
-        <br>Les montants sont ceux enregistrés dans SkanFact. <i>À VÉRIFIER par le comptable</i> avant toute déclaration.
-      </div>
-    </body></html>`;
-  }
 
   // ---------- écritures comptables (Cabinet 1.1.0) ----------
   //
@@ -6007,11 +5689,6 @@
     if (/^216/.test(v) && v.length !== 11) return { ok: false, motif: `« ${brut} » : un numéro tunisien a huit chiffres après l'indicatif 216` };
     return { ok: true, numero: v, fixe: /^2167/.test(v) };
   }
-  // Le lien qui ouvre la conversation, message prérempli. Un lien ne porte pas de fichier : le PDF se
-  // glisse à la main, et l'écran le dit.
-  function lienWhatsApp(numero, texte) {
-    return 'https://wa.me/' + String(numero) + (texte ? '?text=' + encodeURIComponent(texte) : '');
-  }
 
   // ---------- montant en lettres (français) ----------
 
@@ -6791,21 +6468,6 @@
     }
   }
 
-  // Nombre de pages A4 qu'occupera le document rendu (à exécuter dans le document, après paginate).
-  function pageCount(d) {
-    if (d && d.querySelectorAll) {
-      const toutes = d.querySelectorAll('.page');
-      if (toutes.length > 1) return toutes.length;
-    }
-    const page = d && d.querySelector && d.querySelector('.page');
-    if (!page) return 1;
-    const probe = d.createElement('div');
-    probe.style.cssText = 'position:absolute;visibility:hidden;top:0;left:0;width:1px;height:297mm';
-    page.appendChild(probe);
-    const n = Math.max(1, Math.ceil((page.offsetHeight - 2) / probe.offsetHeight));
-    probe.remove();
-    return n;
-  }
 
   // ---------- unités de facturation ----------
   // Liste proposée dans les lignes de document et dans le catalogue. Elle couvre les métiers
@@ -7898,7 +7560,7 @@
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,
     plier, correspondRecherche, rangRecherche, classerRecherche, delaiJours, typoFr,
     CLOSURE_ACTIONS, closedUntil, isClosedDate, closedPeriodLabel, closableMonths, rienACloturer, closureChecks, closePeriod, reopenPeriod, closureLog,
-    PACK_FORMAT, packPeriod, packPlan, dossierDuPaquet, nomDansPaquet, packChecklist, packFileName, packCoverHtml,
+    packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
     nomsJustificatifs, justificatifsDe, sansJustificatif, referenceAchat,
     DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, journalEntries,
@@ -7911,26 +7573,26 @@
     PLAN_COMPTABLE, accountLabel, classeDe, compteDeGestion, auxiliairesActifs, codesAuxiliaires, numeroterAuxiliaires,
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
-    salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns, cashCsvColumns, cashCsvRows,
+    salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
     estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp, lienWhatsApp,
+    reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementVers, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
-    lineCost, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, affairesDeLAchat, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
+    lineCost, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
     assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
-    moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, premierePieceApres, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
-    stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockImpact, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat, sceauEcritures, ecartsSceau,
+    moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
+    stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockImpact, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
     ocrNumber, ocrToPurchase,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
@@ -7953,9 +7615,9 @@
     purchaseTotals, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
     periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
-    amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate, pageCount,
-    MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, familleNavOuverte, FAMILLES_OUVERTES_AU_DEBUT, FAMILLES_DU_MENU, vuesDePage,
-    sousModuleOn, sousModuleById, sousModules, OPTION_LABELS,
+    amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
+    MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
+    sousModuleOn, sousModuleById, sousModules,
     MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, exemplePerime, verdictMotDePasse, firstSteps, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
     canalDe, estBeta, pastilleLicence, empreinteCabinet, licencesDuCabinet,
@@ -7975,7 +7637,7 @@
   ['overdueInvoices', 'todoList', 'journalEntries', 'livreJournal', 'journalCentralisateur', 'agedReceivables',
     'cashForecast', 'cashMovements', 'payablesList', 'detteFournisseurs', 'stockList', 'stockTotals', 'stockJournal', 'stockAlerts',
     'inventoryDiff', 'costOfGoodsSold', 'salesTotals', 'revenueByMonth', 'topItems', 'clientMovement', 'payerRanking',
-    'quoteFunnel', 'releveClient', 'packPlan', 'packChecklist', 'closureChecks', 'simpleResult', 'breakEven',
+    'quoteFunnel', 'releveClient', 'closureChecks', 'simpleResult', 'breakEven',
     'marginBy', 'projectList', 'projectMargin', 'suiviAffaire', 'margeMoisParMois', 'affaireHtml', 'clientSummary', 'supplierSummary', 'balanceGenerale', 'grandLivre', 'etatsFinanciers', 'lettrage', 'firstSteps', 'reussites']
     .forEach(n => { const f = api[n]; if (typeof f === 'function') api[n] = function () { return enLot(() => f.apply(this, arguments)); }; });
   return api;
