@@ -2185,6 +2185,12 @@
     // L'en-tête se dessine une première fois avant que les outils du pointage soient posés (plus bas) : il lit alors une liste
     // vide, et le dessin qui suit aussitôt (draw) dit la vraie.
     function bloquantsDe(y, m) {
+      // (1.390.105, revue du 30/11, UXE-11) Une entreprise qui n'a jamais réglé son pointage (« Le pointage se règle en 4
+      // questions » sans réponse) et n'a rien pointé ce mois-là ne pointe pas : ses bulletins s'établissent sur le contrat. On
+      // lui faisait valider vingt-cinq journées vides, puis « le pointage de novembre », avant d'établir deux bulletins. Une
+      // absence notée dans la grille change un montant : ce mois-là, le pointage retient toujours.
+      const rienPointe = !(data.timesheets || []).some(t => Number(t.year) === Number(y) && Number(t.month) === Number(m) && t.jours && Object.keys(t.jours).length);
+      if (!C.payrollSettings(data).pointageRegle && rienPointe) return [];
       try { return ptVerrouille(ymPt(y, m)) ? [] : aReglerMois(y, m); } catch (_) { return []; }
     }
     // (1.268.0) Le pointage d'un mois est envoyé au cabinet quand il est validé (verrouillé) ; un mois est fini après son

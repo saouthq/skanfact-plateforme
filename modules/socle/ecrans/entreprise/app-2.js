@@ -6970,6 +6970,7 @@
           <div id="set-manque-zone">${bandeauManques(manques)}</div>
           <div class="grid-2">
           ${field(lbl('Raison sociale', 'co.name'), 'name', c.name)}
+          <label class="field">${lbl('Forme juridique', 'co.forme')}<select name="formeJuridique"><option value="">— à préciser</option><option value="physique"${c.formeJuridique === 'physique' ? ' selected' : ''}>En nom propre (personne physique)</option><option value="morale"${c.formeJuridique === 'morale' ? ' selected' : ''}>Société (SARL, SUARL, SA…)</option></select></label>
           ${field(lblVerif('Matricule fiscal', 'co.matricule'), 'matricule', c.matricule, 'text', 'placeholder="1234567X/A/M/000" data-verif="matricule"')}
           ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', c.rc || '', 'text', 'placeholder="facultatif, ex. B123456789"')}
           ${field(lbl('Matricule CNSS employeur', 'pay.cnssEmployerId'), 'cnss', c.cnss || '', 'text', 'placeholder="s\'il y a des salariés"')}

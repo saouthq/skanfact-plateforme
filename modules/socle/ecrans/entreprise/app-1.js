@@ -5394,6 +5394,55 @@
   const lfEtats = new Map();      // les états El Fatoora lus pour les tuiles et les menus (le pont garde le sien)
   let lfASigner = new Set();      // les pièces que la tuile « À signer » a reçues
 
+  // (1.390.105, revue du 30/11, UXE-16) « Exporter mes factures du trimestre » : la liste des factures n'avait aucun export,
+  // et celui de la Comptabilité ne connaissait que l'année ou un mois (trois exports pour un trimestre). Ici, une période
+  // libre : les huit derniers trimestres, l'année, ou du… au… ; le journal des ventes en CSV, ou les PDF des pièces.
+  function periodesExport(t) {
+    const y = Number(t.slice(0, 4)), q = Math.floor((Number(t.slice(5, 7)) - 1) / 3) + 1;
+    const fin = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-${String(C.daysInMonth(yy, mm)).padStart(2, '0')}`;
+    const tri = (yy, qq) => ({ id: `${yy}-T${qq}`, label: `${['1er', '2e', '3e', '4e'][qq - 1]} trimestre ${yy}`, from: `${yy}-${String(qq * 3 - 2).padStart(2, '0')}-01`, to: fin(yy, qq * 3) });
+    const out = [];
+    for (let k = 0, yy = y, qq = q; k < 8; k++) { out.push(tri(yy, qq)); qq--; if (qq < 1) { qq = 4; yy--; } }
+    out.push({ id: `${y}`, label: `Toute l'année ${y}`, from: `${y}-01-01`, to: `${y}-12-31` }, { id: `${y - 1}`, label: `Toute l'année ${y - 1}`, from: `${y - 1}-01-01`, to: `${y - 1}-12-31` });
+    return out;
+  }
+  function exporterFactures() {
+    const P = periodesExport(C.today());
+    modal(`<h2>Exporter tes factures</h2>
+      <p class="small muted">Les factures et les avoirs émis sur la période, tels qu'ils partent au journal des ventes.</p>
+      <label class="field">${lbl('Période', 'xf.periode')}<select id="xf-per">${P.map((p, i) => `<option value="${h(p.id)}"${i === 0 ? ' selected' : ''}>${h(p.label)}</option>`).join('')}<option value="libre">Du… au…</option></select></label>
+      <div class="grid-2" id="xf-libre" hidden>${dateFieldHtml(lbl('Du', 'xf.periode'), 'xf-du', P[0].from)}${dateFieldHtml(lbl('Au', 'xf.periode'), 'xf-au', P[0].to)}</div>
+      <p class="small" id="xf-dit" aria-live="polite"></p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn" id="xf-pdf">Les PDF des pièces</button><button class="btn btn-primary" id="xf-csv">Le journal en CSV</button></div>`, root => {
+      const periode = () => {
+        const v = $('#xf-per', root).value;
+        if (v !== 'libre') return P.find(p => p.id === v);
+        const du = (root.querySelector('[name="xf-du"]') || {}).value || '', au = (root.querySelector('[name="xf-au"]') || {}).value || '';
+        return { id: `${du}_${au}`, from: du, to: au };
+      };
+      const lignes = () => { const p = periode(); return p && p.from && p.to && p.from <= p.to ? C.salesJournal(data, company(), { from: p.from, to: p.to }) : null; };
+      const dire = () => {
+        const L = lignes();
+        $('#xf-dit', root).textContent = !L ? 'Choisis une date de début avant la date de fin.' : L.length ? `${pl(L.length, 'pièce émise', 'pièces émises')} sur la période.` : 'Aucune pièce émise sur la période.';
+        $('#xf-csv', root).disabled = $('#xf-pdf', root).disabled = !(L && L.length);
+      };
+      $('#xf-per', root).onchange = () => { $('#xf-libre', root).hidden = $('#xf-per', root).value !== 'libre'; dire(); };
+      root.addEventListener('change', e => { if (e.target && /^xf-(du|au)$/.test(e.target.name || '')) dire(); });
+      dire();
+      $('#xf-csv', root).onclick = async () => {
+        const p = periode(), L = lignes(); if (!L || !L.length) return;
+        const f = await bridge.saveText(`journal-ventes-${p.id}.csv`, C.toCsv(L, C.salesCsvColumns()));
+        if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
+      };
+      $('#xf-pdf', root).onclick = async () => {
+        const p = periode(), L = lignes(); if (!L || !L.length) return;
+        const files = L.map(r => docById(r.id)).filter(Boolean).map(d => ({ name: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }));
+        toast(`Génération de ${files.length} PDF…`);
+        try { const dir = await bridge.exportPdfMany(files, `SkanFact-${p.id}`); if (dir) toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); }
+        catch (e) { toast(plainError(e), true); }
+      };
+    });
+  }
   function listeFactures() {
     const s = listState.facture;
     if (!s.sel) s.sel = new Set();
@@ -5568,7 +5617,7 @@
     const avoirPossible = !commercial && !lecture && data.documents.some(d => d.type === 'facture' && d.status !== 'brouillon' && d.number);
     $('#view').innerHTML = `
       <div class="page-head lf-tete" data-nouveau="facture"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${h(NOM_LF.titre)}</span></div><h1>${h(NOM_LF.titre)}</h1><p class="sous">Ce qu'on te doit, ce qui est payé${ttn ? ', ce qui part à El Fatoora' : ''}</p></div>
-        <div class="actions">${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
+        <div class="actions">${mine.length ? `<button class="btn" id="lf-exporter" title="Le journal des ventes ou les PDF d'une période : un trimestre, l'année, ou du… au…">${lfIc('exporter', 15)} Exporter…</button>` : ''}${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
           : `${avoirPossible ? `<button class="btn" id="new-avoir" title="Choisis la facture qu'il corrige">${lfIc('annuler', 15)} Nouvel avoir</button>` : ''}<button class="btn ${mine.length ? 'btn-primary' : ''}" id="new" aria-keyshortcuts="N F">${lfIc('croix', 15, 2.4)} ${h(NOM_LF.nouvelle)} <kbd aria-hidden="true">N</kbd><kbd aria-hidden="true">F</kbd></button>`}</div></div>
       ${mine.length ? `<div class="lf" id="lf">${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div>
         <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> passer d'une pièce à l'autre · <kbd>Entrée</kbd> l'ouvrir · <kbd>X</kbd> la choisir · <kbd>N</kbd> puis <kbd>F</kbd> ${h(NOM_LF.nouvelle.toLowerCase())}</p>
@@ -5589,6 +5638,7 @@
     if ($('#list-abo')) $('#list-abo').onclick = () => allerAbonnement();
     if ($('#new')) $('#new').onclick = () => navigate('#/doc/new/facture');
     if ($('#new-avoir')) $('#new-avoir').onclick = () => navigate('#/doc/new/avoir');
+    if ($('#lf-exporter')) $('#lf-exporter').onclick = () => exporterFactures();
     if (!mine.length) return;
 
     const resetFilters = () => { Object.assign(s, { q: '', st: '', kind: '', year: '', yearAuto: false, yearTouched: true, page: 1 }); draw(); };
@@ -15756,7 +15806,7 @@
   // ses gestes à tout autre rôle (03 D3).
   const equipeVisible = () => !!bridge.dessinerEquipe && !!(bridge.droitsDossier && bridge.droitsDossier().responsable);
   const SETTINGS_PANNEAUX = {
-    'p-identite': { onglet: 'societe', titre: 'Identité de l\'entreprise', mots: 'raison sociale matricule fiscal registre commerce rc cnss capital adresse telephone email site web slogan assistant' },
+    'p-identite': { onglet: 'societe', titre: 'Identité de l\'entreprise', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc cnss capital adresse telephone email site web slogan assistant' },
     'p-regime': { onglet: 'societe', titre: 'Régime fiscal et TVA', mots: 'tva assujetti forfaitaire reel exonere regime fiscal taux mention' },
     'p-banque': { onglet: 'societe', titre: 'Coordonnées bancaires', mots: 'rib banque iban virement reglement paiement conditions' },
     'p-facturation': { onglet: 'documents', titre: 'Règles de facturation', mots: 'timbre fiscal validite devis delai paiement echeance retenue source devise pdf export' },
@@ -15959,6 +16009,8 @@
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => render(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => render(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => render(true))],
       ['Ta facture à ton image (logo, cachet, couleurs)', () => imageDeMarque(() => render(true))],
+      // (1.390.105, UXE-16) « exporter mes factures » rendait d'abord « Facturer à l'étranger » : le geste a sa ligne.
+      ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
       // qui rend le filtrage de la barre latérale inoffensif.
       ['Tous les modules', () => navigate('#/modules')],

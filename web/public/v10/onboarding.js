@@ -35,7 +35,7 @@
     const a = answers || {};
     const o = opts || {};
     const co = data.company;
-    ['name', 'matricule', 'rc', 'capital', 'address', 'phone', 'email', 'website', 'bank', 'rib', 'activity', 'taxRegime'].forEach(k => {
+    ['name', 'matricule', 'rc', 'capital', 'address', 'phone', 'email', 'website', 'bank', 'rib', 'activity', 'taxRegime', 'formeJuridique'].forEach(k => {
       if (a[k] != null) co[k] = String(a[k]).trim();
     });
     ['stampFee', 'quoteValidityDays', 'paymentTermsDays', 'defaultWithholdingRate'].forEach(k => {

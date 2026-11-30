@@ -596,6 +596,9 @@
             <ul class="abo-suite">
               <li>${actif ? 'Pour la période qui suit celle qui est payée. ' : ''}${infos.auto ? 'Ta facture est faite tout de suite : elle arrive ici, dans « Tes factures », et un e-mail te la confirme.' : 'SkanFact prépare ta facture sur ce choix : elle arrive ici, dans « Tes factures », et un e-mail te prévient quand elle est prête.'}</li>
               <li>Rien n'est payé avant que tu la règles${infos.enLigne ? ', en ligne ou par virement' : ', par virement ou par chèque'}.</li>
+              ${/* (1.390.105, revue du 30/11, UXE-12) La conséquence se dit AVANT le geste : une fois la facture faite, le choix
+                   ne se change plus d'ici. Sonia voulait comparer avec l'annuel, et l'apprenait après. */''}
+              ${renouvelle ? '' : `<li><b>Une fois ta facture faite, ce choix ne se change plus d'ici</b> : pour passer ${periodicite === 'annuel' ? 'au mois' : 'à l\'année'} ou changer d'offre, il faudra nous écrire à contact@skanfact.tn. Compare avant de choisir.</li>`}
               <li>${esc(quandCommence(infos.etat))}</li>
             </ul>`,
           gestes: `<button type="button" class="btn" data-annuler>Annuler</button><button type="button" class="btn btn-primary" data-confirmer>${renouvelle ? 'Renouveler' : `Je choisis ${esc(nom)}, ${dit}`}</button>`,

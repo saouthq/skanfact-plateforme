@@ -213,6 +213,11 @@
               <input id="as-mail" name="email" type="email" autocomplete="email" spellcheck="false" value="${esc(a.email || '')}" placeholder="contact@exemple.tn">
               <button type="button" class="as-geste" id="as-mail-compte" hidden></button></div>
           </div>
+          ${/* (1.390.105, revue du 30/11, UXE-14) La forme décide du jour limite de la déclaration mensuelle : le 15 en nom propre,
+               le 28 pour une société (À VÉRIFIER). Une question de deux réponses, ici où l'on parle déjà de registre et de capital. */''}
+          <fieldset class="as-champ" id="ch-forme"><legend class="as-lib">Ton entreprise est</legend>
+            <div class="as-rang"><label class="as-option"><input type="radio" name="formeJuridique" value="physique"${a.formeJuridique === 'physique' ? ' checked' : ''}> En nom propre (patente)</label>
+            <label class="as-option"><input type="radio" name="formeJuridique" value="morale"${a.formeJuridique === 'morale' ? ' checked' : ''}> Une société (SARL, SUARL, SA…)</label></div></fieldset>
           <div class="as-rang">
             <div class="as-champ" id="ch-rc"><label class="as-lib" for="as-rc">Registre de commerce <small>Si tu en as un</small></label>
               <input id="as-rc" name="rc" class="mono" spellcheck="false" autocapitalize="characters" value="${esc(a.rc || '')}" placeholder="B123456789"></div>
@@ -248,6 +253,8 @@
         a.email = String(f.email.value || '').trim();
         a.rc = String(f.rc.value || '').trim();
         a.capital = String(f.capital.value || '').trim();
+        const forme = f.querySelector('input[name="formeJuridique"]:checked');
+        if (forme) a.formeJuridique = forme.value;
       };
       const brancherCoordonnees = () => {
         const f = $('#as-form');

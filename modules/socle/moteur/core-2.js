@@ -1571,6 +1571,16 @@
       note: 'Cotisations sociales du trimestre écoulé. Ne concerne que les entreprises avec des salariés.', active: false }
   ];
 
+  // (1.390.105, revue du 30/11, UXE-14) La forme juridique décide du jour limite de la déclaration mensuelle : le 15 pour
+  // une personne physique (en nom propre, patente), le 28 pour une société. À VÉRIFIER avec le comptable. La fiche la dit
+  // (`company.formeJuridique`) ; sans elle, la raison sociale d'une société (SARL, SUARL, SA…) suffit ; sinon '' : on ne sait
+  // pas, le jour reste celui d'avant (le 28) et la note demande la forme, avec les deux dates — le changer en silence pour
+  // toutes les entreprises qui ne l'ont pas dite déplacerait leurs échéances sans un mot.
+  function formeJuridique(company) {
+    const f = String((company || {}).formeJuridique || '');
+    if (f === 'physique' || f === 'morale') return f;
+    return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SNC|SCS|SCA|GIE)\.?($|[\s.,])/i.test(String((company || {}).name || '')) ? 'morale' : '';
+  }
   function fiscalDeadlines(data) {
     const custom = (data && Array.isArray(data.fiscalDeadlines)) ? data.fiscalDeadlines : [];
     const byId = {};
@@ -1582,6 +1592,12 @@
       // opérées, que dit sa note). Le libellé suit les salariés ; le réglage de l'utilisateur ne porte que le jour et l'état.
       byId[d.id] = { ...d, active: (d.id === 'cnss' && hasStaff) ? true : d.active, ...(d.id === 'tva' && !hasStaff ? { label: 'Déclaration mensuelle de TVA' } : {}) };
     });
+    const forme = formeJuridique(data && data.company);
+    byId.tva.day = forme === 'physique' ? 15 : 28;
+    byId.tva.forme = forme;
+    byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant. À VÉRIFIER avec ton comptable.'
+      : forme === 'physique' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. En nom propre (personne physique) : le 15 du mois suivant. À VÉRIFIER avec ton comptable.'
+      : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Paramètres → Mon entreprise, le calendrier suivra. À VÉRIFIER avec ton comptable.';
     custom.forEach(d => { if (d && d.id) byId[d.id] = { ...(byId[d.id] || {}), ...d }; });
     return Object.values(byId);
   }
@@ -7341,7 +7357,7 @@
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
-    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles,
+    activeEmployees, payslipView, payslipsOf, payslipDate, payrollCost, payrollSummary, missingPayslips, bulletinsImpossibles, formeJuridique,
     payslipHtml,
     // (plateforme) 1.61.0 — le journal de paie et les états de la paie.
     joursPayesDuBulletin, COLONNES_JOURNAL, journalDePaie, colonnesCsvJournal, journalDePaieHtml, etatRecapitulatifCnss, etatRecapitulatifCnssHtml, declarationMensuelleSalaires,

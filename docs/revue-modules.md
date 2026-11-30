@@ -9544,3 +9544,19 @@ Revue indépendante, UXE-3, UXE-4, UXE-5, UXE-8, UXE-13 et UXE-15.
 - **Sur une tablette (761 à 1 000 px)**, la frise des douze mois passe sur deux rangées de six : « en cours » et
   « à venir » sortaient de leur case.
 - **Au téléphone**, l'Accueil garde « Facturé en novembre », entre « On te doit » et « Tu dois ».
+
+## 1.390.105 — La forme juridique, le pointage qu'on n'a pas, le choix d'abonnement, l'export du trimestre (30/11/2026)
+
+Revue indépendante, UXE-11, UXE-12, UXE-14 et UXE-16.
+
+- **La forme juridique** (en nom propre ou société) se demande dans l'assistant (« Ton entreprise est ») et se règle
+  dans Paramètres → Mon entreprise. Elle décide du jour limite de la déclaration mensuelle : le **15** en nom propre, le
+  **28** pour une société (`formeJuridique`). Sans réponse, une raison sociale « SARL », « SUARL », « SA »… suffit ;
+  sinon le jour d'avant reste, et la note donne les deux dates en demandant la forme. **À VÉRIFIER avec un expert**
+  (revue : UXE-14, bloquant). Un jour réglé à la main passe toujours avant.
+- **Une entreprise qui ne pointe pas** (« Le pointage se règle en 4 questions » sans réponse, rien de pointé ce mois-là)
+  établit ses bulletins sur le contrat : plus de vingt-cinq journées vides à valider avant. Une absence notée dans la
+  grille retient toujours.
+- **Choisir une offre** dit, avant le geste, que le choix ne se change plus d'ici une fois la facture faite.
+- **La liste des factures** a « Exporter… » : un des huit derniers trimestres, une année, ou du… au… ; le journal des
+  ventes en CSV ou les PDF des pièces. Ctrl K « exporter mes factures » y mène.

@@ -33797,6 +33797,27 @@ prouver 'v10 1.390.104 e : Facturé caché au téléphone' web/public/plateforme
   '  #view .stats.a-ch > .stat.ch-c:not([data-stat="encaisser"], [data-stat="ca-mois"], [data-stat="dois"]) { display: none; }' '  #view .stats.a-ch > .stat.ch-c:nth-child(n+3) { display: none; }' \
   "$V10AC5"
 
+V10AD1='UXE-14 : le jour limite de la déclaration mensuelle suit la forme juridique'
+V10AD2='UXE-14 : la forme se demande dans l'\''assistant et se règle dans la fiche'
+V10AD3='UXE-11 : sans pointage réglé ni rien de pointé, les bulletins ne l'\''attendent pas'
+V10AD4='UXE-12 : la fenêtre du choix dit qu'\''il ne se change plus une fois la facture faite'
+V10AD5='UXE-16 : la liste des factures exporte un trimestre, et Ctrl K y mène'
+prouver 'v10 1.390.105 a : le 28 pour une personne physique' modules/socle/moteur/core-2.js \
+  'byId.tva.day = forme === '\''physique'\'' ? 15 : 28;' 'byId.tva.day = 28;' \
+  "$V10AD1"
+prouver 'v10 1.390.105 b : l assistant ne retient pas la forme' web/public/plateforme/assistant.js \
+  'const forme = f.querySelector('\''input[name="formeJuridique"]:checked'\'');' 'const forme = null;' \
+  "$V10AD2"
+prouver 'v10 1.390.105 c : le pointage vide retient les bulletins' modules/personnel/ecrans/entreprise/paie.js \
+  'if (!C.payrollSettings(data).pointageRegle && rienPointe) return [];' '' \
+  "$V10AD3"
+prouver 'v10 1.390.105 d : le choix d abonnement tait qu il se fige' web/public/plateforme/abonnement.js \
+  '<li><b>Une fois ta facture faite, ce choix ne se change plus d'\''ici</b>' '<li><b>Ce choix se change ensuite</b>' \
+  "$V10AD4"
+prouver 'v10 1.390.105 e : les trimestres mal comptés' modules/socle/ecrans/entreprise/app-1.js \
+  'to: fin(yy, qq * 3) });' 'to: fin(yy, qq * 3 - 1) });' \
+  "$V10AD5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
