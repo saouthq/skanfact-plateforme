@@ -53,7 +53,8 @@ describe('le lot Entreprise de la vérification complète (1.388.84)', () => {
     expect(code).toMatch(/const ici = v\.to \? C\.leaveDaysInMonth\(\{ from: v\.from, to: v\.to \}, y, m, C\.payrollSettings\(data\)\.offDays\) : jours, reste = Math\.max\(0, jours - ici\);/);
     expect(code).toMatch(/brut \/ \(Number\(C\.payrollSettings\(data\)\.workedDays\) \|\| 26\) \* ici\)/);
     // Le reste se dit dans la ligne du tableau, pas dans une phrase qui pousserait le bouton.
-    expect(code).toMatch(/non payé\$\{sPl\(ici\)\}\$\{reste \? ` · \$\{j\(reste\)\} le mois suivant` : ''\}/);
+    // (1.390.113) Le mois dont le bulletin est déjà établi le dit aussi : les DEUX lignes portent le reste.
+    expect(code.match(/non payé\$\{sPl\(ici\)\}\$\{reste \? ` · \$\{j\(reste\)\} le mois suivant` : ''\}/g)?.length).toBe(2);
     expect(code).not.toMatch(/du bulletin du mois suivant/);
   });
 

@@ -16,10 +16,10 @@ describe('1.390.114 — la marge figée et le montant hors d\'échelle', () => {
     const data = { catalog: [{ id: 'a', label: 'Farine', unitCost: 8.082 }], documents: [], purchases: [] };
     const doc: Doc = { type: 'facture', currency: 'DT', lines: [{ label: 'Farine', qty: 10, unitPrice: 11, vatRate: 0 }, { label: 'Inconnue', qty: 1, unitPrice: 5, vatRate: 0 }] };
     C.figerCouts(doc, data, company);
-    expect(doc.lines[0].unitCost).toBe(8.082);
-    expect(doc.lines[1].unitCost).toBeUndefined();
+    expect(doc.lines[0]?.unitCost).toBe(8.082);
+    expect(doc.lines[1]?.unitCost).toBeUndefined();
     const avant = C.documentMargin(doc, data, company).cost;
-    data.catalog[0].unitCost = 9.5;
+    const article = data.catalog[0]; if (article) article.unitCost = 9.5;
     expect(C.documentMargin(doc, data, company).cost).toBe(avant);
     expect(avant).toBe(80.82);
     const app = lireEcran('v10/app.js');

@@ -944,7 +944,7 @@ prouver "les frais professionnels sans plafond" $MP \
   "  const fraisPro = pro < bareme.plafondFraisPro ? pro : bareme.plafondFraisPro;" "  const fraisPro = pro;" \
   "20 000 bulletins tirés au hasard"
 prouver "les enfants au-delà du plafond comptés" $MP \
-  "  const enfants = Math.min(salarie.enfants ?? 0, bareme.enfantsMax);" "  const enfants = salarie.enfants ?? 0;" \
+  "  const enfants = salarie.chefDeFamille ? Math.min(salarie.enfants ?? 0, bareme.enfantsMax) : 0;" "  const enfants = salarie.chefDeFamille ? (salarie.enfants ?? 0) : 0;" \
   "les enfants au-delà du plafond ne comptent pas"
 prouver "un régime sans IRPP qui en retient" $MP \
   "  const irppAn = bareme.sansIrpp ? 0n : irppAnnuel(imposableAnnuel, bareme.tranches);" "  const irppAn = irppAnnuel(imposableAnnuel, bareme.tranches);" \
@@ -1468,7 +1468,7 @@ prouver "un bulletin seulement déplacé dans la liste, recalculé et tracé" se
   "export const aVraimentChange = (c: ChangementLu) => c.apres === null || c.avant === null || canonique(c.avant) !== canonique(c.apres);" "export const aVraimentChange = (c: ChangementLu) => c.apres !== undefined || canonique(c.avant) === '';" \
   "$PM"
 prouver "un bulletin qui ne fige pas la situation du salarié (la v10 telle quelle)" modules/personnel/moteur/compta-paie.js \
-  "      situation: { headOfFamily: !!emp.headOfFamily, children: Number(emp.children) || 0 },
+  "      situation: { headOfFamily: !!emp.headOfFamily, children: Number(emp.children) || 0, enfantsDeduits: children },
 " "" \
   "$PX"
 prouver "l'écran qui fige un barème sans les tranches de l'IRPP" modules/personnel/moteur/compta-paie.js \
@@ -9376,7 +9376,7 @@ KNV3="« Compléter ma fiche société » montre le régime fiscal, avant la ban
 KNV4="« Ajouter au catalogue » montre le prix TTC à côté du hors taxe, et l'unité avec la TVA"
 KNA="confier son dossier à son comptable : le code du cabinet, sans paquet ni fichier d'appairage"
 prouver "le catalogue d'une quincaillerie qui parle de prestations" modules/socle/ecrans/entreprise/app-1.js \
-  "const METIERS_ARTICLES = ['commerce', 'restauration', 'artisanat'];" "const METIERS_ARTICLES = [];" \
+  "const METIERS_ARTICLES = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];" "const METIERS_ARTICLES = [];" \
   "$KN1"
 prouver "le coût du stock de départ laissé à 0 à côté d'un coût de revient" modules/socle/ecrans/entreprise/app-1.js \
   "const suivre = () => { if (!departTouche && lireMontant(champRevient.value) > 0) champDepart.value = champRevient.value; };" "const suivre = () => {};" \
@@ -19431,27 +19431,27 @@ prouver 'abo 119 : reprendre qui ne reprend pas' $AM119 \
 prouver 'abo 119 : ne pas renouveler pendant que la facture suivante attend' $AM119 \
   "      perform socle.refus('la facture de ta période suivante attend déjà son paiement : pour ne pas renouveler, écris-nous à contact@skanfact.tn, et nous l''annulerons');" "      null;" \
   "$T119F"
-prouver 'abo 119 : le rattrapage compté depuis le début de la période' $AM119 \
+prouver 'abo 119 : le rattrapage compté depuis le début de la période' base/migrations/0250_module_periode_avance.sql \
   "else v_a.paye_jusqu_au - greatest(p_jour, v_debut) + 1 end;" "else v_a.paye_jusqu_au - v_debut + 1 end;" \
   "$T119M"
 T119H="sans le paiement de sa période dans l'histoire, rien à rattraper, et la facture compte pareil ; la facture suivante déjà faite, le module attend"
-prouver 'abo 119 : un rattrapage annoncé que la facture ne fera pas' $AM119 \
+prouver 'abo 119 : un rattrapage annoncé que la facture ne fera pas' base/migrations/0250_module_periode_avance.sql \
   "  v_jours := case when v_debut is null then 0 else v_a.paye_jusqu_au - greatest(p_jour, v_debut) + 1 end;
   v_sur := case when v_debut is null then 0 else v_a.paye_jusqu_au - v_debut + 1 end;" "  v_jours := v_a.paye_jusqu_au - p_jour + 1;
   v_sur := v_a.paye_jusqu_au - coalesce(v_debut, p_jour) + 1;" \
   "$T119H"
-prouver 'abo 119 : un module ouvert quand la facture suivante est déjà faite' $AM119 \
+prouver 'abo 119 : un module ouvert quand la facture suivante est déjà faite' base/migrations/0250_module_periode_avance.sql \
   "    perform socle.refus('la facture de ta période suivante est déjà faite : pour ouvrir ce module maintenant, écris-nous à contact@skanfact.tn');" "    null;" \
   "$T119H"
-prouver 'abo 119 : l'\''aperçu qui ouvre le module' $AM119 \
+prouver 'abo 119 : l'\''aperçu qui ouvre le module' base/migrations/0250_module_periode_avance.sql \
   "  if p_apercu then
     return" "  if false then
     return" \
   "$T119M"
-prouver 'abo 119 : un module acheté deux fois' $AM119 \
+prouver 'abo 119 : un module acheté deux fois' base/migrations/0250_module_periode_avance.sql \
   "  if p_module = any(v_a.modules) then perform socle.refus('ce module est déjà acheté pour ton abonnement'); end if;" "" \
   "$T119M"
-prouver 'abo 119 : le module ouvert au nom de SkanFact' $AM119 \
+prouver 'abo 119 : le module ouvert au nom de SkanFact' base/migrations/0250_module_periode_avance.sql \
   "    values (p_entreprise, 'module_ouvert', 'abonne', 'dans l''application'," "    values (p_entreprise, 'module_ouvert', 'exploitation', 'dans l''application'," \
   "$T119M"
 prouver 'abo 119 : le TTC qui dit le HT' $AR119 \
@@ -29446,7 +29446,7 @@ prouver $'cession 1.364.0 k : au Cabinet, l\'entrée passée devient une « lign
 prouver $'cession 1.364.0 l : au Cabinet, l\'entrée se date de la mise en service, dans le mois clôturé du client' modules/socle/moteur/compta-1.js \
   $'      const date = [mes, txt(b && b.entree), debut].sort().pop();' \
   $'      const date = mes;' \
-  $'son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, le report à nouveau en face'
+  $'son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, et en face ce qui l\'a payé (à choisir)'
 prouver $'cession 1.364.0 m : au Cabinet, les amortissements passés n\'entrent pas avec le bien' modules/socle/moteur/compta-1.js \
   $'      const anterieurs = date.slice(0, 4) > mes.slice(0, 4) ? ' \
   $'      const anterieurs = date.slice(0, 4) > date.slice(0, 4) ? ' \
@@ -29454,7 +29454,7 @@ prouver $'cession 1.364.0 m : au Cabinet, les amortissements passés n\'entrent 
 prouver $'cession 1.364.0 n : au Cabinet, l\'entrée ne va pas au compte que le client utilise' modules/socle/moteur/compta-1.js \
   $'|| {}).compte) || \'12\';' \
   $'|| {}).compte) || \'11\';' \
-  $'son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, le report à nouveau en face'
+  $'son entrée se propose au jour où le client l\'a fait entrer : la valeur au 224, et en face ce qui l\'a payé (à choisir)'
 prouver $'cession 1.364.0 o : au Cabinet, le bouton « Passer son entrée » ne fait rien' modules/socle/ecrans/cabinet/app-1.js \
   $'        const x = (s.immo.entrees || []).find(v => v.immoId === bt.dataset.entree);' \
   $'        const x = ([]).find(v => v.immoId === bt.dataset.entree);' \
@@ -32505,7 +32505,7 @@ prouver "une absence à cheval retire tous ses jours du premier mois" modules/pe
   "|| 26) * ici);" "|| 26) * jours);" \
   "CE2-05 : une absence à cheval sur deux mois ne retire que SES jours du premier bulletin"
 prouver "le reste d'une absence à cheval se dit sous le tableau" modules/personnel/ecrans/entreprise/paie.js \
-  "\${reste ? \` · \${j(reste)} le mois suivant\` : ''}\`, \`− \${C.money(retenu, cur)}\`]" "\`, \`− \${C.money(retenu, cur)}\`]" \
+  "\${reste ? \` · \${j(reste)} le mois suivant\` : ''}\`, \`− \${C.money(retenu, cur)}\`], ['Son brut après'" "\`, \`− \${C.money(retenu, cur)}\`], ['Son brut après'" \
   "CE2-05 : une absence à cheval sur deux mois ne retire que SES jours du premier bulletin"
 prouver "la phrase des jours ouvrables dit toujours « dimanches »" modules/personnel/ecrans/entreprise/paie.js \
   "\${joursDeRepos() ? \`, \${joursDeRepos()} exclus\` : ', tous les jours de la semaine comptés'}. \`" ", dimanches exclus. \`" \

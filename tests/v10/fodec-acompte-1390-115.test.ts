@@ -46,6 +46,6 @@ describe('1.390.115 — la FODEC de l\'acompte', () => {
   it('un devis sans FODEC garde une ligne par taux, comme avant', () => {
     const sans: Doc = { ...devis, lines: devis.lines.map(l => ({ ...l, fodec: false })) };
     expect(C.depositLines(sans, 30, company).length).toBe(1);
-    expect(C.depositLines(sans, 30, company)[0].fodec).toBeUndefined();
+    expect(C.depositLines(sans, 30, company)[0]?.fodec).toBeUndefined();
   });
 });

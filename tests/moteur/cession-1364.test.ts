@@ -69,6 +69,10 @@ describe('le bien que rien n\'a fait entrer au livre (Cabinet)', () => {
     // payé ; on propose le fournisseur d'immobilisations (404), et l'écran demande qui a payé.
     expect(r[0].lignes.map((l: Obj) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['224 30000 0', '404 0 30000']);
     expect(r[0].aChoisir).toBe(true);
+    // Acquis l'an dernier : une reprise d'avant SkanFact, que le report à nouveau (12) porte en face.
+    const ancien = KC.entreesManquantes(livre([fiche({ dateMiseEnService: '2025-03-01', dateAcquisition: '2025-03-01' })]), 2026, [bien({ date: '2025-03-01' })]);
+    expect(ancien[0].lignes.map((l: Obj) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['224 30000 0', '28 0 5000', '12 0 25000']);
+    expect(ancien[0].aChoisir).toBeFalsy();
   });
 
   it('un bien né d\'un achat chez le client ne se propose pas : sa facture le fait entrer', () => {
