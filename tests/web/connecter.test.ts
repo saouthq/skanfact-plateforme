@@ -12,7 +12,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import pg from 'pg';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { motif, rendre, t } from '../../textes/index.ts';
+import { motif, rendre, t, typoFr } from '../../textes/index.ts';
 import '../../web/src/textes.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
@@ -95,7 +95,7 @@ describe('connecter une boutique, à l\'écran', () => {
     await p.goto(demande(`${RETOUR}?boutique=12`, 'etat-1'));
     expect(new URL(p.url()).pathname).toBe('/');
     // La connexion dit qui attend, et pourquoi.
-    await expect.poll(async () => p.locator('.ent-entete p').innerText(), { timeout: 15_000 }).toBe(rendre(motif('ecran.connecter.connexion_sous', { partenaire: 'SkanEcom' }), 'fr'));
+    await expect.poll(async () => p.locator('.ent-entete p').innerText(), { timeout: 15_000 }).toBe(typoFr(rendre(motif('ecran.connecter.connexion_sous', { partenaire: 'SkanEcom' }), 'fr')));
     await seConnecter(p, nadia);
     await p.getByRole('heading', { level: 1, name: titre('ecran.connecter.titre', { partenaire: 'SkanEcom' }) }).waitFor({ timeout: 15_000 });
     await expect.poll(async () => p.locator('.connecter-gestes li').allInnerTexts()).toEqual([rendre(t('geste.ventes.boutique.facturer'), 'fr'), rendre(t('geste.ventes.pieces.voir'), 'fr')]);
@@ -133,7 +133,7 @@ describe('connecter une boutique, à l\'écran', () => {
     await r.goto(demande('https://pirate.exemple.tn/vol', 'etat-3'));
     await seConnecter(r, nadia);
     await r.getByRole('heading', { level: 1, name: titre('ecran.connecter.invalide_titre') }).waitFor({ timeout: 15_000 });
-    expect(await r.getByRole('alert').innerText()).toBe('L\'adresse de retour n\'est pas celle que SkanEcom a déclarée : par prudence, rien n\'est autorisé.');
+    expect(await r.getByRole('alert').innerText()).toBe('L\'adresse de retour n\'est pas celle que SkanEcom a déclarée\u202f: par prudence, rien n\'est autorisé.');
     await bouton(r, 'ecran.connecter.ouvrir_skanfact').click();
     await expect.poll(() => r.url(), { timeout: 15_000 }).toMatch(/\/v10\/\?e=/);
     await r.context().close();

@@ -68,6 +68,13 @@ export function rendre(x: Texte, langue: Langue): string {
   return x.phrase ? enPhrase(texte) : texte;
 }
 
+// (1.390.64) La ponctuation double, à la française : « : », « ? », « ! », « ; » et l'intérieur des
+// guillemets prennent une espace fine INSÉCABLE — avec une espace ordinaire, le navigateur coupe
+// juste avant, et le « : » commence la ligne suivante, tout seul (« L'exemple est prêt », au
+// téléphone). Jumeau exact de `typoFr` du moteur des écrans (core-1.js) : un test compare les deux.
+// On ne l'applique qu'à l'AFFICHAGE d'une phrase d'écran, jamais à un motif renvoyé par le serveur.
+export const typoFr = (t: string): string => String(t ?? '').replace(/ ([?!;:»%])/g, '\u202f$1').replace(/« /g, '«\u202f');
+
 // Majuscule à la première lettre, point final s'il n'y a pas déjà une ponctuation.
 function enPhrase(texte: string): string {
   const debut = majuscule(texte);

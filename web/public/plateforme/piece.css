@@ -291,6 +291,13 @@
   #view .ed-tete .actions > :is(.btn, .more, .pv-cmd) { flex: 0 0 auto; }
   #view .ed-tete .actions .btn { height: 44px; padding-inline: 12px; }
   #view .ed-tete .actions .btn.ico { width: 44px; }
+  /* (1.390.64) « Guide-moi » garde son dessin et perd son mot : avec lui, la rangée d'un devis neuf faisait 403 points
+     pour 362, et « Envoyer par… » partait seul sur une seconde ligne. Son nom reste lu (aria-label, title). */
+  #view .ed-tete .actions .guide-moi { width: 44px; padding: 0; justify-content: center; }
+  #view .ed-tete .actions .guide-moi span { display: none; }
+  /* Une pièce enregistrée ajoute WhatsApp (son dessin seul) : Aperçu et PDF gardent leur mot, sans leur dessin, pour que les
+     six boutons tiennent sur une rangée (342 points pour 362). */
+  #view .ed-tete .actions:has(#wa-tel) :is(#ed-grand, #pdf) > svg { display: none; }
 }
 
 /* ── Le devis (1.156.0, lot 5) : sa frise en quatre étapes, ses envois, ce que paiera le client ── */

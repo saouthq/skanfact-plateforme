@@ -15,7 +15,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { LONGUEUR_MINIMALE } from '../../commun/compte.ts';
-import { motif, rendre, t } from '../../textes/index.ts';
+import { motif, rendre, t, typoFr } from '../../textes/index.ts';
 import '../../web/src/textes.ts';
 import type { Courriel } from '../../serveur/courriel.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
@@ -26,7 +26,7 @@ const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
 const VERSION = '1.4.2 · 0a1b2c3';
 const titre = (cle: string, v: Record<string, string | number> = {}) => { const s = rendre(t(cle, v), 'fr'); return s.charAt(0).toUpperCase() + s.slice(1); };
-const phrase = (cle: string, v: Record<string, string | number> = {}) => rendre(motif(cle, v), 'fr');
+const phrase = (cle: string, v: Record<string, string | number> = {}) => typoFr(rendre(motif(cle, v), 'fr'));
 
 describe('l\'entrée refaite, à la souris', () => {
   let navigateur: Browser;

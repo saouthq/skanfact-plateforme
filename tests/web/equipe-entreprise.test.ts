@@ -15,7 +15,7 @@ import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { motif, rendre, t } from '../../textes/index.ts';
+import { motif, rendre, t, typoFr } from '../../textes/index.ts';
 import '../../web/src/textes.ts';
 import type { Courriel } from '../../serveur/courriel.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
@@ -23,7 +23,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
 const titre = (cle: string, v: Record<string, string | number> = {}) => { const s = rendre(t(cle, v), 'fr'); return s.charAt(0).toUpperCase() + s.slice(1); };
-const phrase = (cle: string, v: Record<string, string | number> = {}) => rendre(motif(cle, v), 'fr');
+const phrase = (cle: string, v: Record<string, string | number> = {}) => typoFr(rendre(motif(cle, v), 'fr'));
 const aplatir = (s: string) => s.replace(/[\s\u202f\u00a0]+/g, ' ').trim();
 
 describe('l\'équipe de l\'entreprise, à la souris', () => {

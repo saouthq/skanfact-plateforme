@@ -4437,6 +4437,8 @@
     b.id = 'guide-moi';
     b.setAttribute('aria-haspopup', 'menu');
     b.setAttribute('aria-expanded', 'false');
+    // (1.390.64) Au téléphone, l'en-tête d'une pièce ne montre que son dessin : le nom reste lu.
+    b.setAttribute('aria-label', 'Guide-moi');
     b.title = 'Ce qu\'on peut faire sur cette page, montré pas à pas';
     b.innerHTML = ICONE_GUIDE_MOI + '<span>Guide-moi</span>';
     b.onclick = e => { e.stopPropagation(); ouvrirGuideMoi(b); };
@@ -5459,6 +5461,8 @@
   // qu'on choisit à plusieurs, le clavier, et au téléphone deux puces et une feuille de filtres.
   // (1.260.0) La liste des devis (`listeDevis`) est faite sur ce modèle.
   const LF_IC = {
+    // (1.390.64) WhatsApp, au téléphone, dans l'en-tête d'une pièce : une bulle et son combiné (le mot ne tenait plus).
+    whatsapp: '<path d="M3.5 20.5l1.4-4.1A8.5 8.5 0 1 1 8.2 19.4z"/><path d="M9 8.6c.2 2.6 2.7 5.1 5.4 5.4l1.2-1.3-1.7-1-.9.6c-.9-.4-1.6-1.1-2-2l.6-.9-1-1.7z"/>',
     // (28/10/2026) La vue en grand des justificatifs : agrandir, masquer l'aperçu, passer d'un fichier à l'autre.
     agrandir: '<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>',
     masquer: '<path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7a12.7 12.7 0 0 1-3.2 4.3M6.3 6.3C4.2 7.6 2.7 9.6 2 12c1 2.5 5 7 10 7a9.6 9.6 0 0 0 4.4-1"/>',
@@ -6897,7 +6901,7 @@
           <span class="presence" id="ed-presence" hidden></span>
           ${figee ? '' : `<button type="button" class="btn ico" id="ed-annuler" title="Annuler la dernière modification (Ctrl Z)" aria-label="Annuler la dernière modification" disabled>${lfIc('defaire', 17)}</button>`}
           <button class="btn" id="ed-grand" title="La pièce en grand, telle que le client la recevra (${TOUCHES_APERCU})">${lfIc('oeil', 16)}Aperçu</button>
-          ${avecPlus ? '<button class="btn tel-seul" id="wa-tel" title="Envoyer par WhatsApp">WhatsApp</button>' : ''}
+          ${avecPlus ? `<button class="btn ico tel-seul" id="wa-tel" title="Envoyer par WhatsApp" aria-label="WhatsApp">${lfIc('whatsapp', 18)}</button>` : ''}
           <button class="btn" id="pdf">${lfIc('envoi', 16)}PDF</button>
           ${menuPlus()}
         </div></div>`;

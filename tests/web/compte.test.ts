@@ -18,7 +18,7 @@ import pg from 'pg';
 import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { motif, rendre } from '../../textes/index.ts';
+import { motif, rendre, typoFr } from '../../textes/index.ts';
 import type { Courriel } from '../../serveur/courriel.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
@@ -26,7 +26,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
-const phrase = (cle: string, v: Record<string, string | number> = {}) => rendre(motif(cle, v), 'fr');
+const phrase = (cle: string, v: Record<string, string | number> = {}) => typoFr(rendre(motif(cle, v), 'fr'));
 
 describe('ton compte, à la souris', () => {
   let navigateur: Browser;
@@ -305,7 +305,8 @@ describe('ton compte, à la souris', () => {
     // Le code de l'ancien téléphone ne prouve pas le nouveau.
     await premier.fill(codeTotp(depuisBase32(ancien), Date.now()));
     await bouton(p, 'Vérifier et activer').click();
-    await expect.poll(() => refus(p).innerText()).toBe(phrase('compte.code_essai_faux'));
+    // L'écran du Cabinet montre le motif du serveur tel quel (la règle typographique de 1.390.64 vit dans les écrans d'entrée).
+    await expect.poll(() => refus(p).innerText()).toBe(rendre(motif('compte.code_essai_faux'), 'fr'));
     expect(await secretEnBase()).toBe(ancien);
     await premier.fill(codeTotp(depuisBase32(nouveau), Date.now()));
     await bouton(p, 'Vérifier et activer').click();

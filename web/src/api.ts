@@ -3,6 +3,7 @@
 // aussi dans le navigateur (localStorage, brique 72) : l'application installée se rouvre, même sans
 // réseau ; jamais sur l'ordinateur d'un autre. L'appareil reconnu vit dans le navigateur, pour ne
 // pas redemander le code pendant 30 jours.
+import { typoFr } from '../../textes/index.ts';
 import { LANGUE } from './langue.ts';
 
 export type Reponse<T = Record<string, unknown>> = { statut: number; corps: T & { motif?: string; champ?: string | null; raison?: string; bouton?: string | null; effacer?: boolean } };
@@ -76,6 +77,12 @@ export async function appeler<T = Record<string, unknown>>(methode: 'GET' | 'POS
     // l'entreprise a pu partir avant que sa suppression aboutisse (une lecture encore ouverte la retient), et l'entrée,
     // qui n'ouvre jamais la base du poste, la finit.
     else effacerLePoste();
+  }
+  // (1.390.64) Le motif d'un refus est la prose de l'écran qui le montre : sa ponctuation double prend l'espace insécable,
+  // comme les phrases de l'écran (langue.ts), sinon « : » ou « ? » commencent la ligne suivante au téléphone.
+  if (LANGUE === 'fr' && lu && typeof lu === 'object') {
+    if (typeof lu.motif === 'string') lu.motif = typoFr(lu.motif);
+    if (typeof lu.raison === 'string') lu.raison = typoFr(lu.raison);
   }
   return { statut: r.status, corps: lu };
 }

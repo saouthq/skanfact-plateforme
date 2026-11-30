@@ -53,6 +53,17 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     ...(corps === undefined ? {} : { body: JSON.stringify(corps) }), signal: AbortSignal.timeout(30_000),
   })).json()) as Record<string, unknown>;
   const net = (t: string) => t.replace(/[\s\u202f]+/g, ' ').trim();
+  // (1.390.64) « Ajouter une ligne » juste après le choix du client : ce choix redessine la liste des lignes (et son bouton)
+  // un instant plus tard ; un clic tombé entre les deux ne fait rien. Un humain ne touche pas l'écran si vite ; le test
+  // attend la feuille et retouche le bouton si elle n'est pas venue (révélé par l'en-tête d'une rangée, plus court).
+  const ajouterLigneTel = async (p: Page) => {
+    const champ = p.locator('.t-feuille input[type=search]');
+    for (let essai = 0; essai < 5 && !(await champ.count()); essai++) {
+      await p.locator('#ed-tel-ajout').click();
+      await champ.waitFor({ timeout: 2_000 }).catch(() => undefined);
+    }
+    await champ.waitFor({ timeout: 5_000 });
+  };
   const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
   const ligne = { label: 'Ciment gris 50 kg — livraison sur chantier', description: '', qty: 12, unit: 'sac', unitPrice: 25, vatRate: 19, itemId: 'ciment' };
   const clients = [
@@ -269,6 +280,17 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await expect.poll(() => p.locator('#ed-geste').isVisible()).toBe(true);
     // « WhatsApp » se voit, et envoie.
     expect(await p.locator('#wa-tel').isVisible()).toBe(true);
+    // (1.390.64) L'en-tête d'une pièce enregistrée tient sur UNE rangée : « Guide-moi » et WhatsApp n'y gardent que leur
+    // dessin (leur nom reste lu), Aperçu et PDF leur mot. Avant, « Envoyer par… » partait seul sur une seconde ligne.
+    await p.locator('#view .ed-tete .guide-moi').waitFor();
+    const rangs = await p.evaluate(() => [...document.querySelectorAll('#view .ed-tete .actions > *')]
+      .filter((x) => (x as HTMLElement).offsetParent).map((x) => Math.round(x.getBoundingClientRect().top)));
+    expect(rangs.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(rangs).size).toBe(1);
+    expect((await rect(p, '#view .ed-tete .guide-moi')).width).toBeLessThanOrEqual(48);
+    expect(await p.locator('#view .ed-tete').getByRole('button', { name: 'Guide-moi', exact: true }).isVisible()).toBe(true);
+    expect(await p.locator('#view .ed-tete').getByRole('button', { name: 'WhatsApp', exact: true }).isVisible()).toBe(true);
+    expect(net(await p.locator('#view .ed-tete #ed-grand').innerText())).toBe('Aperçu');
     await p.locator('#wa-tel').click();
     await expect.poll(() => p.locator('#modal-root h2').allInnerTexts()).toEqual(['Envoyer Facture FAC-2026-001 par WhatsApp']);
     await p.getByRole('button', { name: 'Annuler', exact: true }).click();
@@ -322,6 +344,17 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     expect(erreurs).toEqual([]);
     await cx.close();
 
+    // (1.390.64) Un devis enregistré, encore modifiable, a six boutons (le retour en arrière en plus) : ils tiennent sur une
+    // rangée parce qu'à côté de WhatsApp, Aperçu et PDF ne gardent que leur mot.
+    const d = await ouvrir(c, '#/doc/dv1', TELEPHONE);
+    await d.p.locator('#view .ed-tete #wa-tel').waitFor();
+    await d.p.locator('#view .ed-tete .guide-moi').waitFor();
+    const rangsDevis = await d.p.evaluate(() => [...document.querySelectorAll('#view .ed-tete .actions > *')]
+      .filter((x) => (x as HTMLElement).offsetParent).map((x) => Math.round(x.getBoundingClientRect().top)));
+    expect(rangsDevis.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(rangsDevis).size).toBe(1);
+    await d.cx.close();
+
     // À l'ordinateur : « WhatsApp » reste dans « Plus », le bandeau dit son pourquoi.
     const o = await ouvrir(c, '#/doc/f1', ORDINATEUR);
     expect(await o.p.locator('#wa-tel').isVisible()).toBe(false);
@@ -362,7 +395,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const { cx, p, erreurs } = await ouvrir(c, '#/doc/new/facture', TELEPHONE);
     await p.locator('#ed-pq-q').fill('Pins');
     await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
-    await p.locator('#ed-tel-ajout').click();
+    await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Huile d\'olive 1 L');
     await p.locator('.t-feuille [data-tf-libre]').click();
     await p.locator('.t-feuille [data-tva="19"]').click();
@@ -381,7 +414,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const { cx, p, erreurs } = await ouvrir(c, '#/doc/new/devis', TELEPHONE);
     await p.locator('#ed-pq-q').fill('Pins');
     await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
-    await p.locator('#ed-tel-ajout').click();
+    await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Nuitée chambre double');
     await p.locator('.t-feuille [data-tf-libre]').click();
     await p.locator('.t-feuille [data-tf=unitPrice]').fill('145,5');
@@ -452,7 +485,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     // (1.155.0) « Pour qui ? », puis la ligne au doigt : « Ajouter une ligne », une ligne libre, son prix dans sa feuille.
     await p.locator('#ed-pq-q').fill('Pins');
     await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
-    await p.locator('#ed-tel-ajout').click();
+    await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Nuitée chambre double');
     await p.locator('.t-feuille [data-tf-libre]').click();
     await p.locator('.t-feuille [data-tf=unitPrice]').fill('145,5');

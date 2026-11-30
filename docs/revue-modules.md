@@ -8902,3 +8902,18 @@ tout trouver, et Me guider en bas à gauche ». Au téléphone, il n'y a ni menu
 envoyait le premier visiteur chercher des choses qui n'existent pas sur son écran. Au téléphone, elle dit maintenant
 « Plus », en bas de l'écran : tout SkanFact y est rangé, sa recherche trouve un client, une facture ou une page, et
 « Me guider », tout en bas, garde la visite de chaque page. À l'ordinateur, la phrase ne change pas.
+
+## 1.390.64 — la ponctuation des écrans d'entrée ne commence plus une ligne
+
+Au téléphone, l'écran « L'exemple est prêt » coupait sa phrase juste avant les deux-points : « … rien que pour
+essayer » sur une ligne, « : rien de ce que tu y fais ne compte » sur la suivante. En français, « : », « ? », « ! »,
+« ; » et l'intérieur des guillemets prennent une espace insécable ; avec une espace ordinaire, l'écran étroit coupe
+juste avant. Les écrans de l'application le faisaient déjà ; ceux de l'entrée (la porte, l'inscription, la connexion,
+l'exemple qui se prépare) ne le faisaient pas. Leurs phrases passent maintenant par la même règle, à l'affichage
+seulement : un message renvoyé par le serveur, un libellé ou un bouton ne sont pas touchés.
+
+Au téléphone aussi, l'en-tête d'une pièce passait sur deux lignes : « Guide-moi », le retour en arrière, « Aperçu »,
+« PDF » et le bouton « Envoyer par… » faisaient 403 points pour 362, et ce dernier partait seul sur la ligne du dessous
+(six boutons et 438 points pour une pièce enregistrée, avec WhatsApp). « Guide-moi » et WhatsApp n'y gardent plus que leur
+dessin — leur nom reste lu par un lecteur d'écran et s'affiche au survol —, et à côté de WhatsApp, « Aperçu » et « PDF »
+gardent leur mot sans leur dessin : la rangée tient sur une ligne.

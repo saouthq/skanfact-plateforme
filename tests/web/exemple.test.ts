@@ -93,6 +93,11 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
     const commencer = prepare.getByRole('button', { name: /Commencer la visite/ });
     await commencer.waitFor({ timeout: 240_000 });
     expect(net(await prepare.locator('h1').innerText())).toBe('L\'exemple est prêt');
+    // (1.390.64) Le « : » de la phrase sous le titre tient à son mot : avec une espace ordinaire, il commençait la ligne au
+    // téléphone.
+    const sous = await prepare.locator('h1 + p').innerText();
+    expect(sous).toContain('essayer\u202f: rien');
+    expect(sous).not.toMatch(/ [:?!;]/);
     expect(await p.locator('body').innerText()).not.toMatch(/upstream/i);
     expect(versements).toBe(2);
     await commencer.click();

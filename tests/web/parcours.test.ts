@@ -19,7 +19,7 @@ import { build } from 'vite';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { LONGUEUR_MINIMALE } from '../../commun/compte.ts';
-import { motif, rendre, t } from '../../textes/index.ts';
+import { motif, rendre, t, typoFr } from '../../textes/index.ts';
 import '../../web/src/textes.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
@@ -32,7 +32,7 @@ const PHOTOS = path.join(RACINE, 'dist/photos');
 // le numéro que l'envoi déclare, puis le début de son empreinte (serveur/ecrans.ts).
 const VERSION = '1.4.2 · 0a1b2c3';
 const titre = (cle: string, v: Record<string, string> = {}) => { const s = rendre(t(cle, v), 'fr'); return s.charAt(0).toUpperCase() + s.slice(1); };
-const phrase = (cle: string, v = {}) => rendre(motif(cle, v), 'fr');
+const phrase = (cle: string, v = {}) => typoFr(rendre(motif(cle, v), 'fr'));
 // La prose de la v10 se lit à la française (C.typoFr, 10.14.0) : une espace fine insécable devant « : ; ? ! » et »,
 // et après «.
 const fine = (s: string) => s.replace(/ ([?!;:»%])/g, ' $1').replace(/« /g, '« ');

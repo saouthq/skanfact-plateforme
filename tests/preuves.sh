@@ -8282,7 +8282,7 @@ prouver 'l'"'"'étape suivante perdue au milieu de la barre' web/public/platefor
   "  .ed-geste { position: fixed; left: 0;" "  .ed-geste { left: 0;" \
   "une pièce au téléphone : l'étape suivante dans la barre du bas, « WhatsApp » en tête, chaque bulle avec son bouton ; le bandeau d'une pièce émise tient"
 prouver "« WhatsApp » caché dans « Plus » au téléphone" modules/socle/ecrans/entreprise/app-1.js \
-  "\${avecPlus ? '<button class=\"btn tel-seul\" id=\"wa-tel\" title=\"Envoyer par WhatsApp\">WhatsApp</button>' : ''}" "" \
+  "\${avecPlus ? \`<button class=\"btn ico tel-seul\" id=\"wa-tel\" title=\"Envoyer par WhatsApp\" aria-label=\"WhatsApp\">\${lfIc('whatsapp', 18)}</button>\` : ''}" "" \
   "$TL3"
 prouver 'le « WhatsApp » du téléphone qui ne se montre pas' web/public/plateforme/piece.css \
   "@media (min-width: 761px) {
@@ -33382,6 +33382,19 @@ prouver 'la fin de la decouverte parle du menu a gauche au telephone' modules/so
 ' '      conclusion: () => (false
 ' \
   'la fin de la découverte, au téléphone'
+prouver 'la phrase d un ecran d entree garde une espace ordinaire avant les deux-points' web/src/langue.ts \
+  '  return LANGUE === '"'"'fr'"'"' ? typoFr(s) : s;' '  return s;' \
+  '(1.390.64) la ponctuation double'
+prouver 'le motif d un refus garde une espace ordinaire avant les deux-points' web/src/api.ts \
+  '    if (typeof lu.motif === '"'"'string'"'"') lu.motif = typoFr(lu.motif);' '    if (typeof lu.motif === '"'"'string'"'"') lu.motif = String(lu.motif);' \
+  '(1.390.64) la ponctuation double'
+prouver 'guide-moi garde son mot dans l en-tete d une piece au telephone' web/public/plateforme/piece.css \
+  '  #view .ed-tete .actions .guide-moi { width: 44px; padding: 0; justify-content: center; }
+  #view .ed-tete .actions .guide-moi span { display: none; }' '' \
+  'une pièce au téléphone'
+prouver 'apercu et pdf gardent leur dessin a cote de whatsapp au telephone' web/public/plateforme/piece.css \
+  '  #view .ed-tete .actions:has(#wa-tel) :is(#ed-grand, #pdf) > svg { display: none; }' '  #view .ed-tete .actions:has(#wa-tel) :is(#ed-grand, #pdf) > svg { display: inline; }' \
+  'une pièce au téléphone'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

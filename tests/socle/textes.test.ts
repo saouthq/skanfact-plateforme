@@ -7,7 +7,7 @@ import path from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { clesDuCatalogue, declarerTextes, factice, majuscule, MESSAGES_DE_LA_BASE, motif, rendre, t, texteConnu, texteFrancais } from '../../textes/index.ts';
+import { clesDuCatalogue, declarerTextes, factice, majuscule, MESSAGES_DE_LA_BASE, motif, rendre, t, texteConnu, texteFrancais, typoFr } from '../../textes/index.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
@@ -150,6 +150,24 @@ describe('le catalogue des textes', () => {
     expect(majuscule('le fichier « facture.pdf »')).toBe('Le fichier « facture.pdf »');
   });
 
+  it('(1.390.64) la ponctuation double des écrans d\'entrée prend l\'espace insécable — jumelle exacte de celle des écrans de l\'application', async () => {
+    const vm = await import('node:vm');
+    const src = fs.readFileSync(path.join(RACINE, 'modules/socle/moteur/core-1.js'), 'utf8');
+    const ligne = src.split('\n').find((l) => /^\s*const typoFr = /.test(l)) ?? '';
+    expect(ligne).not.toBe('');
+    const jumelle = vm.runInNewContext(`${ligne.trim()} typoFr`) as (s: string) => string;
+    const essais = ['une entreprise inventée, rien que pour essayer : rien ne compte', 'Tu es prêt ? Allons-y !', '« Plus » ; puis 95 %', 'rien', ''];
+    for (const e of essais) expect(typoFr(e)).toBe(jumelle(e));
+    expect(typoFr('essayer : rien')).toBe('essayer\u202f: rien');
+    expect(typoFr('« Plus »')).toBe('«\u202fPlus\u202f»');
+    // Les phrases d'écran et les motifs des refus passent par elle ; jamais un libellé (dire, titre).
+    const langue = fs.readFileSync(path.join(RACINE, 'web/src/langue.ts'), 'utf8');
+    const corps = langue.slice(langue.indexOf('export const phrase'), langue.indexOf('export const titre'));
+    expect(corps).toMatch(/typoFr\(s\)/);
+    expect(langue.split('\n').find((l) => l.startsWith('export const dire')) ?? '').not.toMatch(/typoFr/);
+    const api = fs.readFileSync(path.join(RACINE, 'web/src/api.ts'), 'utf8');
+    expect(api).toMatch(/lu\.motif = typoFr\(lu\.motif\)/);
+  });
   it('la langue factice est 40 % plus longue, change chaque mot, et garde les valeurs', () => {
     for (const cle of clesDuCatalogue()) {
       const fr = texteFrancais(cle) ?? '';
