@@ -1325,7 +1325,6 @@
       const lireFodec = appel('GET', `/regles/fodec.taux?date=${new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })}`).then((r) => {
         tauxFodec = r && r.valeur != null && /^\d+$/.test(String(r.valeur)) ? Number(r.valeur) / 10000 : 0;
       }).catch(() => { /* hors ligne : on garde le taux déjà connu */ }); reglesLues = Promise.all([lireSeuil, lireFodec]).then(() => undefined); void appel('GET', '/efacture/signataire').then((lu) => { signaturePrete = !!(lu && lu.branche && lu.signataire); }).catch(() => undefined);
-      const remisesLues = lireRemises();
       const attente = await poste.lireAttente(ent).catch(() => null);
       await lireFileTickets();
       try {
@@ -1336,7 +1335,8 @@
         if (fileTickets.length) annoncerAttente();
         // La page reçoit ce dossier : elle a chacun de ses objets (brique 112).
         adopter();
-        await chargerRemises(remisesLues);
+        // (1.390.208) Les remises, à qui en décide seulement (les droits du dossier : qui voit toute l'entreprise).
+        await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));
         poste.finOuverture();
         return { data, corruptFile: null };
       } catch (e) {
@@ -2887,15 +2887,9 @@
   // Les remises qui attendent une décision ; un refus ou une panne : aucune.
   /** @returns {Promise<any[]>} */
   async function lireRemises() {
-    try {
-      // (1.390.208) Seuls le propriétaire et un administrateur décident des remises : les autres rôles ne demandent rien
-      // (le serveur refuserait, et chaque page laissait ce refus au journal du navigateur).
-      const moi = /** @type {any} */ (await lireMoi()), ici = moi && (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
-      if (!ici || !(ici.roles || []).some((/** @type {string} */ r) => r === 'proprietaire' || r === 'administrateur')) return [];
-      return (await appel('GET', '/quarantaine')).remises || [];
-    } catch { return []; }
+    try { return (await appel('GET', '/quarantaine')).remises || []; } catch { return []; }
   }
-  /** @param {Promise<any[]>} lues demandées au chargement, avec le dossier (`loadData`) */
+  /** @param {Promise<any[]>} lues demandées au chargement, après le dossier et ses droits (`loadData`) */
   async function chargerRemises(lues) {
     remises = await lues;
     if (!remises.length) return;

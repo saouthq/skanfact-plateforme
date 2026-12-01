@@ -43,21 +43,26 @@ const SkanAbonnement = { licence: (a: unknown) => ({ de: a }) };
 const unInstant = () => new Promise((r) => setTimeout(r, 30));
 
 describe('l\'ouverture d\'une entreprise, au point de contact', () => {
-  it('le dossier, les questions du cabinet, les remises et l\'état de l\'abonnement se demandent ensemble, avant la moindre réponse', async () => {
+  it('le dossier, les questions du cabinet et l\'état de l\'abonnement se demandent ensemble, avant la moindre réponse', async () => {
     // Le serveur imité ne répond qu'au compte : ce qui part sans attendre de réponse part quand même.
     const t = chargerPont<Pont>(ENT, compte, {}, { SkanAbonnement });
     void t.pont.loadData();
     await unInstant();
-    expect(t.demandes).toEqual(expect.arrayContaining([DOSSIER, QUESTIONS, REMISES, ABONNEMENT]));
+    expect(t.demandes).toEqual(expect.arrayContaining([DOSSIER, QUESTIONS, ABONNEMENT]));
   });
 
-  it('(1.390.208) un rôle qui ne décide pas des remises ne les demande pas', async () => {
-    const commercial: Routes = { 'GET /v1/moi': () => ({ statut: 200, corps: { email: 'karim@exemple.tn', entreprises: [{ id: ENT, essai: false, roles: ['commercial'] }] } }) };
-    const t = chargerPont<Pont>(ENT, commercial, {}, { SkanAbonnement });
-    void t.pont.loadData();
-    await unInstant();
-    expect(t.demandes).toEqual(expect.arrayContaining([DOSSIER, QUESTIONS, ABONNEMENT]));
-    expect(t.demandes).not.toContain(REMISES);
+  it('(1.390.208) les remises se demandent après le dossier, et seulement à qui voit toute l\'entreprise', async () => {
+    const t = chargerPont<Pont>(ENT, entreprise, {}, { SkanAbonnement });
+    await t.pont.loadData();
+    expect(t.demandes).toContain(REMISES);
+    const commercial: Routes = { ...entreprise, [DOSSIER]: () => ({ statut: 200, corps: { objets: [
+      { collection: '_racine', cle: 'company', rang: null, revision: 1, contenu: { name: 'Atelier Nadia' } },
+      { collection: 'documents', cle: 'd1', rang: 0, revision: 1, contenu: { id: 'd1', type: 'devis', status: 'brouillon' } },
+    ], droits: { tout: false, ecrivables: ['documents', 'clients'] } } }) };
+    const c = chargerPont<Pont>(ENT, commercial, {}, { SkanAbonnement });
+    await c.pont.loadData();
+    expect(c.demandes).toContain(DOSSIER);
+    expect(c.demandes).not.toContain(REMISES);
   });
 
   it('l\'état de l\'abonnement lu avec le dossier sert la première lecture de la v10, une fois ; les suivantes redemandent', async () => {

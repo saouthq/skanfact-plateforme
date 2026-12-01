@@ -19,12 +19,10 @@ describe('(1.390.208) les remises et les clés d\'accès', () => {
     expect(r).toContain("methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.quarantaine.voir',");
     expect(lire('textes/socle.ts')).toContain("'geste.socle.quarantaine.voir': 'voir ce qu\\'un appareil ou un membre retiré a remis',");
   });
-  it('le point de contact ne demande les remises que pour le propriétaire ou un administrateur', () => {
+  it('le point de contact ne demande les remises qu\'à qui voit toute l\'entreprise, d\'après les droits du dossier', () => {
     const pont = sansCommentaires(lireEcran('plateforme/pont.js'));
-    const f = pont.slice(pont.indexOf('async function lireRemises()'), pont.indexOf('async function chargerRemises('));
-    expect(f.length).toBeGreaterThan(200);
-    expect(f.indexOf("r === 'proprietaire' || r === 'administrateur'")).toBeGreaterThan(-1);
-    expect(f.indexOf("r === 'proprietaire' || r === 'administrateur'")).toBeLessThan(f.indexOf("appel('GET', '/quarantaine')"));
+    expect(pont).toContain('await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));');
+    expect(pont).not.toContain('const remisesLues = lireRemises();');
   });
   it('une seconde remise de la même session s\'ajoute à celle qui attend, sans doublon', () => {
     const m = sansSql(lire('base/migrations/0251_remises_successives.sql'));

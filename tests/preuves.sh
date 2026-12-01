@@ -34929,7 +34929,7 @@ prouver "v10 1.390.207 : le compte de la retenue n'est plus listé" docs/a-decid
   "$V10DY1"
 
 V10DZ1=$'les remises se voient et se décident par le propriétaire et l\'administrateur, pas par un autre rôle'
-V10DZ2=$'(1.390.208) un rôle qui ne décide pas des remises ne les demande pas'
+V10DZ2=$'(1.390.208) les remises se demandent après le dossier, et seulement à qui voit toute l\'entreprise'
 V10DZ3=$'un membre retiré remet par sa session valable ; encore membre, ou jamais membre, rien n\'est reçu'
 V10DZ4=$'se connecter avec sa clé, sans adresse ni mot de passe ; les refus ne disent pas lequel'
 V10DZ5=$'retirer une clé d\'accès demande le mot de passe actuel, au serveur et à l\'écran'
@@ -34937,8 +34937,7 @@ prouver "v10 1.390.208 : remises et clés d'accès, 1" serveur/v10/routes.ts \
   "methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.quarantaine.voir'," "methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.dossier.tout'," \
   "$V10DZ1"
 prouver "v10 1.390.208 : remises et clés d'accès, 2" web/public/plateforme/pont.js \
-  "      if (!ici || !(ici.roles || []).some((/** @type {string} */ r) => r === 'proprietaire' || r === 'administrateur')) return [];
-" "" \
+  "        await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));" "        await chargerRemises(lireRemises());" \
   "$V10DZ2"
 prouver "v10 1.390.208 : remises et clés d'accès, 3" base/migrations/0251_remises_successives.sql \
   "    return null;
@@ -34954,7 +34953,7 @@ prouver "v10 1.390.208 : remises et clés d'accès, 4" base/migrations/0251_remi
 prouver "v10 1.390.208 : remises et clés d'accès, 5" serveur/cle-acces.ts \
   "  const refus = await prouverMotDePasse(ctx, qui, motDePasse);
   if (refus) return refus;
-  return enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces" "  return enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces" \
+  const ok = await enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces" "  const ok = await enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces" \
   "$V10DZ4"
 prouver "v10 1.390.208 : remises et clés d'accès, 6" web/public/plateforme/compte.js \
   "/retirer\`, { motDePasse: \$('#cpt-mdp-actuel').value }); }" "/retirer\`, {}); }" \
