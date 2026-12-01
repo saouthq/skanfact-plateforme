@@ -886,7 +886,7 @@
       const b = /** @type {HTMLElement} */ (el.querySelector('#mandat-confier'));
       b.onclick = () => agir(async () => {
         const codeCabinet = String(/** @type {HTMLInputElement} */ (el.querySelector('#mandat-code')).value).replace(/[\s-]/g, ''); // (1.387.26, issue 16, constat 21) dicté « AB12 CD34 »
-        if (!codeCabinet) { /** @type {HTMLInputElement} */ (el.querySelector('#mandat-code')).focus(); throw new Error('Tape d\'abord le code de ton cabinet : rien n\'a été envoyé.'); } if (!/^[A-Za-z0-9]{6,10}$/.test(codeCabinet)) { /** @type {HTMLInputElement} */ (el.querySelector('#mandat-code')).focus(); throw new Error('Le code de ton cabinet compte six à dix lettres ou chiffres : recopie-le tel que ton comptable te l\'a donné. Rien n\'a été envoyé.'); }
+        if (!codeCabinet) { /** @type {HTMLInputElement} */ (el.querySelector('#mandat-code')).focus(); throw new Error('Tape d\'abord le code du cabinet de ton comptable : rien n\'a été envoyé.'); } if (!/^[A-Za-z0-9]{6,10}$/.test(codeCabinet)) { /** @type {HTMLInputElement} */ (el.querySelector('#mandat-code')).focus(); throw new Error('Le code de ton cabinet compte six à dix lettres ou chiffres : recopie-le tel que ton comptable te l\'a donné. Rien n\'a été envoyé.'); }
         const perimetre = [...el.querySelectorAll('[data-perimetre]')].filter((x) => /** @type {HTMLInputElement} */ (x).checked).map((x) => String(/** @type {HTMLElement} */ (x).dataset.perimetre));
         if (!perimetre.length) throw new Error('Coche au moins ce que tu lui confies : rien n\'a été envoyé.');
         await appel('POST', '/mandat', { codeCabinet, perimetre });
@@ -1151,7 +1151,7 @@
     }, bInv, '#mandat-refus-email', '#mandat-lien-copier, #mandat-invite');
     bCode.onclick = () => faire(async () => {
       const codeCabinet = String(code.value).replace(/[\s-]/g, '');
-      if (!codeCabinet) { code.focus(); throw new Error('Tape d\'abord le code de ton cabinet : rien n\'a été envoyé.'); } if (!/^[A-Za-z0-9]{6,10}$/.test(codeCabinet)) { code.focus(); throw new Error('Le code de ton cabinet compte six à dix lettres ou chiffres : recopie-le tel que ton comptable te l\'a donné. Rien n\'a été envoyé.'); }
+      if (!codeCabinet) { code.focus(); throw new Error('Tape d\'abord le code du cabinet de ton comptable : rien n\'a été envoyé.'); } if (!/^[A-Za-z0-9]{6,10}$/.test(codeCabinet)) { code.focus(); throw new Error('Le code de ton cabinet compte six à dix lettres ou chiffres : recopie-le tel que ton comptable te l\'a donné. Rien n\'a été envoyé.'); }
       if (!perimetre().length) throw new Error('Coche au moins ce que tu lui confies : rien n\'a été envoyé.');
       await appel('POST', '/mandat', { codeCabinet, perimetre: perimetre() });
     }, bCode, '#mandat-refus-code', '#mandat-arreter');
@@ -1203,7 +1203,7 @@
           laMessagerie().then((/** @type {any} */ M) => { if (!arretee) c = M.conversation(el, { ...o, appel, cote: 'entreprise' }); })
             .catch(() => {
               if (arretee) return;
-              el.innerHTML = '<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec><b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span> <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>';
+              el.innerHTML = '<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec><b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span> <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>';
               const relire = () => { window.removeEventListener('online', relire); if (!arretee) essayer(); };
               window.addEventListener('online', relire);
               const b = /** @type {HTMLElement | null} */ (el.querySelector('[data-msg-relire]'));

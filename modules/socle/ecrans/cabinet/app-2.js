@@ -516,8 +516,9 @@
       : jour(t) === jour(hier) ? 'hier' : `le ${fmtJour(jour(t))}`;
     return `importé ${quand}${de}`;
   }
-  // Un montant signé, comme sur le relevé : + en vert ce qui entre, − ce qui sort.
-  const montantSigne = m => `<span class="bq-mt${Number(m) >= 0 ? ' in' : ''}">${Number(m) >= 0 ? '+ ' : '− '}${esc(montant(Math.abs(Number(m) || 0)).replace(/[\u202f\u00a0]/g, ' '))}</span>`;
+  // Un montant signé, comme sur le relevé : + en vert ce qui entre, − ce qui sort. (1.390.197, issue 11 CABSAISIE-24) Le
+  // signe colle au chiffre, comme en face et partout ailleurs (« −1 428,000 ») : l'espace le détachait du montant.
+  const montantSigne = m => `<span class="bq-mt${Number(m) >= 0 ? ' in' : ''}">${Number(m) >= 0 ? '+' : '−'}${esc(montant(Math.abs(Number(m) || 0)).replace(/[\u202f\u00a0]/g, ' '))}</span>`;
 
   // Le mois d'un relevé, comme on le nomme : « septembre 2026 », ou « 08/09 → 07/10 » s'il chevauche deux mois.
   const moisDuReleve = R => String(R.du || '').slice(0, 7) === String(R.au || '').slice(0, 7) && R.du
@@ -7916,7 +7917,7 @@
 
     const lignesHtml = () => g.lignes.map((l, i) => `<tr data-i="${i}">
       <td><input data-k="compte" value="${esc(l.compte || '')}" placeholder="607"></td>
-      <td><input data-k="libelle" value="${esc(l.libelle || '')}" placeholder="Achat"></td>
+      <td class="g-lib"><input data-k="libelle" value="${esc(l.libelle || '')}" placeholder="Achat"></td>
       <td><select data-k="sens">${SENS.map(([v, t]) => `<option value="${v}" ${l.sens === v ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
       <td><input data-k="montant" class="num montant" inputmode="decimal" value="${esc(montantDuGuide(l.montant))}" placeholder="fixe"></td>
       <td><input data-k="taux" class="r" inputmode="decimal" value="${esc(tauxDuGuide(l.taux))}" placeholder="%"></td>

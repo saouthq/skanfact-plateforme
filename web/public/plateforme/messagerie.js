@@ -14,6 +14,9 @@
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const TZ = 'Africa/Tunis';
+  // (1.390.197, issue 16 GEST-21) Le fil de la page « Mon comptable », le même quand la messagerie n'a pas pu se lire :
+  // l'en-tête d'erreur n'avait plus que son titre.
+  const CHEMIN_COMPTABLE = '<span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span>';
   // La messagerie arrive dans la minute (décidé le 09/10/2026) : une relecture toutes les 30 secondes, page visible.
   // (1.346.0) Une demande d'état du stock (« ton état du stock au 31/12/2026 ») : le Cabinet la compose ainsi.
   const ETAT_DU_STOCK = /état (?:de (?:ton|son|mon) |du )stock/i;
@@ -572,7 +575,7 @@
         : `${o.retour ? `<button type="button" class="msg-retour" data-msg-retour>← ${esc(o.retour.texte)}</button>` : ''}
         <header class="msg-tete">
           ${entreprise && !(f && f.cabinetNom) ? '' /* (1.390.122, PONT-11) sans cabinet, « TC » ne désignait personne */ : `<span class="msg-avatar" aria-hidden="true">${esc(initiales(nomAutre))}</span>`}
-          <span class="msg-tete-txt">${entreprise ? '<span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span>' /* (1.390.147, ENTSOCLE-18) comme les autres pages du menu */ : ''}<h1 title="${entreprise ? 'Mon comptable' : esc(nomAutre)}">${entreprise ? 'Mon comptable' : esc(nomAutre)}</h1>${sous ? `<span class="msg-sous">${sous}</span>` : ''}</span>
+          <span class="msg-tete-txt">${entreprise ? CHEMIN_COMPTABLE /* (1.390.147, ENTSOCLE-18) comme les autres pages du menu */ : ''}<h1 title="${entreprise ? 'Mon comptable' : esc(nomAutre)}">${entreprise ? 'Mon comptable' : esc(nomAutre)}</h1>${sous ? `<span class="msg-sous">${sous}</span>` : ''}</span>
           <button type="button" class="btn btn-sm msg-chercher" data-msg-chercher aria-expanded="false" aria-label="Chercher">${dessin('loupe')}<span class="msg-long">Chercher</span></button>
         </header>`;
       // (1.117.0) Chercher dans les messages de ce fil (revue du 22/10/2026, point 10 : « STEG ») : la barre au-dessus du
@@ -1460,7 +1463,7 @@
           // (27/10/2026, maquette « Mon comptable ») Côté entreprise, la page dessinée : ce que le comptable fait ici, et
           // comment l'inviter (plateforme/pont.js, `dessinerSansCabinet`).
           if (entreprise && o.sansCabinet) { o.sansCabinet(el); return; }
-          el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><h1>${entreprise ? 'Mon comptable' : esc(o.nom || 'Ce client')}</h1></span></header>
+          el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt">${entreprise ? CHEMIN_COMPTABLE : ''}<h1>${entreprise ? 'Mon comptable' : esc(o.nom || 'Ce client')}</h1></span></header>
             <div class="msg-zone"><div class="msg-vide"><b>${entreprise ? 'Aucun cabinet ne tient ton dossier.' : 'Ce dossier n\'est plus tenu par ton cabinet.'}</b>
               <span>${entreprise ? 'La messagerie s\'ouvre quand ton comptable accepte de tenir ton dossier dans SkanFact : vous vous écrivez alors ici, en face de tes pièces.' : 'La messagerie se ferme avec le mandat.'}</span>
               ${entreprise && o.inviter ? '<button type="button" class="btn btn-primary" data-msg-inviter>Inviter mon comptable</button>' : ''}</div></div></div>`;
@@ -1488,7 +1491,7 @@
           if (o.surAttente && !cabinetRelu) o.surAttente({ ...r.attente, nonLus: 0, aLire: false });
         }
       } catch (x) {
-        if (!lu) el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><h1>${entreprise ? 'Mon comptable' : esc(o.nom || 'Ce client')}</h1></span></header>
+        if (!lu) el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt">${entreprise ? CHEMIN_COMPTABLE : ''}<h1>${entreprise ? 'Mon comptable' : esc(o.nom || 'Ce client')}</h1></span></header>
           <div class="msg-zone"><div class="msg-vide" data-msg-echec>${sansReseau(x)
             ? '<b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span>'
             : `<b>${x && /** @type {any} */ (x).statut === 403 ? 'Ton rôle ne t\'ouvre pas la messagerie avec le cabinet.' : 'La messagerie ne s\'est pas ouverte.'}</b><span>${esc(motif(x))}</span>`}

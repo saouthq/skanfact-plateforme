@@ -10,7 +10,9 @@ const CHEMIN = '<span class="chemin msg-chemin" role="navigation" aria-label="Ch
 
 describe('1.390.147 — « Mon comptable » comme les autres pages du menu', () => {
   it('les deux en-têtes portent le chemin « Accueil › Mon comptable »', () => {
-    expect(lireEcran('plateforme/messagerie.js')).toContain(`\${entreprise ? '${CHEMIN}'`);
+    // (1.390.197, GEST-21) Le chemin vit dans une constante, que les en-têtes d'erreur portent aussi.
+    expect(lireEcran('plateforme/messagerie.js')).toContain(`const CHEMIN_COMPTABLE = '${CHEMIN}';`);
+    expect(lireEcran('plateforme/messagerie.js')).toContain('${entreprise ? CHEMIN_COMPTABLE');
     expect(lireEcran('plateforme/pont.js')).toContain(`<header class="cpt-tete">${CHEMIN}<h1>Mon comptable</h1>`);
   });
 

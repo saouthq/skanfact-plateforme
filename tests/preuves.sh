@@ -34804,6 +34804,22 @@ prouver "v10 1.390.196 : le Cabinet n'offre pas le thème au menu du compte" mod
     courant: themeCourant," \
   "$V10DN5"
 
+V10DO1=$'le signe d\'un montant du relevé colle au chiffre, comme partout ailleurs'
+V10DO2=$'le libellé d\'une ligne de guide prend la place, et un dossier sans livre ne montre pas de période'
+V10DO3=$'« Mon comptable » parle du code du cabinet de son comptable, et garde son fil quand la messagerie ne se lit pas'
+prouver "v10 1.390.197 : le relevé détache encore le signe du montant" modules/socle/ecrans/cabinet/app-2.js \
+  "Number(m) >= 0 ? '+' : '−'}" "Number(m) >= 0 ? '+ ' : '− '}" \
+  "$V10DO1"
+prouver "v10 1.390.197 : un dossier qui ouvre un livre garde la période cachée" modules/socle/ecrans/cabinet/app-1.js \
+  "    if (bandePeriode) bandePeriode.classList.remove('c-sans-livre');" "" \
+  "$V10DO2"
+prouver "v10 1.390.197 : la ligne de guide reprend son libellé étroit" web/public/v10/cabinet/cabinet.css \
+  ".sa-table td.g-lib { min-width: 200px; width: 40%; }" "" \
+  "$V10DO2"
+prouver "v10 1.390.197 : l'erreur de la messagerie perd son fil" web/public/plateforme/messagerie.js \
+  "if (!lu) el.innerHTML = \`<div class=\"msg-page\"><header class=\"msg-tete\"><span class=\"msg-tete-txt\">\${entreprise ? CHEMIN_COMPTABLE : ''}<h1>" "if (!lu) el.innerHTML = \`<div class=\"msg-page\"><header class=\"msg-tete\"><span class=\"msg-tete-txt\"><h1>" \
+  "$V10DO3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

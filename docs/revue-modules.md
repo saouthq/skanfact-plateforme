@@ -10559,3 +10559,19 @@ Vérifié sans changement : ENTREE-19 (chaque carte de l'accueil dit « DT » so
 ENTREE-24 (fait en 1.390.32). Restent à décider par Skander : ENTREE-14 (les portes de l'aide), ENTREE-20 (polices de
 l'entrée et de l'application, bulles bleues), ENTREE-25 (l'offre conseillée). Tests : `tests/v10/entree-1390-196.test.ts`,
 `tests/v10/visites-en-ligne.test.ts` et les preuves V10DN1 à V10DN5.
+
+## 1.390.197 — le signe colle au chiffre, le libellé d'un guide a sa place, « Mon comptable » parle juste
+
+Restes des contre-vérifications des issues 11 et 16 :
+
+- **Le signe d'un montant du relevé colle au chiffre** (CABSAISIE-24) : « − 1 428,000 » à gauche, « −1 428,000 DT » en
+  face. Le relevé écrit « −1 428,000 », comme partout ailleurs.
+- **Le libellé d'une ligne de guide prend la place** (CABSAISIE-28) : il mesurait 79 px, « Achat » y tenait à peine. Et
+  un dossier sans livre ne montre plus « Période · L'exercice » autour d'un seul bouton : il n'y a rien à filtrer.
+- **« Mon comptable » parle au gérant du code du cabinet de son comptable** (GEST-21), pas du « code de ton cabinet »
+  qu'il n'a pas ; et la page garde son fil « Accueil › Mon comptable » quand la messagerie n'a pas pu se lire.
+
+Vérifié sans changement : GEST-12 (fait). À décider par Skander : CAB-24 (les deux applications rangent leurs listes de
+deux façons : fil, tri par en-têtes, filtres accolés contre pastilles — un choix de charte, pas un défaut) et
+CABSAISIE-29 (le message « 14 lignes rapprochées » passe sur le pied du relevé, laissé en 1.386.7). Test :
+`tests/v10/finitions-1390-197.test.ts` et les preuves V10DO1 à V10DO3.

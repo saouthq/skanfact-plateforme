@@ -449,6 +449,9 @@ input.touche-in:not([type="checkbox"]):not([type="radio"]):not([type="file"]):no
    ont besoin de champs pleine cellule, comme la grille — et pas de la bordure de chaque `input`,
    qui ferait une page de rectangles. */
 .sa-table input, .sa-table select { width: 100%; }
+/* (1.390.197, issue 11 CABSAISIE-28) Le libellé d'une ligne de guide mesurait 79 px : « Achat » y tenait à peine. Il
+   prend la place que les cases de chiffres laissent. */
+.sa-table td.g-lib { min-width: 200px; width: 40%; }
 .sa-table td { padding-block: 4px; padding-inline: 6px; vertical-align: top; }
 .sa-table .rg-an { display: flex; gap: 6px; align-items: center; margin-block-end: 6px; }
 .sa-table .rg-an [data-k="an-nom"] { flex: 1 1 12em; min-width: 0; }
@@ -702,3 +705,5 @@ input::placeholder, textarea::placeholder { font-style: italic; }
 #view .c-barre .lv-intervalle input[type="month"] { width: 10.5em; margin-inline-start: 6px; }
 /* (1.390.21, issue 9 CABDECLARER-38) Le compte rendu du lettrage automatique, sous la barre, à sa place dans la page. */
 #view .lv-auto-bilan { margin-block: 4px 10px; color: var(--text); }
+/* (1.390.197, issue 11 CABSAISIE-28) Un dossier sans livre n'a pas de période à choisir. */
+.c-barre.c-sans-livre > .f-lab, .c-barre.c-sans-livre > select, .c-barre.c-sans-livre > .lv-intervalle { display: none; }

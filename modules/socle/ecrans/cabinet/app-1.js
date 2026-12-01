@@ -8103,6 +8103,7 @@
     // dessin (le dessin réécrit `el`), et se repose sous la barre des onglets une fois celle-ci dessinée.
     const bandePeriode = el.parentElement ? el.parentElement.querySelector('.c-barre') : null;
     if (bandePeriode && bandePeriode.parentElement !== el.parentElement) el.parentElement.insertBefore(bandePeriode, el);
+    if (bandePeriode) bandePeriode.classList.remove('c-sans-livre');
     // (1.368.1) Le titre et le fil suivent l'écran dès l'entrée : sans livre encore, le dessin sortait plus bas avant de
     // les poser, et « Saisie » s'ouvrait sous le titre de l'écran d'avant (« Liasse », « Déclarer et clôturer »).
     { const t0 = $('#cp-titre'); if (t0) t0.textContent = ONGLETS_COMPTA[s.onglet] || 'La comptabilité'; const f0 = $('#cp-fil'); if (f0) f0.textContent = filCompta(s.onglet); }
@@ -8144,6 +8145,9 @@
     // aussi être repris. Le geste est le même : poser l'exercice et, s'il y en a une, sa balance
     // d'ouverture — vide pour un client qui commence.
     if (s.data.aucunPaquet && s.livreEtat === 'absent') {
+      // (1.390.197, issue 11 CABSAISIE-28) Sans livre, « Période · L'exercice » entourait un seul bouton : il n'y a rien à
+      // filtrer. La bande ne garde que son nom (« 2026 n'a pas encore de livre »).
+      { const b = (el.parentElement && el.parentElement.querySelector('.c-barre')) || $('.c-barre', root); if (b) b.classList.add('c-sans-livre'); }
       // (1.378.6 ; issue 9, CABDECLARER-20) La barre gardait « Le livre de 2026 · 221 écritures validées » au-dessus d'une
       // année qui n'a pas de livre ; et l'écran parlait d'un client « qui démarre » à un dossier qui a déjà ses livres.
       // Pour un dossier tenu au cabinet : un client sur SkanFact garde sa phrase (ses pièces arriveront d'elles-mêmes).
