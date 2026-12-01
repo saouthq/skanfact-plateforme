@@ -34114,6 +34114,26 @@ V10AT4=$'le pont transmet le valideur et les anciens'
 prouver 'v10 1.390.121 d : le pont rend les anciens' web/public/plateforme/pont-cabinet.js \
   $'auteur: e.saisiePar || \'\', validePar: e.valideePar || \'\',' $'auteur: e.saisiePar || \'\',' \
   "$V10AT4"
+V10AU1=$'un client qui n\'a pas confié ses déclarations ne se voit réclamer aucune TVA'
+prouver 'v10 1.390.122 a : la tva non confiee ne se reclame pas' web/public/v10/cabinet/cabcore.js \
+  $'const confie = (d, quoi) => d.manual || !Array.isArray(d.perimetre) || d.perimetre.includes(quoi);' $'const confie = () => true;' \
+  "$V10AU1"
+V10AU2=$'la fiche dit que le client dépose lui-même'
+prouver 'v10 1.390.122 b : la fiche dit que le client depose' modules/socle/ecrans/cabinet/app-1.js \
+  $'      !d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes(\'declarations\') ? [\'ok\', \'TVA\', \'déposée par le client lui-même : ses déclarations ne te sont pas confiées\'] : tenuEnCours' $'      tenuEnCours' \
+  "$V10AU2"
+V10AU3=$'un collaborateur sans dossier lit qu\'aucun ne lui est confié'
+prouver 'v10 1.390.122 c : aucun dossier confie au collaborateur' modules/socle/ecrans/cabinet/app-1.js \
+  $'!n ? (!estAssocie() ? \'aucun dossier ne t\\\'est encore confié\' : portee()' $'!n ? (estAssocie() && portee()' \
+  "$V10AU3"
+V10AU4=$'à la tablette, le nom d\'un dossier passe sur deux lignes'
+prouver 'v10 1.390.122 d : les noms passent sur deux lignes' web/public/plateforme/tableau-de-bord.css \
+  $'td.cl b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2;' $'td.cl b { white-space: nowrap;' \
+  "$V10AU4"
+V10AU5=$'sans cabinet, l\'en-tête de « Mon comptable » ne pose pas d\'initiales'
+prouver 'v10 1.390.122 e : pas d initiales sans cabinet' web/public/plateforme/messagerie.js \
+  $'${entreprise && !(f && f.cabinetNom) ? \'\' /*' $'${false ? \'\' /*' \
+  "$V10AU5"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

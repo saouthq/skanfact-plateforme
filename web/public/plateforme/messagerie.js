@@ -571,7 +571,7 @@
         </header>`
         : `${o.retour ? `<button type="button" class="msg-retour" data-msg-retour>← ${esc(o.retour.texte)}</button>` : ''}
         <header class="msg-tete">
-          <span class="msg-avatar" aria-hidden="true">${esc(initiales(nomAutre))}</span>
+          ${entreprise && !(f && f.cabinetNom) ? '' /* (1.390.122, PONT-11) sans cabinet, « TC » ne désignait personne */ : `<span class="msg-avatar" aria-hidden="true">${esc(initiales(nomAutre))}</span>`}
           <span class="msg-tete-txt"><h1 title="${entreprise ? 'Mon comptable' : esc(nomAutre)}">${entreprise ? 'Mon comptable' : esc(nomAutre)}</h1>${sous ? `<span class="msg-sous">${sous}</span>` : ''}</span>
           <button type="button" class="btn btn-sm msg-chercher" data-msg-chercher aria-expanded="false" aria-label="Chercher">${dessin('loupe')}<span class="msg-long">Chercher</span></button>
         </header>`;

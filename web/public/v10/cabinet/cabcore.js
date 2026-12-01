@@ -1632,13 +1632,17 @@
       attendus.set(d, parMois);
     });
     const concerne = (d, mois) => mois.some(m => attendus.get(d).has(m));
+    // (1.390.122, revue du 30/11, PONT-12) Un client qui n'a PAS confié ses déclarations au cabinet (son mandat) ne se voit
+    // réclamer ni sa TVA ni ses déclarations annuelles : six écrans disaient « Déclaration d'octobre · en retard » pendant
+    // que sa page Déclaration disait le contraire. La CNSS suit la paie quand elle est confiée. Un dossier tenu : tout.
+    const confie = (d, quoi) => d.manual || !Array.isArray(d.perimetre) || d.perimetre.includes(quoi);
 
     const out = [];
     for (let k = avant; k >= 0; k--) {
       const mois = addMonth(dernierMoisFini, -k);
       const depot = addMonth(mois, 1);
 
-      const tousMensuels = actifs.filter(d => periodeTva(state, d) === 'mensuelle' && concerne(d, [mois]));
+      const tousMensuels = actifs.filter(d => confie(d, 'declarations') && periodeTva(state, d) === 'mensuelle' && concerne(d, [mois]));
       // « TVA de octobre » ne s'écrit pas : quatre mois sur douze commencent par une voyelle.
       // 10.14.1 — un client dont la Déclaration de CE mois est notée déposée dans son livre est
       // DÉPOSÉ ici aussi : c'est le même pense-bête, lu au même endroit (`opts.declares`, tiré des
@@ -1663,7 +1667,7 @@
         const moisTrim = [addMonth(mois, -2), addMonth(mois, -1), mois];
         // (1.175.0) Au jour de chacun, comme la mensuelle : la date que dit sa Déclaration (`dateLimiteDeclaration`).
         const parJourT = new Map();
-        for (const d of actifs.filter(x => periodeTva(state, x) === 'trimestrielle' && concerne(x, moisTrim))) { const j = jourTva(state, d); if (!parJourT.has(j)) parJourT.set(j, []); parJourT.get(j).push(d); }
+        for (const d of actifs.filter(x => confie(x, 'declarations') && periodeTva(state, x) === 'trimestrielle' && concerne(x, moisTrim))) { const j = jourTva(state, d); if (!parJourT.has(j)) parJourT.set(j, []); parJourT.get(j).push(d); }
         for (const [jour, trimestriels] of parJourT) {
           const physiques = jour !== cfg.tvaDay;
           const e = ligneEcheance('tva-t', `TVA du ${trim}${trim === 1 ? 'ᵉʳ' : 'ᵉ'} trimestre${physiques ? ' · personnes physiques' : ''}`, dayOf(depot, jour), moisTrim, trimestriels, t, attendus,
@@ -1689,7 +1693,7 @@
         // cabinet APRÈS la date limite n'est pas réclamé pour ce trimestre-là : « en retard de 32 jours » sur un dossier créé
         // ce matin inventait un retard. Dès que sa Paie dit qu'il emploie, il est compté comme les autres.
         const entreApres = d => employeurDe(d) === null && !!d.createdAt && String(d.createdAt).slice(0, 10) > dayOf(depot, cfg.cnssDay);
-        const employeurs = actifs.filter(d => deposeCnss(state, d) && concerne(d, moisTrim) && employeurDe(d) !== false && !exemplePasse(d) && !entreApres(d));
+        const employeurs = actifs.filter(d => (confie(d, 'declarations') || confie(d, 'paie')) && deposeCnss(state, d) && concerne(d, moisTrim) && employeurDe(d) !== false && !exemplePasse(d) && !entreApres(d));
         const inconnus = employeurs.filter(d => employeurDe(d) === null).length;
         // La phrase suit ce qui est SU : « leur Paie le dit » ne s'écrit pas au-dessus de clients
         // qui sont tous comptés faute de savoir (trouvé en testant comme un humain).
@@ -1705,7 +1709,7 @@
     // l'exercice écoulé : ce qui se dépose en 2027 concerne 2026. Aucune n'existe tant que le
     // cabinet n'en a pas écrit une — la table part vide, exprès.
     regimes(state).forEach(r => {
-      const concernes = actifs.filter(d => String(d.regime || '') === r.id);
+      const concernes = actifs.filter(d => confie(d, 'declarations') && String(d.regime || '') === r.id);
       if (!concernes.length) return;
       (r.annuelles || []).forEach(a => {
         // Deux occurrences : celle de cette année et celle de l'an prochain. La borne qui suit

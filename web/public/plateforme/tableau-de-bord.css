@@ -144,6 +144,8 @@
   #page-bord .tb-hero { grid-template-columns: minmax(0, 1fr); }
   .tb-h-g { border-right: 0; padding-right: 0; }
   .tb-bas { grid-template-columns: minmax(0, 1fr); }
+  /* (1.390.122, CAB2-9) À la tablette, « Essai Boulangerie Gh… » deux fois de suite : le nom passe sur deux lignes au lieu d'être coupé. */
+  #page-bord .lf table.tb-t td.cl b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 }
 /* Au téléphone (la maquette, vue téléphone) */
 @media (max-width: 760px) {

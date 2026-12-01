@@ -9779,3 +9779,16 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   « validée, n° 1 par Karima Hamdi » (« par toi » quand c'est moi).
 - **CAB2-6** : « validée par quelqu'un d'autre pendant que tu la corrigeais » nomme le collègue, et ne conseille plus à
   la Saisie de contre-passer (le serveur le lui refuse) : elle lui dit à qui le demander.
+
+## 1.390.122 — Ce que le mandat confie, et qui est seul (revue du 30/11, PONT-12, CAB2-3, CAB2-9, PONT-11)
+
+- **PONT-12** : un client qui n'a pas confié ses déclarations au cabinet se les voyait réclamer à six endroits (Tableau de
+  bord « Urgent », Échéances, fiche, Pièces reçues, Messages, réponse rapide). La règle vit dans le calcul des échéances
+  (cabcore) : sa TVA et ses déclarations annuelles n'y entrent plus ; la CNSS le suit si la paie est confiée ; un dossier
+  tenu au cabinet garde tout. La fiche dit « TVA · déposée par le client lui-même ».
+- **CAB2-3** : un collaborateur à qui rien n'est confié lisait « Cabinet · aucun dossier encore » dans un cabinet de neuf
+  dossiers ; il lit « aucun dossier ne t'est encore confié », dans la barre comme dans le fil.
+- **CAB2-9** : à la tablette, « Essai Boulangerie Gh… » deux fois de suite au Tableau de bord ; sous 1100 px le nom passe
+  sur deux lignes au lieu d'être coupé.
+- **PONT-11** : sans cabinet, l'en-tête de « Mon comptable » posait « TC » (« Ton cabinet ») : plus d'initiales qui ne
+  désignent personne.

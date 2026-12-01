@@ -1998,7 +1998,7 @@
     const nb = dossiersActifs().filter(x => !x.demo).length, exSeul = !nb && dossiersActifs().some(x => x.demo);
     $('#brand-cab').textContent = S.cabinet.name || 'Cabinet';
     const sousTete = $('#brand-cab-sous');
-    if (sousTete) sousTete.textContent = nb ? `Cabinet · ${pl(nb, 'dossier')}${estAssocie() ? '' : nb > 1 ? ' confiés' : ' confié'}` : exSeul ? 'Cabinet · ton dossier d\'exemple' : 'Cabinet · aucun dossier encore';
+    if (sousTete) sousTete.textContent = nb ? `Cabinet · ${pl(nb, 'dossier')}${estAssocie() ? '' : nb > 1 ? ' confiés' : ' confié'}` : exSeul ? 'Cabinet · ton dossier d\'exemple' : estAssocie() ? 'Cabinet · aucun dossier encore' : 'Cabinet · aucun dossier ne t\'est encore confié'; // (1.390.122, CAB2-3) un collaborateur ne voit que ses dossiers : « aucun encore » parlait du cabinet entier
     if (window.SkanBarre) window.SkanBarre.apresDessin();
   }
 
@@ -2211,7 +2211,7 @@
   }
   function ctxCabinet(o = {}) {
     const n = mesDossiers().filter(d => !d.demo).length, exSeul = !n && mesDossiers().some(d => d.demo);
-    const qui = o.texte || (exSeul ? 'ton dossier d\'exemple' : !n ? (estAssocie() && portee() === 'miens' ? 'aucun dossier ne t\'est confié' : 'aucun dossier encore')
+    const qui = o.texte || (exSeul ? 'ton dossier d\'exemple' : !n ? (!estAssocie() ? 'aucun dossier ne t\'est encore confié' : portee() === 'miens' ? 'aucun dossier ne t\'est confié' : 'aucun dossier encore')
       : estAssocie() && portee() === 'tous' ? `${n > 1 ? 'les ' : ''}${pl(n, 'dossier')} du cabinet` : estAssocie() ? `${n > 1 ? 'les ' : ''}${pl(n, 'dossier')} que tu tiens` : `${n > 1 ? 'tes ' : ''}${pl(n, 'dossier')} confié${n > 1 ? 's' : ''}`);
     return `<div class="ctx-cab"><span class="ctx-ic">${icB('production', 16, 2)}</span><span><b>Mon cabinet</b> · ${qui}</span>${estAssocie() && aPlusieurs() && !o.sansPortee
       ? `<span class="portee" role="group" aria-label="Quels dossiers"><button type="button" data-portee-page="miens" aria-pressed="${portee() === 'miens'}">Les miens</button><button type="button" data-portee-page="tous" aria-pressed="${portee() === 'tous'}">Tous</button></span>` : ''}</div>${rappelCode()}`;
@@ -4479,7 +4479,8 @@
       xm.ecr ? (xm.br ? ['af', 'Écritures', `${pl(xm.ecr, 'écriture')}, dont ${xm.br} au brouillard à réviser`] : ['ok', 'Écritures', `${pl(xm.ecr, 'écriture')}, toutes validées`]) : ['att', 'Écritures', d.manual ? 'rien de saisi encore' : 'rien reçu du client'],
       xm.banque ? ['ok', 'Banque', `${pl(xm.banque, 'mouvement')} sur la banque${L.rapproche ? ` · rapprochée jusqu'au ${jjmm(L.rapproche)}` : ''}`] : ['att', 'Banque', 'aucun mouvement de banque pour ce mois'],
       L.attente ? ['af', 'Compte d\'attente', `${esc(dtCd(L.attente))} DT à expliquer`] : ['ok', 'Compte d\'attente', 'vide'],
-      tenuEnCours ? ['att', 'TVA', `se prépare après la fin du mois, pour le ${jjmm(limiteDe(mr, d))}`] : dm && dm.deposee ? ['ok', 'TVA', `déposée${dm.montant ? ` · ${esc(dtCd(montantDe(dm.montant)))} DT` : ''}`] : dm ? ['af', 'TVA', 'la déclaration est prête : à déposer'] : ['af', 'TVA', 'la déclaration reste à préparer'],
+      // (1.390.122, PONT-12) Déclarations non confiées au cabinet : la ligne le dit au lieu de réclamer la déclaration.
+      !d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations') ? ['ok', 'TVA', 'déposée par le client lui-même : ses déclarations ne te sont pas confiées'] : tenuEnCours ? ['att', 'TVA', `se prépare après la fin du mois, pour le ${jjmm(limiteDe(mr, d))}`] : dm && dm.deposee ? ['ok', 'TVA', `déposée${dm.montant ? ` · ${esc(dtCd(montantDe(dm.montant)))} DT` : ''}`] : dm ? ['af', 'TVA', 'la déclaration est prête : à déposer'] : ['af', 'TVA', 'la déclaration reste à préparer'],
     ];
   }
   async function chargerLivreFd(d, annee) {
