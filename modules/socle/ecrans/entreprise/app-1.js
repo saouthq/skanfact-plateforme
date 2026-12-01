@@ -3646,10 +3646,10 @@
     const enVisite = typeof Visite !== 'undefined' && Visite.enCours();
     const texte = court
       ? `<b>Entreprise d'exemple</b><span class="db-suite"> : ici, rien ne compte — tes vraies données sont à l'abri.</span>`
-      : `<b>Tu explores une entreprise d'exemple</b> — cinq ans d'activité inventée. Clique, ouvre, modifie :
-      rien de ce que tu fais ici ne compte, et tes vraies données sont à l'abri.`;
+      : `<b>Tu explores une entreprise d'exemple</b><span class="db-suite"> — cinq ans d'activité inventée. Clique, ouvre, modifie :
+      rien de ce que tu fais ici ne compte, et tes vraies données sont à l'abri.</span>`;
     return { court, html: `<span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
-      <span class="db-txt"${court ? ` title="Tu explores une entreprise d'exemple : cinq ans d'activité inventée. Clique, ouvre, modifie — rien de ce que tu fais ici ne compte."` : ''}>${texte}</span>
+      <span class="db-txt" title="Tu explores une entreprise d'exemple : cinq ans d'activité inventée. Clique, ouvre, modifie — rien de ce que tu fais ici ne compte.">${texte}</span>
       <span class="db-actions">${enVisite ? '' : `<button class="btn btn-sm" id="demo-visite">${decouverteEnPause() ? 'Reprendre la visite' : 'Visite guidée'}</button>`}
       <button class="btn btn-sm" id="demo-out" title="${!bridge.quitterExemple ? 'Tes données d\'avant l\'exemple reviennent ; s\'il n\'y en avait pas, tu repars d\'une entreprise vide' : aCreer ? 'Sa raison sociale et son matricule fiscal, puis elle s\'ouvre ; l\'exemple reste dans ton entreprise d\'essai' : 'Ta vraie entreprise s\'ouvre ; l\'exemple reste ici, dans ton entreprise d\'essai'}">${aCreer ? 'Créer ma vraie entreprise' : 'Quitter l\'exemple'}</button></span>` };
   }

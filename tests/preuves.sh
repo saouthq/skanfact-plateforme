@@ -34521,6 +34521,11 @@ V10CJ2=$'le solde de tout compte A4 ne demande plus de le faire relire'
 prouver 'v10 1.390.165 : solde a faire relire' modules/personnel/moteur/core-paie.js \
   'Le présent solde est établi en double exemplaire.</p>' 'Le présent solde est établi en double exemplaire. <em>faites relire ce document avant signature.</em></p>' \
   "$V10CJ2"
+# (1.390.166) DIR-16 : le bandeau de l'exemple au téléphone, deux rangées, accueil compris
+V10CK1=$'au téléphone, la suite se cache sur toutes les pages et les gestes vont côte à côte'
+prouver 'v10 1.390.166 : bandeau exemple tel sur trois rangs' web/public/v10/style.css \
+  '.banner.demo-banner .db-actions { flex: 1 1 100%; flex-wrap: nowrap; }' '.banner.demo-banner .db-actions { flex-wrap: wrap; }' \
+  "$V10CK1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

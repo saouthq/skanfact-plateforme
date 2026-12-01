@@ -10198,3 +10198,12 @@ bulletin », au lieu de trois), et sur l'étape « Déclarer » (une seule phras
 le mois de déclaration, la forme des formulaires et le dépôt, au lieu de huit). La fenêtre du solde de tout compte la
 disait déjà. Tests : `tests/v10/bulletin-remis-1390-165.test.ts`, les preuves V10CJ1 et V10CJ2 ;
 `tests/web/cabinet-paie.test.ts` vérifie toujours que le bulletin du Cabinet ne la porte pas.
+
+## 1.390.166 — DIR-16 : le bandeau de l'exemple tient en deux rangées au téléphone
+
+Contre-vérification de l'issue 8. Au téléphone, le bandeau de l'exemple gardait à l'accueil sa phrase entière et ses deux
+boutons : 194 px de haut sur 844, le quart de l'écran. Ailleurs, « Entreprise d'exemple » et ses deux boutons faisaient
+trois rangs. Sous 760 px, la suite de la phrase se cache partout (accueil compris : elle passe dans un `.db-suite` et la
+bulle du titre la porte en entier), et les deux gestes vont côte à côte sur une seule rangée : le bandeau tient en deux,
+moins de 96 px. Mesuré à 390 × 844 par `tests/web/exemple.test.ts` (prouvé contre l'ancien code : 194,25 px à
+l'accueil) ; `tests/v10/bandeau-exemple-tel-1390-166.test.ts` et la preuve V10CK1.

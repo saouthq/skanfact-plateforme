@@ -241,6 +241,18 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
     await p.evaluate(() => { location.hash = '#/parametres'; });
     await expect.poll(() => p.locator('#view .lf-tete .chemin').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Accueil.*Paramètres$/);
     await expect.poll(() => p.locator('#view > .demo-banner').isVisible().catch(() => false), { timeout: 20_000 }).toBe(true);
+    // (1.390.166, DIR-16) Au téléphone, le bandeau de l'exemple tient en deux rangées — son nom, puis ses deux gestes —,
+    // accueil compris (il y faisait 194 px de haut sur 844).
+    await p.setViewportSize({ width: 390, height: 844 });
+    for (const route of ['#/dashboard', '#/factures']) {
+      await p.evaluate((r) => { location.hash = r; }, route);
+      await expect.poll(() => p.locator('#view > .demo-banner').isVisible().catch(() => false), { timeout: 20_000 }).toBe(true);
+      await p.waitForTimeout(400);
+      const hb = await p.locator('#view > .demo-banner').evaluate((el) => el.getBoundingClientRect().height);
+      expect(hb, route).toBeLessThan(96);
+      expect(await p.locator('#view > .demo-banner .db-suite').isVisible().catch(() => false), route).toBe(false);
+    }
+    await p.screenshot({ path: path.join(PHOTOS, 'exemple-3-bandeau-tel.png') });
     expect(versements).toBe(3);
     expect(await compter('ventes.piece', essai)).toBe(pieces);
     expect(await compter('socle.dossier_v10', vraie)).toBe(avant);
