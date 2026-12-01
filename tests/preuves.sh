@@ -34376,6 +34376,19 @@ V10BO3=$'l\'export dit où est le fichier'
 prouver 'v10 1.390.142 c : l export ne dit pas ou' modules/socle/ecrans/cabinet/app-1.js \
   $'tableau-de-bord-${K.today()}`); if (r) toast(TABLEAU_PARTI);' $'tableau-de-bord-${K.today()}`); if (r) toast(\'Tableau enregistré.\');' \
   "$V10BO3"
+# (1.390.143) ENTACHATS-15 : les onglets et l'inventaire au téléphone
+V10BP1=$'une rangée qui déborde porte son bord'
+prouver 'v10 1.390.143 a : la rangee ne dit pas qu elle deborde' web/public/plateforme/telephone.js \
+  $'    r.classList.toggle(\'deborde-fin\', plus && r.scrollLeft + r.clientWidth < r.scrollWidth - 1);' $'' \
+  "$V10BP1"
+V10BP2=$'l\'onglet touché vient au milieu'
+prouver 'v10 1.390.143 b : l onglet touche reste au bord' web/public/plateforme/telephone.js \
+  $'    r.scrollTo({ left: Math.max(0, b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2), behavior: \'smooth\' });' $'' \
+  "$V10BP2"
+V10BP3=$'« Enregistrer n écarts » colle'
+prouver 'v10 1.390.143 c : la carte reste le cadre du collant' web/public/plateforme/telephone.css \
+  $'  .cf-carte:has(> #st-body) { overflow: clip; }' $'' \
+  "$V10BP3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

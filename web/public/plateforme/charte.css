@@ -239,6 +239,11 @@ body { --warning: var(--sb-ambre-texte); }
    forme voulait dire « filtrer » sur un écran, « changer d'écran » sur un autre. Les groupes gardent leurs classes et
    leur comportement ; seule la forme est ramenée ici. Le choix actif se lit partout sur les mêmes quatre marques.
    Restent à part : les frises de calendrier (.cp-an, .ptj-nav) — des états, pas des onglets — et la caisse (au doigt). */
+/* (1.390.143, ENTACHATS-15) Une rangée d'onglets qui déborde le DIT : un fondu au bord où il en reste (telephone.js pose
+   la classe ; la rangée défile sans barre). */
+#view .deborde-fin { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+#view .deborde-debut { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); }
+#view .deborde-debut.deborde-fin { -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 /* 1 · Les onglets : soulignés, sur un filet. */
 #view :is(#set-tabs, #c-groupes, .onglets-cab, .cf-onglets, .onglets-f:not(.pa-sous), .pa-seg:not(.filtre):has(> [aria-selected])) {
   display: flex; flex-wrap: nowrap; gap: 4px; width: auto; max-width: 100%; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 -1px 0 var(--sb-trait); overflow-x: auto; scrollbar-width: none; }

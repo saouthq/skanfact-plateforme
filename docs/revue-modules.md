@@ -9959,3 +9959,16 @@ des honoraires dit « sans suivi »). Les deux tuiles du haut disparaissaient su
 Elles parlent du portefeuille, elles restent. L'export partait sans fenêtre avec « Tableau enregistré. » : la phrase dit
 qu'il est dans les téléchargements, et l'entrée du menu ne promet plus de fenêtre (« … »). Test
 `tests/v10/portefeuille-1390-142.test.ts` ; preuves V10BO1–3.
+
+## 1.390.143 — ENTACHATS-15 : l'inventaire au téléphone
+
+Au téléphone, les onglets du Stock s'arrêtaient à « Numéros de série » : la rangée défile sans barre, et rien ne disait
+qu'« Inventaire » existait. Toute rangée d'onglets qui déborde (les deux applications, `telephone.js`) porte maintenant un
+fondu au bord où il en reste, l'onglet touché vient au milieu, et l'onglet ouvert est amené à l'écran quand la rangée
+paraît. « Enregistrer n écarts » devait coller au bas de l'écran depuis la 1.388.29 et ne collait pas : la carte qui
+entoure le corps du Stock rognait en `overflow: hidden`, ce qui faisait d'elle le cadre du collant (le bouton restait
+2 000 px plus bas). Elle rogne en `clip` au téléphone, et le bouton colle AU-DESSUS de la barre d'onglets du bas, qui le
+couvrait. Mesuré dans un navigateur à 390 × 844 avec douze articles : `tests/web/stock-telephone-1390-143.test.ts` (la
+rangée déborde et le dit, « Inventaire » est entier après « Numéros de série », le bouton est à l'écran et c'est lui que
+le doigt touche, « Annuler cet inventaire » ne passe pas sur la date) ; `tests/v10/telephone-onglets-1390-143.test.ts` ;
+preuves V10BP1–3.

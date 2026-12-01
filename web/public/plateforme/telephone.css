@@ -26,6 +26,11 @@
   .sidebar { width: 100%; padding: 8px 12px; border-inline-end: none; border-block-end: 1px solid var(--border); position: sticky; top: 0; z-index: 60; }
   /* (1.388.29, ENTACHATS-15) L'inventaire au téléphone : « Enregistrer n écarts » reste au bas de l'écran pendant qu'on compte. */
   #st-body .inline:has(> #inv-apply) { position: sticky; bottom: 0; z-index: 5; background: var(--panel); border-top: 1px solid var(--border); padding-block: 10px; margin-block-start: 0; }
+  /* (1.390.143) …et il ne collait pas : la carte qui l'entoure rognait en `overflow: hidden`, ce qui fait d'elle le cadre du
+     collant (vu au téléphone : le bouton restait 2 000 px plus bas). `clip` rogne les coins sans devenir ce cadre. */
+  .cf-carte:has(> #st-body) { overflow: clip; }
+  /* La barre d'onglets du bas (84 px) couvrait le bouton : il colle au-dessus d'elle, comme le geste d'une pièce (piece.css). */
+  body.avec-barre:not(.sans-onglets) #st-body .inline:has(> #inv-apply) { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
   .sidebar .brand-wrap { padding-bottom: 0; display: flex; align-items: center; gap: 8px; }
   .sidebar .brand { flex: 1 1 auto; min-width: 0; min-height: 44px; }
   .sidebar > .nav-search, .sidebar > nav, .sidebar > .sidebar-foot { display: none; }

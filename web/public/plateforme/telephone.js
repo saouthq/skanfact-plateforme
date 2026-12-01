@@ -30,6 +30,10 @@
 //    TVA, la destination, la TVA déductible) partaient avec lui (vu en recette le 21/10/2026). Elles se rangent au-dessus
 //    des lignes, une seule fois et non sur chaque ligne, chacune avec ce qu'elle explique : les mêmes bulles, qui
 //    s'ouvrent au doigt (`.aide-colonnes`, telephone.css). À l'ordinateur, l'en-tête les porte : rien ne s'ajoute.
+// 7. (1.390.143, ENTACHATS-15) Les rangées d'onglets qui débordent. Elles défilent sans barre : au téléphone, les onglets
+//    du Stock s'arrêtaient à « Numéros de série », et rien ne disait qu'« Inventaire » existait. Une rangée qui déborde
+//    porte `deborde-fin` (ou `deborde-debut`) : un fondu au bord où il reste des onglets (charte.css) ; l'onglet touché
+//    vient au milieu, et l'onglet ouvert est amené à l'écran quand la rangée paraît. Les deux applications.
 (function () {
   'use strict';
   // ── Les listes en cartes ──
@@ -198,8 +202,35 @@
       }));
     }
   }
+  // ── Les rangées d'onglets qui débordent (7) ──
+  const RANGEES = '#view :is([role="tablist"], .pa-seg, #set-tabs, #c-groupes, .onglets-cab, .cf-onglets, .onglets-f)';
+  /** @param {HTMLElement} r */
+  function bords(r) {
+    const plus = r.scrollWidth > r.clientWidth + 1;
+    r.classList.toggle('deborde-debut', plus && r.scrollLeft > 1);
+    r.classList.toggle('deborde-fin', plus && r.scrollLeft + r.clientWidth < r.scrollWidth - 1);
+  }
+  function rangees() {
+    for (const x of document.querySelectorAll(RANGEES)) {
+      const r = /** @type {HTMLElement} */ (x);
+      if (!r.dataset.rangee && r.scrollWidth > r.clientWidth + 1) {
+        r.dataset.rangee = '1';
+        const ouvert = r.querySelector(':scope > [aria-selected="true"], :scope > .active');
+        if (ouvert) r.scrollLeft = Math.max(0, /** @type {HTMLElement} */ (ouvert).offsetLeft - (r.clientWidth - /** @type {HTMLElement} */ (ouvert).offsetWidth) / 2);
+      }
+      bords(r);
+    }
+  }
+  document.addEventListener('scroll', (e) => { const r = /** @type {HTMLElement} */ (e.target); if (r && r.matches && r.matches(RANGEES)) bords(r); }, true);
+  document.addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest(':is(button, a)') : null);
+    const r = b && /** @type {HTMLElement | null} */ (b.parentElement);
+    if (!b || !r || !r.matches(RANGEES) || r.scrollWidth <= r.clientWidth + 1) return;
+    r.scrollTo({ left: Math.max(0, b.offsetLeft - (r.clientWidth - b.offsetWidth) / 2), behavior: 'smooth' });
+  }, true);
+  window.addEventListener('resize', rangees);
   let nomsPrevus = 0;
-  function nommer() { nomsPrevus = 0; for (const t of document.querySelectorAll('table.lines-edit')) nommerLignes(/** @type {HTMLTableElement} */ (t)); nommerFiltres(); lierVoisins(); bullesDesColonnes(); }
+  function nommer() { nomsPrevus = 0; rangees(); for (const t of document.querySelectorAll('table.lines-edit')) nommerLignes(/** @type {HTMLTableElement} */ (t)); nommerFiltres(); lierVoisins(); bullesDesColonnes(); }
   function suivreLesLignes() {
     new MutationObserver(() => { if (!nomsPrevus) nomsPrevus = requestAnimationFrame(nommer); }).observe(document.body, { childList: true, subtree: true });
     TELEPHONE.addEventListener('change', bullesDesColonnes);
