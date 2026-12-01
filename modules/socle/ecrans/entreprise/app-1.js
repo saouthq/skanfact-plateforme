@@ -3339,6 +3339,12 @@
       return { cle: `todo-${x.id}-${x.label}`, ic: 'horloge', ton: 'alerte', html: h(x.label), sous: a && a.label ? a.label : 'À faire',
         faire: () => { if (a && a.run) a.run(); else navigate('#/dashboard'); } };
     });
+    // (1.390.125, COLLAB-19) Qui a rejoint l'équipe ces quatorze derniers jours (le serveur ne le dit qu'à qui la gère) :
+    // une nouvelle par personne, qui ouvre l'équipe.
+    for (const a of ((bridge.droitsDossier && bridge.droitsDossier().arrivees) || [])) {
+      l.push({ cle: `equipe-${a.nom}-${a.depuis}`, ic: 'equipe', ton: '', html: `<b>${h(a.nom || 'Quelqu\'un')}</b> a rejoint l'équipe${a.roles && a.roles.length ? ` : ${h(nomsDesRoles(a.roles))}` : ''}`,
+        sous: `Le ${C.fmtDate(String(a.depuis).slice(0, 10))} · L'équipe`, faire: () => allerParametres('equipe', 'p-equipe') });
+    }
     nouvellesGardees = { t: Date.now(), l };
     return l;
   };
@@ -4073,6 +4079,12 @@
   // (plateforme, brique 111) Ce qu'un membre de l'équipe trouve sur l'accueil à la place de la mise en place de
   // l'entreprise (le travail du propriétaire et des administrateurs) : les pages que son rôle lui ouvre, celles du
   // menu (déjà filtré par le rôle, brique 101). Le premier bouton est vert quand l'en-tête n'en a pas.
+  // Les noms des rôles, ceux de l'écran de l'équipe (plateforme/equipe.js) : « Magasinier et Paie ».
+  function nomsDesRoles(roles) {
+    const R = (window.SkanEquipe && window.SkanEquipe.ROLES) || {};
+    const n = roles.map(r => (R[r] || [r])[0]);
+    return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : (n[0] || '');
+  }
   function accueilDuRole() {
     const pages = $$('nav a[data-route]:not([hidden]):not(.a-venir)').map(a => [a.dataset.route, Array.from(a.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim()])
       .filter(([r, l]) => r && r !== 'dashboard' && l);
@@ -4083,8 +4095,10 @@
     // (1.156.0) L'accueil n'a plus « Nouvelle facture » dans son en-tête : le premier bouton est vert tant que « À faire »
     // ne porte pas le sien (un seul bouton principal).
     const vert = !chosesAFaire().length;
-    return `<section class="panel" id="accueil-role"><h2>Ton accès à ${h(company().name || 'l\'entreprise')}</h2>
-      <p class="small muted">Ton rôle t'ouvre ${pages.length > 1 ? 'ces pages' : 'cette page'}. Le propriétaire ou un administrateur met l'entreprise en place (sa fiche, ses réglages) et règle les rôles de l'équipe.</p>
+    // (1.390.125, COLLAB-19) L'accueil nomme le rôle : « Ton rôle t'ouvre ces pages » ne disait pas lequel.
+    const roles = nomsDesRoles((bridge.droitsDossier && bridge.droitsDossier().roles) || []);
+    return `<section class="panel" id="accueil-role"><h2>Bienvenue dans ${h(company().name || 'l\'entreprise')}</h2>
+      <p class="small muted">${roles ? `Tu y es <b id="accueil-role-nom">${h(roles)}</b> : ce rôle` : 'Ton rôle'} t'ouvre ${pages.length > 1 ? 'ces pages' : 'cette page'}. Le propriétaire ou un administrateur met l'entreprise en place (sa fiche, ses réglages) et règle les rôles de l'équipe.</p>
       <div class="inline mt">${pages.map(([r, l], i) => `<a class="btn${vert && i === 0 ? ' btn-primary' : ''}" href="#/${h(r)}">${h(l)}</a>`).join('')}</div></section>`;
   }
   // (plateforme) 1.75.0 — les premiers pas du métier faits, le panneau partait avec ce qu'il proposait encore (recette du

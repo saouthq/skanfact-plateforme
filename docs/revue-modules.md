@@ -9809,3 +9809,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   enregistrées », et l'écran ne dit plus qu'il attend « Enregistrer ».
 - **COLLAB-16** : dans Paramètres › Envois › Ton cabinet comptable, qui n'est pas le propriétaire lit pourquoi il ne peut
   pas inviter de comptable, au lieu de remplir l'adresse puis de lire le refus.
+
+## 1.390.125 — L'arrivée dans l'équipe (revue indépendante du 30/11, COLLAB-19)
+
+- L'accueil d'un membre invité dit « Bienvenue dans … » et nomme son rôle (« Tu y es Magasinier : ce rôle t'ouvre ces
+  pages »), avec les noms de l'écran de l'équipe.
+- Qui gère l'équipe (propriétaire, administrateur) lit dans la cloche « Yassine a rejoint l'équipe : Commercial » pendant
+  quatorze jours ; la nouvelle ouvre Paramètres › L'équipe. La lecture du dossier ne rend que le nom, les rôles et la date
+  d'arrivée, et seulement à qui gère l'équipe ; chacun reçoit ses propres rôles.

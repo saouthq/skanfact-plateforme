@@ -84,19 +84,25 @@ export function routesV10(ctx: Contexte): Route<never>[] {
         await tx.query(`insert into socle.audit (entreprise, utilisateur, cle_api, appareil, geste, lecture)
           values ($1, socle.moi(), socle.ma_cle(), $2, 'paie.dossier.voir', true)`, [ent, qui.appareil]);
       };
+      // (1.390.125, COLLAB-19) Ses rôles, pour que l'accueil les nomme ; et, pour qui gère l'équipe, qui l'a rejointe ces
+      // quatorze derniers jours : le nom et les rôles, rien d'autre — la cloche le dit au propriétaire.
+      const arrivees = !responsable ? [] : (await tx.query(`select u.nom, m.roles, m.depuis from socle.membre m join socle.utilisateur u on u.id = m.utilisateur
+         where m.entreprise = $1 and m.actif and m.utilisateur <> $2 and not ('proprietaire' = any(m.roles)) and m.depuis > now() - interval '14 days'
+         order by m.depuis desc limit 10`, [ent, qui.utilisateur])).rows.map((r) => ({ nom: String(r.nom ?? ''), roles: r.roles as string[], depuis: (r.depuis as Date).toISOString() }));
+      const plus = { paieCachee, roles: [...roles].sort(), arrivees };
       const depuis = query.depuis ?? '';
       if (/^\d{1,20}$/.test(depuis) && query.profil === profil && BigInt(depuis) <= BigInt(marque)) {
         const d = await lireDepuis(tx, ent, depuis, avenir);
         const f = filtrer(roles, d.objets);
         const objets = await avecSesTickets(tx, ent, qui.utilisateur, roles, d.objets, f.objets);
         await tracerIdentites(objets);
-        return { corps: { ...f, droits: { ...f.droits, paieCachee }, objets, retires: filtrer(roles, d.retires).objets, partiel: true, marque, profil, autrui, saisiPar } };
+        return { corps: { ...f, droits: { ...f.droits, ...plus }, objets, retires: filtrer(roles, d.retires).objets, partiel: true, marque, profil, autrui, saisiPar } };
       }
       const tous = await lireDossier(tx, ent, qui.utilisateur);
       const f = filtrer(roles, tous);
       const objets = await avecSesTickets(tx, ent, qui.utilisateur, roles, tous, f.objets);
       await tracerIdentites(objets);
-      return { corps: { ...f, droits: { ...f.droits, paieCachee }, objets, marque, profil, autrui, saisiPar } };
+      return { corps: { ...f, droits: { ...f.droits, ...plus }, objets, marque, profil, autrui, saisiPar } };
     },
   });
 

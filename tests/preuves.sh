@@ -23232,16 +23232,16 @@ prouver 'paie 10.1-4 h : une entreprise sans paie annonce « sans la paie »' se
   'const PARTIES_DE_LA_PAIE = ['"'"'employees'"'"', '"'"'payslips'"'"', '"'"'advances'"'"', '"'"'socialFilings'"'"'];' 'const PARTIES_DE_LA_PAIE = ['"'"'employees'"'"', '"'"'payslips'"'"', '"'"'advances'"'"', '"'"'socialFilings'"'"', '"'"'clients'"'"'];' \
   "$SPS2"
 prouver 'paie 10.1-4 i : la relecture par différence perd « sans la paie »' serveur/v10/routes.ts \
-  'droits: { ...f.droits, paieCachee }, objets, retires:' 'objets, retires:' \
+  'droits: { ...f.droits, ...plus }, objets, retires:' 'objets, retires:' \
   "$SPS3"
 prouver 'paie 10.1-4 j : le point de contact oublie « sans la paie »' web/public/plateforme/pont.js \
   'paieCachee = !!(d && d.paieCachee === true);' 'paieCachee = false;' \
   "$SPP1"
 prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public/plateforme/pont.js \
-  'proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire } });' 'proprietaire: proprio, caisse: tientCaisse, validerInventaire } });' \
+  'paieCachee, validerInventaire, roles: [...mesRoles] } });' 'validerInventaire, roles: [...mesRoles] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'proprietaire: proprio, caisse: tientCaisse, paieCachee, validerInventaire }),' 'proprietaire: proprio, caisse: tientCaisse, validerInventaire }),' \
+  'caisse: tientCaisse, paieCachee, validerInventaire, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -34173,6 +34173,29 @@ V10AW3=$'un rôle qui n\'est pas le propriétaire lit pourquoi il ne peut pas in
 prouver 'v10 1.390.124 e : l invitation se refuse avant la case' web/public/plateforme/pont.js \
   $'if (!m && !proprio) return poser(' $'if (false) return poser(' \
   "$V10AW3"
+# (1.390.125) COLLAB-19 : l'invité accueilli sous son rôle, et la cloche qui dit les arrivées dans l'équipe
+V10AX1=$'le propriétaire lit les arrivées récentes ; un membre lit ses rôles'
+prouver 'v10 1.390.125 a : le serveur ne rend plus les roles' serveur/v10/routes.ts \
+  $'const plus = { paieCachee, roles: [...roles].sort(), arrivees };' $'const plus = { paieCachee, roles: [], arrivees };' \
+  "$V10AX1"
+prouver 'v10 1.390.125 b : un membre lit les arrivees' serveur/v10/routes.ts \
+  $'const arrivees = !responsable ? [] :' $'const arrivees = false ? [] :' \
+  "$V10AX1"
+prouver 'v10 1.390.125 c : une vieille arrivee reste une nouvelle' serveur/v10/routes.ts \
+  $'and m.depuis > now() - interval \'14 days\'' $'and true' \
+  "$V10AX1"
+V10AX2=$'l\'accueil d\'un membre dit bienvenue et nomme son rôle'
+prouver 'v10 1.390.125 d : l accueil tait le role' modules/socle/ecrans/entreprise/app-1.js \
+  $'Tu y es <b id="accueil-role-nom">${h(roles)}</b> : ce rôle' $'Ton rôle' \
+  "$V10AX2"
+V10AX3=$'la cloche porte une nouvelle par arrivée'
+prouver 'v10 1.390.125 e : la cloche tait les arrivees' modules/socle/ecrans/entreprise/app-1.js \
+  $'a rejoint l\'équipe${a.roles' $'est arrivé${a.roles' \
+  "$V10AX3"
+V10AX4=$'le pont transmet les rôles et les arrivées'
+prouver 'v10 1.390.125 f : le pont perd les arrivees' web/public/plateforme/pont.js \
+  $'arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : [];' $'arrivees = [];' \
+  "$V10AX4"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

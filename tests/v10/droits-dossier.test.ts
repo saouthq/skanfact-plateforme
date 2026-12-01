@@ -338,3 +338,24 @@ describe('les droits geste par geste dans le dossier v10', () => {
     expect(autre.statut).toBe(403);
   });
 });
+
+// (1.390.125, COLLAB-19) La lecture rend à chacun ses rôles (l'accueil les nomme) ; à qui gère l'équipe, qui l'a rejointe
+// ces quatorze derniers jours — le nom et les rôles, rien d'autre ; à personne d'autre.
+describe('les rôles et les arrivées dans la lecture du dossier', () => {
+  it('le propriétaire lit les arrivées récentes ; un membre lit ses rôles et aucune arrivée', async () => {
+    const e = await entreprise();
+    type D = { roles: string[]; arrivees: { nom: string; roles: string[]; depuis: string }[] };
+    const dp = (await e.lire(e.proprio.jeton)).droits as unknown as D;
+    expect(dp.roles).toEqual(['proprietaire']);
+    expect(dp.arrivees.map((a) => a.roles[0]).sort()).toEqual(['commercial', 'comptabilite_interne', 'lecture', 'paie']);
+    expect(Object.keys(dp.arrivees[0]).sort()).toEqual(['depuis', 'nom', 'roles']);
+    expect(dp.arrivees.every((a) => /^\d{4}-\d{2}-\d{2}T/.test(a.depuis) && a.nom.length > 0)).toBe(true);
+    const dc = (await e.lire(e.membres.commercial.jeton)).droits as unknown as D;
+    expect(dc.roles).toEqual(['commercial']);
+    expect(dc.arrivees).toEqual([]);
+    // Au-delà de quatorze jours, ce n'est plus une nouvelle.
+    await admin.query(`update socle.membre set depuis = now() - interval '20 days' where entreprise = $1 and roles = array['lecture']`, [e.ent]);
+    const dp2 = (await e.lire(e.proprio.jeton)).droits as unknown as D;
+    expect(dp2.arrivees.map((a) => a.roles[0]).sort()).toEqual(['commercial', 'comptabilite_interne', 'paie']);
+  });
+});
