@@ -10866,7 +10866,10 @@
               une cellule tronquée, « repris de 2025 » tombait derrière les points de suspension, et la
               découverte éclairait un « … » en disant « ce bien vient de l'exercice précédent ». */''}
         <td class="tronq" title="${esc(r.libelle)}">${marquesDuNom(esc(r.libelle), [
-    r.reporteDe && !r.couverte ? `<span class="badge" data-repris="${esc(r.reporteDe)}" title="Repris de l'exercice ${esc(r.reporteDe)} avec son plan d'amortissement">repris de ${esc(r.reporteDe)}</span>` : '',
+    /* (1.390.206, issue 10, CABPAIE-34) « repris de 2025 » sur une surjeteuse de 2019 d'un dossier dont le premier livre
+       s'ouvre au 01/04/2026 : aucun livre 2025 ne l'a portée. Le pont marque « reporté » tout bien mis en service avant
+       l'exercice ; la pastille dit ce qui est vrai dans les deux cas — il vient d'avant cet exercice. */
+    r.reporteDe && !r.couverte ? `<span class="badge" data-repris="${esc(r.reporteDe)}" title="Mis en service avant l'exercice ${esc(s.annee)} (le ${esc(fmtJour(r.date))}) : il arrive avec son plan d'amortissement, sa valeur par les à-nouveaux">d'avant ${esc(s.annee)}</span>` : '',
     r.cession ? `<span class="badge b-part">${esc(r.cession.motif === 'rebut' ? 'rebut' : 'cédé')}</span>` : '',
     r.couverte ? `<span class="badge" data-couverte title="Ce bien est entré dans les livres le ${esc(fmtJour(r.couverte))} : son entrée porte déjà l'amortissement de ${esc(s.annee)}. Rien à écrire ici.">dans son entrée</span>` : '',
     r.ecrite ? '<span class="badge b-paid">écrite</span>' : ''])}</td>

@@ -34918,6 +34918,11 @@ prouver "v10 1.390.205 : les cases des rôles restent à 14 px" web/public/plate
   ".eqp-case input { flex: none; margin-top: 1px; width: 18px; height: 18px; }" ".eqp-case input { flex: none; margin-top: 3px; }" \
   "$V10DW1"
 
+V10DX1=$'se dit « d\'avant » l\'exercice regardé, jamais « repris » d\'un livre qui n\'existe peut-être pas'
+prouver "v10 1.390.206 : « repris de 2025 » sans livre 2025" modules/socle/ecrans/cabinet/app-1.js \
+  ">d'avant \${esc(s.annee)}</span>\` : ''," ">repris de \${esc(r.reporteDe)}</span>\` : ''," \
+  "$V10DX1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -10666,3 +10666,12 @@ de signature n'est installée sur cet ordinateur — elle ne montre rien à qui 
 existe), DIR-8 (l'exemple s'appelle « Entreprise d'essai de … » pendant que la vraie entreprise est « en essai » : le nom
 naît dans la base, à la création du compte) et ENTACHATS-24 (rien ne dit qu'une fenêtre longue défile ; une ombre de
 défilement changerait toutes les fenêtres). Test : `tests/v10/roles-cases-1390-205.test.ts`, preuve V10DW1.
+
+## 1.390.206 — un bien d'avant l'exercice se dit « d'avant »
+
+Issue 10, CABPAIE-34 : une surjeteuse de 2019, ajoutée à un dossier dont le premier livre s'ouvre au 01/04/2026, portait
+« repris de 2025 », alors qu'aucun livre 2025 ne l'a portée : le pont marque « reporté » tout bien mis en service avant
+l'exercice. La pastille dit ce qui est vrai dans les deux cas, « d'avant 2026 », et sa bulle donne la date de mise en
+service et le chemin de sa valeur (les à-nouveaux). Vérifiés au passage, et déjà réglés en 1.390.112 : CABPAIE-14 (l'entrée
+d'un bien acheté dans l'exercice demande qui l'a payé) et CABPAIE-16 (un bien sorti lit sa VNC du jour de la sortie, la
+colonne s'additionne). Test : `tests/v10/davant-1390-206.test.ts`, preuve V10DX1.
