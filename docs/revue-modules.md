@@ -10312,3 +10312,12 @@ lignes que si la base remisable était POSITIVE (`> 0` à l'écran, `> 0n` au se
 n'est pas nulle — négative comprise, dans les deux règles de calcul (v10 et règle 2) ; une base positive, c'est-à-dire
 toute facture émise, ne change pas d'un millime. Tests : `tests/v10/remise-base-negative-1390-176.test.ts` (l'écran et le
 serveur, montants refaits à la main) et la preuve V10CT1 ; les suites du moteur sont relancées.
+
+## 1.390.177 — DIR-15, DIR-20 : au téléphone, les étiquettes des cases ne crient plus
+
+Les cartes compactes des factures (DIR-15) et la rangée du mois sans étiquettes (1.390.59) tiennent. Restaient les
+étiquettes elles-mêmes : chaque case d'une carte s'écrivait en capitales espacées de 10,5 px — « NET À PAYER » coupé en
+« NET Á » dans une demi-carte, « RESTE », « ACTIONS » —, et les lignes d'un achat, d'une commande fournisseur et d'une
+facture au téléphone aussi (« DÉSIGNATION / QTÉ », DIR-20). Elles s'écrivent comme les en-têtes de tableau de la charte :
+12 px, sans capitales ni espacement, et passent à la ligne plutôt que de se couper. Il n'y a plus aucune capitale forcée
+dans la feuille du téléphone. Tests : `tests/v10/etiquettes-cartes-1390-177.test.ts` et la preuve V10CU1.

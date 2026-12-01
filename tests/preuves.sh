@@ -34575,6 +34575,13 @@ V10CT1=$'au serveur, la même base et la même TVA, dans les deux règles de cal
 prouver 'v10 1.390.176 : remise sur base negative' moteur/piece.ts \
   'const remisee = l.sansRemise || remisable === 0n ? l.ht' 'const remisee = l.sansRemise || remisable <= 0n ? l.ht' \
   "$V10CT1"
+# (1.390.177) DIR-15, DIR-20 : au téléphone, les étiquettes des cases ne crient plus
+V10CU1=$'l\'étiquette d\'une case de carte : 12 px, sans capitales, et elle passe à la ligne au besoin'
+prouver 'v10 1.390.177 : etiquettes des cartes' web/public/plateforme/telephone.css \
+  'font-size: 12px; font-weight: 600; letter-spacing: 0;
+    text-transform: none; color: var(--muted); overflow-wrap: anywhere; }' 'font-size: 10.5px; font-weight: 700; letter-spacing: .6px;
+    text-transform: uppercase; color: var(--muted); }' \
+  "$V10CU1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

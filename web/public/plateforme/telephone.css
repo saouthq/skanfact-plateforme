@@ -163,8 +163,10 @@
   /* (1.140.0) Une seule ligne : la carte des totaux répétait ses chiffres (« 1 client », 2 documents, 444,000 DT). */
   table.list[data-cartes]:has(> tbody > tr:only-child) > tfoot { display: none; }
   table.list[data-cartes] > * > tr > td, table.list[data-cartes] > tbody > tr > th { display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: start; font-size: 14px; }
-  table.list[data-cartes] > * > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .6px;
-    text-transform: uppercase; color: var(--muted); }
+  /* (1.390.177, DIR-15) L'étiquette d'une case s'écrit comme les en-têtes de la charte (12 px, sans capitales) : en
+     capitales espacées, « NET À PAYER » se coupait dans une demi-carte (« NET Á »), et « RESTE », « ACTIONS » criaient. */
+  table.list[data-cartes] > * > tr > td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0;
+    text-transform: none; color: var(--muted); overflow-wrap: anywhere; }
   table.list[data-cartes] > * > tr > [data-tel="titre"], table.list[data-cartes] > * > tr > td[colspan] { grid-column: 1 / -1; font-size: 15px; }
   table.list[data-cartes] > * > tr > [data-tel="vide"] { display: none; }
   /* (1.390.59) Le titre d'un mois (« Novembre 2026 ») est un intertitre, pas une carte : il s'affichait dans un cadre,
@@ -296,7 +298,7 @@
     table.buy-lines:has(> #b-lines) > thead, table.buy-lines:has(> #orf-lines) > thead { display: none; }
     :is(#b-lines, #orf-lines) > tr > td:nth-child(-n + 4)::before, #b-lines > tr > td:nth-child(5)::before, #b-lines > tr > td:nth-child(6)::before,
     #b-lines > tr > td:nth-child(7)::before, #orf-lines > tr > td:nth-child(5)::before {
-      display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+      display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
     :is(#b-lines, #orf-lines) > tr > td:nth-child(1)::before { content: 'Désignation'; }
     :is(#b-lines, #orf-lines) > tr > td:nth-child(2)::before { content: 'Qté'; }
     :is(#b-lines, #orf-lines) > tr > td:nth-child(3)::before { content: 'P.U. HT'; }
@@ -317,7 +319,7 @@
     #cf-lines > tr > td:nth-child(3) { grid-area: unite; } #cf-lines > tr > td:nth-child(4) { grid-area: pu; }
     #cf-lines > tr > td:nth-child(5) { grid-area: tva; } #cf-lines > tr > td:nth-child(6) { grid-area: total; }
     #cf-lines > tr > td:nth-child(7) { grid-area: outils; text-align: end; align-self: end; }
-    #cf-lines > tr > td:nth-child(-n + 6)::before { display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    #cf-lines > tr > td:nth-child(-n + 6)::before { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
     #cf-lines > tr > td:nth-child(1)::before { content: 'Désignation'; } #cf-lines > tr > td:nth-child(2)::before { content: 'Qté'; }
     #cf-lines > tr > td:nth-child(3)::before { content: 'Unité'; } #cf-lines > tr > td:nth-child(4)::before { content: 'P.U. HT'; }
     #cf-lines > tr > td:nth-child(5)::before { content: 'TVA'; } #cf-lines > tr > td:nth-child(6)::before { content: 'Total HT'; }
