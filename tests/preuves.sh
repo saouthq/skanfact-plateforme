@@ -33993,7 +33993,7 @@ prouver 'v10 1.390.112 b : la ligne du bien sorti relit une VNC à zéro' module
   $'${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}' $'${esc(money(r.vnc))}' \
   "$V10AK2"
 prouver 'v10 1.390.112 c : le mois validé ancien ne compte pas en retard' modules/socle/ecrans/cabinet/app-1.js \
-  $'.filter(m => m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois))' \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' \
   "$V10AK3"
 prouver 'v10 1.390.112 d : la réponse corrigée ne le dit pas' serveur/compta/questions.ts \
   $'      const liaison = q.reponse_message && q.reponse\n' $'      const liaison = false && q.reponse_message && q.reponse\n' \

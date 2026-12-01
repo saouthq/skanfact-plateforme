@@ -10083,3 +10083,14 @@ prochaine. « Aujourd'hui, la date limite de N dossiers » ne compte plus que ce
 `tests/web/tableau-de-bord-1338.test.ts` : l'horloge du navigateur posée au 29, un atelier trimestriel parmi trois
 mensuels (prouvé contre l'ancien code : « 4 dossiers en retard »). Aussi `tests/v10/campagne-retard-1390-154.test.ts` et la
 preuve V10CA1.
+
+## 1.390.155 — CP-5 : un mois a un état, le même partout
+
+Prenons un dossier tenu au cabinet depuis janvier, sans rien de saisi. Sa fiche disait janvier à juin « à saisir » en
+orange, et juillet à octobre « en retard » en rouge. Au même moment, le tableau de bord disait de mai « à saisir, en retard
+depuis le 28/06 ». La fiche et « Tous les dossiers » ne comptaient un mois plus ancien que les quatre des échéances qu'à
+une condition : qu'il porte des écritures validées. Or la déclaration de ce mois est due, néant ou pas. Désormais, tout
+mois de la mission dont la date est passée et qui n'est pas déclaré est « en retard », sur la fiche comme au tableau de
+bord. Les Échéances, elles, ne listent toujours que les quatre derniers mois. Test web dans
+`tests/web/cab2-fiche-1388.test.ts` : la kiné, mensuelle depuis janvier, a février en retard (prouvé contre l'ancien code :
+« à saisir »). L'assertion de la 1.390.112 est retournée vers cette règle, ainsi que sa preuve.

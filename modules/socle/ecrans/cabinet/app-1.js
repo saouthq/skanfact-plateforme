@@ -4410,12 +4410,14 @@
     // (1.390.112, revue du 30/11, N2) Les échéances ne regardent que les quatre derniers mois terminés : un dossier TENU dont
     // un mois plus ancien porte des écritures VALIDÉES sans déclaration déposée (une vente de février, huit mois plus tard)
     // disparaissait de « en retard », pendant que sa Déclaration disait « date limite dépassée ». Ce mois-là s'y ajoute,
-    // en tête : c'est le seul qui a vraiment quelque chose à déclarer. Les mois vides restent ceux des échéances.
+    // en tête : c'est le seul qui a vraiment quelque chose à déclarer. (1.390.155, CP-5) Un mois VIDE de la mission aussi : sa
+    // déclaration est due, néant ou pas, et le tableau de bord le disait « en retard » pendant que la fiche le disait « à
+    // saisir ». Un mois a un état, le même partout.
     const fenetre = K.addMonth(K.addMonth(K.today().slice(0, 7), -1), -3);
     for (const d of (S.dossiers || []).filter(x => x.manual && !x.archived && !x.demo && K.periodeTva(S, x) === 'mensuelle')) {
       const deja = new Set(retard.get(d.name) || []), faits = new Set(declares[d.id] || []);
       const anciens = K.productionDuDossier(d, tenus[d.id] || null, K.today(), Number((S.settings || {}).relanceDay) || 0)
-        .filter(m => m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
+        .filter(m => m.mois < fenetre && m.etape !== 'fini' && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
       if (anciens.length) retard.set(d.name, [...anciens, ...deja].sort());
     }
     return retard;

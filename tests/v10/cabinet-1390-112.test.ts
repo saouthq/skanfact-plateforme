@@ -34,7 +34,9 @@ describe('1.390.112 — le Cabinet, quatre constats', () => {
   it('un mois validé et pas déclaré, plus ancien que les échéances, compte en retard ; une seule lecture des retards (N2)', () => {
     const cab = lireEcran('v10/cabinet/app.js');
     expect(cab).toContain('function retardsTva() { return retardsConnus(); }');
-    expect(cab).toContain('.filter(m => m.mois < fenetre && Number(m.validees) > 0 && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);');
+    // (1.390.155, CP-5) Retournée vers la règle : un mois de la mission pas déclaré et plus ancien que les échéances compte
+    // en retard, qu'il porte des écritures ou non (le tableau de bord le disait déjà).
+    expect(cab).toContain(".filter(m => m.mois < fenetre && m.etape !== 'fini' && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);");
     expect(cab).not.toMatch(/function retardsTva\(\) \{\s*const retard = new Map\(\);/);
   });
 

@@ -80,6 +80,11 @@ describe('1.388.47 (CAB2-1, CAB2-2) : la fiche d\'un dossier tenu dit les dates 
     expect(kine).not.toMatch(/depuis le 28\//);
     expect(kine).not.toContain('Rien n\'attend');
     expect(kine).toContain('à saisir, en retard');
+    // (1.390.155, CP-5) Février, vide et plus ancien que les quatre mois des échéances : en retard sur la fiche comme au
+    // tableau de bord (il était « à saisir », sans retard).
+    if (Number(new Date().toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }).slice(5, 7)) >= 7) {
+      expect(await p.locator(`[data-fd-mois="${annee}-02"]`).getAttribute('class')).toMatch(/\btard\b/);
+    }
     await p.screenshot({ path: path.join(PHOTOS, 'cab2-fiche-kine.png'), fullPage: true });
 
     // 2. L'épicier non assujetti : aucune TVA réclamée, ni à la fiche, ni au tableau de bord.
