@@ -5748,7 +5748,12 @@
     const wordsIntro = isInvoice ? (estLiberal(company) ? L.wordsFees : L.wordsInvoice) : isCredit ? L.wordsCredit : isQuote ? L.wordsQuote : L.wordsDoc;
     // Un contrat porte un échéancier de prix, pas un montant à régler : la somme en toutes lettres n'y a pas sa place.
     const showWords = !isContract;
-    const paymentTerms = lang === 'en' ? company.paymentTermsEn : company.paymentTerms;
+    // (1.390.171, V-9) La phrase PROPOSÉE par défaut (« Paiement par virement bancaire. ») ne s'imprime pas sans RIB : la
+    // facture disait au client de virer sans dire où. Une phrase que l'entreprise a écrite elle-même s'imprime telle quelle
+    // (une phrase de l'utilisateur se montre, elle ne se réécrit jamais) ; « Avant d'émettre » réclame le RIB.
+    const termesBruts = lang === 'en' ? company.paymentTermsEn : company.paymentTerms;
+    const termesParDefaut = String(termesBruts || '').trim() === (lang === 'en' ? DEFAULT_COMPANY.paymentTermsEn : DEFAULT_COMPANY.paymentTerms);
+    const paymentTerms = termesParDefaut && !String(company.rib || '').trim() ? '' : termesBruts;
     const quoteTerms = lang === 'en' ? company.quoteTermsEn : company.quoteTerms;
 
     return `<!DOCTYPE html>

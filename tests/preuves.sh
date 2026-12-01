@@ -34545,6 +34545,11 @@ V10CN1=$'une page déjà « Au quotidien » garde sa phrase, et porte une pastil
 prouver 'v10 1.390.170 : phrase du volet' modules/socle/ecrans/entreprise/app-1.js \
   '<span class="d" title="${h(phrase(p))}">${h(phrase(p))}</span>' '<span class="d">${h(dedans ? "Dans « Au quotidien »" : phrase(p))}</span>' \
   "$V10CN1"
+# (1.390.171) V-9 : la phrase proposée « Paiement par virement » ne s'imprime pas sans RIB
+V10CO1=$'sans RIB, la phrase proposée par défaut ne s\'imprime pas'
+prouver 'v10 1.390.171 : virement sans RIB' modules/socle/moteur/core-2.js \
+  "const paymentTerms = termesParDefaut && !String(company.rib || '').trim() ? '' : termesBruts;" 'const paymentTerms = termesBruts;' \
+  "$V10CO1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

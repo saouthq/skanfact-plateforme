@@ -10245,3 +10245,12 @@ prix : po… », « Ce qui dort sur l'étagère, et le … ») : elle passe sur 
 page déjà épinglée « Au quotidien » ne disait plus que « Dans « Au quotidien » » à la place de sa phrase : le volet
 « Personnel » ne nommait que « Paie » sans dire ce qu'elle fait. Elle garde sa phrase, et une pastille « Au quotidien »
 à côté de son nom. Tests : `tests/v10/volet-phrases-1390-170.test.ts` et la preuve V10CN1.
+
+## 1.390.171 — V-9 : « Paiement par virement bancaire » ne s'imprime plus sans RIB
+
+La fenêtre d'émission et « Avant d'émettre » réclamaient déjà le RIB, mais une facture émise quand même imprimait la
+phrase proposée par défaut, « Paiement par virement bancaire. » : le client lisait qu'il devait virer sans savoir où.
+Tant que le RIB manque, la phrase PROPOSÉE (en français comme en anglais) ne s'imprime pas ; une phrase que
+l'entreprise a écrite elle-même (« Paiement en espèces au comptoir. ») s'imprime toujours telle quelle — une phrase de
+l'utilisateur se montre, elle ne se réécrit jamais. Tests : `tests/v10/virement-sans-rib-1390-171.test.ts` et la preuve
+V10CO1.
