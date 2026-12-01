@@ -10389,3 +10389,12 @@ ensemble ; une entrée ou une correction (un « Ajustement », dans un sens ou d
 par qui en a le droit. La fenêtre « + Mouvement » ne lui propose plus que ses deux natures et dit pourquoi ; le dossier
 refuse le reste avec la même phrase. Tests : `tests/v10/stock-sans-piece-1390-184.test.ts`,
 `tests/web/inventaire-valider-1388-95.test.ts` (la fenêtre du magasinier) et la preuve V10DB1.
+
+## 1.390.185 — un compteur de numéros ne bouge que par qui écrit ses pièces
+
+Depuis la 1.329.0, la suite des factures et des avoirs (« Je facturais déjà ») ne s'écrit que par le propriétaire ou un
+administrateur. Les autres suites du dossier — devis, proformas, bons de commande et de livraison, contrats, tickets,
+écritures d'OD, commandes et réceptions fournisseur — suivent maintenant la même idée : chacune ne bouge que par un rôle
+qui écrit ses pièces (les ventes pour les devis et les bons, la caisse pour les tickets, la comptabilité pour les OD, les
+achats pour les commandes fournisseur). Une suite qu'on ne connaît pas demande de voir toute l'entreprise. Un compteur
+inchangé ne gêne personne. Tests : `tests/v10/compteurs-role-1390-185.test.ts` et la preuve V10DC1.

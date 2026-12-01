@@ -34623,6 +34623,11 @@ prouver 'v10 1.390.184 : un mouvement sans pièce libre pour tous' serveur/v10/d
 prouver 'v10 1.390.184 : une moitié de transfert seule' serveur/v10/dossier.ts \
   "    if ([...transferes.values()].some((q) => Math.abs(q) > 0.0005)) throw new Refus('v10.stock_sans_piece');" '' \
   "$V10DB1"
+# (1.390.185) Un compteur de numéros ne bouge que par qui écrit ses pièces
+V10DC1=$'le magasinier ne déplace ni les devis, ni les OD, ni les commandes fournisseur ; le commercial, ses devis seulement'
+prouver 'v10 1.390.185 : les autres compteurs ouverts à tous' serveur/v10/numerotation.ts \
+  "        if (roles && JSON.stringify(avant[k]) !== JSON.stringify(apres[k])) garderUneSuite(roles, k);" '' \
+  "$V10DC1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

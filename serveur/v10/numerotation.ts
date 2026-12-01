@@ -35,6 +35,22 @@ async function compteur(tx: Transaction, entreprise: string, type: 'facture' | '
     { dernier: string | number; repris: string | number | null } | undefined;
 }
 
+// (1.390.185) Les autres suites du dossier (devis, bons, contrats, tickets, OD, commandes et réceptions fournisseur)
+// suivent le geste qui écrit leurs pièces : un rôle qui n'en crée aucune ne déplace pas leur numéro. Une suite qu'on ne
+// connaît pas demande qu'on voie toute l'entreprise.
+const SUITES: [RegExp, string, string][] = [
+  [/^devis-(\d{4})$/, 'ventes.brouillon.modifier', 'DEV'], [/^proforma-(\d{4})$/, 'ventes.brouillon.modifier', 'PRO'],
+  [/^commande-(\d{4})$/, 'ventes.brouillon.modifier', 'BC'], [/^livraison-(\d{4})$/, 'ventes.brouillon.modifier', 'BL'],
+  [/^contrat-(\d{4})$/, 'ventes.brouillon.modifier', 'CTR'], [/^ticket-(\d{4})$/, 'caisse.ticket.encaisser', 'TIC'],
+  [/^od-(\d{4})$/, 'compta.ecritures.saisir', 'OD'], [/^BCF-(\d{4})$/, 'achats.pieces.modifier', 'BCF'],
+  [/^BR-(\d{4})$/, 'achats.pieces.modifier', 'BR'],
+];
+function garderUneSuite(roles: string[], cle: string) {
+  const suite = SUITES.map(([re, geste, prefixe]) => ({ m: re.exec(cle), geste, prefixe })).find((x) => x.m);
+  if (permet(roles, suite ? suite.geste : 'socle.dossier.tout', true)) return;
+  throw new Refus('v10.numerotation_suite', { valeurs: { serie: suite?.m ? `${suite.prefixe}-${suite.m[1]}` : cle } });
+}
+
 // Écrire la suite annoncée (appelé par `appliquer`, avant d'écrire quoi que ce soit). `roles` : null pour le serveur lui-même.
 export async function garderLaNumerotation(tx: Transaction, entreprise: string, roles: string[] | null,
   lus: { collection: string; cle: string; avant: unknown; apres: unknown }[]) {
@@ -43,7 +59,11 @@ export async function garderLaNumerotation(tx: Transaction, entreprise: string, 
     const avant: Record<string, unknown> = estObjet(l.avant) ? l.avant : {}, apres: Record<string, unknown> = estObjet(l.apres) ? l.apres : {};
     for (const k of new Set([...Object.keys(avant), ...Object.keys(apres)])) {
       const m = CLE.exec(k);
-      if (!m || entier(avant[k]) === entier(apres[k])) continue;
+      if (!m) {
+        if (roles && JSON.stringify(avant[k]) !== JSON.stringify(apres[k])) garderUneSuite(roles, k);
+        continue;
+      }
+      if (entier(avant[k]) === entier(apres[k])) continue;
       const type = m[1] as 'facture' | 'avoir', annee = Number(m[2]);
       if (roles && !permet(roles, 'socle.reglages_fiscaux.modifier', true)) {
         throw new Refus('v10.numerotation_role', { valeurs: { serie: `${SERIE_V10[type]}-${annee}` } });
