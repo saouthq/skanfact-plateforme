@@ -10265,3 +10265,20 @@ fiche client ne le reproche plus (« Client à l'étranger : son numéro fiscal 
 plus, l'import ne prévient plus, et l'éditeur, la fiche et la facture écrivent « N° fiscal ». La case « à l'étranger »
 et le pays restent à décider (un champ de plus sur la fiche). Tests : `tests/v10/numero-etranger-1390-172.test.ts` et la
 preuve V10CP1.
+
+## 1.390.173 — ENT2-3 : une invitation ouverte par quelqu'un déjà connecté ne se perd plus
+
+Rejoué par la revue : Hatem, connecté dans son cabinet, ouvre un lien d'invitation destiné à Sami ; il retombe aussitôt
+sur son cabinet, sans un mot (le refus du serveur ne se lisait que dans le journal du navigateur). Même chose dans le bon
+cas : Ahmed rejoignait bien le cabinet qui l'invitait, mais l'écran le laissait sur sa droguerie. La cause est un ordre
+d'effets : l'effet qui accepte l'invitation (comme ceux du lien du comptable et du dossier tenu) efface le lien ; l'effet
+qui ouvre la dernière entreprise passe JUSTE APRÈS, dans le même rendu, ne voit plus le lien, et emmène la personne chez
+elle avant la réponse. Un drapeau (`lienEnCours`) tient cette ouverture le temps d'un rendu ; ensuite la réponse décide —
+le refus avec son « Entrer avec … », ou l'arrivée là où l'invitation mène. Tests : `tests/web/equipe-entreprise.test.ts`
+(la propriétaire, connectée chez elle, ouvre l'invitation d'une autre adresse : le refus se lit, et elle reste sur la
+page ; prouvé contre l'ancien code, qui l'emmenait sur son entreprise), `tests/v10/invitation-connecte-1390-173.test.ts`
+et la preuve V10CQ1.
+
+ENT2-4 (quitter soi-même une entreprise, sans passer par le propriétaire) reste à décider : c'est une route nouvelle qui
+touche aux droits (un membre qui se retire, jamais le dernier propriétaire), avec sa règle en base ; elle ne se fait pas
+sans l'accord de Skander.

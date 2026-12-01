@@ -209,6 +209,16 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     await y.getByRole('heading', { name: titre('ecran.invitation.titre') }).waitFor({ timeout: 20_000 });
     await expect.poll(async () => aplatir(await y.locator('[role="alert"]').first().innerText()))
       .toBe(aplatir(phrase('ecran.invitation.autre_adresse', { email: adresseDora, ou: 'Boulangerie de l\'essai' })));
+    // (1.390.173, ENT2-3) Le même lien ouvert par quelqu'un qui a SON entreprise (Nadia, la propriétaire) : l'effet qui ouvre
+    // la dernière entreprise l'emmenait chez elle avant la réponse, et le refus ne se voyait jamais.
+    const n = await page(nadia.jeton);
+    await n.goto(lienDora);
+    await n.getByRole('heading', { name: titre('ecran.invitation.titre') }).waitFor({ timeout: 20_000 });
+    await expect.poll(async () => aplatir(await n.locator('[role="alert"]').first().innerText()))
+      .toBe(aplatir(phrase('ecran.invitation.autre_adresse', { email: adresseDora, ou: 'Boulangerie de l\'essai' })));
+    await n.waitForTimeout(1500);
+    expect(new URL(n.url()).pathname).not.toMatch(/^\/v10\//);
+    await n.close();
     await y.getByRole('button', { name: titre('ecran.invitation.changer_compte', { email: adresseDora }), exact: true }).click();
     await y.getByRole('heading', { level: 1, name: titre('ecran.connexion.titre') }).waitFor({ timeout: 15_000 });
     await expect.poll(() => y.locator('label.field').filter({ hasText: titre('ecran.connexion.email') }).locator('input').inputValue()).toBe(adresseDora);

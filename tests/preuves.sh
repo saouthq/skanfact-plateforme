@@ -34555,6 +34555,11 @@ V10CP1=$'la facture imprime « N° fiscal », même quand la fiche est en dinars
 prouver 'v10 1.390.172 : numero fiscal etranger' modules/socle/moteur/core-2.js \
   "&& !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId" '&& !matriculeBienForme(cl.matricule)) ? L.taxId' \
   "$V10CP1"
+# (1.390.173) ENT2-3 : un lien ouvert par quelqu'un déjà connecté ne se perd plus
+V10CQ1=$'l\'ouverture de la dernière entreprise attend un rendu quand un lien vient d\'être lu'
+prouver 'v10 1.390.173 : lien ouvert deja connecte' web/src/App.tsx \
+  '    if (lienEnCours.current) { lienEnCours.current = false; return; }' '' \
+  "$V10CQ1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -325,10 +325,15 @@ export function App() {
   // raison se lit, et « Continuer » reprend le chemin habituel.
   const [refusInvitation, setRefusInvitation] = useState<string | null>(null);
   const [autreAdresse, setAutreAdresse] = useState<{ jeton: string; apercu: Extract<Apercu, { valable: true }> } | null>(null);
+  // (1.390.173, ENT2-3) Un lien (invitation, comptable, dossier tenu) se lit puis s'efface dans son effet ; l'effet qui ouvre
+  // la dernière entreprise passe JUSTE APRÈS, dans le même rendu, et ne le voyait plus : la personne déjà connectée partait
+  // chez elle avant la réponse, et le refus (ou l'arrivée dans le cabinet qui l'invitait) ne se voyait jamais.
+  const lienEnCours = useRef(false);
   useEffect(() => {
     if (!moi || moi.codeAConfigurer) return;
     const jeton = invitation.lire();
     if (!jeton) return;
+    lienEnCours.current = true;
     invitation.oublier();
     setRefusInvitation('');
     void (async () => {
@@ -354,6 +359,7 @@ export function App() {
     const jeton = comptable.lire();
     const cabinet = moi.cabinets[0];
     if (!jeton || !cabinet) return;
+    lienEnCours.current = true;
     comptable.oublier();
     setRefusInvitation('');
     void (async () => {
@@ -373,6 +379,7 @@ export function App() {
     if (!moi || moi.codeAConfigurer || invitation.lire()) return;
     const jeton = dossierTenu.lire();
     if (!jeton) return;
+    lienEnCours.current = true;
     dossierTenu.oublier();
     setRefusInvitation('');
     void (async () => {
@@ -390,6 +397,7 @@ export function App() {
   const miennes = moi ? moi.entreprises.filter((x) => !x.parCabinet) : [];
   useEffect(() => {
     if (!moi || moi.codeAConfigurer || refusInvitation !== null || invitation.lire() || comptable.lire() || dossierTenu.lire() || demandeConnexion || demande) return;
+    if (lienEnCours.current) { lienEnCours.current = false; return; }
     let retenue: string | null = null;
     try { retenue = localStorage.getItem(RETENUE); } catch { /* pas de mémoire : la première */ }
     const siennes = moi.entreprises.filter((x) => !x.parCabinet);
