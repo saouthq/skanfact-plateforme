@@ -34450,6 +34450,11 @@ V10BY1=$'la table des panneaux range'
 prouver 'v10 1.390.152 : les objectifs parmi les documents' modules/socle/ecrans/entreprise/app-1.js \
   $"'p-objectifs': { onglet: 'societe'," $"'p-objectifs': { onglet: 'documents'," \
   "$V10BY1"
+# (1.390.153) ENTSOCLE-21 : l'exemple prêt s'ouvre aussi sans la visite
+V10BZ1=$'le second bouton n\'existe que quand une visite était prévue'
+prouver 'v10 1.390.153 : une seule porte sur l exemple pret' web/src/ecrans/ExemplePrepare.tsx \
+  $'        {pret && etat.essai && avecVisite ? (' $'        {false ? (' \
+  "$V10BZ1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

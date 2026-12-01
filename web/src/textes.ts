@@ -367,6 +367,7 @@ declarerTextes({
   'ecran.exemple.attente': 'compte une minute : laisse cette page ouverte, elle continue toute seule',
   'ecran.exemple.commencer': 'commencer la visite',
   'ecran.exemple.ouvrir': 'ouvrir l\'exemple',
+  'ecran.exemple.sans_visite': 'explorer seul, sans la visite',
   'ecran.exemple.pied_creer': 'ta vraie entreprise, tu la crées quand tu veux : « Créer ma vraie entreprise », en haut de chaque page de l\'exemple',
   'ecran.exemple.pied_quitter': 'ta vraie entreprise reste à part : « Quitter l\'exemple », en haut de chaque page de l\'exemple, y ramène',
   'ecran.exemple.coupe': 'la connexion au serveur a coupé avant la fin : réessaie, ce qui est déjà fait est gardé',

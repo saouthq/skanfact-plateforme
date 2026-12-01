@@ -100,6 +100,12 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
     expect(sous).not.toMatch(/ [:?!;]/);
     expect(await p.locator('body').innerText()).not.toMatch(/upstream/i);
     expect(versements).toBe(2);
+    // (1.390.153, ENTSOCLE-21) Une seconde porte, discrète : regarder l'exemple seul, sans la visite.
+    const seul = prepare.getByRole('button', { name: 'Explorer seul, sans la visite', exact: true });
+    expect(await seul.isVisible()).toBe(true);
+    const [bc, bs] = [await commencer.boundingBox(), await seul.boundingBox()];
+    expect(bs && bc && bs.y > bc.y + bc.height).toBe(true);
+    await p.screenshot({ path: path.join(PHOTOS, 'exemple-0-pret.png') });
     await commencer.click();
     await p.waitForURL(/\/v10\/\?e=[0-9a-f-]{36}/, { timeout: 20_000 });
     const essai = new URL(p.url()).searchParams.get('e') ?? '';

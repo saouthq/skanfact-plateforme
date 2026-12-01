@@ -129,6 +129,11 @@ export function ExemplePrepare({ visite, ouvrir, deconnecte }: { visite: string;
             {titre(avecVisite ? 'ecran.exemple.commencer' : 'ecran.exemple.ouvrir')}<Dessin id="fleche" />
           </button>
         ) : null}
+        {/* (1.390.153, ENTSOCLE-21) Une seule porte de sortie : qui veut d'abord regarder seul ne l'avait pas. La visite
+            reste à un clic, depuis « Guide-moi », dans chaque page de l'exemple. */}
+        {pret && etat.essai && avecVisite ? (
+          <Bouton discret onClick={() => { if (parti.current || !etat.essai) return; parti.current = true; ouvrir(etat.essai, 'exemple'); }}>{titre('ecran.exemple.sans_visite')}</Bouton>
+        ) : null}
         <p className="ent-exemple-pied">{phrase(etat.vraie ? 'ecran.exemple.pied_quitter' : 'ecran.exemple.pied_creer')}</p>
       </div>
     </div>

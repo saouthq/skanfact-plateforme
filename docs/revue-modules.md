@@ -10063,3 +10063,12 @@ maintenant dans « Mon entreprise », après les coordonnées bancaires. La tabl
 recherche des Paramètres comme la palette y mènent. Test web dans `tests/web/parcours.test.ts` : les deux cases sont dans
 l'onglet « Mon entreprise » (prouvé contre l'ancien code). Aussi `tests/v10/objectifs-onglet-1390-152.test.ts` et la preuve
 V10BY1.
+
+## 1.390.153 — ENTSOCLE-21 : l'exemple prêt s'ouvre aussi sans la visite
+
+Quand l'exemple est versé, l'écran « L'exemple est prêt » n'avait qu'un bouton : « Commencer la visite ». Qui voulait
+d'abord regarder seul n'avait pas de chemin, sauf la visite. Un second bouton, discret, sous le premier : « Explorer seul,
+sans la visite ». Il ouvre la même entreprise d'essai, sans lancer la visite ; « Guide-moi », en haut de chaque page de
+l'exemple, la reprend quand on veut. Quand on a demandé l'exemple seul, l'écran garde son seul bouton, « Ouvrir l'exemple ».
+Test web dans `tests/web/exemple.test.ts` : le second bouton, visible, sous le premier. Aussi
+`tests/v10/exemple-sans-visite-1390-153.test.ts` et la preuve V10BZ1.
