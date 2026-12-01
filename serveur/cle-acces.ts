@@ -14,7 +14,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { enTantQue } from './base.ts';
 import type { Appareil, Contexte, Qui, ResultatConnexion } from './connexion.ts';
-import { prouverMotDePasse, type Refuse } from './compte.ts';
+import { prevenirLeCompte, prouverMotDePasse, type Refuse } from './compte.ts';
 import { origineEtDomaine, verifierAssertion, verifierCreation } from './webauthn.ts';
 import { motif, rendre, t } from '../textes/index.ts';
 
@@ -91,7 +91,9 @@ export async function mesCles(ctx: Contexte, qui: Qui) {
 export async function retirerCle(ctx: Contexte, qui: Qui, id: string, motDePasse: string): Promise<boolean | Refuse> {
   const refus = await prouverMotDePasse(ctx, qui, motDePasse);
   if (refus) return refus;
-  return enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces($1, $2) ok', [id, maintenantDe(ctx)])).rows[0].ok as boolean);
+  const ok = await enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces($1, $2) ok', [id, maintenantDe(ctx)])).rows[0].ok as boolean);
+  if (ok) await prevenirLeCompte(ctx, qui, 'cle_retiree');
+  return ok;
 }
 
 // ── Se connecter avec une clé ───────────────────────────────────────────────────────────────────────────────────────

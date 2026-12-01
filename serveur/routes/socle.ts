@@ -9,7 +9,7 @@ import type { Route } from '../app.ts';
 import type { Transaction } from '../base.ts';
 import { connecter, corrigerAdresse, deconnecter, demanderReinitialisation, envoyerCodeReinitialisation, essayerCode, inscrire, lireReinitialisation, mettreEnPlaceCode, reinitialiser, renvoyerCode, revoquerAppareil, validerCode, type Contexte } from '../connexion.ts';
 import { enMots, envoyerInvitation, etatVu, lienApplication, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
-import { activerCode, activerSms, changerMotDePasse, changerNom, confirmerChangementAdresse, confirmerVerificationAdresse, demanderChangementAdresse, demanderVerificationAdresse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, preparerSms, retirerCode, type Refuse } from '../compte.ts';
+import { activerCode, activerSms, changerMotDePasse, changerNom, confirmerChangementAdresse, confirmerVerificationAdresse, demanderChangementAdresse, demanderVerificationAdresse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, prevenirLeCompte, preparerSms, retirerCode, type Refuse } from '../compte.ts';
 import { numeroMasque } from '../sms.ts';
 import { cleDisponible, connecterParCle, mesCles, preparerConnexion, preparerCreation, retirerCle, terminerCreation } from '../cle-acces.ts';
 import { prochainNumero } from '../numeros.ts';
@@ -433,6 +433,7 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     traiter: async ({ qui, params }) => {
       if (!qui || !uuid.safeParse(params.appareil).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
       const ok = await revoquerAppareil(ctx, qui, params.appareil ?? '');
+      if (ok) await prevenirLeCompte(ctx, qui, 'appareil_retire');
       return ok ? { corps: { ok: true } } : { statut: 404, corps: { motif: motif('commun.introuvable') } };
     },
   });

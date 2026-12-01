@@ -226,6 +226,26 @@ describe('changer son mot de passe', () => {
   });
 });
 
+describe('(1.390.209) les avis des gestes qui touchent la sécurité du compte', () => {
+  it('le mot de passe changé et de nouveaux codes de secours se disent à l\'adresse du compte ; sans relais, rien ne part', async () => {
+    const p = await personne({ code: true });
+    const avant = courriels.length;
+    expect(await changerMotDePasse(ctx, p.qui, MDP, `${MDP}-autre-2026`)).toEqual({ ok: true });
+    const r = await nouveauxCodesDeSecours(ctx, p.qui, codeDe(p.secret));
+    expect(r.ok).toBe(true);
+    expect(courriels.slice(avant).map((c) => [c.a, c.objet])).toEqual([
+      [p.email, 'Le mot de passe de ton compte SkanFact a changé'],
+      [p.email, 'De nouveaux codes de secours pour ton compte SkanFact'],
+    ]);
+    // L'avis ne porte que ce qui s'est passé et l'adresse de l'aide.
+    for (const c of courriels.slice(avant)) expect(c.texte).toContain('contact@skanfact.tn');
+    const q = await personne();
+    const n = courriels.length;
+    expect(await changerMotDePasse(sansRelais, q.qui, MDP, `${MDP}-autre-2026`)).toEqual({ ok: true });
+    expect(courriels).toHaveLength(n);
+  });
+});
+
 describe('changer d\'adresse', () => {
   it('avec un relais : un code à la nouvelle adresse, puis elle remplace l\'ancienne, prouvée ; l\'ancienne est prévenue sans nommer la nouvelle', async () => {
     const p = await personne();

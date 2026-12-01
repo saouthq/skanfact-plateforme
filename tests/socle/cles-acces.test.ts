@@ -206,7 +206,10 @@ describe('les clés d\'accès', () => {
     expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: '' })).corps).toMatchObject({ champ: 'motDePasse' });
     expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: `${MDP}x` })).statut).toBeGreaterThanOrEqual(400);
     expect((await appeler('GET', '/moi/cles', nadia.jeton)).corps.cles).toHaveLength(1);
+    const avantRetrait = recus.length;
     expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: MDP })).statut).toBe(200);
+    // (1.390.209) Le retrait se dit à l'adresse du compte, comme l'ajout.
+    expect(recus.slice(avantRetrait).map((c) => [c.a, c.objet])).toEqual([[nadia.email, 'Une clé d\'accès a été retirée de ton compte SkanFact']]);
     expect((await entrer(a)).corps).toEqual({ etat: 'refuse', motif: phrase });
     expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: MDP })).statut).toBe(404);
     // L'ancienne route sans mot de passe n'existe plus.

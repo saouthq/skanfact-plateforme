@@ -34960,6 +34960,26 @@ prouver "v10 1.390.208 : remises et clés d'accès, 6" web/public/plateforme/com
   "/retirer\`, { motDePasse: \$('#cpt-mdp-actuel').value }); }" "/retirer\`, {}); }" \
   "$V10DZ5"
 
+V10EA1=$'le mot de passe changé et de nouveaux codes de secours se disent à l\'adresse du compte ; sans relais, rien ne part'
+V10EA2=$'un appareil retiré se dit à l\'adresse du compte, après le retrait seulement'
+V10EA3=$'se connecter avec sa clé, sans adresse ni mot de passe ; les refus ne disent pas lequel'
+prouver "v10 1.390.209 : les avis du compte, 1" serveur/compte.ts \
+  "  await prevenirLeCompte(ctx, qui, 'mot_de_passe_change', tx);
+" "" \
+  "$V10EA1"
+prouver "v10 1.390.209 : les avis du compte, 2" serveur/compte.ts \
+  "  await prevenirLeCompte(ctx, qui, 'secours_nouveaux', dansLa);
+" "" \
+  "$V10EA1"
+prouver "v10 1.390.209 : les avis du compte, 3" serveur/routes/socle.ts \
+  "      if (ok) await prevenirLeCompte(ctx, qui, 'appareil_retire');
+" "" \
+  "$V10EA2"
+prouver "v10 1.390.209 : les avis du compte, 4" serveur/cle-acces.ts \
+  "  if (ok) await prevenirLeCompte(ctx, qui, 'cle_retiree');
+" "" \
+  "$V10EA3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

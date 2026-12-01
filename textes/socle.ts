@@ -112,6 +112,15 @@ declarerTextes({
   'compte.adresse_changee_objet': 'L\'adresse de ton compte SkanFact a changé',
   'compte.adresse_changee_texte': 'Bonjour,\n\nL\'adresse e-mail de ton compte SkanFact vient d\'être changée : les prochains e-mails partiront à la nouvelle.\n\nCe n\'est pas toi ? Écris-nous tout de suite :\n\n{aide}\n\nSkanFact',
   'compte.adresse_changee_bouton': 'Écrire à SkanFact',
+  // (1.390.209) Les avis des autres gestes qui touchent la sécurité du compte (serveur/compte.ts, prevenirLeCompte).
+  'compte.mot_de_passe_change_objet': 'Le mot de passe de ton compte SkanFact a changé',
+  'compte.mot_de_passe_change_texte': 'Bonjour,\n\nLe mot de passe de ton compte SkanFact vient d\'être changé : tes autres sessions ont été fermées.\n\nCe n\'est pas toi ? Écris-nous tout de suite :\n\n{aide}\n\nSkanFact',
+  'compte.secours_nouveaux_objet': 'De nouveaux codes de secours pour ton compte SkanFact',
+  'compte.secours_nouveaux_texte': 'Bonjour,\n\nDe nouveaux codes de secours viennent d\'être créés pour ton compte SkanFact : les anciens ne valent plus.\n\nCe n\'est pas toi ? Change ton mot de passe et écris-nous tout de suite :\n\n{aide}\n\nSkanFact',
+  'compte.appareil_retire_objet': 'Un appareil a été retiré de ton compte SkanFact',
+  'compte.appareil_retire_texte': 'Bonjour,\n\nUn appareil vient d\'être retiré de ton compte SkanFact : il est déconnecté.\n\nCe n\'est pas toi ? Change ton mot de passe et écris-nous tout de suite :\n\n{aide}\n\nSkanFact',
+  'compte.cle_retiree_objet': 'Une clé d\'accès a été retirée de ton compte SkanFact',
+  'compte.cle_retiree_texte': 'Bonjour,\n\nUne clé d\'accès vient d\'être retirée de ton compte SkanFact : elle ne permet plus d\'entrer.\n\nCe n\'est pas toi ? Change ton mot de passe et écris-nous tout de suite :\n\n{aide}\n\nSkanFact',
   // Les clés d'accès (1.390.0 ; serveur/cle-acces.ts).
   'compte.cle_indisponible': 'les clés d\'accès ne sont pas disponibles à cette adresse : connecte-toi avec ton mot de passe',
   'compte.cle_perimee': 'la demande a expiré : recommence l\'ajout de la clé',

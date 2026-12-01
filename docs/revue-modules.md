@@ -10695,3 +10695,11 @@ fenêtre le demande, et une case vide ou fausse laisse la clé en place. Vérifi
 comptable ouvert par l'associé d'un autre cabinet affiche son refus (test web `lien-comptable-1390-208`). Tests :
 `tests/v10/finitions-1390-208.test.ts`, `tests/socle/quarantaine.test.ts`, `tests/socle/cles-acces.test.ts`,
 `tests/v10/pont-ouverture.test.ts`, `tests/web/cles-acces.test.ts` ; preuves V10DZ1 à V10DZ5.
+
+## 1.390.209 — les avis des gestes qui touchent la sécurité du compte
+
+L'adresse changée et la clé d'accès ajoutée prévenaient déjà par e-mail. Le mot de passe changé, de nouveaux codes de
+secours, un appareil retiré et une clé d'accès retirée préviennent aussi, à l'adresse du compte : un avis qui ne porte que
+ce qui s'est passé et l'adresse de l'aide (`prevenirLeCompte`, serveur/compte.ts). Sans relais d'e-mails, rien ne part.
+Tests : `tests/v10/avis-1390-209.test.ts`, `tests/socle/compte.test.ts`, `tests/socle/cles-acces.test.ts` ; preuves V10EA1
+à V10EA3.

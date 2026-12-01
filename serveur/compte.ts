@@ -25,6 +25,25 @@ const DUREE_ADRESSE_MINUTES = 15;
 // L'aide de SkanFact, que nomme l'e-mail d'une adresse changée.
 const AIDE = 'contact@skanfact.tn';
 
+// (1.390.209) Un avis à l'adresse du compte après un geste qui touche sa sécurité, comme l'adresse changée et la clé
+// d'accès ajoutée : le mot de passe changé, de nouveaux codes de secours, un appareil ou une clé d'accès retirés. Il ne
+// porte que ce qui s'est passé et l'adresse de l'aide ; sans relais d'e-mails, rien ne part.
+const AVIS = {
+  mot_de_passe_change: ['compte.mot_de_passe_change_objet', 'compte.mot_de_passe_change_texte'],
+  secours_nouveaux: ['compte.secours_nouveaux_objet', 'compte.secours_nouveaux_texte'],
+  appareil_retire: ['compte.appareil_retire_objet', 'compte.appareil_retire_texte'],
+  cle_retiree: ['compte.cle_retiree_objet', 'compte.cle_retiree_texte'],
+} as const;
+export async function prevenirLeCompte(ctx: Contexte, qui: Qui, quoi: keyof typeof AVIS, tx?: Dans): Promise<void> {
+  const courriel = ctx.courriel;
+  if (!courriel) return;
+  const a = await monAdresse(ctx, qui, tx);
+  const [objet, texte] = AVIS[quoi];
+  void courriel.envoi.envoyer({
+    a, objet: rendre(t(objet), 'fr'), texte: rendre(t(texte, { aide: AIDE }), 'fr'), bouton: rendre(t('compte.adresse_changee_bouton'), 'fr'), langue: 'fr',
+  }).catch((e: unknown) => { console.error(`l'avis « ${quoi} » n'est pas parti : ${String(e)}`); });
+}
+
 // `attendre` : trop d'erreurs, une attente court (429).
 export type Refuse = { ok: false; motif: Texte; champ?: string; attendre?: true };
 
@@ -187,6 +206,7 @@ export async function nouveauxCodesDeSecours(ctx: Contexte, qui: Qui, code: stri
   const codes = tirerCodesDeSecours();
   await dans(ctx, dansLa, qui.utilisateur, (tx) => tx.query('select socle.nouveaux_codes_secours($1)', [codes.map(empreinteDuSecours)]));
   await dans(ctx, dansLa, null, (tx) => tx.query('select socle.effacer_erreurs($1)', [email]));
+  await prevenirLeCompte(ctx, qui, 'secours_nouveaux', dansLa);
   return { ok: true, codes };
 }
 
@@ -234,6 +254,7 @@ export async function changerMotDePasse(ctx: Contexte, qui: Qui, actuel: string,
   const e = await empreinte(nouveau);
   await dans(ctx, tx, qui.utilisateur, (t) => t.query('select socle.changer_mot_de_passe($1, $2, $3)', [e, qui.session, maintenantDe(ctx)]));
   await dans(ctx, tx, null, (t) => t.query('select socle.effacer_erreurs($1)', [email]));
+  await prevenirLeCompte(ctx, qui, 'mot_de_passe_change', tx);
   return { ok: true };
 }
 
