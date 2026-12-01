@@ -553,6 +553,10 @@ declarerTextes({
   'console.ecran.fiche.gr.sous': 'la remise de sa prochaine période, à partir du {jour}',
   'console.ecran.fiche.gr.remise': '−{taux} % sur sa prochaine facture',
   'console.ecran.fiche.gr.sans_remise': 'aucune remise sur sa prochaine facture',
+  // (1.390.163, CONS2-3) Résilié, il n'y a pas de prochaine période : la carte ne parle plus d'une remise à venir.
+  'console.ecran.fiche.gr.sous_resilie': 'abonnement résilié : pas de prochaine période, donc pas de prochaine facture',
+  'console.ecran.fiche.gr.resilie': 'pas de prochaine facture',
+  'console.ecran.fiche.gr.resilie_pourquoi': 'résilié le {jour} : la remise ne compterait que s\'il reprenait son abonnement',
   'console.ecran.fiche.gr.pourquoi.groupe': 'remise de groupe ({groupe}) : {premiere}, la première société abonnée du groupe, paie le prix normal',
   'console.ecran.fiche.gr.pourquoi.cabinet': 'venue par le cabinet {cabinet} avant son premier paiement : la remise vaut pour chaque période qui commence au plus tard le {jour}',
   'console.ecran.fiche.gr.aussi': 'la remise {nature} ({taux} %) s\'appliquerait aussi : les remises ne s\'additionnent pas, la plus forte compte',
@@ -1094,6 +1098,8 @@ declarerTextes({
   'console.ecran.geste.sous.prolonger': 'l\'essai repart de sa fin, ou d\'aujourd\'hui s\'il est déjà fini. Une entreprise en lecture seule s\'en libère tout de suite',
   'console.ecran.geste.sous.prolonger_support': 'l\'essai repart de sa fin, ou d\'aujourd\'hui s\'il est déjà fini : de 7 à 30 jours, une seule fois par entreprise. Au-delà, c\'est à la direction',
   'console.ecran.geste.sous.payer': 'un paiement reçu sur une facture faite ailleurs : l\'abonnement court une période de plus, à partir de sa fin ou d\'aujourd\'hui',
+  // (1.390.163, CONS2-3) Un changement d'offre prévu à l'échéance tombe avec la résiliation.
+  'console.ecran.geste.resilier_offre_tombe': 'le passage à {offre} prévu le {le} n\'aura pas lieu : il n\'y aura pas de prochaine période, sauf s\'il reprend son abonnement',
   'console.ecran.geste.sous.resilier': 'l\'abonnement court jusqu\'à sa fin payée, puis l\'entreprise passe en lecture seule. Elle garde toutes ses données',
   'console.ecran.geste.sous.annuler_resiliation': 'l\'abonnement reprend son cours : il se renouvelle à son échéance',
   'console.ecran.geste.sous.suspendre': 'l\'entreprise passe en lecture seule dès aujourd\'hui : elle lit et exporte, sans rien créer. Elle ne perd rien',

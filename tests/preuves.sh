@@ -34498,6 +34498,11 @@ prouver 'v10 1.390.161 : creer facture sans geste' modules/socle/ecrans/entrepri
 prouver 'v10 1.390.162 : la balance du cabinet, sans les biens' modules/socle/ecrans/entreprise/app-2.js \
   $' ; et la dotation ou la cession d\\\'un bien (comptes 28, 681, 675) n\\\'y est qu\\\'une fois qu\\\'il a repris la fiche du bien.' '.' \
   'la Comptabilité dit en quoi la balance du cabinet peut différer'
+# (1.390.163) CONS2-3 : la fenêtre « Résilier » dit que le changement d'offre prévu tombe
+V10CH1=$'la fenêtre « Résilier » dit que le changement d\'offre prévu tombe'
+prouver 'v10 1.390.163 : resilier sans offre suivante' web/console/src/ecrans/Fiche.tsx \
+  "geste === 'resilier' && fiche.offreSuivante ?" "geste === 'resilier' && false ?" \
+  "$V10CH1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -10163,3 +10163,12 @@ au 471. Il en manquait une troisième : la dotation ou la cession d'un bien (com
 cabinet qu'une fois qu'il a repris la fiche du bien. La phrase dit maintenant les trois. Tests :
 `tests/v10/chiffres-1388-61.test.ts`, `tests/web/compta-grossiste-1301.test.ts` (la phrase entière, à la vérification de
 fin de groupe), la preuve de la 1.388.61 mise à jour et la nouvelle.
+
+## 1.390.163 — CONS2-3 : un abonnement résilié n'a pas de prochaine période
+
+La revue indépendante a lu la fiche d'un client résilié dans la console. L'onglet « Abonnement » parlait encore de « la
+remise de sa prochaine période » et d'« aucune remise sur sa prochaine facture » : il n'y aura pas de prochaine facture.
+La carte le dit maintenant (« abonnement résilié : pas de prochaine période ») et n'annonce plus le groupe qui
+partagerait une remise. Et la fenêtre « Résilier… » taisait qu'un passage à une autre offre, prévu à l'échéance, tombe
+avec la résiliation : elle le dit avant le geste, sous l'aperçu (« le passage à Complet prévu le … n'aura pas lieu »),
+sauf si l'entreprise reprend son abonnement. Tests : `tests/v10/resilie-offre-1390-163.test.ts` et la preuve V10CH1.

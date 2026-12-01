@@ -368,6 +368,10 @@ function FenetreGeste({ geste, fiche, role, fermer, fait }: { geste: Geste; fich
                 (l'état ne change pas aujourd'hui) : elle se dit dessous. */}
             {geste === 'changer-offre' && typeof details.aPartirDu === 'string' ? <span className="c-apercu-details">{phrase('console.ecran.geste.offre_des', {
               offre: offreEtPeriode(offre, periodicite), le: jourCourt(details.aPartirDu) })}</span> : null}
+            {/* (1.390.163, CONS2-3) Résilier, c'est renoncer à la prochaine période : un changement d'offre prévu à
+                l'échéance n'aura pas lieu, et la fenêtre le dit avant le geste. */}
+            {geste === 'resilier' && fiche.offreSuivante ? <span className="c-apercu-details">{phrase('console.ecran.geste.resilier_offre_tombe', {
+              offre: offreEtPeriode(fiche.offreSuivante.offre, fiche.offreSuivante.periodicite), le: jourCourt(fiche.offreSuivante.aPartirDu) })}</span> : null}
             {/* Un module (0113) : un retrait prévu annulé, un module qui part au renouvellement, un achat que la prochaine
                 facture rattrape ; sinon, la liste des modules d'après. */}
             {(geste === 'ouvrir-module' || geste === 'fermer-module') && apercu.modules ? (
@@ -642,6 +646,8 @@ type GesteGroupe = { sorte: 'creer' } | { sorte: 'entrer'; entreprise: { id: str
 function GroupeEtRemise({ f, role, faire }: { f: Donnees; role: Role; faire: (g: GesteGroupe) => void }) {
   const g = f.groupe;
   const r = g.remise;
+  // (1.390.163, CONS2-3) Résilié : il n'y a pas de prochaine période, la carte ne promet donc ni remise ni facture.
+  const resilie = f.ligne?.resilie_le ?? null;
   const direction = role === 'direction';
   const membres = g.groupe?.membres ?? [];
   const premiere = membres[0]?.entreprise === f.id && membres[0]?.premierePeriode != null;
@@ -658,7 +664,7 @@ function GroupeEtRemise({ f, role, faire }: { f: Donnees; role: Role; faire: (g:
       <div className="c-carte-tete">
         <div>
           <h2 id="fiche-groupe">{titre('console.ecran.fiche.gr.titre')}</h2>
-          <p className="c-carte-sous">{phrase('console.ecran.fiche.gr.sous', { jour: jourCourt(g.prochaine) })}</p>
+          <p className="c-carte-sous">{resilie ? phrase('console.ecran.fiche.gr.sous_resilie') : phrase('console.ecran.fiche.gr.sous', { jour: jourCourt(g.prochaine) })}</p>
         </div>
         {direction ? (
           <div className="c-gr-actions">
@@ -670,9 +676,9 @@ function GroupeEtRemise({ f, role, faire }: { f: Donnees; role: Role; faire: (g:
         ) : null}
       </div>
       <div className={`c-gr-remise${r ? ' c-gr-remise-oui' : ''}`}>
-        <b>{r ? dire('console.ecran.fiche.gr.remise', { taux: r.taux }) : titre('console.ecran.fiche.gr.sans_remise')}</b>
-        <span>{r ? pourquoiRemise(r) : sansRemise}</span>
-        {r?.aussi ? <span className="c-gr-aussi">{phrase('console.ecran.fiche.gr.aussi', { nature: dire(`console.ecran.fiche.gr.nature.${r.aussi.nature}`), taux: r.aussi.taux })}</span> : null}
+        <b>{resilie ? titre('console.ecran.fiche.gr.resilie') : r ? dire('console.ecran.fiche.gr.remise', { taux: r.taux }) : titre('console.ecran.fiche.gr.sans_remise')}</b>
+        <span>{resilie ? phrase('console.ecran.fiche.gr.resilie_pourquoi', { jour: jourCourt(resilie) }) : r ? pourquoiRemise(r) : sansRemise}</span>
+        {r?.aussi && !resilie ? <span className="c-gr-aussi">{phrase('console.ecran.fiche.gr.aussi', { nature: dire(`console.ecran.fiche.gr.nature.${r.aussi.nature}`), taux: r.aussi.taux })}</span> : null}
       </div>
       {g.groupe ? (
         <div className="c-gr-groupe">
