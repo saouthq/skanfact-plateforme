@@ -47,7 +47,7 @@ describe('1.390.110 — les bloquants des issues #20 à #28', () => {
   });
 
   it('changer ce qu\'on confie prévient le cabinet ; archiver cite le vrai mandat (PONT-3, PONT-8)', () => {
-    const pont = lire('web/public/plateforme/pont.js');
+    const pont = lireEcran('plateforme/pont.js');
     expect(pont).toContain("await appel('POST', '/messages', { cote: 'entreprise', texte: `J'ai changé ce que je te confie.");
     const cab = lireEcran('v10/cabinet/app.js');
     expect(cab).toContain("ce que le mandat te confie (${esc(confie.join(', ') || 'la comptabilité')}) reste dû");
@@ -59,6 +59,6 @@ describe('1.390.110 — les bloquants des issues #20 à #28', () => {
     expect(app).toContain("window.addEventListener('hashchange', () => { if (ailleursVu) setTimeout(poserAilleurs, 60); });");
     expect(app).toContain('if (d.n > 0) ailleursVu = d;');
     expect(app).toContain("d.clients > 0 ? `${pl(d.clients, 'fiche client', 'fiches clients')}` : ''");
-    expect(lire('web/public/plateforme/pont.js')).toContain("clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length");
+    expect(lireEcran('plateforme/pont.js')).toContain("clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length");
   });
 });

@@ -496,7 +496,7 @@ describe('les écrans du Cabinet, côté serveur', () => {
     const lu = (await appeler('GET', `/entreprises/${cl.ent}/mandat`, cl.jeton)).corps;
     expect(lu.mandat).toBeNull();
     expect(lu.refus).toMatchObject({ cabinet: 'Cabinet Ennour', motif: 'Nous ne prenons plus de dossiers cette année' });
-    expect(String(lu.refus.le)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    expect(String((lu.refus as { le: string }).le)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     // Un motif trop long est refusé ; sans motif, le refus se lit quand même.
     const deux = String((await appeler('POST', `/entreprises/${cl.ent}/mandat`, cl.jeton, { codeCabinet: cab.code })).corps.mandat);
     expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${deux}/arreter`, cab.associe.jeton, { motif: 'x'.repeat(301) })).statut).toBe(400);

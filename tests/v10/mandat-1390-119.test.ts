@@ -1,9 +1,9 @@
 // 1.390.119 — La revue indépendante du 30/11/2026 (PONT-9, PONT-10) : l'arrêt du mandat dit ce qui s'arrête, et prévient
 // le cabinet par la conversation avant qu'elle ne se ferme pour lui.
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { lireEcran } from '../../commun/assemblage.ts';
 
-const pont = readFileSync(new URL('../../web/public/plateforme/pont.js', import.meta.url), 'utf8');
+const pont = lireEcran('plateforme/pont.js');
 
 describe('1.390.119 — arrêter son cabinet', () => {
   it('la fenêtre d\'arrêt dit ce qui était confié et ce qui attendait (PONT-10)', () => {

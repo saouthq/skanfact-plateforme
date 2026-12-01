@@ -27251,7 +27251,7 @@ prouver 'saisie 1.342.0 j : le serveur tait qui a saisi' serveur/compta/routes.t
   'saisiePar: e.saisie_par,' 'saisiePar: null,' \
   "$SA1342"
 prouver 'saisie 1.342.0 k : le pont jette l'\''auteur' web/public/plateforme/pont-cabinet.js \
-  'auteur: e.saisiePar || '\'''\'', creeLe: 0, valideeLe:' 'auteur: '\'''\'', creeLe: 0, valideeLe:' \
+  'auteur: e.saisiePar || '\'''\'', validePar:' 'auteur: '\'''\'', validePar:' \
   "$SA1342"
 prouver 'saisie 1.342.0 l : « Par » dit « le cabinet » pour tous' modules/socle/ecrans/cabinet/app-2.js \
   'collabNomSx(e.auteur) || '\''le cabinet'\'')}</td>' ''\''le cabinet'\'')}</td>' \
@@ -34148,7 +34148,7 @@ prouver 'v10 1.390.123 c : le motif part avec le refus' serveur/cabinet/routes.t
   "$V10AV3"
 V10AV4=$'« Refuser » ouvre une confirmation avec un mot facultatif'
 prouver 'v10 1.390.123 d : refuser se confirme' web/public/plateforme/pont-cabinet.js \
-  $'const mandat = accepter || b.getAttribute(\'data-mandat-refus-ok\');' $'const mandat = accepter || b.getAttribute(\'data-mandat-refuser\');' \
+  $'const mandat = accepter || b.getAttribute(\'data-mandat-refus-ok\'), motif' $'const mandat = accepter || b.getAttribute(\'data-mandat-refuser\'), motif' \
   "$V10AV4"
 V10AV5=$'« Mon comptable » dit le refus, son mot et la date'
 prouver 'v10 1.390.123 e : mon comptable dit le refus' web/public/plateforme/pont.js \

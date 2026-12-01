@@ -911,13 +911,9 @@
       if (m.statut === 'actif' && !b.dataset.confirme) {
         b.dataset.confirme = '1';
         b.textContent = 'Oui, arrêter : il ne verra plus mes livres';
-        // (1.390.119, revue du 30/11, PONT-10) La fenêtre d'arrêt dit ce qui s'arrête : ce que le mandat confiait, et ce qui
-        // attendait encore le cabinet (les pièces envoyées qu'il n'a pas classées, il ne les verra plus).
-        const confie = PERIMETRES.filter(([k]) => (m.perimetre || []).includes(k)).map(([, l]) => l.toLowerCase());
-        refus(`${m.cabinet.nom} ne verra plus tes livres à partir d'aujourd'hui${confie.length ? ` : il ne fera plus ${confie.length > 1 ? 'ce que tu lui confiais' : 'ce que tu lui confiais'} (${confie.join(', ')})` : ''}. Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. Ce qu'il a déjà validé reste validé, votre conversation reste lisible, et un message le lui dit.`);
+        const confie = PERIMETRES.filter(([k]) => (m.perimetre || []).includes(k)).map(([, l]) => l.toLowerCase()); refus(`${m.cabinet.nom} ne verra plus tes livres à partir d'aujourd'hui${confie.length ? ` : il ne fera plus ${confie.length > 1 ? 'ce que tu lui confiais' : 'ce que tu lui confiais'} (${confie.join(', ')})` : ''}. Les pièces que tu lui as envoyées et qu'il n'a pas encore classées, il ne les verra plus : garde-les pour ton prochain cabinet. Ce qu'il a déjà validé reste validé, votre conversation reste lisible, et un message le lui dit.`);
         b.insertAdjacentHTML('afterend', '<button type="button" class="btn" id="mandat-garder">Non, garder mon cabinet</button>'); /** @type {HTMLElement} */ (el.querySelector('#mandat-garder')).onclick = () => { void dessinerMandat(el, true); }; return;
       }
-      // (1.390.119, PONT-9) Le cabinet l'apprend par la conversation, AVANT qu'elle ne se ferme pour lui : il ne le savait pas.
       void agir(async () => { await appel('POST', '/messages', { cote: 'entreprise', texte: 'J\'arrête de te confier mon dossier à partir d\'aujourd\'hui. Merci pour ton travail.' }).catch(() => null); await appel('DELETE', '/mandat'); }, b);
     };
   }
@@ -1067,8 +1063,7 @@
     };
     let m = null, inv = null, /** @type {any} */ refusCab;
     try {
-      const lu = await appel('GET', '/mandat');
-      m = lu.mandat; refusCab = lu.refus || null;
+      const lu = await appel('GET', '/mandat'); m = lu.mandat; refusCab = lu.refus || null; // (1.390.123, PONT-4) le refus du cabinet se dit
       if (!m) inv = (await appel('GET', '/mandat/invitation').catch(() => ({ invitation: null }))).invitation;
     } catch (x) { el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `<p class="cpt-carte cpt-bloc" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
     if (m && m.statut === 'propose') {
@@ -1116,10 +1111,7 @@
         <div class="bandeau gris">${icC('cadenas', 18)}<span class="txt"><b>Inviter le comptable, c'est le geste du propriétaire de l'entreprise</b><span>Demande-le-lui : il le fait en une minute depuis cette page.</span></span></div>`);
       return;
     }
-    // (1.390.123, revue du 30/11, PONT-4) Le cabinet a refusé la proposition : la page le dit, avec son mot, au lieu de
-    // redevenir vierge sans un mot.
-    const refusTxt = refusCab ? `<div class="bandeau gris" id="mandat-refuse">${icC('message', 18)}<span class="txt"><b>${esc(refusCab.cabinet || 'Le cabinet')} n'a pas accepté ton dossier, le ${esc(jourATunis(refusCab.le))}</b><span>${refusCab.motif ? `Son mot : « ${esc(refusCab.motif)} ». ` : ''}Il n'a rien vu de tes livres. Tu peux confier ton dossier à un autre comptable ci-dessous.</span></span></div>` : '';
-    el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `${heroComptable()}${refusTxt}
+    const refusTxt = refusCab ? `<div class="bandeau gris" id="mandat-refuse">${icC('message', 18)}<span class="txt"><b>${esc(refusCab.cabinet || 'Le cabinet')} n'a pas accepté ton dossier, le ${esc(jourATunis(refusCab.le))}</b><span>${refusCab.motif ? `Son mot : « ${esc(refusCab.motif)} ». ` : ''}Il n'a rien vu de tes livres. Tu peux confier ton dossier à un autre comptable ci-dessous.</span></span></div>` : ''; el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `${heroComptable()}${refusTxt}
       <div class="cpt-deux">
         <div class="cpt-carte cpt-chemin"><h3><span class="num">1</span>Il n'est pas encore sur SkanFact</h3>
           <label class="cpt-ch">Son adresse e-mail<input type="email" id="mandat-email" maxlength="200" autocomplete="off" spellcheck="false" placeholder="nom@cabinet.tn"></label>

@@ -335,7 +335,6 @@
     for (const k of REGLAGES_V10) if (c[k] !== undefined && c[k] !== null) settings[k] = c[k];
     const etat = K.migrate({ cabinet: { name: cab.nom, email: String(c.email || ''), phone: String(c.phone || '') }, dossiers: liste, settings });
     etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', actif: true, poste: m.email, creeLe: null }));
-    // (1.390.121, CAB2-8) Les anciens membres, nommés seulement : une pièce qu'ils ont saisie ou validée garde leur nom.
     etat.anciens = (equipeLue.anciens || []).map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom }));
     // Ce que la banque apprend pour tous les clients du cabinet (0023) : la v10 le gardait dans son état.
     etat.banques = reglages.contenu.banques || {};
@@ -1120,7 +1119,7 @@
   let proposes = [];
   let nomDuCabinet = '';
   // L'équipe du cabinet lue au serveur (brique 46), et le mandat de chaque dossier.
-  /** @type {{ membres: any[], invitations: any[], affectations: any[] }} */
+  /** @type {{ membres: any[], anciens: any[], invitations: any[], affectations: any[] }} */
   let equipeLue = { membres: [], anciens: [], invitations: [], affectations: [] };
   /** @type {Map<string, string>} */
   const mandats = new Map();
@@ -1185,25 +1184,12 @@
   document.addEventListener('click', async (e) => {
     const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-copier-code], [data-mandat-accepter], [data-mandat-refuser], [data-mandat-refus-ok], [data-refus-annuler]') : null);
     if (!b) return;
-    // (1.390.123, revue du 30/11, PONT-4) Refuser se confirme, avec un mot facultatif que le client lira dans « Mon comptable ».
-    if (b.hasAttribute('data-refus-annuler')) { b.closest('.cd-prop-refus')?.remove(); return; }
-    if (b.hasAttribute('data-mandat-refuser')) {
-      const region = b.closest('.cd-prop');
-      if (!region || region.querySelector('.cd-prop-refus')) return;
-      const nom = String((proposes.find((/** @type {any} */ x) => x.mandat === b.getAttribute('data-mandat-refuser')) || {}).raisonSociale || 'Ce client');
-      region.insertAdjacentHTML('beforeend', `<div class="cd-prop-refus"><label class="small">Un mot pour ${esc(nom)} (facultatif)<input type="text" maxlength="300" data-refus-motif placeholder="Par exemple : nous ne prenons plus de nouveaux dossiers cette année"></label>
-        <p class="small muted">Il lira que tu n'as pas accepté son dossier, avec ce mot. Tu n'auras rien vu de ses livres.</p>
-        <span class="cd-prop-a"><button type="button" class="btn btn-sm" data-refus-annuler>Annuler</button><button type="button" class="btn btn-sm btn-danger" data-mandat-refus-ok="${esc(String(b.getAttribute('data-mandat-refuser')))}">Refuser le dossier</button></span></div>`);
-      /** @type {HTMLInputElement | null} */ (region.querySelector('[data-refus-motif]'))?.focus();
-      return;
-    }
-    if (b.hasAttribute('data-copier-code')) {
-      try { await navigator.clipboard.writeText(code); b.textContent = 'Copié'; } catch { /* le code reste lisible à l'écran */ }
-      return;
-    }
+    if (b.hasAttribute('data-refus-annuler')) { b.closest('.cd-prop-refus')?.remove(); return; } // (1.390.123, PONT-4) refuser se confirme, avec un mot pour le client
+    const region = b.hasAttribute('data-mandat-refuser') ? b.closest('.cd-prop') : null, nom = String((proposes.find((/** @type {any} */ x) => x.mandat === b.getAttribute('data-mandat-refuser')) || {}).raisonSociale || 'Ce client');
+    if (region) { if (!region.querySelector('.cd-prop-refus')) { region.insertAdjacentHTML('beforeend', `<div class="cd-prop-refus"><label class="small">Un mot pour ${esc(nom)} (facultatif)<input type="text" maxlength="300" data-refus-motif placeholder="Par exemple : nous ne prenons plus de nouveaux dossiers cette année"></label> <p class="small muted">Il lira que tu n'as pas accepté son dossier, avec ce mot. Tu n'auras rien vu de ses livres.</p> <span class="cd-prop-a"><button type="button" class="btn btn-sm" data-refus-annuler>Annuler</button><button type="button" class="btn btn-sm btn-danger" data-mandat-refus-ok="${esc(String(b.getAttribute('data-mandat-refuser')))}">Refuser le dossier</button></span></div>`); /** @type {HTMLInputElement | null} */ (region.querySelector('[data-refus-motif]'))?.focus(); } return; }
+    if (b.hasAttribute('data-copier-code')) { try { await navigator.clipboard.writeText(code); b.textContent = 'Copié'; } catch { /* le code reste lisible à l'écran */ } return; }
     const accepter = b.getAttribute('data-mandat-accepter');
-    const mandat = accepter || b.getAttribute('data-mandat-refus-ok');
-    const motif = accepter ? '' : String(/** @type {HTMLInputElement | null} */ (b.closest('.cd-prop-refus')?.querySelector('[data-refus-motif]'))?.value || '').trim();
+    const mandat = accepter || b.getAttribute('data-mandat-refus-ok'), motif = accepter ? '' : String(/** @type {HTMLInputElement | null} */ (b.closest('.cd-prop-refus')?.querySelector('[data-refus-motif]'))?.value || '').trim();
     b.setAttribute('disabled', '');
     try {
       await appel('POST', `/cabinets/${cabinetId}/mandats/${mandat}/${accepter ? 'accepter' : 'arreter'}`, accepter ? undefined : (motif ? { motif } : {}));

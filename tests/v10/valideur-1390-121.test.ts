@@ -24,7 +24,7 @@ describe('1.390.121 — qui a saisi, qui a validé', () => {
   });
 
   it('le pont transmet le valideur et les anciens (CAB2-8)', () => {
-    const pont = readFileSync('web/public/plateforme/pont-cabinet.js', 'utf8');
+    const pont = lireEcran('plateforme/pont-cabinet.js');
     expect(pont).toMatch(/auteur: e\.saisiePar \|\| '', validePar: e\.valideePar \|\| ''/);
     expect(pont).toMatch(/etat\.anciens = \(equipeLue\.anciens \|\| \[\]\)\.map\(/);
     expect(pont).toMatch(/equipeLue = \{ membres: eq\.membres \|\| \[\], anciens: eq\.anciens \|\| \[\]/);
