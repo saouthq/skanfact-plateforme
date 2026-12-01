@@ -90,7 +90,7 @@ describe('choisir son offre, à la souris', () => {
     expect(net(await boite.locator('h3').innerText())).toBe('Complet, à l\'année');
     // Le total TTC ne se dit que si l'entreprise SkanFact est désignée (ici, selon les fichiers passés avant) : il se vérifie
     // dans abonnement-au-choix.test.ts.
-    expect(net(await boite.locator('.abo-recap').innerText())).toMatch(/^Abonnement Complet 690 DT HT par an( Total à régler TVA et timbre fiscal compris 822,100 DT par an)?$/);
+    expect(net(await boite.locator('.abo-recap').innerText())).toMatch(/^Abonnement Complet 690 DT HT par an( Total à régler TVA et timbre fiscal compris (822,100 DT par an|précisé sur la facture))?$/);
     expect(await liste()).toBe(avant);
     expect(await p.locator('#abonnement-panel .btn-primary:visible').evaluateAll((l) => l.map((b) => b.textContent?.trim()))).toEqual(['Je choisis Complet, à l\'année']);
     await cliquer(boite.getByRole('button', { name: 'Annuler', exact: true }));
@@ -134,7 +134,12 @@ describe('choisir son offre, à la souris', () => {
     const k = await api('POST', '/console/connexion', undefined, { email: emailA, motDePasse: MDP, appareil: { nom: 'Bureau', type: 'navigateur' } });
     const console = String((await api('POST', '/console/connexion/code', undefined, { defi: k.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
     const decider = (await api('GET', '/console/accueil', console)).corps.decider as { sorte: string; entreprise?: { id: string }; offre?: string }[];
-    expect(decider.filter((l) => l.entreprise?.id === ent)).toMatchObject([{ sorte: 'offre_choisie', offre: 'complet', periodicite: 'annuel', par: 'Hela Ben Ali' }]);
+    // Sans entreprise SkanFact désignée (ce fichier lancé seul), la console ne peut préparer aucune facture : la ligne cède la
+    // place à « désigne l'entreprise SkanFact » (issue 5, CONSOLE-13). La règle se lit sur ce que la base porte, pas sur l'ordre
+    // des fichiers.
+    const designee = (await admin.query('select count(*)::int n from plateforme.editeur')).rows[0].n > 0;
+    if (designee) expect(decider.filter((l) => l.entreprise?.id === ent)).toMatchObject([{ sorte: 'offre_choisie', offre: 'complet', periodicite: 'annuel', par: 'Hela Ben Ali' }]);
+    else expect(decider).toEqual(expect.arrayContaining([expect.objectContaining({ sorte: 'designer_editeur' })]));
     await cx.close();
   }, 120_000);
 });

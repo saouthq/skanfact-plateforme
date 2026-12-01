@@ -192,7 +192,9 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     const avant = mo === 1 ? nomDu(an - 1, 12) : nomDu(an, mo - 1);
     await ouvrir(p, cab.id, boulangerie);
     // Arrivées ce mois-ci, le mois d'avant pas encore déposé : elles servent le mois d'avant (la maquette), ouvert d'emblée.
-    expect(await p.locator('.cl-a-m.ici').innerText()).toMatch(new RegExp(`^${majuscule(avant)}`));
+    // Le mois se rechoisit quand les pièces arrivent : avant elles, la page a pu ouvrir le mois en retard (le 1er du mois,
+    // celui d'avant-avant, dont la déclaration est passée). On attend le choix, on ne lit pas le premier dessin.
+    await expect.poll(() => p.locator('.cl-a-m.ici').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(new RegExp(`^${majuscule(avant)}`));
     // La seconde photo se dit « en double ? », et son geste la marque en double de la première.
     const dbl = p.locator('li[data-cl-k]').filter({ hasText: 'en double ?' });
     // (rouge GitHub de 1.277.0, sur les deux machines et jamais ici) Quand l'attente échoue, le test dit ce qu'il voit : la
@@ -246,7 +248,9 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
         values ($1, $2, $3, 'STEG', '0298 4471', null, '113.396', 'TND', (select id from socle.utilisateur where lower(email) = lower($4)))`,
       [cab.id, boulangerie, m.corps.id, courrielAssocie]);
     } finally { await admin.end(); }
-    const { p, erreurs } = await contexte(associe);
+    // Le vrai jour : le serveur date les pièces reçues du jour où il les reçoit. Le navigateur figé au 28/10 les rangeait
+    // après son « aujourd'hui » dès que le vrai jour passait en décembre, et le classeur ne les montrait plus.
+    const { p, erreurs } = await contexte(associe, false, null);
     // (1.276.1, rouge GitHub) Les lectures arrivent pendant qu'une fenêtre est ouverte (sur GitHub : la proposition d'une
     // visite) : retenues trois secondes, sous une fenêtre posée à la main, elles se dessinent quand elle se ferme.
     const lectures = '**/classeur/*/lectures';
