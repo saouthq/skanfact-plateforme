@@ -10457,3 +10457,24 @@ factures d'achat passe toujours par le serveur de SkanFact : l'ancien chemin (un
 la lecture « en pause ») quitte les écrans, avec ses bulles et ses explications de visite. Tests :
 `tests/v10/pas-encore-1390-190.test.ts` et les preuves V10DH1 et V10DH2 ; trois preuves plus anciennes suivent la
 nouvelle forme du code.
+
+
+## 1.390.191 — plus de branche pour un pont qui n'existe plus
+
+En ligne, le pont porte toujours ses gestes (émettre, encaisser, demander un accord, ouvrir la messagerie, lire les
+droits du dossier…). Les écrans demandaient pourtant encore « le pont sait-il le faire ? » avant de l'appeler, et
+gardaient derrière chaque question une seconde branche qu'aucun utilisateur ne pouvait plus atteindre. Elles sont
+retirées :
+- le déverrouillage d'une pièce émise (« Modifier quand même… ») et l'annulation à la main (« Marquer annulée »,
+  « Rétablir la facture ») — en ligne, une facture émise se corrige par un avoir ; le bouton « Rétablir » acceptait le
+  clic et ne faisait rien ;
+- la question « Mail, l'application d'Apple, ou une autre messagerie ? » : un e-mail s'ouvre toujours par la messagerie
+  de l'appareil ;
+- l'encaissement et le retour d'un ticket calculés sur l'ordinateur quand le serveur ne répondait pas ;
+- la pastille de licence calculée par le moteur (elle vient du serveur), une clé du pont que personne n'appelait, et
+  un second contrôle de licence identique au premier dans l'enregistrement d'une pièce.
+
+Seuls restent les tests sur ce qui manque vraiment : en lecture seule (messagerie, support, lecture) et hors de
+l'application de caisse (l'imprimante du comptoir). Tests : `tests/v10/capacites-1390-191.test.ts` et les preuves V10DI1
+à V10DI6 ; cinquante-sept preuves plus anciennes suivent la nouvelle forme du code, trois sont retirées avec le code
+qu'elles visaient (« Marquer annulée », la caisse qui vendait sans le serveur, la question de la messagerie).

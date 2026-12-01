@@ -34661,6 +34661,32 @@ prouver 'v10 1.390.190 : un geste qui refuse revient dans le pont' web/public/pl
 prouver 'v10 1.390.190 : la lecture redemande si le pont lit sur le serveur' modules/socle/ecrans/entreprise/app-1.js \
   "    const statutLecture = isNew && !clos ? bridge.ocrStatus()" "    const statutLecture = bridge.lectureSurLeServeur && isNew && !clos ? bridge.ocrStatus()" \
   "$V10DH2"
+V10DI1=$'ces gestes sont bien posés sans condition par le pont en ligne'
+V10DI2=$'les écrans ne testent plus leur présence'
+V10DI3=$'le déverrouillage et l\'annulation à la main d\'une pièce émise sont partis'
+V10DI4=$'un e-mail s\'ouvre par la messagerie de l\'appareil : plus de choix « Mail d\'Apple » ni de mode'
+V10DI5=$'la pastille de licence de l\'ordinateur est retirée du moteur, et le pont ne garde que ce qu\'on appelle'
+prouver 'v10 1.390.191 : la caisse redevient un geste conditionnel du pont' web/public/plateforme/pont.js \
+  "    caisse: async () => {" "    caisse: LECTURE ? null : async () => {" \
+  "$V10DI1"
+prouver 'v10 1.390.191 : les accords redemandent si le pont sait les lire' modules/socle/ecrans/entreprise/app-1.js \
+  "  function estResponsable() {" "  const accordsEnLigne = () => !!bridge.accords;
+  function estResponsable() {" \
+  "$V10DI2"
+prouver 'v10 1.390.191 : un enregistrement retire la pièce des pièces déverrouillées' modules/socle/ecrans/entreprise/app-1.js \
+  " if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };" " unlockedIds.delete(doc.id); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };" \
+  "$V10DI3"
+prouver "v10 1.390.191 : un e-mail repart avec son mode d'envoi" modules/socle/ecrans/entreprise/app-1.js \
+  "try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body }); }" "try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() }); }" \
+  "$V10DI4"
+prouver 'v10 1.390.191 : la pastille de licence revient dans le moteur' modules/socle/moteur/core-2.js \
+  "    estBeta," "    estBeta, pastilleLicence," \
+  "$V10DI5"
+prouver 'v10 1.390.191 : le pont garde une clé que personne ne demande' web/public/plateforme/pont.js \
+  "    etatsTtnDe," "    etatsTtn: remplirEtats,
+    etatsTtnDe," \
+  "$V10DI5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
