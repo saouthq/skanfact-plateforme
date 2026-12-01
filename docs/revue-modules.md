@@ -10228,3 +10228,12 @@ ou éclaire : un côté qui les couvrirait est sauté quand un autre tient ; san
 couvert vaut mieux qu'une bulle hors de l'écran, 1.390.59). Et l'étape nomme le bouton (« Facture d'acompte… », juste
 à côté) au lieu de « le menu » : il s'éclaire, et la bulle le connaît. Tests : `tests/v10/bulle-nommes-1390-168.test.ts`
 (le placement joué sur des rectangles) et la preuve V10CL1.
+
+## 1.390.169 — IFACE-11 : le compte d'un chapitre ne saute plus une étape
+
+Dans la découverte, chapitre « Vendre », le compte de la bulle passait de « 8 / 11 » à « 10 / 11 » quand une étape
+facultative était sautée : on croyait avoir perdu une étape. Le compte d'un chapitre suit maintenant la règle du compte
+sans chapitres (ENTSOCLE-9) : derrière, les étapes MONTRÉES ; devant, celles qui s'appliquent maintenant. La règle vit
+dans une fonction pure du moteur, `compteDuChapitre`, que l'en-tête de la bulle appelle. Le premier point d'IFACE-11
+(« Suivant » hors de l'écran au téléphone, aux Relances) était réglé par la 1.390.59. Tests :
+`tests/v10/compteur-chapitre-1390-169.test.ts` (le compte joué sur un chapitre à une étape sautée) et la preuve V10CM1.

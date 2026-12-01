@@ -1757,6 +1757,12 @@
     const vaut = (e, j) => { if (j <= i) return j === i || !!(montrees && montrees.has(j)); try { return !e.si || !!e.si(); } catch (_) { return false; } };
     return { nVu: p.etapes.filter(vaut).length, iVu: p.etapes.slice(0, i).filter(vaut).length };
   }
+  // Le compte d'un chapitre (PUR) : « 3 / 7 » sur les étapes MONTRÉES du chapitre — derrière, celles qu'on a vues ;
+  // devant, celles qui s'appliquent maintenant (1.390.169, IFACE-11).
+  function compteDuChapitre(etapes, c, i, montrees) {
+    const v = vusDe({ etapes: etapes.slice(c.debut, c.fin + 1) }, i - c.debut, montrees ? new Set([...montrees].map(j => j - c.debut)) : null);
+    return { dansChap: v.iVu + 1, tailleChap: Math.max(v.nVu, v.iVu + 1) };
+  }
   const compteDe = c => {
     const base = { n: c && c.p ? c.p.etapes.length : 0, attente: !!(c && c.p && enAttenteDe(c.p.etapes, c.i)),
       titre: c && c.p && c.p.etapes[c.i] ? String(c.p.etapes[c.i].titre || '') : '' };
@@ -1810,8 +1816,10 @@
     const n = p.etapes.length;
     const chaps = cur.chaps && cur.chaps.length ? cur.chaps : [{ titre: '', debut: 0, fin: n - 1 }];
     const k = chapitreDe(chaps, cur.i), c = chaps[k];
-    const dansChap = cur.i - c.debut + 1, tailleChap = c.fin - c.debut + 1;
     const avecChapitres = chaps.length > 1;
+    // (1.390.169, IFACE-11) Dans un chapitre aussi, on compte les étapes MONTRÉES : une étape facultative sautée faisait
+    // passer le compte de « 8 / 11 » à « 10 / 11 », sans un mot. La règle de `vusDe`, sur les étapes du chapitre.
+    const { dansChap, tailleChap } = avecChapitres ? compteDuChapitre(p.etapes, c, cur.i, cur.montrees) : { dansChap: cur.i - c.debut + 1, tailleChap: c.fin - c.debut + 1 };
     // Une page encore à LIRE plus loin (ses blocs ne sont connus qu'une fois à l'écran) : on ne donne
     // pas un total qui va changer — « Étape 1 sur 2 », puis « Étape 2 sur 5 », se lisait comme une
     // erreur (vu à la souris, 10.14.1).
@@ -2592,7 +2600,7 @@
   const etapeCourante = () => { const e = etape(); if (!e) return null; const c = Object.assign({}, e); delete c.el; return c; };
 
   const api = { installer, lancer, quitter, enCours, etapeCourante, suivant, precedent, chapitreSuivant, reprendre, gestePasse, consequenceDuGeste, gesteQuiOuvre, issueDeFin, phrasePasses, texteDeFin, selonFin, finsHonnetes,
-    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
+    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, compteDuChapitre, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
     chapitres, resoudre, visible, listerControles, etapesDeLaVue, blocsDe, cheminDe, PATIENCE, PATIENCE_FACULTATIVE, CONTROLES,
     nettoie, libelleDe, resumeBulle, routeDe, expliqueur, zoneur, phraseDuHaut, texteDuHaut };
   global.Visite = api;

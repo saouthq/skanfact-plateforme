@@ -34535,6 +34535,11 @@ V10CL1=$'un bouton nommé sous la cible : la bulle prend un autre côté, qui ne
 prouver 'v10 1.390.168 : bulle sur le bouton nomme' web/public/v10/visite.js \
   'if (p.ok && dansLEcran(p) && (!passe || libre(p)))' 'if (p.ok && dansLEcran(p))' \
   "$V10CL1"
+# (1.390.169) IFACE-11 : le compte d'un chapitre ne saute plus une étape
+V10CM1=$'après l\'étape sautée : « 3 / 4 », pas « 4 / 5 »'
+prouver 'v10 1.390.169 : compte de chapitre' web/public/v10/visite.js \
+  'return { dansChap: v.iVu + 1, tailleChap: Math.max(v.nVu, v.iVu + 1) };' 'return { dansChap: i - c.debut + 1, tailleChap: c.fin - c.debut + 1 };' \
+  "$V10CM1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
