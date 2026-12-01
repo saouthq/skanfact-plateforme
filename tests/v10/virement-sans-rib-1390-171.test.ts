@@ -9,7 +9,7 @@ const C = ecranDeLaPlateforme('core.js') as {
   documentHtml: (doc: Objet, client: Objet, company: Objet) => string;
   DEFAULT_COMPANY: { paymentTerms: string; paymentTermsEn: string };
 };
-const texte = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[\s  ]+/g, ' ');
+const texte = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
 const facture = (lang: string) => ({ id: 'f1', type: 'facture', number: 'FAC-2026-003', status: 'envoyée', date: '2026-11-16', clientId: 'c1', currency: 'DT', lang,
   applyStamp: true, stampFee: 1, lines: [{ label: 'Conseil', qty: 1, unitPrice: 100, vatRate: 19 }] });
 const societe = (o: Objet) => Object.assign({ name: 'Atelier', currency: 'DT', stampFee: 1, regimeTva: 'reel',

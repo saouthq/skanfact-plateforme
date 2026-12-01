@@ -22,7 +22,7 @@ describe('1.390.181 — une place pour chaque colonne, une forme pour le signe m
   });
 
   it('le panneau des totaux écrit la remise et la retenue comme money(), le signe suivi d\'une espace insécable', () => {
-    expect(C.money(-5)).toMatch(/^− 5/);
+    expect(C.money(-5)).toMatch(/^−\u00a05/);
     expect(app).toContain("${t.discount < 0 ? '+\\u00a0' : '−\\u00a0'}${nu(Math.abs(t.discount))}");
     expect(app).toContain("${t.withholding < 0 ? '+\\u00a0' : '−\\u00a0'}${nu(Math.abs(t.withholding))}");
     expect(app).toContain('<td>−\\u00a0${mt(t.withholding)}</td>');

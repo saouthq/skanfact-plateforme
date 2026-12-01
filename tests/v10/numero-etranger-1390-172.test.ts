@@ -11,7 +11,7 @@ const C = ecranDeLaPlateforme('core.js') as {
   documentHtml: (doc: Objet, client: Objet, company: Objet) => string;
 };
 const app = lireEcran('v10/app.js');
-const texte = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s  ]+/g, ' ');
+const texte = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0\u202f]+/g, ' ');
 
 describe('1.390.172 — le numéro fiscal d\'un client à l\'étranger', () => {
   it('se reconnaît à sa forme, et ne se confond ni avec un matricule ni avec un CIN', () => {
