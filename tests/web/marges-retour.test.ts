@@ -83,7 +83,7 @@ describe('les marges dans la nouvelle DA, et le retour vers la fiche', () => {
       .toEqual(['Affaires 1 *', 'Où est la marge', 'Contrats', 'Seuil de rentabilité']);
     // L'affaire : vendu, acheté, la marge et son taux, au pied le total.
     const ligne = net(await p.locator('#mg-body tr[data-pid="pr1"]').innerText());
-    expect(ligne).toBe('Câblage du hall 337,385 DT à encaisser HL Hôtel du Lac en cours 283,517 100,250 183,267 64,6 % 0,000');
+    expect(ligne).toBe('Câblage du hall 337,385 DT à encaisser HL Hôtel du Lac En cours 283,517 100,250 183,267 64,6 % 0,000');
     expect(await p.locator('#mg-an').isHidden()).toBe(true);
     // Les onglets sont ceux de la Paie (la barre segmentée), pas des onglets soulignés.
     expect(await p.locator('#mg-tabs').getAttribute('class')).toContain('pa-seg');

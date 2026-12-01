@@ -10362,3 +10362,12 @@ la retenue à la source, la retenue opérée d'un achat) et espacé ailleurs («
 client, avec une espace qui pouvait couper la ligne) : ces quatre endroits l'écrivent comme `money()`, le signe suivi d'une
 espace insécable. Tests : `tests/v10/colonnes-signe-1390-181.test.ts`, `facture-charte` et `avoir-1356` (le texte attendu
 suit), et les preuves V10CY1, V10CY2.
+
+## 1.390.182 — DIR-21 : les pastilles des affaires et des listes de prix commencent par une majuscule
+
+Le reste de DIR-21 : depuis la 1.390.44 toute pastille de statut commence par une majuscule (`statutEnTete`) — sauf trois
+écrites à la main : celles des affaires dans Marges › Affaires (« en cours », « terminée », juste sous les filtres « En
+cours », « Terminée »), celle du titre de la fiche d'une affaire, celle des affaires sur la fiche d'un client ; et les états
+des listes de prix (« en vigueur », « à venir », « terminée »). Elles passent toutes par la même règle ; la valeur rangée et
+la couleur ne changent pas. Tests : `tests/v10/pastilles-affaires-1390-182.test.ts`, `marges-retour` et `listes-prix-da`
+(le texte attendu suit), et la preuve V10CZ1.

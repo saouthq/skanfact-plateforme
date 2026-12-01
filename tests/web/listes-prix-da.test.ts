@@ -96,7 +96,7 @@ describe('les Listes de prix dans la nouvelle DA', () => {
     expect(await p.locator('#lp-resume b.ambre').count()).toBe(1);
     // La liste, dans sa carte, dit l'état de chaque liste.
     const etats = await p.locator('.lf.mg.lpx .cf-carte #lp-list tbody tr').evaluateAll((trs) => trs.map((tr) => `${tr.querySelector('b')?.textContent} : ${tr.lastElementChild?.textContent}`));
-    expect(etats.sort()).toEqual(['Chantier Ennasr : en vigueur', 'Promo printemps : à venir', 'Revendeurs 2026 : en vigueur', 'Soldes été : terminée']);
+    expect(etats.sort()).toEqual(['Chantier Ennasr : En vigueur', 'Promo printemps : À venir', 'Revendeurs 2026 : En vigueur', 'Soldes été : Terminée']);
     await p.screenshot({ path: path.join(PHOTOS, 'listes-prix-da-1.png') });
 
     // Au téléphone : rien ne déborde de la page, d'un chiffre ni de la carte.

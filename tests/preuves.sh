@@ -34606,6 +34606,11 @@ prouver 'v10 1.390.181 : la date des listes de pieces' modules/socle/ecrans/entr
 prouver 'v10 1.390.181 : le signe colle de la remise' modules/socle/ecrans/entreprise/app-1.js \
   "\${t.discount < 0 ? '+\\u00a0' : '−\\u00a0'}" "\${t.discount < 0 ? '+' : '−'}" \
   "$V10CY2"
+# (1.390.182) DIR-21 : les pastilles des affaires et des listes de prix commencent par une majuscule
+V10CZ1=$'une pastille d\'affaire passe par statutEnTete, partout où elle se dessine'
+prouver 'v10 1.390.182 : la pastille de la fiche d affaire' modules/socle/ecrans/entreprise/app-1.js \
+  '<span class="badge ${badgeSt}">${h(statutEnTete(p.status))}</span>' '<span class="badge ${badgeSt}">${h(p.status)}</span>' \
+  "$V10CZ1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

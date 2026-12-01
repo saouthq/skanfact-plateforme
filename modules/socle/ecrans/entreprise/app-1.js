@@ -12348,7 +12348,7 @@
     // « En vigueur » est la règle du moteur (`listesPrixApplicables`) : la date d'aujourd'hui entre « du » et « au ».
     const t = C.today();
     const etatListe = l => l.depuis && l.depuis > t ? 'avenir' : l.jusquau && l.jusquau < t ? 'terminee' : 'vigueur';
-    const ETATS_LP = { vigueur: '<span class="badge envoyée">en vigueur</span>', avenir: '<span class="badge">à venir</span>', terminee: '<span class="badge annulée">terminée</span>' };
+    const ETATS_LP = { vigueur: '<span class="badge envoyée">En vigueur</span>', avenir: '<span class="badge">À venir</span>', terminee: '<span class="badge annulée">Terminée</span>' };
     const chiffreL = (lbl2, val, sous, ton) => `<div class="mg-chiffre"><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
     let resume = '';
     if (ls.length) {
@@ -12736,7 +12736,7 @@
       if (!affaires.length && !contrats.length) return vide('Ni affaire ni contrat', 'Une affaire regroupe les ventes et les achats d\'un même chantier, pour voir ce qu\'il rapporte. Un contrat récurrent prépare sa facture à chaque période.', gestes);
       return `${affaires.length ? `<div class="cf-o-t"><b>Affaires</b><span class="mu">ventes moins achats rangés dedans ; « en caisse » : l'argent reçu moins l'argent payé</span></div>
         <div class="scroll-x"><table class="cf-mini"><thead><tr><th>Affaire</th><th>Statut</th><th class="r">Vendu HT</th><th class="r">Acheté HT</th><th class="r">Marge</th><th class="r">En caisse</th></tr></thead><tbody>
-        ${(fpAffaires = feuilletFiche(c.id, 'affaires', affaires)).rows.map(x => `<tr class="clic" data-pid="${h(x.id)}"><td><b>${h(x.name)}</b></td><td><span class="badge ${x.status === 'en cours' ? 'b-due' : x.status === 'terminée' ? 'b-paid' : ''}">${h(x.status)}</span></td><td class="r">${mo(x.revenue)}</td><td class="r">${mo(x.cost)}</td><td class="r"><b class="${x.margin < 0 ? 'rouge' : ''}">${mo(x.margin)}</b>${margeSansAchat(x) ? '<small>aucun achat rattaché</small>' : ''}</td><td class="r">${mo(x.cash)}</td></tr>`).join('')}
+        ${(fpAffaires = feuilletFiche(c.id, 'affaires', affaires)).rows.map(x => `<tr class="clic" data-pid="${h(x.id)}"><td><b>${h(x.name)}</b></td><td><span class="badge ${x.status === 'en cours' ? 'b-due' : x.status === 'terminée' ? 'b-paid' : ''}">${h(statutEnTete(x.status))}</span></td><td class="r">${mo(x.revenue)}</td><td class="r">${mo(x.cost)}</td><td class="r"><b class="${x.margin < 0 ? 'rouge' : ''}">${mo(x.margin)}</b>${margeSansAchat(x) ? '<small>aucun achat rattaché</small>' : ''}</td><td class="r">${mo(x.cash)}</td></tr>`).join('')}
         </tbody></table></div>${fpAffaires.pied('affaire')}` : ''}
         ${contrats.length ? `<div class="cf-o-t"><b>Contrats récurrents</b><span class="mu">chacun prépare un brouillon à sa date : tu le relis, puis tu l'émets</span></div>
         <div class="scroll-x"><table class="cf-mini"><thead><tr><th>Objet</th><th>Période</th><th>Prochaine facture</th><th class="r">HT / facture</th><th>État</th></tr></thead><tbody>
@@ -21726,7 +21726,7 @@
             ${vueA.rows.map(p => `<tr class="clickable" data-pid="${h(p.id)}">
               <td class="cn"><b>${h(p.name)}</b>${pastilleAffaire(p)}</td>
               <td class="cl">${p.clientId ? `<span class="cl-i">${pastilleClient(p.clientId)}<span><b>${h(clientName(p.clientId))}</b></span></span>` : '<span class="mu">—</span>'}</td>
-              <td class="st"><span class="badge ${p.status === 'en cours' ? 'envoyé' : p.status === 'terminée' ? 'payée' : 'brouillon'}">${h(p.status)}</span></td>
+              <td class="st"><span class="badge ${p.status === 'en cours' ? 'envoyé' : p.status === 'terminée' ? 'payée' : 'brouillon'}">${h(statutEnTete(p.status))}</span></td>
               <td class="r" data-l="Vendu HT">${lfMontant(p.revenue, cur)}</td>
               <td class="r" data-l="Coût">${lfMontant(p.cost, cur)}</td>
               ${/* (1.300.0) Un chantier en cours n'est jamais rouge pour sa marge « à ce jour » (ses achats précèdent ses factures) :
@@ -22399,7 +22399,7 @@
     $('#view').innerHTML = `
       <div class="page-head ed-tete mg-fiche-t">${retourListe('#/marges', 'marges')}<div class="ed-titre">
           <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/marges" class="ed-retour">Marges</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${h(p.name)}</span></div>
-          <div class="ed-h1"><h1>${h(p.name)}</h1><span class="badge ${badgeSt}">${h(p.status)}</span></div>
+          <div class="ed-h1"><h1>${h(p.name)}</h1><span class="badge ${badgeSt}">${h(statutEnTete(p.status))}</span></div>
           <p class="sous">${[p.clientId ? h(clientName(p.clientId)) : 'sans client précis', p.startDate ? 'depuis le ' + C.fmtDate(p.startDate) : '', p.endDate ? 'fin le ' + C.fmtDate(p.endDate) : ''].filter(Boolean).join(' · ')}</p></div>
         <div class="actions"><button class="btn" id="edit-p">Modifier</button>
           <button class="btn${vert('devis')}" id="p-devis">${lfIc('croix', 15, 2.4)} Devis</button><button class="btn${vert('achat')}" id="p-achat">${lfIc('croix', 15, 2.4)} Achat</button><button type="button" class="row-menu-btn btn ico" data-rowmenu="${h(p.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Les autres gestes" title="Les autres gestes">${lfIc('plus', 16)}</button></div></div>
