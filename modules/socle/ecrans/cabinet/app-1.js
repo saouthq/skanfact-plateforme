@@ -2320,9 +2320,16 @@
     const quand = !reste ? 'Toutes déposées'
       : !restent.length ? (ppTard.length ? `Date limite des personnes physiques passée le ${jourMois(dueTb(ppTard[0].d, moisC))}`
         : jPP === 0 ? 'Aujourd\'hui, la date limite des personnes physiques' : `Date limite des personnes physiques ${jourSemaine(duePP)} ${jourMois(duePP)} · dans ${pl(jPP, 'jour')}`)
-        : j === 0 ? `Aujourd'hui, la date limite de ${pl(tous.length, 'dossier')}`
+        : j === 0 ? `Aujourd'hui, la date limite de ${pl(tous.filter(x => dueTb(x.d, moisC) === auj).length, 'dossier')}`
           : j > 0 ? `Date limite ${jourSemaine(due)} ${jourMois(due)} · dans ${pl(j, 'jour')}`
-            : `Date limite passée le ${jourMois(due)} · ${pl(restent.length, 'dossier')} en retard`;
+            : (() => {
+              // (1.390.154, CP-5) En retard, ce qui a passé SA date : un trimestriel qui dépose plus tard n'est pas compté (les
+              // Échéances ne le comptent pas non plus) ; il se dit à part, avec sa date.
+              const tard = restent.filter(x => dueTb(x.d, moisC) < auj), plusTard = restent.filter(x => dueTb(x.d, moisC) >= auj);
+              const prochaine = plusTard.map(x => dueTb(x.d, moisC)).sort()[0];
+              if (!tard.length) return `Date limite ${jourSemaine(prochaine)} ${jourMois(prochaine)} · dans ${pl(joursEntre(auj, prochaine), 'jour')}`;
+              return `Date limite passée le ${jourMois(due)} · ${pl(tard.length, 'dossier')} en retard${plusTard.length ? ` · ${pl(plusTard.length, 'autre')} au ${jourMois(prochaine)}` : ''}`;
+            })();
     const pret = restent.length ? `${prets ? `${pl(prets, 'prête', 'prêtes')} à déposer` : 'aucune prête à déposer'} · ${restent.length - prets ? `${restent.length - prets} ${j === 0 ? `ne ${restent.length - prets > 1 ? 'le seront' : 'le sera'} pas aujourd'hui` : `pas encore ${restent.length - prets > 1 ? 'prêtes' : 'prête'}`}` : 'toutes peuvent partir'}` : '';
     const pp15 = [ppTard.length ? `${pl(ppTard.length, 'dossier')} au ${jourMois(dueTb(ppTard[0].d, moisC))} déjà en retard` : '',
       ppAvant.length && restent.length ? `${pl(ppAvant.length, 'personne physique', 'personnes physiques')} au ${jourMois(duePP)}, ${jPP === 0 ? 'aujourd\'hui' : `dans ${pl(jPP, 'jour')}`}` : ''].filter(Boolean).join(' · ');

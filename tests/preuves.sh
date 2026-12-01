@@ -34455,6 +34455,11 @@ V10BZ1=$'le second bouton n\'existe que quand une visite était prévue'
 prouver 'v10 1.390.153 : une seule porte sur l exemple pret' web/src/ecrans/ExemplePrepare.tsx \
   $'        {pret && etat.essai && avecVisite ? (' $'        {false ? (' \
   "$V10BZ1"
+# (1.390.154) CP-5 : un retard, le même compte partout
+V10CA1=$'« en retard » ne compte que les dossiers dont la date est passée'
+prouver 'v10 1.390.154 : le trimestriel compte en retard' modules/socle/ecrans/cabinet/app-1.js \
+  $'${pl(tard.length, \'dossier\')} en retard' $'${pl(restent.length, \'dossier\')} en retard' \
+  "$V10CA1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

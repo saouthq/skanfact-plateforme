@@ -106,8 +106,20 @@ describe('le Tableau de bord du Cabinet et le pont (1.338.0)', () => {
     expect(net((await p.locator('#tb-campagne .tb-h-pp').innerText()).split('\n')[0] ?? '')).toBe(`aucune prête à déposer · ${autres} · ${pp}`);
     // La date limite : le 28 de ce mois, celle des dossiers mensuels — pas celle du trimestre de l'atelier, en premier dans la liste.
     const semaine = new Date(`${auj.slice(0, 7)}-28T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long' });
-    expect(net(await p.locator('#tb-campagne .tb-h-quand').innerText())).toBe(jour < 28 ? `Date limite ${semaine} 28/${mm} · dans ${28 - jour} jour${28 - jour > 1 ? 's' : ''}`
-      : jour === 28 ? 'Aujourd\'hui, la date limite de 4 dossiers' : `Date limite passée le 28/${mm} · 4 dossiers en retard`);
+    const quand = net(await p.locator('#tb-campagne .tb-h-quand').innerText());
+    if (jour > 28) expect(quand).toMatch(new RegExp(`^Date limite passée le 28/${mm} · 3 dossiers en retard · 1 autre au \\d\\d/\\d\\d$`));
+    else expect(quand).toBe(jour < 28 ? `Date limite ${semaine} 28/${mm} · dans ${28 - jour} jour${28 - jour > 1 ? 's' : ''}` : 'Aujourd\'hui, la date limite de 3 dossiers');
+    // (1.390.154, CP-5) Le 29, la date passée : l'atelier, trimestriel, n'est pas « en retard » — il dépose plus tard, et la
+    // campagne le dit à part, avec sa date (les Échéances ne le comptaient déjà pas).
+    if (mm !== '02') {
+      const p29 = await cx.newPage();
+      await p29.clock.setFixedTime(new Date(`${auj.slice(0, 7)}-29T10:00:00+01:00`));
+      await p29.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
+      await p29.locator('#page-bord #tb-campagne').waitFor({ timeout: 20_000 });
+      await plusTard(p29);
+      expect(net(await p29.locator('#tb-campagne .tb-h-quand').innerText())).toMatch(new RegExp(`^Date limite passée le 28/${mm} · 3 dossiers en retard · 1 autre au \\d\\d/\\d\\d$`));
+      await p29.close();
+    }
 
     // La grille : le mois fini des deux clients est « à saisir », avec ses pièces ; « Pièces manquantes » n'en compte aucun.
     for (const [ent, n] of [[cafe.ent, '1 pièce reçue, à classer'], [librairie.ent, '1 pièce reçue, à classer']] as const) {

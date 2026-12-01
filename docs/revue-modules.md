@@ -10072,3 +10072,14 @@ sans la visite ». Il ouvre la même entreprise d'essai, sans lancer la visite ;
 l'exemple, la reprend quand on veut. Quand on a demandé l'exemple seul, l'écran garde son seul bouton, « Ouvrir l'exemple ».
 Test web dans `tests/web/exemple.test.ts` : le second bouton, visible, sous le premier. Aussi
 `tests/v10/exemple-sans-visite-1390-153.test.ts` et la preuve V10BZ1.
+
+## 1.390.154 — CP-5 : un retard, le même compte partout
+
+La campagne du mois, au tableau de bord du cabinet, comptait en retard tous les dossiers pas encore déposés dès que la
+date des dossiers mensuels était passée. Elle y mettait un client trimestriel, qui dépose plus tard : « 13 dossiers en
+retard » au 28/11 quand les Échéances en comptaient 12. Le retard se compte maintenant sur la date de chaque dossier :
+« Date limite passée le 28/12 · 3 dossiers en retard · 1 autre au 28/01 ». Si aucun n'a passé sa date, la phrase donne la
+prochaine. « Aujourd'hui, la date limite de N dossiers » ne compte plus que ceux qui sont dus ce jour-là. Test web dans
+`tests/web/tableau-de-bord-1338.test.ts` : l'horloge du navigateur posée au 29, un atelier trimestriel parmi trois
+mensuels (prouvé contre l'ancien code : « 4 dossiers en retard »). Aussi `tests/v10/campagne-retard-1390-154.test.ts` et la
+preuve V10CA1.
