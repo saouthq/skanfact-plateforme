@@ -34540,6 +34540,11 @@ V10CM1=$'après l\'étape sautée : « 3 / 4 », pas « 4 / 5 »'
 prouver 'v10 1.390.169 : compte de chapitre' web/public/v10/visite.js \
   'return { dansChap: v.iVu + 1, tailleChap: Math.max(v.nVu, v.iVu + 1) };' 'return { dansChap: i - c.debut + 1, tailleChap: c.fin - c.debut + 1 };' \
   "$V10CM1"
+# (1.390.170) ENTSOCLE-12 : les phrases des volets du menu se lisent
+V10CN1=$'une page déjà « Au quotidien » garde sa phrase, et porte une pastille'
+prouver 'v10 1.390.170 : phrase du volet' modules/socle/ecrans/entreprise/app-1.js \
+  '<span class="d" title="${h(phrase(p))}">${h(phrase(p))}</span>' '<span class="d">${h(dedans ? "Dans « Au quotidien »" : phrase(p))}</span>' \
+  "$V10CN1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

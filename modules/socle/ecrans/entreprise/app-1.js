@@ -3267,11 +3267,13 @@
     const rangFamille = nom => { const i = C.FAMILLES_DU_MENU.indexOf(nom); return i < 0 ? 99 : i; };
     familles.sort((a, b) => rangFamille(a.nom) - rangFamille(b.nom));
     const phrase = p => { const m = p.module ? C.moduleById(p.module) : null; return p.quoi || (m && m.quoi) || ''; };
+    // (1.390.170, ENTSOCLE-12) Une page déjà « Au quotidien » garde sa phrase dans le volet, avec une pastille : le volet
+    // « Personnel » ne disait plus que « Paie — Dans « Au quotidien » », c'est-à-dire rien de ce que la page fait.
     const ligneDuVolet = p => {
       const dedans = quotidien.includes(p.id);
       const epingle = `<button type="button" class="epingler" data-epingle="${p.id}" aria-pressed="${dedans}" title="${dedans ? 'Retirer de « Au quotidien »' : 'Épingler dans « Au quotidien »'}" aria-label="${h((dedans ? 'Retirer de « Au quotidien » : ' : 'Épingler dans « Au quotidien » : ') + p.titre)}">${dedans ? ICONE_COCHE : ICONE_EPINGLE}</button>`;
       // Une page que l'offre ferme porte son cadenas dans son volet aussi (ici, on lit ; la création attend l'offre).
-      const corps = `<span class="tuile-ic">${icone(p.id)}</span><span class="pl-t"><b>${h(p.titre)}${pageReservee(p) ? ' ' + CADENAS : ''}${enBeta(p.id) ? ' ' + PASTILLE_BETA : ''}</b><span class="d" title="${h(dedans ? '' : phrase(p))}">${h(dedans ? 'Dans « Au quotidien »' : phrase(p))}</span></span>`;
+      const corps = `<span class="tuile-ic">${icone(p.id)}</span><span class="pl-t"><b>${h(p.titre)}${pageReservee(p) ? ' ' + CADENAS : ''}${enBeta(p.id) ? ' ' + PASTILLE_BETA : ''}${dedans ? '<span class="quotidien" title="Cette page est déjà dans « Au quotidien »">Au quotidien</span>' : ''}</b><span class="d" title="${h(phrase(p))}">${h(phrase(p))}</span></span>`;
       if (aVenir(p.id)) return `<div class="ligne a-venir"><button type="button" class="pl-l" data-aller="${p.id}"><span class="tuile-ic">${icone(p.id)}</span><span class="pl-t"><b>${h(p.titre)} <span class="pastille-avenir">À venir</span></b><span class="d">Pas encore ouverte : elle arrive bientôt.</span></span></button></div>`;
       if (dedans) return `<div class="ligne"><button type="button" class="pl-l" data-aller="${p.id}">${corps}</button>${epingle}</div>`;
       // Une page qui n'a pas de compteur porte celui de sa vue (la Facturation récurrente à générer, sur « Autres pièces »),

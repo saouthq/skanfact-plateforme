@@ -10237,3 +10237,11 @@ sans chapitres (ENTSOCLE-9) : derrière, les étapes MONTRÉES ; devant, celles 
 dans une fonction pure du moteur, `compteDuChapitre`, que l'en-tête de la bulle appelle. Le premier point d'IFACE-11
 (« Suivant » hors de l'écran au téléphone, aux Relances) était réglé par la 1.390.59. Tests :
 `tests/v10/compteur-chapitre-1390-169.test.ts` (le compte joué sur un chapitre à une étape sautée) et la preuve V10CM1.
+
+## 1.390.170 — ENTSOCLE-12 : les phrases des volets du menu se lisent
+
+Dans les volets de « Tout le reste », la phrase de chaque page était coupée sur une ligne (« Ce que tu vends, avec son
+prix : po… », « Ce qui dort sur l'étagère, et le … ») : elle passe sur deux lignes au plus, entière au survol. Et une
+page déjà épinglée « Au quotidien » ne disait plus que « Dans « Au quotidien » » à la place de sa phrase : le volet
+« Personnel » ne nommait que « Paie » sans dire ce qu'elle fait. Elle garde sa phrase, et une pastille « Au quotidien »
+à côté de son nom. Tests : `tests/v10/volet-phrases-1390-170.test.ts` et la preuve V10CN1.
