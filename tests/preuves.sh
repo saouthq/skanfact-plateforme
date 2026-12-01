@@ -34250,6 +34250,19 @@ V10BC2=$'les rôles du cabinet se disent par leurs noms'
 prouver 'v10 1.390.130 c : l invitation parle d associe' modules/socle/ecrans/cabinet/app-2.js \
   $'La supervision voit tous les dossiers ; la saisie et la validation, ceux qu\'on leur confie' $'Un associé voit tous les dossiers ; un collaborateur, ceux qu\'on lui confie' \
   "$V10BC2"
+# (1.390.131) CP-26 : l'équipe et les modèles de messages s'épinglent dans « Mon cabinet »
+V10BD1=$'l\'équipe et les modèles sont épinglables'
+prouver 'v10 1.390.131 a : l equipe ne s epingle pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'const EPINGLABLES_CAB = [\'dossiers\', \'relances\', \'ecritures\', \'equipe\', \'modeles\', \'reglages\'];' $'const EPINGLABLES_CAB = [\'dossiers\', \'relances\', \'ecritures\', \'reglages\'];' \
+  "$V10BD1"
+V10BD2=$'une épingle ne survit pas à un droit perdu'
+prouver 'v10 1.390.131 b : l epingle de l equipe survit au role' modules/socle/ecrans/cabinet/app-1.js \
+  $'.filter(x => EPINGLABLES_CAB.includes(x) && epinglableDispo(x));' $'.filter(x => EPINGLABLES_CAB.includes(x));' \
+  "$V10BD2"
+V10BD3=$'épinglée, l\'entrée rejoue son geste'
+prouver 'v10 1.390.131 c : l equipe epinglee vise une page' modules/socle/ecrans/cabinet/app-1.js \
+  $'      if (GESTES_CAB[id]) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' $'      if (false) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' \
+  "$V10BD3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

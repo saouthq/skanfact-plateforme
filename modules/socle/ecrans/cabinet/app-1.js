@@ -1882,15 +1882,21 @@
   // `active` (barre.js en fait `aria-current`).
   const ORDRE_CAB = ['production', 'pieces', 'echeances', 'messages'];
   const NOMS_CAB = { priorites: 'Priorités', pieces: 'Pièces reçues', echeances: 'Échéances', production: 'Tableau de bord', messages: 'Messages',
-    dossiers: 'Tous les dossiers', relances: 'Relances', ecritures: 'Export des écritures', reglages: 'Réglages' };
+    dossiers: 'Tous les dossiers', relances: 'Relances', ecritures: 'Export des écritures', equipe: 'Équipe', modeles: 'Modèles de messages', reglages: 'Réglages' };
   // Les pages du volet « Le cabinet » qu'on épingle dans « Mon cabinet », comme l'entreprise épingle dans « Au quotidien ».
-  const EPINGLABLES_CAB = ['dossiers', 'relances', 'ecritures', 'reglages'];
-  const epinglesCab = () => (prefs.get('navEpinglesCab', null) || []).filter(x => EPINGLABLES_CAB.includes(x));
+  // (1.390.131, CP-26) L'équipe et les modèles de messages s'épinglent aussi : ce ne sont pas des pages mais des gestes
+  // (le panneau des Réglages, la fenêtre des modèles), que l'entrée épinglée rejoue par `data-cab-action`.
+  const EPINGLABLES_CAB = ['dossiers', 'relances', 'ecritures', 'equipe', 'modeles', 'reglages'];
+  const GESTES_CAB = { equipe: 'equipe', modeles: 'modeles' };
+  const epinglableDispo = id => (id === 'equipe' ? estAssocie() : id === 'modeles' ? !!api.modeles : true);
+  const icCab = id => icB(id === 'modeles' ? 'modele' : id);
+  const epinglesCab = () => (prefs.get('navEpinglesCab', null) || []).filter(x => EPINGLABLES_CAB.includes(x) && epinglableDispo(x));
   const ICONE_EPINGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg>';
   const ICONE_COCHE_EP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const BULLES_CAB = { priorites: 'Ce qui presse dans tes dossiers, le plus urgent d\'abord', pieces: 'Les photos et PDF déposés par tes clients, à classer',
     echeances: 'Les déclarations de tes dossiers, par date', production: 'Ce qui presse, puis où en est chaque dossier', messages: 'Les conversations avec tes clients',
-    dossiers: 'Le portefeuille, ses chiffres, ses filtres', relances: 'Les clients à qui des mois manquent', ecritures: 'Le mois de tous tes clients, en un fichier', reglages: 'Le cabinet, ton compte, l\'affichage' };
+    dossiers: 'Le portefeuille, ses chiffres, ses filtres', relances: 'Les clients à qui des mois manquent', ecritures: 'Le mois de tous tes clients, en un fichier',
+    equipe: 'Qui tient quel dossier', modeles: 'Les demandes de pièces prêtes', reglages: 'Le cabinet, ton compte, l\'affichage' };
   // (1.387.3) Le volet « Tout le dossier » : l'icône et la phrase de chaque écran de la comptabilité. Une clé par écran de
   // ONGLETS_COMPTA — un test confronte les tables, sinon un écran neuf naîtrait sans phrase dans le volet.
   const IC_VOLET = { saisir: 'ecritures', consulter: 'livres', cloturer: 'bilan', banque: 'banque', paie: 'paie', lettrage: 'lettrage', declaration: 'declaration', revision: 'revision' };
@@ -1932,16 +1938,18 @@
       const n = id === 'production' ? pri.urgent.length : id === 'pieces' ? comptesBarre.pieces : id === 'echeances' ? retard.length : id === 'messages' ? comptesBarre.messages : id === 'relances' ? nRel : 0;
       const ton = id === 'production' || id === 'echeances' ? 'alerte' : '';
       const tip = id === 'production' ? `${n} urgente${n > 1 ? 's' : ''}` : id === 'pieces' ? `${n} à classer` : id === 'echeances' ? `${n} en retard` : id === 'messages' ? `${n} à traiter` : id === 'relances' ? `${n} à relancer` : '';
-      return `<a href="#/${id}" data-route="${id}" class="lien${actif(id) ? ' active' : ''}" draggable="true" data-nom="${id}" data-tip="${esc(NOMS_CAB[id] + (n ? ` · ${tip}` : ''))}" title="${esc(BULLES_CAB[id])}">`
-        + `<span class="ic">${icB(id)}</span>${esc(NOMS_CAB[id])}${compte(id === 'messages' ? 'nav-messages' : `nav-${id}`, n, ton, n ? tip : '')}`
-        + `<span class="prise" title="Glisse pour ranger"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><span class="point"></span></a>`;
+      const geste = GESTES_CAB[id];
+      return `<${geste ? `button type="button" data-cab-action="${geste}"` : `a href="#/${id}" data-route="${id}"`} class="lien${actif(id) ? ' active' : ''}" draggable="true" data-nom="${id}" data-tip="${esc(NOMS_CAB[id] + (n ? ` · ${tip}` : ''))}" title="${esc(BULLES_CAB[id])}">`
+        + `<span class="ic">${icCab(id)}</span>${esc(NOMS_CAB[id])}${compte(id === 'messages' ? 'nav-messages' : `nav-${id}`, n, ton, n ? tip : '')}`
+        + `<span class="prise" title="Glisse pour ranger"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><span class="point"></span></${geste ? 'button' : 'a'}>`;
     };
     const ligneVolet = (ic, titre, sousT, attrs) => `<div class="ligne"><${attrs.href ? 'a' : 'button type="button"'} class="pl-l"${attrs.href ? ` href="${attrs.href}"` : ''}${attrs.route ? ` data-route="${attrs.route}"` : ''}${attrs.action ? ` data-cab-action="${attrs.action}"` : ''}><span class="tuile-ic">${icB(ic)}</span><span class="pl-t"><b>${esc(titre)}</b><span class="d">${esc(sousT)}</span></span>${attrs.compte || ''}</${attrs.href ? 'a' : 'button'}></div>`;
     // Une page épinglée se lit « Dans « Mon cabinet » » et mène à son entrée ; l'épingle (ou la coche) la met ou la retire.
     const ligneEpinglable = (id, compteHtml) => {
       const dedans = epingles.includes(id);
       const epingle = `<button type="button" class="epingler" data-epingle="${id}" aria-pressed="${dedans}" title="${dedans ? 'Retirer de « Mon cabinet »' : 'Épingler dans « Mon cabinet »'}" aria-label="${esc((dedans ? 'Retirer de « Mon cabinet » : ' : 'Épingler dans « Mon cabinet » : ') + NOMS_CAB[id])}">${dedans ? ICONE_COCHE_EP : ICONE_EPINGLE}</button>`;
-      const corps = `<span class="tuile-ic">${icB(id)}</span><span class="pl-t"><b>${esc(NOMS_CAB[id])}</b><span class="d">${esc(dedans ? 'Dans « Mon cabinet »' : BULLES_CAB[id])}</span></span>`;
+      const corps = `<span class="tuile-ic">${icCab(id)}</span><span class="pl-t"><b>${esc(NOMS_CAB[id])}</b><span class="d">${esc(dedans ? 'Dans « Mon cabinet »' : BULLES_CAB[id])}</span></span>`;
+      if (GESTES_CAB[id]) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action="${GESTES_CAB[id]}">${corps}</button>${epingle}</div>`;
       if (dedans) return `<div class="ligne"><button type="button" class="pl-l" data-aller="${id}">${corps}</button>${epingle}</div>`;
       return `<div class="ligne"><a href="#/${id}" data-route="${id}" class="pl-l">${corps}${compteHtml || ''}</a>${epingle}</div>`;
     };
@@ -1950,8 +1958,8 @@
       + ligneEpinglable('dossiers')
       + ligneEpinglable('relances', `<span class="nav-count compte" id="nav-relances"${nRel ? '' : ' hidden'}>${nRel || ''}</span>`)
       + ligneEpinglable('ecritures')
-      + (estAssocie() ? ligneVolet('equipe', 'Équipe', 'Qui tient quel dossier', { action: 'equipe' }) : '')
-      + (api.modeles ? ligneVolet('modele', 'Modèles de messages', 'Les demandes de pièces prêtes', { action: 'modeles' }) : '')
+      + (epinglableDispo('equipe') ? ligneEpinglable('equipe') : '')
+      + (epinglableDispo('modeles') ? ligneEpinglable('modeles') : '')
       + ligneEpinglable('reglages')
       + `</div><div class="panneau-pied"><span>${ICONE_EPINGLE} épingle une page pour l'avoir dans « Mon cabinet »</span></div></div></div>`;
     let html = `<div class="nav nav-quotidien" id="nav-1"><p class="groupe-titre">Mon cabinet${estAssocie() && !aPlusieurs() ? '' : estAssocie()

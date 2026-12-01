@@ -9857,3 +9857,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **C9** : la fenêtre « Inviter un collaborateur » et L'équipe parlaient d'« associé » et de « collaborateur » à côté d'une
   liste qui dit « Saisie », « Saisie et validation », « Supervision » : elles disent maintenant ce que voit la
   supervision, et ce que voient la saisie et la validation.
+
+## 1.390.131 — CP-26 : tout le volet « Le cabinet » s'épingle
+
+La revue indépendante du 30/11/2026 relevait que « Équipe » et « Modèles de messages » étaient les deux seules entrées du
+volet « Le cabinet » sans épingle. Ce ne sont pas des pages mais des gestes (le panneau Équipe des Réglages, la fenêtre des
+modèles) : épinglées, elles prennent place dans « Mon cabinet » et rejouent leur geste (`data-cab-action`) au lieu de viser
+une adresse qui n'existe pas. Une épingle ne survit pas à un droit perdu : l'équipe reste aux associés, les modèles à qui les
+a. Test `tests/v10/epingles-cabinet-1390-131.test.ts` ; preuves V10BD1–3.
