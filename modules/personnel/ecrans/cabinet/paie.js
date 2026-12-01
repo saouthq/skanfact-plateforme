@@ -1332,13 +1332,13 @@
     }; });
   }
 
-  // Le bulletin imprimé, celui de l'entreprise (sur une page) ; sans « À faire valider par votre comptable » : c'est le
-  // comptable qui l'imprime. Du menu de la ligne, du volet, ou de la touche P.
+  // Le bulletin imprimé, celui de l'entreprise (sur une page) ; aucune réserve sur le document remis au salarié (1.390.165,
+  // GEST-5). Du menu de la ligne, du volet, ou de la touche P.
   function imprimerBulletin(dossier, b) {
     return imprimerDocumentPaie(dossier, (C, d, so) => {
       const bulletinDuDossier = (d.payslips || []).find(p => p.id === b.id);
       if (!bulletinDuDossier) throw new Error('Ce bulletin n\'est plus dans la paie du dossier : recharge la page.');
-      return C.payslipHtml(bulletinDuDossier, d, so, { notice: false });
+      return C.payslipHtml(bulletinDuDossier, d, so);
     }, d => {
       const p = (d.payslips || []).find(y => y.id === b.id) || {};
       const sal = (d.employees || []).find(y => y.id === p.employeeId) || {};
@@ -1626,7 +1626,7 @@
           if (!p) throw new Error('Un bulletin n\'est plus dans la paie du dossier : recharge la page.');
           const nom = nomPdf(b.salarieId), titre = titreBulletinPdf(nom, s.annee, s.paieMois);
           const deja = avant.docs.find(x => x.titre === titre);
-          await api.classeur.deposerPdf(dossier.id, C.payslipHtml(p, d, societe, { notice: false }), `Bulletin_${nomDeFichier(nom)}_${mois}.pdf`, {
+          await api.classeur.deposerPdf(dossier.id, C.payslipHtml(p, d, societe), `Bulletin_${nomDeFichier(nom)}_${mois}.pdf`, {
             rubrique: 'piece', periode: mois, titre, provenance: 'la Paie du cabinet', raison: 'rien', detail: 'bulletin validé', paie: true, remplace: deja ? deja.id : null,
           });
           faits++;

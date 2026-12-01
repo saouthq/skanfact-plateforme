@@ -34512,6 +34512,15 @@ V10CI2=$'dans l\'éditeur de pièce, un prix négatif se dit sous la ligne'
 prouver 'v10 1.390.164 : prix negatif sans repere' modules/socle/ecrans/entreprise/app-1.js \
   "(Number(l.unitPrice) || 0) < 0) r.push('<span class=\"alerte\">prix négatif" "(Number(l.unitPrice) || 0) < -1e15) r.push('<span class=\"alerte\">prix négatif" \
   "$V10CI2"
+# (1.390.165) GEST-5 : rien à faire valider sur le document remis au salarié ; une réserve par écran
+V10CJ1=$'l\'étape « Déclarer » porte une seule mention « À VÉRIFIER »'
+prouver 'v10 1.390.165 : declarer deux mentions' modules/personnel/ecrans/entreprise/paie.js \
+  '<span class="mu">les dates : celles de tes réglages</span>' '<span class="mu">les dates : celles de tes réglages, À VÉRIFIER</span>' \
+  "$V10CJ1"
+V10CJ2=$'le solde de tout compte A4 ne demande plus de le faire relire'
+prouver 'v10 1.390.165 : solde a faire relire' modules/personnel/moteur/core-paie.js \
+  'Le présent solde est établi en double exemplaire.</p>' 'Le présent solde est établi en double exemplaire. <em>faites relire ce document avant signature.</em></p>' \
+  "$V10CJ2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -370,8 +370,7 @@
   // Le bulletin imprimé. Même langage visuel que les factures (accent de la société, cases claires),
   // mais un contenu réglementé : identité complète, période, détail des cotisations, cumuls de l'année.
   // La mention d'avertissement s'imprime tant que l'utilisateur ne l'a pas retirée (voir `payrollSettings`).
-  function payslipHtml(slip, data, company, opts) {
-    opts = opts || {};
+  function payslipHtml(slip, data, company) {
     const emp = (data.employees || []).find(e => e.id === slip.employeeId) || {};
     const s = payrollSettings(data);
     const c = slip.computed || computePayslip(emp, slip, s);
@@ -433,7 +432,6 @@
   .net .lbl { font-size: 10pt; font-weight: 600; }
   .net .val { font-size: 18pt; font-weight: 800; color: ${accent}; font-variant-numeric: tabular-nums; }
   .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
-  .warn { margin-top: 14px; border-left: 3px solid #c98a12; background: #fdf6e7; padding: 9px 12px; border-radius: 0 6px 6px 0; font-size: 8pt; color: #6a5320; }
   .sign { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 22px; }
   .sign .s { border: 1px dashed ${tint(0.5)}; border-radius: 8px; min-height: 60px; padding: 6px 10px; font-size: 8pt; color: #6a7480; }
   .foot { margin-top: 16px; padding-top: 8px; border-top: 1px solid #eef1f4; font-size: 7.5pt; color: #8b949e; text-align: center; }
@@ -452,10 +450,9 @@
   tr.tot td { padding-top: 4px; }
   .net { margin-top: 10px; padding: 7px 14px; }
   .net .val { line-height: 1.2; }
-  .warn { margin-top: 10px; padding: 6px 10px; line-height: 1.35; }
   .sign { margin-top: 14px; margin-bottom: 10px; break-after: avoid; }
   .foot { margin-top: auto; padding-top: 6px; break-before: avoid; }
-  table.pay tr, .who, .net, .cols, .warn, .sign, .foot { break-inside: avoid; }
+  table.pay tr, .who, .net, .cols, .sign, .foot { break-inside: avoid; }
 </style></head>
 <body><div class="page">
   <div class="head">
@@ -534,7 +531,6 @@
     </div>
   </div>
 
-  ${opts.notice === false ? '' : `<div class="warn"><b>À faire valider par votre comptable.</b> Ce bulletin est calculé à partir de barèmes saisis dans l'application (CNSS ${pct(c.rates.cnssEmployee)} % / ${pct(c.rates.cnssEmployer)} %, IRPP au barème progressif). Ces taux changent à chaque loi de finances : faites contrôler les premiers bulletins avant de les remettre.</div>`}
 
   <div class="sign">
     <div class="s">L'employeur</div>
@@ -702,7 +698,7 @@
           <tr class="tot"><td>Total du solde</td><td class="n">${fmt(round3((opts.lines || []).reduce((a, l) => a + (Number(l.amount) || 0), 0)))} ${escapeHtml(cur)}</td></tr>
         </table>
         <p class="small">Solde de congés non pris au départ : <b>${pctFr(bal.remaining)} jour${sAccord(bal.remaining)}</b>${leavePay > 0 ? `, soit ${fmt(leavePay)} ${escapeHtml(cur)} sur la base d'un mois complet` : ''}.</p>
-        <p>Le présent solde est établi en double exemplaire. <em>À VÉRIFIER : les indemnités de fin de contrat dépendent du motif de la rupture et de la convention collective applicable — faites relire ce document avant signature.</em></p>`,
+        <p>Le présent solde est établi en double exemplaire.</p>`,
       // (plateforme) 1.223.0 — les documents de la maquette. Les montants viennent des bulletins établis, jamais tapés.
       salaire: (() => {
         const L = bulletinsDe(data, e.id, t).slice(-3);

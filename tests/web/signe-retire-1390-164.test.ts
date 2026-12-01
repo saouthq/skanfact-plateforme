@@ -13,7 +13,6 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
-const net = (t: string) => t.replace(/\s+/g, ' ').trim();
 describe('un signe moins retiré se voit sur la case (1.390.164, DIR-18)', () => {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
@@ -69,7 +68,7 @@ describe('un signe moins retiré se voit sur la case (1.390.164, DIR-18)', () =>
     await p.evaluate(() => {
       const td = document.createElement('div');
       td.innerHTML = '<input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" id="essai-compte" aria-label="Compté : essai">';
-      document.querySelector('#view')!.appendChild(td);
+      document.querySelector('#view')?.appendChild(td);
     });
     const prix = p.locator('#essai-compte');
     await prix.waitFor({ timeout: 10_000 });

@@ -10185,3 +10185,16 @@ L'éditeur de pièce garde, lui, le signe moins dans le prix d'une ligne (sa cas
 passait sans un mot. Comme la quantité négative (DIR-12), la ligne le dit maintenant pendant la frappe, sans refuser :
 « prix négatif : une remise se met dans la colonne Remise, un remboursement se fait par un avoir ». Tests : `tests/web/signe-retire-1390-164.test.ts` (prouvé contre l'ancien code),
 `tests/v10/signe-retire-1390-164.test.ts`, les preuves V10CI1 et V10CI2.
+
+## 1.390.165 — GEST-5 : rien à faire valider sur le document remis au salarié
+
+Contre-vérification de l'issue 16. Le bulletin A4 que l'entreprise remet à son salarié portait un encadré orange « À
+faire valider par votre comptable… faites contrôler les premiers bulletins avant de les remettre », et le solde de tout
+compte « À VÉRIFIER… faites relire ce document avant signature ». Ces phrases s'adressent à l'employeur, pas au
+salarié : elles ne sont plus sur les documents. `payslipHtml` perd l'encadré, ses règles de style et l'option `notice`
+qui le retirait au Cabinet (plus personne ne la passe). La réserve se dit à l'écran, une fois par écran : sur la feuille
+du bulletin (« À VÉRIFIER avec ton comptable : les taux de tes réglages (CNSS, impôt) et les mentions obligatoires du
+bulletin », au lieu de trois), et sur l'étape « Déclarer » (une seule phrase qui couvre les dates, les taux, la base et
+le mois de déclaration, la forme des formulaires et le dépôt, au lieu de huit). La fenêtre du solde de tout compte la
+disait déjà. Tests : `tests/v10/bulletin-remis-1390-165.test.ts`, les preuves V10CJ1 et V10CJ2 ;
+`tests/web/cabinet-paie.test.ts` vérifie toujours que le bulletin du Cabinet ne la porte pas.
