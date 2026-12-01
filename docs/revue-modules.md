@@ -9768,3 +9768,14 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **COLLAB-17** : « 3 mois à clôturer » s'affichait chez le magasinier, le commercial, la paie, le caissier et le serveur,
   « articles en stock négatif » chez qui ne tient pas le stock. Une ligne de « À faire » qui mène à une page que le rôle ne
   lit pas en sort ; la ligne des échéances garde ce que le rôle tient (la CNSS pour la paie), comme avant.
+
+## 1.390.121 — Qui a saisi, qui a validé : le nom reste (revue du 30/11, CAB2-6, CAB2-8)
+
+- **CAB2-8** : le départ d'un collaborateur effaçait son nom — sa pièce au brouillard disait « le cabinet ». L'équipe du
+  cabinet rend désormais ses anciens membres, leur NOM seul (ni adresse, ni rôle) ; la colonne « Par » les nomme et dit
+  au survol qu'ils ont quitté le cabinet. La question « Retirer … ? » le dit avant le geste.
+- **CAB2-8, suite** : la fenêtre d'une écriture validée ne disait pas qui l'avait validée. Le serveur le gardait déjà
+  (`compta.dater_validation`, 0021) sans le rendre ; la route des écritures rend `valideePar`, et la fenêtre dit
+  « validée, n° 1 par Karima Hamdi » (« par toi » quand c'est moi).
+- **CAB2-6** : « validée par quelqu'un d'autre pendant que tu la corrigeais » nomme le collègue, et ne conseille plus à
+  la Saisie de contre-passer (le serveur le lui refuse) : elle lui dit à qui le demander.

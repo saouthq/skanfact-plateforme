@@ -34098,6 +34098,22 @@ V10AS1=$'une ligne dont la page est cachée au rôle sort de « À faire »'
 prouver 'v10 1.390.120 a : a faire garde les pages cachees au role' modules/socle/ecrans/entreprise/app-1.js \
   $'      return !(page in PARTIES_DES_PAGES) || !pageCachee(page);' $'      return true || !(page in PARTIES_DES_PAGES) || !pageCachee(page);' \
   "$V10AS1"
+V10AT1=$'le serveur rend qui a validé chaque écriture, et le nom des anciens membres seulement'
+prouver 'v10 1.390.121 a : le serveur rend qui a valide' serveur/compta/routes.ts \
+  $'valideePar: e.validee_par,' $'valideePar: null,' \
+  "$V10AT1"
+V10AT2=$'un ancien membre garde son nom, et le valideur se nomme'
+prouver 'v10 1.390.121 b : un ancien membre garde son nom' modules/socle/ecrans/cabinet/app-2.js \
+  $'|| ((S && S.anciens) || []).find(y => y.id === id)); return c && c.nom ? c.nom : \'\'; };' $'); return c && c.nom ? c.nom : \'\'; };' \
+  "$V10AT2"
+V10AT3=$'la fenêtre d\'une écriture nomme qui l\'a validée'
+prouver 'v10 1.390.121 c : la fenetre nomme le valideur' modules/socle/ecrans/cabinet/app-2.js \
+  $'${valideurSx(e) ? ` par ${esc(valideurSx(e))}' $'${false ? ` par ${esc(valideurSx(e))}' \
+  "$V10AT3"
+V10AT4=$'le pont transmet le valideur et les anciens'
+prouver 'v10 1.390.121 d : le pont rend les anciens' web/public/plateforme/pont-cabinet.js \
+  $'auteur: e.saisiePar || \'\', validePar: e.valideePar || \'\',' $'auteur: e.saisiePar || \'\',' \
+  "$V10AT4"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

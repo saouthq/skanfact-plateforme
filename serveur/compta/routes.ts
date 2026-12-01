@@ -146,6 +146,9 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
             // (1.342.0) Qui l'a saisie : un identifiant d'utilisateur, rien d'autre. Le Cabinet y lit lequel de SES collaborateurs a
             // saisi un brouillard (la colonne « Par » disait « le cabinet » pour tous) ; un identifiant qu'il ne connaît pas ne lui dit rien.
             saisiePar: e.saisie_par,
+            // (1.390.121, revue du 30/11, CAB2-6 et CAB2-8) Qui l'a validée (posé par compta.dater_validation, 0021) : la fenêtre
+            // d'une écriture et le refus « validée pendant que tu la corrigeais » disaient « quelqu'un d'autre ».
+            valideePar: e.validee_par,
             contrepassee: corrigee(e.id, 'contre_passation'), extournee: corrigee(e.id, 'extourne'),
             lignes: lignes.filter((l) => l.ecriture === e.id).map((l) => ({
               id: l.id, compte: l.compte, libelle: l.libelle, debit: m(l.debit), credit: m(l.credit), tauxTva: l.taux_tva === null ? null : versTexte(l.taux_tva, 4),

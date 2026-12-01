@@ -292,7 +292,7 @@
     const [moi, mes, porte, lues, mois, regles, eq] = await Promise.all([appel('GET', '/moi'), appel('GET', '/cabinets'), appel('GET', `/cabinets/${cabinetId}/portefeuille`),
       appel('GET', `/cabinets/${cabinetId}/fiches`), appel('GET', `/cabinets/${cabinetId}/mois?depuis=${depuis}`), appel('GET', `/cabinets/${cabinetId}/reglages`),
       appel('GET', `/cabinets/${cabinetId}/equipe`)]);
-    equipeLue = { membres: eq.membres || [], invitations: eq.invitations || [], affectations: eq.affectations || [] }; /** @type {any} */ (window).__beta = (moi && moi.compte && moi.compte.beta) || [];
+    equipeLue = { membres: eq.membres || [], anciens: eq.anciens || [], invitations: eq.invitations || [], affectations: eq.affectations || [] }; /** @type {any} */ (window).__beta = (moi && moi.compte && moi.compte.beta) || [];
     mandats.clear();
     for (const d of porte.dossiers || []) mandats.set(d.entreprise, d.mandat);
     reglages = { contenu: regles.contenu || {}, revision: regles.revision ?? null };
@@ -335,6 +335,8 @@
     for (const k of REGLAGES_V10) if (c[k] !== undefined && c[k] !== null) settings[k] = c[k];
     const etat = K.migrate({ cabinet: { name: cab.nom, email: String(c.email || ''), phone: String(c.phone || '') }, dossiers: liste, settings });
     etat.collaborateurs = equipeLue.membres.map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom, role: VERS_V10[m.roles[0]] || 'saisie', actif: true, poste: m.email, creeLe: null }));
+    // (1.390.121, CAB2-8) Les anciens membres, nommés seulement : une pièce qu'ils ont saisie ou validée garde leur nom.
+    etat.anciens = (equipeLue.anciens || []).map((/** @type {any} */ m) => ({ id: m.utilisateur, nom: m.nom }));
     // Ce que la banque apprend pour tous les clients du cabinet (0023) : la v10 le gardait dans son état.
     etat.banques = reglages.contenu.banques || {};
     etat.libelles = reglages.contenu.libelles || [];
@@ -537,7 +539,7 @@
         // (1.125.0) L'achat du client porte-t-il un justificatif ? oui, non, ou null (inconnu : pas un achat).
         justifClient: typeof e.justificatif === 'boolean' ? e.justificatif : null, ...(e.attente ? { attente: true, refus: e.refus } : {}),
         statut: e.statut === 'validee' ? (e.contrepassee ? 'contrepassee' : 'validee') : 'brouillard',
-        auteur: e.saisiePar || '', creeLe: 0, valideeLe: e.valideeLe ? Date.parse(e.valideeLe) : null,
+        auteur: e.saisiePar || '', validePar: e.valideePar || '', creeLe: 0, valideeLe: e.valideeLe ? Date.parse(e.valideeLe) : null,
         contrepasseDe: e.origine.type === 'contre_passation' ? e.origine.id : null,
         extourneDe: e.origine.type === 'extourne' ? e.origine.id : null, extourne: false, extourneeLe: null,
         lignes: e.lignes.map((/** @type {any} */ l) => ({
@@ -1119,7 +1121,7 @@
   let nomDuCabinet = '';
   // L'équipe du cabinet lue au serveur (brique 46), et le mandat de chaque dossier.
   /** @type {{ membres: any[], invitations: any[], affectations: any[] }} */
-  let equipeLue = { membres: [], invitations: [], affectations: [] };
+  let equipeLue = { membres: [], anciens: [], invitations: [], affectations: [] };
   /** @type {Map<string, string>} */
   const mandats = new Map();
   // Les rôles de la v10 et ceux du serveur : « Saisie et validation » est le collaborateur (03 § 3).

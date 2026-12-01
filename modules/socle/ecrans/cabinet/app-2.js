@@ -2855,7 +2855,12 @@
   const TAUX_PROPOSES_SX = ['7', '13', '19'];
   // (1.342.0) Le collaborateur qui a saisi une écriture (le serveur le dit) : la colonne « Par » du brouillard disait « le cabinet »
   // pour tous, alors que c'est ce que regarde celui qui valide. Un identifiant hors de l'équipe (le client, un ancien) : rien.
-  const collabNomSx = id => { const c = id && ((S && S.collaborateurs) || []).find(y => y.id === id); return c && c.nom ? c.nom : ''; };
+  // (1.390.121, revue du 30/11, CAB2-8) Un ancien membre garde son nom (le pont le rend, nommé seulement) : sa pièce
+  // disait « le cabinet » dès son départ. `ancienSx` dit qu'il n'est plus dans l'équipe.
+  const ancienSx = id => !!(id && !((S && S.collaborateurs) || []).some(y => y.id === id) && ((S && S.anciens) || []).some(y => y.id === id));
+  const collabNomSx = id => { const c = id && (((S && S.collaborateurs) || []).find(y => y.id === id) || ((S && S.anciens) || []).find(y => y.id === id)); return c && c.nom ? c.nom : ''; };
+  // Qui a validé une écriture (le serveur le garde, compta.dater_validation) ; « toi » quand c'est moi.
+  const valideurSx = e => (e && e.validePar ? (e.validePar === (S && S.moi) ? 'toi' : collabNomSx(e.validePar)) : '');
   function tauxVusSx() {
     const vus = new Set([...TAUX_PROPOSES_SX, ...ecrituresSx().filter(achatSx).map(tauxDeSx).filter(t => t !== 'sans' && t !== 'mixte')]);
     return [...vus].sort((a, b) => Number(a) - Number(b));
@@ -4186,7 +4191,7 @@
               /* (1.215.0, la maquette) Plus de colonne « État » qui dit « équilibrée » sur chaque ligne : seul ce qui ne va pas se dit, sous le libellé. */
               e.attente ? (e.refus ? `<small class="err-inline sa-refusee" title="${esc(e.refus)}">refusée : ${esc(e.refus)}</small>` : ' <span class="badge sa-attente">attend le réseau</span>')
               : t.equilibre ? '' : `<small class="err-inline sx-bl-ecart">écart ${esc(montant(t.ecart))}</small>`}</td>
-            <td class="c">${(q => `<span class="sx-par" title="${esc(q)}">${esc(q === 'le cabinet' ? initialesDe((S.cabinet && S.cabinet.name) || 'Cabinet') : q === 'reprise' ? 'AN' : initialesDe(q))}<span class="sr">${esc(q)}</span></span>`)(e.source === 'skanfact' && !dossier.manual ? (prenomCl(dossier.contact) || 'le client') : e.source === 'an' ? 'reprise' : collabNomSx(e.auteur) || 'le cabinet')}</td>
+            <td class="c">${(q => `<span class="sx-par" title="${esc(q)}${ancienSx(e.auteur) ? ' (a quitté le cabinet)' : ''}">${esc(q === 'le cabinet' ? initialesDe((S.cabinet && S.cabinet.name) || 'Cabinet') : q === 'reprise' ? 'AN' : initialesDe(q))}<span class="sr">${esc(q)}</span></span>`)(e.source === 'skanfact' && !dossier.manual ? (prenomCl(dossier.contact) || 'le client') : e.source === 'an' ? 'reprise' : collabNomSx(e.auteur) || 'le cabinet')}</td>
             <td class="r nw">${esc(montant(t.debit))}</td>
             <td class="actions row-actions">${RowMenu.bouton('B:' + e.id, '⋯', 'sx-bl-plus').replace('<button ', `<button aria-label="Plus de gestes pour ${esc(e.piece || 'cette écriture')}" `)}</td></tr>`;
         }).join('')}</tbody></table></div>${pagerBrouillard}</div>`
@@ -4259,7 +4264,7 @@
       const s = livresState;
       try { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; } catch (_) { /* le livre se relira au prochain dessin */ }
       const v = ((s.livre && s.livre.ecritures) || []).find(x => x.id === p.id);
-      await infoHtml('Validée pendant que tu la corrigeais', `<p>Cette écriture a été <b>validée</b> par quelqu'un d'autre${v && v.numero ? ` sous le n° ${esc(String(v.numero))}` : ''} pendant que tu la corrigeais : <b>ta correction n'y est pas</b>. Une écriture validée ne se modifie plus ; pour la corriger, contre-passe-la depuis le livre-journal, puis écris la bonne version.</p>${recopie ? `<p>Ta version, pour la réécrire :</p>${recopie}` : ''}`);
+      await infoHtml('Validée pendant que tu la corrigeais', `<p>Cette écriture a été <b>validée</b> par ${valideurSx(v) && valideurSx(v) !== 'toi' ? `<b>${esc(valideurSx(v))}</b>` : 'quelqu\'un d\'autre'}${v && v.numero ? ` sous le n° ${esc(String(v.numero))}` : ''} pendant que tu la corrigeais : <b>ta correction n'y est pas</b>. Une écriture validée ne se modifie plus ; pour la corriger, ${peutValiderCl(dossier) ? 'contre-passe-la depuis le livre-journal' : `demande à ${esc(reviseurCl(dossier))} de la contre-passer depuis le livre-journal (la saisie ne contre-passe pas)`}, puis écris la bonne version.</p>${recopie ? `<p>Ta version, pour la réécrire :</p>${recopie}` : ''}`);
       saisieState.piece = pieceVide(p.journal, p.date);
       drawLivres(root, dossier);
       return;
@@ -5264,7 +5269,7 @@
     if (!e) return;
     const nom = nomDeCompte();
     const t = KC.soldeDeLignes(e.lignes || []);
-    const etat = e.statut === 'brouillard' ? 'au brouillard, sans numéro' : e.statut === 'contrepassee' ? `contre-passée (n°\u00a0${e.numero || '—'})` : `validée, n°\u00a0${e.numero || '—'}`;
+    const etat = e.statut === 'brouillard' ? 'au brouillard, sans numéro' : e.statut === 'contrepassee' ? `contre-passée (n°\u00a0${e.numero || '—'})` : `validée, n°\u00a0${e.numero || '—'}${valideurSx(e) ? ` par ${esc(valideurSx(e))}${ancienSx(e.validePar) ? ' (qui a quitté le cabinet)' : ''}` : ''}`;
     const jl = ((livresState.livre && livresState.livre.journaux) || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === e.journal);
     const justif = e.pieceJointe ? `Justificatif joint au cabinet : ${esc(String(e.pieceJointe).split(/[\\/]/).pop())}.` : e.justifClient === true ? 'Justificatif joint par le client à son achat, dans SkanFact.' : 'Aucun justificatif joint.';
     return infoHtml(`${e.piece || '(sans référence)'} · ${fmtJour(e.date)}`,
@@ -7450,7 +7455,7 @@
   async function retirerCollaborateur(c) {
     const ok = await confirmDialog(`Retirer ${c.nom} ?`,
       // (1.390.28, issue 6 CAB-19) Le neutre : « qu'il a validées », « Il n'ouvrira plus » se lisaient pour Rim comme pour Karim.
-      '<p>Son nom <strong>reste</strong> sur les écritures validées sous son nom : une piste d\'audit ne s\'efface pas, '
+      '<p>Son nom <strong>reste</strong> sur les écritures saisies ou validées sous son nom, brouillards compris (1.390.121) : une piste d\'audit ne s\'efface pas, '
       + `et c'est elle que lit un contrôle.</p><p>${esc(c.nom)} n'ouvrira plus le cabinet ni les dossiers qui lui étaient confiés ; `
       + 'son compte, lui, reste le sien.</p>'
       // (1.390.110, revue du 30/11, CAB2-7) Ce qui est en cours chez cette personne, dit avant le geste : les dossiers qu'elle

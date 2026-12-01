@@ -895,13 +895,18 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const membres = (await tx.query(`select m.id membre, m.utilisateur, u.nom, u.email, m.roles from socle.membre m
         join socle.utilisateur u on u.id = m.utilisateur where m.organisation = $1 and m.actif order by lower(u.nom), u.nom, m.id`, [cabinet])).rows;
       if (!membres.length) return introuvable;
+      // (1.390.121, revue du 30/11, CAB2-8) Les anciens membres : leur NOM seul, pour qu'une écriture qu'ils ont saisie ou
+      // validée garde qui l'a faite après leur départ (elle disait « le cabinet »). Ni adresse ni rôle.
+      const anciens = (await tx.query(`select distinct m.utilisateur, u.nom from socle.membre m join socle.utilisateur u on u.id = m.utilisateur
+        where m.organisation = $1 and not m.actif and not exists (select 1 from socle.membre a where a.organisation = $1 and a.utilisateur = m.utilisateur and a.actif)
+        order by u.nom`, [cabinet])).rows;
       const affectations = (await tx.query(`select a.mandat, d.entreprise, a.membre, a.role from socle.mandat_affectation a
         join socle.mandat d on d.id = a.mandat where d.cabinet = $1 and d.statut = 'actif' order by d.entreprise, a.membre`, [cabinet])).rows;
       const invitations = (await tx.query(`select id, email, roles, expire_le, courriel, courriel_le from socle.invitation
         where organisation = $1 and acceptee_le is null and annulee_le is null and expire_le > now() order by cree_le`, [cabinet])).rows as { id: string; email: string; roles: string[]; expire_le: Date; courriel: string | null; courriel_le: Date | null }[];
       return {
         corps: {
-          membres, affectations,
+          membres, anciens, affectations,
           // Ce que son e-mail est devenu (0124 ; 0138 : « sans réponse » au-delà de dix minutes sans réponse du relais).
           invitations: invitations.map((i) => ({ id: i.id, email: i.email, role: i.roles[0], expire: i.expire_le.toISOString(),
             courriel: etatVu(i.courriel, i.courriel_le, (ctx.maintenant ?? (() => new Date()))()) })),

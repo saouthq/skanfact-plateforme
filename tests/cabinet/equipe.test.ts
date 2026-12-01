@@ -100,6 +100,8 @@ describe('l\'équipe du cabinet', () => {
     expect((await appeler('GET', '/cabinets', amine.jeton)).corps.cabinets).toEqual([]);
     expect((await appeler('GET', `/entreprises/${cafe}/compta/ecritures?limite=10`, amine.jeton)).statut).toBe(404);
     expect((await equipe(cabinet, associe)).membres.map((m) => m.nom)).toEqual(['associe']);
+    // (1.390.121, CAB2-8) Retirée, elle garde son NOM pour ses écritures (ni adresse, ni rôle) ; elle n'est plus un membre.
+    expect((await appeler('GET', `/cabinets/${cabinet}/equipe`, associe.jeton)).corps.anciens).toEqual([{ utilisateur: amine.utilisateur, nom: 'Amine' }]);
     const traces = (await admin.query(`select geste from socle.audit where objet_id = $1 and geste like 'cabinet.equipe.%' order by instant, id`, [cabinet])).rows.map((x) => x.geste);
     expect(traces).toEqual(['cabinet.equipe.inviter', 'cabinet.equipe.accepter', 'cabinet.equipe.retirer']);
   });
