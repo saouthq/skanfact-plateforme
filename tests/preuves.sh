@@ -20789,7 +20789,7 @@ prouver 'facture guidée 1 : la barre d’ajout passée, la désignation visée 
           texte: 'Tape ce que tu vends : SkanFact te propose ce qui ressemble dans ton catalogue, avec son prix. <b>Entrée</b> ajoute l\\'article choisi, ou une ligne libre avec ce que tu as tapé.',
           action: 'Tape ce que tu factures" "$T_FACG"
 prouver 'facture guidée 2 : « Choisis le client » visé dans une case cachée, la visite saute à « Les autres cases »' modules/socle/visites/visites.js \
-  "{ cible: ['#ed-pourqui', '#ed-client', combo('clientId')], cote: 'droite', faire: 'valeur', bouton: 'C\\'est fait',
+  "{ cible: ['#ed-pourqui', '#ed-client', combo('clientId')], cote: 'droite', faire: 'valeur', choix: true, bouton: 'C\\'est fait',
           titre: 'Choisis le client', texte: 'Clique dans la liste, tape les premières lettres de son nom, et choisis-le. S\\'il n\\'existe pas encore, « + Nouveau client » en bas de la liste le crée sans quitter la facture." "{ cible: combo('clientId'), cote: 'droite', faire: 'valeur', bouton: 'C\\'est fait',
           titre: 'Choisis le client', texte: 'Clique dans la liste, tape les premières lettres de son nom, et choisis-le. S\\'il n\\'existe pas encore, « + Nouveau client » en bas de la liste le crée sans quitter la facture." "$T_FACG"
 T_L7="L7 : un écran part en brotli préparé à la construction ; retouché depuis, il se recompresse ; « nom.br » ne se lit pas seul"
@@ -31529,8 +31529,8 @@ prouver $'l1-entree11-pas-de-message-en-double' web/src/geste.ts \
   $'    toast(v.texte, true);' \
   $'la connexion : un formulaire vide nomme chaque case sans message en double ; un refus garde sa place, vide le mot de passe et le montre ; trop d\'essais fait attendre le bouton ; un code périmé propose de recommencer ; « Précédent » revient ; le thème choisi se retient (issue 4)'
 prouver $'l1-entree10-le-mot-de-passe-refuse-se-vide' web/src/ecrans/Connexion.tsx \
-  $'      if (r.corps.etat === \'refuse\') { setMotDePasse(\'\'); g.refuser({ ...refusDe(r), champ: \'motDePasse\' }); }' \
-  $'      if (r.corps.etat === \'refuse\') { g.refuser(refusDe(r)); }' \
+  $'      if (r.corps.etat === \'refuse\' || r.corps.etat === \'attendre\') { setMotDePasse(\'\'); g.refuser({ ...refusDe(r), champ: \'motDePasse\' }); }' \
+  $'      if (r.corps.etat === \'refuse\' || r.corps.etat === \'attendre\') { g.refuser(refusDe(r)); }' \
   $'la connexion : un formulaire vide nomme chaque case sans message en double ; un refus garde sa place, vide le mot de passe et le montre ; trop d\'essais fait attendre le bouton ; un code périmé propose de recommencer ; « Précédent » revient ; le thème choisi se retient (issue 4)'
 prouver $'l1-entree10-trop-d-essais-fait-attendre' web/src/ecrans/Connexion.tsx \
   $'eteint={reste > 0}>' \

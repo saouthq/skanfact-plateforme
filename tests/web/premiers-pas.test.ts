@@ -205,7 +205,7 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     await panneau(p).waitFor({ timeout: 20_000 });
     const code = ligne(p, 'Protège ton compte');
     await expect.poll(() => code.getAttribute('class'), { timeout: 15_000 }).not.toContain('fait');
-    expect(net(await code.innerText())).toContain('Un code par SMS ou dans une application');
+    expect(net(await code.innerText())).toContain('Ton code de connexion, par SMS ou dans une application');
     await code.getByRole('button', { name: 'Choisir mon code', exact: true }).click();
     await p.locator('#cpt-code').waitFor({ timeout: 15_000 });
     expect(await p.locator('#cpt-etat').innerText()).toBe('Mot de passe seul');
