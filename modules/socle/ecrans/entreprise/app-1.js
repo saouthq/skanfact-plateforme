@@ -5036,6 +5036,13 @@
     const restOf = d => d.type === 'facture' && d.status !== 'brouillon' ? balance(d).remaining : null;
     const cols = [
       { key: 'number', label: 'Numéro', cls: 'nw', val: d => (d.number ? '1' : '0') + (d.number || ''), get: d => `<strong>${d.number ? h(d.number) : '<span class="muted">Brouillon</span>'}</strong>${marqueJustif(d.attachments)}${justifTrouve(d.attachments, opts.q && opts.q())}` },
+      opts.hideClient
+        ? { key: 'subject', label: 'Objet', asc: true, val: d => (d.subject || '').toLowerCase(), get: d => h(d.subject || '') || '<span class="muted">—</span>' }
+        : { key: 'client', label: 'Client', asc: true, val: d => nomClientPiece(d).toLowerCase(), get: d => `${h(nomClientPiece(d))}${d.subject ? `<div class="small muted">${h(d.subject)}</div>` : ''}` },
+      { key: 'date', label: 'Date', val: d => d.date || '', get: d => C.fmtDate(d.date) },
+      // (1.390.181, DIR-22) L'échéance, la référence ou la validité vient APRÈS le client et la date, comme dans la liste des
+      // factures : « Numéro, Échéance, Client, Date » d'un côté et « Numéro, Client, Date, Échéance » de l'autre faisaient
+      // chercher la même colonne à deux places.
       opts.extra
         ? (opts.extra === 'proforma'
           ? { key: 'due', label: 'Échéance', val: d => d.dueDate || '', get: d => C.fmtDate(d.dueDate) }
@@ -5043,10 +5050,6 @@
         : opts.quotes
           ? { key: 'due', label: 'Valable jusqu\'au', val: d => d.dueDate || '', get: d => C.fmtDate(d.dueDate) }
           : { key: 'type', label: 'Type', asc: true, val: d => d.type, get: d => C.docLabel(d.type, company()) },
-      opts.hideClient
-        ? { key: 'subject', label: 'Objet', asc: true, val: d => (d.subject || '').toLowerCase(), get: d => h(d.subject || '') || '<span class="muted">—</span>' }
-        : { key: 'client', label: 'Client', asc: true, val: d => nomClientPiece(d).toLowerCase(), get: d => `${h(nomClientPiece(d))}${d.subject ? `<div class="small muted">${h(d.subject)}</div>` : ''}` },
-      { key: 'date', label: 'Date', val: d => d.date || '', get: d => C.fmtDate(d.date) },
       { key: 'status', label: 'Statut', val: d => effStatus(d), get: d => `${statusBadge(d)}${d.type === 'devis' ? dejaFacture(d) : ''}${bridge.etatsTtn && company().efacture === true && (d.type === 'facture' || d.type === 'avoir') && d.number && !d.ticket ? `<span class="ttn-etat" data-ttn="${h(d.id)}"></span>` : ''}` },
       // Le tri compare des montants CONVERTIS (10.14.1, DEV-15) : trier 952,30 € après 2 000 DT
       // classait une facture de 3 190 DT derrière une de 2 000. L'affichage reste dans la devise de la pièce.
@@ -8953,12 +8956,12 @@
               ? `rien n'est dû sur ${h(leAutre)} : seule la facture se paie` : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`;
         } else $('#totals').innerHTML = `<table class="ed-tot">
           <tr><td>Total HT</td><td>${nu(t.totalHT)}</td></tr>
-          ${t.discount ? `<tr><td>Remise ${pct(t.discountRate)} %</td><td>${t.discount < 0 ? '+' : '−'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
+          ${t.discount ? `<tr><td>Remise ${pct(t.discountRate)} %</td><td>${t.discount < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.discount))}</td></tr><tr><td>Net HT</td><td>${nu(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)} % <small class="muted">(À VÉRIFIER)</small></td><td>${nu(t.fodec)}</td></tr>` : ''}
           ${lignesTva}
           ${doc.export ? `<tr><td>Timbre fiscal · exonéré à l'export</td><td>—</td></tr>` : t.stamp ? `<tr><td>Timbre fiscal</td><td>${nu(t.stamp)}</td></tr>` : ''}
           <tr class="trait"><td>Total TTC</td><td>${nu(t.totalTTC)}</td></tr>
-          ${t.withholding ? `<tr class="retenue"><td>Retenue à la source ${pct(t.withholdingRate)} %${t.withholdingBase ? ` <span class="muted">sur ${nu(t.withholdingBase)}</span>` : ''}</td><td>${t.withholding < 0 ? '+' : '−'}${nu(Math.abs(t.withholding))}</td></tr>` : ''}
+          ${t.withholding ? `<tr class="retenue"><td>Retenue à la source ${pct(t.withholdingRate)} %${t.withholdingBase ? ` <span class="muted">sur ${nu(t.withholdingBase)}</span>` : ''}</td><td>${t.withholding < 0 ? '+\u00a0' : '−\u00a0'}${nu(Math.abs(t.withholding))}</td></tr>` : ''}
         </table>
         ${isQ ? `<div class="ed-net"><span class="k">Total du devis TTC</span><span class="v"><b>${nu(t.totalTTC)}</b> <small>${h(cur)}</small></span><span class="s">${doc.dueDate ? `valable jusqu'au ${C.fmtDate(doc.dueDate)}` : 'sans date de validité'}</span></div>${(() => {
           // Ce que le client paiera quand le devis deviendra une facture : le timbre et la retenue de sa fiche s'y ajoutent.
@@ -12173,7 +12176,7 @@
         : r.etranger ? '<span class="mu">à l\'étranger</span><small>sans matricule tunisien</small>' : '<span class="manque">à renseigner</span><small>El Fatoora le demandera</small>';
       const ct = `${c.phone ? `<span>${telLisible(c.phone)}</span>` : '<span class="mu">—</span>'}${c.email ? `<span class="ellipse" title="${h(c.email)}">${h(c.email)}</span>` : '<span class="manque">pas d\'e-mail</span>'}`;
       const net = r.sum.net;
-      const doit = net > 0.0005 ? `${m(net)}<small${r.retard > 0.0005 ? ' class="rouge"' : ''}>${r.retard > 0.0005 ? `dont ${m(r.retard)} en retard` : r.sum.aRendre > 0.0005 ? `− ${m(r.sum.aRendre)} payés en trop` : 'rien en retard'}</small>`
+      const doit = net > 0.0005 ? `${m(net)}<small${r.retard > 0.0005 ? ' class="rouge"' : ''}>${r.retard > 0.0005 ? `dont ${m(r.retard)} en retard` : r.sum.aRendre > 0.0005 ? `−\u00a0${m(r.sum.aRendre)} payés en trop` : 'rien en retard'}</small>`
         : net < -0.0005 ? `<span class="trop" title="Payé en trop ou avoir libre : à lui rendre, ou à déduire de sa prochaine facture">${m(-net)} en sa faveur</span>` : '<span class="mu">—</span>';
       const der = r.der ? `${h(r.der.number || 'Brouillon')}<small>${C.fmtDate(r.der.date)}</small>` : '<span class="mu">—</span>';
       const rel = r.relances[0];
@@ -19726,7 +19729,7 @@
           : t.deductibleVAT !== t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(t.deductibleVAT)}</td></tr>` : t.totalVAT > 0.0005 ? `<tr class="ac-sous ok"><td>toute déductible</td><td>${lfIc('coche', 13, 2.6)}</td></tr>` : '<tr class="ac-sous ac-reserve" aria-hidden="true"><td>\u00a0</td><td></td></tr>'}
         ${t.fees ? `<tr><td>Timbre et frais</td><td>${mt(t.fees)}</td></tr>` : ''}
         <tr class="ac-sep"><td>Total TTC</td><td>${mt(t.totalTTC)}</td></tr>
-        ${t.withholding ? `<tr class="ac-neg"><td>Retenue opérée ${pct(t.withholdingRate)} %</td><td>−${mt(t.withholding)}</td></tr>` : noteRs && noteRs.ton === 'ok' ? `<tr class="ac-sous" id="b-exo" title="${h(noteRs.texte)}"><td>Retenue · fournisseur exonéré</td><td>aucune</td></tr>` : ''}
+        ${t.withholding ? `<tr class="ac-neg"><td>Retenue opérée ${pct(t.withholdingRate)} %</td><td>−\u00a0${mt(t.withholding)}</td></tr>` : noteRs && noteRs.ton === 'ok' ? `<tr class="ac-sous" id="b-exo" title="${h(noteRs.texte)}"><td>Retenue · fournisseur exonéré</td><td>aucune</td></tr>` : ''}
         ${noteRs && noteRs.ton !== 'ok' ? `<tr><td colspan="2" class="small ${noteRs.ton === 'warn' ? 'warn-text' : 'muted'}" id="b-exo"><div class="note-totaux">${h(noteRs.texte)}</div></td></tr>` : ''}
         <tr class="grand ac-grand"><td colspan="2"><div class="ed-net"><span class="k">${motNetAchat() || 'Net à payer au fournisseur'}</span><span class="v"><b>${C.money(t.netToPay, null, C.decimalsFor(cur))}</b> <small>${h(cur)}</small></span>${/* (1.354.0) Joué : au premier montant, « toute déductible » et « TVA récupérable » naissaient et poussaient « Enregistrer l'achat » de 32 px sous le curseur. Les deux lignes ont leur place dès la pièce vide. */''}<span class="s" id="b-sous-net">${sousNet || '\u00a0'}</span></div></td></tr>
       </table>`;

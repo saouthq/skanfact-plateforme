@@ -10351,3 +10351,14 @@ déjà sa phrase), au téléphone aussi. Et le bloc « Avant d'enregistrer » pa
 choisi ou à choisir, les lignes à commander, les lignes sans prix, les lignes sans quantité ; chaque point se coche pendant
 la saisie. Les en-têtes en capitales au téléphone sont partis en 1.390.177 ; la liste « Statut » reste (décidé).
 Tests : `tests/web/commandes-fournisseurs.test.ts`, `tests/v10/commande-avant-1390-180.test.ts` et la preuve V10CX1.
+
+## 1.390.181 — DIR-22 : une place pour chaque colonne, une forme pour le signe moins
+
+La revue indépendante (DIR-22) : les « Autres pièces » mettaient l'échéance (la référence pour un bon, la validité pour un
+devis) entre le numéro et le client — « Numéro, Échéance, Client, Date » — quand la liste des factures écrit « Numéro,
+Client, Date, Échéance » : on cherchait la même colonne à deux places. Elle vient maintenant après le client et la date,
+dans toutes les listes de pièces. Et le signe moins s'écrivait collé dans le panneau des totaux (« Remise 10 % −37,690 »,
+la retenue à la source, la retenue opérée d'un achat) et espacé ailleurs (« − 297,500 payés en trop » sur la fiche d'un
+client, avec une espace qui pouvait couper la ligne) : ces quatre endroits l'écrivent comme `money()`, le signe suivi d'une
+espace insécable. Tests : `tests/v10/colonnes-signe-1390-181.test.ts`, `facture-charte` et `avoir-1356` (le texte attendu
+suit), et les preuves V10CY1, V10CY2.

@@ -34597,6 +34597,15 @@ V10CX1=$'une commande neuve porte « Avant d\'enregistrer », relu à chaque sai
 prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/socle/ecrans/entreprise/app-1.js \
   'onPick: v => { o.supplierId = v; touch(); avantCF(); }' 'onPick: v => { o.supplierId = v; touch(); }' \
   "$V10CX1"
+# (1.390.181) DIR-22 : une place pour chaque colonne, une forme pour le signe moins
+V10CY1=$'dans les listes de pièces, le client et la date viennent avant l\'échéance, la référence ou la validité'
+V10CY2=$'le panneau des totaux écrit la remise et la retenue comme money(), le signe suivi d\'une espace insécable'
+prouver 'v10 1.390.181 : la date des listes de pieces' modules/socle/ecrans/entreprise/app-1.js \
+  "      { key: 'date', label: 'Date', val: d => d.date || '', get: d => C.fmtDate(d.date) }," '      void 0,' \
+  "$V10CY1"
+prouver 'v10 1.390.181 : le signe colle de la remise' modules/socle/ecrans/entreprise/app-1.js \
+  "\${t.discount < 0 ? '+\\u00a0' : '−\\u00a0'}" "\${t.discount < 0 ? '+' : '−'}" \
+  "$V10CY2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
