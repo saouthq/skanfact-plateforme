@@ -34592,6 +34592,11 @@ V10CW1='les Paramètres ne dessinent plus le mandat : ils mènent à Comptabilit
 prouver 'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/ecrans/entreprise/app-2.js \
   $'<button type="button" class="btn" id="go-cabinet">Ouvrir l\'onglet Cabinet</button>' '<div id="cab-pair"></div>' \
   "$V10CW1"
+# (1.390.180) DIR-20 : la commande fournisseur dit ce qui manque avant d'enregistrer
+V10CX1=$'une commande neuve porte « Avant d\'enregistrer », relu à chaque saisie et au choix du fournisseur'
+prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/socle/ecrans/entreprise/app-1.js \
+  'onPick: v => { o.supplierId = v; touch(); avantCF(); }' 'onPick: v => { o.supplierId = v; touch(); }' \
+  "$V10CX1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

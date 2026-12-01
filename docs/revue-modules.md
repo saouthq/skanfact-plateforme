@@ -10341,3 +10341,13 @@ qu'une phrase et le bouton « Ouvrir l'onglet Cabinet ». La phrase sous l'e-mai
 dans « Ton cabinet comptable », plus bas », désigne la même porte. Les parcours web qui confiaient le dossier depuis les
 Paramètres (`inviter-comptable`, `cabinet`) passent par l'onglet Cabinet. Tests : `tests/v10/cabinet-une-porte-1390-179.test.ts`
 et la preuve V10CW1.
+
+## 1.390.180 — DIR-20 : la commande fournisseur dit ce qui manque avant d'enregistrer
+
+La revue indépendante (DIR-20) : « + Ligne libre » était là, mais une commande neuve s'ouvrait sur « Total TTC 0,000 DT »,
+et n'avait pas le bloc « Avant d'enregistrer » de la facture d'achat — on découvrait au clic ce qui manquait. Tant
+qu'aucune ligne n'a de prix, le total dit « Le total se calcule dès qu'une ligne a son prix. » (une demande de prix gardait
+déjà sa phrase), au téléphone aussi. Et le bloc « Avant d'enregistrer » paraît sur une commande neuve : le fournisseur
+choisi ou à choisir, les lignes à commander, les lignes sans prix, les lignes sans quantité ; chaque point se coche pendant
+la saisie. Les en-têtes en capitales au téléphone sont partis en 1.390.177 ; la liste « Statut » reste (décidé).
+Tests : `tests/web/commandes-fournisseurs.test.ts`, `tests/v10/commande-avant-1390-180.test.ts` et la preuve V10CX1.

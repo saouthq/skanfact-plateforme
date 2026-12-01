@@ -17410,7 +17410,7 @@
     // grand bouton — l'étape suivante, calculée ; les autres gestes restent à côté, en secondaires.
     const moinsCherCF = groupe && groupe.demandes.length > 1 && groupe.moinsCher ? groupe.totaux.find(t => t.id === groupe.moinsCher) || null : null;
     const gesteCF = () => {
-      const t = o.status === 'demande' && !o.lines.some(l => Number(l.unitPrice) > 0) ? null : C.computeTotals(o, company());
+      const t = !o.lines.some(l => Number(l.unitPrice) > 0) ? null : C.computeTotals(o, company());
       const net = t ? `<div class="ed-net-tel"><span>${demande || o.status === 'demande' ? 'Total de la demande HT' : 'Total de la commande TTC'}</span><b id="ed-net-tel">${C.money(demande ? t.netHT : t.totalTTC, cur)}</b></div>` : '';
       const sauver = stored ? '<button class="btn" id="save" hidden>Enregistrer les modifications</button>'
         : `<button class="btn btn-primary btn-grand" id="save">${o.status === 'demande' ? 'Enregistrer la demande' : 'Enregistrer la commande'}</button>`;
@@ -17505,6 +17505,7 @@
         </div>
         <aside class="ed-droite">
           <div class="panel ed-totaux"><div class="totals-box" id="cf-totals"></div></div>
+          ${isNew ? '<div class="panel ed-avant" id="cf-avant"></div>' : ''}
           ${gesteCF()}
         </aside>
       </div>`;
@@ -17527,11 +17528,31 @@
       if (brouillonCf) { clearTimeout(cfTimer); cfTimer = setTimeout(() => { if ($('#cf-lines')) garderCfMaintenant(); }, 1500); }
       if (dirty) return; dirty = true; $('#dirty-dot').hidden = false; enregistrerDevientPrincipal();
     };
+    // (1.390.180, DIR-20) « Avant d'enregistrer », comme l'achat : ce qui manque à la commande se lit avant le clic, et chaque
+    // point se coche pendant la saisie.
+    const avantCF = () => {
+      const avant = $('#cf-avant'); if (!avant) return;
+      const lignes = (o.lines || []).filter(l => String(l.label || '').trim());
+      const sansPrix = lignes.filter(l => !(Number(l.unitPrice) > 0)).length;
+      const sansQte = lignes.filter(l => !(Number(l.qty) > 0)).length;
+      const pts = [
+        [!!o.supplierId, o.supplierId ? `Fournisseur : ${h(supplierName(o.supplierId))}` : 'Le fournisseur est à choisir'],
+        [lignes.length > 0, lignes.length ? `${pl(lignes.length, 'ligne')} à commander` : 'Aucune ligne : écris ce que tu commandes'],
+        ...(o.status === 'demande' ? [[true, 'La demande part sans prix : le fournisseur les donnera']]
+          : lignes.length ? [[!sansPrix, sansPrix ? `${pl(sansPrix, 'ligne')} sans prix` : 'Chaque ligne a son prix']] : []),
+        ...(sansQte ? [[false, `${pl(sansQte, 'ligne')} sans quantité`]] : []),
+      ];
+      avant.innerHTML = `<h3>Avant d'enregistrer</h3><ul>${pts.map(([ok, txt]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'alerte', 15, 2.4)}<span>${txt}</span></li>`).join('')}</ul>`;
+    };
     const totaux = () => {
       // (plateforme, lot achats) Une demande de prix sans prix ne montre pas un « Total TTC 0,000 » : elle part sans prix, et
       // les prix se saisissent à la réponse du fournisseur.
-      if (o.status === 'demande' && !o.lines.some(l => Number(l.unitPrice) > 0)) {
-        $('#cf-totals').innerHTML = '<p class="small muted" id="cf-sans-prix">Les prix se saisissent quand le fournisseur répond : la demande part sans prix (PDF).</p>';
+      avantCF();
+      // (1.390.180, DIR-20) Une commande neuve, sans aucun prix encore, ne montre pas non plus « 0,000 DT » : le total
+      // paraît avec le premier prix.
+      if (!o.lines.some(l => Number(l.unitPrice) > 0)) {
+        $('#cf-totals').innerHTML = o.status === 'demande' ? '<p class="small muted" id="cf-sans-prix">Les prix se saisissent quand le fournisseur répond : la demande part sans prix (PDF).</p>'
+          : '<p class="small muted" id="cf-sans-prix">Le total se calcule dès qu\'une ligne a son prix.</p>';
         $$('#cf-lines [data-ht]').forEach(c => { c.textContent = ''; });
         $('#cf-accord').innerHTML = '';
         return;
@@ -17607,9 +17628,9 @@
       totaux();
     };
     dessinerLignes();
-    const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: v => { o.supplierId = v; touch(); },
+    const cfFournisseur = bindCombo($('[data-combo=supplierId]'), { items: fournisseursCF(o.supplierId), placeholder: '— Choisir un fournisseur —', onPick: v => { o.supplierId = v; touch(); avantCF(); },
       // (plateforme) 1.80.0 — la fiche naît nommée de ce qu'on a tapé, et la commande la prend.
-      onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch(); }, { name: saisi }) });
+      onAdd: saisi => supplierForm(null, sup => { cfFournisseur.setItems(fournisseursCF(), sup.id); o.supplierId = sup.id; touch(); avantCF(); }, { name: saisi }) });
     if ($('#cf-cat')) bindCombo($('.combo', $('#cf-cat')), {
       reset: true, placeholder: 'Ajouter depuis le catalogue…',
       items: data.catalog.slice().sort((a, b) => (a.label || '').localeCompare(b.label || '', 'fr'))

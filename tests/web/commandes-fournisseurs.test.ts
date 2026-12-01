@@ -98,7 +98,12 @@ describe('une commande fournisseur reçue en deux fois, et sa facture saisie dep
     await p.locator('#cf-vide-new').click();
     await expect.poll(() => titre(p)).toMatch(/^Nouvelle commande fournisseur/);
     await plusTard(p);
+    // (1.390.180, DIR-20) Neuve et sans prix, elle ne montre pas « 0,000 DT » ; « Avant d'enregistrer » dit ce qui manque.
+    await expect.poll(() => p.locator('#cf-sans-prix').innerText()).toBe('Le total se calcule dès qu\'une ligne a son prix.');
+    expect(await p.locator('#cf-totals table').count()).toBe(0);
+    expect(net(await p.locator('#cf-avant').innerText())).toBe('Avant d\'enregistrer Le fournisseur est à choisir Aucune ligne : écris ce que tu commandes');
     await choisir(p, '[data-combo=supplierId]', 'Bizerte');
+    await expect.poll(async () => net(await p.locator('#cf-avant li').first().innerText())).toBe('Fournisseur : Ciments de Bizerte');
     await choisir(p, '#cf-cat', 'Ciment');
     await choisir(p, '#cf-cat', 'Fer');
     await p.locator('#cf-add').click();
@@ -123,6 +128,7 @@ describe('une commande fournisseur reçue en deux fois, et sa facture saisie dep
     await p.locator('#cf-head select[name=status]').selectOption('envoyée');
     // 100 × 17,250 + 2,5 × 2 210,500 + 60 = 7 311,250 HT.
     await expect.poll(async () => net(await p.locator('#cf-totals').innerText())).toMatch(/^Total HT 7 311,250 DT TVA 1 389,138 DT Total TTC 8 700,388 DT$/);
+    expect(net(await p.locator('#cf-avant').innerText())).toBe('Avant d\'enregistrer Fournisseur : Ciments de Bizerte 3 lignes à commander Chaque ligne a son prix');
     await p.locator('#save').click();
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Commande BCF-\d{4}-001/);
     const numero = (await titre(p)).replace(/^Commande /, '').replace(/ .*$/, '');
