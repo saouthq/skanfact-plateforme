@@ -603,8 +603,6 @@
   b('#load-demo', "Charge l'entreprise d'exemple (cinq ans d'activité) ; tes données sont mises de côté.");
   b('#cancel-set', "Oublie les modifications non enregistrées de la page.");
   b('#set-vers-aide', "Ouvre l'Aide.");
-  b('#ocr-key', "Active la lecture des photos de factures (demande une clé d'accès payante).");
-  b('#ocr-off', "Désactive la lecture et efface la clé.");
 
   // ---------- modules, aide, guide ----------
   b('#mod-all', "Remet tous les modules dans le menu.");

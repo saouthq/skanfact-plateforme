@@ -1603,9 +1603,6 @@
     // même que « Ton entreprise » de la porte (sa raison sociale, son matricule, le haut de la facture qui se dessine), avec
     // le lien qui revient ici. Créée, elle ouvre l'assistant de démarrage (lot onboarding ; docs/entree.md).
     nouvelleEntreprise: () => { location.assign(`/?entreprise=menu&retour=${encodeURIComponent(ent)}`); },
-    forgetDossier: pasEncore('Retirer une entreprise de la liste'),
-    restoreDossier: pasEncore('Remettre une entreprise dans la liste'),
-    renameDevice: pasEncore('Nommer cet appareil'),
     deconnecter: () => sortirDuCompte(),
     // (la barre des maquettes, plateforme/barre.js) La personne connectée, au pied de la barre : son nom, son adresse et
     // ses rôles dans l'entreprise ouverte.
@@ -1730,14 +1727,12 @@
     // ── La lecture d'une facture d'achat (brique 84 ; docs/achats.md) : par le serveur de SkanFact ──────
     // Le serveur dit s'il sait lire (et si cette personne a le geste) ; le fichier choisi part tel quel, et
     // revient une PROPOSITION que la fenêtre de la v10 fait relire, et le fichier se joint ensuite à la pièce (attachPath).
-    lectureSurLeServeur: true,
     ocrStatus: async () => {
       etatLecture ??= appel('GET', '/achats/lecture').catch((/** @type {any} */ e) => { if (e.horsLigne) etatLecture = null; return { disponible: false }; });
       const st = await etatLecture;
       // (27/10/2026) `iaServeur` : ce serveur a la clé de l'IA de Claude ; l'écran la propose si l'entreprise ne l'a pas coupée.
       return { hasKey: !!(st && st.disponible), iaServeur: !!(st && st.iaServeur) };
     },
-    ocrSetKey: pasEncore('La clé d\'un service de lecture à l\'étranger'),
     ocrPick: async () => {
       const f = await choisirFichier('image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
       if (!f) return null;
@@ -1782,13 +1777,6 @@
       fichiersALire.set(chemin, fichier);
       return { path: chemin, name: fichier.name, size: fichier.size, type: fichier.type };
     },
-    achatTarifs: async () => ({ ouvert: false, raison: 'L\'abonnement se prendra ici quand la plateforme sera ouverte au public.' }),
-    achatVerifier: pasEncore('L\'abonnement'),
-    achatCommander: pasEncore('L\'abonnement'),
-    achatReprendre: async () => null,
-    achatOublier: pasEncore('L\'abonnement'),
-    pontExporterBase: pasEncore('L\'export de la base de l\'éditeur'),
-    updateCanaux: async () => null,
     // La version au pied du menu : celle que le serveur a écrite dans la page (« 1.1.0 · 879fcb2 » : le numéro que l'envoi
     // déclare, puis le début de son empreinte ; serveur/ecrans.ts), la même que le code qui tourne. Le menu dit le numéro
     // (« v1.1.0 »), l'envoi se lit au survol ; sans rien, « dev » comme la v10 dans un navigateur.
@@ -3060,11 +3048,6 @@
       document.body.appendChild(i);
       i.click();
     });
-  }
-  // Ce qui n'existe pas encore en ligne se refuse avec sa phrase : ce qui est refusé, et que rien n'a changé.
-  /** @param {string} quoi */
-  function pasEncore(quoi) {
-    return async () => { throw new Error(`${quoi} n'est pas encore dans la version en ligne de SkanFact : rien n'a été fait.`); };
   }
   /** @param {string} nom @param {string | Blob} contenu */
   function telecharger(nom, contenu) {

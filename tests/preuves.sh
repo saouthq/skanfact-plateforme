@@ -4440,7 +4440,7 @@ prouver "un commercial qui lit les factures d'achat" serveur/achats/gestes.ts \
   "    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui' } }," "    roles: { proprietaire: 'oui', administrateur: 'oui', comptabilite_interne: 'oui', commercial: 'oui' } }," \
   "$LS5"
 prouver "le bouton de lecture caché sur la plateforme" modules/socle/ecrans/entreprise/app-1.js \
-  "    const statutLecture = (!OCR_EN_PAUSE || (bridge.lectureSurLeServeur && isNew && !clos)) ? bridge.ocrStatus()" "    const statutLecture = (!OCR_EN_PAUSE) ? bridge.ocrStatus()" \
+  "    const statutLecture = isNew && !clos ? bridge.ocrStatus()" "    const statutLecture = false ? bridge.ocrStatus()" \
   "$LWB"
 # Lot téléphone (06/10/2026) : les lignes de l'écran d'achat sont une grille au téléphone ; le cadre qui défile ne sert
 # plus qu'aux autres tableaux de lignes d'achat. Le défaut d'avant (la page qui déborde) revient sans l'un ni l'autre.
@@ -20469,7 +20469,7 @@ prouver 'compléments 4 : le XML lu qui ne se joint pas à l'"'"'achat' web/publ
   '      return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) },' '      return Object.assign({ nom: f.name, taille: f.size, chemin: null },' \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 5 : la page qui ne dit pas que le fichier se garde' modules/socle/ecrans/entreprise/app-1.js \
-  '${bridge.lectureSurLeServeur ? '"'"', gardé dix ans'"'"' : '"'"''"'"'}' '' \
+  "la pièce'}, gardé dix ans" "la pièce'}" \
   'la facture électronique reçue : une page, la catégorie sous sa case'
 prouver 'compléments 6 : le fournisseur créé sans ce que dit le fichier' modules/socle/ecrans/entreprise/app-1.js \
   "matricule: tete.matricule || '', address: four.adresse || '', phone: four.telephone || '', email: four.email || '' }," "matricule: '' }," \
@@ -20493,7 +20493,7 @@ prouver 'compléments 12 : le curseur sur le bandeau, pas sur « Copier le lien 
   "(suite.split(',').map((x) => el.querySelector(x.trim())).find(Boolean))?.focus();" "(el.querySelector(suite))?.focus();" \
   '« Mon comptable » sans cabinet : la page dessinée'
 prouver 'compléments 13 : l'"'"'IA rallumée sans « Annuler »' modules/socle/ecrans/entreprise/app-2.js \
-  "        toastUndo(coupee ? 'L\\'IA se proposera" "        toast(coupee ? 'L\\'IA se proposera" \
+  "      toastUndo(coupee ? 'L\\'IA se proposera" "      toast(coupee ? 'L\\'IA se proposera" \
   'seule l'"'"'IA lit : coupée par l'"'"'entreprise, rien ne part, la carte le dit et mène au réglage, qui la rallume'
 # (1.272.0) Retirée : la fenêtre « Vérifier case par case » a la place sous la catégorie : la mesure dans la fenêtre et dans l'écran donnent le même sens. La garde reste dans le code ; un test qui la verra se fera avec l'écran qui la rend utile.
 # prouver 'compléments 14 : la liste qui sort par le bas de sa fenêtre' modules/socle/ecrans/entreprise/app-1.js \
@@ -34660,8 +34660,16 @@ prouver 'v10 1.390.189 : le bon de commande annoncé téléchargé ne se téléc
   "        await bridge.exportPdf(html, \`\${cmd.number}_" "        void (html, \`\${cmd.number}_" \
   "$V10DG2"
 prouver 'v10 1.390.189 : le pont garde le partage de dossier' web/public/plateforme/pont.js \
-  "    restoreDossier: pasEncore('Remettre une entreprise dans la liste')," "    restoreDossier: pasEncore('Remettre une entreprise dans la liste'), joinDossier: async () => ({ ok: false })," \
+  "    nouvelleEntreprise: () => {" "    joinDossier: async () => ({ ok: false }), nouvelleEntreprise: () => {" \
   "$V10DG3"
+V10DH1=$'le pont ne porte plus de gestes qui refusent tous'
+V10DH2=$'la lecture des factures d\'achat n\'a plus que le chemin du serveur'
+prouver 'v10 1.390.190 : un geste qui refuse revient dans le pont' web/public/plateforme/pont.js \
+  "    nouvelleEntreprise: () => {" "    renameDevice: async () => null, nouvelleEntreprise: () => {" \
+  "$V10DH1"
+prouver 'v10 1.390.190 : la lecture redemande si le pont lit sur le serveur' modules/socle/ecrans/entreprise/app-1.js \
+  "    const statutLecture = isNew && !clos ? bridge.ocrStatus()" "    const statutLecture = bridge.lectureSurLeServeur && isNew && !clos ? bridge.ocrStatus()" \
+  "$V10DH2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

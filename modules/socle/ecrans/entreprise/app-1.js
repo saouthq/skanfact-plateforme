@@ -15810,7 +15810,7 @@
     'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail courriel mot de passe changer code telephone authentification double secours activer desactiver appareil verifier', visible: () => !!bridge.dessinerCompte },
     'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie', visible: () => !!bridge.dessinerAppareils },
     'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier', visible: () => !!bridge.dessinerServices },
-    'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', visible: () => !OCR_EN_PAUSE || !!bridge.lectureSurLeServeur },
+    'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', },
     'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
     'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme sombre clair systeme langue anglais francais apparence' },
     'p-modules': { onglet: 'app', titre: 'Ce que l\'application t\'affiche', mots: 'modules menu masquer afficher pages barre laterale assistant demarrage' },
@@ -18154,12 +18154,6 @@
     draw();
   };
 
-  // La lecture d'une photo de facture (4.2.0) est EN PAUSE depuis la 8.7.0, à la demande du
-  // propriétaire : sans application SkanFact sur téléphone, photographier une facture pour la faire
-  // lire n'a pas d'usage réel, et le réglage faisait chercher une clé d'API à des gens qui n'en ont
-  // pas besoin. Le code reste entier ; ce drapeau retire le bouton de l'éditeur d'achat, le geste du
-  // panneau des Paramètres et son entrée de palette. Le remettre à false rallume tout.
-  const OCR_EN_PAUSE = true;
 
   // L'achat en cours de saisie, quand l'éditeur doit se redessiner SANS le perdre (8.5.1). La lecture
   // d'une photo remplit `p` puis redessine ; sans ce relais, `render()` repartait de la pièce
@@ -20186,15 +20180,11 @@
     };
 
     // --- lecture d'une photo de facture (4.2.0)
-    // Le bouton n'apparaît que si l'utilisateur a lui-même activé la lecture dans les Paramètres :
-    // sans clé, il n'a rien à proposer que « Joindre un justificatif » ne fasse déjà — et la question
-    // « la lecture n'est pas activée, joindre quand même ? » à chaque photo était un piège (8.5.1).
-    // En PAUSE depuis la 8.7.0 (voir OCR_EN_PAUSE) : jamais montré, quoi que dise le réglage.
-    // Sur la plateforme (brique 84), c'est le serveur de SkanFact qui lit : le bouton paraît quand il sait
+    // C'est le serveur de SkanFact qui lit (brique 84) : le bouton paraît quand il sait
     // lire, et seulement pour une pièce neuve (une pièce saisie ne se relit pas par-dessus, comme pour la
     // facture électronique).
     // (27/10/2026) Le même statut dit si l'IA de Claude se propose : ce serveur a sa clé, et l'entreprise ne l'a pas coupée.
-    const statutLecture = (!OCR_EN_PAUSE || (bridge.lectureSurLeServeur && isNew && !clos)) ? bridge.ocrStatus().catch(() => null) : Promise.resolve(null);
+    const statutLecture = isNew && !clos ? bridge.ocrStatus().catch(() => null) : Promise.resolve(null);
     // (27/10/2026) Seule l'IA lit : coupée par l'entreprise, la carte reste et dit où la rallumer, au lieu de disparaître.
     let iaCoupee = false;
     statutLecture.then(st => {
@@ -20206,7 +20196,7 @@
       b.hidden = false;
       if (iaCoupee && $('#photo-tag')) { $('#photo-tag').textContent = 'coupée'; $('#photo-sous').textContent = 'Coupée dans tes paramètres : un clic pour la rallumer'; }
     });
-    const iaProposee = async () => { const st = await statutLecture; return !!(bridge.lectureSurLeServeur && st && st.iaServeur && company().lectureIA !== false); };
+    const iaProposee = async () => { const st = await statutLecture; return !!(st && st.iaServeur && company().lectureIA !== false); };
     const joindreFichier = async (file) => {
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
       catch (e) { toast(e.message || 'Impossible de joindre la photo', true); return false; }
@@ -20315,7 +20305,7 @@
       // (27/10/2026, maquette « Envoyer la photo à la lecture ») L'IA de Claude lit hors de Tunisie : la question se pose avant
       // chaque envoi, « Non » joint la photo et la pièce se saisit à la main. (27/10/2026, Skander) Seule l'IA lit : sans elle
       // (coupée, ou absente de ce serveur), la pièce se joint et se saisit à la main, et la phrase dit pourquoi.
-      if (bridge.lectureSurLeServeur && opts.ia === undefined && !await iaProposee()) {
+      if (opts.ia === undefined && !await iaProposee()) {
         sortirDuChoix();
         const pourquoi = company().lectureIA === false ? 'la lecture par l\'IA est coupée dans tes paramètres' : 'ce serveur n\'a pas la lecture par l\'IA';
         if (bridge.piecesJointes !== false && await joindreFichier(file)) toast(`« ${file.name} » jointe : ${pourquoi}, saisis la pièce à la main`);
@@ -20331,9 +20321,7 @@
         }
         opts = { ia: true };
       }
-      // Hors de la plateforme (la v10 de bureau), un service de lecture à l'étranger : la question d'avant.
-      if (!bridge.lectureSurLeServeur && !await confirmDialog(`Envoyer « ${file.name} » (${(file.size / 1024).toFixed(0)} Ko) au service de lecture ?\n\nL'image part sur internet. Rien d'autre n'est envoyé. Le résultat te sera proposé : tu le valides ou tu le corriges avant qu'il n'entre dans tes données.`, 'Lire la facture', false)) return;
-      toast(bridge.lectureSurLeServeur ? `Lecture de « ${file.name} »…` : 'Lecture en cours…');
+      toast(`Lecture de « ${file.name} »…`);
       let read;
       const boutonPhoto = $('#photo');
       if (boutonPhoto) boutonPhoto.disabled = true;
@@ -20360,10 +20348,10 @@
       // Ce que le serveur dit de sa lecture (le recomptage du total, ce qui manque) et où il a lu chaque
       // champ. Un taux lu que SkanFact ne propose pas se dit aussi : la ligne passe au taux d'une ligne neuve.
       const horsListe = [...new Set((read.lines || []).map(l => l.vatRate).filter(r => r != null && r !== '' && !C.VAT_RATES.includes(Number(r))))];
-      const optsRelecture = bridge.lectureSurLeServeur ? {
+      const optsRelecture = {
         remarques: (read.remarques || []).concat(horsListe.map(r => `Le taux de TVA ${r} % lu sur la pièce n'est pas un taux que SkanFact propose : la ligne est proposée à 19 %, vérifie-la.`)),
         ou: read.ou || {}
-      } : undefined;
+      };
       // (1.163.0) Remplie depuis « Vérifier case par case », une pièce lue par l'IA le dit comme l'autre chemin : son bandeau
       // nomme ce qui reste à revoir (la fenêtre l'annonçait « en ambre sur la pièce », et rien ne le tenait).
       lectureComprise(read, file, horsListe, () => ocrReviewForm(read, file, values => {
@@ -20801,7 +20789,7 @@
             <div class="panel ed-avant"><h3>Où a été lu le fichier</h3><ul>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>Lu sur ton appareil, sans aucun service de lecture</span></li>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>Chaque montant recompté ${auFin}</span></li>
-              ${/* (27/10/2026, maquette achat) Sur la plateforme aussi, le XML se joint à l'achat (base 0178). */''}${file.path ? `<li class="ok">${lfIc('coche', 15, 2.4)}<span>${jumeau ? `Il se joint à ${h(jumeau.number || tete.number)} d'un geste` : 'Il se joint à l\'achat quand tu remplis la pièce'}${bridge.lectureSurLeServeur ? ', gardé dix ans' : ''}</span></li>` : `<li>${lfIc('info', 15, 2)}<span>Garde le fichier XML : il ne se joint pas d'ici</span></li>`}
+              ${/* (27/10/2026, maquette achat) Sur la plateforme aussi, le XML se joint à l'achat (base 0178). */''}${file.path ? `<li class="ok">${lfIc('coche', 15, 2.4)}<span>${jumeau ? `Il se joint à ${h(jumeau.number || tete.number)} d'un geste` : 'Il se joint à l\'achat quand tu remplis la pièce'}, gardé dix ans</span></li>` : `<li>${lfIc('info', 15, 2)}<span>Garde le fichier XML : il ne se joint pas d'ici</span></li>`}
               ${tete.refTtn ? `<li class="ok">${lfIc('coche', 15, 2.4)}<span>Sa référence TTN se garde dans les notes de l'achat</span></li>` : ''}</ul></div>
             <div class="panel ac-lec-autres"><button type="button" class="btn btn-sm" id="tf-detail">Vérifier case par case</button>${$('#teif-lire') ? '<button type="button" class="btn btn-sm" id="tf-autre">Choisir un autre fichier</button>' : ''}</div>
           </aside></div>`;

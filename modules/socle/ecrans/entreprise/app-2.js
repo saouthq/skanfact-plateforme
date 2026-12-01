@@ -7216,7 +7216,7 @@
            là qu'était le seul autre panneau qui parle à internet. Mais ce n'est pas un réglage du
            logiciel — c'est la SEULE fonction qui fait sortir quelque chose de cet ordinateur, et
            c'est à ce titre qu'on la cherche. Elle vit donc avec les données et la sécurité. -->
-      ${OCR_EN_PAUSE && !bridge.lectureSurLeServeur ? '' : panneau('p-ocr', info(bridge.lectureSurLeServeur ? 'ocr.ia' : 'ocr.key')) + '<div id="ocr-panel"></div></div>'}
+      ${panneau('p-ocr', info('ocr.ia'))}<div id="ocr-panel"></div></div>
       <!-- Charger l'exemple n'est PAS un geste dangereux : une sauvegarde est prise, la société est
            conservée, un bandeau permanent offre le retour, et l'article « Démarrer » le présente
            comme l'étape d'apprentissage. Il vivait pourtant dans l'encadré rouge, collé à « Tout
@@ -8528,97 +8528,29 @@
     // (27/10/2026, Skander) Sur la plateforme, seule l'IA de Claude (hors de Tunisie) lit les pièces : celle de nos serveurs se
     // trompait trop. Elle se demande à chaque pièce si le serveur a sa clé ; l'entreprise la coupe ici (company.lectureIA), et
     // les pièces se joignent alors et se saisissent à la main.
-    if (bridge.lectureSurLeServeur) {
-      let st = null;
-      try { st = await bridge.ocrStatus(); } catch (_) {}
-      const el = $('#ocr-panel'); if (!el) return;
-      const coupee = company().lectureIA === false, avecIA = !!(st && st.iaServeur);
-      // (27/10/2026, maquette « Lecture des achats », docs/maquettes/complements.html) Les deux voies côte à côte : celle qui
-      // lit maintenant est marquée ; ce qui part chez Anthropic, et ce qui ne part jamais ; le geste au pied.
-      el.innerHTML = `<p class="small" style="margin:0">Une photo ou un PDF de facture d'achat, même écrite à la main, se lit par l'IA, puis SkanFact te montre ce qu'il a compris : tu vérifies chaque case avant que la pièce se remplisse.</p>
-        <div class="ocr-voies">
-          <div class="ocr-voie${avecIA && !coupee ? ' on' : ''}${!avecIA || coupee ? ' eteinte' : ''}"><span class="vt">${lfIc('eclat', 16, 2)}Lire avec l'IA de Claude<span class="badge ${avecIA && !coupee ? 'partielle' : 'brouillon'}">${!avecIA ? 'pas sur ce serveur' : coupee ? 'coupée' : 'hors de Tunisie'}</span></span>
-            <p>${!avecIA ? 'Ce serveur n\'a pas l\'IA : les pièces se joignent et se saisissent à la main.' : 'Demandée à chaque pièce : rien ne part sans ton « Lire avec l\'IA ».'}</p></div>
-          <div class="ocr-voie${!avecIA || coupee ? ' on' : ''}"><span class="vt">${lfIc('ecriture', 16, 2)}Saisir à la main<span class="badge payée">toujours là</span></span><p>La pièce se joint à l'achat, tu remplis les cases. Rien ne sort de Tunisie.</p></div>
-        </div>
-        ${avecIA ? `<div class="ocr-part"><b>Ce qui part chez Anthropic, quand tu dis oui</b>
-          <div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, et la consigne de lecture de SkanFact</span></div>
-          <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Ni tes clients, ni tes chiffres, ni le nom de ton entreprise</span></div></div>
-        <div class="ocr-pied"><span class="small muted">${coupee ? 'Coupée pour toute l\'entreprise : les pièces se joignent et se saisissent à la main.' : 'Le réglage vaut pour toute l\'entreprise.'}</span><button class="btn${coupee ? ' btn-primary' : ''}" id="ocr-ia">${coupee ? 'Proposer l\'IA de nouveau' : 'Couper l\'IA'}</button></div>` : ''}`;
-      // (27/10/2026, revue des toasts) Un réglage qui se défait d'un clic offre « Annuler » sous la main.
-      const poser = v => { data.company.lectureIA = v; save(true); drawOcrPanel(); };
-      if ($('#ocr-ia', el)) $('#ocr-ia', el).onclick = () => {
-        poser(coupee);
-        toastUndo(coupee ? 'L\'IA se proposera à chaque pièce : elle ne lit que si tu dis oui.' : 'L\'IA est coupée : tes pièces se joindront et se saisiront à la main.', () => poser(!coupee));
-      };
-      return;
-    }
-    // En pause (8.7.0) : le panneau reste là pour DIRE où la fonction est passée — un réglage qui
-    // disparaît sans un mot fait chercher — mais il n'offre plus rien à activer.
-    if (OCR_EN_PAUSE) {
-      $('#ocr-panel').innerHTML = `<p class="small mb"><span class="badge émis">En pause</span> La lecture automatique d'une photo de facture est mise en pause : tant qu'il n'existe pas d'application SkanFact sur téléphone, photographier une facture pour la faire lire n'a pas de vrai usage. Le code reste prêt pour le jour où elle existera.</p>
-        <p class="small muted">Ce qui marche, hors ligne et sans rien envoyer : <b>« Joindre un justificatif… »</b> sur un achat, avant même de le saisir. <b>Aucune pièce ne quitte cet ordinateur.</b></p>`;
-      return;
-    }
-    let st = { hasKey: false, model: '' };
+    let st = null;
     try { st = await bridge.ocrStatus(); } catch (_) {}
-    // On REDEMANDE l'élément après l'attente : entre la question au processus principal et sa
-    // réponse, l'utilisateur a pu changer de page, et l'écran est alors entièrement redessiné. La
-    // poignée obtenue avant l'attente désigne un élément détaché — on écrivait dedans sans rien
-    // afficher, puis `$('#ocr-key')` cherchait dans le document VIVANT, ne trouvait rien, et
-    // `null.onclick` levait une exception que personne ne voyait.
     const el = $('#ocr-panel'); if (!el) return;
-    el.innerHTML = `
-      <p class="small mb">Photographier une facture fournisseur au lieu de la saisir. SkanFact envoie l'image à un service d'intelligence artificielle qui en lit les informations, puis <b>te propose un formulaire pré-rempli à valider</b>. Il ne remplit jamais tes données tout seul : une erreur de lecture sur une quantité fausserait tout ton stock.</p>
-      <div class="vat-box" style="max-width:760px">
-        <div class="vat-line"><span>État</span><span class="num">${st.hasKey ? '<span class="ok-text">Activé</span>' : 'Désactivé'}</span></div>
-        <div class="vat-line"><span>Ce qui sort de ton ordinateur</span><span class="num">${st.hasKey ? 'l\'image, au moment où tu cliques' : '<span class="ok-text">rien</span>'}</span></div>
-        <div class="vat-line"><span>Dernière lecture</span><span class="num">${st.lastUsed ? h(new Date(st.lastUsed).toLocaleString('fr-FR')) : '<span class="muted">jamais</span>'}</span></div>
+    const coupee = company().lectureIA === false, avecIA = !!(st && st.iaServeur);
+    // (27/10/2026, maquette « Lecture des achats », docs/maquettes/complements.html) Les deux voies côte à côte : celle qui
+    // lit maintenant est marquée ; ce qui part chez Anthropic, et ce qui ne part jamais ; le geste au pied.
+    el.innerHTML = `<p class="small" style="margin:0">Une photo ou un PDF de facture d'achat, même écrite à la main, se lit par l'IA, puis SkanFact te montre ce qu'il a compris : tu vérifies chaque case avant que la pièce se remplisse.</p>
+      <div class="ocr-voies">
+        <div class="ocr-voie${avecIA && !coupee ? ' on' : ''}${!avecIA || coupee ? ' eteinte' : ''}"><span class="vt">${lfIc('eclat', 16, 2)}Lire avec l'IA de Claude<span class="badge ${avecIA && !coupee ? 'partielle' : 'brouillon'}">${!avecIA ? 'pas sur ce serveur' : coupee ? 'coupée' : 'hors de Tunisie'}</span></span>
+          <p>${!avecIA ? 'Ce serveur n\'a pas l\'IA : les pièces se joignent et se saisissent à la main.' : 'Demandée à chaque pièce : rien ne part sans ton « Lire avec l\'IA ».'}</p></div>
+        <div class="ocr-voie${!avecIA || coupee ? ' on' : ''}"><span class="vt">${lfIc('ecriture', 16, 2)}Saisir à la main<span class="badge payée">toujours là</span></span><p>La pièce se joint à l'achat, tu remplis les cases. Rien ne sort de Tunisie.</p></div>
       </div>
-      <p class="small muted mt">${st.hasKey
-        ? 'La clé est stockée sur cet ordinateur seulement (<code>lecture-config.json</code>), jamais dans tes données ni dans tes sauvegardes. Chaque lecture coûte quelques centimes, facturés par le fournisseur de la clé.'
-        : 'Tant qu\'aucune clé n\'est saisie, <b>aucune pièce ne quitte cet ordinateur</b> : une photo de facture peut quand même être jointe à un achat comme justificatif, ce qui marche hors ligne.'}</p>
-      <div class="inline mt">
-        <button class="btn ${st.hasKey ? '' : 'btn-primary'}" id="ocr-key">${st.hasKey ? 'Changer la clé' : 'Activer la lecture de factures…'}</button>
-        ${st.hasKey ? '<button class="btn btn-danger" id="ocr-off">Désactiver et effacer la clé</button>' : ''}
-      </div>`;
-    $('#ocr-key', el).onclick = () => ocrKeyForm(() => drawOcrPanel());
-    if ($('#ocr-off', el)) $('#ocr-off', el).onclick = async () => {
-      if (!await confirmDialog('Effacer la clé de cet ordinateur ? Plus rien ne sera envoyé nulle part. Tu pourras toujours joindre les photos comme justificatifs.')) return;
-      await bridge.ocrSetKey(null);
-      toast('Clé effacée'); drawOcrPanel();
+      ${avecIA ? `<div class="ocr-part"><b>Ce qui part chez Anthropic, quand tu dis oui</b>
+        <div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, et la consigne de lecture de SkanFact</span></div>
+        <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Ni tes clients, ni tes chiffres, ni le nom de ton entreprise</span></div></div>
+      <div class="ocr-pied"><span class="small muted">${coupee ? 'Coupée pour toute l\'entreprise : les pièces se joignent et se saisissent à la main.' : 'Le réglage vaut pour toute l\'entreprise.'}</span><button class="btn${coupee ? ' btn-primary' : ''}" id="ocr-ia">${coupee ? 'Proposer l\'IA de nouveau' : 'Couper l\'IA'}</button></div>` : ''}`;
+    // (27/10/2026, revue des toasts) Un réglage qui se défait d'un clic offre « Annuler » sous la main.
+    const poser = v => { data.company.lectureIA = v; save(true); drawOcrPanel(); };
+    if ($('#ocr-ia', el)) $('#ocr-ia', el).onclick = () => {
+      poser(coupee);
+      toastUndo(coupee ? 'L\'IA se proposera à chaque pièce : elle ne lit que si tu dis oui.' : 'L\'IA est coupée : tes pièces se joindront et se saisiront à la main.', () => poser(!coupee));
     };
   }
-
-  function ocrKeyForm(done) {
-    modal(`<h2>Activer la lecture de factures</h2>
-      <p class="small">Avant d'activer, lis ceci — c'est important et ça ne prend pas trente secondes :</p>
-      <ul class="small" style="margin:0 0 14px 18px">
-        <li>L'<b>image de la facture</b> est envoyée sur internet, à un service d'intelligence artificielle, au moment où tu cliques « Lire ». Rien d'autre ne part : ni tes clients, ni tes chiffres, ni ta comptabilité.</li>
-        <li>Il faut une <b>clé payante</b>, que tu crées toi-même sur <code>console.anthropic.com</code>. Chaque facture lue coûte quelques centimes.</li>
-        <li>La clé reste <b>sur cet ordinateur</b>, dans un fichier à part. Elle n'est jamais mise dans tes données ni dans tes sauvegardes.</li>
-        <li>Tu peux tout désactiver et effacer la clé à tout moment, d'un clic.</li>
-      </ul>
-      <form id="okf" class="grid-2">
-        <label class="field span-2">${lbl('Clé d\'API', 'ocr.key')}<input type="password" name="key" placeholder="sk-ant-…" autocomplete="off"></label>
-        <label class="field span-2">${lbl('Modèle', 'ocr.model')}<input type="text" name="model" value="claude-sonnet-5" spellcheck="false"></label>
-      </form>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Activer</button></div>`,
-      (root, close) => {
-        $('#ok', root).onclick = async () => {
-          const v = formValues($('#okf', root));
-          if (!(v.key || '').trim()) return refus($('[name=key]', root), 'Colle ta clé d\'API.');
-          try {
-            await bridge.ocrSetKey(v.key.trim(), (v.model || '').trim() || undefined);
-            close(); toast('Lecture de factures activée'); if (done) done();
-          } catch (e) { toast(e.message || 'Échec', true); }
-        };
-      });
-  }
-
-
-
-
 
   // La pastille du pied de la barre. Ce qu'elle dit et le ton qu'elle prend se décident dans
   // `core.pastilleLicence` (8.0.1) : la règle s'y teste sans Electron, et le renderer ne fait que

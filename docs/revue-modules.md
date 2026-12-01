@@ -10447,3 +10447,13 @@ Deux écrans disaient une chose fausse et sont corrigés au passage :
 Les e-mails ne prétendent plus joindre de fichier (un lien de messagerie ne joint rien) ; les bulles et les explications
 de visite des gestes retirés sont parties. Tests : `tests/v10/nettoyage-bureau-1390-189.test.ts` et les preuves V10DG1 à
 V10DG3 ; quatre preuves plus anciennes suivent la nouvelle forme du code.
+
+## 1.390.190 — plus de geste « pas encore en ligne »
+
+Le pont gardait des gestes qui refusaient tous (« … n'est pas encore dans la version en ligne ») et qu'aucun écran
+n'appelait plus : retirer ou remettre une entreprise dans la liste, nommer l'appareil, l'achat d'abonnement de l'ancienne
+application, l'export de la base de l'éditeur. Ils sont retirés, avec la fonction qui les fabriquait. La lecture des
+factures d'achat passe toujours par le serveur de SkanFact : l'ancien chemin (une clé d'accès saisie sur l'ordinateur,
+la lecture « en pause ») quitte les écrans, avec ses bulles et ses explications de visite. Tests :
+`tests/v10/pas-encore-1390-190.test.ts` et les preuves V10DH1 et V10DH2 ; trois preuves plus anciennes suivent la
+nouvelle forme du code.
