@@ -34323,6 +34323,11 @@ V10BJ2=$'un nom tapé deux fois dans la liste se dit « en double »'
 prouver 'v10 1.390.137 b : le double de la liste passe pour deja la' web/public/v10/cabinet/cabcore.js \
   $'      if (deLaListe.has(d.id)) return enDouble.push(f.name);' $'' \
   "$V10BJ2"
+# (1.390.138) CP-31 : le lien d'invitation et son bouton sur une rangée
+V10BK1=$'le champ et son bouton vivent dans la même rangée'
+prouver 'v10 1.390.138 a : copier le lien en barre' web/public/plateforme/pont-cabinet.js \
+  $'<span class="inline" style="flex-wrap:nowrap"><input type="text" id="rejoindre-lien"' $'<input type="text" id="rejoindre-lien"' \
+  "$V10BK1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -9916,3 +9916,11 @@ disparaissait : la colonne Matricule affichait « — » sans un mot. Elle est r
 nomme avec son client. Un nom tapé deux fois DANS la liste se disait « 1 déjà là, ignoré », comme un client du portefeuille :
 il se dit « nom en double dans ta liste, pris une fois ». Le téléphone de l'aperçu tient sur une ligne, et la zone de saisie
 ne souligne plus en rouge les raisons sociales. Test `tests/v10/coller-clients-1390-137.test.ts` ; preuves V10BJ1–2.
+
+## 1.390.138 — CP-31 : le lien d'invitation se copie à côté de lui
+
+Après une invitation dont l'e-mail n'était pas parti, la fiche montrait le lien de secours coupé dans son champ, et
+« Copier le lien » en barre de toute la largeur dessous. Le champ et son bouton tiennent sur une rangée ; le champ prend la
+place qui reste. Reste noté : le bouton « Inviter … sur SkanFact » de la page Messages d'un dossier tenu au cabinet ne sait
+pas encore qu'une invitation est partie (il faudrait la lire pour chaque dossier). Test
+`tests/v10/lien-invitation-1390-138.test.ts` ; preuve V10BK1.

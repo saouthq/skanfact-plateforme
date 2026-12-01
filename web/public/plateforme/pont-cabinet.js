@@ -1243,8 +1243,8 @@
     if (inv) {
       zone.innerHTML = `${tete}
         <p>Tu as invité <strong>${esc(inv.email)}</strong> : son lien vaut jusqu'au ${esc(jourTunis(inv.expire))}. ${esc(ETAT_EMAIL[inv.courriel] || '')}</p>
-        ${secours ? `<label class="field mt">Le lien, à lui envoyer si l'e-mail n'arrive pas<input type="text" id="rejoindre-lien" readonly value="${esc(secours)}"></label>
-          <button type="button" class="btn btn-sm" id="rejoindre-copier">Copier le lien</button>` : ''}
+        ${secours ? `<label class="field mt">Le lien, à lui envoyer si l'e-mail n'arrive pas<span class="inline" style="flex-wrap:nowrap"><input type="text" id="rejoindre-lien" readonly value="${esc(secours)}" style="flex:1 1 auto;min-width:0">
+          <button type="button" class="btn btn-sm" id="rejoindre-copier" style="flex:none">Copier le lien</button></span></label>` : ''}
         <p class="small" role="alert"></p>
         <div class="inline mt"><button type="button" class="btn" id="rejoindre-renvoyer">Envoyer un nouveau lien</button>
           <button type="button" class="btn btn-ghost" id="rejoindre-annuler">Annuler l'invitation</button></div>`;
