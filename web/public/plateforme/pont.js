@@ -230,7 +230,7 @@
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
-  let validerInventaire = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]); // (1.390.125, COLLAB-19)
+  let validerInventaire = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]), droitsLus = false; // (1.390.125, COLLAB-19)
   /** @param {string} champ */
   const repart = (champ) => !cachees.has(champ) && !lectureSeule.has(champ) && (!ecrivables || ecrivables.has(champ)); const refuseSansDemander = () => Promise.reject(Object.assign(new Error('Ton rôle ne le permet pas.'), { statut: 403 })); // (issue 18, ENT2-11) ce que le rôle ne lit pas ne se demande pas
   /** @param {any} d */
@@ -241,7 +241,7 @@
     responsable = !!(d && d.responsable === true); messagerie = d && typeof d.messagerie === 'boolean' ? d.messagerie : responsable; proprio = d && typeof d.proprietaire === 'boolean' ? d.proprietaire : responsable;
     tientCaisse = !!(d && d.caisse === true);
     paieCachee = !!(d && d.paieCachee === true);
-    validerInventaire = !d || d.validerInventaire !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : [];
+    validerInventaire = !d || d.validerInventaire !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; droitsLus = !!d;
   };
   /** @param {Record<string, unknown>} data @returns {Map<string, Morceau>} */
   function decouper(data) {
@@ -868,7 +868,7 @@
     const agir = async (geste, b) => { b.setAttribute('disabled', ''); try { await geste(); await dessinerMandat(el); } catch (x) { b.removeAttribute('disabled'); refus(x); } };
     let m;
     try { m = (await appel('GET', '/mandat')).mandat; } catch (x) { poser(`<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
-    if (!m && !proprio) return poser('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire de l\'entreprise : ton rôle lit ce panneau sans pouvoir inviter un comptable.</p>'); // (1.390.124, COLLAB-16) le dire AVANT la case
+    if (!m && droitsLus && !proprio) return poser('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire de l\'entreprise : ton rôle lit ce panneau sans pouvoir inviter un comptable.</p>'); // (1.390.124, COLLAB-16) le dire AVANT la case
     if (!m) { // (1.77.0) Ce que tu confies d'abord, puis les deux chemins côte à côte : il a SkanFact Cabinet (son code), il ne
       // l'a pas encore (son e-mail). Les cases valent pour les deux (recette du 20/10/2026 : l'invitation se lisait sous
       // le premier bouton, les cases au milieu du premier chemin).

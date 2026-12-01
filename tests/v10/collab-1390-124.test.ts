@@ -28,6 +28,6 @@ describe('1.390.124 — les réglages d\'un rôle qui ne règle pas l\'entrepris
   it('un rôle qui n\'est pas le propriétaire lit pourquoi il ne peut pas inviter le comptable, sans case à remplir (COLLAB-16)', () => {
     const i = pont.indexOf('async function dessinerMandat(el');
     const corps = pont.slice(i, pont.indexOf('id="mandat-email"', i));
-    expect(corps).toMatch(/if \(!m && !proprio\) return poser\('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire/);
+    expect(corps).toMatch(/if \(!m && droitsLus && !proprio\) return poser\('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire/);
   });
 });

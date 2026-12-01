@@ -12,13 +12,13 @@ function jouer() {
   const debut = app.indexOf('e => {', i);
   const fin = app.indexOf('\n  });', debut);
   const corps = app.slice(debut, fin + 4);
-  class HTMLInputElement { checked = false; constructor(public cle: string) {} matches() { return true; } closest() { return boite; } dispatchEvent() { handler({ target: this }); return true; } }
-  const cases: Record<string, HTMLInputElement> = { comptabilite: new HTMLInputElement('comptabilite'), declarations: new HTMLInputElement('declarations') };
-  const boite = { querySelector: (sel: string) => cases[/"([^"]+)"/.exec(sel)?.[1] ?? ''] ?? null };
+  class HTMLInputElement { checked = false; matches() { return true; } closest() { return boite; } dispatchEvent() { handler({ target: this }); return true; } }
+  const cases = { comptabilite: new HTMLInputElement(), declarations: new HTMLInputElement() };
+  const boite = { querySelector: (sel: string) => (sel.includes('comptabilite') ? cases.comptabilite : sel.includes('declarations') ? cases.declarations : null) };
   const dits: string[] = [];
-  class Event { constructor(public type: string) {} }
+  class Event { type: string; constructor(type: string) { this.type = type; } }
   const handler = vm.runInNewContext(`(${corps})`, { HTMLInputElement, Event, document: boite, toast: (t: string) => dits.push(t) }) as (e: { target: unknown }) => void;
-  return { cases, dits, cocher: (k: string, v: boolean) => { cases[k].checked = v; handler({ target: cases[k] }); } };
+  return { cases, dits, cocher: (k: 'comptabilite' | 'declarations', v: boolean) => { cases[k].checked = v; handler({ target: cases[k] }); } };
 }
 
 describe('1.390.126 — les déclarations suivent la comptabilité', () => {

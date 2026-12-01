@@ -31915,7 +31915,7 @@ prouver "rien n'attend sous des mois en retard" modules/socle/ecrans/cabinet/app
   "    if (aSaisirTard.length) {" "    if (false) {" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 prouver "la fiche reclame la TVA au non-assujetti" modules/socle/ecrans/cabinet/app-1.js \
-  "      !sansTva && !tard.includes(mp) && etats" "      !tard.includes(mp) && etats" \
+  "      !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats" "      !debutAPreciser(d) && !tard.includes(mp) && etats" \
   $'Karima ajoute une kiné (personne physique) et un épicier non assujetti : la fiche suit les Échéances, et le forfait n\'est pas réclamé'
 prouver "la campagne compte le non-assujetti" modules/socle/ecrans/cabinet/app-1.js \
   "const mens = L.filter(x => !x.sansTva && x.mois.has(moisC)" "const mens = L.filter(x => x.mois.has(moisC)" \
@@ -34171,7 +34171,7 @@ prouver 'v10 1.390.124 d : le theme marque les parametres' modules/socle/ecrans/
   "$V10AW2"
 V10AW3=$'un rôle qui n\'est pas le propriétaire lit pourquoi il ne peut pas inviter le comptable'
 prouver 'v10 1.390.124 e : l invitation se refuse avant la case' web/public/plateforme/pont.js \
-  $'if (!m && !proprio) return poser(' $'if (false) return poser(' \
+  $'if (!m && droitsLus && !proprio) return poser(' $'if (false) return poser(' \
   "$V10AW3"
 # (1.390.125) COLLAB-19 : l'invité accueilli sous son rôle, et la cloche qui dit les arrivées dans l'équipe
 V10AX1=$'le propriétaire lit les arrivées récentes ; un membre lit ses rôles'

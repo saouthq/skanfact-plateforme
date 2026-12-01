@@ -348,9 +348,9 @@ describe('les rôles et les arrivées dans la lecture du dossier', () => {
     const dp = (await e.lire(e.proprio.jeton)).droits as unknown as D;
     expect(dp.roles).toEqual(['proprietaire']);
     expect(dp.arrivees.map((a) => a.roles[0]).sort()).toEqual(['commercial', 'comptabilite_interne', 'lecture', 'paie']);
-    expect(Object.keys(dp.arrivees[0]).sort()).toEqual(['depuis', 'nom', 'roles']);
+    expect(Object.keys(dp.arrivees[0] ?? {}).sort()).toEqual(['depuis', 'nom', 'roles']);
     expect(dp.arrivees.every((a) => /^\d{4}-\d{2}-\d{2}T/.test(a.depuis) && a.nom.length > 0)).toBe(true);
-    const dc = (await e.lire(e.membres.commercial.jeton)).droits as unknown as D;
+    const dc = (await e.lire(e.membres.commercial?.jeton ?? '')).droits as unknown as D;
     expect(dc.roles).toEqual(['commercial']);
     expect(dc.arrivees).toEqual([]);
     // Au-delà de quatorze jours, ce n'est plus une nouvelle.
