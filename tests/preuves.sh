@@ -8230,7 +8230,7 @@ prouver "« Je facturais déjà » qui sort de sa fenêtre" web/public/plateform
   "  .modal .btn { white-space: normal; text-align: start; }" "" \
   "$TL5"
 prouver "« les 1 dernières pièces sur 1 »" modules/socle/ecrans/entreprise/app-1.js \
-  "open.length ? \`\${h(cur)} · \${pl(open.length, 'facture')}\`" "open.length ? \`\${h(cur)} · \${open.length} factures\`" \
+  ": pl(open.length, 'facture')}\`" ": \`\${open.length} factures\`}\`" \
   "$TL5"
 prouver "la pastille de la caisse tranchée à 1 180 points" web/public/plateforme/caisse.css \
   "  .ct-puce-qui, .ct-nom small { display: none; }" "  .ct-nom small { display: none; }" \
@@ -18467,7 +18467,7 @@ prouver '« Répondre » qui ne trouve pas une pièce demandée' web/public/plat
   $'(el.querySelector(\'.msg-question.attend, .msg-demande-carte:not(.recue)\'))' $'(el.querySelector(\'.msg-question.attend\'))' \
   'Amine et son comptable s'\''écrivent'
 prouver 'la réponse qui ne dit pas à quelle question' web/public/plateforme/messagerie.js \
-  $'Réponse à la question${q.objet ? ` « ${esc(q.objet)} »` : \'\'}' $'Réponse à la question' \
+  $'Réponse à la question${q.objet && !(entreprise && /^\\s*compte\\b/i.test(String(q.objet))) ? ` « ${esc(q.objet)} »` : \'\'}' $'Réponse à la question' \
   'Amine et son comptable s'\''écrivent'
 prouver 'la page qui glisse de côté quand elle ne défile plus' web/public/v10/style.css \
   $'overflow-y: auto; scrollbar-gutter: stable; padding: var(--main-haut)' $'overflow-y: auto; padding: var(--main-haut)' \
@@ -22062,7 +22062,9 @@ prouver 'paie 1.223 a : l'\''attestation de salaire prend quatre mois' modules/p
   "const L = bulletinsDe(data, e.id, t).slice(-3);" "const L = bulletinsDe(data, e.id, t).slice(-4);" \
   "$WPAIE2"
 prouver 'paie 1.223 b : l'\''aperçu ne suit plus le choix du document' modules/personnel/ecrans/entreprise/paie.js \
-  "\$('#hf [name=kind]', root).value = b.dataset.hfKind; sync(); apercu(); });" "\$('#hf [name=kind]', root).value = b.dataset.hfKind; sync(); });" \
+  "          sync(); apercu();
+        });" "          sync();
+        });" \
   "$WPAIE2"
 prouver 'paie 1.223 c : le bulletin ne s'\''ouvre plus en aperçu' modules/personnel/ecrans/entreprise/paie.js \
   "const x = payslipById(b.dataset.voirB); if (x) apercuBulletin(x, () => draw()); });" "const x = payslipById(b.dataset.voirB); if (x) payslipForm(x, employeeById(x.employeeId), x.year, x.month, () => draw()); });" \
@@ -34973,6 +34975,31 @@ prouver "v10 1.390.209 : les avis du compte, 4" serveur/cle-acces.ts \
   "  if (ok) await prevenirLeCompte(ctx, qui, 'cle_retiree');
 " "" \
   "$V10EA3"
+
+V10EB1=$'le certificat et le solde d\'un salarié parti se datent de son départ, tant qu\'on n\'a pas touché la date'
+V10EB2=$'au Cabinet, seul un CDD « se renouvelle »'
+V10EB3=$'chez le client, une question « Compte 411 » ne montre pas le compte'
+V10EB4=$'une profession libérale lit « notes d\'honoraires » dans les filtres, l\'accueil et les premiers pas'
+V10EB5=$'la FODEC se lit sur une pièce figée et sur l\'imprimé, ligne par ligne'
+V10EB6=$'sans le droit d\'écrire un achat, la lecture des factures d\'achat ne se demande pas'
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 1" modules/personnel/ecrans/entreprise/paie.js \
+  "    const dateDuDoc = k => (['certificat', 'solde'].includes(k) && depart) || C.today();" "    const dateDuDoc = k => C.today() || k;" \
+  "$V10EB1"
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 2" modules/personnel/ecrans/cabinet/paie.js \
+  "const cdd = fin.filter(x => x.contrat === 'cdd').length;" "const cdd = fin.length;" \
+  "$V10EB2"
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 3" web/public/plateforme/messagerie.js \
+  'Réponse à la question${q.objet && !(entreprise && /^\s*compte\b/i.test(String(q.objet))) ?' 'Réponse à la question${q.objet ?' \
+  "$V10EB3"
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 4" modules/socle/ecrans/entreprise/app-1.js \
+  "aria-label=\"Type\">\${[['', 'Tout'], ['facture', lesFactures()], ['avoir', 'Avoirs']].map(" "aria-label=\"Type\">\${[['', 'Tout'], ['facture', 'Factures'], ['avoir', 'Avoirs']].map(" \
+  "$V10EB4"
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 5" modules/socle/moteur/core-2.js \
+  "    const fodecPartielle = !!t.fodec && t.lines.some(l => !l.titre && l.fodec !== true);" "    const fodecPartielle = false;" \
+  "$V10EB5"
+prouver "v10 1.390.210 : les restes des issues 17 à 28, 6" web/public/plateforme/pont.js \
+  "      if (ecrivables && !ecrivables.has('purchases')) return { hasKey: false, iaServeur: false };" "      if (false) return { hasKey: false, iaServeur: false };" \
+  "$V10EB6"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

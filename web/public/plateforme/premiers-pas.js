@@ -64,12 +64,14 @@
       quoi: activite ? '' : 'Ton métier prépare ton catalogue et le nom de tes factures ; ta TVA décide de leurs colonnes. Deux minutes.' });
 
     // 4. Ton RIB, seulement quand on attend un virement (un commerce ou un salon encaissent sur place : `ribAttendu`).
+    // (1.390.210, revue du 30/11, MET2-6) Une profession libérale émet des notes d'honoraires.
+    const piece = C.estLiberal(c) ? 'note d\'honoraires' : 'facture';
     if (C.ribAttendu(c)) {
       const rib = txt(c.rib);
       const bon = !!rib && C.verifRib(rib).ok;
       lesEtapes.push({ id: 'rib', titre: 'Ton RIB, pour être payé par virement', fait: bon, action: 'rib',
-        quoi: bon ? '' : rib ? `Ton RIB n'est pas valide (${C.verifRib(rib).court}) : corrige-le, il s'imprime sous chaque facture.`
-          : 'Il s\'imprime sous chaque facture. Sans lui, un client qui veut payer par virement doit te le demander.' });
+        quoi: bon ? '' : rib ? `Ton RIB n'est pas valide (${C.verifRib(rib).court}) : corrige-le, il s'imprime sous chaque ${piece}.`
+          : `Il s'imprime sous chaque ${piece}. Sans lui, un client qui veut payer par virement doit te le demander.` });
     }
 
     // 5. Protège ton compte : recommandé, jamais imposé (le code n'est exigé que d'un comptable de cabinet). Il ne retient
@@ -100,8 +102,8 @@
 
     // 8. et 9. Facultatifs : ta facture à ton image, ton comptable (son cabinet, par le mandat ; proposé, ta part est faite,
     // et ce qui reste se dit : une étape faite cache son explication, pas ce qu'elle attend encore).
-    lesEtapes.push({ id: 'marque', titre: 'Ta facture à ton image', fait: !!C.marquePersonnalisee(c), action: 'marque', facultatif: true, badge: 'Facultatif',
-      quoi: 'Ton logo et ta couleur, vus sur une vraie facture avant d\'enregistrer.' });
+    lesEtapes.push({ id: 'marque', titre: `Ta ${piece} à ton image`, fait: !!C.marquePersonnalisee(c), action: 'marque', facultatif: true, badge: 'Facultatif',
+      quoi: `Ton logo et ta couleur, vus sur une vraie ${piece} avant d'enregistrer.` });
     const mandat = txt(e.mandat);
     lesEtapes.push({ id: 'comptable', titre: 'Invite ton comptable', fait: mandat === 'actif' || mandat === 'propose', action: 'mandat', facultatif: true, badge: 'Facultatif',
       quoi: 'Il voit tes pièces, prépare tes déclarations et te pose ses questions ici, en face de la pièce.',

@@ -21,6 +21,15 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 | ENTACHATS-20 | Un article n'a qu'un champ « Code-barres ou référence ». | FODEC à l'achat (avec le comptable), quantité refusée à la réception, relevé de compte fournisseur, image et variantes d'un article, promotions : lesquels, et quand. |
 | ENTACHATS-23 | Une facture d'achat offre quatre portes vers son justificatif et trois vers un règlement. | En garder une de chaque, et laquelle : chacune sert un chemin (l'en-tête, le bandeau, la frise). |
 
+| SOCIAL-3 | Une prime non mensuelle s'impose en la multipliant sur l'année, comme une prime du mois. | La méthode d'imposition d'une prime trimestrielle ou annuelle : à faire vérifier par un expert. |
+| SOCIAL-4 | Une ligne « non imposable » sort de la CNSS, de l'impôt, de la TFP et du FOPROLOS ; l'avantage en nature n'existe pas. | Concevoir l'avantage en nature (logement, voiture) et ses assiettes, avec le comptable. |
+| MET1-9 | La liste des chantiers vit sous Piloter › Marges ; Ctrl K les trouve. | Une entrée de menu « Chantiers » pour l'artisan, ou non. |
+| CHIFFRE-8 | Au Cabinet, la contre-passation d'un règlement supprimé chez le client cite le numéro de l'entreprise (« BQ-2026-000002 »), que la Recherche du Cabinet ne retrouve que dans le libellé. | Une numérotation partagée entre l'entreprise et le Cabinet (la recherche par le numéro du client). |
+| CAB2-5 | Une ligne du brouillard se voit, se valide, se reprend, se supprime ; elle ne se renvoie pas au client avec un motif. | Le renvoi d'une pièce au client avec son motif : à concevoir avec le cabinet pilote. |
+| MET2-2 | Un compte de trésorerie a un solde de départ en dinars, sans devise. | Un compte en devise (euros), et ce que la trésorerie en fait. |
+| MET2-9 | Dans l'éditeur, une désignation longue défile dans sa case, et une unité longue s'abrège (« mètre lin… »). | La désignation sur deux lignes dans l'éditeur, et des unités courtes (« ml ») ou longues. |
+| ENT2-11 | Les questions du cabinet se demandent avec le dossier, pour un chargement rapide ; un rôle qui ne les lit pas reçoit un refus, sans rien à l'écran. | Garder la vitesse, ou attendre les droits du dossier avant de les demander. |
+
 ## Des choix de charte
 
 | Point | Ce que l'écran fait aujourd'hui | Ce qu'il faut choisir |

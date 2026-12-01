@@ -500,6 +500,8 @@
   const docLabel = doc => `${C.titreDePiece(doc, company())} ${doc.number || '(brouillon)'}`;
   // « la facture » ou « la note d'honoraires » : le même nom dans les boutons que sur la pièce.
   const laPiece = () => C.estLiberal(company()) ? 'la note d\'honoraires' : 'la facture';
+  // (1.390.210, revue du 30/11, MET2-6) Le pluriel, pour les filtres et les liens : « Notes d'honoraires » chez un libéral.
+  const lesFactures = () => C.estLiberal(company()) ? 'Notes d\'honoraires' : 'Factures';
   // « Facture créé en brouillon » : le participe s'accorde avec la pièce (10.12.0). Seules la facture
   // et la proforma sont féminines parmi les sept.
   const pieceCreee = t => `${C.docLabel(t, company())} ${t === 'facture' || t === 'proforma' ? 'créée' : 'créé'}`;
@@ -4230,7 +4232,7 @@
       ${!duGrain ? (urgentDabord ? pas : todoPanel(pasEnCours)) : `
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
-        ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
+        ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
         ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<span id="dois-salaires">et ${nb(salDus.total)} de salaires établis à payer</span>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial ? '' : carteDevis()}
@@ -4251,7 +4253,7 @@
           ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${x.clientId ? '#/client/' + h(x.clientId) : '#/caisse'}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : 'Ouvrir la caisse'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
         </div>`}
         ${!derniers.length ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
-          <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les factures</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
+          <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
       </aside></div>`}
       ${duGrain || !data.clients.length || pas ? '' : `
       <div class="panel"><h2>Et maintenant</h2>
@@ -5340,7 +5342,7 @@
         <button type="button" class="tuile large" data-tuile="à encaisser" aria-pressed="${on('à encaisser')}"><span class="tu-t">À encaisser <span class="mu">· ${C.estLiberal(company()) ? pl(enc.length, 'note', 'notes') : pl(enc.length, 'facture')}, toutes années</span></span><b class="tu-m">${m(tot)} <small>${h(base)}</small></b>
           <span class="barre-r" role="img" aria-label="${h(`${m(aEch)} ${base} à échoir, ${m(enRet)} ${base} en retard${enBloq ? `, ${m(enBloq)} ${base} bloqués par un refus d'El Fatoora` : ''}`)}">${tot > 0 ? `${aEch > 0 ? `<i style="flex:${aEch}"></i>` : ''}${enBloq ? `<i class="b" style="flex:${enBloq}"></i>` : ''}${enRet > 0 ? `<i class="r" style="flex:${enRet}"></i>` : ''}` : '<i class="vide"></i>'}</span>
           <span class="leg"><span><i></i>${m(aEch)} à échoir</span>${enBloq ? `<span><i class="b"></i>${m(enBloq)} bloqués : refus El Fatoora</span>` : ''}<span><i class="r"></i>${m(enRet)} en retard</span></span>${devises.length ? `<span class="tu-s">dont ${devises.map(d => argentLu(lfReste(d), cur(d))).join(', ')} comptés au taux de la facture ; l'écart de change se voit au paiement</span>` : ''}</button>
-        <button type="button" class="tuile alerte" data-tuile="retard" aria-pressed="${on('retard')}"><span class="tu-t">En retard <span class="mu">· ${pl(ret.length, 'facture')}</span></span><b class="tu-m">${m(enRet)} <small>${h(base)}</small></b>
+        <button type="button" class="tuile alerte" data-tuile="retard" aria-pressed="${on('retard')}"><span class="tu-t">En retard <span class="mu">· ${C.estLiberal(company()) ? pl(ret.length, 'note', 'notes') : pl(ret.length, 'facture')}</span></span><b class="tu-m">${m(enRet)} <small>${h(base)}</small></b>
           <span class="ages">${tr.map(([n, x]) => `<span><small>${n}</small><i><b style="width:${Math.round(x / maxTr * 100)}%"></b></i><em>${x ? m(x) : '—'}</em></span>`).join('')}</span></button>
         ${ttn ? `<div class="tuile fixe" id="lf-signer"><span class="tu-t">${lfIc('cadenas', 14)} <span class="tu-t-texte">El Fatoora</span></span><div class="tu-corps" id="sg-a-signer"><b class="tu-m">&nbsp;</b><span class="tu-s">&nbsp;</span></div></div>` : ''}
         <button type="button" class="tuile" data-tuile="brouillon" aria-pressed="${on('brouillon')}"><span class="tu-t">Brouillons <span class="mu">· pas encore numérotés</span></span><b class="tu-m">${brl.length}</b><span class="tu-s">${m(brl.reduce((a, d) => a + versBase(d, C.computeTotals(d, company()).netToPay), 0))} ${h(base)} en attente d'émission</span>${aRedater.length ? `<span class="tu-s ambre">${aRedater.length} à redater${aRedater[0].last ? ` : ${aRedater.length > 1 ? 'leur date précède' : 'sa date précède'} ${h(aRedater[0].last.number)} du ${lfJm(aRedater[0].last.date)}` : ''}</span>` : ''}</button>
@@ -5361,9 +5363,9 @@
       };
       const filtre = !!(s.q || s.st || s.kind || s.year);
       const puces = [s.year ? ['year', `Année ${s.year}${s.yearAuto ? ' · choisie d\'office' : ''}`] : null, s.st ? ['st', (s.kind === 'avoir' && s.st === 'émis' ? 'Avoir émis' : LF_FILTRES[s.st]) || s.st] : null,
-        s.kind ? ['kind', s.kind === 'avoir' ? 'Avoirs' : 'Factures'] : null, s.q ? ['q', `« ${s.q} »`] : null].filter(Boolean);
+        s.kind ? ['kind', s.kind === 'avoir' ? 'Avoirs' : lesFactures()] : null, s.q ? ['q', `« ${s.q} »`] : null].filter(Boolean);
       return `<div class="filtres" id="lf-filtres"><label class="cherche">${lfIc('recherche', 16)}<input id="q" type="search" value="${h(s.q)}" placeholder="${matchMedia('(max-width: 760px)').matches ? 'Chercher une pièce' : 'Numéro, client, objet, montant, pièce jointe…'}" autocomplete="off" aria-label="Chercher une pièce"><kbd>/</kbd></label>
-        <div class="segment petit" role="group" aria-label="Type">${[['', 'Tout'], ['facture', 'Factures'], ['avoir', 'Avoirs']].map(([k, n]) => `<button type="button" data-kind="${k}" aria-pressed="${s.kind === k}">${n}</button>`).join('')}</div>
+        <div class="segment petit" role="group" aria-label="Type">${[['', 'Tout'], ['facture', lesFactures()], ['avoir', 'Avoirs']].map(([k, n]) => `<button type="button" data-kind="${k}" aria-pressed="${s.kind === k}">${n}</button>`).join('')}</div>
         ${choix('st', 'Statut', s.st, statutsDuType().map(([k, n]) => [k, k ? `${n} · ${compte(k)}` : n]))}
         ${years.length > 1 ? choix('yr', 'Année', s.year, [['', 'Toutes les années'], ...years.map(y => [y, y])]) : ''}
         ${info('list.filters').replace('class="i"', 'class="i i-b"').replace('>i</button>', `>${lfIc('aide', 16, 2)}</button>`)}
@@ -5451,7 +5453,7 @@
       const l = lfFiltrer(mine, s);
       const ch = (cle, opts) => `<div class="t-ch">${opts.map(([k, n]) => `<button type="button" data-f="${cle}" data-v="${h(k)}" aria-pressed="${s[cle] === k}">${h(n)}</button>`).join('')}</div>`;
       return `<div class="t-voile" id="lf-voile"></div><div class="t-feuille" role="dialog" aria-label="Filtres"><span class="poignee"></span><b>Filtres</b>
-        <small>Type</small>${ch('kind', [['', 'Tout'], ['facture', 'Factures'], ['avoir', 'Avoirs']])}
+        <small>Type</small>${ch('kind', [['', 'Tout'], ['facture', lesFactures()], ['avoir', 'Avoirs']])}
         <small>Statut</small>${ch('st', Object.entries(LF_FILTRES))}
         ${years.length > 1 ? `<small>Année</small>${ch('year', [['', 'Toutes'], ...years.map(y => [y, y])])}` : ''}
         <button type="button" class="btn btn-primary" id="lf-voir">Voir ${pl(l.length, 'pièce')}</button></div>`;
@@ -7554,7 +7556,10 @@
           <td class="c-pu"><input type="number" class="num" data-k="${saisieTtc ? 'puTtc' : 'unitPrice'}" value="${puAffiche(l)}" step="0.001" aria-label="${saisieTtc ? 'P.U. TTC' : sansTva ? 'P.U.' : 'P.U. HT'}, ligne ${i + 1}" ${ro}>${vueVide}${saisieTtc ? `<small class="ed-ht-garde" data-htg="${i}">HT ${C.money(l.unitPrice, null, C.decimalsFor(cur))} · gardé au millime</small>` : ''}</td>
           <td><input type="number" class="num ed-rl${Number(l.discount) > 0 ? ' on' : ''}" data-k="discount" value="${Number(l.discount) > 0 ? l.discount : ''}" placeholder="—" min="0" max="100" step="0.5" aria-label="Remise en %, ligne ${i + 1}" ${ro || (l.noDiscount ? 'disabled' : '')}>${vueVide}</td>
           ${sansTva ? '' : `<td><select data-k="vatRate" aria-label="TVA, ligne ${i + 1}" ${ro || (doc.export ? 'disabled title="Vente à l\'exportation : sans TVA."' : '')}>${tvaOpts(l)}</select></td>`}
-          ${fabrique ? `<td class="c-fodec"><input type="checkbox" class="chk" data-fodec="${i}" ${l.fodec === true ? 'checked' : ''} aria-label="FODEC sur la ligne ${i + 1}" ${ro}></td>` : ''}
+          ${fabrique ? `<td class="c-fodec">${figee
+            // (1.390.210, revue du 30/11, FISC-8) Sur une pièce figée, une case éteinte se lisait vide : la ligne DIT si elle porte la FODEC.
+            ? (l.fodec === true ? '<span class="fodec-oui" title="Cette ligne porte la FODEC">FODEC</span>' : '<span class="muted" title="Sans FODEC">—</span>')
+            : `<input type="checkbox" class="chk" data-fodec="${i}" ${l.fodec === true ? 'checked' : ''} aria-label="FODEC sur la ligne ${i + 1}" ${ro}>`}</td>` : ''}
           <td class="total" data-total="${i}"></td>
           <td class="line-tools">${menuBtn(i)}</td></tr>`).join('');
       $$('input.num', linesBody).forEach(vueNum);
@@ -15302,7 +15307,7 @@
     const att = (C.QUESTION_ATTENDUS.find(x => x.id === q.attendu) || {}).label || 'Une explication';
     modal(`<h2>Répondre à ton comptable</h2>
       <p class="small">${q.piece ? `Sur la pièce <strong>${h(q.piece)}</strong>. ` : ''}Il attend : <strong>${h(att)}</strong>.</p>
-      <div class="warn-box mb">${h(q.objet ? q.objet + ' — ' : '')}${h(C.typoFr(q.texte))}</div>
+      <div class="warn-box mb">${h(q.objet && !/^\s*compte\b/i.test(String(q.objet)) ? q.objet + ' — ' : '')}${h(C.typoFr(q.texte))}</div>
       <form id="qf"><label class="field obligatoire">${lbl('Ta réponse', 'cab.reponse')}
         <textarea name="texte" rows="4" placeholder="Réponds en une phrase : c'est ce que ton comptable lira.">${h((q.reponse && q.reponse.texte) || '')}</textarea></label>
         ${bridge.messagerie && bridge.messagerie.envoyerFichier ? `<label class="field">${q.attendu === 'piece' ? 'Le fichier qu\'il attend' : 'Un fichier, si besoin'} <span class="muted small">(une photo ou un PDF, 10 Mo au plus)</span>

@@ -1724,9 +1724,9 @@
     },
     piecesJointes: true,
     // ── La lecture d'une facture d'achat (brique 84 ; docs/achats.md) : par le serveur de SkanFact ──────
-    // Le serveur dit s'il sait lire (et si cette personne a le geste) ; le fichier choisi part tel quel, et
-    // revient une PROPOSITION que la fenêtre de la v10 fait relire, et le fichier se joint ensuite à la pièce (attachPath).
+    // Le serveur dit s'il sait lire (et si cette personne a le geste) ; le fichier choisi part, une PROPOSITION revient, à relire.
     ocrStatus: async () => {
+      if (ecrivables && !ecrivables.has('purchases')) return { hasKey: false, iaServeur: false }; // (1.390.210, ENT2-11) sans écrire d'achats, rien à demander
       etatLecture ??= appel('GET', '/achats/lecture').catch((/** @type {any} */ e) => { if (e.horsLigne) etatLecture = null; return { disponible: false }; });
       const st = await etatLecture;
       // (27/10/2026) `iaServeur` : ce serveur a la clé de l'IA de Claude ; l'écran la propose si l'entreprise ne l'a pas coupée.

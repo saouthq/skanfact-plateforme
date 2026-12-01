@@ -1219,7 +1219,7 @@
       return `<div class="msg-ligne${moi ? ' moi' : ''}">
         <span class="msg-qui">${teteDe(qui, q.reponduLe, nouveaux.has(`r:${q.id}`), '', !q.repondueePar)}</span>
         ${/* (1.97.0) Une réponse dit à quelle question : « Réponse à la question » seul ne dit rien d'une question sans pièce. */''}
-        <span class="msg-reponse-a">Réponse à la question${q.objet ? ` « ${esc(q.objet)} »` : ''}${q.piece ? ` sur ${esc(q.piece)}` : ''}</span>
+        <span class="msg-reponse-a">Réponse à la question${q.objet && !(entreprise && /^\s*compte\b/i.test(String(q.objet))) ? ` « ${esc(q.objet)} »` : ''}${q.piece ? ` sur ${esc(q.piece)}` : ''}</span>
         <div class="msg-bulle">${esc(q.reponse)}</div>${carteImputer(q)}</div>`;
     }
     // (1.180.0, maquette « Messages » : « Imputer le virement ») La réponse dit ce qu'était la ligne restée au compte

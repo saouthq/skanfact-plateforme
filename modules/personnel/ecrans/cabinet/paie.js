@@ -105,7 +105,7 @@
     const departSal = vue === 'salaries' && s.paieDepart ? (L.salaries || []).find(x => x.id === s.paieDepart && x.sortie) || null : null;
     if (vue === 'salaries') return `${tete}
     ${(() => { const fin = (L.salaries || []).filter(x => x.actif && x.sortie && x.sortie >= aujourdhuiPaie() && x.sortie <= dansJours(45));
-    return fin.length ? `<div class="cp-pa-bandeau" id="pa-cdd">${fin.map(x => `<b>${esc(x.nom)}</b> : son ${esc(KC.contractLabel(x.contrat).split(' —')[0])} finit le ${esc(fmtJour(x.sortie))}`).join(' · ')}. Le renouveler, ou préparer sa sortie : le dernier bulletin solde ses congés pas pris ; <b>À VÉRIFIER</b> : l'indemnité de fin de contrat avec le contrat et la convention.
+    return fin.length ? `<div class="cp-pa-bandeau" id="pa-cdd">${fin.map(x => `<b>${esc(x.nom)}</b> : son ${esc(KC.contractLabel(x.contrat).split(' —')[0])} finit le ${esc(fmtJour(x.sortie))}`).join(' · ')}. ${(() => { const cdd = fin.filter(x => x.contrat === 'cdd').length; /* (1.390.210, SOCIAL-8) un CDI ne se renouvelle pas */ return cdd === fin.length ? (fin.length > 1 ? 'Les renouveler, ou préparer leur sortie' : 'Le renouveler, ou préparer sa sortie') : cdd ? 'Un CDD se renouvelle ; pour chacun, préparer sa sortie' : (fin.length > 1 ? 'Préparer leur sortie' : 'Préparer sa sortie'); })()} : le dernier bulletin solde ses congés pas pris ; <b>À VÉRIFIER</b> : l'indemnité de fin de contrat avec le contrat et la convention.
       <span class="cp-pa-g">${fin.map(x => `<button type="button" class="btn btn-sm" data-pa-depart="${esc(x.id)}">Préparer son départ</button><button type="button" class="btn btn-sm" data-pa-docs="${esc(x.id)}">Ses documents de sortie…</button>${peutMeRappeler(dossier) ? `<button type="button" class="btn btn-sm" data-pa-me-rappeler="${esc(x.id)}" data-le="${esc(rappelAvantSortie(x.sortie))}">Me le rappeler le ${esc(fmtJour(rappelAvantSortie(x.sortie)).slice(0, 5))}</button>` : ''}`).join('')}</span></div>` : ''; })()}
     ${departSal ? paieDepart(dossier, L, departSal, P) : ''}
     <div class="panel mt" id="pa-salaries"><div class="cp-pa-titre-l"><h2>Les salariés ${info('pa.salaries')}</h2>${(() => {
@@ -936,7 +936,7 @@
     if (P.oublis.length) ko('Une avance pas retenue', P.oublis.map(({ b, d }) => `${nom(b.salarieId)} : ${money(d.amount)}`).join(' · '), '<button type="button" class="btn btn-sm" data-pa-vue="conges">Voir les avances</button>');
     else { const ret = bulletins.filter(b => (b.retenues || []).some(r => r.advanceId)); if (ret.length) ok('Avances retenues', ret.map(b => nom(b.salarieId)).join(', ')); }
     const pro = bulletins.filter(b => b.prorata);
-    if (pro.length) ok('Entrées et sorties au prorata', pro.map(b => `${nom(b.salarieId)}, ${joursFr(b.prorata.jours)} jours sur ${joursFr(b.prorata.sur)}`).join(' · '));
+    if (pro.length) ok('Entrées et sorties au prorata', pro.map(b => `${nom(b.salarieId)}, ${joursFr(b.prorata.jours)} jours sur ${joursFr(b.prorata.sur)}`).join(' · ') + ' · la méthode (jours ouvrables, calendaires ou trentièmes) : À VÉRIFIER avec le dossier'); // (1.390.210, SOCIAL-2)
     const hs = bulletins.filter(b => (b.primes || []).some(p => p.hs || /suppl|h sup/i.test(p.label || '')));
     if (hs.length) ok('Heures sup payées', `${hs.map(b => nom(b.salarieId)).join(', ')} · le plafond : À VÉRIFIER`);
     const r = ((bulletins[0] || {}).calcul || {}).rates || {};

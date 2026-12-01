@@ -1957,7 +1957,12 @@
     const lines = C.lignesDuSolde(data, e.id, C.today());
     const bal = { remaining: C.indemniteConges(data, e.id, C.today()).solde };
     const resteAvances = C.round3(C.advancesOf(data, e.id).filter(a => !a.done).reduce((t, a) => t + a.remaining, 0));
-    let dateVue = dateDemande || C.today();
+    // (1.390.210, revue du 30/11, SOCIAL-8) Le certificat et le solde d'un salarié déjà parti se datent du jour de son départ,
+    // pas d'aujourd'hui (« Tunis, le 30/11 » pour une sortie au 13/11) ; tant qu'on n'a pas touché la date, elle suit le document.
+    const depart = e.endDate && e.endDate < C.today() ? e.endDate : '';
+    const dateDuDoc = k => (['certificat', 'solde'].includes(k) && depart) || C.today();
+    let dateTouchee = !!dateDemande;
+    let dateVue = dateDemande || dateDuDoc(C.HR_DOCS.some(x => x[0] === kindDemande) ? kindDemande : 'attestation');
     // (1.249.0) La fenêtre refaite (Skander, 02/11 : « je veux un vrai aperçu du document qui va être imprimé, et ce qui
     // manque ») : les documents en cartes à gauche, ce qui manque AVANT d'exporter avec le geste qui le renseigne, et la page
     // A4 entière à droite (ou à sa largeur). Chaque PDF exporté s'inscrit sur la fiche (« Documents faits »).
@@ -1972,7 +1977,7 @@
       <form id="hf">
         <input type="hidden" name="kind" value="${h(kind0)}">
         <div class="hf-cartes" role="radiogroup" aria-label="Le document">${C.HR_DOCS.map(([v, lab]) => `<button type="button" role="radio" class="hf-carte" data-hf-kind="${v}" aria-checked="${v === kind0}"><b>${h(lab)}</b></button>`).join('')}</div>
-        <div class="hf-champs">${dateFieldHtml(lbl('Daté du', 'hr.docDate'), 'date', dateDemande || C.today(), {})}
+        <div class="hf-champs">${dateFieldHtml(lbl('Daté du', 'hr.docDate'), 'date', dateVue, {})}
         <label class="check hf-salaire"><input type="checkbox" name="withSalary"> Mentionner le salaire ${info('hr.withSalary')}</label></div>
       </form>
       <p class="small muted" id="hf-desc"></p>
@@ -2059,9 +2064,13 @@
           $('#hf-pied', root).textContent = faits.length ? `déjà fait ${faits.length > 1 ? `${faits.length} fois, ` : ''}le ${C.fmtDate(faits[faits.length - 1].le)}` : '';
         };
         drawLines(); sync(); requestAnimationFrame(apercu);
-        $$('[data-hf-kind]', root).forEach(b => b.onclick = () => { $('#hf [name=kind]', root).value = b.dataset.hfKind; sync(); apercu(); });
+        $$('[data-hf-kind]', root).forEach(b => b.onclick = () => {
+          $('#hf [name=kind]', root).value = b.dataset.hfKind;
+          if (!dateTouchee) poserDateField($('#hf', root), 'date', dateDuDoc(b.dataset.hfKind));
+          sync(); apercu();
+        });
         $$('[data-hf-zoom]', root).forEach(b => b.onclick = () => { zoom = b.dataset.hfZoom; $$('[data-hf-zoom]', root).forEach(x => x.setAttribute('aria-pressed', String(x === b))); apercu(); });
-        $('#hf', root).onchange = () => { sync(); apercu(); };
+        $('#hf', root).onchange = ev => { if (ev.target instanceof Element && ev.target.closest('.datefield')) dateTouchee = true; sync(); apercu(); };
         $$('[data-hf-pour]', root).forEach(b => b.onclick = () => { if (b.dataset.hfPour === e.id) return; const o = employeeById(b.dataset.hfPour), v = formValues($('#hf', root)); if (!o) return; close(); hrDocForm(o, done, v.kind, v.date); });
         // « Imprimer » : la page dans la fenêtre d'impression du navigateur ; le document se note comme à l'export.
         $('#hf-imprimer', root).onclick = () => {

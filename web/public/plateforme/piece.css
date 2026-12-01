@@ -925,6 +925,7 @@
 .ed-lignes.fodec.sans-tva table.ed-grille > thead > tr, .ed-lignes.fodec.sans-tva table.ed-grille > tbody > tr { grid-template-columns: 22px minmax(140px, 1fr) 54px 84px 88px 58px 44px 96px 30px; }
 .ed-lignes table.ed-grille .c-fodec { text-align: center; }
 .ed-lignes table.ed-grille td.c-fodec { align-self: start; }
+.ed-lignes table.ed-grille .c-fodec .fodec-oui { font-size: 11px; font-weight: 600; color: var(--sb-encre); }
 /* Une désignation et ce qu'elle porte dessous (numéros de série, repères) restent dans leur colonne : sans min-width 0, la
    ligne des numéros poussait la case et la désignation passait sous la quantité. */
 .ed-lignes table.ed-grille td.c-des { min-width: 0; }

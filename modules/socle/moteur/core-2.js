@@ -5662,6 +5662,8 @@
     const remiseLigne = !noPrices && t.lines.some(l => !l.titre && Number(l.discount) > 0);
     const sousTotaux = t.lines.some(l => l.titre) ? sousTotauxDeSections(doc, company) : {};
     const nbCols = 2 + (noPrices ? 0 : 2 + (showVat ? 1 : 0) + (remiseLigne ? 1 : 0));
+    // (1.390.210, revue du 30/11, FISC-8) Quand seules certaines lignes portent la FODEC, l'imprimé dit lesquelles.
+    const fodecPartielle = !!t.fodec && t.lines.some(l => !l.titre && l.fodec !== true);
     const linesHtml = t.lines.map((l, i) => l.titre ? `
       <tr class="titre">
         <td colspan="${nbCols - (noPrices ? 0 : 1)}"><div class="lbl">${escapeHtml(l.label)}</div></td>
@@ -5669,7 +5671,7 @@
       </tr>` : `
       <tr>
         <td>
-          <div class="lbl">${escapeHtml(l.label)}</div>
+          <div class="lbl">${escapeHtml(l.label)}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
           ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}
         </td>
         <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>

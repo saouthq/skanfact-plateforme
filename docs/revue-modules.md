@@ -10703,3 +10703,28 @@ secours, un appareil retiré et une clé d'accès retirée préviennent aussi, �
 ce qui s'est passé et l'adresse de l'aide (`prevenirLeCompte`, serveur/compte.ts). Sans relais d'e-mails, rien ne part.
 Tests : `tests/v10/avis-1390-209.test.ts`, `tests/socle/compte.test.ts`, `tests/socle/cles-acces.test.ts` ; preuves V10EA1
 à V10EA3.
+
+## 1.390.210 — Les restes des contre-vérifications des issues 17 à 28
+
+Relus dans le code du jour : la plupart des constats « partiels » de ces issues étaient déjà repris sous un autre nom
+(MET2-1, l'acompte annulé par un avoir, l'est depuis la 1.390.81 sous CALCV-1). Ceux qui restaient :
+
+- **SOCIAL-8** — le certificat de travail et le solde de tout compte d'un salarié déjà parti se datent du jour de son
+  départ, pas d'aujourd'hui (tant qu'on n'a pas touché la date) ; au Cabinet, seul un CDD « se renouvelle » : un CDI qui
+  finit dit « Préparer sa sortie ».
+- **SOCIAL-2** — le contrôle « Entrées et sorties au prorata » garde sa réserve : la méthode (jours ouvrables,
+  calendaires ou trentièmes) est À VÉRIFIER avec le dossier.
+- **PONT-15** — chez le client, une question posée sur un compte (« Compte 411 ») ne montre plus le compte : ni dans la
+  réponse du fil, ni dans Comptabilité › Cabinet, ni dans la fenêtre « Répondre à ton comptable ». Le cabinet garde le
+  compte.
+- **MET2-6** — une profession libérale lit « Notes d'honoraires » dans le filtre de la liste, la carte et le lien de
+  l'accueil, la tuile « En retard », et les premiers pas (« Ta note d'honoraires à ton image », le RIB).
+- **FISC-8** — sur une pièce figée, la colonne FODEC dit « FODEC » ou « — » au lieu d'une case éteinte qui paraît vide ;
+  l'imprimé marque « · FODEC » sur les lignes qui la portent quand toutes ne la portent pas.
+- **ENT2-11** — la lecture des factures d'achat ne se demande plus à qui ne peut pas écrire d'achats.
+- **ROB-11** — voulu : une date impossible reste affichée et marquée, et l'enregistrement la refuse (1.388.29) ; ce qui
+  en dépend garde la date d'avant tant qu'elle n'est pas corrigée.
+- Restent à décider (docs/a-decider.md) : SOCIAL-3, SOCIAL-4, MET1-9, CHIFFRE-8, CAB2-5, MET2-2, MET2-9, et les questions
+  du cabinet lues en même temps que le dossier (ENT2-11, pour la vitesse du chargement).
+
+Tests : `restes-1390-210` ; preuves.

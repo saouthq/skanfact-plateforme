@@ -6631,8 +6631,8 @@
           ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Pièce</th><th>La question</th><th>Attendu</th><th>Reçue</th><th>Réponse</th><th></th></tr></thead><tbody>
               ${qs.map(q => `<tr class="${retard.has(q.id) ? 'row-warn' : ''}">
                 <td class="nw">${q.piece ? `<strong>${lienPiece(q.piece)}</strong>` : '<span class="muted">—</span>'}
-                  ${q.compte ? `<div class="small muted">${h(q.compte)} ${h(q.libelleCompte || '')}</div>` : ''}</td>
-                <td>${h(q.objet || '')}<div class="small">${h(C.typoFr(q.texte))}</div></td>
+                  </td>
+                <td>${h(/^\s*compte\b/i.test(String(q.objet || '')) ? '' : (q.objet || ''))}<div class="small">${h(C.typoFr(q.texte))}</div></td>
                 <td class="nw small">${h(attendu(q.attendu))}</td>
                 <td class="nw small">${h(jour(q.recueLe)) || '<span class="muted">—</span>'}${q.pourLe && !repondue(q)
                   ? `<div class="${retard.has(q.id) ? 'badge b-late' : 'muted'}">pour le ${h(C.fmtDate(q.pourLe))}</div>` : ''}</td>
