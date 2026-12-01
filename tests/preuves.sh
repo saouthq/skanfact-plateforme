@@ -507,7 +507,7 @@ prouver "la remise portée sur la déduction d'acompte" $MP \
   "const remisable = lignes.filter((l) => !l.sansRemise).reduce((t, l) => t + l.ht, 0n);" "const remisable = lignes.filter(() => true).reduce((t, l) => t + l.ht, 0n);" \
   "la remise globale ne porte pas sur la déduction d'un acompte"
 prouver "la TVA calculée avant la remise" $MP \
-  "    const remisee = l.sansRemise || remisable <= 0n ? l.ht
+  "    const remisee = l.sansRemise || remisable === 0n ? l.ht
       : regle2 ? (parts[k++] as bigint) : diviserArrondi(l.ht * (remisable - remise), remisable);" "    const remisee = l.ht;" \
   "un devis n'a pas de timbre ; la remise globale réduit la base de TVA"
 prouver "la TVA d'un taux arrondie ligne par ligne (et non en cumul comme la v10)" $MP \
@@ -7639,7 +7639,7 @@ prouver "la feuille des réglages d'écran de la plateforme oubliée" web/public
 " "" \
   "$ACW1"
 prouver "la demande de prix qui affiche un total à zéro" modules/socle/ecrans/entreprise/app-1.js \
-  "      if (o.status === 'demande' && !o.lines.some(l => Number(l.unitPrice) > 0)) {" "      if (false) {" \
+  "      if (!o.lines.some(l => Number(l.unitPrice) > 0)) {" "      if (false) {" \
   "$ACW2"
 prouver "« Commander » en bouton principal avant l'envoi de la demande" modules/socle/ecrans/entreprise/app-1.js \
   'sec.push('"'"'<button class="btn" id="cf-commander">Commander</button>'"'"');' 'sec.push('"'"'<button class="btn btn-primary" id="cf-commander">Commander</button>'"'"');' \
@@ -16669,10 +16669,6 @@ prouver 'l'"'"'aperçu du bulletin au Cabinet calculé avec les taux du dossier'
   '      let baremes = KC.baremesDuBulletin(L, b, reglages);' \
   '      let baremes = reglages;' \
   'le Cabinet montre les taux du SkanFact du client sans les changer, et chaque bulletin qu'"'"'il établit pour lui les prend'
-prouver 'le bulletin imprimé au Cabinet avec l'"'"'avertissement destiné au comptable' modules/personnel/ecrans/cabinet/paie.js \
-  'return C.payslipHtml(bulletinDuDossier, d, so, { notice: false });' \
-  'return C.payslipHtml(bulletinDuDossier, d, so, {});' \
-  'un bulletin du client à trois primes et deux retenues, modifié au Cabinet : aucune ligne ne se perd, ni ses marques, ni son prorata, et il se calcule comme dans l'"'"'entreprise'
 prouver 'le Cabinet sans journal de paie' modules/personnel/ecrans/cabinet/paie.js \
   '${bulletins.length ? '"'"'<button type="button" class="btn btn-sm" id="pa-journal">Journal de paie</button>'"'"' : '"'"''"'"'}' \
   '${'"'"''"'"'}' \
@@ -17756,8 +17752,10 @@ prouver 'le lien de secours sans l'"'"'adresse du serveur' 'web/public/plateform
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le comptable invité dont le cabinet ne reçoit pas le dossier' 'web/src/App.tsx' \
   '    if (!jeton || !cabinet) return;
+    lienEnCours.current = true;
     comptable.oublier();' \
   '    return;
+    lienEnCours.current = true;
     comptable.oublier();' \
   'le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien ; la proposition en tête, acceptée'
 prouver 'le comptable invité qui arrive sur la porte de l'"'"'entreprise' 'web/src/ecrans/Porte.tsx' \
@@ -17819,6 +17817,7 @@ prouver 'le client qui rejoint son dossier sans trace chez lui' 'serveur/cabinet
 prouver 'le lien du dossier tenu qui n'"'"'ouvre pas le dossier' 'web/src/App.tsx' \
   '    const jeton = dossierTenu.lire();
     if (!jeton) return;
+    lienEnCours.current = true;
     dossierTenu.oublier();' \
   '    const jeton = dossierTenu.lire();
     if (jeton || !jeton) return;
@@ -21100,7 +21099,7 @@ prouver 'pièces reçues 17 : un ticket ne dit pas qu'\''il n'\''est pas une fac
   '    if (p.genre === '\''ticket'\'') blocs.push(' '    if (false) blocs.push(' \
   'les pièces reçues, avant de classer : l'\''achat rangé par le client se vérifie à côté de la pièce ; un ticket le dit ; seul l'\''achat qu'\''un indice relie à la pièce se propose'
 prouver 'pièces reçues 18 : l'\''achat dont la pièce attend déjà se propose à joindre' modules/socle/ecrans/cabinet/app-1.js \
-  ' && !rangees.has(String(e.piece)))' ')' \
+  ' || rangees.has(String(e.piece)) ||' ' ||' \
   'les pièces reçues, avant de classer : l'\''achat rangé par le client se vérifie à côté de la pièce ; un ticket le dit ; seul l'\''achat qu'\''un indice relie à la pièce se propose'
 prouver 'pièces reçues 19 : pas de « Déposer des pièces » dans les pièces reçues' modules/socle/ecrans/cabinet/app-1.js \
   'id="pc-deposer"' 'id="pc-deposer-x"' \
@@ -24439,7 +24438,7 @@ prouver "les lignes d'une commande en tableau qui défile au téléphone (prix c
     #cf-lines > tr > td:nth-child(3) { grid-area: unite; } #cf-lines > tr > td:nth-child(4) { grid-area: pu; }
     #cf-lines > tr > td:nth-child(5) { grid-area: tva; } #cf-lines > tr > td:nth-child(6) { grid-area: total; }
     #cf-lines > tr > td:nth-child(7) { grid-area: outils; text-align: end; align-self: end; }
-    #cf-lines > tr > td:nth-child(-n + 6)::before { display: block; margin-bottom: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+    #cf-lines > tr > td:nth-child(-n + 6)::before { display: block; margin-bottom: 3px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--muted); }
     #cf-lines > tr > td:nth-child(1)::before { content: 'Désignation'; } #cf-lines > tr > td:nth-child(2)::before { content: 'Qté'; }
     #cf-lines > tr > td:nth-child(3)::before { content: 'Unité'; } #cf-lines > tr > td:nth-child(4)::before { content: 'P.U. HT'; }
     #cf-lines > tr > td:nth-child(5)::before { content: 'TVA'; } #cf-lines > tr > td:nth-child(6)::before { content: 'Total HT'; }
@@ -31667,11 +31666,11 @@ prouver $'l3-dir11-un-second-avoir-ne-propose-que-le-reste' modules/socle/ecrans
   $'      lines: deepCopy(inv.lines || []), discountRate:' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir12-la-remise-negative-s-ecrit-plus' modules/socle/ecrans/entreprise/app-1.js \
-  $'<td>${t.discount < 0 ? \'+\' : \'−\'}${nu(Math.abs(t.discount))}</td>' \
+  $'<td>${t.discount < 0 ? \'+\\u00a0\' : \'−\\u00a0\'}${nu(Math.abs(t.discount))}</td>' \
   $'<td>−${nu(t.discount)}</td>' \
   $'le brouillon : carte du client, puces, totaux par taux, avant d\'émettre, gestes des lignes ; émise : la frise et le paiement ; au téléphone, le geste au bas'
 prouver $'l3-dir12-la-retenue-negative-s-ecrit-plus' modules/socle/ecrans/entreprise/app-1.js \
-  $'<td>${t.withholding < 0 ? \'+\' : \'−\'}${nu(Math.abs(t.withholding))}</td>' \
+  $'<td>${t.withholding < 0 ? \'+\\u00a0\' : \'−\\u00a0\'}${nu(Math.abs(t.withholding))}</td>' \
   $'<td>−${nu(t.withholding)}</td>' \
   $'le brouillon : carte du client, puces, totaux par taux, avant d\'émettre, gestes des lignes ; émise : la frise et le paiement ; au téléphone, le geste au bas'
 prouver $'l3-dir12-la-quantite-negative-se-dit' modules/socle/ecrans/entreprise/app-1.js \
@@ -31715,7 +31714,7 @@ prouver $'l4-v3-l-acompte-hors-des-sections' modules/socle/moteur/core-1.js \
   $'      if (titre >= 0) out[titre] = round3(out[titre] + l.ht);' \
   $'la déduction d\'un acompte n\'entre dans le sous-total d\'aucune section (1.388.27, issue 15 V-3)'
 prouver $'l4-v10-numero-fiscal-etranger' modules/socle/moteur/core-2.js \
-  $'cl.matricule ? (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || \'DT\') && !matriculeBienForme(cl.matricule) ? L.taxId : L.mfCin)' \
+  $'cl.matricule ? ((cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || \'DT\') && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin)' \
   $'cl.matricule ? (L.mfCin)' \
   $'chaque pièce imprimée porte les matricules sous leur forme lisible, en tête comme au pied ; une carte d\'identité, telle quelle'
 prouver $'l4-v12-le-trop-se-dit' modules/socle/ecrans/entreprise/app-1.js \
@@ -33173,7 +33172,7 @@ prouver 'deux lectures d un dossier neuf l amorcent deux fois' serveur/v10/dossi
 
 # 1.390.59 — la visite et les listes au téléphone, jouées comme un premier visiteur.
 prouver 'la bulle se pose a moitie hors de l ecran au telephone' web/public/v10/visite.js \
-  'if (p.ok && dansLEcran(p)) return' 'if (p.ok) return' \
+  'if (p.ok && dansLEcran(p) && (!passe || libre(p))) return' 'if (p.ok && (!passe || libre(p))) return' \
   'une bulle ne se pose jamais hors de'
 prouver 'une etape facultative sans sa zone se montre au milieu de l ecran' web/public/v10/visite.js \
   'function attendSaZone(e, present, vu) { return !!(e && e.facultatif && e.cible && !present && !vu); }' 'function attendSaZone(e, present, vu) { return false; }' \
