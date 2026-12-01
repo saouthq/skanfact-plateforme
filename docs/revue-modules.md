@@ -10014,3 +10014,14 @@ l'emportait. Au téléphone, comme les listes, le chemin devient « ‹ Accueil 
 phrase sous le titre de l'invitation a sa classe (`cpt-sous`). Le parcours `complements` lisait « .cpt-tete span », que le
 chemin rend ambigu. Test web dans `tests/web/barre.test.ts` : le chemin, la place de « Guide-moi », le lien qui ramène à
 l'Accueil. Aussi `tests/v10/mon-comptable-chemin-1390-147.test.ts` et les preuves V10BT1–2.
+
+## 1.390.148 — CP-32 : la page Relances vide dit la dernière relance notée
+
+Un cabinet tient ses clients lui-même et note une relance faite par téléphone : il demande des pièces à un client tenu au
+cabinet. La page Relances répondait aussitôt « Personne à relancer… rien ne lui est réclamé ». Elle niait la relance qu'on
+venait de noter. Les deux phrases de la page vide (personne n'est sur SkanFact ; tout le monde est à jour) disent
+maintenant la dernière relance des dossiers que l'on voit : « Ta dernière relance : Quincaillerie Ben Salah, aujourd'hui —
+elle se relit sur sa fiche. » Le nom mène à la fiche. Ce qui n'est pas réclamé à un client tenu au cabinet, c'est un mois,
+pas une pièce : « aucun mois ne lui est réclamé ». Test web dans `tests/web/cabinet-sans-client-1368-1.test.ts` : relance
+notée depuis la fiche, puis la phrase et le lien (prouvé contre l'ancien code). Aussi
+`tests/v10/relances-derniere-1390-148.test.ts` et la preuve V10BU1.

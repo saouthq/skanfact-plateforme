@@ -61,7 +61,17 @@ describe('un cabinet dont aucun client n\'est sur SkanFact (1.368.1)', () => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
 
     // Un seul client, tenu : la phrase s'accorde (« aucun de tes 1 client »).
-    await expect.poll(vue, { timeout: 15_000 }).toContain('Personne à relancer : ton client n\'est pas sur SkanFact. Tu tiens ses livres au cabinet, et rien ne lui est réclamé.');
+    await expect.poll(vue, { timeout: 15_000 }).toContain('Personne à relancer : ton client n\'est pas sur SkanFact. Tu tiens ses livres au cabinet, et aucun mois ne lui est réclamé.');
+    // (1.390.148, CP-32) Une relance notée à ce client (une pièce demandée) ne disparaît pas derrière « Personne à relancer » :
+    // la page dit la dernière, et son nom mène à la fiche qui la garde.
+    await aller(`#/dossier/${ent}`);
+    await p.locator('#note-rel').first().click({ timeout: 15_000 });
+    await p.locator('#modal-root .modal #ok').click();
+    await p.locator('#modal-root .modal').waitFor({ state: 'detached', timeout: 10_000 });
+    await aller('#/relances');
+    await expect.poll(vue, { timeout: 15_000 }).toContain('Ta dernière relance : Quincaillerie Ben Salah, aujourd\'hui — elle se relit sur sa fiche.');
+    await p.locator('#view .rl-derniere a').click();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toBe(`#/dossier/${encodeURIComponent(ent)}`);
     // Les pièces : rien n'arrive seul, elles se déposent (l'écran promettait ce que « tes clients envoient »).
     await aller('#/pieces');
     await expect.poll(vue, { timeout: 15_000 }).toContain('tes clients ne sont pas sur SkanFact, rien n\'arrive seul');

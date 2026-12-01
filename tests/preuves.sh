@@ -34425,6 +34425,11 @@ V10BT2=$'les deux en-têtes portent le chemin'
 prouver 'v10 1.390.147 b : la page d invitation sans chemin' web/public/plateforme/pont.js \
   $'<header class="cpt-tete"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>' $'<header class="cpt-tete"><h1>' \
   "$V10BT2"
+# (1.390.148) CP-32 : la dernière relance, sur la page Relances vide
+V10BU1=$'la phrase « Personne à relancer » porte la dernière relance'
+prouver 'v10 1.390.148 : la relance notee disparait' modules/socle/ecrans/cabinet/app-2.js \
+  $'map(d => ({ d, r: derniereRelance(d) })).filter(x => x.r)' $'map(d => ({ d, r: derniereRelance(d) })).filter(x => !x.r)' \
+  "$V10BU1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

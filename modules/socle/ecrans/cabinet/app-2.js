@@ -6174,8 +6174,13 @@
       const vus = new Set(mesDossiers().map(d => d.id));
       const tous = K.dossierList(S).filter(r => vus.has(r.id));
       const envoient = tous.filter(r => r.level !== 'hors').length;
-      if (!envoient) return `<div class="info-box">Personne à relancer : ${tous.length === 1 ? 'ton client n\'est pas sur SkanFact. Tu tiens ses livres au cabinet, et rien ne lui est réclamé' : `aucun de tes ${esc(pl(tous.length, 'client'))} n'est sur SkanFact. Tu tiens leurs livres au cabinet, et rien ne leur est réclamé`}.</div>`;
-      return `<div class="todo-ok">Personne à relancer : ${envoient === 1 ? 'ton client sur SkanFact est à jour' : `tes ${esc(pl(envoient, 'client'))} sur SkanFact sont à jour`}${envoient < tous.length ? ` — les ${esc(String(tous.length - envoient))} autres sont tenus au cabinet : rien ne leur est réclamé` : ''}.</div>`;
+      // (1.390.148, CP-32) Une relance qu'on vient de noter (une pièce demandée à un client tenu au cabinet) ne disparaît
+      // pas derrière « Personne à relancer » : la page dit la dernière, et mène à la fiche qui la garde.
+      const derniere = tous.map(r => dossierDe(r.id)).filter(Boolean).map(d => ({ d, r: derniereRelance(d) })).filter(x => x.r)
+        .sort((a, b) => Number(b.r.at) - Number(a.r.at))[0];
+      const suite = derniere ? ` <span class="rl-derniere">Ta dernière relance : <a href="#/dossier/${encodeURIComponent(derniere.d.id)}">${esc(derniere.d.name || 'ce client')}</a>, ${esc(jourRelance(derniere.r.at))} — elle se relit sur sa fiche.</span>` : '';
+      if (!envoient) return `<div class="info-box">Personne à relancer : ${tous.length === 1 ? 'ton client n\'est pas sur SkanFact. Tu tiens ses livres au cabinet, et aucun mois ne lui est réclamé' : `aucun de tes ${esc(pl(tous.length, 'client'))} n'est sur SkanFact. Tu tiens leurs livres au cabinet, et aucun mois ne leur est réclamé`}.${suite}</div>`;
+      return `<div class="todo-ok">Personne à relancer : ${envoient === 1 ? 'ton client sur SkanFact est à jour' : `tes ${esc(pl(envoient, 'client'))} sur SkanFact sont à jour`}${envoient < tous.length ? ` — les ${esc(String(tous.length - envoient))} autres sont tenus au cabinet : aucun mois ne leur est réclamé` : ''}.${suite}</div>`;
     };
     // Trois cents clients en retard faisaient trois cents lignes d'un bloc : on pagine ce qu'on NOMME.
     // Le geste de groupe, lui, porte sur tous ceux qui restent à relancer — pas sur la page.
