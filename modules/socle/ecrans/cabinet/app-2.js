@@ -9226,7 +9226,14 @@
         }
       })) : [];
       const autresEspaces = qa ? ailleurs.filter(x => K.sansAccents(`${x.main} ${x.text}`.toLowerCase()).includes(qa.toLowerCase())) : [];
-      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa ? aidesPour(brut) : []);
+      // (1.390.139, CP-14) Un montant (« 1412,945 ») ou une référence de pièce (« FA-2026 ») se cherche dans les écritures :
+      // la palette le propose pour le dossier ouvert, et ne répond plus par des articles d'aide sans rapport.
+      const commePiece = /\d/.test(brut) && !/[a-zà-ÿ]{4,}/i.test(brut);
+      const dOuvert = courantId ? (S.dossiers || []).find(x => x.id === courantId) : null;
+      const dansEcritures = commePiece && dOuvert ? [{ kind: 'écritures', main: `Chercher « ${brut} » dans les écritures`, sub: `${dOuvert.name} · Consulter › Recherche`,
+        go: () => { rechState.q = brut; location.hash = adresseCompta(dOuvert, 'recherche'); } }] : [];
+      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);
+      items.splice(ecrans.length + rows.length, 0, ...dansEcritures);
       if (sel >= items.length) sel = Math.max(0, items.length - 1);
       $('#pal-res', root).innerHTML = items.length
         ? items.map((x, i) => `<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}">
@@ -9234,7 +9241,7 @@
             ${x.sub ? `<span class="sub">${esc(x.sub)}</span>` : ''}</div>`).join('')
         // (1.379.0 ; 1.387.97, issue 6, CAB-5) La palette cherche les clients, les gestes et les pièces à classer ; une écriture
         // ou une pièce déjà classée se cherche dans son dossier : l'état vide le dit, au lieu de laisser croire qu'elle n'existe pas.
-        : '<div class="res" id="pal-rien"><span class="main muted">Rien ne correspond. Une écriture se cherche dans son dossier : Consulter › Recherche ; une pièce déjà classée, dans le classeur du dossier.</span></div>';
+        : '<div class="res" id="pal-rien"><span class="main muted" style="white-space:normal">Rien ne correspond. Une écriture se cherche dans son dossier : Consulter › Recherche ; une pièce déjà classée, dans le classeur du dossier.</span></div>';
       $$('.res[data-i]', root).forEach(el => {
         el.onclick = () => { const x = items[Number(el.dataset.i)]; close(); if (x) x.go(); };
       });

@@ -9924,3 +9924,11 @@ Après une invitation dont l'e-mail n'était pas parti, la fiche montrait le lie
 place qui reste. Reste noté : le bouton « Inviter … sur SkanFact » de la page Messages d'un dossier tenu au cabinet ne sait
 pas encore qu'une invitation est partie (il faudrait la lire pour chaque dossier). Test
 `tests/v10/lien-invitation-1390-138.test.ts` ; preuve V10BK1.
+
+## 1.390.139 — CP-14 : un montant ou une référence dans Ctrl K du Cabinet
+
+« 1412,945 » tapé dans Ctrl K répondait « Rien ne correspond… » coupé au bord ; « FA-2026 » rendait quatre articles d'aide
+sans rapport. Un montant ou une référence de pièce (des chiffres, sans mot de quatre lettres) propose désormais, juste après
+les clients, « Chercher « … » dans les écritures » du dossier ouvert (Consulter › Recherche, la recherche déjà posée), et
+l'aide se tait pour lui. La phrase de l'état vide se lit en entier. Test `tests/v10/palette-ecritures-1390-139.test.ts` ;
+preuves V10BL1–2 ; preuve `cab5-palette-sans-pieces` mise à jour.

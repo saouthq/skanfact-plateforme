@@ -31047,8 +31047,8 @@ prouver $'cabportefeuille26-tout-lu-sans-nouvelle' web/public/plateforme/barre.j
   $'<b>Nouvelles</b>${true ? `<button type="button" data-tout-lu' \
   $'au bureau : les deux groupes, un lien par page, le volet à côté, l\'épingle, ranger, « Créer », la cloche, le pied'
 prouver $'cab5-palette-sans-pieces' modules/socle/ecrans/cabinet/app-2.js \
-  $'      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa ? aidesPour(brut) : []);' \
-  $'      items = ecrans.concat(rows, autresEspaces, acts, qa ? aidesPour(brut) : []);' \
+  $'      items = ecrans.concat(rows, pieces, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);' \
+  $'      items = ecrans.concat(rows, autresEspaces, acts, qa && !commePiece ? aidesPour(brut) : []);' \
   $'(issue 6, CAB-5) Ctrl K trouve une pièce reçue : elle s\'ouvre elle-même, dans son dossier ; une écriture se cherche dans le dossier'
 prouver $'cab5-ouvre-la-premiere-piece' modules/socle/ecrans/cabinet/app-2.js \
   $'          Object.assign(pieceState, { onglet: \'aclasser\', sel: pc.id, q: \'\', filtre: \'tout\' });' \
@@ -34328,6 +34328,15 @@ V10BK1=$'le champ et son bouton vivent dans la même rangée'
 prouver 'v10 1.390.138 a : copier le lien en barre' web/public/plateforme/pont-cabinet.js \
   $'<span class="inline" style="flex-wrap:nowrap"><input type="text" id="rejoindre-lien"' $'<input type="text" id="rejoindre-lien"' \
   "$V10BK1"
+# (1.390.139) CP-14 : un montant ou une référence dans Ctrl K se cherche dans les écritures
+V10BL1=$'propose « Chercher … dans les écritures » du dossier ouvert'
+prouver 'v10 1.390.139 a : la palette oublie les ecritures' modules/socle/ecrans/cabinet/app-2.js \
+  $'      items.splice(ecrans.length + rows.length, 0, ...dansEcritures);' $'' \
+  "$V10BL1"
+V10BL2=$'reconnaît un montant ou une référence, pas une question'
+prouver 'v10 1.390.139 b : un montant passe pour une question' modules/socle/ecrans/cabinet/app-2.js \
+  $'const commePiece = /\\d/.test(brut) && !/[a-zà-ÿ]{4,}/i.test(brut);' $'const commePiece = false;' \
+  "$V10BL2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
