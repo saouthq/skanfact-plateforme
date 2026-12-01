@@ -34314,6 +34314,15 @@ V10BI1=$'le dossier en retard depuis juillet passe devant celui qui n\'a que sep
 prouver 'v10 1.390.136 a : l urgence trie les retards par nom' modules/socle/ecrans/cabinet/app-1.js \
   $'|| String(a.mo.plusVieux || \'\').localeCompare(String(b.mo.plusVieux || \'\')) || (b.mo.nTard || 0) - (a.mo.nTard || 0)' $'' \
   "$V10BI1"
+# (1.390.137) CP-29 : coller une liste de clients ne jette plus rien en silence
+V10BJ1=$'une cellule ni matricule, ni e-mail, ni téléphone est nommée'
+prouver 'v10 1.390.137 a : la cellule inconnue disparait' web/public/v10/cabinet/cabcore.js \
+  $'      if (nonLues) nonLues.push({ nom: f.name, valeur: v });' $'' \
+  "$V10BJ1"
+V10BJ2=$'un nom tapé deux fois dans la liste se dit « en double »'
+prouver 'v10 1.390.137 b : le double de la liste passe pour deja la' web/public/v10/cabinet/cabcore.js \
+  $'      if (deLaListe.has(d.id)) return enDouble.push(f.name);' $'' \
+  "$V10BJ2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

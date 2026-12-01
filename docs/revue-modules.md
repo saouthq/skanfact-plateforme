@@ -9908,3 +9908,11 @@ lit désormais les quatre écrans assemblés. Test `tests/v10/suivi-cabinet-1390
 n'avait que septembre en retard passait 2ᵉ, devant douze dossiers en retard depuis juillet. Le plus ancien mois en retard
 décide, puis le nombre de mois en retard, puis le nom. `moisDuDossier` porte les deux (`plusVieux`, `nTard`), calculés
 comme la pastille. Test `tests/v10/urgence-1390-136.test.ts` (le tri joué sur quatre dossiers) ; preuve V10BI1.
+
+## 1.390.137 — CP-29 : coller une liste de clients ne jette plus rien en silence
+
+Dans une liste collée sans titres, une cellule qui n'était ni un e-mail, ni un matricule, ni un téléphone (« pas-un-matricule »)
+disparaissait : la colonne Matricule affichait « — » sans un mot. Elle est rendue par le moteur (`nonLues`) et l'aperçu la
+nomme avec son client. Un nom tapé deux fois DANS la liste se disait « 1 déjà là, ignoré », comme un client du portefeuille :
+il se dit « nom en double dans ta liste, pris une fois ». Le téléphone de l'aperçu tient sur une ligne, et la zone de saisie
+ne souligne plus en rouge les raisons sociales. Test `tests/v10/coller-clients-1390-137.test.ts` ; preuves V10BJ1–2.

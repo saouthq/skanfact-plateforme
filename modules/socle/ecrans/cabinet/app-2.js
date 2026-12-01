@@ -5898,9 +5898,11 @@
       const cellule = (v, douteux) => v ? `<td class="${douteux ? 'douteux' : ''}">${esc(v)}${douteux ? ' <span class="small">(à vérifier)</span>' : ''}</td>` : '<td class="muted">—</td>';
       zone.innerHTML = `<div class="${n && !faux.length ? 'ok-box' : 'warn-box'} mb">${faux.length ? `<b>${pl(faux.length, 'matricule fiscal ne se lit pas', 'matricules fiscaux ne se lisent pas')}</b> (${esc(faux.slice(0, 3).map(d => d.name).join(', '))}${faux.length > 3 ? '…' : ''}) : écris-${faux.length > 1 ? 'les' : 'le'} en entier, comme « 1234567A/A/M/000 », ou efface-${faux.length > 1 ? 'les' : 'le'} — tu ${faux.length > 1 ? 'les' : 'le'} compléteras sur la fiche. Rien n'entre tant qu'${faux.length > 1 ? 'ils restent' : 'il reste'}.` : n ? `${pl(n, 'client entrera', 'clients entreront')} dans ton portefeuille` : 'Aucun nom de client reconnu.'}${
         r.ignorés.length ? ` · ${pl(r.ignorés.length, 'déjà là, ignoré', 'déjà là, ignorés')} : ${esc(r.ignorés.slice(0, 3).join(', '))}${r.ignorés.length > 3 ? '…' : ''}` : ''}${
+        (r.enDouble || []).length ? ` · ${pl(r.enDouble.length, 'nom en double dans ta liste, pris une fois', 'noms en double dans ta liste, pris une fois')} : ${esc(r.enDouble.slice(0, 3).join(', '))}` : ''}${
+        (r.nonLues || []).length ? ` · ${pl(r.nonLues.length, 'cellule non lue', 'cellules non lues')} (ni matricule, ni e-mail, ni téléphone) : ${esc(r.nonLues.slice(0, 3).map(x => `« ${x.valeur} » (${x.nom})`).join(', '))}` : ''}${
         r.colonnesIgnorees && r.colonnesIgnorees.length ? ` · ${pl(r.colonnesIgnorees.length, 'colonne laissée de côté', 'colonnes laissées de côté')} : ${esc(r.colonnesIgnorees.join(', '))}` : ''}</div>
         ${n ? `<div class="scroll-x" style="max-height:170px"><table class="list compact"><thead><tr><th>Nom</th><th>Matricule</th><th>Email</th><th>Téléphone</th></tr></thead>
-          <tbody>${r.dossiers.slice(0, 50).map(d => `<tr><td>${esc(d.name)}</td>${mfFaux(d) ? `<td class="douteux">${esc(d.matricule)} <span class="small">(incomplet)</span></td>` : cellule(d.matricule)}${cellule(d.email, d.email && K.emailDouteux(d.email))}${cellule(d.phone)}</tr>`).join('')}</tbody></table></div>` : ''}`;
+          <tbody>${r.dossiers.slice(0, 50).map(d => `<tr><td>${esc(d.name)}</td>${mfFaux(d) ? `<td class="douteux">${esc(d.matricule)} <span class="small">(incomplet)</span></td>` : cellule(d.matricule)}${cellule(d.email, d.email && K.emailDouteux(d.email))}${(d.phone ? `<td class="nw">${esc(d.phone)}</td>` : '<td class="muted">—</td>')}</tr>`).join('')}</tbody></table></div>` : ''}`;
       // (1.374.0) Le prix se lit AVANT de valider, compté sur ce qui entrera : la fenêtre d'un dossier le disait, pas celle-ci.
       const prix = n && peut && typeof peut.plusieurs === 'function' ? peut.plusieurs(n) : '';
       if (prix && zone.firstElementChild) zone.firstElementChild.insertAdjacentHTML('afterend', `<p class="info-box small mb" id="cl-prix"><b>Ce que ça coûte.</b> ${esc(prix)}</p>`);
@@ -6006,7 +6008,7 @@
       `<h2>Coller une liste de clients</h2>
        <p class="small">${CONSIGNE_LISTE} Un client déjà dans ton portefeuille est ignoré et nommé.</p>
        <label class="field mt">${lbl('Un client par ligne', 'd.liste')}
-         <textarea id="cl-liste" rows="9" placeholder="Menuiserie Trabelsi SUARL ; 1122334A/M/P/000 ; contact@trabelsi.tn&#10;Pharmacie El Menzah&#10;Café des Jasmins"></textarea></label>
+         <textarea id="cl-liste" rows="9" spellcheck="false" placeholder="Menuiserie Trabelsi SUARL ; 1122334A/M/P/000 ; contact@trabelsi.tn&#10;Pharmacie El Menzah&#10;Café des Jasmins"></textarea></label>
        <div id="cl-apercu" class="apercu-liste" aria-live="polite"></div>
        <div class="modal-actions"><button class="btn" id="no" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ajouter ces clients</button></div>`,
       (layer, close) => {

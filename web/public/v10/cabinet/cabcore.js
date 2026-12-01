@@ -706,13 +706,16 @@
   }
   // Sans titres : le nom d'abord, puis chaque cellule selon ce qu'elle EST — un « @ » est un email,
   // une suite de chiffres un téléphone, et seul ce qui ressemble à un matricule en devient un.
-  function champsDevines(cols) {
+  // (1.390.137, CP-29) Une cellule qui n'est ni un email, ni un matricule, ni un téléphone n'est plus jetée en silence :
+  // elle est rendue (`nonLues`), et l'aperçu la nomme (« pas-un-matricule » devenait un « — » sans un mot).
+  function champsDevines(cols, nonLues) {
     const f = { name: cols[0] || '', matricule: '', email: '', phone: '' };
     cols.slice(1).forEach(v => {
       if (!v) return;
       if (v.includes('@')) { if (!f.email) f.email = v; return; }
       if (!f.matricule && RE_MATRICULE.test(v)) { f.matricule = v; return; }
-      if (RE_TELEPHONE.test(v)) { if (!f.phone) f.phone = v; }
+      if (RE_TELEPHONE.test(v)) { if (!f.phone) f.phone = v; return; }
+      if (nonLues) nonLues.push({ nom: f.name, valeur: v });
     });
     return f;
   }
@@ -737,7 +740,7 @@
       const mf = String(f.matricule || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
       return parNom.get(n).some(m => !m || !mf || m === mf);
     };
-    const out = [], ignorés = [], colonnesIgnorees = [];
+    const out = [], ignorés = [], colonnesIgnorees = [], nonLues = [], enDouble = [], deLaListe = new Set();
     // 10.14.1 (IMP-02) — trois défauts trouvés en collant une vraie liste Excel, à la souris :
     //  - le séparateur `\s*[;\t]\s*` avalait une cellule VIDE : entre deux tabulations, `\s*` mange la
     //    première, et toute la ligne se décalait d'une colonne. Le Café sans matricule prenait son
@@ -758,16 +761,18 @@
       const titre = premiere && (ENTETE_NOM.test(cols[0]) || cols.slice(1).some(c => ENTETE_COLONNE.test(c)));
       premiere = false;
       if (titre) { carte = carteDesTitres(cols, colonnesIgnorees); return; }
-      const f = carte ? champsParTitres(cols, carte) : champsDevines(cols);
+      const f = carte ? champsParTitres(cols, carte) : champsDevines(cols, nonLues);
       if (!f.name) return;
       const d = newDossier(f);
+      // (1.390.137, CP-29) Un nom tapé deux fois dans la LISTE n'est pas « déjà là » : il se dit « en double ».
+      if (deLaListe.has(d.id)) return enDouble.push(f.name);
       if (vus.has(d.id) || memeNom(f)) return ignorés.push(f.name);
-      vus.add(d.id);
+      vus.add(d.id); deLaListe.add(d.id);
       const n = normNom(f.name);
       parNom.set(n, (parNom.get(n) || []).concat([String(f.matricule || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()]));
       out.push(d);
     });
-    return { dossiers: out, ignorés, colonnesIgnorees };
+    return { dossiers: out, ignorés, colonnesIgnorees, nonLues, enDouble };
   }
 
   // (1.371.0) Deux listes de plus se collent depuis un tableur le premier jour : les salariés d'un client et le tableau de
