@@ -835,7 +835,7 @@ describe('la barre du Cabinet, à la souris', () => {
     await p.locator('#nav .nav-volet[data-famille="Le cabinet"]').click();
     const volet = p.locator('.sb-panneau');
     expect(await volet.locator('.panneau-pied').innerText()).toContain('épingle une page pour l\'avoir dans « Mon cabinet »');
-    expect(await volet.locator('[data-epingle]').evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.epingle))).toEqual(['dossiers', 'relances', 'ecritures', 'reglages']);
+    expect(await volet.locator('[data-epingle]').evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.epingle))).toEqual(['dossiers', 'relances', 'ecritures', 'equipe', 'modeles', 'reglages']);
     await volet.locator('[data-epingle="relances"]').click();
     await volet.locator('[data-epingle="dossiers"]').click();
     // Le volet reste ouvert, la ligne se lit « Dans « Mon cabinet » » et sa coche la retirera.
@@ -858,6 +858,15 @@ describe('la barre du Cabinet, à la souris', () => {
     expect(await volet.locator('.ligne').filter({ hasText: 'Relances' }).innerText()).toMatch(/^Relances\s*Les clients à qui des mois manquent/);
     await p.keyboard.press('Escape');
     expect(await routes()).toEqual(['dossiers', 'production', 'pieces', 'echeances', 'messages']);
+    // (1.390.131, CP-26) L'équipe s'épingle aussi : épinglée, elle rejoue son geste (le panneau Équipe des Réglages).
+    await p.locator('#nav .nav-volet[data-famille="Le cabinet"]').click();
+    await volet.locator('[data-epingle="equipe"]').click();
+    await p.keyboard.press('Escape');
+    const equipe = p.locator('#nav .nav-quotidien > button.lien[data-cab-action="equipe"]');
+    expect(await equipe.innerText()).toContain('Équipe');
+    await equipe.click();
+    await expect.poll(() => p.url()).toMatch(/#\/reglages/);
+    await expect.poll(() => p.locator('#pan-equipe').isVisible()).toBe(true);
     expect(erreurs).toEqual([]);
   });
 

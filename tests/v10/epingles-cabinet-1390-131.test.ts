@@ -23,6 +23,8 @@ describe('1.390.131 — tout le volet « Le cabinet » s\'épingle', () => {
     expect(cab).toMatch(/const GESTES_CAB = \{ equipe: 'equipe', modeles: 'modeles' \};/);
     expect(cab).toMatch(/<\$\{geste \? `button type="button" data-cab-action="\$\{geste\}"` : `a href="#\/\$\{id\}" data-route="\$\{id\}"`\}/);
     expect(cab).toMatch(/if \(GESTES_CAB\[id\]\) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=/);
+    // Une entrée épinglée vit dans #nav, hors des panneaux `.sb` : le clic la rejoue aussi.
+    expect(cab).toMatch(/const a = t\.closest\('\.sb \[data-cab-action\], #nav \[data-cab-action\]'\);/);
   });
 
   it('une épingle ne survit pas à un droit perdu : l\'équipe reste aux associés, les modèles à qui les a', () => {

@@ -34263,6 +34263,9 @@ V10BD3=$'épinglée, l\'entrée rejoue son geste'
 prouver 'v10 1.390.131 c : l equipe epinglee vise une page' modules/socle/ecrans/cabinet/app-1.js \
   $'      if (GESTES_CAB[id]) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' $'      if (false) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' \
   "$V10BD3"
+prouver 'v10 1.390.131 d : l equipe epinglee ne repond pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const a = t.closest(\'.sb [data-cab-action], #nav [data-cab-action]\');' $'    const a = t.closest(\'.sb [data-cab-action]\');' \
+  "$V10BD3"
 # (1.390.132) CP-27, CP-28 : l'exemple n'est pas un client tenu au cabinet ; Échap sans caisse
 V10BE1=$'la pastille « Tenus au cabinet » ne compte pas l\'exemple'
 prouver 'v10 1.390.132 a : l exemple compte parmi les tenus' modules/socle/ecrans/cabinet/app-1.js \

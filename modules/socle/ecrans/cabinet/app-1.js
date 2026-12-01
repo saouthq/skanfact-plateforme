@@ -2181,7 +2181,7 @@
     // (1.388.2, issue 6, CAB-10) À l'ordinateur, c'est la seule bascule (la tête de page ne la répète qu'au téléphone) : elle
     // remet à zéro ce que remettaient les bascules des pages (les coches des Relances, « le travail de qui »).
     if (p) { e.preventDefault(); prefs.set('portee', p.dataset.portee); relState.coches.clear(); tbState.qui = ''; render(); return; }
-    const a = t.closest('.sb [data-cab-action]');
+    const a = t.closest('.sb [data-cab-action], #nav [data-cab-action]'); // (1.390.131) une entrée épinglée vit dans #nav
     if (a) { e.preventDefault(); actionCabinet(a.dataset.cabAction, a); return; }
     const etoile = t.closest('.pop-dossier [data-etoile]');
     if (etoile) {
