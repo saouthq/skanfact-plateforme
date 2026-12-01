@@ -40,7 +40,7 @@
       </div>`;
     // (1.346.0) Un client sur SkanFact tient son stock dans SkanFact : tant que son état n'est pas arrivé, on le lui DEMANDE
     // (le geste existe chez lui, Stock → Inventaire → « L'état du stock pour ton comptable »), au lieu de recompter à sa place.
-    const relie = !dossier.manual && !!api.messagerie;
+    const relie = !dossier.manual;
     // Déjà demandé (une demande ouverte de cet état, dans la conversation) : on le dit, au lieu de proposer de redemander.
     const demande = (!etat || etatAvant) && relie ? ((piecesLues.demandes || []).find(x => x.entreprise === dossier.id && !x.recueLe && /état (?:de (?:ton|son|mon) |du )stock/i.test(String(x.texte || ''))) || null) : null;
     const panneauDemander = etat || !relie ? '' : `<div class="panel mt" id="iv-demander"><h2>L'état du stock de ${esc(dossier.name || 'ce client')} ${info('iv.demander')}</h2>
@@ -984,7 +984,7 @@
       <label class="bq-ch">${svgBq(BQ_IC.loupe, 15)}<input type="search" id="bq-cherche" value="${esc(banqueState.cherche)}" placeholder="Chercher un montant, un tiers, une pièce…  ( / )" aria-label="Chercher dans le livre"></label>
       ${corps}
       ${lect ? '' : `<div class="cp-gestes">${principal ? `<button type="button" class="btn btn-primary" id="bq-principal">${esc(principal)} <kbd class="bq-k">Entrée</kbd></button>` : ''}
-        ${sansRien && !prop && !rg && !rm ? (!dossier.manual && api.question ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : '<button type="button" class="btn" id="bq-attente">Mettre en attente (471)</button>') : '<button type="button" class="btn" id="bq-autre">Écrire autre chose</button>'}</div>`}
+        ${sansRien && !prop && !rg && !rm ? (!dossier.manual ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : '<button type="button" class="btn" id="bq-attente">Mettre en attente (471)</button>') : '<button type="button" class="btn" id="bq-autre">Écrire autre chose</button>'}</div>`}
     </aside>`;
   }
   // (1.208.0) Le règlement que la ligne choisie paierait : les factures cochées (celles qu'on a cochées, sinon la proposée),
@@ -1088,7 +1088,7 @@
         <div class="apx-2"><div class="apx-r">${lignesAp(6)}</div><div class="apx-r apx-cad"><span class="apx-b" style="width:40%"></span><span class="apx-b" style="height:30px"></span>${lignesAp(2)}<span class="apx-b apx-btn"></span></div></div></div>
         <div class="apx-c"><span class="apx-ic">${svgBq(BQ_IC.banque, 22)}</span><b>Le relevé ${esc(mois ? deMois(mois) : '')}${mois ? ' ' : ''}n'est pas encore là</b>
           <p>Importe le fichier ${esc(nomBq ? deBanqueBq(nomBq) : 'de la banque')} tel qu'elle le donne (Excel ou CSV). Chaque ligne arrive avec sa pièce en face, et pourquoi ; ce qui est sûr se confirme d'un coup.</p>
-          <div class="cp-gestes">${lectureSeuleLivre() ? '' : `<button type="button" class="btn btn-primary" id="bq-import">Importer le relevé…</button>`}${!dossier.manual && api.messagerie ? '<button type="button" class="btn" id="bq-demander-releve">Le demander au client</button>' : ''}</div>
+          <div class="cp-gestes">${lectureSeuleLivre() ? '' : `<button type="button" class="btn btn-primary" id="bq-import">Importer le relevé…</button>`}${!dossier.manual ? '<button type="button" class="btn" id="bq-demander-releve">Le demander au client</button>' : ''}</div>
           <span class="apx-mini">Le relevé en PDF : pas encore.</span></div></div></div>`;
   }
 
@@ -1432,7 +1432,7 @@
       const l = x.l;
       const motif = KC.motifDeLibelle(l.libelle);
       const regle = (Array.isArray(S.libelles) ? S.libelles : []).find(r => r && r.motif && motif && String(r.motif).toUpperCase() === String(motif).toUpperCase());
-      const peutDemander = !dossier.manual && api.messagerie && api.question && x.g !== 'att';
+      const peutDemander = !dossier.manual && x.g !== 'att';
       const n = (x.jug && x.jug.candidats ? x.jug.candidats.length : 0);
       return [
         { icon: 'nouveau', cle: 'ecrire-manquante', label: 'Écrire autre chose…', hint: 'une écriture à la main, au journal BQ, rapprochée du même geste', note: 'E', run: () => ecrireDepuisBanque(root, dossier, R, l) },
@@ -1762,7 +1762,7 @@
   function vueEtatBq(dossier, R, EC, lect) {
     const k = EC.banqueAll.filter(x => !x.ecritLe).length;
     const j = banqueState.etatJoint && banqueState.etatJoint.releve === R.id ? banqueState.etatJoint : null;
-    const joindre = !lect && api.classeur && api.classeur.deposerPdf
+    const joindre = !lect
       ? `<button type="button" class="btn btn-sm" id="bqe-joindre">${j && j.doc ? 'Joindre à nouveau (remplace)' : 'Joindre au dossier de révision'}</button>` : '';
     return `<div class="bq-ecran bqe-page"><div class="bq-h"><div><b>L'état de rapprochement · ${esc(R.compte)}${R.banque ? ` ${esc(R.banque)}` : ''} · au ${esc(fmtJour(R.au))}</b>
         <span class="mu">${k ? `provisoire : ${pl(k, 'ligne')} du relevé ${k > 1 ? 'ne sont' : 'n\'est'} pas encore ${k > 1 ? 'écrites' : 'écrite'} · il deviendra définitif quand ${k > 1 ? 'elles le seront' : 'elle le sera'}` : 'définitif : chaque ligne du relevé a son écriture'}</span></div>
@@ -1775,7 +1775,6 @@
   async function ouvrirEtatBq(root, dossier, R) {
     banqueState.etat = R.id; banqueState.etatJoint = null;
     drawLivres(root, dossier);
-    if (!api.classeur || !api.classeur.deposerPdf) return;
     try {
       const avant = etatDejaJointBq(((await api.classeur.documents(dossier.id)) || {}).documents, R);
       if (avant && banqueState.etat === R.id) {
@@ -2273,7 +2272,7 @@
                 <div><small>Ce fichier</small><b>${esc(moisLong(du.slice(0, 7)))} · ${esc(pl(lignes.length, 'mouvement'))}</b><small>du ${esc(fmtJour(du))} au ${esc(fmtJour(au))}</small></div></div>
               <ul class="bqk-ok"><li>${svgBq(BQ_IC.ok, 14)}<span>le fichier est bien un relevé${banqueNom ? ` ${esc(deBanqueBq(banqueNom))}` : ''}, ${esc(compte)}</span></li>
                 ${doubles ? `<li class="ko">${svgBq(BQ_IC.alerte, 14)}<span>${esc(pl(doubles, 'ligne déjà importée', 'lignes déjà importées'))}</span></li>` : `<li>${svgBq(BQ_IC.ok, 14)}<span>aucun doublon</span></li>`}</ul>
-              <div class="cp-gestes"><button type="button" class="btn btn-primary" id="rv-dabord">Importer d'abord celui ${esc(deMois(trou[0]))}…</button>${!dossier.manual && api.question ? `<button type="button" class="btn" id="rv-demander">Le demander à ${esc(contact)}</button>` : ''}<button type="button" class="btn btn-ghost" id="rv-forcer">L'importer quand même</button></div></div>` : '');
+              <div class="cp-gestes"><button type="button" class="btn btn-primary" id="rv-dabord">Importer d'abord celui ${esc(deMois(trou[0]))}…</button>${!dossier.manual ? `<button type="button" class="btn" id="rv-demander">Le demander à ${esc(contact)}</button>` : ''}<button type="button" class="btn btn-ghost" id="rv-forcer">L'importer quand même</button></div></div>` : '');
           rootModal.classList.toggle('bqi-bloque', !!htmlTrou);
           const zoneT = $('#rv-trou-z', rootModal);
           if (zoneT && zoneT.dataset.h !== htmlTrou) { zoneT.innerHTML = htmlTrou; zoneT.dataset.h = htmlTrou; }
@@ -2509,7 +2508,7 @@
   // chaque dossier se garde aussi sur le poste, chiffrée, une seconde après la dernière frappe : elle vivait en mémoire, et
   // un onglet fermé (ou une panne) la perdait. La saisie du dossier propose ensuite de la reprendre ; enregistrée ou
   // vidée, elle s'efface. Sur l'ordinateur d'un autre, rien ne se garde, et fermer l'onglet demande (pont-cabinet.js).
-  const brouillonE = api.brouillonEcriture && typeof api.brouillonEcriture.garde === 'function' && api.brouillonEcriture.garde() ? api.brouillonEcriture : null;
+  const brouillonE = api.brouillonEcriture.garde() ? api.brouillonEcriture : null;
   const gardeesE = new Map(); // dossier → la pièce telle qu'elle est gardée (JSON)
   let gardeETimer = null;
   const piecesAGarder = () => {
@@ -2936,7 +2935,7 @@
   // Les pièces du mois regardé (toute l'année sur « Toute l'année »), et ce que chacune demande.
   function piecesSx(dossier) {
     const s = livresState;
-    if (!api.pieces || !api.classeur || !s.livre) return { pret: true, liste: [], lu: false };
+    if (!s.livre) return { pret: true, liste: [], lu: false };
     chargerClasseesCl(dossier); chargerDocsCl(dossier); chargerLecturesCl(dossier);
     const pret = !!(clState.classees && clState.classeesDe === dossier.id && (clState.docs.get(dossier.id) || {}).lu && (clState.lus.get(dossier.id) || {}).lu);
     if (!pret) return { pret: false, liste: [] };
@@ -4721,7 +4720,7 @@
       const deux = doublonDe();
       if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.journal)} ${esc(deux.piece)} du ${esc(fmtJour(deux.date))} porte déjà ce numéro. L'enregistrer encore compterait la pièce deux fois.</p>`, 'L\'enregistrer quand même')) return;
       // (plateforme) 1.105.0 — sans réseau, valider attend le serveur : on le dit avant d'écrire, la pièce reste ici.
-      if (puisValider && typeof api.horsLigne === 'function' && api.horsLigne()) {
+      if (puisValider && api.horsLigne()) {
         if (await confirmDialog('Valider demande le réseau', '<p>Sans réseau, une écriture se garde au brouillard de ce poste, sans numéro : elle partira seule au retour du réseau, et tu la valideras alors.</p>', 'Enregistrer en brouillard')) await enregistrerUneFois(false);
         return;
       }
@@ -5353,13 +5352,13 @@
     if (e.attente) Object.assign(a[a.length - 1], { hint: 'Une fois partie au serveur, au retour du réseau', off: true,
       run: () => infoDialog('Elle attend le réseau', 'Cette écriture est gardée sur ce poste : son justificatif se joint une fois qu\'elle est partie au serveur, au retour du réseau.') });
     // (plateforme) 1.135.0 — l'achat du client porte un justificatif : il s'ouvre d'ici (il n'était que dans le fil).
-    if (e.justifClient === true && !e.attente && api.justificatifsEcriture) {
+    if (e.justifClient === true && !e.attente) {
       a.push({ icon: 'ouvrir', label: 'Ouvrir le justificatif du client', court: 'Justificatif',
         hint: `Joint par ${dossier.name} à son achat, dans SkanFact`, run: () => ouvrirJustifEnLigne(dossier, e) });
     }
     // (plateforme) 1.125.0 — l'achat du client n'a pas de justificatif : le réclamer d'ici, la pièce citée d'avance, dans
     // le fil du client (revue du mois d'un client, point 7 : il fallait passer par les Messages et retaper le numéro).
-    if (e.justifClient === false && !dossier.manual && api.messagerie) {
+    if (e.justifClient === false && !dossier.manual) {
       a.push({ icon: 'texte', label: `Demander le justificatif à ${dossier.name}`, court: 'Demander le justificatif',
         hint: 'Une demande de pièce dans vos messages, la pièce citée d\'avance',
         // (1.188.0) La demande part d'ici, de la fenêtre commune ; « Écrire plutôt dans la conversation » y mène.
@@ -5374,7 +5373,7 @@
     }
     // (plateforme) 1.189.0 — une question au client sur CETTE écriture, posée d'ici (la fenêtre de la révision) : elle porte
     // l'écriture, sa pièce et sa période ; « Envoyer maintenant » ou « Garder pour l'envoi groupé ».
-    if (!dossier.manual && api.messagerie && api.question && e.statut !== 'extournee') {
+    if (!dossier.manual && e.statut !== 'extournee') {
       const total = (e.lignes || []).reduce((t, l) => t + (Number(l.debit) || 0), 0);
       a.push({ icon: 'email', label: 'Poser une question au client', hint: 'Sur cette écriture : il la lit en face de sa pièce',
         run: () => questionForm(root, dossier, {
@@ -5773,7 +5772,7 @@
     if (ndEnCours || document.getElementById('nd-coller')) return;
     ndEnCours = true;
     // (plateforme, 1.87.5) Le refus avant la saisie : seul un associé crée un dossier (vu en recette le 21/10/2026).
-    const peut = await Promise.resolve(api.creationDossier ? api.creationDossier().catch(() => null) : null).finally(() => { ndEnCours = false; });
+    const peut = await Promise.resolve(api.creationDossier().catch(() => null)).finally(() => { ndEnCours = false; });
     if (peut && !peut.ok) {
       // (plateforme, abonnement du cabinet) Un refus qui se lève ailleurs offre le bouton qui y mène : « Règle-la dans
       // Réglages » avec un seul « Compris » laissait chercher le panneau (recette du 23/10/2026).
@@ -5896,7 +5895,7 @@
       const n = r.dossiers.length;
       // (1.368.1) Un matricule que l'ajout refuserait se montre ICI, sur sa ligne : il n'était nommé qu'après « Ajouter »,
       // sous un aperçu qui venait d'annoncer que tout entrerait.
-      const mfFaux = d => !!d.matricule && typeof api.matriculeLisible === 'function' && !api.matriculeLisible(d.matricule);
+      const mfFaux = d => !!d.matricule && !api.matriculeLisible(d.matricule);
       const faux = r.dossiers.filter(mfFaux);
       const cellule = (v, douteux) => v ? `<td class="${douteux ? 'douteux' : ''}">${esc(v)}${douteux ? ' <span class="small">(à vérifier)</span>' : ''}</td>` : '<td class="muted">—</td>';
       zone.innerHTML = `<div class="${n && !faux.length ? 'ok-box' : 'warn-box'} mb">${faux.length ? `<b>${pl(faux.length, 'matricule fiscal ne se lit pas', 'matricules fiscaux ne se lisent pas')}</b> (${esc(faux.slice(0, 3).map(d => d.name).join(', '))}${faux.length > 3 ? '…' : ''}) : écris-${faux.length > 1 ? 'les' : 'le'} en entier, comme « 1234567A/A/M/000 », ou efface-${faux.length > 1 ? 'les' : 'le'} — tu ${faux.length > 1 ? 'les' : 'le'} compléteras sur la fiche. Rien n'entre tant qu'${faux.length > 1 ? 'ils restent' : 'il reste'}.` : n ? `${pl(n, 'client entrera', 'clients entreront')} dans ton portefeuille` : 'Aucun nom de client reconnu.'}${
@@ -6520,7 +6519,7 @@
     const st = echState;
     const liste = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
     // Chargement : rien n'est encore lu du serveur ; la page se dessine en squelette, sans rien affirmer.
-    if (!questionsAttenteLues && !questionsAttenteRefus && api.questionsEnAttente) {
+    if (!questionsAttenteLues && !questionsAttenteRefus) {
       const r = '<div class="pc-r sq"><i></i><span><i></i><i></i></span></div>';
       view.innerHTML = `<div class="cab-page" id="page-ech">${ctxCabinet()}<div class="page-head"><div><h1>Échéances ${info('ec.dates')}</h1><p class="muted">Lecture du calendrier…</p></div></div>
         <div class="ec-grille"><div class="ec-col"><div class="pc-g2">${r}${r}${r}</div><div class="pc-g2">${r}${r}</div></div><section class="ec-det ec-sq"><div class="pc-papier vide"><b>Lecture du calendrier…</b><span>Les déclarations de tes dossiers, la plus pressée d'abord.</span></div></section></div></div>`;
@@ -6854,7 +6853,7 @@
     const mois = o.mois || [];
     const noms = mois.map(m => K.monthLabel(m).split(' ')[0]);
     const lesMois = noms.length > 1 ? `${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]}` : noms[0] || 'du mois';
-    const relie = !D.manual && !!api.messagerie;
+    const relie = !D.manual;
     const signe = (S.cabinet || {}).name || 'votre cabinet';
     // (1.334.0) Un client sur SkanFact n'envoie pas ses ventes ni ses achats : il les enregistre, et le cabinet les lit dans
     // ses livres (le message le lui dit). En faire une « pièce demandée » lui proposait d'en envoyer une photo ou un PDF.
@@ -6896,7 +6895,7 @@
       <label class="field" id="ec-mail-l"${par === 'mail' ? '' : ' hidden'}><span>Adresse e-mail</span><input type="email" id="ec-mail" value="${esc(D.email || '')}" placeholder="adresse@client.tn"></label>
       ${attendus.length ? `<div class="field" id="ec-att-l"${par === 'fil' ? '' : ' hidden'}><span>Ce qu'on attend</span><span class="ec-dems">${attendus.map((t, i) => `<label><input type="checkbox" data-ec-att="${i}" checked> ${esc(t)}</label>`).join('')}</span></div>
       <label class="field" id="ec-pour-l"${par === 'fil' ? '' : ' hidden'}><span>Pour le</span><input type="date" id="ec-pour" value="${pour}" min="${K.today()}"></label>` : ''}
-      <div class="field"><span>Le message${api.modeles ? ` <button type="button" class="pc-lien" id="ec-modele">Partir d'un modèle…</button>` : ''}</span><textarea class="pc-txt" id="ec-msg" rows="6" maxlength="4000" aria-label="Le message">${esc(texte)}</textarea></div>
+      <div class="field"><span>Le message <button type="button" class="pc-lien" id="ec-modele">Partir d'un modèle…</button></span><textarea class="pc-txt" id="ec-msg" rows="6" maxlength="4000" aria-label="Le message">${esc(texte)}</textarea></div>
       <p class="pc-note"><span id="ec-par-note">${NOTES[par]}</span>${mois.length ? ' Sa ligne dira « relancé aujourd\'hui ».' : ''} Tu l'as appelé ? <button type="button" class="pc-lien" id="ec-appel">Noter un appel comme relance</button>${relie && !tournee ? `<span id="ec-conv-l"${par === 'fil' ? '' : ' hidden'}> Un fichier à joindre ? <button type="button" class="pc-lien" id="ec-conv">Écrire plutôt dans la conversation</button></span>` : ''}</p>
       <div class="modal-actions"><button type="button" class="btn" id="ec-rel-non" data-close>${tournee ? 'Passer' : 'Annuler'}</button><button type="button" class="btn btn-primary" id="ok" title="Ctrl+Entrée">${BOUTON[par]}</button></div>`,
     (layer, close) => {
@@ -8418,7 +8417,6 @@
   // (1.168.0) Lu au moins une fois : avant, les Échéances se dessinent en squelette, sans rien affirmer.
   let questionsAttenteLues = false;
   function chargerQuestionsAttente(redessiner) {
-    if (!api.questionsEnAttente) return Promise.resolve();
     const avant = JSON.stringify(questionsAttente);
     return api.questionsEnAttente().then(r => {
       // La première lecture redessine toujours, même vide : les Échéances quittent leur squelette.
@@ -9285,7 +9283,7 @@
     $('#pal-q', root).oninput = () => { sel = 0; draw(); };
     draw();
     $('#pal-q', root).focus();
-    if (typeof api.entrees === 'function') void api.entrees().then(x => {
+    void api.entrees().then(x => {
       if (!root.isConnected || !x) return;
       const ici = new URLSearchParams(location.search).get('c');
       ailleurs = [

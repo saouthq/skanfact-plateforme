@@ -847,7 +847,7 @@
   // (plateforme) 1.104.0 — se déconnecter (au pied de la barre, et dans Réglages) : la session se ferme sur ce poste, et
   // ce qu'il gardait pour consulter les dossiers sans réseau s'efface (pont-cabinet.js, `lock`).
   async function seDeconnecter() {
-    const n = typeof api.ecrituresEnAttente === 'function' ? await api.ecrituresEnAttente() : 0;
+    const n = await api.ecrituresEnAttente();
     const ok = await confirmDialog('Te déconnecter ?',
       '<p>La session se ferme sur ce poste, et ce qu\'il gardait pour consulter tes dossiers sans réseau s\'efface. Tu te reconnectes avec ton adresse et ton mot de passe.</p>'
       + (n ? `<p class="err-inline" id="deco-attente"><b>${n > 1 ? `${n} écritures saisies sans réseau ne sont pas encore parties` : 'Une écriture saisie sans réseau n\'est pas encore partie'} au serveur : ${n > 1 ? 'elles seraient perdues' : 'elle serait perdue'}.</b> Attends le retour du réseau : ${n > 1 ? 'elles partiront' : 'elle partira'} seule${n > 1 ? 's' : ''}.</p>` : ''),
@@ -910,7 +910,7 @@
     $('#lic-banner').onclick = () => versReglages('pan-licence');
     chargerLicence();
     // (plateforme, abonnement du cabinet) Sans « hashchange » : un second rendu remettrait la page en haut, loin du panneau.
-    if (api.ouvertureAbonnement && api.ouvertureAbonnement()) {
+    if (api.ouvertureAbonnement()) {
       reglagesTab = REG_PANNEAUX['pan-licence'].onglet; reglagesFocus = 'pan-licence';
       history.replaceState(null, '', '#/reglages');
     }
@@ -938,7 +938,7 @@
   // redessine si l'on y est encore.
   let lecturePortefeuille = null;
   function relirePortefeuille() {
-    if (lecturePortefeuille || !api.state) return;
+    if (lecturePortefeuille) return;
     lecturePortefeuille = api.state().then(etat => {
       S = etat;
       if ((location.hash.replace(/^#\//, '') || 'dossiers').split('/')[0] === 'dossiers') render();
@@ -1073,7 +1073,7 @@
   // a la pastille sur sa ligne exactement quand il compte dans celle du menu (les mêmes lignes du serveur).
   let etatsMessages = new Map();
   async function rafraichirPastilleMessages() {
-    if (!api.messagerie || document.visibilityState !== 'visible') return;
+    if (document.visibilityState !== 'visible') return;
     try {
       const b = await api.messagerie.lireBoite();
       etatsMessages = new Map(b.dossiers.map(d => [d.entreprise, d]));
@@ -1084,15 +1084,11 @@
       if (/^#\/dossiers/.test(location.hash) && $('#page-tb') && !$('#modal-root').children.length && !(ici && /INPUT|SELECT|TEXTAREA/.test(ici.tagName))) drawDossiersCd($('#view'));
     } catch (_) { /* les pastilles attendent la relecture suivante */ }
   }
-  if (api.messagerie) {
-    setInterval(rafraichirPastilleMessages, 60 * 1000);
-    document.addEventListener('visibilitychange', () => { void rafraichirPastilleMessages(); });
-  }
+  setInterval(rafraichirPastilleMessages, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { void rafraichirPastilleMessages(); });
   // (1.152.0) Les pièces reçues se relisent aussi d'elles-mêmes (toutes les deux minutes, et au retour sur la fenêtre).
-  if (api.pieces) {
-    setInterval(() => { if (document.visibilityState === 'visible') void relirePieces(); }, 2 * 60 * 1000);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void relirePieces(); });
-  }
+  setInterval(() => { if (document.visibilityState === 'visible') void relirePieces(); }, 2 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void relirePieces(); });
   // La barre et les Priorités suivent ce qui vient d'être lu ; une fenêtre ouverte ne se redessine pas sous les doigts.
   // (1.335.0) `piecesChangees` : les Relances et les Échéances lisent aussi les pièces reçues (un client qui en a envoyé
   // attend qu'on les classe, pas une relance : 1.334.0). Arrivées après leur dessin (un réseau lent, une machine chargée),
@@ -1273,7 +1269,7 @@
   // vive (le code cabinet, inviter un client, préparer ses modèles) ; puis un aperçu, celui d'une vraie conversation.
   function neufMsg() {
     const tenus = (S.dossiers || []).filter(d => d.manual && !d.archived && !d.demo); // (1.390.132, CP-27) l'exemple n'est pas un client
-    const code = api.codeCabinet ? api.codeCabinet() : '';
+    const code = api.codeCabinet();
     const ic = p => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const noms = tenus.slice(0, 3).map(d => d.name).join(', ');
     return `<div class="msg-neuf"><div class="msg-neuf-tete"><span class="msg-neuf-ic">${ic('<path d="M4 5h16v11H8l-4 4z"/>')}</span><span><h2>Tes clients t'écriront ici</h2>
@@ -1281,7 +1277,7 @@
       <ol class="msg-neuf-pas">
         ${code ? `<li><span class="msg-neuf-n">1</span>${ic('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>')}<b>Ton code cabinet</b><p><b class="msg-neuf-code">${esc(code)}</b> : le client le tape dans SkanFact, « Mon comptable », et vous êtes reliés d'un geste.</p><button type="button" class="btn btn-sm" data-msg-neuf="code">Copier le code</button></li>` : ''}
         <li><span class="msg-neuf-n">${code ? 2 : 1}</span>${ic('<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M19 8v6M16 11h6"/>')}<b>Inviter un client</b><p>${noms ? `${esc(noms)} : l'invitation part à l'adresse que tu donnes.` : 'L\'invitation part à l\'adresse que tu donnes : il crée son compte, et sa conversation s\'ouvre ici.'}</p><button type="button" class="btn btn-sm btn-primary" data-msg-neuf="inviter">Inviter un client…</button></li>
-        ${api.modeles ? `<li><span class="msg-neuf-n">${code ? 3 : 2}</span>${ic('<path d="M4 6h16M4 12h10M4 18h7"/>')}<b>Préparer tes modèles</b><p>Les phrases que tu écris chaque mois : « Il me manque les pièces de {mois} », « Ta déclaration est déposée ».</p><button type="button" class="btn btn-sm" data-msg-neuf="modeles">Écrire un modèle</button></li>` : ''}
+        <li><span class="msg-neuf-n">${code ? 3 : 2}</span>${ic('<path d="M4 6h16M4 12h10M4 18h7"/>')}<b>Préparer tes modèles</b><p>Les phrases que tu écris chaque mois : « Il me manque les pièces de {mois} », « Ta déclaration est déposée ».</p><button type="button" class="btn btn-sm" data-msg-neuf="modeles">Écrire un modèle</button></li>
       </ol>
       <p class="msg-neuf-ap-t"><b>Aperçu</b> une conversation d'exemple : un client demande si un avoir change un mois déposé</p>
       <div class="msg-neuf-ap" aria-hidden="true">
@@ -1413,7 +1409,7 @@
       ouvrirPiece: gestes.ouvrirPiece,
       saisirPiece: gestes.saisirPiece,
       libelleClassee: gestes.libelleClassee,
-      ...(api.imputerQuestion ? { imputer: gestes.imputer } : {}),
+      imputer: gestes.imputer,
       info: info('msg.portee'),
       portee: () => (dir && portee() === 'tous' ? 'tout' : 'mes'),
       // (1.388.2, issue 6, CAB-10) Seul dans son cabinet, la portée ne trie rien (portee() vaut « tous ») : pas de choix.
@@ -1490,7 +1486,7 @@
       e.stopPropagation();
       const ouvert = bm.parentElement.querySelector('.row-menu');
       if (ouvert) { ouvert.remove(); bm.setAttribute('aria-expanded', 'false'); return; }
-      const ITEMS = [...(api.modeles ? [['modeles', 'Les modèles de messages…', 'les phrases de l\'équipe, prises d\'un geste', 'modele']] : []), ['pieces', 'Pièces reçues', 'les photos et PDF des clients, à classer', 'piece']];
+      const ITEMS = [['modeles', 'Les modèles de messages…', 'les phrases de l\'équipe, prises d\'un geste', 'modele'], ['pieces', 'Pièces reçues', 'les photos et PDF des clients, à classer', 'piece']];
       // (1.182.0) Chaque entrée a son icône, comme le menu ⋯ d'une conversation.
       const dessinMsg = (/** @type {string} */ n) => (/** @type {any} */ (window).SkanMessagerie?.dessin ? /** @type {any} */ (window).SkanMessagerie.dessin(n) : '');
       bm.insertAdjacentHTML('afterend', `<div class="row-menu msg-page-m" role="menu">${ITEMS.map(([k, ti, so, ic]) => `<button type="button" role="menuitem" data-msg-pm="${k}"><span class="msg-page-m-ic">${dessinMsg(ic)}</span><span class="msg-page-m-t"><b>${esc(ti)}</b><span>${esc(so)}</span></span></button>`).join('')}</div>`);
@@ -1505,7 +1501,6 @@
   }
   function drawMessages(view, ent, geste) {
     if (messagerieOuverte) { messagerieOuverte.arreter(); messagerieOuverte = null; }
-    if (!api.messagerie) { view.innerHTML = '<div class="empty">La messagerie avec les clients se tient en ligne, au serveur.</div>'; return; }
     view.innerHTML = '<div id="msg-racine"></div>';
     const racine = $('#msg-racine');
     const revision = id => { location.hash = '#/dossier/' + encodeURIComponent(id) + '/comptabilite/revision'; };
@@ -1558,7 +1553,7 @@
       ouvrirPiece: (genre, piece, libelle) => ouvrirPiece(id, genre, piece, libelle),
       saisirPiece: m => saisirDepuisFil(id, m),
       libelleClassee,
-      ...(api.imputerQuestion ? { imputer: (q, apres) => imputerMsg(id, q, apres) } : {}),
+      imputer: (q, apres) => imputerMsg(id, q, apres),
       surAttente: () => { void rafraichirPastilleMessages(); },
     });
   }
@@ -1857,7 +1852,6 @@
   let piecesLuesA = null;
   let piecesSignature = '';
   async function relirePieces() {
-    if (!api.pieces) return;
     try {
       piecesLues = await api.pieces.lire(false);
       const signature = (piecesLues.pieces || []).map(p => p.id).join(',');
@@ -1888,7 +1882,7 @@
   // (le panneau des Réglages, la fenêtre des modèles), que l'entrée épinglée rejoue par `data-cab-action`.
   const EPINGLABLES_CAB = ['dossiers', 'relances', 'ecritures', 'equipe', 'modeles', 'reglages'];
   const GESTES_CAB = { equipe: 'equipe', modeles: 'modeles' };
-  const epinglableDispo = id => (id === 'equipe' ? estAssocie() : id === 'modeles' ? !!api.modeles : true);
+  const epinglableDispo = id => (id === 'equipe' ? estAssocie() : true);
   const icCab = id => icB(id === 'modeles' ? 'modele' : id);
   const epinglesCab = () => (prefs.get('navEpinglesCab', null) || []).filter(x => EPINGLABLES_CAB.includes(x) && epinglableDispo(x));
   const ICONE_EPINGLE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3v2H7v-2l3-3z"/><path d="M12 15v6"/></svg>';
@@ -2040,7 +2034,7 @@
     if (D) {
       a.push({ titre: role === 'saisie' ? 'Écriture au brouillard' : 'Écriture', sous: role === 'saisie' ? 'Un collaborateur la valide' : `Dans ${D.name}`, touche: 'E', icone: icB('ecritures'), faire: () => { location.hash = `${base}/saisie`; } });
       a.push({ titre: 'Importer un relevé', sous: 'Banque : un fichier ou un tableur', touche: 'R', icone: icB('importer'), faire: () => { location.hash = `${base}/banque`; } });
-      if (!D.manual && role !== 'saisie' && api.messagerie) a.push({ titre: 'Demander une pièce', sous: 'Le client la reçoit dans SkanFact', touche: 'D', icone: icB('messages'), faire: () => fenDemanderCl(D, {}, { hors: true, apres: async () => {} }) });
+      if (!D.manual && role !== 'saisie') a.push({ titre: 'Demander une pièce', sous: 'Le client la reçoit dans SkanFact', touche: 'D', icone: icB('messages'), faire: () => fenDemanderCl(D, {}, { hors: true, apres: async () => {} }) });
     }
     if (estAssocie()) a.push({ titre: 'Ajouter un client…', sous: 'Un client, avec ou sans SkanFact', touche: 'O', icone: icB('nouveau'), faire: () => newDossierForm() });
     // (1.373.0) Le dossier d'exemple reste à un clic : « Par où commencer » disparaît au premier vrai dossier, et l'offre
@@ -2065,7 +2059,7 @@
   // Le menu du cabinet (sa marque) : le code à donner aux clients, et ce qui regarde le cabinet entier.
   function ouvrirMenuCabinet(b) {
     if (!window.SkanBarre) return;
-    const code = api.codeCabinet ? api.codeCabinet() : '';
+    const code = api.codeCabinet();
     const btn = (action, ic, titre, sousT) => `<button type="button" role="menuitem" data-cab-action="${action}"><span class="ic">${icB(ic, 18)}</span><span class="lib">${esc(titre)}${sousT ? `<small>${esc(sousT)}</small>` : ''}</span></button>`;
     const abo = $('#lic-banner') && !$('#lic-banner').hidden ? ($('#lic-banner .abo-t') || $('#lic-banner')).textContent.trim() : (($('#lic-banner') && $('#lic-banner').dataset.court) || 'Rien à régler pour l\'instant');
     const el = window.SkanBarre.ouvrirPop('sb-cabinet', `<span class="menu-titre">${esc(S.cabinet.name || 'Cabinet')}</span>`
@@ -2073,13 +2067,13 @@
       + btn('dossiers', 'dossiers', 'Tous les dossiers', pl(dossiersActifs().length, 'dossier'))
       + btn('production', 'production', 'Tableau de bord', 'Où en est le cabinet, dossier par dossier')
       + (estAssocie() ? btn('equipe', 'equipe', 'Équipe et dossiers confiés', pl(((S.collaborateurs || []).filter(c => c.actif)).length, 'personne')) : '')
-      + (api.modeles ? btn('modeles', 'modele', 'Modèles de messages', 'Les demandes de pièces prêtes') : '')
+      + btn('modeles', 'modele', 'Modèles de messages', 'Les demandes de pièces prêtes')
       + (estAssocie() ? '<div class="trait"></div>' + btn('abonnement', 'carte', 'Abonnement du cabinet', abo) + btn('reglages', 'reglages', 'Réglages du cabinet', '') : btn('reglages', 'reglages', 'Réglages', '')),
     b, 'Le cabinet');
     if (!el) return;
     // (audit #30, ENT2-1) Les entreprises de la personne (et ses autres cabinets) : qui tient aussi sa propre société passe
     // de l'un à l'autre d'ici. Lues au serveur à l'ouverture du menu, posées sous le code du cabinet.
-    if (api.entrees) void api.entrees().then(x => {
+    void api.entrees().then(x => {
       if (!el.isConnected) return;
       const autres = (x.cabinets || []).filter(c => c.id !== new URLSearchParams(location.search).get('c')), ents = x.entreprises || [];
       if (!autres.length && !ents.length) return;
@@ -2585,7 +2579,7 @@
     return '';
   }
   async function lireRevueTb(view, etat) {
-    if (!api.revue || revState.lecture || revState.donnees) return;
+    if (revState.lecture || revState.donnees) return;
     revState.lecture = true; revState.erreur = '';
     const an = anneeBilansTb();
     try { revState.donnees = await api.revue(an); revState.annee = an; } catch (e) { revState.erreur = plainError(e); }
@@ -2783,7 +2777,7 @@
   // (1.195.0, maquette « Aucun livre ouvert ») Le tableau de bord qui se remplit : les clients sont là, aucun livre n'est
   // ouvert ; trois pas, dans l'ordre où l'on s'y prend.
   function remplirTb() {
-    const n = dossiersActifs().length, code = api.codeCabinet ? api.codeCabinet() : '';
+    const n = dossiersActifs().length, code = api.codeCabinet();
     const pas = [
       ['Ouvre le livre d\'un client', 'Choisis l\'exercice et le plan de comptes ; ses mois entrent dans la grille.', '<a class="btn btn-sm btn-primary" href="#/dossiers">Choisir un client à tenir…</a>'],
       ['Invite un client sur SkanFact', 'Ses ventes et ses achats arrivent d\'eux-mêmes : rien à ressaisir, et la campagne sait ce qui manque.', code ? `<span class="tb-dem-code"><span class="code-inline">${esc(code)}</span><button type="button" class="btn btn-sm" data-copier-code-cab>Copier le code</button></span>` : ''],
@@ -2922,7 +2916,7 @@
   }
   // Le cabinet neuf (maquette « Barre v3 ») : comment son portefeuille se remplit, dans l'ordre où l'on s'y prend.
   function etapesCabinetNeuf() {
-    const code = api.codeCabinet ? api.codeCabinet() : '';
+    const code = api.codeCabinet();
     // (1.370.0) D'abord essayer : un cabinet neuf n'a rien à ouvrir, et la plupart de ses clients ne sont pas sur SkanFact.
     // Le dossier d'exemple porte le seul bouton vert de l'écran ; créer un vrai dossier vient ensuite.
     const exemple = estAssocie();
@@ -3112,7 +3106,7 @@
     const choixDos = d ? '' : `<span class="pc-dos-w"><button type="button" class="btn btn-sm" id="pc-dossiers" aria-haspopup="menu" aria-expanded="${st.menuDos}">${st.dossier ? esc(dossierDe(st.dossier).name) : 'Tous les dossiers'} ${PC_IC.chev}</button>${st.menuDos
       ? `<div class="row-menu pc-dos" role="menu"><button type="button" role="menuitem" class="pc-do${st.dossier ? '' : ' ici'}" data-pc-dos=""><b>Tous les dossiers</b><span>${source.length}</span></button>${dossiersDe.map(x => `<button type="button" role="menuitem" class="pc-do${st.dossier === x.id ? ' ici' : ''}" data-pc-dos="${esc(x.id)}">${marqueD(x)}<b>${esc(x.name)}</b><span>${source.filter(p => p.entreprise === x.id).length}</span></button>`).join('')}</div>` : ''}</span>`;
     const vide = !comptesBarre.piecesLues && !classees ? '<div class="pc-grille"><div class="pc-liste"><div class="pc-g2">' + '<div class="pc-r sq"><i></i><span><i></i><i></i></span></div>'.repeat(4) + '</div></div><div class="pc-voir pc-sq"></div></div>'
-      : !source.length ? `<div class="panel vide-pr pc-vide"><b>${classees ? 'Aucune pièce classée' : 'Rien à classer'}</b><p class="muted">${classees ? 'Les pièces que ton équipe classe se retrouvent ici, avec ce qu\'elle en a fait, qui et quand.' : d && d.manual ? 'Ce dossier est tenu par le cabinet : son client n\'est pas sur SkanFact et n\'envoie rien par ici.' : `${classeesDuJour ? `Aujourd'hui, ${pl(classeesDuJour, 'pièce')} ${classeesDuJour > 1 ? 'ont été classées' : 'a été classée'}. ` : ''}${!d && sansClientRelie() ? 'Dépose les pièces de tes clients tenus au cabinet : elles se classent ici, puis se saisissent en face de leur écriture.' : `Les prochaines arriveront ici dès ${d ? 'que le client les envoie dans votre conversation' : 'qu\'un client les envoie dans sa conversation'}.`}`}</p>${classees || (d && d.manual) ? '' : `<p class="pc-vide-g"><button type="button" class="btn btn-sm" id="pc-voir-classees">Voir les classées</button>${api.messagerie ? `<a class="btn btn-sm" href="#/messages${d ? `/${encodeURIComponent(d.id)}/demande` : ''}">${d ? 'Demander des pièces' : 'Demander des pièces à un client'}</a>` : ''}</p>`}</div>`
+      : !source.length ? `<div class="panel vide-pr pc-vide"><b>${classees ? 'Aucune pièce classée' : 'Rien à classer'}</b><p class="muted">${classees ? 'Les pièces que ton équipe classe se retrouvent ici, avec ce qu\'elle en a fait, qui et quand.' : d && d.manual ? 'Ce dossier est tenu par le cabinet : son client n\'est pas sur SkanFact et n\'envoie rien par ici.' : `${classeesDuJour ? `Aujourd'hui, ${pl(classeesDuJour, 'pièce')} ${classeesDuJour > 1 ? 'ont été classées' : 'a été classée'}. ` : ''}${!d && sansClientRelie() ? 'Dépose les pièces de tes clients tenus au cabinet : elles se classent ici, puis se saisissent en face de leur écriture.' : `Les prochaines arriveront ici dès ${d ? 'que le client les envoie dans votre conversation' : 'qu\'un client les envoie dans sa conversation'}.`}`}</p>${classees || (d && d.manual) ? '' : `<p class="pc-vide-g"><button type="button" class="btn btn-sm" id="pc-voir-classees">Voir les classées</button><a class="btn btn-sm" href="#/messages${d ? `/${encodeURIComponent(d.id)}/demande` : ''}">${d ? 'Demander des pièces' : 'Demander des pièces à un client'}</a></p>`}</div>`
       : !l.length ? `<div class="panel vide-pr pc-vide"><b>${q ? `Aucune pièce ne correspond à « ${esc(st.q)} »` : 'Aucune pièce dans ce filtre'}${st.dossier ? ` pour ${esc(dossierDe(st.dossier).name)}` : ''}</b><p class="muted">${q && !classees ? 'Elle est peut-être déjà classée.' : q ? 'Aucune pièce classée ne contient ce mot non plus : essaie le nom du fichier, ou celui du client.' : 'Les autres pièces sont dans « Tout ».'}</p><p class="pc-vide-g">${q && !classees ? '<button type="button" class="btn btn-sm" id="pc-q-classees">Chercher dans les classées</button>' : ''}<button type="button" class="btn btn-sm" id="pc-tout">${q ? 'Effacer la recherche' : 'Tout montrer'}</button></p></div>`
       : `<div class="pc-grille"><div class="pc-liste">${blocs}${(classees ? (st.classees || {}).plus : piecesLues.plus) ? '<p class="pc-fin">Les deux cents plus récentes : classe-les pour voir les suivantes.</p>' : ''}</div>
         <div><button type="button" class="pc-retour" id="pc-retour">${PC_IC.g} ${d ? 'Pièces du dossier' : 'Pièces reçues'}</button>${sel ? visionneuse(sel) : ''}</div></div>`;
@@ -3974,7 +3968,7 @@
         <button type="button" role="menuitem" data-cd-page="exporter">${CD_IC.exporter}<span class="rm-t"><span class="rm-l">Exporter en tableur</span><span class="rm-h">${dir ? 'la vue, ou les dossiers choisis' : 'tes dossiers, sans les honoraires'}</span></span></button>
         <button type="button" role="menuitem" data-cd-page="archives">${CD_IC.archive}<span class="rm-t"><span class="rm-l">Les dossiers archivés · ${archives.length}</span><span class="rm-h">ils se lisent et s'exportent</span></span></button>
         <div class="sep"></div>
-        ${api.codeCabinet && api.codeCabinet() ? `<button type="button" role="menuitem" data-cd-page="code">${CD_IC.copier}<span class="rm-t"><span class="rm-l">Copier le code cabinet : ${esc(api.codeCabinet())}</span><span class="rm-h">un client le tape dans « Mon comptable »</span></span></button>` : ''}
+        ${api.codeCabinet() ? `<button type="button" role="menuitem" data-cd-page="code">${CD_IC.copier}<span class="rm-t"><span class="rm-l">Copier le code cabinet : ${esc(api.codeCabinet())}</span><span class="rm-h">un client le tape dans « Mon comptable »</span></span></button>` : ''}
         ${dir ? `<div class="sep"></div><button type="button" role="menuitem" data-cd-page="reglages">${CD_IC.roue}<span class="rm-t"><span class="rm-l">Les réglages du cabinet</span><span class="rm-h">l'équipe et ses droits, les échéances</span></span></button>` : ''}</div>` : '';
     const tete = `<div class="page-head a-tete cd-tete"><div><h1>Tous les dossiers ${info('cd.page')}</h1><p class="a-phrase muted">${phrase}</p></div>
       <div class="actions tb-act">${dir && !tel ? `<button type="button" class="btn btn-sm${primAjout ? ' btn-primary' : ''}" id="new-d"${hors ? ' disabled title="Revient avec le réseau"' : ''}>${CD_IC.plus} Ajouter un client…</button>` : ''}
@@ -4308,7 +4302,7 @@
     zone.innerHTML = `<h2>Ce mois-ci · ${esc(nom)}</h2>
       <p class="small" data-ce-mois-pieces>${esc(pieces)}</p>${etat ? `<p class="small" data-ce-mois-etat>${esc(etat)}</p>` : ''}
       ${r.validees || r.brouillard ? `<div class="inline mt">${r.brouillard ? `<button type="button" class="btn btn-sm${vert ? ' btn-primary' : ''}" data-ce-mois-valider>Valider les écritures ${esc(K.de(nom))}</button>` : ''}
-        <button type="button" class="btn btn-sm" data-ce-mois-journal>Voir le livre-journal ${esc(K.de(nom))}</button>${r.sansJustificatif && api.messagerie ? `
+        <button type="button" class="btn btn-sm" data-ce-mois-journal>Voir le livre-journal ${esc(K.de(nom))}</button>${r.sansJustificatif ? `
         <button type="button" class="btn btn-sm" data-ce-mois-justif>${r.sansJustificatif > 1 ? 'Demander les justificatifs' : 'Demander le justificatif'}</button>` : ''}</div>` : ''}`;
     const ouvrir = aValider => {
       changerDeDossierCompta(dossier.id);
@@ -4722,7 +4716,7 @@
     // (1.216.0) Ce que montrait l'ancien « Suivi » : l'invitation du client tenu, les relances, qui travaille sur le dossier.
     const relancesT = (d.relances || []).filter(r => r && r.at).slice().reverse();
     const viaT = moyenRelance;
-    const suiviP = `${d.manual && api.dessinerRejoindre ? `<section class="panel fd-p fd-rj" id="d-rejoindre" aria-label="Inviter ${esc(prenom || 'le client')} sur SkanFact"><span class="muted small">Lecture de l'invitation…</span></section>` : ''}
+    const suiviP = `${d.manual ? `<section class="panel fd-p fd-rj" id="d-rejoindre" aria-label="Inviter ${esc(prenom || 'le client')} sur SkanFact"><span class="muted small">Lecture de l'invitation…</span></section>` : ''}
       <section class="panel fd-p" id="fd-relances" aria-labelledby="fd-rl"><div class="fd-ph"><h2 id="fd-rl">Les relances ${info('r.history')}</h2><span class="fd-ph-n">${relancesT.length ? pl(relancesT.length, 'relance') : 'aucune'}</span></div>
         ${relancesT.length ? `<div class="scroll-x"><table class="fd-t"><thead><tr><th>Date</th><th>Moyen</th><th>Mois réclamés</th><th>Note</th></tr></thead><tbody>${relancesT.map(r => `<tr><td class="nw">${esc(fmtWhen(r.at))} <small>${esc(ago(r.at))}</small></td><td class="nw">${esc(viaT(r))}</td><td>${esc(K.monthListLabel(r.months || []) || '—')}</td><td class="mu">${esc(r.note || '')}</td></tr>`).join('')}</tbody></table></div>`
           : `<p class="fd-sv-n">Aucune relance pour ${esc(d.name)}. ${d.manual ? 'Tenu au cabinet : SkanFact ne lui réclame rien.' : 'Les relances parties de SkanFact s\'y rangent seules.'} Un appel ou un message passé ailleurs se note ici.</p>`}
@@ -4750,7 +4744,7 @@
       ${sec('L\'équipe', `<div class="cd-eq">${eqL.length ? eqL.map(([c, t, s]) => `<span>${persCd(c, 30)}<span><b>${esc(t)}</b><small>${s}</small></span></span>`).join('') : (aPlusieurs() ? '<span class="muted small">Personne n\'en a encore la charge : la supervision le voit, « Confier à… » le donne à quelqu\'un.</span>' : '<span class="muted small">Tu tiens ce dossier.</span>')}${dir ? `<span class="cd-cf-w"><button type="button" class="btn btn-sm btn-ghost" data-cd-geste="confier" data-cd-d="${esc(d.id)}">${CD_IC.confier} Confier à…</button>${dosState.confier === d.id ? popConfier([d]) : ''}</span>` : ''}</div>`)}
       ${sec('Le client', `<div class="cd-kvs">${kv('Matricule fiscal', esc(d.matricule || '—'))}${d.regime ? kv('Régime', esc(labelOf(K.choixRegimes(S, d.regime), d.regime) || d.regime)) : ''}${d.forme || d.activite ? kv('Forme', esc([d.forme, d.activite].filter(Boolean).join(' · '))) : ''}${kv('TVA', (() => { /* (1.390.109, revue du 30/11, CAB2-2) la périodicité que dit le RÉGIME passe avant celle de la fiche (K.periodeTva, la règle des Échéances) : « Pas de TVA » au régime ne se lisait plus « mensuelle » ici */ const pr = K.periodeTva(S, d); const reg = d.regime && K.regimeDe && K.regimeDe(S, d); const t = reg && reg.tva ? ({ mensuelle: `mensuelle · déclarée le ${K.jourTva(S, d)}`, trimestrielle: 'trimestrielle', 'non-assujetti': 'non assujetti', aucune: 'pas de déclaration de TVA (son régime)' })[pr] : ({ mensuelle: `mensuelle · déclarée le ${K.jourTva(S, d)}`, trimestrielle: 'trimestrielle', 'non-assujetti': 'non assujetti' })[d.tvaPeriod]; return t ? esc(t) : `${esc(`non précisée · comptée mensuelle, déclarée le ${K.jourTva(S, d)}`)}${dir ? ' <button type="button" class="lien-manque" id="fd-tva">Préciser…</button>' : ''}`; })())}${employeur ? kv('Employeur', 'des salariés · CNSS chaque trimestre') : ''}</div>`)}
       ${sec('Le contact', `<div class="cd-kvs">${kv('Nom', esc([d.contact, d.fonction].filter(Boolean).join(' · ') || '—'))}${kv('Téléphone', esc(d.phone || '—'))}${kv('E-mail', esc(d.email || '—'))}</div>`)}
-      ${d.manual ? sec('SkanFact', `<small class="cd-fs-n">Tenu au cabinet : tu saisis tout ici ; ${esc(prenom || 'le client')} n'a pas de compte.</small>${dir && api.dessinerRejoindre ? `<button type="button" class="btn btn-sm btn-ghost fd-inv" id="fd-inviter">${CD_IC.inviter} Inviter ${esc(prenom || 'le client')} sur SkanFact…</button>` : ''}`)
+      ${d.manual ? sec('SkanFact', `<small class="cd-fs-n">Tenu au cabinet : tu saisis tout ici ; ${esc(prenom || 'le client')} n'a pas de compte.</small>${dir ? `<button type="button" class="btn btn-sm btn-ghost fd-inv" id="fd-inviter">${CD_IC.inviter} Inviter ${esc(prenom || 'le client')} sur SkanFact…</button>` : ''}`)
         : sec('Ce qui est partagé', `<span class="cd-pa">${[['comptabilite', 'Livres'], ['declarations', 'Déclarations'], ['saisie_achats', 'Saisie des achats'], ['paie', 'Paie']].map(([p, t]) => { const on = !d.perimetre || d.perimetre.includes(p); return `<span class="${on ? 'on' : ''}">${on ? CD_IC.ok : ''}${t}</span>`; }).join('')}</span><small class="cd-fs-n">${esc(prenom || 'Le client')} choisit ce que le cabinet tient, dans sa Comptabilité › Cabinet.</small>`)}
       ${sec('La note de l\'équipe', `${d.note ? `<p class="fd-note">${esc(d.note)}</p>` : '<small class="cd-fs-n">Aucune note.</small>'}${!d.archived && (dir || eq.ids.includes(S.moi)) ? `<button type="button" class="btn-lien" id="fd-note">${FD_IC.note} ${d.note ? 'Modifier la note…' : 'Écrire une note…'}</button>` : ''}<small class="cd-fs-n">Seule l'équipe du cabinet la lit ; ${d.manual ? 'le client' : esc(prenom || 'le client')} ne la voit jamais.</small>`)}
       ${sec('L\'historique', `${hist.length ? `<ul class="cd-hi">${hist.map(([dt, t, s]) => `<li><time>${esc(jjmm(dt))}${String(dt).slice(0, 4) !== annee ? '/' + String(dt).slice(0, 4) : ''}</time><span><b>${esc(t)}</b>${s ? `<small>${esc(s)}</small>` : ''}</span></li>`).join('')}</ul>` : '<small class="cd-fs-n">Rien encore.</small>'}<div class="fd-hi-a"><a class="btn-lien" href="#fd-relances" data-fd-aller="fd-relances">Toutes les relances</a></div>`)}
@@ -5362,7 +5356,7 @@
       ${/* (1.188.0) Ce que le client verra dans votre conversation : la carte de la pièce demandée, sa date. */''}
       <div class="dm-apercu" id="dm-apercu" aria-live="polite"><span class="dm-apercu-t">Ce que ${esc(prenom || d.name)} verra</span>
         <div class="dm-carte">${icB('pieces', 16, 2)}<span><b>Pièce demandée</b><span id="dm-apercu-p"></span><small id="dm-apercu-j"></small></span></div></div>
-      <div class="modal-actions">${api.messagerie ? '<button type="button" class="btn-lien dm-conv" id="dm-conv">Écrire plutôt dans la conversation</button>' : ''}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok">Envoyer la demande</button></div>`,
+      <div class="modal-actions">${'<button type="button" class="btn-lien dm-conv" id="dm-conv">Écrire plutôt dans la conversation</button>'}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok">Envoyer la demande</button></div>`,
     (layer, close) => {
       $('.modal', layer).classList.add('tb-fen', 'cd-fen');
       const champPiece = $('#dm-piece', layer);
@@ -5536,7 +5530,7 @@
   const estEfactureCl = f => !!f && (/xml/.test(String(f.type || '')) || /\.xml$/i.test(String(f.nom || '')));
   const fichierDeCl = x => (x && (x.p ? x.p.fichier : x.doc ? x.doc.fichier : null)) || null;
   function lireEfactureCl(d, x) {
-    if (!x || (x.lu && x.lu.detail) || !(x.p || x.doc) || !estEfactureCl(fichierDeCl(x)) || navigator.onLine === false || !api.classeur.lire) return;
+    if (!x || (x.lu && x.lu.detail) || !(x.p || x.doc) || !estEfactureCl(fichierDeCl(x)) || navigator.onLine === false) return;
     const ef = clState.ef || (clState.ef = new Map());
     if (ef.has(x.k)) return;
     ef.set(x.k, { etape: 'cours' });
@@ -5956,7 +5950,7 @@
     const piece = `cab-${String(k).replace(/[^A-Za-z0-9_-]/g, '').slice(0, 70)}`;
     let fini = false, minuterie = 0;
     const tic = async () => {
-      if (fini || document.hidden || typeof api.presence !== 'function') return;
+      if (fini || document.hidden) return;
       const autres = await api.presence(d.id, piece).catch(() => null);
       if (fini) return;
       const el = $('#cl-pres');
@@ -5965,7 +5959,7 @@
       el.hidden = !a;
       if (a) el.innerHTML = `<span class="cd-p" style="--c:#6b5bd6" title="${esc(a.nom)}">${esc(initialesDe(a.nom))}</span><span><b>${esc(prenomCl(a.nom))}${autres.length > 1 ? ` et ${pl(autres.length - 1, 'autre personne', 'autres personnes')}` : ''} regarde${autres.length > 1 ? 'nt' : ''} aussi cette pièce</b> · si l'un de vous la joint, l'autre le voit au prochain passage</span>`;
     };
-    clState.presence = { k, arreter: () => { fini = true; clearInterval(minuterie); if (typeof api.presence === 'function') api.presence(d.id, piece, true).catch(() => null); clState.presence = null; } };
+    clState.presence = { k, arreter: () => { fini = true; clearInterval(minuterie); api.presence(d.id, piece, true).catch(() => null); clState.presence = null; } };
     minuterie = setInterval(tic, 20_000);
     setTimeout(tic, 300);
   }
@@ -6758,7 +6752,7 @@
       const fermerMenu = e => { if (!e.target.closest('.cl-mw')) { document.removeEventListener('click', fermerMenu, true); if (clState.menu) { clState.menu = ''; redessinerCl(d); } } };
       document.addEventListener('click', fermerMenu, true);
     }
-    $$('[data-cl-just]', view).forEach(b => { b.onclick = () => { const l = clState.just.get(sel.e.id) || []; const f = l[Number(b.dataset.clJust)]; if (f) (estEfactureCl(f) && api.lireJustificatif ? feuilleJustifCl(d, sel.e, f) : api.ouvrirJustificatif(d.id, sel.e.id, f.fichier)).catch(x => toast(plainError(x), 'error')); }; });
+    $$('[data-cl-just]', view).forEach(b => { b.onclick = () => { const l = clState.just.get(sel.e.id) || []; const f = l[Number(b.dataset.clJust)]; if (f) (estEfactureCl(f) ? feuilleJustifCl(d, sel.e, f) : api.ouvrirJustificatif(d.id, sel.e.id, f.fichier)).catch(x => toast(plainError(x), 'error')); }; });
     if (sel && (sel.p || sel.doc)) {
       suivrePresenceCl(d, sel.k);
       const fichiersRub = tousItems.filter(y => (y.p || (y.doc && y.sorte !== 'trou')) && y.rub === sel.rub && y.mois === sel.mois);
@@ -6976,7 +6970,7 @@
       </div>`}
 
       <section data-onglet="suivi" ${onglet === 'suivi' ? '' : 'hidden'}>
-      ${!dossier.manual && api.ceMois ? `<div class="panel" id="d-ce-mois" data-id="${esc(dossier.id)}"><h2>Ce mois-ci · ${esc(K.monthLabel(K.today().slice(0, 7)))}</h2>
+      ${!dossier.manual ? `<div class="panel" id="d-ce-mois" data-id="${esc(dossier.id)}"><h2>Ce mois-ci · ${esc(K.monthLabel(K.today().slice(0, 7)))}</h2>
         <span class="muted small">Lecture de ses livres…</span></div>` : ''}
       <div class="panel"><h2>Les mois de ce client ${dossier.manual ? info('p.moisTenus') : info('p.definitif')}</h2>
         ${/* Les DOUZE mois de chaque année, pas seulement ceux attendus. L'écran en montrait six
@@ -7029,7 +7023,7 @@
       ${/* (plateforme) 1.78.0 — un client hors SkanFact peut rejoindre le dossier que le cabinet tient pour lui : le
             panneau suit « Les mois de ce client », qui dit qu'il n'est pas sur SkanFact (vu à la souris : sous l'équipe,
             en bas de page, on ne le trouvait pas). */''}
-      ${dossier.manual && api.dessinerRejoindre ? '<div class="panel" id="d-rejoindre"></div>' : ''}
+      ${dossier.manual ? '<div class="panel" id="d-rejoindre"></div>' : ''}
 
       <div class="panel"><h2>Relances ${info('r.history')}</h2>
       ${relances.length ? `<table class="list compact"><thead><tr><th class="nw">Date</th><th class="nw">Moyen</th><th>Mois réclamés</th><th>Note</th></tr></thead>
@@ -7143,7 +7137,7 @@
       };
     });
     if (dossier.manual) dessinerMoisTenus(dossier);
-    else if (api.ceMois && document.getElementById('d-ce-mois')) dessinerCeMois(dossier, !row.missingCount);
+    else if (document.getElementById('d-ce-mois')) dessinerCeMois(dossier, !row.missingCount);
     // Le menu d'un paquet dit « Voir ses écritures » ou « Créer le livre » : il le demande à
     // l'INDEX de CE dossier, lu sans déchiffrer (9.1.0). Il jugeait sur le livre gardé en mémoire —
     // absent après un redémarrage (« Créer le livre » sur un livre qui existe), ou celui d'un AUTRE
@@ -8073,7 +8067,7 @@
   let comptaLueLe = Date.now();
   async function relireEnArrivant(root, dossier) {
     const s = livresState;
-    if (Date.now() - comptaLueLe < 30_000 || !s.livre || !api.livre) return;
+    if (Date.now() - comptaLueLe < 30_000 || !s.livre) return;
     comptaLueLe = Date.now();
     const cle = s.livreCle;
     try {
@@ -8466,7 +8460,7 @@
     let l;
     try { l = await api.justificatifsEcriture(dossier.id, e.id); } catch (x) { toast(plainError(x), 'error'); return; }
     if (!l.length) { toast(`Le justificatif n'est plus joint à l'achat ${deFr(dossier.name)} : il a pu le retirer.`, 'error'); return; }
-    const ouvrir = f => (estEfactureCl(f) && api.lireJustificatif ? feuilleJustifCl(dossier, e, f) : api.ouvrirJustificatif(dossier.id, e.id, f.fichier)).catch(x => toast(plainError(x), 'error'));
+    const ouvrir = f => (estEfactureCl(f) ? feuilleJustifCl(dossier, e, f) : api.ouvrirJustificatif(dossier.id, e.id, f.fichier)).catch(x => toast(plainError(x), 'error'));
     if (l.length === 1) { await ouvrir(l[0]); return; }
     modal(`<h2>Les justificatifs du client</h2>
       <p class="small">${esc(dossier.name)} a joint ${l.length} fichiers à l'achat ${esc(e.piece || e.libelle || '')}.</p>
@@ -8964,7 +8958,6 @@
       .find(x => !x.remplacePar && x.rubrique === 'accuse' && x.periode === per && !/^L'accusé CNSS du /.test(String(x.titre || ''))) || null;
   }
   function ligneAccuseDeclaration(dossier, per) {
-    if (!api.classeur) return '';
     const e = clState.docs.get(dossier.id);
     if (!e || !e.lu) void chargerDocsCl(dossier).then(() => { if ($('#dc-accuse')) drawLivres($('#view'), dossier); });
     if (!e || !e.lu) return '<p class="small muted mt" id="dc-accuse">L\'accusé de dépôt : lecture du classeur…</p>';
@@ -10134,7 +10127,7 @@
     // (1.378.4, issue 9 CABDECLARER-22) Un dossier tenu sans SkanFact n'a pas de conversation : sa question ne « part » nulle
     // part. Le contrôle disait « elle attend dans votre conversation et partira… d'un clic ici », à l'inverse de la phrase lue
     // en la posant. Une seule phrase, la vraie : elle reste dans la révision, à poser de vive voix ou par e-mail.
-    const sansConversation = !!dossier.manual || !api.messagerie;
+    const sansConversation = !!dossier.manual;
     const controles = (r.controles || []).map(c => (c.envoyer && sansConversation
       ? { ...c, envoyer: false, gravite: 'info', texte: `${pl(parseInt(c.texte, 10) || 1, 'question posée', 'questions posées')} : ce dossier n'a pas SkanFact, ${(parseInt(c.texte, 10) || 1) > 1 ? 'elles restent' : 'elle reste'} dans ta révision. Pose-${(parseInt(c.texte, 10) || 1) > 1 ? 'les' : 'la'} de vive voix ou par e-mail, puis note la réponse ici.` }
       : c));
@@ -10144,7 +10137,7 @@
     // (plateforme) 1.187.0 — les questions prêtes (posées, gardées pour l'envoi groupé) : elles partent d'un clic, ou avec le
     // prochain message de la conversation. Un dossier tenu sans SkanFact n'a pas de conversation : rien ne part.
     const nPretes = questionsPretes(s).length;
-    const relieRv = !dossier.manual && !!api.messagerie;
+    const relieRv = !dossier.manual;
     // 10.14.1 (joué au guide) — une révision ARRÊTÉE avec une question pas encore partie n'avait
     // plus aucun vert : l'envoi est l'étape suivante, que la révision soit arrêtée ou non.
     const suivante = aEnvoyer ? 'envoyer' : d.faite ? '' : ouvertIncomplet ? 'signer' : prochain ? 'cycle' : horsARevoir ? 'hors' : 'arreter';
@@ -10152,7 +10145,7 @@
     const etatsNormaux = controles.filter(c => c.gravite === 'info' && c.id !== 'comptes');
     // (plateforme) 1.190.0 — le questionnaire part chez le client par la conversation : chaque question y devient une
     // question au client (`demande`), et sa réponse revient en face, à reprendre d'un clic. Sans SkanFact, on la tape soi-même.
-    const relieQq = relieRv && !!api.question;
+    const relieQq = relieRv;
     const quiQq = prenomCl(dossier.contact) || dossier.name;
     const qqLibres = relieQq ? d.questionnaire.filter(q => !String(q.reponse || '').trim() && !questionDuQuestionnaire(s, q)) : [];
     const ligneQuestionnaire = q => {
@@ -10338,7 +10331,7 @@
       const partie = !!q.envoyeeLe;
       // (plateforme) 1.388.86 — envoyer celle qu'on a gardée, relancer celle qui attend (à la main, quand on veut : elle
       // compte avec les relances automatiques de sa date « pour le »), la retrouver dans la conversation.
-      const relieQ = !dossier.manual && !!api.messagerie;
+      const relieQ = !dossier.manual;
       const attend = q.statut !== 'close' && !q.reponse;
       return [
         relieQ && !partie && attend ? { icon: 'email', label: 'Envoyer maintenant', hint: `Elle part chez ${dossier.name}, seule : les autres questions gardées attendent.`, run: () => envoyerQuestions(root, dossier, [id]) } : null,
@@ -10410,7 +10403,7 @@
         const r = await api.questionnaire({ dossierId: dossier.id, annee: s.annee, periode: s.revision.dossier.periode, poser: true });
         // (1.190.0) Relié : la suite est de les demander au client, la fenêtre s'ouvre d'elle-même une fois la révision relue.
         s.livre = r.livre; toast(`${pl(r.poses, 'question posée', 'questions posées')}.`);
-        if (!dossier.manual && api.messagerie && api.question && r.poses) s.qqOuvrir = true;
+        if (!dossier.manual && r.poses) s.qqOuvrir = true;
         relire();
       } catch (e) { toast(plainError(e), 'error'); }
     };

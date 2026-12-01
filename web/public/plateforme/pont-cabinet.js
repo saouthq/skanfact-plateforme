@@ -1510,10 +1510,6 @@
       const membre = membres.find((/** @type {any} */ x) => x.utilisateur === m.id);
       return { nom: m.nom, email: m.email, roleTexte: membre ? [...new Set((membre.roles || []).map(libelleRole))].join(', ') : '' };
     },
-    // Pas de clé de secours en ligne (C4) : le Cabinet ne la réclame jamais (adaptation de chargerRecovery).
-    sansCleDeSecours: true,
-    // L'ouverture : la session de la plateforme ouvre le cabinet (adaptation de boot()).
-    status: async () => ({ exists: true, session: true, version: VERSION, backups: 0, corruptFile: false }),
     unlock: async () => ({ state: await ouvrirLeCabinet(), created: false, reorganized: null, exemple: null }),
     state: construireEtat,
     // Verrouiller ferme la session : on rouvre avec son mot de passe, comme la v10 le promet.
@@ -2115,17 +2111,6 @@
     },
 
     // ── La paie (brique 43) : les salariés et les bulletins du dossier du client ──
-    paie: async (/** @type {any} */ o) => {
-      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = await livreEtPaie(o.dossierId, o.annee);
-      const m = Number(o.mois) || 1;
-      const bulletins = KC.bulletinsDuMois(livre, o.annee, m);
-      return {
-        salaries: livre.salaries, bulletins, masse: KC.masseSalariale(bulletins),
-        annee: KC.masseSalariale(livre.bulletins.filter((/** @type {any} */ b) => Number(b.annee) === Number(o.annee))),
-        controles: KC.controlesPaie(livre, o.annee, m), aEcrire: bulletins.some((/** @type {any} */ b) => !b.ecritureId), baremes: KC.baremesPaie(paieDuDossier(o.dossierId)),
-      };
-    },
     saveSalarie: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       const livre = await livreEtPaie(o.dossierId, o.annee);
@@ -2133,15 +2118,6 @@
       if (!r.ok) throw new Error(r.motif);
       await ecrirePaieDuDossier(o.dossierId, 'employees', r.salarie.id, employeDe(r.salarie, paieAvant(o.dossierId, 'employees', r.salarie.id)));
       return { ok: true, salarie: r.salarie, livre: await livreEtPaie(o.dossierId, o.annee) };
-    },
-    retirerSalarie: async (/** @type {any} */ o) => {
-      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = await livreEtPaie(o.dossierId, o.annee);
-      const r = KC.retirerSalarie(livre, o.id, '', Date.now());
-      if (!r.ok) throw new Error(r.motif);
-      const s = livre.salaries.find((/** @type {any} */ x) => x.id === o.id);
-      await ecrirePaieDuDossier(o.dossierId, 'employees', o.id, employeDe(s, paieAvant(o.dossierId, 'employees', o.id)));
-      return { ok: true, livre: await livreEtPaie(o.dossierId, o.annee) };
     },
     // 1.69.0 — le pointage d'un salarié pour un mois (`timesheets`, la forme de l'entreprise : ses jours pointés, ses
     // heures supplémentaires). Seul cet objet s'écrit, dans la révision lue ; la paie relue tient les révisions à jour
@@ -2293,10 +2269,6 @@
       const b = livre.bulletins.find((/** @type {any} */ x) => `${x.annee}-${String(x.mois).padStart(2, '0')}` === mois && x.ecritureId);
       if (!b) throw new Error('Ce mois n\'a pas de bulletin : il n\'y a pas d\'écriture de paie à passer.');
       return { ok: true, id: b.ecritureId, livre };
-    },
-    cnss: async (/** @type {any} */ o) => {
-      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      return KC.cnssDuTrimestre(await livreEtPaie(o.dossierId, o.annee), o.annee, o.trimestre);
     },
     // Le fichier de télédéclaration des salaires du trimestre (brique 49 ; docs/cabinet.md, C39) : le
     // moteur de la v10 (compta.js, fichierCnssDuLivre) sur le livre et la paie du dossier, avec le

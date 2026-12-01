@@ -1103,16 +1103,6 @@
     return { ok: true, salarie: s };
   }
 
-  // On ne SUPPRIME pas un salarié : son nom vit sur des bulletins, et un bulletin remis ne se
-  // réécrit pas. Il devient inactif — même règle que `retiree: true` sur une clé de signature.
-  function retirerSalarie(livre, id, qui, quand) {
-    const s = livre.salaries.find(x => x.id === id);
-    if (!s) return { ok: false, motif: 'Salarié introuvable.' };
-    s.actif = false;
-    trace(livre, qui, 'salarie-retire', s.nom, quand);
-    return { ok: true };
-  }
-
   // (1.362.3, bout en bout 27) Les salariés qu'un mois attend : leur contrat couvre au moins un jour du mois. Le contrôle
   // jugeait sur le 28 seul : une entrée le 30 ou une sortie le 15 n'avaient pas leur bulletin réclamé ce mois-là. L'écran
   // du Cabinet lit la même liste (« Bulletins : n à faire »), sinon il retombait sur tous les salariés en poste — un

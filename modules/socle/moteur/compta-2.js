@@ -178,7 +178,7 @@
     CONTRACT_TYPES, contractLabel, REGIME_TAUX, regimeDuContrat, normaliserRegimes, libelleRegime, DEFAULT_PAYROLL, baremesPaie,
     irppAnnual, computePayslip, employerChargesOf, CSS_JUSQU_AU, cssPoseePour, baremesNonRelus,
     COMPTES_PAIE, MOIS_PAIE, moisPaie, TRIMESTRES_PAIE,
-    salarieValide, normaliserSalarie, ajouterSalarie, retirerSalarie,
+    salarieValide, normaliserSalarie, ajouterSalarie,
     bulletinsDuMois, bulletinValide, saisiePaieValide, ajouterBulletin, supprimerBulletin, masseSalariale, virementsRevenus,
     // (plateforme) 1.64.0
     baremesDuBulletin,

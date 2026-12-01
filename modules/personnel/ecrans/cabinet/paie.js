@@ -38,7 +38,7 @@
     if (paieHorsMandat(dossier, L)) return paieNonConfiee(dossier);
     // (#26, PONT-14) Le rôle de ce collaborateur ne lui ouvre pas la paie : le serveur l'a refusée à la lecture. L'écran disait
     // « 0 salarié » avec « Déclarer un salarié… » en vert, et le refus n'arrivait qu'après avoir tout rempli.
-    const refusRole = api.paieRefusee ? api.paieRefusee(dossier.id) : '';
+    const refusRole = api.paieRefusee(dossier.id);
     if (refusRole && !(L.salaries || []).length && !(L.bulletins || []).length) return `<div class="panel" id="pa-refus-role"><h2>La paie de ce dossier ne t'est pas ouverte</h2>
       <p>${esc(refusRole)}</p><p class="small muted">Les salariés et les bulletins existent peut-être : ils ne s'affichent pas ici. Un associé du cabinet voit la paie, et peut changer ton rôle dans Le cabinet › L'équipe.</p></div>`;
     // U-12 — le dernier mois qui a des bulletins, sinon le mois courant : jamais décembre en
@@ -130,7 +130,7 @@
     : `<div class="empty mini">Aucun salarié déclaré. C'est par là qu'une paie commence.
         <div class="mt"><button class="btn btn-sm" id="pa-salarie2">Déclarer un salarié…</button></div></div>`}
     ${(() => { const manque = (L.salaries || []).filter(x => x.actif && (!x.cnss || (!x.rib && x.methode !== 'especes')));
-      return manque.length && !dossier.manual && api.messagerie && P.mode !== 'cabinet' ? `<div class="ctrl-geste" id="pa-sal-manque"><span class="small">${manque.map(x => `<b>${esc(x.nom)}</b> : ${[!x.cnss && 'n° CNSS', !x.rib && x.methode !== 'especes' && 'RIB'].filter(Boolean).join(' et ')}`).join(' · ')}</span><button type="button" class="btn btn-sm" id="pa-sal-demander">Les demander à ${esc(P.client)}</button></div>` : ''; })()}
+      return manque.length && !dossier.manual && P.mode !== 'cabinet' ? `<div class="ctrl-geste" id="pa-sal-manque"><span class="small">${manque.map(x => `<b>${esc(x.nom)}</b> : ${[!x.cnss && 'n° CNSS', !x.rib && x.methode !== 'especes' && 'RIB'].filter(Boolean).join(' et ')}`).join(' · ')}</span><button type="button" class="btn btn-sm" id="pa-sal-demander">Les demander à ${esc(P.client)}</button></div>` : ''; })()}
     </div>
 `;
     if (vue === 'conges') return `${tete}${paieAbsencesAVenir(dossier, L, P)}${vueConges(dossier, L, s.annee)}${vueAvances(dossier, L, s.annee)}`;
@@ -423,7 +423,7 @@
         <div class="cp-pa-touches small muted">↑ ↓ un salarié · Entrée son bulletin · Espace vérifié · P le bulletin en PDF${P.geste && P.geste.id ? `<span id="pa-touche-geste"> · Ctrl Entrée ${esc(P.geste.t.replace(/…$/, '').replace(/^./, c => c.toLowerCase()))}</span>` : ''}</div></div>
         ${sel ? paieVoletBulletin(dossier, L, sel, avantDe(sel), P, o.nomDe) : ''}</div>`
       : `<div class="panel empty" id="pa-vide">${P.duMois && !P.pointe && (P.mode === 'tenue' || P.mode === 'cabinet') ? `<p><b>Le pointage ${esc(KC.deMois(KC.moisPaie(m)))} n'est pas encore là.</b> Sans lui, chaque bulletin part d'un mois complet ; une absence ou des heures sup se règlent à la main.</p>
-        <div class="ctrl-geste" id="pa-pt-attendu">${P.mode === 'tenue' && api.messagerie && !dossier.manual ? `<button type="button" class="btn btn-sm" id="pa-demander-pt">Le demander à ${esc(P.client)}</button>` : ''}<button type="button" class="btn btn-sm" id="pa-saisir-pt">Le saisir moi-même</button><button type="button" class="btn btn-sm" id="pa-sans-pt">${P.duMois > 1 ? `Préparer les ${P.duMois} bulletins sur des mois complets` : 'Préparer le bulletin sur un mois complet'}</button></div>
+        <div class="ctrl-geste" id="pa-pt-attendu">${P.mode === 'tenue' && !dossier.manual ? `<button type="button" class="btn btn-sm" id="pa-demander-pt">Le demander à ${esc(P.client)}</button>` : ''}<button type="button" class="btn btn-sm" id="pa-saisir-pt">Le saisir moi-même</button><button type="button" class="btn btn-sm" id="pa-sans-pt">${P.duMois > 1 ? `Préparer les ${P.duMois} bulletins sur des mois complets` : 'Préparer le bulletin sur un mois complet'}</button></div>
         ${P.entrees.length ? `<p class="small" id="pa-entrees">${P.entrees.map(x => `<b>${esc(x.nom)}</b>, entrée le ${esc(fmtJour(x.embauche))}`).join(', ')} : ${P.entrees.length > 1 ? 'leur premier bulletin sera' : 'son premier bulletin sera'} au prorata.</p>` : ''}` : ''}${!P.actifs ? 'Aucun salarié déclaré : c\'est par là qu\'une paie commence.' : !P.duMois ? `Personne n'est en poste en ${esc(KC.moisPaie(m))} : ${P.horsDuMois.map(x => x.embauche && x.embauche > `${P.ym}-31` ? `${esc(x.nom)} entre le ${esc(fmtJour(x.embauche))}` : `${esc(x.nom)} est sorti le ${esc(fmtJour(x.sortie))}`).join(', ')}. Aucun bulletin à faire.` : P.mode === 'seule' || P.mode === 'sans' ? `Les bulletins ${esc(KC.deMois(KC.moisPaie(m)))} ne sont pas encore faits : ${esc(P.client)} les fait dans SkanFact, ils arrivent ici.` : `Aucun bulletin ${esc(KC.deMois(KC.moisPaie(m)))} : « Établir les bulletins » les prépare un à un, avec la fiche et le pointage de chacun.`}</div>`;
     const controles = paieControles(dossier, L, annee, m, bulletins, avants, masse, P, o);
     // Le jour d'après lequel l'écriture se valide se dit toujours (une information avant le geste) ; le bouton « La valider »
@@ -604,14 +604,14 @@
   function paieVirementsRevenus(dossier, L, bulletins, P, o) {
     const R = KC.virementsRevenus(L.releves || [], bulletins, o.nomDe);
     if (!R.length) return '';
-    const relie = !dossier.manual && !!api.messagerie;
+    const relie = !dossier.manual;
     return `<div class="cp-pa-bandeau rouge" id="pa-revenus"><b>${R.length > 1 ? `${R.length} virements de salaire sont revenus sur le compte.` : 'Un virement de salaire est revenu sur le compte.'}</b>
       ${R.map(x => `<span class="cp-pa-revenu" data-pa-revenu="${esc(x.bulletin)}">${esc(o.nomDe(x.salarieId))} : ${esc(money(x.net))}, payé le ${esc(jourCourt(x.payeLe))}, revenu le ${esc(jourCourt(x.date))} (« ${esc(x.libelle)} »)${relie ? ` <button type="button" class="btn btn-sm" data-pa-revenu-dire="${esc(x.bulletin)}">Le dire à ${esc(P.client)}</button>` : ''}</span>`).join('')}
       <small class="muted">Le salarié n'a pas reçu son salaire : souvent un RIB faux ou un compte fermé. Il reste à le payer de nouveau ; SkanFact ne change rien au bulletin.</small></div>`;
   }
   // (plateforme) 1.238.0 — « Me le rappeler le 01/12 » (la maquette, paiesalaries) : MON rappel sur le dossier (celui de la
   // conversation, que le client ne lit pas) et une note pour l'équipe ; quinze jours avant la fin du contrat, ou demain.
-  const peutMeRappeler = dossier => !dossier.manual && !!(api.messagerie && api.messagerie.meRappeler);
+  const peutMeRappeler = dossier => !dossier.manual;
   const rappelAvantSortie = sortie => {
     const x = new Date(`${String(sortie).slice(0, 10)}T12:00:00Z`); x.setUTCDate(x.getUTCDate() - 15);
     const j = x.toISOString().slice(0, 10);
@@ -642,14 +642,14 @@
   function paieFaits(dossier, L, annee, m, bulletins, P, o) {
     const pret = P.n > 0 && (P.valides || (P.mode === 'seule' && P.verifies && !P.enAttente.length));
     if (!pret) return '';
-    const mo = KC.moisPaie(m), relie = !dossier.manual && !!api.messagerie;
+    const mo = KC.moisPaie(m), relie = !dossier.manual;
     // (1.387.15, issue 10, CABPAIE-31) Ces étapes SONT la suite de la frise : mêmes noms, même ordre, et le numéro de la frise
     // (2 les bulletins, 3 l'écriture, 4 les salaires, 5 déclarés). Elles se renumérotaient 1, 2, 3 sous d'autres noms, et le
     // bouton principal servait une étape (« Les remettre ») que la frise ne nommait pas.
     const etape = (id, n, fait, titre, dit, geste) => `<li id="${id}" class="${fait ? 'fait' : ''}"><span class="n">${fait ? '✓' : n}</span><span><b>${esc(titre)}</b><small>${esc(dit)}</small></span>${geste || ''}</li>`;
     // (plateforme) 1.245.0 — « Les envoyer » (la maquette, paieapres) : les bulletins validés, en PDF, dans les documents
     // du client (le classeur du dossier, qu'il lit dans « Mon comptable »). Ce qui y est déjà se dit, et se remplace.
-    const peutEnvoyer = relie && P.valides && !!(api.classeur && api.classeur.deposerPdf);
+    const peutEnvoyer = relie && P.valides;
     const env = peutEnvoyer ? paiePdfsState.par[`${dossier.id}:${annee}-${String(m).padStart(2, '0')}`] : null;
     const dejaEnv = env && env.n ? `${env.n === P.n ? (P.n > 1 ? `les ${P.n}` : 'le bulletin') : `${env.n} sur ${P.n}`} dans les documents de ${P.client} (le ${fmtJour(env.le)})` : '';
     const envoyer = peutEnvoyer ? `<button type="button" class="btn btn-sm" id="pa-envoyer-pdf">${P.n > 1 ? 'Les ' : 'L\''}${env && env.n ? 'renvoyer' : `envoyer à ${esc(P.client)}`}</button>` : '';
@@ -896,7 +896,7 @@
     const ko = (titre, dit, gestes) => C.push({ ok: false, titre, dit, gestes: gestes || '' });
     const ok = (titre, dit) => C.push({ ok: true, titre, dit });
     const nom = id => o.nomDe(id);
-    const relie = !dossier.manual && !!api.messagerie;
+    const relie = !dossier.manual;
     o.aFaire.filter(c => c.id !== 'cnss-manquant').forEach(c => ko(c.quoi, c.detail));
     if (P.sansCnss.length) {
       // (1.343.0 → 1.344.0) UNE demande pour tous les numéros qui manquent, et celle déjà partie se dit au lieu de se
@@ -1121,24 +1121,14 @@
   }));
   // (plateforme) 1.92.0 — le PDF fait par le serveur (pont-cabinet.js, `exportPdf`) : le document se télécharge sous son
   // nom, celui que l'entreprise lui donne (`nommer` le dit, de la paie du dossier). Sans l'outil sur ce serveur, ou sans
-  // réseau, le pont rend la fenêtre d'impression. Le nom d'un fichier ne garde que des lettres, des chiffres et des tirets.
+  // réseau, le pont ouvre lui-même la fenêtre d'impression. Le nom d'un fichier ne garde que des lettres, des chiffres et des tirets.
   const nomDeFichier = s => String(s || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_');
   async function imprimerDocumentPaie(dossier, fabriquer, nommer) {
-    // Sans le PDF du serveur, la fenêtre s'ouvre tout de suite, dans le geste.
-    const w = api.exportPdf ? null : window.open('', '_blank');
-    if (!api.exportPdf && !w) return toast('Le navigateur a bloqué la fenêtre du document : autorise les fenêtres de SkanFact, puis réessaie.', 'error');
     try {
       const { C, d, societe } = await donneesDocumentsPaie(dossier);
-      const html = fabriquer(C, d, societe);
-      if (!w) {
-        const f = await api.exportPdf(html, `${nommer(d)}.pdf`);
-        if (f) toast('PDF enregistré : ' + f);
-        return;
-      }
-      w.document.write(html);
-      w.document.close();
-      w.print();
-    } catch (e) { if (w) w.close(); toast(plainError(e), 'error'); }
+      const f = await api.exportPdf(fabriquer(C, d, societe), `${nommer(d)}.pdf`);
+      if (f) toast('PDF enregistré : ' + f);
+    } catch (e) { toast(plainError(e), 'error'); }
   }
   async function donneesDocumentsPaie(dossier) {
     {
@@ -1833,7 +1823,7 @@
       conges = `${joursFr(b.acquired)} j acquis en ${annee} · ${joursFr(b.taken)} j pris · <b>reste ${joursFr(b.remaining)} j</b>`;
     } catch { conges = '<span class="muted">dans « Congés et avances »</span>'; }
     const dd = (t, v, id) => `<dt>${t}</dt><dd${id ? ` id="${id}"` : ''}>${v}</dd>`;
-    const demander = (!x.cnss || sansRib) && x.actif && !dossier.manual && api.messagerie && P.mode !== 'cabinet';
+    const demander = (!x.cnss || sansRib) && x.actif && !dossier.manual && P.mode !== 'cabinet';
     return `<aside class="panel cp-pa-volet" id="pa-sal-fiche" aria-label="La fiche ${esc(deNom(x.nom))}">
       <div class="cp-pa-volet-t"><div><b>${esc(x.nom)}</b><small class="muted">${esc([x.poste, x.embauche ? `entrée le ${fmtJour(x.embauche)}` : ''].filter(Boolean).join(' · ') || '—')}</small></div>
         ${manque.length ? `<span class="badge warn" id="pa-sal-manque-n">${esc(pl(manque.length, 'chose à compléter', 'choses à compléter'))}</span>` : '<span class="badge ok">complète</span>'}
@@ -1880,7 +1870,7 @@
       : bulMois.valideLe ? `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà validé (brut ${esc(money(bulMois.brut))}), sans l'indemnité de congés : elle part au solde de tout compte, sans la CNSS ni l'impôt qu'un bulletin lui aurait retenus — à régulariser (À VÉRIFIER).</p>`
       : `<p class="small warn-text" id="pa-depart-avis">Son bulletin ${esc(KC.deMois(KC.moisPaie(mois)))} est déjà préparé (brut ${esc(money(bulMois.brut))}), sans ce départ : supprime-le et prépare-le de nouveau, il portera le prorata et l'indemnité.</p>`;
     const ligne = (t, sous, v) => `<tr><td>${t}<div class="small muted">${sous}</div></td><td class="r nw">${v}</td></tr>`;
-    const envoyer = api.messagerie && !dossier.manual && P.mode !== 'cabinet';
+    const envoyer = !dossier.manual && P.mode !== 'cabinet';
     return `<section class="panel mt" id="pa-depart" aria-label="Le départ ${esc(deNom(x.nom))}">
       <div class="cp-pa-volet-t"><div><b>Le départ ${esc(deNom(x.nom))}, le ${esc(fmtJour(x.sortie))}</b><small class="muted">${motif && motif !== 'fin-cdd' ? `${esc((KC.MOTIFS_SORTIE.find(m => m[0] === motif) || [, motif])[1])} · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : x.contrat === 'cdi' || !x.contrat ? `fin de son CDI · le départ se prépare avec ${esc(P.client)} : son dernier bulletin, son solde et ses documents` : `${esc(KC.contractLabel(x.contrat).split(' —')[0])} qui arrive à son terme · le projet se prépare avec ${esc(P.client)} : le renouveler, ou le laisser finir`}</small></div>
         <button type="button" class="btn btn-sm btn-ghost" id="pa-depart-x" aria-label="Fermer le départ">✕</button></div>
@@ -1967,7 +1957,7 @@
         <tbody>${D.map(ligne).join('')}</tbody><tfoot><tr><th>${esc(pl(D.length, 'dossier'))}</th><th class="r nw">${n}</th><th colspan="3"></th></tr></tfoot></table></div>
         <p class="small muted mt">Une ligne ouvre la paie de son dossier. « Sans pointage » : les bulletins sont faits sur des mois complets.</p>`
         : '<div class="empty mini">Aucun de tes dossiers n\'a de salarié déclaré : il n\'y a pas de paie ce mois-ci.</div>'}
-      ${attendus.length && api.messagerie ? `<div class="ctrl-geste mt" id="pa-tous-relances">${attendus.map(x => `<button type="button" class="btn btn-sm" data-pa-tous-relancer="${esc(x.entreprise)}">Relancer ${esc(x.nom)}</button>`).join('')}<span class="small muted">le pointage ${esc(KC.deMois(KC.moisPaie(s.paieMois)))} n'est pas arrivé</span></div>` : ''}
+      ${attendus.length ? `<div class="ctrl-geste mt" id="pa-tous-relances">${attendus.map(x => `<button type="button" class="btn btn-sm" data-pa-tous-relancer="${esc(x.entreprise)}">Relancer ${esc(x.nom)}</button>`).join('')}<span class="small muted">le pointage ${esc(KC.deMois(KC.moisPaie(s.paieMois)))} n'est pas arrivé</span></div>` : ''}
     </div>`;
   }
 
@@ -2474,7 +2464,7 @@
     // (1.390.87, revue indépendante CALCP-9) Un dossier relié : les primes et retenues que le client a posées pour un mois (un
     // 13e mois) et ses saisies sur salaire vivent sur SES salariés. Le bulletin préparé au Cabinet les oubliait (Mounir sans son
     // 13e mois de 2 000 DT ni la retenue ordonnée par le tribunal), alors que celui de l'entreprise les reprend.
-    const client = (dossier && dossier.id && typeof api.paieDuDossierV10 === 'function' ? api.paieDuDossierV10(dossier.id) : null) || {};
+    const client = (dossier && dossier.id ? api.paieDuDossierV10(dossier.id) : null) || {};
     const duClient = new Map((client.employees || []).filter(e => e && e.id).map(e => [e.id, e]));
     const autres = id => duClient.get(id) || {};
     return {
