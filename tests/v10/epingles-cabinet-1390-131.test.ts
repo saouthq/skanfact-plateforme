@@ -27,8 +27,9 @@ describe('1.390.131 — tout le volet « Le cabinet » s\'épingle', () => {
     expect(cab).toMatch(/const a = t\.closest\('\.sb \[data-cab-action\], #nav \[data-cab-action\]'\);/);
   });
 
-  it('une épingle ne survit pas à un droit perdu : l\'équipe reste aux associés, les modèles à qui les a', () => {
-    expect(ligne('const epinglableDispo = ')).toMatch(/id === 'equipe' \? estAssocie\(\) : id === 'modeles' \? !!api\.modeles : true/);
+  it('une épingle ne survit pas à un droit perdu : l\'équipe reste aux associés', () => {
+    // (1.390.192) Les modèles ne se demandaient qu'au pont, qui les porte toujours : ils s'épinglent pour tous.
+    expect(ligne('const epinglableDispo = ')).toMatch(/id === 'equipe' \? estAssocie\(\) : true/);
     expect(ligne('const epinglesCab = ')).toMatch(/EPINGLABLES_CAB\.includes\(x\) && epinglableDispo\(x\)/);
   });
 });

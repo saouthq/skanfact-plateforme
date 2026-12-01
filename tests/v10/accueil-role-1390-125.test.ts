@@ -22,14 +22,15 @@ describe('1.390.125 — l\'arrivée dans l\'équipe', () => {
 
   it('l\'accueil d\'un membre dit bienvenue et nomme son rôle', () => {
     const acc = tranche('function accueilDuRole() {', '\n  }\n');
-    expect(acc).toMatch(/const roles = nomsDesRoles\(\(bridge\.droitsDossier && bridge\.droitsDossier\(\)\.roles\) \|\| \[\]\);/);
+    // (1.390.191) Le pont en ligne porte toujours `droitsDossier` : le rôle se lit sans demander s'il existe.
+    expect(acc).toMatch(/const roles = nomsDesRoles\(\(bridge\.droitsDossier\(\)\.roles\) \|\| \[\]\);/);
     expect(acc).toMatch(/<h2>Bienvenue dans \$\{h\(company\(\)\.name/);
     expect(acc).toMatch(/Tu y es <b id="accueil-role-nom">\$\{h\(roles\)\}<\/b> : ce rôle/);
   });
 
   it('la cloche porte une nouvelle par arrivée, qui ouvre l\'équipe', () => {
     const n = tranche('window.__nouvelles = () => {', 'nouvellesGardees = { t: Date.now(), l };');
-    expect(n).toMatch(/for \(const a of \(\(bridge\.droitsDossier && bridge\.droitsDossier\(\)\.arrivees\) \|\| \[\]\)\)/);
+    expect(n).toMatch(/for \(const a of \(\(bridge\.droitsDossier\(\)\.arrivees\) \|\| \[\]\)\)/);
     // Le texte de la nouvelle, pas le commentaire qui l'explique (il porte les mêmes mots).
     expect(n).toMatch(/html: `<b>\$\{h\(a\.nom \|\| 'Quelqu\\'un'\)\}<\/b> a rejoint l'équipe/);
     expect(n).toMatch(/faire: \(\) => allerParametres\('equipe', 'p-equipe'\)/);

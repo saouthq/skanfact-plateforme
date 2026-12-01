@@ -19,7 +19,8 @@ describe('le devis dit ce qui est vraiment parti (1.390.53)', () => {
     expect(ceQuiEstParti({})).toBe('Le devis par e-mail');
   });
   it("l'envoi noté retient le PDF et le lien, et le volet passe par ceQuiEstParti", () => {
-    expect(app).toContain('kind, pdf: !!attachment, lien: !!(lien && v.lien) });');
+    // (1.390.189) Une messagerie ouverte par le navigateur ne joint rien : l'envoi noté ne prétend plus de PDF.
+    expect(app).toContain('kind, pdf: false, lien: !!(lien && v.lien) });');
     expect(app).toContain('`${ceQuiEstParti(dernier)}, le ${lfJm(dernier.date)}`');
     expect(app).not.toContain(': `Le PDF et le lien pour le lire, le ${lfJm(dernier.date)}`');
   });
