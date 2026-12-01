@@ -17829,8 +17829,7 @@ prouver 'une adresse du client tenu qui ne va pas, envoyée au serveur' 'web/pub
   '      if (false) { champ.focus(); throw new Error('"'"'Écris l\'"'"'adresse e-mail de ton client' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 prouver 'l'"'"'invitation du client montrée sur un dossier qui n'"'"'est plus tenu' modules/socle/ecrans/cabinet/app-1.js \
-  '${dossier.manual && api.dessinerRejoindre ?' \
-  '${api.dessinerRejoindre ?' \
+  '${dossier.manual ? '\''<div class="panel" id="d-rejoindre">' '${true ? '\''<div class="panel" id="d-rejoindre">' \
   'l'"'"'associé invite son client tenu ; le client crée son compte par le lien et devient le propriétaire de son dossier'
 
 # ── La recette alpha du 20/10/2026 (1.79.0 ; docs/recette.md) ──
@@ -18344,7 +18343,7 @@ prouver 'au Cabinet, un serveur sans l'\''outil du PDF qui ne rend pas la fenêt
   $'      if (!(x && (x.indisponible || x.horsLigne))) throw e;\n      const w = window.open' $'      throw e;\n      const w = window.open' \
   'un bulletin du client à trois primes et deux retenues, modifié au Cabinet'
 prouver 'au Cabinet, le bulletin en PDF sans son nom' modules/personnel/ecrans/cabinet/paie.js \
-  $'await api.exportPdf(html, `${nommer(d)}.pdf`);' $'await api.exportPdf(html, \'document.pdf\');' \
+  'const f = await api.exportPdf(fabriquer(C, d, societe), `${nommer(d)}.pdf`);' 'const f = await api.exportPdf(fabriquer(C, d, societe), '\''document.pdf'\'');' \
   'un bulletin du client à trois primes et deux retenues, modifié au Cabinet'
 prouver 'au Cabinet, un document du personnel en PDF sans le nom du salarié' modules/personnel/ecrans/cabinet/paie.js \
   $'_${nomDeFichier(e.name)}`);' $'`);' \
@@ -18724,8 +18723,7 @@ prouver 'valider une écriture qui attend le réseau, offert' modules/socle/ecra
   '      if (false) Object.assign(a[a.length - 1], {' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
 prouver '« Enregistrer et valider » sans réseau qui écrit d'\''abord' modules/socle/ecrans/cabinet/app-2.js \
-  '      if (puisValider && typeof api.horsLigne === '\''function'\'' && api.horsLigne()) {' \
-  '      if (false) {' \
+  '      if (puisValider && api.horsLigne()) {' '      if (false) {' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
 prouver 'le message qui dit enregistrée ce qui est gardé' modules/socle/ecrans/cabinet/app-2.js \
   'toast(res.attente ? '\''Gardée' \
@@ -19575,7 +19573,7 @@ prouver 'abo 120 : le code d'\''une nouveauté qui déborde du journal au télé
   ".c-jr-change, .c-jr-sur { overflow-wrap: anywhere; }" "" \
   "en clair et en sombre, à l'ordinateur et au téléphone : l'instrument ne trouve rien ; en langue factice, tout vient du catalogue"
 prouver 'abo 120 : le retour du paiement qui n'\''ouvre pas « Ton abonnement »' modules/socle/ecrans/cabinet/app-1.js \
-  "    if (api.ouvertureAbonnement && api.ouvertureAbonnement()) {" "    if (false) {" \
+  '    if (api.ouvertureAbonnement()) {' '    if (false) {' \
   "$W120"
 
 # ── 1.121.0 : la recette de l'abonnement à l'écran (testeur et UI/UX, 23/10/2026 ; docs/revue-abonnement.md) ──
@@ -19796,7 +19794,7 @@ prouver 'mois 125 : la ligne d'\''achat qui ne dit pas « sans justificatif »' 
   "if (!noms.length) return ec && ec.justifClient === false ?" "if (!noms.length) return false ?" \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 125 : « Demander le justificatif » absent du menu de la ligne' modules/socle/ecrans/cabinet/app-2.js \
-  "if (e.justifClient === false && !dossier.manual && api.messagerie) {" "if (false) {" \
+  'if (e.justifClient === false && !dossier.manual) {' 'if (false) {' \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 125 : la demande qui ne porte pas la pièce écrite d'\''avance' web/public/plateforme/messagerie.js \
   "if (demande && o.demandeTexte && !demandeTxt.value) demandeTxt.value = o.demandeTexte;" "" \
@@ -19833,7 +19831,7 @@ prouver 'mois 127 : un achat justifié compté sans justificatif' serveur/compta
   ".filter((x) => !x.justifie).length" ".length" \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 127 : le Suivi qui ne lit pas le mois' modules/socle/ecrans/cabinet/app-1.js \
-  "else if (api.ceMois && document.getElementById('d-ce-mois')) dessinerCeMois(dossier, !row.missingCount);" "else if (false) dessinerCeMois(dossier, !row.missingCount);" \
+  'else if (document.getElementById('\''d-ce-mois'\'')) dessinerCeMois(dossier, !row.missingCount);' 'else if (false) dessinerCeMois(dossier, !row.missingCount);' \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 127 : la carte du mois sans son vert' modules/socle/ecrans/cabinet/app-1.js \
   "\${vert ? ' btn-primary' : ''}\" data-ce-mois-valider>" "\" data-ce-mois-valider>" \
@@ -19931,7 +19929,7 @@ prouver 'mois 135 : un fichier de l'\''entreprise rendu par une écriture qui ne
   "with permis as (select l.fichier from compta.justificatifs_ecriture(p_entreprise, p_ecriture) l where l.fichier = p_fichier)" "with permis as (select p_fichier fichier)" \
   'les justificatifs d'\''une écriture : ceux de son achat, octet pour octet ; ni un autre fichier, ni un règlement, ni une autre personne'
 prouver 'mois 135 : le justificatif du client qui ne s'\''ouvre pas depuis la ligne' modules/socle/ecrans/cabinet/app-2.js \
-  "if (e.justifClient === true && !e.attente && api.justificatifsEcriture) {" "if (false && api.justificatifsEcriture) {" \
+  'if (e.justifClient === true && !e.attente) {' 'if (false) {' \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 135 : l'\''onglet du justificatif qui reste vide' web/public/plateforme/pont-cabinet.js \
   "if (onglet) /** @type {any} */ (window).SkanMessagerie.montrerFichier(onglet, adresse, f.nom, f.type);" "void adresse;" \
@@ -20141,7 +20139,7 @@ prouver 'barre cabinet 7 : Ctrl + chiffre n'"'"'ouvre aucun dossier' modules/soc
     changerDeDossier(d.id);' \
   'au bureau : la tête et son menu'
 prouver 'barre cabinet 8 : Créer propose une pièce demandée à un dossier tenu' modules/socle/ecrans/cabinet/app-1.js \
-  'if (!D.manual && role !== '"'"'saisie'"'"' && api.messagerie)' 'if (role !== '"'"'saisie'"'"' && api.messagerie)' \
+  'if (!D.manual && role !== '\''saisie'\'')' 'if (role !== '\''saisie'\'')' \
   'au bureau : la tête et son menu'
 prouver 'barre cabinet 9 : classer ne vide pas la boîte' modules/socle/ecrans/cabinet/app-1.js \
   '        st.classees = null; st.sel = apres; st.menu = false;
@@ -21308,7 +21306,7 @@ prouver 'messages 37 : la relance d'\''un client relié propose l'\''e-mail d'\'
   "let par = relie ? 'fil' : tel ? 'whatsapp' : 'mail';" "let par = 'mail';" \
   'un mois vide se relance, un mois au brouillard se valide'
 prouver 'messages 38 : un dossier tenu au cabinet se voit proposer la messagerie SkanFact' modules/socle/ecrans/cabinet/app-2.js \
-  "const relie = !D.manual && !!api.messagerie;" "const relie = !!api.messagerie;" \
+  'const relie = !D.manual;' 'const relie = !!api.messagerie;' \
   'au bureau : la liste, la proposition'
 prouver 'messages 39 : la promesse proposée oublie la pièce dont parle le client' web/public/plateforme/messagerie.js \
   "value=\"\${esc(quoiPromis)}\" data-msg-pp-quoi>" "value=\"ses pièces \${esc(deMot(moisDavant()))}\" data-msg-pp-quoi>" \
@@ -21359,13 +21357,13 @@ prouver 'demander 4 : la ligne de l'"'"'achat ne demande pas sur place' modules/
   "fenDemanderCl(dossier, { piece, mois: String(e.date).slice(0, 7)," "void (dossier, { piece, mois: String(e.date).slice(0, 7)," \
   'Hatem et les justificatifs'
 prouver 'question-ligne 1 : une écriture ne propose pas la question au client' modules/socle/ecrans/cabinet/app-2.js \
-  "if (!dossier.manual && api.messagerie && api.question && e.statut !== 'extournee') {" "if (false) {" \
+  'if (!dossier.manual && e.statut !== '\''extournee'\'') {' 'if (false) {' \
   '(1.189.0) une question depuis une écriture'
 prouver 'question-ligne 2 : un dossier tenu propose une question sans conversation' modules/socle/ecrans/cabinet/app-2.js \
-  "if (!dossier.manual && api.messagerie && api.question && e.statut !== 'extournee') {" "if (api.messagerie && api.question && e.statut !== 'extournee') {" \
+  'if (!dossier.manual && e.statut !== '\''extournee'\'') {' 'if (e.statut !== '\''extournee'\'') {' \
   '(1.189.0) une question depuis une écriture'
 prouver 'question-ligne 3 : la ligne du relevé ne se demande pas' modules/socle/ecrans/cabinet/app-2.js \
-  "const peutDemander = !dossier.manual && api.messagerie && api.question && x.g !== 'att';" "const peutDemander = false;" \
+  'const peutDemander = !dossier.manual && x.g !== '\''att'\'';' 'const peutDemander = false;' \
   '(1.189.0) une question depuis une écriture'
 prouver 'question-ligne 4 : la phrase ne cite pas ce que la question vise' modules/socle/ecrans/cabinet/app-1.js \
   "if (b.quoi) return b.quoi;" "if (false) return b.quoi;" \
@@ -21377,7 +21375,7 @@ prouver 'questionnaire 2 : le lien vers la question partie se perd en route' web
   "...(q.demande ? { demande: String(q.demande) } : {}) }))," "}))," \
   '(1.190.0) le questionnaire de fin'
 prouver 'questionnaire 3 : un dossier tenu propose de demander au client' modules/socle/ecrans/cabinet/app-1.js \
-  "const relieQq = relieRv && !!api.question;" "const relieQq = !!api.question;" \
+  'const relieQq = relieRv;' 'const relieQq = !!api.question;' \
   '(1.190.0) le questionnaire de fin'
 prouver 'questionnaire 4 : la réponse du client ne se montre pas en face' modules/socle/ecrans/cabinet/app-1.js \
   ': repCl ? `<span class="badge b-paid">${esc(quiQq)} a répondu</span>' ': false ? `<span class="badge b-paid">${esc(quiQq)} a répondu</span>' \
@@ -22264,7 +22262,7 @@ prouver 'paie cabinet 1.236 d : le CDD qui finit ne se dit pas' modules/personne
   'x.sortie <= dansJours(45));' 'x.sortie <= dansJours(-1));' \
   "$WC1"
 prouver 'paie cabinet 1.236 e : le pointage attendu ne se demande pas' modules/personnel/ecrans/cabinet/paie.js \
-  "P.mode === 'tenue' && api.messagerie && !dossier.manual ? \`<button type=\"button\" class=\"btn btn-sm\" id=\"pa-demander-pt\">" "false ? \`<button type=\"button\" class=\"btn btn-sm\" id=\"pa-demander-pt\">" \
+  'P.mode === '\''tenue'\'' && !dossier.manual ? `<button type="button" class="btn btn-sm" id="pa-demander-pt">' 'false ? `<button type="button" class="btn btn-sm" id="pa-demander-pt">' \
   "$WC1"
 
 # 1.237.0 — l'inventaire des maquettes (docs/revue-paie-cabinet.md § 8) : l'avance oubliée, les contrôles, le volet, les vues.
@@ -26531,7 +26529,7 @@ prouver 'efacture 1.325.1 d : un nom de fichier cité prend une majuscule (« Fa
   ' || texte.slice(0, i).includes('\''«'\'') ? texte' ' ? texte' \
   "$EFT"
 prouver 'efacture 1.325.1 e : au Cabinet, le justificatif El Fatoora s'\''ouvre en onglet de XML brut' modules/socle/ecrans/cabinet/app-1.js \
-  '    const ouvrir = f => (estEfactureCl(f) && api.lireJustificatif ? feuilleJustifCl(dossier, e, f)' '    const ouvrir = f => (false ? feuilleJustifCl(dossier, e, f)' \
+  '    const ouvrir = f => (estEfactureCl(f) ? feuilleJustifCl(dossier, e, f)' '    const ouvrir = f => (false ? feuilleJustifCl(dossier, e, f)' \
   "$EFW3"
 prouver 'efacture 1.325.1 f : la feuille du justificatif n'\''offre plus le fichier XML lui-même' modules/socle/ecrans/cabinet/app-1.js \
   '    if (brut) $('\''#pcg-brut'\'', calque).onclick = brut;' '' \
@@ -26541,7 +26539,7 @@ prouver 'efacture 1.325.1 g : la feuille reste sur « Lecture… » (la lecture 
   }' '  }' \
   "$EFW3"
 prouver 'efacture 1.325.1 i : au classeur, « Son justificatif » El Fatoora s'\''ouvre en onglet de XML brut' modules/socle/ecrans/cabinet/app-1.js \
-  'if (f) (estEfactureCl(f) && api.lireJustificatif ? feuilleJustifCl(d, sel.e, f)' 'if (f) (false ? feuilleJustifCl(d, sel.e, f)' \
+  'if (f) (estEfactureCl(f) ? feuilleJustifCl(d, sel.e, f)' 'if (f) (false ? feuilleJustifCl(d, sel.e, f)' \
   "$EFW3"
 prouver 'efacture 1.325.1 h : au téléphone, le nom d'\''une migration sort de la tuile et de l'\''écran (console)' web/console/src/console.css \
   '.c-sv-tuile .c-tuile-sous { overflow-wrap: anywhere; }' '' \
@@ -30153,8 +30151,7 @@ prouver $'issue 9 1.378.4 a : « Ouvrir N+1 » écrit sans demander sur un exerc
   $'if (false && !await confirmDialog(' \
   $'(1.378.4) ouvrir l\'exercice suivant d\'un exercice en cours se confirme'
 prouver $'issue 9 1.378.4 b : la question d\'un dossier tenu promet un envoi' modules/socle/ecrans/cabinet/app-1.js \
-  $'const sansConversation = !!dossier.manual || !api.messagerie;' \
-  $'const sansConversation = false;' \
+  'const sansConversation = !!dossier.manual;' 'const sansConversation = false;' \
   $'(1.378.4) ouvrir l\'exercice suivant d\'un exercice en cours se confirme'
 prouver $'issue 9 1.378.4 c : les lignes écartées d\'une balance ne se lisent plus avant de reprendre' modules/socle/ecrans/cabinet/app-1.js \
   $'rapportBalanceHtml(r.fichier, r.balance, r.ignorees)' \
@@ -30535,8 +30532,7 @@ prouver $'saisie 1.386.0 : « Écrire un premier guide… » garde le retour au 
   $'créer un guide, s\'en servir dans la saisie, retenir le journal, modifier puis supprimer le guide'
 
 prouver $'banque 1.386.1 : hors SkanFact, une ligne sans rien en face offre le compte d\'attente' modules/socle/ecrans/cabinet/app-2.js \
-  $'(!dossier.manual && api.question ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : \'<button type="button" class="btn" id="bq-attente">Mettre en attente (471)</button>\')' \
-  $'(!dossier.manual && api.question ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : \'\')' \
+  '(!dossier.manual ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : '\''<button type="button" class="btn" id="bq-attente">Mettre en attente (471)</button>'\'')' '(!dossier.manual ? `<button type="button" class="btn" id="bq-demander">Demander ${esc(aClientBq(dossier))}</button>` : '\'''\'')' \
   $'un modèle de banque ne lit pas un fichier aux titres clairs, il se dit et s\'oublie ; la TVA d\'une règle part avec l\'écriture ; une validation refusée garde UN brouillard'
 
 prouver $'saisie 1.386.2 : un guide choisi avant le montant attend son montant' modules/socle/ecrans/cabinet/app-2.js \
@@ -31912,7 +31908,9 @@ prouver "le menu de l'entreprise ignore le cabinet" web/public/plateforme/pont.j
   "cabinets: (moi.cabinets || [])" "cabinets: ([])" \
   $'Mourad tient sa société et son cabinet : chaque menu propose l\'autre, et le lien l\'ouvre'
 prouver "le menu du cabinet ignore l'entreprise" modules/socle/ecrans/cabinet/app-1.js \
-  "if (api.entrees) void api.entrees()" "if (false) void api.entrees()" \
+  'void api.entrees().then(x => {
+      if (!el.isConnected) return;' 'void Promise.resolve({}).then(x => {
+      if (!el.isConnected) return;' \
   $'Mourad tient sa société et son cabinet : chaque menu propose l\'autre, et le lien l\'ouvre'
 prouver "la douchette ecrit dans la quantite" modules/socle/ecrans/entreprise/app-1.js \
   "if (parCode) ajouterParCode(parCode); else if (c && selA < montres.length)" "if (c && (parCode || selA < montres.length))" \
