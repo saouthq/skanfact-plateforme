@@ -31823,8 +31823,8 @@ prouver $'l9-es9-le-nom-qui-se-voit' web/public/v10/visite.js \
   $'    void vus; void copies;' \
   $'la visite nomme un bouton par ce qui se voit et ne compte que les étapes montrées (ENTSOCLE-9)'
 prouver $'l9-es9-les-etapes-montrees' web/public/v10/visite.js \
-  $'    const nVu = avecChapitres ? n : p.etapes.filter(vaut).length;' \
-  $'    const nVu = avecChapitres ? n : p.etapes.length; void vaut;' \
+  $'    const nVu = avecChapitres ? n : vus.nVu;' \
+  $'    const nVu = avecChapitres ? n : p.etapes.length;' \
   $'la visite nomme un bouton par ce qui se voit et ne compte que les étapes montrées (ENTSOCLE-9)'
 
 # 1.388.36 — les règles d'équipe alignées.
