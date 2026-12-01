@@ -5733,6 +5733,10 @@
   // avec une autre phrase.
   const MATRICULE_FISCAL_FORME = 'Le matricule fiscal s\'écrit comme sur la carte d\'identification fiscale : sept chiffres, une lettre autre que I, O ou U, puis code TVA, catégorie et établissement (1234567A/A/M/000). Laisse la case vide si tu ne l\'as pas.';
   const matriculeFiscalLisible = m => !m || /^[0-9]{7}[A-HJ-NP-TV-Z][A-Z]{2}[0-9]{3}$/.test(String(m).toUpperCase().replace(/[\s/.\-_]/g, ''));
+  // (1.390.133, CP-32) Un téléphone se lit en chiffres, au moins huit : une seule règle pour la création, la fiche et le
+  // cabinet (« abc » s'enregistrait avec « ✓ enregistré »).
+  const telephoneLisible = t => !t || (/^\+?[\d\s.()-]+$/.test(t) && t.replace(/\D/g, '').length >= 8);
+  const TELEPHONE_FORME = 'Le téléphone s\'écrit en chiffres, au moins huit : « +216 71 234 567 » ou « 22 345 678 ».';
   function readDossierFields(layer) {
     const from = K.moisTape($('#f-from', layer).value);
     return {
@@ -5810,6 +5814,7 @@
           // Un refus MONTRE la case (7.0.0, 10.12.0) : le curseur y va, elle se marque.
           if (!f.name) return refus($('#f-name', layer), 'Donne au moins un nom à ce client.');
           if (!matriculeFiscalLisible(f.matricule)) return refus($('#f-mat', layer), MATRICULE_FISCAL_FORME);
+          if (!telephoneLisible(f.phone)) return refus($('#f-phone', layer), TELEPHONE_FORME);
           const mois = K.moisTape($('#f-from', layer).value);
           if (!mois.ok) return refus($('#f-from', layer), mois.motif);
           // (1.340.0) Un client déjà au portefeuille (même nom, accents et casse mis à part, ou même matricule) : la question
@@ -6073,7 +6078,7 @@
           const dejaM = cleM && cleM !== cleMatDossier(dossier.matricule) ? (S.dossiers || []).find(x => x.id !== dossier.id && cleMatDossier(x.matricule) === cleM) : null;
           if (dejaM) faute('#f-mat', `Ce matricule est déjà celui ${deFr(dejaM.name)}${dejaM.archived ? ' (archivé)' : ''}, dans ton portefeuille : deux dossiers ne portent pas le même. Relis-le sur la carte d'identification fiscale ${deFr(f.name || dossier.name)}.`);
           if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) faute('#f-email', 'L\'adresse e-mail ne se lit pas : écris-la comme « gerant@entreprise.tn ».');
-          if (f.phone && (!/^\+?[\d\s.()-]+$/.test(f.phone) || f.phone.replace(/\D/g, '').length < 8)) faute('#f-phone', 'Le téléphone s\'écrit en chiffres, au moins huit : « +216 71 234 567 » ou « 22 345 678 ».');
+          if (!telephoneLisible(f.phone)) faute('#f-phone', TELEPHONE_FORME);
           const hon = String(($('#f-fees', layer) || { value: '' }).value).trim(), honN = KC.nombreStrict(hon);
           if (hon && (!Number.isFinite(honN) || honN < 0)) faute('#f-fees', Number.isFinite(honN) ? 'Les honoraires ne peuvent pas être négatifs : écris le montant mensuel HT, ou laisse la case vide.' : 'Les honoraires s\'écrivent en dinars, comme « 450,000 » : le montant mensuel HT.');
           // Un matricule CNSS se refuse À LA SAISIE quand sa forme est fausse : sinon le refus
@@ -8047,6 +8052,7 @@
       ${panneauReg('pan-cabinet')}
         <div class="grid-2">
           <label class="field span-2">${lbl('Nom du cabinet', 'cab.name')}<input type="text" id="c-name" value="${esc(c.name)}" placeholder="Cabinet Ben Salah"></label>
+          <p class="muted small span-2">Ce nom apparaît en bas des relances que tu envoies, et tes clients le lisent quand ils te confient leur dossier. Seul un associé du cabinet le change.</p>
           <label class="field">${lbl('Email', 'cab.email')}<input type="email" id="c-email" value="${esc(c.email)}" placeholder="contact@cabinet.tn"></label>
           <label class="field">${lbl('Téléphone', 'cab.phone')}<input type="tel" id="c-phone" value="${esc(c.phone || '')}" placeholder="+216 …"></label>
           <label class="field narrow">${lbl('Jour de relance', 'cab.relanceDay')}
@@ -8064,7 +8070,6 @@
         </div>
         <p class="muted small">Les jours de dépôt alimentent la page <a href="#/echeances">Échéances</a>. Ils valent pour tous les dossiers : seul un associé les change.
         <strong>À VÉRIFIER</strong> : ils dépendent de la forme juridique, du régime et de la loi de finances.</p>
-        <p class="muted small mt">Ce nom apparaît en bas des relances que tu envoies, et tes clients le lisent quand ils te confient leur dossier. Seul un associé du cabinet le change.</p>
         <div class="modal-actions"><span class="saved" id="c-saved" hidden></span><button class="btn" id="c-save" data-enreg>Enregistrer mon cabinet</button></div>
       </div>
 
@@ -8340,6 +8345,7 @@
       if (courriel && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courriel)) {
         return refus('#c-email', 'L\'adresse e-mail du cabinet ne se lit pas : écris-la comme « contact@cabinet.tn ».');
       }
+      if (!telephoneLisible($('#c-phone').value.trim())) return refus('#c-phone', TELEPHONE_FORME);
       try {
         S = await api.saveCabinet({
           name: $('#c-name').value.trim(), email: $('#c-email').value.trim(), phone: $('#c-phone').value.trim(),

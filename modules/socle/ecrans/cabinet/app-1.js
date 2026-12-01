@@ -2029,7 +2029,7 @@
   window.__ongletsTel = () => { const o = prefs.get('ongletsTel', null); return Array.isArray(o) && o.length === 2 && !o.includes('production') ? o : ['messages', 'echeances']; };
   window.__candidatsOnglets = () => ['messages', 'echeances', 'pieces', 'dossiers', 'relances'].map(id => window.__pageBarre(id));
   window.__choisirOngletTel = id => { const [a, b] = window.__ongletsTel(); if (id === a || id === b) return; prefs.set('ongletsTel', [b, id]); if (window.SkanBarre) window.SkanBarre.apresCompte(); };
-  // « Créer » écrit dans le dossier ouvert : une écriture, un relevé, une pièce demandée au client (un dossier relié) ;
+  // « Créer » écrit dans le dossier ouvert : une écriture, un relevé, une pièce à demander (un client relié, 1.390.133 CP-32) ;
   // l'associé ajoute un dossier. L'assistant de saisie écrit au brouillard, qu'un collaborateur valide.
   window.__creer = () => {
     if (!S) return { actions: [], bloque: null };

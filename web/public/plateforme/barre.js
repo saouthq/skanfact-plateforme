@@ -516,7 +516,7 @@
     const titreJour = cab ? 'Mon cabinet' : i.role === 'caissier' ? 'Ma caisse' : 'Au quotidien';
     const cibles = { 1: 'zone-creer', 2: 'nav-1', 3: cab ? 'nav-dossier' : reste ? 'nav-reste' : 'nav-1' };
     const etapes = cab ? {
-      1: ['Tout commence ici', '<b>Créer</b> écrit dans le dossier ouvert : une écriture, un relevé, une pièce demandée au client <kbd>N</kbd>. Juste dessous, la recherche trouve un dossier ou un écran <kbd>Ctrl</kbd> <kbd>K</kbd>.', 'Mon cabinet'],
+      1: ['Tout commence ici', '<b>Créer</b> écrit dans le dossier ouvert : une écriture, un relevé et, pour un client sur SkanFact, une pièce à lui demander <kbd>N</kbd>. Juste dessous, la recherche trouve un dossier ou un écran <kbd>Ctrl</kbd> <kbd>K</kbd>.', 'Mon cabinet'],
       2: ['Mon cabinet', 'Ce qui revient chaque jour au cabinet, tous dossiers confondus. Le chiffre dit combien attend : <b>ambre</b> à voir, <b>rouge</b> urgent.', 'Le dossier ouvert'],
       3: ['Le dossier ouvert', 'Le travail se fait dans un dossier à la fois, sa couleur toujours visible. Clique sur son nom pour changer de dossier ; une écriture commencée t\'attend en revenant. <b>Découvrir la barre</b>, dans ton menu en bas, relance cette visite.', ''],
     } : {

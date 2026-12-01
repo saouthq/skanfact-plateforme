@@ -34276,6 +34276,18 @@ V10BE3=$'Échap ferme ce qui est ouvert, sans promettre de caisse'
 prouver 'v10 1.390.132 c : Echap promet la caisse' web/public/plateforme/barre.js \
   $'<dd>Fermer ce qui est ouvert</dd>' $'<dd>Fermer ce qui est ouvert ; en caisse, revenir à la barre</dd>' \
   "$V10BE3"
+# (1.390.133) CP-32 : un téléphone illisible ne s'enregistre plus au Cabinet ; le nom du cabinet s'explique sous lui
+V10BF1=$'la création d\'un client, sa fiche et le cabinet appliquent la même règle'
+prouver 'v10 1.390.133 a : le cabinet garde abc' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (!telephoneLisible($(\'#c-phone\').value.trim())) return refus(' $'      if (false) return refus(' \
+  "$V10BF1"
+prouver 'v10 1.390.133 b : la creation garde abc' modules/socle/ecrans/cabinet/app-2.js \
+  $'          if (!telephoneLisible(f.phone)) return refus(' $'          if (false) return refus(' \
+  "$V10BF1"
+V10BF2=$'« Ce nom apparaît en bas des relances » se lit sous le nom'
+prouver 'v10 1.390.133 c : le nom s explique sous les depots' modules/socle/ecrans/cabinet/app-2.js \
+  $'          <p class="muted small span-2">Ce nom apparaît en bas des relances' $'          <p class="muted small span-2">Ce nom figure en bas des relances' \
+  "$V10BF2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

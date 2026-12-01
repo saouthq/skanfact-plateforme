@@ -9873,3 +9873,11 @@ La pastille « Tenus au cabinet » du portefeuille comptait le dossier d'exemple
 20 clients sont tenus au cabinet ». L'exemple n'entre plus dans ces deux comptes. L'aide des raccourcis disait d'Échap
 « en caisse, revenir à la barre » — la caisse est en « Prochainement » : la phrase s'arrête à « Fermer ce qui est ouvert ».
 Test `tests/v10/finitions-cabinet-1390-132.test.ts` ; preuves V10BE1–3.
+
+## 1.390.133 — CP-32 : le téléphone, le nom du cabinet, la barre
+
+Un téléphone « abc » s'enregistrait avec « ✓ enregistré » dans les Réglages du cabinet et à la création d'un client ; seule
+la fiche d'un client le refusait. Une seule règle (`telephoneLisible` : des chiffres, au moins huit ; vide, rien à dire) vaut
+désormais pour les trois. « Ce nom apparaît en bas des relances… » se lisait sous les jours de dépôt : il vit sous le nom du
+cabinet. « Découvrir la barre » promettait une pièce demandée au client ; Créer ne la propose qu'à un client sur SkanFact,
+et la phrase le dit. Test `tests/v10/telephone-cabinet-1390-133.test.ts` ; preuves V10BF1–2.
