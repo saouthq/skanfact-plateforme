@@ -1743,8 +1743,20 @@
   // gagne des étapes d'une version à l'autre rangerait sinon la reprise sur une autre étape — vu en
   // suivant « Déclarer la TVA » : arrêtée au portail, elle reprenait sur « Préparer », en sautant
   // l'étape du brouillard qui la précède désormais.
-  const compteDe = c => ({ n: c && c.p ? c.p.etapes.length : 0, attente: !!(c && c.p && enAttenteDe(c.p.etapes, c.i)),
-    titre: c && c.p && c.p.etapes[c.i] ? String(c.p.etapes[c.i].titre || '') : '' });
+  // (1.390.140, CP-24) Le compte des étapes MONTRÉES (celui que la bulle écrit) : derrière, celles qu'on a vues ;
+  // devant, celles qui s'appliquent maintenant. Une seule règle pour la bulle et pour « Me guider ».
+  function vusDe(p, i, montrees) {
+    const vaut = (e, j) => { if (j <= i) return j === i || !!(montrees && montrees.has(j)); try { return !e.si || !!e.si(); } catch (_) { return false; } };
+    return { nVu: p.etapes.filter(vaut).length, iVu: p.etapes.slice(0, i).filter(vaut).length };
+  }
+  const compteDe = c => {
+    const base = { n: c && c.p ? c.p.etapes.length : 0, attente: !!(c && c.p && enAttenteDe(c.p.etapes, c.i)),
+      titre: c && c.p && c.p.etapes[c.i] ? String(c.p.etapes[c.i].titre || '') : '' };
+    // Avec des chapitres, la bulle compte les chapitres : « Me guider » garde les étapes de la définition.
+    if (!c || !c.p || (c.chaps && c.chaps.length > 1)) return base;
+    const v = vusDe(c.p, c.i, c.montrees);
+    return Object.assign(base, { vu: v.iVu, nVu: v.nVu });
+  };
   // Où reprend une visite en pause, et ce qu'on peut en dire (PUR : « Me guider » des deux
   // applications l'appelle). Une visite de page se RELIT : l'étape retenue dépasse les deux étapes
   // de sa définition, et son total n'est connu que si la page avait fini d'être lue. La version
@@ -1770,8 +1782,14 @@
     // Un geste arrêté au milieu repart de l'étape qui ouvre son écran (le même calcul que `lancer`,
     // depuis « Me guider » où aucune cible d'un geste n'est à l'écran) — et la carte le dit.
     const i = lue ? arret : etapeAvecPage(etapes, arret);
-    const sur = lue ? (r && r.attente === false && n > 0 ? n : 0) : etapes.length;
-    return { i, sur, texte: sur > 1 ? `Étape ${i + 1} sur ${sur}` : `Étape ${i + 1}`,
+    let sur = lue ? (r && r.attente === false && n > 0 ? n : 0) : etapes.length;
+    // (1.390.140, CP-24) La bulle comptait les étapes MONTRÉES (« Étape 6 sur 7 ») et « Me guider » celles de la
+    // définition (« Étape 7 sur 9 ») : quand l'hôte a retenu le compte montré, c'est lui qu'on redit — reculé
+    // d'autant quand le geste repart de l'écran où il commence.
+    let num = i + 1;
+    const nVu = Math.floor(Number(r && r.nVu) || 0), vu = Number(r && r.vu);
+    if (!lue && !change && nVu > 0 && Number.isFinite(vu)) { sur = nVu; num = Math.max(1, Math.min(nVu, Math.floor(vu) + 1 - (arret - i))); }
+    return { i, sur, texte: sur > 1 ? `Étape ${num} sur ${sur}` : `Étape ${num}`, num,
       note: change ? 'la visite a changé depuis : on repart du début' : i < arret ? `tu étais à l'étape ${arret + 1} : on repart de l'écran où ce geste commence` : '' };
   }
 
@@ -1792,9 +1810,9 @@
     const enAttente = !avecChapitres && enAttenteDe(p.etapes, cur.i);
     // (ENTSOCLE-9) Sans chapitres, on compte les étapes MONTRÉES : derrière, celles qu'on a vues ; devant, celles qui
     // s'appliquent maintenant. « Étape 2 sur 6 » puis « Étape 4 sur 6 » se lisait comme une étape perdue.
-    const vaut = (e, j) => { if (j <= cur.i) return j === cur.i || !!(cur.montrees && cur.montrees.has(j)); try { return !e.si || !!e.si(); } catch (_) { return false; } };
-    const nVu = avecChapitres ? n : p.etapes.filter(vaut).length;
-    const iVu = avecChapitres ? cur.i : p.etapes.slice(0, cur.i).filter(vaut).length;
+    const vus = avecChapitres ? null : vusDe(p, cur.i, cur.montrees);
+    const nVu = avecChapitres ? n : vus.nVu;
+    const iVu = avecChapitres ? cur.i : vus.iVu;
     const sur = avecChapitres ? `Chapitre ${k + 1} sur ${chaps.length}` : enAttente ? `Étape ${iVu + 1}` : nVu > 1 ? `Étape ${iVu + 1} sur ${nVu}` : 'Visite guidée';
     const lieu = (avecChapitres && c.titre) || p.titre || '';
     // La barre : un segment par chapitre (celui en cours se remplit étape par étape), sinon un segment

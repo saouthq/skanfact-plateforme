@@ -9932,3 +9932,13 @@ sans rapport. Un montant ou une référence de pièce (des chiffres, sans mot de
 les clients, « Chercher « … » dans les écritures » du dossier ouvert (Consulter › Recherche, la recherche déjà posée), et
 l'aide se tait pour lui. La phrase de l'état vide se lit en entier. Test `tests/v10/palette-ecritures-1390-139.test.ts` ;
 preuves V10BL1–2 ; preuve `cab5-palette-sans-pieces` mise à jour.
+
+## 1.390.140 — CP-24 : la fiche d'un client qui arrive, et le compte d'une visite en pause
+
+« Tenir la fiche d'un client » répondait « On s'est perdus de vue » dès l'étape 1 sur un dossier qui arrive : son haut
+s'intitule « Par où commencer » (`#fd-db`), que l'étape n'éclairait pas. Elle l'éclaire, comme « Bienvenue au cabinet »,
+« Ce qui attend » et « Rien n'attend ». Et « Me guider » disait « Étape 7 sur 9 » d'une visite en pause dont la bulle
+disait « Étape 6 sur 7 » : la bulle compte les étapes MONTRÉES, « Me guider » comptait la définition. Le moteur retient le
+compte de la bulle (`vusDe`, la même fonction pour les deux) et `pointDeReprise` le redit, dans les deux applications ;
+une pause d'avant (sans ce compte) garde l'ancien. Test `tests/v10/visite-fiche-1390-140.test.ts` ; preuves V10BM1–3 ;
+la preuve de la 1.390.9 suit la nouvelle cible.

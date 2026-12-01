@@ -9020,7 +9020,7 @@
     const pct = aTotal ? aFait / aTotal : 0;
     const R = 52, CIRC = 2 * Math.PI * R;
     const statut = v => et.faites[v.id] ? '<span class="g-etat fait">Fait</span>'
-      : reprise && reprise.id === v.id ? `<span class="g-etat encours">En pause · ${rep.sur ? `${repriseI + 1}/${rep.sur}` : `étape ${repriseI + 1}`}</span>` : '';
+      : reprise && reprise.id === v.id ? `<span class="g-etat encours">En pause · ${rep.sur ? `${rep.num}/${rep.sur}` : `étape ${rep.num}`}</span>` : '';
     const libelle = v => et.faites[v.id] ? 'Refaire' : reprise && reprise.id === v.id ? 'Recommencer' : 'Commencer';
     const bouton = v => {
       const m = visiteManque(v);

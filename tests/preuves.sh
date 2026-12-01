@@ -32829,7 +32829,7 @@ prouver "une recherche prise pour une case à remplir" web/public/v10/visite.js 
   "|image|search)\$/i" "|image)\$/i" \
   "une barre de filtres dont la seule case est la recherche"
 prouver "« Ce qui attend » qui éclaire les quatre chiffres" modules/socle/visites/cabvisites.js \
-  "cible: ['#fd-at', '#fd-bv', '#fd-ok']" "cible: ['#fd-at', '#view .fd-ch']" \
+  "cible: ['#fd-at', '#fd-bv', '#fd-db', '#fd-ok']" "cible: ['#fd-at', '#view .fd-ch']" \
   "éclaire les trois visages du haut de la fiche"
 prouver "le choix de l'équipe montré à un associé seul" modules/socle/visites/cabvisites.js \
   "titre: 'Le travail de qui', si: () => !!document.querySelector('.tb-qui')," "titre: 'Le travail de qui'," \
@@ -34337,6 +34337,19 @@ V10BL2=$'reconnaît un montant ou une référence, pas une question'
 prouver 'v10 1.390.139 b : un montant passe pour une question' modules/socle/ecrans/cabinet/app-2.js \
   $'const commePiece = /\\d/.test(brut) && !/[a-zà-ÿ]{4,}/i.test(brut);' $'const commePiece = false;' \
   "$V10BL2"
+# (1.390.140) CP-24 : la fiche d'un client qui arrive, et le compte d'une visite en pause
+V10BM1=$'éclaire aussi « Par où commencer »'
+prouver 'v10 1.390.140 a : la visite oublie Par ou commencer' modules/socle/visites/cabvisites.js \
+  "cible: ['#fd-at', '#fd-bv', '#fd-db', '#fd-ok']" "cible: ['#fd-at', '#fd-bv', '#fd-ok']" \
+  "$V10BM1"
+V10BM2=$'redit le compte de la bulle'
+prouver 'v10 1.390.140 b : Me guider recompte la definition' web/public/v10/visite.js \
+  $'if (!lue && !change && nVu > 0 && Number.isFinite(vu))' $'if (false)' \
+  "$V10BM2"
+V10BM3=$'comptent par la MÊME fonction'
+prouver 'v10 1.390.140 c : la pause du Cabinet compte le rang brut' modules/socle/ecrans/cabinet/app-2.js \
+  $'En pause · ${rep.sur ? `${rep.num}/${rep.sur}`' $'En pause · ${rep.sur ? `${repriseI + 1}/${rep.sur}`' \
+  "$V10BM3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

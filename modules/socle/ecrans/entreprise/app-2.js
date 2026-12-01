@@ -8220,7 +8220,7 @@
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="g-an-fond" cx="60" cy="60" r="${R}"/><circle class="g-an-plein" cx="60" cy="60" r="${R}" style="--circ:${CIRC.toFixed(1)};--off:${(CIRC * (1 - pct)).toFixed(1)}"/></svg>
         <span class="g-an-t"><b>${aFait}<small> / ${aTotal}</small></b><span>${aQuoi}</span></span></div>`;
     const statut = v => et.faites[v.id] ? '<span class="g-etat fait">Fait</span>'
-      : reprise && reprise.id === v.id ? `<span class="g-etat encours">En pause · ${rep.sur ? `${repriseI + 1}/${rep.sur}` : `étape ${repriseI + 1}`}</span>` : '';
+      : reprise && reprise.id === v.id ? `<span class="g-etat encours">En pause · ${rep.sur ? `${rep.num}/${rep.sur}` : `étape ${rep.num}`}</span>` : '';
     // Une visite qui n'a encore rien à montrer (aucune facture à encaisser) garde sa ligne, bouton
     // éteint, et DIT pourquoi — par la même fonction que celle qui refuserait au lancement (9.4.5).
     // La visite qui fabrique ce qui manque est proposée à côté.

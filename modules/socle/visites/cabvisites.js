@@ -1334,7 +1334,9 @@
       etapes: [
         // (1.390.9, issue 12 CP-24) Le haut de la fiche a trois visages : les gestes qui attendent, les premiers pas d'un
         // dossier qui arrive (« Bienvenue au cabinet »), ou « Rien n'attend ». Les quatre chiffres n'en sont aucun.
-        { page: laFiche, cible: ['#fd-at', '#fd-bv', '#fd-ok'], cote: 'dessous', titre: 'Ce qui attend',
+        // (1.390.140, CP-24) « Par où commencer » (un dossier sans pièce) porte son titre en #fd-db : sans lui, la visite
+        // répondait « On s'est perdus de vue » dès l'étape 1.
+        { page: laFiche, cible: ['#fd-at', '#fd-bv', '#fd-db', '#fd-ok'], cote: 'dessous', titre: 'Ce qui attend',
           texte: 'Le haut de la fiche dit ce que ce dossier attend de toi : ses gestes dans l\'ordre (saisir, réviser, préparer la déclaration), ses premiers pas s\'il vient d\'arriver, ou qu\'il n\'attend rien. Chaque bouton t\'y emmène.' },
         { page: laFiche, cible: ['#fd-an', '#view .fd-ms'], cote: 'dessus', titre: 'Son année, mois par mois',
           texte: 'Chaque case dit où en est le mois : déposé, révisé (révision arrêtée), validé, en cours, à saisir, en retard. <b>Clique un mois</b> pour lire son détail et sa date limite.' },
