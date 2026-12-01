@@ -76,7 +76,7 @@
     const a = { id: C.uid(), date: C.today(), itemId: itemId || items[0].id, qty: 0, unitCost: '', source: 'casse', reference: '', note: '', createdAt: Date.now() };
     // (1.390.184) Sans le droit de valider les inventaires, on enregistre ce qui SORT sans pièce (la casse, la matière
     // utilisée) ; une entrée ou une correction passe par un inventaire, que valide qui en a le droit (le serveur le tient aussi).
-    const valideInv = !bridge.droitsDossier || (bridge.droitsDossier() || {}).validerInventaire !== false;
+    const valideInv = bridge.droitsDossier().validerInventaire !== false;
     const naturesPermises = valideInv ? ['casse', 'consommation', 'inventaire', 'ajustement'] : ['casse', 'consommation'];
     const cur = company().currency;
     modal(`<h2>Mouvement de stock</h2>
@@ -279,7 +279,7 @@
         <label class="field">${lbl('Rendu en', 'cs.modeRendu')}<select name="mode">${C.MODES_CAISSE.map(([k, l]) => `<option value="${k}" ${k === modeOrig ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">${lbl('Motif', 'cs.motif')}<input type="text" name="motif" placeholder="Article défectueux, échange…"></label>
       </form>
-      ${bridge.rendreTicket && !(bridge.droitsDossier ? bridge.droitsDossier() : {}).responsable ? '<div class="grid-2 mt" id="rd-responsable"></div>' : ''}
+      ${!bridge.droitsDossier().responsable ? '<div class="grid-2 mt" id="rd-responsable"></div>' : ''}
       <p class="annonce-stable" id="rd-annonce"></p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok" disabled style="min-width:14em;justify-content:center">Rembourser</button></div>`,
     (root, close) => {
@@ -307,16 +307,11 @@
         // (1.357.6) — et le serveur le refusait (« SkanFact a déjà donné AVO-2026-001 »), le Z restait sous la question.
         const compteurs = JSON.stringify(data.counters || {});
         const r = C.remboursementDeTicket(data, company(), doc, qtes(), { mode: v.mode, motif: v.motif });
-        if (bridge.rendreTicket || !r.ok) data.counters = JSON.parse(compteurs);
+        data.counters = JSON.parse(compteurs);
         // Le refus montre la case qui le règle : le mode quand c'est le compte qui manque, sinon la quantité.
         if (!r.ok) return refus(C.compteDuMode(data, v.mode) ? $('[data-rd]', root) : $('[name=mode]', root), motifDuRole(r.motif));
         // (plateforme, brique 124) Le serveur numérote l'avoir et rend l'argent : le numéro pris sur ce poste ne sert pas.
-        if (bridge.rendreTicket) { void rendreParLeServeur(doc, r, root, close); return; }
-        data.documents.push(r.avoir);
-        doc.payments = (doc.payments || []).concat([r.paiement]);
-        save(true); close();
-        toast(`Avoir ${r.avoir.number} : ${C.money(r.montant, cur)} rendus.`);
-        vers('#/caisse')();
+        void rendreParLeServeur(doc, r, root, close);
       };
     });
   }
@@ -364,7 +359,7 @@
   const heureCaisse = x => new Date(x).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Ce qui empêche d'encaisser du côté de la session (la même règle que le serveur) ; vide si rien.
   function motifSession() {
-    if (!bridge.caisse || !caisseEtat) return '';
+    if (!caisseEtat) return '';
     if (!caisseEtat.session) return 'La caisse est fermée : ouvre-la avec ton fond de caisse.';
     if (!caisseEtat.session.ici) return `La caisse est ouverte sur un autre appareil (« ${caisseEtat.session.appareil} ») : une caisse n'est tenue que par un appareil à la fois.`;
     return '';
@@ -372,7 +367,7 @@
   async function dessinerSession() {
     try { caisseEtat = await bridge.caisse(); } catch (e) {
       // (brique 120) Sans réseau, le poste qui tient la caisse encaisse quand même : il le dit, avec le prochain numéro.
-      const hl = e && e.horsLigne && bridge.caisseSansReseau ? bridge.caisseSansReseau() : null;
+      const hl = e && e.horsLigne ? bridge.caisseSansReseau() : null;
       if ($('#cs-session')) $('#cs-session').innerHTML = hl
         ? `<div class="banner info lock-banner" id="cs-hors-ligne"><span><b>Sans réseau.</b> Cette caisse encaisse quand même : ses tickets se numérotent sur ce poste (le prochain : ${h(hl.prochain)}), se gardent chiffrés, et partiront au serveur, dans l'ordre, au retour du réseau. ${info('cs.horsLigne')}</span></div>`
         : `<div class="banner warn"><span>${h(plainError(e))}</span></div>`;
@@ -401,7 +396,7 @@
   // (brique 122) Le tiroir se compte sans voir ce qu'il devrait contenir (le Z, brique 116) : tant que la session du jour
   // est ouverte, ni la page ni le bilan imprimé ne le disent ; après le Z du jour, la page redit ses chiffres (ceux du
   // serveur : le fond plus les espèces de la session). Un autre jour, ou sans point de contact : comme la v10.
-  const caisseDuJour = jour => !!(bridge.caisse && jour === C.today() && (caisseEtat || (bridge.caisseSansReseau && bridge.caisseSansReseau())));
+  const caisseDuJour = jour => !!(jour === C.today() && (caisseEtat || (bridge.caisseSansReseau())));
   const jourTunis = x => new Date(x).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
   let dernierBilan = null;
   function sousTiroir(b, cur) {
@@ -460,7 +455,7 @@
   const initialeDe = nom => (String(nom || '').trim()[0] || '?').toUpperCase();
   function gestesCaisse() {
     if (!$('#cs-menu')) return;
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : {};
+    const d = bridge.droitsDossier();
     const e = caisseEtat || {};
     const ss = e.session;
     $('#cs-gestes').innerHTML = e.posteDeCaisse
@@ -470,7 +465,7 @@
       ss && (ss.ici || fermerDIci()) ? `<button type="button" role="menuitem" id="cs-fermer">${ss.ici ? 'Fermer la caisse (Z)…' : 'Fermer d\'ici la caisse de cet appareil (Z)…'}</button>` : '',
       e.posteDeCaisse ? '<button type="button" role="menuitem" id="cs-relais-menu">Changer de caissier…</button>' : '',
       d.caisse && !d.responsable ? '<button type="button" role="menuitem" id="cs-mon-code">Mon code de caisse…</button>' : '',
-      d.responsable && bridge.poserCodeResponsable ? '<button type="button" role="menuitem" id="cs-code-responsable">Mon code de responsable…</button>' : '',
+      d.responsable ? '<button type="button" role="menuitem" id="cs-code-responsable">Mon code de responsable…</button>' : '',
       typeof BroadcastChannel !== 'undefined' ? '<button type="button" role="menuitem" id="cs-ecran-client">Ouvrir l\'écran du client</button>' : '',
       '<hr>', '<button type="button" role="menuitem" id="cs-quitter">Quitter la caisse</button>'].filter(Boolean).join('');
     if ($('#cs-fermer')) $('#cs-fermer').onclick = fermerCaisse;
@@ -547,7 +542,7 @@
   // (plateforme, 1.87.14) Le propriétaire et l'administrateur ferment la caisse d'un autre appareil (perdu, éteint, loin) :
   // c'est la règle du serveur (caisse.fermer_ailleurs). L'écran la taisait, et le commerçant au téléphone perdu restait
   // sans caisse (recette du 21/10/2026).
-  function fermerDIci() { return Boolean(bridge.droitsDossier && bridge.droitsDossier().responsable); }
+  function fermerDIci() { return Boolean(bridge.droitsDossier().responsable); }
   function fermerCaisse() {
     caisseState.tab = 'vendre'; caisseState.ecran = 'fermeture';
     vers('#/caisse')();
@@ -624,7 +619,7 @@
         <div class="ct-menu"><button type="button" class="ct-bouton" id="cs-menu-bouton" aria-haspopup="menu" aria-expanded="false" aria-controls="cs-menu" aria-label="Plus de gestes : fermer la caisse, ton code, l'écran client, quitter">⋯</button>
           <div class="ct-menu-liste" id="cs-menu" role="menu" hidden></div></div>
       </header>
-      ${bridge.caisse ? '<div id="cs-session"></div>' : ''}
+      <div id="cs-session"></div>
       <div class="ct-corps${s.tab === 'tickets' ? ' ct-defile' : ''}" id="cs-body"></div>`;
     $('#cs-menu-bouton').onclick = e => {
       e.stopPropagation();
@@ -637,7 +632,7 @@
     $('#cs-menu').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); fermerMenuCaisse(); $('#cs-menu-bouton').focus(); } });
     gestesCaisse();
     $$('#cs-tabs [data-tab]').forEach(b => { b.onclick = () => { s.tab = b.dataset.tab; vers('#/caisse')(); }; });
-    if (bridge.caisse) dessinerSession();
+    dessinerSession();
 
     // ---- Vendre : la caisse tactile (05/10/2026 ; maquette validée par Skander ; docs/caisse.md, « La caisse tactile ») ----
     // L'écran du comptoir, au doigt : les articles à gauche (la douchette toujours prête, les familles, les tuiles), le
@@ -1105,47 +1100,36 @@
       // Avant le numéro : un refus après `nextNumber` trouerait la série des tickets (6.0.0).
       if (closedBlock(C.today(), 'Ce ticket')) return;
       if (licenceBlock('Émettre un ticket de caisse', 'caisse')) return;
-      if (bridge.encaisser) {
-        // (brique 125) Une remise au-delà du plafond de la caisse : le code d'un responsable présent, demandé avant.
-        const remise = Number(String(s.remise || '0').replace(',', '.')) || 0;
-        const plafond = Number(company().remiseCaisseAuDela) || 0;
-        const responsable = (bridge.droitsDossier ? bridge.droitsDossier() : {}).responsable;
-        if (remise > plafond && !responsable && !b.dataset.code) {
-          demanderResponsable(`Remise de ${String(remise).replace('.', ',')} %`,
-            `Au-delà de ${String(plafond).replace('.', ',')} %, une remise se fait avec l'accord d'un responsable présent, qui tape son code sur ce poste. Le ticket portera son nom.`,
-            code => { b.dataset.code = JSON.stringify(code); encaisser(); });
-          return;
-        }
-        const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
-        delete b.dataset.code;
-        b.dataset.busy = '1'; b.disabled = true;
-        // Le numéro vient du serveur : celui que le moteur vient de prendre sur ce poste se rend.
-        const compteurs = JSON.stringify(data.counters || {});
-        const t = C.ticketDeCaisse(data, company(), s.panier, { mode: s.mode, recu: recu === '' ? null : recu, clientId: s.clientId, remise: s.remise });
-        data.counters = JSON.parse(compteurs); t.number = '';
-        bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
-          data.documents.push(e);
-          // (plateforme, brique 138) L'application de bureau imprime le ticket encaissé, et ouvre le tiroir pour des espèces.
-          if (bridge.ticketEncaisse) {
-            Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? clientName(e.clientId) : '', exemple: C.estDemo(data) }),
-              company().caisseLargeur, !!(e.caisse && e.caisse.mode === 'especes'))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
-          }
-          s.panier = []; s.recu = ''; s.clientId = ''; s.remise = ''; s.dernierId = e.id;
-          // La monnaie s'affiche en grand ; la vente suivante recommence en espèces.
-          s.ecran = 'rendu'; s.mode = 'especes';
-          const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';
-          toast(`Ticket ${e.number} encaissé${e.caisseHorsLigne ? ' sans réseau (il partira au serveur au retour du réseau)' : ''}${rendu}`);
-        }, x => toast(plainError(x), true)).finally(() => { delete b.dataset.busy; drawVendre(); });
+      // (brique 125) Une remise au-delà du plafond de la caisse : le code d'un responsable présent, demandé avant.
+      const remise = Number(String(s.remise || '0').replace(',', '.')) || 0;
+      const plafond = Number(company().remiseCaisseAuDela) || 0;
+      const responsable = bridge.droitsDossier().responsable;
+      if (remise > plafond && !responsable && !b.dataset.code) {
+        demanderResponsable(`Remise de ${String(remise).replace('.', ',')} %`,
+          `Au-delà de ${String(plafond).replace('.', ',')} %, une remise se fait avec l'accord d'un responsable présent, qui tape son code sur ce poste. Le ticket portera son nom.`,
+          code => { b.dataset.code = JSON.stringify(code); encaisser(); });
         return;
       }
-      b.dataset.busy = '1';
-      const t = C.ticketDeCaisse(data, company(), s.panier, { mode: s.mode, recu: recu === '' ? null : recu, clientId: s.clientId });
-      data.documents.push(t);
-      save(true);
-      s.panier = []; s.recu = ''; s.clientId = ''; s.dernierId = t.id; s.ecran = 'rendu'; s.mode = 'especes';
-      const rendu = t.caisse && t.caisse.rendu ? ` — à rendre ${C.money(t.caisse.rendu, cur)}` : '';
-      toast(`Ticket ${t.number} encaissé${rendu}`);
-      drawVendre();
+      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
+      delete b.dataset.code;
+      b.dataset.busy = '1'; b.disabled = true;
+      // Le numéro vient du serveur : celui que le moteur vient de prendre sur ce poste se rend.
+      const compteurs = JSON.stringify(data.counters || {});
+      const t = C.ticketDeCaisse(data, company(), s.panier, { mode: s.mode, recu: recu === '' ? null : recu, clientId: s.clientId, remise: s.remise });
+      data.counters = JSON.parse(compteurs); t.number = '';
+      bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
+        data.documents.push(e);
+        // (plateforme, brique 138) L'application de bureau imprime le ticket encaissé, et ouvre le tiroir pour des espèces.
+        if (bridge.ticketEncaisse) {
+          Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? clientName(e.clientId) : '', exemple: C.estDemo(data) }),
+            company().caisseLargeur, !!(e.caisse && e.caisse.mode === 'especes'))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
+        }
+        s.panier = []; s.recu = ''; s.clientId = ''; s.remise = ''; s.dernierId = e.id;
+        // La monnaie s'affiche en grand ; la vente suivante recommence en espèces.
+        s.ecran = 'rendu'; s.mode = 'especes';
+        const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';
+        toast(`Ticket ${e.number} encaissé${e.caisseHorsLigne ? ' sans réseau (il partira au serveur au retour du réseau)' : ''}${rendu}`);
+      }, x => toast(plainError(x), true)).finally(() => { delete b.dataset.busy; drawVendre(); });
     };
     // La caisse fermée (ou tenue sur un autre appareil) : on l'ouvre ici, avec le fond de caisse.
     const drawFermee = () => {
@@ -1173,15 +1157,15 @@
       // (1.387.82, issue 7, COLLAB-1) Le caissier ne lit que ses tickets, pas les mouvements : son solde n'est pas le tiroir
       // (9,866 DT pour 59,000 comptés au Z). Il part du dernier compté du Z (GET /caisse le rend à qui voit la caisse) ;
       // sans Z, du solde qu'il lit (le fond de départ du compte). Il n'écrit rien dans la Trésorerie.
-      const dd = bridge.droitsDossier ? bridge.droitsDossier() : null;
-      const livresVus = !dd || !(dd.cachees || []).includes('movements');
+      const dd = bridge.droitsDossier();
+      const livresVus = !(dd.cachees || []).includes('movements');
       const zDernier = caisseEtat.dernierZ;
       const zCompte = zDernier && zDernier.compte != null && isFinite(Number(zDernier.compte)) ? C.round3(Number(zDernier.compte)) : null;
       const repere = livresVus || zCompte == null ? dansLeTiroir : zCompte;
       const fondPropose = repere > 0 ? repere.toFixed(caisseEtat.decimales ?? 3).replace('.', ',') : '';
       $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>La caisse est fermée.</h2>
         <p>Ouvre-la sur cet appareil avec le fond de caisse (les espèces déjà dans le tiroir) : elle encaisse ensuite ici, et seulement ici, jusqu'à sa fermeture. ${info('cs.session')}</p>
-        ${licence.locked && bridge.dessinerAbonnement ? `<p class="ct-abo" id="cs-abo"><b>${h(licence.label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(licence.detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
+        ${licence.locked ? `<p class="ct-abo" id="cs-abo"><b>${h(licence.label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(licence.detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
         <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="0" value="${h(fondPropose)}"></label>
         ${zCompte != null ? `<p class="muted" id="cs-fond-z">Compté au dernier Z (${h(heureCaisse(zDernier.fermeeLe))}) : ${h(argentCaisse(zCompte))}.</p>` : ''}
         <div class="ct-fond-ecart" id="cs-fond-ecart" aria-live="polite"></div>
@@ -1412,7 +1396,7 @@
             }).join('')}
           </tbody></table></div>` : `<div class="mg-vide"><b>Aucun ticket ce jour-là</b>${s.jour === C.today() ? '<span>Les ventes encaissées aujourd\'hui s\'écrivent ici.</span><button type="button" class="btn btn-primary" id="cs-aller-vendre">Ouvrir la caisse</button>' : '<span>Choisis un autre jour.</span>'}</div>`}
         </div></div>
-        ${bridge.listeZ ? '<div class="cf-carte"><div class="cf-onglet" id="cs-les-z"><h2>Les Z</h2><p class="small muted">Lecture des Z…</p></div></div>' : ''}
+        <div class="cf-carte"><div class="cf-onglet" id="cs-les-z"><h2>Les Z</h2><p class="small muted">Lecture des Z…</p></div></div>
       </div>`;
       if ($('#cs-les-z')) void dessinerLesZ($('#cs-les-z'));
       bindDateFields($('#cs-body'));
@@ -1747,7 +1731,7 @@
     // (1.388.95, 03 § 2.1) « Celui qui compte n'est pas celui qui valide » : en ligne, le magasinier enregistre son comptage
     // EN ATTENTE (`aValider`, sans effet sur le stock) ; le propriétaire, un administrateur ou la comptabilité interne le
     // valide ou le refuse (un geste du serveur). Hors ligne, sur l'ordinateur, rien ne change.
-    const peutValiderInv = () => !bridge.droitsDossier || (bridge.droitsDossier() || {}).validerInventaire !== false;
+    const peutValiderInv = () => bridge.droitsDossier().validerInventaire !== false;
     const inventairesPasses = () => {
       const g = new Map();
       // (1.390.116, NEW-2) Un écart validé dit l'effet qu'il a VRAIMENT sur le stock, relu sur le déroulé ; un écart qui attend
@@ -1847,7 +1831,7 @@
       bindPager($('#st-body'), s.inv, () => drawInventory(), '#st-body');
       if ($('#inv-passes')) bindPager($('#inv-passes'), s.invPasses, () => drawInventory(), '#inv-passes');
       $$('#st-body [data-inv-decider]').forEach(b => b.onclick = async () => {
-        const x = inventairesPasses().find(y => y.cle === b.dataset.invDecider); if (!x || !bridge.deciderInventaire) return;
+        const x = inventairesPasses().find(y => y.cle === b.dataset.invDecider); if (!x) return;
         const lignes = data.stockAdjustments.filter(a => x.ids.includes(a.id)).slice(0, 6)
           .map(a => `${((data.catalog || []).find(c => c.id === a.itemId) || {}).label || 'Article'} : ${qteSignee(Number(a.qty) || 0)}, ${moneySigne(Number(a.valeurInventaire) || 0, company().currency)}`);
         // Une fenêtre de question est UN paragraphe : les écarts s'y lisent en une phrase, séparés, jamais collés.
@@ -2278,7 +2262,7 @@
     const base = C.normCurrency(company().currency);
     const enDevise = cur !== base;
     const millieme = C.decimalsFor(cur) === 3;
-    const fichierVu = file && file.path && bridge.fichierALire ? bridge.fichierALire(file.path) : null;
+    const fichierVu = file && file.path ? bridge.fichierALire(file.path) : null;
     const urlVue = fichierVu && /^image\//.test(fichierVu.type || '') ? URL.createObjectURL(fichierVu) : '';
     const pdfVu = fichierVu && /pdf/i.test(fichierVu.type || '') && bridge.apercuPdf;
     const docHtml = urlVue ? `<img src="${urlVue}" alt="${h(file.name)}">` : pdfVu ? '<span class="small muted">La première page se prépare…</span>' : `<span class="vc-sans">${lfIc(teif ? 'piece' : 'photo', 28)}<b>${h(file.name)}</b><small>${teif ? 'chaque montant vient du fichier signé' : 'la pièce n\'est plus là pour la montrer'}</small></span>`;
@@ -4186,7 +4170,7 @@
             <span id="t-compte-verdict">${verdictTiroir(ecart)}</span>
           </div>
           <div class="inline mt" id="tiroir-ecart"${ecart != null && Math.abs(ecart) >= 0.0005 ? '' : ' hidden'}><button class="btn" id="t-noter-ecart">Noter l'écart dans la caisse</button></div>
-          <p class="small muted mt">${compte != null && !duJour && acc.statementDate ? `Dernier comptage le ${C.fmtDate(acc.statementDate)} : ${h(C.money(compte, cur))}. ` : ''}${C.comptesDeCaisse(data).especes === accId && bridge.caisse ? 'La caisse du comptoir se compte aussi à chaque fermeture : le Z dit l\'écart et le note tout seul.' : 'Les espèces versées à la banque se notent par « Verser des espèces à la banque… », dans le menu de la caisse.'}</p>
+          <p class="small muted mt">${compte != null && !duJour && acc.statementDate ? `Dernier comptage le ${C.fmtDate(acc.statementDate)} : ${h(C.money(compte, cur))}. ` : ''}${C.comptesDeCaisse(data).especes === accId ? 'La caisse du comptoir se compte aussi à chaque fermeture : le Z dit l\'écart et le note tout seul.' : 'Les espèces versées à la banque se notent par « Verser des espèces à la banque… », dans le menu de la caisse.'}</p>
         </section>`;
       $('#t-acc2').onchange = e => { s.account = e.target.value; s.pending.page = 1; s.pointes.page = 1; draw(); };
       $('#t-depart').onclick = () => accountForm(acc, () => render(true), null, { focus: 'opening' });
@@ -4366,7 +4350,6 @@
       // (`C.apparierReleve`). On relit avant de pointer : les paires cochées, les lignes absentes de SkanFact à créer d'un
       // clic, le solde final du relevé recopié. Rien n'est pointé sans le bouton, et « Annuler » remet tout.
       $('#t-import').onclick = async () => {
-        if (!bridge.openText) return toast('L\'import d\'un relevé lit un fichier : ouvre SkanFact dans ton navigateur ou dans l\'application.', true);
         let lu;
         try { lu = await bridge.openText({ title: 'Choisir le relevé de ta banque (CSV)' }); } catch (e) { return toast(plainError(e), true); }
         if (!lu || lu.canceled) return;
@@ -4741,10 +4724,10 @@
       },
       voirMandat: () => { comptaState.tab = 'cabinet'; navigate('#/compta'); },
       inviter: () => { comptaState.tab = 'cabinet'; navigate('#/compta'); },
-      sansCabinet: bridge.dessinerSansCabinet ? el => {
+      sansCabinet: el => {
         const focus = !!comptaState.versInvitation; comptaState.versInvitation = false;
-        bridge.dessinerSansCabinet(el, { peutInviter: !bridge.droitsDossier || !!bridge.droitsDossier().proprietaire, focus, toast });
-      } : null,
+        bridge.dessinerSansCabinet(el, { peutInviter: !!bridge.droitsDossier().proprietaire, focus, toast });
+      },
       surAttente: a => majMessagerie({ ...(messagerieVue || {}), ...a }),
     });
   };
@@ -4795,7 +4778,7 @@
     const nomPage = PAGE_LABELS[page] || '';
     const dAvant = page !== routeOf(location.hash);
     const joint = [version ? `la version de SkanFact (v${h(v.version)})` : 'la version de SkanFact', nomPage ? `${dAvant ? 'la page d\'où tu viens' : 'la page où tu es'} (${h(nomPage)})` : ''].filter(Boolean).join(' et ');
-    const journalEcran = !idee && bridge.journalDeLEcran ? bridge.journalDeLEcran() : [];
+    const journalEcran = !idee ? bridge.journalDeLEcran() : [];
     modal(`<h2>${idee ? 'Proposer une amélioration' : 'Écrire au support'}</h2>
       <p class="small">${idee
         ? 'Dis ce qui te manque — même si ça te paraît petit : c\'est souvent le petit geste répété tous les lundis qui fait gagner le plus. L\'équipe SkanFact lit chaque idée et te répond ici.'
@@ -4885,7 +4868,6 @@
     const tete = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Le groupe</span></div>
       <h1>Le groupe ${info('groupe.page')}</h1><p class="sous">Tes sociétés côte à côte, sans compter deux fois ce qu'elles se vendent entre elles</p></div></div>`;
     const carte = corps => `${tete}<div class="lf mg gr"><div class="cf-carte gr-carte">${corps}</div></div>`;
-    if (!bridge.groupe) { $('#view').innerHTML = carte('<p class="small muted">Le groupe se lit en ligne, au serveur.</p>'); return; }
     $('#view').innerHTML = carte('<p class="small muted">Lecture des chiffres de tes sociétés…</p>');
     let r;
     try { r = await bridge.groupe(); } catch (e) {
@@ -5513,7 +5495,6 @@
       $('#exp-comptable').onclick = async () => {
         if (await demoBlock('Envoyer la comptabilité au comptable')) return;
         if (!rows.length) return toast('Rien à envoyer sur cette période.', true);
-        if (!await messagerie()) return;
         const tpl = { ...C.DEFAULT_EMAIL_TEMPLATES.comptable, ...((company().emailTemplates || {}).comptable || {}) };
         const vars = { objet: periodLabel(), numero: rows.length, montant: C.money(sum.ht, cur), societe: company().name, client: company().accountantName || '' };
         modal(`<h2>${messagerieVue && messagerieVue.cabinet ? 'Envoyer la comptabilité par e-mail' : 'Envoyer la comptabilité au comptable'}</h2>
@@ -5524,7 +5505,7 @@
             <label class="field span-2">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(C.fillTemplate(tpl.subject, vars))}"></label>
             <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="8">${h(C.fillTemplate(tpl.body, vars).replace(/(^|\D)1 documents\b/, (m, avant) => `${avant}1 document`))}</textarea></label>
           </form>
-          <p class="small muted">${bridge.dessinerMandat ? 'Le journal des ventes se télécharge en CSV : joins-le au message (un navigateur ne joint pas de fichier lui-même).' : 'Le journal des ventes est joint en CSV.'} Les encaissements et les PDF s'exportent séparément si ton comptable les demande.</p>
+          <p class="small muted">Le journal des ventes se télécharge en CSV : joins-le au message (un navigateur ne joint pas de fichier lui-même). Les encaissements et les PDF s'exportent séparément si ton comptable les demande.</p>
           <p class="small muted">Ton comptable saisit tout lui-même ? <button type="button" class="btn btn-sm" id="cpf-dossier">Le dossier du mois (pièces seules)…</button></p>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
           (root, close) => { $('#cpf-dossier', root).onclick = () => { close(); dossierPiecesSeules(); }; $('#ok', root).onclick = async () => {
@@ -5533,7 +5514,7 @@
             const b = $('#ok', root); b.disabled = true; b.textContent = 'Préparation…';
             try {
               await bridge.saveTextSilent(`journal-ventes-${tag}.csv`, C.toCsv(rows, journalColumns()));
-              await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() });
+              await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body });
               if (v.remember) { data.company.accountantEmail = v.to; save(true); }
               close();
               toast(messageOuvert('le journal'));
@@ -6051,12 +6032,10 @@
       };
       $('#ecr-mail').onclick = async () => {
         if (await demoBlock('Envoyer les écritures au comptable')) return;
-        if (!await messagerie()) return;
         const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
         await bridge.composeMail({
           to: messagerieVue && messagerieVue.cabinet ? '' : company().accountantEmail || '', subject: `Écritures ${periodLabel()} — ${company().name || ''}`,
-          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${bal.lines} lignes, ${bal.pieces} pièces, débit = crédit = ${C.money(bal.debit, cur)}.\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`,
-          mode: modeEnvoi()
+          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${bal.lines} lignes, ${bal.pieces} pièces, débit = crédit = ${C.money(bal.debit, cur)}.\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
         });
         toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
@@ -7049,14 +7028,14 @@
           ${field(lbl(`<span>Timbre fiscal par facture (<span data-unite-timbre>${C.normCurrency(c.currency)}</span>)</span>`, 'doc.stampFee'), 'stampFee', c.stampFee, 'number', 'step="0.001" min="0" class="num"')}
           ${field(lbl('Validité des devis (jours)', 'doc.quoteValidity'), 'quoteValidityDays', c.quoteValidityDays, 'number', 'min="0" class="num"')}
           ${field(lbl('Délai de paiement (jours)', 'doc.paymentDays'), 'paymentTermsDays', c.paymentTermsDays, 'number', 'min="0" class="num"')}
-          ${accordsEnLigne() ? `<label class="check" style="align-self:end"${estResponsable() ? '' : ' title="Réglé par le propriétaire ou un administrateur"'}><input type="checkbox" name="encoursAccord" ${c.encoursAccord ? 'checked' : ''}${estResponsable() ? '' : ' disabled'}> Au-delà de l'encours d'un client : l'accord d'un responsable ${info('doc.encoursAccord')}</label>` : ''}
-          ${accordsEnLigne() ? field(lbl(`Commande fournisseur permise sans accord (HT, ${h(c.currency || 'DT')})`, 'doc.commandeAccord'), 'commandeAccordAuDela', Number(c.commandeAccordAuDela) > 0 ? c.commandeAccordAuDela : '', 'number', `step="0.001" min="0" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`) : ''}
-          ${accordsEnLigne() ? field(lbl('Remise permise sans accord (%)', 'doc.remiseAccord'), 'remiseAccordAuDela', Number(c.remiseAccordAuDela) > 0 ? c.remiseAccordAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`) : ''}
+          <label class="check" style="align-self:end"${estResponsable() ? '' : ' title="Réglé par le propriétaire ou un administrateur"'}><input type="checkbox" name="encoursAccord" ${c.encoursAccord ? 'checked' : ''}${estResponsable() ? '' : ' disabled'}> Au-delà de l'encours d'un client : l'accord d'un responsable ${info('doc.encoursAccord')}</label>
+          ${field(lbl(`Commande fournisseur permise sans accord (HT, ${h(c.currency || 'DT')})`, 'doc.commandeAccord'), 'commandeAccordAuDela', Number(c.commandeAccordAuDela) > 0 ? c.commandeAccordAuDela : '', 'number', `step="0.001" min="0" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
+          ${field(lbl('Remise permise sans accord (%)', 'doc.remiseAccord'), 'remiseAccordAuDela', Number(c.remiseAccordAuDela) > 0 ? c.remiseAccordAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
           <label class="field">${lbl('Retenue à la source par défaut', 'doc.withholdingDefault')}${withholdingSelect('defaultWithholdingRate', c.defaultWithholdingRate)}</label>
           ${/* 10.12.0 — « 0 » affiché dans le champ se lisait « un seuil de zéro dinar », c'est-à-dire
                toutes les factures : c'est l'inverse de ce qu'il veut dire (aucun seuil, 9.1.1). Le champ
                reste vide et le dit ; il porte son unité, comme le timbre juste à côté (9.4.8). */''}
-          ${field(lbl(`Seuil de retenue à la source (${C.normCurrency(c.currency)})`, 'doc.withholdingThreshold'), 'withholdingThreshold', Number(c.withholdingThreshold) > 0 ? c.withholdingThreshold : '', 'number', `step="0.001" min="0" class="num" placeholder="${(bridge.seuilRetenue && Number(bridge.seuilRetenue()) > 0) ? h(`règle commune : ${C.money(Number(bridge.seuilRetenue()), c.currency)}`) : 'aucun seuil'}"`)}
+          ${field(lbl(`Seuil de retenue à la source (${C.normCurrency(c.currency)})`, 'doc.withholdingThreshold'), 'withholdingThreshold', Number(c.withholdingThreshold) > 0 ? c.withholdingThreshold : '', 'number', `step="0.001" min="0" class="num" placeholder="${(Number(bridge.seuilRetenue()) > 0) ? h(`règle commune : ${C.money(Number(bridge.seuilRetenue()), c.currency)}`) : 'aucun seuil'}"`)}
           <!-- La devise était le SEUL champ libre d'un réglage à liste fermée : l'éditeur de
                document et la fiche client offrent les sept codes dans une liste depuis la 2.4.0,
                et ici on tapait ce qu'on voulait. « Dinar », « TND », « dt » : decimalsFor ne
@@ -7100,11 +7079,11 @@
              cherche la phrase de ses factures parmi les « textes imprimés » ne trouvait que sa
              traduction. Le panneau le dit, et le bouton y mène, curseur dans la case. */''}
         <p class="small muted mt">Les conditions de paiement en français s'impriment avec le RIB : elles se règlent dans <button type="button" class="btn btn-sm btn-ghost" data-vers-champ="p-banque:paymentTerms">Coordonnées bancaires</button></p></div>
-        ${bridge.teifDuServeur ? `${panneau('p-efacture', info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
+        ${panneau('p-efacture', info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
           <p class="small" id="efacture-a-venir"><span class="pastille-avenir">À venir</span> La facture électronique (El Fatoora) n'est pas encore branchée sur ce serveur. Tes factures s'émettent et s'impriment normalement ; dès que la liaison avec TTN sera ouverte, le réglage apparaîtra ici.</p><div hidden>`}
           <label class="check"><input type="checkbox" name="efacture" ${c.efacture ? 'checked' : ''}> Mon entreprise est soumise à la facture électronique</label>
-          <p class="small muted mt">SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l'émission, avec les montants de la pièce. Soumise, ton entreprise ne peut pas émettre une pièce dont le fichier serait refusé (ton matricule, l'identifiant du client) : SkanFact le dit avant de prendre le numéro, avec le bouton qui corrige. Chaque pièce émise se signe ensuite avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d'elle-même à la TTN, avec le compte El Fatoora de l'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER avec ton comptable (loi de finances 2026, art. 53).</p>${bridge.dessinerSignataire ? '<div id="signataire-panel"></div>' : ''}${bridge.dessinerTtn ? '<div id="ttn-panel"></div>' : ''}${!(window.__aVenir || []).includes('efacture') ? '' : '</div>'}</div>` : ''}
-        ${bridge.dessinerPaiement && !(window.__aVenir || []).includes('paiement') && !(window.__ferme || []).includes('paiement') ? `${panneau('p-paiement')}<div id="paiement-panel"></div></div>` : ''}
+          <p class="small muted mt">SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l'émission, avec les montants de la pièce. Soumise, ton entreprise ne peut pas émettre une pièce dont le fichier serait refusé (ton matricule, l'identifiant du client) : SkanFact le dit avant de prendre le numéro, avec le bouton qui corrige. Chaque pièce émise se signe ensuite avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d'elle-même à la TTN, avec le compte El Fatoora de l'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER avec ton comptable (loi de finances 2026, art. 53).</p><div id="signataire-panel"></div><div id="ttn-panel"></div>${!(window.__aVenir || []).includes('efacture') ? '' : '</div>'}</div>
+        ${!(window.__aVenir || []).includes('paiement') && !(window.__ferme || []).includes('paiement') ? `${panneau('p-paiement')}<div id="paiement-panel"></div></div>` : ''}
         ${bridge.dessinerImprimante ? `${panneau('p-imprimante')}<div id="imprimante-panel"></div></div>` : ''}
         ${/* (1.388.68, retour de Skander) La caisse « À venir » n'a pas de réglages à montrer : ils ne servent qu'aux tickets. */''}
         ${(window.__aVenir || []).includes('caisse') ? '' : `${panneau('p-caisse')}
@@ -7112,7 +7091,7 @@
           <div class="grid-2">
             <label class="field">${lbl('Largeur du papier', 'cs.largeur')}<select name="caisseLargeur"><option value="80" ${Number(c.caisseLargeur) !== 58 ? 'selected' : ''}>80 mm (le plus courant)</option><option value="58" ${Number(c.caisseLargeur) === 58 ? 'selected' : ''}>58 mm</option></select></label>
             <label class="check" style="align-self:end"><input type="checkbox" name="caisseTimbre" ${c.caisseTimbre ? 'checked' : ''}> Timbre fiscal sur chaque ticket ${info('cs.timbre')}</label>
-            ${bridge.encaisser ? field(lbl('Remise permise sans code à la caisse (%)', 'cs.plafond'), 'remiseCaisseAuDela', Number(c.remiseCaisseAuDela) > 0 ? c.remiseCaisseAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="0"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`) : ''}
+            ${field(lbl('Remise permise sans code à la caisse (%)', 'cs.plafond'), 'remiseCaisseAuDela', Number(c.remiseCaisseAuDela) > 0 ? c.remiseCaisseAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="0"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
             <label class="field span-2">${lbl('Message en bas du ticket', 'cs.pied')}<textarea name="caissePied" rows="2" placeholder="Merci de votre visite.">${h(c.caissePied || '')}</textarea></label>
           </div></div>`}
         </section>
@@ -7203,15 +7182,15 @@
       </section>` : ''}
 
       <section data-pane="compte" hidden>
-      ${bridge.dessinerCompte ? `${panneau('p-compte')}<div id="compte-panel"></div></div>` : ''}
-      ${bridge.dessinerAppareils ? `${panneau('p-appareils')}<div id="appareils-panel"></div></div>` : ''}
+      ${panneau('p-compte')}<div id="compte-panel"></div></div>
+      ${panneau('p-appareils')}<div id="appareils-panel"></div></div>
       </section>
 
       <section data-pane="donnees" hidden>
       ${exportVisible() ? `${panneau('p-export', info('data.export'))}<div id="export-panel"></div></div>` : ''}
-      ${exportVisible() && bridge.dessinerSauvegardes ? `${panneau('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>` : ''}
-      ${bridge.quarantaine && bridge.quarantaine() ? `${panneau('p-quarantaine')}<div id="quarantaine-panel"></div></div>` : ''}
-      ${bridge.dessinerServices ? `${panneau('p-services')}<div id="services-panel"></div></div>` : ''}
+      ${exportVisible() ? `${panneau('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>` : ''}
+      ${bridge.quarantaine() ? `${panneau('p-quarantaine')}<div id="quarantaine-panel"></div></div>` : ''}
+      ${panneau('p-services')}<div id="services-panel"></div></div>
       <!-- La lecture de photo était rangée sous « Mises à jour », par accident d'histoire : c'est
            là qu'était le seul autre panneau qui parle à internet. Mais ce n'est pas un réglage du
            logiciel — c'est la SEULE fonction qui fait sortir quelque chose de cet ordinateur, et
@@ -7450,19 +7429,19 @@
     // en direct : l'appairage par fichier et les paquets chiffrés pour lui (6.2.0) n'existent plus — leur panneau, resté
     // après le `return` du mandat, était du code que rien n'atteignait.
     if ($('#go-cabinet')) $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
-    if (bridge.dessinerQuarantaine && $('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
-    if (bridge.dessinerCompte && $('#compte-panel')) void bridge.dessinerCompte($('#compte-panel'), { modal, toast });
-    if (bridge.dessinerEquipe && $('#equipe-panel')) void bridge.dessinerEquipe($('#equipe-panel'), { modal, toast, confirmDialog, nom: company().name });
+    if ($('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
+    if ($('#compte-panel')) void bridge.dessinerCompte($('#compte-panel'), { modal, toast });
+    if ($('#equipe-panel')) void bridge.dessinerEquipe($('#equipe-panel'), { modal, toast, confirmDialog, nom: company().name });
     if (bridge.accesSupport && $('#acces-panel')) bridge.accesSupport.dessiner($('#acces-panel'), { toast: (t, erreur) => toast(t, erreur), nomDePage: p => PAGE_LABELS[p] || p });
-    if (bridge.dessinerAbonnement && $('#abonnement-panel')) void bridge.dessinerAbonnement($('#abonnement-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question') : null });
-    if (bridge.dessinerAppareils && $('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
-    if (bridge.dessinerExport && $('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
-    if (bridge.dessinerSauvegardes && $('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
-    if (bridge.dessinerServices && $('#services-panel')) void bridge.dessinerServices($('#services-panel'));
+    if ($('#abonnement-panel')) void bridge.dessinerAbonnement($('#abonnement-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question') : null });
+    if ($('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
+    if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
+    if ($('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
+    if ($('#services-panel')) void bridge.dessinerServices($('#services-panel'));
     if (bridge.dessinerVolontaire && $('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
-    if (bridge.dessinerPaiement && $('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));
-    if (bridge.dessinerSignataire && $('#signataire-panel')) void bridge.dessinerSignataire($('#signataire-panel'));
-    if (bridge.dessinerTtn && $('#ttn-panel')) void bridge.dessinerTtn($('#ttn-panel'));
+    if ($('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));
+    if ($('#signataire-panel')) void bridge.dessinerSignataire($('#signataire-panel'));
+    if ($('#ttn-panel')) void bridge.dessinerTtn($('#ttn-panel'));
     if (bridge.dessinerImprimante && $('#imprimante-panel')) void bridge.dessinerImprimante($('#imprimante-panel'));
     drawOcrPanel();
     $('#go-modules').onclick = () => navigate('#/modules');
@@ -8142,16 +8121,16 @@
     if (ca > 0.0005) faits.push(`${C.money(ca, co.currency)} facturés HT`);
     const fin = licence.state === 'finessai';
     const j = Number(licence.daysLeft);
-    const ton = (bridge.pastilleAbonnement ? bridge.pastilleAbonnement() : C.pastilleLicence(licence)).ton;
+    const ton = bridge.pastilleAbonnement().ton;
     const titre = fin ? 'Ton essai est terminé' : j <= 0 ? 'C\'est le dernier jour de ton essai' : `Ton essai : encore ${pl(j, 'jour')}`;
     return `<section class="panel g-essai${fin || ton === 'attire' || ton === 'alerte' ? ' proche' : ''}" aria-labelledby="g-essai-t">
       <span class="g-essai-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M8.8 12.2l2.2 2.2 4.4-4.6"/></svg></span>
       <div class="g-essai-txt"><h2 id="g-essai-t">${h(titre)}</h2>
         ${faits.length ? `<p class="g-essai-sur">Déjà dans ton SkanFact :</p><ul class="g-essai-faits">${faits.map(f => `<li>${h(f)}</li>`).join('')}</ul>`
-          : `<p class="g-essai-sur">Tout fonctionne pendant l'essai, et ce que tu y crées reste quand tu ${bridge.dessinerAbonnement ? 't\'abonnes' : 'actives ta licence'} : rien à ressaisir.</p>`}
-        ${fin && bridge.dessinerAbonnement && licence.detail ? `<p class="small"><b>${h(licence.detail)}</b></p>` : ''}
-        <p class="small">${fin ? 'Tes données sont intactes : tu gardes' : `${bridge.dessinerAbonnement ? 'Abonnement' : 'Licence'} ou pas, tes données restent à toi : tu gardes toujours`} la lecture, l'impression, l'export et l'envoi à ton comptable. Seule la création de nouvelles pièces attend ${bridge.dessinerAbonnement ? 'ton abonnement' : 'ta licence'}.</p></div>
-      <button type="button" class="btn" id="g-licence">${bridge.dessinerAbonnement ? (fin ? 'Choisir mon offre' : 'Voir l\'abonnement') : (fin ? 'Activer ma licence' : 'Voir ma licence')}</button>
+          : `<p class="g-essai-sur">Tout fonctionne pendant l'essai, et ce que tu y crées reste quand tu t'abonnes : rien à ressaisir.</p>`}
+        ${fin && licence.detail ? `<p class="small"><b>${h(licence.detail)}</b></p>` : ''}
+        <p class="small">${fin ? 'Tes données sont intactes : tu gardes' : `Abonnement ou pas, tes données restent à toi : tu gardes toujours`} la lecture, l'impression, l'export et l'envoi à ton comptable. Seule la création de nouvelles pièces attend ton abonnement.</p></div>
+      <button type="button" class="btn" id="g-licence">${(fin ? 'Choisir mon offre' : 'Voir l\'abonnement')}</button>
     </section>`;
   }
   // Ce que fait vraiment un bouton de visite, dit sur le bouton : la découverte CHARGE l'exemple, une
@@ -8552,18 +8531,17 @@
     };
   }
 
-  // La pastille du pied de la barre. Ce qu'elle dit et le ton qu'elle prend se décident dans
-  // `core.pastilleLicence` (8.0.1) : la règle s'y teste sans Electron, et le renderer ne fait que
-  // la poser. Elle est là pendant TOUT l'essai — un essai invisible est une surprise au
-  // trente-et-unième jour — mais discrète tant qu'il reste du temps.
+  // La pastille du pied de la barre. Ce qu'elle dit et le ton qu'elle prend viennent du serveur
+  // (`bridge.pastilleAbonnement`) : le renderer ne fait que la poser. Elle est là pendant TOUT l'essai —
+  // un essai invisible est une surprise au dernier jour — mais discrète tant qu'il reste du temps.
   function licenceBanner() {
     const el = $('#lic-banner');
     if (!el) return;
-    const p = bridge.pastilleAbonnement ? bridge.pastilleAbonnement() : C.pastilleLicence(licence);
+    const p = bridge.pastilleAbonnement();
     // (maquette « Barre v3 ») L'abonnement parle quand il faut : rien quand tout est payé ; calme pendant l'essai, ambre
     // à l'approche, rouge le dernier jour ou en retard. C'est l'affaire de qui le règle : les autres ne voient que la
     // lecture seule, qui les touche.
-    const responsable = !bridge.droitsDossier || !!(bridge.droitsDossier() || {}).responsable;
+    const responsable = !!bridge.droitsDossier().responsable;
     const lecture = /^Lecture seule$/.test(p.texte || '');
     const montre = p.show && (responsable || lecture);
     el.hidden = !montre;
@@ -8672,8 +8650,8 @@
         apercu: (co, lignes) => { const ex = factureDApercu(co); if (lignes) ex.doc.lines = lignes; return C.documentHtml(ex.doc, ex.client, co, {}); },
         menu: modules => C.navPages({ ...data, company: { ...data.company, modules } }).filter(p => !pageCachee(p.id)),
         quotidien: (activite, ids) => (window.__quotidienDuMetier ? window.__quotidienDuMetier(activite, ids) : []),
-        deconnecter: () => { if (bridge.deconnecter) bridge.deconnecter(); },
-        courriel: () => (bridge.courrielDuCompte ? bridge.courrielDuCompte() : Promise.resolve(''))
+        deconnecter: () => { bridge.deconnecter(); },
+        courriel: () => bridge.courrielDuCompte()
       }).then(fait => { drawNav(); return fait; });
     }
     return new Promise(resolve => {
@@ -8960,7 +8938,7 @@
       // désignaient la même chose. On ne reprend PAS le dossier d'origine, dont le nom d'usine est
       // « Mon entreprise » : ce serait remplacer la page blanche par une fausse réponse.
       (async () => {
-        if (!rejoue && !reprise && !String(a.name || '').trim() && bridge.listDossiers) {
+        if (!rejoue && !reprise && !String(a.name || '').trim()) {
           try {
             const r = await bridge.listDossiers();
             const d = ((r || {}).dossiers || []).find(x => x.id === r.current);
@@ -9050,7 +9028,7 @@
     // administrateurs (ceux qui mettent l'entreprise en place) : un membre de l'équipe ne le voit jamais. La porte a été
     // vue (celle de l'entrée, qui a fait choisir entre l'essai et l'entreprise) : l'accueil ne la repropose pas, comme la
     // v10 après la sienne (`porteVue`).
-    if (bridge.assistantDemande && bridge.assistantDemande()) {
+    if (bridge.assistantDemande()) {
       visitesPoser(e => { e.accueilVu = true; });
       if (!data.company.setupDone && !data.company.setupStarted) {
         data.company.setupStarted = true;
@@ -9131,11 +9109,9 @@
     // (plateforme) La visite demandée avant d'arriver ici — la porte « Découvrir », « Voir un exemple » d'une autre
     // entreprise, « Quitter l'exemple » — démarre une fois le dossier chargé : la découverte verse d'abord l'exemple s'il
     // manque (`lancerVisite`, puis `loadDemo`). « exemple » : l'exemple seul, sans visite.
-    if (bridge.visiteDemandee) {
-      const demandee = bridge.visiteDemandee();
-      if (demandee === 'exemple') { if (!C.estDemo(data)) loadDemo(); }
-      else if (demandee) lancerVisite(demandee);
-    }
-    if (bridge.ouvertureDemandee && bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
+    const demandee = bridge.visiteDemandee();
+    if (demandee === 'exemple') { if (!C.estDemo(data)) loadDemo(); }
+    else if (demandee) lancerVisite(demandee);
+    if (bridge.ouvertureDemandee() === 'abonnement') allerAbonnement();
   })();
 })();

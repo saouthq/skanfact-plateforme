@@ -49,7 +49,6 @@
   let licenceMatriculeVu = null;   // le matricule pour lequel `licence` a été calculée (voir render)
   let data = null;
   let saveTimer = null;
-  const unlockedIds = new Set(); // factures émises déverrouillées « quand même » pour la session
   // Aperçu masqué (petit écran) : préférence gardée d'une session à l'autre
   let previewHidden = false;
   try { previewHidden = localStorage.getItem('skanfact.preview') === '0'; } catch (_) {}
@@ -65,7 +64,7 @@
   // (plateforme, abonnement) Où l'abonnement se règle : l'onglet « Ton abonnement », pour qui le gère (le propriétaire, un
   // administrateur : la base refuse le détail à tout autre rôle). Aux autres, la fenêtre dit qui s'en occupe, au lieu
   // d'ouvrir un onglet qu'ils ne voient pas.
-  function abonnementVisible() { return !!bridge.dessinerAbonnement && !!(bridge.droitsDossier && bridge.droitsDossier().responsable); }
+  function abonnementVisible() { return !!bridge.droitsDossier().responsable; }
   function allerAbonnement() {
     if (abonnementVisible()) { allerParametres('abonnement', 'p-abonnement'); return; }
     modal(`<h2>L'abonnement de l'entreprise</h2>
@@ -78,7 +77,7 @@
   // « Enregistrer », et la saisie était perdue (la règle 10.14.0 d'une pièce d'un mois clôturé).
   // (plateforme, 1.87.4) La pièce neuve qui ne pourra pas être enregistrée : l'étape suivante n'est plus d'émettre, c'est
   // l'abonnement. Le bouton principal passe au bandeau (« Émettre la facture » restait vert, vu en recette le 21/10/2026).
-  function aboBloque(neuve) { return !!(neuve && licence.locked && bridge.dessinerAbonnement); }
+  function aboBloque(neuve) { return !!(neuve && licence.locked); }
   function bandeauAbonnement(neuve, charte, nomPiece, ouvert) {
     if (!aboBloque(neuve)) return '';
     // (1.155.12) La date de la lecture seule, comme la maquette (« depuis le 21/10 ») : celle que dit l'abonnement.
@@ -371,17 +370,16 @@
     if (licence.locked) {
       // (plateforme, abonnement) La lecture seule d'un abonnement : les mots de l'abonnement, et le bouton seulement pour
       // qui peut le régler ; les autres apprennent qui s'en occupe.
-      const abo = !!bridge.dessinerAbonnement;
-      const regle = !abo || abonnementVisible();
+      const regle = abonnementVisible();
       modal(`<h2>${h(licence.label)}</h2>
-        <p>${h(what)} : il faut ${abo ? 'un abonnement en cours' : 'une licence en cours de validité'}.</p>
+        <p>${h(what)} : il faut un abonnement en cours.</p>
         <p class="small">${h(licence.detail)}</p>
         <ul class="small">
           <li><strong>Tes données restent les tiennes</strong> : tu peux tout lire, imprimer, exporter et envoyer à ton comptable, aujourd'hui comme dans dix ans.</li>
-          <li>Seule la création de nouvelles pièces attend ${abo ? 'l\'abonnement' : 'la licence'}.</li>
+          <li>Seule la création de nouvelles pièces attend l'abonnement.</li>
           ${regle ? '' : '<li>C\'est le propriétaire de l\'entreprise, ou un administrateur, qui règle l\'abonnement : préviens-le.</li>'}
         </ul>
-        <div class="modal-actions">${regle ? `<button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="go-lic">${abo ? 'Voir l\'abonnement' : 'Voir ma licence'}</button>` : '<button class="btn btn-primary" data-close>Compris</button>'}</div>`,
+        <div class="modal-actions">${regle ? `<button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="go-lic">Voir l'abonnement</button>` : '<button class="btn btn-primary" data-close>Compris</button>'}</div>`,
         (root, close) => { const b = $('#go-lic', root); if (b) b.onclick = () => { close(); allerAbonnement(); }; });
       return true;
     }
@@ -470,7 +468,7 @@
   // connectée ; sur la v10 de bureau, le poste. Le journal des clôtures notait « cet ordinateur » pour tout le monde, et ne
   // le montrait même pas — l'Aide promettait « la personne qui l'a faite ».
   let nomDuCompte = '';
-  if (bridge.profil) bridge.profil().then(pr => { nomDuCompte = String((pr && (pr.nom || pr.email)) || '').trim(); }, () => {});
+  bridge.profil().then(pr => { nomDuCompte = String((pr && (pr.nom || pr.email)) || '').trim(); }, () => {});
   const quiFait = () => nomDuCompte || deviceLabel();
   // Une erreur venue du processus principal arrive habillée : « Error invoking remote method 'x:y':
   // Error: … ». Ce préambule n'apprend rien à personne ; on ne garde que la phrase écrite pour
@@ -796,54 +794,6 @@
     for (const r of recs) for (const n of r.addedNodes) if (n.nodeType === 1 && n.isConnected) collerBulles(n);
   }).observe(document.body, { childList: true, subtree: true });
 
-  // Un envoi part par Mail (fichier joint) seulement sur Mac, quand la société n'a pas choisi une
-  // autre messagerie ; partout ailleurs le processus principal ouvre `mailto:` et MONTRE le fichier
-  // à glisser (`mail:compose`). L'écran le dit avant, et `messageOuvert` le dit après, d'après ce
-  // qui s'est VRAIMENT passé (`r.state` : Mail peut refuser l'automatisation et retomber sur mailto).
-  const modeEnvoi = () => (company().mailClient === 'mailto' ? 'mailto' : 'auto');
-
-  // 10.14.0 — Sur Mac, SkanFact écrit dans Mail (l'application d'Apple), le PDF déjà joint : c'était
-  // le choix par défaut, et rien ne le demandait avant les Paramètres. Quelqu'un qui écrit depuis Gmail
-  // ou Outlook voyait s'ouvrir, à son tout PREMIER envoi, une application jamais configurée — et
-  // concluait que l'envoi ne marche pas, au geste qui compte le plus du démarrage. La question se pose
-  // UNE fois, au premier envoi, là où elle sert ; la réponse se change dans Paramètres → Envois.
-  // Ailleurs que sur Mac, il n'y a rien à choisir : la messagerie du système reçoit le message.
-  //
-  // UNE porte pour tous les envois (`messagerie()`), appelée AVANT de préparer quoi que ce soit : un
-  // envoi qui l'oublierait ouvrirait Mail sans avoir demandé. Elle rend le mode, ou null quand la
-  // question est fermée sans réponse — fermer vaut « ne rien faire » (règle de `demoBlock`), jamais
-  // « Mail quand même ».
-  function choisirMessagerie() {
-    return new Promise(resolve => {
-      let fait = false;
-      modal(`<h2>Avec quelle messagerie écris-tu ?</h2>
-        <p class="small muted">SkanFact prépare le message ; c'est ta messagerie qui l'envoie, après que tu l'as relu. Une seule question, la première fois : tu pourras changer d'avis dans Paramètres → Envois.</p>
-        <div class="act-grid mt" id="msg-choix">
-          <button type="button" class="act" id="msg-mail"><span class="act-l">Mail, l'application d'Apple</span><span class="act-s">Le message s'ouvre dans Mail, le PDF déjà joint.</span></button>
-          <button type="button" class="act" id="msg-autre"><span class="act-l">Une autre messagerie</span><span class="act-s">Gmail, Outlook… : le message s'ouvre dans ta messagerie par défaut, et le PDF s'affiche dans ${EXPLORATEUR} pour que tu le glisses dedans.</span></button>
-        </div>
-        <div class="modal-actions"><button class="btn" data-close>Annuler</button></div>`,
-        (root, close) => {
-          const choisir = v => { fait = true; data.company.mailClient = v; save(true); close(); resolve(v); };
-          $('#msg-mail', root).onclick = () => choisir('auto');
-          $('#msg-autre', root).onclick = () => choisir('mailto');
-          // Aucun bouton principal ici (deux réponses de même poids) : sans ce geste, le curseur resterait
-          // sur le bouton de la PAGE qui a ouvert la question, et Entrée le re-cliquerait (10.13.0).
-          $('#msg-mail', root).focus();
-        },
-        () => { if (!fait) resolve(null); });
-    });
-  }
-  // Quelqu'un qui envoyait déjà depuis SkanFact a fait son choix sans qu'on le lui demande : Mail, qui
-  // marchait. Lui poser la question à la mise à jour, ce serait lui faire douter d'un geste qui marche.
-  const dejaEnvoye = () => (data.documents || []).some(d => (d.emails || []).length);
-  async function messagerie() {
-    // (plateforme) Rien à choisir : le navigateur ouvre la messagerie de l'appareil (brique 79).
-    if (bridge.ajouterLien) return 'mailto';
-    if (!SUR_MAC || company().mailClient) return modeEnvoi();
-    if (dejaEnvoye()) { data.company.mailClient = 'auto'; save(); return modeEnvoi(); }
-    return (await choisirMessagerie()) ? modeEnvoi() : null;
-  }
   // Après un envoi au comptable : ce qui s'est passé, et l'adresse qui manque quand elle manque — un bandeau qui nomme
   // « Paramètres » sans y mener laisserait chercher dans sept onglets.
   async function emailComptablePret(adresse, joint) {
@@ -1372,7 +1322,7 @@
       // (1.353.0) « Si la signature est branchée » : la fenêtre ne le vérifiait pas. Sur un serveur où DigiGo n'est pas
       // branché, ou tant que personne n'est désigné pour signer, la case cochée d'avance ouvrait une fenêtre qui répondait
       // « rien n'a été signé ». On ne propose pas un geste qui sera refusé ; il reste dans le menu de la pièce.
-      bridge.signerPiece && !aVenir('efacture') && !C.estDemo(data) && !(bridge.signaturePrete && bridge.signaturePrete() === false) ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
+      !aVenir('efacture') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['signer', 'Signer par DigiGo', 'puis elle part à El Fatoora', true] : null,
       // (1.379.10, issue 15 V-14) Une adresse qui n'en a pas la forme n'est pas proposée à l'envoi (même contrôle que la fenêtre d'envoi).
       ccl && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(ccl.email || '').trim()) ? ['envoyer', 'L\'envoyer par e-mail', h(ccl.email), true] : null,
       isInvE ? ['payer', 'Ouvrir l\'enregistrement d\'un paiement', 's\'il a déjà payé', false] : null,
@@ -2405,7 +2355,7 @@
     const d = !!(guard && guard.dirty() && !(guard.estGarde && guard.estGarde())) || [...fenetresGardees.values()].some(g => g());
     if (d === dirtyReported) return;
     dirtyReported = d;
-    if (bridge.setDirty) bridge.setDirty(d);
+    bridge.setDirty(d);
   }
   // Demande à l'utilisateur avant de perdre son travail. Résout true si on peut continuer.
   async function leaveOk() {
@@ -2875,9 +2825,6 @@
     const m = $('#dos-menu'); const bouton = $('#brand-btn');
     if (!m || !bouton) return;
     if (!m.hidden) return fermerDossiers();
-    // Le pont n'expose pas les dossiers dans les contextes de secours (tests unitaires, navigateur) :
-    // on le dit au lieu d'ouvrir un menu vide.
-    if (!bridge.listDossiers) return toast('Les dossiers ne sont pas disponibles ici.', true);
     let r;
     try { r = await bridge.listDossiers(); } catch (e) { return toast(plainError(e), true); }
     const autres = (r.dossiers || []).filter(d => d.id !== r.current);
@@ -2889,7 +2836,7 @@
     const init = n => (String(n || '').normalize('NFC').split(/[\s'’\-.]+/).filter(x => x && !['de', 'du', 'des', 'la', 'le', 'les', 'et', 'd', 'l', 'sarl', 'suarl', 'sa', 'sas'].includes(x.toLowerCase())).slice(0, 2).map(x => x[0]).join('') || 'SF').toUpperCase();
     const COCHE = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
     const ic = d => `<span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg></span>`;
-    const responsable = !bridge.droitsDossier || !!(bridge.droitsDossier() || {}).responsable;
+    const responsable = !!bridge.droitsDossier().responsable;
     const act = (C.ACTIVITIES || []).find(a => a.id === (company().activity || '').trim());
     m.innerHTML = `<span class="menu-titre">Tes entreprises</span>
       ${(r.dossiers || []).filter(d => d.id === r.current).map(d => `<button type="button" class="on" data-dos="${h(d.id)}" title="${h(nomOuvert(d))}">
@@ -2899,7 +2846,7 @@
       ${(r.cabinets || []).length ? `<span class="menu-titre">${(r.cabinets || []).length > 1 ? 'Tes cabinets' : 'Ton cabinet'}</span>${r.cabinets.map(c => `<button type="button" data-cab-ouvrir="${h(c.id)}" title="Ouvrir ${h(c.name)} dans SkanFact Cabinet">
         <span class="marque-s autre">${h(init(c.name))}</span><span class="lib">${h(c.name)}<small>Cabinet comptable · s'ouvre dans SkanFact Cabinet</small></span></button>`).join('')}` : ''}
       <div class="trait"></div>
-      ${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe" title="Les chiffres de tes sociétés, côte à côte">${ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}<span class="lib">Le groupe<small>Tes sociétés, côte à côte</small></span></button>` : ''}
+      ${(r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe" title="Les chiffres de tes sociétés, côte à côte">${ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}<span class="lib">Le groupe<small>Tes sociétés, côte à côte</small></span></button>` : ''}
       <button type="button" id="dm-new" title="Créer une autre entreprise, séparée de celle-ci">${ic('<path d="M12 5v14M5 12h14"/>')}<span class="lib">Ajouter une entreprise</span></button>
       ${responsable ? `<button type="button" id="dm-reglages">${ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')}<span class="lib">Réglages de cette entreprise</span></button>` : ''}`;
     m.hidden = false;
@@ -2979,7 +2926,7 @@
   window.__pastilles = { aVenir, enBeta, moduleAVenir, beta: PASTILLE_BETA };
   function pageCachee(id) {
     if (aVenir(id) || fermeParConsole(id)) return true;
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const d = bridge.droitsDossier();
     // (brique 121) Le caissier tient la caisse sans lire les pièces de vente : la page Caisse lui montre ses tickets.
     if (d && id === 'caisse' && d.caisse) return false;
     return !!d && (PARTIES_DES_PAGES[id] || []).some(x => d.cachees.includes(x));
@@ -3058,7 +3005,7 @@
   };
   // Le rôle, lu dans les droits du dossier (serveur/v10/droits.ts) : ce qu'il ouvre décide de la barre.
   function roleBarre() {
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const d = bridge.droitsDossier();
     if (!d) return 'proprietaire';
     if (d.caisse && d.cachees.includes('documents')) return 'caissier';
     if (d.ecrivables && !d.ecrivables.length) return 'lecture';
@@ -3201,7 +3148,7 @@
     const q = $('.nav-quotidien', nav);
     // (COLLAB-16) « Mon comptable » suit la messagerie que le serveur ouvre (propriétaire, administrateur, comptabilité
     // interne) ; « Inviter mon comptable », le seul propriétaire (socle.cabinet.choisir). Sinon le lien reste dans le pied, caché.
-    const dr = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const dr = bridge.droitsDossier();
     if (comptable && role !== 'caissier' && (!dr || dr.messagerie)) {
       q.appendChild(comptable);
       if (comptable.hidden && (!dr || dr.proprietaire)) {
@@ -3220,7 +3167,7 @@
   window.__barreInfos = () => {
     if (!data) return { metier: '', role: 'proprietaire', responsable: true, lectureSeule: false, cabinet: null, version: '' };
     const act = (C.ACTIVITIES || []).find(a => a.id === (company().activity || '').trim());
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const d = bridge.droitsDossier();
     return { metier: act ? act.label : '', role: roleBarre(), responsable: !d || !!d.responsable, lectureSeule: aboBloque(true),
       cabinet: messagerieVue || null, version: versionApp };
   };
@@ -3238,7 +3185,7 @@
     el.dataset.tip = nom ? `${nom} n'a pas encore accepté ton dossier` : 'Inviter mon comptable';
     el.classList.toggle('attente', !!nom);
   }
-  function allerInviterComptable() { comptaState.tab = 'cabinet'; comptaState.versInvitation = true; navigate(bridge.dessinerSansCabinet && bridge.messagerie ? '#/comptable' : '#/compta'); }
+  function allerInviterComptable() { comptaState.tab = 'cabinet'; comptaState.versInvitation = true; navigate(bridge.messagerie ? '#/comptable' : '#/compta'); }
   window.__inviterComptable = () => allerInviterComptable();
   window.__naviguer = (hash) => navigate(hash);
   // (1.387.76) La cloche dit « en retard » : elle ouvre ce qui est en retard, pas la liste entière.
@@ -3258,7 +3205,7 @@
     });
     // (1.390.125, COLLAB-19) Qui a rejoint l'équipe ces quatorze derniers jours (le serveur ne le dit qu'à qui la gère) :
     // une nouvelle par personne, qui ouvre l'équipe.
-    for (const a of ((bridge.droitsDossier && bridge.droitsDossier().arrivees) || [])) {
+    for (const a of ((bridge.droitsDossier().arrivees) || [])) {
       l.push({ cle: `equipe-${a.nom}-${a.depuis}`, ic: 'equipe', ton: '', html: `<b>${h(a.nom || 'Quelqu\'un')}</b> a rejoint l'équipe${a.roles && a.roles.length ? ` : ${h(nomsDesRoles(a.roles))}` : ''}`,
         sous: `Le ${C.fmtDate(String(a.depuis).slice(0, 10))} · L'équipe`, faire: () => allerParametres('equipe', 'p-equipe') });
     }
@@ -3317,7 +3264,7 @@
     // (COLLAB-2) Une entrée se propose si sa page se voit ET si le rôle peut FINIR le geste : « Article » au magasinier,
     // qui n'écrit pas le catalogue, se refusait après la saisie. La caisse vend par sa route (d.caisse). Une entrée posée
     // par un module, sans partie connue, reste jugée sur sa page.
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const d = bridge.droitsDossier();
     const ECRIT = { facture: 'documents', devis: 'documents', photo: 'purchases', depense: 'purchases', article: 'catalog', client: 'clients', mouvement: 'stockAdjustments', inventaire: 'stockAdjustments' };
     const finissable = k => { const a = A[k]; if (!a || !vues.has(a[0])) return false;
       if (['vente', 'ticket', 'encaissement'].includes(k)) return !d || !!d.caisse || peutEcrireDossier('documents');
@@ -3540,7 +3487,7 @@
     // (plateforme, lot onboarding) Le compte n'a pas encore de vraie entreprise : « Quitter l'exemple » mène à la page qui
     // la crée, et le bouton dit « Créer ma vraie entreprise » (vu sur le serveur d'essai le 09/10/2026 : il disait
     // « Quitter », et ouvrait une petite fenêtre à un seul champ).
-    const aCreer = !!bridge.aUneVraieEntreprise && bridge.aUneVraieEntreprise() === false;
+    const aCreer = bridge.aUneVraieEntreprise() === false;
     const enVisite = typeof Visite !== 'undefined' && Visite.enCours();
     const texte = court
       ? `<b>Entreprise d'exemple</b><span class="db-suite"> : ici, rien ne compte — tes vraies données sont à l'abri.</span>`
@@ -3549,7 +3496,7 @@
     return { court, html: `<span class="db-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6.2L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.2V3"/><path d="M7.5 15h9"/></svg></span>
       <span class="db-txt" title="Tu explores une entreprise d'exemple : cinq ans d'activité inventée. Clique, ouvre, modifie — rien de ce que tu fais ici ne compte.">${texte}</span>
       <span class="db-actions">${enVisite ? '' : `<button class="btn btn-sm" id="demo-visite">${decouverteEnPause() ? 'Reprendre la visite' : 'Visite guidée'}</button>`}
-      <button class="btn btn-sm" id="demo-out" title="${!bridge.quitterExemple ? 'Tes données d\'avant l\'exemple reviennent ; s\'il n\'y en avait pas, tu repars d\'une entreprise vide' : aCreer ? 'Sa raison sociale et son matricule fiscal, puis elle s\'ouvre ; l\'exemple reste dans ton entreprise d\'essai' : 'Ta vraie entreprise s\'ouvre ; l\'exemple reste ici, dans ton entreprise d\'essai'}">${aCreer ? 'Créer ma vraie entreprise' : 'Quitter l\'exemple'}</button></span>` };
+      <button class="btn btn-sm" id="demo-out" title="${aCreer ? 'Sa raison sociale et son matricule fiscal, puis elle s\'ouvre ; l\'exemple reste dans ton entreprise d\'essai' : 'Ta vraie entreprise s\'ouvre ; l\'exemple reste ici, dans ton entreprise d\'essai'}">${aCreer ? 'Créer ma vraie entreprise' : 'Quitter l\'exemple'}</button></span>` };
   }
 
   function bandeauDemo(route) {
@@ -3755,10 +3702,10 @@
     // la vue et emportait le bandeau de l'exemple : il revient une fois la page posée.
     Promise.resolve(dessine).then(() => { if (!$('#view > .demo-banner') && routeOf(location.hash) === name) bandeauDemo(name); }, () => {});
     // (plateforme) Le message de SkanFact à tous ses clients (0093), posé APRÈS l'exemple pour passer au-dessus de lui.
-    if (bridge.poserMessage) bridge.poserMessage(view);
+    bridge.poserMessage(view);
     // (1.388.75) Comme le bandeau de l'exemple : une page en deux temps (les Paramètres) emportait aussi le message — et la
     // lecture seule ne se lisait plus là où l'on tente justement d'enregistrer un réglage.
-    Promise.resolve(dessine).then(() => { if (bridge.poserMessage && routeOf(location.hash) === name) bridge.poserMessage(view); }, () => {});
+    Promise.resolve(dessine).then(() => { if (routeOf(location.hash) === name) bridge.poserMessage(view); }, () => {});
     // (plateforme, Support S1) Une réponse du support à lire : le bandeau passe au-dessus de tout (il appelle un geste).
     if (bridge.support) bridge.support.poser(view);
     // (plateforme, Support S2) La demande d'accès de l'équipe SkanFact, ou l'accès qui court : en haut de tout (on y décide).
@@ -3885,7 +3832,7 @@
     }
     const title = (t ? t + ' — ' : '') + 'SkanFact';
     document.title = title;
-    if (bridge.setTitle) bridge.setTitle(title);
+    bridge.setTitle(title);
   }
 
   // ---------- Accueil ----------
@@ -3932,7 +3879,7 @@
   let demarrageLu = 0;
   let lectureDemarrage = null;
   function relireDemarrage() {
-    if (!bridge.etatDuDemarrage || lectureDemarrage || Date.now() - demarrageLu < 5000) return;
+    if (lectureDemarrage || Date.now() - demarrageLu < 5000) return;
     lectureDemarrage = bridge.etatDuDemarrage().then(e => {
       const change = JSON.stringify(e) !== JSON.stringify(etatDemarrage);
       etatDemarrage = e;
@@ -3981,7 +3928,7 @@
     // ne porte pas le sien (un seul bouton principal).
     const vert = !chosesAFaire().length;
     // (1.390.125, COLLAB-19) L'accueil nomme le rôle : « Ton rôle t'ouvre ces pages » ne disait pas lequel.
-    const roles = nomsDesRoles((bridge.droitsDossier && bridge.droitsDossier().roles) || []);
+    const roles = nomsDesRoles((bridge.droitsDossier().roles) || []);
     return `<section class="panel" id="accueil-role"><h2>Bienvenue dans ${h(company().name || 'l\'entreprise')}</h2>
       <p class="small muted">${roles ? `Tu y es <b id="accueil-role-nom">${h(roles)}</b> : ce rôle` : 'Ton rôle'} t'ouvre ${pages.length > 1 ? 'ces pages' : 'cette page'}. Le propriétaire ou un administrateur met l'entreprise en place (sa fiche, ses réglages) et règle les rôles de l'équipe.</p>
       <div class="inline mt">${pages.map(([r, l], i) => `<a class="btn${vert && i === 0 ? ' btn-primary' : ''}" href="#/${h(r)}">${h(l)}</a>`).join('')}</div></section>`;
@@ -4313,7 +4260,7 @@
           <button class="btn btn-ghost" id="start-demo">Voir un exemple rempli</button></div>
       </div>`}`;
     // Le prénom de la personne connectée, lu à part (il ne vit pas dans les données de l'entreprise).
-    if (bridge.profil) bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
+    bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
     if ($('#abo-accueil-go')) $('#abo-accueil-go').onclick = () => {
       const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(abonnementVisible()) : null;
       if (b && b.ecrire) {
@@ -4654,7 +4601,7 @@
   // tous les fichiers (on passe de l'un à l'autre), et « Joindre » y ajoute un fichier sans la fermer.
   async function ouvrirJustificatif(ownerId, a, etat) {
     try {
-      const lu = bridge.apercuPiece ? await bridge.apercuPiece(a.file) : null;
+      const lu = await bridge.apercuPiece(a.file);
       if (lu && /^image\/|pdf/i.test(lu.type || '')) return justificatifEnGrand(ownerId, a, lu, null, etat);
       // Déjà dans la vue en grand (on y passe d'un fichier à l'autre) : un fichier qui ne s'y montre pas le dit, sans la fermer.
       if (etat && $('#pv-full.pj-grand')) return justificatifEnGrand(ownerId, a, lu || {}, null, etat);
@@ -4668,7 +4615,7 @@
     el.id = 'pv-full'; el.className = 'pj-grand';
     const image = /^image\//.test(lu.type || '');
     // Un PDF : ses pages dessinées ici, l'une sous l'autre (un cadre PDF ne s'affiche pas sur un téléphone, il télécharge).
-    const pdf = !image && lu.blob && bridge.apercuPdf && /pdf/i.test(lu.type || 'pdf');
+    const pdf = !image && lu.blob && /pdf/i.test(lu.type || 'pdf');
     const montrable = image || pdf || (lu.adresse && /pdf/i.test(lu.type || ''));
     // Tous les fichiers de la pièce, dans l'ordre du panneau ; celui qu'on regarde.
     const liste = etat && Array.isArray(etat.liste) ? etat.liste : [];
@@ -4793,7 +4740,7 @@
         ${masque ? `<div class="pjp-av pjp-av-cache"><button type="button" class="pjp-av-b" data-pj-montrer>${lfIc('oeil', 14)}Voir l'aperçu</button><button type="button" class="pjp-av-b" data-open="${h(choisi.file)}">${lfIc('agrandir', 14)}En grand</button></div>`
           : `<div class="ac-pj"><button type="button" class="ac-pj-vue" data-open="${h(choisi.file)}" data-apercu="${h(choisi.file)}" title="Voir « ${h(choisi.name || choisi.file)} » en grand">${icone(genre(choisi), 26, 1.6)}</button>
           <div class="pjp-av"><button type="button" class="pjp-av-b" data-open="${h(choisi.file)}">${lfIc('agrandir', 14)}En grand</button><button type="button" class="pjp-av-b" data-pj-masquer>${lfIc('masquer', 14)}Masquer l'aperçu</button></div></div>`}</div>`;
-      if (bridge.apercuPiece && !masque) apercuJustificatif($('.ac-pj-vue', el), choisi, o.zones ? o.zones(choisi) : []);
+      if (!masque) apercuJustificatif($('.ac-pj-vue', el), choisi, o.zones ? o.zones(choisi) : []);
       $$('[data-pj-masquer], [data-pj-montrer]', el).forEach(b => b.onclick = () => {
         etat.masque = b.hasAttribute('data-pj-masquer'); masquerApercu(etat.masque);
         panneauJustificatifs(el, o);
@@ -4840,7 +4787,7 @@
   function apercuJustificatif(b, a, zs = []) {
     bridge.apercuPiece(a.file).then(r => {
       if (!r || !b.isConnected) return;
-      if (/pdf/i.test(r.type) && bridge.apercuPdf) {
+      if (/pdf/i.test(r.type)) {
         bridge.apercuPdf(r.blob, 600).then(im => { if (im && b.isConnected) { b.classList.add('vue'); b.innerHTML = `<span class="ac-pj-img"><img src="${im.adresse}" alt=""></span>${im.pages > 1 ? `<span class="ac-pdf-pages">page 1 sur ${im.pages}</span>` : ''}`; } });
         return;
       }
@@ -4892,7 +4839,7 @@
         : opts.quotes
           ? { key: 'due', label: 'Valable jusqu\'au', val: d => d.dueDate || '', get: d => C.fmtDate(d.dueDate) }
           : { key: 'type', label: 'Type', asc: true, val: d => d.type, get: d => C.docLabel(d.type, company()) },
-      { key: 'status', label: 'Statut', val: d => effStatus(d), get: d => `${statusBadge(d)}${d.type === 'devis' ? dejaFacture(d) : ''}${bridge.etatsTtn && company().efacture === true && (d.type === 'facture' || d.type === 'avoir') && d.number && !d.ticket ? `<span class="ttn-etat" data-ttn="${h(d.id)}"></span>` : ''}` },
+      { key: 'status', label: 'Statut', val: d => effStatus(d), get: d => `${statusBadge(d)}${d.type === 'devis' ? dejaFacture(d) : ''}${company().efacture === true && (d.type === 'facture' || d.type === 'avoir') && d.number && !d.ticket ? `<span class="ttn-etat" data-ttn="${h(d.id)}"></span>` : ''}` },
       // Le tri compare des montants CONVERTIS (10.14.1, DEV-15) : trier 952,30 € après 2 000 DT
       // classait une facture de 3 190 DT derrière une de 2 000. L'affichage reste dans la devise de la pièce.
       { key: 'amount', label: opts.extra === 'proforma' || !opts.quotes ? 'Net à payer' : 'Total TTC', r: true, val: d => C.toBase(d, amountOf(d), company()), get: d => lfMontant(amountOf(d), cur(d)) }
@@ -5004,10 +4951,10 @@
   // fenêtres d'envoi (`sendByEmail`, `sendByWhatsApp`) pour le lien de la pièce. Une fonction pour les menus des listes
   // (1.154.0 : la liste des factures a le sien).
   function indicesEnvoi(d) {
-    const avecLien = !!bridge.ajouterLien && (C.isLocked(d) || d.type === 'devis') && d.status !== 'annulée' && !C.estTicket(d);
+    const avecLien = (C.isLocked(d) || d.type === 'devis') && d.status !== 'annulée' && !C.estTicket(d);
     return {
-      email: !bridge.ajouterLien ? 'Le PDF est joint au message' : avecLien ? 'Le message porte le lien de la pièce' : 'Le message part sans pièce jointe : le PDF s\'enregistre à part',
-      whatsapp: !bridge.ajouterLien ? 'Le message s\'ouvre dans WhatsApp ; le PDF est prêt à glisser' : avecLien ? 'Le message s\'ouvre dans WhatsApp, avec le lien de la pièce' : 'Le message s\'ouvre dans WhatsApp ; le PDF s\'enregistre à part'
+      email: avecLien ? 'Le message porte le lien de la pièce' : 'Le message part sans pièce jointe : le PDF s\'enregistre à part',
+      whatsapp: avecLien ? 'Le message s\'ouvre dans WhatsApp, avec le lien de la pièce' : 'Le message s\'ouvre dans WhatsApp ; le PDF s\'enregistre à part'
     };
   }
 
@@ -5300,7 +5247,7 @@
     if (st === 'payée' && lfReste(d) < -0.0005) return '<span class="badge partielle">Payée en trop</span>';
     return `<span class="badge ${h(st === 'émis' ? 'avoir-emis' : st)}">${h(LF_STATUTS[st] || C.statusLabel(st, d.type))}</span>`;
   }
-  const lfAvecTtn = () => !!bridge.etatsTtn && company().efacture === true && !aVenir('efacture');
+  const lfAvecTtn = () => company().efacture === true && !aVenir('efacture');
   const lfEtats = new Map();      // les états El Fatoora lus pour les tuiles et les menus (le pont garde le sien)
   let lfASigner = new Set();      // les pièces que la tuile « À signer » a reçues
 
@@ -5497,7 +5444,7 @@
       const aSigner = l.filter(d => lfASigner.has(d.id));
       const g = (id, ic, t, n, ok, dit) => `<button type="button" class="btn" id="${id}"${ok ? '' : ` disabled title="${h(dit)}"`}>${lfIc(ic, 15)} ${t}${n !== null ? ` <span class="cpt">${n}</span>` : ''}</button>`;
       return `<div class="barre-choix" role="region" aria-label="Pièces choisies"><b>${pl(l.length, 'pièce choisie', 'pièces choisies')}</b><span class="mu">reste ${C.money(r, base)}</span>
-        <span class="bc-g">${g('bc-pdf', 'exporter', 'Télécharger les PDF', l.length, true)}${g('bc-relancer', 'cloche', 'Relancer', enRetard.length, enRetard.length > 0, 'Aucune pièce choisie n\'est en retard')}${ttn && !commercial && bridge.signerPieces ? g('bc-signer', 'cadenas', 'Signer', aSigner.length, aSigner.length > 0, 'Aucune pièce choisie n\'attend sa signature') : ''}</span>
+        <span class="bc-g">${g('bc-pdf', 'exporter', 'Télécharger les PDF', l.length, true)}${g('bc-relancer', 'cloche', 'Relancer', enRetard.length, enRetard.length > 0, 'Aucune pièce choisie n\'est en retard')}${ttn && !commercial ? g('bc-signer', 'cadenas', 'Signer', aSigner.length, aSigner.length > 0, 'Aucune pièce choisie n\'attend sa signature') : ''}</span>
         <button type="button" class="btn-lien" id="bc-rien">Ne plus rien choisir</button></div>`;
     }
 
@@ -5651,7 +5598,7 @@
       bindPager(w, s, () => draw(), '#list-wrap');
       // Les états El Fatoora des pièces de la page arrivent par le pont (une place par ligne) ; ceux de tout ce qu'on doit,
       // pour la tuile et les menus, en un appel de plus.
-      if (ttn && bridge.etatsTtnDe && !lfEtatsLus) {
+      if (ttn && !lfEtatsLus) {
         lfEtatsLus = true;
         const aLire = mine.filter(d => d.number && d.status !== 'brouillon' && d.type === 'facture' && lfReste(d) > 0.0005).map(d => d.id);
         void bridge.etatsTtnDe(aLire).then(r => {
@@ -5690,7 +5637,7 @@
       envoyer.push({ icon: 'cloche', label: 'Relancer', hint: derniere ? `dernière relance le ${lfJm(derniere)}` : 'le rappel courtois, prêt à partir', run: () => sendReminder({ doc: d, daysLate: j, level: C.reminderLevel(j) }, 'email') });
     }
     const legal = [];
-    if (lfASigner.has(d.id) && !commercial && bridge.signerPieces) legal.push({ icon: 'contrat', label: 'Signer par DigiGo', hint: 'à faire : elle part ensuite d\'elle-même à El Fatoora', run: () => bridge.signerPieces([{ id: d.id, number: d.number }], modal, null, refaire) });
+    if (lfASigner.has(d.id) && !commercial) legal.push({ icon: 'contrat', label: 'Signer par DigiGo', hint: 'à faire : elle part ensuite d\'elle-même à El Fatoora', run: () => bridge.signerPieces([{ id: d.id, number: d.number }], modal, null, refaire) });
     const e = lfEtats.get(d.id);
     if (e && e.etat === 'refusee') legal.push({ icon: 'texte', label: 'El Fatoora : refusée', hint: e.motif ? `${e.motif}` : 'le détail est dans la facture', danger: true, run: () => navigate('#/doc/' + d.id) });
     const piece = [{ icon: 'pdf', label: 'PDF', hint: 'tel que le client le reçoit', run: () => exportPdf(d) }];
@@ -6255,7 +6202,7 @@
     const hasDue = isQ || isInv || isProforma;
     const backTo = isQ ? '#/devis' : isExtra ? '#/autres/' + doc.type : '#/factures';
     let cur = docCur(doc);
-    const locked = C.isLocked(doc) && !unlockedIds.has(doc.id);
+    const locked = C.isLocked(doc);
     const stored = isNew ? null : docById(doc.id);
     // Une pièce datée d'une période CLÔTURÉE (6.0.0) ne se modifie plus — et elle le dit AVANT qu'on
     // tape (10.14.0, règle 9.4.2 : un avertissement se lit avant le geste). Sur l'exemple de cinq ans,
@@ -6272,7 +6219,6 @@
     const roDevise = ro || (isAv && doc.creditOf ? 'disabled title="Un avoir est dans la devise et au taux de la facture qu\'il corrige."' : '');
     const bal = isInv && !isNew && doc.status !== 'brouillon' ? balance(stored) : null;
     // Une facture annulée ne se rouvre pas pour être modifiée : on la RÉTABLIT d'abord (10.14.0).
-    const canUnlock = !bridge.emettre && locked && isInv && bal && !bal.paid && !bal.credits.length && doc.status !== 'annulée';
     // Pourquoi elle ne se rouvre plus, et si ses avoirs l'annulent EN ENTIER (10.12.0) : le bandeau,
     // sa bulle et son bouton principal lisent la même réponse.
     const verrou = C.motifVerrou(bal);
@@ -6540,7 +6486,7 @@
     // paiera, et la facture tirée du devis (conversion, acompte, solde) garde ses lignes FODEC au lieu de les perdre.
     const fabrique = (isInv || isAv || isQ || doc.type === 'proforma' || doc.type === 'commande') && !doc.prixTtc && (company().fodec === true || doc.lines.some(l => l.fodec === true));
     function appliquerRegles() {
-      if (!figee && (isInv || isAv) && bridge.seuilRetenue) {
+      if (!figee && (isInv || isAv)) {
         const sr = Number(bridge.seuilRetenue()) || 0;
         const corrigee = isAv && doc.creditOf ? docById(doc.creditOf) : null;
         // (1.387.88, issue 15 V-1) Toute facture émise sous le seuil porte le seuil que le serveur a appliqué : depuis la
@@ -6550,7 +6496,7 @@
         if (corrigee && Number(C.computeTotals(corrigee, company()).withholding) > 0) doc.seuilRetenue = 0;
         else if (sr > 0) doc.seuilRetenue = sr;
       }
-      if (!figee && fabrique && bridge.tauxFodec) { const tf = Number(bridge.tauxFodec()) || 0; if (tf > 0) doc.fodecRate = tf; else delete doc.fodecRate; }
+      if (!figee && fabrique) { const tf = Number(bridge.tauxFodec()) || 0; if (tf > 0) doc.fodecRate = tf; else delete doc.fodecRate; }
     }
     appliquerRegles();
     let ttnConnu = null;   // l'état El Fatoora de la pièce, lu au serveur après le dessin (la frise, les gestes)
@@ -6614,15 +6560,14 @@
         : '<button class="btn" id="more-btn" aria-label="Autres actions">Plus ▾</button>'}<div class="more-list" id="more-list" hidden>
             ${emailDansPlus || ((isInv || isAv) && !isNew) ? `<button id="email">Envoyer par ${charte ? 'e-mail' : 'email'}…</button>` : ''}
             <div class="ml-ligne"><button id="wa">Envoyer par WhatsApp…</button>${info('wa.envoi')}</div>
-            ${((locked && (isInv || isAv)) || (doc.type === 'devis' && doc.status !== 'brouillon')) && doc.status !== 'annulée' && !C.estTicket(doc) && bridge.lienClient ? '<button id="lien-client">Lien pour le client…</button>' : ''}
+            ${((locked && (isInv || isAv)) || (doc.type === 'devis' && doc.status !== 'brouillon')) && doc.status !== 'annulée' && !C.estTicket(doc) ? '<button id="lien-client">Lien pour le client…</button>' : ''}
             ${convDansPlus ? `<div class="ml-titre">Transformer en…</div>${convBoutons}<div class="ml-sep"></div>` : ''}
             ${!isAv ? `<button id="dup">Dupliquer</button><button id="as-template">Enregistrer comme modèle…</button>` : ''}
             ${hasSerials ? `<button id="serials">Numéros de série livrés…</button>` : ''}
             ${isInv ? `<div class="ml-ligne"><button id="make-recurring">Rendre récurrent (contrat)…</button>${info('ed.recurring')}</div>` : ''}
             ${locked && isInv && doc.status !== 'annulée' ? `<button id="credit">Créer un avoir…</button>` : ''}
             ${locked && (isInv || isAv) && doc.status !== 'annulée' ? `<div class="ml-ligne"><button id="teif">Fichier pour El Fatoora (TEIF)…</button>${info('ed.teif')}</div>` : ''}
-            ${locked && (isInv || isAv) && doc.status !== 'annulée' && !C.estTicket(doc) && bridge.signerPiece && !aVenir('efacture') ? `<div class="ml-ligne"><button id="signer">Signer (DigiGo)…</button>${info('ed.signer')}</div>` : ''}
-            ${canUnlock ? `<button id="unlock">Modifier malgré l'émission…</button>` : ''}
+            ${locked && (isInv || isAv) && doc.status !== 'annulée' && !C.estTicket(doc) && !aVenir('efacture') ? `<div class="ml-ligne"><button id="signer">Signer (DigiGo)…</button>${info('ed.signer')}</div>` : ''}
             ${!figee ? `<button id="del" class="danger">Supprimer</button>` : ''}
           </div></div>` : '');
     const teteClassique = () => `<div class="page-head">
@@ -6661,7 +6606,7 @@
     const teteCharte = () => `<div class="page-head ed-tete">
         ${retourListe(backTo, isQ ? 'devis' : isExtra ? 'autres pièces' : 'factures')}<div class="ed-titre">
           <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="${h(backTo)}" class="ed-retour">${isQ ? 'Devis' : isExtra ? 'Proforma, bons et contrats' : C.estLiberal(company()) ? 'Notes d\'honoraires' : 'Factures'}</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${h(doc.number || title)}</span></div>
-          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
+          <div class="ed-h1"><h1>${h(title)}</h1>${pastilleStatut()}<span class="ed-enreg" id="ed-enreg"${isNew || figee || (conflitPiece && conflitPiece.id === doc.id) ? ' hidden' : ''}><span id="ed-enreg-i" style="display:contents">${lfIc('coche', 14, 2.6)}</span><span id="ed-enreg-t">enregistré</span></span>${isNew && !figee && bridge.brouillon(doc.type).garde() ? `<span class="ed-enreg ac-garde" id="ed-garde"${reprisDoc ? '' : ' hidden'} title="Gardé sur cet appareil : si l'onglet se ferme, la pièce se reprend.">${lfIc('nuage', 14, 2)}brouillon gardé à chaque frappe</span>` : ''}<span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
           ${doc.recurringId && !charte ? `<div class="small muted">Générée par un contrat récurrent — <a href="#/contrat/${h(doc.recurringId)}">voir le contrat</a></div>` : ''}
         </div>
         <div class="actions">
@@ -6808,7 +6753,7 @@
         // (1.381.0) Tant que la facture électronique est « à venir », la signature et le dépôt ne se proposent pas :
         // une seule étape les annonce, sans bouton. Le jour où elle ouvre, les deux étapes reviennent d'elles-mêmes.
         ...(aVenir('efacture') ? [{ t: 'El Fatoora', fait: false, d: '<span class="pastille-avenir">À venir</span>' }] : [
-        { t: 'Signée', fait: signee, d: signee ? 'DigiGo' : 'DigiGo, à faire', g: !signee && bridge.signerPiece && roleBarre() !== 'commercial' ? '<button type="button" class="btn btn-sm" data-frise="signer">Signer</button>' : '' },
+        { t: 'Signée', fait: signee, d: signee ? 'DigiGo' : 'DigiGo, à faire', g: !signee && roleBarre() !== 'commercial' ? '<button type="button" class="btn btn-sm" data-frise="signer">Signer</button>' : '' },
         { t: 'El Fatoora', fait: e === 'acceptee', alerte: e === 'refusee' || e === 'retenue',
           d: C.estDemo(data) ? 'jamais : entreprise d\'essai' : e === 'acceptee' ? `acceptée${ttn.reference ? ` · ${h(ttn.reference)}` : ''}` : e === 'refusee' ? 'refusée : le motif est dans « Fichier pour El Fatoora »' : e === 'retenue' ? 'retenue : à reprendre' : e === 'deposee' ? 'déposée, en attente' : e === 'a_envoyer' || e === 'signee' ? 'en route' : 'partira après la signature' },
         ]),
@@ -7124,7 +7069,7 @@
         <span><b>Cette facture est annulée : elle ne se modifie plus.</b> Elle reste dans la
         numérotation, et plus rien n'est dû : elle ne compte ni dans le chiffre d'affaires, ni dans la
         TVA, ni dans ce qui part chez ton comptable. ${info('ed.annulee')}</span>
-        <span class="lock-go"><button class="btn btn-sm" id="lock-uncancel">Rétablir la facture</button></span></div>` : `<div class="banner info lock-banner">${charte ? lfIc('cadenas', 18) : ''}
+        </div>` : `<div class="banner info lock-banner">${charte ? lfIc('cadenas', 18) : ''}
         <span><b>${charte ? (isAv ? 'Émis : il ne se modifie plus' : 'Émise : elle ne se modifie plus') : 'Cette pièce est émise : elle ne se modifie plus.'}</b> <span class="tel-detail">${charte ? 'Un numéro ne désigne jamais deux contenus.' : `C'est la règle qui rend une
         numérotation crédible — un numéro attribué ne doit jamais désigner deux contenus différents.`}
         ${isInv && doc.status !== 'annulée'
@@ -7142,11 +7087,6 @@
             // suivante est le paiement (l'en-tête le porte), ou la correction est déjà faite. Une
             // facture émise et impayée montrait TROIS verts (U-11, vu au test humain, 10.12.0).
             ? `<button class="btn btn-sm ${!charte && bal && bal.remaining <= 0.0005 && !bal.credits.length ? 'btn-primary' : ''}" id="lock-credit">Corriger par un avoir…</button>` : ''}
-          ${canUnlock ? '<button class="btn btn-sm" id="lock-unlock">Modifier quand même…</button>'
-            // La raison vient de `motifVerrou` (10.12.0) : le bandeau et sa bulle la lisent au même
-            // endroit. Avant, une facture payée en ENTIER se disait « déjà payée en partie ».
-            : (!bridge.emettre && isInv && doc.status !== 'annulée'
-              ? `<span class="small" title="${h(verrou.long)}">Plus déverrouillable${verrou.court ? ` (${h(verrou.court)})` : ''}</span>` : '')}
         </span></div>`}
       ${!clos ? '' : charte ? (() => {
         // (maquette « mois clôturé ») Le mois de la pièce, sa date, et le geste qui ne perd rien.
@@ -7341,7 +7281,7 @@
         // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
         if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
         // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
-        if (isNew && bridge.brouillon && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
+        if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
       }, 1500);
     }
     const enregTimer = setInterval(() => { if (!document.contains(head)) clearInterval(enregTimer); else majEnreg(); }, 30000);
@@ -7350,7 +7290,7 @@
     // serveur : un devis prend son numéro à l'enregistrement, une facture s'y enregistre seule dès son client et une ligne.
     // L'onglet fermé ne perd rien ; « Nouveau devis » (ou « Nouvelle facture ») propose de la reprendre. `var` et fonctions :
     // `touch()` peut venir avant ces lignes pendant la mise en place de la page.
-    var brouillonD = isNew && charte && !figee && bridge.brouillon ? bridge.brouillon(doc.type) : null, brouillonDTimer = null, etatGardeLocal = '';
+    var brouillonD = isNew && charte && !figee ? bridge.brouillon(doc.type) : null, brouillonDTimer = null, etatGardeLocal = '';
     function gardeLocale() { return !!brouillonD && brouillonD.garde() && !data.documents.some(d => d.id === doc.id); }
     function docADuContenu() { return !!doc.clientId || (doc.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (doc.attachments || []).length > 0; }
     async function garderDocMaintenant() {
@@ -7401,7 +7341,7 @@
       avantSortie: () => garderDocMaintenant(),
       gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet appareil : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
       rouvrir: () => { const cible = `#/doc/new/${doc.type}`, copie = deepCopy(doc); docReprise = { hash: cible, doc: copie }; navigate(cible); },
-      posteSansGarde: () => isNew && charte && !!bridge.brouillon && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
+      posteSansGarde: () => isNew && charte && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
     });
     // (1.164.0, maquettes facture et devis « … commencée à reprendre ») La page neuve propose ce qui a été commencé : le
     // brouillon gardé sur cet appareil (onglet fermé avant d'enregistrer), sinon, pour une facture ou un avoir, un brouillon
@@ -8641,7 +8581,7 @@
       const enc = cl && isInv ? C.depassementEncours(data, doc, co) : null;
       // (1.328.0) « Ou demande l'accord » sous une demande déjà faite redisait le geste fait : dès qu'une demande existe sur
       // la pièce, c'est le bandeau de l'accord (au-dessus) qui dit où elle en est — demandée, à redemander, donnée.
-      const regleAccord = !!(co.encoursAccord && accordsEnLigne() && !estResponsable());
+      const regleAccord = !!(co.encoursAccord && !estResponsable());
       const aE = enc && regleAccord ? accordDe(doc.id, 'encours') : null;
       const suiteEnc = !regleAccord ? (estResponsable() ? 'Fais-la régler avant, ou émets quand même : c\'est toi qui décides.' : 'Fais-la régler avant, ou émets quand même.')
         : aE ? '' : 'Fais-la régler avant, ou demande l\'accord.';
@@ -8960,7 +8900,7 @@
                s'offrait sur une facture que personne n'avait réglée, pour la retenue entière. */''}${t.withholding && s.status !== 'annulée' ? (rsSubie.operee > 0.0005 || s.withholdingCertificate
             ? `<label class="check"><input type="checkbox" id="rs-cert" ${s.withholdingCertificate ? 'checked' : ''}> Attestation de retenue à la source reçue (${C.money(rsSubie.operee, cur)}${rsSubie.operee < rsSubie.due - 0.0005 ? ` retenus sur ${C.money(rsSubie.due, cur)}` : ''}) ${info('compta.rs')}</label>`
             : `<span class="small muted">La retenue (${C.money(rsSubie.due, cur)}) naîtra quand le client paiera : il te remettra alors son attestation. ${info('compta.rs')}</span>`) : ''}
-          ${bridge.emettre ? '' : s.status === 'annulée' ? `<span class="muted small">Facture annulée.</span><button class="btn btn-ghost btn-sm" id="uncancel">Rétablir</button>` : (!b.paid && !b.credits.length ? `<button class="btn btn-ghost btn-sm" id="cancel-inv">Marquer annulée…</button>` : '')}
+          
         </div>`;
       // « ✎ » et « ✕ », deux pictogrammes muets en bout de ligne — le second supprimait un paiement
       // sans dire lequel (10.12.0, la règle 7.29.0 : une ligne, un menu, des phrases).
@@ -9031,16 +8971,6 @@
       if ($('#pay2')) $('#pay2').onclick = () => paymentForm(s, () => render());
       if ($('#rembourser')) $('#rembourser').onclick = () => paymentForm(s, () => render(), null, true);
       if ($('#rs-cert')) $('#rs-cert').onchange = e => { s.withholdingCertificate = e.target.checked; save(true); };
-      if ($('#cancel-inv')) $('#cancel-inv').onclick = async () => {
-        // La clôture passe AVANT la question (7.6.0) : répondre « oui » pour s'entendre dire non.
-        if (closedBlock(s.date, 'Cette facture')) return;
-        if (!await confirmDialog(`Marquer ${s.number} comme annulée ? La facture reste dans la numérotation. La façon conforme de corriger une facture émise est d'établir un avoir.`, 'Marquer annulée')) return;
-        s.status = 'annulée'; save(true); render();
-      };
-      if ($('#uncancel')) $('#uncancel').onclick = () => {
-        if (closedBlock(s.date, 'Cette facture')) return;
-        s.status = 'envoyée'; save(true); render();
-      };
     }
 
     // --- actions
@@ -9213,15 +9143,14 @@
     function persist() {
       if (enLecture('documents')) return refus('#save', refusLecture('documents'));
       { const dIll = dateIllisibleDans($('#view')); if (dIll) { refus(dIll, DATE_ILLISIBLE); return false; } }
-      if (bridge.dessinerAbonnement && !data.documents.some(d => d.id === doc.id) && licenceBlock('Créer un nouveau document')) return false;
+      // Licence : seule la CRÉATION est retenue, et avant le contrôle de la saisie. Modifier ou corriger une pièce
+      // existante reste possible — sinon une licence expirée empêcherait de réparer une faute de frappe.
+      if (!data.documents.some(d => d.id === doc.id) && licenceBlock('Créer un nouveau document')) return false;
       if (!validate()) return false;
       // L'ancienne date compte autant que la nouvelle : déplacer une pièce hors d'un mois clos
       // contournerait la clôture aussi sûrement que d'en créer une dedans.
       const was = (data.documents.find(d => d.id === doc.id) || {}).date;
       if (closedBlock([was, doc.date], 'Ce document')) return false;
-      // Licence : seule la CRÉATION est retenue. Modifier ou corriger une pièce existante reste
-      // possible — sinon une licence expirée empêcherait de réparer une faute de frappe.
-      if (!data.documents.some(d => d.id === doc.id) && licenceBlock('Créer un nouveau document')) return false;
       if ((isQ || isExtra) && !doc.number) doc.number = C.nextNumber(data, doc.type, doc.date);
       if (isAv) { const inv = doc.creditOf ? docById(doc.creditOf) : null; doc.creditOfNumber = inv ? inv.number : ''; }
       const idx = data.documents.findIndex(d => d.id === doc.id);
@@ -9278,7 +9207,7 @@
       // Avant `nextNumber` : le compteur est écrit même quand l'enregistrement échoue ensuite. Un
       // garde-fou posé après aurait troué la numérotation à chaque tentative refusée.
       if (closedBlock(doc.date, 'Cette pièce')) return false;
-      if ((bridge.dessinerAbonnement || !data.documents.some(d => d.id === doc.id)) && licenceBlock('Émettre une nouvelle pièce')) return false;
+      if (licenceBlock('Émettre une nouvelle pièce')) return false;
       // (plateforme) Le numéro vient du serveur, à l'émission, plus bas.
       // Le timbre se fige ici, avec le numéro : les deux deviennent définitifs au même instant.
       // Sans ça, changer le réglage du timbre réécrivait le total des factures déjà envoyées.
@@ -9300,7 +9229,7 @@
         Object.assign(doc, await bridge.emettre(deepCopy(doc), deepCopy(clientById(doc.clientId) || null), C.computeTotals(doc, company()).netToPay));
       } catch (e) {
         // (brique 100) Au-delà de l'encours sans accord : le refus propose de le demander.
-        if (e && e.bouton === 'ventes.accord.demander' && bridge.demanderAccord) demanderAccordPour(doc, e, persist);
+        if (e && e.bouton === 'ventes.accord.demander') demanderAccordPour(doc, e, persist);
         // (maquette « coupure ») Le réseau a lâché pendant l'émission : on ne sait pas si le serveur l'a reçue. La pièce
         // garde son identifiant, le serveur refuse d'émettre deux fois la même : un nouvel essai ne crée jamais deux numéros.
         else if (charte && (navigator.onLine === false || (e && (e.name === 'TypeError' || /hors ligne|réseau|failed to fetch|networkerror|load failed/i.test(String(e.message || e)))))) coupureEmission();
@@ -9316,7 +9245,6 @@
       // L'INSTANT de l'émission : c'est lui qui ordonne la sortie de stock dans sa journée (rapport QA
       // E-10) — un brouillon créé le matin et émis le soir, après un achat, sort après cet achat.
       doc.issuedTs = Date.now();
-      unlockedIds.delete(doc.id);
       persist();
       const ditEmis = `${C.docLabel(doc.type, company())} ${doc.number} émis${isInv ? 'e' : ''}`;
       // (1.303.0) Émise dans la période que le cabinet a validée : le message offre de le lui dire, la phrase prête.
@@ -9330,7 +9258,7 @@
     bindBack(backTo);
     // (1.303.0) Lu d'avance : la fenêtre d'émission dit déjà la période que le cabinet a validée.
     if ((isInv || isAv) && !isIssued()) valideParLeCabinet();
-    if ($('#save')) $('#save').onclick = () => { if (persist()) { if (changeApresEnvoi) toastUndo(`Enregistré : ${doc.number} — personne ne l'a dit à ${nomClientPiece(doc) || 'ton client'}`, () => { const x = docById(doc.id); if (x) renvoyerDevis(x); }, 'Le renvoyer'); else toast(isQ || isExtra ? 'Enregistré : ' + doc.number : 'Brouillon enregistré'); unlockedIds.delete(doc.id); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };
+    if ($('#save')) $('#save').onclick = () => { if (persist()) { if (changeApresEnvoi) toastUndo(`Enregistré : ${doc.number} — personne ne l'a dit à ${nomClientPiece(doc) || 'ton client'}`, () => { const x = docById(doc.id); if (x) renvoyerDevis(x); }, 'Le renvoyer'); else toast(isQ || isExtra ? 'Enregistré : ' + doc.number : 'Brouillon enregistré'); if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); } };
     if ($('#issue')) $('#issue').onclick = async () => {
       // `data-busy` sur le bouton : il se désactive VISIBLEMENT pendant le geste. Un bouton qui
       // refuse en silence fait recliquer (règle 7.0.0) ; celui-ci dit qu'il travaille.
@@ -9339,7 +9267,7 @@
       b.dataset.busy = '1'; b.disabled = true;
       try {
         if (enLecture('documents')) { refus('#issue', refusLecture('documents')); return; }
-        if (bridge.dessinerAbonnement && licenceBlock('Émettre une nouvelle pièce')) return;
+        if (licenceBlock('Émettre une nouvelle pièce')) return;
         if (!validate()) return;
         if (bloqueParEfacture(doc)) return;
         // (#28, ROB-5) Sans réseau, le numéro ne peut pas être pris : le dire AVANT le récapitulatif (« un refus se dit avant
@@ -9451,10 +9379,6 @@
       });
     }
     if ($('#del')) $('#del').onclick = () => supprimerCeBrouillon();
-    if ($('#unlock')) $('#unlock').onclick = async () => {
-      if (!await confirmDialog(`Modifier ${doc.number} après émission ? Ce n'est pas conforme : une facture émise se corrige par un avoir. À réserver à une erreur repérée avant l'envoi au client.`, 'Modifier quand même')) return;
-      unlockedIds.add(doc.id); render();
-    };
     if ($('#dup')) $('#dup').onclick = () => { untouch(); duplicateDoc(doc); };
     // Refacturer la totalité d'un devis déjà facturé est légitime (une commande annulée puis
     // reprise) mais ce n'est jamais le geste ordinaire : on nomme d'abord ce qui existe déjà.
@@ -9637,7 +9561,7 @@
       sel.value = b.dataset.statut; sel.dispatchEvent(new Event('change', { bubbles: true }));
       const sv = $('#save'); if (sv) sv.click();
     });
-    if (charte && isInv && !figee && !isNew && accordsEnLigne()) {
+    if (charte && isInv && !figee && !isNew) {
       // (1.328.0) Ce que le panneau dessine, en un mot : la décision d'un autre à prendre (et si elle est périmée), sinon
       // l'état de l'accord de la pièce. Relu au serveur, un mot qui change redessine le geste.
       const motGeste = () => {
@@ -9665,8 +9589,6 @@
     if ($('#abo-voir')) $('#abo-voir').onclick = () => allerAbonnement();
     if ($('#abo-renouveler')) $('#abo-renouveler').onclick = () => allerAbonnement();
     brancherQuestions();
-    if ($('#lock-unlock')) $('#lock-unlock').onclick = () => { const u = $('#unlock'); if (u) u.onclick(); };
-    if ($('#lock-uncancel')) $('#lock-uncancel').onclick = () => { const u = $('#uncancel'); if (u) u.onclick(); };
     // Email et WhatsApp partent par la MÊME porte : un brouillon sans numéro ne part par aucun des deux.
     const envoyerPar = (envoi, geste) => async () => {
       // La porte de l'exemple AVANT tout le reste : sinon on explique d'abord comment émettre une
@@ -9748,7 +9670,7 @@
       const emise = locked && (isInv || isAv);
       const annulee = doc.status === 'annulée' || (bal && bal.annulee);
       const envois = ((stored && stored.emails) || []).filter(x => !/^relance/.test(x.kind || ''));
-      const peutCorriger = !accordsEnLigne() || estResponsable();
+      const peutCorriger = estResponsable();
       const nbGestes = C.documentHistory(st, data, company()).length;
       const a = [];
       if (emise && !annulee) {
@@ -9759,7 +9681,7 @@
         // (1.308.0) Une facture échue se relance même remise de la main à la main : la page Relances la compte déjà.
         if (isInv && bal && bal.remaining > 0.0005 && (envois.length || C.overdueInvoices(data, company()).some(x => x.doc.id === st.id))) a.push({ icon: 'cloche', label: 'Relancer', hint: 'le rappel courtois, prêt à partir', run: () => relancerPiece(st) });
         a.push({ titre: 'Légal' });
-        if ($('#signer')) a.push({ icon: 'modifier', label: 'Signer par DigiGo', hint: ttnConnu && ttnConnu.etat && ttnConnu.etat !== 'a_signer' ? 'signée' : estResponsable() ? 'à faire' : 'le propriétaire signe', off: !estResponsable() && !!accordsEnLigne(), run: parBouton('signer') });
+        if ($('#signer')) a.push({ icon: 'modifier', label: 'Signer par DigiGo', hint: ttnConnu && ttnConnu.etat && ttnConnu.etat !== 'a_signer' ? 'signée' : estResponsable() ? 'à faire' : 'le propriétaire signe', off: !estResponsable(), run: parBouton('signer') });
         if ($('#teif')) a.push({ icon: 'facture', label: 'El Fatoora', hint: ttnConnu ? ({ acceptee: 'acceptée', refusee: 'refusée : voir le motif', retenue: 'retenue : à reprendre', deposee: 'déposée, en attente', a_envoyer: 'en route', signee: 'en route', a_signer: 'après la signature' })[ttnConnu.etat] || 'après la signature' : 'après la signature', run: parBouton('teif') });
         if ($('#teif')) a.push({ icon: 'pdf', label: 'Fichier El Fatoora (TEIF)', hint: 'le fichier signé', run: parBouton('teif') });
         if (isInv) {
@@ -10474,9 +10396,9 @@
         // (il porte lui-même « Créer ma vraie entreprise »).
         $$('#view .lock-banner:not([id]), #view > .demo-banner').forEach(x => x.remove());
       };
-      if (avecFrise && C.estDemo(data)) bandeauEmise('gris', 'info', 'Entreprise d\'exemple : cette facture ne part jamais à El Fatoora', 'Elle se signe pour que tu voies le geste, mais rien n\'est déposé à la TTN : l\'exemple sert à apprendre. Ta vraie entreprise, elle, enverra chaque facture signée.', (!!bridge.aUneVraieEntreprise && bridge.aUneVraieEntreprise() === false ? 'Créer ma vraie entreprise' : 'Quitter l\'exemple'), demoSortie);
+      if (avecFrise && C.estDemo(data)) bandeauEmise('gris', 'info', 'Entreprise d\'exemple : cette facture ne part jamais à El Fatoora', 'Elle se signe pour que tu voies le geste, mais rien n\'est déposé à la TTN : l\'exemple sert à apprendre. Ta vraie entreprise, elle, enverra chaque facture signée.', (bridge.aUneVraieEntreprise() === false ? 'Créer ma vraie entreprise' : 'Quitter l\'exemple'), demoSortie);
 
-      if (avecFrise && bridge.etatsTtnDe) bridge.etatsTtnDe([doc.id]).then(r => {
+      if (avecFrise) bridge.etatsTtnDe([doc.id]).then(r => {
         const f = friseIci(); const e = r && r[doc.id];
         if (!f) return;
         ttnConnu = e || null;
@@ -10606,7 +10528,7 @@
   // sur le devis (`reponse`) : la frise, les envois et la liste la redisent.
   const COMMENT_REPONSE_DEVIS = { telephone: 'au téléphone', email: 'par e-mail', signe: 'devis signé reçu' };
   async function noterReponseDevis(st, statut, quoi) {
-    const p = bridge.profil ? await bridge.profil().catch(() => null) : null;
+    const p = await bridge.profil().catch(() => null);
     st.status = statut;
     st.reponse = { statut, le: quoi.le || C.today(), ...(quoi.comment ? { comment: quoi.comment } : {}), ...(quoi.motif ? { motif: quoi.motif } : {}), ...(p && p.nom ? { par: p.nom.trim().split(/\s+/)[0] } : {}) };
     save(true);
@@ -10793,7 +10715,7 @@
     // (1.356.5) Le seuil de la retenue (`retenue.seuil`, lu au serveur) se pose ICI aussi, comme l'éditeur le pose sur un
     // brouillon de facture : sans lui, « Si le devis devient une facture » retenait 1 % d'un devis sous le seuil, et
     // l'acompte s'annonçait « 382,704 DT » pour une facture qui en fera 386,560. L'annonce et la pièce, un constructeur (E-02).
-    if (bridge.seuilRetenue) { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
+    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
     // (1.388.42, FISC-1) La FODEC du devis passe à la facture : son taux, pour que l'annonce (acompte, solde) la compte.
     if (Number(quote.fodecRate) > 0) inv.fodecRate = Number(quote.fodecRate);
     return inv;
@@ -10807,7 +10729,7 @@
     if (orig.reponse && orig.reponse.statut === 'accepté') return;
     const rep = { statut: 'accepté', le: C.today() };
     orig.reponse = rep;
-    if (bridge.profil) bridge.profil().then(p => { if (p && p.nom && orig.reponse === rep) { rep.par = p.nom.trim().split(/\s+/)[0]; save(true); } }).catch(() => {});
+    bridge.profil().then(p => { if (p && p.nom && orig.reponse === rep) { rep.par = p.nom.trim().split(/\s+/)[0]; save(true); } }).catch(() => {});
   }
   // (1.362.2, bout en bout 26) Un avoir d'ANNULATION TOTALE reprend le timbre de la facture qu'il annule : sans lui, la
   // facture « annulée » laisse un dinar dû pour toujours. Une règle pour le motif cliqué et pour « Avoir total » (À VÉRIFIER).
@@ -11135,7 +11057,7 @@
         if (enLecture('documents')) return refus($('[name=amount]', root), refusLecture('documents'));
         // (plateforme) 1.75.0 — le refus dit ce qui est attendu (recette du 20/10/2026 : « Montant invalide. »).
         if (!(Number(v.amount) > 0)) return refus($('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-        if (bridge.emettre && (String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus($('[name=amount]', root), `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
+        if ((String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus($('[name=amount]', root), `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
         if (!v.date) return refus($('[name=date]', root), 'Date obligatoire.');
         if ($('[name=exchangeRate]', root) && !(Number(v.exchangeRate) > 0)) return refus($('[name=exchangeRate]', root), 'Taux du jour invalide : saisis combien de dinars valait une unité de la devise ce jour-là.');
         const ech = rend ? '' : echeanceEffet(v);
@@ -11392,10 +11314,9 @@
           catch (e) { toast(plainError(e), true); }
         };
         $('#rv-mail', root).onclick = async () => {
-          if (!await messagerie()) return;
           const b = $('#rv-mail', root); b.disabled = true; b.textContent = 'Préparation…';
           try {
-            await bridge.composeMail({ to: c.email || '', mode: modeEnvoi(), ...C.mailReleve(releve(), company()) });
+            await bridge.composeMail({ to: c.email || '', ...C.mailReleve(releve(), company()) });
             // (1.379.7, issue 15 V-5) La fenêtre reste ouverte après l'envoi : « Exporter en PDF », que le message conseille, y est.
             b.disabled = false; b.textContent = 'Envoyer au client…';
             toast('Message ouvert dans ta messagerie, sans le relevé : un navigateur ne sait pas le joindre. « Exporter en PDF » l\'enregistre ; joins-le ensuite au message.');
@@ -11432,7 +11353,7 @@
   // Soumise à la facture électronique, une pièce dont le fichier serait refusé ne s'émet pas : c'est dit
   // avant le numéro (le serveur le refuserait de toute façon).
   function bloqueParEfacture(doc) {
-    if (!bridge.teifDuServeur || aVenir('efacture') || !company().efacture || !['facture', 'avoir'].includes(doc.type) || C.estTicket(doc)) return false;
+    if (aVenir('efacture') || !company().efacture || !['facture', 'avoir'].includes(doc.type) || C.estTicket(doc)) return false;
     // Chargé à l'ouverture de la pièce ; s'il manque encore (réseau lent), on ne laisse pas passer sans contrôle.
     if (!window.SkanTeif) { chargerTeif(); toast('Un instant : le contrôle de la facture électronique se charge. Réessaie dans quelques secondes.', true); return true; }
     const cl = clientById(doc.clientId) || null;
@@ -11448,7 +11369,7 @@
     const orig = doc.type === 'avoir' && doc.creditOf ? docById(doc.creditOf) : null;
     // (plateforme) Le fichier du serveur, écrit à l'émission : c'est lui qui sera signé et envoyé (brique 80).
     // Une pièce qui n'en a pas (émise avant, ou d'une entreprise non soumise à la fiche incomplète) : celui de l'écran.
-    const duServeur = bridge.teifDuServeur ? await bridge.teifDuServeur(doc).catch(() => null) : null;
+    const duServeur = await bridge.teifDuServeur(doc).catch(() => null);
     const r = duServeur ? { ok: true, xml: duServeur.xml, nom: duServeur.nom, bloquants: [], remarques: T.controleTeif(doc, cl, company()).remarques } : T.teifXml(doc, cl, company(), { facture: orig });
     if (!r.ok) { manquesTeif(r.bloquants, cl, false); return; }
     // Un fichier fait pour être signé et déposé à la TTN part de l'ordinateur : depuis l'exemple, il
@@ -11457,11 +11378,10 @@
     const chemin = await bridge.saveText(r.nom, r.xml);
     if (!chemin) return;
     modal(`<h2>Le fichier El Fatoora est prêt</h2>
-      <p><b>${h(r.nom)}</b> est ${bridge.teifDuServeur ? 'dans tes Téléchargements' : 'enregistré'}. ${duServeur && duServeur.signe ? `Il est signé${duServeur.titulaire ? ` par ${h(duServeur.titulaire)}` : ''} (DigiGo).${bridge.ttnDansLaFenetre ? '' : ' Il reste un geste :'}` : bridge.ttnDansLaFenetre ? 'Il reste deux gestes :' : 'Il reste deux gestes, faits avec les outils de ton entreprise :'}</p>
-      ${duServeur && duServeur.signe && bridge.ttnDansLaFenetre ? '<div id="teif-ttn"></div>' : `<ol class="teif-suite">
-        <li><b>Le signer</b> ${bridge.signerPiece ? 'avec « Signer (DigiGo)… », dans le menu « Plus » de la pièce (ou avec ta clé TunTrust)' : 'avec ta signature électronique (certificat TunTrust, sur clé ou avec DigiGo)'}.</li>
-        ${bridge.ttnDansLaFenetre ? '<li><b>Le déposer</b> : une fois signé, SkanFact le dépose lui-même à la TTN, et te dit ce qu\'elle en fait.</li>' : `<li><b>Le déposer</b> sur la plateforme El Fatoora de Tunisie TradeNet. Elle te rend la facture
-        validée, avec sa référence et son code QR : c'est elle qui fait foi, garde-la.</li>`}
+      <p><b>${h(r.nom)}</b> est dans tes Téléchargements. ${duServeur && duServeur.signe ? `Il est signé${duServeur.titulaire ? ` par ${h(duServeur.titulaire)}` : ''} (DigiGo).` : 'Il reste deux gestes :'}</p>
+      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : `<ol class="teif-suite">
+        <li><b>Le signer</b> avec « Signer (DigiGo)… », dans le menu « Plus » de la pièce (ou avec ta clé TunTrust).</li>
+        <li><b>Le déposer</b> : une fois signé, SkanFact le dépose lui-même à la TTN, et te dit ce qu'elle en fait.</li>
       </ol>`}
       ${r.remarques.length ? `<p class="small">À relire : ${r.remarques.map(x => h(x.message)).join(' ')}</p>` : ''}
       <p class="small muted">Le fichier suit le format TEIF ${h(T.VERSION)} publié par la TTN. Qui est tenu à la
@@ -11469,7 +11389,7 @@
       <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
-        if (bridge.ttnDansLaFenetre && $('#teif-ttn', root)) bridge.ttnDansLaFenetre($('#teif-ttn', root), doc, duServeur, close);
+        if ($('#teif-ttn', root)) bridge.ttnDansLaFenetre($('#teif-ttn', root), doc, duServeur, close);
       });
   }
 
@@ -11495,7 +11415,7 @@
   const refusLecture = (partie, fait) => `Ton rôle te laisse lire ${NOMS_EN_LECTURE[partie] || 'cette partie de l\'entreprise'}, pas ${pronomLecture(NOMS_EN_LECTURE[partie] || 'cette')} modifier : rien n'a été ${fait || 'enregistré'}. Le propriétaire ou un administrateur peut te donner le rôle qui le permet.`;
   // Un brouillon fait par un autre (brique 117 ; 03 § 1) : seul son auteur, le propriétaire ou un administrateur le
   // supprime. Le serveur dit l'auteur de chaque pièce qu'un autre a faite ; le geste se refuse AVANT, en le disant.
-  const auteurAutre = (partie, id) => (bridge.auteurAutre ? bridge.auteurAutre(partie, id) : null);
+  const auteurAutre = (partie, id) => bridge.auteurAutre(partie, id);
   const refusAuteur = (auteur, quoi) => `${quoi} a été fait par ${auteur || 'quelqu\'un d\'autre'} : seul son auteur, le propriétaire ou un administrateur le supprime. Rien n'a été supprimé.`;
   // Le bandeau d'une page dont la partie principale se lit seulement : dit avant le premier geste.
   // (1.388.60, issue 22, ROLE-3) La partie qui décide du bandeau est celle où se fait le TRAVAIL de la page : en Trésorerie,
@@ -11504,21 +11424,21 @@
   function bandeauLecture(name) {
     const p = PARTIE_DU_TRAVAIL[name] || (PARTIES_DES_PAGES[name] || [])[0];
     // Le travail s'écrit, une partie voisine non : une phrase précise, jamais « Lecture seule ».
-    if (p && bridge.droitsDossier && !enLecture(p) && (PARTIES_DES_PAGES[name] || []).includes('accounts') && enLecture('accounts') && !$('#bandeau-lecture')) {
+    if (p && !enLecture(p) && (PARTIES_DES_PAGES[name] || []).includes('accounts') && enLecture('accounts') && !$('#bandeau-lecture')) {
       const t = $('#view .page-head');
       if (t) t.insertAdjacentHTML('afterend', `<div class="banner info" id="bandeau-lecture" data-lecture-partielle><span>Tu enregistres les mouvements, les virements et le rapprochement. Créer ou modifier un compte (la caisse, la banque) reste à ${h(quiCreeLesComptes())}.</span></div>`);
       return;
     }
     // (1.388.95) Le stock se lit, mais l'inventaire compté par un autre se valide ici : « Lecture seule » dirait le contraire.
-    if (name === 'stock' && p && bridge.droitsDossier && enLecture(p) && (bridge.droitsDossier() || {}).validerInventaire && !$('#bandeau-lecture')) {
+    if (name === 'stock' && p && enLecture(p) && bridge.droitsDossier().validerInventaire && !$('#bandeau-lecture')) {
       const t = $('#view .page-head');
       if (t) t.insertAdjacentHTML('afterend', `<div class="banner info" id="bandeau-lecture" data-lecture-partielle><span>Tu lis le stock sans le modifier, et tu valides ou refuses les inventaires qu'un autre a comptés (onglet Inventaire) : c'est ta validation qui fait entrer un écart dans le stock.</span></div>`);
       return;
     }
     // (COLLAB-15) Une page qui dit déjà sa lecture seule (Achats, Clients, Fournisseurs ont la leur) n'en reçoit pas une seconde.
-    if (!p || !bridge.droitsDossier || !enLecture(p) || $('#bandeau-lecture') || $$('#view .banner, #view .bandeau').some(x => /^\s*Lecture seule/.test(x.textContent))) return;
+    if (!p || !enLecture(p) || $('#bandeau-lecture') || $$('#view .banner, #view .bandeau').some(x => /^\s*Lecture seule/.test(x.textContent))) return;
     // (brique 121) La caisse vend par sa route à elle : qui la tient n'y est jamais « en lecture seule ».
-    if (name === 'caisse' && (bridge.droitsDossier() || {}).caisse) return;
+    if (name === 'caisse' && bridge.droitsDossier().caisse) return;
     const tete = $('#view .page-head');
     if (!tete) return;
     tete.insertAdjacentHTML('afterend', `<div class="banner info lock-banner" id="bandeau-lecture"><span><b>Lecture seule.</b> Ton rôle te laisse lire ${h(NOMS_EN_LECTURE[p] || 'cette page')}, pas ${pronomLecture(NOMS_EN_LECTURE[p] || 'cette')} modifier : un geste qui ${pronomLecture(NOMS_EN_LECTURE[p] || 'cette')} changerait sera refusé, en le disant.</span></div>`);
@@ -11757,7 +11677,6 @@
         minuteur = setTimeout(dessiner, 120);
       };
       $('#imp-fichier', layer).onclick = async () => {
-        if (!bridge.openText) return;
         let r;
         try { r = await bridge.openText({ title: T.titre }); } catch (e) { return toast(plainError(e), true); }
         if (!r || r.canceled) return;
@@ -12694,7 +12613,7 @@
         ...groupe('Lui écrire', [
           c.email ? { icon: 'email', label: 'Par e-mail', hint: h(c.email), run: () => bridge.composeMail({ to: c.email, subject: '', body: '', mode: 'mailto' }) }
             : { icon: 'email', label: 'Par e-mail', hint: 'pas d\'e-mail sur sa fiche', off: true },
-          c.phone && bridge.ouvrirWhatsApp ? { icon: 'message', label: 'Par WhatsApp', hint: h(c.phone), run: () => { const n = C.numeroWhatsApp(c.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
+          c.phone ? { icon: 'message', label: 'Par WhatsApp', hint: h(c.phone), run: () => { const n = C.numeroWhatsApp(c.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
             : { icon: 'message', label: 'Par WhatsApp', hint: 'pas de téléphone sur sa fiche', off: true }]),
         ...groupe('Créer pour lui', peutVendre ? [
           { icon: 'nouveau', label: 'Nouveau devis', hint: `Pour ${c.name}`, run: () => navigate('#/doc/new/devis/client/' + c.id) },
@@ -12722,7 +12641,7 @@
     };
 
     // El Fatoora : une facture de ce client refusée se dit en tête (lu par le pont, sans bloquer la page).
-    if (lfAvecTtn() && bridge.etatsTtnDe) {
+    if (lfAvecTtn()) {
       const ouvertes = factures.filter(d => balance(d).remaining > 0.0005).map(d => d.id);
       if (ouvertes.length) void bridge.etatsTtnDe(ouvertes).then(r => {
         const id = Object.keys(r || {}).find(k => r[k] && r[k].etat === 'refusee');
@@ -12982,13 +12901,13 @@
 
   // Ce que la personne peut écrire dans le dossier (plateforme, brique 99) : sans point de contact, tout.
   function peutEcrireDossier(partie) {
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
+    const d = bridge.droitsDossier();
     return !d || !d.ecrivables || d.ecrivables.includes(partie);
   }
   // (plateforme, 03/11/2026 — 16 § 10.1, point 4 ; à sortir avec le Personnel, A1) Le rôle ne lit pas la paie d'une
   // entreprise qui en a une (la comptabilité interne, la lecture) : ses soldes, sa prévision, son résultat et ses marges
   // sont sans elle. L'écran le dit, sans un nom ni un montant (le serveur n'en donne pas).
-  function paieCachee() { const d = bridge.droitsDossier ? bridge.droitsDossier() : null; return !!(d && d.paieCachee); }
+  function paieCachee() { const d = bridge.droitsDossier(); return !!(d && d.paieCachee); }
   function bandeauSansPaie(quoi, pluriel) {
     if (!paieCachee()) return '';
     return `<div class="bandeau ambre sans-paie" id="sans-paie" role="status">${lfIc('cadenas', 18, 2)}<span class="txt"><b>Sans la paie</b><span>Ton rôle ne voit pas les salaires : ${quoi} ne compte${pluriel ? 'nt' : ''} ni les salaires versés ou à verser, ni les avances, ni la CNSS et les impôts sur les salaires. Les chiffres complets se lisent avec le droit « Paie » : demande-les à ${h(company().managerName || 'la direction')}.</span></span></div>`;
@@ -13186,7 +13105,7 @@
         const enChamp = n => frMontant(n);
         // (FISC-9) Un produit fabriqué porte la FODEC sur la facture : son TTC la compte aussi, au taux du jour.
         const caseFabrique = $('input[name=fodec]', root);
-        const tauxFabrique = () => (caseFabrique && caseFabrique.checked && company().fodec === true && bridge.tauxFodec) ? (Number(bridge.tauxFodec()) || 0) : 0;
+        const tauxFabrique = () => (caseFabrique && caseFabrique.checked && company().fodec === true) ? (Number(bridge.tauxFodec()) || 0) : 0;
         const ttcDe = ht => { const f = tauxFabrique(); return C.computeTotals({ type: 'facture', applyStamp: false, ...(f ? { fodecRate: f } : {}), lines: [{ ...C.ligneDePanier({ unitPrice: ht, vatRate: Number(champTva.value) || 0 }, company()), ...(f ? { fodec: true } : {}) }] }, company()).totalTTC; };
         const majTtc = () => {
           const ht = lireMontant(champHt.value);
@@ -13327,17 +13246,15 @@
   let accordsVus = null;
   // (1.328.0) La relecture des demandes sur la page d'une facture qui attend son accord (une seule à la fois).
   let veilleAccord = null;
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && veilleAccord && /^#\/doc\//.test(location.hash) && bridge.accords) {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && veilleAccord && /^#\/doc\//.test(location.hash)) {
     const avant = JSON.stringify(accordsVus && accordsVus.accords.map(a => [a.id, a.statut]));
     lireAccords().then(() => { if (JSON.stringify(accordsVus.accords.map(a => [a.id, a.statut])) !== avant && !$('#modal-root').children.length) render(true); }, () => {});
   } });
-  const accordsEnLigne = () => !!bridge.accords;
   // L'entreprise demande-t-elle un accord (au-delà de l'encours, d'une remise, ou d'une commande fournisseur) ?
   const accordRegle = () => company().encoursAccord === true || Number(company().remiseAccordAuDela) > 0 || Number(company().commandeAccordAuDela) > 0;
   // Le propriétaire ou un administrateur : il règle les seuils et décide des accords (sans point de contact : tout).
   function estResponsable() {
-    const d = bridge.droitsDossier ? bridge.droitsDossier() : null;
-    return !d || d.responsable === true;
+    return bridge.droitsDossier().responsable === true;
   }
   async function lireAccords() {
     accordsVus = await bridge.accords();
@@ -13365,7 +13282,7 @@
   // la fenêtre du responsable lisent cette seule fonction : une facture redescendue sous le plafond ne reste jamais
   // bloquée derrière « Accord demandé », et une facture qui a grossi ne fait jamais accorder l'ancien montant.
   function accordAttendu(doc, pourQui) {
-    if (!doc || doc.type !== 'facture' || !accordsEnLigne() || (!pourQui && estResponsable())) return null;
+    if (!doc || doc.type !== 'facture' || (!pourQui && estResponsable())) return null;
     // Une facture sans ligne n'a rien à demander : son geste est d'abord d'en écrire une (« Il manque une ligne »).
     if (!(doc.lines || []).some(l => !C.estTitre(l) && (String(l.label || '').trim() || Number(l.unitPrice)))) return null;
     const co = company();
@@ -13545,7 +13462,7 @@
     return `<div class="banner info lock-banner"><span><b>${remise ? 'Remise refusée' : 'Refusé'} par ${h(a.decideur)}</b> le ${h(instantAccord(a.decideLe))}${a.motif ? ` : « ${h(a.motif)} »` : ''}. La facture reste en brouillon : ${remise ? 'baisse la remise' : 'fais d\'abord régler le client'}, ou redemande l'accord plus tard. ${info('doc.encoursAccord')}</span></div>`;
   }
   function bandeauAccord(doc) {
-    if (!accordsEnLigne() || doc.type !== 'facture') return '';
+    if (doc.type !== 'facture') return '';
     setTimeout(() => {
       const poser = () => { const el = $('#accord-banner'); if (el && el.dataset.piece === doc.id) { el.innerHTML = contenuBandeauAccord(doc.id, doc); brancherDecisions(el, poser); } };
       poser();
@@ -13591,7 +13508,6 @@
     return !!(b && b.principal);
   }
   function bandeauAccordsAccueil() {
-    if (!accordsEnLigne()) return '';
     setTimeout(() => {
       const poser = () => {
         const el = $('#accords-accueil');
@@ -13612,7 +13528,7 @@
   // une commande déjà partie qui ne grossit pas passe ; sinon, au-delà du seuil, il faut un accord pour au moins ce
   // montant. Ses chiffres (dans la devise de l'entreprise), ou null.
   function commandeSansAccord(o, avant) {
-    if (!accordsEnLigne() || estResponsable() || !o || o.status !== 'envoyée') return null;
+    if (estResponsable() || !o || o.status !== 'envoyée') return null;
     const seuil = Number(company().commandeAccordAuDela) || 0;
     const montant = C.montantCommandeFournisseur(o, company());
     if (!(seuil > 0) || !(montant > seuil)) return null;
@@ -13657,7 +13573,6 @@
   // `envoyer` : le geste de la page, quand l'accord est donné (le statut « Envoyée », puis Enregistrer) ; `relu` : la
   // page redit ce qui dépend des demandes (l'avertissement sous les totaux) une fois qu'elles sont lues.
   function bandeauAccordCommande(o, envoyer, relu) {
-    if (!accordsEnLigne()) return '';
     setTimeout(() => {
       const poser = () => {
         const el = $('#accord-banner');
@@ -14070,11 +13985,6 @@
   }
 
   // ---------- envoi par email ----------
-  function docFileName(doc) {
-    const client = (clientById(doc.clientId) || {}).name || '';
-    const safe = s => String(s).replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_');
-    return `${doc.number || 'Brouillon-' + doc.type}${client ? '_' + safe(client) : ''}.pdf`;
-  }
   // Le tampon du document. UNE seule source : trois autres endroits recopiaient cette ligne à la
   // main (l'aperçu de l'éditeur, l'export PDF, l'envoi au comptable), donc un tampon posé ici seul
   // aurait manqué trois chemins sur quatre.
@@ -14147,12 +14057,11 @@
     if (!client) return toast('Choisis un client.', true);
     // La messagerie AVANT la fenêtre : sa dernière phrase dit ce qui va se passer (« s'ouvre dans
     // Mail avec le PDF joint »), et elle doit dire vrai dès le premier envoi.
-    if (!await messagerie()) return;
     kind = kind || doc.type;
     const m = C.emailFor(kind, doc, client, company(), extra, data);
     // (plateforme) Un navigateur ne joint pas de fichier : une facture ou un avoir émis part avec son LIEN,
     // créé à l'envoi par le point de contact (brique 79) ; un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc);
+    const lien = (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc);
     const corpsOrigine = m.body;
     if (lien) m.body = bridge.sansPieceJointe(m.body);
     const mtitle = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number)
@@ -14168,7 +14077,7 @@
     const relanceM = /^relance\d$/.test(kind);
     const adresses = [...new Set([client.email, ...(String(client.email2 || '').split(/[,;\s]+/))].map(x => String(x || '').trim()).filter(x => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))];
     const moi = String((company() || {}).email || '').trim();
-    const etatTtn = factureM && bridge.etatsTtnDe ? ((await bridge.etatsTtnDe([doc.id]).catch(() => ({})))[doc.id] || null) : null;
+    const etatTtn = factureM ? ((await bridge.etatsTtnDe([doc.id]).catch(() => ({})))[doc.id] || null) : null;
     const pasSignee = factureM && C.isLocked(doc) && !C.estDemo(data) && etatTtn && etatTtn.etat === 'a_signer';
     // (1.155.0, maquette « Relancer ») La relance : le canal avec l'adresse, le modèle choisi parmi les trois niveaux, le
     // message prêt (qu'on peut retoucher), la case du PDF et du lien, et ce qui s'est passé jusqu'ici. Sans « À » ni objet.
@@ -14240,7 +14149,7 @@
           const passe = !!envoi && doc.status === 'brouillon';
           const telle = passe ? { ...doc, status: envoi } : doc;
           const corps = lien && v.lien ? await bridge.ajouterLien(doc, 'email', v.body, (doc.lang || client.lang || company().defaultLang) === 'en', C.estLiberal(company())) : v.body;
-          await bridge.composeMail({ to: v.to, ...(v.cc ? { cc: v.cc } : {}), subject: v.subject, body: corps, mode: modeEnvoi() });
+          await bridge.composeMail({ to: v.to, ...(v.cc ? { cc: v.cc } : {}), subject: v.subject, body: corps });
           // (1.379.10, issue 15 V-14) La fiche n'avait pas d'adresse valable : celle qu'on vient de taper y est gardée, pour
           // ne pas être redemandée au prochain envoi.
           const fiche = client && client.id ? clientById(client.id) : null;
@@ -14290,7 +14199,7 @@
     kind = kind || doc.type;
     const m = C.emailFor(kind, doc, client, company(), extra, data);
     // (plateforme) Le lien de la pièce au lieu du PDF à glisser (brique 79) ; d'un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc);
+    const lien = (C.isLocked(doc) || doc.type === 'devis') && doc.status !== 'annulée' && !C.estTicket(doc);
     const corpsOrigine = m.body;
     if (lien) m.body = bridge.sansPieceJointe(m.body);
     const titre = kind === 'relanceDevis' ? 'Relancer le devis ' + h(doc.number) + ' par WhatsApp'
@@ -14390,7 +14299,7 @@
         <label class="check span-3" id="rf-export" ${enDevise() ? '' : 'hidden'}><input type="checkbox" name="export" ${r.export ? 'checked' : ''}> <span>Vente à l'exportation : sans TVA, sans droit de timbre ${info('contrat.export')}</span></label>
         <label class="field span-3">${lbl('Notes sur la facture', 'ed.notes')}<textarea name="notes" rows="2">${h(r.notes || '')}</textarea></label>
         <label class="check span-3"><input type="checkbox" name="active" ${r.active !== false ? 'checked' : ''}> <span>Contrat actif (les factures sont proposées à la date prévue) ${info('contrat.actif')}</span></label>
-        ${bridge.droitsDossier ? `<label class="check span-3"><input type="checkbox" name="emettreSeul" ${r.emettreSeul ? 'checked' : ''} ${bridge.droitsDossier().responsable ? '' : 'disabled'}> <span>Émise seule : SkanFact émet chaque facture à sa date, avec son numéro, sans brouillon à relire${bridge.droitsDossier().responsable ? '' : ' (choix du propriétaire ou d\'un administrateur)'} ${info('contrat.seul')}</span></label>` : ''}
+        <label class="check span-3"><input type="checkbox" name="emettreSeul" ${r.emettreSeul ? 'checked' : ''} ${bridge.droitsDossier().responsable ? '' : 'disabled'}> <span>Émise seule : SkanFact émet chaque facture à sa date, avec son numéro, sans brouillon à relire${bridge.droitsDossier().responsable ? '' : ' (choix du propriétaire ou d\'un administrateur)'} ${info('contrat.seul')}</span></label>
       </form>
       <table class="mini" data-devise="${h(cur)}"><thead><tr><th>Désignation</th><th class="r" style="width:76px">Qté</th><th style="width:112px">Unité ${info('ed.unit')}</th><th class="r" style="width:128px">P.U. HT <span id="rl-cur">(${h(cur)})</span></th><th style="width:88px">TVA</th><th style="width:44px"></th></tr></thead><tbody id="rl"></tbody></table>
       <div class="inline mt"><button type="button" class="btn btn-sm" id="rl-add">+ Ligne</button><span class="small muted" id="rl-total"></span></div>
@@ -15100,9 +15009,8 @@
           return noter('+' + n.numero, 'whatsapp');
         }
         if (!v.to || !emailsBienFormes(v.to)) return refus($('[name=to]', f), REFUS_EMAIL);
-        if (!await messagerie()) return;
         ok.disabled = true; ok.textContent = 'Préparation…';
-        try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() }); }
+        try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body }); }
         catch (e) { ok.disabled = false; refaire(); return toast(plainError(e), true); }
         $('.modal', root).innerHTML = `<h2>Le message est-il parti ?</h2>
           <p>Ta messagerie a dû s'ouvrir avec le message prêt : relis-le et clique sur Envoyer. <b>Si rien ne s'est ouvert</b> (Gmail ou Outlook dans le navigateur), copie l'objet et le message, et colle-les dans un nouvel e-mail à <b>${h(v.to)}</b>.</p>
@@ -15764,7 +15672,7 @@
   // phrase chacun ; « Apparence » n'en portait plus que deux une fois l'image de marque partie avec
   // les documents. Les identifiants sont ceux que visent `allerParametres` et la palette : un test
   // vérifie qu'aucun lien ne désigne un onglet ou un panneau disparu.
-  const SETTINGS_TABS = [...(bridge.dessinerCompte ? [['compte', 'Ton compte']] : []), ['societe', 'Mon entreprise'], ...(bridge.dessinerEquipe ? [['equipe', 'L\'équipe']] : []), ...(bridge.dessinerAbonnement ? [['abonnement', 'Ton abonnement']] : []), ['documents', 'Documents'], ['envois', 'Envois'],
+  const SETTINGS_TABS = [['compte', 'Ton compte'], ['societe', 'Mon entreprise'], ['equipe', 'L\'équipe'], ['abonnement', 'Ton abonnement'], ['documents', 'Documents'], ['envois', 'Envois'],
     ['donnees', 'Données et sécurité'], ['app', 'L\'application']];
 
   // Les PANNEAUX, et une seule fois. Cette table dit, pour chacun : dans quel onglet il vit, comment
@@ -15779,10 +15687,10 @@
   // de la page ne lui échappe : c'est ce qui empêche un panneau ajouté demain d'être introuvable.
   // (plateforme, export complet) Toutes les données de l'entreprise ne se téléchargent que par le propriétaire et un
   // administrateur : le serveur refuse à tout autre rôle (03, « Export complet »).
-  const exportVisible = () => !!bridge.dessinerExport && !!(bridge.droitsDossier && bridge.droitsDossier().responsable);
+  const exportVisible = () => !!bridge.droitsDossier().responsable;
   // (plateforme, lot équipe) L'onglet de l'équipe ne se montre qu'au propriétaire et à un administrateur : la base refuse
   // ses gestes à tout autre rôle (03 D3).
-  const equipeVisible = () => !!bridge.dessinerEquipe && !!(bridge.droitsDossier && bridge.droitsDossier().responsable);
+  const equipeVisible = () => !!bridge.droitsDossier().responsable;
   const SETTINGS_PANNEAUX = {
     'p-identite': { onglet: 'societe', titre: 'Identité de l\'entreprise', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc cnss capital adresse telephone email site web slogan assistant' },
     'p-regime': { onglet: 'societe', titre: 'Régime fiscal et TVA', mots: 'tva assujetti forfaitaire reel exonere regime fiscal taux mention' },
@@ -15792,8 +15700,8 @@
     'p-marque': { onglet: 'documents', titre: 'Image de marque (sur tes documents)', mots: 'logo cachet signature couleur accent marque entete image' },
     'p-textes': { onglet: 'documents', titre: 'Textes imprimés sur les documents', mots: 'pied de page footer conditions mentions anglais english' },
     'p-objectifs': { onglet: 'societe', titre: 'Objectifs et statistiques', mots: 'objectif chiffre affaires client endormi dormant statistiques' },
-    'p-efacture': { onglet: 'documents', titre: 'Facture électronique (El Fatoora)', mots: 'facture electronique el fatoora ttn teif xml signature soumis obligation matricule', visible: () => !!bridge.teifDuServeur && !(window.__aVenir || []).includes('efacture') },
-    'p-paiement': { onglet: 'documents', titre: 'Paiement en ligne', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !!bridge.dessinerPaiement && !aVenir('paiement') && !fermeParConsole('paiement') },
+    'p-efacture': { onglet: 'documents', titre: 'Facture électronique (El Fatoora)', mots: 'facture electronique el fatoora ttn teif xml signature soumis obligation matricule', visible: () => !(window.__aVenir || []).includes('efacture') },
+    'p-paiement': { onglet: 'documents', titre: 'Paiement en ligne', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !aVenir('paiement') && !fermeParConsole('paiement') },
     'p-caisse': { onglet: 'documents', titre: 'Caisse et tickets', mots: 'caisse ticket comptoir imprimante thermique 80 mm 58 mm papier timbre message douchette' },
     'p-imprimante': { onglet: 'documents', titre: 'Imprimante de tickets', mots: 'imprimante ticket thermique tiroir caisse reseau port usb essai bureau', visible: () => !!bridge.dessinerImprimante },
     'p-envoi': { onglet: 'envois', titre: 'Envoi des e-mails', mots: 'mail messagerie apple mailto envoyer piece jointe' },
@@ -15802,14 +15710,14 @@
     'p-comptable': { onglet: 'envois', titre: 'Envoyer tes écritures par e-mail', mots: 'comptable email adresse envoyer journaux ecritures' },
     'p-modeles': { onglet: 'envois', titre: 'Modèles de messages', mots: 'modele message objet relance rappel email gabarit variables' },
     'p-cabinet': { onglet: 'envois', titre: 'Ton cabinet comptable', mots: 'cabinet comptable expert code confier mandat livres' },
-    'p-mes-sauvegardes': { onglet: 'donnees', titre: 'Tes sauvegardes', mots: 'sauvegarde sauvegardes copie copies nuit restaurer restauration revenir arriere minute perdu efface annuler secours', visible: () => exportVisible() && !!bridge.dessinerSauvegardes },
+    'p-mes-sauvegardes': { onglet: 'donnees', titre: 'Tes sauvegardes', mots: 'sauvegarde sauvegardes copie copies nuit restaurer restauration revenir arriere minute perdu efface annuler secours', visible: () => exportVisible() },
     'p-export': { onglet: 'donnees', titre: 'Toutes les données de l\'entreprise', mots: 'export exporter telecharger donnees tout fichier copie sauvegarde json garder quitter partir recuperer reversibilite', visible: () => exportVisible() },
-    'p-quarantaine': { onglet: 'donnees', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine && bridge.quarantaine()) },
+    'p-quarantaine': { onglet: 'donnees', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine()) },
     'p-acces-support': { onglet: 'equipe', titre: 'Le support de SkanFact', mots: 'support skanfact acces dossier lecture accorder refuser retirer qui a regarde mes donnees pages lues equipe confidentialite', visible: () => equipeVisible() && !!bridge.accesSupport },
     'p-equipe': { onglet: 'equipe', titre: 'L\'équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },
-    'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail courriel mot de passe changer code telephone authentification double secours activer desactiver appareil verifier', visible: () => !!bridge.dessinerCompte },
-    'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie', visible: () => !!bridge.dessinerAppareils },
-    'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier', visible: () => !!bridge.dessinerServices },
+    'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail courriel mot de passe changer code telephone authentification double secours activer desactiver appareil verifier' },
+    'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie' },
+    'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier' },
     'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', },
     'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
     'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme sombre clair systeme langue anglais francais apparence' },
@@ -16154,7 +16062,7 @@
     draw(); input.focus();
     // (1.390.109, revue du 30/11, ENT2-1) Les autres entreprises de la personne et son cabinet, comme le menu du haut : « Ctrl K
     // cabinet » répondait « Rien ne correspond ». La liste arrive du serveur : elle s'ajoute dès qu'elle est là.
-    if (bridge.listDossiers) bridge.listDossiers().then(r => {
+    bridge.listDossiers().then(r => {
       if (root.hidden || !r) return;
       (r.dossiers || []).filter(d => d.id !== r.current).forEach(d => all.push({ kind: 'Entreprise', main: d.name, sub: 'Ouvrir cette entreprise',
         text: `${d.name} entreprise societe ouvrir changer`.toLowerCase(),
@@ -16906,7 +16814,7 @@
         ...groupe('Lui écrire', [
           s.email ? { icon: 'email', label: 'Par e-mail', hint: h(s.email), run: () => bridge.composeMail({ to: s.email, subject: '', body: '', mode: 'mailto' }) }
             : { icon: 'email', label: 'Par e-mail', hint: 'pas d\'e-mail sur sa fiche', off: true },
-          s.phone && bridge.ouvrirWhatsApp ? { icon: 'message', label: 'Par WhatsApp', hint: h(s.phone), run: () => { const n = C.numeroWhatsApp(s.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
+          s.phone ? { icon: 'message', label: 'Par WhatsApp', hint: h(s.phone), run: () => { const n = C.numeroWhatsApp(s.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
             : { icon: 'message', label: 'Par WhatsApp', hint: 'pas de téléphone sur sa fiche', off: true }]),
         ...groupe('Créer chez lui', peutAcheter ? [
           { icon: 'panier', label: 'Enregistrer un achat', hint: 'Il reprend sa fiche', run: () => navigate('#/achat/new/' + s.id) },
@@ -17353,7 +17261,7 @@
     // (1.164.0, comme la facture et l'achat) Neuve, la commande se garde sur cet appareil (« mon ordinateur ») 1,5 s après la
     // dernière frappe, dès qu'elle a un fournisseur ou une ligne ; « Nouvelle commande » propose de la reprendre.
     if (reprisCf) cfReprise = null;
-    const brouillonCf = isNew && bridge.brouillon && bridge.brouillon('commandeF').garde() ? bridge.brouillon('commandeF') : null;
+    const brouillonCf = isNew && bridge.brouillon('commandeF').garde() ? bridge.brouillon('commandeF') : null;
     const cfADuContenu = () => !!o.supplierId || (o.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice));
     let cfTimer = null, cfEtatGarde = '';
     const garderCfMaintenant = async () => {
@@ -17535,7 +17443,7 @@
       avantSortie: () => garderCfMaintenant(),
       gardeTexte: () => `${o.status === 'demande' ? 'Demande de prix gardée' : 'Commande gardée'} sur cet appareil : la page neuve te proposera de la reprendre`,
       rouvrir: () => { const cible = o.status === 'demande' ? '#/commandef/new/demande' : '#/commandef/new'; cfReprise = { hash: cible, o: deepCopy(o) }; navigate(cible); },
-      posteSansGarde: () => isNew && !brouillonCf && !!bridge.brouillon && cfADuContenu() };
+      posteSansGarde: () => isNew && !brouillonCf && cfADuContenu() };
     setGuard(garde);
     if (reprisCf) touch();
     // (1.164.0) La page neuve propose la commande commencée sur cet appareil et jamais enregistrée.
@@ -17577,13 +17485,12 @@
         toast(`Bon de commande téléchargé${commandeFById(o.id).status === 'envoyée' ? ' ; la commande passe « envoyée ».' : '.'}`);
         render(true); return;
       }
-      const mode = await messagerie(); if (!mode) return;
       const cmd = commandeFById(o.id), sup = supplierById(cmd.supplierId) || {};
       const b = $('#cf-envoyer'); b.disabled = true; b.textContent = 'Préparation…';
       try {
         const html = C.documentHtml({ ...cmd, type: 'commandeFournisseur' }, sup, company());
         await bridge.exportPdf(html, `${cmd.number}_${String(sup.name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`);
-        await bridge.composeMail({ to: sup.email || '', mode, ...mailCommandeFournisseur(cmd) });
+        await bridge.composeMail({ to: sup.email || '', ...mailCommandeFournisseur(cmd) });
         // (1.388.29, ENTACHATS-10) Un lien d'e-mail OUVRE la messagerie ; il ne prouve pas que la commande est partie (et le
         // bon, téléchargé, est à joindre à la main). On le demande avant de la dire « envoyée ».
         const partie = await choiceDialog('La commande est-elle partie ?',
@@ -18398,7 +18305,7 @@
         const v = formValues($('#spf', root));
         // (plateforme) 1.75.0 — le refus dit ce qui est attendu, comme le paiement d'une facture.
         if (!(Number(v.amount) > 0)) return refus($('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-        if (bridge.emettre && (String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus($('[name=amount]', root), `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
+        if ((String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus($('[name=amount]', root), `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
         if (!v.date) return refus($('[name=date]', root), 'Date invalide.');
         if ($('[name=exchangeRate]', root) && !(Number(v.exchangeRate) > 0)) return refus($('[name=exchangeRate]', root), 'Taux du jour invalide : saisis combien de dinars valait une unité de la devise ce jour-là.');
         const ech = rend ? '' : echeanceEffet(v);
@@ -18693,7 +18600,7 @@
     const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
     const stored = isNew ? null : purchaseById(p.id);
     // Le brouillon d'un achat neuf se garde sur « mon ordinateur » seulement (la session gardée sur l'appareil).
-    const brouillonPossible = isNew && !!bridge.brouillonAchat && bridge.brouillonAchat.garde();
+    const brouillonPossible = isNew && bridge.brouillonAchat.garde();
     // Un achat daté d'un mois CLÔTURÉ se lit, se règle et reçoit son justificatif ; il ne se modifie
     // plus — et il le dit AVANT qu'on tape (10.14.0). L'éditeur de vente le fait depuis cette
     // version ; celui d'achat s'ouvrait modifiable, et « Enregistrer » répondait par la fenêtre de
@@ -19223,7 +19130,7 @@
       avantSortie: () => garderAchatMaintenant(),
       gardeTexte: () => `${motsDeNature(p.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase())} gardé${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'e' : ''} sur cet appareil : « ${motsDePiece(p.kind).titre} » te proposera de ${p.kind === 'depense' || p.kind === 'facture' || !p.kind ? 'la' : 'le'} reprendre`,
       rouvrir: () => { achatReprise = { hash: '#/achat/new', p: deepCopy(p), isNew: true, payeeDep }; navigate('#/achat/new'); },
-      posteSansGarde: () => isNew && !brouillonA && !!bridge.brouillonAchat && aDuContenu() });
+      posteSansGarde: () => isNew && !brouillonA && aDuContenu() });
 
     // --- lignes
     const body = $('#b-lines');
@@ -20235,7 +20142,6 @@
     // Aucun réseau, aucune clé : le XML se lit sur le poste et chaque montant se recompte. La même
     // relecture que pour une photo — rien n'entre dans les données avant « Utiliser ces informations ».
     if ($('#teif-lire')) $('#teif-lire').onclick = async () => {
-      if (!bridge.openText) return;
       let r;
       try { r = await bridge.openText({ title: 'Choisir la facture électronique (XML) du fournisseur', filtre: 'xml' }); }
       catch (e) { return toast(plainError(e), true); }
@@ -20451,7 +20357,7 @@
       return annulee;
     }
     // (1.160.0, maquette « Justificatif » en haut de la lecture) La photo en grand, pour comparer case par case.
-    const gesteEnGrand = file => (file && file.path && bridge.fichierALire && bridge.fichierALire(file.path) ? `<button type="button" class="btn" id="lec-grand" data-geste-lecture title="Voir la photo en grand">${lfIc('oeil', 16)}Justificatif</button>` : '');
+    const gesteEnGrand = file => (file && file.path && bridge.fichierALire(file.path) ? `<button type="button" class="btn" id="lec-grand" data-geste-lecture title="Voir la photo en grand">${lfIc('oeil', 16)}Justificatif</button>` : '');
     const brancherEnGrand = file => { const b = $('#lec-grand'); if (b) b.onclick = () => photoEnGrand(file); };
     // (1.163.0) La photo ou le PDF lu s'ouvre dans la même fenêtre en grand que tout justificatif.
     function photoEnGrand(file) {
@@ -20463,7 +20369,7 @@
       });
     }
     function apercuFichier(file) {
-      const f = file && file.path && bridge.fichierALire ? bridge.fichierALire(file.path) : null;
+      const f = file && file.path ? bridge.fichierALire(file.path) : null;
       const url = f && /^image\//.test(f.type || '') ? URL.createObjectURL(f) : '';
       // (1.160.0) Un PDF se montre aussi : sa première page, dessinée en image dès qu'elle est prête (`peindrePdfs`).
       const pdf = f && /pdf/i.test(f.type || '') && bridge.apercuPdf;
@@ -20646,7 +20552,7 @@
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>${parIA ? 'Lue par l\'IA de Claude (Anthropic), hors de Tunisie, avec ton accord' : 'Lue par le service de lecture, avec ton accord'}</span></li>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>Rien d'autre n'est parti : ni tes clients, ni tes chiffres</span></li>
               <li class="ok">${lfIc('coche', 15, 2.4)}<span>${M.joint} à l'achat quand tu remplis la pièce</span></li></ul></div>
-            <div class="panel ac-lec-autres"><button type="button" class="btn btn-sm" id="lec-detail">Vérifier case par case</button><button type="button" class="btn btn-sm" id="lec-relire">Relire</button><button type="button" class="btn btn-sm" id="lec-main">Saisir à la main</button>${bridge.messagerie && bridge.messagerie.envoyerFichier && messagerieVue && messagerieVue.cabinet && bridge.fichierALire && bridge.fichierALire(file.path) ? '<button type="button" class="btn btn-sm" id="lec-cabinet">Confier au cabinet</button>' : ''}</div>
+            <div class="panel ac-lec-autres"><button type="button" class="btn btn-sm" id="lec-detail">Vérifier case par case</button><button type="button" class="btn btn-sm" id="lec-relire">Relire</button><button type="button" class="btn btn-sm" id="lec-main">Saisir à la main</button>${bridge.messagerie && bridge.messagerie.envoyerFichier && messagerieVue && messagerieVue.cabinet && bridge.fichierALire(file.path) ? '<button type="button" class="btn btn-sm" id="lec-cabinet">Confier au cabinet</button>' : ''}</div>
           </aside></div>`;
         peindrePdfs(z);
         const sc = $('[data-combo=lecSup]', z);
@@ -20832,7 +20738,7 @@
     }
     // (plateforme, lot messagerie) Arrivé depuis « Ranger dans mes achats » : la photo du message se lit tout de suite ;
     // sans lecture sur ce serveur, l'achat se saisit à la main, et le message dira quand même où il est rangé.
-    if (isNew && rangementDuMessage && !rangementDuMessage.lu && bridge.ocrDepuisFichier) {
+    if (isNew && rangementDuMessage && !rangementDuMessage.lu) {
       const r = rangementDuMessage;
       r.lu = true;
       const file = bridge.ocrDepuisFichier(r.fichier);
@@ -20988,7 +20894,7 @@
         }
       }
       if (p.dueDate && p.dueDate < p.date) return refus('[name=dueDate]', 'L\'échéance ne peut pas précéder la date de la pièce.');
-      if (bridge.emettre && (String(p.fees || 0).split('.')[1] || '').length > C.decimalsFor(p.currency || company().currency)) return refus('[name=fees]', `Des frais en ${p.currency || company().currency} se comptent à ${C.decimalsFor(p.currency || company().currency)} décimales au plus.`);
+      if ((String(p.fees || 0).split('.')[1] || '').length > C.decimalsFor(p.currency || company().currency)) return refus('[name=fees]', `Des frais en ${p.currency || company().currency} se comptent à ${C.decimalsFor(p.currency || company().currency)} décimales au plus.`);
       return true;
     }
     // Saisir deux fois la même facture fournisseur ne déclenchait RIEN : elle entrait deux fois dans
@@ -21021,7 +20927,7 @@
 
     function persist() {
       { const dIll = dateIllisibleDans($('#view')); if (dIll) { refus(dIll, DATE_ILLISIBLE); return false; } }
-      if (bridge.dessinerAbonnement && !data.purchases.some(x => x.id === p.id) && licenceBlock('Enregistrer un nouvel achat', 'achats')) return false;
+      if (!data.purchases.some(x => x.id === p.id) && licenceBlock('Enregistrer un nouvel achat', 'achats')) return false;
       if (!validate()) return false;
       const wasDate = (data.purchases.find(x => x.id === p.id) || {}).date;
       // Seulement quand la date d'avant est ouverte : si c'est la pièce déjà rangée qui est dans le mois clos, changer la date
@@ -21172,7 +21078,7 @@
 
     if ($('#del')) $('#del').onclick = async () => {
       if (enLecture('purchases')) { toast(refusLecture('purchases', 'supprimé'), true); return; }
-      if (bridge.emettre && data.purchases.some(x => x.achatLie === p.id)) { toast('Un avoir ou un acompte est rattaché à cet achat : détache-le (ou supprime-le) d\'abord. Rien n\'a été supprimé.', true); return; }
+      if (data.purchases.some(x => x.achatLie === p.id)) { toast('Un avoir ou un acompte est rattaché à cet achat : détache-le (ou supprime-le) d\'abord. Rien n\'a été supprimé.', true); return; }
       if (closedBlock(p.date, 'Cet achat')) return;
       // (plateforme) 1.79.0 — un règlement est de l'argent sorti de la banque, et sa retenue un fait fiscal de son mois.
       if ((p.payments || []).length) { toast(`${p.number || 'Cette pièce'} porte ${(p.payments || []).length > 1 ? 'des règlements' : 'un règlement'} : retire-${(p.payments || []).length > 1 ? 'les' : 'le'} d'abord (« Actions » sur sa ligne, dans « Règlements »). Rien n'a été supprimé.`, true); return; }

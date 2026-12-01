@@ -293,8 +293,6 @@
   b('#email', "Prépare le message dans ta messagerie, avec le lien de la pièce : tu relis, et tu envoies.");
   b('#wa', "Ouvre WhatsApp sur la conversation du client, le message déjà écrit ; le PDF s'affiche dans son dossier, à glisser.");
   // La question du premier envoi, sur Mac (10.14.0).
-  b('#msg-mail', "Tes messages s'ouvriront dans Mail, l'application d'Apple, le PDF déjà joint.");
-  b('#msg-autre', "Tes messages s'ouvriront dans ta messagerie par défaut ; le PDF s'affiche à côté, pour que tu le glisses dedans.");
   b('#pdf', "Enregistre le document en PDF sur ton ordinateur.");
   b('#pv-toggle', "Montre ou cache l'aperçu, à droite.");
   b('#ed-grand', "Ouvre la pièce en grand, telle que ton client la recevra ; un clic sur la petite image de droite fait de même.");
@@ -319,14 +317,10 @@
   b('#teif', "Fabrique le fichier électronique TEIF de cette pièce, à signer puis déposer sur El Fatoora.");
   b('#teif-lire', "Lit la facture électronique (.xml) d'un fournisseur : les lignes, la TVA et le timbre se remplissent, à relire avant d'enregistrer.");
   b('#lock-credit', "Une facture émise ne se modifie pas : elle se corrige par un avoir. Ce bouton le prépare.");
-  b('#unlock', "Rouvre cette pièce pour la modifier. Réservé à ce qui n'engage pas ta comptabilité : une facture émise, elle, se corrige par un avoir.");
-  b('#lock-unlock', "Rouvre cette pièce pour la modifier malgré son envoi.");
   b('#clos-dup', "Cette pièce est dans un mois clôturé : elle ne bouge plus. Ce bouton en fait une copie datée d'aujourd'hui, que tu peux modifier.");
   b('#clos-go', "Ouvre les clôtures : c'est là qu'un mois clôturé se rouvre, avec un motif que lira ton comptable.");
   b('#buy-clos-avoir', "Cet achat est dans un mois clôturé : il ne bouge plus. Ce bouton saisit un avoir du fournisseur sur lui, daté d'aujourd'hui — c'est ainsi qu'un achat se corrige sans toucher au passé.");
   b('#buy-clos-go', "Ouvre les clôtures : c'est là qu'un mois clôturé se rouvre, avec un motif que lira ton comptable.");
-  b('#cancel-inv', "Marque la pièce annulée, avec son motif. Une facture émise, elle, se corrige par un avoir.");
-  b('#uncancel', "Annule le marquage « annulée ».");
   b('#del', "Supprime la pièce (seulement si elle n'est pas émise). SkanFact dit d'abord ce qui y est rattaché.", { route: 'doc' });
   b('#add-line', "Ajoute une ligne à remplir à la main.", { route: 'doc' });
   b('#add-att', "Attache un fichier à la pièce (bon signé, photo). Il part avec ta copie de sécurité.", { route: 'doc' });

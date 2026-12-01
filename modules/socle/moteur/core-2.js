@@ -7396,7 +7396,7 @@
     sousModuleOn, sousModuleById, sousModules,
     MODULES_PAR_ACTIVITE, modulesSuggeres, wipeData, rendreLesEmprunts, estDemo, reussites, liste, defaultVat, seuilRetenue, sousSeuilRetenue, newLine, tauxPourRegime, tvaRecuperable, tvaNonDeductible, achatsHorsRegime, tauxAchatArticle, fournisseurEtranger, tauxAchatPropose, articlesSansTva, sourcesSansTva, factureSansTvaSuspecte, ligneFactureeSansTva, regimePourPiece, modelesParDefaut, modeleMail,
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
-    canalDe, estBeta, pastilleLicence,
+    estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
     clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, uniteImport,
     planImport, appliquerImport, lireFichierTexte,

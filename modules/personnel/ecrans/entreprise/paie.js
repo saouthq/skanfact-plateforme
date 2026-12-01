@@ -5121,7 +5121,6 @@
       };
       if ($('#cn-mail')) $('#cn-mail').onclick = async () => {
         if (await demoBlock('Envoyer une déclaration au comptable')) return;
-        if (!await messagerie()) return;
         const acc = (company().accountantEmail || '').trim();
         const name = `cnss-${y}-T${q}.csv`;
         const att = await bridge.saveTextSilent(name, C.toCsv(cn.rows, cnCols));
@@ -5130,8 +5129,7 @@
           body: `Bonjour,\n\nCi-joint le détail de la déclaration CNSS du ${C.quarterLabel(q).toLowerCase()} ${y} :\n`
             + `${pl(cn.employees, 'salarié')}, assiette ${C.money(cn.base, cur)}, part salarié ${C.money(cn.employee, cur)}, `
             + `part employeur ${C.money(cn.employer, cur)}, accident du travail ${C.money(cn.accident, cur)}.\n`
-            + `Total dû : ${C.money(cn.total, cur)}. Échéance : ${C.fmtDate(cn.dueDate)}.\n\nMerci de vérifier avant dépôt.\n`,
-          mode: modeEnvoi()
+            + `Total dû : ${C.money(cn.total, cur)}. Échéance : ${C.fmtDate(cn.dueDate)}.\n\nMerci de vérifier avant dépôt.\n`
         });
         emailComptablePret(acc, att ? 'le fichier CNSS' : null);
       };
@@ -5490,7 +5488,7 @@
     const draw = dansUnLot(() => {
       // (1.256.0) Un rôle à qui les salaires sont cachés (la maquette, « Une vendeuse sans le droit Paie ») : la page le dit,
       // et à qui demander son bulletin ; aucun montant ne s'affiche.
-      const dr = bridge.droitsDossier ? bridge.droitsDossier() : null;
+      const dr = bridge.droitsDossier();
       if (dr && Array.isArray(dr.cachees) && (dr.cachees.includes('payslips') || dr.cachees.includes('employees'))) {
         const qui = company().managerName || 'la direction';
         $('#p-head').innerHTML = `<div class="ph-t"><h1>Paie</h1></div>`;

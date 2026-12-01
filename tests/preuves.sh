@@ -1297,24 +1297,18 @@ prouver "les règlements sans sécurité par ligne forcée" $M12 \
 prouver "l'avoir envoyé par la route de la facture (le pont)" $PONT \
   "doc.type === 'avoir' ? '/dossier-v10/emettre-avoir' : '/dossier-v10/emettre'" "'/dossier-v10/emettre'" \
   "$PX"
-prouver "« Marquer annulée… » encore proposé" modules/socle/ecrans/entreprise/app-1.js \
-  "\${bridge.emettre ? '' : s.status === 'annulée' ?" "\${s.status === 'annulée' ?" \
-  "$PX"
 prouver "un paiement trop précis découvert seulement à l'enregistrement" modules/socle/ecrans/entreprise/app-1.js \
-  "        const v = formValues(\$('#pf2', root));
-        if (enLecture('documents')) return refus(\$('[name=amount]', root), refusLecture('documents'));
+  '        const v = formValues($('\''#pf2'\'', root));
+        if (enLecture('\''documents'\'')) return refus($('\''[name=amount]'\'', root), refusLecture('\''documents'\''));
         // (plateforme) 1.75.0 — le refus dit ce qui est attendu (recette du 20/10/2026 : « Montant invalide. »).
-        if (!(Number(v.amount) > 0)) return refus(\$('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-        if (bridge.emettre && (String(v.amount).split('.')[1] || '').length > C.decimalsFor(cur)) return refus(\$('[name=amount]', root), \`Un montant en \${cur} se compte à \${C.decimalsFor(cur)} décimales au plus.\`);
-" "        const v = formValues(\$('#pf2', root));
-        if (enLecture('documents')) return refus(\$('[name=amount]', root), refusLecture('documents'));
+        if (!(Number(v.amount) > 0)) return refus($('\''[name=amount]'\'', root), '\''Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.'\'');
+        if ((String(v.amount).split('\''.'\'')[1] || '\'''\'').length > C.decimalsFor(cur)) return refus($('\''[name=amount]'\'', root), `Un montant en ${cur} se compte à ${C.decimalsFor(cur)} décimales au plus.`);
+' '        const v = formValues($('\''#pf2'\'', root));
+        if (enLecture('\''documents'\'')) return refus($('\''[name=amount]'\'', root), refusLecture('\''documents'\''));
         // (plateforme) 1.75.0 — le refus dit ce qui est attendu (recette du 20/10/2026 : « Montant invalide. »).
-        if (!(Number(v.amount) > 0)) return refus(\$('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-" \
+        if (!(Number(v.amount) > 0)) return refus($('\''[name=amount]'\'', root), '\''Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.'\'');
+' \
   "$PX"
-prouver "la caisse qui vend sans le serveur" modules/socle/ecrans/entreprise/app-2.js \
-  "      if (bridge.encaisser) {" "      if (false) {" \
-  "la caisse est en ligne"
 
 # ── Les achats tenus par le serveur (0013, brique 30) ───────────────────────────────────────────
 VA=serveur/v10/achats.ts
@@ -1399,16 +1393,16 @@ prouver "l'écran qui laisse supprimer une facture sous son avoir" modules/socle
   "'la pièce entière'), danger: !raison, off: !!raison," "'la pièce entière'), danger: true, off: false," \
   "$AP"
 prouver "un règlement fournisseur trop précis découvert seulement à l'enregistrement" modules/socle/ecrans/entreprise/app-1.js \
-  "        const v = formValues(\$('#spf', root));
-        // (plateforme) 1.75.0 — le refus dit ce qui est attendu, comme le paiement d'une facture.
-        if (!(Number(v.amount) > 0)) return refus(\$('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-        if (bridge.emettre" "        const v = formValues(\$('#spf', root));
-        // (plateforme) 1.75.0 — le refus dit ce qui est attendu, comme le paiement d'une facture.
-        if (!(Number(v.amount) > 0)) return refus(\$('[name=amount]', root), 'Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.');
-        if (false" \
+  '        const v = formValues($('\''#spf'\'', root));
+        // (plateforme) 1.75.0 — le refus dit ce qui est attendu, comme le paiement d'\''une facture.
+        if (!(Number(v.amount) > 0)) return refus($('\''[name=amount]'\'', root), '\''Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.'\'');
+        if ((String(v.amount)' '        const v = formValues($('\''#spf'\'', root));
+        // (plateforme) 1.75.0 — le refus dit ce qui est attendu, comme le paiement d'\''une facture.
+        if (!(Number(v.amount) > 0)) return refus($('\''[name=amount]'\'', root), '\''Écris le montant en chiffres, plus grand que zéro : par exemple 250,500.'\'');
+        if (false && (String(v.amount)' \
   "$AP"
 prouver "des frais d'achat trop précis découverts seulement à l'enregistrement" modules/socle/ecrans/entreprise/app-1.js \
-  "      if (bridge.emettre && (String(p.fees || 0)" "      if (false && (String(p.fees || 0)" \
+  '      if ((String(p.fees || 0)' '      if (false && (String(p.fees || 0)' \
   "$AP"
 
 # ── La paie tenue par le serveur (0014, brique 31) ──────────────────────────────────────────────
@@ -3643,8 +3637,8 @@ prouver "le nom d'un appareil illisible (la signature du navigateur)" web/src/ec
   "return { nom: nomDeCetAppareil(), type: 'navigateur'" "return { nom: navigator.userAgent.slice(0, 80) || 'Navigateur', type: 'navigateur'" \
   "$AW1"
 prouver "le panneau « Tes appareils » absent des Paramètres" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerAppareils && \$('#appareils-panel')) void bridge.dessinerAppareils(\$('#appareils-panel'));
-" "" \
+  '    if ($('\''#appareils-panel'\'')) void bridge.dessinerAppareils($('\''#appareils-panel'\''));
+' '' \
   "$AW1"
 
 # ── Brique 74 bis : la quarantaine (docs/hors-ligne.md, H10) ──
@@ -3718,8 +3712,8 @@ prouver "« Voir » qui ne mène nulle part" modules/socle/ecrans/entreprise/app
 " "" \
   "$AW2"
 prouver "le panneau des remises jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerQuarantaine && \$('#quarantaine-panel')) bridge.dessinerQuarantaine(\$('#quarantaine-panel'));
-" "" \
+  '    if ($('\''#quarantaine-panel'\'')) bridge.dessinerQuarantaine($('\''#quarantaine-panel'\''));
+' '' \
   "$AW2"
 prouver "rejeter une remise sans demander" $PONT \
   "        if (!rej.dataset.confirme) {" "        if (false) {" \
@@ -3927,7 +3921,7 @@ prouver "le lien du compte qui donne celui de la pièce" web/public/plateforme/p
   "compte ? { client: doc.clientId } : { client: doc.clientId, piece: doc.id }" "{ client: doc.clientId, piece: doc.id }" \
   "$EC3"
 prouver "« Lien pour le client… » absent d'une facture émise" modules/socle/ecrans/entreprise/app-1.js \
-  "&& !C.estTicket(doc) && bridge.lienClient ? '<button id=\"lien-client\">" "&& !C.estTicket(doc) && false ? '<button id=\"lien-client\">" \
+  '&& !C.estTicket(doc) ? '\''<button id="lien-client">' '&& !C.estTicket(doc) && false ? '\''<button id="lien-client">' \
   "$EC3"
 prouver "les nombres exacts illisibles pour le client" web/public/espace/espace.js \
   "      if (cles.length === 1 && cles[0] === '~n') return Number(/** @type {any} */ (v)['~n']);
@@ -4104,8 +4098,8 @@ prouver "« Paiement reçu » jamais dit" web/public/espace/retour.js \
   "if (lu.etat === 'encaisse') {" "if (lu.etat === 'jamais') {" \
   "$PW"
 prouver "le panneau « Paiement en ligne » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerPaiement && \$('#paiement-panel')) void bridge.dessinerPaiement(\$('#paiement-panel'));
-" "" \
+  '    if ($('\''#paiement-panel'\'')) void bridge.dessinerPaiement($('\''#paiement-panel'\''));
+' '' \
   "$PW"
 prouver "le mode « Paiement en ligne » inconnu de la v10" modules/socle/moteur/core-1.js \
   "['en_ligne', 'Paiement en ligne'], " "" \
@@ -4163,10 +4157,6 @@ prouver "WhatsApp dit « bloqué » d'une fenêtre ouverte (noopener)" web/publi
 prouver "« Lien pour le client… » tait par où le lien est parti" web/public/plateforme/pont.js \
   "\${CANAUX[l.canal] || 'donné'} le" "donné le" \
   "$EN2"
-prouver "la question « Mail ou une autre messagerie » posée dans un navigateur" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (bridge.ajouterLien) return 'mailto';
-" "" \
-  "$EN2"
 prouver "Paramètres → Envois propose encore de choisir sa messagerie" modules/socle/ecrans/entreprise/app-2.js \
   "\${panneau('p-envoi')}<p class=\"small muted\" id=\"mail-fixe\">" "\${panneau('p-envoi')}<select name=\"mailClient\"></select><p class=\"small muted\" id=\"mail-fixe\">" \
   "$EN2"
@@ -4212,10 +4202,10 @@ prouver "« Fichier pour El Fatoora » refait par l'écran au lieu du fichier du
   "    const r = duServeur ? {" "    const r = false ? {" \
   "$EFW"
 prouver "la fenêtre dit « enregistré » d'un fichier téléchargé" modules/socle/ecrans/entreprise/app-1.js \
-  "est \${bridge.teifDuServeur ? 'dans tes Téléchargements' : 'enregistré'}" "est \${false ? 'dans tes Téléchargements' : 'enregistré'}" \
+  '</b> est dans tes Téléchargements.' '</b> est enregistré.' \
   "$EFW"
 prouver "le réglage « soumise à la facture électronique » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "\${bridge.teifDuServeur ? \`\${panneau('p-efacture'" "\${false ? \`\${panneau('p-efacture'" \
+  '        ${panneau('\''p-efacture'\'', info('\''set.efacture'\''))}' '        ${false ? panneau('\''p-efacture'\'', info('\''set.efacture'\'')) : '\'''\''}' \
   "$EFW"
 
 # ── Brique 81 : la signature DigiGo (docs/facture-electronique.md) ──
@@ -4283,17 +4273,17 @@ prouver "après un code faux, le curseur n'est plus dans la case du code" web/pu
 " "" \
   "$SGW"
 prouver "« Signer (DigiGo)… » absent du menu d'une pièce émise" modules/socle/ecrans/entreprise/app-1.js \
-  "&& bridge.signerPiece && !aVenir('efacture') ? \`<div class=\"ml-ligne\"><button id=\"signer\">" "&& false ? \`<div class=\"ml-ligne\"><button id=\"signer\">" \
+  '&& !C.estTicket(doc) && !aVenir('\''efacture'\'') ? `<div class="ml-ligne"><button id="signer">' '&& false ? `<div class="ml-ligne"><button id="signer">' \
   "$SGW"
 prouver "le panneau « Qui signe » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerSignataire && \$('#signataire-panel')) void bridge.dessinerSignataire(\$('#signataire-panel'));
-" "" \
+  '    if ($('\''#signataire-panel'\'')) void bridge.dessinerSignataire($('\''#signataire-panel'\''));
+' '' \
   "$SGW"
 prouver "la fenêtre du fichier signé dit qu'il reste deux gestes" modules/socle/ecrans/entreprise/app-1.js \
   "\${duServeur && duServeur.signe ? \`Il est signé" "\${false ? \`Il est signé" \
   "$SGW"
 prouver "la fenêtre du fichier signé demande encore de le signer" modules/socle/ecrans/entreprise/app-1.js \
-  "\${duServeur && duServeur.signe && bridge.ttnDansLaFenetre ? '<div id=\"teif-ttn\"></div>'" "\${false ? '<div id=\"teif-ttn\"></div>'" \
+  '${duServeur && duServeur.signe ? '\''<div id="teif-ttn"></div>'\''' '${false ? '\''<div id="teif-ttn"></div>'\''' \
   "$SGW"
 prouver "une session refusée par DigiGo qui garde la demande ouverte" serveur/v10/signature.ts \
   "    if (a.statut !== 401) return echec(a.motif);
@@ -4374,12 +4364,12 @@ prouver "taper le compte El Fatoora propose d'enregistrer les Paramètres" web/p
     const form = /** @type {HTMLElement} */ (el.querySelector('#ttn-form'));" "    const form = /** @type {HTMLElement} */ (el.querySelector('#ttn-form'));" \
   "$TTW"
 prouver "le panneau du compte El Fatoora jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerTtn && \$('#ttn-panel')) void bridge.dessinerTtn(\$('#ttn-panel'));
-" "" \
+  '    if ($('\''#ttn-panel'\'')) void bridge.dessinerTtn($('\''#ttn-panel'\''));
+' '' \
   "$TTW"
 prouver "la fenêtre du fichier qui tait où en est l'envoi à la TTN" modules/socle/ecrans/entreprise/app-1.js \
-  "        if (bridge.ttnDansLaFenetre && \$('#teif-ttn', root)) bridge.ttnDansLaFenetre(\$('#teif-ttn', root), doc, duServeur, close);
-" "" \
+  '        if ($('\''#teif-ttn'\'', root)) bridge.ttnDansLaFenetre($('\''#teif-ttn'\'', root), doc, duServeur, close);
+' '' \
   "$TTW"
 
 # ── Brique 83 : la référence de la TTN et son code QR sur la pièce imprimée (docs/facture-electronique.md) ──
@@ -5187,7 +5177,7 @@ prouver "le réglage de l'accord perdu à l'enregistrement" modules/socle/ecrans
 # (1.330.0) « l'avertissement qui dit « émets quand même » à qui ne le peut pas » est retirée avec son code : depuis la
 # 1.328.0, qui devra demander l'accord ne voit plus le récapitulatif (le bouton vert le demande, `accordAttendu`).
 prouver "le refus de l'émission qui ne propose pas l'accord" modules/socle/ecrans/entreprise/app-1.js \
-  "if (e && e.bouton === 'ventes.accord.demander' && bridge.demanderAccord) demanderAccordPour(" "if (false) demanderAccordPour(" \
+  'if (e && e.bouton === '\''ventes.accord.demander'\'') demanderAccordPour(' 'if (false) demanderAccordPour(' \
   "la règle activée pendant que Karim a sa facture ouverte : le serveur refuse, et le refus propose de demander l'accord"
 prouver "la facture qui ne montre pas ses gestes au responsable" modules/socle/ecrans/entreprise/app-1.js \
   "    if (a.statut === 'en_attente' && accordsVus.peutDecider && !a.mienne) {" "    if (false) {" \
@@ -5275,7 +5265,7 @@ prouver "la remise au-delà qui ne se dit pas avant" modules/socle/ecrans/entrep
   "    if (seuil > 0) {" "    if (false) {" \
   "$ARW"
 prouver "le seuil de remise qui ne se règle pas à l'écran" modules/socle/ecrans/entreprise/app-2.js \
-  "          \${accordsEnLigne() ? field(lbl('Remise permise sans accord (%)'" "          \${false ? field(lbl('Remise permise sans accord (%)'" \
+  '          ${field(lbl('\''Remise permise sans accord (%)'\''' '          ${false && field(lbl('\''Remise permise sans accord (%)'\''' \
   "$ARW"
 prouver "le seuil de remise perdu à l'enregistrement" modules/socle/ecrans/entreprise/app-2.js \
   "      data.company.remiseAccordAuDela = Math.min(100, Math.max(0, Number(data.company.remiseAccordAuDela) || 0));" "      data.company.remiseAccordAuDela = 0;" \
@@ -5439,7 +5429,7 @@ prouver "le total du groupe qui ne garde que la dernière société" serveur/gro
   "t.somme[k] += brut[k];" "t.somme[k] = brut[k];" \
   "$GS"
 prouver "le groupe absent du menu des entreprises" modules/socle/ecrans/entreprise/app-1.js \
-  "\${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ? " "\${false ? " \
+  '${(r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe"' '${false ? `<button type="button" id="dm-groupe"' \
   "$GW"
 
 prouver "une réponse de l'API gardée dans le cache du navigateur" serveur/app.ts \
@@ -5475,7 +5465,7 @@ prouver "le propriétaire arrêté par le seuil de commande" serveur/v10/accords
   "  if (!parties.length || await estResponsable(tx, entreprise)) return;" "  if (!parties.length) return;" \
   "$KC2"
 prouver "le seuil de commande qui ne se règle pas à l'écran" modules/socle/ecrans/entreprise/app-2.js \
-  "          \${accordsEnLigne() ? field(lbl(\`Commande fournisseur permise sans accord" "          \${false ? field(lbl(\`Commande fournisseur permise sans accord" \
+  '          ${field(lbl(`Commande fournisseur permise sans accord' '          ${false && field(lbl(`Commande fournisseur permise sans accord' \
   "$KCW"
 prouver "une commande au-delà qui part sans proposer l'accord" modules/socle/ecrans/entreprise/app-1.js \
   "      if (besoin) o.status = stored && stored.status !== 'envoyée' ? stored.status : 'brouillon';" "      if (false) o.status = 'brouillon';" \
@@ -5525,13 +5515,15 @@ prouver "un passant vendu sans le client du comptoir" serveur/v10/dossier.ts \
   "  const comptoir = (ticket || retour || passage) && !doc.clientId;" "  const comptoir = (retour || passage) && !doc.clientId;" \
   "$TK"
 prouver "la caisse qui refuse encore d'encaisser en ligne" modules/socle/ecrans/entreprise/app-2.js \
-  "      if (bridge.encaisser) {" "      if (bridge.emettre) { toast('La caisse n\\'est pas encore dans la version en ligne de SkanFact : rien n\\'a été vendu.', true); return; }
-      if (bridge.encaisser) {" \
+  '      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
+      delete b.dataset.code;' '      if (bridge.emettre) { toast('\''La caisse n\'\''est pas encore dans la version en ligne de SkanFact : rien n\'\''a été vendu.'\'', true); return; }
+      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
+      delete b.dataset.code;' \
   "$TKW"
 prouver "le numéro du poste gardé au lieu de celui du serveur" modules/socle/ecrans/entreprise/app-2.js \
-  "        bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
-          data.documents.push(e);" "        bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
-          e.number = 'TIC-0000-999'; data.documents.push(e);" \
+  '      bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
+        data.documents.push(e);' '      bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
+        e.number = '\''TIC-0000-999'\''; data.documents.push(e);' \
   "$TKW"
 
 # ── Brique 116 : la session de caisse, son appareil et son Z (docs/caisse.md) ──
@@ -5573,7 +5565,8 @@ prouver "la caisse fermée qui laisse encaisser à l'écran" modules/socle/ecran
   "      if (caisseEtat && (!ss || (!ss.ici && !(s.ecran === 'fermeture' && fermerDIci())))) { s.ecran = 'vente'; return drawFermee(); }" "      if (false) { s.ecran = 'vente'; return drawFermee(); }" \
   "$CSW"
 prouver "la page Caisse muette sur sa session" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.caisse) dessinerSession();" "" \
+  'vers('\''#/caisse'\'')(); }; });
+    dessinerSession();' 'vers('\''#/caisse'\'')(); }; });' \
   "$CSW"
 prouver "le Z qui montre le fond au lieu de l'attendu" modules/socle/ecrans/entreprise/app-2.js \
   "\`<b>\${h(argentCaisse(z.attendu))}</b>\`" "\`<b>\${h(argentCaisse(z.fond))}</b>\`" \
@@ -5802,7 +5795,7 @@ prouver "les tickets qui attendent absents de la page rouverte" web/public/plate
   "    for (const t of fileTickets) if (!ids.has(t.document.id)) data.documents.push(" "    for (const t of []) if (!ids.has(t.document.id)) data.documents.push(" \
   "$CHW"
 prouver "la page Caisse muette sans réseau" modules/socle/ecrans/entreprise/app-2.js \
-  "const hl = e && e.horsLigne && bridge.caisseSansReseau ? bridge.caisseSansReseau() : null;" "const hl = null;" \
+  'const hl = e && e.horsLigne ? bridge.caisseSansReseau() : null;' 'const hl = null;' \
   "$CHW"
 prouver "la page Caisse qui dit encore « Sans réseau » au retour" modules/socle/ecrans/entreprise/app-2.js \
   "  window.addEventListener('skanfact-tickets-remis', () => { if (\$('#cs-session')) dessinerSession(); });
@@ -5832,8 +5825,8 @@ prouver "le caissier qui ne sait pas où vont les espèces" serveur/v10/droits.t
   "  accounts: R('tresorerie.comptes.voir', 'tresorerie.comptes.modifier')," "  accounts: R('tresorerie.voir', 'tresorerie.comptes.modifier')," \
   "$CW"
 prouver "la caisse dite « en lecture seule » à qui la tient" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (name === 'caisse' && (bridge.droitsDossier() || {}).caisse) return;
-" "" \
+  '    if (name === '\''caisse'\'' && bridge.droitsDossier().caisse) return;
+' '' \
   "$CW"
 prouver "le poste qui oublie qu'il tient une caisse" web/public/plateforme/pont.js \
   "    tientCaisse = !!(d && d.caisse === true);
@@ -5846,7 +5839,7 @@ prouver "le bilan qui dit le tiroir pendant la session (le compte n'est plus à 
 " "" \
   "$CW"
 prouver "sans réseau, le bilan qui redit le tiroir au poste qui tient la caisse" modules/socle/ecrans/entreprise/app-2.js \
-  "(caisseEtat || (bridge.caisseSansReseau && bridge.caisseSansReseau()))" "caisseEtat" \
+  '(caisseEtat || (bridge.caisseSansReseau()))' 'caisseEtat' \
   "$CHW"
 prouver "le bilan après le Z qui ne dit pas le même tiroir que le Z" modules/socle/ecrans/entreprise/app-2.js \
   "      if (z && jourTunis(z.fermeeLe) === b.jour) return" "      if (false) return" \
@@ -5954,11 +5947,11 @@ prouver "le caissier qui ne voit pas les retours faits sur ses tickets" serveur/
   "      and contenu ->> 'creditOf' in (select cle from tickets)\`" "      and false\`" \
   "$CT"
 prouver "le retour à l'écran qui ne passe pas par le serveur" modules/socle/ecrans/entreprise/app-2.js \
-  "        if (bridge.rendreTicket) { void rendreParLeServeur(doc, r, root, close); return; }
-" "" \
+  '        void rendreParLeServeur(doc, r, root, close);
+' '' \
   "$CTW"
 prouver "« Mon code de responsable » absent pour la propriétaire" modules/socle/ecrans/entreprise/app-2.js \
-  "      d.responsable && bridge.poserCodeResponsable ? '<button" "      false ? '<button" \
+  '      d.responsable ? '\''<button' '      false ? '\''<button' \
   "$CTW"
 prouver "le Z à l'écran qui ne dit pas l'argent rendu" modules/socle/ecrans/entreprise/app-2.js \
   '${Object.entries(z.rendu || {}).map(' '${Object.entries({}).map(' \
@@ -6005,13 +5998,13 @@ prouver "le ticket qui part sans sa remise" modules/socle/moteur/core-2.js \
   "discountRate: tauxRemise(o.remise) || 0," "discountRate: 0," \
   "$CMW"
 prouver "« Encaisser » qui ne demande pas le code avant le geste" modules/socle/ecrans/entreprise/app-2.js \
-  "        if (remise > plafond && !responsable && !b.dataset.code) {" "        if (false) {" \
+  '      if (remise > plafond && !responsable && !b.dataset.code) {' '      if (false) {' \
   "$CMW"
 prouver "le code du responsable qui ne part pas avec le ticket" web/public/plateforme/pont.js \
   "...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });" "...(fait ? { poste: fait.poste } : {}) });" \
   "$CMW"
 prouver "le plafond de la caisse absent des Paramètres" modules/socle/ecrans/entreprise/app-2.js \
-  "            \${bridge.encaisser ? field(lbl('Remise permise sans code à la caisse (%)'" "            \${false ? field(lbl('Remise permise sans code à la caisse (%)'" \
+  '            ${field(lbl('\''Remise permise sans code à la caisse (%)'\''' '            ${false && field(lbl('\''Remise permise sans code à la caisse (%)'\''' \
   "$CMW"
 
 # Vu à l'écran le 01/10/2026 (passage à la main) : le ticket imprimé sans sa remise, la fenêtre du responsable qui
@@ -6684,11 +6677,11 @@ prouver "la page qui ne fait pas créer l'entreprise" web/src/ecrans/Connecter.t
 # Brique 134 : « Services connectés » (voir et couper l'accès d'un partenaire).
 BSC="la boutique reliée se voit avec ce qu'elle peut faire ; « Couper l'accès » demande, puis coupe, et la clé ne vaut plus rien"
 prouver "le panneau Services connectés jamais posé" modules/socle/ecrans/entreprise/app-2.js \
-  "\${bridge.dessinerServices ? \`\${panneau('p-services')}<div id=\"services-panel\"></div></div>\` : ''}" "" \
+  '      ${panneau('\''p-services'\'')}<div id="services-panel"></div></div>' '' \
   "$BSC"
 prouver "le panneau Services connectés jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.dessinerServices && \$('#services-panel')) void bridge.dessinerServices(\$('#services-panel'));
-" "" \
+  '    if ($('\''#services-panel'\'')) void bridge.dessinerServices($('\''#services-panel'\''));
+' '' \
   "$BSC"
 prouver "une clé coupée montrée dans Services connectés" web/public/plateforme/pont.js \
   "cles.filter((k) => !k.revoquee_le && Date.parse(k.expire_le) > Date.now())" "cles.filter((k) => Date.parse(k.expire_le) > Date.now())" \
@@ -6797,7 +6790,7 @@ prouver "le bouton hors de sa tuile" modules/socle/ecrans/entreprise/app-1.js \
   "<div class=\"tu-corps\" id=\"sg-a-signer\">" "<div class=\"tu-corps\" id=\"sg-a-signer-x\">" \
   "$SW"
 prouver "le bouton dans une entreprise non soumise" modules/socle/ecrans/entreprise/app-1.js \
-  "  const lfAvecTtn = () => !!bridge.etatsTtn && company().efacture === true && !aVenir('efacture');" "  const lfAvecTtn = () => !!bridge.etatsTtn;" \
+  '  const lfAvecTtn = () => company().efacture === true && !aVenir('\''efacture'\'');' '  const lfAvecTtn = () => true;' \
   "$SW"
 prouver "le bouton jamais posé" modules/socle/ecrans/entreprise/app-1.js \
   "      if (\$('#sg-a-signer')) void bridge.dessinerASigner(" "      if (false) void bridge.dessinerASigner(" \
@@ -6849,7 +6842,7 @@ prouver "un appel par ligne" web/public/plateforme/pont.js \
   "$EW"
 # (1.166.2) Preuve retirée, « chaque frappe redemande les états » : la liste des factures de la charte (1.154.0) filtre sans faire naître de nouvelle place « El Fatoora » à remplir : même sans la mémoire des états, la frappe ne redemande rien ; le test compte toujours les demandes (une seule).
 prouver 'la liste d'"'"'une entreprise non soumise montre l'"'"'état' modules/socle/ecrans/entreprise/app-1.js \
-  "const lfAvecTtn = () => !!bridge.etatsTtn && company().efacture === true && !aVenir('efacture');" "const lfAvecTtn = () => !!bridge.etatsTtn;" \
+  'const lfAvecTtn = () => company().efacture === true && !aVenir('\''efacture'\'');' 'const lfAvecTtn = () => true;' \
   "chaque facture émise dit où en est son fichier El Fatoora, en un appel pour la page, sans rien pousser"
 prouver "la raison d'une pièce retenue tue" web/public/plateforme/pont.js \
   ": e.motif ? phrase(e.motif) :" ":" \
@@ -6869,8 +6862,7 @@ prouver "une coupure du réseau casse la page" web/public/plateforme/pont.js \
   "      } catch { /* sans réseau, la place reste vide : la liste se redessinera */ } finally {" "      } finally {" \
   "$EW"
 prouver "les places jamais remplies" web/public/plateforme/pont.js \
-  "    etatsTtn: remplirEtats,
-" "" \
+  'new MutationObserver(() => { if (!etatsPrevus && document.querySelector('\''.ttn-etat:not([data-rempli])'\''))' 'new MutationObserver(() => { if (false && document.querySelector('\''.ttn-etat:not([data-rempli])'\''))' \
   "$EW"
 
 # Brique 138 : la caisse imprime par l'agent local (docs/bureau.md, C).
@@ -6879,7 +6871,7 @@ prouver "le tiroir s'ouvre pour un ticket payé par carte" modules/socle/ecrans/
   "company().caisseLargeur, !!(e.caisse && e.caisse.mode === 'especes')))" "company().caisseLargeur, true))" \
   "$TB"
 prouver "le ticket encaissé ne sort pas tout seul" modules/socle/ecrans/entreprise/app-2.js \
-  "          if (bridge.ticketEncaisse) {" "          if (bridge.ticketEncaisse && false) {" \
+  '        if (bridge.ticketEncaisse) {' '        if (bridge.ticketEncaisse && false) {' \
   "$TB"
 prouver "réimprimer un ticket ouvre le tiroir" web/public/plateforme/pont.js \
   "const r = await bureau.imprimerTicket(html, rouleau(largeur), { tiroir: false });" "const r = await bureau.imprimerTicket(html, rouleau(largeur), { tiroir: true });" \
@@ -7815,7 +7807,7 @@ prouver "l'exemple chargé à l'écran au lieu d'être versé par le serveur" mo
   "      const r = await bridge.exemple({ visite: typeof visite === 'string' ? visite : '' });" "      const r = null;" \
   "$EXW"
 prouver "la visite demandée jamais lancée une fois la page chargée" modules/socle/ecrans/entreprise/app-2.js \
-  "      else if (demandee) lancerVisite(demandee);" "      else if (demandee) void demandee;" \
+  '    else if (demandee) lancerVisite(demandee);' '    else if (demandee) void demandee;' \
   "$EXW"
 prouver "« Passer à ma vraie entreprise » qui oublie les premiers pas" modules/socle/ecrans/entreprise/app-2.js \
   "      if (await demoSortie('premiers-pas')) lancerVisite('premiers-pas');" "      if (await demoSortie()) lancerVisite('premiers-pas');" \
@@ -7824,10 +7816,10 @@ prouver "« Quitter l'exemple » qui fait comme sur l'ordinateur" modules/socle/
   "    try { await bridge.quitterExemple({ visite:" "    try { await (async () => {})({ visite:" \
   "$EPV5"
 prouver "le bandeau de l'exemple qui dit « Quitter » quand il n'y a pas encore de vraie entreprise" modules/socle/ecrans/entreprise/app-1.js \
-  "    const aCreer = !!bridge.aUneVraieEntreprise && bridge.aUneVraieEntreprise() === false;" "    const aCreer = false;" \
+  '    const aCreer = bridge.aUneVraieEntreprise() === false;' '    const aCreer = false;' \
   "$EPV5"
 prouver "« Le groupe » proposé avec l'exemple et une seule vraie entreprise" modules/socle/ecrans/entreprise/app-1.js \
-  "\${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ?" "\${bridge.groupe && autres.length ?" \
+  '${(r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe"' '${autres.length ? `<button type="button" id="dm-groupe"' \
   "$EPV4"
 prouver "« Nouvelle entreprise… » qui demande un nom dans une petite fenêtre" modules/socle/ecrans/entreprise/app-1.js \
   "    bridge.nouvelleEntreprise();
@@ -7941,7 +7933,7 @@ prouver '« une retenue subie de août »' modules/socle/ecrans/entreprise/app-1
   $'const subie = `retenue subie ${/^[aeiou]/i.test(moisRs)' $'const subie = `retenue subie ${/^$/i.test(moisRs)' \
   "$FDW"
 prouver 'le menu qui promet un PDF joint au message' modules/socle/ecrans/entreprise/app-1.js \
-  'email: !bridge.ajouterLien ? '\''Le PDF est joint au message'\'' :' 'email: true ? '\''Le PDF est joint au message'\'' :' \
+  'email: avecLien ? '\''Le message porte le lien de la pièce'\'' :' 'email: true ? '\''Le PDF est joint au message'\'' :' \
   "$FDW"
 prouver '« Ouvrir » qui propose de modifier une pièce émise' modules/socle/ecrans/entreprise/app-1.js \
   "    if (!d.number) return [
@@ -8294,14 +8286,14 @@ prouver "les conditions d'un devis qui ne partent pas" serveur/ventes/espace.ts 
 " "" \
   "$DV2"
 prouver "l'e-mail d'un devis sans son lien" modules/socle/ecrans/entreprise/app-1.js \
-  "créé à l'envoi par le point de contact (brique 79) ; un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc) || doc.type === 'devis')" "créé à l'envoi par le point de contact (brique 79) ; un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc))" \
+  'créé à l'\''envoi par le point de contact (brique 79) ; un devis aussi (le devis par son lien).
+    const lien = (C.isLocked(doc) || doc.type === '\''devis'\'')' 'créé à l'\''envoi par le point de contact (brique 79) ; un devis aussi (le devis par son lien).
+    const lien = (C.isLocked(doc))' \
   "$DV3"
 prouver "le WhatsApp d'un devis sans son lien" modules/socle/ecrans/entreprise/app-1.js \
-  "d'un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc) || doc.type === 'devis')" "d'un devis aussi (le devis par son lien).
-    const lien = !!bridge.ajouterLien && (C.isLocked(doc))" \
+  'd'\''un devis aussi (le devis par son lien).
+    const lien = (C.isLocked(doc) || doc.type === '\''devis'\'')' 'd'\''un devis aussi (le devis par son lien).
+    const lien = (C.isLocked(doc))' \
   "$DV3"
 prouver "la fenêtre d'un devis qui promet « ce qu'il en doit »" modules/socle/ecrans/entreprise/app-1.js \
   "et ton client y voit la pièce telle que tu l\\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\\'il en doit.') : 'Un lien WhatsApp" "et ton client y voit la pièce telle que tu l\\'imprimes, et ce qu\\'il en doit.' : 'Un lien WhatsApp" \
@@ -8776,7 +8768,7 @@ prouver "le numéro entier à l'écran de connexion" serveur/connexion.ts \
   "telephone: numeroMasque(u.telephone)," "telephone: u.telephone," \
   "le code par SMS : la connexion dit le numéro à demi caché"
 prouver "l'onglet Ton compte absent des Paramètres" modules/socle/ecrans/entreprise/app-1.js \
-  "const SETTINGS_TABS = [...(bridge.dessinerCompte ? [['compte', 'Ton compte']] : []), " "const SETTINGS_TABS = [" \
+  'const SETTINGS_TABS = [['\''compte'\'', '\''Ton compte'\''], ' 'const SETTINGS_TABS = [' \
   "$CPTE"
 prouver "l'onglet Ton compte absent des Réglages du Cabinet" modules/socle/ecrans/cabinet/app-2.js \
   "const REG_TABS = [['compte', 'Ton compte'], " "const REG_TABS = [" \
@@ -8808,10 +8800,10 @@ AS3="l'assistant est au propriétaire : un membre de l'équipe ne le voit jamais
 AS4="au téléphone : aucun écran de l'assistant ne défile de côté, tout se touche du doigt, et « Plus tard » mène au bout"
 AS5="ses polices sont celles de l'entrée, à l'octet près, servies comme des polices ; ses couleurs sont les mêmes"
 prouver "l'assistant demandé par la porte, jamais ouvert" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.assistantDemande && bridge.assistantDemande()) {" "    if (false) {" \
+  '    if (bridge.assistantDemande()) {' '    if (false) {' \
   "$AS1"
 prouver "l'assistant ouvert dans une entreprise créée sans la porte" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (bridge.assistantDemande && bridge.assistantDemande()) {" "    if (true) {" \
+  '    if (bridge.assistantDemande()) {' '    if (true) {' \
   "$AS3"
 prouver "l'assistant ouvert à un membre de l'équipe" modules/socle/ecrans/entreprise/app-2.js \
   "    if (premierLancement && estResponsable()) {" "    if (premierLancement) {" \
@@ -9346,7 +9338,7 @@ prouver "le nom du fichier qui perd une raison sociale en arabe" base/entreprise
   "$EX7"
 EXW="le propriétaire télécharge le fichier complet ; un commercial ne voit pas le panneau"
 prouver "le panneau de l'export montré à un commercial" modules/socle/ecrans/entreprise/app-1.js \
-  "  const exportVisible = () => !!bridge.dessinerExport && !!(bridge.droitsDossier && bridge.droitsDossier().responsable);" "  const exportVisible = () => !!bridge.dessinerExport;" \
+  '  const exportVisible = () => !!bridge.droitsDossier().responsable;' '  const exportVisible = () => true;' \
   "$EXW"
 prouver "un fichier téléchargé sans le nom de l'entreprise" web/public/plateforme/pont.js \
   "        a.download = r.nom;" "        a.download = 'export.jsonl';" \
@@ -10063,11 +10055,11 @@ prouver 'une nouvelle pièce qui ne dit la lecture seule qu'"'"'à l'"'"'enregis
       \${bandeauQuestions(doc.number)}" "      \${bandeauQuestions(doc.number)}" \
   "$AW1"
 prouver 'une nouvelle pièce refusée après le contrôle de sa saisie' modules/socle/ecrans/entreprise/app-1.js \
-  "      if (bridge.dessinerAbonnement && !data.documents.some(d => d.id === doc.id) && licenceBlock('Créer un nouveau document')) return false;
-" '' \
+  '      if (!data.documents.some(d => d.id === doc.id) && licenceBlock('\''Créer un nouveau document'\'')) return false;
+' '' \
   "$AW1"
 prouver 'l'"'"'onglet de l'"'"'abonnement montré à qui ne le règle pas' modules/socle/ecrans/entreprise/app-1.js \
-  'function abonnementVisible() { return !!bridge.dessinerAbonnement && !!(bridge.droitsDossier && bridge.droitsDossier().responsable); }' 'function abonnementVisible() { return !!bridge.dessinerAbonnement; }' \
+  'function abonnementVisible() { return !!bridge.droitsDossier().responsable; }' 'function abonnementVisible() { return true; }' \
   "$AW1"
 prouver 'la fin de l'"'"'essai qui ne se dit en orange que trois jours avant' web/public/plateforme/abonnement.js \
   "      if (j > 7) return { show: true, ton: 'calme'," "      if (j > 3) return { show: true, ton: 'calme'," \
@@ -12200,7 +12192,7 @@ prouver 'le retour qui ne ramène pas à l'"'"'abonnement' web/public/espace/ret
   '  const deLAbonnement = /^(c:)?[0-9a-f-]{36}$/.test(abonnement);' '  const deLAbonnement = false;' \
   "$MFW"
 prouver 'l'"'"'abonnement qui ne s'"'"'ouvre pas au retour d'"'"'un paiement' modules/socle/ecrans/entreprise/app-2.js \
-  '    if (bridge.ouvertureDemandee && bridge.ouvertureDemandee() === '"'"'abonnement'"'"') allerAbonnement();
+  '    if (bridge.ouvertureDemandee() === '\''abonnement'\'') allerAbonnement();
 ' '' \
   "$MFW"
 
@@ -18209,7 +18201,7 @@ prouver 'un matricule mal formé enregistré sans un mot par la fiche société'
   'la fiche société : un matricule mal formé est refusé avant d'\''écrire, la case montrée, rien d'\''autre n'\''est enregistré'
 
 prouver 'la caisse tenue sur un appareil perdu, que personne ne peut plus fermer' modules/socle/ecrans/entreprise/app-2.js \
-  '  function fermerDIci() { return Boolean(bridge.droitsDossier && bridge.droitsDossier().responsable); }' '  function fermerDIci() { return false; }' \
+  '  function fermerDIci() { return Boolean(bridge.droitsDossier().responsable); }' '  function fermerDIci() { return false; }' \
   'la caisse tenue sur un appareil perdu : la propriétaire la ferme d'\''ici, le caissier sait à qui le demander'
 
 prouver 'la monnaie à rendre coupée au téléphone (« 16,70… »)' web/public/plateforme/caisse.css \
@@ -18332,7 +18324,7 @@ prouver 'une demande de retour en arrière sans motif, sans la case montrée' we
   $': motif.length < 3 ? \'#sv-motif\' : \'\';' $': \'\';' \
   'le propriétaire voit les copies telles qu'\''elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau'
 prouver 'le panneau des sauvegardes montré à un commercial' modules/socle/ecrans/entreprise/app-2.js \
-  $'${exportVisible() && bridge.dessinerSauvegardes ? `${panneau(\'p-mes-sauvegardes\'' $'${bridge.dessinerSauvegardes ? `${panneau(\'p-mes-sauvegardes\'' \
+  '${exportVisible() ? `${panneau('\''p-mes-sauvegardes'\''' '${bridge.dessinerSauvegardes ? `${panneau('\''p-mes-sauvegardes'\''' \
   'le propriétaire voit les copies telles qu'\''elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau'
 
 prouver 'une erreur de l'\''écran que le journal ne note pas' web/public/plateforme/pont.js \
@@ -18450,7 +18442,7 @@ prouver 'la Comptabilité qui ne se redessine pas quand elle apprend le cabinet'
   $'if (/^#\\/(compta|paie|relances|garanties)/.test(location.hash) && !$(\'#modal-root .modal\')' $'if (false && !$(\'#modal-root .modal\')' \
   'le client voit les questions envoyées, y répond depuis l'\''onglet Cabinet'
 prouver 'la fenêtre d'\''envoi au comptable qui dit le CSV joint' modules/socle/ecrans/entreprise/app-2.js \
-  $'${bridge.dessinerMandat ? \'Le journal des ventes se télécharge' $'${false ? \'Le journal des ventes se télécharge' \
+  'Le journal des ventes se télécharge en CSV : joins-le au message (un navigateur ne joint pas de fichier lui-même).' 'Le journal des ventes est joint en CSV.' \
   '« Envoyer au comptable… » : le journal se télécharge'
 prouver '« 1 documents » dans le message au comptable' modules/socle/ecrans/entreprise/app-2.js \
   $'.replace(/(^|\\D)1 documents\\b/, (m, avant) => `${avant}1 document`)' $'' \
@@ -20420,7 +20412,7 @@ prouver 'ia 19 : la pièce remplie par l'"'"'IA qui se dit « Brouillon »' modu
   "      if (!stored && luParIA) return" "      if (false) return" \
   '« Non » joint la photo sans rien envoyer'
 prouver 'ia 20 : le justificatif sans sa photo' modules/socle/ecrans/entreprise/app-1.js \
-  "      if (bridge.apercuPiece && !masque) apercuJustificatif(" "      if (false) apercuJustificatif(" \
+  '      if (!masque) apercuJustificatif(' '      if (false) apercuJustificatif(' \
   '« Non » joint la photo sans rien envoyer'
 prouver 'ia 21 : la zone d'"'"'un doute perdue au serveur' serveur/achats/lecture-ia.ts \
   "zone: zoneDe(d.zone) };" "zone: null };" \
@@ -27617,7 +27609,7 @@ BB1353W='l'\''émission ne propose pas une signature qui sera refusée, ouvre l'
 BB1353M1='une caisse pour seul compte : le virement reste sans compte, à la banque dans les écritures et sur le serveur'
 BB1353M3='dès qu'\''un compte bancaire existe, le virement sans compte y va, même si la caisse est restée le compte par défaut'
 prouver 'bout en bout 1.353.0 a : « Signer par DigiGo » proposé sans signature prête' modules/socle/ecrans/entreprise/app-1.js \
-  ' && !(bridge.signaturePrete && bridge.signaturePrete() === false) ? ['\''signer'\''' ' ? ['\''signer'\''' \
+  '!aVenir('\''efacture'\'') && !C.estDemo(data) && bridge.signaturePrete() !== false ? ['\''signer'\''' '!aVenir('\''efacture'\'') && !C.estDemo(data) ? ['\''signer'\''' \
   "$BB1353W"
 prouver 'bout en bout 1.353.0 b : seul le premier geste coché s'\''ouvre' modules/socle/ecrans/entreprise/app-1.js \
   '              if (b) b.click();
@@ -28052,7 +28044,7 @@ prouver 'hotel 1.356.4 m : la fiche complétée depuis l'\''émission, « Avant 
 # (1.356.5) Bout en bout 8 : le devis de l'hôtel, son acompte et son solde.
 PS13565='le devis respecte le seuil, l'\''acompte s'\''annonce comme il naîtra, et le message dit le montant de la facture'
 prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js' \
-  '    if (bridge.seuilRetenue) { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
+  '    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
 ' '' \
   "$PS13565"
 prouver 'acompte 1.356.5 b : la fenêtre d'\''acompte ajoute le timbre une seconde fois au TTC' 'modules/socle/ecrans/entreprise/app-1.js' \
@@ -28498,8 +28490,8 @@ prouver 'emprunt 1.357.7 p : le résultat oublie les intérêts' modules/socle/m
   '          e.debit(acc.interets, `${label} — intérêts`, interets);' '          e.debit(acc.emprunts, `${label} — intérêts`, interets);' \
   'le résultat compte les intérêts, jamais le capital'
 prouver 'rouge 1.357.6 a : le retour d'"'"'un ticket garde le numéro d'"'"'avoir pris sur ce poste' modules/socle/ecrans/entreprise/app-2.js \
-  '        if (bridge.rendreTicket || !r.ok) data.counters = JSON.parse(compteurs);
-' '' \
+  '        data.counters = JSON.parse(compteurs);
+        // Le refus montre' '        // Le refus montre' \
   'l'"'"'épicerie de Sfax tient sa caisse un samedi : trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout'
 prouver 'rouge 1.357.6 b : le serveur reconnaît l'"'"'ouverture de la caisse à sa phrase' serveur/caisse/sortie.ts \
   '    if (o.ouverture === true || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' '    if (o.ouverture === true || texte(o.reference) === '"'"'Ouverture de la caisse'"'"' || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' \
@@ -31601,8 +31593,7 @@ prouver $'l2-collab16-la-messagerie-selon-le-role' serveur/v10/droits.ts \
   $'    messagerie: true,' \
   $'chacun ne lit que sa part, et l\'écran sait ce qu\'il ne doit ni montrer ni renvoyer'
 prouver $'l2-collab16-l-administrateur-n-invite-pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'peutInviter: !bridge.droitsDossier || !!bridge.droitsDossier().proprietaire,' \
-  $'peutInviter: true,' \
+  'peutInviter: !!bridge.droitsDossier().proprietaire,' 'peutInviter: true,' \
   $'chacun ne voit dans son menu que les pages de son rôle ; une adresse cachée dit pourquoi'
 prouver $'l2-collab17-l-echeance-fiscale-cachee' modules/socle/ecrans/entreprise/app-1.js \
   $'    if (pageCachee(\'compta\')) items = items.flatMap(x => {' \
@@ -31960,7 +31951,7 @@ prouver "le seuil dit hors timbre" modules/socle/ecrans/entreprise/app-1.js \
   'TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue' 'TTC : pas de retenue' \
   $'le devis respecte le seuil, l\'acompte s\'annonce comme il naîtra, et le message dit le montant de la facture'
 prouver "les Paramètres disent aucun seuil" modules/socle/ecrans/entreprise/app-2.js \
-  "(bridge.seuilRetenue && Number(bridge.seuilRetenue()) > 0) ?" "false ?" \
+  '(Number(bridge.seuilRetenue()) > 0) ?' 'false ?' \
   $'le devis respecte le seuil, l\'acompte s\'annonce comme il naîtra, et le message dit le montant de la facture'
 prouver "le TTC du fabriqué sans FODEC" modules/socle/ecrans/entreprise/app-1.js \
   "const tauxFabrique = () => (caseFabrique &&" "const tauxFabrique = () => (false &&" \
@@ -32552,7 +32543,7 @@ prouver "le comptage du magasinier part sans attendre sa validation" modules/soc
   "...(attend ? { aValider: true } : {})" "...(false ? { aValider: true } : {})" \
   "le magasinier compte : rien ne bouge, l'écran le dit ; la comptabilité interne valide, le stock bouge"
 prouver "la comptabilité interne lit « Lecture seule » sur le stock qu'elle valide" modules/socle/ecrans/entreprise/app-1.js \
-  "if (name === 'stock' && p && bridge.droitsDossier && enLecture(p)" "if (false && name === 'stock' && p && bridge.droitsDossier && enLecture(p)" \
+  'if (name === '\''stock'\'' && p && enLecture(p)' 'if (false && name === '\''stock'\'' && p && enLecture(p)' \
   "le magasinier compte : rien ne bouge, l'écran le dit ; la comptabilité interne valide, le stock bouge"
 # 1.388.97 — Un fichier joint se lit avec les droits de sa pièce.
 prouver "un fichier joint s'ouvre pour tout membre" serveur/v10/pieces-jointes.ts \

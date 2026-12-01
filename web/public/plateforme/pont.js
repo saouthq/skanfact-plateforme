@@ -1298,7 +1298,6 @@
     dessinerASigner,
     dessinerTtn,
     ttnDansLaFenetre,
-    etatsTtn: remplirEtats,
     etatsTtnDe,
     // Des remises attendent-elles une décision ? (le panneau ne paraît que dans ce cas)
     quarantaine: () => remises.length,
