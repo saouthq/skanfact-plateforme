@@ -31487,8 +31487,8 @@ prouver $'lot0-c2-le-debut-de-mission-se-precise' modules/socle/ecrans/cabinet/a
   $'' \
   $'sans aucun mois fini, la phrase dit pourquoi la grille n\'a pas de colonne, sans légende'
 prouver $'lot0-c6-un-comptable-seul-tient-son-dossier' modules/socle/ecrans/cabinet/app-1.js \
-  $'aPlusieurs() ? \'<span class="muted small">Personne ne suit encore ce dossier.</span>\' : \'<span class="muted small">Tu tiens ce dossier.</span>\'' \
-  $'\'<span class="muted small">Personne ne suit encore ce dossier.</span>\'' \
+  $'aPlusieurs() ? \'<span class="muted small">Personne n\\\'en a encore la charge : la supervision le voit, « Confier à… » le donne à quelqu\\\'un.</span>\' : \'<span class="muted small">Tu tiens ce dossier.</span>\'' \
+  $'\'<span class="muted small">Personne n\\\'en a encore la charge : la supervision le voit, « Confier à… » le donne à quelqu\\\'un.</span>\'' \
   $'au bureau : rien reçu depuis juillet, un seul geste ; le mois, le menu, la note ; un client qui arrive ; un dossier inconnu'
 prouver $'lot0-c12-la-tva-non-precisee-le-dit' modules/socle/ecrans/cabinet/app-1.js \
   $'`${esc(`non précisée · comptée mensuelle, déclarée le ${K.jourTva(S, d)}`)}${dir ? \' <button type="button" class="lien-manque" id="fd-tva">Préciser…</button>\' : \'\'}`' \
@@ -34301,6 +34301,11 @@ V10BG3=$'un nom qui commence par une voyelle s\'élide'
 prouver 'v10 1.390.134 c : la fiche de Essai' modules/socle/ecrans/cabinet/app-1.js \
   $'toast(`Relance notée sur la fiche ${deFr(D.name)}.`);' $'toast(`Relance notée sur la fiche de ${D.name}.`);' \
   "$V10BG3"
+# (1.390.135) N1 : la supervision voit tous les dossiers ; un dossier sans responsable le dit
+V10BH1=$'« Confier à… » dit qu\'une supervision voit tous les dossiers'
+prouver 'v10 1.390.135 a : la supervision suit 0 dossier' modules/socle/ecrans/cabinet/app-1.js \
+  $'${c.role === \'supervision\' && !charge(c) ? \'voit tous les dossiers, n\\\'en suit aucun\' : `suit ${pl(charge(c), \'dossier\')}`}' $'suit ${pl(charge(c), \'dossier\')}' \
+  "$V10BH1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

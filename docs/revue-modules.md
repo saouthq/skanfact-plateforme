@@ -9890,3 +9890,14 @@ perd (« Les fichiers choisis ne seront pas déposés »). Une déclaration trim
 d'un coup pour tous ses dossiers : la ligne d'un dossier le propose désormais (« Marquer toute la … déposée… »).
 « Relance notée sur la fiche de Essai… » et quatre phrases voisines s'élident (`deFr`). Test
 `tests/v10/finitions-cabinet-1390-134.test.ts` ; preuves V10BG1–3.
+
+## 1.390.135 — N1 : qui suit quoi au Cabinet
+
+« Confier à… » disait « Karima Hamdi · Supervision · suit 0 dossier » à une associée qui voit tout le portefeuille : une
+supervision sans dossier en charge se dit « voit tous les dossiers, n'en suit aucun ». La fiche d'un dossier que personne
+n'a en charge passait de « Tu tiens ce dossier » à « Personne ne suit encore ce dossier » à l'arrivée d'une collaboratrice,
+comme si le dossier était abandonné : elle dit « Personne n'en a encore la charge : la supervision le voit, « Confier à… »
+le donne à quelqu'un ». Corrige aussi une erreur de syntaxe de la 1.390.134 (un commentaire de fin de ligne posé dans un
+`try` d'une ligne avalait son `}`), que la vérification de syntaxe ne voyait pas : elle ne lisait que l'app entreprise, elle
+lit désormais les quatre écrans assemblés. Test `tests/v10/suivi-cabinet-1390-135.test.ts` ; preuve V10BH1 ; preuve
+`lot0-c6` mise à jour.
