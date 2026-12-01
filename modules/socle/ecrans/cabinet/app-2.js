@@ -7127,7 +7127,7 @@
   function drawEcritures(view) {
     const mois = moisDisponibles();
     if (!mois.length) {
-      view.innerHTML = `<div class="page-head"><h1>Export des écritures</h1></div>
+      view.innerHTML = `${ctxCabinet({ sansPortee: true }) /* (1.390.150, CP-27) le fil des pages du cabinet */}<div class="page-head"><h1>Export des écritures</h1></div>
         <div class="panel"><h2>Rien à regrouper pour l'instant</h2>
           <p>Dès qu'un de tes clients aura une écriture dans ses livres, tu pourras sortir d'ici <strong>toutes les écritures
           du mois, tous clients confondus</strong>, dans un seul fichier à importer dans ton logiciel.</p>
@@ -7163,7 +7163,7 @@
     ].join('');
     const opts = m => mois.map(x => `<option value="${esc(x)}" ${m === x ? 'selected' : ''}>${esc(K.monthLabel(x))}</option>`).join('');
 
-    view.innerHTML = `
+    view.innerHTML = `${ctxCabinet({ sansPortee: true })}
       <div class="page-head"><h1>Export des écritures</h1></div>
       <p class="muted small mb">Un seul fichier CSV, toutes les écritures de la période, avec le client et le mois devant chaque ligne —
       à importer dans ton logiciel au lieu de ressaisir. ${info('e.import')}</p>

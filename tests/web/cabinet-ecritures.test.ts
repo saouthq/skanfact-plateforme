@@ -81,6 +81,8 @@ describe('la page Écritures, à la souris', () => {
     expect(await vue()).toMatch(/1\sclient n'a aucun mouvement sur cette période\s:\s+Tenu au cabinet, à saisir par toi\s:\s+Librairie Sans Rien/);
     // (1.378.6) La page porte le nom du menu, et la carte compte les clients du fichier.
     expect(await p.locator('#view h1').first().innerText()).toBe('Export des écritures');
+    // (1.390.150, CP-27) Le fil des pages du cabinet, comme les autres : « Mon cabinet · … ».
+    expect(await p.locator('#view .ctx-cab').first().innerText()).toMatch(/^Mon cabinet/);
     expect(await p.locator('.stat', { hasText: 'Clients dans le fichier' }).innerText()).toMatch(/2\s+1\sautre sans mouvement/i);
     expect(await p.locator('.stat', { hasText: 'Mois de livres' }).locator('.val').innerText()).toBe('2');
     expect(await vue()).not.toMatch(/paquet/i);

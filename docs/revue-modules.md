@@ -10035,3 +10035,11 @@ carte se redessine elle-même quand on invite, renvoie ou annule ; le bouton la 
 dans `tests/web/rejoindre-dossier.test.ts` : l'invitation partie, la fiche ne propose plus d'inviter. Prouvé contre
 l'ancien code : « Inviter le client sur SkanFact… ». Le même test vérifie que « Copier le lien » se tient à côté du lien, à
 sa hauteur. Aussi `tests/v10/inviter-attente-1390-149.test.ts` et la preuve V10BV1.
+
+## 1.390.150 — CP-27 : l'export des écritures porte le fil du cabinet
+
+« Export des écritures » était la seule page du cabinet sans le fil « Mon cabinet · … ». Ce fil dit sur quels dossiers on
+travaille : les dossiers du cabinet, ceux que l'on tient, ou ceux qui nous sont confiés. Les deux vues de la page le portent
+maintenant, la vue vide comme la vue pleine, sans le choix « Les miens / Tous » des listes. Test web dans
+`tests/web/cabinet-ecritures.test.ts` (prouvé contre l'ancien code). Aussi `tests/v10/export-fil-1390-150.test.ts` et la
+preuve V10BW1.
