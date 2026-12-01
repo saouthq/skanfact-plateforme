@@ -2225,7 +2225,9 @@
           if (!compte || !premiere) return;
           // (1.209.0) Un relevé de ce compte avant celui-ci : son solde de fin est le début de celui-ci (le chiffre de la
           // banque, pas celui du livre, que les lignes pas encore écrites décalent).
-          const prec = (s.livre.releves || []).filter(r => r.compte === compte && r.au && r.au < premiere).sort((x, y) => String(x.au).localeCompare(String(y.au))).pop();
+          // (1.390.128, revue du 30/11, CABSAISIE-22) Un relevé qui finit le jour où le suivant commence est bien le précédent
+          // (la ligne commune est dite « en double ») : `<` le sautait, et proposait la fin du relevé d'avant lui.
+          const prec = (s.livre.releves || []).filter(r => r.compte === compte && r.au && r.au <= premiere).sort((x, y) => String(x.au).localeCompare(String(y.au))).pop();
           if (prec && prec.soldeFin != null) {
             champDebut.value = montantChamp(Number(prec.soldeFin)) || '0';
             if (hint) hint.textContent = `la fin du relevé du ${fmtJour(prec.au)}`;
@@ -2247,7 +2249,7 @@
           const du = dates[0] || '', au = dates[dates.length - 1] || '';
           const compte = v('compte') || defaut;
           const autres = (s.livre.releves || []).filter(r => r.compte === compte);
-          const prec = autres.filter(r => r.au && du && r.au < du).sort((x, y) => String(x.au).localeCompare(String(y.au))).pop();
+          const prec = autres.filter(r => r.au && du && r.au <= du).sort((x, y) => String(x.au).localeCompare(String(y.au))).pop();
           const trou = [];
           if (prec && du) { for (let m = moisSuivant(String(prec.au).slice(0, 7)); m < du.slice(0, 7); m = moisSuivant(m)) trou.push(m); }
           const debut = KC.nombreDepuisCsv(v('debut')), fin = v('fin') ? KC.nombreDepuisCsv(v('fin')) : null;
@@ -2303,7 +2305,8 @@
           // (1.385.5, issue 11, CABSAISIE-22) Le titre nomme le mois du FICHIER choisi : il annonçait encore le mois
           // attendu (« de décembre ») au-dessus d'un relevé de novembre.
           const titreRv = $('#rv-titre', rootModal), premierJour = lignes.map(l => l.date).filter(Boolean).sort()[0];
-          if (titreRv && premierJour) titreRv.textContent = `Importer le relevé ${deMois(premierJour.slice(0, 7))} · ${v('compte') || defaut}${nomBq ? ` ${nomBq}` : ''}`;
+          // (CABSAISIE-22) Le titre dit la banque tapée, pas celle du dernier relevé.
+          if (titreRv && premierJour) titreRv.textContent = `Importer le relevé ${deMois(premierJour.slice(0, 7))} · ${v('compte') || defaut}${(v('banque') || nomBq) ? ` ${v('banque') || nomBq}` : ''}`;
           proposerDebut(lignes);
           const somme = KC.round3(lignes.reduce((a, l) => a + l.montant, 0));
           // Le doublon se dit DÈS que le fichier est choisi (T-08) : l'empreinte est connue à la

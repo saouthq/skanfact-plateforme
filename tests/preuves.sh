@@ -34214,6 +34214,18 @@ V10AZ2=$'les mois de la période validée ne comptent plus « à générer »'
 prouver 'v10 1.390.127 b : la periode validee reste a generer' modules/socle/ecrans/cabinet/app-2.js \
   $'const v = vj ? o.filter(d => d <= vj).length : 0;' $'const v = 0;' \
   "$V10AZ2"
+# (1.390.128) CABSAISIE-22 : le relevé qui suit prend la fin du précédent, et le titre la banque tapée
+V10BA1=$'le relevé qui finit le jour où le suivant commence est le précédent'
+prouver 'v10 1.390.128 a : la proposition saute le releve du jour' modules/socle/ecrans/cabinet/app-2.js \
+  $'r.au && r.au <= premiere).sort(' $'r.au && r.au < premiere).sort(' \
+  "$V10BA1"
+prouver 'v10 1.390.128 b : le verdict saute le releve du jour' modules/socle/ecrans/cabinet/app-2.js \
+  $'r.au && du && r.au <= du).sort(' $'r.au && du && r.au < du).sort(' \
+  "$V10BA1"
+V10BA2=$'le titre dit la banque tapée'
+prouver 'v10 1.390.128 c : le titre garde la banque d avant' modules/socle/ecrans/cabinet/app-2.js \
+  $'${(v(\'banque\') || nomBq) ? ` ${v(\'banque\') || nomBq}` : \'\'}`;' $'${nomBq ? ` ${nomBq}` : \'\'}`;' \
+  "$V10BA2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

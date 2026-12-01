@@ -9832,3 +9832,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **CABSAISIE-12** : au Cabinet, une écriture qui revient ne reste plus « 2 à générer » pour des mois de la période validée,
   que la génération passe et nomme : la ligne dit « 2 mois en période validée, à passer à la main », et « Générer ce qui
   manque » ne s'offre que s'il y a vraiment quelque chose à écrire.
+
+## 1.390.128 — Le relevé qui suit (revue indépendante du 30/11, CABSAISIE-22)
+
+- Au Cabinet, la fin de novembre importée après le relevé du 03 au 16/11 proposait pour début la fin d'octobre
+  (60 575,251) au lieu de celle du 16/11 (60 871,721), que la page annonçait elle-même : un relevé qui finit le jour où le
+  suivant commence est le précédent (la ligne commune est dite « en double »), pour la proposition comme pour « Avant
+  d'importer ».
+- Le titre de l'import dit la banque tapée dans la fenêtre, plus celle du relevé d'avant.
