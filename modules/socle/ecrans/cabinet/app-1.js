@@ -4812,6 +4812,18 @@
       if (ficheFd.inviter) { const dernier = !!(L || refus); if (dernier) ficheFd.inviter = false; Promise.resolve(fini).then(versInviter, versInviter); }
     }
     const fi = $('#fd-inviter', view); if (fi) fi.onclick = versInviter;
+    // (1.390.149, CP-31) Une invitation qui attend : le bouton ne propose plus d'inviter, il mène à elle. Il suit la carte
+    // (qui se redessine elle-même quand on invite, renvoie ou annule) au lieu de la lire une fois.
+    if (fi && rj) {
+      const prenomInv = esc(prenom || 'le client');
+      const majInviter = () => {
+        const attend = !!$('#rejoindre-renvoyer', rj);
+        fi.innerHTML = attend ? `${CD_IC.inviter} Invitation envoyée : la voir` : `${CD_IC.inviter} Inviter ${prenomInv} sur SkanFact…`;
+        fi.title = attend ? `${prenom || 'Le client'} n'a pas encore rejoint son dossier : son invitation attend, plus bas` : '';
+      };
+      majInviter();
+      if (typeof MutationObserver === 'function') { const obs = new MutationObserver(() => { if (!rj.isConnected) { obs.disconnect(); return; } majInviter(); }); obs.observe(rj, { childList: true }); }
+    }
     $$('[data-fd-aller]', view).forEach(a => { a.onclick = e => { e.preventDefault(); const z = $('#' + a.dataset.fdAller); if (z) z.scrollIntoView({ block: 'start', behavior: 'smooth' }); }; });
     // (CABPORTEFEUILLE-8) Le seul geste utile sur un archivé : l'export de son classeur (pièces, FEC, déclarations), pas sa ligne de portefeuille.
     const ex = $('#fd-export', view); if (ex) ex.onclick = () => { exporterClA = d.id; location.hash = `#/dossier/${encodeURIComponent(d.id)}/classeur`; };

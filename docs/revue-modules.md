@@ -10025,3 +10025,13 @@ elle se relit sur sa fiche. » Le nom mène à la fiche. Ce qui n'est pas récla
 pas une pièce : « aucun mois ne lui est réclamé ». Test web dans `tests/web/cabinet-sans-client-1368-1.test.ts` : relance
 notée depuis la fiche, puis la phrase et le lien (prouvé contre l'ancien code). Aussi
 `tests/v10/relances-derniere-1390-148.test.ts` et la preuve V10BU1.
+
+## 1.390.149 — CP-31 : le bouton d'invitation sait qu'une invitation attend
+
+Sur la fiche d'un dossier tenu au cabinet, la section « SkanFact » proposait encore « Inviter le client sur SkanFact… ».
+C'était vrai même quand la carte, plus bas, disait « Tu as invité gerant@… : son lien vaut jusqu'au… ». Le bouton suit
+maintenant la carte de l'invitation. Quand une invitation attend, il dit « Invitation envoyée : la voir » et amène à elle. La
+carte se redessine elle-même quand on invite, renvoie ou annule ; le bouton la suit au lieu de la lire une fois. Test web
+dans `tests/web/rejoindre-dossier.test.ts` : l'invitation partie, la fiche ne propose plus d'inviter. Prouvé contre
+l'ancien code : « Inviter le client sur SkanFact… ». Le même test vérifie que « Copier le lien » se tient à côté du lien, à
+sa hauteur. Aussi `tests/v10/inviter-attente-1390-149.test.ts` et la preuve V10BV1.

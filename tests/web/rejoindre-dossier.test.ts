@@ -72,7 +72,20 @@ describe('le client tenu rejoint son dossier, à la souris', () => {
     expect(await panneau.innerText()).toContain('Ce serveur n\'envoie pas d\'e-mails');
     const lien = await c.locator('#rejoindre-lien').inputValue();
     expect(lien).toMatch(/\/\?dossier=[A-Za-z0-9_-]{20,}$/);
+    // (1.390.149, CP-31) L'invitation partie, le bouton de la section « SkanFact » ne propose plus d'inviter : il mène à elle.
+    // Et « Copier le lien » se tient à côté du lien, à sa hauteur — pas en barre de toute la largeur dessous.
+    const copie = await panneau.evaluate((z) => {
+      const champ = (z.querySelector('#rejoindre-lien') as HTMLElement).getBoundingClientRect(), b = (z.querySelector('#rejoindre-copier') as HTMLElement).getBoundingClientRect();
+      return { memeLigne: b.top < champ.bottom && b.bottom > champ.top, aCote: b.left >= champ.right - 1, etroit: b.width < champ.width };
+    });
+    expect(copie).toEqual({ memeLigne: true, aCote: true, etroit: true });
     await c.screenshot({ path: path.join(PHOTOS, 'rejoindre-dossier-1-cabinet.png') });
+    // La fiche du dossier : sa section « SkanFact » ne propose plus d'inviter, elle mène à l'invitation qui attend.
+    await c.evaluate((x) => { location.hash = x; }, `#/dossier/${ent}`);
+    await expect.poll(() => c.locator('#fd-inviter').innerText().catch(() => ''), { timeout: 15_000 }).toContain('Invitation envoyée : la voir');
+    await c.locator('#fd-inviter').click();
+    await expect.poll(() => c.locator('#d-rejoindre').evaluate((z) => { const r = z.getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight; }), { timeout: 5_000 }).toBe(true);
+    await c.evaluate((x) => { location.hash = x; }, `#/dossier/${ent}/suivi`);
 
     // Le client, sur un navigateur neuf : sa vitrine, son adresse remplie ; son compte créé, son dossier s'ouvre.
     const e = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
