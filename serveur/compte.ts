@@ -202,6 +202,7 @@ export async function prouverMotDePasse(ctx: Contexte, qui: Qui, motDePasse: str
   const email = await monAdresse(ctx, qui);
   const bloque = await attente(ctx, email);
   if (bloque) return bloque;
+  if (!motDePasse) return { ok: false, motif: motif('compte.mot_de_passe_actuel_manque'), champ: 'motDePasse' };
   if (!await motDePasseBon(ctx, email, motDePasse)) return erreur(ctx, email, { ok: false, motif: motif('compte.mot_de_passe_actuel_faux'), champ: 'motDePasse' });
   await enTantQue(ctx.pool, null, (tx) => tx.query('select socle.effacer_erreurs($1)', [email]));
   return null;
@@ -220,6 +221,10 @@ export async function changerMotDePasse(ctx: Contexte, qui: Qui, actuel: string,
   const email = await monAdresse(ctx, qui, tx);
   const bloque = await attente(ctx, email, tx);
   if (bloque) return bloque;
+  // (issue 4, ENTREE-11, contre-vérification du 30/11) Une case vide n'est pas un mot de passe faux : elle répondait « ce
+  // n'est pas ton mot de passe actuel », et comptait comme un essai (une attente qui s'allonge). Elle dit ce qui manque.
+  if (!actuel) return { ok: false, motif: motif('compte.mot_de_passe_actuel_manque'), champ: 'actuel' };
+  if (!nouveau) return { ok: false, motif: motif('compte.mot_de_passe_nouveau_manque'), champ: 'nouveau' };
   if (!await motDePasseBon(ctx, email, actuel, tx)) return erreur(ctx, email, { ok: false, motif: motif('compte.mot_de_passe_actuel_faux'), champ: 'actuel' }, tx);
   // (1.390.32, issue 4 ENTREE-24) Le même mot de passe n'est pas un changement : « Mot de passe changé » sur un mot de
   // passe qui n'a pas bougé laissait croire à une protection neuve.
@@ -240,6 +245,7 @@ export async function demanderChangementAdresse(ctx: Contexte, qui: Qui, nouvell
   if (adresse === email.trim().toLowerCase()) return { ok: false, motif: motif('compte.adresse_meme'), champ: 'adresse' };
   const bloque = await attente(ctx, email);
   if (bloque) return bloque;
+  if (!motDePasse) return { ok: false, motif: motif('compte.mot_de_passe_actuel_manque'), champ: 'motDePasse' };
   if (!await motDePasseBon(ctx, email, motDePasse)) return erreur(ctx, email, { ok: false, motif: motif('compte.mot_de_passe_actuel_faux'), champ: 'motDePasse' });
   await enTantQue(ctx.pool, null, (tx) => tx.query('select socle.effacer_erreurs($1)', [email]));
   const courriel = ctx.courriel;

@@ -1,7 +1,7 @@
 // L'habit de l'entrée (lot entrée, 06/10/2026 ; maquettes validées par Skander, docs/entree.md) : la marque, la page en
 // deux (la vitrine sombre et le formulaire : se connecter, créer son compte) et la page des étapes (un fond pointé, la
 // barre du haut avec le fil compte → entreprise → sécurité). Les dessins sont tracés ici, jamais venus d'une donnée.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { dire, phrase, titre } from '../langue.ts';
 
 const DESSINS: Record<string, string> = {
@@ -177,8 +177,23 @@ export function LienAide() {
   const [ouvert, setOuvert] = useState(false);
   const [copie, setCopie] = useState(false);
   const copier = () => { void navigator.clipboard?.writeText(CONTACT).then(() => setCopie(true)).catch(() => undefined); };
+  // (issue 4, contre-vérification du 30/11) La carte ouverte se ferme à Échap et au clic à côté, comme toute bulle : elle
+  // restait posée sur la phrase de la connexion. Le curseur revient au lien qui l'a ouverte.
+  const porte = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const fermer = (e: Event) => {
+      if (e instanceof KeyboardEvent) {
+        if (e.key !== 'Escape') return;
+        e.preventDefault(); setOuvert(false); porte.current?.querySelector<HTMLButtonElement>('button')?.focus(); return;
+      }
+      if (porte.current && !porte.current.contains(e.target as Node)) setOuvert(false);
+    };
+    document.addEventListener('keydown', fermer); document.addEventListener('pointerdown', fermer);
+    return () => { document.removeEventListener('keydown', fermer); document.removeEventListener('pointerdown', fermer); };
+  }, [ouvert]);
   return (
-    <span className="ent-aide-porte">
+    <span className="ent-aide-porte" ref={porte}>
       <button type="button" className="ent-lien" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>{titre('ecran.connexion.aide')}</button>
       {ouvert ? (
         <span className="ent-aide-carte" role="note">
@@ -194,12 +209,30 @@ export function LienAide() {
 
 // La page en deux : la vitrine à gauche (au téléphone, la marque seule en haut), le formulaire à droite.
 export function PageDouble({ vitrine, haut, bas, children }: { vitrine: ReactNode; haut?: ReactNode; bas?: ReactNode; children: ReactNode }) {
+  // (issue 4, ENTREE-4, contre-vérification du 30/11) Le formulaire est centré dans sa colonne : un refus qui paraît
+  // sous une case le faisait grandir des deux côtés, le titre remontait et « Se connecter » descendait sous le curseur.
+  // Une fois dessiné, son haut se fige là où le centrage l'a posé : ce qui grandit ne pousse plus que vers le bas. Le
+  // centrage se refait quand la fenêtre change de taille (au téléphone, la colonne part déjà du haut).
+  const milieu = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const m = milieu.current;
+    if (!m) return undefined;
+    const figer = () => {
+      m.style.removeProperty('align-items'); m.style.removeProperty('padding-top');
+      if (getComputedStyle(m).alignItems !== 'center' || !m.firstElementChild) return;
+      const haut = m.firstElementChild.getBoundingClientRect().top - m.getBoundingClientRect().top;
+      m.style.alignItems = 'flex-start'; m.style.paddingTop = `${Math.max(0, Math.round(haut))}px`;
+    };
+    figer();
+    window.addEventListener('resize', figer);
+    return () => window.removeEventListener('resize', figer);
+  }, []);
   return (
     <div className="ent ent-double">
       <aside className="ent-vitrine"><Marque />{vitrine}</aside>
       <main className="ent-cote">
         <div className="ent-cote-haut">{haut}</div>
-        <div className="ent-cote-milieu">{children}</div>
+        <div className="ent-cote-milieu" ref={milieu}>{children}</div>
         {bas ? <div className="ent-cote-bas">{bas}</div> : null}
       </main>
     </div>

@@ -34745,6 +34745,35 @@ prouver 'v10 1.390.194 : le chargement du Cabinet garde encore la correspondance
     correspondance: []," \
   "$V10DL2"
 
+V10DM1=$'« trop d\'essais » vide la case du mot de passe, et c\'est elle qui dit pourquoi le bouton attend'
+V10DM2=$'« Besoin d\'aide ? » se ferme à Échap et au clic à côté'
+V10DM3=$'le haut du formulaire se fige après le premier dessin : un refus ne pousse plus que vers le bas'
+V10DM4=$'« Créer le compte » vide signale chacune des trois cases avant l\'envoi'
+V10DM5=$'un mot de passe actuel vide n\'est pas un essai faux : il est refusé avant d\'être compté'
+V10DM6=$'les boutons d\'une fenêtre du compte collent au bas, et le refus se lit au-dessus d\'eux'
+V10DM7=$'le pied de l\'assistant passe sous la scène entière, et « Continuer » garde son formulaire'
+prouver "v10 1.390.195 : « trop d'essais » garde la frappe dans le mot de passe refusé" web/src/ecrans/Connexion.tsx \
+  "if (r.corps.etat === 'refuse' || r.corps.etat === 'attendre') {" "if (r.corps.etat === 'refuse') {" \
+  "$V10DM1"
+prouver "v10 1.390.195 : « Besoin d'aide ? » ne se ferme plus à Échap" web/src/composants/Entree.tsx \
+  "        if (e.key !== 'Escape') return;" "        return;" \
+  "$V10DM2"
+prouver "v10 1.390.195 : le formulaire de l'entrée resaute quand un refus paraît" web/src/composants/Entree.tsx \
+  "      m.style.alignItems = 'flex-start'; m.style.paddingTop = " "      void 0; m.style.paddingTop = " \
+  "$V10DM3"
+prouver "v10 1.390.195 : « Créer le compte » vide ne dit plus que l'adresse" web/src/ecrans/Inscription.tsx \
+  "    if (manque.length) { g.refuserTous(manque); return; }" "" \
+  "$V10DM4"
+prouver "v10 1.390.195 : un mot de passe actuel vide compte encore comme un essai faux" serveur/compte.ts \
+  "  if (!actuel) return { ok: false, motif: motif('compte.mot_de_passe_actuel_manque'), champ: 'actuel' };" "" \
+  "$V10DM5"
+prouver "v10 1.390.195 : les boutons de l'activation du code repartent sous le bord" web/public/plateforme/compte.css \
+  ".modal > .cpt-form:last-child > .modal-actions { position: sticky;" ".modal > .cpt-form:last-child > .modal-actions { position: static;" \
+  "$V10DM6"
+prouver "v10 1.390.195 : « Continuer » de l'assistant change de place d'une étape à l'autre" web/public/plateforme/assistant.js \
+  "          scene.appendChild(pied);" "          void scene;" \
+  "$V10DM7"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -44,8 +44,13 @@
 .cpt-preuve { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 0; }
 
 /* Les fenêtres : deux champs l'un sous l'autre ont leur écart (la règle de la v10 ne vise que les champs posés à même
-   la fenêtre) ; un refus se dit sous les boutons (rien ne bouge sous le curseur), et sa case se marque. */
+   la fenêtre) ; un refus se lit au-dessus des boutons (issue 4, ENTREE-5), et sa case se marque. */
 .cpt-form > * + .field, .cpt-form > .field + * { margin-block-start: 14px; }
+/* (issue 4, ENTREE-5, contre-vérification du 30/11) Le pied d'une fenêtre du compte vit dans son formulaire, pas à même la
+   fenêtre : la règle qui le colle au bas ne le voyait pas. Le refus de l'activation du code poussait « Annuler » et
+   « Vérifier et activer » sous le bord, et un clic sur ce qui dépassait fermait la fenêtre sans rien activer. */
+.modal > .cpt-form:last-child > .modal-actions { position: sticky; bottom: -26px; margin-bottom: -26px; padding: 12px 0 26px; background: var(--panel); z-index: 3; }
+.modal:has(> .cpt-form:last-child > .modal-actions) { scroll-padding-block-end: 88px; }
 .cpt-alerte { margin: 10px 0 0; color: var(--danger); }
 .cpt-alerte:empty { margin: 0; }
 .cpt-faute input { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }

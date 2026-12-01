@@ -131,6 +131,7 @@ declarerTextes({
   'ecran.vitrine.cabinet_depart': 'essaie sur un dossier déjà rempli, ou crée tout de suite ton premier client',
   'ecran.inscription.nom': 'ton nom',
   'ecran.inscription.nom_aide': 'tel que ton équipe et ton comptable le liront',
+  'ecran.inscription.nom_manque': 'ton nom manque',
   'ecran.inscription.mot_de_passe_aide': 'au moins {min} caractères ; un mot de passe déjà volé ailleurs est refusé',
   'ecran.inscription.encore_un': 'encore un caractère au moins',
   'ecran.inscription.encore': 'encore {n} caractères au moins',

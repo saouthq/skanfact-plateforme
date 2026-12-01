@@ -103,6 +103,8 @@ declarerTextes({
   'compte.preuve_sms_manque': 'demande d\'abord un code par SMS (« M\'envoyer un code par SMS ») et tape-le, ou un code de secours : c\'est lui qui prouve que c\'est toi',
   'compte.code_attente_perimee': 'plus d\'une heure a passé depuis le début de l\'activation : recommence-la (supprime l\'ancienne ligne SkanFact de ton application)',
   'compte.mot_de_passe_actuel_faux': 'ce n\'est pas ton mot de passe actuel',
+  'compte.mot_de_passe_actuel_manque': 'ton mot de passe actuel manque',
+  'compte.mot_de_passe_nouveau_manque': 'ton nouveau mot de passe manque',
   'compte.adresse_meme': 'c\'est déjà l\'adresse de ton compte',
   'compte.mot_de_passe_meme': 'c\'est déjà ton mot de passe : choisis-en un différent de l\'actuel',
   'compte.adresse_objet': 'Ton code SkanFact : {code}',

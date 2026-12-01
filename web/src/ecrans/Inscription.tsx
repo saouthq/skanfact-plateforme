@@ -59,6 +59,14 @@ export function Inscription({ connecte, code, aConnecter, connexion, sous, invit
   const seul = !invitation && !comptable && !dossier;
 
   const envoyer = () => g.geste(async () => {
+    // (issue 4, ENTREE-11, contre-vérification du 30/11) Comme à la connexion : chaque case vide dit ce qui lui manque,
+    // avant l'envoi. Le serveur ne rendait qu'un refus, celui de l'adresse, et les deux autres cases se taisaient.
+    const manque = [
+      ...(nom.trim() ? [] : [{ champ: 'nom', texte: phrase('ecran.inscription.nom_manque') }]),
+      ...(email.trim() ? [] : [{ champ: 'email', texte: phrase('ecran.connexion.email_manque') }]),
+      ...(motDePasse ? [] : [{ champ: 'motDePasse', texte: phrase('ecran.connexion.mot_de_passe_manque') }]),
+    ];
+    if (manque.length) { g.refuserTous(manque); return; }
     let r;
     try { r = await appeler('POST', '/inscription', { email, nom, motDePasse }); } catch (x) {
       g.refuser({ texte: phrase(x instanceof ErreurReseau ? 'ecran.erreur_reseau' : 'ecran.erreur_serveur'), champ: null });

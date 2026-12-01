@@ -306,8 +306,8 @@
         form.innerHTML = `<p>On vient d'envoyer un code à <b>${esc(adresse)}</b>. Il reste valable 15 minutes.</p>
           <label class="field">Le code reçu à cette adresse<input type="text" id="cpt-code-adresse" class="cpt-code-champ" autocomplete="one-time-code" inputmode="numeric" maxlength="7"></label>
           <p class="small muted">Rien reçu ? Regarde dans les courriers indésirables.</p>
-          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="submit" class="btn btn-primary" id="cpt-confirmer">Vérifier mon adresse</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="submit" class="btn btn-primary" id="cpt-confirmer">Vérifier mon adresse</button></div>`;
         /** @type {HTMLElement} */ (racine.querySelector('[data-close-code]')).onclick = () => fermer();
         $('#cpt-code-adresse').focus();
         surClic(racine, '#cpt-confirmer', async () => {
@@ -345,8 +345,8 @@
         form.innerHTML = `<p>On vient d'envoyer un code à <b>${esc(nouvelle)}</b>. Il reste valable 15 minutes.</p>
           <label class="field">Le code reçu à cette adresse<input type="text" id="cpt-code-adresse" class="cpt-code-champ" autocomplete="one-time-code" inputmode="numeric" maxlength="7"></label>
           <p class="small muted">Rien reçu ? Regarde dans les courriers indésirables. L'adresse de ton compte ne change pas sans ce code.</p>
-          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="submit" class="btn btn-primary" id="cpt-confirmer">Confirmer la nouvelle adresse</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="submit" class="btn btn-primary" id="cpt-confirmer">Confirmer la nouvelle adresse</button></div>`;
         /** @type {HTMLElement} */ (racine.querySelector('[data-close-code]')).onclick = () => fermer();
         $('#cpt-code-adresse').focus();
         surClic(racine, '#cpt-confirmer', async () => {
@@ -453,8 +453,8 @@
             <label class="field">Le code de SkanFact dans l'application<input type="text" id="cpt-premier" class="cpt-code-champ" autocomplete="one-time-code" inputmode="numeric" maxlength="7"></label>
             <span class="small muted">Six chiffres, qui changent toutes les 30 secondes : on vérifie que ton téléphone donne le bon avant d'activer quoi que ce soit.</span></li>
         </ol>
-        <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-ok">Vérifier et activer</button></div>
-        <p class="small cpt-alerte" role="alert"></p>`;
+        <p class="small cpt-alerte" role="alert"></p>
+        <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-ok">Vérifier et activer</button></div>`;
         const dire = (/** @type {string} */ t) => { const a = racine.querySelector('[role=alert]'); if (a) a.textContent = t; };
         brancherSecours(racine, r.codesDeSecours, dire);
         // (1.379.6, docs/leger.md L13) Le dessin des codes QR se charge à cette étape, s'il n'est pas déjà là.
@@ -483,8 +483,8 @@
       corps.innerHTML = `<p class="small muted">${changer ? 'Le code de ton téléphone actuel reste valable tant que le nouveau n\'a pas donné son premier code.' : 'Le SMS reste ton code tant que l\'application n\'a pas donné son premier code.'}</p>
         ${champActuel(methode, changer ? 'Le code de ton téléphone actuel, ou un code de secours' : undefined)}
         <p class="small muted">C'est ce qui prouve que c'est bien toi qui le demandes.</p>
-        <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-continuer">Continuer</button></div>
-        <p class="small cpt-alerte" role="alert"></p>`;
+        <p class="small cpt-alerte" role="alert"></p>
+        <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-continuer">Continuer</button></div>`;
       /** @type {HTMLElement} */ (racine.querySelector('[data-close-code]')).onclick = () => fermer();
       brancherPreuve(racine, o);
       surClic(racine, '#cpt-continuer', async () => { effacerRefus(racine); await preparer($('#cpt-actuel-code').value); });
@@ -509,8 +509,8 @@
           ${methode ? champActuel(methode) : ''}
           <label class="field">Ton numéro de mobile<input type="tel" id="cpt-numero" autocomplete="tel-national" inputmode="tel" placeholder="22 123 456" value="${esc(numero)}"></label>
           <p class="small muted">Un mobile tunisien, huit chiffres. Seuls ce numéro et le code partent chez le fournisseur de SMS.</p>
-          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-envoyer">Envoyer le code</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-envoyer">Envoyer le code</button></div>`;
         annuler();
         brancherPreuve(racine, o);
         surClic(racine, '#cpt-envoyer', async () => {
@@ -527,8 +527,8 @@
         corps.innerHTML = `<p>On vient d'envoyer un code par SMS au <b class="cpt-masque">${esc(masque)}</b>. Il reste valable 15 minutes.</p>
           <label class="field">Le code reçu par SMS<input type="text" id="cpt-code-sms" class="cpt-code-champ" autocomplete="one-time-code" inputmode="numeric" maxlength="7"></label>
           <p class="small muted cpt-preuve">Rien reçu ? <button type="button" class="btn btn-sm" id="cpt-autre">Corriger le numéro ou renvoyer</button></p>
-          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-ok">Vérifier et activer</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn" data-close-code>Annuler</button><button type="button" class="btn btn-primary" id="cpt-ok">Vérifier et activer</button></div>`;
         annuler();
         /** @type {HTMLElement} */ (racine.querySelector('#cpt-autre')).onclick = () => etapeNumero();
         surClic(racine, '#cpt-ok', async () => {
@@ -546,8 +546,8 @@
       const etapeSecours = (masque, codes) => {
         corps.innerHTML = `<p class="small"><b>C'est fait :</b> ton code arrivera désormais par SMS au <span class="cpt-masque">${esc(masque)}</span>. Voici tes codes de secours : si ton mobile n'est pas là, chacun remplace une fois le code. Ils ne se montreront plus.</p>
           ${blocSecours(codes)}
-          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Je les ai mis de côté</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Je les ai mis de côté</button></div>`;
         brancherSecours(racine, codes, (t) => { const a = racine.querySelector('[role=alert]'); if (a) a.textContent = t; });
         const b = /** @type {HTMLElement} */ (racine.querySelector('#cpt-fini'));
         b.onclick = () => { fermer(); o.toast(changer ? 'C\'est fait : ton code arrivera à ton nouveau numéro.' : 'C\'est fait : ton code arrivera par SMS sur chaque nouvel appareil.'); };
@@ -574,8 +574,8 @@
         const corps = /** @type {HTMLElement} */ (racine.querySelector('#cpt-corps'));
         corps.innerHTML = `<p class="small">Voici tes nouveaux codes : les anciens ne valent plus. Chacun remplace une fois ton code ; ils ne se montreront plus.</p>
           ${blocSecours(r.codesDeSecours)}
-          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Je les ai mis de côté</button></div>
-          <p class="small cpt-alerte" role="alert"></p>`;
+          <p class="small cpt-alerte" role="alert"></p>
+          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Je les ai mis de côté</button></div>`;
         brancherSecours(racine, r.codesDeSecours, (t) => { const a = racine.querySelector('[role=alert]'); if (a) a.textContent = t; });
         /** @type {HTMLElement} */ (racine.querySelector('#cpt-fini')).onclick = () => { fermer(); fini(); };
         fini();

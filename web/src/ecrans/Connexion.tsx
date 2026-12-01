@@ -109,7 +109,9 @@ export function Connexion({ connecte, code, inscription, oubli, sous, note, emai
     } else {
       if (r.corps.etat === 'attendre' && r.corps.jusqua) { const fin = Date.parse(r.corps.jusqua); if (Number.isFinite(fin)) { setMaintenant(Date.now()); setJusqua(fin); } }
       // Un refus de connexion tient au mot de passe : il se vide, et sa case dit pourquoi.
-      if (r.corps.etat === 'refuse') { setMotDePasse(''); g.refuser({ ...refusDe(r), champ: 'motDePasse' }); }
+      // (issue 4, contre-vérification du 30/11) « Trop d'essais » aussi : la case se vide (la frappe pendant l'attente
+      // s'ajoutait au mot de passe refusé), et c'est elle qui dit pourquoi le bouton attend.
+      if (r.corps.etat === 'refuse' || r.corps.etat === 'attendre') { setMotDePasse(''); g.refuser({ ...refusDe(r), champ: 'motDePasse' }); }
       else g.refuser(refusDe(r));
     }
   });

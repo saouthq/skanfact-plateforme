@@ -524,6 +524,16 @@
         const e = ETAPES[i] || COORDONNEES;
         const id = /** @type {keyof typeof CORPS} */ (e.id);
         racine.innerHTML = `<div class="as-page">${barre(e)}<main class="as-scene" id="as-scene" data-etape="${id}">${CORPS[id]()}</main></div>`;
+        // (issue 4, ENTREE-22, contre-vérification du 30/11) Le pied vivait dans la colonne de chaque étape, et les colonnes
+        // n'ont pas la même largeur (avec ou sans aperçu) : « Continuer » sautait de 1140 à 566 puis 792 px d'une étape à
+        // l'autre. Il passe sous la scène entière, au même endroit à chaque étape ; un bouton sorti d'un formulaire le
+        // nomme (`form`), et Entrée dans une case le soumet toujours.
+        const pied = /** @type {HTMLElement | null} */ (racine.querySelector('.as-pied')), scene = $('#as-scene');
+        if (pied && scene && pied.parentElement !== scene) {
+          const formulaire = pied.closest('form');
+          scene.appendChild(pied);
+          if (formulaire && formulaire.id) pied.querySelector('#as-suite')?.setAttribute('form', formulaire.id);
+        }
         BRANCHER[id]();
         $('#as-sortir').onclick = () => {
           if (rejoue) { fermer(false); return; }

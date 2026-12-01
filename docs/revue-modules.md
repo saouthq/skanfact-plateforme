@@ -10514,3 +10514,25 @@ La correspondance des comptes traduisait les comptes d'un paquet importé vers c
 son cabinet tiennent les mêmes livres : plus rien ne l'écrivait ni ne la lisait (docs/cabinet.md, C4). Sa fonction de
 contrôle, qu'aucun écran n'appelait, et les deux champs que le chargement du Cabinet gardait pour elle sont retirés.
 Tests : `tests/v10/correspondance-1390-194.test.ts` et les preuves V10DL1 et V10DL2.
+
+## 1.390.195 — l'entrée ne saute plus, et dit ce qui manque
+
+Les restes de l'issue 4, rejoués le 30/11 sur la 1.390.56 :
+
+- **La page ne saute plus quand un refus paraît** (ENTREE-4) : le formulaire est centré dans sa colonne, et un refus sous
+  une case le faisait grandir des deux côtés — le titre remontait de 27 px, « Se connecter » descendait d'autant. Une fois
+  dessiné, son haut se fige là où le centrage l'a posé : ce qui grandit ne pousse plus que vers le bas.
+- **« Trop d'essais » vide la case du mot de passe** et c'est elle qui dit pourquoi le bouton attend : la frappe pendant
+  l'attente s'ajoutait au mot de passe refusé (45 caractères dans la case).
+- **« Besoin d'aide ? » se ferme à Échap et au clic à côté**, comme toute bulle ; le curseur revient sur le lien.
+- **« Créer le compte » vide signale ses trois cases** avant l'envoi (ENTREE-11), comme la connexion ; et un mot de passe
+  actuel laissé vide (changer le mot de passe, une clé d'accès, une nouvelle adresse) n'est plus « ce n'est pas ton mot de
+  passe actuel » : il dit ce qui manque, et ne compte plus comme un essai faux.
+- **Les boutons de l'activation du code collent au bas de la fenêtre** (ENTREE-5) : le refus les poussait sous le bord, et
+  un clic sur ce qui dépassait fermait la fenêtre sans rien activer. Dans toutes les fenêtres du compte, le refus se lit
+  au-dessus des boutons dès le départ.
+- **« Continuer » reste au même endroit à chaque étape de l'assistant** (ENTREE-22) : le pied vivait dans la colonne de
+  l'étape, qui n'a pas la même largeur avec ou sans aperçu (de 1140 à 566 puis 792 px). Il passe sous la scène entière.
+
+Les onglets coupés des Paramètres au téléphone (ENTREE-23) disent déjà qu'ils défilent depuis la 1.390.143. Test :
+`tests/v10/entree-1390-195.test.ts` et les preuves V10DM1 à V10DM7.
