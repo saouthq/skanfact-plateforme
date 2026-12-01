@@ -362,8 +362,8 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     await expect.poll(() => p.locator('#view :is(.msg-tete, .cpt-tete) #guide-moi').count(), { timeout: 5_000 }).toBe(1);
     expect(net(await p.locator('#view :is(.msg-tete, .cpt-tete) .msg-chemin').innerText())).toBe('Accueil › Mon comptable');
     const placeGuide = await p.evaluate(() => {
-      const g = document.querySelector('#view :is(.msg-tete, .cpt-tete) #guide-moi')!.getBoundingClientRect();
-      const h = document.querySelector('#view :is(.msg-tete, .cpt-tete) h1')!.getBoundingClientRect();
+      const g = (document.querySelector('#view :is(.msg-tete, .cpt-tete) #guide-moi') as HTMLElement).getBoundingClientRect();
+      const h = (document.querySelector('#view :is(.msg-tete, .cpt-tete) h1') as HTMLElement).getBoundingClientRect();
       const c = document.querySelector('#view :is(.msg-tete, .cpt-tete) .msg-chercher');
       return { apresTitre: g.left > h.right, avantChercher: !c || g.right <= c.getBoundingClientRect().left + 1, memeLigne: g.top < h.bottom };
     });

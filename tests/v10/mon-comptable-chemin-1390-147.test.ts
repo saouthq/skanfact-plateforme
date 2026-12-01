@@ -6,13 +6,12 @@ import { describe, expect, it } from 'vitest';
 import { lireEcran } from '../../commun/assemblage.ts';
 
 const ICI = path.dirname(new URL(import.meta.url).pathname);
-const lire = (f: string) => fs.readFileSync(path.join(ICI, '../../web/public/plateforme', f), 'utf8');
 const CHEMIN = '<span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span>';
 
 describe('1.390.147 — « Mon comptable » comme les autres pages du menu', () => {
   it('les deux en-têtes portent le chemin « Accueil › Mon comptable »', () => {
-    expect(lire('messagerie.js')).toContain(`\${entreprise ? '${CHEMIN}'`);
-    expect(lire('pont.js')).toContain(`<header class="cpt-tete">${CHEMIN}<h1>Mon comptable</h1>`);
+    expect(lireEcran('plateforme/messagerie.js')).toContain(`\${entreprise ? '${CHEMIN}'`);
+    expect(lireEcran('plateforme/pont.js')).toContain(`<header class="cpt-tete">${CHEMIN}<h1>Mon comptable</h1>`);
   });
 
   it('« Guide-moi » se pose dans ces deux en-têtes, avant « Chercher »', () => {
@@ -22,7 +21,7 @@ describe('1.390.147 — « Mon comptable » comme les autres pages du menu', () 
   });
 
   it('le lien du chemin se lit comme celui des listes, et l\'emporte sur le vert des liens d\'une phrase', () => {
-    const css = lire('messagerie.css');
+    const css = fs.readFileSync(path.join(ICI, '../../web/public/plateforme/messagerie.css'), 'utf8');
     expect(css).toMatch(/#view \.chemin\.msg-chemin a\[href\] \{ color: inherit; text-decoration: none;/);
     expect(css).toMatch(/\.cpt-tete > \.guide-moi \{ grid-column: 2; grid-row: 2; \}/);
   });

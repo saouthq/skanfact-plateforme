@@ -13,7 +13,6 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'tests/web/photos');
-const net = (t: string) => t.replace(/\s+/g, ' ').trim();
 
 describe('l\'inventaire au téléphone (1.390.143)', () => {
   let navigateur: Browser;
@@ -50,8 +49,6 @@ describe('l\'inventaire au téléphone (1.390.143)', () => {
     const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
     const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Matériaux Mabrouk' })).corps.id);
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
-    const surLeServeur = async (collection: string) => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
-      .filter((o) => o.collection === collection).map((o) => o.contenu);
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
     await cx.addInitScript((j) => {
       if (!location.protocol.startsWith('http')) return;
@@ -105,7 +102,7 @@ describe('l\'inventaire au téléphone (1.390.143)', () => {
     await p.locator('#inv-passes [data-inv-annuler]').first().waitFor({ timeout: 15_000 });
     // « Annuler cet inventaire » tient dans sa colonne : il ne passe pas par-dessus la date.
     const passe = await p.locator('#inv-passes [data-inv-annuler]').first().evaluate((b) => {
-      const tr = b.closest('tr') as HTMLTableRowElement, d = tr.cells[0].getBoundingClientRect(), r = b.getBoundingClientRect();
+      const tr = b.closest('tr') as HTMLTableRowElement, d = (tr.cells[0] as HTMLTableCellElement).getBoundingClientRect(), r = b.getBoundingClientRect();
       return { chevauche: r.left < d.right - 0.5 && r.top < d.bottom && r.bottom > d.top, page: document.documentElement.scrollWidth - document.documentElement.clientWidth };
     });
     expect(passe).toEqual({ chevauche: false, page: 0 });
