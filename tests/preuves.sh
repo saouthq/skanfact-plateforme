@@ -3646,25 +3646,23 @@ AQ1="remis par l'appareil retiré, jamais appliqué d'office ; accepté, ce qui 
 AQ2="rejeter n'applique rien ; une session fermée avant le retrait, ou une entreprise d'un autre, ne remet rien"
 AW2="le portable retiré remet ce qu'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit"
 Q=base/migrations/0044_quarantaine.sql
-prouver "un jeton valable qui remet" $Q \
+prouver "un jeton valable qui remet" base/migrations/0251_remises_successives.sql \
   "   where se.jeton_empreinte = p_jeton_empreinte and a.revoque_le is not null and se.fermee_le = a.revoque_le;" "   where se.jeton_empreinte = p_jeton_empreinte;" \
   "$AQ1"
-prouver "une session fermée avant le retrait qui remet" $Q \
+prouver "une session fermée avant le retrait qui remet" base/migrations/0251_remises_successives.sql \
   " and se.fermee_le = a.revoque_le;" ";" \
   "$AQ2"
-prouver "une remise dans l'entreprise d'un autre" $Q \
+prouver "une remise dans l'entreprise d'un autre" base/migrations/0251_remises_successives.sql \
   "  if not exists (select 1 from socle.membre m where m.utilisateur = s.utilisateur and m.entreprise = p_entreprise) then return null; end if;
 " "" \
   "$AQ2"
-prouver "une remise renvoyée qui se double" $Q \
-  "  unique (session, entreprise),
-|||
-    on conflict (session, entreprise) do nothing;" "|||;" \
-  "$AQ1"
+prouver "une remise renvoyée qui se double" base/migrations/0251_remises_successives.sql \
+  "   where not exists (select 1 from jsonb_array_elements(p_deja) d where d = e)" "" \
+  "un membre retiré remet par sa session valable ; encore membre, ou jamais membre, rien n'est reçu"
 prouver "les réglages du dossier comptés comme des changements remis" $Q \
   " where e->>'collection' is distinct from '_racine'" "" \
   "$AQ1"
-prouver "une remise réécrite après coup" $Q \
+prouver "une remise réécrite après coup" base/migrations/0251_remises_successives.sql \
   "  raise exception 'une remise en quarantaine ne se modifie pas et ne s''efface pas' using errcode = '42501';" "  return new;" \
   "$AQ1"
 prouver "une remise visible de tous" base/migrations/0224_invitations_et_remises.sql \
@@ -3773,10 +3771,10 @@ prouver "le refus hors limite qui ne dit pas pourquoi" $PONT \
 AQ3="un membre retiré remet par sa session valable ; encore membre, ou jamais membre, rien n'est reçu"
 MR1="le portable de Karim, retiré de l'équipe : ce qu'il avait fait est remis, la copie de l'épicerie s'efface, la sienne reste"
 M45=base/migrations/0045_membre_retire.sql
-prouver "une remise d'un membre encore actif" $M45 \
+prouver "une remise d'un membre encore actif" base/migrations/0251_remises_successives.sql \
   " and m.entreprise = p_entreprise and not m.actif) then" " and m.entreprise = p_entreprise) then" \
   "$AQ3"
-prouver "une remise dans une entreprise dont on n'a jamais été membre" $M45 \
+prouver "une remise dans une entreprise dont on n'a jamais été membre" base/migrations/0251_remises_successives.sql \
   "  if not exists (select 1 from socle.membre m where m.utilisateur = s.utilisateur and m.entreprise = p_entreprise and not m.actif) then
     return null;
   end if;
@@ -5410,7 +5408,7 @@ prouver "un objet enregistré qui garde sa révision d'avant (le suivant fait un
   "$EC"
 prouver "le dossier ouvert sans que la page l'ait (rien ne se supprime plus)" web/public/plateforme/pont.js \
   "        adopter();
-        await chargerRemises(remisesLues);" "        await chargerRemises(remisesLues);" \
+        // (1.390.208) Les remises" "        // (1.390.208) Les remises" \
   "$EC"
 
 # ── Brique 113 : le tableau de bord du groupe (serveur/groupe.ts ; web/v10/groupe.txt) ──
@@ -10489,7 +10487,7 @@ prouver "les chiffres des cartes jamais resserrés au téléphone" web/public/pl
 # ── La seconde ouverture tenue sur une connexion lente (13/10/2026 ; plateforme/pont.js, docs/leger.md, S2) ──
 # Ce que la page attend avant son premier dessin sans dépendre du dossier part avec lui : sans navigateur
 # (tests/v10/pont-ouverture.test.ts), et dans un vrai navigateur, sur la connexion lente (tests/web/leger.test.ts).
-OUV1="le dossier, les questions du cabinet, les remises et l'état de l'abonnement se demandent ensemble, avant la moindre réponse"
+OUV1="le dossier, les questions du cabinet et l'état de l'abonnement se demandent ensemble, avant la moindre réponse"
 OUV2="l'état de l'abonnement lu avec le dossier sert la première lecture de la v10, une fois ; les suivantes redemandent"
 OUV3="une lecture restée sans réponse au chargement ne passe pas pour l'état : la v10 redemande"
 OUV4="une lecture faite plus de quinze secondes avant la première de la v10 se redemande"
@@ -10502,10 +10500,8 @@ prouver "les questions du cabinet demandées après la réponse du dossier" web/
 prouver "les questions du cabinet après le dossier, sur la connexion lente" web/public/plateforme/pont.js \
   "$OUV_QUESTIONS_AVANT" "$OUV_QUESTIONS_APRES" \
   "$LG12"
-prouver "les remises demandées après la réponse du dossier" web/public/plateforme/pont.js \
-  "      const remisesLues = lireRemises();|||        await chargerRemises(remisesLues);" \
-  "|||        await chargerRemises(lireRemises());" \
-  "$OUV1"
+# (1.390.208) Retirée : les remises se demandent désormais APRÈS le dossier, et seulement à qui voit toute l'entreprise
+# (preuve « v10 1.390.208 : remises et clés d'accès, 2 »).
 prouver "l'état de l'abonnement demandé après le chargement" web/public/plateforme/pont.js \
   "      avancerAbonnement();" "" \
   "$OUV1"
@@ -32706,7 +32702,7 @@ prouver "une clé copiée dont le compteur recule, acceptée" serveur/webauthn.t
 prouver "une clé ajoutée sans le mot de passe actuel" serveur/cle-acces.ts \
   "  const refus = await prouverMotDePasse(ctx, qui, motDePasse);
   if (refus) return refus;
-" "" \
+  const challenge" "  const challenge" \
   "ajouter une clé : le mot de passe d'abord, une fois par défi, la même clé pas deux fois, l'adresse prévenue"
 prouver "le défi d'une personne qui sert à une autre" base/migrations/0244_cles_acces.sql \
   "     and (p_but = 'connexion' or d.utilisateur = socle.moi())
@@ -32725,8 +32721,7 @@ prouver "des clés proposées sur une adresse IP, où le navigateur les refuse" 
 " "" \
   "sur une adresse IP, ou en http hors de localhost, aucune clé ne se propose"
 prouver "une clé retirée sans qu'on le demande d'abord" web/public/plateforme/compte.js \
-  "          bouton.textContent = 'Oui, la retirer';
-" "" \
+  "      bouton.onclick = () => retirerCle(outils, cles.cles.find((x) => x.id === bouton.dataset.retirerCle), redessiner);" "      bouton.onclick = async () => { await outils.appel('POST', \`/moi/cles/\${bouton.dataset.retirerCle}/retirer\`, {}).catch(() => {}); redessiner(); };" \
   "ajouter une clé, entrer sans mot de passe, la retirer"
 
 # 1.390.1 — Un cabinet demande un code à ses comptables (tâche 107).
