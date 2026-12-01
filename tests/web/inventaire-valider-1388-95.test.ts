@@ -96,6 +96,16 @@ describe('(1.388.95) l\'inventaire du magasinier attend sa validation, à la sou
     expect(await ligne.locator('[data-inv-decider]').count()).toBe(0);
     expect(await ligne.locator('[data-inv-annuler]').count()).toBe(1);
     await p.screenshot({ path: path.join(PHOTOS, 'inventaire-1388-95-1-magasinier.png') });
+    // (1.390.184) « + Mouvement » : le magasinier enregistre la casse et la matière utilisée ; une entrée ou une correction
+    // passe par l'inventaire, et la fenêtre le dit.
+    await p.locator('#st-tabs button[data-tab="etat"]').click();
+    await p.locator('#st-adj').click();
+    const mvt = p.locator('#modal-root .modal').last();
+    await mvt.locator('select[name=source]').waitFor({ timeout: 10_000 });
+    expect(await mvt.locator('select[name=source] option').evaluateAll((o) => o.map((x) => (x as HTMLOptionElement).value))).toEqual(['casse', 'consommation']);
+    expect(net(await mvt.locator('#adj-role').innerText())).toContain('Une entrée ou une correction du stock passe par un inventaire');
+    await mvt.locator('[data-close]').first().click();
+    await p.locator('#modal-root .modal').waitFor({ state: 'detached', timeout: 10_000 });
 
     // B. Amine, comptabilité interne (le stock en lecture seule), valide : l'écart entre dans le stock.
     const cx2 = await contexte(amine);

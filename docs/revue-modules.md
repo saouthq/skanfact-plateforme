@@ -10379,3 +10379,13 @@ sous elle, mais le gestionnaire de frappe ne rafraîchissait ces repères que po
 rien tant que la page ne se redessinait pas. Le prix HT, le prix TTC et la remise les rafraîchissent maintenant pendant la
 frappe, comme la quantité. Tests : `tests/v10/reperes-frappe-1390-183.test.ts`, `tests/web/signe-retire-1390-164.test.ts`
 (prouvé contre l'ancien code) et la preuve V10DA1.
+
+## 1.390.184 — le stock ne s'ajuste sans pièce que par qui valide les inventaires
+
+Depuis la 1.388.95, un écart d'inventaire compté par le magasinier attend la validation du propriétaire, d'un
+administrateur ou de la comptabilité interne. La même règle vaut maintenant pour tout mouvement de stock sans pièce :
+le magasinier enregistre ce qui sort (la casse, la matière utilisée) et les transferts entre dépôts, leurs deux moitiés
+ensemble ; une entrée ou une correction (un « Ajustement », dans un sens ou dans l'autre) passe par un inventaire, validé
+par qui en a le droit. La fenêtre « + Mouvement » ne lui propose plus que ses deux natures et dit pourquoi ; le dossier
+refuse le reste avec la même phrase. Tests : `tests/v10/stock-sans-piece-1390-184.test.ts`,
+`tests/web/inventaire-valider-1388-95.test.ts` (la fenêtre du magasinier) et la preuve V10DB1.

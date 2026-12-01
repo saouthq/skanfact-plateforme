@@ -74,15 +74,20 @@
     const items = C.trackedItems(data);
     if (!items.length) return toast('Aucun article n\'est suivi en stock. Coche « Suivi en stock » sur une prestation du catalogue.', true);
     const a = { id: C.uid(), date: C.today(), itemId: itemId || items[0].id, qty: 0, unitCost: '', source: 'casse', reference: '', note: '', createdAt: Date.now() };
+    // (1.390.184) Sans le droit de valider les inventaires, on enregistre ce qui SORT sans pièce (la casse, la matière
+    // utilisée) ; une entrée ou une correction passe par un inventaire, que valide qui en a le droit (le serveur le tient aussi).
+    const valideInv = !bridge.droitsDossier || (bridge.droitsDossier() || {}).validerInventaire !== false;
+    const naturesPermises = valideInv ? ['casse', 'consommation', 'inventaire', 'ajustement'] : ['casse', 'consommation'];
     const cur = company().currency;
     modal(`<h2>Mouvement de stock</h2>
       <p class="small muted">Ce qui n'a ni facture ni achat : la matière utilisée sur un chantier, la casse, la perte, un cadeau, une correction d'inventaire. Les entrées d'achat et les sorties de vente remontent toutes seules — ne les saisis pas ici.</p>
+      ${valideInv ? '' : '<p class="small" id="adj-role">Ton rôle enregistre la casse et la matière utilisée. Une entrée ou une correction du stock passe par un inventaire (Stock › Inventaire), que valide le propriétaire, un administrateur ou la comptabilité interne.</p>'}
       <form id="adf" class="grid-2">
         ${dateFieldHtml(lbl('Date', 'stk.adjustDate'), 'date', a.date, { obligatoire: true })}
         <div class="field obligatoire">${lbl('Article', 'stk.adjustItem')}
           ${combo({ name: 'itemId', value: a.itemId, items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}
         </div>
-        <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => ['casse', 'consommation', 'inventaire', 'ajustement'].includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+        <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => naturesPermises.includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${field(`<span class="fl"><span id="adj-qlbl">Quantité sortie</span> ${info('stk.adjustQty')}</span>`, 'qty', '', 'number', 'step="0.01" class="num" placeholder="ex. 10"')}
         ${field(lbl(`Coût unitaire (${h(C.normCurrency(company().currency))}, optionnel)`, 'stk.adjustCost'), 'unitCost', '', 'number', 'step="0.001" min="0" class="num" placeholder="laisse vide : coût moyen"')}
         ${field(lbl('Référence', 'stk.adjustRef'), 'reference', '', 'text', '')}
@@ -119,6 +124,7 @@
           if (enLecture('stockAdjustments')) return refus($('[name=itemId]', root), refusLecture('stockAdjustments'));
           const v = formValues($('#adf', root));
           if (!v.itemId) return refus($('[name=itemId]', root), 'Choisis un article.');
+          if (!naturesPermises.includes(v.source)) return refus($('[name=source]', root), 'Ton rôle enregistre la casse et la matière utilisée : une entrée ou une correction passe par un inventaire, validé par qui en a le droit.');
           const qte = C.qteMouvement(v.source, v.qty);
           if (!qte) { refus($('[name=qty]', root), 'La quantité ne peut pas être zéro.'); return; }
           if (!v.date) return refus($('[name=date]', root), 'Date invalide.');

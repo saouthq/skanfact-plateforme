@@ -34615,6 +34615,14 @@ V10DA1=$'la quantité et le prix HT rafraîchissent les repères'
 prouver 'v10 1.390.183 : les repères ne suivent que la quantité' modules/socle/ecrans/entreprise/app-1.js \
   "if (el.dataset.k === 'qty' || el.dataset.k === 'unitPrice') {" "if (el.dataset.k === 'qty') {" \
   "$V10DA1"
+# (1.390.184) Le stock ne s'ajuste sans pièce que par qui valide les inventaires
+V10DB1=$'le magasinier : casse et matière utilisée oui, ajustement non (dans les deux sens), transfert équilibré seulement'
+prouver 'v10 1.390.184 : un mouvement sans pièce libre pour tous' serveur/v10/dossier.ts \
+  "      if (!libre(avant) || !libre(c.contenu)) throw new Refus('v10.stock_sans_piece');" '' \
+  "$V10DB1"
+prouver 'v10 1.390.184 : une moitié de transfert seule' serveur/v10/dossier.ts \
+  "    if ([...transferes.values()].some((q) => Math.abs(q) > 0.0005)) throw new Refus('v10.stock_sans_piece');" '' \
+  "$V10DB1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

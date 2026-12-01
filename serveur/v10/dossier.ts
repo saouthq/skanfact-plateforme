@@ -252,11 +252,27 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   if (conflits.length) throw new Conflit(conflits);
   // (1.388.95, 03 § 2.1) Un écart d'inventaire qui compte dans le stock (sans `aValider`) ne s'écrit, ne se modifie et ne
   // s'efface que par qui valide les inventaires : le magasinier enregistre le sien en attente, il ne le valide pas lui-même.
+  // (1.390.184) Hors de l'inventaire aussi : sans ce droit, on enregistre ce qui SORT sans pièce (casse, matière utilisée)
+  // et les transferts entre dépôts, ses deux moitiés ensemble. Tout autre mouvement sans pièce (un ajustement, dans un sens
+  // ou dans l'autre) passe par un inventaire, validé par qui valide les inventaires.
   if (roles && !permet(roles, 'stock.inventaire.valider', true)) {
     const compte = (o: unknown) => estObjet(o) && o.source === 'inventaire' && o.aValider !== true;
+    const libre = (o: unknown) => o === undefined || o === null || (estObjet(o) && (
+      (o.source === 'inventaire' && o.aValider === true)
+      || ((o.source === 'casse' || o.source === 'consommation') && Number(o.qty) < 0)
+      || o.source === 'transfert'));
+    const transferes = new Map<string, number>();
     for (const c of changements) {
-      if (c.collection === 'stockAdjustments' && (compte(actuels.get(`stockAdjustments/${c.cle}`)?.contenu) || compte(c.contenu))) throw new Refus('v10.inventaire_a_valider');
+      if (c.collection !== 'stockAdjustments') continue;
+      const avant = actuels.get(`stockAdjustments/${c.cle}`)?.contenu;
+      if (compte(avant) || compte(c.contenu)) throw new Refus('v10.inventaire_a_valider');
+      if (!libre(avant) || !libre(c.contenu)) throw new Refus('v10.stock_sans_piece');
+      for (const [o, sens] of [[avant, -1], [c.contenu, 1]] as const) {
+        if (estObjet(o) && o.source === 'transfert') transferes.set(String(o.itemId), (transferes.get(String(o.itemId)) ?? 0) + sens * (Number(o.qty) || 0));
+      }
     }
+    // Un transfert ne change pas la quantité totale d'un article : une moitié seule, posée ou effacée, la changerait.
+    if ([...transferes.values()].some((q) => Math.abs(q) > 0.0005)) throw new Refus('v10.stock_sans_piece');
   }
   // (1.273.0, audit G01) Les pièces de vente sont une liste d'objets (`documents/<id>`) : la racine n'en porte que la liste
   // vide que l'écran y écrit. Une liste de pièces écrite là échapperait au contrôle de chacune (une facture émise réécrite).
