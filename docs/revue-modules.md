@@ -10493,3 +10493,17 @@ la CNSS de l'application de bureau, le drapeau de la clé de secours, l'état de
 fonction du moteur qui retirait un salarié. Seul le support garde son test : il n'est posé qu'en ligne, pour un
 cabinet ouvert. Tests : `tests/v10/capacites-cabinet-1390-192.test.ts` et les preuves V10DJ1 à V10DJ4 (et une cinquième, la fenêtre d'impression rouverte) ;
 dix-neuf preuves plus anciennes suivent la nouvelle forme du code.
+
+## 1.390.193 — plus de repli de bureau sous le pont de l'entreprise
+
+L'écran de l'entreprise gardait, sous le pont en ligne, le repli de l'ancienne application de bureau : les données
+lues et écrites dans le stockage du navigateur, une licence « non requise », un PDF imprimé par une fenêtre ouverte à la
+main. Le pont est toujours posé avant l'écran ; ce repli ne servait plus qu'à l'instant où la page part vers la
+connexion — et il pouvait alors écrire dans le navigateur. Sans pont, l'écran ne démarre plus. Seul le ticket de caisse
+garde un repli : hors de l'application de caisse, il s'imprime par la fenêtre d'impression du navigateur.
+
+Trois gestes que le pont porte toujours ne se testent plus (le bandeau de l'abonnement, « saisi par », le panneau des
+avant-premières), et l'ouverture d'un justificatif ne prévoit plus « aucun programme de cet ordinateur ne l'ouvre :
+il est montré dans le Finder » — le pont ouvre toujours un onglet. Les commentaires de l'éditeur de licences, parti avec l'application de bureau, et le mot du paquet
+mensuel dans la palette sont retirés. Tests : `tests/v10/pont-entreprise-1390-193.test.ts` et les preuves V10DK1 à
+V10DK7 ; une preuve plus ancienne (le bandeau de l'abonnement) suit la nouvelle forme du code.

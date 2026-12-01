@@ -10,10 +10,6 @@
   // faire le tri lui-même. On décide une fois pour toutes, ici.
   const SUR_MAC = /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent || '');
   const MOD = SUR_MAC ? 'Cmd' : 'Ctrl';
-  // Le gestionnaire de fichiers, nommé comme l'utilisateur le connaît (E-14, jumeau d'`EXPLORATEUR()`
-  // dans le Cabinet). SkanFact est distribué sous Windows : « glisse le PDF affiché dans le Finder »
-  // ne voulait rien dire à qui ne l'a jamais vu. Aucun autre endroit n'écrit le nom en clair.
-  const EXPLORATEUR = SUR_MAC ? 'le Finder' : 'l\'Explorateur';
   // L'invite de l'Objet ne suppose aucun métier : « Ex : Audit de sécurité du réseau » s'affichait
   // dans le devis d'une menuiserie (10.12.0), et le premier article du catalogue du métier
   // (« Main-d'œuvre ») n'est pas un objet de devis. Une consigne vaut mieux qu'un exemple faux.
@@ -24,28 +20,21 @@
   const clavierLocal = html => (SUR_MAC ? String(html) : String(html).replace(/<kbd>⌘<\/kbd>/g, '<kbd>Ctrl</kbd>'));
   const TOUCHES_APERCU = SUR_MAC ? '⌘⇧A' : 'Ctrl+Maj+A';
 
-  // ---------- pont Electron (avec repli navigateur pour les tests) ----------
+  // ---------- le pont ----------
+  // `plateforme/pont.js` pose `window.skanfact` avant cet écran. Sans lui (aucune session : le pont a déjà demandé
+  // la page de connexion), l'écran ne démarre pas — l'ancien repli de l'application de bureau gardait alors les
+  // données dans le stockage du navigateur et se disait « licence non requise ». Seul le ticket de caisse garde un
+  // repli : hors de l'application de caisse, il s'imprime par la fenêtre d'impression du navigateur.
+  if (!window.skanfact) return;
   const bridge = Object.assign({
-    loadData: async () => { try { return { data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null }; } catch { return { data: null, corruptFile: null }; } },
-    saveData: async (d) => { localStorage.setItem('skanfact', JSON.stringify(d)); return true; },
-    pickLogo: async () => null,
-    exportPdf: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return null; },
-    imprimerTicket: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return { ok: true }; },
-    exportPdfMany: async () => null, saveText: async () => null, saveTextSilent: async () => null, composeMail: async () => ({ state: 'mailto' }),
-    setDirty: () => {},
-    onMenuAction: () => {}, setTitle: () => {},
-    updateVersion: async () => ({ version: 'dev', packaged: false, platform: 'browser', macSigned: false }),
-    licenceStatus: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false })
-  }, window.skanfact || {});
+    imprimerTicket: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return { ok: true }; }
+  }, window.skanfact);
 
   // ---------- état ----------
-  // Licence (6.4.0). `locked` ne bloque QUE la création de nouvelles pièces : lire, imprimer,
-  // exporter, sauvegarder et envoyer le paquet au comptable restent toujours possibles. Une licence
-  // expirée ne prend pas les données en otage — c'est écrit dans l'app et dans l'aide.
-  // `offre` / `reserves` (7.33.0) : l'offre en cours et les modules dont la CRÉATION lui est fermée.
-  // `editeur` : la clé privée de signature existe sur CET ordinateur — c'est l'état du poste de
-  // l'éditeur de SkanFact, jamais une donnée du dossier.
-  let licence = { state: 'libre', locked: false, label: '', detail: '', offre: 'entreprise', reserves: [], editeur: false };
+  // L'abonnement (lu au serveur par le pont). `locked` ne bloque QUE la création de nouvelles pièces : lire, imprimer,
+  // exporter et écrire au comptable restent toujours possibles — une licence expirée ne prend pas les données en otage.
+  // `offre` / `reserves` : l'offre en cours et les modules dont la CRÉATION lui est fermée.
+  let licence = { state: 'libre', locked: false, label: '', detail: '', offre: 'entreprise', reserves: [] };
   let licenceMatriculeVu = null;   // le matricule pour lequel `licence` a été calculée (voir render)
   let data = null;
   let saveTimer = null;
@@ -4262,7 +4251,7 @@
     // Le prénom de la personne connectée, lu à part (il ne vit pas dans les données de l'entreprise).
     bridge.profil().then(pr => { const b = $('#a-bonjour'); const prenom = String((pr && pr.nom) || '').trim().split(/\s+/)[0]; if (b && prenom) b.textContent = `${bienvenue ? 'Bienvenue' : 'Bonjour'} ${prenom}`; }, () => {});
     if ($('#abo-accueil-go')) $('#abo-accueil-go').onclick = () => {
-      const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(abonnementVisible()) : null;
+      const b = bridge.bandeauAbonnement(abonnementVisible());
       if (b && b.ecrire) {
         if (bridge.support) { void ecrireAuSupport('question'); return; }
         location.href = 'mailto:contact@skanfact.tn?subject=' + encodeURIComponent('Mon abonnement SkanFact'); return;
@@ -4584,15 +4573,6 @@
       ${list.map(a => `<tr><td><a href="#" data-open="${h(a.file)}">${h(a.name || a.file)}</a></td><td class="nw">${C.fmtDate(a.date)}</td><td class="r nw">${fileSize(a.size)}</td>${rowMenuCell(a.file)}</tr>`).join('')}
     </tbody></table>`;
   }
-  // Ce que `ouvrirOuMontrer` (main.js) rend quand un fichier ne s'ouvre pas, dit en français avec son nom
-  // (7.26.0) : la copie a disparu du disque, ou aucun programme de l'ordinateur n'ouvre ce type de
-  // fichier — il est alors montré dans son dossier. Deux causes, deux phrases : attribuer la seconde à
-  // la première enverrait chercher un fichier qui est là. Rien quand tout va bien.
-  function ditOuverture(r, nom) {
-    if (!r || r.ouvert !== false) return;
-    if (r.absent) toast(`« ${nom} » ne s'ouvre pas : la copie rangée par SkanFact a peut-être été déplacée ou supprimée du disque.`, true);
-    else if (r.sansProgramme) toast(`Aucun programme de cet ordinateur n'ouvre « ${nom} » : SkanFact le montre dans ${EXPLORATEUR}, ouvre-le avec le programme de ton choix.`, true);
-  }
   // Ouvrir la COPIE rangée par SkanFact. (1.163.0, maquette achat « Justificatif en grand ») Une photo ou un PDF se montre
   // dans la fenêtre en grand de SkanFact, celle de l'aperçu d'une facture (Skander, 27/10/2026 : « il me l'ouvre dans une
   // autre fenêtre du navigateur ») ; un autre fichier, ou un justificatif que le serveur ne rend pas ici, s'ouvre comme avant.
@@ -4605,7 +4585,7 @@
       if (lu && /^image\/|pdf/i.test(lu.type || '')) return justificatifEnGrand(ownerId, a, lu, null, etat);
       // Déjà dans la vue en grand (on y passe d'un fichier à l'autre) : un fichier qui ne s'y montre pas le dit, sans la fermer.
       if (etat && $('#pv-full.pj-grand')) return justificatifEnGrand(ownerId, a, lu || {}, null, etat);
-      ditOuverture(await bridge.openAttachment(ownerId, a.file), a.name || a.file);
+      await bridge.openAttachment(ownerId, a.file);
     } catch (e) { toast(plainError(e), true); }
   }
   function justificatifEnGrand(ownerId, a, lu, telecharger, etat) {
@@ -13496,7 +13476,7 @@
   }
   // (plateforme, abonnement) Le bandeau de l'abonnement, en haut de l'accueil (1.118.0) : ce qui attend, et un bouton.
   function bandeauAbonnementAccueil() {
-    const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(abonnementVisible()) : null;
+    const b = bridge.bandeauAbonnement(abonnementVisible());
     if (!b) return '';
     return `<div class="bandeau ${b.ton === 'alerte' ? 'rouge' : 'ambre'} abo-accueil a-band" id="abo-accueil" role="status">${lfIc(b.ton === 'alerte' ? 'cadenas' : 'horloge', 18)}
         <span class="txt abo-accueil-txt"><b>${h(b.titre)}</b><span>${h(b.texte)}</span></span>
@@ -13504,7 +13484,7 @@
   }
   // Le bouton du bandeau est-il le bouton principal de l'accueil (la grâce, la lecture seule) ?
   function abonnementPrincipal() {
-    const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(abonnementVisible()) : null;
+    const b = bridge.bandeauAbonnement(abonnementVisible());
     return !!(b && b.principal);
   }
   function bandeauAccordsAccueil() {
@@ -15722,7 +15702,7 @@
     'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
     'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme sombre clair systeme langue anglais francais apparence' },
     'p-modules': { onglet: 'app', titre: 'Ce que l\'application t\'affiche', mots: 'modules menu masquer afficher pages barre laterale assistant demarrage' },
-    'p-volontaire': { onglet: 'app', titre: 'Les nouveautés en avant-première', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille', visible: () => !!bridge.dessinerVolontaire },
+    'p-volontaire': { onglet: 'app', titre: 'Les nouveautés en avant-première', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
     'p-abonnement': { onglet: 'abonnement', titre: 'Ton abonnement', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
     'p-depannage': { onglet: 'app', titre: 'Aide et dépannage', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque' }
   };
@@ -15851,7 +15831,7 @@
   const ALIAS = {
     'Comptabilité → TVA à payer': 'tva déclaration collectée déductible crédit',
     'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite',
-    'Comptabilité → Cabinet': 'paquet skanpack envoyer comptable mensuel',
+    'Comptabilité → Cabinet': 'envoyer comptable mensuel',
     'Comptabilité → Écritures': 'journal comptable débit crédit compte plan',
     'Comptabilité → Clôtures': 'clôturer fermer mois verrouiller période',
     'Trésorerie → Rapprochement': 'pointer relevé bancaire',
@@ -18916,7 +18896,7 @@
           : { t: 'Déduit', fait: true, d: L ? `de ${h(L.number || 'sa facture')}` : 'plus rien à récupérer' };
       // (27/10/2026, maquette achat) Qui l'a saisie (« par Sarra »), ce qu'est son justificatif (le fichier signé, le PDF, la
       // photo), et pour une dépense, ce qu'elle a payé (son objet).
-      const par = bridge.saisiPar ? bridge.saisiPar(stored.id) : '';
+      const par = bridge.saisiPar(stored.id);
       const quelJustif = pj > 1 ? pl(pj, 'fichier joint', 'fichiers joints') : venue === 'par El Fatoora' ? 'le fichier signé' : venue === 'PDF' ? `le PDF${av ? ' de l\'avoir' : ''}` : 'la photo';
       return friseHtml([
         { t: av ? 'Reçu' : p.kind === 'depense' ? 'Faite' : 'Reçue', fait: true, d: [lfJm(p.date), p.kind === 'depense' && String(p.subject || '').trim() ? h(p.subject) : venue].filter(Boolean).join(' · ') },

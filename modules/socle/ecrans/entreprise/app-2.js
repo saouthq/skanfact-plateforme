@@ -7157,7 +7157,7 @@
           <button type="button" class="btn btn-ghost" id="redo-setup">Revoir l'assistant de démarrage…</button>
         </div>
       </div>
-      ${bridge.dessinerVolontaire ? `${panneau('p-volontaire')}<div id="volontaire-panel"></div></div>` : ''}
+      ${panneau('p-volontaire')}<div id="volontaire-panel"></div></div>
       ${panneau('p-depannage')}
         <p class="small muted mb">Quand quelque chose ne va pas, le journal vaut mieux qu'une description : il dit où
         l'écran s'est arrêté ; tu le lis avant, et il ne part avec ta demande que si tu le coches. Et quand quelque chose manque,
@@ -7438,7 +7438,7 @@
     if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
     if ($('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
     if ($('#services-panel')) void bridge.dessinerServices($('#services-panel'));
-    if (bridge.dessinerVolontaire && $('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
+    if ($('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
     if ($('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));
     if ($('#signataire-panel')) void bridge.dessinerSignataire($('#signataire-panel'));
     if ($('#ttn-panel')) void bridge.dessinerTtn($('#ttn-panel'));
@@ -8562,13 +8562,7 @@
     if (window.SkanBarre) window.SkanBarre.apresCompte();
   }
 
-  // ---------- l'éditeur de SkanFact (7.33.0) ----------
-  //
-  // SkanFact se vend, et la vente d'une licence est une facture comme une autre : elle passe par le
-  // dossier de l'ÉDITEUR — client, prestation du catalogue, TVA, timbre, journal des ventes, paquet du
-  // comptable. Un programme à part aurait refait la facturation et laissé sa comptabilité fausse.
-  // Le module n'apparaît que sur le poste où vit la clé privée de signature (`licence.editeur`), et
-  // la clé ne traverse jamais le pont : l'écran envoie les champs, main.js signe.
+  // ---------- l'abonnement ----------
 
   // L'état de licence du poste, relu avec le matricule de la société ouverte. Rejoué au chargement
   // du dossier et quand la fiche société change : un état lu une fois au démarrage se périme (7.1.x).

@@ -19329,8 +19329,8 @@ prouver 'abo 118 : le bouton du bandeau qui ne mène nulle part' modules/socle/e
     if (\$('#new-devis'))" \
   "$W118L"
 prouver 'abo 118 : le commercial à qui on ne dit pas qui règle' modules/socle/ecrans/entreprise/app-1.js \
-  "    const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(abonnementVisible()) : null;
-    if (!b) return '';" "    const b = bridge.bandeauAbonnement ? bridge.bandeauAbonnement(true) : null;
+  "    const b = bridge.bandeauAbonnement(abonnementVisible());
+    if (!b) return '';" "    const b = bridge.bandeauAbonnement(true);
     if (!b) return '';" \
   "$W118C"
 prouver 'abo 118 : la suspendue sans l'\''adresse où écrire' $AJ118 \
@@ -34643,7 +34643,7 @@ V10DG1=$'les écrans de l\'entreprise n\'appellent plus aucun geste du bureau'
 V10DG2=$'un e-mail ne prétend plus joindre ce qu\'un navigateur ne joint pas'
 V10DG3=$'le pont en ligne ne porte plus les gestes du partage de dossier'
 prouver 'v10 1.390.189 : un geste du bureau revient dans les écrans' modules/socle/ecrans/entreprise/app-1.js \
-  "    setDirty: () => {}," "    openPath: async () => {}, setDirty: () => {}," \
+  "    imprimerTicket: async (html) =>" "    openPath: async () => {}, imprimerTicket: async (html) =>" \
   "$V10DG1"
 prouver 'v10 1.390.189 : le bon de commande annoncé téléchargé ne se télécharge pas' modules/socle/ecrans/entreprise/app-1.js \
   "        await bridge.exportPdf(html, \`\${cmd.number}_" "        void (html, \`\${cmd.number}_" \
@@ -34707,6 +34707,33 @@ prouver 'v10 1.390.192 : la clé de secours revient dans le pont' web/public/pla
 prouver "v10 1.390.192 : la paie du Cabinet rouvre une fenêtre pour s'imprimer" modules/personnel/ecrans/cabinet/paie.js \
   "      if (f) toast('PDF enregistré : ' + f);" "      if (f) toast('PDF enregistré : ' + f); else { const w = window.open('', '_blank'); w.document.write(''); }" \
   "$V10DJ2"
+
+V10DK1=$'sans pont, l\'écran ne démarre pas ; avec lui, seul le ticket garde un repli'
+V10DK2=$'le pont pose ces gestes sans condition, et les écrans ne les testent plus'
+V10DK3=$'ni l\'éditeur de licences ni le paquet de bureau ne laissent de trace'
+prouver 'v10 1.390.193 : les données repartent dans le stockage du navigateur' modules/socle/ecrans/entreprise/app-1.js \
+  "  }, window.skanfact);" "    , loadData: async () => ({ data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null })
+  }, window.skanfact);" \
+  "$V10DK1"
+prouver "v10 1.390.193 : l'écran démarre sans pont" modules/socle/ecrans/entreprise/app-1.js \
+  "  if (!window.skanfact) return;
+  const bridge" "  const bridge" \
+  "$V10DK1"
+prouver "v10 1.390.193 : « saisi par » redemande si le pont sait le dire" modules/socle/ecrans/entreprise/app-1.js \
+  "bridge.saisiPar(stored.id);" "bridge.saisiPar ? bridge.saisiPar(stored.id) : '';" \
+  "$V10DK2"
+prouver 'v10 1.390.193 : les avant-premières redemandent leur panneau au pont' modules/socle/ecrans/entreprise/app-2.js \
+  "if (\$('#volontaire-panel')) void bridge.dessinerVolontaire" "if (bridge.dessinerVolontaire && \$('#volontaire-panel')) void bridge.dessinerVolontaire" \
+  "$V10DK2"
+prouver 'v10 1.390.193 : la palette cherche encore le paquet de bureau' modules/socle/ecrans/entreprise/app-1.js \
+  "'Comptabilité → Cabinet': 'envoyer comptable mensuel'," "'Comptabilité → Cabinet': 'paquet skanpack envoyer comptable mensuel'," \
+  "$V10DK3"
+prouver "v10 1.390.193 : l'ouverture d'un justificatif parle encore du Finder" modules/socle/ecrans/entreprise/app-1.js \
+  "      await bridge.openAttachment(ownerId, a.file);" "      const r = await bridge.openAttachment(ownerId, a.file); if (r && r.sansProgramme) toast('montré dans le Finder');" \
+  "$V10DK3"
+prouver 'v10 1.390.193 : la palette redemande au pont si les avant-premières existent' modules/socle/ecrans/entreprise/app-1.js \
+  "velles fonctions pastille' }," "velles fonctions pastille', visible: () => !!bridge.dessinerVolontaire }," \
+  "$V10DK2"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
