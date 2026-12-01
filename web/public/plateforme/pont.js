@@ -230,7 +230,7 @@
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
-  let validerInventaire = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]), droitsLus = false; // (1.390.125, COLLAB-19)
+  let avancerRemises = /** @type {null | (() => void)} */ (null), validerInventaire = true, mesRoles = /** @type {string[]} */ ([]), arrivees = /** @type {any[]} */ ([]), droitsLus = false; // (1.390.125, COLLAB-19)
   /** @param {string} champ */
   const repart = (champ) => !cachees.has(champ) && !lectureSeule.has(champ) && (!ecrivables || ecrivables.has(champ)); const refuseSansDemander = () => Promise.reject(Object.assign(new Error('Ton rôle ne le permet pas.'), { statut: 403 })); // (issue 18, ENT2-11) ce que le rôle ne lit pas ne se demande pas
   /** @param {any} d */
@@ -432,7 +432,7 @@
   // Les questions du cabinet ne dépendent pas du dossier : elles partent AVEC lui, pas après lui (docs/leger.md, S2). Sur
   // une connexion lente, une demande qui attend la réponse d'une autre coûte un aller-retour de plus.
   async function relire() {
-    const copie = poste.garde() ? (await poste.lireCopie(ent).catch(() => null))?.contenu : null;
+    const copie = poste.garde() ? (await poste.lireCopie(ent).catch(() => null))?.contenu : null; if (avancerRemises && copie && copie.droits && copie.droits.tout === true) { avancerRemises(); avancerRemises = null; } // (1.390.211) les remises partent avec le dossier
     const depuis = copie && copie.marque && copie.profil ? `?depuis=${encodeURIComponent(copie.marque)}&profil=${encodeURIComponent(copie.profil)}` : '';
     const [r, questions] = await Promise.all([appel('GET', `/dossier-v10${depuis}`), questionsDuCabinet()]);
     poserDroits(r.droits);
@@ -1313,7 +1313,7 @@
       // coûtaient trois allers-retours, presque une seconde sur une connexion lente.
       // (1.136.0) Tant que le serveur n'a pas répondu, la page dit qu'elle s'ouvre (poste.js, « L'ouverture »).
       poste.ouverture('ton entreprise');
-      avancerAbonnement();
+      avancerAbonnement(); const remisesLues = /** @type {Promise<any[]>} */ (new Promise((ok) => { avancerRemises = () => ok(lireRemises()); })); // (1.390.211) avec le dossier quand sa copie dit qu'on voit tout (S2, `relire`), sinon après lui
       // (1.155.0) Le seuil de la retenue à la source, lu à la règle du jour (`retenue.seuil`, en millimes) : l'écran le
       // pose sur chaque brouillon de facture (core.js, computeTotals), comme le serveur le lit à la date de la pièce.
       // Sans réponse (hors ligne, règle inconnue) : pas de seuil, la règle qui ne fait rien. Non attendues, leur fin se dit (`reglesLues`, 1.357.0).
@@ -1335,8 +1335,8 @@
         if (fileTickets.length) annoncerAttente();
         // La page reçoit ce dossier : elle a chacun de ses objets (brique 112).
         adopter();
-        // (1.390.208) Les remises, à qui en décide seulement (les droits du dossier : qui voit toute l'entreprise).
-        await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));
+        // (1.390.208) Les remises, à qui en décide seulement (les droits du dossier : qui voit toute l'entreprise) ; (1.390.211) sans retenir l'ouverture.
+        const avancees = !avancerRemises; avancerRemises = null; void chargerRemises(ecrivables === null ? (avancees ? remisesLues : lireRemises()) : Promise.resolve([]));
         poste.finOuverture();
         return { data, corruptFile: null };
       } catch (e) {

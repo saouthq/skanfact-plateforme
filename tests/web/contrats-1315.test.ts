@@ -200,9 +200,13 @@ describe('la facturation récurrente 1.315.0 : les contrats de la société de m
     await p.waitForTimeout(800);
     noter('==== H reprise', await toast(p), (await vue()).slice(0, 1500));
     // H. Reprendre ne facture pas les mois de pause ; la prochaine est celle du mois prochain (« Générer maintenant » reste là).
-    expect(await toast(p)).toContain(`Contrat repris — prochaine facture le ${fr(moisDecale(1))} (les échéances passées ne sont pas facturées)`);
-    expect(net(await p.locator('#c-sous').innerText())).toBe(`Café du Port · Chaque mois · prochaine facture « Caisse et wifi — ${leMois(moisDecale(1))} »`);
-    expect(await p.getByRole('button', { name: 'Générer maintenant' }).count()).toBe(1);
+    // Le 1er du mois, l'échéance du mois est celle du jour : elle n'est pas passée, c'est la prochaine.
+    const reprise = auj.slice(8) === '01' ? moisDecale(0) : moisDecale(1);
+    expect(await toast(p)).toContain(`Contrat repris — prochaine facture le ${fr(reprise)} (les échéances passées ne sont pas facturées)`);
+    expect(net(await p.locator('#c-sous').innerText())).toBe(`Café du Port · Chaque mois · prochaine facture « Caisse et wifi — ${leMois(reprise)} »`);
+    // Repris le 1er, l'échéance du jour est due : le geste est alors le bouton vert du mois, pas « Générer maintenant ».
+    if (reprise === moisDecale(0)) expect(await p.locator('#c-gen2').count()).toBe(1);
+    else expect(await p.getByRole('button', { name: 'Générer maintenant' }).count()).toBe(1);
     // I. Le brouillon en euros, avant d'émettre.
     await aller(`#/doc/${lum?.id}`);
     noter('==== I avant d\'émettre Lumière', net(await p.locator('#ed-avant').innerText().catch(() => '')));

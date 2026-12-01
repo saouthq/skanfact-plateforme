@@ -224,9 +224,14 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     const { associe, courrielAssocie, cab, boulangerie } = await unCabinet();
     const sarra = gerants.get(boulangerie) ?? '';
     // Sarra saisit un achat STEG sans justificatif (100,350 HT à 13 % : 113,396 TTC), puis envoie la photo de la facture.
+    // (1.390.211) Daté du dernier jour du mois d'avant, quel que soit le jour où le test tourne : le classeur s'ouvre sur ce
+    // mois, rubrique « Ce qui manque » (son justificatif), avant que les pièces du client arrivent — reçues le 1er, elles
+    // se rangent dans ce même mois, et la rubrique doit passer à elles.
+    const tunis = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date());
+    const finMoisAvant = new Date(Date.UTC(Number(tunis.slice(0, 4)), Number(tunis.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
     expect((await api('POST', `/entreprises/${boulangerie}/dossier-v10`, sarra, { changements: [
       { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
-      { collection: 'purchases', cle: 'p-steg', rang: 1, revision: null, contenu: { id: 'p-steg', kind: 'facture', number: 'FA-0919', date: '2026-09-30', supplierId: 's-steg',
+      { collection: 'purchases', cle: 'p-steg', rang: 1, revision: null, contenu: { id: 'p-steg', kind: 'facture', number: 'FA-0919', date: finMoisAvant, supplierId: 's-steg',
         currency: 'DT', category: 'Énergie', fees: 0, withholdingRate: 0, createdAt: 1, attachments: [],
         lines: [{ id: 'p-steg-l', label: 'Électricité, août et septembre', qty: 1, unitPrice: { '~n': '100.350' }, vatRate: 13, destination: 'charge' }] } },
     ] })).statut).toBe(200);

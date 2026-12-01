@@ -97,8 +97,11 @@ describe('le client à l\'étranger (1.387.72)', () => {
     await plusTard(q);
     await q.locator('#new').click();
     const mf = q.locator('#cf input[name=matricule]');
-    await mf.fill('FR 12 345678901');
+    // Un numéro tunisien mal écrit se reproche ; (1.390.172, V-10) un numéro de forme étrangère, non, même sur une fiche en dinars.
+    await mf.fill('12345');
     await expect.poll(async () => net(await q.locator('#cf-mf-aide').innerText()), { timeout: 10_000 }).toContain('Ni un matricule');
+    await mf.fill('FR 12 345678901');
+    await expect.poll(async () => net(await q.locator('#cf-mf-aide').innerText()), { timeout: 10_000 }).toBe('Client à l\'étranger : son numéro fiscal s\'écrit tel quel.');
     // La liste est celle de l'application (le <select> natif est caché) : on la pose comme elle le fait, avec son « change ».
     await q.locator('#cf select[name=currency]').evaluate((e) => { (e as HTMLSelectElement).value = 'EUR'; e.dispatchEvent(new Event('change', { bubbles: true })); });
     await expect.poll(async () => net(await q.locator('#cf-mf-aide').innerText()), { timeout: 10_000 }).toBe('Client à l\'étranger : son numéro fiscal s\'écrit tel quel.');

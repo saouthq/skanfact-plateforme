@@ -6087,8 +6087,12 @@
     const rubsPleines = CL_RUBS.filter(([r]) => r === 'declaration' ? !!Lfd.decl[pm.m] : nb(r) > 0);
     // (rouge GitHub de 1.278.0) Une rubrique choisie par la page sur ce qu'elle savait (« Ce qui manque », avant que les pièces
     // du client arrivent) se rechoisit quand elle s'est vidée ; celle que le comptable a choisie, jamais.
-    if (!CL_RUBS.some(([r]) => r === clState.rub) || (clState.rubAuto && nb(clState.rub) === 0 && rubsPleines.length)) {
-      const premiere = rubsPleines.find(([r]) => pm.lp.some(x => x.rub === r && x.etat[2] === 'traiter')) || rubsPleines.find(([r]) => r !== 'declaration' && r !== 'manque') || rubsPleines[0];
+    // (1.390.211) …et quand des pièces à traiter arrivent ailleurs dans le même mois : reçues le 1er, elles se rangent dans le
+    // mois d'avant, celui que la page avait choisi pour « Ce qui manque » ; la rubrique les cachait.
+    const aTraiter = r => pm.lp.some(x => x.rub === r && x.etat[2] === 'traiter');
+    if (!CL_RUBS.some(([r]) => r === clState.rub) || (clState.rubAuto && nb(clState.rub) === 0 && rubsPleines.length)
+      || (clState.rubAuto && !aTraiter(clState.rub) && rubsPleines.some(([r]) => aTraiter(r)))) {
+      const premiere = rubsPleines.find(([r]) => aTraiter(r)) || rubsPleines.find(([r]) => r !== 'declaration' && r !== 'manque') || rubsPleines[0];
       clState.rub = premiere ? premiere[0] : 'achats';
       clState.rubAuto = true;
     }

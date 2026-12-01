@@ -352,7 +352,8 @@ describe('la paie : les écrans de la revue', () => {
     await p.locator('#pt-panneau').waitFor();
     expect(await p.locator('#pt-tel').isVisible()).toBe(true);
     expect(await p.locator('#pt-grille').isVisible()).toBe(false);
-    expect(await p.locator('#pt-tel li').count()).toBe(2);
+    // Nadia est partie le 31/10/2026 (plus haut) : le pointage d'un mois d'après n'a plus que Mourad.
+    expect(await p.locator('#pt-tel li').count()).toBe(A.anA * 12 + A.moA <= 2026 * 12 + 10 ? 2 : 1);
     expect(espace(await p.locator('#pt-tel').innerText())).toContain('Mourad Trabelsi');
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Les compteurs passent à la ligne : aucune case ne coupe son texte (vu le 02/11 : 391 px dans une carte de 345).

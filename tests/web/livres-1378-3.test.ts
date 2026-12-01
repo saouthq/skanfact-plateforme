@@ -94,7 +94,7 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     await p.locator('tr[data-ecr]').filter({ hasText: 'FAC-012' }).first().locator('td').nth(6).click();
     await fenetre().locator('#ve-lignes').waitFor({ timeout: 10_000 });
     expect(net(await fenetre().locator('h2').innerText())).toBe('FAC-012 · 20/03/2026');
-    expect(net(await fenetre().locator('#ve-tete').innerText())).toMatch(/^Journal VT \(.+\) — écriture validée, n° \d+\. Pains pour le café$/);
+    expect(net(await fenetre().locator('#ve-tete').innerText())).toMatch(/^Journal VT \(.+\) — écriture validée, n° \d+ par [^.]+\. Pains pour le café$/);
     const lues = (await fenetre().locator('#ve-lignes tbody tr').allInnerTexts()).map(net);
     expect(lues).toHaveLength(3);
     expect(lues[0]).toMatch(/^411 Clients.* Café Jasmin Pains pour le café 595,000$/);

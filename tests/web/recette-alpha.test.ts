@@ -274,7 +274,7 @@ describe('la recette alpha, à la souris', () => {
     // Refuser la question laisse la commande ouverte ; l'accepter la solde.
     await statut.selectOption('soldée');
     const q = p.locator('#modal-root .modal').last();
-    await expect.poll(() => q.innerText().then(net), { timeout: 10_000 }).toContain('25 sac Farine T55');
+    await expect.poll(() => q.innerText().then(net), { timeout: 10_000 }).toContain('25 sacs « Farine T55 »'); // (1.390.204) l'unité s'accorde au nombre
     await q.getByRole('button', { name: 'Annuler', exact: true }).click();
     await expect.poll(() => statut.inputValue()).toBe('envoyée');
     await statut.selectOption('soldée');

@@ -161,6 +161,13 @@ describe('la paie d\'un dossier au Cabinet, jouée comme un comptable (1.344.0)'
     expect(await p.locator('#pa-fichier-bloc .pa-avert [data-pa-sal]').count()).toBe(0);
     expect(await p.locator('#pa-en-cours').count()).toBe(0);
     await expect.poll(() => p.locator('#pa-cnss-accuse-ranger').count(), { timeout: 15_000 }).toBe(1);
+    // (1.243.0) L'accusé rangé au classeur depuis la Paie y paraît aussitôt (l'écran se redessine) — sur un exercice passé,
+    // dont le trimestre est toujours terminé : ce geste se vérifie quel que soit le mois où le test tourne.
+    await p.locator('#pa-cnss-accuse-ranger').click();
+    await p.locator('#dp-f').setInputFiles({ name: 'accuse-cnss.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj 2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF') });
+    expect(await p.locator('#dp-titre').inputValue()).toMatch(/^L'accusé CNSS du (1er|\de) trimestre 2025$/);
+    await p.locator('.modal #ok').click();
+    await expect.poll(() => p.locator('#pa-cnss-accuse').innerText().then(espace).catch(() => ''), { timeout: 15_000 }).toMatch(/^Déposée · l'accusé est dans le classeur \(rangé le \d\d\/\d\d\/\d{4}\)\. Ouvrir l'accusé/);
     await p.screenshot({ path: path.join(PHOTOS, 'paie-1344.png'), fullPage: true });
     expect(erreurs).toEqual([]);
   }, 240_000);

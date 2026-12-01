@@ -186,7 +186,8 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
       'La quantité': () => lignes(p, 'qty').fill('12'),
       'Le prix unitaire hors taxe': () => lignes(p, 'unitPrice').fill('18.75'),
     };
-    const vus: string[] = [];
+    // (1.390.196) La visite suit le choix du client : l'étape « Choisis le client », vue plus haut, est déjà passée.
+    const vus: string[] = ['Choisis le client'];
     for (let i = 0; i < 40; i++) {
       await p.waitForTimeout(700);
       const t = await titreBulle(p);

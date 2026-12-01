@@ -57,8 +57,11 @@ describe('la fiche d\'un contrat récurrent', () => {
     const contrat = (id: string, contenu: Record<string, unknown>) => ({ collection: 'recurring', cle: id, rang: 0, revision: null, contenu: { id, clientId: 'c1', every: 'month', day: 1, active: true, ...contenu } });
     const ecrit = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Résidence Les Jasmins' } },
-      contrat('du', { subject: 'Entretien des ascenseurs', nextDate: jour(-3), lines: [ligne('Entretien mensuel', '437.500')] }),
-      contrat('pause', { subject: 'Nettoyage des parties communes', nextDate: jour(-40), active: false, lines: [ligne('Nettoyage', '612.300')] }),
+      // Son jour est celui de son échéance : la suivante tombe un mois plus tard, jamais aujourd'hui (le 1er du mois, un
+      // contrat du 1 resterait dû après la génération).
+      contrat('du', { subject: 'Entretien des ascenseurs', nextDate: jour(-3), day: Number(jour(-3).slice(8, 10)), lines: [ligne('Entretien mensuel', '437.500')] }),
+      // Son jour est celui de sa dernière échéance (jamais celui d'aujourd'hui, à quarante jours) : repris, il n'est pas dû.
+      contrat('pause', { subject: 'Nettoyage des parties communes', nextDate: jour(-40), day: Number(jour(-40).slice(8, 10)), active: false, lines: [ligne('Nettoyage', '612.300')] }),
       // Fini : sa fin (il y a vingt jours) est passée avant sa prochaine échéance (il y a cinq jours).
       contrat('fini', { subject: 'Location du photocopieur', nextDate: jour(-5), endDate: jour(-20), lines: [ligne('Location', '540.000')] })] });
     expect(ecrit.motif ?? 'écrit').toBe('écrit');

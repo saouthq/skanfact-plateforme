@@ -10728,3 +10728,30 @@ Relus dans le code du jour : la plupart des constats « partiels » de ces issue
   du cabinet lues en même temps que le dossier (ENT2-11, pour la vitesse du chargement).
 
 Tests : `restes-1390-210` ; preuves.
+
+## 1.390.211 — le rouge du 1er décembre
+
+La vérification GitHub de la 1.390.207 était rouge : onze tests à l'écran et deux preuves. Rejoués ici, presque tous
+tombaient pour la même raison — le changement de mois — et deux cachaient un vrai défaut.
+
+- **La fiche d'un contrat** perdait sa colonne « Date » et gardait « Type » : depuis la 1.390.181, « Type » vient après
+  « Date », et la fiche retirait les colonnes par leur rang. Elle les retire par leur nom.
+- **Le classeur du Cabinet**, ouvert sur « Ce qui manque » d'un mois, y restait quand des pièces à traiter arrivaient
+  dans ce même mois (reçues le 1er, elles se rangent dans le mois d'avant) : la rubrique choisie par la page passe
+  maintenant aux pièces à traiter. Celle que le comptable a choisie ne bouge pas.
+- Les tests qui écrivaient « novembre » ou une date en dur suivent le jour réel : la retenue du mois du paiement, la
+  reprise d'un contrat le 1er (son échéance est le jour même), un contrat dû dont la suivante ne tombe pas aujourd'hui,
+  le salarié parti le 31/10 absent du pointage de novembre, l'exemple du Cabinet dont les ventes du mois commencent le 15.
+- Trois tests suivaient un texte d'avant : « 25 sacs « Farine T55 » » (1.390.204), « validée … par toi » (1.390.121),
+  le numéro fiscal étranger reconnu à sa forme même en dinars (1.390.172) ; la visite « Faire une facture » passe le
+  choix du client déjà fait (1.390.196).
+- Deux preuves restaient vertes un mois sur trois : l'accusé CNSS se range désormais aussi dans le test de la 1.344.0,
+  sur l'exercice 2025 (un trimestre toujours terminé) ; la preuve du mois « rechoisi » du classeur cède la place à celle
+  de la rubrique, que le même cas a montrée.
+
+- **Les remises** (ce qu'un appareil retiré a laissé) attendaient la réponse du dossier depuis la 1.390.208, et
+  l'écran léger s'ouvrait en retard : la demande repart avec le dossier quand la copie gardée du dossier dit qu'on voit
+  toute l'entreprise ; sans copie, elle attend toujours ses droits. Dans les deux cas elle ne retient plus l'ouverture :
+  elle ne sert qu'à une annonce et au panneau des Paramètres.
+
+Tests : `rouge-1390-211` ; les onze tests à l'écran ; preuves.

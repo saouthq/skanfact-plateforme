@@ -22330,9 +22330,11 @@ prouver "paie 1.241 b : le brut du dernier bulletin oublie les congés pas pris"
 prouver "paie 1.242 a : « Annuler » après la validation n'efface rien (le pont refuse)" web/public/plateforme/pont-cabinet.js \
   "        const annuler = o.annulerValidation === true &&" "        const annuler = false &&" \
   "tenue au cabinet : envoyer pour accord, attendre le bon à payer, valider (figés)"
+# (1.390.211) Vise le test de la 1.344.0, sur l'exercice 2025 : celui du parcours ne range l'accusé que s'il trouve un
+# trimestre terminé dans ses deux mois, ce qui manque un mois sur trois (décembre, mars…), et la preuve y restait verte.
 prouver "paie 1.243 a : l'accusé CNSS rangé depuis la Paie n'y apparaît pas (l'écran ne se redessine pas)" modules/socle/ecrans/cabinet/app-1.js \
   "          if (opts.apres) await opts.apres();" "" \
-  "tenue au cabinet : envoyer pour accord, attendre le bon à payer, valider (figés)"
+  "(1.344.0) l'écriture validée depuis la Paie, la paie passée au journal comptée dans l'année, le fichier CNSS une ligne par salarié"
 prouver "paie 1.243 b : la Paie ne reconnaît pas l'accusé CNSS du trimestre" modules/personnel/ecrans/cabinet/paie.js \
   "x.rubrique === 'accuse' && x.periode === per && x.titre === titre" "x.rubrique === 'accuse' && x.periode === per && false" \
   "tenue au cabinet : envoyer pour accord, attendre le bon à payer, valider (figés)"
@@ -24338,8 +24340,12 @@ prouver 'stock 1.284 e : « Commander… » ouvre encore une facture d'"'"'achat
 prouver 'stock 1.284 f : le résumé de l'"'"'inventaire lu après ses mouvements' modules/socle/ecrans/entreprise/app-2.js \
   'ecarts: gaps.length, valeur: value,' 'ecarts: gaps.length, valeur: etatInventaire().value,' \
   'commander au dernier fournisseur et jusqu'"'"'au stock à atteindre, un bon par fournisseur ; la fiche dit d'"'"'où il vient et combien il se vend'
-prouver 'classeur 1.284 c : le mois choisi avant les pièces reçues ne se rechoisit plus' modules/socle/ecrans/cabinet/app-1.js \
-  'if (!clState.mois || !trouve(clState.mois) || moisRevu) {' 'if (!clState.mois || !trouve(clState.mois)) {' \
+# (1.390.211) « classeur 1.284 c » (le mois choisi avant les pièces reçues ne se rechoisit plus) est retirée : une pièce
+# reçue se range dans le mois d'avant tant qu'il n'est pas fait, donc dans le mois que la page choisit d'abord ; le test,
+# qui tourne au vrai jour, ne pose plus le cas d'un autre mois, et la preuve restait verte. Elle cède la place à la règle
+# que ce même cas a montrée : la rubrique choisie par la page passe aux pièces à traiter arrivées dans son mois.
+prouver 'classeur 1.390.211 : la rubrique choisie par la page cache les pièces à traiter arrivées dans son mois' modules/socle/ecrans/cabinet/app-1.js \
+  '      || (clState.rubAuto && !aTraiter(clState.rub) && rubsPleines.some(([r]) => aTraiter(r)))) {' '      ) {' \
   'une pièce lue dont le total est celui d'"'"'un achat sans justificatif : sa ligne le dit, et la lecture lui donne fournisseur, date et montant'
 prouver 'stock 1.284 g : ce qui est déjà en commande se recommande' modules/socle/moteur/core-1.js \
   'const enCommande = commandesEnCoursDeLArticle(data, r.itemId).reduce((a, x) => a + x.reste, 0);' 'const enCommande = 0;' \
@@ -29022,8 +29028,8 @@ prouver $'contrat 1.362.0 n : la facture émise ne dit pas son contrat' modules/
   $'        ${false && charte && !doc.fromQuoteId && doc.recurringId && (data.recurring' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 o : la fiche du contrat garde « Type » et l\'objet entier' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (opts.contrat) cols.splice(1, 2,' \
-  $'    if (false) cols.splice(1, 2,' \
+  $'    if (opts.contrat) {\n      cols.splice(cols.findIndex' \
+  $'    if (false) {\n      cols.splice(cols.findIndex' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 p : le total du contrat lit « 3,4 » avec Number' modules/socle/ecrans/entreprise/app-1.js \
   $'const sansTaux = enDevise() && !exportOn() && !(lireChiffre(txTaux) > 0);' \
@@ -34934,7 +34940,7 @@ prouver "v10 1.390.208 : remises et clés d'accès, 1" serveur/v10/routes.ts \
   "methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.quarantaine.voir'," "methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.dossier.tout'," \
   "$V10DZ1"
 prouver "v10 1.390.208 : remises et clés d'accès, 2" web/public/plateforme/pont.js \
-  "        await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));" "        await chargerRemises(lireRemises());" \
+  "void chargerRemises(ecrivables === null ? (avancees ? remisesLues : lireRemises()) : Promise.resolve([]));" "void chargerRemises(avancees ? remisesLues : lireRemises());" \
   "$V10DZ2"
 prouver "v10 1.390.208 : remises et clés d'accès, 3" base/migrations/0251_remises_successives.sql \
   "    return null;
@@ -35000,6 +35006,20 @@ prouver "v10 1.390.210 : les restes des issues 17 à 28, 5" modules/socle/moteur
 prouver "v10 1.390.210 : les restes des issues 17 à 28, 6" web/public/plateforme/pont.js \
   "      if (ecrivables && !ecrivables.has('purchases')) return { hasKey: false, iaServeur: false };" "      if (false) return { hasKey: false, iaServeur: false };" \
   "$V10EB6"
+
+# (1.390.211) Le rouge du 01/12/2026.
+prouver 'V10EC1 : la fiche d'"'"'un contrat garde le type et perd la date' modules/socle/ecrans/entreprise/app-1.js \
+  "      cols.splice(cols.findIndex(c => c.key === 'type'), 1);" '' \
+  'l'"'"'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l'"'"'export, et le comptable lit les mêmes ventes'
+prouver 'V10EC2 : la fiche d'"'"'un contrat garde le type (le test v10)' modules/socle/ecrans/entreprise/app-1.js \
+  "      cols.splice(cols.findIndex(c => c.key === 'type'), 1);" '' \
+  "la fiche d'un contrat retire l'objet et le type par leur clé"
+prouver 'V10EC3 : la rubrique posée par la page ne se rechoisit pas (le test v10)' modules/socle/ecrans/cabinet/app-1.js \
+  '      || (clState.rubAuto && !aTraiter(clState.rub) && rubsPleines.some(([r]) => aTraiter(r)))) {' '      ) {' \
+  'le classeur rechoisit une rubrique posée par la page quand des pièces à traiter arrivent ailleurs dans son mois'
+prouver 'V10EC4 : les remises partent avec le dossier pour qui ne voit pas tout (le test v10)' web/public/plateforme/pont.js \
+  'copie.droits.tout === true) { avancerRemises();' 'copie.droits) { avancerRemises();' \
+  "le point de contact ne demande les remises qu'à qui voit toute l'entreprise, d'après les droits du dossier"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

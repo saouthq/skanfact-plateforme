@@ -21,7 +21,11 @@ describe('(1.390.208) les remises et les clés d\'accès', () => {
   });
   it('le point de contact ne demande les remises qu\'à qui voit toute l\'entreprise, d\'après les droits du dossier', () => {
     const pont = sansCommentaires(lireEcran('plateforme/pont.js'));
-    expect(pont).toContain('await chargerRemises(ecrivables === null ? lireRemises() : Promise.resolve([]));');
+    // (1.390.211) La demande part avec le dossier quand la copie gardée dit qu'on voit toute l'entreprise (`relire`, au
+    // moment où il la lit pour demander le dossier) ; sans copie, elle attend les droits du dossier. Les remises ne
+    // s'affichent qu'à qui voit tout.
+    expect(pont).toContain('if (avancerRemises && copie && copie.droits && copie.droits.tout === true) { avancerRemises(); avancerRemises = null; }');
+    expect(pont).toContain('const avancees = !avancerRemises; avancerRemises = null; void chargerRemises(ecrivables === null ? (avancees ? remisesLues : lireRemises()) : Promise.resolve([]));');
     expect(pont).not.toContain('const remisesLues = lireRemises();');
   });
   it('une seconde remise de la même session s\'ajoute à celle qui attend, sans doublon', () => {

@@ -290,11 +290,15 @@ describe('léger sur une connexion lente', () => {
       const [dossierLu, ...autresDossiers] = vers('dossier-v10');
       expect(dossierLu?.recue ?? -1).toBeGreaterThan(0);
       expect(autresDossiers).toEqual([]);
-      for (const fin of ['compta/questions', 'quarantaine', 'abonnement/etat']) {
+      for (const fin of ['compta/questions', 'abonnement/etat']) {
         const ds = vers(fin);
         expect(ds.length, fin).toBeGreaterThan(0);
         for (const d of ds) expect(d.posee, `${fin} attend la réponse du dossier`).toBeLessThan(dossierLu?.recue ?? -1);
       }
+      // (1.390.208, 1.390.211) Les remises des appareils retirés ne se demandent qu'à qui voit toute l'entreprise : sans copie
+      // gardée, la page attend les droits du dossier pour le savoir. Elles ne retiennent plus l'ouverture (une annonce et le
+      // panneau des Paramètres seulement) : la seconde ouverture reste sous son seuil de temps, plus bas.
+      expect(vers('quarantaine').length, 'quarantaine').toBeGreaterThan(0);
       // (L14, L15) Les scripts de Ton compte et de l'assistant se chargent quand on les ouvre, jamais à la première ouverture : la marge que
       // leur départ a libérée ne doit pas servir à les y remettre sans que rien ne le dise.
       const avantDessin = [...s1.demandes, ...s2.demandes].map((d) => new URL(d.chemin, 'http://x').pathname);
