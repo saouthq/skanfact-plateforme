@@ -10575,3 +10575,12 @@ Vérifié sans changement : GEST-12 (fait). À décider par Skander : CAB-24 (le
 deux façons : fil, tri par en-têtes, filtres accolés contre pastilles — un choix de charte, pas un défaut) et
 CABSAISIE-29 (le message « 14 lignes rapprochées » passe sur le pied du relevé, laissé en 1.386.7). Test :
 `tests/v10/finitions-1390-197.test.ts` et les preuves V10DO1 à V10DO3.
+
+## 1.390.198 — la porte et l'accueil tiennent leur promesse
+
+Issue 4, ENTREE-8 : la porte promettait « une minute » pour plusieurs écrans, et « pas encore de matricule ? Tu le mets
+plus tard » juste avant un accueil qui disait « À faire maintenant : il manque ton matricule fiscal ». Elle dit
+maintenant « quelques questions » et « Commence sans : tes premiers pas te le redemanderont ». L'accueil disait
+« Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils servent » : il désigne le panneau
+(« Tes premiers pas, juste en dessous, te mènent à ta première facture »). Test : `tests/v10/promesse-1390-198.test.ts`,
+preuves V10DP1 et V10DP2.

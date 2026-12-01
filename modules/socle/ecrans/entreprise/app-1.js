@@ -4191,7 +4191,9 @@
     // porte de bienvenue : la cliente qui n'a pas encore de facture le lisait sous deux écrans de premiers pas.
     const urgentDabord = !duGrain && coute > 0;
     const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable();
-    const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Commence par l'un de ces chemins.`
+    // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
+    // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
+    const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`
       : !quandItems.length ? 'Rien ne t\'attend aujourd\'hui. Tout ce qui devait partir est parti, tout ce qui est échu est payé.'
       // (1.390.33, issue 4 ENTREE-19) La liste d'abord, le repli quand elle est vide : « '' + '.' » n'était jamais vide, et
       // l'Accueil d'une entreprise qui n'a que des choses « quand tu peux » disait « . ».

@@ -34820,6 +34820,15 @@ prouver "v10 1.390.197 : l'erreur de la messagerie perd son fil" web/public/plat
   "if (!lu) el.innerHTML = \`<div class=\"msg-page\"><header class=\"msg-tete\"><span class=\"msg-tete-txt\">\${entreprise ? CHEMIN_COMPTABLE : ''}<h1>" "if (!lu) el.innerHTML = \`<div class=\"msg-page\"><header class=\"msg-tete\"><span class=\"msg-tete-txt\"><h1>" \
   "$V10DO3"
 
+V10DP1=$'la porte ne promet ni une minute ni un matricule « pour plus tard » que l\'accueil réclame aussitôt'
+V10DP2=$'l\'accueil désigne le panneau des premiers pas au lieu de parler de chemins'
+prouver "v10 1.390.198 : la porte promet encore le matricule pour plus tard" web/src/textes.ts \
+  "pas encore de matricule ? Commence sans : tes premiers pas te le redemanderont" "pas encore de matricule ? Tu le mets plus tard" \
+  "$V10DP1"
+prouver "v10 1.390.198 : l'accueil parle encore de chemins" modules/socle/ecrans/entreprise/app-1.js \
+  "est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture." "est prête. Commence par l'un de ces chemins." \
+  "$V10DP2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
