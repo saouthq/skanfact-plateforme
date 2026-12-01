@@ -10003,3 +10003,14 @@ facture neuve (1.94.0). C'est le fournisseur, ou la première ligne quand il est
 curseur se pose APRÈS le dessin, car les lignes se redessinent une fois et la case visée trop tôt était remplacée. Test web
 dans `tests/web/barre.test.ts` : la dépense s'ouvre, « Abonnement logiciel » tapé s'écrit dans la ligne (prouvé contre
 l'ancien code). Aussi `tests/v10/depense-curseur-1390-146.test.ts` et la preuve V10BS1.
+
+## 1.390.147 — ENTSOCLE-18 : « Mon comptable » a le chemin « Accueil › … » et « Guide-moi »
+
+« Mon comptable » était le seul écran du menu sans le chemin « Accueil › … » ni « Guide-moi ». Ses deux en-têtes les portent
+maintenant : celui de la messagerie, quand un cabinet est relié, et celui de la page d'invitation, sans cabinet. « Guide-moi »
+se pose avant « Chercher » et pousse les deux à droite. Sur la page d'invitation, il est à droite à la hauteur du titre. Le
+lien « Accueil » se lit comme celui des listes : gris, sans soulignement. La règle des liens d'une phrase (vert, souligné)
+l'emportait. Au téléphone, comme les listes, le chemin devient « ‹ Accueil » et « Guide-moi » se réduit à son dessin. La
+phrase sous le titre de l'invitation a sa classe (`cpt-sous`). Le parcours `complements` lisait « .cpt-tete span », que le
+chemin rend ambigu. Test web dans `tests/web/barre.test.ts` : le chemin, la place de « Guide-moi », le lien qui ramène à
+l'Accueil. Aussi `tests/v10/mon-comptable-chemin-1390-147.test.ts` et les preuves V10BT1–2.

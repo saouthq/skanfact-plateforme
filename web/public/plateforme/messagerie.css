@@ -13,6 +13,10 @@
 .msg-page { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box; }
 .msg-tete { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .msg-tete-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+/* (1.390.147, ENTSOCLE-18) « Mon comptable » porte le chemin « Accueil › … » des autres pages du menu (liste.css, .lf-tete). */
+.msg-chemin { font-size: 13px; color: var(--sb-gris-2, var(--muted)); display: flex; gap: 6px; align-items: center; margin-block-end: 2px; }
+#view .chemin.msg-chemin a[href] { color: inherit; text-decoration: none; font-weight: 400; }
+#view .chemin.msg-chemin a[href]:hover { color: var(--sb-encre, var(--text)); text-decoration: underline; }
 .msg-page h1 {
   margin: 0; font-family: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', system-ui, sans-serif; font-weight: 600; font-size: 28px;
   letter-spacing: -0.02em; line-height: 1.15; text-wrap: balance;
@@ -46,6 +50,10 @@
 .cpt-page { display: grid; gap: 18px; width: 100%; max-width: none; margin-inline: 0; box-sizing: border-box; }
 .cpt-tete h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
 .cpt-tete span { font-size: 13px; color: var(--sb-gris); }
+/* (1.390.147, ENTSOCLE-18) Le chemin, le titre et la phrase à gauche ; « Guide-moi » à droite, à la hauteur du titre. */
+.cpt-tete { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; }
+.cpt-tete > * { grid-column: 1; }
+.cpt-tete > .guide-moi { grid-column: 2; grid-row: 2; }
 /* (issue 18, ENT2-9) Sous « Mon comptable » seulement : « .cpt » est aussi la racine de Ton compte (compte.js), qui
    passait sur deux colonnes à l'ordinateur et laissait des trous. */
 .cpt-page .cpt { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
@@ -154,3 +162,14 @@
    mesurée au téléphone, et « Ouvrir », « Enregistrer », le menu d'une vignette, « Joindre » ou « Envoyer » faisaient de 20 à
    34 points, des deux côtés (Mon comptable, et les Messages du cabinet). Le menu d'une vignette grandit dans ses marges : la
    vignette ne bouge pas. En fin de feuille, pour passer devant les règles de la zone d'écriture du cabinet. */
+/* (1.390.147, ENTSOCLE-18) « Guide-moi » se pose avant « Chercher », et c'est lui qui pousse les deux à droite. */
+.msg-tete > .guide-moi { margin-inline-start: auto; flex: none; }
+.msg-tete > .guide-moi + .msg-chercher { margin-inline-start: 0; }
+@media (max-width: 760px) {
+  /* Au téléphone, comme les listes : le chemin se réduit à « ‹ Accueil », au doigt ; « Guide-moi » à son dessin. */
+  .msg-chemin .sep, .msg-chemin > span { display: none; }
+  .msg-chemin a::before { content: '‹ '; }
+  .msg-chemin a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .msg-tete > .guide-moi span { display: none; }
+  .msg-tete > .guide-moi { min-width: 44px; min-height: 44px; justify-content: center; }
+}

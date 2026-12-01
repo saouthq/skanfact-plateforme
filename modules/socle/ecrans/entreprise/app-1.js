@@ -4242,7 +4242,8 @@
   const cleDePage = hash => String(hash || '').replace(/^#\/?/, '').split('/')[0] || 'dashboard';
   function poserGuideMoi() {
     const view = $('#view');
-    const head = view && view.querySelector('.page-head');
+    // (1.390.147, ENTSOCLE-18) « Mon comptable » a l'en-tête de la messagerie : il reçoit « Guide-moi » comme les autres.
+    const head = view && (view.querySelector('.page-head') || view.querySelector('.msg-page > .msg-tete:not(.msg-tete-integre), .cpt-page > .cpt-tete'));
     if (!head || head.querySelector('.guide-moi')) return;
     const route = cleDePage(location.hash);
     // « Me guider » EST la liste de toutes les visites : un bouton qui y mène depuis elle-même non.
@@ -4259,7 +4260,8 @@
     b.innerHTML = ICONE_GUIDE_MOI + '<span>Guide-moi</span>';
     b.onclick = e => { e.stopPropagation(); ouvrirGuideMoi(b); };
     const actions = head.querySelector(':scope > .actions');
-    if (actions) actions.insertBefore(b, actions.firstChild); else head.appendChild(b);
+    const chercher = head.querySelector(':scope > .msg-chercher');
+    if (actions) actions.insertBefore(b, actions.firstChild); else if (chercher) head.insertBefore(b, chercher); else head.appendChild(b);
     // Une page asynchrone pose son en-tête APRÈS le routeur : l'invitation « Première fois sur cette
     // page ? » attendait ce bouton pour s'y accrocher.
     if (appelEnAttente && appelEnAttente === route) { appelEnAttente = ''; appelGuide(route); }

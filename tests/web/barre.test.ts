@@ -355,6 +355,23 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     expect(Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - descendu)).toBeLessThan(40);
     // Et la flèche de l'application ne ramène pas à la fiche qu'on vient de quitter : elle sort de la pile.
     expect(await p.evaluate(() => (window as unknown as { __navStack: string[] }).__navStack.some((h) => h.startsWith('#/client/')))).toBe(false);
+    // (1.390.147, ENTSOCLE-18) « Mon comptable » porte, comme les autres pages du menu, le chemin « Accueil › … » et
+    // « Guide-moi », avant « Chercher », sur la même ligne que le titre — sans cabinet (la page d'invitation) comme avec.
+    await p.evaluate(() => { location.hash = '#/comptable'; });
+    await p.locator('#view :is(.msg-tete, .cpt-tete) h1').waitFor({ timeout: 10_000 });
+    await expect.poll(() => p.locator('#view :is(.msg-tete, .cpt-tete) #guide-moi').count(), { timeout: 5_000 }).toBe(1);
+    expect(net(await p.locator('#view :is(.msg-tete, .cpt-tete) .msg-chemin').innerText())).toBe('Accueil › Mon comptable');
+    const placeGuide = await p.evaluate(() => {
+      const g = document.querySelector('#view :is(.msg-tete, .cpt-tete) #guide-moi')!.getBoundingClientRect();
+      const h = document.querySelector('#view :is(.msg-tete, .cpt-tete) h1')!.getBoundingClientRect();
+      const c = document.querySelector('#view :is(.msg-tete, .cpt-tete) .msg-chercher');
+      return { apresTitre: g.left > h.right, avantChercher: !c || g.right <= c.getBoundingClientRect().left + 1, memeLigne: g.top < h.bottom };
+    });
+    expect(placeGuide).toEqual({ apresTitre: true, avantChercher: true, memeLigne: true });
+    // Le lien du chemin se lit comme celui des autres pages : gris, sans soulignement (pas le vert des liens d'une phrase).
+    expect(await p.locator('#view .msg-chemin a').evaluate((a) => getComputedStyle(a).textDecorationLine)).toBe('none');
+    await p.locator('#view .msg-chemin a').click();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toBe('#/dashboard');
     // (1.390.146, ENTSOCLE-19) « Créer › Dépense » : la pièce neuve s'ouvre le curseur dans la première ligne (« Dépenses
     // diverses » tient lieu de fournisseur), pas sur la page : ce qu'on tape s'écrit.
     await p.evaluate(() => { location.hash = '#/achat/new/-/depense'; });

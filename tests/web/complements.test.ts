@@ -279,7 +279,7 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     expect((await api('GET', `/entreprises/${ent}/mandat/invitation`, jeton)).corps.invitation).toBeNull();
     await page.locator('#mandat-email').fill('karim@fiduciaire-essai.tn');
     await page.locator('#mandat-email').press('Enter');
-    await expect.poll(() => page.locator('.cpt-tete span').innerText(), { timeout: 15_000 }).toBe('Invitation envoyée : elle attend ton comptable');
+    await expect.poll(() => page.locator('.cpt-tete .cpt-sous').innerText(), { timeout: 15_000 }).toBe('Invitation envoyée : elle attend ton comptable');
     expect(net(await page.locator('.cpt-etapes').innerText())).toMatch(/^Invité son lien vaut jusqu'au \d\d\/\d\d\/\d{4} 2 Il crée son cabinet avec le lien reçu par e-mail 3 Il accepte ton dossier la messagerie s'ouvre$/);
     expect(await page.locator('.cpt-puce').allInnerTexts()).toEqual(['La comptabilité', 'Les déclarations', 'La saisie des achats']);
     // Ce serveur n'envoie pas d'e-mails : le lien, à copier, et le curseur dessus.
@@ -288,7 +288,7 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'complements-4-comptable-invite.png'), fullPage: true });
     await page.locator('#mandat-annuler-invitation').click();
     await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net), { timeout: 10_000 }).toBe('Invitation annulée : le lien envoyé à karim@fiduciaire-essai.tn ne marche plus.');
-    await expect.poll(() => page.locator('.cpt-tete span').innerText(), { timeout: 15_000 }).toBe('Ton cabinet, dans les mêmes données que toi');
+    await expect.poll(() => page.locator('.cpt-tete .cpt-sous').innerText(), { timeout: 15_000 }).toBe('Ton cabinet, dans les mêmes données que toi');
     await expect.poll(() => p.evaluate(() => document.activeElement?.id)).toBe('mandat-email');
     expect((await api('GET', `/entreprises/${ent}/mandat/invitation`, jeton)).corps.invitation).toBeNull();
     expect(erreurs).toEqual([]);

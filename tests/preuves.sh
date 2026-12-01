@@ -34416,6 +34416,15 @@ V10BS1=$'une pièce neuve sans écran de choix pose le curseur'
 prouver 'v10 1.390.146 : la depense s ouvre sans curseur' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (debut) debut.focus({ preventScroll: true });\n    }, 0);' $'    }, 0);' \
   "$V10BS1"
+# (1.390.147) ENTSOCLE-18 : « Mon comptable » comme les autres pages du menu
+V10BT1=$'« Guide-moi » se pose dans ces deux en-têtes'
+prouver 'v10 1.390.147 a : Mon comptable sans Guide-moi' modules/socle/ecrans/entreprise/app-1.js \
+  $"    const head = view && (view.querySelector('.page-head') || view.querySelector('.msg-page > .msg-tete:not(.msg-tete-integre), .cpt-page > .cpt-tete'));" $"    const head = view && view.querySelector('.page-head');" \
+  "$V10BT1"
+V10BT2=$'les deux en-têtes portent le chemin'
+prouver 'v10 1.390.147 b : la page d invitation sans chemin' web/public/plateforme/pont.js \
+  $'<header class="cpt-tete"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>' $'<header class="cpt-tete"><h1>' \
+  "$V10BT2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -1043,7 +1043,7 @@
       ${['Modifier une facture que tu as émise', 'Écrire dans ton dossier sans ton accord'].map((t) => `<div class="cpt-gl non">${icC('croix', 15, 2.4)}<span>${t}</span></div>`).join('')}
       <p class="cpt-note">${icC('info', 14)}<span>Tu retires son accès quand tu veux, dans Comptabilité › Cabinet.</span></p></div>`;
   /** @param {string} sous @param {string} corps */
-  const pageComptable = (sous, corps) => `<div class="cpt-page"><header class="cpt-tete"><h1>Mon comptable</h1><span>${esc(sous)}</span></header>
+  const pageComptable = (sous, corps) => `<div class="cpt-page"><header class="cpt-tete"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1><span class="cpt-sous">${esc(sous)}</span></header>
       <div class="cpt"><div class="cpt-gauche">${corps}</div><aside class="cpt-droite">${gardeFousComptable()}</aside></div></div>`;
   const heroComptable = () => `<div class="cpt-carte cpt-hero"><h3>Ton comptable travaille dans tes pièces, sans que tu lui envoies rien</h3>
       <div class="cpt-atouts">${[['piece', 'Il voit tes pièces', 'Factures, achats, justificatifs : dès que tu les enregistres, plus de classeur à déposer.'],

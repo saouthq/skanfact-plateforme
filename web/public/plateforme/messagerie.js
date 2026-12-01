@@ -572,7 +572,7 @@
         : `${o.retour ? `<button type="button" class="msg-retour" data-msg-retour>← ${esc(o.retour.texte)}</button>` : ''}
         <header class="msg-tete">
           ${entreprise && !(f && f.cabinetNom) ? '' /* (1.390.122, PONT-11) sans cabinet, « TC » ne désignait personne */ : `<span class="msg-avatar" aria-hidden="true">${esc(initiales(nomAutre))}</span>`}
-          <span class="msg-tete-txt"><h1 title="${entreprise ? 'Mon comptable' : esc(nomAutre)}">${entreprise ? 'Mon comptable' : esc(nomAutre)}</h1>${sous ? `<span class="msg-sous">${sous}</span>` : ''}</span>
+          <span class="msg-tete-txt">${entreprise ? '<span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span>' /* (1.390.147, ENTSOCLE-18) comme les autres pages du menu */ : ''}<h1 title="${entreprise ? 'Mon comptable' : esc(nomAutre)}">${entreprise ? 'Mon comptable' : esc(nomAutre)}</h1>${sous ? `<span class="msg-sous">${sous}</span>` : ''}</span>
           <button type="button" class="btn btn-sm msg-chercher" data-msg-chercher aria-expanded="false" aria-label="Chercher">${dessin('loupe')}<span class="msg-long">Chercher</span></button>
         </header>`;
       // (1.117.0) Chercher dans les messages de ce fil (revue du 22/10/2026, point 10 : « STEG ») : la barre au-dessus du
