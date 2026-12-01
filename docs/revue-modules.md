@@ -9972,3 +9972,14 @@ couvrait. Mesuré dans un navigateur à 390 × 844 avec douze articles : `tests/
 rangée déborde et le dit, « Inventaire » est entier après « Numéros de série », le bouton est à l'écran et c'est lui que
 le doigt touche, « Annuler cet inventaire » ne passe pas sur la date) ; `tests/v10/telephone-onglets-1390-143.test.ts` ;
 preuves V10BP1–3.
+
+## 1.390.144 — ENTSOCLE-3 : ce qu'on tape hors d'un champ
+
+Sur une liste, un clic à côté d'un champ puis un mot tapé d'un doigt (une lettre par demi-seconde) : « ga » de « garage »
+ouvrait l'Accueil — l'attente de 350 ms de la 1.388.28 ne couvrait pas qui tape lentement — et les autres lettres se
+perdaient. « G A », « G F », « G D » attendent maintenant 700 ms, et un mot tapé hors d'un champ, sur une page qui a une
+barre de filtres, va dans sa recherche, lettres retenues comprises : « garage ben » s'écrit dans la recherche des Clients,
+rien ne s'ouvre. La touche est écrite par l'application (sinon elle irait aussi au champ qu'on vient de lui donner, et
+s'écrirait deux fois). Test web `tests/web/barre.test.ts` (prouvé contre l'ancien code : « #/dashboard » au lieu de
+« #/clients ») ; `tests/v10/frappe-recherche-1390-144.test.ts` ; preuves V10BQ1–3 ; la preuve de la 1.388.28 suit la
+nouvelle ligne.

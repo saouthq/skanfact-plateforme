@@ -31733,7 +31733,7 @@ prouver $'l4-dir3-v14-une-forme-d-email' modules/socle/ecrans/entreprise/app-1.j
 
 # 1.388.28 — le socle de l'entreprise (issue 16) : un mot tapé n'emmène nulle part, rester pour compléter, ce que ton comptable lit.
 prouver $'l5-es3-un-mot-n-emmene-nulle-part' web/public/plateforme/barre.js \
-  $'    if (gEnAttente && k.length === 1) { clearTimeout(gEnAttente); gEnAttente = 0; frappe = Date.now(); suite = \'\'; return; }' \
+  $'    if (gEnAttente && k.length === 1) { clearTimeout(gEnAttente); gEnAttente = 0; frappe = Date.now(); suite = \'\'; if (versRecherche(avale + k)) e.preventDefault(); avale = \'\'; return; }' \
   $'    if (false) { return; }' \
   $'repliée et au clavier : [ replie et se garde, la bulle dit le nom, ? les raccourcis, G puis F les factures'
 prouver $'l5-es14-rester-pour-completer' modules/socle/ecrans/entreprise/app-1.js \
@@ -34389,6 +34389,19 @@ V10BP3=$'« Enregistrer n écarts » colle'
 prouver 'v10 1.390.143 c : la carte reste le cadre du collant' web/public/plateforme/telephone.css \
   $'  .cf-carte:has(> #st-body) { overflow: clip; }' $'' \
   "$V10BP3"
+# (1.390.144) ENTSOCLE-3 : ce qu'on tape hors d'un champ
+V10BQ1=$'« G A » attend 700 ms'
+prouver 'v10 1.390.144 a : G A part a 350 ms' web/public/plateforme/barre.js \
+  $'aller(cibleG); }, 700); return; }' $'aller(cibleG); }, 350); return; }' \
+  "$V10BQ1"
+V10BQ2=$'le mot va dans la recherche de la liste'
+prouver 'v10 1.390.144 b : le mot est avale' web/public/plateforme/barre.js \
+  $'    if (k.length === 1 && Date.now() - frappe < 1000) { frappe = Date.now(); suite = \'\'; if (versRecherche(k)) e.preventDefault(); return; }' $'    if (k.length === 1 && Date.now() - frappe < 1000) { frappe = Date.now(); suite = \'\'; return; }' \
+  "$V10BQ2"
+V10BQ3=$'la recherche visée est celle d\'une barre de filtres'
+prouver 'v10 1.390.144 c : la touche ecrite deux fois' web/public/plateforme/barre.js \
+  $'    c.dispatchEvent(new Event(\'input\', { bubbles: true }));' $'' \
+  "$V10BQ3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -318,6 +318,21 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     await p.keyboard.press('g');
     await p.keyboard.press('f');
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toBe('#/factures');
+    // (1.390.144, ENTSOCLE-3) Sur une liste, un mot tapé d'un doigt hors d'un champ (une lettre par demi-seconde) va dans la
+    // recherche : « ga » de « garage » n'ouvre plus l'Accueil, et aucune lettre ne se perd.
+    const c = (cle: string, rang: number, name: string) => ({ collection: 'clients', cle, rang, revision: null, contenu: { id: cle, name } });
+    const ecrit = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [c('cg1', 0, 'Garage Ben Ali'), c('cg2', 1, 'Clinique dentaire Dr Mzoughi')] });
+    expect(ecrit.statut, JSON.stringify(ecrit.corps)).toBe(200);
+    await p.goto('about:blank');
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/clients`);
+    await p.locator('#view #q').waitFor({ timeout: 15_000 });
+    await plusTard(p);
+    await p.waitForTimeout(1200);
+    await p.locator('#view h1').first().click();
+    await p.keyboard.type('garage ben', { delay: 500 });
+    await p.waitForTimeout(900);
+    expect(await p.evaluate(() => location.hash)).toBe('#/clients');
+    expect(await p.locator('#view #q').inputValue()).toBe('garage ben');
     expect(erreurs).toEqual([]);
     await p.context().close();
   }, 120_000);
