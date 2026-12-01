@@ -10172,3 +10172,16 @@ La carte le dit maintenant (« abonnement résilié : pas de prochaine période 
 partagerait une remise. Et la fenêtre « Résilier… » taisait qu'un passage à une autre offre, prévu à l'échéance, tombe
 avec la résiliation : elle le dit avant le geste, sous l'aperçu (« le passage à Complet prévu le … n'aura pas lieu »),
 sauf si l'entreprise reprend son abonnement. Tests : `tests/v10/resilie-offre-1390-163.test.ts` et la preuve V10CH1.
+
+## 1.390.164 — DIR-18 : le signe moins retiré se voit sur la case
+
+Contre-vérification de l'issue 8. Dans une fenêtre, le signe moins reste écrit et le bouton refuse sur la case depuis
+la 1.390.87 (CALCP-10) : la prestation du Catalogue à « -12 » ne s'enregistre plus. Restait une case de montant posée
+dans une PAGE — le comptage de l'Inventaire : « -4 » y devenait 4, et seul un message passager le disait. La case
+reste maintenant marquée en rouge (`champ-faute`, `aria-invalid`), avec l'explication au survol (« Le signe moins a
+été retiré : cette case ne peut pas être négative. Vérifie le nombre. »), tant qu'on n'y est pas revenu : un nouveau
+passage du curseur suivi d'une frappe, ou la case vidée, retire la marque. Même chose pour une lettre retirée.
+L'éditeur de pièce garde, lui, le signe moins dans le prix d'une ligne (sa case de nombre l'accepte) : un prix négatif
+passait sans un mot. Comme la quantité négative (DIR-12), la ligne le dit maintenant pendant la frappe, sans refuser :
+« prix négatif : une remise se met dans la colonne Remise, un remboursement se fait par un avoir ». Tests : `tests/web/signe-retire-1390-164.test.ts` (prouvé contre l'ancien code),
+`tests/v10/signe-retire-1390-164.test.ts`, les preuves V10CI1 et V10CI2.

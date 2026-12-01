@@ -34503,6 +34503,15 @@ V10CH1=$'la fenêtre « Résilier » dit que le changement d\'offre prévu tombe
 prouver 'v10 1.390.163 : resilier sans offre suivante' web/console/src/ecrans/Fiche.tsx \
   "geste === 'resilier' && fiche.offreSuivante ?" "geste === 'resilier' && false ?" \
   "$V10CH1"
+# (1.390.164) DIR-18 : le signe moins retiré hors d'une fenêtre se voit sur la case
+V10CI1=$'hors d\'une fenêtre, la case dont on a retiré un signe ou une lettre reste marquée'
+prouver 'v10 1.390.164 : signe retire sans marque' modules/socle/ecrans/entreprise/app-1.js \
+  "x.classList.add('champ-faute'); x.setAttribute('aria-invalid', 'true');" "x.setAttribute('aria-invalid', 'true');" \
+  "$V10CI1"
+V10CI2=$'dans l\'éditeur de pièce, un prix négatif se dit sous la ligne'
+prouver 'v10 1.390.164 : prix negatif sans repere' modules/socle/ecrans/entreprise/app-1.js \
+  "(Number(l.unitPrice) || 0) < 0) r.push('<span class=\"alerte\">prix négatif" "(Number(l.unitPrice) || 0) < -1e15) r.push('<span class=\"alerte\">prix négatif" \
+  "$V10CI2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

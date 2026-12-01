@@ -1695,7 +1695,23 @@
     if (propre !== x.value && /[^\d\s\u00a0\u202f,.\-]/.test(x.value) && !x.dataset.lettreDit) {
       x.dataset.lettreDit = '1'; toast('Seuls des chiffres s\'écrivent dans cette case : la virgule pour les décimales, une espace pour les milliers.', true);
     }
+    // (1.390.164, DIR-18) Hors d'une fenêtre, le message passager ne suffit pas : « -4 » compté devenait 4, et rien sous
+    // la case ne le disait une fois le message parti. La case reste marquée en rouge, l'explication au survol, jusqu'à ce
+    // qu'on y revienne (un nouveau passage du curseur suivi d'une frappe) ou qu'on la vide.
+    if (propre !== x.value && !garderSigne) {
+      x.classList.add('champ-faute'); x.setAttribute('aria-invalid', 'true');
+      x.title = /-/.test(x.value) ? 'Le signe moins a été retiré : cette case ne peut pas être négative. Vérifie le nombre.'
+        : 'Une lettre a été retirée : seuls des chiffres s\'écrivent dans cette case. Vérifie le nombre.';
+      x.dataset.retire = '1'; x.dataset.retireRevu = '';
+    } else if (x.dataset.retire && (x.dataset.retireRevu === '1' || propre.trim() === '')) {
+      x.classList.remove('champ-faute'); x.removeAttribute('aria-invalid'); x.removeAttribute('title');
+      delete x.dataset.retire; delete x.dataset.retireRevu;
+    }
     if (propre !== x.value) x.value = propre;
+  });
+  document.addEventListener('focusin', e => {
+    const x = e.target;
+    if (x instanceof HTMLInputElement && x.dataset.retire) x.dataset.retireRevu = '1';
   });
   // Le navigateur refuse lui-même le signe moins dans une case de nombre au minimum positif (« -5 » y devient 5) :
   // on le DIT, une fois par case, comme pour les cases de montant.
@@ -7667,6 +7683,9 @@
       // (DIR-12, issue 8) Une quantité négative sur une facture ou un devis se DIT sous la ligne, pendant la frappe : elle
       // passait en silence. Reprendre de la marchandise, rendre de l'argent : un avoir.
       if ((isInv || isQ) && !l.noDiscount && (Number(l.qty) || 0) < 0) r.push('<span class="alerte">quantité négative : pour reprendre de la marchandise ou rendre de l\'argent, fais un avoir</span>');
+      // (1.390.164, DIR-18) Le prix unitaire aussi : sa case de nombre garde le signe moins, et un prix négatif passait sans
+      // un mot. La ligne le dit, sans refuser (une remise a sa colonne, un remboursement son avoir).
+      if ((isInv || isQ) && !l.noDiscount && (Number(l.unitPrice) || 0) < 0) r.push('<span class="alerte">prix négatif : une remise se met dans la colonne Remise, un remboursement se fait par un avoir</span>');
       // (1.390.114, revue du 30/11, DIR-12) Un prix hors d'échelle (99 999 999 999 999) passait sans un mot, et l'écran
       // donnait trois sommes différentes pour la même ligne (le calcul en virgule flottante perd le millime au-delà) :
       // la ligne le DIT, au-delà d'un milliard.
