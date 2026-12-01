@@ -594,12 +594,15 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
 
   ajouter({
     methode: 'POST', chemin: '/cabinets/:cabinet/mandats/:mandat/arreter', geste: 'compte.cabinet.gerer',
-    traiter: async ({ params }, tx) => {
+    // (1.390.123, revue du 30/11, PONT-4) Un motif facultatif : un refus d'un clic laissait le client devant une page vierge.
+    corps: z.object({ motif: z.string().trim().max(300).optional() }).strict(),
+    traiter: async ({ params, corps }, tx) => {
       if (!tx) throw new Error('transaction attendue');
       const d = await mandatDuCabinet(tx, params.cabinet ?? '', params.mandat ?? '');
       if (!d) return introuvable;
-      // Tracé AVANT : une fois le mandat arrêté, le cabinet ne voit plus l'entreprise.
-      await tracer(tx, d.entreprise, 'cabinet.mandat.arreter', d.id, { statut: d.statut }, { statut: 'termine' });
+      // Tracé AVANT : une fois le mandat arrêté, le cabinet ne voit plus l'entreprise. Le motif voyage dans la trace : c'est
+      // elle que la page « Mon comptable » du client relit (GET /mandat, `refus`).
+      await tracer(tx, d.entreprise, 'cabinet.mandat.arreter', d.id, { statut: d.statut }, { statut: 'termine', ...(corps.motif ? { motif: corps.motif } : {}) });
       await tx.query('select socle.arreter_mandat($1)', [d.id]);
       return { corps: { statut: 'termine' } };
     },
@@ -981,7 +984,18 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
       const d = await mandatEnCours(tx, params.entreprise ?? '');
-      if (!d) return { corps: { mandat: null } };
+      if (!d) {
+        // (1.390.123, PONT-4) Un cabinet qui a REFUSÉ la proposition (elle n'était pas encore acceptée, et le geste vient de
+        // quelqu'un qui n'est pas de l'entreprise) : la page le dit, avec son motif, pendant soixante jours. La trace ne se
+        // lit que du propriétaire et de l'administrateur (0003) : les autres retrouvent la page d'invitation, comme avant.
+        const r = (await tx.query(`select a.instant, a.apres ->> 'motif' motif, a.objet_id from socle.audit a
+          where a.entreprise = $1 and a.geste = 'cabinet.mandat.arreter' and a.avant ->> 'statut' = 'propose' and a.instant > now() - interval '60 days'
+            and not exists (select 1 from socle.membre x where x.entreprise = $1 and x.utilisateur = a.utilisateur)
+          order by a.instant desc limit 1`, [params.entreprise ?? ''])).rows[0] as { instant: Date; motif: string | null; objet_id: string } | undefined;
+        if (!r) return { corps: { mandat: null } };
+        const c = (await tx.query('select nom from socle.cabinet_du_mandat($1)', [r.objet_id])).rows[0] as { nom: string } | undefined;
+        return { corps: { mandat: null, refus: { cabinet: c?.nom ?? null, le: r.instant.toISOString(), motif: r.motif } } };
+      }
       // La fiche du cabinet n'est pas ouverte au client : son nom et son code seulement (0020).
       const cabinet = (await tx.query('select nom, code from socle.cabinet_du_mandat($1)', [d.id])).rows[0] as { nom: string; code: string } | undefined;
       return { corps: { mandat: { id: d.id, statut: d.statut, perimetre: d.perimetre, debut: d.debut, cabinet: { nom: cabinet?.nom ?? null, code: cabinet?.code ?? null } } } };

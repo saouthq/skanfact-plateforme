@@ -488,6 +488,27 @@ describe('les écrans du Cabinet, côté serveur', () => {
     expect(await enTantQue(pool, inconnu.utilisateur, async (tx) => (await tx.query('select * from socle.cabinet_du_mandat($1)', [mandat])).rows)).toEqual([]);
   });
 
+  it('(1.390.123, PONT-4) le cabinet refuse une proposition avec un mot : le client le lit dans « Mon comptable » ; une proposition qu\'il retire lui-même, non', async () => {
+    const cl = await client();
+    const cab = await cabinet();
+    const mandat = String((await appeler('POST', `/entreprises/${cl.ent}/mandat`, cl.jeton, { codeCabinet: cab.code })).corps.mandat);
+    expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${mandat}/arreter`, cab.associe.jeton, { motif: '  Nous ne prenons plus de dossiers cette année  ' })).statut).toBe(200);
+    const lu = (await appeler('GET', `/entreprises/${cl.ent}/mandat`, cl.jeton)).corps;
+    expect(lu.mandat).toBeNull();
+    expect(lu.refus).toMatchObject({ cabinet: 'Cabinet Ennour', motif: 'Nous ne prenons plus de dossiers cette année' });
+    expect(String(lu.refus.le)).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    // Un motif trop long est refusé ; sans motif, le refus se lit quand même.
+    const deux = String((await appeler('POST', `/entreprises/${cl.ent}/mandat`, cl.jeton, { codeCabinet: cab.code })).corps.mandat);
+    expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${deux}/arreter`, cab.associe.jeton, { motif: 'x'.repeat(301) })).statut).toBe(400);
+    expect((await appeler('POST', `/cabinets/${cab.id}/mandats/${deux}/arreter`, cab.associe.jeton)).statut).toBe(200);
+    expect((await appeler('GET', `/entreprises/${cl.ent}/mandat`, cl.jeton)).corps.refus).toMatchObject({ cabinet: 'Cabinet Ennour', motif: null });
+    // Une proposition que le client retire lui-même n'est pas un refus du cabinet.
+    const autre = await client();
+    await appeler('POST', `/entreprises/${autre.ent}/mandat`, autre.jeton, { codeCabinet: cab.code });
+    expect((await appeler('DELETE', `/entreprises/${autre.ent}/mandat`, autre.jeton)).statut).toBe(200);
+    expect((await appeler('GET', `/entreprises/${autre.ent}/mandat`, autre.jeton)).corps).toEqual({ mandat: null });
+  });
+
   it('l\'entrée sait ce qui est à la personne et ce qu\'elle voit par son cabinet', async () => {
     const cl = await client();
     const cab = await cabinet();

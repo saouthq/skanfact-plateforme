@@ -1065,9 +1065,10 @@
       b.setAttribute('disabled', '');
       try { await geste(); await redessiner(); if (suite) /** @type {HTMLElement | null} */ (el.querySelector(suite))?.focus(); } catch (x) { b.removeAttribute('disabled'); refus(x); }
     };
-    let m = null, inv = null;
+    let m = null, inv = null, /** @type {any} */ refusCab;
     try {
-      m = (await appel('GET', '/mandat')).mandat;
+      const lu = await appel('GET', '/mandat');
+      m = lu.mandat; refusCab = lu.refus || null;
       if (!m) inv = (await appel('GET', '/mandat/invitation').catch(() => ({ invitation: null }))).invitation;
     } catch (x) { el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `<p class="cpt-carte cpt-bloc" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
     if (m && m.statut === 'propose') {
@@ -1115,7 +1116,10 @@
         <div class="bandeau gris">${icC('cadenas', 18)}<span class="txt"><b>Inviter le comptable, c'est le geste du propriétaire de l'entreprise</b><span>Demande-le-lui : il le fait en une minute depuis cette page.</span></span></div>`);
       return;
     }
-    el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `${heroComptable()}
+    // (1.390.123, revue du 30/11, PONT-4) Le cabinet a refusé la proposition : la page le dit, avec son mot, au lieu de
+    // redevenir vierge sans un mot.
+    const refusTxt = refusCab ? `<div class="bandeau gris" id="mandat-refuse">${icC('message', 18)}<span class="txt"><b>${esc(refusCab.cabinet || 'Le cabinet')} n'a pas accepté ton dossier, le ${esc(jourATunis(refusCab.le))}</b><span>${refusCab.motif ? `Son mot : « ${esc(refusCab.motif)} ». ` : ''}Il n'a rien vu de tes livres. Tu peux confier ton dossier à un autre comptable ci-dessous.</span></span></div>` : '';
+    el.innerHTML = pageComptable('Ton cabinet, dans les mêmes données que toi', `${heroComptable()}${refusTxt}
       <div class="cpt-deux">
         <div class="cpt-carte cpt-chemin"><h3><span class="num">1</span>Il n'est pas encore sur SkanFact</h3>
           <label class="cpt-ch">Son adresse e-mail<input type="email" id="mandat-email" maxlength="200" autocomplete="off" spellcheck="false" placeholder="nom@cabinet.tn"></label>

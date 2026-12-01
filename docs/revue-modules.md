@@ -9792,3 +9792,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   sur deux lignes au lieu d'être coupé.
 - **PONT-11** : sans cabinet, l'en-tête de « Mon comptable » posait « TC » (« Ton cabinet ») : plus d'initiales qui ne
   désignent personne.
+
+## 1.390.123 — Un cabinet qui refuse un dossier le dit (revue du 30/11, PONT-4)
+
+- **PONT-4** : « Refuser » arrêtait la proposition d'un clic, sans question ni mot ; chez la cliente, « Mon comptable »
+  redevenait la page vierge d'invitation, et rien ne lui disait pourquoi. Le refus se confirme sous la proposition, avec un
+  mot facultatif (300 caractères) ; ce mot voyage dans la trace du geste, et la page du client dit « Cabinet X n'a pas
+  accepté ton dossier, le … » avec son mot, pendant soixante jours, au-dessus de l'invitation. Une proposition que le
+  client retire lui-même ne se lit pas comme un refus (le geste vient alors de quelqu'un de l'entreprise).

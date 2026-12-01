@@ -1183,17 +1183,30 @@
   }
   // Les boutons de ces panneaux, par délégation : l'écran les redessine à chaque rendu.
   document.addEventListener('click', async (e) => {
-    const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-copier-code], [data-mandat-accepter], [data-mandat-refuser]') : null);
+    const b = /** @type {HTMLElement | null} */ (e.target instanceof Element ? e.target.closest('[data-copier-code], [data-mandat-accepter], [data-mandat-refuser], [data-mandat-refus-ok], [data-refus-annuler]') : null);
     if (!b) return;
+    // (1.390.123, revue du 30/11, PONT-4) Refuser se confirme, avec un mot facultatif que le client lira dans « Mon comptable ».
+    if (b.hasAttribute('data-refus-annuler')) { b.closest('.cd-prop-refus')?.remove(); return; }
+    if (b.hasAttribute('data-mandat-refuser')) {
+      const region = b.closest('.cd-prop');
+      if (!region || region.querySelector('.cd-prop-refus')) return;
+      const nom = String((proposes.find((/** @type {any} */ x) => x.mandat === b.getAttribute('data-mandat-refuser')) || {}).raisonSociale || 'Ce client');
+      region.insertAdjacentHTML('beforeend', `<div class="cd-prop-refus"><label class="small">Un mot pour ${esc(nom)} (facultatif)<input type="text" maxlength="300" data-refus-motif placeholder="Par exemple : nous ne prenons plus de nouveaux dossiers cette année"></label>
+        <p class="small muted">Il lira que tu n'as pas accepté son dossier, avec ce mot. Tu n'auras rien vu de ses livres.</p>
+        <span class="cd-prop-a"><button type="button" class="btn btn-sm" data-refus-annuler>Annuler</button><button type="button" class="btn btn-sm btn-danger" data-mandat-refus-ok="${esc(String(b.getAttribute('data-mandat-refuser')))}">Refuser le dossier</button></span></div>`);
+      /** @type {HTMLInputElement | null} */ (region.querySelector('[data-refus-motif]'))?.focus();
+      return;
+    }
     if (b.hasAttribute('data-copier-code')) {
       try { await navigator.clipboard.writeText(code); b.textContent = 'Copié'; } catch { /* le code reste lisible à l'écran */ }
       return;
     }
     const accepter = b.getAttribute('data-mandat-accepter');
-    const mandat = accepter || b.getAttribute('data-mandat-refuser');
+    const mandat = accepter || b.getAttribute('data-mandat-refus-ok');
+    const motif = accepter ? '' : String(/** @type {HTMLInputElement | null} */ (b.closest('.cd-prop-refus')?.querySelector('[data-refus-motif]'))?.value || '').trim();
     b.setAttribute('disabled', '');
     try {
-      await appel('POST', `/cabinets/${cabinetId}/mandats/${mandat}/${accepter ? 'accepter' : 'arreter'}`);
+      await appel('POST', `/cabinets/${cabinetId}/mandats/${mandat}/${accepter ? 'accepter' : 'arreter'}`, accepter ? undefined : (motif ? { motif } : {}));
       // (1.185.0) Accepté : la page revenue demande d'abord à partir de quand le cabinet tient ce dossier.
       const accepte = accepter ? proposes.find((/** @type {any} */ x) => x.mandat === mandat) : null;
       if (accepte) { try { sessionStorage.setItem('skanfact.debutMission', String(accepte.entreprise)); } catch { /* « à préciser » le redemandera */ } }

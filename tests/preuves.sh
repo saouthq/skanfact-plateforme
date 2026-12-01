@@ -34134,6 +34134,26 @@ V10AU5=$'sans cabinet, l\'en-tête de « Mon comptable » ne pose pas d\'initial
 prouver 'v10 1.390.122 e : pas d initiales sans cabinet' web/public/plateforme/messagerie.js \
   $'${entreprise && !(f && f.cabinetNom) ? \'\' /*' $'${false ? \'\' /*' \
   "$V10AU5"
+V10AV1=$'le cabinet refuse une proposition avec un mot : le client le lit dans « Mon comptable »'
+prouver 'v10 1.390.123 a : le serveur rend le refus du cabinet' serveur/cabinet/routes.ts \
+  $'return { corps: { mandat: null, refus: { cabinet: c?.nom ?? null, le: r.instant.toISOString(), motif: r.motif } } };' $'return { corps: { mandat: null } };' \
+  "$V10AV1"
+V10AV2=$'le cabinet refuse une proposition avec un mot : le client le lit dans « Mon comptable »'
+prouver 'v10 1.390.123 b : un client qui retire n est pas refuse' serveur/cabinet/routes.ts \
+  $'and not exists (select 1 from socle.membre x where x.entreprise = $1 and x.utilisateur = a.utilisateur)' $'and true' \
+  "$V10AV2"
+V10AV3=$'le cabinet refuse une proposition avec un mot : le client le lit dans « Mon comptable »'
+prouver 'v10 1.390.123 c : le motif part avec le refus' serveur/cabinet/routes.ts \
+  $'{ statut: \'termine\', ...(corps.motif ? { motif: corps.motif } : {}) }' $'{ statut: \'termine\' }' \
+  "$V10AV3"
+V10AV4=$'« Refuser » ouvre une confirmation avec un mot facultatif'
+prouver 'v10 1.390.123 d : refuser se confirme' web/public/plateforme/pont-cabinet.js \
+  $'const mandat = accepter || b.getAttribute(\'data-mandat-refus-ok\');' $'const mandat = accepter || b.getAttribute(\'data-mandat-refuser\');' \
+  "$V10AV4"
+V10AV5=$'« Mon comptable » dit le refus, son mot et la date'
+prouver 'v10 1.390.123 e : mon comptable dit le refus' web/public/plateforme/pont.js \
+  $'${heroComptable()}${refusTxt}' $'${heroComptable()}' \
+  "$V10AV5"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
