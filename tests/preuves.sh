@@ -34363,6 +34363,19 @@ V10BN3=$'la couleur du papier sur l'
 prouver 'v10 1.390.141 c : la pastille blanc sur clair' web/public/plateforme/tableau-de-bord.css \
   $'background: var(--sb-encre); color: var(--sb-papier);' $'background: var(--sb-encre);' \
   "$V10BN3"
+# (1.390.142) CP-30 : Tous les dossiers
+V10BO1=$'« Suivi par » propose « personne »'
+prouver 'v10 1.390.142 a : personne ne se filtre pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'(st.suivi === \'-\' ? !(x.eq && x.eq.suit) : !!(x.d.droits && x.d.droits[st.suivi]))' $'(x.d.droits && x.d.droits[st.suivi])' \
+  "$V10BO1"
+V10BO2=$'les tuiles ne dépendent ni de la vue'
+prouver 'v10 1.390.142 b : les tuiles disparaissent sur Archives' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (dir && !tel) {' $'    if (dir && !tel && !q && (st.vue === \'tous\' || st.vue === \'mes\')) {' \
+  "$V10BO2"
+V10BO3=$'l\'export dit où est le fichier'
+prouver 'v10 1.390.142 c : l export ne dit pas ou' modules/socle/ecrans/cabinet/app-1.js \
+  $'tableau-de-bord-${K.today()}`); if (r) toast(TABLEAU_PARTI);' $'tableau-de-bord-${K.today()}`); if (r) toast(\'Tableau enregistré.\');' \
+  "$V10BO3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

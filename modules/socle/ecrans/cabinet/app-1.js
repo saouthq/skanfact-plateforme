@@ -2294,6 +2294,8 @@
     return `<svg class="tb-ring" width="${t}" height="${t}" viewBox="0 0 ${t} ${t}" aria-hidden="true"><circle cx="${t / 2}" cy="${t / 2}" r="${r}" class="tb-ring-f"/><circle cx="${t / 2}" cy="${t / 2}" r="${r}" class="tb-ring-v" stroke-dasharray="${(C * p).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${t / 2} ${t / 2})"/></svg>`;
   };
   const nomsTb = l => l.map(x => x.d.name).slice(0, 2).join(', ') + (l.length > 2 ? ` et ${pl(l.length - 2, 'autre')}` : '');
+  // (1.390.142, CP-30) Le fichier part sans fenêtre : la phrase dit où le trouver.
+  const TABLEAU_PARTI = 'Tableau enregistré dans tes téléchargements : un fichier .csv qui s\'ouvre dans ton tableur.';
   const visagesTb = (l, max = 4) => `<span class="tb-pile-av">${l.slice(0, max).map(x => marqueD(x.d, 'tb-vis')).join('')}${l.length > max ? `<span class="marque-s tb-vis tb-av-plus">+${l.length - max}</span>` : ''}</span>`;
   // La campagne du mois : où en est chaque dossier pour la déclaration du dernier mois fini.
   function campagneTb(L, moisC) {
@@ -2598,7 +2600,7 @@
       { label: 'Tenu', get: x => (x.d.manual ? 'au cabinet' : 'sur SkanFact') }, { label: 'Suivi par', get: x => (x.eq.suit ? x.eq.suit.nom : '') },
       ...P.cols.map(m => ({ label: `${cap(moisLong(m))} ${m.slice(0, 4)}`, get: x => etatMoisTb(x, m, P) })),
       { label: 'Mois en retard', get: x => String(x.retard.length) }];
-    try { const r = await api.exportCsv(toCsv(cols, triTb(L, P)), `tableau-de-bord-${K.today()}`); if (r) toast('Tableau enregistré.'); } catch (e) { toast(plainError(e), 'error'); }
+    try { const r = await api.exportCsv(toCsv(cols, triTb(L, P)), `tableau-de-bord-${K.today()}`); if (r) toast(TABLEAU_PARTI); } catch (e) { toast(plainError(e), 'error'); }
   }
   async function pdfReunionTb(L, P) {
     const tri = triTb(L, P), moisC = P.dernier, cab = (S.cabinet || {}).name || 'Le cabinet';
@@ -3926,7 +3928,7 @@
       : `${x.d.name} ${x.d.matricule || ''} ${x.d.phone || ''} ${String(x.d.phone || '').replace(/\s/g, '')} ${x.d.email || ''} ${x.d.contact || ''}`.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q));
     const base = st.vue === 'archives' ? archives.map(lignesDe) : L.filter(x => dansVue(st.vue, x));
     let l = (q ? (st.vue === 'archives' ? base : L.concat(archives.map(lignesDe))).filter(cherche) : base)
-      .filter(x => !st.suivi || (x.d.droits && x.d.droits[st.suivi]));
+      .filter(x => !st.suivi || (st.suivi === '-' ? !(x.eq && x.eq.suit) : !!(x.d.droits && x.d.droits[st.suivi]))); // (1.390.142, CP-30) « personne »
     l = st.tri === 'urgence' || st.vue === 'manque'
       // (1.390.136, CP-30) Parmi les retards, le plus ANCIEN d'abord, puis celui qui en a le plus : un trimestriel avec
       // septembre seul ne passe plus devant douze dossiers en retard depuis juillet.
@@ -3951,7 +3953,7 @@
     const bandeauProp = inboxBanner();
     const primAjout = !/btn-primary/.test(bandeauProp) && st.vue !== 'manque';
     const menuPage = st.menuPage ? `<div class="row-menu cd-menu cd-menu-p" role="menu" aria-label="Les autres gestes de la page">
-        <button type="button" role="menuitem" data-cd-page="exporter">${CD_IC.exporter}<span class="rm-t"><span class="rm-l">Exporter en tableur…</span><span class="rm-h">${dir ? 'la vue, ou les dossiers choisis' : 'tes dossiers, sans les honoraires'}</span></span></button>
+        <button type="button" role="menuitem" data-cd-page="exporter">${CD_IC.exporter}<span class="rm-t"><span class="rm-l">Exporter en tableur</span><span class="rm-h">${dir ? 'la vue, ou les dossiers choisis' : 'tes dossiers, sans les honoraires'}</span></span></button>
         <button type="button" role="menuitem" data-cd-page="archives">${CD_IC.archive}<span class="rm-t"><span class="rm-l">Les dossiers archivés · ${archives.length}</span><span class="rm-h">ils se lisent et s'exportent</span></span></button>
         <div class="sep"></div>
         ${api.codeCabinet && api.codeCabinet() ? `<button type="button" role="menuitem" data-cd-page="code">${CD_IC.copier}<span class="rm-t"><span class="rm-l">Copier le code cabinet : ${esc(api.codeCabinet())}</span><span class="rm-h">un client le tape dans « Mon comptable »</span></span></button>` : ''}
@@ -3963,7 +3965,9 @@
 
     // Les deux tuiles de la direction : les honoraires (qui les porte), et ce qui est sur SkanFact.
     let tuiles = '';
-    if (dir && !tel && !q && (st.vue === 'tous' || st.vue === 'mes')) {
+    // (1.390.142, CP-30) Les tuiles parlent du portefeuille, pas de la vue : elles restent quand on passe sur « Archivés »
+    // ou qu'on cherche, sinon les pastilles et la case de recherche montaient de 138 px sous le curseur.
+    if (dir && !tel) {
       const parPers = new Map();
       for (const x of L) if (x.eq.suit && honCd(x.d)) parPers.set(x.eq.suit.id, (parPers.get(x.eq.suit.id) || 0) + honCd(x.d));
       const sansSuivi = L.filter(x => !x.eq.suit).reduce((t, x) => t + honCd(x.d), 0);
@@ -3980,7 +3984,7 @@
     const vues = VUES.filter(([k]) => dir || k !== 'tous').map(([k, t]) => { const n = compte(k); return `<button type="button" role="tab" aria-selected="${!q && st.vue === k}" class="ms-f-b${k === 'manque' && n ? ' cd-chaud' : ''}" data-cd-vue="${k}">${t}<b>${n}</b></button>`; }).join('');
     const filtres = `<div class="filtres"><label class="cherche${q ? ' on' : ''}">${CD_IC.loupe}<input type="search" id="q" placeholder="Chercher un client, un matricule, un téléphone…" value="${esc(st.q)}" aria-label="Chercher un client"></label>
       ${tel ? '' : `<span class="sel"><select id="cd-tri" aria-label="Trier"><option value="nom"${st.tri === 'nom' && st.vue !== 'manque' ? ' selected' : ''}>Par nom</option><option value="urgence"${st.tri === 'urgence' || st.vue === 'manque' ? ' selected' : ''}>Par urgence</option></select>${CD_IC.chev}</span>
-      ${dir ? `<span class="sel"><select id="cd-suivi" aria-label="Suivi par"><option value="">Suivi par : tout le monde</option>${equipeRangee().map(c => `<option value="${esc(c.id)}"${st.suivi === c.id ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>${CD_IC.chev}</span>` : ''}`}
+      ${dir ? `<span class="sel"><select id="cd-suivi" aria-label="Suivi par"><option value="">Suivi par : tout le monde</option><option value="-"${st.suivi === '-' ? ' selected' : ''}>Suivi par personne</option>${equipeRangee().map(c => `<option value="${esc(c.id)}"${st.suivi === c.id ? ' selected' : ''}>${esc(c.nom)}</option>`).join('')}</select>${CD_IC.chev}</span>` : ''}`}
       ${tel ? '' : `<span class="f-note"><span>${q ? `<b>${l.length}</b> sur ${tous.length}` : `<b>${l.length}</b> ${l.length > 1 ? 'dossiers' : 'dossier'}`}</span></span>`}</div>`;
 
     const ligne = x => {
@@ -4049,7 +4053,7 @@
     $$('[data-cd-pg]', view).forEach(b => { b.onclick = () => { st.page += Number(b.dataset.cdPg); redessiner(); }; });
     $('#cd-menu-page', view).onclick = e => { e.stopPropagation(); st.menuPage = !st.menuPage; st.menu = ''; redessiner(); };
     const exporter = async rows => {
-      try { const r = await api.exportCsv(toCsv(CSV_COLS, rows), 'dossiers-' + ((S.cabinet || {}).name || 'cabinet')); if (r) toast('Tableau enregistré.'); } catch (x) { toast(plainError(x), 'error'); }
+      try { const r = await api.exportCsv(toCsv(CSV_COLS, rows), 'dossiers-' + ((S.cabinet || {}).name || 'cabinet')); if (r) toast(TABLEAU_PARTI); } catch (x) { toast(plainError(x), 'error'); }
     };
     const lignesCsv = ds => { const ids = new Set(ds.map(d => d.id)); return K.dossierList(S, null, { withArchived: true }).filter(r => ids.has(r.id)); };
     $$('[data-cd-page]', view).forEach(b => {

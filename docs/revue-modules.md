@@ -9950,3 +9950,12 @@ son « @ », et le numéro WhatsApp reste sur une ligne. Au téléphone, l'invit
 pied parlait de flèches et d'Échap : « Un dossier, une pièce, une action… » et « Touche un résultat pour l'ouvrir »
 (l'ordinateur ne change pas). En sombre, la pastille « +10 » de la campagne écrivait du blanc sur du gris clair : son
 texte prend la couleur du papier. Test `tests/v10/finitions-cabinet-1390-141.test.ts` ; preuves V10BN1–3.
+
+## 1.390.142 — CP-30 : Tous les dossiers
+
+« Suivi par » ne proposait que l'équipe : « Suivi par personne » garde les dossiers que personne ne suit (ceux que la tuile
+des honoraires dit « sans suivi »). Les deux tuiles du haut disparaissaient sur « Archivés », « Pièces manquantes »,
+« Tenus au cabinet » ou dès qu'on cherchait : les pastilles et la case de recherche montaient de 138 px sous le curseur.
+Elles parlent du portefeuille, elles restent. L'export partait sans fenêtre avec « Tableau enregistré. » : la phrase dit
+qu'il est dans les téléchargements, et l'entrée du menu ne promet plus de fenêtre (« … »). Test
+`tests/v10/portefeuille-1390-142.test.ts` ; preuves V10BO1–3.
