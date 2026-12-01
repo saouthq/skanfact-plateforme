@@ -9840,3 +9840,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   suivant commence est le précédent (la ligne commune est dite « en double »), pour la proposition comme pour « Avant
   d'importer ».
 - Le titre de l'import dit la banque tapée dans la fenêtre, plus celle du relevé d'avant.
+
+## 1.390.129 — La fiche d'un dossier, sans début de mission (revue indépendante du 30/11, C2, C3)
+
+- **C2** : tant que le début de mission n'est pas dit, l'en-tête de la fiche ne réclame plus « Octobre à déposer » (le
+  tableau de bord met le dossier hors mission, et le bandeau « Début de mission à préciser » le dit) ; un mois dont la
+  date limite est passée se lit « à déposer, le 28/11 est passé ».
+- **C3** : « À VÉRIFIER » ne se lit plus trois fois sur la même date : l'en-tête et la carte disent la date, la légende
+  seule porte « À VÉRIFIER pour ton cabinet ».

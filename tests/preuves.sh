@@ -34226,6 +34226,18 @@ V10BA2=$'le titre dit la banque tapée'
 prouver 'v10 1.390.128 c : le titre garde la banque d avant' modules/socle/ecrans/cabinet/app-2.js \
   $'${(v(\'banque\') || nomBq) ? ` ${v(\'banque\') || nomBq}` : \'\'}`;' $'${nomBq ? ` ${nomBq}` : \'\'}`;' \
   "$V10BA2"
+# (1.390.129) C2, C3 : la fiche d'un dossier sans début de mission, et « À VÉRIFIER » dit une fois
+V10BB1=$'sans début de mission, l\'en-tête ne réclame pas le mois à déposer'
+prouver 'v10 1.390.129 a : la fiche reclame le mois sans debut' modules/socle/ecrans/cabinet/app-1.js \
+  $'!sansTva && !debutAPreciser(d) && !tard.includes(mp)' $'!sansTva && !tard.includes(mp)' \
+  "$V10BB1"
+prouver 'v10 1.390.129 b : la date passee ne se dit pas' modules/socle/ecrans/cabinet/app-1.js \
+  $': `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : \'\',' $': \'à déposer\'}` : \'\',' \
+  "$V10BB1"
+V10BB2=$'« À VÉRIFIER » ne se répète plus sur la même date'
+prouver 'v10 1.390.129 c : la carte repete a verifier' modules/socle/ecrans/cabinet/app-1.js \
+  $'le ${jjmm(limiteDe(prochaine, d))}</b></span>' $'le ${jjmm(limiteDe(prochaine, d))}</b> (À VÉRIFIER)</span>' \
+  "$V10BB2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -4668,7 +4668,7 @@
       : attend.length ? `<section class="panel fd-p" aria-labelledby="fd-at"><div class="fd-ph"><h2 id="fd-at">Ce qui attend ${info('fd.attend')}</h2><span class="fd-ph-n">${pl(attend.filter(a => a[4]).length, 'geste')}, dans l'ordre</span></div><ul class="fd-afs">${lignesAt}</ul></section>`
         : `<section class="panel fd-p fd-okp" aria-labelledby="fd-ok"><div class="fd-ok-m" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="M15.5 27.5l7 7 14-15"/></svg></div>
         <div class="fd-ok-c"><h2 id="fd-ok">Rien n'attend pour ${esc(d.name)}</h2><p>${dm && dm.deposee ? `${cap(moisLong(mp))} est déposé.` : `${cap(moisLong(mp))} n'attend rien du cabinet aujourd'hui.`} Aucune pièce à classer, aucun message ni aucune question n'attend.</p>
-          <ul class="fd-ok-l"><li>${CD_IC.ok}<span><b>${pl(nDecl, 'déclaration déposée', 'déclarations déposées')} en ${annee}</b>, aucune en retard</span></li>${sansTva ? `<li>${FD_IC.attente}<span><b>Pas de déclaration de TVA</b> : dossier non assujetti (À VÉRIFIER)</span></li>` : `<li>${FD_IC.attente}<span><b>La prochaine : ${esc(moisLong(prochaine))}, le ${jjmm(limiteDe(prochaine, d))}</b> (À VÉRIFIER)</span></li>`}</ul></div></section>`;
+          <ul class="fd-ok-l"><li>${CD_IC.ok}<span><b>${pl(nDecl, 'déclaration déposée', 'déclarations déposées')} en ${annee}</b>, aucune en retard</span></li>${sansTva ? `<li>${FD_IC.attente}<span><b>Pas de déclaration de TVA</b> : dossier non assujetti</span></li>` : `<li>${FD_IC.attente}<span><b>La prochaine : ${esc(moisLong(prochaine))}, le ${jjmm(limiteDe(prochaine, d))}</b></span></li>`}</ul></div></section>`;
 
     // L'année, en cases : son état, ce qui a été payé, la barre du chiffre d'affaires.
     const caMax = L ? Math.max(1, ...Object.values(L.parMois).map(v => v.ca)) : 1;
@@ -4725,11 +4725,13 @@
     const phrase = [
       sansRien.length && L && L.derniere && L.derniere.slice(0, 7) < sansRien[0] ? `Rien reçu depuis le ${jjmm(L.derniere)}` : '',
       tard.length ? `${cap(tard.map(moisLong).join(', '))} en retard` : '',
-      !sansTva && !tard.includes(mp) && etats[mois.indexOf(mp)] && etats[mois.indexOf(mp)][0] !== 'fait' && (!d.from || d.from <= mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : 'à déposer'}` : '',
+      // (1.390.129, revue du 30/11, C2) Sans début de mission, la fiche ne réclame aucun mois (le tableau de bord le met « hors
+      // mission ») ; une date limite passée se dit.
+      !sansTva && !debutAPreciser(d) && !tard.includes(mp) && etats[mois.indexOf(mp)] && etats[mois.indexOf(mp)][0] !== 'fait' && (!d.from || d.from <= mp) ? `${moisLong(mp)} ${limiteDe(mp, d) === aujourdhui ? 'à déposer aujourd\'hui' : limiteDe(mp, d) > aujourdhui ? `à déposer d'ici le ${jjmm(limiteDe(mp, d))}` : `à déposer, le ${jjmm(limiteDe(mp, d))} est passé`}` : '',
       em.nonLus ? `${pl(em.nonLus, 'non lu', 'non lus')} de ${esc(prenom || d.name)}` : '',
       sansRien.length && !(d.relances || []).length ? 'jamais relancé' : '',
       tenuEnCours ? `${cap(moisLong(mp))} déposé · ${moisLong(mc)} se saisit au cabinet` : '',
-    ].filter(Boolean).map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : cap(t))).join(' · ') || (nouveau ? `Arrivé au cabinet · son premier mois : ${esc(moisLong(d.from || mc))}` : sansTva ? 'Tout est à jour · pas de déclaration de TVA (non assujetti)' : `Tout est à jour · prochaine déclaration le ${jjmm(limiteDe(prochaine, d))} (À VÉRIFIER)`);
+    ].filter(Boolean).map((t, i) => (i ? t.charAt(0).toLowerCase() + t.slice(1) : cap(t))).join(' · ') || (nouveau ? `Arrivé au cabinet · son premier mois : ${esc(moisLong(d.from || mc))}` : sansTva ? 'Tout est à jour · pas de déclaration de TVA (non assujetti)' : `Tout est à jour · prochaine déclaration le ${jjmm(limiteDe(prochaine, d))}`); // (C3) « À VÉRIFIER » se dit une fois, dans la légende
     const lien = lienRelie(d);
     // (1.390.29, issue 6 CAB-18) Sans prénom de contact, « Écrire à <raison sociale> » prenait presque toute la largeur
     // de l'en-tête : le bouton dit « au client », le nom entier vit dans son infobulle.
