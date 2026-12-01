@@ -2547,7 +2547,10 @@
     if (!brouillonE || pieceEnCours(saisieState.piece) || gardeesE.has(dossier.id)) return;
     lireReprise(dossier.id).then(b => {
       const d = b && b.contenu && b.contenu.p;
-      const tete = $('#sa-tete', el);
+      // (1.390.157, ROB-2) Rouverte « Face à la pièce », la grille est cachée (son en-tête aussi) : le bandeau se pose
+      // au-dessus de la barre des pièces (sinon en tête), pour se voir dès l'arrivée, quelle que soit la vue.
+      const t0 = $('#sa-tete', el);
+      const tete = (t0 && t0.offsetParent ? t0 : null) || $('.sx-barre', el) || el.firstElementChild;
       if (!d || !tete || !document.contains(tete) || saisieState.dossierId !== dossier.id || pieceEnCours(saisieState.piece) || gardeesE.has(dossier.id) || $('#sa-reprendre')) return;
       if (Date.now() - (b.contenu.le || 0) > 7 * 86400000) { (repriseLue.delete(dossier.id), brouillonE.effacer(dossier.id).catch(() => {})); return; }
       // (1.379.0, issue 6, CAB-7) Le brouillon gardé d'une pièce reçue qui a été saisie depuis (face à la pièce, validée) ne
@@ -2565,7 +2568,7 @@
         + `<span class="txt"><b>Écriture commencée ${esc(quandCommence(b.contenu.le))}, pas encore enregistrée</b><span>${esc([d.journal, String(d.libelle || '').trim() ? `« ${String(d.libelle).trim()} »` : '', nl ? pl(nl, 'ligne') : ''].filter(Boolean).join(' · '))}. Gardée sur cet ordinateur seulement : elle n'est au brouillard qu'une fois enregistrée.</span></span>`
         + '<span class="rep-g"><button type="button" class="btn btn-sm rep-ok" id="sa-reprendre-ok">Reprendre</button><button type="button" class="btn btn-sm" id="sa-reprendre-non">Le jeter</button></span>';
       tete.before(ban);
-      $('#sa-reprendre-ok', ban).onclick = () => { saisieState.piece = d; gardeesE.set(dossier.id, JSON.stringify(d)); drawLivres(root, dossier); };
+      $('#sa-reprendre-ok', ban).onclick = () => { saisieState.piece = d; gardeesE.set(dossier.id, JSON.stringify(d)); sxState.mode = 'km'; sxState.grille = true; drawLivres(root, dossier); };
       $('#sa-reprendre-non', ban).onclick = () => { (repriseLue.delete(dossier.id), brouillonE.effacer(dossier.id).catch(() => {})); ban.remove(); toast('Brouillon jeté : rien n\'avait été enregistré.'); };
     }).catch(() => { /* rien à proposer */ });
   }

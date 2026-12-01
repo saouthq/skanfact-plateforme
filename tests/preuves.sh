@@ -34465,6 +34465,11 @@ V10CB1=$'la pastille d\'un thème ne compte pas l\'article d\'une page à venir'
 prouver 'v10 1.390.156 : la pastille compte la caisse à venir' modules/socle/ecrans/entreprise/app-2.js \
   $'<span class="hc-n">${aideArts(t).length}</span>' $'<span class="hc-n">${t.articles.length}</span>' \
   "$V10CB1"
+# (1.390.157) ROB-2 : l'écriture gardée se voit dans toutes les vues de la Saisie
+V10CC1=$'le bandeau ne se pose sur l\'en-tête de la grille que s\'il est visible, sinon au-dessus de la barre des pièces'
+prouver 'v10 1.390.157 : le bandeau de reprise dans la grille cachée' modules/socle/ecrans/cabinet/app-2.js \
+  $'(t0 && t0.offsetParent ? t0 : null) || $(\'.sx-barre\', el)' $'t0 || $(\'.sx-barre\', el)' \
+  "$V10CC1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

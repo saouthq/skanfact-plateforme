@@ -10103,3 +10103,14 @@ la section aussi, pour 2 cartes. La pastille, la section et ses cartes lisent ma
 des pages à venir ; le jour où la caisse ouvre, son article revient partout à la fois. Test web dans
 `tests/web/a-venir-1379.test.ts` : « Encaisser » compte 2 articles et n'a pas de carte « caisse » quand elle est à venir.
 Aussi `tests/v10/aide-a-venir-1390-156.test.ts` et la preuve V10CB1.
+
+## 1.390.157 — ROB-2 : l'écriture commencée se voit aussi « Face à la pièce »
+
+Au Cabinet, une écriture commencée dans la grille et pas encore enregistrée se garde sur le poste ; rouverte, la Saisie
+propose « Reprendre » ou « Le jeter ». Mais quand le mois avait une pièce reçue, la Saisie rouvrait « Face à la pièce » :
+le bandeau se posait sur l'en-tête de la grille, cachée dans cette vue, et rien ne disait qu'une écriture attendait. Il
+ne se voyait qu'après « Au kilomètre » › « Une écriture à la main… ». Le bandeau se pose maintenant au-dessus de la barre
+des pièces quand la grille est cachée, et « Reprendre » rouvre la grille au kilomètre avec l'écriture. Test web dans
+`tests/web/cabinet-reprendre.test.ts` : une pièce reçue dans le mois, la Saisie rouverte face à elle, le bandeau visible,
+puis « Reprendre » (prouvé contre l'ancien code : le bandeau existe, caché). Aussi
+`tests/v10/reprise-face-1390-157.test.ts` et la preuve V10CC1.

@@ -14,6 +14,7 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 
 describe('une écriture commencée au Cabinet se garde et se reprend, à la souris', () => {
   let navigateur: Browser;
@@ -161,6 +162,28 @@ describe('une écriture commencée au Cabinet se garde et se reprend, à la sour
     await p.locator('#sa-reprendre-non').click({ timeout: 20_000 });
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => ''))).toContain('Brouillon jeté : rien n\'avait été enregistré.');
     await expect.poll(() => brouillons(p, cabinet).then((b) => b.cles.length), { timeout: 10_000 }).toBe(0);
+
+    // (1.390.157, ROB-2) Une pièce reçue dans le mois : la Saisie rouvre « Face à la pièce », sans grille. L'écriture gardée
+    // se dit quand même dès l'arrivée, et « Reprendre » rouvre la grille avec elle.
+    await p.locator('#sa-libelle').fill('Caisse du marché, retour');
+    await expect.poll(() => brouillons(p, cabinet).then((b) => b.cles.length), { timeout: 10_000 }).toBe(1);
+    const f = await api('POST', `/entreprises/${ent}/messages/fichiers`, client, { cote: 'entreprise', nom: 'facture-electricite.png', contenu: PNG });
+    expect((await api('POST', `/entreprises/${ent}/messages`, client, { cote: 'entreprise', texte: '', fichier: f.corps.id })).statut).toBe(201);
+    await p.close({ runBeforeUnload: false });
+    p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(lien);
+    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('#sx-rang').waitFor({ timeout: 20_000 });
+    await p.locator('#sa-reprendre').waitFor({ timeout: 20_000 });
+    expect(net(await p.locator('#sa-reprendre').innerText())).toContain('« Caisse du marché, retour »');
+    expect(await p.locator('#sa-reprendre').isVisible()).toBe(true);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-reprendre-2-face.png') });
+    await p.locator('#sa-reprendre-ok').click();
+    await expect.poll(() => p.locator('#sa-libelle').inputValue().catch(() => '')).toBe('Caisse du marché, retour');
+    expect(await p.locator('#sa-libelle').isVisible()).toBe(true);
+    await p.locator('#sa-reprendre-non').count().then((n) => expect(n).toBe(0));
     expect(erreurs).toEqual([]);
     await cx.close();
 
@@ -169,7 +192,13 @@ describe('une écriture commencée au Cabinet se garde et se reprend, à la sour
     await autre.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, leila);
     p = await autre.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
-    await ouvrir();
+    // La pièce reçue plus haut ouvre la Saisie « Face à la pièce » : on passe à la grille, comme un comptable.
+    await p.goto(lien);
+    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('[data-sx-mode="km"]').click({ timeout: 20_000 });
+    await p.locator('#sx-jm-main').click({ timeout: 10_000 });
+    await p.locator('#sa-ok').waitFor({ timeout: 15_000 });
     await p.locator('#sa-libelle').fill('Caisse du marché');
     await expect.poll(() => p.evaluate(() => typeof window.onbeforeunload), { timeout: 10_000 }).toBe('function');
     await p.waitForTimeout(1500);
