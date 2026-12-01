@@ -34402,6 +34402,15 @@ V10BQ3=$'la recherche visée est celle d\'une barre de filtres'
 prouver 'v10 1.390.144 c : la touche ecrite deux fois' web/public/plateforme/barre.js \
   $'    c.dispatchEvent(new Event(\'input\', { bubbles: true }));' $'' \
   "$V10BQ3"
+# (1.390.145) ENTSOCLE-13 : « Précédent » du navigateur
+V10BR1=$'chaque entrée de l\'historique reçoit un numéro'
+prouver 'v10 1.390.145 a : l entree n a pas de numero' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!(history.state && history.state.skEntree)) { try { history.replaceState({ ...(history.state || {}), skEntree: ++entreeSuivante }, \'\'); } catch (_) {} }' $'' \
+  "$V10BR1"
+V10BR2=$'une entrée plus ancienne que celle'
+prouver 'v10 1.390.145 b : Precedent ne rend pas le defilement' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!defilementARendre && defilementQuitte.has(location.hash)) defilementARendre = { hash: location.hash, ...defilementQuitte.get(location.hash) };' $'' \
+  "$V10BR2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

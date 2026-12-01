@@ -333,6 +333,28 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     await p.waitForTimeout(900);
     expect(await p.evaluate(() => location.hash)).toBe('#/clients');
     expect(await p.locator('#view #q').inputValue()).toBe('garage ben');
+    // (1.390.145, ENTSOCLE-13) Le bouton « Précédent » du NAVIGATEUR ramène au même endroit de la liste, comme la flèche
+    // de l'application : descendu dans les clients, une fiche ouverte, « Précédent » — la liste n'est pas remontée en haut.
+    const nombreux = Array.from({ length: 40 }, (_, i) => c(`cl-${i}`, 2 + i, `Client ${String(i).padStart(2, '0')} SARL`));
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: nombreux })).statut).toBe(200);
+    await p.goto('about:blank');
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/clients`);
+    await p.locator('#view table.list tbody tr').nth(20).waitFor({ timeout: 15_000 });
+    await plusTard(p);
+    await p.locator('#view').evaluate((v) => { v.scrollTop = 700; });
+    await p.waitForTimeout(300);
+    const descendu = await p.locator('#view').evaluate((v) => v.scrollTop);
+    expect(descendu).toBeGreaterThan(400);
+    const ligne = p.locator('#view table.list tbody tr').filter({ hasText: 'Client 18 SARL' }).locator('td').first();
+    await ligne.click();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toMatch(/^#\/client\//);
+    await p.waitForTimeout(500);
+    await p.goBack();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 5_000 }).toBe('#/clients');
+    await p.waitForTimeout(600);
+    expect(Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - descendu)).toBeLessThan(40);
+    // Et la flèche de l'application ne ramène pas à la fiche qu'on vient de quitter : elle sort de la pile.
+    expect(await p.evaluate(() => (window as unknown as { __navStack: string[] }).__navStack.some((h) => h.startsWith('#/client/')))).toBe(false);
     expect(erreurs).toEqual([]);
     await p.context().close();
   }, 120_000);

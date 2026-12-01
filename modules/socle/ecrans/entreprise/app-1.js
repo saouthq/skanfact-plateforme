@@ -2473,6 +2473,9 @@
   // (ENTSOCLE-13) Où chaque page était défilée quand on l'a quittée : le retour la rend là.
   const defilementQuitte = new Map();
   let defilementARendre = null;
+  // (1.390.145, ENTSOCLE-13) Le bouton « Précédent » du NAVIGATEUR : il rouvre une entrée de l'historique qui porte un
+  // numéro plus petit que celle qu'on quitte. Chaque entrée reçoit le sien à son premier dessin (`history.state`).
+  let entreeCourante = 0, entreeSuivante = Date.now();
   try { window.__navStack = navStack; } catch (_) {}   // visible depuis les tests
   let goingBack = false;
   const PAGE_LABELS = {
@@ -3871,6 +3874,13 @@
       defilementQuitte.set(currentHash, { v: view.scrollTop, d: window.scrollY || document.documentElement.scrollTop || 0 });
       if (defilementQuitte.size > 60) defilementQuitte.delete(defilementQuitte.keys().next().value);
     }
+    // (1.390.145, ENTSOCLE-13) « Précédent » du navigateur : comme la flèche de l'application, il rend l'endroit où la page
+    // était défilée, et la page rouverte sort de la pile au lieu d'y remettre celle qu'on quitte.
+    const entreeRouverte = history.state && history.state.skEntree;
+    if (!goingBack && !keepScroll && entreeRouverte && entreeRouverte < entreeCourante && currentHash !== location.hash) {
+      if (!defilementARendre && defilementQuitte.has(location.hash)) defilementARendre = { hash: location.hash, ...defilementQuitte.get(location.hash) };
+      if (navStack[navStack.length - 1] === location.hash) { navStack.pop(); goingBack = true; }
+    }
     pushHistory(currentHash);        // d'où l'on vient, pour le bouton retour de la page qui s'ouvre
     const pageChange = routeOf(currentHash) !== name || (currentHash || '').split('/')[2] !== parts[1];
     const dessine = pageCachee(name) ? pageInterdite(name) : (routes[name] || (pageDeModule(name) || {}).ouvrir || routes.dashboard)(parts.slice(1));
@@ -3926,6 +3936,8 @@
       if (dessine && typeof dessine.then === 'function') dessine.then(poser, () => {});
     }
     currentHash = location.hash;
+    if (!(history.state && history.state.skEntree)) { try { history.replaceState({ ...(history.state || {}), skEntree: ++entreeSuivante }, ''); } catch (_) {} }
+    entreeCourante = (history.state && history.state.skEntree) || entreeCourante;
     updateNavCounts();
     closePalette();
     closeInfoPop();

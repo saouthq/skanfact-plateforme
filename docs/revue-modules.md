@@ -9983,3 +9983,13 @@ rien ne s'ouvre. La touche est écrite par l'application (sinon elle irait aussi
 s'écrirait deux fois). Test web `tests/web/barre.test.ts` (prouvé contre l'ancien code : « #/dashboard » au lieu de
 « #/clients ») ; `tests/v10/frappe-recherche-1390-144.test.ts` ; preuves V10BQ1–3 ; la preuve de la 1.388.28 suit la
 nouvelle ligne.
+
+## 1.390.145 — ENTSOCLE-13 : « Précédent » du navigateur ramène au même endroit de la liste
+
+La 1.388.28 rendait l'endroit d'une liste à la flèche de l'application seulement. Le bouton « Précédent » du navigateur
+(Factures, page 2, descendu de 1 222 px, une pièce ouverte, « Précédent ») revenait tout en haut. Chaque entrée de
+l'historique reçoit maintenant un numéro à son premier dessin (`history.state.skEntree`). Une entrée rouverte plus
+ancienne que celle qu'on quitte, c'est un retour : elle rend son défilement. La page rouverte sort aussi de la pile, au lieu
+d'y remettre la pièce qu'on vient de quitter. Test web dans `tests/web/barre.test.ts` : quarante clients, la liste
+descendue de 700 px, une fiche, « Précédent ». Prouvé contre l'ancien code : 685 px d'écart au lieu de moins de 40. Aussi
+`tests/v10/precedent-1390-145.test.ts` et les preuves V10BR1–2.
