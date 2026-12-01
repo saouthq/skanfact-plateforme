@@ -34582,6 +34582,11 @@ prouver 'v10 1.390.177 : etiquettes des cartes' web/public/plateforme/telephone.
     text-transform: none; color: var(--muted); overflow-wrap: anywhere; }' 'font-size: 10.5px; font-weight: 700; letter-spacing: .6px;
     text-transform: uppercase; color: var(--muted); }' \
   "$V10CU1"
+# (1.390.178) issue 8 : le message ne couvre plus les boutons d'une fenêtre
+V10CV1=$'une fenêtre ouverte pose le message en haut de l\'écran, sur ordinateur seulement'
+prouver 'v10 1.390.178 : message au-dessus de la fenetre' web/public/v10/style.css \
+  'body:has(#modal-root .modal-bg) #toast { bottom: auto; top: 22px;' 'body:has(#modal-root .modal-bg) #toast { bottom: 22px;' \
+  "$V10CV1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

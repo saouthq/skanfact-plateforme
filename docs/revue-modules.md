@@ -10321,3 +10321,12 @@ Les cartes compactes des factures (DIR-15) et la rangée du mois sans étiquette
 facture au téléphone aussi (« DÉSIGNATION / QTÉ », DIR-20). Elles s'écrivent comme les en-têtes de tableau de la charte :
 12 px, sans capitales ni espacement, et passent à la ligne plutôt que de se couper. Il n'y a plus aucune capitale forcée
 dans la feuille du téléphone. Tests : `tests/v10/etiquettes-cartes-1390-177.test.ts` et la preuve V10CU1.
+
+## 1.390.178 — Le message ne couvre plus les boutons d'une fenêtre
+
+La revue indépendante (issue 8, « toujours là ») : dans une fenêtre, le message rouge d'un refus — un champ qui manque, un
+montant illisible — se posait en bas de l'écran, exactement sur « Annuler » et « Enregistrer », et y restait plusieurs
+secondes : on cliquait sur le message au lieu du bouton. Tant qu'une fenêtre est ouverte, il se pose en haut de l'écran,
+dans la marge qui précède la fenêtre (elle s'ancre en haut, sous 10 % de la hauteur). Au téléphone, le message était déjà
+en haut et en pleine largeur : la règle ne vaut qu'au-dessus de 700 px, sinon son décalage de −50 % l'aurait sorti de
+l'écran. Tests : `tests/v10/toast-fenetre-1390-178.test.ts` et la preuve V10CV1.

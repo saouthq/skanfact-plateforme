@@ -779,6 +779,14 @@ table.lignes-doc th { padding-bottom: 4px; }
 /* ---------- toast ---------- */
 #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(6px); background: var(--text); color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 13px; font-weight: 500; opacity: 0; transition: opacity .18s, transform .18s; pointer-events: none; z-index: 950; box-shadow: 0 10px 30px rgba(20,40,60,.25); }
 #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+/* (1.390.178, revue de l'issue 8, « toujours là ») Une fenêtre ouverte a ses boutons en bas : le message d'un refus,
+   posé en bas de l'écran, cachait « Annuler » et « Enregistrer » plusieurs secondes. Tant qu'une fenêtre est ouverte, il
+   se pose en haut, dans la marge qui la précède (`--haut-fenetre`). Au téléphone il y est déjà, en pleine largeur
+   (charte.css, 700 px) : la règle ne vaut qu'au-dessus, sinon son décalage de −50 % le sortirait de l'écran. */
+@media (min-width: 701px) {
+  body:has(#modal-root .modal-bg) #toast { bottom: auto; top: 22px; transform: translateX(-50%) translateY(-6px); }
+  body:has(#modal-root .modal-bg) #toast.show { transform: translateX(-50%) translateY(0); }
+}
 #toast.error { background: var(--danger); }
 /* Le bandeau qui porte un « Annuler » (7.12.0). Il doit recevoir les clics : le reste du temps
    `#toast` est en `pointer-events: none`, et un bouton posé dedans serait parfaitement visible et
