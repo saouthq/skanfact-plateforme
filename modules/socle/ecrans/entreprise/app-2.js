@@ -4749,7 +4749,9 @@
   let supportOuvert = null;
   // Ce qui attend au support, relu par le démarrage (la pastille de l'Aide, le bandeau) ; après un envoi, tout de suite.
   let relireSupport = () => {};
-  const PAGES_DU_SUPPORT = ['aide', 'parametres', 'support', 'guide'];
+  // (1.390.151, ENTSOCLE) Les Paramètres ne sont plus « une page d'avant » : on y écrit au support depuis Données et
+  // sécurité, et c'est d'eux qu'on parle. Ils partaient sous le nom de la page vue avant (« Catalogue »).
+  const PAGES_DU_SUPPORT = ['aide', 'support', 'guide'];
   const pageDuSupport = () => {
     const ici = routeOf(location.hash);
     if (!PAGES_DU_SUPPORT.includes(ici)) return ici;
@@ -4785,7 +4787,8 @@
     const version = v && v.version && v.version !== 'dev' ? `${v.version}${v.envoi ? '+' + v.envoi : ''}` : null;
     const page = pageDuSupport();
     const nomPage = PAGE_LABELS[page] || '';
-    const joint = [version ? `la version de SkanFact (v${h(v.version)})` : 'la version de SkanFact', nomPage ? `la page où tu étais (${h(nomPage)})` : ''].filter(Boolean).join(' et ');
+    const dAvant = page !== routeOf(location.hash);
+    const joint = [version ? `la version de SkanFact (v${h(v.version)})` : 'la version de SkanFact', nomPage ? `${dAvant ? 'la page d\'où tu viens' : 'la page où tu es'} (${h(nomPage)})` : ''].filter(Boolean).join(' et ');
     const journalEcran = !idee && bridge.journalDeLEcran ? bridge.journalDeLEcran() : [];
     modal(`<h2>${idee ? 'Proposer une amélioration' : 'Écrire au support'}</h2>
       <p class="small">${idee

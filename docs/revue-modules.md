@@ -10043,3 +10043,13 @@ travaille : les dossiers du cabinet, ceux que l'on tient, ou ceux qui nous sont 
 maintenant, la vue vide comme la vue pleine, sans le choix « Les miens / Tous » des listes. Test web dans
 `tests/web/cabinet-ecritures.test.ts` (prouvé contre l'ancien code). Aussi `tests/v10/export-fil-1390-150.test.ts` et la
 preuve V10BW1.
+
+## 1.390.151 — ENTSOCLE : la page jointe à une demande au support
+
+Une demande au support emporte le nom de la page où l'on travaillait. Le formulaire sautait l'Aide, la page des demandes,
+« Me guider »… et les Paramètres, pour joindre la page vue avant. Or on écrit au support depuis Paramètres › Données et
+sécurité, et c'est souvent des Paramètres qu'on parle. Ouvert là, le formulaire annonçait « la page où tu étais
+(Catalogue) » : l'équipe aurait reçu une fausse page. Les Paramètres se nomment maintenant eux-mêmes. Depuis l'Aide, la page
+d'avant reste jointe, et la phrase le dit : « la page d'où tu viens (Factures) » ; sinon « la page où tu es
+(Paramètres) ». Test web dans `tests/web/signaler.test.ts` : le Catalogue ouvert, puis les Paramètres, et la demande qui
+part avec « parametres ». Prouvé contre l'ancien code. Aussi `tests/v10/support-page-1390-151.test.ts` et la preuve V10BX1.

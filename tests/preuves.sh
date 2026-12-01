@@ -34440,6 +34440,11 @@ V10BW1=$'ses deux vues (vide et pleine) commencent par le fil'
 prouver 'v10 1.390.150 : l export sans fil' modules/socle/ecrans/cabinet/app-2.js \
   $'    view.innerHTML = `${ctxCabinet({ sansPortee: true })}\n' $'    view.innerHTML = `\n' \
   "$V10BW1"
+# (1.390.151) ENTSOCLE : la page jointe à une demande au support
+V10BX1=$'les Paramètres ne sont pas une page'
+prouver 'v10 1.390.151 : les parametres sautes' modules/socle/ecrans/entreprise/app-2.js \
+  $"  const PAGES_DU_SUPPORT = ['aide', 'support', 'guide'];" $"  const PAGES_DU_SUPPORT = ['aide', 'parametres', 'support', 'guide'];" \
+  "$V10BX1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

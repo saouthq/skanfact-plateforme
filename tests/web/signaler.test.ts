@@ -71,6 +71,11 @@ describe('signaler un problème, à la souris', () => {
     const ent = String((await api('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Boulangerie du signalement' })).corps.id);
     const p = await page(nadia.jeton);
     await donnees(p, ent);
+    // (1.390.151) Une page vue avant les Paramètres : elle ne doit pas partir à leur place avec la demande.
+    await p.evaluate(() => { location.hash = '#/catalogue'; });
+    await expect.poll(() => p.locator('#view h1').first().innerText()).toContain('Prestations');
+    await p.evaluate(() => { location.hash = '#/parametres'; });
+    await p.locator('#set-tabs [data-tab="donnees"]').click();
     // Une erreur de l'écran, comme une vraie : levée hors de tout appel.
     await p.evaluate(() => { setTimeout(() => { throw new Error('Essai du journal de l\'écran'); }, 0); });
     await expect.poll(() => erreurs.length).toBe(1);
@@ -90,6 +95,8 @@ describe('signaler un problème, à la souris', () => {
     await expect.poll(() => p.locator('#journal-ecran').innerText()).toContain('Essai du journal de l\'écran');
     await p.locator('.modal', { has: p.locator('#journal-ecran') }).getByRole('button', { name: 'Fermer' }).click();
     await expect.poll(() => p.locator('#journal-ecran').count()).toBe(0);
+    // (1.390.151) Écrite depuis les Paramètres, la demande nomme les Paramètres : pas la page vue avant.
+    expect((await fenetre.innerText()).replace(/\s+/g, ' ')).toContain('la page où tu es (Paramètres)');
     await fenetre.locator('#sup-sujet').fill('La page des paramètres affiche une erreur');
     await fenetre.locator('#sup-texte-demande').fill('En ouvrant les paramètres, un message d\'erreur est apparu.');
     await fenetre.locator('#sup-send').click();
@@ -97,6 +104,7 @@ describe('signaler un problème, à la souris', () => {
     const demande = async (sujet: string) => String((await admin.query(`select m.texte from plateforme.demande_support d join plateforme.message_support m on m.demande = d.id
        where d.entreprise = $1 and d.sujet = $2`, [ent, sujet])).rows[0]?.texte ?? '');
     const texte = await demande('La page des paramètres affiche une erreur');
+    expect((await admin.query('select page from plateforme.demande_support where entreprise = $1 and sujet = $2', [ent, 'La page des paramètres affiche une erreur'])).rows[0]?.page).toBe('parametres');
     expect(texte).toMatch(/^En ouvrant les paramètres, un message d'erreur est apparu\.\n\n--- journal de cet écran \(1 erreur\) ---\n\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}:\d{2} Uncaught Error: Essai du journal de l'écran$/);
 
     // Décochée : la demande part sans le journal.
