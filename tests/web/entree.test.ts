@@ -120,6 +120,10 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(new URL(p.url()).search).toBe('');
     await champ(p, 'ecran.connexion.mot_de_passe').fill('court');
     expect(await p.locator('.ent-aide[aria-live]').innerText()).toBe(phrase('ecran.inscription.encore', { n: LONGUEUR_MINIMALE - 5 }));
+    // (1.390.187) Assez long mais évident : la jauge le dit, comme le serveur le refusera.
+    await champ(p, 'ecran.connexion.mot_de_passe').fill('1234567890');
+    expect(await p.locator('.ent-aide[aria-live]').innerText()).toBe(phrase('ecran.inscription.evident'));
+    expect(await p.locator('.ent-aide[aria-live]').evaluate((e) => e.classList.contains('ok'))).toBe(false);
     await champ(p, 'ecran.connexion.mot_de_passe').fill('Une-phrase-toute-neuve');
     await p.screenshot({ path: path.join(PHOTOS, 'entree-nouveau-mot-de-passe.png') });
     await bouton(p, 'ecran.nouveau.bouton').click();
@@ -320,7 +324,8 @@ describe('l\'entrée refaite, à la souris', () => {
     await mdp.fill('a'.repeat(LONGUEUR_MINIMALE - 1));
     expect(await aide.innerText()).toBe(phrase('ecran.inscription.encore_un'));
     expect(await p.locator('.ent-jauge span.plein').count()).toBe(1);
-    await mdp.fill('a'.repeat(LONGUEUR_MINIMALE + 4));
+    // (1.390.187) Une répétition se devine : la jauge la refuse ; quatorze caractères variés sont « bons ».
+    await mdp.fill('cheval-agrafe-pile'.slice(0, LONGUEUR_MINIMALE + 4));
     expect(await aide.innerText()).toBe(phrase('ecran.inscription.assez'));
     expect(await p.locator('.ent-jauge span.plein').count()).toBe(4);
     expect(await mdp.getAttribute('type')).toBe('password');

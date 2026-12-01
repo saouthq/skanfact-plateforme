@@ -129,6 +129,7 @@ declarerTextes({
   'courriel.pied_reponses': 'Cette adresse ne lit pas les réponses : pour nous écrire : {site}.',
   'mot_de_passe.trop_court': 'ton mot de passe doit faire au moins {min} caractères',
   'mot_de_passe.vole': 'ce mot de passe figure dans une liste de mots de passe déjà volés : choisis-en un autre',
+  'mot_de_passe.evident': 'ce mot de passe se devine trop vite (un mot courant avec des chiffres, une suite de chiffres, une rangée du clavier) : choisis-en un autre, par exemple trois mots sans rapport entre eux',
 
   // ── La porte des droits ─────────────────────────────────────────────────────────────────────
   'porte.geste_inconnu': 'geste inconnu : {geste}',

@@ -135,6 +135,7 @@ declarerTextes({
   'ecran.inscription.encore_un': 'encore un caractère au moins',
   'ecran.inscription.encore': 'encore {n} caractères au moins',
   'ecran.inscription.assez': 'c\'est bon. Une phrase de quelques mots est encore plus sûre',
+  'ecran.inscription.evident': 'trop facile à deviner : un mot courant avec des chiffres, une suite ou une rangée du clavier. Trois mots sans rapport entre eux, par exemple',
   'ecran.inscription.bouton': 'créer mon compte',
   'ecran.inscription.deja': 'déjà un compte ?',
   'ecran.inscription.se_connecter': 'se connecter',

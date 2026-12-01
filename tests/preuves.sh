@@ -32565,7 +32565,7 @@ prouver "un fichier sans pièce s'ouvre pour un autre que son déposant" serveur
   "f.depose_par !== qui.utilisateur" "false" \
   "le contrat d'un salarié ne s'ouvre pas pour le commercial ; la fiche d'un article, si ; un fichier sans pièce, pour qui l'a déposé"
 prouver "la pièce qui porte un fichier ne décide pas qui l'ouvre" serveur/v10/droits.ts \
-  "    return permet(roles, regleDe(r.collection, r.cle).voir, false);" "    return true;" \
+  "    : permet(roles, regleDe(r.collection, r.cle).voir, false));" "    : true);" \
   "le contrat d'un salarié ne s'ouvre pas pour le commercial ; la fiche d'un article, si ; un fichier sans pièce, pour qui l'a déposé"
 # 1.388.98 — Les mots de passe les plus répandus sont refusés par défaut.
 prouver "le serveur reprend la liste des tests, quatre mots de passe" serveur/principal.ts \
@@ -34636,6 +34636,15 @@ prouver 'v10 1.390.186 : une seule porteuse lisible suffit' serveur/v10/droits.t
 prouver 'v10 1.390.186 : le refus nomme le fichier' serveur/v10/textes.ts \
   "  'pieces_jointes.cachee': 'Ce fichier est joint" "  'pieces_jointes.cachee': 'Le fichier « Sami » est joint" \
   "$V10DD1"
+# (1.390.187) Un mot de passe qui se devine trop vite est refusé
+V10DE1='suites, répétitions, rangées du clavier, mots courants entourés de chiffres'
+V10DE2='le serveur refuse avec sa raison, après la longueur et la liste volée'
+prouver 'v10 1.390.187 : une suite descendante passe' commun/compte.ts \
+  "    if (pas.every((p) => p === 1) || pas.every((p) => p === 9)) return true;" "    if (pas.every((p) => p === 1)) return true;" \
+  "$V10DE1"
+prouver "v10 1.390.187 : le serveur ne juge pas l'évident" serveur/mot-de-passe.ts \
+  "  if (motDePasseEvident(motDePasse)) {" "  if (false && motDePasseEvident(motDePasse)) {" \
+  "$V10DE2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

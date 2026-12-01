@@ -5,7 +5,7 @@
 // adresse par un code si ce serveur sait envoyer un e-mail (0076) ; si la connexion ne se fait pas, l'écran de
 // connexion s'ouvre avec l'adresse déjà remplie.
 import { useState } from 'react';
-import { LONGUEUR_MINIMALE } from '../../../commun/compte.ts';
+import { LONGUEUR_MINIMALE, motDePasseEvident } from '../../../commun/compte.ts';
 import { appeler, ErreurReseau, session } from '../api.ts';
 import { Bouton } from '../composants/Bouton.tsx';
 import { Champ } from '../composants/Champ.tsx';
@@ -23,15 +23,18 @@ const rien = () => undefined;
 export function Jauge({ motDePasse }: { motDePasse: string }) {
   const n = [...motDePasse].length;
   const manque = LONGUEUR_MINIMALE - n;
-  const niveau = n === 0 ? 0 : manque > 0 ? 1 : n < LONGUEUR_MINIMALE + 4 ? 3 : 4;
+  // (1.390.187) Assez long mais évident : la jauge le dit pendant la frappe, avec la même règle que le serveur.
+  const evident = manque <= 0 && motDePasseEvident(motDePasse);
+  const niveau = n === 0 ? 0 : manque > 0 || evident ? 1 : n < LONGUEUR_MINIMALE + 4 ? 3 : 4;
   const texte = n === 0 ? phrase('ecran.inscription.mot_de_passe_aide', { min: LONGUEUR_MINIMALE })
-    : manque > 0 ? phrase(manque === 1 ? 'ecran.inscription.encore_un' : 'ecran.inscription.encore', { n: manque }) : phrase('ecran.inscription.assez');
+    : manque > 0 ? phrase(manque === 1 ? 'ecran.inscription.encore_un' : 'ecran.inscription.encore', { n: manque })
+    : evident ? phrase('ecran.inscription.evident') : phrase('ecran.inscription.assez');
   return (
     <>
-      <div className={`ent-jauge${manque > 0 ? ' court' : ''}`} aria-hidden="true">
+      <div className={`ent-jauge${manque > 0 || evident ? ' court' : ''}`} aria-hidden="true">
         {[1, 2, 3, 4].map((i) => <span key={i} className={i <= niveau ? 'plein' : ''} />)}
       </div>
-      <span className={`ent-aide${n > 0 && manque <= 0 ? ' ok' : ''}`} aria-live="polite">{texte}</span>
+      <span className={`ent-aide${n > 0 && manque <= 0 && !evident ? ' ok' : ''}`} aria-live="polite">{texte}</span>
     </>
   );
 }

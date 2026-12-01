@@ -10407,3 +10407,16 @@ techniques (pièces supprimées, versions écartées à la racine) ne comptent n
 fichier (« Ce fichier est joint à une pièce que ton rôle ne lit pas »). Tests :
 `tests/v10/pieces-jointes-porteuses-1390-186.test.ts`, `tests/v10/pieces-jointes-droits-1388-97.test.ts` (le texte
 attendu suit) et la preuve V10DD1.
+
+## 1.390.187 — un mot de passe qui se devine trop vite est refusé
+
+La liste des mots de passe déjà volés est surtout anglaise : un mot courant français ou tunisien entouré de chiffres
+(« motdepasse » suivi de l'année, le nom d'une ville et une date) y échappait, et la jauge disait « c'est bon » pour une
+suite de chiffres. Une même fonction (`motDePasseEvident`, `commun/compte.ts`) juge maintenant au serveur et pendant la
+frappe : une suite ou une répétition, une rangée du clavier, un mot courant seulement entouré de chiffres ou de signes.
+Le serveur refuse avec sa raison, après la longueur et la liste volée ; la jauge reste au premier cran et propose trois
+mots sans rapport entre eux. Tests : `tests/v10/mot-de-passe-evident-1390-187.test.ts`, `tests/web/entree.test.ts` (la
+jauge) et les preuves V10DE1 et V10DE2.
+
+Au passage : le refus « une période payée d'avance commence le … » (migration 0250) entre au catalogue des textes
+(`textes/base.ts`) — le test du catalogue le réclamait.

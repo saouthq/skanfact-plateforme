@@ -925,6 +925,7 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'une nouvelle règle commence au plus tôt le %s : c\'est le préavis en vigueur', cle: 'base.regle_cabinet.trop_tot', fr: 'une nouvelle règle commence au plus tôt le {jour} : c\'est le préavis en vigueur', valeurs: ['jour'] },
   { base: 'ce module n\'a pas de prix dans la grille : écris-nous à contact@skanfact.tn', cle: 'base.abonnement.module_sans_prix', fr: 'ce module n\'a pas de prix dans la grille : écris-nous à contact@skanfact.tn' },
   { base: 'ce module part avec la période déjà payée : il se rouvre une fois qu\'elle a commencé', cle: 'base.abonnement.module_part', fr: 'ce module part avec la période déjà payée : il se rouvre une fois qu\'elle a commencé' },
+  { base: 'une période payée d\'avance commence le %s : ce module pourra s\'ouvrir à partir de ce jour-là', cle: 'base.abonnement.periode_a_venir', fr: 'une période payée d\'avance commence le {jour} : ce module pourra s\'ouvrir à partir de ce jour-là', valeurs: ['jour'] },
   { base: 'cet abonnement ne se renouvelle déjà plus', cle: 'base.abonnement.deja_arrete', fr: 'cet abonnement ne se renouvelle déjà plus' },
   { base: 'cet abonnement se renouvelle déjà', cle: 'base.abonnement.deja_renouvele', fr: 'cet abonnement se renouvelle déjà' },
   { base: 'cette entreprise n\'a pas d\'abonnement à facturer', cle: 'base.abonnement.rien_a_facturer', fr: 'cette entreprise n\'a pas d\'abonnement à facturer' },

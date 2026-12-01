@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { hash, verify } from '@node-rs/argon2';
-import { LONGUEUR_MINIMALE } from '../commun/compte.ts';
+import { LONGUEUR_MINIMALE, motDePasseEvident } from '../commun/compte.ts';
 import { motif, type Texte } from '../textes/index.ts';
 
 export { LONGUEUR_MINIMALE };
@@ -33,6 +33,9 @@ export function verifierPolitique(motDePasse: string, liste: ListeVolee): RefusM
   }
   if (liste.contient(motDePasse)) {
     return { ok: false, motif: motif('mot_de_passe.vole') };
+  }
+  if (motDePasseEvident(motDePasse)) {
+    return { ok: false, motif: motif('mot_de_passe.evident') };
   }
   return { ok: true };
 }
