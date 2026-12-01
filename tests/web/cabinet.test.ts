@@ -218,14 +218,14 @@ describe('le Cabinet, à la souris', () => {
     await c.waitForTimeout(1500);
     await c.screenshot({ path: path.join(PHOTOS, 'cabinet-8-code.png') });
 
-    // Le client : Paramètres → Envois → Ton cabinet comptable ; il tape le code et confie son dossier.
+    // Le client : Comptabilité → Cabinet ; il tape le code et confie son dossier.
     const e = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
     e.on('pageerror', (x) => erreurs.push(x.message));
     await e.addInitScript((j) => { sessionStorage.setItem('skanfact.jeton', j); }, client);
-    await e.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await e.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
     for (let i = 0; i < 3 && await e.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await e.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await e.getByRole('tab', { name: 'Envois', exact: true }).click();
+    await e.locator('#c-tabs [data-tab="cabinet"]').click();
     await e.locator('#mandat-code').fill(code);
     await e.getByRole('button', { name: 'Confier mon dossier', exact: true }).click();
     await expect.poll(() => e.locator('#cab-pair').innerText()).toContain('il ne le voit qu\'une fois qu\'il a accepté');
@@ -246,7 +246,7 @@ describe('le Cabinet, à la souris', () => {
     // Le client voit qui tient ses livres ; arrêter se demande d'abord.
     await e.reload();
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
-    await e.getByRole('tab', { name: 'Envois', exact: true }).click();
+    await e.locator('#c-tabs [data-tab="cabinet"]').click();
     await expect.poll(() => e.locator('#cab-pair').innerText()).toContain('Cabinet Hannibal est relié à ton dossier depuis le');
     await e.getByRole('button', { name: 'Arrêter le mandat…', exact: true }).click();
     expect(((await api('GET', `/entreprises/${ent}/mandat`, client)).corps.mandat as { statut: string }).statut).toBe('actif');

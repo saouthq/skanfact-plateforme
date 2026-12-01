@@ -267,7 +267,7 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     const adresseComptable = p.locator('#p-comptable');
     await adresseComptable.waitFor();
     expect(net(await adresseComptable.locator('h2').first().innerText())).toBe('Envoyer tes écritures par e-mail');
-    expect(net(await adresseComptable.innerText())).toContain('Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans « Ton cabinet comptable », plus bas');
+    expect(net(await adresseComptable.innerText())).toContain('Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans Comptabilité › Cabinet');
     expect(await p.locator('#p-cabinet').isVisible()).toBe(true);
     expect([...erreurs, ...suite.erreurs]).toEqual([]);
   }, 120_000);

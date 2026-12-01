@@ -110,7 +110,7 @@ describe('Paramètres 1.327.0 : la fiche de l\'entreprise, et ce qui se dit à s
     // Envois : le cabinet tient le dossier — la phrase ne propose plus de le relier.
     await p.locator('#set-tabs [data-tab="envois"]').click();
     await expect.poll(async () => net(await p.locator('#email-comptable-note').innerText()), { timeout: 15_000 })
-      .toBe('Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (« Ton cabinet comptable », plus bas) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.');
+      .toBe('Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (Comptabilité › Cabinet) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.');
 
     // Le régime : la remarque AVANT d'enregistrer, la proposition APRÈS, et le message prêt dans la conversation.
     await p.locator('#set-tabs [data-tab="societe"]').click();

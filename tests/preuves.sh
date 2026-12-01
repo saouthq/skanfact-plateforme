@@ -17644,7 +17644,7 @@ prouver 'l'"'"'adresse du comptable sous le même mot que le cabinet' modules/so
   'titre: '"'"'Ton comptable'"'"'' \
   'le seul client pris par la pièce neuve, le paiement qui dit ce qu'"'"'il attend, ce qui reste des premiers pas, les envois'
 prouver 'l'"'"'adresse du comptable qui ne renvoie pas au cabinet' modules/socle/ecrans/entreprise/app-1.js \
-  ' Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans « Ton cabinet comptable », plus bas' \
+  ' Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans Comptabilité › Cabinet' \
   '' \
   'le seul client pris par la pièce neuve, le paiement qui dit ce qu'"'"'il attend, ce qui reste des premiers pas, les envois'
 prouver 'deux prix voisins écrits l'"'"'un avec ses millimes, l'"'"'autre sans' 'web/public/plateforme/abonnement.js' \
@@ -34587,6 +34587,11 @@ V10CV1=$'une fenêtre ouverte pose le message en haut de l\'écran, sur ordinate
 prouver 'v10 1.390.178 : message au-dessus de la fenetre' web/public/v10/style.css \
   'body:has(#modal-root .modal-bg) #toast { bottom: auto; top: 22px;' 'body:has(#modal-root .modal-bg) #toast { bottom: 22px;' \
   "$V10CV1"
+# (1.390.179) DIR-10 : le cabinet comptable a une seule porte
+V10CW1='les Paramètres ne dessinent plus le mandat : ils mènent à Comptabilité › Cabinet'
+prouver 'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/ecrans/entreprise/app-2.js \
+  $'<button type="button" class="btn" id="go-cabinet">Ouvrir l\'onglet Cabinet</button>' '<div id="cab-pair"></div>' \
+  "$V10CW1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -7154,8 +7154,12 @@
            s'écrire en deux sections portant le même data-pane : elles se montrent ensemble, et les
            panneaux voisins, masqués, ne laissent aucun trou entre elles. -->
       <section data-pane="envois" hidden>
+        ${/* (1.390.179, DIR-10) Le mandat se dessinait ici EN ENTIER, et une seconde fois dans Comptabilité › Cabinet, où
+             mènent « Inviter mon comptable » et la messagerie : deux portes pour un même réglage. Ici, une phrase et le
+             chemin ; la recherche des Paramètres continue de le trouver. */''}
         ${panneau('p-cabinet')}
-          <div id="cab-pair"></div>
+          <p class="small muted mb" id="cab-renvoi">Ton cabinet se relie, et ton dossier se confie, dans <b>Comptabilité › Cabinet</b> : c'est là aussi que tu lis ses questions et que tu y réponds.</p>
+          <button type="button" class="btn" id="go-cabinet">Ouvrir l'onglet Cabinet</button>
         </div>
       </section>
 
@@ -7441,11 +7445,7 @@
     // (1.388.92) En ligne, le cabinet se relie par son code (le mandat, onglet Cabinet de la comptabilité) et lit le dossier
     // en direct : l'appairage par fichier et les paquets chiffrés pour lui (6.2.0) n'existent plus — leur panneau, resté
     // après le `return` du mandat, était du code que rien n'atteignait.
-    function drawCabinetPair() {
-      const el = $('#cab-pair'); if (!el) return;
-      if (bridge.dessinerMandat) void bridge.dessinerMandat(el);
-    }
-    drawCabinetPair();
+    if ($('#go-cabinet')) $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
     if (bridge.dessinerQuarantaine && $('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
     if (bridge.dessinerCompte && $('#compte-panel')) void bridge.dessinerCompte($('#compte-panel'), { modal, toast });
     if (bridge.dessinerEquipe && $('#equipe-panel')) void bridge.dessinerEquipe($('#equipe-panel'), { modal, toast, confirmDialog, nom: company().name });

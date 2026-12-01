@@ -1,5 +1,5 @@
 // Inviter son comptable par e-mail, quand il n'est pas encore sur SkanFact (1.77.0 ; docs/recette.md), à la souris :
-//   - le client, dans Paramètres › Envois, coche ce qu'il confie et écrit l'adresse de son comptable ; sans relais
+//   - le client, dans Comptabilité › Cabinet, coche ce qu'il confie et écrit l'adresse de son comptable ; sans relais
 //     d'e-mails, l'écran le dit et montre le lien, à copier ;
 //   - le comptable ouvre le lien : son adresse est remplie, la vitrine parle du dossier qui l'attend (pas d'une facture),
 //     le navigateur retient l'adresse comme identifiant ; puis son cabinet, le code du téléphone, et le Cabinet s'ouvre
@@ -45,7 +45,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     const ent = String((await api('POST', '/entreprises', client, { raisonSociale: 'Imprimerie Ferjani' })).corps.id);
     const erreurs: string[] = [];
 
-    // Le client : Paramètres › Envois › Ton cabinet comptable ; la paie cochée en plus ; l'adresse de son comptable.
+    // Le client : Comptabilité › Cabinet ; la paie cochée en plus ; l'adresse de son comptable.
     const e = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
     e.on('pageerror', (x) => erreurs.push(x.message));
     await e.addInitScript((j) => { sessionStorage.setItem('skanfact.jeton', j); }, client);
@@ -78,9 +78,9 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     expect(await verts()).toEqual(['Inviter mon comptable']);
     await e.locator('#mandat-code').click();
     expect(await verts()).toEqual(['Confier mon dossier']);
-    await e.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await e.goto(`${serveur.adresse}/v10/?e=${ent}#/compta`);
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
-    await e.getByRole('tab', { name: 'Envois', exact: true }).click();
+    await e.locator('#c-tabs [data-tab="cabinet"]').click();
     await e.locator('#mandat-email').waitFor({ timeout: 15_000 });
     // Les deux chemins se lisent côte à côte, de même poids.
     expect(await e.locator('.mandat-chemin h3').allInnerTexts()).toEqual(['Il a SkanFact Cabinet', 'Il n\'est pas encore sur SkanFact']);
@@ -111,7 +111,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     // Rechargé, le lien ne se montre plus (une fois, en secours) ; l'invitation, si.
     await e.reload();
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
-    await e.getByRole('tab', { name: 'Envois', exact: true }).click();
+    await e.locator('#c-tabs [data-tab="cabinet"]').click();
     await expect.poll(() => e.locator('#mandat-inviter').innerText(), { timeout: 15_000 }).toContain(`Tu as invité ${adresse}`);
     expect(await e.locator('#mandat-lien').count()).toBe(0);
     expect(await e.locator('[data-perimetre="paie"]').isChecked()).toBe(true);
@@ -158,7 +158,7 @@ describe('inviter son comptable par e-mail, à la souris', () => {
     // Le client voit qui tient ses livres ; l'invitation a servi.
     await e.reload();
     await e.locator('#view h1').first().waitFor({ timeout: 15_000 });
-    await e.getByRole('tab', { name: 'Envois', exact: true }).click();
+    await e.locator('#c-tabs [data-tab="cabinet"]').click();
     await expect.poll(() => e.locator('#cab-pair').innerText(), { timeout: 15_000 }).toContain('Cabinet Jlassi Conseil est relié à ton dossier depuis le');
     expect((await api('GET', `/entreprises/${ent}/mandat/invitation`, client)).corps.invitation).toBeNull();
     // Le lien, rouvert, ne vaut plus : l'entrée le dit.

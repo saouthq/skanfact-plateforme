@@ -10330,3 +10330,14 @@ secondes : on cliquait sur le message au lieu du bouton. Tant qu'une fenêtre es
 dans la marge qui précède la fenêtre (elle s'ancre en haut, sous 10 % de la hauteur). Au téléphone, le message était déjà
 en haut et en pleine largeur : la règle ne vaut qu'au-dessus de 700 px, sinon son décalage de −50 % l'aurait sorti de
 l'écran. Tests : `tests/v10/toast-fenetre-1390-178.test.ts` et la preuve V10CV1.
+
+## 1.390.179 — DIR-10 : le cabinet comptable a une seule porte
+
+La revue indépendante (DIR-10) : le mandat du cabinet — le code à taper, l'invitation, les cases de ce qu'on confie, « Il a
+SkanFact Cabinet » / « Il n'est pas encore sur SkanFact » — se dessinait en entier dans Paramètres › Envoi des e-mails, et
+une seconde fois dans Comptabilité › Cabinet, où mènent « Inviter mon comptable » et la page « Mon comptable ». Deux portes
+pour un même réglage. Les Paramètres gardent le panneau (la recherche « cabinet » le trouve toujours), mais il ne porte plus
+qu'une phrase et le bouton « Ouvrir l'onglet Cabinet ». La phrase sous l'e-mail du comptable, qui disait « Relie-le plutôt
+dans « Ton cabinet comptable », plus bas », désigne la même porte. Les parcours web qui confiaient le dossier depuis les
+Paramètres (`inviter-comptable`, `cabinet`) passent par l'onglet Cabinet. Tests : `tests/v10/cabinet-une-porte-1390-179.test.ts`
+et la preuve V10CW1.

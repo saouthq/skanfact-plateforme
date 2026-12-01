@@ -2828,8 +2828,8 @@
   // comptable » à une entreprise dont le cabinet tient déjà le dossier, relié juste en dessous (vu en jouant les
   // Paramètres comme la boulangerie). Elle dit ce qui est vrai, et suit ce qu'on apprend du cabinet.
   const phraseEmailComptable = () => (messagerieVue && messagerieVue.cabinet
-    ? 'Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (« Ton cabinet comptable », plus bas) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.'
-    : 'Utilisé par « Envoyer au comptable » sur la page Comptabilité. Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans « Ton cabinet comptable », plus bas : il voit tes pièces au fil de l\'eau, sans e-mail.');
+    ? 'Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (Comptabilité › Cabinet) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.'
+    : 'Utilisé par « Envoyer au comptable » sur la page Comptabilité. Ton comptable a SkanFact Cabinet ? Relie-le plutôt dans Comptabilité › Cabinet : il voit tes pièces au fil de l\'eau, sans e-mail.');
   function majMessagerie(a) {
     const avant = avecMessagerie(messagerieVue), vueAvant = messagerieVue;
     messagerieVue = a;
