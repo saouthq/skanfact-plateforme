@@ -1400,7 +1400,7 @@
       conclusion: 'Elle est en brouillon : relis-la, puis <b>« Émettre la facture »</b> lui donne son numéro définitif.',
       etapes: [
         { page: () => ctx.premier('devisAFacturer'), cible: ['#convert', '#bill-btn'], cote: 'dessous', faire: 'clic',
-          titre: 'Facturer ce devis', texte: 'Client, lignes, prix : tout est repris. Tu peux aussi facturer un acompte d\'abord (le menu à côté).',
+          titre: 'Facturer ce devis', texte: 'Client, lignes, prix : tout est repris. Tu peux aussi facturer un acompte d\'abord : « Facture d\'acompte… », juste à côté.',
           action: 'Clique sur {bouton}.', fait: () => /^#\/doc\/(new|[^/]+)/.test(hash()) && !!$('#issue'), essai: { clic: true } },
         { cible: '#issue', cote: 'dessous', titre: 'Le brouillon de facture',
           texte: 'Elle n\'a pas encore de numéro : tu peux tout corriger. Quand elle est juste, <b>« Émettre la facture »</b>.' }

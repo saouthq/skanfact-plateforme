@@ -34530,6 +34530,11 @@ prouver 'v10 1.390.166 : bandeau exemple tel sur trois rangs' web/public/v10/sty
 prouver 'v10 1.390.167 : refus sans carte' web/public/plateforme/poste.js \
   '<div class="po-carte"><p class="po-marque">SkanFact</p><p><strong>' '<div><p><strong>' \
   'le refus est une carte, et le lien dit où il mène'
+# (1.390.168) ENTSOCLE-9 : la bulle ne couvre pas le bouton qu'elle nomme
+V10CL1=$'un bouton nommé sous la cible : la bulle prend un autre côté, qui ne le couvre pas'
+prouver 'v10 1.390.168 : bulle sur le bouton nomme' web/public/v10/visite.js \
+  'if (p.ok && dansLEcran(p) && (!passe || libre(p)))' 'if (p.ok && dansLEcran(p))' \
+  "$V10CL1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

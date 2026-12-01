@@ -10218,3 +10218,13 @@ l'entrée qui ouvre les siennes. La page couvre toujours la coquille dessous (1.
 `tests/web/exemple-puis-vraie.test.ts` (le texte entier et la carte, prouvé contre l'ancien code),
 `tests/v10/page-refus-1390-167.test.ts` et sa preuve. Les requêtes en erreur de cette page (VIFACE-3) sont un autre
 constat.
+
+## 1.390.168 — ENTSOCLE-9 : la bulle de la visite ne couvre pas le bouton qu'elle nomme
+
+Contre-vérification de l'issue 14. Visite « Transformer un devis en facture », étape 1 : la bulle disait « Tu peux aussi
+facturer un acompte d'abord (le menu à côté) » et se posait justement sur « Facture d'acompte… » et « Transformer ▾ ».
+Deux gestes. Le moteur des visites (partagé par les deux applications) passe au placement les boutons que la bulle nomme
+ou éclaire : un côté qui les couvrirait est sauté quand un autre tient ; sans côté libre, la règle d'avant (un bouton
+couvert vaut mieux qu'une bulle hors de l'écran, 1.390.59). Et l'étape nomme le bouton (« Facture d'acompte… », juste
+à côté) au lieu de « le menu » : il s'éclaire, et la bulle le connaît. Tests : `tests/v10/bulle-nommes-1390-168.test.ts`
+(le placement joué sur des rectangles) et la preuve V10CL1.

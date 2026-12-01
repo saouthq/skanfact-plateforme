@@ -76,9 +76,16 @@
     // bas de l'écran (la page n'a pas fini de se dessiner quand on l'y a amenée) donnait « dessus » une
     // bulle posée à moitié hors de l'écran — au téléphone, « Suivant » ne se touchait plus (Les relances).
     const dansLEcran = p => p.y >= MARGE && p.y + bh <= H - MARGE && p.x >= MARGE && p.x + bw <= W - MARGE;
-    for (const c of ordre) {
-      const p = essais[c]();
-      if (p.ok && dansLEcran(p)) return { x: Math.round(p.x), y: Math.round(p.y), cote: c };
+    // (1.390.168, ENTSOCLE-9) Les boutons que la bulle NOMME ou éclaire (`evites`) ne se couvrent pas quand un autre côté
+    // tient : « Tu peux aussi facturer un acompte d'abord (le menu à côté) » se posait justement sur ce menu. Sans côté libre,
+    // la règle d'avant (un bouton nommé couvert vaut mieux qu'une bulle hors de l'écran).
+    const evites = opts.evites || [];
+    const libre = p => !evites.some(z => z && chevauche({ l: p.x, t: p.y, r: p.x + bw, b: p.y + bh }, z));
+    for (const passe of evites.length ? [true, false] : [false]) {
+      for (const c of ordre) {
+        const p = essais[c]();
+        if (p.ok && dansLEcran(p) && (!passe || libre(p))) return { x: Math.round(p.x), y: Math.round(p.y), cote: c };
+      }
     }
     // Des côtés IMPOSÉS qui ne tiennent pas : l'appelant a un autre plan (`placerPres`).
     if (opts.cotes) return null;
@@ -1630,7 +1637,8 @@
       pos = placerMini({ w: W, h: H }, { w: bw, h: bh }, evites, essentiels);
     } else {
       const champ = el && /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || (el && el.classList && el.classList.contains('combo-btn'));
-      pos = placerPres(cur.perdu ? null : r, fenEl ? rect(fenEl, 0) : null, { w: bw, h: bh }, { w: W, h: H }, { pref: e.cote, reserveDessous: faire && champ });
+      const evites = (cur.nommes || []).map(x => x.el).filter(x => x && x !== el && x.isConnected && visible(x)).map(x => rect(x, 4));
+      pos = placerPres(cur.perdu ? null : r, fenEl ? rect(fenEl, 0) : null, { w: bw, h: bh }, { w: W, h: H }, { pref: e.cote, reserveDessous: faire && champ, evites });
     }
     els.bulle.style.left = pos.x + 'px';
     els.bulle.style.top = pos.y + 'px';
