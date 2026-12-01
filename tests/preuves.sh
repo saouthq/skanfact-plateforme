@@ -34479,6 +34479,11 @@ V10CD2=$'les achats proposés à « Joindre » : sans contre-passation ni miroir
 prouver 'v10 1.390.158 : « Joindre » propose deux fois le même achat' modules/socle/ecrans/cabinet/app-1.js \
   $'parNum.set(String(e.piece || e.id), e);' $'parNum.set(e.id, e);' \
   "$V10CD2"
+# (1.390.159) ROB-10 : « Tout » prévient, et ne se garde que le temps de la visite
+V10CE1=$'« Tout » choisi ne s\'écrit pas dans les préférences ; un ancien « Tout » gardé repart à 25'
+prouver 'v10 1.390.159 : « Tout » reste gardé' modules/socle/ecrans/entreprise/app-1.js \
+  $'return n && PAGE_SIZES.some(p => p[0] === n) ? n : 25;' $'return PAGE_SIZES.some(p => p[0] === n) ? n : 25;' \
+  "$V10CE1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

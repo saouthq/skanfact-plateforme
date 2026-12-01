@@ -10126,3 +10126,13 @@ vente, elle se range : « l'a jointe à sa vente : FAC-2026-001… Ce n'est pas 
 déjà saisi » ne propose plus deux fois le même numéro, ni une contre-passation. Tests : `tests/messagerie/messagerie.test.ts`
 (le serveur rend l'achat et la vente), `tests/web/pieces-designees-1390-158.test.ts` (les deux pièces à l'écran, prouvé
 contre l'ancien code), `tests/v10/piece-designee-1390-158.test.ts` et les preuves V10CD1, V10CD2.
+
+## 1.390.159 — ROB-10 : « Tout » prévient, et ne se garde que le temps de la visite
+
+Sur une liste de 520 pièces, « Lignes par page : Tout » affichait « 1–520 sur 520 » sans un mot, et ce choix se gardait :
+des jours plus tard, la liste rouvrait cinq cents lignes d'un coup, sans qu'on se souvienne de l'avoir demandé. Au-delà
+de 500 lignes, le pied le dit : « tout d'un coup, l'écran peut ralentir — « Tout » ne se garde que pour cette visite ».
+« Tout » ne s'écrit plus dans les préférences ; un « Tout » gardé par une version d'avant repart à 25. 25, 50 et 100 se
+gardent comme avant. Test web dans `tests/web/pagination-entreprise-1352.test.ts` : 520 prestations au catalogue, « Tout »
+prévient, la page rouverte repart à 25, 100 se garde (prouvé contre l'ancien code). Aussi
+`tests/v10/tout-visite-1390-159.test.ts` et la preuve V10CE1.

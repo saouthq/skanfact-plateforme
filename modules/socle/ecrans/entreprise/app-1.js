@@ -4548,7 +4548,11 @@
   };
 
   const PAGE_SIZES = [[25, '25'], [50, '50'], [100, '100'], [0, 'Tout']];
-  const rowsPerPage = () => { const n = Number(prefs.get('rowsPerPage', 25)); return PAGE_SIZES.some(p => p[0] === n) ? n : 25; };
+  // (1.390.159, ROB-10) « Tout » ne se garde que le temps de la visite : gardé d'une fois à l'autre, il rouvrait cinq cents
+  // pièces d'un coup des jours plus tard, sans qu'on se souvienne de l'avoir choisi. 25, 50 ou 100 se gardent.
+  let toutCetteVisite = false;
+  const TOUT_PREVIENT = 500;
+  const rowsPerPage = () => { if (toutCetteVisite) return 0; const n = Number(prefs.get('rowsPerPage', 25)); return n && PAGE_SIZES.some(p => p[0] === n) ? n : 25; };
 
   // Bascule de tri : recliquer la même colonne inverse le sens, une autre colonne repart de son sens naturel
   // (croissant pour un texte, décroissant pour une date ou un montant — on veut voir le plus récent d'abord).
@@ -4623,8 +4627,10 @@
     const count = filtered
       ? `${pg.from}–${pg.to} sur ${pg.total} ${mot} après filtrage (${opts.grandTotal} au total)`
       : `${pg.from}–${pg.to} sur ${pg.total} ${mot}`;
+    // (1.390.159, ROB-10) « Tout » au-delà de quelques centaines de lignes le dit, avec le geste qui revient à 100.
+    const lourd = !pg.size && pg.total > TOUT_PREVIENT ? ` · <b>tout d'un coup, l'écran peut ralentir</b> — « Tout » ne se garde que pour cette visite` : '';
     return `<div class="pager">
-      <span class="pg-info">${h(count)}</span>
+      <span class="pg-info">${h(count)}${lourd}</span>
       <div class="pg-nav">
         <button type="button" class="btn btn-sm" data-pg="prev" ${pg.page <= 1 ? 'disabled' : ''}>‹ Précédent</button>
         <span class="pg-page">Page ${pg.page} / ${pg.pages}</span>
@@ -4636,7 +4642,7 @@
   // `root` limite la liaison à un tableau : la page Comptabilité et la page Relances en affichent deux.
   function bindPager(root, state, redraw, anchor) {
     $$('[data-pg]', root).forEach(el => {
-      if (el.dataset.pg === 'size') el.onchange = e => { prefs.set('rowsPerPage', Number(e.target.value)); state.page = 1; redraw(); };
+      if (el.dataset.pg === 'size') el.onchange = e => { const n = Number(e.target.value); toutCetteVisite = !n; if (n) prefs.set('rowsPerPage', n); state.page = 1; redraw(); };
       else el.onclick = () => {
         state.page = (state.page || 1) + (el.dataset.pg === 'next' ? 1 : -1);
         redraw();

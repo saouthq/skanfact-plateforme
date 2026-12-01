@@ -158,4 +158,44 @@ describe('la pagination dans toutes les listes de l\'app entreprise (1.352.0)', 
     await p.screenshot({ path: path.join(PHOTOS, 'pagination-1352-ent-3-biens.png') });
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  it('(1.390.159, ROB-10) « Tout » sur 520 lignes le dit, et ne se garde que le temps de la visite ; 100 se garde', async () => {
+    const email = `hedi-pagination-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
+    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
+    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
+    const r = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Chrome sur Linux', type: 'navigateur' } });
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Matériaux Ben Youssef' })).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
+    const N = Array.from({ length: 520 }, (_, i) => i);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: N.map((i) => ({ collection: 'catalog', cle: `k${i}`, rang: i, revision: null,
+      contenu: { id: `k${i}`, label: `Planche n° ${String(i + 1).padStart(3, '0')}`, unit: 'pièce', unitPrice: 10, vatRate: 19 } })) })).statut).toBe(200);
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    const aller = async () => {
+      await p.goto('about:blank');
+      await p.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
+      await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+      await plusTard(p);
+      await p.locator('.pager .pg-info').first().waitFor({ timeout: 15_000 });
+    };
+    const info = () => p.locator('.pager .pg-info').first().innerText().then(net);
+    await aller();
+    expect(await info()).toMatch(/^1–25 sur 520 /);
+    await p.locator('.pager select[data-pg=size]').first().selectOption('0');
+    await expect.poll(info).toMatch(/^1–520 sur 520 .+ · tout d'un coup, l'écran peut ralentir — « Tout » ne se garde que pour cette visite$/);
+    // Revenu un autre jour : la liste repart à 25.
+    await aller();
+    expect(await info()).toMatch(/^1–25 sur 520 [^·]+$/);
+    // 100 se garde, comme avant.
+    await p.locator('.pager select[data-pg=size]').first().selectOption('100');
+    await expect.poll(info).toMatch(/^1–100 sur 520 /);
+    await aller();
+    expect(await info()).toMatch(/^1–100 sur 520 [^·]+$/);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 });
