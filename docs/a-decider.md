@@ -1,0 +1,47 @@
+# Ce qui attend une décision de Skander
+
+*Écrit le 01/12/2026 (1.390.207), à la fin des contre-vérifications des issues 3 à 16. Chaque point a été relu dans le code
+du jour : il n'est pas un oubli, il demande un choix — de produit, de charte, ou une réponse du comptable pilote. Le reste
+des contre-vérifications est corrigé (le détail, version par version, est dans `revue-modules.md`). Les points de sécurité
+ne sont pas écrits ici : le dépôt est public, ils se voient de vive voix.*
+
+Quand un point est tranché, il sort de cette liste et la version qui le fait le dit.
+
+## Des choix de produit
+
+| Point | Ce que l'écran fait aujourd'hui | Ce qu'il faut choisir |
+|---|---|---|
+| ENTREE-14 | L'aide a plusieurs portes : « Guide-moi », « Me guider », la boussole du bas, « ? », « Ces étapes, expliquées en détail → ». | Garder une seule porte vers les visites et l'aide, et laquelle. |
+| ENTREE-16 | Une inscription avec une adresse déjà prise renvoie à « Bon retour » sans dire pourquoi, et le nom tapé est perdu. | Dire « cette adresse a déjà un compte » apprendrait à n'importe qui qu'un compte existe ; se taire laisse la personne sans explication. Lequel des deux. |
+| ENTREE-25 | L'offre « Essentiel » ne dit pas laquelle est conseillée ; la barre « 30 jours sur 30 » est pleine le premier jour. | L'offre à mettre en avant, et si la barre doit se vider avec le temps ou se remplir. |
+| DIR-8 | L'exemple s'appelle « Entreprise d'essai de … » pendant que la vraie entreprise est « en essai, 30 jours » : le mot « essai » a deux sens. | Renommer l'exemple (« Entreprise d'exemple de … ») : le nom naît dans la base, à la création du compte, et changerait pour les comptes déjà créés seulement si on le décide. |
+| CP-33 | La fiche d'un dossier n'a pas de « Lettre de mission » ; le Tableau de bord n'a pas de page « Priorités ». | Ce sont deux fonctions neuves : les faire, et dans quel ordre. |
+| CABPAIE-10 | Une augmentation (780 → 800) s'enregistre sans demander « depuis quel mois » ; le temps partiel n'existe pas. | Deux fonctions neuves : l'historique du salaire, le temps partiel. |
+| CABPAIE-31 | La Paie montre deux listes d'étapes : la frise du mois (1 à 5) et « Bulletins remis aux salariés », hors de la frise. | Faire entrer la remise des bulletins dans la frise, ou la garder à part. |
+| ENTACHATS-20 | Un article n'a qu'un champ « Code-barres ou référence ». | FODEC à l'achat (avec le comptable), quantité refusée à la réception, relevé de compte fournisseur, image et variantes d'un article, promotions : lesquels, et quand. |
+| ENTACHATS-23 | Une facture d'achat offre quatre portes vers son justificatif et trois vers un règlement. | En garder une de chaque, et laquelle : chacune sert un chemin (l'en-tête, le bandeau, la frise). |
+
+## Des choix de charte
+
+| Point | Ce que l'écran fait aujourd'hui | Ce qu'il faut choisir |
+|---|---|---|
+| ENTREE-20 | L'entrée est en Bricolage Grotesque et Instrument Sans ; l'application, juste après, en Inter ; les bulles des visites sont bleues. | Une seule famille de polices de l'entrée à l'application, et la couleur des bulles. |
+| CAB-24 | Les deux applications rangent leurs listes de deux façons (fil, tri par en-têtes, filtres accolés contre pastilles). | La forme commune, puis l'appliquer partout. |
+| CABSAISIE-25 | « À VÉRIFIER » s'écrit en capitales dans les règles de banque et les retenues. | Capitales ou minuscules pour cette mention, partout pareil. |
+| CABSAISIE-29 | Le message « 14 lignes rapprochées · Annuler » passe quelques secondes sur le pied du relevé. | Le laisser par-dessus (il disparaît seul) ou le poser ailleurs. |
+| ENTACHATS-24 | Rien ne dit qu'une fenêtre longue défile (« Suivi en stock » coupé au bas de « Nouvel article »). | Une ombre au bas de toute fenêtre qui défile : elle changerait toutes les fenêtres des deux applications. |
+| — | Le refus d'une fenêtre s'écrit sous sa case et pousse ce qui suit (« Nouveau mouvement », 17 px). | Le poser par-dessus couvrirait la case suivante : choisir entre les deux. |
+
+## Des réponses du comptable pilote
+
+| Point | Ce que le logiciel fait aujourd'hui | La question |
+|---|---|---|
+| CABPAIE-3 | Dans l'écriture de paie, le 425 reçoit le net ET les retenues (juste pour le remboursement d'une avance). | Une opposition sur salaire va-t-elle au 427 ? Et les autres retenues ? |
+| CABPAIE-30 | Le code d'exploitation CNSS s'écrit « 0000 » à l'écran et « 00 » sur l'état imprimé. | Combien de chiffres, et où le lire. |
+
+## Voulu, gardé
+
+- COLLAB-31 : `#/licences` s'ouvre à un caissier et dit qu'aucune clé de signature n'est installée — la page ne montre
+  rien à qui n'en a pas (1.390.38).
+- CABPAIE-23 : « Ajouter un bien… » paraît deux fois sur l'écran vide des biens (l'en-tête en gris, l'état vide en vert),
+  depuis la 1.345.0.

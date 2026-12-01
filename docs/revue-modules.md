@@ -10675,3 +10675,11 @@ l'exercice. La pastille dit ce qui est vrai dans les deux cas, « d'avant 2026 �
 service et le chemin de sa valeur (les à-nouveaux). Vérifiés au passage, et déjà réglés en 1.390.112 : CABPAIE-14 (l'entrée
 d'un bien acheté dans l'exercice demande qui l'a payé) et CABPAIE-16 (un bien sorti lit sa VNC du jour de la sortie, la
 colonne s'additionne). Test : `tests/v10/davant-1390-206.test.ts`, preuve V10DX1.
+
+## 1.390.207 — ce qui attend une décision tient dans un document
+
+Les contre-vérifications des issues 3 à 16 sont corrigées, sauf ce qui demande un choix : de produit (ENTREE-14, -16, -25,
+DIR-8, CP-33, CABPAIE-10, -31, ENTACHATS-20, -23), de charte (ENTREE-20, CAB-24, CABSAISIE-25, -29, ENTACHATS-24, le refus
+qui pousse sous sa case) ou une réponse du comptable pilote (CABPAIE-3, -30). Ils étaient dispersés dans vingt sections de
+ce carnet ; ils tiennent dans `docs/a-decider.md`, chacun avec ce que l'écran fait aujourd'hui et ce qu'il faut choisir.
+Les points de sécurité n'y sont pas : le dépôt est public. Test : `tests/v10/a-decider-1390-207.test.ts`, preuve V10DY1.

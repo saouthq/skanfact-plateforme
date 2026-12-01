@@ -34923,6 +34923,11 @@ prouver "v10 1.390.206 : « repris de 2025 » sans livre 2025" modules/socle/ecr
   ">d'avant \${esc(s.annee)}</span>\` : ''," ">repris de \${esc(r.reporteDe)}</span>\` : ''," \
   "$V10DX1"
 
+V10DY1=$'chaque point à décider a sa ligne, une seule, avec le choix à faire'
+prouver "v10 1.390.207 : le compte de la retenue n'est plus listé" docs/a-decider.md \
+  "| CABPAIE-3 | Dans l'écriture de paie" "| Paie | Dans l'écriture de paie" \
+  "$V10DY1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
