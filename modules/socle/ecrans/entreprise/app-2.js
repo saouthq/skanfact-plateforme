@@ -7028,6 +7028,14 @@
           ${ribField('RIB', c.rib)}
           <label class="field span-2">${lbl('Conditions de paiement (sur les factures)', 'pay.terms')}<textarea name="paymentTerms">${h(c.paymentTerms || '')}</textarea></label>
         </div></div>
+        ${/* (1.390.152, ENTSOCLE-16) Ils ne règlent aucun document : ils vivent avec l'entreprise. */''}
+        ${panneau('p-objectifs')}
+          <p class="small muted mb">Ces deux réglages ne servent qu'à la page Statistiques : ils ne s'impriment nulle part et ne changent aucun calcul de facture.</p>
+          <div class="grid-3">
+          ${/* 10.12.0 — « 0 » dans la case se lisait « un objectif de zéro » : vide, il dit « aucun ». */''}
+          ${field(lbl(`Objectif de chiffre d'affaires HT par an (${C.normCurrency(c.currency)})`, 'stat.target'), 'revenueTarget', Number(c.revenueTarget) > 0 ? c.revenueTarget : '', 'number', 'step="1" min="0" class="num montant" placeholder="aucun objectif"')}
+          ${field(lbl('Un client est « endormi » après (jours)', 'stat.dormant'), 'dormantDays', c.dormantDays || 180, 'number', 'min="1" class="num"')}
+        </div></div>
         </section>
 
         <section data-pane="documents" hidden>
@@ -7087,13 +7095,6 @@
              cherche la phrase de ses factures parmi les « textes imprimés » ne trouvait que sa
              traduction. Le panneau le dit, et le bouton y mène, curseur dans la case. */''}
         <p class="small muted mt">Les conditions de paiement en français s'impriment avec le RIB : elles se règlent dans <button type="button" class="btn btn-sm btn-ghost" data-vers-champ="p-banque:paymentTerms">Coordonnées bancaires</button></p></div>
-        ${panneau('p-objectifs')}
-          <p class="small muted mb">Ces deux réglages ne servent qu'à la page Statistiques : ils ne s'impriment nulle part et ne changent aucun calcul de facture.</p>
-          <div class="grid-3">
-          ${/* 10.12.0 — « 0 » dans la case se lisait « un objectif de zéro » : vide, il dit « aucun ». */''}
-          ${field(lbl(`Objectif de chiffre d'affaires HT par an (${C.normCurrency(c.currency)})`, 'stat.target'), 'revenueTarget', Number(c.revenueTarget) > 0 ? c.revenueTarget : '', 'number', 'step="1" min="0" class="num montant" placeholder="aucun objectif"')}
-          ${field(lbl('Un client est « endormi » après (jours)', 'stat.dormant'), 'dormantDays', c.dormantDays || 180, 'number', 'min="1" class="num"')}
-        </div></div>
         ${bridge.teifDuServeur ? `${panneau('p-efacture', info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
           <p class="small" id="efacture-a-venir"><span class="pastille-avenir">À venir</span> La facture électronique (El Fatoora) n'est pas encore branchée sur ce serveur. Tes factures s'émettent et s'impriment normalement ; dès que la liaison avec TTN sera ouverte, le réglage apparaîtra ici.</p><div hidden>`}
           <label class="check"><input type="checkbox" name="efacture" ${c.efacture ? 'checked' : ''}> Mon entreprise est soumise à la facture électronique</label>

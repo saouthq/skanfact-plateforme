@@ -440,6 +440,8 @@ describe('le parcours, à la souris', () => {
     await expect.poll(() => p.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(p);
     const ongletDe = (nom: string) => p.locator(`#pf [name=${nom}]`).evaluate((el) => (el.closest('[data-pane]') as HTMLElement).dataset.pane);
+    // (1.390.152, ENTSOCLE-16) Les objectifs ne règlent aucun document : ils vivent dans « Mon entreprise ».
+    expect([await ongletDe('revenueTarget'), await ongletDe('dormantDays')]).toEqual(['societe', 'societe']);
     // L'objectif (une case de montant) : « -5 » devenait 5 sans un mot ; le signe retiré se DIT.
     await p.locator(`#set-tabs button[data-tab=${await ongletDe('revenueTarget')}]`).click();
     const objectif = p.locator('#pf input[name=revenueTarget]');

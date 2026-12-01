@@ -10053,3 +10053,13 @@ sécurité, et c'est souvent des Paramètres qu'on parle. Ouvert là, le formula
 d'avant reste jointe, et la phrase le dit : « la page d'où tu viens (Factures) » ; sinon « la page où tu es
 (Paramètres) ». Test web dans `tests/web/signaler.test.ts` : le Catalogue ouvert, puis les Paramètres, et la demande qui
 part avec « parametres ». Prouvé contre l'ancien code. Aussi `tests/v10/support-page-1390-151.test.ts` et la preuve V10BX1.
+
+## 1.390.152 — ENTSOCLE-16 : « Objectifs et statistiques » vit avec l'entreprise
+
+L'onglet Documents des Paramètres avait perdu « Paiement en ligne » et « Caisse » (pas encore branchés). Il gardait
+« Objectifs et statistiques » parmi les règles de facturation, la numérotation et l'image de marque. Or ces deux réglages
+ne s'impriment nulle part et ne changent aucune facture : ils ne servent qu'à la page Statistiques. Le panneau vit
+maintenant dans « Mon entreprise », après les coordonnées bancaires. La table des panneaux le range au même endroit, et la
+recherche des Paramètres comme la palette y mènent. Test web dans `tests/web/parcours.test.ts` : les deux cases sont dans
+l'onglet « Mon entreprise » (prouvé contre l'ancien code). Aussi `tests/v10/objectifs-onglet-1390-152.test.ts` et la preuve
+V10BY1.

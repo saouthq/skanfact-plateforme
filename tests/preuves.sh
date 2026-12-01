@@ -34445,6 +34445,11 @@ V10BX1=$'les Paramètres ne sont pas une page'
 prouver 'v10 1.390.151 : les parametres sautes' modules/socle/ecrans/entreprise/app-2.js \
   $"  const PAGES_DU_SUPPORT = ['aide', 'support', 'guide'];" $"  const PAGES_DU_SUPPORT = ['aide', 'parametres', 'support', 'guide'];" \
   "$V10BX1"
+# (1.390.152) ENTSOCLE-16 : les objectifs vivent avec l'entreprise
+V10BY1=$'la table des panneaux range'
+prouver 'v10 1.390.152 : les objectifs parmi les documents' modules/socle/ecrans/entreprise/app-1.js \
+  $"'p-objectifs': { onglet: 'societe'," $"'p-objectifs': { onglet: 'documents'," \
+  "$V10BY1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
