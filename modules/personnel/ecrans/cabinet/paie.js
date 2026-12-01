@@ -110,7 +110,7 @@
     ${departSal ? paieDepart(dossier, L, departSal, P) : ''}
     <div class="panel mt" id="pa-salaries"><div class="cp-pa-titre-l"><h2>Les salariés ${info('pa.salaries')}</h2>${(() => {
       const sorti = x => !x.actif || (x.sortie && x.sortie < aujourdhuiPaie()), enPoste = (L.salaries || []).filter(x => !sorti(x)), finit = enPoste.filter(x => x.sortie && x.sortie >= aujourdhuiPaie()), sortis = (L.salaries || []).filter(sorti);
-      return `<span class="small muted" id="pa-sal-resume">${esc(pl(enPoste.length, 'en poste', 'en poste'))} · ${finit.length ? esc(pl(finit.length, 'contrat qui finit', 'contrats qui finissent')) : 'aucun contrat qui finit'} · ${sortis.length ? esc(pl(sortis.length, 'sorti', 'sortis')) : 'aucun sorti'}</span>`; })()}${P.mode === 'cabinet' || P.mode === 'tenue' ? '<button type="button" class="btn btn-sm" id="pa-salarie">+ Un salarié…</button>' : `<span class="small muted">${esc(P.client)} les déclare dans SkanFact.</span>`}</div>
+      return `<span class="small muted" id="pa-sal-resume">${esc(pl(enPoste.length, 'en poste', 'en poste'))} · ${finit.length ? esc(pl(finit.length, 'contrat qui finit', 'contrats qui finissent')) : 'aucun contrat qui finit'} · ${sortis.length ? esc(pl(sortis.length, 'sorti', 'sortis')) : 'aucun sorti'}</span>`; })()}${P.mode === 'cabinet' || P.mode === 'tenue' ? '<button type="button" class="btn btn-sm" id="pa-salarie">+ Déclarer un salarié…</button>' : `<span class="small muted">${esc(P.client)} les déclare dans SkanFact.</span>`}</div>
         ${regimesDuDossier(dossier, L)}
         ${(L.salaries || []).length
     ? `<div class="cp-pa-grille${ficheSal ? ' avec-volet' : ''}"><div class="scroll-x"><table class="list compact" id="pa-sal-liste"><thead><tr><th>Nom</th><th class="nw">N° CNSS</th>
@@ -1007,7 +1007,8 @@
       ligne('Net à payer', [avant ? `${Number(c.net) - Number((avant.calcul || {}).net) >= 0 ? '+' : '−'} ${money(Math.abs(KC.round3(Number(c.net) - Number((avant.calcul || {}).net))))} sur le mois d'avant` : '', paiement].filter(Boolean).join(' · '), money(c.net), 'dc-total')].join('');
     const empl = [ligne('CNSS, part de l\'employeur', `${String(r.cnssEmployer).replace('.', ',')} % · accident du travail ${String(r.accidentRate).replace('.', ',')} %`, money(KC.round3(Number(c.cnssEmployer) + Number(c.accident)))),
       ligne('TFP et FOPROLOS', `${String(r.tfpRate).replace('.', ',')} % et ${String(r.foprolosRate).replace('.', ',')} % · déclarés chaque mois`, money(KC.round3(Number(c.tfp) + Number(c.foprolos)))),
-      ligne('Coût du salarié', '', money(c.employerCost), 'dc-total')].join('');
+      // (1.390.199, CABPAIE-27) Le même mot que le détail du bulletin et l'année : « Coût employeur ».
+      ligne('Coût employeur', '', money(c.employerCost), 'dc-total')].join('');
     const pourquoi = Number(c.irpp) > 0 ? `<p class="small cp-pa-irpp" id="pa-irpp"><b>Pourquoi ${esc(money(c.irpp))} d'IRPP ?</b> Le mois après CNSS (${esc(money(c.afterCnss))}) fait ${esc(money(KC.round3(Number(c.afterCnss) * 12)))} sur l'année ; moins les frais professionnels (${esc(money(c.pro))}) et la situation de famille (${esc(money(c.family))}) : ${esc(money(c.annualTaxable))} imposables. Le barème annuel donne ${esc(money(c.irppYear))}, soit ${esc(money(c.irpp))} par mois.</p>`
       : '<p class="small muted cp-pa-irpp" id="pa-irpp">Pas d\'IRPP ce mois : l\'imposable de l\'année reste dans la tranche à 0 % du barème.</p>';
     // 1.237.0 — les gestes du bulletin, ceux de la maquette : son PDF, le modifier (paie tenue, pas validé) ou proposer sa
@@ -1209,7 +1210,7 @@
       ${ecarts.length ? `<div class="warn-box mt" id="pt-ecarts">${ecarts.map(({ b, r }) => `<div class="ctrl-geste"><span>Le bulletin de <b>${esc(nomDe(b.salarieId))}</b> ne suit plus le pointage : ${esc(ecartDuPointage(r))}.${b.valideLe ? ` Il est validé depuis le ${esc(fmtJour(String(b.valideLe).slice(0, 10)))} : il ne change plus, la différence se régularise sur le bulletin du mois suivant.` : b.payeLe ? ' Il est déjà payé : il ne change plus, la différence se régularise sur le bulletin du mois suivant.' : ''}</span>${b.valideLe || b.payeLe ? '' : `<button type="button" class="btn btn-sm" data-pt-reprendre="${esc(b.id)}">Reprendre le pointage dans le bulletin</button>`}</div>`).join('')}</div>` : ''}
       ${majorations.length || clos || !lignes.length ? '' : L.reglagesPaie
     ? '<p class="small muted mt" id="pt-sans-hs">Pour pointer des heures supplémentaires, il faut leurs majorations : ce client les règle dans son SkanFact (<b>Paie › Réglages</b>).</p>'
-    : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Régler les heures supplémentaires…</button></div>'}
+    : '<div class="small muted mt ctrl-geste" id="pt-sans-hs"><span>Pour pointer des heures supplémentaires, règle d\'abord leurs majorations. <em>À VÉRIFIER : le Code du travail et la convention collective du client.</em></span><button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button></div>'}
     </div>`;
   }
   // La case de la grille où est le curseur, pour la lui rendre après un redessin.
@@ -2428,12 +2429,13 @@
         ${c.absenceCut ? ligne('Absence non rémunérée', -c.absenceCut, `${pl(c.absentDays, 'jour')} sur ${c.workedDays}`) : ''}
         ${(c.bonuses || []).map(p => ligne(p.label, p.amount, p.taxable ? 'imposable' : 'non imposable')).join('')}
         <tr class="dc-total"><td><b>Brut du mois</b></td><td class="r nw"><b>${esc(money(c.gross))}</b></td></tr>
-        ${ligne('CNSS part salarié', -c.cnssEmployee, `${taux(r.cnssEmployee)}\u00a0% de ${money(c.cnssBase)}`)}
+        ${/* (1.390.199, CABPAIE-27) Les mots du volet du mois : « CNSS, part du salarié », « CNSS, part de l'employeur ». */''}
+        ${ligne('CNSS, part du salarié', -c.cnssEmployee, `${taux(r.cnssEmployee)}\u00a0% de ${money(c.cnssBase)}`)}
         ${ligne('IRPP', -c.irpp, `barème annuel sur ${money(c.annualTaxable)} imposables`)}
         ${ligne('Contribution sociale de solidarité', -c.css, `${taux(r.solidarity)}\u00a0%`)}
         ${(c.deductions || []).map(d => ligne(d.label, -d.amount)).join('')}
         <tr class="dc-total"><td><b>Net à payer</b></td><td class="r nw"><b>${esc(money(c.net))}</b></td></tr>
-        ${ligne('CNSS part employeur', c.cnssEmployer, `${taux(r.cnssEmployer)}\u00a0%`)}
+        ${ligne('CNSS, part de l\'employeur', c.cnssEmployer, `${taux(r.cnssEmployer)}\u00a0%`)}
         ${ligne('Accident du travail', c.accident, `${taux(r.accidentRate)}\u00a0%`)}
         ${ligne('TFP', c.tfp, `${taux(r.tfpRate)}\u00a0%`)}
         ${ligne('FOPROLOS', c.foprolos, `${taux(r.foprolosRate)}\u00a0%`)}

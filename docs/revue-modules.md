@@ -10584,3 +10584,16 @@ maintenant « quelques questions » et « Commence sans : tes premiers pas te le
 « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils servent » : il désigne le panneau
 (« Tes premiers pas, juste en dessous, te mènent à ta première facture »). Test : `tests/v10/promesse-1390-198.test.ts`,
 preuves V10DP1 et V10DP2.
+
+## 1.390.199 — la paie et les biens du Cabinet parlent d'une seule voix
+
+Issue 10, CABPAIE-24 : la fenêtre d'un bien en dégressif disait deux fois « À VÉRIFIER selon la règle en vigueur » dans
+le même paragraphe, et la subvention le disait dans son libellé ET dans sa note. Une seule mention par sujet : à la fin
+du paragraphe du dégressif (« Le taux et la bascule sont À VÉRIFIER »), dans la note de la subvention seulement.
+CABPAIE-27 : le refus d'un bien sans nom dit « La désignation du bien manque », le nom de la case ; le volet du mois dit
+« Coût employeur » comme le détail du bulletin ; le détail dit « CNSS, part du salarié / de l'employeur » comme le volet ;
+« + Un salarié… » devient « + Déclarer un salarié… », le titre de la fenêtre qu'il ouvre ; et le bouton de la grille de
+pointage dit « Ouvrir les taux de la paie… », la fenêtre où il mène. CABPAIE-29 : la grille défile depuis la 1.387.13 (sa
+barre se voit dans Chrome ; un Mac aux barres masquées ne la montre qu'au défilement). Restent pour plus tard
+CABPAIE-31 (deux listes d'étapes, un choix de page) et CABPAIE-34 (un bien de 2019 marqué « repris de 2025 », pas
+reproduit). Test : `tests/v10/cabpaie-1390-199.test.ts`, preuves V10DQ1 à V10DQ3.

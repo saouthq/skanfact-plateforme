@@ -16940,7 +16940,7 @@ prouver 'une majoration illisible gardée dans la fiche' modules/personnel/ecran
   'if (false) return refus(i, `« ${t} » n'"'"'est pas une majoration' \
   'un dossier tenu : la grille dit où régler les heures supplémentaires, la fenêtre des taux les garde, la colonne paraît'
 prouver 'la grille muette sur où régler les heures supplémentaires' modules/personnel/ecrans/cabinet/paie.js \
-  '<button type="button" class="btn btn-sm" id="pt-taux">Régler les heures supplémentaires…</button>' \
+  '<button type="button" class="btn btn-sm" id="pt-taux">Ouvrir les taux de la paie…</button>' \
   '' \
   'un dossier tenu : la grille dit où régler les heures supplémentaires, la fenêtre des taux les garde, la colonne paraît'
 prouver 'la fenêtre des taux qui n'"'"'amène pas à la case des majorations' modules/personnel/ecrans/cabinet/paie.js \
@@ -34828,6 +34828,22 @@ prouver "v10 1.390.198 : la porte promet encore le matricule pour plus tard" web
 prouver "v10 1.390.198 : l'accueil parle encore de chemins" modules/socle/ecrans/entreprise/app-1.js \
   "est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture." "est prête. Commence par l'un de ces chemins." \
   "$V10DP2"
+
+V10DQ1=$'la fenêtre d\'un bien dit « À VÉRIFIER » une fois par sujet'
+V10DQ2=$'le refus nomme la case « Désignation »'
+V10DQ3=$'la paie parle d\'une seule voix : coût employeur, CNSS part du salarié, déclarer un salarié, taux de la paie'
+prouver "v10 1.390.199 : le dégressif redit « À VÉRIFIER »" modules/socle/moteur/compta-1.js \
+  "SkanFact ne le devine jamais.'," "SkanFact ne le devine jamais. À VÉRIFIER selon la règle en vigueur.'," \
+  "$V10DQ1"
+prouver "v10 1.390.199 : le refus parle d'un libellé" modules/socle/moteur/compta-1.js \
+  "motifs.push('La désignation du bien manque : une ligne sans nom ne se retrouve jamais.');" "motifs.push('Le bien n\\'a pas de libellé : une ligne sans nom ne se retrouve jamais.');" \
+  "$V10DQ2"
+prouver "v10 1.390.199 : le serveur parle encore d'un libellé" textes/base.ts \
+  "fr: 'la désignation du bien manque : une ligne sans nom" "fr: 'le bien n\\'a pas de libellé : une ligne sans nom" \
+  "$V10DQ2"
+prouver "v10 1.390.199 : le bouton dit « Un salarié »" modules/personnel/ecrans/cabinet/paie.js \
+  'id="pa-salarie">+ Déclarer un salarié…</button>' 'id="pa-salarie">+ Un salarié…</button>' \
+  "$V10DQ3"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

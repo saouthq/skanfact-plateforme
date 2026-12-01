@@ -11181,7 +11181,7 @@
           <input name="compteAmort" value="${esc(amortInitial)}" list="im-c1"></label>
         <label class="field">${lbl('Compte de dotation', 'im.compteDotation')}
           <input name="compteDotation" value="${esc(f.compteDotation || '681')}" list="im-c2"><datalist id="im-c2">${dl('6').map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
-        <label class="field">${lbl('Subvention reçue (DT, À VÉRIFIER)', 'im.subvention')}
+        <label class="field">${lbl('Subvention reçue (DT)', 'im.subvention')}
           <input name="subvention" class="num montant" inputmode="decimal" placeholder="0,000" value="${esc(montantChamp(f.subvention && f.subvention.montant))}">
           <span class="champ-note" id="im-sub-n">${esc(KC.IMMO_A_VERIFIER.subvention)}</span></label>
         <label class="field">${lbl('Date de cession ou de rebut', 'im.cessionDate')}

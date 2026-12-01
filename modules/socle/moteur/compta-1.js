@@ -3747,8 +3747,10 @@
   const IMMO_A_VERIFIER = {
     // (1.387.20, issue 10, CABPAIE-25) Des consignes, pas des notes de travail : « personne ne l'a confirmé » se lisait
     // comme un brouillon par l'expert-comptable à qui la fenêtre s'adresse.
-    tauxDegressif: 'Saisis le taux dégressif qui s\'applique à ce bien (le coefficient dépend de sa durée) : SkanFact ne le devine jamais. À VÉRIFIER selon la règle en vigueur.',
-    bascule: 'À cocher si tu passes au linéaire l\'année où il devient plus favorable. Décoché, le dégressif va jusqu\'au bout. À VÉRIFIER selon la règle en vigueur.',
+    // (1.390.199, issue 10 CABPAIE-24) La fenêtre du bien pose les deux phrases dans le même paragraphe : une seule mention
+    // « À VÉRIFIER », à la fin, pour le taux et la bascule ensemble.
+    tauxDegressif: 'Saisis le taux dégressif qui s\'applique à ce bien (le coefficient dépend de sa durée) : SkanFact ne le devine jamais.',
+    bascule: 'À cocher si tu passes au linéaire l\'année où il devient plus favorable ; décoché, le dégressif va jusqu\'au bout. Le taux et la bascule sont À VÉRIFIER selon la règle en vigueur.',
     subvention: 'La subvention se reprend au rythme de l\'amortissement du bien. Les comptes et la règle sont À VÉRIFIER.'
   };
 
@@ -3895,7 +3897,8 @@
   function immoValide(fiche) {
     const f = fiche || {};
     const motifs = [];
-    if (!txt(f.libelle)) motifs.push('Le bien n\'a pas de libellé : une ligne sans nom ne se retrouve jamais.');
+    // (1.390.199, issue 10 CABPAIE-27) Le refus nomme la case de la fenêtre, « Désignation ».
+    if (!txt(f.libelle)) motifs.push('La désignation du bien manque : une ligne sans nom ne se retrouve jamais.');
     if (!estUnJour(txt(f.dateMiseEnService) || txt(f.dateAcquisition))) motifs.push('La date de mise en service manque : c\'est elle qui fait partir l\'amortissement.');
     if (num(f.valeur) <= 0) motifs.push('La valeur d\'acquisition doit être positive.');
     if (num(f.residuelle) < 0) motifs.push('Une valeur résiduelle négative n\'existe pas.');

@@ -236,7 +236,7 @@ export const MESSAGES_DE_LA_BASE: MessageDeLaBase[] = [
   { base: 'le taux d\'impôt se donne en pourcentage, entre 0 et 100', cle: 'base.compta.taux_impot', fr: 'le taux d\'impôt se donne en pourcentage, entre 0 et 100' },
   { base: 'la liasse de cette année a été changée ailleurs entre-temps : recharge-la, rien n\'a été enregistré', cle: 'base.compta.annuel_change', fr: 'la liasse de cette année a été changée ailleurs entre-temps : recharge-la, rien n\'a été enregistré' },
   { base: 'une immobilisation porte sa fiche', cle: 'base.compta.immo_fiche', fr: 'une immobilisation porte sa fiche' },
-  { base: 'le bien n\'a pas de libellé : une ligne sans nom ne se retrouve jamais', cle: 'base.compta.immo_libelle', fr: 'le bien n\'a pas de libellé : une ligne sans nom ne se retrouve jamais' },
+  { base: 'le bien n\'a pas de libellé : une ligne sans nom ne se retrouve jamais', cle: 'base.compta.immo_libelle', fr: 'la désignation du bien manque : une ligne sans nom ne se retrouve jamais' },
   { base: 'le compte d\'immobilisation manque', cle: 'base.compta.immo_compte', fr: 'le compte d\'immobilisation manque' },
   { base: 'la date de mise en service manque : c\'est elle qui fait partir l\'amortissement', cle: 'base.compta.immo_date', fr: 'la date de mise en service manque : c\'est elle qui fait partir l\'amortissement' },
   { base: 'la valeur d\'acquisition doit être positive', cle: 'base.compta.immo_valeur', fr: 'la valeur d\'acquisition doit être positive' },

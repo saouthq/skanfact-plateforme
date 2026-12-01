@@ -101,7 +101,7 @@ describe('les immobilisations', () => {
     expect(lu).toEqual({ id: r.corps.id, revision: 1, ecritures: [], fiche: { ...CAMIONNETTE, valeur: '36000.600', residuelle: '0.000', tva: '6840.114' } });
     // Ce qui ne tient pas se refuse, nommé.
     const refus = async (f: Record<string, unknown>) => (await poser(d.ent, d.assistant, { ...CAMIONNETTE, ...f })).corps.motif;
-    expect(await refus({ libelle: '  ' })).toBe('Le bien n\'a pas de libellé : une ligne sans nom ne se retrouve jamais.');
+    expect(await refus({ libelle: '  ' })).toBe('La désignation du bien manque : une ligne sans nom ne se retrouve jamais.');
     expect(await refus({ valeur: '0' })).toBe('La valeur d\'acquisition doit être positive.');
     expect(await refus({ residuelle: '36000,600' })).toBe('La valeur résiduelle ne peut pas atteindre la valeur d\'acquisition : il n\'y aurait rien à amortir.');
     expect(await refus({ duree: '0' })).toBe('La durée d\'amortissement doit être positive.');
