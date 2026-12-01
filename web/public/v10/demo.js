@@ -32,6 +32,9 @@
     bank: 'BIAT — Agence El Manar', rib: '00 006 0000123456789 01'
   };
 
+  // (1.390.201, issue 16 GEST-22) « de octobre », « de août », « de avril » s'élident, comme partout ailleurs.
+  const deMoisFr = m => (/^[aeiouyéèêâ]/i.test(String(m || '')) ? 'd\'' : 'de ') + String(m || '');
+
   function buildDemoData(currentCompany, todayIso) {
     const T = todayIso || C.today();
     const d = C.migrateData(null);
@@ -730,7 +733,7 @@
       const [yy, mm] = m.month.split('-').map(Number);
       const echeance = C.addMonths(`${m.month}-01`, 1, 28);
       if (net <= 0 || echeance >= T) return;
-      d.movements.push({ id: C.uid(), date: echeance, kind: 'impot', amount: net, label: `TVA, timbres et retenues de ${C.MONTHS_FR[mm - 1]} ${yy}`,
+      d.movements.push({ id: C.uid(), date: echeance, kind: 'impot', amount: net, label: `TVA, timbres et retenues ${deMoisFr(C.MONTHS_FR[mm - 1])} ${yy}`,
         accountId: accBank.id, method: 'virement', reference: `TVA ${m.month}`, compte: '4365' });
     }));
     // 10.14.0 : la paie se REVERSE aussi. L'IRPP retenu (avec la contribution sociale) et la TFP
@@ -805,7 +808,7 @@
       const [yy, mm] = k.split('-').map(Number);
       const echeance = C.addMonths(`${k}-01`, 1, 28);
       if (echeance >= T) return;
-      d.socialFilings.push({ id: `dm-${k}`, filedAt: C.addDays(echeance, -3), label: `Retenues sur les salaires de ${C.MONTHS_FR[mm - 1]} ${yy}` });
+      d.socialFilings.push({ id: `dm-${k}`, filedAt: C.addDays(echeance, -3), label: `Retenues sur les salaires ${deMoisFr(C.MONTHS_FR[mm - 1])} ${yy}` });
     });
     // Et une déclaration CNSS déposée se PAIE, le même jour (10.14.0) : la cotisation du trimestre
     // quitte la banque sur le compte CNSS. Sans ça, trente mille dinars de cotisations s'empilaient

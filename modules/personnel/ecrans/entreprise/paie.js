@@ -1214,7 +1214,7 @@
         const html = C.ordreDeVirementHtml(company(), { year, month, date: formValues($('#ps', root)).date || C.today(),
           compte: { bank: compte.bank || company().bank || '', rib: compte.rib || company().rib || '' },
           lignes: L.map(l => ({ name: l.name, rib: l.rib, net: l.net })) });
-        apercuDocument({ titre: `Ordre de virement · salaires de ${MONTHS_LONG[month - 1]} ${year}`, html,
+        apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[month - 1])} ${year}`, html,
           fichier: `Ordre_de_virement_salaires_${year}-${String(month).padStart(2, '0')}.pdf`,
           cote: `<div class="pa-doc-i"><b>${pl(L.length, 'bénéficiaire')}</b><span>les salariés cochés, payés par virement à un RIB valable</span></div>
             <div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
@@ -2967,7 +2967,7 @@
       if (!lignes.length) { toast('Aucun salaire de ce mois ne part par virement à un RIB valable.', true); return; }
       const compte = (data.accounts || []).find(a => a.isDefault) || (data.accounts || [])[0] || {};
       const html = C.ordreDeVirementHtml(company(), { year: y, month: m, date: C.today(), compte: { bank: compte.bank || company().bank || '', rib: compte.rib || company().rib || '' }, lignes });
-      apercuDocument({ titre: `Ordre de virement · salaires de ${MONTHS_LONG[m - 1]} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
+      apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[m - 1])} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
         cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });
     }
     // (1.256.0) « Les contrôles des bulletins » (la maquette, O22) : tous, ceux qui demandent un geste en tête, chacun avec son
@@ -4567,6 +4567,9 @@
       const estime = e => C.computePayslip(e, C.saisieDeLaFiche(e, st), st);
       const contrat = e => { const k = (C.contractLabel(e.contract || 'cdi') || '').split(' —')[0]; return e.contract === 'cdd' && e.endDate ? `${k} · jusqu'au ${C.fmtDate(e.endDate)}` : k; };
       const aDemander = '<span class="statut attire">à demander</span>';
+      // (1.390.201, issue 16 GEST-22) Le RIB se renseigne (le mot du contrôle de paiement, « RIB à renseigner ») ; le n° CNSS
+      // se demande à la CNSS.
+      const aRenseigner = '<span class="statut attire">à renseigner</span>';
       // (1.248.1) Le même n° CNSS ou le même RIB sur deux fiches en poste se voit dans la liste (recette du 02/11).
       const nu = v => String(v || '').replace(/[\s-]/g, '');
       const enDouble = (e, k) => nu(e[k]) && enPoste.filter(x => nu(x[k]) === nu(e[k]) && (k !== 'iban' || (x.method || 'virement') !== 'especes')).length > 1;
@@ -4574,7 +4577,7 @@
       const lig = e => `<tr class="clickable" data-eid="${h(e.id)}" tabindex="0"><td class="pa-cl">${avPaie(e)}<span><b>${h(e.name)}</b><small>${h([e.position, e.hireDate ? `depuis le ${C.fmtDate(e.hireDate)}` : ''].filter(Boolean).join(' · ') || 'poste à préciser')}</small></span></td>
         <td>${h(contrat(e))}</td>
         <td class="nw mono">${e.cnss ? h(e.cnss) + (enDouble(e, 'cnss') ? double : '') : aDemander}</td>
-        <td class="nw mono">${(e.method || 'virement') === 'especes' ? '<span class="muted">espèces</span>' : e.iban ? `··· ${h(String(e.iban).replace(/\s/g, '').slice(-4))}${enDouble(e, 'iban') ? double : ''}` : aDemander}</td>
+        <td class="nw mono">${(e.method || 'virement') === 'especes' ? '<span class="muted">espèces</span>' : e.iban ? `··· ${h(String(e.iban).replace(/\s/g, '').slice(-4))}${enDouble(e, 'iban') ? double : ''}` : aRenseigner}</td>
         ${(c => `<td class="r nw">${C.money(e.grossSalary, '')}${c.bonuses.length ? `<small>+ ${C.money(C.round3(c.bonuses.reduce((a, b) => a + b.amount, 0)), '')} de primes</small>` : ''}</td><td class="r nw"><b>${C.money(c.employerCost, '')}</b><small>par mois · net ${C.money(c.net, '')}</small></td></tr>`)(estime(e))}`;
       const ligP = e => `<tr class="clickable" data-eid="${h(e.id)}" tabindex="0"><td class="pa-cl">${avPaie(e)}<span><b>${h(e.name)}</b><small>${h(e.position || '—')}</small></span></td>
         <td>${h(contrat(e))}</td><td class="nw">${e.endDate ? `parti le ${C.fmtDate(e.endDate)}` : 'n\'est plus en poste'}</td>
@@ -5443,7 +5446,7 @@
       if ($('#p-plus')) $('#p-plus').onclick = ev => { const y0 = Number(s.year), m0 = Number(s.month), mo0 = MONTHS_LONG[m0 - 1], du = C.payslipsOf(data, y0, m0); RowMenu.ouvrir(ev.currentTarget, [
         { titre: 'Ce mois' },
         ...(du.length ? [{ icon: 'loupe', label: 'Journal de paie', hint: `${mo0} ${y0} : une ligne par salarié, les totaux · aperçu, PDF`, run: () => journalDePaieFenetre(y0, m0) },
-          { icon: 'loupe', label: 'Ordre de virement', hint: `les salaires de ${mo0} payés par virement · aperçu, PDF`, run: () => ordreVirementApercu(y0, m0) }] : []),
+          { icon: 'loupe', label: 'Ordre de virement', hint: `les salaires ${deNomP(mo0)} payés par virement · aperçu, PDF`, run: () => ordreVirementApercu(y0, m0) }] : []),
         { icon: 'ecriture', label: 'Les primes et retenues du mois…', hint: `${mo0} : prime exceptionnelle, panier, commission, retenue ; ou collées d'un tableur`, run: () => variablesFenetre(y0, m0, () => draw()) },
         { titre: 'Les salariés' },
         { icon: 'dossier', label: 'Registre du personnel', hint: 'la liste que l\'inspection du travail peut demander', run: () => allerVue('registre') },
@@ -5708,7 +5711,7 @@
           </dl></section>
           <section class="pa-carte pa-bloc"><div class="pa-carte-t"><b>Pour le payer</b></div><dl class="pa-dl">
             ${dl('Mode', virement ? 'virement' : 'espèces, contre reçu')}
-            ${dl('RIB', e.iban ? `<span class="mono">··· ${h(String(e.iban).replace(/\s/g, '').slice(-4))}</span>` : manque('à demander'), e.iban ? (virement && memeQue('iban') ? `<span class="warn-text" id="fs-rib-double">le même que ${h(memeQue('iban'))} : son salaire partirait sur un autre compte</span>` : `${lfIc('coche', 12, 2.6)} contrôlé (20 chiffres, clé juste)`) : virement ? '20 chiffres, contrôlés à la saisie' : 'sans lui, il est payé en espèces')}
+            ${dl('RIB', e.iban ? `<span class="mono">··· ${h(String(e.iban).replace(/\s/g, '').slice(-4))}</span>` : manque('à renseigner'), e.iban ? (virement && memeQue('iban') ? `<span class="warn-text" id="fs-rib-double">le même que ${h(memeQue('iban'))} : son salaire partirait sur un autre compte</span>` : `${lfIc('coche', 12, 2.6)} contrôlé (20 chiffres, clé juste)`) : virement ? '20 chiffres, contrôlés à la saisie' : 'sans lui, il est payé en espèces')}
           </dl></section>
           ${e.notes ? `<section class="pa-carte pa-bloc"><div class="pa-carte-t"><b>Notes</b></div><p class="small pa-note">${h(e.notes)}</p></section>` : ''}
         </div></div>`;

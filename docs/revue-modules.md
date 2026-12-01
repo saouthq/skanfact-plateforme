@@ -10612,3 +10612,16 @@ GEST-23 : le refus de « Régulariser… » garde sa place au-dessus des boutons
 (« Nouveau mouvement », 17 px) ; le poser par-dessus couvrirait le champ suivant. CAB-17 et DIR-25 étaient déjà corrigés
 (contre-vérification du 30/11). Test : `tests/v10/restes-1390-200.test.ts`, preuves V10DR1 à V10DR4.
 
+## 1.390.201 — la paie et l'équipe disent juste
+
+Issue 10, CABPAIE-4 : la vue des écarts de la paie ne comparait que le brut, et disait « Youssef Mejri : rien ne change »
+d'un salarié qui perdait 100 de net (une retenue). Il est nommé à part : « même brut, net − 100,000 (une retenue, ou sa
+situation) ». Issue 16, GEST-22 : « Retenues sur les salaires de octobre 2026 » (jeu d'exemple) et « Ordre de virement ·
+salaires de avril » s'élident ; et le RIB d'un salarié se dit « à renseigner » dans la colonne de l'équipe et sur sa
+fiche, comme le contrôle de paiement depuis la 1.390.56 (le n° CNSS, lui, se demande toujours). Issue 13, COLLAB-29 : la
+fenêtre des rôles d'une personne disait « Ce qu'il peut faire » ; elle dit « Ce qu'elle peut faire », comme l'invitation.
+Restent, à décider ou à rejouer : CABPAIE-23 (deux « Ajouter un bien… » sur l'écran vide, l'en-tête en gris depuis la
+1.345.0), CABPAIE-3 (le 425 crédité de la retenue, à décider en 1.390.6), CABPAIE-8 (les codes C, M, A du pointage dans
+« Congés et avances »), CABPAIE-10, CABPAIE-37, ENTREE-16, DIR-8, ENTACHATS-20/23/24, COLLAB-31. Test :
+`tests/v10/mots-1390-201.test.ts`, preuves V10DS1 à V10DS3.
+

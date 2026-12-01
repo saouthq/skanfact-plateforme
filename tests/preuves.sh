@@ -34862,6 +34862,22 @@ prouver "v10 1.390.200 : le volet reste à 340 px" web/public/plateforme/barre.c
   ".sb-panneau { position: fixed; top: 10px; left: 288px; width: 400px;" ".sb-panneau { position: fixed; top: 10px; left: 288px; width: 340px;" \
   "$V10DR4"
 
+V10DS1=$'un salarié dont seul le net change est nommé à part, jamais « rien ne change »'
+V10DS2=$'les mois s\'élident dans la paie et l\'exemple, et le RIB se renseigne'
+V10DS3=$'les rôles d\'une personne ne supposent pas un homme'
+prouver "v10 1.390.201 : un net qui change se dit « rien ne change »" modules/personnel/ecrans/cabinet/paie.js \
+  "else if (Math.abs(dNet) >= 0.0005) netSeul.push" "else if (false) netSeul.push" \
+  "$V10DS1"
+prouver "v10 1.390.201 : le RIB se demande encore" modules/personnel/ecrans/entreprise/paie.js \
+  ": aRenseigner}</td>" ": aDemander}</td>" \
+  "$V10DS2"
+prouver "v10 1.390.201 : l'exemple dit « de octobre »" web/public/v10/demo.js \
+  "label: \`Retenues sur les salaires \${deMoisFr(C.MONTHS_FR[mm - 1])} \${yy}\`" "label: \`Retenues sur les salaires de \${C.MONTHS_FR[mm - 1]} \${yy}\`" \
+  "$V10DS2"
+prouver "v10 1.390.201 : « Ce qu'il peut faire »" web/public/plateforme/equipe.js \
+  "casesRoles(donnables, m.roles, 'Ce qu\\'elle peut faire')" "casesRoles(donnables, m.roles, 'Ce qu\\'il peut faire')" \
+  "$V10DS3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

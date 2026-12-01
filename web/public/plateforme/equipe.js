@@ -229,9 +229,10 @@
   function changerRoles(o, m, donnables, fini) {
     const { esc, refuser, effacerRefus, surClic } = aides();
     o.modal(`<h2>Les rôles de ${esc(nomDe(m))}</h2>
-      <p class="small muted">Ce qu'il voit et fait dans l'entreprise. Le serveur applique ses nouveaux rôles dès maintenant ; son écran les prend la prochaine fois qu'il ouvre SkanFact.</p>
+      <p class="small muted">Ce que cette personne voit et fait dans l'entreprise. Le serveur applique ses nouveaux rôles dès maintenant ; son écran les prend la prochaine fois qu'elle ouvre SkanFact.</p>
       <form class="cpt-form" novalidate>
-        ${casesRoles(donnables, m.roles, 'Ce qu\'il peut faire')}
+        ${/* (1.390.201, issue 13 COLLAB-29) La personne, comme à l'invitation : « Ce qu'il peut faire » supposait un homme. */''}
+        ${casesRoles(donnables, m.roles, 'Ce qu\'elle peut faire')}
         <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="submit" class="btn btn-primary" id="eqp-ok">Enregistrer ses rôles</button></div>
         <p class="small cpt-alerte" role="alert"></p>
       </form>`, (racine, fermer) => {

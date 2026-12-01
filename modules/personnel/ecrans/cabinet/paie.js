@@ -732,7 +732,9 @@
       return R;
     };
     const ids = [...new Set([...bulletins, ...avants].map(b => b.salarieId))];
-    const lignes = [], calmes = [];
+    // (1.390.201, issue 10 CABPAIE-4) Un salarié dont le brut ne bouge pas mais le net si (une retenue, une avance) n'est
+    // pas « rien ne change » : Youssef perdait 100 de net sous cette phrase. Il est nommé à part, avec l'écart de son net.
+    const lignes = [], calmes = [], netSeul = [];
     ids.forEach(id => {
       const b = bulletins.find(x => x.salarieId === id), a = avants.find(x => x.salarieId === id);
       const Rb = rubriques(b), Ra = rubriques(a);
@@ -740,13 +742,16 @@
         .map(x => ({ ...x, d: KC.round3((x.apres || 0) - (x.avant || 0)) })).filter(x => Math.abs(x.d) >= 0.0005);
       if (!a && b) L2.forEach(x => { x.src = `entrée : premier bulletin${b.prorata ? ' au prorata' : ''}`; });
       if (a && !b) L2.forEach(x => { x.src = `pas de bulletin en ${mo}`; });
-      if (L2.length) L2.forEach(x => lignes.push({ nom: nomDe(id), ...x })); else calmes.push(nomDe(id));
+      const dNet = a && b ? KC.round3((Number((b.calcul || {}).net) || 0) - (Number((a.calcul || {}).net) || 0)) : 0;
+      if (L2.length) L2.forEach(x => lignes.push({ nom: nomDe(id), ...x }));
+      else if (Math.abs(dNet) >= 0.0005) netSeul.push({ nom: nomDe(id), d: dNet });
+      else calmes.push(nomDe(id));
     });
     const brutA = KC.masseSalariale(avants).brut, brutB = KC.masseSalariale(bulletins).brut;
     const somme = KC.round3(lignes.reduce((s0, x) => s0 + x.d, 0)), ecart = KC.round3(brutB - brutA), juste = Math.abs(somme - ecart) < 0.0005;
     const sg = v => `${v >= 0 ? '+' : '−'} ${money(Math.abs(v))}`;
     return `<div class="panel" id="pa-ecarts">${retour}<h2>Les écarts ${esc(KC.deMois(mo))} sur ${esc(ma)}</h2>
-      <p class="small muted">brut : ${esc(money(brutA))} en ${esc(ma)}, ${esc(money(brutB))} en ${esc(mo)} · chaque écart a sa ligne et sa source${calmes.length ? ` · ${esc(calmes.join(', '))} : rien ne change` : ''}</p>
+      <p class="small muted">brut : ${esc(money(brutA))} en ${esc(ma)}, ${esc(money(brutB))} en ${esc(mo)} · chaque écart a sa ligne et sa source${calmes.length ? ` · ${esc(calmes.join(', '))} : rien ne change` : ''}${netSeul.map(x => ` · ${esc(x.nom)} : même brut, net ${esc(sg(x.d))} (une retenue, ou sa situation)`).join('')}</p>
       ${lignes.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th>Salarié</th><th>Rubrique</th><th class="r">${esc(ma)}</th><th class="r">${esc(mo)}</th><th class="r">Écart</th><th>D'où ça vient</th></tr></thead><tbody>
       ${lignes.map(x => `<tr><td>${esc(x.nom)}</td><td>${esc(x.k)}</td><td class="r nw">${x.avant == null ? '—' : esc(money(x.avant))}</td><td class="r nw">${x.apres == null ? '—' : esc(money(x.apres))}</td><td class="r nw"><b>${esc(sg(x.d))}</b></td><td class="small muted">${esc(x.src)}</td></tr>`).join('')}
       <tr class="dc-total"><td colspan="4"><b>L'écart du brut, expliqué en entier</b></td><td class="r nw"><b>${esc(sg(somme))}</b></td><td></td></tr></tbody></table></div>` : `<p class="muted">Aucune rubrique ne change d'un mois à l'autre.</p>`}
