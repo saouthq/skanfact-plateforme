@@ -9824,3 +9824,11 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   qui nommait le champ technique (« perimetre »), et le bouton descendait sous le texte rouge. Les cases tiennent la règle
   du serveur elles-mêmes : cocher les déclarations coche la comptabilité, décocher la comptabilité décoche les
   déclarations, et un bandeau le dit.
+
+## 1.390.127 — Le délai par défaut d'un fournisseur, les mois validés d'une écriture qui revient (revue du 30/11)
+
+- **ENTACHATS-18** : un fournisseur sans délai réglé se lit « 30 jours par défaut » dans la liste (« paie à 30 jours (par
+  défaut) » y était coupé) et sur sa fiche (qui disait « non précisé » pendant que l'achat appliquait 30 jours).
+- **CABSAISIE-12** : au Cabinet, une écriture qui revient ne reste plus « 2 à générer » pour des mois de la période validée,
+  que la génération passe et nomme : la ligne dit « 2 mois en période validée, à passer à la main », et « Générer ce qui
+  manque » ne s'offre que s'il y a vraiment quelque chose à écrire.

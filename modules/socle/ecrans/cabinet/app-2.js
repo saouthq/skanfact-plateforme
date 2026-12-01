@@ -5009,24 +5009,29 @@
       if (b) b.onclick = () => versReglages('pan-guides', null, { hash: location.hash, nom: `la saisie ${/^[aeiouhéèAEIOUHÉÈ]/.test(dossier.name || '') ? 'd\'' : 'de '}${dossier.name || 'ce dossier'}` });
       return;
     }
+    // (1.390.127, revue du 30/11, CABSAISIE-12) Une occurrence de la période validée ne se génère pas (la génération la passe
+    // et la nomme) : la compter « à générer » faisait une ligne qui ne retombait jamais. Elle se dit à part, à la main.
+    const vj = String(((livresState.livre || {}).exercice || {}).valideJusqua || '');
+    const aGenerer = a => { const o = KC.occurrencesAGenerer(a, K.today()); const v = vj ? o.filter(d => d <= vj).length : 0; return { reste: o.length - v, validees: v }; };
     box.innerHTML = `${abos.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
         <th>Nom</th><th>Guide</th><th class="nw">Depuis</th><th class="nw">Tous les</th>
         <th class="r nw">Montant</th><th class="nw">État</th><th></th></tr></thead>
       <tbody>${abos.map(a => {
         const g = guides.find(x => x.id === a.guideId);
-        const reste = KC.occurrencesAGenerer(a, K.today()).length;
+        const { reste, validees } = aGenerer(a);
+        const aLaMain = validees ? `${pl(validees, 'mois')} en période validée, à passer à la main` : '';
         return `<tr data-ab="${esc(a.id)}">
           <td>${esc(a.nom || '')}</td>
           <td>${g ? esc(g.nom) : '<span class="err-inline">guide supprimé</span>'}</td>
           <td class="nw">${esc(a.depuis ? fmtJour(a.depuis) : '—')}</td>
           <td class="nw">${a.tousLesMois > 1 ? `${a.tousLesMois} mois` : 'mois'}</td>
           <td class="r nw">${esc(montant(Number(a.montant) || 0))}</td>
-          <td class="nw">${!a.actif ? '<span class="muted">suspendu</span>' : reste ? `<b>${pl(reste, 'à générer', 'à générer')}</b>` : '<span class="muted">à jour</span>'}</td>
+          <td class="nw">${!a.actif ? '<span class="muted">suspendu</span>' : reste ? `<b>${pl(reste, 'à générer', 'à générer')}</b>${aLaMain ? `<div class="small muted">${aLaMain}</div>` : ''}` : aLaMain ? `<span class="muted">${aLaMain}</span>` : '<span class="muted">à jour</span>'}</td>
           ${RowMenu.cellule('A:' + a.id, '')}</tr>`;
       }).join('')}</tbody></table></div>`
       : `<div class="sa-vide">Aucune écriture qui revient. C'est ce qui évite de ressaisir le loyer tous les mois.</div>`}
       <div class="modal-actions">
-        ${abos.some(a => a.actif && KC.occurrencesAGenerer(a, K.today()).length)
+        ${abos.some(a => a.actif && aGenerer(a).reste)
           ? '<button type="button" class="btn btn-primary" id="ab-gen">Générer ce qui manque</button>' : ''}
         <button type="button" class="btn" id="ab-new">Nouvelle écriture qui revient…</button></div>`;
     const nw = $('#ab-new', box); if (nw) nw.onclick = () => abonnementForm(root, dossier, null);

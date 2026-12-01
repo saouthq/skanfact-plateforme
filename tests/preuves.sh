@@ -31769,7 +31769,7 @@ prouver $'l6-ea10-la-commande-est-elle-partie' modules/socle/ecrans/entreprise/a
   $'        if (false) { b.disabled' \
   $'(1.387.59, ENTACHATS-10) envoyer une commande à un fournisseur sans e-mail le dit d\'abord : compléter sa fiche, ou noter qu\'elle est partie autrement'
 prouver $'l6-ea18-le-delai-par-defaut' modules/socle/ecrans/entreprise/app-1.js \
-  $'? `paie à ${pl(delaiAchat(), \'jour\')} (par défaut)` :' \
+  $'? `${pl(delaiAchat(), \'jour\')} par défaut` :' \
   $'? \'délai non précisé\' :' \
   $'les colonnes, les filtres et leurs nombres, la ville, le pied, « Régler », le menu, le clavier, le téléphone'
 prouver $'l6-ea9-transferer-depuis-stock' modules/socle/ecrans/entreprise/app-2.js \
@@ -34205,6 +34205,15 @@ V10AY2=$'décocher la comptabilité décoche les déclarations'
 prouver 'v10 1.390.126 b : la comptabilite part sans les declarations' modules/socle/ecrans/entreprise/app-1.js \
   $'else if (c === compta && !compta.checked && decl.checked) suivre(' $'else if (false) suivre(' \
   "$V10AY2"
+# (1.390.127) ENTACHATS-18, CABSAISIE-12 : le délai par défaut d'un fournisseur, et les mois validés d'une écriture qui revient
+V10AZ1=$'le délai d\'un fournisseur sans délai se dit « 30 jours par défaut »'
+prouver 'v10 1.390.127 a : la fiche dit non precise' modules/socle/ecrans/entreprise/app-1.js \
+  $'${pl(delaiAchat(), \'jour\')} <span class="mu">par défaut</span>' $'<span class="mu">non précisé</span>' \
+  "$V10AZ1"
+V10AZ2=$'les mois de la période validée ne comptent plus « à générer »'
+prouver 'v10 1.390.127 b : la periode validee reste a generer' modules/socle/ecrans/cabinet/app-2.js \
+  $'const v = vj ? o.filter(d => d <= vj).length : 0;' $'const v = 0;' \
+  "$V10AZ2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

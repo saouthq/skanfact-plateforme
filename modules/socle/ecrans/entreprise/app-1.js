@@ -16648,7 +16648,8 @@
   const lfoTrouve = (r, q) => !q || C.correspondRecherche([r.f.name, r.f.contact, r.f.matricule, r.f.email, r.f.phone, String(r.f.phone || '').replace(/\s/g, ''), r.f.city].join(' '), q);
   // (1.388.29, ENTACHATS-18) Sans délai saisi, la liste dit celui que sa facture appliquera (delaiAchat : 30 jours), pas
   // « délai non précisé » : deux écrans qui parlent du même fournisseur disent le même délai.
-  const lfoDelai = f => (f.paymentTermsDays === '' || f.paymentTermsDays == null ? `paie à ${pl(delaiAchat(), 'jour')} (par défaut)` : Number(f.paymentTermsDays) === 0 ? 'paie à réception' : `paie à ${pl(Number(f.paymentTermsDays), 'jour')}`);
+  // (1.390.127, ENTACHATS-18) Le délai par défaut se dit court (la colonne le coupait), et comme la fiche le dit.
+  const lfoDelai = f => (f.paymentTermsDays === '' || f.paymentTermsDays == null ? `${pl(delaiAchat(), 'jour')} par défaut` : Number(f.paymentTermsDays) === 0 ? 'paie à réception' : `paie à ${pl(Number(f.paymentTermsDays), 'jour')}`);
   // Régler ce qui est en retard chez un fournisseur : une pièce, sa fenêtre ; plusieurs, un seul virement (1.203.0).
   const lfoRegler = (r, done) => (r.ret.length > 1 && r.ret.every(p => (p.currency || company().currency) === company().currency) ? reglerEnsemble(r.ret, done) : supplierPaymentForm(r.ret[0], done));
 
@@ -16941,7 +16942,8 @@
     const filHtml = fil.length ? `<div class="cf-carte cf-bloc ff-fil"><div class="cf-bloc-t"><b>Le fil</b><span class="mu">du plus récent au plus ancien</span></div>
       <ol class="ff-fil-l">${fil.map(([d, t, sous, ic, ton]) => `<li><span class="ff-fil-ic ${ton}">${lfIc(ic, 14)}</span><span><span>${t}</span>${sous ? `<small>${sous}</small>` : ''}</span><time>${C.fmtDate(d)}</time></li>`).join('')}</ol></div>` : '';
 
-    const delaiDit = s.paymentTermsDays === '' || s.paymentTermsDays == null ? '<span class="mu">non précisé</span><small>l\'échéance se règle sur chaque facture</small>'
+    // (1.390.127, revue du 30/11, ENTACHATS-18) « non précisé » quand l'achat applique 30 jours : la fiche dit le délai appliqué.
+    const delaiDit = s.paymentTermsDays === '' || s.paymentTermsDays == null ? `${pl(delaiAchat(), 'jour')} <span class="mu">par défaut</span><small>le délai de SkanFact tant que tu n'en règles pas un ; chaque facture peut le changer</small>`
       : Number(s.paymentTermsDays) > 0 ? `${pl(Number(s.paymentTermsDays), 'jour')}<small>l'échéance de ses factures</small>` : 'à réception';
     const rsDit = exo ? `aucune jusqu'au ${C.fmtDate(exo.au)}<small>attestation${exo.numero ? ` ${h(exo.numero)}` : ''}${Number(s.withholdingRate) ? ` · ensuite ${pct(s.withholdingRate)} %` : ''}</small>`
       : Number(s.withholdingRate) ? `${pct(s.withholdingRate)} %<small>que tu gardes au règlement, pour l'État</small>` : 'aucune';
