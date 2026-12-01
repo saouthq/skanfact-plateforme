@@ -10637,3 +10637,11 @@ un par un (le nom, puis l'embauche, puis le brut) ; les cases obligatoires vides
 phrase les nomme toutes (« Il manque le nom, la date d'embauche et le salaire brut »). Restent à décider : l'historique
 du salaire (780 → 800 « depuis quel mois ? ») et le temps partiel, deux fonctions neuves. Test :
 `tests/v10/conges-pointes-1390-202.test.ts`, preuves V10DT1 à V10DT4.
+
+## 1.390.203 — un inventaire daté dans le futur se confirme
+
+Issue 10, CABPAIE-23 : au Cabinet, un inventaire « au 31/12/2026 » s'enregistrait le 30/11 sans un mot. Un compte daté
+d'un jour qui n'est pas encore passé n'a pas pu avoir lieu : la fenêtre le dit et demande (« Enregistrer quand même »),
+sans refuser — un comptable peut préparer la fin d'exercice, et « Reprendre l'inventaire… » le corrige une fois le compte
+fait. Le reste de CABPAIE-23 est gardé : « Ajouter un bien… » deux fois sur l'écran vide des biens (l'en-tête, en gris,
+et l'état vide) depuis la 1.345.0. Test : `tests/v10/inventaire-futur-1390-203.test.ts`, preuve V10DU1.

@@ -421,6 +421,12 @@
           const inv = lire();
           const v = KC.inventaireValide(inv);
           if (!v.ok) return toast(v.motifs[0], 'error');
+          // (1.390.203, CABPAIE-23) Un inventaire « au 31/12 » s'enregistrait le 30/11 sans un mot : un compte daté dans le
+          // futur n'a pas encore eu lieu. On demande, on ne refuse pas (un comptable peut préparer la fin d'exercice).
+          if (/^\d{4}-\d{2}-\d{2}$/.test(inv.date) && inv.date > K.today()
+            && !await confirmDialog(`Cet inventaire est daté du ${fmtJour(inv.date)}, un jour qui n'est pas encore passé`,
+              `Un inventaire dit ce qu'on a compté sur l'étagère : à cette date, rien n'a encore pu l'être. Tu pourras le reprendre une fois le compte fait. L'enregistrer maintenant ?`,
+              'Enregistrer quand même')) return;
           delete inv.refus;
           const r = await api.saveInventaire({ dossierId: dossier.id, annee: s.annee, inventaire: inv });
           s.livre = r.livre; close(); toast('Inventaire enregistré.');

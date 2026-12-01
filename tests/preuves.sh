@@ -34895,6 +34895,11 @@ prouver "v10 1.390.202 : le solde ignore le pointage" modules/personnel/ecrans/c
   "taken: KC.round3(b0.taken + p.conges)," "taken: KC.round3(b0.taken)," \
   "$V10DT3"
 
+V10DU1=$'se confirme avant d\'être enregistré, après le contrôle des lignes'
+prouver "v10 1.390.203 : un inventaire futur s'enregistre sans un mot" modules/socle/ecrans/cabinet/app-2.js \
+  "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > K.today()" "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > '9999'" \
+  "$V10DU1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
