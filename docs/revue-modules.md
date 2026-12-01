@@ -10254,3 +10254,14 @@ Tant que le RIB manque, la phrase PROPOSÉE (en français comme en anglais) ne s
 l'entreprise a écrite elle-même (« Paiement en espèces au comptoir. ») s'imprime toujours telle quelle — une phrase de
 l'utilisateur se montre, elle ne se réécrit jamais. Tests : `tests/v10/virement-sans-rib-1390-171.test.ts` et la preuve
 V10CO1.
+
+## 1.390.172 — V-10 : le numéro fiscal d'un client à l'étranger se reconnaît à sa forme
+
+La 1.387.72 ne reconnaissait un client à l'étranger qu'à la DEVISE de sa fiche : un client lyonnais facturé en dinars
+voyait « FR40123456789 » reproché (« Ni un matricule… ni un CIN : vérifie-le »), l'éditeur l'écrivait
+« MF FR40123456789 », et l'imprimé « MF / CIN ». La forme du numéro suffit : deux lettres de pays puis des chiffres
+(`numeroFiscalEtranger`, dans le moteur) ne sont ni un matricule tunisien (sept chiffres d'abord) ni un CIN (huit). La
+fiche client ne le reproche plus (« Client à l'étranger : son numéro fiscal s'écrit tel quel »), la fiche fournisseur non
+plus, l'import ne prévient plus, et l'éditeur, la fiche et la facture écrivent « N° fiscal ». La case « à l'étranger »
+et le pays restent à décider (un champ de plus sur la fiche). Tests : `tests/v10/numero-etranger-1390-172.test.ts` et la
+preuve V10CP1.

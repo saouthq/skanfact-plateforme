@@ -34550,6 +34550,11 @@ V10CO1=$'sans RIB, la phrase proposée par défaut ne s\'imprime pas'
 prouver 'v10 1.390.171 : virement sans RIB' modules/socle/moteur/core-2.js \
   "const paymentTerms = termesParDefaut && !String(company.rib || '').trim() ? '' : termesBruts;" 'const paymentTerms = termesBruts;' \
   "$V10CO1"
+# (1.390.172) V-10 : le numéro fiscal d'un client à l'étranger se reconnaît à sa forme
+V10CP1=$'la facture imprime « N° fiscal », même quand la fiche est en dinars'
+prouver 'v10 1.390.172 : numero fiscal etranger' modules/socle/moteur/core-2.js \
+  "&& !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId" '&& !matriculeBienForme(cl.matricule)) ? L.taxId' \
+  "$V10CP1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

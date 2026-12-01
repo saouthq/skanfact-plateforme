@@ -8432,7 +8432,7 @@
       const s = C.clientSummary(data, company(), c.id);
       const base = company().currency;
       const ville = String(c.address || '').split(/\n/).map(x => x.trim()).filter(Boolean).pop() || '';
-      const qui = [c.matricule ? (/^(CIN|TVA|VAT|PASS)/i.test(String(c.matricule).trim()) ? h(c.matricule) : `MF ${h(c.matricule)}`) : c.currency && C.normCurrency(c.currency) !== C.normCurrency(base) ? 'à l\'étranger' : 'sans matricule', h(ville.replace(/^\d{4}\s+/, '')), h(c.email || '')].filter(Boolean).join(' · ');
+      const qui = [c.matricule ? (/^(CIN|TVA|VAT|PASS)/i.test(String(c.matricule).trim()) ? h(c.matricule) : (C.numeroFiscalEtranger(c.matricule) ? `N° fiscal ${h(c.matricule)}` : `MF ${h(c.matricule)}`)) : c.currency && C.normCurrency(c.currency) !== C.normCurrency(base) ? 'à l\'étranger' : 'sans matricule', h(ville.replace(/^\d{4}\s+/, '')), h(c.email || '')].filter(Boolean).join(' · ');
       const derniere = s.docs.filter(d => d.type === 'facture' && d.id !== doc.id && d.number && d.status !== 'brouillon' && d.status !== 'annulée')
         .sort((a, b) => (b.date || '').localeCompare(a.date || '') || byNumberDesc(a, b))[0];
       // (maquette « Encours dépassé ») Un client en retard le dit en rouge, avec ce qui est en retard et le geste qui relance.
@@ -11731,7 +11731,8 @@
           // (1.387.72, issue 15 V-10) Un client à l'étranger (la devise de sa fiche le dit) a un numéro fiscal d'une autre
           // forme : « FR 12 345678901 » ne se reproche pas, il s'écrit tel quel.
           const dev = ($('#cf select[name=currency]', root) || {}).value || '';
-          const ailleurs = !!dev && C.normCurrency(dev) !== C.normCurrency(company().currency);
+          // (1.390.172, V-10) …et la forme du numéro le dit aussi, même sur une fiche en dinars (« FR40123456789 »).
+          const ailleurs = (!!dev && C.normCurrency(dev) !== C.normCurrency(company().currency)) || C.numeroFiscalEtranger(v);
           const mal = !ailleurs && v.trim() && !C.matriculeBienForme(v) && !/^\d{8}$/.test(mfC(v));
           z.className = 'cf-aide' + (autre ? ' ko' : '');
           z.innerHTML = autre ? `Déjà la fiche de « ${h(autre.name)} » · <a href="#/client/${h(autre.id)}" id="cf-mf-ouvrir">ouvrir sa fiche</a>`
@@ -12777,7 +12778,7 @@
         <dt>Téléphone</dt><dd>${c.phone ? telLisible(c.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
         <dt>Adresse</dt><dd>${c.address ? h(c.address).replace(/\n/g, '<br>') : '<span class="mu">—</span>'}${c.city ? `<small>${h(c.city)}</small>` : ''}</dd>
-        <dt>MF / CIN</dt><dd>${c.matricule ? mfCoupable(c.matricule) : etranger ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
+        <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : etranger ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
       <div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Ses conditions</b><span class="mu">reprises sur chaque pièce</span></div>
         <dl class="cf-dl"><dt>Retenue ${info('ed.withholding')}</dt><dd>${rsDit}</dd>
         <dt>Délai</dt><dd id="cf-delai">${delaiDit}</dd>
@@ -16601,11 +16602,11 @@
         const memeSociete = v => (racine(v) ? data.suppliers.find(x => x !== s && racine(x.matricule) === racine(v)) : null);
         const aideMf = () => {
           const v = $('#sf input[name=matricule]', root).value, z = $('#sf-mf-aide', root), autre = dejaLa(v), voisin = autre ? null : memeSociete(v);
-          const mal = v.trim() && !C.matriculeBienForme(v) && !/^\d{8}$/.test(mfC(v));
+          const etr = C.numeroFiscalEtranger(v), mal = !etr && v.trim() && !C.matriculeBienForme(v) && !/^\d{8}$/.test(mfC(v));
           z.className = 'cf-aide' + (autre ? ' ko' : '');
           z.innerHTML = autre ? `Déjà la fiche de « ${h(autre.name)} » · <a href="#/fournisseur/${h(autre.id)}" id="sf-mf-ouvrir">ouvrir sa fiche</a>`
             : voisin ? `Même société que « ${h(voisin.name)} » (${h(voisin.matricule)})${mal ? ', et il manque la fin du matricule' : ''} : un autre de ses établissements ? Sinon, <a href="#/fournisseur/${h(voisin.id)}" id="sf-mf-ouvrir">ouvrir sa fiche</a>.`
-              : mal ? MF_MAL_ECRIT : '';
+              : mal ? MF_MAL_ECRIT : etr ? 'Fournisseur à l\'étranger : son numéro fiscal s\'écrit tel quel.' : '';
           const qui = autre || voisin;
           if ($('#sf-mf-ouvrir', root)) $('#sf-mf-ouvrir', root).onclick = e => { e.preventDefault(); close(); navigate('#/fournisseur/' + qui.id); };
         };

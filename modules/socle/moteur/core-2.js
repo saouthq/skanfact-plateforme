@@ -5115,6 +5115,10 @@
   const MF_FORME = /^[0-9]{7}[A-HJ-NP-TV-Z][A-Z]{2}[0-9]{3}$/;
   const mfCompact = (v) => String(v == null ? '' : v).toUpperCase().replace(/[\s/.\-_]/g, '');
   function matriculeBienForme(v) { return MF_FORME.test(mfCompact(v)); }
+  // (1.390.172, V-10) Un numéro fiscal ÉTRANGER : deux lettres de pays, puis au moins quatre chiffres ou lettres
+  // (« FR40123456789 », « DE 123456789 », « BE0123.456.789 »). Un matricule tunisien commence par sept chiffres, un CIN par
+  // huit : la forme seule suffit à ne pas les confondre, même sur une fiche en dinars. « CIN… » et « PASS… » ne sont pas un pays.
+  function numeroFiscalEtranger(v) { const c = mfCompact(v); return /^[A-Z]{2}[0-9A-Z]{4,}$/.test(c) && /\d/.test(c) && !/^(CIN|PASS)/.test(c); }
   function matriculeLisible(v) { const c = mfCompact(v); return MF_FORME.test(c) ? `${c.slice(0, 8)}/${c[8]}/${c[9]}/${c.slice(10)}` : String(v == null ? '' : v).trim(); }
   function companyGaps(company) {
     const c = company || {};
@@ -5738,7 +5742,7 @@
 
     const contact = [company.phone, company.email, company.website].filter(Boolean).map(escapeHtml).join('<br>');
     // (issue 15 V-10) Un client à l'étranger a un numéro fiscal, pas un « MF / CIN » : il s'écrit tel quel.
-    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT') && !matriculeBienForme(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
+    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? ((cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT') && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
     // Pied de page légal : le texte libre s'il est rempli, sinon composé du nom et du matricule
     const footerBase = company.footer || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
     // (1.387.74, issue 15 V-16) « Capital 1 000 DT » se coupait en deux lignes au pied : ses espaces ne se coupent plus.
@@ -7160,7 +7164,7 @@
         if (!obj.name) refus(fournisseur ? 'le nom manque — c\'est lui qui se lit sur chaque achat.' : 'le nom manque — c\'est lui qui s\'imprime sur chaque pièce.');
         if (obj.email && !obj.email.split(/\s*,\s*/).every(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) ligne.avert.push(`l'email « ${obj.email} » n'a pas la forme d'une adresse : un envoi n'arriverait pas.`);
         // (issue 15 V-14) Un matricule de travers s'importait sans un mot. On prévient (un client étranger a une autre forme), on ne refuse pas.
-        if (obj.matricule && !matriculeBienForme(obj.matricule) && !/^\d{8}$/.test(mfCompact(obj.matricule))) ligne.avert.push(`le matricule « ${obj.matricule} » n'a ni la forme d'un matricule fiscal (1234567A/A/M/000) ni celle d'un CIN (8 chiffres) : relis-le, sauf client à l'étranger.`);
+        if (obj.matricule && !matriculeBienForme(obj.matricule) && !/^\d{8}$/.test(mfCompact(obj.matricule)) && !numeroFiscalEtranger(obj.matricule)) ligne.avert.push(`le matricule « ${obj.matricule} » n'a ni la forme d'un matricule fiscal (1234567A/A/M/000) ni celle d'un CIN (8 chiffres) : relis-le, sauf client à l'étranger.`);
         // Un RIB tunisien a vingt chiffres : un autre se garde tel quel (un IBAN étranger), et se dit avant le virement.
         if (obj.rib && !/^\d{20}$/.test(obj.rib.replace(/[\s.-]/g, ''))) ligne.avert.push(`le RIB « ${obj.rib} » n'a pas les vingt chiffres d'un RIB tunisien : relis-le avant le premier virement.`);
         if (ligne.statut === 'refus') return ligne;
@@ -7350,7 +7354,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
