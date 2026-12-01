@@ -233,7 +233,7 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
     // La pastille de l'étape cochée compte ce qu'il reste à relire, en gris ; la carte et le cadenas disent le même mot.
     await expect.poll(() => etape.locator('.pm-nb').getAttribute('title'), { timeout: 10_000 }).toBe('1 chose à relire');
     expect(await etape.locator('.pm-nb').evaluate((x) => x.classList.contains('gris'))).toBe(true);
-    expect(net(await p.locator('#pt-aregler .pa-carte-t').innerText())).toMatch(/^À relire 1 chose · les bulletins d.\S+ sont établis : plus rien ne bloque le mois/);
+    expect(net(await p.locator('#pt-aregler .pa-carte-t').innerText())).toMatch(/^À relire 1 chose · les bulletins (d'|de )\S+ sont établis : plus rien ne bloque le mois/);
     expect(net(await p.locator('#pt-valider').innerText())).toBe('Relire la dernière chose, puis valider le mois');
     expect(erreurs).toEqual([]);
     await cx.close();

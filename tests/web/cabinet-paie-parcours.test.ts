@@ -157,7 +157,8 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     await expect.poll(async () => (await A.bulletins()).filter((b) => b.contenu.valideLe === jour).length).toBe(5);
     // (1.242.0) Le toast dit ce qui est fait, et « Annuler » efface la validation du jour (la maquette « paieapres ») ;
     // validés de nouveau, ils ne changent plus.
-    expect(espace(await p.locator('#toast .toast-txt').innerText())).toMatch(/^5 bulletins validés : ils ne changent plus\. L'écriture de paie d.\S+ reste au brouillard\.$/);
+    // Le mois s'élide (« d'octobre ») ou non (« de novembre ») : le test tourne n'importe quel mois.
+    expect(espace(await p.locator('#toast .toast-txt').innerText())).toMatch(/^5 bulletins validés : ils ne changent plus\. L'écriture de paie (d'|de )\S+ reste au brouillard\.$/);
     await p.locator('#toast .toast-undo').click();
     await expect.poll(async () => (await A.bulletins()).filter((b) => b.contenu.valideLe).length).toBe(0);
     await expect.poll(() => p.locator('#pa-valider-bul').count()).toBe(1);
@@ -178,7 +179,7 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-paie-parcours-2-valides.png') });
 
     // ── 1.236.0 (C4) — « Les bulletins sont faits » : les remettre, les salaires, les déclarer ; l'écriture compte par compte ─
-    expect(espace(await p.locator('#pa-faits h3').innerText())).toMatch(/^Les bulletins d.\S+ sont faits$/);
+    expect(espace(await p.locator('#pa-faits h3').innerText())).toMatch(/^Les bulletins (d'|de )\S+ sont faits$/);
     // 1.344.0 — l'écriture de paie a son étape entre les salaires et la déclaration (elle se valide d'ici, sans la grille).
     expect(await p.locator('#pa-faits li').count()).toBe(4);
     expect(espace(await p.locator('#pa-f-salaires').innerText())).toContain('0 sur 5 payés · par Sarra');
@@ -192,7 +193,7 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     expect(espace(await p.locator('#pa-rappel').innerText())).toMatch(/^Lui rappeler(, pour le \d\d\/\d\d)?$/);
     await p.locator('#pa-rappel').click();
     await expect.poll(() => p.locator('#modal-root .modal #dm-texte').count()).toBe(1);
-    expect(await p.locator('#modal-root .modal #dm-texte').inputValue()).toMatch(/^Bonjour Sarra, les salaires d.\S+ ne sont pas tous marqués payés dans SkanFact \(0 sur 5\)\./);
+    expect(await p.locator('#modal-root .modal #dm-texte').inputValue()).toMatch(/^Bonjour Sarra, les salaires (d'|de )\S+ ne sont pas tous marqués payés dans SkanFact \(0 sur 5\)\./);
     await p.keyboard.press('Escape');
     await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
     expect(await p.locator('#pa-declarer').count()).toBe(1);

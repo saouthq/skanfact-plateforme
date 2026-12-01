@@ -25,7 +25,7 @@ describe('(1.390.199) les mots de la paie et des biens au Cabinet', () => {
     expect(app).toContain('id="im-degr-n">${esc(KC.IMMO_A_VERIFIER.tauxDegressif)} ${esc(KC.IMMO_A_VERIFIER.bascule)}</p>');
     // La subvention : la note le dit, le libellé non.
     expect(app).toContain("${lbl('Subvention reçue (DT)', 'im.subvention')}");
-    expect(v.subvention.match(/À VÉRIFIER/g)?.length).toBe(1);
+    expect(String(v.subvention).match(/À VÉRIFIER/g)?.length).toBe(1);
   });
   it('le refus nomme la case « Désignation »', () => {
     const r = KC.immoValide({ libelle: '  ', valeur: 1000, duree: 5, methode: 'lineaire', dateMiseEnService: '2026-01-01', dateAcquisition: '2026-01-01' });
