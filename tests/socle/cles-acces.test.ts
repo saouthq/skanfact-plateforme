@@ -202,8 +202,14 @@ describe('les clés d\'accès', () => {
 
     // Une clé retirée ne connecte plus.
     const cle = ((await appeler('GET', '/moi/cles', nadia.jeton)).corps.cles as { id: string }[])[0]?.id;
-    expect((await appeler('DELETE', `/moi/cles/${cle}`, nadia.jeton)).statut).toBe(200);
+    // (1.390.208) Le retrait demande le mot de passe actuel : sans lui, ou faux, la clé reste.
+    expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: '' })).corps).toMatchObject({ champ: 'motDePasse' });
+    expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: `${MDP}x` })).statut).toBeGreaterThanOrEqual(400);
+    expect((await appeler('GET', '/moi/cles', nadia.jeton)).corps.cles).toHaveLength(1);
+    expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: MDP })).statut).toBe(200);
     expect((await entrer(a)).corps).toEqual({ etat: 'refuse', motif: phrase });
+    expect((await appeler('POST', `/moi/cles/${cle}/retirer`, nadia.jeton, { motDePasse: MDP })).statut).toBe(404);
+    // L'ancienne route sans mot de passe n'existe plus.
     expect((await appeler('DELETE', `/moi/cles/${cle}`, nadia.jeton)).statut).toBe(404);
   });
 

@@ -98,6 +98,9 @@ export const GESTES_SOCLE: Geste[] = [
   // Les parties du dossier sans règle à elles : ceux qui voient toute l'entreprise.
   { code: 'socle.dossier.tout', module: 'socle', horsCle: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P } },
+  // (1.390.208) Lire ce qu'un appareil ou un membre retiré a remis : une lecture, qui se refuse en disant « voir ».
+  { code: 'socle.quarantaine.voir', module: 'socle', horsCle: true, ecrit: false,
+    roles: { proprietaire: P, administrateur: P } },
 ];
 
 // Les gestes PERSONNELS : ils ne portent sur aucune entreprise (son compte, ses appareils).

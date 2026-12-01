@@ -550,7 +550,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
   // n'importe quelle partie du dossier, et la décision revient au propriétaire (03, D8) : lire et décider sont donc les
   // gestes de ceux qui voient toute l'entreprise.
   ajouter({
-    methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.dossier.tout',
+    methode: 'GET', chemin: '/entreprises/:entreprise/quarantaine', geste: 'socle.quarantaine.voir',
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
       const r = await tx.query(`select q.id, q.appareil_nom, u.nom utilisateur, q.recue_le, q.changements

@@ -137,11 +137,15 @@ describe('les clés d\'accès, à la souris', () => {
     await ouvrirCompte(p2, `/v10/?e=${ent}#/parametres`);
     await p2.locator('#cpt-cles-liste').waitFor({ timeout: 10_000 });
     expect(await p2.locator('#cpt-cles-liste li .muted').innerText()).toMatch(/utilisée pour la dernière fois le \d{2}\/\d{2}\/\d{4}$/);
-    const retirer = p2.locator('[data-retirer-cle]');
-    await retirer.click();
-    expect(await retirer.innerText()).toBe('Oui, la retirer');
-    expect(plat(await p2.locator('#cpt-cles-alerte').innerText())).toBe('« Téléphone de Nadia » ne permettra plus d\'entrer. Tu pourras toujours te connecter avec ton adresse et ton mot de passe.');
-    await retirer.click();
+    // (1.390.208) Le retrait demande le mot de passe actuel : vide, il est refusé et la clé reste.
+    const f2 = p2.locator('#modal-root');
+    await p2.locator('[data-retirer-cle]').click();
+    expect(plat(await f2.locator('.modal p.muted').first().innerText())).toBe('« Téléphone de Nadia » ne permettra plus d\'entrer. Tu pourras toujours te connecter avec ton adresse et ton mot de passe.');
+    await f2.getByRole('button', { name: 'Retirer la clé', exact: true }).click();
+    await expect.poll(async () => f2.locator('#cpt-mdp-actuel').getAttribute('aria-invalid'), { timeout: 10_000 }).toBe('true');
+    expect(await p2.locator('#cpt-cles-liste li').count()).toBe(1);
+    await f2.locator('#cpt-mdp-actuel').fill(MDP);
+    await f2.getByRole('button', { name: 'Retirer la clé', exact: true }).click();
     await expect.poll(async () => p2.locator('#cpt-cles-liste').count(), { timeout: 10_000 }).toBe(0);
 
     await p2.evaluate(() => { sessionStorage.clear(); localStorage.clear(); });

@@ -10683,3 +10683,15 @@ DIR-8, CP-33, CABPAIE-10, -31, ENTACHATS-20, -23), de charte (ENTREE-20, CAB-24,
 qui pousse sous sa case) ou une réponse du comptable pilote (CABPAIE-3, -30). Ils étaient dispersés dans vingt sections de
 ce carnet ; ils tiennent dans `docs/a-decider.md`, chacun avec ce que l'écran fait aujourd'hui et ce qu'il faut choisir.
 Les points de sécurité n'y sont pas : le dépôt est public. Test : `tests/v10/a-decider-1390-207.test.ts`, preuve V10DY1.
+
+## 1.390.208 — les remises d'un appareil retiré et les clés d'accès
+
+Ce qu'un appareil ou un membre retiré a remis se lit par un geste de lecture à lui (« voir ce qu'un appareil ou un membre
+retiré a remis ») : un autre rôle qui le demande lit un refus qui parle de voir, plus de modifier. Seuls le propriétaire et
+un administrateur le demandent à l'ouverture d'une entreprise ; les autres rôles ne font plus partir l'appel. Une seconde
+remise de la même session s'ajoute à celle qui attend une décision (un changement déjà reçu ne s'ajoute pas deux fois) ;
+une remise déjà décidée reste telle quelle. Retirer une clé d'accès demande le mot de passe actuel, comme l'ajouter : une
+fenêtre le demande, et une case vide ou fausse laisse la clé en place. Vérifié au passage : le lien d'invitation du
+comptable ouvert par l'associé d'un autre cabinet affiche son refus (test web `lien-comptable-1390-208`). Tests :
+`tests/v10/finitions-1390-208.test.ts`, `tests/socle/quarantaine.test.ts`, `tests/socle/cles-acces.test.ts`,
+`tests/v10/pont-ouverture.test.ts`, `tests/web/cles-acces.test.ts` ; preuves V10DZ1 à V10DZ5.

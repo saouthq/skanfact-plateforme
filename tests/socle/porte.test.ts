@@ -35,6 +35,7 @@ const MATRICE: Record<string, string[]> = {
   'socle.dossier.voir':           ['✓', '✓', '✓', '✓', '✓', '✓', '✓', '✓', '✓'],
   'socle.dossier.modifier':       ['✓', '✓', '✓', '✓', '✓', '✓', '✓', '✓', 'v'],
   'socle.dossier.tout':           ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
+  'socle.quarantaine.voir':       ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
 };
 const ORDRE = ['proprietaire', 'administrateur', 'commercial', 'caissier', 'serveur', 'magasinier', 'comptabilite_interne', 'paie', 'lecture'];
 

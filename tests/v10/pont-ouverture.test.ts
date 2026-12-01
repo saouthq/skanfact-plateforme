@@ -20,7 +20,7 @@ const DOSSIER = `GET /v1/entreprises/${ENT}/dossier-v10`;
 const QUESTIONS = `GET /v1/entreprises/${ENT}/compta/questions`;
 const REMISES = `GET /v1/entreprises/${ENT}/quarantaine`;
 const ABONNEMENT = `GET /v1/entreprises/${ENT}/abonnement/etat`;
-const compte: Routes = { 'GET /v1/moi': () => ({ statut: 200, corps: { email: 'nadia@exemple.tn', entreprises: [{ id: ENT, essai: false }] } }) };
+const compte: Routes = { 'GET /v1/moi': () => ({ statut: 200, corps: { email: 'nadia@exemple.tn', entreprises: [{ id: ENT, essai: false, roles: ['proprietaire'] }] } }) };
 // Une vraie entreprise au travail : sa fiche et un devis (elle ne fait pas lire le compte).
 const entreprise: Routes = {
   ...compte,
@@ -49,6 +49,15 @@ describe('l\'ouverture d\'une entreprise, au point de contact', () => {
     void t.pont.loadData();
     await unInstant();
     expect(t.demandes).toEqual(expect.arrayContaining([DOSSIER, QUESTIONS, REMISES, ABONNEMENT]));
+  });
+
+  it('(1.390.208) un rôle qui ne décide pas des remises ne les demande pas', async () => {
+    const commercial: Routes = { 'GET /v1/moi': () => ({ statut: 200, corps: { email: 'karim@exemple.tn', entreprises: [{ id: ENT, essai: false, roles: ['commercial'] }] } }) };
+    const t = chargerPont<Pont>(ENT, commercial, {}, { SkanAbonnement });
+    void t.pont.loadData();
+    await unInstant();
+    expect(t.demandes).toEqual(expect.arrayContaining([DOSSIER, QUESTIONS, ABONNEMENT]));
+    expect(t.demandes).not.toContain(REMISES);
   });
 
   it('l\'état de l\'abonnement lu avec le dossier sert la première lecture de la v10, une fois ; les suivantes redemandent', async () => {

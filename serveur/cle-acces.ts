@@ -88,7 +88,9 @@ export async function mesCles(ctx: Contexte, qui: Qui) {
   return enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select id, nom, creee_le, utilisee_le from socle.mes_cles_acces()')).rows
     .map((c) => ({ id: String(c.id), nom: String(c.nom), creeeLe: (c.creee_le as Date).toISOString(), utiliseeLe: c.utilisee_le ? (c.utilisee_le as Date).toISOString() : null })));
 }
-export async function retirerCle(ctx: Contexte, qui: Qui, id: string): Promise<boolean> {
+export async function retirerCle(ctx: Contexte, qui: Qui, id: string, motDePasse: string): Promise<boolean | Refuse> {
+  const refus = await prouverMotDePasse(ctx, qui, motDePasse);
+  if (refus) return refus;
   return enTantQue(ctx.pool, qui.utilisateur, async (tx) => (await tx.query('select socle.retirer_cle_acces($1, $2) ok', [id, maintenantDe(ctx)])).rows[0].ok as boolean);
 }
 

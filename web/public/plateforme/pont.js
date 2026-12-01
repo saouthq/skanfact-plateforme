@@ -2887,7 +2887,13 @@
   // Les remises qui attendent une décision ; un refus ou une panne : aucune.
   /** @returns {Promise<any[]>} */
   async function lireRemises() {
-    try { return (await appel('GET', '/quarantaine')).remises || []; } catch { return []; }
+    try {
+      // (1.390.208) Seuls le propriétaire et un administrateur décident des remises : les autres rôles ne demandent rien
+      // (le serveur refuserait, et chaque page laissait ce refus au journal du navigateur).
+      const moi = /** @type {any} */ (await lireMoi()), ici = moi && (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
+      if (!ici || !(ici.roles || []).some((/** @type {string} */ r) => r === 'proprietaire' || r === 'administrateur')) return [];
+      return (await appel('GET', '/quarantaine')).remises || [];
+    } catch { return []; }
   }
   /** @param {Promise<any[]>} lues demandées au chargement, avec le dossier (`loadData`) */
   async function chargerRemises(lues) {

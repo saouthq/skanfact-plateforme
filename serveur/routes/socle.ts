@@ -397,11 +397,15 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
       return r.ok ? { statut: 201, corps: { id: r.id, nom: r.nom } } : refus(r);
     },
   });
+  // (1.390.208) Retirer une clé demande le mot de passe actuel, comme l'ajouter : la même preuve pour les deux gestes.
   ajouter({
-    methode: 'DELETE', chemin: '/moi/cles/:cle', geste: 'compte.securite.gerer',
-    traiter: async ({ qui, params }) => {
+    methode: 'POST', chemin: '/moi/cles/:cle/retirer', geste: 'compte.securite.gerer',
+    corps: z.object({ motDePasse: z.string().max(200) }),
+    traiter: async ({ qui, params, corps }) => {
       if (!qui || !uuid.safeParse(params.cle).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
-      return await retirerCle(ctx, qui, params.cle ?? '') ? { corps: { ok: true } } : { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      const r = await retirerCle(ctx, qui, params.cle ?? '', corps.motDePasse);
+      if (r !== true && r !== false) return refus(r);
+      return r ? { corps: { ok: true } } : { statut: 404, corps: { motif: motif('commun.introuvable') } };
     },
   });
 

@@ -259,20 +259,8 @@
     if ($('#cpt-cle-ajouter')) $('#cpt-cle-ajouter').onclick = () => ajouterCle(outils, redessiner);
     el.querySelectorAll('[data-retirer-cle]').forEach((b) => {
       const bouton = /** @type {HTMLElement} */ (b);
-      bouton.onclick = async () => {
-        const cle = cles.cles.find((x) => x.id === bouton.dataset.retirerCle);
-        const alerte = el.querySelector('#cpt-cles-alerte');
-        // Retirer se demande d'abord : la clé ne connectera plus personne.
-        if (!bouton.dataset.confirme) {
-          bouton.dataset.confirme = '1';
-          bouton.textContent = 'Oui, la retirer';
-          if (alerte) alerte.textContent = `« ${cle ? cle.nom : ''} » ne permettra plus d'entrer. Tu pourras toujours te connecter avec ton adresse et ton mot de passe.`;
-          return;
-        }
-        bouton.setAttribute('disabled', '');
-        try { await outils.appel('DELETE', `/moi/cles/${encodeURIComponent(String(bouton.dataset.retirerCle))}`); outils.toast('Clé d\'accès retirée.'); redessiner(); }
-        catch (x) { bouton.removeAttribute('disabled'); if (alerte) alerte.textContent = x instanceof Error ? x.message : String(x); }
-      };
+      // (1.390.208) Retirer une clé demande le mot de passe actuel, comme l'ajouter.
+      bouton.onclick = () => retirerCle(outils, cles.cles.find((x) => x.id === bouton.dataset.retirerCle), redessiner);
     });
     $('#cpt-changer-nom').onclick = () => changerNom(outils, moi.nom || '', redessiner);
     if ($('#cpt-activer')) $('#cpt-activer').onclick = () => activer(outils, methode, redessiner);
@@ -594,6 +582,26 @@
   // Un nom proposé pour la clé : celui de l'appareil, qu'on peut changer.
   const nomPropose = () => /iPhone|Android|Mobile/.test(navigator.userAgent) ? 'Mon téléphone' : /iPad|Tablet/.test(navigator.userAgent) ? 'Ma tablette' : 'Mon ordinateur';
 
+  // ── Retirer une clé : le mot de passe actuel, comme pour l'ajouter (1.390.208) ─────────────────────────────────
+  /** @param {Outils} o @param {any} cle @param {() => void} fini */
+  function retirerCle(o, cle, fini) {
+    if (!cle) return;
+    o.modal(`<h2>Retirer la clé d'accès</h2>
+      <p class="small muted">« ${esc(cle.nom)} » ne permettra plus d'entrer. Tu pourras toujours te connecter avec ton adresse et ton mot de passe.</p>
+      <form id="cpt-f" class="cpt-form" novalidate>
+        <label class="field">Ton mot de passe actuel<input type="password" id="cpt-mdp-actuel" autocomplete="current-password"></label>
+        <p class="small cpt-alerte" role="alert"></p>
+        <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="submit" class="btn btn-danger" id="cpt-ok">Retirer la clé</button></div>
+      </form>`, (racine, fermer) => {
+      const $ = (/** @type {string} */ q) => /** @type {HTMLInputElement} */ (racine.querySelector(q));
+      surClic(racine, '#cpt-ok', async () => {
+        effacerRefus(racine);
+        try { await o.appel('POST', `/moi/cles/${encodeURIComponent(String(cle.id))}/retirer`, { motDePasse: $('#cpt-mdp-actuel').value }); }
+        catch (x) { refuser(racine, x, { motDePasse: '#cpt-mdp-actuel' }); return; }
+        fermer(); o.toast('Clé d\'accès retirée.'); fini();
+      });
+    });
+  }
   // Ajouter une clé : le mot de passe actuel d'abord (une clé est un moyen d'entrer pour toujours), puis l'appareil la
   // crée — il demande l'empreinte, le visage ou son code. Un e-mail le dit à l'adresse du compte.
   /** @param {Outils} o @param {() => void} fini */

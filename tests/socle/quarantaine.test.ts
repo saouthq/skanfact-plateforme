@@ -160,6 +160,12 @@ describe('la quarantaine', () => {
     expect((await appeler('DELETE', `/entreprises/${ent}/membres/${membre}`, bureau.jeton)).statut).toBe(200);
     expect((await appeler('GET', `/entreprises/${ent}/dossier-v10`, karim)).statut).toBe(404);
     expect(await appeler('POST', '/quarantaine', karim, { entreprise: ent, changements })).toEqual({ statut: 200, corps: { recus: 1 } });
+    // (1.390.208) Une seconde remise de la même session s'ajoute à celle qui attend : le changement déjà reçu (un poste qui
+    // réessaie) ne compte pas deux fois, le nouveau est gardé à la suite.
+    const k2 = { collection: 'clients', cle: 'k2', rang: 2, revision: null, contenu: { id: 'k2', name: 'Second client de Karim' } };
+    expect(await appeler('POST', '/quarantaine', karim, { entreprise: ent, changements: [...changements, k2] })).toEqual({ statut: 200, corps: { recus: 2 } });
+    const gardees = (await admin.query('select changements from socle.quarantaine where entreprise = $1', [ent])).rows as { changements: { cle: string }[] }[];
+    expect(gardees.map((r) => r.changements.map((c) => c.cle))).toEqual([['k1', 'k2']]);
     // Jamais membre de l'autre entreprise : rien.
     const autre = await nadia();
     expect((await appeler('POST', '/quarantaine', karim, { entreprise: autre.ent, changements })).statut).toBe(401);
@@ -180,7 +186,11 @@ describe('la quarantaine', () => {
     await appeler('POST', '/moi/code', commercial, { methode: 'application' });
     const invitation = String((await appeler('POST', `/entreprises/${ent}/invitations`, bureau.jeton, { email, roles: ['commercial'] })).corps.jeton);
     expect((await appeler('POST', '/invitations/accepter', commercial, { jeton: invitation })).statut).toBe(200);
-    expect((await appeler('GET', `/entreprises/${ent}/quarantaine`, commercial)).statut).toBe(403);
+    const lu = await appeler('GET', `/entreprises/${ent}/quarantaine`, commercial);
+    expect(lu.statut).toBe(403);
+    // (1.390.208) Le refus d'une lecture dit « voir », pas « modifier ».
+    expect(String(lu.corps.motif)).toContain('voir ce qu\'un appareil ou un membre retiré a remis');
+    expect(String(lu.corps.motif)).not.toContain('modifier');
     expect((await appeler('POST', `/entreprises/${ent}/quarantaine/00000000-0000-0000-0000-000000000000`, commercial, { accepter: false })).statut).toBe(403);
     const u = String((await admin.query('select id from socle.utilisateur where email = $1', [email])).rows[0].id);
     // Une remise en attente (posée par la base) : le propriétaire la lit, le commercial ne la voit pas.
