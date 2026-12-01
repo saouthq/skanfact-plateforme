@@ -1967,6 +1967,24 @@
     </div>`;
   }
 
+  // (1.390.202, CABPAIE-8) Les jours pointés à la main sur la grille (C, M, A, D) qu'aucun congé saisi ne couvre : le
+  // bulletin les lit déjà (un « A » retire 750,000 du brut), le solde des congés les ignorait — « rien pris, ni maladie, ni
+  // sans solde » pour un salarié pointé en congé le 2, malade le 3, absent le 4. Un jour couvert par un congé retenu est
+  // déjà compté par ce congé : il ne l'est pas deux fois.
+  function pointesDeLAnnee(data, e, y) {
+    const conges = (data.leaves || []).filter(l => l.employeeId === e.id && KC.congeRetenu(l));
+    const r = { conges: 0, maladie: 0, sansSolde: 0 };
+    for (let m = 1; m <= 12; m++) {
+      KC.pointageDuMois(data, e, y, m).jours.forEach(j => {
+        if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;
+        if (j.code === 'C') r.conges += 1;
+        else if (j.code === 'M') r.maladie += 1;
+        else if (j.code === 'A') r.sansSolde += 1;
+        else if (j.code === 'D') r.sansSolde += 0.5;
+      });
+    }
+    return r;
+  }
   function vueConges(dossier, L, annee) {
     const data = donneesDuPointage(dossier, L);
     const y = Number(annee);
@@ -1974,7 +1992,13 @@
     const effetNonPayee = l => effetAbsenceNonPayee(dossier, L, l);
     const tous = KC.leavesOf(data, '', y);
     const soldes = data.employees.filter(e => ((L.salaries || []).find(x => x.id === e.id) || {}).actif)
-      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')).map(e => ({ e, b: KC.leaveBalance(data, e.id, y) }));
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')).map(e => {
+        const b0 = KC.leaveBalance(data, e.id, y), p = pointesDeLAnnee(data, e, y);
+        const b = { ...b0, taken: KC.round3(b0.taken + p.conges), remaining: KC.round3(b0.remaining - p.conges),
+          byKind: { ...b0.byKind, maladie: KC.round3((b0.byKind.maladie || 0) + p.maladie), 'sans-solde': KC.round3((b0.byKind['sans-solde'] || 0) + p.sansSolde) } };
+        return { e, b, p };
+      });
+    const pointes = soldes.some(x => x.p.conges || x.p.maladie || x.p.sansSolde);
     const nomDe = id => ((L.salaries || []).find(x => x.id === id) || {}).nom || '—';
     const droit = KC.baremesPaie(data.payrollSettings).leaveDaysPerYear;
     // Le pied borne la page AVANT qu'on la découpe (une liste raccourcie ne garde pas une page qui n'existe plus).
@@ -1992,6 +2016,7 @@
           <td class="r nw${b.remaining < 0 ? ' warn-text' : ''}"><b>${esc(joursFr(b.remaining))}</b></td>
           <td class="r nw">${b.byKind.maladie ? esc(joursFr(b.byKind.maladie)) : tiret}</td>
           <td class="r nw">${b.byKind['sans-solde'] ? esc(joursFr(b.byKind['sans-solde'])) : tiret}</td></tr>`).join('')}</tbody></table></div>
+      ${pointes ? '<p class="small muted mt" id="cg-pointes">Les jours pointés à la main sur la grille (congé, maladie, absence) comptent ici avec les congés saisis.</p>' : ''}
       ${soldes.some(x => x.b.remaining < 0) ? '<p class="small muted mt">Un solde négatif : le salarié a pris plus de jours qu\'il n\'en a acquis. Ce n\'est pas interdit, mais il faut le savoir.</p>' : ''}`
     : '<div class="empty mini">Aucun salarié en poste : le solde de chacun se calcule dès qu\'il est déclaré.</div>'}
       <div class="filters mt">${tient && (L.salaries || []).some(x => x.actif) ? '<button type="button" class="btn btn-sm" id="cg-ajouter">+ Congé ou absence…</button>' : ''}
@@ -2773,6 +2798,21 @@
         if (cinTxt && !/\d/.test(cinTxt)) return refus($('[name=cin]', f), `« ${cinTxt} » n'est pas un numéro de pièce d'identité : une carte d'identité compte huit chiffres, un passeport porte des lettres et des chiffres.`);
         if (Number(v.brut) > 50000 && !(x && Number(x.brut) === Number(v.brut))
           && !await confirmDialog('Ce salaire est très élevé', `Un salaire brut de ${money(Number(v.brut))} par mois, c'est inhabituel : un zéro de trop ? Il entrera tel quel dans chaque bulletin et dans l'écriture de paie.`, 'Enregistrer ce salaire')) return refus($('[name=brut]', f), 'Vérifie le salaire brut mensuel.');
+        // (1.390.202, CABPAIE-10) Une fiche vide disait un manque à la fois : le nom, puis (une fois le nom tapé)
+        // l'embauche, puis le brut. Les trois cases obligatoires vides se marquent ensemble, et la phrase les nomme toutes.
+        const vides = [['nom', 'le nom', !String(v.nom || '').trim()], ['embauche', 'la date d\'embauche', !v.embauche],
+          ['brut', 'le salaire brut', !(Number(v.brut) > 0)]].filter(z => z[2]);
+        if (vides.length > 1) {
+          const noms = vides.map(z => z[1]);
+          const phrase = `Il manque ${noms.slice(0, -1).join(', ')} et ${noms[noms.length - 1]} : ces cases sont obligatoires.`;
+          vides.slice(1).forEach(([n]) => {
+            const c = $(`[name=${n}]`, f); if (!c) return;
+            const m = c.closest('.field') || c;
+            m.classList.add('champ-faute'); c.setAttribute('aria-invalid', 'true');
+            m.addEventListener('input', () => { m.classList.remove('champ-faute'); c.removeAttribute('aria-invalid'); }, { once: true });
+          });
+          return refus($(`[name=${vides[0][0]}]`, f), phrase);
+        }
         const ok = KC.salarieValide(v);
         if (!ok.ok) {
           const champ = /nom/.test(ok.motif) ? 'nom' : /sortie/.test(ok.motif) ? 'sortie' : /embauche/.test(ok.motif) ? 'embauche' : /brut/.test(ok.motif) ? 'brut' : '';

@@ -34878,6 +34878,23 @@ prouver "v10 1.390.201 : « Ce qu'il peut faire »" web/public/plateforme/equipe
   "casesRoles(donnables, m.roles, 'Ce qu\\'elle peut faire')" "casesRoles(donnables, m.roles, 'Ce qu\\'il peut faire')" \
   "$V10DS3"
 
+V10DT1=$'un congé, une maladie et une absence pointés à la main se comptent chacun à sa place'
+V10DT2=$'un jour qu\'un congé retenu couvre déjà n\'est pas compté deux fois'
+V10DT3=$'le tableau des soldes ajoute les jours pointés et le dit'
+prouver "v10 1.390.202 : la maladie pointée ne compte pas" modules/personnel/ecrans/cabinet/paie.js \
+  "else if (j.code === 'M') r.maladie += 1;" "else if (j.code === 'M') r.maladie += 0;" \
+  "$V10DT1"
+prouver "v10 1.390.202 : un jour couvert par un congé compte deux fois" modules/personnel/ecrans/cabinet/paie.js \
+  "if (j.source !== 'pointe' || j.repos || conges.some(l => l.from <= j.iso && j.iso <= l.to)) return;" "if (j.source !== 'pointe' || j.repos) return;" \
+  "$V10DT2"
+V10DT4=$'une fiche de salarié vide marque ensemble toutes ses cases obligatoires'
+prouver "v10 1.390.202 : une fiche vide ne dit qu'un manque" modules/personnel/ecrans/cabinet/paie.js \
+  "        if (vides.length > 1) {" "        if (vides.length > 9) {" \
+  "$V10DT4"
+prouver "v10 1.390.202 : le solde ignore le pointage" modules/personnel/ecrans/cabinet/paie.js \
+  "taken: KC.round3(b0.taken + p.conges)," "taken: KC.round3(b0.taken)," \
+  "$V10DT3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

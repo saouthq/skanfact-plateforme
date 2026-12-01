@@ -10625,3 +10625,15 @@ Restent, à décider ou à rejouer : CABPAIE-23 (deux « Ajouter un bien… » s
 « Congés et avances »), CABPAIE-10, CABPAIE-37, ENTREE-16, DIR-8, ENTACHATS-20/23/24, COLLAB-31. Test :
 `tests/v10/mots-1390-201.test.ts`, preuves V10DS1 à V10DS3.
 
+## 1.390.202 — les jours pointés comptent dans les congés
+
+Issue 10, CABPAIE-8 : Youssef pointé « C » le 2, « M » le 3 et « A » le 4 décembre sur la grille, et « Congés et absences »
+disait « 16,5 · 0 · 16,5 · — · — » (rien pris, ni maladie, ni sans solde), pendant que le bulletin retirait déjà
+l'absence du brut. Les jours pointés à la main qu'aucun congé saisi ne couvre comptent désormais dans le tableau des
+soldes : un « C » dans « Pris » (et le solde baisse), un « M » dans « Maladie », un « A » dans « Sans solde » (une
+demi-journée « D » pour une moitié). Un jour qu'un congé retenu couvre déjà est compté une fois, par ce congé. Une ligne
+sous le tableau le dit quand des jours pointés y entrent. CABPAIE-10 : une fiche de salarié vide disait ses manques
+un par un (le nom, puis l'embauche, puis le brut) ; les cases obligatoires vides se marquent ensemble en rouge, et la
+phrase les nomme toutes (« Il manque le nom, la date d'embauche et le salaire brut »). Restent à décider : l'historique
+du salaire (780 → 800 « depuis quel mois ? ») et le temps partiel, deux fonctions neuves. Test :
+`tests/v10/conges-pointes-1390-202.test.ts`, preuves V10DT1 à V10DT4.
