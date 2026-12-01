@@ -45,8 +45,14 @@
   function texteUtile(el) {
     if (!el) return '';
     const c = el.cloneNode(true);
-    c.querySelectorAll('button.i, textarea').forEach(x => x.remove());
-    return (c.textContent || '').replace(/\s+/g, ' ').trim();
+    // (1.390.130, revue du 30/11, CP-28) Le « le … de chaque mois » autour d'un nombre n'est pas le libellé : « Jour de
+    // relance lede chaque mois » ; et les morceaux voisins (des puces « AC », « AN », « BQ ») se lisent séparés, pas
+    // « ACANBQ ».
+    c.querySelectorAll('button.i, textarea, .suffixe-av, .suffixe-ap').forEach(x => x.remove());
+    const morceaux = [];
+    const parcours = document.createTreeWalker(c, NodeFilter.SHOW_TEXT);
+    for (let n = parcours.nextNode(); n; n = parcours.nextNode()) morceaux.push(n.nodeValue || '');
+    return morceaux.join(' ').replace(/\s+/g, ' ').trim();
   }
 
   const titreDe = p => { const t = p.querySelector('h2'); return t ? texteUtile(t) : p.id; };

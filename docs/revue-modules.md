@@ -9848,3 +9848,12 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   date limite est passée se lit « à déposer, le 28/11 est passé ».
 - **C3** : « À VÉRIFIER » ne se lit plus trois fois sur la même date : l'en-tête et la carte disent la date, la légende
   seule porte « À VÉRIFIER pour ton cabinet ».
+
+## 1.390.130 — Les mots de la recherche, et ceux des rôles (revue indépendante du 30/11, CP-28, C9)
+
+- **CP-28** : la recherche des Réglages lisait « Jour de relance lede chaque mois », « jour de dépôt ledu mois suivant »
+  et « ACANBQCAODPAIEVT » : elle colle maintenant les morceaux voisins avec une espace, et indexe le libellé d'un champ
+  sans le « le … de chaque mois » qui encadre le nombre. Le même module sert les deux applications.
+- **C9** : la fenêtre « Inviter un collaborateur » et L'équipe parlaient d'« associé » et de « collaborateur » à côté d'une
+  liste qui dit « Saisie », « Saisie et validation », « Supervision » : elles disent maintenant ce que voit la
+  supervision, et ce que voient la saisie et la validation.

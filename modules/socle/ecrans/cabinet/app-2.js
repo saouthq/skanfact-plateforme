@@ -7359,8 +7359,8 @@
         <div class="scroll-x"><table class="list compact" id="eq-trace"><tbody>${equipe.trace.map(x => `<tr>
           <td class="nw muted small">${esc(fmtJour(KC.jourDeLInstant(Date.parse(x.instant))))}</td><td>${esc(x.phrase)}</td></tr>`).join('')}</tbody></table></div>` : ''}
       <p class="muted small">Chacun entre avec <strong>son propre compte</strong> et son code : les rôles disent
-      <strong>qui</strong> a validé une écriture, et évitent qu'elle le soit par quelqu'un dont ce n'est pas le travail. Un associé
-      voit tous les dossiers ; un collaborateur, ceux qu'un associé lui confie, sur la fiche du dossier : <strong>Confier à…</strong>, dans « L'équipe ».</p>`;
+      <strong>qui</strong> a validé une écriture, et évitent qu'elle le soit par quelqu'un dont ce n'est pas le travail. La supervision
+      voit tous les dossiers ; la saisie et la validation, ceux que la supervision leur confie, sur la fiche du dossier : <strong>Confier à…</strong>, dans « L'équipe ».</p>`;
 
     const add = $('#eq-add', box);
     if (add) add.onclick = () => formCollaborateur(null);
@@ -7405,7 +7405,8 @@
         ${K.ROLES_COLLAB.map(r => `<option value="${r}" ${role === r ? 'selected' : ''}>${esc(K.LIBELLE_ROLE[r])}</option>`).join('')}
       </select></label>
       <p class="muted small" id="eq-detail"></p>
-      <p class="muted small">Un associé voit tous les dossiers ; un collaborateur, ceux qu'on lui confie dans la fiche du dossier.</p>
+      ${/* (1.390.130, revue du 30/11, C9) Les rôles se nomment comme dans la liste au-dessus : « associé » et « collaborateur »
+            n'y figuraient pas. */''}<p class="muted small">La supervision voit tous les dossiers ; la saisie et la validation, ceux qu'on leur confie dans la fiche du dossier (« Confier à… »).</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="eq-ok">${c ? 'Enregistrer' : 'Inviter'}</button></div>`,
     (couche, close) => {

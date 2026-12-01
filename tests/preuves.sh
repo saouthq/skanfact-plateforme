@@ -34238,6 +34238,18 @@ V10BB2=$'« À VÉRIFIER » ne se répète plus sur la même date'
 prouver 'v10 1.390.129 c : la carte repete a verifier' modules/socle/ecrans/cabinet/app-1.js \
   $'le ${jjmm(limiteDe(prochaine, d))}</b></span>' $'le ${jjmm(limiteDe(prochaine, d))}</b> (À VÉRIFIER)</span>' \
   "$V10BB2"
+# (1.390.130) CP-28, C9 : la recherche des Réglages lit des mots, et les rôles du cabinet ont un seul vocabulaire
+V10BC1=$'la recherche des Réglages ne colle plus les morceaux voisins'
+prouver 'v10 1.390.130 a : la recherche colle les mots' web/public/v10/reglages.js \
+  $'return morceaux.join(\' \').replace(' $'return (c.textContent || \'\').replace(' \
+  "$V10BC1"
+prouver 'v10 1.390.130 b : la recherche lit le le de chaque mois' web/public/v10/reglages.js \
+  $'\'button.i, textarea, .suffixe-av, .suffixe-ap\'' $'\'button.i, textarea\'' \
+  "$V10BC1"
+V10BC2=$'les rôles du cabinet se disent par leurs noms'
+prouver 'v10 1.390.130 c : l invitation parle d associe' modules/socle/ecrans/cabinet/app-2.js \
+  $'La supervision voit tous les dossiers ; la saisie et la validation, ceux qu\'on leur confie' $'Un associé voit tous les dossiers ; un collaborateur, ceux qu\'on lui confie' \
+  "$V10BC2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
