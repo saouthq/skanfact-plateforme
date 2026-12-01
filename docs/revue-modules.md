@@ -10114,3 +10114,15 @@ des pièces quand la grille est cachée, et « Reprendre » rouvre la grille au 
 `tests/web/cabinet-reprendre.test.ts` : une pièce reçue dans le mois, la Saisie rouverte face à elle, le bandeau visible,
 puis « Reprendre » (prouvé contre l'ancien code : le bandeau existe, caché). Aussi
 `tests/v10/reprise-face-1390-157.test.ts` et la preuve V10CC1.
+
+## 1.390.158 — PONT-7 : la pièce désignée par le client arrive avec ce qu'il a désigné
+
+Depuis « Mon comptable », la cliente peut envoyer une pièce en désignant à quoi elle se rapporte : « Une pièce » › son
+achat FA-1001, ou la copie d'un chèque jointe à sa vente FAC-2026-001. Le serveur rangeait ce lien avec le message, mais
+la liste des pièces reçues du Cabinet ne le lisait pas : la facture désignée arrivait « à saisir », bouton principal
+« Saisir l'achat », et le chèque d'une vente arrivait comme un achat. Désignée sur un achat, la pièce arrive maintenant
+comme une pièce rangée : « Sarra l'a rangée dans ses achats : FA-1001… Rien à saisir : vérifie et classe. » Jointe à une
+vente, elle se range : « l'a jointe à sa vente : FAC-2026-001… Ce n'est pas un achat. » Au passage, « Joindre à un achat
+déjà saisi » ne propose plus deux fois le même numéro, ni une contre-passation. Tests : `tests/messagerie/messagerie.test.ts`
+(le serveur rend l'achat et la vente), `tests/web/pieces-designees-1390-158.test.ts` (les deux pièces à l'écran, prouvé
+contre l'ancien code), `tests/v10/piece-designee-1390-158.test.ts` et les preuves V10CD1, V10CD2.

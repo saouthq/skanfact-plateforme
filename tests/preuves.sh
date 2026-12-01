@@ -34470,6 +34470,15 @@ V10CC1=$'le bandeau ne se pose sur l\'en-tête de la grille que s\'il est visibl
 prouver 'v10 1.390.157 : le bandeau de reprise dans la grille cachée' modules/socle/ecrans/cabinet/app-2.js \
   $'(t0 && t0.offsetParent ? t0 : null) || $(\'.sx-barre\', el)' $'t0 || $(\'.sx-barre\', el)' \
   "$V10CC1"
+# (1.390.158) PONT-7 : la pièce désignée par le client arrive avec ce qu'il a désigné
+V10CD1=$'une pièce jointe à une vente se range ; jointe à un achat, elle est rangée'
+prouver $'v10 1.390.158 : la pièce d\'une vente redevient un achat à saisir' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (p.vente) return \'doc\';' $'    if (false) return \'doc\';' \
+  "$V10CD1"
+V10CD2=$'les achats proposés à « Joindre » : sans contre-passation ni miroir, un seul par numéro'
+prouver 'v10 1.390.158 : « Joindre » propose deux fois le même achat' modules/socle/ecrans/cabinet/app-1.js \
+  $'parNum.set(String(e.piece || e.id), e);' $'parNum.set(e.id, e);' \
+  "$V10CD2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

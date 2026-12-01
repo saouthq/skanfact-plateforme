@@ -2980,11 +2980,14 @@
   // (1.387.97, issue 6, CAB-5) Ce qu'on cherche dans une pièce reçue : son nom, qui l'envoie, son mot, la demande à laquelle
   // elle répond, l'achat où le client l'a rangée, son dossier. La page Pièces reçues et la palette (Ctrl K) lisent le MÊME
   // texte : deux recherches sur les mêmes pièces ne donnent qu'une réponse.
-  const pieceCorrespond = (p, q) => !q || `${(p.fichier && p.fichier.nom) || ''} ${p.de || ''} ${p.texte || ''} ${p.demande || ''} ${p.achat || ''} ${(((S && S.dossiers) || []).find(x => x.id === p.entreprise) || { name: 'Dossier retiré' }).name}`
+  const pieceCorrespond = (p, q) => !q || `${(p.fichier && p.fichier.nom) || ''} ${p.de || ''} ${p.texte || ''} ${p.demande || ''} ${p.achat || ''} ${p.vente || ''} ${(((S && S.dossiers) || []).find(x => x.id === p.entreprise) || { name: 'Dossier retiré' }).name}`
     .toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q));
   function genrePiece(p) {
     const nom = `${p.fichier.nom} ${p.demande || ''}`;
     if (p.achat) return 'rangee';
+    // (1.390.158, PONT-7) Jointe par le client à une de ses VENTES (la copie d'un chèque, un avis de virement) : ce n'est pas
+    // un achat à saisir, elle se range.
+    if (p.vente) return 'doc';
     if (/relev/i.test(nom)) return 'releve';
     if (/ticket|re[çc]u[-_ ]/i.test(nom)) return 'ticket';
     if (/contrat|bail|attestation|statut|assurance|registre|patente|kbis/i.test(nom)) return 'doc';
@@ -3081,6 +3084,7 @@
       const mot = classees ? `<div class="pc-mot fait">${PC_IC.coche}<span><b>${esc(quoiPc(p))}</b> · par ${esc(qui(p.classeePar))}, ${esc(quandPc(p.classeeLe, true))}${p.note && !['double', 'saisie'].includes(p.raison) ? ` · « ${esc(p.note)} »` : ''}</span></div>`
         : p.depot ? `<div class="pc-mot">${CL_IC.deposer}<span><b>Déposée par ${esc(String(p.de || 'le cabinet').split(' ')[0])}</b>${p.provenance ? `, reçue par ${esc(p.provenance)}` : ''} · ${esc(quandPc(p.recueLe, true))}${D.manual ? '. Dossier tenu : personne d\'autre ne la voit.' : ''}</span></div>`
         : p.achat ? `<div class="pc-mot fait">${PC_IC.coche}<span><b>${esc(p.de)} l'a rangée dans ses achats</b> : ${esc(p.achat)}. Rien à saisir : vérifie et classe.</span><a href="#/messages/${encodeURIComponent(p.entreprise)}" class="pc-lien">Répondre</a></div>`
+        : p.vente ? `<div class="pc-mot">${PC_IC.bulle}<span><b>${esc(p.de)} l'a jointe à sa vente</b> : ${esc(p.vente)}${p.texte ? ` · « ${esc(p.texte)} »` : ''}. Ce n'est pas un achat : range-la avec sa vente.</span><a href="#/messages/${encodeURIComponent(p.entreprise)}" class="pc-lien">Répondre</a></div>`
         : `<div class="pc-mot">${PC_IC.bulle}<span>${p.demande ? `Répond à ta demande : <b>« ${esc(p.demande)} »</b>${p.texte ? ` · <b>${esc(String(p.de || '').split(' ')[0])}</b> : « ${esc(p.texte)} »` : ''}` : p.texte ? `<b>${esc(p.de)}</b> : « ${esc(p.texte)} »` : `<b>${esc(p.de)}</b> l'a envoyée sans un mot`} · ${esc(quandPc(p.recueLe, true))}</span><a href="#/messages/${encodeURIComponent(p.entreprise)}" class="pc-lien">Répondre</a></div>`;
       const dl = dems.length ? `<div class="pc-dl"><span>Tes demandes :</span>${dems.slice(0, 4).map(x => `<span class="pc-dl-i${x.recueLe ? '' : ' attendue'}">${x.recueLe ? PC_IC.coche : PC_IC.attente}${esc(x.texte)}${!x.recueLe && x.pour ? ` · ${esc(fmtJourCourt(x.pour).slice(0, 5))}` : ''}</span>`).join('')}${dems.some(x => !x.recueLe) ? `<a href="#/messages/${encodeURIComponent(p.entreprise)}" class="pc-lien">Relancer</a>` : ''}</div>` : '';
       const photo = /^image\//.test(p.fichier.type);
@@ -3331,7 +3335,14 @@
     // propose (Skander, 29/10/2026 : un achat sans lien proposé à une pièce sans lien ne sert à rien).
     const dit = { total: lu && (!lu.devise || lu.devise === 'TND') ? totalLu : null, numero: lu && lu.numero, fournisseur: lu && lu.fournisseur,
       texte: `${(p.fichier && p.fichier.nom) || ''} ${p.texte || ''}`, mois: (lu && lu.date) || new Date(p.recueLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }) };
-    const tous = !livre ? [] : (livre.ecritures || []).filter(e => rubDeJournal(e.journal) === 'achats' && e.justifClient === false && !jointes.has(e.id) && !rangees.has(String(e.piece)))
+    // (1.390.158, PONT-7) Un achat ne se propose qu'une fois : sa contre-passation et son miroir ne sont pas des achats,
+    // et deux versions du même numéro (la pièce resaisie) n'en font qu'un — la plus récente.
+    const parNum = new Map();
+    for (const e of (livre ? livre.ecritures || [] : [])) {
+      if (rubDeJournal(e.journal) !== 'achats' || e.justifClient !== false || jointes.has(e.id) || rangees.has(String(e.piece)) || e.contrepasseDe || e.statut === 'contrepassee') continue;
+      parNum.set(String(e.piece || e.id), e);
+    }
+    const tous = [...parNum.values()]
       .map(e => ({ e, m: montantE(e), num: e.piece, titre: tiersE(e) || e.libelle || e.piece || 'Achat', date: e.date, montant: montantE(e) }))
       .map(o => ({ ...o, i: indiceAchatCl({ num: o.num, tiers: o.titre, objet: `${o.e.libelle || ''} ${(o.e.lignes || []).map(l => l.libelle || '').join(' ')}`, montant: o.m, mois: o.date }, dit) }))
       .sort((a, b) => (INDICES_CL.indexOf(a.i) + 1 || 9) - (INDICES_CL.indexOf(b.i) + 1 || 9) || String(b.e.date).localeCompare(String(a.e.date)));

@@ -615,6 +615,19 @@ describe('les pièces reçues du cabinet', () => {
     return ecrire(ent, client, 'entreprise', { texte: '', fichier: depot.corps.id, ...corps });
   };
 
+  it('(1.390.158, PONT-7) la pièce que le client désigne en l\'envoyant arrive avec elle : un achat comme un rangement, une vente à part', async () => {
+    const cab = await cabinet();
+    const { p: client, ent } = await cab.client('Épicerie Amel');
+    expect((await envoyer(ent, client, 'facture-fa-1001.png', { texte: 'Le justificatif de FA-1001.', piece: { genre: 'achat', id: 'p-1001', libelle: 'FA-1001 · Minoterie du Cap Bon · 4,500 DT' } })).statut).toBe(201);
+    expect((await envoyer(ent, client, 'cheque.png', { piece: { genre: 'facture', id: 'd-1', libelle: 'FAC-2026-001 · Hôtel Dar El Marsa' } })).statut).toBe(201);
+    expect((await envoyer(ent, client, 'sans-lien.png')).statut).toBe(201);
+    const l = (await boite(cab.id, cab.associe)).pieces as unknown as { fichier: { nom: string }; achat: string | null; vente: string | null }[];
+    const de = (nom: string) => l.find((x) => x.fichier.nom === nom);
+    expect(de('facture-fa-1001.png')).toMatchObject({ achat: 'FA-1001 · Minoterie du Cap Bon · 4,500 DT', vente: null });
+    expect(de('cheque.png')).toMatchObject({ achat: null, vente: 'FAC-2026-001 · Hôtel Dar El Marsa' });
+    expect(de('sans-lien.png')).toMatchObject({ achat: null, vente: null });
+  });
+
   it('le fichier d\'un client arrive à classer, avec la pièce qu\'il répond ; classé, il quitte la boîte, et se déclasse ; personne d\'autre ne le classe', async () => {
     const cab = await cabinet();
     const { p: client, ent, mandat } = await cab.client('Boulangerie El Amal');
