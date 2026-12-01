@@ -10371,3 +10371,11 @@ cours », « Terminée »), celle du titre de la fiche d'une affaire, celle des 
 des listes de prix (« en vigueur », « à venir », « terminée »). Elles passent toutes par la même règle ; la valeur rangée et
 la couleur ne changent pas. Tests : `tests/v10/pastilles-affaires-1390-182.test.ts`, `marges-retour` et `listes-prix-da`
 (le texte attendu suit), et la preuve V10CZ1.
+
+## 1.390.183 — les repères d'une ligne de pièce suivent la frappe du prix et de la remise
+
+Trouvé par le test web neuf de la 1.390.164 : la ligne d'un devis ou d'une facture dit « prix négatif » ou « remise de 100 % »
+sous elle, mais le gestionnaire de frappe ne rafraîchissait ces repères que pour la quantité. Un prix tapé « -12 » ne disait
+rien tant que la page ne se redessinait pas. Le prix HT, le prix TTC et la remise les rafraîchissent maintenant pendant la
+frappe, comme la quantité. Tests : `tests/v10/reperes-frappe-1390-183.test.ts`, `tests/web/signe-retire-1390-164.test.ts`
+(prouvé contre l'ancien code) et la preuve V10DA1.

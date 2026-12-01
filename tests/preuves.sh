@@ -34611,6 +34611,11 @@ V10CZ1=$'une pastille d\'affaire passe par statutEnTete, partout où elle se des
 prouver 'v10 1.390.182 : la pastille de la fiche d affaire' modules/socle/ecrans/entreprise/app-1.js \
   '<span class="badge ${badgeSt}">${h(statutEnTete(p.status))}</span>' '<span class="badge ${badgeSt}">${h(p.status)}</span>' \
   "$V10CZ1"
+# (1.390.183) Les repères d'une ligne de pièce suivent la frappe du prix et de la remise
+V10DA1=$'la quantité et le prix HT rafraîchissent les repères'
+prouver 'v10 1.390.183 : les repères ne suivent que la quantité' modules/socle/ecrans/entreprise/app-1.js \
+  "if (el.dataset.k === 'qty' || el.dataset.k === 'unitPrice') {" "if (el.dataset.k === 'qty') {" \
+  "$V10DA1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

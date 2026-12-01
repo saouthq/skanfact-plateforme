@@ -7808,6 +7808,7 @@
               const horsBornes = !videCh && (Number(el.value) > 100 || Number(el.value) < 0);
               el.classList.toggle('champ-faute', horsBornes);
               el.title = horsBornes ? `Une remise va de 0 à 100 % : elle est comptée à ${frChiffre(l.discount)} %.` : '';
+              { const rp = $(`[data-reperes="${i}"]`, linesBody); if (rp) rp.innerHTML = reperesCharte(l, ventes, i); }
               touch(); refreshTotals(); return;
             }
             el.classList.toggle('champ-faute', videCh);
@@ -7817,6 +7818,7 @@
               const t = Number(l.vatRate) || 0;
               l.unitPrice = r6(Number(el.value) / (1 + t / 100)); l.puTtc = Number(el.value); l.prixManuel = true;
               const g = $(`[data-htg="${i}"]`, linesBody); if (g) g.textContent = `HT ${C.money(l.unitPrice, null, C.decimalsFor(cur))} · gardé au millime`;
+              { const rp = $(`[data-reperes="${i}"]`, linesBody); if (rp) rp.innerHTML = reperesCharte(l, ventes, i); }
               touch(); refreshTotals(); return;
             }
             l[el.dataset.k] = Number(el.value);
@@ -7831,7 +7833,9 @@
                 if (champ) { champ.value = puAffiche(l); vueNum(champ); }
               }
             }
-            if (el.dataset.k === 'qty') { const rp = $(`[data-reperes="${i}"]`, linesBody); if (rp) rp.innerHTML = reperesCharte(l, ventes, i); }
+            // (1.390.183) Les repères de la ligne suivent la quantité, le prix ET la remise pendant la frappe : « prix négatif »
+            // et « remise de 100 % » ne paraissaient qu'au redessin suivant.
+            if (el.dataset.k === 'qty' || el.dataset.k === 'unitPrice') { const rp = $(`[data-reperes="${i}"]`, linesBody); if (rp) rp.innerHTML = reperesCharte(l, ventes, i); }
           } else {
             l[el.dataset.k] = el.value;
             if (el.dataset.k === 'vatRate' && saisieTtc && l.puTtc != null) {

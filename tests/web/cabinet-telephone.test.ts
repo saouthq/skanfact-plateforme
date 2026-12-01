@@ -227,4 +227,44 @@ describe('le Cabinet au téléphone', () => {
       await contexte.close();
     }
   }, 120_000);
+
+  // (1.390.160, C5) Au téléphone, l'invitation « Première fois sur cet écran ? » se posait dans le coin bas, sur « Voir mes
+  // dossiers » de la carte « Aucun mois fini à suivre » : le bouton ne recevait plus le doigt. Elle ne couvre plus un geste.
+  it('le tableau de bord d\'un cabinet qui a un dossier mais aucun mois fini, au téléphone : l\'invitation ne couvre pas « Voir mes dossiers »', async () => {
+    const associe = await personne('c5');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ferjani' })).corps.id);
+    expect((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Épicerie Ferjani' })).statut).toBe(201);
+    const contexte = await navigateur.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'fr-FR', isMobile: true, hasTouch: true });
+    await contexte.addInitScript((j) => sessionStorage.setItem('skanfact.jeton', j), associe);
+    const page = await contexte.newPage();
+    const erreurs: string[] = [];
+    page.on('pageerror', (x) => erreurs.push(x.message));
+    try {
+      await page.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/production`);
+      const bouton = page.locator('#tb-vers-dossiers');
+      await bouton.waitFor({ timeout: 15_000 });
+      await page.waitForTimeout(2500);
+      // Amené à l'écran comme le pouce le ferait (elementFromPoint ne voit que l'écran), il reçoit le doigt
+      await bouton.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      // Le bouton reçoit le doigt : l'élément sous son centre est lui (ou ce qu'il contient).
+      expect(await bouton.evaluate((b) => { const r = b.getBoundingClientRect(); const x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!x && b.contains(x); })).toBe(true);
+      // Si l'invitation s'est posée, elle ne recouvre aucun bouton, lien ou champ de la page.
+      const couvre = await page.evaluate(() => {
+        const g = document.getElementById('guide-appel'); if (!g) return [];
+        const a = g.getBoundingClientRect();
+        return [...document.querySelectorAll('#view button, #view a[href], #view input, #view select')].filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && r.left < a.right && r.right > a.left && r.top < a.bottom && r.bottom > a.top;
+        }).map((e) => (e.textContent || '').trim());
+      });
+      expect(couvre).toEqual([]);
+      await page.screenshot({ path: path.join(PHOTOS, 'cabinet-c5-tableau-390.png') });
+      await bouton.tap();
+      await expect.poll(() => page.evaluate(() => location.hash), { timeout: 10_000 }).toBe('#/dossiers');
+      expect(erreurs).toEqual([]);
+    } finally {
+      await contexte.close();
+    }
+  }, 120_000);
 });

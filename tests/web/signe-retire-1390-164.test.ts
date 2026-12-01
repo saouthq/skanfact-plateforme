@@ -94,4 +94,39 @@ describe('un signe moins retiré se voit sur la case (1.390.164, DIR-18)', () =>
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
+
+  it('« -12 » dans le prix d\'une ligne de devis : la ligne dit « prix négatif » pendant la frappe, sans refuser', async () => {
+    const sami = await personne('sami');
+    const ent = String((await api('POST', '/entreprises-essai', sami)).corps.id);
+    const cx = await contexte(sami);
+    await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/new/devis`);
+    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    // Une pièce neuve commence sans ligne : Entrée dans la barre d'ajout en pose une (comme au clavier).
+    await p.locator('#ed-ajout, #view input[data-k=label]').first().waitFor({ timeout: 10_000 });
+    if (!(await p.locator('#view input[data-k=label]').count())) await p.locator('#ed-ajout').press('Enter');
+    const designation = p.locator('#view input[data-k=label]').first();
+    await designation.waitFor({ timeout: 10_000 });
+    await designation.fill('Pose de carrelage');
+    const prix = p.locator('#view input[data-k=unitPrice]').first();
+    await prix.click();
+    await prix.press('Control+a');
+    await p.keyboard.type('-12');
+    // L'éditeur garde le signe (une case de nombre l'accepte) ; la ligne le dit, et rien n'est refusé.
+    expect(await prix.inputValue()).toMatch(/^-12/);
+    const alerte = p.locator('#view .alerte').filter({ hasText: 'prix négatif' });
+    await expect.poll(() => alerte.count(), { timeout: 5_000 }).toBe(1);
+    expect((await alerte.innerText()).replace(/\s+/g, ' ').trim()).toBe('prix négatif : une remise se met dans la colonne Remise, un remboursement se fait par un avoir');
+    // Corrigé, la phrase s'en va.
+    await prix.click();
+    await prix.press('Control+a');
+    await p.keyboard.type('12');
+    await expect.poll(() => alerte.count(), { timeout: 5_000 }).toBe(0);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });
