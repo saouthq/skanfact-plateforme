@@ -10291,3 +10291,13 @@ colonnes et « Ctrl K » à 4,37 sur #f7f9fb, « Tout le reste » et « Proprié
 en-têtes suivent — et dans ses deux copies (la grille de saisie, l'espace). Le thème sombre (4,72 à 5,05) ne change pas.
 La référence de `tests/web/coherence.test.ts` suit la nouvelle teinte. Tests : `tests/v10/contraste-gris-1390-174.test.ts`
 (le contraste CALCULÉ sur chaque fond clair) et la preuve V10CR1.
+
+## 1.390.175 — IFACE-2 : au téléphone, le Grand livre du Cabinet tient dans l'écran
+
+Au téléphone, le Grand livre du Cabinet mesurait 443 points pour 390 (519 sur le dossier d'exemple) : la liste
+« Tous les comptes » prenait la largeur de sa plus longue option (« 401 — Fournisseurs d'exploitation… »), une liste dans
+une rangée flexible ne rétrécit pas sous cette largeur, et « Exporter » sortait de l'écran. Dans une barre de filtres, au
+téléphone, une liste rétrécit maintenant à la place qu'on lui laisse (`min-width: 0`) ; l'option se lit en entière une
+fois la liste ouverte. La règle vaut pour toutes les barres de filtres des deux applications. Le Lettrage, mesuré sur les
+mêmes données, tient. Tests : `tests/web/cabinet-telephone.test.ts` mesure désormais aussi le Grand livre et le Lettrage
+au téléphone (prouvé contre l'ancienne feuille : « la page déborde : 443 points pour 390 »), et la preuve V10CS1.

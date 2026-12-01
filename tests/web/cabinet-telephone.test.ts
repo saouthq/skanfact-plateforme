@@ -77,6 +77,9 @@ describe('le Cabinet au téléphone', () => {
       // (1.171.0) Le classeur du dossier : fait pour le téléphone aussi (ses puces des mois).
       { nom: 'classeur', hash: `#/dossier/${ent}/classeur` },
       { nom: 'balance', hash: `#/dossier/${ent}/comptabilite/balance/2026`, ordinateur: true },
+      // (1.390.175, IFACE-2) Le grand livre et le lettrage : 519 et 431 points pour un écran de 390 à la revue.
+      { nom: 'grand-livre', hash: `#/dossier/${ent}/comptabilite/grand-livre/2026`, ordinateur: true },
+      { nom: 'lettrage', hash: `#/dossier/${ent}/comptabilite/lettrage/2026`, ordinateur: true },
     ];
     const faux: string[] = [];
     let vus = 0;

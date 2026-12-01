@@ -43,6 +43,10 @@
   .span-2 { grid-column: auto; }
   .editor .preview { position: static; height: auto; min-height: 420px; }
   .filters > * { flex: 1 1 100%; }
+  /* (1.390.175, IFACE-2) Une liste prend la largeur de sa plus longue option : « 401 — Fournisseurs d'exploitation… »
+     poussait le Grand livre du Cabinet à 443 points pour 390, et « Exporter » sortait de l'écran. Dans une barre, elle
+     rétrécit à la place qu'on lui laisse (l'option se lit en entier une fois la liste ouverte). */
+  .filters > select { min-width: 0; max-width: 100%; }
   /* (1.148.0) Les cases à cocher, le compte et les petits gestes d'une barre de filtres se rangent côte à côte, à leur
      taille : aux Dossiers du Cabinet, deux cases, « 1 sur 1 » et « Exporter en CSV » prenaient chacun une rangée, et la
      liste n'arrivait qu'en bas de l'écran (UX 3). */
