@@ -34263,6 +34263,19 @@ V10BD3=$'épinglée, l\'entrée rejoue son geste'
 prouver 'v10 1.390.131 c : l equipe epinglee vise une page' modules/socle/ecrans/cabinet/app-1.js \
   $'      if (GESTES_CAB[id]) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' $'      if (false) return `<div class="ligne"><button type="button" class="pl-l" data-cab-action=' \
   "$V10BD3"
+# (1.390.132) CP-27, CP-28 : l'exemple n'est pas un client tenu au cabinet ; Échap sans caisse
+V10BE1=$'la pastille « Tenus au cabinet » ne compte pas l\'exemple'
+prouver 'v10 1.390.132 a : l exemple compte parmi les tenus' modules/socle/ecrans/cabinet/app-1.js \
+  $'v === \'tenus\' ? x.d.manual && !x.d.demo : false;' $'v === \'tenus\' ? x.d.manual : false;' \
+  "$V10BE1"
+V10BE2=$'Messages ne compte pas l\'exemple parmi les clients tenus'
+prouver 'v10 1.390.132 b : Messages compte l exemple' modules/socle/ecrans/cabinet/app-1.js \
+  $'.filter(d => d.manual && !d.archived && !d.demo); // (1.390.132' $'.filter(d => d.manual && !d.archived); // (1.390.132' \
+  "$V10BE2"
+V10BE3=$'Échap ferme ce qui est ouvert, sans promettre de caisse'
+prouver 'v10 1.390.132 c : Echap promet la caisse' web/public/plateforme/barre.js \
+  $'<dd>Fermer ce qui est ouvert</dd>' $'<dd>Fermer ce qui est ouvert ; en caisse, revenir à la barre</dd>' \
+  "$V10BE3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

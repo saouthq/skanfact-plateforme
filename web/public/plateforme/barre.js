@@ -493,7 +493,7 @@
       ${cab ? `<dt><kbd>${mac ? '⌘' : 'Ctrl'}</kbd><kbd>1</kbd>…<kbd>9</kbd></dt><dd>Ouvrir un de tes dossiers (les favoris d'abord) ; <kbd>Alt</kbd> + chiffre aussi</dd>` : ''}
       <dt><kbd>[</kbd></dt><dd>Replier ou déplier la barre</dd>
       <dt><kbd>Tab</kbd></dt><dd>Passer d'un élément au suivant, dans l'ordre de lecture</dd>
-      <dt><kbd>Échap</kbd></dt><dd>Fermer ce qui est ouvert ; en caisse, revenir à la barre</dd>
+      <dt><kbd>Échap</kbd></dt><dd>Fermer ce qui est ouvert</dd>
       <dt><kbd>?</kbd></dt><dd>Afficher cette aide</dd></dl>
       <p>Les raccourcis ne s'activent jamais pendant que tu tapes dans un champ.</p></div>`;
     voile.addEventListener('click', (e) => { if (e.target === voile) fermer(true); });

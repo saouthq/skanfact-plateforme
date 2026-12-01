@@ -1272,7 +1272,7 @@
   // (1.178.0, maquette « Messages ») Le cabinet sans client en ligne : ce que fait la messagerie, et trois gestes pour qu'elle
   // vive (le code cabinet, inviter un client, préparer ses modèles) ; puis un aperçu, celui d'une vraie conversation.
   function neufMsg() {
-    const tenus = (S.dossiers || []).filter(d => d.manual && !d.archived);
+    const tenus = (S.dossiers || []).filter(d => d.manual && !d.archived && !d.demo); // (1.390.132, CP-27) l'exemple n'est pas un client
     const code = api.codeCabinet ? api.codeCabinet() : '';
     const ic = p => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
     const noms = tenus.slice(0, 3).map(d => d.name).join(', ');
@@ -3916,7 +3916,7 @@
     };
     const L = actifs.map(lignesDe);
     const VUES = [['tous', 'Tous'], ['mes', 'Les miens'], ['manque', 'Pièces manquantes'], ['tenus', 'Tenus au cabinet'], ['archives', 'Archivés']];
-    const dansVue = (v, x) => v === 'tous' ? true : v === 'mes' ? aMoi(x.d) : v === 'manque' ? x.reclame && !x.pc : v === 'tenus' ? x.d.manual : false;
+    const dansVue = (v, x) => v === 'tous' ? true : v === 'mes' ? aMoi(x.d) : v === 'manque' ? x.reclame && !x.pc : v === 'tenus' ? x.d.manual && !x.d.demo : false; // (1.390.132, CP-27) l'exemple n'est pas « tenu au cabinet »
     const compte = v => v === 'archives' ? archives.length : L.filter(x => dansVue(v, x)).length;
     const q = st.q.trim().toLowerCase();
     // (issue 12, CABPORTEFEUILLE-13) Le jumeau de l'app entreprise (lcTrouve, 1.309.0) : le téléphone se lit aussi sans ses

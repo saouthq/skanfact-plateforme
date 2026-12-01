@@ -9865,3 +9865,11 @@ volet « Le cabinet » sans épingle. Ce ne sont pas des pages mais des gestes (
 modèles) : épinglées, elles prennent place dans « Mon cabinet » et rejouent leur geste (`data-cab-action`) au lieu de viser
 une adresse qui n'existe pas. Une épingle ne survit pas à un droit perdu : l'équipe reste aux associés, les modèles à qui les
 a. Test `tests/v10/epingles-cabinet-1390-131.test.ts` ; preuves V10BD1–3.
+
+## 1.390.132 — CP-27, CP-28 : l'exemple n'est pas un client, et Échap ne promet pas de caisse
+
+La pastille « Tenus au cabinet » du portefeuille comptait le dossier d'exemple alors que la phrase juste au-dessus le mettait
+à part (« 19 clients … et le dossier d'exemple, qui ne compte pas » sous « Tenus au cabinet 20 ») ; Messages disait « Tes
+20 clients sont tenus au cabinet ». L'exemple n'entre plus dans ces deux comptes. L'aide des raccourcis disait d'Échap
+« en caisse, revenir à la barre » — la caisse est en « Prochainement » : la phrase s'arrête à « Fermer ce qui est ouvert ».
+Test `tests/v10/finitions-cabinet-1390-132.test.ts` ; preuves V10BE1–3.
