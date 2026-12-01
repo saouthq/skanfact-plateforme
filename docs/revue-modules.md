@@ -10645,3 +10645,14 @@ d'un jour qui n'est pas encore passé n'a pas pu avoir lieu : la fenêtre le dit
 sans refuser — un comptable peut préparer la fin d'exercice, et « Reprendre l'inventaire… » le corrige une fois le compte
 fait. Le reste de CABPAIE-23 est gardé : « Ajouter un bien… » deux fois sur l'écran vide des biens (l'en-tête, en gris,
 et l'état vide) depuis la 1.345.0. Test : `tests/v10/inventaire-futur-1390-203.test.ts`, preuve V10DU1.
+
+## 1.390.204 — les unités s'accordent sur les pièces imprimées
+
+Issue 13, ENTACHATS-22 : la question « Solder la commande ? » disait « Ne plus attendre le reste : 8 paquet Café moulu
+250 g », et le bon de commande imprimé « 12 paquet ». Toute pièce imprimée en français accorde désormais son unité
+(« 12 paquets », « 1 sac » ; une abréviation comme « L » ou « kg » ne prend jamais de s ; une pièce en anglais garde
+l'unité telle qu'écrite), et la question cite la désignation (« 8 paquets « Café moulu 250 g » »). Une pièce neuve, avec
+sa ligne vide, disait « aucune ligne » au-dessus de cette ligne : elle dit « aucune ligne remplie ». Un achat d'une seule
+destination ne dit plus « Ce que chaque destination coûte » mais « Ce que coûte cette destination ». Restent d'ENTACHATS-22
+les deux noms de la photo (« Photo d'un achat » / « d'une pièce », déjà retirés de l'écran) et « le plus rapide
+d'abord », introuvables dans la version du jour. Test : `tests/v10/unites-1390-204.test.ts`, preuves V10DV1 à V10DV3.

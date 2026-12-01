@@ -34900,6 +34900,19 @@ prouver "v10 1.390.203 : un inventaire futur s'enregistre sans un mot" modules/s
   "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > K.today()" "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > '9999'" \
   "$V10DU1"
 
+V10DV1=$'le bon de commande imprimé accorde ses unités en français, pas en anglais ni les abréviations'
+V10DV2=$'« Solder la commande ? » accorde l\'unité et cite la désignation'
+V10DV3=$'une pièce sans ligne remplie le dit, et un achat d\'une destination ne parle pas de « chaque »'
+prouver "v10 1.390.204 : « 12 paquet » sur la pièce imprimée" modules/socle/moteur/core-2.js \
+  "escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
+  "$V10DV1"
+prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/socle/ecrans/entreprise/app-1.js \
+  "\${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} \${x.label ? \`« \${x.label} »\` : ''}" "\${x.unit || ''} \${x.label || ''}" \
+  "$V10DV2"
+prouver "v10 1.390.204 : « chaque destination » pour une seule" modules/socle/ecrans/entreprise/app-1.js \
+  "\${dest.length > 1 ? 'Ce que chaque destination coûte' : 'Ce que coûte cette destination'}" "Ce que chaque destination coûte" \
+  "$V10DV3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

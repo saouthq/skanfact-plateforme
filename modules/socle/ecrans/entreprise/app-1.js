@@ -7884,7 +7884,7 @@
       // une unité saisie une fois reste proposée.
       const extraUnits = C.usedUnits(data, doc.lines.map(l => l.unit));
       const ventes = charte && !figee ? dernieresVentes() : null;
-      const cpt = $('#ed-compte'); if (cpt) { const nl = doc.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne'; }
+      const cpt = $('#ed-compte'); if (cpt) { const nl = doc.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne remplie'; }
       linesBody.innerHTML = doc.lines.map((l, i) => `<tr data-i="${i}">
         <td><input type="text" data-k="label" value="${h(l.label)}" placeholder="Désignation" ${ro}>${figee ? `<div class="ligne-lue">${h(l.label)}</div>` : ''}
             ${openDesc.has(i)
@@ -17392,7 +17392,8 @@
       // reçu et facturé reste) ; la solder abandonne le reste, et la page le demande en le nommant.
       if (e.target.name === 'status' && e.target.value === 'soldée' && o.status !== 'soldée' && suivi && suivi.lignes.some(x => x.reste > 0)) {
         const avant = o.status, sel = e.target;
-        const restes = suivi.lignes.filter(x => x.reste > 0).map(x => `${frChiffre(x.reste)} ${x.unit || ''} ${x.label || ''}`.replace(/\s+/g, ' ').trim());
+        // (1.390.204, ENTACHATS-22) « 8 paquet Café moulu 250 g » : l'unité s'accorde, et la désignation se cite.
+        const restes = suivi.lignes.filter(x => x.reste > 0).map(x => `${frChiffre(x.reste)} ${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} ${x.label ? `« ${x.label} »` : ''}`.replace(/\s+/g, ' ').trim());
         confirmDialog(`Ne plus attendre le reste de cette commande : ${restes.join(', ')} ? Ce qui est déjà reçu et facturé ne change pas.`, 'Ne plus attendre le reste', false, { titre: 'Solder la commande ?' })
           .then(ok => { if (ok) { o.status = 'soldée'; totaux(); } else { sel.value = avant; o.status = avant; } });
         return;
@@ -19464,7 +19465,7 @@
       const coutDest = $('#b-dest');
       if (coutDest) {
         coutDest.hidden = !(dest.length > 1 || (dest.length && p.kind === 'depense'));
-        coutDest.innerHTML = coutDest.hidden ? '' : `${lfIc('info', 14, 2)}<span>Ce que chaque destination coûte : ${dest.map(([k, lab]) => `<b>${lab} ${C.money(C.round3(t.byDestination[k] + (nd[k] || 0)), cur)}</b>`).join(' · ')}${Object.values(nd).some(v => v > 0.0005) ? `, dont ${C.money(Object.values(nd).reduce((a, v) => a + (v || 0), 0), cur)} de TVA non récupérable` : ''}.</span>`;
+        coutDest.innerHTML = coutDest.hidden ? '' : `${lfIc('info', 14, 2)}<span>${dest.length > 1 ? 'Ce que chaque destination coûte' : 'Ce que coûte cette destination'} : ${dest.map(([k, lab]) => `<b>${lab} ${C.money(C.round3(t.byDestination[k] + (nd[k] || 0)), cur)}</b>`).join(' · ')}${Object.values(nd).some(v => v > 0.0005) ? `, dont ${C.money(Object.values(nd).reduce((a, v) => a + (v || 0), 0), cur)} de TVA non récupérable` : ''}.</span>`;
       }
       // (1.157.0) La maquette de l'achat : le net sous le pouce au téléphone, la retenue « de sa fiche », le nombre de lignes,
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
@@ -19479,7 +19480,7 @@
         rsFiche.textContent = supR && Number(p.withholdingRate) > 0 && Number(p.withholdingRate) === Number(C.tauxRetenueFournisseur(supR, p.date)) ? '· de sa fiche' : noteRs && noteRs.ton === 'ok' ? '· exonéré' : sousSeuil ? `· sous ${C.money(seuilRs, company().currency)} TTC` : '';
         rsFiche.closest('.puce-champ').classList.toggle('on', Number(p.withholdingRate) > 0);
       }
-      const cpt = $('#ac-compte'); if (cpt) { const nl = p.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne'; }
+      const cpt = $('#ac-compte'); if (cpt) { const nl = p.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne remplie'; }
       $$('[data-stk]', body).forEach(el => {
         const l = p.lines[Number(el.dataset.stk)]; const it = l && l.destination === 'stock' && !l.recue ? C.itemOfLine(l, data) : null;
         if (!it || !it.tracked) { el.textContent = l && l.destination === 'immobilisation' && lignesAFicher().some(x => x.i === Number(el.dataset.stk)) ? 'fiche du bien proposée, ci-dessous' : ''; return; }

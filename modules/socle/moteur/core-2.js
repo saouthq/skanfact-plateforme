@@ -5672,7 +5672,7 @@
           <div class="lbl">${escapeHtml(l.label)}</div>
           ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}
         </td>
-        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(l.unit)}</span>` : ''}</td>
+        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
         ${remiseLigne ? `<td class="r num dim">${Number(l.discount) > 0 ? pct(Number(l.discount)) + '%' : '—'}</td>` : ''}
         ${showVat ? `<td class="r num dim">${l.vatRate}${pc}</td>` : ''}
