@@ -9993,3 +9993,13 @@ ancienne que celle qu'on quitte, c'est un retour : elle rend son défilement. La
 d'y remettre la pièce qu'on vient de quitter. Test web dans `tests/web/barre.test.ts` : quarante clients, la liste
 descendue de 700 px, une fiche, « Précédent ». Prouvé contre l'ancien code : 685 px d'écart au lieu de moins de 40. Aussi
 `tests/v10/precedent-1390-145.test.ts` et les preuves V10BR1–2.
+
+## 1.390.146 — ENTSOCLE-19 : « Créer › Dépense » s'ouvre le curseur dans la première ligne
+
+La page `#/achat/new/-/depense` s'ouvrait avec le curseur sur la page, dans aucun champ : ce qu'on tapait se perdait. Une
+pièce d'achat neuve qui s'ouvre directement sur son formulaire pose maintenant le curseur là où l'on commence, comme une
+facture neuve (1.94.0). C'est le fournisseur, ou la première ligne quand il est déjà choisi. Pour une dépense, qui part sous
+« Dépenses diverses », c'est la première ligne : on dit d'abord ce qu'on a payé. Au doigt, aucun clavier n'est imposé. Le
+curseur se pose APRÈS le dessin, car les lignes se redessinent une fois et la case visée trop tôt était remplacée. Test web
+dans `tests/web/barre.test.ts` : la dépense s'ouvre, « Abonnement logiciel » tapé s'écrit dans la ligne (prouvé contre
+l'ancien code). Aussi `tests/v10/depense-curseur-1390-146.test.ts` et la preuve V10BS1.

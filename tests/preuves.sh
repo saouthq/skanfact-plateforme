@@ -34411,6 +34411,11 @@ V10BR2=$'une entrée plus ancienne que celle'
 prouver 'v10 1.390.145 b : Precedent ne rend pas le defilement' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (!defilementARendre && defilementQuitte.has(location.hash)) defilementARendre = { hash: location.hash, ...defilementQuitte.get(location.hash) };' $'' \
   "$V10BR2"
+# (1.390.146) ENTSOCLE-19 : le curseur d'une dépense neuve
+V10BS1=$'une pièce neuve sans écran de choix pose le curseur'
+prouver 'v10 1.390.146 : la depense s ouvre sans curseur' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (debut) debut.focus({ preventScroll: true });\n    }, 0);' $'    }, 0);' \
+  "$V10BS1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

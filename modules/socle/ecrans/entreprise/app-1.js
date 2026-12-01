@@ -20177,6 +20177,16 @@
     // Le choix fait, le formulaire paraît et la question s'en va.
     const sortirDuChoix = () => { attendChoix = false; const a = $('#ac-arrivee'); if (a) a.remove(); const z = $('#view .ac-attend'); if (z) z.remove(); const e = $('#view .buy-editor'); if (e) e.classList.remove('attend-choix'); const j = $('#attach-top'); if (j) j.hidden = false; const m = $('#view .ed-tete .more'); if (m) m.hidden = false; const u = $('#ac-annuler'); if (u) u.hidden = false; };
     if ($('#ac-main')) $('#ac-main').onclick = () => { sortirDuChoix(); const b = $('[data-combo=supplierId] .combo-btn', head); if (b) b.focus(); };
+    // (1.390.146, ENTSOCLE-19) Une pièce neuve qui s'ouvre sur son formulaire (une dépense, depuis « Créer ») met le curseur
+    // là où l'on commence, comme une facture neuve : le fournisseur, ou la première ligne quand il est déjà choisi — ou quand
+    // c'est une dépense, qui part sous « Dépenses diverses » (on dit d'abord ce qu'on a payé).
+    // Après le dessin : les lignes se redessinent encore une fois, et la case visée trop tôt était remplacée.
+    if (isNew && !attendChoix && !clos) setTimeout(() => {
+      if ((document.activeElement && document.activeElement !== document.body) || $('#modal-root .modal') || !head.isConnected) return;
+      const doigt = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      const debut = p.supplierId || p.kind === 'depense' ? (doigt ? null : $('#b-lines input[data-k=label]')) : $('[data-combo=supplierId] .combo-btn', head);
+      if (debut) debut.focus({ preventScroll: true });
+    }, 0);
     if ($('#ac-cabinet-f')) {
       $('button#ac-cabinet').onclick = () => $('#ac-cabinet-f').click();
       $('#ac-cabinet-f').onchange = async e => {

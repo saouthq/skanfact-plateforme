@@ -355,6 +355,13 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     expect(Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - descendu)).toBeLessThan(40);
     // Et la flèche de l'application ne ramène pas à la fiche qu'on vient de quitter : elle sort de la pile.
     expect(await p.evaluate(() => (window as unknown as { __navStack: string[] }).__navStack.some((h) => h.startsWith('#/client/')))).toBe(false);
+    // (1.390.146, ENTSOCLE-19) « Créer › Dépense » : la pièce neuve s'ouvre le curseur dans la première ligne (« Dépenses
+    // diverses » tient lieu de fournisseur), pas sur la page : ce qu'on tape s'écrit.
+    await p.evaluate(() => { location.hash = '#/achat/new/-/depense'; });
+    await p.locator('#view #b-lines input[data-k=label]').first().waitFor({ timeout: 10_000 });
+    await expect.poll(() => p.evaluate(() => !!document.activeElement && document.activeElement.matches('#b-lines input[data-k=label]')), { timeout: 5_000 }).toBe(true);
+    await p.keyboard.type('Abonnement logiciel');
+    expect(await p.locator('#view #b-lines input[data-k=label]').first().inputValue()).toBe('Abonnement logiciel');
     expect(erreurs).toEqual([]);
     await p.context().close();
   }, 120_000);
