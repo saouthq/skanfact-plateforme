@@ -9942,3 +9942,11 @@ disait « Étape 6 sur 7 » : la bulle compte les étapes MONTRÉES, « Me guide
 compte de la bulle (`vusDe`, la même fonction pour les deux) et `pointDeReprise` le redit, dans les deux applications ;
 une pause d'avant (sans ce compte) garde l'ancien. Test `tests/v10/visite-fiche-1390-140.test.ts` ; preuves V10BM1–3 ;
 la preuve de la 1.390.9 suit la nouvelle cible.
+
+## 1.390.141 — N5, N6, N7 : l'adresse, Ctrl K au téléphone, la pastille « +N » en sombre
+
+« Écrire à Essai Hôtel Dar Zarrouk » coupait l'adresse en plein domaine (« …@darzarrouk » puis « .tn ») : elle se coupe à
+son « @ », et le numéro WhatsApp reste sur une ligne. Au téléphone, l'invite de Ctrl K était coupée (« … ou ta ») et son
+pied parlait de flèches et d'Échap : « Un dossier, une pièce, une action… » et « Touche un résultat pour l'ouvrir »
+(l'ordinateur ne change pas). En sombre, la pastille « +10 » de la campagne écrivait du blanc sur du gris clair : son
+texte prend la couleur du papier. Test `tests/v10/finitions-cabinet-1390-141.test.ts` ; preuves V10BN1–3.

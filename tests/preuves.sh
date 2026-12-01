@@ -34350,6 +34350,19 @@ V10BM3=$'comptent par la MÊME fonction'
 prouver 'v10 1.390.140 c : la pause du Cabinet compte le rang brut' modules/socle/ecrans/cabinet/app-2.js \
   $'En pause · ${rep.sur ? `${rep.num}/${rep.sur}`' $'En pause · ${rep.sur ? `${repriseI + 1}/${rep.sur}`' \
   "$V10BM3"
+# (1.390.141) N5, N6, N7 : l'adresse, Ctrl K au téléphone, la pastille « +N » en sombre
+V10BN1=$'une adresse e-mail se coupe à son'
+prouver 'v10 1.390.141 a : l adresse se coupe n importe ou' modules/socle/ecrans/cabinet/app-2.js \
+  $'String(D.email).split(\'@\').map(esc).join(\'<wbr>@\')' $'esc(D.email)' \
+  "$V10BN1"
+V10BN2=$'Ctrl K a une invite qui tient'
+prouver 'v10 1.390.141 b : le pied parle de touches au telephone' modules/socle/ecrans/cabinet/app-2.js \
+  $'const palTel = matchMedia(\'(max-width: 760px)\').matches;' $'const palTel = false;' \
+  "$V10BN2"
+V10BN3=$'la couleur du papier sur l'
+prouver 'v10 1.390.141 c : la pastille blanc sur clair' web/public/plateforme/tableau-de-bord.css \
+  $'background: var(--sb-encre); color: var(--sb-papier);' $'background: var(--sb-encre);' \
+  "$V10BN3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

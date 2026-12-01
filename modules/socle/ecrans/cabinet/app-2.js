@@ -6866,8 +6866,10 @@
     const tournee = typeof o.onDone === 'function';
     const CHEMINS = [
       ['fil', 'Messagerie SkanFact', relie ? 'conseillé' : 'pas de compte SkanFact'],
-      ['whatsapp', 'WhatsApp', tel ? esc(D.phone) : 'tu choisis le contact'],
-      ['mail', 'E-mail', D.email ? esc(D.email) : 'adresse à écrire'],
+      // (1.390.141, N5) Une adresse se coupe à son « @ », jamais au milieu (« …@darzarrouk » puis « .tn ») ; un numéro reste
+      // sur une ligne.
+      ['whatsapp', 'WhatsApp', tel ? `<span class="nw">${esc(D.phone)}</span>` : 'tu choisis le contact'],
+      ['mail', 'E-mail', D.email ? `<span class="ec-adr">${String(D.email).split('@').map(esc).join('<wbr>@')}</span>` : 'adresse à écrire'],
       ['copier', 'Copier le texte', 'pour un SMS, un autre outil'],
     ];
     let par = relie ? 'fil' : tel ? 'whatsapp' : 'mail';
@@ -9134,10 +9136,13 @@
     fermerAppelGuide();
     const root = document.createElement('div');
     root.id = 'palette-root';
+    // (1.390.141, N6) Au téléphone, l'invite tient dans la case (« … ou ta » était coupée) et le pied ne parle pas de
+    // touches qu'un écran tactile n'a pas.
+    const palTel = matchMedia('(max-width: 760px)').matches;
     root.innerHTML = `<div class="palette">
-      <input type="text" id="pal-q" placeholder="Chercher un dossier, une pièce reçue, ou taper une action…" autocomplete="off" spellcheck="false">
+      <input type="text" id="pal-q" placeholder="${palTel ? 'Un dossier, une pièce, une action…' : 'Chercher un dossier, une pièce reçue, ou taper une action…'}" autocomplete="off" spellcheck="false" aria-label="Chercher un dossier, une pièce reçue, ou une action">
       <div class="results" id="pal-res"></div>
-      <div class="hint">↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer</div></div>`;
+      <div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer'}</div></div>`;
     document.body.appendChild(root);
     const close = () => { root.remove(); document.removeEventListener('keydown', onKey, true); fermerPalette = null; };
     let sel = 0, items = [];
