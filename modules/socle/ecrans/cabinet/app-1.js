@@ -3789,7 +3789,7 @@
   const sansEcritureTb = d => { const l = (prodState.lignes || []).find(x => x.id === d.id); return !!l && !(l.mois || []).some(c => c.saisi); };
   function moisDuDossier(d, retard) {
     const tard = retard.get(d.name) || [];
-    if (tard.length) return { cl: 'tard', mot: `${tard.map(moisCourt).join(', ')} en retard`, tard: true, manqueTxt: d.manual ? '' : `${tard.map(moisCourt).join(', ')} sans déclaration` };
+    if (tard.length) return { cl: 'tard', mot: `${tard.map(moisCourt).join(', ')} en retard`, tard: true, plusVieux: [...tard].sort()[0], nTard: tard.length, manqueTxt: d.manual ? '' : `${tard.map(moisCourt).join(', ')} sans déclaration` };
     if (d.archived) return { cl: 'hors', mot: 'archivé' };
     if (debutAPreciser(d)) return { cl: 'hors', mot: 'début de mission à préciser', aPreciser: true };
     const m = moisPrecedent(K.today().slice(0, 7));
@@ -3928,7 +3928,10 @@
     let l = (q ? (st.vue === 'archives' ? base : L.concat(archives.map(lignesDe))).filter(cherche) : base)
       .filter(x => !st.suivi || (x.d.droits && x.d.droits[st.suivi]));
     l = st.tri === 'urgence' || st.vue === 'manque'
-      ? l.sort((a, b) => (b.mo.tard ? 1 : 0) - (a.mo.tard ? 1 : 0) || (b.mo.manque ? 1 : 0) - (a.mo.manque ? 1 : 0) || a.d.name.localeCompare(b.d.name, 'fr'))
+      // (1.390.136, CP-30) Parmi les retards, le plus ANCIEN d'abord, puis celui qui en a le plus : un trimestriel avec
+      // septembre seul ne passe plus devant douze dossiers en retard depuis juillet.
+      ? l.sort((a, b) => (b.mo.tard ? 1 : 0) - (a.mo.tard ? 1 : 0) || String(a.mo.plusVieux || '').localeCompare(String(b.mo.plusVieux || '')) || (b.mo.nTard || 0) - (a.mo.nTard || 0)
+        || (b.mo.manque ? 1 : 0) - (a.mo.manque ? 1 : 0) || a.d.name.localeCompare(b.d.name, 'fr'))
       : l.sort((a, b) => a.d.name.localeCompare(b.d.name, 'fr'));
     for (const id of st.choix) if (!l.some(x => x.d.id === id)) st.choix.delete(id);
     const PAR_PAGE = 25;

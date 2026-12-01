@@ -34306,6 +34306,11 @@ V10BH1=$'« Confier à… » dit qu\'une supervision voit tous les dossiers'
 prouver 'v10 1.390.135 a : la supervision suit 0 dossier' modules/socle/ecrans/cabinet/app-1.js \
   $'${c.role === \'supervision\' && !charge(c) ? \'voit tous les dossiers, n\\\'en suit aucun\' : `suit ${pl(charge(c), \'dossier\')}`}' $'suit ${pl(charge(c), \'dossier\')}' \
   "$V10BH1"
+# (1.390.136) CP-30 : par urgence, le retard le plus ancien d'abord
+V10BI1=$'le dossier en retard depuis juillet passe devant celui qui n\'a que septembre'
+prouver 'v10 1.390.136 a : l urgence trie les retards par nom' modules/socle/ecrans/cabinet/app-1.js \
+  $'|| String(a.mo.plusVieux || \'\').localeCompare(String(b.mo.plusVieux || \'\')) || (b.mo.nTard || 0) - (a.mo.nTard || 0)' $'' \
+  "$V10BI1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

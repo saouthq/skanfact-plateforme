@@ -9901,3 +9901,10 @@ le donne à quelqu'un ». Corrige aussi une erreur de syntaxe de la 1.390.134 (u
 `try` d'une ligne avalait son `}`), que la vérification de syntaxe ne voyait pas : elle ne lisait que l'app entreprise, elle
 lit désormais les quatre écrans assemblés. Test `tests/v10/suivi-cabinet-1390-135.test.ts` ; preuve V10BH1 ; preuve
 `lot0-c6` mise à jour.
+
+## 1.390.136 — CP-30 : « Par urgence », le retard le plus ancien d'abord
+
+« Par urgence » mettait les dossiers en retard avant les autres, mais entre eux par ordre alphabétique : un trimestriel qui
+n'avait que septembre en retard passait 2ᵉ, devant douze dossiers en retard depuis juillet. Le plus ancien mois en retard
+décide, puis le nombre de mois en retard, puis le nom. `moisDuDossier` porte les deux (`plusVieux`, `nTard`), calculés
+comme la pastille. Test `tests/v10/urgence-1390-136.test.ts` (le tri joué sur quatre dossiers) ; preuve V10BI1.
