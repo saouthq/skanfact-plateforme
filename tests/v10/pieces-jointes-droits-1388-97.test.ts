@@ -98,7 +98,8 @@ describe('(1.388.97) un fichier joint se lit avec les droits de sa pièce', () =
     // Le commercial ne lit pas la paie : le contrat est refusé, en le disant.
     const refus = await lire(commercial, contrat.file);
     expect(refus.statut).toBe(403);
-    expect(String(refus.corps.motif)).toContain('« Contrat Sami Trabelsi.pdf » est joint à une pièce que ton rôle ne lit pas');
+    // (1.390.186) Le refus ne nomme plus le fichier.
+    expect(String(refus.corps.motif)).toContain('Ce fichier est joint à une pièce que ton rôle ne lit pas');
     expect(refus.corps.contenu).toBeUndefined();
     // Le magasinier ne lit ni la paie ni les achats.
     expect((await lire(magasinier, contrat.file)).statut).toBe(403);

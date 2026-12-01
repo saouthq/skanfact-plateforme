@@ -168,13 +168,13 @@ export function filtrer<O extends { collection: string; cle: string }>(roles: st
 // (1.388.97) Un fichier joint se lit avec les droits de la pièce qui le porte : un fichier rangé sur la fiche d'un salarié
 // ne s'ouvre pas pour qui ne lit pas la paie. Les copies techniques (pièces supprimées) n'ouvrent rien ; une version
 // écartée ouvre ce qu'elle copie, avec les droits de ce qu'elle copie.
+// (1.390.186) Il suit TOUTES les pièces qui le portent : recopier son identifiant dans une fiche qu'on écrit ne l'ouvre
+// pas, tant qu'une autre pièce qui le porte reste fermée à ce rôle. Les copies techniques ne comptent ni pour ni contre.
 export function fichierVisible(roles: string[], refs: { collection: string; cle: string; contenu: unknown }[]): boolean {
-  return refs.some((r) => {
-    if (r.collection === 'deleted' || (r.collection === '_racine' && r.cle === 'deleted')) return false;
-    if (r.collection === 'conflictArchive') return archiveVisible(roles, r.contenu);
-    if (r.collection === '_racine' && r.cle === 'conflictArchive') return false;
-    return permet(roles, regleDe(r.collection, r.cle).voir, false);
-  });
+  const porteuses = refs.filter((r) => r.collection !== 'deleted' && !(r.collection === '_racine' && (r.cle === 'deleted' || r.cle === 'conflictArchive')));
+  return porteuses.length > 0 && porteuses.every((r) => r.collection === 'conflictArchive'
+    ? archiveVisible(roles, r.contenu)
+    : permet(roles, regleDe(r.collection, r.cle).voir, false));
 }
 
 // Avant d'écrire : chaque changement doit être permis ; sinon rien n'est écrit, et le refus nomme la partie.

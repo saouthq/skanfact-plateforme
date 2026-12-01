@@ -61,7 +61,7 @@ export function routesPiecesJointes(): Route<never>[] {
         const refs = (await tx.query(`select collection, cle, contenu from socle.dossier_v10 where entreprise = $1 and strpos(contenu::text, $2) > 0`,
           [params.entreprise ?? '', `"${params.fichier}"`])).rows as { collection: string; cle: string; contenu: unknown }[];
         if (refs.length ? !fichierVisible(roles, refs) : f.depose_par !== qui.utilisateur) {
-          return { statut: 403, corps: { motif: motif('pieces_jointes.cachee', { nom: f.nom }), bouton: null } };
+          return { statut: 403, corps: { motif: motif('pieces_jointes.cachee'), bouton: null } };
         }
       }
       return { corps: { nom: f.nom, type: f.type, taille: f.contenu.length, contenu: f.contenu.toString('base64') } };

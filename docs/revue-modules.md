@@ -10398,3 +10398,12 @@ administrateur. Les autres suites du dossier — devis, proformas, bons de comma
 qui écrit ses pièces (les ventes pour les devis et les bons, la caisse pour les tickets, la comptabilité pour les OD, les
 achats pour les commandes fournisseur). Une suite qu'on ne connaît pas demande de voir toute l'entreprise. Un compteur
 inchangé ne gêne personne. Tests : `tests/v10/compteurs-role-1390-185.test.ts` et la preuve V10DC1.
+
+## 1.390.186 — un fichier joint suit toutes les pièces qui le portent
+
+Depuis la 1.388.97, un fichier joint se lit avec les droits de la pièce qui le porte. Il suit maintenant TOUTES les
+pièces qui le portent : il s'ouvre pour un rôle qui les lit toutes, et le propriétaire l'ouvre toujours. Les copies
+techniques (pièces supprimées, versions écartées à la racine) ne comptent ni pour ni contre. Et le refus ne nomme plus le
+fichier (« Ce fichier est joint à une pièce que ton rôle ne lit pas »). Tests :
+`tests/v10/pieces-jointes-porteuses-1390-186.test.ts`, `tests/v10/pieces-jointes-droits-1388-97.test.ts` (le texte
+attendu suit) et la preuve V10DD1.

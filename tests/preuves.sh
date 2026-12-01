@@ -34628,6 +34628,14 @@ V10DC1=$'le magasinier ne déplace ni les devis, ni les OD, ni les commandes fou
 prouver 'v10 1.390.185 : les autres compteurs ouverts à tous' serveur/v10/numerotation.ts \
   "        if (roles && JSON.stringify(avant[k]) !== JSON.stringify(apres[k])) garderUneSuite(roles, k);" '' \
   "$V10DC1"
+# (1.390.186) Un fichier joint suit toutes les pièces qui le portent
+V10DD1=$'le commercial et le magasinier recopient l\'identifiant du contrat d\'un salarié : toujours refusé, sans son nom'
+prouver 'v10 1.390.186 : une seule porteuse lisible suffit' serveur/v10/droits.ts \
+  "  return porteuses.length > 0 && porteuses.every((r) => r.collection === 'conflictArchive'" "  return porteuses.length > 0 && porteuses.some((r) => r.collection === 'conflictArchive'" \
+  "$V10DD1"
+prouver 'v10 1.390.186 : le refus nomme le fichier' serveur/v10/textes.ts \
+  "  'pieces_jointes.cachee': 'Ce fichier est joint" "  'pieces_jointes.cachee': 'Le fichier « Sami » est joint" \
+  "$V10DD1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
