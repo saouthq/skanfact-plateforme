@@ -10136,3 +10136,12 @@ de 500 lignes, le pied le dit : « tout d'un coup, l'écran peut ralentir — «
 gardent comme avant. Test web dans `tests/web/pagination-entreprise-1352.test.ts` : 520 prestations au catalogue, « Tout »
 prévient, la page rouverte repart à 25, 100 se garde (prouvé contre l'ancien code). Aussi
 `tests/v10/tout-visite-1390-159.test.ts` et la preuve V10CE1.
+
+## 1.390.160 — C5 : l'invitation ne couvre pas un geste de la page
+
+Au téléphone, l'invitation « Première fois sur cet écran ? » se pose dans le coin bas, au-dessus des onglets. Sur une page
+courte, elle couvrait un geste : au Tableau de bord du Cabinet, la carte « Aucun mois fini à suivre pour l'instant » et son
+bouton « Voir mes dossiers », qui ne recevait plus le doigt. Elle ne couvre plus jamais un bouton, un lien ou un champ de la
+page : dans ce cas elle ne s'ouvre pas, « Guide-moi » s'allume à sa place (la visite y est), et la vue ne compte pas, pour
+qu'elle se propose une autre fois. Test : `tests/v10/invitation-couvre-1390-160.test.ts` et la preuve V10CF1 ; le parcours
+web au téléphone est joué avec la vérification de fin de groupe.

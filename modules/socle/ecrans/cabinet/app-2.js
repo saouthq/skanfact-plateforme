@@ -8933,8 +8933,6 @@
     // Un écran asynchrone n'a pas encore son en-tête : l'invitation attend le bouton (`poserGuideMoi`).
     if (!bouton) { appelEnAttente = cle; return; }
     fermerAppelGuide();
-    if (!reprise) visitesPoser(e => { e.vues[cle] = (e.vues[cle] || 0) + 1; });
-    visiteProposeeIci = true;
     const coul = CV.couleurDe(p);
     const el = document.createElement('div');
     el.className = 'guide-appel' + (coul ? ' th-' + coul : '');
@@ -8982,6 +8980,17 @@
     }
     el._fermer = fermer;
     placer();
+    // (1.390.160, C5) Au téléphone, l'invitation se pose dans le coin bas : sur une page courte, elle couvrait un geste de la
+    // page (« Voir mes dossiers » du Tableau de bord), qui ne recevait plus le doigt. Elle ne couvre jamais un geste : elle
+    // ne s'ouvre pas, « Guide-moi » s'allume à sa place, et la vue ne compte pas (elle se proposera une autre fois).
+    const r0 = el.getBoundingClientRect();
+    const couvre = window.innerWidth <= 760 && $$('#view button, #view a[href], #view input, #view select').some(b => {
+      const q = b.getBoundingClientRect();
+      return q.width && q.height && q.top < r0.bottom && q.bottom > r0.top && q.left < r0.right && q.right > r0.left;
+    });
+    if (couvre) { fermer(); bouton.classList.add('guide-moi-signale'); visiteProposeeIci = false; return; }
+    if (!reprise) visitesPoser(e => { e.vues[cle] = (e.vues[cle] || 0) + 1; });
+    visiteProposeeIci = true;
     document.addEventListener('mousedown', dehors, true);
     document.addEventListener('keydown', clavier, true);
     window.addEventListener('resize', placer);

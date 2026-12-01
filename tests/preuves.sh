@@ -34484,6 +34484,11 @@ V10CE1=$'« Tout » choisi ne s\'écrit pas dans les préférences ; un ancien �
 prouver 'v10 1.390.159 : « Tout » reste gardé' modules/socle/ecrans/entreprise/app-1.js \
   $'return n && PAGE_SIZES.some(p => p[0] === n) ? n : 25;' $'return PAGE_SIZES.some(p => p[0] === n) ? n : 25;' \
   "$V10CE1"
+# (1.390.160) C5 : l'invitation ne couvre pas un geste de la page
+V10CF1=$'au téléphone, une invitation qui couvrirait un bouton de la page ne s\'ouvre pas, et « Guide-moi » s\'allume'
+prouver 'v10 1.390.160 : invitation sur un geste' modules/socle/ecrans/cabinet/app-2.js \
+  $'    if (couvre) { fermer(); bouton.classList.add(\'guide-moi-signale\'); visiteProposeeIci = false; return; }' $'    if (false) { fermer(); }' \
+  "$V10CF1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
