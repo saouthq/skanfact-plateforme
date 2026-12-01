@@ -10656,3 +10656,13 @@ sa ligne vide, disait « aucune ligne » au-dessus de cette ligne : elle dit « 
 destination ne dit plus « Ce que chaque destination coûte » mais « Ce que coûte cette destination ». Restent d'ENTACHATS-22
 les deux noms de la photo (« Photo d'un achat » / « d'une pièce », déjà retirés de l'écran) et « le plus rapide
 d'abord », introuvables dans la version du jour. Test : `tests/v10/unites-1390-204.test.ts`, preuves V10DV1 à V10DV3.
+
+## 1.390.205 — les cases des rôles se visent
+
+Issue 13, COLLAB-31 : dans la fenêtre « Les rôles de … », les cases à cocher mesuraient 14 px ; elles passent à 18 px (la
+ligne entière reste cliquable). Reste, voulu depuis la 1.390.38 : `#/licences` s'ouvre à un caissier et dit qu'aucune clé
+de signature n'est installée sur cet ordinateur — elle ne montre rien à qui n'en a pas. Restent à décider : ENTREE-16
+(une inscription sur une adresse déjà prise renvoie à « Bon retour » sans dire pourquoi — le dire révélerait qu'un compte
+existe), DIR-8 (l'exemple s'appelle « Entreprise d'essai de … » pendant que la vraie entreprise est « en essai » : le nom
+naît dans la base, à la création du compte) et ENTACHATS-24 (rien ne dit qu'une fenêtre longue défile ; une ombre de
+défilement changerait toutes les fenêtres). Test : `tests/v10/roles-cases-1390-205.test.ts`, preuve V10DW1.

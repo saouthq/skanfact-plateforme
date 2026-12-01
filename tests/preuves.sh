@@ -34913,6 +34913,11 @@ prouver "v10 1.390.204 : « chaque destination » pour une seule" modules/socle/
   "\${dest.length > 1 ? 'Ce que chaque destination coûte' : 'Ce que coûte cette destination'}" "Ce que chaque destination coûte" \
   "$V10DV3"
 
+V10DW1=$'une case de rôle fait 18 px et garde sa taille quand la phrase passe sur deux lignes'
+prouver "v10 1.390.205 : les cases des rôles restent à 14 px" web/public/plateforme/equipe.css \
+  ".eqp-case input { flex: none; margin-top: 1px; width: 18px; height: 18px; }" ".eqp-case input { flex: none; margin-top: 3px; }" \
+  "$V10DW1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
