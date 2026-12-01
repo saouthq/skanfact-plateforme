@@ -3348,6 +3348,19 @@
     nouvellesGardees = { t: Date.now(), l };
     return l;
   };
+  // (1.390.126, revue du 30/11, ROLE-2) Les déclarations se préparent depuis la comptabilité : le serveur refuse l'une sans
+  // l'autre, et le refus tombait APRÈS le clic, en nommant le champ technique. Les cases tiennent la règle elles-mêmes, et
+  // le disent : cocher « Les déclarations » coche « La comptabilité » ; décocher la comptabilité décoche les déclarations.
+  document.addEventListener('change', e => {
+    const c = e.target;
+    if (!(c instanceof HTMLInputElement) || !c.matches('[data-perimetre]')) return;
+    const boite = c.closest('#mandat-perimetre') || document;
+    const compta = boite.querySelector('[data-perimetre="comptabilite"]'), decl = boite.querySelector('[data-perimetre="declarations"]');
+    if (!compta || !decl) return;
+    const suivre = (x, v, dit) => { x.checked = v; x.dispatchEvent(new Event('change', { bubbles: true })); toast(dit); };
+    if (c === decl && decl.checked && !compta.checked) suivre(compta, true, 'Les déclarations se préparent depuis ta comptabilité : « La comptabilité » est cochée aussi.');
+    else if (c === compta && !compta.checked && decl.checked) suivre(decl, false, 'Sans la comptabilité, ton cabinet ne prépare pas tes déclarations : « Les déclarations » est décochée aussi.');
+  });
   // « Changer de caissier » (brique 123) depuis la barre : seulement là où il marche, le poste de la caisse.
   window.__caissePoste = () => !!(caisseEtat && caisseEtat.posteDeCaisse);
   window.__changerCaissier = () => changerDeCaissier();

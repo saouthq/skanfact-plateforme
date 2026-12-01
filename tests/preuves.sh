@@ -34196,6 +34196,15 @@ V10AX4=$'le pont transmet les rôles et les arrivées'
 prouver 'v10 1.390.125 f : le pont perd les arrivees' web/public/plateforme/pont.js \
   $'arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : [];' $'arrivees = [];' \
   "$V10AX4"
+# (1.390.126) ROLE-2 : les déclarations suivent la comptabilité, avant le clic
+V10AY1=$'cocher les déclarations coche la comptabilité'
+prouver 'v10 1.390.126 a : les declarations partent sans la comptabilite' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (c === decl && decl.checked && !compta.checked) suivre(' $'if (false) suivre(' \
+  "$V10AY1"
+V10AY2=$'décocher la comptabilité décoche les déclarations'
+prouver 'v10 1.390.126 b : la comptabilite part sans les declarations' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (c === compta && !compta.checked && decl.checked) suivre(' $'else if (false) suivre(' \
+  "$V10AY2"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

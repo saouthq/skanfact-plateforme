@@ -9817,3 +9817,10 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - Qui gère l'équipe (propriétaire, administrateur) lit dans la cloche « Yassine a rejoint l'équipe : Commercial » pendant
   quatorze jours ; la nouvelle ouvre Paramètres › L'équipe. La lecture du dossier ne rend que le nom, les rôles et la date
   d'arrivée, et seulement à qui gère l'équipe ; chacun reçoit ses propres rôles.
+
+## 1.390.126 — Les déclarations suivent la comptabilité (revue indépendante du 30/11, ROLE-2)
+
+- Inviter ou confier un dossier avec « Les déclarations » sans « La comptabilité » se refusait après le clic, par une phrase
+  qui nommait le champ technique (« perimetre »), et le bouton descendait sous le texte rouge. Les cases tiennent la règle
+  du serveur elles-mêmes : cocher les déclarations coche la comptabilité, décocher la comptabilité décoche les
+  déclarations, et un bandeau le dit.
