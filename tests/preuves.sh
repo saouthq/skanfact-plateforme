@@ -18418,7 +18418,7 @@ prouver 'le premier pas « Inviter mon comptable » qui laisse le curseur au dé
 " "" \
   "le client invite par e-mail ; le comptable crée son compte et son cabinet par le lien"
 prouver 'une pièce neuve qui laisse le curseur nulle part' modules/socle/ecrans/entreprise/app-1.js \
-  $'      if (debut) debut.focus({ preventScroll: true });' $'      void debut;' \
+  $'      if (debut) debut.focus({ preventScroll: true });\n    }\n  };' $'      void debut;\n    }\n  };' \
   'au clavier, chaque case d'\''une ligne se nomme : le titre de sa colonne et le numéro de sa ligne'
 # (1.272.0) Les quatre suivantes visent le menu de la charte (rowmenu.js), que « ⋯ » ouvre depuis le lot 4 de la facture.
 prouver 'un menu « ▾ » qui laisse le curseur sur son bouton' web/public/v10/rowmenu.js \
