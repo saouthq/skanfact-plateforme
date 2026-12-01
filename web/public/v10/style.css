@@ -423,6 +423,9 @@ main { --main-haut: 32px; --main-bas: 48px; flex: 1; overflow-y: auto; scrollbar
    d'une ligne à trois : sans hauteur réservée, la fenêtre se recentrait et « Enregistrer » bougeait
    sous le curseur à chaque chiffre. Ce qui apparaît ne pousse rien. */
 .annonce-stable { min-height: 3lh; font-size: 12px; line-height: 1.4; }
+/* (1.390.200, GEST-23) La place d'un refus qui paraît au-dessus des boutons : deux lignes, gardées vides. */
+.refus-stable { min-height: 2lh; line-height: 1.4; }
+.refus-stable > p { margin: 0; }
 /* 10.14.0 — une annonce qui peut devenir un ENCADRÉ (les points à régler de « Clôturer jusqu'à… »)
    réserve la hauteur de l'encadré de trois lignes, marges comprises : 3lh ne comptait que le texte, et
    la fenêtre grandissait de 13 px au moment où l'on choisissait le mois. */

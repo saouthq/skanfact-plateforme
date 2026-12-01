@@ -1595,7 +1595,9 @@
     if (guideNeuf) appelEnAttente = '';
     surveillerGuideMoi();
     // (1.152.0) Le dossier où l'on entre devient le dossier ouvert de la barre.
-    if (route === 'dossier' && arg && (S.dossiers || []).some(d => d.id === decodeURIComponent(arg))) prefs.set('dossierOuvert', decodeURIComponent(arg));
+    // (1.390.200, issue 12 K-N2) Les pièces et les messages D'UN dossier aussi : Ctrl K « facture-acier » ouvrait les pièces
+    // de la Quincaillerie pendant que la barre gardait « Dossier ouvert · Société de Transport » et ses liens.
+    if (['dossier', 'pieces', 'messages'].includes(route) && arg && (S.dossiers || []).some(d => d.id === decodeURIComponent(arg))) prefs.set('dossierOuvert', decodeURIComponent(arg));
     drawNav();
     // La pastille compte EXACTEMENT les lignes de la page Relances. Deux chiffres pour la même chose
     // faisaient douter de tout le reste.
@@ -8275,7 +8277,9 @@
                             <div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-sm btn-primary" id="lv-vers-saisie">Voir le brouillard</button></div></div>`
                       : s.livre && s.livreEtat === 'ouvert'
                         ? `<div class="empty mini">Aucune écriture sur cette période : elles arrivent par la saisie, un relevé de banque, ou les pièces que ton client enregistre dans SkanFact.
-                            <div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-sm btn-primary" id="lv-vers-saisie">Saisir une première pièce</button></div></div>`
+                            ${/* (1.390.200, issue 12 K-N4) Un livre neuf se remplit aussi d'un tableur ou du FEC de l'ancien logiciel :
+                                  l'import vivait dans la barre du livre-journal, que l'état vide ne dessine pas. */''}
+                            <div class="modal-actions" style="justify-content:flex-start"><button class="btn btn-sm btn-primary" id="lv-vers-saisie">Saisir une première pièce</button><button class="btn btn-sm" id="lv-reimport">Importer un tableur ou un FEC…</button></div></div>`
                         : `<div class="empty mini">Aucune écriture sur cette période.</div>`)
                       : s.onglet === 'journal' ? vueJournal(lignes)
                         : s.onglet === 'grand-livre' ? vueGrandLivre(lignes)

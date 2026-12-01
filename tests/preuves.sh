@@ -34845,6 +34845,23 @@ prouver "v10 1.390.199 : le bouton dit « Un salarié »" modules/personnel/ecra
   'id="pa-salarie">+ Déclarer un salarié…</button>' 'id="pa-salarie">+ Un salarié…</button>' \
   "$V10DQ3"
 
+V10DR1=$'la barre du Cabinet suit le dossier des pièces et des messages, pas seulement celui de sa fiche'
+V10DR2=$'un livre neuf et vide propose d\'importer un tableur ou un FEC, à côté de la première saisie'
+V10DR3=$'le refus de « Régulariser… » a sa place réservée au-dessus des boutons'
+V10DR4=$'un volet du menu fait 400 px, et sa phrase tient sur trois lignes'
+prouver "v10 1.390.200 : la barre ne suit que la fiche" modules/socle/ecrans/cabinet/app-1.js \
+  "if (['dossier', 'pieces', 'messages'].includes(route) && arg" "if (['dossier'].includes(route) && arg" \
+  "$V10DR1"
+prouver "v10 1.390.200 : le livre vide n'offre pas l'import" modules/socle/ecrans/cabinet/app-1.js \
+  'Saisir une première pièce</button><button class="btn btn-sm" id="lv-reimport">Importer un tableur ou un FEC…</button>' 'Saisir une première pièce</button>' \
+  "$V10DR2"
+prouver "v10 1.390.200 : le refus de la régularisation pousse les boutons" modules/personnel/ecrans/entreprise/paie.js \
+  '<div class="small refus-stable"><p class="small warn-text" id="rg-refus"' '<div class="small"><p class="small warn-text" id="rg-refus"' \
+  "$V10DR3"
+prouver "v10 1.390.200 : le volet reste à 340 px" web/public/plateforme/barre.css \
+  ".sb-panneau { position: fixed; top: 10px; left: 288px; width: 400px;" ".sb-panneau { position: fixed; top: 10px; left: 288px; width: 340px;" \
+  "$V10DR4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

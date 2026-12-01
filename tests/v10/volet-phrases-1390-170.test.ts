@@ -13,7 +13,8 @@ describe('1.390.170 — les phrases des volets du menu se lisent', () => {
     const r = css.match(/\.sb-panneau \.pl-t span\.d \{([^}]*)\}/);
     expect(r).not.toBeNull();
     const regle = r ? r[1] : '';
-    expect(regle).toMatch(/-webkit-line-clamp:\s*2/);
+    // (1.390.200, GEST-24) Trois lignes dans un volet de 400 px : deux ne suffisaient pas (mesuré : 20 phrases sur 26 coupées).
+    expect(regle).toMatch(/-webkit-line-clamp:\s*[23]/);
     expect(regle).not.toMatch(/white-space:\s*nowrap/);
   });
 

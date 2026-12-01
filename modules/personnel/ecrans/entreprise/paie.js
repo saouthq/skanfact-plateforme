@@ -97,7 +97,9 @@
         if (!maj.length || !hm) return `<p class="small muted" id="rg-hs-non">Des heures sup oubliées ? Règle d'abord leurs majorations dans « Les horaires » : le montant se calculera ici.</p>`;
         return `<div class="rg-hs" id="rg-hs"><span class="small"><b>Des heures oubliées ?</b> Calcule le montant :</span><input type="text" inputmode="decimal" data-montant id="rg-hs-h" class="num" placeholder="4" aria-label="Le nombre d'heures"><span class="small">h à</span><select id="rg-hs-m" aria-label="La majoration">${maj.map(x => `<option value="${x}">+ ${pct(x)} %</option>`).join('')}</select><span class="small muted" id="rg-hs-r"></span></div>`;
       })()}
-      <p class="small warn-text" id="rg-refus" role="status" aria-live="polite" hidden></p>
+      ${/* (1.390.200, issue 16 GEST-23) Le refus garde sa place : apparu au-dessus des boutons, il poussait « Porter sur
+            octobre » de 26 px sous le curseur. */''}
+      <div class="small refus-stable"><p class="small warn-text" id="rg-refus" role="status" aria-live="polite" hidden></p></div>
       <div class="modal-actions">${opts && opts.rectificatif && peutEcrireAuCabinet() ? '<button type="button" class="btn" id="rg-rect" style="margin-inline-end:auto" title="Ton cabinet refait le bulletin du mois, au lieu d\'une ligne sur le mois suivant">Demander un rectificatif…</button>' : ''}<button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="rg-ok">Porter sur ${h(nomCible)}</button></div>`, (root, fermer) => {
       if ($('#rg-hs', root)) {
         const calc = () => {

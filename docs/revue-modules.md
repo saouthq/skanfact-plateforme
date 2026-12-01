@@ -10597,3 +10597,18 @@ pointage dit « Ouvrir les taux de la paie… », la fenêtre où il mène. CABP
 barre se voit dans Chrome ; un Mac aux barres masquées ne la montre qu'au défilement). Restent pour plus tard
 CABPAIE-31 (deux listes d'étapes, un choix de page) et CABPAIE-34 (un bien de 2019 marqué « repris de 2025 », pas
 reproduit). Test : `tests/v10/cabpaie-1390-199.test.ts`, preuves V10DQ1 à V10DQ3.
+
+## 1.390.200 — la barre suit le dossier, un livre neuf s'importe, le volet se lit
+
+Issue 12, K-N2 : au Cabinet, Ctrl K vers les pièces d'un autre dossier laissait la barre sur l'ancien (« Dossier ouvert ·
+Société de Transport » au-dessus des pièces de la Quincaillerie) : la barre suit aussi les pages « Pièces » et « Messages »
+d'un dossier. K-N4 : un livre neuf et vide ne proposait que « Saisir une première pièce » ; il propose aussi « Importer un
+tableur ou un FEC… », le même geste que la barre du livre-journal. K-N3 (la phrase d'aide de la palette) était déjà
+réglée en 1.390.139 : mesurée, elle se lit entière. Issue 16, GEST-24 : dans un volet de 340 px, vingt phrases sur
+vingt-six restaient coupées à deux lignes (« Ce que tu as vraiment en caisse et … ») ; le volet passe à 400 px et trois
+lignes, où vingt-quatre se lisent entières (mesuré ; les deux autres sont des textes de module, entiers au survol).
+GEST-23 : le refus de « Régulariser… » garde sa place au-dessus des boutons au lieu de pousser « Porter sur octobre » de
+26 px. Reste à décider : le refus générique des fenêtres (`refus()`, écrit sous son champ) pousse encore ce qui le suit
+(« Nouveau mouvement », 17 px) ; le poser par-dessus couvrirait le champ suivant. CAB-17 et DIR-25 étaient déjà corrigés
+(contre-vérification du 30/11). Test : `tests/v10/restes-1390-200.test.ts`, preuves V10DR1 à V10DR4.
+
