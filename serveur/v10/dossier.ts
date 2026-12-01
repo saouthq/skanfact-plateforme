@@ -23,7 +23,7 @@ import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonS
 import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
 import { regle } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
-import { archiveVisible, mesRoles, permet, verifierEcriture } from './droits.ts';
+import { archiveVisible, marqueEcrivable, mesRoles, permet, verifierEcriture } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
 import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
@@ -302,6 +302,19 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
         const a = actuels.get('_racine/conflictArchive')?.contenu;
         const caches = Array.isArray(a) ? a.filter((e) => !archiveVisible(roles, e)) : [];
         c.contenu = [...caches, ...c.contenu.filter((e) => archiveVisible(roles, e))];
+      }
+      // (1.390.188) Une marque de suppression suit les droits de la liste qu'elle vise : ni posée, ni effacée par qui n'écrit
+      // pas cette liste ; à la racine, celles qu'on n'a pas le droit de poser sont écartées, celles d'un autre restent.
+      if (c.collection === 'deleted') {
+        const a = actuels.get(`deleted/${c.cle}`)?.contenu;
+        if ((a !== undefined && !marqueEcrivable(roles, a)) || (c.contenu !== null && !marqueEcrivable(roles, c.contenu))) {
+          throw new Refus('v10.partie_interdite', { valeurs: { partie: t('v10.partie.deleted') } });
+        }
+      }
+      if (c.collection === '_racine' && c.cle === 'deleted' && Array.isArray(c.contenu)) {
+        const a = actuels.get('_racine/deleted')?.contenu;
+        const gardees = Array.isArray(a) ? a.filter((e) => !marqueEcrivable(roles, e)) : [];
+        c.contenu = [...gardees, ...c.contenu.filter((e) => marqueEcrivable(roles, e))];
       }
     }
   }

@@ -10420,3 +10420,12 @@ jauge) et les preuves V10DE1 et V10DE2.
 
 Au passage : le refus « une période payée d'avance commence le … » (migration 0250) entre au catalogue des textes
 (`textes/base.ts`) — le test du catalogue le réclamait.
+
+## 1.390.188 — une marque de suppression suit les droits de la liste qu'elle vise
+
+Quand on supprime une pièce, l'écran garde une marque (« cette pièce de telle liste a été supprimée ») ; la fusion d'un
+autre poste s'en sert pour retirer la pièce de son côté. Ces marques s'écrivaient par n'importe quel rôle qui écrit dans le
+dossier. Elles suivent maintenant les droits de la liste qu'elles visent : on ne pose ni n'efface la marque d'une pièce
+qu'on n'a pas le droit d'écrire ; une marque sans liste nommée demande de voir toute l'entreprise. À la racine (la liste
+entière en un champ), les marques qu'on n'a pas le droit de poser sont écartées et celles d'un autre restent. Tests :
+`tests/v10/marques-suppression-1390-188.test.ts` et la preuve V10DF1.

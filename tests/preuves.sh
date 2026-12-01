@@ -34645,6 +34645,14 @@ prouver 'v10 1.390.187 : une suite descendante passe' commun/compte.ts \
 prouver "v10 1.390.187 : le serveur ne juge pas l'évident" serveur/mot-de-passe.ts \
   "  if (motDePasseEvident(motDePasse)) {" "  if (false && motDePasseEvident(motDePasse)) {" \
   "$V10DE2"
+# (1.390.188) Une marque de suppression suit les droits de la liste qu'elle vise
+V10DF1=$'liste et racine : le commercial ne marque pas un salarié supprimé ; le magasinier marque son mouvement'
+prouver 'v10 1.390.188 : une marque se pose sans le droit de sa liste' serveur/v10/dossier.ts \
+  "        if ((a !== undefined && !marqueEcrivable(roles, a)) || (c.contenu !== null && !marqueEcrivable(roles, c.contenu))) {" "        if (false) {" \
+  "$V10DF1"
+prouver 'v10 1.390.188 : à la racine, toutes les marques passent' serveur/v10/dossier.ts \
+  "        c.contenu = [...gardees, ...c.contenu.filter((e) => marqueEcrivable(roles, e))];" "        c.contenu = [...gardees, ...c.contenu];" \
+  "$V10DF1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

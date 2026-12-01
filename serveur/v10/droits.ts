@@ -126,6 +126,13 @@ export function archiveVisible(roles: string[], e: unknown): boolean {
   const kind = e && typeof e === 'object' && !Array.isArray(e) && typeof (e as { kind?: unknown }).kind === 'string' ? (e as { kind: string }).kind : '';
   return permet(roles, (kind ? regleDe('_racine', kind) : TOUT).voir, false);
 }
+// (1.390.188) Une marque de suppression (`deleted`) dit « cette pièce de telle liste a été supprimée » : la fusion d'un autre
+// poste s'en sert pour retirer la pièce. Elle s'écrit donc avec les droits de la liste qu'elle vise (`kind`) ; sans liste
+// nommée, avec ceux de toute l'entreprise.
+export function marqueEcrivable(roles: string[], e: unknown): boolean {
+  const kind = e && typeof e === 'object' && !Array.isArray(e) && typeof (e as { kind?: unknown }).kind === 'string' ? (e as { kind: string }).kind : '';
+  return permet(roles, (kind ? regleDe('_racine', kind) : TOUT).ecrire, true);
+}
 function archivesVisibles(roles: string[], collection: string, cle: string, contenu: unknown): { garder: boolean; contenu: unknown } {
   if (collection === 'conflictArchive') return { garder: archiveVisible(roles, contenu), contenu };
   if (collection === '_racine' && cle === 'conflictArchive' && Array.isArray(contenu)) return { garder: true, contenu: contenu.filter((e) => archiveVisible(roles, e)) };
