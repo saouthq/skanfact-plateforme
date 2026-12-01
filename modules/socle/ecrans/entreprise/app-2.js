@@ -163,7 +163,7 @@
   }
   function ticketEnPdf(doc) {
     const html = C.ticketHtml(doc, company(), { clientName: doc.clientId ? clientName(doc.clientId) : '', exemple: C.estDemo(data) });
-    return Promise.resolve(bridge.ticketPdf(html, company().caisseLargeur, `${doc.number}.pdf`))
+    return Promise.resolve(bridge.exportPdf(html, `${doc.number}.pdf`))
       .then(p => { if (p) toast('Ticket enregistré : ' + p); }).catch(e => toast(plainError(e), true));
   }
   // La caisse, créée d'ici : la page qui en a besoin est celle où on la crée (7.14.0). Le fond de
@@ -5532,11 +5532,11 @@
             if (!v.to || !emailsBienFormes(v.to)) return refus($('[name=to]', root), REFUS_EMAIL);
             const b = $('#ok', root); b.disabled = true; b.textContent = 'Préparation…';
             try {
-              const att = await bridge.saveTextSilent(`journal-ventes-${tag}.csv`, C.toCsv(rows, journalColumns()));
-              const r = await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, attachment: att, mode: modeEnvoi() });
+              await bridge.saveTextSilent(`journal-ventes-${tag}.csv`, C.toCsv(rows, journalColumns()));
+              await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() });
               if (v.remember) { data.company.accountantEmail = v.to; save(true); }
               close();
-              toast(messageOuvert(r, 'le journal'));
+              toast(messageOuvert('le journal'));
             } catch (e) { b.disabled = false; b.textContent = 'Ouvrir dans la messagerie'; toast(plainError(e), true); }
           }; });
       };
@@ -5559,7 +5559,7 @@
         if (!rows.length) return toast('Rien à exporter sur cette période.', true);
         const files = rows.map(r => { const d = docById(r.id); return { name: `${d.number}_${(r.client || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
         toast(`Génération de ${files.length} PDF…`);
-        try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); ditOuverture(await bridge.openPath(dir), dir.split(/[\\/]/).pop()); } }
+        try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); } }
         catch (e) { toast(plainError(e), true); }
       };
       // (1.390.71) Le dossier du mois pour le comptable qui saisit TOUT lui-même (Skander, 30/11/2026 : « il faut bloquer
@@ -5584,7 +5584,7 @@
           (root, close) => { $('#dm-ok', root).onclick = async () => {
             const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
             const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = docById(f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
-            try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); ditOuverture(await bridge.openPath(dir), dir.split(/[\\/]/).pop()); } }
+            try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); } }
             catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
           }; });
       };
@@ -6053,12 +6053,12 @@
         if (await demoBlock('Envoyer les écritures au comptable')) return;
         if (!await messagerie()) return;
         const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
-        const r = await bridge.composeMail({
+        await bridge.composeMail({
           to: messagerieVue && messagerieVue.cabinet ? '' : company().accountantEmail || '', subject: `Écritures ${periodLabel()} — ${company().name || ''}`,
           body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${bal.lines} lignes, ${bal.pieces} pièces, débit = crédit = ${C.money(bal.debit, cur)}.\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`,
-          attachments: att ? [att] : [], mode: modeEnvoi()
+          mode: modeEnvoi()
         });
-        toast(messageOuvert(r, att ? 'le fichier des écritures' : null));
+        toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
       $('#ecr-plan').onclick = () => chartForm(drawEntries);
       $('#ecr-od').onclick = () => odForm(null, drawEntries);
@@ -7063,7 +7063,6 @@
                reconnaît que 'DT' et 'TND', donc tout le reste passait à deux décimales au lieu de
                trois — sur des montants en dinars, et sur toutes les pièces à venir. -->
           <label class="field">${lbl('Devise', 'doc.currency')}<select name="currency">${C.CURRENCIES.map(x => `<option value="${x}" ${C.normCurrency(c.currency) === x ? 'selected' : ''}>${h(C.libelleDevise(x))}</option>`).join('')}</select></label>
-          <label class="check" style="align-self:end"><input type="checkbox" name="openAfterExport" ${c.openAfterExport !== false ? 'checked' : ''}> Ouvrir le PDF après export ${info('doc.openAfterExport')}</label>
         </div>
         <p class="small muted mt">Retenue à la source : calculée sur le TTC hors timbre, modifiable sur chaque facture et par client. Les taux et l'assiette sont <em>À VÉRIFIER avec ton comptable</em>. La TVA et le régime se règlent dans <b>Mon entreprise</b>.</p></div>
         ${/* 10.14.0 — la numérotation continue : quelqu'un qui facturait ailleurs continue à FAC-2026-048 au
@@ -7182,13 +7181,13 @@
       ${bridge.dessinerVolontaire ? `${panneau('p-volontaire')}<div id="volontaire-panel"></div></div>` : ''}
       ${panneau('p-depannage')}
         <p class="small muted mb">Quand quelque chose ne va pas, le journal vaut mieux qu'une description : il dit où
-        ${bridge.journalDeLEcran ? 'l\'écran s\'est arrêté ; tu le lis avant, et il ne part avec ta demande que si tu le coches.' : 'l\'application s\'est arrêtée, et il ne contient ni nom de client, ni montant.'} Et quand quelque chose manque,
+        l'écran s'est arrêté ; tu le lis avant, et il ne part avec ta demande que si tu le coches. Et quand quelque chose manque,
         dis-le : ce sont les retours de ceux qui s'en servent qui décident de la suite.</p>
         <div class="inline">
           ${/* 10.12.0 — vert au repos, « Signaler un problème » disait qu'il y en avait un. */''}
           <button type="button" class="btn" id="set-support">Signaler un problème…</button>
           <button type="button" class="btn" id="set-idee">Proposer une amélioration…</button>
-          <button type="button" class="btn" id="set-log">${bridge.journalDeLEcran ? 'Voir le journal de cet écran' : 'Ouvrir le journal technique'}</button>
+          <button type="button" class="btn" id="set-log">Voir le journal de cet écran</button>
           <button type="button" class="btn" id="set-aide">Ouvrir l'aide</button>
         </div>
       </div>
@@ -7381,9 +7380,8 @@
       // Le montant d'une commande fournisseur permis sans accord (brique 114) : vide ou zéro, pas de seuil.
       data.company.commandeAccordAuDela = Math.max(0, Number(data.company.commandeAccordAuDela) || 0);
       save(true); applyTheme(); $('#brand-company').textContent = data.company.name || 'Ton entreprise';
-      accorderNomDossier();     // le dossier porte le nom de la société, pas « Mon entreprise »
       // La licence est attachée au matricule fiscal : une fiche société modifiée se revérifie.
-      rafraichirLicence().then(() => { drawLicencePanel(); redessinerBarre(); });
+      rafraichirLicence().then(() => { redessinerBarre(); });
       // (1.327.0) Enregistré, la barre se tait mais garde sa place : retirée, elle raccourcissait la page, et en bas de
       // page tout descendait de 73 points sous la souris au moment du clic (rien qui pousse sous le curseur).
       setDirty = false; $('#save-bar').classList.add('save-bar-repos');
@@ -7474,7 +7472,7 @@
     // n'était atteignable que depuis un message d'erreur de mise à jour.
     $('#set-support').onclick = supportForm;
     $('#set-idee').onclick = ideeForm;
-    $('#set-log').onclick = () => bridge.journalDeLEcran ? voirJournal(bridge.journalDeLEcran()) : bridge.openLog();
+    $('#set-log').onclick = () => voirJournal(bridge.journalDeLEcran());
     $('#set-aide').onclick = () => navigate('#/aide');
     // Choisir une image redessine toute la page : sans ce `applySettings()` préalable, tout ce qui était
     // saisi et pas encore enregistré dans le formulaire disparaissait en silence (défaut de l'audit).
@@ -8490,7 +8488,7 @@
         : `<div class="empty"><p>Aucun article ne parle de « ${h(mots)} ». Pose ta question au support : l'équipe SkanFact te répond ici, en général dans la journée. Ou ouvre le glossaire, qui définit les mots employés dans l'application.</p>
             <div class="inline"><button class="btn btn-primary" id="aide-q-support">Poser ma question au support</button><button class="btn" data-art="vocabulaire">Ouvrir « Le vocabulaire »</button></div></div>`;
       const poser = $('#aide-q-support');
-      if (poser) poser.onclick = () => (bridge.support ? ecrireAuSupport('question', { sujet: mots, texte: mots }) : supportForm());
+      if (poser) poser.onclick = () => (bridge.support ? ecrireAuSupport('question', { sujet: mots, texte: mots }) : toast(SANS_SUPPORT_ICI));
       brancher();
     };
     q.oninput = chercher;
@@ -8506,95 +8504,21 @@
   };
   routes.aide = attendreAvant(textesPrets, chargerTextes, 'Aide', SANS_RESEAU_AIDE, pageAide);
 
-  // ---------- signaler un problème (6.6.0) ----------
-  // Un rapport utile tient en trois choses : ce qui s'est passé, la version, et le journal technique.
-  // Ce qu'il ne contient JAMAIS : un nom de client, un montant, une donnée d'entreprise.
-  async function supportForm() {
-    // (plateforme, Support S1) En ligne, la demande part au support de SkanFact et la réponse revient dans l'application
-    // (« Tes demandes au support »), pas dans une messagerie ; il n'y a pas de journal de l'ordinateur à joindre.
+  // ---------- signaler un problème, proposer une amélioration ----------
+  // (plateforme, Support S1) La demande part au support de SkanFact et la réponse revient dans l'application (« Tes
+  // demandes au support »). (1.390.189) Le formulaire de l'application de bureau (journal de l'ordinateur, message
+  // préparé dans la messagerie) est retiré : en ligne il n'existait plus. Ouverte par le support en lecture, l'application
+  // n'écrit rien : la demande ne part pas d'ici.
+  const SANS_SUPPORT_ICI = 'En lecture pour le support : aucune demande ne part d\'ici.';
+  function supportForm() {
     if (bridge.support) return ecrireAuSupport('probleme');
-    let info = {};
-    try { info = await bridge.supportInfo(); } catch {}
-    const tech = `SkanFact ${info.version || '?'} · ${info.platform || '?'} · Electron ${info.electron || '?'}`;
-    modal(`<h2>Signaler un problème</h2>
-      <p class="small">Décris ce que tu faisais au moment du problème : c'est ce qui permet de le reproduire, et donc de le corriger. Le reste est déjà rempli.</p>
-      <label class="field">${lbl('Ce qui s\'est passé', 'aide.probleme')}
-        <textarea id="sup-what" rows="4" placeholder="Ex. : j'ai cliqué sur « Émettre » depuis un devis et l'application n'a plus répondu."></textarea></label>
-      <div class="notes-md mt"><strong>Joint automatiquement</strong>
-        <p class="small">${h(tech)}</p>
-        <p class="small">Le journal technique : ${pl(info.lines || 0, 'ligne')}${info.lines ? ' — dates, erreurs et piles d\'appels' : ' (aucune erreur enregistrée, bon signe)'}.</p>
-        <p class="small muted">Ce journal ne contient <strong>aucune donnée de ton entreprise</strong> : ni client, ni montant, ni document. Tu peux le lire avant d'envoyer.</p>
-      </div>
-      <div class="modal-actions">
-        <button class="btn btn-ghost" id="sup-log">Voir le journal</button>
-        <button class="btn" data-close>Annuler</button>
-        <button class="btn btn-primary" id="sup-send">Préparer le message</button></div>`,
-      (root, close) => {
-        $('#sup-log', root).onclick = () => bridge.openLog();
-        $('#sup-send', root).onclick = async () => {
-          if (!await messagerie()) return;
-          const what = $('#sup-what', root).value.trim();
-          const body = `Bonjour,\n\nJ'ai rencontré un problème avec SkanFact.\n\n`
-            + `Ce qui s'est passé :\n${what || '(à compléter)'}\n\n`
-            + `--- informations techniques ---\n${tech}\nDossier : ${info.logPath || ''}\n\n`
-            + (info.log ? `--- journal (${info.lines} lignes) ---\n${String(info.log).slice(-6000)}\n` : '(journal vide)\n');
-          await bridge.composeMail({ to: LICENCE_CONTACT, subject: `Problème SkanFact ${info.version || ''}`, body, mode: modeEnvoi() });
-          close(); toast('Message préparé — relis-le avant de l\'envoyer');
-        };
-      });
+    toast(SANS_SUPPORT_ICI);
   }
-
-  // ---------- proposer une amélioration (8.1.0) ----------
-  //
-  // Le pendant de « Signaler un problème », et il vit juste à côté volontairement : quelqu'un qui
-  // prend la peine d'ouvrir l'un est très exactement quelqu'un qui a quelque chose à dire sur
-  // l'autre. Jusqu'ici l'application savait recevoir ce qui ne marche pas, et n'avait aucune porte
-  // pour ce qui manque — alors que SkanFact est écrit par une seule personne, pour qui c'est la
-  // seule source d'idées qui existe.
-  //
-  // Il n'emporte NI journal NI pile d'appels, contrairement au signalement : une idée n'a pas de
-  // trace technique, et joindre le journal « au cas où » serait prendre des données sans raison.
-  //
-  // Les deux questions ne sont pas interchangeables. On demande d'abord ce que la personne aimerait
-  // faire, puis comment elle s'en sort aujourd'hui — et c'est la SECONDE qui apprend quelque chose.
-  // On propose toujours une solution, et la solution imaginée est rarement la meilleure ; ce qu'il
-  // faut connaître, c'est le besoin qui l'a fait naître. La première question seule ferait écrire
-  // « il faudrait un bouton X », sans jamais dire pourquoi.
-  async function ideeForm() {
-    // (plateforme, Support S1) L'idée part au support de SkanFact, avec ses deux questions ; la réponse revient ici.
+  // Le pendant de « Signaler un problème » : ce qui manque. On demande ce que la personne aimerait faire, puis comment
+  // elle s'en sort aujourd'hui — c'est la seconde question qui apprend quelque chose.
+  function ideeForm() {
     if (bridge.support) return ecrireAuSupport('idee');
-    let info = {};
-    try { info = await bridge.supportInfo(); } catch {}
-    const tech = `SkanFact ${info.version || '?'} · ${info.platform || '?'}`;
-    modal(`<h2>Proposer une amélioration</h2>
-      <p class="small">Ce sont les idées de ceux qui s'en servent tous les jours qui décident de la suite. Dis ce qui te manque — même si ça te paraît petit : c'est souvent le petit geste répété tous les lundis qui fait gagner le plus.</p>
-      <label class="field obligatoire">${lbl('Ce que tu aimerais faire', 'aide.ideeQuoi')}
-        <textarea id="idee-quoi" rows="3" placeholder="Ex. : envoyer la même relance à plusieurs clients d'un coup."></textarea></label>
-      <label class="field">${lbl('Comment tu fais aujourd\'hui', 'aide.ideeAujourdhui')}
-        <textarea id="idee-auj" rows="3" placeholder="Ex. : je les ouvre un par un, ça me prend une demi-heure chaque lundi."></textarea></label>
-      <p class="small muted">Cette seconde question est celle qui sert le plus : elle dit le vrai problème, et pas seulement la solution imaginée.</p>
-      <div class="notes-md mt"><strong>Joint automatiquement</strong>
-        <p class="small">${h(tech)} — pour pouvoir te répondre si ce que tu demandes existe déjà dans une version plus récente.</p>
-        <p class="small muted">Rien d'autre : ni journal technique, ni donnée de ton entreprise.</p>
-      </div>
-      <div class="modal-actions">
-        <button class="btn" data-close>Annuler</button>
-        <button class="btn btn-primary" id="idee-send">Préparer le message</button></div>`,
-      (root, close) => {
-        $('#idee-send', root).onclick = async () => {
-          const quoi = $('#idee-quoi', root).value.trim();
-          // Un refus MONTRE le champ (règle 7.20.0) : un message seul ferait relire toute la fenêtre.
-          if (!quoi) return refus('#idee-quoi', 'Dis en une phrase ce que tu aimerais faire.');
-          if (!await messagerie()) return;
-          const auj = $('#idee-auj', root).value.trim();
-          const body = 'Bonjour,\n\nUne idée pour SkanFact.\n\n'
-            + `Ce que j'aimerais faire :\n${quoi}\n\n`
-            + `Comment je fais aujourd'hui :\n${auj || '(non précisé)'}\n\n`
-            + `--- version ---\n${tech}\n`;
-          await bridge.composeMail({ to: LICENCE_CONTACT, subject: `Idée pour SkanFact ${info.version || ''}`, body, mode: modeEnvoi() });
-          close(); toast('Message préparé — relis-le avant de l\'envoyer');
-        };
-      });
+    toast(SANS_SUPPORT_ICI);
   }
 
   // ---------- lecture de factures : la clé et le consentement (4.2.0) ----------
@@ -8695,243 +8619,6 @@
 
 
 
-  // Ce qu'on dit juste après avoir enregistré une clé, au même mot près depuis la porte de l'assistant
-  // et depuis le panneau : « Licence enregistrée : active jusqu'au 24/09/2027 — offre Entreprise ».
-  // L'état se nomme lui-même « Licence active… » : le recoller derrière « Licence enregistrée »
-  // faisait dire deux fois « Licence » dans la même phrase.
-  const licenceEnregistree = st => 'Licence enregistrée : ' + String((st && st.label) || '').replace(/^Licence /, '');
-
-  // Le panneau de licence. Il dit l'état, ce qui est bloqué et ce qui ne l'est pas, et prépare la
-  // demande. Jamais d'appel réseau : la vérification se fait avec la clé publique embarquée.
-  function drawLicencePanel() {
-    const el = $('#lic-panel'); if (!el) return;
-    const st = licence || {};
-    const saisie = $('#lic-key') ? $('#lic-key').value.trim() : '';
-    const cls = st.state === 'active' || st.state === 'libre' || st.state === 'editeur' ? 'accepté' : st.state === 'essai' ? 'émis' : 'annulée';
-    el.innerHTML = st.state === 'libre'
-      ? `<p><span class="badge accepté">Licence non requise</span></p>
-         <p class="small">Cette version de SkanFact n'exige aucune licence : tu peux l'utiliser et la partager telle quelle.</p>`
-      : `<p><span class="badge ${cls}">${h(st.label || '')}</span></p>
-         ${st.detail ? `<p class="small">${h(st.detail)}</p>` : ''}
-         ${st.name ? `<table class="list compact"><tbody>
-            <tr><td>Titulaire</td><td><strong>${h(st.name)}</strong></td></tr>
-            ${st.matricule ? `<tr><td>Matricule</td><td>${h(st.matricule)}</td></tr>` : ''}
-            <tr><td>Offre ${info('lic.offre')}</td><td><strong>${h(st.offreLabel || 'Entreprise')}</strong>${(st.reserves || []).length ? ` <span class="small muted">— ${h(C.liste((st.reserves || []).map(libelleOffre)))} restent lisibles ; leur création fait partie de l'offre Entreprise.</span>` : ''}</td></tr>
-            ${st.exp ? `<tr><td>Valable jusqu'au</td><td>${C.fmtDate(st.exp)}</td></tr>` : ''}
-            ${st.cabinet ? `<tr><td>Cabinet parrain</td><td class="mono">${h(st.cabinet)}</td></tr>` : ''}
-            ${st.empreinte ? `<tr><td>Empreinte ${info('lic.empreinteCle')}</td><td><span class="mono">${h(st.empreinte)}</span>
-              <button type="button" class="btn btn-ghost btn-sm" id="lic-copier-emp">Copier</button></td></tr>` : ''}
-          </tbody></table>` : ''}
-         ${/* 10.14.0 — acheter sans quitter l'application : rempli par `dessinerAchat`. */''}
-         <div id="lic-achat"></div>
-         <label class="field mt">${lbl('Clé de licence', 'lic.cle')}
-           <textarea id="lic-key" rows="3" placeholder="SKAN1.…">${h(st.key || '')}</textarea></label>
-         <div class="inline mt">
-           ${/* 10.12.0 — vert sur une case vide, « Enregistrer la clé » était l'étape suivante de
-                personne. Il s'allume quand une clé NOUVELLE est collée (U-11). */''}
-           <button type="button" class="btn" id="lic-save">Enregistrer la clé</button>
-           <button type="button" class="btn" id="lic-ask">Demander une licence</button>
-           ${st.key ? '<button type="button" class="btn btn-ghost" id="lic-clear">Retirer la clé</button>' : ''}
-         </div>
-         <p class="small muted mt"><strong>Tes données t'appartiennent, licence ou pas.</strong> Même expirée, tu peux tout lire, imprimer, exporter et envoyer à ton comptable. Seule la création de nouvelles pièces attend le renouvellement.</p>
-         <p class="small muted">La licence fonctionne <strong>sans connexion</strong> : sa signature se vérifie sur cet ordinateur. Ta clé n'est présentée qu'aux services de SkanFact — pour les mises à jour, et pour savoir si elle a été révoquée —, jamais à un tiers.</p>`;
-    // La porte de l'éditeur — discrète exprès : elle ne concerne qu'une personne, et elle n'existe
-    // que tant que l'application n'est PAS armée (`libre`). Une fois la clé publique embarquée, plus
-    // aucun client ne la voit ; sur le poste de l'éditeur, le panneau « Éditeur » a pris le relais.
-    if (!licence.editeur && licence.state === 'libre') el.innerHTML += `<p class="small muted mt"><button type="button" class="btn btn-ghost btn-sm" id="lic-devenir">Tu édites SkanFact ? Créer mes clés de signature…</button></p>`;
-    // Une clé collée mais pas encore enregistrée survit à un redessin du panneau (« Enregistrer » des
-    // Paramètres le redessine) : on ne jette pas ce qui vient d'être tapé.
-    if (saisie && saisie !== (st.key || '') && $('#lic-key')) $('#lic-key').value = saisie;
-    const cleNouvelle = () => { const v = $('#lic-key').value.trim(); return !!v && v !== (st.key || ''); };
-    if ($('#lic-key') && $('#lic-save')) {
-      const allumer = () => $('#lic-save').classList.toggle('btn-primary', cleNouvelle());
-      $('#lic-key').addEventListener('input', allumer);
-      allumer();
-    }
-
-    const setKey = async (key) => {
-      try {
-        // La clé est attachée au matricule : celui du FORMULAIRE compte, s'il vient d'être corrigé
-        // et pas encore enregistré (règle 5.2.1 : tout geste des Paramètres enregistre d'abord).
-        enregistrerEnCours();
-        licence = await bridge.licenceSet(key, company().matricule || '');
-        drawLicencePanel(); licenceBanner(); redessinerBarre();
-        toast(licence.locked ? licence.label : key ? licenceEnregistree(licence) : 'Clé retirée — ' + licence.label);
-      } catch (e) {
-        // Le refus se MONTRE sur la case, comme à la porte de l'assistant (règle 7.0.0) : la clé
-        // collée reste, marquée, avec la phrase qui dit pourquoi.
-        if (key && $('#lic-key')) refus($('#lic-key'), plainError(e)); else toast(plainError(e), true);
-      }
-    };
-    // Une suite de 32 caractères qu'on affiche sans bouton pour la prendre est une suite de
-    // 32 caractères qu'on recopie à la main, donc qu'on recopie faux (10.9.2).
-    if ($('#lic-copier-emp')) $('#lic-copier-emp').onclick = () => copierTexte(st.empreinte, 'Empreinte copiée');
-    if ($('#lic-save')) $('#lic-save').onclick = () => setKey($('#lic-key').value.trim());
-    if ($('#lic-clear')) $('#lic-clear').onclick = async () => {
-      if (!await confirmDialog('Retirer la clé de licence de cet ordinateur ?')) return;
-      setKey('');
-    };
-    if ($('#lic-ask')) $('#lic-ask').onclick = async () => {
-      if (!await messagerie()) return;
-      const m = await bridge.licenceMail(company(), deviceLabel());
-      await bridge.composeMail({ to: LICENCE_CONTACT, subject: m.subject, body: m.body, mode: modeEnvoi() });
-      toast('Message préparé');
-    };
-    dessinerAchat();
-  }
-
-  // ---------- acheter depuis l'application (10.14.0) ----------
-  // Le chemin du site, sans le site : l'offre se choisit ici, la commande part de la fiche société
-  // (raison sociale, adresse, email, matricule — ce que la facture portera), le paiement se fait
-  // chez le prestataire dans le navigateur, et la clé REVIENT toute seule. Plus de clé à copier
-  // depuis un mail et à recoller ici, un caractère de moins, « pas reconnue ».
-  //
-  // Les prix ne sont écrits nulle part ici : ils viennent du serveur, qui les lit dans les réglages
-  // de la console (10.5.0). Un prix écrit dans l'application serait faux au premier changement.
-  let tarifsAchat = null, tarifsLusA = 0;
-  // On achète quand on n'a pas de licence payée en cours. Un renouvellement pendant qu'une licence
-  // court encore partirait d'AUJOURD'HUI et perdrait les jours déjà payés (règle 7.33.0) : il se
-  // demande par mail tant que le serveur ne sait pas partir de la fin de la licence en cours.
-  const achatPossible = st => !!st && !st.editeur && ['essai', 'finessai', 'expiree', 'invalide'].includes(st.state);
-  const PHRASE_OFFRE = {
-    independant: 'Ventes, achats, TVA et paquet du comptable. Sans stock, biens, paie, marges ni dossier partagé.',
-    entreprise: 'Tout SkanFact : stock, biens, paie, trésorerie et marges, dossier partagé à deux.'
-  };
-  async function lireTarifs() {
-    // Relus toutes les dix minutes au plus : un panneau qui se redessine ne doit pas interroger le
-    // serveur à chaque frappe, et un prix changé dans la console doit finir par arriver.
-    if (tarifsAchat && Date.now() - tarifsLusA < 10 * 60 * 1000) return tarifsAchat;
-    try { tarifsAchat = await bridge.achatTarifs(); } catch (_) { tarifsAchat = { ouvert: false, raison: '' }; }
-    tarifsLusA = Date.now();
-    return tarifsAchat;
-  }
-  async function dessinerAchat() {
-    const el = $('#lic-achat'); if (!el) return;
-    const st = licence || {};
-    const cmd = st.commande;
-    if (cmd) {
-      const offre = cmd.offre === 'independant' ? 'Indépendant' : 'Entreprise';
-      el.innerHTML = `<div class="lic-achat">
-          <p><strong>Ta commande attend son paiement</strong> ${info('lic.commande')}</p>
-          <p class="small">Offre ${h(offre)}${Number(cmd.montant) ? ' — ' + C.money(Number(cmd.montant), cmd.devise === 'TND' ? 'DT' : (cmd.devise || 'DT')) + ' TTC' : ''}, commandée le ${C.fmtDate(C.jourDeLInstant(cmd.creeLe))}. Une fois payée, ta clé s'enregistre ici toute seule — elle part aussi par mail.</p>
-          <div class="inline">
-            <button type="button" class="btn btn-primary" id="achat-verifier">J'ai payé : récupérer ma clé</button>
-            <button type="button" class="btn" id="achat-reprendre">Rouvrir la page de paiement</button>
-            <button type="button" class="btn btn-ghost" id="achat-oublier">Oublier cette commande</button>
-          </div>
-          <p class="small muted" id="achat-etat" aria-live="polite"></p>
-        </div>`;
-      $('#achat-verifier').onclick = () => verifierAchat(true);
-      $('#achat-reprendre').onclick = async () => {
-        const r = await bridge.achatReprendre().catch(() => null);
-        if (!r || !r.ok) toast('La page de paiement n\'est plus disponible : oublie cette commande et repasse-la.', true);
-      };
-      $('#achat-oublier').onclick = async () => {
-        if (!await confirmDialog('Oublier cette commande ?\n\nRien n\'a été payé : il n\'y a rien à annuler chez le prestataire. Si tu as payé, attends plutôt ta clé : elle arrive aussi par mail.', 'Oublier la commande', true, { prudent: true })) return;
-        licence = await bridge.achatOublier(company().matricule || '');
-        drawLicencePanel();
-      };
-      return;
-    }
-    if (!achatPossible(st)) { el.innerHTML = ''; return; }
-    el.innerHTML = '<p class="small muted mt">Lecture des tarifs…</p>';
-    const t = await lireTarifs();
-    // Le panneau a pu être redessiné, ou quitté, pendant la question au serveur (10.5.0 : une
-    // réponse en retard ne repeint pas l'écran qu'on a quitté).
-    const ici = $('#lic-achat'); if (!ici || ici !== el) return;
-    if (!t || !t.ouvert) {
-      // Fermé, on le DIT — et le geste qui reste est le mail, juste en dessous.
-      el.innerHTML = t && t.raison ? `<p class="small muted mt">${h(t.raison)} Demande ta licence par mail : « Demander une licence », ci-dessous.</p>` : '';
-      return;
-    }
-    const urgent = st.locked || st.state === 'finessai' || st.state === 'expiree';
-    const offres = (t.offres || []).filter(o => o.ttc != null);
-    const devise = t.devise === 'TND' ? 'DT' : (t.devise || 'DT');
-    el.innerHTML = `<div class="lic-achat">
-        <p><strong>Acheter ta licence</strong> ${info('lic.acheter')}</p>
-        <div class="lic-offres">
-          ${offres.map(o => `<div class="lic-offre">
-            <strong>${h(o.label)}</strong>
-            <span class="lic-prix">${C.money(o.ttc, devise)} <span class="small muted">TTC${!t.duree || t.duree === '1a' ? ' · un an' : ''}</span></span>
-            <span class="small muted">${h(PHRASE_OFFRE[o.id] || '')}</span>
-            <button type="button" class="btn${urgent && o.id === 'entreprise' ? ' btn-primary' : ''}" data-acheter="${h(o.id)}">Acheter l'offre ${h(o.label)}…</button>
-          </div>`).join('')}
-        </div>
-        <p class="small muted">Payée par carte chez le prestataire, dans ton navigateur. La clé revient ici toute seule — et par mail.</p>
-      </div>`;
-    $$('[data-acheter]', el).forEach(b => { b.onclick = () => acheter(b.dataset.acheter, t); });
-  }
-
-  async function acheter(offreId, t) {
-    enregistrerEnCours();
-    const co = company();
-    const o = (t.offres || []).find(x => x.id === offreId);
-    if (!o) return;
-    // Ce que le serveur exige, dit AVANT la question : on ne confirme pas un achat pour lire ensuite
-    // qu'il manque l'adresse e-mail (10.14.0, « un refus se dit avant la question »).
-    if (!String(co.name || '').trim()) {
-      if (await confirmDialog('La raison sociale de ton entreprise manque : c\'est elle que la facture et la licence porteront.', 'Compléter ma fiche', false)) allerParametres('societe', 'p-identite:name');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(co.email || '').trim())) {
-      if (await confirmDialog('L\'adresse e-mail de ton entreprise manque : c\'est par là que la facture et la clé arrivent aussi.', 'Compléter ma fiche', false)) allerParametres('societe', 'p-identite:email');
-      return;
-    }
-    const devise = t.devise === 'TND' ? 'DT' : (t.devise || 'DT');
-    const cab = (co.cabinet || {}).fingerprint;
-    const ligne = (k, v) => `<div><span>${h(k)}</span><span>${v}</span></div>`;
-    const ok = await new Promise(resolve => {
-      let fait = false;
-      modal(`<h2>Acheter l'offre ${h(o.label)}</h2>
-        <div class="kv recap-emission">
-          ${ligne('Offre', `<strong>${h(o.label)}</strong> — un an`)}
-          ${ligne('Montant', `<strong>${C.money(o.ttc, devise)} TTC</strong> <span class="small muted">(${C.money(o.ht, devise)} HT + TVA${o.timbre ? ' + timbre' : ''})</span>`)}
-          ${cab && Number(t.remiseParrainage) ? ligne('Parrainage', `−${h(String(t.remiseParrainage))} % sur le HT si le serveur reconnaît ton cabinet — le montant exact s'affiche sur la page de paiement`) : ''}
-          ${ligne('Au nom de', `<strong>${h(co.name)}</strong>${co.matricule ? ' · ' + h(co.matricule) : ''}`)}
-          ${ligne('Clé et facture', h(co.email))}
-        </div>
-        <p class="small muted">Ce qui part au serveur de SkanFact : la raison sociale, l'adresse, l'adresse e-mail, le matricule, le téléphone${cab ? ' et l\'empreinte de ton cabinet (pour la remise)' : ''} — ce que la facture porte. Rien de tes clients, de tes pièces ni de tes montants.</p>
-        <p class="small muted">Le paiement s'ouvre dans ton navigateur, chez le prestataire. Revenir ensuite ici suffit : la clé s'enregistre toute seule.</p>
-        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Payer ${C.money(o.ttc, devise)}…</button></div>`,
-      (root, close) => {
-        $('#ok', root).onclick = () => { fait = true; close(); resolve(true); };
-        $('[data-close]', root).onclick = () => { fait = true; close(); resolve(false); };
-      }, () => { if (!fait) resolve(false); }, { garde: false });
-    });
-    if (!ok) return;
-    try {
-      const r = await bridge.achatCommander(offreId, co);
-      licence = await bridge.licenceStatus(co.matricule || '');
-      drawLicencePanel();
-      toast(r.payUrl ? 'La page de paiement s\'ouvre dans ton navigateur' : 'Commande enregistrée');
-    } catch (e) { toast(plainError(e), true); }
-  }
-
-  // Redemande au serveur où en est la commande. `voulu` : un clic (on dit tout) ; sinon c'est le
-  // retour au premier plan ou le démarrage, et une commande qui attend encore ne dit rien.
-  let verifEnCours = false;
-  async function verifierAchat(voulu) {
-    if (verifEnCours || !(licence && licence.commande)) return;
-    verifEnCours = true;
-    const bouton = $('#achat-verifier');
-    if (bouton) { bouton.disabled = true; bouton.textContent = 'Vérification…'; }
-    try {
-      const r = await bridge.achatVerifier(data ? (company().matricule || '') : '');
-      if (r && r.status) licence = r.status;
-      if (r && r.etat === 'payee') {
-        licenceBanner(); redessinerBarre();
-        toast(licenceEnregistree(licence));
-      } else if (voulu && r) {
-        const phrase = r.phrase || 'Le paiement n\'est pas encore confirmé.';
-        if (r.etat === 'ouverte') toast(phrase + ' Réessaie dans un instant.');
-        else toast(phrase, r.etat === 'refusee' || r.etat === 'hors-ligne');
-      } else if (r && (r.etat === 'refusee' || r.etat === 'inconnue')) {
-        // Même sans clic, une commande que le serveur ne rendra jamais se dit une fois.
-        toast(r.phrase, true);
-      }
-    } catch (e) { if (voulu) toast(plainError(e), true); }
-    finally { verifEnCours = false; drawLicencePanel(); }
-  }
 
   // La pastille du pied de la barre. Ce qu'elle dit et le ton qu'elle prend se décident dans
   // `core.pastilleLicence` (8.0.1) : la règle s'y teste sans Electron, et le renderer ne fait que
@@ -9115,13 +8802,6 @@
                 <ul class="pp-choix-meta"><li>${LETTRES[questions.length] || questions.length} ${questions.length > 1 ? 'questions' : 'question'}</li></ul>
                 <button type="button" class="btn" id="sf-next">Commencer avec mon entreprise</button></article>
             </div>
-            ${/* 10.14.0 — deux personnes n'ont rien à faire de la découverte ni des trois questions : celle
-                 qui a DÉJÀ acheté (sa clé porte son nom et son matricule) et celle qui rejoint un dossier
-                 posé par un associé (il est déjà rempli). Sans ces deux portes, la première retapait ce
-                 que sa clé savait, la seconde fabriquait une entreprise vide à côté de la vraie. */''}
-            <div class="sp-autres"><span class="small muted">Tu as déjà ce qu'il faut ?</span>
-              <button type="button" class="btn btn-sm" id="sf-cle">J'ai déjà une clé de licence…</button>
-              <button type="button" class="btn btn-sm" id="sf-rejoindre">Je rejoins un dossier partagé…</button></div>
             <div class="sp-note">${s.intro}</div>
           </div>`;
         }
@@ -9134,8 +8814,7 @@
           ${field(lbl('E-mail', 'co.email'), 'email', a.email || '', 'email')}
           ${field(lbl('Capital social', 'co.capital'), 'capital', a.capital || '', 'text', 'placeholder="facultatif, ex. 1 000 DT"')}
         </form>
-        ${a.depuisLicence ? '<p class="small muted">La raison sociale et le matricule viennent de ta clé de licence. Vérifie qu\'ils s\'écrivent exactement comme sur tes papiers : la clé reste valable tant que le matricule ne change pas.</p>'
-          : a.nomDuDossier ? '<p class="small muted">C\'est le nom du dossier que tu viens de créer. Corrige-le ici pour qu\'il s\'imprime exactement comme sur tes papiers, forme juridique comprise.</p>' : ''}
+        ${a.nomDuDossier ? '<p class="small muted">C\'est le nom du dossier que tu viens de créer. Corrige-le ici pour qu\'il s\'imprime exactement comme sur tes papiers, forme juridique comprise.</p>' : ''}
         <p class="small muted">Le matricule fiscal est obligatoire sur une facture en Tunisie. Si tu ne l'as pas encore, laisse vide et complète-le avant ta première facture.</p>`;
         if (s.id === 'activite') {
           // Le métier ne porte plus de taux de TVA (7.22.0) : il annonçait « TVA 19 % » pour tout le
@@ -9274,9 +8953,6 @@
           root.remove();
           resolve('decouvrir');
         };
-        if ($('#sf-cle', root)) $('#sf-cle', root).onclick = cleALaPorte;
-        if ($('#sf-rejoindre', root)) $('#sf-rejoindre', root).onclick = () => rejoindreDossier({ avant: porteVue, remplacerVierge: true,
-          autre: 'Si c\'est toi qui commences, choisis plutôt «\u00a0Commencer avec mon entreprise\u00a0»\u00a0: tu pourras la partager ensuite, depuis le menu de ton entreprise, en haut à gauche.' });
         if ($('#sf-prev', root)) $('#sf-prev', root).onclick = () => { collect(); etape(i - 1); i--; draw(); };
         $('#sf-next', root).onclick = () => {
           collect();
@@ -9330,39 +9006,8 @@
       });
       const collect = () => { const f = $('#sf-form', root); if (f) Object.assign(a, formValues(f)); };
       // La porte a été vue, quel que soit le battant choisi : elle ne se rouvre plus, ni ici ni sur
-      // l'accueil (où elle vivait avant la 10.14.0, et vit encore pour qui ne l'a jamais vue). Au niveau
-      // de l'assistant, pas dans `draw()` : la fenêtre de la clé la rappelle APRÈS s'être fermée, et une
-      // fonction déclarée dans `draw()` n'y existe pas — la fenêtre se fermait sur une ReferenceError,
-      // la clé enregistrée, et l'assistant restait sur la porte sans un mot.
+      // l'accueil (où elle vivait avant la 10.14.0, et vit encore pour qui ne l'a jamais vue).
       const porteVue = () => { if (steps[i].porte) visitesPoser(e => { e.accueilVu = true; }); };
-      // « J'ai déjà une clé de licence » (10.14.0). La clé porte le nom et le matricule de l'entreprise
-      // à qui elle a été vendue : on l'enregistre par la MÊME porte que le panneau Licence
-      // (`licence:set`, qui refuse une clé fausse ou celle d'une autre entreprise en disant pourquoi),
-      // puis l'assistant reprend à « Ton entreprise », ces deux champs déjà remplis. Un refus se MONTRE
-      // sur la case (7.0.0) : la fenêtre reste ouverte avec ce qui a été collé.
-      const cleALaPorte = () => modal(`<h2>J'ai déjà une clé de licence</h2>
-        <p>Colle la clé reçue par mail après ton achat : elle commence par « SKAN1. ». SkanFact y lit le nom et le matricule de ton entreprise, et l'assistant reprend avec eux, déjà remplis.</p>
-        <form id="sf-cle-form"><label class="field obligatoire">${lbl('Clé de licence', 'lic.cle')}<textarea name="cle" rows="4" placeholder="SKAN1.…" spellcheck="false" autocomplete="off"></textarea></label></form>
-        <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="sf-cle-ok">Enregistrer la clé et continuer</button></div>`,
-      (m, close) => {
-        const champ = $('[name=cle]', m);
-        $('#sf-cle-ok', m).onclick = async () => {
-          const k = champ.value.trim();
-          if (!k) return refus(champ, 'Colle ta clé de licence : elle commence par « SKAN1. ».');
-          let st;
-          try { st = await bridge.licenceSet(k, ''); } catch (e) { return refus(champ, plainError(e)); }
-          licence = st;
-          close();
-          porteVue();
-          // Le nom de la clé est celui qu'on a acheté, donc le nom légal : il remplace le nom d'un
-          // dossier tout juste créé (une étiquette), jamais une raison sociale tapée à la main.
-          if (st.name && (!String(a.name || '').trim() || a.nomDuDossier)) { a.name = st.name; a.nomDuDossier = false; }
-          if (st.matricule && !String(a.matricule || '').trim()) a.matricule = st.matricule;
-          a.depuisLicence = true;
-          toast(licenceEnregistree(st));
-          etape(i + 1); i++; draw();
-        };
-      });
       // Écrire à chaque changement d'étape, sans déclarer l'assistant terminé. Rien ne vivait sur
       // le disque avant `finish()` : une veille, un Cmd+Q ou un rechargement du chien de garde au
       // cinquième écran, et les cinq écrans étaient à retaper. En rejeu on ne touche à rien tant
@@ -9438,54 +9083,7 @@
     render();
   }
 
-  // ---------- le garde-fou d'erreur (9.1.0, SPEC-OUT-004) ----------
-  //
-  // Posé ICI, avant tout le reste : une exception levée pendant la séquence de démarrage est la
-  // plus grave de toutes — l'écran reste blanc — et c'est précisément celle qu'un garde-fou
-  // installé plus bas ne verrait pas.
-  //
-  // Ce que ce dépôt a payé pour l'écrire : `h(a.relayFailure)` (6.8.0), une variable d'une autre
-  // route (7.20.0), `C.pl(...)` alors que `pl` est locale (7.22.0), `clientItems` déclarée dans un
-  // autre formulaire (7.23.0), `null.onclick` après une attente (7.6.0). Cinq fois le même scénario :
-  // un écran blanc, un bouton mort ou une fenêtre qui ne s'ouvre pas, et RIEN nulle part — parce que
-  // sur le poste d'un utilisateur, la console du navigateur n'existe pas.
-  //
-  // Il n'affiche rien et ne recharge rien. Il écrit, et « Aide → Signaler un problème » emporte le
-  // journal. Une erreur d'interface n'est pas toujours visible pour l'utilisateur : lui coller une
-  // fenêtre le ferait douter d'un travail qui s'est peut-être bien passé, et une application qui
-  // annonce une panne qui n'en est pas une apprend à cliquer sans lire (7.28.0).
-  const noterErreur = (info) => { try { bridge.supportErreur(info); } catch {} };
-  window.addEventListener('error', e => noterErreur({
-    message: (e && e.message) || '(sans message)', source: (e && e.filename) || '',
-    ligne: (e && e.lineno) || 0, pile: (e && e.error && e.error.stack) || ''
-  }));
-  // Une promesse rejetée et jamais rattrapée ne passe PAS par `error` : c'est un événement à part,
-  // et c'est celui d'une fonction asynchrone qui échoue — le cas le plus courant ici, puisque tout
-  // ce qui traverse le pont l'est.
-  window.addEventListener('unhandledrejection', e => {
-    const r = e && e.reason;
-    noterErreur({
-      message: 'promesse rejetée : ' + ((r && r.message) || String(r || '(sans raison)')),
-      source: '', ligne: 0, pile: (r && r.stack) || ''
-    });
-  });
-
-  // ---------- chien de garde et messages du processus principal ----------
-  // Abonnés AVANT la séquence de démarrage : l'assistant de première utilisation la met en attente,
-  // et un message reçu pendant ce temps serait perdu pour toujours.
-  // Le chien de garde : répondre au processus principal tant que l'interface tourne. La réponse
-  // part du fil principal du renderer — c'est exactement lui qu'une boucle infinie bloquerait.
-  bridge.onAlivePing();
-  // Après un gel, l'application se recharge toute seule. Elle le dit : un redémarrage silencieux
-  // ferait douter de ce qui a été enregistré, alors qu'il ne s'est rien perdu de ce qui l'était.
-  bridge.onFreezeNotice(f => {
-    modal(`<h2>SkanFact s'était bloqué</h2>
-      <p>L'application n'a plus répondu pendant ${h(String((f && f.silence) || '?'))} secondes, et elle vient de redémarrer toute seule.</p>
-      <p class="small"><strong>Ce qui était enregistré est intact.</strong> Ce qui était en cours de saisie sans avoir été enregistré est perdu — c'était déjà le cas avant le redémarrage.</p>
-      <p class="small">SkanFact a noté où le programme s'était arrêté. Si cela se reproduit, envoie-le : <em>Aide → Signaler un problème</em>. C'est ce qui permet de corriger.</p>
-      <div class="modal-actions"><button class="btn" data-close>Continuer</button><button class="btn btn-primary" id="fz-rep">Signaler</button></div>`,
-      (root, close) => { $('#fz-rep', root).onclick = () => { close(); supportForm(); }; });
-  });
+  // Les erreurs de l'écran se notent dans le journal de l'écran : c'est le pont qui les écoute (plateforme/pont.js).
   // ---------- démarrage ----------
   (async () => {
     // (1.155.0, maquette « chargement ») Une pièce ouverte par son adresse se dessine en squelette tant que le dossier
@@ -9549,8 +9147,7 @@
     // 10.14.0 — une commande passée depuis l'application se redemande au même moment : on revient de
     // la page de paiement du navigateur, c'est le retour au premier plan, et la clé est là.
     const relireLicence = () => rafraichirLicence().then(() => {
-      redessinerBarre(); if (location.hash === '#/parametres') drawLicencePanel();
-      if (licence && licence.commande) verifierAchat(false);
+      redessinerBarre();
     });
     setInterval(relireLicence, 60 * 60 * 1000);
     window.addEventListener('focus', relireLicence);
@@ -9580,9 +9177,7 @@
       setInterval(() => { void relireSupport(); }, 60 * 1000);
       document.addEventListener('visibilitychange', () => { void relireSupport(); });
     }
-    if (licence && licence.commande) verifierAchat(false);
     $('#brand-company').textContent = data.company.name || 'Ton entreprise';
-    accorderNomDossier();
     // La recherche générale, enfin visible et cliquable. La touche est écrite sur le bouton : c'est
     // ainsi qu'on apprend un raccourci — en le lisant là où on cliquerait de toute façon.
     if ($('#nav-search')) {

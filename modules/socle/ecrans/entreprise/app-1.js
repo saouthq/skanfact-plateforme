@@ -28,20 +28,14 @@
   const bridge = Object.assign({
     loadData: async () => { try { return { data: JSON.parse(localStorage.getItem('skanfact')), corruptFile: null }; } catch { return { data: null, corruptFile: null }; } },
     saveData: async (d) => { localStorage.setItem('skanfact', JSON.stringify(d)); return true; },
-    createBackup: async () => null, listBackups: async () => [],
-    peekBackup: async () => ({ ok: false, error: 'indisponible' }), restoreBackup: async () => ({ ok: false, error: 'indisponible' }),
     pickLogo: async () => null,
     exportPdf: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return null; },
     imprimerTicket: async (html) => { const w = window.open('', '_blank'); w.document.write(html); w.document.close(); w.print(); return { ok: true }; },
-    ticketPdf: async () => null,
-    exportPdfMany: async () => null, saveText: async () => null, exportPdfSilent: async () => null, saveTextSilent: async () => null, composeMail: async () => ({ state: 'mailto' }),
-    openPath: async () => {}, showInFolder: async () => {}, setDirty: () => {},
+    exportPdfMany: async () => null, saveText: async () => null, saveTextSilent: async () => null, composeMail: async () => ({ state: 'mailto' }),
+    setDirty: () => {},
     onMenuAction: () => {}, setTitle: () => {},
-    onAlivePing: () => {}, onFreezeNotice: () => {}, supportInfo: async () => ({ version: 'dev', platform: 'browser', log: '', lines: 0 }), openLog: async () => {}, supportErreur: async () => false,
     updateVersion: async () => ({ version: 'dev', packaged: false, platform: 'browser', macSigned: false }),
-    licenceStatus: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false }),
-    licenceSet: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false }),
-    licenceMail: async () => ({ subject: 'Demande de licence SkanFact', body: '' })
+    licenceStatus: async () => ({ state: 'libre', locked: false, label: 'Licence non requise', detail: '', offre: 'entreprise', reserves: [], editeur: false })
   }, window.skanfact || {});
 
   // ---------- état ----------
@@ -53,9 +47,6 @@
   // l'éditeur de SkanFact, jamais une donnée du dossier.
   let licence = { state: 'libre', locked: false, label: '', detail: '', offre: 'entreprise', reserves: [], editeur: false };
   let licenceMatriculeVu = null;   // le matricule pour lequel `licence` a été calculée (voir render)
-  // À qui s'adresse une demande de licence. Une seule ligne à changer le jour où ce sera une adresse
-  // de société plutôt qu'une adresse personnelle.
-  const LICENCE_CONTACT = 'contact@skanfact.tn';   // la boîte Zimbra du domaine skanfact.tn (OVH, 14/09/2026) — une seule adresse pour l'instant
   let data = null;
   let saveTimer = null;
   const unlockedIds = new Set(); // factures émises déverrouillées « quand même » pour la session
@@ -121,16 +112,6 @@
   };
   let aideArticle = '';          // article ouvert dans l'Aide
 
-  // Le message est prêt, mais sans adresse il faudra la taper à la main à chaque envoi. Un bandeau
-  // qui nomme « Paramètres » sans y mener laisse chercher dans sept onglets.
-  // Après un envoi au comptable : ce qui s'est passé (`messageOuvert` — le fichier à glisser est
-  // nommé quand la messagerie ne le joint pas), et l'adresse qui manque quand elle manque.
-  async function emailComptablePret(adresse, r, joint) {
-    if (adresse) return toast(messageOuvert(r, joint));
-    const c = await choiceDialog('Message préparé', `${messageOuvert(r, joint)}. Il s'ouvre sans destinataire : l'adresse de ton comptable n'est pas enregistrée. Si tu la renseignes une fois, tous les envois suivants la reprendront.`,
-      'Renseigner son email…', null, 'Plus tard');
-    if (c === 'a') allerParametres('envois', 'p-comptable');
-  }
 
 
   // Enregistrement. Si un autre poste a écrit dans le dossier partagé entre-temps, le stockage
@@ -863,12 +844,18 @@
     if (dejaEnvoye()) { data.company.mailClient = 'auto'; save(); return modeEnvoi(); }
     return (await choisirMessagerie()) ? modeEnvoi() : null;
   }
-  function messageOuvert(r, joint) {
+  // Après un envoi au comptable : ce qui s'est passé, et l'adresse qui manque quand elle manque — un bandeau qui nomme
+  // « Paramètres » sans y mener laisserait chercher dans sept onglets.
+  async function emailComptablePret(adresse, joint) {
+    if (adresse) return toast(messageOuvert(joint));
+    const c = await choiceDialog('Message préparé', `${messageOuvert(joint)}. Il s'ouvre sans destinataire : l'adresse de ton comptable n'est pas enregistrée. Si tu la renseignes une fois, tous les envois suivants la reprendront.`,
+      'Renseigner son email…', null, 'Plus tard');
+    if (c === 'a') allerParametres('envois', 'p-comptable');
+  }
+  // En ligne, une messagerie s'ouvre par un lien : rien ne s'y joint, le fichier se télécharge à côté.
+  function messageOuvert(joint) {
     const f = /^la /.test(joint || '') ? 'e' : '';
-    if (r && r.state === 'mail') return 'Message ouvert dans Mail' + (joint ? ` avec ${joint} joint${f}` : '');
-    // (plateforme) 1.94.0 — un lien d'e-mail ouvert par le navigateur : la pièce s'est téléchargée, rien ne la joint.
-    if (r && r.state === 'mailto') return 'Message ouvert dans ta messagerie' + (joint ? ` — joins-y ${joint}, téléchargé${f} dans tes Téléchargements` : '');
-    return 'Message ouvert dans ta messagerie' + (joint ? ` — glisse ${joint} affiché${f} dans ${EXPLORATEUR}` : '');
+    return 'Message ouvert dans ta messagerie' + (joint ? ` — joins-y ${joint}, téléchargé${f} dans tes Téléchargements` : '');
   }
 
   // L'aperçu est rendu à une échelle calculée sur la largeur disponible : il faut le refaire au redimensionnement.
@@ -2878,25 +2865,7 @@
   // s'attend à le changer** : c'est le même principe que « un lien qui promet un réglage l'amène ».
   //
   // Le menu liste aussi ce qu'on ne peut faire nulle part ailleurs en un geste : créer une seconde
-  // entreprise, et rejoindre un dossier partagé.
-  // Deux noms pour la même chose, à dix pixels d'écart : l'en-tête affichait « Atelier Un SUARL »
-  // (la société, dans les données) pendant que le menu et Paramètres → Dossiers affichaient
-  // « Mon entreprise » (le nom du dossier, posé par main.js à la création). Personne ne peut savoir
-  // que ces deux lignes désignent le même dossier. Le nom du dossier suit donc celui de la société,
-  // tant qu'on ne l'a pas renommé soi-même — un nom choisi à la main n'est jamais écrasé.
-  const NOM_DOSSIER_DEFAUT = 'Mon entreprise';
-  async function accorderNomDossier() {
-    if (!bridge.listDossiers || !bridge.renameDossier) return;
-    const voulu = ((data && data.company && data.company.name) || '').trim();
-    if (!voulu) return;
-    try {
-      const r = await bridge.listDossiers();
-      const d = (r.dossiers || []).find(x => x.id === r.current);
-      if (!d || d.name === voulu) return;
-      if (d.name !== NOM_DOSSIER_DEFAUT) return;      // renommé à la main : on n'y touche pas
-      await bridge.renameDossier({ id: d.id, name: voulu });
-    } catch (_) { /* les dossiers ne sont pas disponibles ici */ }
-  }
+  // entreprise.
   function fermerDossiers() {
     const m = $('#dos-menu'); if (!m) return;
     m.hidden = true; m.innerHTML = '';
@@ -2949,16 +2918,7 @@
     $$('[data-cab-ouvrir]', m).forEach(b => b.onclick = async () => { fermerDossiers(); if (!await leaveOk()) return; location.assign(`/v10/cabinet/?c=${encodeURIComponent(b.dataset.cabOuvrir)}`); });
     $('#dm-new', m).onclick = () => { fermerDossiers(); nouvelleEntreprise(); };
     if ($('#dm-groupe', m)) $('#dm-groupe', m).onclick = () => { fermerDossiers(); navigate('#/groupe'); };
-    if ($('#dm-share', m)) $('#dm-share', m).onclick = () => { fermerDossiers(); partagerDossier(); };
-    // Le geste inverse se nomme comme il s'appelle DANS CE MENU — et seulement s'il y est : un dossier
-    // déjà partagé n'y propose pas « Partager cette entreprise ». Lu AVANT de fermer : fermer vide le menu.
     if ($('#dm-reglages', m)) $('#dm-reglages', m).onclick = () => { fermerDossiers(); allerParametres('societe'); };
-    if ($('#dm-join', m)) $('#dm-join', m).onclick = () => {
-      const partageable = !!$('#dm-share', m);
-      fermerDossiers();
-      rejoindreDossier({ autre: partageable
-        ? 'Si c\'est toi qui as le dossier et que tu veux le partager, c\'est l\'entrée juste au-dessus dans ce menu\u00a0: «\u00a0Partager cette entreprise\u00a0».' : '' });
-    };
   }
 
   // UNE porte pour créer une entreprise. Le menu du haut et les Paramètres en portaient chacun une
@@ -2971,71 +2931,7 @@
     if (!await leaveOk()) return;
     // (plateforme, lot onboarding) La page « Une nouvelle entreprise » : sa raison sociale, son matricule, le haut de la
     // facture qui se dessine pendant la frappe, et le lien qui revient ici ; créée, elle ouvre l'assistant de démarrage.
-    if (bridge.nouvelleEntreprise) { bridge.nouvelleEntreprise(); return; }
-    promptDialog('Nouvelle entreprise',
-      'Un dossier neuf et séparé : ses clients, ses documents, ses sauvegardes. L\'application s\'y ouvre tout de suite ; l\'entreprise actuelle reste intacte, et tu la retrouves dans le menu du haut.',
-      '', async v => {
-        const res = await bridge.addDossier({ name: v, shared: false });
-        if (res && !res.ok && res.error) toast(res.error, true);
-      }, 'text', { champ: 'Nom de l\'entreprise', ok: 'Créer et ouvrir' });
-  }
-
-  // ---------- partager le dossier ouvert, et rejoindre celui d'en face (7.28.0) ----------
-  //
-  // Ces deux gestes manquaient, et leur absence rendait le travail à deux inutilisable pour qui
-  // avait déjà commencé — c'est-à-dire pour tout le monde. « Dossier partagé à deux… » demandait un
-  // NOM D'ENTREPRISE et fabriquait un dossier VIDE : on venait de saisir sa société, ses clients et
-  // ses factures, on cliquait pour les partager avec son père, et on tombait sur l'assistant de
-  // première utilisation. Et de l'autre côté, aucun moyen de REJOINDRE le dossier déjà posé : il
-  // fallait retomber par hasard sur le même chemin en retapant exactement le même nom.
-  //
-  // Le pire défaut est celui qui punit quelqu'un qui a tout bien fait (règle 6.8.1).
-  async function partagerDossier() {
-    // Le dossier partagé à deux fait partie de l'offre Entreprise (7.33.0). Rejoindre, lui, reste
-    // libre : rejoindre n'est pas créer. Et une licence EXPIRÉE ne le barre pas non plus — partager
-    // n'est pas créer une pièce, c'est mettre ses données à l'abri chez l'autre : « jamais de
-    // données en otage » vaut ici, d'où `!licence.locked &&` (seule l'offre est jugée).
-    if (!licence.locked && licenceBlock('Créer un dossier partagé', 'partage')) return;
-    const ouvert = ((data.company && data.company.name) || '').trim() || 'ce dossier';
-    if (!await confirmDialog(
-      `SkanFact va poser « ${ouvert} » — avec ses documents, ses clients, ses achats, ses sauvegardes, ses pièces jointes, ta clé de licence et la clé qui signe tes paquets pour le comptable — dans un emplacement que vous voyez tous les deux : iCloud Drive, OneDrive, un disque réseau ou une clé USB.\n\n` +
-      // La clé de signature est le seul SECRET de la liste (rapport QA, 10.12.0) : elle part parce
-      // que l'autre poste doit pouvoir signer les paquets à son tour, mais la taire laissait croire
-      // que l'emplacement choisi n'a rien à protéger.
-      'La clé de signature prouve à ton comptable que les paquets viennent bien de toi : quiconque peut ouvrir cet emplacement pourrait signer en ton nom. Choisis un emplacement que vous êtes seuls à voir.\n\n' +
-      'Rien n\'est effacé : la copie qui est sur cet ordinateur reste en place, au cas où.\n\n' +
-      'Ensuite, sur l\'autre ordinateur, il faudra « Rejoindre un dossier déjà partagé » et désigner le même emplacement.\n\n' +
-      'À savoir : vous l\'ouvrez TOUR À TOUR. SkanFact fusionne si vous avez travaillé tous les deux et te dit ce qui a changé. La seule chose qui ne se répare pas toute seule : émettre des factures en même temps, chacun de son côté, peut sortir deux fois le même numéro. Mettez-vous d\'accord sur qui émet.',
-      'Choisir l\'emplacement partagé', false)) return;
-    const r = await bridge.shareDossier();
-    if (!r || r.cancelled) return;
-    if (!r.ok) return toast(r.error || 'Le partage n\'a pas abouti.', true);
-    // La fenêtre se recharge juste après : ce message n'a que le temps de passer. Le compte rendu
-    // qui dure est dans le panneau Dossiers, qui montre désormais le nouveau chemin.
-    toast('Partagé — le dossier vit maintenant dans ' + r.dir);
-  }
-  // `o.avant` (10.14.0) : ce que l'appelant fait une fois la décision prise et AVANT le sélecteur. La
-  // porte de l'assistant s'en sert pour se marquer vue : un dossier rejoint recharge la fenêtre avant
-  // que la réponse revienne, donc rien de ce qui suit l'appel n'aurait le temps de s'exécuter.
-  // `o.autre` : la phrase qui dit où est l'AUTRE geste, vu de l'endroit d'où l'on vient. « C'est
-  // l'autre bouton : Partager ce dossier à deux » n'était vrai que dans les Paramètres : dans le menu
-  // du haut l'entrée s'appelle « Partager cette entreprise », et sur la porte de l'assistant il n'y a
-  // encore rien à partager (vu à la souris, 10.14.0). Appelée par un clic, `o` est l'événement : la
-  // phrase des Paramètres, celle d'origine.
-  async function rejoindreDossier(opts) {
-    const o = opts && typeof opts === 'object' ? opts : {};
-    const autre = typeof o.autre === 'string' ? o.autre
-      : 'Si c\'est toi qui as le dossier et que tu veux le partager, c\'est l\'autre bouton\u00a0: «\u00a0Partager ce dossier à deux\u00a0».';
-    if (!await confirmDialog(
-      'Sur l\'autre ordinateur, quelqu\'un a déjà posé le dossier dans iCloud Drive, OneDrive ou sur une clé.\n\n' +
-      'Désigne ce dossier-là : SkanFact l\'ouvre tel quel, sans rien créer ni renommer. Si l\'entreprise est protégée par un mot de passe, il te sera demandé à l\'ouverture.'
-      + (autre ? '\n\n' + autre : ''),
-      'Choisir le dossier à rejoindre', false)) return;
-    if (typeof o.avant === 'function') o.avant();
-    const r = await bridge.joinDossier({ remplacerVierge: !!o.remplacerVierge });
-    if (!r || r.cancelled) return;
-    if (!r.ok) return toast(r.error || 'Ce dossier n\'a pas pu être rejoint.', true);
-    toast('Dossier rejoint : ' + (r.dossier && r.dossier.name));
+    bridge.nouvelleEntreprise();
   }
 
   // ---------- la barre latérale : des familles qui se replient (10.13.0) ----------
@@ -3686,67 +3582,13 @@
     return false;
   }
 
-  // La sortie de l'exemple. Deux chemins, et l'app dit lequel elle propose :
-  //   — une sauvegarde « avant-demo » existe (on avait des données) → on les remet ;
-  //   — sinon (on a chargé l'exemple sur une installation neuve) → on repart à vide.
+  // (plateforme) La sortie de l'exemple. L'exemple vit dans l'entreprise d'essai, à part : le quitter ouvre ta vraie
+  // entreprise, et rien ne s'efface. Sans vraie entreprise encore, la page « Ta vraie entreprise » la crée (sa raison
+  // sociale, son matricule ; lot onboarding) ; la visite demandée (« Passer à ma vraie entreprise ») y démarre, après
+  // l'assistant. (1.390.189) La sortie de l'application de bureau (remettre une sauvegarde du disque) est retirée.
   async function demoSortie(visite) {
-    // (plateforme) L'exemple vit dans l'entreprise d'essai, à part : le quitter ouvre ta vraie entreprise, et rien ne
-    // s'efface (la v10 remettait une sauvegarde du disque, ou effaçait l'exemple). Sans vraie entreprise encore, la page
-    // « Ta vraie entreprise » la crée (sa raison sociale, son matricule ; lot onboarding) ; la visite demandée (« Passer à
-    // ma vraie entreprise ») y démarre, après l'assistant.
-    if (bridge.quitterExemple) {
-      try { await bridge.quitterExemple({ visite: typeof visite === 'string' ? visite : '' }); } catch (e) { toast(plainError(e), true); }
-      return false;
-    }
-    let avant = null;
-    try {
-      // La plus récente : recharger l'exemple deux fois crée deux « avant-demo ».
-      avant = (await bridge.listBackups() || []).filter(b => /avant-demo/.test(b.name || '')).sort((a, b) => b.mtime - a.mtime)[0];
-    } catch (_) {}
-    // On REGARDE avant de proposer : annoncer « tes données reviennent » sans avoir vérifié que la
-    // sauvegarde est lisible, c'est promettre quelque chose qu'on ne tiendra qu'après l'écrasement.
-    let vu = null;
-    if (avant) { try { vu = await bridge.peekBackup(avant.name); } catch (_) {} }
-    const ok = vu && vu.ok;
-    // Une sauvegarde lisible mais VIDE — la porte « Découvrir » a chargé l'exemple avant que la
-    // moindre donnée existe (10.14.0). « 0 document, 0 client, 0 prestation… on les remet en place »
-    // annonçait un retour de rien : c'est un départ, et la phrase le dit.
-    const vide = ok && !vu.societe && !Object.values(vu.compte || {}).some(n => n > 0);
-    // Texte BRUT : confirmDialog passe par nl2br, qui échappe. Une balise écrite ici s'afficherait
-    // telle quelle à l'écran.
-    const msg = vide
-      ? 'Ta vraie entreprise s\'ouvre : elle est encore vide, et l\'exemple disparaît.\n\n'
-        + 'Je te guide ensuite pour chaque premier geste — ta fiche, ton premier client, ton premier devis. Tu pourras rouvrir l\'exemple quand tu veux, depuis « Me guider ».'
-      : ok
-      ? `Tes données d'avant l'exemple ont été mises de côté au moment du chargement :\n`
-        + `${pl(vu.compte.documents, 'document')}, ${pl(vu.compte.clients, 'client')}, ${pl(vu.compte.catalog, 'prestation')}`
-        + `${vu.societe ? ` au nom de « ${vu.societe} »` : ''}.\n\nOn les remet en place, et l'exemple disparaît.`
-      : avant
-        ? `La sauvegarde d'avant l'exemple est illisible (${(vu && vu.error) || 'raison inconnue'}).\n\n`
-          + 'On peut effacer l\'exemple, mais tes données d\'avant ne reviendront pas d\'ici : elles sont dans le dossier des sauvegardes, et « Importer » sait les relire.'
-        : 'Il n\'y avait aucune donnée avant l\'exemple : l\'application repart vide, avec ta fiche société à remplir.';
-    if (!await confirmDialog(msg, vide ? 'Passer à ma vraie entreprise' : ok ? 'Remettre mes données' : 'Effacer l\'exemple', !ok)) return false;
-    clearGuard();
-    if (ok) {
-      const r = await bridge.restoreBackup(avant.name);
-      if (!r || !r.ok) { toast('Restauration impossible : ' + ((r && r.error) || 'sauvegarde illisible'), true); return false; }
-      data = migrate(r.data);
-      if (!vide) toast('Tes données sont revenues');
-    } else {
-      C.wipeData(data, { garderSociete: !(data.company && data.company.demo) });
-      save(true);
-      toast('L\'exemple est effacé');
-    }
-    applyTheme();
-    $('#brand-company').textContent = data.company.name || 'Ton entreprise';
-    // La porte a laissé l'assistant en attente (10.14.0) : il reprend ICI, à « Ton entreprise ». Sans
-    // ça, on atterrissait sur une fiche société vide dans les Paramètres, au milieu de cinq onglets.
-    await reprendreAssistant();
-    settingsTab = 'societe';
-    navigate(data.company.name ? '#/dashboard' : '#/parametres');
-    render();
-    // `true` : on est sorti. La visite « Démarrer dans ma vraie entreprise » ne se lance que là.
-    return true;
+    try { await bridge.quitterExemple({ visite: typeof visite === 'string' ? visite : '' }); } catch (e) { toast(plainError(e), true); }
+    return false;
   }
 
   // Un dessin est un LOT de calcul (10.14.0) : les index des avoirs, du catalogue et du stock s'y
@@ -3867,7 +3709,7 @@
     // avoir à retrouver chacun de ces chemins un par un.
     if (data && (company().matricule || '') !== licenceMatriculeVu) {
       licenceMatriculeVu = company().matricule || '';
-      rafraichirLicence().then(() => { redessinerBarre(); if (location.hash === '#/parametres') drawLicencePanel(); });
+      rafraichirLicence().then(() => { redessinerBarre(); });
     }
     // Les liens du pied (Paramètres, Aide) ne sont pas dans <nav> : sans eux dans le sélecteur, la
     // page ouverte n'aurait jamais été marquée sur ces deux-là.
@@ -11494,10 +11336,7 @@
     const name = `${doc.number || 'Brouillon-' + doc.type}${client ? '_' + safe(client) : ''}.pdf`;
     try {
       const p = await bridge.exportPdf(html, name);
-      if (p) {
-        toast('PDF enregistré : ' + p.split(/[\\/]/).pop());
-        if (company().openAfterExport !== false) ditOuverture(await bridge.openPath(p), p.split(/[\\/]/).pop());
-      }
+      if (p) toast('PDF enregistré : ' + p.split(/[\\/]/).pop());
     } catch (e) { toast('Export PDF impossible : ' + plainError(e), true); }
   }
 
@@ -11556,12 +11395,10 @@
           if (!await messagerie()) return;
           const b = $('#rv-mail', root); b.disabled = true; b.textContent = 'Préparation…';
           try {
-            const att = await bridge.exportPdfSilent(html(), nom());
-            const r = releve();
-            const rm = await bridge.composeMail({ to: c.email || '', mode: modeEnvoi(), attachment: att, ...C.mailReleve(r, company()) });
+            await bridge.composeMail({ to: c.email || '', mode: modeEnvoi(), ...C.mailReleve(releve(), company()) });
             // (1.379.7, issue 15 V-5) La fenêtre reste ouverte après l'envoi : « Exporter en PDF », que le message conseille, y est.
             b.disabled = false; b.textContent = 'Envoyer au client…';
-            toast(att ? messageOuvert(rm, 'le relevé') : 'Message ouvert dans ta messagerie, sans le relevé : un navigateur ne sait pas le joindre. « Exporter en PDF » l\'enregistre ; joins-le ensuite au message.');
+            toast('Message ouvert dans ta messagerie, sans le relevé : un navigateur ne sait pas le joindre. « Exporter en PDF » l\'enregistre ; joins-le ensuite au message.');
           } catch (e) { b.disabled = false; b.textContent = 'Envoyer au client…'; toast(plainError(e), true); }
         };
       }, null, { garde: false });
@@ -11629,10 +11466,9 @@
       ${r.remarques.length ? `<p class="small">À relire : ${r.remarques.map(x => h(x.message)).join(' ')}</p>` : ''}
       <p class="small muted">Le fichier suit le format TEIF ${h(T.VERSION)} publié par la TTN. Qui est tenu à la
       facture électronique, et depuis quand : À VÉRIFIER avec ton comptable.</p>
-      <div class="modal-actions">${bridge.teifDuServeur ? '' : '<button class="btn" id="teif-montrer">Montrer le fichier</button>'}<button class="btn btn-primary" data-close>Fermer</button></div>`,
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
-        if ($('#teif-montrer', root)) $('#teif-montrer', root).onclick = () => { bridge.showInFolder(chemin); };
         if (bridge.ttnDansLaFenetre && $('#teif-ttn', root)) bridge.ttnDansLaFenetre($('#teif-ttn', root), doc, duServeur, close);
       });
   }
@@ -12856,7 +12692,7 @@
       return [
         ...(peutEcrire ? [{ icon: 'modifier', label: 'Modifier la fiche', hint: 'Coordonnées, conditions, retenue', run: () => clientForm(c, refaire) }] : []),
         ...groupe('Lui écrire', [
-          c.email ? { icon: 'email', label: 'Par e-mail', hint: h(c.email), run: () => bridge.composeMail({ to: c.email, subject: '', body: '', attachment: null, mode: 'mailto' }) }
+          c.email ? { icon: 'email', label: 'Par e-mail', hint: h(c.email), run: () => bridge.composeMail({ to: c.email, subject: '', body: '', mode: 'mailto' }) }
             : { icon: 'email', label: 'Par e-mail', hint: 'pas d\'e-mail sur sa fiche', off: true },
           c.phone && bridge.ouvrirWhatsApp ? { icon: 'message', label: 'Par WhatsApp', hint: h(c.phone), run: () => { const n = C.numeroWhatsApp(c.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
             : { icon: 'message', label: 'Par WhatsApp', hint: 'pas de téléphone sur sa fiche', off: true }]),
@@ -14403,10 +14239,8 @@
           const envoi = C.STATUT_ENVOI[doc.type];
           const passe = !!envoi && doc.status === 'brouillon';
           const telle = passe ? { ...doc, status: envoi } : doc;
-          let attachment = null;
-          if (v.attach) attachment = await bridge.exportPdfSilent(C.documentHtml(telle, client, company(), { stampText: stampFor(telle) }), docFileName(telle));
           const corps = lien && v.lien ? await bridge.ajouterLien(doc, 'email', v.body, (doc.lang || client.lang || company().defaultLang) === 'en', C.estLiberal(company())) : v.body;
-          await bridge.composeMail({ to: v.to, ...(v.cc ? { cc: v.cc } : {}), subject: v.subject, body: corps, attachment, mode: modeEnvoi() });
+          await bridge.composeMail({ to: v.to, ...(v.cc ? { cc: v.cc } : {}), subject: v.subject, body: corps, mode: modeEnvoi() });
           // (1.379.10, issue 15 V-14) La fiche n'avait pas d'adresse valable : celle qu'on vient de taper y est gardée, pour
           // ne pas être redemandée au prochain envoi.
           const fiche = client && client.id ? clientById(client.id) : null;
@@ -14426,7 +14260,7 @@
           $('#mf-envoye', root).onclick = () => {
             if (!client.email) { client.email = v.to; }
             const stored = docById(doc.id) || doc;
-            stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: !!attachment, lien: !!(lien && v.lien) });
+            stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: false, lien: !!(lien && v.lien) });
             // (1.306.0) Reparti : le client sait ce qui a changé.
             delete stored.modifieApresEnvoi; // reparti par e-mail
             if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
@@ -14492,10 +14326,8 @@
             const envoi = C.STATUT_ENVOI[doc.type];
             const passe = !!envoi && doc.status === 'brouillon';
             const telle = passe ? { ...doc, status: envoi } : doc;
-            let fichier = null;
-            if (v.attach) fichier = await bridge.exportPdfSilent(C.documentHtml(telle, client, company(), { stampText: stampFor(telle) }), docFileName(telle));
             const corps = lien && v.lien ? await bridge.ajouterLien(doc, 'whatsapp', v.body, (doc.lang || client.lang || company().defaultLang) === 'en', C.estLiberal(company())) : v.body;
-            await bridge.ouvrirWhatsApp({ numero: n.numero, texte: corps, fichier });
+            await bridge.ouvrirWhatsApp({ numero: n.numero, texte: corps });
             if (!String(client.phone || '').trim()) client.phone = v.tel.trim();
             const stored = docById(doc.id) || doc;
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: '+' + n.numero, kind, canal: 'whatsapp' });
@@ -14503,7 +14335,7 @@
             if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
             if (afterSend) afterSend(stored, kind, 'whatsapp');
             save(true); close();
-            toast(fichier ? `WhatsApp s'ouvre sur la conversation : glisse le PDF qui s'affiche dans ${EXPLORATEUR}` : corps !== v.body ? 'WhatsApp s\'ouvre sur la conversation, avec le lien de la pièce' : 'WhatsApp s\'ouvre sur la conversation');
+            toast(corps !== v.body ? 'WhatsApp s\'ouvre sur la conversation, avec le lien de la pièce' : 'WhatsApp s\'ouvre sur la conversation');
             render();
           } catch (e) { b.disabled = false; b.textContent = 'Ouvrir WhatsApp'; toast(plainError(e), true); }
         };
@@ -15270,7 +15102,7 @@
         if (!v.to || !emailsBienFormes(v.to)) return refus($('[name=to]', f), REFUS_EMAIL);
         if (!await messagerie()) return;
         ok.disabled = true; ok.textContent = 'Préparation…';
-        try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, attachment: null, mode: modeEnvoi() }); }
+        try { await bridge.composeMail({ to: v.to, subject: v.subject, body: v.body, mode: modeEnvoi() }); }
         catch (e) { ok.disabled = false; refaire(); return toast(plainError(e), true); }
         $('.modal', root).innerHTML = `<h2>Le message est-il parti ?</h2>
           <p>Ta messagerie a dû s'ouvrir avec le message prêt : relis-le et clique sur Envoyer. <b>Si rien ne s'est ouvert</b> (Gmail ou Outlook dans le navigateur), copie l'objet et le message, et colle-les dans un nouvel e-mail à <b>${h(v.to)}</b>.</p>
@@ -17060,7 +16892,7 @@
     if ($('#ff-demande')) $('#ff-demande').onclick = () => navigate('#/commandef/new/demande');
     if ($('#ff-vers-commandes')) $('#ff-vers-commandes').onclick = () => navigate('#/commandesf');
     if ($('#ff-regler')) $('#ff-regler').onclick = () => (urgent.length > 1 && memeDevise(urgent) ? reglerEnsemble(urgent, refaire) : supplierPaymentForm(urgent[0], refaire));
-    if ($('#ff-prevenir')) $('#ff-prevenir').onclick = () => bridge.composeMail({ to: s.email, subject: `Règlement de ${ret.map(p => p.number).filter(Boolean).join(', ')}`, body: '', attachment: null, mode: 'mailto' });
+    if ($('#ff-prevenir')) $('#ff-prevenir').onclick = () => bridge.composeMail({ to: s.email, subject: `Règlement de ${ret.map(p => p.number).filter(Boolean).join(', ')}`, body: '', mode: 'mailto' });
     if ($('#ff-copier-rib')) $('#ff-copier-rib').onclick = async () => {
       try { await navigator.clipboard.writeText(String(s.rib).replace(/\s/g, '')); toast('RIB copié'); } catch { toast('Copie impossible : sélectionne le RIB à la main.', true); }
     };
@@ -17072,7 +16904,7 @@
       return [
         ...(peutEcrire ? [{ icon: 'modifier', label: 'Modifier la fiche', hint: 'Coordonnées, délai, retenue, RIB', run: () => supplierForm(s, refaire) }] : []),
         ...groupe('Lui écrire', [
-          s.email ? { icon: 'email', label: 'Par e-mail', hint: h(s.email), run: () => bridge.composeMail({ to: s.email, subject: '', body: '', attachment: null, mode: 'mailto' }) }
+          s.email ? { icon: 'email', label: 'Par e-mail', hint: h(s.email), run: () => bridge.composeMail({ to: s.email, subject: '', body: '', mode: 'mailto' }) }
             : { icon: 'email', label: 'Par e-mail', hint: 'pas d\'e-mail sur sa fiche', off: true },
           s.phone && bridge.ouvrirWhatsApp ? { icon: 'message', label: 'Par WhatsApp', hint: h(s.phone), run: () => { const n = C.numeroWhatsApp(s.phone); if (!n.ok) return toast(`${n.motif} : corrige-le sur sa fiche.`, true); bridge.ouvrirWhatsApp({ numero: n.numero, texte: '' }).catch(e => toast(plainError(e), true)); } }
             : { icon: 'message', label: 'Par WhatsApp', hint: 'pas de téléphone sur sa fiche', off: true }]),
@@ -17750,18 +17582,18 @@
       const b = $('#cf-envoyer'); b.disabled = true; b.textContent = 'Préparation…';
       try {
         const html = C.documentHtml({ ...cmd, type: 'commandeFournisseur' }, sup, company());
-        const att = await bridge.exportPdfSilent(html, `${cmd.number}_${String(sup.name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`);
-        const rm = await bridge.composeMail({ to: sup.email || '', mode, attachment: att, ...mailCommandeFournisseur(cmd) });
+        await bridge.exportPdf(html, `${cmd.number}_${String(sup.name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`);
+        await bridge.composeMail({ to: sup.email || '', mode, ...mailCommandeFournisseur(cmd) });
         // (1.388.29, ENTACHATS-10) Un lien d'e-mail OUVRE la messagerie ; il ne prouve pas que la commande est partie (et le
         // bon, téléchargé, est à joindre à la main). On le demande avant de la dire « envoyée ».
         const partie = await choiceDialog('La commande est-elle partie ?',
-          `${messageOuvert(rm, 'le bon de commande')}. Une fois le message envoyé à ${sup.name || 'ton fournisseur'}, dis-le : la commande passera « envoyée ».`,
+          `${messageOuvert('le bon de commande')}. Une fois le message envoyé à ${sup.name || 'ton fournisseur'}, dis-le : la commande passera « envoyée ».`,
           'Oui, elle est partie', null, 'Pas encore');
         if (partie !== 'a') { b.disabled = false; b.textContent = 'Envoyer au fournisseur…'; toast('La commande reste à envoyer : clique « Envoyer au fournisseur… » quand le message sera parti.'); return; }
         // Un seul message (« enregistrée » écrasait celui qui dit où trouver le PDF à joindre).
         $('[name=status]', tete).value = 'envoyée'; touch();
         if (!enregistrer()) return;
-        toast(messageOuvert(rm, 'le bon de commande') + (commandeFById(o.id).status === 'envoyée' ? ' ; la commande passe « envoyée ».' : '.'));
+        toast(messageOuvert('le bon de commande') + (commandeFById(o.id).status === 'envoyée' ? ' ; la commande passe « envoyée ».' : '.'));
         render(true);
       } catch (e) { b.disabled = false; b.textContent = 'Envoyer au fournisseur…'; toast(plainError(e), true); }
     };

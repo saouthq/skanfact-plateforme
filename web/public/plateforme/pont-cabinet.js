@@ -2768,9 +2768,7 @@
 
     // Ce qui n'a pas d'objet en ligne, et que l'ouverture demande : sans réponse, sans erreur.
     updVersion: async () => ({ version: VERSION }),
-    // Ce que le Cabinet envoie sans attendre de réponse (le signalement d'une erreur, « une saisie
-    // est en cours ») : ils ne doivent jamais échouer, sinon l'échec se signale à son tour, sans fin.
-    supportErreur: async () => undefined,
+    // Ce que le Cabinet envoie sans attendre de réponse (« une saisie est en cours ») : ne doit jamais échouer.
     // (1.164.0, décision du 27/10/2026) Une écriture commencée et pas enregistrée : gardée sur « mon ordinateur », fermer
     // l'onglet ne demande rien (la saisie la propose au retour, « Reprendre ») ; ailleurs, rien ne se garde, et le
     // navigateur demande avant de fermer (il fermait sans un mot : la pièce était perdue).

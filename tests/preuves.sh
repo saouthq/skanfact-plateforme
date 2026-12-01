@@ -4171,7 +4171,7 @@ prouver "Paramètres → Envois propose encore de choisir sa messagerie" modules
   "\${panneau('p-envoi')}<p class=\"small muted\" id=\"mail-fixe\">" "\${panneau('p-envoi')}<select name=\"mailClient\"></select><p class=\"small muted\" id=\"mail-fixe\">" \
   "$EN2"
 prouver "le relevé dit joint alors qu'un navigateur ne joint rien" modules/socle/ecrans/entreprise/app-1.js \
-  "toast(att ? messageOuvert(rm, 'le relevé')" "toast(true ? messageOuvert(rm, 'le relevé')" \
+  "toast('Message ouvert dans ta messagerie, sans le relevé" "toast('Message ouvert dans ta messagerie avec le relevé joint, sans le relevé" \
   "$EN2"
 
 # ── Brique 80 : la facture électronique, le fichier TEIF écrit par le serveur (docs/facture-electronique.md) ──
@@ -4213,9 +4213,6 @@ prouver "« Fichier pour El Fatoora » refait par l'écran au lieu du fichier du
   "$EFW"
 prouver "la fenêtre dit « enregistré » d'un fichier téléchargé" modules/socle/ecrans/entreprise/app-1.js \
   "est \${bridge.teifDuServeur ? 'dans tes Téléchargements' : 'enregistré'}" "est \${false ? 'dans tes Téléchargements' : 'enregistré'}" \
-  "$EFW"
-prouver "« Montrer le fichier » proposé dans un navigateur" modules/socle/ecrans/entreprise/app-1.js \
-  "\${bridge.teifDuServeur ? '' : '<button class=\"btn\" id=\"teif-montrer\">" "\${false ? '' : '<button class=\"btn\" id=\"teif-montrer\">" \
   "$EFW"
 prouver "le réglage « soumise à la facture électronique » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
   "\${bridge.teifDuServeur ? \`\${panneau('p-efacture'" "\${false ? \`\${panneau('p-efacture'" \
@@ -7824,7 +7821,7 @@ prouver "« Passer à ma vraie entreprise » qui oublie les premiers pas" module
   "      if (await demoSortie('premiers-pas')) lancerVisite('premiers-pas');" "      if (await demoSortie()) lancerVisite('premiers-pas');" \
   "$EXW"
 prouver "« Quitter l'exemple » qui fait comme sur l'ordinateur" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (bridge.quitterExemple) {" "    if (false) {" \
+  "    try { await bridge.quitterExemple({ visite:" "    try { await (async () => {})({ visite:" \
   "$EPV5"
 prouver "le bandeau de l'exemple qui dit « Quitter » quand il n'y a pas encore de vraie entreprise" modules/socle/ecrans/entreprise/app-1.js \
   "    const aCreer = !!bridge.aUneVraieEntreprise && bridge.aUneVraieEntreprise() === false;" "    const aCreer = false;" \
@@ -7833,7 +7830,7 @@ prouver "« Le groupe » proposé avec l'exemple et une seule vraie entreprise" 
   "\${bridge.groupe && (r.dossiers || []).filter(d => !d.essai).length > 1 ?" "\${bridge.groupe && autres.length ?" \
   "$EPV4"
 prouver "« Nouvelle entreprise… » qui demande un nom dans une petite fenêtre" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (bridge.nouvelleEntreprise) { bridge.nouvelleEntreprise(); return; }
+  "    bridge.nouvelleEntreprise();
 " "" \
   "$EPV4"
 prouver "la visite du comptable qui vise encore le fichier d'appairage" modules/socle/visites/visites.js \
@@ -33143,7 +33140,7 @@ prouver 'le devis dit le pdf et le lien apres un lien seul' modules/socle/ecrans
   ': e.pdf && e.lien ? '"'"'Le PDF et le lien pour le lire'"'"' : e.pdf ? '"'"'Le PDF du devis'"'"' : e.lien ? '"'"'Le lien pour lire le devis'"'"' : '"'"'Le message, sans le devis'"'"';' ': '"'"'Le PDF et le lien pour le lire'"'"';' \
   'le lien seul, le PDF seul'
 prouver 'l envoi ne retient pas ce qui est parti' modules/socle/ecrans/entreprise/app-1.js \
-  'kind, pdf: !!attachment, lien: !!(lien && v.lien) });' 'kind });' \
+  'kind, pdf: false, lien: !!(lien && v.lien) });' 'kind });' \
   'l'"'"'envoi noté retient'
 
 # 1.390.54 — un nombre négatif tapé dans une fenêtre se refuse (GEST-18).
@@ -34653,6 +34650,18 @@ prouver 'v10 1.390.188 : une marque se pose sans le droit de sa liste' serveur/v
 prouver 'v10 1.390.188 : à la racine, toutes les marques passent' serveur/v10/dossier.ts \
   "        c.contenu = [...gardees, ...c.contenu.filter((e) => marqueEcrivable(roles, e))];" "        c.contenu = [...gardees, ...c.contenu];" \
   "$V10DF1"
+V10DG1=$'les écrans de l\'entreprise n\'appellent plus aucun geste du bureau'
+V10DG2=$'un e-mail ne prétend plus joindre ce qu\'un navigateur ne joint pas'
+V10DG3=$'le pont en ligne ne porte plus les gestes du partage de dossier'
+prouver 'v10 1.390.189 : un geste du bureau revient dans les écrans' modules/socle/ecrans/entreprise/app-1.js \
+  "    setDirty: () => {}," "    openPath: async () => {}, setDirty: () => {}," \
+  "$V10DG1"
+prouver 'v10 1.390.189 : le bon de commande annoncé téléchargé ne se télécharge pas' modules/socle/ecrans/entreprise/app-1.js \
+  "        await bridge.exportPdf(html, \`\${cmd.number}_" "        void (html, \`\${cmd.number}_" \
+  "$V10DG2"
+prouver 'v10 1.390.189 : le pont garde le partage de dossier' web/public/plateforme/pont.js \
+  "    restoreDossier: pasEncore('Remettre une entreprise dans la liste')," "    restoreDossier: pasEncore('Remettre une entreprise dans la liste'), joinDossier: async () => ({ ok: false })," \
+  "$V10DG3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

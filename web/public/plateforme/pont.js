@@ -1603,12 +1603,8 @@
     // même que « Ton entreprise » de la porte (sa raison sociale, son matricule, le haut de la facture qui se dessine), avec
     // le lien qui revient ici. Créée, elle ouvre l'assistant de démarrage (lot onboarding ; docs/entree.md).
     nouvelleEntreprise: () => { location.assign(`/?entreprise=menu&retour=${encodeURIComponent(ent)}`); },
-    // Le nom d'une entreprise est sa raison sociale : il se change dans Paramètres → Société.
-    renameDossier: async () => ({ ok: true }),
     forgetDossier: pasEncore('Retirer une entreprise de la liste'),
     restoreDossier: pasEncore('Remettre une entreprise dans la liste'),
-    shareDossier: async () => ({ ok: false, error: PARTAGE }),
-    joinDossier: async () => ({ ok: false, error: PARTAGE }),
     renameDevice: pasEncore('Nommer cet appareil'),
     deconnecter: () => sortirDuCompte(),
     // (la barre des maquettes, plateforme/barre.js) La personne connectée, au pied de la barre : son nom, son adresse et
@@ -3010,7 +3006,6 @@
     try { localStorage.setItem('skanfact.entreprise', id); } catch { /* sans stockage : la première la prochaine fois */ }
     location.assign(`/v10/?e=${encodeURIComponent(id)}`);
   }
-  const PARTAGE = 'Sur la plateforme, une entreprise n\'est plus un fichier à poser dans un dossier partagé : elle vit sur le serveur, et chacun l\'ouvre avec son propre compte. Pour travailler à plusieurs, invite tes collaborateurs dans Paramètres → L\'équipe.';
   // ── Les pièces jointes : déposer, lire, enregistrer ──────────────────────────────────────────
   const PIECE_MAX = 10 * 1048576;
   /** Un fichier choisi, gardé le temps de la page pour se joindre après sa lecture. @param {File} f */

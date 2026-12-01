@@ -10429,3 +10429,21 @@ dossier. Elles suivent maintenant les droits de la liste qu'elles visent : on ne
 qu'on n'a pas le droit d'écrire ; une marque sans liste nommée demande de voir toute l'entreprise. À la racine (la liste
 entière en un champ), les marques qu'on n'a pas le droit de poser sont écartées et celles d'un autre restent. Tests :
 `tests/v10/marques-suppression-1390-188.test.ts` et la preuve V10DF1.
+
+## 1.390.189 — le code de l'application de bureau quitte les écrans
+
+Les écrans de l'entreprise gardaient des morceaux de l'ancienne application de bureau que plus rien n'appelait en ligne.
+Ils sont retirés : le chien de garde et le garde-fou d'erreur de l'ancienne fenêtre (le pont écoute les erreurs), le
+panneau de licence de l'ordinateur (achat, clé collée, commande en attente), la clé et le « rejoindre » de la porte de
+l'assistant, le partage d'un dossier posé dans un emplacement commun et son renommage local (en ligne, une entreprise vit
+sur le serveur et porte sa raison sociale), l'ouverture d'un fichier par le système, et l'option « Ouvrir le PDF après
+export » (le PDF se télécharge).
+
+Deux écrans disaient une chose fausse et sont corrigés au passage :
+- « Envoyer au fournisseur » annonçait le bon de commande « téléchargé dans tes Téléchargements » sans le télécharger :
+  il se télécharge maintenant vraiment.
+- « Ticket en PDF », à la caisse, acceptait le clic et ne faisait rien : il passe par le même PDF que les autres pièces.
+
+Les e-mails ne prétendent plus joindre de fichier (un lien de messagerie ne joint rien) ; les bulles et les explications
+de visite des gestes retirés sont parties. Tests : `tests/v10/nettoyage-bureau-1390-189.test.ts` et les preuves V10DG1 à
+V10DG3 ; quatre preuves plus anciennes suivent la nouvelle forme du code.

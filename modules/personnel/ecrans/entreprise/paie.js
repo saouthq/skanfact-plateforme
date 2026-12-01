@@ -5125,15 +5125,15 @@
         const acc = (company().accountantEmail || '').trim();
         const name = `cnss-${y}-T${q}.csv`;
         const att = await bridge.saveTextSilent(name, C.toCsv(cn.rows, cnCols));
-        const r = await bridge.composeMail({
+        await bridge.composeMail({
           to: acc, subject: `Déclaration CNSS ${C.quarterLabel(q)} ${y} — ${company().name}`,
           body: `Bonjour,\n\nCi-joint le détail de la déclaration CNSS du ${C.quarterLabel(q).toLowerCase()} ${y} :\n`
             + `${pl(cn.employees, 'salarié')}, assiette ${C.money(cn.base, cur)}, part salarié ${C.money(cn.employee, cur)}, `
             + `part employeur ${C.money(cn.employer, cur)}, accident du travail ${C.money(cn.accident, cur)}.\n`
             + `Total dû : ${C.money(cn.total, cur)}. Échéance : ${C.fmtDate(cn.dueDate)}.\n\nMerci de vérifier avant dépôt.\n`,
-          attachments: att ? [att] : [], mode: modeEnvoi()
+          mode: modeEnvoi()
         });
-        emailComptablePret(acc, r, att ? 'le fichier CNSS' : null);
+        emailComptablePret(acc, att ? 'le fichier CNSS' : null);
       };
       if ($('#an-csv')) $('#an-csv').onclick = async () => {
         // (plateforme) 1.73.0 — les colonnes du moteur commun (le Cabinet exporte le même état pour ses clients), et le total.

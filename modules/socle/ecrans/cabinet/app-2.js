@@ -9475,53 +9475,6 @@
     if (aideQ) chercher();
   }
 
-  // ---------- le garde-fou d'erreur (9.1.0, SPEC-OUT-004) ----------
-  //
-  // Même garde-fou que dans l'application entreprise, et posé au même endroit : AVANT la séquence
-  // de démarrage, parce qu'une exception levée pendant cette séquence laisse l'écran blanc et ne
-  // serait vue par aucun garde-fou installé plus bas.
-  //
-  // Ici, c'est un défaut de CETTE application qui l'a motivé : `h(a.relayFailure)` — copié de
-  // l'app entreprise, où la fonction d'échappement s'appelle `h` et non `esc` — faisait planter le
-  // panneau des mises à jour AU MOMENT PRÉCIS où il devait annoncer une panne (6.8.0). Rien en
-  // console, rien nulle part, et un comptable devant un panneau muet.
-  //
-  // Il n'affiche rien et ne recharge rien : c'est au chien de garde de décider ça, lui seul sait
-  // si l'interface répond encore.
-  const noterErreur = (info) => { try { api.supportErreur(info); } catch {} };
-  window.addEventListener('error', e => noterErreur({
-    message: (e && e.message) || '(sans message)', source: (e && e.filename) || '',
-    ligne: (e && e.lineno) || 0, pile: (e && e.error && e.error.stack) || ''
-  }));
-  window.addEventListener('unhandledrejection', e => {
-    const r = e && e.reason;
-    noterErreur({
-      message: 'promesse rejetée : ' + ((r && r.message) || String(r || '(sans raison)')),
-      source: '', ligne: 0, pile: (r && r.stack) || ''
-    });
-  });
-
-  // ---------- chien de garde et messages du processus principal ----------
-  // Abonnés AVANT la séquence de démarrage : l'écran de verrouillage la met en attente, et un
-  // message reçu pendant ce temps serait perdu pour toujours (règle apprise en 6.5.0).
-  // Le battement de cœur : répondre tant que l'interface tourne. La réponse part du fil principal
-  // du renderer — c'est exactement lui qu'une boucle infinie bloquerait.
-  api.onAlivePing();
-  // Après un gel, l'application se recharge toute seule. Elle le dit : sans un mot, le comptable se
-  // retrouve devant l'écran de verrouillage sans comprendre pourquoi, et doute de ce qui a été
-  // enregistré.
-  api.onFreezeNotice(f => {
-    modal(`<h2>SkanFact Cabinet s'était bloqué</h2>
-      <p>L'application n'a plus répondu pendant ${esc(String((f && f.silence) || '?'))} secondes, et elle vient de redémarrer toute seule.</p>
-      <p class="small"><strong>Rien n'est perdu :</strong> les paquets déjà rangés le restent et ton cabinet est intact. Il faut seulement rouvrir avec ton mot de passe.</p>
-      <p class="small">SkanFact a noté où le programme s'était arrêté. Si cela se reproduit, envoie-le : <em>Aide → Signaler un problème</em>. C'est ce qui permet de corriger.</p>
-      <div class="modal-actions"><span class="grow"></span><button class="btn" id="fz-ok">Continuer</button><button class="btn btn-primary" id="fz-rep">Signaler</button></div>`,
-      (layer, close) => {
-        $('#fz-ok', layer).onclick = close;
-        $('#fz-rep', layer).onclick = () => { close(); supportDialog(); };
-      });
-  });
-
   // ---------- démarrage ----------
   boot().catch(e => { $('#lock-sub').textContent = 'Erreur au démarrage : ' + plainError(e); });
 })();

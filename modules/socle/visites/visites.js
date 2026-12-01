@@ -317,7 +317,6 @@
   b('#make-recurring', "Fait de cette facture un contrat : SkanFact préparera la même chaque mois (ou trimestre).");
   b('#credit', "Corrige cette facture émise par un avoir, total ou partiel.");
   b('#teif', "Fabrique le fichier électronique TEIF de cette pièce, à signer puis déposer sur El Fatoora.");
-  b('#teif-montrer', "Ouvre le dossier où le fichier El Fatoora vient d'être enregistré.");
   b('#teif-lire', "Lit la facture électronique (.xml) d'un fournisseur : les lignes, la TVA et le timbre se remplissent, à relire avant d'enregistrer.");
   b('#lock-credit', "Une facture émise ne se modifie pas : elle se corrige par un avoir. Ce bouton le prépare.");
   b('#unlock', "Rouvre cette pièce pour la modifier. Réservé à ce qui n'engage pas ta comptabilité : une facture émise, elle, se corrige par un avoir.");
@@ -604,14 +603,6 @@
   b('#load-demo', "Charge l'entreprise d'exemple (cinq ans d'activité) ; tes données sont mises de côté.");
   b('#cancel-set', "Oublie les modifications non enregistrées de la page.");
   b('#set-vers-aide', "Ouvre l'Aide.");
-  b('#lic-save', "Enregistre la clé de licence collée ci-dessus.");
-  b('#lic-ask', "Prépare le mail qui demande une licence.");
-  b('#lic-clear', "Retire la clé de licence.");
-  b('#achat-verifier', "Redemande au serveur si le paiement est passé ; s'il l'est, ta clé s'enregistre.");
-  b('#achat-reprendre', "Rouvre dans ton navigateur la page de paiement de cette commande.");
-  b('#achat-oublier', "Oublie cette commande sur cet ordinateur (rien n'a été payé, rien à annuler).");
-  b('[data-acheter]', "Récapitule l'offre et son prix, puis ouvre le paiement dans ton navigateur.");
-  b('#lic-copier-emp', "Copie l'empreinte de ta licence (pour la vérifier sur skanfact.tn).");
   b('#ocr-key', "Active la lecture des photos de factures (demande une clé d'accès payante).");
   b('#ocr-off', "Désactive la lecture et efface la clé.");
 
@@ -658,10 +649,6 @@
   b('#tf-add', "Ajoute une ligne vide au modèle, à remplir.");
   b('[data-qrem]', "Prépare le mail qui relance le client sur ce devis resté sans réponse, prêt à partir.", { nom: 'Relancer le devis', cle: 'qrem' });
   b('#clear', "Retire le report : la facture revient tout de suite dans la liste des relances.", { route: 'relances' });
-  b('#sup-what', "Ce que tu faisais quand le problème est arrivé, et ce que tu as vu. Plus c'est précis, plus vite c'est corrigé.", { nom: 'Ce qui s\'est passé' });
-  b('#sup-log', "Ouvre le journal de l'application : c'est lui qui accompagne le signalement, et tu peux le lire avant.");
-  b('#idee-quoi', "Ce que tu aimerais pouvoir faire dans SkanFact.", { nom: 'Ce que tu aimerais faire' });
-  b('#idee-auj', "Comment tu t'en sors aujourd'hui : c'est ce qui apprend le plus sur ce qu'il faut construire.", { nom: 'Comment tu fais aujourd\'hui' });
   b('#redo-setup', "Rejoue l'assistant du premier jour, prérempli avec tes réponses : il ne réécrit que ce que tu lui redonnes.");
   b('#redo-setup-2', "Rejoue l'assistant du premier jour, prérempli avec tes réponses : il ne réécrit que ce que tu lui redonnes.");
   b('#c-del', "Supprime le contrat, après confirmation. Les factures qu'il a déjà générées restent.");
