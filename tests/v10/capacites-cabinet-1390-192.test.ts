@@ -30,7 +30,9 @@ describe('(1.390.192) le Cabinet ne demande plus au pont ce qu\'il porte toujour
       expect(motif.test(ecrans), k).toBe(false);
     }
     expect(ecrans).not.toMatch(/La messagerie avec les clients se tient en ligne/);
-    expect(ecrans).not.toMatch(/window\.open\(/);
+    // La paie s'imprime par le pont ; une fenêtre ouverte à la main pour y écrire le document ne sert plus (les liens
+    // WhatsApp, eux, s'ouvrent toujours dans un onglet).
+    expect(ecrans).not.toMatch(/window\.open\(''|\.document\.write\(/);
   });
   it('le support garde son test : il n\'est posé qu\'en ligne', () => {
     expect(ecrans).toMatch(/typeof api\.supportEnLigne === 'object'/);

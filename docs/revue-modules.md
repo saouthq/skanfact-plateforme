@@ -10478,3 +10478,18 @@ Seuls restent les tests sur ce qui manque vraiment : en lecture seule (messageri
 l'application de caisse (l'imprimante du comptoir). Tests : `tests/v10/capacites-1390-191.test.ts` et les preuves V10DI1
 à V10DI6 ; cinquante-sept preuves plus anciennes suivent la nouvelle forme du code, trois sont retirées avec le code
 qu'elles visaient (« Marquer annulée », la caisse qui vendait sans le serveur, la question de la messagerie).
+
+## 1.390.192 — le Cabinet ne demande plus au pont ce qu'il porte toujours
+
+Le pont du Cabinet répond à toute question : un geste qu'il n'a pas, il le rend quand même, et ce geste refuse à
+l'appel. Demander « le pont sait-il ouvrir la messagerie, le classeur, les pièces, les modèles ? » valait donc toujours
+oui, et les écrans gardaient derrière chaque question une seconde branche que personne ne pouvait atteindre :
+- l'impression d'un document de paie dans une fenêtre ouverte à la main (le PDF passe toujours par le pont) ;
+- « La messagerie avec les clients se tient en ligne, au serveur » : on est en ligne ;
+- un menu sans modèles, une paie sans ses gestes, un classeur sans sa lecture.
+
+Cinq gestes du pont qu'aucun écran n'appelait plus sont retirés avec eux (l'ancienne paie, le retrait d'un salarié et
+la CNSS de l'application de bureau, le drapeau de la clé de secours, l'état de l'ancienne fenêtre), ainsi que la
+fonction du moteur qui retirait un salarié. Seul le support garde son test : il n'est posé qu'en ligne, pour un
+cabinet ouvert. Tests : `tests/v10/capacites-cabinet-1390-192.test.ts` et les preuves V10DJ1 à V10DJ4 (et une cinquième, la fenêtre d'impression rouverte) ;
+dix-neuf preuves plus anciennes suivent la nouvelle forme du code.

@@ -34685,6 +34685,29 @@ prouver 'v10 1.390.191 : le pont garde une clé que personne ne demande' web/pub
     etatsTtnDe," \
   "$V10DI5"
 
+V10DJ1=$'ces gestes sont posés par le pont du Cabinet'
+V10DJ2=$'les écrans du Cabinet ne testent plus leur présence'
+V10DJ3=$'le support garde son test : il n\'est posé qu\'en ligne'
+V10DJ4=$'les gestes que plus rien n\'appelle quittent le pont et le moteur'
+prouver 'v10 1.390.192 : le code du cabinet quitte le pont' web/public/plateforme/pont-cabinet.js \
+  "    codeCabinet: () => code," "    codeDuCabinet: () => code," \
+  "$V10DJ1"
+prouver 'v10 1.390.192 : le menu du cabinet redemande si le pont lit les entreprises' modules/socle/ecrans/cabinet/app-1.js \
+  "void api.entrees().then(x => {
+      if (!el.isConnected) return;" "if (api.entrees) void api.entrees().then(x => {
+      if (!el.isConnected) return;" \
+  "$V10DJ2"
+prouver 'v10 1.390.192 : le support se croit toujours en ligne' modules/socle/ecrans/cabinet/app-2.js \
+  "(api && typeof api.supportEnLigne === 'object' && api.supportEnLigne)" "(api && api.supportEnLigne)" \
+  "$V10DJ3"
+prouver 'v10 1.390.192 : la clé de secours revient dans le pont' web/public/plateforme/pont-cabinet.js \
+  "    state: construireEtat," "    sansCleDeSecours: true,
+    state: construireEtat," \
+  "$V10DJ4"
+prouver "v10 1.390.192 : la paie du Cabinet rouvre une fenêtre pour s'imprimer" modules/personnel/ecrans/cabinet/paie.js \
+  "      if (f) toast('PDF enregistré : ' + f);" "      if (f) toast('PDF enregistré : ' + f); else { const w = window.open('', '_blank'); w.document.write(''); }" \
+  "$V10DJ2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
