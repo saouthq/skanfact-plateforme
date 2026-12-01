@@ -2046,26 +2046,6 @@
     return out;
   }
 
-  // ---------------------------------------------------------------- la correspondance des comptes
-  //
-  // Le plan du client n'est pas celui du cabinet. La table traduit À L'IMPORT et À L'EXPORT, jamais
-  // en réécrivant une validée (invariant 4 de SPEC-DATA-005) : une écriture validée porte le compte
-  // sous lequel elle a été validée, et c'est ce compte-là qui fait foi.
-  function correspondanceValide(table) {
-    const motifs = [];
-    const vus = new Set();
-    (Array.isArray(table) ? table : []).forEach((r, i) => {
-      const de = txt(r && r.de), vers = txt(r && r.vers);
-      if (!de && !vers) return;                                  // une ligne vide n'est pas une faute
-      if (!de || !vers) { motifs.push(`Ligne ${i + 1} : il faut les deux comptes — celui du client et celui du cabinet.`); return; }
-      if (!/^\d{1,12}$/.test(de) || !/^\d{1,12}$/.test(vers)) { motifs.push(`Ligne ${i + 1} : un compte est un numéro.`); return; }
-      if (de === vers) motifs.push(`Ligne ${i + 1} : ${de} se traduirait par lui-même — cette ligne ne sert à rien.`);
-      if (vus.has(de)) motifs.push(`Ligne ${i + 1} : le compte ${de} est déjà traduit plus haut. Une correspondance ne peut pas avoir deux réponses.`);
-      vus.add(de);
-    });
-    return { ok: !motifs.length, motif: motifs[0] || '', motifs };
-  }
-
   // ---------------------------------------------------------------- les deux imports CSV
   //
   // Par NOM de colonne, jamais par position (règle 6.8.0) : un plan exporté d'un autre logiciel n'a
@@ -5672,7 +5652,7 @@
   const cyclesEnVigueur = cycles => { const t = cyclesEcrits(cycles); return t.length ? t : CYCLES_REVISION; };
 
   // Le cycle d'un compte : le préfixe le plus LONG gagne, jamais l'ordre du tableau (même règle
-  // que `libelleDuPlan`, que `compteCorrespondant` et que `compteDuLibelle`). Sans ça, le résultat
+  // que `libelleDuPlan` et que `compteDuLibelle`). Sans ça, le résultat
   // dépendrait de l'ordre dans lequel les cycles ont été écrits — 436 irait en « personnel »
   // ou en « fiscal » selon le jour.
   function cycleDuCompte(compte, cycles) {

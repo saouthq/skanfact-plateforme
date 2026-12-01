@@ -177,8 +177,6 @@
     // une fois, pas soixante fois. Un dossier peut en ajouter (`dossiers[].guides`), jamais en
     // retirer — surcharger n'est pas censurer.
     guides: [],
-    // La correspondance des comptes, côté cabinet. Un dossier porte ses exceptions.
-    correspondance: [],
     // Les collaborateurs (9.9.0). Vide = cabinet d'une personne : tout est permis, et rien ne
     // change à l'écran tant que personne n'est déclaré.
     collaborateurs: [],
@@ -246,7 +244,6 @@
       clientLicence: (d.clientLicence && typeof d.clientLicence === 'object') ? d.clientLicence : null,
       derniereValidation: d.derniereValidation || '',
       guides: Array.isArray(d.guides) ? d.guides : [],
-      correspondance: Array.isArray(d.correspondance) ? d.correspondance : [],
       // Le dernier journal utilisé sur CE dossier : c'est lui qu'on propose à l'ouverture de la
       // grille. Un journal d'un autre client n'apprend rien.
       dernierJournal: d.dernierJournal || '',
@@ -538,7 +535,6 @@
     // Le repère de l'exemple (9.4.2). Absent de cette liste, il serait jeté au prochain chargement
     // — et l'exemple se referait à CHAQUE ouverture, silencieusement (défaut `matricule`, 6.8.0).
     s.exemple = (s.exemple && typeof s.exemple === 'object') ? s.exemple : null;
-    s.correspondance = Array.isArray(s.correspondance) ? s.correspondance : [];
     // 9.9.0 — les collaborateurs. Même règle que tout ce qui précède : absents d'ici, ils seraient
     // jetés au prochain chargement, et un cabinet de trois personnes redeviendrait anonyme sans un
     // mot — la piste d'audit cesserait de dire QUI, ce qui est le seul point de cette version.

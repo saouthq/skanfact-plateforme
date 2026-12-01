@@ -10507,3 +10507,10 @@ avant-premières), et l'ouverture d'un justificatif ne prévoit plus « aucun pr
 il est montré dans le Finder » — le pont ouvre toujours un onglet. Les commentaires de l'éditeur de licences, parti avec l'application de bureau, et le mot du paquet
 mensuel dans la palette sont retirés. Tests : `tests/v10/pont-entreprise-1390-193.test.ts` et les preuves V10DK1 à
 V10DK7 ; une preuve plus ancienne (le bandeau de l'abonnement) suit la nouvelle forme du code.
+
+## 1.390.194 — plus de correspondance des comptes
+
+La correspondance des comptes traduisait les comptes d'un paquet importé vers ceux du cabinet. En ligne, le client et
+son cabinet tiennent les mêmes livres : plus rien ne l'écrivait ni ne la lisait (docs/cabinet.md, C4). Sa fonction de
+contrôle, qu'aucun écran n'appelait, et les deux champs que le chargement du Cabinet gardait pour elle sont retirés.
+Tests : `tests/v10/correspondance-1390-194.test.ts` et les preuves V10DL1 et V10DL2.

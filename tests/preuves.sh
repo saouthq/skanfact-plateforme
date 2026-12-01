@@ -34735,6 +34735,16 @@ prouver 'v10 1.390.193 : la palette redemande au pont si les avant-premières ex
   "velles fonctions pastille' }," "velles fonctions pastille', visible: () => !!bridge.dessinerVolontaire }," \
   "$V10DK2"
 
+V10DL1=$'le moteur ne contrôle plus une table que personne n\'écrit'
+V10DL2=$'le chargement du Cabinet ne garde plus les champs de la correspondance'
+prouver 'v10 1.390.194 : la correspondance des comptes revient dans le moteur' modules/socle/moteur/compta-2.js \
+  "    guideValide, ecritureDepuisGuide, occurrencesAGenerer," "    guideValide, ecritureDepuisGuide, occurrencesAGenerer, correspondanceValide: () => ({ ok: true })," \
+  "$V10DL1"
+prouver 'v10 1.390.194 : le chargement du Cabinet garde encore la correspondance' web/public/v10/cabinet/cabcore.js \
+  "    guides: []," "    guides: [],
+    correspondance: []," \
+  "$V10DL2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
