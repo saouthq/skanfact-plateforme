@@ -16084,7 +16084,7 @@
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
       // qui rend le filtrage de la barre latérale inoffensif.
       ['Tous les modules', () => navigate('#/modules')],
-      ['Revoir l\'assistant de démarrage', () => rejouerAssistant()]
+      ...(peutEcrireDossier('company') ? [['Revoir l\'assistant de démarrage', () => rejouerAssistant()]] : []) // (1.390.124, COLLAB-22)
     // (plateforme, 17 § 3.3, lot P1b) Les gestes que les modules posent dans la palette, chacun à son rang (la paie).
     ], Socle.entrees('palette'), e => [e.libelle, e.faire])
       // Les ONGLETS. La palette n'en connaissait aucun : « TVA » ne rendait que des articles à lire,

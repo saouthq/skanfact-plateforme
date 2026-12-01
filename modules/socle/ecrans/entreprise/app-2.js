@@ -7141,7 +7141,7 @@
         ${panneau('p-apparence')}<div class="grid-3">
           <label class="field">${lbl('Thème', 'ap.theme')}${(() => { const t = themePerso() || c.theme || 'auto'; return `<select id="set-theme" aria-label="Thème, sur cet appareil"><option value="light" ${t === 'light' ? 'selected' : ''}>Clair</option><option value="dark" ${t === 'dark' ? 'selected' : ''}>Sombre</option><option value="auto" ${t === 'auto' ? 'selected' : ''}>Comme le système</option></select>`; })()}</label>
           <label class="field">${lbl('Langue des documents par défaut', 'ap.defaultLang')}<select name="defaultLang"><option value="fr" ${c.defaultLang !== 'en' ? 'selected' : ''}>Français</option><option value="en" ${c.defaultLang === 'en' ? 'selected' : ''}>English</option></select></label>
-        </div><p class="small muted mt">Le thème sombre ne concerne que l'interface : les documents restent clairs. Le changement se voit tout de suite ; il n'est gardé qu'une fois enregistré.</p></div>
+        </div><p class="small muted mt">Le thème sombre ne concerne que l'interface : les documents restent clairs. Le changement se voit tout de suite et se garde sur cet appareil, sans rien enregistrer.</p></div>
         </section>
       </form>
 
@@ -7427,7 +7427,9 @@
     // reste explicite — la barre du bas apparaît comme pour tout le reste.
     // (COLLAB-21) Le thème se range sur cet appareil, tout de suite : il ne part plus dans la fiche de l'entreprise.
     const themeSel = $('#set-theme');
-    if (themeSel) { themeSel.disabled = false; themeSel.onchange = () => {
+    // (1.390.124, COLLAB-21) Il ne marque pas les Paramètres « non enregistrés » : rien n'y attend d'être enregistré.
+    if (themeSel) { themeSel.disabled = false; themeSel.oninput = e => e.stopPropagation(); themeSel.onchange = e => {
+      e.stopPropagation();
       try { localStorage.setItem('skanfact.theme_perso', themeSel.value); } catch (_) { /* sans stockage : le défaut de l'entreprise */ }
       applyTheme();
     }; }
@@ -7456,7 +7458,7 @@
     if (bridge.dessinerImprimante && $('#imprimante-panel')) void bridge.dessinerImprimante($('#imprimante-panel'));
     drawOcrPanel();
     $('#go-modules').onclick = () => navigate('#/modules');
-    $$('#redo-setup, #redo-setup-2').forEach(b => b.onclick = rejouerAssistant);
+    $$('#redo-setup, #redo-setup-2').forEach(b => { b.onclick = rejouerAssistant; b.hidden = !peutEcrireDossier('company'); });
     // « Signaler un problème » n'existait que dans l'Aide. C'est pourtant dans les Paramètres qu'on
     // va quand quelque chose ne marche pas — et le journal, qui est ce qui sert vraiment à dépanner,
     // n'était atteignable que depuis un message d'erreur de mise à jour.
@@ -9407,6 +9409,8 @@
   // palette. Quelqu'un qui veut revoir les questions ne le trouvait pas, et concluait qu'on ne
   // peut pas revoir l'assistant — alors qu'il a été écrit pour ça.
   async function rejouerAssistant() {
+    // (1.390.124, COLLAB-22) L'assistant règle l'entreprise : un rôle qui ne la règle pas le parcourait pour rien.
+    if (!peutEcrireDossier('company')) return toast('Ton rôle ne règle pas l\'entreprise : l\'assistant de démarrage se revoit par le propriétaire ou un administrateur.', true);
     if (!await confirmDialog('Revoir l\'assistant de démarrage ? Tes réponses actuelles y sont déjà inscrites : tu peux les corriger ou simplement le parcourir. Aucune de tes pièces n\'est touchée.', 'Revoir l\'assistant', false)) return;
     // Ce qui vient d'être réglé part AVEC l'assistant, pas à la poubelle : un thème choisi puis
     // « Revoir l'assistant » revenait à Clair sans un mot (10.13.0, vu à la souris — règle 7.30.0).

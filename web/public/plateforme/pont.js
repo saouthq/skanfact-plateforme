@@ -868,8 +868,8 @@
     const agir = async (geste, b) => { b.setAttribute('disabled', ''); try { await geste(); await dessinerMandat(el); } catch (x) { b.removeAttribute('disabled'); refus(x); } };
     let m;
     try { m = (await appel('GET', '/mandat')).mandat; } catch (x) { poser(`<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`); return; }
-    if (!m) {
-      // (1.77.0) Ce que tu confies d'abord, puis les deux chemins côte à côte : il a SkanFact Cabinet (son code), il ne
+    if (!m && !proprio) return poser('<p class="small muted" id="mandat-pas-proprio">Le cabinet comptable se choisit par le propriétaire de l\'entreprise : ton rôle lit ce panneau sans pouvoir inviter un comptable.</p>'); // (1.390.124, COLLAB-16) le dire AVANT la case
+    if (!m) { // (1.77.0) Ce que tu confies d'abord, puis les deux chemins côte à côte : il a SkanFact Cabinet (son code), il ne
       // l'a pas encore (son e-mail). Les cases valent pour les deux (recette du 20/10/2026 : l'invitation se lisait sous
       // le premier bouton, les cases au milieu du premier chemin).
       poser(`<p>Ton cabinet comptable tient tes livres ici même : il lit tes écritures à jour, et valide tes mois. Rien ne lui est envoyé : il n'y a plus de paquet ni de fichier.</p>

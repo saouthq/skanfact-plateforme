@@ -34154,6 +34154,25 @@ V10AV5=$'« Mon comptable » dit le refus, son mot et la date'
 prouver 'v10 1.390.123 e : mon comptable dit le refus' web/public/plateforme/pont.js \
   $'${heroComptable()}${refusTxt}' $'${heroComptable()}' \
   "$V10AV5"
+# (1.390.124) COLLAB-16, COLLAB-21, COLLAB-22 : ce qu'un rôle ne règle pas se dit avant le geste
+V10AW1=$'l\'assistant de démarrage se refuse avant d\'être parcouru'
+prouver 'v10 1.390.124 a : l assistant se refuse au role' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (!peutEcrireDossier(\'company\')) return toast(\'Ton rôle ne règle pas l\\\'entreprise' $'    if (false) return toast(\'Ton rôle ne règle pas l\\\'entreprise' \
+  "$V10AW1"
+prouver 'v10 1.390.124 b : les boutons de l assistant se cachent' modules/socle/ecrans/entreprise/app-2.js \
+  $'b.hidden = !peutEcrireDossier(\'company\'); });' $'b.hidden = false; });' \
+  "$V10AW1"
+prouver 'v10 1.390.124 c : la palette ne propose plus l assistant' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(peutEcrireDossier(\'company\') ? [[\'Revoir' $'...(true ? [[\'Revoir' \
+  "$V10AW1"
+V10AW2=$'le thème ne marque pas les Paramètres « non enregistrés »'
+prouver 'v10 1.390.124 d : le theme marque les parametres' modules/socle/ecrans/entreprise/app-2.js \
+  $'themeSel.oninput = e => e.stopPropagation(); ' $'themeSel.oninput = null; ' \
+  "$V10AW2"
+V10AW3=$'un rôle qui n\'est pas le propriétaire lit pourquoi il ne peut pas inviter le comptable'
+prouver 'v10 1.390.124 e : l invitation se refuse avant la case' web/public/plateforme/pont.js \
+  $'if (!m && !proprio) return poser(' $'if (false) return poser(' \
+  "$V10AW3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -9800,3 +9800,12 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
   mot facultatif (300 caractères) ; ce mot voyage dans la trace du geste, et la page du client dit « Cabinet X n'a pas
   accepté ton dossier, le … » avec son mot, pendant soixante jours, au-dessus de l'invitation. Une proposition que le
   client retire lui-même ne se lit pas comme un refus (le geste vient alors de quelqu'un de l'entreprise).
+
+## 1.390.124 — Ce qu'un rôle ne règle pas se dit avant le geste (revue indépendante du 30/11, COLLAB-16, 21, 22)
+
+- **COLLAB-22** : « Revoir l'assistant de démarrage » ne se montre plus à un rôle qui ne règle pas l'entreprise (caissier,
+  magasinier…), ni dans les Paramètres ni dans la palette ; appelé quand même, il se refuse avant la première question.
+- **COLLAB-21** : le thème se garde sur l'appareil, tout de suite : il ne fait plus paraître « Modifications non
+  enregistrées », et l'écran ne dit plus qu'il attend « Enregistrer ».
+- **COLLAB-16** : dans Paramètres › Envois › Ton cabinet comptable, qui n'est pas le propriétaire lit pourquoi il ne peut
+  pas inviter de comptable, au lieu de remplir l'adresse puis de lire le refus.
