@@ -1557,7 +1557,9 @@
     const discountable = rd(lines.filter(l => !l.noDiscount).reduce((s, l) => s + (prixTtc ? l.ttc : l.ht), 0));
     const remiseCalculee = rd(discountable * discountRate / 100);
     // TVA par taux, appliquée après remise globale (remise répartie proportionnellement)
-    const factor = discountable > 0 ? (discountable - remiseCalculee) / discountable : 1;
+    // (1.390.176) Une base NÉGATIVE (une ligne de retour sur un brouillon) se remise aussi : `> 0` retirait la remise du
+    // HT mais pas de la base de la TVA (« Net HT − 475,000 », « TVA 19 % sur − 500,000 »). La même règle que le serveur.
+    const factor = discountable !== 0 ? (discountable - remiseCalculee) / discountable : 1;
     const vatByRate = {};
     let fodec = 0, fodecBase = 0;   // fodecBase (FISC-8) : la base remisée des lignes qui portent la FODEC, que l'imprimé dit
     // (plateforme, 1.275.0, audit du 04/11/2026, G04) La règle de calcul de la pièce (`calcul`, gardée avec elle, la même
@@ -1576,7 +1578,7 @@
       const ttcParNature = {};
       lines.forEach(l => {
         if (l.titre) return;
-        const part = rd(l.noDiscount || discountable <= 0 ? l.ttc : regle2 ? partRepartie(l.ttc) : l.ttc * (discountable - remiseCalculee) / discountable);
+        const part = rd(l.noDiscount || discountable === 0 ? l.ttc : regle2 ? partRepartie(l.ttc) : l.ttc * (discountable - remiseCalculee) / discountable);
         ttcParTaux[l.vatRate] = rd((ttcParTaux[l.vatRate] || 0) + part);
         const n = natureDeLigneVendue(l);
         if (n) { ttcParNature[l.vatRate] = ttcParNature[l.vatRate] || {}; ttcParNature[l.vatRate][n] = rd((ttcParNature[l.vatRate][n] || 0) + part); }
@@ -1594,7 +1596,7 @@
       const tauxFodec = Number(doc.fodecRate) || 0;
       lines.forEach(l => {
         if (l.titre) return;
-        const remisee = rd(l.noDiscount || discountable <= 0 ? l.ht : regle2 ? partRepartie(l.ht) : l.ht * factor);
+        const remisee = rd(l.noDiscount || discountable === 0 ? l.ht : regle2 ? partRepartie(l.ht) : l.ht * factor);
         const f = l.fodec === true && tauxFodec ? rd(remisee * tauxFodec / 100) : 0;
         if (f) { fodec = rd(fodec + f); fodecBase = rd(fodecBase + remisee); }
         const base = rd(remisee + f);

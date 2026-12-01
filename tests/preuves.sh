@@ -34570,6 +34570,11 @@ V10CS1=$'la règle laisse la liste descendre sous la largeur de sa plus longue o
 prouver 'v10 1.390.175 : liste au telephone' web/public/plateforme/telephone.css \
   '  .filters > select { min-width: 0; max-width: 100%; }' '' \
   "$V10CS1"
+# (1.390.176) Une base négative se remise aussi : la TVA suit la remise, à l'écran comme au serveur
+V10CT1=$'au serveur, la même base et la même TVA, dans les deux règles de calcul'
+prouver 'v10 1.390.176 : remise sur base negative' moteur/piece.ts \
+  'const remisee = l.sansRemise || remisable === 0n ? l.ht' 'const remisee = l.sansRemise || remisable <= 0n ? l.ht' \
+  "$V10CT1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

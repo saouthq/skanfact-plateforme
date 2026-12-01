@@ -10301,3 +10301,14 @@ téléphone, une liste rétrécit maintenant à la place qu'on lui laisse (`min-
 fois la liste ouverte. La règle vaut pour toutes les barres de filtres des deux applications. Le Lettrage, mesuré sur les
 mêmes données, tient. Tests : `tests/web/cabinet-telephone.test.ts` mesure désormais aussi le Grand livre et le Lettrage
 au téléphone (prouvé contre l'ancienne feuille : « la page déborde : 443 points pour 390 »), et la preuve V10CS1.
+
+## 1.390.176 — Une base négative se remise aussi (la TVA suit la remise)
+
+Relevé « toujours là » par la contre-vérification de l'issue 8 : un brouillon de facture au total négatif (une ligne de
+retour −5 × 100,000) avec 5 % de remise disait « Net HT − 475,000 » et « TVA 19 % sur − 500,000 : − 95,000 » — la remise
+était retirée du HT, pas de la base de la TVA (attendu : −475,000 × 19 % = −90,250). La pièce ne s'émet pas (« fais un
+avoir »), mais le panneau se contredisait. La cause était la même aux deux bouts : la remise ne se répartissait sur les
+lignes que si la base remisable était POSITIVE (`> 0` à l'écran, `> 0n` au serveur). Elle se répartit dès que la base
+n'est pas nulle — négative comprise, dans les deux règles de calcul (v10 et règle 2) ; une base positive, c'est-à-dire
+toute facture émise, ne change pas d'un millime. Tests : `tests/v10/remise-base-negative-1390-176.test.ts` (l'écran et le
+serveur, montants refaits à la main) et la preuve V10CT1 ; les suites du moteur sont relancées.

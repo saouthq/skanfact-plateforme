@@ -143,12 +143,13 @@ export function calculerPiece(p: Piece): TotauxPiece {
   const tvaParTaux = new Map<bigint, BaseDeTaux>();
   let fodec = 0n;
   const regle2 = p.calcul === 2;
+  // (1.390.176) Une base négative (une ligne de retour) se remise aussi : seule une base NULLE ne se répartit pas.
   // Règle 2 : la part remisée de chaque ligne remisable, répartie exactement (leur somme est le HT net remisable).
   const remisables = lignes.filter((l) => !l.sansRemise);
-  const parts = regle2 && remisable > 0n ? repartir(remisables.map((l) => l.ht), remisable, remisable - remise) : [];
+  const parts = regle2 && remisable !== 0n ? repartir(remisables.map((l) => l.ht), remisable, remisable - remise) : [];
   let k = 0;
   for (const l of lignes) {
-    const remisee = l.sansRemise || remisable <= 0n ? l.ht
+    const remisee = l.sansRemise || remisable === 0n ? l.ht
       : regle2 ? (parts[k++] as bigint) : diviserArrondi(l.ht * (remisable - remise), remisable);
     const f = l.fodec ? auTaux(remisee, p.tauxFodec ?? 0n) : 0n;
     fodec += f;
@@ -193,10 +194,10 @@ function calculerPieceTtc(p: Piece): TotauxPiece {
   const ttcParNature = new Map<bigint, Partial<Record<NatureVente, bigint>>>();
   // (1.275.0, G04) Règle 2 : le TTC remisé de chaque ligne, réparti exactement (sans reliquat).
   const remisables = lignes.filter((l) => !l.sansRemise);
-  const parts = p.calcul === 2 && remisable > 0n ? repartir(remisables.map((l) => l.ttc), remisable, remisable - remiseTtc) : [];
+  const parts = p.calcul === 2 && remisable !== 0n ? repartir(remisables.map((l) => l.ttc), remisable, remisable - remiseTtc) : [];
   let k = 0;
   for (const l of lignes) {
-    const ttc = l.sansRemise || remisable <= 0n ? l.ttc
+    const ttc = l.sansRemise || remisable === 0n ? l.ttc
       : p.calcul === 2 ? (parts[k++] as bigint) : diviserArrondi(l.ttc * (remisable - remiseTtc), remisable);
     ttcParTaux.set(l.tauxTva, (ttcParTaux.get(l.tauxTva) ?? 0n) + ttc);
     if (l.nature) { const n = ttcParNature.get(l.tauxTva) ?? {}; n[l.nature] = (n[l.nature] ?? 0n) + ttc; ttcParNature.set(l.tauxTva, n); }
