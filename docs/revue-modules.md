@@ -9762,3 +9762,9 @@ Huit points que les contre-vérifications du 30/11 donnaient « pas corrigés »
 - **PONT-9** : le cabinet n'apprenait l'arrêt que par un « Introuvable. ». Un message part dans la conversation AVANT
   l'arrêt (« J'arrête de te confier mon dossier à partir d'aujourd'hui »). Reste : le portefeuille du cabinet ne garde pas
   la trace d'un dossier dont le mandat s'est arrêté (une liste « mandats arrêtés » demande un écran à décider).
+
+## 1.390.120 — L'accueil d'un collaborateur ne parle que de ce qui est à lui (revue du 30/11, COLLAB-17)
+
+- **COLLAB-17** : « 3 mois à clôturer » s'affichait chez le magasinier, le commercial, la paie, le caissier et le serveur,
+  « articles en stock négatif » chez qui ne tient pas le stock. Une ligne de « À faire » qui mène à une page que le rôle ne
+  lit pas en sort ; la ligne des échéances garde ce que le rôle tient (la CNSS pour la paie), comme avant.

@@ -34094,6 +34094,10 @@ prouver 'v10 1.390.119 a : l arret tait ce qui attendait' web/public/plateforme/
 prouver 'v10 1.390.119 b : le cabinet n apprend pas l arret' web/public/plateforme/pont.js \
   $'await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte: \'J\\\'arrête de te confier mon dossier à partir d\\\'aujourd\\\'hui. Merci pour ton travail.\' }).catch(() => null); ' $'' \
   "$V10AR2"
+V10AS1=$'une ligne dont la page est cachée au rôle sort de « À faire »'
+prouver 'v10 1.390.120 a : a faire garde les pages cachees au role' modules/socle/ecrans/entreprise/app-1.js \
+  $'      return !(page in PARTIES_DES_PAGES) || !pageCachee(page);' $'      return true || !(page in PARTIES_DES_PAGES) || !pageCachee(page);' \
+  "$V10AS1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

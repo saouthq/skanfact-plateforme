@@ -15658,6 +15658,14 @@
       const parts = String(x.detail || '').split(' · ').filter(t => sociales.has(t));
       return parts.length ? [{ ...x, label: `${pl(parts.length, 'échéance fiscale', 'échéances fiscales')} sous 15 jours`, detail: parts.join(' · '), count: parts.length }] : [];
     });
+    // (1.390.120, revue du 30/11, COLLAB-17) Une ligne qui mène à une page que ce rôle ne lit pas n'est pas à lui : « 3 mois à
+    // clôturer » chez le magasinier, « articles en stock négatif » chez qui ne tient pas le stock. La ligne des échéances,
+    // déjà réduite plus haut à ce que le rôle tient, reste.
+    items = items.filter(x => {
+      if (x.id === 'fiscal' || !x.route) return true;
+      const page = String(x.route).replace(/^#\//, '').split('/')[0];
+      return !(page in PARTIES_DES_PAGES) || !pageCachee(page);
+    });
     // (plateforme) 1.102.0 — une pièce demandée ou une question sans réponse du cabinet est une chose à faire : la
     // pastille de « Mon comptable », au bas d'un menu à faire défiler, en était le seul signe. Le même compte que la
     // pastille et que l'encart « En attente de toi » (`bridge.messagerie.attente`).
