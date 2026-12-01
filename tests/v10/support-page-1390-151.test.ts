@@ -10,7 +10,7 @@ describe('1.390.151 — la page jointe à une demande au support', () => {
   it('les Paramètres ne sont pas une page qu\'on saute', () => {
     const m = /const PAGES_DU_SUPPORT = \[([^\]]*)\];/.exec(app);
     expect(m).not.toBeNull();
-    const pages = (m as RegExpExecArray)[1].split(',').map((x) => x.trim().replace(/'/g, ''));
+    const pages = String((m as RegExpExecArray)[1]).split(',').map((x) => x.trim().replace(/'/g, ''));
     expect(pages).toEqual(['aide', 'support', 'guide']);
     expect(pages).not.toContain('parametres');
   });
