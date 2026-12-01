@@ -5958,7 +5958,7 @@
             <button class="btn" id="ecr-mail" ${bal.lines ? '' : 'disabled'}>${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable'}</button>
             <button class="btn btn-ghost" id="ecr-plan">Plan de comptes…</button>
           </div>
-          ${/* (1.388.60, issue 23, CHIFFRE-4) La balance du cabinet n'est pas tout à fait celle-ci : on le dit. */''}${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mt" id="ecr-cabinet-lit">Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur deux points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée, et ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471.</p>' : ''}
+          ${/* (1.388.60, issue 23, CHIFFRE-4 ; 1.390.162 : le troisième point, les biens) La balance du cabinet n'est pas tout à fait celle-ci : on le dit. */''}${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mt" id="ecr-cabinet-lit">Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.</p>' : ''}
         </div>
 
         <div class="panel" id="ecr-ods"><h2>Opérations diverses saisies à la main ${info('ecr.od')}</h2>

@@ -10154,3 +10154,12 @@ maintenant aussi par « créer » et « ajouter » ; Entrée l'ouvre. Test web d
 facture » propose « Nouvelle facture » et Entrée ouvre la pièce (prouvé contre l'ancien code). Aussi
 `tests/v10/palette-creer-1390-161.test.ts` et la preuve V10CG1. Reste : une recherche qui pardonne une lettre oubliée
 (« jasmn »), qui demande sa propre version.
+
+## 1.390.162 — CHIFFRE-4 : le troisième écart avec la balance du cabinet
+
+Comptabilité › Écritures dit au client que la balance de son cabinet peut différer de la sienne. Elle donnait deux
+raisons : la déclaration du mois, que le cabinet passe lui-même, et les soldes de départ (compte 12), qu'il range souvent
+au 471. Il en manquait une troisième : la dotation ou la cession d'un bien (comptes 28, 681, 675) n'est dans la balance du
+cabinet qu'une fois qu'il a repris la fiche du bien. La phrase dit maintenant les trois. Tests :
+`tests/v10/chiffres-1388-61.test.ts`, `tests/web/compta-grossiste-1301.test.ts` (la phrase entière, à la vérification de
+fin de groupe), la preuve de la 1.388.61 mise à jour et la nouvelle.

@@ -32093,7 +32093,7 @@ prouver 'Relancer N factures qui compte les reportées (1.388.61)' modules/socle
   'const nbRetards30 = C.overdueInvoices(data, company()).filter(C.aRelancer).length;' 'const nbRetards30 = f30.late.clients.length;' \
   'le bouton de relance de la Trésorerie compte comme le menu et la page Relances'
 prouver 'la balance du cabinet dite identique (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  ' Sa balance peut différer de celle-ci sur deux points : la déclaration du mois n\'\''y est que lorsqu\'\''il l\'\''a passée, et ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'\''attente 471.' '' \
+  ' Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'\''y est que lorsqu\'\''il l\'\''a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'\''attente 471 ; et la dotation ou la cession d\'\''un bien (comptes 28, 681, 675) n\'\''y est qu\'\''une fois qu\'\''il a repris la fiche du bien.' '' \
   'la Comptabilité dit en quoi la balance du cabinet peut différer'
 prouver 'la Saisie à qui la grille propose de valider (1.388.62)' modules/socle/ecrans/cabinet/app-2.js \
   '${peutValiderCl(dossier)
@@ -34494,6 +34494,10 @@ V10CG1=$'les gestes « Nouveau », « Nouvel », « Nouvelle » se cherchent aus
 prouver 'v10 1.390.161 : creer facture sans geste' modules/socle/ecrans/entreprise/app-1.js \
   $"{ ...a, text: a.text + ' créer creer ajouter' }" $'{ ...a }' \
   "$V10CG1"
+# (1.390.162) CHIFFRE-4 : le troisième point, les biens que le cabinet n'a pas encore repris
+prouver 'v10 1.390.162 : la balance du cabinet, sans les biens' modules/socle/ecrans/entreprise/app-2.js \
+  $' ; et la dotation ou la cession d\\\'un bien (comptes 28, 681, 675) n\\\'y est qu\\\'une fois qu\\\'il a repris la fiche du bien.' '.' \
+  'la Comptabilité dit en quoi la balance du cabinet peut différer'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

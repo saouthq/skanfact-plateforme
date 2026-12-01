@@ -46,6 +46,8 @@ describe('le rapport #23', () => {
 
   // CHIFFRE-4 : la phrase « ton cabinet lit en direct » dit ce qui diffère de sa balance.
   it('la Comptabilité dit en quoi la balance du cabinet peut différer', () => {
-    expect(app2).toMatch(/Sa balance peut différer de celle-ci sur deux points : la déclaration du mois n\\'y est que lorsqu\\'il l\\'a passée/);
+    expect(app2).toMatch(/Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\\'y est que lorsqu\\'il l\\'a passée/);
+    // (1.390.162, CHIFFRE-4) Le troisième : la dotation ou la cession d'un bien, tant que le cabinet n'a pas repris sa fiche.
+    expect(app2).toMatch(/et la dotation ou la cession d\\'un bien \(comptes 28, 681, 675\) n\\'y est qu\\'une fois qu\\'il a repris la fiche du bien\./);
   });
 });
