@@ -65,8 +65,8 @@
     },
     "en-tête de tableau": {
       "regle": [
-        "12px gras 600 none rgb(107, 118, 133)",
-        "11px gras 600 uppercase rgb(107, 118, 133)"
+        "12px gras 600 none rgb(100, 112, 126)",
+        "11px gras 600 uppercase rgb(100, 112, 126)"
       ],
       "toleres": {
         "12px gras 600 none rgb(27, 36, 48)": "voulu — l'en-tête de la colonne triée prend l'encre"
@@ -139,8 +139,8 @@
     },
     "en-tête de tableau": {
       "regle": [
-        "12px gras 600 none rgb(107, 118, 133)",
-        "11px gras 600 uppercase rgb(107, 118, 133)"
+        "12px gras 600 none rgb(100, 112, 126)",
+        "11px gras 600 uppercase rgb(100, 112, 126)"
       ],
       "toleres": {}
     },
@@ -245,7 +245,7 @@
     },
     "en-tête de tableau": {
       "regle": [
-        "12px gras 600 none rgb(107, 118, 133)"
+        "12px gras 600 none rgb(100, 112, 126)"
       ],
       "toleres": {}
     },
@@ -383,7 +383,7 @@
     },
     "en-tête de tableau": {
       "regle": [
-        "12px gras 600 none rgb(107, 118, 133)"
+        "12px gras 600 none rgb(100, 112, 126)"
       ],
       "toleres": {}
     },

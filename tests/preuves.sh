@@ -34560,6 +34560,11 @@ V10CQ1=$'l\'ouverture de la dernière entreprise attend un rendu quand un lien v
 prouver 'v10 1.390.173 : lien ouvert deja connecte' web/src/App.tsx \
   '    if (lienEnCours.current) { lienEnCours.current = false; return; }' '' \
   "$V10CQ1"
+# (1.390.174) IFACE-5 : le second gris de texte tient 4,5 : 1
+V10CR1=$'--sb-gris-2 tient 4,5 : 1 sur le papier, l\'en-tête des tableaux et le fond de la barre'
+prouver 'v10 1.390.174 : contraste du gris' web/public/plateforme/barre.css \
+  '--sb-gris-2: #64707e;' '--sb-gris-2: #6b7685;' \
+  "$V10CR1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -10282,3 +10282,12 @@ et la preuve V10CQ1.
 ENT2-4 (quitter soi-même une entreprise, sans passer par le propriétaire) reste à décider : c'est une route nouvelle qui
 touche aux droits (un membre qui se retire, jamais le dernier propriétaire), avec sa règle en base ; elle ne se fait pas
 sans l'accord de Skander.
+
+## 1.390.174 — IFACE-5 : le second gris de texte tient 4,5 : 1
+
+En clair, le second gris de texte de la charte (#6b7685) restait sous les 4,5 : 1 d'un texte courant : en-têtes de
+colonnes et « Ctrl K » à 4,37 sur #f7f9fb, « Tout le reste » et « Propriétaire » à 4,22 sur le fond de la barre. Il passe
+à #64707e (4,62 sur la barre, 4,78 sur l'en-tête des tableaux, 5,05 sur le papier), dans la barre — que `--muted` et les
+en-têtes suivent — et dans ses deux copies (la grille de saisie, l'espace). Le thème sombre (4,72 à 5,05) ne change pas.
+La référence de `tests/web/coherence.test.ts` suit la nouvelle teinte. Tests : `tests/v10/contraste-gris-1390-174.test.ts`
+(le contraste CALCULÉ sur chaque fond clair) et la preuve V10CR1.

@@ -20,7 +20,9 @@
 body {
   --sb-papier: #ffffff; --sb-papier-2: #f7f9fb; --sb-barre: #f3f5f8; --sb-survol: rgba(27, 36, 48, .055);
   --sb-actif: #ffffff; --sb-actif-ombre: 0 1px 2px rgba(27, 36, 48, .08), 0 0 0 1px rgba(27, 36, 48, .06);
-  --sb-encre: #1b2430; --sb-gris: #5b6675; --sb-gris-2: #6b7685; --sb-trait: #e6eaf0; --sb-trait-fort: #d3d9e2;
+  /* (1.390.174, IFACE-5) Le second gris de texte passe de #6b7685 à #64707e : sur le fond de la barre (#f3f5f8) il tombait à
+     4,22 : 1, sur l'en-tête des tableaux (#f7f9fb) à 4,37 — sous les 4,5 : 1 d'un texte courant. Il tient 4,62 et 4,78. */
+  --sb-encre: #1b2430; --sb-gris: #5b6675; --sb-gris-2: #64707e; --sb-trait: #e6eaf0; --sb-trait-fort: #d3d9e2;
   --sb-sarcelle: #0f9d8f; --sb-sarcelle-f: #0c877b; --sb-sarcelle-texte: #0b7a70; --sb-doux: #e6f5f3; --sb-doux-texte: #0b6b62;
   --sb-ambre-doux: #fff4e3; --sb-ambre-texte: #a4520b; --sb-ambre: #e8890c;
   --sb-rouge-doux: #fdecea; --sb-rouge-texte: #b4231d; --sb-rouge: #d2413b; --sb-orange: #e5533d; --sb-vert: #1c8f5a;

@@ -211,7 +211,7 @@ body.dark .modal-bg { background: rgba(0, 0, 0, .55); }
 
 /* ── Une identité, d'une page à l'autre (1.365.0 ; tests/web/coherence.test.ts la mesure) ──
    L'instrument de cohérence a compté deux styles d'en-têtes de tableau selon la liste ouverte (12 px en clair ici,
-   11 px en capitales là) et deux gris de texte secondaire (#7b8794 de la v10, #6b7685 de la charte). Une liste se lit
+   11 px en capitales là) et deux gris de texte secondaire (#7b8794 de la v10, #64707e de la charte (#6b7685 jusqu'à la 1.390.174)). Une liste se lit
    de la même façon partout : c'est ce qui fait une habitude.
    - L'en-tête d'une LISTE : 12 px, demi-gras, sans capitales, gris de la charte. Un petit tableau posé dans un panneau
      garde sa propre règle (elle nomme sa classe, et pèse plus lourd que celle-ci). */
