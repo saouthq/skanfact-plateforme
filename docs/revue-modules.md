@@ -9881,3 +9881,12 @@ la fiche d'un client le refusait. Une seule règle (`telephoneLisible` : des chi
 désormais pour les trois. « Ce nom apparaît en bas des relances… » se lisait sous les jours de dépôt : il vit sous le nom du
 cabinet. « Découvrir la barre » promettait une pièce demandée au client ; Créer ne la propose qu'à un client sur SkanFact,
 et la phrase le dit. Test `tests/v10/telephone-cabinet-1390-133.test.ts` ; preuves V10BF1–2.
+
+## 1.390.134 — N2, N3, N4 : les fichiers choisis, la déclaration trimestrielle, l'élision
+
+« Déposer 2 pièces dans le classeur » › Échap jetait les fichiers choisis sans un mot : ils ne vivent pas dans un champ, et la
+garde des fenêtres ne voyait que des champs. La fenêtre pose sa garde (`fichiers.length > 0`) et la question dit ce qui se
+perd (« Les fichiers choisis ne seront pas déposés »). Une déclaration trimestrielle (TVA du trimestre, CNSS) se pointe
+d'un coup pour tous ses dossiers : la ligne d'un dossier le propose désormais (« Marquer toute la … déposée… »).
+« Relance notée sur la fiche de Essai… » et quatre phrases voisines s'élident (`deFr`). Test
+`tests/v10/finitions-cabinet-1390-134.test.ts` ; preuves V10BG1–3.

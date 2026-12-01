@@ -6709,6 +6709,8 @@
       payer: id => pointer(id, 'payee'),
       'annuler-depot': id => pointer(id, 'deposee', true),
       'annuler-pointage': () => { if (st.basculerPointage) st.basculerPointage(); },
+      // (1.390.134, N3) Une déclaration trimestrielle se pointe en entier : la ligne d'un dossier le propose aussi.
+      'pointer-toute': () => { if (st.basculerPointage) st.basculerPointage(); },
       ecrire: id => { location.hash = `#/messages/${encodeURIComponent(id)}`; },
       regime: id => { const D = dossierDe(id); if (D) dossierForm(D, { focus: x.t.sorte === 'cnss' ? '#f-regime' : '#f-tva' }); },
       production: () => { location.hash = '#/production'; },
@@ -6778,6 +6780,7 @@
     const prenom = (String(D.contact || '').trim().split(/\s+/)[0]) || '';
     const o = [
       x.t.sorte === 'mens' && ['sans', 'saisir', 'pieces', 'valider', 'prete'].includes(l.st) ? ['marquer-sans-livre', 'Marquer déposée…', 'Déposée avec des pièces reçues ailleurs, ou néant'] : null,
+      x.t.sorte !== 'mens' && !x.pointee && !EC_FAIT(l.st) ? ['pointer-toute', `Marquer toute la ${minuscule(x.t.court)} déposée…`, 'Elle se pointe d\'un coup, pour tous ses dossiers'] : null,
       x.t.sorte === 'mens' && l.st === 'deposee' && D.paieDecl === 'client' ? ['payer', 'Marquer payée', 'Le client te dit l\'avoir payée'] : null,
       x.t.sorte === 'mens' ? ['declaration', 'Ouvrir sa déclaration', 'Les cases du formulaire, à copier pour le portail'] : null,
       ['dossier', 'Ouvrir le dossier', l.st === 'sans' && (D.relances || []).length ? `${D.name}, ${derniereRelanceCd(D)}` : D.name],
@@ -7071,7 +7074,7 @@
         try {
           await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
           close();
-          toast(`${x.t.court} de ${D.name} : marquée déposée${choix === 'neant' ? ' (néant)' : ''}.`);
+          toast(`${x.t.court} ${deFr(D.name)} : marquée déposée${choix === 'neant' ? ' (néant)' : ''}.`);
           apres();
         } catch (err) { $('#ok', layer).disabled = false; toast(plainError(err), 'error'); }
       };

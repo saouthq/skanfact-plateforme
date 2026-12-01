@@ -466,7 +466,7 @@
         question = true;
         const jeter = await confirmDialog(
           'Abandonner cette saisie ?',
-          '<p>Ce que tu viens de taper ne sera pas enregistré.</p>',
+          `<p>${esc((opts && opts.perte) || 'Ce que tu viens de taper ne sera pas enregistré.')}</p>`,
           'Abandonner', true
         );
         question = false;
@@ -3248,7 +3248,7 @@
       ticket: () => saisirDepuisPc(),
       releve: () => aller('comptabilite/banque'),
       rangee: () => classer('verifiee', `« ${sel.fichier.nom} » est vérifiée et classée.`),
-      doc: () => classer('rien', `« ${sel.fichier.nom} » est gardée dans le dossier de ${D.name}.`),
+      doc: () => classer('rien', `« ${sel.fichier.nom} » est gardée dans le dossier ${deFr(D.name)}.`),
     };
     const bGeste = $('#pc-geste', view);
     const faire = nonConfiee(sel, D) ? () => classer('client', `« ${sel.fichier.nom} » est classée : ${D.name} la saisit dans ses achats.`)
@@ -3378,7 +3378,7 @@
     const autres = [...(piecesLues.pieces || []), ...cl].filter((x, i, t) => x.entreprise === p.entreprise && x.id !== p.id && t.findIndex(y => y.id === x.id) === i)
       .sort((a, b) => proche(b) - proche(a) || String(b.recueLe).localeCompare(String(a.recueLe))).slice(0, 6);
     const pourquoi = x => [x.fichier.nom === p.fichier.nom ? 'même nom' : '', x.fichier.taille === p.fichier.taille ? `même taille (${tailleTxt(x.fichier.taille)})` : ''].filter(Boolean).join(', ');
-    modal(`<h2>De quelle pièce est-ce la copie ?</h2><p class="muted pc-m-sous">${autres.length ? `Les autres pièces de ${esc(D.name)}, les plus proches d'abord.` : `Aucune autre pièce de ${esc(D.name)} n'est ici : elle se classe en double quand même.`}</p>
+    modal(`<h2>De quelle pièce est-ce la copie ?</h2><p class="muted pc-m-sous">${autres.length ? `Les autres pièces ${esc(deFr(D.name))}, les plus proches d'abord.` : `Aucune autre pièce de ${esc(D.name)} n'est ici : elle se classe en double quand même.`}</p>
       ${autres.length ? `<div class="pc-choix">${autres.map((x, i) => `<button type="button" class="pc-ch${i === 0 ? ' ici' : ''}" data-pc-orig="${esc(x.id)}"><b>${esc(x.fichier.nom)}</b><span>${esc(String(x.de || 'Le client').split(' ')[0])} · ${esc(quandPc(x.recueLe))}${x.classeeLe ? ' · classée' : ' · à classer'}</span>${pourquoi(x) ? `<span>${esc(pourquoi(x))}</span>` : ''}</button>`).join('')}</div>` : ''}
       <p class="pc-note">Celle-ci passe dans « Classées » : en double, avec la pièce choisie. Elle n'a rien à faire.</p>
       <div class="modal-actions"><button type="button" class="btn" id="pc-d-non">Annuler</button><button type="button" class="btn btn-primary" id="ok">Classer en double</button></div>`,
@@ -3391,7 +3391,7 @@
   }
   // « Déjà saisie » : où ? Un mot pour la retrouver (le numéro de l'achat, l'écriture), gardé avec le classement.
   function fenDejaSaisie(p, D, valider) {
-    modal(`<h2>Où est-elle déjà saisie ?</h2><p class="muted pc-m-sous">Dans les livres de ${esc(D.name)}. Un mot pour la retrouver plus tard : le numéro de l'achat, la date de l'écriture.</p>
+    modal(`<h2>Où est-elle déjà saisie ?</h2><p class="muted pc-m-sous">Dans les livres ${esc(deFr(D.name))}. Un mot pour la retrouver plus tard : le numéro de l'achat, la date de l'écriture.</p>
       <label class="field"><span>Saisie dans (facultatif)</span><input type="text" id="pc-ds" maxlength="200" placeholder="Achat FA-0919, écriture du 30/09"></label>
       <p class="pc-note">Celle-ci passe dans « Classées » : déjà saisie, avec ce mot. Rien n'est ajouté à ses livres.</p>
       <div class="modal-actions"><button type="button" class="btn" id="pc-ds-non">Annuler</button><button type="button" class="btn btn-primary" id="ok">Classer : déjà saisie</button></div>`,
@@ -3860,7 +3860,7 @@
       $('#ok', layer).onclick = async () => {
         const via = ($('input[name="cd-nr"]:checked', layer) || {}).value || 'autre';
         $('#ok', layer).disabled = true;
-        try { S = await api.noteRelance(D.id, mois, via, $('#cd-nr-note', layer).value.trim()); close(); render(); toast(`Relance notée sur la fiche de ${D.name}.`); }
+        try { S = await api.noteRelance(D.id, mois, via, $('#cd-nr-note', layer).value.trim()); close(); render(); toast(`Relance notée sur la fiche ${deFr(D.name)}.`); // (1.390.134, N4) }
         catch (e) { $('#ok', layer).disabled = false; toast(plainError(e), 'error'); }
       };
     });
@@ -5380,7 +5380,7 @@
           } else {
             window.open(`https://wa.me/${tel.length === 8 ? `216${tel}` : tel}?text=${encodeURIComponent(t)}`, '_blank');
             S = await api.noteRelance(d.id, item.mois ? [item.mois] : [], 'whatsapp', t.slice(0, 500));
-            close(); toast(`Relance notée sur la fiche de ${d.name} : par WhatsApp.`);
+            close(); toast(`Relance notée sur la fiche ${deFr(d.name)} : par WhatsApp.`);
             if (o.apres) await o.apres(); else redessinerCl(d);
           }
         } catch (x) { $('#ok', layer).disabled = false; toast(plainError(x), 'error'); }
@@ -5697,7 +5697,7 @@
           if (opts.apres) await opts.apres();
         } catch (x) { $('#ok', layer).disabled = false; toast(`${n ? `${pl(n, 'pièce rangée')} ; ` : ''}${plainError(x)}`, 'error'); }
       };
-    });
+    }, null, { garde: () => fichiers.length > 0, perte: 'Les fichiers choisis ne seront pas déposés.' }); // (1.390.134, N2) des fichiers choisis sont une saisie : Échap demande avant de les jeter
   }
 
   // La pièce en grand, avec la précédente et la suivante de la même rubrique.
@@ -8426,7 +8426,7 @@
   async function ouvrirJustifEnLigne(dossier, e) {
     let l;
     try { l = await api.justificatifsEcriture(dossier.id, e.id); } catch (x) { toast(plainError(x), 'error'); return; }
-    if (!l.length) { toast(`Le justificatif n'est plus joint à l'achat de ${dossier.name} : il a pu le retirer.`, 'error'); return; }
+    if (!l.length) { toast(`Le justificatif n'est plus joint à l'achat ${deFr(dossier.name)} : il a pu le retirer.`, 'error'); return; }
     const ouvrir = f => (estEfactureCl(f) && api.lireJustificatif ? feuilleJustifCl(dossier, e, f) : api.ouvrirJustificatif(dossier.id, e.id, f.fichier)).catch(x => toast(plainError(x), 'error'));
     if (l.length === 1) { await ouvrir(l[0]); return; }
     modal(`<h2>Les justificatifs du client</h2>

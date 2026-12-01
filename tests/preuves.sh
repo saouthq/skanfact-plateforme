@@ -34288,6 +34288,19 @@ V10BF2=$'« Ce nom apparaît en bas des relances » se lit sous le nom'
 prouver 'v10 1.390.133 c : le nom s explique sous les depots' modules/socle/ecrans/cabinet/app-2.js \
   $'          <p class="muted small span-2">Ce nom apparaît en bas des relances' $'          <p class="muted small span-2">Ce nom figure en bas des relances' \
   "$V10BF2"
+# (1.390.134) N2, N3, N4 : les fichiers choisis, la déclaration trimestrielle, l'élision
+V10BG1=$'« Déposer des pièces » demande avant de jeter les fichiers choisis'
+prouver 'v10 1.390.134 a : Echap jette les fichiers' modules/socle/ecrans/cabinet/app-1.js \
+  $'    }, null, { garde: () => fichiers.length > 0, perte:' $'    }, null, { garde: () => false, perte:' \
+  "$V10BG1"
+V10BG2=$'la ligne d\'une déclaration trimestrielle propose de la marquer déposée en entier'
+prouver 'v10 1.390.134 b : la ligne trimestrielle ne pointe rien' modules/socle/ecrans/cabinet/app-2.js \
+  $'      x.t.sorte !== \'mens\' && !x.pointee && !EC_FAIT(l.st) ? [' $'      false ? [' \
+  "$V10BG2"
+V10BG3=$'un nom qui commence par une voyelle s\'élide'
+prouver 'v10 1.390.134 c : la fiche de Essai' modules/socle/ecrans/cabinet/app-1.js \
+  $'toast(`Relance notée sur la fiche ${deFr(D.name)}.`);' $'toast(`Relance notée sur la fiche de ${D.name}.`);' \
+  "$V10BG3"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
