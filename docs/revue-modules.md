@@ -10094,3 +10094,12 @@ mois de la mission dont la date est passée et qui n'est pas déclaré est « en
 bord. Les Échéances, elles, ne listent toujours que les quatre derniers mois. Test web dans
 `tests/web/cab2-fiche-1388.test.ts` : la kiné, mensuelle depuis janvier, a février en retard (prouvé contre l'ancien code :
 « à saisir »). L'assertion de la 1.390.112 est retournée vers cette règle, ainsi que sa preuve.
+
+## 1.390.156 — IFACE-10 : le plan de l'Aide compte ce qu'il montre
+
+Depuis la 1.379.3, quand la caisse est « à venir », la page Aide ne propose plus son article (« Vendre au comptoir ») : il
+décrivait un écran fermé. Mais l'accueil de l'Aide le comptait encore : la pastille « Encaisser » annonçait 3 articles et
+la section aussi, pour 2 cartes. La pastille, la section et ses cartes lisent maintenant la même liste, sans les articles
+des pages à venir ; le jour où la caisse ouvre, son article revient partout à la fois. Test web dans
+`tests/web/a-venir-1379.test.ts` : « Encaisser » compte 2 articles et n'a pas de carte « caisse » quand elle est à venir.
+Aussi `tests/v10/aide-a-venir-1390-156.test.ts` et la preuve V10CB1.

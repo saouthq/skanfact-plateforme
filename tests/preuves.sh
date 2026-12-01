@@ -34460,6 +34460,11 @@ V10CA1=$'« en retard » ne compte que les dossiers dont la date est passée'
 prouver 'v10 1.390.154 : le trimestriel compte en retard' modules/socle/ecrans/cabinet/app-1.js \
   $'${pl(tard.length, \'dossier\')} en retard' $'${pl(restent.length, \'dossier\')} en retard' \
   "$V10CA1"
+# (1.390.156) IFACE-10 : le plan de l'Aide compte ce qu'il montre
+V10CB1=$'la pastille d\'un thème ne compte pas l\'article d\'une page à venir'
+prouver 'v10 1.390.156 : la pastille compte la caisse à venir' modules/socle/ecrans/entreprise/app-2.js \
+  $'<span class="hc-n">${aideArts(t).length}</span>' $'<span class="hc-n">${t.articles.length}</span>' \
+  "$V10CB1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

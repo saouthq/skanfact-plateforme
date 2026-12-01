@@ -108,6 +108,13 @@ describe('1.379.3 : ce qui n\'est pas encore branché porte « À venir » (la c
       expect(await rang.locator('input[type="checkbox"]').count()).toBe(0);
       expect(await rang.locator('button').count()).toBe(0);
       expect(await p.locator('.mod-row:not([data-a-venir]) .pastille-beta').count()).toBe(1);
+      // (1.390.156, IFACE-10) L'Aide : la pastille et la section « Encaisser » ne comptent plus l'article de la caisse.
+      await p.evaluate(() => { location.hash = '#/aide'; });
+      await p.locator('.help-chip[data-theme="encaisser"]').waitFor({ timeout: 10_000 });
+      expect(espace(await p.locator('.help-chip[data-theme="encaisser"] .hc-n').innerText())).toBe('2');
+      expect(espace(String(await p.locator('#sec-encaisser .hs-n').textContent()))).toBe('2 articles');
+      expect(await p.locator('#sec-encaisser [data-art="caisse"]').count()).toBe(0);
+      expect(await p.locator('#sec-encaisser [data-art]').count()).toBe(2);
       expect(erreurs).toEqual([]);
       await p.context().close();
     } finally { process.env.SKANFACT_A_VENIR = ''; process.env.SKANFACT_BETA = ''; }

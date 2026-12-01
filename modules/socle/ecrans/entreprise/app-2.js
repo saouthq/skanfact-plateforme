@@ -7668,15 +7668,18 @@
   // derrière un clic qui ne promet qu'un nombre.
   const aideIcone = t => `<svg viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg>`;
 
-  const aideChip = t => `<button class="help-chip th-${h(t.id)}" data-theme="${h(t.id)}">${aideIcone(t)}${h(t.label)} <span class="hc-n">${t.articles.length}</span></button>`;
+  // (1.390.156, IFACE-10) Les articles d'une page « à venir » (la caisse) sortent aussi du plan : la pastille et la section
+  // annonçaient un article que la liste, elle, ne montrait plus (`pageAide` le filtrait depuis la 1.379.3).
+  const aideArts = t => t.articles.filter(id => !aVenir(id));
+  const aideChip = t => `<button class="help-chip th-${h(t.id)}" data-theme="${h(t.id)}">${aideIcone(t)}${h(t.label)} <span class="hc-n">${aideArts(t).length}</span></button>`;
 
   const aideSection = t => `<section class="help-sec th-${h(t.id)}" id="sec-${h(t.id)}" data-sec="${h(t.id)}">
       <header>
         <span class="hs-ico">${aideIcone(t)}</span>
         <div class="hs-t"><h2>${h(t.label)}</h2><p class="hs-s">${h(t.sub)}</p></div>
-        <span class="hs-n">${pl(t.articles.length, 'article')}</span>
+        <span class="hs-n">${pl(aideArts(t).length, 'article')}</span>
       </header>
-      <div class="help-arts">${t.articles.map(id => {
+      <div class="help-arts">${aideArts(t).map(id => {
         const a = G.ARTICLES.find(x => x.id === id);
         return a ? `<button class="help-art" data-art="${h(a.id)}"><span class="ht">${h(a.title)}</span><span class="hs">${h(a.sub)}</span></button>` : '';
       }).join('')}</div>
