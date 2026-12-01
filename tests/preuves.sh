@@ -34489,6 +34489,11 @@ V10CF1=$'au téléphone, une invitation qui couvrirait un bouton de la page ne s
 prouver 'v10 1.390.160 : invitation sur un geste' modules/socle/ecrans/cabinet/app-2.js \
   $'    if (couvre) { fermer(); bouton.classList.add(\'guide-moi-signale\'); visiteProposeeIci = false; return; }' $'    if (false) { fermer(); }' \
   "$V10CF1"
+# (1.390.161) IFACE-6 : « créer » trouve le geste « Nouveau … » dans Ctrl K
+V10CG1=$'les gestes « Nouveau », « Nouvel », « Nouvelle » se cherchent aussi par créer et ajouter, les autres non'
+prouver 'v10 1.390.161 : creer facture sans geste' modules/socle/ecrans/entreprise/app-1.js \
+  $"{ ...a, text: a.text + ' créer creer ajouter' }" $'{ ...a }' \
+  "$V10CG1"
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

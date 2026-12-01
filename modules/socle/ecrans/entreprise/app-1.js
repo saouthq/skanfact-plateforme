@@ -16153,7 +16153,10 @@
       .map(([label, run]) => ({ kind: 'Action', main: label, text: label.toLowerCase(), run }))
       // Les mots qu'on tape vraiment, et qui ne sont dans aucun libellé : « maj », « backup »,
       // « démo », « logo », « mot de passe »… `text` sert déjà au filtrage, on lui ajoute les alias.
-      .map(a => { const al = ALIAS[a.main]; return al ? { ...a, text: a.text + ' ' + al } : a; });
+      .map(a => { const al = ALIAS[a.main]; return al ? { ...a, text: a.text + ' ' + al } : a; })
+      // (1.390.161, IFACE-6) « creer facture », « ajouter un client » : on dit le geste avec son verbe, l'écran le nomme
+      // « Nouvelle facture ». Chaque geste « Nouveau … » se cherche aussi par « créer » et « ajouter ».
+      .map(a => (/^nouve(au|l|lle)\b/i.test(a.main) ? { ...a, text: a.text + ' créer creer ajouter' } : a));
     // Les articles d'Aide se cherchent avec le MOTEUR de la page Aide (`aideFiltre` : titre, puis
     // sous-titre, puis corps). La palette ne lisait que le titre et le sous-titre : « assiette » —
     // le mot que la page Aide donne elle-même en exemple dans son champ de recherche — rendait

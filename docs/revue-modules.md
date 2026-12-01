@@ -10145,3 +10145,12 @@ bouton « Voir mes dossiers », qui ne recevait plus le doigt. Elle ne couvre pl
 page : dans ce cas elle ne s'ouvre pas, « Guide-moi » s'allume à sa place (la visite y est), et la vue ne compte pas, pour
 qu'elle se propose une autre fois. Test : `tests/v10/invitation-couvre-1390-160.test.ts` et la preuve V10CF1 ; le parcours
 web au téléphone est joué avec la vérification de fin de groupe.
+
+## 1.390.161 — IFACE-6 : dans Ctrl K, « créer » trouve le geste
+
+On dit un geste avec son verbe : « creer facture », « ajouter un client ». L'écran, lui, le nomme « Nouvelle facture »,
+« Nouveau client », et la palette Ctrl K ne proposait alors que des articles d'aide. Chaque geste « Nouveau … » se cherche
+maintenant aussi par « créer » et « ajouter » ; Entrée l'ouvre. Test web dans `tests/web/metiers-1388.test.ts` : « creer
+facture » propose « Nouvelle facture » et Entrée ouvre la pièce (prouvé contre l'ancien code). Aussi
+`tests/v10/palette-creer-1390-161.test.ts` et la preuve V10CG1. Reste : une recherche qui pardonne une lettre oubliée
+(« jasmn »), qui demande sa propre version.

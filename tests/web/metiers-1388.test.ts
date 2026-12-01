@@ -83,7 +83,11 @@ describe('MET1 (1.388.51) : l\'épicier, le boulanger et le menuisier retrouvent
     await p.keyboard.press('Control+k');
     await p.locator('#pal-q').fill('Chantier B12');
     await expect.poll(async () => (await p.locator('#palette-root').innerText().catch(() => '')).includes('Chantier B12 Résidence du Lac'), { timeout: 10_000 }).toBe(true);
-    await p.keyboard.press('Escape');
+    // (1.390.161, IFACE-6) Le geste se dit avec son verbe : « creer facture » propose « Nouvelle facture », et Entrée l'ouvre.
+    await p.locator('#pal-q').fill('creer facture');
+    await expect.poll(async () => (await p.locator('#palette-root').innerText().catch(() => '')).includes('Nouvelle facture'), { timeout: 10_000 }).toBe(true);
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.url(), { timeout: 10_000 }).toContain('#/doc/new/facture');
 
     // MET1-8 : la famille se cherche au Catalogue.
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
