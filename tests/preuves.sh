@@ -34774,6 +34774,36 @@ prouver "v10 1.390.195 : « Continuer » de l'assistant change de place d'une é
   "          scene.appendChild(pied);" "          void scene;" \
   "$V10DM7"
 
+V10DN1=$'(1.390.196) choisir le client dans la liste fait avancer la visite ; taper une désignation attend « C\'est fait »'
+prouver "v10 1.390.196 : la visite attend encore « C'est fait » après le choix du client" web/public/v10/visite.js \
+  "    if (s.mode === 'valeur') return s.choix && s.aFait && s.fait && s.faitAvant === false ? 'avancer' : 'valeur';" "    if (s.mode === 'valeur') return 'valeur';" \
+  "$V10DN1"
+prouver "v10 1.390.196 : le choix du fournisseur n'avance plus la visite de l'achat" modules/socle/visites/visites.js \
+  "        { cible: combo('supplierId'), cote: 'droite', faire: 'valeur', choix: true, bouton:" "        { cible: combo('supplierId'), cote: 'droite', faire: 'valeur', bouton:" \
+  "$V10DN1"
+
+V10DN2=$'la bulle « i » ne couvre jamais la case qu\'elle explique : à côté quand la place y est, sinon dessous'
+V10DN3=$'l\'entrée du menu porte le nom de l\'onglet qu\'elle ouvre : « Ton compte », à l\'ordinateur et au téléphone'
+V10DN4=$'« Ce serveur n\'envoie pas encore d\'e-mails » se dit une fois dans le code de connexion'
+V10DN5=$'le thème se change depuis le menu du compte, dans les deux applications, sans quitter la page'
+prouver "v10 1.390.196 : la bulle « i » se repose sur la case qu'elle explique" web/src/placer-info.ts \
+  "  if (champ && lw - champ.right >= w + 20) return" "  if (false) return" \
+  "$V10DN2"
+prouver "v10 1.390.196 : au téléphone, l'entrée du compte reprend le nom de la personne" web/public/plateforme/barre.js \
+  "<span class=\"lib\">Ton compte</span><span class=\"d\">" "<span class=\"lib\">\${esc(p.nom || 'Mon profil')}</span><span class=\"d\">" \
+  "$V10DN3"
+prouver "v10 1.390.196 : « Ce serveur n'envoie pas encore d'e-mails » redit sous l'adresse" web/public/plateforme/compte.js \
+  "        : 'Tu pourras la vérifier dès que le serveur enverra des e-mails.';" "        : 'Ce serveur n\\'envoie pas encore d\\'e-mails : tu pourras la vérifier dès qu\\'il le pourra.';" \
+  "$V10DN4"
+prouver "v10 1.390.196 : le thème du menu ferme le menu avant de changer" web/public/plateforme/barre.js \
+  "      if (quoi === 'theme' && w.__theme) {" "      if (false) {" \
+  "$V10DN5"
+prouver "v10 1.390.196 : le Cabinet n'offre pas le thème au menu du compte" modules/socle/ecrans/cabinet/app-1.js \
+  "  window.__theme = {
+    courant: themeCourant," "  window.__themeAutre = {
+    courant: themeCourant," \
+  "$V10DN5"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

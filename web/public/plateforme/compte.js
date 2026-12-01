@@ -153,13 +153,15 @@
         : relais
           ? 'Aujourd\'hui, ton mot de passe suffit pour entrer. Recommandé : un code en plus sur un appareil que SkanFact ne connaît pas. Par e-mail, il n\'y a rien à installer.'
           : 'Ce serveur n\'envoie pas encore d\'e-mails : ton mot de passe suffit. Recommandé : un code par SMS ou dans une application, en plus.';
+    // (1.390.196, issue 4 ENTREE-21) « Ce serveur n'envoie pas encore d'e-mails » se dit une fois, en tête du code de
+    // connexion : redit quatre fois dans Ton compte, la phrase se lisait comme une panne.
     // Les trois choix ; celui du compte est marqué, les autres disent le geste qui y mène.
     /** @param {string} cle @param {keyof typeof DESSINS} ico @param {string} nom @param {string} texte @param {boolean} choisi @param {string} geste */
     const option = (cle, ico, nom, texte, choisi, geste) => `<li class="cpt-option${choisi ? ' cpt-choisi' : ''}" data-methode="${cle}">
         <span class="cpt-ico">${dessin(ico)}</span>
         <div class="cpt-quoi"><b>${nom}${choisi ? ` <span class="badge cpt-ok">${dessin('coche')}Choisi</span>` : ''}</b><p class="small muted">${texte}</p></div>${geste}</li>`;
     const courriel = option('courriel', 'enveloppe', relais ? 'Par e-mail' : 'Le mot de passe seul',
-      relais ? `Un code part à <b>${esc(moi.email)}</b> quand tu te connectes depuis un nouvel appareil. Rien à installer.` : 'Ce serveur n\'envoie pas encore d\'e-mails : sans SMS ni application, rien d\'autre n\'est demandé.',
+      relais ? `Un code part à <b>${esc(moi.email)}</b> quand tu te connectes depuis un nouvel appareil. Rien à installer.` : 'Sans SMS ni application, rien d\'autre n\'est demandé.',
       !actif && (parMail || !relais), !actif ? (relais ? `<button type="button" class="btn btn-sm${parMail ? '' : ' btn-primary'}" id="cpt-courriel">${parMail ? 'Ne plus demander ce code…' : 'Activer le code par e-mail'}</button>` : '') : c.codeExige ? '<span class="small muted cpt-geste">Exigé : SMS ou application</span>'
         : `<button type="button" class="btn btn-sm" id="cpt-desactiver">${parMail ? 'Revenir à l\'e-mail…' : 'Désactiver le code…'}</button>`);
     const sms = option('sms', 'sms', 'Par SMS',
@@ -176,13 +178,13 @@
       ? [`Un nouvel appareil demande ${methode === 'sms' ? 'le code reçu par SMS' : 'le code de ton application'}`, 'C\'est lui qui prouve que c\'est toi sur un appareil que SkanFact ne connaît pas : il remplace l\'e-mail.']
       : parMail
         ? ['Un nouvel appareil se vérifie par e-mail', 'Quand tu te connectes depuis un appareil que SkanFact ne connaît pas, un code part à ton adresse. L\'appareil est ensuite reconnu 30 jours.']
-        : ['Un nouvel appareil entre avec le mot de passe', relais ? 'Rien d\'autre n\'est demandé sur un nouvel appareil. Recommandé : active un code (par e-mail, par SMS ou dans une application), il le protège.' : 'Ce serveur n\'envoie pas encore d\'e-mails : rien d\'autre n\'est demandé sur un nouvel appareil. Un code par SMS ou dans une application le protège.'];
+        : ['Un nouvel appareil entre avec le mot de passe', relais ? 'Rien d\'autre n\'est demandé sur un nouvel appareil. Recommandé : active un code (par e-mail, par SMS ou dans une application), il le protège.' : 'Rien d\'autre n\'est demandé sur un nouvel appareil. Un code par SMS ou dans une application le protège.'];
     // Vérifier l'adresse sans en changer (0077) : qui a le code du téléphone ne reçoit jamais de code par e-mail à la
     // connexion. La phrase disait « elle se vérifie à ta prochaine connexion », ce qui était faux pour lui.
     const adresseNote = c.adresseVerifiee
       ? 'Une nouvelle adresse se vérifie elle aussi par un code, avant de remplacer celle-ci.'
       : relais ? 'Un code part à cette adresse ; tapé ici, il prouve qu\'elle est bien à toi. C\'est elle qui te rend ton compte si tu oublies ton mot de passe.'
-        : 'Ce serveur n\'envoie pas encore d\'e-mails : tu pourras la vérifier dès qu\'il le pourra.';
+        : 'Tu pourras la vérifier dès que le serveur enverra des e-mails.';
 
     el.innerHTML = `<div class="cpt">
       ${cedes.map((t) => `<section class="cpt-carte cpt-recommande" data-transfert="${esc(t.id)}"><div class="cpt-ligne">

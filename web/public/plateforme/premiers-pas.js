@@ -77,7 +77,7 @@
     // e-mail, le choix par défaut (0081) : l'étape est faite ; le SMS ou l'application se choisissent dans Ton compte.
     const code = !!(compte && (compte.codeActif || compte.courriel));
     lesEtapes.push({ id: 'code', titre: 'Protège ton compte', fait: code, action: 'code', badge: 'Recommandé', reco: true, recommande: true,
-      quoi: code ? '' : 'Un code par SMS ou dans une application, en plus du mot de passe : même avec ton mot de passe, personne n\'entre sans lui. Deux minutes.' });
+      quoi: code ? '' : 'Ton code de connexion, par SMS ou dans une application, en plus du mot de passe : même avec ton mot de passe, personne n\'entre sans lui. Deux minutes.' });
 
     // 6. et 7. Ton premier client, ton premier devis (ou ta première facture : qui facture sans devis a commencé aussi).
     lesEtapes.push({ id: 'client', titre: 'Ton premier client', fait: (d.clients || []).length > 0, action: 'client',

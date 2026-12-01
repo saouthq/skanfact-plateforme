@@ -6,8 +6,10 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { titre as enTitre } from '../langue.ts';
+import { placerInfo } from '../placer-info.ts';
 
 let fermerLaBulleOuverte: (() => void) | null = null;
+
 
 export function Info({ titre, texte }: { titre: string; texte: string }) {
   const [ouverte, setOuverte] = useState(false);
@@ -15,16 +17,13 @@ export function Info({ titre, texte }: { titre: string; texte: string }) {
   const bouton = useRef<HTMLButtonElement>(null);
   const bulle = useRef<HTMLDivElement>(null);
 
-  // Placée comme dans la v10 : centrée sous le bouton, jamais hors de l'écran.
+  // (1.390.196, issue 4 ENTREE-18) Jamais sur la case qu'elle explique : posée sous le « i », elle couvrait la saisie
+  // (« Adresse e-mail — Celle avec laquelle tu as créé ton compte » sur la case de l'adresse). À côté du champ quand la
+  // place y est (l'ordinateur), sinon sous le champ entier, sinon au-dessus du « i » ; jamais hors de l'écran.
   useLayoutEffect(() => {
     if (!ouverte || !bouton.current || !bulle.current) return;
-    const r = bouton.current.getBoundingClientRect();
-    const w = bulle.current.offsetWidth;
-    const h = bulle.current.offsetHeight;
-    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
-    let top = r.bottom + 8;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 8);
-    setPos({ left, top });
+    setPos(placerInfo(bouton.current.getBoundingClientRect(), bouton.current.closest('.field')?.getBoundingClientRect() ?? null,
+      bulle.current.offsetWidth, bulle.current.offsetHeight, window.innerWidth, window.innerHeight));
   }, [ouverte]);
 
   useEffect(() => {

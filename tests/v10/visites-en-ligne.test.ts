@@ -209,6 +209,25 @@ describe('les visites de l\'entreprise, en ligne', () => {
   // le moteur ne prend la mesure d'entrée qu'une fois l'écran prêt. Le geste fait entre-temps (« + Nouvel article »)
   // trouvait la fenêtre déjà ouverte : « déjà fait », puis cette fenêtre prise pour une question posée par-dessus — « La
   // visite t'attend », sans un bouton (vu par les tests sur GitHub, une machine plus lente).
+  // (1.390.196) Le client choisi dans la liste : la bulle attendait encore « C'est fait », posée sur les cases suivantes
+  // (issue 4, ENTREE-13). Une étape `choix` avance au passage du vide au choisi ; une case où l'on tape, jamais d'elle-même.
+  it('(1.390.196) choisir le client dans la liste fait avancer la visite ; taper une désignation attend « C\'est fait »', () => {
+    const base = { cible: true, el: true, vu: true, facultatif: false, faire: true, mode: 'valeur', aFait: true, entree: false,
+      clic: false, clicRecent: false, geste: true, essai: false, t: 900, defait: false };
+    expect(moteur.decider({ ...base, choix: true, fait: true, faitAvant: false })).toBe('avancer');
+    expect(moteur.decider({ ...base, choix: true, fait: false, faitAvant: false })).toBe('valeur');
+    // Déjà choisi en entrant : « déjà rempli », pas d'avance d'elle-même.
+    expect(moteur.decider({ ...base, choix: true, fait: true, faitAvant: undefined, entree: true })).toBe('valeur');
+    expect(moteur.decider({ ...base, choix: true, fait: true, faitAvant: true })).toBe('valeur');
+    // Une case où l'on tape : la première lettre ne dit pas que la frappe est finie.
+    expect(moteur.decider({ ...base, fait: true, faitAvant: false })).toBe('valeur');
+    // Les étapes « choisis le client / le fournisseur » portent le drapeau, et lui seul les distingue.
+    const choix = visites.flatMap((v) => (v.etapes || []) as Array<Etape & { choix?: boolean; faire?: string; essai?: { combo?: number } }>)
+      .filter((e) => e.faire === 'valeur' && e.essai?.combo);
+    expect(choix.length).toBeGreaterThanOrEqual(5);
+    for (const e of choix) expect(e.choix, e.titre).toBe(true);
+  });
+
   it('un geste fait pendant que l\'étape prépare son écran la fait avancer ; sans geste, elle dit « déjà fait »', () => {
     const entree = { cible: true, el: true, vu: true, facultatif: false, faire: true, mode: 'clic', aFait: true, fait: true, faitAvant: undefined,
       entree: true, clic: false, clicRecent: false, essai: false, t: 0, defait: false };

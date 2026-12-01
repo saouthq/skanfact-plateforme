@@ -10536,3 +10536,26 @@ Les restes de l'issue 4, rejoués le 30/11 sur la 1.390.56 :
 
 Les onglets coupés des Paramètres au téléphone (ENTREE-23) disent déjà qu'ils défilent depuis la 1.390.143. Test :
 `tests/v10/entree-1390-195.test.ts` et les preuves V10DM1 à V10DM7.
+
+## 1.390.196 — la visite suit le choix du client, la bulle « i » laisse voir la case, un seul nom pour « Ton compte »
+
+Restes de l'issue 4, rejoués le 30/11 :
+
+- **Choisir le client dans la liste fait avancer la visite** (ENTREE-13) : l'étape « Choisis le client » attendait
+  encore « C'est fait », posée sur l'échéance, l'objet et les lignes. Une étape qu'on remplit en CHOISISSANT (`choix`,
+  le client d'un devis, d'une facture, d'une proforma, d'un contrat, le fournisseur d'un achat) avance au passage du vide
+  au choisi. Un client déjà choisi en arrivant reste « déjà rempli » ; une case où l'on tape attend toujours le bouton.
+- **La bulle « i » ne couvre plus la case qu'elle explique** (ENTREE-18) : posée sous le « i », elle tombait sur la
+  saisie. Elle se pose à côté du champ quand la place y est (l'ordinateur), sinon sous le champ entier, sinon au-dessus.
+- **« Ton compte » partout** (ENTREE-15) : l'entrée du menu s'appelait « Mon profil et ma sécurité » à l'ordinateur et
+  portait le nom de la personne au téléphone, pour ouvrir l'onglet « Ton compte ».
+- **« Ce serveur n'envoie pas encore d'e-mails » se dit une fois** (ENTREE-21) : redite quatre fois dans Ton compte, la
+  phrase se lisait comme une panne. L'étape « Protège ton compte » nomme le « code de connexion », comme Ton compte.
+- **Le thème se change depuis le menu du compte** (ENTREE-17), dans les deux applications : « Apparence », qui passe
+  de l'appareil au clair puis au sombre sans fermer le menu. L'entreprise le range sur l'appareil (COLLAB-21), le Cabinet
+  dans ses réglages, remis si l'écriture échoue.
+
+Vérifié sans changement : ENTREE-19 (chaque carte de l'accueil dit « DT » sous le montant, « rien à payer » compris) et
+ENTREE-24 (fait en 1.390.32). Restent à décider par Skander : ENTREE-14 (les portes de l'aide), ENTREE-20 (polices de
+l'entrée et de l'application, bulles bleues), ENTREE-25 (l'offre conseillée). Tests : `tests/v10/entree-1390-196.test.ts`,
+`tests/v10/visites-en-ligne.test.ts` et les preuves V10DN1 à V10DN5.

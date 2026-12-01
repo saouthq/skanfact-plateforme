@@ -206,7 +206,7 @@
   //     l'ait lue : l'étape le dit (« c'est déjà fait ») et attend « Suivant ». Seul le passage du
   //     non-fait au fait, pendant l'étape, avance tout seul — c'est le geste qu'on attendait.
   // Et pendant un ESSAI (la personne clique ce que la bulle lui montre), rien n'avance ni ne se perd.
-  // `s` : { cible, el, vu, facultatif, faire, mode, aFait, fait, faitAvant, entree, clic, clicRecent,
+  // `s` : { cible, el, vu, facultatif, faire, mode, aFait, fait, faitAvant, entree, choix, clic, clicRecent,
   //         geste, essai, t } — rend 'sauter' | 'avance' | 'valeur' | 'dejaFait' | 'avancer' |
   //         'attendre' | 'perdu' | 'present' | null.
   // (1.390.59) Une étape FACULTATIVE dont la zone n'est pas (encore) à l'écran ne se montre pas : elle
@@ -222,7 +222,11 @@
     // regardait) : l'étape n'a plus rien à montrer, et elle ne le sera pas en attendant — sauf si son
     // PROPRE geste vient d'avoir lieu (« Émettre » ferme le récapitulatif, et c'est le geste attendu).
     if (s.cible && !s.el && s.defait && !(s.aFait && s.fait && s.faitAvant === false)) return 'perdu';
-    if (s.mode === 'valeur') return 'valeur';
+    // (1.390.196) Une case qu'on CHOISIT dans une liste (le client d'un devis) est faite au moment du choix : la bulle
+    // attendait encore « C'est fait », posée sur les cases suivantes (issue 4, ENTREE-13). Le passage du vide au choisi,
+    // pendant l'étape, avance ; un client déjà choisi en entrant reste « déjà rempli ». Une case où l'on TAPE attend
+    // toujours « C'est fait » : la première lettre ne dit pas que la frappe est finie.
+    if (s.mode === 'valeur') return s.choix && s.aFait && s.fait && s.faitAvant === false ? 'avancer' : 'valeur';
     if (s.aFait) {
       // (plateforme, lot débutant 2) Le geste fait PENDANT que l'étape préparait son écran (la page, son onglet) est le geste
       // de l'étape : la bulle disait déjà « J'attends ton geste », on cliquait « + Nouvel article », et la visite, qui ne
@@ -1254,7 +1258,7 @@
     // décrivant ce qui n'existait pas (vu à l'écran, 10.14.0 : « Où il est rangé » sur une liste vide).
     const s = {
       cible: !!e.cible, el: !!el, vu: cur.vu, facultatif: !!e.facultatif, faire: estFaire(e), mode: e.faire || '',
-      aFait: typeof e.fait === 'function', fait: faitFn, faitAvant: entree ? undefined : cur.faitAvant, entree,
+      aFait: typeof e.fait === 'function', fait: faitFn, faitAvant: entree ? undefined : cur.faitAvant, entree, choix: !!e.choix,
       clic: !!(cur.clic && Date.now() - cur.clic > 80), clicRecent: !!cur.clic,
       geste: !!cur.geste, essai: !!cur.essai, t: Date.now() - cur.t0,
       defait: !el && !!e.cible && sourceDefaite(e)

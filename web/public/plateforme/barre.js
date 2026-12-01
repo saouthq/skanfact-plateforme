@@ -298,6 +298,12 @@
     b.setAttribute('aria-label', `${p.nom}${r ? `, ${r}` : ''} : mon compte`);
     poserRail();
   }
+  /** @type {Record<string, string>} */
+  const NOM_THEME = { auto: 'Comme l\'appareil', light: 'Clair', dark: 'Sombre' };
+  /** @type {Record<string, string>} */
+  const SUITE_THEME = { auto: 'light', light: 'dark', dark: 'auto' };
+  // (1.390.196, issue 4 ENTREE-15) L'entrée qui ouvre « Ton compte » porte son nom, à l'ordinateur comme au téléphone :
+  // « Mon profil et ma sécurité » ici, le nom de la personne au téléphone, et l'onglet « Ton compte » à l'arrivée.
   /** @param {HTMLElement} bouton */
   function ouvrirMoi(bouton) {
     if (ouverte && ouvreur === bouton) { fermer(true); return; }
@@ -305,12 +311,13 @@
     const p = personne || { nom: '', email: '', role: '' };
     const abo = pastilleAbo();
     const html = `<span class="menu-titre">${esc([p.email, p.role].filter(Boolean).join(' · ') || 'Mon compte')}</span>`
-      + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">Mon profil et ma sécurité</span></button>` : '')
+      + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">Ton compte<small>Ton nom, ton mot de passe, ta connexion</small></span></button>` : '')
       + (i.responsable ? `<button type="button" role="menuitem" data-moi="equipe"><span class="ic">${ic('equipe', 18)}</span><span class="lib">Mon équipe<small>${auCabinet() ? 'Inviter, les rôles, les dossiers confiés' : 'Inviter, les rôles, le support'}</small></span></button>`
         + `<button type="button" role="menuitem" data-moi="abonnement"><span class="ic">${ic('carte', 18)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}<small>${esc(abo && abo.show ? abo.texte : aboCalme())}</small></span></button>` : '')
       + `<button type="button" role="menuitem" data-moi="raccourcis"><span class="ic">${ic('clavier', 18)}</span><span class="lib">Raccourcis clavier</span><kbd>?</kbd></button>`
       + `<button type="button" role="menuitem" data-moi="visite"><span class="ic">${ic('boussole', 18)}</span><span class="lib">Découvrir la barre<small>Trois étapes, une minute</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${compact() ? 'true' : 'false'}" data-moi="compact"><span class="ic">${ic('onglets', 18)}</span><span class="lib">Affichage compact<small>${compact() ? 'Activé : plus de contenu à l\'écran' : 'Plus de contenu à l\'écran, rien ne change de place'}</small></span></button>`
+      + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : '')
       + `<div class="trait"></div><button type="button" role="menuitem" class="danger" data-moi="sortir"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Se déconnecter</span></button>`
       + `<span class="menu-titre" style="font-weight:500">SkanFact ${esc(version() ? `v${version()}` : '')} · ${majPrete ? 'mise à jour prête' : 'à jour'}</span>`;
     const el = ouvrir('sb-pop sb-moi', html, bouton, 'Mon compte');
@@ -321,6 +328,16 @@
       const x = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-moi]'));
       if (!x) return;
       const quoi = x.dataset.moi;
+      // (1.390.196, issue 4 ENTREE-17) Le thème se change d'ici, sans chercher Paramètres › L'application : le menu reste
+      // ouvert, et dit le thème qu'on voit (clair, sombre, celui de l'appareil).
+      if (quoi === 'theme' && w.__theme) {
+        const suivant = SUITE_THEME[w.__theme.courant()] || 'light';
+        void Promise.resolve(w.__theme.choisir(suivant)).then(() => {
+          const t = el.querySelector('#moi-theme');
+          if (t && w.__theme) t.textContent = `${NOM_THEME[w.__theme.courant()] || NOM_THEME.auto} · change à chaque clic`;
+        });
+        return;
+      }
       fermer();
       fermerTiroir();
       if (quoi === 'compte') w.__allerParametres('compte');
@@ -749,7 +766,7 @@
         + (equipeAuVolet ? '' : `<button type="button" data-plus="equipe">${ligne(`<span class="ic">${ic('equipe', 19)}</span><span class="lib">Mon équipe</span>`, null)}</button>`) : '')
       + (role() === 'caissier' && typeof w.__caissePoste === 'function' && w.__caissePoste() ? `<button type="button" data-plus="caissier">${ligne(`<span class="ic">${ic('changer', 19)}</span><span class="lib">Changer de caissier</span><span class="d">code à 4 chiffres</span>`, null)}</button>` : '')
       + `<button type="button" data-plus="onglets">${ligne(`<span class="ic">${ic('onglets', 19)}</span><span class="lib">Mes onglets</span>`, null)}</button>`
-      + `<button type="button" data-plus="compte">${ligne(`<span class="ic">${ic('profil', 19)}</span><span class="lib">${esc(p.nom || 'Mon profil')}</span><span class="d">${esc(p.role)}</span>`, null)}</button>`
+      + `<button type="button" data-plus="compte">${ligne(`<span class="ic">${ic('profil', 19)}</span><span class="lib">Ton compte</span><span class="d">${esc([p.nom, p.role].filter(Boolean).join(' · '))}</span>`, null)}</button>`
       + `<button type="button" class="danger" data-plus="sortir"><span class="ic">${ic('sortir', 19)}</span><span class="lib">Se déconnecter</span></button></div></div>`
       + `<div class="plus-pied">${i.responsable ? `<a href="#/${esc(i.reglages || 'parametres')}">${ic('reglages', 18)}${auCabinet() ? 'Réglages' : 'Paramètres'}</a>` : ''}<a href="#/guide">${ic('boussole', 18)}Me guider</a><a href="#/aide">${ic('aide', 18)}Aide${sup && !sup.hidden ? '<span class="pt" aria-label="une réponse du support"></span>' : ''}</a></div>`
       + `<p class="version">SkanFact ${esc(version() ? `v${version()}` : '')}</p>`;

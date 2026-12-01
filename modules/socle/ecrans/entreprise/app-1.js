@@ -658,6 +658,15 @@
   function themePerso() { try { return localStorage.getItem('skanfact.theme_perso') || ''; } catch (_) { return ''; } }
   function applyTheme() { const t = themePerso() || company().theme || 'auto'; document.body.classList.toggle('dark', t === 'dark' || (t === 'auto' && mq.matches)); try { localStorage.setItem('skanfact.theme', t); } catch (_) { /* sans stockage : l'entrée suit le système */ } }
   mq.addEventListener('change', () => { if (data) applyTheme(); });
+  // (1.390.196, issue 4 ENTREE-17) Le menu du compte change le thème de cet appareil, comme Paramètres › Apparence.
+  window.__theme = {
+    courant: () => themePerso() || company().theme || 'auto',
+    choisir: v => {
+      try { localStorage.setItem('skanfact.theme_perso', v); } catch (_) { /* sans stockage : le défaut de l'entreprise */ }
+      applyTheme();
+      const sel = document.querySelector('#set-theme'); if (sel) sel.value = v;
+    },
+  };
 
   // ---------- bulles d'explication « i » ----------
   // info(clé) pose un petit bouton rond à côté d'un libellé ; le texte vient de guide.js.

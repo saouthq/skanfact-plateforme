@@ -979,6 +979,22 @@
     try { localStorage.setItem('skanfact.theme', t); } catch (_) { /* sans stockage : l'entrée suit le système */ }
   }
   mqSombre.addEventListener('change', () => { if (S) appliquerTheme(); });
+  // (1.390.196, issue 4 ENTREE-17) Le menu du compte change le thème comme Réglages › Apparence : appliqué tout de suite,
+  // remis si l'écriture échoue.
+  window.__theme = {
+    courant: themeCourant,
+    choisir: async v => {
+      const avant = themeCourant();
+      S = { ...S, settings: { ...(S.settings || {}), theme: v } };
+      appliquerTheme();
+      try { S = await api.saveCabinet({ ...S.cabinet, settings: { theme: v } }); } catch (e) {
+        S = { ...S, settings: { ...(S.settings || {}), theme: avant } };
+        appliquerTheme();
+        toast(plainError(e), 'error');
+      }
+      document.querySelectorAll('.theme-op').forEach(l => { const i = l.querySelector('input'); l.classList.toggle('on', !!i && i.value === themeCourant()); if (i) i.checked = i.value === themeCourant(); });
+    },
+  };
 
   // Aller à une page en ayant posé un état juste avant. `location.hash = …` vers la page COURANTE
   // ne produit aucun `hashchange`, donc ne redessine rien : le filtre venait d'être posé et l'écran
