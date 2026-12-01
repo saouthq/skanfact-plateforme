@@ -34526,6 +34526,10 @@ V10CK1=$'au téléphone, la suite se cache sur toutes les pages et les gestes vo
 prouver 'v10 1.390.166 : bandeau exemple tel sur trois rangs' web/public/v10/style.css \
   '.banner.demo-banner .db-actions { flex: 1 1 100%; flex-wrap: nowrap; }' '.banner.demo-banner .db-actions { flex-wrap: wrap; }' \
   "$V10CK1"
+# (1.390.167) DIR-14 : la page de refus, une carte, et un lien qui dit où il mène
+prouver 'v10 1.390.167 : refus sans carte' web/public/plateforme/poste.js \
+  '<div class="po-carte"><p class="po-marque">SkanFact</p><p><strong>' '<div><p><strong>' \
+  'le refus est une carte, et le lien dit où il mène'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

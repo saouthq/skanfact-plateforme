@@ -360,7 +360,10 @@
     #poste-ouverture .po-gestes { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
     #poste-ouverture button, #poste-ouverture a { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; cursor: pointer;
       border: 1px solid var(--line, #d6dde5); background: transparent; color: inherit; text-decoration: none; }
-    #poste-ouverture button { background: var(--primary, #0f9d8f); border-color: var(--primary, #0f9d8f); color: #fff; }`;
+    #poste-ouverture button { background: var(--primary, #0f9d8f); border-color: var(--primary, #0f9d8f); color: #fff; }
+    #poste-ouverture .po-carte { display: grid; gap: 12px; justify-items: center; padding: 28px 24px; border-radius: 14px;
+      background: var(--card, #fff); border: 1px solid var(--line, #d6dde5); box-shadow: 0 8px 28px rgba(15, 30, 45, .08); }
+    #poste-ouverture .po-marque { font-weight: 700; font-size: 17px; letter-spacing: .01em; color: var(--primary, #0f9d8f); }`;
   /** @type {HTMLElement | null} */ let ouvertureEl = null;
   /** @type {ReturnType<typeof setTimeout>[]} */ let ouvertureMinuteurs = [];
   /** @param {string} html @param {boolean} [alerte] */
@@ -413,7 +416,9 @@
   function refuser(texte, autre) {
     finOuverture();
     close = true;
-    poserOuverture(`<p><strong>${esc(texte)}</strong></p><div class="po-gestes">${autre ? `<button type="button" id="poste-autre">${esc(autre.libelle)}</button>` : ''}<a href="/" id="poste-continuer">Revenir à mon entreprise</a></div>`, true);
+    // (1.390.167, DIR-14) Une carte, le nom de l'application en tête ; et le lien dit où il mène : l'entrée, qui ouvre ses
+    // propres entreprises (il en a peut-être plusieurs — « mon entreprise » ne disait pas laquelle).
+    poserOuverture(`<div class="po-carte"><p class="po-marque">SkanFact</p><p><strong>${esc(texte)}</strong></p><div class="po-gestes">${autre ? `<button type="button" id="poste-autre">${esc(autre.libelle)}</button>` : ''}<a href="/" id="poste-continuer">Revenir à mes entreprises</a></div></div>`, true);
     const b = document.getElementById('poste-continuer');
     if (b) b.onclick = (e) => { e.preventDefault(); location.replace('/'); };
     const a = document.getElementById('poste-autre');

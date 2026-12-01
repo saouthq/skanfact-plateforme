@@ -10207,3 +10207,14 @@ trois rangs. Sous 760 px, la suite de la phrase se cache partout (accueil compri
 bulle du titre la porte en entier), et les deux gestes vont côte à côte sur une seule rangée : le bandeau tient en deux,
 moins de 96 px. Mesuré à 390 × 844 par `tests/web/exemple.test.ts` (prouvé contre l'ancien code : 194,25 px à
 l'accueil) ; `tests/v10/bandeau-exemple-tel-1390-166.test.ts` et la preuve V10CK1.
+
+## 1.390.167 — DIR-14 : la page de refus est une carte, et son lien dit où il mène
+
+Contre-vérification de l'issue 8. La page qui refuse une entreprise (« Cette entreprise ne t'est pas ouverte : ton compte
+… ne fait pas partie de son équipe ») était une phrase en gras et deux boutons posés sur un fond vide, sans le nom de
+l'application, et « Revenir à mon entreprise » ne disait pas laquelle — on peut en avoir plusieurs. Elle devient une
+carte (fond, bordure, ombre légère), « SkanFact » en tête, et le lien dit où il mène : « Revenir à mes entreprises »,
+l'entrée qui ouvre les siennes. La page couvre toujours la coquille dessous (1.388.26). Tests :
+`tests/web/exemple-puis-vraie.test.ts` (le texte entier et la carte, prouvé contre l'ancien code),
+`tests/v10/page-refus-1390-167.test.ts` et sa preuve. Les requêtes en erreur de cette page (VIFACE-3) sont un autre
+constat.
