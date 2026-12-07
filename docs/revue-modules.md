@@ -10798,3 +10798,7 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
 - **Le test des autres pièces** attendait, après « Facturer cette proforma », un titre qui commence par « Facture » :
   celui de la proforma elle-même (« Facture proforma … ») le satisfaisait avant que la facture ne s'ouvre. Il attend
   maintenant le changement de page, puis « Nouvelle facture », le titre d'un brouillon de facture sans numéro.
+- **La visite « Faire une facture »**, vue sur la CI : sur une machine lente, le client choisi depuis la liste l'était
+  avant le premier tour du moteur de visite (qui regarde l'écran toutes les 180 ms). La visite le croyait « déjà choisi
+  en entrant » et attendait « C'est fait » au lieu d'avancer d'elle-même. Elle prend maintenant l'état du geste au moment
+  même où l'étape commence, quand l'écran est déjà là : un choix fait pendant l'étape compte comme tel, si vite soit-il.

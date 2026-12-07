@@ -35045,6 +35045,15 @@ prouver 'V10EE3 : la facture tirée d'"'"'une proforma ne s'"'"'ouvre pas' modul
   "navigate('#/doc/' + out.id);" "void out;" \
   "$T316"
 
+# (1.390.213) Le rouge de 03edb148 : sur une machine lente, le client choisi avant le premier tour du moteur.
+V10EE4T=$'(1.390.213) un choix fait avant le premier tour compte comme fait pendant l\'étape'
+prouver 'V10EE4 : le premier tour de la visite oublie l'"'"'état d'"'"'entrée' web/public/v10/visite.js \
+  "const avant = avantDuGeste(cur.faitAvant, cur.faitEntree);" "const avant = cur.faitAvant;" \
+  "$V10EE4T"
+prouver 'V10EE5 : l'"'"'état d'"'"'entrée ne vaut pas « pas fait »' web/public/v10/visite.js \
+  "return faitAvant !== undefined ? faitAvant : faitEntree === false ? false : undefined;" "return faitAvant;" \
+  "$V10EE4T"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

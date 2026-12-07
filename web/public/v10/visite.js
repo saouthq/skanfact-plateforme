@@ -214,6 +214,10 @@
   // une seconde au milieu de l'écran, sans rien éclairer, avant d'être sautée — et un doigt sur
   // « Suivant » à ce moment-là la faisait lire. Pure.
   function attendSaZone(e, present, vu) { return !!(e && e.facultatif && e.cible && !present && !vu); }
+  // (1.390.213) L'état du geste « avant » : celui du tour précédent ; au premier tour, celui pris à l'ENTRÉE de l'étape
+  // quand l'écran était déjà là. Sur une machine lente, les clics passent avant le premier tour (180 ms) : le client choisi
+  // pendant l'étape paraissait « déjà choisi en entrant », et la visite attendait « C'est fait » (vu sur GitHub). Pure.
+  function avantDuGeste(faitAvant, faitEntree) { return faitAvant !== undefined ? faitAvant : faitEntree === false ? false : undefined; }
   function decider(s) {
     if (!s || s.essai) return null;
     if (!s.el && s.cible && s.facultatif && !s.vu && s.t > PATIENCE_FACULTATIVE) return 'sauter';
@@ -734,6 +738,12 @@
     const premiere = cur.premiere; cur.premiere = false;
     const dest = pageDe(e);
     const surPlace = pageOk(e);
+    // L'état du geste à l'entrée, quand l'écran est déjà là et que rien ne le prépare (`avant`, `deplier`) : c'est lui qui dit
+    // qu'un geste fait avant le premier tour a eu lieu PENDANT l'étape (`avantDuGeste`).
+    cur.faitEntree = undefined;
+    if (surPlace && typeof e.fait === 'function' && typeof e.avant !== 'function' && typeof e.deplier !== 'function') {
+      try { cur.faitEntree = !!e.fait(); } catch (_) { cur.faitEntree = undefined; }
+    }
     if (dest && typeof dest === 'string' && !surPlace && (!estFaire(e) || i === 0 || premiere)) {
       try { hote.aller(dest); } catch (_) { /* l'hôte a refusé : la bulle le dira */ }
     }
@@ -1251,14 +1261,15 @@
     // l'ENTRÉE, qui dit si le geste était déjà fait avant qu'on le demande.
     let faitFn = false;
     if (typeof e.fait === 'function') { try { faitFn = !!e.fait(); } catch (_) { faitFn = false; } }
-    const entree = cur.faitAvant === undefined;
+    const avant = avantDuGeste(cur.faitAvant, cur.faitEntree);
+    const entree = avant === undefined;
     // Le clic ne suffit que quand rien d'autre ne prouve le geste. Une étape qui dit ce qui le
     // prouve (`fait`) attend CETTE preuve : un « Enregistrer » refusé (un champ manque) garde sa
     // fenêtre ouverte, un choix de fichier peut être annulé — et la visite passait à la suite en
     // décrivant ce qui n'existait pas (vu à l'écran, 10.14.0 : « Où il est rangé » sur une liste vide).
     const s = {
       cible: !!e.cible, el: !!el, vu: cur.vu, facultatif: !!e.facultatif, faire: estFaire(e), mode: e.faire || '',
-      aFait: typeof e.fait === 'function', fait: faitFn, faitAvant: entree ? undefined : cur.faitAvant, entree, choix: !!e.choix,
+      aFait: typeof e.fait === 'function', fait: faitFn, faitAvant: avant, entree, choix: !!e.choix,
       clic: !!(cur.clic && Date.now() - cur.clic > 80), clicRecent: !!cur.clic,
       geste: !!cur.geste, essai: !!cur.essai, t: Date.now() - cur.t0,
       defait: !el && !!e.cible && sourceDefaite(e)
@@ -2604,7 +2615,7 @@
   const etapeCourante = () => { const e = etape(); if (!e) return null; const c = Object.assign({}, e); delete c.el; return c; };
 
   const api = { installer, lancer, quitter, enCours, etapeCourante, suivant, precedent, chapitreSuivant, reprendre, gestePasse, consequenceDuGeste, gesteQuiOuvre, issueDeFin, phrasePasses, texteDeFin, selonFin, finsHonnetes,
-    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, compteDuChapitre, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
+    toucheAvance, ouvreEssai, pagesDuGeste, ongletDuGeste, guideDeLaPage, dansLeGuide, menuDuGuide, placerBulle, compteDuChapitre, placerPres, largeurPres, zoneDeLaCase, placerMini, caseDe, genreDeCase, consigneDeCase, caseRemplie, etatDeCase, typo, chevauche, decouperHaut, trousDeListe, hautPourBulle, hautPourCouper, viseLaCible, estFaire, decider, attendSaZone, avantDuGeste, enAttenteDe, compteDe, pointDeReprise, etapeAvecPage, repriseDuGeste, valeurDefaiteAvant, changementDePage, versLaReprise, dejaRempliDe, valeurDonnee, essaiAbouti, normNom, nomsCites, lieuDe, ouvrirOnglet,
     chapitres, resoudre, visible, listerControles, etapesDeLaVue, blocsDe, cheminDe, PATIENCE, PATIENCE_FACULTATIVE, CONTROLES,
     nettoie, libelleDe, resumeBulle, routeDe, expliqueur, zoneur, phraseDuHaut, texteDuHaut };
   global.Visite = api;

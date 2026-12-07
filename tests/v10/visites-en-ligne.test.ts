@@ -230,6 +230,28 @@ describe('les visites de l\'entreprise, en ligne', () => {
     for (const e of choix) expect(e.choix, e.titre).toBe(true);
   });
 
+  // (1.390.213) Sur une machine lente, les clics passent avant le premier tour du moteur (180 ms) : le client choisi
+  // PENDANT l'étape paraissait « déjà choisi en entrant », et la bulle attendait « C'est fait » (vu sur GitHub, 03edb148).
+  // L'état pris à l'entrée de l'étape, quand l'écran était déjà là, sert d'état « avant » au premier tour.
+  it('(1.390.213) un choix fait avant le premier tour compte comme fait pendant l\'étape', () => {
+    const { moteur } = charger();
+    const avantDuGeste = (moteur as unknown as { avantDuGeste: (a: boolean | undefined, e: boolean | undefined) => boolean | undefined }).avantDuGeste;
+    expect(avantDuGeste(undefined, false)).toBe(false);
+    expect(avantDuGeste(undefined, true)).toBe(undefined);
+    expect(avantDuGeste(undefined, undefined)).toBe(undefined);
+    expect(avantDuGeste(true, false)).toBe(true);
+    expect(avantDuGeste(false, true)).toBe(false);
+    // Le premier tour, le client déjà choisi : la visite avance, puisqu'il ne l'était pas en entrant.
+    const base = { cible: true, el: true, vu: true, facultatif: false, faire: true, mode: 'valeur', aFait: true, choix: true,
+      clic: false, clicRecent: false, geste: true, essai: false, t: 900, defait: false, fait: true };
+    const avant = avantDuGeste(undefined, false);
+    expect(moteur.decider({ ...base, faitAvant: avant, entree: avant === undefined })).toBe('avancer');
+    // Le moteur prend bien cette mesure à l'entrée, et s'en sert au premier tour.
+    const src = lireEcran('v10/visite.js');
+    expect(src).toContain('const avant = avantDuGeste(cur.faitAvant, cur.faitEntree);');
+    expect(src).toContain("if (surPlace && typeof e.fait === 'function' && typeof e.avant !== 'function' && typeof e.deplier !== 'function') {");
+  });
+
   it('un geste fait pendant que l\'étape prépare son écran la fait avancer ; sans geste, elle dit « déjà fait »', () => {
     const entree = { cible: true, el: true, vu: true, facultatif: false, faire: true, mode: 'clic', aFait: true, fait: true, faitAvant: undefined,
       entree: true, clic: false, clicRecent: false, essai: false, t: 0, defait: false };
