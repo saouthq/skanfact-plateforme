@@ -6533,12 +6533,9 @@ prouver "rendre plus que ce que le client a payé en trop" serveur/v10/boutique.
 prouver "l'argent rendu compté comme un paiement" serveur/v10/boutique.ts \
   "montant: \`-\${r.montant}\`" "montant: r.montant" \
   "$BR"
-prouver "un retour plus grand que ce qui reste de la commande" serveur/v10/boutique.ts \
-  "      if (net > possible) throw" "      if (false) throw" \
-  "$BR"
-prouver "un retour qui oublie les avoirs déjà émis" serveur/v10/boutique.ts \
-  "const possible = (facture.net_a_payer ?? 0n) - credite;" "const possible = (facture.net_a_payer ?? 0n);" \
-  "$BR"
+# Retirées le 07/12/2026 (1.390.212) : « un retour plus grand que ce qui reste de la commande » et « un retour qui oublie
+# les avoirs déjà émis ». Le garde-fou de la boutique était devancé par la règle de tout avoir (`emettreDepuisV10`), que
+# le test lit déjà (« Cet avoir rend … n'a plus que … à corriger ») : du code mort, retiré avec ses preuves.
 prouver "toute la commande rendue après une partie" serveur/v10/boutique.ts \
   "        if (avoirs.length) return { statut: 409," "        if (false) return { statut: 409," \
   "$BR"
@@ -9049,8 +9046,10 @@ EXC="deux demandes de versement en même temps (la réponse coupée, redemandée
 prouver "la remise comparée à rien quand le compte apprend le premier que l'appareil est retiré" $PONT \
   "    if (!vu.size) {" "    if (false) {" \
   "$RRE"
-prouver "deux versements de l'exemple qui se croisent dans une entreprise d'essai neuve" $EXV \
-  "  await tx.query('select pg_advisory_xact_lock(hashtextextended(\$1, 0))', [\`exemple:\${entreprise}\`]);" "" \
+# (07/12/2026, 1.390.212) Le verrou propre au versement est retiré (redondant depuis la 1.390.58) : c'est celui de la naissance
+# du dossier qui fait attendre la seconde demande, et la preuve le défait, lui.
+prouver "deux versements de l'exemple qui se croisent dans une entreprise d'essai neuve" serveur/v10/dossier.ts \
+  "  await tx.query('select pg_advisory_xact_lock(hashtextextended(\$1, 0))', [\`dossier-v10:\${entreprise}\`]);" "" \
   "$EXC"
 prouver "le serveur qui trébuche pendant la préparation, sans « Réessayer »" $EXP \
   "{etat.pas === 'coupe' || etat.reessayable ? <Bouton principal" "{etat.pas === 'coupe' ? <Bouton principal" \
@@ -9392,9 +9391,11 @@ prouver "la dépense sans fournisseur refusée" modules/socle/ecrans/entreprise/
 prouver "une fiche « Dépenses diverses » de plus à chaque dépense" modules/socle/ecrans/entreprise/app-1.js \
   "let s = data.suppliers.find(x => x.divers || x.name === NOM_DIVERS);" "let s = null;" \
   "$KN4"
+# (1.390.212) Vise le test des panneaux : depuis la 1.390.75 les panneaux de bureau n'existent plus du tout, et celui des
+# éclairages ne connaît plus que le justificatif — il restait vert sur un #p-maj disparu.
 prouver "l'étape des notes qui éclaire un panneau absent en ligne" modules/socle/visites/visites.js \
   "texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" "eclairer: '#p-maj', texte: 'Un texte libre <b>imprimé</b> sur le devis : délai" \
-  "$KNV1"
+  "aucune visite ne vise un panneau des Paramètres que l'application ne pose pas"
 prouver "une étape par case dans l'en-tête du devis" modules/socle/visites/visites.js \
   "{ cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" "{ cible: 'input[name=\"reference\"]', titre: 'Référence' }, { cible: '#f-head', liste: '.datefield .d-txt, input[name=\"reference\"], [data-combo=\"projectId\"] .combo-btn, select[name=\"lang\"], select[name=\"currency\"], select[name=\"status\"]" \
   "$KNV2"
@@ -18173,9 +18174,8 @@ prouver '« Plus tard » qui emporte le curseur de la saisie' modules/socle/ecra
   '      if (retour && retour !== document.body && document.body.contains(retour)) retour.focus();' '' \
   'le portefeuille compte les mois du serveur ; la grille saisit, valide ; le livre-journal contre-passe ; le lettrage automatique lettre ; la balance reste celle du serveur'
 
-prouver 'l'\''invitation du Cabinet qui reste posée pendant le défilement du téléphone' modules/socle/ecrans/cabinet/app-2.js \
-  "    window.addEventListener('scroll', defile, { passive: true });" '' \
-  'les pages du Cabinet, sur un téléphone et un ordinateur : rien ne déborde, au doigt tout se touche, et les écrans d'\''ordinateur le disent'
+# (07/12/2026, 1.390.212) Retirée : depuis la 1.390.65 (et DIR-16 côté entreprise), l'invitation « Première fois sur cet
+# écran ? » ne se pose plus au téléphone ; l'écoute du défilement de la page entière était du code mort, retiré, et la preuve ne pouvait plus rien voir.
 
 
 prouver 'la seule fiche trouvée à quinze tabulations de sa recherche' web/console/src/ecrans/Clients.tsx \
@@ -19555,10 +19555,10 @@ prouver 'abo 120 : le second dessin des Réglages qui oublie le panneau demandé
   "    const vise = reglagesFocus || reglagesAAmener;" "    const vise = reglagesFocus;" \
   "$W120"
 prouver 'abo 120 : un redessin sur place qui perd la place du lecteur' modules/socle/ecrans/cabinet/app-2.js \
-  "    const lieu = view.querySelector('#set-corps') && !reglagesFocus && !reglagesAAmener ? { haut: defileur.scrollTop, page: window.scrollY } : null;" "    const lieu = null;" \
+  "    const lieu = view.querySelector('#set-corps') && !reglagesFocus && !reglagesAAmener ? (reglagesLieu || { haut: defileur.scrollTop, page: window.scrollY }) : null;" "    const lieu = null;" \
   "$W120"
 prouver 'abo 120 : la place du lecteur rendue avant que les panneaux soient remplis' modules/socle/ecrans/cabinet/app-2.js \
-  "      if (lieu) { defileur.scrollTop = lieu.haut; window.scrollTo(0, lieu.page); }
+  "      if (lieu && dessin === reglagesDessin) { defileur.scrollTop = lieu.haut; window.scrollTo(0, lieu.page); reglagesLieu = null; }
 " "" \
   "$W120"
 prouver 'abo 120 : le panneau ramené de force à chaque redessin' modules/socle/ecrans/cabinet/app-2.js \
@@ -22330,14 +22330,14 @@ prouver "paie 1.241 b : le brut du dernier bulletin oublie les congés pas pris"
 prouver "paie 1.242 a : « Annuler » après la validation n'efface rien (le pont refuse)" web/public/plateforme/pont-cabinet.js \
   "        const annuler = o.annulerValidation === true &&" "        const annuler = false &&" \
   "tenue au cabinet : envoyer pour accord, attendre le bon à payer, valider (figés)"
-# (1.390.211) Vise le test de la 1.344.0, sur l'exercice 2025 : celui du parcours ne range l'accusé que s'il trouve un
+# (1.390.211, b en 1.390.212) Les deux visent le test de la 1.344.0, sur l'exercice 2025 : celui du parcours ne range l'accusé que s'il trouve un
 # trimestre terminé dans ses deux mois, ce qui manque un mois sur trois (décembre, mars…), et la preuve y restait verte.
 prouver "paie 1.243 a : l'accusé CNSS rangé depuis la Paie n'y apparaît pas (l'écran ne se redessine pas)" modules/socle/ecrans/cabinet/app-1.js \
   "          if (opts.apres) await opts.apres();" "" \
   "(1.344.0) l'écriture validée depuis la Paie, la paie passée au journal comptée dans l'année, le fichier CNSS une ligne par salarié"
 prouver "paie 1.243 b : la Paie ne reconnaît pas l'accusé CNSS du trimestre" modules/personnel/ecrans/cabinet/paie.js \
   "x.rubrique === 'accuse' && x.periode === per && x.titre === titre" "x.rubrique === 'accuse' && x.periode === per && false" \
-  "tenue au cabinet : envoyer pour accord, attendre le bon à payer, valider (figés)"
+  "(1.344.0) l'écriture validée depuis la Paie, la paie passée au journal comptée dans l'année, le fichier CNSS une ligne par salarié"
 prouver "paie 1.244 a : la paie de tous mes dossiers se montre au collaborateur comptable" serveur/cabinet/routes.ts \
   "             and f.role in ('paie', 'supervision'))," "             )," \
   "(1.244.0) la paie de tous mes dossiers : une ligne par dossier dont je fais la paie, ses bulletins étape par étape ; un dossier sans la paie au mandat n'y est pas, ni pour un collaborateur comptable"
@@ -24301,9 +24301,10 @@ prouver 'autres 1.281 c : l'"'"'onglet ouvert ne le dit pas' modules/socle/ecran
 prouver 'classeur 1.281.1 a : les pièces reçues arrivées après l'"'"'ouverture du classeur ne s'"'"'y montrent pas' modules/socle/ecrans/cabinet/app-1.js \
   '      if (dOuvert) redessinerCl(dOuvert);' '' \
   'une pièce en double se marque de sa jumelle, côte à côte ; une pièce se range dans un autre mois'
+# (1.390.212) Vise le test de la 1.390.211 : depuis la règle des pièces à traiter, le parcours n'arrive plus par celle-ci.
 prouver 'classeur 1.281.1 b : la rubrique choisie par la page sur un classeur vide y reste quand les pièces arrivent' modules/socle/ecrans/cabinet/app-1.js \
   ' || (clState.rubAuto && nb(clState.rub) === 0 && rubsPleines.length)' '' \
-  'une pièce en double se marque de sa jumelle, côte à côte ; une pièce se range dans un autre mois'
+  'le classeur rechoisit une rubrique posée par la page quand des pièces à traiter arrivent ailleurs dans son mois'
 prouver 'listesprix 1.282 a : une liste finie se dit encore en vigueur' modules/socle/ecrans/entreprise/app-1.js \
   'const etatListe = l => l.depuis && l.depuis > t ? '"'"'avenir'"'"' : l.jusquau && l.jusquau < t ? '"'"'terminee'"'"' : '"'"'vigueur'"'"';' 'const etatListe = l => l.depuis && l.depuis > t ? '"'"'avenir'"'"' : '"'"'vigueur'"'"';' \
   'l'"'"'en-tête, les quatre chiffres sur les listes en vigueur, l'"'"'état de chaque liste ; au téléphone rien ne déborde'
@@ -26350,9 +26351,8 @@ prouver 'statistiques 1.323 t : l'\''export ne dit pas la revente' modules/socle
 prouver 'statistiques 1.323 u : le montant de la revente reste seul en bout de ligne' web/public/plateforme/liste.css \
   '.lf.mg.sx .mg-chiffre small #s-c-hors { display: block; margin-top: 2px; }' '.lf.mg.sx .mg-chiffre small #s-c-hors { margin-top: 2px; }' \
   "$STAW"
-prouver 'statistiques 1.323 v : au Cabinet, le mois tiré des livres se dit « exemple »' web/public/plateforme/pont-cabinet.js \
-  'integrity: null, livre: true,' 'integrity: null,' \
-  "$STAW"
+# Retirée le 07/12/2026 (1.390.212) : statistiques 1.323 v : au Cabinet, le mois tiré des livres se dit « exemple ». Le
+# marqueur `livre: true` ne servait qu'au bouton de l'onglet Paquets d'une fiche, retiré en 1.390.78 : le champ part avec elle.
 # Retirée le 30/11/2026 (1.390.78) : statistiques 1.323 w : au Cabinet, le mois des livres ne s'ouvre pas sur ses écritures — ce qu'elle visait (l'onglet Paquets d'une fiche, la liste « jamais montré ») n'existe plus.
 prouver 'statistiques 1.323 x : le serveur passe la revente aux ventes' serveur/compta/ventes.ts \
   'ventes: cession ? plan.plan.produitsCession : plan.plan.ventes,' 'ventes: plan.plan.ventes,' \
@@ -28787,9 +28787,11 @@ prouver $'paiement groupé 1.360.0 c : la facture d\'où l\'on vient se décoche
   $'x.checked = true; x.disabled = true;' \
   $'x.checked = true; x.disabled = false;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
+# (1.390.212) Le bouton s'éteint aussi depuis la 1.390.111 (V-12) : sans lui le défaut restait invisible au clic. Le
+# défaut retire les deux gardes, le refus et le bouton éteint.
 prouver $'paiement groupé 1.360.0 d : un montant au-dessus des factures cochées passe' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (montant > tc + 0.0005) return refus(mE,' \
-  $'if (false) return refus(mE,' \
+  $'if (montant > tc + 0.0005) return refus(mE,|||const trop = montant > tc + 0.0005;' \
+  $'if (false) return refus(mE,|||const trop = false;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
 prouver $'paiement groupé 1.360.0 e : la note ne nomme pas les factures réglées' modules/socle/ecrans/entreprise/app-1.js \
   $'pour ${pl(parts.length, \'facture\')} : ${parts.map(([d]) => d.number).join(\', \')}`;' \
@@ -30695,7 +30697,8 @@ prouver $'regul-etoile-montant' modules/personnel/ecrans/entreprise/paie.js $'<l
 prouver $'virements-leur-filtre' modules/socle/ecrans/entreprise/app-2.js $"...(nbV ? [['virements', 'Entre mes comptes', nbV]] : [])]" $"]" $'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l\'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver $'virement-sans-justificatif' modules/socle/ecrans/entreprise/app-2.js $"m.source === 'libre' && !m.virement && !C.justificatifsDe" $"m.source === 'libre' && !C.justificatifsDe" $'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l\'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver $'modes-de-salaire' modules/personnel/ecrans/entreprise/paie.js $"['virement', 'cheque', 'especes'].includes(v) || v === actuel" $"true || v === actuel" $'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d\'avant 2026 se disent'
-prouver $'dernier-bulletin-au-depart' modules/personnel/ecrans/entreprise/paie.js $'Son dernier bulletin, ${h(deDit(moisD))} : net ${C.money(der.c.net, cur)}' $'Son dernier bulletin, ${h(moisD)} : net ${C.money(der.c.net, cur)}' $'la sortie d\'un salarié, son motif et son ancienneté ; la saisie dès un mois ; au téléphone, le pointage en liste'
+# (1.390.212) Les deux branches : le dernier bulletin fait, ou pas encore fait — le parcours tombe sur l'une ou l'autre selon le jour.
+prouver $'dernier-bulletin-au-depart' modules/personnel/ecrans/entreprise/paie.js $'Son dernier bulletin, ${h(deDit(moisD))} : net ${C.money(der.c.net, cur)}|||Son dernier bulletin, ${h(deDit(moisD))}, n\'est pas encore fait' $'Son dernier bulletin, ${h(moisD)} : net ${C.money(der.c.net, cur)}|||Son dernier bulletin, ${h(moisD)}, n\'est pas encore fait' $'la sortie d\'un salarié, son motif et son ancienneté ; la saisie dès un mois ; au téléphone, le pointage en liste'
 prouver $'depart-dit-en-tete' modules/personnel/ecrans/entreprise/paie.js $'e.endDate ? (parti ? `parti le ${C.fmtDate(e.endDate)}` : `sortie prévue le ${C.fmtDate(e.endDate)}`) : \'\'' $'\'\'' $'la sortie d\'un salarié, son motif et son ancienneté ; la saisie dès un mois ; au téléphone, le pointage en liste'
 prouver $'graphique-lettres-droites' modules/socle/ecrans/entreprise/app-1.js $'t.style.transform = Math.abs(k - 1) < 0.01 ? \'\' : `scaleX(${k.toFixed(4)})`;' $'t.style.transform = \'\';' $'la boulangerie revend son vieux four : « Vendu HT » est le chiffre d\'affaires du comptable, la revente est dite à part'
 prouver $'montants-verses-en-colonne' modules/personnel/styles/paie.css $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) 130px 120px 210px; }' $'#dc-verses .pa-ctl li { grid-template-columns: 22px minmax(0, 1fr) minmax(110px, auto) minmax(120px, auto) minmax(190px, auto); }' $'la fiche d\'une arrivée, ce que tu verses et quand, l\'année par poste'
@@ -31046,10 +31049,8 @@ prouver $'cab16-invitation-sous-la-fenetre' modules/socle/ecrans/cabinet/app-1.j
   $'    fermerAppelGuide(); // (1.387.98, issue 6, CAB-16) l\'invitation de visite ne reste pas sous une fenêtre' \
   $'    // l\'invitation de visite reste sous la fenêtre (preuve)' \
   $'au Cabinet aussi : une proposition par ouverture, et « Ne plus me proposer de visites » d\'un geste'
-prouver $'cab16-invitation-couvre-la-liste-au-telephone' web/public/plateforme/barre-cabinet.css \
-  $'  .guide-appel .ga-txt, .guide-appel .ga-note { display: none; }' \
-  $'  .guide-appel .ga-txt-preuve { display: none; }' \
-  $'les pages du Cabinet, sur un téléphone et un ordinateur : rien ne déborde, au doigt tout se touche, et les écrans d\'ordinateur le disent'
+# (07/12/2026, 1.390.212) Retirée : depuis la 1.390.65 (et DIR-16 côté entreprise), l'invitation « Première fois sur cet
+# écran ? » ne se pose plus au téléphone ; son allègement au téléphone était du code mort, retiré, et la preuve ne pouvait plus rien voir.
 prouver $'cab14-relie-sans-date-sur-la-fiche' modules/socle/ecrans/cabinet/app-1.js \
   $'    const lien = lienRelie(d);' \
   $'    const lien = d.manual ? \'<span class="cd-li tenu">tenu au cabinet</span>\' : `<span class="cd-li relie">${CD_IC.lien}relié</span>`;' \
@@ -31510,10 +31511,8 @@ prouver $'lot0-console8-l-offert-dit-pourquoi' web/console/src/ecrans/Fiche.tsx 
   $'{offert ? phrase(\'console.ecran.fiche.gestes_offert\') : gestes.length' \
   $'{gestes.length' \
   $'(issue 5, CONSOLE-8) une entreprise à l\'abonnement offert : le menu des gestes dit pourquoi paiement, prolongation et suspension ont disparu'
-prouver $'lot0-c5-l-invitation-au-dessus-des-onglets-du-bas' web/public/plateforme/barre.css \
-  $'.guide-appel.ga-coin { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }' \
-  $'.guide-appel.ga-coin { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }' \
-  $'au téléphone : rien ne déborde, pas d\'avis « pensé pour un ordinateur » ; sans réseau, la relance attend'
+# (07/12/2026, 1.390.212) Retirée : depuis la 1.390.65 (et DIR-16 côté entreprise), l'invitation « Première fois sur cet
+# écran ? » ne se pose plus au téléphone ; sa place au-dessus des onglets du bas était du code mort, retiré, et la preuve ne pouvait plus rien voir.
 prouver $'lot0-c9-ajouter-un-client' modules/socle/ecrans/cabinet/app-1.js \
   $'a.push({ titre: \'Ajouter un client…\', sous:' \
   $'a.push({ titre: \'Nouveau dossier\', sous:' \
@@ -34473,10 +34472,8 @@ prouver 'v10 1.390.159 : « Tout » reste gardé' modules/socle/ecrans/entrepris
   $'return n && PAGE_SIZES.some(p => p[0] === n) ? n : 25;' $'return PAGE_SIZES.some(p => p[0] === n) ? n : 25;' \
   "$V10CE1"
 # (1.390.160) C5 : l'invitation ne couvre pas un geste de la page
-V10CF1=$'au téléphone, une invitation qui couvrirait un bouton de la page ne s\'ouvre pas, et « Guide-moi » s\'allume'
-prouver 'v10 1.390.160 : invitation sur un geste' modules/socle/ecrans/cabinet/app-2.js \
-  $'    if (couvre) { fermer(); bouton.classList.add(\'guide-moi-signale\'); visiteProposeeIci = false; return; }' $'    if (false) { fermer(); }' \
-  "$V10CF1"
+# (07/12/2026, 1.390.212) Retirée : depuis la 1.390.65 (et DIR-16 côté entreprise), l'invitation « Première fois sur cet
+# écran ? » ne se pose plus au téléphone ; le refus d'une invitation qui couvrirait un geste (1.390.160) était du code mort, retiré, et la preuve ne pouvait plus rien voir.
 # (1.390.161) IFACE-6 : « créer » trouve le geste « Nouveau … » dans Ctrl K
 V10CG1=$'les gestes « Nouveau », « Nouvel », « Nouvelle » se cherchent aussi par créer et ajouter, les autres non'
 prouver 'v10 1.390.161 : creer facture sans geste' modules/socle/ecrans/entreprise/app-1.js \
@@ -35020,6 +35017,20 @@ prouver 'V10EC3 : la rubrique posée par la page ne se rechoisit pas (le test v1
 prouver 'V10EC4 : les remises partent avec le dossier pour qui ne voit pas tout (le test v10)' web/public/plateforme/pont.js \
   'copie.droits.tout === true) { avancerRemises();' 'copie.droits) { avancerRemises();' \
   "le point de contact ne demande les remises qu'à qui voit toute l'entreprise, d'après les droits du dossier"
+
+# (1.390.212) Le rouge du 07/12/2026.
+prouver 'V10ED1 : la place du lecteur mesurée par un second redessin pendant que le premier charge' modules/socle/ecrans/cabinet/app-2.js \
+  "(reglagesLieu || { haut: defileur.scrollTop, page: window.scrollY })" "{ haut: defileur.scrollTop, page: window.scrollY }" \
+  "$W120"
+prouver 'V10ED2 : la place du lecteur mesurée par un second redessin (le test v10)' modules/socle/ecrans/cabinet/app-2.js \
+  "(reglagesLieu || { haut: defileur.scrollTop, page: window.scrollY })" "{ haut: defileur.scrollTop, page: window.scrollY }" \
+  "deux redessins rapprochés des Réglages gardent la place du lecteur jusqu'au dernier"
+prouver 'V10ED3 : un redessin qui n'"'"'est plus le dernier rend la place (le test v10)' modules/socle/ecrans/cabinet/app-2.js \
+  "if (lieu && dessin === reglagesDessin) {" "if (lieu) {" \
+  "deux redessins rapprochés des Réglages gardent la place du lecteur jusqu'au dernier"
+prouver 'V10ED4 : la première quinzaine du comptoir datée après aujourd'"'"'hui (le test v10)' web/public/plateforme/exemple-cabinet.js \
+  "const j = j0 === 15 ? Math.min(15, fin) : j0;" "const j = j0;" \
+  "la première quinzaine du comptoir de l'exemple s'arrête à aujourd'hui"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

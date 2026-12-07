@@ -144,31 +144,74 @@ describe('l\'abonnement du cabinet, à la souris', () => {
     await expect.poll(() => p.locator('h1').innerText().catch(() => ''), { timeout: 15_000 }).toBe('Paiement reçu');
     // Le lien mène au Cabinet de CE cabinet (pas à une entreprise, ni à la dernière ouverte).
     expect(await p.getByRole('link', { name: 'Revenir à ton abonnement' }).getAttribute('href')).toBe(`/v10/cabinet/?c=${encodeURIComponent(cabinet)}`);
-    // Les Réglages se redessinent quand une relecture arrive après leur premier dessin. Rouge le 23/10/2026 sous la charge
-    // de la batterie : le second dessin ne savait plus quel panneau amener, la page revenait en haut. (1.390.79) La boîte
-    // de réception des paquets, qui faisait aussi redessiner la page au retour dans la fenêtre, n'existe plus en ligne.
+    // Les Réglages se redessinent quand une relecture arrive après leur premier dessin (les questions des dossiers). Rouge le
+    // 23/10/2026 sous la charge de la batterie : le second dessin ne savait plus quel panneau amener. (1.390.212) L'ordre des
+    // deux dessins n'était qu'une affaire de vitesse, et la CI ne le voyait plus : le parcours le pose lui-même. Le pont est
+    // enveloppé à son installation ; le scénario se lit dans le stockage de la page (A : le premier dessin est lent, le second
+    // arrive pendant ; B : la relecture attend que le lecteur se soit déplacé).
     await p.addInitScript(() => {
-      const w = window as unknown as { cabinet?: Record<string, unknown> };
+      const w = window as unknown as { cabinet?: Record<string, unknown>; __ab: { n: number; fini: number[] }; __libere?: boolean };
+      w.__ab = { n: 0, fini: [] };
       let pont: Record<string, unknown> | undefined;
       Object.defineProperty(w, 'cabinet', { configurable: true, get: () => pont, set: (v: Record<string, unknown>) => {
         pont = v;
-        // Le second dessin du démarrage lit l'abonnement après le premier (une machine lente) : c'est à lui d'amener le panneau.
+        let scen = '';
+        try { scen = localStorage.getItem('essai.scenario') || ''; } catch { /* sans stockage, aucun scénario */ }
+        if (!scen) return;
         const dessiner = v.dessinerAbonnementCabinet as (...a: unknown[]) => Promise<unknown>;
-        let dessins = 0;
-        v.dessinerAbonnementCabinet = async (...a: unknown[]) => { dessins += 1; if (dessins === 2) await new Promise((r) => setTimeout(r, 1500)); return dessiner(...a); };
+        v.dessinerAbonnementCabinet = async (...a: unknown[]) => {
+          const k = ++w.__ab.n;
+          if (scen === 'A' && k === 1) await new Promise((r) => setTimeout(r, 2500));
+          try { return await dessiner(...a); } finally { w.__ab.fini.push(k); }
+        };
+        const questions = v.questionsEnAttente as () => Promise<unknown>;
+        v.questionsEnAttente = async () => {
+          const r = await questions();
+          if (scen === 'B') await new Promise<void>((ok) => { const t = setInterval(() => { if (w.__libere) { clearInterval(t); ok(); } }, 50); });
+          // Une relecture qui change quelque chose : c'est elle qui fait redessiner la page.
+          return Array.isArray(r) && r.length ? r : [{ dossierId: '__essai', ouvertes: 0 }];
+        };
       } });
     });
+    const scenario = (x: string) => p.evaluate((y) => { localStorage.setItem('essai.scenario', y); }, x);
+    const etat = () => p.evaluate(() => (window as unknown as { __ab: { n: number; fini: number[] } }).__ab);
+    const enHaut = () => p.locator('#pan-licence').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= -2 && r.top < 80; });
+    await scenario('A');
     await cliquer(p.getByRole('link', { name: 'Revenir à ton abonnement' }));
     const fin = plusJours(`${Number(jour.slice(0, 4)) + 1}${jour.slice(4)}`, -1);
     await expect.poll(() => p.locator('#lic-panel #abo-etat h3').innerText().then(net).catch(() => ''), { timeout: 20_000 })
       .toBe(`Ton abonnement est payé jusqu'au ${jourEnFrancais(fin)}`);
     expect(new URL(p.url()).searchParams.get('c')).toBe(cabinet);
-    // Le panneau arrive par son haut (son état), pas centré ni en bas des Réglages, même quand le second dessin arrive
-    // après le premier.
-    const enHaut = () => p.locator('#pan-licence').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= -2 && r.top < 80; });
-    await expect.poll(enHaut, { timeout: 10_000 }).toBe(true);
-    await p.waitForTimeout(1600);
+    // A : le second dessin, fini pendant que le premier attend encore, amène le panneau par son haut (son état), lui aussi.
+    await expect.poll(async () => (await etat()).fini.includes(2), { timeout: 15_000 }).toBe(true);
+    await p.waitForTimeout(400);
+    expect((await etat()).fini.includes(1), 'le premier dessin devait encore attendre').toBe(false);
     expect(await enHaut()).toBe(true);
+    await expect.poll(async () => (await etat()).fini.includes(1), { timeout: 10_000 }).toBe(true);
+    await p.waitForTimeout(400);
+    expect(await enHaut()).toBe(true);
+    // B : le panneau amené, le lecteur remonte en haut de la page ; la relecture qui arrive ensuite redessine sur place
+    // et le laisse où il est (le panneau n'est pas ramené de force). Puis, descendu tout en bas, il y reste.
+    const defileur = p.locator('#view');
+    for (const ou of ['haut', 'bas'] as const) {
+      await scenario('B');
+      // Une page neuve (une adresse qui ne diffère que par son ancre ne recharge rien) : le pont s'y réinstalle, enveloppé.
+      await p.goto(`${serveur.adresse}/v10/cabinet/?c=${encodeURIComponent(cabinet)}#/dossiers`);
+      await p.reload();
+      await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+      await p.evaluate(() => { (window as unknown as { __allerAbonnement: () => void }).__allerAbonnement(); });
+      await expect.poll(enHaut, { timeout: 15_000 }).toBe(true);
+      // Les dessins de l'arrivée finis (leur nombre importe peu) ; la relecture attend encore.
+      await expect.poll(async () => { const e = await etat(); return e.n > 0 && e.fini.length === e.n; }, { timeout: 15_000 }).toBe(true);
+      await p.waitForTimeout(500);
+      const n0 = (await etat()).n;
+      const x = await defileur.evaluate((el, o) => { el.scrollTop = o === 'haut' ? 0 : el.scrollHeight - el.clientHeight; return el.scrollTop; }, ou);
+      await p.evaluate(() => { (window as unknown as { __libere: boolean }).__libere = true; });
+      await expect.poll(async () => { const e = await etat(); return e.n > n0 && e.fini.length === e.n; }, { timeout: 15_000 }).toBe(true);
+      await p.waitForTimeout(600);
+      expect(Math.abs(await defileur.evaluate((el) => el.scrollTop) - x), `la place du lecteur (${ou})`).toBeLessThanOrEqual(4);
+    }
+    await p.evaluate(() => { localStorage.removeItem('essai.scenario'); });
     expect(net(await panneau.locator('#abo-factures .abo-fa-etat').first().innerText())).toBe('Payée');
     await expect.poll(() => p.locator('#lic-banner').isVisible(), { timeout: 10_000 }).toBe(false);
     const ligne = (await admin.query('select paye_jusqu_au::text paye from plateforme.abonnement_cabinet where cabinet = $1', [cabinet])).rows[0] as { paye: string };

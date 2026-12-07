@@ -10755,3 +10755,34 @@ tombaient pour la même raison — le changement de mois — et deux cachaient u
   elle ne sert qu'à une annonce et au panneau des Paramètres.
 
 Tests : `rouge-1390-211` ; les onze tests à l'écran ; preuves.
+
+## 1.390.212 — le rouge du 7 décembre
+
+La vérification du 07/12/2026 (1.390.211) : un test à l'écran, et vingt-trois preuves que leur test ne pouvait plus voir.
+Presque toutes tenaient au mois en cours : le parcours ne mettait plus en scène ce que la preuve défaisait.
+
+- **La facture émise** dit « FODEC » sur la ligne qui la porte (1.390.210) : le test cherchait encore la case cochée.
+- **Les tests suivent le jour réel**, et posent eux-mêmes ce qu'ils regardent : le bulletin d'octobre de l'an dernier
+  pour l'élision « d'octobre », un bulletin du trimestre passé pour la ligne « Ce que tu verses », l'onglet
+  « Aujourd'hui » cliqué depuis l'étape « Pointer », une entreprise d'essai vraiment neuve (sans aucun objet de dossier)
+  pour les deux versements de l'exemple qui se croisent.
+- **Les Réglages du Cabinet** : deux relectures arrivées ensemble redessinaient la page deux fois ; la seconde mesurait la
+  place du lecteur pendant que la première chargeait encore ses panneaux, et le remontait. La place se garde d'un dessin
+  à l'autre jusqu'à ce que le dernier la rende. Le test pose maintenant les deux ordres lui-même (un premier dessin lent ;
+  une relecture qui attend que le lecteur se soit déplacé), au lieu de compter sur la vitesse de la machine.
+- **Code mort retiré** : depuis la 1.390.65, l'invitation « Première fois sur cet écran ? » ne se pose plus au téléphone,
+  dans les deux applications. Ce qui la réglait au téléphone (son allègement, sa place au-dessus des onglets du bas,
+  l'écoute du défilement de la page entière, le refus d'une invitation qui couvrirait un geste — 1.390.160, et son test
+  `invitation-couvre-1390-160`) ne pouvait plus servir ; les quatre preuves sont retirées avec lui.
+- **Le versement de l'exemple** prenait son propre verrou avant de lire le dossier ; depuis la 1.390.58, la lecture du
+  dossier en prend un par entreprise, qui fait déjà attendre la seconde demande (même dans une entreprise d'essai neuve,
+  sans aucun objet). Le premier, redondant, est retiré, et la preuve défait maintenant celui qui protège vraiment.
+- **Un retour plus grand que la commande** n'était refusé qu'à l'émission de l'avoir, et une seconde fois, avant, par la
+  boutique : un seul chemin, celui de tout avoir.
+- **Le paquet d'exemple du Cabinet**, et le mois vide d'un dossier clos, ne portent plus le champ `livre` que personne ne lit (son lecteur est parti en 1.390.78) ; la première quinzaine du
+  comptoir s'arrête à aujourd'hui (avant le 15, le mois n'avait aucune vente) ; la feuille du fil des messages ne part
+  plus avec la première ouverture.
+- Deux preuves de la boutique sont retirées (le chemin qu'elles défaisaient n'existe plus) ; une du Cabinet (« le mois
+  tiré des livres se dit exemple ») aussi ; six autres visent le test qui voit vraiment leur défaut.
+
+Tests : `rouge-1390-212` ; les tests à l'écran touchés ; preuves.

@@ -32,9 +32,11 @@
     };
     const ht = (/** @type {number} */ ttc, /** @type {number} */ taux) => Math.round(ttc / (1 + taux));
     // Les ventes : le comptoir (deux quinzaines), l'hôtel et le café livrés à crédit.
-    for (const [j, part] of /** @type {[number, number][]} */ ([[15, 0.48], [finDuMois(a, m), 0.52]])) {
+    // (1.390.212) La première quinzaine du mois en cours s'arrête à aujourd'hui : avant le 15, le mois n'avait aucune vente.
+    for (const [j0, part] of /** @type {[number, number][]} */ ([[15, 0.48], [finDuMois(a, m), 0.52]])) {
+      const j = j0 === 15 ? Math.min(15, fin) : j0;
       const ttc = Math.round((13_800_000 + rang * 190_000) * part / 1000) * 1000, h = ht(ttc, TVA);
-      piece(j, 'VT', `Z-${mm}${deux(j)}`, `Ventes au comptoir · ${j === 15 ? 'du 1er au 15' : `du 16 au ${j}`}`, [{ c: '54', d: ttc }, { c: '701', k: h }, { c: '4367', k: ttc - h }]);
+      piece(j, 'VT', `Z-${mm}${deux(j)}`, `Ventes au comptoir · ${j0 === 15 ? `du 1er au ${j}` : `du 16 au ${j}`}`, [{ c: '54', d: ttc }, { c: '701', k: h }, { c: '4367', k: ttc - h }]);
     }
     const hotel = 2_140_000 + rang * 38_000, cafe = 486_000 + rang * 9_000;
     // (1.390.25) Une facture porte son timbre fiscal (1 DT, au 4368) : le client le doit avec la facture, et la

@@ -265,7 +265,6 @@ export function routesBoutique(): Route<never>[] {
       // Ce qui est déjà rendu de cette commande (ses avoirs émis), et son timbre.
       const avoirs = await db.selectFrom('ventes.piece').select(['net_a_payer', 'timbre'])
         .where('entreprise', '=', ent).where('corrige', '=', facture.id).execute();
-      const credite = avoirs.reduce((x, a) => x + (a.net_a_payer ?? 0n), 0n);
       // Le timbre ne se rend qu'une fois, et seulement s'il a été payé (À VÉRIFIER : rendre le timbre d'une facture).
       if (corps.timbre && (!(facture.timbre ?? 0n) || avoirs.some((a) => (a.timbre ?? 0n) > 0n))) throw new Refus('boutique.retour_timbre');
 
@@ -297,10 +296,9 @@ export function routesBoutique(): Route<never>[] {
       await appliquer(tx, ent, qui.utilisateur, [{ collection: 'documents', cle, rang: null, revision: null, contenu: avoir }], { serveur: true });
       await emettreDepuisV10(tx, ent, qui.utilisateur, { document: avoir, client, revision: 1, rang: null, netAPayer: null }, 'avoir');
       const net = depuisTexte((await resultatDuRetour(tx, ent, reference, corps.id, false))?.retour.avoir.montant ?? '0', 3);
-      // Deux chemins, un chiffre ; et jamais plus que ce qui reste de la commande à rendre. Sinon rien n'est émis.
+      // Deux chemins, un chiffre. (1.390.212) « Jamais plus que ce qui reste de la commande à rendre » se tient à
+      // l'émission de l'avoir (`emettreDepuisV10`, la règle de tout avoir), avant d'arriver ici : sinon rien n'est émis.
       if (attendu !== null && attendu !== versTexte(net, 3)) throw new Refus('boutique.ecart_retour', { valeurs: { attendu, serveur: versTexte(net, 3) } });
-      const possible = (facture.net_a_payer ?? 0n) - credite;
-      if (net > possible) throw new Refus('boutique.retour_trop', { valeurs: { retour: versTexte(net, 3), possible: versTexte(possible, 3) } });
       await rembourser(tx, ent, qui.utilisateur, reference, corps.id, corps.date, corps.remboursement);
       return { statut: 201, corps: await resultatDuRetour(tx, ent, reference, corps.id, false) };
     },

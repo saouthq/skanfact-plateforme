@@ -328,14 +328,17 @@ describe('la paie : les écrans de la revue', () => {
     expect(mois.slice(1).every((t) => new RegExp(`^(${MOIS.join('|')}) \\d{4}$`).test(t))).toBe(true);
     await p.keyboard.press('Escape');
     await p.close();
-    // Régulariser un bulletin d'un mois qui commence par une voyelle : « d'octobre », jamais « de octobre ».
-    p = await ouvrir(A, '#/paie', A.anA, A.moA);
-    const paye = A.avant.find((b) => b.employeeId === 'mt');
-    if (!paye) throw new Error('pas de bulletin payé');
+    // Régulariser un bulletin d'un mois qui commence par une voyelle : « d'octobre », jamais « de octobre ». (1.390.212) Le
+    // bulletin d'octobre de l'an dernier, payé, posé ici : le mois précédent ne commence par une voyelle que trois mois
+    // sur douze, et le test ne voyait rien les neuf autres.
+    const modele = A.avant.find((b) => b.employeeId === 'mt');
+    if (!modele) throw new Error('pas de bulletin payé');
+    const an0 = A.an - 1, paye = { ...modele, id: 'p-mt-octobre', year: an0, month: 10, paidDate: `${an0}-10-28`, remisLe: `${an0}-10-28` };
+    await A.poser('payslips', paye.id, paye);
+    p = await ouvrir(A, '#/paie', an0, 10);
     await p.locator(`#p-bulletins tr[data-bul="${paye.id}"]`).getByRole('button', { name: /Actions/ }).click();
     await p.getByText('Régulariser sur un mois suivant…', { exact: true }).click();
-    const nomDe = `${MOIS[A.moA - 1]} ${A.anA}`;
-    expect(espace(await p.locator('.modal h2').innerText())).toBe(`Régulariser le bulletin ${/^[aeiouyéè]/.test(nomDe) ? 'd\'' : 'de '}${nomDe}`);
+    expect(espace(await p.locator('.modal h2').innerText())).toBe(`Régulariser le bulletin d'octobre ${an0}`);
     await p.keyboard.press('Escape');
     // Au téléphone : les gestes d'un bulletin passent sous le nom, sans le recouvrir.
     await p.setViewportSize({ width: 390, height: 844 });
@@ -352,8 +355,9 @@ describe('la paie : les écrans de la revue', () => {
     await p.locator('#pt-panneau').waitFor();
     expect(await p.locator('#pt-tel').isVisible()).toBe(true);
     expect(await p.locator('#pt-grille').isVisible()).toBe(false);
-    // Nadia est partie le 31/10/2026 (plus haut) : le pointage d'un mois d'après n'a plus que Mourad.
-    expect(await p.locator('#pt-tel li').count()).toBe(A.anA * 12 + A.moA <= 2026 * 12 + 10 ? 2 : 1);
+    // Nadia est partie le 31/10/2026 (plus haut) : le pointage d'un mois d'après n'a plus que Mourad. (1.390.212) La page est
+    // sur octobre de l'an dernier (la régularisation, plus haut).
+    expect(await p.locator('#pt-tel li').count()).toBe(an0 * 12 + 10 <= 2026 * 12 + 10 ? 2 : 1);
     expect(espace(await p.locator('#pt-tel').innerText())).toContain('Mourad Trabelsi');
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // Les compteurs passent à la ligne : aucune case ne coupe son texte (vu le 02/11 : 391 px dans une carte de 345).

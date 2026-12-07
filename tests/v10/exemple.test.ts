@@ -132,9 +132,15 @@ describe('l\'exemple de la v10, versé par le serveur dans l\'entreprise d\'essa
   // entreprise d'essai neuve n'a encore aucun objet de dossier à verrouiller). Elle attend maintenant la première.
   it('deux demandes de versement en même temps (la réponse coupée, redemandée) : la seconde attend la première et trouve l\'exemple là', async () => {
     const s = await personne('Rania');
+    // (1.390.212) Une entreprise d'essai NEUVE : sans aucun objet de dossier (les trois clients d'exemple retirés), seul le
+    // verrou du dossier (celui de sa naissance) fait attendre la seconde demande ; avec eux, le verrou des objets le
+    // faisait déjà, et le test ne pouvait pas voir le premier manquer.
+    await admin.query('delete from socle.dossier_v10 where entreprise = $1', [s.essai]);
+    expect(await compter('socle.dossier_v10', s.essai)).toBe(0);
+    // (1.390.212) La seconde part 30 ms après : le versement prend moins de 300 ms ici, et la seconde arrivait après lui.
     const [a, b] = await Promise.all([
       appeler('POST', `/entreprises/${s.essai}/exemple`, s.jeton),
-      new Promise<Reponse>((ok) => { setTimeout(() => { void appeler('POST', `/entreprises/${s.essai}/exemple`, s.jeton).then(ok); }, 300); }),
+      new Promise<Reponse>((ok) => { setTimeout(() => { void appeler('POST', `/entreprises/${s.essai}/exemple`, s.jeton).then(ok); }, 30); }),
     ]);
     expect([a.statut, b.statut]).toEqual([200, 200]);
     expect([a.corps.deja, b.corps.deja].sort()).toEqual([false, true]);

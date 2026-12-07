@@ -130,6 +130,13 @@ describe('la paie : le pointage à la main', () => {
     await expect.poll(async () => (await codesDe('s1'))[aujIso], { timeout: 15_000 }).toBe('A');
     await p.locator('#toast-undo').click();
     await expect.poll(async () => (await codesDe('s1'))[aujIso], { timeout: 15_000 }).toBeUndefined();
+    // (1.390.212) Depuis l'étape « Pointer », l'onglet « Aujourd'hui » mène à la journée : la vue s'appelle `pointage`
+    // comme l'onglet, et un clic « sur ce qu'on regarde déjà » le rendait inerte (1.267.0). Puis retour à l'étape.
+    await p.locator('#p-tabs [data-tab="pointage"]').click();
+    await p.locator('#ptj').waitFor({ timeout: 10_000 });
+    await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await p.locator('#p-sous [data-sous="pointage"]').click();
     await p.locator('#p-sous [data-sous="pt-salarie"]').click();
     await p.locator('#pt-sal').waitFor();
     expect(await p.locator(`#pt-sal-t [data-ptj="${d}"]`).getAttribute('class')).toContain('pt-jour-auj');

@@ -250,6 +250,15 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     // (1.252.0) Elle dit ce qui manque pour le payer et le déclarer, comme le bandeau de la fiche.
     expect(espace(await p.locator('.pa-h1-av .statut').innerText())).toBe('Son n° CNSS manque'); // payé en espèces : son RIB n'est pas exigé
     await p.close();
+    // (1.390.212) Le trimestre passé porte un bulletin payé, posé ici : le parcours ne pose que les deux mois d'avant, et
+    // en fin de trimestre (le 1er décembre, par exemple) le trimestre passé n'en avait aucun — la ligne n'avait pas de geste,
+    // et le test ne pouvait rien voir de lui.
+    const auj = new Date(), q = Math.ceil((auj.getUTCMonth() + 1) / 3), anQ = q === 1 ? auj.getUTCFullYear() - 1 : auj.getUTCFullYear(), moQ = q === 1 ? 10 : (q - 2) * 3 + 1;
+    const modele = A.ceMois.find((b) => b.employeeId === 'mt');
+    if (!modele) throw new Error('pas de bulletin de Mourad');
+    const jQ = `${anQ}-${String(moQ).padStart(2, '0')}-28`;
+    await api('POST', `/entreprises/${A.ent}/dossier-v10`, A.j, { changements: [{ collection: 'payslips', cle: 'p-mt-trimestre', rang: null, revision: null,
+      contenu: enc({ ...modele, id: 'p-mt-trimestre', year: anQ, month: moQ, paidDate: jQ, remisLe: jQ, bonAPayerLe: jQ, pourAccordLe: jQ }) }] });
     p = await ouvrir(A);
     await p.locator('#p-sous [data-sous="declarations"]').click();
     // (1.251.0) Cinq lignes : le trimestre passé, le mois écoulé, le mois en cours, le trimestre en cours, l'année.
@@ -258,11 +267,9 @@ describe('la paie : le bon à payer et la correction proposée', () => {
     expect(espace(await p.locator('#dc-verses li').nth(2).innerText())).toMatch(/^Déclaration (de |d')\S+ : retenues et taxes sur les salaires en cours : /);
     // 1.234.0 (la maquette) : plus de panneau « À déposer » ; le geste vit sur la ligne de ce qu'on verse.
     expect(await p.locator('#p-body h2', { hasText: 'À déposer' }).count()).toBe(0);
-    // Le geste vit sur la ligne du trimestre passé — quand ce trimestre a des bulletins. Le parcours pose ceux du mois
-    // d'avant : un mois qui n'ouvre pas un trimestre (le 1er décembre, par exemple), le trimestre passé n'en a aucun, et sa
-    // ligne le dit sans geste (1.248.0).
-    const premiere = espace(await p.locator('#dc-verses li').first().innerText());
-    expect(await p.locator('#dc-verses li').first().locator('[data-file]').count()).toBe(/aucun bulletin dans SkanFact pour ce trimestre/.test(premiere) ? 0 : 1);
+    // Le geste vit sur la ligne du trimestre passé, qui porte un bulletin (posé plus haut, 1.390.212).
+    expect(espace(await p.locator('#dc-verses li').first().innerText())).not.toMatch(/aucun bulletin dans SkanFact pour ce trimestre/);
+    expect(await p.locator('#dc-verses li').first().locator('[data-file]').count()).toBe(1);
     // (1.387.50, issue 16 constat 24) Les montants tombent en colonne, que la ligne porte un bouton ou non.
     const bords = await p.locator('#dc-verses li .pa-mt').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().right)));
     expect(new Set(bords).size, `bords droits des montants : ${bords.join(', ')}`).toBe(1);

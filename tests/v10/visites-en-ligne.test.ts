@@ -94,7 +94,9 @@ describe('les visites de l\'entreprise, en ligne', () => {
     const app = lireEcran('v10/app.js');
     const poses = new Set([...app.matchAll(/'(p-[a-z0-9-]+)': \{ onglet:/g)].map((m) => m[1]));
     for (const m of app.matchAll(/id="(p-[a-z0-9-]+)"/g)) poses.add(m[1]);
-    const vises = visites.flatMap((v) => (v.etapes ?? []).flatMap((e) => alternatives(e.cible))
+    // (1.390.212) La cible ET ce que l'étape éclaire à côté : une étape posée sur une case existante qui éclaire un
+    // panneau disparu décrit, dans sa bulle, un panneau que personne ne voit.
+    const vises = visites.flatMap((v) => (v.etapes ?? []).flatMap((e) => [...alternatives(e.cible), ...alternatives(e.eclairer)])
       .flatMap((c) => [...c.matchAll(/#(p-[a-z0-9-]+)/g)].map((m) => ({ visite: v.id, panneau: m[1] }))));
     // Le test mesure : des visites visent bien des panneaux des Paramètres.
     expect(vises.length).toBeGreaterThan(3);

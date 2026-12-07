@@ -305,6 +305,9 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/plateforme\/(compte|assistant)\.js$/.test(c))).toEqual([]);
       // (L16, 1.390.71) La facture électronique (teif.js) non plus : elle se charge avec le premier fichier El Fatoora.
       expect(avantDessin.filter((c) => /\/v10\/teif\.js$/.test(c))).toEqual([]);
+      // (1.362.1, 1.390.212) La feuille du fil des messages non plus : elle se charge avec le fil. Le poids seul ne suffisait
+      // pas à le dire, la marge sous les 1 300 Ko l'absorbait.
+      expect(avantDessin.filter((c) => /\/plateforme\/messagerie-fil\.css$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

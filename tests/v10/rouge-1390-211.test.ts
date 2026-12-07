@@ -20,5 +20,8 @@ describe('(1.390.211) le rouge du 01/12', () => {
     const c = lire('modules/socle/ecrans/cabinet/app-1.js');
     expect(c).toContain("const aTraiter = r => pm.lp.some(x => x.rub === r && x.etat[2] === 'traiter');");
     expect(c).toContain('|| (clState.rubAuto && !aTraiter(clState.rub) && rubsPleines.some(([r]) => aTraiter(r)))) {');
+    // (1.390.212) Et une rubrique VIDE posée par la page passe à une rubrique pleine même quand rien n'y est à traiter
+    // (des pièces déjà rangées) : la règle à côté ne le couvre pas, et le parcours n'arrive plus que par elle.
+    expect(c).toContain('|| (clState.rubAuto && nb(clState.rub) === 0 && rubsPleines.length)');
   });
 });

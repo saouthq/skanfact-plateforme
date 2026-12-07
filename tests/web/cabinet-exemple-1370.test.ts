@@ -86,9 +86,9 @@ describe('le dossier d\'exemple du Cabinet (1.370.0)', () => {
     expect(p.url()).toMatch(/#\/dossier\//);
     const exId = decodeURIComponent(/#\/dossier\/([^/]+)/.exec(p.url())?.[1] ?? '');
     // (1.378.6 ; issue 9, CABDECLARER-19) Les tuiles comptent les brouillards, la balance non : la fiche le dit.
-    // Le mois en cours de l'exemple n'a de ventes qu'à partir du 15 : avant, aucun brouillard de vente à dire.
-    const jourDuMois = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis' }).format(new Date()).slice(8, 10));
-    const attenduCa = jourDuMois >= 15 ? /lu dans ses livres · \d+ brouillards? compris/ : /lu dans ses livres$/;
+    // (1.390.212) Le comptoir du mois en cours s'écrit jusqu'à aujourd'hui (exemple-cabinet.js) : le mois a toujours ses
+    // ventes en brouillard, quel que soit le jour.
+    const attenduCa = /lu dans ses livres · \d+ brouillards? compris/;
     await expect.poll(async () => net(await p.locator('.fd-ch-t').filter({ hasText: /Chiffre d'affaires/i }).innerText().catch(() => '')), { timeout: 30_000 }).toMatch(attenduCa);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-exemple-2-dossier.png') });
 

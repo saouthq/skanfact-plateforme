@@ -8048,11 +8048,17 @@
   // lente. Le panneau demandé reste demandé jusqu'à ce qu'il soit à l'écran ; un redessin sur place, sans panneau à
   // amener, garde le lecteur où il était.
   let reglagesAAmener = '';
+  // (1.390.212) Deux redessins rapprochés (deux relectures qui arrivent ensemble) : le second mesurait la place du lecteur
+  // pendant que le premier chargeait encore ses panneaux (la page, plus courte, l'avait déjà remonté), et la rendait
+  // fausse. La place se garde d'un dessin à l'autre jusqu'à ce que le DERNIER la rende.
+  let reglagesLieu = null, reglagesDessin = 0;
 
   function drawReglages(view) {
     const c = S.cabinet || {};
     const defileur = view.closest('main') || document.scrollingElement;
-    const lieu = view.querySelector('#set-corps') && !reglagesFocus && !reglagesAAmener ? { haut: defileur.scrollTop, page: window.scrollY } : null;
+    const lieu = view.querySelector('#set-corps') && !reglagesFocus && !reglagesAAmener ? (reglagesLieu || { haut: defileur.scrollTop, page: window.scrollY }) : null;
+    reglagesLieu = lieu;
+    const dessin = ++reglagesDessin;
     if (!REG_TABS.some(t => t[0] === reglagesTab)) reglagesTab = 'cabinet';
     view.innerHTML = `
       <div class="page-head"><h1>Réglages</h1>
@@ -8332,7 +8338,7 @@
       // (plateforme, abonnement du cabinet) Le panneau est amené : la consigne s'éteint ; un redessin sur place remet le
       // lecteur où il était, une fois les panneaux remplis.
       if (reglagesAAmener === vise) reglagesAAmener = '';
-      if (lieu) { defileur.scrollTop = lieu.haut; window.scrollTo(0, lieu.page); }
+      if (lieu && dessin === reglagesDessin) { defileur.scrollTop = lieu.haut; window.scrollTo(0, lieu.page); reglagesLieu = null; }
       if (vise && location.hash.startsWith('#/reglages')) {
         // (plateforme, abonnement du cabinet) Le panneau est plus haut que l'écran : il arrive par son haut, sans glisser.
         const haut = vise === 'pan-licence' ? document.getElementById(vise) : null;
@@ -8956,8 +8962,6 @@
     typographie(el);
     const scroller = $('#view');
     const depart = scroller ? scroller.scrollTop : 0;
-    // (plateforme, 1.87.7) Au téléphone, c'est la page entière qui défile, pas `#view` (comme à l'entreprise, 1.87.3).
-    const departFenetre = window.scrollY;
     // Le curseur que la personne avait (la case « Pièce » de la saisie) : « Plus tard » le lui rend, au lieu de le perdre
     // avec le bouton qui disparaît.
     let retour = null;
@@ -8973,7 +8977,7 @@
     // Le premier geste ailleurs la referme : on s'est mis au travail.
     const dehors = e => { if (!el.contains(e.target)) fermer(); };
     const clavier = e => { if (e.key !== 'Escape' || document.querySelector('#modal-root > *')) return; const dedans = el.contains(document.activeElement); e.stopPropagation(); fermer(); if (dedans) bouton.focus(); };
-    const defile = () => { if (!scroller || Math.abs(scroller.scrollTop - depart) > 4 || Math.abs(window.scrollY - departFenetre) > 4) fermer(); };
+    const defile = () => { if (!scroller || Math.abs(scroller.scrollTop - depart) > 4) fermer(); };
     function fermer() {
       el.remove();
       bouton.classList.remove('guide-moi-signale');
@@ -8981,26 +8985,15 @@
       document.removeEventListener('keydown', clavier, true);
       window.removeEventListener('resize', placer);
       if (scroller) scroller.removeEventListener('scroll', defile);
-      window.removeEventListener('scroll', defile);
     }
     el._fermer = fermer;
     placer();
-    // (1.390.160, C5) Au téléphone, l'invitation se pose dans le coin bas : sur une page courte, elle couvrait un geste de la
-    // page (« Voir mes dossiers » du Tableau de bord), qui ne recevait plus le doigt. Elle ne couvre jamais un geste : elle
-    // ne s'ouvre pas, « Guide-moi » s'allume à sa place, et la vue ne compte pas (elle se proposera une autre fois).
-    const r0 = el.getBoundingClientRect();
-    const couvre = window.innerWidth <= 760 && $$('#view button, #view a[href], #view input, #view select').some(b => {
-      const q = b.getBoundingClientRect();
-      return q.width && q.height && q.top < r0.bottom && q.bottom > r0.top && q.left < r0.right && q.right > r0.left;
-    });
-    if (couvre) { fermer(); bouton.classList.add('guide-moi-signale'); visiteProposeeIci = false; return; }
     if (!reprise) visitesPoser(e => { e.vues[cle] = (e.vues[cle] || 0) + 1; });
     visiteProposeeIci = true;
     document.addEventListener('mousedown', dehors, true);
     document.addEventListener('keydown', clavier, true);
     window.addEventListener('resize', placer);
     if (scroller) scroller.addEventListener('scroll', defile);
-    window.addEventListener('scroll', defile, { passive: true });
     $('#ga-go', el).onclick = () => { fermer(); lancerVisite(p); };
     $('#ga-jamais', el).onclick = () => {
       visitesPoser(e => { e.proposer = false; });
