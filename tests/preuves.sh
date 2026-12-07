@@ -35032,6 +35032,19 @@ prouver 'V10ED4 : la première quinzaine du comptoir datée après aujourd'"'"'h
   "const j = j0 === 15 ? Math.min(15, fin) : j0;" "const j = j0;" \
   "la première quinzaine du comptoir de l'exemple s'arrête à aujourd'hui"
 
+# (1.390.213) La suite du rouge du 07/12/2026 : la lecture tardive des pièces classées.
+prouver 'V10EE1 : un redessin des pièces sur l'"'"'écran qu'"'"'il a quitté' modules/socle/ecrans/cabinet/app-1.js \
+  "const redessiner = () => drawPieces(view, location.hash.startsWith('#/pieces') ? location.hash.split('/')[2] : idDossier);" "const redessiner = () => drawPieces(view, idDossier);" \
+  "ses écrans parlent d'un cabinet qui tient tout lui-même, le titre suit l'écran sans livre, et la balance dit sa balance d'ouverture"
+prouver 'V10EE2 : un redessin des pièces sur l'"'"'écran qu'"'"'il a quitté (le test v10)' modules/socle/ecrans/cabinet/app-1.js \
+  "const redessiner = () => drawPieces(view, location.hash.startsWith('#/pieces') ? location.hash.split('/')[2] : idDossier);" "const redessiner = () => drawPieces(view, idDossier);" \
+  "un redessin qui suit une réponse des pièces se fait sur l'écran du moment"
+
+# Le test de la proforma attendait un titre qui « commence par Facture » : celui de la proforma elle-même le satisfaisait.
+prouver 'V10EE3 : la facture tirée d'"'"'une proforma ne s'"'"'ouvre pas' modules/socle/ecrans/entreprise/app-1.js \
+  "navigate('#/doc/' + out.id);" "void out;" \
+  "$T316"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

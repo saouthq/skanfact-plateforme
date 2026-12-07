@@ -3147,7 +3147,10 @@
       ${barreChoix}${vide}
     </div>`;
 
-    const redessiner = () => drawPieces(view, idDossier);
+    // (1.390.213) Un redessin qui suit une réponse (les pièces classées, un classement) se fait sur l'écran du MOMENT : la
+    // lecture lancée depuis « Pièces reçues » finissait après le passage aux pièces d'un dossier, et repeignait l'écran de
+    // tout le cabinet par-dessus (vu sur la CI, une machine lente).
+    const redessiner = () => drawPieces(view, location.hash.startsWith('#/pieces') ? location.hash.split('/')[2] : idDossier);
     // (1.174.5) Déposer ce qui arrive par WhatsApp, e-mail ou en main propre (la maquette) : dans quel dossier, puis la fenêtre
     // du classeur ; les pièces s'y rangent, à saisir.
     const bDep = $('#pc-deposer', view);

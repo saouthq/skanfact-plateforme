@@ -10786,3 +10786,15 @@ Presque toutes tenaient au mois en cours : le parcours ne mettait plus en scène
   tiré des livres se dit exemple ») aussi ; six autres visent le test qui voit vraiment leur défaut.
 
 Tests : `rouge-1390-212` ; les tests à l'écran touchés ; preuves.
+
+## 1.390.213 — le rouge du 7 décembre, la suite
+
+La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
+
+- **Pièces reçues** : la lecture des pièces déjà classées, lancée depuis l'écran de tout le cabinet, finissait après le
+  passage aux pièces d'un dossier, et repeignait l'écran de tout le cabinet par-dessus. Un redessin qui suit une réponse
+  se fait désormais sur l'écran du moment. Le test rend cette lecture lente lui-même, au lieu de compter sur la vitesse de
+  la machine, et relit l'écran une fois la lecture finie.
+- **Le test des autres pièces** attendait, après « Facturer cette proforma », un titre qui commence par « Facture » :
+  celui de la proforma elle-même (« Facture proforma … ») le satisfaisait avant que la facture ne s'ouvre. Il attend
+  maintenant le changement de page, puis « Nouvelle facture », le titre d'un brouillon de facture sans numéro.

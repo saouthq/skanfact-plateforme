@@ -52,6 +52,18 @@ describe('un cabinet dont aucun client n\'est sur SkanFact (1.368.1)', () => {
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
     p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    // (1.390.213) La lecture des pièces classées est lente, comme sur la CI : elle finit après le passage aux pièces d'un
+    // dossier, et ne doit pas repeindre l'écran de tout le cabinet par-dessus.
+    await p.addInitScript(() => {
+      let pont: Record<string, unknown> | undefined;
+      Object.defineProperty(window, 'cabinet', { configurable: true, get: () => pont, set: (v: Record<string, unknown>) => {
+        pont = v;
+        const pieces = v.pieces as { lire: (classees: boolean) => Promise<unknown> } | undefined;
+        if (!pieces) return;
+        const lire = pieces.lire.bind(pieces);
+        pieces.lire = async (classees: boolean) => { const r = await lire(classees); if (classees) await new Promise((ok) => setTimeout(ok, 1500)); return r; };
+      } });
+    });
     const net = (t: string) => t.replace(/\s+/g, ' ');
     const vue = async () => net(await p.locator('#view').innerText());
     const aller = async (h: string) => { await p.evaluate((x) => { location.hash = x; }, h); };
@@ -78,6 +90,8 @@ describe('un cabinet dont aucun client n\'est sur SkanFact (1.368.1)', () => {
     expect(await vue()).not.toContain('ce que tes clients envoient dans leur conversation');
     await aller(`#/pieces/${ent}`);
     await expect.poll(vue, { timeout: 15_000 }).toContain('ce client n\'est pas sur SkanFact. Dépose ici les pièces qu\'il t\'apporte');
+    await p.waitForTimeout(2000);
+    expect(await vue()).toContain('ce client n\'est pas sur SkanFact. Dépose ici les pièces qu\'il t\'apporte');
     await aller('#/dossiers');
     await expect.poll(vue, { timeout: 15_000 }).toContain('1 tenu au cabinet · 0 relié');
 

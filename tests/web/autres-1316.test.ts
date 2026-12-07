@@ -205,7 +205,10 @@ describe('les autres pièces 1.316.0 : le négoce de matériaux, du bon de comma
     await aller('#/doc/pf1');
     noter('==== F proforma', (await vue()).slice(0, 2000));
     await p.locator('#ed-geste .btn-primary[data-conv=facture]').click();
-    await expect.poll(async () => net(await p.locator('#view h1').first().innerText()), { timeout: 10_000 }).toMatch(/^Facture/);
+    // (1.390.213) La facture tirée s'ouvre sur sa propre page, brouillon sans numéro : « Nouvelle facture ». L'ancienne
+    // attente (« commence par Facture ») se satisfaisait du titre de la proforma elle-même, « Facture proforma … ».
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).not.toBe('#/doc/pf1');
+    await expect.poll(async () => net(await p.locator('#view h1').first().innerText()), { timeout: 10_000 }).toBe('Nouvelle facture');
     await p.waitForTimeout(800);
     // F. La facture de la proforma reprend ses lignes ; la proforma, elle, le dit.
     expect(await quantites()).toEqual([['Ciment gris 50 kg', '150'], ['Plâtre 25 kg', '40']]);
