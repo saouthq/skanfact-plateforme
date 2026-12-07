@@ -13,4 +13,10 @@ describe('(1.390.213) le rouge du 07/12, la suite', () => {
     expect(c).toContain("const redessiner = () => drawPieces(view, location.hash.startsWith('#/pieces') ? location.hash.split('/')[2] : idDossier);");
     expect(c).not.toContain('const redessiner = () => drawPieces(view, idDossier);');
   });
+
+  it('un redessin de la même page ne ferme pas la palette Ctrl K où l\'on tape', () => {
+    const c = lire('modules/socle/ecrans/entreprise/app-1.js');
+    expect(c).toContain('const autrePage = currentHash !== location.hash;');
+    expect(c).toContain('if (autrePage) closePalette();');
+  });
 });

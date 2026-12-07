@@ -3742,11 +3742,14 @@
       poser();
       if (dessine && typeof dessine.then === 'function') dessine.then(poser, () => {});
     }
+    // (1.390.213) La palette ne se ferme que si l'on change de page : un redessin de la MÊME page (une donnée arrivée en
+    // retard) la fermait pendant qu'on y tapait (vu sur GitHub, une machine lente : « creer facture » sans résultat).
+    const autrePage = currentHash !== location.hash;
     currentHash = location.hash;
     if (!(history.state && history.state.skEntree)) { try { history.replaceState({ ...(history.state || {}), skEntree: ++entreeSuivante }, ''); } catch (_) {} }
     entreeCourante = (history.state && history.state.skEntree) || entreeCourante;
     updateNavCounts();
-    closePalette();
+    if (autrePage) closePalette();
     closeInfoPop();
     setWindowTitle(name, parts.slice(1));
     // Le panneau visé est amené à l'écran et marqué une seconde et demie : arriver en haut d'une page

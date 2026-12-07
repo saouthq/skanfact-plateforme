@@ -10802,3 +10802,5 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   avant le premier tour du moteur de visite (qui regarde l'écran toutes les 180 ms). La visite le croyait « déjà choisi
   en entrant » et attendait « C'est fait » au lieu d'avancer d'elle-même. Elle prend maintenant l'état du geste au moment
   même où l'étape commence, quand l'écran est déjà là : un choix fait pendant l'étape compte comme tel, si vite soit-il.
+- **La palette Ctrl K** se fermait à chaque redessin de la page, même sans changement de page : sur une machine lente,
+  une donnée arrivée en retard la fermait pendant qu'on y tapait. Elle ne se ferme plus que quand on change de page.

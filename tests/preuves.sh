@@ -35054,6 +35054,14 @@ prouver 'V10EE5 : l'"'"'état d'"'"'entrée ne vaut pas « pas fait »' web/publ
   "return faitAvant !== undefined ? faitAvant : faitEntree === false ? false : undefined;" "return faitAvant;" \
   "$V10EE4T"
 
+# (1.390.213) La palette Ctrl K fermée par un redessin de la même page (vu sur GitHub, une machine lente).
+prouver 'V10EE6 : un redessin de la même page ferme la palette' modules/socle/ecrans/entreprise/app-1.js \
+  "if (autrePage) closePalette();" "closePalette();" \
+  "Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien"
+prouver 'V10EE7 : un redessin de la même page ferme la palette (le test v10)' modules/socle/ecrans/entreprise/app-1.js \
+  "if (autrePage) closePalette();" "closePalette();" \
+  $'un redessin de la même page ne ferme pas la palette Ctrl K où l\'on tape'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
