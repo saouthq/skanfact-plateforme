@@ -299,15 +299,22 @@ describe('le parcours, à la souris', () => {
     await bouton(q, 'ecran.code.bouton').click();
     await expect.poll(() => q.getByRole('alert').first().innerText()).toBe(phrase('connexion.code_faux'));
     // (1.390.32, issue 4 ENTREE-24) Le refus du code ne suit pas sur la case vide du code de secours, ni au retour.
+    // (1.390.214) Une absence se vérifie DANS LA DURÉE : la case neuve ne se marque qu'au rendu qui suit son montage, et un
+    // compte pris à l'instant du changement d'écran valait 0 avec le défaut comme sans lui (la preuve ne tombait qu'une fois
+    // sur deux). Ni la case marquée, ni la phrase du refus — ni sous la case, ni en message passager — pendant 800 ms.
+    const sansRefus = async () => {
+      for (let i = 0; i < 16; i++) {
+        expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
+        expect(await q.getByText(phrase('connexion.code_faux')).count()).toBe(0);
+        await q.waitForTimeout(50);
+      }
+    };
     await q.locator('#code-perdu').click();
     await ecran(q, 'ecran.code.titre_secours');
-    expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
-    // Ni la case marquée, ni la phrase du refus : celle-ci est le signe qui ne dépend pas du moment où la case se marque.
-    await expect.poll(() => q.getByText(phrase('connexion.code_faux')).count()).toBe(0);
+    await sansRefus();
     await q.locator('#code-perdu').click();
     await ecran(q, 'ecran.code.titre');
-    expect(await q.locator('[aria-invalid="true"]').count()).toBe(0);
-    await expect.poll(() => q.getByText(phrase('connexion.code_faux')).count()).toBe(0);
+    await sansRefus();
     await champ(q, 'ecran.code.champ').fill(codeTotp(depuisBase32(secret), Date.now()));
     await bouton(q, 'ecran.code.bouton').click();
     await q.waitForURL(new RegExp(`/v10/\\?e=${ent}`), { timeout: 15_000 });

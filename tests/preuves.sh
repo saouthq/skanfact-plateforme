@@ -31528,7 +31528,7 @@ prouver $'l1-entree11-chaque-case-vide-se-nomme' web/src/ecrans/Connexion.tsx \
   $'    if (manque.length && false) { g.refuserTous(manque); return; }' \
   $'la connexion : un formulaire vide nomme chaque case sans message en double ; un refus garde sa place, vide le mot de passe et le montre ; trop d\'essais fait attendre le bouton ; un code périmé propose de recommencer ; « Précédent » revient ; le thème choisi se retient (issue 4)'
 prouver $'l1-entree11-pas-de-message-en-double' web/src/geste.ts \
-  $'    setTimeout(() => { if (!document.querySelector(\'[aria-invalid="true"]\')) toast(v.texte, true); }, 150);' \
+  $'    enAttente.current = setTimeout(() => { if (!document.querySelector(\'[aria-invalid="true"]\')) toast(v.texte, true); }, 150);' \
   $'    toast(v.texte, true);' \
   $'la connexion : un formulaire vide nomme chaque case sans message en double ; un refus garde sa place, vide le mot de passe et le montre ; trop d\'essais fait attendre le bouton ; un code périmé propose de recommencer ; « Précédent » revient ; le thème choisi se retient (issue 4)'
 prouver $'l1-entree10-le-mot-de-passe-refuse-se-vide' web/src/ecrans/Connexion.tsx \
@@ -35061,6 +35061,15 @@ prouver 'V10EE6 : un redessin de la même page ferme la palette' modules/socle/e
 prouver 'V10EE7 : un redessin de la même page ferme la palette (le test v10)' modules/socle/ecrans/entreprise/app-1.js \
   "if (autrePage) closePalette();" "closePalette();" \
   $'un redessin de la même page ne ferme pas la palette Ctrl K où l\'on tape'
+
+# 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
+prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
+  "const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);" "const effacer = useCallback(() => { setFaute(null); }, []);" \
+  'effacer un refus annule aussi son message passager en attente'
+prouver 'le message en attente d un refus précédent jamais annulé' web/src/geste.ts \
+  "    clearTimeout(enAttente.current);
+    enAttente.current = setTimeout(" "    enAttente.current = setTimeout(" \
+  'effacer un refus annule aussi son message passager en attente'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

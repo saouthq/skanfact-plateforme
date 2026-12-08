@@ -10804,3 +10804,15 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   même où l'étape commence, quand l'écran est déjà là : un choix fait pendant l'étape compte comme tel, si vite soit-il.
 - **La palette Ctrl K** se fermait à chaque redessin de la page, même sans changement de page : sur une machine lente,
   une donnée arrivée en retard la fermait pendant qu'on y tapait. Elle ne se ferme plus que quand on change de page.
+
+## 1.390.214 — le rouge du passage complet des preuves (avant la mise en production)
+
+- Sur les quatorze groupes de toutes les preuves (run du 08/12/2026 sur 72d4ff69), une seule n'est pas tombée : « le
+  refus du code qui suit sur le code de secours ». Le parcours du téléphone vérifiait que le refus du code avait disparu
+  à l'instant même du changement d'écran ; or la case neuve ne se marque qu'au rendu qui suit son montage. Avec le défaut
+  remis, le compte valait encore 0 à cet instant-là, une fois sur deux. Le parcours vérifie maintenant une absence qui
+  dure : ni case marquée ni phrase du refus pendant 800 ms, à l'aller vers le code de secours comme au retour.
+- Cette vérification a montré un vrai défaut : un code faux, puis « Utiliser un code de secours » aussitôt, et « Ce code ne
+  correspond pas. » revenait en message passager en bas de l'écran une fraction de seconde plus tard, sur la question du
+  code de secours qui n'avait rien refusé. Le refus attend 150 ms de savoir si une case le montre avant de passer en bas de
+  l'écran ; changer de question ne l'annulait pas. Effacer un refus annule maintenant aussi ce message en attente.

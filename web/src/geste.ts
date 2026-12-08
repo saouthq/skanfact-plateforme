@@ -30,6 +30,9 @@ export function useGeste(deconnecte: () => void) {
   // `deconnecte` change à chaque rendu du parent : on garde le dernier, sans rien recharger.
   const sortir = useRef(deconnecte);
   sortir.current = deconnecte;
+  // (1.390.214) Le message du bas de l'écran attend 150 ms de savoir si une case montre le refus : effacé entre-temps (le
+  // code du téléphone devenu code de secours), le refus revenait en bas de l'écran sur une question qui n'a rien refusé.
+  const enAttente = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   // Un appel à l'API ; `null` quand la session est finie (on est déjà reparti à la connexion).
   const api = useCallback(async <T = Record<string, unknown>>(methode: 'GET' | 'POST' | 'PUT' | 'DELETE', chemin: string, corps?: unknown): Promise<Reponse<T> | null> => {
@@ -45,7 +48,8 @@ export function useGeste(deconnecte: () => void) {
     // (issue 4, ENTREE-11) Un refus qui tient à une case se lit sous elle ; en bas de l'écran, seulement si aucune case
     // ne le montre (un champ que cet écran ne porte pas). Jamais deux fois.
     if (!v.champ) { toast(v.texte, true); return; }
-    setTimeout(() => { if (!document.querySelector('[aria-invalid="true"]')) toast(v.texte, true); }, 150);
+    clearTimeout(enAttente.current);
+    enAttente.current = setTimeout(() => { if (!document.querySelector('[aria-invalid="true"]')) toast(v.texte, true); }, 150);
   }, []);
 
   // Plusieurs cases refusées d'un coup (un formulaire vide) : chacune dit ce qui lui manque ; le curseur va à la première.
@@ -72,6 +76,6 @@ export function useGeste(deconnecte: () => void) {
   };
   // (1.390.32, issue 4 ENTREE-24) Effacer un refus quand l'écran change de question (le code du téléphone devient un
   // code de secours) : il ne suit pas sur une case vide qui n'a rien refusé.
-  const effacer = useCallback(() => setFaute(null), []);
+  const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);
   return { faute, occupe, api, geste, refuser, refuserTous, sur, effacer };
 }
