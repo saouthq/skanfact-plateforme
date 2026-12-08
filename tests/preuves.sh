@@ -35071,6 +35071,11 @@ prouver 'le message en attente d un refus précédent jamais annulé' web/src/ge
     enAttente.current = setTimeout(" "    enAttente.current = setTimeout(" \
   'effacer un refus annule aussi son message passager en attente'
 
+# 1.390.215 — le parcours de la révision cliquait « Arrêter » sur la page d'avril, encore à l'écran pendant la relecture.
+prouver 'le clic qui n attend pas la page de l exercice' tests/web/revision-1348.test.ts \
+  "      await expect.poll(() => boutonAvril ? boutonAvril.evaluate(b => !b.isConnected) : true, { timeout: 15_000 }).toBe(true);" "      await p.waitForTimeout(0);" \
+  $'le parcours de la révision attend que la page de l\'exercice remplace celle d\'avril avant d\'arrêter'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

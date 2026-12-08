@@ -196,7 +196,13 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/revision/${an}`);
     await p.locator('.cy-carte').first().waitFor({ timeout: 20_000 });
     // La suite arrête la révision de l'EXERCICE : on y revient (la page garde la période choisie, avril).
-    if (await p.locator('#rv-periode').inputValue() !== an) await p.locator('#rv-periode').selectOption(an);
+    // (1.390.215) Le choix de la période relit la révision AU SERVEUR, puis redessine : jusque-là, la page d'avril reste
+    // à l'écran et son bouton ouvre la question d'avril (vu sur la CI). On attend que le bouton d'avril soit remplacé.
+    if (await p.locator('#rv-periode').inputValue() !== an) {
+      const boutonAvril = await p.locator('#rv-arreter').elementHandle();
+      await p.locator('#rv-periode').selectOption(an);
+      await expect.poll(() => boutonAvril ? boutonAvril.evaluate(b => !b.isConnected) : true, { timeout: 15_000 }).toBe(true);
+    }
     await expect.poll(() => p.locator('#rv-arreter').innerText()).toBe('Arrêter la révision…');
 
     // ── Arrêter la révision d'un exercice qui court : la question le dit avant ─────────────────────

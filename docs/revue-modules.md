@@ -10816,3 +10816,11 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   correspond pas. » revenait en message passager en bas de l'écran une fraction de seconde plus tard, sur la question du
   code de secours qui n'avait rien refusé. Le refus attend 150 ms de savoir si une case le montre avant de passer en bas de
   l'écran ; changer de question ne l'annulait pas. Effacer un refus annule maintenant aussi ce message en attente.
+
+## 1.390.215 — le rouge de la CI avant la mise en production
+
+- Sur e3ff6abd, un seul test est tombé (Node 24, moitié 1/2) : le parcours de la révision changeait la période d'avril à
+  l'exercice, puis cliquait aussitôt « Arrêter la révision… ». Le choix de la période relit la révision au serveur avant de
+  redessiner ; pendant cette lecture, la page d'avril reste à l'écran, et le clic ouvrait la question d'avril — sans la
+  phrase « L'exercice 2026 n'est pas terminé » que le test attend. L'application faisait juste (la question nomme bien la
+  période qu'elle arrête) ; le parcours attend maintenant que le bouton d'avril soit remplacé avant de cliquer.
