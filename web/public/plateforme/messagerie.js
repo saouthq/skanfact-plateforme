@@ -516,6 +516,9 @@
     let questionDepart = entreprise && o.questionDepart ? o.questionDepart : null;
     let signature = '';
     let enCours = false;
+    // (1.390.216) Une relecture demandée pendant qu'une autre attend sa réponse (le réseau revenu pendant une relecture
+    // partie sans lui) se fait juste après, au lieu d'attendre la suivante, trente secondes plus tard.
+    let relireEnsuite = false;
     let fini = false;
     let premier = true;
     // (1.177.0, maquette « Messages ») Les messages arrivés depuis ma dernière lecture, comptés à l'ouverture : le trait
@@ -1419,7 +1422,8 @@
 
     // ── Lire, relire ───────────────────────────────────────────────────────────────────────────
     async function lire() {
-      if (enCours || fini) return;
+      if (fini) return;
+      if (enCours) { relireEnsuite = true; return; }
       enCours = true;
       try {
         /** @type {any} */ let r;
@@ -1498,7 +1502,10 @@
           ${x && /** @type {any} */ (x).statut === 403 ? '' : '<button type="button" class="btn" data-msg-relire>Réessayer</button>'}</div></div></div>`;
         const b = el.querySelector('[data-msg-relire]');
         if (b) /** @type {HTMLElement} */ (b).onclick = () => { void lire(); };
-      } finally { enCours = false; }
+      } finally {
+        enCours = false;
+        if (relireEnsuite && !fini) { relireEnsuite = false; void lire(); }
+      }
     }
     // Après un geste : la relecture tout de suite, et le fil redessiné même si rien d'autre n'a bougé.
     async function relire() { signature = ''; await lire(); }

@@ -1,0 +1,44 @@
+// (1.390.216) Les rouges de la CI sur aff66a24 (Tests, Node 22) : la messagerie sans réseau, la paie sans sa maquette et
+// l'assistant rechargé au téléphone. Dans ces trois parcours, le service des écrans (sw.js) s'installe pendant le test : dès
+// qu'il tient la page, il va chercher messagerie.js, sa feuille ou la maquette de la paie derrière elle, là où ni la coupure
+// du réseau (`setOffline`) ni une route coupée (`route`) ne s'appliquent. Sur une machine lente, il s'installait avant la
+// coupure : la feuille du fil arrivait quand même. Reproduit en attendant qu'il tienne la page avant de couper. Les trois
+// parcours ouvrent leur page sans lui, comme ceux de la quarantaine et de l'exemple.
+// Sans lui, la messagerie a montré un vrai défaut : le réseau revenu PENDANT une relecture partie sans lui était ignoré
+// (« déjà en cours »), et la conversation attendait la relecture suivante, trente secondes plus tard.
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const RACINE = path.join(import.meta.dirname, '../..');
+const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
+const sansCommentaires = (s: string) => s.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
+
+describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le service des écrans', () => {
+  for (const f of ['tests/web/messagerie.test.ts', 'tests/web/paie-maquette-1334.test.ts', 'tests/web/assistant.test.ts']) {
+    it(`${path.basename(f)} ouvre ses pages sans le service des écrans`, () => {
+      const t = sansCommentaires(lire(f));
+      const contextes = [...t.matchAll(/navigateur\.newContext\(\{[^\n]*\}\)/g)].map((m) => m[0]);
+      expect(contextes.length).toBeGreaterThan(0);
+      for (const c of contextes) expect(c, c.slice(0, 120)).toContain("serviceWorkers: 'block'");
+    });
+  }
+
+  it('la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer', () => {
+    const t = sansCommentaires(lire('web/public/plateforme/messagerie.js'));
+    const debut = t.indexOf('let relireEnsuite = false;');
+    expect(debut).toBeGreaterThan(0);
+    const lireConv = t.indexOf('async function lire() {', debut);
+    const fin = t.indexOf('\n    }\n', lireConv);
+    const corps = t.slice(lireConv, fin);
+    expect(corps.length).toBeGreaterThan(500);
+    expect(corps.length).toBeLessThan(8_000);
+    // Demandée pendant une autre : notée, pas jetée.
+    expect(corps).toContain('if (enCours) { relireEnsuite = true; return; }');
+    expect(corps).not.toMatch(/if \(enCours \|\| fini\) return;/);
+    // Et faite à la fin de celle en cours.
+    const finale = corps.slice(corps.lastIndexOf('} finally {'));
+    expect(finale).toContain('enCours = false;');
+    expect(finale).toMatch(/if \(relireEnsuite && !fini\) \{ relireEnsuite = false; void lire\(\); \}/);
+  });
+});

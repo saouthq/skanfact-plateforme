@@ -70,7 +70,8 @@ describe('l\'assistant de démarrage, à la souris', () => {
     return { email, jeton };
   }
   async function page(jeton: string, largeur = 1440, hauteur = 900) {
-    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR' });
+    // (1.390.216) Sans service des écrans : un rechargement ne dépend pas de son installation en cours.
+    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR', serviceWorkers: 'block' });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
     const p = await cx.newPage();
     const erreurs: string[] = [];

@@ -79,7 +79,8 @@ describe('la maquette de la paie à la demande (1.334.1, L10)', () => {
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: '_racine', cle: 'company', rang: null,
       revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Sarra Gharbi', address: 'Rue de Marseille\n1000 Tunis' } }] })).statut).toBe(200);
     const erreurs: string[] = [];
-    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    // (1.390.216) Sans service des écrans : la maquette coupée par `route` ne passe que par la page, jamais derrière sw.js.
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: 'block' });
     await cx.addInitScript((x) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', x); }, jeton);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));

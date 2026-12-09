@@ -58,7 +58,9 @@ describe('la messagerie entre l\'entreprise et son cabinet, à la souris', () =>
     return jeton;
   };
   const page = async (jeton: string, largeur = 1440, hauteur = 900) => {
-    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', acceptDownloads: true, ...(largeur < 500 ? { isMobile: true, hasTouch: true } : {}) });
+    // (1.390.216) Sans service des écrans : la coupure du réseau (`setOffline`) s'applique aussi à messagerie.js et à sa
+    // feuille, que sw.js irait sinon chercher derrière la page.
+    const cx = await navigateur.newContext({ viewport: { width: largeur, height: hauteur }, locale: 'fr-FR', timezoneId: 'Africa/Tunis', serviceWorkers: 'block', acceptDownloads: true, ...(largeur < 500 ? { isMobile: true, hasTouch: true } : {}) });
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
     const p = await cx.newPage();
     const erreurs: string[] = [];

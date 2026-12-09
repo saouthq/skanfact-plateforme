@@ -35076,6 +35076,24 @@ prouver 'le clic qui n attend pas la page de l exercice' tests/web/revision-1348
   "      await expect.poll(() => boutonAvril ? boutonAvril.evaluate(b => !b.isConnected) : true, { timeout: 15_000 }).toBe(true);" "      await p.waitForTimeout(0);" \
   $'le parcours de la révision attend que la page de l\'exercice remplace celle d\'avril avant d\'arrêter'
 
+# 1.390.216 — trois parcours laissaient le service des écrans chercher derrière la page coupée du réseau.
+prouver 'la messagerie coupee du reseau derriere le service des ecrans' tests/web/messagerie.test.ts \
+  "timezoneId: 'Africa/Tunis', serviceWorkers: 'block', acceptDownloads" "timezoneId: 'Africa/Tunis', acceptDownloads" \
+  'messagerie.test.ts ouvre ses pages sans le service des écrans'
+prouver 'la maquette de la paie coupee derriere le service des ecrans' tests/web/paie-maquette-1334.test.ts \
+  "locale: 'fr-FR', serviceWorkers: 'block' });" "locale: 'fr-FR' });" \
+  'paie-maquette-1334.test.ts ouvre ses pages sans le service des écrans'
+prouver 'l assistant recharge pendant l installation du service des ecrans' tests/web/assistant.test.ts \
+  "height: hauteur }, locale: 'fr-FR', serviceWorkers: 'block' });" "height: hauteur }, locale: 'fr-FR' });" \
+  'assistant.test.ts ouvre ses pages sans le service des écrans'
+
+prouver 'la relecture demandee pendant une autre est jetee' web/public/plateforme/messagerie.js \
+  "      if (enCours) { relireEnsuite = true; return; }" "      if (enCours) return;" \
+  $'la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer'
+prouver 'la relecture notee jamais faite' web/public/plateforme/messagerie.js \
+  "        if (relireEnsuite && !fini) { relireEnsuite = false; void lire(); }" "        if (relireEnsuite && fini) { relireEnsuite = false; void lire(); }" \
+  $'la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

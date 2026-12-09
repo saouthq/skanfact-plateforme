@@ -10824,3 +10824,16 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   redessiner ; pendant cette lecture, la page d'avril reste à l'écran, et le clic ouvrait la question d'avril — sans la
   phrase « L'exercice 2026 n'est pas terminé » que le test attend. L'application faisait juste (la question nomme bien la
   période qu'elle arrête) ; le parcours attend maintenant que le bouton d'avril soit remplacé avant de cliquer.
+
+## 1.390.216 — les rouges de la CI sur main
+
+- Sur aff66a24, trois parcours sont tombés sous Node 22 (et pas sous Node 24) : la messagerie sans réseau, la paie sans
+  sa maquette, et l'assistant rechargé au téléphone. Dans ces trois parcours, le service des écrans (sw.js) s'installe
+  pendant le test ; dès qu'il tient la page, il va chercher messagerie.js, sa feuille ou la maquette de la paie derrière
+  elle, là où la coupure du réseau simulée et la route coupée ne s'appliquent pas. Sur une machine lente, il s'installait
+  avant la coupure. Reproduit en local en attendant qu'il tienne la page : la feuille du fil arrive alors sans réseau.
+  L'application faisait juste (sans réseau réel, sw.js ne trouve rien non plus) ; les trois parcours ouvrent maintenant
+  leurs pages sans lui, comme ceux de la quarantaine et de l'exemple.
+- Sans le service des écrans, la messagerie a montré un vrai défaut : le réseau revenu pendant une relecture partie sans
+  lui était ignoré (« une relecture est déjà en cours »), et la conversation attendait la suivante, trente secondes plus
+  tard. Une relecture demandée pendant une autre se fait maintenant juste après.
