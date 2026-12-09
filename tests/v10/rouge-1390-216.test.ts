@@ -14,15 +14,25 @@ const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
 const sansCommentaires = (s: string) => s.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n');
 
+// Chaque contexte de navigateur ouvert par le parcours bloque le service des écrans.
+function sansServiceDesEcrans(f: string): void {
+  const t = sansCommentaires(lire(f));
+  const contextes = [...t.matchAll(/navigateur\.newContext\(\{[^\n]*\}\)/g)].map((m) => m[0]);
+  expect(contextes.length).toBeGreaterThan(0);
+  for (const c of contextes) expect(c, c.slice(0, 120)).toContain("serviceWorkers: 'block'");
+}
+
 describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le service des écrans', () => {
-  for (const f of ['tests/web/messagerie.test.ts', 'tests/web/paie-maquette-1334.test.ts', 'tests/web/assistant.test.ts']) {
-    it(`${path.basename(f)} ouvre ses pages sans le service des écrans`, () => {
-      const t = sansCommentaires(lire(f));
-      const contextes = [...t.matchAll(/navigateur\.newContext\(\{[^\n]*\}\)/g)].map((m) => m[0]);
-      expect(contextes.length).toBeGreaterThan(0);
-      for (const c of contextes) expect(c, c.slice(0, 120)).toContain("serviceWorkers: 'block'");
-    });
-  }
+  // Titres écrits en toutes lettres : tests/verif-preuves.sh retrouve chaque test qu'une preuve attend.
+  it('messagerie.test.ts ouvre ses pages sans le service des écrans', () => {
+    sansServiceDesEcrans('tests/web/messagerie.test.ts');
+  });
+  it('paie-maquette-1334.test.ts ouvre ses pages sans le service des écrans', () => {
+    sansServiceDesEcrans('tests/web/paie-maquette-1334.test.ts');
+  });
+  it('assistant.test.ts ouvre ses pages sans le service des écrans', () => {
+    sansServiceDesEcrans('tests/web/assistant.test.ts');
+  });
 
   it('la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer', () => {
     const t = sansCommentaires(lire('web/public/plateforme/messagerie.js'));
