@@ -52,7 +52,6 @@ describe('1.388.44 (MET2-1) : les acomptes successifs d\'un devis se voient entr
   const plusTard = async (p: Page) => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
   };
-  const toast = async (p: Page) => net(await p.locator('#toast').innerText().catch(() => ''));
   const jourDe = (decalage: number) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
 
@@ -92,9 +91,17 @@ describe('1.388.44 (MET2-1) : les acomptes successifs d\'un devis se voient entr
     await p.locator('#ed-geste #issue').click();
     await p.locator('#modal-root #ok').waitFor({ timeout: 10_000 });
     await p.locator('#modal-root [data-apres]:checked').evaluateAll((l) => l.forEach((x) => { (x as HTMLInputElement).checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); }));
+    // (1.390.216) Le message de l'émission est noté dès qu'il paraît : lu après l'attente du numéro (jusqu'à 20 s sur une
+    // machine lente), il s'était déjà effacé (rouge de la CI, Node 24).
+    await p.evaluate(() => {
+      const w = window as unknown as { messagesVus: string[] };
+      w.messagesVus = [];
+      const t = document.getElementById('toast');
+      if (t) new MutationObserver(() => { const s = t.innerText.trim(); if (s) w.messagesVus.push(s); }).observe(t, { childList: true, characterData: true, subtree: true, attributes: true });
+    });
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.cle === 'fa1')?.contenu.number) ?? '', { timeout: 20_000 }).toBe('FAC-2026-001');
-    expect(await toast(p)).not.toBe('');
+    await expect.poll(() => p.evaluate(() => (window as unknown as { messagesVus: string[] }).messagesVus.length), { timeout: 10_000 }).toBeGreaterThan(0);
 
     // 1. Le devis (1 190 TTC) a déjà un acompte de 30 % émis (FAC-2026-001, 357 hors timbre) : la fenêtre le dit, et part de ce qui reste.
     await aller('#/doc/dv1');

@@ -35094,6 +35094,10 @@ prouver 'la relecture notee jamais faite' web/public/plateforme/messagerie.js \
   "        if (relireEnsuite && !fini) { relireEnsuite = false; void lire(); }" "        if (relireEnsuite && fini) { relireEnsuite = false; void lire(); }" \
   $'la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer'
 
+prouver 'le message de l emission lu apres l attente du numero' tests/web/acomptes-1388.test.ts \
+  "const s = t.innerText.trim(); if (s) w.messagesVus.push(s);" "const s = t.innerText.trim(); if (s) w.messagesVus.slice(0);" \
+  'le parcours des acomptes note le message de l émission dès qu il paraît'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

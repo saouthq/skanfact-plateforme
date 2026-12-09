@@ -34,6 +34,16 @@ describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le 
     sansServiceDesEcrans('tests/web/assistant.test.ts');
   });
 
+  it('le parcours des acomptes note le message de l émission dès qu il paraît', () => {
+    const t = sansCommentaires(lire('tests/web/acomptes-1388.test.ts'));
+    const clic = t.indexOf("await p.locator('#modal-root #ok').click();");
+    expect(clic).toBeGreaterThan(0);
+    // L'observateur est posé AVANT le clic qui émet, et le parcours lit ce qu'il a vu, pas le message du moment.
+    expect(t.slice(0, clic)).toMatch(/new MutationObserver\(\(\) => \{ const s = t\.innerText\.trim\(\); if \(s\) w\.messagesVus\.push\(s\); \}\)/);
+    expect(t.slice(clic)).toContain('messagesVus.length');
+    expect(t).not.toMatch(/expect\(await toast\(p\)\)/);
+  });
+
   it('la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer', () => {
     const t = sansCommentaires(lire('web/public/plateforme/messagerie.js'));
     const debut = t.indexOf('let relireEnsuite = false;');

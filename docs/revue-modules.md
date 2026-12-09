@@ -10837,3 +10837,6 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
 - Sans le service des écrans, la messagerie a montré un vrai défaut : le réseau revenu pendant une relecture partie sans
   lui était ignoré (« une relecture est déjà en cours »), et la conversation attendait la suivante, trente secondes plus
   tard. Une relecture demandée pendant une autre se fait maintenant juste après.
+- Sur dev, le parcours des acomptes est tombé sous Node 24 : il lisait le message de l'émission APRÈS avoir attendu le
+  numéro de la facture côté serveur (jusqu'à 20 s), et sur une machine lente le message s'était déjà effacé. Il le note
+  maintenant dès qu'il paraît. L'application faisait juste.
