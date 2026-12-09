@@ -10870,3 +10870,24 @@ rien montrer ; c'est retiré :
 
 Le nom `packs` reste celui de la liste des mois d'un dossier. Tests : `tests/v10/paquets-1390-217.test.ts`, preuves
 V10EF1 à V10EF4 ; trois tests plus anciens suivent la nouvelle forme du code.
+
+## 1.390.218 — les phrases de l'ancienne application
+
+Ce que l'écran disait encore de l'application de bureau, et qu'aucun geste ne tenait plus :
+- **le « paquet du mois »** : la carte « La comptabilité et le comptable », l'onglet Cabinet de l'entreprise, la lecture de
+  la TVA du mois, les réponses aux questions du comptable (« elle part dans le paquet du mois ») et l'immobilisation sans
+  fiche (« dans les écritures du paquet »). En ligne, le comptable lit les livres de son client au fil des pièces, et une
+  réponse lui arrive aussitôt ;
+- **l'ordinateur** : deux bulles visaient un bouton « montrer le fichier dans son dossier » qui n'existe plus ; un fichier
+  joint « s'ouvrait avec le programme de ton ordinateur » (il s'ouvre dans un onglet) et son menu « le montrait dans son
+  dossier » (il l'ouvre, le télécharge ou le retire) ; la note interne d'un dossier du Cabinet « ne quittait jamais ton
+  ordinateur » (elle reste au cabinet, sur le serveur, et le client ne la voit pas) ; le relevé de banque « restait sur ton
+  ordinateur » (le navigateur le lit, seules ses lignes vont au livre) ;
+- **le Cabinet** : « Lecture des paquets… » devient « Lecture de la comptabilité… » ; la saisie sans livre (qu'aucun écran
+  n'atteint), le message « paquets rangés au nouveau nom », les étapes de production que le pont rendait sans que rien ne
+  les lise, le total des paquets du portefeuille (il additionnait un champ retiré en 1.390.217) et l'alerte de licence
+  dépassée (l'état de l'abonnement du cabinet n'a pas de verrou) sont retirés.
+
+Vérifié au passage : « hébergé en France (conforme au RGPD) » est juste (décision du 18/11/2026, 1.390.77) ;
+`docs/mise-en-ligne.md` disait encore les vraies données en Tunisie, il renvoie à la décision. Tests :
+`tests/v10/phrases-1390-218.test.ts`, preuves V10EG1 à V10EG4 ; un parcours d'écran attend la nouvelle phrase de chargement.

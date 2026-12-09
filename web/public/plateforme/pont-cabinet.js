@@ -2373,7 +2373,7 @@
     production: async (/** @type {any} */ o = {}) => {
       /** @type {any} */ const K = /** @type {any} */ (window).CabCore;
       const [etat, index] = await Promise.all([construireEtat(), indexDesLivres()]);
-      return { lignes: K.production(etat, index, o), etapes: K.ETAPES_PRODUCTION, collaborateurs: K.collaborateurs(etat) };
+      return { lignes: K.production(etat, index, o), collaborateurs: K.collaborateurs(etat) };
     },
 
     // (1.196.0) Le Tableau de bord, onglets Révision et Bilans : ce que la révision lit dans chaque livre (serveur, /revue).
@@ -2595,7 +2595,7 @@
       }
       const f = fiches.get(id);
       await poserFiche(id, { ...(f ? depuisFiche(f.contenu) : {}), ...patch }, f ? f.revision : null);
-      return { state: await construireEtat(), moved: 0, id };
+      return { state: await construireEtat(), id };
     },
 
     // ── Les relances (brique 38 bis) : le message s'ouvre dans la messagerie (ou WhatsApp), et la

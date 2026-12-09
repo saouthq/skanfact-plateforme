@@ -161,7 +161,7 @@ describe('l\'ouverture d\'une page, le serveur lent ou en erreur', () => {
     // Le serveur revenu, chaque « Réessayer » relit sans recharger la page.
     await p.unrouteAll({ behavior: 'ignoreErrors' });
     await p.locator('#lv-relire-tout').click();
-    await expect.poll(async () => { const v = await p.locator('#c-livres').innerText().catch(() => ''); return v.length > 0 && !v.includes('Lecture des paquets') && !v.includes('Lecture du livre'); }, { timeout: 15_000 }).toBe(true);
+    await expect.poll(async () => { const v = await p.locator('#c-livres').innerText().catch(() => ''); return v.length > 0 && !v.includes('Lecture de la comptabilité') && !v.includes('Lecture du livre'); }, { timeout: 15_000 }).toBe(true);
     expect(await p.locator('#lv-refus').count()).toBe(0);
     // La Production se relit d'elle-même quand on y revient ; les Échéances, par leur « Réessayer » s'il est encore là.
     await p.evaluate(() => { location.hash = '#/production'; });

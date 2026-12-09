@@ -35137,6 +35137,24 @@ prouver 'v10 1.390.217 : la comptabilité attend encore des paquets' modules/soc
   "    if (s.livreEtat === 'absent') {" "    if (s.data.aucunPaquet && s.livreEtat === 'absent') {" \
   "$V10EF4"
 
+V10EG1=$'l\'entreprise ne parle plus du paquet du mois'
+V10EG2=$'les visites n\'éclairent plus un bouton qui n\'existe plus, ni le programme de l\'ordinateur'
+V10EG3=$'le Cabinet ne promet plus une note ni un relevé qui restent sur l\'ordinateur'
+V10EG4=$'le Cabinet ne lit plus de paquets, n\'en range plus, n\'en importe plus'
+prouver 'v10 1.390.218 : la TVA du mois part avec le paquet' modules/socle/visites/visites.js \
+  "ou laisse ton comptable les reprendre dans SkanFact Cabinet. Un crédit" "ou envoie-les à ton comptable avec le paquet du mois. Un crédit" \
+  "$V10EG1"
+prouver 'v10 1.390.218 : le fichier joint s ouvre par le programme de l ordinateur' modules/socle/visites/visites.js \
+  "\"Ouvre le fichier joint dans un nouvel onglet : la photo ou le PDF, tel que tu l'as joint.\"" "\"Ouvre le fichier joint avec le programme de ton ordinateur : lecteur PDF, visionneuse de photos.\"" \
+  "$V10EG2"
+prouver 'v10 1.390.218 : le relevé reste sur l ordinateur' modules/socle/visites/cabvisites.js \
+  "texte: 'SkanFact le lit dans ton navigateur : seules ses lignes (date, libellé, montant) vont dans le livre du dossier, pas le fichier.'," \
+  "texte: 'Il reste sur ton ordinateur : SkanFact le lit, rien ne part ailleurs.'," \
+  "$V10EG3"
+prouver 'v10 1.390.218 : la fiche dit encore des paquets rangés' modules/socle/ecrans/cabinet/app-2.js \
+  "            toast('Fiche enregistrée.');" "            toast(r.moved ? 'Paquets rangés.' : 'Fiche enregistrée.');" \
+  "$V10EG4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

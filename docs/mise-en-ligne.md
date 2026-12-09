@@ -21,6 +21,9 @@ Deux temps, décidés par Skander le 05/10/2026 (`06` § 13) :
    EO Data Center à Enfidha, secours chez Tunisie Telecom ou ATI à Tunis), sur devis (démarche du père de
    Skander), et la déclaration INPDP déposée avant la première donnée réelle d'un client.
 
+> **Remplacé le 18/11/2026** (Skander, `docs/cadrage/06-securite-et-hebergement.md`) : l'hébergement **reste en France**,
+> conforme au RGPD, et l'infrastructure ne change plus. Le second temps ci-dessus ne vaut plus que pour son histoire.
+
 ## A. La limite d'appels par adresse (brique 142)
 
 **A1. Toutes les routes sans session** (l'inscription, la connexion, l'espace client et son paiement, la remise

@@ -1152,7 +1152,7 @@
         { page: dans('livre', 'comptabilite/banque'), cible: '#rv [name="banque"]', cote: 'droite', titre: 'Le nom de la banque',
           texte: 'BIAT, STB, Attijari… : les colonnes de son fichier sont retenues sous ce nom, et le prochain relevé de cette banque se lit tout seul. Facultatif.' },
         { page: dans('livre', 'comptabilite/banque'), cible: '#rv-fichier', cote: 'dessous', faire: 'clic', fait: () => !!(typeof document !== 'undefined' && document.querySelector('#rv-apercu table')),
-          titre: 'Le fichier de la banque', texte: 'Il reste sur ton ordinateur : SkanFact le lit, rien ne part ailleurs.',
+          titre: 'Le fichier de la banque', texte: 'SkanFact le lit dans ton navigateur : seules ses lignes (date, libellé, montant) vont dans le livre du dossier, pas le fichier.',
           action: 'Clique sur <b>« Choisir le fichier… »</b> et prends le relevé.', essai: { clic: true } },
         { page: dans('livre', 'comptabilite/banque'), cible: '#rv-apercu', cote: 'dessus', titre: 'Ce qui a été lu',
           texte: 'Compare le nombre de lignes et le total des mouvements avec le relevé papier. Si les colonnes n\'ont pas été reconnues, associe-les ici : la banque est retenue pour la prochaine fois.' },

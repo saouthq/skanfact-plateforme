@@ -1790,7 +1790,7 @@
   function prioritesDuJour() {
     const ids = new Set(mesDossiers().map(d => d.id));
     const todo = K.cabinetTodo({ ...S, dossiers: (S.dossiers || []).filter(d => ids.has(d.id)) }, null,
-      { licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+      { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
     const urgent = [], avoir = [];
     const nomDe = id => ((S.dossiers || []).find(d => d.id === id) || {}).name || '';
     for (const t of todo) {
@@ -2785,7 +2785,7 @@
       pageTableau(view, 'chargement');
       try {
         const r = await api.production({});
-        prodState = { ...prodState, lignes: r.lignes || [], etapes: r.etapes || [], collaborateurs: r.collaborateurs || [], erreur: '', luA: navigator.onLine === false ? prodState.luA || 0 : Date.now() };
+        prodState = { ...prodState, lignes: r.lignes || [], collaborateurs: r.collaborateurs || [], erreur: '', luA: navigator.onLine === false ? prodState.luA || 0 : Date.now() };
       } catch (e) { prodState = { ...prodState, erreur: plainError(e) }; }
       if (!/^#\/production/.test(location.hash)) return;
     }
@@ -3640,7 +3640,6 @@
   // Un test confronte les identifiants que `cabinetTodo` peut produire aux clés de cette table :
   // une ligne ajoutée demain sans son action fait tomber le test, pas l'utilisateur.
   const TODO_ACTIONS = {
-    'licence': { texte: 'Voir ce qui est compté…', run: () => versReglages('pan-licence') },
     // 9.4.4 — cinq libellés « Voir » identiques. Un libellé décrit l'écran d'ARRIVÉE (règle
     // 7.29.0) : « Voir » ne dit pas si on part aux Relances, aux Échéances ou dans un dossier, donc
     // on clique pour savoir, et on revient.
@@ -3703,7 +3702,7 @@
       q: listState.q, withArchived: listState.withArchived, onlySkanfact: listState.onlySkanfact,
       sort: listState.sort, desc: listState.desc
     });
-    const todo = K.cabinetTodo(S, null, { licence: licCab, questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const todo = K.cabinetTodo(S, null, { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
     // Tes premiers pas (10.14.0), quand le portefeuille a déjà des dossiers : UNE ligne de « À faire »,
     // juste après ce qui presse — jamais un panneau qui repousserait la liste des clients sous la ligne
     // de flottaison (9.4.4).
@@ -8093,7 +8092,7 @@
       el.dataset.vu = vu;
       if (s.onglet && groupeCompta(s.onglet).id === 'saisir') void relireEnArrivant(root, dossier);
     }
-    if (!s.data) { el.innerHTML = '<div class="empty">Lecture des paquets…</div>'; return; }
+    if (!s.data) { el.innerHTML = '<div class="empty">Lecture de la comptabilité…</div>'; return; }
     // (plateforme) 1.138.0 — la lecture refusée offre « Réessayer » : il fallait recharger toute la page (UX 2).
     // (1.388.60, issue 22, ROLE-2) Un mandat qui ne confie pas la comptabilité : « Réessayer » ne réussirait jamais. On dit
     // quoi demander au client, et où il le coche.
@@ -8106,7 +8105,7 @@
         <div class="inline mt"><button type="button" class="btn btn-sm" id="lv-relire-tout">Réessayer</button></div></div>`;
       $('#lv-relire-tout', el).onclick = () => {
         s.data = null;
-        el.innerHTML = '<div class="empty">Lecture des paquets…</div>';
+        el.innerHTML = '<div class="empty">Lecture de la comptabilité…</div>';
         chargerLivres(dossier).then(() => { if ($('#c-livres')) drawLivres(document, dossier); });
       };
       return;

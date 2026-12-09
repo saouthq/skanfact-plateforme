@@ -4044,10 +4044,6 @@
   function vueSaisie(dossier) {
     const s = livresState;
     const r = reglagesSaisie();
-    if (!s.livre) {
-      return `<div class="empty"><p>La saisie a besoin d'un livre.</p>
-        <p class="muted small">Crée-le à partir des paquets reçus, ou reprends le dossier par sa balance d'ouverture — les deux boutons sont en haut de cette page.</p></div>`;
-    }
     if (s.livre.exercice.clos) {
       return `<div class="warn-box"><b>L'exercice ${esc(s.annee)} est clos.</b> On n'y saisit plus. Rouvre-le si tu dois vraiment y toucher : la réouverture demande un motif, et c'est elle qui expliquera plus tard pourquoi un chiffre a changé.
         <div class="ctrl-geste"><button type="button" class="btn" id="sa-rouvrir">Voir l'exercice ${esc(s.annee)}</button></div></div>`;
@@ -6112,7 +6108,7 @@
             // sinon la fiche qu'on vient d'enregistrer affiche « ce dossier n'existe plus ».
             if (r.id && r.id !== dossier.id) location.hash = '#/dossier/' + encodeURIComponent(r.id);
             else render();
-            toast(r.moved ? `Fiche enregistrée · ${pl(r.moved, 'paquet')} rangé${r.moved > 1 ? 's' : ''} au nouveau nom.` : 'Fiche enregistrée.');
+            toast('Fiche enregistrée.');
             // (plateforme) 1.72.0 — ouverte depuis un document du personnel (le gérant à renseigner), elle y revient.
             if (opts && opts.apres && !(r.id && r.id !== dossier.id)) opts.apres();
           } catch (e) {

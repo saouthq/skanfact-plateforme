@@ -3046,7 +3046,7 @@
         const n = hors.sansFiche.length, un = n === 1;
         out.push(`<div class="warn-box mb" id="im-sans-fiche"><b>${un ? `« ${h(hors.sansFiche[0].label || 'Une ligne d\'achat')} » n'a pas de fiche` : `${n} lignes d'achat marquées « immobilisation » n'ont pas de fiche`}</b> :
           ${C.money(C.round3(hors.sansFiche.reduce((t, w) => t + w.amount, 0)), cur)} ${un ? 'est' : 'sont'} ${`${annee}-12-31` < C.today() ? `au bilan du 31/12/${h(annee)} (compte 22)` : `au bilan (compte 22) depuis ${un ? 'son' : 'leur'} achat`}, et ${un ? 'son' : 'leur'} amortissement n'est compté nulle part.
-          ${ferme ? `Ton comptable ${un ? 'la' : 'les'} voit dans les écritures du paquet et établit le plan : tu n'as rien à faire.`
+          ${ferme ? `Ton comptable ${un ? 'la' : 'les'} voit dans tes écritures et établit le plan : tu n'as rien à faire.`
             : `<div class="mt"><button class="btn btn-sm btn-primary" id="im-creer-fiche">${un ? 'Créer la fiche du bien…' : `Voir les ${n} lignes à immobiliser`}</button></div>`}</div>`);
       }
       if (hors.pasEnService.length) {

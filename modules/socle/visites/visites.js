@@ -45,7 +45,7 @@
     { id: 'personnel', titre: 'Le personnel', sous: 'Salariés, bulletins, congés, CNSS', aide: 'personnel', couleur: 'equipe' },
     { id: 'stock', titre: 'Stock et biens', sous: 'Marchandises, numéros de série, immobilisations', aide: 'stock', couleur: 'acheter' },
     { id: 'pilotage', titre: 'Piloter', sous: 'Marges, affaires, statistiques', aide: 'pilotage', couleur: 'piloter' },
-    { id: 'compta', titre: 'La comptabilité et le comptable', sous: 'TVA, clôture, paquet du mois', aide: 'compta', couleur: 'declarer' },
+    { id: 'compta', titre: 'La comptabilité et le comptable', sous: 'TVA, clôture, ton comptable', aide: 'compta', couleur: 'declarer' },
     { id: 'reglages', titre: 'Réglages et données', sous: 'Ta fiche, tes sauvegardes, ta sécurité, le travail à deux', aide: 'donnees', couleur: 'piloter',
       icone: '<path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9.2 12.2l2 2 3.6-3.8"/>' },
     // Les gestes « techniques » (10.14.0) : ceux qu'on fait rarement, donc qu'on ne sait jamais
@@ -116,7 +116,7 @@
     paie: { titre: "La paie", resume: "Tes salariés, leurs bulletins, ce que tu verses et quand.",
       texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER).</p>" },
     compta: { titre: "La comptabilité", resume: "Ce que tu déclares, et ce que tu envoies à ton comptable.",
-      texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et le paquet que tu envoies à ton comptable.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
+      texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et ce que ton comptable voit de ta comptabilité.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
     modules: { titre: "Tous les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué.",
       texte: "<p>Tous les modules de SkanFact, y compris ceux que tu as retirés du menu. Rien n'est jamais supprimé : un module masqué garde ses données et revient d'un clic.</p>" },
     parametres: { titre: "Les paramètres", resume: "Ta fiche société, tes documents, tes envois, tes données.",
@@ -181,7 +181,7 @@
     'compta:etats': "Le bilan et le résultat, déduits de la balance.",
     'compta:calendrier': "Les échéances fiscales (TVA, retenues, acomptes) : tu pointes chacune quand elle est déposée.",
     'compta:clotures': "Clôturer un mois le fige : plus aucune pièce datée de ce mois ne se modifie. C'est ce qui rend tes déclarations définitives.",
-    'compta:cabinet': "Le paquet du mois pour ton comptable : tes journaux, tes pièces et tes justificatifs, en un fichier. Et les questions qu'il te pose.",
+    'compta:cabinet': "Ton comptable sur SkanFact Cabinet : il lit tes livres au fil de tes pièces, sans rien à lui envoyer. Et les questions qu'il te pose.",
     'paie:bulletins': "Le mois : ce qui reste à traiter, les contrôles des bulletins, puis le geste suivant (établir, approuver, payer, remettre). Un bulletin payé ne se réécrit pas : il se régularise sur le mois suivant.",
     'paie:pointage': "Le pointage du mois : la présence de chacun, jour par jour. Les absences et les heures supplémentaires passent toutes seules sur les bulletins.",
     'paie:pt-salarie': "Le pointage d'un salarié sur tout le mois, case par case.",
@@ -607,7 +607,7 @@
   // explication fausse est pire qu'une explication absente, parce qu'aucun instrument ne la voit.
   b('[data-open]', "Ouvre cette entreprise : l'application se recharge sur ses données.", { route: 'parametres', nom: 'Ouvrir' });
   b('[data-open]', "Ouvre la première page de ce module.", { route: 'modules', nom: 'Ouvrir', cle: 'mod-open' });
-  b('[data-open]', "Ouvre le fichier joint avec le programme de ton ordinateur : lecteur PDF, visionneuse de photos.", { route: ['doc', 'achat'], nom: 'Le fichier joint', cle: 'att-open' });
+  b('[data-open]', "Ouvre le fichier joint dans un nouvel onglet : la photo ou le PDF, tel que tu l'as joint.", { route: ['doc', 'achat'], nom: 'Le fichier joint', cle: 'att-open' });
   b('#aide-q', "Tape un mot ou une question : la recherche lit le contenu des articles, pas seulement les titres.", { nom: 'Recherche' });
   b('[data-art]', "Ouvre cet article.", { nom: 'Un article', cle: 'art' });
   b('[data-theme]', "Descend au domaine nommé.", { nom: 'Un domaine', cle: 'theme' });
@@ -691,12 +691,10 @@
   b('[data-pas-guide]', "Te guide pour cette étape sur ton vrai écran : je te montre où cliquer, et j'attends que tu l'aies fait.", { nom: 'Me guider', cle: 'pas-guide' });
   // Les fichiers : joints à une pièce, ou fabriqués pour le comptable. « Où est mon fichier ? » est la
   // question qu'on pose le jour où on en a besoin — chaque bouton dit où il mène.
-  b('[data-reveal]', "Montre ce fichier dans son dossier, sur ton ordinateur : pour le glisser dans un mail ou le copier ailleurs.", { route: ['doc', 'achat'], nom: 'Dossier', cle: 'att-reveal' });
   b('[data-rmatt]', "Retire ce fichier joint : la copie gardée par SkanFact est supprimée, ton fichier d'origine ne bouge pas.", { nom: '✕', cle: 'att-rm' });
-  b('[data-reveal]', "Montre le fichier du paquet dans son dossier, sur ton ordinateur : c'est lui que tu envoies, ou que ton comptable te redemande.", { route: 'compta', nom: 'Montrer le fichier', cle: 'pack-reveal' });
   // Ce qui revient du comptable : ses questions, sa clôture.
-  b('[data-rep]', "Réponds à cette question de ton comptable. Ta réponse part dans le paquet du mois, dès que tu le fabriques ou le refais.", { nom: 'Répondre', cle: 'rep' });
-  b('[data-qrep]', "Réponds à la question de ton comptable sur cette pièce. Ta réponse part dans le paquet du mois, dès que tu le fabriques ou le refais.", { nom: 'Répondre', cle: 'qrep' });
+  b('[data-rep]', "Réponds à cette question de ton comptable. Ta réponse lui arrive aussitôt, dans SkanFact Cabinet.", { nom: 'Répondre', cle: 'rep' });
+  b('[data-qrep]', "Réponds à la question de ton comptable sur cette pièce. Ta réponse lui arrive aussitôt, dans SkanFact Cabinet.", { nom: 'Répondre', cle: 'qrep' });
   b('[data-etats]', "Ouvre les états financiers que ton comptable a joints à sa clôture : son bilan et son compte de résultat.", { nom: 'Voir les états', cle: 'etats' });
 
   // ---------- fenêtres : les boutons communs ----------
@@ -842,8 +840,6 @@
       return ['name', 'matricule', 'address'].every(k => String(c[k] || '').trim())
         && K.matriculeBienForme(c.matricule) && !(String(c.rib || '').trim() && !K.verifRib(c.rib).ok);
     };
-    // Le nombre de paquets à l'entrée de l'étape « Fabriquer » : sa preuve est un paquet DE PLUS.
-    let paquetsAvant = 0;
     // L'onglet se clique quand la page qui le porte est DESSINÉE (`Visite.ouvrirOnglet`, 10.14.0) :
     // cliqué aussitôt après `aller()`, il visait l'écran d'avant et ne trouvait rien.
     // La fonction PORTE son onglet (`barre`, `cle`) : un test confronte chaque cible de panneau à
@@ -1650,7 +1646,7 @@
           titre: 'Joindre le justificatif', texte: 'La photo ou le PDF de la facture du fournisseur. Sans lui, ni la charge ni la TVA ne se récupèrent — et c\'est la première chose que ton comptable réclame.',
           action: 'Clique sur {bouton}, puis choisis le fichier.', fait: () => !!$('#attachments [data-open]'), essai: { clic: true } },
         { si: () => !!$('#attachments [data-open]'), cible: '.panel:has(> #attachments)', cote: 'dessus', titre: 'Où il est rangé',
-          texte: 'SkanFact en garde une <b>copie</b> à côté de tes données : ton original ne bouge pas. Le nom ouvre le fichier ; le menu <b>« Actions »</b> de sa ligne le montre dans son dossier sur ton ordinateur, ou retire la copie. Et il part tout seul dans le paquet du mois de ton comptable, rangé avec son achat.' },
+          texte: 'SkanFact en garde une <b>copie</b> à côté de tes données : ton original ne bouge pas. Le nom ouvre le fichier ; le menu <b>« ⋯ »</b> de sa ligne l\'ouvre, le télécharge ou retire la copie. Et ton comptable le voit avec son achat, sans que tu le lui envoies.' },
         { page: '#/achats', cible: '#list-wrap table.list', cote: 'dessus', titre: 'Le trombone',
           texte: 'Dans la liste des achats, 📎 marque ceux qui ont leur justificatif — survole-le pour lire le nom du fichier. Ceux qui n\'en ont pas sont ceux que ton comptable te réclamera : le filtre <b>« Sans justificatif »</b> les rassemble.' },
         { page: '#/achats', cible: '#q', cote: 'dessous', titre: 'Le retrouver par son nom',
@@ -1672,7 +1668,7 @@
         { page: '#/parametres', cible: '#p-modeles', cote: 'dessus', titre: 'Tes modèles de messages',
           texte: 'L\'objet et le texte proposés pour chaque envoi — devis, facture, relances. <b>{numero}</b>, <b>{client}</b>, <b>{montant}</b>… se remplacent tout seuls.' },
         { page: '#/parametres', cible: '#p-comptable', cote: 'dessus', titre: 'L\'adresse de ton comptable',
-          texte: '« Envoyer au comptable » s\'en sert pour tes journaux et pour le paquet du mois.' }
+          texte: '« Envoyer au comptable » s\'en sert pour tes journaux et ta balance.' }
       ]
     });
 
@@ -2294,7 +2290,7 @@
       resume: 'Ce que tu as collecté, ce que tu récupères, et ce qui reste à payer.',
       mots: ['tva', 'tva a payer', 'declaration', 'credit de tva', 'collectee', 'deductible'],
       bravo: 'Tu sais lire ta TVA',
-      conclusion: 'Recopie ces chiffres sur ta déclaration, ou envoie-les à ton comptable avec le paquet du mois. Un crédit du mois se reporte tout seul sur le suivant.',
+      conclusion: 'Recopie ces chiffres sur ta déclaration, ou laisse ton comptable les reprendre dans SkanFact Cabinet. Un crédit du mois se reporte tout seul sur le suivant.',
       etapes: [
         { page: '#/compta', avant: onglet('#c-tabs', 'tva'), cible: '#view .panel', cote: 'dessous', titre: 'La déclaration du mois',
           texte: 'La TVA de tes factures (collectée) moins celle de tes achats (déductible) et le crédit du mois d\'avant : ce qui reste, tu le paies. Si c\'est négatif, c\'est un <b>crédit</b> qui passe au mois suivant.' },

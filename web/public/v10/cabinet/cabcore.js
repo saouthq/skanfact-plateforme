@@ -377,19 +377,9 @@
 
   // ================================================================ LA PRODUCTION (9.9.0)
   //
-  // Par dossier et par mois : reçu → saisi → révisé → déclaré, qui et depuis quand. Tout est LU —
-  // les paquets pour « reçu », l'index des livres pour le reste — jamais tenu à la main : une liste
-  // d'états qu'on coche est fausse le jour où quelqu'un oublie de cocher.
-  //
-  // « Révisé » n'a pas encore d'écrivain : c'est la 9.10.0 qui le remplira. En attendant il vaut
-  // `null`, et l'écran écrit « — », jamais « non » — on ne dit pas d'un dossier qu'il n'est pas
-  // révisé quand on n'a simplement aucun moyen de le savoir (règle des cases fiscales, 9.6.0).
-  const ETAPES_PRODUCTION = [
-    { id: 'recu', label: 'Reçu', detail: 'Le paquet du mois est arrivé.' },
-    { id: 'saisi', label: 'Saisi', detail: 'Des écritures existent sur ce mois dans le livre.' },
-    { id: 'revise', label: 'Révisé', detail: 'Le dossier de révision de la 9.10.0 le remplira.' },
-    { id: 'declare', label: 'Déclaré', detail: 'La déclaration du mois est marquée déposée.' }
-  ];
+  // Par dossier et par mois : reçu → saisi → révisé → déclaré, qui et depuis quand. Tout est LU — les mois écrits du
+  // client pour « reçu », l'index des livres pour le reste — jamais tenu à la main : une liste d'états qu'on coche est
+  // fausse le jour où quelqu'un oublie de cocher.
 
   // `index` est l'index des livres de CE dossier (`livre-index.json`), pas le livre lui-même : le
   // tableau de production d'un portefeuille de soixante dossiers ne peut pas ouvrir et déchiffrer
@@ -1091,8 +1081,7 @@
       provisoires: suivis.filter(r => r.provisionalCount > 0 && !r.missingCount).length,
       moisManquants: suivis.reduce((s, r) => s + r.missingCount, 0),
       ca,
-      honoraires: round3(fees),
-      paquets: rows.reduce((s, r) => s + r.packCount, 0)
+      honoraires: round3(fees)
     };
   }
 
@@ -1173,7 +1162,7 @@
       // 26/09 — juste après les clients : c'est le MÉTIER (un livre qui vit), et un cabinet dont les
       // clients sont tous hors SkanFact — le cas du premier jour — n'a pas à passer par le fichier
       // d'appairage pour y arriver. Son geste suit le portefeuille : un client hors SkanFact sans livre
-      // → commencer son livre ; sinon, importer un paquet.
+      // → commencer son livre.
       // (plateforme) Plus de paquet à recevoir : les livres d'un client sur SkanFact se remplissent au fil
       // de ses pièces ; « unPaquet » compte ici les dossiers dont un mois est écrit.
       { id: 'travail', titre: 'Tenir un premier livre', fait: unPaquet || unLivre,
@@ -1204,17 +1193,6 @@
     if (opts && opts.collabId) state = { ...state, dossiers: dossiersConfies(state, opts.collabId) };
     const rows = dossierList(state, todayIso);
     const out = [];
-    // La licence (9.4.0), juste après la clé de secours : c'est le second manque qui BLOQUE un
-    // geste. On ne le dit qu'une fois le quota dépassé — un cabinet dans les trois dossiers
-    // gratuits n'a rien à faire, et lui poser une ligne « À faire » reviendrait à lui vendre
-    // quelque chose dont il n'a pas besoin.
-    if (opts && opts.licence && opts.licence.locked) out.push({
-      id: 'licence', level: 'danger',
-      label: `${pl(opts.licence.comptes, 'dossier')} hors SkanFact ${opts.licence.comptes > 1 ? 'sont comptés' : 'est compté'}, ${opts.licence.autorises} ${opts.licence.autorises > 1 ? 'sont couverts' : 'est couvert'}`,
-      detail: 'La validation d\'une écriture demande une licence. Tout le reste — lire, importer un paquet, '
-        + 'exporter tes écritures, relancer tes clients — reste ouvert. La page te dit quels dossiers sont comptés, et pourquoi.',
-      count: opts.licence.depasse || 0, rows: []
-    });
     // Le jour de relance : c'est une échéance, pas un état.
     const rel = relanceDue(state, todayIso);
     if (rel.due && rel.total) out.push({
@@ -2012,7 +1990,7 @@
     dossierMonths, debutDeMission, dossierRow, dossierList, cabinetTodo, premiersPas, relanceMail,
     moisManquants,
     // Le cabinet à plusieurs (9.9.0)
-    ROLES_COLLAB, LIBELLE_ROLE, DETAIL_ROLE, ETAPES_PRODUCTION,
+    ROLES_COLLAB, LIBELLE_ROLE, DETAIL_ROLE,
     collaborateurs, peut, productionDuDossier, production
   };
 }));
