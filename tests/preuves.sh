@@ -35102,6 +35102,10 @@ prouver 'la reprise du 471 avant son rapprochement' tests/web/cabinet-banque-137
   "    await expect.poll(rapprocheeDe, { timeout: 15_000 }).toBe(enAtt.id);" "    void rapprocheeDe;" \
   'le parcours de la banque attend le rapprochement du 471 avant de reprendre l écriture'
 
+prouver 'le client touche pendant que le champ remonte' tests/web/telephone-commercant.test.ts \
+  "    for (let i = 0; i < 40; i++) {" "    for (let i = 0; i < 0; i++) {" \
+  'au téléphone, le client se touche une fois le champ « Pour qui ? » immobile'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

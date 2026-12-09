@@ -52,6 +52,22 @@ describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le 
     expect(attente).toBeGreaterThan(t.lastIndexOf("getByRole('button', { name: 'Mettre au 471' }).click();", reprise));
   });
 
+  it('au téléphone, le client se touche une fois le champ « Pour qui ? » immobile', () => {
+    const t = sansCommentaires(lire('tests/web/telephone-commercant.test.ts'));
+    const debut = t.indexOf('const choisirClientTel = async (p: Page, nom: string) => {');
+    expect(debut).toBeGreaterThan(0);
+    const aide = t.slice(debut, t.indexOf('\n  };', debut));
+    const remplir = aide.indexOf("await p.locator('#ed-pq-q').fill(nom);");
+    const attente = aide.indexOf('for (let i = 0; i < 40; i++) {');
+    const clic = aide.indexOf("await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();");
+    expect(remplir).toBeGreaterThan(0);
+    expect(attente).toBeGreaterThan(remplir);
+    expect(clic).toBeGreaterThan(attente);
+    expect(aide).toContain('getBoundingClientRect().top === y');
+    // Plus aucun client touché au téléphone sans elle.
+    expect(t.split("#ed-pq-q').fill(").length - 1).toBe(1);
+  });
+
   it('la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer', () => {
     const t = sansCommentaires(lire('web/public/plateforme/messagerie.js'));
     const debut = t.indexOf('let relireEnsuite = false;');

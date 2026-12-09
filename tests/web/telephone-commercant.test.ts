@@ -64,6 +64,19 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     }
     await champ.waitFor({ timeout: 5_000 });
   };
+  // (1.390.216) « Pour qui ? » au téléphone : toucher le champ le fait remonter en haut de l'écran, en douceur (le clavier
+  // couvre le bas). Le client touché pendant ce défilement ne l'était pas : le doigt de l'automate tombait à côté de
+  // l'option, et l'émission disait « Choisis un client » (rouge de la CI, Node 24 ; un passage sur trois en local). Le
+  // test attend que le champ ne bouge plus, comme un humain qui lit la liste avant de toucher.
+  const choisirClientTel = async (p: Page, nom: string) => {
+    await p.locator('#ed-pq-q').fill(nom);
+    for (let i = 0; i < 40; i++) {
+      const immobile = await p.locator('#ed-pq-q').evaluate((el) => new Promise<boolean>((r) => { const y = el.getBoundingClientRect().top; setTimeout(() => r(el.getBoundingClientRect().top === y), 150); }));
+      if (immobile) break;
+    }
+    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    await expect.poll(() => p.locator('#ed-pourqui').isHidden(), { timeout: 5_000 }).toBe(true);
+  };
   const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
   const ligne = { label: 'Ciment gris 50 kg — livraison sur chantier', description: '', qty: 12, unit: 'sac', unitPrice: 25, vatRate: 19, itemId: 'ciment' };
   const clients = [
@@ -393,8 +406,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
   it('MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC', async () => {
     const c = await commercante({});
     const { cx, p, erreurs } = await ouvrir(c, '#/doc/new/facture', TELEPHONE);
-    await p.locator('#ed-pq-q').fill('Pins');
-    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    await choisirClientTel(p, 'Pins');
     await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Huile d\'olive 1 L');
     await p.locator('.t-feuille [data-tf-libre]').click();
@@ -412,8 +424,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
   it('les lignes d\'un devis au téléphone : une carte par ligne, dans l\'écran, et la feuille qui ne plante pas', async () => {
     const c = await commercante({});
     const { cx, p, erreurs } = await ouvrir(c, '#/doc/new/devis', TELEPHONE);
-    await p.locator('#ed-pq-q').fill('Pins');
-    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    await choisirClientTel(p, 'Pins');
     await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Nuitée chambre double');
     await p.locator('.t-feuille [data-tf-libre]').click();
@@ -483,8 +494,7 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     const c = await commercante();
     const { cx, p, erreurs } = await ouvrir(c, '#/doc/new/facture', TELEPHONE);
     // (1.155.0) « Pour qui ? », puis la ligne au doigt : « Ajouter une ligne », une ligne libre, son prix dans sa feuille.
-    await p.locator('#ed-pq-q').fill('Pins');
-    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    await choisirClientTel(p, 'Pins');
     await ajouterLigneTel(p);
     await p.locator('.t-feuille input[type=search]').fill('Nuitée chambre double');
     await p.locator('.t-feuille [data-tf-libre]').click();

@@ -10844,3 +10844,7 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   appels ; le parcours reprenait l'écriture (« Dire ce que c'est… ») dès le premier, et sur une machine lente la reprise
   croisait le rapprochement en route. Il attend maintenant que la ligne du relevé soit rapprochée. À l'écran, un
   comptable ne va pas aussi vite que l'automate ; le croisement des deux appels reste noté pour la revue de la banque.
+- Puis le parcours du téléphone (Node 24), reproduit en local un passage sur trois : au téléphone, toucher « Pour qui ? »
+  fait remonter le champ en douceur ; le client touché pendant ce défilement ne l'était pas (le doigt de l'automate
+  tombait à côté), et l'émission disait « Choisis un client ». Le parcours attend que le champ ne bouge plus (six
+  passages sur six). Un humain lit la liste avant de toucher.
