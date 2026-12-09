@@ -81,18 +81,31 @@ EOF
   mkdir -p "$copie/.tmp"
   # Un chemin par ligne, sans espace : le découpage de $cible est voulu.
   # shellcheck disable=SC2086
-  (cd "$copie" && TMPDIR="$copie/.tmp" npx vitest run $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
-  if python3 - "$copie/resultat.json" "$attendu" <<'EOF'
+  # Le verdict : 0, le test visé est tombé ; 1, il a tourné et il est resté vert ; 2, il n'a pas tourné (pas de
+  # résultat, ou un fichier qui a planté avant lui). Seul « resté vert » dit un trou du test ; « pas tourné » se
+  # rejoue une fois, puis se dit tel quel (le 09/12/2026, une preuve comptée « reste vert » en CI tombait 5 fois
+  # sur 5 sur place : le fichier n'avait pas tourné).
+  local verdict essai
+  for essai in 1 2; do
+    rm -f "$copie/resultat.json"
+    (cd "$copie" && TMPDIR="$copie/.tmp" npx vitest run $cible --reporter=json --outputFile=resultat.json >/dev/null 2>&1)
+    verdict=0
+    python3 - "$copie/resultat.json" "$attendu" <<'EOF' || verdict=$?
 import json, sys
-r = json.load(open(sys.argv[1]))
-tombes = [t['title'] for f in r['testResults'] for t in f['assertionResults'] if t['status'] == 'failed']
-sys.exit(0 if any(sys.argv[2] in t for t in tombes) else 1)
+try: r = json.load(open(sys.argv[1]))
+except Exception: sys.exit(2)
+vus = [(t['title'], t['status']) for f in r['testResults'] for t in f['assertionResults'] if sys.argv[2] in t['title']]
+if any(s == 'failed' for _, s in vus): sys.exit(0)
+sys.exit(1 if any(s == 'passed' for _, s in vus) else 2)
 EOF
-  then echo "PROUVÉE       $nom → « $attendu » tombe"; ok=$((ok+1))
+    [ "$verdict" -eq 2 ] || break
+  done
+  if [ "$verdict" -eq 0 ]; then echo "PROUVÉE       $nom → « $attendu » tombe"; ok=$((ok+1))
   else
-    echo "NON PROUVÉE   $nom → « $attendu » reste vert"; ko=$((ko+1))
+    local dit="reste vert"; [ "$verdict" -eq 2 ] && dit="n'a pas tourné (deux essais)"
+    echo "NON PROUVÉE   $nom → « $attendu » $dit"; ko=$((ko+1))
     # Sur GitHub, une annotation aussi : tests/verdict-github.sh la lit sans le journal complet.
-    if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » reste vert"; echo "::error title=Preuve non prouvée::${m//%/%25}"; fi
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then m="$nom → « $attendu » $dit"; echo "::error title=Preuve non prouvée::${m//%/%25}"; fi
   fi
   rm -rf "$copie"
 }

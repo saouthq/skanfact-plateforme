@@ -10848,3 +10848,8 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   fait remonter le champ en douceur ; le client touché pendant ce défilement ne l'était pas (le doigt de l'automate
   tombait à côté), et l'émission disait « Choisis un client ». Le parcours attend que le champ ne bouge plus (six
   passages sur six). Un humain lit la liste avant de toucher.
+- Toutes les preuves sur d718182 : une seule n'est pas passée (groupe 5), « la retenue émise en texte », comptée « reste
+  vert ». Rejouée sur place avec son défaut, elle tombe cinq fois sur cinq : en CI, le fichier n'avait pas tourné, et
+  `tests/preuves.sh` comptait ce cas comme un test resté vert. Il les distingue maintenant : un test qui n'a pas tourné
+  (pas de résultat, ou un fichier planté avant lui) se rejoue une fois, puis se dit « n'a pas tourné » ; seul un test
+  qui a tourné et passé se dit « reste vert ». Le groupe 5 a été relancé une fois.
