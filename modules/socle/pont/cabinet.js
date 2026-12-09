@@ -27,9 +27,8 @@
       /** @type {any[]} */ const vides = [];
       for (const m of K.monthsBetween(premier, fin)) {
         if (vus.has(m)) continue;
-        vides.push({ month: m, label: K.monthLabel(m), definitive: true, receivedAt: Date.parse(String(cloture?.le || '')) || null, generatedAt: null,
-          files: 0, missing: [], absent: 0, digest: '', bytes: 0, path: '', sealed: false, appVersion: '',
-          figures: { ca: 0, devise: 'DT' }, integrity: null, vide: true, closLe: cloture?.le || null });
+        vides.push({ month: m, label: K.monthLabel(m), definitive: true, receivedAt: Date.parse(String(cloture?.le || '')) || null,
+          figures: { ca: 0, devise: 'DT' }, vide: true, closLe: cloture?.le || null });
       }
       return paquets.concat(vides);
     },

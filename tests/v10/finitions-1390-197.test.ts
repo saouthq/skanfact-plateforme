@@ -27,7 +27,7 @@ describe('(1.390.197) les finitions du relevé, des guides et de « Mon comptabl
     const app = sansCommentaires(lire('modules/socle/ecrans/cabinet/app-1.js'));
     // Retirée à chaque dessin, posée seulement sans livre : un dossier qui en ouvre un retrouve sa période.
     expect(app).toMatch(/if \(bandePeriode\) bandePeriode\.classList\.remove\('c-sans-livre'\);/);
-    const branche = app.slice(app.indexOf("if (s.data.aucunPaquet && s.livreEtat === 'absent') {"));
+    const branche = app.slice(app.indexOf("if (s.livreEtat === 'absent') {"));
     expect(branche.slice(0, 300)).toContain("b.classList.add('c-sans-livre')");
   });
   it('« Mon comptable » parle du code du cabinet de son comptable, et garde son fil quand la messagerie ne se lit pas', () => {

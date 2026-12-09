@@ -24,7 +24,7 @@ describe('1.390.94 — le lettrage et l\'inventaire du Cabinet', () => {
     const corps = app.slice(debut, app.indexOf('const l = KC.lettrageDepuisLignes(lignes, prefixe, K.today());', debut));
     expect(corps.length).toBeGreaterThan(100);
     expect(corps.length).toBeLessThan(2500);
-    expect(corps).toContain("const auJour = P.source === 'livre' && (P.avant || []).length ? P.au : '';");
+    expect(corps).toContain("const auJour = (P.avant || []).length ? P.au : '';");
     expect(corps).toContain('if (auJour) lignes = [...P.avant, ...lignes];');
   });
 

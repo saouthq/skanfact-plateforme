@@ -365,9 +365,7 @@
   /** @param {any} K @param {any[]} mois @param {any} [cloture] */ function moisVersPaquets(K, mois, cloture) {
     return (/** @type {(K: any, p: any[], c: any) => any[]} */ (/** @type {any} */ (window).SkanMoisClos?.completer || ((_K, p) => p)))(K, mois.map((m) => ({
       month: m.mois, label: K.monthLabel(m.mois), definitive: m.brouillards === 0,
-      receivedAt: Date.parse(m.dernier) || null, generatedAt: m.dernier || null,
-      files: 0, missing: [], absent: 0, digest: '', bytes: 0, path: '', sealed: false, appVersion: '',
-      figures: { ca: Number(m.ca), devise: 'DT' }, integrity: null,
+      receivedAt: Date.parse(m.dernier) || null, figures: { ca: Number(m.ca), devise: 'DT' },
     })), cloture).sort((a, b) => (a.month < b.month ? 1 : -1));
   }
 
@@ -1549,7 +1547,7 @@
     livres: async (/** @type {string} */ id) => {
       const d = dossiers.get(id);
       const m = await moisEtExercices(id);
-      return { dossier: d, paquets: [], tousLesMois: m.mois, aucunPaquet: true, exercices: m.exercices };
+      return { dossier: d, tousLesMois: m.mois, exercices: m.exercices };
     },
     // Une année sans écriture et sans exercice ouvert n'a pas encore de livre : l'écran propose de le
     // commencer (son exercice, sa balance d'ouverture).

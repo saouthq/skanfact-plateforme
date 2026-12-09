@@ -10853,3 +10853,20 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
   `tests/preuves.sh` comptait ce cas comme un test resté vert. Il les distingue maintenant : un test qui n'a pas tourné
   (pas de résultat, ou un fichier planté avant lui) se rejoue une fois, puis se dit « n'a pas tourné » ; seul un test
   qui a tourné et passé se dit « reste vert ». Le groupe 5 a été relancé une fois.
+
+## 1.390.217 — le Cabinet ne lit plus les paquets
+
+La suite du nettoyage de 1.390.189 à 1.390.194. En ligne, le Cabinet ne reçoit plus de paquets : le pont lui rend les mois
+d'un client sous leur ancienne forme, avec des champs qui valaient toujours la même chose (aucun fichier, aucune pièce
+manquante, aucune empreinte, aucun verdict d'intégrité), et des livres sans paquets. Ce qui les lisait ne pouvait plus
+rien montrer ; c'est retiré :
+- ces champs, dans les deux ponts du Cabinet et dans les dossiers d'exemple ;
+- la vérification d'intégrité d'un paquet (« intrus », manifeste, signature) ;
+- les « points signalés » du portefeuille (une colonne de l'export, toujours à 0) et l'alerte « des pièces manquantes :
+  la page de garde de son paquet en donne le détail », qui ne pouvait plus paraître ;
+- la comptabilité d'un dossier « lue dans les paquets reçus » : sans livre, l'écran propose de le commencer, et rien
+  d'autre ; avec un livre, il lit le livre. Les états « livre illisible » et « version inconnue », que le pont ne rend
+  jamais, partent avec, ainsi que les avertissements des paquets illisibles ou d'avant la 8.8.0.
+
+Le nom `packs` reste celui de la liste des mois d'un dossier. Tests : `tests/v10/paquets-1390-217.test.ts`, preuves
+V10EF1 à V10EF4 ; trois tests plus anciens suivent la nouvelle forme du code.

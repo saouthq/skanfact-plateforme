@@ -35,7 +35,7 @@ describe('(1.390.212) le rouge du 07/12', () => {
 
   it('le paquet d\'exemple du Cabinet ne porte plus le champ « livre » que personne ne lit', () => {
     const c = lireEcran('plateforme/pont-cabinet.js');
-    expect(c).toContain("figures: { ca: Number(m.ca), devise: 'DT' }, integrity: null,");
+    expect(c).toContain("receivedAt: Date.parse(m.dernier) || null, figures: { ca: Number(m.ca), devise: 'DT' },");
     expect(c).not.toMatch(/\blivre: true,/);
   });
 

@@ -3656,7 +3656,6 @@
       const m = K.dossierMonths(d).filter(x => x.state === 'provisoire').map(x => x.month).pop() || K.today();
       location.hash = '#/dossier/' + encodeURIComponent(d.id) + '/comptabilite/saisie/' + m.slice(0, 4);
     } },
-    'pieces': { texte: 'Voir les dossiers', run: () => { location.hash = '#/dossiers'; } },
     // Les questions restées sans réponse (9.10.0). On emmène sur le portefeuille : la ligne nomme
     // les clients, et c'est de là qu'on ouvre le dossier de révision de chacun.
     'questions': { texte: 'Voir les clients qui n\'ont pas répondu', run: () => { location.hash = '#/dossiers'; } },
@@ -3691,7 +3690,6 @@
     { label: 'CA du dernier mois écrit', get: r => r.lastFigures ? K.csvMontant(r.lastFigures.ca) : '' },
     { label: 'Mois manquants', get: r => r.missingCount },
     { label: 'Mois à valider', get: r => r.provisionalCount },
-    { label: 'Points signalés', get: r => r.issues },
     { label: 'Dernière relance', get: r => r.lastRelanceAt ? fmtDay(r.lastRelanceAt) : '' },
     { label: 'Régime', get: r => r.regime },
     { label: 'TVA', get: r => r.tvaPeriod },
@@ -7495,71 +7493,46 @@
       const r = await api.livre(dossier.id, annee);
       if (s.livreCle !== cle) return;
       if (r.livre) { s.livre = r.livre; s.livreEtat = 'ouvert'; return; }
-      if (r.versionInconnue) { s.livreEtat = 'version-inconnue'; return; }
-      if (r.illisible) { s.livreEtat = 'illisible'; s.livreMotif = r.motif || ''; return; }
       s.livreEtat = 'absent';
     } catch (e) { if (s.livreCle === cle) { s.livreEtat = 'erreur'; s.livreMotif = plainError(e); } }
   }
 
-  // Les lignes de la période, analysées par compta.js. On garde la provenance (le mois et le
-  // chemin du paquet) sur chaque ligne : c'est elle qui permet d'ouvrir la pièce dans son paquet.
+  // Les lignes de la période, lues dans le livre de l'exercice : sans livre, il n'y a rien à lire (l'écran propose alors
+  // de le commencer).
   function lignesDeLaPeriode(dossier) {
     const s = livresState;
-    if (!s.data || s.data.erreur) return { lignes: [], illisibles: [], anciens: [], manquants: [], pris: [] };
+    if (!s.data || s.data.erreur || !s.livre) return { lignes: [], avant: [], ouverture: {}, du: '', au: '', manquants: [] };
     // 10.12.0 (U-05) — un mois AVANT le début de mission n'est pas un manque : la fiche le dit
     // « hors mission » un onglet plus loin, et c'est la même fonction qui décide des deux côtés.
     // Sans elle, un client repris en juillet voyait « Il manque 6 mois » sur toute sa comptabilité.
     const mission = K.debutDeMission(dossier);
     const plusTard = (a, b) => (a && b ? (a > b ? a : b) : a || b);
-    // Le LIVRE fait foi dès qu'il existe : c'est lui que le comptable tient, avec ses validations,
-    // ses saisies et ses lettrages. Les paquets ne sont plus que la matière première.
-    if (s.livre) {
-      const { du, au } = bornesLivres(s.data.tousLesMois || []);
-      const jour = m => (m && m.length === 7 ? m : '');
-      const duJ = jour(du) ? jour(du) + '-01' : '', auJ = jour(au) ? jour(au) + '-31' : '';
-      // TOUTES les lignes du livre, une fois ; puis on sépare ce qui est DANS la période de ce qui
-      // la précède. Ce qui précède fait l'OUVERTURE (T-38) : sur mars seul, un « solde » qui ne vaut
-      // que les mouvements de mars n'est pas un solde de compte, et c'est pourtant ainsi qu'un
-      // comptable lit cette colonne. L'ouverture = les soldes repris (la balance d'ouverture du
-      // dossier) + les mouvements de l'exercice antérieurs au premier jour de la période.
-      const toutes = KC.lignesDuLivre(s.livre, { brouillard: s.brouillard });
-      const lignes = toutes.filter(l => (!duJ || l.date >= duJ) && (!auJ || l.date <= auJ));
-      const avant = duJ ? toutes.filter(l => l.date < duJ) : [];
-      const ouverture = KC.soldesDepuisOuverture(s.livre);
-      avant.forEach(l => { ouverture[l.account] = KC.round3((ouverture[l.account] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0)); });
-      // Les mois de l'exercice SANS LA MOINDRE ÉCRITURE (T-02). Avec un livre, « manquant » ne veut
-      // plus dire « paquet non reçu » — un dossier hors SkanFact n'en reçoit aucun — mais le livre
-      // d'un client à qui il manque neuf mois sur douze doit continuer à le dire : c'est sur ce
-      // livre-là qu'on valide, qu'on déclare et qu'on clôture. Le mois en cours n'est jamais
-      // réclamé (Cabinet 1.0.0), et un livre encore VIDE n'est pas incomplet, il est vide.
-      // Le compte vit dans cabcore (`moisManquants`), le MÊME pour un dossier avec ou sans livre (T-47).
-      let manquants = [];
-      const ecrites = KC.lignesDuLivre(s.livre, { brouillard: true }).filter(l => l.journal !== 'AN');
-      if (ecrites.length && jour(du) && jour(au)) {
-        const debutEx = String((s.livre.exercice || {}).du || '').slice(0, 7);
-        manquants = K.moisManquants(ecrites.map(l => l.date), plusTard(plusTard(du, debutEx), mission), au);
-      }
-      return { source: 'livre', lignes, avant, ouverture, du: duJ, au: auJ, illisibles: [], anciens: [], manquants, pris: [] };
-    }
     const { du, au } = bornesLivres(s.data.tousLesMois || []);
-    const pris = (s.data.paquets || []).filter(p => (!du || p.month >= du) && (!au || p.month <= au));
-    const lignes = [];
-    const illisibles = [], anciens = [];
-    pris.forEach(p => {
-      if (p.motif) { illisibles.push({ month: p.month, motif: p.motif }); return; }
-      const l = KC.entreesDepuisCsv(p.csv);
-      if (!l.entete) { illisibles.push({ month: p.month, motif: 'fichier d\'écritures illisible' }); return; }
-      // Un paquet d'avant la 8.8.0 n'a ni numéro ni tiers : on l'accepte et on le DIT, plutôt que
-      // d'afficher des colonnes vides sans explication.
-      if (l.colonnes.numero == null || l.colonnes.tiers == null) anciens.push(p.month);
-      l.forEach(e => lignes.push({ ...e, mois: p.month, path: p.path }));
-    });
-    // Les mois ABSENTS de la période sont nommés en tête : un livre incomplet qui ne le dit pas
-    // est un livre faux (règle « avant d'écrire une phrase rassurante, vérifier l'univers »).
-    // Jamais le mois en cours ni l'avenir : sans cette borne, un exercice lu en septembre annonçait
-    // neuf mois manquants sur douze, dont quatre qui n'étaient pas encore arrivés (T-47).
-    const manquants = K.moisManquants(pris.map(p => p.month), plusTard(du, mission), au);
-    return { source: 'paquets', lignes, avant: [], ouverture: null, du: '', au: '', illisibles, anciens, manquants, pris };
+    const jour = m => (m && m.length === 7 ? m : '');
+    const duJ = jour(du) ? jour(du) + '-01' : '', auJ = jour(au) ? jour(au) + '-31' : '';
+    // TOUTES les lignes du livre, une fois ; puis on sépare ce qui est DANS la période de ce qui
+    // la précède. Ce qui précède fait l'OUVERTURE (T-38) : sur mars seul, un « solde » qui ne vaut
+    // que les mouvements de mars n'est pas un solde de compte, et c'est pourtant ainsi qu'un
+    // comptable lit cette colonne. L'ouverture = les soldes repris (la balance d'ouverture du
+    // dossier) + les mouvements de l'exercice antérieurs au premier jour de la période.
+    const toutes = KC.lignesDuLivre(s.livre, { brouillard: s.brouillard });
+    const lignes = toutes.filter(l => (!duJ || l.date >= duJ) && (!auJ || l.date <= auJ));
+    const avant = duJ ? toutes.filter(l => l.date < duJ) : [];
+    const ouverture = KC.soldesDepuisOuverture(s.livre);
+    avant.forEach(l => { ouverture[l.account] = KC.round3((ouverture[l.account] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0)); });
+    // Les mois de l'exercice SANS LA MOINDRE ÉCRITURE (T-02). Avec un livre, « manquant » ne veut
+    // plus dire « paquet non reçu » — un dossier hors SkanFact n'en reçoit aucun — mais le livre
+    // d'un client à qui il manque neuf mois sur douze doit continuer à le dire : c'est sur ce
+    // livre-là qu'on valide, qu'on déclare et qu'on clôture. Le mois en cours n'est jamais
+    // réclamé (Cabinet 1.0.0), et un livre encore VIDE n'est pas incomplet, il est vide.
+    // Le compte vit dans cabcore (`moisManquants`), le MÊME pour un dossier avec ou sans livre (T-47).
+    let manquants = [];
+    const ecrites = KC.lignesDuLivre(s.livre, { brouillard: true }).filter(l => l.journal !== 'AN');
+    if (ecrites.length && jour(du) && jour(au)) {
+      const debutEx = String((s.livre.exercice || {}).du || '').slice(0, 7);
+      manquants = K.moisManquants(ecrites.map(l => l.date), plusTard(plusTard(du, debutEx), mission), au);
+    }
+    return { lignes, avant, ouverture, du: duJ, au: auJ, manquants };
   }
 
   // Ce que la période affichée porte AVANT elle, et comment le dire. Une seule phrase pour le
@@ -7591,7 +7564,6 @@
   function phraseOuverture() {
     const s = livresState;
     const p = s.periode || {};
-    if (p.source !== 'livre') return `Ouverture inconnue : ces écritures sont lues dans les paquets reçus, sans à-nouveau ${info('lv.ouverture')}`;
     const { textes: porte, pieces } = porteursDOuverture();
     const debutEx = String((s.livre.exercice || {}).du || '');
     if (p.du && p.du > debutEx) return `Ouverture au ${esc(fmtJour(p.du))} : ${porte.length ? esc(porte.join(' et ')) + ', plus' : 'aucun solde reporté, seulement'} les mouvements de l'exercice avant cette date ${info('lv.ouverture')}`;
@@ -8149,11 +8121,9 @@
     // garde, ici, au lieu d'une par porte : c'est ce que chaque porte oubliait.
     if (s.mode === 'mois' && !String(s.mois || '').startsWith(String(s.annee) + '-')) s.mois = moisDeLaPeriode();
     majSelecteurExercice(root);
-    // Aucun paquet, et pas encore de livre : le dossier se TIENT ici, à la main (C-07). Un client
-    // hors SkanFact n'enverra jamais rien ; un client sur SkanFact qui n'a encore rien envoyé peut
-    // aussi être repris. Le geste est le même : poser l'exercice et, s'il y en a une, sa balance
-    // d'ouverture — vide pour un client qui commence.
-    if (s.data.aucunPaquet && s.livreEtat === 'absent') {
+    // Pas encore de livre pour cet exercice : le geste est de le commencer (C-07) — poser l'exercice et, s'il y en a une,
+    // sa balance d'ouverture, vide pour un client qui commence.
+    if (s.livreEtat === 'absent') {
       // (1.390.197, issue 11 CABSAISIE-28) Sans livre, « Période · L'exercice » entourait un seul bouton : il n'y a rien à
       // filtrer. La bande ne garde que son nom (« 2026 n'a pas encore de livre »).
       { const b = (el.parentElement && el.parentElement.querySelector('.c-barre')) || $('.c-barre', root); if (b) b.classList.add('c-sans-livre'); }
@@ -8188,34 +8158,12 @@
       const rv = $('#lv-revenir', el); if (rv) rv.onclick = () => { const an = $('#lv-annee'); if (an) { an.value = autres[autres.length - 1]; an.dispatchEvent(new Event('change', { bubbles: true })); } };
       return;
     }
-    if (s.data.aucunPaquet && !s.livre) {
-      el.innerHTML = s.livreEtat === 'illisible' || s.livreEtat === 'version-inconnue' || s.livreEtat === 'erreur'
+    if (!s.livre) {
+      el.innerHTML = s.livreEtat === 'erreur'
         ? `<div class="warn-box mb"><b>Le livre de ${esc(s.annee)} n'a pas pu être ouvert.</b> ${esc(s.livreMotif || '')} Tes sauvegardes sont dans les Réglages.</div>`
         : '<div class="empty">Lecture du livre…</div>';
       return;
     }
-
-    // Le dossier n'a pas encore de livre pour cet exercice : deux gestes, nommés, et rien d'écrit
-    // en silence. « Reprendre » pour un client venu d'un autre cabinet, « Relire les paquets » pour
-    // un client déjà sur SkanFact — c'est le cas de loin le plus courant, donc c'est le bouton vert.
-    const sansLivre = s.livreEtat === 'absent'
-      ? `<div class="info-box mb"><b>Ce dossier n'a pas encore de livre pour ${esc(s.annee)}.</b>
-          Tant qu'il n'en a pas, les tableaux ci-dessous sont lus directement dans les paquets reçus : tu vois ce que
-          ton client a déclaré, sans pouvoir y ajouter une écriture ni valider quoi que ce soit.
-          ${/* Ce que le bouton vert fait APPARAÎTRE (T-03) : sans cette phrase, les sept onglets
-                absents se lisaient comme un manque du logiciel — le testeur a cherché « Banque »
-                plusieurs minutes et conclu qu'il fallait publier une version. */''}
-          Créer le livre ouvre ${ONGLETS_DU_LIVRE.length} onglets de plus : <b>${ONGLETS_DU_LIVRE.slice(0, -1).map(esc).join(', ')}</b> et <b>${esc(ONGLETS_DU_LIVRE[ONGLETS_DU_LIVRE.length - 1])}</b>.</div>
-        <div class="modal-actions mb">
-          ${/* Sans points de suspension (U-27) : ils promettent une fenêtre qui demande quelque chose
-                avant d'agir, et ce geste-là agit tout de suite — sûrement : il ne touche à aucune
-                validée, et son compte rendu propose la suite. */''}
-          <button class="btn" id="lv-reprendre">Reprendre ce dossier (balance d'ouverture)…</button>
-        </div>`
-      : s.livreEtat === 'illisible' || s.livreEtat === 'version-inconnue' || s.livreEtat === 'erreur'
-        ? `<div class="warn-box mb"><b>Le livre de ${esc(s.annee)} n'a pas pu être ouvert.</b> ${esc(s.livreMotif || '')}
-           Les tableaux ci-dessous sont lus dans les paquets reçus. Tes sauvegardes sont dans les Réglages.</div>`
-        : '';
 
     // Un écran qui n'existe qu'avec un livre (« Banque », « Saisie »…) se ramène au livre-journal
     // AVANT que quoi que ce soit ne le dessine. Depuis que le sous-onglet vit dans l'adresse (U-06),
@@ -8232,7 +8180,7 @@
     }
 
     const periode = lignesDeLaPeriode(dossier);
-    const { lignes, illisibles, anciens, source } = periode;
+    const { lignes } = periode;
     // (1.364.0) Un mois que le client a clôturé chez lui sans une écriture (« sans activité », 1.362.5) n'est pas un mois
     // qui manque : « il manque 8 mois… relancer le client » se lisait sous huit cases « sans activité ».
     const manquants = periode.manquants.filter(m => !(dossier.packs || []).some(p => p.month === m && p.vide));
@@ -8244,14 +8192,12 @@
     // sait depuis la 1.0.0 (« juin, juillet et août 2026 », l'intervalle au-delà de trois mois).
     // Un dossier tenu AU CABINET (hors SkanFact) ne se voit rien réclamer (6.8.0) : ses mois vides
     // sont une saisie qui reste à faire, pas un paquet à relancer (vu au test humain, 10.12.0).
-    const tenuAuCabinet = !!dossier.manual && source === 'livre';
+    const tenuAuCabinet = !!dossier.manual;
     if (manquants.length) {
       avert.push(tenuAuCabinet
         ? `Aucune écriture sur ${K.missingLabel(manquants)} : ${manquants.length > 1 ? 'ces mois restent' : 'ce mois reste'} à saisir.`
         : `Il manque ${K.missingLabel(manquants)} : ces livres sont incomplets.`);
     }
-    if (anciens.length) avert.push(`${anciens.length > 1 ? 'Des paquets viennent' : 'Un paquet vient'} d'une version d'avant la 8.8.0 : pas de numéro ni de tiers (${K.monthListLabel(anciens)}).`);
-    illisibles.forEach(i => avert.push(`${moisLabelCourt(i.month)} : ${i.motif}.`));
 
     // La SAISIE n'a pas besoin de lignes existantes : c'est l'écran par lequel elles arrivent. La
     // ranger derrière « Aucune écriture sur cette période » l'aurait rendue inatteignable très
@@ -8300,19 +8246,17 @@
     // « Le livre de 2026 », plus un bandeau orange en dessous, c'étaient deux rangées de plus entre
     // l'onglet et la grille. Le brouillard non compté ne fait plus une phrase à part : il se lit sur
     // la case qui le montre (« 3 en brouillard, non comptées »).
-    const nbBr = source === 'livre' ? (s.livre.ecritures || []).filter(e => e.statut === 'brouillard').length : 0;
-    const etatLivre = source === 'livre'
-      ? `<b>Le livre de ${esc(s.annee)}</b> ${info('lv.compta')}
+    const nbBr = (s.livre.ecritures || []).filter(e => e.statut === 'brouillard').length;
+    const etatLivre = `<b>Le livre de ${esc(s.annee)}</b> ${info('lv.compta')}
         ${api.exerciceOuvert(dossier.id, s.annee) === true ? '' : '<button type="button" class="btn btn-sm" id="lv-ouvrir">Reprendre les soldes d\'ouverture…</button>'}
         <span class="muted">${pl((s.livre.ecritures || []).filter(e => e.statut === 'validee').length, 'écriture validée', 'écritures validées')}</span>
         ${nbBr ? `<label class="check" title="Un brouillard n'est pas encore de la comptabilité : il n'entre dans les tableaux que si tu coches cette case."><input type="checkbox" id="lv-brouillard" ${s.brouillard ? 'checked' : ''}> Compter ${esc(pl(nbBr, 'écriture'))} en brouillard</label>` : ''}
         ${/* Un dossier qui ne reçoit aucun paquet n'a rien à relire : le bouton y était un geste sans objet. */''}
-        ${/* (plateforme) Rien à relire : les livres sont ceux du serveur, à jour en direct (C2). */''}`
-      : `<b>Lu dans les paquets reçus</b> ${info('lv.compta')}`;
+        ${/* (plateforme) Rien à relire : les livres sont ceux du serveur, à jour en direct (C2). */''}`;
     const barre = $('#c-livre-etat', root) || $('#c-livre-etat');
     if (barre) barre.innerHTML = etatLivre;
 
-    // Les manques et les paquets anciens : sous la barre, seulement quand il y a quelque chose à
+    // Les mois manquants : sous la barre, seulement quand il y a quelque chose à
     // dire (U-13 — l'orange est réservé à ce qui demande un geste, et le geste est là). Pas sur les
     // écrans de SAISIE : « ces livres sont incomplets » parle de ce qu'on lit, et au-dessus de la
     // grille il repoussait les lignes qu'on tape sous la ligne de flottaison (U-01).
@@ -8322,8 +8266,7 @@
         ? '<div class="c-alerte-geste"><button type="button" class="btn btn-sm" id="lv-saisir">Ouvrir la saisie</button></div>'
         : '<div class="c-alerte-geste"><button type="button" class="btn btn-sm" id="lv-relancer">Relancer le client pour ces mois</button></div>';
 
-    // Le second niveau ne montre que les écrans du groupe ouvert. Sans livre, un seul groupe existe
-    // (les quatre vues lues dans les paquets) : on ne pose pas de premier niveau pour un seul choix.
+    // Le second niveau ne montre que les écrans du groupe ouvert.
     const gOuvert = groupeCompta(s.onglet);
     s.dernierParGroupe = s.dernierParGroupe || {};
     s.dernierParGroupe[gOuvert.id] = s.onglet;
@@ -8348,7 +8291,7 @@
     const titreEcran = $('#cp-titre'); if (titreEcran) titreEcran.textContent = ONGLETS_COMPTA[s.onglet] || 'La comptabilité';
     const fil = $('#cp-fil'); if (fil) fil.textContent = filCompta(s.onglet);
     const cadre = $('#c-compta'); if (cadre) { cadre.classList.add('cp-modele'); cadre.dataset.groupe = gOuvert.id; cadre.dataset.onglet = s.onglet; }
-    el.innerHTML = `${sansLivre}
+    el.innerHTML = `
       ${/* Une pastille = « ce qui attend une décision », PARTOUT (T-10). Saisie compte les
             brouillards, Banque les lignes non rapprochées, Immobilisations les biens dont la
             dotation de l'exercice n'est pas passée — jamais le nombre de fiches, qui est un
@@ -8702,7 +8645,7 @@
         const surCollectif = lignes.some(l => C.some(c => String(l.account).startsWith(c)));
         verdict = `<div class="info-box mb" id="lv-verdict">Aucun ${nomRole === 'clients' ? 'client' : 'fournisseur'} sur cette période : ${
           surCollectif ? `des lignes touchent ${esc(C.join(', '))} mais aucune ne porte de tiers.`
-            : `aucune écriture ne touche le collectif ${esc(C.join(', '))}${(s.periode || {}).source !== 'livre' ? ' — ou les paquets datent d\'avant la 8.8.0 et ne portent pas de tiers' : ''}.`}</div>`;
+            : `aucune écriture ne touche le collectif ${esc(C.join(', '))}.`}</div>`;
       } else if (KC.round3(b.solde - soldeGen) === 0) {
         verdict = `<div class="ok-box mb" id="lv-verdict">Balance auxiliaire <b>${nomRole}</b> (${esc(C.join(', '))}) : son total, ${esc(money(b.solde))}, est le solde du collectif dans la balance générale.</div>`;
       } else {
@@ -8779,7 +8722,7 @@
     // mouvement de novembre (−7 672,034 au lieu de 10 720,944 au débit), et le règlement d'une facture d'octobre devenait
     // un « reste dû » négatif.
     const P = s.periode || {};
-    const auJour = P.source === 'livre' && (P.avant || []).length ? P.au : '';
+    const auJour = (P.avant || []).length ? P.au : '';
     if (auJour) lignes = [...P.avant, ...lignes];
     const l = KC.lettrageDepuisLignes(lignes, prefixe, K.today());
     const comptes = [...new Set(lignes.map(x => x.account).filter(a => /^4/.test(a)))].sort();

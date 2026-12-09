@@ -263,18 +263,9 @@
       // retiendrait la CNSS d'un CIVP exonéré sans que rien ne le dise.
       paie: (d.paie && typeof d.paie === 'object' && !Array.isArray(d.paie)) ? d.paie : {},
       audit: Array.isArray(d.audit) ? d.audit : [],
-      packs: Array.isArray(d.packs) ? d.packs.map(sansSignatureIntruse) : []
+      // Les mois du client, tels que le pont les rend (`moisVersPaquets`) : le nom vient des paquets d'avant.
+      packs: Array.isArray(d.packs) ? d.packs : []
     };
-  }
-  // 10.13.0 — le verdict d'intégrité est RANGÉ avec le paquet (6.8.1) : ceux reçus entre la 9.2.0 et
-  // la 10.13.0 portent `signature.json` parmi leurs « intrus », et le tableau des paquets continuerait
-  // d'afficher « ⚠ +1 » sur des paquets honnêtes. La signature a été vérifiée à part, à l'import
-  // (`verdictOrigine`) : la retirer du verdict ne blanchit rien d'autre, un vrai intrus reste.
-  function sansSignatureIntruse(p) {
-    const ig = p && p.integrity;
-    if (!ig || !Array.isArray(ig.intrus) || !ig.intrus.some(c => HORS_MANIFESTE.includes(c))) return p;
-    const intrus = ig.intrus.filter(c => !HORS_MANIFESTE.includes(c));
-    return Object.assign({}, p, { integrity: Object.assign({}, ig, { intrus, ok: !(ig.bad || []).length && !intrus.length }) });
   }
 
 
@@ -628,41 +619,21 @@
     return String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toUpperCase();
   }
-  function dossierKey(manifest) {
-    const e = (manifest && manifest.entreprise) || {};
-    const mf = String(e.matricule || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
+  // L'identifiant d'un dossier : son matricule fiscal, sinon son nom ; jamais de clé vide (elle ferait tomber tous les
+  // sans-nom dans le même dossier).
+  function dossierKey(matricule, nom) {
+    const mf = String(matricule || '').replace(/[^A-Za-z0-9]/g, '').toUpperCase();
     if (mf) return 'MF:' + mf;
-    const nom = normNom(e.nom);
-    // Jamais de clé vide : elle ferait tomber tous les sans-nom dans le même dossier.
-    return nom ? 'NOM:' + nom : '';
+    const n = normNom(nom);
+    return n ? 'NOM:' + n : '';
   }
-
-
-  // Vérifier ce qu'annonce le manifeste contre ce qu'on a réellement reçu. `hashes` est un objet
-  // { chemin: empreinte } calculé par le processus principal (le calcul, lui, a besoin de Node).
-  // C'est la seule affirmation rigoureuse de cette application : « ce que j'ai reçu est exactement
-  // ce qui a été envoyé ». Elle doit donc compter juste — le manifeste ne se liste pas lui-même,
-  // et un fichier absent n'est pas un fichier vérifié.
-  //
-  // Le compte va dans les DEUX sens. Ne parcourir que le manifeste laissait entrer sans un mot les
-  // fichiers qu'il n'annonce pas : un paquet de trente pièces dont douze annoncées affichait
-  // « 12 pièces vérifiées, intactes », et les dix-huit autres, comparées à rien, se listaient et
-  // s'ouvraient d'un clic. Un intrus n'est pas une pièce vérifiée : il a son propre compteur.
-  // Les deux fichiers du paquet que le manifeste ne PEUT pas annoncer : lui-même (il ne porte pas sa
-  // propre empreinte), et la signature du client (9.2.0), qui signe les octets du manifeste et vient
-  // donc après lui. `signature.json` est vérifiée à part (`verdictOrigine`) : la compter ici comme un
-  // « fichier glissé après coup » levait une fausse alerte sur CHAQUE paquet signé — c'est-à-dire sur
-  // tous, depuis la 9.2.0 — au cœur de la seule affirmation rigoureuse de cette application
-  // (10.13.0, trouvé en envoyant un vrai paquet d'une application à l'autre).
-  const HORS_MANIFESTE = ['manifeste.json', 'signature.json'];
 
   // Créer un dossier à la main : le cabinet a soixante clients, deux sous SkanFact. Sans ça,
   // l'application ne montre que la portion congrue de son portefeuille et ne sert à rien tant que
-  // tout le monde n'a pas migré. L'identifiant suit la MÊME règle que celle des paquets : le jour où
-  // ce client enverra son premier paquet, il tombera dans ce dossier-ci au lieu d'en créer un second.
+  // tout le monde n'a pas migré.
   function newDossier(fields) {
     const f = fields || {};
-    const id = dossierKey({ entreprise: { matricule: f.matricule || '', nom: f.name || '' } });
+    const id = dossierKey(f.matricule, f.name);
     return migrateDossier({ ...f, id, manual: true, packs: [] });
   }
 
@@ -983,8 +954,7 @@
       const p = (dossier.packs || []).find(x => x.month === m);
       return {
         month: m, label: monthLabel(m), pack: p || null,
-        state: tenu ? 'tenu' : !p ? (m === moisDeGrace ? 'attendu' : 'manquant') : p.definitive ? 'complet' : 'provisoire',
-        missing: p ? (p.missing || []).reduce((s, x) => s + (x.count || 0), 0) : 0
+        state: tenu ? 'tenu' : !p ? (m === moisDeGrace ? 'attendu' : 'manquant') : p.definitive ? 'complet' : 'provisoire'
       };
     });
     if (tronque && out.length) out[0].tronque = true;       // l'interface peut le dire
@@ -1004,7 +974,6 @@
     const parMois = (dossier.packs || []).slice().sort((a, b) => a.month < b.month ? 1 : -1);
     const moisDuJour = String(todayIso || today()).slice(0, 7);
     const last = parMois.find(p => String(p.month) <= moisDuJour) || parMois[parMois.length - 1] || null;
-    const issues = (dossier.packs || []).reduce((s, p) => s + (p.missing || []).reduce((a, x) => a + (x.count || 0), 0), 0);
     // « hors » n'est pas « à jour » : un client qui n'utilise pas SkanFact n'a rien envoyé, mais il
     // n'est pas en retard non plus. Les confondre ferait afficher « tout est à jour » à un cabinet
     // dont cinquante-huit clients sur soixante n'envoient rien.
@@ -1027,10 +996,9 @@
       months: months.length, missingMonths: missing.map(m => m.month), missingCount: missing.length,
       // Le mois qui vient de finir et qu'on ne réclame pas encore : il se montre, il ne crie pas.
       awaited: attendus.map(m => m.month),
-      provisionalCount: provisional.length, issues, level,
-      packCount: (dossier.packs || []).length,
+      provisionalCount: provisional.length, level,
       // ce qui décide du tri : un dossier en retard de trois mois passe devant un dossier à jour
-      score: missing.length * 1000 + provisional.length * 10 + (issues ? 1 : 0)
+      score: missing.length * 1000 + provisional.length * 10
     };
   }
 
@@ -1319,13 +1287,6 @@
       count: qs.length,
       rows: qs.map(q => rows.find(r => r.id === q.dossierId)).filter(Boolean)
     });
-    const holes = rows.filter(r => r.issues > 0);
-    if (holes.length) out.push({
-      id: 'pieces', level: 'warn',
-      label: `${pl(holes.length, 'dossier')} ${holes.length > 1 ? 'ont' : 'a'} des pièces manquantes`,
-      detail: `Justificatifs d'achat absents, factures en brouillon, attestations non remises — la page de garde de ${holes.length > 1 ? 'leur' : 'son'} paquet en donne le détail.`,
-      count: holes.length, rows: holes
-    });
     return out;
   }
 
@@ -1410,10 +1371,8 @@
       const jour = JOURS_ENVOI[(rang || 0) % JOURS_ENVOI.length];
       return Math.min(cePourJour, Date.parse(`${addMonth(m, 1)}-${String(jour).padStart(2, '0')}T09:30:00Z`));
     };
-    const pack = (m, definitif, manques, ca, rang) => ({
-      month: m, label: monthLabel(m), definitive: definitif,
-      receivedAt: recu(m, rang), generatedAt: new Date(recu(m, rang) - 75 * 60 * 1000).toISOString(),
-      files: 14, missing: manques || [], absent: 0, digest: '', bytes: 180000, path: '', sealed: true, appVersion: '',
+    const pack = (m, definitif, ca, rang) => ({
+      month: m, label: monthLabel(m), definitive: definitif, receivedAt: recu(m, rang),
       figures: { ca: ca || 0, tvaCollectee: round3((ca || 0) * 0.19), tvaDeductible: round3((ca || 0) * 0.07),
         tvaADecaisser: round3((ca || 0) * 0.12), creditTva: 0, encaisse: round3((ca || 0) * 0.8), devise: 'DT' }
     });
@@ -1425,19 +1384,18 @@
     const CA_ANNEE = [28450, 31200, 26980, 24310, 29740, 22860, 25120, 30480, 27310, 23990, 26640, 28120];
     return [
       d('Menuiserie Trabelsi SUARL', '1122334A/M/P/000', 'contact@trabelsi.tn',
-        CA_ANNEE.map((ca, i) => pack(M(-(i + 1)), true, null, ca, 0))),
+        CA_ANNEE.map((ca, i) => pack(M(-(i + 1)), true, ca, 0))),
       d('Pharmacie El Menzah', '2233445B/A/M/000', 'pharmacie.menzah@example.tn',
-        [pack(M(-4), true, null, 84300, 1), pack(M(-5), true, null, 79150, 1)]),    // deux mois de retard
+        [pack(M(-4), true, 84300, 1), pack(M(-5), true, 79150, 1)]),    // deux mois de retard
       d('Studio Sfax Design', '3344556C/N/M/000', 'hello@sfaxdesign.tn',
-        [pack(M(-1), false, null, 12400, 2), pack(M(-2), true, null, 15750, 2)]),   // dernier mois provisoire
+        [pack(M(-1), false, 12400, 2), pack(M(-2), true, 15750, 2)]),   // dernier mois provisoire
       // Les deux VITRINES de la 10.12.0 (U-10) : un client sur SkanFact dont le cabinet rapproche la
       // banque et révise l'exercice, et le client hors SkanFact dont il tient les biens et la paie.
       // Le scénario les NOMME ; `exemple-vitrine.js` les remplit, par les vrais moteurs.
       { ...d('Transports Béji & Fils', '4455667D/P/M/000', '',
-        [pack(M(-1), true, [{ id: 'justif', level: 'warn', label: 'achats sans justificatif joint', count: 6 }], 46800, 3),
-         pack(M(-2), true, [{ id: 'brouillon', level: 'warn', label: 'factures restées en brouillon', count: 2 }], 44120, 3)]), vitrine: 'skanfact' },
+        [pack(M(-1), true, 46800, 3), pack(M(-2), true, 44120, 3)]), vitrine: 'skanfact' },
       d('Café des Jasmins', '5566778E/C/M/000', 'jasmins@example.tn',
-        [pack(M(-6), true, null, 9870, 4)]),                                        // parti ou endormi
+        [pack(M(-6), true, 9870, 4)]),                                        // parti ou endormi
       // Un client HORS SkanFact (10.0.0). Un cabinet a soixante clients dont deux sur SkanFact
       // (6.8.0) : un exemple qui ne montrerait que ceux qui envoient leurs paquets donnerait une
       // image fausse du portefeuille — et surtout, ce dossier-là est celui qui COMPTE dans la
@@ -1952,7 +1910,7 @@
       if (!dans.length) { if (!d.archived && !d.demo) { sansPaquet.push(d.name); sans.push({ id: d.id, name: d.name, matricule: d.matricule }); } return; }
       dans.forEach(p => pris.push({
         id: d.id, name: d.name, matricule: d.matricule, month: p.month,
-        path: p.path, definitive: !!p.definitive, sealed: !!p.sealed
+        definitive: !!p.definitive
       }));
     });
     pris.sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : parNom(a.name, b.name)));

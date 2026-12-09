@@ -35119,6 +35119,24 @@ prouver 'le client touche pendant que le champ remonte' tests/web/telephone-comm
   "    for (let i = 0; i < 40; i++) {" "    for (let i = 0; i < 0; i++) {" \
   'au téléphone, le client se touche une fois le champ « Pour qui ? » immobile'
 
+V10EF1=$'le pont ne fabrique plus les champs morts d\'un paquet'
+V10EF2=$'le Cabinet ne vérifie plus l\'intégrité d\'un paquet'
+V10EF3=$'le portefeuille ne compte plus de « points signalés » ni de pièces manquantes de paquet'
+V10EF4=$'la comptabilité d\'un dossier ne se lit plus dans les paquets reçus'
+prouver 'v10 1.390.217 : le pont rend encore un verdict d intégrité' web/public/plateforme/pont-cabinet.js \
+  "      receivedAt: Date.parse(m.dernier) || null, figures: { ca: Number(m.ca), devise: 'DT' }," \
+  "      receivedAt: Date.parse(m.dernier) || null, figures: { ca: Number(m.ca), devise: 'DT' }, integrity: null," \
+  "$V10EF1"
+prouver 'v10 1.390.217 : le Cabinet lit encore l intégrité des paquets' web/public/v10/cabinet/cabcore.js \
+  "      packs: Array.isArray(d.packs) ? d.packs : []" "      packs: Array.isArray(d.packs) ? d.packs.filter(p => !p.integrity) : []" \
+  "$V10EF2"
+prouver 'v10 1.390.217 : le portefeuille compte encore les points signalés' web/public/v10/cabinet/cabcore.js \
+  "      provisionalCount: provisional.length, level," "      provisionalCount: provisional.length, issues: 0, level," \
+  "$V10EF3"
+prouver 'v10 1.390.217 : la comptabilité attend encore des paquets' modules/socle/ecrans/cabinet/app-1.js \
+  "    if (s.livreEtat === 'absent') {" "    if (s.data.aucunPaquet && s.livreEtat === 'absent') {" \
+  "$V10EF4"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
