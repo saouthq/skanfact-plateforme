@@ -44,6 +44,14 @@ describe('(1.390.216) une coupure du réseau simulée ne passe pas derrière le 
     expect(t).not.toMatch(/expect\(await toast\(p\)\)/);
   });
 
+  it('le parcours de la banque attend le rapprochement du 471 avant de reprendre l écriture', () => {
+    const t = sansCommentaires(lire('tests/web/cabinet-banque-1375.test.ts'));
+    const reprise = t.indexOf("filter({ hasText: 'Dire ce que c\\'est…' })");
+    expect(reprise).toBeGreaterThan(0);
+    const attente = t.lastIndexOf('await expect.poll(rapprocheeDe, { timeout: 15_000 }).toBe(enAtt.id);', reprise);
+    expect(attente).toBeGreaterThan(t.lastIndexOf("getByRole('button', { name: 'Mettre au 471' }).click();", reprise));
+  });
+
   it('la messagerie relit juste après une relecture en cours, au lieu de l\'ignorer', () => {
     const t = sansCommentaires(lire('web/public/plateforme/messagerie.js'));
     const debut = t.indexOf('let relireEnsuite = false;');

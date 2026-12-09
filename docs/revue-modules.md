@@ -10840,3 +10840,7 @@ La vérification de la 1.390.212 : un test à l'écran sur une machine lente.
 - Sur dev, le parcours des acomptes est tombé sous Node 24 : il lisait le message de l'émission APRÈS avoir attendu le
   numéro de la facture côté serveur (jusqu'à 20 s), et sur une machine lente le message s'était déjà effacé. Il le note
   maintenant dès qu'il paraît. L'application faisait juste.
+- Puis le parcours de la banque du cabinet, sous Node 22 : « Mettre au 471 » écrit l'écriture puis la rapproche, en deux
+  appels ; le parcours reprenait l'écriture (« Dire ce que c'est… ») dès le premier, et sur une machine lente la reprise
+  croisait le rapprochement en route. Il attend maintenant que la ligne du relevé soit rapprochée. À l'écran, un
+  comptable ne va pas aussi vite que l'automate ; le croisement des deux appels reste noté pour la revue de la banque.

@@ -351,6 +351,12 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     await expect.poll(async () => { att = (await ecritures(cafe, associe)).find((e) => e.statut === 'brouillard' && e.lignes.some((l) => l.compte.startsWith('471'))) as EcrL | undefined; return att?.libelle ?? ''; }, { timeout: 15_000 }).toMatch(/ · en attente$/);
     if (!att) throw new Error('l\'écriture mise en attente est introuvable');
     const enAtt: EcrL = att;
+    // (1.390.216) « Mettre au 471 » écrit l'écriture PUIS la rapproche (deux appels) : le parcours attend la seconde avant
+    // de reprendre l'écriture. Il repartait dès la première, et sur une machine lente la reprise croisait le rapprochement
+    // en route (rouge de la CI, Node 22).
+    const rapprocheeDe = async () => ((await api('GET', `/entreprises/${cafe}/compta/releves?annee=2026`, associe)).corps.releves as { lignes: { id: string; rapprochement?: { ecriture?: string } | null }[] }[])
+      .flatMap((r) => r.lignes).find((l) => l.id === idSansFace)?.rapprochement?.ecriture ?? '';
+    await expect.poll(rapprocheeDe, { timeout: 15_000 }).toBe(enAtt.id);
     await p.evaluate(({ e, d }) => { location.hash = `#/dossier/${e}/comptabilite/saisie/${d.slice(0, 4)}`; }, { e: cafe, d: enAtt.date });
     await p.locator(`[data-cp-mois="${enAtt.date.slice(0, 7)}"]`).click();
     await p.locator(`[data-rowmenu="B:${enAtt.id}"]`).first().click();
@@ -363,8 +369,7 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     const leve = (await ecritures(cafe, associe)).find((e) => e.id === enAtt.id) as EcrL | undefined;
     expect(leve?.libelle).not.toMatch(/en attente/);
     expect(leve?.lignes.some((l) => l.compte.startsWith('471'))).toBe(false);
-    const rel = (await api('GET', `/entreprises/${cafe}/compta/releves?annee=2026`, associe)).corps.releves as { lignes: { id: string; rapprochement?: { ecriture?: string } | null }[] }[];
-    expect(rel.flatMap((r) => r.lignes).find((l) => l.id === idSansFace)?.rapprochement?.ecriture).toBe(enAtt.id);
+    expect(await rapprocheeDe()).toBe(enAtt.id);
 
     // ── (1.375.0) Le serveur garde le dernier mot : un poste dont l'horloge avance laisse partir une validation que le serveur
     //    refuse — la pièce est au brouillard UNE fois, la grille se vide ────────────────────────────────────────────

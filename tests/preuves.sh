@@ -35098,6 +35098,10 @@ prouver 'le message de l emission lu apres l attente du numero' tests/web/acompt
   "const s = t.innerText.trim(); if (s) w.messagesVus.push(s);" "const s = t.innerText.trim(); if (s) w.messagesVus.slice(0);" \
   'le parcours des acomptes note le message de l émission dès qu il paraît'
 
+prouver 'la reprise du 471 avant son rapprochement' tests/web/cabinet-banque-1375.test.ts \
+  "    await expect.poll(rapprocheeDe, { timeout: 15_000 }).toBe(enAtt.id);" "    void rapprocheeDe;" \
+  'le parcours de la banque attend le rapprochement du 471 avant de reprendre l écriture'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
