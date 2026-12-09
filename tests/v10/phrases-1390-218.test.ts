@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -30,6 +31,6 @@ describe('(1.390.218) les phrases de l\'ancienne application', () => {
     expect(e).not.toMatch(/Lecture des paquets|à partir des paquets reçus|r\.moved/);
     const k = code('web/public/v10/cabinet/cabcore.js');
     expect(k).not.toMatch(/ETAPES_PRODUCTION|importer un paquet|packCount|Le paquet du mois|opts\.licence\.locked/);
-    expect(code('web/public/plateforme/pont-cabinet.js')).not.toMatch(/moved: 0|etapes: K\./);
+    expect(sansCommentaires(lireEcran('plateforme/pont-cabinet.js'))).not.toMatch(/moved: 0|etapes: K\./);
   });
 });

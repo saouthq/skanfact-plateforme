@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
@@ -14,10 +15,10 @@ const ecran = () => sansCommentaires(lire('modules/socle/ecrans/cabinet/app-1.js
 
 describe('(1.390.217) le Cabinet ne lit plus les paquets', () => {
   it('le pont ne fabrique plus les champs morts d\'un paquet', () => {
-    for (const f of ['web/public/plateforme/pont-cabinet.js', 'modules/socle/pont/cabinet.js']) {
-      expect(sansCommentaires(lire(f))).not.toMatch(/\b(integrity|sealed|appVersion|digest|bytes): /);
-    }
-    expect(sansCommentaires(lire('web/public/plateforme/pont-cabinet.js'))).not.toMatch(/aucunPaquet|paquets: \[\]/);
+    // Le pont du Cabinet assemblé : ses deux morceaux (web/public/plateforme/pont-cabinet.js et modules/socle/pont/cabinet.js).
+    const pont = sansCommentaires(lireEcran('plateforme/pont-cabinet.js'));
+    expect(pont).not.toMatch(/\b(integrity|sealed|appVersion|digest|bytes): /);
+    expect(pont).not.toMatch(/aucunPaquet|paquets: \[\]/);
   });
   it('le Cabinet ne vérifie plus l\'intégrité d\'un paquet', () => {
     expect(cab()).not.toMatch(/sansSignatureIntruse|HORS_MANIFESTE|\.integrity\b|\.missing\b|\.sealed\b/);
