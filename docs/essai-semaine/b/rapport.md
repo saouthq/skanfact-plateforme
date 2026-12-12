@@ -297,3 +297,9 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 - **« Créer ces comptes ? »** : la fonction répond à « je veux mes codes à moi », et prévient de la faute de frappe.
 - **L'ouverture du livre d'un client qui démarre** : janvier à juillet « avant la mission », le journal de caisse déjà là ; deux secondes.
 - **Le trimestre de la CNSS qui dit « égaux au millime »** entre la déclaration et le compte 4531.
+
+### Ajouts du 15/08/2028 (le tableau de bord du matin)
+
+75. **L'échéance « CNSS du trimestre » ignore l'accusé rangé** : Kallel et Dar Jerba ont leur accusé du 2ᵉ trimestre dans le classeur, l'écran de paie dit « Déposée », mais le tableau de bord de Nour comme celui de Hatem affichent « **Urgent · CNSS du 2ᵉ trimestre — en retard de 31 jours · 0 sur N à faire** ». Une alerte rouge fausse chaque matin.
+76. **« 19 mois échus pas encore déclarés » ne dit pas lesquels** : le tableau ne montre que six mois (tous « déclarés ») ; l'exercice 2026 de Kallel (« à ouvrir ») et deux mois de 2027 en sont peut-être la cause, mais on ne peut pas le lire.
+77. **Une déclaration « prête » depuis cinq mois passe inaperçue** : Dar Jerba février 2028 (« févr. prêt », date limite 28/03 dépassée), retrouvée le 11/08 seulement en lisant la ligne des mois ; ni « Échéances » ni le tableau de bord du cabinet ne l'avaient remontée (la CNSS en retard, elle, remontait même déposée : point 75).
