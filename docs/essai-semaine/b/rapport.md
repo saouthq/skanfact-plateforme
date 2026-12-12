@@ -333,3 +333,7 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 
 84. **L'export « de tous les clients en un fichier » existe (menu « Le cabinet › Export des écritures »), mais l'aide affirme qu'il n'est pas dans la version en ligne** (« Échéances et relances ») ; la recherche (Ctrl K) ne le trouve pas. Pour un cabinet qui garde Sage c'est la page la plus utile, et on ne la trouve que par le menu de gauche.
 85. **Cet export mélange les longueurs de comptes (3, 4 et 8 chiffres dans le même mois), laisse `Tiers` quasi vide (2 lignes sur 303) et `Lettrage` toujours vide** : ni la correspondance de comptes (point 1 du bilan de juillet) ni la balance âgée ne passent dans Sage. Équilibre par client : au millime.
+
+### Ajout du 25/08/2028
+
+86. **Un mois « avant la mission » devient « à déposer, en retard » dès qu'on y saisit une écriture** (Café : pièce du 20/07, le mois est gris « avant la mission » et, dans la déclaration, « *à déposer — date limite dépassée* ») : le même mois dit deux choses ; saisir ne devrait pas créer une obligation du cabinet sur une période qu'il n'a pas reprise (voir le point 79).
