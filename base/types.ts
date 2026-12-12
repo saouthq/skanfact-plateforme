@@ -1645,6 +1645,11 @@ export interface BaseDeDonnees {
     utilisateur: string;
     dernier_ordre: Generated<bigint>;
   };
+  'socle.horloge_essai': {
+    une: Generated<boolean>;
+    jours: number;
+    change_le: Generated<Date>;
+  };
   'socle.instance': {
     id: Generated<string>;
     cree_le: Generated<Date>;

@@ -114,7 +114,7 @@ describe('le suivi des chèques et des traites reçus (1.390.224)', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'effets-1390-224-bordereau.png') });
     await fen.getByRole('button', { name: 'Enregistrer la remise' }).click();
     await expect.poll(async () => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
-    const paiement = async (cle: string) => ((await objet(cle)).contenu.payments as Obj[])[0];
+    const paiement = async (cle: string) => ((await objet(cle)).contenu.payments as Obj[])[0] ?? {};
     await expect.poll(async () => [(await paiement('f1')).effet, (await paiement('f1')).accountId, (await paiement('f2')).effet, (await paiement('f2')).accountId], { timeout: 10_000 })
       .toEqual([{ recuLe: '2026-11-10', remisLe: '2026-11-13' }, 'att', { recuLe: '2026-11-12', remisLe: '2026-11-13' }, 'att']);
     // L'échéance ne bouge pas : le chèque arrive sur Attijari le 16/11.

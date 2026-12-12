@@ -27,6 +27,11 @@ export function creerPool(adresse: string, max = 10): pg.Pool {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// (1.390.225) Le décalage de l'horloge de l'essai, en jours (serveur/horloge-essai.ts) : chaque transaction le pose pour
+// la base (`socle.aujourdhui()`, 0252). Zéro hors d'un essai.
+let decalageJours = 0;
+export function fixerDecalageBase(jours: number): void { decalageJours = jours; }
+
 // La transaction en cours sur chaque connexion : un jeton neuf à chaque `enTantQue`.
 const enCours = new WeakMap<Transaction, object>();
 const parTransaction = new WeakMap<object, Requetes>();
@@ -42,7 +47,7 @@ export async function enTantQue<T>(pool: pg.Pool, utilisateur: string | null, tr
     await tx.query(options.instantane ? 'begin isolation level repeatable read' : 'begin');
     // `true` : le nom ne vaut que pour cette transaction. Une connexion rendue au pool ne garde
     // jamais le nom de la personne précédente.
-    await tx.query(`select set_config('app.utilisateur', $1, true), set_config('app.cle_api', $2, true)`, [utilisateur ?? '', cle ?? '']);
+    await tx.query(`select set_config('app.utilisateur', $1, true), set_config('app.cle_api', $2, true), set_config('app.decalage_jours', $3, true)`, [utilisateur ?? '', cle ?? '', String(decalageJours)]);
     enCours.set(tx, {});
     const resultat = await travail(tx);
     await tx.query('commit');

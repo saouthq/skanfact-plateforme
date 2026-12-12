@@ -1,0 +1,119 @@
+// L'horloge de l'essai (1.390.225, 12/12/2026). Les agents de l'essai jouent des mois en quelques heures ; le serveur
+// d'essai restait au jour vrai : l'exercice de l'année ne se clôturait pas avant le 1er janvier, et l'agent B s'arrêtait
+// là. Sur un serveur qui a une boîte d'essai, l'horloge avance (jamais en arrière), avec le jeton de la boîte ; la base
+// suit (`socle.aujourdhui()`), et aucune fonction de la base ne relit le jour sans elle. Sans boîte d'essai, la route
+// n'existe pas.
+import pg from 'pg';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+
+type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const JETON_BOITE = 'boite-de-l-essai-des-tests-'.repeat(2);
+const VraiDate = Date;
+
+describe('l\'horloge de l\'essai', () => {
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+  beforeAll(async () => {
+    await admin.connect();
+    await admin.query('delete from socle.horloge_essai');
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test', SKANFACT_BOITE_ESSAI: JETON_BOITE }), port: 0, livreurMs: 60_000 });
+  }, 60_000);
+  afterAll(async () => { await serveur?.arreter(); await admin.query('delete from socle.horloge_essai'); await admin.end(); });
+
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Obj };
+  };
+  // La boîte d'essai sait envoyer des e-mails : la première connexion demande le code reçu, lu dans la boîte.
+  const entrer = async (email: string) => {
+    const c = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } });
+    if (c.corps.etat !== 'code') return String(c.corps.jeton);
+    // Le code du téléphone : le téléphone, lui, vit au jour vrai ; le serveur le compare au jour vrai.
+    if (c.corps.methode === 'application') {
+      const code = codeTotp(depuisBase32(cles.get(email) ?? ''), VraiDate.now());
+      return String((await api('POST', '/connexion/code', undefined, { defi: c.corps.defi, code })).corps.jeton);
+    }
+    const b = await (await fetch(`${serveur.adresse}/v1/essai/boite?a=${encodeURIComponent(email)}`, { headers: { 'x-boite-essai': JETON_BOITE } })).json() as Obj;
+    const dernier = (b.messages as Obj[]).at(-1) ?? {};
+    const code = /\d{6}/.exec(String(dernier.objet))?.[0] ?? '';
+    return String((await api('POST', '/connexion/code', undefined, { defi: c.corps.defi, code })).corps.jeton);
+  };
+  const adresses = new Map<string, string>();
+  const cles = new Map<string, string>();
+  const personne = async (qui: string) => {
+    const email = `${qui}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: qui, motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = await entrer(email);
+    const mis = await api('POST', '/moi/code', jeton, { methode: 'application' });
+    cles.set(email, String(mis.corps.cle));
+    adresses.set(jeton, email);
+    return jeton;
+  };
+  const horloge = (jour: string, jeton = JETON_BOITE) => fetch(`${serveur.adresse}/v1/essai/horloge`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-boite-essai': jeton }, body: JSON.stringify({ jour }) });
+
+  it('aucune fonction de la base ne relit le jour sans l\'horloge', async () => {
+    const r = await admin.query(`select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where n.nspname not in ('pg_catalog', 'information_schema') and p.proname not in ('aujourdhui', 'decalage_jours')
+        and (strpos(p.prosrc, '(now() at time zone ''Africa/Tunis'')::date') > 0 or p.prosrc ~* '\\mcurrent_date\\M(?!\\s*\\+\\s*socle\\.decalage_jours)')`);
+    expect(r.rows.map((x) => x.f)).toEqual([]);
+    // Et elles l'emploient : la clôture, la validation d'une période, le mandat d'un cabinet.
+    const emploient = await admin.query(`select p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+      where p.prosrc ~ 'socle\\.(aujourdhui|decalage_jours)\\(\\)' and p.proname in ('cloturer_exercice', 'valider', 'mes_entreprises') order by 1`);
+    expect(emploient.rows.map((x) => x.f)).toEqual(['cloturer_exercice', 'mes_entreprises', 'valider']);
+  });
+
+  it('l\'exercice de l\'année se clôture quand l\'horloge a passé le 31 décembre ; elle ne recule pas, et sans le jeton rien ne bouge', async () => {
+    const leila = await personne('leila');
+    const cab = await api('POST', '/cabinets', leila, { nom: 'Cabinet Jlassi' });
+    const nour = await personne('nour');
+    const ent = String((await api('POST', '/entreprises-essai', nour)).corps.id);
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, nour, { codeCabinet: String(cab.corps.code), perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.corps.id)}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
+    const an = Number(new VraiDate().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 4));
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee: an, ouverture: [] })).statut).toBe(201);
+    const lu = await (await fetch(`${serveur.adresse}/v1/essai/horloge`)).json() as Obj;
+    expect(lu.jours).toBe(0);
+    // Au jour vrai, l'année n'est pas finie.
+    const avant = await api('POST', `/entreprises/${ent}/compta/exercices/${an}/cloturer`, leila);
+    expect(JSON.stringify(avant.corps)).toContain('n\'est pas fini');
+    // Sans le jeton de la boîte, l'horloge n'existe pas.
+    expect((await horloge(`${an + 1}-01-02`, 'x'.repeat(54))).status).toBe(404);
+    const r = await horloge(`${an + 1}-01-02`);
+    expect(r.status).toBe(200);
+    const h = await r.json() as Obj;
+    expect(h.jour).toBe(`${an + 1}-01-02`);
+    expect(h.jours).toBeGreaterThan(0);
+    // Le programme vit ce jour-là, et la base aussi.
+    expect(new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' })).toBe(`${an + 1}-01-02`);
+    expect(new Date(0).getTime()).toBe(0);
+    expect(new Date() instanceof VraiDate).toBe(true);
+    // Trois semaines ont passé d'un coup : la session de Leila a expiré, elle se reconnecte.
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices/${an}/cloturer`, leila)).statut).toBe(401);
+    const leila2 = await entrer(adresses.get(leila) ?? '');
+    const clos = await api('POST', `/entreprises/${ent}/compta/exercices/${an}/cloturer`, leila2);
+    expect(clos.statut, JSON.stringify(clos.corps)).toBe(200);
+    expect(clos.corps.jusqua).toBe(`${an}-12-31`);
+    // Elle ne recule pas.
+    const recul = await horloge(`${an + 1}-01-01`);
+    expect(recul.status).toBe(409);
+    expect(await recul.json()).toMatchObject({ erreur: 'recul', jour: `${an + 1}-01-02` });
+    expect((await admin.query('select jours from socle.horloge_essai')).rows[0].jours).toBe(h.jours);
+  }, 60_000);
+});
+
+describe('sans boîte d\'essai', () => {
+  it('l\'horloge n\'existe pas, et le jour reste le vrai', async () => {
+    const s = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, livreurMs: 60_000 });
+    try {
+      expect((await fetch(`${s.adresse}/v1/essai/horloge`)).status).toBe(404);
+      expect(Math.abs(Date.now() - VraiDate.now())).toBeLessThan(1000);
+    } finally { await s.arreter(); }
+  });
+});

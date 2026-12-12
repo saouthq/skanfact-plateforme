@@ -260,6 +260,7 @@ export const CLASSEMENT: Record<string, Classe> = {
   'socle.devise': { classe: 'commune' },
   'socle.regle_fiscale': { classe: 'commune' },
   'socle.migration': { classe: 'hors', raison: 'l\'en-tête du fichier porte la liste des migrations' },
+  'socle.horloge_essai': { classe: 'hors', raison: 'le jour du serveur d\'essai n\'appartient à aucune entreprise' },
   'socle.session': { classe: 'hors', raison: 'une session ouverte est une clé de connexion' },
   'socle.activite': { classe: 'hors', raison: 'le dernier instant où chacun y a travaillé, que la console lit : il se refait au premier geste' },
   'socle.compte_pieces': { classe: 'hors', raison: 'le compte de ses pièces, que la console lit : la restauration et la remise le refont de ses pièces' },

@@ -50,8 +50,25 @@ suite, au moins jusqu'à **mars 2027** :
   et ce qui n'a pas encore été touché (chercher les recoins : réglages, droits d'un collègue, téléphone, exports,
   corrections, annulations, retours en arrière).
 
-Une date de 2027 est dans le futur pour le serveur : si l'application la refuse ou se comporte bizarrement, c'est une
-trouvaille à noter (sans insister), et l'agent continue avec la date du jour.
+**L'horloge de l'essai (1.390.225, 13/12/2026).** Le serveur d'essai vit au jour que les agents choisissent : on ne
+clôture pas 2026 un 12 décembre, et l'essai B s'arrêtait là. Pour passer à un nouveau mois, l'agent avance l'horloge :
+
+```
+curl -s -X POST https://dev.skanfact.tn/v1/essai/horloge \
+  -H "x-boite-essai: <le même jeton que pour lire la boîte>" -H "content-type: application/json" \
+  -d '{"jour":"2027-01-02"}'
+```
+
+- Elle **n'avance que vers l'avant** (un jour plus ancien est refusé : 409) ; `GET https://dev.skanfact.tn/v1/essai/horloge`
+  dit où elle en est (`{"jours": …, "jour": "AAAA-MM-JJ"}`).
+- Elle est **commune aux trois essais** : qui commence un mois le premier l'avance au **1er ou 2 du mois** (jamais plus
+  loin que le mois qu'il commence) ; les autres, s'ils sont en retard, saisissent leurs pièces à leur date (une pièce
+  datée d'avant « aujourd'hui » est normale) et rattrapent.
+- Après un saut, la session est finie (plus de douze heures « sans rien faire ») : **se reconnecter**, avec le code du
+  téléphone comme d'habitude (il marche avec l'horloge avancée). Les pages se rechargent une fois d'elles-mêmes, et une
+  pastille en haut de l'écran dit « Horloge de l'essai : nous sommes le JJ/MM/AAAA ».
+- Ce qui se comporte mal avec l'horloge avancée (une date refusée, un écran qui dit l'ancien jour) est une trouvaille à
+  noter, comme le reste.
 
 Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai), poussé à la fin de chaque mois ; le
 `rapport.md` se **met à jour** à chaque mois (le verdict, les dix choses à corriger d'abord). Un défaut déjà noté ne se

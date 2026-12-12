@@ -19,6 +19,7 @@
 //                            production : le code par e-mail est le code de connexion par défaut
 //   SKANFACT_BOITE_ESSAI     (essai seulement) le jeton de la boîte d'essai : chaque e-mail se garde aussi en mémoire
 //                            et se relit par GET /v1/essai/boite (serveur/boite-essai.ts) ; refusé en production
+//                            et porte l'horloge de l'essai (GET/POST /v1/essai/horloge, serveur/horloge-essai.ts)
 //   SKANFACT_ADRESSE         l'adresse publique du serveur (https), où reviennent le client et l'avis
 //                            du prestataire de paiement ; par défaut, celle où il écoute
 //   SKANFACT_CONSOLE_ADRESSE l'adresse de la console de l'équipe (https://console.…), où mène le lien d'une invitation
@@ -47,6 +48,7 @@ import { fileURLToPath } from 'node:url';
 import { creerApp, type Route } from './app.ts';
 import { avecTrace, courrielSmtp, type EnvoiCourriel } from './courriel.ts';
 import { avecBoite, BoiteEssai, routeBoiteEssai } from './boite-essai.ts';
+import { remettreALHeure, reprendreLHorloge, routeHorlogeEssai } from './horloge-essai.ts';
 import { emettreLesContrats } from './v10/contrats.ts';
 import { envoyerHttps, livrerAvis, type Envoyeur } from './avis.ts';
 import { creerPool, enTantQue } from './base.ts';
@@ -318,6 +320,8 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const collecte = new Collecte();
   const app = creerApp(ctx, routesDuServeur(ctx, { veille: c.veille, consoleFraisMs: c.consoleFraisMs }), { proxy: c.proxy, collecte });
   if (boite && c.boiteEssai) routeBoiteEssai(app, boite, c.boiteEssai);
+  // (1.390.225) L'horloge de l'essai vit avec la boîte d'essai : ailleurs, elle n'existe pas et ne décale rien.
+  if (c.boiteEssai) { await reprendreLHorloge(pool); routeHorlogeEssai(app, pool, c.boiteEssai); }
   servirLesEcrans(app, c.web, c.version);
   const adresse = await app.listen({ port: c.port, host: c.hote });
   if (!publique) publique = adresse;
@@ -486,6 +490,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
       await relectureDemandee;
       await passage;
       await app.close();
+      if (c.boiteEssai) remettreALHeure();
       await lesAdresses?.passer(pool).catch(() => undefined);
       await mesures;
       await envoyerMesures(pool, exemplaire, collecte);

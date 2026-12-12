@@ -35291,6 +35291,24 @@ prouver 'v10 1.390.224 : le portefeuille ne dit pas où en est l effet' modules/
   "        : '<span class=\"muted\">En main</span>';" "        : '';" \
   "$V10EN3"
 
+V10EO1=$'aucune fonction de la base ne relit le jour sans l\'horloge'
+V10EO2=$'l\'exercice de l\'année se clôture quand l\'horloge a passé le 31 décembre ; elle ne recule pas, et sans le jeton rien ne bouge'
+prouver 'v10 1.390.225 : une fonction de la base relit le jour vrai' base/migrations/0252_horloge_essai.sql \
+  "    def := regexp_replace(def, '\mcurrent_date\M', '(current_date + socle.decalage_jours())', 'gi');" "    def := def;" \
+  "$V10EO1"
+prouver 'v10 1.390.225 : la base ne suit pas l horloge' serveur/base.ts \
+  "[utilisateur ?? '', cle ?? '', String(decalageJours)]);" "[utilisateur ?? '', cle ?? '', '0']);" \
+  "$V10EO2"
+prouver 'v10 1.390.225 : le programme ne suit pas l horloge' serveur/horloge-essai.ts \
+  "    poser(n);" "    void n;" \
+  "$V10EO2"
+prouver 'v10 1.390.225 : l horloge avance sans le jeton de la boîte' serveur/horloge-essai.ts \
+  "    if (!jetonValide(jeton, requete.headers['x-boite-essai'])) return reponse.code(404)" "    if (false) return reponse.code(404)" \
+  "$V10EO2"
+prouver 'v10 1.390.225 : le code du téléphone comparé au jour avancé' serveur/totp.ts \
+  "  const vrai = instantMs - joursDecales() * 86_400_000;" "  const vrai = instantMs;" \
+  "$V10EO2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

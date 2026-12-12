@@ -3,6 +3,7 @@
 // lignes, vérifiées contre les exemples officiels de la RFC (tests/socle/totp.test.ts).
 
 import { createHmac, randomBytes } from 'node:crypto';
+import { joursDecales } from './horloge-essai.ts';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -49,7 +50,9 @@ export function codeTotp(secret: Buffer, instantMs: number, chiffres = 6, pas = 
 export function verifierTotp(secretBase32: string, code: string, instantMs: number): boolean {
   if (!/^\d{6}$/.test(code)) return false;
   const secret = depuisBase32(secretBase32);
-  return [-1, 0, 1].some((d) => codeTotp(secret, instantMs + d * 30_000) === code);
+  // (1.390.225) L'horloge de l'essai décale « maintenant » ; le téléphone qui donne le code, lui, est à l'heure vraie.
+  const vrai = instantMs - joursDecales() * 86_400_000;
+  return [-1, 0, 1].some((d) => codeTotp(secret, vrai + d * 30_000) === code);
 }
 
 // L'adresse que l'application d'authentification lit dans le QR code.
