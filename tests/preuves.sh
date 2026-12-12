@@ -3125,7 +3125,7 @@ prouver "le fichier CNSS encore absent en ligne" $PC \
   "    fichierCnss: async (" "    fichierCnssAbsent: async (" \
   "$WC1"
 prouver "le fichier CNSS sans le matricule de la fiche" $PC \
-  "{ matricule: fiche.cnssEmployeur, code: fiche.cnssCode }" "{ matricule: '', code: fiche.cnssCode }" \
+  "{ matricule: String(fiche.cnssEmployeur || '').trim() || livre.cnssDuClient, code: fiche.cnssCode }" "{ matricule: '', code: fiche.cnssCode }" \
   "$WC1"
 prouver "le fichier CNSS fabriqué mais jamais téléchargé" $PC \
   "      telecharger(f.nom, f.contenu);
@@ -35541,6 +35541,44 @@ prouver $'v10 1.390.236 : le bouton de la liste promet un encaissement' modules/
   $'title="${lfAuLivreDe(d) ? `Déjà au livre' \
   $'title="${false ? `Déjà au livre' \
   $'la relance offre de la noter payée'
+
+# V10EZ (1.390.237, essai B du 14/07/2028) : la paie au cabinet — janvier, exercice clos, deux matricules CNSS.
+prouver $'v10 1.390.237 : le clos sans ecriture ne se dit pas' modules/personnel/ecrans/cabinet/paie.js \
+  $'const closSansEcriture = !!(L.exercice || {}).clos &&' \
+  $'const closSansEcriture = false &&' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : janvier ne se compare plus a decembre' modules/personnel/ecrans/cabinet/paie.js \
+  $'const avants = m === 1 ? (L.bulletinsDecembreAvant || []) :' \
+  $'const avants = m === 1 ? [] :' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : le bandeau du clos ne mene nulle part' modules/personnel/ecrans/cabinet/paie.js \
+  $'if (versExercice) versExercice.onclick = () =>' \
+  $'if (versExercice && false) versExercice.onclick = () =>' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : le matricule du client ne sert pas quand le dossier est vide' modules/personnel/ecrans/cabinet/paie.js \
+  $'|| String((L && L.cnssDuClient) || \'\').trim();' \
+  $';' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : les deux matricules ne se disent pas' modules/personnel/ecrans/cabinet/paie.js \
+  $'return a && b && a.replace' \
+  $'return false && a && b && a.replace' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : l avertissement des deux matricules n est pas pose' modules/personnel/ecrans/cabinet/paie.js \
+  $'${matriculesCnssDifferents(dossier, L)}${panneauFichierCnss' \
+  $'${panneauFichierCnss' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : le pont ne lit pas decembre de l annee d avant' web/public/plateforme/pont-cabinet.js \
+  $'Number(o.contenu.year) === Number(annee) - 1 &&' \
+  $'Number(o.contenu.year) === Number(annee) - 2 &&' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : le pont ne lit pas le matricule du client' web/public/plateforme/pont-cabinet.js \
+  $'String((modesPaie.get(ent) || {}).cnss || \'\')' \
+  $'String((modesPaie.get(ent) || {}).cnssX || \'\')' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.237 : la base ne donne pas le matricule du client' base/migrations/0255_cnss_du_client_au_cabinet.sql \
+  $'\'cnss\', d.contenu->\'cnss\')' \
+  $'\'cnss\', d.contenu->\'cnssX\')' \
+  $'janvier ne dit pas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

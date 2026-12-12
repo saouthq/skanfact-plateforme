@@ -75,7 +75,7 @@
     // 10.14.1 (DECL D2) — le fichier de télédéclaration du trimestre, par la MÊME fonction que le
     // processus principal qui l'écrira : ses refus se lisent AVANT le geste (9.4.2), chacun avec la
     // case qui le lève, et le bouton s'éteint par le même verdict (9.4.5).
-    const fichier = cnss.lignes.length ? KC.fichierCnssDuLivre(L, { matricule: dossier.cnssEmployeur, code: dossier.cnssCode }, s.annee, t) : null;
+    const fichier = cnss.lignes.length ? KC.fichierCnssDuLivre(L, { matricule: cnssEmployeurDe(dossier, L), code: dossier.cnssCode }, s.annee, t) : null;
     // Un trimestre EN COURS n'a pas encore tous ses bulletins : on le déclare une fois terminé (la
     // règle de « Marquer déposée » de l'app entreprise, 10.12.0) — sinon le fichier oublierait son
     // dernier mois, et le portail l'accepterait.
@@ -158,7 +158,7 @@
         ${paieCnssDuLivre(L, s.annee, t, cnss)}
         ${/* 1.344.0 — un trimestre EN COURS ne se dépose pas (la phrase du fichier le dit) : « Déposée ? Range son
               accusé » y proposait le contraire, dix lignes plus haut. */''}${trimEnCours ? '' : paieAccuseCnss(dossier, s.annee, t)}
-        ${panneauFichierCnss(dossier, fichier, trimEnCours, P.client)}
+        ${matriculesCnssDifferents(dossier, L)}${panneauFichierCnss(dossier, fichier, trimEnCours, P.client)}
         ${/* (plateforme) 1.65.0 — l'état récapitulatif des salaires déclarés, celui de l'entreprise, imprimé. */''}
         <div class="ctrl-geste mt"><button type="button" class="btn btn-sm" id="pa-etat">Imprimer l'état récapitulatif</button>
           <span class="small muted">Les cotisations du trimestre sur le total des salaires, au taux du régime, dans l'ordre du formulaire.</span></div>`
@@ -355,10 +355,15 @@
   function paieLeMois(dossier, L, annee, m, bulletins, P, o) {
     const s = livresState;
     const moisAvant = m === 1 ? 12 : m - 1;
-    const avants = m === 1 ? [] : KC.bulletinsDuMois(L, annee, moisAvant);
+    // (1.390.237, essai B du 14/07/2028) Janvier se compare à décembre de l'année d'avant : les quatre salariés de Samia,
+    // payés en décembre 2026, se disaient « nouveau ce mois » et « 4 embauches ce mois » en janvier 2027.
+    const avants = m === 1 ? (L.bulletinsDecembreAvant || []) : KC.bulletinsDuMois(L, annee, moisAvant);
     const avantDe = b => avants.find(x => x.salarieId === b.salarieId);
     const masse = KC.masseSalariale(bulletins), masseAvant = KC.masseSalariale(avants);
     const ecart = (a, b0) => (avants.length ? `${a - b0 >= 0 ? '+' : '−'} ${money(Math.abs(KC.round3(a - b0)))} sur ${KC.moisPaie(moisAvant)}` : '');
+    // (1.390.237, essai B du 14/07/2028) Des bulletins validés dans un exercice clos : leur écriture ne peut pas s'y écrire.
+    // L'étape restait orange, sans phrase ni geste ; elle dit pourquoi, et un bandeau mène à « Rouvrir ».
+    const closSansEcriture = !!(L.exercice || {}).clos && bulletins.length > 0 && !o.auBrouillard && !bulletins.every(b => o.etatDe(b) === 'ecrite');
     // La frise : cinq étapes, la date de chacune, celle où l'on est.
     const E = [
       // (1.388.82, CE-04) Aucun salarié déclaré : rien n'est passé, l'étape ne se coche pas (une coche verte sur le vide).
@@ -369,7 +374,7 @@
       ['Bulletins', !P.n ? (P.manquants ? `${P.manquants} à faire` : 'aucun à faire') : P.mode === 'seule' ? `faits par ${P.client}${P.enAttente.length ? ` · ${pl(P.enAttente.length, 'correction proposée', 'corrections proposées')}` : P.verifies ? ' · vérifiés' : ''}`
         : P.valides ? `${pl(P.n, 'validé', 'validés')} le ${jourCourt(P.valideLe)}` : P.approuves && P.accordRequis ? `approuvés par ${P.client} le ${jourCourt(P.approuveLe)}`
           : P.envoyes && P.accordRequis ? `envoyés à ${P.client} le ${jourCourt(P.envoyeLe)}` : `${pl(P.n, 'préparé', 'préparés')}${P.manquants ? `, ${P.manquants} à faire` : ''}`, P.n > 0 && !P.manquants && (P.valides || P.mode === 'seule' || P.mode === 'sans')],
-      ['Écriture de paie', o.auBrouillard ? `au brouillard${o.paieAttendSonJour ? ` · se valide le ${jourCourt(o.paieAttendSonJour)}` : ''}` : bulletins.some(b => o.etatDe(b) === 'ecrite') ? 'validée' : `datée du dernier jour du mois`, bulletins.length > 0 && bulletins.every(b => o.etatDe(b) === 'ecrite')],
+      ['Écriture de paie', o.auBrouillard ? `au brouillard${o.paieAttendSonJour ? ` · se valide le ${jourCourt(o.paieAttendSonJour)}` : ''}` : bulletins.some(b => o.etatDe(b) === 'ecrite') ? 'validée' : closSansEcriture ? `l'exercice ${annee} est clos : à rouvrir pour l'écrire` : `datée du dernier jour du mois`, bulletins.length > 0 && bulletins.every(b => o.etatDe(b) === 'ecrite')],
       // (1.247.0) Un virement revenu : le salaire n'est pas payé, quoi que dise le bulletin.
       ((rev) => ['Salaires payés', rev ? `${rev > 1 ? `${rev} virements revenus` : '1 virement revenu'}` : P.payes && P.payes === P.n ? (P.n > 1 ? `les ${P.n}` : 'le seul') : P.payes ? `${P.payes} sur ${P.n}` : `par ${P.client}`, P.n > 0 && P.payes === P.n && !rev])(KC.virementsRevenus(L.releves || [], bulletins, o.nomDe).length),
       ((D) => ['Déclarés', D.dit, D.fait])(paieDeclares(dossier, L, annee, m, bulletins))];
@@ -389,6 +394,7 @@
     // tenue ailleurs (ses paquets, ou des écritures passées au journal). L'écran disait « 0 salarié » sans dire où elle était.
     const Hx = !P.actifs ? salairesHorsBulletins(L, annee) : null;
     const bandeaux = [
+      closSansEcriture ? `<div class="cp-pa-bandeau" id="pa-clos">L'exercice ${esc(annee)} est clos : l'écriture de paie ${esc(KC.deMois(KC.moisPaie(m)))} ne peut pas s'y écrire. Rouvre l'exercice (le motif est exigé), puis reviens ici : elle s'écrira. <button type="button" class="btn btn-sm" id="pa-vers-exercice">Rouvrir l'exercice ${esc(annee)}…</button></div>` : '',
       Hx && (Hx.ailleurs || Hx.brouillard) ? `<div class="cp-pa-bandeau gris" id="pa-ailleurs">Aucun salarié n'est déclaré ici, mais les livres de ${esc(annee)} portent des salaires. ${esc(phraseAilleurs(Hx, P.client))} Pour faire les bulletins ici, déclare ses salariés.</div>` : '',
       P.mode === 'sans' ? `<div class="cp-pa-bandeau gris" id="pa-sans">${esc(P.client)} fait sa paie seul dans SkanFact : le Cabinet la lit et la passe en comptabilité. Pour la vérifier ou la tenir, ${esc(P.client)} le choisit dans « Qui fait ma paie ».</div>` : '',
       P.mode === 'seule' && !P.enAttente.length ? `<div class="cp-pa-bandeau" id="pa-seule">Le cabinet ne change un bulletin fait par ${esc(P.client)} qu'avec son accord : il prépare la correction (avant, après), ${esc(P.client)} l'accepte d'un geste dans SkanFact, et la trace reste. Refusée, elle reste une remarque.</div>` : '',
@@ -1059,6 +1065,14 @@
     if (!dem.recueLe) return `Demandé à ${qui} le ${jour(dem.demandeeLe)}.`;
     return dem.reponse ? `${qui} a répondu le ${jour(dem.recueLe)} : « ${String(dem.reponse).slice(0, 80)} ».` : `${qui} a envoyé une pièce le ${jour(dem.recueLe)} (Pièces reçues).`;
   }
+  // (1.390.237, essai B du 14/07/2028) Le matricule CNSS de l'employeur vivait en deux endroits qui ne se parlaient pas : la
+  // fiche de l'entreprise (celle du client) et la fiche du dossier (au cabinet). Celle du dossier prime ; vide, celle du
+  // client sert ; les deux remplies et différentes, l'écran le dit avant le fichier.
+  const cnssEmployeurDe = (dossier, L) => String((dossier && dossier.cnssEmployeur) || '').trim() || String((L && L.cnssDuClient) || '').trim();
+  const matriculesCnssDifferents = (dossier, L) => {
+    const a = String((dossier && dossier.cnssEmployeur) || '').trim(), b = String((L && L.cnssDuClient) || '').trim();
+    return a && b && a.replace(/\s/g, '') !== b.replace(/\s/g, '') ? `<div class="warn-box mb" id="pa-cnss-deux"><div><b>Deux matricules CNSS employeur</b> — la fiche du dossier porte <b>${esc(a)}</b>, celle ${esc(deNom(dossier.name || 'du client'))} porte <b>${esc(b)}</b>. Le fichier et les bulletins du cabinet prennent celui du dossier : corrige celui qui est faux.</div><button type="button" class="btn btn-sm" data-pa-emp="employeur">Ouvrir la fiche du dossier…</button></div>` : '';
+  };
   // « la fiche d'Amira », jamais « la fiche de Amira » (Cabinet 1.0.0 : l'élision).
   // (1.387.0, issue 10) Un prénom en H ou en Y ne s'élide pas : « de Hatem », « de Youssef ».
   let echapPaiePose = false;
@@ -1144,7 +1158,7 @@
       // (plateforme) 1.72.0 — et, de sa fiche, son adresse (en tête du document ; sa dernière ligne fait la ville du « le … »)
       // et son gérant (qui signe les documents du personnel). La paie du dossier porte ses congés et ses avances, et ses
       // réglages sont ceux du dossier : ceux du SkanFact du client, s'il y tient sa paie.
-      const societe = { name: dossier.name || '', address: dossier.adresse || '', matricule: dossier.matricule || '', cnss: dossier.cnssEmployeur || '',
+      const societe = { name: dossier.name || '', address: dossier.adresse || '', matricule: dossier.matricule || '', cnss: cnssEmployeurDe(dossier, livresState.livre),
         cnssCode: dossier.cnssCode || '', managerName: dossier.gerant || '', currency: 'DT' };
       const d = { employees: paie.employees, payslips: paie.payslips, leaves: paie.leaves || [], advances: paie.advances || [],
         payrollSettings: reglagesPaie(dossier, livresState.livre) };
@@ -1346,6 +1360,8 @@
     const redraw = () => drawLivres(root, dossier);
     const versSaisie = $('#pa-hors-saisie', el);
     if (versSaisie) versSaisie.onclick = () => navigate(`#/dossier/${encodeURIComponent(dossier.id)}/comptabilite/saisie/${s.annee}`);
+    const versExercice = $('#pa-vers-exercice', el);
+    if (versExercice) versExercice.onclick = () => navigate(`#/dossier/${encodeURIComponent(dossier.id)}/comptabilite/exercice/${s.annee}`);
     const mois = $('#pa-mois', el);
     if (mois) mois.onchange = () => { s.paieMois = Number(mois.value) || 1; s.paieBul = null; redraw(); };
     // (plateforme) 1.235.0 — les cinq vues, le bulletin ouvert à côté, et les gestes du parcours (docs/revue-paie-cabinet.md).

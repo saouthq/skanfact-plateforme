@@ -853,6 +853,11 @@
     livre.salaries = objets.filter((/** @type {any} */ o) => o.collection === 'employees').map((/** @type {any} */ o) => salarieDe(o.contenu));
     livre.bulletins = objets.filter((/** @type {any} */ o) => o.collection === 'payslips' && Number(o.contenu.year) === Number(annee))
       .map((/** @type {any} */ o) => bulletinDe(o.contenu, ecritureDuMois(`${o.contenu.year}-${String(o.contenu.month).padStart(2, '0')}`)));
+    // 1.390.237 — décembre de l'année d'avant, lu seulement : janvier se compare à lui (« nouveau ce mois » pour tous, sinon).
+    livre.bulletinsDecembreAvant = objets.filter((/** @type {any} */ o) => o.collection === 'payslips' && Number(o.contenu.year) === Number(annee) - 1 && Number(o.contenu.month) === 12)
+      .map((/** @type {any} */ o) => bulletinDe(o.contenu, null));
+    // 1.390.237 — le matricule CNSS employeur de la fiche du client : celui du dossier vide, c'est lui qui sert.
+    livre.cnssDuClient = String((modesPaie.get(ent) || {}).cnss || '').trim();
     // 1.67.0 — les réglages de paie du client qui tient sa paie dans SkanFact : l'écran calcule ses bulletins avec eux.
     livre.reglagesPaie = reglagesDuClient(ent);
     livre.modePaie = modesPaie.get(ent) || null;
@@ -2297,7 +2302,7 @@
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       const livre = await livreEtPaie(o.dossierId, o.annee);
       const fiche = /** @type {Record<string, any>} */ ((fiches.get(o.dossierId) || { contenu: {} }).contenu);
-      const f = KC.fichierCnssDuLivre(livre, { matricule: fiche.cnssEmployeur, code: fiche.cnssCode }, Number(o.annee), Number(o.trimestre));
+      const f = KC.fichierCnssDuLivre(livre, { matricule: String(fiche.cnssEmployeur || '').trim() || livre.cnssDuClient, code: fiche.cnssCode }, Number(o.annee), Number(o.trimestre));
       if (!f.ok) return { ok: false, refus: f.refus };
       telecharger(f.nom, f.contenu);
       return { ok: true, path: f.nom, nom: f.nom, lignes: f.lignes, total: f.total, avertissements: f.avertissements, renomme: false };
