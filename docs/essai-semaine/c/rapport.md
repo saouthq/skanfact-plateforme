@@ -8,7 +8,7 @@
 
 ## Les dix choses à corriger d'abord (pour ce profil de grossiste)
 
-1. **Suivi des chèques et des traites** : « en portefeuille → déposé → encaissé / impayé / endossé » ; un impayé n'est pas un « paiement supprimé » (aujourd'hui, seul geste : supprimer, sans trace).
+1. ~~Suivi des chèques et des traites~~ **corrigé dans la version vue en février** : remise en banque, encaissement à l'échéance, « revenu impayé » avec frais et trace (voir `mois-2027-02.md`). Reste : lot de traites 30/60/90, endossement à un fournisseur, marque « impayé » sur la fiche client.
 2. **Balance âgée / carnet de crédit** : qui me doit quoi, depuis quand (0-30 / 30-60 / 60-90 / plus), avec plafond de crédit visible au moment de vendre.
 3. **Coût de revient à l'importation** : droits de douane, FODEC, transit, transport répartis sur les lignes de l'achat ; TVA à l'import ; saisie d'une « quittance de douane » (taux À VÉRIFIER).
 4. **Reprise de l'ancien logiciel** : rapprochement des colonnes **par le titre** et non par la position (aujourd'hui le prix d'achat devient le prix de vente), ignorer les lignes d'en-tête, importer les **soldes dus**, le plafond, la remise, le type de client, les **dépôts** par ligne, plusieurs prix par article, lire tous les onglets.
@@ -28,6 +28,12 @@
 - Toujours là, à ne pas oublier : suivi des effets (chèque, traite, impayé), balance âgée, coût de revient à l'import, téléphone qui demande « Mettre à jour ».
 - **Joués depuis** : import de 8 salariés (par titre de colonne : bien), 8 bulletins de novembre, **réouverture d'une période avec motif** (bien).
 - **Non testés** (honnêtement) : congés, loi de finances 2027, jour d'échéance réel d'un chèque (le serveur est au 12/12/2026), fin de l'essai de 30 jours, relevé de banque et rapprochement, caisse tactile, lecture d'une facture d'achat nationale par l'IA.
+
+## Mise à jour de février 2027
+
+- **Prix** : Essentiel 390 DT HT/an, Complet 690 DT HT/an (paie jusqu'à 20 salariés, comptabilité complète, deux caisses, deux établissements). **Question à lever avant de vendre à un grossiste** : un dépôt est-il un « établissement » ? Si Mokhtar en a trois.
+- **Fin d'essai** : lecture seule à J+38 (30 jours + 7 de grâce), réglable par virement ou chèque uniquement.
+- Les « dix choses » : la n° 1 est traitée ; les autres restent à revérifier à chaque version.
 
 ## Ce qui donne envie (à montrer en démonstration)
 
