@@ -3274,10 +3274,21 @@
     // (1.387.78, issue 14 ENTSOCLE-20) Une entrée dont la page est fermée (la caisse « Prochainement ») laissait « Créer » à
     // moitié vide : la place revient aux gestes suivants du métier, sans doublon de touche.
     if (role !== 'commercial' && role !== 'caissier' && role !== 'lecture') {
-      for (const k of ['facture', 'devis', 'client', 'article', 'depense', 'photo', 'mouvement', 'inventaire']) {
+      // (1.390.235, essai B du 12/07/2028) Chez un traiteur, la caisse fermée, « Créer » perdait le Devis, son geste de tous les
+      // jours : « Facture » passait d'abord, et sa touche D était celle de « Dépense ». L'entreprise qui fait des devis les
+      // voit passer avant la facture, et une touche déjà prise cède la place à une autre lettre du mot.
+      const faitDesDevis = (data.documents || []).some(x => x.type === 'devis');
+      const suite = faitDesDevis ? ['devis', 'facture'] : ['facture', 'devis'];
+      for (const k of [...suite, 'client', 'article', 'depense', 'photo', 'mouvement', 'inventaire']) {
         if (actions.length >= 4) break;
-        const x = A[k];
-        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }
+        let x = A[k];
+        if (!finissable(k) || actions.includes(x)) continue;
+        if (actions.some(y => y[3] === x[3])) {
+          const libre = [...x[1].toUpperCase().normalize('NFD').replace(/[^A-Z]/g, '')].find(l => !actions.some(y => y[3] === l));
+          if (!libre) continue;
+          x = [x[0], x[1], x[2], libre, x[4]];
+        }
+        actions.push(x); pris.push(k);
       }
     }
     // (1.390.70) Au téléphone, le « Nouveau… » d'une liste se cache quand le « + » du bas fait la même chose : la page le
@@ -8479,6 +8490,9 @@
         // (1.360.1) Un client à l'étranger n'a pas de matricule tunisien : l'encart ne le lui réclame plus (le jumeau des
         // fournisseurs, 1.311.0). Il se reconnaît, comme dans la liste des clients, à la devise de sa fiche.
         cl && !String(cl.matricule || '').trim() && cl.currency && C.normCurrency(cl.currency) !== C.normCurrency(co.currency) ? [true, 'Client à l\'étranger : sans matricule tunisien', ''] :
+        // (1.390.235, essai B du 12/07/2028) Un devis n'est pas une pièce fiscale : pour une famille qui marie sa fille, le voyant
+        // orange « obligatoire pour une entreprise » alarmait sans raison. Il le dit, sans compter de point à régler.
+        isQ && cl && !String(cl.matricule || '').trim() ? [true, 'Sans matricule : un devis s\'en passe (la facture d\'une entreprise le demandera)', ''] :
         [!!(cl && String(cl.matricule || '').trim()), !cl ? 'Le client n\'est pas choisi' : String(cl.matricule || '').trim() ? 'Le client a son matricule' : 'Le client n\'a pas de matricule (obligatoire pour une entreprise)', cl && !String(cl.matricule || '').trim() ? '<button type="button" class="lien" data-avant="client">Sa fiche</button>' : ''],
         [!tvaFausse, tvaFausse ? (C.assujettiTVA(co) ? 'Aucune ligne ne porte de TVA' : 'Une ligne porte de la TVA que ton régime ne facture pas') : doc.export ? 'Vente à l\'exportation : aucune TVA' : C.assujettiTVA(co) ? 'Chaque ligne a sa TVA' : 'La mention « TVA non applicable » s\'imprime', ''],
       ];

@@ -35456,6 +35456,60 @@ prouver $'v10 1.390.234 : la page des achats dit encore ton cabinet la saisit' m
   $'\'ton cabinet la saisit\'' \
   $'la photo part dans le fil, la page la suit'
 
+# V10EX (1.390.235, essai B du 11/07/2028) : les mois manquants d'un dossier se disent par plages qui se suivent.
+prouver $'v10 1.390.235 : les mois manquants se disent de a a malgre un trou' web/public/v10/cabinet/cabcore.js \
+  $'if (p && addMonth(p[1], 1) === x) p[1] = x;' \
+  $'if (p) p[1] = x;' \
+  $'un trou dans la suite se dit'
+prouver $'v10 1.390.235 : le mail de relance affirme la suite des mois' web/public/v10/cabinet/cabcore.js \
+  $'    const intervalle = longue ? plagesDeMois(miss) : \'\';' \
+  $'    const intervalle = longue ? `${de(monthLabel(miss[0]))} à ${monthLabel(miss[miss.length - 1])}` : \'\';' \
+  $'un trou dans la suite se dit'
+prouver $'v10 1.390.235 : quatre plages enumerees au lieu de entre' web/public/v10/cabinet/cabcore.js \
+  $'    if (plages.length > 3) return' \
+  $'    if (false) return' \
+  $'au-delà de trois plages'
+
+# V10EX (1.390.235, essai A du 12/07/2028) : la déclaration du mois déposée et payée par le cabinet ne se propose plus à la gérante.
+prouver $'v10 1.390.235 : le depot du cabinet ignore quand la gerante fait sa paie' modules/personnel/ecrans/entreprise/paie.js \
+  $'return x ? depotDuCabinet(' \
+  $'return x && paieMode() !== \'sans\' ? depotDuCabinet(' \
+  $'disent « payée par ton cabinet »'
+prouver $'v10 1.390.235 : le paiement du cabinet jamais lu' modules/socle/ecrans/entreprise/app-2.js \
+  $'payeeLe: d.payee && d.payee.le ? String(d.payee.le).slice(0, 10) : \'\'' \
+  $'payeeLe: \'\'' \
+  $'disent « payée par ton cabinet »'
+prouver $'v10 1.390.235 : le panneau du mois offre encore marquer payee' modules/personnel/ecrans/entreprise/paie.js \
+  $': depM && depM.payeeLe ? `<span' \
+  $': false ? `<span' \
+  $'disent « payée par ton cabinet »'
+prouver $'v10 1.390.235 : la pastille dit a verser une declaration payee' modules/personnel/ecrans/entreprise/paie.js \
+  $'return deposee && deposee.payeeLe ? [\'ok\', \'déclarée\'] :' \
+  $'return false ? [\'ok\', \'déclarée\'] :' \
+  $'disent « payée par ton cabinet »'
+prouver $'v10 1.390.235 : l etape dit encore a verser' modules/personnel/moteur/core-paie.js \
+  $': depot && depot.le && depot.payeeLe ? `la retenue' \
+  $': false ? `la retenue' \
+  $'disent « payée par ton cabinet »'
+prouver $'v10 1.390.235 : la ligne garde son geste une fois payee par le cabinet' modules/personnel/ecrans/entreprise/paie.js \
+  $'payeE && !fE ? \'\' : fE ? retirer(' \
+  $'fE ? retirer(' \
+  $'disent « payée par ton cabinet »'
+
+# V10EX (1.390.235, essai B du 12/07/2028) : « Créer » garde le devis d'un traiteur ; un devis se passe de matricule.
+prouver $'v10 1.390.235 : le traiteur perd le devis derriere la facture' modules/socle/ecrans/entreprise/app-1.js \
+  $'const suite = faitDesDevis ? [\'devis\', \'facture\'] : [\'facture\', \'devis\'];' \
+  $'const suite = [\'facture\', \'devis\'];' \
+  $'« Créer » garde quatre gestes'
+prouver $'v10 1.390.235 : une touche prise ecarte le devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'x = [x[0], x[1], x[2], libre, x[4]];' \
+  $'continue;' \
+  $'« Créer » garde quatre gestes'
+prouver $'v10 1.390.235 : le devis d une famille garde le voyant orange du matricule' modules/socle/ecrans/entreprise/app-1.js \
+  $'isQ && cl && !String(cl.matricule || \'\').trim() ? [true,' \
+  $'false ? [true,' \
+  $'l\'acompte s\'annonce comme il naîtra'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

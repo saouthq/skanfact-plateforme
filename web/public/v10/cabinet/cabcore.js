@@ -1294,11 +1294,21 @@
 
   // Ce qui manque, dit en une ligne. Au-delà de trois mois on donne l'intervalle : une énumération de
   // onze mois n'est plus lue, elle est vue comme un pavé — que ce soit dans un tableau ou dans un mail.
+  // (1.390.235, essai B du 11/07/2028) « de… à » affirme que les mois se suivent : « 12 mois, de février 2027 à février
+  // 2028 » cachait janvier 2028, saisi. Les mois se disent par plages qui se suivent ; au-delà de trois plages, « entre ».
+  function plagesDeMois(months) {
+    const m = (months || []).slice().sort(), plages = [];
+    m.forEach(x => { const p = plages[plages.length - 1]; if (p && addMonth(p[1], 1) === x) p[1] = x; else plages.push([x, x]); });
+    if (plages.length > 3) return `entre ${monthLabel(m[0])} et ${monthLabel(m[m.length - 1])}`;
+    const dit = plages.map(([a, b]) => (a === b ? monthLabel(a)
+      : `${de(a.slice(0, 4) === b.slice(0, 4) ? monthLabel(a).split(' ')[0] : monthLabel(a))} à ${monthLabel(b)}`));
+    return dit.length > 1 ? `${dit.slice(0, -1).join(', ')} et ${dit[dit.length - 1]}` : dit[0];
+  }
   function missingLabel(months) {
     const m = months || [];
     if (!m.length) return '';
     return m.length > 3
-      ? `${pl(m.length, 'mois', 'mois')}, ${de(monthLabel(m[0]))} à ${monthLabel(m[m.length - 1])}`
+      ? `${pl(m.length, 'mois', 'mois')}, ${plagesDeMois(m)}`
       : monthListLabel(m);
   }
 
@@ -1309,7 +1319,7 @@
     const miss = row.missingMonths || [];
     const mois = miss.map(monthLabel);
     const longue = miss.length > 3;
-    const intervalle = longue ? `${de(monthLabel(miss[0]))} à ${monthLabel(miss[miss.length - 1])}` : '';
+    const intervalle = longue ? plagesDeMois(miss) : '';
     // (plateforme) Plus de paquet à fabriquer ni de mois à clôturer : le client enregistre ses pièces
     // dans SkanFact, et le cabinet les voit dans ses livres dès qu'elles y sont (C14).
     const sujet = mois.length

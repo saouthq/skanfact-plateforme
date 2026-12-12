@@ -205,6 +205,7 @@
     // le trimestre court, due ensuite avec sa date limite (celle du calendrier, `dateLimiteSociale`).
     const qn = `${q}${q === 1 ? 'er' : 'e'}`, trimFini = today() > addDays(`${y}-${String(q * 3).padStart(2, '0')}-01`, daysInMonth(y, q * 3) - 1);
     const retenueDit = dmFaite ? `la retenue ${dmFaite.paidDate ? `payée le ${fmtDate(dmFaite.paidDate)}` : `déposée le ${fmtDate(dmFaite.filedAt)}`}`
+      : depot && depot.le && depot.payeeLe ? `la retenue déposée et payée le ${fmtDate(depot.payeeLe)} par ton cabinet`
       : depot && depot.le ? `la retenue déposée le ${fmtDate(depot.le)} par ton cabinet, à verser` : `la retenue avec la déclaration ${deMoisPaie(m)}`;
     const cnssDit = cnssDeposee ? `CNSS du ${qn} trimestre déposée` : trimFini ? `la CNSS du ${qn} trimestre avant le ${fmtDate(dateLimiteSociale(data, 'cnss', y, q))}` : 'la CNSS au trimestre';
     const tousPayes = L.length > 0 && !manque.length && payes.length === L.length, tousRemis = tousPayes && remis.length === L.length;
@@ -227,7 +228,7 @@
       // (1.355.7) L'étape est FAITE quand ce qui se déclare à ce jour l'est : la retenue du mois (rien à déclarer quand le
       // mois ne retient rien), et la CNSS une fois son trimestre fini. Octobre déclaré et payé restait « en cours » jusqu'à
       // la CNSS de janvier, sous une pastille « déclarée » ; et la retenue ne comptait pas (la CNSS déposée suffisait).
-      { titre: 'Déclarer', fait: tousRemis && (!!dmFaite || impots < 0.0005) && (cnssDeposee || !trimFini), dit: `${retenueDit} · ${cnssDit}` }
+      { titre: 'Déclarer', fait: tousRemis && (!!dmFaite || !!(depot && depot.payeeLe) || impots < 0.0005) && (cnssDeposee || !trimFini), dit: `${retenueDit} · ${cnssDit}` }
     ];
     // Une seule étape « ici » : la première qui n'est pas faite.
     let ici = false;

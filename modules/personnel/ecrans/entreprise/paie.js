@@ -2401,7 +2401,8 @@
         // (1.390.48) Déposée par le cabinet, elle reste « à verser » (« en retard » après sa date limite) : passé le 28, la
         // pastille disait « non déclarée » au-dessus de la ligne « déposée le … par ton cabinet ».
         const deposee = depotDeLaDeclaration(`dm-${ym}`, relireDepotPaie), passee = dE.dueDate < C.today();
-        return deposee ? (passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
+        // (1.390.235) Déposée ET payée par le cabinet : le mois est déclaré.
+        return deposee && deposee.payeeLe ? ['ok', 'déclarée'] : deposee ? (passee ? ['rouge', 'en retard'] : ['ambre', 'à verser']) : passee ? ['rouge', 'non déclarée'] : ['ambre', 'à déclarer'];
       }
       return ['ok', 'déclarée'];
     };
@@ -2590,7 +2591,9 @@
     // ou tant que les livres ne sont pas lus (l'écran garde alors « déposée et payée », qui reste juste).
     function depotDeLaDeclaration(id, quandLu) {
       const x = /^dm-(\d{4})-(\d{2})$/.exec(id || '');
-      return x && paieMode() !== 'sans' ? depotDuCabinet(`${x[1]}-${x[2]}`, quandLu) : null;
+      // (1.390.235) Quel que soit celui qui fait la paie : la déclaration du mois est UNE (la TVA et les retenues sur les
+      // salaires) ; déposée par le cabinet, sa part paie l'est aussi. Chez Amira, qui fait sa paie, le dépôt du cabinet était ignoré.
+      return x ? depotDuCabinet(`${x[1]}-${x[2]}`, quandLu) : null;
     }
     // (1.355.7) Les livres du cabinet lus, la Paie se redessine — jamais par-dessus une fenêtre ouverte ni sous un champ en cours
     // de frappe (la frise, la pastille du mois et les déclarations lisent le même dépôt).
@@ -4951,7 +4954,7 @@
         const fP = filed(`cnss-${py}-T${pq}`), fE = filed(`dm-${ye}-${String(me).padStart(2, '0')}`);
         const dit = f => f.paidDate ? `payée le ${C.fmtDate(f.paidDate)}` : `déposée le ${C.fmtDate(f.date || f.filedAt || '')}`.replace(/ le $/, '');
         const idP = `cnss-${py}-T${pq}`, idE = `dm-${ye}-${String(me).padStart(2, '0')}`;
-        const depE = !fE ? depotDeLaDeclaration(idE, relireDepot) : null;
+        const depE = !fE ? depotDeLaDeclaration(idE, relireDepot) : null, payeE = !!(depE && depE.payeeLe);
         // (1.248.1) Une ligne notée payée garde sa référence et son geste de retour : le « Annuler » du message s'efface en
         // six secondes, et une date ou un compte faux ne se corrigeait plus que trois panneaux plus bas (recette du 02/11).
         const refDe = (f, d0) => f && f.reference ? `réf. ${f.reference}` : d0;
@@ -4968,7 +4971,7 @@
           // (1.248.0) Un trimestre sans aucun bulletin dans SkanFact n'est pas « 0,000 DT en retard » : la paie était tenue
           // ailleurs (ou pas encore saisie) ; on le dit, sans montant ni retard (recette du 02/11).
           ...(!fP && !cP.slips ? (!presentsDu(py, pq) ? [] : [['echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, 'aucun bulletin dans SkanFact pour ce trimestre : la paie était tenue ailleurs ?', `avant le ${C.fmtDate(cP.dueDate)}`, null, false, '']]) : [[fP ? 'coche' : 'echeance', `CNSS du ${C.quarterLabel(pq)} ${py}`, refDe(fP, `${pl(cP.employees, 'salarié')} · ${pl(cP.slips, 'bulletin')}`), fP ? dit(fP) : `avant le ${C.fmtDate(cP.dueDate)}`, cP.total, !fP && cP.dueDate < auj, fP ? retirer(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : due.some(x => x.id === idP) ? geste(idP, `la déclaration CNSS du ${C.quarterLabel(pq)} ${py}`) : '']]),
-          [fE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && dE.dueDate < auj, fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE).replace(/ data-file=/, ' data-file-v=') : ''],
+          [fE || payeE ? 'coche' : 'echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} : retenues et taxes sur les salaires`, refDe(fE, fE && fE.parCabinet ? `déposée le ${C.fmtDate(fE.filedAt)} par ton cabinet` : payeE ? `déposée le ${C.fmtDate(depE.le)} et payée par ton cabinet` : depE ? `déposée le ${C.fmtDate(depE.le)} par ton cabinet · il te reste à la verser` : modeD === 'sans' ? 'tu la déposes avec la TVA du mois' : 'ton cabinet la prépare · tu verses le montant'), fE ? dit(fE) : payeE ? `payée le ${C.fmtDate(depE.payeeLe)}` : `avant le ${C.fmtDate(dE.dueDate)}`, dE.total, !fE && !payeE && dE.dueDate < auj, payeE && !fE ? '' : fE ? retirer(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`) : dE.salaries ? geste(idE, `les retenues et taxes sur les salaires ${/^[aeiouyéè]/i.test(MONTHS_LONG[me - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[me - 1]} ${ye}`, !!depE).replace(/ data-file=/, ' data-file-v=') : ''],
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
           ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, ''],
           ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, ''],
@@ -4993,6 +4996,7 @@
           <div class="inline pa-dm-g"><button type="button" class="btn btn-sm" id="dm-csv">Exporter en CSV</button>${(() => {
             const fm = filed(`dm-${y}-${String(dmMois).padStart(2, '0')}`), depM = !fm ? depotDeLaDeclaration(`dm-${y}-${String(dmMois).padStart(2, '0')}`, relireDepot) : null;
             return fm ? `<span class="small muted" id="dm-paye">${fm.paidDate ? `${fm.parCabinet ? `déposée le ${h(C.fmtDate(fm.filedAt))} par ton cabinet · payée le` : 'déposée et payée le'} ${h(C.fmtDate(fm.paidDate))} · ${h(C.money(Number(fm.amount) || 0, cur))}` : 'déposée'}</span><button type="button" class="btn btn-sm" id="dm-file">${fm.parCabinet ? 'Retirer le paiement' : 'Retirer la mention'}</button>`
+              : depM && depM.payeeLe ? `<span class="small muted" id="dm-depot">déposée le ${h(C.fmtDate(depM.le))} et payée le ${h(C.fmtDate(depM.payeeLe))} par ton cabinet</span>`
               : `${depM ? `<span class="small muted" id="dm-depot">déposée le ${h(C.fmtDate(depM.le))} par ton cabinet</span>` : ''}<button type="button" class="btn btn-sm" id="dm-file"${enCoursDm ? ` disabled title="${h(enCoursDm)}"` : ''}>${lfIc('coche', 15, 2.4)} ${depM ? 'Marquer payée…' : 'Marquer déposée et payée…'}</button>${enCoursDm ? `<span class="small muted" id="dm-encours">${h(enCoursDm)}</span>` : ''}`;
           })()}</div>`
             : `<div class="empty" id="dm-vide">Aucun bulletin en ${h(MONTHS_LONG[dmMois - 1])} ${y} : la paie n'ajoute rien à la déclaration de ce mois-là.</div>`}

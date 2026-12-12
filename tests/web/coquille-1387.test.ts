@@ -276,6 +276,28 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     expect(creer.map((a) => a.page)).not.toContain('caisse');
     expect(creer.length).toBe(4);
     expect(new Set(creer.map((a) => a.touche)).size).toBe(creer.length);
+    // (1.390.235, essai B du 12/07/2028) Un traiteur, la caisse « à venir » : qui fait des devis les retrouve dans « Créer »
+    // (ils cédaient la place à la facture, et leur touche D était celle de « Dépense ») ; sans devis, la facture reste.
+    const traiteur = await p.evaluate(() => {
+      const w = window as unknown as { __data: { company: { activity: string }; documents: { type: string }[] }; __creer: () => { actions: { titre: string; touche: string }[] } };
+      const av = window as unknown as { __aVenir?: string[] | undefined };
+      const avant = av.__aVenir, docs = w.__data.documents;
+      av.__aVenir = ['caisse'];
+      w.__data.company.activity = 'restauration';
+      w.__data.documents = (docs || []).filter((d) => d.type !== 'devis');
+      const sans = w.__creer().actions;
+      w.__data.documents = [...w.__data.documents, { type: 'devis' }];
+      const avec = w.__creer().actions;
+      w.__data.documents = docs;
+      w.__data.company.activity = '';
+      av.__aVenir = avant;
+      return { sans, avec };
+    });
+    expect(traiteur.avec.map((a) => a.titre)).toContain('Devis');
+    expect(traiteur.avec.map((a) => a.titre)).toContain('Dépense');
+    expect(new Set(traiteur.avec.map((a) => a.touche)).size).toBe(traiteur.avec.length);
+    expect(traiteur.sans.map((a) => a.titre)).toContain('Facture');
+    expect(traiteur.sans.map((a) => a.titre)).not.toContain('Devis');
     // Une pièce figée (ici un brouillon d'un mois clôturé) ne se modifie plus : ses raccourcis ne promettent ni « Ajouter un
     // article » ni « Émettre ».
     await p.reload();

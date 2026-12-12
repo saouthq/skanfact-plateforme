@@ -5430,7 +5430,9 @@
     const lu = livresCabinetLus;
     if ((lu.enCours && !lu.garde) || lu.illisible) return null;
     const d = (lu.declarations || []).find(x => x && x.type === 'mensuelle' && String(x.periode) === String(periode));
-    return d && d.deposee && d.deposee.le ? { le: String(d.deposee.le).slice(0, 10), reference: d.deposee.reference || '' } : null;
+    // (1.390.235, essai A du 12/07/2028) Et le jour où il l'a payée, s'il l'a fait : « Marquer déposée et payée… » restait
+    // offert à la gérante sur une déclaration que le cabinet avait déposée et payée le 03/07.
+    return d && d.deposee && d.deposee.le ? { le: String(d.deposee.le).slice(0, 10), reference: d.deposee.reference || '', payeeLe: d.payee && d.payee.le ? String(d.payee.le).slice(0, 10) : '' } : null;
   }
   // « d'octobre », « d'août », « de septembre » : l'élision devant une voyelle.
   const deMois = m => (/^[aeiouyéèêâh]/i.test(String(m)) ? `d'${m}` : `de ${m}`);

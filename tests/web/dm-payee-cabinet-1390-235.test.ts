@@ -1,0 +1,112 @@
+// (1.390.235, essai A du 12/07/2028) Chez Électro Nour Sud, qui fait sa paie elle-même, la déclaration de juin que le cabinet
+// avait déposée ET payée le 03/07 se proposait encore « Marquer déposée et payée… » : la Paie ne lisait le dépôt du cabinet
+// que si la paie lui était confiée, et ne lisait jamais son paiement.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, type Browser } from 'playwright-core';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ecranDeLaPlateforme } from '../moteur/v10.ts';
+
+const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
+
+describe('la déclaration du mois déposée et payée par le cabinet, chez une gérante qui fait sa paie (1.390.235)', () => {
+  let navigateur: Browser;
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-dm-payee-1390235-'));
+  beforeAll(async () => {
+    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
+    navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
+  }, 120_000);
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
+
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
+  };
+  // Ce que le point de contact envoie : un nombre non entier en texte exact (web/public/plateforme/pont.js).
+  const encoder = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) }
+    : Array.isArray(v) ? v.map(encoder) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encoder(x)])) : v);
+  const personne = async (nom: string) => {
+    const email = `${nom}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom, motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    return jeton;
+  };
+  const page = async (jeton: string, erreurs: string[]) => {
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    return p;
+  };
+
+  const plusTard = async (p: import('playwright-core').Page) => {
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+  };
+  const aujourdhui = new Date().toISOString().slice(0, 10);
+  const espace = (x: string) => x.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ').trim();
+
+  it('la ligne, le panneau, la pastille et l\'étape disent « payée par ton cabinet », sans geste « Marquer déposée et payée »', async () => {
+    const [aa, mm] = aujourdhui.slice(0, 7).split('-').map(Number) as [number, number];
+    const y = mm === 1 ? aa - 1 : aa, m = mm === 1 ? 12 : mm - 1, ym = `${y}-${String(m).padStart(2, '0')}`;
+    const fr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    const tot = Number(aujourdhui.slice(8, 10)) >= 3;
+    const deposeLe = tot ? `${aujourdhui.slice(0, 8)}01` : `${ym}-27`, payeLe = tot ? `${aujourdhui.slice(0, 8)}02` : `${ym}-28`;
+    const associe = await personne('associe');
+    const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
+    const patron = await personne('client');
+    const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
+    // La mission ne confie PAS la paie : Amira fait ses bulletins ; le cabinet dépose la déclaration du mois (TVA et salaires).
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.id)}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: y, ouverture: [] })).statut).toBe(201);
+    const objets = (await api('GET', `/entreprises/${ent}/dossier-v10`, patron)).corps.objets as { collection: string; cle: string; revision: number; contenu: Record<string, unknown> }[];
+    const fiche = objets.find((o) => o.collection === '_racine' && o.cle === 'company');
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [{ collection: '_racine', cle: 'company', rang: null,
+      revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Trabelsi', address: 'Avenue Habib Bourguiba\n3000 Sfax' } }] })).statut).toBe(200);
+    const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, unknown>; baremesPaie: (r: unknown) => unknown };
+    const sami = { id: 's1', name: 'Sami Gharbi', grossSalary: 1234.5, hireDate: `${ym}-01`, contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] };
+    const saisie = { gross: 1234.5, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const bul = { id: 'b-s1', employeeId: 's1', year: y, month: m, ...saisie, computed: ecran.computePayslip(sami, saisie, ecran.baremesPaie({})), paidDate: aujourdhui, remisLe: aujourdhui, accountId: '', method: 'especes', reference: '', issuedAt: aujourdhui };
+    const client = async (changements: { collection: string; cle: string; contenu: unknown }[]) => (await api('POST', `/entreprises/${ent}/dossier-v10`, patron,
+      { changements: changements.map((c) => ({ ...c, rang: null, revision: null, contenu: encoder(c.contenu) })) })).statut;
+    expect(await client([{ collection: 'employees', cle: 's1', contenu: sami }])).toBe(200);
+    expect(await client([{ collection: 'payslips', cle: 'b-s1', contenu: bul }])).toBe(200);
+    expect((await api('PUT', `/entreprises/${ent}/compta/declarations/${ym}`, associe, { cases: { aDecaisser: '605,262' } })).statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${ent}/compta/declarations/${ym}/pointer`, associe, { quoi: 'deposee', le: deposeLe })).statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${ent}/compta/declarations/${ym}/pointer`, associe, { quoi: 'payee', le: payeLe })).statut).toBeLessThan(300);
+
+    const erreurs: string[] = [];
+    const p = await page(patron, erreurs);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`);
+    await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    await p.locator(`#p-mois [data-p-mois="${m}"]`).click();
+    await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
+    await p.locator('#dc-verses').waitFor({ timeout: 15_000 });
+    const ligne = p.locator('#dc-verses li').first();
+    await expect.poll(async () => espace(await ligne.innerText()), { timeout: 15_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
+    expect(espace(await ligne.innerText())).toContain(`payée le ${fr(payeLe)}`);
+    expect(await ligne.locator('button').count()).toBe(0);
+    expect(espace(await p.locator('#dm-depot').innerText())).toBe(`déposée le ${fr(deposeLe)} et payée le ${fr(payeLe)} par ton cabinet`);
+    expect(await p.locator('#dm-file').count()).toBe(0);
+    expect(espace(await p.locator('#p-body').innerText())).not.toContain('Marquer déposée et payée');
+    expect(espace(await p.locator(`#p-mois [data-p-mois="${m}"] small`).innerText())).toBe('déclarée');
+    expect(espace(await p.locator('#p-sous .pa-etape[data-sous="declarations"]').innerText())).toContain(`la retenue déposée et payée le ${fr(payeLe)} par ton cabinet`);
+    expect(erreurs).toEqual([]);
+  }, 240_000);
+});

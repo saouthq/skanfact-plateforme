@@ -86,6 +86,9 @@ describe('bout en bout 1.356.5 : le devis de l\'hôtel, son acompte et son solde
       { collection: 'clients', cle: 'c-hotel', rang: 0, revision: null, contenu: hotel },
       { collection: 'catalog', cle: 'k-croissant', rang: 0, revision: null, contenu: { id: 'k-croissant', label: 'Croissant', unit: '', unitPrice: { '~n': '1.2' }, vatRate: 19 } },
       { collection: 'documents', cle: 'd-sem', rang: 0, revision: null, contenu: devis },
+      // (1.390.235) Une famille, sans matricule : son devis de mariage.
+      { collection: 'clients', cle: 'c-fam', rang: 1, revision: null, contenu: { id: 'c-fam', name: 'Famille Ben Naceur', matricule: '', city: 'Sfax', withholdingRate: 0 } },
+      { collection: 'documents', cle: 'd-fam', rang: 1, revision: null, contenu: { ...devis, id: 'd-fam', number: 'DEV-2026-002', clientId: 'c-fam', subject: 'Mariage, 120 couverts' } },
     ] })).statut).toBe(200);
 
     // Le seuil de la retenue (1 000 DT, en millimes), règle de cette seule entreprise : l'écran le lit, le serveur l'applique.
@@ -184,6 +187,10 @@ describe('bout en bout 1.356.5 : le devis de l\'hôtel, son acompte et son solde
     await expect.poll(async () => net(String(await p.locator('input[name=withholdingThreshold]').getAttribute('placeholder').catch(() => ''))), { timeout: 20_000 })
       .toBe('règle commune : 1 000,000 DT');
     noter('fin', { erreurs });
+    // (1.390.235, essai B du 12/07/2028) Le devis d'une famille sans matricule : un devis s'en passe, sans voyant orange.
+    await p.evaluate(() => { location.hash = '#/doc/d-fam'; });
+    await expect.poll(async () => net(await p.locator('#ed-avant').innerText().catch(() => '')), { timeout: 15_000 }).toContain('Sans matricule : un devis s\'en passe (la facture d\'une entreprise le demandera)');
+    expect(net(await p.locator('#ed-avant').innerText())).not.toContain('obligatoire pour une entreprise');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
