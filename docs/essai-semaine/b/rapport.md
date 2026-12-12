@@ -337,3 +337,7 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 ### Ajout du 25/08/2028
 
 86. **Un mois « avant la mission » devient « à déposer, en retard » dès qu'on y saisit une écriture** (Café : pièce du 20/07, le mois est gris « avant la mission » et, dans la déclaration, « *à déposer — date limite dépassée* ») : le même mois dit deux choses ; saisir ne devrait pas créer une obligation du cabinet sur une période qu'il n'a pas reprise (voir le point 79).
+
+### Ajout du 29/08/2028
+
+87. **« Jointe à ton achat Z-2408 » : le client lit que sa fermeture de caisse est un achat** (colonne « Ce que ton cabinet a rangé » de « Mon comptable ») ; même défaut de fond que le point 68. En revanche le parcours « pièce illisible → demande → réponse » (carte « Pièce demandée », fenêtre dédiée, « Reçue », « En réponse à ») est le meilleur de l'essai.
