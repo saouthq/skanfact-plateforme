@@ -35168,6 +35168,31 @@ prouver 'boîte d essai : n importe quel jeton de la bonne longueur' serveur/boi
   "return a.length === b.length && timingSafeEqual(a, b);" "return a.length === b.length;" \
   "$V10EH3"
 
+V10EI1=$'l\'export d\'un ancien logiciel : la ligne de titre est laissée de côté, les colonnes se lisent à leurs titres'
+V10EI2=$'un client reprend ses conditions et sa ville ; deux homonymes de deux villes sont deux clients'
+V10EI3=$'un doublon dit ce qui est pareil'
+prouver 'v10 1.390.219 : la ligne de titre d un ancien logiciel lue comme des données' modules/socle/moteur/core-2.js \
+  "    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0]).titres) {" "    if (false) {" \
+  "$V10EI1"
+prouver 'v10 1.390.219 : la largeur prise sur la première ligne' modules/socle/moteur/core-2.js \
+  "      if (pareilles && pareilles * 2 >= rows.length) return c;" "      if (pareilles && rows[0].length >= 2 && pareilles * 2 >= rows.length) return c;" \
+  "$V10EI1"
+prouver 'v10 1.390.219 : un stock négatif refuse l article' modules/socle/moteur/core-2.js \
+  "      const negatif = qLu !== null && !Number.isNaN(qLu) && qLu < 0;" "      const negatif = false;" \
+  "$V10EI1"
+prouver 'v10 1.390.219 : P.A HT pris au mot prix' modules/socle/moteur/core-2.js \
+  "    if (exactHT) return exactHT.k;" "    if (exactHT && false) return exactHT.k;" \
+  "$V10EI1"
+prouver 'v10 1.390.219 : les conditions du client perdues' modules/socle/moteur/core-2.js \
+  "          else obj[k] = v;" "          else void v;" \
+  "$V10EI2"
+prouver 'v10 1.390.219 : deux homonymes de deux villes fusionnés' modules/socle/moteur/core-2.js \
+  "    if (cleNom(a.city) && cleNom(b.city) && cleNom(a.city) !== cleNom(b.city)) return false;" "" \
+  "$V10EI2"
+prouver 'v10 1.390.219 : le doublon dit même prestation' modules/socle/moteur/core-2.js \
+  "ligne.motifs.push(parCode ? \`même code que la ligne \${avant.n}\` :" "ligne.motifs.push(parCode ? \`même prestation que la ligne \${avant.n}\` :" \
+  "$V10EI3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

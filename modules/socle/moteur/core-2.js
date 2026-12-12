@@ -6843,6 +6843,7 @@
   autresTitres('catalogue', 'unit', ['unite de mesure', 'udm']);
   autresTitres('catalogue', 'initialQty', ['quantite disponible', 'qte disponible', 'stock disponible', 'quantite en main']);
   autresTitres('catalogue', 'unitCost', ['cout moyen', 'cout moyen pondere', 'prix moyen pondere', 'pmp', 'cump']);
+  autresTitres('catalogue', 'unitPrice', ['p v', 'prix passant', 'prix public', 'prix client']);
   // La référence d'un article : le code que la douchette lit à la caisse. Elle se reconnaît à son titre exact
   // seulement (« Code TVA » n'en est pas une).
   IMPORT_CHAMPS.catalogue.splice(1, 0, { k: 'code', label: 'Code-barres ou référence', joint: ' ', noms: ['code', 'code article', 'code produit', 'reference', 'ref', 'reference article', 'reference interne', 'ref interne', 'sku', 'code barre', 'code barres', 'code a barres', 'ean', 'barcode', 'internal reference'] });
@@ -6856,6 +6857,26 @@
       { k: 'rib', label: 'RIB', joint: ' ', noms: ['rib', 'r i b', 'rib bancaire', 'iban', 'releve d identite bancaire', 'compte bancaire', 'coordonnees bancaires', 'bank account', 'account number'] },
       c];
   });
+  // (1.390.219, l'essai d'Amira et du grossiste de Sfax, 12/12/2026) Les conditions d'un client se reprennent aussi :
+  // sa retenue à la source, son délai, son plafond de crédit, sa catégorie de prix — sans elles, chaque fiche était à
+  // rouvrir une à une, et une liste de prix « Revendeurs » ne touchait personne. La ville a sa case sur la fiche : elle y
+  // va (elle se collait au bout de l'adresse). Le fournisseur reprend sa retenue et son délai ; sa ville reste dans son
+  // adresse (sa fiche n'a pas de case « ville »).
+  const CONDITIONS_IMPORT = [
+    { k: 'withholdingRate', label: 'Retenue à la source (%)', nombre: true, noms: ['retenue', 'retenue a la source', 'taux de retenue', 'taux retenue', 'taux rs', 'rs', 'rs %', 'ras', 'retenue %', 'taux de retenue a la source'] },
+    { k: 'paymentTermsDays', label: 'Délai de paiement (jours)', nombre: true, noms: ['delai', 'delai de paiement', 'delai paiement', 'delai de reglement', 'delai reglement', 'conditions de paiement', 'echeance', 'jours', 'payment terms'] }
+  ];
+  const SEULEMENT_FICHE_CLIENT = [
+    { k: 'creditLimit', label: 'Plafond de crédit', nombre: true, noms: ['plafond', 'plafond de credit', 'plafond credit', 'encours', 'encours autorise', 'encours maximum', 'credit autorise', 'credit maximum', 'limite de credit', 'credit limit'] },
+    { k: 'categorieTarif', label: 'Catégorie de prix', joint: ' ', noms: ['categorie', 'categorie client', 'categorie de prix', 'categorie tarif', 'categorie tarifaire', 'type', 'type de client', 'type client', 'famille client', 'tarif client'] }
+  ];
+  const VILLES = ['ville', 'localite', 'city', 'cite'];
+  IMPORT_CHAMPS.clients = IMPORT_CHAMPS.clients.flatMap(c => {
+    if (c.k === 'complement') return [{ ...c, label: 'Code postal, pays', noms: c.noms.filter(n => !VILLES.includes(n)) }, { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }];
+    if (c.k === 'notes') return [...CONDITIONS_IMPORT, ...SEULEMENT_FICHE_CLIENT, c];
+    return [c];
+  });
+  IMPORT_CHAMPS.fournisseurs = IMPORT_CHAMPS.fournisseurs.flatMap(c => (c.k === 'notes' ? [...CONDITIONS_IMPORT, c] : [c]));
   // Quand le titre exact n'est pas connu, un MOT du titre peut décider — dans cet ordre, parce que
   // « Adresse email » est un email et « Prix TTC » un prix TTC, pas une adresse ni un prix HT. Les
   // mots LARGES (« client », « produit », « tva », « prix ») ne décident pas d'un titre qui parle
@@ -6876,6 +6897,12 @@
     ['rib', /\b(rib|iban)\b/], ['bank', /\b(banque|bank|domiciliation)\b/],
     ...IMPORT_MOTS.clients.filter(([k]) => !['email', 'phone', 'matricule', 'name'].includes(k)),
     ['name', /\b(nom|raison|societe|fournisseurs?|entreprise|denomination|supplier|vendor)\b/, true]];
+  // (1.390.219) Les conditions se reconnaissent à un mot, avant l'adresse et le nom (« Type de client » est une
+  // catégorie, pas un nom) ; la ville d'un client va dans sa case, celle d'un fournisseur reste dans son adresse.
+  const MOTS_CONDITIONS = [['withholdingRate', /\b(retenue|rs|ras)\b/], ['paymentTermsDays', /\b(delai|echeance)\b/]];
+  IMPORT_MOTS.clients = [...IMPORT_MOTS.clients.slice(0, 3), ...MOTS_CONDITIONS, ['creditLimit', /\b(plafond|encours|credit)\b/],
+    ['categorieTarif', /\b(categorie|type)\b/], ['city', /\b(ville|localite|city)\b/], ...IMPORT_MOTS.clients.slice(3)];
+  IMPORT_MOTS.fournisseurs = [...IMPORT_MOTS.fournisseurs.slice(0, 3), ...MOTS_CONDITIONS, ...IMPORT_MOTS.fournisseurs.slice(3)];
   // (plateforme) 1.231.0 — les SALARIÉS par tableur (docs/revue-paie.md, M8) : une entreprise de vingt salariés qui arrive
   // ne retape pas vingt fiches. Les colonnes de la fiche, et ce qu'en écrivent les tableaux de paie (« Matricule CNSS »,
   // « Date d'embauche », « Salaire de base »).
@@ -6935,6 +6962,11 @@
     if (!t) return '';
     const exact = (IMPORT_CHAMPS[type] || []).find(c => c.noms.includes(t));
     if (exact) return exact.k;
+    // (1.390.219) « P.A HT », « P.V. HT » : le titre connu, suivi de « HT ». Sans ce repli, « P.A HT » (le prix d'ACHAT)
+    // tombait sur le mot « prix »… ou sur rien, et la colonne se devinait à sa place.
+    const sansHT = t.replace(/ (ht|hors taxes?)$/, '');
+    const exactHT = sansHT !== t && (IMPORT_CHAMPS[type] || []).find(c => c.noms.includes(sansHT));
+    if (exactHT) return exactHT.k;
     const mot = (IMPORT_MOTS[type] || []).find(([, re, veto]) => re.test(t) && !(veto && VETO_MOTS.test(t)));
     return mot ? mot[0] : '';
   }
@@ -6982,12 +7014,16 @@
   function separateurTableau(texte) {
     const s = String(texte == null ? '' : texte);
     if (s.includes('\t')) return '\t';
+    // (1.390.219, l'essai du grossiste de Sfax) La largeur de RÉFÉRENCE est celle que partagent le plus de lignes, pas
+    // celle de la première : l'export d'un ancien logiciel commence souvent par une ligne de titre d'une seule case
+    // (« EXPORT GESTCOM 2019 - … »), et tout le fichier se lisait alors comme une seule colonne.
     for (const c of [';', ',']) {
       if (!s.includes(c)) continue;
       const rows = decouperTableau(s, c).slice(0, 30);
-      if (!rows.length || rows[0].length < 2) continue;
-      const pareilles = rows.filter(r => r.length === rows[0].length).length;
-      if (pareilles * 2 >= rows.length) return c;
+      const parLargeur = new Map();
+      rows.forEach(r => { if (r.length >= 2) parLargeur.set(r.length, (parLargeur.get(r.length) || 0) + 1); });
+      const pareilles = Math.max(0, ...parLargeur.values());
+      if (pareilles && pareilles * 2 >= rows.length) return c;
     }
     return null;
   }
@@ -7064,6 +7100,8 @@
   function memeClient(a, b) {
     const ma = chiffresMatricule(a.matricule), mb = chiffresMatricule(b.matricule);
     if (ma && mb) return ma === mb;
+    // (1.390.219) Deux « Taoufik Masmoudi » sans matricule, l'un à Sfax, l'autre à Gabès, sont deux clients.
+    if (cleNom(a.city) && cleNom(b.city) && cleNom(a.city) !== cleNom(b.city)) return false;
     return !!cleNom(a.name) && cleNom(a.name) === cleNom(b.name);
   }
 
@@ -7085,15 +7123,30 @@
     const d = data || {};
     const co = company || d.company || {};
     const sep = separateurTableau(texte);
-    const brutes = decouperTableau(texte, sep).map(r => r.map(c => String(c == null ? '' : c)));
-    const largeur = brutes.reduce((m, r) => Math.max(m, r.length), 0);
-    const reconnus = brutes.length ? Array.from({ length: largeur }, (_, i) => champDeEntete(type, brutes[0][i])) : [];
+    let brutes = decouperTableau(texte, sep).map(r => r.map(c => String(c == null ? '' : c)));
     // Une ligne de TITRES : plus de la moitié de ses cases désignent une colonne connue. Un seul mot
     // reconnu dans une ligne de données (« Client Dupont », « Contact Pro SARL ») ne suffit pas à
     // la faire disparaître dans l'en-tête ; la case à cocher de l'écran tranche sinon.
-    const pleines = brutes.length ? brutes[0].filter(c => String(c || '').trim()).length : 0;
-    const titresConnus = reconnus.filter(Boolean).length;
-    const entete = o.entete != null ? !!o.entete : (titresConnus > 0 && titresConnus * 2 > pleines);
+    const lireTitres = r => {
+      const reco = r.map(c => champDeEntete(type, c));
+      const pleinesR = r.filter(c => String(c || '').trim()).length;
+      const connus = reco.filter(Boolean).length;
+      return { reco, pleinesR, connus, titres: connus > 0 && connus * 2 > pleinesR };
+    };
+    // (1.390.219, l'essai du grossiste de Sfax) Les lignes AU-DESSUS des titres — « EXPORT GESTCOM 2019 - Quincaillerie
+    // - le 08/12/2026 », une ligne vide, le nom de la société — ne sont ni des titres ni des données : quand la première
+    // ligne n'est pas une ligne de titres et que l'une des quatre suivantes en est une (deux titres connus au moins), ce
+    // qui la précède est laissé de côté, et le plan le DIT (`sautees`). Il fallait les effacer à la main.
+    let sautees = [];
+    if (o.entete !== false && brutes.length > 1 && !lireTitres(brutes[0]).titres) {
+      const k = brutes.slice(1, 5).findIndex(r => { const t = lireTitres(r); return t.titres && t.connus >= 2; });
+      if (k >= 0) { sautees = brutes.slice(0, k + 1).map(r => r.map(c => c.trim()).filter(Boolean).join(' ')); brutes = brutes.slice(k + 1); }
+    }
+    const largeur = brutes.reduce((m, r) => Math.max(m, r.length), 0);
+    const tete = brutes.length ? lireTitres(Array.from({ length: largeur }, (_, i) => brutes[0][i])) : { reco: [], pleinesR: 0, connus: 0, titres: false };
+    const reconnus = tete.reco;
+    const pleines = tete.pleinesR;
+    const entete = o.entete != null ? !!o.entete : tete.titres;
     // La MAUVAISE liste (vu à la souris) : un tarif collé dans l'import des CLIENTS annonçait
     // « 7 nouveaux clients », dont un nommé « Désignation » — aucun de ses titres n'est celui d'un
     // client, donc aucun n'était reconnu, donc chaque ligne devenait un client. Quand la première
@@ -7128,7 +7181,7 @@
     const existants = type === 'clients' ? (d.clients || []) : type === 'fournisseurs' ? (d.suppliers || []) : type === 'salaries' ? (d.employees || []) : (d.catalog || []);
     const vus = [];
     const lignes = donnees.map((r, idx) => {
-      const n = idx + (entete ? 2 : 1);
+      const n = idx + (entete ? 2 : 1) + sautees.length;
       const extrait = r.map(c => String(c || '').trim()).filter(Boolean).slice(0, 3).join(', ');
       const ligne = { n, cellules: r, statut: 'nouveau', motifs: [], avert: [], complete: [], existant: null };
       const refus = m => { ligne.statut = 'refus'; ligne.motifs.push(`Ligne ${n}${extrait ? ` (${extrait})` : ''} : ${m}`); };
@@ -7162,6 +7215,34 @@
         const adr = [lire(r, 'address'), lire(r, 'complement')].filter(Boolean).join('\n');
         const obj = { name: lire(r, 'name'), contact: lire(r, 'contact'), matricule: lire(r, 'matricule'), phone: lire(r, 'phone'), email: lire(r, 'email'), address: adr, notes: lire(r, 'notes') };
         if (fournisseur) Object.assign(obj, { bank: lire(r, 'bank'), rib: lire(r, 'rib') });
+        // (1.390.219) Les conditions : une case vide n'écrit rien (la fiche garde « celle de tes réglages ») ; une case
+        // illisible ne refuse pas le client — elle se dit, et sa fiche se règle à la main.
+        const condition = (k, quoi, lireV) => {
+          const b = lire(r, k);
+          if (!b) return;
+          const v = lireV(b);
+          if (v === null) ligne.avert.push(`${quoi} « ${b} » illisible : elle n'est pas reprise, règle-la sur sa fiche.`);
+          else obj[k] = v;
+        };
+        condition('withholdingRate', 'retenue à la source', b => {
+          let v = nombreImport(b);
+          if (v === null || Number.isNaN(v) || v < 0 || v >= 100) return null;
+          // « 0,015 » est 1,5 % écrit en fraction (Excel au format pourcentage) ; « 0,5 » reste 0,5 %, un taux de la liste.
+          if (v > 0 && v < 0.5 && WITHHOLDING_RATES.includes(Math.round(v * 10000) / 100)) v = Math.round(v * 10000) / 100;
+          return v;
+        });
+        condition('paymentTermsDays', 'le délai de paiement', b => {
+          const t = plier(b).trim();
+          if (/^(comptant|a reception|reception|immediat)$/.test(t)) return 0;
+          const v = nombreImport(t.replace(/\s*(j|jours?)\.?$/, ''));
+          return v === null || Number.isNaN(v) || v < 0 || v > 365 || !Number.isInteger(v) ? null : v;
+        });
+        if (!fournisseur) {
+          condition('creditLimit', 'le plafond de crédit', b => { const v = nombreImport(b); return v === null || Number.isNaN(v) || v < 0 ? null : v; });
+          const cat = lire(r, 'categorieTarif'), ville = lire(r, 'city');
+          if (cat) obj.categorieTarif = cat;
+          if (ville) obj.city = ville;
+        }
         ligne.objet = obj;
         if (!obj.name) refus(fournisseur ? 'le nom manque — c\'est lui qui se lit sur chaque achat.' : 'le nom manque — c\'est lui qui s\'imprime sur chaque pièce.');
         if (obj.email && !obj.email.split(/\s*,\s*/).every(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) ligne.avert.push(`l'email « ${obj.email} » n'a pas la forme d'une adresse : un envoi n'arriverait pas.`);
@@ -7175,7 +7256,10 @@
         const ex = existants.find(c => memeClient(c, obj));
         if (ex) {
           ligne.statut = 'existe'; ligne.existant = ex.id;
-          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : []).filter(k => obj[k] && !String(ex[k] || '').trim());
+          // Une condition posée (même 0 : « à réception ») comble une case vide, jamais une case remplie.
+          const pose = k => obj[k] != null && obj[k] !== '';
+          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
+            .concat(['withholdingRate', 'paymentTermsDays'].concat(fournisseur ? [] : ['creditLimit']).filter(k => pose(k) && (ex[k] == null || ex[k] === '')));
         }
         vus.push(ligne);
         return ligne;
@@ -7206,14 +7290,25 @@
       const ttc = nombre('unitPriceTTC', 'un prix', 'un prix négatif');
       if (prix == null && ttc != null) prix = round3(ttc / (1 + vat / 100));
       const cout = nombre('unitCost', 'un coût', 'un coût négatif');
-      const qte = nombre('initialQty', 'une quantité', 'un stock de départ négatif');
+      // (1.390.219, l'essai du grossiste de Sfax : 137 lignes refusées) Un stock NÉGATIF (« -2 », l'article vendu avant
+      // d'être réceptionné) ne refuse plus l'article : il entre, suivi en stock, à zéro — et la ligne dit de le compter.
+      // Refuser, c'était perdre l'article ET obliger à corriger le tableur puis à tout refaire.
+      const qBrut = lire(r, 'initialQty'), qLu = nombreImport(qBrut);
+      const negatif = qLu !== null && !Number.isNaN(qLu) && qLu < 0;
+      const qte = negatif ? null : nombre('initialQty', 'une quantité', 'un stock de départ négatif');
       const obj = { label, code: lire(r, 'code'), description: lire(r, 'description'), unit: uniteImport(lire(r, 'unit')), unitPrice: prix || 0, unitCost: cout || 0, vatRate: vat };
       if (qte) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });
+      if (negatif) {
+        Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });
+        ligne.avert.push(`stock « ${qBrut} » négatif : l'article entre suivi en stock, à zéro. Compte-le et pose sa quantité sur la page Stock.`);
+      }
       ligne.objet = obj;
       if (ligne.statut === 'refus') return ligne;
       const memeArticle = (a, b) => (String(a.code || '').trim() && String(b.code || '').trim() ? plier(String(a.code).trim()) === plier(String(b.code).trim()) : cleNom(a.label) === cleNom(b.label));
       const avant = vus.find(v => memeArticle(v.objet, obj));
-      if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(`même prestation que la ligne ${avant.n}`); return ligne; }
+      // (1.390.219) « même prestation » se lisait sur des robinets ; le motif dit ce qui est pareil.
+      const parCode = String(obj.code || '').trim() && String(avant ? avant.objet.code || '' : '').trim();
+      if (avant) { ligne.statut = 'doublon'; ligne.motifs.push(parCode ? `même code que la ligne ${avant.n}` : `même désignation que la ligne ${avant.n}, sans deux codes différents pour les distinguer`); return ligne; }
       const ex = existants.find(c => memeArticle(c, obj));
       if (ex && ex.fromSetup) { ligne.statut = 'remplace'; ligne.existant = ex.id; }
       else if (ex) {
@@ -7228,7 +7323,7 @@
       // vente le sort au coût nul — sa marge paraît trop belle, sans un mot (vu à la souris : un
       // tarif collé avec sa colonne « Stock » et sans colonne « Coût » annonçait 258 articles
       // valant 0,000 DT). On ne l'invente pas : on le DIT, là où l'on peut encore l'ajouter.
-      if (obj.tracked && !(obj.initialCost > 0) && ligne.statut !== 'existe') {
+      if (obj.tracked && obj.initialQty > 0 && !(obj.initialCost > 0) && ligne.statut !== 'existe') {
         ligne.avert.push(`stock de départ de ${qte} sans coût d'achat : il vaudra 0 dans ton stock, et la marge de ses ventes paraîtra trop belle tant que tu n'as pas renseigné ce coût (une colonne « Coût » dans ta liste, ou sa fiche).`);
       }
       vus.push(ligne);
@@ -7244,7 +7339,7 @@
       ? (d.catalog || []).filter(c => c.fromSetup && !repris.has(c.id) && !servi(c)).map(c => ({ id: c.id, label: c.label }))
       : [];
     return {
-      type, sep, entete, titres, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
+      type, sep, entete, sautees, titres, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
       inchanges: lignes.filter(l => l.statut === 'existe' && !l.complete.length).length,

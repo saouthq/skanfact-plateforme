@@ -90,7 +90,7 @@ describe('les fiches reprises d\'un autre logiciel', () => {
     ]), data, societe);
     expect(p.colonnes).toEqual(['label', 'code', 'unitPrice', 'unitCost', 'unit', 'initialQty']);
     expect(p.lignes.map((l) => l.statut)).toEqual(['nouveau', 'nouveau', 'doublon', 'existe', 'existe']);
-    expect(p.lignes[2]?.motifs).toEqual(['même prestation que la ligne 2']);
+    expect(p.lignes[2]?.motifs).toEqual(['même code que la ligne 2']);
     // La casquette est la même par sa référence ; le mug, par sa désignation, et il prend la référence qui lui manquait.
     expect([p.lignes[3]?.complete, p.lignes[4]?.complete]).toEqual([['unit'], ['code', 'unit']]);
     const r = C.appliquerImport(data, p, societe);
@@ -104,8 +104,9 @@ describe('les fiches reprises d\'un autre logiciel', () => {
     const data: Donnees = { clients: [], catalog: [], company: societe };
     // Odoo en anglais : « Display Name », « Street2 » ; Sage : « N° identifiant ».
     const p = C.planImport('clients', tab([['Display Name', 'N° identifiant', 'Street', 'Street2', 'City', 'Phone'], ['Hôtel du Lac', '1234567A/A/M/000', 'Rue du Lac', 'Bloc B', 'Tunis', '71 000 000']]), data, societe);
-    expect(p.colonnes).toEqual(['name', 'matricule', 'address', 'address', 'complement', 'phone']);
-    expect(p.lignes[0]?.objet).toMatchObject({ name: 'Hôtel du Lac', matricule: '1234567A/A/M/000', address: 'Rue du Lac\nBloc B\nTunis' });
+    // (1.390.219) La ville d'un client va dans sa case « Ville », plus au bout de son adresse.
+    expect(p.colonnes).toEqual(['name', 'matricule', 'address', 'address', 'city', 'phone']);
+    expect(p.lignes[0]?.objet).toMatchObject({ name: 'Hôtel du Lac', matricule: '1234567A/A/M/000', address: 'Rue du Lac\nBloc B', city: 'Tunis' });
     // En français, Odoo écrit « Nom affiché » et « Rue 2 » : leurs mots suffisaient déjà.
     expect(C.planImport('clients', tab([['Nom affiché', 'Rue', 'Rue 2'], ['Hôtel du Lac', 'Rue du Lac', 'Bloc B']]), data, societe).colonnes).toEqual(['name', 'address', 'address']);
     // « Code TVA » n'est pas une référence d'article, ni « Code client » le nom d'un client.

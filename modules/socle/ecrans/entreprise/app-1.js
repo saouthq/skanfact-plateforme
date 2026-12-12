@@ -11628,6 +11628,7 @@
         zone.innerHTML = `${A ? `<div class="warn-box imp-autre"><b>Cette liste ressemble à ${A.nature}, pas à ${T.nature}</b> — ses titres : ${h(titresVus)}${/…$/.test(titresVus) ? '' : '.'} Importée ici, chaque ligne deviendrait ${T.un === 'prestation' ? 'une prestation' : 'un ' + T.un} : ${exemplesLignes}…
             <div class="imp-autre-geste"><button type="button" class="btn btn-primary btn-sm" id="imp-autre">${h(A.vers)}</button><span class="small">Ce sont bien ${T.chez} ? Coche « La première ligne donne les titres des colonnes » et choisis ce que contient chaque colonne.</span></div></div>`
           : `<p class="imp-bilan">${morceaux.length ? morceaux.join(' · ') : 'Aucune ligne à lire.'}</p>`}
+          ${p.sautees && p.sautees.length ? `<p class="small muted imp-sautees">${p.sautees.length > 1 ? `Les ${p.sautees.length} premières lignes` : 'La première ligne'} (${h(C.liste(p.sautees.filter(Boolean).slice(0, 2).map(x => '« ' + (x.length > 60 ? x.slice(0, 60) + '…' : x) + ' »')))}) ${p.sautees.length > 1 ? 'sont' : 'est'} au-dessus des titres : ${p.sautees.length > 1 ? 'laissées' : 'laissée'} de côté.</p>` : ''}
           <label class="check"><input type="checkbox" id="imp-entete" ${p.entete ? 'checked' : ''}> La première ligne donne les titres des colonnes ${info('imp.entete')}</label>
           ${/* Tant que la liste paraît collée dans la mauvaise fenêtre, l'aperçu ligne par ligne se tait :
                des badges « entre » sous un avertissement disaient le contraire de lui. Cocher la case
@@ -11667,7 +11668,9 @@
           choix.champs[Number(s.dataset.col)] = k;
           dessiner();
         });
-        $('#imp-entete', zone).onchange = e => { choix.champs = plan.colonnes.slice(); choix.entete = e.target.checked; dessiner(); };
+        // (1.390.219, l'essai du grossiste de Sfax) Cocher « la première ligne donne les titres » relit les colonnes À
+        // LEURS TITRES : figer celles devinées au contenu laissait « P.A HT » (le prix d'achat) sur « Prix unitaire HT ».
+        $('#imp-entete', zone).onchange = e => { choix = { entete: e.target.checked, ...(choix.retirerExemples != null ? { retirerExemples: choix.retirerExemples } : {}) }; dessiner(); };
         if ($('#imp-exemples', zone)) $('#imp-exemples', zone).onchange = e => { choix.retirerExemples = e.target.checked; };
         if (retour && $(retour, zone)) $(retour, zone).focus();
       };
