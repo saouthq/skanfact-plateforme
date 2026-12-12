@@ -120,3 +120,45 @@ Février et mars 2027 ; fin de l'essai de 30 jours ; paie et stock des deux doss
 - **À montrer à un cabinet** : les **touches de la grille redéfinissables** pour tout le cabinet (Entrée, Tab, F2, F4, Ctrl+Entrée), les cycles de révision par préfixes de comptes, le volume qui ne ralentit pas.
 - **À corriger en plus** : 23. **Les champs « Compte » du guide d'écritures sont trop étroits** pour un plan à 8 chiffres.
 - **Verdict mis à jour** : *un cabinet qui garde Sage peut tenir des dossiers dans SkanFact et en sortir des fichiers sûrs, mais il paie chaque mois (reclassement par OD, renommage, tiers sans codes) tant que SkanFact n'a pas une table de correspondance de comptes et de tiers.* Cette table est la chose à construire avant de vendre à ce cabinet.
+
+
+---
+
+## Mise à jour après avril à décembre 2027 (reprise par un nouvel agent, rattrapage de deux dossiers)
+
+*(Voir `mois-2027-03.md` et `mois-2027-04.md`. L'horloge commune est allée de mars 2027 à juin 2028 pendant ce travail ; B a joué le rattrapage de 2027 et clos deux exercices, ce qui n'est pas « un mois plein par heure » : janvier 2028 reste à jouer en entier.)*
+
+**Le verdict ne bouge pas, et se durcit sur un point.** Tout ce qui est compté retombe au millime, sur dix mois de TVA, une paie de quatre salariés, deux clôtures et deux FEC (205 046,864 et 793 497,948) que j'ai recomposés compte par compte. Ce qui empêche Hatem de travailler à côté de Sage n'est toujours pas la justesse mais **les comptes écrits par SkanFact à la place des siens**, avec une conséquence nouvelle et plus grave que dans les mois précédents : **les salaires payés partent sur `532` et non sur la banque du dossier** (un « concours bancaire » de 32 179,310 apparaît au bilan d'un dossier dont la banque est positive).
+
+### À ajouter à la liste des choses à corriger
+
+24. **« Noter les salaires payés » doit écrire sur la banque du dossier** (le compte du relevé), pas sur `532` ; plus généralement toute écriture automatique doit passer par la table de correspondance (points 1 et 4), faute de quoi le rapprochement bancaire ne retrouve pas les virements de paie.
+25. **Récupération d'un compte de cabinet dont le téléphone est perdu** : un lien « je n'ai plus mon téléphone » sur la page de réinitialisation, ce que le support demande, et un second associé qui peut lever la protection. Aujourd'hui l'écran dit seulement qu'un code est faux.
+26. **Contre-passer en choisissant la date** quand le mois n'est pas déclaré ; sinon janvier garde l'erreur et mars le miroir. (En exercice clos, la date au 01/01 suivant est bonne : le dire dans la fenêtre.)
+27. **Un double clic sur « Valider les N » du rapprochement bancaire a créé jusqu'à quatre règlements pour une même facture** : un garde-fou « ce règlement existe déjà » et une suppression en lot des brouillons (point 17, toujours là).
+28. **Les règlements bancaires d'un mois déjà déclaré « restent au brouillard »** sans qu'on dise quoi en faire (annuler le dépôt, le temps de valider, puis redéposer : c'est ce que j'ai fait, ce n'est écrit nulle part).
+29. **Nommer les pièces de correction automatiques** (le miroir et la nouvelle écriture de paie d'un mois dont les bulletins ont changé) : elles arrivent au brouillard sans titre, et j'ai refait la correction à la main (doublon).
+30. **La liste « janvier, février… en retard » de l'en-tête d'un dossier sans l'année** devient ambiguë dès la deuxième année (« …décembre, juin, juillet… »).
+31. **Le dossier affiche « mars validé », « mai validé », « janvier validé »** d'après n'importe quelle écriture datée de ce mois (une correction, un règlement de salaires) : l'état doit se déduire des mois réellement clos.
+
+### À ajouter à ce qui donne envie
+
+- **Les contrôles disent ce qui a changé** : « Déposée le 02/03/2027 avec d'autres chiffres (IRPP retenu sur salaires : 0,000 → 1 241,338 ; TFP : — → 170,000 …) : une pièce a été saisie ou corrigée après le dépôt. À VÉRIFIER : une déclaration rectificative » ; « Les bulletins et l'écriture ne disent pas le même chiffre » ; « Préparer » refusé tant que des pièces du mois attendent au brouillard.
+- **Le rapprochement bancaire d'un dossier tenu** propose les factures par montant (point 18 : corrigé pour le cas simple) et prouve « Écart expliqué au millime ».
+- **Un nouveau cabinet reprend un dossier avec tout son historique** quand la cliente arrête le mandat puis redonne le sien (aucun livre perdu), et l'ancien cabinet reste lisible côté cliente.
+- **La fenêtre de contre-passation** (« corriger aujourd'hui une écriture d'un mois déjà déclaré changerait ce mois-là sans que personne le voie »).
+- **Les droits d'une collègue** : aucun dossier tant qu'on ne le lui confie pas, puis seulement celui-là ; la case « demander un code à chaque comptable du cabinet » existe.
+
+### Corrigé, vérifié / toujours là (rejoué cette fois)
+
+| Point | État |
+|---|---|
+| 18, rapprochement par montant sans pièces SkanFact | **Corrigé, vérifié** pour le cas simple (règlement égal à la facture) ; non rejoué : acompte + solde, facture moins retenue |
+| 11, double vérification imposée | **Option cabinet présente** (« Demander un code de connexion à chaque comptable ») : à cocher par défaut |
+| 12, reprise des salariés par fichier | **Toujours là** (coller seulement, titres `NOM_PRENOM`/`SALAIRE_BRUT` refusés) ; ajout une personne à la fois |
+| 17, nom du dossier dans l'aperçu d'import, suppression en lot | **Toujours là** |
+| 1, 2, 4, 15, 19, 20 | **Toujours là** (comptes de SkanFact, bilan à deux comptes pour une même TVA, accueil de la cliente : « Tu dois 0,000 », « 5 mois à clôturer » alors que le cabinet les a clos) |
+
+### Pas encore couvert
+
+Janvier 2028 et la suite (un mois plein, une heure, le volume d'un vrai mois) ; la déclaration annuelle de l'employeur et les attestations de 2027 ; les tiers dans le FEC de Kallel ; le téléphone de Hatem ; la lecture de pièces par l'IA ; mars, juin à octobre vides de Dar Jerba.
