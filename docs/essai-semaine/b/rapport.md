@@ -280,3 +280,20 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 
 66. **Le FEC n'est jamais lettré** (`EcritureLet` / `DateLet` vides sur 247 lignes de Dar Jerba, alors que l'interface lettre les règlements) : un cabinet qui importe dans Sage perd la balance âgée.
 67. **Le FEC ne porte pas la devise** (`Montantdevise` / `Idevise` vides pour la facture de 2 054,70 € soldée par deux virements) : seule la contre-valeur en dinars sort.
+
+### Ajouts du 04 au 10/08/2028 (le client qui vit de caisse)
+
+68. **Un client de caisse (café, boulangerie) n'a pas de chemin pour son Z du soir** : la pièce reçue ne propose que « Saisir l'achat » ou « Classer sans saisir » (rien à saisir / déjà saisie / en double / illisible) ; sous la photo du client la phrase reste « *Ton cabinet la saisit : elle arrivera dans tes achats* ». Et la saisie qui s'ouvre propose le journal AC — Achats. Il faudrait « C'est une fermeture de caisse » (journal CA/VT, ventes par taux de TVA) et un modèle d'écriture « Z du jour » : 12 minutes la première fois, quatre lignes à retaper chaque soir.
+69. **Le geste « Saisir l'achat » sur un dossier sans livre est perdu** : on atterrit sur « 2028 n'a pas encore de livre », il faut ouvrir le livre puis retourner chercher la pièce. Et le bandeau de la Saisie dit « Aucune pièce à saisir » (coche verte) alors que deux pièces attendent dans « Pièces du dossier ».
+70. **Un compte créé à la volée ne reçoit pas son nom** : « Créer ces comptes ? » (très bonne fenêtre, elle prévient d'une faute de frappe) mais 53100000 devient « Banques et établissements financiers » (le nom de la classe) ; le libellé de la ligne ne sert pas de nom. Un cabinet qui veut ses codes à lui doit repasser dans le plan pour les nommer.
+71. **Une déclaration se dépose sans que la paie du mois existe** : Kallel, juillet, retenue 0,000, TFP et FOPROLOS « — » ; la phrase « leurs montants ne se savent pas ici » est pâle et le mois est étiqueté « à déposer ». Un décompte « paie du mois : non faite » au-dessus de « Marquer déposée » éviterait de déposer 17 885,448 au lieu de 19 381,786.
+72. **L'exercice 2027 de Kallel est « clos » mais affiche encore « janvier » et « novembre » en retard**, et décembre 2027 propose « Préparer la déclaration » (« Aucune écriture… ce mois reste à saisir »). Un exercice fermé ne devrait plus rien réclamer. Le bandeau « 4366 créditeur de 1 480,700 DT » se répète sur tous les mois sans dire de quel mois il parle. (À vérifier de mon côté : ces trois mois étaient peut-être vides.)
+73. **Un accusé de dépôt se range à la date du jour, pas à la date du dépôt** (« rangé le 12/12/2026 », date de la machine pendant l'essai) : le portail CNSS ou e-jibaya donne sa propre date, parfois en retard ; sur une pièce qui prouve un dépôt, c'est la seule date qui compte, et elle ne se saisit pas.
+74. **La banque ne se met à jour qu'après 15 à 25 s** (« Valider les 11 » : les compteurs restent à 11 puis le bouton dit « Valider les 6 ») : confirmation du point 58, relevé à nouveau sur le relevé de mars de Kallel.
+
+### Ce que ces jours d'août ont ajouté à « ce qui donne envie »
+
+- **« Écart non expliqué 3 597,152 : le relevé du 03/01 commence à 54 207,960, le livre disait 57 805,112 la veille »** — la cause écrite en clair, que Sage ne donne pas.
+- **« Créer ces comptes ? »** : la fonction répond à « je veux mes codes à moi », et prévient de la faute de frappe.
+- **L'ouverture du livre d'un client qui démarre** : janvier à juillet « avant la mission », le journal de caisse déjà là ; deux secondes.
+- **Le trimestre de la CNSS qui dit « égaux au millime »** entre la déclaration et le compte 4531.
