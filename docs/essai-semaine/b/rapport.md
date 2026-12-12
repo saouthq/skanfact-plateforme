@@ -162,3 +162,32 @@ Février et mars 2027 ; fin de l'essai de 30 jours ; paie et stock des deux doss
 ### Pas encore couvert
 
 Janvier 2028 et la suite (un mois plein, une heure, le volume d'un vrai mois) ; la déclaration annuelle de l'employeur et les attestations de 2027 ; les tiers dans le FEC de Kallel ; le téléphone de Hatem ; la lecture de pièces par l'IA ; mars, juin à octobre vides de Dar Jerba.
+
+
+---
+
+## Mise à jour après janvier 2028 (voir `mois-2028-01.md`)
+
+*Un mois plein de B (trois dossiers, une cliente au téléphone, la banque) : le volume ne ralentit toujours rien (import de 22 à 32 pièces et validation du mois en 49 s ; relevé Excel de 26 lignes lu en 6 s ; export des écritures de tous les clients en 1,9 s).*
+
+**Le verdict reste : tout se compte au millime, la comptabilité de SkanFact n'est pas celle de Hatem.** Quatre dossiers de TVA recalculés à la main (14 242,970 ; 3 744,009 ; un crédit de 1 568,920 à reporter ; paie à l'identique), un export multi-clients de 380 lignes recomposé, **aucun écart**. Ce qui ralentit un cabinet qui garde Sage est ailleurs : la banque d'un dossier tenu, et ce qui change au 1er janvier.
+
+### À ajouter à la liste des choses à corriger
+
+32. **Les factures ouvertes de l'année d'avant doivent suivre au rapprochement** : le à-nouveau des clients est une seule ligne, donc 22 virements sur 24 disent « Rien dans le livre au même montant » le 3 janvier. Il faut porter les pièces ouvertes (et leurs tiers) dans le livre de l'année, comme le fait « Détailler par tiers… » à la reprise d'une balance.
+33. **Le verrou « mois déjà déclaré » doit ne viser que les comptes qui changent la déclaration** (TVA, retenues, timbre, paie) : un versement d'espèces ou un règlement de facture n'en changent aucun, et obligent à annuler le dépôt, valider, redéposer.
+34. **Montrer la photo à côté de la grille quand on « Saisit l'achat »** ; et une colonne ou un champ **Tiers** à la saisie (code auxiliaire du fournisseur).
+35. **Règle de banque par préfixe** (« commence par VIR RECU CLIENT ») à défaut d'un mot propre au tiers ; et lire une référence de facture dans le libellé pour proposer la facture même d'une autre année.
+36. **Dire l'ordre des choses** : un dossier relié n'a pas de livre de 2028 tant que 2027 n'est pas clos ; un cabinet qui reçoit une photo le 3 janvier doit le savoir avant de se heurter au mur.
+37. **Téléphone de la cliente** : bouton d'envoi du message sous la barre du bas, libellés collés à leur étiquette (« DevisAu quotidien »), « Choisir mon offre » qui déborde, et un prix qui reste « précisé sur la facture ».
+
+### À ajouter à ce qui donne envie
+
+- **« Le premier relevé ne part pas du solde du livre… Chercher 3 597,152 »** : la phrase d'un bon comptable, avant même de commencer.
+- **Le relevé de banque lit ses deux soldes** (début et fin) dans le fichier de la banque : « ça tombe juste ».
+- **« L'année »** de la paie : le coût mois par mois, les congés non pris (36 jours), la déclaration annuelle de l'employeur, les attestations, tout en « À VÉRIFIER » quand ce n'est pas sûr.
+- **Le crédit de TVA** qui se reporte sans fausse alerte, et **l'export de tous les clients en un fichier** (client, matricule, mois, état).
+
+### Pas encore couvert
+
+Février 2028 et la suite : un impayé, une facture en devise, le règlement des 22 virements de Kallel, un client qui change de forme juridique, la déclaration annuelle de l'employeur de 2027 et les attestations de retenue, la lecture IA d'une photo, le téléphone de Hatem, l'enregistrement d'un second associé.
