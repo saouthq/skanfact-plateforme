@@ -67,6 +67,8 @@ curl -s -X POST https://dev.skanfact.tn/v1/essai/horloge \
 - Après un saut, la session est finie (plus de douze heures « sans rien faire ») : **se reconnecter**, avec le code du
   téléphone comme d'habitude (il marche avec l'horloge avancée). Les pages se rechargent une fois d'elles-mêmes, et une
   pastille en haut de l'écran dit « Horloge de l'essai : nous sommes le JJ/MM/AAAA ».
+- **Le 12/12/2026 (jour vrai), Claude l'a avancée au 02/01/2027** : l'essai B clôture 2026 et commence janvier ;
+  A et C finissent décembre en datant leurs pièces de décembre (inventaire au 31/12 compris), puis passent à janvier.
 - Ce qui se comporte mal avec l'horloge avancée (une date refusée, un écran qui dit l'ancien jour) est une trouvaille à
   noter, comme le reste.
 
