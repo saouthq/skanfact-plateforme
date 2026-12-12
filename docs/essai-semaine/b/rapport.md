@@ -312,3 +312,7 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 
 68 bis. **Le « modèle d'écriture » existe : les guides d'écritures** (Réglages de la grille de saisie, pour tous les dossiers du cabinet ; « Partir d'un guide… » + « Montant » dans la saisie : trois lignes en 2,8 s). Mais (a) personne ne dit qu'il existe avant d'avoir cherché au bon endroit ; (b) un guide n'a qu'un montant (pas de répartition espèces/carte, pas de deux taux de TVA) ; (c) le taux se tape sans précision annoncée : 93,458 % au lieu de 1/1,07 donne un millime d'écart sur la TVA d'un Z de 388,000 ; (d) la saisie d'une pièce datée d'un mois « avant la mission » est acceptée sans un mot (point 79).
 79. **Une écriture datée d'avant la mission est validée sans avertissement** (Café Médina, pièce du 20/07/2028, mission depuis août, mois marqués « avant la mission »).
+
+### Ajout du 18/08/2028 (le droit de la collaboratrice)
+
+80. **Un contrôle d'avant clôture conclut à tort quand le droit de lire lui manque** : Kallel, « Les déclarations et le livre d'aujourd'hui », pour Nour (saisie et validation) : « *7 déclarations déposées ne correspondent plus au livre (TFP : 170,000 DT → —)… une déclaration rectificative est à déposer* » ; pour Hatem (supervision), au même instant : « rien à signaler ». Une collaboratrice peut ainsi être poussée à refaire des déclarations justes.
