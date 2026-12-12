@@ -58,6 +58,15 @@ Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai
 renote pas : il se dit « toujours là » s'il revient. Si l'agent s'arrête (fin de son tour), un message le relance
 toutes les deux heures : il reprend où il en était.
 
+**Deux règles de plus (13/12/2026)** :
+- chaque commit du journal finit sa première ligne par **`[skip ci]`** : un journal n'a pas besoin des vérifications de
+  GitHub (dix machines par envoi), et elles retardaient d'une heure la mise en ligne des corrections ;
+- **avant chaque nouveau mois**, l'agent lit `git log origin/dev` depuis son dernier passage : les lots `1.390.N`
+  corrigent des défauts des essais (1.390.219 : l'import des tableurs ; 1.390.220 : « Détailler par tiers… » dans la
+  reprise d'une balance, « Protège ton compte » ; 1.390.221 : le comptoir et le métier choisi ; 1.390.222 : le
+  magasinier sans les coûts). Quand `dev.skanfact.tn` affiche ce numéro, il rejoue ceux qui le concernent et note dans
+  son journal **« corrigé, vérifié »** ou **« toujours là »**.
+
 ## Trois essais en même temps (12/12/2026)
 
 Skander, le 12/12/2026 : « on peut lancer encore deux agents avec des scénarios différents, le plus tunisien possible ».

@@ -5,6 +5,8 @@ name: Vérifier
 
 on:
   push:
+    # Les journaux des agents d'essai (docs/essai-semaine.md) : rien à vérifier, et dix machines par envoi.
+    branches-ignore: ['essai-semaine', 'essai-semaine-*']
   pull_request:
 
 permissions:
