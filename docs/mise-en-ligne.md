@@ -294,7 +294,7 @@ Code : `web/src/ecrans/CodeRequis.tsx`, `serveur/routes/socle.ts`, `serveur/conn
 le dev. » Toutes les preuves à chaque envoi prenaient 70 à 80 minutes avant qu'une version arrive sur le serveur.
 Désormais :
 
-- **À chaque envoi** (`verifier.yml`, une dizaine de minutes) : les types, le lint et tous les tests (deux Node, chacun
+- **À chaque envoi** (`verifier.yml`, une dizaine de minutes ; depuis le 12/12/2026, dix parts sur Node 24, L1 bis) : les types, le lint et tous les tests (deux Node, chacun
   en deux moitiés sur deux machines), et **les preuves du changement** (`tests/preuves-du-changement.sh` : les preuves
   nouvelles ou changées, et celles dont le fichier visé a changé depuis la version d'avant), sur six machines. Vert :
   le serveur d'essai l'installe.
@@ -623,6 +623,20 @@ fois par jour, et pouvait casser entre deux envois.
 qu'il faudrait réécrire (elle ne se réécrit jamais), et une version dont une vérification de GitHub n'est pas verte :
 il exige les quatre moitiés des tests et les quatorze groupes de toutes les preuves. `ESSAI=1` dit ce qui se ferait.
 Claude le fait, après avoir refait la version à l'écran ; Skander n'a rien à taper.
+
+**L1 bis. Le passage en un quart d'heure** (Skander, le 12/12/2026 : « tu te rends compte qu'à chaque mise en ligne on
+met plus d'une heure ? On ne peut plus continuer comme ça »). Mesuré ce jour-là : la vérification d'un envoi prenait 40 à
+50 minutes (les tests refaits sur Node 22 et Node 24, en deux moitiés), et toutes les preuves sur la version elle-même
+3 h 30 à 4 h. Désormais :
+- la vérification de chaque envoi passe les tests **en dix parts** sur dix machines, **sur Node 24 seulement** (celui
+  des serveurs), les types et le lint **une fois** à part : un quart d'heure environ ;
+- `tests/promouvoir.sh` exige que **cette vérification** soit verte sur la version, et que **la plus récente passe de
+  toutes les preuves** (la nuit, ou sur demande) soit verte **sur elle ou sur une version d'avant**. Une passe rouge
+  bloque tout passage tant qu'elle n'est pas réparée ;
+- **Node 22** (celui des postes de travail) est vérifié chaque nuit, avec toutes les preuves (quatre parts).
+Ce qui change : une version qui arrive en production n'a plus forcément passé TOUTES les preuves elle-même ; elle a passé
+tous les tests et les preuves de son changement, et la nuit qui suit repasse tout. Le jour des vraies données, un
+serveur réglé sur `toutes` (`exploitation/suivre.ts`) attend toujours toutes les preuves sur sa version.
 
 **L2. La nuit vérifie `dev`.** Une tâche planifiée de GitHub tourne toujours sur la branche par défaut (`main`) et y
 attache son verdict : à 1 h 30 de Tunis, `preuves-completes.yml` relance donc toutes les preuves **sur `dev`** (un

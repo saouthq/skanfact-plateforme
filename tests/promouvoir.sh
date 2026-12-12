@@ -1,9 +1,12 @@
 #!/bin/bash
 # Faire passer une version de `dev` à `main` (1.106.0 ; docs/mise-en-ligne.md, L). Le travail arrive sur `dev` ; `main`
-# ne reçoit qu'une version que GitHub a vérifiée EN ENTIER : la vérification de l'envoi (tous les tests) ET toutes les
-# preuves (la nuit, ou lancées sur elle à la demande). `main` n'est jamais réécrite : elle avance jusqu'à cette version.
+# ne reçoit qu'une version dont la vérification de l'envoi (verifier.yml : tous les tests, les types, le lint et les
+# preuves de son changement) est verte, quand la plus récente passe de TOUTES les preuves (la nuit, ou sur demande) est
+# verte elle aussi, sur cette version ou une d'avant. (Skander, le 12/12/2026 : « à chaque mise en ligne on met plus
+# d'une heure » : on n'attend plus trois heures et demie de preuves sur la version elle-même ; une nuit rouge bloque
+# tout passage jusqu'à ce qu'elle soit réparée.) `main` n'est jamais réécrite : elle avance jusqu'à cette version.
 #
-#   bash tests/promouvoir.sh            la dernière version de `dev` passée par toutes les preuves
+#   bash tests/promouvoir.sh            la plus récente version de `dev` dont la vérification est verte
 #   bash tests/promouvoir.sh <commit>   cette version-là (de `dev`)
 #   ESSAI=1 bash tests/promouvoir.sh    dit ce qui se ferait, sans rien envoyer
 #
@@ -21,12 +24,11 @@ def api(chemin):
     return json.loads(r.stdout)
 if sys.argv[1]:
     print(sys.argv[1]); sys.exit(0)
-# La plus récente version de `dev` dont toutes les preuves ont passé (un passage lancé à la demande : celui de la nuit
-# ne fait que les relancer sur `dev`).
-for r in api('actions/workflows/preuves-completes.yml/runs?event=workflow_dispatch&status=completed&per_page=30')['workflow_runs']:
-    if r['head_branch'] == 'dev' and r['conclusion'] == 'success':
+# La plus récente version de `dev` dont la vérification de l'envoi est verte.
+for r in api('actions/workflows/verifier.yml/runs?branch=dev&event=push&status=completed&per_page=30')['workflow_runs']:
+    if r['conclusion'] == 'success':
         print(r['head_sha']); sys.exit(0)
-print('Aucune version de dev n\'a encore passé toutes les preuves.', file=sys.stderr); sys.exit(1)
+print('Aucune version de dev n\'a une vérification verte.', file=sys.stderr); sys.exit(1)
 EOF
 )"
 c=$?; [ $c -eq 0 ] || exit $c
@@ -38,22 +40,30 @@ git -C "$ICI" merge-base --is-ancestor "$sha" origin/dev || { echo "Refusée : $
 if git -C "$ICI" merge-base --is-ancestor "$sha" origin/main; then echo "Déjà sur main : $court."; exit 0; fi
 git -C "$ICI" merge-base --is-ancestor origin/main "$sha" || { echo "Refusée : main a des versions que $court n'a pas (main ne se réécrit jamais)." >&2; exit 1; }
 
-# GitHub l'a vérifiée en entier : chaque vérification de cette version est finie et verte, dont les quatre moitiés des
-# tests et les quatorze groupes de toutes les preuves.
-python3 - "$sha" <<'EOF' || exit $?
+# La vérification de son envoi est finie et verte ; la plus récente passe de toutes les preuves est verte, et elle a
+# vérifié cette version ou une d'avant (un ancêtre sur `dev`).
+python3 - "$sha" "$ICI" <<'EOF' || exit $?
 import json, subprocess, sys
-sha = sys.argv[1]
-r = subprocess.run(['curl', '-sS', '--fail', '-H', 'Accept: application/vnd.github+json',
-                    f'https://api.github.com/repos/saouthq/skanfact-plateforme/commits/{sha}/check-runs?per_page=100'], capture_output=True, text=True)
-if r.returncode: print(f'GitHub ne répond pas : {r.stderr.strip()}', file=sys.stderr); sys.exit(2)
-runs = json.loads(r.stdout).get('check_runs', [])
-pas_vertes = [x['name'] for x in runs if x['conclusion'] not in ('success', 'skipped', 'neutral')]
-tests = [x for x in runs if x['name'].startswith('Tests (') and x['conclusion'] == 'success']
-preuves = [x for x in runs if x['name'].startswith('Toutes les preuves (groupe ') and x['conclusion'] == 'success']
+sha, ici = sys.argv[1], sys.argv[2]
+def api(chemin):
+    r = subprocess.run(['curl', '-sS', '--fail', '-H', 'Accept: application/vnd.github+json',
+                        f'https://api.github.com/repos/saouthq/skanfact-plateforme/{chemin}'], capture_output=True, text=True)
+    if r.returncode: print(f'GitHub ne répond pas : {r.stderr.strip()}', file=sys.stderr); sys.exit(2)
+    return json.loads(r.stdout)
 manque = []
-if pas_vertes: manque.append('pas vertes : ' + ', '.join(sorted(pas_vertes)))
-if len(tests) < 4: manque.append(f'tests verts : {len(tests)} sur 4')
-if len(preuves) < 14: manque.append(f'groupes de toutes les preuves verts : {len(preuves)} sur 14')
+envois = api(f'actions/workflows/verifier.yml/runs?head_sha={sha}&event=push&per_page=10')['workflow_runs']
+if not envois: manque.append("sa vérification n'a pas tourné")
+elif envois[0]['status'] != 'completed': manque.append('sa vérification tourne encore')
+elif envois[0]['conclusion'] != 'success': manque.append(f"sa vérification est {envois[0]['conclusion']}")
+nuits = [r for r in api('actions/workflows/preuves-completes.yml/runs?event=workflow_dispatch&status=completed&per_page=30')['workflow_runs']
+         if r['head_branch'] == 'dev' and r['conclusion'] in ('success', 'failure')]
+if not nuits: manque.append("aucune passe de toutes les preuves n'est finie")
+else:
+    n = nuits[0]
+    if n['conclusion'] != 'success':
+        manque.append(f"la plus récente passe de toutes les preuves ({n['head_sha'][:7]}) est rouge : la réparer d'abord")
+    elif subprocess.run(['git', '-C', ici, 'merge-base', '--is-ancestor', n['head_sha'], sha]).returncode:
+        manque.append(f"la plus récente passe verte de toutes les preuves ({n['head_sha'][:7]}) n'est pas une version d'avant celle-ci")
 if manque: print('Refusée : ' + ' ; '.join(manque) + '.', file=sys.stderr); sys.exit(1)
 EOF
 

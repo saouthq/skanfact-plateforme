@@ -11,16 +11,16 @@ permissions:
   contents: read
 
 jobs:
-  # Les tests, sur deux Node, chacun en deux moitiés sur deux machines (décidé par Skander le 05/10/2026 : une
-  # modification doit arriver sur le serveur sans attendre une heure) : tous les tests, en deux fois moins de temps.
+  # Les tests, en dix parts sur dix machines côte à côte (Skander, le 12/12/2026 : « à chaque mise en ligne on met
+  # plus d'une heure, on ne peut plus continuer comme ça »). Node 24 seulement, celui des serveurs (exploitation/
+  # installer.sh) ; Node 22 passe la nuit (preuves-completes.yml). Avant : deux Node, deux moitiés, 40 à 50 minutes.
   verifier:
-    name: Tests (Node ${{ matrix.node }}, moitié ${{ matrix.moitie }}/2)
+    name: Tests (part ${{ matrix.part }}/10)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 24]
-        moitie: [1, 2]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     env:
       # Une base jetable, qui n'existe que le temps de la vérification : ce n'est pas un secret.
       PG_ADMIN: postgres://postgres:postgres@localhost:5432/postgres
@@ -32,7 +32,7 @@ jobs:
         run: bash .github/postgres-de-la-machine.sh
       - uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node }}
+          node-version: 24
           cache: npm
       - run: npm ci
       # (1.356.0) Le miroir d'Ubuntu d'abord (.github/miroir-ubuntu.sh) : sans lui, une panne de nom du miroir d'Azure
@@ -52,12 +52,24 @@ jobs:
       # sur le PostgreSQL 16 du poste).
       - name: xmllint, Poppler, Xvfb et age (la facture électronique, les PDF du serveur, la coque de bureau, les copies hors machine)
         run: bash .github/reessayer.sh sudo apt-get update -qq && bash .github/reessayer.sh sudo apt-get install -y -qq libxml2-utils poppler-utils xvfb age
+      - name: Tests
+        run: npm test -- --shard=${{ matrix.part }}/10
+
+  # Les types et le lint, une seule fois (ils tournaient sur chacune des quatre machines des tests).
+  types-et-lint:
+    name: Types et lint
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Types
         run: npm run types
       - name: Lint (0 erreur, 0 avertissement)
         run: npm run lint
-      - name: Tests
-        run: npm test -- --shard=${{ matrix.moitie }}/2
 
   # Les preuves par réintroduction de CE changement (décidé par Skander le 05/10/2026 : en développement, une
   # modification arrive sur le serveur d'essai en une dizaine de minutes, pas en une heure) : les preuves nouvelles
