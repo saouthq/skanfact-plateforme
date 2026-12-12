@@ -61,8 +61,14 @@ describe('l\'horloge de l\'essai', () => {
   it('aucune fonction de la base ne relit le jour sans l\'horloge', async () => {
     const r = await admin.query(`select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname not in ('pg_catalog', 'information_schema') and p.proname not in ('aujourdhui', 'decalage_jours')
-        and (strpos(p.prosrc, '(now() at time zone ''Africa/Tunis'')::date') > 0 or p.prosrc ~* '\\mcurrent_date\\M(?!\\s*\\+\\s*socle\\.decalage_jours)')`);
+        and (p.prosrc ~* 'now\\(\\)\\s*at\\s+time\\s+zone\\s+[^)]+\\)\\s*::\\s*date(?!\\s*\\+\\s*socle\\.decalage_jours)'
+          or p.prosrc ~* '(now\\(\\)|current_timestamp|localtimestamp)\\s*::\\s*date'
+          or p.prosrc ~* '\\mcurrent_date\\M(?!\\s*\\+\\s*socle\\.decalage_jours)')`);
     expect(r.rows.map((x) => x.f)).toEqual([]);
+    // (1.390.226) Ni une valeur par défaut d'une colonne.
+    const defauts = await admin.query(`select table_schema || '.' || table_name || '.' || column_name c from information_schema.columns
+      where table_schema not in ('pg_catalog', 'information_schema') and column_default ~* '(current_date|now\\(\\)\\s*at\\s+time\\s+zone[^)]+\\)\\s*::\\s*date\\s*\\)?$)'`);
+    expect(defauts.rows.map((x) => x.c)).toEqual([]);
     // Et elles l'emploient : la clôture, la validation d'une période, le mandat d'un cabinet.
     const emploient = await admin.query(`select p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where p.prosrc ~ 'socle\\.(aujourdhui|decalage_jours)\\(\\)' and p.proname in ('cloturer_exercice', 'valider', 'mes_entreprises') order by 1`);
@@ -98,6 +104,16 @@ describe('l\'horloge de l\'essai', () => {
     expect((await api('POST', `/entreprises/${ent}/compta/exercices/${an}/cloturer`, leila)).statut).toBe(401);
     const leila2 = await entrer(adresses.get(leila) ?? '');
     const clos = await api('POST', `/entreprises/${ent}/compta/exercices/${an}/cloturer`, leila2);
+    // Une entreprise créée ce jour-là a son essai gratuit compté depuis le jour de l'horloge (1.390.226 : elle naissait en
+    // lecture seule), et son premier jour sur SkanFact est celui-là.
+    const nour2 = await entrer(adresses.get(nour) ?? '');
+    const neuve = await api('POST', '/entreprises', nour2, { raisonSociale: 'Librairie Ennajah' });
+    expect(neuve.statut, JSON.stringify(neuve.corps)).toBe(201);
+    const ab = (await admin.query(`select a.essai_jusqu_au::text fin, e.debut_sur_skanfact::text debut from plateforme.abonnement a
+      join socle.entreprise e on e.id = a.entreprise where a.entreprise = $1`, [String(neuve.corps.id)])).rows[0];
+    expect(ab.debut).toBe(`${an + 1}-01-02`);
+    const attendu = (await admin.query(`select ($1::date + (plateforme.regle_du_jour('essai', $1::date))[1])::text f`, [`${an + 1}-01-02`])).rows[0].f;
+    expect(ab.fin).toBe(attendu);
     expect(clos.statut, JSON.stringify(clos.corps)).toBe(200);
     expect(clos.corps.jusqua).toBe(`${an}-12-31`);
     // Elle ne recule pas.

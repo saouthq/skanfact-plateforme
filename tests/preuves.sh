@@ -35309,6 +35309,18 @@ prouver 'v10 1.390.225 : le code du téléphone comparé au jour avancé' serveu
   "  const vrai = instantMs - joursDecales() * 86_400_000;" "  const vrai = instantMs;" \
   "$V10EO2"
 
+V10EP1=$'aucune fonction de la base ne relit le jour sans l\'horloge'
+V10EP2=$'l\'exercice de l\'année se clôture quand l\'horloge a passé le 31 décembre ; elle ne recule pas, et sans le jeton rien ne bouge'
+prouver 'v10 1.390.226 : l essai gratuit compté depuis le jour vrai' base/migrations/0253_horloge_essai_ouverture.sql \
+  "  v_jour date := (now() at time zone new.fuseau)::date + socle.decalage_jours();" "  v_jour date := (now() at time zone new.fuseau)::date;" \
+  "$V10EP1"
+prouver 'v10 1.390.226 : une entreprise neuve naît en lecture seule' base/migrations/0253_horloge_essai_ouverture.sql \
+  "  v_jour date := (now() at time zone new.fuseau)::date + socle.decalage_jours();" "  v_jour date := (now() at time zone new.fuseau)::date + 0 * socle.decalage_jours();" \
+  "$V10EP2"
+prouver 'v10 1.390.226 : le premier jour sur SkanFact est le jour vrai' base/migrations/0253_horloge_essai_ouverture.sql \
+  "alter table socle.entreprise alter column debut_sur_skanfact set default socle.aujourdhui();" "alter table socle.entreprise alter column debut_sur_skanfact set default current_date;" \
+  "$V10EP1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
