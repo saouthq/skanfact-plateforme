@@ -30,7 +30,7 @@ Reste du jour non fait : réglage de la connexion par application d'authentifica
 | Saisie, case « Compte » | Taper `411` propose **deux comptes** : « 411 Clients · plan de référence » et « 41100000 Clients » (celui de la balance). Le plan de SkanFact (3 chiffres) et celui de Sage (8 chiffres) vivent côte à côte. Rien n'empêche de saisir une pièce sur 411 et de couper les clients en deux comptes. | Un seul plan par dossier, celui de Hatem ; ou un avertissement à l'import de la balance. | **bloquant** pour la cohérence, **gênant** si on y fait attention |
 | Reprise des fiches clients/fournisseurs | Pas d'import de fiches tiers. « Importer un tableur ou un FEC… » refuse le fichier : « Ce fichier n'a pas de colonne « Compte » : ce n'est pas un fichier d'écritures… » (message clair, mais il ne dit pas où importer des tiers). | Un import de tiers (code, intitulé, matricule, adresse, collectif). | **bloquant** |
 | Livre-journal, écriture d'ouverture | Les lignes 411 et 401 de la balance reprise n'ont **aucun tiers** (colonne « Tiers » vide). Le détail client par client de ma balance auxiliaire (4 clients, 5 fournisseurs) n'est donc pas repris, et le lettrage des factures d'avant 2026 est impossible. | Une balance auxiliaire importable, ou la ligne 411 éclatée par tiers. | **bloquant** pour reprendre un dossier avec des créances |
-| Tableau de bord et fiche du dossier | Dès la création, « Janvier, février… octobre **en retard** » en rouge, « 10 mois en retard », « 4 déclarations en retard », alors que Hatem a déjà déclaré ces mois dans Sage. | Pouvoir dire « mission reprise à partir de novembre » (le champ « Début de mission » est janvier 2026 par défaut, et je ne l'ai pas changé : à tester jour 4). | gênant (alarme inutile devant le patron du cabinet) |
+| Tableau de bord et fiche du dossier | Dès la création, « Janvier… octobre **en retard** » en rouge, « 10 mois en retard », « 4 déclarations en retard ». **Correction après vérification** : c'est venu de ma saisie (« Début de mission : 01/2026 »). Sur un dossier sans début de mission, SkanFact dit au contraire « Début de mission à préciser » et ne crie pas. Reste : le champ propose **janvier** comme défaut à la création d'un client, et l'alarme est violente pour un cabinet qui reprend un dossier déjà déclaré dans Sage. | Que le début de mission soit demandé au moment d'ajouter un client qui vient d'un autre logiciel. | détail |
 | Création d'un dossier | Une fenêtre « Première fois sur cet écran ? » s'ouvre en bas à droite et couvre la colonne de droite de la fiche. | Pas de fenêtre après chaque action. | détail |
 | Recherche (Ctrl K) | « plan comptable » → aide sur les immobilisations. « Sage » → « Redemander une pièce illisible ». « journaux » → seulement le livre-journal. | Un résultat « Plan comptable » ou « Journaux ». | gênant |
 | Export du livre-journal CSV | Montants à zéro écrits « 0,000 » dans la colonne débit **ou** crédit (Sage laisse vide) ; fichier en UTF-8 **avec BOM** ; numéro de pièce « OUVERTURE ». Il s'ouvre bien dans Excel (point-virgule). | Pour un import dans Sage : à comparer jour 3. Les « 0,000 » partout peuvent gêner un import qui veut une cellule vide. | détail (à confirmer jour 3) |
@@ -55,3 +55,27 @@ Reste du jour non fait : réglage de la connexion par application d'authentifica
 ## « Chez Sage, je ferais… »
 
 *(Avis du personnage, pas un fait.)* Chez Sage j'importe d'abord le plan comptable, puis les tiers (avec leurs comptes collectifs), puis l'à-nouveau tiers par tiers ; la balance générale arrive en dernier et se rapproche des tiers. Ici j'ai fait le dernier pas sans les deux premiers, et SkanFact m'a laissé faire sans rien me dire sur ce qui manquait.
+
+## Suite du jour 1 : la gérante rejoint le dossier (jouée par l'agent)
+
+*Une « boîte d'essai » fournie par la session qui pilote l'essai donne les e-mails envoyés aux adresses des personnages (contournement de Gmail, noté). L'invitation partie avant sa mise en service était perdue : renvoyée depuis la fiche (« Envoyer un nouveau lien »).*
+
+| Étape | Résultat |
+|---|---|
+| Renvoi de l'invitation | OK, e-mail reçu en quelques secondes : objet « …t'invite à rejoindre le dossier de Dar Jerba SARL (essai) sur SkanFact », texte clair (qui, quoi, « tu en deviens le propriétaire », « ton cabinet continue de tenir ta comptabilité », lien valable jusqu'au 11/01/2027, une seule fois) |
+| Samia ouvre le lien | Écran « Créer ton compte » : l'adresse invitée est déjà remplie et réservée, deux étapes annoncées. Très clair. |
+| Code de vérification (reçu dans la boîte d'essai) | OK |
+| Arrivée de Samia | « Bienvenue Samia », propriétaire de Dar Jerba, essai de 30 jours « sans carte », deux parcours (découverte avec un exemple, ou démarrage), « Tes premiers pas » (3 sur 9 faits), « Mon comptable » dans le menu. |
+| Côté Hatem | Le dossier passe de « Tenu » à **« Relié »**. **Les 20 lignes d'ouverture ont suivi** dans le livre-journal, et les lignes 401 y portent maintenant un tiers (« Fournisseurs d'exploitation »). Les mois de janvier à juillet affichent « rien reçu » (neutre), seuls août à octobre restent « en retard ». |
+
+Défauts et remarques de cette suite :
+
+| Où | Ce qui s'est passé | Gravité |
+|---|---|---|
+| Lien d'invitation ouvert par une autre personne connectée | Ouvert par erreur depuis la session de Hatem (c'est mon faux pas d'agent) : « L'invitation n'a pas abouti : cette invitation a été envoyée à une autre adresse : connecte-toi avec celle-là. » Bon réflexe de sécurité, l'invitation n'a pas été consommée. Le message ne dit pas **quelle** adresse (pour ne pas la divulguer, probablement), mais un bouton « Continuer » seul ne dit pas où il mène. | détail |
+| Tableau de bord de Hatem après l'acceptation | « Dar Jerba : 11 mois sans écriture » et « Sans pièces : 1 » s'affichent alors que le livre contient l'ouverture reprise de Sage. L'ouverture ne compte pas comme une écriture. | détail |
+| Détail non résolu | Je n'ai pas vérifié si les 401 « avec tiers » sont de vraies fiches (nom, matricule) ou un regroupement. À regarder jour 2 en ouvrant la liste des fournisseurs côté Samia. | à voir |
+
+## Ce qui reste pour la suite
+
+Plan comptable et fiches tiers (aucun import trouvé), choix de connexion par application d'authentification (non vu : aucune connexion n'a encore eu lieu depuis l'ouverture de session), puis le mois de novembre de Samia (jour 2).
