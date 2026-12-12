@@ -72,6 +72,13 @@ curl -s -X POST https://dev.skanfact.tn/v1/essai/horloge \
 - Ce qui se comporte mal avec l'horloge avancée (une date refusée, un écran qui dit l'ancien jour) est une trouvaille à
   noter, comme le reste.
 
+**Ne jamais finir son tour (Skander, 12/12/2026 : « ça fait longtemps qu'ils ont terminé et ne continuent pas »).**
+L'essai ne s'arrête pas à mars 2027 : après mars viennent avril, mai, juin 2027 et la suite, avec l'horloge de l'essai
+avancée au début de chaque mois (ci-dessous). Un mois fini se pousse (journal et rapport, `[skip ci]`), puis l'agent
+**enchaîne aussitôt** le mois suivant, dans le même tour : il ne rend jamais la main pour dire « mois terminé ». Le
+réveil (toutes les heures) ne sert qu'à relancer un agent qui aurait été coupé. Seule une vraie panne arrête un sujet :
+elle se note, et l'agent passe au recoin suivant.
+
 Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai), poussé à la fin de chaque mois ; le
 `rapport.md` se **met à jour** à chaque mois (le verdict, les dix choses à corriger d'abord). Un défaut déjà noté ne se
 renote pas : il se dit « toujours là » s'il revient. Si l'agent s'arrête (fin de son tour), un message le relance
