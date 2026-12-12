@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 31/07/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 07/08/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -155,6 +155,7 @@
 
 - **Joué** : devis → factures (14 s), photo d'achat du téléphone à l'écriture du cabinet (6 s + 10 s), relevé de juillet (import 11 s, propositions justes, 4 mouvements « rapprochés »), thème sombre (3 clics), paie de juin payée (3 clics, 4,5 s), règlement fournisseur (3 clics, 7,5 s), lot de juillet validé en 3,7 s.
 - **Nouveau, grave, corrigé en 7 jours** : le paiement noté par la gérante doublait l'écriture de banque du cabinet (1.390.232, rejoué le 13/07 : « La noter payée » en 2 clics, aucun second encaissement). **Nouveau, gênant** : la ligne « Déclaration de juin — Marquer déposée et payée » reste offerte à la gérante alors que le cabinet l'a déjà déposée ; la fenêtre « Paiement reçu » date dans un mois déposé sans le dire.
+- **Nouveau, 07/08 — bloquant** : le **relevé de compte du client** (« Envoyer au client… », PDF) réclame encore des factures que le cabinet a lettrées (Quincaillerie Ghali : FAC-2028-004, 220,317 DT, « 33 jours de retard », payée le 12/06) ; les lots .232 et .236 ont corrigé la liste et les relances, pas ce document.
 - **Toujours là** : l'écart d'ouverture de 18 000 DT sous un « rapproché », la facture d'achat saisie par le cabinet qui n'arrive pas dans les achats, l'acompte fournisseur qui ne réduit pas le « reste à payer ».
 
 ## 5. Tous les défauts, par écran
