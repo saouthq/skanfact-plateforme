@@ -35321,6 +35321,18 @@ prouver 'v10 1.390.226 : le premier jour sur SkanFact est le jour vrai' base/mig
   "alter table socle.entreprise alter column debut_sur_skanfact set default socle.aujourdhui();" "alter table socle.entreprise alter column debut_sur_skanfact set default current_date;" \
   "$V10EP1"
 
+V10EQ1=$'un article jamais acheté entre au coût de revient de sa fiche, pas à zéro ; un article déjà valorisé garde son coût moyen'
+V10EQ2=$'le stock de départ d\'un article jamais acheté, entré par un inventaire, vaut son coût de revient, pas zéro'
+prouver 'v10 1.390.228 : l inventaire valorise a zero un article jamais achete' modules/socle/moteur/core-1.js \
+  "const coutEntree = gap > 0 && !(s.cmp > 0) && Number(c.unitCost) > 0 ? round3(Number(c.unitCost)) : null;" "const coutEntree = null;" \
+  "$V10EQ1"
+prouver 'v10 1.390.228 : l ecran enregistre l ecart d inventaire sans son cout' modules/socle/ecrans/entreprise/app-2.js \
+  "unitCost: r.coutEntree != null ? r.coutEntree : '', source: 'inventaire'," "unitCost: '', source: 'inventaire'," \
+  "$V10EQ2"
+prouver 'v10 1.390.228 : la question dit au cout moyen pour un cout de fiche' modules/socle/ecrans/entreprise/app-2.js \
+  "\${r.coutEntree != null ? 'au coût de revient de sa fiche' : 'au coût moyen'}" "au coût moyen" \
+  "$V10EQ2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

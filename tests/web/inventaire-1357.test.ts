@@ -172,4 +172,40 @@ describe('l\'inventaire de fin de mois d\'une boulangerie, et le pont (1.357.5)'
     await cxC.close();
     expect(erreurs).toEqual([]);
   }, 300_000);
+
+  it('(1.390.228, essai C) le stock de départ d\'un article jamais acheté, entré par un inventaire, vaut son coût de revient, pas zéro', async () => {
+    const walid = await personne('walid');
+    const ent = String((await api('POST', '/entreprises-essai', walid)).corps.id);
+    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, walid)).corps.objets as Obj[];
+    const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, walid, { changements: [
+      { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null,
+        contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Walid Ennour', name: 'Quincaillerie Ennour', city: 'Sfax', activity: 'commerce' } },
+      // Un mitigeur créé au catalogue avec son coût de revient, jamais acheté : le grossiste compte ce qu'il a en rayon.
+      { collection: 'catalog', cle: 'mit', rang: 0, revision: null, contenu: enc({ id: 'mit', label: 'Mitigeur lavabo', unit: 'pièce', unitPrice: 58.9, unitCost: 36.2, vatRate: 19, tracked: true }) },
+    ] })).statut).toBe(200);
+    const erreurs: string[] = [];
+    const cx = await contexte(walid);
+    await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/stock`);
+    await p.locator('#st-tabs button[data-tab="inventaire"]').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('#st-tabs button[data-tab="inventaire"]').click();
+    await p.locator('#st-body .inv-in[data-iid="mit"]').fill('7');
+    await p.locator('#inv-apply').click();
+    const q = p.locator('#modal-root .modal').last();
+    await q.locator('#ok').waitFor({ timeout: 10_000 });
+    expect(net(await q.locator('p').first().innerText())).toContain('Mitigeur lavabo : 0 → 7 pièces (+7), + 253,400 DT au coût de revient de sa fiche');
+    await q.locator('#ok').click();
+    await p.locator('#inv-fait').waitFor({ timeout: 10_000 });
+    expect(net(await p.locator('#inv-fait p').innerText())).toMatch(/1 écart pour 253,400 DT/);
+    // L'état du stock le dit aussi : la valeur a bougé, elle n'est pas restée à zéro.
+    await p.locator('#st-tabs button[data-tab="etat"]').click();
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 10_000 }).toContain('253,400');
+    await p.screenshot({ path: path.join(PHOTOS, 'inventaire-1390-228-stock-de-depart.png'), fullPage: true });
+    await cx.close();
+    expect(erreurs).toEqual([]);
+  }, 120_000);
 });

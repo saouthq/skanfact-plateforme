@@ -79,6 +79,13 @@ avancée au début de chaque mois (ci-dessous). Un mois fini se pousse (journal 
 réveil (toutes les heures) ne sert qu'à relancer un agent qui aurait été coupé. Seule une vraie panne arrête un sujet :
 elle se note, et l'agent passe au recoin suivant.
 
+**Mais un mois se joue en entier (12/12/2026, 11 h 25).** A et C ont joué de juin 2027 à juin 2028 en vingt minutes : un
+mois survolé ne montre rien de neuf, et la vidéo qu'on en tirera n'a pas d'histoire. Un mois, c'est **au moins une heure
+de travail réel**, avec le volume d'un vrai mois de l'entreprise (factures, achats, encaissements et impayés, banque, paie
+et déclarations, un échange avec le cabinet, le téléphone), le temps de chaque geste et ce qui gêne. L'horloge commune ne
+s'avance qu'au début d'un mois qu'on va vraiment jouer, et jamais de plusieurs mois d'un coup : elle ne recule pas, et
+elle avance pour les trois agents à la fois.
+
 Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai), poussé à la fin de chaque mois ; le
 `rapport.md` se **met à jour** à chaque mois (le verdict, les dix choses à corriger d'abord). Un défaut déjà noté ne se
 renote pas : il se dit « toujours là » s'il revient. Si l'agent s'arrête (fin de son tour), un message le relance

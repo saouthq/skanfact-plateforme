@@ -1877,7 +1877,7 @@
         // (1.357.5, bout en bout joué à la souris : la farine comptée en fin de mois) La question dit CE QUI change et COMBIEN,
         // article par article (le dernier écran avant le geste récapitule), et ce que ça fait : ce qui manque a été utilisé
         // ou perdu, et sa valeur compte dans le coût du mois. Son bouton n'est pas rouge : le geste se corrige, il ne détruit rien.
-        const lignesInv = gaps.slice(0, 6).map(r => `${r.label}${lotInv(r.itemId) ? ` (lot ${lotInv(r.itemId)})` : ''} : ${pct(r.book)} → ${pct(r.counted)}${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : ''} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen` : ''}`);
+        const lignesInv = gaps.slice(0, 6).map(r => `${r.label}${lotInv(r.itemId) ? ` (lot ${lotInv(r.itemId)})` : ''} : ${pct(r.book)} → ${pct(r.counted)}${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : ''} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} ${r.coutEntree != null ? 'au coût de revient de sa fiche' : 'au coût moyen'}` : ''}`);
         const resteInv = gaps.length > 6 ? `\n… et ${pl(gaps.length - 6, 'autre article', 'autres articles')}.` : '';
         const effetInv = [gaps.some(r => r.gap < 0) ? 'ce qui manque compte comme utilisé ou perdu : sa valeur entre dans ce que t\'a coûté le mois' : '',
           gaps.some(r => r.gap > 0) ? 'ce qui est en plus revient dans le stock' : ''].filter(Boolean).join(' ; ');
@@ -1888,7 +1888,7 @@
         const invId = C.uid(); // (1.388.29, ENTACHATS-15) un inventaire = un geste : il se relit et s'annule d'un coup
         const attend = !peutValiderInv();
         gaps.forEach(r => data.stockAdjustments.push({ id: C.uid(), createdAt: Date.now(), date: s.countDate, itemId: r.itemId, qty: r.gap,
-          unitCost: '', source: 'inventaire', inventaireId: invId, ...(attend ? { aValider: true } : {}), valeurInventaire: r.value, reference: '', ...(depInv ? { depotId: depInv } : {}), ...(lotInv(r.itemId) ? { lot: lotInv(r.itemId) } : {}), note: `Inventaire du ${C.fmtDate(s.countDate)}${depInv ? ` · ${C.nomDepot(data, depInv)}` : ''}` }));
+          unitCost: r.coutEntree != null ? r.coutEntree : '', source: 'inventaire', inventaireId: invId, ...(attend ? { aValider: true } : {}), valeurInventaire: r.value, reference: '', ...(depInv ? { depotId: depInv } : {}), ...(lotInv(r.itemId) ? { lot: lotInv(r.itemId) } : {}), note: `Inventaire du ${C.fmtDate(s.countDate)}${depInv ? ` · ${C.nomDepot(data, depInv)}` : ''}` }));
         // (1.284.0, revue du Stock S6) Le résumé reste à l'écran : c'est lui que « Prévenir mon comptable » envoie.
         s.dernierInventaire = { date: s.countDate, comptes: counted.length, ecarts: gaps.length, valeur: value, attend,
           // (1.357.5) Les écarts eux-mêmes : le message au comptable les nomme (il n'a pas cet écran).

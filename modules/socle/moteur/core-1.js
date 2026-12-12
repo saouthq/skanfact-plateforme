@@ -4465,9 +4465,13 @@
       const raw = counts && counts[c.id];
       const counted = raw === '' || raw == null ? null : Number(raw);
       const gap = counted == null ? null : round3(counted - book);
+      // (1.390.228, essai C) Un stock de départ entré par un inventaire, sur un article qui n'a encore aucun coût moyen
+      // (jamais acheté) : il entre au coût de revient de sa fiche, pas à zéro. Sinon dix articles comptés valaient
+      // « 0,000 DT » et la valeur du stock ne bougeait pas.
+      const coutEntree = gap > 0 && !(s.cmp > 0) && Number(c.unitCost) > 0 ? round3(Number(c.unitCost)) : null;
       return {
         itemId: c.id, label: c.label, unit: c.unit || '', book, counted, gap,
-        cmp: s.cmp, value: gap == null ? 0 : round3(gap * s.cmp)
+        cmp: coutEntree != null ? coutEntree : s.cmp, coutEntree, value: gap == null ? 0 : round3(gap * (coutEntree != null ? coutEntree : s.cmp))
       };
     }).sort((a, b) => (a.label || '').localeCompare(b.label || '', 'fr'));
   }

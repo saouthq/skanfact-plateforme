@@ -19,7 +19,7 @@ type Core = {
   stockMovements: (data: unknown, itemId: string) => unknown[];
   stockImpact: (doc: unknown, data: unknown) => { depot: string; have: number; need: number; after: number; total: number }[];
   runningStock: (moves: unknown[]) => { rows: { source: string; qty: number; qtyAfter: number; unitApplied: number }[] };
-  inventoryDiff: (data: unknown, counts: Record<string, unknown>, date?: string, depotId?: string) => { itemId: string; book: number; counted: number | null; gap: number | null }[];
+  inventoryDiff: (data: unknown, counts: Record<string, unknown>, date?: string, depotId?: string) => { itemId: string; book: number; counted: number | null; gap: number | null; value: number; coutEntree: number | null }[];
 };
 const module = { exports: {} as unknown };
 const source = lireEcran('v10/core.js');
@@ -110,5 +110,25 @@ describe('l\'inventaire d\'un dépôt (ENTACHATS-4)', () => {
     expect([principal?.book, principal?.gap]).toEqual([5, 0]);
     expect(C.inventoryDiff(data, { ciment: 49 }, '2026-09-30')[0]?.gap).toBe(-2);
     expect(C.inventoryDiff(data, { ciment: 49 }, '2026-09-30')[0]?.book).toBe(51);
+  });
+});
+
+describe('(1.390.228, essai C) le stock de départ entré par un inventaire', () => {
+  it('un article jamais acheté entre au coût de revient de sa fiche, pas à zéro ; un article déjà valorisé garde son coût moyen', () => {
+    const data = {
+      company: { name: 'Quincaillerie Ennour', currency: 'DT' },
+      catalog: [
+        { id: 'mitigeur', label: 'Mitigeur lavabo', unit: 'pièce', tracked: true, unitPrice: 58.9, unitCost: 36.2 },
+        { id: 'ciment', label: 'Ciment gris 50 kg', unit: 'sac', tracked: true, unitPrice: 21, unitCost: 15.5, initialQty: 10, initialCost: 17.35, initialDate: '2026-09-01' },
+      ],
+      stockAdjustments: [] as Ajustement[],
+    };
+    const [ciment, mitigeur] = C.inventoryDiff(data, { mitigeur: 7, ciment: 13 }, '2026-12-31');
+    expect([mitigeur?.gap, mitigeur?.coutEntree, mitigeur?.value]).toEqual([7, 36.2, 253.4]);
+    // Le ciment a déjà un coût moyen (17,350) : l'écart se valorise à lui, pas à la fiche.
+    expect([ciment?.gap, ciment?.coutEntree, ciment?.value]).toEqual([3, null, 52.05]);
+    // Enregistré comme l'écran le fait, l'écart entre au coût de la fiche : la valeur du stock bouge.
+    data.stockAdjustments.push({ id: 'i1', itemId: 'mitigeur', qty: 7, depotId: '', date: '2026-12-31', source: 'inventaire', unitCost: mitigeur?.coutEntree ?? '' });
+    expect([C.stockOf(data, 'mitigeur').qty, C.stockOf(data, 'mitigeur').value]).toEqual([7, 253.4]);
   });
 });

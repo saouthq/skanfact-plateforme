@@ -29,7 +29,13 @@
     b.id = 'horloge-essai';
     b.setAttribute('role', 'status');
     b.textContent = `Horloge de l'essai : nous sommes le ${jour.split('-').reverse().join('/')}`;
-    b.style.cssText = 'position:fixed;top:2px;left:50%;transform:translateX(-50%);z-index:2147483000;pointer-events:none;font:600 11px/1.6 system-ui,sans-serif;padding:0 10px;border-radius:9px;background:#7a4b00;color:#fff;opacity:.88';
+    // (1.390.228, essai C) Au téléphone, la pastille en haut cachait le nom de l'entreprise : elle se range debout contre
+    // le bord droit, au milieu de l'écran, là où rien ne se lit.
+    const etroit = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;
+    b.style.cssText = (etroit
+      ? 'position:fixed;top:50%;right:0;transform:translateY(-50%);writing-mode:vertical-rl;padding:8px 1px;border-radius:6px 0 0 6px;font:600 9px/1.4 system-ui,sans-serif;'
+      : 'position:fixed;top:2px;left:50%;transform:translateX(-50%);padding:0 10px;border-radius:9px;font:600 11px/1.6 system-ui,sans-serif;')
+      + 'z-index:2147483000;pointer-events:none;background:#7a4b00;color:#fff;opacity:.88';
     const poserB = () => document.body.appendChild(b);
     if (document.body) poserB(); else document.addEventListener('DOMContentLoaded', poserB);
   };
