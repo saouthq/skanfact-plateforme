@@ -100,6 +100,12 @@ describe('bout en bout 1.353.0 : la première facture d\'une épicerie neuve, so
     await p.locator('#modal-root #pf2').waitFor({ timeout: 15_000 });
     expect(await titreFenetre()).toContain('Enregistrer un paiement');
     expect(net(await p.locator('#pf-sans-compte').innerText())).toContain('Aucun compte de trésorerie');
+    // (1.390.223, essai A) La phrase se lit en lignes entières (elle se lisait un mot par ligne) et ses boutons tiennent
+    // dans la fenêtre (l'un était coupé).
+    const boite = (e: Element) => { const r = e.getBoundingClientRect(); return { gauche: r.left, droite: r.right, largeur: r.width }; };
+    expect((await p.locator('#pf-sans-compte > span').first().evaluate(boite)).largeur).toBeGreaterThan(250);
+    const cadre = await p.locator('#modal-root .modal').last().evaluate(boite);
+    for (const b of await p.locator('#pf-sans-compte > .btn').all()) expect((await b.evaluate(boite)).droite).toBeLessThanOrEqual(cadre.droite);
     await p.locator('#pf2 [name=amount]').fill('200');
     await p.locator('#modal-root #ok').click();
     await expect.poll(async () => ((await objets()).find((o) => o.collection === 'documents' && o.cle === 'f1')?.contenu.payments ?? []).length, { timeout: 15_000 }).toBe(1);

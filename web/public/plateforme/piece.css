@@ -279,6 +279,9 @@
   /* (DIR-2) Pendant qu'on cherche le client, le pied (Net à payer, Émettre) n'a rien à dire et couvrait les résultats.
      :focus-within : toucher un résultat garde le focus dans #ed-pourqui ; le pied revient quand le client est choisi. */
   body:has(#ed-pourqui:not([hidden]):focus-within) .ed-geste { display: none; }
+  /* (1.390.223, essai A au téléphone) Pendant qu'on tape dans la pièce (le clavier est ouvert), le pied fixe en couvrait
+     plus d'un tiers : il se retire tant qu'un champ de la pièce a le focus, et revient dès qu'on le quitte. */
+  body:has(#view .editor :is(input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea):focus) .ed-geste { display: none; }
   #ed-pq-q { scroll-margin-top: calc(var(--sb-haut-tel, 64px) + 8px); }
 }
 @media (max-width: 760px) {
@@ -1408,6 +1411,10 @@
 #view .premiers-pas.pp2 .pp-tete { background: none; color: var(--sb-encre); padding: 18px 18px 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 4px 16px; }
 #view .premiers-pas.pp2 .pp-tete h2 { font-family: inherit; font-size: 15px; font-weight: 650; color: var(--sb-encre); letter-spacing: -.01em; }
 #view .premiers-pas.pp2 .pp-tete p { color: var(--sb-gris); font-size: 13px; }
+/* (1.390.223, essai A) Sur la carte claire, « Ne plus afficher » gardait l'encre claire de l'ancien haut sombre : il se lisait
+   grisé, comme éteint. */
+#view .premiers-pas.pp2 .pp-tete .pp-masquer { color: var(--sb-encre); border-color: var(--sb-trait-fort); background: transparent; }
+#view .premiers-pas.pp2 .pp-tete .pp-masquer:hover { background: var(--sb-survol); }
 #view .premiers-pas.pp2 .pp-jauge { display: contents; }
 #view .premiers-pas.pp2 .pp-compte { grid-column: 2; grid-row: 1; font-size: 12.5px; font-weight: 500; color: var(--sb-gris-2); }
 #view .premiers-pas.pp2 .pp-barre { grid-column: 1 / -1; height: 6px; margin-top: 8px; border-radius: 99px; background: var(--sb-survol); }

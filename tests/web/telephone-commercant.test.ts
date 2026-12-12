@@ -394,6 +394,15 @@ describe('le lot téléphone : un commerçant au téléphone, la caisse sur la t
     await p.locator('#ed-pq-q').tap();
     await p.keyboard.type('a');
     await expect.poll(() => p.locator('#ed-geste').isVisible()).toBe(false);
+    // (1.390.223, essai A) Taper dans un autre champ de la pièce retire aussi le pied (il couvrait un tiers de l'écran,
+    // clavier ouvert) ; quitter le champ le rend.
+    await p.locator('#ed-pq-q').evaluate((e) => (e as HTMLInputElement).blur());
+    await expect.poll(() => p.locator('#ed-geste').isVisible()).toBe(true);
+    const champ = p.locator('#view .editor :is(input, textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]):not(#ed-pq-q):visible').first();
+    await champ.focus();
+    await expect.poll(() => p.locator('#ed-geste').isVisible()).toBe(false);
+    await champ.evaluate((e) => (e as HTMLInputElement).blur());
+    await expect.poll(() => p.locator('#ed-geste').isVisible()).toBe(true);
     await p.evaluate(() => document.body.classList.add('dark'));
     expect(await p.locator('#ed-pq-q').evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
     expect(erreurs).toEqual([]);

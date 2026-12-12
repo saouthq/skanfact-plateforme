@@ -1009,6 +1009,11 @@ table.mini input, table.mini select { padding: 6px 8px; font-size: 13px; }
    d'un O et un 1 d'un l. Rien ne plantait, rien n'apparaissait nulle part (8.1.0). */
 .mono { font-family: "SF Mono", Menlo, Consolas, monospace; font-variant-ligatures: none; letter-spacing: .5px; }
 .inline > .grow { flex: 1 1 auto; min-width: 0; }
+/* (1.390.223, essai A) La phrase « Aucun compte de trésorerie… » et ses deux boutons : la phrase prend la ligne et passe
+   à la ligne entière, les boutons dessous s'il le faut ; elle se lisait un mot par ligne, et un bouton était coupé. */
+#pf-sans-compte { flex-wrap: wrap; }
+#pf-sans-compte > span:first-child { flex: 1 1 16rem; min-width: 0; }
+#pf-sans-compte > .btn { flex: none; }
 .sub-h { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); font-weight: 700; margin: 16px 0 8px; }
 .panel > .sub-h:first-of-type { margin-top: 4px; }
 /* Jauge d'objectif : la barre est le réalisé, le trait vertical le rythme théorique du jour. */

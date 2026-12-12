@@ -314,6 +314,8 @@
       + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">Ton compte<small>Ton nom, ton mot de passe, ta connexion</small></span></button>` : '')
       + (i.responsable ? `<button type="button" role="menuitem" data-moi="equipe"><span class="ic">${ic('equipe', 18)}</span><span class="lib">Mon équipe<small>${auCabinet() ? 'Inviter, les rôles, les dossiers confiés' : 'Inviter, les rôles, le support'}</small></span></button>`
         + `<button type="button" role="menuitem" data-moi="abonnement"><span class="ic">${ic('carte', 18)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}<small>${esc(abo && abo.show ? abo.texte : aboCalme())}</small></span></button>` : '')
+      // (1.390.223, essai A) Les réglages de l'entreprise se cherchent d'abord ici : ils n'étaient que dans le menu de l'entreprise.
+      + (i.responsable && !auCabinet() && typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="reglages"><span class="ic">${ic('reglages', 18)}</span><span class="lib">Réglages de l'entreprise<small>Sa fiche, ses numéros, sa banque</small></span></button>` : '')
       + `<button type="button" role="menuitem" data-moi="raccourcis"><span class="ic">${ic('clavier', 18)}</span><span class="lib">Raccourcis clavier</span><kbd>?</kbd></button>`
       + `<button type="button" role="menuitem" data-moi="visite"><span class="ic">${ic('boussole', 18)}</span><span class="lib">Découvrir la barre<small>Trois étapes, une minute</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${compact() ? 'true' : 'false'}" data-moi="compact"><span class="ic">${ic('onglets', 18)}</span><span class="lib">Affichage compact<small>${compact() ? 'Activé : plus de contenu à l\'écran' : 'Plus de contenu à l\'écran, rien ne change de place'}</small></span></button>`
@@ -342,6 +344,7 @@
       fermerTiroir();
       if (quoi === 'compte') w.__allerParametres('compte');
       else if (quoi === 'equipe') w.__allerParametres('equipe');
+      else if (quoi === 'reglages') w.__allerParametres('societe');
       else if (quoi === 'abonnement') w.__allerAbonnement();
       else if (quoi === 'raccourcis') ouvrirRaccourcis();
       else if (quoi === 'visite') lancerVisite(1);

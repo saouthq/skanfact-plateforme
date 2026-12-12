@@ -31629,9 +31629,10 @@ prouver $'l3-dir1-la-feuille-plus-cache-le-pied' web/public/plateforme/piece.css
   $'  body:has(> .sb-plus) .ed-geste { display: none; }' \
   $'  body:has(> .sb-plus) .ed-geste { }' \
   $'une pièce au téléphone : l\'étape suivante dans la barre du bas, « WhatsApp » en tête, chaque bulle avec son bouton ; le bandeau d\'une pièce émise tient'
+# (1.390.223) Taper dans n'importe quel champ de la pièce retire aussi le pied : les deux règles s'ôtent ensemble.
 prouver $'l3-dir2-chercher-le-client-cache-le-pied' web/public/plateforme/piece.css \
-  $'  body:has(#ed-pourqui:not([hidden]):focus-within) .ed-geste { display: none; }' \
-  $'  body:has(#ed-pourqui:not([hidden]):focus-within) .ed-geste { }' \
+  $'  body:has(#ed-pourqui:not([hidden]):focus-within) .ed-geste { display: none; }|||  body:has(#view .editor :is(input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea):focus) .ed-geste { display: none; }' \
+  $'  body:has(#ed-pourqui:not([hidden]):focus-within) .ed-geste { }|||  body:has(#view .editor :is(input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea):focus) .ed-geste { }' \
   $'(DIR-16) au téléphone, « Première fois sur cette page ? » ne se pose pas ; chercher le client cache le pied'
 prouver $'l3-dir3-l-email-du-client-se-refuse' modules/socle/ecrans/entreprise/app-1.js \
   $'          if (String(v.email || \'\').trim() && !emailsBienFormes(v.email)) {' \
@@ -35253,6 +35254,23 @@ prouver 'v10 1.390.222 : l écart compté sans les coûts vaut zéro' modules/so
 prouver 'v10 1.390.222 : l écran ne sait pas que le rôle ne voit pas les coûts' web/public/plateforme/pont.js \
   "couts = !d || d.couts !== false;" "couts = true;" \
   "$V10EL3"
+
+V10EM1=$'(DIR-16) au téléphone, « Première fois sur cette page ? » ne se pose pas ; chercher le client cache le pied'
+V10EM2=$'l\'émission ne propose pas une signature qui sera refusée, ouvre l\'un après l\'autre ce qui est coché, et un virement sans compte ne tombe pas dans la caisse'
+V10EM3=$'au bureau : les deux groupes, un lien par page, le volet à côté, l\'épingle, ranger, « Créer », la cloche, le pied'
+V10EM4=$'le seul client pris par la pièce neuve, le paiement qui dit ce qu\'il attend, ce qui reste des premiers pas, les envois'
+prouver 'v10 1.390.223 : le pied de la pièce couvre le champ qu on tape' web/public/plateforme/piece.css \
+  $'  body:has(#view .editor :is(input:not([type=checkbox]):not([type=radio]):not([type=button]), textarea):focus) .ed-geste { display: none; }\n' $'' \
+  "$V10EM1"
+prouver 'v10 1.390.223 : la phrase sans compte se lit un mot par ligne' web/public/v10/style.css \
+  $'#pf-sans-compte { flex-wrap: wrap; }\n#pf-sans-compte > span:first-child { flex: 1 1 16rem; min-width: 0; }\n' $'' \
+  "$V10EM2"
+prouver 'v10 1.390.223 : les réglages absents du menu du compte' web/public/plateforme/barre.js \
+  "      + (i.responsable && !auCabinet() && typeof w.__allerParametres === 'function' ? \`<button type=\"button\" role=\"menuitem\" data-moi=\"reglages\">" "      + (false ? \`<button type=\"button\" role=\"menuitem\" data-moi=\"reglages\">" \
+  "$V10EM3"
+prouver 'v10 1.390.223 : « Ne plus afficher » grisé sur la carte claire' web/public/plateforme/piece.css \
+  "#view .premiers-pas.pp2 .pp-tete .pp-masquer { color: var(--sb-encre);" "#view .premiers-pas.pp2 .pp-tete .pp-masquer-x { color: var(--sb-encre);" \
+  "$V10EM4"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

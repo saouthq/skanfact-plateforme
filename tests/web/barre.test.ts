@@ -249,7 +249,13 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     const moi = p.locator('.sb-moi');
     await expect.poll(() => moi.isVisible(), { timeout: 5_000 }).toBe(true);
     expect(await moi.locator('button .lib').evaluateAll((xs) => xs.map((x) => (x.firstChild?.textContent ?? '').trim())))
-      .toEqual(['Ton compte', 'Mon équipe', 'Ton abonnement', 'Raccourcis clavier', 'Découvrir la barre', 'Affichage compact', 'Apparence', 'Se déconnecter']);
+      .toEqual(['Ton compte', 'Mon équipe', 'Ton abonnement', 'Réglages de l\'entreprise', 'Raccourcis clavier', 'Découvrir la barre', 'Affichage compact', 'Apparence', 'Se déconnecter']);
+    // (1.390.223, essai A) Les réglages de l'entreprise s'ouvrent aussi d'ici : la page Paramètres, sur la fiche société.
+    await moi.getByRole('menuitem', { name: /Réglages de l'entreprise/ }).click();
+    await p.waitForURL(/#\/parametres$/, { timeout: 10_000 });
+    await p.locator('#pf').waitFor({ timeout: 10_000 });
+    await p.locator('#b-moi').click();
+    await expect.poll(() => moi.isVisible(), { timeout: 5_000 }).toBe(true);
     await moi.getByRole('menuitem', { name: /Découvrir la barre/ }).click();
     // La visite de la barre : trois étapes, sur ses trois zones.
     const visite = p.locator('.sb-visite');

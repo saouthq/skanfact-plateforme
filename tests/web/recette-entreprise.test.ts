@@ -255,6 +255,10 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/comptable');
     await p.evaluate(() => { location.hash = '#/dashboard'; });
     await restes.waitFor();
+    // (1.390.223, essai A) « Ne plus afficher » se lit sur la carte claire : une encre sombre, pas l'encre claire d'un haut sombre.
+    const rvb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
+    expect(rvb(await restes.evaluate((e) => getComputedStyle(e).backgroundColor))).toBeGreaterThan(600);
+    expect(rvb(await restes.locator('#pp-restes-masquer').evaluate((e) => getComputedStyle(e).color))).toBeLessThan(300);
     await restes.locator('#pp-restes-masquer').click();
     await expect.poll(() => restes.count()).toBe(0);
     await p.reload();
