@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 06/07/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 13/07/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -40,14 +40,14 @@
 
 ## 2 bis. Les dix choses à corriger, remises dans l'ordre (après juillet 2028)
 
-*Corrigé et vérifié depuis la liste précédente : la TVA négative d'un avoir (1.390.229 : écriture du mois écrite, crédit repris au mois suivant), l'essai gratuit d'une entreprise créée (1.390.226), le stock de départ à son coût (1.390.228), le magasinier sans coûts (1.390.222).*
+*Corrigé et vérifié depuis la liste précédente : la TVA négative d'un avoir (1.390.229), l'essai gratuit d'une entreprise créée (1.390.226), le stock de départ à son coût (1.390.228), le magasinier sans coûts (1.390.222), **le paiement compté deux fois et les relances à des clients qui ont payé (1.390.232 : « déjà réglés au livre de ton cabinet · La noter payée »)**, **la photo d'achat qui n'arrivait pas chez la gérante (1.390.234 : « Saisis par ton cabinet »)**, le mot « définitif » d'un état avec écart (1.390.233).*
 
-1. **Un encaissement compté deux fois** (jeudi 06/07/2028, *à lire en premier*) : la facture d'un client qui a payé par virement reste « en retard » chez la gérante (le rapprochement du cabinet ne la ferme pas) ; l'écran des relances lui offre alors « Paiement reçu », et ce paiement arrive au cabinet comme **une seconde écriture de banque** pour un virement que le cabinet a déjà écrit. Rien ne dit « doublon probable », « Valider les 8 écritures de BQ » les ramasse, et le brouillard n'offre ni « Supprimer » ni « Écarter, c'est un doublon ». Voir `mois-2028-07.md`, jeudi 06/07.
+1. **« Rapproché » ment par omission** : la coche verte « Juillet est rapproché · 1 mouvement sur 1 » et le Tableau de bord (« Banque rapprochée au 12/07 ») comptent **le dernier fichier importé**, pas le mois : quatre lignes (454,967 DT) du fichier précédent n'étaient pas écrites ; l'écart d'ouverture de 18 000 DT et un livre de banque négatif (−2 712,609) sont dits, mais sous la même coche verte. (Le mot « définitif » de l'état de rapprochement est corrigé en « provisoire » : 1.390.233.)
 2. **Un mois sans paie passe inaperçu** : une déclaration « à zéro » se dépose (« ni salaire »), la CNSS du trimestre « s'égale au millime » avec un seul mois sur trois, et rien ne dit « déclaration périmée » quand la paie arrive après.
 3. **« Préparer les 3 bulletins » a parfois n'en préparé que 2** (deux fois sur trois essais : la troisième personne est sautée sans un mot), et la préparation groupée disparaît dès que le pointage est reçu.
 4. **L'écran ne suit pas l'action pendant ~3,5 s** (le message « fait » paraît, l'étape reste décochée, état ancien ; délai mesuré à 3 553 et 3 568 ms) : une dizaine d'occurrences ; on recliquer ou on doute.
 5. **Les promesses de l'offre** : « Une caisse au comptoir » / « deux caisses » dans l'abonnement, « Caisse arrive bientôt » à l'écran ; « un e-mail te prévient quand ta facture est prête » : aucun e-mail.
-6. **La photo d'achat** : « elle arrivera dans tes achats » → la facture saisie par le cabinet n'apparaît pas chez la gérante ; la pièce ne s'ouvre pas en face de la grille.
+6. **Le brouillard du cabinet n'offre aucun geste pour écarter** une écriture (doublon, erreur) : seulement *Valider*, *Joindre* et *Poser une question*. Les deux doublons de FAC-2028-001/002 (d'avant 1.390.232) y restent, d'accord avec la gérante. Et la ligne « déjà réglé au livre » d'une relance ne sait pas qu'un impayé (chèque revenu) attend, non validé, au brouillard.
 7. **Une autre voie quand le code de vérification n'arrive pas** (SMS, WhatsApp, lien magique).
 8. **Le compte d'attente (25 000 DT), le stock à 0 au bilan, l'inventaire sans écriture** : trois façons de ne pas pouvoir clôturer proprement.
 9. **Sortir de la lecture seule** : pas de date, pas d'e-mail, pas de paiement en ligne ; et six mois sans un seul e-mail de relance vers la gérante qui ne revient pas.
@@ -150,10 +150,10 @@
 - **À ajouter à la liste des dix** : le lot de rapprochement bancaire (« Valider les 16 ») prend ~3 s par ligne **sans rien montrer** et s'arrête en silence si on quitte la page ; un **acompte**
   (règlement partiel d'une facture) n'est jamais proposé ; « Valider par lot » se déplie ou non selon le dossier.
 
-## 4 octies. Juillet 2028 au jour le jour (04 au 06/07)
+## 4 octies. Juillet 2028 au jour le jour (04 au 13/07)
 
 - **Joué** : devis → factures (14 s), photo d'achat du téléphone à l'écriture du cabinet (6 s + 10 s), relevé de juillet (import 11 s, propositions justes, 4 mouvements « rapprochés »), thème sombre (3 clics), paie de juin payée (3 clics, 4,5 s), règlement fournisseur (3 clics, 7,5 s), lot de juillet validé en 3,7 s.
-- **Nouveau, grave** : le paiement noté par la gérante double l'écriture de banque du cabinet (point 1 de la liste ci-dessus). **Nouveau, gênant** : la ligne « Déclaration de juin — Marquer déposée et payée » reste offerte à la gérante alors que le cabinet l'a déjà déposée ; la fenêtre « Paiement reçu » date dans un mois déposé sans le dire.
+- **Nouveau, grave, corrigé en 7 jours** : le paiement noté par la gérante doublait l'écriture de banque du cabinet (1.390.232, rejoué le 13/07 : « La noter payée » en 2 clics, aucun second encaissement). **Nouveau, gênant** : la ligne « Déclaration de juin — Marquer déposée et payée » reste offerte à la gérante alors que le cabinet l'a déjà déposée ; la fenêtre « Paiement reçu » date dans un mois déposé sans le dire.
 - **Toujours là** : l'écart d'ouverture de 18 000 DT sous un « rapproché », la facture d'achat saisie par le cabinet qui n'arrive pas dans les achats, l'acompte fournisseur qui ne réduit pas le « reste à payer ».
 
 ## 5. Tous les défauts, par écran
