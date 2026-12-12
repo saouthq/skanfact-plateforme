@@ -23237,10 +23237,10 @@ prouver 'paie 10.1-4 j : le point de contact oublie « sans la paie »' web/publ
   'paieCachee = !!(d && d.paieCachee === true);' 'paieCachee = false;' \
   "$SPP1"
 prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public/plateforme/pont.js \
-  'paieCachee, validerInventaire, roles: [...mesRoles] } });' 'validerInventaire, roles: [...mesRoles] } });' \
+  'paieCachee, validerInventaire, couts, roles: [...mesRoles] } });' 'validerInventaire, couts, roles: [...mesRoles] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'caisse: tientCaisse, paieCachee, validerInventaire, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, roles: [...mesRoles], arrivees:' \
+  'caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -23334,7 +23334,7 @@ prouver 'paie 10.1-13 f : une version écartée d'"'"'un salarié écrite avec s
 ' '' \
   "$IR2"
 prouver 'paie 10.1-13 g : une archive d'"'"'avant rendue en clair à qui ouvre le dossier' serveur/v10/droits.ts \
-  'contenu: archiveSansIdentite(o.collection, o.cle, a.contenu) } as O]' 'contenu: a.contenu } as O]' \
+  'const contenu = archiveSansIdentite(o.collection, o.cle, a.contenu);' 'const contenu = a.contenu;' \
   "$IR2"
 prouver 'paie 10.1-13 h : la fiche écartée vidée de tout ce qui avait été tapé' serveur/paie/identite.ts \
   '  const record: Json = { ...e.record };' '  const record: Json = { id: e.record.id };' \
@@ -24023,7 +24023,7 @@ prouver 'audit G01 : une liste de pièces écrite à la racine' serveur/v10/doss
   'c.cle === '"'"'documents'"'"' && c.contenu !== null' 'c.cle === '"'"'aucune'"'"' && c.contenu !== null' \
   'G01 : une facture émise ne devient pas un devis'
 prouver 'audit G02 : la copie d'"'"'une fiche de salarié lue par un commercial' serveur/v10/droits.ts \
-  '      return a.garder ? [{ ...o, contenu: archiveSansIdentite(o.collection, o.cle, a.contenu) } as O] : [];' '      return [{ ...o, contenu: archiveSansIdentite(o.collection, o.cle, a.contenu) } as O];' \
+  '      return a.garder ? [{ ...o, contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O] : [];' '      return [{ ...o, contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O];' \
   'G02 : un commercial ne lit pas la paie'
 prouver 'audit G02 : la liste des versions écartées lue entière par un commercial' serveur/v10/droits.ts \
   '{ garder: true, contenu: contenu.filter((e) => archiveVisible(roles, e)) };' '{ garder: true, contenu };' \
@@ -26262,7 +26262,7 @@ prouver 'garanties 1.322 v : le serveur perd les articles du parc' serveur/compt
   '.filter(estObjet).slice(0, 2000).map((a) => ({' '.filter(estObjet).slice(0, 0).map((a) => ({' \
   "$GARW"
 prouver 'garanties 1.322 w : l'\''état du parc n'\''a pas de droits' serveur/v10/droits.ts \
-  'etatsStock: STOCK, etatsGaranties: STOCK,' 'etatsStock: STOCK,' \
+  'depots: STOCK, etatsGaranties: STOCK,' 'depots: STOCK,' \
   'chaque partie du dossier, chaque page du menu, chaque nom de geste et chaque schéma de la base a un seul propriétaire'
 prouver 'garanties 1.322 x : le pont du Cabinet ne garde pas le parc sous garantie' web/public/plateforme/pont-cabinet.js \
   '{ impayes: r.impayes || null, garanties: r.garanties || null, groupe: r.groupe || null }' '{ impayes: r.impayes || null, garanties: null, groupe: r.groupe || null }' \
@@ -35228,6 +35228,31 @@ prouver 'v10 1.390.221 : une phrase écrite remplacée' web/public/v10/onboardin
 prouver 'v10 1.390.221 : le choix du métier fait défiler la page' web/public/plateforme/assistant.js \
   "            montre = false;" "            montre = false; bloc.scrollIntoView({ block: 'nearest' });" \
   "$V10EK2"
+
+V10EL1=$'le magasinier lit le catalogue et ses mouvements sans leurs coûts ; le propriétaire et le commercial avec'
+V10EL2=$'ce que le magasinier renvoie garde les coûts du serveur ; ce qu\'il crée part sans coût ; l\'état du stock lui est refusé'
+V10EL3=$'le magasinier ne voit ni coût, ni marge, ni valeur ; le propriétaire valide son inventaire à sa vraie valeur'
+prouver 'v10 1.390.222 : le magasinier reçoit les coûts' serveur/v10/droits.ts \
+  "contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O]" "contenu } as O]" \
+  "$V10EL1"
+prouver 'v10 1.390.222 : ce que le magasinier renvoie efface les coûts du serveur' serveur/v10/dossier.ts \
+  "    if (!voitLesCouts(roles)) for" "    if (false) for" \
+  "$V10EL2"
+prouver 'v10 1.390.222 : un coût tapé par le magasinier s écrit' serveur/v10/droits.ts \
+  "  const x = sansChamps(n, champs);" "  const x = estObj(n) ? { ...n } : n;" \
+  "$V10EL2"
+prouver 'v10 1.390.222 : l état du stock écrit par le magasinier' serveur/v10/droits.ts \
+  "  etatsStock: R('stock.couts.voir', 'stock.etat.envoyer')," "  etatsStock: STOCK," \
+  "$V10EL2"
+prouver 'v10 1.390.222 : les colonnes Coût et Marge chez le magasinier' modules/socle/ecrans/entreprise/app-1.js \
+  "      ...(!voitCouts() ? [] : [{ key: 'cost'" "      ...(false ? [] : [{ key: 'cost'" \
+  "$V10EL3"
+prouver 'v10 1.390.222 : l écart compté sans les coûts vaut zéro' modules/socle/ecrans/entreprise/app-2.js \
+  "      : C.round3((Number(a.qty) || 0) * (Number(C.stockOf(data, a.itemId).cmp) || 0)));" "      : 0);" \
+  "$V10EL3"
+prouver 'v10 1.390.222 : l écran ne sait pas que le rôle ne voit pas les coûts' web/public/plateforme/pont.js \
+  "couts = !d || d.couts !== false;" "couts = true;" \
+  "$V10EL3"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

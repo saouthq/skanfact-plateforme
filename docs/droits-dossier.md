@@ -123,9 +123,28 @@ Test : `tests/web/menu-role.test.ts` (Karim, commercial ; Leila, paie), 4 preuve
   parties en lecture seule (une personne de la comptabilité interne qui ouvre une facture en brouillon), le serveur
   n'en reçoit rien, mais l'éditeur ne le dit pas encore : à faire avec le menu par rôle.
 - **Au champ près** : le magasinier devrait écrire un article sans ses prix, la comptabilité interne encaisser un
-  règlement sur une facture (03 § 2.1). Le commercial qui ne supprime que ses brouillons : fait (brique 117, plus bas).
+  règlement sur une facture (03 § 2.1). Le magasinier LIT déjà le stock sans ce que coûte la marchandise (1.390.222,
+  plus bas). Le commercial qui ne supprime que ses brouillons : fait (brique 117, plus bas).
 - Le caissier et le magasinier : leurs gestes viendront avec la caisse et le stock complet (étape 4).
 - Les écrans de l'accord d'un responsable : faits (brique 100, `docs/accords.md`).
+
+## Le stock sans ses valeurs (1.390.222, 13/12/2026)
+
+Un grossiste (essai de décembre) : son magasinier compte, range, transfère ; il n'a pas à lire les prix d'achat ni les
+marges. Le geste `stock.couts.voir` (propriétaire, administrateur, comptabilité interne ; en lecture : commercial,
+caissier, lecture seule) dit qui voit ce que coûte la marchandise.
+- **Ce que le serveur envoie** (`droits.ts`, `sansCouts`) à qui ne l'a pas : le catalogue sans `unitCost` ni
+  `initialCost`, les mouvements de stock sans `unitCost` ni `valeurInventaire`, les versions écartées de ces objets
+  pareil. `droits.couts` le dit à l'écran.
+- **Ce qu'il renvoie** (`coutsGardes`, `dossier.ts`) : un objet qui existait garde les coûts du serveur ; un objet neuf
+  part sans coût (un mouvement sans coût prend le coût moyen, une casse comme avant).
+- **L'état du stock envoyé au comptable** porte la valeur : il ne se lit qu'avec `stock.couts.voir` et ne s'écrit
+  qu'avec `stock.etat.envoyer` (propriétaire, administrateur, comptabilité interne).
+- **L'écran** (`voitCouts()`) ne montre alors ni les colonnes Coût et Marge du catalogue, ni la valeur et le coût moyen
+  du stock, de la fiche d'un article, des mouvements et des exports, ni la valeur des écarts d'inventaire. Le prix de
+  vente reste.
+- **L'inventaire qu'il compte** arrive sans valeur : chez qui le valide, l'écart vaut sa quantité au coût moyen du jour.
+Tests : `tests/v10/couts-par-role-1390-222.test.ts`, `tests/web/couts-par-role-1390-222.test.ts` ; preuves V10EL1 à 3.
 
 ## Supprimer un brouillon : les siens (brique 117, 01/10/2026)
 

@@ -44,6 +44,6 @@ describe('1.390.116 — l\'effet réel d\'un inventaire (NEW-2)', () => {
     expect(eff.get('inv1')).toBe(-16.62);
     expect(eff.get('ent1')).toBe(81);
     const app = lireEcran('v10/app.js');
-    expect(app).toMatch(/!a\.aValider && effets\.has\(a\.id\) \? effets\.get\(a\.id\) : Number\(a\.valeurInventaire\) \|\| 0/);
+    expect(app).toMatch(/!a\.aValider && effets\.has\(a\.id\) \? effets\.get\(a\.id\) : valeurAnnoncee\(a\)/);
   });
 });

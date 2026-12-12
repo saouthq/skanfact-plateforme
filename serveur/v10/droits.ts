@@ -31,6 +31,14 @@ export const GESTES_DU_DOSSIER: Geste[] = [
     roles: { proprietaire: P, administrateur: P, commercial: V, caissier: V, magasinier: P, comptabilite_interne: V, lecture: V } },
   { code: 'stock.modifier', module: 'stock', horsCle: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P, magasinier: P } },
+  // (1.390.222, essai du grossiste) Ce que coûte la marchandise : le coût d'achat d'un article, le coût d'un mouvement, la
+  // valeur du stock. Le magasinier compte et range ; il ne lit ni les prix d'achat ni les marges de son patron. Il reçoit
+  // le catalogue et ses mouvements sans leurs coûts, et l'état du stock envoyé au comptable (qui porte la valeur) ne
+  // s'écrit que par qui la voit.
+  { code: 'stock.couts.voir', module: 'stock', horsCle: true, ecrit: false,
+    roles: { proprietaire: P, administrateur: P, commercial: V, caissier: V, comptabilite_interne: P, lecture: V } },
+  { code: 'stock.etat.envoyer', module: 'stock', horsCle: true, ecrit: true,
+    roles: { proprietaire: P, administrateur: P, comptabilite_interne: P } },
   // (1.388.95, 03 § 2.1) « Celui qui compte n'est pas celui qui valide l'écart » : un écart d'inventaire n'entre dans le
   // stock que validé par le propriétaire, l'administrateur ou la comptabilité interne. Le magasinier compte ; son écart
   // attend (`aValider`) et ne bouge aucun stock.
@@ -74,7 +82,8 @@ export const LISTES: Record<string, Regle> = {
   catalog: R('stock.voir', 'ventes.prix.modifier'), priceLists: R('ventes.pieces.voir', 'ventes.prix.modifier'),
   suppliers: ACHATS, purchases: ACHATS, supplierOrders: ACHATS, receptions: ACHATS,
   accounts: R('tresorerie.comptes.voir', 'tresorerie.comptes.modifier'), movements: R('tresorerie.voir', 'tresorerie.modifier'),
-  stockAdjustments: STOCK, serials: STOCK, depots: STOCK, etatsStock: STOCK, etatsGaranties: STOCK,
+  stockAdjustments: STOCK, serials: STOCK, depots: STOCK, etatsGaranties: STOCK,
+  etatsStock: R('stock.couts.voir', 'stock.etat.envoyer'),
   employees: PAIE, payslips: PAIE, leaves: PAIE, advances: PAIE, socialFilings: PAIE, timesheets: PAIE,
   // Le pointage validé (1.257.0, 1.259.0 ; 16 § 10.1, point 8) : sans règle, la paie ne voyait aucun mois verrouillé et
   // ne validait rien. Les versions du mois et les imports de la pointeuse ; la journée validée et le mois rouvert sont à la racine.
@@ -99,7 +108,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -139,16 +148,74 @@ function archivesVisibles(roles: string[], collection: string, cle: string, cont
   return { garder: true, contenu };
 }
 
+// (1.390.222) Les champs de coût, par liste : ce que reçoit, et ne renvoie pas, qui ne voit pas les coûts (`stock.couts.voir`).
+const CHAMPS_DE_COUT: Record<string, readonly string[]> = {
+  catalog: ['unitCost', 'initialCost'],
+  stockAdjustments: ['unitCost', 'valeurInventaire'],
+};
+const listeDe = (collection: string, cle: string) => (collection === '_racine' ? cle : collection);
+const sansChamps = (e: unknown, champs: readonly string[]): unknown => {
+  if (!e || typeof e !== 'object' || Array.isArray(e)) return e;
+  return Object.fromEntries(Object.entries(e as Record<string, unknown>).filter(([k]) => !champs.includes(k)));
+};
+export const voitLesCouts = (roles: string[]) => permet(roles, 'stock.couts.voir', false);
+type Obj = Record<string, unknown>;
+const estObj = (e: unknown): e is Obj => !!e && typeof e === 'object' && !Array.isArray(e);
+// Une version écartée (`conflictArchive`) copie un objet d'une autre liste (`kind`) dans `record` : ses coûts suivent la
+// même règle que ceux de l'objet qu'elle copie.
+const champsDArchive = (e: unknown) => (estObj(e) && typeof e.kind === 'string' && estObj(e.record) ? CHAMPS_DE_COUT[e.kind] : undefined);
+const archiveSansCouts = (e: unknown) => { const c = champsDArchive(e); return c ? { ...(e as Obj), record: sansChamps((e as Obj).record, c) } : e; };
+// À la lecture : l'objet (ou la liste écrite à la racine) sans ses champs de coût.
+export function sansCouts(collection: string, cle: string, contenu: unknown): unknown {
+  const liste = listeDe(collection, cle);
+  if (liste === 'conflictArchive') return collection === '_racine' && Array.isArray(contenu) ? contenu.map(archiveSansCouts) : archiveSansCouts(contenu);
+  const champs = CHAMPS_DE_COUT[liste];
+  if (!champs) return contenu;
+  return collection === '_racine' && Array.isArray(contenu) ? contenu.map((e) => sansChamps(e, champs)) : sansChamps(contenu, champs);
+}
+// Recopie dans `n` (sans ses coûts) ceux que portait `a`, la version du serveur.
+const garder = (a: unknown, n: unknown, champs: readonly string[]) => {
+  const x = sansChamps(n, champs);
+  if (!estObj(x) || !estObj(a)) return x;
+  for (const k of champs) if (k in a) x[k] = a[k];
+  return x;
+};
+const archiveGardee = (a: unknown, n: unknown) => {
+  const c = champsDArchive(n);
+  return c ? { ...(n as Obj), record: garder(estObj(a) ? a.record : undefined, (n as Obj).record, c) } : n;
+};
+// À l'écriture : ce qu'il n'a pas lu, il ne l'écrit pas. Un objet qui existait garde les coûts du serveur ; un objet neuf
+// part sans coût (le moteur prend alors le coût moyen, ce qu'un mouvement sans coût saisi veut dire).
+export function coutsGardes(collection: string, cle: string, avant: unknown, apres: unknown): unknown {
+  if (apres === null) return apres;
+  const liste = listeDe(collection, cle), racine = collection === '_racine' && Array.isArray(apres);
+  const parCle = (cleDe: (e: unknown) => string) => new Map((Array.isArray(avant) ? avant : []).map((e) => [cleDe(e), e]));
+  if (liste === 'conflictArchive') {
+    if (!racine) return archiveGardee(avant, apres);
+    const cleDe = (e: unknown) => (estObj(e) ? `${String(e.kind)}/${String(e.id)}/${String(e.at)}` : '');
+    const avants = parCle(cleDe);
+    return (apres as unknown[]).map((e) => archiveGardee(avants.get(cleDe(e)), e));
+  }
+  const champs = CHAMPS_DE_COUT[liste];
+  if (!champs) return apres;
+  if (!racine) return garder(avant, apres, champs);
+  const cleDe = (e: unknown) => (estObj(e) ? String(e.id) : '');
+  const avants = parCle(cleDe);
+  return (apres as unknown[]).map((e) => garder(avants.get(cleDe(e)), e, champs));
+}
+
 // Ce qu'une personne lit : les objets dont la partie lui est visible ; et, pour l'écran, les parties qu'il ne
 // doit ni montrer ni renvoyer (`cachees`), et celles qu'il lit sans pouvoir les écrire (`lectureSeule`).
 export function filtrer<O extends { collection: string; cle: string }>(roles: string[], objets: O[]) {
   // (1.266.7 ; 16 § 10.1, point 13) Une version écartée d'une fiche de salarié ne rend ni CIN ni RIB, même écrite avant ;
   // (1.273.0, G02) et elle ne se lit qu'avec le droit de lire ce qu'elle copie.
+  const couts = voitLesCouts(roles);
   const visibles = objets.filter((o) => permet(roles, regleDe(o.collection, o.cle).voir, false))
     .flatMap((o) => {
       if (!('contenu' in o)) return [o];
       const a = archivesVisibles(roles, o.collection, o.cle, (o as { contenu: unknown }).contenu);
-      return a.garder ? [{ ...o, contenu: archiveSansIdentite(o.collection, o.cle, a.contenu) } as O] : [];
+      const contenu = archiveSansIdentite(o.collection, o.cle, a.contenu);
+      return a.garder ? [{ ...o, contenu: couts ? contenu : sansCouts(o.collection, o.cle, contenu) } as O] : [];
     });
   const parties = [...Object.keys(LISTES).map((c) => ['', c] as const), ...Object.keys(RACINE).map((k) => ['_racine', k] as const)];
   const cachees = new Set<string>(), lectureSeule = new Set<string>(), ecrivables = new Set<string>();
@@ -166,6 +233,8 @@ export function filtrer<O extends { collection: string; cle: string }>(roles: st
     caisse: permet(roles, 'caisse.ticket.encaisser', true),
     // (1.388.95) Il valide les écarts d'inventaire : l'écran enregistre les siens validés et lui propose ceux qui attendent.
     validerInventaire: permet(roles, 'stock.inventaire.valider', true),
+    // (1.390.222) Il voit ce que coûte la marchandise : sinon l'écran ne montre ni coût, ni marge, ni valeur du stock.
+    couts,
     // (COLLAB-16) Le miroir de messagerie.cote_entreprise (0078) et de socle.cabinet.choisir : l'écran ne propose ni
     // « Mon comptable » ni l'invitation du cabinet à qui le serveur les refuserait.
     messagerie: roles.some((r) => r === 'proprietaire' || r === 'administrateur' || r === 'comptabilite_interne'),

@@ -89,7 +89,7 @@
         </div>
         <label class="field">${lbl('Nature', 'stk.moveKind')}<select name="source">${C.MOVE_SOURCES.filter(([k]) => naturesPermises.includes(k)).map(([v, l]) => `<option value="${v}" ${a.source === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         ${field(`<span class="fl"><span id="adj-qlbl">Quantité sortie</span> ${info('stk.adjustQty')}</span>`, 'qty', '', 'number', 'step="0.01" class="num" placeholder="ex. 10"')}
-        ${field(lbl(`Coût unitaire (${h(C.normCurrency(company().currency))}, optionnel)`, 'stk.adjustCost'), 'unitCost', '', 'number', 'step="0.001" min="0" class="num" placeholder="laisse vide : coût moyen"')}
+        ${voitCouts() ? field(lbl(`Coût unitaire (${h(C.normCurrency(company().currency))}, optionnel)`, 'stk.adjustCost'), 'unitCost', '', 'number', 'step="0.001" min="0" class="num" placeholder="laisse vide : coût moyen"') : '<input type="hidden" name="unitCost" value="">'}
         ${field(lbl('Référence', 'stk.adjustRef'), 'reference', '', 'text', '')}
         ${/* (1.263.0) La matière utilisée sur un chantier compte dans sa marge : on dit pour quelle affaire. */''}
         <label class="field span-2" id="adj-aff">${lbl('Pour l\'affaire (matière utilisée)', 'stk.adjustProject')}<small class="mu" id="adj-aff-dit"></small><select name="projectId"><option value="">Aucune affaire</option>${(data.projects || []).filter(x => x.status === 'en cours').map(x => `<option value="${h(x.id)}">${h(x.name)}</option>`).join('')}</select></label>
@@ -1494,7 +1494,7 @@
       // de prix (10.12.0, une menuiserie).
       const prix = t.rows.filter(r => Number(r.unitPrice) > 0), sans = t.rows.length - prix.length;
       const vente = C.round3(prix.reduce((a, r) => a + Math.max(0, r.qty) * r.unitPrice, 0));
-      el.innerHTML = chiffreS('Valeur du stock', montantU(t.value, cur), `${pl(t.count, 'article')} suivi${sPl(t.count)}, au coût moyen`, '', 'stk.value')
+      el.innerHTML = (voitCouts() ? chiffreS('Valeur du stock', montantU(t.value, cur), `${pl(t.count, 'article')} suivi${sPl(t.count)}, au coût moyen`, '', 'stk.value') : '')
         + chiffreS('Sous le seuil', String(t.low), t.low ? 'à recommander — voir lesquels' : 'rien à recommander', t.low ? 'rouge' : 'vert', 'stk.min', t.low ? 'low' : '')
         + chiffreS('Stocks négatifs', String(t.negative), t.negative ? 'une entrée manque quelque part — voir lesquels' : 'rien d\'impossible', t.negative ? 'rouge' : '', 'stk.negative', t.negative ? 'neg' : '')
         + chiffreS('Prix de vente du stock', prix.length ? montantU(vente, cur) : '—', !prix.length ? 'aucun prix de vente fixé' : sans ? `ce qu'il rapporterait vendu — ${pl(sans, 'article')} sans prix, non compté${sPl(sans)}` : 'ce qu\'il rapporterait vendu', '');
@@ -1525,7 +1525,7 @@
       const colsEtat = [
         { key: 'label', label: 'Article', asc: true, val: r => r.label || '' }, { key: 'location', label: 'Emplacement', asc: true, val: r => r.location || '' },
         ...(dep ? [{ key: 'dep', label: C.nomDepot(data, dep), r: true, val: r => qDep.get(r.itemId) || 0 }] : []), { key: 'qty', label: dep ? 'Tous dépôts' : 'En stock', r: true, val: r => r.qty }, { key: 'min', label: 'Seuil', r: true, val: r => Number(r.minStock) || 0 },
-        { key: 'cmp', label: 'Coût moyen', r: true, info: 'stk.cmp', val: r => r.cmp }, { key: 'value', label: 'Valeur', r: true, val: r => Math.max(0, r.value) },
+        ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', r: true, info: 'stk.cmp', val: r => r.cmp }, { key: 'value', label: 'Valeur', r: true, val: r => Math.max(0, r.value) }] : []),
         { key: 'price', label: 'Prix de vente', r: true, val: r => Number(r.unitPrice) || 0 }];
       const pageEtat = paginate(applySort(rows, colsEtat, s.etat.sort), s.etat);
       $('#st-body').innerHTML = `
@@ -1543,13 +1543,13 @@
               ${dep ? `<td class="r nw"><strong>${pct(qDep.get(r.itemId) || 0)}</strong>${r.unit ? ' ' + h(C.uniteAccordee(qDep.get(r.itemId) || 0, r.unit)) : ''}</td>` : ''}
               <td class="r nw">${qtyCell(r)}</td>
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
-              <td class="r nw">${C.money(r.cmp, cur)}</td>
-              <td class="r nw"><strong>${C.money(Math.max(0, r.value), cur)}</strong></td>
+              ${voitCouts() ? `<td class="r nw">${C.money(r.cmp, cur)}</td>
+              <td class="r nw"><strong>${C.money(Math.max(0, r.value), cur)}</strong></td>` : ''}
               <td class="r nw">${Number(r.unitPrice) > 0 ? C.money(r.unitPrice, cur) : '<span class="muted" title="Pas de prix de vente fixé">—</span>'}</td></tr>`).join('')}
-            <tr class="total-row"><td colspan="${dep ? 6 : 5}"><strong>Total</strong></td>
-              <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + Math.max(0, r.value), 0)), cur)}</strong></td><td></td></tr>
+            ${voitCouts() ? `<tr class="total-row"><td colspan="${dep ? 6 : 5}"><strong>Total</strong></td>
+              <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + Math.max(0, r.value), 0)), cur)}</strong></td><td></td></tr>` : ''}
           </tbody></table></div>${pagerBar(pageEtat.pg, { noun: 'article' })}
-          <p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>`
+          ${voitCouts() ? '<p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>' : ''}`
             : '<div class="empty">Aucun article ne correspond.</div>'}
         </div>`;
       $('#st-q').oninput = e => { s.q = e.target.value; s.etat.page = 1; sansPerdreLaFrappe(e.target, drawState); };
@@ -1583,13 +1583,13 @@
             <select id="st-mvnat" aria-label="Nature du mouvement"><option value="">Toutes les natures</option>${natures.map(n => `<option value="${h(n)}" ${n === s.mvNature ? 'selected' : ''}>${h(C.moveSourceLabel(n))}</option>`).join('')}</select>
             <span class="small muted">${all.length === dansLAnnee.length ? pl(all.length, 'mouvement') : `${all.length} sur ${pl(dansLAnnee.length, 'mouvement')}`}</span></div>
           ${all.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
-            <th>Date</th><th>Article</th><th>Origine</th><th>Référence</th><th class="r">Quantité</th><th class="r">Coût unitaire</th><th class="r">Stock après</th><th></th></tr></thead><tbody>
+            <th>Date</th><th>Article</th><th>Origine</th><th>Référence</th><th class="r">Quantité</th>${voitCouts() ? '<th class="r">Coût unitaire</th>' : ''}<th class="r">Stock après</th><th></th></tr></thead><tbody>
             ${paged.rows.map(m => `<tr class="clickable" data-go="${m.docId ? `${h(m.source === 'achat' ? '#/achat/' : '#/doc/')}${h(m.docId)}` : `#/article/${h(m.itemId)}`}">
               <td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}</td>
               <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
               <td class="nw">${h(m.ref) || '<span class="muted">—</span>'}</td>
               <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
-              <td class="r nw">${C.money(m.unitApplied, cur)}</td>
+              ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
               <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
               <td class="r nw">${m.manual ? `<button class="btn btn-sm" data-mv-rm="${h(m.id)}" data-mv-label="${h(m.label)}">Retirer…</button>` : ''}</td></tr>`).join('')}
           </tbody></table></div>
@@ -1626,7 +1626,7 @@
         const ec = $('[data-ecart]', tr);
         ec.className = `r nw ${r.gap ? (r.gap < 0 ? 'warn-text' : 'ok-text') : ''}`;
         ec.innerHTML = r.gap == null ? '<span class="muted">—</span>' : `<strong>${qteSignee(r.gap)}</strong>`;
-        $('[data-valeur]', tr).innerHTML = r.gap == null || r.gap === 0 ? '<span class="muted">—</span>' : C.money(r.value, cur);
+        if ($('[data-valeur]', tr)) $('[data-valeur]', tr).innerHTML = r.gap == null || r.gap === 0 ? '<span class="muted">—</span>' : C.money(r.value, cur);
       });
       $('#inv-compte').textContent = `${pl(counted.length, 'article')} compté${sPl(counted.length)} sur ${rows.length}`;
       $('#inv-apply').disabled = !gaps.length;
@@ -1634,7 +1634,7 @@
       $('#inv-clear').disabled = !counted.length;
       const imp = $('#inv-impact');
       imp.className = `small ${value < 0 ? 'warn-text' : 'muted'}`;
-      imp.textContent = gaps.length ? `Impact sur la valeur du stock : ${C.money(value, cur)}` : counted.length ? 'Aucun écart : ce que tu as compté est ce que dit l\'application.' : 'Aucun écart pour l\'instant.';
+      imp.textContent = gaps.length && !voitCouts() ? `${pl(gaps.length, 'écart')} à enregistrer.` : gaps.length ? `Impact sur la valeur du stock : ${C.money(value, cur)}` : counted.length ? 'Aucun écart : ce que tu as compté est ce que dit l\'application.' : 'Aucun écart pour l\'instant.';
     }
 
     // (1.319.0) L'état du stock pour le comptable : à la fin de l'exercice, son cabinet passe la valeur du stock dans le bilan.
@@ -1732,15 +1732,20 @@
     // EN ATTENTE (`aValider`, sans effet sur le stock) ; le propriétaire, un administrateur ou la comptabilité interne le
     // valide ou le refuse (un geste du serveur). Hors ligne, sur l'ordinateur, rien ne change.
     const peutValiderInv = () => bridge.droitsDossier().validerInventaire !== false;
+    // (1.390.222) La valeur annoncée d'un écart : celle du comptage ; compté par qui ne voit pas les coûts, il n'en porte pas,
+    // et il vaut sa quantité au coût moyen du jour.
+    const valeurAnnoncee = a => (a.valeurInventaire != null && a.valeurInventaire !== '' ? Number(a.valeurInventaire) || 0
+      : C.round3((Number(a.qty) || 0) * (Number(C.stockOf(data, a.itemId).cmp) || 0)));
     const inventairesPasses = () => {
       const g = new Map();
       // (1.390.116, NEW-2) Un écart validé dit l'effet qu'il a VRAIMENT sur le stock, relu sur le déroulé ; un écart qui attend
       // sa validation n'en a encore aucun : il garde l'annonce faite au comptage.
       const effets = C.effetsDesAjustements(data);
       (data.stockAdjustments || []).filter(a => a.source === 'inventaire').forEach(a => {
+        // (1.390.222) Un écart compté par qui ne voit pas les coûts arrive sans valeur : il vaut sa quantité au coût moyen.
         const k = a.inventaireId || `ancien|${a.date}|${a.depotId || ''}`;
         if (!g.has(k)) g.set(k, { cle: k, date: a.date, depotId: a.depotId || '', ids: [], valeur: 0, ancien: !a.inventaireId, attend: false });
-        const x = g.get(k); x.ids.push(a.id); x.valeur = C.round3(x.valeur + (!a.aValider && effets.has(a.id) ? effets.get(a.id) : Number(a.valeurInventaire) || 0));
+        const x = g.get(k); x.ids.push(a.id); x.valeur = C.round3(x.valeur + (!a.aValider && effets.has(a.id) ? effets.get(a.id) : valeurAnnoncee(a)));
         if (!a.aValider && effets.has(a.id)) x.relu = true;
         if (a.aValider) x.attend = true;
       });
@@ -1751,10 +1756,10 @@
       s.invPasses = s.invPasses || { page: 1 };
       const pg = paginate(tous, s.invPasses), cur = company().currency, plusieurs = C.depotsDe(data).length > 1;
       return `<div class="panel" id="inv-passes"><h2>Inventaires passés</h2>
-        <div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th>${plusieurs ? '<th>Dépôt</th>' : ''}<th class="r">Écarts</th><th class="r">Effet sur la valeur</th><th>État ${info('stk.invEtat')}</th><th></th></tr></thead><tbody>
+        <div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th>${plusieurs ? '<th>Dépôt</th>' : ''}<th class="r">Écarts</th>${voitCouts() ? '<th class="r">Effet sur la valeur</th>' : ''}<th>État ${info('stk.invEtat')}</th><th></th></tr></thead><tbody>
         ${pg.rows.map(x => `<tr${x.attend ? ' data-inv-attend' : ''}><td class="nw">${C.fmtDate(x.date)}</td>${plusieurs ? `<td>${h(C.nomDepot(data, x.depotId))}</td>` : ''}
           <td class="r nw">${pl(x.ids.length, 'écart')}</td>
-          <td class="r nw">${x.ancien && !x.relu ? '<span class="muted" title="Enregistré avant que SkanFact retienne la valeur de chaque écart">—</span>' : moneySigne(x.valeur, cur)}</td>
+          ${!voitCouts() ? '' : `<td class="r nw">${x.ancien && !x.relu ? '<span class="muted" title="Enregistré avant que SkanFact retienne la valeur de chaque écart">—</span>' : moneySigne(x.valeur, cur)}</td>`}
           <td class="nw">${x.attend ? '<span class="badge b-due">À valider</span>' : '<span class="muted">Dans le stock</span>'}</td>
           <td class="r nw">${x.attend && peutValiderInv() ? `<button type="button" class="btn btn-sm btn-primary" data-inv-decider="${h(x.cle)}">Valider ou refuser…</button>`
             : x.attend || peutValiderInv() ? `<button type="button" class="btn btn-sm" data-inv-annuler="${h(x.cle)}">Annuler cet inventaire</button>` : ''}</td></tr>`).join('')}
@@ -1767,7 +1772,7 @@
       const qInv = String(s.invQ || '').trim();
       const invPage = paginate(qInv ? rows.filter(r => C.correspondRecherche(r.label || '', qInv)) : rows, s.inv);
       $('#st-body').innerHTML = `
-        ${s.dernierInventaire ? `<div class="cf-carte" id="inv-fait"><p><b>Inventaire du ${C.fmtDate(s.dernierInventaire.date)} enregistré</b> : ${pl(s.dernierInventaire.comptes, 'article compté', 'articles comptés')}, ${pl(s.dernierInventaire.ecarts, 'écart')} pour ${C.money(s.dernierInventaire.valeur, company().currency)} au coût moyen.
+        ${s.dernierInventaire ? `<div class="cf-carte" id="inv-fait"><p><b>Inventaire du ${C.fmtDate(s.dernierInventaire.date)} enregistré</b> : ${pl(s.dernierInventaire.comptes, 'article compté', 'articles comptés')}, ${pl(s.dernierInventaire.ecarts, 'écart')}${voitCouts() ? ` pour ${C.money(s.dernierInventaire.valeur, company().currency)} au coût moyen` : ''}.
           ${s.dernierInventaire.attend ? 'Il attend la validation du propriétaire, d\'un administrateur ou de la comptabilité interne : le stock ne bouge pas avant.' : peutEcrireAuCabinet() ? 'La valeur du stock a changé : c\'est ce que ton cabinet passe en variation de stock à la clôture.' : ''}</p>
           <div class="inline">${peutEcrireAuCabinet() ? '<button class="btn btn-primary btn-sm" id="inv-prevenir">Prévenir mon comptable</button>' : ''}<button class="btn btn-sm btn-ghost" id="inv-fait-ok">Fermer</button></div></div>` : ''}
         ${peutEcrireAuCabinet() ? carteEtatPourLeComptable() : ''}
@@ -1780,12 +1785,12 @@
             <span class="small muted" id="inv-compte"></span>
           </div>
           <div class="scroll-x"><table class="list compact"><thead><tr>
-            <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th><th class="r">Valeur de l'écart</th></tr></thead><tbody>
+            <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">Valeur de l\'écart</th>' : ''}</tr></thead><tbody>
             ${invPage.rows.map(r => `<tr data-ligne="${h(r.itemId)}">
               <td><strong>${h(r.label)}</strong>${r.unit ? ` <span class="muted">(${h(r.unit)})</span>` : ''}${lotsInvHtml(r.itemId)}</td>
               <td class="r nw">${pct(r.book)}</td>
               <td class="r"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num inv-in" data-iid="${h(r.itemId)}" value="${r.counted == null ? '' : h(frChiffre(r.counted))}" placeholder="—" style="width:90px" aria-label="Compté : ${h(r.label)}"></td>
-              <td class="r nw" data-ecart></td><td class="r nw" data-valeur></td></tr>`).join('')}
+              <td class="r nw" data-ecart></td>${voitCouts() ? '<td class="r nw" data-valeur></td>' : ''}</tr>`).join('')}
           </tbody></table></div>${pagerBar(invPage.pg, { noun: 'article' })}
           <div class="inline mt">
             <button class="btn btn-primary" id="inv-apply" disabled></button>
@@ -1833,7 +1838,7 @@
       $$('#st-body [data-inv-decider]').forEach(b => b.onclick = async () => {
         const x = inventairesPasses().find(y => y.cle === b.dataset.invDecider); if (!x) return;
         const lignes = data.stockAdjustments.filter(a => x.ids.includes(a.id)).slice(0, 6)
-          .map(a => `${((data.catalog || []).find(c => c.id === a.itemId) || {}).label || 'Article'} : ${qteSignee(Number(a.qty) || 0)}, ${moneySigne(Number(a.valeurInventaire) || 0, company().currency)}`);
+          .map(a => `${((data.catalog || []).find(c => c.id === a.itemId) || {}).label || 'Article'} : ${qteSignee(Number(a.qty) || 0)}, ${moneySigne(valeurAnnoncee(a), company().currency)}`);
         // Une fenêtre de question est UN paragraphe : les écarts s'y lisent en une phrase, séparés, jamais collés.
         const reste = x.ids.length > 6 ? ` ; et ${pl(x.ids.length - 6, 'autre écart', 'autres écarts')}` : '';
         const r = await choiceDialog(`Valider l'inventaire du ${C.fmtDate(x.date)} ?`,
@@ -1872,7 +1877,7 @@
         // (1.357.5, bout en bout joué à la souris : la farine comptée en fin de mois) La question dit CE QUI change et COMBIEN,
         // article par article (le dernier écran avant le geste récapitule), et ce que ça fait : ce qui manque a été utilisé
         // ou perdu, et sa valeur compte dans le coût du mois. Son bouton n'est pas rouge : le geste se corrige, il ne détruit rien.
-        const lignesInv = gaps.slice(0, 6).map(r => `${r.label}${lotInv(r.itemId) ? ` (lot ${lotInv(r.itemId)})` : ''} : ${pct(r.book)} → ${pct(r.counted)}${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : ''} (${qteSignee(r.gap)}), ${moneySigne(r.value, company().currency)} au coût moyen`);
+        const lignesInv = gaps.slice(0, 6).map(r => `${r.label}${lotInv(r.itemId) ? ` (lot ${lotInv(r.itemId)})` : ''} : ${pct(r.book)} → ${pct(r.counted)}${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : ''} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen` : ''}`);
         const resteInv = gaps.length > 6 ? `\n… et ${pl(gaps.length - 6, 'autre article', 'autres articles')}.` : '';
         const effetInv = [gaps.some(r => r.gap < 0) ? 'ce qui manque compte comme utilisé ou perdu : sa valeur entre dans ce que t\'a coûté le mois' : '',
           gaps.some(r => r.gap > 0) ? 'ce qui est en plus revient dans le stock' : ''].filter(Boolean).join(' ; ');
@@ -2106,8 +2111,8 @@
         nom: `stock-${C.today()}.csv`, rows: C.stockTotals(data).rows, cols: [
           { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
           { key: 'qty', label: 'En stock' }, { key: 'unit', label: 'Unité' },
-          { key: 'minStock', label: 'Seuil' }, { key: 'cmp', label: 'Coût moyen', type: 'money' },
-          { label: 'Valeur', type: 'money', get: r => Math.max(0, r.value) },
+          { key: 'minStock', label: 'Seuil' }, ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', type: 'money' },
+            { label: 'Valeur', type: 'money', get: r => Math.max(0, r.value) }] : []),
           { key: 'unitPrice', label: 'Prix de vente', type: 'money' }]
       }),
       mouvements: () => ({
@@ -2116,7 +2121,7 @@
           { key: 'date', label: 'Date', type: 'date' }, { key: 'label', label: 'Article' },
           { label: 'Origine', get: m => C.moveSourceLabel(m.source, m) }, { key: 'ref', label: 'Référence' },
           { key: 'note', label: 'Note' }, { key: 'qty', label: 'Quantité' },
-          { key: 'unitApplied', label: 'Coût unitaire', type: 'money' }, { key: 'qtyAfter', label: 'Stock après' }]
+          ...(voitCouts() ? [{ key: 'unitApplied', label: 'Coût unitaire', type: 'money' }] : []), { key: 'qtyAfter', label: 'Stock après' }]
       }),
       series: () => ({
         nom: `numeros-serie-${C.today()}.csv`, rows: C.serialList(data, { status: s.ser.status }), cols: [
@@ -2186,9 +2191,9 @@
       <div class="cf-carte mg-resume" id="art-resume">${chiffreA('En stock', `${pct(st.qty)}${unite(st.qty)}`,
           alerte && alerte.kind !== 'negatif' ? `seuil ${pct(st.minStock)} — ${alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : ''}${alerte.aCommander > 0 && enCmd ? ' · ' : ''}${enCmd ? `${pct(enCmd)} en commande` : ''}` : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
           st.negative || (alerte && alerte.kind === 'rupture') ? 'rouge' : alerte ? 'ambre' : '', 'stk.min')
-        + chiffreA('Coût moyen pondéré', montantU(st.cmp, cur), 'recalculé à chaque entrée', '', 'stk.cmp')
+        + (voitCouts() ? chiffreA('Coût moyen pondéré', montantU(st.cmp, cur), 'recalculé à chaque entrée', '', 'stk.cmp')
         + chiffreA('Valeur du stock', montantU(Math.max(0, st.value), cur), 'au coût moyen')
-        + chiffreA('Marge unitaire', montantU(marge, cur), `vendu ${C.money(st.unitPrice, cur)} HT`, marge < 0 ? 'rouge' : 'vert')}</div>
+        + chiffreA('Marge unitaire', montantU(marge, cur), `vendu ${C.money(st.unitPrice, cur)} HT`, marge < 0 ? 'rouge' : 'vert') : '')}</div>
       <div class="cf-carte" id="art-decide" style="padding:14px 18px"><div class="grid-2">
         <div id="art-dernier-achat"><div class="mu small">Dernier achat ${info('stk.dernierAchat')}</div>
           ${dernier ? `<p><b>${fourn ? `<a href="#/fournisseur/${h(fourn.id)}">${h(fourn.name)}</a>` : 'Fournisseur supprimé'}</b> · ${C.money(dernier.unitCost, cur)} HT l'unité · le ${C.fmtDate(dernier.date)}
@@ -2203,15 +2208,15 @@
     const drawHist = () => {
       const pg = paginate(moves, ficheArticle);
       $('#art-hist').innerHTML = moves.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
-          <th>Date</th><th>Origine</th><th>Référence</th><th class="r">Quantité</th><th class="r">Coût unitaire</th><th class="r">Stock après</th><th class="r">Coût moyen après</th><th></th></tr></thead><tbody>
+          <th>Date</th><th>Origine</th><th>Référence</th><th class="r">Quantité</th>${voitCouts() ? '<th class="r">Coût unitaire</th>' : ''}<th class="r">Stock après</th>${voitCouts() ? '<th class="r">Coût moyen après</th>' : ''}<th></th></tr></thead><tbody>
           ${pg.rows.map(m => `<tr>
             <td class="nw">${C.fmtDate(m.date)}</td>
             <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
             <td class="nw">${m.docId ? `<a href="${m.source === 'achat' ? '#/achat/' : m.source === 'reception' ? '#/reception/' : '#/doc/'}${h(m.docId)}">${h(m.ref) || 'voir'}</a>` : (h(m.ref) || '<span class="muted">—</span>')}${C.depotsDe(data).length > 1 ? `<div class="small muted" data-depot>${h(C.nomDepot(data, m.depotId))}</div>` : ''}</td>
             <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
-            <td class="r nw">${C.money(m.unitApplied, cur)}</td>
+            ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
             <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
-            <td class="r nw">${C.money(m.cmpAfter, cur)}</td>
+            ${voitCouts() ? `<td class="r nw">${C.money(m.cmpAfter, cur)}</td>` : ''}
             <td class="r">${m.manual ? `<button class="btn btn-sm btn-ghost" data-rm="${h(m.id)}" title="Supprimer ce mouvement">✕</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>${pagerBar(pg.pg, { noun: 'mouvement' })}`
         : '<div class="empty">Aucun mouvement. Le stock bougera dès qu\'un achat en destination « stock » ou une vente portera cet article.</div>';

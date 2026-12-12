@@ -255,6 +255,8 @@ declarerTextes({
   'geste.stock.voir': 'voir le stock',
   'geste.stock.modifier': 'enregistrer des mouvements de stock, des dépôts et des numéros de série',
   'geste.stock.inventaire.valider': 'valider ou refuser un inventaire compté par un autre',
+  'geste.stock.couts.voir': 'voir ce que coûte la marchandise : coût d\'achat, coût moyen, marge et valeur du stock',
+  'geste.stock.etat.envoyer': 'envoyer au comptable l\'état du stock, avec sa valeur',
 
   'geste.achats.pieces.modifier': 'enregistrer des achats, des fournisseurs et des commandes fournisseurs',
   'geste.tresorerie.voir': 'voir les comptes et leurs mouvements',

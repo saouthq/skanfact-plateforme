@@ -11402,6 +11402,9 @@
   const NOMS_EN_LECTURE = { documents: 'les pièces de vente', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
+  // (1.390.222) Ce que coûte la marchandise (coût d'achat, coût moyen, marge, valeur du stock) : le serveur ne l'envoie pas à
+  // qui ne le voit pas (le magasinier) ; l'écran n'en montre ni la colonne ni le chiffre, plutôt que des zéros.
+  const voitCouts = () => bridge.droitsDossier().couts !== false;
   // (1.390.40, issue 7 COLLAB-29) « lire le catalogue, pas les modifier » : le pronom suit ce qu'on nomme.
   const pronomLecture = nom => (/^les /.test(nom) ? 'les' : /^le /.test(nom) ? 'le' : 'la');
   // (1.387.85, issue 7, COLLAB-3) La caisse et la banque ne se créent ni ne se modifient que par le propriétaire ou un
@@ -12966,10 +12969,10 @@
            se calcule ici. Sans nom : il ne s'enregistre pas sur l'article, que son HT et sa TVA disent déjà. */''}
         <label class="field">${lbl(`Prix TTC (${h(company().currency || 'DT')})`, 'cat.priceTtc')}<input type="text" inputmode="decimal" data-montant autocomplete="off" id="cat-ttc" class="num montant" value=""></label>
         <label class="field">${lbl(`Prix par quantité (${h(company().currency || 'DT')})`, 'cat.paliers')}<input type="text" name="paliers" id="cat-paliers" value="${h(C.paliersEnTexte(it.paliers))}" placeholder="10 : 20,500 ; 100 : 19"></label>
-        ${field(lbl(`Coût de revient HT (${h(company().currency || 'DT')})`, 'cat.cost'), 'unitCost', it.unitCost || 0, 'number', 'step="0.001" min="0" class="num"')}
+        ${voitCouts() ? field(lbl(`Coût de revient HT (${h(company().currency || 'DT')})`, 'cat.cost'), 'unitCost', it.unitCost || 0, 'number', 'step="0.001" min="0" class="num"') : '<input type="hidden" name="unitCost" value="">'}
         ${/* Le calculateur vit À CÔTÉ de la phrase de marge (H6) : c'est là qu'on lit qu'un prix ne va
            pas, et c'est là qu'on veut le refaire. Même rangée : il ne pousse rien. */''}
-        <div class="span-2 prix-rang"><div class="annonce-stable" id="marge-hint"></div><button type="button" class="btn btn-sm" id="cat-calc">Calculer le prix…</button></div>
+        <div class="span-2 prix-rang"${voitCouts() ? '' : ' hidden'}><div class="annonce-stable" id="marge-hint"></div><button type="button" class="btn btn-sm" id="cat-calc">Calculer le prix…</button></div>
         <label class="field">${lbl('TVA', 'cat.vat')}<select name="vatRate">${C.VAT_RATES.map(r => `<option value="${r}" ${Number(it.vatRate) === r ? 'selected' : ''}>${r}%</option>`).join('')}</select>${C.assujettiTVA(company()) ? '' : `<span class="small muted taux-regime">Sur tes devis et factures : 0\u00a0%, ton régime ne facture pas de TVA.</span>`}</label>
         <div class="field">${lbl('Unité', 'ed.unit')}<select name="unit" id="cat-unit">${unitOptions(it.unit || '', C.usedUnits(data))}</select></div>
         ${/* (1.318.0, le catalogue joué) Ce que l'article vend : le compte de sa vente (707, 706, 701), proposé d'après le suivi
@@ -12997,7 +13000,7 @@
             ${field(lbl('Stock à atteindre (facultatif)', 'stk.cible'), 'stockCible', it.stockCible || '', 'number', 'step="0.01" min="0" class="num" placeholder="le seuil"')}
             ${field(lbl('Emplacement', 'stk.location'), 'location', it.location || '', 'text', 'placeholder="Étagère A, réserve…"')}
             ${field(lbl('Stock de départ', 'stk.initial'), 'initialQty', it.initialQty || 0, 'number', 'step="0.01" class="num"' + (already && already.moves.length > 1 ? ' disabled' : ''))}
-            ${field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : ''))}
+            ${voitCouts() ? field(lbl(`Coût unitaire du départ (${h(C.normCurrency(company().currency))})`, 'stk.initialCost'), 'initialCost', it.initialCost || 0, 'number', 'step="0.001" min="0" class="num"' + (already && already.moves.length > 1 ? ' disabled' : '')) : '<input type="hidden" name="initialCost" value="">'}
             ${field(lbl('Lot du départ (si suivi par lot)', 'lot.initial'), 'initialLot', it.initialLot || '', 'text', already && already.moves.length > 1 ? 'disabled' : '')}
             ${field(lbl('Péremption du départ', 'lot.peremption'), 'initialPeremption', it.initialPeremption || '', 'date', already && already.moves.length > 1 ? 'disabled' : '')}
           </div>
@@ -13755,14 +13758,14 @@
       { key: 'price', label: 'P.U. HT', r: true, val: c => Number(c.unitPrice) || 0, get: c => C.money(c.unitPrice, cur) },
       // (1.387.66, ENTACHATS-5) Le coût d'un article suivi qui a du stock est son coût moyen (celui de sa fiche de stock) :
       // le catalogue montrait le coût saisi, et une autre marge que le stock. Le survol dit lequel on lit.
-      { key: 'cost', label: 'Coût', r: true, val: c => coutCat(c).cout, get: c => { const k = coutCat(c); return k.cout ? `<span${k.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${k.fiche && Math.abs(k.fiche - k.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(k.fiche, cur))})` : ''}"` : ''}>${C.money(k.cout, cur)}${k.source === 'moyen' ? ' <span class="muted small">moyen</span>' : ''}</span>` : '<span class="muted">—</span>'; } },
+      ...(!voitCouts() ? [] : [{ key: 'cost', label: 'Coût', r: true, val: c => coutCat(c).cout, get: c => { const k = coutCat(c); return k.cout ? `<span${k.source === 'moyen' ? ` title="Coût moyen de ce qui est en stock${k.fiche && Math.abs(k.fiche - k.cout) > 0.0005 ? ` (coût saisi sur la fiche : ${h(C.money(k.fiche, cur))})` : ''}"` : ''}>${C.money(k.cout, cur)}${k.source === 'moyen' ? ' <span class="muted small">moyen</span>' : ''}</span>` : '<span class="muted">—</span>'; } },
       { key: 'margin', label: 'Marge', r: true, val: c => coutCat(c).cout ? (Number(c.unitPrice) || 0) - coutCat(c).cout : -Infinity, get: c => {
         const ku = coutCat(c).cout;
         if (!ku) return '<span class="muted">—</span>';
         const m = C.round3((Number(c.unitPrice) || 0) - ku);
         const r = Number(c.unitPrice) ? Math.round(m / Number(c.unitPrice) * 1000) / 10 : 0;
         return `<span class="${m <= 0 ? 'warn-text' : ''}">${C.money(m, cur)} <span class="muted">(${pct(r)} %)</span></span>`;
-      } },
+      } }]),
       // Chez une entreprise qui ne facture pas de TVA, un article à 19 % sort à 0 % sur ses pièces
       // (10.14.0) : la colonne dit ce qui s'IMPRIMERA, et le taux de l'article reste lisible au survol.
       { key: 'vat', label: 'TVA', r: true, val: c => Number(c.vatRate) || 0, get: c => C.assujettiTVA(company()) || !(Number(c.vatRate) > 0) ? c.vatRate + ' %'
@@ -13796,8 +13799,8 @@
         const avg = kept.length && unites.length === 1 ? C.round3(kept.reduce((a, c) => a + (Number(c.unitPrice) || 0), 0) / kept.length) : null;
         return `<tr><td><strong>${pl(kept.length, motsCatalogue().un)}</strong>${tracked.length ? `<span class="muted"> · ${pl(tracked.length, motsCatalogue().suivi)} en stock</span>` : ''}</td>
           <td class="r">${avg != null ? `<span class="muted">moyenne</span> <strong>${C.money(avg, cur)}</strong>${unites[0] ? `<span class="muted"> / ${h(unites[0])}</span>` : ''}` : ''}</td>
-          <td colspan="4"></td>
-          <td class="r" data-pied="stock">${tracked.length ? `<span class="muted">valeur</span> <strong>${C.money(stockValue, cur)}</strong>` : ''}</td>
+          <td colspan="${voitCouts() ? 4 : 2}"></td>
+          <td class="r" data-pied="stock">${tracked.length && voitCouts() ? `<span class="muted">valeur</span> <strong>${C.money(stockValue, cur)}</strong>` : ''}</td>
           <td></td></tr>`;
       },
       empty: 'Catalogue vide. Ajoute ce que tu vends un à un, ou importe ta liste de prix depuis un tableur (« Importer… », en haut de la page) : tes devis les reprendront d\'un clic.',

@@ -23,7 +23,7 @@ import { creerBrouillon, DECIMALES, emettre, supprimerBrouillon, type BrouillonS
 import { TAUX_RETENUE_MAX, TAUX_TVA_ADMIS } from '../../moteur/piece.ts';
 import { regle } from '../regles.ts';
 import { controlerCommandes, controlerEncours, controlerReceptions, controlerRemise } from './accords.ts';
-import { archiveVisible, marqueEcrivable, mesRoles, permet, verifierEcriture } from './droits.ts';
+import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
 import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
@@ -317,6 +317,9 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
         c.contenu = [...gardees, ...c.contenu.filter((e) => marqueEcrivable(roles, e))];
       }
     }
+    // (1.390.222) Qui ne voit pas les coûts ne les écrit pas : il les a reçus sans (droits.ts, `sansCouts`), et ce qu'il
+    // renvoie garde ceux du serveur.
+    if (!voitLesCouts(roles)) for (const c of changements) c.contenu = coutsGardes(c.collection, c.cle, actuels.get(`${c.collection}/${c.cle}`)?.contenu, c.contenu);
   }
   // (1.266.7 ; 16 § 10.1, point 13) Le RIB qu'un cabinet n'a pas lu (il le reçoit masqué), il ne l'écrit pas : la fiche
   // garde celui du serveur. Une version écartée d'une fiche de salarié s'écrit sans CIN ni RIB.
