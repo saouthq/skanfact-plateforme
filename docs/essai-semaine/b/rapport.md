@@ -113,3 +113,10 @@ Février et mars 2027 ; fin de l'essai de 30 jours ; paie et stock des deux doss
 - **Mieux que prévu** : la **fin d'essai** (lecture seule, tout s'exporte, offre à choisir) ; la **réouverture d'un exercice avec motif** et les **à-nouveaux complémentaires** quand l'exercice change après coup (tout a été joué : rouvrir → écriture d'affectation du résultat → reclôturer → deux comptes listés → pièce AN-2027-C2) ; **les attestations de retenue** à recevoir, côté cliente.
 - **À corriger en plus** : 20. **L'accueil de la cliente doit refléter ce que fait le cabinet** (CNSS déjà préparée, mois déjà déclarés et clos, dettes fournisseurs saisies) ; 21. **La CNSS du trimestre doit signaler les mois sans bulletin** (octobre, novembre) ; 22. **Le cabinet qui continue de saisir pour une cliente dont l'essai est fini** : à trancher côté offre.
 - **Question ouverte pour le modèle économique** : le cabinet écrit sans limite dans un dossier dont la cliente est en lecture seule.
+
+### Ajouts du 02/02/2027 (voir `mois-2027-02.md`)
+
+- **Les montants tiennent à chaque aller-retour** : FEC de 2026 recomposé ligne par ligne (413 856,063), 300 pièces importées et recomptées (1 150 371,857), aucune perte après rouvrir, reclôturer et ajuster.
+- **À montrer à un cabinet** : les **touches de la grille redéfinissables** pour tout le cabinet (Entrée, Tab, F2, F4, Ctrl+Entrée), les cycles de révision par préfixes de comptes, le volume qui ne ralentit pas.
+- **À corriger en plus** : 23. **Les champs « Compte » du guide d'écritures sont trop étroits** pour un plan à 8 chiffres.
+- **Verdict mis à jour** : *un cabinet qui garde Sage peut tenir des dossiers dans SkanFact et en sortir des fichiers sûrs, mais il paie chaque mois (reclassement par OD, renommage, tiers sans codes) tant que SkanFact n'a pas une table de correspondance de comptes et de tiers.* Cette table est la chose à construire avant de vendre à ce cabinet.
