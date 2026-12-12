@@ -3333,7 +3333,7 @@
 
   // ---------- Trésorerie ----------
   const tresoState = { tab: 'position', account: '', days: 90, year: C.today().slice(0, 4), showPointed: false, mode: 'echeance', q: '', sens: '', decalages: {},
-    moves: { sort: null, page: 1 }, effets: { page: 1 },
+    moves: { sort: null, page: 1 }, effets: { page: 1 }, echus: { page: 1 },
     // Le détail de la prévision et les deux listes du rapprochement sont paginés (10.14.0) : avec
     // huit mille pièces, « Pas encore pointés » faisait neuf mille lignes — quatre cent cinquante
     // mille pixels, et chaque case cochée redessinait le tout.
@@ -3347,6 +3347,73 @@
   // Le bouton NOMME la banque quand la fiche la porte : « Créer le compte « BIAT » » dit ce qui va
   // naître, « Créer un compte » laisse deviner qu'il faudra tout retaper.
   const libelleCompteDepuisFiche = (avecBanque, sans) => { const m = modeleCompte(); return m && m.bank ? `${avecBanque} « ${h(m.bank)} »` : sans; };
+
+  // (1.390.224, essai C) La remise de chèques et de traites à la banque : le bordereau qu'on dépose au guichet. Les effets
+  // cochés gardent le jour de la remise (`effet.remisLe`) et prennent le compte où ils sont déposés : c'est là que l'argent
+  // arrive à leur échéance. Rien ne change dans la comptabilité : le règlement reste daté de l'échéance (À VÉRIFIER avec le
+  // comptable : le compte des effets à l'encaissement, 5113, n'est pas tenu à part).
+  const effetParId = id => {
+    for (const d of data.documents || []) {
+      if (d.type !== 'facture') continue;
+      const p = (d.payments || []).find(x => x.id === id && x.effet);
+      if (p) return { doc: d, pay: p };
+    }
+    return null;
+  };
+  function remiseForm(ids, done) {
+    const t = C.today(), cur = company().currency;
+    const tous = C.portefeuilleEffets(data, company(), t).effets.filter(x => x.sens === 'recevoir' && (!x.remisLe || ids.includes(x.id)));
+    if (!tous.length) return;
+    const banques = (data.accounts || []).filter(a => a.kind !== 'caisse');
+    const seul = ids.length === 1 ? tous.find(x => x.id === ids[0]) : null;
+    const compte0 = (seul && banques.find(a => a.id === seul.compte)) || banques.find(a => a.isDefault) || banques[0];
+    modal(`<h2>${seul && seul.remisLe ? 'Modifier la remise' : 'Remettre à la banque'}</h2>
+      <p class="small">Coche les chèques et les traites que tu déposes ensemble. La banque les crédite à leur échéance, sur le compte choisi ; un effet revenu impayé se dira ensuite dans « Effets échus ».</p>
+      <div class="rm-liste" id="rm-liste">${tous.map(x => `<label class="check rm-effet"><input type="checkbox" value="${h(x.id)}" ${ids.includes(x.id) ? 'checked' : ''}>
+        <span>${h(methodLabel(x.type))}${x.numero ? ` n° ${h(x.numero)}` : ''} · ${h(x.tiers)} · ${h(x.piece || '—')}<small class="muted"> · échéance ${C.fmtDate(x.echeance)}</small></span><b class="m nw">${C.money(x.montant, cur)}</b></label>`).join('')}</div>
+      <form id="rm" class="grid-2">
+        ${dateFieldHtml(lbl('Remis le', 'tre.remise'), 'date', (seul && seul.remisLe) || t, { obligatoire: true })}
+        ${banques.length ? `<label class="field">${lbl('Sur le compte', 'treso.compteDuPaiement')}<select name="accountId">${banques.map(a => `<option value="${h(a.id)}" ${compte0 && a.id === compte0.id ? 'selected' : ''}>${h(a.name || 'Compte')}</option>`).join('')}</select></label>`
+          : `<div class="field"><span class="small">Aucun compte bancaire : un effet se remet à une banque.</span>${peutComptes() ? ' <button type="button" class="btn btn-sm" id="rm-compte">Créer le compte bancaire…</button>' : ''}</div>`}
+      </form>
+      <p class="small annonce-stable" id="rm-tot" aria-live="polite"></p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer la remise</button></div>`,
+      (root, close) => {
+        const coches = () => $$('#rm-liste input:checked', root).map(i => tous.find(x => x.id === i.value)).filter(Boolean);
+        const dire = () => {
+          const c = coches(), tot = C.round3(c.reduce((a, x) => a + x.montant, 0));
+          $('#rm-tot', root).textContent = c.length ? `${pl(c.length, 'effet')} · ${C.money(tot, cur)}` : 'Aucun effet coché.';
+        };
+        $('#rm-liste', root).addEventListener('change', dire);
+        dire();
+        if ($('#rm-compte', root)) $('#rm-compte', root).onclick = () => { close(); accountForm(null, () => remiseForm(ids, done), modeleCompte()); };
+        $('#ok', root).onclick = () => {
+          const v = formValues($('#rm', root)), c = coches();
+          if (enLecture('documents')) return refus($('[name=date]', root), refusLecture('documents'));
+          if (!c.length) return refus($('#rm-liste input', root), 'Coche au moins un chèque ou une traite à remettre.');
+          if (!banques.length) return refus($('#rm-compte', root) || $('[name=date]', root), 'Crée d\'abord le compte bancaire où tu déposes tes effets.');
+          if (!v.date) return refus($('[name=date]', root), 'Écris le jour où tu as déposé les effets à la banque.');
+          const avant = c.find(x => x.recuLe && v.date < x.recuLe);
+          if (avant) return refus($('[name=date]', root), `${methodLabel(avant.type)}${avant.numero ? ` n° ${avant.numero}` : ''} a été reçu le ${C.fmtDate(avant.recuLe)} : il ne se remet pas avant.`);
+          if (closedBlock(c.map(x => x.echeance), c.length > 1 ? 'Ces effets' : 'Cet effet')) return;
+          c.forEach(x => { const e = effetParId(x.id); if (!e) return; e.pay.effet = { ...e.pay.effet, remisLe: v.date }; e.pay.accountId = v.accountId; });
+          save(true); close();
+          const tot = C.round3(c.reduce((a, x) => a + x.montant, 0));
+          toast(`${pl(c.length, 'effet')} remis à la banque le ${C.fmtDate(v.date)} : ${C.money(tot, cur)} arriveront sur ${((banques.find(a => a.id === v.accountId)) || {}).name || 'ton compte'} à leur échéance`);
+          if (done) done();
+        };
+      });
+  }
+  function annulerRemise(id, done) {
+    const e = effetParId(id);
+    if (!e || !e.pay.effet || !e.pay.effet.remisLe) return;
+    if (enLecture('documents')) return toast(refusLecture('documents'));
+    const { remisLe: _r, ...reste } = e.pay.effet;
+    e.pay.effet = reste;
+    save(true);
+    toast('Remise effacée : l\'effet est de nouveau en main');
+    if (done) done();
+  }
 
   function accountForm(acc, done, modele, opts) {
     // (COLLAB-3) Avant tout : la création ET la modification (le solde de départ aussi) sont refusées à qui ne les tient pas.
@@ -3767,7 +3834,11 @@
       // une échéance attend sa date. Une caisse négative n'est pas un découvert : il lui manque une entrée d'espèces.
       const aDecouvert = pos.accounts.filter(a => a.balance < -0.0005);
       const renfortDe = a => pos.accounts.filter(x => x.id !== a.id && !C.seCompte(x) && x.balance > 0.0005).sort((x, y) => y.balance - x.balance)[0] || null;
+      // (1.390.224, essai C) Les chèques et traites dont l'échéance tombe dans les cinq jours, encore en main : à déposer.
+      const effARemettre = C.portefeuilleEffets(data, company(), t0).effets.filter(x => x.sens === 'recevoir' && !x.remisLe && x.echeance <= C.addDays(t0, 5));
+      const totARemettre = C.round3(effARemettre.reduce((x, e) => x + e.montant, 0));
       const surveiller = [
+        effARemettre.length ? `<li class="tr-s" id="tr-s-remettre-l"><span>${lfIc('echeance', 16)}</span><span class="txt"><b>${pl(effARemettre.length, 'effet')} à remettre à la banque : ${h(C.money(totARemettre, cur))}</b><small>leur échéance tombe d'ici le ${C.fmtDate(C.addDays(t0, 5))}, et ${effARemettre.length > 1 ? 'ils sont' : 'il est'} encore en main</small></span><button type="button" class="btn btn-sm" id="tr-s-remettre">Les remettre…</button></li>` : '',
         ...aDecouvert.map(a => C.seCompte(a)
           ? `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à ${h(C.money(a.balance, cur))}</b><small>un tiroir ne contient jamais moins que rien : une entrée d'espèces n'est pas notée</small></span><button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button></li>`
           : `<li class="tr-s tr-s-decouvert"><span>${lfIc('alerte', 16)}</span><span class="txt"><b>${h(a.name)} est à découvert de ${h(C.money(-a.balance, cur))}</b><small>${renfortDe(a) ? `${h(renfortDe(a).name)} porte ${h(C.money(renfortDe(a).balance, cur))} : un virement entre tes comptes le remet à flot` : 'tant qu\'il reste dans le rouge, ta banque peut te compter des agios'}</small></span>${renfortDe(a) ? `<button type="button" class="btn btn-sm" data-decouvert-vir="${h(a.id)}">Virer depuis ${h(renfortDe(a).name)}…</button>` : `<button type="button" class="btn btn-sm" data-decouvert-voir="${h(a.id)}">Voir ses mouvements</button>`}</li>`),
@@ -3821,6 +3892,16 @@
       };
       const eff = C.portefeuilleEffets(data, company(), t0);
       const effPage = paginate(eff.effets, s.effets);
+      // (1.390.224, essai C) Le suivi d'un effet reçu : en main, remis à la banque, puis encaissé à l'échéance ou revenu
+      // impayé. « À remettre » quand l'échéance tombe dans les cinq jours et qu'il est encore en main.
+      s.echus = s.echus || { page: 1 };
+      const echPage = paginate(eff.echus, s.echus);
+      const nomCompte = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
+      const aRemettre = eff.effets.filter(x => x.sens === 'recevoir' && !x.remisLe);
+      const etatEffet = x => x.sens === 'payer' ? '<span class="muted">Chez le fournisseur</span>'
+        : x.remisLe ? `<span class="badge b-paid">Remis à la banque</span><div class="small muted">le ${C.fmtDate(x.remisLe)}${nomCompte(x.compte) ? `, ${h(nomCompte(x.compte))}` : ''}</div>`
+        : x.echeance <= C.addDays(t0, 5) ? '<span class="badge b-due">À remettre</span><div class="small muted">encore en main</div>'
+        : '<span class="muted">En main</span>';
       const jours = d => Math.round((Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(+t0.slice(0, 4), +t0.slice(5, 7) - 1, +t0.slice(8, 10))) / 864e5);
       const nonPointe = C.round3(pos.accounts.filter(a => !C.seCompte(a)).reduce((x, a) => x + (a.pending || 0), 0));
       $('#t-body').innerHTML = `
@@ -3832,12 +3913,25 @@
         ${surveiller.length ? `<div class="tr-surv"><h3>À surveiller</h3><ul>${surveiller.join('')}</ul></div>` : `<p class="tr-calme">${lfIc('coche', 16, 2.4)} Rien d'échu ni chez tes clients ni chez tes fournisseurs.</p>`}
         ${eff.effets.length ? `<section class="tr-sec tr-effets"><h3 class="tr-h">Effets en portefeuille ${info('tre.effets')}</h3>
           <div class="tr-eff-tot">${eff.aRecevoir ? `<span>À encaisser <b class="ok-text">${C.money(eff.aRecevoir, cur)}</b></span>` : ''}${eff.aPayer ? `<span>À payer <b>${C.money(eff.aPayer, cur)}</b></span>` : ''}</div>
-          <div id="tr-eff"><div class="scroll-x"><table class="list compact" id="tr-effets"><thead><tr><th>Échéance</th><th>Effet</th><th>Tiers</th><th>Pièce</th><th class="r">Montant</th></tr></thead><tbody>
-            ${effPage.rows.map(x => `<tr class="clickable" data-go="${h(x.docId ? '#/doc/' + x.docId : '#/achat/' + x.purchaseId)}"><td class="nw">${C.fmtDate(x.echeance)}<div class="small muted">dans ${pl(jours(x.echeance), 'jour')}</div></td>
+          ${aRemettre.length ? `<div class="inline tr-eff-geste"><button type="button" class="btn btn-sm" id="tr-remettre">Remettre à la banque…</button><span class="small muted">${pl(aRemettre.length, 'effet')} encore en main</span></div>` : ''}
+          <div id="tr-eff"><div class="scroll-x"><table class="list compact" id="tr-effets"><thead><tr><th>Échéance</th><th>Effet</th><th>Tiers</th><th>Pièce</th><th>Où il en est</th><th class="r">Montant</th><th class="col-act"></th></tr></thead><tbody>
+            ${effPage.rows.map(x => `<tr class="clickable" data-go="${h(x.docId ? '#/doc/' + x.docId : '#/achat/' + x.purchaseId)}" data-effet-id="${h(x.id)}"><td class="nw">${C.fmtDate(x.echeance)}<div class="small muted">dans ${pl(jours(x.echeance), 'jour')}</div></td>
               <td>${h(methodLabel(x.type))}${x.numero ? ` <span class="muted">n° ${h(x.numero)}</span>` : ''}${x.recuLe ? `<div class="small muted">${x.sens === 'recevoir' ? 'reçu' : 'remis'} le ${C.fmtDate(x.recuLe)}</div>` : ''}</td>
               <td>${h(x.tiers)}</td><td class="nw">${h(x.piece || '—')}</td>
-              <td class="r nw m ${x.sens === 'recevoir' ? 'ok-text' : ''}">${moneySigne(x.sens === 'recevoir' ? x.montant : -x.montant, cur)}</td></tr>`).join('')}
-          </tbody></table></div>${pagerBar(effPage.pg, { noun: 'effet' })}</div></section>` : ''}`;
+              <td>${etatEffet(x)}</td>
+              <td class="r nw m ${x.sens === 'recevoir' ? 'ok-text' : ''}">${moneySigne(x.sens === 'recevoir' ? x.montant : -x.montant, cur)}</td>
+              <td class="col-act">${RowMenu.bouton(x.id, 'Actions', '')}</td></tr>`).join('')}
+          </tbody></table></div>${pagerBar(effPage.pg, { noun: 'effet' })}</div></section>` : ''}
+        ${eff.echus.length ? `<section class="tr-sec tr-effets tr-echus"><h3 class="tr-h">Effets échus ces trente derniers jours ${info('tre.echus')}</h3>
+          <p class="small muted">Comptés sur ton compte à leur échéance. Un chèque ou une traite que la banque te rend impayé se dit ici : la facture redevient due.</p>
+          <div id="tr-ech"><div class="scroll-x"><table class="list compact" id="tr-echus"><thead><tr><th>Échéance</th><th>Effet</th><th>Client</th><th>Facture</th><th>Où il en est</th><th class="r">Montant</th><th class="col-act"></th></tr></thead><tbody>
+            ${echPage.rows.map(x => `<tr class="clickable" data-go="${h('#/doc/' + x.docId)}" data-effet-id="${h(x.id)}"><td class="nw">${C.fmtDate(x.echeance)}</td>
+              <td>${h(methodLabel(x.type))}${x.numero ? ` <span class="muted">n° ${h(x.numero)}</span>` : ''}</td>
+              <td>${h(x.tiers)}</td><td class="nw">${h(x.piece || '—')}</td>
+              <td><span class="badge b-paid">Encaissé</span>${nomCompte(x.compte) ? `<div class="small muted">sur ${h(nomCompte(x.compte))}</div>` : ''}</td>
+              <td class="r nw m ok-text">${moneySigne(x.montant, cur)}</td>
+              <td class="col-act">${RowMenu.bouton(x.id, 'Actions', '')}</td></tr>`).join('')}
+          </tbody></table></div>${pagerBar(echPage.pg, { noun: 'effet' })}</div></section>` : ''}`;
       $$('#tr-comptes [data-compter]').forEach(b => b.onclick = () => { s.account = b.dataset.compter; s.tab = 'rapprochement'; render(true); });
       $$('#tr-comptes [data-acc]').forEach(c => c.onclick = e => { if (e.target.closest('button, a')) return; s.account = c.dataset.acc; s.tab = 'mouvements'; s.moves.page = 1; render(true); });
       if ($('#tr-creer-banque')) $('#tr-creer-banque').onclick = () => accountForm(null, () => render(), modeleCompte());
@@ -3858,7 +3952,30 @@
       }, id => ((data.accounts.find(x => x.id === id)) || {}).name || '');
       if ($('#tr-eff')) {
         bindPager($('#tr-eff'), s.effets, () => draw(), '#tr-eff');
-        $$('#tr-effets tr[data-go]').forEach(tr => tr.onclick = () => navigate(tr.dataset.go));
+        $$('#tr-effets tr[data-go]').forEach(tr => tr.onclick = e => { if (!e.target.closest('button')) navigate(tr.dataset.go); });
+        bindRowMenus($('#tr-eff'), id => {
+          const x = eff.effets.find(y => y.id === id); if (!x) return [];
+          const ouvrir = { icon: 'loupe', label: x.sens === 'recevoir' ? 'Ouvrir la facture' : 'Ouvrir l\'achat', run: () => navigate(x.docId ? '#/doc/' + x.docId : '#/achat/' + x.purchaseId) };
+          if (x.sens !== 'recevoir') return [ouvrir];
+          return [
+            { icon: 'oui', label: x.remisLe ? 'Modifier la remise…' : 'Remis à la banque…', hint: x.remisLe ? 'Le jour ou le compte' : 'Le jour et le compte où tu l\'as déposé', run: () => remiseForm([x.id], () => render(true)) },
+            ...(x.remisLe ? [{ icon: 'non', label: 'Il est encore en main', hint: 'La remise s\'efface ; l\'effet reste dû à son échéance', run: () => annulerRemise(x.id, () => render(true)) }] : []),
+            { sep: true }, ouvrir];
+        }, id => ((eff.effets.find(y => y.id === id)) || {}).piece || '');
+      }
+      if ($('#tr-s-remettre')) $('#tr-s-remettre').onclick = () => remiseForm(effARemettre.map(x => x.id), () => render(true));
+      if ($('#tr-remettre')) $('#tr-remettre').onclick = () => remiseForm(aRemettre.filter(x => x.echeance <= C.addDays(t0, 5)).map(x => x.id), () => render(true));
+      if ($('#tr-ech')) {
+        bindPager($('#tr-ech'), s.echus, () => draw(), '#tr-ech');
+        $$('#tr-echus tr[data-go]').forEach(tr => tr.onclick = e => { if (!e.target.closest('button')) navigate(tr.dataset.go); });
+        bindRowMenus($('#tr-ech'), id => {
+          const x = eff.echus.find(y => y.id === id); if (!x) return [];
+          const doc = data.documents.find(d => d.id === x.docId), pay = doc && (doc.payments || []).find(p => p.id === x.id);
+          return [
+            ...(doc && pay ? [{ icon: 'non', label: x.type === 'traite' ? 'L\'effet est revenu impayé…' : 'Le chèque est revenu impayé…', hint: 'La facture redevient due ; le paiement reste dans l\'historique', run: () => rejetForm(doc, pay, () => render(true)) }] : []),
+            { sep: true },
+            { icon: 'loupe', label: 'Ouvrir la facture', run: () => navigate('#/doc/' + x.docId) }];
+        }, id => ((eff.echus.find(y => y.id === id)) || {}).piece || '');
       }
       if ($('#tr-s-rel')) $('#tr-s-rel').onclick = () => navigate('#/relances');
       $$('#t-body [data-decouvert-voir]').forEach(b => b.onclick = () => { s.account = b.dataset.decouvertVoir; s.tab = 'mouvements'; s.moves.page = 1; render(true); });

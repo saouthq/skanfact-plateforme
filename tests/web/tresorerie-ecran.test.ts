@@ -187,7 +187,7 @@ describe('la trésorerie : cartes, seuil, essai, relevé importé, effets', () =
     await p.locator('#t-tabs [data-tab="position"]').click();
     const effet = p.locator('#tr-effets tbody tr').first();
     await effet.waitFor({ timeout: 10_000 });
-    expect(net(await effet.innerText())).toBe(`${fr(jour(40))} dans 40 jours Traite n° TR-0042 reçu le ${fr(jour(0))} Hôtel du Lac ${String((e.contenu as Record<string, unknown>).number)} + 337,385 DT`);
+    expect(net(await effet.innerText())).toBe(`${fr(jour(40))} dans 40 jours Traite n° TR-0042 reçu le ${fr(jour(0))} Hôtel du Lac ${String((e.contenu as Record<string, unknown>).number)} En main + 337,385 DT Actions`);
     await p.screenshot({ path: path.join(PHOTOS, 'tresorerie-position.png'), fullPage: true });
 
     await cx.close();

@@ -8928,8 +8928,11 @@
         const rjDe = C.rejetDuPaiement(s, p);
         // (1.361.0) Un effet ne revient impayé qu'une fois présenté, à son échéance : avant, la banque ne l'a pas encore.
         const rejetable = !rjDe && Number(p.amount) > 0 && (p.method === 'cheque' || p.method === 'traite') && !(p.effet && p.date > C.today());
+        // (1.390.224, essai C) Un effet encore en main se remet à la banque d'ici aussi.
+        const remettable = !rjDe && Number(p.amount) > 0 && p.effet && p.date > C.today();
         return [
           ...(rejetable ? [{ icon: 'non', label: p.method === 'traite' ? 'L\'effet est revenu impayé…' : 'Le chèque est revenu impayé…', hint: 'La facture redevient due ; ce paiement reste dans l\'historique', run: () => rejetForm(s, p, () => render()) }] : []),
+          ...(remettable ? [{ icon: 'oui', label: p.effet.remisLe ? 'Modifier la remise à la banque…' : 'Remis à la banque…', hint: p.effet.remisLe ? `Remis le ${C.fmtDate(p.effet.remisLe)}` : 'Le jour et le compte où tu l\'as déposé', run: () => remiseForm([p.id], () => render()) }] : []),
           { icon: 'modifier', label: C.estRemboursement(p) ? 'Modifier ce remboursement' : 'Modifier ce paiement', hint: (s.currency || company().currency) === company().currency ? 'Date, montant, mode, compte' : 'Date, montant, taux du jour, mode, compte', run: () => paymentForm(s, () => render(), p) },
           { sep: true },
           { icon: 'supprimer', label: C.estRemboursement(p) ? 'Supprimer ce remboursement' : 'Supprimer ce paiement', hint: C.estRemboursement(p) ? 'Le trop-perçu redeviendra à rendre' : 'Il ne comptera plus dans ce que le client a réglé', danger: true, run: async () => {
@@ -10912,7 +10915,7 @@
   const effetCourt = p => `<span class="mu" title="Réglée ${parEffet(p)} : à la banque le ${C.fmtDate(p.date)}">${p.method === 'traite' ? 'traite' : p.method === 'cheque' ? 'chèque' : 'effet'} au ${lfJm(p.date)}</span>`;
   // La date d'un règlement dans sa liste : le jour où l'effet a été reçu, et son échéance dessous.
   const dateDuReglement = p => p.effet && p.effet.recuLe
-    ? `${C.fmtDate(p.effet.recuLe)}<div class="small muted">${p.date > C.today() ? 'à la banque le' : 'échéance du'} <span class="nw">${C.fmtDate(p.date)}</span></div>`
+    ? `${C.fmtDate(p.effet.recuLe)}<div class="small muted">${p.date > C.today() ? (p.effet.remisLe ? `remis le ${C.fmtDate(p.effet.remisLe)}, encaissé le` : 'à la banque le') : 'échéance du'} <span class="nw">${C.fmtDate(p.date)}</span></div>`
     : C.fmtDate(p.date);
   const champEffetHtml = (p0, aide) => `<div class="pf-effet" data-effet>${dateFieldHtml(lbl('Échéance de l\'effet', aide || 'tre.effet'), 'echeance', p0 && p0.effet ? p0.date : '', {})}</div>`;
   // (1.361.0) `mot` : le nom de la date quand c'est un effet (« Reçue le », « Remise le »). Deux dates côte à côte, « Date » et
@@ -11089,7 +11092,8 @@
         const cible = p0 ? inv.payments.find(x => x.id === p0.id) : null;
         const champs = { date: ech || v.date, amount: C.round3(rend ? -v.amount : v.amount), method: v.method, accountId: v.accountId || (p0 ? p0.accountId || '' : ''), reference: v.reference || '', note: v.note || '' };
         if ($('[name=exchangeRate]', root)) champs.exchangeRate = Number(v.exchangeRate);
-        if (ech) champs.effet = { recuLe: v.date };
+        // (1.390.224) Un effet déjà remis à la banque garde sa remise quand on corrige son paiement.
+        if (ech) champs.effet = { ...((cible && cible.effet) || {}), recuLe: v.date };
         if (cible) { Object.assign(cible, champs); if (!ech) delete cible.effet; }
         else inv.payments.push({ id: C.uid(), ...champs });
         // (1.359.0) Le rejet d'un paiement qu'on corrige le suit : il en reprend le montant exact (le serveur l'exige, 0211).

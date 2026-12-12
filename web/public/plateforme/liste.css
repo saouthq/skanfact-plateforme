@@ -853,6 +853,12 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 .lf.tr .tr-dispo > b { font-size: 17px; font-variant-numeric: tabular-nums; }
 .lf.tr .tr-effets .tr-eff-tot { display: flex; gap: 22px; flex-wrap: wrap; margin: 0 16px 8px; font-size: 13.5px; color: var(--sb-gris); }
 .lf.tr .tr-effets .tr-eff-tot b { font-variant-numeric: tabular-nums; }
+/* (1.390.224) Le geste « Remettre à la banque » au-dessus du portefeuille, et le bordereau de remise. */
+.lf.tr .tr-effets .tr-eff-geste { margin: 0 16px 8px; gap: 10px; }
+.rm-liste { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; margin: 10px 0 12px; }
+.rm-liste .rm-effet { align-items: flex-start; }
+.rm-liste .rm-effet > span { flex: 1 1 auto; min-width: 0; }
+.rm-liste .rm-effet > b { font-variant-numeric: tabular-nums; }
 .lf.tr .tr-seuil { margin-left: auto; }
 .lf.tr .rouge-t { color: var(--sb-rouge-texte); display: inline-flex; gap: 5px; align-items: center; font-weight: 600; }
 .lf.tr .tr-graphe-w { position: relative; }

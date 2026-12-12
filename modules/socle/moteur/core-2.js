@@ -767,22 +767,29 @@
   // L'effet porte sa date de réception (`effet.recuLe`) ; le règlement, lui, est daté de son échéance — le jour où l'argent
   // passe sur le compte : c'est cette date que la trésorerie et le journal de banque lisent (À VÉRIFIER avec le
   // comptable : le compte d'effets à recevoir, 413 / 4131, n'est pas encore tenu à part).
+  // (1.390.224, essai C) Chaque effet reçu dit s'il est encore en main ou déjà remis à la banque (`effet.remisLe`, le compte
+  // où il est remis devient celui du règlement) ; et ceux dont l'échéance est passée depuis moins de trente jours, pas
+  // revenus impayés, forment `echus` : c'est là qu'un impayé se dit. Un rejet ne se range dans aucune des deux listes.
   function portefeuilleEffets(data, company, todayIso) {
     const t = todayIso || today();
-    const out = [];
+    const out = [], echus = [];
+    const depuis = addDays(t, -30);
     const nomC = id => ((data.clients || []).find(c => c.id === id) || {}).name || '—';
     const nomF = id => ((data.suppliers || []).find(c => c.id === id) || {}).name || '—';
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => (d.payments || []).forEach(p => {
-      if (!p.effet || !p.date || p.date <= t) return;
-      out.push({ sens: 'recevoir', id: p.id, docId: d.id, piece: d.number || '', tiers: nomC(d.clientId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', echeance: p.date, montant: round3(montantRegle(d, p, company)) });
+      if (!p.effet || !p.date || estRejet(p) || !((Number(p.amount) || 0) > 0)) return;
+      const x = { sens: 'recevoir', id: p.id, docId: d.id, piece: d.number || '', tiers: nomC(d.clientId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', remisLe: p.effet.remisLe || '', compte: p.accountId || '', echeance: p.date, montant: round3(montantRegle(d, p, company)) };
+      if (p.date > t) out.push(x);
+      else if (p.date > depuis && !rejetDuPaiement(d, p)) echus.push(x);
     }));
     (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
       if (!p.effet || !p.date || p.date <= t) return;
       out.push({ sens: 'payer', id: p.id, purchaseId: pu.id, piece: pu.number || '', tiers: nomF(pu.supplierId), type: p.method, numero: p.reference || '', recuLe: p.effet.recuLe || '', echeance: p.date, montant: round3(montantRegle(pu, p, company)) });
     }));
     out.sort((a, b) => a.echeance.localeCompare(b.echeance));
+    echus.sort((a, b) => b.echeance.localeCompare(a.echeance));
     const tot = sens => round3(out.filter(x => x.sens === sens).reduce((s, x) => s + x.montant, 0));
-    return { effets: out, aRecevoir: tot('recevoir'), aPayer: tot('payer') };
+    return { effets: out, aRecevoir: tot('recevoir'), aPayer: tot('payer'), echus };
   }
 
   // (1.298.0) La nature proposée pour une ligne du relevé qu'on crée en mouvement, devinée de son libellé : les frais de la

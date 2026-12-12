@@ -7738,7 +7738,7 @@
           try {
             const actuelles = lireRangees().filter(l => String(l.compte || '').trim())
               .map(l => ({ compte: l.compte, libelle: l.libelle, tiers: l.tiers, debit: KC.nombreDepuisCsv(l.debit), credit: KC.nombreDepuisCsv(l.credit) }));
-            const r = await api.importerTiers({ lignes: actuelles });
+            const r = await api.importerBalance({ lignes: actuelles, tiers: true });
             if (r.annule) return;
             const R = r.rapport;
             const html = `<p>« ${esc(r.fichier)} » détaille ${R.tiers > 1 ? `${R.tiers} tiers` : 'un tiers'} :</p><ul>${R.comptes.map(c => `<li><b>${esc(c.compte)}</b> ${esc(c.libelle || '')} : ${c.tiers > 1 ? `${c.tiers} lignes` : 'une ligne'}, ${esc(montant(Math.abs(c.detail)))}${c.ecart ? ` — <span class="err-inline">le compte porte ${esc(montant(Math.abs(c.total)))} : l'écart de ${esc(montant(Math.abs(c.ecart)))} reste sur une ligne sans tiers</span>` : ' — c\'est bien le solde du compte'}</li>`).join('')}</ul>${r.ignorees.length ? `<p class="small">Pas repris : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne}, ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}.</p>` : ''}<p class="small muted">Le total de la balance ne change pas.</p>`;

@@ -15620,8 +15620,8 @@ prouver 'la banque et le RIB jamais lus' modules/socle/moteur/core-2.js \
   '' \
   'une liste de fournisseurs : banque et RIB, doublon, fiche complétée sans rien changer de rempli, ligne sans nom refusée'
 prouver 'une fiche de fournisseur complétée sans sa banque' modules/socle/moteur/core-2.js \
-  '.concat(fournisseur ? ['"'"'bank'"'"', '"'"'rib'"'"'] : [])' \
-  '' \
+  '.concat(fournisseur ? ['"'"'bank'"'"', '"'"'rib'"'"'] : ['"'"'city'"'"', '"'"'categorieTarif'"'"'])' \
+  '.concat(fournisseur ? [] : ['"'"'city'"'"', '"'"'categorieTarif'"'"'])' \
   'une liste de fournisseurs : banque et RIB, doublon, fiche complétée sans rien changer de rempli, ligne sans nom refusée'
 prouver 'un RIB court accepté sans un mot' modules/socle/moteur/core-2.js \
   '        if (obj.rib && !/^\d{20}$/.test(obj.rib.replace(/[\s.-]/g, '"'"''"'"'))) ligne.avert.push(' \
@@ -30766,8 +30766,8 @@ prouver $'import-mots-du-commerce' modules/socle/ecrans/entreprise/app-1.js \
   $'const T = type === \'catalogue\' && motsCatalogue().un === \'jamais\'' \
   $'(1.387.67, ENTACHATS-22) un commerce importe des ARTICLES : l\'aperçu, le bouton et le compte rendu parlent son métier'
 prouver $'inventaire-unite-accordee-question' modules/socle/ecrans/entreprise/app-2.js \
-  $'${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : \'\'} (${qteSignee(r.gap)}), ${moneySigne(r.value, company().currency)} au coût moyen' \
-  $'${r.unit ? ` ${r.unit}` : \'\'} (${qteSignee(r.gap)}), ${moneySigne(r.value, company().currency)} au coût moyen' \
+  $'${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen' \
+  $'${r.unit ? ` ${r.unit}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen' \
   $'(1.357.5) la farine comptée en fin de mois : la question dit combien, le message nomme l\'écart, et l\'état de mi-mois n\'est pas l\'inventaire de l\'année'
 prouver $'telephone-page-neuve-en-haut' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!keepScroll && location.hash !== currentHash && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);' \
@@ -35271,6 +35271,25 @@ prouver 'v10 1.390.223 : les réglages absents du menu du compte' web/public/pla
 prouver 'v10 1.390.223 : « Ne plus afficher » grisé sur la carte claire' web/public/plateforme/piece.css \
   "#view .premiers-pas.pp2 .pp-tete .pp-masquer { color: var(--sb-encre);" "#view .premiers-pas.pp2 .pp-tete .pp-masquer-x { color: var(--sb-encre);" \
   "$V10EM4"
+
+V10EN1=$'en main, remis, échu ou revenu impayé : chaque effet dans sa liste, avec son compte'
+V10EN2=$'à remettre, remis sur Attijari, de nouveau en main ; le chèque échu revient impayé depuis la Trésorerie'
+V10EN3=$'cartes, bouton principal, filtres gris, loyer projeté, seuil, essai, relevé, traite'
+prouver 'v10 1.390.224 : un effet revenu impayé reste dans les échus' modules/socle/moteur/core-2.js \
+  "      else if (p.date > depuis && !rejetDuPaiement(d, p)) echus.push(x);" "      else if (p.date > depuis) echus.push(x);" \
+  "$V10EN1"
+prouver 'v10 1.390.224 : le portefeuille oublie la remise' modules/socle/moteur/core-2.js \
+  "remisLe: p.effet.remisLe || '', compte: p.accountId || ''," "remisLe: '', compte: p.accountId || ''," \
+  "$V10EN1"
+prouver 'v10 1.390.224 : la remise ne prend pas le compte choisi' modules/socle/ecrans/entreprise/app-2.js \
+  " e.pay.effet = { ...e.pay.effet, remisLe: v.date }; e.pay.accountId = v.accountId; });" " e.pay.effet = { ...e.pay.effet, remisLe: v.date }; });" \
+  "$V10EN2"
+prouver 'v10 1.390.224 : l impayé ne se dit pas depuis les échus' modules/socle/ecrans/entreprise/app-2.js \
+  "            ...(doc && pay ? [{ icon: 'non', label: x.type === 'traite'" "            ...(false ? [{ icon: 'non', label: x.type === 'traite'" \
+  "$V10EN2"
+prouver 'v10 1.390.224 : le portefeuille ne dit pas où en est l effet' modules/socle/ecrans/entreprise/app-2.js \
+  "        : '<span class=\"muted\">En main</span>';" "        : '';" \
+  "$V10EN3"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
