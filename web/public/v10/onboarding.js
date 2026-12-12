@@ -44,6 +44,13 @@
     if (a.currency) co.currency = a.currency;
     const act = C.ACTIVITIES.find(x => x.id === a.activity);
     if (act && act.tagline && !co.tagline) co.tagline = act.tagline;
+    // (1.390.221, l'essai du grossiste de Sfax) Un métier qui encaisse sur place (`comptant`) ne garde pas la phrase par
+    // défaut « Paiement par virement bancaire. » : elle s'imprimait sur la facture d'un robinet payé au comptoir, et chaque
+    // émission demandait « Émettre quand même » faute de RIB. Une phrase que la personne a écrite ne se touche pas.
+    if (act && act.comptant) {
+      if (co.paymentTerms === C.DEFAULT_COMPANY.paymentTerms) co.paymentTerms = 'Paiement en espèces ou par chèque.';
+      if (co.paymentTermsEn === C.DEFAULT_COMPANY.paymentTermsEn) co.paymentTermsEn = 'Payment in cash or by cheque.';
+    }
     // Le taux de TVA ne se devine plus à partir du MÉTIER (7.22.0) : c'est le RÉGIME FISCAL qui le
     // décide, et il est désormais demandé en clair. Deviner à partir du métier se trompait dans les
     // deux sens — un kinésithérapeute au réel facture de la TVA, un informaticien au forfaitaire

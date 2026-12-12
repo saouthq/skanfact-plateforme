@@ -35217,6 +35217,18 @@ prouver 'v10 1.390.220 : le compte dit protégé dès que le serveur sait envoye
   "(compte.codeActif || compte.codeCourriel)" "(compte.codeActif || compte.courriel)" \
   "$V10EJ5"
 
+V10EK1=$'un commerce ne garde pas « Paiement par virement bancaire. » ; un conseil, si ; une phrase écrite, toujours'
+V10EK2=$'UXE-1, 2, 7 : la caisse se crée depuis le paiement, la marge dit qu\'elle est surestimée, le métier choisi reste à l\'écran'
+prouver 'v10 1.390.221 : la phrase du virement gardée au comptoir' web/public/v10/onboarding.js \
+  "    if (act && act.comptant) {" "    if (false) {" \
+  "$V10EK1"
+prouver 'v10 1.390.221 : une phrase écrite remplacée' web/public/v10/onboarding.js \
+  "      if (co.paymentTerms === C.DEFAULT_COMPANY.paymentTerms) co.paymentTerms" "      if (true) co.paymentTerms" \
+  "$V10EK1"
+prouver 'v10 1.390.221 : le choix du métier fait défiler la page' web/public/plateforme/assistant.js \
+  "            montre = false;" "            montre = false; bloc.scrollIntoView({ block: 'nearest' });" \
+  "$V10EK2"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -360,11 +360,15 @@
             $('#as-refus-metier').hidden = true;
             bloc.innerHTML = blocCatalogue();
             brancherCase();
-            // (1.390.103, revue du 30/11, UXE-7) Les articles proposés étaient sous le pli (deux écrans au téléphone) : on
-            // les ajoutait sans les avoir vus. Le choix du métier amène la liste et sa case à l'écran.
-            bloc.scrollIntoView({ block: 'nearest' });
+            montre = false;
           };
         });
+        // (1.390.103, revue du 30/11, UXE-7) Les articles proposés étaient sous le pli (deux écrans au téléphone) : on les
+        // ajoutait sans les avoir vus. (1.390.221, l'essai d'Amira) Les amener à l'écran AU CHOIX du métier faisait défiler
+        // la page sous la souris : le clic suivant, au même endroit, choisissait un autre métier. Ils viennent à l'écran au
+        // premier « Continuer », s'ils n'y sont pas encore ; le second continue.
+        let montre = false;
+        const enVue = (/** @type {Element} */ el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= window.innerHeight; };
         $('#as-suite').onclick = () => {
           // L'écran se traversait sans rien choisir dans la v10, et la case « préremplir » promettait un catalogue qui
           // n'arrivait jamais : « Continuer » demande un métier ; « Plus tard » est là pour qui ne veut pas choisir.
@@ -374,6 +378,12 @@
             refus.hidden = false;
             refus.scrollIntoView({ block: 'nearest' });
             /** @type {any} */ (racine.querySelector('input[name=metier]')).focus({ preventScroll: true });
+            return;
+          }
+          if (!montre && $('#as-remplir') && !enVue(bloc)) {
+            montre = true;
+            (bloc.querySelector('.gauche') || bloc).insertAdjacentHTML('beforeend', `<p class="as-note" role="status">${dit('Voici ce qui entrera dans ton catalogue : relis-le, puis « Continuer ».')}</p>`);
+            bloc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             return;
           }
           aller(2);

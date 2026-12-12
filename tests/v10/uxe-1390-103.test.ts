@@ -75,6 +75,10 @@ describe('1.390.103 — les retours d\'ergonomie de la revue (UXE)', () => {
     expect(app).toContain("['first-caisse', '+ Créer ma caisse (les espèces)'");
     expect(app).toContain("$('#first-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());");
     expect(app).toContain('id="s-c-marge-sur"');
-    expect(readFileSync('web/public/plateforme/assistant.js', 'utf8')).toContain("bloc.scrollIntoView({ block: 'nearest' })");
+    // (1.390.221) Au premier « Continuer », pas au choix du métier : la page ne défile plus sous la souris.
+    const asst = readFileSync('web/public/plateforme/assistant.js', 'utf8');
+    expect(asst).toContain("if (!montre && $('#as-remplir') && !enVue(bloc)) {");
+    expect(asst).toContain("bloc.scrollIntoView({ block: 'nearest', behavior: 'smooth' });");
+    expect(asst.slice(asst.indexOf('r.onchange = () => {'), asst.indexOf("$('#as-suite').onclick"))).not.toContain('scrollIntoView');
   });
 });
