@@ -1,4 +1,4 @@
-# Essai C : rapport (mis à jour : avril 2027 joué ; reprise après perte des comptes de l'essai)
+# Essai C : rapport (mis à jour : janvier 2028 joué ; reprise après perte des comptes de l'essai)
 
 ## Verdict
 
@@ -60,3 +60,10 @@ Voir `jour-1.md` (installation, imports, listes de prix, vente au téléphone) e
 - **Toujours là (à corriger d'abord)** : stock de départ **valorisé à 0** quand on le saisit par un inventaire (mars n° 1) ; import : un seul onglet, pas de prix artisan/revendeur, pas de dépôt, pas de solde dû ; transfert d'un seul article ; pas de douane/FODEC/transit à l'achat ; listes de prix article par article.
 - **Nouveau** : bouton « Qui le règle ? » qui déborde sur iPhone ; échéance à 30 jours proposée à un client de passage ; l'essai gratuit s'arrête au bout d'un mois de l'horloge, sans moyen de payer de l'écran (la facture d'abonnement vient de SkanFact).
 - **Incident d'essai** : les comptes et l'entreprise de l'ancien agent avaient disparu du serveur `dev` (voir `reprise-2027-03.md`) ; une entreprise neuve naissait en lecture seule jusqu'au lot 1.390.226.
+
+
+## Mise à jour de janvier 2028 (mai 2027 à janvier 2028 joués : voir `mois-2027-05.md` à `mois-2028-01.md`)
+- **Verdict à neuf mois** : Walid continuerait ; Si Mokhtar reprendrait encore son carnet **pour le comptoir** (la caisse « arrive bientôt » alors que l'offre la vend), **pour l'inventaire** (aucun import de comptage, 53 pages à saisir à la main, export du stock sans dépôt) et **pour l'ouverture du stock** (valorisé à 0 par un inventaire).
+- **Nouveaux points forts** : plafond de crédit et stock insuffisant annoncés à l'émission ; effets (chèque, traite, impayé) suivis jusqu'à l'échéance ; TVA exacte au millime ; téléphone perdu (codes de secours) ; invitation du comptable avec la paie décochée par défaut ; essai puis abonnement sans coupure ; numérotation qui repart en 2028.
+- **À corriger d'abord (nouveau)** : la clôture de plusieurs mois ne contrôle que le premier (six mois de paie clôturés sans bulletin) ; forme juridique jamais remplie donc calendrier fiscal incertain ; fiche salarié ≠ bulletin (CSS) ; « Prestations/Articles » corrigé ; bandeau « loi de finances 2027 » encore là en 2028.
+- **Reste de la liste** : import (un onglet, prix multiples, dépôt, solde dû), transfert un article à la fois, douane/FODEC, listes de prix article par article.
