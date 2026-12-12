@@ -31,6 +31,7 @@
 - **La déclaration du mois** : chaque case du portail, « d'où ça vient », « À VÉRIFIER » dit tel quel.
 - **Le suivi en 5 étapes** d'une photo envoyée par la cliente à son cabinet.
 - Les totaux qui tombent juste, partout, au millime.
+- **Le relevé de banque** : colonnes reconnues, rapprochement d'office, et le chiffre de preuve « Écart expliqué au millime » au pied de la page.
 
 ## 4. Face à Sage (avis du personnage, pas des faits)
 
@@ -78,4 +79,4 @@
 
 ### Pas encore couvert
 
-Clôture réelle de l'exercice, à-nouveaux 2027, liasse, attestations de retenue, janvier à mars 2027, cabinet de 70 dossiers (volume réel de la liste), bulletins en PDF, déclaration CNSS du trimestre, droits « validation » d'un collègue, relevé de banque importé et rapprochement.
+Clôture réelle de l'exercice, à-nouveaux 2027, liasse, attestations de retenue, janvier à mars 2027, cabinet de 70 dossiers (volume réel de la liste), bulletins en PDF, déclaration CNSS du trimestre, droits « validation » d'un collègue, dépense en espèces de la cliente, lecture de la pièce par l'IA (indisponible sur dev). Le relevé de banque a été joué (voir `mois-2026-11.md`, « Complément »).
