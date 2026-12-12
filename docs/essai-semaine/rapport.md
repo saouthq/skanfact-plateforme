@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après juillet 2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 06/07/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -38,9 +38,11 @@
 10. **La lecture IA des factures d'achat échoue** sur `dev` (« rien n'a été lu », deux fois) : à confirmer en production,
     le repli à la main fonctionne.
 
-## 2 bis. Les dix choses à corriger, remises dans l'ordre après avril–novembre 2027
+## 2 bis. Les dix choses à corriger, remises dans l'ordre (après juillet 2028)
 
-1. **TVA négative (un avoir)** : « Écrire l'écriture du mois » refuse avec un nom de champ technique, puis le bouton se grise ; le crédit n'est pas reporté (la déclaration suivante fait payer 4,180 DT de trop), le client lit un autre montant que le cabinet, et le contrôle de clôture réclame l'écriture qu'on ne peut pas écrire.
+*Corrigé et vérifié depuis la liste précédente : la TVA négative d'un avoir (1.390.229 : écriture du mois écrite, crédit repris au mois suivant), l'essai gratuit d'une entreprise créée (1.390.226), le stock de départ à son coût (1.390.228), le magasinier sans coûts (1.390.222).*
+
+1. **Un encaissement compté deux fois** (jeudi 06/07/2028, *à lire en premier*) : la facture d'un client qui a payé par virement reste « en retard » chez la gérante (le rapprochement du cabinet ne la ferme pas) ; l'écran des relances lui offre alors « Paiement reçu », et ce paiement arrive au cabinet comme **une seconde écriture de banque** pour un virement que le cabinet a déjà écrit. Rien ne dit « doublon probable », « Valider les 8 écritures de BQ » les ramasse, et le brouillard n'offre ni « Supprimer » ni « Écarter, c'est un doublon ». Voir `mois-2028-07.md`, jeudi 06/07.
 2. **Un mois sans paie passe inaperçu** : une déclaration « à zéro » se dépose (« ni salaire »), la CNSS du trimestre « s'égale au millime » avec un seul mois sur trois, et rien ne dit « déclaration périmée » quand la paie arrive après.
 3. **« Préparer les 3 bulletins » a parfois n'en préparé que 2** (deux fois sur trois essais : la troisième personne est sautée sans un mot), et la préparation groupée disparaît dès que le pointage est reçu.
 4. **L'écran ne suit pas l'action pendant ~3,5 s** (le message « fait » paraît, l'étape reste décochée, état ancien ; délai mesuré à 3 553 et 3 568 ms) : une dizaine d'occurrences ; on recliquer ou on doute.
@@ -147,6 +149,12 @@
   la loi de finances 2028 est enfin **nommée** à l'écran de la paie (honnêtement : « pas encore lue, à vérifier »).
 - **À ajouter à la liste des dix** : le lot de rapprochement bancaire (« Valider les 16 ») prend ~3 s par ligne **sans rien montrer** et s'arrête en silence si on quitte la page ; un **acompte**
   (règlement partiel d'une facture) n'est jamais proposé ; « Valider par lot » se déplie ou non selon le dossier.
+
+## 4 octies. Juillet 2028 au jour le jour (04 au 06/07)
+
+- **Joué** : devis → factures (14 s), photo d'achat du téléphone à l'écriture du cabinet (6 s + 10 s), relevé de juillet (import 11 s, propositions justes, 4 mouvements « rapprochés »), thème sombre (3 clics), paie de juin payée (3 clics, 4,5 s), règlement fournisseur (3 clics, 7,5 s), lot de juillet validé en 3,7 s.
+- **Nouveau, grave** : le paiement noté par la gérante double l'écriture de banque du cabinet (point 1 de la liste ci-dessus). **Nouveau, gênant** : la ligne « Déclaration de juin — Marquer déposée et payée » reste offerte à la gérante alors que le cabinet l'a déjà déposée ; la fenêtre « Paiement reçu » date dans un mois déposé sans le dire.
+- **Toujours là** : l'écart d'ouverture de 18 000 DT sous un « rapproché », la facture d'achat saisie par le cabinet qui n'arrive pas dans les achats, l'acompte fournisseur qui ne réduit pas le « reste à payer ».
 
 ## 5. Tous les défauts, par écran
 
