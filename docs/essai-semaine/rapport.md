@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après mars 2027 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après novembre 2027 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -37,6 +37,19 @@
    l'accueil ouvre sur « Découvre avec un exemple » alors que l'entreprise existe déjà.
 10. **La lecture IA des factures d'achat échoue** sur `dev` (« rien n'a été lu », deux fois) : à confirmer en production,
     le repli à la main fonctionne.
+
+## 2 bis. Les dix choses à corriger, remises dans l'ordre après avril–novembre 2027
+
+1. **TVA négative (un avoir)** : « Écrire l'écriture du mois » refuse avec un nom de champ technique, puis le bouton se grise ; le crédit n'est pas reporté (la déclaration suivante fait payer 4,180 DT de trop), le client lit un autre montant que le cabinet, et le contrôle de clôture réclame l'écriture qu'on ne peut pas écrire.
+2. **Un mois sans paie passe inaperçu** : une déclaration « à zéro » se dépose (« ni salaire »), la CNSS du trimestre « s'égale au millime » avec un seul mois sur trois, et rien ne dit « déclaration périmée » quand la paie arrive après.
+3. **« Préparer les 3 bulletins » n'en prépare que 2** (la troisième personne est sautée sans un mot), et sans cela la préparation groupée disparaît dès que le pointage est reçu.
+4. **L'écran ne suit pas l'action** (étape non cochée, état ancien) : huit occurrences, jusqu'au rechargement.
+5. **Les promesses de l'offre** : « Une caisse au comptoir » / « deux caisses » dans l'abonnement, « Caisse arrive bientôt » à l'écran ; « un e-mail te prévient quand ta facture est prête » : aucun e-mail.
+6. **La photo d'achat** : « elle arrivera dans tes achats » → la facture saisie par le cabinet n'apparaît pas chez la gérante ; la pièce ne s'ouvre pas en face de la grille.
+7. **Une autre voie quand le code de vérification n'arrive pas** ; le code du téléphone n'est plus exigé après « Mot de passe oublié » (À VÉRIFIER).
+8. **Le compte d'attente (25 000 DT), le stock à 0 au bilan, l'inventaire sans écriture** : trois façons de ne pas pouvoir clôturer proprement.
+9. **Sortir de la lecture seule** : pas de date, pas d'e-mail, pas de paiement en ligne ; et six mois sans un seul e-mail de relance vers la gérante qui ne revient pas.
+10. **Entrée par invitation et droits d'un collègue** : l'écran de vérification parle de « trois étapes, ton entreprise » à une assistante invitée ; les réglages du cabinet sont modifiables (refus au clic) par le rôle « Saisie » ; « gros relevé » : un geste pour toutes les lignes d'une règle.
 
 ## 3. Ce qui donne envie (à garder et à montrer en démonstration)
 
@@ -116,9 +129,17 @@
 - Verdict de mars : **Karim continuerait** (c'est mieux que Sage sur la banque, les déclarations et la paie du cabinet) à condition que (1) soit corrigé avant qu'un
   vrai dossier ait un avoir ; **Amira ne continuerait pas sans date de sortie de la lecture seule**.
 
+## 4 sexies. Avril à novembre 2027 en un coup d'œil
+
+- **Rouvrir une entreprise** : « Paiement reçu (Complet, jusqu'au 11/01/2028) » → tout se rouvre à la première page : la promesse est tenue ; l'e-mail annoncé n'est pas venu.
+- **Un mois ordinaire se fait vite** (facture de 2 lignes en ~15 s, règlement avec retenue en 4 s, 3 bulletins + écriture en ~25 s, inventaire compté par le magasinier et validé par la gérante avec son effet en dinars) ; **un magasinier ne voit plus les coûts** (lot 1.390.222 : corrigé, vérifié).
+- **La boucle pointage → bulletins → déclaration** est la plus aboutie ; les trous sont à ses bords (voir 2 bis).
+- **La fin d'exercice est honnête** (bilan « pas encore montrable à une banque », liasse sans taux d'impôt inventé, déclaration annuelle d'employeur prête) mais on ne peut pas la **clore proprement** : compte d'attente, stock à zéro, écriture de décembre.
+- **Verdict d'automne** : Karim continuerait (la banque, la paie du cabinet et les à-nouveaux le font gagner du temps) ; **Amira continuerait si on la contacte** : le produit n'écrit jamais à celle qui ne revient pas.
+
 ## 5. Tous les défauts, par écran
 
-Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone), `mois-2027-03.md` (mars : déclarations, banque en volume, collègue, lecture seule) et `mois-2026-11.md` (devis,
+Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone), `mois-2027-03.md` (mars : déclarations, banque en volume, collègue, lecture seule), `mois-2027-04.md`, `mois-2027-05.md` (pointage et paie), `mois-2027-06.md` (fin d'exercice, photo d'achat, juin à novembre) et `mois-2026-11.md` (devis,
 factures, avoir, règlements, achats, banque, paie, déclaration, révision, dossier du cabinet).
 
 *À confirmer en décembre et au-delà : le lettrage en masse, l'inventaire, la clôture de l'exercice, les attestations de
