@@ -259,4 +259,56 @@ describe('la déclaration d\'un dossier, jouée comme un comptable (1.350.0)', (
     await p.screenshot({ path: path.join(PHOTOS, 'declaration-1378-mois-valide.png') });
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  it('(1.390.229, essai A) un mois d\'avoirs : sa TVA négative s\'écrit d\'un clic et son crédit passe au mois suivant', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Papeterie du Port' })).corps.entreprise);
+    // Février : l'avoir d'une vente de janvier (4,180 de TVA rendue) et un achat (12,350 de TVA déductible), rien de vendu.
+    // Mars : 120,000 collectés, 11,000 déduits. Le mois de février est validé : l'écriture s'y écrit validée.
+    const saisir = async (date: string, piece: string, lignes: { compte: string; debit?: string; credit?: string }[]) => {
+      const r = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date, journal: piece.startsWith('A') ? 'AC' : 'VT', piece, libelle: piece, lignes });
+      expect(r.statut, JSON.stringify(r.corps)).toBe(201);
+    };
+    await saisir('2026-02-08', 'AV-01', [{ compte: '706', debit: '22,000' }, { compte: '4367', debit: '4,180' }, { compte: '411', credit: '26,180' }]);
+    await saisir('2026-02-15', 'A-02', [{ compte: '601', debit: '65,000' }, { compte: '4366', debit: '12,350' }, { compte: '401', credit: '77,350' }]);
+    await saisir('2026-03-12', 'V-03', [{ compte: '411', debit: '751,579' }, { compte: '706', credit: '631,579' }, { compte: '4367', credit: '120,000' }]);
+    await saisir('2026-03-20', 'A-03', [{ compte: '601', debit: '57,895' }, { compte: '4366', debit: '11,000' }, { compte: '401', credit: '68,895' }]);
+    expect((await api('POST', `/entreprises/${ent}/compta/valider`, associe, { jusqua: '2026-02-28' })).statut).toBe(200);
+
+    const erreurs: string[] = [];
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' })).newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/declaration/2026`);
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(800);
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await p.locator('#dc-preparer').waitFor({ timeout: 15_000 });
+    const toast = () => p.locator('#toast').innerText();
+    await p.locator('#dc-mois').selectOption('2026-02');
+    await p.locator('#dc-preparer').click();
+    await expect.poll(toast).toBe('Déclaration préparée.');
+    await p.locator('#dc-ecriture').click();
+    // Elle s'écrit : plus de « Le champ « lignes.1.credit » ne va pas ».
+    await expect.poll(toast).toBe('Écriture du mois écrite et validée : février 2026 était déjà validé, elle est entrée au livre telle quelle.');
+    await expect.poll(() => p.locator('#dc-ecriture').innerText()).toMatch(/Écriture du mois passée/);
+    const ecritures = (await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, associe)).corps.ecritures as { piece: string; lignes: { compte: string; debit: string; credit: string }[] }[];
+    const decl = ecritures.find((e) => e.piece === 'DECL-2026-02');
+    expect(decl?.lignes.map((l) => [l.compte, l.debit, l.credit]).sort()).toEqual([['4366', '4.180', '0.000'], ['4367', '0.000', '4.180']].sort());
+    // Mars reprend le crédit de février : 4,180 rendus et 12,350 déductibles ; il reste 92,470 à payer, pas 109,000.
+    const ligne = async (cle: string) => (await p.locator('#view tr').filter({ hasText: cle }).first().innerText()).replace(/\s+/g, ' ');
+    // Le comptable valide mars avant de le déclarer (sinon l'écran le lui demande, à juste titre).
+    expect((await api('POST', `/entreprises/${ent}/compta/valider`, associe, { jusqua: '2026-03-31' })).statut).toBe(200);
+    await p.reload();
+    await p.locator('#dc-mois').waitFor({ timeout: 15_000 });
+    await p.locator('#dc-mois').selectOption('2026-03');
+    // L'écran de mars se redessine : son bouton n'est pas encore « Préparée ».
+    await expect.poll(() => p.locator('#dc-preparer').innerText(), { timeout: 10_000 }).toMatch(/^Préparer/);
+    await p.locator('#dc-preparer').click();
+    await expect.poll(toast).toBe('Déclaration préparée.');
+    await expect.poll(() => ligne('Crédit du mois précédent'), { timeout: 10_000 }).toMatch(/16,530/);
+    await p.screenshot({ path: path.join(PHOTOS, 'declaration-1390-229-avoir.png'), fullPage: true });
+    expect(erreurs).toEqual([]);
+  }, 240_000);
 });

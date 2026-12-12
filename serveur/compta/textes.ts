@@ -22,6 +22,10 @@ declarerTextes({
   'compta.libelle.extourne': 'Extourne de {numero}',
   'compta.champ.ecriture': 'une écriture : sa date, son journal, au moins deux lignes',
   'compta.champ.montant': 'un montant en dinars, sans signe (« 1191,000 »)',
+  // (1.390.229, essai A) Une ligne d'écriture se nomme comme on la lit (« le crédit de la ligne 2 »), jamais « lignes.1.credit ».
+  'compta.champ.ligne_invalide': 'le {cote} de la ligne {rang} ne va pas : {raison}',
+  'compta.champ.cote.debit': 'débit',
+  'compta.champ.cote.credit': 'crédit',
   'compta.releve_double': 'ce fichier vient d\'être importé : le second envoi n\'a rien ajouté',
   'compta.champ.montant_signe': 'un montant en dinars, signé au sens de la banque (« -1250,500 » : l\'argent sort)',
   'compta.champ.empreinte': 'l\'empreinte du fichier : 64 caractères hexadécimaux',

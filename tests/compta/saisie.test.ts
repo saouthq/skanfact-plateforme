@@ -135,6 +135,9 @@ describe('la saisie dans les livres du serveur', () => {
       expect(JSON.stringify(r.corps)).toMatch(/an 2000/);
     }
     expect((await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, od('2026-08-20', [['6132', '-10', ''], ['401', '', '-10']]))).statut).toBe(400);
+    // (1.390.229, essai A) La ligne fausse se nomme comme on la lit, jamais « lignes.1.credit » ; `champ` garde le chemin.
+    const negatif = await appeler('POST', `/entreprises/${d.ent}/compta/ecritures`, d.assistant.jeton, od('2026-08-20', [['6132', '4,180', ''], ['401', '', '-4,180']]));
+    expect([negatif.corps.motif, negatif.corps.champ]).toEqual(['Le crédit de la ligne 2 ne va pas : un montant en dinars, sans signe (« 1191,000 »).', 'lignes.1.credit']);
 
     // Modifier : la révision vue ; un autre poste qui n'a pas relu est refusé, rien n'est écrasé.
     const modifier = (p: Personne, revision: number, corps: Record<string, unknown>) =>

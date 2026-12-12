@@ -20,6 +20,9 @@ const uuid = z.string().uuid();
 const JOURNAUX = ['VT', 'AC', 'BQ', 'CA', 'OD', 'PAIE', 'AN'] as const;
 export const estJour = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 const champInvalide = (champ: string, raison: ReturnType<typeof t>) => ({ statut: 400 as const, corps: { motif: motif('commun.champ_invalide', { champ, raison }), champ } });
+// La ligne qui ne va pas, nommée comme on la lit ; `champ` garde le chemin, pour que l'écran montre la case.
+const ligneInvalide = (liste: string, i: number, cote: 'debit' | 'credit') => ({ statut: 400 as const, corps: {
+  motif: motif('compta.champ.ligne_invalide', { cote: t(`compta.champ.cote.${cote}`), rang: String(i + 1), raison: t('compta.champ.montant') }), champ: `${liste}.${i}.${cote}` } });
 const introuvable = { statut: 404 as const, corps: { motif: motif('commun.introuvable') } };
 
 // Une ligne : ce que la grille de saisie envoie. Le compte, l'équilibre et le reste se contrôlent
@@ -56,8 +59,8 @@ export function lignesVersLaBase(entree: z.infer<typeof LIGNE>[], champ = 'ligne
       const brut = (l[cote] ?? '').trim();
       if (!brut) continue;
       let v: bigint;
-      try { v = depuisTexte(brut, 3); } catch { return champInvalide(`${champ}.${i}.${cote}`, t('compta.champ.montant')); }
-      if (v < 0n) return champInvalide(`${champ}.${i}.${cote}`, t('compta.champ.montant'));
+      try { v = depuisTexte(brut, 3); } catch { return ligneInvalide(champ, i, cote); }
+      if (v < 0n) return ligneInvalide(champ, i, cote);
       montants[cote] = v.toString();
     }
     lignes.push({ compte: l.compte.trim(), libelle: l.libelle ?? '', tiers: l.tiers ?? '', ...(l.tiersId ? { tiersId: l.tiersId } : {}), ...montants });

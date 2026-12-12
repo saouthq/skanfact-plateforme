@@ -3620,7 +3620,10 @@
     const net = Math.max(0, round3(collectee - deductible - reporte));
     // On ne crédite du 4366 que ce qui est UTILISÉ : le reste est le crédit à reporter, et il doit
     // rester sur le compte. Le solder entièrement ferait disparaître le report.
-    const utilisee = round3(Math.min(round3(deductible + reporte), collectee));
+    // (1.390.229, essai A) Un mois où les avoirs l'emportent sur les ventes a une TVA collectée NÉGATIVE : rien ne s'impute
+    // sur elle (`utilisee` à zéro, jamais négative), et ce qu'elle rend s'ajoute au crédit à reporter, porté au 4366 comme
+    // le reste du crédit. Une ligne de -4,180 au débit était refusée (« lignes.1.credit ») et le crédit se perdait.
+    const utilisee = collectee > 0 ? round3(Math.min(round3(deductible + reporte), collectee)) : 0;
     const timbre = c.timbre.montant || 0;
     const rs = c.retenuesOperees.montant || 0;
     const fodec = (c.fodec && c.fodec.montant) || 0;
@@ -3631,8 +3634,9 @@
     const parCompte = (decl.collecteeParCompte || []).filter(x => Math.abs(num(x.montant)) >= 0.0005);
     const refait = parCompte.length && Math.abs(round3(parCompte.reduce((t, x) => t + num(x.montant), 0)) - collectee) < 0.0005;
     if (collectee && refait) parCompte.forEach(x => lignes.push({ compte: txt(x.compte), libelle: 'TVA collectée du mois', debit: x.montant > 0 ? round3(x.montant) : 0, credit: x.montant < 0 ? round3(-x.montant) : 0 }));
-    else if (collectee) lignes.push({ compte: decl.comptes.collectee, libelle: 'TVA collectée du mois', debit: collectee, credit: 0 });
+    else if (collectee) lignes.push({ compte: decl.comptes.collectee, libelle: 'TVA collectée du mois', debit: collectee > 0 ? collectee : 0, credit: collectee < 0 ? round3(-collectee) : 0 });
     if (utilisee) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA déductible imputée', debit: 0, credit: utilisee });
+    if (collectee < 0) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA rendue par les avoirs, au crédit à reporter', debit: round3(-collectee), credit: 0 });
     if (timbre) lignes.push({ compte: compteDuRole(livre, 'timbre'), libelle: 'Timbre fiscal du mois', debit: timbre, credit: 0 });
     if (rs) lignes.push({ compte: compteDuRole(livre, 'rsOperee'), libelle: 'Retenues opérées du mois', debit: rs, credit: 0 });
     if (fodec) lignes.push({ compte: compteDuRole(livre, 'fodec'), libelle: 'FODEC collectée du mois', debit: fodec, credit: 0 });

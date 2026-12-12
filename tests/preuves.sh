@@ -35333,6 +35333,22 @@ prouver 'v10 1.390.228 : la question dit au cout moyen pour un cout de fiche' mo
   "\${r.coutEntree != null ? 'au coût de revient de sa fiche' : 'au coût moyen'}" "au coût moyen" \
   "$V10EQ2"
 
+V10ER1=$'l\'écriture du mois solde la TVA rendue sans montant négatif et la garde au crédit à reporter'
+V10ER2=$'un mois d\'avoirs : sa TVA négative s\'écrit d\'un clic et son crédit passe au mois suivant'
+V10ER3=$'passée, l\'écriture laisse le crédit de décembre à janvier, au millime'
+prouver 'v10 1.390.229 : la TVA collectee negative impute un montant negatif' modules/socle/moteur/compta-1.js \
+  "const utilisee = collectee > 0 ? round3(Math.min(round3(deductible + reporte), collectee)) : 0;" "const utilisee = round3(Math.min(round3(deductible + reporte), collectee));" \
+  "$V10ER1"
+prouver 'v10 1.390.229 : la TVA rendue par les avoirs se perd' modules/socle/moteur/compta-1.js \
+  "    if (collectee < 0) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA rendue par les avoirs, au crédit à reporter', debit: round3(-collectee), credit: 0 });" "" \
+  "$V10ER3"
+prouver 'v10 1.390.229 : la TVA rendue se perd a l ecran' modules/socle/moteur/compta-1.js \
+  "    if (collectee < 0) lignes.push({ compte: decl.comptes.deductible, libelle: 'TVA rendue par les avoirs, au crédit à reporter', debit: round3(-collectee), credit: 0 });" "" \
+  "$V10ER2"
+prouver 'v10 1.390.229 : la ligne fausse se nomme lignes.1.credit' serveur/compta/saisie.ts \
+  "      if (v < 0n) return ligneInvalide(champ, i, cote);" "      if (v < 0n) return champInvalide(\`\${champ}.\${i}.\${cote}\`, t('compta.champ.montant'));" \
+  "saisir au brouillard avec les contrôles de la v10"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
