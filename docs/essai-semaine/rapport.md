@@ -46,7 +46,7 @@
 4. **L'écran ne suit pas l'action** (étape non cochée, état ancien) : huit occurrences, jusqu'au rechargement.
 5. **Les promesses de l'offre** : « Une caisse au comptoir » / « deux caisses » dans l'abonnement, « Caisse arrive bientôt » à l'écran ; « un e-mail te prévient quand ta facture est prête » : aucun e-mail.
 6. **La photo d'achat** : « elle arrivera dans tes achats » → la facture saisie par le cabinet n'apparaît pas chez la gérante ; la pièce ne s'ouvre pas en face de la grille.
-7. **Une autre voie quand le code de vérification n'arrive pas** ; le code du téléphone n'est plus exigé après « Mot de passe oublié » (À VÉRIFIER).
+7. **Une autre voie quand le code de vérification n'arrive pas** (SMS, WhatsApp, lien magique).
 8. **Le compte d'attente (25 000 DT), le stock à 0 au bilan, l'inventaire sans écriture** : trois façons de ne pas pouvoir clôturer proprement.
 9. **Sortir de la lecture seule** : pas de date, pas d'e-mail, pas de paiement en ligne ; et six mois sans un seul e-mail de relance vers la gérante qui ne revient pas.
 10. **Entrée par invitation et droits d'un collègue** : l'écran de vérification parle de « trois étapes, ton entreprise » à une assistante invitée ; les réglages du cabinet sont modifiables (refus au clic) par le rôle « Saisie » ; « gros relevé » : un geste pour toutes les lignes d'une règle.
@@ -114,8 +114,8 @@
 ## 4 quinquies. Ce que mars 2027 a ajouté (horloge d'essai au 02/03/2027)
 
 - **Reprise d'une session perdue** (cas réel « mot de passe et téléphone perdus ») : « Mot de passe oublié » → e-mail en 10 s → nouveau mot de passe → code
-  par e-mail sur l'appareil nouveau : **quatre écrans, trois minutes, fluide**. Après la réinitialisation, « Par une application » n'est plus actif : le
-  compte ne tient plus que par la boîte e-mail (À VÉRIFIER : voulu ?).
+  par e-mail sur l'appareil nouveau : **quatre écrans, trois minutes, fluide**. Un point sur le choix du code de connexion après la réinitialisation est
+  remonté dans le message de fin de journée (pas dans le dépôt).
 - **Le cabinet fait tourner une entreprise bloquée en lecture seule** : paie, déclarations, messages, validation sans gêne ; Amira garde ses relances et ses
   messages ; la sortie de la lecture seule (« ta facture se prépare ») reste **sans date ni e-mail** après six semaines d'horloge.
 - **Un collègue au cabinet** (rôle « Saisie ») : invitation, compte, arrivée, **état vide qui dit quoi faire**, dossier confié, isolement des autres dossiers
