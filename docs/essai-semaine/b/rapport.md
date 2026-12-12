@@ -107,3 +107,9 @@ Clôture réelle de l'exercice, à-nouveaux 2027, liasse, attestations de retenu
 ### Pas encore couvert
 
 Février et mars 2027 ; fin de l'essai de 30 jours ; paie et stock des deux dossiers hors SkanFact ; exports comparés de ces deux dossiers.
+
+### Ajouts du 31/01/2027
+
+- **Mieux que prévu** : la **fin d'essai** (lecture seule, tout s'exporte, offre à choisir) ; la **réouverture d'un exercice avec motif** et les **à-nouveaux complémentaires** quand l'exercice change après coup (tout a été joué : rouvrir → écriture d'affectation du résultat → reclôturer → deux comptes listés → pièce AN-2027-C2) ; **les attestations de retenue** à recevoir, côté cliente.
+- **À corriger en plus** : 20. **L'accueil de la cliente doit refléter ce que fait le cabinet** (CNSS déjà préparée, mois déjà déclarés et clos, dettes fournisseurs saisies) ; 21. **La CNSS du trimestre doit signaler les mois sans bulletin** (octobre, novembre) ; 22. **Le cabinet qui continue de saisir pour une cliente dont l'essai est fini** : à trancher côté offre.
+- **Question ouverte pour le modèle économique** : le cabinet écrit sans limite dans un dossier dont la cliente est en lecture seule.
