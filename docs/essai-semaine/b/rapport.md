@@ -191,3 +191,24 @@ Janvier 2028 et la suite (un mois plein, une heure, le volume d'un vrai mois) ; 
 ### Pas encore couvert
 
 Février 2028 et la suite : un impayé, une facture en devise, le règlement des 22 virements de Kallel, un client qui change de forme juridique, la déclaration annuelle de l'employeur de 2027 et les attestations de retenue, la lecture IA d'une photo, le téléphone de Hatem, l'enregistrement d'un second associé.
+
+
+---
+
+## Mise à jour après les premiers jours de juillet 2028 (voir `mois-2028-07.md`)
+
+*Depuis 1.390.230 l'essai se joue jour après jour et les abonnements des entreprises d'essai sont offerts à vie : la lecture seule de Dar Jerba a disparu ; la gérante a de nouveau vendu (facture de mariage, devis converti, paiements par chèque et en espèces, tickets du marché envoyés du téléphone), le cabinet a validé au fil de l'eau.*
+
+### À ajouter à la liste des choses à corriger
+
+38. **Un crédit de TVA créé par un mois d'achats sans vente ne passe pas au mois suivant** (Dar Jerba : crédit à reporter 1 568,920 en janvier 2028, « Crédit du mois précédent 0,000 » en février). Le lot 1.390.229 ne couvre que les mois d'avoirs. **De l'argent.**
+39. **« Envoyer l'état des impayés à mon comptable » n'arrive nulle part côté cabinet** (ni Messages, ni fiche, ni Révision) : la cliente reçoit « Il en tient compte à la clôture » sans que le cabinet voie les 5 095,550 DT en retard de 500 à 570 jours.
+40. **Joindre plusieurs photos d'un coup** depuis le téléphone (aujourd'hui un fichier par message) : une restauratrice rapporte six tickets du marché chaque matin.
+41. **Les espèces d'une facture de client vont au journal de banque, compte 532** (point 8, toujours là, vérifié sur l'écriture n° 61 de Dar Jerba).
+
+### À ajouter à ce qui donne envie
+
+- **Les tickets de caisse sont reconnus pour ce qu'ils sont** : « Saisir la dépense », « *un ticket n'est pas une facture à son nom : sa TVA ne se récupère sans doute pas (À VÉRIFIER)* », saisi au total en 6 s, jointe à son écriture.
+- **« Classer sans saisir »** avec ses cinq mots justes (Rien à saisir / Déjà saisie / En double / Illisible : la redemander) et « Où est-elle déjà saisie ? ».
+- **Le devis qui se transforme en facture** : « *si le devis devient une facture : timbre + 1,000 · le client paiera 1 199,400* », un client créé sans quitter le devis (7,7 s), unités « personne, plat, plateau » pour un traiteur.
+- **L'écran « Échéances » du cabinet** : « 7 échéances en retard ou dans les 7 jours, pour 3 dossiers sur 3 », jours de dépôt réglables, « des pense-bêtes : SkanFact ne dépose rien à ta place ».
