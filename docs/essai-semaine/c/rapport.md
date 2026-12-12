@@ -1,4 +1,4 @@
-# Essai C : rapport (mis à jour : janvier 2028 joué ; reprise après perte des comptes de l'essai)
+# Essai C : rapport (mis à jour : août 2028, journée par journée depuis juillet ; reprise après perte des comptes de l'essai)
 
 ## Verdict
 
@@ -69,3 +69,11 @@ Voir `jour-1.md` (installation, imports, listes de prix, vente au téléphone) e
 - **Reste de la liste** : import (un onglet, prix multiples, dépôt, solde dû), transfert un article à la fois, douane/FODEC, listes de prix article par article.
 
 - **Juin 2028, lot 1.390.228** : le stock de départ entré par un inventaire vaut maintenant son coût de revient (corrigé, vérifié) : le premier point « toujours là » de la liste de janvier 2028 tombe.
+
+
+## Mise à jour d'août 2028 (juillet joué journée par journée : voir `mois-2028-07.md`)
+- **Joué** : une trentaine de journées de la Quincaillerie (reconnexion du matin avec le code de l'application, deux ou trois ventes avec remises, un règlement, la trésorerie du soir, un geste du jour : transfert, achat, devis, relances, export du stock, comptoir), la TVA de juin, la paie de juillet (bulletins et paiement des salaires), le calendrier fiscal.
+- **Corrigés depuis janvier, vérifiés** : stock de départ valorisé au coût de revient (1.390.228) ; clôture de plusieurs mois qui annonce les points de **tous** les mois (1.390.231) ; bandeau des barèmes qui suit l'année ; crédit de TVA qui passe au mois suivant et dit d'où il vient (1.390.229) ; abonnement offert (1.390.230).
+- **Toujours là, dans l'ordre où Si Mokhtar les sentirait** : la caisse « arrive bientôt » ; l'inventaire sans import de comptage ; l'export du stock sans dépôt ; l'import limité à un onglet et sans prix multiples ni dépôt ni solde dû ; un seul article par transfert ; pas de douane/FODEC à l'achat ; le gros bouton qui déborde sur iPhone ; « Émettre quand même » sans trace de la décision.
+- **Verdict à quatorze mois (avis du personnage)** : Walid reste. Si Mokhtar lâcherait son ancien logiciel **pour la facture, le crédit client, la trésorerie et la TVA** ; il garderait son carnet **pour le comptoir et pour l'inventaire** tant que la caisse et l'import de comptage ne sont pas là.
+- **Limite honnête de ce journal** : les journées sont jouées par script (trois à quatre minutes d'écran, le reste attendu) ; elles testent la stabilité et les gestes répétés, pas le regard d'un humain qui découvre un écran : les nouveautés de l'application (caisse, cabinet, lecture de factures par l'IA) restent à voir à la main.
