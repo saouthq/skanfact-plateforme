@@ -275,3 +275,8 @@ Février 2028 et la suite : un impayé, une facture en devise, le règlement des
 ### Ce que juillet 2028 a montré, en une phrase
 
 Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larges, des reports qui se perdent, des écrans qui ne disent pas ce qui existe déjà (écriture « par le client » au brouillard, deux numéros d'employeur, un bulletin invisible) et des gestes impossibles (défaire une écriture à sa date, suspendre un salarié). Voir le bilan en bas de `mois-2028-07.md`.
+
+### Ajouts du 03/08/2028 (le FEC relu avec un script)
+
+66. **Le FEC n'est jamais lettré** (`EcritureLet` / `DateLet` vides sur 247 lignes de Dar Jerba, alors que l'interface lettre les règlements) : un cabinet qui importe dans Sage perd la balance âgée.
+67. **Le FEC ne porte pas la devise** (`Montantdevise` / `Idevise` vides pour la facture de 2 054,70 € soldée par deux virements) : seule la contre-valeur en dinars sort.
