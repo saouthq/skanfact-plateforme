@@ -35367,6 +35367,25 @@ prouver 'v10 1.390.230 : un pas mal ecrit passe' serveur/principal.ts \
   "  if (pasTexte && !pasLu) throw new ConfigurationFausse('SKANFACT_HORLOGE_PAS : « jours/minutes », par exemple 3/15');" "" \
   "un pas mal écrit arrête le serveur au démarrage"
 
+V10ET1=$'trois bulletins préparés d\'un seul envoi, le bouton dit qu\'il travaille'
+prouver 'v10 1.390.231 : un envoi par bulletin' web/public/plateforme/pont-cabinet.js \
+  "      if (changements.length) await appel('POST', \`/entreprises/\${o.dossierId}/paie/dossier\`, { changements });
+      return { ok: true, faits, refuses," "      for (const c of changements) await appel('POST', \`/entreprises/\${o.dossierId}/paie/dossier\`, { changements: [c] });
+      return { ok: true, faits, refuses," \
+  "$V10ET1"
+prouver 'v10 1.390.231 : la preparation ne dit pas qu elle travaille' modules/personnel/ecrans/cabinet/paie.js \
+  "    if (bouton) { bouton.disabled = true; bouton.setAttribute('aria-busy', 'true'); bouton.textContent = prets.length > 1 ? \`Préparation des \${prets.length} bulletins…\` : 'Préparation du bulletin…'; }" "" \
+  "$V10ET1"
+prouver 'v10 1.390.231 : un double clic enregistre deux bulletins' modules/personnel/ecrans/cabinet/paie.js \
+  "        envoi = true; btns.forEach(x => { x.disabled = true; x.setAttribute('aria-busy', 'true'); });
+" "" \
+  "$V10ET1"
+
+prouver 'v10 1.390.231 : la cloture ferme une autre periode que celle lue' modules/socle/ecrans/entreprise/app-2.js \
+  "              if (to !== montre) { points(); return; }
+" "" \
+  "la fenêtre ouvre ses points et retrouve son mois"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

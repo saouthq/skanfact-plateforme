@@ -269,4 +269,66 @@ describe('la paie d\'un client hors SkanFact, au Cabinet, de bout en bout', () =
     await expect.poll(principal).toEqual(['pa-valider-bul Valider les 2 bulletins']);
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  it('(1.390.231, essai A) trois bulletins préparés d\'un seul envoi, le bouton dit qu\'il travaille ; un double clic n\'enregistre qu\'un bulletin', async () => {
+    const associe = await personne('associe');
+    const cabinet = String((await api('POST', '/cabinets', associe, { nom: 'Cabinet Ennour' })).corps.id);
+    const ent = String((await api('POST', `/cabinets/${cabinet}/dossiers`, associe, { raisonSociale: 'Quincaillerie Ben Salah' })).corps.entreprise);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: 2025, ouverture: [] })).statut).toBe(201);
+    expect((await api('POST', `/entreprises/${ent}/paie/dossier`, associe, { changements: [
+      { collection: 'employees', cle: 's1', rang: null, revision: null, contenu: encoder(salarie('s1', 'Hédi Trabelsi', 1450.125, '2021-03-01')) },
+      { collection: 'employees', cle: 's2', rang: null, revision: null, contenu: encoder(salarie('s2', 'Slim Gharbi', 1900, '2022-09-15')) },
+      { collection: 'employees', cle: 's3', rang: null, revision: null, contenu: encoder(salarie('s3', 'Hind Jaziri', 1300.5, '2024-01-02')) },
+    ] })).statut).toBe(200);
+    const bulletins = async () => ((await api('GET', `/entreprises/${ent}/paie/dossier`, associe)).corps.objets as Objet[])
+      .filter((o) => o.collection === 'payslips').map((o) => decoder(o.contenu) as Record<string, unknown>);
+    const erreurs: string[] = [];
+    const p = await page(associe, erreurs);
+    // Chaque écriture de la paie est comptée, et retenue une seconde : la préparation dure, comme sur un vrai réseau.
+    const ecritures: string[] = [];
+    await p.route('**/v1/entreprises/*/paie/dossier', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      ecritures.push(String(route.request().postData() ?? ''));
+      await new Promise((r) => setTimeout(r, 1_000));
+      return route.continue();
+    });
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/paie/2025`);
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(800);
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+    await p.locator('#pa-mois').waitFor({ timeout: 15_000 });
+    await p.locator('#pa-mois').selectOption('10');
+    await expect.poll(() => p.locator('#pa-sans-pt').innerText().then(net).catch(() => '')).toBe('Préparer les 3 bulletins sur des mois complets');
+    await p.locator('#pa-sans-pt').click();
+    const fenetre = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fenetre.innerText().then(net)).toContain('Hédi Trabelsi, Slim Gharbi, Hind Jaziri : chacun part d\'un mois complet');
+    await fenetre.locator('#ok').click();
+    // Pendant l'envoi, le bouton le dit et ne se reclique pas.
+    await expect.poll(() => p.locator('#pa-sans-pt').innerText().then(net).catch(() => '')).toBe('Préparation des 3 bulletins…');
+    expect(await p.locator('#pa-sans-pt').isDisabled()).toBe(true);
+    await expect.poll(async () => (await p.locator('#toast').textContent()) ?? '').toBe('3 bulletins préparés sur des mois complets.');
+    // Une seule écriture, qui porte les trois bulletins : rien ne se perd si l'on quitte l'écran juste après.
+    expect(ecritures.length).toBe(1);
+    expect((JSON.parse(ecritures[0] ?? '{}') as { changements: unknown[] }).changements.length).toBe(3);
+    const faits = await bulletins();
+    expect(faits.map((b) => [b.employeeId, b.gross, b.month]).sort()).toEqual([['s1', 1450.125, 10], ['s2', 1900, 10], ['s3', 1300.5, 10]]);
+    expect(new Set(faits.map((b) => b.id)).size).toBe(3);
+    // Novembre, un bulletin à la main : un double clic sur « Enregistrer et passer au suivant » n'en enregistre qu'un.
+    await p.locator('#pa-mois').selectOption('11');
+    await expect.poll(() => p.locator('#pa-sans-pt').innerText().then(net).catch(() => '')).toBe('Préparer les 3 bulletins sur des mois complets');
+    ecritures.length = 0;
+    await ouvrirUnBulletin(p);
+    await fenetre.locator('[name=salarieId]').selectOption({ label: 'Slim Gharbi' });
+    await fenetre.locator('#ok-suivant').dblclick();
+    await expect.poll(async () => (await p.locator('#toast').textContent()) ?? '').toBe('Bulletin enregistré.');
+    // La fenêtre se rouvre sur un autre salarié, sans le sien.
+    await expect.poll(() => fenetre.locator('[name=salarieId] option:checked').innerText().then(net).catch(() => '')).not.toBe('');
+    expect(net(await fenetre.locator('[name=salarieId] option:checked').innerText())).not.toBe('Slim Gharbi');
+    await p.waitForTimeout(1_500);
+    expect(ecritures.length).toBe(1);
+    expect((await bulletins()).filter((b) => b.month === 11).map((b) => b.employeeId)).toEqual(['s2']);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 });

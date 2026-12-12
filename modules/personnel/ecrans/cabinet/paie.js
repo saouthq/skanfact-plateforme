@@ -2914,7 +2914,7 @@
       n > 1 ? `Préparer les ${n} bulletins` : 'Préparer le bulletin')) return;
     const donnees = donneesDuPointage(dossier, L), baremes = KC.baremesDuBulletin(L, null, reglagesPaie(dossier, L));
     const remplie = x => !!(Number(x.amount) || String(x.label || '').trim() || x.parJour || x.hs);
-    const faits = [], refuses = [];
+    const refuses = [], prets = [];
     for (const x of aServir) {
       const emp = donnees.employees.find(e => e.id === x.id);
       const i = emp ? KC.saisieDuMois(donnees, emp, Number(s.annee), m) : null;
@@ -2924,9 +2924,21 @@
         prorata: i.prorata && KC.round3(Number(i.prorata.brut)) === KC.round3(i.gross) ? i.prorata : null } : null;
       const ok = v ? KC.bulletinValide(v, s.livre, baremes) : { ok: false, motif: 'sa fiche ne se lit pas.' };
       if (!ok.ok) { refuses.push(`${x.nom} : ${ok.motif}`); continue; }
-      try { const r = await api.saveBulletin({ dossierId: dossier.id, annee: s.annee, bulletin: v }); s.livre = r.livre; faits.push(x.nom); }
-      catch (err) { refuses.push(`${x.nom} : ${plainError(err)}`); }
+      prets.push(v);
     }
+    // 1.390.231 (essai A) — tous d'un seul envoi (`api.saveBulletins`), le bouton dit qu'il travaille : un par un, il fallait
+    // 2 s par bulletin, et qui changeait d'écran après le deuxième perdait le troisième, sans un mot.
+    const nomDe = id => (aServir.find(x => x.id === id) || {}).nom || id;
+    const bouton = $('#pa-sans-pt', root);
+    if (bouton) { bouton.disabled = true; bouton.setAttribute('aria-busy', 'true'); bouton.textContent = prets.length > 1 ? `Préparation des ${prets.length} bulletins…` : 'Préparation du bulletin…'; }
+    let faits = [];
+    try {
+      if (prets.length) {
+        const r = await api.saveBulletins({ dossierId: dossier.id, annee: s.annee, bulletins: prets });
+        s.livre = r.livre; faits = r.faits.map(nomDe);
+        r.refuses.forEach(x => refuses.push(`${nomDe(x.salarieId)} : ${x.motif}`));
+      }
+    } catch (err) { refuses.push(`${prets.map(v => nomDe(v.salarieId)).join(', ')} : ${plainError(err)}`); }
     drawLivres(root, dossier);
     if (refuses.length) infoDialog(faits.length ? `${pl(faits.length, 'bulletin préparé', 'bulletins préparés')}, ${pl(refuses.length, 'refusé', 'refusés')}` : 'Aucun bulletin préparé',
       `${refuses.join('\n')}\n\nCeux-là s'établissent un par un (« + Un bulletin… »), une fois la raison corrigée.`);
@@ -3168,16 +3180,22 @@
       $('#bf-plus-prime', rootModal).onclick = () => { primesTouchees = true; ajouter('#bf-primes', primes, 'prime', { label: '', amount: 0, taxable: true }); };
       $('#bf-plus-retenue', rootModal).onclick = () => { retenuesTouchees = true; ajouter('#bf-retenues', retenues, 'retenue', { label: '', amount: 0 }); };
       maj();
+      // 1.390.231 (essai A) — un enregistrement à la fois : les deux boutons s'éteignent pendant l'envoi. Un second clic,
+      // pendant les deux secondes de l'envoi, enregistrait le même salarié une seconde fois et rouvrait la fenêtre sur lui.
+      let envoi = false;
       const enregistrerBulletin = async puisSuivant => {
+        if (envoi) return;
         const v = lire();
         const ok = KC.bulletinValide(v, L, baremes);
         if (!ok.ok) return toast(ok.motif, 'error');
+        const btns = ['#ok', '#ok-suivant'].map(x => $(x, rootModal)).filter(Boolean);
+        envoi = true; btns.forEach(x => { x.disabled = true; x.setAttribute('aria-busy', 'true'); });
         try {
           const r = await api.saveBulletin({ dossierId: dossier.id, annee: s.annee, bulletin: v, tauxDuJour: !!(caseDuJour && caseDuJour.checked) });
           s.livre = r.livre; close(); toast('Bulletin enregistré.'); drawLivres(root, dossier);
           // « … et passer au suivant » : la fenêtre se rouvre sur le salarié suivant sans bulletin, tant qu'il en reste.
           if (puisSuivant) bulletinForm(root, dossier, null);
-        } catch (err) { toast(plainError(err), 'error'); }
+        } catch (err) { toast(plainError(err), 'error'); envoi = false; btns.forEach(x => { x.disabled = false; x.removeAttribute('aria-busy'); }); }
       };
       $('#ok', rootModal).onclick = () => enregistrerBulletin(false);
       const okSuivant = $('#ok-suivant', rootModal);

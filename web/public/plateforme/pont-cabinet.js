@@ -2201,6 +2201,25 @@
       await ecrirePaieDuDossier(o.dossierId, 'payslips', r.bulletin.id, fichePayeDe(r.bulletin, paieAvant(o.dossierId, 'payslips', r.bulletin.id)));
       return { ok: true, bulletin: r.bulletin, livre: await livreEtPaie(o.dossierId, o.annee) };
     },
+    // 1.390.231 (essai A) — les bulletins NOUVEAUX d'un mois, d'un seul envoi : le livre lu une fois, chacun établi par la même
+    // fonction que `saveBulletin` (sur le même livre, qui grandit : chacun son numéro), puis écrits ensemble, tout ou rien. Un
+    // par un, chaque bulletin relisait deux fois le livre et la paie (2 s chacun) : qui quittait l'écran après le deuxième
+    // perdait le troisième, sans un mot. Ce que le moteur refuse revient nommé ; le reste s'écrit.
+    saveBulletins: async (/** @type {any} */ o) => {
+      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
+      const livre = sansEcritures(await livreEtPaie(o.dossierId, o.annee));
+      const quand = Date.now(), reglages = paieDuDossier(o.dossierId);
+      /** @type {string[]} */ const faits = []; /** @type {{ salarieId: string, motif: string }[]} */ const refuses = []; /** @type {any[]} */ const changements = [];
+      for (const v of Array.isArray(o.bulletins) ? o.bulletins : []) {
+        if (!v || v.id) { refuses.push({ salarieId: String((v && v.salarieId) || ''), motif: 'seul un bulletin nouveau se prépare ici.' }); continue; }
+        const r = KC.ajouterBulletin(livre, v, reglages, '', quand, {});
+        if (!r.ok) { refuses.push({ salarieId: String(v.salarieId), motif: r.motif }); continue; }
+        faits.push(String(v.salarieId));
+        changements.push({ collection: 'payslips', cle: r.bulletin.id, rang: null, revision: null, contenu: encoder(fichePayeDe(r.bulletin, null)) });
+      }
+      if (changements.length) await appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements });
+      return { ok: true, faits, refuses, livre: await livreEtPaie(o.dossierId, o.annee) };
+    },
     supprimerBulletin: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       const livre = sansEcritures(await livreEtPaie(o.dossierId, o.annee));

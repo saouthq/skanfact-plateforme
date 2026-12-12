@@ -139,6 +139,19 @@ describe('la clôture du client, de la fenêtre au Cabinet (1.362.5)', () => {
     await p.locator('#close-to').click();
     await fen.waitFor({ timeout: 10_000 });
     expect(await fen.locator('select[name=m]').inputValue()).toBe(finDe(C));
+    // (1.390.231, essai C) Le bouton dit jusqu'où il clôture. Un mois changé sans que la liste suive (posé sans événement,
+    // comme un outil) : « Clôturer » remet la liste à jour au lieu de clôturer une période qu'on n'a pas lue.
+    const jjmmaaaa = (iso: string) => iso.split('-').reverse().join('/');
+    await expect.poll(async () => net(await fen.locator('#ok').innerText())).toBe(`Clôturer jusqu'au ${jjmmaaaa(finDe(C))}`);
+    const autre = (await fen.locator('select[name=m] option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))).find((v) => v !== finDe(C)) ?? '';
+    expect(autre).not.toBe('');
+    await fen.locator('select[name=m]').evaluate((s, v) => { (s as HTMLSelectElement).value = v; }, autre);
+    await fen.locator('#ok').click();
+    expect(await p.locator('#modal-root .modal').count()).toBe(1);
+    await expect.poll(async () => net(await fen.locator('#ok').innerText())).toBe(`Clôturer jusqu'au ${jjmmaaaa(autre)}`);
+    expect(net(await fen.locator('#ct-points').innerText())).toContain(`au ${jjmmaaaa(autre)}`);
+    await fen.locator('select[name=m]').selectOption(finDe(C));
+    await expect.poll(async () => net(await fen.locator('#ok').innerText())).toBe(`Clôturer jusqu'au ${jjmmaaaa(finDe(C))}`);
     await fen.locator('#ok').click();
     await expect.poll(async () => net(await p.locator('#toast').innerText())).toMatch(/^Clôturé jusqu'au /);
     // La clôture part chez le cabinet : le portefeuille la porte.

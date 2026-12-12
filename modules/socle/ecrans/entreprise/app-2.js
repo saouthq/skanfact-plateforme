@@ -6646,8 +6646,14 @@
             // s'affichait sur une période qui portait cinq achats sans justificatif et douze mouvements
             // non pointés — ceux que le paquet du même mois liste (10.14.0). L'encadré orange est gardé
             // pour ce qui bloque vraiment ; le reste se dit en clair, sans alarme.
+            // 1.390.231 (essai C) — `montre` : la période dont les points sont affichés. Le bouton dit jusqu'où il clôture,
+            // et ne clôture jamais une autre période que celle qu'on lit : un mois changé sans que la liste suive (au clavier,
+            // par un outil) clôturait d'avril à novembre sous les seuls points d'avril — six mois de paie sans bulletin.
+            let montre = '';
             const points = () => {
               const to = $('select[name=m]', root).value;
+              montre = to;
+              $('#ok', root).textContent = `Clôturer jusqu'au ${C.fmtDate(to)}`;
               const tous = C.closureChecks(data, company(), next.from, to, { reserves: licence.reserves || [], sansPiecesJointes: bridge.piecesJointes === false });
               const dangers = tous.filter(c => c.level === 'danger');
               // (1.362.5) Chaque point porte le geste qui l'ouvre, comme la liste du mois suivant (7.15.0 : ce
@@ -6667,10 +6673,11 @@
                 actionDeControle(c.id).run(c);
               });
             };
-            $('select[name=m]', root).onchange = points;
+            $('select[name=m]', root).onchange = $('select[name=m]', root).oninput = points;
             points();
             $('#ok', root).onclick = () => {
               const to = $('select[name=m]', root).value;
+              if (to !== montre) { points(); return; }
               const r = C.closePeriod(data, to, { at: Date.now(), by: quiFait() });
               close();
               if (r.error) return toast(r.error, true);
