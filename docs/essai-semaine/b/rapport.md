@@ -262,3 +262,16 @@ Février 2028 et la suite : un impayé, une facture en devise, le règlement des
 - **La paie d'une année rattrapée en une heure** (12 mois × 4 bulletins) avec, à chaque pas, un contrôle qui retombe au millime (brut, net, CNSS 9,68 %, IRPP par salarié, masse du livre), **la déclaration annuelle d'employeur** par salarié (CIN, brut, CNSS, IRPP, net) et **les 12 paiements de la cliente** (bandeau « les salaires de janvier 2027 ne sont pas payés… et 11 autres mois »).
 - **Le rattrapage d'un mois de quincaillerie** en ~50 s (tableur de ventes du jour, TVA au millime) et **le relevé de banque qui s'enchaîne** sur le précédent (« le solde de début est la fin du relevé du 27/01 »).
 - **Les documents des salariés** (contrat, avenant, attestation, certificat, solde de tout compte) qui **disent ce qui manque avant d'imprimer** (gérant, civilité, date de sortie).
+
+### Ajouts du 26 au 31/07/2028 (fin de juillet)
+
+60. **Un salarié saisonnier dont le contrat est suspendu ne peut pas être mis « sans salaire » un mois** : un bulletin à zéro est refusé (et c'est sensé), mais il n'existe pas de « contrat suspendu / chômage technique » ; le mois reste bloqué à « 2 salariés sans bulletin — 2 à faire » tant qu'on ne ment pas sur une date de sortie. Un traiteur de Djerba est un employeur saisonnier par nature.
+61. **La cliente est invitée à payer des bulletins que le cabinet n'a pas validés** (bandeau « Les salaires de mars 2028 ne sont pas payés : 999,610 DT » alors que les bulletins sont seulement « préparés » et signalés « écart de plus de 5 % sans raison »).
+62. **« Modifier le bulletin » (base à moitié) n'a pas de champ « motif »** : le contrôle « écart de plus de 5 % sans raison » reste rouge sans qu'on puisse lui donner la raison.
+63. **La maladie validée au pointage (2 jours) n'a aucune trace sur le bulletin** (ni retenue ni mention) alors que le contrôle dit « Pointage repris sur chaque bulletin » ; son traitement est À VÉRIFIER (maintien de salaire ou indemnités), mais l'écran ne le dit pas.
+64. **Un paiement de salaire net (425 / 532) est bloqué au brouillard par « mois déjà déclaré »** (quatrième cas du point 33) ; et **une pièce d'à-nouveaux** aussi (« Valider la seule écriture d'AN » refusé alors qu'elle ne touche ni la TVA ni les retenues).
+65. **Au téléphone, « Créer » n'a plus Facture ni Client**, la barre du bas n'a plus Factures, et l'accueil ouvre sur « Tes premiers pas » avant l'argent (point 52 côté téléphone).
+
+### Ce que juillet 2028 a montré, en une phrase
+
+Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larges, des reports qui se perdent, des écrans qui ne disent pas ce qui existe déjà (écriture « par le client » au brouillard, deux numéros d'employeur, un bulletin invisible) et des gestes impossibles (défaire une écriture à sa date, suspendre un salarié). Voir le bilan en bas de `mois-2028-07.md`.
