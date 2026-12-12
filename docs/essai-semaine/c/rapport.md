@@ -1,4 +1,4 @@
-# Essai C : rapport (mis à jour : décembre 2026 joué, janvier à mars 2027 en aperçu)
+# Essai C : rapport (mis à jour : avril 2027 joué ; reprise après perte des comptes de l'essai)
 
 ## Verdict
 
@@ -53,3 +53,10 @@ Surprend : la prudence de l'application (elle refuse un stock négatif à l'impo
 ## Tous les défauts, par écran
 
 Voir `jour-1.md` (installation, imports, listes de prix, vente au téléphone) et `mois-2026-11.md` (factures, bons de livraison, paiements, achat en devise, stock, inventaire, téléphone).
+
+
+## Mise à jour d'avril 2027 (reprise par un autre agent)
+- **Corrigés, vérifiés** : import des articles par **titre de colonne** (prix d'achat = coût de revient, prix passant = prix de vente ; ligne de titre ignorée) ; catalogue « Articles » pour un commerce ; chiffres du téléphone à jour à l'ouverture ; encaissement proposé à l'émission ; suivi des chèques (remise en banque, impayé, février) ; congés et absences dans la paie ; balance âgée en tranches sur la page Factures ; essai gratuit compté depuis l'horloge (1.390.226).
+- **Toujours là (à corriger d'abord)** : stock de départ **valorisé à 0** quand on le saisit par un inventaire (mars n° 1) ; import : un seul onglet, pas de prix artisan/revendeur, pas de dépôt, pas de solde dû ; transfert d'un seul article ; pas de douane/FODEC/transit à l'achat ; listes de prix article par article.
+- **Nouveau** : bouton « Qui le règle ? » qui déborde sur iPhone ; échéance à 30 jours proposée à un client de passage ; l'essai gratuit s'arrête au bout d'un mois de l'horloge, sans moyen de payer de l'écran (la facture d'abonnement vient de SkanFact).
+- **Incident d'essai** : les comptes et l'entreprise de l'ancien agent avaient disparu du serveur `dev` (voir `reprise-2027-03.md`) ; une entreprise neuve naissait en lecture seule jusqu'au lot 1.390.226.
