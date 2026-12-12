@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après février 2027 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après mars 2027 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -98,9 +98,27 @@
   y créer de pièces (devis, factures, avoirs) : février et mars côté Amira se jouent donc en lecture, côté cabinet de Karim
   (dossier tenu au cabinet, qui n'est pas bloqué).
 
+## 4 quinquies. Ce que mars 2027 a ajouté (horloge d'essai au 02/03/2027)
+
+- **Reprise d'une session perdue** (cas réel « mot de passe et téléphone perdus ») : « Mot de passe oublié » → e-mail en 10 s → nouveau mot de passe → code
+  par e-mail sur l'appareil nouveau : **quatre écrans, trois minutes, fluide**. Après la réinitialisation, « Par une application » n'est plus actif : le
+  compte ne tient plus que par la boîte e-mail (À VÉRIFIER : voulu ?).
+- **Le cabinet fait tourner une entreprise bloquée en lecture seule** : paie, déclarations, messages, validation sans gêne ; Amira garde ses relances et ses
+  messages ; la sortie de la lecture seule (« ta facture se prépare ») reste **sans date ni e-mail** après six semaines d'horloge.
+- **Un collègue au cabinet** (rôle « Saisie ») : invitation, compte, arrivée, **état vide qui dit quoi faire**, dossier confié, isolement des autres dossiers
+  (« Ce dossier n'est pas dans tes dossiers ») et pas de bouton « Valider » : bien joué. À corriger : l'écran d'inscription par invitation parle de « trois étapes,
+  ton entreprise, ton activité » ; les réglages du cabinet sont modifiables par une assistante (refus seulement au clic).
+- **Le volume tient** : relevé de 300 lignes lu en 4 s, importé en 3,6 s, solde de début repris du livre, règles de banque avec le mot déjà deviné,
+  rapprochement « écart expliqué au millime » ; à-nouveaux de 2027 en un clic. Ce qui manque : un geste pour **toutes** les lignes d'une règle.
+- **Défauts de fond trouvés** : (1) une TVA négative (avoir) empêche d'écrire l'écriture du mois avec un message technique (« lignes.1.credit »), le crédit
+  n'est pas reporté, la déclaration suivante surévalue de 4,180 DT, et le montant affiché au client (107,020) diffère de celui qu'il lit chez lui (102,840) ;
+  (2) une déclaration de janvier se dépose « à zéro » sans paie et dit « ni salaire » ; (3) l'écran ne se met pas à jour après une action (7 vues).
+- Verdict de mars : **Karim continuerait** (c'est mieux que Sage sur la banque, les déclarations et la paie du cabinet) à condition que (1) soit corrigé avant qu'un
+  vrai dossier ait un avoir ; **Amira ne continuerait pas sans date de sortie de la lecture seule**.
+
 ## 5. Tous les défauts, par écran
 
-Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone) et `mois-2026-11.md` (devis,
+Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone), `mois-2027-03.md` (mars : déclarations, banque en volume, collègue, lecture seule) et `mois-2026-11.md` (devis,
 factures, avoir, règlements, achats, banque, paie, déclaration, révision, dossier du cabinet).
 
 *À confirmer en décembre et au-delà : le lettrage en masse, l'inventaire, la clôture de l'exercice, les attestations de
