@@ -248,3 +248,17 @@ Février 2028 et la suite : un impayé, une facture en devise, le règlement des
 - **La clôture par la cliente** (« Clôturer jusqu'au 31/12/2027 », avec les points à regarder : « 48 bulletins de paie à établir ») et le contrôle de la paie de l'année qui retrouve tout seul une écriture passée hors de la paie (« écart de 2 900 »).
 - **La facture d'acompte** (« deux factures, donc deux timbres : 5 780,000 en tout, 1,000 de plus ») et ses chiffres justes au millime ; **le bulletin de paie** relu au millime (CNSS 9,68 % / 17,07 %, TFP, FOPROLOS, net) ; **le fichier CNSS** qui ne sort pas tant que le matricule manque, et dont le total tombe au millime sur le 4531 du livre.
 - **Le tableau de bord du cabinet** (grille dossier × mois, taux de la période, « quand les pièces arrivent ») et **l'échéancier** (9 échéances, chaque dossier dit pourquoi il n'est pas prêt).
+
+### Ajouts du 20 au 25/07/2028
+
+55. **L'écart d'ouverture de la banque (Kallel : 3 597,152) se diagnostique à merveille et ne se résorbe par aucun geste** : « Le premier relevé ne part pas du solde du livre… Chercher 3 597,152 » ne propose ni « passer l'écart au compte d'attente » ni « l'imputer à la reprise des soldes » ; le même écart se recopie de mois en mois.
+56. **« Attestation de salaires et de retenues » n'a pas de choix d'année** : elle sort « Année 2028 · 1 bulletin » (la date du jour), alors que le bandeau de la paie annonce « Attestations de salaires 2027 · janvier ». Et son en-tête porte un autre numéro d'employeur que celui du bulletin (point 46).
+57. **Deux factures de même montant : aucune proposition de rapprochement**, même quand la banque écrit le numéro de chacune (K-2801-002 / K-2801-008 : « Rien dans le livre en face ») ; la seconde ne devient proposition qu'une fois la première rapprochée à la main. Le numéro cité devrait départager.
+58. **« Valider les N » met ~5 s à se refléter à l'écran** (le compteur reste à N puis descend par paliers) : de quoi recliquer, et c'est ainsi que naissent les doublons de règlement de 2027.
+59. **L'en-tête d'un dossier tenu par le cabinet garde une liste de « mois en retard » sans année (23 mois)** même après que le cabinet a mis la TVA, les ventes, les achats et la paie à jour jusqu'en juin (Kallel) ; le lot 1.390.235 (mois par plages) ne touche pas cet en-tête.
+
+### À ajouter à ce qui donne envie (suite)
+
+- **La paie d'une année rattrapée en une heure** (12 mois × 4 bulletins) avec, à chaque pas, un contrôle qui retombe au millime (brut, net, CNSS 9,68 %, IRPP par salarié, masse du livre), **la déclaration annuelle d'employeur** par salarié (CIN, brut, CNSS, IRPP, net) et **les 12 paiements de la cliente** (bandeau « les salaires de janvier 2027 ne sont pas payés… et 11 autres mois »).
+- **Le rattrapage d'un mois de quincaillerie** en ~50 s (tableur de ventes du jour, TVA au millime) et **le relevé de banque qui s'enchaîne** sur le précédent (« le solde de début est la fin du relevé du 27/01 »).
+- **Les documents des salariés** (contrat, avenant, attestation, certificat, solde de tout compte) qui **disent ce qui manque avant d'imprimer** (gérant, civilité, date de sortie).
