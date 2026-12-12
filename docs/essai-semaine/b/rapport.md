@@ -316,3 +316,15 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 ### Ajout du 18/08/2028 (le droit de la collaboratrice)
 
 80. **Un contrôle d'avant clôture conclut à tort quand le droit de lire lui manque** : Kallel, « Les déclarations et le livre d'aujourd'hui », pour Nour (saisie et validation) : « *7 déclarations déposées ne correspondent plus au livre (TFP : 170,000 DT → —)… une déclaration rectificative est à déposer* » ; pour Hatem (supervision), au même instant : « rien à signaler ». Une collaboratrice peut ainsi être poussée à refaire des déclarations justes.
+
+### Ajouts du 21 et 22/08/2028
+
+81. **Une écriture peut mettre une somme sur un compte de tiers (401) sans nommer le tiers**, sans avertissement à la saisie, et le FEC sort la ligne sans `CompAuxNum` ; un import Sage demandera le tiers.
+82. **Un client ne peut joindre qu'une photo par message** dans « Mon comptable » (le sélecteur refuse plusieurs fichiers) : un café qui envoie le week-end d'un coup fait trois messages. Et sur son téléphone « Mon comptable » est dans « Plus », loin du pouce, alors que c'est la seule chose qu'il fait chaque soir ; l'accueil, deux semaines après l'inscription, parle toujours d'« Essai : 26064 jours » et de « Prends ta gestion en main ».
+83. **Le menu client propose « Caisse — À venir : pas encore ouverte »** alors que le client de caisse (café) n'a que la photo du Z à envoyer à son comptable.
+
+### Ce qu'août ajoute à « ce qui donne envie » (suite)
+
+- **La facture de solde d'un devis à acompte** (ligne négative à son taux de TVA, timbre bien compté, « le client paiera 4 045,600 » annoncé avant le clic).
+- **Le guide d'écritures** : un Z de caisse en 2,8 s au lieu de 12 minutes (il lui manque un second montant et un second taux).
+- **La page « Comptabilité » de la cliente** : chiffre d'affaires, TVA par taux, encaissé et retenues à recevoir, justes au millime, avec la phrase « ton cabinet lit ces ventes en direct : il n'y a rien à lui envoyer ».
