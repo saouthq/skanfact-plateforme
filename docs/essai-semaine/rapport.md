@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après décembre 2026 et le volume (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après janvier 2027 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -70,6 +70,19 @@
 - **Droits d'un collègue** : sept rôles lisibles, lien d'invitation par WhatsApp : bon ; non joué côté collègue.
 - **Janvier 2027** : une date de 2027 est acceptée et la nouvelle série de numéros (FAC-2027-001) est annoncée avant
   l'émission ; la loi de finances 2027 n'est mentionnée nulle part (trouvaille).
+
+## 4 ter. Ce que janvier 2027 a ajouté (horloge d'essai au 02/01/2027)
+
+- **Un tableau de bord qui sait la date** : « 13 factures en retard », « CNSS du 4e trimestre avant le 15/01 »,
+  « 3 bulletins à établir pour décembre » ; la numérotation repart (FAC-2027-001, BL-2027-001) et l'exercice 2027 s'ouvre tout seul.
+- **La TVA vue des deux côtés se recoupe** (3 005,966 = TVA 2 339,958 + timbres 18,000 + part paie 648,008), mais l'accueil
+  d'Amira dit « en retard » tant que le paiement n'est pas noté, même si le cabinet a déposé.
+- **Bilan 2026** : « Stocks 0,000 » alors que le stock vaut 21 505 DT ; compte d'attente 471 à 25 000 DT ; 63,665 DT d'écart
+  entre les créances du cabinet et le tableau d'Amira (non expliqué).
+- **Achat en devise** : le change est dit (« soit … DT en comptabilité ») ; **les frais d'approche d'un import (douane, FODEC)
+  manquent** : un importateur ne peut pas fixer son prix de revient.
+- **Recherche** (Ctrl K) : excellente (client, factures, montant). **Bon de livraison** : « prix masqués », trois étapes de
+  signature.
 
 ## 5. Tous les défauts, par écran
 
