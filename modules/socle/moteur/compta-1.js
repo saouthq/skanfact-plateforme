@@ -1539,7 +1539,11 @@
     // saisit tel quel : l'écarter faisait chercher « caisse » dans le vide (10.14.1). Les classes
     // et les groupes qui ont des sous-comptes (53, 60…) restent de côté.
     const feuille = n => n.length >= 3 || (n.length === 2 && !PLAN_COMPTABLE.some(([m]) => m.length > 2 && m.startsWith(n)));
-    const ref = PLAN_COMPTABLE.filter(([n]) => feuille(n) && !deja.has(n))
+    // (1.390.220, l'essai du comptable qui garde Sage) Un compte que le plan du dossier DÉTAILLE (41100000 repris de Sage)
+    // ne se propose plus aussi dans le plan de référence : « 411 » et « 41100000 Clients » côte à côte coupaient les
+    // clients en deux comptes, au hasard du premier choisi.
+    const detaille = n => [...deja].some(c => c.length > n.length && c.startsWith(n));
+    const ref = PLAN_COMPTABLE.filter(([n]) => feuille(n) && !deja.has(n) && !detaille(n))
       .map(([compte, libelle]) => ({ compte, libelle, horsPlan: true }));
     return du.concat(ref);
   }
@@ -2110,8 +2114,93 @@
     if (r.motif) return { motif: r.motif };
     if (!r.lignes.length) return { motif: `« ${txt(fichier)} » ne porte aucun compte avec un solde : rien n'est repris. Vérifie que c'est bien une balance (une ligne par compte, ses colonnes « Débit » et « Crédit » ou « Solde débiteur » et « Solde créditeur »).` };
     const o = ouvertureDepuisBalance(r.lignes);
-    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d+$/.test(c) && l.libelle && !l.tiers) l.tiers = txt(l.libelle).slice(0, 200); });
+    // (1.390.220) 41100000 « Clients » est le compte COLLECTIF d'un plan à huit chiffres (Sage), pas un client : un
+    // sous-compte n'est un tiers que si son numéro porte autre chose que des zéros après 411 ou 401.
+    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers) l.tiers = txt(l.libelle).slice(0, 200); });
     return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
+  }
+
+  // (1.390.220, l'essai du comptable qui garde Sage) La balance des TIERS — la « balance auxiliaire » d'un ancien logiciel,
+  // un client ou un fournisseur par ligne, son compte collectif, son solde — détaille la balance d'ouverture : la ligne
+  // 41100000 « Clients » devient une ligne par client (même compte, son nom en tiers), et le lettrage des factures d'avant
+  // devient possible. Pure : rend les nouvelles lignes et ce qui s'est passé, que la fenêtre montre avant de les prendre.
+  //   - le compte collectif vient de sa colonne, sinon du début du numéro du tiers (« 411DARJ », « 40100012 ») ;
+  //   - il désigne la ligne de la balance qui porte ce numéro, ou qui le détaille (411 → 41100000), ou qu'il détaille ;
+  //   - un compte déjà détaillé se redétaille (le même fichier repris deux fois ne double rien) ;
+  //   - si les tiers ne font pas le solde du compte, l'écart reste sur une ligne sans tiers, et se dit : la balance ne
+  //     change jamais de total.
+  function detailParTiers(rows, lignes, fichier) {
+    const r = Array.isArray(rows) ? rows : [];
+    const L = (Array.isArray(lignes) ? lignes : []).filter(l => txt(l.compte));
+    if (!L.length) return { motif: 'La balance de la fenêtre est vide : reprends d\'abord la balance générale, puis détaille-la par tiers.' };
+    const ALIAS = {
+      tiers: ['tiers', 'comptetiers', 'ncomptetiers', 'numerotiers', 'codetiers', 'ntiers', 'compteauxiliaire', 'auxiliaire', 'numeroauxiliaire', 'codeauxiliaire', 'ncompteauxiliaire', 'codeclient', 'codefournisseur', 'numerodetiers'],
+      nom: ['intitule', 'libelle', 'nom', 'raisonsociale', 'designation', 'nomdutiers', 'intituledutiers', 'intituletiers', 'intituleducompte', 'libelleducompte'],
+      collectif: ['collectif', 'comptecollectif', 'compteprincipal', 'comptegeneral', 'general', 'collectiftiers'],
+      soldeDebit: ['soldedebit', 'debiteur', 'soldedebiteur', 'soldesdebiteurs', 'soldedebiteurs', 'soldefindebit', 'soldefinaldebit'],
+      soldeCredit: ['soldecredit', 'crediteur', 'soldecrediteur', 'soldescrediteurs', 'soldecrediteurs', 'soldefincredit', 'soldefinalcredit'],
+      debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits'],
+      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits']
+    };
+    const paires = c => (c.soldeDebit !== undefined && c.soldeCredit !== undefined) || (c.debit !== undefined && c.credit !== undefined);
+    // « Compte » seul : le numéro du tiers quand aucune colonne ne s'appelle « Tiers », son compte collectif sinon.
+    const GENERIQUES = ['compte', 'ncompte', 'numerodecompte', 'numero', 'numerocompte'];
+    const colonnes = l => {
+      const c = colonnesPar(l, ALIAS);
+      const g = (l || []).findIndex(t => GENERIQUES.includes(normEntete(t)));
+      if (g >= 0 && c.tiers === undefined) c.tiers = g;
+      else if (g >= 0 && c.collectif === undefined && g !== c.tiers) c.collectif = g;
+      return c;
+    };
+    const h = ligneDEntete(r, l => { const c = colonnes(l); return c.tiers !== undefined && paires(c); });
+    const col = colonnes(r[h] || []);
+    if (col.tiers === undefined || !paires(col)) return { motif: 'Il faut les colonnes « Tiers » (ou « Compte »), « Débit » et « Crédit » (ou « Solde débiteur » et « Solde créditeur »).' };
+    const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;
+    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;
+    const ignorees = [];
+    const parCompte = new Map();     // compte de la balance → [{ tiers, solde }]
+    const cible = collectif => {
+      const n = txt(collectif);
+      const exacts = L.filter(l => txt(l.compte) === n);
+      if (exacts.length) return txt(exacts[0].compte);
+      const proches = [...new Set(L.map(l => txt(l.compte)).filter(c => c.startsWith(n) || n.startsWith(c)).filter(c => /^4/.test(c)))];
+      return proches.length === 1 ? proches[0] : null;
+    };
+    r.slice(h + 1).forEach((ligne, i) => {
+      const no = ligne.no || (h + i + 2);
+      const code = txt(ligne[col.tiers]);
+      const nom = col.nom !== undefined ? txt(ligne[col.nom]) : '';
+      if (!code && !nom) return;
+      if (ligneDeTotal(code) || (nom && ligneDeTotal(nom) && !code)) return;
+      const solde = round3(nombreDepuisCsv(ligne[cd]) - nombreDepuisCsv(ligne[cc]));
+      if (!solde) return;
+      const coll = col.collectif !== undefined && txt(ligne[col.collectif]) ? txt(ligne[col.collectif]).replace(/\s/g, '') : ((/^(4\d{2})/.exec(code) || [])[1] || '');
+      if (!coll) { ignorees.push({ ligne: no, motif: `« ${nom || code} » : son compte collectif (411, 401…) n'est ni dans une colonne « Compte collectif », ni au début de son numéro`, valeur: code }); return; }
+      const compte = cible(coll);
+      if (!compte) { ignorees.push({ ligne: no, motif: `« ${nom || code} » : la balance de la fenêtre n'a pas de compte ${coll}`, valeur: code }); return; }
+      if (!parCompte.has(compte)) parCompte.set(compte, []);
+      parCompte.get(compte).push({ tiers: (nom || code).slice(0, 200), solde });
+    });
+    if (!parCompte.size) return { motif: `« ${txt(fichier)} » ne détaille aucun compte de la balance de la fenêtre.${ignorees.length ? ' ' + ignorees.slice(0, 3).map(x => x.motif).join(' ; ') + '.' : ''}` };
+    const comptes = [];
+    const out = [];
+    const fait = new Set();
+    L.forEach(l => {
+      const c = txt(l.compte);
+      if (!parCompte.has(c)) { out.push({ ...l }); return; }
+      if (fait.has(c)) return;
+      fait.add(c);
+      const memes = L.filter(x => txt(x.compte) === c);
+      const total = round3(memes.reduce((a, x) => a + (Number(x.debit) || 0) - (Number(x.credit) || 0), 0));
+      const libelle = txt((memes.find(x => !txt(x.tiers)) || memes[0]).libelle);
+      const tiers = parCompte.get(c);
+      const detail = round3(tiers.reduce((a, t) => a + t.solde, 0));
+      tiers.forEach(t => out.push({ compte: c, libelle: t.tiers, tiers: t.tiers, debit: t.solde > 0 ? t.solde : 0, credit: t.solde < 0 ? round3(-t.solde) : 0 }));
+      const ecart = round3(total - detail);
+      if (ecart) out.push({ compte: c, libelle: libelle || 'Reste non détaillé', debit: ecart > 0 ? ecart : 0, credit: ecart < 0 ? round3(-ecart) : 0 });
+      comptes.push({ compte: c, libelle, tiers: tiers.length, total, detail, ecart });
+    });
+    return { motif: '', lignes: out, ignorees, rapport: { fichier: txt(fichier), colonnes: soldes ? 'soldes' : 'mouvements', comptes, tiers: comptes.reduce((a, x) => a + x.tiers, 0) } };
   }
 
   // (1.369.0) Une balance de fin d'exercice, sortie avant l'affectation du résultat, porte encore les comptes de charges

@@ -7624,6 +7624,7 @@
       <div class="modal-actions" style="justify-content:flex-start">
         <button type="button" class="btn btn-sm" id="rf-add">Ajouter une ligne</button>
         <button type="button" class="btn btn-sm" id="rf-csv">Importer une balance ou un FEC…</button>
+        <button type="button" class="btn btn-sm" id="rf-tiers" title="La balance de tes clients et fournisseurs (la « balance auxiliaire » de ton ancien logiciel) : chaque compte collectif se détaille tiers par tiers">Détailler par tiers…</button>${info('rp.tiers')}
         <span id="rf-ecart" class="small"></span>
       </div>
       <div class="modal-actions">
@@ -7730,6 +7731,21 @@
             redessine();
             if (r.ignorees.length && !r.balance) await infoDialog('Lignes ignorées', r.ignorees.map(x => `Ligne ${x.ligne} : ${x.motif}`).join('\n'));
           } catch (e) { await infoDialog('Import impossible', plainError(e)); }
+        };
+        // (1.390.220, l'essai du comptable qui garde Sage) La balance générale ne dit pas QUI doit les 41100000 : la balance
+        // des tiers les détaille, client par client, sur la même ligne de compte — ce que la fenêtre montre avant de changer.
+        $('#rf-tiers', rootModal).onclick = async () => {
+          try {
+            const actuelles = lireRangees().filter(l => String(l.compte || '').trim())
+              .map(l => ({ compte: l.compte, libelle: l.libelle, tiers: l.tiers, debit: KC.nombreDepuisCsv(l.debit), credit: KC.nombreDepuisCsv(l.credit) }));
+            const r = await api.importerTiers({ lignes: actuelles });
+            if (r.annule) return;
+            const R = r.rapport;
+            const html = `<p>« ${esc(r.fichier)} » détaille ${R.tiers > 1 ? `${R.tiers} tiers` : 'un tiers'} :</p><ul>${R.comptes.map(c => `<li><b>${esc(c.compte)}</b> ${esc(c.libelle || '')} : ${c.tiers > 1 ? `${c.tiers} lignes` : 'une ligne'}, ${esc(montant(Math.abs(c.detail)))}${c.ecart ? ` — <span class="err-inline">le compte porte ${esc(montant(Math.abs(c.total)))} : l'écart de ${esc(montant(Math.abs(c.ecart)))} reste sur une ligne sans tiers</span>` : ' — c\'est bien le solde du compte'}</li>`).join('')}</ul>${r.ignorees.length ? `<p class="small">Pas repris : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne}, ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}.</p>` : ''}<p class="small muted">Le total de la balance ne change pas.</p>`;
+            if (!(await confirmDialog('Détailler la balance par tiers ?', html, 'Détailler ces comptes', false))) return;
+            lignes = r.lignes.map(l => ({ compte: l.compte, libelle: l.libelle, tiers: l.tiers || '', debit: montantChamp(l.debit), credit: montantChamp(l.credit) }));
+            redessine();
+          } catch (e) { await infoDialog('Détail impossible', plainError(e)); }
         };
         $('#ok', rootModal).onclick = async () => {
           const f = $('#rf', rootModal);

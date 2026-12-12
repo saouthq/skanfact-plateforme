@@ -2,8 +2,8 @@
 // web/public/plateforme/premiers-pas.js), calculés sur le moteur de la v10. Ce qu'ils tiennent :
 //   - l'ordre de la maquette ; le RIB seulement quand on attend un virement (un commerce encaisse sur place) ;
 //   - ce qui vit sur le serveur se dit tel qu'il est : une adresse à vérifier seulement si le serveur sait envoyer le code,
-//     le code de connexion fait quand il est actif ou quand le serveur l'envoie par e-mail (12/10/2026 : l'e-mail par
-//     défaut), le comptable fait dès que le mandat est proposé ;
+//     le code de connexion fait quand il est actif ou quand le code par e-mail est choisi (1.390.220 : depuis 0219, il
+//     n'est plus le choix par défaut), le comptable fait dès que le mandat est proposé ;
 //   - ce qui manque à la fiche se nomme (sans matricule, la facture n'est pas conforme) ;
 //   - qui facture sans devis a commencé aussi : « Ta première facture » ;
 //   - le panneau quitte l'accueil quand le métier est fait : ni le code recommandé, ni une étape facultative ne le
@@ -17,7 +17,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 type Etape = { id: string; titre: string; fait: boolean; action: string | null; quoi: string; badge?: string; facultatif?: boolean; attente?: string };
 type Pas = { etapes: Etape[]; faits: number; total: number; fini: boolean; demarrage: boolean; suivante: Etape | null };
-type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean } | null; mandat?: string | null; essai?: boolean };
+type Etat = { compte?: { adresseVerifiee: boolean; courriel: boolean; codeActif: boolean; codeCourriel?: boolean } | null; mandat?: string | null; essai?: boolean };
 
 const module = { exports: {} as unknown };
 const core = lireEcran('v10/core.js');
@@ -38,9 +38,9 @@ describe('les premiers pas de la plateforme', () => {
     const p = pas({ company: conseil, clients: [], documents: [] }, { compte, mandat: null });
     expect(p.etapes.map((e) => e.titre)).toEqual(['Ton compte et ton adresse vérifiée', 'Ton entreprise et où te joindre', 'Ton activité, ta TVA et ton menu',
       'Ton RIB, pour être payé par virement', 'Protège ton compte', 'Ton premier client', 'Ton premier devis', 'Ta facture à ton image', 'Invite ton comptable']);
-    // Le serveur envoie le code par e-mail : le compte est déjà protégé.
-    expect(p.etapes.filter((e) => e.fait).map((e) => e.id)).toEqual(['compte', 'societe', 'activite', 'code']);
-    expect([p.faits, p.total, p.demarrage, p.suivante?.id]).toEqual([4, 9, true, 'rib']);
+    // (1.390.220) Le serveur SAIT envoyer un code par e-mail, mais personne ne l'a choisi : le compte n'est pas protégé.
+    expect(p.etapes.filter((e) => e.fait).map((e) => e.id)).toEqual(['compte', 'societe', 'activite']);
+    expect([p.faits, p.total, p.demarrage, p.suivante?.id]).toEqual([3, 9, true, 'rib']);
     expect(p.etapes.find((e) => e.id === 'code')?.badge).toBe('Recommandé');
     expect(p.etapes.filter((e) => e.facultatif).map((e) => [e.id, e.badge])).toEqual([['marque', 'Facultatif'], ['comptable', 'Facultatif']]);
     // Un RIB faux ne compte pas : il se dit, avec ce qui ne va pas.
@@ -50,9 +50,11 @@ describe('les premiers pas de la plateforme', () => {
   });
 
   it('un commerce encaisse sur place : pas de RIB réclamé', () => {
-    const p = pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte });
+    const p = pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte: { ...compte, codeCourriel: true } });
     expect(p.etapes.map((e) => e.id)).not.toContain('rib');
     expect(p.suivante?.id).toBe('client');
+    // (1.390.220) Un compte que rien ne protège : le code vient d'abord, que le serveur sache envoyer des e-mails ou non.
+    expect(pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte }).suivante?.id).toBe('code');
     // Sans e-mails, le code vient d'abord.
     expect(pas({ company: { ...conseil, activity: 'commerce' }, clients: [], documents: [] }, { compte: sansCourriel }).suivante?.id).toBe('code');
   });
@@ -67,8 +69,10 @@ describe('les premiers pas de la plateforme', () => {
     expect(code({})).toBe(false);
     expect(code({ compte: sansCourriel })).toBe(false);
     expect(code({ compte: { ...sansCourriel, codeActif: true } })).toBe(true);
-    // Le code par e-mail protège un nouvel appareil : fait sans rien choisir.
-    expect(code({ compte })).toBe(true);
+    // (1.390.220, l'essai d'Amira) Un serveur qui envoie des e-mails ne protège rien tant que le code par e-mail n'est pas
+    // choisi (0219 : non par défaut) ; choisi, il protège un nouvel appareil.
+    expect(code({ compte })).toBe(false);
+    expect(code({ compte: { ...compte, codeCourriel: true } })).toBe(true);
   });
 
   it('ce qui manque à la fiche se nomme ; sans matricule, la facture n\'est pas conforme', () => {

@@ -1603,6 +1603,16 @@
       if (r.motif) throw new Error(r.motif);
       return { lignes: r.lignes, ignorees: r.ignorees, fichier: f.name, balance: r.balance };
     },
+    // (1.390.220) La balance des tiers d'un ancien logiciel, choisie sur l'ordinateur, détaille la balance de la fenêtre
+    // (`o.lignes`) client par client (lecture et règles : compta.js, detailParTiers). Rien ne part au serveur.
+    importerTiers: async (/** @type {any} */ o = {}) => {
+      const f = await choisirFichier('.xlsx,.csv,.txt');
+      if (!f) return { annule: true };
+      /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
+      const r = KC.detailParTiers(KC.rangeesDeTexte(await lireTableur(f)), o.lignes || [], f.name);
+      if (r.motif) throw new Error(r.motif);
+      return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, fichier: f.name };
+    },
 
     // ── Les fichiers du livre (brique 39 bis) : le tableau CSV (le BOM que la v10 posait, pour Excel
     // en français) et le fichier des écritures (FEC), téléchargés par le navigateur ; rien ne part au

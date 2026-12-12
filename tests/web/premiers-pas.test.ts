@@ -101,12 +101,12 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     const { jeton } = await personne('amine');
     const { p, erreurs } = await page(jeton);
     const ent = await conseil(p);
-    // Le compte, l'entreprise et l'activité : faits par la porte et l'assistant ; et le compte est protégé : ce serveur
-    // envoie des e-mails, le code par e-mail (le choix par défaut, 0081) protège déjà un nouvel appareil.
-    await expect.poll(() => panneau(p).locator('.pp-compte').innerText(), { timeout: 15_000 }).toBe('4 sur 9 faits');
+    // Le compte, l'entreprise et l'activité : faits par la porte et l'assistant. (1.390.220) Le compte n'est pas encore
+    // protégé : ce serveur sait envoyer un code par e-mail, mais personne ne l'a choisi (0219).
+    await expect.poll(() => panneau(p).locator('.pp-compte').innerText(), { timeout: 15_000 }).toBe('3 sur 9 faits');
     const barre = panneau(p).getByRole('progressbar', { name: 'Tes premiers pas' });
-    expect([await barre.getAttribute('aria-valuenow'), await barre.getAttribute('aria-valuemax')]).toEqual(['4', '9']);
-    expect(await panneau(p).locator('.pp-list li.fait .pp-txt strong').allInnerTexts()).toEqual(['Ton compte et ton adresse vérifiée', 'Ton entreprise et où te joindre', 'Ton activité, ta TVA et ton menu', 'Protège ton compte']);
+    expect([await barre.getAttribute('aria-valuenow'), await barre.getAttribute('aria-valuemax')]).toEqual(['3', '9']);
+    expect(await panneau(p).locator('.pp-list li.fait .pp-txt strong').allInnerTexts()).toEqual(['Ton compte et ton adresse vérifiée', 'Ton entreprise et où te joindre', 'Ton activité, ta TVA et ton menu']);
     // La suite : le RIB, « À faire maintenant », son bouton le seul en avant.
     const rib = ligne(p, 'Ton RIB, pour être payé par virement');
     expect(await rib.getAttribute('class')).toContain('encours');
@@ -125,9 +125,8 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     await ligne(p, 'Invite ton comptable').getByRole('button', { name: 'Inviter mon comptable', exact: true }).click();
     await p.locator('.cpt-page #mandat-email').waitFor({ timeout: 15_000 });
 
-    // Le dossier proposé à un cabinet (et le code de l'application activé par l'API : rien ne change, l'étape était
-    // faite) : au retour sur l'accueil, sans recharger la page, il se coche (le serveur s'y relit, au plus toutes les cinq
-    // secondes).
+    // Le dossier proposé à un cabinet, et le code de l'application activé par l'API : au retour sur l'accueil, sans
+    // recharger la page, les deux se cochent (le serveur s'y relit, au plus toutes les cinq secondes).
     await api('POST', '/moi/code', jeton, { methode: 'application' });
     const { jeton: associe } = await personne('associe');
     await api('POST', '/moi/code', associe, { methode: 'application' });

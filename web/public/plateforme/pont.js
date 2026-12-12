@@ -1823,7 +1823,7 @@
       const c = (moi && moi.compte) || {};
       const m = mandat && mandat.mandat;
       const ici = (moi.entreprises || []).find((/** @type {any} */ e) => e.id === ent);
-      return { compte: { adresseVerifiee: !!c.adresseVerifiee, courriel: !!c.courriel, codeActif: !!moi.code_methode }, mandat: m ? String(m.statut || '') : null,
+      return { compte: { adresseVerifiee: !!c.adresseVerifiee, courriel: !!c.courriel, codeActif: !!moi.code_methode, codeCourriel: !!c.codeCourriel }, mandat: m ? String(m.statut || '') : null,
         essai: !!(ici && ici.essai) };
     },
     // Quitter l'exemple : ta vraie entreprise s'ouvre (l'exemple reste dans l'entreprise d'essai, rien ne s'efface), la

@@ -27,7 +27,7 @@
    * @param {any} C le moteur de la v10
    * @param {any} data le dossier
    * @param {any} co la fiche de l'entreprise
-   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean } | null, mandat?: string | null, essai?: boolean }} [etat]
+   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean } | null, mandat?: string | null, essai?: boolean }} [etat]
    */
   function etapes(C, data, co, etat) {
     const d = data || {};
@@ -75,9 +75,10 @@
     }
 
     // 5. Protège ton compte : recommandé, jamais imposé (le code n'est exigé que d'un comptable de cabinet). Il ne retient
-    // pas le panneau à l'accueil. Un serveur qui envoie des e-mails protège déjà un nouvel appareil par le code par
-    // e-mail, le choix par défaut (0081) : l'étape est faite ; le SMS ou l'application se choisissent dans Ton compte.
-    const code = !!(compte && (compte.codeActif || compte.courriel));
+    // pas le panneau à l'accueil. Faite quand un code protège vraiment le compte : celui du téléphone (SMS, application),
+    // ou le code par e-mail sur un nouvel appareil, s'il a été CHOISI. (1.390.220, l'essai d'Amira) Depuis 0219, ce code
+    // est un choix (non par défaut) : un serveur qui sait envoyer des e-mails cochait l'étape sans que rien ne protège rien.
+    const code = !!(compte && (compte.codeActif || compte.codeCourriel));
     lesEtapes.push({ id: 'code', titre: 'Protège ton compte', fait: code, action: 'code', badge: 'Recommandé', reco: true, recommande: true,
       quoi: code ? '' : 'Ton code de connexion, par SMS ou dans une application, en plus du mot de passe : même avec ton mot de passe, personne n\'entre sans lui. Deux minutes.' });
 

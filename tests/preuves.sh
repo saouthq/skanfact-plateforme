@@ -8958,7 +8958,7 @@ prouver "une adresse à vérifier quand rien ne sait envoyer le code" $PPJS \
   "const aVerifier = !!(compte && compte.courriel && !compte.adresseVerifiee);" "const aVerifier = !!(compte && !compte.adresseVerifiee);" \
   "$PP3"
 prouver "le code du téléphone compté fait sans être actif" $PPJS \
-  "const code = !!(compte && (compte.codeActif || compte.courriel));" "const code = !!compte;" \
+  "const code = !!(compte && (compte.codeActif || compte.codeCourriel));" "const code = !!compte;" \
   "$PPW4"
 prouver "une fiche sans matricule comptée faite" $PPJS \
   "    if (!mf) manque.push('ton matricule fiscal');" "    if (!mf) void 0;" \
@@ -9022,7 +9022,7 @@ prouver "« Choisir mon code » qui ne mène pas à Ton compte" modules/socle/ec
   "    code: ['Choisir mon code', () => allerParametres('compte', 'p-compte')]," "    code: ['Choisir mon code', () => allerParametres('societe')]," \
   "$PPW5"
 prouver "le compte dit protégé sans relais d'e-mails" $PPJS \
-  "const code = !!(compte && (compte.codeActif || compte.courriel));" "const code = !!(compte && (compte.codeActif || true));" \
+  "const code = !!(compte && (compte.codeActif || compte.codeCourriel));" "const code = !!(compte && (compte.codeActif || true));" \
   "$PPW5"
 prouver "« Inviter mon comptable » qui ne mène pas à la page « Mon comptable »" modules/socle/ecrans/entreprise/app-1.js \
   "    mandat: ['Inviter mon comptable', () => allerInviterComptable()]" "    mandat: ['Inviter mon comptable', () => navigate('#/compta')]" \
@@ -35192,6 +35192,30 @@ prouver 'v10 1.390.219 : deux homonymes de deux villes fusionnés' modules/socle
 prouver 'v10 1.390.219 : le doublon dit même prestation' modules/socle/moteur/core-2.js \
   "ligne.motifs.push(parCode ? \`même code que la ligne \${avant.n}\` :" "ligne.motifs.push(parCode ? \`même prestation que la ligne \${avant.n}\` :" \
   "$V10EI3"
+
+V10EJ1=$'la balance des tiers détaille les comptes collectifs ; le total ne change pas ; un écart se dit'
+V10EJ2=$'sans colonne « collectif », le début du numéro du tiers le dit ; 411 désigne 41100000'
+V10EJ3=$'41100000 « Clients » est un compte collectif ; 41100012 est un client'
+V10EJ4=$'un compte que le plan du dossier détaille ne se propose plus dans le plan de référence'
+V10EJ5=$'le compte se dit tel qu\'il est : l\'adresse à vérifier seulement quand le serveur sait envoyer le code ; le code fait seulement s\'il est actif'
+prouver 'v10 1.390.220 : l écart des tiers perdu' modules/socle/moteur/compta-1.js \
+  "      if (ecart) out.push({ compte: c, libelle: libelle || 'Reste non détaillé'," "      if (false) out.push({ compte: c, libelle: libelle || 'Reste non détaillé'," \
+  "$V10EJ1"
+prouver 'v10 1.390.220 : la balance des tiers reprise deux fois double' modules/socle/moteur/compta-1.js \
+  "      const memes = L.filter(x => txt(x.compte) === c);" "      const memes = [l];" \
+  "$V10EJ1"
+prouver 'v10 1.390.220 : le collectif jamais lu au numéro du tiers' modules/socle/moteur/compta-1.js \
+  ": ((/^(4\\d{2})/.exec(code) || [])[1] || '');" ": '';" \
+  "$V10EJ2"
+prouver 'v10 1.390.220 : 41100000 Clients pris pour un client' modules/socle/moteur/compta-1.js \
+  "if (/^(411|401)\\d*[1-9]\\d*\$/.test(c) && l.libelle && !l.tiers)" "if (/^(411|401)\\d+\$/.test(c) && l.libelle && !l.tiers)" \
+  "$V10EJ3"
+prouver 'v10 1.390.220 : 411 proposé à côté de 41100000' modules/socle/moteur/compta-1.js \
+  "feuille(n) && !deja.has(n) && !detaille(n))" "feuille(n) && !deja.has(n))" \
+  "$V10EJ4"
+prouver 'v10 1.390.220 : le compte dit protégé dès que le serveur sait envoyer un e-mail' web/public/plateforme/premiers-pas.js \
+  "(compte.codeActif || compte.codeCourriel)" "(compte.codeActif || compte.courriel)" \
+  "$V10EJ5"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
