@@ -17,6 +17,8 @@
 //   SKANFACT_SMS_ADRESSE     l'API de WinSMS (https://www.winsmspro.com/sms/sms/api par défaut)
 //   SKANFACT_SMTP, SKANFACT_COURRIEL_DE   le relais des e-mails et l'adresse d'où ils partent ; exigés en
 //                            production : le code par e-mail est le code de connexion par défaut
+//   SKANFACT_BOITE_ESSAI     (essai seulement) le jeton de la boîte d'essai : chaque e-mail se garde aussi en mémoire
+//                            et se relit par GET /v1/essai/boite (serveur/boite-essai.ts) ; refusé en production
 //   SKANFACT_ADRESSE         l'adresse publique du serveur (https), où reviennent le client et l'avis
 //                            du prestataire de paiement ; par défaut, celle où il écoute
 //   SKANFACT_CONSOLE_ADRESSE l'adresse de la console de l'équipe (https://console.…), où mène le lien d'une invitation
@@ -44,6 +46,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { creerApp, type Route } from './app.ts';
 import { avecTrace, courrielSmtp, type EnvoiCourriel } from './courriel.ts';
+import { avecBoite, BoiteEssai, routeBoiteEssai } from './boite-essai.ts';
 import { emettreLesContrats } from './v10/contrats.ts';
 import { envoyerHttps, livrerAvis, type Envoyeur } from './avis.ts';
 import { creerPool, enTantQue } from './base.ts';
@@ -126,6 +129,8 @@ export type Configuration = {
   // L'envoi des e-mails (lot entrée, 06/10/2026 ; serveur/courriel.ts) : le relais SMTP et l'adresse d'expédition ;
   // null, aucun e-mail ne part (et le mot de passe oublié ne se propose pas).
   courriel: { smtp: string; de: string } | null;
+  // (12/12/2026) La boîte d'essai (serveur/boite-essai.ts) : son jeton, sur un serveur d'essai seulement.
+  boiteEssai?: string | null;
   // La version du code, écrite dans chaque page et au pied du menu (serveur/ecrans.ts) : lue dans le dépôt, sauf si
   // l'environnement la donne (SKANFACT_VERSION).
   version: string;
@@ -188,6 +193,9 @@ export function lireConfiguration(env: Record<string, string | undefined>): Conf
   const de = env.SKANFACT_COURRIEL_DE ?? null;
   if (smtp && !(de && /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(de))) throw new ConfigurationFausse('SKANFACT_COURRIEL_DE : l\'adresse d\'où partent les e-mails (par exemple ne-pas-repondre@send.skanfact.tn)');
   // Le code par e-mail est le code de connexion par défaut (0081) : sans relais, la production n'en aurait aucun.
+  const boiteEssai = env.SKANFACT_BOITE_ESSAI?.trim() || null;
+  if (boiteEssai && environnement === 'production') throw new ConfigurationFausse('SKANFACT_BOITE_ESSAI : la boîte d\'essai n\'existe que sur un serveur d\'essai, jamais en production');
+  if (boiteEssai && boiteEssai.length < 32) throw new ConfigurationFausse('SKANFACT_BOITE_ESSAI : un jeton de 32 caractères au moins');
   if (environnement === 'production' && !smtp) throw new ConfigurationFausse('SKANFACT_SMTP manque : la production envoie le code de connexion par e-mail (exploitation/courriel.sh pose le relais)');
   let partenaires: Partenaire[];
   // Les partenaires déclarés (brique 133) : ceux du dépôt (serveur/partenaires.json : des adresses et des empreintes,
@@ -213,6 +221,7 @@ export function lireConfiguration(env: Record<string, string | undefined>): Conf
     ia: env.ANTHROPIC_API_KEY?.trim() ? { cle: env.ANTHROPIC_API_KEY.trim(), modele: env.SKANFACT_IA_MODELE?.trim() || MODELE_PAR_DEFAUT } : null,
     impressions, navigateur: env.SKANFACT_NAVIGATEUR || null, partenaires, proxy, version: env.SKANFACT_VERSION ?? versionDuCode(),
     courriel: smtp && de ? { smtp, de } : null,
+    boiteEssai,
     veille: env.SKANFACT_VEILLE_FICHIER ?? path.join(env.SKANFACT_ETAT ?? '/var/lib/skanfact', 'veille.json'),
     consoleFraisMs: Number(env.SKANFACT_CONSOLE_FRAIS_MS ?? (environnement === 'test' ? 0 : FRAIS_MS)),
   };
@@ -300,11 +309,15 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     cles: { adresse: () => publique } };
   // Le relais des e-mails (un essai en donne un autre, qui garde ce qu'il reçoit) ; sans lui, aucun e-mail ne part.
   // Chaque e-mail laisse sa trace (0115) : l'instant et s'il est parti, rien d'autre.
-  const relais = dependances.courriel ?? (c.courriel ? courrielSmtp(c.courriel.smtp, c.courriel.de) : null);
+  const relaisReel = dependances.courriel ?? (c.courriel ? courrielSmtp(c.courriel.smtp, c.courriel.de) : null);
+  // (12/12/2026) Sur un serveur d'essai qui a une boîte d'essai, chaque e-mail s'y garde aussi (serveur/boite-essai.ts).
+  const boite = c.boiteEssai ? new BoiteEssai() : null;
+  const relais = boite ? avecBoite(boite, relaisReel) : relaisReel;
   const envoiCourriel = relais ? avecTrace(pool, relais) : null;
   if (envoiCourriel) ctx.courriel = { envoi: envoiCourriel, adresse: () => publique, console: () => (c.adresseConsole ? `${c.adresseConsole}/console` : `${publique}/console`) };
   const collecte = new Collecte();
   const app = creerApp(ctx, routesDuServeur(ctx, { veille: c.veille, consoleFraisMs: c.consoleFraisMs }), { proxy: c.proxy, collecte });
+  if (boite && c.boiteEssai) routeBoiteEssai(app, boite, c.boiteEssai);
   servirLesEcrans(app, c.web, c.version);
   const adresse = await app.listen({ port: c.port, host: c.hote });
   if (!publique) publique = adresse;

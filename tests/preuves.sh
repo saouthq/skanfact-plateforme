@@ -35155,6 +35155,19 @@ prouver 'v10 1.390.218 : la fiche dit encore des paquets rangés' modules/socle/
   "            toast('Fiche enregistrée.');" "            toast(r.moved ? 'Paquets rangés.' : 'Fiche enregistrée.');" \
   "$V10EG4"
 
+V10EH1=$'se refuse en production, et avec un jeton trop court'
+V10EH2=$'garde le message avant le relais, même quand le relais tombe'
+V10EH3=$'ne se lit qu\'avec le bon jeton : sans lui, la route n\'existe pas'
+prouver 'boîte d essai : acceptée en production' serveur/principal.ts \
+  "  if (boiteEssai && environnement === 'production') throw" "  if (boiteEssai && environnement === 'jamais') throw" \
+  "$V10EH1"
+prouver 'boîte d essai : gardée après le relais' serveur/boite-essai.ts \
+  "{ boite.garder(c); if (relais) await relais.envoyer(c); }" "{ if (relais) await relais.envoyer(c); boite.garder(c); }" \
+  "$V10EH2"
+prouver 'boîte d essai : n importe quel jeton de la bonne longueur' serveur/boite-essai.ts \
+  "return a.length === b.length && timingSafeEqual(a, b);" "return a.length === b.length;" \
+  "$V10EH3"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
