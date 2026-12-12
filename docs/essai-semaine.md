@@ -79,12 +79,19 @@ avancée au début de chaque mois (ci-dessous). Un mois fini se pousse (journal 
 réveil (toutes les heures) ne sert qu'à relancer un agent qui aurait été coupé. Seule une vraie panne arrête un sujet :
 elle se note, et l'agent passe au recoin suivant.
 
-**Mais un mois se joue en entier (12/12/2026, 11 h 25).** A et C ont joué de juin 2027 à juin 2028 en vingt minutes : un
-mois survolé ne montre rien de neuf, et la vidéo qu'on en tirera n'a pas d'histoire. Un mois, c'est **au moins une heure
-de travail réel**, avec le volume d'un vrai mois de l'entreprise (factures, achats, encaissements et impayés, banque, paie
-et déclarations, un échange avec le cabinet, le téléphone), le temps de chaque geste et ce qui gêne. L'horloge commune ne
-s'avance qu'au début d'un mois qu'on va vraiment jouer, et jamais de plusieurs mois d'un coup : elle ne recule pas, et
-elle avance pour les trois agents à la fois.
+**Jour après jour, comme un vrai utilisateur (Skander, 12/12/2026, 12 h 30 : « le but, ce n'est pas d'aller dix ans
+en avant, c'est de tester tout comme un utilisateur, tous les jours »).** A et C avaient joué un an en vingt minutes. On
+joue désormais **chaque jour ouvré** de l'entreprise : le matin (les e-mails et les messages du cabinet, les ventes, le
+comptoir, le téléphone au dépôt), l'après-midi (les achats reçus, les encaissements, les chèques à remettre, la banque),
+le soir (ce qui reste, la caisse, ce que le patron regarde) ; la fin de mois (paie, déclarations, clôture) se joue le
+jour où elle tombe. Une journée, c'est **au moins un quart d'heure de travail réel**, avec le temps de chaque geste et
+ce qui gêne, et ce qu'en dirait le personnage. Le journal du mois garde une ligne par jour joué.
+
+**Le serveur l'impose** (1.390.230) : l'horloge avance d'**au plus 3 jours d'un coup** (un week-end), et **pas avant
+15 minutes vraies** depuis le dernier pas. Au-delà, elle répond 429 (`pas_trop_grand` ou `trop_tot`, avec les minutes
+qui restent) : ce n'est pas une panne, c'est le rythme. Elle avance pour les trois agents à la fois : celui qui la
+trouve déjà avancée joue le jour où elle est. Les abonnements des entreprises de l'essai sont **offerts à vie** (aucune
+lecture seule ne coupe l'essai) ; une entreprise créée en cours d'essai le reçoit dans les trois minutes.
 
 Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai), poussé à la fin de chaque mois ; le
 `rapport.md` se **met à jour** à chaque mois (le verdict, les dix choses à corriger d'abord). Un défaut déjà noté ne se

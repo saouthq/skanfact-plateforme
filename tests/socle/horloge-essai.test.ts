@@ -133,3 +133,32 @@ describe('sans boîte d\'essai', () => {
     } finally { await s.arreter(); }
   });
 });
+
+// (1.390.230) Le pas de l'horloge : un agent qui joue « comme un utilisateur, tous les jours » avance de quelques jours,
+// pas d'un an. Au plus 3 jours d'un coup, et 15 minutes vraies entre deux pas.
+describe('le pas de l\'horloge de l\'essai', () => {
+  it('au plus trois jours d\'un coup, et pas deux pas de suite ; rester au même jour reste permis', async () => {
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    await admin.query('delete from socle.horloge_essai');
+    const s = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test', SKANFACT_BOITE_ESSAI: JETON_BOITE, SKANFACT_HORLOGE_PAS: '3/15' }), port: 0, livreurMs: 60_000 });
+    try {
+      const jourDans = (n: number) => new VraiDate(VraiDate.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+      const avancer = async (n: number) => {
+        const r = await fetch(`${s.adresse}/v1/essai/horloge`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-boite-essai': JETON_BOITE }, body: JSON.stringify({ jour: jourDans(n) }) });
+        return { statut: r.status, corps: await r.json() as Obj };
+      };
+      expect(await avancer(4)).toEqual({ statut: 429, corps: { erreur: 'pas_trop_grand', auPlus: 3, jour: jourDans(0) } });
+      expect((await avancer(3)).corps.jours).toBe(3);
+      // Le pas suivant attend quinze minutes vraies ; redire le même jour ne bouge rien et passe.
+      const tot = await avancer(4);
+      expect([tot.statut, tot.corps.erreur, tot.corps.minutes]).toEqual([429, 'trop_tot', 15]);
+      expect((await avancer(3)).statut).toBe(200);
+      expect((await (await fetch(`${s.adresse}/v1/essai/horloge`)).json() as Obj).jours).toBe(3);
+    } finally { await s.arreter(); await admin.query('delete from socle.horloge_essai'); await admin.end(); }
+  });
+
+  it('un pas mal écrit arrête le serveur au démarrage', () => {
+    expect(() => lireConfiguration({ SKANFACT_BASE: 'postgres://x', SKANFACT_ENVIRONNEMENT: 'test', SKANFACT_BOITE_ESSAI: JETON_BOITE, SKANFACT_HORLOGE_PAS: 'trois jours' })).toThrow(/SKANFACT_HORLOGE_PAS/);
+  });
+});

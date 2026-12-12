@@ -35349,6 +35349,24 @@ prouver 'v10 1.390.229 : la ligne fausse se nomme lignes.1.credit' serveur/compt
   "      if (v < 0n) return ligneInvalide(champ, i, cote);" "      if (v < 0n) return champInvalide(\`\${champ}.\${i}.\${cote}\`, t('compta.champ.montant'));" \
   "saisir au brouillard avec les contrôles de la v10"
 
+V10ES1=$'au plus trois jours d\'un coup, et pas deux pas de suite ; rester au même jour reste permis'
+prouver 'v10 1.390.230 : l horloge saute un an d un coup' serveur/horloge-essai.ts \
+  "      if (n - jours > pas.jours) return reponse.code(429).send({ erreur: 'pas_trop_grand', auPlus: pas.jours, jour: jourDeLHorloge() });" "" \
+  "$V10ES1"
+prouver 'v10 1.390.230 : deux pas de suite' serveur/horloge-essai.ts \
+  "      if (reste > 0) return reponse.code(429).send({ erreur: 'trop_tot', minutes: Math.ceil(reste / 60_000), jour: jourDeLHorloge() });" "" \
+  "$V10ES1"
+prouver 'v10 1.390.230 : le dernier pas n est pas retenu' serveur/horloge-essai.ts \
+  "    if (n > jours) dernierPas = VraiDate.now();" "" \
+  "$V10ES1"
+prouver 'v10 1.390.230 : un serveur herite du pas d un autre' serveur/horloge-essai.ts \
+  "  dernierPas = 0;
+" "" \
+  "$V10ES1"
+prouver 'v10 1.390.230 : un pas mal ecrit passe' serveur/principal.ts \
+  "  if (pasTexte && !pasLu) throw new ConfigurationFausse('SKANFACT_HORLOGE_PAS : « jours/minutes », par exemple 3/15');" "" \
+  "un pas mal écrit arrête le serveur au démarrage"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -20,6 +20,8 @@
 //   SKANFACT_BOITE_ESSAI     (essai seulement) le jeton de la boîte d'essai : chaque e-mail se garde aussi en mémoire
 //                            et se relit par GET /v1/essai/boite (serveur/boite-essai.ts) ; refusé en production
 //                            et porte l'horloge de l'essai (GET/POST /v1/essai/horloge, serveur/horloge-essai.ts)
+//   SKANFACT_HORLOGE_PAS     (essai seulement) le pas de l'horloge de l'essai, « jours/minutes » (« 3/15 » : au plus
+//                            trois jours d'un coup, quinze minutes vraies au moins entre deux pas) ; sans lui, libre
 //   SKANFACT_ADRESSE         l'adresse publique du serveur (https), où reviennent le client et l'avis
 //                            du prestataire de paiement ; par défaut, celle où il écoute
 //   SKANFACT_CONSOLE_ADRESSE l'adresse de la console de l'équipe (https://console.…), où mène le lien d'une invitation
@@ -48,7 +50,7 @@ import { fileURLToPath } from 'node:url';
 import { creerApp, type Route } from './app.ts';
 import { avecTrace, courrielSmtp, type EnvoiCourriel } from './courriel.ts';
 import { avecBoite, BoiteEssai, routeBoiteEssai } from './boite-essai.ts';
-import { remettreALHeure, reprendreLHorloge, routeHorlogeEssai } from './horloge-essai.ts';
+import { remettreALHeure, reprendreLHorloge, routeHorlogeEssai, type PasHorloge } from './horloge-essai.ts';
 import { emettreLesContrats } from './v10/contrats.ts';
 import { envoyerHttps, livrerAvis, type Envoyeur } from './avis.ts';
 import { creerPool, enTantQue } from './base.ts';
@@ -133,6 +135,8 @@ export type Configuration = {
   courriel: { smtp: string; de: string } | null;
   // (12/12/2026) La boîte d'essai (serveur/boite-essai.ts) : son jeton, sur un serveur d'essai seulement.
   boiteEssai?: string | null;
+  // (1.390.230) Le pas de l'horloge de l'essai (serveur/horloge-essai.ts) ; null : libre.
+  horlogePas?: PasHorloge | null;
   // La version du code, écrite dans chaque page et au pied du menu (serveur/ecrans.ts) : lue dans le dépôt, sauf si
   // l'environnement la donne (SKANFACT_VERSION).
   version: string;
@@ -198,6 +202,10 @@ export function lireConfiguration(env: Record<string, string | undefined>): Conf
   const boiteEssai = env.SKANFACT_BOITE_ESSAI?.trim() || null;
   if (boiteEssai && environnement === 'production') throw new ConfigurationFausse('SKANFACT_BOITE_ESSAI : la boîte d\'essai n\'existe que sur un serveur d\'essai, jamais en production');
   if (boiteEssai && boiteEssai.length < 32) throw new ConfigurationFausse('SKANFACT_BOITE_ESSAI : un jeton de 32 caractères au moins');
+  const pasTexte = env.SKANFACT_HORLOGE_PAS?.trim() || '';
+  const pasLu = /^(\d{1,4})\/(\d{1,4})$/.exec(pasTexte);
+  if (pasTexte && !pasLu) throw new ConfigurationFausse('SKANFACT_HORLOGE_PAS : « jours/minutes », par exemple 3/15');
+  const horlogePas: PasHorloge | null = pasLu ? { jours: Number(pasLu[1]), minutes: Number(pasLu[2]) } : null;
   if (environnement === 'production' && !smtp) throw new ConfigurationFausse('SKANFACT_SMTP manque : la production envoie le code de connexion par e-mail (exploitation/courriel.sh pose le relais)');
   let partenaires: Partenaire[];
   // Les partenaires déclarés (brique 133) : ceux du dépôt (serveur/partenaires.json : des adresses et des empreintes,
@@ -223,7 +231,7 @@ export function lireConfiguration(env: Record<string, string | undefined>): Conf
     ia: env.ANTHROPIC_API_KEY?.trim() ? { cle: env.ANTHROPIC_API_KEY.trim(), modele: env.SKANFACT_IA_MODELE?.trim() || MODELE_PAR_DEFAUT } : null,
     impressions, navigateur: env.SKANFACT_NAVIGATEUR || null, partenaires, proxy, version: env.SKANFACT_VERSION ?? versionDuCode(),
     courriel: smtp && de ? { smtp, de } : null,
-    boiteEssai,
+    boiteEssai, horlogePas,
     veille: env.SKANFACT_VEILLE_FICHIER ?? path.join(env.SKANFACT_ETAT ?? '/var/lib/skanfact', 'veille.json'),
     consoleFraisMs: Number(env.SKANFACT_CONSOLE_FRAIS_MS ?? (environnement === 'test' ? 0 : FRAIS_MS)),
   };
@@ -321,7 +329,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const app = creerApp(ctx, routesDuServeur(ctx, { veille: c.veille, consoleFraisMs: c.consoleFraisMs }), { proxy: c.proxy, collecte });
   if (boite && c.boiteEssai) routeBoiteEssai(app, boite, c.boiteEssai);
   // (1.390.225) L'horloge de l'essai vit avec la boîte d'essai : ailleurs, elle n'existe pas et ne décale rien.
-  if (c.boiteEssai) { await reprendreLHorloge(pool); routeHorlogeEssai(app, pool, c.boiteEssai); }
+  if (c.boiteEssai) { await reprendreLHorloge(pool); routeHorlogeEssai(app, pool, c.boiteEssai, c.horlogePas ?? null); }
   servirLesEcrans(app, c.web, c.version);
   const adresse = await app.listen({ port: c.port, host: c.hote });
   if (!publique) publique = adresse;

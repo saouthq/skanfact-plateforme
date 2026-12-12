@@ -10,7 +10,8 @@
 // vérifie à l'heure VRAIE (serveur/totp.ts) : le téléphone de l'agent, lui, n'avance pas.
 //
 // La route se lit sans session : `GET /v1/essai/horloge` rend le jour du serveur ; `POST /v1/essai/horloge`
-// ({ "jour": "AAAA-MM-JJ" }) l'avance, avec le jeton de la boîte d'essai (en-tête `x-boite-essai`). Sans boîte d'essai
+// ({ "jour": "AAAA-MM-JJ" }) l'avance, avec le jeton de la boîte d'essai (en-tête `x-boite-essai`), d'un pas borné
+// (SKANFACT_HORLOGE_PAS, « jours/minutes »). Sans boîte d'essai
 // (la production), aucune des deux n'existe, et le décalage vaut zéro.
 
 import type { FastifyInstance } from 'fastify';
@@ -60,7 +61,14 @@ async function lire(pool: pg.Pool): Promise<number> {
 /** Au démarrage d'un serveur d'essai : l'horloge reprend où l'essai l'a laissée. */
 export async function reprendreLHorloge(pool: pg.Pool): Promise<void> { poser(await lire(pool)); }
 
-export function routeHorlogeEssai(app: FastifyInstance, pool: pg.Pool, jeton: string): void {
+// (1.390.230, Skander, 12/12/2026 : « le but n'est pas d'aller dix ans en avant, c'est de tester tout comme un utilisateur,
+// tous les jours ») Le pas de l'horloge : au plus `jours` jours d'un coup, et pas avant `minutes` minutes VRAIES depuis
+// le dernier pas. Deux agents avaient joué un an en vingt minutes. Sans pas (null) : libre, comme dans les tests.
+export type PasHorloge = { jours: number; minutes: number };
+let dernierPas = 0;
+
+export function routeHorlogeEssai(app: FastifyInstance, pool: pg.Pool, jeton: string, pas: PasHorloge | null = null): void {
+  dernierPas = 0;
   app.get('/v1/essai/horloge', async (_requete, reponse) => {
     reponse.header('cache-control', 'no-store');
     return { jours, jour: jourDeLHorloge() };
@@ -76,7 +84,13 @@ export function routeHorlogeEssai(app: FastifyInstance, pool: pg.Pool, jeton: st
     const n = Math.round((VraiDate.parse(`${jour}T00:00:00Z`) - VraiDate.parse(`${vrai}T00:00:00Z`)) / JOUR_MS);
     if (n < jours) return reponse.code(409).send({ erreur: 'recul', jour: jourDeLHorloge() });
     if (n > 3660) return reponse.code(400).send({ erreur: 'trop_loin', auPlus: 3660 });
+    if (pas && n > jours) {
+      if (n - jours > pas.jours) return reponse.code(429).send({ erreur: 'pas_trop_grand', auPlus: pas.jours, jour: jourDeLHorloge() });
+      const reste = dernierPas + pas.minutes * 60_000 - VraiDate.now();
+      if (reste > 0) return reponse.code(429).send({ erreur: 'trop_tot', minutes: Math.ceil(reste / 60_000), jour: jourDeLHorloge() });
+    }
     await enTantQue(pool, null, (tx) => tx.query('select socle.horloge_essai_avancer($1)', [n]));
+    if (n > jours) dernierPas = VraiDate.now();
     poser(n);
     reponse.header('cache-control', 'no-store');
     return { jours, jour: jourDeLHorloge() };
