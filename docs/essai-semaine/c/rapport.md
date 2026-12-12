@@ -1,4 +1,4 @@
-# Essai C : rapport (mis à jour : fin novembre 2026 joué)
+# Essai C : rapport (mis à jour : décembre 2026 joué, janvier à mars 2027 en aperçu)
 
 ## Verdict
 
@@ -18,6 +18,15 @@
 8. **Téléphone : chiffres à jour à l'ouverture** (aujourd'hui « Mettre à jour » à taper), et un écran « qui me doit le plus ».
 9. **Vente au comptoir plus courte** : pas d'avertissement « RIB » à chaque vente, encaissement dans la même étape que l'émission, caisse par défaut pour les espèces.
 10. **Entrée d'un grossiste** : métier « Commerce de gros / quincaillerie » au démarrage ; un invité (le père) ne devrait pas revoir l'écran d'accueil du débutant.
+
+## Ajouts de décembre à mars (voir `mois-2026-12.md` et suivants)
+
+- **Nouveau, à corriger tôt** : le rôle **Magasinier voit les coûts d'achat, les marges et la valeur du stock** (confidentialité vis-à-vis d'un employé : c'est ce qu'un grossiste ne veut pas).
+- **Avoir au comptoir** : impossible sans fiche client (à reconfirmer) ; **export du stock sans colonne Dépôt**.
+- **Aide ≠ application** : l'aide cite « Comptabilité › Retenues à la source », absent des onglets.
+- Bonne surprise : **clôture de mois** pédagogique (deux chemins proposés à la saisie d'une pièce du passé), **brouillon gardé à chaque frappe**, **numérotation qui repart** en 2027 avec avertissement, **TVA de novembre exacte**, aucune lenteur avec 1 464 articles.
+- Toujours là, à ne pas oublier : suivi des effets (chèque, traite, impayé), balance âgée, coût de revient à l'import, téléphone qui demande « Mettre à jour ».
+- **Non testés** (honnêtement) : paie et congés, loi de finances 2027, jour d'échéance réel d'un chèque (le serveur est au 12/12/2026), réouverture effective d'une période, fin de l'essai de 30 jours.
 
 ## Ce qui donne envie (à montrer en démonstration)
 
