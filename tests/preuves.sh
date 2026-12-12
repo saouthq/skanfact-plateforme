@@ -24692,8 +24692,8 @@ prouver 'le montant d'"'"'un paiement qui laisse passer le signe moins' 'modules
   'if (false) x.value = propre;' \
   'le seul client pris par la pièce neuve, le paiement qui dit ce qu'"'"'il attend, ce qui reste des premiers pas, les envois'
 prouver 'le montant d'"'"'un paiement qui propose les valeurs déjà tapées' 'modules/socle/ecrans/entreprise/app-1.js' \
-  '(rend ? aRendre : reste), null, C.decimalsFor(cur)))}" class="num" autocomplete="off">' \
-  '(rend ? aRendre : reste), null, C.decimalsFor(cur)))}" class="num">' \
+  '(rend ? aRendre : montantPropose), null, C.decimalsFor(cur)))}" class="num" autocomplete="off">' \
+  '(rend ? aRendre : montantPropose), null, C.decimalsFor(cur)))}" class="num">' \
   'le seul client pris par la pièce neuve, le paiement qui dit ce qu'"'"'il attend, ce qui reste des premiers pas, les envois'
 
 # (1.297.0) La caisse poussée deux fois sous le bandeau du poste (par le corps de la barre commune, puis par elle-même) :
@@ -28919,12 +28919,12 @@ prouver $'traite 1.361.0 h : le serveur ne lit pas le jour de la traite' serveur
   $'effetRecuLe: null,' \
   $'la traite de l\'hôtel : le 411 soldé le jour de la traite, le 413 jusqu\'à l\'échéance ; la traite à la minoterie : le 403'
 prouver $'traite 1.361.0 i : le serveur n\'enregistre pas le jour de la traite' serveur/reglements.ts \
-  $'  effet_recu_le: r.effetRecuLe ?? null,\n' \
-  $'' \
+  $'  effet_recu_le: r.effetRecuLe ?? null, deja_au_livre' \
+  $'  deja_au_livre' \
   $'la traite de l\'hôtel : le 411 soldé le jour de la traite, le 413 jusqu\'à l\'échéance ; la traite à la minoterie : le 403'
 prouver $'traite 1.361.0 j : ajouter la traite à un paiement déjà enregistré ne change rien' serveur/reglements.ts \
-  $'\n      || (a.effet_recu_le ?? null) !== (r.effetRecuLe ?? null);' \
-  $';' \
+  $'\n      || (a.effet_recu_le ?? null) !== (r.effetRecuLe ?? null) || a.deja_au_livre' \
+  $' || a.deja_au_livre' \
   $'la traite de l\'hôtel : le 411 soldé le jour de la traite, le 413 jusqu\'à l\'échéance ; la traite à la minoterie : le 403'
 prouver $'traite 1.361.0 k : la vente n\'écrit pas l\'effet reçu' serveur/compta/ventes.ts \
   $'const effet = r.effet_recu_le && !r.rejet_de && r.montant > 0n ? r.effet_recu_le : null;' \
@@ -35406,6 +35406,37 @@ prouver 'v10 1.390.232 : le paiement note n est pas marque' modules/socle/ecrans
   "          champs.dejaAuLivre = true;
 " "" \
   "$V10EU1"
+
+# V10EV (1.390.233, essai B du 10/07/2028) : les salaires d'un mois passé, jamais payés, se nomment et se paient.
+prouver $'v10 1.390.233 : l accueil ne dit pas de quel mois sont les salaires dus' modules/socle/ecrans/entreprise/app-1.js \
+  $'de salaires ${salairesDe(salDus)}</a>' \
+  $'de salaires établis à payer</a>' \
+  $'le mois impayé se nomme à l'
+prouver $'v10 1.390.233 : le chiffre des salaires dus ne mene pas a la paie' modules/socle/ecrans/entreprise/app-1.js \
+  $'<a href="#/paie" id="dois-salaires">' \
+  $'<a id="dois-salaires">' \
+  $'le mois impayé se nomme à l'
+prouver $'v10 1.390.233 : la paie ne dit rien des salaires anciens impayes' modules/personnel/ecrans/entreprise/paie.js \
+  $'      poserImpayes();\n' \
+  $'' \
+  $'le mois impayé se nomme à l'
+prouver $'v10 1.390.233 : les mois impayes d avant le mois a traiter oublies' modules/personnel/ecrans/entreprise/paie.js \
+  $'.mois.filter(x => x.ym < avant)' \
+  $'.mois.filter(x => x.ym > avant)' \
+  $'le mois impayé se nomme à l'
+prouver $'v10 1.390.233 : sur le mois impaye le bandeau ne paie pas' modules/personnel/ecrans/entreprise/paie.js \
+  $'        if (Number(s.year) === x.year && Number(s.month) === x.month) { payerSalairesFenetre(' \
+  $'        if (false) { payerSalairesFenetre(' \
+  $'le mois impayé se nomme à l'
+
+prouver $'v10 1.390.233 : l etat de rapprochement avec un ecart imprime sans PROVISOIRE' modules/socle/ecrans/cabinet/app-2.js \
+  $'provisoire = aEcrire > 0 || !egaux;' \
+  $'provisoire = aEcrire > 0;' \
+  $'puis un relevé s\'importe et se rapproche d\'office'
+prouver $'v10 1.390.233 : l etat avec un ecart se dit definitif' modules/socle/ecrans/cabinet/app-2.js \
+  $': !so.egaux ? `provisoire : chaque ligne' \
+  $': false ? `provisoire : chaque ligne' \
+  $'puis un relevé s\'importe et se rapproche d\'office'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

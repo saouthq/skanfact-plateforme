@@ -1713,15 +1713,23 @@
   // règle que la prévision de trésorerie). L'Accueil disait « Tu dois 0,000 DT · rien à payer » à côté de 1 911 DT de paie.
   // (1.390.108) Renommée : « salairesAPayer » est la fonction de la paie (les bulletins d'un mois, avec leur RIB) ; la
   // redéclarer ici l'écrasait dans le même fichier assemblé, et « Payer les salaires » ne recevait plus de liste.
+  // (1.390.233, essai B du 10/07/2028) Et les mois qu'ils portent, du plus ancien au plus récent : l'Accueil annonçait
+  // « 3 379,646 de salaires établis à payer » — quatre bulletins de décembre 2026 jamais payés — sans dire lesquels, et
+  // la gérante, sur la Paie de juin 2028, n'y voyait rien à payer.
   function salairesDus(data) {
     let n = 0, total = 0;
+    const parMois = new Map();
     (data.payslips || []).forEach(sl => {
       if (sl.paidDate) return; // déjà payé : plus rien à devoir
       const net = round3(((sl.computed || {}).net) || 0);
       if (net <= 0.0005) return;
       n++; total = round3(total + net);
+      const y = Number(sl.year), m = Number(sl.month);
+      if (!(y > 1900 && m >= 1 && m <= 12)) return;
+      const ym = `${y}-${pad2(m)}`, o = parMois.get(ym) || { ym, year: y, month: m, n: 0, total: 0 };
+      o.n++; o.total = round3(o.total + net); parMois.set(ym, o);
     });
-    return { n, total };
+    return { n, total, mois: [...parMois.values()].sort((a, b) => a.ym.localeCompare(b.ym)) };
   }
   function tvaEchue(data, company, todayIso) {
     const t = todayIso || today();

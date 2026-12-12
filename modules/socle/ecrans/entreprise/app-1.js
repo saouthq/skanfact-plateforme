@@ -4226,6 +4226,10 @@
     };
     // (1.390.103, UXE-9) « Tu dois » compte les fournisseurs ; les salaires établis et pas payés se disent à côté.
     const salDus = C.salairesDus(data);
+    // (1.390.233, essai B) Les salaires dus disent de quel mois ils sont, et mènent à la Paie : « 3 379,646 de salaires
+    // établis à payer » (quatre bulletins de décembre 2026) ouvrait les achats, et rien ne disait où les payer.
+    const moisDe = x => `${String(C.MONTHS_FR[x.month - 1] || '').toLowerCase()} ${x.year}`;
+    const salairesDe = d => (d.mois.length === 1 ? `${C.deLibelle(moisDe(d.mois[0]))} à payer` : d.mois.length ? `à payer, depuis ${moisDe(d.mois[0])}` : 'établis à payer');
     $('#view').innerHTML = `
       <div class="page-head a-tete"><div><span class="a-date">${h(jourLong)}</span><h1 id="a-bonjour">${bienvenue ? 'Bienvenue' : 'Bonjour'}</h1><p class="a-phrase">${phrase}</p></div>${horsLigne ? `<span class="a-hl">${lfIc('nuage', 14)}hors ligne · ce que ce poste a gardé</span>` : ''}</div>
       ${bandeauHorsLigne}
@@ -4236,7 +4240,7 @@
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
         ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
-        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<span id="dois-salaires">et ${nb(salDus.total)} de salaires établis à payer</span>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
+        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial ? '' : carteDevis()}
       </div>

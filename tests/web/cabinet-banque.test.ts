@@ -223,6 +223,16 @@ describe('la banque, à la souris', () => {
     await p.locator('.bq-fini2 [data-bq-etat]').click();
     await expect.poll(() => p.locator('#bqe-joint').innerText()).toMatch(/^\s*Déjà au classeur depuis le \d\d\/\d\d\/\d{4}/);
     expect(await etat.getByRole('button', { name: 'Joindre à nouveau (remplace)' }).count()).toBe(1);
+    // (1.390.233, essai A du 11/07/2028) Un écart non expliqué le laisse provisoire : une écriture de février au 532 (avant le
+    // relevé, que rien ne rectifie) fait un écart de 18,375 ; la page ne se dit plus « définitif », la feuille porte PROVISOIRE.
+    const fevrier = await saisir('2026-02-15', 'OD-7', 'Remise oubliée', [['532', '18,375', ''], ['471', '', '18,375']]);
+    expect((await api('POST', `/entreprises/${cafe}/compta/ecritures/valider`, associe, { ids: [fevrier] })).statut).toBe(200);
+    await p.reload();
+    await p.locator('.bq-fini2 [data-bq-etat]').click({ timeout: 20_000 });
+    await expect.poll(() => etat.locator('.bqe').innerText(), { timeout: 15_000 }).toMatch(/Écart non expliqué : [−-]?18,375\sDT/);
+    expect(await etat.locator('.bq-h').innerText()).toMatch(/provisoire : chaque ligne du relevé a son écriture, mais un écart de [−-]?18,375\sDT reste à expliquer/);
+    expect(await etat.locator('.bqe').getAttribute('class')).toMatch(/prov/);
+    expect(await etat.locator('.bqe-p').innerText()).toMatch(/provisoire : un écart reste à expliquer/);
     await p.locator('#bqe-retour').click();
     // Un relevé de mai alors qu'avril n'est pas là : refusé avant que rien n'entre, avec ce qui débloque.
     await p.locator('.bq-fini2 #bq-import').click();
@@ -288,7 +298,7 @@ describe('la banque, à la souris', () => {
     await (await menu(`F:${cafe}`)).filter({ hasText: 'Retirer ce relevé' }).click();
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Retirer' }).click();
     await expect.poll(async () => (await releves(cafe, associe)).length, { timeout: 10_000 }).toBe(0);
-    expect(((await api('GET', `/entreprises/${cafe}/compta/ecritures?limite=500`, associe)).corps.ecritures as unknown[]).length).toBe(5);
+    expect(((await api('GET', `/entreprises/${cafe}/compta/ecritures?limite=500`, associe)).corps.ecritures as unknown[]).length).toBe(6);
     expect(L1).toBeTruthy();
     expect(erreurs).toEqual([]);
   }, 180_000);

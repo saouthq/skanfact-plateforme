@@ -2470,6 +2470,7 @@
         <div class="pa-onglets" id="p-tabs"><div class="pa-seg" role="tablist" aria-label="La paie">${PAIE_VUES.map(([id, label]) =>
           `<button role="tab" data-tab="${id}" class="${id === (PAIE_VUE_DE[s.tab] || s.tab) ? 'active' : ''}" aria-selected="${id === (PAIE_VUE_DE[s.tab] || s.tab)}">${label}<small class="pa-af" data-af="${id}" hidden></small></button>`).join('')}</div>
           <button type="button" role="tab" data-tab="baremes" class="btn pa-reg${s.tab === 'baremes' ? ' active' : ''}" aria-selected="${s.tab === 'baremes'}">${lfIc('reglages', 15)} Réglages</button></div></div>
+      <div id="p-impayes"></div>
       <div class="pa-mois" id="p-mois"></div>
       <div id="p-sous"></div>
       <div id="p-body" class="pa"></div></div>`;
@@ -5499,6 +5500,25 @@
       });
       if ($('#new-av')) $('#new-av').onclick = () => advanceForm(null, null, () => draw());
     };
+    // (1.390.233, essai B du 10/07/2028) Les salaires d'un mois passé, établis et jamais payés : l'Accueil annonçait
+    // « 3 379,646 de salaires établis à payer » (quatre bulletins de décembre 2026), et la Paie s'ouvrait sur juin 2028,
+    // payé, sans un mot. Le bandeau dit le plus ancien de ces mois, combien, et mène à lui ; une fois dessus, son bouton
+    // paie. Il reste en place d'un mois à l'autre (rien ne glisse sous la souris) et s'en va quand tout est payé.
+    function poserImpayes() {
+      const el = $('#p-impayes');
+      if (!el) return;
+      const avant = `${entree.year}-${String(entree.month).padStart(2, '0')}`;
+      const vieux = (PAIE_VUE_DE[s.tab] || s.tab) === 'bulletins' ? C.salairesDus(data).mois.filter(x => x.ym < avant) : [];
+      if (!vieux.length) { el.innerHTML = ''; return; }
+      const x = vieux[0], nom = `${MONTHS_LONG[x.month - 1]} ${x.year}`, de = C.deLibelle(nom), cur = company().currency;
+      const dessus = Number(s.year) === x.year && Number(s.month) === x.month, autres = vieux.length - 1;
+      el.innerHTML = `<div class="bandeau ambre pa-bandeau" id="p-impayes-b" role="status">${lfIc('argent', 18)}<span class="txt"><b>Les salaires ${h(de)} ne sont pas payés : ${C.money(x.total, cur)}</b><span>${x.n > 1 ? `${x.n} bulletins établis, jamais payés` : 'Un bulletin établi, jamais payé'}${autres ? ` ; et ${autres > 1 ? `${autres} autres mois` : 'un autre mois'} après lui` : ''}. Payés hors de SkanFact ? Note-les payés, à leur date : tes écritures et l'Accueil suivront.</span></span>
+        <button type="button" class="btn btn-sm" id="p-impayes-go" data-ym="${x.ym}">${dessus ? `${lfIc('carte', 14)} Payer les salaires ${h(de)}` : `Voir ${h(nom)}`}</button></div>`;
+      $('#p-impayes-go').onclick = () => {
+        if (Number(s.year) === x.year && Number(s.month) === x.month) { payerSalairesFenetre(x.year, x.month, () => draw()); return; }
+        s.year = String(x.year); s.month = String(x.month); s.quarter = String(Math.ceil(x.month / 3)); s.moisTouche = true; s.tab = 'payer'; marquerVue(); draw();
+      };
+    }
     const draw = dansUnLot(() => {
       // (1.256.0) Un rôle à qui les salaires sont cachés (la maquette, « Une vendeuse sans le droit Paie ») : la page le dit,
       // et à qui demander son bulletin ; aucun montant ne s'affiche.
@@ -5512,6 +5532,7 @@
       syncMois(); // chaque dessin relit le mois de la bande (un clic sur la bande ne repasse pas par la route)
       $('#p-head').innerHTML = pHead(); bindHead(); poserGuideMoi();
       if (!data.employees.length) { $('#p-body').innerHTML = ''; return; }
+      poserImpayes();
       if (s.tab === 'salaries') return drawEmployees();
       if (s.tab === 'conges') return drawLeaves();
       if (s.tab === 'avances') return drawAdvances();

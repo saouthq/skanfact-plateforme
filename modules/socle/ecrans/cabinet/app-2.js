@@ -1726,13 +1726,18 @@
   // L'état de rapprochement, tel qu'il s'imprime pour le dossier de révision : les deux côtés, chacun rectifié, et leur
   // égalité ; « provisoire » tant qu'il reste des lignes du relevé à écrire. La page part au serveur, qui en fait le PDF.
   const moiNom = () => { const c = ((S && S.collaborateurs) || []).find(x => x.id === S.moi) || {}; return c.nom || c.name || ''; };
+  // Les deux soldes rectifiés et leur égalité : la feuille et le sous-titre de sa page lisent le même calcul.
+  function soldesEtatBq(EC) {
+    const banqueRect = KC.round3(EC.sus.soldeFin + EC.sLr), livreRect = KC.round3(EC.sus.soldeComptable + EC.sB);
+    return { banqueRect, livreRect, egaux: KC.round3(banqueRect - livreRect) === 0 };
+  }
   function etatRapprochementHtml(dossier, R, EC) {
     // Provisoire tant qu'une ligne du relevé n'a pas d'écriture ; une ligne écrite après la date du relevé est un décalage
     // de dates, pas un manque.
-    const lignesB = EC.banqueAll, aEcrire = lignesB.filter(x => !x.ecritLe).length, provisoire = aEcrire > 0;
-    const banqueRect = KC.round3(EC.sus.soldeFin + EC.sLr);
-    const livreRect = KC.round3(EC.sus.soldeComptable + EC.sB);
-    const egaux = KC.round3(banqueRect - livreRect) === 0;
+    // (1.390.233, essai A du 11/07/2028) Un écart non expliqué le laisse provisoire, lui aussi : l'état se disait « définitif »
+    // au-dessus d'« Écart non expliqué : 18 000,000 DT », sur une feuille qu'on fait signer au client.
+    const lignesB = EC.banqueAll, aEcrire = lignesB.filter(x => !x.ecritLe).length;
+    const { banqueRect, livreRect, egaux } = soldesEtatBq(EC), provisoire = aEcrire > 0 || !egaux;
     const l = (lab, v, cl = '') => `<tr class="${cl}"><td>${esc(lab)}</td><td class="r">${v == null ? '' : esc(montant(v))}</td></tr>`;
     const nomDossier = dossier.name || '';
     const aujourdhui = K.today();
@@ -1750,7 +1755,7 @@
           ${l('Solde rectifié', livreRect, 'tot')}</tbody></table>
       </div>
       <div class="bqe-eg ${egaux ? '' : 'ko'}">${egaux ? `✓ Les deux soldes rectifiés sont égaux : ${esc(montant(banqueRect))} DT` : `Écart non expliqué : ${esc(montant(KC.round3(banqueRect - livreRect)))} DT`}</div>
-      <div class="bqe-p"><span>Préparé le ${esc(fmtJour(aujourdhui))}${moiNom() ? ` par ${esc(moiNom())}` : ''}</span><span>${pl(R.lignes.filter(x => x.rapprochement && x.rapprochement.ecritureId).length, 'mouvement rapproché', 'mouvements rapprochés')} sur ${R.lignes.length}${provisoire ? ` · provisoire : ${pl(aEcrire, 'ligne')} à écrire` : ''}</span></div>
+      <div class="bqe-p"><span>Préparé le ${esc(fmtJour(aujourdhui))}${moiNom() ? ` par ${esc(moiNom())}` : ''}</span><span>${pl(R.lignes.filter(x => x.rapprochement && x.rapprochement.ecritureId).length, 'mouvement rapproché', 'mouvements rapprochés')} sur ${R.lignes.length}${provisoire ? ` · provisoire : ${aEcrire ? `${pl(aEcrire, 'ligne')} à écrire` : 'un écart reste à expliquer'}` : ''}</span></div>
       <div class="bqe-sig"><span>Le comptable</span><span>Pour ${esc(nomDossier || 'le client')}</span></div></div>`;
   }
   // (1.209.0, maquette « l'état de rapprochement ») L'état est une page de la Banque, plus une fenêtre : la feuille telle
@@ -1767,12 +1772,12 @@
       .bqe{box-shadow:none;border-radius:0;max-width:none;width:auto;padding:0}</style></head><body>${corps}</body></html>`;
   };
   function vueEtatBq(dossier, R, EC, lect) {
-    const k = EC.banqueAll.filter(x => !x.ecritLe).length;
+    const k = EC.banqueAll.filter(x => !x.ecritLe).length, so = soldesEtatBq(EC), ecart = KC.round3(so.banqueRect - so.livreRect);
     const j = banqueState.etatJoint && banqueState.etatJoint.releve === R.id ? banqueState.etatJoint : null;
     const joindre = !lect
       ? `<button type="button" class="btn btn-sm" id="bqe-joindre">${j && j.doc ? 'Joindre à nouveau (remplace)' : 'Joindre au dossier de révision'}</button>` : '';
     return `<div class="bq-ecran bqe-page"><div class="bq-h"><div><b>L'état de rapprochement · ${esc(R.compte)}${R.banque ? ` ${esc(R.banque)}` : ''} · au ${esc(fmtJour(R.au))}</b>
-        <span class="mu">${k ? `provisoire : ${pl(k, 'ligne')} du relevé ${k > 1 ? 'ne sont' : 'n\'est'} pas encore ${k > 1 ? 'écrites' : 'écrite'} · il deviendra définitif quand ${k > 1 ? 'elles le seront' : 'elle le sera'}` : 'définitif : chaque ligne du relevé a son écriture'}</span></div>
+        <span class="mu">${k ? `provisoire : ${pl(k, 'ligne')} du relevé ${k > 1 ? 'ne sont' : 'n\'est'} pas encore ${k > 1 ? 'écrites' : 'écrite'} · il deviendra définitif quand ${k > 1 ? 'elles le seront' : 'elle le sera'}` : !so.egaux ? `provisoire : chaque ligne du relevé a son écriture, mais un écart de ${esc(montant(ecart))} DT reste à expliquer · il deviendra définitif quand les deux soldes seront égaux` : 'définitif : chaque ligne du relevé a son écriture'}</span></div>
         <button type="button" class="btn btn-sm btn-ghost" id="bqe-retour">Retour au relevé</button>${joindre}<button type="button" class="btn btn-sm btn-primary" id="bqe-pdf">${svgBq(BQ_IC.pdf, 15)} Télécharger le PDF</button></div>
       <p class="bqe-joint${j && j.ko ? ' ko' : ''}" id="bqe-joint" role="status"${j && j.texte ? '' : ' hidden'}>${j && j.texte ? j.texte : ''}</p>
       <div class="bqe-fond">${etatRapprochementHtml(dossier, R, EC)}</div></div>`;
