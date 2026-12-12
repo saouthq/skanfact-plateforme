@@ -432,9 +432,14 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const attente = await tx.query(`select l.entreprise, sum(l.debit - l.credit)::text solde from compta.ligne l
           where l.entreprise in (${portefeuille}) and l.compte like '471%' group by l.entreprise`, [params.cabinet]);
       // Un relevé compte comme rapproché quand chacune de ses lignes a son écriture.
+      // (1.390.236, essai A du 12/07/2028) Rapprochée jusqu'à la veille de la plus ancienne ligne encore sans écriture, quel
+      // que soit son relevé : un relevé d'une ligne rapproché le 12/07 disait « Banque rapprochée au 12/07 » devant celui du
+      // 10/07, pas traité.
       const banque = await tx.query(`select r.entreprise, count(*) releves,
-            to_char(max(r.au) filter (where not exists (select 1 from compta.releve_ligne rl where rl.releve = r.id
-              and not exists (select 1 from compta.rapprochement x where x.releve_ligne = rl.id))), 'YYYY-MM-DD') rapproche
+            to_char(least(max(r.au) filter (where not exists (select 1 from compta.releve_ligne rl where rl.releve = r.id
+              and not exists (select 1 from compta.rapprochement x where x.releve_ligne = rl.id))),
+              (select min(rl.date_operation) - 1 from compta.releve_ligne rl where rl.entreprise = r.entreprise
+                and not exists (select 1 from compta.rapprochement x where x.releve_ligne = rl.id))), 'YYYY-MM-DD') rapproche
           from compta.releve r where r.entreprise in (${portefeuille}) group by r.entreprise`, [params.cabinet]);
       const tva = await tx.query(`select d.entreprise, d.periode, d.cases->>'creditAReporter' credit from compta.declaration d
           where d.entreprise in (${portefeuille}) and d.periode >= to_char(now() - interval '3 years', 'YYYY-MM') order by 1, 2`, [params.cabinet]);

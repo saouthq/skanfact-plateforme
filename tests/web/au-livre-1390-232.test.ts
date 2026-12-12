@@ -107,6 +107,13 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
     const p = await cx.newPage();
     p.on('pageerror', (x) => erreurs.push(x.message));
+    // (1.390.236, essai A du 17/07/2028) La liste des factures le dit aussi, en retard ou non : la facture n'y restait
+    // qu'« Émise · reste … ».
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
+    await plusTard(p);
+    const ligneF = p.locator('#lf tr').filter({ hasText: numero }).first();
+    await expect.poll(async () => net(await ligneF.locator('[data-au-livre]').innerText().catch(() => '')), { timeout: 20_000 }).toBe('réglée au livre de ton cabinet le 20/11/2026');
+    expect(await ligneF.locator('[data-enc]').getAttribute('title')).toContain('Déjà au livre de ton cabinet');
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/relances`);
     await plusTard(p);
     const ligne = p.locator('#view tr').filter({ hasText: numero }).first();

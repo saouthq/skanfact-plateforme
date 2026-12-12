@@ -743,7 +743,11 @@
       const ici = rs.filter(x => dePage.has(x.l.id));
       return ici.length && voit(g) ? `<div class="bq-gm"><b>${esc(titreGroupeBq(dossier, g, titre))}</b> <span class="mu">${rs.length}</span>${g === 'prop' ? valider : ''}</div>${ici.map(carteTel).join('')}` : '';
     }).join('') + (faites.length && voit('ok') ? `<div class="bq-gm"><b>Rapprochées</b> <span class="mu">${faites.length}</span>${restent.length ? `<button type="button" class="cp-plus bq-voir" data-bq-voir>${faitesOuvertes ? 'Replier' : 'Les voir'}</button>` : ''}</div>${faitesOuvertes ? faitesIci.map(carteTel).join('') : ''}` : '');
-    const toutFait = !restent.length && banqueState.revoir !== R.id;
+    // (1.390.236, essai A du 12/07/2028) Le mois n'est rapproché que si TOUS ses relevés le sont : un relevé d'une ligne,
+    // importé après celui du 10/07 resté à traiter, affichait « Juillet 2028 est rapproché — 1 mouvement sur 1 », et le
+    // relevé d'avant disparaissait derrière la coche verte.
+    const autresBq = duMois.filter(r => r.id !== R.id).map(r => ({ r, n: (r.lignes || []).filter(l => !(l.rapprochement && l.rapprochement.ecritureId)).length })).filter(x => x.n > 0);
+    const toutFait = !restent.length && !autresBq.length && banqueState.revoir !== R.id;
     if (toutFait) {
       const mois = moisDuReleve(R).replace(/^./, c => c.toUpperCase());
       const att = lus.filter(x => x.g === 'att').length;
@@ -766,7 +770,9 @@
       <div class="bq-f" role="group" aria-label="Montrer">${pastille('tout', R.lignes.length, 'Toutes')}${pastille('ok', n('ok'), 'Rapprochées')}${pastille('prop', n('prop'), 'Proposées')}${pastille('dec', n('dec'), 'À traiter')}${pastille('att', n('att'), `En attente ${deClientBq(dossier)}`)}
         ${EC.nonExplique ? `<button type="button" class="bq-fc ko" id="bq-vers-ecart" title="Voir en bas : les pistes">${svgBq(BQ_IC.alerte, 14)} <b>${esc(montant(Math.abs(EC.nonExplique)))}</b> d'écart non expliqué</button>` : ''}
         <span class="bq-j" aria-hidden="true">${[['ok', n('ok')], ['prop', n('prop')], ['dec', n('dec')], ['att', n('att')]].map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span></div>
-      ${!restent.length ? `<div class="bq-fini"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><div><b>${esc(moisDuReleve(R).replace(/^./, c => c.toUpperCase()))} est rapproché${R.banque ? ` à la ${esc(R.banque)}` : ''}</b>
+      ${!restent.length && autresBq.length ? `<div class="bq-fini bq-autre" id="bq-autre"><span class="bq-fini-ic">${svgBq(BQ_IC.alerte, 22)}</span><div><b>Ce relevé est rapproché, pas encore ${esc(moisDuReleve(R))}</b>
+          <p>${autresBq.map(x => `Le relevé du ${esc(fmtJour(x.r.du))} au ${esc(fmtJour(x.r.au))} a encore ${pl(x.n, 'ligne')} sans écriture.`).join(' ')}</p></div><button type="button" class="btn btn-primary" data-bq-autre="${esc(autresBq[0].r.id)}">Traiter ${autresBq.length > 1 ? 'le premier' : 'ce relevé'}</button></div>`
+      : !restent.length ? `<div class="bq-fini"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><div><b>${esc(moisDuReleve(R).replace(/^./, c => c.toUpperCase()))} est rapproché${R.banque ? ` à la ${esc(R.banque)}` : ''}</b>
           <p>${pl(R.lignes.length, 'mouvement')} sur ${R.lignes.length} ${R.lignes.length > 1 ? 'ont leur écriture' : 'a son écriture'}.</p></div><button type="button" class="btn btn-primary" data-bq-etat>L'état de rapprochement (PDF)</button></div>` : ''}
       ${banqueState.annonce && banqueState.annonce.sel === banqueState.sel ? `<div class="bq-toast" role="status" id="bq-annonce">${svgBq(BQ_IC.ok, 15)}<span>${(m => { const i = m.indexOf(' : '); return i > 0 ? `<b>${esc(m.slice(0, i))}</b> : ${esc(m.slice(i + 3))}` : esc(m); })(banqueState.annonce.msg)}</span>${banqueState.annonce.defaire && !lect ? '<button type="button" class="cp-plus" id="bq-annuler">Annuler</button>' : ''}</div>`
         // (1.343.0) Né au-dessus du tableau après le premier « Rapprocher », le message poussait tout de 46 px : le bouton suivant
@@ -1216,6 +1222,7 @@
     // (1.352.0) La pagination du relevé : changer de page pose la ligne choisie sur la première de la page.
     bindPager(el, () => { banqueState.selDePage = true; redessiner(); }, banqueState.pg || (banqueState.pg = { page: 1, size: 50 }));
     const sur = (sel2, fn) => { const x = $(sel2, el); if (x) x.onclick = fn; };
+    $$('[data-bq-autre]', el).forEach(b => { b.onclick = () => { banqueState.releve = b.dataset.bqAutre; redessiner(); }; });
     const choixReleve = $('#bq-releve', el);
     if (choixReleve) choixReleve.onchange = () => {
       banqueState.releve = choixReleve.value;

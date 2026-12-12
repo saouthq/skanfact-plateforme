@@ -21748,7 +21748,7 @@ prouver 'banque 16 : les gestes du relevé absents du ⋯ de la page' modules/so
   "...(livresState.onglet === 'banque' && banqueState.gestesReleve ?" "...(false && banqueState.gestesReleve ?" \
   "$WB1"
 prouver 'banque 17 : le relevé rapproché reste une liste (pas la carte au milieu)' modules/socle/ecrans/cabinet/app-2.js \
-  "const toutFait = !restent.length && banqueState.revoir !== R.id;" "const toutFait = false;" \
+  "const toutFait = !restent.length && !autresBq.length && banqueState.revoir !== R.id;" "const toutFait = false;" \
   "$WB1"
 prouver 'compta 1 : la barre perd la comptabilité du dossier ouvert' modules/socle/ecrans/cabinet/app-1.js \
   "+ comptaDansBarre(D, base, dansCeDossier" "+ (() => '')(D, base, dansCeDossier" \
@@ -27114,13 +27114,13 @@ prouver 'messages 1.336.0 j : « d'\''Yasmine »' web/public/plateforme/messager
 # 1.337.0 : le pont des Messages, côté client (la photo saisie par le cabinet ne se range plus dans ses achats).
 SRV1337='(1.337.0) la photo que le cabinet a jointe à une écriture se dit « saisie par ton cabinet » au client, et rien d'\''autre de son rangement'
 prouver 'messages 1.337.0 a : le client ne sait pas que son cabinet a saisi la photo' serveur/messagerie/routes.ts \
-  '            ...(cote.data === '\''entreprise'\'' && m.classee_le && m.classee_raison === '\''jointe'\'' ? { saisieParCabinet: true } : {}),' '' \
+  $'            ...(cote.data === \'entreprise\' && m.classee_le && (m.classee_raison === \'jointe\' || m.classee_raison === \'saisie\') ? { saisieParCabinet: true } : {}),' $'' \
   "$SRV1337"
 prouver 'messages 1.337.0 b : tout le rangement du cabinet passe au client' serveur/messagerie/routes.ts \
-  'm.classee_le && m.classee_raison === '\''jointe'\'' ? { saisieParCabinet: true }' 'm.classee_le ? { saisieParCabinet: true }' \
+  $'m.classee_le && (m.classee_raison === \'jointe\' || m.classee_raison === \'saisie\') ? { saisieParCabinet: true }' $'m.classee_le ? { saisieParCabinet: true }' \
   "$SRV1337"
 prouver 'messages 1.337.0 c : la photo saisie par le cabinet se range encore dans les achats du client' web/public/plateforme/messagerie.js \
-  '!m.achat && !m.saisieParCabinet && !(m.piece && m.piece.genre !== '\''achat'\'');' '!m.achat && !(m.piece && m.piece.genre !== '\''achat'\'');' \
+  $'!m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece' $'!m.achat && !(moi && m.rangeeParCabinet) && !(m.piece' \
   "$WEB1336"
 prouver 'messages 1.337.0 d : la photo ne dit pas qu'\''elle est saisie par le cabinet' web/public/plateforme/messagerie.js \
   '      if (entreprise && m.saisieParCabinet) pied.push('\''saisie par ton cabinet'\'');' '' \
@@ -27825,7 +27825,7 @@ prouver 'paie 1.355.6 e : « ce que les 1 bulletin y ajoute »' 'modules/personn
   ''\''le bulletin y ajoute'\''' '`les ${dm.salaries} bulletin y ajoute`' \
   "$PS13556X"
 prouver 'paie 1.355.6 f : la Paie ne lit pas la déclaration que le cabinet a déposée' 'modules/personnel/ecrans/entreprise/paie.js' \
-  'return x && paieMode() !== '\''sans'\'' ? depotDuCabinet(`${x[1]}-${x[2]}`, quandLu) : null;' 'return null;' \
+  $'return x ? depotDuCabinet(`${x[1]}-${x[2]}`, quandLu) : null;' $'return null;' \
   "$PS13556X"
 prouver 'paie 1.355.6 g : payée après le dépôt du cabinet, la mention oublie qui a déposé et quand' 'modules/personnel/ecrans/entreprise/paie.js' \
   'filedAt: dep ? dep.le : C.today(), ...(dep ? { parCabinet: true } : {}),' 'filedAt: C.today(),' \
@@ -27850,16 +27850,16 @@ PS13557A='le trimestre court encore : la retenue du mois déclarée suffit, sans
 PS13557B='le trimestre fini : la CNSS se dépose avec sa date, et la CNSS déposée seule ne fait pas la retenue du mois'
 PS13557C='déposée par le cabinet, pas encore versée : l’étape le dit et attend ; un mois qui ne retient rien n’a rien à déclarer'
 prouver 'paie 1.355.7 a : l'\''étape « Déclarer » d'\''un mois déclaré attend la CNSS de janvier' 'modules/personnel/moteur/core-paie.js' \
-  'fait: tousRemis && (!!dmFaite || impots < 0.0005) && (cnssDeposee || !trimFini),' 'fait: tousRemis && cnssDeposee,' \
+  $'fait: tousRemis && (!!dmFaite || !!(depot && depot.payeeLe) || impots < 0.0005) && (cnssDeposee || !trimFini),' $'fait: tousRemis && cnssDeposee,' \
   "$PS13557A"
 prouver 'paie 1.355.7 b : la retenue du mois ne compte pas pour l'\''étape « Déclarer »' 'modules/personnel/moteur/core-paie.js' \
-  '&& (!!dmFaite || impots < 0.0005) && (cnssDeposee' '&& true && (cnssDeposee' \
+  $'&& (!!dmFaite || !!(depot && depot.payeeLe) || impots < 0.0005) && (cnssDeposee' $'&& true && (cnssDeposee' \
   "$PS13557A"
 prouver 'paie 1.355.7 c : la CNSS d'\''un trimestre fini n'\''est pas attendue' 'modules/personnel/moteur/core-paie.js' \
   '(cnssDeposee || !trimFini)' '(cnssDeposee || true)' \
   "$PS13557B"
 prouver 'paie 1.355.7 d : un mois qui ne retient rien attend une déclaration qu'\''on ne peut pas noter' 'modules/personnel/moteur/core-paie.js' \
-  '(!!dmFaite || impots < 0.0005)' '(!!dmFaite)' \
+  $'(!!dmFaite || !!(depot && depot.payeeLe) || impots < 0.0005)' $'(!!dmFaite || !!(depot && depot.payeeLe))' \
   "$PS13557C"
 prouver 'paie 1.355.7 e : la CNSS due ne dit pas sa date limite' 'modules/personnel/moteur/core-paie.js' \
   ': trimFini ? `la CNSS du ${qn} trimestre avant le ${fmtDate(dateLimiteSociale(data, '\''cnss'\'', y, q))}` : '\''la CNSS au trimestre'\'';' ': '\''la CNSS au trimestre'\'';' \
@@ -27871,7 +27871,7 @@ prouver 'paie 1.355.7 g : la frise ne reçoit pas le dépôt du cabinet' 'module
   ', depot: depotDeLaDeclaration(`dm-${y}-${String(m).padStart(2, '\''0'\'')}`, relireDepotPaie) }).etapes;' ' }).etapes;' \
   "$PS13556X"
 prouver 'paie 1.355.7 h : la pastille du mois dit « à déclarer » sous un dépôt du cabinet' 'modules/personnel/ecrans/entreprise/paie.js' \
-  'return deposee ? (passee ?' 'return false ? (passee ?' \
+  $': deposee ? (passee ?' $': false ? (passee ?' \
   "$PS13556X"
 prouver 'paie 1.355.7 i : une fenêtre plus haute que l'\''écran s'\''ouvre défilée jusqu'\''à son premier champ' 'modules/socle/ecrans/entreprise/app-1.js' \
   '{ try { cible.focus({ preventScroll: true }); } catch (_) { cible.focus(); } }' 'cible.focus();' \
@@ -30971,8 +30971,8 @@ prouver $'collab2-creer-propose-ce-qui-se-refuse' modules/socle/ecrans/entrepris
   $'    const pris = cles.filter(k => A[k] && vues.has(A[k][0]));' \
   $'la magasinière ne se voit proposer que ce qu\'elle peut finir (issue 7, COLLAB-2)'
 prouver $'collab2-remplissage-remet-article' modules/socle/ecrans/entreprise/app-1.js \
-  $'        if (finissable(k) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }' \
-  $'        if (x && vues.has(x[0]) && !actions.includes(x) && !actions.some(y => y[3] === x[3])) { actions.push(x); pris.push(k); }' \
+  $'        if (!finissable(k) || actions.includes(x)) continue;' \
+  $'        if (!(x && vues.has(x[0])) || actions.includes(x)) continue;' \
   $'la magasinière ne se voit proposer que ce qu\'elle peut finir (issue 7, COLLAB-2)'
 prouver $'collab2-stock-tend-le-catalogue' modules/socle/ecrans/entreprise/app-2.js \
   $'        marqueStock ? [[\'st-new\', \'+ Nouvel article suivi\', true],' \
@@ -33090,7 +33090,7 @@ prouver 'les listes de pieces repetent la devise' modules/socle/ecrans/entrepris
 
 # 1.390.48 — ce qui changeait de sens passé une date ou un dimanche.
 prouver 'la pastille dit non declaree sur une declaration deposee' modules/personnel/ecrans/entreprise/paie.js \
-  'return deposee ? (passee ? ['"'"'rouge'"'"', '"'"'en retard'"'"'] : ['"'"'ambre'"'"', '"'"'à verser'"'"']) : passee ? ['"'"'rouge'"'"', '"'"'non déclarée'"'"'] : ['"'"'ambre'"'"', '"'"'à déclarer'"'"'];' 'return passee ? ['"'"'rouge'"'"', '"'"'non déclarée'"'"'] : deposee ? ['"'"'ambre'"'"', '"'"'à verser'"'"'] : ['"'"'ambre'"'"', '"'"'à déclarer'"'"'];' \
+  $': deposee ? (passee ? [\'rouge\', \'en retard\'] : [\'ambre\', \'à verser\']) : passee ? [\'rouge\', \'non déclarée\'] : [\'ambre\', \'à déclarer\'];' $': passee ? [\'rouge\', \'non déclarée\'] : deposee ? [\'ambre\', \'à verser\'] : [\'ambre\', \'à déclarer\'];' \
   'jamais « non déclarée »'
 prouver 'un mois valide en retard saute la preparation' modules/socle/ecrans/cabinet/app-1.js \
   'else if (cl === '"'"'pret'"'"' && (mot === '"'"'révisé'"'"' || mot === '"'"'validé'"'"')) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' 'else if (false) attend.push(['"'"'rev'"'"', '"'"'rouge'"'"'' \
@@ -35509,6 +35509,38 @@ prouver $'v10 1.390.235 : le devis d une famille garde le voyant orange du matri
   $'isQ && cl && !String(cl.matricule || \'\').trim() ? [true,' \
   $'false ? [true,' \
   $'l\'acompte s\'annonce comme il naîtra'
+
+# V10EY (1.390.236, essai A du 12/07/2028) : un mois de banque n'est rapproché que si tous ses relevés le sont.
+prouver $'v10 1.390.236 : le mois se dit rapproche sur un seul releve' modules/socle/ecrans/cabinet/app-2.js \
+  $'const toutFait = !restent.length && !autresBq.length && banqueState.revoir !== R.id;' \
+  $'const toutFait = !restent.length && banqueState.revoir !== R.id;' \
+  $'le relevé traité ne cache pas celui d'
+prouver $'v10 1.390.236 : le bandeau du releve d avant ne se montre pas' modules/socle/ecrans/cabinet/app-2.js \
+  $'${!restent.length && autresBq.length ? `<div' \
+  $'${false ? `<div' \
+  $'le relevé traité ne cache pas celui d'
+prouver $'v10 1.390.236 : le bandeau ne mene pas au releve d avant' modules/socle/ecrans/cabinet/app-2.js \
+  $'b.onclick = () => { banqueState.releve = b.dataset.bqAutre; redessiner(); };' \
+  $'b.onclick = () => {};' \
+  $'le relevé traité ne cache pas celui d'
+prouver $'v10 1.390.236 : le tableau de bord dit rapprochee au dernier releve' serveur/cabinet/routes.ts \
+  $'to_char(least(max(r.au)' \
+  $'to_char(greatest(max(r.au)' \
+  $'le relevé traité ne cache pas celui d'
+
+# V10EY (1.390.236, essai A du 17/07/2028) : la facture réglée au livre du cabinet se dit dans la liste des factures.
+prouver $'v10 1.390.236 : la liste des factures tait le reglement au livre' modules/socle/ecrans/entreprise/app-1.js \
+  $'${lfAuLivreDe(d) ? `<small class="ok-text au-livre" data-au-livre>' \
+  $'${false ? `<small class="ok-text au-livre" data-au-livre>' \
+  $'la relance offre de la noter payée'
+prouver $'v10 1.390.236 : la liste ne lit jamais le livre du cabinet' modules/socle/ecrans/entreprise/app-1.js \
+  $'lfAuLivre = neuf;' \
+  $'lfAuLivre = {};' \
+  $'la relance offre de la noter payée'
+prouver $'v10 1.390.236 : le bouton de la liste promet un encaissement' modules/socle/ecrans/entreprise/app-1.js \
+  $'title="${lfAuLivreDe(d) ? `Déjà au livre' \
+  $'title="${false ? `Déjà au livre' \
+  $'la relance offre de la noter payée'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -5265,6 +5265,8 @@
   }
   const lfAvecTtn = () => company().efacture === true && !aVenir('efacture');
   const lfEtats = new Map();      // les états El Fatoora lus pour les tuiles et les menus (le pont garde le sien)
+  let lfAuLivre = {};             // (1.390.236) les factures réglées au livre du cabinet, par numéro (bridge.reglementsAuLivre)
+  const lfAuLivreDe = d => { const a = d && d.type === 'facture' && d.number ? lfAuLivre[d.number] : null; return a && a.montant > 0.0005 && docCur(d) === company().currency && lfReste(d) > 0.0005 ? a : null; };
   let lfASigner = new Set();      // les pièces que la tuile « À signer » a reçues
 
   // (1.390.105, revue du 30/11, UXE-16) « Exporter mes factures du trimestre » : la liste des factures n'avait aucun export,
@@ -5415,11 +5417,11 @@
         <td class="cl"><span class="cl-i">${pastilleClient(d.clientId)}<span><b>${h(nomClientPiece(d) || '—')}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}${justifTrouve(d.attachments, s.q)}${parMontant ? `<small class="trouve">${lfIc('recherche', 12)} trouvée par son montant</small>` : ''}</span></span></td>
         <td class="cd nw">${C.fmtDate(d.date)}</td>
         <td class="ech">${lfEcheance(d, st, etat)}</td>
-        <td class="st">${lfEtiquette(d, st)}</td>
+        <td class="st">${lfEtiquette(d, st)}${lfAuLivreDe(d) ? `<small class="ok-text au-livre" data-au-livre>réglée au livre de ton cabinet le ${C.fmtDate(lfAuLivreDe(d).le)}</small>` : ''}</td>
         ${ttn ? `<td class="tt">${num && !d.ticket && st !== 'brouillon' ? `<span class="ttn-etat" data-forme="colonne" data-ttn="${h(d.id)}"></span>` : ''}</td>` : ''}
         <td class="r m nw cm">${lfMontant(m, cur(d))}${devise ? `<small class="conv">${C.money(versBase(d, m), base)} au taux ${tauxLu(C.rateOf(d, company()))}</small>` : ''}</td>
         <td class="r m nw">${r > 0.0005 ? lfMontant(r, cur(d)) : r < -0.0005 ? `<span class="trop" title="Au crédit du client : à lui rendre, ou à déduire de sa prochaine facture">${lfMontant(-r, cur(d))} à son crédit</span>` : '<span class="mu">—</span>'}</td>
-        <td class="actions row-actions lf-act">${peutPayer && !enLecture('documents') ? `<button type="button" class="btn ico enc" data-enc="${h(d.id)}" title="Enregistrer un paiement · reste ${h(C.money(r, cur(d)))}" aria-label="Enregistrer un paiement sur ${h(num)}">${lfIc('carte', 16)}</button>` : '<span class="enc-v"></span>'}<button type="button" class="row-menu-btn btn ico" data-rowmenu="${h(d.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions de ${h(num || 'ce brouillon')}">${lfIc('plus', 16)}</button></td></tr>`;
+        <td class="actions row-actions lf-act">${peutPayer && !enLecture('documents') ? `<button type="button" class="btn ico enc" data-enc="${h(d.id)}" title="${lfAuLivreDe(d) ? `Déjà au livre de ton cabinet : la noter payée n'écrit pas un second encaissement` : `Enregistrer un paiement · reste ${h(C.money(r, cur(d)))}`}" aria-label="${lfAuLivreDe(d) ? `Noter payée ${h(num)}, réglée au livre de ton cabinet` : `Enregistrer un paiement sur ${h(num)}`}">${lfIc('carte', 16)}</button>` : '<span class="enc-v"></span>'}<button type="button" class="row-menu-btn btn ico" data-rowmenu="${h(d.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions de ${h(num || 'ce brouillon')}">${lfIc('plus', 16)}</button></td></tr>`;
     }
 
     // ── le tableau ──
@@ -5626,6 +5628,15 @@
     let lfEtatsLus = false;
     dessinerTuiles();
     draw();
+    // (1.390.236, essai A du 17/07/2028) Une facture que le cabinet a déjà réglée à son livre (le virement rapproché) restait
+    // « Émise · reste … » tant qu'elle n'était pas en retard (seules les relances le disaient). La ligne le dit, et son
+    // bouton note le paiement sans en écrire un second.
+    if (bridge.reglementsAuLivre) bridge.reglementsAuLivre().then(m => {
+      const neuf = m && typeof m === 'object' ? m : {};
+      if (JSON.stringify(neuf) === JSON.stringify(lfAuLivre)) return;
+      lfAuLivre = neuf;
+      if ($('#lf')) draw();
+    }, () => {});
   }
 
   // Le menu ⋯ d'une pièce de la liste, rangé comme la maquette : ouvrir et encaisser, puis envoyer, le légal, la pièce, et
