@@ -57,9 +57,12 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     const sal = (id: string, name: string, grossSalary: number, x: Record<string, unknown> = {}) => ({ id, name, grossSalary, hireDate: '2023-03-10', contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'virement', iban: RIB, cnss: '12345678-12', position: 'Boulanger', ...x });
     // Le CDD de Karim finit dans 20 jours (19 si c'est un dernier jour de mois) : jamais en fin de mois, son dernier salaire
     // est toujours au prorata (1.241.0).
+    // (1.390.224) Son départ tombe l'année suivante (une fin de CDD posée après le 11 décembre) : les jours de l'année ne
+    // sont pas encore acquis, et le report de l'année passée se pose à la main (`leaveCarry`). Sans lui, ses congés pas pris
+    // valaient zéro et le brut ne pouvait plus dire s'il les comptait.
     const fin20 = new Date(Date.now() + 20 * 86400000);
     const finCdd = new Date(fin20.getTime() - (new Date(fin20.getTime() + 86400000).getUTCDate() === 1 ? 86400000 : 0)).toISOString().slice(0, 10);
-    const S = [sal('mt', 'Mourad Trabelsi', 1450.25, { headOfFamily: true, children: 2 }), sal('hm', 'Hamza Mejri', 820.5), sal('nb', 'Nadia Ben Salah', 880.75), sal('kr', 'Karim Riahi', 1100.125, { contract: 'cdd', endDate: finCdd }), sal('ys', 'Yassine Sassi', 990.375)];
+    const S = [sal('mt', 'Mourad Trabelsi', 1450.25, { headOfFamily: true, children: 2 }), sal('hm', 'Hamza Mejri', 820.5), sal('nb', 'Nadia Ben Salah', 880.75), sal('kr', 'Karim Riahi', 1100.125, { contract: 'cdd', endDate: finCdd, ...(finCdd.slice(0, 4) !== auj.toISOString().slice(0, 4) ? { leaveCarry: { [finCdd.slice(0, 4)]: 4.5 } } : {}) }), sal('ys', 'Yassine Sassi', 990.375)];
     const bul = (e: (typeof S)[number], y: number, m: number, brut: number) => {
       const saisie = { gross: brut, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
       return { id: `p-${e.id}-${y}-${m}`, employeeId: e.id, year: y, month: m, ...saisie, computed: compta.computePayslip(e, saisie, compta.baremesPaie({})), paidDate: '', accountId: '', method: e.method, reference: '', issuedAt: `${y}-${mm(m)}-28` };
@@ -591,6 +594,7 @@ describe('la paie d\'un dossier au Cabinet : qui la fait, l\'accord, la vérific
     // Il part avant la fin du mois : son salaire du mois est au prorata (le calcul du bulletin), pas un mois complet.
     expect(dep).toMatch(/au prorata : [\d,]+ j sur [\d,]+ \(sortie le \d\d\/\d\d\/\d{4}\) · 1 100,125 DT pour un mois complet/);
     expect(dt(cells[0] ?? '')).toBeLessThan(1100.125);
+    expect(dt(cells[1] ?? '')).toBeGreaterThan(0);
     expect(dt(await p.locator('#pa-depart-brut').innerText())).toBeCloseTo(dt(cells[0] ?? '') + dt(cells[1] ?? ''), 3);
     expect(await p.locator('#pa-depart-envoyer').count()).toBe(1);
     await p.locator('#pa-depart-cert').click();
