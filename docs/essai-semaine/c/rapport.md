@@ -67,3 +67,5 @@ Voir `jour-1.md` (installation, imports, listes de prix, vente au téléphone) e
 - **Nouveaux points forts** : plafond de crédit et stock insuffisant annoncés à l'émission ; effets (chèque, traite, impayé) suivis jusqu'à l'échéance ; TVA exacte au millime ; téléphone perdu (codes de secours) ; invitation du comptable avec la paie décochée par défaut ; essai puis abonnement sans coupure ; numérotation qui repart en 2028.
 - **À corriger d'abord (nouveau)** : la clôture de plusieurs mois ne contrôle que le premier (six mois de paie clôturés sans bulletin) ; forme juridique jamais remplie donc calendrier fiscal incertain ; fiche salarié ≠ bulletin (CSS) ; « Prestations/Articles » corrigé ; bandeau « loi de finances 2027 » encore là en 2028.
 - **Reste de la liste** : import (un onglet, prix multiples, dépôt, solde dû), transfert un article à la fois, douane/FODEC, listes de prix article par article.
+
+- **Juin 2028, lot 1.390.228** : le stock de départ entré par un inventaire vaut maintenant son coût de revient (corrigé, vérifié) : le premier point « toujours là » de la liste de janvier 2028 tombe.
