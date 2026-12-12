@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après janvier 2027 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après février 2027 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -83,6 +83,20 @@
   manquent** : un importateur ne peut pas fixer son prix de revient.
 - **Recherche** (Ctrl K) : excellente (client, factures, montant). **Bon de livraison** : « prix masqués », trois étapes de
   signature.
+
+## 4 quater. Ce que février 2027 a ajouté (horloge d'essai au 02/02/2027)
+
+- **La fin de l'essai gratuit se passe bien** : « Lecture seule depuis le 19/01/2027… Choisis ton offre : dès que sa facture est
+  réglée, tout se rouvre ». Deux offres lisibles (Essentiel 390 DT HT/an, Complet 690 DT HT/an), **-20 % parce que
+  l'entreprise est venue par son cabinet**, et des promesses honnêtes (rien n'est payé avant que la facture soit réglée ;
+  rappels à J-15 et J-7, 7 jours de grâce).
+- **Ce qui retiendrait un vrai client ici** : le choix « ne se change plus » (pour passer du Complet à l'Essentiel il faut écrire), et
+  aucun paiement en ligne alors que l'accueil en parle ; le règlement se fait par virement ou chèque : Amira ne peut pas rouvrir
+  son entreprise sans qu'une personne de SkanFact enregistre son paiement. C'est la vraie question de vente de février.
+- **Le second facteur marche** (code par e-mail sur un appareil nouveau, « reconnu pendant 30 jours »).
+- **Limite de l'essai** : sur `dev`, je ne règle pas l'abonnement ; l'entreprise d'Amira reste en lecture seule et je ne peux plus
+  y créer de pièces (devis, factures, avoirs) : février et mars côté Amira se jouent donc en lecture, côté cabinet de Karim
+  (dossier tenu au cabinet, qui n'est pas bloqué).
 
 ## 5. Tous les défauts, par écran
 
