@@ -80,3 +80,30 @@
 ### Pas encore couvert
 
 Clôture réelle de l'exercice, à-nouveaux 2027, liasse, attestations de retenue, janvier à mars 2027, cabinet de 70 dossiers (volume réel de la liste), bulletins en PDF, déclaration CNSS du trimestre, droits « validation » d'un collègue, dépense en espèces de la cliente, lecture de la pièce par l'IA (indisponible sur dev). Le relevé de banque a été joué (voir `mois-2026-11.md`, « Complément »).
+
+
+---
+
+## Mise à jour après le début de janvier 2027 (horloge au 02/01/2027)
+
+*(Voir `mois-2027-01.md`.)* Février et mars n'ont pas été joués ; la clôture de 2026 et la reprise en 2027 l'ont été.
+
+**Le verdict reste : les montants sont justes, les noms et les comptes ne le sont pas.** La clôture, les à-nouveaux et la déclaration de TVA retombent sur mes calculs (résultat 2026 : 4 703,806 ; amortissements reportés exacts ; TVA des deux dossiers hors SkanFact identique à la main). En revanche, **les à-nouveaux écrasent les intitulés de Hatem** et n'affectent pas le résultat. Les corrections de `dev` ont réglé le doublon 411/41100000 dans la grille, le détail par tiers de la balance d'ouverture, le début de mission et « Protège ton compte ».
+
+### À ajouter à la liste des choses à corriger
+
+15. **À-nouveaux : conserver les intitulés du plan du dossier** (au lieu de ceux du plan de référence), jamais le même nom pour trois comptes différents.
+16. **Clôture : proposer l'affectation du résultat** (reports, réserve légale, dividendes) et citer le stock final et les charges à payer dans la liste « avant de clôturer ».
+17. **Imports : dire dans quel dossier on écrit** (nom du dossier dans la fenêtre d'aperçu et dans le bouton « Importer »), pouvoir supprimer des brouillons en lot, et refuser une balance au 31/12/2025 pour un livre 2027.
+18. **Rapprochement d'un dossier sans pièces SkanFact** : proposer la facture par montant (et par montant moins retenue), lettrer, accepter plus de deux lignes.
+19. **Côté cliente** : afficher les dettes fournisseurs saisies par le cabinet (« Tu dois 0,000 » est faux).
+
+### À ajouter à ce qui donne envie
+
+- La **preuve de complétude du relevé** (« Début + mouvements ne donne pas la fin ») : elle a attrapé une vraie ligne manquante.
+- La **fenêtre de clôture** (réouvrable avec motif) et les **à-nouveaux en brouillard** à relire.
+- Créer un dossier tenu pour un client sans SkanFact : 39 secondes, aucun e-mail.
+
+### Pas encore couvert
+
+Février et mars 2027 ; fin de l'essai de 30 jours ; paie et stock des deux dossiers hors SkanFact ; exports comparés de ces deux dossiers.
