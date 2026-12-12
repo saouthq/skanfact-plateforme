@@ -159,6 +159,29 @@ SkanFact les refuse, les lit mal ou demande une manipulation qu'un comptable pre
 | 4 | Il « corrige dans Sage » (une écriture de régularisation, un reclassement) et cherche à le remettre dans SkanFact ; la paie des saisonniers ; la TVA et la retenue. |
 | 5 | Va-et-vient final (réexport après correction, comparaison) et le rapport : SkanFact peut-il vivre à côté de Sage chez un cabinet qui ne le quittera pas ? |
 
+### L'accent de l'essai B : deux dossiers hors SkanFact (Skander, 12/12/2026)
+
+« C'est le plus réaliste » : chez un cabinet, la plupart des clients **n'utilisent pas SkanFact**. Ils apportent un
+carton de pièces, un relevé de banque, un tableur ; c'est le cabinet qui tient leur comptabilité. À partir de
+maintenant, **chaque mois joué commence par ces deux dossiers**, Dar Jerba passe après.
+
+Hatem tient, **dans son cabinet SkanFact, deux dossiers dont le client n'a pas de compte** (inventés) :
+
+| Dossier | Ce que le client apporte | Ce qui compte pour Hatem |
+|---|---|---|
+| **Bureau d'études Kallel** (SUARL, Sfax, ingénierie, 4 salariés) | ses factures de prestations en Word ou en PDF, une vingtaine d'achats, le relevé de la BIAT en Excel, des attestations de retenue à la source reçues de ses clients | la retenue subie (1,5 %, 15 % selon le client), la TVA collectée sur les encaissements ou les factures (À VÉRIFIER), la paie des 4 salariés, la déclaration mensuelle |
+| **Quincaillerie El Amen** (personne physique, Ariana, détail, 1 vendeur) | un cahier de ventes au jour (des totaux), un sac de tickets d'achat, des chèques remis, le relevé de l'Attijari en PDF recopié à la main | les ventes saisies en totaux par jour ou par mois, les achats en espèces, la caisse, le forfait ou le réel (À VÉRIFIER), le stock de fin d'année en une ligne |
+
+Pour chacun, chaque mois :
+1. **Créer le dossier** sans entreprise SkanFact (première fois seulement), y reprendre le plan comptable, la balance
+   d'ouverture au 31/12/2025 et les tiers « sortis de Sage » (les mêmes formats que pour Dar Jerba).
+2. **Saisir le mois** comme un collaborateur pressé : les achats pièce par pièce, les ventes en totaux, le relevé de
+   banque importé puis rapproché, les écritures de caisse, la paie. Chronométrer et compter les clics.
+3. **Déclarer** : TVA, retenues, CNSS du trimestre quand il tombe ; vérifier les montants à la main.
+4. **Sortir vers Sage** et comparer au millime (balance, grand livre, journal), comme pour Dar Jerba.
+5. Noter à chaque fois la question d'Hatem : **« est-ce plus rapide que de le saisir directement dans Sage ? »** Si non,
+   dire où il perd son temps (écran, geste, mot), c'est ce que nous corrigeons en premier.
+
 ## Essai C : le grossiste de Sfax
 
 **Si Mokhtar**, soixante ans, grossiste en quincaillerie et sanitaire à Sfax (« Quincaillerie Ennour », inventée), trois
