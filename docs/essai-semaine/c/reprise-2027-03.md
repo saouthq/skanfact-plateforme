@@ -1,0 +1,11 @@
+# Essai C : la reprise (horloge au 02/03/2027)
+
+*Un nouvel agent reprend l'essai C : la session de l'ancien agent s'est bloquée (mots de passe et clés du téléphone perdus avec son dossier de travail).*
+
+## Ce qu'on a trouvé en reprenant
+
+1. **Les comptes de Walid et de Si Mokhtar n'existent plus sur `dev.skanfact.tn`.** « Mot de passe oublié » n'envoie aucun e-mail (réponse neutre « Si un compte… »), et une inscription avec la même adresse crée un compte neuf (pas de message « existe déjà »). La boîte d'essai est vide avant aujourd'hui. Toute l'entreprise « Quincaillerie Ennour » (1 464 articles, 164 clients, factures, paie) a disparu avec eux. Cause inconnue (remise à zéro du serveur d'essai ? purge liée au saut d'horloge du 02/02 au 02/03/2027 ?) : **à regarder côté serveur**. L'horloge, elle, a gardé sa date.
+2. **Toute entreprise créée aujourd'hui naît « en lecture seule depuis le 19/01/2027 »** : l'essai de 30 jours (+ 7 jours de grâce) se compte depuis la date **réelle** de création (12/12/2026), pas depuis l'horloge de l'essai (02/03/2027). L'histoire de l'abonnement écrit « Essai commencé le 12/12/2026 (jusqu'au 11/01/2027) » à côté de la pastille « nous sommes le 02/03/2027 ». Une deuxième entreprise créée par le même compte naît aussi expirée. Il n'y a pas de moyen, côté utilisateur, de la rouvrir : le choix de l'offre (« Complet, à l'année ») dit que la facture est préparée par SkanFact, à régler par virement ou chèque ; aucun e-mail n'est arrivé. **C'est un défaut de l'outil d'essai (horloge), pas du produit**, mais il bloque toute entreprise neuve : à corriger côté serveur (compter l'essai depuis l'horloge) ou à débloquer à la main.
+3. **Contournement choisi** : l'**entreprise d'essai** (« Découvrir avec une entreprise d'essai », compte Walid 2) n'expire pas et n'est pas en lecture seule. Elle contient cinq ans de données inventées d'une autre activité (70 factures, 65 clients à relancer, de la paie) : le scénario du grossiste y est **mélangé** aux données d'exemple. Les chiffres du tableau de bord ne sont donc plus ceux de Si Mokhtar ; on regarde surtout les gestes et les écrans.
+
+Les journaux de décembre à février (mois-2026-12, mois-2027-01, mois-2027-02) restent ceux de l'ancien agent ; leurs « corrigé / toujours là » ne sont pas rejoués ici faute de données.
