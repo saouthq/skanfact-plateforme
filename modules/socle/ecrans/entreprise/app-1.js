@@ -18048,7 +18048,7 @@
         <div class="actions">${roleLit ? '' : `<button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
           <input type="file" id="photo-cab-f" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf">` : ''}`}</div></div>
       ${bandeau}
-      ${confies ? '<div id="la-envoyees" hidden></div>' : ''}
+      ${confies ? '<div id="la-envoyees" hidden></div><div id="la-cabinet" hidden></div>' : ''}
       ${videAchats && confies ? etatVide('Ton cabinet saisit tes achats',
         ['Tu as confié la saisie de tes achats à ton cabinet : envoie-lui la photo ou le PDF de chaque facture fournisseur, il la saisit pour toi. C\'est ce qui permet de récupérer la TVA que tu as payée.',
          'La photo part dans « Mon comptable », où tu retrouves vos échanges. Tu peux aussi saisir une facture toi-même.'],
@@ -18072,14 +18072,40 @@
       const env = (r.messages || []).filter(m => m.cote === 'entreprise' && m.fichier && !(m.piece && m.piece.genre !== 'achat'))
         .sort((x, y) => String(y.ecritLe).localeCompare(String(x.ecritLe)));
       if (!env.length) return;
-      const attente = env.filter(m => !m.achat && !m.saisieParCabinet).length;
+      const attente = env.filter(m => !m.achat && !m.saisieParCabinet && !m.rangeeParCabinet).length;
       const montres = env.slice(0, 5);
       z.className = 'panel la-envoyees'; z.hidden = false;
       z.innerHTML = `<div class="a-bloc-t"><h2>Envoyées à ton cabinet</h2><span class="small muted">${attente ? `${pl(attente, 'photo')} qu'il saisit` : 'toutes rangées'}</span></div>
         <ul class="la-env-l">${montres.map(m => `<li><span>${lfIc('photo', 16)}<b>${h(m.fichier.nom)}</b><small>${C.fmtDate(new Date(m.ecritLe).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }))}</small></span>
-          <span class="small">${m.achat ? `rangée : ${h(m.achat.libelle)}` : m.saisieParCabinet ? 'saisie par ton cabinet' : 'ton cabinet la saisit'}</span></li>`).join('')}</ul>
+          <span class="small">${m.achat ? `rangée : ${h(m.achat.libelle)}` : m.saisieParCabinet ? 'saisie par ton cabinet' : m.rangeeParCabinet ? 'rangée par ton cabinet, sans saisie' : 'ton cabinet la saisit'}</span></li>`).join('')}</ul>
         <p class="small"><a href="#/comptable">${env.length > montres.length ? `Les ${env.length} envois` : 'Voir dans « Mon comptable »'}</a></p>`;
     }, () => {});
+    // (1.390.234, essai B du 07/07/2028) Ce que le cabinet a saisi arrive ICI, en lecture : la page promettait « il la
+    // saisit, elle arrive ici », et la liste restait vide (« 0 sur 0 pièce ») pendant que les tickets, le gaz et le pêcheur
+    // étaient dans les livres. L'état se lit au livre : une facture dont la ligne fournisseur est lettrée y est réglée ;
+    // un ticket de caisse est payé ; le reste n'a pas encore de règlement au livre (ce qui ne dit pas qu'il est impayé).
+    if (confies && bridge.messagerie.saisiesDuCabinet) {
+      const an = /^\d{4}$/.test(String(s.year || '')) ? String(s.year) : C.today().slice(0, 4);
+      let tout = false;
+      const dessiner = L => {
+        const z = $('#la-cabinet'); if (!z) return;
+        const rangs = L.map(e => {
+          const lignes = e.lignes || [], total = C.round3(lignes.reduce((a, l) => a + (Number(l.debit) || 0), 0));
+          const four = lignes.find(l => /^40/.test(String(l.compte)) && Number(l.credit) > 0);
+          const etat = e.statut !== 'validee' ? 'au brouillard de ton cabinet' : e.journal === 'CA' || !four ? 'payé' : four.lettre ? 'réglée' : 'pas encore réglée au livre';
+          return { e, total, qui: (four && (four.tiers || four.libelle)) || e.libelle || '', etat, reste: e.statut === 'validee' && four && !four.lettre ? total : 0 };
+        }).sort((x, y) => String(y.e.date).localeCompare(String(x.e.date)) || String(y.e.piece).localeCompare(String(x.e.piece)));
+        const reste = C.round3(rangs.reduce((a, r) => a + r.reste, 0)), montres = tout ? rangs : rangs.slice(0, 10);
+        z.className = 'panel la-cabinet'; z.hidden = false;
+        z.innerHTML = `<div class="a-bloc-t"><h2>Saisis par ton cabinet</h2><span class="small muted">${pl(rangs.length, 'pièce')} en ${h(an)}${reste > 0.0005 ? ` · ${C.money(reste, company().currency)} pas encore réglés au livre` : ''}</span></div>
+          <div class="scroll-x"><table class="list compact" id="la-cab-t"><thead><tr><th>Date</th><th>Pièce</th><th>Fournisseur ou objet</th><th class="r">Montant</th><th>Au livre</th></tr></thead><tbody>
+          ${montres.map(r => `<tr><td class="nw">${C.fmtDate(r.e.date)}</td><td class="nw">${h(r.e.piece || '—')}</td><td>${h(r.qui)}</td><td class="r nw">${C.money(r.total, company().currency)}</td><td class="small">${h(r.etat)}</td></tr>`).join('')}</tbody></table></div>
+          ${rangs.length > montres.length ? `<button type="button" class="btn btn-sm" id="la-cab-tout">Voir les ${rangs.length} pièces</button>` : ''}
+          <p class="small muted">En lecture : ton cabinet les a écrites dans tes livres. Une question sur l'une d'elles ? Écris-lui dans <a href="#/comptable">« Mon comptable »</a>.</p>`;
+        if ($('#la-cab-tout')) $('#la-cab-tout').onclick = () => { tout = true; dessiner(L); };
+      };
+      bridge.messagerie.saisiesDuCabinet(an).then(L => { if (L && L.length) dessiner(L); }, () => {});
+    }
     if (confies) {
       // Le sélecteur s'ouvre dans le geste même (un navigateur refuse de l'ouvrir plus tard) ; chaque fichier part seul,
       // avec un mot que le cabinet lit dans son fil. Trop lourd, il est refusé avant de partir, et les autres partent.

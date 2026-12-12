@@ -145,6 +145,26 @@ describe('une facture confiée au cabinet, à la souris', () => {
     await choix2.setFiles(autre);
     await expect.poll(() => p.locator('#view .ac-env-f').innerText().then(net), { timeout: 15_000 }).toMatch(/^ticket-peage\.png photo/);
     expect(await titre()).toBe('Photo envoyée au cabinet Ton cabinet la saisit');
+
+    // (1.390.234, essai B du 07/07/2028) Le cabinet range le ticket sans saisie, et saisit une facture du garage dans les
+    // livres : la page des achats le dit (« rangée par ton cabinet, sans saisie », plus « ton cabinet la saisit » pour
+    // toujours), et montre ce qu'il a saisi, en lecture (la liste restait « 0 sur 0 pièce »).
+    const ticket = (await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, amine)).corps.messages?.find((m) => m.fichier?.nom === 'ticket-peage.png');
+    expect((await api('POST', `/entreprises/${ent}/messages/${ticket?.id}/classee`, sonia, { classee: true, raison: 'rien' })).statut).toBe(200);
+    const jour = `${new Date().getUTCFullYear()}-01-15`;
+    const ecr = await api('POST', `/entreprises/${ent}/compta/ecritures`, sonia, { date: jour, journal: 'AC', piece: 'GP-117', libelle: 'Pneus, garage Ennasr',
+      lignes: [{ compte: '6063', debit: '412,370', credit: '' }, { compte: '4456', debit: '78,350', credit: '' }, { compte: '401', debit: '', credit: '490,720' }] });
+    expect(ecr.statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, sonia, { ids: [String(ecr.corps.id)] })).statut).toBe(200);
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => envoyees.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Envoyées à ton cabinet toutes rangées ticket-peage\.png \d\d\/\d\d\/\d{4} rangée par ton cabinet, sans saisie /);
+    const saisies = p.locator('#la-cabinet');
+    await expect.poll(() => saisies.innerText().then(net).catch(() => ''), { timeout: 15_000 }).toMatch(/^Saisis par ton cabinet 1 pièce en \d{4} · 490,720 DT pas encore réglés au livre /);
+    expect(net(await saisies.locator('tbody tr').innerText())).toBe(`15/01/${jour.slice(0, 4)} GP-117 Pneus, garage Ennasr 490,720 DT pas encore réglée au livre`);
+    await p.evaluate(() => { location.hash = '#/comptable'; });
+    const sonTicket = p.locator('.msg-ligne.moi', { hasText: 'ticket-peage.png' });
+    await expect.poll(() => sonTicket.locator('.msg-pied').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('rangée par ton cabinet, sans saisie');
+    expect(await sonTicket.locator('.msg-ranger-cite').count()).toBe(0);
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);

@@ -1264,6 +1264,19 @@
         const tous = (r.ecritures || []).filter((/** @type {any} */ e) => e.origine && e.origine.type === 'achat'), corr = (/** @type {any} */ e) => e.contrepassee || (r.ecritures || []).some((/** @type {any} */ m) => m.origine && m.origine.type === 'contre_passation' && m.origine.id === e.id), vivantes = tous.filter((/** @type {any} */ e) => !corr(e)), ach = vivantes.length ? vivantes : tous, x = ach.find((/** @type {any} */ e) => e.origine.id === id) || (ach.length === 1 ? ach[0] : null), avant = tous.find((/** @type {any} */ e) => corr(e) && e.statut === 'validee' && (e.origine.id === id || tous.length <= 2)), jour = (/** @type {any} */ v) => v ? new Date(v).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }) : null; // (1.388.41, PONT-2) la vivante ; la validée contre-passée (miroir même pièce, même au brouillard) se dit à part.
         return x ? { statut: x.statut, numero: x.numero, date: x.date, libelle: x.libelle, valideeLe: jour(x.valideeLe), lignes: (x.lignes || []).map((/** @type {any} */ l) => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit })), corrigee: avant && avant !== x ? { numero: avant.numero, valideeLe: jour(avant.valideeLe) } : null } : null;
       },
+      // (1.390.234, essai B) Ce que le cabinet a saisi pour l'entreprise dans ses journaux d'achats et de caisse, d'une année :
+      // la page des achats le montre quand leur saisie lui est confiée. Une lecture ; sans livres : null.
+      saisiesDuCabinet: async (/** @type {string} */ annee) => {
+        /** @type {any[]} */
+        const out = [];
+        for (const j of ['AC', 'CA']) {
+          /** @type {any} */
+          let r;
+          try { r = await appel('GET', `/compta/ecritures?journal=${j}&du=${annee}-01-01&au=${annee}-12-31&limite=500`); } catch (e) { if (/** @type {any} */ (e).statut === 403) return null; throw e; }
+          out.push(...(r.ecritures || []).filter((/** @type {any} */ e) => e.origine && e.origine.type === 'saisie' && !e.contrepassee));
+        }
+        return out;
+      },
       // (1.157.1) Le fil de l'entreprise, lu tel que la messagerie le montre (la page « Photo envoyée au cabinet » y suit sa
       // photo : vue, rangée). Une lecture, rien n'est envoyé.
       fil: () => appel('GET', '/messages?cote=entreprise'),

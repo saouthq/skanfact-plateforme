@@ -296,7 +296,11 @@ export function routesMessagerie(ctx: Contexte): Route<never>[] {
             ...(cote.data === 'cabinet' ? { classee: m.classee_le ? { raison: m.classee_raison, le: m.classee_le.toISOString() } : null } : {}),
             // (1.337.0) Côté client, un seul fait : la photo que le cabinet a jointe à une écriture (il la voit déjà dans son
             // classeur, « Ce que ton cabinet a rangé »). Sans lui, « Ranger dans mes achats » la saisissait une seconde fois.
-            ...(cote.data === 'entreprise' && m.classee_le && m.classee_raison === 'jointe' ? { saisieParCabinet: true } : {}),
+            // (1.390.234, essai B du 07/07/2028) Et deux faits de plus, sans la raison ni la note du cabinet : saisie par lui
+            // (« Déjà saisie »), ou rangée sans saisie (rien à saisir, en double…). La photo classée « Rien à saisir » restait
+            // « ton cabinet la saisit » pour toujours aux yeux du client.
+            ...(cote.data === 'entreprise' && m.classee_le ? { rangeeParCabinet: true } : {}),
+            ...(cote.data === 'entreprise' && m.classee_le && (m.classee_raison === 'jointe' || m.classee_raison === 'saisie') ? { saisieParCabinet: true } : {}),
           })),
           questions: questions.map((q) => ({
             id: q.id, objet: q.objet, texte: q.texte, piece: q.piece, montant: versTexte(BigInt(q.montant), 3), attendu: q.attendu,

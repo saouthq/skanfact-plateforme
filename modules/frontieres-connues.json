@@ -35,8 +35,8 @@
       "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro après le lot A1 (17 § 5)"
     },
     "plateforme/pont.js": {
-      "auPlus": 3088,
-      "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro quand les deux ponts sont découpés (lots de fin, 17 § 5) ; relevé de 3 127 à 3 142 au 1.358.2 (13/11/2026) pour le 1.358.1 : l'enregistrement en arrière-plan survit à la page qu'on ferme ou qu'on recharge (keepalive, borné à 60 Ko en route) ; c'est la fonction d'envoi elle-même, elle ne se sort pas du pont ; redescendu à 3 129 au 1.362.2 (13/11/2026) : le chargement de la messagerie et de sa feuille du fil passe par les portes de l'application (SkanChargerMessagerie, app-1.js) ; relevé de 3 073 à 3 088 au 1.390.232 (12/12/2026) : le pont lit les règlements que le cabinet a déjà écrits au livre (un virement compté deux fois, essai A)"
+      "auPlus": 3101,
+      "pourquoi": "mesuré au lot R0c (03/11/2026) : ne fait que baisser, à zéro quand les deux ponts sont découpés (lots de fin, 17 § 5) ; relevé de 3 127 à 3 142 au 1.358.2 (13/11/2026) pour le 1.358.1 : l'enregistrement en arrière-plan survit à la page qu'on ferme ou qu'on recharge (keepalive, borné à 60 Ko en route) ; c'est la fonction d'envoi elle-même, elle ne se sort pas du pont ; redescendu à 3 129 au 1.362.2 (13/11/2026) : le chargement de la messagerie et de sa feuille du fil passe par les portes de l'application (SkanChargerMessagerie, app-1.js) ; relevé de 3 073 à 3 088 au 1.390.232 (12/12/2026) : le pont lit les règlements que le cabinet a déjà écrits au livre (un virement compté deux fois, essai A) ; relevé de 3 088 à 3 101 au 1.390.234 (12/12/2026) : le pont lit ce que le cabinet a saisi dans les journaux d'achats et de caisse (la page des achats d'une entreprise qui les lui confie, essai B)"
     },
     "plateforme/pont-cabinet.js": {
       "auPlus": 2787,

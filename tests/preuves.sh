@@ -21713,7 +21713,7 @@ prouver 'banque 7 : le pied oublie les écritures pas encore en banque' modules/
   '    const livreRec = sus.livre.filter(x => x.date >= premier);' '    const livreRec = [];' \
   "$WB1"
 prouver 'banque 8 : l'"'"'état dit les soldes inégaux' modules/socle/ecrans/cabinet/app-2.js \
-  '    const egaux = KC.round3(banqueRect - livreRect) === 0;' '    const egaux = false;' \
+  'return { banqueRect, livreRect, egaux: KC.round3(banqueRect - livreRect) === 0 };' 'return { banqueRect, livreRect, egaux: false };' \
   "$WB1"
 prouver 'banque 9 : au téléphone, le tableau du bureau reste' web/public/plateforme/banque.css \
   '  .bq-ecran table.bq-t, .bq-ecran .bq-aide, .bq-ecran .bq-k, .bq-ecran .bq-toast.repos { display: none; }' '  .bq-ecran .bq-aide, .bq-ecran .bq-k, .bq-ecran .bq-toast.repos { display: none; }' \
@@ -35437,6 +35437,24 @@ prouver $'v10 1.390.233 : l etat avec un ecart se dit definitif' modules/socle/e
   $': !so.egaux ? `provisoire : chaque ligne' \
   $': false ? `provisoire : chaque ligne' \
   $'puis un relevé s\'importe et se rapproche d\'office'
+
+# V10EW (1.390.234, essai B du 07/07/2028) : ce que le cabinet saisit ou range, la gérante le voit dans ses achats.
+prouver $'v10 1.390.234 : le client ne sait pas que le cabinet a range la piece sans saisie' serveur/messagerie/routes.ts \
+  $'            ...(cote.data === \'entreprise\' && m.classee_le ? { rangeeParCabinet: true } : {}),\n' \
+  $'' \
+  $'la photo part dans le fil, la page la suit'
+prouver $'v10 1.390.234 : les achats ne montrent pas ce que le cabinet a saisi' modules/socle/ecrans/entreprise/app-1.js \
+  $'      bridge.messagerie.saisiesDuCabinet(an).then(L => { if (L && L.length) dessiner(L); }, () => {});\n' \
+  $'' \
+  $'la photo part dans le fil, la page la suit'
+prouver $'v10 1.390.234 : la piece rangee par le cabinet propose encore qu il la saisit' web/public/plateforme/messagerie.js \
+  $' && !(moi && m.rangeeParCabinet) && ' \
+  $' && ' \
+  $'la photo part dans le fil, la page la suit'
+prouver $'v10 1.390.234 : la page des achats dit encore ton cabinet la saisit' modules/socle/ecrans/entreprise/app-1.js \
+  $'m.rangeeParCabinet ? \'rangée par ton cabinet, sans saisie\' : \'ton cabinet la saisit\'' \
+  $'\'ton cabinet la saisit\'' \
+  $'la photo part dans le fil, la page la suit'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
