@@ -35,6 +35,29 @@ connaissent pas le logiciel.
 8. Un blocage ne l'arrête pas : il note où, ce qu'il a essayé, combien de temps il a cherché, puis il contourne comme
    le ferait le personnage (ou il passe à la suite) et le dit.
 
+## Le rythme : en continu, mois après mois (Skander, 12/12/2026)
+
+« S'ils finissent une journée en une heure, qu'ils fassent cinq mois au lieu de cinq jours : que ça teste 24 heures sur
+24, dans tous les recoins. » Une « journée » ci-dessous est donc une **étape**, pas un jour du calendrier : l'agent les
+enchaîne sans attendre. Une fois les cinq étapes de novembre faites, il **continue avec le mois suivant**, et ainsi de
+suite, au moins jusqu'à **mars 2027** :
+
+- **décembre 2026** : la fin d'année (inventaire, clôture de l'exercice, ce qui reste à payer et à encaisser, les
+  provisions que le comptable propose) ;
+- **janvier 2027** : la nouvelle année (la loi de finances 2027 si l'application en parle, les déclarations annuelles,
+  les attestations de retenue, la numérotation qui repart, les congés) ;
+- **février et mars 2027** : la vie ordinaire, plus dense (plus de clients, d'articles, de pièces : ce qui ralentit),
+  et ce qui n'a pas encore été touché (chercher les recoins : réglages, droits d'un collègue, téléphone, exports,
+  corrections, annulations, retours en arrière).
+
+Une date de 2027 est dans le futur pour le serveur : si l'application la refuse ou se comporte bizarrement, c'est une
+trouvaille à noter (sans insister), et l'agent continue avec la date du jour.
+
+Le journal se tient **par mois** : `mois-AAAA-MM.md` (dans le dossier de l'essai), poussé à la fin de chaque mois ; le
+`rapport.md` se **met à jour** à chaque mois (le verdict, les dix choses à corriger d'abord). Un défaut déjà noté ne se
+renote pas : il se dit « toujours là » s'il revient. Si l'agent s'arrête (fin de son tour), un message le relance
+toutes les deux heures : il reprend où il en était.
+
 ## Trois essais en même temps (12/12/2026)
 
 Skander, le 12/12/2026 : « on peut lancer encore deux agents avec des scénarios différents, le plus tunisien possible ».
