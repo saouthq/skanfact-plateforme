@@ -307,3 +307,8 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 ### Ajout du 16/08/2028 (l'accueil de la cliente contre les livres du cabinet)
 
 78. **L'accueil de la cliente ne lit pas ce que le cabinet a déposé** : « 7 mois à clôturer — de janvier à juillet 2028 : tant qu'un mois n'est pas clôturé, une saisie peut en changer la TVA » alors que ces sept mois sont « déposés » côté cabinet ; et « 9 déclarations sociales à déposer (CNSS 4ᵉ trimestre 2026…) » alors que le cabinet les a produites (faute d'avoir « marqué déposé »). Les chiffres de facturation, eux, sont justes au millime (10 212,000 HT / 10 928,845 TTC en août).
+
+### Précision du 17/08/2028 sur le point 68
+
+68 bis. **Le « modèle d'écriture » existe : les guides d'écritures** (Réglages de la grille de saisie, pour tous les dossiers du cabinet ; « Partir d'un guide… » + « Montant » dans la saisie : trois lignes en 2,8 s). Mais (a) personne ne dit qu'il existe avant d'avoir cherché au bon endroit ; (b) un guide n'a qu'un montant (pas de répartition espèces/carte, pas de deux taux de TVA) ; (c) le taux se tape sans précision annoncée : 93,458 % au lieu de 1/1,07 donne un millime d'écart sur la TVA d'un Z de 388,000 ; (d) la saisie d'une pièce datée d'un mois « avant la mission » est acceptée sans un mot (point 79).
+79. **Une écriture datée d'avant la mission est validée sans avertissement** (Café Médina, pièce du 20/07/2028, mission depuis août, mois marqués « avant la mission »).
