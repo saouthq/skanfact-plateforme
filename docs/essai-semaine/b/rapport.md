@@ -53,3 +53,29 @@
 - **Recherche** : « plan comptable », « Sage », « journaux » ne mènent à rien d'utile.
 
 *Pas encore couvert : paie des saisonniers, grand livre, téléphone, connexion par application d'authentification, droits d'un collègue, clôture de l'exercice, décembre à mars.*
+
+---
+
+## Mise à jour après décembre 2026
+
+*(Voir `mois-2026-12.md`. Limite : le serveur est au 12/12/2026, donc ni clôture, ni 2027 n'ont pu être jouées.)*
+
+**Le verdict ne change pas, il se précise.** Les montants restent exacts partout (paie, bilan, résultat, grand livre, export multi-clients : tout recompté au millime, voir le journal). Ce qui sépare encore Hatem de SkanFact, c'est la **correspondance des comptes et des tiers** (voir les points 1 à 4 ci-dessus), pas la fiabilité. Deux nouveautés plaident pour lui : l'**export des écritures de tous les clients** (il fait ce que Hatem demande depuis le jour 1, avec un avertissement honnête) et la **double vérification** à application, bien conçue.
+
+### À ajouter à la liste des choses à corriger
+
+11. **Double vérification** : l'imposer (ou proposer fortement) aux comptes de cabinet ; aujourd'hui « Mot de passe seul » par défaut, y compris pour la cliente sur un nouvel appareil.
+12. **Reprise des salariés par fichier** (pas seulement coller), avec les titres d'un export de paie courant (`SALAIRE_BRUT`, `DATE_EMBAUCHE`, `N_CNSS`…).
+13. **Fausse alerte de numérotation** entre séries d'années (« La date précède FAC-2027-001 »).
+14. **Immobilisations reprises de Sage** : un contrôle qui sache que les amortissements viennent d'un autre logiciel (« biens sans fiche ») pour ne pas pousser à doubler les dotations.
+
+### À ajouter à ce qui donne envie
+
+- L'**export des écritures de tous les clients** (période, avertissements, colonne État).
+- La **double vérification par application**, 10 codes de secours, test d'appareil nouveau.
+- Les **contrôles de clôture** qui disent ce qui manque sans bloquer.
+- Le **cloisonnement de l'assistante** (rien tant qu'on ne lui confie pas, « Enregistrer en brouillard » seulement).
+
+### Pas encore couvert
+
+Clôture réelle de l'exercice, à-nouveaux 2027, liasse, attestations de retenue, janvier à mars 2027, cabinet de 70 dossiers (volume réel de la liste), bulletins en PDF, déclaration CNSS du trimestre, droits « validation » d'un collègue, relevé de banque importé et rapprochement.
