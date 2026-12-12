@@ -212,3 +212,39 @@ Février 2028 et la suite : un impayé, une facture en devise, le règlement des
 - **« Classer sans saisir »** avec ses cinq mots justes (Rien à saisir / Déjà saisie / En double / Illisible : la redemander) et « Où est-elle déjà saisie ? ».
 - **Le devis qui se transforme en facture** : « *si le devis devient une facture : timbre + 1,000 · le client paiera 1 199,400* », un client créé sans quitter le devis (7,7 s), unités « personne, plat, plateau » pour un traiteur.
 - **L'écran « Échéances » du cabinet** : « 7 échéances en retard ou dans les 7 jours, pour 3 dossiers sur 3 », jours de dépôt réglables, « des pense-bêtes : SkanFact ne dépose rien à ta place ».
+
+---
+
+## Mise à jour après le 19/07/2028 (voir `mois-2028-07.md`, du 07 au 19 juillet)
+
+*Cette semaine, l'équipe a corrigé quatre de mes constats en quelques heures (lots 1.390.233 à 1.390.235) : je les ai tous rejoués à l'écran, ci-dessous « corrigé, vérifié ». Ce qui suit est ce qui reste, plus ce que de nouveaux gestes ont montré (demande de pièce, acompte, clôture par la cliente, paie de l'année d'avant, CNSS, banque de Kallel).*
+
+### Corrigé, vérifié
+
+- **« 3 379,646 de salaires à payer » sans geste** (1.390.233) : l'accueil dit « de décembre 2026 », mène à la Paie, un bandeau dit le plus ancien mois impayé et « Voir décembre 2026 » ; rejoué sur douze mois de 2027 (40 747,800 → 0,000 en ~1 min 30).
+- **Les achats saisis par le cabinet n'apparaissaient pas chez la gérante** (1.390.234) : « Saisis par ton cabinet · 33 pièces · 15 322,389 pas encore réglés au livre » ; une photo « rien à saisir » se dit « rangée par ton cabinet, sans saisie ».
+- **Devis caché du menu « Créer » / voyant « matricule obligatoire » pour une famille** (1.390.235) : corrigés, mais voir le point 54.
+
+### À ajouter à la liste des choses à corriger
+
+42. **Un crédit de TVA ne passe jamais au mois suivant, même après une rectification propre** : janvier 1 568,920 + mars 22,496 + avril 18,288 + mai 19,912 = **1 629,616 DT perdus** d'un mois à l'autre dans Dar Jerba (« Crédit du mois précédent 0,000 » à chaque fois ; « Aucune écriture à passer » pour un mois à crédit). SkanFact le soupçonne lui-même (« le compte 4366 est créditeur de 576,692 : une déclaration a imputé plus de crédit qu'il n'y en avait ») mais ne dit ni laquelle ni comment corriger. (Reprend le point 38 : toujours là, plus grave.)
+43. **À la clôture, les factures ouvertes de 2027 deviennent une seule ligne « AN-2028 · déjà payée en partie · 304 776,827 »** : plus de détail par facture, donc impossible de rapprocher un virement de 3 224,397 (K-2704-001) avec sa facture de 2027. Cause racine du point 32. Un cabinet qui lettre ses clients perd sa balance âgée à la clôture.
+44. **Bulletins validés dans un exercice clos : jamais d'écriture de paie, ni bouton ni phrase après la réouverture** (janvier 2027 de Dar Jerba : écriture passée à la main, n° 87). Dire avant (« 2027 est clos : l'écriture ne s'écrira pas ») ou offrir « écrire l'écriture manquante ».
+45. **Le pas « Pointage » de la paie ne sait pas que la cliente a répondu à la demande de pièce** (carte « Reçue » dans la conversation, pièce « Rien à saisir » classée : le pas dit toujours « pas reçu de Samia »). La demande formelle elle-même est très bien (5,6 s côté cabinet, 20 s côté cliente).
+46. **Le matricule CNSS de l'employeur existe en deux endroits qui ne se parlent pas** (fiche de l'entreprise côté cliente, qui sort sur le bulletin ; fiche du dossier côté cabinet, qui bloque le fichier CNSS) : après saisie, le bulletin porte un numéro et le fichier un autre.
+47. **Un mois déclaré à vide (fermeture du restaurant) reste « Il manque mars 2028 : ces livres sont incomplets »** pour toujours : il n'existe pas de « mois sans activité, c'est normal ».
+48. **Le tableau de bord dit « 12 mois sans écriture » d'un dossier qui a une année d'écritures** (il mesure les pièces reçues) ; et **compte un dossier sans salarié (El Amen) parmi les « CNSS du 2ᵉ trimestre à faire »**.
+49. **Une facture d'acompte passe en vente (706) le jour de l'émission** : le chiffre d'affaires de juillet contient une prestation d'août. Le cabinet n'a aucun réglage « mes acomptes vont en avances de clients » (À VÉRIFIER, règle fiscale de l'acompte).
+50. **La proposition de rapprochement ignore la référence écrite sur le relevé** : « VIR RECU CLIENT K-2703-014 » est proposé contre la facture K-2801-003 « même montant · même jour · client » ; une référence citée devrait peser plus que le montant.
+51. **Choisir son activité change le menu sans le dire** : « Au quotidien » perd Devis, Clients, Relances (4 145,150 DT de retard) et Piloter disparaît ; la « Caisse » est « À venir » pour un restaurant ; l'écran propose « Saisir un achat » à qui a confié ses achats au cabinet ; le champ « Capital social » arrive prérempli avec une valeur (« 20 000 DT ») que l'écran refuse.
+52. **« Créer » n'a que quatre places : le devis a pris celle de la facture** (1.390.235) : le geste le plus courant n'a plus de raccourci.
+53. **L'accueil de la gérante dit « Tu dois 0,000 · rien à payer »** alors que sa page Achats dit « 15 322,389 pas encore réglés au livre » : deux sources.
+54. **Pour un dossier tenu par le cabinet, la gérante ne peut pas dire à son cabinet « ce mois, il n'y a rien »** autrement que par un message libre ; et un devis marqué « accepté » le devient sans que le client l'ait accepté (l'acompte l'accepte tout seul).
+
+### À ajouter à ce qui donne envie
+
+- **« Période clôturée »** (fenêtre de la cliente qui date un paiement dans une année déjà validée par son cabinet) : « *Sans toucher au passé — date-le d'un jour encore ouvert. En rouvrant la période — Comptabilité › Clôtures, avec un motif. Préviens ton comptable* ». Le refus dit avant le geste, avec ses deux sorties.
+- **« Avant de clôturer »** côté cabinet : « 5 déclarations déposées ne correspondent plus au livre : janvier 2027 (IRPP retenu : 0,000 → —)… Une déclaration rectificative est à déposer — À VÉRIFIER avec le client », « 6 mois sans déclaration préparée », « 3 lignes d'immobilisation sans fiche ».
+- **La clôture par la cliente** (« Clôturer jusqu'au 31/12/2027 », avec les points à regarder : « 48 bulletins de paie à établir ») et le contrôle de la paie de l'année qui retrouve tout seul une écriture passée hors de la paie (« écart de 2 900 »).
+- **La facture d'acompte** (« deux factures, donc deux timbres : 5 780,000 en tout, 1,000 de plus ») et ses chiffres justes au millime ; **le bulletin de paie** relu au millime (CNSS 9,68 % / 17,07 %, TFP, FOPROLOS, net) ; **le fichier CNSS** qui ne sort pas tant que le matricule manque, et dont le total tombe au millime sur le 4531 du livre.
+- **Le tableau de bord du cabinet** (grille dossier × mois, taux de la période, « quand les pièces arrivent ») et **l'échéancier** (9 échéances, chaque dossier dit pourquoi il n'est pas prêt).
