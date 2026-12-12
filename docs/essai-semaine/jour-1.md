@@ -98,3 +98,22 @@ Non fait aujourd'hui (la journée s'est arrêtée là) : personnalisation de la 
 L'invitation est partie (à l'adresse de Karim), avec la comptabilité, les déclarations, la saisie des achats **et la
 paie** confiées. Le lien vaut jusqu'au 11/01/2027. L'e-mail reçu n'a pas pu être lu par l'agent : pour le jour 3, il
 faudra la même chose que pour le code (relais humain, ou boîte reliée à la session).
+
+## Compléments du jour 1 (après réception de la « boîte d'essai »)
+
+Une boîte d'essai sur `dev` (lecture des codes et invitations par une adresse de service, sans Gmail) a été mise à
+disposition ; elle était vide pour ce qui était parti avant sa mise en service. Elle répond, donc le jour 3 (invitation
+de Karim) pourra se faire sans relais humain, à condition de renvoyer l'invitation.
+
+| Tâche | Temps | Constat |
+|---|---|---|
+| « Ta facture à ton image » (couleur d'accent ; logo et cachet non faits : Amira n'a pas encore de fichier) | 1 min, 5 clics | **Très bien** : l'aperçu montre déjà **sa vraie facture** (ses clients, ses articles, son adresse) et change à chaque clic ; confirmation « C'est enregistré : ton image habille chaque devis et chaque facture ». |
+| Connexion au téléphone (iPhone 13) avec e-mail + mot de passe | 20 s | **Aucun code demandé** : mot de passe seul, sur un appareil jamais vu. Amira n'a jamais choisi de 2e facteur, et l'accueil dit pourtant « Protège ton compte » fait. |
+| Accueil au téléphone | — | Barre du bas (Accueil, Achats, **gros « + »**, Factures, Plus) à portée du pouce : bien. Mais l'accueil commence par un grand bloc « Prends ta gestion en main — Découvrir avec un exemple (Recommandé) » alors qu'Amira a déjà son entreprise ; il faut défiler pour trouver « Tes premiers pas ». |
+
+Défauts ajoutés : accueil téléphone (bloc de bienvenue qui repousse les vraies tâches) — **gênant** ; « Invite ton comptable »
+reste « à faire » sur l'accueil alors que l'invitation est partie (il se coche quand Karim accepte, mais Amira croit
+qu'elle a oublié) — **détail** ; connexion sans second facteur après vérification de l'adresse — voir le point de
+sécurité du message de fin de journée.
+
+Avancement des « premiers pas » : 7 sur 10. Reste pour le jour 2 : premier achat, premier devis, première facture.
