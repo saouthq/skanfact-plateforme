@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après novembre 2027 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après juillet 2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -137,9 +137,20 @@
 - **La fin d'exercice est honnête** (bilan « pas encore montrable à une banque », liasse sans taux d'impôt inventé, déclaration annuelle d'employeur prête) mais on ne peut pas la **clore proprement** : compte d'attente, stock à zéro, écriture de décembre.
 - **Verdict d'automne** : Karim continuerait (la banque, la paie du cabinet et les à-nouveaux le font gagner du temps) ; **Amira continuerait si on la contacte** : le produit n'écrit jamais à celle qui ne revient pas.
 
+## 4 septies. Juin 2028 joué en entier, juillet 2028 (une seconde entreprise d'Amira, « Électro Nour Sud »)
+
+- **Un mois d'une petite entreprise** : 25 factures émises (10 à 14 s chacune), 6 achats (14 à 19 s), 4 devis, 3 salariés, 25 clients + 35 articles + 6 fournisseurs importés en 4 s chacun
+  (valeur du stock importé = coût, au centime), un relevé de 31 lignes (18 rapprochées d'office, avec la preuve en mots) : **aucun refus, aucune lenteur côté entreprise**.
+- **Le cabinet ferme le mois en quelques minutes** : 34 écritures validées en 2 s, déclaration de TVA préparée, écrite, validée, déposée, payée en 19 s ; **le montant du cabinet
+  (496,219 DT) est celui que la gérante lit chez elle, au millime** ; la paie « pas confiée au cabinet » est dite en clair et se fait chez la gérante (prorata d'embauche juste).
+- **Rejeux** : essai gratuit d'une entreprise créée sur le serveur d'essai (1.390.226) **corrigé, vérifié** ; stock de départ importé valorisé à son coût (1.390.228) **vérifié** ;
+  la loi de finances 2028 est enfin **nommée** à l'écran de la paie (honnêtement : « pas encore lue, à vérifier »).
+- **À ajouter à la liste des dix** : le lot de rapprochement bancaire (« Valider les 16 ») prend ~3 s par ligne **sans rien montrer** et s'arrête en silence si on quitte la page ; un **acompte**
+  (règlement partiel d'une facture) n'est jamais proposé ; « Valider par lot » se déplie ou non selon le dossier.
+
 ## 5. Tous les défauts, par écran
 
-Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone), `mois-2027-03.md` (mars : déclarations, banque en volume, collègue, lecture seule), `mois-2027-04.md`, `mois-2027-05.md` (pointage et paie), `mois-2027-06.md` (fin d'exercice, photo d'achat, juin à novembre) et `mois-2026-11.md` (devis,
+Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone), `mois-2027-03.md` (mars : déclarations, banque en volume, collègue, lecture seule), `mois-2027-04.md`, `mois-2027-05.md` (pointage et paie), `mois-2027-06.md` (fin d'exercice, photo d'achat, juin à novembre), `mois-2027-12.md`, `mois-2028-01.md`, `mois-2028-06.md` (juin 2028 joué en entier), `mois-2028-07.md` (le cabinet ferme juin) et `mois-2026-11.md` (devis,
 factures, avoir, règlements, achats, banque, paie, déclaration, révision, dossier du cabinet).
 
 *À confirmer en décembre et au-delà : le lettrage en masse, l'inventaire, la clôture de l'exercice, les attestations de
