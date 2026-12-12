@@ -341,3 +341,7 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 ### Ajout du 29/08/2028
 
 87. **« Jointe à ton achat Z-2408 » : le client lit que sa fermeture de caisse est un achat** (colonne « Ce que ton cabinet a rangé » de « Mon comptable ») ; même défaut de fond que le point 68. En revanche le parcours « pièce illisible → demande → réponse » (carte « Pièce demandée », fenêtre dédiée, « Reçue », « En réponse à ») est le meilleur de l'essai.
+
+### Ce que le mois d'août 2028 a montré, en une phrase
+
+Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café et l'export du portefeuille) ; ce qui reste, ce sont des **fausses alarmes** (une CNSS déposée affichée « urgente », un contrôle qui conclut à tort pour qui n'a pas le droit de lire), des **vocabulaires figés sur l'achat** pour un client de caisse, des **verrous qui obligent à trois pages** pour une écriture de banque, et une **fonction importante cachée** (l'export du portefeuille que l'aide dit absent, les guides d'écritures). Voir le bilan en bas de `mois-2028-08.md`.
