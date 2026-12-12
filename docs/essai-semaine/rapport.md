@@ -43,7 +43,7 @@
 1. **TVA négative (un avoir)** : « Écrire l'écriture du mois » refuse avec un nom de champ technique, puis le bouton se grise ; le crédit n'est pas reporté (la déclaration suivante fait payer 4,180 DT de trop), le client lit un autre montant que le cabinet, et le contrôle de clôture réclame l'écriture qu'on ne peut pas écrire.
 2. **Un mois sans paie passe inaperçu** : une déclaration « à zéro » se dépose (« ni salaire »), la CNSS du trimestre « s'égale au millime » avec un seul mois sur trois, et rien ne dit « déclaration périmée » quand la paie arrive après.
 3. **« Préparer les 3 bulletins » a parfois n'en préparé que 2** (deux fois sur trois essais : la troisième personne est sautée sans un mot), et la préparation groupée disparaît dès que le pointage est reçu.
-4. **L'écran ne suit pas l'action** (étape non cochée, état ancien) : huit occurrences, jusqu'au rechargement.
+4. **L'écran ne suit pas l'action pendant ~3,5 s** (le message « fait » paraît, l'étape reste décochée, état ancien ; délai mesuré à 3 553 et 3 568 ms) : une dizaine d'occurrences ; on recliquer ou on doute.
 5. **Les promesses de l'offre** : « Une caisse au comptoir » / « deux caisses » dans l'abonnement, « Caisse arrive bientôt » à l'écran ; « un e-mail te prévient quand ta facture est prête » : aucun e-mail.
 6. **La photo d'achat** : « elle arrivera dans tes achats » → la facture saisie par le cabinet n'apparaît pas chez la gérante ; la pièce ne s'ouvre pas en face de la grille.
 7. **Une autre voie quand le code de vérification n'arrive pas** (SMS, WhatsApp, lien magique).
