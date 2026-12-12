@@ -12499,7 +12499,7 @@ prouver "une règle de l'abonnement sans sa ligne au journal" $R104 \
 prouver "les relances rangées dans l'ordre tapé" $R104 \
   '  select array_agg(distinct j order by j desc) into v_jours from unnest(p_jours) j;' '  select array_agg(distinct j order by j) into v_jours from unnest(p_jours) j;' \
   "$RG1"
-prouver "un essai de trente jours écrit en dur à la création de l'entreprise" $R104 \
+prouver "un essai de trente jours écrit en dur à la création de l'entreprise" base/migrations/0253_horloge_essai_ouverture.sql \
   "  v_jusqu_au date := v_jour + (plateforme.regle_du_jour('essai', v_jour))[1];" '  v_jusqu_au date := v_jour + 30;' \
   "$RG4"
 prouver 'les relances lointaines hors de ce que le serveur examine' $R104 \
@@ -29595,12 +29595,12 @@ prouver $'cabinet sans client 1.368.1 g : un matricule illisible laisse « Ajout
   $'une ligne fausse arrête tout ; la liste corrigée ajoute chaque client, un doublon est ignoré et nommé'
 
 prouver $'import 1.369.0 a : la balance d\'un autre logiciel est lue par ses mouvements, pas par ses soldes' modules/socle/moteur/compta-1.js \
-  $'const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;' \
-  $'const soldes = false;' \
+  $'const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;\n    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;\n    const lignes = [], ignorees = [];' \
+  $'const soldes = false;\n    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;\n    const lignes = [], ignorees = [];' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 b : « Intitulé du compte » n\'est pas reconnu, le nom du compte est perdu' modules/socle/moteur/compta-1.js \
-  $'\'intituleducompte\', ' \
-  $'' \
+  $'\'designation\', \'intituleducompte\', ' \
+  $'\'designation\', ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 c : les charges et les produits d\'une balance de fin d\'année ouvrent l\'exercice suivant sans leur résultat' modules/socle/moteur/compta-1.js \
   $'gestion = round3(gestion + solde); nb++;' \

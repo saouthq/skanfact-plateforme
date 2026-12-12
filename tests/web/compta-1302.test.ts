@@ -249,6 +249,9 @@ describe('la Comptabilité 1.302.0 : la DA des onglets, la pièce dans une péri
     await t.evaluate(() => { location.hash = '#/achat/new'; });
     await t.locator('#ac-main').click({ timeout: 15_000 });
     await dater(t, '20/09/2026');
+    // (1.390.223) Au téléphone, le pied se retire tant qu'un champ de la pièce a le clavier : on quitte le champ, comme
+    // la personne qui a fini de taper, et la phrase se lit sous le bouton revenu.
+    await t.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await expect.poll(async () => t.locator('#ac-cab-valide').isVisible(), { timeout: 10_000 }).toBe(true);
     await t.screenshot({ path: path.join(PHOTOS, 'compta-1302-telephone-achat.png') });
 

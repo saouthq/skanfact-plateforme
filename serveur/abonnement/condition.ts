@@ -51,6 +51,8 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'stock.modifier': 'ouvert',
   // (1.388.95) Valider ou refuser un inventaire compté par un autre : il ferme un comptage déjà saisi, rien ne s'y crée.
   'stock.inventaire.valider': 'ouvert',
+  // Envoyer un état de stock par e-mail ne crée rien : lire et transmettre ce qui existe reste permis.
+  'stock.etat.envoyer': 'ouvert',
   'achats.pieces.modifier': 'ouvert',
   'tresorerie.modifier': 'ouvert',
   'tresorerie.comptes.modifier': 'ouvert',
