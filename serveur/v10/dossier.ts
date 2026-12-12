@@ -36,6 +36,7 @@ import { reecrireLesMouvements, suivreMouvements } from '../compta/mouvements.ts
 import { suivreLeTiroir } from '../caisse/porte.ts';
 import { suivreOperations } from '../compta/porte.ts';
 import { ecrireFamilleDeVente, reecrireLesVentes } from '../compta/ventes.ts';
+import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
 import { commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
@@ -131,7 +132,10 @@ async function suivreReglements(tx: Transaction, entreprise: string, utilisateur
   // Les avis des règlements (brique 128) : pas pour un ticket de caisse, payé dans son geste.
   const ticket = apres.ticket === true;
   const avant = ticket ? 0n : await resteAvant(tx, entreprise, piece.id);
-  const nouveaux = await tenirReglements(tx, REGLEMENTS_VENTES, entreprise, utilisateur, piece.id, lirePaiements(apres.payments, String(apres.number ?? ''), decimales, piece.devise));
+  const voulus = lirePaiements(apres.payments, String(apres.number ?? ''), decimales, piece.devise);
+  // (1.390.232, 0254) « Déjà au livre de ton cabinet » : jamais plus que ce que ses écritures validées portent pour elle.
+  await verifierDejaAuLivre(tx, entreprise, String(apres.number ?? ''), piece.devise, voulus);
+  const nouveaux = await tenirReglements(tx, REGLEMENTS_VENTES, entreprise, utilisateur, piece.id, voulus);
   if (!ticket) await annoncerReglements(tx, entreprise, piece.id, avant, nouveaux);
   // Les écritures de sa famille (brique 32) : ses encaissements, et ses avoirs qui en dépendent.
   await ecrireFamilleDeVente(tx, entreprise, piece.id);

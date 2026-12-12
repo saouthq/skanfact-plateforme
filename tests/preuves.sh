@@ -30766,8 +30766,8 @@ prouver $'import-mots-du-commerce' modules/socle/ecrans/entreprise/app-1.js \
   $'const T = type === \'catalogue\' && motsCatalogue().un === \'jamais\'' \
   $'(1.387.67, ENTACHATS-22) un commerce importe des ARTICLES : l\'aperçu, le bouton et le compte rendu parlent son métier'
 prouver $'inventaire-unite-accordee-question' modules/socle/ecrans/entreprise/app-2.js \
-  $'${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen' \
-  $'${r.unit ? ` ${r.unit}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} au coût moyen' \
+  $'${r.unit ? ` ${C.uniteAccordee(Math.max(r.book, r.counted), r.unit)}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} ${r.coutEntree' \
+  $'${r.unit ? ` ${r.unit}` : \'\'} (${qteSignee(r.gap)})${voitCouts() ? `, ${moneySigne(r.value, company().currency)} ${r.coutEntree' \
   $'(1.357.5) la farine comptée en fin de mois : la question dit combien, le message nomme l\'écart, et l\'état de mi-mois n\'est pas l\'inventaire de l\'année'
 prouver $'telephone-page-neuve-en-haut' modules/socle/ecrans/entreprise/app-1.js \
   $'if (!keepScroll && location.hash !== currentHash && (window.scrollY || document.documentElement.scrollTop)) window.scrollTo(0, 0);' \
@@ -35385,6 +35385,27 @@ prouver 'v10 1.390.231 : la cloture ferme une autre periode que celle lue' modul
   "              if (to !== montre) { points(); return; }
 " "" \
   "la fenêtre ouvre ses points et retrouve son mois"
+
+V10EU1=$'le virement rapproché par le cabinet : la relance offre de la noter payée, sans second encaissement'
+prouver 'v10 1.390.232 : le reglement deja au livre ecrit un second encaissement' serveur/compta/ventes.ts \
+  "    if (r.deja_au_livre) continue;
+" "" \
+  "$V10EU1"
+prouver 'v10 1.390.232 : la marque deja au livre crue sur parole' serveur/v10/dossier.ts \
+  "  await verifierDejaAuLivre(tx, entreprise, String(apres.number ?? ''), piece.devise, voulus);
+" "" \
+  "$V10EU1"
+prouver 'v10 1.390.232 : la marque au-dela de ce que le livre porte' serveur/ventes/au-livre.ts \
+  "  if (marques.reduce((s, r) => s + r.montant, 0n) > auLivre) throw new Refus('v10.reglement_pas_au_livre', { valeurs: { numero } });
+" "" \
+  "$V10EU1"
+prouver 'v10 1.390.232 : la relance relance une facture deja reglee au livre' modules/socle/ecrans/entreprise/app-1.js \
+  "        \${rowMenuCell(x.doc.id, auLivreDe(x) ? " "        \${rowMenuCell(x.doc.id, false ? " \
+  "$V10EU1"
+prouver 'v10 1.390.232 : le paiement note n est pas marque' modules/socle/ecrans/entreprise/app-1.js \
+  "          champs.dejaAuLivre = true;
+" "" \
+  "$V10EU1"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

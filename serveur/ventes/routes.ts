@@ -10,6 +10,7 @@ import { depuisTexte, versTexte } from '../../moteur/argent.ts';
 import type { Route } from '../app.ts';
 import { enTantQue, requetes } from '../base.ts';
 import { cleDeVerification } from '../validation.ts';
+import { regleesAuLivre } from './au-livre.ts';
 import type { Contexte } from '../connexion.ts';
 import { tracer } from '../trace.ts';
 import { creerBrouillon, DECIMALES, emettre, lirePiece, modifierBrouillon, supprimerBrouillon, type BrouillonSaisi } from './pieces.ts';
@@ -187,6 +188,17 @@ export function routesVentes(ctx: Contexte): Route<never>[] {
           total,
         },
       };
+    },
+  });
+
+  // 1.390.232 (essai A, 0254) — les factures que le cabinet a déjà réglées au livre (son écriture de banque les lettre) :
+  // l'écran de la gérante le dit sur la facture et dans ses relances, et le paiement qu'elle note n'écrit rien de plus.
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/reglements-au-livre', geste: 'ventes.pieces.voir',
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const m = await regleesAuLivre(tx, params.entreprise ?? '');
+      return { corps: { factures: [...m].map(([numero, x]) => ({ numero, montant: versTexte(x.montant, 3), le: x.le, journal: x.journal })) } };
     },
   });
 

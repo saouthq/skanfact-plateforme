@@ -257,7 +257,13 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     await restes.waitFor();
     // (1.390.223, essai A) « Ne plus afficher » se lit sur la carte claire : une encre sombre, pas l'encre claire d'un haut sombre.
     const rvb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
-    expect(rvb(await restes.evaluate((e) => getComputedStyle(e).backgroundColor))).toBeGreaterThan(600);
+    // Le fond VU : celui de la carte, ou, transparente, celui du premier parent qui en a un (1.390.232 : la carte est
+    // transparente sur un fond clair, et lire son propre fond donnait 0).
+    const fondVu = await restes.evaluate((e) => {
+      for (let x: Element | null = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (!/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(c)) return c; }
+      return 'rgb(255, 255, 255)';
+    });
+    expect(rvb(fondVu)).toBeGreaterThan(600);
     expect(rvb(await restes.locator('#pp-restes-masquer').evaluate((e) => getComputedStyle(e).color))).toBeLessThan(300);
     await restes.locator('#pp-restes-masquer').click();
     await expect.poll(() => restes.count()).toBe(0);

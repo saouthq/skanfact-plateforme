@@ -114,6 +114,9 @@ export async function ecrituresDeLaFamille(tx: Transaction, entreprise: string, 
   // Les encaissements, dans l'ordre des dates (à date égale, dans l'ordre où ils ont été saisis).
   const parDate = [...reglements].sort((x, y) => (x.date_reglement < y.date_reglement ? -1 : x.date_reglement > y.date_reglement ? 1 : x.rang - y.rang));
   for (const r of parDate) {
+    // (1.390.232, 0254) Un règlement déjà au livre du cabinet : son écriture de banque est l'encaissement ; on n'en écrit pas
+    // un second.
+    if (r.deja_au_livre) continue;
     const j = journalDeCompte(plan, r.compte, r.mode, r.date_reglement);
     const reglement: Reglement = { cle: r.id, date: r.date_reglement, montant: r.montant, cours: r.cours ?? undefined };
     // (1.361.0) Une traite reçue avant son échéance (0212) : le jour où on la reçoit, la créance passe du client aux effets à

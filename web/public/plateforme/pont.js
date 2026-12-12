@@ -138,6 +138,8 @@
   // au comptable) attendent leur réponse à l'écran, et le budget de 64 Ko reste à l'enregistrement.
   let octetsGardes = 0;
   const OCTETS_GARDES_MAX = 60_000;
+  // 1.390.232 — les factures réglées au livre du cabinet, gardées trente secondes (`reglementsAuLivre`).
+  /** @type {{ t: number, v: Record<string, { montant: number, le: string, journal: string }> | null }} */ const auLivreLu = { t: 0, v: null };
   /** @param {string} methode @param {string} chemin @param {unknown} [corps] @param {boolean} [survivre] */
   async function appel(methode, chemin, corps, survivre = false) {
     if (LECTURE) return appelLecture(methode, chemin);
@@ -1180,6 +1182,19 @@
     },
     poserMessage,
     pastilleAbonnement: () => /** @type {any} */ (window).SkanAbonnement.pastille(abonnement),
+    // 1.390.232 (essai A) — les factures que le cabinet a déjà réglées au livre (son écriture de banque les lettre), par
+    // numéro : { montant, le, journal }. Relu au plus toutes les trente secondes ; sans réseau ou sans droit, aucune : l'écran
+    // fait comme avant. Un paiement noté sur l'une d'elles se marque « déjà au livre » et n'écrit pas un second encaissement.
+    reglementsAuLivre: async (/** @type {boolean} */ relire) => {
+      if (!relire && auLivreLu.v && Date.now() - auLivreLu.t < 30_000) return auLivreLu.v;
+      /** @type {Record<string, { montant: number, le: string, journal: string }>} */ const v = {};
+      try {
+        const r = await appel('GET', '/reglements-au-livre');
+        for (const f of r.factures || []) v[String(f.numero)] = { montant: Number(f.montant) || 0, le: String(f.le || ''), journal: String(f.journal || '') };
+      } catch { return auLivreLu.v || {}; }
+      auLivreLu.t = Date.now(); auLivreLu.v = v;
+      return v;
+    },
     // Le bandeau de l'accueil (1.118.0) : ce que l'abonnement attend, et son bouton ; `gere` : la personne le règle.
     bandeauAbonnement: (/** @type {boolean} */ gere) => /** @type {any} */ (window).SkanAbonnement.bandeau(abonnement, gere),
     dessinerQuarantaine,

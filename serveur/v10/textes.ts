@@ -38,6 +38,8 @@ declarerTextes({
   'v10.reglement_montant': 'un paiement de la facture {numero} n\'a pas de montant : rien n\'a été enregistré',
   'v10.reglement_decimales': 'un paiement en {devise} se compte à {decimales} décimales au plus ({montant}) : rien n\'a été enregistré',
   'v10.reglement_cours': 'le taux du jour d\'un paiement de la facture {numero} est illisible : rien n\'a été enregistré',
+  // 1.390.232 (0254) — la marque « déjà au livre de ton cabinet » bornée par ce que ses écritures validées portent.
+  'v10.reglement_pas_au_livre': 'un paiement de la facture {numero} est marqué « déjà au livre de ton cabinet », mais les écritures validées de ton cabinet ne portent pas ce règlement (ou pas ce montant) : recharge la page ; rien n\'a été enregistré',
   'v10.reglement_rejet': 'le rejet d\'un paiement de la facture {numero} ne désigne aucun paiement reçu de cette facture, n\'en reprend pas le montant, ou est daté avant lui (un effet ne revient impayé qu\'à son échéance) : rien n\'a été enregistré',
   'v10.reglement_ailleurs': 'ce paiement appartient déjà à une autre facture : rien n\'a été enregistré',
   'v10.salarie_enfants': 'le nombre d\'enfants à charge de {salarie} doit être un nombre entier entre 0 et 99 : rien n\'a été enregistré',

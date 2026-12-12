@@ -100,6 +100,8 @@ export function lirePaiements(paiements: unknown, numero: string, decimales: num
       rejetDe: texteOuNul(p.rejetDe, 200),
       // (1.361.0) Une traite (un chèque à échéance) reçue avant son échéance : le jour de sa réception. Un jour qui n'est pas
       // AVANT l'échéance n'en est pas un (la traite est alors encaissée le jour même) : rien n'est gardé.
+      // (1.390.232, 0254) Déjà au livre du cabinet : un paiement reçu seulement (ni remboursement ni rejet).
+      dejaAuLivre: p.dejaAuLivre === true && montant > 0n && !texteOuNul(p.rejetDe, 200),
       effetRecuLe: montant > 0n && estObjet(p.effet) && estJour(p.effet.recuLe) && String(p.effet.recuLe) < p.date ? String(p.effet.recuLe) : null,
     };
   });

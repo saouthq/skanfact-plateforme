@@ -72,6 +72,7 @@ export interface BaseDeDonnees {
     revision: Generated<bigint>;
     rejet_de: string | null;
     effet_recu_le: string | null;
+    deja_au_livre: Generated<boolean>;
   };
   'cabinet.document': {
     id: Generated<string>;
@@ -2097,6 +2098,7 @@ export interface BaseDeDonnees {
     revision: Generated<bigint>;
     rejet_de: string | null;
     effet_recu_le: string | null;
+    deja_au_livre: Generated<boolean>;
   };
   'ventes.signataire': {
     entreprise: string;
