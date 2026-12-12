@@ -303,3 +303,7 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 75. **L'échéance « CNSS du trimestre » ignore l'accusé rangé** : Kallel et Dar Jerba ont leur accusé du 2ᵉ trimestre dans le classeur, l'écran de paie dit « Déposée », mais le tableau de bord de Nour comme celui de Hatem affichent « **Urgent · CNSS du 2ᵉ trimestre — en retard de 31 jours · 0 sur N à faire** ». Une alerte rouge fausse chaque matin.
 76. **« 19 mois échus pas encore déclarés » ne dit pas lesquels** : le tableau ne montre que six mois (tous « déclarés ») ; l'exercice 2026 de Kallel (« à ouvrir ») et deux mois de 2027 en sont peut-être la cause, mais on ne peut pas le lire.
 77. **Une déclaration « prête » depuis cinq mois passe inaperçue** : Dar Jerba février 2028 (« févr. prêt », date limite 28/03 dépassée), retrouvée le 11/08 seulement en lisant la ligne des mois ; ni « Échéances » ni le tableau de bord du cabinet ne l'avaient remontée (la CNSS en retard, elle, remontait même déposée : point 75).
+
+### Ajout du 16/08/2028 (l'accueil de la cliente contre les livres du cabinet)
+
+78. **L'accueil de la cliente ne lit pas ce que le cabinet a déposé** : « 7 mois à clôturer — de janvier à juillet 2028 : tant qu'un mois n'est pas clôturé, une saisie peut en changer la TVA » alors que ces sept mois sont « déposés » côté cabinet ; et « 9 déclarations sociales à déposer (CNSS 4ᵉ trimestre 2026…) » alors que le cabinet les a produites (faute d'avoir « marqué déposé »). Les chiffres de facturation, eux, sont justes au millime (10 212,000 HT / 10 928,845 TTC en août).
