@@ -1,0 +1,55 @@
+# Essai B : rapport (mis à jour après novembre 2026)
+
+*Hatem, expert-comptable à Tunis qui garde Sage, et sa cliente Dar Jerba SARL (traiteur à Houmt Souk). Dev.skanfact.tn, données inventées, joué à l'écran. Version après novembre ; elle sera complétée mois par mois.*
+
+## 1. Le verdict (cinq lignes)
+
+1. **Les montants sont fiables** : tout ce qui sort (livre-journal, FEC, balance, déclaration) retombe au millime sur un calcul à la main, et ce que Hatem importe de Sage entre sans perte.
+2. **Mais Hatem ne peut pas encore travailler à côté de Sage sans effort quotidien** : SkanFact écrit sur son propre plan (411, 401, 4366, 706, 532…), pas sur celui du cabinet, et les tiers de ses fichiers sortent avec des codes fabriqués : un import dans Sage créerait 9 comptes sur 13 qu'il n'a pas.
+3. Il pourrait **tenir un dossier en parallèle** (saisir les pièces, valider, déclarer) et refaire un reclassement par OD chaque mois ; il ne le fera pas pour 70 dossiers.
+4. Samia (la cliente) trouve vite ses repères : factures, avoir, retenue, règlements, envoi de photos à son cabinet avec un suivi clair.
+5. S'il y avait **une table de correspondance des comptes**, un import de plan et de tiers, et un FEC aux codes de Sage, Hatem dirait « on peut essayer sur dix dossiers ».
+
+## 2. Les dix choses à corriger d'abord (pour un cabinet qui garde Sage)
+
+1. **Correspondance des comptes** : une table « compte de SkanFact → compte du plan du dossier », appliquée aux écritures automatiques (ventes, banque, achats, TVA, retenue), au lieu de 411/401/4366/4367/706/532 écrits en dur.
+2. **Import du plan comptable** du cabinet (code, intitulé, nature) au même endroit que la balance d'ouverture ; **un seul plan par dossier**, sans doublon « 411 / 41100000 ».
+3. **Reprise des tiers** : fiches (code Sage conservé, type client/fournisseur, matricule, collectif) et **soldes par tiers** (balance auxiliaire), côté cabinet **et** côté entreprise (créances et dettes d'avant). Aujourd'hui « Te doivent : 0,000 ».
+4. **FEC et exports aux codes de Sage** : collectif + code auxiliaire d'origine, jamais `401POISSONNERIE` ; une ligne d'achat sans tiers est un défaut.
+5. **Import d'écritures avec correspondance des colonnes** (comme clients et catalogue) : MONTANT/SENS, JJMMAA, titres différents.
+6. **Exports Excel (.xlsx)**, ligne de total en bas de la balance, cellules vides au lieu de « 0,000 », et **dire dans le fichier et à l'écran quel filtre et quelle période** ont été exportés.
+7. **Parcours « je reprends un dossier de Sage »** : demander dès la création le début de mission (aujourd'hui janvier par défaut, d'où des « retards » faux), le solde de la banque, et chaîner : plan, tiers, balance, cumul des mois d'avant.
+8. **Un règlement en espèces va en caisse** : créer la caisse d'office ou avertir que l'espèce n'est pas de la banque.
+9. **Garde-fou entre la photo et la saisie** (fournisseur, numéro, montant) et possibilité de « changer de justificatif » ; la lecture IA doit marcher sur dev pour être jugée.
+10. **Import des clients/fournisseurs : une colonne TYPE**, et la fiche du client prérempli par la fiche du cabinet (adresse, CNSS, gérante).
+
+## 3. Ce qui donne envie (à garder et à montrer)
+
+- **Pièces reçues** (cabinet) : photo en grand, un bouton « Saisir l'achat », la réponse à la cliente sur la page.
+- **Aperçus d'import qui disent tout avant d'écrire** (« 4 pièces nouvelles, elles entreront en brouillard, rien n'est supprimé »).
+- **Messages d'erreur précis et dits en français simple** (RIB, date illisible, compte inconnu).
+- **La déclaration du mois** : chaque case du portail, « d'où ça vient », « À VÉRIFIER » dit tel quel.
+- **Le suivi en 5 étapes** d'une photo envoyée par la cliente à son cabinet.
+- Les totaux qui tombent juste, partout, au millime.
+
+## 4. Face à Sage (avis du personnage, pas des faits)
+
+- **Mieux** : la cliente et le cabinet sur les mêmes données, sans fichiers à s'échanger ; les imports qui disent ce qu'ils vont faire ; la validation par mois et l'ordre des gestes.
+- **Manque** : le plan du cabinet, ses codes de tiers, ses journaux (AC/VT/BQ/AN/OD fixes), un export Excel, un paramétrage fait une fois qui vaut pour tous les mois.
+- **Surprend** : un expert qui n'a rien à décider doit quand même passer par le brouillard et les validations du mois ; le tutoiement chez un cabinet.
+
+## 5. Les défauts de la semaine, regroupés par écran
+
+*(Détail dans `jour-1.md` et `mois-2026-11.md`.)*
+
+- **Création du dossier / fiche** : début de mission par défaut en janvier ; fiche de l'entreprise non préremplie par celle du cabinet ; fenêtre « Première fois sur cet écran » qui couvre la fiche.
+- **Plan et comptes** : pas d'import de plan ; deux plans côte à côte ; écritures automatiques sur les comptes de SkanFact.
+- **Tiers** : pas d'import de tiers au cabinet ; entreprise sans soldes d'avant ; import clients sans colonne type ni code.
+- **Livre-journal / FEC / balance** : export qui suit un filtre silencieux ; tiers du FEC fabriqués ; zéros écrits ; pas d'Excel ; pas de total en balance CSV.
+- **Imports d'écritures** : pas de correspondance de colonnes.
+- **Banque / règlements** : espèces rattachées à la banque.
+- **Pièces reçues / saisie** : pas de contrôle photo/saisie ; lecture IA indisponible sur dev ; timbre dans la charge (À VÉRIFIER) ; grille qui concatène un compte.
+- **Déclaration** : bandeau « 4366 créditeur de 1 746,092 » inexpliqué (à vérifier).
+- **Recherche** : « plan comptable », « Sage », « journaux » ne mènent à rien d'utile.
+
+*Pas encore couvert : paie des saisonniers, grand livre, téléphone, connexion par application d'authentification, droits d'un collègue, clôture de l'exercice, décembre à mars.*
