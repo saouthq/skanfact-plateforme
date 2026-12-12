@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour après novembre 2026 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour après décembre 2026 et le volume (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -58,6 +58,18 @@
   se fait en face de la pièce. Manque : codes de journaux à soi, colonne d'ouverture, lettrage en masse (non testé),
   dépôt depuis l'outil.
 - **Surprend** : un comptable peut y tenir un dossier qui n'est pas client de SkanFact, avec les mêmes écrans.
+
+## 4 bis. Ce que décembre et le volume ont ajouté (12/12/2026)
+
+- **Vitesse** : 400 pièces importées en 6 s, validées en 9 s, grand livre de 402 écritures en 1,3 s. Aucune lenteur
+  à ce volume ; à confirmer à 5 000 pièces.
+- **Corriger** : « Contre-passer » (miroir barré/lié), « Extourner au 1er du mois suivant » (fin d'exercice), clôture
+  d'un mois avec journal de réouverture : tout est là, et chaque fenêtre dit sa règle en phrases.
+- **Le grand absent côté cabinet** : les **codes de journaux à soi** et le plan comptable à soi (VT, AC, BQ, CA, PAIE, OD,
+  AN sont imposés ; un dossier repris de Sage a ses comptes à six chiffres **et** le plan de référence à trois).
+- **Droits d'un collègue** : sept rôles lisibles, lien d'invitation par WhatsApp : bon ; non joué côté collègue.
+- **Janvier 2027** : une date de 2027 est acceptée et la nouvelle série de numéros (FAC-2027-001) est annoncée avant
+  l'émission ; la loi de finances 2027 n'est mentionnée nulle part (trouvaille).
 
 ## 5. Tous les défauts, par écran
 
