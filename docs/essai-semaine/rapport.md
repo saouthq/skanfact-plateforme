@@ -147,8 +147,9 @@
   (496,219 DT) est celui que la gérante lit chez elle, au millime** ; la paie « pas confiée au cabinet » est dite en clair et se fait chez la gérante (prorata d'embauche juste).
 - **Rejeux** : essai gratuit d'une entreprise créée sur le serveur d'essai (1.390.226) **corrigé, vérifié** ; stock de départ importé valorisé à son coût (1.390.228) **vérifié** ;
   la loi de finances 2028 est enfin **nommée** à l'écran de la paie (honnêtement : « pas encore lue, à vérifier »).
-- **À ajouter à la liste des dix** : le lot de rapprochement bancaire (« Valider les 16 ») prend ~3 s par ligne **sans rien montrer** et s'arrête en silence si on quitte la page ; un **acompte**
-  (règlement partiel d'une facture) n'est jamais proposé ; « Valider par lot » se déplie ou non selon le dossier.
+- **À ajouter à la liste des dix** : le lot de rapprochement bancaire (« Valider les 16 ») prend ~3 s par ligne **sans rien montrer** et s'arrête en silence si on quitte la page ; **règlement
+  partiel** d'une facture : *correction du 14/07 — il existe* (« Une partie… » dans « Régler » et « Paiement reçu », statut « Partiel », reste recalculé, et une alerte « Plus que le reste dû »
+  si on dépasse) ; ce que le relevé ne sait pas reconnaître, c'est un **virement libellé « ACOMPTE »** sans facture au même montant (il faut le choisir à la main) ; « Valider par lot » se déplie ou non selon le dossier.
 
 ## 4 octies. Juillet 2028 au jour le jour (04 au 13/07)
 
