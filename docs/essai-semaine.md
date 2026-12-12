@@ -35,6 +35,20 @@ connaissent pas le logiciel.
 8. Un blocage ne l'arrête pas : il note où, ce qu'il a essayé, combien de temps il a cherché, puis il contourne comme
    le ferait le personnage (ou il passe à la suite) et le dit.
 
+## Trois essais en même temps (12/12/2026)
+
+Skander, le 12/12/2026 : « on peut lancer encore deux agents avec des scénarios différents, le plus tunisien possible ».
+Trois agents, trois entreprises inventées, chacune sur `dev.skanfact.tn`, chacune sur sa branche :
+
+| Essai | Qui | Branche | Journal |
+|---|---|---|---|
+| **A** | Amira (Électro Nour, Sousse) et son comptable Karim | `essai-semaine` | `docs/essai-semaine/` |
+| **B** | Hatem, comptable qui garde Sage, et sa cliente Dar Jerba | `essai-semaine-b` | `docs/essai-semaine/b/` |
+| **C** | Si Mokhtar, grossiste en quincaillerie à Sfax | `essai-semaine-c` | `docs/essai-semaine/c/` |
+
+Les règles, le journal et le rapport sont les mêmes pour les trois. Ce qui suit (« Les personnages », « Le mois joué »,
+« Les cinq journées ») est l'essai A ; les essais B et C ont leurs personnages et leurs journées plus bas.
+
 ## Les personnages
 
 - **Amira**, gérante d'**Électro Nour SARL** à Sousse (inventée) : vente de matériel électrique au comptoir et aux
@@ -85,3 +99,60 @@ Une journée, c'est environ deux à trois heures de travail ; à la fin, le jour
 3. Ce qui donne envie (à garder et à montrer en démonstration).
 4. Face à Sage, pour une entreprise et pour un cabinet : ce qui est mieux, ce qui manque, ce qui surprend (avis).
 5. Tous les défauts de la semaine, regroupés par écran.
+
+## Essai B : le comptable qui garde Sage
+
+**Hatem**, expert-comptable à Tunis (inventé), cabinet de cinq personnes, soixante-dix dossiers. Il a tout sur **Sage**
+depuis vingt ans et **n'a pas l'intention de l'abandonner** : les états financiers, la liasse et la clôture, il les fait
+dans Sage. SkanFact, pour lui, c'est l'endroit où ses clients saisissent leurs pièces ; lui veut **sortir et rentrer les
+données sans arrêt** : exporter les écritures du mois pour les importer dans Sage, réimporter une balance corrigée, sortir
+le grand livre en Excel, reprendre les fiches clients et le plan comptable de Sage. Il est **pénible** : il vérifie chaque
+total au millime entre ce qui sort et ce qu'il avait, il refuse un fichier qui ne s'ouvre pas tel quel dans Excel, il
+veut ses codes de journaux et ses numéros de comptes à lui (plan comptable tunisien), il demande « et si je corrige dans
+Sage, comment je le remets ? ». Il parle d'« exercice », de « lettrage », de « centralisatrice », de « FEC ».
+
+Sa cliente : **Dar Jerba SARL**, restaurant et traiteur à Houmt Souk (inventée), qui tient sa gestion dans SkanFact
+(factures de traiteur à des sociétés, achats au marché en espèces, une dizaine de salariés dont des saisonniers).
+
+Ce qu'il prépare lui-même : les fichiers qu'il « sort de Sage » (plan comptable, balance d'ouverture au 31/12/2025,
+fiches clients et fournisseurs, une écriture de régularisation), écrits par l'agent en CSV et en Excel comme Sage les
+sortirait (séparateur point-virgule, virgule décimale, dates JJ/MM/AAAA, colonnes en majuscules) ; il note quand
+SkanFact les refuse, les lit mal ou demande une manipulation qu'un comptable pressé ne ferait pas.
+
+| Jour | Ce qu'il fait |
+|---|---|
+| 1 | Hatem crée son cabinet, invite la gérante de Dar Jerba ; reprend dans le dossier son plan comptable, sa balance d'ouverture et ses fiches tiers venues « de Sage ». |
+| 2 | La gérante (jouée par l'agent) vit novembre : factures de traiteur, achats en espèces, banque ; Hatem regarde au fil de l'eau. |
+| 3 | Hatem exporte tout le mois (écritures, grand livre, balance) dans chaque format proposé, et vérifie au millime qu'il retrouve les mêmes totaux qu'à l'écran ; il simule l'import dans Sage (colonnes, codes, signes). |
+| 4 | Il « corrige dans Sage » (une écriture de régularisation, un reclassement) et cherche à le remettre dans SkanFact ; la paie des saisonniers ; la TVA et la retenue. |
+| 5 | Va-et-vient final (réexport après correction, comparaison) et le rapport : SkanFact peut-il vivre à côté de Sage chez un cabinet qui ne le quittera pas ? |
+
+## Essai C : le grossiste de Sfax
+
+**Si Mokhtar**, soixante ans, grossiste en quincaillerie et sanitaire à Sfax (« Quincaillerie Ennour », inventée), trois
+dépôts (le magasin, l'entrepôt de la route de Gabès, un petit dépôt à Sakiet Ezzit), huit salariés, son fils **Walid**
+qui « s'y connaît en informatique ». Il travaille à la tunisienne et ne changera pas ses habitudes :
+- **le crédit** : des clients artisans qui paient en fin de mois, d'autres « la semaine prochaine », un carnet de dettes ;
+- **les chèques**, dont des chèques **post-datés**, et des **traites** (effets) à 30, 60, 90 jours, un chèque qui revient
+  impayé ;
+- des **clients sans matricule** (particuliers, plombiers au noir qu'il facture quand même au nom d'un particulier),
+  d'autres avec matricule et **retenue à la source** (une société de BTP, une administration) ;
+- des **remises négociées** à chaque vente, des prix différents pour l'artisan, le revendeur et le passant ;
+- l'**importation** : un conteneur de robinetterie de Turquie payé en euros, dédouané (droits, FODEC, TVA à l'import :
+  À VÉRIFIER), et le coût de revient qui doit en tenir compte ;
+- des **bons de livraison** toute la semaine et **une facture groupée** en fin de mois pour les bons clients ;
+- un **inventaire** de fin d'année entre les trois dépôts, des transferts entre dépôts, de la casse ;
+- il **veut reprendre sa liste de 1 500 articles** et ses clients depuis l'Excel de son ancien logiciel (fichier
+  désordonné : doublons, codes vides, prix « 12,500 » en texte, catégories mal écrites) — l'agent fabrique ce fichier ;
+- il fait presque tout **au téléphone**, Walid le reste sur l'ordinateur.
+
+Il est impatient : si une vente au comptoir prend plus d'une minute, il « reprend son carnet ».
+
+| Jour | Ce qu'il fait |
+|---|---|
+| 1 | Walid crée l'entreprise et les trois dépôts, importe l'Excel des articles et des clients (et dit ce qui a coincé), règle les listes de prix ; Si Mokhtar essaie au téléphone. |
+| 2 | Novembre au comptoir et au téléphone : ventes à crédit, remises, chèques, traites, bons de livraison, clients sans matricule, retenue à la source. |
+| 3 | L'importation de Turquie (en euros), les transferts entre dépôts, la casse ; la facture groupée de fin de mois. |
+| 4 | Les encaissements : chèques à l'échéance, traites, l'impayé, le carnet de crédit (qui me doit quoi, depuis quand) ; le stock et sa valeur. |
+| 5 | L'inventaire entre les trois dépôts, ce que Si Mokhtar regarde le soir au téléphone, et le rapport : remplace-t-il le carnet et l'ancien logiciel ? |
+
