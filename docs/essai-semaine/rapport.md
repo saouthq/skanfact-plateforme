@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 07/08/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 01/09/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -40,7 +40,7 @@
 
 ## 2 bis. Les dix choses à corriger, remises dans l'ordre (après juillet 2028)
 
-*Corrigé et vérifié depuis la liste précédente : la TVA négative d'un avoir (1.390.229), l'essai gratuit d'une entreprise créée (1.390.226), le stock de départ à son coût (1.390.228), le magasinier sans coûts (1.390.222), **« Établir les 3 bulletins » qui n'en écrivait que 2 (1.390.231 : les 3 en ~3 s, vérifié le 31/07)**, **le paiement compté deux fois et les relances à des clients qui ont payé (1.390.232 : « déjà réglés au livre de ton cabinet · La noter payée »)**, **la photo d'achat qui n'arrivait pas chez la gérante (1.390.234 : « Saisis par ton cabinet »)**, le mot « définitif » d'un état avec écart (1.390.233), **« rapproché » compté sur le dernier fichier seulement, et la facture réglée au livre qui ne se disait que sur les relances (1.390.236)**.*
+*Corrigé et vérifié depuis la liste précédente : la TVA négative d'un avoir (1.390.229 : **vérifiée de bout en bout le 01/09 : crédit de 618,833 DT écrit à août et repris à septembre**), l'essai gratuit d'une entreprise créée (1.390.226), le stock de départ à son coût (1.390.228), le magasinier sans coûts (1.390.222), **« Établir les 3 bulletins » qui n'en écrivait que 2 (1.390.231 : les 3 en ~3 s, vérifié le 31/07)**, **le paiement compté deux fois et les relances à des clients qui ont payé (1.390.232 : « déjà réglés au livre de ton cabinet · La noter payée »)**, **la photo d'achat qui n'arrivait pas chez la gérante (1.390.234 : « Saisis par ton cabinet »)**, le mot « définitif » d'un état avec écart (1.390.233), **« rapproché » compté sur le dernier fichier seulement, et la facture réglée au livre qui ne se disait que sur les relances (1.390.236)**.*
 
 1. **Une déclaration « payée » qui ne contient pas la TFP ni le FOPROLOS** (31/07/2028, *à lire en premier*) : le cabinet marque « payée » 809,780 DT alors que le compte 4335 de son propre livre porte 139,500 DT de TFP et FOPROLOS (« leurs montants ne se savent pas ici ») ; et, depuis le lot .235, la page de la gérante dit « déposée et payée par ton cabinet » pour **648,209 DT** — dont 139,500 DT que le cabinet n'a pas payés. En juin : 134,134 DT. Il faut que le cabinet voie ces deux montants (le compte les porte), ou refuse « Marquer payée » tant que la part paie n'est pas dite.
 2. **Le brouillard du cabinet n'offre aucun geste pour écarter une écriture venue de la gérante** (doublon, erreur : seulement *Valider*, *Joindre* et *Poser une question* ; les écritures que le cabinet a écrites lui-même, elles, se *Reprendre dans la grille* ou se *Supprimer*, vérifié le 20/07). Les deux doublons de FAC-2028-001/002 (d'avant 1.390.232) y restent, d'accord avec la gérante. Et la ligne « déjà réglé au livre » d'une relance ne sait pas qu'un impayé (chèque revenu) attend, non validé, au brouillard.
@@ -157,6 +157,13 @@
 - **Nouveau, grave, corrigé en 7 jours** : le paiement noté par la gérante doublait l'écriture de banque du cabinet (1.390.232, rejoué le 13/07 : « La noter payée » en 2 clics, aucun second encaissement). **Nouveau, gênant** : la ligne « Déclaration de juin — Marquer déposée et payée » reste offerte à la gérante alors que le cabinet l'a déjà déposée ; la fenêtre « Paiement reçu » date dans un mois déposé sans le dire.
 - **Nouveau, 07/08 — bloquant** : le **relevé de compte du client** (« Envoyer au client… », PDF) réclame encore des factures que le cabinet a lettrées (Quincaillerie Ghali : FAC-2028-004, 220,317 DT, « 33 jours de retard », payée le 12/06) ; les lots .232 et .236 ont corrigé la liste et les relances, pas ce document.
 - **Toujours là** : l'écart d'ouverture de 18 000 DT sous un « rapproché », la facture d'achat saisie par le cabinet qui n'arrive pas dans les achats, l'acompte fournisseur qui ne réduit pas le « reste à payer ».
+
+## 4 nonies. Août 2028 au jour le jour (01/08 → 01/09)
+
+- **Joué** : facture récurrente (le jour dit, objet « — août 2028 »), annulation totale par avoir (stock remis), inventaire de comptoir, relevé net de retenue à la source (reconnu au millime), dépense de comptoir sur le téléphone, immobilisation (fiche pré-remplie, registre du cabinet « même plan »), pièce demandée/rendue, autres pièces (proforma), droits de Sonia, marges, export du livre-journal, fin de mois (pointage, 3 bulletins, déclaration, crédit reporté).
+- **Corrigés et vérifiés** : lots .229 (crédit de TVA, de bout en bout), .231 (3 bulletins sur 3, deux mois de suite), .232 à .236.
+- **Nouveau, bloquant** : (1) le relevé de compte envoyé au client réclame une facture que le cabinet a lettrée ; (2) la déclaration « payée » omet TFP et FOPROLOS (139,500 DT par mois) et la page de la gérante dit « payée par ton cabinet » pour la part paie ; (3) le crédit de TVA d'août (618,833 DT) repose à 93 % sur deux dépenses sans justificatif.
+- **Nouveau, gênant** : « Traiter le premier » ouvre la fenêtre d'une ligne déjà rapprochée ; le chèque impayé reste « réglé au livre » chez la gérante ; la fiche du dossier dit « révision de juillet : tout est fait » avec huit lignes de banque non écrites ; l'accueil annonce des déclarations de TVA « en retard » déjà déposées ; les cinq relevés d'un mois ont le même libellé dans la liste ; les e-mails promis (rappels, nouveau message) ne sont jamais arrivés.
 
 ## 5. Tous les défauts, par écran
 
