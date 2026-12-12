@@ -26,7 +26,8 @@
 - **Aide ≠ application** : l'aide cite « Comptabilité › Retenues à la source », absent des onglets.
 - Bonne surprise : **clôture de mois** pédagogique (deux chemins proposés à la saisie d'une pièce du passé), **brouillon gardé à chaque frappe**, **numérotation qui repart** en 2027 avec avertissement, **TVA de novembre exacte**, aucune lenteur avec 1 464 articles.
 - Toujours là, à ne pas oublier : suivi des effets (chèque, traite, impayé), balance âgée, coût de revient à l'import, téléphone qui demande « Mettre à jour ».
-- **Non testés** (honnêtement) : paie et congés, loi de finances 2027, jour d'échéance réel d'un chèque (le serveur est au 12/12/2026), réouverture effective d'une période, fin de l'essai de 30 jours.
+- **Joués depuis** : import de 8 salariés (par titre de colonne : bien), 8 bulletins de novembre, **réouverture d'une période avec motif** (bien).
+- **Non testés** (honnêtement) : congés, loi de finances 2027, jour d'échéance réel d'un chèque (le serveur est au 12/12/2026), fin de l'essai de 30 jours, relevé de banque et rapprochement, caisse tactile, lecture d'une facture d'achat nationale par l'IA.
 
 ## Ce qui donne envie (à montrer en démonstration)
 
