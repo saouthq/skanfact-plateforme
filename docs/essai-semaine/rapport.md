@@ -1,0 +1,68 @@
+# Rapport de l'essai d'une semaine — mis à jour après novembre 2026 (essai A)
+
+*Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
+`dev.skanfact.tn`, à l'écran, avec des données inventées.*
+
+## 1. Le verdict (fin novembre)
+
+- **Amira continuerait.** En 12 minutes elle a un dossier prêt à facturer, avec ses clients, ses articles et son stock
+  **repris de ses tableurs sans rien reformater**. Sa première facture à l'image de son entreprise lui prend 3 minutes.
+- **Karim continuerait, avec réserves.** Ce qui l'achète : les pièces arrivent **saisies, justifiées et numérotées** ;
+  le relevé de banque se rapproche en un geste ; la déclaration suit l'ordre du portail ; une balance « Sage » entre telle
+  quelle. Ce qui le retient : ses **codes de journaux** et sa colonne « Ouverture », le dépôt qui reste à faire ailleurs,
+  des taux de paie « à vérifier ».
+- **Le risque principal est à l'entrée** : le code de vérification de l'adresse (3 minutes en vrai, et il peut ne pas
+  venir), une inscription « entreprise » qui n'a pas de voie de secours, et deux clics ratés sur le choix du métier.
+- Le prix, annoncé dans le produit (3 dossiers de cabinet gratuits, puis 60 DT HT par an et par dossier), est un
+  argument de vente fort : à confirmer contre ce que paient Karim et ses confrères pour Sage.
+
+## 2. Les dix choses à corriger avant de vendre (de la plus grave à la moins grave)
+
+1. **Une autre voie quand le code de vérification n'arrive pas** (SMS, WhatsApp, lien magique) ; et ne pas annuler en
+   silence un code déjà reçu quand on se reconnecte pendant l'attente.
+2. **Un double-clic pendant un déploiement crée une pièce en double** (écriture de commission en deux exemplaires) : un
+   clic doit valoir une écriture, et le bandeau « Maintenance en cours » doit disparaître quand le geste a réussi.
+3. **La colonne « Ouverture » de la balance affiche 0,000** alors qu'une balance d'ouverture est reprise : un comptable
+   qui rapproche avec Sage la cherche d'abord là.
+4. **Le compte d'attente reste ouvert sans parcours pour l'imputer** (le bouton « L'imputer depuis la conversation »
+   mène à la messagerie) : 25 000 DT « en attente » apparaissent sur la banque, la déclaration, la révision.
+5. **Une fenêtre « Modifications des deux côtés — l'autre poste »** apparaît alors qu'il n'y a qu'un poste, après
+   plusieurs émissions rapides : à reproduire sans pilote automatique (À VÉRIFIER).
+6. **« Protège ton compte » est coché sur l'accueil** alors que rien n'a été fait, et une connexion sur un appareil
+   inconnu ne demande aucun code : l'écran dit le contraire de ce que fait le compte.
+7. **Le choix du métier** à l'inscription : un clic fait défiler la page, le clic suivant tombe ailleurs ; et un seul métier
+   possible.
+8. **Les fenêtres d'import cachent leur bouton « Importer »** sous le pli ; la retenue à la source n'est pas importable.
+9. **Au téléphone**, le pied de la nouvelle facture occupe plus d'un tiers de l'écran et recouvre la liste de clients ;
+   l'accueil ouvre sur « Découvre avec un exemple » alors que l'entreprise existe déjà.
+10. **La lecture IA des factures d'achat échoue** sur `dev` (« rien n'a été lu », deux fois) : à confirmer en production,
+    le repli à la main fonctionne.
+
+## 3. Ce qui donne envie (à garder et à montrer en démonstration)
+
+- L'import de tableurs (clients, articles avec stock et marge, fournisseurs, salariés) : colonnes reconnues, aperçu,
+  « Annuler », avertissement sur une ligne douteuse.
+- L'aperçu de la facture qui se dessine pendant l'inscription, puis la facture à l'image de l'entreprise avec **ses vrais
+  clients**.
+- Les phrases de contrôle : « Après cet avoir, FAC-003 laisse 217,580 DT à payer », « revient en stock 352 → 356 »,
+  « la date précède FAC-2026-016 : la numérotation ne suivrait plus l'ordre des dates ».
+- Pour le comptable : **« Valider par lot »** avec ses avertissements, la banque qui rapproche d'office 7 lignes sur 10,
+  la question au client prérédigée, la déclaration dans l'ordre du portail, **la balance Sage reprise au premier essai**.
+- Le prix annoncé dans le produit.
+
+## 4. Face à Sage (avis du personnage, à confirmer)
+
+- **Une entreprise** : plus simple que Sage Gestion pour facturer, et l'entrepreneur voit sa TVA et ses retards sans
+  comptable. Manque : la caisse (« à venir »), la paie à valider.
+- **Un cabinet** : la saisie disparaît ; le rapprochement et la déclaration sont plus rapides ; l'échange avec le client
+  se fait en face de la pièce. Manque : codes de journaux à soi, colonne d'ouverture, lettrage en masse (non testé),
+  dépôt depuis l'outil.
+- **Surprend** : un comptable peut y tenir un dossier qui n'est pas client de SkanFact, avec les mêmes écrans.
+
+## 5. Tous les défauts, par écran
+
+Voir `jour-1.md` (inscription, vérification, entreprise, imports, invitation, téléphone) et `mois-2026-11.md` (devis,
+factures, avoir, règlements, achats, banque, paie, déclaration, révision, dossier du cabinet).
+
+*À confirmer en décembre et au-delà : le lettrage en masse, l'inventaire, la clôture de l'exercice, les attestations de
+retenue, les congés, la loi de finances 2027, le droit d'un collègue, les corrections et annulations.*
