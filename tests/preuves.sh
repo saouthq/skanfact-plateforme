@@ -35620,6 +35620,48 @@ prouver $'v10 1.390.238 : une caisse se croit toujours la' modules/socle/ecrans/
   $'return \'\';' \
   $'la prévision ne compte plus'
 
+# V10FB (1.390.239, essai A du 12 et 14/09/2028) : la banque que le cabinet suit, vue chez la gérante.
+prouver $'v10 1.390.239 : le pont ne rend aucun releve' modules/declarations/pont/entreprise.js \
+  $'if (releves.length) return { annee: a, releves };' \
+  $'if (false) return { annee: a, releves };' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : le pont ne compte pas les lignes rapprochees' modules/declarations/pont/entreprise.js \
+  $'rapprochees: (x.lignes || []).filter((/** @type {any} */ l) => l.rapprochement).length,' \
+  $'rapprochees: 0,' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : la tresorerie vide ne dit pas la banque du cabinet' modules/socle/ecrans/entreprise/app-2.js \
+  $'...(bq ? [`<span id="tre-cabinet">' \
+  $'...(false ? [`<span id="tre-cabinet">' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : le compte part du jour du releve et non du lendemain' modules/socle/ecrans/entreprise/app-2.js \
+  $'openingDate: C.addDays(bq.au, 1)' \
+  $'openingDate: bq.au' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : le compte ne part pas du solde du releve' modules/socle/ecrans/entreprise/app-2.js \
+  $'opening: bq.soldeFin,' \
+  $'opening: 0,' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : la tresorerie vide ne lit pas la banque du cabinet' modules/socle/ecrans/entreprise/app-2.js \
+  $'const bq = banqueDuCabinet(redessinerTreso);' \
+  $'const bq = null;' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : le rapprochement ne dit pas le pointage du cabinet' modules/socle/ecrans/entreprise/app-2.js \
+  $'${(bqC => bqC ? `<p' \
+  $'${(bqC => false ? `<p' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : un cabinet appris apres le dessin ne redessine pas la tresorerie' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!(vueAvant && vueAvant.cabinet) && a && a.cabinet) redessinerTreso();' \
+  $'void 0;' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : le dernier releve est le premier' modules/socle/ecrans/entreprise/app-2.js \
+  $'(String(x.au) > String(a.au) ? x : a)' \
+  $'(String(x.au) > String(a.au) ? a : x)' \
+  $'la trésorerie vide part du solde'
+prouver $'v10 1.390.239 : la lecture ne redessine pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (quandLu && JSON.stringify(r || null) !== avant) quandLu();' \
+  $'void 0;' \
+  $'la trésorerie vide part du solde'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -3730,15 +3730,19 @@
       // 10.14.0 — la fiche société porte déjà la banque et le RIB : l'état vide le DIT, et le compte
       // naît avec. Il ouvrait un formulaire vide, où il fallait retaper ce qu'on venait de donner.
       const m = modeleCompte();
+      const bq = banqueDuCabinet(redessinerTreso);
       const quoi = m ? [m.bank ? `ta banque (<b>${h(m.bank)}</b>)` : '', m.rib ? 'ton RIB' : ''].filter(Boolean).join(' et ') : '';
       $('#view').innerHTML = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Trésorerie</span></div><h1>Trésorerie</h1><p class="sous">Ce que tu as, ce qui va rentrer et sortir, et ton relevé pointé</p></div></div>
         ${etatVide('Est-ce que j\'aurai de quoi payer le mois prochain ?', [
           // (1.390.103, revue du 30/11, UXE-1) Une boutique vit d'espèces : la caisse (le tiroir) se crée d'ici aussi.
           'Pour y répondre, SkanFact a besoin de savoir ce que tu as aujourd\'hui. Crée ton compte bancaire — et ta caisse, si tu encaisses en espèces — avec son solde actuel : ils reprendront ensuite tout seuls tes encaissements et tes règlements.',
-          ...(m ? [`<span id="tre-depuis-fiche">Ta fiche société porte déjà ${quoi} : le compte naît avec. Il ne te reste que son solde d'aujourd'hui.</span>`] : []),
+          ...(bq ? [`<span id="tre-cabinet">Ton cabinet suit déjà ta banque : <b>${h(C.money(bq.soldeFin, cur))}</b> à la fin du ${h(C.fmtDate(bq.au))}, d'après le relevé ${h(bq.banque)} qu'il a importé. Ton compte peut partir de ce solde : ce que tu enregistres après s'y ajoute.</span>`]
+            : m ? [`<span id="tre-depuis-fiche">Ta fiche société porte déjà ${quoi} : le compte naît avec. Il ne te reste que son solde d'aujourd'hui.</span>`] : []),
           'Rien à ressaisir : les paiements clients et les règlements fournisseurs déjà enregistrés remontent automatiquement.'],
-          [['first-acc', '+ ' + (m && m.bank ? `Créer le compte « ${m.bank} »` : 'Créer mon premier compte'), true], ['first-caisse', '+ Créer ma caisse (les espèces)', false]])}`;
-      $('#first-acc').onclick = () => accountForm(null, () => render(), modeleCompte());
+          [['first-acc', '+ ' + (bq ? 'Créer mon compte avec ce solde' : m && m.bank ? `Créer le compte « ${m.bank} »` : 'Créer mon premier compte'), true], ['first-caisse', '+ Créer ma caisse (les espèces)', false]])}`;
+      // Le solde du relevé est celui de la FIN de son dernier jour : le compte part du lendemain (un flux du jour même y est déjà).
+      $('#first-acc').onclick = () => accountForm(null, () => render(), bq
+        ? { ...(m || {}), name: (m && m.name) || `${bq.banque} — compte courant`, opening: bq.soldeFin, openingDate: C.addDays(bq.au, 1) } : modeleCompte());
       $('#first-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
       return;
     }
@@ -4349,6 +4353,7 @@
           ${info('tre.reco')}
           <button type="button" class="btn btn-sm tr-import" id="t-import">${lfIc('depot', 15)} Importer le relevé</button>
         </div>
+        ${(bqC => bqC ? `<p class="small cpt-cab" id="tr-rappro-cabinet">${lfIc('coche', 15, 2.4)}<span>Ton cabinet rapproche aussi ta banque : relevés jusqu'au ${h(C.fmtDate(bqC.au))}, ${h(pl(bqC.rapprochees, 'ligne'))} rapprochée${bqC.rapprochees > 1 ? 's' : ''} sur ${h(String(bqC.lignes))}. Ce pointage-ci est le tien, à part du sien : tu n'as pas à le refaire pour lui.</span></p>` : '')(banqueDuCabinet(redessinerTreso))}
         <section class="tr-sec"><h3 class="tr-h">Ton relevé face à SkanFact ${info('tre.gap')}</h3>
           <div class="tr-reco" id="t-reco">
             <div><span>Solde de départ</span><b>${C.money(r.opening, cur)}</b><small>au ${C.fmtDate(r.openingDate || (data.accounts.find(a => a.id === accId) || {}).openingDate || '')} · <button type="button" class="btn-lien" id="t-depart">corriger</button></small></div>
@@ -5440,6 +5445,28 @@
     // offert à la gérante sur une déclaration que le cabinet avait déposée et payée le 03/07.
     return d && d.deposee && d.deposee.le ? { le: String(d.deposee.le).slice(0, 10), reference: d.deposee.reference || '', payeeLe: d.payee && d.payee.le ? String(d.payee.le).slice(0, 10) : '' } : null;
   }
+  // (1.390.239, essai A du 12 et 14/09/2028) La banque que le cabinet suit, lue dans ses relevés (le pont, `banqueDuCabinet`) :
+  // le dernier relevé (sa banque, sa fin, son solde) et ce qu'il a rapproché. `null` sans cabinet, sans relevé, ou tant que
+  // rien n'est lu ; lu, l'écran qui demande se redessine si la réponse a changé (une lecture par minute au plus).
+  let banqueCabinetLue = null;
+  function banqueDuCabinet(quandLu) {
+    if (!(messagerieVue && messagerieVue.cabinet) || !bridge.banqueDuCabinet) return null;
+    const l = banqueCabinetLue;
+    if (!l || (!l.enCours && Date.now() - l.lu > 60000)) {
+      const avant = JSON.stringify((l && l.r) || null);
+      banqueCabinetLue = { r: l ? l.r : null, lu: Date.now(), enCours: true };
+      void bridge.banqueDuCabinet(Number(C.today().slice(0, 4))).then(r => {
+        banqueCabinetLue = { r, lu: Date.now() };
+        if (quandLu && JSON.stringify(r || null) !== avant) quandLu();
+      });
+    }
+    const r = banqueCabinetLue && banqueCabinetLue.r;
+    if (!r || !(r.releves || []).length) return null;
+    const dernier = r.releves.reduce((a, x) => (String(x.au) > String(a.au) ? x : a));
+    return { banque: dernier.banque || dernier.compte || 'ta banque', au: dernier.au, soldeFin: dernier.soldeFin,
+      lignes: r.releves.reduce((n, x) => n + (x.lignes || 0), 0), rapprochees: r.releves.reduce((n, x) => n + (x.rapprochees || 0), 0) };
+  }
+  const redessinerTreso = () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); };
   // « d'octobre », « d'août », « de septembre » : l'élision devant une voyelle.
   const deMois = m => (/^[aeiouyéèêâh]/i.test(String(m)) ? `d'${m}` : `de ${m}`);
   routes.compta = () => {

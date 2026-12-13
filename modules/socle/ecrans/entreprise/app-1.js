@@ -2796,6 +2796,8 @@
     // (1.303.0) Un cabinet relié : jusqu'où il a validé se lit tout de suite, pour qu'une saisie datée dans cette période le
     // dise dès le premier geste (la fenêtre d'émission d'une facture ne relit pas ses avertissements).
     if (!(vueAvant && vueAvant.cabinet) && a && a.cabinet) valideParLeCabinet();
+    // (1.390.239) La Trésorerie lit la banque que le cabinet suit : un cabinet appris après son dessin la redessine.
+    if (!(vueAvant && vueAvant.cabinet) && a && a.cabinet) redessinerTreso();
     // (plateforme) 1.102.0 — l'Accueil compte ce que le cabinet attend (« À faire ») : il se redessine quand ce compte
     // change, jamais sous une fenêtre ni pendant une saisie.
     const cleAttente = x => (x ? `${x.questions || 0}:${x.demandes || 0}:${x.enRetard || 0}:${x.pourLe || ''}` : '');
