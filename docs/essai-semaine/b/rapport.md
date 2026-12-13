@@ -416,3 +416,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 03/11/2028
 
 102 (retiré). **Le point 102 (« le plan du Café n'a pas de caisse, donc le guide tombe sur le 53100000 ») est faux** : le 54000000 existe maintenant dans le plan du Café (créé par l'OD n° 22 du 28/10), et le guide « Z du soir » propose encore, trois fois sur trois, le 53100000 pour le TTC entier. C'est le guide qui est en dur sur le compte de banque (point 100 inchangé).
+
+### Ajout du 06/11/2028
+
+99 (mis à jour). **Deuxième occurrence (octobre) :** la page « Déclaration » dit maintenant, au bon endroit, « 1 pièce d'octobre 2028 attend encore au brouillard… valide-la d'abord, puis prépare » avec un bouton « Voir le brouillard » ; mais « Marquer déposée » reste cliquable et la déclaration peut être déposée avec une pièce du mois non validée. À bloquer, ou à demander confirmation. **Lot 1.390.243 (TFP et FOPROLOS dans le total) : corrigé, vérifié** (Dar Jerba, septembre : 365,146).
