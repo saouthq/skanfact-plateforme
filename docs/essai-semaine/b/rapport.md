@@ -358,3 +358,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ajout du 14/09/2028 (le lot 1.390.237, suite)
 
 91. **Lot 1.390.237, partie « exercice clos » : corrigé, vérifié** (Kallel, décembre 2027 : « l'exercice 2027 est clos : à rouvrir pour l'écrire » + bouton « Rouvre l'exercice 2027… »). Reste un défaut de mot : le toast de validation dit encore « l'écriture de paie de décembre reste au brouillard ». (La partie « janvier se compare à décembre » reste à rejouer en janvier 2029.)
+
+### Ajout du 18/09/2028 (le lot 1.390.238)
+
+92. **Lot 1.390.238 : trois corrections, rejouées et vérifiées** (le toast de paie d'un exercice clos, la prévision de trésorerie qui ne compte plus une déclaration déposée et payée, les espèces sans caisse dites avant le geste). *Quatre jours entre le constat (14/09) et la correction en ligne.*
