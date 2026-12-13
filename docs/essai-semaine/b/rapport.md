@@ -404,3 +404,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Corrigés par les lots 1.390.240 et 1.390.241, vérifiés le 31/10/2028
 
 75 (**corrigé, vérifié**) : l'accusé CNSS rangé éteint l'échéance (« Tout est déposé jusqu'à septembre »). 88 (**corrigé, vérifié**) : « Valider les 12 » d'un clic dans la banque. 84 (**corrigé, vérifié**) : « Export des écritures » se trouve par Ctrl K. 93 (**à rejouer**) : le lot dit qu'une ouverture validée ne se contre-passe plus ; l'écriture déjà au brouillard de Dar Jerba est toujours là, et le cabinet ne peut toujours pas l'écarter (98).
+
+### Ajout du 01/11/2028
+
+103. **La trésorerie d'un client relié ignore ce que le cabinet saisit pour lui** : au Café, après dix-sept Z posés par le cabinet (espèces 6 510,500 au 54), la page Trésorerie dit « Caisse du café : 0,000 — pas encore comptée » et « Banque du café : 12 000,000 », chiffre qui est l'ouverture non validée (compte d'attente, point 95). À CONFIRMER : le comportement est peut-être voulu ; il faudrait alors le dire sur la page (« cette trésorerie ne compte que tes gestes dans l'application »).
