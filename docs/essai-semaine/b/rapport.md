@@ -350,3 +350,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 
 88. **« Valider les N » ne valide que cinq lignes par clic** (« Valider les 16 » → 5 rapprochées, « Valider les 11 » → 10, « Valider les 6 » → 15) : le bouton n'annonce ni le plafond ni le reste, et le dernier s'appelle « Valider la proposée ». **Cela corrige les points 58 et 74** (je les avais pris pour un retard d'affichage). Un cabinet qui clique une fois et passe à la suite laisse onze virements en « proposé ».
 89. **La fenêtre « Écrire l'écriture… » d'une ligne de banque n'a qu'une contrepartie** : le paiement groupé d'une déclaration (TVA + retenues + TFP + FOPROLOS) doit être posé sur un seul compte puis ventilé à la main dans la grille. En revanche, **le verrou « mois déjà déclaré » est désormais annoncé avant le geste** (bandeau orange dans la fenêtre) : mieux qu'en juillet.
+
+### Ajout du 07/09/2028 (le report du crédit de TVA, vu en marche)
+
+90. **Point 42 en partie corrigé, vérifié sur une chaîne neuve** (Café : juillet « crédit à reporter 9,500 », août « crédit du mois précédent 9,500 », TVA due 211,929 au millime) ; **non rattrapé** pour les mois déjà déclarés de Dar Jerba (le crédit perdu de janvier à avril 2028 n'est pas recalculé, et le bandeau « le compte 4366 est créditeur de 511,046 DT » reste sur chaque mois).
