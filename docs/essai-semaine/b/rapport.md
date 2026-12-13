@@ -354,3 +354,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ajout du 07/09/2028 (le report du crédit de TVA, vu en marche)
 
 90. **Point 42 en partie corrigé, vérifié sur une chaîne neuve** (Café : juillet « crédit à reporter 9,500 », août « crédit du mois précédent 9,500 », TVA due 211,929 au millime) ; **non rattrapé** pour les mois déjà déclarés de Dar Jerba (le crédit perdu de janvier à avril 2028 n'est pas recalculé, et le bandeau « le compte 4366 est créditeur de 511,046 DT » reste sur chaque mois).
+
+### Ajout du 14/09/2028 (le lot 1.390.237, suite)
+
+91. **Lot 1.390.237, partie « exercice clos » : corrigé, vérifié** (Kallel, décembre 2027 : « l'exercice 2027 est clos : à rouvrir pour l'écrire » + bouton « Rouvre l'exercice 2027… »). Reste un défaut de mot : le toast de validation dit encore « l'écriture de paie de décembre reste au brouillard ». (La partie « janvier se compare à décembre » reste à rejouer en janvier 2029.)
