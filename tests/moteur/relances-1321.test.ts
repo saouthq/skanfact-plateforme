@@ -11,7 +11,7 @@ type Ligne = { numero: string; client: string; retard: number; resteTTC: number;
 const C = ecranDeLaPlateforme('core.js') as {
   overdueInvoices: (data: Donnees, company: Donnees, today: string) => { doc: { number: string }; litige: { note: string } | null }[];
   aRelancer: (x: unknown) => boolean;
-  etatDesImpayes: (data: Donnees, company: Donnees, today: string) => { lignes: Ligne[]; total: number; contestees: number };
+  etatDesImpayes: (data: Donnees, company: Donnees, today: string, auLivre?: Record<string, { montant: number }>) => { lignes: Ligne[]; total: number; contestees: number };
 };
 const KC = ecranDeLaPlateforme('compta.js') as {
   ecritureProvisionCreance: (ligne: unknown, montant: unknown, au: string) => {
@@ -61,6 +61,19 @@ describe('les relances jusqu\'au bilan (1.321.0)', () => {
     delete (docs[0] as Donnees).litige;
     (docs[1] as Donnees).litige = { depuis: '2026-01-02', note: 'Le contrat de maintenance est résilié' };
     expect(C.etatDesImpayes(d2, CO, '2026-01-15').lignes.map((l) => [l.numero, l.litige])).toEqual([['FAC-2025-052', 'Le contrat de maintenance est résilié'], ['FAC-2025-041', '']]);
+  });
+
+  it('(1.390.245, essai A) ce que le livre du cabinet a déjà réglé ne remonte pas dans l\'état : la lettrée en sort, la partielle n\'envoie que son reste', () => {
+    // FAC-2025-052 (1 001,195) lettrée par le cabinet : elle sort. FAC-2025-041 (reste 1 976) : le livre porte 1 250,450, dont
+    // 250,450 déjà notés « déjà au livre » par la gérante : il en reste 1 000 à déduire, l'état envoie 976 (HT au prorata).
+    const d = societe(), docs = d.documents as Donnees[];
+    (docs[0] as { payments: Donnees[] }).payments.push({ id: 'p2', date: '2025-12-20', amount: 250.45, method: 'virement', dejaAuLivre: true });
+    const e = C.etatDesImpayes(d, CO, '2026-01-15', { 'FAC-2025-052': { montant: 1001.195 }, 'FAC-2025-041': { montant: 1250.45 } });
+    expect(e.lignes.map((l) => [l.numero, l.resteTTC, l.resteHT])).toEqual([['FAC-2025-041', 725.55, 609.501]]);
+    expect(e.total).toBe(725.55);
+    // Une facture dans une autre devise ne se compare pas au livre en dinars : rien n'en est retiré.
+    (docs[1] as Donnees).currency = 'EUR';
+    expect(C.etatDesImpayes(d, { currency: 'DT' }, '2026-01-15', { 'FAC-2025-052': { montant: 1500 } }).lignes.map((l) => l.numero)).toContain('FAC-2025-052');
   });
 
   it('au Cabinet : la provision au dernier jour de l\'exercice, 6817 / 491, au plus le reste hors taxes', () => {

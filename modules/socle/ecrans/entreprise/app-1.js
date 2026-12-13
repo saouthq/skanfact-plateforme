@@ -14996,9 +14996,11 @@
   }
   // (1.321.0) L'état des impayés pour le comptable : un seul état, celui d'aujourd'hui (le renvoyer le remplace).
   function etatImpayesEnvoye() { return (data.etatsImpayes || [])[0] || null; }
+  // (1.390.245, essai A) Les factures que le livre du cabinet dit réglées, lues par la page Relances : l'état ne les envoie pas.
+  let auLivreImpayes = {};
   const signatureImpayes = lignes => JSON.stringify((lignes || []).map(l => [l.numero, Number(l.resteTTC) || 0, l.litige || '', Number(l.relances) || 0]));
   function carteImpayesPourLeComptable() {
-    const e = C.etatDesImpayes(data, company()), deja = etatImpayesEnvoye(), cur = company().currency;
+    const e = C.etatDesImpayes(data, company(), undefined, auLivreImpayes), deja = etatImpayesEnvoye(), cur = company().currency;
     const pareil = !!deja && signatureImpayes(deja.lignes) === signatureImpayes(e.lignes);
     const envoi = !deja ? '' : pareil ? `<p class="small ligne-ok" id="ei-deja"><span aria-hidden="true">✓</span> Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : c'est l'état d'aujourd'hui.</p>`
       : `<p class="small warn-text" id="ei-deja">Envoyé le ${C.fmtDate(C.jourDeLInstant(deja.envoyeLe))} : depuis, un paiement, une relance ou un litige l'a changé. Renvoie-le pour que ton comptable ait le bon.</p>`;
@@ -15007,8 +15009,9 @@
       ${envoi}
       <div class="inline"><button class="btn btn-sm" id="ei-envoyer" ${pareil ? 'disabled title="Ton comptable a déjà cet état."' : ''}>${deja && !pareil ? 'Renvoyer' : 'Envoyer'} l'état des impayés</button></div></div>`;
   }
-  function envoyerEtatDesImpayes() {
-    const e = C.etatDesImpayes(data, company());
+  async function envoyerEtatDesImpayes() {
+    if (bridge.reglementsAuLivre) auLivreImpayes = await bridge.reglementsAuLivre().catch(() => auLivreImpayes) || auLivreImpayes;
+    const e = C.etatDesImpayes(data, company(), undefined, auLivreImpayes);
     data.etatsImpayes = [{ id: 'ei', date: C.today(), envoyeLe: new Date().toISOString(), total: e.total, contestees: e.contestees, lignes: e.lignes }];
     save(true);
     return e;
@@ -15121,7 +15124,7 @@
     // relance pas, elle offre de les noter payées (sans second encaissement). Lues à l'ouverture ; la page se redessine
     // quand elles arrivent, s'il y en a.
     let auLivreRel = {};
-    if (bridge.reglementsAuLivre) bridge.reglementsAuLivre(true).then(m => { if (m && Object.keys(m).length) { auLivreRel = m; if ($('#rel-resume')) draw(); } }, () => {});
+    if (bridge.reglementsAuLivre) bridge.reglementsAuLivre(true).then(m => { if (m && Object.keys(m).length) { auLivreRel = m; auLivreImpayes = m; if ($('#rel-resume')) draw(); } }, () => {});
     const draw = dansUnLot(() => {
       const all = C.overdueInvoices(data, company());
       // (1.293.0) Le chiffre du menu suit la page à chaque dessin : un appel noté, un report, une relance groupée le
@@ -15288,9 +15291,9 @@
         delete d.litige; save(); draw();
         toastUndo(`${d.number} : le litige est réglé, la facture revient dans les relances.`, () => { d.litige = avant; save(); draw(); });
       });
-      if ($('#ei-envoyer')) $('#ei-envoyer').onclick = () => {
+      if ($('#ei-envoyer')) $('#ei-envoyer').onclick = async () => {
         if (licenceBlock('Envoyer l\'état des impayés', 'ventes')) return;
-        const e = envoyerEtatDesImpayes();
+        const e = await envoyerEtatDesImpayes();
         draw();
         toastUndo(`L'état des impayés est chez ton comptable : ${pl(e.lignes.length, 'facture')} en retard, ${C.money(e.total, cur)}${e.contestees ? `, dont ${pl(e.contestees, 'contestée')}` : ''}. Il en tient compte à la clôture.`,
           () => ecrireAuComptable(`Bonjour, l'état de mes impayés est envoyé : ${pl(e.lignes.length, 'facture')} en retard, ${C.money(e.total, cur)}${e.contestees ? `, dont ${pl(e.contestees, 'contestée')} par le client` : ''}. Peux-tu en tenir compte à la clôture ?`), 'Le dire à mon comptable');

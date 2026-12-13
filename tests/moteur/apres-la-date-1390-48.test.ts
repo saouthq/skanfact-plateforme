@@ -14,8 +14,8 @@ const ligne = (src: string, motif: string) => { const i = src.indexOf(motif); re
 
 describe('ce qui change de sens après une date (1.390.48)', () => {
   const decl = ligne(paie, 'const deposee = depotDeLaDeclaration(`dm-${ym}`').trim();
-  const rendu = ligne(paie, "return deposee ? (passee ?").trim();
-  const pastille = (depose: boolean, due: string) => vm.runInNewContext(`(function () { const ym = '2026-10', dE = { dueDate: '${due}' }; ${decl} ${rendu} })()`,
+  const rendu = ligne(paie, "return deposee && deposee.payeeLe ?").trim();
+  const pastille = (depose: boolean | { payeeLe: string }, due: string) => vm.runInNewContext(`(function () { const ym = '2026-10', dE = { dueDate: '${due}' }; ${decl} ${rendu} })()`,
     { depotDeLaDeclaration: () => depose, relireDepotPaie: null, C: { today: () => '2026-11-29' } });
 
   it('la pastille d\'une déclaration déposée par le cabinet dit « à verser », puis « en retard » — jamais « non déclarée »', () => {
@@ -24,6 +24,8 @@ describe('ce qui change de sens après une date (1.390.48)', () => {
     expect(pastille(true, '2026-11-28')).toEqual(['rouge', 'en retard']);
     expect(pastille(false, '2026-11-28')).toEqual(['rouge', 'non déclarée']);
     expect(pastille(false, '2026-11-30')).toEqual(['ambre', 'à déclarer']);
+    // (1.390.235) Déposée et payée par le cabinet : le mois est déclaré, échéance passée ou non.
+    expect(pastille({ payeeLe: '2026-11-20' }, '2026-11-28')).toEqual(['ok', 'déclarée']);
   });
 
   it('au Cabinet, un mois validé en retard propose de préparer sa déclaration, avant la ligne générique', () => {

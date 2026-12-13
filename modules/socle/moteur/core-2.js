@@ -4581,16 +4581,26 @@
   // en reste (toutes taxes, et hors taxes au prorata de la facture), son retard, ses relances (appels notés compris) et, si
   // le client la conteste, depuis quand et pourquoi. Le reste, le comptable le lit dans ses livres ; ce qu'il n'y lit pas,
   // c'est ce que l'entreprise sait de son client — de quoi juger s'il faut une provision.
-  function etatDesImpayes(data, company, todayIso) {
+  // (1.390.245, essai A) `auLivre` : les règlements que le livre du cabinet porte déjà (par numéro, { montant } en dinars),
+  // moins les paiements que la gérante a déjà notés « déjà au livre ». Une facture que le cabinet a lettrée n'est pas un
+  // impayé : l'état ne la lui renvoie pas (il proposait de provisionner ce que son propre livre dit payé).
+  function etatDesImpayes(data, company, todayIso, auLivre) {
     const co = company || data.company || {};
     const nom = d => String(((data.clients || []).find(c => c.id === d.clientId) || {}).name || (d.client && d.client.name) || '').trim();
-    const lignes = overdueInvoices(data, co, todayIso).map(x => {
+    const dejaAuLivre = doc => {
+      const a = auLivre && auLivre[doc.number];
+      if (!a || (doc.currency || co.currency) !== co.currency) return 0;
+      const marques = (doc.payments || []).filter(x => x && x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
+      return Math.max(0, (Number(a.montant) || 0) - marques);
+    };
+    const lignes = overdueInvoices(data, co, todayIso).map(x => ({ x, reste: round3(x.remaining - Math.min(x.remaining, dejaAuLivre(x.doc))) }))
+      .filter(({ reste }) => reste > 0.0005).map(({ x, reste }) => {
       const t = computeTotals(x.doc, co);
       const relances = (x.reminders || []).filter(r => r && r.date);
       return {
         numero: x.doc.number || '', date: x.doc.date || '', echeance: x.doc.dueDate || '', client: nom(x.doc), retard: x.daysLate,
-        resteTTC: round3(toBase(x.doc, x.remaining, co)),
-        resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, x.remaining * t.netHT / t.totalTTC, co)) : 0,
+        resteTTC: round3(toBase(x.doc, reste, co)),
+        resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, reste * t.netHT / t.totalTTC, co)) : 0,
         relances: relances.length, derniereRelance: relances.length ? String(relances[relances.length - 1].date).slice(0, 10) : '',
         litige: x.litige ? x.litige.note : '', litigeDepuis: x.litige ? x.litige.depuis : ''
       };

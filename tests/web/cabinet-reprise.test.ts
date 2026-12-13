@@ -182,9 +182,15 @@ describe('la reprise d\'un client, à la souris', () => {
     await saisir({ date: '2026-04-10', journal: 'OD', piece: 'OD-2', libelle: 'Loyer d\'avril', lignes: [{ compte: '6132', debit: '700' }, { compte: '532', credit: '700' }] });
     await aller(`#/dossier/${cafe}/comptabilite/journal/2026`);
     const aSaisir = moisFinis2026().filter((m) => !['2026-03', '2026-04'].includes(m));
-    const dernierASaisir = MOIS[Number(aSaisir.at(-1)?.slice(5, 7)) - 1];
+    // (1.390.235) Les mois se disent par plages qui se suivent : mars et avril ont des écritures, « de janvier à novembre »
+    // les aurait cachés. « de janvier à février 2026 et de mai à … 2026 ».
+    const plages: [number, number][] = [];
+    for (const m of aSaisir.map((x) => Number(x.slice(5, 7)))) { const d = plages.at(-1); if (d && d[1] + 1 === m) d[1] = m; else plages.push([m, m]); }
+    const deMois = (n: number) => { const x = MOIS[n - 1] ?? ''; return /^[aeiouéè]/.test(x) ? `d'${x}` : `de ${x}`; };
+    const dit = plages.map(([a, b]) => (a === b ? `${MOIS[a - 1]} 2026` : `${deMois(a)} à ${MOIS[b - 1]} 2026`));
+    const phrase = dit.length > 1 ? `${dit.slice(0, -1).join(', ')} et ${dit.at(-1)}` : dit[0];
     await expect.poll(() => p.locator('#c-livres').innerText())
-      .toContain(`Aucune écriture sur ${aSaisir.length} mois, de janvier 2026 à ${dernierASaisir} 2026 : ces mois restent à saisir.`);
+      .toContain(`Aucune écriture sur ${aSaisir.length} mois, ${phrase} : ces mois restent à saisir.`);
 
     // (1.378.6 ; issue 9, CABDECLARER-20) L'année d'avant, proposée sans livre : elle se dit « à ouvrir », la barre ne
     // parle plus du livre de 2026, et un bouton y ramène.

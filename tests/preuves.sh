@@ -35732,6 +35732,20 @@ prouver $'V10FG le bouton Demander' modules/socle/ecrans/entreprise/app-2.js \
   $'${false ? \'<button class="btn btn-primary" id="ecr-od-demander">' \
   $'le grossiste fait le ménage'
 
+# 1.390.245 : l'état des impayés n'envoie pas au cabinet ce que son livre dit réglé (essai A)
+prouver $'V10FH la facture lettrée par le cabinet remonte dans l\'état' modules/socle/moteur/core-2.js \
+  $'reste: round3(x.remaining - Math.min(x.remaining, dejaAuLivre(x.doc)))' \
+  $'reste: round3(x.remaining)' \
+  $'(1.390.245, essai A) ce que le livre du cabinet'
+prouver $'V10FH les paiements déjà notés au livre déduits deux fois' modules/socle/moteur/core-2.js \
+  $'return Math.max(0, (Number(a.montant) || 0) - marques);' \
+  $'return Math.max(0, (Number(a.montant) || 0));' \
+  $'(1.390.245, essai A) ce que le livre du cabinet'
+prouver $'V10FH une autre devise comparée au livre en dinars' modules/socle/moteur/core-2.js \
+  $'if (!a || (doc.currency || co.currency) !== co.currency) return 0;' \
+  $'if (!a) return 0;' \
+  $'(1.390.245, essai A) ce que le livre du cabinet'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
