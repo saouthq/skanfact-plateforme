@@ -454,3 +454,8 @@ Promesse de Rached (notée le 20/11) : **fermée seule à la première pièce re
 ### Ce que le mois de novembre 2028 a montré, en une phrase
 
 **Quatre mois de suite, quatre déclarations sur quatre à date et aucune erreur de calcul ; l'équipe corrige en quelques jours ce qu'on lui montre (75, 88, 84, 101, TFP) ; ce qui sépare encore un cabinet qui garde Sage d'un dossier tenu ici est la reprise en main (écarter une écriture refusée, un seul verrou des mois déclarés, l'export tiers/lettrage) — pas le calcul.**
+
+### Ajout du 01/12/2028
+
+99 (**corrigé, vérifié** en 1.390.246) : « Marquer déposée » est grisé avec sa raison (« attend les 2 écritures de novembre 2028 au brouillard… Valide d'abord »).
+98 (précisé). **« Supprimer ce brouillard » existe pour les écritures que le cabinet a saisies ou importées, pas pour celles qu'un module écrit seul** (salaires 2027 au brouillard de 2028 de Kallel, point 94 ; « Salaires versés » de la paie ; contre-passation de Dar Jerba). La règle « une écriture sans numéro ne laisse rien derrière elle » devrait valoir pour toutes.
