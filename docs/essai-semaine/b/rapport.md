@@ -420,3 +420,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 06/11/2028
 
 99 (mis à jour). **Deuxième occurrence (octobre) :** la page « Déclaration » dit maintenant, au bon endroit, « 1 pièce d'octobre 2028 attend encore au brouillard… valide-la d'abord, puis prépare » avec un bouton « Voir le brouillard » ; mais le bouton « Marquer déposée » a l'air actif et un clic ne produit ni dépôt ni message (la page reste « à réviser »). À désactiver avec la raison, ou à faire parler au clic. **Lot 1.390.243 (TFP et FOPROLOS dans le total) : corrigé, vérifié** (Dar Jerba, septembre : 365,146).
+
+### Ajout du 08/11/2028
+
+104. **Les brouillons de doublon restent comptés dans « en attente d'émission »** (Dar Jerba : « 3 736,300 DT en attente d'émission » = deux copies de FAC-2028-001 oubliées depuis juillet) ; la fenêtre d'émission détecte parfaitement le doublon (« FAC-2028-001 porte déjà ce montant… ») mais la bannière des brouillons ne propose pas « Supprimer ce brouillon : il double la FAC-2028-001 ». Et la case « L'envoyer par e-mail » de la fenêtre d'émission est cochée d'office.
