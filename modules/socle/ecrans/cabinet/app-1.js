@@ -9012,6 +9012,14 @@
     // en reste, aucune étape n'est verte — le geste suivant est de les valider, et l'avertissement se lit AU-DESSUS des étapes.
     const brAvant = deposee ? [] : ((s.livre && s.livre.ecritures) || []).filter(e => e.statut === 'brouillard' && String(e.date || '').slice(0, 7) === d.periode
       && !/^DECL-/.test(String(e.piece || '')) && e.id !== d.ecritureExistante && e.id !== d.ecritureAuBrouillard && e.piece !== d.ecritureExistante && e.piece !== d.ecritureAuBrouillard);
+    // (1.390.246, essai B n°99) Ce qui attend au brouillard dans le mois, l'écriture du mois comprise : un mois déposé ne
+    // bouge plus, ils ne pourraient plus être validés. « Marquer déposée » s'éteint et la ligne grise le dit AVANT le clic
+    // (le bouton avait l'air actif et ne le disait qu'après).
+    const brDepot = deposee ? [] : ((s.livre && s.livre.ecritures) || []).filter(e => e.statut === 'brouillard' && String(e.date || '').slice(0, 7) === d.periode);
+    const seuleLeMois = brDepot.length === 1 && /^DECL-/.test(String(brDepot[0].piece || ''));
+    const motifBrDepot = !brDepot.length ? '' : seuleLeMois
+      ? '« Marquer déposée » attend que l\'écriture du mois soit validée : un mois déposé ne bouge plus, elle ne pourrait plus l\'être.'
+      : `« Marquer déposée » attend ${brDepot.length > 1 ? `les ${brDepot.length} écritures` : 'l\'écriture'} ${K.de(K.monthLabel(d.periode))} au brouillard : un mois déposé ne bouge plus, ${brDepot.length > 1 ? 'elles ne pourraient plus être validées' : 'elle ne pourrait plus être validée'}. Valide d'abord, puis marque le mois déposé.`;
     // (1.388.0, issue 6, CAB-9) Qui n'a que la saisie sur ce dossier LIT la déclaration : la préparer, en écrire l'écriture,
     // la marquer déposée ou payée reviennent à qui valide (le serveur les refuse : compta.declarations.preparer). La page le
     // dit AVANT le clic — aucun vert, les quatre boutons éteints (brancherDeclaration) —, au lieu d'un refus après.
@@ -9029,7 +9037,7 @@
     // Une étape FAITE se dit sur son bouton (« ✓ Écriture du mois passée ») ; la phrase n'explique
     // que celles qui ATTENDENT — la première version redisait l'écriture faite et taisait le
     // paiement, qui était pourtant le seul bouton éteint.
-    const motif = lecture ? `Ton rôle sur ce dossier${roleIci ? ` (${roleIci})` : ''} te laisse lire la déclaration. ${cap(reviseurCl(dossier))} la prépare, en écrit l'écriture, la marque déposée puis payée.` : motifPerime || (!posee ? (ecrite ? 'Les deux pense-bêtes attendent la déclaration : prépare-la d\'abord.'
+    const motif = lecture ? `Ton rôle sur ce dossier${roleIci ? ` (${roleIci})` : ''} te laisse lire la déclaration. ${cap(reviseurCl(dossier))} la prépare, en écrit l'écriture, la marque déposée puis payée.` : motifPerime || (posee && motifBrDepot ? (rien && brAvant.length ? `Aucune TVA dans les pièces validées : ${brAvant.length > 1 ? `les ${brAvant.length} pièces` : 'la pièce'} au brouillard n'y ${brAvant.length > 1 ? 'entrent' : 'entre'} pas encore. ` : '') + motifBrDepot : !posee ? (ecrite ? 'Les deux pense-bêtes attendent la déclaration : prépare-la d\'abord.'
       : 'Les trois étapes suivantes attendent la déclaration : prépare-la d\'abord.')
       : !deposee && !payee ? (rien ? (brAvant.length ? `Aucune TVA dans les pièces validées : ${brAvant.length > 1 ? `les ${brAvant.length} pièces` : 'la pièce'} au brouillard n'y ${brAvant.length > 1 ? 'entrent' : 'entre'} pas encore. ` : KC.MOTIF_RIEN_A_ECRIRE + ' ') : '') + '« Marquer payée » attend le dépôt : on ne paie pas ce qu\'on n\'a pas déposé.' : '');
     return `<div class="filters">
@@ -9065,7 +9073,7 @@
         <button class="${cls('ecriture')}" id="dc-ecriture" ${!posee || rien || (ecrite && !aCompleter && !auBrouillard) ? 'disabled' : ''}
           title="${!posee ? 'Prépare la déclaration d\'abord.' : rien ? esc(KC.MOTIF_RIEN_A_ECRIRE) : aCompleter ? 'Une pièce est arrivée après l\'écriture du mois : le complément pose ce qui lui manque, en brouillard.' : ecrite ? 'Elle existe déjà : la refaire compterait la TVA du mois deux fois.' : ''}">${
           rien ? 'Aucune écriture à passer' : aCompleter ? 'Écrire le complément' : auBrouillard ? (complementAuBrouillard ? 'Valider le complément' : 'Valider l\'écriture du mois') : ecrite ? fait(true) + 'Écriture du mois passée' : 'Écrire l\'écriture du mois'}</button>${fleche}
-        <button class="${cls('deposee')}" id="dc-deposee" ${!posee || motifPerime ? 'disabled' : ''} title="${!posee ? 'Prépare la déclaration d\'abord.' : esc(motifPerime)}">${
+        <button class="${cls('deposee')}" id="dc-deposee" ${!posee || motifPerime || motifBrDepot ? 'disabled' : ''} title="${!posee ? 'Prépare la déclaration d\'abord.' : esc(motifPerime || motifBrDepot)}">${
           deposee ? fait(true) + 'Déposée le ' + esc(fmtJour(posee.deposee.le)) + ' — annuler' : 'Marquer déposée'}</button>${fleche}
         ${/* Le bouton du paiement reste ALLUMÉ tant qu'un paiement est posé (T-21) : éteint dès que
               le dépôt est vide, il enfermait dans « payée mais pas déposée » sans aucune issue. */''}

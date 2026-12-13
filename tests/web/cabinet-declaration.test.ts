@@ -195,10 +195,10 @@ describe('la déclaration du mois, à la souris', () => {
 
     // ── Déposée, payée ; dé-pointer le dépôt dé-pointe le paiement ─────────────────────────────────────
     const aujourdhui = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
-    // (1.221.0) Un mois déposé ne bouge plus : tant que le complément est au brouillard, « déposée » le dit et ne pointe rien.
-    await p.locator('#dc-deposee').click();
-    await expect.poll(() => p.locator('#modal-root .modal').innerText()).toMatch(/^Mars 2026 a encore 1 écriture au brouillard[\s\S]*DECL-2026-03-C1[\s\S]*l'écriture du mois ne pourrait plus être validée/);
-    await p.keyboard.press('Escape');
+    // (1.221.0) Un mois déposé ne bouge plus : tant que le complément est au brouillard, « déposée » ne pointe rien.
+    // (1.390.246, essai B n°99) Il le dit AVANT le clic : éteint, et la ligne grise dit ce qu'il attend.
+    await expect.poll(() => p.locator('#dc-deposee').isDisabled()).toBe(true);
+    expect((await p.locator('.dc-motif').innerText()).replace(/\s+/g, ' ')).toContain('« Marquer déposée » attend que l\'écriture du mois soit validée : un mois déposé ne bouge plus, elle ne pourrait plus l\'être.');
     expect((await declarations(cafe, associe))[0]?.deposee.le).toBe('');
     await expect.poll(() => p.locator('#dc-ecriture').innerText()).toBe('Valider le complément');
     await p.locator('#dc-ecriture').click();
@@ -293,6 +293,9 @@ describe('la déclaration du mois, à la souris', () => {
     expect(await p.locator('[data-cp-mois="2026-10"] small').innerText()).toBe('à réviser');
     const motif = (await p.locator('.dc-motif').innerText()).replace(/\s+/g, ' ');
     expect(motif).toContain('Aucune TVA dans les pièces validées : la pièce au brouillard n\'y entre pas encore.');
+    // (1.390.246) Et « Marquer déposée » attend cette pièce : il le dit avant le clic, éteint.
+    expect(motif).toContain('« Marquer déposée » attend l\'écriture d\'octobre 2026 au brouillard');
+    expect(await p.locator('#dc-deposee').isDisabled()).toBe(true);
     expect(motif).not.toContain('Ce mois ne porte aucune TVA');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-declaration-brouillard.png') });
     expect(erreurs).toEqual([]);

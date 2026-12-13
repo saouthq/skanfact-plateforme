@@ -35746,6 +35746,16 @@ prouver $'V10FH une autre devise comparée au livre en dinars' modules/socle/mot
   $'if (!a) return 0;' \
   $'(1.390.245, essai A) ce que le livre du cabinet'
 
+# 1.390.246 : « Marquer déposée » dit avant le clic qu'une écriture du mois attend au brouillard (essai B n°99)
+prouver $'V10FI le bouton allumé malgré le brouillard' modules/socle/ecrans/cabinet/app-1.js \
+  $'${!posee || motifPerime || motifBrDepot ? \'disabled\' : \'\'}' \
+  $'${!posee || motifPerime ? \'disabled\' : \'\'}' \
+  $'une pièce de mars au brouillard'
+prouver $'V10FI la ligne grise tait le brouillard' modules/socle/ecrans/cabinet/app-1.js \
+  $'(posee && motifBrDepot ? (rien && brAvant.length' \
+  $'(false && motifBrDepot ? (rien && brAvant.length' \
+  $'une pièce de mars au brouillard'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
