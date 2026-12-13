@@ -412,3 +412,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Corrigé par le lot 1.390.242, vérifié le 02/11/2028
 
 101 (**corrigé, vérifié**) : deux factures de même montant sont départagées par la référence du libellé (« réf. K-2805-007 au libellé »), les deux virements passent en « Proposées » et se valident d'un clic.
+
+### Ajout du 03/11/2028
+
+102 (retiré). **Le point 102 (« le plan du Café n'a pas de caisse, donc le guide tombe sur le 53100000 ») est faux** : le 54000000 existe maintenant dans le plan du Café (créé par l'OD n° 22 du 28/10), et le guide « Z du soir » propose encore, trois fois sur trois, le 53100000 pour le TTC entier. C'est le guide qui est en dur sur le compte de banque (point 100 inchangé).
