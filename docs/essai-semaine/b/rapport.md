@@ -424,3 +424,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 08/11/2028
 
 104. **Les brouillons de doublon restent comptés dans « en attente d'émission »** (Dar Jerba : « 3 736,300 DT en attente d'émission » = un brouillon qui double FAC-2028-001, plus un brouillon de 1,000 DT, datés du 03/07) ; la fenêtre d'émission détecte parfaitement le doublon (« FAC-2028-001 porte déjà ce montant… ») mais la bannière des brouillons ne propose pas « Supprimer ce brouillon : il double la FAC-2028-001 ». Et la case « L'envoyer par e-mail » de la fenêtre d'émission est cochée d'office.
+
+### Ajout du 13/11/2028
+
+105. **Rien ne dit qu'un client de caisse a envoyé dix jours de Z sur trente et un** : la déclaration d'octobre du Café se dépose exacte sur ce qui a été envoyé (TVA 320,693), le tableau de bord affiche « pièces manquantes 0 », et la relance ne sait pas combien de fermetures un café doit envoyer. Il faudrait une attente par client de caisse (« un Z par jour d'ouverture ») ou, à défaut, une alerte « seulement 10 jours de caisse sur 31 ce mois-ci » au moment de préparer.
