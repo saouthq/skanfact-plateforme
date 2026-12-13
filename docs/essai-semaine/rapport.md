@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 26/10/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 31/10/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -176,9 +176,10 @@
 - **Lots rejoués, corrigés et vérifiés** : **.238** (la prévision ne compte plus une déclaration que le cabinet a payée ; le formulaire de dépense dit « en espèces : sortira de « Compte courant » (tu n'as pas de caisse) » avant le geste) ; **.239** (« Ton cabinet rapproche aussi ta banque : relevés jusqu'au 03/08, 41 lignes rapprochées sur 48. Ce pointage-ci est le tien, à part du sien »).
 - **Nouveau, gênant** : l'émission d'une facture datée d'un mois que le cabinet a déposé n'avertit que de la numérotation, pas du dépôt ; la trésorerie de la gérante ne lisait pas la banque de son cabinet (corrigé en .239) ; les espèces déjà payées avant la création de la caisse ne passent pas à la caisse.
 
-## 4 undecies. Septembre 2028 (23/09 → 30/09) et début d'octobre
+## 4 undecies. Fin septembre et octobre 2028 (23/09 → 31/10)
 
 - **Joué** : validation du lot de septembre au cabinet (n° 105 à 109), contre-passation, arriéré de banque de juillet (4 lignes, boucle question-réponse), pointage de septembre (26 journées en 2 clics), trois bulletins (4 clics, 15 s), salaires d'août payés (2 clics), déclaration de septembre déposée et payée le 02/10 (7 clics, 27 s).
+- **Joué en octobre** : la déclaration de septembre (02/10), la CNSS du T3 (gérante), les relances et le rattrapage de 17 règlements lettrés par le cabinet, la fiche client et son relevé, le stock du magasinier (casse, inventaire), le congé d'une salariée, le devis → facture, la facture du contrat, la clôture de juin à septembre par la gérante, le relevé de septembre et d'octobre importés (preuve de solde), le reclassement d'une TVA, les statistiques, le pointage et les bulletins d'octobre.
 - **Rien de nouveau côté lots** : aucun lot sur `dev` depuis 1.390.239.
 - **Toujours là** (les deux premiers du classement ci-dessus) : la TFP/FOPROLOS (139,500 DT par mois, portés au 4335 par l'écriture de paie) manquent au total de la déclaration, déclarée « payée » sans eux ; « Traiter le premier » rouvre une ligne déjà rapprochée.
 - **Nouveau, gênant, voire bloquant pour une clôture** *(10/10/2028)* : le cabinet peut écrire à la banque une écriture **dans un mois déjà déposé** (avertissement orange, ou aucun avec « Écrire et rapprocher »), elle est rapprochée, puis **ne peut jamais être validée** (« *Juillet est déjà déclaré : elle reste au brouillard* ») ; la fenêtre de validation promet « elles ne seront pas validées » mais propose le bouton, et rien n'indique « Reprendre dans la grille » (redater en octobre) ni « rouvrir juillet ». Quinze brouillards dorment ainsi dans un mois déposé.
