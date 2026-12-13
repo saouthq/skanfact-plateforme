@@ -1764,6 +1764,30 @@
       if (poses.length) await appel('POST', `/entreprises/${o.dossierId}/compta/releves/${o.releveId}/rapprochements`, { poses });
       return { ok: true, livre: await livreDe(o.dossierId, o.annee) };
     },
+    // (1.390.240, essai B point 88) Les règlements de factures de « Valider les N » : chaque écriture part au serveur,
+    // puis UN rapprochement pour toutes, et le livre se relit deux fois (et non deux fois par ligne : seize lignes d'un
+    // dossier de trois ans prenaient 25 s, et l'écran changeait en cours de route). Une écriture gardée sur le poste
+    // (pas de réseau) ne se rapproche pas encore : elle est rendue à part.
+    reglerPlusieurs: async (/** @type {any} */ o) => {
+      /** @type {{ ligneId: string, id: string }[]} */ const ecrites = [];
+      /** @type {{ ligneId: string, id: string }[]} */ const gardees = [];
+      for (const r of (o.reglements || [])) {
+        const ecriture = versLeServeur(r.ec);
+        const choisi = idDuPoste();
+        try {
+          const x = await appel('POST', `/entreprises/${o.dossierId}/compta/ecritures`, { ...ecriture, id: choisi });
+          ecrites.push({ ligneId: r.ligneId, id: x.id });
+        } catch (e) {
+          if (!(/** @type {any} */ (e).horsLigne)) throw Object.assign(/** @type {any} */ (e), { ecrites });
+          await garderSansReseau(o.dossierId, choisi, ecriture);
+          gardees.push({ ligneId: r.ligneId, id: choisi });
+        }
+      }
+      const livre = await livreDe(o.dossierId, o.annee);
+      const poses = ecrites.map((x) => ({ ligne: x.ligneId, ecritureLigne: ligneDuLivre(livre, x.id, 0), niveau: 'certain', auto: false }));
+      if (poses.length) await appel('POST', `/entreprises/${o.dossierId}/compta/releves/${o.releveId}/rapprochements`, { poses });
+      return { ok: true, ecrites, gardees, livre: poses.length ? await livreDe(o.dossierId, o.annee) : livre };
+    },
     rapprocherAuto: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
       /** @type {any} */ const K = /** @type {any} */ (window).CabCore;
@@ -2410,8 +2434,12 @@
     // calendrier des Échéances) ; les mois dont la déclaration est déposée (brique 48) ; ce que le livre
     // sait des salariés, mois par mois (brique 54) : la CNSS ne se réclame qu'aux employeurs.
     questionsEnAttente: async () => {
-      const [r, index] = await Promise.all([appel('GET', `/cabinets/${cabinetId}/questions`), indexDesLivres()]);
+      // (1.390.240) Et les accusés CNSS rangés au classeur : le trimestre est déposé (une lecture refusée n'en dit rien).
+      const [r, index, acc] = await Promise.all([appel('GET', `/cabinets/${cabinetId}/questions`), indexDesLivres(),
+        appel('GET', `/cabinets/${cabinetId}/accuses-cnss`).catch(() => ({ accuses: [] }))]);
       const questions = new Map((r.dossiers || []).map((/** @type {any} */ x) => [x.entreprise, x]));
+      /** @type {Map<string, string[]>} */ const accusesCnss = new Map();
+      for (const a of (acc && acc.accuses) || []) accusesCnss.set(a.dossier, [...(accusesCnss.get(a.dossier) || []), String(a.periode)]);
       return [...dossiers.values()].map((d) => {
         const q = questions.get(d.id) || { ouvertes: 0, enRetard: 0, repondues: 0, attendDepuis: null };
         /** @type {any[]} */ const exercices = (index[d.id] || { exercices: [] }).exercices;
@@ -2420,8 +2448,8 @@
         // (1.168.0) Ses mois, pour les Échéances : les écritures, celles au brouillard, la déclaration posée.
         /** @type {Record<string, any>} */ const parMois = {};
         for (const e of exercices) for (const [m, x] of Object.entries(e.production)) parMois[m] = { ecritures: x.ecritures, brouillards: x.brouillards, declaration: x.declaration || null };
-        return { dossierId: d.id, name: d.name, ouvertes: q.ouvertes, enRetard: q.enRetard, attendDepuis: q.attendDepuis ? Date.parse(q.attendDepuis) || null : null, repondues: q.repondues, employeur, tenu: d.manual ? { exercices } : null, declares, mois: parMois };
-      }).filter((x) => x.ouvertes || x.repondues || Object.keys(x.employeur).length || (x.tenu && x.tenu.exercices.length) || x.declares.length || Object.keys(x.mois).length);
+        return { dossierId: d.id, name: d.name, accusesCnss: accusesCnss.get(d.id) || [], ouvertes: q.ouvertes, enRetard: q.enRetard, attendDepuis: q.attendDepuis ? Date.parse(q.attendDepuis) || null : null, repondues: q.repondues, employeur, tenu: d.manual ? { exercices } : null, declares, mois: parMois };
+      }).filter((x) => x.ouvertes || x.repondues || Object.keys(x.employeur).length || (x.tenu && x.tenu.exercices.length) || x.declares.length || x.accusesCnss.length || Object.keys(x.mois).length);
     },
 
     // ── L'exercice (brique 45) : ses contrôles, ses états et ses à-nouveaux calculés par la v10 sur le

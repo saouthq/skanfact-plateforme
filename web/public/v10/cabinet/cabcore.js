@@ -1209,7 +1209,7 @@
     // plus qu'un état. Une échéance proche mais complète n'a pas à crier.
     // La MÊME connaissance des employeurs que la page Échéances : un compteur et la liste qu'il
     // annonce se calculent avec la même fonction ET les mêmes données (règle 6.8.1).
-    const urgente = echeances(state, todayIso, { avant: 1, apres: 1, employeurs: (opts || {}).employeurs, tenus: (opts || {}).tenus, declares: (opts || {}).declares })
+    const urgente = echeances(state, todayIso, { avant: 1, apres: 1, employeurs: (opts || {}).employeurs, tenus: (opts || {}).tenus, declares: (opts || {}).declares, cnssDeposes: (opts || {}).cnssDeposes })
       // Un mois qu'un dossier TENU AU CABINET attend encore de saisir bloque la déclaration autant
       // qu'un paquet qui n'est pas arrivé (10.12.0) — mais il ne se dit pas pareil : on ne l'a pas
       // « envoyé », on ne l'a pas saisi.
@@ -1646,10 +1646,14 @@
         // qui sont tous comptés faute de savoir (trouvé en testant comme un humain).
         const connus = employeurs.length - inconnus;
         const prudence = `${pl(inconnus, 'client')} dont le trimestre n'est pas encore saisi ici ${inconnus > 1 ? 'sont comptés' : 'est compté'} par prudence`;
+        // (1.390.240, essai B point 75) L'accusé CNSS rangé au classeur dit le trimestre déposé : sans lui, la CNSS restait
+        // « en retard de 62 jours » chaque matin pour des dossiers dont la Paie disait « Déposée ».
+        const finTrim = moisTrim[moisTrim.length - 1];
+        const cnssDeposes = employeurs.filter(d => ((opts.cnssDeposes || {})[d.id] || []).includes(finTrim));
         if (employeurs.length) out.push(ligneEcheance('cnss', `CNSS du ${trim}${trim === 1 ? 'ᵉʳ' : 'ᵉ'} trimestre`, dayOf(depot, cfg.cnssDay), moisTrim, employeurs, t, attendus,
           !inconnus ? 'Déclaration sociale trimestrielle des clients employeurs : leur Paie ou leurs comptes de rémunération le disent.'
             : !connus ? `Déclaration sociale trimestrielle des clients employeurs. ${inconnus > 1 ? `Le trimestre de ces ${inconnus} clients n'est pas encore saisi ici : ils sont comptés` : 'Le trimestre de ce client n\'est pas encore saisi ici : il est compté'} par prudence.`
-              : `Déclaration sociale trimestrielle des clients employeurs : ${pl(connus, 'client')} d'après ${connus > 1 ? 'leur Paie ou leurs comptes' : 'sa Paie ou ses comptes'} de rémunération, et ${prudence}.`));
+              : `Déclaration sociale trimestrielle des clients employeurs : ${pl(connus, 'client')} d'après ${connus > 1 ? 'leur Paie ou leurs comptes' : 'sa Paie ou ses comptes'} de rémunération, et ${prudence}.`, cnssDeposes));
       }
     }
     // Les échéances ANNUELLES déclarées par le cabinet, régime par régime. Elles portent sur

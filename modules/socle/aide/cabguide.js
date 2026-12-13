@@ -378,7 +378,7 @@
         <li><b>Échéances</b> rattache chaque date de dépôt aux clients dont un mois n'a <i>aucune écriture</i>. Un calendrier papier te donne la date ; celui-ci te donne la date <b>et</b> la liste de ceux qu'il faut relancer avant. Les jours proposés suivent l'usage tunisien — <b>À VÉRIFIER</b>, ils dépendent de la forme juridique et du régime.</li>
         <li><b>Relances</b> réunit les clients dont un mois passé est vide, avec le message déjà écrit : il nomme les mois, et la relance est notée dans la fiche du client.</li>
       </ul>
-      <p class="small">L'export des écritures de tous tes clients en un seul fichier, pour ton logiciel, n'est pas encore dans la version en ligne.</p>` },
+      <p class="small">Les écritures d'un mois de tous tes clients, en un seul fichier pour ton logiciel : menu « Le cabinet › Export des écritures » (ou Ctrl K, « export »).</p>` },
     {
       id: 'definitif', t: 'Validé ou à valider',
       s: 'Un mois validé ne bougera plus ; un mois à valider attend ton geste', couleur: 'th-encaisser', geste: { label: 'Voir mes dossiers', hash: '#/' },

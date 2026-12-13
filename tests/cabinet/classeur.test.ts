@@ -375,4 +375,21 @@ describe('le classeur d\'un dossier', () => {
     expect(((await range(d.associe.jeton)).corps.pieces as unknown[] | undefined) ?? []).toEqual([]);
     expect((await range(d.autre.jeton)).statut).toBeGreaterThanOrEqual(403);
   });
+
+  // (1.390.240, essai B point 75) Les accusés CNSS rangés, pour tout le portefeuille : le dossier et le dernier mois du
+  // trimestre, lus par les Échéances ; une autre pièce du mois n'en est pas un ; un autre cabinet ne les lit pas.
+  it('les accusés CNSS rangés du portefeuille : un par dossier et trimestre ; rien d\'autre ; pas pour un autre cabinet', async () => {
+    const d = await unDossier();
+    const deposer = (corps: Record<string, unknown>) => appeler('POST', `/cabinets/${d.cab}/classeur/${d.ent}/documents`, d.associe.jeton, { nom: 'accuse.pdf', contenu: PDF, ...corps });
+    const lire = async (jeton = d.associe.jeton, cab = d.cab) => appeler('GET', `/cabinets/${cab}/accuses-cnss`, jeton);
+    expect((await lire()).corps.accuses).toEqual([]);
+    expect((await deposer({ rubrique: 'accuse', periode: '2026-06', titre: 'L\'accusé CNSS du 2e trimestre 2026' })).statut).toBe(201);
+    expect((await deposer({ rubrique: 'accuse', periode: '2026-07', titre: 'L\'accusé de la déclaration de juillet' })).statut).toBe(201);
+    expect((await deposer({ rubrique: 'piece', periode: '2026-09', titre: 'L\'accusé CNSS du 3e trimestre 2026' })).statut).toBe(201);
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2026-06' }]);
+    // Une personne d'un autre cabinet qui vise celui-ci : rien (la liste vide, comme le portefeuille qu'elle n'a pas).
+    const etranger = await lire(d.autre.jeton, d.cab);
+    expect(etranger.statut >= 403 || JSON.stringify(etranger.corps.accuses) === '[]').toBe(true);
+    expect((await lire(d.autre.jeton, d.cab2)).corps.accuses).toEqual([]);
+  });
 });

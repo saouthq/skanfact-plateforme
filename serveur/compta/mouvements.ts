@@ -130,9 +130,28 @@ export function ecrituresDOuverture(famille: string, cle: string, a: unknown, p:
   return [{ journal: j.journal, date: jour, origineType: 'mouvement', origine: famille, piece: 'OUVERTURE', tiers: null, libelle: entree,
     lignes: [{ compte: debit, libelle: entree, debit: montant, credit: 0n, tauxTva: null }, { compte: credit, libelle: entree, debit: 0n, credit: montant, tauxTva: null }] }];
 }
+// (1.390.240, essai B du 19/09/2028) Ce qu'une famille d'ouverture a de VALIDÉ dans la période close (ou avant le livre)
+// y reste : la règle « pas de solde de départ dans la période close » dit de ne pas en proposer, pas de défaire celui
+// qui y est. Créer la caisse de Dar Jerba en 2028 touchait le compte de la banque, et contre-passait au 01/01/2028
+// l'ouverture validée de 2026 (48 215,640 DT, au compte d'attente). Le brouillard de la famille, lui, se recalcule.
+async function valideesFigees(tx: Transaction, entreprise: string, famille: string, borne: Borne): Promise<EcritureAEcrire[]> {
+  const jusqua = [borne.debutDuLivre, borne.closJusqua].filter((x): x is string => !!x).sort().pop();
+  if (!jusqua) return [];
+  const r = await tx.query<{ journal: EcritureAEcrire['journal']; date: string; origine: string; piece: string | null; tiers: string | null; libelle: string; lignes: { compte: string; libelle: string; debit: string; credit: string; taux_tva: string | null }[] }>(
+    `select e.journal, e.date_ecriture::text date, e.origine::text origine, e.piece, e.tiers::text tiers, e.libelle,
+            (select jsonb_agg(jsonb_build_object('compte', l.compte, 'libelle', l.libelle, 'debit', l.debit::text, 'credit', l.credit::text, 'taux_tva', l.taux_tva::text) order by l.rang)
+               from compta.ligne l where l.ecriture = e.id) lignes
+       from compta.ecriture e
+      where e.entreprise = $1 and e.famille = $2 and e.statut = 'validee' and e.origine_type = 'mouvement' and e.date_ecriture <= $3::date
+        and not exists (select 1 from compta.ecriture c where c.entreprise = e.entreprise and c.origine_type = 'contre_passation' and c.origine = e.id and c.statut = 'validee')
+      order by e.date_ecriture, e.rang`, [entreprise, famille, jusqua]);
+  return r.rows.map((e) => ({ journal: e.journal, date: e.date, origineType: 'mouvement', origine: e.origine, piece: e.piece, tiers: e.tiers, libelle: e.libelle,
+    lignes: e.lignes.map((l) => ({ compte: l.compte, libelle: l.libelle, debit: BigInt(l.debit), credit: BigInt(l.credit), tauxTva: l.taux_tva === null ? null : BigInt(l.taux_tva) })) }));
+}
 async function ecrireLOuverture(tx: Transaction, entreprise: string, cle: string, contenu: unknown, p: PlanDuDossier, borne: Borne) {
   const famille = familleDOuverture(entreprise, cle);
-  await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDOuverture(famille, cle, contenu, p, borne));
+  const figees = await valideesFigees(tx, entreprise, famille, borne);
+  await ecrireFamille(tx, entreprise, famille, [...figees, ...(contenu === null ? [] : ecrituresDOuverture(famille, cle, contenu, p, borne))]);
 }
 
 async function ecrireLeMouvement(tx: Transaction, entreprise: string, cle: string, contenu: unknown, p: PlanDuDossier, ctx: Contexte) {

@@ -163,4 +163,28 @@ describe('le solde de départ d\'un compte de trésorerie, au brouillard du Cabi
     await enTantQue(pool, proprio, (tx) => appliquer(tx, ent, proprio, nouveaux('accounts', [salon])));
     expect(await ouvertures()).toEqual(avantSalon);
   }, 240_000);
+
+  // (1.390.240, essai B du 19/09/2028) Un solde de départ VALIDÉ dans la période close ne se contre-passe pas quand son compte
+  // change : créer la caisse de Dar Jerba en 2028 contre-passait au 01/01/2028 l'ouverture validée de la banque de 2026.
+  it('un solde de départ validé dans la période close reste quand son compte change (ni contre-passé, ni proposé à nouveau)', async () => {
+    await exemple();
+    // Toutes les écritures de pièce « OUVERTURE », contre-passations comprises (`tenues` ne lit que les mouvements).
+    const ouvertures = async () => (await admin.query(`select e.journal, e.date_ecriture::text date, e.statut, l.compte, l.debit::text debit, l.credit::text credit
+      from compta.ecriture e join compta.ligne l on l.ecriture = e.id where e.entreprise = $1 and e.piece = 'OUVERTURE'`, [ent])).rows
+      .map((l) => `${l.date} ${l.journal} ${l.compte} ${l.debit}/${l.credit} ${l.statut}`).sort();
+    const rev = async (cle: string) => Number((await admin.query(`select revision from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2`, [ent, cle])).rows[0].revision);
+    const marche = { id: 'caisse-marche', name: 'Caisse du marché', kind: 'caisse', opening: 50, openingDate: '2026-12-05' };
+    await enTantQue(pool, proprio, (tx) => appliquer(tx, ent, proprio, nouveaux('accounts', [marche])));
+    // (le cas précédent a clos jusqu'au 30/11 : on valide la suite, jusqu'au 10/12)
+    await enTantQue(pool, proprio, (tx) => tx.query(`select compta.valider($1, '2026-12-10')`, [ent]));
+    const validees = await ouvertures();
+    expect(validees.filter((l) => l.startsWith('2026-12-05'))).toEqual(['2026-12-05 CA 471 0/50000 validee', '2026-12-05 CA 54 50000/0 validee']);
+    // Le compte change (un nom, comme la caisse créée à côté touchait la banque) : rien ne bouge au livre.
+    await enTantQue(pool, proprio, async (tx) => appliquer(tx, ent, proprio, [{ collection: 'accounts', cle: marche.id, rang: 0, revision: await rev(marche.id), contenu: encoder({ ...marche, name: 'Caisse du marché central' }) }]));
+    expect(await ouvertures()).toEqual(validees);
+    // Une caisse de plus, ouverte après la clôture : elle seule arrive au brouillard.
+    const terrasse = { id: 'caisse-terrasse', name: 'Caisse de la terrasse', kind: 'caisse', opening: 80, openingDate: '2026-12-12' };
+    await enTantQue(pool, proprio, (tx) => appliquer(tx, ent, proprio, nouveaux('accounts', [terrasse])));
+    expect((await ouvertures()).filter((l) => !validees.includes(l))).toEqual(['2026-12-12 CA 471 0/80000 brouillard', '2026-12-12 CA 54 80000/0 brouillard']);
+  }, 240_000);
 });

@@ -35662,6 +35662,29 @@ prouver $'v10 1.390.239 : la lecture ne redessine pas' modules/socle/ecrans/entr
   $'void 0;' \
   $'la trésorerie vide part du solde'
 
+# V10FC (1.390.240, essai B du 18-19/09/2028) : « Valider les N » d'un geste, l'ouverture validée qui ne se contre-passe plus, l'accusé CNSS rangé.
+prouver $'v10 1.390.240 : valider les N se reclique pendant qu il travaille' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (banqueState.validation) return;
+      banqueState.validation = true;
+      $$(\'[data-bq-valider]\', el).forEach(b => { b.disabled = true; b.textContent = `Rapprochement de ${pl(choisies.length, \'ligne\', \'lignes\')}…`; });' \
+  $'      banqueState.validation = true;' \
+  $'« Valider les N » rapproche les N lignes'
+prouver $'v10 1.390.240 : le lot de reglements relit le livre a chaque ligne' web/public/plateforme/pont-cabinet.js \
+  $'          ecrites.push({ ligneId: r.ligneId, id: x.id });' \
+  $'          ecrites.push({ ligneId: r.ligneId, id: x.id }); await livreDe(o.dossierId, o.annee);' \
+  $'« Valider les N » rapproche les N lignes'
+prouver $'v10 1.390.240 : une ouverture validee dans la periode close se contre-passe' serveur/compta/mouvements.ts \
+  $'  const figees = await valideesFigees(tx, entreprise, famille, borne);' \
+  $'  const figees: EcritureAEcrire[] = [];' \
+  $'un solde de départ validé dans la période close'
+prouver $'v10 1.390.240 : l accuse CNSS range ne dit pas le trimestre depose' web/public/v10/cabinet/cabcore.js \
+  $'const cnssDeposes = employeurs.filter(d => ((opts.cnssDeposes || {})[d.id] || []).includes(finTrim));' \
+  $'const cnssDeposes = [];' \
+  $'range Dar Jerba parmi les déposés'
+prouver $'v10 1.390.240 : tout accuse du mois passe pour un accuse CNSS' serveur/cabinet/classeur.ts \
+  $'and d.titre like \'L\'\'accusé CNSS du %\'' \
+  $'and true' \
+  $'les accusés CNSS rangés du portefeuille'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

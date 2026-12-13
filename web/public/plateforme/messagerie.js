@@ -1403,7 +1403,9 @@
           const vus = l.slice(0, 6);
           z.innerHTML = `<b>Ce que ton cabinet a rangé</b><span>${l.length > 1 ? `${l.length} pièces` : 'Une pièce'} dans ton dossier, par ${esc(l[0].cabinet)}.</span>
             <ul class="msg-range-l">${vus.map((x, i) => `<li><button type="button" class="msg-lien" data-msg-range-i="${i}">${esc(x.titre)}</button><small>${esc(x.sorte === 'message'
-              ? `jointe à ton achat ${x.ecriture || ''} le ${jour(x.jointeLe || x.deposeLe)}`
+              // (1.390.240, essai B point 87) « ton achat » seulement quand c'est un achat : « jointe à ton achat Z-2408 » disait
+              // d'une fermeture de caisse qu'elle était un achat. Sinon, la pièce de l'écriture, telle quelle.
+              ? `jointe à ${x.achat ? `ton achat ${x.ecriture || x.achat}` : x.ecriture ? `ta pièce ${x.ecriture}` : 'ton dossier'} le ${jour(x.jointeLe || x.deposeLe)}`
               : `${x.rubrique === 'permanent' ? 'dossier permanent' : x.rubrique === 'courrier' ? 'un courrier' : x.rubrique === 'accuse' ? 'accusé de dépôt' : 'une pièce'}${x.ecriture ? `, jointe à ${x.ecriture}` : ''} · le ${jour(x.deposeLe)}`)}</small></li>`).join('')}</ul>
             ${l.length > vus.length ? `<small>et ${l.length - vus.length} autre${l.length - vus.length > 1 ? 's' : ''}, dans le classeur de ton cabinet.</small>` : ''}`;
           z.hidden = false;

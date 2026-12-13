@@ -1790,7 +1790,7 @@
   function prioritesDuJour() {
     const ids = new Set(mesDossiers().map(d => d.id));
     const todo = K.cabinetTodo({ ...S, dossiers: (S.dossiers || []).filter(d => ids.has(d.id)) }, null,
-      { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+      { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
     const urgent = [], avoir = [];
     const nomDe = id => ((S.dossiers || []).find(d => d.id === id) || {}).name || '';
     for (const t of todo) {
@@ -1861,7 +1861,7 @@
   }
   function echeancesDeLaSemaine() {
     const ids = new Set(mesDossiers().map(d => d.name));
-    return K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() })
+    return K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })
       .filter(e => !e.passee && e.jours <= 7 && [...e.manquants, ...e.aSaisir, ...e.provisoires].some(n => ids.has(n)));
   }
 
@@ -2760,7 +2760,7 @@
     const garde = x => !tbState.qui || (x.dossiers ? x.dossiers.some(d => (equipeDe(d).suit || {}).id === tbState.qui) : !x.dossier || (equipeDe(x.dossier).suit || {}).id === tbState.qui);
     const u = pri.urgent.map((x, i) => [x, i]).filter(([x]) => garde(x)), v = pri.avoir.map((x, i) => [x, i]).filter(([x]) => garde(x));
     if (!u.length && !v.length) {
-      const prochaine = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() }).find(e => !e.passee);
+      const prochaine = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() }).find(e => !e.passee);
       return `<div class="ajour" id="tb-afaire">${icB('coche', 22, 2.4)}<span class="txt"><b>Rien d'urgent ni à voir aujourd'hui</b><span>${prochaine ? `Prochaine échéance : ${esc(prochaine.label)}, le ${esc(fmtJourCourt(prochaine.date))}.` : 'Aucune échéance à venir dans le calendrier.'}</span></span></div>`;
     }
     return `<div class="panel tb-afaire" id="tb-afaire"><div class="a-bloc-t"><h2>À faire maintenant ${info('tb.afaire')}</h2><span class="small muted">le plus pressé d'abord</span></div>
@@ -3037,7 +3037,7 @@
     const aClasserTout = garder(piecesLues.pieces || []);
     const source = garder((classees ? (st.classees || { pieces: [] }) : piecesLues).pieces || []).map(p => ({ ...p, genre: genrePiece(p) }));
     const presse = new Map();
-    const echeances = classees || !source.length ? [] : K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const echeances = classees || !source.length ? [] : K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
     for (const p of source) if (!presse.has(p.entreprise)) presse.set(p.entreprise, classees ? null : presseDe(dossierDe(p.entreprise), echeances));
     const FILTRES = [['tout', 'Tout', () => true], ['saisir', 'À saisir', p => p.genre === 'achat' || p.genre === 'ticket'], ['verifier', 'À vérifier', p => p.genre === 'rangee'],
       ['releves', 'Relevés', p => p.genre === 'releve'], ['autres', 'Autres', p => p.genre === 'doc']];
@@ -3702,7 +3702,7 @@
       q: listState.q, withArchived: listState.withArchived, onlySkanfact: listState.onlySkanfact,
       sort: listState.sort, desc: listState.desc
     });
-    const todo = K.cabinetTodo(S, null, { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const todo = K.cabinetTodo(S, null, { questions: questionsAttente, employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
     // Tes premiers pas (10.14.0), quand le portefeuille a déjà des dossiers : UNE ligne de « À faire »,
     // juste après ce qui presse — jamais un panneau qui repousserait la liste des clients sous la ligne
     // de flottaison (9.4.4).
@@ -3903,7 +3903,7 @@
   // « Pièces manquantes » du tableau de bord (1.388.82, CE-02) : deux règles donnaient deux comptes sous le même mot.
   function reclamesDuPortefeuille() {
     const retard = new Map(), sansPieces = new Map();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() })) {
+    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
       for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
       // (1.340.0) Le mois en retard dont rien n'est arrivé (la règle des Échéances, `manquants`) : seul celui-là se réclame au
@@ -4426,7 +4426,7 @@
   // Les mois en retard de chaque dossier : la même lecture que la liste des Dossiers (K.echeances).
   function retardsConnus() {
     const retard = new Map(), tenus = tenusConnus(), declares = declaresConnus();
-    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus, declares })) {
+    for (const e of K.echeances(S, null, { employeurs: employeursConnus(), tenus, declares, cnssDeposes: accusesCnssConnus() })) {
       if (!e.passee || e.toutDepose || !/^tva-/.test(e.id)) continue;
       for (const nom of e.restants || []) retard.set(nom, [...(retard.get(nom) || []), e.mois[e.mois.length - 1]].sort());
     }

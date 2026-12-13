@@ -90,7 +90,7 @@
     echeances: { titre: 'Les échéances', resume: 'Les dates fiscales du mois, et qui n\'a pas ses pièces avant.',
       texte: '<p>Un calendrier, tu en as déjà un. Ce que personne ne fait pour toi : <b>nommer les clients dont tu n\'as pas les pièces</b> avant chaque échéance — TVA, CNSS, déclarations annuelles.</p><p>Tu pointes chaque dépôt : c\'est un pense-bête, SkanFact ne dépose rien.</p>' },
     ecritures: { titre: 'L\'export d\'écritures', resume: 'Les écritures de plusieurs clients, en un fichier pour ton logiciel.',
-      texte: '<p>Les écritures de tous tes clients sur une période, regroupées <b>dans le format de ton logiciel</b>, en un seul fichier : pas encore dans la version en ligne.</p><p>En attendant, les écritures de chaque client se lisent dans sa comptabilité, au livre-journal.</p>' },
+      texte: '<p>Les écritures de tous tes clients sur une période, <b>en un seul fichier</b> (CSV : le client et le mois devant chaque ligne), à importer dans ton logiciel.</p><p>Les écritures d\'un seul client se lisent aussi dans sa comptabilité, au livre-journal.</p>' },
     production: { titre: 'Le tableau de bord', resume: 'Ce qui est à faire maintenant, puis où en est chaque dossier, mois par mois.',
       texte: '<p>La page d\'arrivée du cabinet. En haut, <b>ce qui est à faire maintenant</b>, le plus pressé d\'abord. Puis la campagne de déclarations du mois, la grille des dossiers (pour chaque mois, l\'étape atteinte), la charge de chacun et les prochaines dates.</p><p>Le choix d\'une personne, en haut, vaut pour toute la page : c\'est <b>son « À faire »</b>.</p>' },
     reglages: { titre: 'Les réglages', resume: 'Ton cabinet, ta comptabilité, tes données, l\'application.',

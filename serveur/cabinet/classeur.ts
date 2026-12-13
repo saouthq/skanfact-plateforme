@@ -112,6 +112,22 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
     },
   });
 
+  // (1.390.240, essai B, point 75) Les accusés CNSS rangés au classeur, pour tout le portefeuille : le dossier et le dernier
+  // mois du trimestre. Les Échéances et le tableau de bord réclamaient « CNSS du 2ᵉ trimestre — en retard de 62 jours » à des
+  // dossiers dont l'accusé était rangé (la Paie disait « Déposée ») : ils ne lisaient que le pointage des Échéances.
+  ajouter({
+    methode: 'GET', chemin: '/cabinets/:cabinet/accuses-cnss', geste: 'compte.cabinets.voir',
+    traiter: async ({ params }, tx) => {
+      if (!tx || !uuid.safeParse(params.cabinet).success) return introuvable;
+      const lignes = (await tx.query(`select distinct d.entreprise, d.periode from cabinet.document d
+          join socle.portefeuille($1) p on p.entreprise = d.entreprise and p.statut = 'actif'
+         where d.cabinet = $1 and d.rubrique = 'accuse' and d.remplace_par is null and d.periode is not null
+           and d.titre like 'L''accusé CNSS du %'
+         order by d.entreprise, d.periode`, [params.cabinet ?? ''])).rows as { entreprise: string; periode: string }[];
+      return { corps: { accuses: lignes.map((l) => ({ dossier: l.entreprise, periode: l.periode })) } };
+    },
+  });
+
   // Un document, en base 64 (l'écran le montre ou l'enregistre).
   ajouter({
     methode: 'GET', chemin: '/cabinets/:cabinet/classeur/:dossier/documents/:document', geste: 'compte.cabinets.voir',

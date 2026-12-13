@@ -450,7 +450,7 @@
   // `suspens`) : l'écran ne refait aucun calcul de son côté.
   // `pieces` : les factures cochées en face d'une ligne (1.208.0), une liste par ligne ; `toutes` : la ligne dont on montre
   // toutes les pièces non réglées (« Partager entre plusieurs pièces »).
-  const banqueState = { importer: false, etat: '', etatJoint: null, regles: '', nouvelle: null, nouvelleVoir: false, releve: '', filtre: '', sel: '', coches: new Set(), voirFaites: false, cherche: '', choix: {}, pieces: {}, remise: {}, toutes: '', annonce: null, gestesReleve: null };
+  const banqueState = { importer: false, etat: '', etatJoint: null, regles: '', nouvelle: null, nouvelleVoir: false, releve: '', filtre: '', sel: '', coches: new Set(), voirFaites: false, cherche: '', choix: {}, pieces: {}, remise: {}, toutes: '', annonce: null, gestesReleve: null, validation: false };
 
   const svgBq = (d, t = 16) => `<svg width="${t}" height="${t}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const BQ_IC = {
@@ -723,7 +723,9 @@
         <span class="mono">${esc(l.libelle || '—')}</span>${x.g === 'ok' ? `<small class="bq-p">${svgBq(BQ_IC.ok, 12)} avec <b>${esc(pieceBq(x.e))}</b>${(x.autres || []).length ? ` + ${x.autres.length}` : ''}</small>`
           : `<small class="bq-p"><i class="bq-pt ${x.ton}"></i><b>${esc(typoBq(x.titre))}</b> · ${esc(typoBq(x.pq))}</small>`}</div>`;
     };
-    const valider = n('prop') && !lect ? `<button type="button" class="btn btn-sm" data-bq-valider>${svgBq(BQ_IC.ok, 14)} Valider ${coches.length ? `les ${coches.length} cochées` : n('prop') > 1 ? `les ${n('prop')}` : 'la proposée'}</button>` : '';
+    // (1.390.240) Pendant un « Valider les N », le bouton le dit (un écran redessiné en cours de route ne le rend pas cliquable).
+    const valider = n('prop') && !lect ? (banqueState.validation ? `<button type="button" class="btn btn-sm" data-bq-valider disabled>Rapprochement en cours…</button>`
+      : `<button type="button" class="btn btn-sm" data-bq-valider>${svgBq(BQ_IC.ok, 14)} Valider ${coches.length ? `les ${coches.length} cochées` : n('prop') > 1 ? `les ${n('prop')}` : 'la proposée'}</button>`) : '';
     const groupesTab = GROUPES_BQ.map(([g, titre]) => {
       const rs = lus.filter(x => x.g === g);
       if (!rs.length || !voit(g)) return '';
@@ -1292,16 +1294,24 @@
       // en lot : le lettrage se fait ligne à ligne, ou une fois le mois validé), puis se rapproche.
       const factures = choisies.filter(x => !x.c && !x.remise && x.fact);
       if (!lot.length && !factures.length) return;
-      const ecrites = [];
+      // (1.390.240, essai B point 88) Un geste à la fois : le bouton dit qu'il travaille et ne se reclique pas (un second
+      // clic pendant le premier écrivait le règlement d'une facture deux fois).
+      if (banqueState.validation) return;
+      banqueState.validation = true;
+      $$('[data-bq-valider]', el).forEach(b => { b.disabled = true; b.textContent = `Rapprochement de ${pl(choisies.length, 'ligne', 'lignes')}…`; });
+      let ecrites = [], gardees = [];
       try {
         if (lot.length) {
           const r = await api.rapprocherPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, choix: lot.map(choixDe) });
           s.livre = r.livre;
         }
-        for (const x of factures) {
-          const rg = reglementBq(R, { ...x });
-          if (rg && !rg.ecart) ecrites.push({ ligneId: x.l.id, id: (await reglerBq(dossier, R, x.l, rg, false)).id });
+        const reglements = factures.map(x => ({ x, rg: reglementBq(R, { ...x }) })).filter(o => o.rg && !o.rg.ecart)
+          .map(o => ({ ligneId: o.x.l.id, ec: o.rg.ec }));
+        if (reglements.length) {
+          const r = await api.reglerPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, reglements });
+          s.livre = r.livre; ecrites = r.ecrites; gardees = r.gardees;
         }
+        banqueState.validation = false;
         banqueState.coches.clear();
         redessiner();
         const n = lot.length + ecrites.length;
@@ -1310,14 +1320,25 @@
         const parts = [lot.length - remises.length ? `${lot.length - remises.length === n ? 'chacune' : lot.length - remises.length} avec l'écriture proposée` : '',
           remises.length ? (remises.length > 1 ? `${remises.length} remises avec leurs écritures` : `une remise avec ses ${remises[0].remise.length} écritures`) : '',
           ecrites.length ? `${pl(ecrites.length, 'règlement écrit', 'règlements écrits')} au brouillard d'après ${ecrites.length > 1 ? 'leurs factures' : 'sa facture'}` : ''].filter(Boolean);
-        toastUndo(`${pl(n, 'ligne rapprochée', 'lignes rapprochées')} : ${parts.join(', ')}.`, async () => {
+        // Ce qui n'a pas pu se rapprocher se dit : un règlement gardé sur ce poste (sans réseau), une ligne dont la somme ne
+        // fait pas la facture (elle reste « proposée », à ouvrir).
+        const restees = factures.length - ecrites.length - gardees.length;
+        const reste = [gardees.length ? `${pl(gardees.length, 'règlement gardé', 'règlements gardés')} sur ce poste : ${gardees.length > 1 ? 'ils partent' : 'il part'} au serveur au retour du réseau, puis se rapproche${gardees.length > 1 ? 'nt' : ''}` : '',
+          restees > 0 ? `${pl(restees, 'ligne reste', 'lignes restent')} à ouvrir : la somme ne fait pas la facture` : ''].filter(Boolean);
+        toastUndo(`${pl(n, 'ligne rapprochée', 'lignes rapprochées')}${parts.length ? ` : ${parts.join(', ')}` : ''}.${reste.length ? ` ${reste.join(' ; ')}.` : ''}`, async () => {
           try {
-            if (lot.length) { const r2 = await api.rapprocherPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, choix: lot.map(x => ({ ligneId: x.l.id })) }); s.livre = r2.livre; }
-            for (const e of ecrites) await defaireEcriteBq(dossier, R, e.ligneId, e.id);
+            const toutes = [...lot.map(x => x.l.id), ...ecrites.map(e => e.ligneId)];
+            if (toutes.length) { const r2 = await api.rapprocherPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, choix: toutes.map(ligneId => ({ ligneId })) }); s.livre = r2.livre; }
+            for (const e of ecrites) livresState.livre = (await api.supprimerEcriture(dossier.id, livresState.annee, e.id)).livre;
             redessiner();
           } catch (e) { toast(plainError(e), 'error'); }
         });
-      } catch (e) { redessiner(); toast(plainError(e), 'error'); }
+      } catch (e) {
+        banqueState.validation = false;
+        // Les règlements déjà écrits avant le refus restent au brouillard ; le livre relu les montre.
+        try { s.livre = (await api.livre(dossier.id, s.annee)).livre || s.livre; } catch { /* le livre d'avant */ }
+        redessiner(); toast(plainError(e), 'error');
+      }
     };
     // Le même bouton, dans le tableau au bureau et dans les cartes au téléphone.
     $$('[data-bq-valider]', el).forEach(b => { b.onclick = validerProposees; });
@@ -6496,7 +6517,7 @@
   }
   // Chaque déclaration : ses lignes, ses comptes, son groupe. Une déclaration pointée ici (le pense-bête de la v10) est déposée pour tous.
   function itemsEcheances(liste) {
-    const l = liste || K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const l = liste || K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
     const piecesPar = new Map();
     for (const p of piecesLues.pieces || []) piecesPar.set(p.entreprise, (piecesPar.get(p.entreprise) || 0) + 1);
     // Les mois sans rien de chaque dossier relié, toutes déclarations mensuelles confondues : « août attend aussi ».
@@ -6526,13 +6547,13 @@
   // d'un dossier, « Voir dans Échéances » posait le comptable en haut de la page, sur l'échéance choisie par défaut.
   function versEcheanceDe(d, mois) {
     let x = null;
-    try { x = itemsEcheances(K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() })).find(y => /^tva-/.test(y.e.id) && (y.e.mois || []).includes(mois) && y.lignes.some(l => l.d.id === d.id)) || null; } catch { x = null; }
+    try { x = itemsEcheances(K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() })).find(y => /^tva-/.test(y.e.id) && (y.e.mois || []).includes(mois) && y.lignes.some(l => l.d.id === d.id)) || null; } catch { x = null; }
     if (x) Object.assign(echState, { sel: x.cle, filtre: 'tout', menu: '', ouverte: true, q: '', viseD: d.id, viseScroll: true });
     vers('#/echeances');
   }
   function drawEcheances(view) {
     const st = echState;
-    const liste = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus() });
+    const liste = K.echeances(S, null, { employeurs: employeursConnus(), tenus: tenusConnus(), declares: declaresConnus(), cnssDeposes: accusesCnssConnus() });
     // Chargement : rien n'est encore lu du serveur ; la page se dessine en squelette, sans rien affirmer.
     if (!questionsAttenteLues && !questionsAttenteRefus) {
       const r = '<div class="pc-r sq"><i></i><span><i></i><i></i></span></div>';
@@ -8427,6 +8448,8 @@
   const tenusConnus = () => Object.fromEntries(questionsAttente.filter(q => q.tenu).map(q => [q.dossierId, q.tenu]));
   // Les mois dont la déclaration est notée déposée dans le livre de chaque client (10.14.1).
   const declaresConnus = () => Object.fromEntries(questionsAttente.filter(q => (q.declares || []).length).map(q => [q.dossierId, q.declares]));
+  // (1.390.240, essai B point 75) Les trimestres CNSS dont l'accusé est rangé au classeur (le dernier mois de chacun).
+  const accusesCnssConnus = () => Object.fromEntries(questionsAttente.filter(q => (q.accusesCnss || []).length).map(q => [q.dossierId, q.accusesCnss]));
   // (1.168.0) Ce que le serveur sait d'un mois d'un dossier : sa déclaration, ses écritures, celles au brouillard.
   const moisConnu = (id, m) => ((questionsAttente.find(q => q.dossierId === id) || {}).mois || {})[m] || null;
   const declarationConnue = (id, m) => (moisConnu(id, m) || {}).declaration || null;
@@ -9179,7 +9202,9 @@
       { kind: 'action', main: 'Ajouter un client…', go: () => newDossierForm() },
       { kind: 'page', main: 'Relances', go: () => { location.hash = '#/relances'; } },
       { kind: 'page', main: 'Échéances', go: () => { location.hash = '#/echeances'; } },
-      { kind: 'page', main: 'Écritures — exporter un mois', text: 'export exporter regrouper cabinet', go: () => { location.hash = '#/ecritures'; } },
+      // (1.390.240, essai B point 84) Le nom du menu (« Export des écritures ») : « export des écritures » ne trouvait rien.
+      { kind: 'page', main: 'Export des écritures', sub: 'Le cabinet › tous les clients d\'un mois, en un fichier pour ton logiciel',
+        text: 'export exporter ecritures regrouper cabinet mois tous les clients un fichier logiciel sage ciel import', go: () => { location.hash = '#/ecritures'; } },
       { kind: 'page', main: 'Tableau de bord', text: 'tableau de bord avancement production portefeuille', go: () => { location.hash = '#/production'; } },
       // Un réglage par PANNEAU, engendré depuis REG_PANNEAUX : taper « clé de secours » mène au
       // panneau Sécurité, pas en haut d'une page. Une liste écrite à la main se périmerait au
