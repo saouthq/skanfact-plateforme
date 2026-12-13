@@ -408,3 +408,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 01/11/2028
 
 103. **La trésorerie d'un client relié ignore ce que le cabinet saisit pour lui** : au Café, après dix-sept Z posés par le cabinet (espèces 6 510,500 au 54), la page Trésorerie dit « Caisse du café : 0,000 — pas encore comptée » et « Banque du café : 12 000,000 », chiffre qui est l'ouverture non validée (compte d'attente, point 95). À CONFIRMER : le comportement est peut-être voulu ; il faudrait alors le dire sur la page (« cette trésorerie ne compte que tes gestes dans l'application »).
+
+### Corrigé par le lot 1.390.242, vérifié le 02/11/2028
+
+101 (**corrigé, vérifié**) : deux factures de même montant sont départagées par la référence du libellé (« réf. K-2805-007 au libellé »), les deux virements passent en « Proposées » et se valident d'un clic.
