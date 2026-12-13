@@ -428,3 +428,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 13/11/2028
 
 105. **Rien ne dit qu'un client de caisse a envoyé dix jours de Z sur trente et un** : la déclaration d'octobre du Café se dépose exacte sur ce qui a été envoyé (TVA 320,693), le tableau de bord affiche « pièces manquantes 0 », et la relance ne sait pas combien de fermetures un café doit envoyer. Il faudrait une attente par client de caisse (« un Z par jour d'ouverture ») ou, à défaut, une alerte « seulement 10 jours de caisse sur 31 ce mois-ci » au moment de préparer.
+
+### Ajout du 14/11/2028
+
+106. **Une demande de pièce « Payer les salaires d'octobre » ne se ferme pas quand la cliente paie par la page Paie** : Samia a marqué les quatre salaires payés le 31/10 ; le 14/11 la demande est toujours « En attente de toi », « Relancée 14/11 » (relance envoyée), et l'accueil de la gérante dit « Ton cabinet attend 1 pièce — attendue pour le 31/10 ». Le geste « Lui rappeler, pour le 31/10 » est excellent ; il doit se solder quand la paie est marquée payée.
