@@ -35704,6 +35704,20 @@ prouver $'v10 1.390.242 : deux factures au meme montant se disent et se cochent'
   $'      if (memes.length > 99) {' \
   $'sans référence, « 2 factures au même montant » à cocher'
 
+# V10FF (1.390.243, essai A) : la TFP et le FOPROLOS portés ensemble au 4335 entrent dans le total de la déclaration.
+prouver $'v10 1.390.243 : TFP et FOPROLOS ensemble dans la declaration' modules/socle/moteur/compta-1.js \
+  $'            ensemble: { montant: round3(porte.v), compte: cTfp } } : caseInconnue(k === \'tfp\'' \
+  $'            ensemble: null } : caseInconnue(k === \'tfp\'' \
+  $'une ligne pour les deux, comptée dans le total'
+prouver $'v10 1.390.243 : TFP et FOPROLOS ensemble a l ecran' modules/socle/moteur/compta-1.js \
+  $'            ensemble: { montant: round3(porte.v), compte: cTfp } } : caseInconnue(k === \'tfp\'' \
+  $'            ensemble: null } : caseInconnue(k === \'tfp\'' \
+  $'« TFP et FOPROLOS ensemble » au formulaire'
+prouver $'v10 1.390.243 : traiter ce releve n ouvre pas l ecriture d une ligne' modules/socle/ecrans/cabinet/app-2.js \
+  $'<div class="bq-fini bq-autre" id="bq-autre-releve">' \
+  $'<div class="bq-fini bq-autre" id="bq-autre-releve"><span id="bq-autre">' \
+  $'le relevé traité ne cache pas celui d\'avant'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -779,7 +779,7 @@
       <div class="bq-f" role="group" aria-label="Montrer">${pastille('tout', R.lignes.length, 'Toutes')}${pastille('ok', n('ok'), 'Rapprochées')}${pastille('prop', n('prop'), 'Proposées')}${pastille('dec', n('dec'), 'À traiter')}${pastille('att', n('att'), `En attente ${deClientBq(dossier)}`)}
         ${EC.nonExplique ? `<button type="button" class="bq-fc ko" id="bq-vers-ecart" title="Voir en bas : les pistes">${svgBq(BQ_IC.alerte, 14)} <b>${esc(montant(Math.abs(EC.nonExplique)))}</b> d'écart non expliqué</button>` : ''}
         <span class="bq-j" aria-hidden="true">${[['ok', n('ok')], ['prop', n('prop')], ['dec', n('dec')], ['att', n('att')]].map(([c, k]) => `<i class="${c}" style="flex:${k}"></i>`).join('')}</span></div>
-      ${!restent.length && autresBq.length ? `<div class="bq-fini bq-autre" id="bq-autre"><span class="bq-fini-ic">${svgBq(BQ_IC.alerte, 22)}</span><div><b>Ce relevé est rapproché, pas encore ${esc(moisDuReleve(R))}</b>
+      ${!restent.length && autresBq.length ? `<div class="bq-fini bq-autre" id="bq-autre-releve"><span class="bq-fini-ic">${svgBq(BQ_IC.alerte, 22)}</span><div><b>Ce relevé est rapproché, pas encore ${esc(moisDuReleve(R))}</b>
           <p>${autresBq.map(x => `Le relevé du ${esc(fmtJour(x.r.du))} au ${esc(fmtJour(x.r.au))} a encore ${pl(x.n, 'ligne')} sans écriture.`).join(' ')}</p></div><button type="button" class="btn btn-primary" data-bq-autre="${esc(autresBq[0].r.id)}">Traiter ${autresBq.length > 1 ? 'le premier' : 'ce relevé'}</button></div>`
       : !restent.length ? `<div class="bq-fini"><span class="bq-fini-ic">${svgBq(BQ_IC.ok, 22)}</span><div><b>${esc(moisDuReleve(R).replace(/^./, c => c.toUpperCase()))} est rapproché${R.banque ? ` à la ${esc(R.banque)}` : ''}</b>
           <p>${pl(R.lignes.length, 'mouvement')} sur ${R.lignes.length} ${R.lignes.length > 1 ? 'ont leur écriture' : 'a son écriture'}.</p></div><button type="button" class="btn btn-primary" data-bq-etat>L'état de rapprochement (PDF)</button></div>` : ''}
@@ -1235,6 +1235,8 @@
     // (1.352.0) La pagination du relevé : changer de page pose la ligne choisie sur la première de la page.
     bindPager(el, () => { banqueState.selDePage = true; redessiner(); }, banqueState.pg || (banqueState.pg = { page: 1, size: 50 }));
     const sur = (sel2, fn) => { const x = $(sel2, el); if (x) x.onclick = fn; };
+    // (1.390.243, essai A depuis le 13/07/2028) Le bandeau portait l'id du bouton « Écrire autre chose » (#bq-autre) : tout
+    // clic dedans, « Traiter ce relevé » compris, ouvrait aussi l'écriture de la ligne choisie d'un AUTRE relevé.
     $$('[data-bq-autre]', el).forEach(b => { b.onclick = () => { banqueState.releve = b.dataset.bqAutre; redessiner(); }; });
     const choixReleve = $('#bq-releve', el);
     if (choixReleve) choixReleve.onchange = () => {

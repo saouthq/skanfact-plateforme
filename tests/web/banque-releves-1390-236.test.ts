@@ -90,12 +90,18 @@ describe('un mois de banque n\'est rapproché que si tous ses relevés le sont (
     // Le relevé du 20/03 choisi (comme juste après son import) : il est rapproché, mais pas mars.
     await p.locator('#bq-releve').selectOption(String(rel?.id));
     // Le relevé du 20/03 est rapproché, mais pas mars : l'écran nomme le relevé d'avant et y mène.
-    await expect.poll(async () => (await p.locator('#bq-autre').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 })
+    await expect.poll(async () => (await p.locator('#bq-autre-releve').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 })
       .toMatch(/Ce relevé est rapproché, pas encore mars 2026 Le relevé du \d{2}\/03\/2026 au \d{2}\/03\/2026 a encore 2 lignes sans écriture\./);
     expect(await p.locator('.bq-fini2').count()).toBe(0);
+    // (1.390.243, essai A) Une ligne rapprochée de ce relevé choisie : « Traiter ce relevé » mène à l'autre relevé, sans
+    // ouvrir la fenêtre d'écriture de cette ligne (le bandeau portait l'id du bouton « Écrire autre chose »).
+    await p.locator('.bq-f [data-bq-filtre="ok"]').click();
+    await p.locator('table.bq-t tr[data-bq-ligne] td.bq-d').first().click();
     await p.locator('[data-bq-autre]').click();
+    await p.waitForTimeout(600);
+    expect(await p.locator('#modal-root .modal').count()).toBe(0);
     await expect.poll(() => p.locator('.bq-f').innerText().then((t) => t.replace(/\s+/g, ' ')), { timeout: 15_000 }).toMatch(/^2 Toutes 0 Rapprochées/);
-    expect(await p.locator('#bq-autre').count()).toBe(0);
+    expect(await p.locator('#bq-autre-releve').count()).toBe(0);
     expect(erreurs).toEqual([]);
     await ctx.close();
   }, 120_000);

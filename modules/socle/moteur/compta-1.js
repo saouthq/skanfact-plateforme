@@ -3390,7 +3390,11 @@
         }
         const porte = retenuDuMois(livre, cTfp, du, au, horsMois);
         if (porte.v) {
-          cases[k] = caseInconnue(k === 'tfp'
+          // (1.390.243, essai A) Leur SOMME, elle, se sait : le formulaire la compte dans son total (`ensemble`), sur une
+          // ligne qui dit qu'elle porte les deux. Sans elle, le total de la déclaration perdait 139,500 DT par mois, et la
+          // déclaration se disait « payée » quand la gérante lisait sur sa paie un montant plus grand.
+          cases[k] = k === 'tfp' ? { ...caseInconnue(`Le compte ${cTfp} porte ${fmtMontant(porte.v, 'DT')} ce mois-ci, TFP et FOPROLOS ENSEMBLE : leur répartition ne s'invente pas, elle se lit sur les bulletins du client. ${A_VERIFIER}.`),
+            ensemble: { montant: round3(porte.v), compte: cTfp } } : caseInconnue(k === 'tfp'
             ? `Le compte ${cTfp} porte ${fmtMontant(porte.v, 'DT')} ce mois-ci, TFP et FOPROLOS ENSEMBLE : leur répartition ne s'invente pas, elle se lit sur les bulletins du client. ${A_VERIFIER}.`
             : `Porté avec la TFP sur le compte ${cTfp} : voir la ligne au-dessus.`);
           return;
@@ -3499,8 +3503,14 @@
     // « colle-le dans la case « Aucune retenue ce mois… » » envoyait chercher ce qui n'existe pas.
     if (!rs.length) rs.push(ligne({ cle: 'rs0', libelle: 'Aucune retenue ce mois : ni salaire, ni honoraires, loyers ou achats retenus', montant: 0, caseCopie: 'Retenue à la source' }));
     // 2 et 3. La TFP et le FOPROLOS, avec leur base quand les bulletins la donnent.
+    // (1.390.243) Le 4335 porte la TFP et le FOPROLOS ENSEMBLE, sans bulletin pour les séparer : une ligne pour les deux,
+    // dans le total ; le FOPROLOS renvoie à elle au lieu de dire « à vérifier » une seconde fois.
+    const ens = c.tfp && c.tfp.montant == null && (!c.foprolos || c.foprolos.montant == null) && c.tfp.ensemble ? c.tfp.ensemble : null;
     const taxe = (k, champTaux) => {
       const x = c[k] || {};
+      if (ens && k === 'tfp') return [ligne({ cle: k, libelle: `TFP et FOPROLOS ensemble (compte ${ens.compte})`, montant: ens.montant,
+        note: `Le compte ${ens.compte} les porte ensemble : leur répartition entre la TFP et le FOPROLOS se lit sur les bulletins du client. ${A_VERIFIER}.` })];
+      if (ens && k === 'foprolos') return [ligne({ cle: k, libelle: 'Compris avec la TFP, ligne au-dessus', motif: `Le compte ${ens.compte} porte les deux ensemble.` })];
       if (x.montant == null) return [ligne({ cle: k, libelle: 'Base : la masse salariale du mois', motif: x.motif || '', attente: x.attente || '' })];
       return [ligne({ cle: k, libelle: 'Base : la masse salariale du mois', base: bulletins.length ? somme('cnssBase') : null, taux: tauxDe(champTaux), montant: x.montant, source: k })];
     };
@@ -3537,8 +3547,8 @@
     const rsConnu = rs.every(l => l.montant != null);
     const recap = [
       { cle: 'rs', libelle: 'Retenue à la source', montant: rsConnu ? round3(rs.reduce((s, l) => s + (l.montant || 0), 0)) : null },
-      { cle: 'tfp', libelle: 'Taxe de formation professionnelle', montant: m('tfp') },
-      { cle: 'foprolos', libelle: 'FOPROLOS', montant: m('foprolos') },
+      ...(ens ? [{ cle: 'tfp', libelle: 'TFP et FOPROLOS, ensemble', montant: ens.montant }]
+        : [{ cle: 'tfp', libelle: 'Taxe de formation professionnelle', montant: m('tfp') }, { cle: 'foprolos', libelle: 'FOPROLOS', montant: m('foprolos') }]),
       { cle: 'tva', libelle: 'TVA', montant: m('netAPayer') },
       ...(avecFodec ? [{ cle: 'fodec', libelle: 'FODEC', montant: m('fodec') }] : []),
       { cle: 'timbre', libelle: 'Droit de timbre', montant: m('timbre') },
