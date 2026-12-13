@@ -362,3 +362,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ajout du 18/09/2028 (le lot 1.390.238)
 
 92. **Lot 1.390.238 : trois corrections, rejouées et vérifiées** (le toast de paie d'un exercice clos, la prévision de trésorerie qui ne compte plus une déclaration déposée et payée, les espèces sans caisse dites avant le geste). *Quatre jours entre le constat (14/09) et la correction en ligne.*
+
+### Ajout du 20/09/2028 (une écriture automatique dangereuse)
+
+93. **Après la création d'un second compte de trésorerie (la caisse, solde 0), une écriture « Contre-passation de BQ-2026-000001 » de 48 215,640 DT, de l'ouverture de la banque, est apparue au brouillard**, au compte d'attente 471, « par le client », datée du 01/01/2028 : la valider viderait la banque de son solde d'ouverture. Elle est derrière « Valider la seule écriture de BQ » / « Tout le brouillard » sans avertissement. À rejouer sur un autre dossier pour établir la cause (création du second compte ? recalcul de la trésorerie ? lot 238 ?).
