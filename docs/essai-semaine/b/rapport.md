@@ -374,3 +374,8 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ce que le mois de septembre 2028 a montré, en une phrase
 
 Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui reste est **ce que l'outil écrit seul sans qu'on le lui demande** (une contre-passation d'ouverture de 48 215,640 vers le compte d'attente, des salaires de 2027 au brouillard de 2028), un verrou de mois qui coûte cinq minutes pour rien, un bouton qui valide cinq lignes quand il en annonce seize, et une alerte CNSS qui ne s'éteint pas. Voir le bilan en bas de `mois-2028-09.md`.
+
+### Correction et ajout du 02/10/2028
+
+93 bis. **La contre-passation de 48 215,640 (Dar Jerba) ne vient pas de la création d'un second compte** (essai sur le Café : banque avec solde de départ puis caisse, aucune contre-passation) ; cause non établie, danger inchangé.
+95. **L'ouverture d'un compte de trésorerie par le client (banque avec solde de départ) crée au brouillard du cabinet une écriture « Solde de départ — … (à affecter : apport, retrait de la banque ou solde déjà repris) » au compte d'attente, sans geste « Affecter à… »** : le menu de l'écriture ne propose que « Valider », « Joindre », « Poser une question » ; le compte d'attente du dossier reste ouvert, et le contrôle de clôture le nommera.
