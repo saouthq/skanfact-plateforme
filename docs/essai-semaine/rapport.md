@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 01/09/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 22/09/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -166,6 +166,12 @@
 - **Corrigés et vérifiés** : lots .229 (crédit de TVA, de bout en bout), .231 (3 bulletins sur 3, deux mois de suite), .232 à .236.
 - **Nouveau, bloquant** : (1) le relevé de compte envoyé au client réclame une facture que le cabinet a lettrée ; (2) la déclaration « payée » omet TFP et FOPROLOS (139,500 DT par mois) et la page de la gérante dit « payée par ton cabinet » pour la part paie ; (3) le crédit de TVA d'août (618,833 DT) repose à 93 % sur deux dépenses sans justificatif.
 - **Nouveau, gênant** : « Traiter le premier » ouvre la fenêtre d'une ligne déjà rapprochée ; le chèque impayé reste « réglé au livre » chez la gérante ; la fiche du dossier dit « révision de juillet : tout est fait » avec huit lignes de banque non écrites ; l'accueil annonce des déclarations de TVA « en retard » déjà déposées ; les cinq relevés d'un mois ont le même libellé dans la liste ; les e-mails promis (rappels, nouveau message) ne sont jamais arrivés.
+
+## 4 decies. Septembre 2028 (04/09 → 22/09)
+
+- **Joué** : comptabilité vue par la gérante (clôtures, calendrier fiscal juste, mandat), invitation d'un magasinier (droits propres, refus qui nomment qui peut), honoraires du cabinet, trésorerie (compte bancaire, caisse, paiement en espèces à la caisse), rapprochement de la gérante.
+- **Lots rejoués, corrigés et vérifiés** : **.238** (la prévision ne compte plus une déclaration que le cabinet a payée ; le formulaire de dépense dit « en espèces : sortira de « Compte courant » (tu n'as pas de caisse) » avant le geste) ; **.239** (« Ton cabinet rapproche aussi ta banque : relevés jusqu'au 03/08, 41 lignes rapprochées sur 48. Ce pointage-ci est le tien, à part du sien »).
+- **Nouveau, gênant** : l'émission d'une facture datée d'un mois que le cabinet a déposé n'avertit que de la numérotation, pas du dépôt ; la trésorerie de la gérante ne lisait pas la banque de son cabinet (corrigé en .239) ; les espèces déjà payées avant la création de la caisse ne passent pas à la caisse.
 
 ## 5. Tous les défauts, par écran
 
