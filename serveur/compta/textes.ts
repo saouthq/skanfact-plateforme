@@ -26,6 +26,7 @@ declarerTextes({
   'compta.champ.ligne_invalide': 'le {cote} de la ligne {rang} ne va pas : {raison}',
   'compta.champ.cote.debit': 'débit',
   'compta.champ.cote.credit': 'crédit',
+  'compta.od_cabinet': '{cabinet} tient ta comptabilité : une opération diverse se demande à ton cabinet, qui la passe dans ses livres. Rien n\'a été enregistré',
   'compta.releve_double': 'ce fichier vient d\'être importé : le second envoi n\'a rien ajouté',
   'compta.champ.montant_signe': 'un montant en dinars, signé au sens de la banque (« -1250,500 » : l\'argent sort)',
   'compta.champ.empreinte': 'l\'empreinte du fichier : 64 caractères hexadécimaux',

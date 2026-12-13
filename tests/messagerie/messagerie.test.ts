@@ -128,7 +128,7 @@ describe('le fil entre l\'entreprise et son cabinet', () => {
       ['Je regarde.', 'cabinet', false, 'revision'], ['Bonjour, voici ma question.', 'entreprise', false, 'Leïla Mansour'],
     ]);
     expect((await fil(ent, collaborateur, 'cabinet')).corps.messages[0]?.moi).toBe(true);
-    expect((await appeler('GET', `/entreprises/${ent}/messages/attente`, client.jeton)).corps).toEqual({ cabinet: cab.id, nonLus: 1, questions: 0, demandes: 0, enRetard: 0, pourLe: null, aLire: true, anciens: 0, achatsConfies: true, declarationsConfiees: true, paieConfiee: false });
+    expect((await appeler('GET', `/entreprises/${ent}/messages/attente`, client.jeton)).corps).toEqual({ cabinet: cab.id, nonLus: 1, questions: 0, demandes: 0, enRetard: 0, pourLe: null, aLire: true, anciens: 0, achatsConfies: true, declarationsConfiees: true, paieConfiee: false, comptaConfiee: true });
     // (1.126.0) Le mandat ne confie plus la saisie des achats : l'attente le dit (la page Achats ne propose plus la photo).
     expect((await appeler('PUT', `/entreprises/${ent}/mandat/perimetre`, client.jeton, { perimetre: ['comptabilite', 'declarations'] })).statut).toBe(200);
     expect((await appeler('GET', `/entreprises/${ent}/messages/attente`, client.jeton)).corps).toMatchObject({ achatsConfies: false, declarationsConfiees: true });
@@ -138,6 +138,9 @@ describe('le fil entre l\'entreprise et son cabinet', () => {
     // (1.355.6) La paie confiée : l'attente le dit, et l'entreprise sans choix écrit suit sa mission.
     expect((await appeler('PUT', `/entreprises/${ent}/mandat/perimetre`, client.jeton, { perimetre: ['comptabilite', 'paie'] })).statut).toBe(200);
     expect((await appeler('GET', `/entreprises/${ent}/messages/attente`, client.jeton)).corps).toMatchObject({ achatsConfies: false, declarationsConfiees: false, paieConfiee: true });
+    // (1.390.244) La paie seule : la comptabilité reste à l'entreprise, elle saisit ses opérations diverses.
+    expect((await appeler('PUT', `/entreprises/${ent}/mandat/perimetre`, client.jeton, { perimetre: ['paie'] })).statut).toBe(200);
+    expect((await appeler('GET', `/entreprises/${ent}/messages/attente`, client.jeton)).corps).toMatchObject({ comptaConfiee: false, paieConfiee: true });
     expect((await appeler('PUT', `/entreprises/${ent}/mandat/perimetre`, client.jeton, { perimetre: ['comptabilite', 'declarations', 'saisie_achats'] })).statut).toBe(200);
 
     // Personne d'autre : un membre du cabinet sans ce dossier (la porte ne le lui connaît pas), la voisine, un commercial

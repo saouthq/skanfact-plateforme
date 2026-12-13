@@ -113,4 +113,31 @@ describe('les opérations diverses du client, tenues par le serveur, contre la v
       '2026-10-01 brouillard contre_passation 4421 640250/0', '2026-10-01 brouillard contre_passation 616 0/640250',
       '2026-10-01 brouillard operation_diverse 4421 0/604250', '2026-10-01 brouillard operation_diverse 616 604250/0']);
   }, 240_000);
+
+  it('(1.390.244) la comptabilité confiée à un cabinet : la gérante ne saisit plus d\'opération diverse, elle la demande', async () => {
+    const e3 = (await admin.query(`insert into socle.entreprise (organisation, raison_sociale) select organisation, 'Comptabilité confiée' from socle.entreprise where id = $1 returning id`, [ent])).rows[0].id as string;
+    await admin.query(`insert into socle.membre (utilisateur, entreprise, roles) values ($1, $2, '{proprietaire}')`, [proprio, e3]);
+    const cab = (await admin.query(`insert into socle.organisation (type, nom, code_cabinet) values ('cabinet', 'Cabinet Ennour', 'CABOD244') returning id`)).rows[0].id as string;
+    const od = (id: string): Changement[] => nouveaux([{ id, date: '2026-09-05', piece: '', label: 'Loyer sans facture', lignes: [{ compte: '6132', debit: 412.375, credit: 0 }, { compte: '4011', debit: 0, credit: 412.375 }] }]);
+    // Un mandat sans la comptabilité (la paie seule) : la gérante saisit comme avant.
+    const m = (await admin.query(`insert into socle.mandat (cabinet, entreprise, accorde_par, debut, statut, perimetre) values ($1, $2, $3, '2026-01-01', 'actif', '{paie}') returning id`, [cab, e3, proprio])).rows[0].id as string;
+    await enTantQue(pool, proprio, (tx) => appliquer(tx, e3, proprio, od('od-avant')));
+    expect((await tenues(e3)).length).toBe(2);
+    // La comptabilité confiée : refusée au serveur, avec le nom du cabinet et ce qu'il faut faire ; rien n'est écrit.
+    await admin.query(`update socle.mandat set perimetre = '{comptabilite,declarations}' where id = $1`, [m]);
+    await expect(enTantQue(pool, proprio, (tx) => appliquer(tx, e3, proprio, od('od-apres')))).rejects.toThrow(/Cabinet Ennour tient ta comptabilité : une opération diverse se demande à ton cabinet/);
+    expect((await tenues(e3)).length).toBe(2);
+    // L'écran qui renvoie la même opération sous une autre forme (un libellé d'affichage) ne change rien aux livres : il passe.
+    // Un montant changé, ou l'opération retirée, se refuse.
+    const avant = { id: 'od-avant', date: '2026-09-05', piece: '', label: 'Loyer sans facture', lignes: [{ compte: '6132', debit: 412.375, credit: 0 }, { compte: '4011', debit: 0, credit: 412.375 }] };
+    const renvoi = async (o: Operation10 | null) => enTantQue(pool, proprio, async (tx) => appliquer(tx, e3, proprio, [{ collection: 'ecrituresOD', cle: 'od-avant', rang: 0, revision: await revision(e3, 'od-avant'), contenu: o ? encoder(o) : null }]));
+    await renvoi({ ...avant, label: 'Loyer de septembre, sans facture' });
+    await expect(renvoi({ ...avant, lignes: [{ compte: '6132', debit: 412.735, credit: 0 }, { compte: '4011', debit: 0, credit: 412.735 }] })).rejects.toThrow(/Cabinet Ennour tient ta comptabilité/);
+    await expect(renvoi(null)).rejects.toThrow(/Cabinet Ennour tient ta comptabilité/);
+    expect((await tenues(e3)).length).toBe(2);
+    // Le mandat arrêté : la gérante reprend la main.
+    await admin.query(`update socle.mandat set statut = 'termine', fin = '2026-06-30' where id = $1`, [m]);
+    await enTantQue(pool, proprio, (tx) => appliquer(tx, e3, proprio, od('od-apres')));
+    expect((await tenues(e3)).length).toBe(4);
+  });
 });

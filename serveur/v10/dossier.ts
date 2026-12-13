@@ -34,7 +34,7 @@ import { reecrireLaPaie } from '../compta/paie.ts';
 import { planChange } from '../compta/suivre.ts';
 import { reecrireLesMouvements, suivreMouvements } from '../compta/mouvements.ts';
 import { suivreLeTiroir } from '../caisse/porte.ts';
-import { suivreOperations } from '../compta/porte.ts';
+import { garderLaComptaConfiee, suivreOperations } from '../compta/porte.ts';
 import { ecrireFamilleDeVente, reecrireLesVentes } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
@@ -352,6 +352,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     // (1.329.0) La suite annoncée d'une facture ou d'un avoir (« Je facturais déjà ») : un réglage fiscal, jamais sur une année
     // où le serveur a déjà donné un numéro (numerotation.ts).
     await garderLaNumerotation(tx, entreprise, roles, lus);
+    await garderLaComptaConfiee(tx, entreprise, lus);
   }
   const resultat: { collection: string; cle: string; revision: number | null }[] = [];
   for (const c of changements) {

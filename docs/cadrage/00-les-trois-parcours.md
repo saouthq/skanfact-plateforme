@@ -209,6 +209,15 @@ le tape, ou tape l'e-mail du cabinet. C'est plus simple que le fichier d'appaira
 ça ne fait pas de publicité pour un cabinet. **À VÉRIFIER** avec l'Ordre des experts-comptables : ce
 qu'un annuaire aurait le droit de montrer. S'il est permis, il viendra plus tard, et seuls les
 cabinets qui le demandent y paraîtront.
+*(13/12/2026, Skander)* L'idée est **notée, sans écran pour l'instant** : si l'Ordre le permet, un
+annuaire où ne paraissent que les cabinets qui le demandent, cherché par ville, sans commission ni
+classement payant ; l'entreprise prend contact, et le mandat reste le seul accès.
+
+**4 bis. Qui écrit la comptabilité quand un cabinet la tient** *(13/12/2026, Skander)* : l'entreprise
+**lit** ses livres, le cabinet **écrit et clôture**. Un mandat actif qui confie la comptabilité fait
+refuser par le serveur les opérations diverses saisies chez l'entreprise ; elle les demande à son
+cabinet (« Demander une opération diverse à mon cabinet… »). Elle garde ses ventes, ses achats, sa
+caisse, ses règlements et le verrou de ses mois. Sans mandat de comptabilité, rien ne change.
 
 **5. Les utilisateurs de l'application actuelle (v10)**
 - **Rien n'est forcé.** L'application actuelle continue de marcher, hors ligne, jusqu'à la fin de sa

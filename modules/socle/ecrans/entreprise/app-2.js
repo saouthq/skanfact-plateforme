@@ -6096,12 +6096,13 @@
             : `<div class="banner"><span>${bal.off.length} pièce${bal.off.length > 1 ? 's' : ''} ne tombe${bal.off.length > 1 ? 'nt' : ''} pas juste — signale-le avant d'envoyer.</span></div>`}
           <p class="small muted"><em>À VÉRIFIER avec ton comptable :</em> les numéros de compte ci-dessous sont ceux du plan comptable tunisien tel qu'il est couramment utilisé, mais chaque cabinet a ses habitudes. Ils se modifient dans « Plan de comptes », et l'export suit.</p>
           <div class="inline mt">
-            <button class="btn btn-primary" id="ecr-od">Saisir une opération diverse…</button>
+            ${comptaTenueParCabinet() ? '<button class="btn btn-primary" id="ecr-od-demander">Demander une opération diverse à mon cabinet…</button>' : '<button class="btn btn-primary" id="ecr-od">Saisir une opération diverse…</button>'}
             <button class="btn" id="ecr-csv" ${bal.lines ? '' : 'disabled'}>Exporter en CSV</button>
             <button class="btn" id="ecr-fec" ${bal.lines ? '' : 'disabled'}>Fichier FEC…</button>${info('ecr.fec')}
             <button class="btn" id="ecr-mail" ${bal.lines ? '' : 'disabled'}>${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable'}</button>
             <button class="btn btn-ghost" id="ecr-plan">Plan de comptes…</button>
           </div>
+          ${comptaTenueParCabinet() ? `<p class="small muted mt" id="ecr-od-cabinet">Ton cabinet tient ta comptabilité : c'est lui qui passe les opérations diverses et clôture l'exercice. Tu lis tes livres ici ; une opération (un loyer sans facture, une avance du gérant) se demande à lui.</p>` : ''}
           ${/* (1.388.60, issue 23, CHIFFRE-4 ; 1.390.162 : le troisième point, les biens) La balance du cabinet n'est pas tout à fait celle-ci : on le dit. */''}${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mt" id="ecr-cabinet-lit">Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.</p>' : ''}
         </div>
 
@@ -6197,9 +6198,12 @@
         toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
       $('#ecr-plan').onclick = () => chartForm(drawEntries);
-      $('#ecr-od').onclick = () => odForm(null, drawEntries);
+      // (1.390.244, Skander le 13/12/2026) La comptabilité confiée au cabinet : il écrit et clôture, l'entreprise lit. Une
+      // opération diverse se lui demande (le serveur refuse aussi celle qu'on enverrait) ; celles d'avant restent lisibles.
+      const odB = $('#ecr-od'); if (odB) odB.onclick = () => odForm(null, drawEntries);
+      const odD = $('#ecr-od-demander'); if (odD) odD.onclick = () => { location.hash = '#/comptable'; };
       bindRowMenus($('#ecr-ods'), id => {
-        const o = (data.ecrituresOD || []).find(x => x.id === id); if (!o) return [];
+        const o = (data.ecrituresOD || []).find(x => x.id === id); if (!o || comptaTenueParCabinet()) return [];
         return [
           { icon: 'modifier', label: 'Modifier l\'opération', hint: 'Date, libellé, lignes', run: () => odForm(o, drawEntries) },
           { sep: true },

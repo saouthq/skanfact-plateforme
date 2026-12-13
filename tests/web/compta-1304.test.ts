@@ -110,7 +110,6 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
     const ent = String((await api('POST', '/entreprises-essai', mourad)).corps.id);
     await api('GET', `/entreprises/${ent}/dossier-v10`, mourad);
     const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, mourad, { codeCabinet: String(cab.corps.code), perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
-    expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
 
     // Septembre, tel que le cabinet l'a validé : la banque, des frais saisis deux fois (le 10, l'un des deux est de trop), une
     // assurance passée deux fois en opération diverse, un achat réglé, un achat saisi à tort, une facture payée.
@@ -135,6 +134,8 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
       { collection: 'movements', cle: 'm2', rang: 0, revision: null, contenu: mouvement('m2', '2026-10-15', '9.200', 'Frais d\'octobre, saisis deux fois', 'FRAIS-1015') },
       { collection: 'ecrituresOD', cle: 'o1', rang: 0, revision: null, contenu: od },
     ] })).statut).toBe(200);
+    // Le cabinet accepte ensuite : la comptabilité lui est confiée, et l'opération diverse (passée avant) se demande désormais à lui (1.390.244).
+    expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
     const lignesF5: [string, number, number][] = [['Produits d\'entretien, lot café', 1, 412.5]];
     const netF5 = netAPayer(lignesF5);
     const e5 = (await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, mourad, { document: facture('f5', '2026-09-24', 'c3', lignesF5), client: { id: 'c3', name: 'Café des Arts', city: 'Sousse' }, revision: null, rang: 30, netAPayer: netF5.toFixed(3) })).corps;
@@ -280,6 +281,23 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
     // Les opérations de la période qu'on regarde : septembre.
     await p.locator('#c-year').selectOption('2026');
     await p.locator('#c-month').selectOption('09');
+    // Le cabinet tient sa comptabilité (1.390.244) : elle lit l'opération, ne la supprime pas, et la demande se fait au cabinet.
+    await p.locator('#ecr-ods tr', { hasText: 'OD-2026-001' }).waitFor({ timeout: 15_000 });
+    await expect.poll(() => p.locator('#ecr-ods tr', { hasText: 'OD-2026-001' }).locator('.row-menu-btn').count()).toBe(0);
+    expect(await p.locator('#ecr-od').count()).toBe(0);
+    expect(net(await p.locator('#ecr-od-cabinet').innerText())).toContain('Ton cabinet tient ta comptabilité');
+    await photo(p, 'operation-confiee-au-cabinet');
+    await p.locator('#ecr-od-demander').click();
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/comptable');
+    expect(await ecrituresDe(ent, leila, 'OD-2026-001')).toEqual([expect.objectContaining({ date: '2026-09-12', statut: 'validee', type: 'operation_diverse' })]);
+    // Mourad reprend un temps sa comptabilité (le cabinet garde la paie) : il supprime l'opération en double, la question dit
+    // l'annulation chez le cabinet, le message part. Puis il la lui confie de nouveau.
+    expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['paie'] })).statut).toBe(200);
+    await p.reload();
+    await p.evaluate(() => { location.hash = '#/compta'; });
+    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await p.locator('#c-year').selectOption('2026');
+    await p.locator('#c-month').selectOption('09');
     await p.locator('#ecr-ods tr', { hasText: 'OD-2026-001' }).locator('.row-menu-btn').first().click({ timeout: 15_000 });
     await p.getByRole('menuitem', { name: /Supprimer l'opération/ }).click();
     await expect.poll(async () => net(await dessus(p).innerText()), { timeout: 10_000 }).toContain(annulation('12/09/2026', 'Elle', true));
@@ -290,7 +308,8 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
     const texteOd = await message(p);
     noter('MESSAGE OD', texteOd);
     expect(texteOd).toBe(dit(`l'opération diverse OD-2026-001 « Assurance du véhicule, saisie deux fois » datée du 12/09/2026 (${net(C.money(612.5, 'DT'))})`, true));
-    await expect.poll(async () => parDate(await ecrituresDe(ent, leila, 'OD-2026-001')), { timeout: 10_000 }).toEqual(annuleeChezLeCabinet('2026-09-12', 'operation_diverse'));
+    await expect.poll(async () => parDate(await ecrituresDe(ent, mourad, 'OD-2026-001')), { timeout: 10_000 }).toEqual(annuleeChezLeCabinet('2026-09-12', 'operation_diverse'));
+    expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['comptabilite', 'declarations', 'paie'] })).statut).toBe(200);
 
     // ── Au Cabinet : septembre reste tel qu'elle l'a validé, l'annulation des frais se lit au 1er octobre ──
     const cxC = await contexte(leila);

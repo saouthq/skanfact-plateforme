@@ -5,6 +5,8 @@
 // d'un achat, puis deux autres réglés d'un seul virement ; l'assurance du local avancée par le gérant, saisie en opération diverse. Chaque fois la phrase avant, « Le dire
 // à mon comptable » après, et chez la comptable l'écriture au 1er octobre, le premier jour encore ouvert. Un paiement rouvert
 // sans rien changer ne redit rien ; une entreprise sans cabinet n'en voit rien.
+// (1.390.244) L'opération diverse ne se saisit plus chez une entreprise dont le cabinet tient la comptabilité : elle se
+// demande à lui (Skander, 13/12/2026). Le parcours le vérifie à sa place.
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -251,6 +253,20 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     expect(await p.locator('#ecr-central-csv').isVisible()).toBe(true);
     await p.locator('#ecr-central-d > summary').click();
     await expect.poll(() => p.locator('#ecr-central').isVisible()).toBe(true);
+    // (1.390.244, Skander le 13/12/2026) Le cabinet tient sa comptabilité : l'opération diverse ne se saisit plus chez elle,
+    // elle se demande au cabinet, qui la passe dans ses livres. La page le dit avant tout geste.
+    expect(await p.locator('#ecr-od').count()).toBe(0);
+    expect(net(await p.locator('#ecr-od-cabinet').innerText())).toBe('Ton cabinet tient ta comptabilité : c\'est lui qui passe les opérations diverses et clôture l\'exercice. Tu lis tes livres ici ; une opération (un loyer sans facture, une avance du gérant) se demande à lui.');
+    await photo(p, 'operation-diverse-demandee');
+    await p.locator('#ecr-od-demander').click();
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/comptable');
+
+    // Mourad reprend sa comptabilité et garde le cabinet pour la paie : septembre reste validé chez le cabinet, et l'opération
+    // diverse qu'il saisit maintenant le dit avant, puis offre de le dire.
+    expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['paie'] })).statut).toBe(200);
+    await p.reload();
+    await p.evaluate(() => { location.hash = '#/compta'; });
+    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
     await p.locator('#ecr-od').click({ timeout: 15_000 });
     await p.locator(`${fenetre} #odf`).waitFor({ timeout: 10_000 });
     await p.waitForTimeout(600);
@@ -275,32 +291,8 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     expect(texteOd).toBe(`Bonjour, je viens d'enregistrer l'opération diverse ${numOd} « Assurance du local, avancée par le gérant » datée du 30/09/2026 (845,300 DT) : elle tombe dans la période que tu as validée jusqu'au 30/09/2026, elle s'écrit donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
     await photo(p, 'operation-diverse-dite');
     // Le pont : avant 1.303.0, l'opération restait dans le livre du client et le cabinet ne la voyait jamais.
-    await expect.poll(() => ecrituresDe(ent, leila, numOd), { timeout: 10_000 })
+    await expect.poll(() => ecrituresDe(ent, mourad, numOd), { timeout: 10_000 })
       .toEqual([{ journal: 'OD', date: '2026-10-01', statut: 'brouillard', type: 'operation_diverse', lignes: ['616 845.300 0.000', '4421 0.000 845.300'] }]);
-
-    // ── Au Cabinet : la comptable lit l'opération du client dans son journal, au 1er octobre ──
-    const cxC = await contexte(leila);
-    const c = await cxC.newPage();
-    c.on('pageerror', (x) => erreurs.push(`cabinet : ${x.message}`));
-    await c.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/journal/2026`);
-    await c.locator('#view h1').first().waitFor({ timeout: 20_000 });
-    await plusTard(c);
-    await c.locator('#lv-brouillard').check();
-    // Le journal écrit la date et la pièce sur la première ligne d'une écriture : on lit celle-là et la suivante.
-    const lirePiece = () => c.evaluate((piece) => {
-      const tr = [...document.querySelectorAll('#c-livres tbody tr')];
-      const i = tr.findIndex((x) => (x.textContent ?? '').includes(piece));
-      return i < 0 ? [] : tr.slice(i, i + 2).map((x) => [...x.children].map((td) => (td.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | '));
-    }, numOd);
-    await expect.poll(async () => (await lirePiece()).length, { timeout: 15_000 }).toBe(2);
-    const vuesCabinet = await lirePiece();
-    noter('CABINET OD', vuesCabinet);
-    expect(vuesCabinet[0]).toMatch(/01\/10\/2026/);
-    expect(vuesCabinet[0]).toMatch(/\b616\b/);
-    expect(vuesCabinet[0]).toMatch(/845,300/);
-    expect(vuesCabinet[1]).toMatch(/\b4421\b/);
-    expect(vuesCabinet[1]).toMatch(/845,300/);
-    await c.screenshot({ path: path.join(PHOTOS, 'compta-1303-cabinet-journal.png'), fullPage: true });
 
     // ── F. Une entreprise sans cabinet : l'opération de septembre ne dit rien ──
     const sami = await personne('sami');
@@ -320,6 +312,6 @@ describe('la Comptabilité 1.303.0 : la période validée par le cabinet dite pa
     expect(await s.locator(`${fenetre} #od-valide`).isVisible()).toBe(false);
 
     expect(erreurs).toEqual([]);
-    await cx.close(); await cxC.close(); await sx.close();
+    await cx.close(); await sx.close();
   }, 300_000);
 });

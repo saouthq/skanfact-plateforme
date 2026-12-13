@@ -348,7 +348,7 @@ export function routesMessagerie(ctx: Contexte): Route<never>[] {
         // Le nom du cabinet par `cabinet_du_mandat` : l'entreprise ne lit pas l'organisation d'un cabinet (ses droits).
         const propose = ((await tx.query(`select c.nom from socle.mandat m cross join lateral socle.cabinet_du_mandat(m.id) c
             where m.entreprise = $1 and m.statut = 'propose' limit 1`, [entreprise])).rows[0] as { nom: string } | undefined)?.nom ?? null;
-        return { corps: { cabinet: null, nonLus: 0, questions: 0, demandes: 0, enRetard: 0, anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, cabinetQuitte, propose } };
+        return { corps: { cabinet: null, nonLus: 0, questions: 0, demandes: 0, enRetard: 0, anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, comptaConfiee: false, cabinetQuitte, propose } };
       }
       // (1.126.0) Le mandat confie-t-il la saisie des achats ? La page Achats propose alors d'abord la photo au cabinet
       // (revue du mois d'un client, point 6).
@@ -361,7 +361,9 @@ export function routesMessagerie(ctx: Contexte): Route<never>[] {
       // (« tenue au cabinet »). Elle disait « Je la fais seul, sans cabinet » et « Tu déclares toi-même » d'une paie que son
       // cabinet établissait et déclarait.
       const paieConfiee = !!m && (m.perimetre ?? []).includes('paie');
-      return { corps: { cabinet: fil.cabinet, ...(await attente(tx, entreprise, fil.cabinet, 'entreprise')), anciens, achatsConfies, declarationsConfiees, paieConfiee } };
+      // (1.390.244) La comptabilité confiée : le cabinet écrit et clôture, l'entreprise lit (ses opérations diverses se demandent).
+      const comptaConfiee = !!m && (m.perimetre ?? []).includes('comptabilite');
+      return { corps: { cabinet: fil.cabinet, ...(await attente(tx, entreprise, fil.cabinet, 'entreprise')), anciens, achatsConfies, declarationsConfiees, paieConfiee, comptaConfiee } };
     },
   });
 

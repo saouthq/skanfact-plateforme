@@ -9,7 +9,8 @@
 
 import { createHash } from 'node:crypto';
 import { requetes, type Transaction } from '../base.ts';
-import { aVraimentChange, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
+import { Refus } from '../erreurs.ts';
+import { aVraimentChange, canonique, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
 import { ecrireFamille, type EcritureAEcrire, type LigneAEcrire } from './ecrire.ts';
 
 const JOURNAUX = ['VT', 'AC', 'BQ', 'CA', 'OD', 'PAIE'] as const;
@@ -50,6 +51,27 @@ export function ecrituresDeLOperation(famille: string, o: unknown): EcritureAEcr
 async function ecrireLOperation(tx: Transaction, entreprise: string, cle: string, contenu: unknown) {
   const famille = familleDeLOperation(entreprise, cle);
   await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDeLOperation(famille, contenu));
+}
+
+// (1.390.244, Skander le 13/12/2026) Quand un cabinet a le mandat de la comptabilité, c'est lui qui écrit et clôture :
+// l'entreprise lit ses livres, garde ses ventes, ses achats et sa caisse, et ne saisit plus d'opération diverse (elle la
+// demande à son cabinet). Celles déjà saisies restent, et le cabinet les reprend dans ses livres.
+// Seul ce qui change les livres compte : une opération ajoutée, retirée, ou dont la date, le journal, la pièce, un compte
+// ou un montant change. L'écran qui renvoie la même opération sous une autre forme (un nombre écrit autrement, un champ
+// d'affichage) ne change rien aux livres et passe.
+const substance = (o: unknown): string => {
+  if (!estObjet(o)) return canonique(o);
+  const lignes = Array.isArray(o.lignes) ? o.lignes : [];
+  return canonique({ date: o.date ?? null, journal: o.journal ?? null, piece: o.piece ?? null,
+    lignes: lignes.map((l) => estObjet(l) ? { compte: String(l.compte ?? ''), debit: String(exact(l.debit ?? 0, 3)), credit: String(exact(l.credit ?? 0, 3)) } : canonique(l)) });
+};
+const changeLesLivres = (c: ChangementLu) => c.collection === 'ecrituresOD' && (c.apres === null || c.avant === null || substance(c.avant) !== substance(c.apres));
+export async function garderLaComptaConfiee(tx: Transaction, entreprise: string, changements: ChangementLu[]): Promise<void> {
+  if (!changements.some(changeLesLivres)) return;
+  const r = await tx.query(`select c.nom from socle.mandat m cross join lateral socle.cabinet_du_mandat(m.id) c
+      where m.entreprise = $1 and m.statut = 'actif' and (m.fin is null or m.fin >= current_date) and 'comptabilite' = any(m.perimetre) limit 1`, [entreprise]);
+  const nom = (r.rows[0] as { nom: string } | undefined)?.nom;
+  if (nom) throw new Refus('compta.od_cabinet', { valeurs: { cabinet: nom } });
 }
 
 // Ce qu'un envoi change : les opérations touchées (ajoutées, modifiées, supprimées).

@@ -35718,6 +35718,20 @@ prouver $'v10 1.390.243 : traiter ce releve n ouvre pas l ecriture d une ligne' 
   $'<div class="bq-fini bq-autre" id="bq-autre-releve"><span id="bq-autre">' \
   $'le relevé traité ne cache pas celui d\'avant'
 
+# 1.390.244 : la comptabilité confiée au cabinet, l'entreprise lit
+prouver $'V10FG la garde serveur' serveur/compta/operations.ts \
+  $'  if (nom) throw new Refus(\'compta.od_cabinet\'' \
+  $'  if (nom && false) throw new Refus(\'compta.od_cabinet\'' \
+  $'la comptabilité confiée à un cabinet'
+prouver $'V10FG la même opération renvoyée passe' serveur/compta/operations.ts \
+  $'(c.apres === null || c.avant === null || substance(c.avant) !== substance(c.apres))' \
+  $'(c.apres === null || c.avant === null || canonique(c.avant) !== canonique(c.apres))' \
+  $'la comptabilité confiée à un cabinet'
+prouver $'V10FG le bouton Demander' modules/socle/ecrans/entreprise/app-2.js \
+  $'${comptaTenueParCabinet() ? \'<button class="btn btn-primary" id="ecr-od-demander">' \
+  $'${false ? \'<button class="btn btn-primary" id="ecr-od-demander">' \
+  $'le grossiste fait le ménage'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
