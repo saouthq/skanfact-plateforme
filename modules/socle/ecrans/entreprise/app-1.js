@@ -2647,6 +2647,24 @@
   let messagerieVue = null;
   // (1.390.82, CALCV-2) Un cabinet qui tient les déclarations de TVA : leur retard se lit dans ses livres, pas dans nos pointages.
   const tvaChezCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.declarationsConfiees);
+  // (1.390.238, essai A du 13/09/2028) Les options de la prévision de trésorerie : la TVA échue n'est pas la sienne quand le
+  // cabinet dépose, et une déclaration qu'il a déposée ET payée ne sort plus (lue dans ses livres ; lus, l'écran se redessine).
+  // (1.390.238, essai A du 13/09/2028) Sans caisse, des espèces sans compte nommé sortent du compte par défaut (la règle
+  // de `compteSansNom`, 1.353.0) : le nom de ce compte, pour le dire avant le geste ; '' quand une caisse existe.
+  const especesSansCaisse = () => {
+    const cptes = (data.accounts || []).filter(a => !a.archived);
+    if (!cptes.length || cptes.some(a => a.kind === 'caisse')) return '';
+    const d = C.compteSansNom(cptes, 'especes');
+    return d ? (d.name || 'ton compte') : '';
+  };
+  const optsTreso = (plus) => ({ tvaEchue: !tvaChezCabinet(), ...plus,
+    tvaPayeeAilleurs: p => {
+      // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
+      // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
+      if (!(String(p) < C.today().slice(0, 7))) return false;
+      const d = tvaChezCabinet() ? depotDuCabinet(p, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); }) : null;
+      return !!(d && d.payeeLe);
+    } });
   // (DIR-10) La carte « Confier au cabinet » d'un achat neuf, sans cabinet relié : elle mène à « Mon comptable » et le dit.
   // Tant que la messagerie n'est pas lue, on ne sait pas : la phrase d'origine reste.
   const ditCarteCabinet = () => (messagerieVue && !messagerieVue.cabinet
@@ -15691,7 +15709,7 @@
     const tr = $('#nav-treso');
     if (tr) {
       // Le compteur ne s'allume que pour un trou prévu : une alerte permanente n'alerte plus personne.
-      const hole = data.accounts.length ? C.cashForecast(data, company(), 30, C.today(), { tvaEchue: !tvaChezCabinet() }).shortfall : null;
+      const hole = data.accounts.length ? C.cashForecast(data, company(), 30, C.today(), optsTreso()).shortfall : null;
       tr.hidden = !hole; tr.textContent = '!';
       tr.className = 'nav-count compte alerte';
     }
@@ -19114,7 +19132,7 @@
                 ${field(lbl(`<span id="b-num-lbl">${h(motsDePiece(p.kind).numero)}</span>`, 'buy.number'), 'number', p.number || '', 'text', `placeholder="${h(motsDePiece(p.kind).invite)}"`)}
                 ${dateFieldHtml(lbl('Date de la pièce', 'buy.date'), 'date', p.date, { ro: clos })}
                 <div class="field ac-ech">${lbl('Échéance', 'buy.due')}${dateInput('dueDate', p.dueDate || '', { quick: true, ro: clos })}<small class="ac-ech-note" id="ac-ech-note" aria-live="polite"></small></div>
-                <div class="field" id="ac-dep-paye-f"${isDep ? '' : ' hidden'}>${lbl('Payée', 'buy.depPaye')}${stored ? `<span class="ac-dep-paye-lu" id="ac-dep-paye-lu">${h(payeeLue())}</span>` : `<select id="ac-dep-paye"${clos ? ' disabled' : ''}>${[['especes', 'à la caisse, le jour même'], ['carte', 'par carte, le jour même'], ['poche', 'de ta poche : l\'entreprise te le doit'], ['', 'pas encore : à régler plus tard']].map(([v, l]) => `<option value="${v}"${v === payeeDep ? ' selected' : ''}>${l}</option>`).join('')}</select>`}</div>
+                <div class="field" id="ac-dep-paye-f"${isDep ? '' : ' hidden'}>${lbl('Payée', 'buy.depPaye')}${stored ? `<span class="ac-dep-paye-lu" id="ac-dep-paye-lu">${h(payeeLue())}</span>` : `<select id="ac-dep-paye"${clos ? ' disabled' : ''}>${[['especes', especesSansCaisse() ? `en espèces, le jour même : sortira de « ${especesSansCaisse()} » (tu n'as pas de caisse)` : 'à la caisse, le jour même'], ['carte', 'par carte, le jour même'], ['poche', 'de ta poche : l\'entreprise te le doit'], ['', 'pas encore : à régler plus tard']].map(([v, l]) => `<option value="${v}"${v === payeeDep ? ' selected' : ''}>${l}</option>`).join('')}</select>`}</div>
                 <div class="field" id="b-lie-field" ${C.PURCHASE_LIES.includes(p.kind) ? '' : 'hidden'}>${lbl('Facture concernée', 'buy.lie')}
                 ${combo({ name: 'achatLie', value: p.achatLie || '', items: lieItems(p.supplierId), placeholder: phLie, search: 'Rechercher : n°, objet…', ro: clos })}
                 </div>

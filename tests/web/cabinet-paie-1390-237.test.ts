@@ -85,7 +85,7 @@ describe('la paie au cabinet : janvier comparé à décembre, l\'écriture d\'un
     const ecrire = async (changements: { collection: string; cle: string; contenu: unknown }[]) => api('POST', `/entreprises/${ent}/paie/dossier`, associe,
       { changements: changements.map((c) => ({ ...c, rang: null, revision: null, contenu: encoder(c.contenu) })) });
     expect((await ecrire(S.map((x) => ({ collection: 'employees', cle: x.id, contenu: x })))).statut).toBe(200);
-    const poses = await ecrire(S.flatMap((x) => [bul(x, 2025, 12), bul(x, 2026, 1)]).map((b) => ({ collection: 'payslips', cle: b.id, contenu: b })));
+    const poses = await ecrire(S.flatMap((x) => [{ ...bul(x, 2025, 11), valideLe: null }, bul(x, 2025, 12), bul(x, 2026, 1)]).map((b) => ({ collection: 'payslips', cle: b.id, contenu: b })));
     expect(poses.statut, JSON.stringify(poses.corps)).toBe(200);
 
     const erreurs: string[] = [];
@@ -108,6 +108,14 @@ describe('la paie au cabinet : janvier comparé à décembre, l\'écriture d\'un
     await expect.poll(async () => espace(await p.locator('#pa-clos').innerText().catch(() => '')), { timeout: 20_000 })
       .toContain('L\'exercice 2025 est clos : l\'écriture de paie de décembre ne peut pas s\'y écrire.');
     expect(espace(await p.locator('#pa-frise').innerText())).toContain('l\'exercice 2025 est clos : à rouvrir pour l\'écrire');
+    // (1.390.238, essai B du 14/09/2028) Valider des bulletins dans l'exercice clos : le toast ne dit plus l'écriture « au brouillard ».
+    await paieDe(2025, 11);
+    await p.locator('#pa-valider-bul').click({ timeout: 20_000 });
+    await p.locator('#modal-root .modal').last().locator('#ok').click();
+    await expect.poll(async () => espace(await p.locator('#toast').innerText().catch(() => '')), { timeout: 20_000 })
+      .toContain('L\'exercice 2025 est clos : l\'écriture de paie de novembre ne s\'y écrit pas tant qu\'il n\'est pas rouvert.');
+    expect(espace(await p.locator('#toast').innerText())).not.toContain('au brouillard');
+    await paieDe(2025, 12);
     await p.locator('#pa-vers-exercice').click();
     await expect.poll(() => p.url(), { timeout: 10_000 }).toContain(`/dossier/${ent}/comptabilite/exercice/2025`);
     // 3. Le fichier CNSS : les deux matricules sont dits avant le fichier ; vidé au dossier, c'est celui du client qui sert.

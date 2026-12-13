@@ -1462,7 +1462,10 @@
       try {
         const r = await api.marquerBulletins({ dossierId: dossier.id, annee: s.annee, ids, champs: { valideLe: jour } });
         s.livre = r.livre; redraw();
-        toastUndo(`${B.length > 1 ? `${B.length} bulletins validés` : 'Bulletin validé'} : ${B.length > 1 ? 'ils ne changent plus' : 'il ne change plus'}. L'écriture de paie ${KC.deMois(KC.moisPaie(s.paieMois))} reste au brouillard.`, async () => {
+        toastUndo(`${B.length > 1 ? `${B.length} bulletins validés` : 'Bulletin validé'} : ${B.length > 1 ? 'ils ne changent plus' : 'il ne change plus'}. ${((s.livre || {}).exercice || {}).clos
+          // (1.390.238, essai B du 14/09/2028) Dans un exercice clos, l'écriture ne s'écrit pas : le toast ne la dit plus au brouillard.
+          ? `L'exercice ${s.annee} est clos : l'écriture de paie ${KC.deMois(KC.moisPaie(s.paieMois))} ne s'y écrit pas tant qu'il n'est pas rouvert.`
+          : `L'écriture de paie ${KC.deMois(KC.moisPaie(s.paieMois))} reste au brouillard.`}`, async () => {
           try {
             const r2 = await api.marquerBulletins({ dossierId: dossier.id, annee: s.annee, ids, champs: { valideLe: null }, annulerValidation: true, valideLe: jour });
             s.livre = r2.livre; toast('Validation annulée : les bulletins se modifient de nouveau.'); redraw();

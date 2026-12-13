@@ -22835,7 +22835,7 @@ prouver 'tréso 1.266 d : les salaires des mois sans bulletin ne sortent plus' m
   '    if (o.salaires !== false) {' '    if (false) {' \
   'les salaires des mois sans bulletin sortent, au net du contrat, à la fin de chaque mois'
 prouver 'tréso 1.266 e : une TVA déjà déclarée sort encore de la prévision' modules/socle/moteur/core-2.js \
-  '          if (!done.has(fiscalFilingId('\''tva'\'', d))) {' '          if (true) {' \
+  '          if (!done.has(fiscalFilingId('\''tva'\'', d)) && !payeeAilleurs) {' '          if (!payeeAilleurs) {' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi ; déclarée, elle ne sort plus'
 prouver 'tréso 1.266 f : un loyer déjà noté payé sort une seconde fois' modules/socle/moteur/core-2.js \
   '        if (notees.has(`${m.id}@${d}`) || noteeAMain(m, d)) continue;' '        if (noteeAMain(m, d)) continue;' \
@@ -35579,6 +35579,46 @@ prouver $'v10 1.390.237 : la base ne donne pas le matricule du client' base/migr
   $'\'cnss\', d.contenu->\'cnss\')' \
   $'\'cnss\', d.contenu->\'cnssX\')' \
   $'janvier ne dit pas'
+
+# V10FA (1.390.238, essais A et B du 13-14/09/2028) : la trésorerie de la gérante, le toast de paie d'un exercice clos.
+prouver $'v10 1.390.238 : le toast de validation dit encore au brouillard dans un exercice clos' modules/personnel/ecrans/cabinet/paie.js \
+  $'\'il ne change plus\'}. ${((s.livre || {}).exercice || {}).clos' \
+  $'\'il ne change plus\'}. ${false' \
+  $'janvier ne dit pas'
+prouver $'v10 1.390.238 : la prevision compte la declaration payee par le cabinet' modules/socle/moteur/core-2.js \
+  $'const payeeAilleurs = typeof o.tvaPayeeAilleurs === \'function\' && o.tvaPayeeAilleurs(' \
+  $'const payeeAilleurs = false && o.tvaPayeeAilleurs(' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : la prevision lit le depot sans son paiement' modules/socle/ecrans/entreprise/app-1.js \
+  $'      return !!(d && d.payeeLe);
+    } });' \
+  $'      return !!d;
+    } });' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : la prevision relit les livres sans fin' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!(String(p) < C.today().slice(0, 7))) return false;' \
+  $'void 0;' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : l onglet prevision garde l ancienne option' modules/socle/ecrans/entreprise/app-2.js \
+  $'optsTreso({ encaissement: s.mode, decalages: dec })' \
+  $'{ encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() }' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : les especes sans caisse ne se disent pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'${bandeauT}${bandeauEsp}${bandeauSansPaie' \
+  $'${bandeauT}${bandeauSansPaie' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : les especes sans caisse ne se comptent pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'const nbEspBq = sansCaisse ?' \
+  $'const nbEspBq = false ?' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : creer ma caisse ne fait rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'if ($(\'#tr-creer-caisse\')) $(\'#tr-creer-caisse\').onclick' \
+  $'if (false) $(\'#tr-creer-caisse\').onclick' \
+  $'la prévision ne compte plus'
+prouver $'v10 1.390.238 : une caisse se croit toujours la' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!cptes.length || cptes.some(a => a.kind === \'caisse\')) return \'\';' \
+  $'return \'\';' \
+  $'la prévision ne compte plus'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

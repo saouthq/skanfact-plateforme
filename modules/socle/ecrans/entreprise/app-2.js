@@ -3747,8 +3747,8 @@
     // une seule carte. Le trou de trésorerie se dit en bandeau, sur toutes les vues : c'est la seule chose qui presse.
     const t0 = C.today();
     const pos0 = C.cashPosition(data, company(), t0);
-    const f30 = C.cashForecast(data, company(), 30, t0, { tvaEchue: !tvaChezCabinet() });
-    const p30 = C.cashForecast(data, company(), 30, t0, { prudent: true, tvaEchue: !tvaChezCabinet() });
+    const f30 = C.cashForecast(data, company(), 30, t0, optsTreso());
+    const p30 = C.cashForecast(data, company(), 30, t0, optsTreso({ prudent: true }));
     // (1.266.0) Le seuil que l'entreprise se fixe (zéro par défaut) : les phrases le nomment quand il n'est pas zéro.
     const seuilT = f30.seuil;
     const sousSeuil = seuilT ? `sous ton seuil (${C.money(seuilT, cur)})` : 'sous zéro';
@@ -3769,6 +3769,11 @@
       : trouP
         ? `<div class="bandeau ambre tr-trou" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>Sans les factures en retard, ton solde passe ${sousSeuil} le ${C.fmtDate(trouP.date)}</b><span>${C.money(retards30, cur)} sont déjà échus chez tes clients et la prévision compte dessus. S'ils ne rentrent pas, il descend jusqu'à ${C.money(trouP.lowest.balance, cur)}.</span></span></div>`
         : '';
+    // (1.390.238, essai A du 13/09/2028) Des espèces sans caisse sortent du compte par défaut (`compteSansNom`) : la page le
+    // dit, et offre la caisse (les espèces suivantes y entreront ; celles déjà notées restent où elles sont).
+    const sansCaisse = especesSansCaisse();
+    const nbEspBq = sansCaisse ? C.cashMovements(data, company(), { from: `${s.year}-01-01`, to: `${s.year}-12-31` }, null).filter(x => /^esp[eè]ces$/i.test(String(x.method || ''))).length : 0;
+    const bandeauEsp = nbEspBq ? `<div class="bandeau ambre" id="tr-sans-caisse" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${h(pl(nbEspBq, 'mouvement'))} en espèces ${nbEspBq > 1 ? 'sont comptés' : 'est compté'} sur « ${h(sansCaisse)} »</b><span>Tu n'as pas de caisse : ce que tu paies ou encaisses en espèces sort de ce compte ou y entre. Crée ta caisse : les espèces suivantes y entreront.</span></span><button class="btn btn-sm" id="tr-creer-caisse">Créer ma caisse</button></div>` : '';
     // (1.266.0) UN bouton principal : l'étape suivante, calculée. Voir le trou s'il y en a un ; sinon relancer ce qui est
     // déjà dû ; sinon pointer le relevé ; quand tout est en ordre, noter un mouvement.
     const premierAPointer = (recos.find(x => x.r.moves.some(m => !m.reconciled)) || {}).a;
@@ -3781,7 +3786,7 @@
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Trésorerie</span></div><h1>Trésorerie</h1><p class="sous">Ce que tu as, ce qui va rentrer et sortir, et ton relevé pointé</p></div>
         <div class="actions"><button class="btn" id="new-acc">${lfIc('croix', 15, 2.4)} Compte</button><button class="btn${principalT ? '' : ' btn-primary'}" id="new-move">${lfIc('croix', 15, 2.4)} Mouvement</button>${principalT ? `<button class="btn btn-primary" id="${principalT.id}">${lfIc(principalT.ic, 15, 2.2)} ${h(principalT.l)}</button>` : ''}</div></div>
-      ${bandeauT}${bandeauSansPaie('ces soldes et cette prévision', true)}
+      ${bandeauT}${bandeauEsp}${bandeauSansPaie('ces soldes et cette prévision', true)}
       <div class="lf mg tr">
         <div class="cf-carte mg-resume" id="tr-resume">
           ${chiffreT('Disponible aujourd\'hui', montantU(pos0.total, cur), pl(pos0.accounts.length, 'compte'), pos0.total < seuilT ? 'rouge' : '', 'tre.total')}
@@ -3793,6 +3798,7 @@
           `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === s.tab}" class="${id === s.tab ? 'active' : ''}">${label}${compteTr[id] ? ` <small>${compteTr[id]}</small>` : ''}</button>`).join('')}</div></div>
         <div class="cf-carte"><div class="cf-onglet" id="t-body"></div></div></div>`;
     if ($('#tr-voir-trou')) $('#tr-voir-trou').onclick = () => { s.tab = 'prevision'; render(true); };
+    if ($('#tr-creer-caisse')) $('#tr-creer-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
     if ($('#tr-relancer')) $('#tr-relancer').onclick = () => navigate('#/relances');
     if ($('#tr-pointer')) $('#tr-pointer').onclick = () => { if (premierAPointer) s.account = premierAPointer.id; s.tab = 'rapprochement'; render(true); };
 
@@ -3829,7 +3835,7 @@
       // (1.358.0, bout en bout 18) Ce que le gérant a avancé de sa poche (`C.POCHE`) : l'entreprise le lui doit, et rien ne le
       // disait — la banque n'a pas bougé, donc aucune ligne de la trésorerie ne le portait.
       const avancesG = C.avancesDuGerant(data, company());
-      const fiscEst = fisc ? C.cashForecast(data, company(), 45, t0, { tvaEchue: !tvaChezCabinet() }).events.find(e => e.kind === 'fiscal' && (e.id === fisc.filingId || (fisc.socialId && e.id === fisc.socialId))) : null;
+      const fiscEst = fisc ? C.cashForecast(data, company(), 45, t0, optsTreso()).events.find(e => e.kind === 'fiscal' && (e.id === fisc.filingId || (fisc.socialId && e.id === fisc.socialId))) : null;
       // (issue 16, GEST-3) Un compte déjà dans le rouge passe en tête de « À surveiller » : un découvert se paie dès aujourd'hui,
       // une échéance attend sa date. Une caisse négative n'est pas un découvert : il lui manque une entrée d'espèces.
       const aDecouvert = pos.accounts.filter(a => a.balance < -0.0005);
@@ -4063,8 +4069,8 @@
     function drawForecast() {
       const dec = s.decalages || {};
       const nbDec = Object.keys(dec).length;
-      const f = C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() });
-      const sansEssai = nbDec ? C.cashForecast(data, company(), s.days, t0, { encaissement: s.mode, tvaEchue: !tvaChezCabinet() }) : null;
+      const f = C.cashForecast(data, company(), s.days, t0, optsTreso({ encaissement: s.mode, decalages: dec }));
+      const sansEssai = nbDec ? C.cashForecast(data, company(), s.days, t0, optsTreso({ encaissement: s.mode })) : null;
       const brutes = C.semainesTreso(f);
       const sem = semainesFusionnees(brutes);
       const prevPage = paginate(f.events.map((_, i) => i), s.prevision);

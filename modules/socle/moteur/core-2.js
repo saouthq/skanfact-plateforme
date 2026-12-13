@@ -1064,8 +1064,11 @@
       if (tva) {
         let d = nextDeadline(tva, t), garde = 0;
         while (d && d <= horizon && garde++ < 12) {
-          if (!done.has(fiscalFilingId('tva', d))) {
-            const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
+          const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
+          // (1.390.238, essai A du 13/09/2028) Une déclaration que le cabinet a déposée ET payée n'est plus à payer : la
+          // prévision la comptait (648,209 DT le 28/09) pendant que le calendrier disait « Déposée par ton cabinet ».
+          const payeeAilleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
+          if (!done.has(fiscalFilingId('tva', d)) && !payeeAilleurs) {
             const from = `${yy}-${pad2(mois)}-01`, to = addDays(from, daysInMonth(yy, mois) - 1);
             const v = vatReturn(data, company, { from, to });
             // (1.266.7) La part paie payée à part (« Noter déposée et payée », `dm-AAAA-MM`) est déjà un mouvement : elle ne sort
