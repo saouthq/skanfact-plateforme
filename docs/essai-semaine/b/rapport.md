@@ -450,3 +450,7 @@ Promesse de Rached (notée le 20/11) : **fermée seule à la première pièce re
 
 78 (réinterprété). **Le carton « 10 mois à clôturer » de la gérante n'est pas faux : c'est SA clôture mensuelle** (Comptabilité › Clôtures : « promesse que ce mois ne bougera plus »), distincte du « déposé » du cabinet. L'écran de clôture est excellent (« 4 points à regarder… 2 factures en brouillon, 1 achat sans justificatif, 93 mouvements non pointés, 6 bulletins de paie à établir »). Reste que **deux verrous coexistent sans lien** (mois déposé au cabinet / mois clôturé chez la gérante) et que la phrase du carton (« une saisie d'aujourd'hui peut en changer la TVA sans que personne ne le voie ») est fausse d'un mois que le cabinet a déposé.
 112. **Le contrôle de clôture de la gérante ne regarde pas les écritures au brouillard du cabinet** : « janvier 2028 : rien à signaler » alors que la contre-passation de 48 215,640 (point 98) dort au brouillard au 01/01. Il compte les factures en brouillon, pas les écritures.
+
+### Ce que le mois de novembre 2028 a montré, en une phrase
+
+**Quatre mois de suite, quatre déclarations sur quatre à date et aucune erreur de calcul ; l'équipe corrige en quelques jours ce qu'on lui montre (75, 88, 84, 101, TFP) ; ce qui sépare encore un cabinet qui garde Sage d'un dossier tenu ici est la reprise en main (écarter une écriture refusée, un seul verrou des mois déclarés, l'export tiers/lettrage) — pas le calcul.**
