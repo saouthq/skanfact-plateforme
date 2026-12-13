@@ -419,4 +419,4 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 
 ### Ajout du 06/11/2028
 
-99 (mis à jour). **Deuxième occurrence (octobre) :** la page « Déclaration » dit maintenant, au bon endroit, « 1 pièce d'octobre 2028 attend encore au brouillard… valide-la d'abord, puis prépare » avec un bouton « Voir le brouillard » ; mais « Marquer déposée » reste cliquable et la déclaration peut être déposée avec une pièce du mois non validée. À bloquer, ou à demander confirmation. **Lot 1.390.243 (TFP et FOPROLOS dans le total) : corrigé, vérifié** (Dar Jerba, septembre : 365,146).
+99 (mis à jour). **Deuxième occurrence (octobre) :** la page « Déclaration » dit maintenant, au bon endroit, « 1 pièce d'octobre 2028 attend encore au brouillard… valide-la d'abord, puis prépare » avec un bouton « Voir le brouillard » ; mais le bouton « Marquer déposée » a l'air actif et un clic ne produit ni dépôt ni message (la page reste « à réviser »). À désactiver avec la raison, ou à faire parler au clic. **Lot 1.390.243 (TFP et FOPROLOS dans le total) : corrigé, vérifié** (Dar Jerba, septembre : 365,146).
