@@ -366,3 +366,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ajout du 20/09/2028 (une écriture automatique dangereuse)
 
 93. **Après la création d'un second compte de trésorerie (la caisse, solde 0), une écriture « Contre-passation de BQ-2026-000001 » de 48 215,640 DT, de l'ouverture de la banque, est apparue au brouillard**, au compte d'attente 471, « par le client », datée du 01/01/2028 : la valider viderait la banque de son solde d'ouverture. Elle est derrière « Valider la seule écriture de BQ » / « Tout le brouillard » sans avertissement. À rejouer sur un autre dossier pour établir la cause (création du second compte ? recalcul de la trésorerie ? lot 238 ?).
+
+### Ajout du 21/09/2028
+
+94. **Contradiction du lot 237/238 : pour un exercice clos, l'écran dit « l'écriture de paie ne s'écrit pas tant qu'il n'est pas rouvert », mais une écriture « PAIE-2027-12 / Salaires 12/2027 » (10 239,950) existe au brouillard, datée du 01/01/2028**, proposée au bouton « Valider les 2 écritures de PAIE » : validée, elle mettrait des salaires de 2027 dans l'exercice 2028.
