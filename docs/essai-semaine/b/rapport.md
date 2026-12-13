@@ -345,3 +345,8 @@ Les calculs sont justes au millime ; ce qui reste, ce sont des verrous trop larg
 ### Ce que le mois d'août 2028 a montré, en une phrase
 
 Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café et l'export du portefeuille) ; ce qui reste, ce sont des **fausses alarmes** (une CNSS déposée affichée « urgente », un contrôle qui conclut à tort pour qui n'a pas le droit de lire), des **vocabulaires figés sur l'achat** pour un client de caisse, des **verrous qui obligent à trois pages** pour une écriture de banque, et une **fonction importante cachée** (l'export du portefeuille que l'aide dit absent, les guides d'écritures). Voir le bilan en bas de `mois-2028-08.md`.
+
+### Correction et ajout du 04/09/2028 (la banque, relue)
+
+88. **« Valider les N » ne valide que cinq lignes par clic** (« Valider les 16 » → 5 rapprochées, « Valider les 11 » → 10, « Valider les 6 » → 15) : le bouton n'annonce ni le plafond ni le reste, et le dernier s'appelle « Valider la proposée ». **Cela corrige les points 58 et 74** (je les avais pris pour un retard d'affichage). Un cabinet qui clique une fois et passe à la suite laisse onze virements en « proposé ».
+89. **La fenêtre « Écrire l'écriture… » d'une ligne de banque n'a qu'une contrepartie** : le paiement groupé d'une déclaration (TVA + retenues + TFP + FOPROLOS) doit être posé sur un seul compte puis ventilé à la main dans la grille. En revanche, **le verrou « mois déjà déclaré » est désormais annoncé avant le geste** (bandeau orange dans la fenêtre) : mieux qu'en juillet.
