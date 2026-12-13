@@ -370,3 +370,7 @@ Plus aucune erreur de calcul (tout tombe au millime, y compris la TVA du café e
 ### Ajout du 21/09/2028
 
 94. **Contradiction du lot 237/238 : pour un exercice clos, l'écran dit « l'écriture de paie ne s'écrit pas tant qu'il n'est pas rouvert », mais une écriture « PAIE-2027-12 / Salaires 12/2027 » (10 239,950) existe au brouillard, datée du 01/01/2028**, proposée au bouton « Valider les 2 écritures de PAIE » : validée, elle mettrait des salaires de 2027 dans l'exercice 2028.
+
+### Ce que le mois de septembre 2028 a montré, en une phrase
+
+Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui reste est **ce que l'outil écrit seul sans qu'on le lui demande** (une contre-passation d'ouverture de 48 215,640 vers le compte d'attente, des salaires de 2027 au brouillard de 2028), un verrou de mois qui coûte cinq minutes pour rien, un bouton qui valide cinq lignes quand il en annonce seize, et une alerte CNSS qui ne s'éteint pas. Voir le bilan en bas de `mois-2028-09.md`.
