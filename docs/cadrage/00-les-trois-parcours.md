@@ -219,6 +219,13 @@ refuser par le serveur les opérations diverses saisies chez l'entreprise ; elle
 cabinet (« Demander une opération diverse à mon cabinet… »). Elle garde ses ventes, ses achats, sa
 caisse, ses règlements et le verrou de ses mois. Sans mandat de comptabilité, rien ne change.
 
+**4 ter. Le comptable qui n'est pas sur SkanFact** *(13/12/2026, Skander)* : beaucoup d'entreprises
+auront un comptable qui ne vient pas sur SkanFact. Tout ce qu'il lui faut se sort déjà (PDF, tableurs,
+FEC, impayés) ; pour ne plus joindre les fichiers à la main, la gérante envoie **le lien du mois**, par
+e-mail ou par WhatsApp. Il s'ouvre sans compte, vaut 30 jours, se retire d'un geste, et chaque
+ouverture se montre à la gérante. En option, il part tout seul chaque mois à l'adresse de son
+comptable. Inviter le comptable (gratuit pour lui) reste le chemin conseillé.
+
 **5. Les utilisateurs de l'application actuelle (v10)**
 - **Rien n'est forcé.** L'application actuelle continue de marcher, hors ligne, jusqu'à la fin de sa
   licence.
