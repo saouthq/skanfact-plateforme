@@ -423,4 +423,4 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 
 ### Ajout du 08/11/2028
 
-104. **Les brouillons de doublon restent comptés dans « en attente d'émission »** (Dar Jerba : « 3 736,300 DT en attente d'émission » = deux copies de FAC-2028-001 oubliées depuis juillet) ; la fenêtre d'émission détecte parfaitement le doublon (« FAC-2028-001 porte déjà ce montant… ») mais la bannière des brouillons ne propose pas « Supprimer ce brouillon : il double la FAC-2028-001 ». Et la case « L'envoyer par e-mail » de la fenêtre d'émission est cochée d'office.
+104. **Les brouillons de doublon restent comptés dans « en attente d'émission »** (Dar Jerba : « 3 736,300 DT en attente d'émission » = un brouillon qui double FAC-2028-001, plus un brouillon de 1,000 DT, datés du 03/07) ; la fenêtre d'émission détecte parfaitement le doublon (« FAC-2028-001 porte déjà ce montant… ») mais la bannière des brouillons ne propose pas « Supprimer ce brouillon : il double la FAC-2028-001 ». Et la case « L'envoyer par e-mail » de la fenêtre d'émission est cochée d'office.
