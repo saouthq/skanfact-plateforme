@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 22/09/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 02/10/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -66,6 +66,9 @@
 - Pour le comptable : **« Valider par lot »** avec ses avertissements, la banque qui rapproche d'office 7 lignes sur 10,
   la question au client prérédigée, la déclaration dans l'ordre du portail, **la balance Sage reprise au premier essai**.
 - Le prix annoncé dans le produit.
+- **Pour le comptable et la gérante ensemble** *(joué le 28/09/2028)* : la **boucle question → réponse → écriture** va de la ligne de banque du cabinet au fil de la gérante et revient en sept gestes, sans mail ni téléphone : « Demander à Amira » (question déjà rédigée, 2 gestes), réponse en une phrase (2 gestes), « Écrire d'après sa réponse » avec le client déjà reconnu dans le libellé (2 gestes). C'est ce qu'il faut montrer en premier à un cabinet.
+- **La contre-passation** *(30/09/2028)* : une écriture miroir, l'originale barrée, « contre-passation ↩ n° 111 » : lisible et auditable ; elle n'est offerte que pour les écritures que le cabinet a lui-même écrites (celles de la gérante se corrigent chez elle).
+- **Le crédit de TVA qui se reporte puis se consomme** (lot .229) : août reporte 618,833, septembre en consomme 192,470 et reporte 426,363, au millime, sans intervention ; « aucun crédit imputé en trop » dit par la page.
 
 ## 4. Face à Sage (avis du personnage, à confirmer)
 
@@ -172,6 +175,14 @@
 - **Joué** : comptabilité vue par la gérante (clôtures, calendrier fiscal juste, mandat), invitation d'un magasinier (droits propres, refus qui nomment qui peut), honoraires du cabinet, trésorerie (compte bancaire, caisse, paiement en espèces à la caisse), rapprochement de la gérante.
 - **Lots rejoués, corrigés et vérifiés** : **.238** (la prévision ne compte plus une déclaration que le cabinet a payée ; le formulaire de dépense dit « en espèces : sortira de « Compte courant » (tu n'as pas de caisse) » avant le geste) ; **.239** (« Ton cabinet rapproche aussi ta banque : relevés jusqu'au 03/08, 41 lignes rapprochées sur 48. Ce pointage-ci est le tien, à part du sien »).
 - **Nouveau, gênant** : l'émission d'une facture datée d'un mois que le cabinet a déposé n'avertit que de la numérotation, pas du dépôt ; la trésorerie de la gérante ne lisait pas la banque de son cabinet (corrigé en .239) ; les espèces déjà payées avant la création de la caisse ne passent pas à la caisse.
+
+## 4 undecies. Septembre 2028 (23/09 → 30/09) et début d'octobre
+
+- **Joué** : validation du lot de septembre au cabinet (n° 105 à 109), contre-passation, arriéré de banque de juillet (4 lignes, boucle question-réponse), pointage de septembre (26 journées en 2 clics), trois bulletins (4 clics, 15 s), salaires d'août payés (2 clics), déclaration de septembre déposée et payée le 02/10 (7 clics, 27 s).
+- **Rien de nouveau côté lots** : aucun lot sur `dev` depuis 1.390.239.
+- **Toujours là** (les deux premiers du classement ci-dessus) : la TFP/FOPROLOS (139,500 DT par mois, portés au 4335 par l'écriture de paie) manquent au total de la déclaration, déclarée « payée » sans eux ; « Traiter le premier » rouvre une ligne déjà rapprochée.
+- **Nouveau, détail** : l'acompte d'un client sans facture à ce montant s'écrit au 411 sans qu'on puisse dire de quel client il s'agit (la fenêtre ne demande qu'un numéro de compte) ; l'avertissement « mois déjà déclaré » dépend du chemin pris (présent dans « Écrire autre chose », absent d'« Écrire et rapprocher ») ; la phrase de la contre-passation parle d'un mois déclaré même quand il est ouvert ; la carte « Trou de trésorerie prévu le 31/10 » cite une autre date dans sa phrase (28/11).
+- **Artefacts de l'essai (pas des défauts du produit)** : « sans réponse depuis 655 jours » sur une question posée il y a cinq minutes (l'heure réelle est mêlée à la date de l'essai).
 
 ## 5. Tous les défauts, par écran
 
