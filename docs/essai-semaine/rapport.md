@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 02/10/2028 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 10/10/2028 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -181,6 +181,7 @@
 - **Joué** : validation du lot de septembre au cabinet (n° 105 à 109), contre-passation, arriéré de banque de juillet (4 lignes, boucle question-réponse), pointage de septembre (26 journées en 2 clics), trois bulletins (4 clics, 15 s), salaires d'août payés (2 clics), déclaration de septembre déposée et payée le 02/10 (7 clics, 27 s).
 - **Rien de nouveau côté lots** : aucun lot sur `dev` depuis 1.390.239.
 - **Toujours là** (les deux premiers du classement ci-dessus) : la TFP/FOPROLOS (139,500 DT par mois, portés au 4335 par l'écriture de paie) manquent au total de la déclaration, déclarée « payée » sans eux ; « Traiter le premier » rouvre une ligne déjà rapprochée.
+- **Nouveau, gênant, voire bloquant pour une clôture** *(10/10/2028)* : le cabinet peut écrire à la banque une écriture **dans un mois déjà déposé** (avertissement orange, ou aucun avec « Écrire et rapprocher »), elle est rapprochée, puis **ne peut jamais être validée** (« *Juillet est déjà déclaré : elle reste au brouillard* ») ; la fenêtre de validation promet « elles ne seront pas validées » mais propose le bouton, et rien n'indique « Reprendre dans la grille » (redater en octobre) ni « rouvrir juillet ». Quinze brouillards dorment ainsi dans un mois déposé.
 - **Nouveau, détail** : l'acompte d'un client sans facture à ce montant s'écrit au 411 sans qu'on puisse dire de quel client il s'agit (la fenêtre ne demande qu'un numéro de compte) ; l'avertissement « mois déjà déclaré » dépend du chemin pris (présent dans « Écrire autre chose », absent d'« Écrire et rapprocher ») ; la phrase de la contre-passation parle d'un mois déclaré même quand il est ouvert ; la carte « Trou de trésorerie prévu le 31/10 » cite une autre date dans sa phrase (28/11).
 - **Artefacts de l'essai (pas des défauts du produit)** : « sans réponse depuis 655 jours » sur une question posée il y a cinq minutes (l'heure réelle est mêlée à la date de l'essai).
 
