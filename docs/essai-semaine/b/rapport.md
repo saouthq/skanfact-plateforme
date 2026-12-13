@@ -400,3 +400,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ce que le mois d'octobre 2028 a montré, en une phrase
 
 **Les chiffres sont justes (zéro erreur de calcul en trois mois), mais ce qui manque à un cabinet qui garde Sage est la prise sur ce que l'outil écrit seul : on ne peut ni écarter une écriture refusée par la cliente (98), ni garder un plan de caisse que le guide connaisse (100, 102), ni éteindre l'alerte CNSS d'une déclaration rangée (75).** Les erreurs d'octobre sont les miennes (le 53/54, deux « validées » annoncées à tort le 19 et le 23/10, corrigées le 28/10).
+
+### Corrigés par les lots 1.390.240 et 1.390.241, vérifiés le 31/10/2028
+
+75 (**corrigé, vérifié**) : l'accusé CNSS rangé éteint l'échéance (« Tout est déposé jusqu'à septembre »). 88 (**corrigé, vérifié**) : « Valider les 12 » d'un clic dans la banque. 84 (**corrigé, vérifié**) : « Export des écritures » se trouve par Ctrl K. 93 (**à rejouer**) : le lot dit qu'une ouverture validée ne se contre-passe plus ; l'écriture déjà au brouillard de Dar Jerba est toujours là, et le cabinet ne peut toujours pas l'écarter (98).
