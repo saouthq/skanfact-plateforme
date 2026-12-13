@@ -119,7 +119,11 @@ describe('changer de caissier', () => {
     // Ses tickets portent son nom : elle voit le sien, pas celui de Sami ; Nadia voit les deux, chacun de son auteur.
     const tickets = async (jeton: string) => ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string }[])
       .filter((o) => o.collection === 'documents').map((o) => o.cle).sort();
-    expect(await tickets(leilaCaisse)).toEqual(['tl1']);
+    // (1.390.241) Celui de Sami ne lui arrive que comme le stock le lit : sans numéro, sans prix, sans règlement.
+    const lus = ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, leilaCaisse)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[])
+      .filter((o) => o.collection === 'documents');
+    expect(lus.filter((o) => 'number' in o.contenu || 'payments' in o.contenu).map((o) => o.cle)).toEqual(['tl1']);
+    for (const o of lus.filter((x) => x.cle !== 'tl1')) for (const l of (o.contenu.lines ?? []) as Record<string, unknown>[]) expect(Object.keys(l).filter((k) => /price|total|remise|discount/i.test(k))).toEqual([]);
     expect(await tickets(nadia.jeton)).toEqual(['tl1', 'ts1']);
     const auteurs = (await admin.query(`select d.cle, u.nom from socle.dossier_v10 d join socle.utilisateur u on u.id = d.cree_par
       where d.entreprise = $1 and d.collection = 'documents' order by d.cle`, [ent])).rows;

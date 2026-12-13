@@ -35685,6 +35685,15 @@ prouver $'v10 1.390.240 : tout accuse du mois passe pour un accuse CNSS' serveur
   $'and d.titre like \'L\'\'accusé CNSS du %\'' \
   $'and true' \
   $'les accusés CNSS rangés du portefeuille'
+# V10FD (1.390.241, essai A du 26/10/2028) : le stock de qui ne lit pas les pièces (magasinier, caissier, commercial).
+prouver $'v10 1.390.241 : qui voit le stock ne recoit rien des pieces qu il ne lit pas' serveur/v10/droits.ts \
+  $'const p = stock ? pourLeStock(o, couts) : null;' \
+  $'const p = null as O | null;' \
+  $'le magasinier et le commercial lisent le même stock'
+prouver $'v10 1.390.241 : la piece pour le stock garde tout' serveur/v10/droits.ts \
+  $'const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => champs.includes(k))) : {});' \
+  $'const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) && champs.length ? { ...e } : {});' \
+  $'le magasinier et le commercial lisent le même stock'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

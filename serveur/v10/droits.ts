@@ -108,7 +108,7 @@ export const RACINE: Record<string, Regle> = {
 // de chaque objet (16 § 10.1, point 8 : la paie ne voyait toujours pas les mois validés avant).
 // (1.273.0, G02) Le numéro qui suit l'empreinte change quand une règle change hors de ces tables (les versions écartées lues
 // avec les droits de ce qu'elles copient) : une copie du poste lue avant repart en entier, sans ce qu'elle n'a plus à garder.
-export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1'])).digest('hex').slice(0, 12);
+export const EMPREINTE_REGLES = createHash('sha256').update(JSON.stringify([LISTES, RACINE, 'archives-par-droit-1', 'couts-par-role-1', 'stock-par-role-1'])).digest('hex').slice(0, 12);
 // Une liste vide, l'écran l'écrit comme un champ de la racine (`_racine/recurring` = []) : c'est la même partie.
 export function regleDe(collection: string, cle: string): Regle {
   return (collection === '_racine' ? RACINE[cle] ?? LISTES[cle] : LISTES[collection]) ?? TOUT;
@@ -204,14 +204,47 @@ export function coutsGardes(collection: string, cle: string, avant: unknown, apr
   return (apres as unknown[]).map((e) => garder(avants.get(cleDe(e)), e, champs));
 }
 
+// (1.390.241, essai A du 26/10/2028) Le stock se calcule à l'écran depuis les ventes, les achats et les réceptions. Qui
+// voit le stock sans lire ces pièces (le magasinier, le caissier ; le commercial pour les achats) lisait un stock qui ne
+// retranchait pas les ventes : Chauffe-eau 5 chez le magasinier, 1 chez la gérante, et son inventaire « physique »
+// devenait un faux écart à valider. Il reçoit de ces pièces ce que le stock en lit, et rien d'autre : la date, l'état,
+// le dépôt, et par ligne l'article et sa quantité ; pas même le numéro (un caissier ne lit pas le ticket d'un collègue). Ni client, ni fournisseur, ni prix de vente, ni
+// total, ni règlement ; le prix d'achat (le coût) seulement à qui voit les coûts. La partie reste « cachée » : l'écran
+// ne la montre pas et ne la renvoie jamais.
+const SOURCES_DU_STOCK: Record<string, { piece: readonly string[]; ligne: readonly string[]; pieceCout: readonly string[]; ligneCout: readonly string[] }> = {
+  documents: { piece: ['id', 'type', 'status', 'date', 'issuedTs', 'createdAt', 'depotId', 'fromDocType'],
+    ligne: ['itemId', 'label', 'qty', 'noDiscount', 'sansRetour', 'fromBon', 'lot', 'peremption'], pieceCout: [], ligneCout: [] },
+  purchases: { piece: ['id', 'kind', 'date', 'createdAt', 'depotId'],
+    ligne: ['itemId', 'label', 'qty', 'destination', 'recue', 'lot', 'peremption'],
+    pieceCout: ['currency', 'exchangeRate', 'tvaRecuperable'], ligneCout: ['unitPrice', 'vatRate', 'deductible'] },
+  receptions: { piece: ['id', 'status', 'date', 'validatedTs', 'createdAt', 'depotId'],
+    ligne: ['itemId', 'label', 'qty', 'lot', 'peremption'], pieceCout: ['currency', 'exchangeRate'], ligneCout: ['unitPrice'] },
+};
+const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => champs.includes(k))) : {});
+function pieceDuStock(e: unknown, def: (typeof SOURCES_DU_STOCK)[string], couts: boolean): unknown {
+  if (!estObj(e)) return e;
+  const piece = garderSeulement(e, couts ? [...def.piece, ...def.pieceCout] : def.piece);
+  if (Array.isArray(e.lines)) piece.lines = e.lines.map((l) => garderSeulement(l, couts ? [...def.ligne, ...def.ligneCout] : def.ligne));
+  return piece;
+}
+export function pourLeStock<O extends { collection: string; cle: string }>(o: O, couts: boolean): O | null {
+  const def = SOURCES_DU_STOCK[listeDe(o.collection, o.cle)];
+  if (!def) return null;
+  if (!('contenu' in o)) return o;
+  const c = (o as { contenu: unknown }).contenu;
+  return { ...o, contenu: o.collection === '_racine' && Array.isArray(c) ? c.map((e) => pieceDuStock(e, def, couts)) : pieceDuStock(c, def, couts) } as O;
+}
+
 // Ce qu'une personne lit : les objets dont la partie lui est visible ; et, pour l'écran, les parties qu'il ne
 // doit ni montrer ni renvoyer (`cachees`), et celles qu'il lit sans pouvoir les écrire (`lectureSeule`).
 export function filtrer<O extends { collection: string; cle: string }>(roles: string[], objets: O[]) {
   // (1.266.7 ; 16 § 10.1, point 13) Une version écartée d'une fiche de salarié ne rend ni CIN ni RIB, même écrite avant ;
   // (1.273.0, G02) et elle ne se lit qu'avec le droit de lire ce qu'elle copie.
   const couts = voitLesCouts(roles);
-  const visibles = objets.filter((o) => permet(roles, regleDe(o.collection, o.cle).voir, false))
+  const stock = permet(roles, 'stock.voir', false);
+  const visibles = objets
     .flatMap((o) => {
+      if (!permet(roles, regleDe(o.collection, o.cle).voir, false)) { const p = stock ? pourLeStock(o, couts) : null; return p ? [p] : []; }
       if (!('contenu' in o)) return [o];
       const a = archivesVisibles(roles, o.collection, o.cle, (o as { contenu: unknown }).contenu);
       const contenu = archiveSansIdentite(o.collection, o.cle, a.contenu);
@@ -274,5 +307,6 @@ export async function avecSesTickets<O extends { collection: string; cle: string
     select cle from tickets
     union select cle from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and contenu ? 'retourCaisse'
       and contenu ->> 'creditOf' in (select cle from tickets)`, [entreprise, utilisateur])).rows.map((r) => String(r.cle)));
-  return [...visibles, ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];
+  // (1.390.241) Ses tickets en entier remplacent leur copie « pour le stock » (pourLeStock), jamais en double.
+  return [...visibles.filter((o) => !(o.collection === 'documents' && siens.has(o.cle))), ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];
 }
