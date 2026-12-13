@@ -383,3 +383,8 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 ### Ajout du 10/10/2028
 
 96. **Le modèle de relance suppose un client qui tient seul ses livres** (« *Il vous suffit d'enregistrer vos ventes et vos achats dans SkanFact… seuls vos relevés bancaires sont à joindre* ») et coche par défaut « *Vos relevés bancaires de septembre* » : faux pour un client de caisse qui envoie des photos de Z et n'a aucun relevé suivi. La mécanique de la relance (jour fixé, alerte du tableau de bord, « relancé aujourd'hui », demandes datées) est, elle, excellente.
+
+### Corrections et ajout du 13/10/2028 (la révision de Dar Jerba)
+
+70 (retiré). **Le point 70 (« un compte créé à la volée ne reçoit pas son vrai nom ») est faux** : le plan tunisien met les banques au 53 et la caisse au 54 ; c'est ma saisie du Café (531 « caisse », 512 « banque », habitudes du plan français) qui était erronée, et l'outil nommait correctement le 53100000. Les Z du Café sont à reclasser au 54.
+97. **La banque et la caisse d'un même dossier vivent sur deux comptes : l'à-nouveau est posé sur l'ancien compte à huit chiffres, les mouvements de l'année sur le compte court** (Dar Jerba : 532 créditeur de 43 094,880, 53200000 débiteur de 48 215,640 ; 54 « Caisse » créditeur de 19,000, 54000000 débiteur de 843,470). La feuille maîtresse de la Révision ne peut donc rien « signer ». C'est la correspondance de comptes (point 1) rendue visible, et probablement l'origine de la contre-passation de 48 215,640 (point 93).
