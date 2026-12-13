@@ -379,3 +379,7 @@ Plus aucune erreur de calcul, et trois lots corrigés en quatre jours ; ce qui r
 
 93 bis. **La contre-passation de 48 215,640 (Dar Jerba) ne vient pas de la création d'un second compte** (essai sur le Café : banque avec solde de départ puis caisse, aucune contre-passation) ; cause non établie, danger inchangé.
 95. **L'ouverture d'un compte de trésorerie par le client (banque avec solde de départ) crée au brouillard du cabinet une écriture « Solde de départ — … (à affecter : apport, retrait de la banque ou solde déjà repris) » au compte d'attente, sans geste « Affecter à… »** : le menu de l'écriture ne propose que « Valider », « Joindre », « Poser une question » ; le compte d'attente du dossier reste ouvert, et le contrôle de clôture le nommera.
+
+### Ajout du 10/10/2028
+
+96. **Le modèle de relance suppose un client qui tient seul ses livres** (« *Il vous suffit d'enregistrer vos ventes et vos achats dans SkanFact… seuls vos relevés bancaires sont à joindre* ») et coche par défaut « *Vos relevés bancaires de septembre* » : faux pour un client de caisse qui envoie des photos de Z et n'a aucun relevé suivi. La mécanique de la relance (jour fixé, alerte du tableau de bord, « relancé aujourd'hui », demandes datées) est, elle, excellente.
