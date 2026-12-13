@@ -135,7 +135,7 @@
     // La banque (9.5.0)
     RELEVE_JOURS, AGING_BUCKETS,
     colonnesReleve, releveDepuisCsv, releveValide, releveDejaImporte, ajouterReleve, supprimerReleve,
-    lignesBancaires, lignesARapprocher, candidatsDeLigne, remiseDeLigne, facesDuRapprochement, piecesOuvertes, retenueDeReglement, reponsesDeLigne, ecritureDeReglement, rapprocherAuto, suspens,
+    lignesBancaires, lignesARapprocher, candidatsDeLigne, remiseDeLigne, facesDuRapprochement, piecesOuvertes, retenueDeReglement, reponsesDeLigne, refDans, ecritureDeReglement, rapprocherAuto, suspens,
     compteDuLibelle, regleAdmet, motifDeLibelle, ecritureProposee, lettrageAuto,
     echeancierDepuisLignes, balanceAgeeDepuisLignes,
     // La déclaration mensuelle (9.6.0)

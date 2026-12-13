@@ -35694,6 +35694,16 @@ prouver $'v10 1.390.241 : la piece pour le stock garde tout' serveur/v10/droits.
   $'const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) ? Object.fromEntries(Object.entries(e).filter(([k]) => champs.includes(k))) : {});' \
   $'const garderSeulement = (e: unknown, champs: readonly string[]): Obj => (estObj(e) && champs.length ? { ...e } : {});' \
   $'le magasinier et le commercial lisent le même stock'
+# V10FE (1.390.242, essai B point 101) : deux factures au même montant à la banque.
+prouver $'v10 1.390.242 : la reference de la facture au libelle departage' modules/socle/moteur/compta-1.js \
+  $'    if (P.length < 3 || !/\\d/.test(P)) return false;' \
+  $'    if (P) return false;' \
+  $'la référence de l\'une au libellé la propose'
+prouver $'v10 1.390.242 : deux factures au meme montant se disent et se cochent' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (memes.length > 1) {' \
+  $'      if (memes.length > 99) {' \
+  $'sans référence, « 2 factures au même montant » à cocher'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

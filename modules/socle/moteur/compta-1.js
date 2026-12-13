@@ -2494,6 +2494,23 @@
     const A = motsDe(a), B = motsDe(b);
     return A.filter(m => B.includes(m)).length;
   }
+  // (1.390.242 ; essai B, point 101) La RÉFÉRENCE d'une pièce dans le libellé de la banque : « VIR FACT FA-2027-0012 »
+  // nomme la facture mieux que tous les mots du tiers. Le numéro entier (lettres et chiffres, sans les tirets), ou ses
+  // chiffres quand ils sont au moins quatre et forment, seuls, un numéro du libellé (« 2027/0012 ») : un « 12 » isolé
+  // serait aussi un montant ou un jour, il ne prouve rien.
+  const sansSep = s => sansAccents(String(s || '')).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  function refDans(libelle, piece) {
+    const P = sansSep(piece);
+    if (P.length < 3 || !/\d/.test(P)) return false;
+    if (sansSep(libelle).includes(P)) return true;
+    const ch = P.replace(/\D/g, '');
+    return ch.length >= 4 && (String(libelle || '').match(/\d[\d\-/.]*\d/g) || []).some(x => x.replace(/\D/g, '') === ch);
+  }
+  // Parmi des pièces du même montant, celle — une seule — dont le libellé porte la référence.
+  const parReference = (liste, libelle, cle) => {
+    const t = liste.filter(p => refDans(libelle, cle(p)));
+    return t.length === 1 ? t[0] : null;
+  };
   const ecartJours = (a, b) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return 99999;
     return Math.abs(Math.round((Date.parse(a + 'T00:00:00Z') - Date.parse(b + 'T00:00:00Z')) / 86400000));
@@ -2553,6 +2570,8 @@
       .filter(c => ecartJours(c.date, l.date) <= jours);
     if (candidats.length === 1) return { candidats, niveau: 'certain', meilleur: candidats[0] };
     if (!candidats.length) return { candidats, niveau: 'aucun', meilleur: null };
+    const ref = parReference(candidats, l.libelle, c => c.piece);
+    if (ref) return { candidats, niveau: 'probable', meilleur: ref, parRef: true };
     const scores = candidats.map(c => motsCommuns(c.libelle, l.libelle));
     const haut = Math.max(...scores);
     const seul = haut > 0 && scores.filter(x => x === haut).length === 1;
@@ -2742,6 +2761,8 @@
     // mots communs que toutes les autres).
     const departage = liste => {
       if (liste.length === 1) return liste[0];
+      const r = parReference(liste, l.libelle, p => p.piece);
+      if (r) return r;
       const sc = liste.map(mots), haut = Math.max(0, ...sc);
       return haut > 0 && sc.filter(x => x === haut).length === 1 ? liste[sc.indexOf(haut)] : null;
     };
@@ -2766,7 +2787,7 @@
     const proposees = un ? [un] : unNet ? [unNet] : remise || [];
     const seuleNonReglee = un && ouvertes.filter(p => p.compte === un.compte && sansAccents(p.tiers.toLowerCase()) === sansAccents(un.tiers.toLowerCase())).length === 1;
     const mot = p => { const A = motsDe(l.libelle); const B = motsDe(nomDe(p)); const c = A.find(x => B.includes(x)); return c ? `« ${c.toUpperCase()} »` : ''; };
-    const pourquoi = un ? ['même montant', mot(un), seuleNonReglee && un.tiers ? 'la seule non réglée' : ''].filter(Boolean).join(' · ')
+    const pourquoi = un ? ['même montant', refDans(l.libelle, un.piece) ? `réf. ${un.piece} au libellé` : mot(un), seuleNonReglee && un.tiers ? 'la seule non réglée' : ''].filter(Boolean).join(' · ')
       : unNet ? `net de sa retenue ${fmtMontant(unNet.retenue.montant)}${m > 0 ? ' · certificat à demander' : ' · certificat à remettre'}`
         : remise ? `${remise.length} pièces : leur somme fait la ligne` : '';
     // `duTiers` : les pièces ouvertes du tiers que la banque nomme, montrées en face même quand rien ne tombe juste.

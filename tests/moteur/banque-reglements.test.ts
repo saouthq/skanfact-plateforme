@@ -55,6 +55,17 @@ describe('ce qu\'une ligne du relevé paie', () => {
     expect(KC.reponsesDeLigne(L, 'r', 'l2').proposees).toEqual([]);
   });
 
+  it('(1.390.242) deux factures du même montant : la référence de l\'une au libellé la propose ; « 12 » seul ne prouve rien', () => {
+    const L = livre([vente('v1', '2027-04-01', 'K-2704-023', 'Agence Zarzis', 639.407), vente('v2', '2027-04-02', 'K-2704-024', 'Agence Kerkennah', 639.407)],
+      [{ id: 'l1', date: '2027-04-21', libelle: 'VIR RECU FACT K-2704-024', montant: 639.407 }, { id: 'l2', date: '2027-04-21', libelle: 'VIR RECU 2704/024', montant: 639.407 },
+        { id: 'l3', date: '2027-04-21', libelle: 'VIR RECU 024 DU 23', montant: 639.407 }]);
+    const r = KC.reponsesDeLigne(L, 'r', 'l1');
+    expect(r.proposees.map((p) => p.piece)).toEqual(['K-2704-024']);
+    expect(r.pourquoi).toBe('même montant · réf. K-2704-024 au libellé · la seule non réglée');
+    expect(KC.reponsesDeLigne(L, 'r', 'l2').proposees.map((p) => p.piece)).toEqual(['K-2704-024']);
+    expect(KC.reponsesDeLigne(L, 'r', 'l3').proposees).toEqual([]);
+  });
+
   it('au net de sa retenue : reconnue au millime à un taux du cabinet, jamais sans taux réglé', () => {
     const L = livre([achat('a1', '2026-09-03', 'FA-0914', 'Minoterie du Cap Bon', 1846.2)],
       [{ id: 'l1', date: '2026-09-08', libelle: 'VIR Minoterie du Cap Bon', montant: -1818.507 }]);

@@ -589,6 +589,12 @@
         const titre = rep.proposees.length > 1 ? `${rep.proposees.map(p => p.piece || p.tiers).join(' · ')}` : `${p0.piece || 'Une facture'}${p0.tiers ? ` · ${p0.tiers}` : ''}`;
         return { l, g: 'prop', jug, rep, fact: rep.proposees, titre, pq: rep.pourquoi, ton: 'sur' };
       }
+      // (1.390.242 ; essai B, point 101) Deux factures ouvertes portent le montant et rien ne les départage (ni la
+      // référence au libellé, ni le tiers) : l'écran le dit et les met en tête, cases à cocher, au lieu de « Rien ».
+      const memes = rep.meme.filter(p => !proposees.has(cleP(p)));
+      if (memes.length > 1) {
+        return { l, g: 'dec', jug, rep, meme: memes, titre: `${memes.length} factures au même montant`, pq: 'rien ne les départage : coche celle que la ligne paie', ton: 'choix' };
+      }
       if (rem.possibles.length) {
         return { l, g: 'dec', jug, rep, remisePossibles: rem.possibles, titre: `${rem.combinaisons > 2 ? 'Plusieurs remises' : 'Deux remises'} possibles`, pq: `${pl(rem.possibles.length, 'écriture')} en jeu : coche celles du bordereau`, ton: 'choix' };
       }
@@ -608,7 +614,8 @@
     // Un mot partagé ne dit quelque chose que s'il n'est pas un mot de banque (« virement », « reçu », « chèque »).
     const sansAcc = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const mots = sansAcc(l.libelle).split(/[^a-z0-9]+/).filter(m => m.length >= 4 && !MOTS_BANQUE_BQ.includes(m) && sansAcc(c.libelle).includes(m));
-    return [niveau === 'probable' ? 'même montant, la plus probable' : 'même montant', j ? pl(j, 'jour') + ' d\'écart' : 'même jour', mots.length ? `« ${mots[0]} »` : ''].filter(Boolean).join(' · ');
+    const ref = c.piece && KC.refDans(l.libelle, c.piece) ? `réf. ${c.piece} au libellé` : '';
+    return [niveau === 'probable' ? 'même montant, la plus probable' : 'même montant', j ? pl(j, 'jour') + ' d\'écart' : 'même jour', ref || (mots.length ? `« ${mots[0]} »` : '')].filter(Boolean).join(' · ');
   }
   const MOTS_BANQUE_BQ = ['virement', 'recu', 'recue', 'emis', 'emise', 'cheque', 'cheques', 'remise', 'prelevement', 'prlv', 'paiement', 'reglement', 'carte', 'facture', 'compte', 'versement', 'banque', 'agence', 'tunis', 'mois'];
   const GROUPES_BQ = [['prop', 'Proposées · à confirmer'], ['dec', 'À traiter'], ['att', 'En attente du client']];
@@ -902,6 +909,7 @@
     const ajoute = p => { if (p && !montrees.some(y => cleP(y) === cleP(p))) montrees.push(p); };
     (rg ? rg.pieces : []).forEach(ajoute);
     (x.fact || []).forEach(ajoute);
+    (x.meme || []).forEach(ajoute);
     // Les autres factures du tiers nommé : trois quand une pièce est déjà cochée (l'écriture qui sera passée reste en vue),
     // six sinon ; « les voir toutes » montre le reste.
     if (sansRien || rg) (rep.duTiers || []).slice(0, rg ? 3 : 6).forEach(ajoute);
@@ -989,6 +997,9 @@
       const aussi = (R.lignes || []).filter(z => z.id !== l.id && !(z.rapprochement && z.rapprochement.ecritureId) && KC.ecritureProposee(z, Array.isArray(S.libelles) ? S.libelles : [], { compte: R.compte, journal: 'BQ' }).regle === prop.regle);
       corps = `<p class="bq-rien">Rien dans le livre pour cette ligne. <b>Sa règle « ${esc(prop.regle)} »</b> propose l'écriture${aussi.length ? ` ; elle sert aussi ${aussi.length > 1 ? `à ${aussi.length} autres lignes` : `à « ${esc(String(aussi[0].libelle || '').slice(0, 30))} »`} du relevé` : ''}.</p>${tableEcriture([...prop.lignes].sort((u, v) => (v.debit > 0) - (u.debit > 0)), -1)}${ouvertesHtml}`;
       principal = 'Écrire et rapprocher';
+    } else if ((x.meme || []).length > 1) {
+      corps = `<p class="bq-rien">${x.meme.length} factures non réglées portent ce montant, et ni la référence ni le tiers du libellé ne les départagent : coche celle que la ligne paie.</p>${ouvertesHtml}`;
+      principal = '';
     } else {
       corps = `<p class="bq-rien">Rien dans le livre au même montant${q ? ` ni pour « ${esc(banqueState.cherche)} »` : ''}. L'écrire (au brouillard, rapprochée du même geste), ${dossier.manual ? `ou la mettre au compte d'attente (471) le temps de demander ${esc(aClientBq(dossier))} ce que c'est` : `ou demander ${esc(aClientBq(dossier))} ce que c'est`}.${lect ? '' : ' <button type="button" class="cp-plus" id="bq-remise-oui">Plusieurs écritures font cette ligne ?</button>'}</p>${ouvertesHtml}`;
       principal = 'Écrire l\'écriture…';
