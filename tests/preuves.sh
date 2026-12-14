@@ -35595,10 +35595,10 @@ prouver $'v10 1.390.238 : la prevision lit le depot sans son paiement' modules/s
   $'      return !!d;
     } });' \
   $'la prévision ne compte plus'
-prouver $'v10 1.390.238 : la prevision relit les livres sans fin' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!(String(p) < C.today().slice(0, 7))) return false;' \
-  $'void 0;' \
-  $'la prévision ne compte plus'
+# (14/12/2026) « v10 1.390.238 : la prevision relit les livres sans fin » est retirée : depuis la 1.390.253, les livres du
+# cabinet se gardent PAR ANNÉE (`depotsParAnnee`) ; demander un mois de l'année suivante ne relit plus l'autre année, et la
+# page ne se redessine plus sans fin, avec ou sans cette garde. Le défaut ne peut plus se poser par cette ligne ; la lecture
+# par année a sa preuve (V10FP).
 prouver $'v10 1.390.238 : l onglet prevision garde l ancienne option' modules/socle/ecrans/entreprise/app-2.js \
   $'optsTreso({ encaissement: s.mode, decalages: dec })' \
   $'{ encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() }' \
