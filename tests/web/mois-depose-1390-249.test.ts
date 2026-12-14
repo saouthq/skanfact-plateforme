@@ -44,8 +44,6 @@ describe('1.390.249 — valider dans un mois déjà déposé, une seule règle',
     return jeton;
   };
 
-  type Exercice = { annee: number; closLe: string | null; closPar: string | null; reouvertures: { motif: string }[] };
-  type Ecriture = { journal: string; date: string; statut: string; lignes: { compte: string; debit: string; credit: string }[] };
 
   it('le bandeau dit ce qui bloque ; l\'écriture seule prévient ; le lot demande, laisse ou valide', async () => {
     const associe = await personne('associe');
