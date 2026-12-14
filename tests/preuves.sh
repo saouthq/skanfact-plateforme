@@ -35756,6 +35756,16 @@ prouver $'V10FI la ligne grise tait le brouillard' modules/socle/ecrans/cabinet/
   $'(false && motifBrDepot ? (rien && brAvant.length' \
   $'une pièce de mars au brouillard'
 
+# 1.390.247 — la console range un essai qui a émis (confirmé) et un cabinet de test (0256).
+prouver $'V10FJ la confirmation ne part pas' serveur/console/routes.ts \
+  $'maintenant(), corps.memeEmise === true]' \
+  $'maintenant(), false]' \
+  $'un essai qui a émis'
+prouver $'V10FJ le cabinet rangé reste dans la liste des cabinets' serveur/console/routes.ts \
+  $'const tous = lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\')).filter((c) => !deTest.has(c.id))' \
+  $'const tous = lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\'))' \
+  $'un cabinet de test'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

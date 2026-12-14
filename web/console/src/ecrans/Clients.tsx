@@ -248,22 +248,33 @@ function FenetreExport({ total, filtres, fermer }: { total: number; filtres: Rec
 
 // Ranger une organisation d'essai avec les organisations de test, ou l'en sortir (0225) : la direction seule, avec son
 // motif (le journal le garde). Rien ne s'écrit dans le dossier de l'entreprise ; elle sort des listes, et s'y remet.
-function RangerTest({ client, remettre, fermer, fait }: { client: { id: string; nom: string }; remettre: boolean; fermer: () => void; fait: () => void }) {
+// (0256) Un cabinet d'essai se range de même ; une entreprise d'essai qui a émis, quand la direction coche que ses pièces
+// étaient des essais (l'avertissement se lit avant le geste).
+type ARanger = { id: string; nom: string; sorte?: 'entreprise' | 'cabinet'; pieces?: number };
+function RangerTest({ client, remettre, fermer, fait }: { client: ARanger; remettre: boolean; fermer: () => void; fait: () => void }) {
   const api = useApi();
   const { moi } = useConsole();
+  const cabinet = client.sorte === 'cabinet';
+  // La liste peut dater d'une minute : si le serveur répond qu'elle a émis, l'avertissement et sa case apparaissent alors.
+  const [emise, setEmise] = useState(!remettre && !cabinet && (client.pieces ?? 0) > 0);
+  const [confirme, setConfirme] = useState(false);
   const [motif, setMotif] = useState('');
   const [refus, setRefus] = useState<string | null>(null);
   const [faute, setFaute] = useState(0);
   const [occupe, setOccupe] = useState(false);
   const envoyer = () => {
+    if (emise && !confirme) { setRefus(phrase('console.ecran.clients.te.emise_refus')); return; }
     if (motif.trim().length < 3) { setRefus(phrase('console.ecran.geste.motif_court')); setFaute((n) => n + 1); return; }
     void (async () => {
       setOccupe(true);
       try {
-        const r = await api('POST', `/console/entreprises/${client.id}/test`, { motif: motif.trim(), remettre });
+        const r = await api('POST', `/console/${cabinet ? 'cabinets' : 'entreprises'}/${client.id}/test`,
+          { motif: motif.trim(), remettre, ...(emise ? { memeEmise: true } : {}) });
         if (!r) return;
         if (r.statut === 200) { toast(phrase(remettre ? 'console.ecran.clients.te.remise' : 'console.ecran.clients.te.rangee', { nom: client.nom })); fait(); return; }
-        setRefus(refusDe(r));
+        const dit = refusDe(r);
+        if (!remettre && !cabinet && !emise && /confirme que c.étaient des essais/.test(dit)) { setEmise(true); setRefus(null); return; }
+        setRefus(dit);
       } catch (x) { setRefus(panneDe(x)); } finally { setOccupe(false); }
     })();
   };
@@ -273,7 +284,14 @@ function RangerTest({ client, remettre, fermer, fait }: { client: { id: string; 
         <Bouton ferme onClick={fermer} desactive={occupe}>{titre('console.ecran.annuler')}</Bouton>
         <Bouton ton="principal" occupe={occupe} onClick={envoyer}>{titre(remettre ? 'console.ecran.clients.te.bouton_remettre' : 'console.ecran.clients.te.bouton')}</Bouton>
       </>}>
-      <p>{phrase(remettre ? 'console.ecran.clients.te.explique_remettre' : 'console.ecran.clients.te.explique')}</p>
+      <p>{phrase(remettre ? 'console.ecran.clients.te.explique_remettre' : cabinet ? 'console.ecran.clients.te.explique_cabinet' : 'console.ecran.clients.te.explique')}</p>
+      {emise ? <>
+        <Alerte ton="attention">{phrase('console.ecran.clients.te.emise')}</Alerte>
+        <label className="c-pose-garde">
+          <input type="checkbox" checked={confirme} onChange={(e) => { setConfirme(e.target.checked); if (e.target.checked) setRefus(null); }} />
+          <span>{phrase('console.ecran.clients.te.emise_case')}</span>
+        </label>
+      </> : null}
       <Zone libelle={titre('console.ecran.geste.motif')} aide={phrase(remettre ? 'console.ecran.clients.te.motif_aide_remettre' : 'console.ecran.clients.te.motif_aide')} valeur={motif} changer={setMotif} premier faute={faute > 0} n={faute} />
       <p className="c-al-qui">{phrase('console.ecran.service.al.geste.qui', { nom: moi.nom, role: dire(`console.ecran.role.${moi.role}`) })}</p>
       {refus ? <Alerte ton="danger">{refus}</Alerte> : null}
@@ -282,8 +300,8 @@ function RangerTest({ client, remettre, fermer, fait }: { client: { id: string; 
 }
 
 // La liste des organisations rangées avec les tests : qui, quand, pourquoi, et « Remettre dans la liste ».
-function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre: (c: { id: string; nom: string }) => void }) {
-  const [l] = useLecture<{ organisations: { id: string; nom: string; motif: string; le: string; par: string | null }[] }>('/console/organisations-test');
+function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre: (c: ARanger) => void }) {
+  const [l] = useLecture<{ organisations: { id: string; sorte?: 'entreprise' | 'cabinet'; nom: string; motif: string; le: string; par: string | null }[] }>('/console/organisations-test');
   const liste = l.etat === 'lu' ? l.donnees.organisations : null;
   return (
     <Dialogue titre={titre('console.ecran.clients.te.liste_titre')} fermer={fermer}
@@ -292,8 +310,8 @@ function OrganisationsTest({ fermer, remettre }: { fermer: () => void; remettre:
         : liste.length === 0 ? <p>{phrase('console.ecran.clients.te.liste_vide')}</p>
           : <ul className="c-te-liste">{liste.map((o) => (
             <li key={o.id}>
-              <span><b data-donnee>{o.nom}</b><span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourCourt(jourDe(o.le)), par: o.par ?? '—', motif: o.motif })}</span></span>
-              <Bouton petit onClick={() => remettre({ id: o.id, nom: o.nom })}>{titre('console.ecran.clients.te.bouton_remettre')}</Bouton>
+              <span><b data-donnee>{o.nom}</b>{o.sorte === 'cabinet' ? <> <Puce ton="hors">{dire('console.ecran.clients.te.cabinet')}</Puce></> : null}<span className="c-sous" data-donnee>{dire('console.ecran.clients.te.ligne', { le: jourCourt(jourDe(o.le)), par: o.par ?? '—', motif: o.motif })}</span></span>
+              <Bouton petit onClick={() => remettre({ id: o.id, nom: o.nom, sorte: o.sorte ?? 'entreprise' })}>{titre('console.ecran.clients.te.bouton_remettre')}</Bouton>
             </li>))}</ul>}
     </Dialogue>
   );
@@ -335,10 +353,10 @@ export function actionsDe(e: Ligne, role: string, faire: FaireDuMenu): ActionLig
   }
   out.push(...e.gestes.filter((g) => DETRUIT.has(g)).map((g, i) => ({ ...action(g), trait: i === 0 && out.length > 0 })));
   if (!tenu) out.push({ titre: titre('console.ecran.clients.m.acces'), sous: phrase('console.ecran.clients.m.acces_sous'), faire: faire.acces, trait: out.length > 0 });
-  // (0225) Une entreprise d'essai, sans pièce émise : la direction la range avec les organisations de test (le serveur
-  // revérifie : ni pièce émise, ni règlement, ni facture d'abonnement).
-  if (faire.test && role === 'direction' && e.pieces === 0 && !tenu) {
-    out.push({ titre: titre('console.ecran.clients.m.test'), sous: phrase('console.ecran.clients.m.test_sous'), faire: faire.test, trait: true });
+  // (0225) Une entreprise d'essai : la direction la range avec les organisations de test (le serveur revérifie : jamais
+  // une facture d'abonnement ; une pièce émise ou un règlement, seulement si elle confirme que c'étaient des essais, 0256).
+  if (faire.test && role === 'direction' && !tenu) {
+    out.push({ titre: titre('console.ecran.clients.m.test'), sous: phrase(e.pieces > 0 ? 'console.ecran.clients.m.test_sous_emise' : 'console.ecran.clients.m.test_sous'), faire: faire.test, trait: true });
   }
   return out;
 }
@@ -385,7 +403,7 @@ export function arriveeEnMots(a: Arrivee): { texte: string; alerte: boolean } {
   return { texte: dire('console.ecran.clients.ar.prochaine', { marche: dire(`console.ecran.clients.ar.m.${suivante.id}`), le: jourMois(suivante.avant) }), alerte: false };
 }
 const SousNom = ({ morceaux }: { morceaux: string[] }) => <>{morceaux.map((x, i) => <span key={i}>{i ? '\u00a0· ' : null}<span className="c-insecable">{x}</span></span>)}</>;
-function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faireDuMenu }: { o: LigneOrg; aujourdhui: string; role: string; reserve: string | null; arrivees: boolean; risques: boolean; faireDuMenu: (e: Ligne) => FaireDuMenu }) {
+function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faireDuMenu, rangerCabinet }: { o: LigneOrg; aujourdhui: string; role: string; reserve: string | null; arrivees: boolean; risques: boolean; faireDuMenu: (e: Ligne) => FaireDuMenu; rangerCabinet?: (c: ARanger) => void }) {
   const e = o.societes[0] ?? null;
   const groupe = o.sorte === 'groupe', cabinet = o.sorte === 'cabinet', tenu = o.sorte === 'tenu';
   const m = e ? ligneEnMots(e, aujourdhui) : null;
@@ -462,6 +480,11 @@ function LigneDeLaListe({ o, aujourdhui, role, reserve, arrivees, risques, faire
             <MenuLigne etiquette={titre('console.ecran.clients.menu', { nom })} note={reserve}
               actions={o.societes.flatMap((x) => actionsDe(x, role, faireDuMenu(x))
                 .map((a) => (groupe ? { ...a, section: x.raisonSociale } : a)))} />
+          ) : cabinet && role === 'direction' && rangerCabinet ? (
+            // (0256) Un cabinet d'essai : la direction le range avec les organisations de test (le serveur revérifie
+            // qu'aucun de ses dossiers n'est resté dans la liste).
+            <MenuLigne etiquette={titre('console.ecran.clients.menu', { nom })} note={reserve}
+              actions={[{ titre: titre('console.ecran.clients.m.test'), sous: phrase('console.ecran.clients.m.test_cabinet_sous'), faire: () => rangerCabinet({ id: o.id, nom, sorte: 'cabinet' }) }]} />
           ) : <span className="c-cl-sans-menu" aria-hidden="true" />}
         </span>
       </td>
@@ -491,7 +514,7 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
   // Nos échanges, depuis le menu d'une ligne (0110) : noter un appel, écrire au contact.
   const [appel, setAppel] = useState<{ id: string; nom: string } | null>(null);
   const [ecrire, setEcrire] = useState<{ client: { id: string; nom: string }; contexte: Contexte } | null>(null);
-  const [test, setTest] = useState<{ client: { id: string; nom: string }; remettre: boolean } | null>(null);
+  const [test, setTest] = useState<{ client: ARanger; remettre: boolean } | null>(null);
   const [voirTests, setVoirTests] = useState(false);
 
   // Une recherche lancée d'ailleurs (la barre du haut, un chiffre du tableau du matin) remplace celle-ci.
@@ -682,7 +705,8 @@ export function Clients({ etat: etatDemande, q: qDemande, nouvelles: nouvellesDe
                   <tbody>
                     {lu.lignes.map((o) => <LigneDeLaListe key={o.id} o={o} aujourdhui={aujourdhui} role={moi.role} reserve={reserve} arrivees={vue === 'arrivees'} risques={vue === 'a_risque'}
                       faireDuMenu={(x) => ({ geste: (g) => setGeste({ id: x.id, geste: g }), acces: () => setAcces({ id: x.id, nom: x.raisonSociale }),
-                        appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), test: () => setTest({ client: { id: x.id, nom: x.raisonSociale }, remettre: false }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat.etat, x.etat.etat === 'lecture_seule' ? x.etat.raison : undefined) }) })} />)}
+                        appel: () => setAppel({ id: x.id, nom: x.raisonSociale }), test: () => setTest({ client: { id: x.id, nom: x.raisonSociale, sorte: 'entreprise', pieces: x.pieces }, remettre: false }), ecrire: () => setEcrire({ client: { id: x.id, nom: x.raisonSociale }, contexte: contexteDe(x.etat.etat, x.etat.etat === 'lecture_seule' ? x.etat.raison : undefined) }) })}
+                      rangerCabinet={(c) => setTest({ client: c, remettre: false })} />)}
                   </tbody>
                 </table>
               </div>

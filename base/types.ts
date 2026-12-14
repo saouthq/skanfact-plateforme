@@ -678,6 +678,12 @@ export interface BaseDeDonnees {
     close_par: string;
     motif: string;
   };
+  'plateforme.cabinet_test': {
+    cabinet: string;
+    motif: string;
+    le: Date;
+    par: string;
+  };
   'plateforme.choix_refuse': {
     choix: string;
     le: Generated<Date>;

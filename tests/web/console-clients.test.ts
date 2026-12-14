@@ -368,4 +368,51 @@ describe('la liste des clients, à la souris', () => {
     expect(j.rows.map((r) => r.geste)).toEqual(['clients.test_classee', 'clients.test_remise']);
     await fermer(p);
   }, 90_000);
+
+  // (1.390.247, 0256) Un essai qui a émis : l'avertissement et sa case se lisent AVANT le geste ; sans la case, refusé.
+  // Et un cabinet de test : son menu le range, il sort de la liste.
+  it('ranger un essai qui a émis (case à cocher) et un cabinet de test', async () => {
+    const marque = `Essai émis ${Date.now().toString(36)}`;
+    const email = `proprio-emis-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Proprio Essai', motDePasse: MDP });
+    const jC = String((await api('POST', '/connexion', undefined, { email, motDePasse: MDP, appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises', jC, { raisonSociale: marque })).corps.id);
+    const qui = (await admin.query('select id from socle.utilisateur where email = $1', [email])).rows[0].id as string;
+    await admin.query('begin');
+    await admin.query('set local session_replication_role = replica');
+    await admin.query(`insert into ventes.piece (entreprise, type, statut, tiers, date_piece, emise_le, numero, numero_texte, copie, empreinte, net_a_payer, cree_par)
+      values ($1, 'facture', 'emise', gen_random_uuid(), current_date, now(), 1, 'FAC-1', '{}'::jsonb, repeat('a', 64), 1180, $2)`, [ent, qui]);
+    await admin.query('commit');
+    const nomCab = `Cabinet émis ${Date.now().toString(36)}`;
+    const cab = String((await api('POST', '/cabinets', jC, { nom: nomCab })).corps.id);
+    const p = await ouvrir(jD, `#/clients?q=${encodeURIComponent(marque)}&frais=1`);
+    await cliquer(ligne(p, marque).locator('.c-menu-btn'));
+    await cliquer(p.locator('.c-menu-liste').getByRole('button', { name: /Ranger avec les organisations de test/ }));
+    const fenetre = p.locator('.c-dialogue');
+    await expect.poll(() => fenetre.count(), { timeout: 10_000 }).toBe(1);
+    await fenetre.locator('textarea').fill('Compte créé pour essayer la plateforme');
+    // La liste (calcul partagé) peut ne pas encore savoir qu'elle a émis : le serveur le dit, l'avertissement apparaît.
+    if (!/Elle a émis une pièce/.test(net(await fenetre.innerText()))) await cliquer(fenetre.getByRole('button', { name: 'Ranger avec les tests' }));
+    await expect.poll(async () => net(await fenetre.innerText()), { timeout: 10_000 }).toContain('Elle a émis une pièce ou reçu un règlement.');
+    await cliquer(fenetre.getByRole('button', { name: 'Ranger avec les tests' }));
+    await expect.poll(async () => net(await fenetre.innerText()), { timeout: 5_000 }).toContain('Coche d\'abord la case : ces pièces étaient des essais.');
+    expect((await admin.query('select 1 from plateforme.organisation_test where entreprise = $1', [ent])).rowCount).toBe(0);
+    await fenetre.locator('input[type=checkbox]').check();
+    await cliquer(fenetre.getByRole('button', { name: 'Ranger avec les tests' }));
+    await expect.poll(() => fenetre.count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await admin.query('select 1 from plateforme.organisation_test where entreprise = $1', [ent])).rowCount, { timeout: 10_000 }).toBe(1);
+    await fermer(p);
+    // Le cabinet : son menu n'a que ce geste ; rangé, sa ligne part.
+    const p2 = await ouvrir(jD, `#/clients?q=${encodeURIComponent(nomCab)}`);
+    await cliquer(ligne(p2, nomCab).locator('.c-menu-btn'));
+    await cliquer(p2.locator('.c-menu-liste').getByRole('button', { name: /Ranger avec les organisations de test/ }));
+    const f2 = p2.locator('.c-dialogue');
+    await expect.poll(async () => net(await f2.innerText().catch(() => '')), { timeout: 10_000 }).toContain('sa fiche reste lisible');
+    await f2.locator('textarea').fill('Cabinet créé pour essayer');
+    await cliquer(f2.getByRole('button', { name: 'Ranger avec les tests' }));
+    await expect.poll(() => f2.count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(() => ligne(p2, nomCab).count(), { timeout: 15_000 }).toBe(0);
+    expect((await admin.query('select 1 from plateforme.cabinet_test where cabinet = $1', [cab])).rowCount).toBe(1);
+    await fermer(p2);
+  }, 120_000);
 });

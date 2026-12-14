@@ -431,7 +431,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
     // Le numéro, la ville, le téléphone de chaque entreprise ; les groupes de la console ce jour-là ; les cabinets (0110).
     const id = lireIdentites(await lireJson(t, 'select plateforme.console_identites($1::date) v', [jour]));
     const connues = new Set(entreprises.map((e) => e.id));
-    const cabinets = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).map((c) => ligneCabinet(c, connues));
+    const cabinets = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).filter((c) => !deTest.has(c.id)).map((c) => ligneCabinet(c, connues));
     // Une ligne par organisation : un groupe, une entreprise seule, un dossier tenu, un cabinet.
     return { entreprises, renouvellements, identites: id.entreprises, toutes: organisations(entreprises, jour, id.entreprises, id.groupes, cabinets, id.cabinets) };
   }
@@ -678,18 +678,30 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
   });
   // ── Les organisations de test (0225) ─────────────────────────────────────────────────────────────────────────────
   // Une entreprise d'essai (ni pièce émise, ni règlement, ni facture d'abonnement) se range à part, et se remet ; la
-  // direction seule, avec son motif. La liste se recalcule tout de suite (« frais »).
+  // direction seule, avec son motif. La liste se recalcule tout de suite (« frais »). (0256) Un essai qui a émis se range
+  // quand la direction confirme que c'étaient des essais (`memeEmise`) ; un cabinet de test se range aussi.
   ajouter({
     methode: 'GET', chemin: '/console/organisations-test', geste: 'console.clients.voir',
     traiter: async (_r, tx) => ({ corps: { organisations: await lireJson(transaction(tx), 'select plateforme.console_organisations_test() v') } }),
   });
   ajouter({
     methode: 'POST', chemin: '/console/entreprises/:id/test', geste: 'console.clients.test',
+    corps: z.object({ remettre: z.boolean().optional(), memeEmise: z.boolean().optional(), motif: z.string().max(500) }),
+    traiter: async ({ params, corps }, tx) => {
+      const id = params.id ?? '';
+      if (!uuid.safeParse(id).success) throw new Introuvable();
+      if (corps.remettre) await transaction(tx).query('select plateforme.console_declasser_test($1, $2, $3)', [id, corps.motif, maintenant()]);
+      else await transaction(tx).query('select plateforme.console_classer_test($1, $2, $3, $4)', [id, corps.motif, maintenant(), corps.memeEmise === true]);
+      return { corps: { ok: true } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/console/cabinets/:id/test', geste: 'console.clients.test',
     corps: z.object({ remettre: z.boolean().optional(), motif: z.string().max(500) }),
     traiter: async ({ params, corps }, tx) => {
       const id = params.id ?? '';
       if (!uuid.safeParse(id).success) throw new Introuvable();
-      await transaction(tx).query(corps.remettre ? 'select plateforme.console_declasser_test($1, $2, $3)' : 'select plateforme.console_classer_test($1, $2, $3)', [id, corps.motif, maintenant()]);
+      await transaction(tx).query(corps.remettre ? 'select plateforme.console_declasser_cabinet_test($1, $2, $3)' : 'select plateforme.console_classer_cabinet_test($1, $2, $3)', [id, corps.motif, maintenant()]);
       return { corps: { ok: true } };
     },
   });
@@ -831,7 +843,9 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const t = transaction(tx);
       const jour = aujourdhuiATunis(maintenant());
       const connues = new Set((await lesEntreprises(t, jour)).map((e) => e.id));
-      const tous = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).map((c) => ligneCabinet(c, connues));
+      // Les cabinets de test (0256) sortent de cette liste aussi ; leur fiche reste lisible.
+      const deTest = new Set((await lireJson(t, 'select plateforme.console_organisations_test() v') as { id: string }[]).map((x) => x.id));
+      const tous = lireCabinets(await lireJson(t, 'select plateforme.console_cabinets() v')).filter((c) => !deTest.has(c.id)).map((c) => ligneCabinet(c, connues));
       const gardes = chercherCabinets(tous, String(query.q ?? ''));
       const debut = Math.max(Number(query.debut ?? 0) || 0, 0);
       const n = limite(query);
