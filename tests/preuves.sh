@@ -24419,8 +24419,9 @@ prouver "la frise à quatre étapes qui reste en quatre colonnes au téléphone"
   "@media (max-width: 760px) { .ed-frise.quatre ol { grid-template-columns: minmax(0, 1fr); } }" "" \
   "$CFW"
 
-prouver "« Ajouter un client » qui empile une fenêtre par clic pendant l'attente du serveur" modules/socle/ecrans/cabinet/app-2.js \
-  "    if (ndEnCours || document.getElementById('nd-coller')) return;" "" \
+# (1.390.269) Le bouton « en cours » de toute la page (1.390.260) garde aussi ce clic : la preuve retire les deux gardes.
+prouver "« Ajouter un client » qui empile une fenêtre par clic pendant l'attente du serveur" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
+  "    if (ndEnCours || document.getElementById('nd-coller')) return;|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "|||" \
   "une ligne fausse arrête tout ; la liste corrigée ajoute chaque client, un doublon est ignoré et nommé"
 
 # 1.288.0 : la demande de prix comparée, jouée à la souris.
@@ -30501,8 +30502,8 @@ prouver $'saisie 1.384.9 a : la date d\'une écriture qui revient en AAAA-MM-JJ'
   $"esc(a.depuis ? fmtJour(a.depuis) : '—')" $"esc(a.depuis || '—')" \
   $'un abonnement créé, ses mois dus générés au brouillard une seule fois, puis suspendu'
 
-prouver $'saisie 1.385.0 a : un double clic lance deux générations' modules/socle/ecrans/cabinet/app-2.js \
-  $'    if (generationAbos) return;\n    generationAbos = true;\n    const bouton = $(\'#ab-gen\', root); if (bouton) bouton.disabled = true;' $'' \
+prouver $'saisie 1.385.0 a : un double clic lance deux générations' $'modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js' \
+  $'    if (generationAbos) return;\n    generationAbos = true;\n    const bouton = $(\'#ab-gen\', root); if (bouton) bouton.disabled = true;|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }' $'|||' \
   $'un abonnement créé, ses mois dus générés au brouillard une seule fois, puis suspendu'
 
 prouver $'saisie 1.385.1 a : les cases de la grille sans bord' web/public/v10/cabinet/cabinet.css \
@@ -32582,12 +32583,12 @@ prouver "la page quittée en se déconnectant note encore où elle en était" mo
   "      if (window.skanfactSortie) return;" "      if (false) return;" \
   "sur mon ordinateur : la copie chiffrée ; sans réseau, l'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie"
 # 1.389.0 — Un double clic sur « Créer le dossier » crée un dossier (CONS3-3).
-prouver "un double clic sur « Créer le dossier » en crée deux" modules/socle/ecrans/cabinet/app-2.js \
+prouver "un double clic sur « Créer le dossier » en crée deux" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
   "          if (creation) return;
           creation = true;
           const ok = \$('#ok', layer);
-          try { ok.disabled = true; ok.setAttribute('aria-busy', 'true'); await creerLeDossier(); }" "          const ok = \$('#ok', layer);
-          try { await creerLeDossier(); }" \
+          try { ok.disabled = true; ok.setAttribute('aria-busy', 'true'); await creerLeDossier(); }|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "          const ok = \$('#ok', layer);
+          try { await creerLeDossier(); }|||" \
   "le second clic n'est rien : un seul dossier au portefeuille"
 # 1.389.1 — La facture d'abonnement d'un cabinet compte dans la console (CONS3-2).
 prouver "la console ne lit que les factures des abonnés" base/migrations/0239_factures_cabinet_console.sql \

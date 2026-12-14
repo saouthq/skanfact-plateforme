@@ -202,7 +202,9 @@ describe('le lot achats, à l\'écran', () => {
     // pas le premier champ, et « Guide-moi » s'allume.
     await p.locator('#cf-facturer').click();
     await expect.poll(() => titre(p), { timeout: 10_000 }).toMatch(/^Nouvelle facture d'achat/);
-    await p.locator('#guide-appel').waitFor({ timeout: 5_000 });
+    // L'invitation attend le chargement des visites (`chargerVisites`, un fichier à part) : 5 s ne suffisaient pas à une
+    // machine de vérification chargée (vu le 14/12/2026 sur la 1.390.267, sans rapport avec le changement).
+    await p.locator('#guide-appel').waitFor({ timeout: 20_000 });
     expect(await p.locator('#guide-appel').getAttribute('class')).toContain('ga-coin');
     expect(await p.locator('#guide-moi').getAttribute('class')).toContain('guide-moi-signale');
     const invite = await p.locator('#guide-appel').boundingBox();
