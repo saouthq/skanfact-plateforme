@@ -502,7 +502,18 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   await lirePieceAEmettre(tx, doc);
   const stocke = await db.selectFrom('socle.dossier_v10').select(['contenu', 'revision'])
     .where('entreprise', '=', entreprise).where('collection', '=', 'documents').where('cle', '=', cle).forUpdate().executeTakeFirst();
-  if ((stocke ? Number(stocke.revision) : null) !== demande.revision) throw new Conflit([{ collection: 'documents', cle }]);
+  if ((stocke ? Number(stocke.revision) : null) !== demande.revision) {
+    // (1.390.251, vu en production le 13/12/2026) La réponse d'une émission s'est perdue en route (une coupure de quelques
+    // secondes) : le serveur a émis, la page tient encore son brouillon et réessaie. Elle reçoit la pièce DÉJÀ émise, son
+    // numéro compris, au lieu d'un conflit avec « un autre poste » qui n'était qu'elle-même. La même pièce seulement : son
+    // identifiant, son type, son client ; et seulement à qui avait une révision plus ancienne.
+    const deja = estObjet(stocke?.contenu) ? stocke.contenu as Json : null;
+    if (stocke && deja && emise(deja) && deja.type === type && String(deja.clientId ?? '') === String(doc.clientId ?? '')
+      && (demande.revision === null || demande.revision < Number(stocke.revision))) {
+      return { contenu: deja, revision: Number(stocke.revision), numero: String(deja.number), dejaEmise: true };
+    }
+    throw new Conflit([{ collection: 'documents', cle }]);
+  }
   if (emise(estObjet(stocke?.contenu) ? stocke.contenu : null)) throw new Refus('ventes.deja_emise');
   // Un ticket sans client se vend « au comptoir » : une fiche à part, la même pour tous les passants. Le retour d'un tel
   // ticket (brique 124) aussi.

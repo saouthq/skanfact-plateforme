@@ -35806,6 +35806,21 @@ prouver $'V10FM le cabinet sans geste devant le doublon de son client' modules/s
   $'      if (false) {' \
   "$V10FM"
 
+# 1.390.251 — la réponse d'une émission perdue en route (production, 13/12/2026) : ni refus, ni « autre poste ».
+V10FN=$'le nouvel essai rend la pièce déjà émise ; le brouillon qui repart avant ne parle d\'aucun autre poste'
+prouver $'V10FN le nouvel essai d\'une pièce déjà émise est un conflit' serveur/v10/dossier.ts \
+  $'      && (demande.revision === null || demande.revision < Number(stocke.revision))) {' \
+  $'      && false) {' \
+  "$V10FN"
+prouver $'V10FN « La facture n\'est pas émise » après une coupure' modules/socle/ecrans/entreprise/app-1.js \
+  $'(e.horsLigne || e.statut === 0 || e.statut >= 502 || e.name === \'TypeError\' ||' \
+  $'(e.name === \'TypeError\' ||' \
+  "$V10FN"
+prouver $'V10FN notre propre émission dite « autre poste »' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const emises = new Set(r.emises || []);' \
+  $'      const emises = new Set([]);' \
+  "$V10FN"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

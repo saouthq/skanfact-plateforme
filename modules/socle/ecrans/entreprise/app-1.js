@@ -249,6 +249,17 @@
       const avant = ouvert ? (data.documents || []).find(d => d.id === ouvert) : null;
       const mienne = avant ? JSON.parse(JSON.stringify(avant)) : null;
       const m = C.mergeData(data, r.disk, r.ancetre);
+      // (1.390.251, vu en production le 13/12/2026) Notre propre émission, dont la réponse s'était perdue en route (une
+      // coupure de quelques secondes) : le serveur l'avait bien émise, et la page tenait encore son brouillon. Ce n'est le
+      // travail d'aucun autre poste : la pièce émise remplace le brouillon, sans fenêtre « des deux côtés » ni version
+      // « mise de côté » (c'est la même pièce), et l'écran dit qu'elle est émise.
+      const emises = new Set(r.emises || []);
+      const lesMiennes = m.conflicts.filter(x => x.kind === 'documents' && emises.has(x.id));
+      if (lesMiennes.length) {
+        m.conflicts = m.conflicts.filter(x => !lesMiennes.includes(x));
+        m.counts.conflicts = m.conflicts.length;
+        m.data.conflictArchive = (m.data.conflictArchive || []).filter(x => !(x && x.kind === 'documents' && emises.has(x.id)));
+      }
       const touchee = mienne && mienne.status === 'brouillon' && m.conflicts.find(x => x.kind === 'documents' && x.id === ouvert);
       const autre = touchee ? ((r.disk && r.disk.documents) || []).find(d => d.id === ouvert) : null;
       // (1.387.78, issue 14 ENTSOCLE-6) La version de départ (`base`, lue dans l'ancêtre) dit ce que l'AUTRE a changé : sans
@@ -260,6 +271,10 @@
       if (w && w.conflict) { toast('Enregistrement impossible : le dossier partagé bouge en permanence. Attends que l\'autre poste ait fini.', true); return; }
       try { window.__data = data; window.__lastMerge = m; } catch (_) {}
       render();
+      if (lesMiennes.length) {
+        const nums = lesMiennes.map(x => ((m.data.documents || []).find(d => d.id === x.id) || {}).number).filter(Boolean);
+        toast(nums.length === 1 ? `${nums[0]} était bien émise : la connexion avait coupé pendant la réponse. La page est à jour.` : 'Ces pièces étaient bien émises : la connexion avait coupé pendant la réponse. La page est à jour.');
+      }
       // (1.387.78) Tant que la version n'est pas choisie, rien ne dit « enregistré » : le toast du clic est remplacé.
       if (conflitPiece) toast('Ce brouillon a aussi changé ailleurs : choisis la version à garder, dans le bandeau.');
       // La pièce ouverte dit elle-même ce qui a changé ; la fenêtre ne s'ouvre que pour le reste.
@@ -9288,9 +9303,12 @@
       } catch (e) {
         // (brique 100) Au-delà de l'encours sans accord : le refus propose de le demander.
         if (e && e.bouton === 'ventes.accord.demander') demanderAccordPour(doc, e, persist);
+        // (1.390.251) `horsLigne`, un relais qui coupe (502, 503, 504) : le point de contact dit « le serveur ne répond pas », que
+        // l'ancien test (les mots « réseau », « failed to fetch ») ne reconnaissait pas ; la page écrivait alors « La facture
+        // n'est pas émise » d'une facture que le serveur venait d'émettre (production, 13/12/2026).
         // (maquette « coupure ») Le réseau a lâché pendant l'émission : on ne sait pas si le serveur l'a reçue. La pièce
         // garde son identifiant, le serveur refuse d'émettre deux fois la même : un nouvel essai ne crée jamais deux numéros.
-        else if (charte && (navigator.onLine === false || (e && (e.name === 'TypeError' || /hors ligne|réseau|failed to fetch|networkerror|load failed/i.test(String(e.message || e)))))) coupureEmission();
+        else if (charte && (navigator.onLine === false || (e && (e.horsLigne || e.statut === 0 || e.statut >= 502 || e.name === 'TypeError' || /hors ligne|réseau|failed to fetch|networkerror|load failed/i.test(String(e.message || e)))))) coupureEmission();
         else {
           // Le motif du serveur dit souvent déjà que rien n'a été émis : on ne le répète pas.
           const motif = plainError(e);

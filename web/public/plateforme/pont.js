@@ -297,6 +297,8 @@
   // La page reçoit ces données-là (une ouverture, une copie) : elle a désormais chaque objet de `vu`.
   const adopter = () => { base = new Map([...vu].map(([k, v]) => [k, v.revision])); };
 
+  /** @type {Set<string>} */ const emissionsIncertaines = new Set(); // (1.390.251) émissions parties sans réponse revenue
+  const nosEmissions = (/** @type {any} */ disk) => { const e = [...emissionsIncertaines].filter((id) => (disk.documents || []).some((/** @type {any} */ d) => d && d.id === id && d.number && d.status !== 'brouillon')); emissionsIncertaines.clear(); return e; };
   // ── Enregistrer : un seul envoi à la fois ; le suivant part avec le dernier état du dossier ──
   /** @type {Promise<unknown> | null} */
   let enCours = null;
@@ -403,6 +405,7 @@
         let r = true;
         // Après un conflit, la v10 fusionne et renvoie tout : ce qui attendait part avec elle.
         while (enAttente) { const d = enAttente; enAttente = null; r = await envoyer(d); if (r !== true) { enAttente = null; break; } }
+        if (r && /** @type {any} */ (r).conflict) /** @type {any} */ (r).emises = nosEmissions(/** @type {any} */ (r).disk);
         // Ce qui attendait le réseau est parti avec cet envoi.
         if (r === true && attenteGardee) await finirAttente(0);
         else if (r === true && nonEnregistre) poste.envoye(0);
@@ -1467,10 +1470,13 @@
       // Une pièce neuve prendra la dernière place de la liste, comme la v10 l'y ajoute.
       const rang = Array.isArray(liste) ? (place >= 0 ? place : liste.length) : null;
       // Un avoir a sa route (et son geste : le commercial émet une facture, pas un avoir).
+      // (1.390.251, production du 13/12/2026) La réponse peut se perdre en route : le serveur a émis, la page ne le sait pas.
+      // On retient la pièce : si son brouillon repart avec le dossier, le conflit se dira « bien émise », pas « autre poste ».
       const r = await appel('POST', doc.type === 'avoir' ? '/dossier-v10/emettre-avoir' : '/dossier-v10/emettre', {
         document: encoder(doc), client: client ? encoder(client) : null, revision: avant ? avant.revision : null,
         rang: avant ? avant.rang : rang, netAPayer: Number(netAPayer).toFixed(decimales),
-      });
+      }).catch((/** @type {any} */ x) => { if (x && (x.horsLigne || x.statut === 0 || x.statut >= 500)) emissionsIncertaines.add(String(doc.id)); throw x; });
+      emissionsIncertaines.delete(String(doc.id));
       vu.set(k, { json: JSON.stringify(r.contenu), rang: avant ? avant.rang : rang, revision: r.revision });
       base.set(k, r.revision);
       garderLaCopie();
