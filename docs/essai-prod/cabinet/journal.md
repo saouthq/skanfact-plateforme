@@ -24,3 +24,22 @@
   - **détail** : le tableau de balance n'affiche pas son total/équilibre dans la fenêtre sans défiler.
 - Livre créé (toast « Livre de 2026 créé »). Page « Déclarer et clôturer › Exercice » : 7 contrôles « ok ».
   - **gênant** : les contrôles « Les déclarations de TVA » et « Les déclarations et le livre d'aujourd'hui » disent « ok — rien à signaler » alors que l'en-tête de la même page dit « janvier … octobre en retard ».
+
+## Les 5 dossiers : balances d'ouverture (importées de tableurs fabriqués)
+- **Pâtisserie Dar Zahra** (CSV `;`, nombres « 28 400,000 ») : lu sans erreur, 11 comptes, équilibré. 
+- **Menuiserie Hammami** (XLSX avec 3 lignes de titre avant l'en-tête « N° compte / Intitulé / Solde débiteur / Solde créditeur ») : l'en-tête est retrouvé tout seul, 20 comptes. *Impressionnant.*
+- **Pharmacie Ben Salah** (CSV avec UNE seule colonne « Solde » signée) : **« Import impossible — Il faut les colonnes Compte, Débit et Crédit (ou Solde débiteur et Solde créditeur) »**. Message clair, mais **gênant** : beaucoup de logiciels exportent un « solde » signé ; la comptable doit retoucher son fichier. Contourné en séparant en deux colonnes (ensuite lu sans problème).
+- **Transports Jlassi SA** (XLSX, 28 comptes, comptes à 4 chiffres 2184/3161…) : lu. **détail** : la 1re ligne s'affiche « 1450000,00 » (sans espace de milliers et avec 2 décimales) alors que les autres sont « 620 000,000 » (format incohérent dans l'aperçu éditable).
+- **Auto-école Ennasr** : livre créé sans balance (client qui démarre), directement.
+- Il n'y a pas de bouton « exemple de fichier » pour savoir quoi préparer ; l'aide de la fenêtre le dit en une phrase (« Compte, Débit, Crédit »). *Un modèle téléchargeable aiderait.*
+- Tous les livres : 1 écriture « OUVERTURE » (journal AN) numéro 1.
+
+## Saisie des pièces (Pâtisserie Dar Zahra)
+- Page **Saisir › Saisie** : grille clavier (journal, date, pièce, libellé, lignes compte/libellé/débit/crédit), rappel des touches (Tab, Entrée = ligne suivante, Tab dans « Crédit » = solder, F2 recopier, F4 dupliquer, Ctrl+Entrée = enregistrer et valider). **Très rapide au clavier** : une facture de 3 lignes en ~15 frappes, ~10 s. Les comptes se cherchent par numéro OU par nom (« TVA » propose 4365/4366/4367/4364) et le logiciel propose même « 707 Ventes de marchandises · d'après le libellé ». *Donne envie.*
+- Refus bien dits : « Écart 190,000 — débit 1 190,000 / crédit 1 000,000. Il manque 190,000 au crédit. », « Cette écriture n'entre pas : Ligne 1 : le compte doit être un numéro… Le libellé manque : une écriture validée ne se modifie plus… ». Les boutons sont grisés avec la raison en infobulle.
+- **Brouillon automatique** : en revenant sur la page, bandeau « Écriture commencée le 14/12 à 16 h 00, pas encore enregistrée — Reprendre / Le jeter ». *Rassurant.*
+- **Contre-passation** : Actions › « Contre-passer cette écriture » explique clairement qu'elle est passée à la date d'aujourd'hui pour ne pas changer un mois déjà déclaré ; « Extourner au 1er du mois suivant » aussi. *Clair.*
+- **gênant** : **aucune alerte de doublon** : une pièce FA-5521 de 3 570 est partie deux fois (le 2e envoi avait des lignes mélangées avec la facture de vente précédente à cause d'un souci de mon script) et aucune alerte « cette référence existe déjà » ni « un achat dans le journal des Ventes ? ». Le logiciel accepte une écriture « équilibrée » mais absurde (journal des ventes avec comptes 601/4366/401 + 411/707/4367).
+- **détail** : le menu latéral dit « 🔒 mars validé » / « novembre validé » sous le nom du dossier. Je lis « mars clôturé/validé » ; en fait c'est apparemment « dernier mois avec des pièces validées ». Libellé ambigu avec un cadenas (on croit que le mois est verrouillé).
+- **détail** : la numérotation des écritures suit l'ordre de validation (n° 3 = 15/01 mais n° 4 = 10/01). Pour un livre légal, la chronologie des numéros vs dates est **À VÉRIFIER**.
+- **détail (mon outil)** : la page garde sa position de défilement et le bandeau de brouillon décale la grille — pas un défaut de l'application.
