@@ -27120,7 +27120,7 @@ prouver 'messages 1.337.0 b : tout le rangement du cabinet passe au client' serv
   $'m.classee_le && (m.classee_raison === \'jointe\' || m.classee_raison === \'saisie\') ? { saisieParCabinet: true }' $'m.classee_le ? { saisieParCabinet: true }' \
   "$SRV1337"
 prouver 'messages 1.337.0 c : la photo saisie par le cabinet se range encore dans les achats du client' web/public/plateforme/messagerie.js \
-  $'!m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece' $'!m.achat && !(moi && m.rangeeParCabinet) && !(m.piece' \
+  $'!m.achat && !m.saisieParCabinet && !(moi && m.rangeeParCabinet) && !(m.piece' $'!m.achat && !(moi && m.rangeeParCabinet && !m.saisieParCabinet) && !(m.piece' \
   "$WEB1336"
 prouver 'messages 1.337.0 d : la photo ne dit pas qu'\''elle est saisie par le cabinet' web/public/plateforme/messagerie.js \
   '      if (entreprise && m.saisieParCabinet) pied.push('\''saisie par ton cabinet'\'');' '' \

@@ -141,9 +141,12 @@ describe('le retour à la caisse', () => {
     expect((await appeler('PUT', `/entreprises/${ent}/membres/${karimMembre}/roles`, nadia.jeton, { roles: ['commercial'] })).statut).toBe(200);
     expect((await appeler('GET', `/entreprises/${ent}/caisse/responsables`, sami.jeton)).corps.responsables).toEqual([{ id: ids.Nadia, nom: 'Nadia' }]);
     // Sami voit ses retours avec son ticket (sinon sa page lui proposerait de rendre deux fois).
-    const siens = ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, sami.jeton)).corps.objets as { collection: string; cle: string }[])
-      .filter((o) => o.collection === 'documents').map((o) => o.cle).sort();
+    const lus = ((await appeler('GET', `/entreprises/${ent}/dossier-v10`, sami.jeton)).corps.objets as { collection: string; cle: string; contenu: { retourCaisse?: { faitPar?: string } } }[])
+      .filter((o) => o.collection === 'documents');
+    const siens = lus.map((o) => o.cle).sort();
     expect(siens).toEqual(['a1', 'a2', 't1']);
+    // (1.390.241) En entier, pas leur copie « pour le stock » : qui l'a rendu s'y lit.
+    expect(lus.filter((o) => o.cle !== 't1').map((o) => o.contenu.retourCaisse?.faitPar)).toEqual(['Sami', 'Sami']);
     // Le caissier n'émet toujours pas d'avoir par la route des avoirs.
     expect((await appeler('POST', `/entreprises/${ent}/dossier-v10/emettre-avoir`, sami.jeton, { document: retour('a9', 1, '1.284').avoir, client: null, revision: null, rang: null, netAPayer: '1.284' })).statut).toBe(403);
   });

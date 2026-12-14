@@ -200,6 +200,11 @@ describe('la déclaration du mois, à la souris', () => {
     await expect.poll(() => p.locator('#dc-deposee').isDisabled()).toBe(true);
     expect((await p.locator('.dc-motif').innerText()).replace(/\s+/g, ' ')).toContain('« Marquer déposée » attend que l\'écriture du mois soit validée : un mois déposé ne bouge plus, elle ne pourrait plus l\'être.');
     expect((await declarations(cafe, associe))[0]?.deposee.le).toBe('');
+    // Et le geste lui-même se garde (1.221.0) : rallumé de force, le bouton ne pointe toujours rien, il mène au brouillard.
+    await p.locator('#dc-deposee').evaluate((x) => { (x as HTMLButtonElement).disabled = false; (x as HTMLButtonElement).click(); (x as HTMLButtonElement).disabled = true; });
+    await expect.poll(async () => (await p.locator('#modal-root').innerText()).replace(/\s+/g, ' '), { timeout: 10_000 }).toContain('au brouillard');
+    await p.locator('#modal-root #no').click();
+    expect((await declarations(cafe, associe))[0]?.deposee.le).toBe('');
     await expect.poll(() => p.locator('#dc-ecriture').innerText()).toBe('Valider le complément');
     await p.locator('#dc-ecriture').click();
     await expect.poll(toast).toBe('DECL-2026-03-C1 validée : elle solde la TVA du mois. Il reste à la déposer sur le portail.');
