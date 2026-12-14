@@ -36177,6 +36177,14 @@ prouver $'V10GH le tableau de bord dit « Lecture des dossiers… » sur un port
   $'const phrase = collabSansDossier ?' \
   $'const phrase = etat === \'chargement\' ? \'Lecture des dossiers…\' : collabSansDossier ?' \
   $'(1.390.264) un portefeuille vide se dit tout de suite'
+prouver $'V10GI le code e-mail refusé ne dit pas de taper le plus récent' serveur/connexion.ts \
+  $'motif(lu.methode === \'courriel\' ? \'connexion.code_faux_courriel\' : \'connexion.code_faux\')' \
+  $'motif(\'connexion.code_faux\')' \
+  $'créer son compte : « Vérifie ton e-mail » tient au rechargement'
+prouver $'V10GJ « C\'est bien toi ? » ne dit pas que seul le dernier code vaut' web/src/ecrans/CodeCourriel.tsx \
+  $'<span className="ent-aide ent-dernier">{phrase(\'ecran.courriel.dernier\')}</span>' \
+  $'' \
+  $'mot de passe oublié : proposé seulement si l\'e-mail peut partir'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

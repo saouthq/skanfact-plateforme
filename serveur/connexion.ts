@@ -242,7 +242,7 @@ export async function validerCode(ctx: Contexte, demande: {
       await tx.query('select socle.defi_erreur($1)', [demande.defi]);
       return (await tx.query('select socle.noter_erreur($1, $2) a', [lu.email, maintenant])).rows[0].a as Date | null;
     });
-    return a ? { etat: 'attendre', jusqua: a, motif: attenteLisible(a, maintenant) } : { etat: 'refuse', motif: motif('connexion.code_faux') };
+    return a ? { etat: 'attendre', jusqua: a, motif: attenteLisible(a, maintenant) } : { etat: 'refuse', motif: motif(lu.methode === 'courriel' ? 'connexion.code_faux_courriel' : 'connexion.code_faux') };
   }
 
   const jeton = randomBytes(32).toString('base64url');
