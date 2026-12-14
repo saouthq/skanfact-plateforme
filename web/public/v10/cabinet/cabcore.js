@@ -643,8 +643,21 @@
     ['name', /^(noms?( (du|de la) (client|dossier|soci[ée]t[ée]|entreprise))?|clients?|raison sociale|soci[ée]t[ée]s?|d[ée]nomination( sociale)?|entreprises?|dossiers?)$/i],
     ['matricule', /^(matricule( fiscal)?|m\.? ?f\.?|identifiant( fiscal| unique)?|code tva)$/i],
     ['email', /^(e-?mails?|courriel|adresse (e-?mail|[ée]lectronique)|mail)$/i],
-    ['phone', /^(t[ée]l[ée]phone|t[ée]l\.?|portable|gsm|mobile|num[ée]ro de t[ée]l[ée]phone)$/i]
+    ['phone', /^(t[ée]l[ée]phone|t[ée]l\.?|portable|gsm|mobile|num[ée]ro de t[ée]l[ée]phone)$/i],
+    // (1.390.260, essai en production « Cabinet ») Ce que la fiche d'un client a déjà : une liste collée ne le perd plus.
+    ['contact', /^(interlocuteur|contact|personne [àa] contacter|responsable)$/i],
+    ['fonction', /^(sa )?fonction( du contact)?$/i],
+    ['forme', /^(forme( juridique)?|statut( juridique)?)$/i],
+    ['ville', /^(ville|localit[ée]|gouvernorat)$/i],
+    ['activite', /^(activit[ée]s?( principale)?|secteur( d['’]activit[ée])?|m[ée]tier)$/i],
+    ['adresse', /^(adresse( postale| du si[èe]ge)?|si[èe]ge)$/i],
+    ['gerant', /^(g[ée]rant|dirigeant|repr[ée]sentant l[ée]gal)$/i],
+    ['regime', /^r[ée]gime( fiscal)?$/i],
+    ['tvaPeriod', /^(tva|p[ée]riodicit[ée]( tva| de la tva)?|d[ée]claration tva)$/i]
   ];
+  // Un régime ou une périodicité de TVA écrits en toutes lettres dans le tableur, lus comme la fiche les choisit.
+  const regimeLu = v => { const t = String(v || '').trim(); return !t ? '' : /r[ée]el/i.test(t) ? 'reel' : /forfait/i.test(t) ? 'forfaitaire' : 'autre'; };
+  const tvaLue = v => { const t = String(v || '').trim(); return !t ? '' : /non|exon|pas/i.test(t) ? 'non-assujetti' : /trim/i.test(t) ? 'trimestrielle' : /mens/i.test(t) ? 'mensuelle' : ''; };
   // Les titres d'Excel décident des colonnes. Une colonne qu'on ne sait pas lire (Adresse, Ville…)
   // est ignorée et NOMMÉE, jamais versée dans un autre champ.
   function carteDesTitres(cols, ignorees) {
@@ -659,7 +672,11 @@
   }
   function champsParTitres(cols, carte) {
     const lu = k => (carte[k] === undefined ? '' : (cols[carte[k]] || ''));
-    return { name: lu('name'), matricule: lu('matricule'), email: lu('email'), phone: lu('phone') };
+    const f = { name: lu('name'), matricule: lu('matricule'), email: lu('email'), phone: lu('phone') };
+    for (const k of ['contact', 'fonction', 'forme', 'ville', 'activite', 'adresse', 'gerant']) if (lu(k)) f[k] = lu(k);
+    if (regimeLu(lu('regime'))) f.regime = regimeLu(lu('regime'));
+    if (tvaLue(lu('tvaPeriod'))) f.tvaPeriod = tvaLue(lu('tvaPeriod'));
+    return f;
   }
   // Sans titres : le nom d'abord, puis chaque cellule selon ce qu'elle EST — un « @ » est un email,
   // une suite de chiffres un téléphone, et seul ce qui ressemble à un matricule en devient un.
@@ -746,7 +763,8 @@
     ['poste', /^(postes?( occup[ée]s?)?|fonctions?|emplois?|qualifications?)$/i],
     ['contrat', /^((type|nature) (de|du) )?contrats?$/i],
     ['brut', /^(salaires?( bruts?| de base)?( mensuels?)?|bruts?( mensuels?)?)( \(?(dt|tnd)\)?)?$/i],
-    ['embauche', /^((date )?(d['’]embauche|d['’]entr[ée]e|de recrutement)|embauche|entr[ée]e)$/i],
+    // (1.390.260, essai en production « Cabinet ») « Date embauche », sans l'apostrophe, n'était pas reconnue.
+    ['embauche', /^(dates? ?)?(d['’ ]|de l['’ ]?|de |du )?(embauches?|entr[ée]es?( en service)?|recrutements?)( le)?$/i],
     ['enfants', /^((nombre|nb\.?) d['’])?enfants?( [àa] charge)?$/i],
     ['chef', /^chef de famille$/i],
     ['genre', /^(civilit[ée]|sexe|genre)$/i]
@@ -771,9 +789,11 @@
       const cols = cellulesCollees(brut);
       if (premiere) {
         premiere = false;
-        if (cols.some(c => titres.some(([, re]) => re.test(c)))) {
+        // Un titre se lit sans ses espaces doubles ni ses deux-points (« Date  embauche : »).
+        const net = c => String(c).replace(/\s+/g, ' ').replace(/\s*:$/, '').trim();
+        if (cols.some(c => titres.some(([, re]) => re.test(net(c))))) {
           carte = {};
-          cols.forEach((c, i) => { const t = titres.find(([, re]) => re.test(c)); if (t && carte[t[0]] === undefined) carte[t[0]] = i; else if (c) colonnesIgnorees.push(c); });
+          cols.forEach((c, i) => { const t = titres.find(([, re]) => re.test(net(c))); if (t && carte[t[0]] === undefined) carte[t[0]] = i; else if (c) colonnesIgnorees.push(c); });
           return;
         }
       }

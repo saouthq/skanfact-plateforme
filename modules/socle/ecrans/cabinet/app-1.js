@@ -11,7 +11,32 @@
   // Les visites guidées (10.14.0) : le moteur partagé et le contenu du Cabinet.
   const Visite = window.Visite;
   const CV = window.CabVisites;
-  const api = window.cabinet;
+  // (1.390.260, essai en production « Cabinet » n° 3 et 13) Un bouton qui écrit montre qu'il travaille et ne se reclique
+  // pas : « Mettre en attente (471) » restait inerte quatre secondes, le second clic écrivait la même pièce une seconde
+  // fois. Tout appel au serveur parti d'un clic marque le bouton cliqué (ou, si le clic venait d'une fenêtre de
+  // confirmation, le bouton qui l'avait ouverte) jusqu'à la réponse ; un clic sur un bouton marqué ne fait rien.
+  let dernierClic = null;
+  document.addEventListener('click', ev => {
+    const b = ev.target instanceof Element ? ev.target.closest('button') : null;
+    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }
+    if (!b) return;
+    const dansFenetre = !!b.closest('#modal-root, .modal-bg');
+    dernierClic = { b, t: Date.now(), avant: dansFenetre && dernierClic && !dernierClic.b.closest('#modal-root, .modal-bg') ? dernierClic.b : (dansFenetre && dernierClic ? dernierClic.avant : null) };
+  }, true);
+  const marquerOccupe = r => {
+    const c = dernierClic;
+    if (!c || Date.now() - c.t > 400) return;
+    const b = c.b.isConnected ? c.b : c.avant && c.avant.isConnected ? c.avant : null;
+    if (!b || b.dataset.occupe) return;
+    b.dataset.occupe = '1'; b.setAttribute('aria-busy', 'true');
+    const fin = () => { delete b.dataset.occupe; b.removeAttribute('aria-busy'); };
+    r.then(fin, fin);
+  };
+  const api = new Proxy(window.cabinet, { get(o, k) {
+    const f = o[k];
+    if (typeof f !== 'function') return f;
+    return (...a) => { const r = f.apply(o, a); if (r && typeof r.then === 'function') marquerOccupe(r); return r; };
+  } });
 
   let S = null;                          // l'état du cabinet (sans la clé privée)
 
@@ -1782,7 +1807,9 @@
     if (!r.lastMonth) return { texte: 'rien d\'écrit encore', clos: false, r };
     const nom = K.monthLabel(r.lastMonth).split(' ')[0];
     if (r.lastMonth >= K.today().slice(0, 7)) return { texte: `${nom} en cours`, clos: false, r };
-    return { texte: `${nom} ${r.lastDefinitive ? 'validé' : 'au brouillard'}`, clos: r.lastDefinitive, r };
+    // (1.390.260, essai en production « Cabinet ») « 🔒 mars validé » se lisait « mars clôturé » : c'est le dernier mois
+    // dont les pièces sont toutes validées. Les mots le disent, sans cadenas (un cadenas promet une clôture).
+    return { texte: r.lastDefinitive ? `pièces de ${nom} validées` : `${nom} au brouillard`, clos: r.lastDefinitive, r };
   }
 
   // Ce que la barre compte : chaque nombre sort de la même fonction que la page qui le montre (règle 6.8.1).
@@ -2002,7 +2029,7 @@
           + `<div class="pl-grille">${x.onglets.map(o => `<a class="pl-c" href="${base}/comptabilite/${o}" title="${esc(DIT_VOLET[o])}"><span class="tuile-ic">${icB(IC_VOLET[o] || IC_VOLET[x.id], 16)}</span>${esc(ONGLETS_COMPTA[o])}</a>`).join('')}</div>`).join('')
         + '</div></div></div>';
       html += `<div class="nav nav-dossier" id="nav-dossier" style="--d1:${c[0]}">`
-        + `<button type="button" class="dossier" id="b-dossier" data-nom="${esc(D.name)}" aria-haspopup="menu" aria-expanded="false" data-tip="Dossier ouvert · ${esc(D.name)} · Ctrl 1 à 9 pour tes dossiers">${marqueD(D)}<span class="lib"><small>Dossier ouvert · ${typeD(D)}</small><b>${esc(D.name)}</b><small class="clos">${e.clos ? icB('cadenas', 11, 2.4) + ' ' : ''}${esc(e.texte)}</small></span><span class="chev">${icB('haut', 15, 2)}</span></button>`
+        + `<button type="button" class="dossier" id="b-dossier" data-nom="${esc(D.name)}" aria-haspopup="menu" aria-expanded="false" data-tip="Dossier ouvert · ${esc(D.name)} · Ctrl 1 à 9 pour tes dossiers">${marqueD(D)}<span class="lib"><small>Dossier ouvert · ${typeD(D)}</small><b>${esc(D.name)}</b><small class="clos">${esc(e.texte)}</small></span><span class="chev">${icB('haut', 15, 2)}</span></button>`
         // (1.207.0) Le dossier dans la barre, comme la maquette de la comptabilité : seulement les pages qui existent pour un
         // dossier (la fiche, le classeur, ses pièces, la conversation d'un dossier relié), puis la comptabilité — ses trois
         // groupes et les écrans du groupe ouvert, avec ce qui attend — et « Tout le dossier ».
@@ -2238,7 +2265,11 @@
   }
   const marqueCab = () => `<span class="marque-s cab" aria-hidden="true">${esc(initialesDe(S.cabinet.name))}</span>`;
   function lignePriorite(x, i, groupe) {
-    return `<div class="afaire-ligne">${x.dossier ? marqueD(x.dossier) : marqueCab()}<span class="afaire-txt"><b>${esc(x.quoi)}</b><span>${x.dossier ? `${esc(x.dossier.name)} · ` : ''}${esc(x.sous || '')}</span></span>`
+    // (1.390.260, essai en production « Cabinet ») « 4 déclarations en retard » sous la marque du cabinet ne disait pas de
+    // quels dossiers : leurs noms viennent en tête, et un seul dossier porte sa propre marque.
+    const seul = !x.dossier && x.dossiers && x.dossiers.length === 1 ? x.dossiers[0] : x.dossier;
+    const noms = !x.dossier && x.dossiers && x.dossiers.length > 1 ? `${x.dossiers.slice(0, 3).map(d => d.name).join(', ')}${x.dossiers.length > 3 ? ` et ${pl(x.dossiers.length - 3, 'autre')}` : ''} · ` : '';
+    return `<div class="afaire-ligne">${seul ? marqueD(seul) : marqueCab()}<span class="afaire-txt"><b>${esc(x.quoi)}</b><span>${seul ? `${esc(seul.name)} · ` : esc(noms)}${esc(x.sous || '')}</span></span>`
       // (CE-32) Le groupe dit déjà « Urgent » ou « À voir » : une étiquette par ligne ne trie plus rien. Seule une
       // déclaration dont la date est passée porte la sienne, « en retard » — c'est la seule qui le soit vraiment.
       + `${x.retard ? '<span class="etat alerte">en retard</span>' : ''}<button type="button" class="btn btn-sm" data-priorite="${groupe}:${i}">${esc(x.geste)}</button></div>`;
@@ -3554,7 +3585,7 @@
   });
   function ctxDossierCab(d) {
     const e = etatDuDossier(d);
-    return `<div class="ctx-cab ctx-d" style="--d1:${couleurDe(d.id)[0]}">${marqueD(d)}<span><b>${esc(d.name)}</b> ${typeD(d)}</span><span class="ctx-sep"></span><span class="ctx-clos">${e.clos ? icB('cadenas', 12, 2.4) + ' ' : ''}${esc(e.texte)}</span></div>`;
+    return `<div class="ctx-cab ctx-d" style="--d1:${couleurDe(d.id)[0]}">${marqueD(d)}<span><b>${esc(d.name)}</b> ${typeD(d)}</span><span class="ctx-sep"></span><span class="ctx-clos">${esc(e.texte)}</span></div>`;
   }
 
   // ---------- le bandeau de l'exemple ----------
@@ -7363,12 +7394,22 @@
   }
 
   // (1.369.0) Le rapport d'une balance lue dans un tableur (jumeau de celui du FEC, plateforme/fec.js).
-  function rapportBalanceHtml(fichier, b, ignorees) { // (1.378.4, CABDECLARER-25) les lignes écartées se lisent AVANT de reprendre
+  // (1.390.260, essai en production « Cabinet ») Un compte dont l'intitulé du fichier ne ressemble pas à celui du plan :
+  // « 431 CNSS » d'un ancien logiciel devenait « 431 État — impôt sur les bénéfices » sans un mot. Le numéro est peut-être
+  // celui d'un autre plan : la fenêtre le nomme avant de reprendre (rien n'est changé, c'est au comptable de voir).
+  const motsDuCompte = t => new Set(String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/)
+    .filter(m => m.length >= 4 && !['compte', 'comptes', 'autres', 'divers', 'sur', 'pour', 'dans'].includes(m)).map(m => m.replace(/s$/, '')));
+  function intitulesQuiDifferent(lignes) {
+    return (lignes || []).map(l => ({ compte: String(l.compte || '').trim(), fichier: String(l.libelle || '').trim(), plan: KC.libelleDuPlan(String(l.compte || '').trim()) || '' }))
+      .filter(x => x.fichier && x.plan && (() => { const a = motsDuCompte(x.fichier), p = motsDuCompte(x.plan);
+        return a.size && p.size && ![...a].some(m => p.has(m) || [...p].some(q => q.startsWith(m) || m.startsWith(q))); })());
+  }
+  function rapportBalanceHtml(fichier, b, ignorees, lignes) { // (1.378.4, CABDECLARER-25) les lignes écartées se lisent AVANT de reprendre
     const ligne = (x, y) => `<tr><td>${x}</td><td class="r nw">${y}</td></tr>`;
     return `<p class="small muted">« ${esc(fichier)} », lu sur cet ordinateur : <b>rien n'est encore repris</b>.</p>
       <table class="list compact" id="bal-rapport"><tbody>
         ${ligne('Les comptes lus dans le fichier', esc(pl(b.comptes, 'compte')))}
-        ${ligne('Les colonnes prises', b.colonnes === 'soldes' ? 'les soldes (débiteur et créditeur)' : 'le débit moins le crédit de chaque compte')}
+        ${ligne('Les colonnes prises', b.colonnes === 'soldes' ? 'les soldes (débiteur et créditeur)' : b.colonnes === 'solde' ? 'le solde de chaque compte : positif au débit, négatif au crédit' : 'le débit moins le crédit de chaque compte')}
         ${b.gestion ? ligne('Les charges et les produits (classes 6 et 7), pas repris', esc(pl(b.gestion, 'compte'))) : ''}
         ${b.gestion && b.resultat ? ligne(`Leur résultat (${b.resultat > 0 ? 'un bénéfice' : 'une perte'}), reporté au compte ${esc(b.compteResultat)}`, esc(montant(Math.abs(b.resultat)))) : ''}
         ${ligne('La balance d’ouverture', esc(pl(b.lignes, 'ligne')))}
@@ -7379,6 +7420,8 @@
     : '<p class="small ligne-ok mt" id="bal-ok"><span aria-hidden="true">✓</span> Elle s’équilibre : le débit égale le crédit.</p>'}
       ${b.ignorees ? `<p class="small err-inline" id="bal-ignorees">${b.ignorees > 1 ? `${b.ignorees} lignes du fichier ne sont pas des comptes, et ne seront pas reprises` : 'Une ligne du fichier n’est pas un compte, et ne sera pas reprise'} :</p><ul class="small" id="bal-ignorees-liste">${(ignorees || []).slice(0, 8).map(x => `<li>Ligne ${esc(String(x.ligne))} : ${esc(x.motif)}</li>`).join('')}${(ignorees || []).length > 8 ? `<li>… et ${esc(pl((ignorees || []).length - 8, 'autre', 'autres'))}</li>` : ''}</ul>` : ''}
       ${b.gestion ? '<p class="small muted">Une balance de fin d’exercice porte encore ses charges et ses produits : ils n’ouvrent pas l’exercice suivant, c’est leur résultat qui se reporte (À VÉRIFIER : le compte, si le résultat est déjà affecté).</p>' : ''}
+      ${(() => { const d = intitulesQuiDifferent(lignes); return d.length ? `<div class="warn-box mt" id="bal-intitules"><b>${esc(pl(d.length, 'compte n\'a pas le même nom', 'comptes n\'ont pas le même nom'))} que dans le plan de SkanFact</b> : le numéro vient peut-être d'un autre plan comptable. Vérifie-${d.length > 1 ? 'les' : 'le'} avant de reprendre.
+        <ul class="small">${d.slice(0, 6).map(x => `<li>${esc(x.compte)} : « ${esc(x.fichier)} » dans ton fichier, « ${esc(x.plan)} » ici</li>`).join('')}${d.length > 6 ? `<li>et ${esc(pl(d.length - 6, 'autre'))}…</li>` : ''}</ul></div>` : ''; })()}
       <p class="small muted">Ces lignes remplacent la balance de la fenêtre : relis-les, corrige-les si besoin, puis crée le livre.</p>`;
   }
 
@@ -7740,7 +7783,7 @@
             if (r.balance) {
               const douteux = !!(r.balance.ecart || r.balance.ignorees);
               if (!(await confirmDialog(remplace ? 'Remplacer la balance de la fenêtre ?' : 'Reprendre les soldes de cette balance ?',
-                rapportBalanceHtml(r.fichier, r.balance, r.ignorees),
+                rapportBalanceHtml(r.fichier, r.balance, r.ignorees, r.lignes),
                 remplace ? (douteux ? 'Remplacer quand même' : 'Remplacer par ces soldes') : 'Reprendre ces soldes',
                 remplace && douteux, garder, { prudent: remplace }))) return;
             }
@@ -9498,7 +9541,13 @@
     if (!d) return `<div class="empty mini">Lecture de l'exercice…</div>`;
     if (d.erreur) return lectureRatee(d.erreur, 'cloture');
     const ex = d.exercice;
-    const echecs = (d.controles || []).filter(c => !c.ok);
+    // (1.390.260, essai en production « Cabinet ») « Les déclarations de TVA : ok » sous un en-tête « janvier … octobre en
+    // retard » : le contrôle du moteur ne réclame que les mois qui ont des écritures, l'en-tête tous les mois de la mission
+    // (une déclaration néant est due aussi, 1.390.155). Le contrôle lit les mêmes mois en retard que l'en-tête.
+    const tardEx = (retardsTva().get(dossier.name) || []).filter(m => String(m).startsWith(`${ex.annee}-`));
+    const controles = (d.controles || []).map(c => (c.id !== 'tva' || !tardEx.length ? c : { ...c, ok: false,
+      detail: [c.ok ? '' : c.detail, `${pl(tardEx.length, 'mois', 'mois')} en retard, sans déclaration déposée (${tardEx.slice(0, 4).map(m => moisLong(m)).join(', ')}${tardEx.length > 4 ? '…' : ''}) : une déclaration est due chaque mois, néant compris (À VÉRIFIER). Prépare-${tardEx.length > 1 ? 'les' : 'la'} dans l'onglet Déclaration.`].filter(Boolean).join(' ') }));
+    const echecs = controles.filter(c => !c.ok);
     const e = d.etats;
     const money0 = n => esc(money(n));
     const nomAN = nomDeCompte();
@@ -9534,7 +9583,7 @@
             dans une infobulle ne se comprend qu'en survolant. Le badge « clos » le dit, et le geste
             qui reste est celui qu'on peut faire — rouvrir. */''}
       ${ex.clos ? '<button class="btn btn-sm" id="cl-rouvrir">Rouvrir (motif exigé)…</button>'
-    : (motif => `<button class="btn btn-sm${motif ? '' : ' btn-primary'}" id="cl-cloturer"${motif ? ' disabled aria-describedby="cl-cloturer-motif"' : ''}>Clôturer l'exercice…</button>`)(motifPasDeCloture(ex.annee, d.controles))}
+    : (motif => `<button class="btn btn-sm${motif ? '' : ' btn-primary'}" id="cl-cloturer"${motif ? ' disabled aria-describedby="cl-cloturer-motif"' : ''}>Clôturer l'exercice…</button>`)(motifPasDeCloture(ex.annee, controles))}
       <button class="btn btn-sm${suivantPrincipal(su, ex.clos) ? ' btn-primary' : ''}" id="cl-suivant" data-etat="${esc(su.etat)}"${su.etat === 'refus' ? ' disabled aria-describedby="cl-suivant-motif"' : ''}>${esc(libelleSuivant(su))}</button>
       ${/* (1.371.0) Un livre commencé sans balance : la reprise s'offre en tête, pas seulement au fond des états financiers.
             Le serveur l'accepte tant que l'exercice n'a aucune ouverture (0215). */''}
@@ -9544,7 +9593,7 @@
     ${/* Un bouton éteint dit POURQUOI sous ses yeux, jamais dans une infobulle (9.4.5) — et par la
           fonction même qui refuserait le geste. En gris : « rien à reporter » est l'état d'un
           exercice vide, pas une alarme (8.0.1). */''}
-    ${!ex.clos && motifPasDeCloture(ex.annee, d.controles) ? `<p class="small muted mb" id="cl-cloturer-motif">${esc(motifPasDeCloture(ex.annee, d.controles))}</p>` : ''}
+    ${!ex.clos && motifPasDeCloture(ex.annee, controles) ? `<p class="small muted mb" id="cl-cloturer-motif">${esc(motifPasDeCloture(ex.annee, controles))}</p>` : ''}
     ${su.etat === 'refus' ? `<p class="small muted mb" id="cl-suivant-motif">${esc(String(su.annee))} ne peut pas s'ouvrir : ${esc(minusculeInitiale(su.motif || ''))}</p>` : ''}
     ${/* Des à-nouveaux VALIDÉS qui ne reprennent plus cet exercice : l'écart se vérifie ici au lieu de
           se deviner, et il se pose en À-NOUVEAUX COMPLÉMENTAIRES par le bouton juste au-dessus. Le
@@ -9576,7 +9625,7 @@
         /* Le compte se LIT sur la liste : sept contrôles quand le cabinet tient le registre des biens
            (le tableau d'amortissement contre le 28, 10.10.0), six sinon. « Les six » écrit en dur
            mentait sur chaque dossier qui a des biens — trouvé sur l'exercice clos de l'exemple. */''}${
-        esc(controlesPassent((d.controles || []).length))}</p>`}
+        esc(controlesPassent(controles.length))}</p>`}
     ${/* Un <div> et non un <nav> : la règle `nav { flex-direction: column }` de la barre latérale
           empilait les pastilles en quatre barres pleine largeur — le piège du fil d'Ariane (7.27.0). */''}
     <div class="set-somm cl-somm" role="navigation" aria-label="Les sections de l'exercice">${SECTIONS.map(([k, , l]) =>
@@ -9586,7 +9635,7 @@
         ex.clos ? `<li>Clos${ex.closLe ? ' le ' + esc(fmtJour(KC.jourDeLInstant(ex.closLe))) : ''}${ex.closPar ? ' par ' + esc(ex.closPar) : ''} — en cours.</li>` : ''}</ul></details>` : ''}
     ${section('controles', 'cl-sec-controles', `<h2>Avant de clôturer</h2>${info('cl.controles')}`,
     echecs.length ? esc(pl(echecs.length, 'contrôle à voir', 'contrôles à voir')) : 'tous passent',
-    `<table class="list compact"><tbody>${(d.controles || []).map(c => `<tr>
+    `<table class="list compact"><tbody>${controles.map(c => `<tr>
         <td class="nw">${c.ok ? '<span class="badge b-paid">ok</span>' : '<span class="badge b-late">à voir</span>'}</td>
         <td>${esc(LIBELLE_CONTROLE[c.id] || c.id)}</td>
         <td class="small muted">${!c.ok && GESTE_CONTROLE[c.id] ? `<div class="ctrl-geste"><span>${esc(c.detail || '')}</span><button type="button" class="btn btn-sm" data-ctrl="${esc(c.id)}">${esc(GESTE_CONTROLE[c.id][1])}</button></div>` : esc(c.detail || 'rien à signaler')}</td></tr>`).join('')}</tbody></table>`)}

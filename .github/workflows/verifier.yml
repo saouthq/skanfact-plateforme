@@ -6,7 +6,9 @@ name: Vérifier
 on:
   push:
     # Les journaux des agents d'essai (docs/essai-semaine.md) : rien à vérifier, et dix machines par envoi.
-    branches-ignore: ['essai-semaine', 'essai-semaine-*']
+    # Les rapports des essais en production (essai-prod-*, 14/12/2026) non plus : quatre testeurs, dix-huit vérifications
+    # complètes pour des fichiers .md, et la file bouchée deux heures devant le vrai envoi de dev.
+    branches-ignore: ['essai-semaine', 'essai-semaine-*', 'essai-prod-*']
   pull_request:
 
 permissions:

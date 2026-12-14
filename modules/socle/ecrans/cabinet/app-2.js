@@ -4561,6 +4561,11 @@
     // (1.210.0, S4) Le même numéro de pièce dans le même journal : déjà au livre. Dit pendant la frappe, et demandé avant
     // d'enregistrer : une facture saisie deux fois compte sa charge et sa TVA deux fois.
     const doublonDe = () => { const n = String(p.piece || '').trim(); return n ? (s.livre.ecritures || []).find(e => e.id !== p.id && e.statut !== 'contrepassee' && e.journal === p.journal && String(e.piece || '').trim() === n) || null : null; };
+    // (1.390.260) Le même numéro de pièce dans un AUTRE journal, au même total : la même facture saisie deux fois, une fois
+    // au mauvais journal (essai en production « Cabinet », FA-5521 aux Achats puis aux Ventes).
+    const totalDe = ls => KC.round3((ls || []).reduce((t, l) => t + (lireMontant(l.debit) || 0), 0));
+    const doublonAilleurs = () => { const n = String(p.piece || '').trim(), t = totalDe(p.lignes); return n && t ? (s.livre.ecritures || []).find(e => e.id !== p.id && e.statut !== 'contrepassee'
+      && e.journal !== p.journal && String(e.piece || '').trim() === n && Math.abs(KC.round3((e.lignes || []).reduce((x, l) => x + (Number(l.debit) || 0), 0)) - t) < 0.0005) || null : null; };
     const majDouble = () => {
       const b = $('#sa-double', el); if (!b) return;
       const d2 = doublonDe();
@@ -4766,7 +4771,19 @@
       }
       // « Enregistrer et valider » sans licence : on le dit AVANT d'écrire quoi que ce soit, et la
       // pièce reste dans la grille — elle s'enregistre en brouillard d'un clic (10.14.0).
-      const deux = doublonDe();
+      // (1.390.260, essai en production « Cabinet ») Une facture d'achat passée au journal des Ventes (601/4366/401 en
+      // VT), ou une vente aux Achats, était acceptée sans un mot : équilibrée, mais absurde. On le demande, une fois.
+      {
+        const jx = ((s.livre.journaux && s.livre.journaux.length ? s.livre.journaux : KC.JOURNAUX_PAR_DEFAUT) || []).find(x => x.code === p.journal) || {};
+        const cs = (ecr.lignes || []).map(l => String(l.compte || '').trim());
+        const achat = cs.filter(c => /^(6|401)/.test(c)), vente = cs.filter(c => /^(7|411)/.test(c));
+        const etrange = jx.type === 'ventes' && achat.length && !vente.length ? { quoi: 'd\'achat', ici: 'des Ventes', comptes: achat }
+          : jx.type === 'achats' && vente.length && !achat.length ? { quoi: 'de vente', ici: 'des Achats', comptes: vente } : null;
+        if (etrange && !await confirmDialog(`Des comptes ${etrange.quoi} au journal ${etrange.ici} ?`,
+          `<p>Cette écriture porte les comptes <b>${esc([...new Set(etrange.comptes)].join(', '))}</b>, ceux d'une pièce ${esc(etrange.quoi)}, dans le journal ${esc(etrange.ici)} (${esc(p.journal)}). C'est souvent un journal mal choisi.</p>`,
+          'L\'enregistrer quand même', false, 'Changer le journal')) { if (j) j.focus(); return; }
+      }
+      const deux = doublonDe() || doublonAilleurs();
       if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.journal)} ${esc(deux.piece)} du ${esc(fmtJour(deux.date))} porte déjà ce numéro. L'enregistrer encore compterait la pièce deux fois.</p>`, 'L\'enregistrer quand même')) return;
       // (plateforme) 1.105.0 — sans réseau, valider attend le serveur : on le dit avant d'écrire, la pièce reste ici.
       if (puisValider && api.horsLigne()) {
@@ -5956,8 +5973,9 @@
   // coup sans recréer le dossier. L'aperçu est calculé par le MÊME moteur que l'enregistrement
   // (`parseDossierLines`) : deux lectures donneraient deux listes.
   const CONSIGNE_LISTE = 'Un client par ligne. Depuis Excel, copie tes colonnes <strong>avec leur ligne de titres</strong> : '
-    + 'elles se reconnaissent à leur titre (nom, matricule, email, téléphone), dans n\'importe quel ordre, et une colonne '
-    + 'qu\'on ne sait pas lire (adresse, ville…) est laissée de côté. Tapées à la main, sépare-les par un point-virgule. '
+    + 'elles se reconnaissent à leur titre (nom, matricule, email, téléphone, interlocuteur, forme, ville, activité, adresse, '
+    + 'régime, TVA), dans n\'importe quel ordre, et une colonne qu\'on ne sait pas lire est laissée de côté et nommée. Tapées à '
+    + 'la main, sépare-les par un point-virgule. '
     + 'Seul le nom est obligatoire ; tu vois ce qui entrera avant de valider.';
   function brancherApercuListe(champ, zone, bouton, peut) {
     if (!champ || !zone) return;
@@ -6015,6 +6033,7 @@
             refus.length ? ` · ${pl(refus.length, 'ligne refusée', 'lignes refusées')} : ${esc(refus.slice(0, 4).map(x => `${x.ligne ? `ligne ${x.ligne}` : ''}${x.nom ? `${x.ligne ? ' (' : ''}${x.nom}${x.ligne ? ')' : ''}` : ''}, ${x.motif}`).join(' ; '))}${refus.length > 4 ? '…' : ''}` : ''}${
             r.ignores.length ? ` · ${pl(r.ignores.length, 'déjà là, ignoré', 'déjà là, ignorés')} : ${esc(r.ignores.slice(0, 3).join(', '))}${r.ignores.length > 3 ? '…' : ''}` : ''}${
             r.colonnesIgnorees.length ? ` · ${pl(r.colonnesIgnorees.length, 'colonne laissée de côté', 'colonnes laissées de côté')} : ${esc(r.colonnesIgnorees.join(', '))}` : ''}</div>
+            ${o.avertir && o.avertir(bons) ? `<div class="warn-box mb" id="ct-avertir">${o.avertir(bons)}</div>` : ''}
             ${n ? `<div class="scroll-x" style="max-height:190px"><table class="list compact"><thead><tr>${o.colonnes.map(c => `<th${c[2] ? ' class="num"' : ''}>${esc(c[0])}</th>`).join('')}</tr></thead>
               <tbody>${bons.slice(0, 50).map(x => `<tr>${o.colonnes.map(c => `<td${c[2] ? ' class="num"' : ''}>${c[1](x) || '<span class="muted">—</span>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${
               n > 50 ? `<p class="small muted">Les 50 premiers sur ${n} ; tous entreront.</p>` : ''}` : ''}`;
@@ -6052,6 +6071,10 @@
         r.salaries.forEach(x => { if (x.cnss && !KC.lireMatriculeCnss(x.cnss).ok) { x.cnssIllisible = x.cnss; x.cnss = ''; } });
         return { items: r.salaries, refus: r.refus, ignores: r.ignores, colonnesIgnorees: r.colonnesIgnorees }; },
       nom: x => x.nom,
+      // (1.390.260, essai en production « Cabinet ») Une date d'embauche absente devenait le 1er janvier en silence : un
+      // « (à préciser) » discret dans la colonne. Elle se dit au-dessus du tableau, avant d'entrer.
+      avertir: bons => { const n = bons.filter(x => x.embaucheSupposee).length;
+        return n ? `<b>${esc(pl(n, 'date d\'embauche manque', 'dates d\'embauche manquent'))}</b> : ${n > 1 ? 'elles entreront' : 'elle entrera'} au ${esc(fmtJour(`${s.annee}-01-01`))}, à corriger sur ${n > 1 ? 'les fiches' : 'la fiche'} avant la paie. Si ta colonne existe, donne-lui le titre « Date d'embauche ».` : ''; },
       motif: x => (KC.salarieValide(x).ok ? '' : KC.salarieValide(x).motif),
       colonnes: [['Nom', x => esc(x.nom)], ['Poste', x => esc(x.poste)], ['Contrat', x => esc(x.contrat.toUpperCase())], ['N° CNSS', x => (x.cnssIllisible ? `<span class="small douteux">« ${esc(x.cnssIllisible)} » illisible : laissé vide</span>` : esc(x.cnss))],
         ['Embauche', x => `${esc(fmtJour(x.embauche))}${x.embaucheSupposee ? ' <span class="small douteux">(à préciser)</span>' : ''}`], ['Brut', x => esc(montant(x.brut)), 1]],

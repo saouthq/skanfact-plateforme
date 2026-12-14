@@ -239,7 +239,9 @@ describe('le pointage au Cabinet, à la souris et au clavier', () => {
     await ouvrirLaPaie(p, null);
     expect(await p.locator('#pt-grille thead').innerText()).toContain('HS +50 %');
     // (1.387.13, issue 10, CABPAIE-29) Sur un écran étroit, la grille défile : sa barre se voit, et le nom reste à gauche.
-    await p.setViewportSize({ width: 1100, height: 800 });
+    // (1.390.260) 900 et non 1100 : à 1100, la grille d'octobre tenait tout juste selon les polices de la machine (déborde en CI,
+    // pas ici) ; un test d'écran étroit prend un écran franchement étroit.
+    await p.setViewportSize({ width: 900, height: 800 });
     const zone = p.locator('.scroll-x').filter({ has: p.locator('#pt-grille') });
     const mesure = await zone.evaluate((e) => {
       e.scrollLeft = e.scrollWidth;

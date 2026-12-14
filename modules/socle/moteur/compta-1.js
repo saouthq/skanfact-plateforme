@@ -1027,9 +1027,11 @@
     616: ['assurance'], 622: ['honoraires', 'avocat', 'comptable', 'expert'], 623: ['publicite', 'pub', 'annonce'],
     624: ['transport', 'livraison', 'fret'], 625: ['deplacement', 'voyage', 'restaurant', 'mission', 'hotel'],
     626: ['telephone', 'internet', 'poste', 'ooredoo', 'orange', 'tunisie telecom', 'topnet', 'mobile'],
-    627: ['frais bancaires', 'commission', 'agios', 'tenue de compte', 'frais de banque'],
+    // (1.390.260, essai en production « Cabinet ») Les agios sont des intérêts débiteurs : une charge financière (65), pas
+    // un service bancaire (627). À VÉRIFIER avec un comptable ; ce n'est qu'une suggestion, le comptable choisit.
+    627: ['frais bancaires', 'commission', 'tenue de compte', 'frais de banque'],
     640: ['salaire', 'paie', 'personnel'], 645: ['cnss patronale', 'charges sociales'],
-    651: ['interet'], 661: ['tfp', 'foprolos'], 665: ['tcl', 'taxe'],
+    651: ['interet', 'agios', 'interets debiteurs'], 661: ['tfp', 'foprolos'], 665: ['tcl', 'taxe'],
     681: ['amortissement', 'dotation'],
     706: ['prestation', 'service vendu'], 707: ['vente', 'vente de marchandises', 'recette']
   };
@@ -2081,17 +2083,21 @@
       soldeDebit: ['soldedebit', 'debiteur', 'soldedebiteur', 'soldesdebiteurs', 'soldedebiteurs', 'soldefindebit', 'soldefinaldebit'],
       soldeCredit: ['soldecredit', 'crediteur', 'soldecrediteur', 'soldescrediteurs', 'soldecrediteurs', 'soldefincredit', 'soldefinalcredit'],
       debit: ['debit', 'totaldebit', 'mouvementdebit', 'mouvementsdebit', 'cumuldebit', 'totaldebits'],
-      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits']
+      credit: ['credit', 'totalcredit', 'mouvementcredit', 'mouvementscredit', 'cumulcredit', 'totalcredits'],
+      // (1.390.260, essai en production « Cabinet ») Une seule colonne « Solde », signée : positive au débit, négative au
+      // crédit (ce qu'exportent beaucoup de logiciels). Elle était refusée ; la comptable retouchait son fichier.
+      solde: ['solde', 'soldefinal', 'soldefin', 'soldenet', 'soldesigne', 'soldedecloture', 'soldecloture', 'soldeau']
     };
-    const paires = c => (c.soldeDebit !== undefined && c.soldeCredit !== undefined) || (c.debit !== undefined && c.credit !== undefined);
+    const paires = c => (c.soldeDebit !== undefined && c.soldeCredit !== undefined) || (c.debit !== undefined && c.credit !== undefined) || c.solde !== undefined;
     // « Balance générale au 31/12/2025 » au-dessus du tableau : on cherche la ligne des titres (IMP-01).
     const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS); return c.compte !== undefined && paires(c); });
     const col = colonnesPar(r[h], ALIAS);
     if (col.compte === undefined || !paires(col)) {
-      return { lignes: [], ignorees: [], motif: 'Il faut les colonnes « Compte », « Débit » et « Crédit » (ou « Solde débiteur » et « Solde créditeur »).' };
+      return { lignes: [], ignorees: [], motif: 'Il faut les colonnes « Compte », « Débit » et « Crédit » (ou « Solde débiteur » et « Solde créditeur », ou une seule colonne « Solde », positive au débit et négative au crédit).' };
     }
     const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;
-    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;
+    const signe = !soldes && !(col.debit !== undefined && col.credit !== undefined) && col.solde !== undefined;
+    const cd = soldes ? col.soldeDebit : signe ? col.solde : col.debit, cc = soldes ? col.soldeCredit : signe ? -1 : col.credit;
     const lignes = [], ignorees = [];
     r.slice(h + 1).forEach((ligne, i) => {
       const n = String(ligne[col.compte] || '').trim();
@@ -2103,7 +2109,7 @@
       if (!solde) return;                                      // un compte à zéro n'ouvre rien
       lignes.push({ compte: n, libelle: col.libelle !== undefined ? String(ligne[col.libelle] || '').trim() : '', debit: solde > 0 ? solde : 0, credit: solde < 0 ? round3(-solde) : 0 });
     });
-    return { lignes, ignorees, motif: '', colonnes: soldes ? 'soldes' : 'mouvements' };
+    return { lignes, ignorees, motif: '', colonnes: soldes ? 'soldes' : signe ? 'solde' : 'mouvements' };
   }
 
   // (1.369.0) La reprise d'une balance lue dans un tableur, d'un bloc : ses lignes d'ouverture, et ce que l'écran en dit

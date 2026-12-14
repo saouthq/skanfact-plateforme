@@ -27469,7 +27469,7 @@ prouver 'révision 1.348.0 k : la question sur un compte dit un solde signé' mo
 
 CL1349='(1.349.0) un exercice qui court ne se clôture pas, et le bouton éteint dit pourquoi avant le clic ; pas de fichier pour le client en ligne'
 prouver 'clôture 1.349.0 a : la raison du bouton éteint n'\''est pas écrite' modules/socle/ecrans/cabinet/app-1.js \
-  '${!ex.clos && motifPasDeCloture(ex.annee, d.controles) ? `<p' '${false && motifPasDeCloture(ex.annee, d.controles) ? `<p' \
+  '${!ex.clos && motifPasDeCloture(ex.annee, controles) ? `<p' '${false && motifPasDeCloture(ex.annee, controles) ? `<p' \
   "$CL1349"
 prouver 'clôture 1.349.0 b : le bouton reste allumé, le refus ne se lit qu'\''au clic' modules/socle/ecrans/cabinet/app-1.js \
   '${motif ? '\'' disabled aria-describedby="cl-cloturer-motif"'\'' : '\'''\''}' '${motif ? '\'''\'' : '\'''\''}' \
@@ -29595,8 +29595,8 @@ prouver $'cabinet sans client 1.368.1 g : un matricule illisible laisse « Ajout
   $'une ligne fausse arrête tout ; la liste corrigée ajoute chaque client, un doublon est ignoré et nommé'
 
 prouver $'import 1.369.0 a : la balance d\'un autre logiciel est lue par ses mouvements, pas par ses soldes' modules/socle/moteur/compta-1.js \
-  $'const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;\n    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;\n    const lignes = [], ignorees = [];' \
-  $'const soldes = false;\n    const cd = soldes ? col.soldeDebit : col.debit, cc = soldes ? col.soldeCredit : col.credit;\n    const lignes = [], ignorees = [];' \
+  $'const soldes = col.soldeDebit !== undefined && col.soldeCredit !== undefined;\n    const signe = ' \
+  $'const soldes = false;\n    const signe = ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 b : « Intitulé du compte » n\'est pas reconnu, le nom du compte est perdu' modules/socle/moteur/compta-1.js \
   $'\'designation\', \'intituleducompte\', ' \
@@ -30173,8 +30173,8 @@ prouver $'issue 9 1.378.4 b : la question d\'un dossier tenu promet un envoi' mo
   'const sansConversation = !!dossier.manual;' 'const sansConversation = false;' \
   $'(1.378.4) ouvrir l\'exercice suivant d\'un exercice en cours se confirme'
 prouver $'issue 9 1.378.4 c : les lignes écartées d\'une balance ne se lisent plus avant de reprendre' modules/socle/ecrans/cabinet/app-1.js \
-  $'rapportBalanceHtml(r.fichier, r.balance, r.ignorees)' \
-  $'rapportBalanceHtml(r.fichier, r.balance, [])' \
+  $'rapportBalanceHtml(r.fichier, r.balance, r.ignorees, r.lignes)' \
+  $'rapportBalanceHtml(r.fichier, r.balance, [], r.lignes)' \
   $'un client tenu commence son livre avec la balance d\'un CSV'
 prouver $'issue 9 1.378.4 d : « loyer de octobre » dans l\'exemple' web/public/plateforme/exemple-cabinet.js \
   $'return /^[aeiouéèêàâîôûh]/i.test(n) ? `d\'${n}`' \
@@ -35877,6 +35877,42 @@ prouver $'V10FU un test rangé reste dans les abonnements' serveur/console/route
   $'  if (seule !== null || avecTests || toutes.length >= 0) return toutes;' \
   $'sort aussi des abonnements'
 
+prouver $'V10FV un bouton occupé reprend un second clic' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }' \
+  $'if (false) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }' \
+  $'cliqué deux fois pendant que l\'écriture part'
+prouver $'V10GD un bouton qui écrit ne se dit pas occupé' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (r && typeof r.then === \'function\') marquerOccupe(r);' \
+  $'if (false) marquerOccupe(r);' \
+  $'cliqué deux fois pendant que l\'écriture part'
+prouver $'V10FW une pièce passée à un autre journal ne se signale pas' modules/socle/ecrans/cabinet/app-2.js \
+  $'const deux = doublonDe() || doublonAilleurs();' \
+  $'const deux = doublonDe();' \
+  $'un journal qui ne va pas avec ses comptes se demande'
+prouver $'V10FX un achat au journal des Ventes passe sans un mot' modules/socle/ecrans/cabinet/app-2.js \
+  $'const etrange = jx.type === \'ventes\' && achat.length' \
+  $'const etrange = false && achat.length' \
+  $'un journal qui ne va pas avec ses comptes se demande'
+prouver $'V10FY les intitulés qui diffèrent du plan ne se lisent pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'rapportBalanceHtml(r.fichier, r.balance, r.ignorees, r.lignes)' \
+  $'rapportBalanceHtml(r.fichier, r.balance, r.ignorees, [])' \
+  $'un journal qui ne va pas avec ses comptes se demande'
+prouver $'V10FZ une balance au solde signé est refusée' modules/socle/moteur/compta-1.js \
+  $'const signe = !soldes && ' \
+  $'const signe = false && ' \
+  $'une balance à une seule colonne « Solde »'
+prouver $'V10GA « Date embauche » sans apostrophe ne se lit pas' web/public/v10/cabinet/cabcore.js \
+  $'[\'embauche\', /^(dates? ?)?(d[\'’ ]|de l[\'’ ]?|de |du )?(embauches?|entr[ée]es?( en service)?|recrutements?)( le)?$/i]' \
+  $'[\'embauche\', /^((date )?(d[\'’]embauche|d[\'’]entr[ée]e|de recrutement)|embauche|entr[ée]e)$/i]' \
+  $'« Date embauche »'
+prouver $'V10GB une liste de clients perd Ville, Activité, Forme' web/public/v10/cabinet/cabcore.js \
+  $'\'adresse\', \'gerant\']) if (lu(k)) f[k] = lu(k);' \
+  $'\'adresse\', \'gerant\']) if (false) f[k] = lu(k);' \
+  $'une liste de clients garde Ville'
+prouver $'V10GC « agios » se propose aux services bancaires' modules/socle/moteur/compta-1.js \
+  $'651: [\'interet\', \'agios\', \'interets debiteurs\']' \
+  $'651: [\'interet\', \'interets debiteurs\']' \
+  $'« agios » se propose au 651'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

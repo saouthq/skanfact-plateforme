@@ -707,3 +707,10 @@ input::placeholder, textarea::placeholder { font-style: italic; }
 #view .lv-auto-bilan { margin-block: 4px 10px; color: var(--text); }
 /* (1.390.197, issue 11 CABSAISIE-28) Un dossier sans livre n'a pas de période à choisir. */
 .c-barre.c-sans-livre > .f-lab, .c-barre.c-sans-livre > select, .c-barre.c-sans-livre > .lv-intervalle { display: none; }
+
+/* (1.390.260) Un bouton parti au serveur : il le montre sans changer de taille, et ne se reclique pas. */
+button[data-occupe] { position: relative; cursor: progress; opacity: .7; }
+button[data-occupe]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 9px; height: 9px; border-radius: 50%;
+  border: 2px solid currentColor; border-right-color: transparent; animation: cab-occupe .7s linear infinite; }
+@keyframes cab-occupe { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { button[data-occupe]::after { animation: none; } }
