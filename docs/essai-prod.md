@@ -48,6 +48,15 @@ montrer en démonstration.
 Ton `rapport.md` final : le verdict du personnage en dix lignes (continuerait-il ? paierait-il ?), puis la liste
 numérotée de tout ce qui est à corriger, du plus grave au moins grave, une ligne chacun, puis ce qui donne envie.
 
+## Tes idées comptent autant que les défauts (ajouté par Skander, 14/12/2026)
+
+Skander veut des **idées d'utilisateurs**, pas seulement une liste de défauts. Tout au long de ta mission, juge
+l'**expérience** (est-ce simple, rapide, agréable, rassurant ?) et l'**apparence** (est-ce beau, clair, cohérent ?) de
+chaque écran que tu traverses. Dès qu'une idée te vient (« j'aurais aimé que… », « chez tel logiciel c'est plus
+simple parce que… », « ce bouton devrait être là »), note-la dans ton journal sous **« Idée »**, avec l'écran et ce
+qu'elle changerait pour toi. Ton `rapport.md` finit par une section **« Mes idées pour améliorer SkanFact »** : les
+meilleures, de la plus utile à la moins utile.
+
 ## Les quatre missions
 
 ### « Stock » : Hatem, deux sociétés, beaucoup de stock
