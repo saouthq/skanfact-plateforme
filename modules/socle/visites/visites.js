@@ -801,6 +801,8 @@
     const stockOuvert = () => { const b = document.querySelector('#modal-root #stock-block'); return !!(b && !b.hidden); };
     const combo = nom => `[data-combo="${nom}"] .combo-btn`;
     const valeur = sel => { const el = $(sel); return el ? String(el.value || '').trim() : ''; };
+    // Le volet « Plus de détails » d'une fiche client neuve : ce qu'il range ne se montre qu'ouvert.
+    const ouvrirDetailsClient = () => { const d = $('#modal-root #cf-plus'); if (d && !d.open) d.open = true; };
     // 10.14.1 — le taux de change, dès que le client choisi est facturé dans une autre devise. Il est
     // OBLIGATOIRE (7.0.1) : sans cette étape, une visite menait jusqu'à « Enregistrer », qui refusait.
     // Vu à la souris avec Nova Digital. L'étape ne paraît que si le champ est là (`si`). `champ` est
@@ -814,6 +816,10 @@
       action: 'Tape le taux du jour (par exemple 3,4).', fait: () => Number(valeur(champ + ' input[name="exchangeRate"]')) > 0, essai: { taper: '3,4' }
     });
     const nb = liste => (data()[liste] || []).length;
+    // Le RIB n'est une étape des premiers pas que si l'on attend des virements (la règle du moteur, `ribAttendu`).
+    const ribAttendu = () => { const K = typeof window !== 'undefined' ? window.SkanCore : null; return !!(K && K.ribAttendu && K.ribAttendu(data().company || {})); };
+    // Ce que le serveur dit « à venir » (`window.__aVenir`, posé par l'application : la caisse) : pas encore ouvert.
+    const pageAVenir = id => typeof window !== 'undefined' && Array.isArray(window.__aVenir) && window.__aVenir.includes(id);
     // Le BUT d'une visite se mesure sur les données (10.14.1) : « Annuler » ferme la fenêtre aussi,
     // et une fin qui félicite une fenêtre fermée sans rien enregistrer dit le contraire du vrai.
     const paiements = () => (data().documents || []).reduce((n, d) => n + ((d && d.payments) || []).length, 0);
@@ -829,6 +835,15 @@
     const relancesNotees = () => (data().documents || []).reduce((n, d) => n + ((d && d.reminders) || []).length, 0);
     const reglements = () => (data().purchases || []).reduce((n, x) => n + ((x && x.payments) || []).length, 0);
     const bulletins = () => (data().payslips || []).length;
+    // Des bulletins à établir AUJOURD'HUI : il en manque au mois de paie, et ce n'est pas le mois en cours avant son 25 (la
+    // règle de la page de la paie, 16 § 3.7). Sans le moteur (un bac à sable de test), on ne retient rien.
+    const bulletinsAEtablir = () => {
+      const K = typeof window !== 'undefined' ? window.SkanCore : null, d = data();
+      if (!K || typeof K.moisDePaie !== 'function') return true;
+      const t = K.today(), mp = K.moisDePaie(d, t);
+      const courant = `${mp.year}-${String(mp.month).padStart(2, '0')}` === t.slice(0, 7);
+      return K.missingPayslips(d, mp.year, mp.month).length > 0 && (!courant || Number(t.slice(8, 10)) >= 25);
+    };
     // Les Paramètres sont enregistrés quand leur barre « Modifications non enregistrées » a disparu — cachée, ou AU REPOS :
     // depuis la 1.327.0, enregistrée, elle garde sa place sans rien dire (`save-bar-repos`, invisible) pour que le bas de la
     // page ne descende pas sous la souris. Lue sur le seul `hidden`, la fiche n'était jamais « enregistrée » : la visite ne
@@ -846,6 +861,26 @@
     // l'onglet où l'application le range — la visite des régimes du Cabinet ouvrait « Comptabilité »
     // pour un panneau rangé dans « Mon cabinet », et se perdait (vu à la souris, 10.14.1).
     const onglet = (barre, cle) => Object.assign(() => ctx.Visite.ouvrirOnglet(barre, cle), { barre, cle });
+    // (essai sur la production du 14/12/2026, mission « Guides ») La paie range ses vues en deux étages : un onglet
+    // (« Aujourd'hui », « Le mois », « L'équipe »), puis une sous-vue (« Congés et absences », « Avances et prêts », l'étape
+    // « Pointer » du mois). Les guides du congé et de l'avance ouvraient un onglet qui n'existe plus (`conges`, `avances`) :
+    // la bulle demandait « + Congé ou absence » au milieu d'un écran qui ne l'a pas, « M'y ramener » ne la retrouvait pas.
+    // Le guide ouvre lui-même l'onglet, puis la sous-vue, et seulement ensuite montre le bouton.
+    const sousVue = (barre, cle, sous) => Object.assign(async () => {
+      await ctx.Visite.ouvrirOnglet(barre, cle);
+      // La sous-vue se dessine après la réponse à « modifications non enregistrées ? » : on attend qu'elle soit OUVERTE,
+      // pas seulement cliquée, avant de désigner son bouton.
+      const limite = Date.now() + 2000;
+      let clique = false;
+      for (;;) {
+        const b = document.querySelector(`#p-sous [data-sous="${sous}"]`);
+        const ouverte = !!b && (b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-pressed') === 'true');
+        if (ouverte) return true;
+        if (b && !clique) { b.click(); clique = true; }
+        if (Date.now() >= limite) return false;
+        await new Promise(res => setTimeout(res, 50));
+      }
+    }, { barre, cle, sous });
 
     const L = [];
     const visite = v => { L.push(v); return v; };
@@ -1032,17 +1067,24 @@
       // d'abord (l'hôte le propose), sinon sa première bulle mentirait.
       id: 'premiers-pas', theme: 'demarrer', type: 'faire', reel: true, duree: '3 min', page: '#/dashboard',
       titre: 'Démarrer dans ma vraie entreprise',
-      resume: 'Tes premiers pas, dans l\'ordre où ils servent : ton RIB si on te paie par virement, la protection de ton compte, ton premier client, ton premier devis.',
+      resume: 'Tes premiers pas, dans l\'ordre où ils servent : la protection de ton compte, ton premier client, ton premier devis — et ton RIB, si tes clients te paient par virement.',
       mots: ['premiers pas', 'demarrer', 'commencer', 'reel', 'vraie entreprise'],
       suite: ['societe', 'premier-client', 'premier-devis'],
       bravo: 'Te voilà prêt',
       conclusion: 'Chaque étape de « Tes premiers pas » a son bouton, et souvent sa visite guidée dans « Me guider ». Commence par celle qui est en avant : c\'est la suivante.',
       etapes: [
-        { page: '#/dashboard', titre: 'Ta vraie entreprise', texte: '<p>Ici, c\'est <b>ta</b> entreprise : tout ce que tu fais compte, et s\'imprime à ton nom.</p><p>Je te montre l\'ordre des choses. Pour chaque étape, une visite te guidera <b>clic par clic</b>.</p>' },
+        { page: '#/dashboard', titre: 'Ta vraie entreprise', texte: '<p>Ici, c\'est <b>ton</b> entreprise : tout ce que tu fais compte, et s\'imprime à ton nom.</p><p>Je te montre l\'ordre des choses. Pour chaque étape, une visite te guidera <b>clic par clic</b>.</p>' },
+        // (essai sur la production) La bulle citait « ton RIB » chez un commerçant qui encaisse au comptoir (l'étape n'existe que
+        // si l'on attend des virements), et « « Me guider », juste à côté » sur une étape qui n'a pas ce bouton : elle ne dit
+        // plus que ce que la liste montre.
         { page: '#/dashboard', cible: '.premiers-pas', cote: 'gauche', titre: 'Tes premiers pas',
-          texte: 'Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ton RIB si on te paie par virement, la protection de ton compte, ton premier client et ton premier devis. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.' },
+          get texte() { return `Dans l\'ordre où ils servent : ton compte, ton entreprise et ton activité (l\'assistant vient de les faire), puis ${ribAttendu() ? 'ton RIB pour être payé par virement, ' : ''}la protection de ton compte, ton premier client et ton premier devis. <b>Chaque étape se coche toute seule</b> quand c\'est fait ; celles marquées « Facultatif » t\'attendent sans te presser.`; } },
         { page: '#/dashboard', cible: '.premiers-pas .encours .pp-go', cote: 'gauche', titre: 'Le bouton de chaque étape', facultatif: true,
-          texte: 'Il t\'emmène au bon endroit. <b>« Me guider »</b>, juste à côté, t\'y emmène en te montrant où cliquer, clic par clic.' },
+          get texte() {
+            return $('.premiers-pas .encours .pp-guide')
+              ? 'Il t\'emmène au bon endroit. <b>« Me guider »</b>, juste à côté, t\'y emmène en te montrant où cliquer, clic par clic.'
+              : 'Il t\'emmène au bon endroit. Pour être guidé clic par clic, ouvre <b>« Me guider »</b> : chaque geste y a sa visite.';
+          } },
         { page: '#/dashboard', cible: ['.sidebar-foot a[data-route="guide"]', PLUS_TEL], cote: 'droite', titre: 'Me guider',
           get texte() { return dansPlus('Toutes les visites guidées : « Compléter ma fiche société », « Ajouter un client », « Faire un devis »… Chacune t\'accompagne jusqu\'au bout.', 'elles sont'); } }
       ]
@@ -1140,22 +1182,26 @@
         // Chaque case de la fiche, dans l'ordre où l'œil la lit : un débutant suit le guide « pour faire
         // toutes les cases » (Skander, 26/09/2026) — la retenue à la source, la plus mal connue, n'était
         // montrée nulle part. Chaque étape à lire reçoit du moteur la consigne de sa case.
-        { cible: '#modal-root .modal input[name="contact"]', cote: 'droite', titre: 'La personne à contacter',
-          texte: 'Ton interlocuteur chez ce client, avec sa fonction si tu veux. Il s\'imprime sous la raison sociale : ta facture arrive sur le bon bureau.' },
+        // (essai sur la production) Les cases de la fiche, dans l'ordre où elles sont à l'écran : d'abord celles qu'on voit
+        // (matricule, téléphone, adresse), puis celles rangées derrière « Plus de détails ». Le guide parlait de la retenue, du
+        // timbre et de l'adresse mail sans jamais ouvrir ce volet : la bulle restait au milieu de l'écran, sans rien montrer,
+        // par-dessus la fiche. Il l'ouvre lui-même (`ouvrirDetailsClient`) avant d'en montrer les cases.
         { cible: '#modal-root .modal input[name="matricule"]', cote: 'droite', titre: 'Son matricule fiscal',
           texte: 'Pour une entreprise, il est obligatoire sur la facture. Pour un particulier, laisse vide. Tu pourras le compléter plus tard.' },
-        { cible: ['#modal-root .modal select[name="withholdingRate"]', '#modal-root .modal [name="withholdingRate"]'], cote: 'droite', titre: 'La retenue à la source',
-          texte: 'Certains clients gardent une partie de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une <b>attestation</b> qui te rend cette somme sur ton impôt. Si ce client le fait, choisis son taux ; sinon, garde « Par défaut ». <b>À VÉRIFIER</b> avec ton comptable.' },
-        { cible: '#modal-root .modal input[name="stampExempt"]', cote: 'droite', titre: 'Le timbre fiscal',
-          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché : <b>À VÉRIFIER</b> avec ton comptable.' },
         { cible: '#modal-root .modal input[name="phone"]', cote: 'droite', titre: 'Son téléphone',
           texte: 'Il s\'imprime sous son nom, sur ses devis et ses factures. Deux numéros ? Sépare-les par « / ».' },
-        { cible: ['#modal-root .modal input[name="email"]'], cote: 'droite', titre: 'Son adresse mail',
-          texte: 'C\'est là que partiront tes devis, tes factures et tes relances, d\'un clic.' },
-        { cible: ['#modal-root .modal select[name="currency"]', '#modal-root .modal [name="currency"]'], cote: 'droite', titre: 'Un client à l\'étranger',
-          texte: 'Ses pièces peuvent partir dans sa devise — un taux de change se saisira alors sur chaque pièce — et en anglais, avec la « Langue des documents » juste à côté. Pour un client en Tunisie, garde « Par défaut ».' },
         { cible: ['#modal-root .modal textarea[name="address"]', '#modal-root .modal [name="address"]'], cote: 'droite', titre: 'Son adresse',
           texte: 'Elle s\'imprime sous son nom, sur chaque pièce.' },
+        { avant: ouvrirDetailsClient, cible: '#modal-root .modal input[name="contact"]', cote: 'droite', titre: 'La personne à contacter',
+          texte: 'Les cases qui suivent sont rangées sous <b>« Plus de détails »</b> : je l\'ai ouvert pour toi. Ici, ton interlocuteur chez ce client, avec sa fonction si tu veux. Il s\'imprime sous la raison sociale : ta facture arrive sur le bon bureau.' },
+        { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="withholdingRate"]', '#modal-root .modal [name="withholdingRate"]'], cote: 'droite', titre: 'La retenue à la source',
+          texte: 'Certains clients gardent une partie de ta facture et la versent au fisc à ta place : tu ne reçois que le net, et ils te remettent une <b>attestation</b> qui te rend cette somme sur ton impôt. Si ce client le fait, choisis son taux ; sinon, garde « Par défaut ». <b>À VÉRIFIER</b> avec ton comptable.' },
+        { avant: ouvrirDetailsClient, cible: '#modal-root .modal input[name="stampExempt"]', cote: 'droite', titre: 'Le timbre fiscal',
+          texte: 'Chaque facture porte un timbre fiscal. Un client exonéré (exportateur total, secteur public…) le verra retiré d\'office de ses nouvelles factures. Dans le doute, laisse décoché : <b>À VÉRIFIER</b> avec ton comptable.' },
+        { avant: ouvrirDetailsClient, cible: ['#modal-root .modal input[name="email"]'], cote: 'droite', titre: 'Son adresse mail',
+          texte: 'C\'est là que partiront tes devis, tes factures et tes relances, d\'un clic.' },
+        { avant: ouvrirDetailsClient, cible: ['#modal-root .modal select[name="currency"]', '#modal-root .modal [name="currency"]'], cote: 'droite', titre: 'Un client à l\'étranger',
+          texte: 'Ses pièces peuvent partir dans sa devise — un taux de change se saisira alors sur chaque pièce — et en anglais, avec la « Langue des documents » juste à côté. Pour un client en Tunisie, garde « Par défaut ».' },
         { cible: '#modal-root .modal .modal-actions .btn-primary', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Rien d\'autre n\'est obligatoire.', action: 'Clique sur <b>« Enregistrer »</b>.',
           fait: () => aucuneFenetre() && nb('clients') > 0, essai: { clic: true } }
@@ -1339,7 +1385,9 @@
         { page: () => ctx.premier('pieceAEnvoyer'), cible: '#email', cote: 'dessous', faire: 'clic',
           titre: 'Envoyer par mail', texte: 'SkanFact prépare le mail dans ta messagerie, avec un texte poli (que tu changes dans Paramètres → Envois) ; pour une facture ou un avoir émis, avec le lien de la pièce.',
           // Fait quand une fenêtre s'ouvre : « Annuler » dans la question qui suit y ramène (10.14.1).
-          action: 'Clique sur <b>« E-mail »</b>.', fait: () => !aucuneFenetre(), essai: { clic: true } },
+          // (essai sur la production) Le bouton s'appelle « Envoyer le devis » (le grand geste de la pièce), « E-mail » ou
+          // « Envoyer par e-mail… » selon la pièce : la bulle nomme celui qu'elle montre.
+          action: 'Clique sur {bouton}.', fait: () => !aucuneFenetre(), essai: { clic: true } },
         // Deux questions peuvent précéder la fenêtre d'envoi (10.14.0) : l'exemple le rappelle avant
         // tout envoi, et un Mac demande sa messagerie la toute première fois. Sans ces étapes, la
         // bulle « Relis avant d'envoyer » décrivait un destinataire et un objet à côté d'une question
@@ -1595,8 +1643,17 @@
           titre: 'Le fournisseur', texte: 'Choisis-le dans la liste. Nouveau ? « + Nouveau fournisseur » en bas de la liste.',
           action: 'Choisis le fournisseur.', fait: () => !!valeur('input[name="supplierId"]'), essai: { combo: 1 } },
         { cible: 'input[name="number"]', cote: 'dessous', titre: 'Son numéro', texte: 'Le numéro imprimé sur SA facture : il sert à la retrouver, et à éviter de la saisir deux fois.', facultatif: true },
-        { cible: '#b-lines tr:first-child, #view table', cote: 'dessus', titre: 'Les lignes',
-          texte: 'Ce que tu as acheté, et <b>où ça va</b> : une charge, du stock ou une immobilisation. La TVA de chaque ligne est récupérable, sauf si tu décoches.' },
+        // (essai sur la production) « Les lignes » ne faisait que regarder : en suivant les bulles à la lettre, on arrivait à
+        // « Enregistrer », qui répondait « Saisis au moins une ligne avec un montant ». Le guide fait écrire la ligne, puis
+        // son prix, avant de montrer où elle va.
+        { cible: '#b-lines tr:first-child input[data-k="label"]', cote: 'dessus', faire: 'valeur',
+          titre: 'Ce que tu as acheté', texte: 'Une ligne par article ou par service, tel qu\'il est écrit sur la facture du fournisseur.',
+          action: 'Tape ce que tu as acheté.', essai: { taper: 'Cartons de lait' } },
+        { cible: '#b-lines tr:first-child input[data-k="unitPrice"]', cote: 'dessus', faire: 'valeur',
+          titre: 'Son prix', texte: 'Le prix unitaire <b>hors taxes</b>, tel qu\'il est écrit sur la facture ; la quantité est juste à côté. La TVA se calcule toute seule avec le taux de la ligne.',
+          action: 'Tape le prix hors taxes.', fait: () => montantTape('#b-lines tr:first-child input[data-k="unitPrice"]') > 0, essai: { taper: '23,450' } },
+        { cible: ['#b-lines tr:first-child select[data-k="destination"]', '#b-lines tr:first-child'], cote: 'dessus', titre: 'Où ça va',
+          texte: 'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de chaque ligne est récupérable, sauf si tu décoches sa case.' },
         { cible: '#save', cote: 'dessous', faire: 'clic', titre: 'Enregistrer', texte: 'Tant qu\'elle n\'est pas enregistrée, elle ne compte nulle part.',
           action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => /^#\/achat\/(?!new)/.test(hash()), essai: { clic: true } }
       ]
@@ -1619,10 +1676,12 @@
           texte: 'Le panneau <b>« À payer »</b> liste ce qui reste dû à tes fournisseurs, de l\'échéance la plus proche à la plus lointaine. Une ligne en retard se voit en premier.' },
         { page: '#/achats', cible: '[data-payx]', cote: 'gauche', faire: 'clic',
           titre: 'Régler', texte: 'Tu as payé ce fournisseur (virement, chèque, espèces) : c\'est ici qu\'on le note, pour que ce que tu dois se mette à jour.',
-          action: 'Clique sur <b>« Régler »</b> au bout d\'une ligne.', fait: () => fenetre('Régler'), essai: { clic: true } },
+          // (essai sur la production) La fenêtre s'appelle « Enregistrer un règlement · <numéro> » : attendue sous le nom
+          // « Régler », elle passait pour une question posée par-dessus, et la visite se mettait en pause au lieu de la guider.
+          action: 'Clique sur <b>« Régler »</b> au bout d\'une ligne.', fait: () => fenetre('règlement'), essai: { clic: true } },
         { cible: '#modal-root .modal input[name="amount"]', cote: 'droite', titre: 'Le montant',
           texte: 'Déjà rempli avec ce qui reste dû. Tu n\'as payé qu\'une partie ? Change-le : le reste restera dû, et visible.' },
-        { cible: ['#modal-root .modal [name="accountId"]', '#modal-root .modal [name="method"]'], cote: 'droite', facultatif: true, titre: 'D\'où part l\'argent',
+        { cible: ['#modal-root .modal .pf-modes', '#modal-root .modal [name="accountId"]'], cote: 'droite', facultatif: true, titre: 'D\'où part l\'argent',
           texte: 'Le compte et le mode : c\'est ce qui dit de quel compte l\'argent sort — ta banque ou ta caisse. La date est celle de ton paiement.' },
         { cible: '#modal-root .modal #ok', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Le règlement se note sur l\'achat, et sort de ta trésorerie.',
@@ -1642,7 +1701,10 @@
       bravo: 'Tu sais joindre un justificatif',
       conclusion: 'SkanFact le garde dix ans avec tes données : il se retrouve depuis l\'achat, qui porte un 📎 dans la liste.',
       etapes: [
-        { page: () => ctx.premier('achatSansJustif'), cible: '#attach-top', cote: 'dessous', faire: 'clic',
+        // (essai sur la production) La bulle montrait « Justificatif », le bouton à l'œil du haut, qui se lit « voir » : un
+        // débutant attendait un aperçu et restait devant. Elle montre « Joindre la pièce » (le bandeau ambre) ou « Joindre »
+        // (la frise), qui disent ce qu'ils font ; l'œil reste le dernier recours.
+        { page: () => ctx.premier('achatSansJustif'), cible: ['#ac-band-justif [data-frise="attach-top"]', '#ed-frise [data-frise="attach-top"]', '#attach-top'], cote: 'dessous', faire: 'clic',
           titre: 'Joindre le justificatif', texte: 'La photo ou le PDF de la facture du fournisseur. Sans lui, ni la charge ni la TVA ne se récupèrent — et c\'est la première chose que ton comptable réclame.',
           action: 'Clique sur {bouton}, puis choisis le fichier.', fait: () => !!$('#attachments [data-open]'), essai: { clic: true } },
         { si: () => !!$('#attachments [data-open]'), cible: '.panel:has(> #attachments)', cote: 'dessus', titre: 'Où il est rangé',
@@ -1746,10 +1808,14 @@
       resume: 'Sa question arrive sur la pièce qu\'elle vise ; ton comptable lit ta réponse dès que tu l\'enregistres.',
       mots: ['question', 'repondre', 'reponse', 'comptable', 'cabinet', 'demande'],
       suite: ['justificatif'],
+      // (essai sur la production) Sans aucune question reçue, le guide montrait la case « code du cabinet » (le premier
+      // panneau de l'onglet) en parlant d'une liste de questions qui n'existe pas encore. Il attend la première question.
+      si: () => nb('questionsCabinet') > 0,
+      manque: { texte: 'Ton comptable ne t\'a encore posé aucune question : elles arriveront dans l\'onglet « Cabinet » de la Comptabilité, et sur la pièce qu\'elles visent.' },
       bravo: 'Tu sais lui répondre',
       conclusion: 'Ton comptable lit ta réponse dès que tu l\'enregistres : il n\'y a rien d\'autre à envoyer.',
       etapes: [
-        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: ['#p-questions', '#view .panel'], cote: 'dessus', titre: 'Ses questions',
+        { page: '#/compta', avant: onglet('#c-tabs', 'cabinet'), cible: '#p-questions', cote: 'dessus', titre: 'Ses questions',
           texte: 'Quand ton comptable t\'envoie une question, elle arrive ici d\'elle-même. Chacune vise une pièce, et dit ce qu\'il attend — une pièce, une explication ou une confirmation.' },
         { page: () => ctx.premier('pieceQuestion'), si: () => !!ctx.premier('pieceQuestion'), cible: '#q-piece', cote: 'dessous',
           titre: 'Sur la pièce elle-même', texte: 'La question s\'affiche aussi en haut de la pièce qu\'elle vise : tu la vois en travaillant, et tu réponds sans chercher.' },
@@ -1792,16 +1858,22 @@
       titre: 'Établir les bulletins du mois',
       resume: 'Calculés à partir des fiches, des congés et des avances.',
       mots: ['bulletin', 'paie', 'salaire', 'mois'],
-      si: () => nb('employees') > 0,
-      manque: { texte: 'Il te faut d\'abord un salarié — ses bulletins se calculent à partir de sa fiche.', visite: 'salarie' },
+      // (essai sur la production) Un salarié embauché ce mois-ci n'a aucun bulletin à établir avant le 25 : le guide s'ouvrait
+      // quand même, ne trouvait pas « Établir », et finissait sur « Les bulletins sont établis ». Il dit maintenant quand.
+      si: () => nb('employees') > 0 && bulletinsAEtablir(),
+      get manque() {
+        return nb('employees') > 0
+          ? { texte: 'Aucun bulletin n\'est à établir aujourd\'hui — ceux du mois en cours se préparent à partir du 25, quand le mois est presque fini.' }
+          : { texte: 'Il te faut d\'abord un salarié — ses bulletins se calculent à partir de sa fiche.', visite: 'salarie' };
+      },
       // Établis quand le mois n'en réclame plus aucun — la visite ne faisait que MONTRER le bouton, et
       // disait « Les bulletins sont établis » (10.14.1). Jugé à la fin, sur la page de la paie.
-      mesure: () => bulletins(), preuve: n0 => bulletins() > n0 || !$('#p-gen'),
+      mesure: () => bulletins(), preuve: n0 => bulletins() > n0 || !bulletinsAEtablir(),
       echec: 'Aucun bulletin n\'est établi — c\'est « Établir », dans la question, qui les crée. Les bulletins du mois manquent toujours.',
       bravo: 'Les bulletins sont établis',
       conclusion: 'Chacun s\'ouvre pour être relu, et ses primes s\'ajoutent bulletin par bulletin. Quand le salaire est versé, « Marquer payé » le fait sortir de ta trésorerie. Fais valider le premier par ton comptable.',
       etapes: [
-        { page: '#/paie', avant: onglet('#p-tabs', 'bulletins'), cible: ['#p-gen', '#view .panel'], cote: 'dessous', titre: 'Ce qui manque',
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'bulletins'), cible: ['#p-gen', '#p-regler', '#p-bulletins'], cote: 'dessous', titre: 'Ce qui manque',
           texte: 'SkanFact sait quels bulletins manquent pour le mois choisi : chaque salarié actif ce mois-là en attend un. Le bouton dit combien.' },
         { page: '#/paie', si: () => !!$('#p-gen'), cible: '#p-gen', cote: 'dessous', faire: 'clic',
           titre: 'Établir les bulletins', texte: 'Le brut vient de chaque fiche (proratisé pour une entrée ou une sortie en cours de mois) ; les absences non payées et les échéances d\'avance sont reprises toutes seules.',
@@ -1824,8 +1896,17 @@
       etapes: [
         { page: '#/immos', cible: '#new-imm', cote: 'dessous', faire: 'clic', titre: 'Nouveau bien', texte: 'Un bien, c\'est ce que tu gardes plusieurs années : un ordinateur, un véhicule, une machine. Il ne passe pas en charge d\'un coup : il s\'amortit, année après année.',
           action: 'Clique sur <b>« + Nouveau bien »</b>.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
-        { cible: '#modal-root .modal', cote: 'gauche', titre: 'Sa fiche',
-          texte: 'Son nom, sa famille (la durée d\'usage est proposée — change-la si ton comptable en décide une autre), son prix hors taxe et sa date de mise en service. <b>Le plan d\'amortissement s\'affiche pendant que tu tapes</b> : chaque année, la part du prix qui entre dans tes charges.' },
+        // (essai sur la production) « Sa fiche » ne faisait que regarder : on arrivait à « Enregistrer », qui répondait « Donne
+        // un nom à ce bien ». Les trois cases obligatoires se remplissent chacune à leur étape.
+        { cible: '#modal-root .modal input[name="label"]', cote: 'droite', faire: 'valeur',
+          titre: 'Son nom', texte: 'Tel que tu l\'appelles : « Ordinateur portable du bureau », « Camionnette Isuzu ».',
+          action: 'Tape le nom du bien.', essai: { taper: 'Ordinateur portable du bureau' } },
+        { cible: '#modal-root .modal select[name="category"]', cote: 'droite', faire: 'valeur', bouton: 'C\'est fait',
+          titre: 'Sa famille', texte: 'Matériel informatique, véhicule, mobilier… Elle propose la durée d\'usage — change-la si ton comptable en décide une autre (<em>À VÉRIFIER avec lui</em>).',
+          action: 'Choisis sa famille.', fait: () => !!valeur('#modal-root .modal select[name="category"]'), essai: { choisir: 'premier' } },
+        { cible: '#modal-root .modal input[name="amount"]', cote: 'droite', faire: 'valeur',
+          titre: 'Son prix hors taxes', texte: 'Ce que tu l\'as payé, hors TVA, et plus bas sa date de mise en service. <b>Le plan d\'amortissement s\'affiche pendant que tu tapes</b> : chaque année, la part du prix qui entre dans tes charges.',
+          action: 'Tape son prix hors taxes.', fait: () => montantTape('#modal-root .modal input[name="amount"]') > 0, essai: { taper: '2450.5' } },
         { cible: '#modal-root .modal .modal-actions .btn-primary', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Le bien entre dans ton tableau des immobilisations, et son amortissement de l\'année dans ton résultat.',
           action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
@@ -1928,9 +2009,10 @@
       bravo: 'L\'absence est notée',
       conclusion: 'Le bulletin du mois la reprend tout seul : une absence non payée retire les jours du salaire, un congé payé ne change rien au net mais se retranche du solde. Une absence à cheval sur deux mois se répartit entre les deux bulletins.',
       etapes: [
-        { page: '#/paie', avant: onglet('#p-tabs', 'conges'), cible: '#new-lv', cote: 'dessous', faire: 'clic',
+        // « Aujourd'hui », puis « Congés et absences » : c'est là que vit « Un congé ou une absence » (le bouton vert du haut).
+        { page: '#/paie', avant: sousVue('#p-tabs', 'pointage', 'conges'), cible: '#new-lv', cote: 'dessous', faire: 'clic',
           titre: 'Nouvelle absence', texte: 'Tout ce qui fait qu\'un salarié n\'a pas travaillé : congé annuel, maladie, absence autorisée ou non.',
-          action: 'Clique sur <b>« + Congé ou absence »</b>.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
+          action: 'Clique sur {bouton}.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
         { cible: '#modal-root .modal select[name="kind"]', cote: 'droite', titre: 'La nature',
           texte: 'Elle décide de l\'effet sur le salaire : « (non payée) » après le nom veut dire que les jours seront retirés du brut. Si ton cas est différent, « Effet sur le salaire », juste à côté, le change.' },
         { cible: '#modal-root .modal #lf-hint', cote: 'droite', facultatif: true, titre: 'Le compte des jours',
@@ -1956,14 +2038,21 @@
       bravo: 'Tu sais pointer',
       conclusion: 'Le bulletin du mois reprend tout seul les absences non payées et les heures supplémentaires. Un bulletin déjà établi qui ne suit plus le pointage le dit, sous la grille, avec le bouton qui le met à jour.',
       etapes: [
-        { page: '#/paie', avant: onglet('#p-tabs', 'pointage'), cible: '#p-mois', cote: 'dessous', titre: 'Le mois pointé',
+        // La grille du mois vit sous « Le mois », à l'étape « Pointer » ; « Aujourd'hui » ne montre que la journée (sans la
+        // bande des mois) : le guide démarrait sur « On s'est perdus de vue ».
+        { page: '#/paie', avant: sousVue('#p-tabs', 'bulletins', 'pointage'), cible: '#p-mois', cote: 'dessous', titre: 'Le mois pointé',
           texte: 'Le pointage s\'ouvre sur le mois du jour. Un clic sur un autre mois de la bande le montre ; chaque mois dit où en est sa paie.' },
-        { cible: '#pt-auj', cote: 'dessus', facultatif: true, titre: 'Aujourd\'hui',
-          texte: 'Un geste par salarié, le jour même : <b>Absent</b>, <b>Congé</b>, <b>Malade</b>, <b>Demi-journée</b>. Rien à faire pour ceux qui sont là.' },
+        // (essai sur la production) « #pt-auj » n'existe plus dans la grille (la journée a sa propre vue, « Aujourd'hui ») :
+        // l'étape se sautait, et le compte des étapes changeait en route. Le bouton s'appelle « Une absence sur plusieurs jours ».
         { cible: '#pt-periode', cote: 'dessous', titre: 'Une période d\'un coup',
-          texte: 'Une semaine de congé, un arrêt maladie : « Noter une période… » les pose jour par jour, jours à venir compris. Les jours de repos restent du repos.' },
+          texte: 'Une semaine de congé, un arrêt maladie : « Une absence sur plusieurs jours » les pose jour par jour, jours à venir compris. Les jours de repos restent du repos. Le geste du jour même (absent, malade, demi-journée) se note dans l\'onglet « Aujourd\'hui ».' },
         { cible: '#p-sous [data-sous="pt-horaires"]', cote: 'dessous', titre: 'Les horaires',
           texte: 'Les jours de travail, le mois complet, les heures du mois et les majorations des heures sup se règlent ici. <em>À VÉRIFIER : le Code du travail et ta convention collective.</em>' },
+        // (essai sur la production) Le pointage du mois s'ouvre sur ses écarts (« Ce qui change ») : la grille où l'on clique
+        // une case n'existe qu'après « Vue grille ». Le guide fait ce geste d'abord.
+        { si: () => !!$('#pt-vue-grille') && !$('#pt-grille'), cible: '#pt-vue-grille', cote: 'dessous', faire: 'clic',
+          titre: 'Tout le mois, case par case', texte: 'La page montre d\'abord les seuls écarts du mois. La grille montre chaque jour de chaque salarié : c\'est là qu\'on pointe à la main.',
+          action: 'Clique sur {bouton}.', fait: () => !!$('#pt-grille'), essai: { clic: true } },
         { avant: () => { ptAvant = ptSig(); }, cible: '#pt-grille .pt-c:not([disabled]):not([data-repos])', cote: 'dessous', faire: 'clic',
           titre: 'Une case, un jour', texte: 'Une case vide, c\'est un jour de présence. Un clic change le code ; au clavier, sa lettre le pose (A, C, M, D, F) et les flèches passent d\'une case à l\'autre.',
           action: 'Clique sur une case.', fait: () => ptSig() !== ptAvant, essai: { clic: true } }
@@ -1982,9 +2071,10 @@
       bravo: 'L\'avance est enregistrée',
       conclusion: 'L\'argent sort de ton compte le jour de l\'avance. Ensuite, chaque bulletin retient la mensualité, tout seul, jusqu\'à ce que l\'avance soit remboursée — tu n\'as rien à recalculer.',
       etapes: [
-        { page: '#/paie', avant: onglet('#p-tabs', 'avances'), cible: '#new-av', cote: 'dessous', faire: 'clic',
+        // « L'équipe », puis « Avances et prêts » : c'est là que vit « Une avance » (le bouton vert du haut).
+        { page: '#/paie', avant: sousVue('#p-tabs', 'salaries', 'avances'), cible: '#new-av', cote: 'dessous', faire: 'clic',
           titre: 'Nouvelle avance', texte: 'À utiliser quand tu donnes de l\'argent à un salarié avant sa paie : c\'est un prêt, pas un salaire.',
-          action: 'Clique sur <b>« + Avance »</b>.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
+          action: 'Clique sur {bouton}.', fait: () => !!$('#modal-root .modal'), essai: { clic: true } },
         { cible: '#modal-root .modal input[name="amount"]', cote: 'droite', faire: 'valeur',
           titre: 'Le montant prêté', texte: 'Ce que tu lui donnes aujourd\'hui. Il sort du compte choisi plus bas, comme un paiement.',
           action: 'Tape le montant de l\'avance.', essai: { taper: '300' } },
@@ -2385,6 +2475,10 @@
       visite({
         id: 'page-' + r, theme: 'pages', type: 'page', route: r, duree: '2 min', titre: P.titre, resume: P.resume,
         mots: [r, P.titre.toLowerCase()], suite: [],
+        // (essai sur la production) Une page « à venir » (la caisse, tant que le serveur ne l'a pas ouverte) affiche « arrive
+        // bientôt » : sa visite décrivait « scanner, encaisser, rendre la monnaie » sur un écran qui n'en a rien. Elle ne se
+        // propose pas (ni dans « Me guider », ni dans « Guide-moi », ni dans Ctrl K) tant que la page ne s'ouvre pas.
+        visible: () => !pageAVenir(r),
         si: cle ? () => !!(route() === r || ctx.premier(cle)) : null,
         manque: cle ? FICHE_MANQUE[cle] : null,
         bravo: 'Tu connais cette page',
