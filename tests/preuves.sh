@@ -35854,6 +35854,17 @@ prouver $'V10FR l\'envoi depuis la page Stock laisse la demande ouverte' modules
   $'if (true) { sansDemande(); return; }' \
   $'(1.346.0) l\'état du stock se demande au client'
 
+# 1.390.256 — la liste des factures offre de noter payées, d'un geste, celles que le cabinet a encaissées (essai A, n° 3).
+V10FS=$'la liste des factures offre de noter payées, d\'un geste, celles que le cabinet a encaissées'
+prouver $'V10FS la liste se tait sur ce que le cabinet a encaissé' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const aNoter = enLecture(\'documents\') ? [] : lfANoterPayees();' \
+  $'      const aNoter = [];' \
+  "$V10FS"
+prouver $'V10FS le paiement noté d\'un geste écrit un second encaissement' modules/socle/ecrans/entreprise/app-1.js \
+  $'method: \'virement\', accountId: compte, reference: \'\', note: \'\', dejaAuLivre: true });' \
+  $'method: \'virement\', accountId: compte, reference: \'\', note: \'\' });' \
+  "$V10FS"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

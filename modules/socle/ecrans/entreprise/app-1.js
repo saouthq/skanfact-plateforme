@@ -5305,6 +5305,33 @@
   let lfAuLivre = {};             // (1.390.236) les factures réglées au livre du cabinet, par numéro (bridge.reglementsAuLivre)
   const lfAuLivreDe = d => { const a = d && d.type === 'facture' && d.number ? lfAuLivre[d.number] : null; return a && a.montant > 0.0005 && docCur(d) === company().currency && lfReste(d) > 0.0005 ? a : null; };
   let lfASigner = new Set();      // les pièces que la tuile « À signer » a reçues
+  // (1.390.256, essai A du 27/11/2028, n° 3 de son rapport) Ce que le cabinet a déjà encaissé à son livre et que la gérante
+  // n'a pas noté : ses factures restaient « En retard », « Relancer » en vedette, et « On te doit » les comptait encore —
+  // elle relançait des clients qui avaient payé. Les noter payées, d'UN geste : de vrais paiements marqués « déjà au
+  // livre » (aucun second encaissement chez le cabinet), et tous les écrans disent alors le même chiffre.
+  const lfANoterPayees = () => (data.documents || []).map(d => {
+    const a = lfAuLivreDe(d);
+    if (!a) return null;
+    const deja = (d.payments || []).filter(x => x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
+    const montant = C.round3(Math.min(lfReste(d), a.montant - deja));
+    return montant > 0.0005 ? { d, a, montant } : null;
+  }).filter(Boolean);
+  async function lfNoterPayeesAuLivre(redessiner) {
+    const l = lfANoterPayees();
+    if (!l.length || enLecture('documents')) return;
+    const cur = company().currency, total = C.round3(l.reduce((t, x) => t + x.montant, 0));
+    if (!await confirmDialog(`${l.slice(0, 8).map(x => `${x.d.number} · ${C.money(x.montant, cur)} · le ${C.fmtDate(x.a.le)}`).join('\n')}${l.length > 8 ? `\n… et ${l.length - 8} de plus` : ''}\n\nChaque facture reçoit son paiement, à la date où ton cabinet l'a écrit à son livre. Il n'écrit rien de plus chez lui : c'est le même argent. Un paiement noté par erreur se supprime sur sa facture.`,
+      l.length > 1 ? `Noter les ${l.length} payées` : 'La noter payée', false, { titre: l.length > 1 ? `Noter payées les ${l.length} factures que ton cabinet a encaissées ?` : `Noter payée ${l[0].d.number}, que ton cabinet a encaissée ?` })) return;
+    const comptes = (data.accounts || []).filter(a => a.kind !== 'caisse');
+    const compte = (comptes.find(a => a.isDefault) || comptes[0] || {}).id || '';
+    l.forEach(x => {
+      x.d.payments = x.d.payments || [];
+      x.d.payments.push({ id: C.uid(), date: x.a.le <= C.today() ? x.a.le : C.today(), amount: x.montant, method: 'virement', accountId: compte, reference: '', note: '', dejaAuLivre: true });
+    });
+    save(true);
+    toast(l.length > 1 ? `${l.length} factures notées payées (${C.money(total, cur)}) : ton cabinet les avait déjà à son livre.` : `${l[0].d.number} notée payée : ton cabinet l'avait déjà à son livre.`);
+    redessiner();
+  }
 
   // (1.390.105, revue du 30/11, UXE-16) « Exporter mes factures du trimestre » : la liste des factures n'avait aucun export,
   // et celui de la Comptabilité ne connaissait que l'année ou un mois (trois exports pour un trimestre). Ici, une période
@@ -5559,6 +5586,11 @@
     // Fatoora bloque arrive avec les états, sans rien pousser (la tuile a sa hauteur).
     const dessinerTuiles = () => {
       $('#lf-haut').innerHTML = tuiles();
+      const aNoter = enLecture('documents') ? [] : lfANoterPayees();
+      if (aNoter.length) {
+        $('#lf-haut').insertAdjacentHTML('beforeend', `<div class="warn-box inline" id="lf-au-livre"><span><b>Ton cabinet a déjà encaissé ${aNoter.length > 1 ? `${aNoter.length} factures` : aNoter[0].d.number} à son livre</b> (${C.money(C.round3(aNoter.reduce((t, x) => t + x.montant, 0)), company().currency)}). Ici, ${aNoter.length > 1 ? 'elles restent' : 'elle reste'} « à encaisser » tant que tu ne ${aNoter.length > 1 ? 'les' : 'la'} notes pas.</span><button type="button" class="btn btn-sm" id="lf-noter-au-livre">${aNoter.length > 1 ? 'Les noter payées…' : 'La noter payée…'}</button></div>`);
+        $('#lf-noter-au-livre').onclick = () => lfNoterPayeesAuLivre(() => { dessinerTuiles(); draw(); });
+      }
       if ($('#sg-a-signer')) void bridge.dessinerASigner($('#sg-a-signer'), modal, redessiner).then(lu => { lfASigner = new Set(((lu && lu.pieces) || []).map(p => p.cle)); if (s.sel.size) dessinerChoix(); });
       $$('#lf-haut [data-tuile]').forEach(b => b.onclick = () => basculerTuile(b.dataset.tuile));
     };
@@ -5672,7 +5704,7 @@
       const neuf = m && typeof m === 'object' ? m : {};
       if (JSON.stringify(neuf) === JSON.stringify(lfAuLivre)) return;
       lfAuLivre = neuf;
-      if ($('#lf')) draw();
+      if ($('#lf')) { dessinerTuiles(); draw(); }
     }, () => {});
   }
 

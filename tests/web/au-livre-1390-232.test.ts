@@ -217,4 +217,56 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
+
+  // (1.390.256, essai A du 27/11/2028) Dans la liste des factures : ce que le cabinet a encaissé à son livre se note payé
+  // d'un geste ; la facture n'est plus « à encaisser », et rien ne s'écrit en double chez le cabinet.
+  it('la liste des factures offre de noter payées, d\'un geste, celles que le cabinet a encaissées', async () => {
+    const leila = await personne('leila');
+    const cab = await api('POST', '/cabinets', leila, { nom: 'Cabinet Jlassi' });
+    const nour = await personne('amira');
+    const ent = String((await api('POST', '/entreprises-essai', nour)).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, nour);
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, nour, { codeCabinet: String(cab.corps.code), perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.corps.id)}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee: 2026, ouverture: [] })).statut).toBe(201);
+    const client = { id: 'c1', name: 'Café Le Corail', city: 'Sousse', email: 'corail@exemple.tn', paymentTermsDays: 30, withholdingRate: 0 };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nour, { changements: [
+      { collection: 'accounts', cle: 'biat', rang: 0, revision: null, contenu: { id: 'biat', name: 'BIAT', kind: 'banque', bank: 'BIAT', rib: '', opening: n('8000'), openingDate: '2026-01-01', isDefault: true, statementBalance: '' } },
+      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: client },
+    ] })).statut).toBe(200);
+    // 84 DT HT, 15,960 de TVA, un timbre : 100,960 DT ; échue le 02/11, donc à relancer.
+    const f1 = { id: 'f1', type: 'facture', number: '', status: 'brouillon', date: '2026-10-03', dueDate: '2026-11-02', clientId: 'c1', createdAt: 10, subject: 'Climatiseur, pose',
+      lines: [{ label: 'Pose d\'un climatiseur', description: '', qty: n('1'), unit: '', unitPrice: n('84.000'), vatRate: 19 }],
+      discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1, exchangeRate: '', notes: '', currency: 'DT', regimeTva: 'reel', payments: [] };
+    const em = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, nour, { document: f1, client, revision: null, rang: 30, netAPayer: '100.960' });
+    expect(em.statut, JSON.stringify(em.corps)).toBe(200);
+    const objet = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[]).find((o) => o.collection === 'documents' && o.cle === 'f1') as Obj;
+    const numero = String((await objet()).contenu.number);
+    expect(numero).toMatch(/^FAC-2026-/);
+    const ec = await api('POST', `/entreprises/${ent}/compta/ecritures`, leila, { date: '2026-11-20', journal: 'BQ', piece: numero, libelle: 'VIR RECU CAFE LE CORAIL',
+      lignes: [{ compte: '532', libelle: 'VIR RECU CAFE LE CORAIL', debit: '100.960' }, { compte: '411', libelle: `Café Le Corail · lettre ${numero}`, credit: '100.960' }] });
+    expect(ec.statut, JSON.stringify(ec.corps)).toBe(201);
+    const val = await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, leila, { ids: [String(ec.corps.id)] });
+    expect((val.corps.validees as Obj[]).length, JSON.stringify(val.corps)).toBe(1);
+    const erreurs: string[] = [];
+    const cx = await contexte(nour);
+    await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cx.newPage();
+    p.on('pageerror', (x) => erreurs.push(x.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
+    await plusTard(p);
+    await expect.poll(async () => net(await p.locator('#lf-au-livre').innerText().catch(() => '')), { timeout: 20_000 })
+      .toBe(`Ton cabinet a déjà encaissé ${numero} à son livre (100,960 DT). Ici, elle reste « à encaisser » tant que tu ne la notes pas. La noter payée…`);
+    await p.locator('#lf-noter-au-livre').click();
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain(`${numero} · 100,960 DT · le 20/11/2026`);
+    await fen.getByRole('button', { name: 'La noter payée', exact: true }).click();
+    await expect.poll(async () => (await admin.query('select montant::text, deja_au_livre, date_reglement::text le from ventes.reglement where entreprise = $1', [ent])).rows, { timeout: 15_000 })
+      .toEqual([{ montant: '100960', deja_au_livre: true, le: '2026-11-20' }]);
+    expect(Number((await admin.query(`select count(*) n from compta.ecriture where entreprise = $1 and origine_type = 'encaissement'`, [ent])).rows[0].n)).toBe(0);
+    await expect.poll(() => p.locator('#lf-au-livre').count(), { timeout: 10_000 }).toBe(0);
+    expect(net(await p.locator('#lf tr').filter({ hasText: numero }).first().locator('.st').innerText())).toMatch(/^Payée/);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 180_000);
 });
