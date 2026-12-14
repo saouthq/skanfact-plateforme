@@ -33,4 +33,21 @@
       return { annee: Number(annee), releves: [] };
     } catch { return null; }
   };
+  // (1.390.255, essai A du 08/01/2029) L'état du stock envoyé depuis la page Stock (pas par le bouton de la demande) répond
+  // AUSSI à la demande du cabinet qui l'attend : elle restait ouverte, une relance partait vers une cliente qui avait
+  // répondu, et son accueil lui reprochait treize jours de retard. La plus ancienne demande d'état du stock encore ouverte,
+  // à cette date (ou sans date) ; `true` si une demande a reçu la réponse, `false` s'il n'y en avait pas. Hors ligne : `false`.
+  w.skanfact.repondreDemandeEtatDuStock = async (/** @type {string} */ date, /** @type {string} */ texte) => {
+    try {
+      const fil = await appel('GET', '/messages?cote=entreprise');
+      const jour = String(date || '').split('-').reverse().join('/');
+      const ouverte = (Array.isArray(fil.messages) ? fil.messages : [])
+        .filter((/** @type {any} */ m) => m && m.demande && !m.demande.recueLe && /état (?:de (?:ton|son|mon) |du )stock/i.test(String(m.demande.texte || '')))
+        .filter((/** @type {any} */ m) => { const j = /(\d{2}\/\d{2}\/\d{4})/.exec(String(m.demande.texte)); return !j || j[1] === jour; })
+        .sort((/** @type {any} */ x, /** @type {any} */ y) => String(x.ecritLe).localeCompare(String(y.ecritLe)))[0];
+      if (!ouverte) return false;
+      await appel('POST', '/messages', { cote: 'entreprise', texte, repondA: ouverte.id, ecrite: true });
+      return true;
+    } catch { return false; }
+  };
 })();

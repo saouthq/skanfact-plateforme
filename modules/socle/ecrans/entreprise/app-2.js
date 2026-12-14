@@ -1706,8 +1706,11 @@
             err => toast(`L'état du stock est envoyé ; la réponse à sa demande n'est pas partie : ${plainError(err)}`, 'error'));
           return;
         }
-        toastUndo(`L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${pl(e.lignes.length, 'article')}, ${C.money(e.total, company().currency)}${avecSansFacture(e)}. Il le reprend dans son inventaire.`,
-          () => ecrireAuComptable(`Bonjour, ${texteEtatDuStock(e)}`), 'Le dire à mon comptable');
+        // (1.390.255) Envoyé d'ici, sans passer par la demande : si le cabinet attend cet état, l'envoi répond à sa demande.
+        const dit = `L'état du stock au ${C.fmtDate(e.date)} est chez ton comptable : ${pl(e.lignes.length, 'article')}, ${C.money(e.total, company().currency)}${avecSansFacture(e)}.`;
+        const sansDemande = () => toastUndo(`${dit} Il le reprend dans son inventaire.`, () => ecrireAuComptable(`Bonjour, ${texteEtatDuStock(e)}`), 'Le dire à mon comptable');
+        if (!(messagerieVue && messagerieVue.cabinet) || !bridge.repondreDemandeEtatDuStock) { sansDemande(); return; }
+        bridge.repondreDemandeEtatDuStock(e.date, `Bonjour, ${texteEtatDuStock(e)}`).then(repondu => { if (repondu) toast(`${dit} Sa demande est marquée reçue.`); else sansDemande(); }, sansDemande);
       };
     }
 

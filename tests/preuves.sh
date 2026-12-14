@@ -35848,6 +35848,12 @@ prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' m
   $'x => Math.sign(x.montant) !== sens).reduce(' \
   "$V10FQ"
 
+# 1.390.255 — l'état du stock envoyé depuis la page Stock répond aussi à la demande du cabinet (essai A du 08/01/2029).
+prouver $'V10FR l\'envoi depuis la page Stock laisse la demande ouverte' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (!(messagerieVue && messagerieVue.cabinet) || !bridge.repondreDemandeEtatDuStock) { sansDemande(); return; }' \
+  $'if (true) { sansDemande(); return; }' \
+  $'(1.346.0) l\'état du stock se demande au client'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

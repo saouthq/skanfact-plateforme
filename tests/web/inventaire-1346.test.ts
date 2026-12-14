@@ -163,6 +163,16 @@ describe('l\'inventaire d\'un dossier au Cabinet, et le pont (1.346.0)', () => {
     const msgs = (await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, hela)).corps.messages as Obj[];
     const dems = msgs.filter((m) => m.demande).map((m) => [m.demande.texte, !!m.demande.recueLe]);
     expect(dems).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(auj)}`, true], [`ton état du stock au 31/12/${annee}`, false]]));
+    // (1.390.255, essai A du 08/01/2029) Envoyé depuis la page Stock, SANS passer par le bouton de la demande : l'envoi répond
+    // quand même à la demande qui l'attend (elle restait ouverte, et relançait une cliente qui avait répondu).
+    const hier = new Date(Date.parse(`${auj}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+    expect((await api('POST', `/entreprises/${ent}/messages`, ines, { cote: 'cabinet', texte: 'Et celui d\'hier, pour comparer.', demande: `ton état du stock au ${fr(hier)}` })).statut).toBe(201);
+    await p.locator('#st-body input[name=etatDate]').evaluate((x, v) => { (x as HTMLInputElement).value = v; x.dispatchEvent(new Event('change', { bubbles: true })); }, hier);
+    await expect.poll(() => p.locator('#etat-envoyer').isEnabled(), { timeout: 10_000 }).toBe(true);
+    await p.locator('#etat-envoyer').click();
+    await expect.poll(() => toast(p), { timeout: 15_000 }).toMatch(new RegExp(`^L'état du stock au ${fr(hier)} est chez ton comptable : .* Sa demande est marquée reçue\\.$`));
+    const apres = ((await api('GET', `/entreprises/${ent}/messages?cote=entreprise`, hela)).corps.messages as Obj[]).filter((m) => m.demande).map((m) => [m.demande.texte, !!m.demande.recueLe]);
+    expect(apres).toEqual(expect.arrayContaining([[`ton état du stock au ${fr(hier)}`, true], [`ton état du stock au 31/12/${annee}`, false]]));
     await cx.close();
 
     // E. Au Cabinet : l'état arrive ; la fenêtre annonce la variation avant d'enregistrer, par le moteur qui l'écrira ensuite.
