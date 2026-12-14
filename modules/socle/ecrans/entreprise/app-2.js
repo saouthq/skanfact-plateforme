@@ -5415,6 +5415,7 @@
 
   // (1.301.0) Les livres du cabinet lus au serveur (`bridge.livresDuCabinet`) : ses déclarations de l'année, sa période validée.
   let livresCabinetLus = null;
+  const depotsParAnnee = new Map();   // (1.390.253) les dépôts du cabinet, une lecture par année
   // (1.355.6) La Paie lit les MÊMES livres du cabinet que la Comptabilité : la déclaration d'un mois que le cabinet a déposée
   // (la part paie y est, avec la TVA) ne se pointe pas « déposée » une seconde fois chez l'entreprise — elle disait « Tu la
   // déposes » sous une déclaration déposée la veille par le cabinet. Lu au plus toutes les 30 secondes ; `quandLu` redessine
@@ -5427,18 +5428,22 @@
   function depotDuCabinet(periode, quandLu) {
     if (!(messagerieVue && messagerieVue.cabinet) || !bridge.livresDuCabinet) return null;
     const annee = Number(String(periode).slice(0, 4));
-    const l = livresCabinetLus;
-    const frais = l && l.annee === annee && (l.enCours || Date.now() - l.lu < 30000);
+    // (1.390.253, essai A de janvier 2029) Une lecture PAR ANNÉE. Une seule était gardée : en janvier, l'écran demande la
+    // déclaration de décembre (l'an passé) et celle de janvier ; chaque demande effaçait la lecture de l'autre année, et la
+    // déclaration de décembre, déposée et payée par le cabinet, restait « à marquer déposée et payée » chez la gérante.
+    const l = depotsParAnnee.get(annee) || null;
+    const frais = l && (l.enCours || Date.now() - l.lu < 30000);
     if (!frais) {
-      const avant = l && l.annee === annee && !l.enCours && !l.illisible ? l : null, sigAvant = signatureDepots(avant);
-      livresCabinetLus = avant ? { ...avant, lu: Date.now(), enCours: true, garde: true } : { annee, declarations: [], valideJusqua: '', lu: Date.now(), enCours: true };
+      const avant = l && !l.enCours && !l.illisible ? l : null, sigAvant = signatureDepots(avant);
+      depotsParAnnee.set(annee, avant ? { ...avant, lu: Date.now(), enCours: true, garde: true } : { annee, declarations: [], valideJusqua: '', lu: Date.now(), enCours: true });
       void bridge.livresDuCabinet(annee).then(r => {
-        livresCabinetLus = r ? { ...r, lu: Date.now() } : { annee, declarations: [], valideJusqua: '', lu: Date.now(), illisible: true };
-        if (quandLu && signatureDepots(livresCabinetLus) !== sigAvant) quandLu();
+        const neuf = r ? { ...r, lu: Date.now() } : { annee, declarations: [], valideJusqua: '', lu: Date.now(), illisible: true };
+        depotsParAnnee.set(annee, neuf);
+        if (quandLu && signatureDepots(neuf) !== sigAvant) quandLu();
       });
       if (!avant) return null;
     }
-    const lu = livresCabinetLus;
+    const lu = depotsParAnnee.get(annee);
     if ((lu.enCours && !lu.garde) || lu.illisible) return null;
     const d = (lu.declarations || []).find(x => x && x.type === 'mensuelle' && String(x.periode) === String(periode));
     // (1.390.235, essai A du 12/07/2028) Et le jour où il l'a payée, s'il l'a fait : « Marquer déposée et payée… » restait
@@ -6861,7 +6866,13 @@
       const cabDecl = !!(messagerieVue && messagerieVue.cabinet && messagerieVue.declarationsConfiees);
       const livresOk = cabDecl && livresCabinetLus && !livresCabinetLus.enCours && livresCabinetLus.annee === Number(anneeCab);
       const lignesCab = livresOk && !livresCabinetLus.illisible ? C.declarationsDuCabinet(data, company(), anneeCab, livresCabinetLus.declarations, C.today()) : [];
-      const parPeriodeCab = new Map(lignesCab.map(x => [x.periode, x]));
+      // (1.390.253, essai A de janvier 2029) L'échéance de janvier est la déclaration de DÉCEMBRE, qui vit dans le livre de l'an
+      // passé : le calendrier ne lisait que l'année en cours, et annonçait « à déposer » une déclaration déposée et payée.
+      const anAvant = Number(anneeCab) - 1;
+      if (cabDecl) depotDuCabinet(`${anAvant}-12`, () => { if (routeOf(location.hash) === 'compta' && comptaState.tab === 'calendrier' && !$('#modal-root .modal')) draw(); });
+      const luAvant = cabDecl ? depotsParAnnee.get(anAvant) : null;
+      const lignesAvant = luAvant && !luAvant.illisible && !(luAvant.enCours && !luAvant.garde) ? C.declarationsDuCabinet(data, company(), String(anAvant), luAvant.declarations, C.today()) : [];
+      const parPeriodeCab = new Map([...lignesAvant, ...lignesCab].map(x => [x.periode, x]));
       const periodeDeLEcheance = iso => { const [y, m] = String(iso).split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; };
       // (1.357.9, bout en bout 17) Ce que le dépôt fait verser, et s'il est versé : la ligne mène à la TVA du mois, où il se note.
       const versementCab = x => (!x.deposee || !x.aDecaisser ? ''

@@ -109,4 +109,55 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     expect(espace(await p.locator('#p-sous .pa-etape[data-sous="declarations"]').innerText())).toContain(`la retenue déposée et payée le ${fr(payeLe)} par ton cabinet`);
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  // (1.390.253, essai A de janvier 2029) En JANVIER : la déclaration de décembre vit dans le livre de l'an passé, celle de
+  // janvier dans celui de l'année. Une seule lecture était gardée ; chaque demande effaçait celle de l'autre année, et
+  // décembre, déposée et payée par le cabinet, restait « Marquer déposée et payée… » chez la gérante.
+  it('en janvier, la déclaration de décembre déposée et payée par le cabinet se lit (le livre de l\'an passé)', async () => {
+    const aujourdhui = '2026-01-10';
+    const y = 2025, m = 12, ym = '2025-12';
+    const fr = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+    const deposeLe = '2026-01-05', payeLe = '2026-01-06';
+    const associe = await personne('associe');
+    const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
+    const patron = await personne('client');
+    const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
+    // La mission ne confie PAS la paie : Amira fait ses bulletins ; le cabinet dépose la déclaration du mois (TVA et salaires).
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.id)}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: y, ouverture: [] })).statut).toBe(201);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: 2026, ouverture: [] })).statut).toBe(201);
+    const objets = (await api('GET', `/entreprises/${ent}/dossier-v10`, patron)).corps.objets as { collection: string; cle: string; revision: number; contenu: Record<string, unknown> }[];
+    const fiche = objets.find((o) => o.collection === '_racine' && o.cle === 'company');
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [{ collection: '_racine', cle: 'company', rang: null,
+      revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Trabelsi', address: 'Avenue Habib Bourguiba\n3000 Sfax' } }] })).statut).toBe(200);
+    const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, unknown>; baremesPaie: (r: unknown) => unknown };
+    const sami = { id: 's1', name: 'Sami Gharbi', grossSalary: 1234.5, hireDate: `${ym}-01`, contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] };
+    const saisie = { gross: 1234.5, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const bul = { id: 'b-s1', employeeId: 's1', year: y, month: m, ...saisie, computed: ecran.computePayslip(sami, saisie, ecran.baremesPaie({})), paidDate: aujourdhui, remisLe: aujourdhui, accountId: '', method: 'especes', reference: '', issuedAt: aujourdhui };
+    const client = async (changements: { collection: string; cle: string; contenu: unknown }[]) => (await api('POST', `/entreprises/${ent}/dossier-v10`, patron,
+      { changements: changements.map((c) => ({ ...c, rang: null, revision: null, contenu: encoder(c.contenu) })) })).statut;
+    expect(await client([{ collection: 'employees', cle: 's1', contenu: sami }])).toBe(200);
+    expect(await client([{ collection: 'payslips', cle: 'b-s1', contenu: bul }])).toBe(200);
+    expect((await api('PUT', `/entreprises/${ent}/compta/declarations/${ym}`, associe, { cases: { aDecaisser: '605,262' } })).statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${ent}/compta/declarations/${ym}/pointer`, associe, { quoi: 'deposee', le: deposeLe })).statut).toBeLessThan(300);
+    expect((await api('POST', `/entreprises/${ent}/compta/declarations/${ym}/pointer`, associe, { quoi: 'payee', le: payeLe })).statut).toBeLessThan(300);
+
+    const erreurs: string[] = [];
+    const p = await page(patron, erreurs);
+    await p.clock.setFixedTime(new Date('2026-01-10T09:00:00Z'));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`);
+    await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
+    await p.locator('#dc-verses').waitFor({ timeout: 15_000 });
+    const ligne = p.locator('#dc-verses li').filter({ hasText: 'Déclaration de décembre' }).first();
+    await expect.poll(async () => espace(await ligne.innerText().catch(() => '')), { timeout: 20_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
+    expect(await ligne.locator('button').count()).toBe(0);
+    // Et elle le reste : la lecture de l'année en cours (janvier) ne l'efface pas au tour suivant.
+    await p.waitForTimeout(2500);
+    expect(espace(await ligne.innerText())).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
+    expect(erreurs).toEqual([]);
+  }, 240_000);
 });

@@ -35831,6 +35831,12 @@ prouver $'V10FO les deux choix en grands pavés empilés' web/public/plateforme/
   $'#setup.as #ch-forme .as-option-x { flex: 1 1 200px; min-width: 0; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px;' \
   $'la porte, puis l\'assistant : chaque écran s\'écrit et se reprend'
 
+# 1.390.253 — en janvier, la déclaration de décembre (le livre de l'an passé) déposée et payée par le cabinet se lit.
+prouver $'V10FP une seule année de dépôts du cabinet gardée' modules/socle/ecrans/entreprise/app-2.js \
+  $'        depotsParAnnee.set(annee, neuf);' \
+  $'        depotsParAnnee.clear(); depotsParAnnee.set(annee, neuf);' \
+  $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
