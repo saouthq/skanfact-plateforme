@@ -31896,8 +31896,8 @@ prouver "la fenetre d'acompte muette sur le deja facture" modules/socle/ecrans/e
   "Fathi demande un second acompte : la fenêtre dit les 30 % déjà facturés, refuse 80 %, et annonce le solde après les deux"
 
 # 1.388.45 — ROB-6 : un double clic sur « Enregistrer et valider » n'écrit qu'une écriture.
-prouver "le double clic qui valide deux fois" modules/socle/ecrans/cabinet/app-2.js \
-  "      try { await enregistrerUneFois(puisValider); }" "      saisieState.enregistrement = ''; btns.forEach(b => { b.disabled = false; }); try { await enregistrerUneFois(puisValider); }" \
+prouver "le double clic qui valide deux fois" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
+  "      try { await enregistrerUneFois(puisValider); }|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "      saisieState.enregistrement = ''; btns.forEach(b => { b.disabled = false; }); try { await enregistrerUneFois(puisValider); }|||" \
   "le portefeuille compte les mois du serveur ; la grille saisit, valide ; le livre-journal contre-passe ; le lettrage automatique lettre ; la balance reste celle du serveur"
 
 # 1.388.46 — ROB-3 : un poste resté ouvert dit ce qu'un autre poste a fait.
