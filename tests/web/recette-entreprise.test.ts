@@ -259,7 +259,7 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     const rvb = (c: string) => (c.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number).reduce((a, b) => a + b, 0);
     // Le fond VU : celui de la carte, ou, transparente, celui du premier parent qui en a un (1.390.232 : la carte est
     // transparente sur un fond clair, et lire son propre fond donnait 0).
-    const fondVu = await restes.evaluate((e) => {
+    const lireFond = () => restes.evaluate((e) => {
       // Un voile presque transparent (un survol, une transition en cours : « rgba(0, 0, 0, 0.04) ») n'est pas le fond vu.
       for (let x: Element | null = e; x; x = x.parentElement) {
         const c = getComputedStyle(x).backgroundColor;
@@ -268,7 +268,11 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
       }
       return 'rgb(255, 255, 255)';
     });
-    expect(rvb(fondVu)).toBeGreaterThan(600);
+    // Le fond se lit une fois la page posée : sur une machine lente, il se lisait pendant qu'elle se peignait encore
+    // (0 une fois sur deux à la vérification, jamais ici). La dernière valeur lue se dit si elle reste sombre.
+    let fondVu = await lireFond();
+    for (let i = 0; i < 16 && rvb(fondVu) <= 600; i++) { await p.waitForTimeout(500); fondVu = await lireFond(); }
+    expect(rvb(fondVu), `le fond vu sous « Tes premiers pas » : ${fondVu}`).toBeGreaterThan(600);
     expect(rvb(await restes.locator('#pp-restes-masquer').evaluate((e) => getComputedStyle(e).color))).toBeLessThan(300);
     await restes.locator('#pp-restes-masquer').click();
     await expect.poll(() => restes.count()).toBe(0);
