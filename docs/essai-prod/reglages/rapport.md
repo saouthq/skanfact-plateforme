@@ -91,3 +91,50 @@
 - Changement de nom, d'adresse, de mot de passe (ouverts, non validés).
 - « Affichage compact », « Raccourcis clavier », « Découvrir la barre », réglages de la Caisse (module non ouvert), tablette, thème sombre sur téléphone, entreprise supplémentaire, réglages de rôles (je suis seule dans l'équipe).
 - Les modules cochés pendant le test (Proforma, Immobilisations, Salariés) sont restés actifs sur mon compte ; thème sombre laissé sur mon navigateur ordinateur ; un logo et une couleur violette enregistrés ; un message de support « [ESSAI] » envoyé.
+
+## Mon jugement écran par écran (simple · rapide · agréable · beau · cohérent, sur 5)
+
+| Écran | Simple | Rapide | Agréable | Beau | Cohérent |
+|---|---|---|---|---|---|
+| Connexion | 5 | 5 | 4 | 5 | 5 |
+| Création de l'entreprise (4 étapes) | 5 | 5 | 5 | 5 | 5 |
+| Accueil « Tes premiers pas » | 4 | 4 | 3 | 3 | 3 |
+| Menu du nom (réglages, compte, thème) | 3 | 3 | 3 | 3 | 2 |
+| Paramètres › Mon entreprise | 3 | 3 | 2 | 2 | 3 |
+| Paramètres › Ton compte | 4 | 4 | 4 | 4 | 4 |
+| Paramètres › Documents | 2 | 2 | 2 | 2 | 3 |
+| Fenêtre « Ta facture à ton image » | 5 | 5 | 5 | 4 | 4 |
+| Paramètres › Abonnement | 4 | 4 | 4 | 4 | 4 |
+| Paramètres › Envois / Données / L'application | 2 | 3 | 2 | 2 | 3 |
+| Tous les modules | 3 | 4 | 3 | 3 | 2 |
+| Nouvelle facture + aperçu | 4 | 4 | 4 | 4 | 4 |
+| Pages vides (Factures, Trésorerie, Catalogue) | 5 | 5 | 5 | 4 | 5 |
+| Ctrl+K | 5 | 5 | 4 | 4 | 5 |
+| Aide | 4 | 4 | 5 | 4 | 2 |
+| Téléphone : barre du bas et « Plus » | 4 | 3 | 4 | 4 | 3 |
+| Téléphone : Paramètres | 2 | 2 | 3 | 3 | 3 |
+
+En une phrase : **ce qui est neuf (assistant, pages vides, facture, Ctrl+K) est excellent ; ce qui est ancien (pages de réglages) donne l'impression d'un autre produit.**
+
+## Mes idées pour améliorer SkanFact (de la plus utile à la moins utile)
+
+1. **Un « Paramètres » visible dans le menu de gauche** (engrenage, en bas) et en première ligne de « Plus » au téléphone ; un seul nom, une seule porte. *Pour moi* : je trouve en un clic, sans deviner que les réglages sont derrière ma photo de profil.
+2. **Une page d'accueil des réglages en huit cartes** qui montrent l'état (« Ma facture : violet · logo ajouté »), à la place des onglets + pastilles. *Pour moi* : je vois d'un coup si mon entreprise est bien réglée, et je clique sur ce qui me concerne.
+3. **« Ma facture » : une vraie page de personnalisation** avec trois modèles, aperçu grand et lisible (au-dessus des choix sur téléphone), position du logo, police, colonnes à masquer. *Pour moi* : c'est ce qui me ferait dire « c'est mon commerce », et c'est ce que je montre à mes clients.
+4. **Un mode « essentiel » par défaut** qui masque l'avancé (CNSS, RC, capital, attestation, FODEC, seuils d'accord, textes en anglais, devise) derrière « Afficher les réglages avancés ». *Pour moi* : de soixante champs à quinze ; je n'ai plus peur de me tromper.
+5. **L'aperçu de la facture sur téléphone** dans la fenêtre « Ta facture à ton image » (au-dessus des choix, grand). *Pour moi* : je règle mon logo depuis mon téléphone en voyant le résultat.
+6. **Téléphone : l'en-tête des pages de réglages réduit à une ligne**, recherche et « Guide-moi » repliés, cartes à la place des onglets. *Pour moi* : le premier champ apparaît sans défiler.
+7. **Corriger « DevisAu quotidien / FacturesAu quotidien / AchatsAu quotidien »** dans « Plus » au téléphone. *Pour moi* : je n'ai plus l'impression d'une application cassée au premier regard.
+8. **Une seule langue visuelle** : titres Bricolage, cartes de 20 px, texte de 15 px, interrupteurs jolis, dans toute l'application, en commençant par les réglages. *Pour moi* : l'application tient la promesse de l'entrée, et elle paraît « premium ».
+9. **Des aides en une phrase + « En savoir plus »**, icône de 16 px, bulle sous le champ (jamais par-dessus lui ni le menu). *Pour moi* : j'apprends ce que veut dire un champ sans le cacher.
+10. **Rendre Ctrl+K visible et plus malin** (« Ctrl K » dans l'en-tête, astuce à l'accueil, « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture » trouvent la bonne page ; le champ trouvé clignote). *Pour moi* : je tape un mot et j'arrive au champ.
+11. **Une seule fois, la fenêtre « Première fois sur cette page ? »**, en bandeau fin en haut, et pas sur chaque module. *Pour moi* : elle cesse de me suivre et de recouvrir le bas de chaque page.
+12. **Un vocabulaire unique et parlé** : « Ton » partout ; « Modules » partout ; « E-mails » ; « Sécurité » ; plus de « serveur », « JSON », « assiette ». *Pour moi* : deux mots différents = deux choses différentes, partout.
+13. **Réutiliser la page vide « question + 3 étapes + 2 boutons »** pour Équipe, Données, Modules. *Pour moi* : chaque page vide me dit quoi faire ensuite.
+14. **Remplacer la barre « 30 jours sur 30 » par « Il te reste 30 jours »**, mettre l'offre conseillée en avant. *Pour moi* : je comprends mon abonnement en dix secondes.
+15. **Un « niveau de protection » du compte** (carte avec trois actions : code, clé d'accès, appareils) et une pastille « Mot de passe seul » en orange. *Pour moi* : la sécurité devient un objectif simple, pas un formulaire.
+16. **Un « Affichage confortable »** (texte 15 px, plus d'air) à la place du « compact » qui ne change presque rien. *Pour moi* : je lis sans plisser les yeux.
+17. **Après « Enregistrer », rester à sa place**, coche animé sur la carte modifiée, toast qui ne recouvre jamais le texte. *Pour moi* : je garde ma place et je vois que c'est enregistré.
+18. **Masquer ce qui n'existe pas** (« Caisse — À venir », « Paramètres → Caisse et tickets » dans Ctrl+K, la carte « El Fatoora à venir »). *Pour moi* : ne pas être tentée par un module que je ne peux pas utiliser.
+19. **Une aide visuelle pour « Ranger » le menu** (poignée visible, pas seulement au survol). *Pour moi* : je découvre que je peux organiser mon menu.
+20. **Accorder les couleurs de la page Aide au reste de l'application** (ou étendre ce côté ludique à d'autres pages). *Pour moi* : cette page est la plus accueillante, mais elle paraît venir d'ailleurs.
