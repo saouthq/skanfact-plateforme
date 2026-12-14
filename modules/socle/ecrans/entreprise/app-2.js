@@ -7158,7 +7158,7 @@
           <div id="set-manque-zone">${bandeauManques(manques)}</div>
           <div class="grid-2">
           ${field(lbl('Raison sociale', 'co.name'), 'name', c.name)}
-          <label class="field">${lbl('Forme juridique', 'co.forme')}<select name="formeJuridique"><option value="">— à préciser</option><option value="physique"${c.formeJuridique === 'physique' ? ' selected' : ''}>En nom propre (personne physique)</option><option value="morale"${c.formeJuridique === 'morale' ? ' selected' : ''}>Société (SARL, SUARL, SA…)</option></select></label>
+          <label class="field">${lbl('Forme juridique', 'co.forme')}<select name="formeJuridique"><option value="">— à préciser</option><option value="physique"${c.formeJuridique === 'physique' ? ' selected' : ''}>En nom propre (patente)</option><option value="morale"${c.formeJuridique === 'morale' ? ' selected' : ''}>Société (SARL, SUARL, SA…)</option></select></label>
           ${field(lblVerif('Matricule fiscal', 'co.matricule'), 'matricule', c.matricule, 'text', 'placeholder="1234567X/A/M/000" data-verif="matricule"')}
           ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', c.rc || '', 'text', 'placeholder="facultatif, ex. B123456789"')}
           ${field(lbl('Matricule CNSS employeur', 'pay.cnssEmployerId'), 'cnss', c.cnss || '', 'text', 'placeholder="s\'il y a des salariés"')}
@@ -7261,7 +7261,9 @@
              cherche la phrase de ses factures parmi les « textes imprimés » ne trouvait que sa
              traduction. Le panneau le dit, et le bouton y mène, curseur dans la case. */''}
         <p class="small muted mt">Les conditions de paiement en français s'impriment avec le RIB : elles se règlent dans <button type="button" class="btn btn-sm btn-ghost" data-vers-champ="p-banque:paymentTerms">Coordonnées bancaires</button></p></div>
-        ${panneau('p-efacture', info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
+        ${/* (essai en production du 14/12/2026) À venir, la case n'est pas là : sa bulle (« Coche si… ») décrivait une case
+             absente. La phrase « À venir » dit seule ce qu'il en est. */''}
+        ${panneau('p-efacture', (window.__aVenir || []).includes('efacture') ? '' : info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
           <p class="small" id="efacture-a-venir"><span class="pastille-avenir">À venir</span> La facture électronique (El Fatoora) n'est pas encore branchée sur ce serveur. Tes factures s'émettent et s'impriment normalement ; dès que la liaison avec TTN sera ouverte, le réglage apparaîtra ici.</p><div hidden>`}
           <label class="check"><input type="checkbox" name="efacture" ${c.efacture ? 'checked' : ''}> Mon entreprise est soumise à la facture électronique</label>
           <p class="small muted mt">SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l'émission, avec les montants de la pièce. Soumise, ton entreprise ne peut pas émettre une pièce dont le fichier serait refusé (ton matricule, l'identifiant du client) : SkanFact le dit avant de prendre le numéro, avec le bouton qui corrige. Chaque pièce émise se signe ensuite avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d'elle-même à la TTN, avec le compte El Fatoora de l'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER avec ton comptable (loi de finances 2026, art. 53).</p><div id="signataire-panel"></div><div id="ttn-panel"></div>${!(window.__aVenir || []).includes('efacture') ? '' : '</div>'}</div>
@@ -7406,12 +7408,14 @@
     // recherche répond quand on ne sait même pas dans quel onglet regarder. Les deux sont dans
     // `reglages.js`, partagé avec l'app du cabinet, et ils lisent l'ÉCRAN : un panneau ajouté demain
     // est trouvable le jour où il est écrit.
-    const showTab = id => {
+    // `garder` : le premier dessin de la page ne remonte pas en haut — `render(true)` (un redessin après un geste) a déjà
+    // remis le lecteur où il était ; une page ouverte depuis ailleurs, `render` l'a déjà posée en haut.
+    const showTab = (id, garder) => {
       settingsTab = id;
       $$('#set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
       $$('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== id);
       reg.rafraichirSommaire(id);
-      $('#view').scrollTop = 0;
+      if (!garder) $('#view').scrollTop = 0;
     };
     const reg = Reglages.installer({
       corps: $('#set-corps'), champ: $('#set-q'), resultats: $('#set-res'), sommaire: $('#set-somm'),
@@ -7425,7 +7429,7 @@
       apresResultats: res => { if ($('#set-vers-aide', res)) $('#set-vers-aide', res).onclick = () => navigate('#/aide'); }
     });
     $$('#set-tabs button').forEach(b => b.onclick = () => { settingsFocus = ''; showTab(b.dataset.tab); });
-    showTab(settingsTab);
+    showTab(settingsTab, true);
     // Un lien qui promet « le mot de passe » ou « la copie externe » atterrissait en haut d'une pile
     // de six panneaux : on redescendait à la main en cherchant le titre. On amène le panneau visé —
     // et par la même porte que le sommaire, donc l'onglet suit même si l'appelant s'est trompé.
@@ -7642,7 +7646,9 @@
     // et « Voir sur une facture… » enregistrait d'abord ce qui était tapé, donc une couleur pas encore
     // vue (vu à la souris, 10.14.0). Ce qui est tapé AILLEURS dans la page s'enregistre d'abord, sinon
     // le redessin qui suit l'effacerait (5.2.1).
-    $('#marque-apercu').onclick = () => { if (applySettings() === false) return; imageDeMarque(() => render()); };
+    // (essai en production du 14/12/2026) Enregistrée, l'image de marque redessinait la page EN HAUT : on retrouvait
+    // « Ton compte » au lieu du panneau qu'on venait de changer. La page se redessine là où on était.
+    $('#marque-apercu').onclick = () => { if (applySettings() === false) return; imageDeMarque(() => render(true)); };
     $('#load-demo').onclick = loadDemo;
   };
 

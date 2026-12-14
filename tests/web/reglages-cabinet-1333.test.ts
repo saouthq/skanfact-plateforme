@@ -93,7 +93,7 @@ describe('les Réglages du Cabinet en ligne, à la souris', () => {
     await expect.poll(() => p.locator('#sv-etat [data-sv="nuit"]').count(), { timeout: 20_000 }).toBe(1);
     const nuit = net(await p.locator('#sv-etat [data-sv="nuit"]').innerText());
     expect(nuit).toMatch(/^La copie de la nuit du \d\d\/\d\d\/\d{4} a échoué\. La dernière réussie : le /);
-    expect(net(await p.locator('#sv-etat [data-sv="hors"]').innerText())).toBe('Copie hors de la machine : à jour.');
+    expect(net(await p.locator('#sv-etat [data-sv="hors"]').innerText())).toBe('Copie de secours dans un second lieu : à jour.');
     expect(await p.locator('#sv-etat [data-sv="veille"]').count()).toBe(0);
     // Le calendrier vient du serveur, pas d'une phrase écrite à la main.
     expect(net(await p.locator('#pan-donnees').innerText())).toMatch(/Chaque nuit à \d+ h \d\d \(heure de Tunis\), SkanFact copie toutes les données/);

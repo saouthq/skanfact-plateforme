@@ -152,7 +152,7 @@
         ? 'Sur un appareil que SkanFact ne connaît pas, il faut ton mot de passe et ce code : personne n\'entre à ta place avec ton seul mot de passe.'
         : relais
           ? 'Aujourd\'hui, ton mot de passe suffit pour entrer. Recommandé : un code en plus sur un appareil que SkanFact ne connaît pas. Par e-mail, il n\'y a rien à installer.'
-          : 'Ce serveur n\'envoie pas encore d\'e-mails : ton mot de passe suffit. Recommandé : un code par SMS ou dans une application, en plus.';
+          : 'SkanFact n\'envoie pas encore d\'e-mails : ton mot de passe suffit. Recommandé : un code par SMS ou dans une application, en plus.';
     // (1.390.196, issue 4 ENTREE-21) « Ce serveur n'envoie pas encore d'e-mails » se dit une fois, en tête du code de
     // connexion : redit quatre fois dans Ton compte, la phrase se lisait comme une panne.
     // Les trois choix ; celui du compte est marqué, les autres disent le geste qui y mène.
@@ -166,7 +166,8 @@
         : `<button type="button" class="btn btn-sm" id="cpt-desactiver">${parMail ? 'Revenir à l\'e-mail…' : 'Désactiver le code…'}</button>`);
     const sms = option('sms', 'sms', 'Par SMS',
       methode === 'sms' ? `Au <b id="cpt-telephone" class="cpt-masque">${esc(c.telephone || '')}</b>. Le code arrive en quelques secondes ; il faut du réseau mobile.`
-        : c.sms ? 'Un code arrive par SMS sur ton mobile tunisien quand tu te connectes depuis un nouvel appareil.' : 'Ce serveur n\'envoie pas de SMS pour l\'instant.',
+        // (essai en production du 14/12/2026) « Ce serveur » est un mot d'informaticien : c'est SkanFact qui n'en envoie pas encore.
+        : c.sms ? 'Un code arrive par SMS sur ton mobile tunisien quand tu te connectes depuis un nouvel appareil.' : 'Pas encore ouvert : SkanFact n\'envoie pas encore de SMS. Choisis l\'e-mail ou une application.',
       methode === 'sms', methode === 'sms' ? '<button type="button" class="btn btn-sm" id="cpt-sms">Changer de numéro…</button>'
         : c.sms ? '<button type="button" class="btn btn-sm" id="cpt-sms">Recevoir par SMS…</button>' : '');
     const appli = option('application', 'appli', 'Par une application',
@@ -226,7 +227,9 @@
       </section>` : ''}
       <section class="cpt-carte cpt-code${recommande ? ' cpt-recommande' : ''}" id="cpt-code"><div class="cpt-ligne">
         <span class="cpt-ico">${dessin('bouclier')}</span>
-        <div class="cpt-quoi"><h3>Ton code de connexion <span class="badge ${actif || relais ? 'cpt-ok' : 'cpt-eteint'}" id="cpt-etat">${etatCode}</span></h3>
+        ${/* (essai en production du 14/12/2026) « Mot de passe seul » est un avertissement : il était VERT dès que le serveur
+             envoyait des e-mails, comme un état sûr. Vert quand un code protège le compte ; orange sinon. */''}
+        <div class="cpt-quoi"><h3>Ton code de connexion <span class="badge ${actif || parMail ? 'cpt-ok' : 'cpt-attente'}" id="cpt-etat">${etatCode}</span></h3>
           <p class="small muted">${explication}</p></div>
       </div>
       <ul class="cpt-options" aria-label="Où recevoir ton code de connexion">${courriel}${sms}${appli}</ul>
@@ -315,7 +318,7 @@
   /** @param {Outils} o @param {boolean} relais @param {string} actuelle @param {() => void} fini */
   function changerAdresse(o, relais, actuelle, fini) {
     o.modal(`<h2>Changer d'adresse e-mail</h2>
-      <p class="small muted">${relais ? 'La nouvelle adresse reçoit un code : elle ne remplace celle-ci qu\'une fois ce code tapé. L\'ancienne est prévenue.' : 'Ce serveur n\'envoie pas encore d\'e-mails : l\'adresse change tout de suite, et se vérifiera dès qu\'il le pourra.'}</p>
+      <p class="small muted">${relais ? 'La nouvelle adresse reçoit un code : elle ne remplace celle-ci qu\'une fois ce code tapé. L\'ancienne est prévenue.' : 'SkanFact n\'envoie pas encore d\'e-mails : l\'adresse change tout de suite, et se vérifiera dès qu\'il le pourra.'}</p>
       <form id="cpt-f" class="cpt-form" novalidate>
         <label class="field">Ta nouvelle adresse e-mail<input type="email" id="cpt-nouvelle" autocomplete="email" inputmode="email"></label>
         <label class="field">Ton mot de passe actuel<input type="password" id="cpt-mdp-actuel" autocomplete="current-password"></label>

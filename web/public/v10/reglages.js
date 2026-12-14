@@ -30,7 +30,16 @@
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const sansAccents = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const motsDe = q => String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // (essai en production du 14/12/2026, Yasmine) \u00ab mot de passe \u00bb surlignait le \u00ab de \u00bb au milieu de \u00ab Recommand\u00e9 \u00bb, et
+  // \u00ab changer mon e-mail \u00bb exigeait \u00ab mon \u00bb dans le r\u00e9glage. Les petits mots de liaison ne cherchent ni ne surlignent rien,
+  // sauf s'ils sont tout ce qu'on a tap\u00e9 ; et un mot se surligne l\u00e0 o\u00f9 un mot COMMENCE, jamais au milieu d'un autre.
+  const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et']);
+  const motsDe = q => {
+    const tous = String(q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const utiles = tous.filter(m => !MOTS_LIEN.has(sansAccents(m).replace(/['\u2019]$/, '')));
+    return utiles.length ? utiles : tous;
+  };
+  const debutDeMot = (bas, k) => k === 0 || !/[a-z0-9]/.test(bas[k - 1]);
   // 10.12.0 (U-30) — la phrase d'une recherche vide suit ce qu'on a TAPÉ. « Essaie un seul mot »
   // s'affichait après un seul mot : il demandait l'impossible. Plusieurs mots : chacun doit se
   // trouver dans le réglage, on le dit. Un seul : on le nomme. Écrite ICI, une fois, pour les deux
@@ -92,7 +101,7 @@
       const a = sansAccents(m);
       if (!a) return;
       let k = bas.indexOf(a);
-      while (k >= 0) { coupes.push([k, k + a.length]); k = bas.indexOf(a, k + a.length); }
+      while (k >= 0) { if (debutDeMot(bas, k)) coupes.push([k, k + a.length]); k = bas.indexOf(a, k + 1); }
     });
     coupes.sort((x, y) => x[0] - y[0]);
     let out = '', pos = 0;
@@ -147,9 +156,23 @@
         opts.ouvrirOnglet(sec.dataset.pane);
       }
       try { cible.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { }
+      marquer(pid);
       cible.classList.add('flash');
       setTimeout(() => cible.classList.remove('flash'), 1600);
       return true;
+    }
+
+    // (essai en production du 14/12/2026) Le panneau amené à l'écran — par sa pastille, la recherche ou un lien — allume SA
+    // pastille, et elle seule : après un résultat de recherche, la pastille cliquée avant (« Image de marque ») restait la
+    // seule marquée, alors qu'on lisait « Règles de facturation ».
+    function marquer(pid) {
+      if (!opts.sommaire) return;
+      $$('[data-somm]', opts.sommaire).forEach(b => {
+        const ici = b.dataset.somm === pid;
+        b.classList.toggle('ici', ici);
+        if (ici) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        if (!ici && b === document.activeElement) b.blur();
+      });
     }
 
     function rafraichirSommaire(pane) {

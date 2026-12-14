@@ -288,7 +288,9 @@
         jauge: (() => {
           const sur = regles.essai && !suite.prolonge ? Math.max(regles.essai, j) : null;
           const part = sur ? Math.max(0, Math.min(1, j / sur)) : regles.essai ? Math.max(0, Math.min(1, j / Math.max(regles.essai, j))) : 1;
-          return { texte: j <= 0 ? 'Dernier jour' : sur ? `${pl(j, 'jour')} sur ${sur}` : `${pl(j, 'jour')} ${j > 1 ? 'restants' : 'restant'}`, part };
+          // (essai en production du 14/12/2026) « 30 jours sur 30 », la barre pleine, se lisait « l'essai est fini » : la jauge
+          // dit les jours qui RESTENT, en toutes lettres.
+          return { texte: j <= 0 ? 'Dernier jour' : sur ? `Il te reste ${pl(j, 'jour')} sur ${sur}` : `Il te reste ${pl(j, 'jour')}`, part };
         })() };
     }
     if (e.etat === 'actif') {

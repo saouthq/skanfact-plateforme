@@ -26,9 +26,11 @@
     else lignes.push(`<li data-sv="nuit"><b>La copie de la nuit du ${esc(date(s.nuit.jour))} a échoué.</b> ${s.reussie ? `La dernière réussie : le ${esc(quand(s.reussie.le))}.` : 'Aucune n\'a encore réussi sur ce serveur.'}</li>`);
     if (s.archivage && !s.archivage.enMarche) lignes.push('<li data-sv="archivage"><b>L\'archivage à la minute ne tourne pas</b> : on revient seulement à une nuit, pas à une minute précise.</li>');
     // Sans relevé de la veille, rien ne dit l'état de la copie hors de la machine : la ligne de la veille le dit déjà.
-    if (!s.veille) { /* rien à affirmer */ } else if (!s.horsMachine || !s.horsMachine.regle) lignes.push('<li data-sv="hors">Copie hors de la machine : pas encore en place sur ce serveur. Les copies restent sur la machine qui fait tourner SkanFact.</li>');
-    else if (s.horsMachine.attenteDepuis) lignes.push(`<li data-sv="hors">Copie hors de la machine : en attente depuis le ${esc(quand(s.horsMachine.attenteDepuis))}.</li>`);
-    else lignes.push('<li data-sv="hors">Copie hors de la machine : à jour.</li>');
+    // (essai en production du 14/12/2026) Elle se dit en mots de commerçant : « hors de la machine », « sur ce serveur »
+    // sont des mots d'informaticien.
+    if (!s.veille) { /* rien à affirmer */ } else if (!s.horsMachine || !s.horsMachine.regle) lignes.push('<li data-sv="hors">Copie de secours dans un second lieu : pas encore en place. Pour l\'instant, les copies restent à l\'endroit où tourne SkanFact.</li>');
+    else if (s.horsMachine.attenteDepuis) lignes.push(`<li data-sv="hors">Copie de secours dans un second lieu : en attente depuis le ${esc(quand(s.horsMachine.attenteDepuis))}.</li>`);
+    else lignes.push('<li data-sv="hors">Copie de secours dans un second lieu : à jour.</li>');
     if (!s.exercice) lignes.push('<li data-sv="essai">Essai de restauration : pas encore fait sur ce serveur.</li>');
     else lignes.push(`<li data-sv="essai">Dernier essai de restauration : le ${esc(date(s.exercice.jour))}, ${s.exercice.ok ? 'réussi' : '<b>échoué</b>'}.</li>`);
     const archive = !s.archivage || s.archivage.enMarche;
