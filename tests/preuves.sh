@@ -36201,6 +36201,18 @@ prouver $'V10GN la caisse créée depuis un paiement sans champ « Compte » ne 
   $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);' \
   $'}' \
   $'une seule banque (pas de champ « Compte »)'
+prouver $'V10GO le fichier d\'un export filtré porte le nom de tout le livre' modules/socle/ecrans/cabinet/app-2.js \
+  $': `livre-journal${s.journal ? `-${s.journal}` : \'\'}${nomQ ? `-recherche-${nomQ}` : \'\'}`,' \
+  $': \'livre-journal\',' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GP le message d\'un export ne dit ni la période ni le filtre' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (r) toast(`${dit} ${fichierDit(r)}`);' \
+  $'if (r) toast(fichierDit(r));' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GQ l\'aide du menu d\'export ne dit pas ce que le filtre garde' modules/socle/ecrans/cabinet/app-2.js \
+  $'hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`' \
+  $'hint: \'Ce que tu vois, dans un fichier CSV que tout tableur ouvre\'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

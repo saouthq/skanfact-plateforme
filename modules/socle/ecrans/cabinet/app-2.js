@@ -5589,8 +5589,8 @@
       if (cle === 'EXP') {
         const barre = $('.filters[data-export]', el);
         return [
-          { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: 'Ce que tu vois, dans un fichier CSV que tout tableur ouvre', run: () => exporterLivre(lignes) },
-          { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: 'Ce que tu vois, en PDF : à imprimer, ou à remettre au client ou au banquier', run: () => exporterLivre(lignes, 'pdf') },
+          { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`, run: () => exporterLivre(lignes) },
+          { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: `Ce que tu vois (${ceQueGardeLExport()}), en PDF : à imprimer, ou à remettre au client ou au banquier`, run: () => exporterLivre(lignes, 'pdf') },
           s.livre && barre && barre.hasAttribute('data-fec') ? { icon: 'extraire', label: 'Fichier FEC…', cle: 'export-fec', hint: 'Les écritures validées de l\'exercice, au format que Sage, EBP ou Cegid importent', run: () => exporterFec() } : null,
           // Un libellé décrit l'écran d'ARRIVÉE (7.29.0) : il quitte ce dossier pour la page Écritures, l'export de tout le portefeuille.
           { sep: true },
@@ -5659,6 +5659,24 @@
       rows.map(r => `<tr>${cols.map(([k]) => `<td${montants.includes(k) ? ' class="r"' : ''}>${esc(cellule(r[k], k, montants))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px/1.35 Helvetica,Arial,sans-serif;color:#17202a;margin:0}h1{font-size:15px;margin:0 0 2px}h2{font-size:12px;margin:14px 0 4px}p{margin:0 0 10px;color:#5b6672}table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{page-break-inside:avoid}th,td{border-bottom:1px solid #dde2e7;padding:3px 5px;text-align:left;vertical-align:top}th{font-size:8.5px;color:#5b6672;text-transform:uppercase;letter-spacing:.03em}.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}</style></head><body><h1>${esc(titre)}</h1><p>${esc(sousTitre)}</p>${tableaux.map(table).join('')}</body></html>`;
   }
+  // (1.390.269, essai B n°6) Ce qu'un export a gardé se DIT : la période et les filtres de l'écran (journal, recherche,
+  // compte, brouillards) étaient appliqués au fichier sans un mot — un « livre-journal » de 12 pièces sur 40, au nom de
+  // tout le livre. Le nom du fichier les porte, l'aide du menu les annonce avant le geste, le message les répète après.
+  // Le fichier lui-même reste un tableau nu : le livre-journal exporté se réimporte (10.14.1).
+  const periodeDuLivre = s => s.mode === 'mois' ? K.monthLabel(s.mois) : s.mode === 'intervalle' && s.du && s.au ? `${K.de(K.monthLabel(s.du))} à ${K.monthLabel(s.au)}` : `l'exercice ${s.annee}`;
+  const periodeEnNom = s => s.mode === 'mois' ? String(s.mois || '') : s.mode === 'intervalle' && s.du && s.au ? `${s.du}-a-${s.au}` : String(s.annee || '');
+  function filtresDuLivre(s) {
+    const J = s.onglet === 'journal', q = String(s.q || '').trim();
+    return [
+      J && s.journal ? `journal ${s.journal}` : '',
+      J && q ? `recherche « ${q} »` : '',
+      s.onglet === 'grand-livre' && s.compte ? `compte ${s.compte}` : '',
+      s.onglet === 'lettrage' ? `compte ${s.compte || '411'}` : '',
+      s.onglet === 'balance' && s.aux ? (s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients') : '',
+      s.brouillard ? 'brouillards compris' : '',
+    ].filter(Boolean);
+  }
+  const ceQueGardeLExport = () => { const s = livresState, f = filtresDuLivre(s); return `${periodeDuLivre(s)}${f.length ? ` · seulement : ${f.join(', ')}` : ''}`; };
   async function exporterLivre(lignes, format) {
     const s = livresState;
     // (1.378.3, issue 9 CABDECLARER-9) Le grand livre exporte CE QUE L'ÉCRAN MONTRE : le compte choisi (ou tous), rangé par
@@ -5702,14 +5720,17 @@
       .concat(rows.map(r => K.toCsvLine(cols.map(c => cell(r[c[0]], c[0])))))
       .concat(total ? [K.toCsvLine(cols.map(c => cell(total[c[0]], c[0])))] : [])
       .join('\r\n') + '\r\n';
-    const nom = s.onglet === 'balance' ? 'balance' : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
-      : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : 'livre-journal';
+    const nomQ = String(s.q || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    const nom = [s.onglet === 'balance' ? `balance${s.aux ? `-${s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients'}` : ''}` : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
+      : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
+    periodeEnNom(s), s.brouillard ? 'avec-brouillards' : ''].filter(Boolean).join('-');
+    const dit = `${ONGLETS_COMPTA[s.onglet] || 'Livre'} exporté · ${ceQueGardeLExport()} (${pl(rows.length, 'ligne')}).`;
     if (format === 'pdf') {
-      const per = s.mode === 'mois' ? K.monthLabel(s.mois) : s.mode === 'intervalle' && s.du && s.au ? `${K.de(K.monthLabel(s.du))} à ${K.monthLabel(s.au)}` : `l'exercice ${s.annee}`;
-      const quoi = GL && s.compte ? ` · compte ${s.compte}` : s.onglet === 'lettrage' ? ` · compte ${s.compte || '411'}` : s.onglet === 'balance' && s.aux ? ' auxiliaire' : '';
+      const per = ceQueGardeLExport();
+      const quoi = s.onglet === 'balance' && s.aux ? ' auxiliaire' : '';
       const dos = s.data.dossier;
       const html = pageLivresPdf(`${ONGLETS_COMPTA[s.onglet] || 'Livre'}${quoi}`, `${dos.name}${dos.matricule ? ` · ${dos.matricule}` : ''} · ${per}`, [{ cols, rows, montants: MONTANTS }]);
-      try { const f = await api.exportPdf(html, `${nom}-${dos.matricule || dos.name}.pdf`); if (f) toast(`PDF enregistré : ${f}`); }
+      try { const f = await api.exportPdf(html, `${nom}-${dos.matricule || dos.name}.pdf`); if (f) toast(`${dit} PDF enregistré : ${f}`); }
       catch (e) { toast(plainError(e), 'error'); }
       return;
     }
@@ -5717,7 +5738,7 @@
       // Le même chemin d'export que le reste de l'application : `cab:exportCsv` pose le BOM et la
       // fenêtre d'enregistrement. En écrire un second aurait fini par diverger sur l'un des deux.
       const r = await api.exportCsv(csv, `${nom}-${s.data.dossier.matricule || s.data.dossier.name}`);
-      if (r) toast(fichierDit(r));
+      if (r) toast(`${dit} ${fichierDit(r)}`);
     } catch (e) { toast(plainError(e), 'error'); }
   }
 

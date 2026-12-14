@@ -1053,10 +1053,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return { path: propre };
   }
-  // Le nom d'un fichier, formé comme la v10 le formait (cabstore.js, slug).
+  // Le nom d'un fichier, comme la v10 (cabstore.js, slug) ; 100 signes (1.390.269) : un export y dit ses filtres.
   /** @param {unknown} s */
   const slug = (s) => String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'sans-nom';
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'sans-nom';
 
   // ── Les écritures par tableur (brique 39 bis, C18) ─────────────────────────────────────────
   // Le texte d'un fichier lu, gardé le temps de la fenêtre : l'import le relit contre le livre du

@@ -82,11 +82,27 @@ describe('l\'aller-retour par le tableur, à la souris', () => {
     await expect.poll(() => p.locator('#view').innerText()).toMatch(/OD-2/);
     await p.getByRole('button', { name: /^Exporter/ }).first().click();
     const [csv] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Exporter le livre-journal/ }).click()]);
-    expect(csv.suggestedFilename()).toBe('livre-journal-Cafe-des-Arts.csv');
+    // (1.390.269, essai B n°6) Le fichier et le message disent la période et ce que l'écran a gardé.
+    expect(csv.suggestedFilename()).toBe('livre-journal-2026-avec-brouillards-Cafe-des-Arts.csv');
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 10_000 }).toMatch(/^Livre-journal exporté · l'exercice 2026 · seulement : brouillards compris \(6 lignes\)\./);
     const exporte = fs.readFileSync(await csv.path(), 'utf8');
     expect(exporte.startsWith('\uFEFFN°;Date;Journal;Pièce;Compte;Tiers;Libellé;Débit;Crédit;Lettrage\r\n')).toBe(true);
     const lignesExportees = exporte.replace(/^\uFEFF/, '').trim().split('\r\n');
     expect(lignesExportees.filter((l) => l.includes(';OD-2;'))).toEqual([';15/03/2026;OD;OD-2;6226;;Honoraires;250,500;0,000;', ';15/03/2026;OD;OD-2;401;;Honoraires;0,000;250,500;']);
+
+    // Une recherche garde 2 lignes sur 6 : l'aide du menu le dit AVANT le geste, le nom du fichier et le message APRÈS.
+    await p.locator('#lv-q').fill('Honoraires');
+    await expect.poll(() => p.locator('#view').innerText()).not.toMatch(/OD-1/);
+    await p.getByRole('button', { name: /^Exporter/ }).first().click();
+    expect(await p.getByRole('menuitem', { name: /Exporter le livre-journal/ }).innerText()).toContain('Ce que tu vois (l\'exercice 2026 · seulement : recherche « Honoraires », brouillards compris)');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-tableur-0-export-filtre.png') });
+    const [filtre] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Exporter le livre-journal/ }).click()]);
+    expect(filtre.suggestedFilename()).toBe('livre-journal-recherche-honoraires-2026-avec-brouillards-Cafe-des-Arts.csv');
+    expect(fs.readFileSync(await filtre.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\r\n')).toHaveLength(3);
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 10_000 }).toMatch(/^Livre-journal exporté · l'exercice 2026 · seulement : recherche « Honoraires », brouillards compris \(2 lignes\)\./);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-tableur-0-export-message.png') });
+    await p.locator('#lv-q').fill('');
+    await expect.poll(() => p.locator('#view').innerText()).toMatch(/OD-1/);
 
     // (1.390.267, essai B) La balance exportée s'écrit comme celle de Sage : pas de « 0,000 » dans une case vide, et une
     // ligne « Total » à la fin, ses débits égaux à ses crédits.
