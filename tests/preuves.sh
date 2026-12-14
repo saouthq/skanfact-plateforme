@@ -35791,6 +35791,21 @@ prouver $'V10FL le lot refuse toujours le mois déposé' modules/socle/ecrans/ca
   $'    const aValider = cibles.filter(e => !deposes.includes(e));' \
   "$V10FL"
 
+# 1.390.250 — le doublon d'avant la 1.390.232 : un paiement déjà noté se marque « déjà au livre », le cabinet le demande.
+V10FM=$'un paiement déjà noté se marque « déjà au livre » : le doublon quitte le brouillard du cabinet'
+prouver $'V10FM seul un paiement neuf se marque' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const marquable = !pay || (!C.estRemboursement(pay) && !C.estRejet(pay) && !pay.dejaAuLivre);' \
+  $'    const marquable = !pay;' \
+  "$V10FM"
+prouver $'V10FM la case cochée d\'office sur un paiement qu\'on rouvre' modules/socle/ecrans/entreprise/app-1.js \
+  $'name="dejaAuLivre"${p0 ? \'\' : \' checked\'}>' \
+  $'name="dejaAuLivre" checked>' \
+  "$V10FM"
+prouver $'V10FM le cabinet sans geste devant le doublon de son client' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (e.source === \'skanfact\' && e.origineType === \'encaissement\' && !dossier.manual) {' \
+  $'      if (false) {' \
+  "$V10FM"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

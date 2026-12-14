@@ -139,4 +139,82 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
+
+  // (1.390.250, essai A du 02/01/2029) Le doublon d'AVANT : la gérante a noté le virement, puis le cabinet l'a rapproché.
+  // L'encaissement venu d'elle restait au brouillard du cabinet, sans issue (le cabinet ne supprime pas une pièce de sa
+  // cliente), et l'exercice ne se clôturait plus. Elle rouvre son paiement : la case s'offre, décochée ; cochée, le
+  // paiement solde toujours la facture et l'encaissement en double quitte le brouillard du cabinet.
+  it('un paiement déjà noté se marque « déjà au livre » : le doublon quitte le brouillard du cabinet', async () => {
+    const leila = await personne('leila');
+    const cab = await api('POST', '/cabinets', leila, { nom: 'Cabinet Jlassi' });
+    const nour = await personne('amira');
+    const ent = String((await api('POST', '/entreprises-essai', nour)).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, nour);
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, nour, { codeCabinet: String(cab.corps.code), perimetre: ['comptabilite', 'declarations', 'paie'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.corps.id)}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, leila, { annee: 2026, ouverture: [] })).statut).toBe(201);
+    const client = { id: 'c1', name: 'Café Le Corail', city: 'Sousse', email: 'corail@exemple.tn', paymentTermsDays: 30, withholdingRate: 0 };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nour, { changements: [
+      { collection: 'accounts', cle: 'biat', rang: 0, revision: null, contenu: { id: 'biat', name: 'BIAT', kind: 'banque', bank: 'BIAT', rib: '', opening: n('8000'), openingDate: '2026-01-01', isDefault: true, statementBalance: '' } },
+      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: client },
+    ] })).statut).toBe(200);
+    // 84 DT HT, 15,960 de TVA, un timbre : 100,960 DT ; échue le 02/11, donc à relancer.
+    const f1 = { id: 'f1', type: 'facture', number: '', status: 'brouillon', date: '2026-10-03', dueDate: '2026-11-02', clientId: 'c1', createdAt: 10, subject: 'Climatiseur, pose',
+      lines: [{ label: 'Pose d\'un climatiseur', description: '', qty: n('1'), unit: '', unitPrice: n('84.000'), vatRate: 19 }],
+      discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1, exchangeRate: '', notes: '', currency: 'DT', regimeTva: 'reel', payments: [] };
+    const em = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, nour, { document: f1, client, revision: null, rang: 30, netAPayer: '100.960' });
+    expect(em.statut, JSON.stringify(em.corps)).toBe(200);
+    const objet = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[]).find((o) => o.collection === 'documents' && o.cle === 'f1') as Obj;
+    const numero = String((await objet()).contenu.number);
+    expect(numero).toMatch(/^FAC-2026-/);
+    const o0 = await objet();
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nour, { changements: [{ collection: 'documents', cle: 'f1', rang: o0.rang, revision: o0.revision,
+      contenu: { ...o0.contenu, payments: [{ id: 'p1', date: '2026-11-20', amount: n('100.960'), method: 'virement', reference: '', accountId: 'biat', note: '' }] } }] })).statut).toBe(200);
+    const encaissements = async () => (await admin.query(`select statut from compta.ecriture where entreprise = $1 and origine_type = 'encaissement'`, [ent])).rows.map((r) => String(r.statut));
+    await expect.poll(encaissements, { timeout: 15_000 }).toEqual(['brouillard']);
+    const ec = await api('POST', `/entreprises/${ent}/compta/ecritures`, leila, { date: '2026-11-20', journal: 'BQ', piece: numero, libelle: 'VIR RECU CAFE LE CORAIL',
+      lignes: [{ compte: '532', libelle: 'VIR RECU CAFE LE CORAIL', debit: '100.960' }, { compte: '411', libelle: `Café Le Corail · lettre ${numero}`, credit: '100.960' }] });
+    expect(ec.statut, JSON.stringify(ec.corps)).toBe(201);
+    const val = await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, leila, { ids: [String(ec.corps.id)] });
+    expect((val.corps.validees as Obj[]).length, JSON.stringify(val.corps)).toBe(1);
+    const erreurs: string[] = [];
+    // Chez le cabinet : le brouillard venu de la cliente offre de le lui dire, avec les mots du geste qu'elle fera.
+    const idEnc = String((await admin.query(`select id from compta.ecriture where entreprise = $1 and origine_type = 'encaissement'`, [ent])).rows[0].id);
+    const cxL = await contexte(leila);
+    const pl = await cxL.newPage();
+    pl.on('pageerror', (x) => erreurs.push(x.message));
+    await pl.goto(`${serveur.adresse}/v10/cabinet/?c=${String(cab.corps.id)}#/dossier/${ent}/comptabilite/exercice/2026`);
+    await pl.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(pl);
+    await pl.locator('[data-ctrl="brouillard"]').click({ timeout: 20_000 });
+    const doublon = pl.getByRole('menuitem').filter({ hasText: 'C\'est un doublon ? Le dire à' });
+    await expect.poll(async () => { if (!await doublon.count()) await pl.locator(`[data-rowmenu="B:${idEnc}"]`).first().click({ timeout: 2_000 }).catch(() => {}); return doublon.count(); }, { timeout: 20_000 }).toBe(1);
+    await doublon.click();
+    await expect.poll(async () => net(await pl.locator('#qf-texte').inputValue().catch(() => '')), { timeout: 10_000 })
+      .toBe(`Le règlement de ${numero} du 20/11/2026, de 100,960 DT, est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvre la facture, « Modifier ce paiement », et coche « C'est ce règlement-là, déjà au livre ». Il soldera toujours ta facture, et je ne le compterai plus deux fois.`);
+    await cxL.close();
+    const cx = await contexte(nour);
+    await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cx.newPage();
+    p.on('pageerror', (x) => erreurs.push(x.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/doc/f1`);
+    await plusTard(p);
+    await expect.poll(async () => { if (!await p.getByRole('menuitem').filter({ hasText: 'Modifier ce paiement' }).count()) await p.locator('#pay-body [data-rowmenu]').first().click({ timeout: 2_000 }).catch(() => {}); return p.getByRole('menuitem').filter({ hasText: 'Modifier ce paiement' }).count(); }, { timeout: 20_000 }).toBe(1);
+    await p.getByRole('menuitem').filter({ hasText: 'Modifier ce paiement' }).click();
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(async () => net(await fen.locator('#pf-au-livre').innerText().catch(() => '')), { timeout: 10_000 })
+      .toContain('Ton cabinet a déjà écrit un règlement de cette facture au livre : 100,960 DT le 20/11/2026 (journal BQ). Si ce paiement est le même argent, coche la case : il solde toujours la facture, et ton cabinet ne le compte plus une seconde fois.');
+    // Décochée : rouvrir un paiement pour changer sa référence ne le marque pas à son insu.
+    expect(await fen.locator('[name=dejaAuLivre]').isChecked()).toBe(false);
+    await fen.locator('[name=dejaAuLivre]').check();
+    await fen.locator('#ok').click();
+    await expect.poll(async () => p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => (await admin.query('select montant::text, deja_au_livre from ventes.reglement where entreprise = $1', [ent])).rows, { timeout: 15_000 }).toEqual([{ montant: '100960', deja_au_livre: true }]);
+    await expect.poll(encaissements, { timeout: 15_000 }).toEqual([]);
+    const solde411 = String((await admin.query(`select coalesce(sum(l.debit - l.credit), 0)::text s from compta.ligne l join compta.ecriture e on e.id = l.ecriture where e.entreprise = $1 and l.compte like '411%'`, [ent])).rows[0].s);
+    expect(solde411).toBe('0');
+    await expect.poll(async () => net(await p.locator('#pay-body').innerText().catch(() => '')), { timeout: 20_000 }).toContain('déjà au livre de ton cabinet : aucun second encaissement');
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 180_000);
 });

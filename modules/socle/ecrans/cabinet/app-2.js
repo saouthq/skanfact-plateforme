@@ -5384,6 +5384,21 @@
         run: () => direCeQueCest(root, dossier, e) });
       if (e.source !== 'skanfact') a.push({ icon: 'modifier', label: 'Reprendre dans la grille', hint: 'Elle remonte dans la saisie, modifiable',
         run: () => { saisieState.piece = pieceDepuis(e); montrerLaGrille(); allerSousOnglet(root, dossier, 'saisie'); } });
+      // (1.390.250, essai A du 02/01/2029) Un règlement noté par le client que le cabinet a DÉJÀ au livre (rapproché au
+      // relevé) : le cabinet ne supprime pas la pièce de son client, et ne doit pas la valider (le même argent deux fois).
+      // L'issue est chez le client (« Modifier ce paiement », la case « déjà au livre ») : le geste la lui demande, en clair.
+      if (e.source === 'skanfact' && e.origineType === 'encaissement' && !dossier.manual) {
+        const total = (e.lignes || []).reduce((t, l) => t + (Number(l.debit) || 0), 0);
+        const qui = prenomCl(dossier.contact) || 'ton client';
+        a.push({ icon: 'email', label: `C'est un doublon ? Le dire à ${qui}…`, hint: 'Ce règlement est déjà à ton livre : il le marque chez lui, et il quitte ton brouillard',
+          run: () => questionForm(root, dossier, {
+            ecritureId: e.id, periode: String(e.date).slice(0, 7), piece: e.piece || '', montant: total, attendu: 'confirmation',
+            titre: `${e.journal || ''} ${e.piece || '(sans pièce)'}`.trim(), sous: `${fmtJour(e.date)} · ${e.libelle || ''}${total ? ` · ${money(total)}` : ''}`,
+            objet: `Règlement en double ? ${e.piece || e.libelle || ''} du ${fmtJour(e.date)}`.slice(0, 200),
+            texte: `Le règlement ${e.piece ? `de ${e.piece} ` : ''}du ${fmtJour(e.date)}${total ? `, de ${money(total)},` : ''} est déjà à mon livre : je l'ai rapproché au relevé de banque. Si c'est bien le même argent, ouvre la facture, « Modifier ce paiement », et coche « C'est ce règlement-là, déjà au livre ». Il soldera toujours ta facture, et je ne le compterai plus deux fois.`,
+            apres: () => drawLivres(root, dossier)
+          }) });
+      }
       if (e.source !== 'skanfact') detruire = { icon: 'supprimer', label: 'Supprimer ce brouillard', hint: 'Il n\'a pas de numéro : rien ne restera', danger: true,
         run: () => supprimerBrouillard(root, dossier, e) };
     }

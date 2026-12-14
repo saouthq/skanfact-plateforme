@@ -10998,7 +10998,11 @@
   // banque la lettre), lu AVANT d'ouvrir la fenêtre (rien n'apparaît ensuite sous le curseur). La gérante notait le virement
   // que le cabinet avait déjà rapproché, et le serveur en écrivait un second encaissement : le même argent compté deux fois.
   function paymentForm(inv, done, pay, rembourser, auLivre) {
-    if (auLivre === undefined && !pay && !rembourser && inv.type === 'facture' && bridge.reglementsAuLivre) {
+    // (1.390.250, essai A du 02/01/2029) Un paiement DÉJÀ noté se marque aussi : le doublon né avant la 1.390.232 (la
+    // gérante a noté le virement, le cabinet l'a rapproché) restait au brouillard du cabinet sans issue, et son exercice ne
+    // se clôturait plus. Elle rouvre son paiement, coche la case : il solde toujours la facture, sans second encaissement.
+    const marquable = !pay || (!C.estRemboursement(pay) && !C.estRejet(pay) && !pay.dejaAuLivre);
+    if (auLivre === undefined && marquable && !rembourser && inv.type === 'facture' && bridge.reglementsAuLivre) {
       const ouvrir = m => paymentForm(inv, done, pay, rembourser, (m || {})[inv.number] || null);
       bridge.reglementsAuLivre().then(ouvrir, () => ouvrir(null));
       return;
@@ -11009,7 +11013,7 @@
     const reste = Math.max(0, b.remaining + (p0 ? Number(p0.amount) || 0 : 0));
     // Ce que le livre du cabinet porte encore, moins les paiements déjà marqués « déjà au livre » : en dinars seulement.
     const dejaMarques = (inv.payments || []).filter(x => x.dejaAuLivre).reduce((t, x) => t + (Number(x.amount) || 0), 0);
-    const auLivreDispo = auLivre && !p0 && !rend && cur === company().currency ? C.round3(Math.min(reste, auLivre.montant - dejaMarques)) : 0;
+    const auLivreDispo = auLivre && (!p0 || (!p0.dejaAuLivre && !C.estRejet(p0))) && !rend && cur === company().currency ? C.round3(Math.min(reste, auLivre.montant - dejaMarques)) : 0;
     const montantPropose = auLivreDispo > 0.0005 ? auLivreDispo : reste;
     const jourPropose = auLivreDispo > 0.0005 && auLivre.le <= C.today() ? auLivre.le : C.today();
     // Ce qu'on peut rendre : le trop-perçu, en comptant le remboursement qu'on modifie.
@@ -11056,8 +11060,8 @@
         <label class="field span-2">${lbl('Note', 'ed.payNote')}<input type="text" name="note" value="${h(p0 ? p0.note || '' : '')}"></label>
         ${!rend && Number(inv.withholdingRate) > 0 ? '<p class="small span-2 annonce-stable" id="pf-rs" aria-live="polite"></p>' : ''}
       </form>`}
-      ${auLivreDispo > 0.0005 ? `<div class="warn-box" id="pf-au-livre"><p><b>Ton cabinet a déjà écrit ce règlement au livre</b> : ${C.money(auLivreDispo, cur)} le ${C.fmtDate(auLivre.le)}${auLivre.journal ? ` (journal ${h(auLivre.journal)})` : ''}. Noté ici, il solde la facture sans écrire un second encaissement chez ton cabinet.</p>
-        <label class="check"><input type="checkbox" name="dejaAuLivre" checked> C'est ce règlement-là, déjà au livre</label></div>` : ''}
+      ${auLivreDispo > 0.0005 ? `<div class="warn-box" id="pf-au-livre"><p><b>Ton cabinet a déjà écrit ${p0 ? 'un règlement de cette facture' : 'ce règlement'} au livre</b> : ${C.money(auLivreDispo, cur)} le ${C.fmtDate(auLivre.le)}${auLivre.journal ? ` (journal ${h(auLivre.journal)})` : ''}. ${p0 ? 'Si ce paiement est le même argent, coche la case : il solde toujours la facture, et ton cabinet ne le compte plus une seconde fois.' : 'Noté ici, il solde la facture sans écrire un second encaissement chez ton cabinet.'}</p>
+        <label class="check"><input type="checkbox" name="dejaAuLivre"${p0 ? '' : ' checked'}> C'est ce règlement-là, déjà au livre</label></div>` : ''}
       ${avertValideHtml('pf-valide')}
       ${avertValideHtml('pf-avant')}
       ${/* 10.12.0 — la fiche société porte déjà la banque et le RIB ; le paiement disait « aucun compte » et

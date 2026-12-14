@@ -10534,7 +10534,7 @@
       ${sujet}
       <div class="field"><span class="ec-lab">Ce que tu attends</span><div class="pc-chips qf-attendu" role="radiogroup" aria-label="Ce que tu attends">${KC.QUESTION_ATTENDUS.map(a => `<button type="button" role="radio" data-qf-attendu="${esc(a.id)}" aria-checked="${a.id === attendu}" aria-pressed="${a.id === attendu}">${esc(a.label)}</button>`).join('')}</div></div>
       <label class="field obligatoire">${lbl('La question', 'qf.texte')}
-        <textarea id="qf-texte" rows="3" placeholder="Peux-tu m'envoyer la facture correspondant à ce virement de 1 200 DT ?">${esc((q && q.texte) || propose())}</textarea></label>
+        <textarea id="qf-texte" rows="3" placeholder="Peux-tu m'envoyer la facture correspondant à ce virement de 1 200 DT ?">${esc((q && q.texte) || b.texte || propose())}</textarea></label>
       ${champsLibres}
       ${relie && (!q || (!q.reponse && q.statut !== 'close')) ? `<label class="field">${lbl('Pour le', 'qf.pour')}
         <input type="date" id="qf-pour" value="${esc(q ? (q.pourLe || '') : jourDeTunis(Date.now() + 7 * 86400000))}" min="${esc(jourDeTunis(Date.now()))}">
