@@ -82,6 +82,9 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     const champ = p.locator('#pf label.field:has(input[name="name"])');
     await champ.locator('button.i').click();
     await p.locator('#info-pop').waitFor({ timeout: 5_000 });
+    // (rouge GitHub de 1ae64380) Sur une machine chargée, la bulle est dans la page avant d'être posée : sa boîte est
+    // encore vide. On attend qu'elle ait une place, puis on la lit.
+    await expect.poll(async () => (await p.locator('#info-pop').boundingBox()) !== null, { timeout: 10_000 }).toBe(true);
     const bulle = await p.locator('#info-pop').boundingBox(), rc = await champ.boundingBox(), vue = await p.locator('#view').boundingBox();
     expect(bulle && rc && bulle.y >= rc.y + rc.height).toBe(true);
     expect(bulle && vue && bulle.x >= vue.x).toBe(true);
