@@ -17,7 +17,7 @@ const estPeriode = (v: string | undefined) => v !== undefined && /^\d{4}-(0[1-9]
 
 // Les cases de la v10 (compta.js, LIBELLES_CASES_DECL) : la base refuse toute autre.
 const CASES = ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter', 'timbre', 'retenuesOperees',
-  'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes'] as const;
+  'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes', 'total'] as const;
 const PREPARER = z.object({
   cases: z.partialRecord(z.enum(CASES), z.string().max(30).nullable()),
 }).strict();

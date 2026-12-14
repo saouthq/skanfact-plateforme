@@ -35865,6 +35865,12 @@ prouver $'V10FS le paiement noté d\'un geste écrit un second encaissement' mod
   $'method: \'virement\', accountId: compte, reference: \'\', note: \'\' });' \
   "$V10FS"
 
+# 1.390.257 — les Échéances du Cabinet montrent le total de la déclaration, pas la seule case « à décaisser » (essai A).
+prouver $'V10FT le montant des Échéances reste la case « à décaisser »' serveur/cabinet/routes.ts \
+  $'to_char(d.payee_le, \'YYYY-MM-DD\') payee_le, coalesce(d.cases->>\'total\', d.cases->>\'aDecaisser\') montant' \
+  $'to_char(d.payee_le, \'YYYY-MM-DD\') payee_le, d.cases->>\'aDecaisser\' montant' \
+  $'compte chaque mois de chaque dossier'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

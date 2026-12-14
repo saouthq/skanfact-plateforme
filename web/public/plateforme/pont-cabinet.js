@@ -1963,7 +1963,7 @@
         const c = d.cases[k];
         if (c) cases[k] = c.montant == null ? null : signe(c.montant);
       }
-      await appel('PUT', `/entreprises/${o.dossierId}/compta/declarations/${d.periode}`, { cases });
+      { const f = KC.formulaireMensuel(livre, d); if (f && f.total != null && Number.isFinite(Number(f.total))) cases.total = signe(f.total); } /* (1.390.257) le total du formulaire, que les Échéances disent « à payer » */ await appel('PUT', `/entreprises/${o.dossierId}/compta/declarations/${d.periode}`, { cases });
       const apres = await livreDe(o.dossierId, o.annee);
       return { ok: true, declaration: apres.declarations.find((/** @type {any} */ x) => x.periode === d.periode), livre: apres };
     },

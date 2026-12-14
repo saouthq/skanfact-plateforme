@@ -90,7 +90,7 @@ describe('la production du portefeuille', () => {
     // Mars déclaré et déposé, février préparé sans dépôt ; mars révisé (arrêté), février ouvert.
     expect((await appeler('PUT', `/entreprises/${garage}/compta/declarations/2026-03`, associe.jeton, { cases: { tvaCollectee: '190,125' } })).statut).toBe(200);
     expect((await appeler('POST', `/entreprises/${garage}/compta/declarations/2026-03/pointer`, associe.jeton, { quoi: 'deposee', le: '2026-04-20' })).statut).toBe(200);
-    expect((await appeler('PUT', `/entreprises/${garage}/compta/declarations/2026-02`, associe.jeton, { cases: { tvaCollectee: '12,500' } })).statut).toBe(200);
+    expect((await appeler('PUT', `/entreprises/${garage}/compta/declarations/2026-02`, associe.jeton, { cases: { tvaCollectee: '12,500', aDecaisser: '1,000', total: '649,209' } })).statut).toBe(200);
     const rev = `/cabinets/${cabinet}/revisions/${garage}`;
     expect((await appeler('PUT', `${rev}/2026-03`, associe.jeton, { contenu: REVISION, revision: null })).statut).toBe(200);
     expect((await appeler('PUT', `${rev}/2026-02`, associe.jeton, { contenu: { ...REVISION, faite: false, faiteLe: null, faitePar: '' }, revision: null })).statut).toBe(200);
@@ -113,7 +113,8 @@ describe('la production du portefeuille', () => {
     // « à décaisser » (null ici : ces déclarations ne la remplissent pas).
     const jour = expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/);
     expect(p.declarations).toEqual([
-      { entreprise: garage, periode: '2026-02', deposee: false, prepareeLe: jour, preparePar: 'Karim Associé', deposeeLe: null, deposeePar: '', payeeLe: null, montant: null },
+      // (1.390.257) Le montant est le TOTAL de la déclaration (649,209), pas la seule case « à décaisser » (1,000).
+      { entreprise: garage, periode: '2026-02', deposee: false, prepareeLe: jour, preparePar: 'Karim Associé', deposeeLe: null, deposeePar: '', payeeLe: null, montant: '649209' },
       { entreprise: garage, periode: '2026-03', deposee: true, prepareeLe: jour, preparePar: 'Karim Associé', deposeeLe: '2026-04-20', deposeePar: 'Karim Associé', payeeLe: null, montant: null }]);
     expect(p.revisions).toEqual([{ entreprise: garage, periode: '2026-02', faite: false }, { entreprise: garage, periode: '2026-03', faite: true }]);
     expect(p.exercices).toEqual([{ entreprise: garage, annee: 2026, du: '2026-01-01', au: '2026-12-31', clos: false }]);

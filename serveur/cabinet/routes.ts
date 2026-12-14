@@ -378,7 +378,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       // (1.168.0) Ce que les Échéances montrent ligne par ligne : préparée, déposée, payée, par qui, et ce qu'elle fait payer
       // (la case « à décaisser », en millimes ; null si la case ne se sait pas).
       const declarations = await tx.query(`select d.entreprise, d.periode, d.deposee_le is not null deposee, d.preparee_le, coalesce(pp.nom, '') preparee_par,
-            to_char(d.deposee_le, 'YYYY-MM-DD') deposee_le, coalesce(dp.nom, '') deposee_par, to_char(d.payee_le, 'YYYY-MM-DD') payee_le, d.cases->>'aDecaisser' montant
+            to_char(d.deposee_le, 'YYYY-MM-DD') deposee_le, coalesce(dp.nom, '') deposee_par, to_char(d.payee_le, 'YYYY-MM-DD') payee_le, coalesce(d.cases->>'total', d.cases->>'aDecaisser') montant
           from compta.declaration d
           left join socle.utilisateur pp on pp.id = d.preparee_par left join socle.utilisateur dp on dp.id = d.deposee_par
           where d.entreprise in (${portefeuille}) and d.periode >= to_char($2::date, 'YYYY-MM') order by 1, 2`, [params.cabinet, depuis]);
@@ -693,7 +693,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const rappel = (await tx.query(`select to_char(le, 'YYYY-MM-DD') le from cabinet.rappel where cabinet = $1 and entreprise = $2 and utilisateur = socle.moi()
           and le > (now() at time zone 'Africa/Tunis')::date`, [params.cabinet, params.dossier])).rows[0] as { le: string } | undefined;
       const jalons = (await tx.query(`select d.periode, to_char(d.deposee_le, 'YYYY-MM-DD') deposee_le, coalesce(u.nom, '') par, d.deposee_par = socle.moi() de_moi,
-          d.cases ->> 'aDecaisser' a_payer
+          coalesce(d.cases ->> 'total', d.cases ->> 'aDecaisser') a_payer
         from compta.declaration d left join socle.utilisateur u on u.id = d.deposee_par
         where d.entreprise = $1 and d.deposee_le is not null order by d.deposee_le, d.periode`, [params.dossier])).rows as
         { periode: string; deposee_le: string; par: string; de_moi: boolean; a_payer: string | null }[];
