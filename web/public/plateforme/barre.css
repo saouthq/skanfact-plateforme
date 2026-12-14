@@ -305,6 +305,8 @@ body.barre-repliee .sb-panneau { left: 90px; }
 
 /* La personne, les nouvelles */
 .sb-moi { width: 290px; transform-origin: bottom left; }
+/* (essai en production du 14/12/2026) Une adresse e-mail est un seul mot : longue, elle sortait du menu, coupée au bord. */
+.sb-moi .menu-titre { overflow-wrap: anywhere; }
 .sb-notifs { width: 340px; }
 .sb-notifs .pop-tete { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px; }
 .sb-notifs .pop-tete b { font-size: 14px; }

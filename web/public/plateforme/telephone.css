@@ -40,6 +40,13 @@
   .page-head h1 { font-size: 21px; }
   .page-head .actions { justify-content: flex-start; }
   .editor, .two-col, .split, .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+  /* (essai en production du 14/12/2026, Yasmine) « Ta facture à ton image » : la colonne des choix (320 px) prenait toute la
+     fenêtre, et l'aperçu, seul intérêt de la fenêtre, tombait à zéro de large. Au téléphone, la facture passe AU-DESSUS des
+     choix, à la proportion d'une page A4 (on la voit entière), et le résumé des Paramètres (logo, cachet, couleurs) en une
+     colonne : trois colonnes de 90 px écrasaient les images. */
+  .mq-grille, .mq-resume { grid-template-columns: minmax(0, 1fr); }
+  .mq-apercu-cadre { order: -1; }
+  .mq-apercu-cadre iframe { block-size: auto; aspect-ratio: 794 / 1190; max-block-size: 62vh; }
   .span-2 { grid-column: auto; }
   .editor .preview { position: static; height: auto; min-height: 420px; }
   .filters > * { flex: 1 1 100%; }

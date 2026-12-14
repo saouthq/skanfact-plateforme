@@ -102,7 +102,7 @@ describe('services connectés, à la souris', () => {
     expect((await api('GET', `/entreprises/${ent}/commandes-en-ligne/SK-1`, String(boutique.cle))).statut).toBe(404);
     await panneau.getByRole('button', { name: 'Oui, couper l\'accès', exact: true }).click();
     await expect.poll(() => panneau.getByRole('alert').innerText(), { timeout: 15_000 }).toBe('« SkanEcom (connexion) » n\'a plus accès à ton entreprise.');
-    expect(await panneau.innerText()).toContain('Aucun service n\'agit pour ton entreprise.');
+    expect(await panneau.innerText()).toContain('Aucun logiciel extérieur (une boutique en ligne, un partenaire) n\'est relié à ton entreprise.');
     await p.screenshot({ path: path.join(PHOTOS, 'services-2-coupe.png') });
     // La clé ne vaut plus rien.
     expect((await api('GET', `/entreprises/${ent}/commandes-en-ligne/SK-1`, String(boutique.cle))).statut).toBe(401);

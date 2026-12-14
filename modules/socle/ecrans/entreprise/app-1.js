@@ -956,9 +956,16 @@
     if (lien) lien.onclick = () => closeInfoPop();
     const r = btn.getBoundingClientRect();
     const w = pop.offsetWidth, hh = pop.offsetHeight;
-    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
-    let top = r.bottom + 8;
-    if (top + hh > window.innerHeight - 8) top = Math.max(8, r.top - hh - 8);
+    // (essai en production du 14/12/2026, Yasmine) Centrée sous le « i », la bulle de « Raison sociale » cachait la raison
+    // sociale, et débordait sur le menu de gauche. Elle s'ouvre SOUS le champ qu'elle explique (au-dessus de lui s'il n'y a
+    // pas la place), alignée sur le « i », et jamais à gauche de la page quand le « i » est dans la page.
+    const champ = btn.closest('label.field, .field, label.check');
+    const rc = champ ? champ.getBoundingClientRect() : r;
+    const page = $('#view') ? $('#view').getBoundingClientRect() : null;
+    const bordGauche = page && r.left >= page.left ? Math.max(8, page.left + 8) : 8;
+    const left = Math.max(8, Math.min(Math.max(bordGauche, r.left - 16), window.innerWidth - w - 8));
+    let top = Math.max(r.bottom, rc.bottom) + 8;
+    if (top + hh > window.innerHeight - 8) top = Math.max(8, Math.min(r.top, rc.top) - hh - 8);
     pop.style.left = left + 'px'; pop.style.top = top + 'px';
     // À 90 % (`html.echelle`, charte.css), la bulle rétrécit vers le « i » qui l'a ouverte.
     pop.style.transformOrigin = `center ${top < r.top ? 'bottom' : 'top'}`;
@@ -2885,7 +2892,7 @@
       <div class="trait"></div>
       ${(r.dossiers || []).filter(d => !d.essai).length > 1 ? `<button type="button" id="dm-groupe" title="Les chiffres de tes sociétés, côte à côte">${ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')}<span class="lib">Le groupe<small>Tes sociétés, côte à côte</small></span></button>` : ''}
       <button type="button" id="dm-new" title="Créer une autre entreprise, séparée de celle-ci">${ic('<path d="M12 5v14M5 12h14"/>')}<span class="lib">Ajouter une entreprise</span></button>
-      ${responsable ? `<button type="button" id="dm-reglages">${ic('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')}<span class="lib">Réglages de cette entreprise</span></button>` : ''}`;
+      ${responsable ? `<button type="button" id="dm-reglages">${ic('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>')}<span class="lib">Réglages de cette entreprise</span></button>` : ''}`;
     m.hidden = false;
     bouton.setAttribute('aria-expanded', 'true');
     $$('[data-dos]', m).forEach(b => b.onclick = async () => {
@@ -11927,7 +11934,7 @@
     const change = () => MARQUE_CHAMPS.some(k => String(b[k] || '').toLowerCase() !== String(depart[k] || '').toLowerCase());
     const image = (k, vide) => `<div class="mq-image" id="mq-${k}-vue">${b[k] ? `<img src="${b[k]}" alt="">` : `<span class="small muted">${vide}</span>`}</div>`;
     modal(`<div class="marque"><h2>Ta facture à ton image ${info('mq.titre')}</h2>
-      <p class="small muted">Ton logo, ton cachet et ta couleur s'impriment sur chaque devis et chaque facture. Chaque choix se voit tout de suite, à droite, sur ta prochaine facture — rien n'est enregistré avant ton clic.</p>
+      <p class="small muted">Ton logo, ton cachet et ta couleur s'impriment sur chaque devis et chaque facture. Chaque choix se voit tout de suite sur ta prochaine facture — rien n'est enregistré avant ton clic.</p>
       <div class="mq-grille">
         <div class="mq-choix" id="mq-choix">
           <div class="mq-bloc"><div class="mq-t">Logo ${info('co.logo')}</div>
@@ -15882,12 +15889,16 @@
     'p-banque': { onglet: 'societe', titre: 'Coordonnées bancaires', mots: 'rib banque iban virement reglement paiement conditions' },
     'p-facturation': { onglet: 'documents', titre: 'Règles de facturation', mots: 'timbre fiscal validite devis delai paiement echeance retenue source devise pdf export' },
     'p-numerotation': { onglet: 'documents', titre: 'Numérotation de tes pièces', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
-    'p-marque': { onglet: 'documents', titre: 'Image de marque (sur tes documents)', mots: 'logo cachet signature couleur accent marque entete image' },
+    // (essai en production du 14/12/2026) « modèle de facture », « mode sombre », « changer mon e-mail », « supprimer mon
+    // compte » ne rendaient rien d'utile : les mots qu'on tape pour ces réglages s'ajoutent ici.
+    'p-marque': { onglet: 'documents', titre: 'Image de marque (sur tes documents)', mots: 'logo cachet signature couleur accent marque entete image modele facture devis mise en page apparence personnaliser' },
     'p-textes': { onglet: 'documents', titre: 'Textes imprimés sur les documents', mots: 'pied de page footer conditions mentions anglais english' },
     'p-objectifs': { onglet: 'societe', titre: 'Objectifs et statistiques', mots: 'objectif chiffre affaires client endormi dormant statistiques' },
     'p-efacture': { onglet: 'documents', titre: 'Facture électronique (El Fatoora)', mots: 'facture electronique el fatoora ttn teif xml signature soumis obligation matricule', visible: () => !(window.__aVenir || []).includes('efacture') },
     'p-paiement': { onglet: 'documents', titre: 'Paiement en ligne', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !aVenir('paiement') && !fermeParConsole('paiement') },
-    'p-caisse': { onglet: 'documents', titre: 'Caisse et tickets', mots: 'caisse ticket comptoir imprimante thermique 80 mm 58 mm papier timbre message douchette' },
+    // La caisse « À venir » n'a pas ce panneau (app-2, 1.388.68) : la palette ne le propose pas non plus (« timbre » menait
+    // à « Paramètres → Caisse et tickets », une section absente de la page ; essai en production du 14/12/2026).
+    'p-caisse': { onglet: 'documents', titre: 'Caisse et tickets', mots: 'caisse ticket comptoir imprimante thermique 80 mm 58 mm papier timbre message douchette', visible: () => !aVenir('caisse') },
     'p-imprimante': { onglet: 'documents', titre: 'Imprimante de tickets', mots: 'imprimante ticket thermique tiroir caisse reseau port usb essai bureau', visible: () => !!bridge.dessinerImprimante },
     'p-envoi': { onglet: 'envois', titre: 'Envoi des e-mails', mots: 'mail messagerie apple mailto envoyer piece jointe' },
     // (plateforme) 1.75.0 — « Ton comptable » (une adresse) et « Ton cabinet comptable » (un code) se suivaient sous Envois,
@@ -15900,12 +15911,12 @@
     'p-quarantaine': { onglet: 'donnees', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine()) },
     'p-acces-support': { onglet: 'equipe', titre: 'Le support de SkanFact', mots: 'support skanfact acces dossier lecture accorder refuser retirer qui a regarde mes donnees pages lues equipe confidentialite', visible: () => equipeVisible() && !!bridge.accesSupport },
     'p-equipe': { onglet: 'equipe', titre: 'L\'équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },
-    'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail courriel mot de passe changer code telephone authentification double secours activer desactiver appareil verifier' },
+    'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail mail courriel mot de passe changer modifier nom code telephone authentification double secours activer desactiver appareil verifier quitter ceder supprimer fermer' },
     'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie' },
     'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier' },
     'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', },
     'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
-    'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme sombre clair systeme langue anglais francais apparence' },
+    'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme mode sombre nuit noir clair jour systeme langue anglais francais apparence' },
     'p-modules': { onglet: 'app', titre: 'Ce que l\'application t\'affiche', mots: 'modules menu masquer afficher pages barre laterale assistant demarrage' },
     'p-volontaire': { onglet: 'app', titre: 'Les nouveautés en avant-première', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
     'p-abonnement': { onglet: 'abonnement', titre: 'Ton abonnement', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
@@ -16054,7 +16065,8 @@
     'Immobilisations → À immobiliser': 'lignes à immobiliser',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
-    'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue'
+    'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue',
+    'Ta facture à ton image (logo, cachet, couleurs)': 'modèle de facture mise en page personnaliser apparence marque'
   };
   function closePalette() { const r = $('#palette-root'); if (r && !r.hidden) { r.hidden = true; r.innerHTML = ''; } }
   function openPalette() {
@@ -16132,6 +16144,7 @@
     // FAIRE, clic par clic — pas seulement l'article qui l'explique. Trois au plus, après ce qu'on
     // ouvre et avant l'Aide. Les mots d'une question (« comment », « je veux ») ne comptent pas : ils
     // ne sont dans aucun titre, et exiger chacun d'eux ne rendrait jamais rien.
+    const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et']);
     const MOTS_VIDES = new Set(['comment', 'je', 'j', 'veux', 'voudrais', 'on', 'fait', 'fais', 'un', 'une', 'le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'a', 'au', 'aux', 'et', 'pour', 'en', 'est', 'ce', 'que', 'qu', 'faut', 'il', 'guide', 'guider', 'visite', 'me', 'moi']);
     const lesVisitesPal = () => visitesVisibles().filter(v => !visiteManque(v)).map(v => ({
       kind: 'Me guider', main: v.titre, sub: v.resume,
@@ -16210,7 +16223,11 @@
       // qu'on ouvre, les réglages, les pièces récentes, les clients, les prestations. Les visites
       // passent aussi AVANT la coupe : sans ça, « facture » (des centaines de pièces sur cinq ans)
       // ne laisserait jamais la place à « Émettre une facture ».
-      const trouves = q ? C.classerRecherche(all, q, { texte: plie }) : [];
+      // (essai en production du 14/12/2026) « changer mon e-mail », « supprimer mon compte » : chaque mot devait être dans le
+      // libellé, « mon » compris, et rien ne répondait. Les petits mots de liaison ne cherchent rien, sauf s'ils sont seuls.
+      const utiles = words.filter(w => !MOTS_LIEN.has(w.replace(/['’]$/, '')));
+      const qCherche = utiles.length ? utiles.join(' ') : q;
+      const trouves = q ? C.classerRecherche(all, qCherche, { texte: plie }) : [];
       const guides = q ? visitesPour(words) : [];
       const aides = q ? aidesPour(words) : [];
       shown = q ? [...trouves.slice(0, 12 - guides.length), ...guides, ...aides].slice(0, 12)

@@ -266,6 +266,7 @@
           puce.hidden = false;
           puce.style.visibility = !courriel || mail.value.trim() ? 'hidden' : 'visible';
           puce.textContent = courriel ? `Utiliser ${courriel}` : '\u00a0';
+          puce.title = courriel ? `Utiliser ${courriel}` : '';
         };
         proposer();
         if (!courriel) o.courriel().then((x) => { courriel = String(x || '').trim(); if ($('#as-mail-compte')) proposer(); }).catch(() => undefined);

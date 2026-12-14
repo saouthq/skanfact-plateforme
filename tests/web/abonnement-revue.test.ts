@@ -174,7 +174,7 @@ describe('l\'abonnement après sa revue, à la souris', () => {
     await admin.query("insert into plateforme.evenement_abonnement (entreprise, nature, par, motif, avant, apres) values ($1, 'essai_prolonge', 'exploitation', 'il attend son comptable', '{}', jsonb_build_object('essaiJusquAu', $2::text))", [e2, plusJours(aujourdhui, 19)]);
     const f = await ouvrir(fethi.jeton, e2, '#/parametres');
     await f.locator('#set-tabs [data-tab="abonnement"]').click();
-    await expect.poll(() => f.locator('#abonnement-panel .abo-jauge-txt').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('19 jours restants');
+    await expect.poll(() => f.locator('#abonnement-panel .abo-jauge-txt').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('Il te reste 19 jours');
     expect(erreurs).toEqual([]);
   }, 120_000);
 });

@@ -1567,6 +1567,9 @@ table.list.jp-table td { font-size: 12.5px; }
 /* La page imprimée reste claire dans les deux thèmes, comme le PDF : c'est ce que le client reçoit. */
 .mq-apercu-cadre iframe { display: block; inline-size: 100%; block-size: min(60vh, 680px); border: 1px solid var(--border); border-radius: 12px; background: #e9edf1; }
 .mq-param { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+/* (essai en production du 14/12/2026) Un numéro de pièce ne se coupe pas : au téléphone, « FAC-2026-001 » tenait sur trois
+   lignes dans le tableau de la numérotation. */
+#num-table .mono { white-space: nowrap; }
 /* Le résumé des Paramètres : ce qui est posé, en trois colonnes — on le regarde ici, on le change
    dans la fenêtre qui le montre sur une facture. */
 .mq-resume { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; align-items: start; }
@@ -1987,7 +1990,7 @@ kbd { font: inherit; font-size: 12px; font-family: -apple-system, system-ui, san
   background: var(--panel); border: 1px solid var(--border); border-radius: 999px;
   padding: 5px 12px; cursor: pointer; transition: color .12s, border-color .12s, background .12s;
 }
-.somm-chip:hover { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
+.somm-chip:hover, .somm-chip.ici { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); }
 
 .set-hits { display: grid; gap: 8px; }
 .set-hit {

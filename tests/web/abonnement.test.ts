@@ -98,7 +98,7 @@ describe('l\'abonnement, à la souris', () => {
     expect(await p.getByRole('button', { name: 'Choisir mon offre', exact: true }).count()).toBe(1);
     // Les règles telles qu'elles valent pour elle (0104), jamais écrites dans l'écran : la durée de SON essai (trente jours
     // à sa création), les rappels du jour, la grâce de son échéance.
-    expect(net(await p.locator('#abonnement-panel .abo-jauge-txt').innerText())).toBe('5 jours sur 30');
+    expect(net(await p.locator('#abonnement-panel .abo-jauge-txt').innerText())).toBe('Il te reste 5 jours sur 30');
     const etapes = net(await p.locator('#abonnement-panel .abo-etapes').innerText());
     expect(etapes).toContain('Les rappels Un e-mail 15 jours et 7 jours avant l\'échéance, puis la veille.');
     expect(etapes).toContain('7 jours de grâce Après l\'échéance, tout marche encore.');

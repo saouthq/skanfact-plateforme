@@ -116,8 +116,8 @@ describe('les relances et les mois à valider, à la souris', () => {
     // (1.194.0) « À voir » se replie derrière son nombre quand il y a de l'urgent : on le déplie.
     await p.locator('#tb-afaire').waitFor({ timeout: 15_000 });
     if (await p.locator('#tb-avoir[aria-expanded="false"]').count()) await p.locator('#tb-avoir').click();
-    // (1.390.260) La ligne des déclarations en retard nomme aussi ses dossiers : la ligne D'UN dossier est celle qui porte sa marque.
-    const ligneP = (nom: string) => p.locator('#page-bord .afaire-ligne').filter({ hasText: nom }).filter({ hasNot: p.locator('.marque-s.cab') });
+    // (1.390.262) Une déclaration en retard nomme aussi ses dossiers : la ligne visée est celle des MOIS du dossier.
+    const ligneP = (nom: string) => p.locator('#page-bord .afaire-ligne').filter({ hasText: nom }).filter({ hasText: /\d+ mois / });
     await expect.poll(() => ligneP('Menuiserie Ben Salah').innerText().catch(() => '')).toMatch(/2 mois sans écriture/);
     expect(await ligneP('Boulangerie Ennour').innerText()).toMatch(/1 mois à réviser/);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relances-1-a-faire.png') });

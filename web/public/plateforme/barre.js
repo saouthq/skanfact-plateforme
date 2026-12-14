@@ -43,7 +43,9 @@
     clavier: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
     sortir: '<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/>',
     boussole: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
-    reglages: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+    // (essai en production du 14/12/2026) Une roue dentée : le disque à huit rayons d'avant est un soleil, et se lisait
+    // « thème clair » (le soleil du bas du menu ouvrait les Paramètres au lieu de changer le thème).
+    reglages: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     aide: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.3-2.4 3.6M12 17.2h.01"/>',
     recherche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     comptable: '<path d="M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12.5h5"/>',
@@ -722,10 +724,13 @@
     // (1.390.68) Une pastille (« À venir », « Bêta ») suit le nom de la page DANS le volet, avec sa forme : lue en texte,
     // elle se collait au nom (« Caisse À venir »), et se lisait comme le titre d'une autre page.
     const PASTILLES = '.pastille-avenir, .pastille-beta';
+    // (essai en production du 14/12/2026) La marque « Au quotidien » d'une page déjà épinglée (`span.quotidien`, drawNav) n'est
+    // pas son nom non plus : lue en texte, elle se collait au nom (« DevisAu quotidien », « FacturesAu quotidien »).
+    const PAS_LE_NOM = `${PASTILLES}, .quotidien`;
     const nomSans = (/** @type {Element | null} */ x) => {
       if (!x) return '';
       const c = /** @type {Element} */ (x.cloneNode(true));
-      c.querySelectorAll(PASTILLES).forEach((y) => y.remove());
+      c.querySelectorAll(PAS_LE_NOM).forEach((y) => y.remove());
       return (c.textContent || '').trim();
     };
     const entree = (/** @type {HTMLElement} */ a, /** @type {string} */ titre) => {

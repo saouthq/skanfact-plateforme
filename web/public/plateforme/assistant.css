@@ -158,7 +158,10 @@ body.dark #setup.as .as-logo { background: #0f9d8f; color: #fff; }
 #setup.as .as-refus svg { width: 18px; height: 18px; margin-top: 1px; color: var(--e-alerte); }
 #setup.as .as-geste {
   align-self: flex-start; min-height: 44px; padding: 6px 14px; border: 1px dashed var(--e-champ); border-radius: 999px; background: var(--e-papier); line-height: 1.35;
-  color: var(--e-doux-texte); font-family: var(--e-texte); font-size: 13px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; text-align: start; box-shadow: none;
+  color: var(--e-doux-texte); font-family: var(--e-texte); font-size: 13px; font-weight: 600; cursor: pointer; text-align: start; box-shadow: none;
+  /* (essai en production du 14/12/2026) « Utiliser mon-adresse@gmail.com » se coupait sur trois lignes dans sa pastille :
+     elle tient sur une ligne, et une adresse trop longue se termine par « … » (son texte entier au survol). */
+  max-inline-size: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 @media (hover: hover) { #setup.as .as-geste:hover { border-style: solid; border-color: var(--e-lien); } }
 

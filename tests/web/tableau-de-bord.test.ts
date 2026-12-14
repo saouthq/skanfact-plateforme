@@ -110,7 +110,8 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
 
     // « À voir » se replie derrière son nombre quand il y a de l'urgent, et se déplie d'un clic.
     expect(urgents).toBeGreaterThan(0);
-    expect(await p.locator('#tb-afaire .afaire-ligne').filter({ hasText: 'Librairie Ennour' }).innerText()).toMatch(/1 mois sans écriture/);
+    // (1.390.262) Une déclaration en retard nomme aussi son dossier : la ligne visée se reconnaît à ce qu'elle dit.
+    expect(await p.locator('#tb-afaire .afaire-ligne').filter({ hasText: 'Librairie Ennour' }).filter({ hasText: /sans écriture/ }).count()).toBe(1);
     const avoir = p.locator('#tb-avoir');
     expect(await avoir.getAttribute('aria-expanded')).toBe('false');
     expect(await p.locator('#tb-afaire [data-priorite^="v:"]').count()).toBe(0);

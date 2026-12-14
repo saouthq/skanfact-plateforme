@@ -5223,7 +5223,7 @@
     const p = contrasteSurBlanc(c.primaryColor || DEFAULT_COMPANY.primaryColor);
     // `court` se lit dans la ligne du titre de la couleur (il ne pousse rien) ; `texte` l'explique.
     const court = 'Trop claire pour être lue';
-    if (p != null && p < LISIBLE.primaryColor) out.push({ champ: 'primaryColor', rapport: p, court, texte: 'Ta couleur principale est très claire : c\'est celle de tout le texte de tes documents, et sur une page blanche il se lirait mal.' });
+    if (p != null && p < LISIBLE.primaryColor) out.push({ champ: 'primaryColor', rapport: p, court, texte: 'Ta couleur du texte est très claire : c\'est celle de tout le texte de tes documents, et sur une page blanche il se lirait mal.' });
     const a = contrasteSurBlanc(c.accentColor || DEFAULT_COMPANY.accentColor);
     if (a != null && a < LISIBLE.accentColor) out.push({ champ: 'accentColor', rapport: a, court, texte: 'Ta couleur d\'accent est très claire : le numéro de la pièce, les titres de rubrique et « Net à payer » se liraient mal sur une page blanche.' });
     return out;

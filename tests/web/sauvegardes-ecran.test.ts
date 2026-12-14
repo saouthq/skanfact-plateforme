@@ -89,7 +89,7 @@ describe('les sauvegardes, vues de l\'entreprise, à la souris', () => {
     const etat = (await panneau.locator('#sv-etat').innerText()).replace(/\s+/g, ' ');
     const fr = (j: string) => j.split('-').reverse().join('/');
     expect(etat).toContain(`La copie de la nuit du ${fr(jour(0))} a échoué. La dernière réussie : le ${fr(jour(1))} à 3 h 30.`);
-    expect(etat).toContain('Copie hors de la machine : pas encore en place sur ce serveur.');
+    expect(etat).toContain('Copie de secours dans un second lieu : pas encore en place.');
     expect(etat).toContain(`Dernier essai de restauration : le ${fr(jour(2))}, réussi.`);
     expect(etat).not.toContain('ne s\'est pas manifestée');
     expect((await panneau.innerText()).replace(/\s+/g, ' ')).toContain('Chaque nuit à 3 h 30 (heure de Tunis), SkanFact copie toutes les données ; il garde les 14 dernières nuits, et de quoi revenir à n\'importe quelle minute des 35 derniers jours. Le 1er de chaque mois, une copie est remise en place à côté, pour vérifier qu\'elle se relit.');

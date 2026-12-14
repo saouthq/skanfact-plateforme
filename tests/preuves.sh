@@ -4216,7 +4216,7 @@ prouver "la fenêtre dit « enregistré » d'un fichier téléchargé" modules/s
   '</b> est dans tes Téléchargements.' '</b> est enregistré.' \
   "$EFW"
 prouver "le réglage « soumise à la facture électronique » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '        ${panneau('\''p-efacture'\'', info('\''set.efacture'\''))}' '        ${false ? panneau('\''p-efacture'\'', info('\''set.efacture'\'')) : '\'''\''}' \
+  $'        ${panneau(\'p-efacture\', (window.__aVenir || []).includes(\'efacture\') ? \'\' : info(\'set.efacture\'))}' $'        ${false ? panneau(\'p-efacture\', info(\'set.efacture\')) : \'\'}' \
   "$EFW"
 
 # ── Brique 81 : la signature DigiGo (docs/facture-electronique.md) ──
@@ -35976,7 +35976,107 @@ prouver $'V10ZO la pastille des relances se lit « à envoyer : relance »' modu
   $'title="La relance à envoyer maintenant, d\'après le retard">${h(C.REMINDER_LABELS[x.level])} à envoyer</span>' \
   $'title="La relance à envoyer maintenant, d\'après le retard">à envoyer : ${h(C.REMINDER_LABELS[x.level]).toLowerCase()}</span>' \
   $'le presse-papiers refusé : « Le lien seul » montre le lien'
+# Essai en production du 14/12/2026 (Yasmine, « Réglages ») : ce qui était cassé ou faux dans les écrans de réglages.
+V10XO=$'l\'ordinateur : la pastille du panneau trouvé s\'allume, seuls les mots se surlignent, et l\'image de marque enregistrée garde la page où elle était'
+V10XP=$'la palette : « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture » mènent au réglage'
+V10XT=$'le téléphone : « Plus » nomme chaque page sans « Au quotidien » collé'
+prouver $'V10XA « Plus » colle « Au quotidien » au nom de la page' web/public/plateforme/barre.js \
+  $'    const PAS_LE_NOM = `${PASTILLES}, .quotidien`;' \
+  $'    const PAS_LE_NOM = PASTILLES;' \
+  "$V10XT"
+prouver $'V10XB l\'aperçu de « Ta facture à ton image » écrasé au téléphone' web/public/plateforme/telephone.css \
+  $'  .mq-grille, .mq-resume { grid-template-columns: minmax(0, 1fr); }' \
+  $'  .mq-resume { grid-template-columns: minmax(0, 1fr); }' \
+  "$V10XT"
+prouver $'V10XB l\'aperçu de « Ta facture à ton image » sous les choix au téléphone' web/public/plateforme/telephone.css \
+  $'  .mq-apercu-cadre { order: -1; }' \
+  $'' \
+  "$V10XT"
+prouver $'V10XC le numéro de la prochaine facture coupé sur trois lignes' web/public/v10/style.css \
+  $'#num-table .mono { white-space: nowrap; }' \
+  $'' \
+  "$V10XT"
+prouver $'V10XD l\'icône des Paramètres redevient un soleil' web/public/plateforme/barre.js \
+  $'    reglages: \'<path d="M12.22' \
+  $'    reglages: \'<path d="M4.9 4.9 7 7M17 17l2.1 2.1"/><path d="M12.22' \
+  $'l\'icône des Paramètres est une roue dentée'
+prouver $'V10XE la pastille du sommaire reste l\'ancienne après une recherche' web/public/v10/reglages.js \
+  $'      marquer(pid);\n' \
+  $'' \
+  "$V10XO"
+prouver $'V10XF la recherche des réglages surligne le milieu d\'un mot' web/public/v10/reglages.js \
+  $'if (debutDeMot(bas, k)) coupes.push' \
+  $'coupes.push' \
+  $'ne surligne un mot que là où un mot commence'
+prouver $'V10XG « mon », « de » exigés dans la recherche des réglages' web/public/v10/reglages.js \
+  $'    return utiles.length ? utiles : tous;' \
+  $'    return tous;' \
+  $'les petits mots de liaison ne cherchent ni ne surlignent rien'
+prouver $'V10XH l\'image de marque enregistrée renvoie en haut des Paramètres' modules/socle/ecrans/entreprise/app-2.js \
+  $'imageDeMarque(() => render(true)); };' \
+  $'imageDeMarque(() => render()); };' \
+  "$V10XO"
+prouver $'V10XH le redessin des Paramètres remonte en haut' modules/socle/ecrans/entreprise/app-2.js \
+  $'    showTab(settingsTab, true);' \
+  $'    showTab(settingsTab);' \
+  "$V10XO"
+prouver $'V10XI la bulle « i » couvre le champ qu\'elle explique' modules/socle/ecrans/entreprise/app-1.js \
+  $'    let top = Math.max(r.bottom, rc.bottom) + 8;' \
+  $'    let top = r.bottom + 8;' \
+  "$V10XO"
+prouver $'V10XI la bulle « i » déborde sur le menu de gauche' modules/socle/ecrans/entreprise/app-1.js \
+  $'Math.max(bordGauche, r.left - 16)' \
+  $'Math.max(8, r.left + r.width / 2 - w / 2)' \
+  "$V10XO"
+prouver $'V10XJ l\'adresse e-mail sort du menu du nom' web/public/plateforme/barre.css \
+  $'.sb-moi .menu-titre { overflow-wrap: anywhere; }' \
+  $'' \
+  "$V10XO"
+prouver $'V10XK « mode sombre » ne trouve pas l\'Apparence' modules/socle/ecrans/entreprise/app-1.js \
+  $'mots: \'theme mode sombre nuit noir' \
+  $'mots: \'theme sombre nuit noir' \
+  "$V10XP"
+prouver $'V10XK « changer mon e-mail » exige « mon » dans le réglage' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const qCherche = utiles.length ? utiles.join(\' \') : q;' \
+  $'      const qCherche = q;' \
+  "$V10XP"
+prouver $'V10XK « modèle de facture » ne propose pas « Ta facture à ton image »' modules/socle/ecrans/entreprise/app-1.js \
+  $'    \'Ta facture à ton image (logo, cachet, couleurs)\': \'modèle de facture mise en page personnaliser apparence marque\'' \
+  $'    \'Ta facture à ton image (logo, cachet, couleurs)\': \'logo\'' \
+  "$V10XP"
+prouver $'V10XK la palette propose « Caisse et tickets », absente de la page' modules/socle/ecrans/entreprise/app-1.js \
+  $'douchette\', visible: () => !aVenir(\'caisse\') },' \
+  $'douchette\' },' \
+  "$V10XP"
+prouver $'V10XL la bulle de la facture électronique à venir décrit une case absente' modules/socle/ecrans/entreprise/app-2.js \
+  $'${panneau(\'p-efacture\', (window.__aVenir || []).includes(\'efacture\') ? \'\' : info(\'set.efacture\'))}' \
+  $'${panneau(\'p-efacture\', info(\'set.efacture\'))}' \
+  "$V10XP"
+prouver $'V10XM « Mot de passe seul » en vert' web/public/plateforme/compte.js \
+  $'${actif || parMail ? \'cpt-ok\' : \'cpt-attente\'}' \
+  $'${actif || relais ? \'cpt-ok\' : \'cpt-eteint\'}' \
+  $'« Mot de passe seul » se dit en orange'
+prouver $'V10XN l\'aide des couleurs parle de la « couleur principale »' modules/socle/aide/guide.js \
+  $'d: \'La couleur du texte est celle de TOUT le texte' \
+  $'d: \'La couleur principale est celle de TOUT le texte' \
+  $'les aides et les phrases disent ce qui est à l\'écran'
+prouver $'V10XN « Ce serveur n\'envoie pas de SMS »' web/public/plateforme/compte.js \
+  $'Pas encore ouvert : SkanFact n\\\'envoie pas encore de SMS.' \
+  $'Ce serveur n\\\'envoie pas de SMS pour l\\\'instant.' \
+  $'les aides et les phrases disent ce qui est à l\'écran'
+prouver $'V10XQ « Utiliser » et l\'adresse du compte sur trois lignes dans l\'assistant' web/public/plateforme/assistant.css \
+  $'  max-inline-size: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' \
+  $'  overflow-wrap: anywhere;' \
+  $'« Utiliser » et l\'adresse du compte tiennent sur une ligne'
+prouver $'V10XR la jauge de l\'essai dit « 30 jours sur 30 »' web/public/plateforme/abonnement.js \
+  $'sur ? `Il te reste ${pl(j, \'jour\')} sur ${sur}`' \
+  $'sur ? `${pl(j, \'jour\')} sur ${sur}`' \
+  $'l\'essai qui finit se dit ; en lecture seule'
 
+prouver $'V10GE le Cabinet garde le soleil des Réglages' web/public/v10/cabinet/index.html \
+  $'title="Réglages du cabinet"><svg viewBox="0 0 24 24"><path d="M12.22 2h' \
+  $'title="Réglages du cabinet"><svg viewBox="0 0 24 24"><path d="M4.9 4.9 7 7M17 17l2.1 2.1"/><path d="M12.22 2h' \
+  $'l\'icône des Paramètres'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

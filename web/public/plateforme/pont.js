@@ -2083,7 +2083,7 @@
   /** @param {HTMLElement} el @param {{ ecrire?: (() => void) | null }} [o] */
   function dessinerExport(el, o) {
     el.innerHTML = `<p class="small muted mb">Un seul fichier qui contient tout ce que ton entreprise a sur SkanFact : ses pièces et leurs règlements, ses clients et fournisseurs, ses achats, sa caisse, sa paie, sa comptabilité, ses messages avec ton cabinet, son équipe et la trace de chaque geste. Aucun mot de passe ni aucune clé d'accès n'y figure.</p>
-      <p class="small muted mb">Il est à toi : garde-le où tu veux. C'est un fichier texte (du JSON, une ligne par élément), que n'importe quel outil sait lire. Le remettre en place, ou fermer l'entreprise et effacer ses données, se demande au support : l'équipe le fait pour toi, après avoir vérifié que la demande vient de toi. Chaque téléchargement est noté dans la trace de l'entreprise.</p>
+      <p class="small muted mb">Il est à toi : garde-le où tu veux. C'est un fichier texte ordinaire, que n'importe quel logiciel sait ouvrir. Le remettre en place, ou fermer l'entreprise et effacer ses données, se demande au support : l'équipe le fait pour toi, après avoir vérifié que la demande vient de toi. Chaque téléchargement est noté dans la trace de l'entreprise.</p>
       <div class="inline"><button type="button" class="btn" id="export-telecharger">Télécharger toutes les données</button>${o && o.ecrire ? '<button type="button" class="btn" id="export-support">Écrire au support</button>' : ''}</div>
       <p class="small mt" role="status" id="export-etat" style="min-height: 1.5em"></p>`;
     const bouton = /** @type {HTMLButtonElement} */ (el.querySelector('#export-telecharger'));
@@ -2182,7 +2182,7 @@
         <div class="small">Peut : ${esc(k.peut.join(' ; '))}.</div>
         <div class="small muted">Relié le ${esc(jourATunis(k.cree_le))}, jusqu'au ${esc(jourATunis(k.expire_le))}${k.derniere_utilisation ? ` ; dernière action le ${esc(quand(k.derniere_utilisation))}` : ' ; aucune action encore'}.</div></td>
         <td class="r"><button type="button" class="btn btn-sm" data-couper="${esc(k.id)}">Couper l'accès…</button></td></tr>`).join('')}</tbody></table>`
-      : '<p id="services-aucun">Aucun service n\'agit pour ton entreprise.</p>'}
+      : '<p id="services-aucun">Aucun logiciel extérieur (une boutique en ligne, un partenaire) n\'est relié à ton entreprise.</p>'}
       <p class="small" role="alert"></p>`;
     /** @param {unknown} x */
     const dire = (x) => { const a = el.querySelector('[role=alert]'); if (a) a.textContent = x instanceof Error ? x.message : String(x); };
