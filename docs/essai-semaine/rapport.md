@@ -1,4 +1,4 @@
-# Rapport de l'essai d'une semaine — mis à jour au 02/01/2029 (essai A)
+# Rapport de l'essai d'une semaine — mis à jour au 31/01/2029 (essai A)
 
 *Écrit au fil de l'eau ; ce rapport se met à jour à chaque mois (`mois-AAAA-MM.md` pour le détail). Joué sur
 `dev.skanfact.tn`, à l'écran, avec des données inventées.*
@@ -197,6 +197,15 @@
 - **Nouveau, gênant** : **le magasinier voit de faux chiffres d'argent à l'accueil** (« On te doit 50,000 DT · 50 factures · rien en retard » alors que la gérante voit 27 factures, 3 946,265 DT) ; **des salaires dus depuis 28 jours ne sont qu'un sous-titre** de la carte « Tu dois », jamais un « ça coûte maintenant » ; **l'accueil de la gérante dit encore « 1 échéance fiscale sous 15 jours — déclaration du 28/11 »** alors que celle-ci est déposée et payée depuis le 02/11 ; **« Partager entre plusieurs pièces » du menu ⋯ n'ouvre rien sur une ligne « Amira a répondu »** (deux essais) et « Écrire d'après sa réponse » ne sait écrire qu'**une** contrepartie ; la pastille « En attente d'Amira » reste après sa réponse ; **FAC-040 reste proposée comme « non réglée »** dans la liste d'une autre ligne de même montant alors qu'un règlement brouillard vient de la régler (double paiement possible) ; **un geste d'écriture met >4 s à se redessiner** (la ligne rapprochée paraît encore « à traiter » : on reclique).
 - **Toujours là** : règle apprise « STEG » → 606 pour le TTC entier ; faux « Un doublon ? » sur la facture de contrat mensuelle ; aucun e-mail du produit n'est jamais arrivé (test 17/11).
 - **Artefacts de l'essai (pas des défauts du produit)** : « posée le 13/12/2026 », « validé à 13 h 45 », « sans réponse depuis 712 jours » (heure réelle mêlée à la date d'essai).
+
+## 4 terdecies. Décembre 2028 et janvier 2029 (04/12 → 31/01)
+
+- **Joué** : relevés de décembre (deux fichiers), primes de fin d'année, état du stock envoyé → inventaire → variation de stock (trois gestes), dotation aux amortissements (avec aperçu), paie de décembre et de janvier, déclaration de décembre (02/01), CNSS du T4 par la gérante (05/01), clôtures de novembre et de décembre par la gérante, liasse 2028, révision (feuilles maîtresses), **clôture de l'exercice 2028 (19/01) et à-nouveaux 2029**, relevé de janvier.
+- **Corrigé et vérifié** : **.246** (« 1 pièce attend au brouillard » avant « Marquer déposée »). Aucun nouveau lot sur `dev` depuis 1.390.247 (console).
+- **Ce qui donne envie, nouveau** : la **chaîne du stock de fin d'année** (3 gestes, aucune ressaisie) ; la **fenêtre « Envoyer la pièce demandée »** ; les **primes de paie avec contrôle « écarts sur novembre »** (tout se recoupe à la main) ; la **liasse** (montants soulignés, honnêteté sur ce qui manque pour TEJ) ; **l'écran Échéances du cabinet** (trois dossiers, le geste par dossier) ; **« Refaire les à-nouveaux »** (remplace le brouillon, ne touche pas au validé) ; le **refus « Période clôturée »** à l'émission d'une facture (texte exemplaire).
+- **Nouveau, bloquant** : **l'exercice 2028 ne se clôt pas** tant que 26 écritures restent au brouillard (voir n° 1) ; la sortie « une par une » rend **les doublons éternels** et charge le compte d'attente de 21 331 DT, reporté en 2029.
+- **Nouveau, gênant** : la demande de stock **reste « À envoyer » (avec relance)** quand la gérante a envoyé l'état ; l'accueil de la gérante **réaffiche une déclaration déjà déposée** (4ᵉ fois) ; **le magasinier voit de faux montants** ; une facture reçue en réponse à une demande est **étiquetée « relevé »** sans issue ; **le panneau de banque reproposait FAC-048 déjà lettrée** ; le relevé de janvier 2029 semble **rangé dans l'exercice 2028** (à confirmer) ; le **425 Personnel débiteur de 3 709,921** et le **411 (2 223,575) ≠ « On te doit » (4 045,797)** ne sont signalés nulle part ; la **correction d'une réponse** de la gérante n'est pas rattachée à la question dans le dossier de révision ; **« Signer » un compte ne demande rien**.
+- **Toujours là** : les factures « réglées au livre » restent « En retard » chez la gérante (n° 3) ; règle « STEG → 606 TTC » ; « Un doublon ? » sur la facture de contrat ; aucun e-mail du produit n'est jamais arrivé.
 
 ## 5. Tous les défauts, par écran
 
