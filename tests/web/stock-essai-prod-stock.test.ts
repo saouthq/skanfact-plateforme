@@ -5,7 +5,9 @@
 //   - un dépôt en négatif se voit dans « Stocks négatifs » et dans les alertes, avec « Transférer… » prérempli depuis le
 //     dépôt qui en a ; la fenêtre dit ce que le dépôt de départ a ; le message nomme l'article et l'unité, élidé ;
 //   - filtrée sur un dépôt, la colonne « Valeur » est celle du dépôt ;
-//   - la référence d'un règlement par traite demande le n° de la traite, pas « n° du virement, du chèque… ».
+//   - la référence d'un règlement par traite demande le n° de la traite, pas « n° du virement, du chèque… » ;
+//   - la pastille d'une relance dit « Relance à envoyer » ; « Le lien seul », quand le navigateur refuse le presse-papiers,
+//     montre le lien à copier à la main (il ne disait que « Impossible d'accéder au presse-papiers »).
 
 import fs from 'node:fs';
 import os from 'node:os';
@@ -175,4 +177,34 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 90_000);
+
+  it('le presse-papiers refusé : « Le lien seul » montre le lien à copier à la main ; la pastille dit « Relance à envoyer »', async () => {
+    const jour = (n: number) => jourTunis(n);
+    const client = { id: 'jasmins', name: 'Hôtel Les Jasmins', paymentTermsDays: 60 };
+    const f = { id: 'f-rel', type: 'facture', number: '', date: jour(-75), dueDate: jour(-15), clientId: 'jasmins', subject: 'Fournitures électriques', status: 'brouillon',
+      lines: [{ label: 'Disjoncteur 16 A', description: '', qty: 20, unit: 'pièce', unitPrice: { '~n': '24.65' }, vatRate: 19 }], discountRate: 0,
+      applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 0, regimeTva: 'reel' };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'documents', cle: f.id, rang: 9, revision: null, contenu: f }] })).statut).toBe(200);
+    const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: f, client, revision: 1, rang: 9, netAPayer: '586.670' });
+    expect(e.statut, JSON.stringify(e.corps)).toBe(200);
+    const cx = await contexte();
+    // Le navigateur refuse d'écrire dans le presse-papiers (une page sans permission, un navigateur ancien).
+    await cx.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('refusé', 'NotAllowedError')) } }); });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (x) => erreurs.push(x.message));
+    await ouvrir(p, '#/relances');
+    const ligne = p.locator('#view tr').filter({ has: p.locator('[data-relancer]') }).first();
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/15 j (Rappel|Relance|Dernière relance) à envoyer/);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-pastille.png') });
+    await ligne.locator('[data-relancer]').click();
+    await p.locator('#modal-root [data-canal=lien]').click({ timeout: 10_000 });
+    const copie = p.locator('#modal-root #copie-main');
+    await expect.poll(() => copie.inputValue().catch(() => ''), { timeout: 15_000 }).toMatch(/^https?:\/\/\S+$/);
+    expect(net(await p.locator('#modal-root .modal').last().innerText())).toContain('Le texte est sélectionné');
+    expect(await p.evaluate(() => { const c = document.querySelector('#copie-main') as HTMLInputElement | null; return c ? c.value.slice(c.selectionStart ?? 0, c.selectionEnd ?? 0) === c.value : false; })).toBe(true);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-7-lien-a-copier.png') });
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });

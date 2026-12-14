@@ -8799,9 +8799,17 @@
     montrerEntreeActive();
   }
 
+  // (essai « stock », 14/12/2026) Un navigateur qui refuse le presse-papiers (une page sans permission, un navigateur
+  // ancien) ne laisse plus la personne sans rien : « Impossible d'accéder au presse-papiers » perdait le lien. Le texte
+  // s'affiche, déjà sélectionné, à copier à la main.
   async function copierTexte(txt, msg) {
-    try { await navigator.clipboard.writeText(txt); toast(msg || 'Copié'); }
-    catch (_) { toast('Impossible d\'accéder au presse-papiers.', true); }
+    try { await navigator.clipboard.writeText(txt); toast(msg || 'Copié'); return; } catch (_) { /* à la main, plus bas */ }
+    const court = !/\n/.test(String(txt)) && String(txt).length < 300;
+    modal(`<h2>Copie-le toi-même</h2>
+      <p class="small muted">Ton navigateur ne laisse pas SkanFact écrire dans le presse-papiers. Le texte est sélectionné : <b>Ctrl+C</b> (ou <b>⌘+C</b> sur Mac, un appui long sur téléphone) le copie.</p>
+      ${court ? `<input type="text" id="copie-main" readonly value="${h(txt)}" style="width:100%">` : `<textarea id="copie-main" readonly rows="8" style="width:100%">${h(txt)}</textarea>`}
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`,
+    root => { const c = $('#copie-main', root); if (c) { c.focus(); c.select(); } });
   }
 
 
