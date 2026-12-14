@@ -78,6 +78,9 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
       ['', 'TOTAL GÉNÉRAL', 939950.5, 939950.5, 485950.5, 485950.5]];
     await p.locator('#lv-reprendre').click();
     const f = p.locator('#modal-root .modal').first();
+    // (1.390.272, essai « Cabinet » n° 18) La fenêtre ne grandit pas avec la balance : « Créer le livre » reste où il était.
+    const creer = f.getByRole('button', { name: 'Créer le livre', exact: true });
+    const yAvant = (await creer.boundingBox())?.y ?? -1;
     await choisir(f.locator('#rf-csv'), 'balance-2025.xlsx', classeur(rangees));
     // Le rapport, lu avant que la balance change.
     const rapport = p.locator('#bal-rapport');
@@ -97,7 +100,9 @@ describe('tout importer le premier jour au Cabinet (1.369.0)', () => {
     expect(await f.locator('[name=l1]').inputValue()).toBe('Client CNAM');
     expect(net(await f.locator('[name=d1]').inputValue())).toMatch(/^8\s100,000$/);
     expect(await f.locator('[name=k1]').inputValue()).toBe('');
-    await f.getByRole('button', { name: 'Créer le livre', exact: true }).click();
+    expect(Math.abs(((await creer.boundingBox())?.y ?? 0) - yAvant)).toBeLessThan(1);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-import-1369-fenetre.png') });
+    await creer.click();
     await expect.poll(() => p.locator('#toast').innerText(), { timeout: 20_000 }).toMatch(/Livre de \d{4} créé/);
 
     // Le livre garde le nom des sous-comptes ; le résultat est au 13 ; ni charge ni produit n'ouvre l'exercice.

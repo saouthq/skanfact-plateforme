@@ -36230,6 +36230,14 @@ prouver $'V10GU le tableau de bord met en retard les mois déclarés avant' modu
   $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois)' \
   $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois)' \
   $'demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V10GV le tableau de bord range à nouveau à chaque retour : le dossier traité saute en dernier' modules/socle/ecrans/cabinet/app-1.js \
+  $'return [...fl].sort((a, b) => rang.get(a.d.id) - rang.get(b.d.id));' \
+  $'return [...fl].sort(parTravail);' \
+  $'le dossier qu\'on vient de traiter garde sa place'
+prouver $'V10GW une balance importée fait grandir la fenêtre et sauter « Créer le livre »' modules/socle/ecrans/cabinet/app-1.js \
+  $'<div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto">' \
+  $'<div class="scroll-x" id="rf-tab">' \
+  $'une balance de fin d\'année se reprend par ses soldes'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

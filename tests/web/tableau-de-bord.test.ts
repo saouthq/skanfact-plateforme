@@ -524,4 +524,39 @@ describe('le Tableau de bord du Cabinet, à la souris', () => {
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
+
+  it('(1.390.272) le dossier qu\'on vient de traiter garde sa place : l\'ordre se fige jusqu\'au prochain chargement', async () => {
+    // Essai « Cabinet » n° 16 : la grille range le plus de travail d'abord ; recalculée à chaque retour, elle envoyait en
+    // dernier le dossier que Sonia venait de traiter. Le rang de l'ouverture tient ; un rechargement range à nouveau.
+    const { associe, cab, menuiserie } = await unCabinet();
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    const lignes = () => p.locator('#tb-grille tbody tr[data-tb-id] td.cl b').allInnerTexts();
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/production`);
+    await p.locator('#page-bord #tb-grille').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await expect.poll(async () => (await lignes()).length).toBe(3);
+    const avant = await lignes();
+    // Le plus de travail d'abord : la menuiserie (rien de déposé) avant le garage (déposé).
+    expect(avant).toEqual(['Librairie Ennour', 'Menuiserie Ben Ali', 'Garage Triki']);
+    // La menuiserie est traitée : sa déclaration du mois est déposée, comme celle du garage.
+    expect((await api('PUT', `/entreprises/${menuiserie.ent}/compta/declarations/${moisFini}`, associe, { cases: { tvaCollectee: '23,417' } })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${menuiserie.ent}/compta/declarations/${moisFini}/pointer`, associe, { quoi: 'deposee', le: `${moisFini}-27` })).statut).toBe(200);
+    await p.evaluate(() => { location.hash = '#/dossiers'; });
+    await p.locator('#page-dossiers, #view .liste-dossiers, #new-d').first().waitFor({ timeout: 20_000 });
+    await p.evaluate(() => { location.hash = '#/production'; });
+    // Le tableau a relu la menuiserie (deux déclarations déposées sur trois)… et elle reste où Sonia l'a laissée.
+    await expect.poll(() => p.locator('#tb-campagne [data-tb-etape="fini"] .tb-et-n').innerText(), { timeout: 20_000 }).toBe('2');
+    expect(await lignes()).toEqual(avant);
+    await p.reload();
+    await p.locator('#page-bord #tb-grille').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    // Un nouveau chargement range à nouveau : la menuiserie, faite, passe après le garage (même travail, l'alphabet).
+    await expect.poll(lignes, { timeout: 20_000 }).toEqual(['Librairie Ennour', 'Garage Triki', 'Menuiserie Ben Ali']);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 180_000);
 });

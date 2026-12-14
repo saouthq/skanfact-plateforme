@@ -2642,7 +2642,12 @@
     const filtre = tbState.filtre.startsWith('et:') ? (x => x.mois.has(moisC) && x.mois.get(moisC).etape === tbState.filtre.slice(3)) : (FILTRES_TB[tbState.filtre] || FILTRES_TB.tous);
     const q = tbState.q.trim().toLowerCase();
     const fl = L.filter(x => (!q || x.d.name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q)) || String(x.d.matricule || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q))) && filtre(x));
-    return [...fl].sort((a, b) => (b.manque * 10 + b.aSaisir * 5 + b.aReviser) - (a.manque * 10 + a.aSaisir * 5 + a.aReviser) || a.d.name.localeCompare(b.d.name, 'fr'));
+    const parTravail = (a, b) => (b.manque * 10 + b.aSaisir * 5 + b.aReviser) - (a.manque * 10 + a.aSaisir * 5 + a.aReviser) || a.d.name.localeCompare(b.d.name, 'fr');
+    // (1.390.272, essai « Cabinet » n° 16) Le plus de travail d'abord, mais à l'ouverture : le dossier qu'on vient de traiter
+    // passait en dernier, sous le curseur de Sonia. Le rang se fige jusqu'au prochain chargement ; un dossier neuf vient après.
+    const rang = tbState.rang || (tbState.rang = new Map());
+    [...L].filter(x => !rang.has(x.d.id)).sort(parTravail).forEach(x => rang.set(x.d.id, rang.size));
+    return [...fl].sort((a, b) => rang.get(a.d.id) - rang.get(b.d.id));
   }
   // ── (1.198.0, maquette « Le menu ⋯ de la page ») Exporter la grille : en tableur, ou en PDF pour une réunion ──
   const etatMoisTb = (x, m, P) => (m > P.dernier ? 'à venir' : !x.mois.has(m) ? 'hors mission' : `${(SIGNE_TB[x.mois.get(m).etape] || [])[1] || ''}${x.retard.includes(m) ? ', en retard' : ''}`);
@@ -7688,7 +7693,8 @@
         <p id="rf-exo" class="annonce-stable span-3 muted" aria-live="polite"></p>
       </form>
       <h3 class="sub-h">Balance d'ouverture ${info('rp.balance')}</h3>
-      <div class="scroll-x"><table class="list compact"><thead><tr><th>Compte</th><th>Libellé</th><th class="r">Débit</th><th class="r">Crédit</th><th></th></tr></thead>
+      ${/* (1.390.272, essai « Cabinet » n° 18) Une hauteur fixe : une balance importée faisait grandir la fenêtre, « Créer le livre » sautait de 609 à 755 et le second clic tombait à côté. */ ''}
+      <div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto"><table class="list compact"><thead><tr><th>Compte</th><th>Libellé</th><th class="r">Débit</th><th class="r">Crédit</th><th></th></tr></thead>
         <tbody id="rf-lignes">${lignes.map(ligneHtml).join('')}</tbody></table></div>
       <div class="modal-actions" style="justify-content:flex-start">
         <button type="button" class="btn btn-sm" id="rf-add">Ajouter une ligne</button>
