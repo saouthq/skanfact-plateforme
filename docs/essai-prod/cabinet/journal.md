@@ -43,3 +43,20 @@
 - **détail** : le menu latéral dit « 🔒 mars validé » / « novembre validé » sous le nom du dossier. Je lis « mars clôturé/validé » ; en fait c'est apparemment « dernier mois avec des pièces validées ». Libellé ambigu avec un cadenas (on croit que le mois est verrouillé).
 - **détail** : la numérotation des écritures suit l'ordre de validation (n° 3 = 15/01 mais n° 4 = 10/01). Pour un livre légal, la chronologie des numéros vs dates est **À VÉRIFIER**.
 - **détail (mon outil)** : la page garde sa position de défilement et le bandeau de brouillon décale la grille — pas un défaut de l'application.
+
+## Banque : import du relevé et rapprochement (Pâtisserie, 12 lignes, CSV « ; » à la tunisienne)
+- **Import** (Saisir › Banque › « Importer le relevé… ») : « Avant d'importer » vérifie la période, que le solde de début se lit dans le livre (12 340,125 DT « au soir du 11/02 »), que début + mouvements = fin, qu'aucune ligne n'est déjà importée. Le solde de fin doit être recopié depuis le relevé papier : « c'est lui qui prouve qu'aucune ligne ne manque ». *Rigoureux, très pro.*
+- **Rapprochement** : 12 lignes → 3 rapprochées d'office, 2 proposées (« FV-031 · même montant · réf. FV-031 au libellé »), 7 à traiter. « Valider les 2 », puis pour chaque ligne un panneau « Le livre en face » avec les factures non réglées, « Écrire l'écriture… (Entrée) » ou « Mettre en attente (471) ». Compte suggéré « d'après le libellé » (frais → 627), case « Proposer ce compte aux lignes qui contiennent FRAIS » pour créer une règle. Bandeau final « Écart expliqué au millime » + « L'état de rapprochement (PDF) ». *C'est la meilleure page que j'aie vue : à montrer en démo.*
+- **gênant (double clic)** : après « Mettre en attente (471) » **rien ne bouge pendant ~4 s** (pas de roue, ligne inchangée). J'ai recliqué : **deux brouillons identiques** ont été créés (BQ-0310 et BQ-0310-2, 850,000 chacun). Il faut protéger l'action contre le double envoi (bouton grisé + retour immédiat). Réparé par « Supprimer ce brouillard » (confirmation claire).
+- **détail** : « agios » proposé en 627 « Services bancaires » ; les intérêts débiteurs relèvent du 66x : la suggestion d'après le libellé ne distingue pas agios/commissions.
+- **détail** : aucune ligne du relevé n'est cliquable vers la pièce déjà au livre (« rapprochées 6 ») sans ouvrir « Les voir ».
+- **Brouillon / validation par lot** : « Valider par lot · 6 choix, par journal ou par mois » → fenêtre « Valider les 9 écritures du journal BQ ? » avec la liste ET un avertissement jaune « BQ-0310 passe par le compte d'attente… validée, elle y reste jusqu'à ce que tu saches ce que c'est ; « Imputer » la corrigera par une écriture, sans la modifier ». *Excellent texte, honnête.*
+- **détail** : « Le libellé Pièce » vide pour 6 lignes bancaires (« sans n° ») : pas de numéro de pièce auto « BQ-… » comme pour la ligne en attente.
+
+### Idée (au fil de l'eau)
+- **Idée — Import de balance** : accepter une seule colonne « Solde » signée (D positif / C négatif) et proposer de télécharger un modèle de fichier. Pour moi : zéro retouche Excel.
+- **Idée — Coller une liste de clients** : reprendre aussi Ville/Activité/Forme (les champs existent sur la fiche).
+- **Idée — Saisie** : alerte douce « une pièce FA-5521 du même montant existe déjà (n° 4, 10/01) » avant validation ; et alerte « comptes 601/401 dans le journal VT ».
+- **Idée — Boutons à action serveur** : bouton qui se grise + petit rond de chargement dès le clic (Mettre en attente, Valider, Importer).
+- **Idée — Tableau de bord dossier neuf** : au lieu de 50 mois en rouge, proposer « Marquer janvier→octobre comme déjà déclarés par le comptable précédent » en un clic.
+- **Idée — Pied du menu dossier** : remplacer « 🔒 mars validé » par « Pièces validées jusqu'au 05/03 » (sans cadenas, qui fait croire à une clôture).
