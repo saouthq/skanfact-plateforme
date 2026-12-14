@@ -5131,7 +5131,7 @@ DD2="chacun n'écrit que sa part ; un envoi qui touche une partie interdite n'é
 DD3="la première facture d'une entreprise, émise par un commercial, crée sa série de numéros"
 DDW="Karim, commercial, facture son client sans voir la paie ; un prix du catalogue lui est refusé"
 prouver "le dossier entier lu par chacun" serveur/v10/droits.ts \
-  "  const visibles = objets.filter((o) => permet(roles, regleDe(o.collection, o.cle).voir, false))" "  const visibles = objets" \
+  "      if (!permet(roles, regleDe(o.collection, o.cle).voir, false)) { const p = stock" "      if (false && !permet(roles, regleDe(o.collection, o.cle).voir, false)) { const p = stock" \
   "$DD1"
 prouver "la paie rangée avec les ventes" serveur/v10/droits.ts \
   "  employees: PAIE, payslips: PAIE," "  employees: VENTES, payslips: PAIE," \
@@ -5820,7 +5820,7 @@ prouver "les alertes de caisse jamais montrées" modules/socle/ecrans/entreprise
 # ── Le caissier à l'écran (brique 121, 01/10/2026 ; docs/caisse.md) ──
 CW="Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse"
 prouver "le caissier qui ne retrouve pas ses tickets" serveur/v10/droits.ts \
-  "  return [...visibles, ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];" "  return visibles;" \
+  "  return [...visibles.filter((o) => !(o.collection === 'documents' && siens.has(o.cle))), ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];" "  return visibles;" \
   "$CW"
 prouver "le caissier qui lit les tickets des autres" serveur/v10/droits.ts \
   "      and cree_par = \$2 and contenu ->> 'ticket' = 'true')" "      and \$2::uuid is not null and contenu ->> 'ticket' = 'true')" \
@@ -23980,7 +23980,7 @@ prouver 'paie 1.270 g : le cabinet parti, la paie reste « tenue » par ses anci
   '    && (!!messagerieVue.cabinetQuitte || !((data' '    && (false || !((data' \
   'le cabinet parti : la paie tenue redevient la tienne, malgré les anciens bulletins du cabinet'
 prouver 'paie 1.270 h : le serveur ne dit pas que le cabinet est parti' serveur/messagerie/routes.ts \
-  'anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, cabinetQuitte, propose } };' 'anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, propose } };' \
+  'anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, comptaConfiee: false, cabinetQuitte, propose } };' 'anciens, achatsConfies: false, declarationsConfiees: false, paieConfiee: false, comptaConfiee: false, propose } };' \
   'le cabinet ne lit plus ; l'\''entreprise relit l'\''ancien fil sans y écrire ; un nouveau cabinet ne le lit pas'
 # (1.271.0) Les décisions du 04/11 au soir (Skander : « décide pour moi et donne la liberté à l'utilisateur ») : le pointage
 # ouvert au client d'un cabinet qui tient la paie, le « Pourquoi ? » facultatif d'une absence, le jour du « payé le » au Cabinet.
@@ -26118,7 +26118,7 @@ prouver 'relances 1.321 b : un litige sans un mot du client compte comme un liti
   '    return l && typeof l === '\''object'\'' && String(l.note || '\'''\'').trim() ? {' '    return l && typeof l === '\''object'\'' ? {' \
   "$REL1"
 prouver 'relances 1.321 c : le reste hors taxes est le reste toutes taxes' modules/socle/moteur/core-2.js \
-  '        resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, x.remaining * t.netHT / t.totalTTC, co)) : 0,' '        resteHT: round3(toBase(x.doc, x.remaining, co)),' \
+  '        resteHT: t.totalTTC > 0 ? round3(toBase(x.doc, reste * t.netHT / t.totalTTC, co)) : 0,' '        resteHT: round3(toBase(x.doc, reste, co)),' \
   "$REL2"
 prouver 'relances 1.321 d : la contestée ne vient pas d'\''abord' modules/socle/moteur/core-2.js \
   '    }).sort((a, b) => (b.litige ? 1 : 0) - (a.litige ? 1 : 0) || b.retard - a.retard);' '    }).sort((a, b) => b.retard - a.retard);' \
@@ -32773,7 +32773,7 @@ prouver "un mois au brouillard dit prêt à déposer" modules/socle/ecrans/cabin
 " "" \
   "une déclaration préparée quand même sur un mois au brouillard reste"
 prouver "aucune TVA dite sur un mois dont la vente attend au brouillard" modules/socle/ecrans/cabinet/app-1.js \
-  "Aucune TVA dans les pièces validées : " "Ce mois ne porte aucune TVA : " \
+  $'(rien && brAvant.length ? `Aucune TVA dans les pièces validées : ' $'(rien && brAvant.length ? `Ce mois ne porte aucune TVA : ' \
   "une déclaration préparée quand même sur un mois au brouillard reste"
 prouver "la frise qui dit à déposer au-dessus d'un mois à réviser" modules/socle/ecrans/cabinet/app-1.js \
   "dit = m === moisPrecedent(mc) && cl !== 'rev' ? 'à déposer' : mot;" "dit = m === moisPrecedent(mc) ? 'à déposer' : mot;" \
