@@ -260,7 +260,12 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     // Le fond VU : celui de la carte, ou, transparente, celui du premier parent qui en a un (1.390.232 : la carte est
     // transparente sur un fond clair, et lire son propre fond donnait 0).
     const fondVu = await restes.evaluate((e) => {
-      for (let x: Element | null = e; x; x = x.parentElement) { const c = getComputedStyle(x).backgroundColor; if (!/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(c)) return c; }
+      // Un voile presque transparent (un survol, une transition en cours : « rgba(0, 0, 0, 0.04) ») n'est pas le fond vu.
+      for (let x: Element | null = e; x; x = x.parentElement) {
+        const c = getComputedStyle(x).backgroundColor;
+        const n = (c.match(/[\d.]+/g) ?? []).map(Number);
+        if (c !== 'transparent' && (n.length < 4 || (n[3] ?? 1) >= 0.5)) return c;
+      }
       return 'rgb(255, 255, 255)';
     });
     expect(rvb(fondVu)).toBeGreaterThan(600);
