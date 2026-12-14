@@ -4862,11 +4862,13 @@
       count: owedSoon.length, route: '#/achats', docs: []
     });
     // Stock : d'abord l'impossible (on a vendu ce qu'on n'avait pas), ensuite ce qui va manquer.
-    const negStock = stockList(data).filter(x => x.negative);
+    // (essai « stock », 14/12/2026) Un dépôt en négatif compte aussi, comme sur la page Stock : la même règle que son compteur.
+    const negStock = stockList(data).filter(x => x.negative || (x.negatifDepots || []).length);
+    const seulementDepots = negStock.every(x => !x.negative);
     if (negStock.length) out.push({
       id: 'stock-negatif', level: 'danger',
       label: `${negStock.length} article${negStock.length > 1 ? 's' : ''} en stock négatif`,
-      detail: `${negStock.map(x => x.label).slice(0, 3).join(', ')}${negStock.length > 3 ? '…' : ''} : tu as vendu plus que tu n'as acheté. Un achat manque, ou une quantité a été saisie de travers.`,
+      detail: `${negStock.map(x => x.negative ? x.label : `${x.label} (${x.negatifDepots.map(d => d.nom).join(', ')})`).slice(0, 3).join(', ')}${negStock.length > 3 ? '…' : ''} : ${seulementDepots ? 'un dépôt a sorti plus qu\'il n\'avait. Un transfert ou un achat manque, ou une pièce a pris le mauvais dépôt.' : 'tu as vendu plus que tu n\'as acheté. Un achat manque, ou une quantité a été saisie de travers.'}`,
       count: negStock.length, route: '#/stock', docs: []
     });
     const lowStock = stockList(data).filter(x => x.low);
@@ -6303,7 +6305,13 @@
     const connue = LINE_UNITS.some(([code]) => code === u);
     const mot = !abrev && (connue ? /^[a-zà-ÿ-]+$/.test(u) : /^[a-zà-ÿ][a-zà-ÿ-]{2,}$/.test(u)) && !/[sxz]$/.test(u);
     if (!mot || Math.abs(Number(n) || 0) < 2) return u;
-    return u.split('-').map(p => /^(demi|mi|semi)$/.test(p) ? p : p + 's').join('-');
+    // (essai « stock », 14/12/2026) « 50 panneaus » : un mot en -eau, -au ou -eu prend un x (panneaux, tuyaux, jeux), un mot
+    // en -al fait -aux (bocaux), sauf les exceptions d'usage (landaus, pneus, bleus, bals, festivals…).
+    const pluriel = p => /^(demi|mi|semi)$/.test(p) ? p
+      : /(eau|au|eu)$/.test(p) && !/^(landau|sarrau|bleu|pneu|émeu)$/.test(p) ? p + 'x'
+        : /al$/.test(p) && !/^(bal|cal|carnaval|chacal|festival|récital|régal|cérémonial|choral|narval|pal)$/.test(p) ? p.slice(0, -2) + 'aux'
+          : p + 's';
+    return u.split('-').map(pluriel).join('-');
   }
   function usedUnits(data, extra) {
     const known = new Set(LINE_UNITS.map(u => u[0]));
@@ -6858,7 +6866,12 @@
       { k: 'unitCost', label: 'Coût de revient HT', nombre: true, noms: ['cout', 'cout ht', 'cout de revient', 'cout unitaire', 'cout d achat', 'prix d achat', 'prix d achat ht', 'prix achat', 'pa', 'pa ht', 'p a', 'prix de revient', 'cost', 'unit cost', 'purchase price'] },
       { k: 'vatRate', label: 'TVA (%)', nombre: true, noms: ['tva', 'tva %', 'taux tva', 'taux tva %', 'taux de tva', 'vat', 'vat %', 'taxe', 'tax', 'taux'] },
       { k: 'unit', label: 'Unité', joint: ' ', noms: ['unite', 'unites', 'u', 'unit', 'unite de vente', 'conditionnement', 'uv'] },
-      { k: 'initialQty', label: 'Stock de départ', nombre: true, noms: ['stock', 'quantite', 'qte', 'qt', 'quantite en stock', 'qte en stock', 'stock initial', 'stock actuel', 'stock de depart', 'en stock', 'quantity', 'qty', 'inventaire'] }
+      { k: 'initialQty', label: 'Stock de départ', nombre: true, noms: ['stock', 'quantite', 'qte', 'qt', 'quantite en stock', 'qte en stock', 'stock initial', 'stock actuel', 'stock de depart', 'en stock', 'quantity', 'qty', 'inventaire'] },
+      // (essai « stock », 14/12/2026) Ce que la fiche d'un article a, l'import le prend aussi : sa famille, son seuil d'alerte
+      // et son emplacement. Cent cinq articles arrivaient sans classement ni seuil, à reprendre fiche par fiche.
+      { k: 'famille', label: 'Famille', joint: ' ', noms: ['famille', 'famille d article', 'famille article', 'categorie', 'categorie article', 'categorie produit', 'rayon', 'gamme', 'category', 'product category'] },
+      { k: 'minStock', label: 'Seuil d\'alerte', nombre: true, noms: ['seuil', 'seuil d alerte', 'seuil alerte', 'stock minimum', 'stock mini', 'stock min', 'minimum', 'mini', 'stock d alerte', 'stock de securite', 'reorder point', 'min stock'] },
+      { k: 'location', label: 'Emplacement', joint: ' ', noms: ['emplacement', 'emplacement stock', 'casier', 'etagere', 'allee', 'localisation', 'location', 'bin', 'bin location'] }
     ]
   };
   // (plateforme) Des titres que d'autres logiciels écrivent (docs/etudes/FORMATS-REPRISE.md) : Odoo (en anglais
@@ -6915,7 +6928,8 @@
       ['matricule', /\b(matricule|mf|fiscal|cin)\b/], ['complement', /\b(ville|postal|pays|gouvernorat|localite|cp)\b/],
       ['address', /\b(adresse|address|rue)\b/], ['contact', /\b(contact|interlocuteur|responsable)\b/, true],
       ['notes', /\b(notes?|remarques?|commentaires?|observations?)\b/], ['name', /\b(nom|raison|societe|client|entreprise|denomination)\b/, true]],
-    catalogue: [['unitPriceTTC', /\bttc\b/, true], ['unitCost', /\b(cout|achat|revient)\b/], ['vatRate', /\b(tva|vat|taxe)\b/, true],
+    catalogue: [['minStock', /\bseuil\b/], ['famille', /\b(famille|rayon|gamme)\b/], ['location', /\b(emplacement|casier|etagere)\b/],
+      ['unitPriceTTC', /\bttc\b/, true], ['unitCost', /\b(cout|achat|revient)\b/], ['vatRate', /\b(tva|vat|taxe)\b/, true],
       ['unitPrice', /\b(prix|pu|tarif|price|montant)\b/, true], ['initialQty', /\b(stock|quantite|qte|qty)\b/], ['unit', /\bunites?\b/],
       ['description', /\b(description|descriptif|details?)\b/], ['label', /\b(designation|libelle|produits?|articles?|prestations?|services?|nom|intitule)\b/, true]]
   };
@@ -7195,6 +7209,14 @@
     // Un champ NOMBRE n'a qu'une colonne : la première gagne, les suivantes sont ignorées (et le
     // disent, puisque leur liste repasse sur « Ignorer »).
     champs.filter(c => c.nombre).forEach(c => { let vu = false; colonnes = colonnes.map(k => { if (k !== c.k) return k; if (vu) return ''; vu = true; return k; }); });
+    // (essai « stock », 14/12/2026) Le code d'un article non plus : « Réf. » et « Code barres » se collaient en un seul code
+    // (« DJ16 6191234567890 »), que la douchette ne retrouvait jamais. Une seule colonne le donne : celle du code-barres
+    // quand son titre le dit (c'est lui que la douchette lit), sinon la première ; l'autre repasse sur « Ignorer ».
+    if (type === 'catalogue' && colonnes.filter(k => k === 'code').length > 1) {
+      const barres = colonnes.findIndex((k, i) => k === 'code' && /\b(barres?|ean|barcode|gencod)\b/.test(plier(titres[i] || '')));
+      const garde = barres >= 0 ? barres : colonnes.indexOf('code');
+      colonnes = colonnes.map((k, i) => (k === 'code' && i !== garde ? '' : k));
+    }
     // Un catalogue sans colonne « Désignation » mais avec une « Description » : c'est elle qui nomme
     // (« Description / Prix », l'usage anglais). Sans ça, chaque ligne serait refusée faute de nom.
     if (type === 'catalogue' && !colonnes.includes('label') && colonnes.includes('description')) colonnes[colonnes.indexOf('description')] = 'label';
@@ -7324,8 +7346,15 @@
       const qBrut = lire(r, 'initialQty'), qLu = nombreImport(qBrut);
       const negatif = qLu !== null && !Number.isNaN(qLu) && qLu < 0;
       const qte = negatif ? null : nombre('initialQty', 'une quantité', 'un stock de départ négatif');
+      const seuil = nombre('minStock', 'un seuil', 'un seuil négatif');
       const obj = { label, code: lire(r, 'code'), description: lire(r, 'description'), unit: uniteImport(lire(r, 'unit')), unitPrice: prix || 0, unitCost: cout || 0, vatRate: vat };
-      if (qte) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });
+      const famille = lire(r, 'famille'), emplacement = lire(r, 'location');
+      if (famille) obj.famille = famille;
+      if (emplacement) obj.location = emplacement;
+      if (seuil) obj.minStock = seuil;
+      // (essai « stock », 14/12/2026) Un stock ÉCRIT à 0 est un article suivi, à zéro aujourd'hui : il devenait « non suivi »
+      // (102 suivis sur 105). Seule une case vide laisse l'article hors du stock (une prestation).
+      if (qte != null) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });
       if (negatif) {
         Object.assign(obj, { tracked: true, initialQty: 0, initialCost: 0 });
         ligne.avert.push(`stock « ${qBrut} » négatif : l'article entre suivi en stock, à zéro. Compte-le et pose sa quantité sur la page Stock.`);
@@ -7342,10 +7371,11 @@
       else if (ex) {
         ligne.statut = 'existe'; ligne.existant = ex.id;
         ligne.complete = [['code', !String(ex.code || '').trim() && obj.code], ['description', !String(ex.description || '').trim() && obj.description], ['unit', !String(ex.unit || '').trim() && obj.unit],
-          ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0]].filter(([, oui]) => oui).map(([k]) => k);
+          ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0], ['famille', !String(ex.famille || '').trim() && obj.famille],
+          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0]].filter(([, oui]) => oui).map(([k]) => k);
         // Le stock d'une prestation qui existe déjà a peut-être déjà bougé : un stock de départ
         // posé après coup réécrirait son histoire. On le DIT au lieu de l'avaler (règle 9.8.0).
-        if (obj.tracked) ligne.avert.push('le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.');
+        if (obj.tracked && obj.initialQty > 0) ligne.avert.push('le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.');
       }
       // Un stock de départ SANS coût d'achat vaut zéro : la valeur du stock l'affiche, et chaque
       // vente le sort au coût nul — sa marge paraît trop belle, sans un mot (vu à la souris : un
@@ -7401,7 +7431,7 @@
         const x = liste.find(y => y.id === l.existant);
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
-          ['code', 'description', 'unit'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
+          ['code', 'description', 'unit', 'famille', 'location', 'minStock'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
           // repère d'exemple) : son stock de départ n'a pas d'histoire à réécrire.

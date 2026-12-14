@@ -9,13 +9,17 @@
   const ouvrirBon = o => { cfReprise = { hash: '#/commandef/new', o }; navigate('#/commandef/new'); };
   // Un article : son bon, chez le fournisseur de son dernier achat (s'il existe encore), pour ce qui manque.
   const ouvrirBonArticle = itemId => {
-    const r = C.stockAlerts(data).find(x => x.itemId === itemId && x.kind !== 'negatif');
+    const r = C.stockAlerts(data).find(x => x.itemId === itemId && !estNegatif(x));
     if (!r || !(r.aCommander > 0)) return;
     const f = C.fournisseurDeLArticle(data, itemId);
     ouvrirBon(bonDesArticles([r], f && supplierById(f.supplierId) ? f.supplierId : ''));
   };
 
   // ---------- Stock (4.0.0) ----------
+  // Une alerte de stock négatif : le total (« negatif ») ou un seul dépôt (« negatifDepot », essai « stock » du 14/12/2026).
+  // Ni l'une ni l'autre ne se commande : on saisit l'entrée oubliée, ou on transfère depuis le dépôt qui en a.
+  const estNegatif = r => !!r && (r.kind === 'negatif' || r.kind === 'negatifDepot');
+  const direNegatifDepots = (r, unite) => r.negatifDepots.map(d => `${pct(d.qty)}${unite ? ' ' + h(C.uniteAccordee(d.qty, unite)) : ''} dans <b>${h(d.nom)}</b>`).join(', ');
   // Retirer un mouvement saisi à la main (casse, ajustement, inventaire, transfert), depuis la fiche de l'article ou la page
   // Stock (1.387.60, issue 13, ENTACHATS-9 : il ne se retirait que depuis la fiche). Un transfert (brique 94) : ses deux
   // mouvements partent ensemble, sinon un dépôt garderait ce que l'autre a rendu.
@@ -38,7 +42,7 @@
   // Transférer d'un dépôt à l'autre (brique 94) : deux mouvements, sans coût ; ce que le dépôt n'a pas se refuse.
   // (1.388.29, ENTACHATS-9) La fiche de l'article ET la tête de Stock ouvrent la MÊME fenêtre ; depuis Stock, l'article se
   // choisit en tête. Deux fenêtres recopiées divergeraient au premier ajustement.
-  function transfertForm(itemId, done) {
+  function transfertForm(itemId, done, pre) {
     const deps = C.depotsDe(data);
     if (deps.length < 2) return toast('Un transfert demande deux dépôts : ajoute le second par « Dépôts… ».', true);
     const items = C.trackedItems(data);
@@ -48,15 +52,28 @@
     modal(`<h2>${fixe ? `Transférer « ${h(fixe.label)} »` : 'Transférer de la marchandise'}</h2>
       <form id="tr-form" class="grid-2" onsubmit="return false">
         ${fixe ? '' : `<div class="field span-2 obligatoire">${lbl('Article', 'stk.adjustItem')}${combo({ name: 'itemId', value: '', items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}</div>`}
-        <label class="field">De<select name="de">${opts(deps[0].id)}</select></label>
-        <label class="field">Vers<select name="vers">${opts(deps[1].id)}</select></label>
-        <label class="field">Quantité${fixe && fixe.unit ? ` (${h(fixe.unit)})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num"></label>
+        <label class="field">De<select name="de">${opts((pre && pre.de) || deps[0].id)}</select></label>
+        <label class="field">Vers<select name="vers">${opts((pre && pre.vers) || deps[1].id)}</select></label>
+        <label class="field">Quantité${fixe && fixe.unit ? ` (${h(fixe.unit)})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>
         ${dateFieldHtml('Date', 'date', C.today())}
+        ${/* (essai « stock », 14/12/2026) Ce que le dépôt de départ a, lu avant de taper : on ne découvrait le manque qu'au refus. */''}
+        <p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>
         <label class="field span-2">Note (optionnel)<input type="text" name="note" placeholder="Réassort du magasin"></label>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
       if (!fixe) bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+      const dispo = () => {
+        const v = formValues($('#tr-form', root));
+        const art = fixe || (data.catalog || []).find(c => c.id === v.itemId);
+        const el = $('#tr-dispo', root); if (!el) return;
+        if (!art) { el.textContent = 'Choisis l\'article : son stock dans chaque dépôt s\'affiche ici.'; return; }
+        const q = (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
+        el.innerHTML = `${h(C.nomDepot(data, v.de))} en a <b>${pct(q)}${art.unit ? ' ' + h(C.uniteAccordee(q, art.unit)) : ''}</b> le ${C.fmtDate(v.date || C.today())}.`;
+      };
+      $('#tr-form', root).addEventListener('change', dispo);
+      $('#tr-form', root).addEventListener('input', dispo);
+      dispo();
       $('#tr-ok', root).onclick = () => {
         const v = formValues($('#tr-form', root));
         const id = fixe ? fixe.id : v.itemId;
@@ -65,7 +82,10 @@
         if (r.erreur) return toast(r.erreur, true);
         data.stockAdjustments = data.stockAdjustments || [];
         r.ajustements.forEach(a => data.stockAdjustments.push(a));
-        save(true); fermer(); toast(`Transféré : ${pct(Number(v.qty))} de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);
+        // (essai « stock ») Le message nomme l'article et l'unité, et élide (« d'Entrepôt », pas « de Entrepôt »).
+        const art = (data.catalog || []).find(c => c.id === id) || {};
+        const qte = r.ajustements[1].qty;
+        save(true); fermer(); toast(`Transfert enregistré : ${art.label || 'l\'article'}, ${pct(qte)}${art.unit ? ' ' + C.uniteAccordee(qte, art.unit) : ''}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);
         if (done) done();
       };
     });
@@ -1517,15 +1537,18 @@
       const deps = C.depotsDe(data);
       const dep = deps.length > 1 && deps.some(d => d.id === s.depot) ? s.depot : '';
       const qDep = new Map(dep ? t.rows.map(r => [r.itemId, (C.stockParDepot(data, r.itemId).find(x => x.depotId === dep) || { qty: 0 }).qty]) : []);
+      // (essai « stock », 14/12/2026) Filtrée sur un dépôt, la valeur est celle du dépôt (sa quantité au coût moyen de
+      // l'article), pas celle du total : l'Entrepôt affichait 888,801 DT, la valeur de tous les dépôts.
+      const valeur = r => dep ? Math.max(0, C.round3((qDep.get(r.itemId) || 0) * r.cmp)) : Math.max(0, r.value);
       const rows = t.rows.filter(r => (!q || C.correspondRecherche(`${r.label || ''} ${r.location || ''}`, q))
-        && (!s.only || (s.only === 'alerte' ? (r.low || r.negative) : (dep ? qDep.get(r.itemId) : r.qty) > 0)));
+        && (!s.only || (s.only === 'alerte' ? (r.low || r.negative || r.negatifDepots.length) : (dep ? qDep.get(r.itemId) : r.qty) > 0)));
       // Paginé comme toute liste (2.2.0) : cent vingt articles faisaient six mille pixels. Le total,
       // lui, porte la sélection entière, jamais la page (2.2.0, 7.16.0).
       // (1.387.70, ENTACHATS-9) L'état du stock se trie comme la liste des achats : chaque en-tête porte son « ⇅ ».
       const colsEtat = [
         { key: 'label', label: 'Article', asc: true, val: r => r.label || '' }, { key: 'location', label: 'Emplacement', asc: true, val: r => r.location || '' },
         ...(dep ? [{ key: 'dep', label: C.nomDepot(data, dep), r: true, val: r => qDep.get(r.itemId) || 0 }] : []), { key: 'qty', label: dep ? 'Tous dépôts' : 'En stock', r: true, val: r => r.qty }, { key: 'min', label: 'Seuil', r: true, val: r => Number(r.minStock) || 0 },
-        ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', r: true, info: 'stk.cmp', val: r => r.cmp }, { key: 'value', label: 'Valeur', r: true, val: r => Math.max(0, r.value) }] : []),
+        ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', r: true, info: 'stk.cmp', val: r => r.cmp }, { key: 'value', label: dep ? 'Valeur du dépôt' : 'Valeur', r: true, val: valeur }] : []),
         { key: 'price', label: 'Prix de vente', r: true, val: r => Number(r.unitPrice) || 0 }];
       const pageEtat = paginate(applySort(rows, colsEtat, s.etat.sort), s.etat);
       $('#st-body').innerHTML = `
@@ -1537,17 +1560,19 @@
             <span class="small muted">${rows.length} sur ${t.count}</span>
           </div>
           ${rows.length ? `<div class="scroll-x"><table class="list compact"><thead>${sortHead(colsEtat, s.etat.sort)}</thead><tbody>
-            ${pageEtat.rows.map(r => `<tr class="clickable ${r.negative ? 'row-warn' : ''}" data-iid="${h(r.itemId)}" title="Ouvrir la fiche de l'article">
-              <td><strong>${h(r.label)}</strong>${r.negative ? '<div class="small warn-text">stock négatif : une entrée manque</div>' : r.low ? '<div class="small warn-text">sous le seuil d\'alerte</div>' : ''}</td>
+            ${pageEtat.rows.map(r => `<tr class="clickable ${r.negative || r.negatifDepots.length ? 'row-warn' : ''}" data-iid="${h(r.itemId)}" title="Ouvrir la fiche de l'article">
+              <td><strong>${h(r.label)}</strong>${r.negative ? '<div class="small warn-text">stock négatif : une entrée manque</div>'
+                : r.negatifDepots.length ? `<div class="small warn-text">négatif dans ${r.negatifDepots.map(d => h(d.nom)).join(', ')}</div>`
+                : r.low ? '<div class="small warn-text">sous le seuil d\'alerte</div>' : ''}</td>
               <td>${h(r.location) || '<span class="muted">—</span>'}</td>
-              ${dep ? `<td class="r nw"><strong>${pct(qDep.get(r.itemId) || 0)}</strong>${r.unit ? ' ' + h(C.uniteAccordee(qDep.get(r.itemId) || 0, r.unit)) : ''}</td>` : ''}
+              ${dep ? `<td class="r nw"><strong class="${(qDep.get(r.itemId) || 0) < 0 ? 'warn-text' : ''}">${pct(qDep.get(r.itemId) || 0)}</strong>${r.unit ? ' ' + h(C.uniteAccordee(qDep.get(r.itemId) || 0, r.unit)) : ''}</td>` : ''}
               <td class="r nw">${qtyCell(r)}</td>
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
               ${voitCouts() ? `<td class="r nw">${C.money(r.cmp, cur)}</td>
-              <td class="r nw"><strong>${C.money(Math.max(0, r.value), cur)}</strong></td>` : ''}
+              <td class="r nw"><strong>${C.money(valeur(r), cur)}</strong></td>` : ''}
               <td class="r nw">${Number(r.unitPrice) > 0 ? C.money(r.unitPrice, cur) : '<span class="muted" title="Pas de prix de vente fixé">—</span>'}</td></tr>`).join('')}
             ${voitCouts() ? `<tr class="total-row"><td colspan="${dep ? 6 : 5}"><strong>Total</strong></td>
-              <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + Math.max(0, r.value), 0)), cur)}</strong></td><td></td></tr>` : ''}
+              <td class="r"><strong>${C.money(C.round3(rows.reduce((a, r) => a + valeur(r), 0)), cur)}</strong></td><td></td></tr>` : ''}
           </tbody></table></div>${pagerBar(pageEtat.pg, { noun: 'article' })}
           ${voitCouts() ? '<p class="small muted mt">Valorisation au <b>coût moyen pondéré</b> : à chaque entrée, le coût unitaire moyen est recalculé sur tout le stock. <em>À VÉRIFIER avec ton comptable : la méthode retenue pour tes comptes annuels.</em></p>' : ''}`
             : '<div class="empty">Aucun article ne correspond.</div>'}
@@ -1969,17 +1994,20 @@
           ${nbArt > 1 ? `<button class="btn btn-primary btn-sm" id="st-cmd-tout">Commander tout ce qui manque (${pl(nbArt, 'article')}${groupes.size > 1 ? `, ${groupes.size} bons` : ''})</button>` : ''}</div>
           ${alerts.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th>Problème</th><th class="r">En stock</th><th class="r">Seuil</th><th class="r">À commander</th><th></th></tr></thead><tbody>
-            ${alPage.rows.map(r => `<tr class="clickable ${r.kind === 'negatif' ? 'row-warn' : ''}" data-see="${h(r.itemId)}">
+            ${alPage.rows.map(r => `<tr class="clickable ${estNegatif(r) ? 'row-warn' : ''}" data-see="${h(r.itemId)}">
               <td><strong>${h(r.label)}</strong>${r.location ? `<div class="small muted">${h(r.location)}</div>` : ''}</td>
               <td>${r.kind === 'negatif' ? '<span class="warn-text">Stock négatif — tu as vendu plus que tu n\'as acheté. Un achat manque, ou une quantité a été saisie de travers.</span>'
+                : r.kind === 'negatifDepot' ? `<span class="warn-text" data-negatif-depot>Négatif dans un dépôt : ${direNegatifDepots(r, r.unit)}. Ce dépôt a sorti ce qu'il n'avait pas${r.depotsPourvus.length ? ` ; ${pct(r.depotsPourvus[0].qty)} sont dans ${h(r.depotsPourvus[0].nom)}` : ''}. Un transfert ou une entrée manque, ou une pièce a pris le mauvais dépôt.</span>`
                 : r.kind === 'rupture' ? '<span class="warn-text">Rupture : il n\'en reste plus.</span>'
                 : 'Sous le seuil d\'alerte.'}${(r.enCommande || []).length ? `<div class="small muted" data-en-commande>Déjà en commande : ${r.enCommande.map(x => `${pct(x.reste)} — <a href="#/commandef/${h(x.id)}">${h(x.number || 'brouillon')}</a>`).join(', ')}</div>` : ''}</td>
               <td class="r nw">${qtyCell(r)}</td>
               <td class="r nw">${r.minStock ? pct(r.minStock) : '<span class="muted">—</span>'}</td>
-              <td class="r nw">${r.kind === 'negatif' ? '<span class="muted">—</span>' : `<strong>${pct(r.aCommander)}</strong>`}</td>
+              <td class="r nw">${estNegatif(r) ? '<span class="muted">—</span>' : `<strong>${pct(r.aCommander)}</strong>`}</td>
               <td class="r">${/* Un seul bouton par ligne (règle 7.29.0) ; un stock négatif ne s'ajuste jamais (règle 4.0.0) : c'est
                    un achat oublié. Sous le seuil, le geste est le bon de commande (1.284.0). La ligne ouvre la fiche. */''}${r.kind === 'negatif'
                 ? `<button class="btn btn-sm" data-achat="${h(r.itemId)}" data-qte="${C.round3(Math.abs(r.qty))}">Saisir l'achat oublié…</button>`
+                : r.kind === 'negatifDepot' ? (r.depotsPourvus.length && peutEcrireDossier('stockAdjustments')
+                  ? `<button class="btn btn-sm" data-transferer="${h(r.itemId)}" data-de="${h(r.depotsPourvus[0].depotId)}" data-vers="${h(r.negatifDepots[0].depotId)}" data-qte="${C.round3(Math.min(r.depotsPourvus[0].qty, Math.abs(r.negatifDepots[0].qty)))}">Transférer…</button>` : '<span class="muted">—</span>')
                 : r.aCommander > 0 ? `<button class="btn btn-sm" data-commander="${h(r.itemId)}">Commander…</button>`
                 : `<button class="btn btn-sm" data-voir-commande="${h(r.enCommande[0].id)}">Voir la commande</button>`}</td></tr>`).join('')}
           </tbody></table></div>${pagerBar(alPage.pg, { noun: 'article' })}`
@@ -1997,6 +2025,7 @@
       // L'achat oublié d'un stock négatif : au moins ce qui manque pour revenir à zéro (1.284.2, joué à la main : 1 seau
       // proposé pour -3, le stock restait négatif après l'achat).
       $$('#st-body [data-achat]').forEach(b => b.onclick = e => { e.stopPropagation(); navigate(`#/achat/new/-/facture/-/article/${b.dataset.achat}${Number(b.dataset.qte) > 0 ? '/' + b.dataset.qte : ''}`); });
+      $$('#st-body [data-transferer]').forEach(b => b.onclick = e => { e.stopPropagation(); transfertForm(b.dataset.transferer, () => draw(), { de: b.dataset.de, vers: b.dataset.vers, qty: Number(b.dataset.qte) || '' }); });
       $$('#st-body [data-commander]').forEach(b => b.onclick = e => {
         e.stopPropagation();
         ouvrirBonArticle(b.dataset.commander);
@@ -2144,7 +2173,7 @@
           { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
           { key: 'kind', label: 'Problème' }, { key: 'qty', label: 'En stock' },
           { key: 'minStock', label: 'Seuil' },
-          { label: 'À commander', get: r => r.kind === 'negatif' ? '' : r.aCommander }]
+          { label: 'À commander', get: r => estNegatif(r) ? '' : r.aCommander }]
       })
     };
     async function exportStock() {
@@ -2167,7 +2196,8 @@
     const cur = company().currency;
     const st = C.stockOf(data, item.id);
     const moves = st.moves.slice().reverse();
-    const alerte = item.tracked ? C.stockAlerts(data).find(r => r.itemId === item.id) : null;
+    // Le négatif d'un seul dépôt a son bandeau à lui (plus bas) : l'alerte de la fiche reste celle du total ou du seuil.
+    const alerte = item.tracked ? C.stockAlerts(data).find(r => r.itemId === item.id && r.kind !== 'negatifDepot') : null;
     const dernier = C.fournisseurDeLArticle(data, item.id);
     const fourn = dernier ? supplierById(dernier.supplierId) : null;
     const t = C.today();
@@ -2191,6 +2221,7 @@
       ${item.parLot ? `<p class="small mb" id="art-lots">Par lot ${info('lot.parLot')} : ${C.stockParLot(data, item.id).map(x => `<b>${h(x.lot || 'sans lot')}</b> ${pct(x.qty)}${unite(x.qty)}${x.peremption ? ` <span class="${x.peremption < C.today() ? 'warn-text' : 'muted'}">(${x.peremption < C.today() ? 'périmé le' : 'périme le'} ${C.fmtDate(x.peremption)})</span>` : ''}`).join(' · ') || 'rien en stock'}</p>` : ''}
       ${/* (1.390.41, issue 5 ENTACHATS-24) Le bandeau d'alerte commun, comme le retard d'un client : un panneau posé à la main ne disait pas « alerte ». */''}
       ${st.negative ? `<div class="banner danger" id="art-negatif"><span><b>Stock négatif</b> — d'après les pièces saisies, il en reste <b>${pct(st.qty)}</b>, ce qui est impossible. Il manque une entrée : un achat non saisi, une quantité mal recopiée, ou un stock de départ oublié. Corrige la pièce en cause plutôt que d'ajuster, sinon l'erreur restera dans les chiffres.</span></div>` : ''}
+      ${st.negatifDepots.length ? `<div class="banner danger" id="art-negatif-depot"><span><b>Négatif dans un dépôt</b> — ${direNegatifDepots(st, st.unit)}, ce qui est impossible, même si le total tient${st.depotsPourvus.length ? ` (${pct(st.depotsPourvus[0].qty)}${unite(st.depotsPourvus[0].qty)} dans ${h(st.depotsPourvus[0].nom)})` : ''}. Un transfert ou une entrée manque, ou une pièce a pris le mauvais dépôt : « Transférer… » ramène la marchandise.</span></div>` : ''}
       <div class="cf-carte mg-resume" id="art-resume">${chiffreA('En stock', `${pct(st.qty)}${unite(st.qty)}`,
           alerte && alerte.kind !== 'negatif' ? `seuil ${pct(st.minStock)} — ${alerte.aCommander > 0 ? `${pct(alerte.aCommander)} à commander` : ''}${alerte.aCommander > 0 && enCmd ? ' · ' : ''}${enCmd ? `${pct(enCmd)} en commande` : ''}` : st.minStock ? `seuil d'alerte : ${pct(st.minStock)}` : 'aucun seuil défini',
           st.negative || (alerte && alerte.kind === 'rupture') ? 'rouge' : alerte ? 'ambre' : '', 'stk.min')

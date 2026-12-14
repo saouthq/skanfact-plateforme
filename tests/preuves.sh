@@ -35877,6 +35877,61 @@ prouver $'V10FU un test rangé reste dans les abonnements' serveur/console/route
   $'  if (seule !== null || avecTests || toutes.length >= 0) return toutes;' \
   $'sort aussi des abonnements'
 
+# Essai « stock » de la production (14/12/2026, Hatem) : le négatif d'un dépôt, la valeur d'un dépôt, l'import du
+# catalogue, les unités au pluriel, l'échéance du client, le client de passage, le transfert, la référence d'une traite.
+prouver $'V10ZA un dépôt négatif sous un total positif ne se voit pas' modules/socle/moteur/core-1.js \
+  $'const negatifDepots = r.qty < 0 ? [] : depotsLus.filter(x => x.qty < 0).sort((a, b) => a.qty - b.qty);' \
+  $'const negatifDepots = [];' \
+  $'le total tient (93)'
+prouver $'V10ZB « Stocks négatifs » ne compte que le total' modules/socle/moteur/core-1.js \
+  $'negative: rows.filter(r => r.negative || r.negatifDepots.length).length,' \
+  $'negative: rows.filter(r => r.negative).length,' \
+  $'« Stocks négatifs », les alertes et « À faire » le comptent'
+prouver $'V10ZC les alertes oublient le dépôt négatif' modules/socle/moteur/core-1.js \
+  $'\n      .concat(rows.filter(r => !r.negative && r.negatifDepots.length).map(r => ({ ...r, kind: \'negatifDepot\' })));' \
+  $';' \
+  $'« Stocks négatifs », les alertes et « À faire » le comptent'
+prouver $'V10ZD « À faire » oublie le dépôt négatif' modules/socle/moteur/core-2.js \
+  $'const negStock = stockList(data).filter(x => x.negative || (x.negatifDepots || []).length);' \
+  $'const negStock = stockList(data).filter(x => x.negative);' \
+  $'« Stocks négatifs », les alertes et « À faire » le comptent'
+prouver $'V10ZE « 50 panneaus »' modules/socle/moteur/core-2.js \
+  $': /(eau|au|eu)$/.test(p) && !/^(landau|sarrau|bleu|pneu|émeu)$/.test(p) ? p + \'x\'' \
+  $': false ? p + \'x\'' \
+  $'panneaux, tuyaux, jeux, bocaux'
+prouver $'V10ZF un stock importé à 0 devient non suivi' modules/socle/moteur/core-2.js \
+  $'if (qte != null) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });' \
+  $'if (qte) Object.assign(obj, { tracked: true, initialQty: qte, initialCost: cout || 0 });' \
+  $'un stock écrit à 0 garde l\'article suivi'
+prouver $'V10ZG la référence et le code-barres se collent en un code' modules/socle/moteur/core-2.js \
+  $'if (type === \'catalogue\' && colonnes.filter(k => k === \'code\').length > 1) {' \
+  $'if (false) {' \
+  $'le code-barres seul fait le code'
+prouver $'V10ZH la famille importée se perd' modules/socle/moteur/core-2.js \
+  $'      if (famille) obj.famille = famille;\n' \
+  $'' \
+  $'le code-barres seul fait le code'
+prouver $'V10ZI la facture du client à 60 jours repart à 30 à la frappe' modules/socle/ecrans/entreprise/app-1.js \
+  $'        applyClientDefaults(doc, doc.clientId);\n        echeanceDuClient(dueEtaitAuto);\n' \
+  $'        applyClientDefaults(doc, doc.clientId);\n' \
+  $'reste à 60 jours après la frappe'
+prouver $'V10ZJ le client de passage reste à 30 jours' modules/socle/ecrans/entreprise/app-1.js \
+  $'        echeanceDuClient(dueEtaitAuto);\n        if (pq) pq.hidden = true;' \
+  $'        if (pq) pq.hidden = true;' \
+  $'reste à 60 jours après la frappe'
+prouver $'V10ZK la valeur filtrée sur un dépôt est celle du total' modules/socle/ecrans/entreprise/app-2.js \
+  $'const valeur = r => dep ? Math.max(0, C.round3((qDep.get(r.itemId) || 0) * r.cmp)) : Math.max(0, r.value);' \
+  $'const valeur = r => Math.max(0, r.value);' \
+  $'l\'entrepôt principal à −27'
+prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ecrans/entreprise/app-2.js \
+  $'toast(`Transfert enregistré : ${art.label || \'l\\\'article\'}, ${pct(qte)}${art.unit ? \' \' + C.uniteAccordee(qte, art.unit) : \'\'}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);' \
+  $'toast(`Transféré : ${pct(Number(v.qty))} de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
+  $'l\'entrepôt principal à −27'
+prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
+  $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      if (touche) return;' \
+  $'    return mode => {\n      if (touche) return;' \
+  $'la référence demande le n° de la traite'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -4360,10 +4360,20 @@
     const item = (data.catalog || []).find(c => c.id === itemId) || {};
     const r = runningStock(stockMovements(data, itemId, toIso));
     const min = Number(item.minStock) || 0;
+    // (essai « stock », 14/12/2026) Un dépôt peut être en négatif quand le total ne l'est pas : 120 disjoncteurs au dépôt de
+    // Sakiet Ezzit, −27 à l'entrepôt de Sfax, 93 en tout. Ni les alertes ni « Stocks négatifs » ne le voyaient (ils ne
+    // lisaient que le total). Le stock de chaque dépôt se lit sur les MÊMES mouvements que le total, sans les relire.
+    const parDepot = new Map();
+    r.rows.forEach(m => parDepot.set(m.depotId || DEPOT_PRINCIPAL, round3((parDepot.get(m.depotId || DEPOT_PRINCIPAL) || 0) + (Number(m.qty) || 0))));
+    const plusieurs = depotsDe(data).length > 1 || [...parDepot.keys()].some(k => k !== DEPOT_PRINCIPAL);
+    const depotsLus = plusieurs ? [...parDepot].map(([depotId, qty]) => ({ depotId, nom: nomDepot(data, depotId), qty })) : [];
+    const negatifDepots = r.qty < 0 ? [] : depotsLus.filter(x => x.qty < 0).sort((a, b) => a.qty - b.qty);
     return {
       itemId, label: item.label || '', unit: item.unit || '', location: item.location || '',
       qty: r.qty, value: r.value, cmp: r.cmp, minStock: min, moves: r.rows,
       negative: r.qty < 0,                       // on a vendu ce qu'on n'avait pas : erreur de saisie ou oubli d'achat
+      // Le total tient, mais un dépôt a sorti ce qu'il n'avait pas : les dépôts en cause, et ceux qui en ont (d'où transférer).
+      negatifDepots, depotsPourvus: negatifDepots.length ? depotsLus.filter(x => x.qty > 0).sort((a, b) => b.qty - a.qty) : [],
       low: r.qty >= 0 && min > 0 && r.qty <= min,
       unitPrice: Number(item.unitPrice) || 0
     };
@@ -4380,7 +4390,8 @@
       count: rows.length,
       value: round3(rows.reduce((s, r) => s + Math.max(0, r.value), 0)),
       low: rows.filter(r => r.low).length,
-      negative: rows.filter(r => r.negative).length,
+      // Le compteur et la liste des alertes se calculent avec la même règle : un total négatif OU un dépôt négatif.
+      negative: rows.filter(r => r.negative || r.negatifDepots.length).length,
       rows
     };
   }
@@ -4479,9 +4490,10 @@
   // Ce qui manque ou ce qui cloche, trié par gravité : d'abord l'impossible, ensuite le bientôt épuisé.
   function stockAlerts(data, toIso) {
     const rows = stockList(data, toIso);
-    const neg = rows.filter(r => r.negative).map(r => ({ ...r, kind: 'negatif' }));
+    const neg = rows.filter(r => r.negative).map(r => ({ ...r, kind: 'negatif' }))
+      .concat(rows.filter(r => !r.negative && r.negatifDepots.length).map(r => ({ ...r, kind: 'negatifDepot' })));
     const low = rows.filter(r => r.low).map(r => ({ ...r, kind: r.qty === 0 ? 'rupture' : 'bas' }));
-    return neg.concat(low.sort((a, b) => a.qty - b.qty)).map(r => r.kind === 'negatif' ? r : { ...r, aCommander: quantiteACommander(data, r), enCommande: commandesEnCoursDeLArticle(data, r.itemId) });
+    return neg.concat(low.sort((a, b) => a.qty - b.qty)).map(r => r.kind === 'negatif' || r.kind === 'negatifDepot' ? r : { ...r, aCommander: quantiteACommander(data, r), enCommande: commandesEnCoursDeLArticle(data, r.itemId) });
   }
   // (1.284.0, revue du Stock S2) Ce qu'il faut commander pour un article sous son seuil : jusqu'au « stock à atteindre »
   // de l'article s'il en a un (au-dessus du seuil), sinon jusqu'au seuil — la règle d'avant, quand rien n'est réglé.

@@ -6371,8 +6371,28 @@
     // propre `stampFee` figé (7.1.0) : c'est celui-là qu'il faut montrer, pas le réglage du jour.
     // L'échéance posée par l'application (30 j par défaut) : tant que `doc.dueDate` lui est égale,
     // c'est qu'elle n'a pas été touchée à la main et elle suit la date du document.
-    const joursEcheance = C.delaiJours(isQ ? company().quoteValidityDays : company().paymentTermsDays, 30);
+    // (essai « stock », 14/12/2026) Le délai que l'échéance SUIT est celui de la pièce : sur une facture neuve, le délai de
+    // la fiche du client (`echeancePour`), « à réception » pour un client de passage, sinon celui des réglages. Il était
+    // figé sur les réglages : la facture de l'Hôtel Les Jasmins, à 60 jours sur sa fiche, repartait « à 30 jours ».
+    const joursDeLaPiece = () => {
+      const sociale = C.delaiJours(isQ ? company().quoteValidityDays : company().paymentTermsDays, 30);
+      if (isQ || doc.type !== 'facture' || doc.number) return sociale;
+      if (doc.passage && !doc.clientId) return 0;
+      const cl = doc.clientId ? clientById(doc.clientId) : null;
+      return cl && cl.paymentTermsDays !== '' && cl.paymentTermsDays != null && Number(cl.paymentTermsDays) >= 0 && !cl.paymentTermsEom
+        ? Math.round(Number(cl.paymentTermsDays)) : sociale;
+    };
+    let joursEcheance = joursDeLaPiece();
     let dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+    // Le client change (ou devient « de passage ») : une échéance que l'application avait posée suit son délai, dans les
+    // données ET dans le champ (sinon le prochain `formValues` relit l'ancienne et l'écrase sans un mot).
+    const echeanceDuClient = (etaitAuto) => {
+      if (isQ || doc.type !== 'facture' || doc.number) return;
+      joursEcheance = joursDeLaPiece();
+      if (etaitAuto) doc.dueDate = doc.passage && !doc.clientId ? (doc.date || C.today()) : C.echeancePour(doc.date || C.today(), clientById(doc.clientId), company());
+      dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
+      poserDateField(head, 'dueDate', doc.dueDate || '');
+    };
     const poserDate = (name, iso) => poserDateField(head, name, iso);
     const timbreAffiche = () => {
       const t = C.computeTotals(doc, company());
@@ -8190,7 +8210,9 @@
         appliedClient = doc.clientId;
         // nouveau client : on reprend son taux de retenue à la source, sa langue et sa devise
         if (!isQ) { doc.withholdingRate = clientWithholding(doc.clientId); const sel = $('select[name=withholdingRate]', head); if (sel) sel.innerHTML = withholdingOptions(doc.withholdingRate); }
+        const dueEtaitAuto = !!dueAuto && dueAuto === doc.dueDate;
         applyClientDefaults(doc, doc.clientId);
+        echeanceDuClient(dueEtaitAuto);
         // (1.317.0, la droguerie jouée) Les lignes du catalogue posées au prix de l'ancien client prennent celui du nouveau
         // (sa liste de prix, le palier de leur quantité) : le brouillon commencé pour un particulier puis passé à l'hôtel
         // gardait ses pots à 89 DT, la liste de l'hôtel les met à 74. Un prix tapé reste ; une autre devise aussi (M-10 :
@@ -10159,9 +10181,12 @@
       }
       function choisirPassage(nom) {
         clientCombo.setValue('');
+        const dueEtaitAuto = !!dueAuto && dueAuto === doc.dueDate;
         doc.clientId = ''; doc.passage = { nom: nom || '', matricule: '' };
+        // Le client de passage « paie sur place » : sa facture est à réception, pas à 30 jours (essai « stock »).
+        echeanceDuClient(dueEtaitAuto);
         if (pq) pq.hidden = true;
-        touch(); majFicheClient(); refreshTotals(); schedulePreview();
+        touch(); majFicheClient(); majEcheance(); refreshTotals(); schedulePreview();
         setTimeout(() => { const a = $('#ed-ajout'); if (a && !doc.lines.length) a.focus(); }, 0);
       }
       function choisirClient(id) {
@@ -10918,12 +10943,21 @@
   // une carte, un chèque ou un virement à la banque (`C.compteDuMode`, la règle de la caisse du comptoir). Vu à la souris :
   // « Espèces » cliqué, le compte restait la BIAT — le règlement d'un fournisseur payé au tiroir sortait de la banque, et
   // ni la caisse ni le relevé ne tombaient plus juste. Un paiement qu'on rouvre garde le compte rangé (`garde`).
+  // (essai « stock », 14/12/2026) La référence d'un règlement dit ce qu'on y écrit selon le mode : une traite gardait
+  // « n° du virement, du chèque… ». Toutes les fenêtres de paiement passent par ici quand le mode change.
+  const REFERENCE_DU_MODE = { virement: 'n° du virement', cheque: 'n° du chèque', traite: 'n° de la traite', especes: 'n° du reçu, si tu en as un',
+    carte: 'n° de la transaction', en_ligne: 'n° de la transaction', autre: 'ce qui permet de le retrouver' };
+  const referenceSuitLeMode = (form, mode) => {
+    const ref = form && $('input[name=reference]', form);
+    if (ref && REFERENCE_DU_MODE[mode]) ref.placeholder = REFERENCE_DU_MODE[mode];
+  };
   function compteSuitLeMode(form, garde) {
     const sel = $('[name=accountId]', form);
-    if (!sel) return () => {};
+    if (!sel) return mode => referenceSuitLeMode(form, mode);
     let touche = !!garde;
     sel.addEventListener('change', () => { touche = true; });
     return mode => {
+      referenceSuitLeMode(form, mode);
       if (touche) return;
       const id = C.compteDuMode(data, mode);
       // « — le compte par défaut — » (le bulletin, l'avance) dit déjà la banque : on ne le remplace pas par son nom.
