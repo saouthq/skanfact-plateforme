@@ -5839,6 +5839,7 @@
         <label class="field">${lbl('TVA', 'd.tvaPeriod')}<select id="f-tva">
           <option value="">— non précisé —</option>${K.TVA_PERIODS.map(r => `<option value="${esc(r.id)}" ${d.tvaPeriod === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>
         <label class="field">${lbl('Début de mission', 'd.from')}<input type="text" id="f-from" value="${esc(K.moisAffiche(d.from))}" placeholder="MM/AAAA" inputmode="numeric"></label>
+        <label class="field">${lbl('Déclaré avant toi jusqu\'à', 'd.declareAvant')}<input type="text" id="f-avant" value="${esc(K.moisAffiche(d.declareAvant))}" placeholder="MM/AAAA" inputmode="numeric"></label>
         <label class="field">${lbl('Honoraires mensuels (DT)', 'd.fees')}<input type="text" inputmode="decimal" class="num montant" id="f-fees" value="${esc(montantChamp(d.fees))}" placeholder="0,000"></label>
         <label class="field">${lbl('Matricule CNSS employeur', 'd.cnss')}<input type="text" id="f-cnss" value="${esc(d.cnssEmployeur || '')}" placeholder="123456-72"></label>
         <label class="field">${lbl('Code d\'exploitation CNSS', 'd.cnssCode')}<input type="text" id="f-cnss-code" inputmode="numeric" value="${esc(d.cnssCode || '')}" placeholder="0000"></label>
@@ -5858,6 +5859,7 @@
   const TELEPHONE_FORME = 'Le téléphone s\'écrit en chiffres, au moins huit : « +216 71 234 567 » ou « 22 345 678 ».';
   function readDossierFields(layer) {
     const from = K.moisTape($('#f-from', layer).value);
+    const avant = K.moisTape(($('#f-avant', layer) || {}).value || '');
     return {
       name: $('#f-name', layer).value.trim(),
       matricule: $('#f-mat', layer).value.trim(),
@@ -5875,6 +5877,7 @@
       regime: $('#f-regime', layer).value,
       tvaPeriod: $('#f-tva', layer).value,
       from: from.ok ? from.mois : '',
+      declareAvant: avant.ok ? avant.mois : '',
       fees: lireMontant($('#f-fees', layer).value),
       cnssEmployeur: $('#f-cnss', layer).value.trim(),
       cnssCode: $('#f-cnss-code', layer).value.trim(),
@@ -5936,6 +5939,8 @@
           if (!telephoneLisible(f.phone)) return refus($('#f-phone', layer), TELEPHONE_FORME);
           const mois = K.moisTape($('#f-from', layer).value);
           if (!mois.ok) return refus($('#f-from', layer), mois.motif);
+          const avantT = K.moisTape($('#f-avant', layer).value);
+          if (!avantT.ok) return refus($('#f-avant', layer), avantT.motif);
           // (1.340.0) Un client déjà au portefeuille (même nom, accents et casse mis à part, ou même matricule) : la question
           // AVANT de créer. Un second dossier sépare ses pièces, ses écritures et sa conversation en deux ; « garage triki »
           // se créait à côté de « Garage Triki » sans un mot. Créer reste possible (deux homonymes existent).
@@ -6214,6 +6219,8 @@
           if (f.cnssCode && !/^\d{1,4}$/.test(f.cnssCode)) faute('#f-cnss-code', 'Le code d\'exploitation tient en quatre chiffres (0000 pour le code ordinaire).');
           const mois = K.moisTape($('#f-from', layer).value);
           if (!mois.ok) faute('#f-from', mois.motif);
+          const avantT = K.moisTape($('#f-avant', layer).value);
+          if (!avantT.ok) faute('#f-avant', avantT.motif);
           if (fautes.length) {
             for (const [el, msg] of fautes.slice(1).reverse()) refus(el, msg);
             return refus(fautes[0][0], fautes.length > 1 ? `${fautes[0][1]} (Et ${pl(fautes.length - 1, 'autre case', 'autres cases')} en rouge.)` : fautes[0][1]);
@@ -7125,12 +7132,23 @@
     modal(`<h2>À partir de quand tiens-tu ${n > 1 ? `ces ${n} dossiers` : esc(D.name)} ?</h2><p class="muted pc-m-sous">${n > 1 ? 'Le début de ta mission, le même pour tous : rien n\'est compté avant. Un dossier qui commence à une autre date se corrige sur sa fiche.' : D.manual ? 'Le début de ta mission : rien n\'est compté avant, et chaque mois se saisit à partir de lui.' : 'Le début de ta mission : SkanFact ne lui réclame rien avant, et chaque mois à partir de lui.'}</p>
       <div class="field"><span class="ec-lab">Le début de mission</span><div class="pc-chips ec-par dm-choix" role="radiogroup" aria-label="Le début de mission">${CHOIX.map(([k, t, s2]) => `<button type="button" role="radio" aria-checked="false" aria-pressed="false" data-dm="${k}"><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('')}</div></div>
       <label class="field" id="dm-autre-l" hidden><span>Le premier mois de ta mission</span><select id="dm-autre">${mois.slice().reverse().map(m => `<option value="${m}"${m === K.addMonth(mc, -1) ? ' selected' : ''}>${esc(K.monthLabel(m))}</option>`).join('')}</select></label>
-      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas. Ta lettre de mission fait foi (À VÉRIFIER avec elle). La date se change ensuite sur la fiche du dossier.</p>
+      ${/* (1.390.271, essai « Cabinet » n° 8) Reprendre l'année entière n'est pas refaire ses déclarations : « Depuis janvier »
+         mettait dix mois « pas encore déclarés » en rouge, déposés depuis longtemps par le comptable d'avant. */''}<label class="field" id="dm-avant-l" hidden><span>Le comptable d'avant a déjà déclaré jusqu'à</span><select id="dm-avant"></select></label>
+      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas : leurs mois se saisissent pour le bilan, sans retard. Ta lettre de mission fait foi (À VÉRIFIER avec elle). Les deux dates se changent ensuite sur la fiche du dossier.</p>
       <div class="modal-actions"><button type="button" class="btn" id="dm-non">Plus tard</button><button type="button" class="btn btn-primary" id="ok" disabled>Choisis le début de mission</button></div>`,
     (layer, close) => {
       const ok = $('#ok', layer);
       const premier = () => (choix === 'autre' ? $('#dm-autre', layer).value : choix);
-      const maj = () => { const m = premier(); ok.disabled = !m; ok.textContent = m ? `Commencer en ${K.monthLabel(m)}` : 'Choisis le début de mission'; };
+      // Les mois que le comptable d'avant a pu déclarer : du début de mission au dernier mois fini. Proposé : celui d'avant,
+      // dont la date de dépôt est passée ; le dernier mois fini se déclare ce mois-ci, par toi.
+      const avantSel = $('#dm-avant', layer);
+      const majAvant = m => {
+        const fin = K.addMonth(mc, -1), possibles = []; for (let x = m; m && x < fin; x = K.addMonth(x, 1)) possibles.push(x);
+        $('#dm-avant-l', layer).hidden = !possibles.length;
+        const garde = possibles.includes(avantSel.value) ? avantSel.value : possibles.length ? possibles[possibles.length - 1] : '';
+        avantSel.innerHTML = `<option value="">Rien : je dépose ces mois moi-même</option>${possibles.slice().reverse().map(x => `<option value="${x}"${x === garde ? ' selected' : ''}>${esc(K.monthLabel(x))}</option>`).join('')}`;
+      };
+      const maj = () => { const m = premier(); majAvant(m); ok.disabled = !m; ok.textContent = m ? `Commencer en ${K.monthLabel(m)}` : 'Choisis le début de mission'; };
       $$('[data-dm]', layer).forEach(b => { b.onclick = () => {
         choix = b.dataset.dm;
         $$('[data-dm]', layer).forEach(c => { c.setAttribute('aria-pressed', String(c === b)); c.setAttribute('aria-checked', String(c === b)); });
@@ -7145,10 +7163,12 @@
         if (!m) return;
         ok.disabled = true;
         try {
-          for (const x of Ds) S = (await api.saveDossier(x.id, { from: m })).state;
+          const av = $('#dm-avant-l', layer).hidden ? '' : avantSel.value;
+          for (const x of Ds) S = (await api.saveDossier(x.id, { from: m, declareAvant: av })).state;
           prodState.lignes = null;
           close(); render();
-          toast(n > 1 ? `${n} dossiers : ta mission commence en ${K.monthLabel(m)}. Rien n'est compté avant.` : `${D.name} : ta mission commence en ${K.monthLabel(m)}. ${D.manual ? 'Rien n\'est compté avant.' : 'Rien ne lui est réclamé avant.'}`);
+          const dejaDit = av ? ` Déclaré par le comptable d'avant jusqu'à ${K.monthLabel(av)} : ces mois se saisissent, sans retard.` : '';
+          toast(n > 1 ? `${n} dossiers : ta mission commence en ${K.monthLabel(m)}. Rien n'est compté avant.${dejaDit}` : `${D.name} : ta mission commence en ${K.monthLabel(m)}. ${D.manual ? 'Rien n\'est compté avant.' : 'Rien ne lui est réclamé avant.'}${dejaDit}`);
         } catch (x) { ok.disabled = false; toast(plainError(x), 'error'); }
       };
     });

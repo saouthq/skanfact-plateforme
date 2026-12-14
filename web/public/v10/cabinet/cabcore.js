@@ -208,7 +208,7 @@
       relieDepuis: /^\d{4}-(0[1-9]|1[0-2])$/.test(String(d.relieDepuis || '')) ? String(d.relieDepuis) : '',
       // Premier mois attendu de ce client. Vide = le premier mois reçu. C'est ce qui permet de dire
       // « je reprends ce dossier à partir de janvier » et d'être alerté sur les mois d'avant.
-      from: /^\d{4}-\d{2}$/.test(String(d.from || '')) ? d.from : '',
+      from: /^\d{4}-\d{2}$/.test(String(d.from || '')) ? d.from : '', declareAvant: /^\d{4}-\d{2}$/.test(String(d.declareAvant || '')) ? d.declareAvant : '',
       regime: d.regime || '', tvaPeriod: d.tvaPeriod || '', fees: Number(d.fees) || 0,
       // 10.14.1 (DECL D2) — le matricule CNSS de l'EMPLOYEUR et son code d'exploitation (0000 pour
       // le code ordinaire) : le fichier de télédéclaration du trimestre en a besoin. Même règle que
@@ -421,8 +421,13 @@
       });
       liste.sort((a, b) => (a.month < b.month ? -1 : a.month > b.month ? 1 : 0));
     }
+    // (1.390.271, essai « Cabinet » n° 8) Un mois que le comptable d'avant a déjà déclaré (`declareAvant`, la fiche) est
+    // déclaré : il se saisit encore pour le bilan, il ne se déclare pas une seconde fois, et rien n'est en retard.
+    const avantDe = dossier && /^\d{4}-\d{2}$/.test(String(dossier.declareAvant || '')) ? dossier.declareAvant : '';
     return liste.map(m => {
-      const p = parMois[m.month] || {};
+      const p0 = parMois[m.month] || {};
+      const avant = !!avantDe && m.month <= avantDe && !p0.declare;
+      const p = avant ? { ...p0, declare: true } : p0;
       const recu = tenu ? null : !!m.pack;
       const saisi = Number(p.ecritures) || 0;
       return {
@@ -432,7 +437,7 @@
         // n'est pas « non ». L'écran écrit « — » (règle des cases fiscales, 9.6.0).
         revise: p.revise === undefined ? null : !!p.revise,
         declare: p.declare === undefined ? null : !!p.declare,
-        qui: p.qui || '', depuis: p.depuis || null,
+        qui: p.qui || '', depuis: p.depuis || null, avant,
         // L'étape où ce mois EST BLOQUÉ, c'est-à-dire la première qui n'est pas franchie.
         //
         // « Révisé » ne BLOQUE rien, et c'est une décision : il n'a pas encore d'écrivain — la
@@ -1596,6 +1601,8 @@
       // précisément « à saisir ». Sans ça il retombait sur `dossierMonths` et se lisait « n'a pas
       // envoyé son mois » — la phrase d'un paquet qu'on ne lui a jamais demandé.
       if (d.manual) productionDuDossier(d, (opts.tenus || {})[d.id] || null, t, grace).forEach(m => parMois.set(m.mois, m.etape === 'saisi' ? 'a-saisir' : 'tenu'));
+      // (1.390.271) Ce que le comptable d'avant a déjà déclaré n'est pas une échéance de ce cabinet.
+      if (/^\d{4}-\d{2}$/.test(String(d.declareAvant || ''))) [...parMois.keys()].forEach(m => { if (m <= d.declareAvant) parMois.delete(m); });
       attendus.set(d, parMois);
     });
     const concerne = (d, mois) => mois.some(m => attendus.get(d).has(m));

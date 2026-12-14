@@ -80,6 +80,8 @@ const CONTRATS_A_REGIME = ['cdd', 'saisonnier', 'civp', 'sivp', 'karama', 'stage
 const FICHE = z.object({
   email: texte(200), phone: texte(40), contact: texte(200), note: texte(2000), archived: z.boolean(),
   from: z.string().regex(/^(\d{4}-\d{2})?$/), regime: texte(40), tvaPeriod: texte(20),
+  // (1.390.271, essai « Cabinet » n° 8) Le dernier mois que le comptable d'avant a déjà déclaré : rien n'est réclamé jusque-là.
+  declareAvant: z.string().regex(/^(\d{4}-\d{2})?$/),
   fees: z.number().int().min(0).max(1_000_000_000_000), cnssEmployeur: texte(40), cnssCode: texte(10),
   // (1.72.0) L'adresse et le gérant du client : en tête et au bas de ses documents (le bulletin, les documents du personnel).
   adresse: texte(300), gerant: texte(200),

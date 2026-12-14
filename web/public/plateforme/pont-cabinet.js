@@ -274,7 +274,7 @@
   const fiches = new Map(); /** @type {Promise<void>} */ let fileJournal = Promise.resolve();
   // Les champs de la fiche : ceux que le serveur garde (serveur/cabinet/routes.ts, FICHE).
   // (1.72.0) Et l'adresse et le gérant du client, que ses documents impriment.
-  const TEXTES_FICHE = ['email', 'phone', 'contact', 'note', 'regime', 'tvaPeriod', 'from', 'cnssEmployeur', 'cnssCode', 'adresse', 'gerant', 'forme', 'ville', 'fonction', 'activite', 'paieDecl'];
+  const TEXTES_FICHE = ['email', 'phone', 'contact', 'note', 'regime', 'tvaPeriod', 'from', 'declareAvant', 'cnssEmployeur', 'cnssCode', 'adresse', 'gerant', 'forme', 'ville', 'fonction', 'activite', 'paieDecl'];
   // Les taux de la paie propres à l'entreprise (1.66.0) : l'accident du travail, la TFP, le FOPROLOS ; et (1.69.0) les
   // heures supplémentaires du pointage : les heures d'un mois complet, trois majorations. Gardés en texte décimal, comme
   // les taux par contrat, et lus tels quels : le moteur de la v10 les compte en nombres (computePayslip, heuresSupDuMois).

@@ -2328,7 +2328,7 @@
       const mois = new Map(cases.map(c => [c.mois, c]));
       // (#26, PONT-12) Un client qui dépose lui-même (déclarations hors du mandat) ne compte ni dans la campagne ni dans les retards.
       const sansTva = sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));
-      const retard = sansTva ? [] : cases.filter(c => !['fini', 'hors'].includes(c.etape) && dueTb(d, c.mois) < auj).map(c => c.mois);
+      const retard = sansTva ? [] : cases.filter(c => !['fini', 'hors'].includes(c.etape) && !c.avant && dueTb(d, c.mois) < auj).map(c => c.mois);
       const n = e => cases.filter(c => c.etape === e).length;
       return { d, l, eq, mois, retard, sansTva, manque: n('recu'), reclame: R.aReclamer(d), aSaisir: n('saisi'), aReviser: n('revise'), aDeclarer: n('declare') };
     });
@@ -4475,7 +4475,7 @@
     for (const d of (S.dossiers || []).filter(x => x.manual && !x.archived && !x.demo && K.periodeTva(S, x) === 'mensuelle')) {
       const deja = new Set(retard.get(d.name) || []), faits = new Set(declares[d.id] || []);
       const anciens = K.productionDuDossier(d, tenus[d.id] || null, K.today(), Number((S.settings || {}).relanceDay) || 0)
-        .filter(m => m.mois < fenetre && m.etape !== 'fini' && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
+        .filter(m => m.mois < fenetre && m.etape !== 'fini' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
       if (anciens.length) retard.set(d.name, [...anciens, ...deja].sort());
     }
     return retard;
@@ -4590,6 +4590,8 @@
     // (1.379.0, issue 6, CAB-1) Le brouillard passe AVANT « prêt » : une déclaration préparée pendant que dix pièces du
     // mois attendaient au brouillard faisait dire « prêt, se dépose sur e-jibaya » à un mois dont aucun chiffre n'était entré.
     if (x.br) return ['rev', 'à réviser', enRetard];
+    // (1.390.271) Un mois que le comptable d'avant a déclaré (la fiche, « Déclaré avant toi jusqu'à ») : saisi, il est fait.
+    if (!decl && x.ecr && d.declareAvant && m <= d.declareAvant) return ['fait', 'déclaré avant toi', false];
     if (decl) return ['pret', 'prêt', enRetard];
     if (x.ecr) return ['pret', L && L.revFaites && L.revFaites.has(m) ? 'révisé' : 'validé', enRetard];
     if (!L && ecrituresConnues(d.id, m)) return brouillardsConnus(d.id, m) ? ['rev', 'à réviser', enRetard] : ['pret', 'validé', enRetard];

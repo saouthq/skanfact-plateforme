@@ -33995,7 +33995,7 @@ prouver 'v10 1.390.112 b : la ligne du bien sorti relit une VNC à zéro' module
   $'${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}' $'${esc(money(r.vnc))}' \
   "$V10AK2"
 prouver 'v10 1.390.112 c : le mois validé ancien ne compte pas en retard' modules/socle/ecrans/cabinet/app-1.js \
-  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois))' \
   "$V10AK3"
 prouver 'v10 1.390.112 d : la réponse corrigée ne le dit pas' serveur/compta/questions.ts \
   $'      const liaison = q.reponse_message && q.reponse\n' $'      const liaison = false && q.reponse_message && q.reponse\n' \
@@ -36214,6 +36214,22 @@ prouver $'V10GQ l\'aide du menu d\'export ne dit pas ce que le filtre garde' mod
   $'hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`' \
   $'hint: \'Ce que tu vois, dans un fichier CSV que tout tableur ouvre\'' \
   $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GR un mois déclaré par le comptable d\'avant attend encore sa déclaration' web/public/v10/cabinet/cabcore.js \
+  $'const avant = !!avantDe && m.month <= avantDe && !p0.declare;' \
+  $'const avant = false && !!avantDe && m.month <= avantDe && !p0.declare;' \
+  $'avec lui, janvier à septembre se saisissent'
+prouver $'V10GS les Échéances réclament la TVA des mois déjà déclarés avant' web/public/v10/cabinet/cabcore.js \
+  $'if (m <= d.declareAvant) parMois.delete(m);' \
+  $'if (m <= d.declareAvant) void m;' \
+  $'les Échéances ne réclament que la TVA d'
+prouver $'V10GT « Depuis janvier » ne demande pas jusqu\'où le comptable d\'avant a déclaré' modules/socle/ecrans/cabinet/app-2.js \
+  $'const av = $(\'#dm-avant-l\', layer).hidden ? \'\' : avantSel.value;' \
+  $'const av = \'\';' \
+  $'demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V10GU le tableau de bord met en retard les mois déclarés avant' modules/socle/ecrans/cabinet/app-1.js \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois)' \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois)' \
+  $'demande jusqu\'où le comptable d\'avant a déclaré'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
