@@ -31948,7 +31948,7 @@ prouver "statut de le bon" modules/socle/ecrans/entreprise/app-1.js \
   "h(leAutre.replace(/^le /, 'du ').replace(/^la /, 'de la '))" "'de ' + h(leAutre)" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la liste garde les organisations de test" serveur/console/routes.ts \
-  "(await lesEntreprises(t, jour)).filter((e) => !deTest.has(e.id))" "(await lesEntreprises(t, jour))" \
+  "return toutes.filter((e) => !deTest.has(e.id));" "return toutes;" \
   $'ranger une organisation d\'essai avec les tests, la retrouver, la remettre ; le support ne le peut pas'
 prouver "l'acompte suit le chantier" modules/socle/ecrans/entreprise/app-1.js \
   "C.chaineDePieces(data, doc).filter(x => !x.projectId &&" "[].filter(x => !x.projectId &&" \

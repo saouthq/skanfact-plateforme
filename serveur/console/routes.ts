@@ -428,7 +428,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       .filter((c) => c.close === null).map((c) => c.entreprise.id));
     // Les organisations de test (0225) sortent de la liste, de ses comptes et de « À décider » : elles se lisent à part.
     const deTest = new Set((await lireJson(t, 'select plateforme.console_organisations_test() v') as { id: string }[]).map((x) => x.id));
-    const entreprises = avecRisque(avecEnPlus(avecVenues((await lesEntreprises(t, jour)).filter((e) => !deTest.has(e.id)), await lireJson(t, 'select plateforme.console_venues_par_cabinet() v'),
+    const entreprises = avecRisque(avecEnPlus(avecVenues((await lesEntreprises(t, jour)), await lireJson(t, 'select plateforme.console_venues_par_cabinet() v'),
       lireRemisesEcheances(await lireJson(t, 'select plateforme.console_remises_echeances() v'))),
     lireEnPlus(await lireJson(t, 'select plateforme.console_clients_en_plus($1::date) v', [jour]), jour)),
     jour, lireUsages(await lireJson(t, 'select plateforme.console_usage_trente($1::date) v', [jour])), contestees, demandes);
