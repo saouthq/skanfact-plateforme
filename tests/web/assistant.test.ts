@@ -123,6 +123,16 @@ describe('l\'assistant de démarrage, à la souris', () => {
     expect(net(await coord.innerText())).toBe('Gharbi Informatique SARL MF 4142136K/A/M/000');
     expect(await assistant(p).locator('.as-quoi').innerText()).toMatch(/^FACTURE\nFAC-\d{4}-001$/);
     await p.screenshot({ path: path.join(PHOTOS, 'assistant-1-coordonnees.png') });
+    // (1.390.252, vu par Skander le 14/12/2026) « Ton entreprise est » : deux choix côte à côte, à la hauteur d'un champ, sans
+    // le cadre brut d'un formulaire ; le registre de commerce reste à l'écran (deux pavés empilés le poussaient dessous).
+    const forme = await p.locator('#ch-forme').evaluate((f) => {
+      const o = [...f.querySelectorAll('.as-option')].map((x) => x.getBoundingClientRect());
+      return { bord: getComputedStyle(f).borderTopWidth, hauts: o.map((r) => Math.round(r.top)), hauteurs: o.map((r) => Math.round(r.height)) };
+    });
+    expect(forme.bord).toBe('0px');
+    expect(forme.hauts[0]).toBe(forme.hauts[1]);
+    expect(Math.max(...forme.hauteurs)).toBeLessThanOrEqual(64);
+    expect((await p.locator('#as-rc').boundingBox())?.y ?? 9999).toBeLessThan(900 - 60);
 
     // Ce qui est tapé s'imprime pendant la frappe, là où la facture l'imprime : l'adresse, le téléphone (avec
     // l'indicatif), l'adresse du compte proposée d'un clic ; le registre et le capital au pied.

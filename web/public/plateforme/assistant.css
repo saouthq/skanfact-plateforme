@@ -258,6 +258,15 @@ body.dark #setup.as .as-tuile:has(input:checked) { background: var(--e-nuit-2); 
 #setup.as .as-option .badge { padding: 3px 10px; border-radius: 999px; background: var(--e-nuit); color: var(--e-menthe); font-size: 12px; font-weight: 700; }
 body.dark #setup.as .as-option .badge { background: var(--e-menthe); color: var(--e-nuit); }
 #setup.as .as-option .txt > span:last-child { font-size: 14px; line-height: 1.5; color: var(--e-gris); }
+/* « Ton entreprise est » (1.390.252, vu par Skander le 14/12/2026) : la question de la 1.390.105 reprenait les grandes cartes
+   de « Factures-tu la TVA ? » sans leur contenu, dans un cadre de formulaire brut : deux pavés empilés, un trait noir autour,
+   et le registre de commerce poussé sous l'écran. Deux choix côte à côte, à la hauteur d'un champ, sans cadre. */
+#setup.as #ch-forme { margin: 0; padding: 0; border: 0; }
+#setup.as #ch-forme legend { padding: 0; margin: 0 0 8px; width: 100%; }
+#setup.as #ch-forme .as-rang { gap: 12px; }
+#setup.as #ch-forme .as-option { flex: 1 1 200px; min-width: 0; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px; border-radius: 12px; font-size: 15px; line-height: 1.35; }
+#setup.as #ch-forme .as-option input { width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; box-shadow: none; }
+#setup.as #ch-forme .as-option:has(input:checked) { box-shadow: none; font-weight: 600; }
 #setup.as .as-avertir { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #fff4ec; border: 1px solid #f6d5bf; font-size: 14px; line-height: 1.55; color: #33433f; }
 #setup.as .as-avertir svg { width: 18px; height: 18px; margin-top: 2px; color: #c2410c; }
 #setup.as .as-avertir b { color: #9a3412; }

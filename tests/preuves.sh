@@ -35821,6 +35821,16 @@ prouver $'V10FN notre propre émission dite « autre poste »' modules/socle/ecr
   $'      const emises = new Set([]);' \
   "$V10FN"
 
+# 1.390.252 — « Ton entreprise est » (nom propre ou société) : deux choix côte à côte, sans cadre brut (Skander, 14/12/2026).
+prouver $'V10FO le cadre brut autour de « Ton entreprise est »' web/public/plateforme/assistant.css \
+  $'#setup.as #ch-forme { margin: 0; padding: 0; border: 0; }' \
+  $'#setup.as #ch-forme { margin: 0; padding: 0; }' \
+  $'la porte, puis l\'assistant : chaque écran s\'écrit et se reprend'
+prouver $'V10FO les deux choix en grands pavés empilés' web/public/plateforme/assistant.css \
+  $'#setup.as #ch-forme .as-option { flex: 1 1 200px; min-width: 0; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px;' \
+  $'#setup.as #ch-forme .as-option-x { flex: 1 1 200px; min-width: 0; align-items: center; gap: 10px; min-height: 52px; padding: 10px 16px;' \
+  $'la porte, puis l\'assistant : chaque écran s\'écrit et se reprend'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
