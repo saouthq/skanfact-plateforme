@@ -86,3 +86,51 @@
 - **Dialogue « Ta facture à ton image » au téléphone** : *l'aperçu de la facture a disparu* — alors que le texte dit « chaque choix se voit tout de suite, à droite ». Le seul intérêt du dialogue (voir le résultat) est perdu sur téléphone — *gênant*.
 - Recherche de réglage au téléphone : fonctionne, jolis résultats.
 - Barre du bas translucide : le texte qui défile derrière se devine à travers (flou) — *détail*.
+
+## 6. Jugement d'expérience, écran par écran (simple · rapide · agréable · beau · cohérent) — passage complémentaire
+
+*Barème : S = simple, R = rapide, A = agréable, B = beau, C = cohérent, chacun sur 5.*
+
+- **Connexion** (S5 R5 A4 B5 C5) : panneau sombre avec fausse facture, un seul bouton principal, clé d'accès proposée. Seul reproche : le bas de l'écran (« Connexion chiffrée… ») dépasse à 900 px de haut.
+- **Création : « Ton entreprise »** (S5 R5 A5 B5 C5) : l'aperçu de facture vivant donne tout de suite envie.
+- **Création : « Où te joindre ? »** (S4 R4 A4 B4 C4) : adresse préremplie avec la ville, bouton « Utiliser mon e-mail » en pastille de trois lignes.
+- **Création : métier / TVA / modules** (S5 R4 A5 B5 C5) : très bons ; le métier choisi ne montre son catalogue que sous le pli.
+- **Accueil** (S4 R4 A3 B3 C3) : le panneau « Tes premiers pas » (10 lignes) est utile mais long ; le texte est petit après l'assistant. Le bouton « Guide-moi » pulse en teal partout (bien pour un débutant, fatigant pour un habitué).
+- **Menu du nom** (S3 R3 A3 B3 C2) : quatre portes vers la même page, e-mail coupé.
+- **Paramètres › Mon entreprise** (S3 R3 A2 B2 C3) : formulaire plat de douze champs ; sauvegarde par barre fixe (bien).
+- **Paramètres › Ton compte** (S4 R4 A4 B4 C4) : la meilleure page de réglages.
+- **Paramètres › Documents** (S2 R2 A2 B2 C3) : cinq blocs, trente champs, jargon ; seule la fenêtre « Ta facture à ton image » sauve la page.
+- **Fenêtre « Ta facture à ton image »** (S5 R5 A5 B4 C4) : aperçu vivant ; trop petit ; absent sur téléphone.
+- **Paramètres › Abonnement** (S4 R4 A4 B4 C4) : carte sombre, deux offres, claires.
+- **Paramètres › Envois / Données et sécurité / L'application** (S2 R3 A2 B2 C3) : empilements de cartes de texte.
+- **Tous les modules** (S3 R4 A3 B3 C2) : liste de cases à cocher denses, trois lignes de texte par module.
+- **Facture : nouvelle** (S4 R4 A4 B4 C4) : trois zones nettes (client, lignes, total/aperçu), liste « Avant d'émettre » rassurante.
+- **Aperçu de la facture** (S5 R4 A4 B4 C4) : le document est élégant ; un seul modèle.
+- **Pages vides : Factures, Trésorerie, Catalogue** (S5 R5 A5 B4 C5) : « Réclamer l'argent du travail fait » / « Est-ce que j'aurai de quoi payer le mois prochain ? » + trois étapes + deux boutons : le meilleur modèle d'écran de l'application ; ils racontent ce qui va se passer. Seul défaut : la fenêtre « Première fois sur cette page ? » vient se poser en bas à droite sur **chaque** module (je l'ai vue sur 5 pages d'affilée) et masque le bas du contenu.
+- **Catalogue** (S4 R4 A4 B4 C4) : quatre vignettes de chiffres, onglets, tableau propre. Les trois articles d'exemple portent une pastille « exemple » (bien), mais « Produit 0,000 DT » reste dans le catalogue tant qu'on ne le change pas.
+- **Aide** (S4 R4 A5 B4 C2) : colorée, ludique, mais dans une autre palette que le reste.
+- **Ctrl+K** (S5 R5 A4 B4 C5) : excellent.
+- **Affichage compact** : gain de ~7 % de hauteur seulement, à peine perceptible ; l'application est déjà compacte par défaut, donc l'option « compact » n'a guère de sens ; il manque un « confortable ».
+- **Raccourcis clavier** : liste courte, claire (« G puis A », « [ » replier la barre). Bien, mais invisible : seul le « ? » du menu y mène.
+- **Support (« Proposer une amélioration »)** (S5 R5 A4 B4 C4) : deux questions simples, ce qui est joint est dit, confirmation « Envoyé : l'équipe SkanFact te répond ici ». *À garder.*
+
+## 7. Idées
+
+- **Idée — Menu de gauche** : un vrai « Paramètres » (engrenage) en bas du menu. *Ce que ça change pour moi* : je trouve en 1 clic au lieu de chercher une carte de nom ; plus de mélange Ton/Mon/Réglages/Paramètres.
+- **Idée — Page Paramètres** : une page d'accueil de huit cartes avec la valeur actuelle (« Ma facture : violet · logo ajouté »), à la place de huit onglets + pastilles. *Ce que ça change* : je vois d'un coup l'état de mon entreprise, et je sais où cliquer sans lire.
+- **Idée — Ma facture** : page dédiée avec trois modèles, aperçu grand à droite (au-dessus des choix sur téléphone), position du logo, police, colonnes à montrer/cacher. *Ce que ça change* : je règle l'image de mon commerce en deux minutes et je la vois telle que le client la recevra.
+- **Idée — Mode « essentiel / avancé »** : un interrupteur en haut des réglages qui replie ce dont une petite boutique n'a pas besoin (CNSS, RC, capital, accord d'un responsable, seuils, textes anglais, devise). *Ce que ça change* : 60 champs deviennent 15.
+- **Idée — Aide « i »** : une phrase de 20 mots dans une bulle qui s'ouvre sous le champ, « En savoir plus » pour le paragraphe ; icône de 16 px. *Ce que ça change* : j'apprends sans cacher ce que je remplis.
+- **Idée — Téléphone / Paramètres** : en-tête réduit à une ligne, recherche et « Guide-moi » dans une icône, liste de cartes à la place des onglets. *Ce que ça change* : le premier champ est visible sans défiler.
+- **Idée — Téléphone / Plus** : « Paramètres » en première ligne, avec une icône d'engrenage ; corriger « DevisAu quotidien ». *Ce que ça change* : plus de défilement jusqu'en bas.
+- **Idée — Fenêtre « Première fois sur cette page ? »** : l'afficher une seule fois par grande famille (pas sur chaque module), en bandeau fin en haut de la page, pas par-dessus le contenu. *Ce que ça change* : plus de fenêtre qui me suit et recouvre le bas des pages.
+- **Idée — Ctrl+K** : le montrer (un « Ctrl K » plus visible, une astuce à l'accueil), lui apprendre « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture », et faire clignoter le champ trouvé. *Ce que ça change* : je tape un mot et j'arrive au bon champ, jamais perdue.
+- **Idée — Vocabulaire** : « Ton » partout ; « Modules » partout ; « E-mails » au lieu d'« Envois » ; « Sécurité » au lieu de « Données et sécurité » ; enlever « serveur », « JSON », « assiette ». *Ce que ça change* : je ne me demande jamais si deux mots désignent la même chose.
+- **Idée — Une seule langue visuelle** : le titre Bricolage, les cartes de 20 px et le texte 15 px de l'assistant partout dans l'application, en commençant par les réglages. *Ce que ça change* : l'application tient la promesse de l'entrée.
+- **Idée — Pages vides** : réutiliser le modèle « Réclamer l'argent du travail fait » (question + trois étapes + deux boutons) pour Équipe, Données, Modules. *Ce que ça change* : chaque écran vide me dit quoi faire.
+- **Idée — Thème** : trois pastilles ☀ ☾ ⚙ dans « L'application » et dans le menu du nom ; le soleil du bas du menu bascule vraiment. *Ce que ça change* : le même geste partout.
+- **Idée — Pastille « Mot de passe seul »** : en orange avec « Ajoute un code » en bouton. *Ce que ça change* : je comprends que c'est un risque, pas un état normal.
+- **Idée — Abonnement** : « Il te reste 30 jours » (barre qui se vide), offre conseillée selon l'activité, sections ancrées. *Ce que ça change* : je comprends le prix en dix secondes.
+- **Idée — Enregistrement** : après « Enregistrer » ne pas remonter en haut ; un petit coche animé sur la carte modifiée ; le toast ne recouvre jamais le texte. *Ce que ça change* : je garde ma place et je sais ce qui a été enregistré.
+- **Idée — Menu « Ranger »** : lien « Ranger » visible seulement au survol aujourd'hui ; une icône de poignée. *Ce que ça change* : je découvre que je peux réorganiser mon menu.
+- **Idée — Sécurité** : une carte « Ton compte est protégé à 40 % » avec trois actions (code, clé d'accès, appareils) plutôt qu'une liste de méthodes. *Ce que ça change* : c'est un objectif, pas un formulaire.
