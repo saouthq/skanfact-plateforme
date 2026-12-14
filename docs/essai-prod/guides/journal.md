@@ -18,6 +18,32 @@
 | 10 | Facture | Geste guidé « Émettre une facture » | 3 puis 4 | oui | oui | L'étape « Ta toute première facture ici » s'ajoute en route (3 → 4) |
 | 11 | Facture | Geste guidé « Enregistrer un paiement » | 4 | oui | oui | La 1re bulle n'a pas de titre (le texte du corps est en gras à la place du titre) |
 | 12 | Facture | Geste guidé « Corriger une facture par un avoir » | 4 | oui | oui | RAS |
+| 13 | Facturation récurrente | Geste guidé « Facturer chaque mois sans y penser » | 7 | oui | oui | Une liste déroulante sans option guidée : on doit deviner de cliquer d'abord dans la liste (la bulle passe de « Le client » à « Choisis le client. » et se réduit à une phrase) |
+| 14 | Proforma | Geste guidé « Faire une proforma » | 5 (saute de 1 à 3) | oui | oui | La bulle de l'étape 3 couvre la case « Ajouter un article » qu'elle montre ; le module « Proforma, bons et contrats » était fermé et la page s'ouvre quand même (bien) |
+| 15 | Catalogue | Geste guidé « Écrire un texte qu'on réutilise » | 4 | oui | oui | RAS |
+| 16 | Toutes les pages Vendre (Accueil, Devis, Factures, Relances, Récurrent, Proforma, Clients, Catalogue) | « Visite de la page » via Guide-moi | 3 à 6 chacune | oui | oui | Chaque visite ouvre sur une étape sans cadre puis « Le haut de la page » ; le compteur annonce n et affiche n+1 bulles (la bulle de fin compte) ; les cadres du haut de page débordent de 6 px au-dessus de l'écran |
+| 17 | Éditeur d'une pièce | « Visite de la page » | 9 | oui | oui | L'ordre saute (Paiements avant Lignes : l'écran remonte puis redescend) ; le dernier cadre fait 1030 px de haut, commence à −138 px |
+| 18 | Fournisseurs | Geste guidé « Ajouter un fournisseur » | 3 | oui | oui | RAS |
+| 19 | Achats | Geste guidé « Saisir une facture d'achat » | 7 | **non sans aide** | **non** | Aucune étape ne demande de saisir une ligne : en suivant les bulles à la lettre on arrive à « Enregistrer » et l'appli répond « Saisis au moins une ligne avec un montant » |
+| 20 | Achats | Geste guidé « Régler un fournisseur » | 5 | **non** | non | Au clic sur « Régler » la fenêtre de règlement s'ouvre et la visite se met en pause (« Une question s'est ouverte par-dessus : réponds-y d'abord ») sans rien guider dans la fenêtre — c'est là qu'il faudrait de l'aide |
+| 21 | Achat (fiche) | Geste guidé « Joindre un justificatif » | 3 puis 4 | oui (par un autre bouton) | **non** | Elle demande de cliquer « Justificatif » (icône œil, en haut) : ce bouton n'ouvre rien tant qu'il n'y a pas de fichier ; la visite attend pour toujours. Les vrais boutons sont « Joindre » (frise) et « Joindre la pièce » (bandeau). Une fois joint par là, la visite repart toute seule (bien) |
+| 22 | Achats, Fournisseurs, Achat | « Visite de la page » | 6, 4, 6 | oui | oui | RAS |
+| 23 | Stock | Geste guidé « Faire l'inventaire » | 3 puis 4 | oui | oui | RAS (le compteur passe de 3 à 4 en route) |
+| 24 | Stock | Geste guidé « Noter une casse ou de la matière utilisée » | 4 | oui | oui | RAS |
+| 25 | Garanties | Geste guidé « Voir les garanties qui se terminent » | 2 | non testé à fond (attend un choix d'horizon, aucun bouton Suivant) | oui | La bulle n'a pas de cadre |
+| 26 | Immobilisations | Geste guidé « Créer la fiche d'un bien » | 3 | oui | oui | L'étape « Sa fiche » n'oblige pas à remplir : on arrive à Enregistrer avec « Donne un nom à ce bien » ; la bulle d'étape 3 recouvre une partie du formulaire |
+| 27 | Stock, Garanties, Immobilisations | « Visite de la page » | 3, 3, 2 | oui | oui | RAS |
+| 28 | Trésorerie | Geste guidé « Ajouter un compte bancaire » | 3 | oui | oui | RAS |
+| 29 | Trésorerie | Geste guidé « Noter une entrée ou une sortie d'argent » | 4 | oui | oui | RAS |
+| 30 | Trésorerie | Geste guidé « Rapprocher mon relevé bancaire » | 2 | oui | oui | Joli : « On s'est perdus de vue — M'y ramener » quand on pointe autre chose |
+| 31 | Trésorerie, Marges, Statistiques | « Visite de la page » | 5, 3, 7 | oui | oui | RAS |
+| 32 | Marges | Geste guidé « Suivre ce que rapporte un chantier » | 4 | oui | oui | RAS |
+| 33 | Statistiques, Marges | Gestes « Lire mes statistiques », « Savoir à partir de quand je gagne de l'argent » | 3, 2 | non testés (attendent un choix, pas de bouton Suivant) | ? | Bulle sans cadre au 1er pas |
+| 34 | Paie | Geste guidé « Déclarer un salarié » | 4 | oui | oui | Le bouton est « Embaucher » alors que la bulle dit « Créer mon premier salarié » ; un brut de 10 DT est accepté sans avertissement fort (une phrase dit « Le SMIG n'est pas réglé dans SkanFact : vérifie » — À VÉRIFIER) |
+| 35 | Paie | Geste guidé « Noter un congé ou une absence » | 4 | **non** (boucle) | **non** | Elle dit « Clique sur « + Congé ou absence » » : ce bouton n'existe pas (c'est « Une absence prévue » dans l'onglet Aujourd'hui) ; « M'y ramener » dépose sur un onglet où il n'y est pas non plus, et ça recommence : on ne peut que « Passer cette étape » |
+| 36 | Paie | Gestes « Accorder une avance » et « Établir les bulletins du mois » | 4, 2 | **non** | **non** | Même boucle : « Clique sur + Avance » sur l'onglet Le mois / L'équipe, sans bouton ; la bulle est au milieu de l'écran, sans cadre |
+| 37 | Paie | Geste guidé « Pointer à la main » | 5 | en partie (la dernière étape attend un clic sur une case) | oui | Démarre sur « On s'est perdus de vue » : à chaque lancement il faut cliquer « M'y ramener » |
+| 38 | Fiche salarié | Geste guidé « Établir une attestation de travail » | 5 | oui | oui | Fin : « Lis ce que la fenêtre te dit, puis ferme-la » (bien) |
 
 ## Fil de l'eau
 
@@ -41,3 +67,20 @@
 - Menu de départ : Accueil, Factures, Devis, Clients, Relances ; Vendre, Articles et stock, Argent. « Essai : 30 jours ».
 - Page « Me guider » (boussole en bas à gauche) : très riche — 48 gestes guidés rangés par thème, 32 visites de page, « Tes réussites » (9). **Détails** : « 0 / 32 page découverte » (grammaire) ; « 2 / 48 gestes guidés réussis » alors que je n'en ai fait aucun ; « Compléter ma fiche société » proposé alors que la réussite « Fiche société complète » est déjà cochée ; des guides sont proposés pour des modules fermés (Achats, Personnel, Stock) et « La caisse » a sa visite de page alors qu'elle est « à venir ».
 - Un guide dont le prérequis manque l'écrit clairement (« Pas encore : il te faut d'abord un salarié… » + « D'abord : déclarer un salarié ») : excellent.
+
+## Idées (au fil de l'eau)
+
+- **Me guider / Accueil « Tes premiers pas »** : mettre vraiment un bouton « Me guider » à côté de chaque étape (la visite le promet) ; pour moi, débutant, ça supprime le détour par la boussole en bas à gauche.
+- **Ajouter un client (guide)** : ouvrir « Plus de détails » avant d'en parler. Je verrais le champ dont on me parle.
+- **Tous les modules** : les modules non cochés sont grisés comme s'ils étaient désactivés ; un petit bouton « Ajouter au menu » visible lèverait le doute.
+- **Me guider** : masquer ou marquer « module fermé : l'ouvrir ? » les guides d'un module que je n'ai pas activé (Paie, Stock…), et la visite de « La caisse » tant que la caisse n'existe pas.
+- **Guide « Saisir une facture d'achat »** : une étape « Écris une ligne » avant « Enregistrer ».
+- **Guide « Joindre un justificatif »** : montrer le bouton « Joindre » et non l'œil.
+- **Guide « Régler un fournisseur »** : continuer dans la fenêtre au lieu de se mettre en pause.
+- **Liste des tableaux** (Factures) : agréable, claire, raccourcis clavier visibles en pied de page ; garder.
+- **Formulaire de ligne d'achat** : colonnes « Destination » et « Déduct. » sont du jargon pour un débutant : mettre « Pour quoi ? (charge / stock / matériel) » et « TVA récupérable ».
+- **Paie / guides** : quand un guide démarre, qu'il ouvre lui-même le bon onglet (Aujourd'hui > Congés et absences) ; sinon une bulle qui dit « Clique sur + Congé ou absence » devant un écran sans ce bouton fait croire que c'est moi qui me trompe.
+- **Page Paie** : l'écran est très beau (onglets, bandeau des mois, cartes « Une absence prévue / Une avance / Un document / Un départ ») ; garder.
+- **Fiche salarié** : « L'arrivée de Karim » avec cases à cocher et à vérifier est parfait pour un débutant ; garder.
+- **Guides** : mettre en tête de « Me guider » un seul gros bouton « Continuer : prochain guide conseillé » pour l'utilisateur qui ne sait pas par où commencer.
+- **Menu « Au quotidien »** : quand j'ajoute un module, un autre élément disparaît de la liste (Relances, puis Clients, puis Devis). Je perds mes repères ; un bandeau « Clients est passé dans Vendre » ou un menu qui ne bouge pas serait plus rassurant.
