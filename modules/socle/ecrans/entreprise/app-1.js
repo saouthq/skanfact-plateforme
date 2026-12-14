@@ -3451,7 +3451,9 @@
   // croira l'avoir trouvée par hasard et ne saura pas la retrouver demain.
   function bandeauModule(active) {
     const p = C.pageById(active);
-    if (!p || !p.module || !data) return;
+    // (essai sur la production, 14/12/2026) Une page « à venir » ou fermée (la caisse) n'est pas une page qui « marche
+    // normalement » : le bandeau le disait au-dessus de « Caisse arrive bientôt ».
+    if (!p || !p.module || !data || pageCachee(active)) return;
     const choisis = company().modules;
     if (!Array.isArray(choisis) || choisis.includes(p.module)) return;
     const m = C.moduleById(p.module);

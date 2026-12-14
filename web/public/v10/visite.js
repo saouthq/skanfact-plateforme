@@ -2367,8 +2367,13 @@
     return out.filter(b => { const s = serieDe(b); if (!s) return true; if (vues.has(s)) return false; vues.add(s); return true; });
   }
   // Le titre d'un bloc : son intitulé, sans la bulle « i » ni les compteurs qui l'accompagnent.
+  // (essai sur la production, 14/12/2026) Les sélecteurs se lisent DANS L'ORDRE, et seulement sur un intitulé visible :
+  // `querySelector` d'une liste rend le premier du document, quel que soit le sélecteur qui le trouve. Sur les Paramètres,
+  // un bloc qui garde les volets des autres onglets (cachés) prenait le titre du premier, « Identité de l'entreprise »,
+  // pour l'onglet Envois comme pour L'application.
   const titreDe = el => {
-    const t = el.querySelector(':scope > h2, :scope > h3, :scope > .panel-head h2, :scope > header h2, h2, h3');
+    const t = [':scope > h2, :scope > h3', ':scope > .panel-head h2, :scope > header h2', 'h2, h3']
+      .map(sel => [...el.querySelectorAll(sel)].find(x => !x.closest('[hidden]') && x.getClientRects().length > 0)).find(Boolean);
     if (!t) return '';
     const c = t.cloneNode(true);
     c.querySelectorAll('button, .muted, .small, .pp-compte, .badge').forEach(x => x.remove());
@@ -2406,10 +2411,23 @@
         const barre = '#' + b.id;
         [...b.querySelectorAll('button[data-tab]')].filter(x => visible(x) && !x.disabled).forEach(t => {
           const cle = t.dataset.tab, nom = t.textContent.replace(/\s+/g, ' ').trim();
+          // (essai sur la production, 14/12/2026) Un onglet dont la lecture ne trouve rien à expliquer (« Ton compte », « Ton
+          // abonnement » sur les Paramètres) disparaissait de la visite une fois ouvert : le compte des chapitres fondait en
+          // route (« 1 sur 9 », « 2 sur 8 », « 3 sur 6 ») et l'onglet n'était jamais nommé. Il garde son chapitre : une
+          // bulle sur l'onglet lui-même, avec ce qu'il range.
+          const surLOnglet = () => {
+            let x = null;
+            try { x = hote.expliquer(t); } catch (_) { x = null; }
+            return [{ cible: `${barre} button[data-tab="${cle}"]`, titre: nom,
+              texte: (x && x.texte) || `L'onglet « ${h(nom)} » : ce qu'il range se lit tel quel, sans bouton à expliquer.` }];
+          };
           out.push({
             chapitre: nom, titre: nom,
             avant: () => ouvrirOnglet(barre, cle),
-            deplier: () => etapesDeLaVue({ racine: o.racine, exclure: [o.exclure, '.page-head', barre].filter(Boolean).join(', '), onglets: false })
+            deplier: () => {
+              const lu = etapesDeLaVue({ racine: o.racine, exclure: [o.exclure, '.page-head', barre].filter(Boolean).join(', '), onglets: false });
+              return lu.length ? lu : surLOnglet();
+            }
           });
         });
         break;       // la suite de la page appartient aux onglets : elle se lit dans chacun
