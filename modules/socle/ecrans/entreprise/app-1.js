@@ -11781,7 +11781,7 @@
   // Compléter une fiche ou reprendre un exemple est une INFORMATION, pas une alerte : en bleu, jamais
   // en orange — du orange sur une situation normale apprend à ignorer l'orange (8.0.1 ; vu à la souris
   // sur « exemple repris »). Seul le refus est rouge.
-  const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'] };
+  const STATUTS_IMPORT = { nouveau: ['b-paid', 'entre'], complete: ['b-due', 'complétée'], existe: ['', 'déjà là'], remplace: ['b-due', 'exemple repris'], doublon: ['', 'en double'], refus: ['b-late', 'refusée'], autre: ['', 'à part'] };
   async function importerTableau(type, done, prerempli) {
     // (1.387.67, ENTACHATS-22) Un commerce importe des ARTICLES : « 3 nouvelles prestations » pour du sucre et de l'huile
     // parlait le métier d'un autre. Les mots suivent ceux du Catalogue (`motsCatalogue`).
@@ -11823,6 +11823,8 @@
         if (p.remplaces) morceaux.push(`${pl(p.remplaces, 'exemple de l\'assistant', 'exemples de l\'assistant')} ${p.remplaces > 1 ? 'prennent' : 'prend'} tes prix`);
         if (p.inchanges) morceaux.push(`${pl(p.inchanges, 'ligne')} déjà dans ${T.chez}, sans rien à ajouter`);
         if (p.doublons) morceaux.push(`${pl(p.doublons, 'ligne')} en double dans ta liste`);
+        // (1.390.273) Une liste de tiers mêlés (la colonne « Type » d'un ancien logiciel) : l'autre moitié se dit, et où elle va.
+        if (p.autres) morceaux.push(`<span id="imp-autres">${pl(p.autres, p.autreGenre === 'fournisseurs' ? 'fournisseur' : 'client')} laissé${p.autres > 1 ? 's' : ''} de côté : importe le même fichier dans tes ${h(p.autreGenre)}</span>`);
         if (p.refus) morceaux.push(`<span class="warn-text">${pl(p.refus, 'ligne refusée', 'lignes refusées')}</span>`);
         const statut = l => l.statut === 'existe' && l.complete.length ? 'complete' : l.statut;
         // Une ligne en double n'est ni une faute ni une alerte : c'est une ligne que SkanFact ne

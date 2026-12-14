@@ -36238,6 +36238,18 @@ prouver $'V10GW une balance importée fait grandir la fenêtre et sauter « Cré
   $'<div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto">' \
   $'<div class="scroll-x" id="rf-tab">' \
   $'une balance de fin d\'année se reprend par ses soldes'
+prouver $'V10GX un fournisseur d\'une liste de tiers mêlés devient un client' modules/socle/moteur/core-2.js \
+  $'if (genre && genre !== type) {' \
+  $'if (false && genre && genre !== type) {' \
+  $'dans les clients : les fournisseurs sont laissés de côté'
+prouver $'V10GY « Type » d\'une liste Sage devient la catégorie de prix du client' modules/socle/moteur/core-2.js \
+  $'const cat = typeEnCategorie ? \'\' : lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
+  $'const cat = lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
+  $'dans les clients : les fournisseurs sont laissés de côté'
+prouver $'V10GZ l\'import ne dit pas où va l\'autre moitié d\'une liste de tiers' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (p.autres) morceaux.push(' \
+  $'if (false) morceaux.push(' \
+  $'importe ses fournisseurs depuis un CSV'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

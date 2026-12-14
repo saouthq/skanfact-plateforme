@@ -107,6 +107,31 @@ describe('les fournisseurs repris d\'un tableur, à la souris', () => {
     await expect.poll(() => p.locator('#toast').innerText()).toBe('Import annulé : rien n\'a changé.');
     await expect.poll(fournisseurs, { timeout: 15_000 }).toEqual([]);
     await expect.poll(async () => net(await p.locator('#view').innerText())).not.toMatch(/Transports Ben Ali/);
+
+    // (1.390.273, l'essai du comptable qui garde Sage) Les tiers de son ancien logiciel, clients et fournisseurs mêlés, avec
+    // leur colonne « Type » : seuls les fournisseurs entrent, et l'autre moitié se dit, avec où elle va.
+    await p.locator('#vide-import-f').click();
+    await expect.poll(() => fenetre.locator('h2').first().innerText()).toMatch(/^Importer mes fournisseurs/);
+    const sage = path.join(dossier, 'tiers-sage.csv');
+    fs.writeFileSync(sage, Buffer.from([
+      'Code;Intitulé;Type;Ville',
+      'C0001;Hôtel Ulysse;Client;Houmt Souk',
+      'F0001;Poissonnerie El Bahr;Fournisseur;Ajim',
+      'C0002;Restaurant Haroun;Client;Houmt Souk',
+      'F0002;Minoterie du Sud;Fournisseur;Gabès',
+    ].join('\r\n'), 'utf8'));
+    const sel2 = p.waitForEvent('filechooser');
+    await fenetre.locator('#imp-fichier').click();
+    await (await sel2).setFiles(sage);
+    await expect.poll(async () => net(await fenetre.locator('.imp-bilan').innerText()))
+      .toBe('2 nouveaux fournisseurs · 2 clients laissés de côté : importe le même fichier dans tes clients');
+    expect(net(await fenetre.locator('#imp-ok').innerText())).toBe('Importer 2 fournisseurs');
+    expect((await fenetre.locator('#imp-apercu tbody .badge').allInnerTexts()).map(net)).toEqual(['à part', 'entre', 'à part', 'entre']);
+    await p.screenshot({ path: path.join(PHOTOS, 'fournisseurs-tableur-3-type.png') });
+    await fenetre.locator('#imp-ok').click();
+    await expect.poll(() => p.locator('#toast').innerText()).toMatch(/^2 fournisseurs importés/);
+    await expect.poll(async () => (await admin.query(`select contenu->>'name' as n from socle.dossier_v10 where entreprise = $1 and collection = 'suppliers' order by 1`, [ent])).rows.map((x: { n: string }) => x.n), { timeout: 15_000 })
+      .toEqual(['Minoterie du Sud', 'Poissonnerie El Bahr']);
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 120_000);
