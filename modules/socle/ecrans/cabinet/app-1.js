@@ -7794,6 +7794,10 @@
   // Les deux gestes du comptable sur une écriture. Chacun DEMANDE d'abord et dit ce qu'il fait —
   // valider est irréversible (le numéro est pris pour toujours), contre-passer laisse une trace
   // dans le journal que personne ne pourra effacer.
+  // (1.390.249) Ce que valider dans un mois DÉJÀ DÉPOSÉ veut dire, dit avant le geste, par une phrase pour l'écriture
+  // seule et pour le lot (app-2, validerLe lot).
+  const phraseMoisDepose = plusieurs => `${plusieurs ? 'validées, elles entrent' : 'validée, elle entre'} au livre d'un mois dont la déclaration est déjà déposée. Ce qui a été déposé ne change pas ; si ${plusieurs ? 'l\'une porte' : 'elle porte'} de la TVA ou une retenue, la déclaration du mois le dira et proposera son complément.`;
+  const moisDeposeDe = e => { const d = lireLivreFd(livresState.livre).decl[String(e.date || '').slice(0, 7)]; return !!(d && d.deposee); };
   async function validerEcriture(root, dossier, e) {
     // Ce qu'on valide se NOMME (T-51). La fenêtre écrivait « AC — » sur une pièce sans référence ni
     // libellé : on lisait un tiret et on cliquait. Ce qui manque est écrit en toutes lettres — et la
@@ -7804,7 +7808,7 @@
       `<p><b>${quoi}</b>${e.libelle ? ' — ' + esc(e.libelle) : ''}</p>
        <p class="small muted">Elle prendra son numéro dans le livre-journal et <b>ne pourra plus être modifiée</b> :
        on corrige une écriture validée en la contre-passant, jamais en la réécrivant. C'est ce qui fait qu'un
-       livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${e.justifClient === false ? `<p class="small" id="ecr-sans-justif"><b>Cet achat du client n'a pas de justificatif.</b> Tu peux valider quand même, ou le lui demander d'abord (le menu de la ligne, « Demander le justificatif »).</p>` : ''}`, 'Valider');
+       livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${moisDeposeDe(e) ? `<p class="small" id="ecr-mois-depose"><b>${esc(cap(moisLong(String(e.date || '').slice(0, 7))))} est déjà déposé.</b> ${cap(phraseMoisDepose(false))}</p>` : ''}${e.justifClient === false ? `<p class="small" id="ecr-sans-justif"><b>Cet achat du client n'a pas de justificatif.</b> Tu peux valider quand même, ou le lui demander d'abord (le menu de la ligne, « Demander le justificatif »).</p>` : ''}`, 'Valider');
     if (!ok) return;
     try {
       const r = await api.valider(dossier.id, livresState.annee, e.id);
@@ -9565,7 +9569,9 @@
       ? ` Rouvert ${pl(ex.reouvertures.length, 'fois', 'fois')} — ${esc((ex.reouvertures[ex.reouvertures.length - 1] || {}).motif || '')}` : ''}</p>`
     : echecs.length
       ? `<div class="warn-box mb"><b>${pl(echecs.length, 'contrôle', 'contrôles')} ${echecs.length > 1 ? 'signalent' : 'signale'} quelque chose.</b>
-           Ils ne bloquent pas : un exercice clos avec des manques signalés vaut mieux qu'un exercice jamais clos.</div>`
+           ${echecs.some(c => c.id === 'brouillard')
+    ? `<span id="cl-bloque">${echecs.length > 1 ? 'Un seul bloque' : 'Il bloque'} la clôture : les pièces au brouillard, qui n'entrent dans aucun état — valide-les ou supprime-les.${echecs.length > 1 ? ' Les autres ne bloquent pas : un exercice clos avec des manques signalés vaut mieux qu\'un exercice jamais clos.' : ''}</span>`
+    : 'Ils ne bloquent pas : un exercice clos avec des manques signalés vaut mieux qu\'un exercice jamais clos.'}</div>`
       : `<p class="small ligne-ok mb" id="cl-ok"><span aria-hidden="true">✓</span> ${
         /* Le compte se LIT sur la liste : sept contrôles quand le cabinet tient le registre des biens
            (le tableau d'amortissement contre le 28, 10.10.0), six sinon. « Les six » écrit en dur

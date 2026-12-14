@@ -33600,7 +33600,7 @@ prouver 'v10 1.390.91 a : le barème du poste cru sur parole' serveur/v10/paie.t
   "$V10N1"
 
 V10O1='la contrepartie d'\''une ligne de relevé n'\''est jamais le compte de banque du relevé (UXC-4)'
-V10O2='un lot ne valide pas les écritures d'\''un mois déposé : elles restent au brouillard et se nomment (UXC-6)'
+V10O2='un lot ne valide pas à l'\''insu du comptable les écritures d'\''un mois déposé'
 prouver 'v10 1.390.92 a : la banque contre elle-même' modules/socle/ecrans/cabinet/app-2.js \
   '          if (compte === String(R.compte)) return refus(' '          if (false) return refus(' \
   "$V10O1"
@@ -35775,6 +35775,21 @@ prouver $'V10FK la phrase dit encore « dans les mouvements »' modules/socle/ec
   $'    if (balance && porte.length && !(p.du && p.du > debutEx)) {' \
   $'    if (false) {' \
   $'la balance dit sa balance d\'ouverture'
+
+# 1.390.249 — valider dans un mois déjà déposé : une seule règle, dite avant ; le bandeau de l'exercice dit ce qui bloque.
+V10FL=$'le bandeau dit ce qui bloque ; l\'écriture seule prévient ; le lot demande, laisse ou valide'
+prouver $'V10FL « ils ne bloquent pas » au-dessus d\'un bouton éteint' modules/socle/ecrans/cabinet/app-1.js \
+  $'           ${echecs.some(c => c.id === \'brouillard\')' \
+  $'           ${false' \
+  "$V10FL"
+prouver $'V10FL l\'écriture seule validée dans un mois déposé sans un mot' modules/socle/ecrans/cabinet/app-1.js \
+  $'livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${moisDeposeDe(e) ?' \
+  $'livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${false ?' \
+  "$V10FL"
+prouver $'V10FL le lot refuse toujours le mois déposé' modules/socle/ecrans/cabinet/app-2.js \
+  $'    const aValider = aussi ? cibles : cibles.filter(e => !deposes.includes(e));' \
+  $'    const aValider = cibles.filter(e => !deposes.includes(e));' \
+  "$V10FL"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

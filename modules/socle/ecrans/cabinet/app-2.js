@@ -4998,7 +4998,7 @@
     const cas = enAttente.length ? `<div class="bandeau ambre lot-cas" id="lot-attente">${EC_IC.alerte}<span class="txt"><b>${esc(enAttente.slice(0, 3).map(e => e.piece || e.libelle || '—').join(', '))}${enAttente.length > 3 ? '…' : ''} ${enAttente.length > 1 ? 'passent' : 'passe'} par le compte d'attente</b><span>${enAttente.length > 1 ? 'Validées, elles y restent' : 'Validée, elle y reste'} jusqu'à ce que ${dossier.manual ? 'tu saches ce que c\'est' : `${esc(qui)} dise ce que c'est`} ; « Imputer » ${enAttente.length > 1 ? 'les corrigera' : 'la corrigera'} par une écriture, sans ${enAttente.length > 1 ? 'les' : 'la'} modifier.</span></span></div>` : '';
     const verif = !fausses.length && !deposes.length
       ? `<p class="small lot-ok" id="lot-verif">${une ? 'Elle est équilibrée et ne tombe pas sur un mois déposé.' : 'Toutes sont équilibrées ; aucune ne tombe sur un mois déposé.'}</p>`
-      : `<p class="small" id="lot-verif">${fausses.length ? `${pl(fausses.length, 'ne tombe pas juste', 'ne tombent pas juste')}` : ''}${fausses.length && deposes.length ? ' ; ' : ''}${deposes.length ? `${pl(deposes.length, 'tombe sur un mois déposé', 'tombent sur un mois déposé')}` : ''} : ${fausses.length + deposes.length > 1 ? 'elles ne seront pas validées, et te seront nommées' : 'elle ne sera pas validée, et te sera nommée'}.</p>`;
+      : `<p class="small" id="lot-verif">${fausses.length ? `${pl(fausses.length, 'ne tombe pas juste', 'ne tombent pas juste')}` : ''}${fausses.length && deposes.length ? ' ; ' : ''}${deposes.length ? `${pl(deposes.length, 'tombe sur un mois déposé', 'tombent sur un mois déposé')}` : ''} : ${fausses.length ? (fausses.length + deposes.length > 1 ? 'elles ne seront pas validées, et te seront nommées' : 'elle ne sera pas validée, et te sera nommée') : (deposes.length > 1 ? 'la question suivante te demandera si elles se valident aussi' : 'la question suivante te demandera si elle se valide aussi')}.</p>`;
     const ok = await confirmDialog(`Valider ${une ? 'l\'écriture' : `les ${cibles.length} écritures`} ${quoi} ?`,
       `<div class="lot-fen">${liste}${enDemande.length ? `<div class="bandeau ambre lot-cas" id="lot-demande">${EC_IC.alerte}<span class="txt"><b>${esc(enDemande.map(e => e.piece || e.libelle || '—').join(', '))} ${enDemande.length > 1 ? 'restent' : 'reste'} au brouillard</b><span>${enDemande.length > 1 ? 'Leur date est demandée' : 'Sa date est demandée'} à ${esc(prenomCl(dossier.contact) || 'le client')} : ${enDemande.length > 1 ? 'validées, elles ne changeraient' : 'validée, elle ne changerait'} plus de mois.</span></span></div>` : ''}${cas}${une
         ? '<p class="small muted lot-regle">Une écriture validée reçoit son numéro et ne se modifie plus : une erreur se contre-passe.</p>'
@@ -5008,8 +5008,17 @@
     // (1.390.92, revue du 30/11, UXC-6) La fenêtre promet que les écritures d'un mois DÉPOSÉ restent au brouillard : elles
     // partaient quand même dans le lot, se validaient et se numérotaient dans un mois déjà déclaré. Elles ne partent plus,
     // et le compte rendu les nomme avec les refusées du serveur.
-    const aValider = cibles.filter(e => !deposes.includes(e));
-    const gardees = deposes.map(e => ({ journal: e.journal, piece: e.piece, date: e.date,
+    // (1.390.249, essai A du 02/01/2029) UNE règle pour le lot et pour l'écriture seule. Le lot refusait toujours une
+    // écriture d'un mois déposé, « Valider cette écriture » l'acceptait sans un mot : les écritures nées après le dépôt
+    // (un relevé rapproché plus tard, un complément) restaient au brouillard pour toujours, et l'exercice ne se clôturait
+    // plus. Le lot DEMANDE : validées, elles entrent au livre de leur mois (le complément de la déclaration les reprend
+    // si elles portent de la TVA) ; laissées, elles restent au brouillard et se nomment.
+    const aussi = deposes.length ? await confirmDialog(deposes.length > 1 ? `${deposes.length} écritures tombent sur un mois déjà déposé` : 'Une écriture tombe sur un mois déjà déposé',
+      `<div id="lot-deposes"><p>${esc([...new Set(deposes.map(e => cap(moisLong(String(e.date || '').slice(0, 7)))))].join(', '))} : ${phraseMoisDepose(deposes.length > 1)}</p>
+       <p class="small muted">${esc(deposes.slice(0, 6).map(e => e.piece || e.libelle || '—').join(', '))}${deposes.length > 6 ? '…' : ''}</p></div>`,
+      deposes.length > 1 ? 'Les valider aussi' : 'La valider aussi', false, 'Laisser au brouillard') : false;
+    const aValider = aussi ? cibles : cibles.filter(e => !deposes.includes(e));
+    const gardees = (aussi ? [] : deposes).map(e => ({ journal: e.journal, piece: e.piece, date: e.date,
       motif: `${cap(moisLong(String(e.date || '').slice(0, 7)))} est déjà déclaré : elle reste au brouillard (une écriture validée ne changerait plus la déclaration déposée)` }));
     if (!aValider.length) { await infoDialog('Validation', [`${pl(gardees.length, 'écriture reste', 'écritures restent')} au brouillard :`, ...gardees.slice(0, 10).map(x => `  • ${x.journal} ${x.piece || '(sans pièce)'} du ${fmtJour(x.date)} : ${x.motif}`)].join('\n')); return; }
     try {

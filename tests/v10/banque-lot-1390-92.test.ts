@@ -15,10 +15,13 @@ describe('1.390.92 — la banque et le lot du Cabinet', () => {
     expect(corps).toMatch(/if \(compte === String\(R\.compte\)\) return refus\(\$\('\[name=compte\]', rootModal\), `La contrepartie ne peut pas être le compte \$\{compte\} lui-même/);
   });
 
-  it('un lot ne valide pas les écritures d\'un mois déposé : elles restent au brouillard et se nomment (UXC-6)', () => {
+  // (1.390.249) Le lot DEMANDE pour un mois déposé : laissées, elles restent au brouillard et se nomment (la promesse de
+  // la fenêtre, UXC-6) ; « les valider aussi » les fait partir (tests/web/mois-depose-1390-249.test.ts, à la souris).
+  it('un lot ne valide pas à l\'insu du comptable les écritures d\'un mois déposé : laissées, elles restent au brouillard et se nomment (UXC-6)', () => {
     const corps = tranche('const deposes = cibles.filter(', 'if (r.refusees.length) await infoDialog(');
     expect(corps.length).toBeGreaterThan(1000);
-    expect(corps).toContain('const aValider = cibles.filter(e => !deposes.includes(e));');
+    expect(corps).toContain('const aValider = aussi ? cibles : cibles.filter(e => !deposes.includes(e));');
+    expect(corps).toContain("deposes.length > 1 ? 'Les valider aussi' : 'La valider aussi', false, 'Laisser au brouillard') : false;");
     expect(corps).toContain('ids: aValider.map(e => e.id)');
     expect(corps).not.toContain('ids: cibles.map(e => e.id)');
     expect(corps).toContain('const r = { ...r0, refusees: [...(r0.refusees || []), ...gardees] };');
