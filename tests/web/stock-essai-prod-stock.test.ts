@@ -1,0 +1,210 @@
+// Ce que l'essai « stock » de la production (Hatem, un négociant de Sfax, 14/12/2026) a trouvé à l'écran, et ce que les
+// écrans tiennent depuis, joué à la souris :
+//   - la nouvelle facture d'un client réglé à 60 jours sur sa fiche reste « à 60 jours » (elle repartait à 30 à la frappe
+//     suivante : le champ caché gardait l'échéance des réglages) ; le client de passage, qui paie sur place, est « à réception » ;
+//   - un dépôt en négatif se voit dans « Stocks négatifs » et dans les alertes, avec « Transférer… » prérempli depuis le
+//     dépôt qui en a ; la fenêtre dit ce que le dépôt de départ a ; le message nomme l'article et l'unité, élidé ;
+//   - filtrée sur un dépôt, la colonne « Valeur » est celle du dépôt ;
+//   - la référence d'un règlement par traite demande le n° de la traite, pas « n° du virement, du chèque… » ;
+//   - la pastille d'une relance dit « Relance à envoyer » ; « Le lien seul », quand le navigateur refuse le presse-papiers,
+//     montre le lien à copier à la main (il ne disait que « Impossible d'accéder au presse-papiers »).
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+
+type Obj = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
+const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+const jourTunis = (decalage = 0) => new Date(Date.now() + decalage * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
+const fr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+
+describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif d\'un dépôt, la valeur d\'un dépôt', () => {
+  let navigateur: Browser;
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-stock-essai-'));
+  let jeton = '';
+  let ent = '';
+  beforeAll(async () => {
+    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
+    navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
+    const email = `hatem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Hatem', motDePasse: 'Un-bon-mot-de-passe' });
+    jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    ent = String((await api('POST', '/entreprises-essai', jeton)).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
+    const auj = jourTunis();
+    const disj = { label: 'Disjoncteur 16 A', description: '', unit: 'pièce', vatRate: 19, itemId: 'dj16' };
+    // 120 disjoncteurs reçus à Sakiet Ezzit (17,385 l'un) ; 27 sortis du dépôt principal, qui n'en avait aucun.
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'depots', cle: 'sakiet', rang: 0, revision: null, contenu: { id: 'sakiet', nom: 'Entrepôt Sakiet Ezzit' } },
+      { collection: 'clients', cle: 'jasmins', rang: 0, revision: null, contenu: { id: 'jasmins', name: 'Hôtel Les Jasmins', paymentTermsDays: 60 } },
+      { collection: 'clients', cle: 'sud', rang: 1, revision: null, contenu: { id: 'sud', name: 'Chantiers du Sud', paymentTermsDays: '' } },
+      { collection: 'suppliers', cle: 's1', rang: 0, revision: null, contenu: { id: 's1', name: 'Électro Distribution Tunis' } },
+      { collection: 'catalog', cle: 'dj16', rang: 0, revision: null, contenu: { id: 'dj16', label: 'Disjoncteur 16 A', unit: 'pièce', unitPrice: { '~n': '24.65' }, vatRate: 19, tracked: true } },
+      { collection: 'purchases', cle: 'p1', rang: 0, revision: null, contenu: { id: 'p1', kind: 'facture', number: 'FA-7731', date: auj, supplierId: 's1', currency: 'DT', category: 'Achats de marchandises',
+        fees: 0, withholdingRate: 0, depotId: 'sakiet', createdAt: Date.now(), lines: [{ ...disj, qty: 120, unitPrice: { '~n': '17.385' }, destination: 'stock' }] } },
+      { collection: 'stockAdjustments', cle: 'casse', rang: 0, revision: null, contenu: { id: 'casse', date: auj, itemId: 'dj16', qty: -27, unitCost: '', source: 'casse', depotId: 'principal', reference: '', note: 'Sortie au comptoir', createdAt: Date.now() } },
+    ] })).statut).toBe(200);
+  }, 120_000);
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
+
+  async function api(methode: string, chemin: string, jet?: string, corps?: unknown) {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jet ? { authorization: `Bearer ${jet}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }), signal: AbortSignal.timeout(20_000),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Obj };
+  }
+  const contexte = async (): Promise<BrowserContext> => {
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    await cx.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
+    return cx;
+  };
+  const plusTard = async (p: Page) => {
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+  };
+  const ouvrir = async (p: Page, route: string) => {
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}${route}`);
+    await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await plusTard(p);
+  };
+
+  it('la facture de l\'Hôtel Les Jasmins reste à 60 jours après la frappe ; le client de passage est à réception', async () => {
+    const cx = await contexte();
+    let p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/doc/new/facture');
+    await p.locator('#ed-pq-q').fill('Jasmins');
+    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    const echeance = () => p.locator('#ed-ech').innerText().then(net);
+    await expect.poll(echeance, { timeout: 10_000 }).toBe(`à 60 jours · ${fr(jourTunis(60))}`);
+    // La frappe suivante dans l'en-tête relit tout le formulaire : l'échéance ne repart pas à 30 jours.
+    await p.locator('input[name=subject]').fill('Fournitures électriques de décembre');
+    await p.locator('input[name=subject]').press('Tab');
+    await expect.poll(echeance).toBe(`à 60 jours · ${fr(jourTunis(60))}`);
+    expect(await p.locator('input[name=dueDate]').inputValue()).toBe(jourTunis(60));
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-1-facture-60-jours.png') });
+    // « Changer » pour Chantiers du Sud, sans délai à lui : l'échéance que l'application avait posée reprend celle des
+    // réglages (elle gardait les 60 jours de l'hôtel).
+    await p.locator('#ed-client').getByRole('button', { name: 'Changer', exact: true }).click();
+    await p.locator('#ed-pq-q').fill('Chantiers');
+    await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    await expect.poll(echeance, { timeout: 10_000 }).toBe(`à 30 jours · ${fr(jourTunis(30))}`);
+    expect(await p.locator('input[name=dueDate]').inputValue()).toBe(jourTunis(30));
+
+    // Le client de passage paie sur place : sa facture est à réception, et le reste après la frappe (un autre poste : la
+    // facture commencée ici se proposerait à « Nouvelle facture »).
+    await cx.close();
+    const cx2 = await contexte();
+    p = await cx2.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/doc/new/facture');
+    await p.locator('#ed-pq-q').fill('Comptoir');
+    await p.locator('#ed-pq-passage').click();
+    await expect.poll(echeance, { timeout: 10_000 }).toBe(`à réception · ${fr(jourTunis())}`);
+    await p.locator('input[name=subject]').fill('Vente au comptoir');
+    await p.locator('input[name=subject]').press('Tab');
+    await expect.poll(echeance).toBe(`à réception · ${fr(jourTunis())}`);
+    expect(await p.locator('input[name=dueDate]').inputValue()).toBe(jourTunis());
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-2-passage.png') });
+    expect(erreurs).toEqual([]);
+    await cx2.close();
+  }, 120_000);
+
+  it('l\'entrepôt principal à −27 : le compteur et l\'alerte le disent, « Transférer… » le comble ; la valeur se lit dépôt par dépôt', async () => {
+    const cx = await contexte();
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/stock');
+    await expect.poll(async () => net(await p.locator('#st-resume [data-stat=neg]').innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/^Stocks négatifs.* 1 /);
+
+    // L'état filtré sur l'entrepôt de Sakiet Ezzit : 120 × 17,385 = 2 086,200, pas la valeur des 93 de tous les dépôts.
+    await p.locator('#st-depot').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
+    await expect.poll(async () => net(await p.locator('#st-body thead').innerText()), { timeout: 10_000 }).toContain('Valeur du dépôt');
+    const ligne = net(await p.locator('#st-body tr[data-iid="dj16"]').innerText());
+    expect(ligne).toContain('2 086,200');
+    expect(ligne).not.toContain('1 616,805');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-3-valeur-depot.png') });
+
+    await p.locator('#st-tabs button[data-tab="alertes"]').click();
+    const alerte = p.locator('#st-body tr[data-see="dj16"]');
+    await expect.poll(async () => net(await alerte.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Négatif dans un dépôt : -27 pièces dans Dépôt principal');
+    expect(net(await alerte.innerText())).toContain('120 sont dans Entrepôt Sakiet Ezzit');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-4-alerte-depot.png') });
+    await alerte.locator('[data-transferer]').click();
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fen.locator('#tr-dispo').innerText().then(net), { timeout: 10_000 }).toBe(`Entrepôt Sakiet Ezzit en a 120 pièces le ${fr(jourTunis())}.`);
+    expect(await fen.locator('select[name=de] option:checked').innerText()).toBe('Entrepôt Sakiet Ezzit');
+    expect(await fen.locator('select[name=vers] option:checked').innerText()).toBe('Dépôt principal');
+    expect(await fen.locator('input[name=qty]').inputValue()).toBe('27');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-5-transfert.png') });
+    await fen.locator('#tr-ok').click();
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 })
+      .toBe('Transfert enregistré : Disjoncteur 16 A, 27 pièces, d\'Entrepôt Sakiet Ezzit vers Dépôt principal.');
+    await expect.poll(() => p.locator('#st-body tr[data-see="dj16"]').count(), { timeout: 10_000 }).toBe(0);
+    await expect.poll(async () => net(await p.locator('#st-resume [data-stat=neg]').count().then(String))).toBe('0');
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
+  it('régler l\'achat par traite : la référence demande le n° de la traite', async () => {
+    const cx = await contexte();
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/achat/p1');
+    await p.locator('#pay2').click({ timeout: 15_000 });
+    const fen = p.locator('#modal-root .modal').last();
+    await fen.locator('[data-mode=traite]').click();
+    expect(await fen.locator('input[name=reference]').getAttribute('placeholder')).toBe('n° de la traite');
+    await fen.locator('[data-mode=cheque]').click();
+    expect(await fen.locator('input[name=reference]').getAttribute('placeholder')).toBe('n° du chèque');
+    await fen.locator('[data-mode=traite]').click();
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-6-traite.png') });
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 90_000);
+
+  it('le presse-papiers refusé : « Le lien seul » montre le lien à copier à la main ; la pastille dit « Relance à envoyer »', async () => {
+    const jour = (n: number) => jourTunis(n);
+    const client = { id: 'jasmins', name: 'Hôtel Les Jasmins', paymentTermsDays: 60 };
+    const f = { id: 'f-rel', type: 'facture', number: '', date: jour(-75), dueDate: jour(-15), clientId: 'jasmins', subject: 'Fournitures électriques', status: 'brouillon',
+      lines: [{ label: 'Disjoncteur 16 A', description: '', qty: 20, unit: 'pièce', unitPrice: { '~n': '24.65' }, vatRate: 19 }], discountRate: 0,
+      applyStamp: false, withholdingRate: 0, currency: 'DT', exchangeRate: '', payments: [], stampFee: 0, regimeTva: 'reel' };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'documents', cle: f.id, rang: 9, revision: null, contenu: f }] })).statut).toBe(200);
+    const e = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: f, client, revision: 1, rang: 9, netAPayer: '586.670' });
+    expect(e.statut, JSON.stringify(e.corps)).toBe(200);
+    const cx = await contexte();
+    // Le navigateur refuse d'écrire dans le presse-papiers (une page sans permission, un navigateur ancien).
+    await cx.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: () => Promise.reject(new DOMException('refusé', 'NotAllowedError')) } }); });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (x) => erreurs.push(x.message));
+    await ouvrir(p, '#/relances');
+    const ligne = p.locator('#view tr').filter({ has: p.locator('[data-relancer]') }).first();
+    await expect.poll(async () => net(await ligne.innerText().catch(() => '')), { timeout: 15_000 }).toMatch(/15 j (Rappel|Relance|Dernière relance) à envoyer/);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-pastille.png') });
+    await ligne.locator('[data-relancer]').click();
+    await p.locator('#modal-root [data-canal=lien]').click({ timeout: 10_000 });
+    const copie = p.locator('#modal-root #copie-main');
+    await expect.poll(() => copie.inputValue().catch(() => ''), { timeout: 15_000 }).toMatch(/^https?:\/\/\S+$/);
+    expect(net(await p.locator('#modal-root .modal').last().innerText())).toContain('Le texte est sélectionné');
+    expect(await p.evaluate(() => { const c = document.querySelector('#copie-main') as HTMLInputElement | null; return c ? c.value.slice(c.selectionStart ?? 0, c.selectionEnd ?? 0) === c.value : false; })).toBe(true);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-7-lien-a-copier.png') });
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+});

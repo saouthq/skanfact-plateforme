@@ -14,7 +14,9 @@ describe('1.390.106 — la revue UXC du Cabinet', () => {
     const cab = lireEcran('v10/cabinet/app.js');
     const corps = tranche(cab, 'function etatDuDossier(d) {');
     expect(corps).toContain("if (r.lastMonth >= K.today().slice(0, 7)) return { texte: `${nom} en cours`, clos: false, r };");
-    expect(corps.indexOf('en cours')).toBeLessThan(corps.indexOf("'validé'"));
+    // (1.390.260) « pièces de mars validées » (sans cadenas) : le mois en cours se dit toujours avant.
+    expect(corps.indexOf('en cours')).toBeGreaterThan(-1);
+    expect(corps.indexOf('en cours')).toBeLessThan(corps.indexOf('validées'));
     expect(corps).not.toMatch(/aucun mois (saisi|écrit)/);
     expect(cab).toContain("r.lastMonth >= K.today().slice(0, 7) ? ' en cours' : r.lastDefinitive ? ' validé' : ''");
   });
