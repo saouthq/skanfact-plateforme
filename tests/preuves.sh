@@ -35964,8 +35964,8 @@ prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ec
   $'toast(`Transféré : ${pct(Number(v.qty))} de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
-  $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      if (touche) return;' \
-  $'    return mode => {\n      if (touche) return;' \
+  $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      especes(mode);\n      if (touche) return;' \
+  $'    return mode => {\n      especes(mode);\n      if (touche) return;' \
   $'la référence demande le n° de la traite'
 
 prouver $'V10ZN le presse-papiers refusé perd le lien' modules/socle/ecrans/entreprise/app-2.js \
@@ -36193,6 +36193,14 @@ prouver $'V10GL la balance exportée écrit « 0,000 » dans les cases vides' mo
   $'v === \'\' || (BAL && MONTANTS.includes(cle) && Math.abs(Number(v)) < 0.0005) ? \'\'' \
   $'v === \'\' ? \'\'' \
   $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GM des espèces sans caisse vont à la banque sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'const especes = phraseEspecesSansCaisse(form);' \
+  $'const especes = () => {};' \
+  $'la phrase sous les modes, la caisse créée d\'un geste'
+prouver $'V10GN la caisse créée depuis un paiement sans champ « Compte » ne reçoit pas les espèces' modules/socle/ecrans/entreprise/app-1.js \
+  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);' \
+  $'}' \
+  $'une seule banque (pas de champ « Compte »)'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

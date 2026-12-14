@@ -10960,13 +10960,54 @@
     const ref = form && $('input[name=reference]', form);
     if (ref && REFERENCE_DU_MODE[mode]) ref.placeholder = REFERENCE_DU_MODE[mode];
   };
+  // (1.390.268, agent B) Une banque, pas de caisse : « Espèces » rangeait l'argent du tiroir sur la banque sans un mot (le
+  // compte ne suit le mode que vers une caisse qui existe, et avec un seul compte il n'y a même pas de champ). La fenêtre le
+  // dit sous les modes (rien ne bouge au-dessus, sous le doigt qui vient de choisir), et la caisse naît d'un geste : le
+  // paiement y va dès qu'elle existe.
+  function phraseEspecesSansCaisse(form) {
+    const rien = () => {};
+    if (!form || !especesSansCaisse()) return rien;
+    const modes = $('.pf-modes', form);
+    const p = document.createElement('p');
+    p.className = `small pf-especes-sans-caisse${modes ? '' : ' span-2'}`;
+    p.hidden = true;
+    p.innerHTML = `<span>Pas encore de caisse : ces espèces seront rangées sur « <b data-compte-dit></b> », et la Trésorerie ne suivra pas le tiroir.</span>${peutComptes() ? ' <button type="button" class="btn btn-sm" data-creer-caisse>Créer ma caisse…</button>' : ''}`;
+    if (modes) modes.after(p); else form.append(p);
+    let mode = '';
+    const montrer = () => {
+      const sel = $('select[name=accountId]', form);
+      const choisi = sel && sel.value ? (data.accounts || []).find(a => a.id === sel.value) : null;
+      const ailleurs = sel && (sel.value === C.POCHE || (choisi && choisi.kind === 'caisse'));
+      $('[data-compte-dit]', p).textContent = choisi ? choisi.name || 'ton compte' : especesSansCaisse();
+      p.hidden = !(mode === 'especes' && especesSansCaisse() && !ailleurs);
+      const cache = $('input[type=hidden][data-compte-caisse]', form);
+      if (cache) cache.value = C.compteDuMode(data, mode) || '';
+    };
+    form.addEventListener('change', e => { if (e.target && e.target.name === 'accountId') montrer(); });
+    const b = $('[data-creer-caisse]', p);
+    if (b) b.onclick = () => accountForm(null, a => {
+      if (!a) return;
+      const sel = $('select[name=accountId]', form);
+      if (sel) {
+        if (![...sel.options].some(o => o.value === a.id)) sel.insertAdjacentHTML('beforeend', `<option value="${h(a.id)}">${h(a.name || 'Caisse')}</option>`);
+        if (mode === 'especes') { sel.value = a.id; form.dispatchEvent(new Event('change', { bubbles: true })); }
+      } else form.insertAdjacentHTML('beforeend', `<input type="hidden" name="accountId" data-compte-caisse value="">`);
+      montrer();
+      toast(`Caisse créée : ${mode === 'especes' ? 'ces espèces y vont' : 'les espèces y iront'}.`);
+    }, CAISSE_NEUVE());
+    mode = ($('[name=method]', form) || {}).value || '';
+    montrer();
+    return m => { mode = m; montrer(); };
+  }
   function compteSuitLeMode(form, garde) {
     const sel = $('[name=accountId]', form);
-    if (!sel) return mode => referenceSuitLeMode(form, mode);
+    const especes = phraseEspecesSansCaisse(form);
+    if (!sel) return mode => { referenceSuitLeMode(form, mode); especes(mode); };
     let touche = !!garde;
     sel.addEventListener('change', () => { touche = true; });
     return mode => {
       referenceSuitLeMode(form, mode);
+      especes(mode);
       if (touche) return;
       const id = C.compteDuMode(data, mode);
       // « — le compte par défaut — » (le bulletin, l'avance) dit déjà la banque : on ne le remplace pas par son nom.
