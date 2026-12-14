@@ -88,6 +88,24 @@ describe('l\'aller-retour par le tableur, à la souris', () => {
     const lignesExportees = exporte.replace(/^\uFEFF/, '').trim().split('\r\n');
     expect(lignesExportees.filter((l) => l.includes(';OD-2;'))).toEqual([';15/03/2026;OD;OD-2;6226;;Honoraires;250,500;0,000;', ';15/03/2026;OD;OD-2;401;;Honoraires;0,000;250,500;']);
 
+    // (1.390.267, essai B) La balance exportée s'écrit comme celle de Sage : pas de « 0,000 » dans une case vide, et une
+    // ligne « Total » à la fin, ses débits égaux à ses crédits.
+    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${cafe}/comptabilite/balance/2026`);
+    await expect.poll(() => p.locator('#view').innerText()).toMatch(/6132/);
+    await p.getByRole('button', { name: /^Exporter/ }).first().click();
+    const [bal] = await Promise.all([p.waitForEvent('download'), p.getByRole('menuitem', { name: /Exporter la balance/ }).click()]);
+    const balance = fs.readFileSync(await bal.path(), 'utf8').replace(/^\uFEFF/, '').trim().split('\r\n');
+    expect(balance[0]).toBe('Compte;Intitulé;Ouverture débit;Ouverture crédit;Mouvements débit;Mouvements crédit;Solde débiteur;Solde créditeur');
+    expect(balance.filter((l) => /(^|;)0,000(;|$)/.test(l))).toEqual([]);
+    expect(balance.find((l) => l.startsWith('6132;'))).toMatch(/^6132;[^;]*;;;700,000;;700,000;$/);
+    const tot = (balance.at(-1) ?? '').split(';');
+    expect(tot[0]).toBe('Total');
+    expect(tot[4]).toBe(tot[5]);
+    expect(tot[6]).toBe(tot[7]);
+    expect(tot[4]).toMatch(/^\d[\d ]*,\d{3}$/);
+    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${cafe}/comptabilite/journal/2026`);
+    await expect.poll(() => p.locator('#view').innerText()).toMatch(/OD-2/);
+
     // ── Corrigé comme dans un tableur ────────────────────────────────────────────────────────
     const corrige = lignesExportees.map((l) => (l.includes(';OD-2;') ? l.replaceAll('250,500', '260,750') : l.includes(';OD-1;') ? l.replaceAll('700,000', '710,000') : l))
       .concat([

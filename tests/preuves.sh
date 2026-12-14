@@ -36185,6 +36185,14 @@ prouver $'V10GJ « C\'est bien toi ? » ne dit pas que seul le dernier code vaut
   $'<span className="ent-aide ent-dernier">{phrase(\'ecran.courriel.dernier\')}</span>' \
   $'' \
   $'mot de passe oublié : proposé seulement si l\'e-mail peut partir'
+prouver $'V10GK la balance exportée sans ligne « Total »' modules/socle/ecrans/cabinet/app-2.js \
+  $'.concat(total ? [K.toCsvLine(cols.map(c => cell(total[c[0]], c[0])))] : [])' \
+  $'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GL la balance exportée écrit « 0,000 » dans les cases vides' modules/socle/ecrans/cabinet/app-2.js \
+  $'v === \'\' || (BAL && MONTANTS.includes(cle) && Math.abs(Number(v)) < 0.0005) ? \'\'' \
+  $'v === \'\' ? \'\'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

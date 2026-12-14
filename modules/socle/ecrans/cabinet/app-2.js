@@ -5692,9 +5692,15 @@
     // Un montant et une date au format de l'app entreprise (C2) : les colonnes se reconnaissent à leur
     // clé, jamais au type de la valeur — un n° de pièce ou de compte est aussi un nombre.
     const MONTANTS = ['debit', 'credit', 'ouvertureD', 'ouvertureC', 'soldeD', 'soldeC', 'soldeAbs'];
-    const cell = (v, cle) => v === '' ? '' : MONTANTS.includes(cle) ? K.csvMontant(v) : cle === 'date' ? K.csvDate(v) : String(v == null ? '' : v);
+    // (1.390.267, essai B) La balance s'écrit comme celle de Sage : une case à zéro reste vide (« 0,000 » partout noyait
+    // les vrais montants), et une ligne « Total » ferme le fichier, débit et crédit côte à côte.
+    const BAL = s.onglet === 'balance';
+    const cell = (v, cle) => v === '' || (BAL && MONTANTS.includes(cle) && Math.abs(Number(v)) < 0.0005) ? '' : MONTANTS.includes(cle) ? K.csvMontant(v) : cle === 'date' ? K.csvDate(v) : String(v == null ? '' : v);
+    const total = BAL && rows.length ? Object.fromEntries(cols.map(([k], i) => [k, MONTANTS.includes(k)
+      ? Math.round(rows.reduce((t, r) => t + (Number(r[k]) || 0), 0) * 1000) / 1000 : i === 0 ? 'Total' : ''])) : null;
     const csv = [K.toCsvLine(cols.map(c => c[1]))]
       .concat(rows.map(r => K.toCsvLine(cols.map(c => cell(r[c[0]], c[0])))))
+      .concat(total ? [K.toCsvLine(cols.map(c => cell(total[c[0]], c[0])))] : [])
       .join('\r\n') + '\r\n';
     const nom = s.onglet === 'balance' ? 'balance' : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
       : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : 'livre-journal';
