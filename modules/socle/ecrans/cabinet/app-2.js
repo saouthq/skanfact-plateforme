@@ -5640,7 +5640,7 @@
         ...c.lignes.map(e => ({ ...e, intitule: c.label, numero: e.numero || '', soldeAbs: Math.abs(e.solde), sens: sensDe(e.solde) }))])
       : s.onglet === 'balance'
       ? (s.aux ? balanceAux(lignes, s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients')
-        : KC.balanceDepuisLignes(lignes, (s.periode || {}).ouverture || null, nomDeCompte())).rows
+        : (pb => KC.balanceDepuisLignes(pb.lignes, pb.ouverture, nomDeCompte()))(pourLaBalance(lignes, (s.periode || {}).ouverture || null))).rows
       // (1.371.0) Le lettrage exporte le compte qu'il montre (411 par défaut), pas tout le grand livre : son fichier était
       // celui du grand livre, capital et TVA compris, sous le nom « lettrage ».
       // (1.388.4, CABDECLARER-9) Le livre-journal exporte ce que l'écran GARDE (le journal choisi, la recherche) : la même fonction.

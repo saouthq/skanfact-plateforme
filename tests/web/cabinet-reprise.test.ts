@@ -168,10 +168,16 @@ describe('la reprise d\'un client, à la souris', () => {
     expect(await p.locator('#lv-ouvrir').count()).toBe(0);
     const millimes = (t: string) => BigInt(t.replace(/[^0-9,-]/g, '').replace(',', '') || '0');
     const ecranLignes = await p.locator('#view table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => (td as HTMLElement).innerText)));
-    const vueEcran = ecranLignes.filter((l) => /^[0-9]/.test(l[0] ?? '')).map((l) => `${l[0]} ${millimes(l[2] ?? '')} ${millimes(l[3] ?? '')}`);
+    // (1.390.248, essai A) La reprise se lit dans les colonnes d'OUVERTURE de la balance, pas dans ses mouvements : c'est
+    // là qu'un comptable la cherche. Le serveur la compte en mouvements du journal AN : les mêmes montants, compte par compte.
+    expect((await p.locator('#view table thead th').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).slice(2, 6)).toEqual(['Ouverture débit', 'Ouverture crédit', 'Mouvements débit', 'Mouvements crédit']);
+    const comptes = ecranLignes.filter((l) => /^[0-9]/.test(l[0] ?? ''));
+    const vueEcran = comptes.map((l) => `${l[0]} ${millimes(l[2] ?? '')} ${millimes(l[3] ?? '')}`);
     const bal = (await api('GET', `/entreprises/${cafe}/compta/balance?du=2026-01-01&au=2026-12-31`, associe)).corps as { comptes: { compte: string; debit: string; credit: string }[] };
     expect(vueEcran).toEqual(bal.comptes.map((c) => `${c.compte} ${BigInt(c.debit.replace('.', ''))} ${BigInt(c.credit.replace('.', ''))}`));
     expect(vueEcran).toHaveLength(6);
+    expect(comptes.map((l) => `${millimes(l[4] ?? '')} ${millimes(l[5] ?? '')}`)).toEqual(Array(6).fill('0 0'));
+    expect((await p.locator('#view').innerText()).replace(/\s+/g, ' ')).toMatch(/Ouverture au 01\/01\/2026 : la balance d'ouverture reprise \(6 comptes\), pièce du journal AN, dans les colonnes d'ouverture/);
 
     // Les à-nouveaux ne sont l'activité d'aucun mois, et un brouillard écrit son mois (C14) : une pièce
     // validée en mars, une autre au brouillard en avril. Janvier reste à saisir — la balance

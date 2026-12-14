@@ -119,7 +119,7 @@ describe('un cabinet dont aucun client n\'est sur SkanFact (1.368.1)', () => {
     // (1.387.19, issue 10, CABPAIE-34) Le livre commencé depuis la Banque ramène à la Banque, pas à la Saisie.
     await expect.poll(async () => net(await p.locator('#cp-titre').innerText()), { timeout: 10_000 }).toBe('Banque');
     await aller(`#/dossier/${ent}/comptabilite/balance`);
-    await expect.poll(vue, { timeout: 20_000 }).toContain('la balance d\'ouverture reprise (2 comptes) est une pièce du journal AN');
+    await expect.poll(vue, { timeout: 20_000 }).toContain('la balance d\'ouverture reprise (2 comptes), pièce du journal AN, dans les colonnes d\'ouverture');
     expect(await vue()).not.toContain('ce livre part de zéro');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-sans-client-balance.png') });
     expect(erreurs).toEqual([]);

@@ -7560,11 +7560,28 @@
     };
   }
 
-  function phraseOuverture() {
+  // (1.390.248, essai A de novembre 2026) LA BALANCE porte les à-nouveaux dans ses colonnes d'ouverture, comme le
+  // comptable les cherche (et comme la feuille maîtresse depuis la 1.378.1) : la balance d'ouverture reprise se lisait
+  // « 0,000 partout » en ouverture, et toute entière dans les mouvements. Le journal et le grand livre gardent la pièce
+  // du journal AN parmi leurs lignes : c'est une écriture, elle s'y lit. Les soldes ne changent pas.
+  function pourLaBalance(lignes, ouverture) {
+    const o = { ...(ouverture || {}) };
+    const mouvements = [];
+    (lignes || []).forEach(l => {
+      if (l.journal === 'AN') o[l.account] = KC.round3((o[l.account] || 0) + (Number(l.debit) || 0) - (Number(l.credit) || 0));
+      else mouvements.push(l);
+    });
+    return { lignes: mouvements, ouverture: o };
+  }
+
+  function phraseOuverture(balance) {
     const s = livresState;
     const p = s.periode || {};
     const { textes: porte, pieces } = porteursDOuverture();
     const debutEx = String((s.livre.exercice || {}).du || '');
+    if (balance && porte.length && !(p.du && p.du > debutEx)) {
+      return `Ouverture au ${esc(fmtJour(debutEx))} : ${esc(porte.join(' et '))}, ${pieces > 1 ? 'pièces' : 'pièce'} du journal AN, dans les colonnes d'ouverture ${info('lv.ouverture')}`;
+    }
     if (p.du && p.du > debutEx) return `Ouverture au ${esc(fmtJour(p.du))} : ${porte.length ? esc(porte.join(' et ')) + ', plus' : 'aucun solde reporté, seulement'} les mouvements de l'exercice avant cette date ${info('lv.ouverture')}`;
     // 10.12.0 — la reprise est une pièce du journal AN : sur l'exercice entier, elle est dans les
     // MOUVEMENTS, et la colonne d'ouverture est nulle. La phrase disait le contraire — et la balance
@@ -8628,7 +8645,8 @@
   function vueBalance(lignes) {
     const s = livresState;
     const ouverture = (s.periode || {}).ouverture || null;
-    const generale = KC.balanceDepuisLignes(lignes, ouverture, nomDeCompte());
+    const pb = pourLaBalance(lignes, ouverture);
+    const generale = KC.balanceDepuisLignes(pb.lignes, pb.ouverture, nomDeCompte());
     const role = s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients';
     const b = s.aux ? balanceAux(lignes, role) : generale;
     const ecart = Math.round((b.totaux.soldeD - b.totaux.soldeC) * 1000) / 1000;
@@ -8675,7 +8693,7 @@
     const thN = avecOuv ? 'r' : 'r nw';
     const colOuv = avecOuv ? `<th class="${thN}">Ouverture débit</th><th class="${thN}">Ouverture crédit</th>` : '';
     return `${barreLivres(commandes, 'Exporter la balance')}
-      ${s.aux ? '' : `<div class="muted small mb">${phraseOuverture()}</div>`}
+      ${s.aux ? '' : `<div class="muted small mb">${phraseOuverture(true)}</div>`}
       ${verdict}
       ${pager}
       <div class="scroll-x"><table class="list compact"><thead><tr>

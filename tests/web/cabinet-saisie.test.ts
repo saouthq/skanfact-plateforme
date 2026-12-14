@@ -259,7 +259,10 @@ describe('la saisie du Cabinet, à la souris', () => {
     await p.waitForTimeout(1000);
     const millimes = (t: string) => BigInt(t.replace(/[^0-9,-]/g, '').replace(',', '') || '0');
     const ecranLignes = await p.locator('#view table tbody tr').evaluateAll((trs) => trs.map((tr) => [...tr.querySelectorAll('td')].map((td) => (td as HTMLElement).innerText)));
-    const vueEcran = ecranLignes.filter((l) => /^[0-9]/.test(l[0] ?? '')).map((l) => `${l[0]} ${millimes(l[2] ?? '')} ${millimes(l[3] ?? '')}`);
+    // (1.390.248) La reprise se lit dans les colonnes d'ouverture ; le serveur la compte dans les mouvements du journal AN :
+    // ouverture + mouvements de l'écran = débit et crédit du serveur, compte par compte.
+    expect((await p.locator('#view table thead th').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim()).slice(2, 4)).toEqual(['Ouverture débit', 'Ouverture crédit']);
+    const vueEcran = ecranLignes.filter((l) => /^[0-9]/.test(l[0] ?? '')).map((l) => `${l[0]} ${millimes(l[2] ?? '') + millimes(l[4] ?? '')} ${millimes(l[3] ?? '') + millimes(l[5] ?? '')}`);
     const bal = (await api('GET', `/entreprises/${ent}/compta/balance?du=2026-01-01&au=2026-12-31`, associe)).corps as { comptes: { compte: string; debit: string; credit: string }[] };
     expect(vueEcran).toEqual(bal.comptes.map((c) => `${c.compte} ${BigInt(c.debit.replace('.', ''))} ${BigInt(c.credit.replace('.', ''))}`));
     expect(vueEcran.length).toBeGreaterThan(6);

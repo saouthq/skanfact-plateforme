@@ -35766,6 +35766,16 @@ prouver $'V10FJ le cabinet rangé reste dans la liste des cabinets' serveur/cons
   $'const tous = lireCabinets(await lireJson(t, \'select plateforme.console_cabinets() v\'))' \
   $'un cabinet de test'
 
+# 1.390.248 — la balance du Cabinet porte la reprise et les à-nouveaux dans ses colonnes d'ouverture (essai A).
+prouver $'V10FK la reprise comptée dans les mouvements de la balance' modules/socle/ecrans/cabinet/app-1.js \
+  $'    const pb = pourLaBalance(lignes, ouverture);' \
+  $'    const pb = { lignes, ouverture };' \
+  $'un client tenu commence son livre avec la balance'
+prouver $'V10FK la phrase dit encore « dans les mouvements »' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (balance && porte.length && !(p.du && p.du > debutEx)) {' \
+  $'    if (false) {' \
+  $'la balance dit sa balance d\'ouverture'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
