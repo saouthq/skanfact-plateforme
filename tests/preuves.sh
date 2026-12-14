@@ -36077,6 +36077,94 @@ prouver $'V10GE le Cabinet garde le soleil des Réglages' web/public/v10/cabinet
   $'title="Réglages du cabinet"><svg viewBox="0 0 24 24"><path d="M12.22 2h' \
   $'title="Réglages du cabinet"><svg viewBox="0 0 24 24"><path d="M4.9 4.9 7 7M17 17l2.1 2.1"/><path d="M12.22 2h' \
   $'l\'icône des Paramètres'
+# 14/12/2026 — les guides du congé et de l'avance ouvraient un onglet de la paie disparu (essai guides).
+prouver $'V10YA le guide du congé ouvre un onglet de la paie qui n\'existe plus' modules/socle/visites/visites.js \
+  $'avant: sousVue(\'#p-tabs\', \'pointage\', \'conges\')' \
+  $'avant: onglet(\'#p-tabs\', \'conges\')' \
+  $'le congé, l\'avance, le pointage et les bulletins ouvrent'
+
+prouver $'V10YB le guide de l\'avance ouvre un onglet de la paie qui n\'existe plus' modules/socle/visites/visites.js \
+  $'avant: sousVue(\'#p-tabs\', \'salaries\', \'avances\')' \
+  $'avant: onglet(\'#p-tabs\', \'avances\')' \
+  $'le congé, l\'avance, le pointage et les bulletins ouvrent'
+
+# 14/12/2026 — le pointage à la main démarrait sur « On s'est perdus de vue » (essai guides).
+prouver $'V10YC le pointage à la main s\'ouvre sur la journée, sans la bande des mois' modules/socle/visites/visites.js \
+  $'avant: sousVue(\'#p-tabs\', \'bulletins\', \'pointage\'), cible: \'#p-mois\'' \
+  $'avant: onglet(\'#p-tabs\', \'pointage\'), cible: \'#p-mois\'' \
+  $'le congé, l\'avance, le pointage et les bulletins ouvrent'
+
+# 14/12/2026 — le guide des bulletins s'ouvrait avant le 25 et finissait sur « établis » (essai guides).
+prouver $'V10YD « Établir les bulletins » s\'ouvre sans bulletin à établir' modules/socle/visites/visites.js \
+  $'si: () => nb(\'employees\') > 0 && bulletinsAEtablir(),' \
+  $'si: () => nb(\'employees\') > 0,' \
+  $'sans bulletin à établir aujourd\'hui'
+
+# 14/12/2026 — les guides de l'achat et du bien menaient à « Enregistrer » sur une fiche vide (essai guides).
+prouver $'V10YE la facture d\'achat montre ses lignes sans les faire écrire' modules/socle/visites/visites.js \
+  $'        { cible: \'#b-lines tr:first-child input[data-k="label"]\', cote: \'dessus\', faire: \'valeur\',\n          titre: \'Ce que tu as acheté\', texte: \'Une ligne par article ou par service, tel qu\\\'il est écrit sur la facture du fournisseur.\',\n          action: \'Tape ce que tu as acheté.\', essai: { taper: \'Cartons de lait\' } },\n        { cible: \'#b-lines tr:first-child input[data-k="unitPrice"]\', cote: \'dessus\', faire: \'valeur\',\n          titre: \'Son prix\', texte: \'Le prix unitaire <b>hors taxes</b>, tel qu\\\'il est écrit sur la facture ; la quantité est juste à côté. La TVA se calcule toute seule avec le taux de la ligne.\',\n          action: \'Tape le prix hors taxes.\', fait: () => montantTape(\'#b-lines tr:first-child input[data-k="unitPrice"]\') > 0, essai: { taper: \'23,450\' } },\n        { cible: [\'#b-lines tr:first-child select[data-k="destination"]\', \'#b-lines tr:first-child\'], cote: \'dessus\', titre: \'Où ça va\',\n          texte: \'Une <b>charge</b> (ce que tu consommes), du <b>stock</b> (ce que tu revends) ou une <b>immobilisation</b> (ce que tu gardes plusieurs années). La TVA de chaque ligne est récupérable, sauf si tu décoches sa case.\' },\n' \
+  $'        { cible: \'#b-lines tr:first-child, #view table\', cote: \'dessus\', titre: \'Les lignes\',\n          texte: \'Ce que tu as acheté, et <b>où ça va</b> : une charge, du stock ou une immobilisation. La TVA de chaque ligne est récupérable, sauf si tu décoches.\' },\n' \
+  $'la facture d\'achat fait écrire sa ligne'
+
+prouver $'V10YF la fenêtre du règlement passe pour une question posée par-dessus' modules/socle/visites/visites.js \
+  $'fait: () => fenetre(\'règlement\')' \
+  $'fait: () => fenetre(\'Régler\')' \
+  $'la facture d\'achat fait écrire sa ligne'
+
+prouver $'V10YG le justificatif montre l\'œil « Justificatif » au lieu de « Joindre la pièce »' modules/socle/visites/visites.js \
+  $'cible: [\'#ac-band-justif [data-frise="attach-top"]\', \'#ed-frise [data-frise="attach-top"]\', \'#attach-top\']' \
+  $'cible: \'#attach-top\'' \
+  $'la facture d\'achat fait écrire sa ligne'
+
+# 14/12/2026 — la fiche client : retenue, timbre, mail montrés sans ouvrir « Plus de détails » (essai guides).
+prouver $'V10YH le guide du client parle de cases cachées sous « Plus de détails »' modules/socle/visites/visites.js \
+  $'if (d && !d.open) d.open = true;' \
+  $'if (d && !d.open) d.open = false;' \
+  $'Le client montre les cases de « Plus de détails » ouvertes'
+
+prouver $'V10YI la fiche du bien se regarde sans se remplir' modules/socle/visites/visites.js \
+  $'        { cible: \'#modal-root .modal input[name="label"]\', cote: \'droite\', faire: \'valeur\',\n          titre: \'Son nom\', texte: \'Tel que tu l\\\'appelles : « Ordinateur portable du bureau », « Camionnette Isuzu ».\',\n          action: \'Tape le nom du bien.\', essai: { taper: \'Ordinateur portable du bureau\' } },\n        { cible: \'#modal-root .modal select[name="category"]\', cote: \'droite\', faire: \'valeur\', bouton: \'C\\\'est fait\',\n          titre: \'Sa famille\', texte: \'Matériel informatique, véhicule, mobilier… Elle propose la durée d\\\'usage — change-la si ton comptable en décide une autre (<em>À VÉRIFIER avec lui</em>).\',\n          action: \'Choisis sa famille.\', fait: () => !!valeur(\'#modal-root .modal select[name="category"]\'), essai: { choisir: \'premier\' } },\n        { cible: \'#modal-root .modal input[name="amount"]\', cote: \'droite\', faire: \'valeur\',\n          titre: \'Son prix hors taxes\', texte: \'Ce que tu l\\\'as payé, hors TVA, et plus bas sa date de mise en service. <b>Le plan d\\\'amortissement s\\\'affiche pendant que tu tapes</b> : chaque année, la part du prix qui entre dans tes charges.\',\n          action: \'Tape son prix hors taxes.\', fait: () => montantTape(\'#modal-root .modal input[name="amount"]\') > 0, essai: { taper: \'2450.5\' } },\n' \
+  $'        { cible: \'#modal-root .modal\', cote: \'gauche\', titre: \'Sa fiche\',\n          texte: \'Son nom, sa famille et son prix hors taxe.\' },\n' \
+  $'Le client montre les cases de « Plus de détails » ouvertes'
+
+# 14/12/2026 — la visite des Paramètres : chapitres qui fondent, titres d'un onglet caché (essai guides).
+prouver $'V10YJ un onglet des Paramètres prend le titre d\'un volet caché' web/public/v10/visite.js \
+  $'const t = [\':scope > h2, :scope > h3\', \':scope > .panel-head h2, :scope > header h2\', \'h2, h3\']\n      .map(sel => [...el.querySelectorAll(sel)].find(x => !x.closest(\'[hidden]\') && x.getClientRects().length > 0)).find(Boolean);' \
+  $'const t = el.querySelector(\':scope > h2, :scope > h3, :scope > .panel-head h2, :scope > header h2, h2, h3\');' \
+  $'garde « sur 9 » d\'un bout à l\'autre'
+
+prouver $'V10YK un onglet sans bouton disparaît de la visite de la page' web/public/v10/visite.js \
+  $'return lu.length ? lu : surLOnglet();' \
+  $'return lu;' \
+  $'garde « sur 9 » d\'un bout à l\'autre'
+
+# 14/12/2026 — la caisse « à venir » : sa visite et « la page marche normalement » (essai guides).
+prouver $'V10YL la visite de la caisse « à venir » se propose' modules/socle/visites/visites.js \
+  $'visible: () => !pageAVenir(r),' \
+  $'visible: () => true,' \
+  $'La caisse « à venir »'
+
+prouver $'V10YM « la page marche normalement » au-dessus de « Caisse arrive bientôt »' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!p || !p.module || !data || pageCachee(active)) return;' \
+  $'if (!p || !p.module || !data) return;' \
+  $'La caisse « à venir »'
+
+# 14/12/2026 — les textes des guides : premiers pas, envoi, questions du comptable (essai guides).
+prouver $'V10YN le guide des questions du comptable s\'ouvre sans question' modules/socle/visites/visites.js \
+  $'      si: () => nb(\'questionsCabinet\') > 0,\n' \
+  $'' \
+  $'Les textes : « ton entreprise »'
+
+prouver $'V10YO les premiers pas d\'un commerce réclament un RIB' modules/socle/visites/visites.js \
+  $'${ribAttendu() ? \'ton RIB pour être payé par virement, \' : \'\'}' \
+  $'ton RIB si on te paie par virement, ' \
+  $'Les textes : « ton entreprise »'
+
+prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' modules/socle/visites/visites.js \
+  $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
+  $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
+  $'Les textes : « ton entreprise »'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
