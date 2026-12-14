@@ -44,6 +44,20 @@
 | 36 | Paie | Gestes « Accorder une avance » et « Établir les bulletins du mois » | 4, 2 | **non** | **non** | Même boucle : « Clique sur + Avance » sur l'onglet Le mois / L'équipe, sans bouton ; la bulle est au milieu de l'écran, sans cadre |
 | 37 | Paie | Geste guidé « Pointer à la main » | 5 | en partie (la dernière étape attend un clic sur une case) | oui | Démarre sur « On s'est perdus de vue » : à chaque lancement il faut cliquer « M'y ramener » |
 | 38 | Fiche salarié | Geste guidé « Établir une attestation de travail » | 5 | oui | oui | Fin : « Lis ce que la fenêtre te dit, puis ferme-la » (bien) |
+| 39 | Comptabilité | Geste guidé « Lire ma TVA du mois » | 2 | oui | oui | RAS |
+| 40 | Comptabilité > Cabinet | Geste guidé « Confier mon dossier à mon comptable » | 5 | non testé jusqu'au bout (aucun cabinet : « il faudrait une boîte e-mail / un code de cabinet ») | oui | La bulle d'étape 1 recouvre 4 % de son champ |
+| 41 | Comptabilité > Cabinet | Geste guidé « Répondre aux questions de mon comptable » | 1 | oui (il n'y a rien à répondre) | **non** | Elle montre le champ « code du cabinet » alors qu'elle parle d'une liste de questions qui n'existe pas encore |
+| 42 | Paramètres | Gestes « Choisir ce qui s'affiche dans le menu », « Régler l'envoi de mes mails » | 1 puis 3 | oui | oui | RAS |
+| 43 | Paramètres | Geste guidé « Ta facture à ton image » | 5 | en partie (le choix de couleur et le logo ne peuvent pas être joués par un robot) | oui | RAS |
+| 44 | Paramètres | « Visite de la page » | 9 chapitres, 11 bulles | oui | **en partie** | Le compteur dit « chapitre 1 sur 9 », puis « 2 sur 8 », « 3 sur 6 »… ; l'onglet Envois s'ouvre avec la bulle titrée « Identité de l'entreprise » (mauvais titre) et le texte « Envoyer au comptable » ; la bulle cache le bas de la page |
+| 45 | Comptabilité, Paie, Tous les modules, Aide | « Visite de la page » | 2, 4, 3, 3 | oui | oui | Comptabilité : seulement 2 bulles pour une page à 7 onglets (Ventes, Achats, TVA, Écritures, Calendrier, Clôtures, Cabinet) |
+| 46 | Fiche salarié | « Visite de la page » | 2 | oui | oui | Courte : ne dit rien des onglets Bulletins / Congés / Avances / Documents |
+| 47 | Caisse | « Visite de la page » | 3 | oui | **non** | Décrit « scanner, encaisser, rendre la monnaie » alors que la page dit « Caisse arrive bientôt » ; le bandeau dit « La page marche normalement » |
+| 48 | Paramètres > Aide et dépannage | Geste « Signaler un problème ou proposer une idée » | 4 | oui | oui | Visite d'information : elle n'envoie rien. J'ai écrit UN message « [ESSAI] » au support par « Écrire au support » : parcours parfait (S-0007, la conversation reste dans l'appli) |
+| 49 | Téléphone (iPhone 13) | « Visite de la page » (Factures) | 4 | oui | **en partie** | Bulle de 574 px sur 664 : à l'étape « Le haut de la page » elle recouvre 98 % de ce qu'elle montre ; le texte parle de « à droite » comme sur ordinateur ; le menu « Guide-moi » passe sous la barre du bas |
+| 50 | Toute l'appli | Les « i » d'aide (Paramètres, Catalogue) | ~19 sur Paramètres | oui | oui | Bulle claire : titre, explication, « À VÉRIFIER », lien vers l'article. Le « i » mesure 12 px : petit |
+| 51 | Aide | 32 articles, recherche | — | oui | oui | La recherche trouve : bon de livraison, congé, relance, FEC, TVA, retenue à la source, chèque, acompte, mot de passe. Ne trouve pas : « démission » (aucun résultat), « rembourser » (renvoie vers la marge, pas vers l'avoir), « imprimer » (renvoie vers la caisse qui n'existe pas) |
+| 52 | Recherche Ctrl K | pages, gestes, articles | — | oui | oui | Très bonne : « logo », « banque », « fournisseur », « salarié » mènent au bon endroit ; « démission » : « Rien ne s'appelle démission » (honnête) |
 
 ## Fil de l'eau
 
@@ -68,6 +82,21 @@
 - Page « Me guider » (boussole en bas à gauche) : très riche — 48 gestes guidés rangés par thème, 32 visites de page, « Tes réussites » (9). **Détails** : « 0 / 32 page découverte » (grammaire) ; « 2 / 48 gestes guidés réussis » alors que je n'en ai fait aucun ; « Compléter ma fiche société » proposé alors que la réussite « Fiche société complète » est déjà cochée ; des guides sont proposés pour des modules fermés (Achats, Personnel, Stock) et « La caisse » a sa visite de page alors qu'elle est « à venir ».
 - Un guide dont le prérequis manque l'écrit clairement (« Pas encore : il te faut d'abord un salarié… » + « D'abord : déclarer un salarié ») : excellent.
 
+### 4. Constats hors guides (au fil de l'eau)
+- **Gênant** : menu Acheter > « Commandes fournisseurs » → l'adresse devient `#/commandes` mais l'écran affiché reste l'accueil (« Bonjour Mehdi ») : la page ne s'ouvre pas. Rechargé : pareil. Aucune erreur dans la console.
+- **Détail** : l'accueil dit « Tes premiers pas sont faits » alors qu'il reste 3 étapes (Protège ton compte, facture à ton image, Inviter) ; la phrase d'en dessous dit « Restent ces gestes, quand tu veux ».
+- **Détail** : l'ordre des modules du menu « Au quotidien » change quand j'ajoute un module (Relances, puis Clients, puis Devis sortent de la liste).
+- **Bien** : la page « Tous les modules » explique que retirer un module ne supprime rien et qu'un module masqué revient dès qu'on y enregistre quelque chose (« Salariés et paie revient dans ton menu : tu viens d'y enregistrer quelque chose ») : très rassurant.
+- **Bien** : les guides dont le prérequis manque sont grisés avec « Pas encore : … » et « D'abord : … » : le débutant sait quoi faire avant.
+- **Un guide lancé crée de vraies données** : « Déclarer un salarié » a créé un salarié à 10 DT quand j'ai suivi les bulles à la lettre ; aucune étape ne prévient que ce n'est pas un exercice (sur la prod, c'est ton vrai compte).
+
+
+### 5. Ce que je n'ai pas pu jouer
+- « Relancer un client » (aucune facture en retard : « Pas encore »), « Clôturer un mois » (« Pas encore »), « Entrer des numéros de série » (« Pas encore »), « Passer de l'argent d'un compte à l'autre » (demande deux comptes), « Préparer la déclaration CNSS » et « Établir les bulletins » (demandent un mois de paie : la visite se coince au premier pas, voir ligne 36).
+- Les visites de page de la fiche client, de la fiche fournisseur, de la fiche article, de la fiche bien, de l'affaire, du contrat : non jouées (le robot n'a pas réussi à ouvrir la fiche ; à refaire).
+- « Inviter mon comptable » : j'ai lu l'écran, pas envoyé (« non testé : il faudrait une boîte e-mail »). Même chose pour « Envoyer un devis ».
+- Thème sombre : non regardé en détail.
+
 ## Idées (au fil de l'eau)
 
 - **Me guider / Accueil « Tes premiers pas »** : mettre vraiment un bouton « Me guider » à côté de chaque étape (la visite le promet) ; pour moi, débutant, ça supprime le détour par la boussole en bas à gauche.
@@ -84,3 +113,10 @@
 - **Fiche salarié** : « L'arrivée de Karim » avec cases à cocher et à vérifier est parfait pour un débutant ; garder.
 - **Guides** : mettre en tête de « Me guider » un seul gros bouton « Continuer : prochain guide conseillé » pour l'utilisateur qui ne sait pas par où commencer.
 - **Menu « Au quotidien »** : quand j'ajoute un module, un autre élément disparaît de la liste (Relances, puis Clients, puis Devis). Je perds mes repères ; un bandeau « Clients est passé dans Vendre » ou un menu qui ne bouge pas serait plus rassurant.
+- **Support / Aide** : « Tes demandes au support » (fil de discussion, numéro S-0007, e-mail qui prévient) est le meilleur écran que j'aie croisé pour un débutant : garder.
+- **Page « Mon comptable »** : trois cartes claires + « Ce que ton comptable peut faire / ne fait jamais » : à montrer en démonstration.
+- **Page Abonnement** : beaux tarifs, 30 jours d'essai ; l'offre Essentiel promet « Une caisse au comptoir » alors que la caisse « arrive bientôt » (à corriger ou à dater).
+- **Rechercher dans l'Aide** : ajouter des mots de commerçant (« rembourser un client » → avoir, « démission » / « départ » → fin de contrat, « imprimer » → PDF / impression).
+- **Visites de page** : donner un titre précis à chaque onglet (Paramètres > Envois s'appelle « Identité de l'entreprise » dans la bulle).
+- **Téléphone** : une bulle de visite ne devrait jamais dépasser la moitié de l'écran ni recouvrir ce qu'elle montre ; adapter les phrases (« à droite » n'a pas de sens).
+- **Sensation générale** : l'appli est belle, calme, cohérente (même vocabulaire, mêmes cartes, mêmes boutons) ; la DA verte/sarcelle plaît. Les écrans longs (Paramètres, fiche salarié) sont denses mais bien rangés par onglets.
