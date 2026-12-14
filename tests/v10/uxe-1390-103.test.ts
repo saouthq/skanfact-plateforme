@@ -49,8 +49,9 @@ describe('1.390.103 — les retours d\'ergonomie de la revue (UXE)', () => {
 
   it('UXE-9 : « Tu dois » compte les salaires établis et pas encore payés', () => {
     const data = { company: societe, employees: [salarie()], payslips: [bulletin(2026, 10, 980.5, '2026-11-05'), bulletin(2026, 11, 1012.25)] };
-    expect(C.salairesDus(data)).toEqual({ n: 1, total: 1012.25 });
-    expect(C.salairesDus({ payslips: [] })).toEqual({ n: 0, total: 0 });
+    // (1.390.233) Le compte dit aussi ses mois, pour le geste qui mène à chacun.
+    expect(C.salairesDus(data)).toEqual({ n: 1, total: 1012.25, mois: [{ ym: '2026-11', year: 2026, month: 11, n: 1, total: 1012.25 }] });
+    expect(C.salairesDus({ payslips: [] })).toMatchObject({ n: 0, total: 0 });
     const app = lireEcran('v10/app.js');
     expect(app).toContain('const salDus = C.salairesDus(data);');
     expect(app).toContain('id="dois-salaires"');
