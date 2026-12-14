@@ -35837,6 +35837,17 @@ prouver $'V10FP une seule année de dépôts du cabinet gardée' modules/socle/e
   $'        depotsParAnnee.clear(); depotsParAnnee.set(annee, neuf);' \
   $'en janvier, la déclaration de décembre déposée et payée par le cabinet se lit'
 
+# 1.390.254 — la banque ne repropose plus une facture que son règlement nomme (« · lettre FAC-048 »), essai A du 05/01/2029.
+V10FQ=$'un règlement qui nomme sa pièce (« · lettre FAC-048 ») la paie'
+prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/moteur/compta-1.js \
+  $'      if (!m) return;\n      x.nomme = true;' \
+  $'      return;\n      x.nomme = true;' \
+  "$V10FQ"
+prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
+  $'x => Math.sign(x.montant) !== sens && !x.nomme).reduce(' \
+  $'x => Math.sign(x.montant) !== sens).reduce(' \
+  "$V10FQ"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

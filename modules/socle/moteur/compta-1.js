@@ -2708,15 +2708,28 @@
       });
     });
     const out = [];
+    // (1.390.254, essai A du 05/01/2029) Un règlement qui NOMME sa pièce (« Quincaillerie Ghali · lettre FAC-2028-048 », la
+    // ligne que « Rapprocher et lettrer » écrit) la paie, même si les deux lignes ne portent pas le même tiers (la facture
+    // venue de l'entreprise n'en porte pas sur sa ligne 411) et qu'aucun lettrage ne les relie encore : la banque
+    // reproposait une facture déjà réglée, au risque de la régler deux fois. Ce règlement-là ne couvre que sa pièce.
+    const nommes = new Map();
+    groupes.forEach(lignes => lignes.forEach(x => {
+      const m = Math.sign(x.montant) !== sens ? / lettre (\S+)/.exec(x.libelle) : null;
+      if (!m) return;
+      x.nomme = true;
+      nommes.set(m[1], (nommes.get(m[1]) || 0) + Math.round(Math.abs(x.montant) * 1000));
+    }));
     groupes.forEach(lignes => {
       const factures = lignes.filter(x => Math.sign(x.montant) === sens).sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
-      let couvert = Math.round(Math.abs(lignes.filter(x => Math.sign(x.montant) !== sens).reduce((s, x) => s + x.montant, 0)) * 1000);
+      let couvert = Math.round(Math.abs(lignes.filter(x => Math.sign(x.montant) !== sens && !x.nomme).reduce((s, x) => s + x.montant, 0)) * 1000);
       factures.forEach(f => {
-        const due = Math.round(Math.abs(f.montant) * 1000);
+        let due = Math.round(Math.abs(f.montant) * 1000);
+        const parNom = Math.min(due, nommes.get(f.piece) || 0);
+        if (parNom) { nommes.set(f.piece, nommes.get(f.piece) - parNom); due -= parNom; if (!due) return; }
         const pris = Math.min(due, couvert);
         couvert -= pris;
         if (due - pris <= 0) return;
-        out.push({ ...f, reste: sens * (due - pris) / 1000, entiere: pris === 0 });
+        out.push({ ...f, reste: sens * (due - pris) / 1000, entiere: pris === 0 && !parNom });
       });
     });
     return out.sort((a, b) => b.date.localeCompare(a.date) || a.piece.localeCompare(b.piece));

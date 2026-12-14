@@ -107,6 +107,21 @@ describe('ce qu\'une ligne du relevé paie', () => {
     expect(KC.reponsesDeLigne(L2, 'r', 'l1').proposees).toEqual([]);
   });
 
+  // (1.390.254, essai A du 05/01/2029) FAC-048 réglée par la banque, sans lettrage ni tiers commun (la ligne 411 d'une
+  // facture venue de l'entreprise ne porte pas de tiers) : la banque la reproposait à un second virement du même montant.
+  it('un règlement qui nomme sa pièce (« · lettre FAC-048 ») la paie, sans tiers commun ni lettrage ; il ne couvre qu\'elle', () => {
+    const sansTiers = (id: string, date: string, piece: string, ttc: number): Ecriture => { const v = vente(id, date, piece, '', ttc); v.lignes.forEach((l) => { if (l.compte === '411') delete l.tiers; }); return v; };
+    const regle: Ecriture = { id: 'b1', date: '2028-11-12', journal: 'BQ', piece: 'FAC-048', libelle: 'VIR RECU GHALI', statut: 'validee',
+      lignes: [{ compte: '532', debit: 99.532, credit: 0 }, { compte: '411', tiers: 'Quincaillerie Ghali', libelle: 'Quincaillerie Ghali · lettre FAC-048', debit: 0, credit: 99.532 }] };
+    const L = livre([sansTiers('v1', '2028-10-09', 'FAC-048', 99.532), sansTiers('v2', '2028-11-20', 'FAC-050', 99.532), vente('v3', '2028-11-02', 'FAC-044', 'Quincaillerie Ghali', 60.125), regle], []);
+    // 048 est payée ; 050 (même montant) et 044 (même tiers que le règlement) restent dues : le règlement nommé ne les couvre pas.
+    expect(KC.piecesOuvertes(L, 1).map((p) => [p.piece, p.reste]).sort()).toEqual([['FAC-044', 60.125], ['FAC-050', 99.532]]);
+    // Un règlement partiel qui nomme sa pièce : elle reste ouverte du reste, et n'est plus « entière ».
+    const partiel = { ...regle, lignes: [{ compte: '532', debit: 40, credit: 0 }, { compte: '411', tiers: 'Quincaillerie Ghali', libelle: 'Quincaillerie Ghali · lettre FAC-048', debit: 0, credit: 40 }] };
+    const o = KC.piecesOuvertes(livre([sansTiers('v1', '2028-10-09', 'FAC-048', 99.532), partiel], []), 1);
+    expect(o.map((p) => [p.piece, p.reste, p.entiere])).toEqual([['FAC-048', 59.532, false]]);
+  });
+
   it('une pièce lettrée ou au brouillard le dit : lettrable seulement validée, entière et seule sur son compte', () => {
     const v = vente('v1', '2026-09-02', 'FV-01', 'Café Jasmin', 100);
     const b = vente('v2', '2026-09-03', 'FV-02', 'Café Jasmin', 50, 'brouillard');
