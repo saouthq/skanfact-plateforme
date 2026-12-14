@@ -35871,6 +35871,12 @@ prouver $'V10FT le montant des Échéances reste la case « à décaisser »' se
   $'to_char(d.payee_le, \'YYYY-MM-DD\') payee_le, d.cases->>\'aDecaisser\' montant' \
   $'compte chaque mois de chaque dossier'
 
+# 1.390.258 — une organisation de test sort de toutes les listes de la console, pas de la seule liste des clients.
+prouver $'V10FU un test rangé reste dans les abonnements' serveur/console/routes.ts \
+  $'  if (seule !== null || avecTests) return toutes;' \
+  $'  if (seule !== null || avecTests || toutes.length >= 0) return toutes;' \
+  $'sort aussi des abonnements'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -105,6 +105,25 @@ describe('1.390.247 — les essais qui ont émis et les cabinets de test', () =>
     expect(String(abo.corps.motif)).toMatch(/facture d'abonnement/);
   });
 
+  // 1.390.258 (Skander, 14/12/2026 : « test vide » rangé restait dans Abonnements). Une organisation de test sort de
+  // TOUTES les listes ; sa fiche se lit encore, c'est de là qu'on la remet.
+  it('1.390.258 : une organisation de test sort aussi des abonnements ; remise, elle y revient', async () => {
+    const p = await client('abo');
+    const ent = String((await appeler('POST', '/entreprises', p.jeton, { raisonSociale: `Essai aux abonnements ${k}` })).corps.id);
+    const vues = ['avenir', 'essai', 'actif', 'en_retard', 'lecture_seule', 'hors'];
+    const partout = async () => {
+      const lus: string[] = [];
+      for (const v of vues) lus.push(...((await appeler('GET', `/console/abonnements?vue=${v}&limite=500`, direction.console)).corps.lignes as { entreprise: { id: string } }[]).map((l) => l.entreprise.id));
+      return lus;
+    };
+    expect(await partout()).toContain(ent);
+    expect((await ranger(direction.console, 'entreprises', ent, { motif: 'compte créé pour essayer la plateforme' })).statut).toBe(200);
+    expect(await partout()).not.toContain(ent);
+    expect((await appeler('GET', `/console/entreprises/${ent}`, direction.console)).statut).toBe(200);
+    expect((await ranger(direction.console, 'entreprises', ent, { motif: 'finalement un vrai client', remettre: true })).statut).toBe(200);
+    expect(await partout()).toContain(ent);
+  });
+
   it('un cabinet de test : refusé tant qu\'un dossier est dans la liste ; rangé, il sort des deux listes ; la liste à part le nomme et le remet', async () => {
     const jA = (await client('associe')).jeton;
     const cab = String((await appeler('POST', '/cabinets', jA, { nom: `Cabinet d'essai ${k}` })).corps.id);

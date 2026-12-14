@@ -183,8 +183,14 @@ const lesFaitsEnPlus = async (x: Transaction) => {
     moisOffert: v?.moisOffert === true, modulesARetirer: lireModules(v?.modulesARetirer), aVenir: lireAVenir(v?.aVenir) }]));
 };
 // `seule` : la fiche d'un client lit sa ligne, par le même calcul que la liste (0141), sans lire celle de tous.
-const lesEntreprises = async (x: Transaction, jour: string, seule: string | null = null) =>
-  lireEntreprises(await lireJson(x, 'select plateforme.console_entreprises($1) v', [seule]), jour, await lireLesRegles(x), await lesFaitsEnPlus(x));
+// Les organisations de test (0225) ne sont dans AUCUNE liste (clients, abonnements, paiements, à décider, mesure) : une
+// seule porte les retire (1.390.258). La fiche d'UNE entreprise (`seule`) se lit toujours : c'est de là qu'on la remet.
+const lesEntreprises = async (x: Transaction, jour: string, seule: string | null = null, avecTests = false) => {
+  const toutes = lireEntreprises(await lireJson(x, 'select plateforme.console_entreprises($1) v', [seule]), jour, await lireLesRegles(x), await lesFaitsEnPlus(x));
+  if (seule !== null || avecTests) return toutes;
+  const deTest = new Set((await lireJson(x, 'select plateforme.console_organisations_test() v') as { id: string }[]).map((o) => o.id));
+  return toutes.filter((e) => !deTest.has(e.id));
+};
 const faitsDeLaFiche = async (x: Transaction, fiche: Record<string, unknown>): Promise<Faits> =>
   ({ ...lireFaits((fiche.faits ?? {}) as Record<string, unknown>), regles: await lireLesRegles(x), ...((await lesFaitsEnPlus(x)).get(String(fiche.id)) ?? {}) });
 
@@ -2496,7 +2502,7 @@ export function routesConsole(ctx: Contexte, options: { veille?: string | null; 
       const enService = suiveur?.version ? suiveur.numeros[suiveur.version] ?? null : null;
       const avecCorrection = <L extends LigneDemande>(l: L) => ({ ...l, correction: l.correction ? { ...l.correction, enService: versionAtteinte(l.correction.version, enService) } : null });
       const client = s.demande
-        ? (await lesEntreprises(x, jour)).find((e) => e.id === s.demande?.ligne.entreprise.id) ?? null
+        ? (await lesEntreprises(x, jour, null, true)).find((e) => e.id === s.demande?.ligne.entreprise.id) ?? null
         : null;
       return {
         corps: {
