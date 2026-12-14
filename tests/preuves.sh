@@ -19166,7 +19166,7 @@ prouver '« Saisir cette pièce » absent' $MJ \
   ": !entreprise && m.cote === 'entreprise' && !m.achat && o.saisirPiece && actif ?" ": false ?" \
   "$MSGW"
 prouver '« Saisir cette pièce » qui ne mène pas à la saisie' modules/socle/ecrans/cabinet/app-1.js \
-  "      saisirPiece(id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," "      void (id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," \
+  "      saisirPiece(id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," "      void (id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," \
   "$MSGW"
 prouver 'la demande groupée sans client' $MJ \
   "        if (!clients.length) { refus.textContent = 'Coche au moins un client.'; return; }" "" \
@@ -21960,7 +21960,7 @@ prouver 'saisie 34 : Entrée sur la ligne en cours n'\''enregistre rien' modules
 # (1.214.0) Revue UI/UX de la Saisie, de la frise et de la Banque (tests/web/cabinet-saisie-piece.test.ts).
 WSX4="à 1 024 pixels : la pièce reste face à sa fiche, et rien ne se coupe"
 prouver 'saisie 35 : au téléphone, les douze mois prennent trois rangées' web/public/plateforme/comptabilite.css \
-  "  .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }" "" \
+  "display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; padding-inline-end: 28px;" "" \
   "$WSX2"
 prouver 'saisie 36 : au téléphone, la frise s'\''ouvre sur janvier' modules/socle/ecrans/cabinet/app-1.js \
   "    if (fr && fr.scrollWidth > fr.clientWidth + 4) {" "    if (false) {" \
@@ -35209,7 +35209,7 @@ prouver 'v10 1.390.220 : le collectif jamais lu au numéro du tiers' modules/soc
   ": ((/^(4\\d{2})/.exec(code) || [])[1] || '');" ": '';" \
   "$V10EJ2"
 prouver 'v10 1.390.220 : 41100000 Clients pris pour un client' modules/socle/moteur/compta-1.js \
-  "if (/^(411|401)\\d*[1-9]\\d*\$/.test(c) && l.libelle && !l.tiers)" "if (/^(411|401)\\d+\$/.test(c) && l.libelle && !l.tiers)" \
+  "if (/^(411|401)\\d*[1-9]\\d*\$/.test(c) && l.libelle && !l.tiers &&" "if (/^(411|401)\\d+\$/.test(c) && l.libelle && !l.tiers &&" \
   "$V10EJ3"
 prouver 'v10 1.390.220 : 411 proposé à côté de 41100000' modules/socle/moteur/compta-1.js \
   "feuille(n) && !deja.has(n) && !detaille(n))" "feuille(n) && !deja.has(n))" \
@@ -36165,6 +36165,18 @@ prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' 
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'
 
+prouver $'V10GF la saisie d\'une pièce reçue reprend le jour de son arrivée' modules/socle/ecrans/cabinet/app-1.js \
+  $'date: lu || jourTunis(sel.recueLe)' \
+  $'date: jourTunis(sel.recueLe)' \
+  $'(1.390.264) saisie depuis « Pièces reçues »'
+prouver $'V10GG « Clients, effets à recevoir » repris comme un client' modules/socle/moteur/compta-1.js \
+  $' && !/^(clients|fournisseurs)\\b/i.test(txt(l.libelle))) l.tiers' \
+  $') l.tiers' \
+  $'(1.390.264) « Clients, effets à recevoir »'
+prouver $'V10GH le tableau de bord dit « Lecture des dossiers… » sur un portefeuille vide' modules/socle/ecrans/cabinet/app-1.js \
+  $'const phrase = collabSansDossier ?' \
+  $'const phrase = etat === \'chargement\' ? \'Lecture des dossiers…\' : collabSansDossier ?' \
+  $'(1.390.264) un portefeuille vide se dit tout de suite'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

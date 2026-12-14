@@ -2122,7 +2122,9 @@
     const o = ouvertureDepuisBalance(r.lignes);
     // (1.390.220) 41100000 « Clients » est le compte COLLECTIF d'un plan à huit chiffres (Sage), pas un client : un
     // sous-compte n'est un tiers que si son numéro porte autre chose que des zéros après 411 ou 401.
-    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers) l.tiers = txt(l.libelle).slice(0, 200); });
+    // (1.390.264, essai en production « Cabinet » n° 18) « Clients, effets à recevoir » (41110000) est un compte, pas un
+    // client : un intitulé qui commence par « Clients » ou « Fournisseurs » au pluriel nomme le compte, il n'entre pas en tiers.
+    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers && !/^(clients|fournisseurs)\b/i.test(txt(l.libelle))) l.tiers = txt(l.libelle).slice(0, 200); });
     return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
   }
 
@@ -3323,8 +3325,9 @@
       return r;
     };
     const reporte = nonSolde ? enchainement() : Math.max(0, round3(avant.debit - avant.credit));
+    // (1.390.264, essai en production « Cabinet » n° 12) La note tenait en quatre lignes : une suffit à dire pourquoi la case n'est pas à zéro.
     const noteReport = nonSolde
-      ? `Les mois précédents n'ont pas tous leur écriture de déclaration : le compte ${cColl} n'est pas soldé au ${du.slice(8, 10)}/${du.slice(5, 7)}/${du.slice(0, 4)}, et le ${cDed} garde la TVA déductible déjà imputée. Ce crédit est refait mois par mois, d'une déclaration à l'autre ; passer leurs écritures le fera lire sur le compte.`
+      ? `Recalculé mois par mois : les mois d'avant n'ont pas leur écriture de déclaration (${cColl} non soldé au ${du.slice(8, 10)}/${du.slice(5, 7)}/${du.slice(0, 4)}).`
       : '';
     const net = round3(collectee - deductible - reporte);
     const timbre = retenuDuMois(livre, compteDuRole(livre, 'timbre'), du, au, horsMois);

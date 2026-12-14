@@ -382,6 +382,22 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
   }, 240_000);
 
   // (1.221.0, l'épreuve d'un mois) Ce que le mois complet, joué au clavier, a trouvé dans la Saisie.
+  it('(1.390.264) saisie depuis « Pièces reçues » : la date proposée est celle lue sur la pièce, pas le jour de son arrivée', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    await p.evaluate((e) => { location.hash = `#/pieces/${encodeURIComponent(e)}`; }, ent);
+    const ligne = p.locator('#page-pieces .pc-r[data-piece]').filter({ hasText: 'ticket-carburant-24-09' });
+    await ligne.click({ timeout: 20_000 });
+    // Le ticket est arrivé le 27/10 ; SkanFact y a lu le 24/09 : la saisie part du 24/09, et le bandeau le dit.
+    await expect.poll(() => p.locator('#pc-geste').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^Saisir/);
+    await p.locator('#pc-geste').click();
+    await p.locator('#sa-date').waitFor({ timeout: 15_000 });
+    expect(await p.locator('#sa-date').inputValue()).toBe('24/09/2026');
+    expect(net(await p.locator('.sa-depuis').innerText())).toMatch(/La date proposée est celle que SkanFact a lue sur la facture\./);
+    expect(await p.locator('.sa-depuis').innerText()).not.toMatch(/celle de son arrivée/);
+    expect(erreurs).toEqual([]);
+  });
+
   it('(1.221.0) la photo renvoyée prend la place de l\'illisible ; la facture tapée : le fournisseur complété, la date, le timbre hors de la TVA ; l\'achat comparé à lui-même, pas à son règlement', async () => {
     const { associe, cab, ent, sarra, floue } = await laBoulangerie();
     // Le règlement de la farine porte le même numéro que l'achat (écrit depuis la Banque), en octobre.

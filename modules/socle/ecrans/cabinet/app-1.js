@@ -1564,8 +1564,9 @@
     const saisirDepuisFil = (id, m) => {
       prefs.set('dossierOuvert', id);
       const nom = (m.fichier && m.fichier.nom) || 'la pièce';
-      saisirPiece(id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom,
-        depuis: { nom, ou: 'la conversation', message: m.id, retour: '#/messages/' + encodeURIComponent(id), retourTexte: 'Retour à la conversation', dateArrivee: true } });
+      const lu = jourLuDeLaPiece({ entreprise: id, id: m.id });
+      saisirPiece(id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom,
+        depuis: { nom, ou: 'la conversation', message: m.id, retour: '#/messages/' + encodeURIComponent(id), retourTexte: 'Retour à la conversation', dateArrivee: !lu, dateLue: !!lu } });
       const dc = saisieState.dossierId === id && saisieState.piece && saisieState.piece.depuisClasseur;
       if (dc && dc.message === m.id) toast('La photo s\'ouvre dans un autre onglet : saisis la pièce ici, en face d\'elle. Enregistrée, l\'écriture la prend pour justificatif.');
     };
@@ -2850,7 +2851,9 @@
     // confie. On ne lui propose ni le code du cabinet ni une reprise de dossier, et on nomme qui confie.
     const collabSansDossier = vide && !estAssocie();
     const associes = equipeRangee().filter(c => c.actif !== false && (c.role === 'supervision' || (c.roles || []).includes('supervision'))).map(prenomDe).filter(Boolean);
-    const phrase = etat === 'chargement' ? 'Lecture des dossiers…' : collabSansDossier ? 'Aucun dossier ne t\'est encore confié.' : vide ? 'Ton portefeuille est vide. Pour le remplir :'
+    // (1.390.264, essai en production « Cabinet » n° 18) La phrase suit l'ordre du corps : un portefeuille vide se sait sans
+    // attendre la grille, et « Lecture des dossiers… » passait au-dessus des étapes d'un cabinet neuf déjà dessinées.
+    const phrase = collabSansDossier ? 'Aucun dossier ne t\'est encore confié.' : vide ? 'Ton portefeuille est vide. Pour le remplir :' : etat === 'chargement' ? 'Lecture des dossiers…'
       : moisC ? `${cap(moisLong(moisC))} : ${pl(fait, 'déclaration déposée', 'déclarations déposées')} sur ${sur} · ${nRetard ? `${pl(nRetard, 'mois échu', 'mois échus')} pas encore déclaré${nRetard > 1 ? 's' : ''}` : 'aucun mois échu en retard'}.`
         : 'Ce qui attend dans tes dossiers, le plus pressé d\'abord.';
     const equipe = equipeRangee().filter(c => c.actif !== false);
@@ -3298,7 +3301,8 @@
     }
     const D = dossierDe(sel.entreprise);
     const saisirDepuisPc = () => { prefs.set('dossierOuvert', sel.entreprise);
-      saisirPiece(sel.entreprise, { nature: 'achats', date: jourTunis(sel.recueLe), nom: sel.fichier.nom, depuis: { nom: sel.fichier.nom, ou: 'Pièces reçues', message: sel.id, retour: idDossier ? `#/pieces/${encodeURIComponent(sel.entreprise)}` : '#/pieces', dateArrivee: true } }); };
+      const lu = jourLuDeLaPiece(sel);
+      saisirPiece(sel.entreprise, { nature: 'achats', date: lu || jourTunis(sel.recueLe), nom: sel.fichier.nom, depuis: { nom: sel.fichier.nom, ou: 'Pièces reçues', message: sel.id, retour: idDossier ? `#/pieces/${encodeURIComponent(sel.entreprise)}` : '#/pieces', dateArrivee: !lu, dateLue: !!lu } }); };
     const aller = chemin => { prefs.set('dossierOuvert', sel.entreprise); location.hash = `#/dossier/${encodeURIComponent(sel.entreprise)}/${chemin}`; };
     const GESTES = {
       // (1.174.5) La saisie s'ouvre préparée pour cette pièce, et la pièce se joint à l'écriture enregistrée (elle sort des
@@ -5598,6 +5602,9 @@
   }
   // La lecture d'une pièce reçue (Pièces reçues, l'aperçu en grand) : celle que le classeur garde pour elle.
   const luDePieceCl = p => ((clState.lus.get(p.entreprise) || {}).par || new Map()).get(`p:${p.id}`) || null;
+  // (1.390.264, essai en production « Cabinet » n° 17) La saisie d'une pièce déposée proposait le jour de son ARRIVÉE (une
+  // facture du 18/11 reçue le 14/12 entrait au 14/12). Une pièce que SkanFact a lue dit sa propre date : c'est elle.
+  const jourLuDeLaPiece = p => { const lu = luDePieceCl(p); return lu && /^\d{4}-\d{2}-\d{2}$/.test(String(lu.date || '')) ? lu.date : ''; };
   // Un montant du fichier (« 1002.950 ») tel qu'il s'écrit (« 1 002,950 ») : du texte au millième, jamais recalculé.
   const efDtCl = v => (v == null || v === '' ? '—' : dtCd(Number(v)));
   function feuilleEfactureCl(x) {

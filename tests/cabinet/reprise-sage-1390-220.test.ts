@@ -68,9 +68,11 @@ describe('1.390.220 — reprendre un dossier de Sage', () => {
   });
 
   it('41100000 « Clients » est un compte collectif ; 41100012 est un client', () => {
-    const texte = 'Compte;Libellé;Débit;Crédit\n41100000;Clients;100;0\n41100012;Hôtel Ulysse;50;0\n10100000;Capital;0;150';
+    // (1.390.264) Un collectif dont l'intitulé ne commence pas par « Fournisseurs » reste un collectif : c'est son numéro qui le dit.
+    const texte = 'Compte;Libellé;Débit;Crédit\n41100000;Clients;100;0\n41100012;Hôtel Ulysse;70;0\n40100000;Compte collectif des fournisseurs;0;20\n10100000;Capital;0;150';
     const r = KC.repriseDepuisBalance(KC.rangeesDeTexte(texte), 'b.csv');
     expect(r.lignes.find((l) => l.compte === '41100000')?.tiers).toBeUndefined();
+    expect(r.lignes.find((l) => l.compte === '40100000')?.tiers).toBeUndefined();
     expect(r.lignes.find((l) => l.compte === '41100012')?.tiers).toBe('Hôtel Ulysse');
   });
 

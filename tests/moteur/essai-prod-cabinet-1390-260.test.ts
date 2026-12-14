@@ -35,6 +35,15 @@ describe('1.390.260 — les tableurs d\'une comptable qui arrive', () => {
     expect(r.balance.ecart).toBe(0);
   });
 
+  it('(1.390.264) « Clients, effets à recevoir » sous un numéro de tiers reste un compte : la colonne « Tiers » ne reprend pas son intitulé', () => {
+    const r = KC.repriseDepuisBalance([['Compte', 'Intitulé', 'Débit', 'Crédit'], ['41110000', 'Clients, effets à recevoir', '2 400,500', ''],
+      ['41100012', 'Société Ennour', '1 250,250', ''], ['40100007', 'Fournisseurs - retenues de garantie', '', '650,750'], ['101', 'Capital', '', '3 000,000']], 'balance.csv');
+    expect(r.motif).toBe('');
+    const tiersDe = (c: string) => (r.lignes.find((l) => l.compte === c) as unknown as { tiers?: string } | undefined)?.tiers ?? '';
+    expect(tiersDe('41110000')).toBe('');
+    expect(tiersDe('40100007')).toBe('');
+    expect(tiersDe('41100012')).toBe('Société Ennour');
+  });
   it('« Date embauche », « Date d\'embauche », « Embauche » : la date se lit', () => {
     for (const t of ['Date embauche', 'Date d\'embauche', 'Embauche', 'Date  embauche :', 'Date de recrutement']) {
       const r = K.parseSalariesLines(`Nom;Salaire brut;${t}\nAli Ben Salah;1 250,500;01/03/2022`, { annee: 2026 });

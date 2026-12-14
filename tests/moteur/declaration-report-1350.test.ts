@@ -46,7 +46,7 @@ describe('le crédit de TVA reporté, au Cabinet (1.350.0)', () => {
     // Le 4366 porte 220 à l'ouverture de mars ; le vrai crédit est celui que février a laissé : 70.
     expect(decl.cases.creditReporte?.montant).toBe(70);
     expect(decl.cases.netAPayer?.montant).toBe(230);
-    expect(decl.cases.creditReporte?.note).toMatch(/^Les mois précédents n'ont pas tous leur écriture de déclaration : le compte 4367 n'est pas soldé au 01\/03\/2026/);
+    expect(decl.cases.creditReporte?.note).toMatch(/^Recalculé mois par mois : les mois d'avant n'ont pas leur écriture de déclaration \(4367 non soldé au 01\/03\/2026\)\.$/);
     const tva = KC.formulaireMensuel(livre, decl).rubriques.find((r) => r.id === 'tva');
     expect(tva?.lignes.find((l) => l.cle === 'tvaReport')).toMatchObject({ montant: 70, note: decl.cases.creditReporte?.note });
     // Février aussi : janvier était à payer, il ne laisse aucun crédit.
