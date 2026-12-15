@@ -248,8 +248,12 @@ describe('les guides, rejoués à l\'écran (essai sur la production, mission «
     await toutFermer(p);
 
     // « Joindre un justificatif » : la bulle montre « Joindre la pièce », et le fichier joint fait avancer la visite.
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/achat/a1`);
-    await p.locator('#ac-band-justif').waitFor();
+    // (1.390.275) Sur une machine lente, la fenêtre du règlement refermée ramène encore à sa page APRÈS ce saut : on
+    // revient à l'achat tant que l'écran n'y est pas (la CI échouait sur 1.390.273 et 1.390.274, jamais ici).
+    await expect.poll(async () => {
+      if (!p.url().endsWith('#/achat/a1')) await p.goto(`${serveur.adresse}/v10/?e=${ent}#/achat/a1`);
+      return p.locator('#ac-band-justif').isVisible();
+    }, { timeout: 30_000 }).toBe(true);
     await lancer(p, 'justificatif');
     await expect.poll(async () => (await visee(p))?.texte).toBe('Joindre la pièce');
     expect(await bulle(p)).toContain('Clique sur « Joindre la pièce »');

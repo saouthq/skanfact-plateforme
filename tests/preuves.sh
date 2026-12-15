@@ -19180,7 +19180,7 @@ prouver '« Saisir cette pièce » absent' $MJ \
   ": !entreprise && m.cote === 'entreprise' && !m.achat && o.saisirPiece && actif ?" ": false ?" \
   "$MSGW"
 prouver '« Saisir cette pièce » qui ne mène pas à la saisie' modules/socle/ecrans/cabinet/app-1.js \
-  "      saisirPiece(id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," "      void (id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," \
+  "      saisirPiece(id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," "      void (id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom," \
   "$MSGW"
 prouver 'la demande groupée sans client' $MJ \
   "        if (!clients.length) { refus.textContent = 'Coche au moins un client.'; return; }" "" \
@@ -21975,7 +21975,7 @@ prouver 'saisie 34 : Entrée sur la ligne en cours n'\''enregistre rien' modules
 # (1.214.0) Revue UI/UX de la Saisie, de la frise et de la Banque (tests/web/cabinet-saisie-piece.test.ts).
 WSX4="à 1 024 pixels : la pièce reste face à sa fiche, et rien ne se coupe"
 prouver 'saisie 35 : au téléphone, les douze mois prennent trois rangées' web/public/plateforme/comptabilite.css \
-  "  .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }" "" \
+  "display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; padding-inline-end: 28px;" "" \
   "$WSX2"
 prouver 'saisie 36 : au téléphone, la frise s'\''ouvre sur janvier' modules/socle/ecrans/cabinet/app-1.js \
   "    if (fr && fr.scrollWidth > fr.clientWidth + 4) {" "    if (false) {" \
@@ -24434,8 +24434,9 @@ prouver "la frise à quatre étapes qui reste en quatre colonnes au téléphone"
   "@media (max-width: 760px) { .ed-frise.quatre ol { grid-template-columns: minmax(0, 1fr); } }" "" \
   "$CFW"
 
-prouver "« Ajouter un client » qui empile une fenêtre par clic pendant l'attente du serveur" modules/socle/ecrans/cabinet/app-2.js \
-  "    if (ndEnCours || document.getElementById('nd-coller')) return;" "" \
+# (1.390.269) Le bouton « en cours » de toute la page (1.390.260) garde aussi ce clic : la preuve retire les deux gardes.
+prouver "« Ajouter un client » qui empile une fenêtre par clic pendant l'attente du serveur" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
+  "    if (ndEnCours || document.getElementById('nd-coller')) return;|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "|||" \
   "une ligne fausse arrête tout ; la liste corrigée ajoute chaque client, un doublon est ignoré et nommé"
 
 # 1.288.0 : la demande de prix comparée, jouée à la souris.
@@ -30523,8 +30524,8 @@ prouver $'saisie 1.384.9 a : la date d\'une écriture qui revient en AAAA-MM-JJ'
   $"esc(a.depuis ? fmtJour(a.depuis) : '—')" $"esc(a.depuis || '—')" \
   $'un abonnement créé, ses mois dus générés au brouillard une seule fois, puis suspendu'
 
-prouver $'saisie 1.385.0 a : un double clic lance deux générations' modules/socle/ecrans/cabinet/app-2.js \
-  $'    if (generationAbos) return;\n    generationAbos = true;\n    const bouton = $(\'#ab-gen\', root); if (bouton) bouton.disabled = true;' $'' \
+prouver $'saisie 1.385.0 a : un double clic lance deux générations' $'modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js' \
+  $'    if (generationAbos) return;\n    generationAbos = true;\n    const bouton = $(\'#ab-gen\', root); if (bouton) bouton.disabled = true;|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }' $'|||' \
   $'un abonnement créé, ses mois dus générés au brouillard une seule fois, puis suspendu'
 
 prouver $'saisie 1.385.1 a : les cases de la grille sans bord' web/public/v10/cabinet/cabinet.css \
@@ -31923,8 +31924,8 @@ prouver "la fenetre d'acompte muette sur le deja facture" modules/socle/ecrans/e
   "Fathi demande un second acompte : la fenêtre dit les 30 % déjà facturés, refuse 80 %, et annonce le solde après les deux"
 
 # 1.388.45 — ROB-6 : un double clic sur « Enregistrer et valider » n'écrit qu'une écriture.
-prouver "le double clic qui valide deux fois" modules/socle/ecrans/cabinet/app-2.js \
-  "      try { await enregistrerUneFois(puisValider); }" "      saisieState.enregistrement = ''; btns.forEach(b => { b.disabled = false; }); try { await enregistrerUneFois(puisValider); }" \
+prouver "le double clic qui valide deux fois" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
+  "      try { await enregistrerUneFois(puisValider); }|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "      saisieState.enregistrement = ''; btns.forEach(b => { b.disabled = false; }); try { await enregistrerUneFois(puisValider); }|||" \
   "le portefeuille compte les mois du serveur ; la grille saisit, valide ; le livre-journal contre-passe ; le lettrage automatique lettre ; la balance reste celle du serveur"
 
 # 1.388.46 — ROB-3 : un poste resté ouvert dit ce qu'un autre poste a fait.
@@ -32611,12 +32612,12 @@ prouver "la page quittée en se déconnectant note encore où elle en était" mo
   "      if (window.skanfactSortie) return;" "      if (false) return;" \
   "sur mon ordinateur : la copie chiffrée ; sans réseau, l'entreprise se rouvre et se consulte ; le réseau revenu, on recharge ; déconnecté, le poste oublie"
 # 1.389.0 — Un double clic sur « Créer le dossier » crée un dossier (CONS3-3).
-prouver "un double clic sur « Créer le dossier » en crée deux" modules/socle/ecrans/cabinet/app-2.js \
+prouver "un double clic sur « Créer le dossier » en crée deux" "modules/socle/ecrans/cabinet/app-2.js|||modules/socle/ecrans/cabinet/app-1.js" \
   "          if (creation) return;
           creation = true;
           const ok = \$('#ok', layer);
-          try { ok.disabled = true; ok.setAttribute('aria-busy', 'true'); await creerLeDossier(); }" "          const ok = \$('#ok', layer);
-          try { await creerLeDossier(); }" \
+          try { ok.disabled = true; ok.setAttribute('aria-busy', 'true'); await creerLeDossier(); }|||    if (b && b.dataset.occupe) { ev.preventDefault(); ev.stopImmediatePropagation(); return; }" "          const ok = \$('#ok', layer);
+          try { await creerLeDossier(); }|||" \
   "le second clic n'est rien : un seul dossier au portefeuille"
 # 1.389.1 — La facture d'abonnement d'un cabinet compte dans la console (CONS3-2).
 prouver "la console ne lit que les factures des abonnés" base/migrations/0239_factures_cabinet_console.sql \
@@ -34024,7 +34025,7 @@ prouver 'v10 1.390.112 b : la ligne du bien sorti relit une VNC à zéro' module
   $'${esc(money(r.cession ? KC.round3((Number(r.valeur) || 0) - (Number(r.cumul) || 0)) : r.vnc))}' $'${esc(money(r.vnc))}' \
   "$V10AK2"
 prouver 'v10 1.390.112 c : le mois validé ancien ne compte pas en retard' modules/socle/ecrans/cabinet/app-1.js \
-  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois) && !deja.has(m.mois))' \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois))' $'.filter(m => false && m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois))' \
   "$V10AK3"
 prouver 'v10 1.390.112 d : la réponse corrigée ne le dit pas' serveur/compta/questions.ts \
   $'      const liaison = q.reponse_message && q.reponse\n' $'      const liaison = false && q.reponse_message && q.reponse\n' \
@@ -35244,7 +35245,7 @@ prouver 'v10 1.390.220 : le collectif jamais lu au numéro du tiers' modules/soc
   ": ((/^(4\\d{2})/.exec(code) || [])[1] || '');" ": '';" \
   "$V10EJ2"
 prouver 'v10 1.390.220 : 41100000 Clients pris pour un client' modules/socle/moteur/compta-1.js \
-  "if (/^(411|401)\\d*[1-9]\\d*\$/.test(c) && l.libelle && !l.tiers)" "if (/^(411|401)\\d+\$/.test(c) && l.libelle && !l.tiers)" \
+  "if (/^(411|401)\\d*[1-9]\\d*\$/.test(c) && l.libelle && !l.tiers &&" "if (/^(411|401)\\d+\$/.test(c) && l.libelle && !l.tiers &&" \
   "$V10EJ3"
 prouver 'v10 1.390.220 : 411 proposé à côté de 41100000' modules/socle/moteur/compta-1.js \
   "feuille(n) && !deja.has(n) && !detaille(n))" "feuille(n) && !deja.has(n))" \
@@ -35999,8 +36000,8 @@ prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ec
   $'toast(`Transféré : ${pct(Number(v.qty))} de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
-  $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      if (touche) return;' \
-  $'    return mode => {\n      if (touche) return;' \
+  $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      especes(mode);\n      if (touche) return;' \
+  $'    return mode => {\n      especes(mode);\n      if (touche) return;' \
   $'la référence demande le n° de la traite'
 
 prouver $'V10ZN le presse-papiers refusé perd le lien' modules/socle/ecrans/entreprise/app-2.js \
@@ -36223,6 +36224,164 @@ prouver $'V10WE l\'abonnement montré à un commercial' modules/socle/ecrans/ent
   $'    if (id === \'abonnement\') return true;' \
   $'un rôle sans droits ne voit pas ce qu\'il ne doit pas voir'
 
+prouver $'V10GF la saisie d\'une pièce reçue reprend le jour de son arrivée' modules/socle/ecrans/cabinet/app-1.js \
+  $'date: lu || jourTunis(sel.recueLe)' \
+  $'date: jourTunis(sel.recueLe)' \
+  $'(1.390.264) saisie depuis « Pièces reçues »'
+prouver $'V10GG « Clients, effets à recevoir » repris comme un client' modules/socle/moteur/compta-1.js \
+  $' && !/^(clients|fournisseurs)\\b/i.test(txt(l.libelle))) l.tiers' \
+  $') l.tiers' \
+  $'(1.390.264) « Clients, effets à recevoir »'
+prouver $'V10GH le tableau de bord dit « Lecture des dossiers… » sur un portefeuille vide' modules/socle/ecrans/cabinet/app-1.js \
+  $'const phrase = collabSansDossier ?' \
+  $'const phrase = etat === \'chargement\' ? \'Lecture des dossiers…\' : collabSansDossier ?' \
+  $'(1.390.264) un portefeuille vide se dit tout de suite'
+prouver $'V10GI le code e-mail refusé ne dit pas de taper le plus récent' serveur/connexion.ts \
+  $'motif(lu.methode === \'courriel\' ? \'connexion.code_faux_courriel\' : \'connexion.code_faux\')' \
+  $'motif(\'connexion.code_faux\')' \
+  $'créer son compte : « Vérifie ton e-mail » tient au rechargement'
+prouver $'V10GJ « C\'est bien toi ? » ne dit pas que seul le dernier code vaut' web/src/ecrans/CodeCourriel.tsx \
+  $'<span className="ent-aide ent-dernier">{phrase(\'ecran.courriel.dernier\')}</span>' \
+  $'' \
+  $'mot de passe oublié : proposé seulement si l\'e-mail peut partir'
+prouver $'V10GK la balance exportée sans ligne « Total »' modules/socle/ecrans/cabinet/app-2.js \
+  $'.concat(total ? [K.toCsvLine(cols.map(c => cell(total[c[0]], c[0])))] : [])' \
+  $'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GL la balance exportée écrit « 0,000 » dans les cases vides' modules/socle/ecrans/cabinet/app-2.js \
+  $'v === \'\' || (BAL && MONTANTS.includes(cle) && Math.abs(Number(v)) < 0.0005) ? \'\'' \
+  $'v === \'\' ? \'\'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GM des espèces sans caisse vont à la banque sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'const especes = phraseEspecesSansCaisse(form);' \
+  $'const especes = () => {};' \
+  $'la phrase sous les modes, la caisse créée d\'un geste'
+prouver $'V10GN la caisse créée depuis un paiement sans champ « Compte » ne reçoit pas les espèces' modules/socle/ecrans/entreprise/app-1.js \
+  $'} else form.insertAdjacentHTML(\'beforeend\', `<input type="hidden" name="accountId" data-compte-caisse value="">`);' \
+  $'}' \
+  $'une seule banque (pas de champ « Compte »)'
+prouver $'V10GO le fichier d\'un export filtré porte le nom de tout le livre' modules/socle/ecrans/cabinet/app-2.js \
+  $': `livre-journal${s.journal ? `-${s.journal}` : \'\'}${nomQ ? `-recherche-${nomQ}` : \'\'}`,' \
+  $': \'livre-journal\',' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GP le message d\'un export ne dit ni la période ni le filtre' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (r) toast(`${dit} ${fichierDit(r)}`);' \
+  $'if (r) toast(fichierDit(r));' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GQ l\'aide du menu d\'export ne dit pas ce que le filtre garde' modules/socle/ecrans/cabinet/app-2.js \
+  $'hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`' \
+  $'hint: \'Ce que tu vois, dans un fichier CSV que tout tableur ouvre\'' \
+  $'le livre-journal s\'exporte en CSV, se corrige dans'
+prouver $'V10GR un mois déclaré par le comptable d\'avant attend encore sa déclaration' web/public/v10/cabinet/cabcore.js \
+  $'const avant = !!avantDe && m.month <= avantDe && !p0.declare;' \
+  $'const avant = false && !!avantDe && m.month <= avantDe && !p0.declare;' \
+  $'avec lui, janvier à septembre se saisissent'
+prouver $'V10GS les Échéances réclament la TVA des mois déjà déclarés avant' web/public/v10/cabinet/cabcore.js \
+  $'if (m <= d.declareAvant) parMois.delete(m);' \
+  $'if (m <= d.declareAvant) void m;' \
+  $'les Échéances ne réclament que la TVA d'
+prouver $'V10GT « Depuis janvier » ne demande pas jusqu\'où le comptable d\'avant a déclaré' modules/socle/ecrans/cabinet/app-2.js \
+  $'const av = $(\'#dm-avant-l\', layer).hidden ? \'\' : avantSel.value;' \
+  $'const av = \'\';' \
+  $'demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V10GU le tableau de bord met en retard les mois déclarés avant' modules/socle/ecrans/cabinet/app-1.js \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !m.avant && !faits.has(m.mois)' \
+  $'.filter(m => m.mois < fenetre && m.etape !== \'fini\' && !faits.has(m.mois)' \
+  $'demande jusqu\'où le comptable d\'avant a déclaré'
+prouver $'V10GV le tableau de bord range à nouveau à chaque retour : le dossier traité saute en dernier' modules/socle/ecrans/cabinet/app-1.js \
+  $'return [...fl].sort((a, b) => rang.get(a.d.id) - rang.get(b.d.id));' \
+  $'return [...fl].sort(parTravail);' \
+  $'le dossier qu\'on vient de traiter garde sa place'
+prouver $'V10GW une balance importée fait grandir la fenêtre et sauter « Créer le livre »' modules/socle/ecrans/cabinet/app-1.js \
+  $'<div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto">' \
+  $'<div class="scroll-x" id="rf-tab">' \
+  $'une balance de fin d\'année se reprend par ses soldes'
+prouver $'V10GX un fournisseur d\'une liste de tiers mêlés devient un client' modules/socle/moteur/core-2.js \
+  $'if (genre && genre !== type) {' \
+  $'if (false && genre && genre !== type) {' \
+  $'dans les clients : les fournisseurs sont laissés de côté'
+prouver $'V10GY « Type » d\'une liste Sage devient la catégorie de prix du client' modules/socle/moteur/core-2.js \
+  $'const cat = typeEnCategorie ? \'\' : lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
+  $'const cat = lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
+  $'dans les clients : les fournisseurs sont laissés de côté'
+prouver $'V10GZ l\'import ne dit pas où va l\'autre moitié d\'une liste de tiers' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (p.autres) morceaux.push(' \
+  $'if (false) morceaux.push(' \
+  $'importe ses fournisseurs depuis un CSV'
+prouver $'V10HA la balance des tiers ne rend pas les codes qu\'elle a lus' web/public/plateforme/pont-cabinet.js \
+  $'rapport: r.rapport, codes: r.codes || {}, fichier: f.name' \
+  $'rapport: r.rapport, fichier: f.name' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HB le FEC tire le code du nom quand Sage en donne un' modules/socle/moteur/compta-2.js \
+  $'if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'if (false) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HC sur un collectif à huit chiffres, le FEC prend le collectif pour le tiers' modules/socle/moteur/compta-2.js \
+  $'      if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }
+      if (compte.length > 3) return { num: compte, lib: tiers };' \
+  $'      if (compte.length > 3) return { num: compte, lib: tiers };
+      if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HD la balance des tiers oublie la colonne des codes' modules/socle/moteur/compta-1.js \
+  $'if (t.code && /^[0-9A-Za-z._-]{1,40}$/.test(t.code)) codes[t.tiers] = t.code;' \
+  $'if (false) codes[t.tiers] = t.code;' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HE « Créer le livre » ne garde pas les codes des tiers' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (Object.keys(gardes).length) {' \
+  $'if (false) {' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HF le serveur jette les codes des tiers de la fiche' serveur/cabinet/routes.ts \
+  $'  codesTiers: z.record(' \
+  $'  codesTiersRetires: z.record(' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HG le FEC du livre-journal ignore les codes gardés' modules/socle/ecrans/cabinet/app-2.js \
+  $'aux: KC.fecAuxDeTiers(((S.dossiers || []).find(x => x.id === s.dossierId) || {}).codesTiers),' \
+  $'aux: KC.fecAuxDeTiers(),' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HH la liste des dossiers oublie les codes des tiers' web/public/v10/cabinet/cabcore.js \
+  $'      codesTiers: d.codesTiers && typeof d.codesTiers === \'object\'' \
+  $'      codesTiersOublies: d.codesTiers && typeof d.codesTiers === \'object\'' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HI le classeur Excel écrit les montants en texte' modules/socle/moteur/compta-2.js \
+  $'if (typeof v === \'number\' && Number.isFinite(v)) return' \
+  $'if (false) return' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HJ le classeur Excel perd sa ligne de total' modules/socle/moteur/compta-2.js \
+  $'if (o.total) rangees.push(' \
+  $'if (false) rangees.push(' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HK le classeur Excel écrit 0,000 dans les cases à zéro' modules/socle/moteur/compta-2.js \
+  $'|| Math.abs(n) < 0.0005 ? \'\' : round3(n)' \
+  $'? \'\' : round3(n)' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HL le classeur Excel ne dit pas de quel livre ni de quel dossier il vient' modules/socle/ecrans/cabinet/app-2.js \
+  $'titres: [`${quoi} — ${dos.name}' \
+  $'titres: [`${dos.name}' \
+  $'une ligne ouvre son écriture, un compte de la balance son grand livre'
+prouver $'V10HM la balance ne s\'exporte pas en Excel' modules/socle/ecrans/cabinet/app-2.js \
+  $'          { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
+  $'          null && { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
+  $'une ligne ouvre son écriture, un compte de la balance son grand livre'
+prouver $'V10HN un fichier Montant + Sens n\'importe rien' modules/socle/moteur/compta-1.js \
+  $'const parSens = map.debit == null && map.credit == null && map.montant != null;' \
+  $'const parSens = false;' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HO les dates JJMMAA de Sage ne se lisent pas' modules/socle/moteur/compta-1.js \
+  $'|| s.match(/^(\\d{2})(\\d{2})(\\d{2})$/);' \
+  $';' \
+  $'les dates collées : AAAAMMJJ'
+prouver $'V10HP un sens illisible est écarté sans dire pourquoi' modules/socle/moteur/compta-1.js \
+  $'...(d || k || !v ? {} : { sensIllisible:' \
+  $'...(true ? {} : { sensIllisible:' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HQ un fichier sans Débit ni Crédit mais avec Montant est refusé' modules/socle/moteur/compta-1.js \
+  $'&& col.credit == null && col.montant == null)' \
+  $'&& col.credit == null)' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HR les dates AAAAMMJJ du FEC ne se lisent plus' modules/socle/moteur/compta-1.js \
+  $'if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
+  $'if (false && m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
+  $'les dates collées : AAAAMMJJ'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

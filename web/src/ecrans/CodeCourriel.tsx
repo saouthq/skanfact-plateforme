@@ -104,7 +104,9 @@ export function CodeCourriel({ defi, connecte, retour, corrige }: { defi: DefiCo
         </>}>
         <Champ classe="ent-code" libelle={titre('ecran.courriel.champ_appareil')} aide={phrase('ecran.courriel.champ_aide')} valeur={code} changer={setCode}
           autoComplete="one-time-code" inputMode="numeric" premier
-          dessous={<span className="ent-aide">{phrase(defi.posteDUnAutre ? 'ecran.courriel.poste_autre' : 'ecran.courriel.reconnu')}</span>} {...g.sur('code')} />
+          // (1.390.266, essai A) Revenir se connecter envoie un nouveau code : celui de l'e-mail d'avant ne vaut plus. Dit sous
+          // la case, avant « Valider ».
+          dessous={<><span className="ent-aide ent-dernier">{phrase('ecran.courriel.dernier')}</span><span className="ent-aide">{phrase(defi.posteDUnAutre ? 'ecran.courriel.poste_autre' : 'ecran.courriel.reconnu')}</span></>} {...g.sur('code')} />
       </Carte>
     );
   }

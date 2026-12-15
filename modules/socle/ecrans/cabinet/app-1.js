@@ -1564,8 +1564,9 @@
     const saisirDepuisFil = (id, m) => {
       prefs.set('dossierOuvert', id);
       const nom = (m.fichier && m.fichier.nom) || 'la pièce';
-      saisirPiece(id, { nature: 'achats', date: new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom,
-        depuis: { nom, ou: 'la conversation', message: m.id, retour: '#/messages/' + encodeURIComponent(id), retourTexte: 'Retour à la conversation', dateArrivee: true } });
+      const lu = jourLuDeLaPiece({ entreprise: id, id: m.id });
+      saisirPiece(id, { nature: 'achats', date: lu || new Date(m.ecritLe).toLocaleDateString('fr-CA', { timeZone: 'Africa/Tunis' }), nom,
+        depuis: { nom, ou: 'la conversation', message: m.id, retour: '#/messages/' + encodeURIComponent(id), retourTexte: 'Retour à la conversation', dateArrivee: !lu, dateLue: !!lu } });
       const dc = saisieState.dossierId === id && saisieState.piece && saisieState.piece.depuisClasseur;
       if (dc && dc.message === m.id) toast('La photo s\'ouvre dans un autre onglet : saisis la pièce ici, en face d\'elle. Enregistrée, l\'écriture la prend pour justificatif.');
     };
@@ -2327,7 +2328,7 @@
       const mois = new Map(cases.map(c => [c.mois, c]));
       // (#26, PONT-12) Un client qui dépose lui-même (déclarations hors du mandat) ne compte ni dans la campagne ni dans les retards.
       const sansTva = sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));
-      const retard = sansTva ? [] : cases.filter(c => !['fini', 'hors'].includes(c.etape) && dueTb(d, c.mois) < auj).map(c => c.mois);
+      const retard = sansTva ? [] : cases.filter(c => !['fini', 'hors'].includes(c.etape) && !c.avant && dueTb(d, c.mois) < auj).map(c => c.mois);
       const n = e => cases.filter(c => c.etape === e).length;
       return { d, l, eq, mois, retard, sansTva, manque: n('recu'), reclame: R.aReclamer(d), aSaisir: n('saisi'), aReviser: n('revise'), aDeclarer: n('declare') };
     });
@@ -2641,7 +2642,12 @@
     const filtre = tbState.filtre.startsWith('et:') ? (x => x.mois.has(moisC) && x.mois.get(moisC).etape === tbState.filtre.slice(3)) : (FILTRES_TB[tbState.filtre] || FILTRES_TB.tous);
     const q = tbState.q.trim().toLowerCase();
     const fl = L.filter(x => (!q || x.d.name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q)) || String(x.d.matricule || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q))) && filtre(x));
-    return [...fl].sort((a, b) => (b.manque * 10 + b.aSaisir * 5 + b.aReviser) - (a.manque * 10 + a.aSaisir * 5 + a.aReviser) || a.d.name.localeCompare(b.d.name, 'fr'));
+    const parTravail = (a, b) => (b.manque * 10 + b.aSaisir * 5 + b.aReviser) - (a.manque * 10 + a.aSaisir * 5 + a.aReviser) || a.d.name.localeCompare(b.d.name, 'fr');
+    // (1.390.272, essai « Cabinet » n° 16) Le plus de travail d'abord, mais à l'ouverture : le dossier qu'on vient de traiter
+    // passait en dernier, sous le curseur de Sonia. Le rang se fige jusqu'au prochain chargement ; un dossier neuf vient après.
+    const rang = tbState.rang || (tbState.rang = new Map());
+    [...L].filter(x => !rang.has(x.d.id)).sort(parTravail).forEach(x => rang.set(x.d.id, rang.size));
+    return [...fl].sort((a, b) => rang.get(a.d.id) - rang.get(b.d.id));
   }
   // ── (1.198.0, maquette « Le menu ⋯ de la page ») Exporter la grille : en tableur, ou en PDF pour une réunion ──
   const etatMoisTb = (x, m, P) => (m > P.dernier ? 'à venir' : !x.mois.has(m) ? 'hors mission' : `${(SIGNE_TB[x.mois.get(m).etape] || [])[1] || ''}${x.retard.includes(m) ? ', en retard' : ''}`);
@@ -2850,7 +2856,9 @@
     // confie. On ne lui propose ni le code du cabinet ni une reprise de dossier, et on nomme qui confie.
     const collabSansDossier = vide && !estAssocie();
     const associes = equipeRangee().filter(c => c.actif !== false && (c.role === 'supervision' || (c.roles || []).includes('supervision'))).map(prenomDe).filter(Boolean);
-    const phrase = etat === 'chargement' ? 'Lecture des dossiers…' : collabSansDossier ? 'Aucun dossier ne t\'est encore confié.' : vide ? 'Ton portefeuille est vide. Pour le remplir :'
+    // (1.390.264, essai en production « Cabinet » n° 18) La phrase suit l'ordre du corps : un portefeuille vide se sait sans
+    // attendre la grille, et « Lecture des dossiers… » passait au-dessus des étapes d'un cabinet neuf déjà dessinées.
+    const phrase = collabSansDossier ? 'Aucun dossier ne t\'est encore confié.' : vide ? 'Ton portefeuille est vide. Pour le remplir :' : etat === 'chargement' ? 'Lecture des dossiers…'
       : moisC ? `${cap(moisLong(moisC))} : ${pl(fait, 'déclaration déposée', 'déclarations déposées')} sur ${sur} · ${nRetard ? `${pl(nRetard, 'mois échu', 'mois échus')} pas encore déclaré${nRetard > 1 ? 's' : ''}` : 'aucun mois échu en retard'}.`
         : 'Ce qui attend dans tes dossiers, le plus pressé d\'abord.';
     const equipe = equipeRangee().filter(c => c.actif !== false);
@@ -3298,7 +3306,8 @@
     }
     const D = dossierDe(sel.entreprise);
     const saisirDepuisPc = () => { prefs.set('dossierOuvert', sel.entreprise);
-      saisirPiece(sel.entreprise, { nature: 'achats', date: jourTunis(sel.recueLe), nom: sel.fichier.nom, depuis: { nom: sel.fichier.nom, ou: 'Pièces reçues', message: sel.id, retour: idDossier ? `#/pieces/${encodeURIComponent(sel.entreprise)}` : '#/pieces', dateArrivee: true } }); };
+      const lu = jourLuDeLaPiece(sel);
+      saisirPiece(sel.entreprise, { nature: 'achats', date: lu || jourTunis(sel.recueLe), nom: sel.fichier.nom, depuis: { nom: sel.fichier.nom, ou: 'Pièces reçues', message: sel.id, retour: idDossier ? `#/pieces/${encodeURIComponent(sel.entreprise)}` : '#/pieces', dateArrivee: !lu, dateLue: !!lu } }); };
     const aller = chemin => { prefs.set('dossierOuvert', sel.entreprise); location.hash = `#/dossier/${encodeURIComponent(sel.entreprise)}/${chemin}`; };
     const GESTES = {
       // (1.174.5) La saisie s'ouvre préparée pour cette pièce, et la pièce se joint à l'écriture enregistrée (elle sort des
@@ -4471,7 +4480,7 @@
     for (const d of (S.dossiers || []).filter(x => x.manual && !x.archived && !x.demo && K.periodeTva(S, x) === 'mensuelle')) {
       const deja = new Set(retard.get(d.name) || []), faits = new Set(declares[d.id] || []);
       const anciens = K.productionDuDossier(d, tenus[d.id] || null, K.today(), Number((S.settings || {}).relanceDay) || 0)
-        .filter(m => m.mois < fenetre && m.etape !== 'fini' && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
+        .filter(m => m.mois < fenetre && m.etape !== 'fini' && !m.avant && !faits.has(m.mois) && !deja.has(m.mois)).map(m => m.mois);
       if (anciens.length) retard.set(d.name, [...anciens, ...deja].sort());
     }
     return retard;
@@ -4586,6 +4595,8 @@
     // (1.379.0, issue 6, CAB-1) Le brouillard passe AVANT « prêt » : une déclaration préparée pendant que dix pièces du
     // mois attendaient au brouillard faisait dire « prêt, se dépose sur e-jibaya » à un mois dont aucun chiffre n'était entré.
     if (x.br) return ['rev', 'à réviser', enRetard];
+    // (1.390.271) Un mois que le comptable d'avant a déclaré (la fiche, « Déclaré avant toi jusqu'à ») : saisi, il est fait.
+    if (!decl && x.ecr && d.declareAvant && m <= d.declareAvant) return ['fait', 'déclaré avant toi', false];
     if (decl) return ['pret', 'prêt', enRetard];
     if (x.ecr) return ['pret', L && L.revFaites && L.revFaites.has(m) ? 'révisé' : 'validé', enRetard];
     if (!L && ecrituresConnues(d.id, m)) return brouillardsConnus(d.id, m) ? ['rev', 'à réviser', enRetard] : ['pret', 'validé', enRetard];
@@ -5598,6 +5609,9 @@
   }
   // La lecture d'une pièce reçue (Pièces reçues, l'aperçu en grand) : celle que le classeur garde pour elle.
   const luDePieceCl = p => ((clState.lus.get(p.entreprise) || {}).par || new Map()).get(`p:${p.id}`) || null;
+  // (1.390.264, essai en production « Cabinet » n° 17) La saisie d'une pièce déposée proposait le jour de son ARRIVÉE (une
+  // facture du 18/11 reçue le 14/12 entrait au 14/12). Une pièce que SkanFact a lue dit sa propre date : c'est elle.
+  const jourLuDeLaPiece = p => { const lu = luDePieceCl(p); return lu && /^\d{4}-\d{2}-\d{2}$/.test(String(lu.date || '')) ? lu.date : ''; };
   // Un montant du fichier (« 1002.950 ») tel qu'il s'écrit (« 1 002,950 ») : du texte au millième, jamais recalculé.
   const efDtCl = v => (v == null || v === '' ? '—' : dtCd(Number(v)));
   function feuilleEfactureCl(x) {
@@ -5939,7 +5953,7 @@
       const nomLv = nomDeCompte(lv);
       const r = lignes.length ? KC.fichierFec(lignes, { identifiant: d.matricule || d.name, fin: (lv.exercice || {}).au, decimales: 3,
         nomJournal: c => ((lv.journaux || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === c) || {}).libelle || c,
-        nomCompte: (c, l) => nomLv(c, l && l.tiers), aux: KC.fecAuxDeTiers(), // (1.378.3) le même fichier que celui du journal : le compte porte son nom, le tiers ses deux colonnes
+        nomCompte: (c, l) => nomLv(c, l && l.tiers), aux: KC.fecAuxDeTiers(d.codesTiers), // (1.378.3) le même fichier que celui du journal : le compte porte son nom, le tiers ses deux colonnes
         dateValidation: p => valideLe.get((p.lignes[0] || {}).ecritureId) || p.date }) : null;
       if (r && r.ok) { ajouter({ chemin: r.nom || `FEC-${an}.txt`, octets: r.texte }); fec += r.pieces || 0; } else if (r) fecRefus += (r.refus || []).length || 1;
     }
@@ -7679,7 +7693,8 @@
         <p id="rf-exo" class="annonce-stable span-3 muted" aria-live="polite"></p>
       </form>
       <h3 class="sub-h">Balance d'ouverture ${info('rp.balance')}</h3>
-      <div class="scroll-x"><table class="list compact"><thead><tr><th>Compte</th><th>Libellé</th><th class="r">Débit</th><th class="r">Crédit</th><th></th></tr></thead>
+      ${/* (1.390.272, essai « Cabinet » n° 18) Une hauteur fixe : une balance importée faisait grandir la fenêtre, « Créer le livre » sautait de 609 à 755 et le second clic tombait à côté. */ ''}
+      <div class="scroll-x" id="rf-tab" style="height:clamp(150px,34vh,300px);overflow:auto"><table class="list compact"><thead><tr><th>Compte</th><th>Libellé</th><th class="r">Débit</th><th class="r">Crédit</th><th></th></tr></thead>
         <tbody id="rf-lignes">${lignes.map(ligneHtml).join('')}</tbody></table></div>
       <div class="modal-actions" style="justify-content:flex-start">
         <button type="button" class="btn btn-sm" id="rf-add">Ajouter une ligne</button>
@@ -7794,6 +7809,9 @@
         };
         // (1.390.220, l'essai du comptable qui garde Sage) La balance générale ne dit pas QUI doit les 41100000 : la balance
         // des tiers les détaille, client par client, sur la même ligne de compte — ce que la fenêtre montre avant de changer.
+        // (1.390.275) Les codes des tiers dans l'ancien logiciel (C0001…), lus avec leur balance : la fiche les garde au
+        // « Créer le livre », et le FEC les porte en compte auxiliaire.
+        let codesRepris = {};
         $('#rf-tiers', rootModal).onclick = async () => {
           try {
             const actuelles = lireRangees().filter(l => String(l.compte || '').trim())
@@ -7803,6 +7821,7 @@
             const R = r.rapport;
             const html = `<p>« ${esc(r.fichier)} » détaille ${R.tiers > 1 ? `${R.tiers} tiers` : 'un tiers'} :</p><ul>${R.comptes.map(c => `<li><b>${esc(c.compte)}</b> ${esc(c.libelle || '')} : ${c.tiers > 1 ? `${c.tiers} lignes` : 'une ligne'}, ${esc(montant(Math.abs(c.detail)))}${c.ecart ? ` — <span class="err-inline">le compte porte ${esc(montant(Math.abs(c.total)))} : l'écart de ${esc(montant(Math.abs(c.ecart)))} reste sur une ligne sans tiers</span>` : ' — c\'est bien le solde du compte'}</li>`).join('')}</ul>${r.ignorees.length ? `<p class="small">Pas repris : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne}, ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}.</p>` : ''}<p class="small muted">Le total de la balance ne change pas.</p>`;
             if (!(await confirmDialog('Détailler la balance par tiers ?', html, 'Détailler ces comptes', false))) return;
+            codesRepris = { ...codesRepris, ...(r.codes || {}) };
             lignes = r.lignes.map(l => ({ compte: l.compte, libelle: l.libelle, tiers: l.tiers || '', debit: montantChamp(l.debit), credit: montantChamp(l.credit) }));
             redessine();
           } catch (e) { await infoDialog('Détail impossible', plainError(e)); }
@@ -7819,6 +7838,10 @@
           if (!ex.ok) return refus($(`input[name=${ex.champ}]`, f), ex.motif.split('. ')[0].replace(/\.?$/, '.'));
           try {
             const r = await api.reprendre({ dossierId: dossier.id, annee: Number(v.annee), du: v.du, au: v.au, ouverture: lire(), source: 'balance' });
+            const gardes = Object.fromEntries(Object.entries(codesRepris).filter(([n]) => lire().some(l => l.tiers === n)));
+            if (Object.keys(gardes).length) {
+              try { S = (await api.saveDossier(dossier.id, { codesTiers: { ...(dossier.codesTiers || {}), ...gardes } })).state; dossier.codesTiers = { ...(dossier.codesTiers || {}), ...gardes }; } catch (e) { toast(`Les codes des tiers ne sont pas gardés : ${plainError(e)}`, 'error'); }
+            }
             s.annee = v.annee; s.livre = r.livre; s.livreEtat = 'ouvert'; s.livreCle = dossier.id + '|' + v.annee; livresConnus.set(dossier.id, true);
             exerciceConnu(v.annee, v.du);
             suivreExercice(dossier);

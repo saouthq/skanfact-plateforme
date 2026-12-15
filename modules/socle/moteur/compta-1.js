@@ -206,7 +206,15 @@
     'débit': 'debit', 'debit': 'debit',
     'crédit': 'credit', 'credit': 'credit',
     'lettrage': 'lettre', 'lettre': 'lettre',
-    'devise': 'currency', 'monnaie': 'currency'
+    'devise': 'currency', 'monnaie': 'currency',
+    // (1.390.277, l'essai du comptable qui garde Sage, n° 5) Les titres d'un export d'écritures de Sage et de ses voisins :
+    // le compte, le tiers, le libellé et la date sous leurs noms longs, et un MONTANT unique que son SENS (D ou C) range.
+    'n° compte général': 'account', 'numéro de compte': 'account', 'numero de compte': 'account', 'n° de compte': 'account', 'compte general': 'account',
+    'n° compte tiers': 'tiers', 'compte auxiliaire': 'tiers', 'n° tiers': 'tiers', 'code tiers': 'tiers',
+    'libellé écriture': 'label', 'libelle ecriture': 'label', 'libellé de l\'écriture': 'label',
+    'date pièce': 'date', 'date piece': 'date', 'date écriture': 'date', 'date ecriture': 'date', 'date (jjmmaa)': 'date',
+    'montant': 'montant', 'montant tnd': 'montant', 'montant dt': 'montant', 'montant (dt)': 'montant',
+    'sens': 'sens', 'd/c': 'sens', 'débit/crédit': 'sens', 'debit/credit': 'sens'
   };
 
   // Un montant tel qu'un tableur l'écrit. Trois écritures possibles pour le même nombre, et la
@@ -256,6 +264,12 @@
     if (m) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
     m = s.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);                  // 2026/03/10
     if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    // (1.390.277, essai B n° 5) Les dates collées des logiciels comptables : AAAAMMJJ (le FEC) quand le jour existe ainsi,
+    // sinon JJMMAAAA ; et JJMMAA (Sage), siècle 2000. Un jour qui n'existe pas reste tel quel : l'écran le montrera.
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(`${m[1]}-${m[2]}-${m[3]}`)) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{2})(\d{2})(\d{4})$/) || s.match(/^(\d{2})(\d{2})(\d{2})$/);
+    if (m) { const iso = `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2]}-${m[1]}`; if (jourQuiExiste(iso)) return iso; }
     return s;   // ce qu'on ne sait pas lire reste tel quel : l'écran le montrera, on ne l'invente pas
   }
 
@@ -349,6 +363,17 @@
     // tout le tableur. Une ligne de tableur se compte à partir de 1, entête compris — c'est le numéro
     // que le comptable voit à gauche de sa feuille.
     out.ignoreesLignes = [];
+    // (1.390.277, essai B n° 5) Un montant et son sens (Sage : « Montant » et « Sens » D ou C) quand le fichier n'a ni
+    // débit ni crédit : le sens range le montant ; sans colonne de sens, un montant négatif est au crédit. Un sens qu'on
+    // ne sait pas lire n'est jamais deviné : la ligne arrive sans montant, et la pièce qui ne tombe pas juste le dit.
+    const parSens = map.debit == null && map.credit == null && map.montant != null;
+    const montantsDeLigne = c => {
+      if (!parSens) return { debit: round3(map.debit == null ? 0 : nombreDepuisCsv(c[map.debit])), credit: round3(map.credit == null ? 0 : nombreDepuisCsv(c[map.credit])) };
+      const v = round3(nombreDepuisCsv(c[map.montant]));
+      const sens = map.sens == null ? (v < 0 ? 'c' : 'd') : txt(c[map.sens]).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const d = /^(d|db|deb|debit|\+|1)$/.test(sens), k = /^(c|cr|cred|credit|-|2)$/.test(sens);
+      return { debit: d ? Math.abs(v) : 0, credit: k ? Math.abs(v) : 0, ...(d || k || !v ? {} : { sensIllisible: txt(c[map.sens]) || '(vide)' }) };
+    };
     for (let r = h + 1; r < rows.length; r++) {
       const c = rows[r];
       const at = k => (map[k] == null ? '' : txt(c[map[k]]));
@@ -365,8 +390,7 @@
         numero: Number(at('numero')) || 0,
         date: dateDepuisCsv(at('date')), journal: at('journal'), piece: at('piece'),
         account, tiers: at('tiers'), label: at('label'),
-        debit: round3(map.debit == null ? 0 : nombreDepuisCsv(c[map.debit])),
-        credit: round3(map.credit == null ? 0 : nombreDepuisCsv(c[map.credit])),
+        ...montantsDeLigne(c),
         lettre: at('lettre'), currency: at('currency')
       });
     }
@@ -1754,7 +1778,7 @@
     }
     const col = lu.colonnes;
     if (col.date == null) { res.motif = 'Ce fichier n\'a pas de colonne « Date » : sans elle, SkanFact ne saurait pas dans quel mois ranger chaque pièce.'; return res; }
-    if (col.debit == null && col.credit == null) { res.motif = 'Ce fichier n\'a ni colonne « Débit » ni colonne « Crédit » : il n\'y a aucun montant à importer.'; return res; }
+    if (col.debit == null && col.credit == null && col.montant == null) { res.motif = 'Ce fichier n\'a ni colonne « Débit » ni colonne « Crédit » (ni « Montant » avec son « Sens ») : il n\'y a aucun montant à importer.'; return res; }
     res.avecTiers = col.tiers != null;
     (lu.ignoreesLignes || []).forEach(no => res.ignorees.push({ ligne: no, motif: 'aucun compte sur cette ligne' }));
 
@@ -1773,7 +1797,7 @@
       if (d < 0) { c = round3(c - d); d = 0; }
       if (c < 0) { d = round3(d - c); c = 0; }
       if (d && c) { const n = round3(d - c); d = n > 0 ? n : 0; c = n < 0 ? -n : 0; }
-      if (!d && !c) { res.ignorees.push({ ligne: l.ligneCsv, motif: `aucun montant sur le compte ${compte}` }); return; }
+      if (!d && !c) { res.ignorees.push({ ligne: l.ligneCsv, motif: l.sensIllisible ? `le sens « ${l.sensIllisible} » n'est ni D (débit) ni C (crédit)` : `aucun montant sur le compte ${compte}` }); return; }
       const cle = l.numero > 0 ? 'N:' + l.numero : 'P:' + cleDePiece(l);
       if (!groupes.has(cle)) {
         groupes.set(cle, { numero: l.numero > 0 ? l.numero : 0, date: l.date, journal: l.journal, piece: l.piece, libelle: '', lignes: [], lignesCsv: [] });
@@ -2122,7 +2146,9 @@
     const o = ouvertureDepuisBalance(r.lignes);
     // (1.390.220) 41100000 « Clients » est le compte COLLECTIF d'un plan à huit chiffres (Sage), pas un client : un
     // sous-compte n'est un tiers que si son numéro porte autre chose que des zéros après 411 ou 401.
-    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers) l.tiers = txt(l.libelle).slice(0, 200); });
+    // (1.390.264, essai en production « Cabinet » n° 18) « Clients, effets à recevoir » (41110000) est un compte, pas un
+    // client : un intitulé qui commence par « Clients » ou « Fournisseurs » au pluriel nomme le compte, il n'entre pas en tiers.
+    o.lignes.forEach(l => { const c = txt(l.compte); if (/^(411|401)\d*[1-9]\d*$/.test(c) && l.libelle && !l.tiers && !/^(clients|fournisseurs)\b/i.test(txt(l.libelle))) l.tiers = txt(l.libelle).slice(0, 200); });
     return { motif: '', lignes: o.lignes, ignorees: r.ignorees, balance: { comptes: r.lignes.length, colonnes: r.colonnes, ignorees: r.ignorees.length, gestion: o.gestion, resultat: o.resultat, compteResultat: o.compteResultat, debit: o.debit, credit: o.credit, ecart: o.ecart, lignes: o.lignes.length } };
   }
 
@@ -2185,7 +2211,9 @@
       const compte = cible(coll);
       if (!compte) { ignorees.push({ ligne: no, motif: `« ${nom || code} » : la balance de la fenêtre n'a pas de compte ${coll}`, valeur: code }); return; }
       if (!parCompte.has(compte)) parCompte.set(compte, []);
-      parCompte.get(compte).push({ tiers: (nom || code).slice(0, 200), solde });
+      // (1.390.275, l'essai du comptable qui garde Sage, n° 3 et 4) Le code du tiers dans l'ancien logiciel se garde à côté
+      // de son nom : le FEC le reprend en compte auxiliaire, au lieu d'en fabriquer un (411NOM) que Sage ne connaît pas.
+      parCompte.get(compte).push({ tiers: (nom || code).slice(0, 200), code: nom && code && code !== nom ? code.replace(/\s+/g, '').slice(0, 40) : '', solde });
     });
     if (!parCompte.size) return { motif: `« ${txt(fichier)} » ne détaille aucun compte de la balance de la fenêtre.${ignorees.length ? ' ' + ignorees.slice(0, 3).map(x => x.motif).join(' ; ') + '.' : ''}` };
     const comptes = [];
@@ -2206,7 +2234,9 @@
       if (ecart) out.push({ compte: c, libelle: libelle || 'Reste non détaillé', debit: ecart > 0 ? ecart : 0, credit: ecart < 0 ? round3(-ecart) : 0 });
       comptes.push({ compte: c, libelle, tiers: tiers.length, total, detail, ecart });
     });
-    return { motif: '', lignes: out, ignorees, rapport: { fichier: txt(fichier), colonnes: soldes ? 'soldes' : 'mouvements', comptes, tiers: comptes.reduce((a, x) => a + x.tiers, 0) } };
+    const codes = {};
+    parCompte.forEach(T => T.forEach(t => { if (t.code && /^[0-9A-Za-z._-]{1,40}$/.test(t.code)) codes[t.tiers] = t.code; }));
+    return { motif: '', lignes: out, ignorees, codes, rapport: { fichier: txt(fichier), colonnes: soldes ? 'soldes' : 'mouvements', comptes, tiers: comptes.reduce((a, x) => a + x.tiers, 0), codes: Object.keys(codes).length } };
   }
 
   // (1.369.0) Une balance de fin d'exercice, sortie avant l'affectation du résultat, porte encore les comptes de charges
@@ -3323,8 +3353,9 @@
       return r;
     };
     const reporte = nonSolde ? enchainement() : Math.max(0, round3(avant.debit - avant.credit));
+    // (1.390.264, essai en production « Cabinet » n° 12) La note tenait en quatre lignes : une suffit à dire pourquoi la case n'est pas à zéro.
     const noteReport = nonSolde
-      ? `Les mois précédents n'ont pas tous leur écriture de déclaration : le compte ${cColl} n'est pas soldé au ${du.slice(8, 10)}/${du.slice(5, 7)}/${du.slice(0, 4)}, et le ${cDed} garde la TVA déductible déjà imputée. Ce crédit est refait mois par mois, d'une déclaration à l'autre ; passer leurs écritures le fera lire sur le compte.`
+      ? `Recalculé mois par mois : les mois d'avant n'ont pas leur écriture de déclaration (${cColl} non soldé au ${du.slice(8, 10)}/${du.slice(5, 7)}/${du.slice(0, 4)}).`
       : '';
     const net = round3(collectee - deductible - reporte);
     const timbre = retenuDuMois(livre, compteDuRole(livre, 'timbre'), du, au, horsMois);

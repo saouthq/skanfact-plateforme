@@ -146,6 +146,8 @@ describe('l\'entrée refaite, à la souris', () => {
     await bouton(p, 'ecran.connexion.bouton').click();
     await ecran(p, 'ecran.courriel.titre_appareil');
     expect(partis.length).toBe(envoyes + 1);
+    // (1.390.266, essai A) Revenir se connecter envoie un nouveau code : la carte dit que seul le plus récent vaut.
+    expect(await p.locator('.ent-dernier').innerText()).toBe(phrase('ecran.courriel.dernier'));
     expect(partis.at(-1)?.texte).toContain('depuis un nouvel appareil');
     expect(await p.locator('.ent-entete [data-donnee]').innerText()).toBe('e•••••@exemple.tn');
     expect(await p.locator('.ent-renvoi button').innerText()).toMatch(/^Renvoyer le code dans \d+ s$/);
@@ -253,7 +255,7 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(second).toMatch(/^\d{6}$/);
     await champ(p, 'ecran.courriel.champ_inscription').fill(premier === second ? '000000' : premier);
     await bouton(p, 'ecran.courriel.bouton_inscription').click();
-    await expect.poll(() => p.getByRole('alert').first().innerText()).toBe(phrase('connexion.code_faux'));
+    await expect.poll(() => p.getByRole('alert').first().innerText()).toBe(phrase('connexion.code_faux_courriel'));
     // Rechargée, la page garde l'adresse corrigée ; le bon code vérifie l'adresse, et la porte s'ouvre.
     await p.reload();
     await ecran(p, 'ecran.courriel.titre_inscription');

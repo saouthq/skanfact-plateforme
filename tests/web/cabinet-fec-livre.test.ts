@@ -129,4 +129,44 @@ describe('les écritures d\'un FEC dans le livre d\'une année, à la souris', (
     expect(an.map((e) => e.piece)).toEqual(['OUVERTURE']);
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  // (1.390.277, l'essai du comptable qui garde Sage, n° 5) Un export d'écritures de Sage : « Montant » et « Sens », des titres
+  // longs et des dates collées (JJMMAA). Il s'importe tel quel ; une ligne au sens illisible est nommée, jamais devinée.
+  it('un export d\'écritures de Sage (Montant et Sens, dates JJMMAA) s\'importe tel quel, la ligne au sens illisible nommée', async () => {
+    const leila = await personne('leila');
+    const cabinet = String((await api('POST', '/cabinets', leila, { nom: 'Cabinet Ennour' })).corps.id);
+    const cafe = String((await api('POST', `/cabinets/${cabinet}/dossiers`, leila, { raisonSociale: 'Café des Arts' })).corps.entreprise);
+    // Son exercice 2026 est ouvert, avec sa balance d'ouverture (reprise du même FEC de 2025, C61).
+    expect((await api('POST', `/entreprises/${cafe}/compta/exercices`, leila, { annee: 2026, ouverture: [
+      { compte: '532', libelle: 'Banque BIAT', debit: '12500,125' }, { compte: '101', libelle: 'Capital social', credit: '12500,125' }] })).statut).toBe(201);
+
+    const erreurs: string[] = [];
+    const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message + ' ' + (e.stack ?? '').split('\n').slice(0, 3).join(' / ')));
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, leila);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${cafe}/comptabilite/journal/2026`);
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await p.waitForTimeout(800);
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
+    await expect.poll(() => p.locator('#lv-reimport').innerText(), { timeout: 15_000 }).toBe('Importer un tableur ou un FEC…');
+    const SAGE = Buffer.from(['Code journal;Date;N° pièce;N° compte général;N° compte tiers;Libellé écriture;Montant;Sens',
+      'VT;100326;FA-12;411;Hôtel Ulysse;Facture Hôtel Ulysse;1 190,007;D', 'VT;100326;FA-12;706;;Facture Hôtel Ulysse;1 000,006;C',
+      'VT;100326;FA-12;4367;;TVA collectée;190,001;C', 'OD;300426;OD-9;627;;Frais bancaires;12,500;X'].join('\r\n'), 'utf8');
+    const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('#lv-reimport').click()]);
+    await fc.setFiles({ name: 'ECRITURES_SAGE.csv', mimeType: 'text/csv', buffer: SAGE });
+    const fenetre = p.locator('#modal-root .modal').first();
+    await expect.poll(() => fenetre.locator('h2').innerText(), { timeout: 15_000 }).toBe('Importer depuis un tableur');
+    const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+    const texte = net(await fenetre.innerText());
+    expect(texte).toContain('1 pièce nouvelle — elle entrera en brouillard.');
+    expect(texte).toContain('1 ligne écartée : ligne 5 — le sens « X » n\'est ni D (débit) ni C (crédit)');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-fec-livre-2-sage.png') });
+    await expect.poll(() => fenetre.locator('#ok').innerText()).toBe('Importer 1 pièce');
+    await fenetre.locator('#ok').click();
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toContain('1 pièce ajoutée');
+    const vt = ((await api('GET', `/entreprises/${cafe}/compta/ecritures?limite=500`, leila)).corps.ecritures as Ecriture[]).filter((e) => e.journal === 'VT');
+    expect(vt.map((e) => [e.piece, e.date, e.statut, e.lignes.map((l) => [l.compte, l.tiers, l.debit, l.credit])])).toEqual([
+      ['FA-12', '2026-03-10', 'brouillard', [['411', 'Hôtel Ulysse', '1190.007', '0.000'], ['706', null, '0.000', '1000.006'], ['4367', null, '0.000', '190.001']]]]);
+    expect(erreurs).toEqual([]);
+  }, 180_000);
 });

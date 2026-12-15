@@ -4160,7 +4160,7 @@
 
     // (1.174.2) Une saisie ouverte depuis le classeur dit de quelle pièce elle vient : enregistrée, la pièce s'y joint.
     const dc = p.depuisClasseur;
-    return `<div class="sx" id="sx-zone">${zoneHtml}</div><div class="sx-km${cote ? '' : ' seul'}"${cache ? ' hidden' : ''}><div class="sx-km-g" data-arrondi-hote>${dc ? `<div class="sa-depuis" role="note"><span><b>Saisie de « ${esc(dc.nom)} »</b> · ${esc(dc.ou)} : enregistrée, l'écriture la prend pour justificatif${dc.retour ? ', et elle sort des pièces à classer' : ', et le classeur la compte saisie'}.${dc.dateArrivee ? ' La date proposée est celle de son arrivée : mets celle de la facture.' : ''}</span><a class="btn btn-sm btn-ghost" href="${dc.retour ? esc(dc.retour) : `#/dossier/${encodeURIComponent(dossier.id)}/classeur`}">${dc.retour ? esc(dc.retourTexte || 'Retour aux pièces reçues') : 'Retour au classeur'}</a></div>` : ''}<div class="sa-tete" id="sa-tete">
+    return `<div class="sx" id="sx-zone">${zoneHtml}</div><div class="sx-km${cote ? '' : ' seul'}"${cache ? ' hidden' : ''}><div class="sx-km-g" data-arrondi-hote>${dc ? `<div class="sa-depuis" role="note"><span><b>Saisie de « ${esc(dc.nom)} »</b> · ${esc(dc.ou)} : enregistrée, l'écriture la prend pour justificatif${dc.retour ? ', et elle sort des pièces à classer' : ', et le classeur la compte saisie'}.${dc.dateArrivee ? ' La date proposée est celle de son arrivée : mets celle de la facture.' : dc.dateLue ? ' La date proposée est celle que SkanFact a lue sur la facture.' : ''}</span><a class="btn btn-sm btn-ghost" href="${dc.retour ? esc(dc.retour) : `#/dossier/${encodeURIComponent(dossier.id)}/classeur`}">${dc.retour ? esc(dc.retourTexte || 'Retour aux pièces reçues') : 'Retour au classeur'}</a></div>` : ''}<div class="sa-tete" id="sa-tete">
         <label class="field sa-j"><span class="fl">Journal ${info('sa.journal')}</span>
           <select id="sa-journal">${s.livre.journaux.map(j => `<option value="${esc(j.code)}" ${p.journal === j.code ? 'selected' : ''}>${esc(j.code)} — ${esc(j.libelle)}</option>`).join('')}</select></label>
         <label class="field sa-d"><span class="fl">Date ${info('sa.date')}</span>
@@ -5589,8 +5589,9 @@
       if (cle === 'EXP') {
         const barre = $('.filters[data-export]', el);
         return [
-          { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: 'Ce que tu vois, dans un fichier CSV que tout tableur ouvre', run: () => exporterLivre(lignes) },
-          { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: 'Ce que tu vois, en PDF : à imprimer, ou à remettre au client ou au banquier', run: () => exporterLivre(lignes, 'pdf') },
+          { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`, run: () => exporterLivre(lignes) },
+          { icon: 'extraire', label: 'Exporter en Excel (.xlsx)', cle: 'export-xlsx', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un classeur Excel : des nombres qui se calculent, la période en tête`, run: () => exporterLivre(lignes, 'xlsx') },
+          { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: `Ce que tu vois (${ceQueGardeLExport()}), en PDF : à imprimer, ou à remettre au client ou au banquier`, run: () => exporterLivre(lignes, 'pdf') },
           s.livre && barre && barre.hasAttribute('data-fec') ? { icon: 'extraire', label: 'Fichier FEC…', cle: 'export-fec', hint: 'Les écritures validées de l\'exercice, au format que Sage, EBP ou Cegid importent', run: () => exporterFec() } : null,
           // Un libellé décrit l'écran d'ARRIVÉE (7.29.0) : il quitte ce dossier pour la page Écritures, l'export de tout le portefeuille.
           { sep: true },
@@ -5636,7 +5637,7 @@
       nomCompte: (c, l) => nom(c, l.tiers),
       // Un sous-compte de tiers (411001) est son propre compte auxiliaire ; sur un collectif nu, le
       // code se tire du nom du tiers (1.378.3) : vide, le logiciel qui reprend le fichier perdait le client.
-      aux: KC.fecAuxDeTiers(),
+      aux: KC.fecAuxDeTiers(((S.dossiers || []).find(x => x.id === s.dossierId) || {}).codesTiers),
       dateValidation: p => valideLe.get((p.lignes[0] || {}).ecritureId) || p.date
     });
     if (!r.ok) {
@@ -5659,6 +5660,24 @@
       rows.map(r => `<tr>${cols.map(([k]) => `<td${montants.includes(k) ? ' class="r"' : ''}>${esc(cellule(r[k], k, montants))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${esc(titre)}</title><style>@page{size:A4 landscape;margin:12mm}body{font:10px/1.35 Helvetica,Arial,sans-serif;color:#17202a;margin:0}h1{font-size:15px;margin:0 0 2px}h2{font-size:12px;margin:14px 0 4px}p{margin:0 0 10px;color:#5b6672}table{border-collapse:collapse;width:100%}thead{display:table-header-group}tr{page-break-inside:avoid}th,td{border-bottom:1px solid #dde2e7;padding:3px 5px;text-align:left;vertical-align:top}th{font-size:8.5px;color:#5b6672;text-transform:uppercase;letter-spacing:.03em}.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}</style></head><body><h1>${esc(titre)}</h1><p>${esc(sousTitre)}</p>${tableaux.map(table).join('')}</body></html>`;
   }
+  // (1.390.269, essai B n°6) Ce qu'un export a gardé se DIT : la période et les filtres de l'écran (journal, recherche,
+  // compte, brouillards) étaient appliqués au fichier sans un mot — un « livre-journal » de 12 pièces sur 40, au nom de
+  // tout le livre. Le nom du fichier les porte, l'aide du menu les annonce avant le geste, le message les répète après.
+  // Le fichier lui-même reste un tableau nu : le livre-journal exporté se réimporte (10.14.1).
+  const periodeDuLivre = s => s.mode === 'mois' ? K.monthLabel(s.mois) : s.mode === 'intervalle' && s.du && s.au ? `${K.de(K.monthLabel(s.du))} à ${K.monthLabel(s.au)}` : `l'exercice ${s.annee}`;
+  const periodeEnNom = s => s.mode === 'mois' ? String(s.mois || '') : s.mode === 'intervalle' && s.du && s.au ? `${s.du}-a-${s.au}` : String(s.annee || '');
+  function filtresDuLivre(s) {
+    const J = s.onglet === 'journal', q = String(s.q || '').trim();
+    return [
+      J && s.journal ? `journal ${s.journal}` : '',
+      J && q ? `recherche « ${q} »` : '',
+      s.onglet === 'grand-livre' && s.compte ? `compte ${s.compte}` : '',
+      s.onglet === 'lettrage' ? `compte ${s.compte || '411'}` : '',
+      s.onglet === 'balance' && s.aux ? (s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients') : '',
+      s.brouillard ? 'brouillards compris' : '',
+    ].filter(Boolean);
+  }
+  const ceQueGardeLExport = () => { const s = livresState, f = filtresDuLivre(s); return `${periodeDuLivre(s)}${f.length ? ` · seulement : ${f.join(', ')}` : ''}`; };
   async function exporterLivre(lignes, format) {
     const s = livresState;
     // (1.378.3, issue 9 CABDECLARER-9) Le grand livre exporte CE QUE L'ÉCRAN MONTRE : le compte choisi (ou tous), rangé par
@@ -5692,18 +5711,39 @@
     // Un montant et une date au format de l'app entreprise (C2) : les colonnes se reconnaissent à leur
     // clé, jamais au type de la valeur — un n° de pièce ou de compte est aussi un nombre.
     const MONTANTS = ['debit', 'credit', 'ouvertureD', 'ouvertureC', 'soldeD', 'soldeC', 'soldeAbs'];
-    const cell = (v, cle) => v === '' ? '' : MONTANTS.includes(cle) ? K.csvMontant(v) : cle === 'date' ? K.csvDate(v) : String(v == null ? '' : v);
+    // (1.390.267, essai B) La balance s'écrit comme celle de Sage : une case à zéro reste vide (« 0,000 » partout noyait
+    // les vrais montants), et une ligne « Total » ferme le fichier, débit et crédit côte à côte.
+    const BAL = s.onglet === 'balance';
+    const cell = (v, cle) => v === '' || (BAL && MONTANTS.includes(cle) && Math.abs(Number(v)) < 0.0005) ? '' : MONTANTS.includes(cle) ? K.csvMontant(v) : cle === 'date' ? K.csvDate(v) : String(v == null ? '' : v);
+    const total = BAL && rows.length ? Object.fromEntries(cols.map(([k], i) => [k, MONTANTS.includes(k)
+      ? Math.round(rows.reduce((t, r) => t + (Number(r[k]) || 0), 0) * 1000) / 1000 : i === 0 ? 'Total' : ''])) : null;
     const csv = [K.toCsvLine(cols.map(c => c[1]))]
       .concat(rows.map(r => K.toCsvLine(cols.map(c => cell(r[c[0]], c[0])))))
+      .concat(total ? [K.toCsvLine(cols.map(c => cell(total[c[0]], c[0])))] : [])
       .join('\r\n') + '\r\n';
-    const nom = s.onglet === 'balance' ? 'balance' : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
-      : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : 'livre-journal';
+    const nomQ = String(s.q || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
+    const nom = [s.onglet === 'balance' ? `balance${s.aux ? `-${s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients'}` : ''}` : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
+      : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
+    periodeEnNom(s), s.brouillard ? 'avec-brouillards' : ''].filter(Boolean).join('-');
+    const dit = `${ONGLETS_COMPTA[s.onglet] || 'Livre'} exporté · ${ceQueGardeLExport()} (${pl(rows.length, 'ligne')}).`;
+    // (1.390.276, essai B n° 6) Le classeur Excel : les mêmes colonnes, lignes et total que le CSV, des montants qui sont des
+    // NOMBRES, et en tête le dossier, la période et le filtre de l'écran (ceQueGardeLExport) — le fichier dit ce qu'il porte.
+    if (format === 'xlsx') {
+      const dos = s.data.dossier;
+      const quoi = `${ONGLETS_COMPTA[s.onglet] || 'Livre'}${s.onglet === 'balance' && s.aux ? ' auxiliaire' : ''}`;
+      const enDate = r => (r.date ? { ...r, date: K.csvDate(r.date) } : r);
+      const fichiers = KC.classeurDeTableau({ feuille: quoi, cols, montants: MONTANTS, rows: rows.map(enDate), total,
+        titres: [`${quoi} — ${dos.name}${dos.matricule ? ` · ${dos.matricule}` : ''}`, `Ce que porte ce fichier : ${ceQueGardeLExport()} · ${pl(rows.length, 'ligne')}`] });
+      try { const f = await api.exportXlsx(fichiers, `${nom}-${dos.matricule || dos.name}`); if (f) toast(`${dit} ${fichierDit(f)}`); }
+      catch (e) { toast(plainError(e), 'error'); }
+      return;
+    }
     if (format === 'pdf') {
-      const per = s.mode === 'mois' ? K.monthLabel(s.mois) : s.mode === 'intervalle' && s.du && s.au ? `${K.de(K.monthLabel(s.du))} à ${K.monthLabel(s.au)}` : `l'exercice ${s.annee}`;
-      const quoi = GL && s.compte ? ` · compte ${s.compte}` : s.onglet === 'lettrage' ? ` · compte ${s.compte || '411'}` : s.onglet === 'balance' && s.aux ? ' auxiliaire' : '';
+      const per = ceQueGardeLExport();
+      const quoi = s.onglet === 'balance' && s.aux ? ' auxiliaire' : '';
       const dos = s.data.dossier;
       const html = pageLivresPdf(`${ONGLETS_COMPTA[s.onglet] || 'Livre'}${quoi}`, `${dos.name}${dos.matricule ? ` · ${dos.matricule}` : ''} · ${per}`, [{ cols, rows, montants: MONTANTS }]);
-      try { const f = await api.exportPdf(html, `${nom}-${dos.matricule || dos.name}.pdf`); if (f) toast(`PDF enregistré : ${f}`); }
+      try { const f = await api.exportPdf(html, `${nom}-${dos.matricule || dos.name}.pdf`); if (f) toast(`${dit} PDF enregistré : ${f}`); }
       catch (e) { toast(plainError(e), 'error'); }
       return;
     }
@@ -5711,7 +5751,7 @@
       // Le même chemin d'export que le reste de l'application : `cab:exportCsv` pose le BOM et la
       // fenêtre d'enregistrement. En écrire un second aurait fini par diverger sur l'un des deux.
       const r = await api.exportCsv(csv, `${nom}-${s.data.dossier.matricule || s.data.dossier.name}`);
-      if (r) toast(fichierDit(r));
+      if (r) toast(`${dit} ${fichierDit(r)}`);
     } catch (e) { toast(plainError(e), 'error'); }
   }
 
@@ -5812,6 +5852,7 @@
         <label class="field">${lbl('TVA', 'd.tvaPeriod')}<select id="f-tva">
           <option value="">— non précisé —</option>${K.TVA_PERIODS.map(r => `<option value="${esc(r.id)}" ${d.tvaPeriod === r.id ? 'selected' : ''}>${esc(r.label)}</option>`).join('')}</select></label>
         <label class="field">${lbl('Début de mission', 'd.from')}<input type="text" id="f-from" value="${esc(K.moisAffiche(d.from))}" placeholder="MM/AAAA" inputmode="numeric"></label>
+        <label class="field">${lbl('Déclaré avant toi jusqu\'à', 'd.declareAvant')}<input type="text" id="f-avant" value="${esc(K.moisAffiche(d.declareAvant))}" placeholder="MM/AAAA" inputmode="numeric"></label>
         <label class="field">${lbl('Honoraires mensuels (DT)', 'd.fees')}<input type="text" inputmode="decimal" class="num montant" id="f-fees" value="${esc(montantChamp(d.fees))}" placeholder="0,000"></label>
         <label class="field">${lbl('Matricule CNSS employeur', 'd.cnss')}<input type="text" id="f-cnss" value="${esc(d.cnssEmployeur || '')}" placeholder="123456-72"></label>
         <label class="field">${lbl('Code d\'exploitation CNSS', 'd.cnssCode')}<input type="text" id="f-cnss-code" inputmode="numeric" value="${esc(d.cnssCode || '')}" placeholder="0000"></label>
@@ -5831,6 +5872,7 @@
   const TELEPHONE_FORME = 'Le téléphone s\'écrit en chiffres, au moins huit : « +216 71 234 567 » ou « 22 345 678 ».';
   function readDossierFields(layer) {
     const from = K.moisTape($('#f-from', layer).value);
+    const avant = K.moisTape(($('#f-avant', layer) || {}).value || '');
     return {
       name: $('#f-name', layer).value.trim(),
       matricule: $('#f-mat', layer).value.trim(),
@@ -5848,6 +5890,7 @@
       regime: $('#f-regime', layer).value,
       tvaPeriod: $('#f-tva', layer).value,
       from: from.ok ? from.mois : '',
+      declareAvant: avant.ok ? avant.mois : '',
       fees: lireMontant($('#f-fees', layer).value),
       cnssEmployeur: $('#f-cnss', layer).value.trim(),
       cnssCode: $('#f-cnss-code', layer).value.trim(),
@@ -5909,6 +5952,8 @@
           if (!telephoneLisible(f.phone)) return refus($('#f-phone', layer), TELEPHONE_FORME);
           const mois = K.moisTape($('#f-from', layer).value);
           if (!mois.ok) return refus($('#f-from', layer), mois.motif);
+          const avantT = K.moisTape($('#f-avant', layer).value);
+          if (!avantT.ok) return refus($('#f-avant', layer), avantT.motif);
           // (1.340.0) Un client déjà au portefeuille (même nom, accents et casse mis à part, ou même matricule) : la question
           // AVANT de créer. Un second dossier sépare ses pièces, ses écritures et sa conversation en deux ; « garage triki »
           // se créait à côté de « Garage Triki » sans un mot. Créer reste possible (deux homonymes existent).
@@ -6187,6 +6232,8 @@
           if (f.cnssCode && !/^\d{1,4}$/.test(f.cnssCode)) faute('#f-cnss-code', 'Le code d\'exploitation tient en quatre chiffres (0000 pour le code ordinaire).');
           const mois = K.moisTape($('#f-from', layer).value);
           if (!mois.ok) faute('#f-from', mois.motif);
+          const avantT = K.moisTape($('#f-avant', layer).value);
+          if (!avantT.ok) faute('#f-avant', avantT.motif);
           if (fautes.length) {
             for (const [el, msg] of fautes.slice(1).reverse()) refus(el, msg);
             return refus(fautes[0][0], fautes.length > 1 ? `${fautes[0][1]} (Et ${pl(fautes.length - 1, 'autre case', 'autres cases')} en rouge.)` : fautes[0][1]);
@@ -7098,12 +7145,23 @@
     modal(`<h2>À partir de quand tiens-tu ${n > 1 ? `ces ${n} dossiers` : esc(D.name)} ?</h2><p class="muted pc-m-sous">${n > 1 ? 'Le début de ta mission, le même pour tous : rien n\'est compté avant. Un dossier qui commence à une autre date se corrige sur sa fiche.' : D.manual ? 'Le début de ta mission : rien n\'est compté avant, et chaque mois se saisit à partir de lui.' : 'Le début de ta mission : SkanFact ne lui réclame rien avant, et chaque mois à partir de lui.'}</p>
       <div class="field"><span class="ec-lab">Le début de mission</span><div class="pc-chips ec-par dm-choix" role="radiogroup" aria-label="Le début de mission">${CHOIX.map(([k, t, s2]) => `<button type="button" role="radio" aria-checked="false" aria-pressed="false" data-dm="${k}"><b>${esc(t)}</b><small>${esc(s2)}</small></button>`).join('')}</div></div>
       <label class="field" id="dm-autre-l" hidden><span>Le premier mois de ta mission</span><select id="dm-autre">${mois.slice().reverse().map(m => `<option value="${m}"${m === K.addMonth(mc, -1) ? ' selected' : ''}>${esc(K.monthLabel(m))}</option>`).join('')}</select></label>
-      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas. Ta lettre de mission fait foi (À VÉRIFIER avec elle). La date se change ensuite sur la fiche du dossier.</p>
+      ${/* (1.390.271, essai « Cabinet » n° 8) Reprendre l'année entière n'est pas refaire ses déclarations : « Depuis janvier »
+         mettait dix mois « pas encore déclarés » en rouge, déposés depuis longtemps par le comptable d'avant. */''}<label class="field" id="dm-avant-l" hidden><span>Le comptable d'avant a déjà déclaré jusqu'à</span><select id="dm-avant"></select></label>
+      <p class="pc-note">Les déclarations déjà déposées par le comptable d'avant ne se refont pas : leurs mois se saisissent pour le bilan, sans retard. Ta lettre de mission fait foi (À VÉRIFIER avec elle). Les deux dates se changent ensuite sur la fiche du dossier.</p>
       <div class="modal-actions"><button type="button" class="btn" id="dm-non">Plus tard</button><button type="button" class="btn btn-primary" id="ok" disabled>Choisis le début de mission</button></div>`,
     (layer, close) => {
       const ok = $('#ok', layer);
       const premier = () => (choix === 'autre' ? $('#dm-autre', layer).value : choix);
-      const maj = () => { const m = premier(); ok.disabled = !m; ok.textContent = m ? `Commencer en ${K.monthLabel(m)}` : 'Choisis le début de mission'; };
+      // Les mois que le comptable d'avant a pu déclarer : du début de mission au dernier mois fini. Proposé : celui d'avant,
+      // dont la date de dépôt est passée ; le dernier mois fini se déclare ce mois-ci, par toi.
+      const avantSel = $('#dm-avant', layer);
+      const majAvant = m => {
+        const fin = K.addMonth(mc, -1), possibles = []; for (let x = m; m && x < fin; x = K.addMonth(x, 1)) possibles.push(x);
+        $('#dm-avant-l', layer).hidden = !possibles.length;
+        const garde = possibles.includes(avantSel.value) ? avantSel.value : possibles.length ? possibles[possibles.length - 1] : '';
+        avantSel.innerHTML = `<option value="">Rien : je dépose ces mois moi-même</option>${possibles.slice().reverse().map(x => `<option value="${x}"${x === garde ? ' selected' : ''}>${esc(K.monthLabel(x))}</option>`).join('')}`;
+      };
+      const maj = () => { const m = premier(); majAvant(m); ok.disabled = !m; ok.textContent = m ? `Commencer en ${K.monthLabel(m)}` : 'Choisis le début de mission'; };
       $$('[data-dm]', layer).forEach(b => { b.onclick = () => {
         choix = b.dataset.dm;
         $$('[data-dm]', layer).forEach(c => { c.setAttribute('aria-pressed', String(c === b)); c.setAttribute('aria-checked', String(c === b)); });
@@ -7118,10 +7176,12 @@
         if (!m) return;
         ok.disabled = true;
         try {
-          for (const x of Ds) S = (await api.saveDossier(x.id, { from: m })).state;
+          const av = $('#dm-avant-l', layer).hidden ? '' : avantSel.value;
+          for (const x of Ds) S = (await api.saveDossier(x.id, { from: m, declareAvant: av })).state;
           prodState.lignes = null;
           close(); render();
-          toast(n > 1 ? `${n} dossiers : ta mission commence en ${K.monthLabel(m)}. Rien n'est compté avant.` : `${D.name} : ta mission commence en ${K.monthLabel(m)}. ${D.manual ? 'Rien n\'est compté avant.' : 'Rien ne lui est réclamé avant.'}`);
+          const dejaDit = av ? ` Déclaré par le comptable d'avant jusqu'à ${K.monthLabel(av)} : ces mois se saisissent, sans retard.` : '';
+          toast(n > 1 ? `${n} dossiers : ta mission commence en ${K.monthLabel(m)}. Rien n'est compté avant.${dejaDit}` : `${D.name} : ta mission commence en ${K.monthLabel(m)}. ${D.manual ? 'Rien n\'est compté avant.' : 'Rien ne lui est réclamé avant.'}${dejaDit}`);
         } catch (x) { ok.disabled = false; toast(plainError(x), 'error'); }
       };
     });

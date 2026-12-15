@@ -274,7 +274,7 @@
   const fiches = new Map(); /** @type {Promise<void>} */ let fileJournal = Promise.resolve();
   // Les champs de la fiche : ceux que le serveur garde (serveur/cabinet/routes.ts, FICHE).
   // (1.72.0) Et l'adresse et le gérant du client, que ses documents impriment.
-  const TEXTES_FICHE = ['email', 'phone', 'contact', 'note', 'regime', 'tvaPeriod', 'from', 'cnssEmployeur', 'cnssCode', 'adresse', 'gerant', 'forme', 'ville', 'fonction', 'activite', 'paieDecl'];
+  const TEXTES_FICHE = ['email', 'phone', 'contact', 'note', 'regime', 'tvaPeriod', 'from', 'declareAvant', 'cnssEmployeur', 'cnssCode', 'adresse', 'gerant', 'forme', 'ville', 'fonction', 'activite', 'paieDecl'];
   // Les taux de la paie propres à l'entreprise (1.66.0) : l'accident du travail, la TFP, le FOPROLOS ; et (1.69.0) les
   // heures supplémentaires du pointage : les heures d'un mois complet, trois majorations. Gardés en texte décimal, comme
   // les taux par contrat, et lus tels quels : le moteur de la v10 les compte en nombres (computePayslip, heuresSupDuMois).
@@ -982,7 +982,7 @@
       contenu.banque = { ...(bq.compte ? { compte: String(bq.compte) } : {}), ...(bq.banque ? { banque: String(bq.banque) } : {}),
         ...(bq.jours != null && bq.jours !== '' ? { jours: Number(bq.jours) } : {}) };
     }
-    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5);
+    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(String(c))).slice(0, 5000));
     // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce, pour ce dossier (la Saisie).
     if (Array.isArray(f.sansVerifier)) contenu.sansVerifier = f.sansVerifier.map((/** @type {unknown} */ n) => String(n).trim().slice(0, 200)).filter(Boolean).slice(0, 200);
     if (Array.isArray(f.abonnements)) {
@@ -1053,10 +1053,10 @@
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
     return { path: propre };
   }
-  // Le nom d'un fichier, formé comme la v10 le formait (cabstore.js, slug).
+  // Le nom d'un fichier, comme la v10 (cabstore.js, slug) ; 100 signes (1.390.269) : un export y dit ses filtres.
   /** @param {unknown} s */
   const slug = (s) => String(s || '').normalize('NFKC').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'sans-nom';
+    .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 100) || 'sans-nom';
 
   // ── Les écritures par tableur (brique 39 bis, C18) ─────────────────────────────────────────
   // Le texte d'un fichier lu, gardé le temps de la fenêtre : l'import le relit contre le livre du
@@ -1597,7 +1597,7 @@
       /** @type {any} */ const FEC = /** @type {any} */ (window).SkanFec;
       const texte = await lireTableur(f);
       // (1.390.220) `o.tiers` : la balance des tiers d'un ancien logiciel détaille `o.lignes` client par client (compta.js, detailParTiers).
-      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, fichier: f.name }; }
+      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, codes: r.codes || {}, fichier: f.name }; }
       if (FEC.estFec(texte)) {
         const lu = FEC.lire(texte);
         if (!lu.ok) throw new Error(lu.motif);
@@ -1639,7 +1639,7 @@
       const f = telecharger(`ecritures-${slug(nomDuCabinet || 'cabinet')}-${periode}.csv`, out.csv);
       return { path: f.path, lignes: out.lignes, dossiers: out.dossiers, vides: out.vides, illisibles: [], mois: [...new Set(sources.map((/** @type {any} */ x) => x.month))] };
     },
-    exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`),
+    exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`), exportXlsx: async (/** @type {{ chemin: string, octets: string }[]} */ fichiers, /** @type {string} */ nom) => telecharger(`${slug(nom || 'export')}.xlsx`, /** @type {any} */ (window).SkanZip.creer(fichiers)),
     exportFec: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(String(nom || 'FEC.txt').split(/[\\/]/).pop() || 'FEC.txt', String(texte || '')),
     // Réimporter depuis un tableur : le fichier choisi est lu dans le navigateur et comparé au livre
     // du serveur (l'analyse de la v10) ; la fenêtre dit ce que l'import fera avant d'écrire quoi que ce soit.

@@ -6948,12 +6948,17 @@
     { k: 'categorieTarif', label: 'Catégorie de prix', joint: ' ', noms: ['categorie', 'categorie client', 'categorie de prix', 'categorie tarif', 'categorie tarifaire', 'type', 'type de client', 'type client', 'famille client', 'tarif client'] }
   ];
   const VILLES = ['ville', 'localite', 'city', 'cite'];
+  // (1.390.273, l'essai du comptable qui garde Sage, n° 10) Un ancien logiciel exporte SES tiers en une liste, clients et
+  // fournisseurs mêlés, avec une colonne qui dit lequel. Cette colonne se lit : un fournisseur collé dans les clients est
+  // laissé de côté, et le dit (« il va dans tes fournisseurs ») ; il devenait un client.
+  const TYPE_TIERS = { k: 'tiersType', label: 'Client ou fournisseur', joint: ' ', noms: ['type de tiers', 'type tiers', 'nature du tiers', 'nature tiers', 'nature', 'genre de tiers', 'categorie de tiers', 'client fournisseur', 'client ou fournisseur', 'type de compte'] };
   IMPORT_CHAMPS.clients = IMPORT_CHAMPS.clients.flatMap(c => {
     if (c.k === 'complement') return [{ ...c, label: 'Code postal, pays', noms: c.noms.filter(n => !VILLES.includes(n)) }, { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }];
-    if (c.k === 'notes') return [...CONDITIONS_IMPORT, ...SEULEMENT_FICHE_CLIENT, c];
+    if (c.k === 'notes') return [...CONDITIONS_IMPORT, ...SEULEMENT_FICHE_CLIENT, TYPE_TIERS, c];
     return [c];
   });
-  IMPORT_CHAMPS.fournisseurs = IMPORT_CHAMPS.fournisseurs.flatMap(c => (c.k === 'notes' ? [...CONDITIONS_IMPORT, c] : [c]));
+  // Chez les fournisseurs, « Type » n'est pas une catégorie de prix : c'est client ou fournisseur.
+  IMPORT_CHAMPS.fournisseurs = IMPORT_CHAMPS.fournisseurs.flatMap(c => (c.k === 'notes' ? [...CONDITIONS_IMPORT, { ...TYPE_TIERS, noms: [...TYPE_TIERS.noms, 'type'] }, c] : [c]));
   // Quand le titre exact n'est pas connu, un MOT du titre peut décider — dans cet ordre, parce que
   // « Adresse email » est un email et « Prix TTC » un prix TTC, pas une adresse ni un prix HT. Les
   // mots LARGES (« client », « produit », « tva », « prix ») ne décident pas d'un titre qui parle
@@ -7298,6 +7303,11 @@
       }
       if (type === 'clients' || type === 'fournisseurs') {
         const fournisseur = type === 'fournisseurs';
+        // Ce que dit la colonne du type : client, fournisseur, ou rien (« les deux », vide, autre chose) ; chez les
+        // clients, « Type » se lit d'abord comme une catégorie de prix, sauf quand sa case dit « Client » ou « Fournisseur ».
+        const genreTiers = v => { const t = plier(v).replace(/[^a-z0-9]+/g, ' ').trim(); return !t ? '' : /^(c|cl|cli|client|clients|customer|customers|411\d*)$/.test(t) ? 'clients' : /^(f|fr|frs|four|fourn|fournisseur|fournisseurs|supplier|suppliers|vendor|vendors|401\d*)$/.test(t) ? 'fournisseurs' : ''; };
+        const typeEnCategorie = !fournisseur && !lire(r, 'tiersType') && genreTiers(lire(r, 'categorieTarif'));
+        const genre = genreTiers(lire(r, 'tiersType')) || typeEnCategorie;
         const adr = [lire(r, 'address'), lire(r, 'complement')].filter(Boolean).join('\n');
         const obj = { name: lire(r, 'name'), contact: lire(r, 'contact'), matricule: lire(r, 'matricule'), phone: lire(r, 'phone'), email: lire(r, 'email'), address: adr, notes: lire(r, 'notes') };
         if (fournisseur) Object.assign(obj, { bank: lire(r, 'bank'), rib: lire(r, 'rib') });
@@ -7325,11 +7335,16 @@
         });
         if (!fournisseur) {
           condition('creditLimit', 'le plafond de crédit', b => { const v = nombreImport(b); return v === null || Number.isNaN(v) || v < 0 ? null : v; });
-          const cat = lire(r, 'categorieTarif'), ville = lire(r, 'city');
+          const cat = typeEnCategorie ? '' : lire(r, 'categorieTarif'), ville = lire(r, 'city');
           if (cat) obj.categorieTarif = cat;
           if (ville) obj.city = ville;
         }
         ligne.objet = obj;
+        if (genre && genre !== type) {
+          ligne.statut = 'autre'; ligne.genre = genre;
+          ligne.motifs.push(`${genre === 'fournisseurs' ? 'un fournisseur' : 'un client'} : il va dans tes ${genre}`);
+          return ligne;
+        }
         if (!obj.name) refus(fournisseur ? 'le nom manque — c\'est lui qui se lit sur chaque achat.' : 'le nom manque — c\'est lui qui s\'imprime sur chaque pièce.');
         if (obj.email && !obj.email.split(/\s*,\s*/).every(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) ligne.avert.push(`l'email « ${obj.email} » n'a pas la forme d'une adresse : un envoi n'arriverait pas.`);
         // (issue 15 V-14) Un matricule de travers s'importait sans un mot. On prévient (un client étranger a une autre forme), on ne refuse pas.
@@ -7435,6 +7450,7 @@
     return {
       type, sep, entete, sautees, titres, colonnes, largeur, lignes, exemples, autreListe, titresAutre: autreListe ? titresAutre : [],
       nouveaux: compte('nouveau'), remplaces: compte('remplace'), doublons: compte('doublon'), refus: compte('refus'),
+      autres: compte('autre'), autreGenre: (lignes.find(l => l.statut === 'autre') || {}).genre || '',
       completes: lignes.filter(l => l.statut === 'existe' && l.complete.length).length,
       inchanges: lignes.filter(l => l.statut === 'existe' && !l.complete.length).length,
       // Un stock de départ EST un mouvement de stock : l'écran le passe par le garde-fou de l'offre,

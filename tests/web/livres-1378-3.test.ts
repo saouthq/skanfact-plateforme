@@ -147,7 +147,8 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     expect(rangs[1]).toMatch(/^401;Fournisseurs d'exploitation;;;;;;Ouverture;;;0,000;;$/);
     expect(rangs[2]).toMatch(/^401;Fournisseurs d'exploitation;01\/03\/2026;AC;\d+;FA-0901;Minoterie du Cap Bon;Farine de mars;0,000;406,980;406,980;C;$/);
     expect(rangs[3]).toMatch(/;LV-77;Levures du Sahel;Levures;0,000;120,000;526,980;C;$/);
-    await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 5_000 }).toBe(`Fichier enregistré dans tes téléchargements : ${csv.nom}`);
+    await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 5_000 }).toMatch(/^Grand livre exporté · [^·]+ · seulement : compte 401 \(\d+ lignes?\)\. Fichier enregistré dans tes téléchargements : /);
+    expect(net(await p.locator('#toast').innerText())).toContain(`: ${csv.nom}`);
     // ── (CABDECLARER-9) Le même écran en PDF : le compte choisi et ses soldes, rien d'autre ─────────────
     let pdfHtml = '';
     await p.route('**/v1/pdf', async (r) => { pdfHtml = String((r.request().postDataJSON() as { html: string }).html); await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pdf: 'JVBERg==', nom: 'grand-livre-401.pdf' }) }); });
@@ -157,7 +158,8 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     expect(pdfHtml).toContain('FA-0901');
     expect(pdfHtml).toContain('526,980');
     expect(pdfHtml).not.toMatch(/<td[^>]*>606<\/td>/);
-    await expect.poll(() => p.locator('#toast').innerText().catch(() => ''), { timeout: 5_000 }).toMatch(/^PDF enregistré : /);
+    expect(pdfHtml).toContain('seulement : compte 401');
+    await expect.poll(() => p.locator('#toast').innerText().catch(() => ''), { timeout: 5_000 }).toMatch(/^Grand livre exporté · .* PDF enregistré : /);
     // ── (1.390.12, CABDECLARER-9) Le bilan et l'état de résultat de l'Exercice, puis la Déclaration du mois, en PDF ─────
     pdfHtml = '';
     await ouvrir('exercice');
@@ -191,6 +193,23 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     const col = (n: string) => (lignesFec[0] ?? []).indexOf(n);
     const tiersFec = lignesFec.slice(1).filter((x) => /^4[01]1?$/.test(x[col('CompteNum')] ?? '')).map((x) => `${x[col('CompteNum')]}|${x[col('CompAuxNum')]}|${x[col('CompAuxLib')]}`).sort();
     expect(tiersFec).toEqual(['401|401LEVURESDUSAH|Levures du Sahel', '401|401MINOTERIEDUC|Minoterie du Cap Bon', '411|411CAFEJASMIN|Café Jasmin']);
+
+    // (1.390.276, essai B n° 6) La balance en classeur Excel : la tête dit le dossier et la période, les montants sont des
+    // nombres au format du dinar, la ligne « Total » ferme la feuille. Le ZIP d'un .xlsx est rangé sans compression : sa
+    // feuille se lit dans le fichier tel quel.
+    await ouvrir('balance');
+    const attenteX = p.waitForEvent('download', { timeout: 15_000 });
+    await p.locator('.filters [data-rowmenu="EXP"]').click();
+    await p.getByRole('menuitem', { name: /Exporter en Excel/ }).click();
+    const dx = await attenteX;
+    expect(dx.suggestedFilename()).toMatch(/^balance-.*\.xlsx$/);
+    const octets = fs.readFileSync(await dx.path());
+    fs.copyFileSync(await dx.path(), path.join(PHOTOS, 'livres-1378-balance.xlsx'));
+    expect(octets.subarray(0, 2).toString('latin1')).toBe('PK');
+    const feuilleX = /<worksheet[\s\S]*<\/worksheet>/.exec(octets.toString('utf8'))?.[0] ?? '';
+    expect(feuilleX).toMatch(/<t xml:space="preserve">Balance — [^<]+<\/t>/);
+    expect(feuilleX).toMatch(/<t xml:space="preserve">Total<\/t><\/is><\/c>(<c r="[A-Z]+\d+" s="3"><v>[0-9.]+<\/v><\/c>)+<\/row><\/sheetData>/);
+    expect(feuilleX).toContain('<c r="A5" t="inlineStr"><is><t xml:space="preserve">');
 
     // ── (CABDECLARER-13) En descendant le livre-journal, son en-tête colle sous la barre des écrans ─────────────
     await ouvrir('journal');

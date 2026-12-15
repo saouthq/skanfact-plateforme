@@ -110,7 +110,10 @@
   .cp-an-t, .cp-ex { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
-  .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; scrollbar-width: none; }
+  /* (1.390.264, essai en production « Cabinet » n° 18) La bande défile, mais rien ne le disait : « déc. » paraissait coupé.
+     Le bord droit s'efface (comme les onglets au-dessus), et la dernière case peut sortir de ce fondu. */
+  .cp-an { display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; padding-inline-end: 28px; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
   .cp-an-t { flex: 0 0 auto; }
   .cp-mo { flex: 0 0 78px; min-height: 44px; scroll-snap-align: start; }
   .cp-ex { flex: 0 0 auto; }

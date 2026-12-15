@@ -6,6 +6,8 @@
 # (1.183.0) DEMO_VIDER=1 : recharger (Skander, 30/10/2026 : « recharge l'exemple sur dev ») ; la base de dev (données
 # inventées seulement) est d'abord refaite à neuf, comme le suiveur l'installe : la base, les migrations, les règles
 # communes, les droits du compte du serveur. Jamais la base de la copie de main.
+# (14/12/2026) Vider efface AUSSI les comptes que Skander s'est créés sur dev (son entreprise et son cabinet d'essai, perdus
+# le 12/12 sans qu'il le sache) : on ne vide qu'après l'avoir prévenu, pour qu'il les recrée ensuite.
 set -euo pipefail
 [ -n "${DEMO_COURRIEL:-}" ] || { echo "DEMO_COURRIEL manque"; exit 1; }
 if [ "${DEMO_VIDER:-}" = 1 ]; then

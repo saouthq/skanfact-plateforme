@@ -80,6 +80,8 @@ const CONTRATS_A_REGIME = ['cdd', 'saisonnier', 'civp', 'sivp', 'karama', 'stage
 const FICHE = z.object({
   email: texte(200), phone: texte(40), contact: texte(200), note: texte(2000), archived: z.boolean(),
   from: z.string().regex(/^(\d{4}-\d{2})?$/), regime: texte(40), tvaPeriod: texte(20),
+  // (1.390.271, essai « Cabinet » n° 8) Le dernier mois que le comptable d'avant a déjà déclaré : rien n'est réclamé jusque-là.
+  declareAvant: z.string().regex(/^(\d{4}-\d{2})?$/),
   fees: z.number().int().min(0).max(1_000_000_000_000), cnssEmployeur: texte(40), cnssCode: texte(10),
   // (1.72.0) L'adresse et le gérant du client : en tête et au bas de ses documents (le bulletin, les documents du personnel).
   adresse: texte(300), gerant: texte(200),
@@ -94,6 +96,8 @@ const FICHE = z.object({
   dernierJournal: z.string().regex(/^[A-Z0-9]{0,5}$/),
   // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce (la Saisie, « Ne plus me faire vérifier »).
   sansVerifier: z.array(z.string().min(1).max(200)).max(200),
+  // (1.390.275) Le code de chaque tiers dans l'ancien logiciel du dossier (Sage…), repris de sa balance des tiers : le FEC le porte.
+  codesTiers: z.record(z.string().min(1).max(200), z.string().regex(/^[0-9A-Za-z._-]{1,40}$/)).refine((o) => Object.keys(o).length <= 5000),
   // Les abonnements du dossier (brique 51).
   abonnements: z.array(ABONNEMENT).max(50),
   // Les taux par contrat de la paie du dossier (brique 55), et les taux propres à l'entreprise (1.66.0) :

@@ -64,6 +64,8 @@ declarerTextes({
   'connexion.sms': 'Ton code SkanFact : {code}',
   'connexion.code_perime': 'ce code n\'est plus valable : recommence la connexion',
   'connexion.code_faux': 'ce code ne correspond pas',
+  // (1.390.266, essai A) Une connexion refaite envoie un nouveau code, qui remplace celui de l'e-mail d'avant.
+  'connexion.code_faux_courriel': 'ce code ne correspond pas : si plusieurs e-mails sont arrivés, tape le code du plus récent',
   // Le mot de passe oublié (lot entrée, 06/10/2026 ; migration 0075).
   'connexion.oubli_indisponible': 'l\'envoi des e-mails n\'est pas encore en service sur ce serveur',
   'connexion.oubli_lien_perime': 'ce lien n\'est plus valable (il sert une fois, pendant 30 minutes) : demande-en un nouveau',
