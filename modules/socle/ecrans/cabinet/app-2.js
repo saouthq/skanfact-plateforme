@@ -562,8 +562,11 @@
         autres: KC.facesDuRapprochement(r).slice(1).map(f => ({ e: ecritureDuLivre(L, f.ecritureId), rang: Number(f.ligne), ecritureId: f.ecritureId })) };
       const q = qs.find(x => String(x.compte || '') === String(R.compte) && String(x.periode || '') === String(l.date).slice(0, 7)
         && KC.round3(Math.abs(Number(x.montant) || 0) - Math.abs(Number(l.montant) || 0)) === 0);
+      // (1.390.284, essai A de novembre 2028) « Partager entre plusieurs pièces » sur une ligne dont le client a répondu (« 3 factures
+      // de Corail ») : le panneau restait celui de la question, rien ne s'ouvrait. Demandé, il montre les pièces en face.
       if (q) return { l, g: 'att', q, titre: q.statut === 'repondue' ? `${contactBq(dossier) || 'Le client'} a répondu` : `Question ${aClientBq(dossier)}`,
-        pq: q.statut === 'repondue' ? 'à écrire d\'après sa réponse' : `posée le ${fmtJour(KC.jourDeLInstant(q.creeLe || 0))}`, ton: 'q' };
+        pq: q.statut === 'repondue' ? 'à écrire d\'après sa réponse' : `posée le ${fmtJour(KC.jourDeLInstant(q.creeLe || 0))}`, ton: 'q',
+        ...(banqueState.toutes === l.id ? { jug: KC.candidatsDeLigne(L, R.id, l.id, { jours }), rep: KC.reponsesDeLigne(L, R.id, l.id, { taux, ouvertes }) } : {}) };
       const jug = KC.candidatsDeLigne(L, R.id, l.id, { jours });
       if ((jug.niveau === 'certain' || jug.niveau === 'probable') && jug.meilleur) {
         const c = jug.meilleur, e = ecritureDuLivre(L, c.ecritureId);
@@ -864,7 +867,7 @@
           ${tableEcriture(e.lignes || [], x.rang)}` : '<p class="bq-rien">Cette écriture n\'est plus au livre de cet exercice.</p>'}
         <div class="cp-gestes">${e ? '<button type="button" class="btn" id="bq-voir-ecriture">Voir l\'écriture</button>' : ''}${lect ? '' : '<button type="button" class="btn btn-ghost" id="bq-defaire">Défaire</button>'}</div></aside>`;
     }
-    if (x.g === 'att') {
+    if (x.g === 'att' && banqueState.toutes !== l.id) {
       const q = x.q;
       return `<aside class="bq-livre" aria-label="Le livre en face">${tete}
         <div class="bq-q">${svgBq(BQ_IC.msg, 15)}<div><b>${esc(q.objet || `Question ${aClientBq(dossier)}`)}</b><small>${q.statut === 'repondue' && q.reponse ? `Réponse : «\u00a0${esc((t => t.length > 160 ? t.slice(0, 159).trimEnd() + '…' : t)(String(q.reponse.texte || '').trim())).replace(/(\w)-(?=\d)/g, '$1\u2011')}\u00a0»` : `posée le ${esc(fmtJour(KC.jourDeLInstant(q.creeLe || 0)))}${q.relances > 0 ? ` · relancée ${q.relances > 1 ? `${q.relances} fois` : 'une fois'}` : ''}`}</small></div></div>
@@ -1360,7 +1363,7 @@
     const principal = async () => {
       if (!sel || lectureSeuleLivre()) return;
       const l = sel.l;
-      if (sel.g === 'att') {
+      if (sel.g === 'att' && banqueState.toutes !== sel.l.id) {
         if (sel.q.statut === 'repondue') return ecrireDepuisBanque(root, dossier, R, l);
         location.hash = `#/messages/${encodeURIComponent(dossier.id)}`;
         return;

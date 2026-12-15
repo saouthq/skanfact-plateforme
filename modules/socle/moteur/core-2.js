@@ -1667,14 +1667,16 @@
     return s;
   }
 
-  function upcomingFiscal(data, todayIso, withinDays) {
+  // (1.390.284, essai A de nov. 2028 à janv. 2029) `ailleurs(regle, date)` : une occurrence déposée hors de ce dossier (par le
+  // cabinet qui tient les déclarations). L'accueil de la gérante réannonçait quatre fois une déclaration déposée et payée.
+  function upcomingFiscal(data, todayIso, withinDays, ailleurs) {
     const t = todayIso || today();
     const within = Number(withinDays) || 30;
     const done = fiscalDone(data);
     const sociales = socialesDeposees(data);
     const fait = (r, date) => {
       const soc = echeanceSociale(r.id, date);
-      return done.has(fiscalFilingId(r.id, date)) || !!(soc && sociales.has(soc.id));
+      return done.has(fiscalFilingId(r.id, date)) || !!(soc && sociales.has(soc.id)) || !!(typeof ailleurs === 'function' && ailleurs(r.id, date));
     };
     return fiscalDeadlines(data).filter(r => r.active !== false).map(r => {
       let date = nextDeadline(r, t);
@@ -5050,6 +5052,19 @@
     // sociales à déposer ») ne se compte pas deux fois (10.12.0).
     // (1.390.82, CALCV-2) Une déclaration de TVA échue et pas marquée déposée, avec son montant.
     // Un cabinet qui tient les déclarations les dépose depuis ses livres : l'écran le dit ailleurs (`tvaEchue: false`).
+    // (1.390.284, essai A de novembre 2028) Des salaires établis et pas payés une semaine après la fin de leur mois : un
+    // retard qui se dit en tête (« ça coûte maintenant »), pas un sous-titre de « Tu dois ». 28 jours passaient inaperçus.
+    {
+      const sd = salairesDus(data), salRetard = sd.mois.filter(x => daysBetween(`${x.year}-${pad2(x.month)}-${pad2(daysInMonth(x.year, x.month))}`, t) > 7);
+      if (salRetard.length) {
+        const premier = salRetard[0], jours = daysBetween(`${premier.year}-${pad2(premier.month)}-${pad2(daysInMonth(premier.year, premier.month))}`, t);
+        const montant = round3(salRetard.reduce((a, x) => a + x.total, 0));
+        out.push({ id: 'salaires-retard', level: 'warn',
+          label: salRetard.length > 1 ? `Salaires de ${salRetard.length} mois pas encore payés` : `Salaires ${deLibelle(`${MONTHS_FR[premier.month - 1].toLowerCase()} ${premier.year}`)} pas encore payés`,
+          detail: `${fmt(montant)} dus à ${plFr(salRetard.reduce((a, x) => a + x.n, 0), 'salarié', 'salariés')}, ${jours} jours après la fin du mois. Ils se paient dans la Paie.`,
+          count: salRetard.length, amount: montant, route: '#/paie', docs: [] });
+      }
+    }
     const tvaRetard = opts && opts.tvaEchue === false ? [] : tvaEchue(data, company, t);
     if (tvaRetard.length) out.push({
       id: 'tva-retard', level: 'warn',
@@ -5058,7 +5073,7 @@
       count: tvaRetard.length, amount: round3(tvaRetard.reduce((a, x) => a + x.amount, 0)), route: '#/compta', docs: []
     });
     const annoncees = new Set(soc.map(x => x.id));
-    const fisc = upcomingFiscal(data, t, 14).filter(x => !(x.socialId && annoncees.has(x.socialId)));
+    const fisc = upcomingFiscal(data, t, 14, opts && opts.deposeeAilleurs).filter(x => !(x.socialId && annoncees.has(x.socialId)));
     if (fisc.length) out.push({
       id: 'fiscal', level: fisc[0].days <= 5 ? 'warn' : 'info',
       label: `${fisc.length} échéance${fisc.length > 1 ? 's' : ''} fiscale${fisc.length > 1 ? 's' : ''} sous 15 jours`,

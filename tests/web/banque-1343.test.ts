@@ -123,6 +123,17 @@ describe('la banque d\'un dossier, jouée comme un comptable (1.343.0)', () => {
     await expect.poll(enFace).toMatch(/en face de CHQ 4410 072/);
     await expect.poll(enFace).toMatch(/Réponse : «\s*C'est le chèque au fournisseur de farine, la Minoterie\.\s*»[\s\S]*Sa réponse est là/);
     expect(await enFace()).not.toMatch(/Tant qu'il n'a pas répondu/);
+    // (1.390.284, essai A de novembre 2028) « Partager entre plusieurs pièces » sur la ligne dont le client a répondu ouvre les
+    // pièces en face (le panneau restait celui de la question) ; « Écrire d'après sa réponse » revient avec la page relue.
+    await p.locator('table.bq-t [data-bq-ligne].on .bq-menu').click();
+    await p.getByRole('menuitem', { name: /Partager entre plusieurs pièces/ }).click();
+    await expect.poll(enFace).not.toMatch(/Sa réponse est là/);
+    expect(await enFace()).toMatch(/en face de CHQ 4410 072/);
+    await p.reload();
+    await p.locator('[data-cp-mois="2026-03"]').click();
+    await p.locator('.bq-f').waitFor();
+    await pastille('att').click();
+    await expect.poll(enFace).toMatch(/Sa réponse est là/);
     // La pastille choisie le reste sous le curseur (le survol la repeignait comme éteinte).
     await pastille('att').hover();
     expect(await pastille('att').evaluate((b) => [b.matches(':hover'), getComputedStyle(b).borderColor === getComputedStyle(b).color])).toEqual([true, true]);

@@ -225,10 +225,17 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
           and (${p.du}::date is null or date_ecriture >= ${p.du}::date) and (${p.au}::date is null or date_ecriture <= ${p.au}::date)`
         .execute(requetes(tx))).rows[0];
       const achats = r?.achats ?? [];
-      const sansJustificatif = achats.length
-        ? ((await tx.query('select justifie from compta.achats_justifies($1, $2::uuid[])', [params.entreprise ?? '', achats])).rows as { justifie: boolean }[]).filter((x) => !x.justifie).length
-        : 0;
-      return { corps: { validees: Number(r?.validees ?? 0), brouillard: Number(r?.brouillard ?? 0), valideeLe: r?.validee_le ?? null, ventes: Number(r?.ventes ?? 0), achats: achats.length, sansJustificatif } };
+      const nonJustifies = achats.length
+        ? ((await tx.query('select piece::text, justifie from compta.achats_justifies($1, $2::uuid[])', [params.entreprise ?? '', achats])).rows as { piece: string; justifie: boolean }[]).filter((x) => !x.justifie).map((x) => x.piece)
+        : [];
+      // (1.390.284, essai A du 31/08/2028, n° 5) La TVA déductible de ces achats sans justificatif (comptes 4366…) : la
+      // déclaration du cabinet la comptait dans un crédit reporté sans le dire, quand la saisie la disait non récupérable.
+      const tva = nonJustifies.length ? (await sql<{ t: string | null }>`
+        select sum(l.debit - l.credit)::text t from compta.ligne l join compta.ecriture e on e.id = l.ecriture
+        where e.entreprise = ${params.entreprise ?? ''} and e.origine_type = 'achat' and e.origine::text = any(${nonJustifies}) and l.compte like '4366%'
+          and (${p.du}::date is null or e.date_ecriture >= ${p.du}::date) and (${p.au}::date is null or e.date_ecriture <= ${p.au}::date)`.execute(requetes(tx))).rows[0]?.t : null;
+      return { corps: { validees: Number(r?.validees ?? 0), brouillard: Number(r?.brouillard ?? 0), valideeLe: r?.validee_le ?? null, ventes: Number(r?.ventes ?? 0), achats: achats.length,
+        sansJustificatif: nonJustifies.length, tvaSansJustificatif: versTexte(BigInt(tva ?? '0'), 3) } };
     },
   });
 

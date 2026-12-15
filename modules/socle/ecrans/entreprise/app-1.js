@@ -2681,6 +2681,14 @@
     const d = C.compteSansNom(cptes, 'especes');
     return d ? (d.name || 'ton compte') : '';
   };
+  // (1.390.284) Une échéance de TVA dont le cabinet a déposé la période (le mois d'avant l'échéance) : l'accueil ne la
+  // réannonce plus ; lue, la page d'accueil se redessine.
+  const tvaDeposeeParLeCabinet = (regle, date) => {
+    if (regle !== 'tva' || !tvaChezCabinet()) return false;
+    const [y, m] = [Number(String(date).slice(0, 4)), Number(String(date).slice(5, 7))];
+    const periode = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+    return !!depotDuCabinet(periode, () => { if (routeOf(location.hash) === 'dashboard' && !document.querySelector('#modal-root .modal')) render(true); });
+  };
   const optsTreso = (plus) => ({ tvaEchue: !tvaChezCabinet(), ...plus,
     tvaPayeeAilleurs: p => {
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
@@ -4266,6 +4274,17 @@
     // au propriétaire et aux administrateurs). SkanFact ne sait pas encore qui a fait chaque pièce : les chiffres sont ceux
     // des pièces de l'entreprise, sans « mes » (une phrase que rien ne tient serait un bug).
     const commercial = roleBarre() === 'commercial';
+    // (1.390.284, essai A du 30/11/2028) Un rôle qui ne lit pas les factures (le magasinier) les reçoit sans montant, pour le
+    // stock : l'accueil en faisait « On te doit 50,000 DT · 50 factures » (le timbre de chacune). Ce qu'il ne lit pas, il ne le voit pas.
+    const voitFactures = !pageCachee('factures'), voitAchats = !pageCachee('achats');
+    // (1.390.284, essai A, n° 3) Ce que le cabinet a déjà encaissé à son livre et que la gérante n'a pas noté : « On te doit »
+    // le dit (la page Factures offre de les noter payées d'un geste). Lu à l'ouverture, au plus une fois par minute.
+    if (voitFactures && messagerieVue && messagerieVue.cabinet && bridge.reglementsAuLivre && Date.now() - accueilAuLivreLu > 60000) {
+      accueilAuLivreLu = Date.now();
+      bridge.reglementsAuLivre().then(m => { const neuf = m && typeof m === 'object' ? m : {}; if (JSON.stringify(neuf) === JSON.stringify(lfAuLivre)) return; lfAuLivre = neuf || {};
+        if (routeOf(location.hash) === 'dashboard' && !document.querySelector('#modal-root .modal')) render(true); }, () => {});
+    }
+    const dejaCabinet = voitFactures ? lfANoterPayees().filter(x => open.some(o => o.id === x.d.id)) : [];
     const horsLigne = navigator.onLine === false;
     const bandeauHorsLigne = horsLigne ? `<div class="bandeau gris a-band" id="a-hors-ligne">${lfIc('nuage', 18)}<span class="txt"><b>Pas de réseau : l'accueil montre ce que ce poste a gardé</b><span>${posteGarde() ? 'Tu peux écrire un devis, une facture en brouillon, un achat. Signer, émettre et envoyer attendent le retour du réseau.' : 'Ce navigateur ne garde rien sur l\'appareil : garde la page ouverte. Signer, émettre et envoyer attendent le retour du réseau.'}</span></span></div>` : '';
     const plusVieuxDevis = pendingQuotes.map(d => d.date).filter(Boolean).sort()[0];
@@ -4298,15 +4317,15 @@
       ${!duGrain ? (urgentDabord ? pas : todoPanel(pasEnCours)) : `
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
-        ${carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
-        ${commercial ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
-        ${commercial ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
-        ${commercial ? '' : carteDevis()}
+        ${!voitFactures ? '' : carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (dejaCabinet.length ? `${pl(dejaCabinet.length, 'facture')} déjà ${dejaCabinet.length > 1 ? 'encaissées' : 'encaissée'} par ton cabinet · ` : '') + (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}}
+        ${commercial || !voitAchats ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
+        ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
+        ${commercial || !voitFactures ? '' : carteDevis()}
       </div>
       ${metierCommence() && !commercial ? pas : ''}
       <div class="a-deux"><div class="a-g">
         ${todoPanel(metierCommence() && !commercial && pasEnCours)}
-        ${commercial ? '' : `<div class="panel a-graph"><div class="a-bloc-t"><h2>Facturé et encaissé, 12 mois ${info('dash.chart')}</h2><span class="small muted">${year} : ${nb(sumHT(ofYear))} ${h(cur)} HT · ${nb(sumTTC(ofYear))} TTC, avoirs déduits</span></div>
+        ${commercial || !voitFactures ? '' : `<div class="panel a-graph"><div class="a-bloc-t"><h2>Facturé et encaissé, 12 mois ${info('dash.chart')}</h2><span class="small muted">${year} : ${nb(sumHT(ofYear))} ${h(cur)} HT · ${nb(sumTTC(ofYear))} TTC, avoirs déduits</span></div>
           ${duGraphique ? `<div class="legend"><span><i class="cl-fac"></i>Facturé HT, avoirs déduits</span><span><i class="cl-enc"></i>Encaissé</span><span class="unite">en ${h(cur === 'TND' || cur === 'DT' ? 'dinars' : cur)}</span></div><div class="a-g-zone">${barChart(series, true)}<div class="bulle-g" id="a-bulle" hidden></div></div>`
           : '<p class="small muted">Ce graphique se remplira tout seul : une barre verte par mois facturé, une barre bleue par mois encaissé. L\'écart entre les deux, c\'est ce qu\'on te doit.</p>'}
           <div class="kpis">
@@ -5313,6 +5332,7 @@
   }
   const lfAvecTtn = () => company().efacture === true && !aVenir('efacture');
   const lfEtats = new Map();      // les états El Fatoora lus pour les tuiles et les menus (le pont garde le sien)
+  let accueilAuLivreLu = 0;      // (1.390.284) l'accueil lit aussi les règlements au livre du cabinet
   let lfAuLivre = {};             // (1.390.236) les factures réglées au livre du cabinet, par numéro (bridge.reglementsAuLivre)
   const lfAuLivreDe = d => { const a = d && d.type === 'facture' && d.number ? lfAuLivre[d.number] : null; return a && a.montant > 0.0005 && docCur(d) === company().currency && lfReste(d) > 0.0005 ? a : null; };
   let lfASigner = new Set();      // les pièces que la tuile « À signer » a reçues
@@ -15600,7 +15620,7 @@
     // `reserves` : ce que l'offre ferme. Sans lui, la ligne « à immobiliser » affirmerait
     // « rien n'est déduit » à quelqu'un qui ne PEUT pas créer la fiche — et c'est faux, le cabinet
     // la crée depuis le paquet (9.7.0). On ne reproche pas ce qu'on n'a pas offert (7.20.0).
-    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet() });
+    let items = C.todoList(data, company(), null, { reserves: licence.reserves || [], tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet });
     // Tant que « Tes premiers pas » est à l'écran, il porte déjà la fiche société — en étape 1, et
     // formulée comme une étape. La répéter dix centimètres plus bas sous le titre « À faire » et le
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme

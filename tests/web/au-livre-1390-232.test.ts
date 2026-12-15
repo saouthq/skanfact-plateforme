@@ -253,6 +253,10 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     await cx.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
     const p = await cx.newPage();
     p.on('pageerror', (x) => erreurs.push(x.message));
+    // (1.390.284, essai A, n° 3) L'accueil le dit aussi, sur « On te doit » : la gérante ne relance pas un client qui a payé.
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
+    await plusTard(p);
+    await expect.poll(async () => net(await p.locator('#view').innerText().catch(() => '')), { timeout: 20_000 }).toContain('1 facture déjà encaissée par ton cabinet');
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
     await plusTard(p);
     await expect.poll(async () => net(await p.locator('#lf-au-livre').innerText().catch(() => '')), { timeout: 20_000 })

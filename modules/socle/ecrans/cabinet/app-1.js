@@ -9076,6 +9076,22 @@
       ? `<div class="ctrl-geste mt" id="dc-accuse"><span class="small"><b>Déposée</b> · l'accusé est dans le classeur (rangé le ${esc(fmtJour(jourTunisCl(a.deposeLe)))}).</span><button type="button" class="btn btn-sm" id="dc-accuse-voir">Ouvrir l'accusé</button></div>`
       : `<div class="ctrl-geste mt" id="dc-accuse"><span class="small muted">Déposée sur le portail ? Joins son accusé : il prouve le dépôt, et il se range dans le classeur, au mois.</span>${e.lectureSeule ? '' : '<button type="button" class="btn btn-sm" id="dc-accuse-joindre">Joindre l\'accusé…</button>'}</div>`;
   }
+  // (1.390.284, essai A du 31/08/2028, n° 5) La TVA déductible d'un mois qui vient d'achats sans justificatif (le résumé du
+  // serveur) : la déclaration la comptait dans un crédit de 618,833 DT sans le dire. Lue une fois par mois de dossier ;
+  // arrivée, la page se redessine si elle est toujours celle de cette déclaration.
+  const tvaSansJustif = new Map();
+  function tvaSansJustifDe(dossier, periode) {
+    const cle = `${dossier.id}|${periode}`;
+    if (tvaSansJustif.has(cle)) return tvaSansJustif.get(cle);
+    tvaSansJustif.set(cle, null);
+    const [y, m] = periode.split('-').map(Number), fin = `${periode}-${String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0')}`;
+    api.ceMois(dossier.id, `${periode}-01`, fin).then(r => {
+      tvaSansJustif.set(cle, r ? { n: Number(r.sansJustificatif) || 0, tva: Number(r.tvaSansJustificatif) || 0 } : { n: 0, tva: 0 });
+      const v = $('#view');
+      if (r && Number(r.tvaSansJustificatif) > 0.0005 && v && livresState.decl && livresState.decl.periode === periode && livresState.dossierId === dossier.id && !$('#dc-sans-justif') && !$('#modal-root .modal')) drawLivres(v, dossier);
+    }, () => tvaSansJustif.set(cle, { n: 0, tva: 0 }));
+    return null;
+  }
   function vueDeclaration(dossier) {
     const s = livresState;
     const d = s.decl;
@@ -9187,6 +9203,7 @@
             // l'écran dit sa date limite, et que la première tirée de ce livre est celle du mois en cours.
             : ` <span id="dc-premier-mois">${esc(K.monthLabel(precedent).replace(/^./, c => c.toUpperCase()))} n'est pas dans ce livre : sa déclaration, à déposer au plus tard le ${esc(fmtJour(K.dateLimiteDeclaration(S, precedent, 'tva', dossier)))}, se fait avec ce que le client tenait avant SkanFact. La première tirée de ce livre sera celle ${esc(K.de(K.monthLabel(d.periode)))}.</span>`}</div></div>` : ''}
       ${motif ? `<p class="small muted dc-motif">${esc(motif)}</p>` : ''}
+      ${(() => { const sj = tvaSansJustifDe(dossier, d.periode); return sj && sj.tva > 0.0005 ? `<div class="warn-box mb" id="dc-sans-justif"><b>${esc(montant(sj.tva))} DT de TVA déductible viennent de ${esc(pl(sj.n, 'achat'))} sans justificatif.</b> La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. <em>À VÉRIFIER.</em></div>` : ''; })()}
       ${brAvant.length ? `<div class="warn-box mb" id="dc-brouillard-avant"><b>${esc(pl(brAvant.length, 'pièce', 'pièces'))} ${esc(K.de(K.monthLabel(d.periode)))} ${brAvant.length > 1 ? 'attendent' : 'attend'} encore au brouillard.</b> ${brAvant.length > 1 ? 'Elles n\'entrent' : 'Elle n\'entre'} dans aucun chiffre de cette déclaration : ${lecture ? `${esc(cap(reviseurCl(dossier)))} ${brAvant.length > 1 ? 'les' : 'la'} valide, puis prépare.` : `valide-${brAvant.length > 1 ? 'les' : 'la'} d'abord, puis prépare.`} <button type="button" class="btn btn-sm${lecture ? '' : ' btn-primary'}" data-vers-saisie>Voir le brouillard</button></div>` : ''}
       <div class="dc-etapes">
         ${/* (1.378.2, issue 9 CABDECLARER-37) Un mois déposé ne se recalcule pas : le bouton le dit AVANT le clic, au lieu de refuser après. */''}

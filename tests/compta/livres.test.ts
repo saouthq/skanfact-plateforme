@@ -140,7 +140,7 @@ describe('les livres tenus par le serveur', () => {
 
   // (1.127.0) Le résumé d'un mois compte les pièces arrivées dans les livres : une vente ou un achat, une fois chacun
   // (ni l'encaissement ni le règlement), et les achats sans justificatif. Le Suivi d'un dossier au Cabinet le dit.
-  it('le résumé d\'un mois : les ventes (facture, avoir) et les achats, sans leurs règlements, et les achats sans justificatif', async () => {
+  it('le résumé d\'un mois : les ventes (facture, avoir) et les achats, sans leurs règlements, et les achats sans justificatif, avec leur TVA déductible (1.390.284)', async () => {
     const e = await essai();
     const c = await clientDe(e);
     await e.envoyer('documents', 'f1', facture('f1', c.cle));
@@ -157,9 +157,9 @@ describe('les livres tenus par le serveur', () => {
     expect((await e.envoyer('purchases', 'b3', achat('b3', '2026-09-30', []), 2)).statut).toBe(200);
     // Octobre : sept écritures (facture, encaissement, avoir ; deux achats et un règlement) ; deux ventes, deux achats.
     const resume = async (du: string, au: string) => (await appeler('GET', `/entreprises/${e.ent}/compta/resume?du=${du}&au=${au}`, e.jeton)).corps;
-    expect(await resume('2026-10-01', '2026-10-31')).toEqual({ validees: 0, brouillard: 6, valideeLe: null, ventes: 2, achats: 2, sansJustificatif: 2 });
-    expect(await resume('2026-09-01', '2026-09-30')).toEqual({ validees: 0, brouillard: 1, valideeLe: null, ventes: 0, achats: 1, sansJustificatif: 1 });
-    expect(await resume('2026-08-01', '2026-08-31')).toEqual({ validees: 0, brouillard: 0, valideeLe: null, ventes: 0, achats: 0, sansJustificatif: 0 });
+    expect(await resume('2026-10-01', '2026-10-31')).toEqual({ validees: 0, brouillard: 6, valideeLe: null, ventes: 2, achats: 2, sansJustificatif: 2, tvaSansJustificatif: '95.000' });
+    expect(await resume('2026-09-01', '2026-09-30')).toEqual({ validees: 0, brouillard: 1, valideeLe: null, ventes: 0, achats: 1, sansJustificatif: 1, tvaSansJustificatif: '47.500' });
+    expect(await resume('2026-08-01', '2026-08-31')).toEqual({ validees: 0, brouillard: 0, valideeLe: null, ventes: 0, achats: 0, sansJustificatif: 0, tvaSansJustificatif: '0.000' });
   });
 
   // (1.133.0) Les écritures d'une pièce, par son numéro : la page de lecture d'une facture émise dit ce qu'en a fait le

@@ -118,6 +118,19 @@ describe('(1.390.222) ce que coûte la marchandise, à qui le voit, à la souris
     await p.locator('#inv-fait').waitFor({ timeout: 10_000 });
     await expect.poll(async () => (await objets(nadia)).filter((o) => o.collection === 'stockAdjustments').map((o) => o.contenu.aValider), { timeout: 15_000 }).toEqual([true]);
     await sansCout(p);
+    // (1.390.284, essai A) Une facture en brouillon chez Nadia : l'accueil d'Hela, qui ne lit pas les factures, ne lui fait
+    // pas de « On te doit » ni de « Facturé en » (il les reçoit sans montant : l'accueil en faisait 50,000 DT pour 50 factures).
+    const docs = await objets(nadia);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, nadia, { changements: [{ collection: 'documents', cle: 'f1', rang: docs.filter((o) => o.collection === 'documents').length, revision: null,
+      contenu: enc({ id: 'f1', type: 'facture', status: 'brouillon', date: jourDe(0), clientId: '', lines: [{ itemId: 'ciment', label: 'Ciment gris 50 kg', qty: 2, unitPrice: 21, vatRate: 19 }] }) }] })).statut).toBe(200);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
+    await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    await expect.poll(async () => (await objets(hela)).some((o) => o.collection === 'documents'), { timeout: 10_000 }).toBe(true);
+    await p.reload();
+    await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    const accueil = net(await p.locator('#view').innerText());
+    expect(accueil).not.toMatch(/On te doit|Facturé en|Tu dois/);
+    await p.screenshot({ path: path.join(PHOTOS, 'couts-1390-284-accueil-magasinier.png') });
 
     // B. Nadia, propriétaire : ses colonnes sont là, et l'écart compté sans les coûts vaut 6 sacs au coût moyen (83,226).
     const { cx: cx2, p: p2 } = await ouvrir(nadia, 'propriétaire');

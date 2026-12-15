@@ -19851,7 +19851,7 @@ prouver 'mois 127 : les règlements comptés comme des achats' serveur/compta/ro
   "filter (where origine_type = 'achat'), '{}') achats" "filter (where origine_type in ('achat', 'reglement_fournisseur')), '{}') achats" \
   'le résumé d'\''un mois : les ventes (facture, avoir) et les achats, sans leurs règlements, et les achats sans justificatif'
 prouver 'mois 127 : un achat justifié compté sans justificatif' serveur/compta/routes.ts \
-  ".filter((x) => !x.justifie).length" ".length" \
+  ".filter((x) => !x.justifie).map((x) => x.piece)" ".map((x) => x.piece)" \
   'Hatem et les justificatifs : le 📎 du client, « sans justificatif », la demande écrite d'\''avance, la validation qui prévient'
 prouver 'mois 127 : le Suivi qui ne lit pas le mois' modules/socle/ecrans/cabinet/app-1.js \
   'else if (document.getElementById('\''d-ce-mois'\'')) dessinerCeMois(dossier, !row.missingCount);' 'else if (false) dessinerCeMois(dossier, !row.missingCount);' \
@@ -36472,6 +36472,38 @@ prouver $'V10IM « Cumul des mois d\'avant » reste proposé une fois repris' mo
   $'const cumulDejaRepris = () => ((livresState.livre && livresState.livre.ecritures) || []).some(e => e.piece === \'CUMUL\' && !e.contrepassee);' \
   $'const cumulDejaRepris = () => false;' \
   $'une mission d\'octobre'
+prouver $'V10IN l\'accueil du magasinier compte des factures qu\'il ne lit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'const voitFactures = !pageCachee(\'factures\'), voitAchats = !pageCachee(\'achats\');' \
+  $'const voitFactures = true, voitAchats = true;' \
+  $'le magasinier ne voit ni coût'
+prouver $'V10IO l\'accueil réannonce la TVA que le cabinet a déposée' modules/socle/ecrans/entreprise/app-1.js \
+  $'tvaEchue: !tvaChezCabinet(), deposeeAilleurs: tvaDeposeeParLeCabinet });' \
+  $'tvaEchue: !tvaChezCabinet() });' \
+  $'la ligne, le panneau, la pastille'
+prouver $'V10IP le calendrier ignore une déclaration déposée ailleurs' modules/socle/moteur/core-2.js \
+  $'|| !!(typeof ailleurs === \'function\' && ailleurs(r.id, date));' \
+  $';' \
+  $'la TVA d\'octobre déposée par le cabinet'
+prouver $'V10IQ des salaires dus depuis 28 jours ne montent pas en tête' modules/socle/moteur/core-2.js \
+  $'salRetard = sd.mois.filter(x => daysBetween(' \
+  $'salRetard = [].filter(x => daysBetween(' \
+  $'des salaires d\'octobre pas payés'
+prouver $'V10IR la déclaration ne dit pas la TVA des achats sans justificatif' modules/socle/ecrans/cabinet/app-1.js \
+  $'return sj && sj.tva > 0.0005 ? `<div class="warn-box mb" id="dc-sans-justif">' \
+  $'return false ? `<div class="warn-box mb" id="dc-sans-justif">' \
+  $'la TVA d\'un achat sans justificatif se dit'
+prouver $'V10IS le résumé du mois ne compte pas la TVA des achats sans justificatif' serveur/compta/routes.ts \
+  $'tvaSansJustificatif: versTexte(BigInt(tva ?? \'0\'), 3)' \
+  $'tvaSansJustificatif: versTexte(0n, 3)' \
+  $'le résumé d\'un mois : les ventes'
+prouver $'V10IT « Partager entre plusieurs pièces » n\'ouvre rien sur une ligne qui a sa réponse' modules/socle/ecrans/cabinet/app-2.js \
+  $'    if (x.g === \'att\' && banqueState.toutes !== l.id) {' \
+  $'    if (x.g === \'att\') {' \
+  $'(1.343.0) la bande réservée'
+prouver $'V10IU l\'accueil ne dit pas les factures déjà encaissées par le cabinet' modules/socle/ecrans/entreprise/app-1.js \
+  $'const dejaCabinet = voitFactures ? lfANoterPayees().filter(' \
+  $'const dejaCabinet = false ? lfANoterPayees().filter(' \
+  $'noter payées, d\'un geste'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

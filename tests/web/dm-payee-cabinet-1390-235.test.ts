@@ -107,6 +107,13 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     expect(espace(await p.locator('#p-body').innerText())).not.toContain('Marquer déposée et payée');
     expect(espace(await p.locator(`#p-mois [data-p-mois="${m}"] small`).innerText())).toBe('déclarée');
     expect(espace(await p.locator('#p-sous .pa-etape[data-sous="declarations"]').innerText())).toContain(`la retenue déposée et payée le ${fr(payeLe)} par ton cabinet`);
+    // (1.390.284, essai A de nov. 2028 à janv. 2029) L'accueil ne réannonce pas l'échéance de cette déclaration (le 28 de ce mois).
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
+    await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
+    const echeance = `Déclaration mensuelle d'employeur et de TVA le 28/${aujourdhui.slice(5, 7)}/${aujourdhui.slice(0, 4)}`;
+    await expect.poll(async () => espace(await p.locator('#view').innerText()), { timeout: 15_000 }).not.toContain(echeance);
+    await p.waitForTimeout(1500);
+    expect(espace(await p.locator('#view').innerText())).not.toContain(echeance);
     expect(erreurs).toEqual([]);
   }, 240_000);
 
@@ -160,4 +167,34 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     expect(espace(await ligne.innerText())).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(erreurs).toEqual([]);
   }, 240_000);
+
+  // (1.390.284, essai A du 31/08/2028, n° 5) La déclaration comptait dans un crédit de TVA la TVA d'achats sans justificatif,
+  // que la saisie disait non récupérable : elle le dit, avec le montant, au-dessus des étapes.
+  it('la TVA d\'un achat sans justificatif se dit dans la déclaration du cabinet', async () => {
+    const [aa, mm] = aujourdhui.slice(0, 7).split('-').map(Number) as [number, number];
+    const y = mm === 1 ? aa - 1 : aa, m = mm === 1 ? 12 : mm - 1, ym = `${y}-${String(m).padStart(2, '0')}`;
+    const associe = await personne('associe');
+    const cab = (await api('POST', '/cabinets', associe, { nom: 'Ben Salah Expertise' })).corps;
+    const patron = await personne('client');
+    const ent = String((await api('POST', '/entreprises', patron, { raisonSociale: 'Électro Wafa SARL' })).corps.id);
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, patron, { codeCabinet: cab.code, perimetre: ['comptabilite', 'declarations'] })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(cab.id)}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/compta/exercices`, associe, { annee: y, ouverture: [] })).statut).toBe(201);
+    const client = async (changements: { collection: string; cle: string; contenu: unknown }[]) => (await api('POST', `/entreprises/${ent}/dossier-v10`, patron,
+      { changements: changements.map((c, i) => ({ ...c, rang: i, revision: null, contenu: encoder(c.contenu) })) })).statut;
+    expect(await client([{ collection: 'suppliers', cle: 's1', contenu: { id: 's1', name: 'Papeterie du Lac' } }])).toBe(200);
+    // Un achat de 1 236,750 HT à 19 %, sans sa facture : 234,9825 de TVA, 234,983 au millime.
+    expect(await client([{ collection: 'purchases', cle: 'b1', contenu: { id: 'b1', kind: 'facture', number: 'FF-77', date: `${ym}-10`, supplierId: 's1', currency: 'DT', exchangeRate: 1, fees: 0,
+      withholdingRate: 0, tvaRecuperable: true, payments: [], lines: [{ label: 'Papier', qty: 1, unitPrice: 1236.75, vatRate: 19, destination: 'charge', deductible: true }] } }])).toBe(200);
+    const erreurs: string[] = [];
+    const p = await page(associe, erreurs);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${String(cab.id)}#/dossier/${ent}/comptabilite/declaration/${y}`);
+    await p.locator('#dc-mois').waitFor({ timeout: 30_000 });
+    await plusTard(p);
+    if (await p.locator('#dc-mois').inputValue() !== ym) await p.locator('#dc-mois').selectOption(ym);
+    await expect.poll(async () => espace(await p.locator('#dc-sans-justif').innerText().catch(() => '')), { timeout: 20_000 })
+      .toBe('234,983 DT de TVA déductible viennent de 1 achat sans justificatif. La saisie les dit non récupérables tant que la pièce manque : demande-la avant de déposer, ou retire cette TVA du mois. À VÉRIFIER.');
+    await p.screenshot({ path: path.join(PHOTOS, 'declaration-sans-justif-1390-284.png') });
+    expect(erreurs).toEqual([]);
+  }, 120_000);
 });
