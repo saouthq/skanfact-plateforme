@@ -962,7 +962,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'v10-lecture-seule-bandeau.png') });
     // Il essaie d'enregistrer (une case des Paramètres) : le refus dit pourquoi et jusqu'à quand ; la case revient à sa place.
     await c.evaluate(() => { location.hash = '#/parametres'; });
-    await c.locator('#set-tabs [data-tab="app"]').click();
+    await c.locator('#set-tabs [data-tab="affichage"]').click();
     const caseVol = c.locator('#vol-beta');
     await caseVol.waitFor({ timeout: 10_000 });
     // Le bandeau reste en haut des Paramètres (une page en deux temps l'emportait).
@@ -1063,7 +1063,7 @@ describe('les réglages de la plateforme, à la souris', () => {
     await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos', 'v10-version-bandeau.png') });
     // Un geste qui enregistre (une case des Paramètres) : le refus le dit sur place, la case revient à sa place.
     await c.evaluate(() => { location.hash = '#/parametres'; });
-    await c.locator('#set-tabs [data-tab="app"]').click();
+    await c.locator('#set-tabs [data-tab="affichage"]').click();
     const caseVol = c.locator('#vol-beta');
     await caseVol.waitFor({ timeout: 10_000 });
     const avant = await caseVol.isChecked();

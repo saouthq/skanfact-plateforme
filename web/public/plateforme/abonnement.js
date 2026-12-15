@@ -904,7 +904,7 @@
         </details>` : ''}
       </div>
       <div class="abo-section">
-        <div class="abo-section-tete"><h3>À l'échéance</h3><p>Tes données restent à toi : tu peux tout télécharger à tout moment (Données et sécurité).</p></div>
+        <div class="abo-section-tete"><h3>À l'échéance</h3><p>Tes données restent à toi : tu peux tout télécharger à tout moment (Réglages › Sauvegardes).</p></div>
         <ol class="abo-etapes">
           ${regles.relances && regles.relances.length ? `<li><b>Les rappels</b><span>Un e-mail ${esc(relancesEnMots(regles.relances))}.</span></li>` : ''}
           ${typeof regles.grace === 'number' ? (regles.grace > 0

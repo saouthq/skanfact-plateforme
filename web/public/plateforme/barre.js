@@ -313,15 +313,17 @@
     const p = personne || { nom: '', email: '', role: '' };
     const abo = pastilleAbo();
     const html = `<span class="menu-titre">${esc([p.email, p.role].filter(Boolean).join(' · ') || 'Mon compte')}</span>`
-      + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">Ton compte<small>Ton nom, ton mot de passe, ta connexion</small></span></button>` : '')
-      + (i.responsable ? `<button type="button" role="menuitem" data-moi="equipe"><span class="ic">${ic('equipe', 18)}</span><span class="lib">Mon équipe<small>${auCabinet() ? 'Inviter, les rôles, les dossiers confiés' : 'Inviter, les rôles, le support'}</small></span></button>`
-        + `<button type="button" role="menuitem" data-moi="abonnement"><span class="ic">${ic('carte', 18)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}<small>${esc(abo && abo.show ? abo.texte : aboCalme())}</small></span></button>` : '')
+      + (typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="compte"><span class="ic">${ic('profil', 18)}</span><span class="lib">${auCabinet() ? 'Ton compte' : 'Compte'}<small>Ton nom, ton mot de passe, ta connexion</small></span></button>` : '')
       // (1.390.223, essai A) Les réglages de l'entreprise se cherchent d'abord ici : ils n'étaient que dans le menu de l'entreprise.
       + (i.responsable && !auCabinet() && typeof w.__allerParametres === 'function' ? `<button type="button" role="menuitem" data-moi="reglages"><span class="ic">${ic('reglages', 18)}</span><span class="lib">Réglages de l'entreprise<small>Sa fiche, ses numéros, sa banque</small></span></button>` : '')
+      // (maquette des Réglages, 14/12/2026) À l'entreprise, le menu du nom ne garde que ce qui est à toi : l'équipe,
+      // l'abonnement, les réglages, l'affichage et les raccourcis vivent dans les Réglages (une porte, un nom).
+      + (!auCabinet() ? '' : (i.responsable ? `<button type="button" role="menuitem" data-moi="equipe"><span class="ic">${ic('equipe', 18)}</span><span class="lib">Mon équipe<small>${auCabinet() ? 'Inviter, les rôles, les dossiers confiés' : 'Inviter, les rôles, le support'}</small></span></button>`
+        + `<button type="button" role="menuitem" data-moi="abonnement"><span class="ic">${ic('carte', 18)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}<small>${esc(abo && abo.show ? abo.texte : aboCalme())}</small></span></button>` : '')
       + `<button type="button" role="menuitem" data-moi="raccourcis"><span class="ic">${ic('clavier', 18)}</span><span class="lib">Raccourcis clavier</span><kbd>?</kbd></button>`
       + `<button type="button" role="menuitem" data-moi="visite"><span class="ic">${ic('boussole', 18)}</span><span class="lib">Découvrir la barre<small>Trois étapes, une minute</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${compact() ? 'true' : 'false'}" data-moi="compact"><span class="ic">${ic('onglets', 18)}</span><span class="lib">Affichage compact<small>${compact() ? 'Activé : plus de contenu à l\'écran' : 'Plus de contenu à l\'écran, rien ne change de place'}</small></span></button>`
-      + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : '')
+      + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : ''))
       + `<div class="trait"></div><button type="button" role="menuitem" class="danger" data-moi="sortir"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Se déconnecter</span></button>`
       + `<span class="menu-titre" style="font-weight:500">SkanFact ${esc(version() ? `v${version()}` : '')} · ${majPrete ? 'mise à jour prête' : 'à jour'}</span>`;
     const el = ouvrir('sb-pop sb-moi', html, bouton, 'Mon compte');
@@ -346,7 +348,7 @@
       fermerTiroir();
       if (quoi === 'compte') w.__allerParametres('compte');
       else if (quoi === 'equipe') w.__allerParametres('equipe');
-      else if (quoi === 'reglages') w.__allerParametres('societe');
+      else if (quoi === 'reglages') w.__allerParametres('entreprise');
       else if (quoi === 'abonnement') w.__allerAbonnement();
       else if (quoi === 'raccourcis') ouvrirRaccourcis();
       else if (quoi === 'visite') lancerVisite(1);
@@ -764,7 +766,12 @@
     const abo = pastilleAbo();
     const p = personne || { nom: '', role: '' };
     const sup = $('nav-support');
+    // (maquette des Réglages, 14/12/2026) À l'entreprise, « Réglages » est la première ligne, avec l'engrenage : la porte du
+    // téléphone, la même que celle de l'ordinateur.
+    const reglagesTel = !auCabinet() && typeof w.__allerParametres === 'function'
+      ? `<div class="plus-section"><div class="liste-tel"><a href="#/parametres">${ligne(`<span class="ic">${ic('reglages', 19)}</span><span class="lib">Réglages</span>`, null)}</a></div></div>` : '';
     return `<h4>Plus</h4><button type="button" class="champ-cherche" data-plus="chercher">${ic('recherche', 18)}${auCabinet() ? 'Rechercher un dossier, un écran…' : 'Rechercher une page, un client…'}</button>`
+      + reglagesTel
       + (recents.length ? `<div class="plus-section"><span class="plus-titre">Récents</span><div class="recents">${recents.map((id) => { const d = dessinDe(id); return `<a href="#/${esc(id)}">${d.icone}${esc(d.titre)}</a>`; }).join('')}</div></div>` : '')
       + familles
       + `<div class="plus-section"><span class="plus-titre">Mon compte</span><div class="liste-tel">`
@@ -774,9 +781,9 @@
         + (equipeAuVolet ? '' : `<button type="button" data-plus="equipe">${ligne(`<span class="ic">${ic('equipe', 19)}</span><span class="lib">Mon équipe</span>`, null)}</button>`) : '')
       + (role() === 'caissier' && typeof w.__caissePoste === 'function' && w.__caissePoste() ? `<button type="button" data-plus="caissier">${ligne(`<span class="ic">${ic('changer', 19)}</span><span class="lib">Changer de caissier</span><span class="d">code à 4 chiffres</span>`, null)}</button>` : '')
       + `<button type="button" data-plus="onglets">${ligne(`<span class="ic">${ic('onglets', 19)}</span><span class="lib">Mes onglets</span>`, null)}</button>`
-      + `<button type="button" data-plus="compte">${ligne(`<span class="ic">${ic('profil', 19)}</span><span class="lib">Ton compte</span><span class="d">${esc([p.nom, p.role].filter(Boolean).join(' · '))}</span>`, null)}</button>`
+      + `<button type="button" data-plus="compte">${ligne(`<span class="ic">${ic('profil', 19)}</span><span class="lib">${auCabinet() ? 'Ton compte' : 'Compte'}</span><span class="d">${esc([p.nom, p.role].filter(Boolean).join(' · '))}</span>`, null)}</button>`
       + `<button type="button" class="danger" data-plus="sortir"><span class="ic">${ic('sortir', 19)}</span><span class="lib">Se déconnecter</span></button></div></div>`
-      + `<div class="plus-pied">${i.responsable ? `<a href="#/${esc(i.reglages || 'parametres')}">${ic('reglages', 18)}${auCabinet() ? 'Réglages' : 'Paramètres'}</a>` : ''}<a href="#/guide">${ic('boussole', 18)}Me guider</a><a href="#/aide">${ic('aide', 18)}Aide${sup && !sup.hidden ? '<span class="pt" aria-label="une réponse du support"></span>' : ''}</a></div>`
+      + `<div class="plus-pied">${i.responsable && auCabinet() ? `<a href="#/${esc(i.reglages || 'parametres')}">${ic('reglages', 18)}Réglages</a>` : ''}<a href="#/guide">${ic('boussole', 18)}Me guider</a><a href="#/aide">${ic('aide', 18)}Aide${sup && !sup.hidden ? '<span class="pt" aria-label="une réponse du support"></span>' : ''}</a></div>`
       + `<p class="version">SkanFact ${esc(version() ? `v${version()}` : '')}</p>`;
   }
   function pageOnglets() {
@@ -869,7 +876,8 @@
     premierFocus();
     return el;
   }
-  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fermer: () => fermer(true), telephone, tablette };
+  // `raccourcis` et `compact` : les Réglages de l'entreprise (Aide, Affichage) les posent d'ici, comme le menu du nom au Cabinet.
+  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), compact: (/** @type {boolean} */ oui) => poserCompact(oui) };
 
   // ── Les gestes communs ──
   document.addEventListener('click', (e) => {

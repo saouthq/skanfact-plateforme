@@ -250,10 +250,11 @@ describe('l\'abonnement au choix, à la souris', () => {
     await cx.addInitScript((x) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', x); }, yosr.jeton);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    // (maquette des Réglages, 14/12/2026) Au téléphone, la page « Abonnement » s'ouvre par son adresse (le menu des
+    // réglages y est l'accueil lui-même).
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/abonnement`);
     await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 20_000 }).not.toBe('');
     await plusTard(p);
-    await cliquer(p.locator('#set-tabs [data-tab="abonnement"]'));
     await expect.poll(() => p.locator('#abo-prochaine').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toContain('(Essentiel à l\'année, avec la paie)');
     // Le long libellé « Ouvrir la comptabilité complète maintenant… » passe à la ligne : la carte garde sa largeur. On
     // mesure chaque bouton contre le contenu de sa carte : un bouton qui ne passe pas à la ligne mord sur la marge

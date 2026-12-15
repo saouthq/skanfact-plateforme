@@ -5,7 +5,8 @@
         "26px gras 700"
       ],
       "toleres": {
-        "30px gras 700": "voulu — le titre qui salue (l'accueil de l'entreprise, le tableau de bord du Cabinet) : un par application"
+        "30px gras 700": "voulu — le titre qui salue (l'accueil de l'entreprise, le tableau de bord du Cabinet) : un par application",
+        "32px gras 700": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "titre de section": {
@@ -14,14 +15,17 @@
         "18px gras 650"
       ],
       "toleres": {
-        "26px gras 650": "voulu — la page vide qui accueille (aucune relance, aucun compte, aucun accord) : un seul grand titre au milieu de l'écran"
+        "26px gras 650": "voulu — la page vide qui accueille (aucune relance, aucun compte, aucun accord) : un seul grand titre au milieu de l'écran",
+        "20px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "petit bouton": {
       "regle": [
         "28px de haut, arrondi 8, texte 12.5px gras 600"
       ],
-      "toleres": {}
+      "toleres": {
+        "34px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
+      }
     },
     "bouton": {
       "regle": [
@@ -29,7 +33,8 @@
       ],
       "toleres": {
         "44px de haut, arrondi 10, texte 14.5px gras 600": "voulu — le geste final d'une pièce (« Émettre ») : un seul grand bouton, en bas du formulaire",
-        "78px de haut, arrondi 12, texte 13.5px gras 600": "voulu — un choix illustré (lire un fichier, saisir à la main) : une tuile à cliquer, pas un bouton de barre"
+        "78px de haut, arrondi 12, texte 13.5px gras 600": "voulu — un choix illustré (lire un fichier, saisir à la main) : une tuile à cliquer, pas un bouton de barre",
+        "34px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "bouton principal": {
@@ -52,7 +57,8 @@
         "arrondi 12, sans trait, sans ombre"
       ],
       "toleres": {
-        "arrondi 14, sans trait, sans ombre": "voulu — un aplat teinté sans cadre : la page vide qui accueille, l'encart « tout est à jour », l'en-tête de l'abonnement"
+        "arrondi 14, sans trait, sans ombre": "voulu — un aplat teinté sans cadre : la page vide qui accueille, l'encart « tout est à jour », l'en-tête de l'abonnement",
+        "arrondi 20, sans trait, sans ombre": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "champ": {
@@ -217,7 +223,10 @@
       "regle": [
         "44px de haut, arrondi 8, texte 12.5px gras 600"
       ],
-      "toleres": {}
+      "toleres": {
+        "34px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages",
+        "44px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026), au téléphone : elle ne vaut que pour les Réglages"
+      }
     },
     "carte": {
       "regle": [
@@ -227,7 +236,9 @@
         "arrondi 14, trait 1px, sans ombre"
       ],
       "toleres": {
-        "arrondi 14, sans trait, sans ombre": "voulu — un aplat teinté sans cadre : la page vide qui accueille, l'encart « tout est à jour », l'en-tête de l'abonnement"
+        "arrondi 14, sans trait, sans ombre": "voulu — un aplat teinté sans cadre : la page vide qui accueille, l'encart « tout est à jour », l'en-tête de l'abonnement",
+        "arrondi 20, sans trait, sans ombre": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages",
+        "arrondi 18, trait 1px, sans ombre": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "bouton icône": {
@@ -254,7 +265,8 @@
         "15px gras 650"
       ],
       "toleres": {
-        "21px gras 650": "voulu — la page vide qui accueille : un seul grand titre au milieu de l'écran"
+        "21px gras 650": "voulu — la page vide qui accueille : un seul grand titre au milieu de l'écran",
+        "18px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
       }
     },
     "bouton": {
@@ -264,7 +276,9 @@
       "toleres": {
         "44px de haut, arrondi 10, texte 14.5px gras 600": "voulu — le geste final d'une pièce (« Émettre », « Régler ») : un seul bouton plus grand par page",
         "78px de haut, arrondi 12, texte 13.5px gras 600": "voulu — un choix illustré (lire un fichier, saisir à la main) : une tuile, pas un bouton de barre",
-        "48px de haut, arrondi 10, texte 13.5px gras 600": "voulu — le geste principal du jour, posé en bas de l'écran sous le pouce (valider le pointage)"
+        "48px de haut, arrondi 10, texte 13.5px gras 600": "voulu — le geste principal du jour, posé en bas de l'écran sous le pouce (valider le pointage)",
+        "34px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages",
+        "44px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026), au téléphone : elle ne vaut que pour les Réglages"
       }
     },
     "bouton principal": {

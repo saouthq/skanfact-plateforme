@@ -64,7 +64,7 @@ describe('toutes les données de l\'entreprise, à la souris', () => {
     await p.locator('#view h1').first().waitFor({ timeout: 30_000 });
     await p.waitForTimeout(800);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await p.locator('#set-tabs [data-tab="donnees"]').click();
+    await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
   };
 
   it('le propriétaire télécharge le fichier complet ; un commercial ne voit pas le panneau', async () => {
@@ -108,7 +108,7 @@ describe('toutes les données de l\'entreprise, à la souris', () => {
     expect((await api('POST', '/invitations/accepter', yassine.jeton, { jeton: lien })).statut).toBe(200);
     const q = await page(yassine.jeton);
     await donnees(q, ent);
-    await q.locator('[data-pane="donnees"]').waitFor({ timeout: 15_000 });
+    await q.locator('[data-pane="sauvegardes"]').waitFor({ timeout: 15_000 });
     expect(await q.locator('#export-panel').count()).toBe(0);
     expect(await q.locator('#export-telecharger').count()).toBe(0);
     expect((await api('GET', `/entreprises/${ent}/export`, yassine.jeton)).statut).toBe(403);

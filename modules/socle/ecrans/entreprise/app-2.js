@@ -2597,9 +2597,9 @@
       } else if (!l.accords.length) {
         $('#view').innerHTML = `${tete}${etatVide('Aucune demande d\'accord', [
           'Quand l\'entreprise le demande, une facture qui ferait dépasser l\'encours autorisé d\'un client, ou dont la remise dépasse celle permise, ne s\'émet par un commercial qu\'avec l\'accord du propriétaire ou d\'un administrateur ; de même une commande fournisseur au-delà du montant permis ne part qu\'avec son accord. Les demandes arrivent ici, et sur l\'accueil du responsable.',
-          accordRegle() ? 'L\'accord est demandé : rien n\'attend pour l\'instant.' : 'Pour l\'instant, SkanFact avertit seulement : l\'accord se règle dans Paramètres → Documents.',
+          accordRegle() ? 'L\'accord est demandé : rien n\'attend pour l\'instant.' : 'Pour l\'instant, SkanFact avertit seulement : l\'accord se règle dans Réglages → Règles de facturation.',
         ], !accordRegle() && l.peutDecider ? [['ac-regler', 'Régler l\'accord…', true]] : [])}`;
-        if ($('#ac-regler')) $('#ac-regler').onclick = () => allerParametres('documents', 'p-facturation');
+        if ($('#ac-regler')) $('#ac-regler').onclick = () => allerParametres('regles', 'p-facturation');
       } else {
         const lignes = l.accords.map(a => {
           const d = a.geste === 'commande' ? (data.supplierOrders || []).find(x => x.id === a.piece) : docById(a.piece);
@@ -5381,18 +5381,27 @@
   }
 
   // Objectif annuel : demandé depuis la page Statistiques, enregistré dans la société.
+  // (maquette des Réglages, 14/12/2026) Les objectifs ne règlent aucun document : ils vivent ici, avec la page qu'ils servent.
+  // L'objectif de chiffre d'affaires et le délai d'un client « endormi » se règlent dans la même fenêtre.
   function askGoal(after) {
-    modal(`<h2>Objectif de chiffre d'affaires</h2>
-      <p class="small muted">Le montant HT que tu veux facturer sur une année entière. Tu peux le changer quand tu veux dans Paramètres → Documents.</p>
-      <form id="gf"><label class="field">${lbl(`Objectif annuel HT (${C.normCurrency(company().currency)})`, 'stat.target')}<input type="number" name="target" min="0" step="1" class="num montant" value="${Number(company().revenueTarget) || ''}" placeholder="aucun objectif"></label></form>
+    modal(`<h2>Objectifs et statistiques</h2>
+      <p class="small muted">Ces deux réglages ne servent qu'à cette page : ils ne s'impriment nulle part et ne changent aucun calcul de facture.</p>
+      <form id="gf"><div class="grid-2">
+        ${/* 10.12.0 — « 0 » dans la case se lisait « un objectif de zéro » : vide, il dit « aucun ». */''}
+        <label class="field">${lbl(`Objectif annuel HT (${C.normCurrency(company().currency)})`, 'stat.target')}<input type="number" name="target" min="0" step="1" class="num montant" value="${Number(company().revenueTarget) || ''}" placeholder="aucun objectif"></label>
+        <label class="field">${lbl('Un client est « endormi » après (jours)', 'stat.dormant')}<input type="number" name="dormantDays" min="1" step="1" class="num" value="${h(company().dormantDays || 180)}"></label>
+      </div></form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,
       (root, close) => { $('#ok', root).onclick = () => {
+        if (!peutEcrireDossier('company')) { toast('Ton rôle ne permet pas de modifier les réglages de l\'entreprise : ils se règlent par le propriétaire ou un administrateur. Rien n\'a été enregistré.', true); return; }
         const v = formValues($('#gf', root));
-        const tEl = $('#gf [name="target"]', root);
+        const tEl = $('#gf [name="target"]', root), dEl = $('#gf [name="dormantDays"]', root);
         if ((tEl.validity && tEl.validity.badInput) || Number(v.target) < 0) { refus(tEl, 'Un objectif se compte en positif : tape le chiffre d\'affaires HT que tu vises sur l\'année, ou vide la case pour n\'avoir aucun objectif.'); return; }
+        if ((dEl.validity && dEl.validity.badInput) || (v.dormantDays !== '' && Number(v.dormantDays) < 1)) { refus(dEl, 'Un client s\'endort après au moins un jour sans achat : tape un nombre de jours, ou vide la case pour revenir à 180.'); return; }
         data.company.revenueTarget = Math.max(0, Number(v.target) || 0);
+        data.company.dormantDays = Math.max(1, Number(v.dormantDays) || 180);
         save(true); close(); if (after) after();
-        toast(data.company.revenueTarget ? 'Objectif enregistré' : 'Objectif retiré');
+        toast(data.company.revenueTarget ? 'Objectifs enregistrés' : 'Objectifs enregistrés, sans objectif de chiffre d\'affaires');
       }; });
   }
 
@@ -7060,7 +7069,8 @@
   // enregistré ferait deux vérités.
   function dessinerAchatsHorsRegime() {
     const zone = $('#regime-achats'); if (!zone) return;
-    const sel = $('#pf select[name=taxRegime]');
+    // (maquette des Réglages, 14/12/2026) Le régime se choisit par des tuiles : le bouton radio coché dit le choix.
+    const sel = $('#pf input[name=taxRegime]:checked');
     const r = C.achatsHorsRegime(data, company());
     if (!r.pieces.length || (sel && sel.value !== C.regimeOf(company()).id)) { zone.innerHTML = ''; return; }
     zone.innerHTML = `<div class="banner info mt"><span>${h(pl(r.pieces.length, 'achat'))} des mois non clôturés ${r.pieces.length > 1 ? 'suivent' : 'suit'} encore l'ancien régime : ${r.cible ? `${r.pieces.length > 1 ? 'leur' : 'sa'} TVA n'est pas récupérée` : `${r.pieces.length > 1 ? 'ils déduisent' : 'il déduit'} encore ${h(C.money(r.tva, company().currency))} de TVA`}. Si ce régime était une erreur, applique celui d'aujourd'hui.</span><button type="button" class="btn btn-sm" id="regime-achats-ok">Appliquer à ${h(pl(r.pieces.length, 'achat'))}…</button></div>`;
@@ -7079,7 +7089,7 @@
   // Le régime et le taux tels qu'ils sont CHOISIS à l'écran, avant d'enregistrer (9.4.2). Un taux
   // grisé n'est pas un choix : c'est celui des réglages qui compte.
   function regimeChoisi() {
-    const sel = $('#pf select[name=taxRegime]'), tv = $('#pf select[name=defaultVatRate]');
+    const sel = $('#pf input[name=taxRegime]:checked'), tv = $('#pf input[name=defaultVatRate]:checked');
     const co = { ...company(), taxRegime: sel ? sel.value : company().taxRegime };
     if (tv && !tv.disabled) co.defaultVatRate = tv.value;
     return co;
@@ -7158,530 +7168,6 @@
     if (!peutEcrireAuCabinet() || C.regimeOf(co).id === C.regimeOf(data.company).id) return '';
     return '<p class="small mt"><strong>Ton cabinet fait tes déclarations :</strong> ce régime change ce qu\'il dépose pour toi. Décide-le avec lui — à l\'enregistrement, SkanFact te propose de le lui écrire.</p>';
   }
-  routes.parametres = async () => {
-    // (1.390.82) La page se dessine APRÈS que `render` a remis le défilement en haut : le panneau visé (« Désigner le
-    // signataire », « Brancher le compte El Fatoora ») y descend ensuite et reste à l'écran. C'était l'effet de bord d'une
-    // lecture du chemin du fichier de bureau, retirée en 1.390.79 avec lui : le champ visé arrivait, puis remontait.
-    await Promise.resolve();
-    const c = company();
-    const TABS = SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()));
-    if (!TABS.some(t => t[0] === settingsTab)) settingsTab = 'societe';
-    const manques = C.companyGaps(c);
-    // (plateforme, lot débutant) Il restait affiché après « Enregistrer » une fiche complète, jusqu'au rechargement.
-    const bandeauManques = m => m.length ? `<div class="set-manque mb"><b>Il manque ${pl(m.length, 'information')} :</b> ${h(m.join(', '))}.
-            <div class="small mt">Ces informations s'impriment sur chaque document. Tant qu'elles manquent, SkanFact prévient avant chaque émission.</div></div>` : '';
-    // (1.356.4) Arrivé par « Compléter » d'une pièce (sa fiche société incomplète), on y revient d'un clic : la facture
-    // de l'hôtel attendait derrière, et rien sur la page ne menait à elle. Venu du menu, pas de retour : c'est une page de tête.
-    const depuisPiece = ['doc', 'achat'].includes(routeOf(navStack[navStack.length - 1] || ''));
-    $('#view').innerHTML = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Paramètres</span></div><h1>Paramètres</h1></div>
-        <div class="actions set-search">${depuisPiece ? backButton('#/dashboard') : ''}
-          <input type="search" id="set-q" placeholder="Chercher un réglage : timbre, logo…" autocomplete="off" spellcheck="false">
-        </div></div>
-      <div id="set-res" class="set-res" hidden></div>
-      <div id="set-corps">
-      <div class="tabs" id="set-tabs" role="tablist" aria-label="Les paramètres">${TABS.map(([id, label]) => `<button role="tab" data-tab="${id}" class="${id === settingsTab ? 'active' : ''}">${label}</button>`).join('')}</div>
-      <div class="set-somm" id="set-somm"></div>
-      <form id="pf">
-        <section data-pane="societe">
-        ${panneau('p-identite')}
-          <p class="small muted mb">Ces informations s'impriment en haut de chaque devis et facture. Le matricule fiscal est obligatoire sur une facture.
-          <button type="button" class="btn btn-sm btn-ghost" id="redo-setup-2">Revoir l'assistant de démarrage…</button></p>
-          <div id="set-manque-zone">${bandeauManques(manques)}</div>
-          <div class="grid-2">
-          ${field(lbl('Raison sociale', 'co.name'), 'name', c.name)}
-          <label class="field">${lbl('Forme juridique', 'co.forme')}<select name="formeJuridique"><option value="">— à préciser</option><option value="physique"${c.formeJuridique === 'physique' ? ' selected' : ''}>En nom propre (patente)</option><option value="morale"${c.formeJuridique === 'morale' ? ' selected' : ''}>Société (SARL, SUARL, SA…)</option></select></label>
-          ${field(lblVerif('Matricule fiscal', 'co.matricule'), 'matricule', c.matricule, 'text', 'placeholder="1234567X/A/M/000" data-verif="matricule"')}
-          ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', c.rc || '', 'text', 'placeholder="facultatif, ex. B123456789"')}
-          ${field(lbl('Matricule CNSS employeur', 'pay.cnssEmployerId'), 'cnss', c.cnss || '', 'text', 'placeholder="s\'il y a des salariés"')}
-          ${field(lbl('Code d\'exploitation CNSS', 'pay.cnssCode'), 'cnssCode', c.cnssCode || '', 'text', 'placeholder="0000" inputmode="numeric"')}
-          ${field(lbl('Capital social', 'co.capital'), 'capital', c.capital || '', 'text', 'placeholder="facultatif, ex. 1 000 DT"')}
-          ${field(lbl('Gérant (qui signe)', 'co.managerName'), 'managerName', c.managerName || '', 'text', 'placeholder="Prénom et nom"')}
-          <label class="field span-2">${lbl('Adresse', 'co.address')}<textarea name="address">${h(c.address)}</textarea></label>
-          ${field(lbl('Téléphone', 'co.phone'), 'phone', c.phone)}
-          ${field(lblVerif('E-mail', 'co.email'), 'email', c.email, 'email', 'data-verif="email"')}
-          ${field(lbl('Site web', 'co.website'), 'website', c.website || '')}
-          <label class="field span-2">${lbl('Slogan (sous le nom, sur les documents)', 'co.tagline')}<input type="text" name="tagline" value="${h(c.tagline || '')}" placeholder="Ce que fait ton entreprise, en quelques mots"></label>
-        </div></div>
-        <!-- Le régime fiscal vivait au milieu des « Règles de facturation », entre le délai de
-             paiement et la devise. Ce n'est pas une règle de document : c'est ce que ton entreprise
-             EST, et c'est lui qui décide si tes factures portent de la TVA (règle 7.22.0). Il vit
-             donc avec l'identité, juste sous elle. -->
-        ${panneau('p-regime')}
-          <p class="small muted mb">C'est le régime qui décide si tes factures portent de la TVA — pas ton métier. <em>À VÉRIFIER avec ton comptable.</em></p>
-          <div class="grid-2">
-          <label class="field">${lbl('Régime fiscal', 'co.taxRegime')}<select name="taxRegime">${C.REGIMES.map(r => `<option value="${r.id}" ${C.regimeOf(c).id === r.id ? 'selected' : ''}>${h(r.label)}</option>`).join('')}</select></label>
-          <label class="field">${lbl('TVA des nouvelles lignes', 'doc.defaultVat')}<select name="defaultVatRate" ${C.assujettiTVA(c) ? '' : 'disabled'}>${C.VAT_RATES.map(v => `<option value="${v}" ${C.defaultVat(c) === v ? 'selected' : ''}>${v} %</option>`).join('')}</select></label>
-        </div>
-        <div id="regime-note">${noteRegime(c)}</div>
-        <div class="grid-2 mt">${champsAttestationRS(c, 'entreprise')}</div>
-        <label class="check mt"><input type="checkbox" name="fodec" ${c.fodec === true ? 'checked' : ''}> Je fabrique ce que je vends : mes factures portent la FODEC ${info('co.fodec')}</label>
-        <div id="regime-achats"></div>
-        <div id="regime-catalogue"></div>
-        <div id="regime-sources"></div>
-        <p class="small muted mt">Changer de régime ne réécrit <b>aucune</b> pièce déjà émise : une facture qui porte de la TVA la garde pour toujours. Un achat déjà saisi non plus : sa TVA reste récupérée, ou non, comme le jour où tu l'as saisi.</p></div>
-        ${panneau('p-banque')}
-          <p class="small muted mb">Le RIB s'affiche sur les factures, dans le bloc « Règlement ». C'est ce que ton client copie pour te payer : relis-le deux fois.</p>
-          <div class="grid-2">
-          ${field(lbl('Banque', 'pay.bank'), 'bank', c.bank)}
-          ${ribField('RIB', c.rib)}
-          <label class="field span-2">${lbl('Conditions de paiement (sur les factures)', 'pay.terms')}<textarea name="paymentTerms">${h(c.paymentTerms || '')}</textarea></label>
-        </div></div>
-        ${/* (1.390.152, ENTSOCLE-16) Ils ne règlent aucun document : ils vivent avec l'entreprise. */''}
-        ${panneau('p-objectifs')}
-          <p class="small muted mb">Ces deux réglages ne servent qu'à la page Statistiques : ils ne s'impriment nulle part et ne changent aucun calcul de facture.</p>
-          <div class="grid-3">
-          ${/* 10.12.0 — « 0 » dans la case se lisait « un objectif de zéro » : vide, il dit « aucun ». */''}
-          ${field(lbl(`Objectif de chiffre d'affaires HT par an (${C.normCurrency(c.currency)})`, 'stat.target'), 'revenueTarget', Number(c.revenueTarget) > 0 ? c.revenueTarget : '', 'number', 'step="1" min="0" class="num montant" placeholder="aucun objectif"')}
-          ${field(lbl('Un client est « endormi » après (jours)', 'stat.dormant'), 'dormantDays', c.dormantDays || 180, 'number', 'min="1" class="num"')}
-        </div></div>
-        </section>
-
-        <section data-pane="documents" hidden>
-        ${panneau('p-facturation')}<div class="grid-3">
-          ${field(lbl(`<span>Timbre fiscal par facture (<span data-unite-timbre>${C.normCurrency(c.currency)}</span>)</span>`, 'doc.stampFee'), 'stampFee', c.stampFee, 'number', 'step="0.001" min="0" class="num"')}
-          ${field(lbl('Validité des devis (jours)', 'doc.quoteValidity'), 'quoteValidityDays', c.quoteValidityDays, 'number', 'min="0" class="num"')}
-          ${field(lbl('Délai de paiement (jours)', 'doc.paymentDays'), 'paymentTermsDays', c.paymentTermsDays, 'number', 'min="0" class="num"')}
-          <label class="check" style="align-self:end"${estResponsable() ? '' : ' title="Réglé par le propriétaire ou un administrateur"'}><input type="checkbox" name="encoursAccord" ${c.encoursAccord ? 'checked' : ''}${estResponsable() ? '' : ' disabled'}> Au-delà de l'encours d'un client : l'accord d'un responsable ${info('doc.encoursAccord')}</label>
-          ${field(lbl(`Commande fournisseur permise sans accord (HT, ${h(c.currency || 'DT')})`, 'doc.commandeAccord'), 'commandeAccordAuDela', Number(c.commandeAccordAuDela) > 0 ? c.commandeAccordAuDela : '', 'number', `step="0.001" min="0" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
-          ${field(lbl('Remise permise sans accord (%)', 'doc.remiseAccord'), 'remiseAccordAuDela', Number(c.remiseAccordAuDela) > 0 ? c.remiseAccordAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="aucun seuil"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
-          <label class="field">${lbl('Retenue à la source par défaut', 'doc.withholdingDefault')}${withholdingSelect('defaultWithholdingRate', c.defaultWithholdingRate)}</label>
-          ${/* 10.12.0 — « 0 » affiché dans le champ se lisait « un seuil de zéro dinar », c'est-à-dire
-               toutes les factures : c'est l'inverse de ce qu'il veut dire (aucun seuil, 9.1.1). Le champ
-               reste vide et le dit ; il porte son unité, comme le timbre juste à côté (9.4.8). */''}
-          ${field(lbl(`Seuil de retenue à la source (${C.normCurrency(c.currency)})`, 'doc.withholdingThreshold'), 'withholdingThreshold', Number(c.withholdingThreshold) > 0 ? c.withholdingThreshold : '', 'number', `step="0.001" min="0" class="num" placeholder="${(Number(bridge.seuilRetenue()) > 0) ? h(`règle commune : ${C.money(Number(bridge.seuilRetenue()), c.currency)}`) : 'aucun seuil'}"`)}
-          <!-- La devise était le SEUL champ libre d'un réglage à liste fermée : l'éditeur de
-               document et la fiche client offrent les sept codes dans une liste depuis la 2.4.0,
-               et ici on tapait ce qu'on voulait. « Dinar », « TND », « dt » : decimalsFor ne
-               reconnaît que 'DT' et 'TND', donc tout le reste passait à deux décimales au lieu de
-               trois — sur des montants en dinars, et sur toutes les pièces à venir. -->
-          <label class="field">${lbl('Devise', 'doc.currency')}<select name="currency">${C.CURRENCIES.map(x => `<option value="${x}" ${C.normCurrency(c.currency) === x ? 'selected' : ''}>${h(C.libelleDevise(x))}</option>`).join('')}</select></label>
-        </div>
-        <p class="small muted mt">Retenue à la source : calculée sur le TTC hors timbre, modifiable sur chaque facture et par client. Les taux et l'assiette sont <em>À VÉRIFIER avec ton comptable</em>. La TVA et le régime se règlent dans <b>Mon entreprise</b>.</p></div>
-        ${/* 10.14.0 — la numérotation continue : quelqu'un qui facturait ailleurs continue à FAC-2026-048 au
-             lieu de repartir à 001. On règle la DERNIÈRE pièce émise ailleurs : c'est le numéro qu'on a
-             sous les yeux ; `nextNumber` fait la suivante. */''}
-        ${panneau('p-numerotation', info('doc.numerotation'))}
-          <p class="small muted">Tu facturais déjà avant SkanFact — dans un autre logiciel, sur un carnet ? Indique le numéro de ta dernière pièce de ${C.today().slice(0, 4)} : la suivante le suivra, au lieu de repartir à 001.</p>
-          ${/* Le motif d'un refus vit dans une place RÉSERVÉE au-dessus du tableau. Posé dans la ligne, il
-               élargissait la dernière colonne et le tableau redistribuait les autres : le champ où l'on
-               tapait partait de 220 px sous le curseur (règle H-E1). Sous le tableau, la barre
-               « Modifications non enregistrées » le recouvrait. */''}
-          <p class="small num-motif" id="num-motif" aria-live="polite"></p>
-          <table class="list compact" id="num-table"><thead><tr><th>Pièces de ${C.today().slice(0, 4)}</th><th class="r">Dernière émise ${info('doc.numDerniere')}</th><th>La prochaine portera</th></tr></thead>
-          <tbody>${C.TYPES_NUMEROTES.map(type => {
-            const e = C.etatNumerotation(data, type, C.today().slice(0, 4));
-            const nom = { facture: 'Factures', avoir: 'Avoirs', devis: 'Devis' }[type];
-            return `<tr><td>${nom}</td><td class="r">${e.verrouillee
-              ? `<span class="mono">${h(e.derniereNumero)}</span>`
-              : `<input type="number" class="num num-derniere" data-num="${type}" data-nom="${nom}" data-avant="${e.derniere || ''}" value="${e.derniere || ''}" min="0" step="1" placeholder="aucune" aria-label="${({ facture: 'Dernière facture émise', avoir: 'Dernier avoir émis', devis: 'Dernier devis émis' })[type]} en ${e.annee}">`}</td>
-              <td><span class="mono" data-num-prochaine="${type}">${h(e.prochaine)}</span>${e.verrouillee ? ' <span class="small muted">— la suite est tenue par SkanFact</span>' : ''}</td></tr>`;
-          }).join('')}</tbody></table>
-          <p class="small muted mt">Une facture et un avoir reçoivent leur numéro à l'émission ; leur série d'une année doit rester continue — <em>À VÉRIFIER avec ton comptable</em>. Une fois une facture de l'année numérotée ici, sa suite ne se change plus.</p></div>
-        <!-- « Image de marque » a fait deux voyages : de l'onglet Société (où on la cherchait entre
-             le matricule fiscal et le RIB) vers Apparence en 7.11.0, puis ici. Le titre disait
-             depuis toujours ce qu'elle est — « sur tes documents » — et l'onglet Apparence, qui ne
-             portait plus que deux listes déroulantes, ne pesait qu'un demi-écran. -->
-        ${panneau('p-marque')}${marqueResume(c)}</div>
-        ${panneau('p-textes')}<div class="grid-2">
-          <label class="field span-2">${lbl('Conditions des devis', 'doc.quoteTerms')}<textarea name="quoteTerms">${h(c.quoteTerms || '')}</textarea></label>
-          <label class="field span-2">${lbl('Pied de page des documents', 'doc.footer')}<textarea name="footer">${h(c.footer)}</textarea></label>
-          <label class="field span-2">${lbl('Conditions de paiement — documents en anglais', 'doc.en')}<textarea name="paymentTermsEn">${h(c.paymentTermsEn || '')}</textarea></label>
-          <label class="field span-2">${lbl('Conditions des devis — documents en anglais', 'doc.en')}<textarea name="quoteTermsEn">${h(c.quoteTermsEn || '')}</textarea></label>
-        </div>
-        ${/* 10.12.0 — les conditions de paiement ANGLAISES sont ici, les françaises avec le RIB : qui
-             cherche la phrase de ses factures parmi les « textes imprimés » ne trouvait que sa
-             traduction. Le panneau le dit, et le bouton y mène, curseur dans la case. */''}
-        <p class="small muted mt">Les conditions de paiement en français s'impriment avec le RIB : elles se règlent dans <button type="button" class="btn btn-sm btn-ghost" data-vers-champ="p-banque:paymentTerms">Coordonnées bancaires</button></p></div>
-        ${/* (essai en production du 14/12/2026) À venir, la case n'est pas là : sa bulle (« Coche si… ») décrivait une case
-             absente. La phrase « À venir » dit seule ce qu'il en est. */''}
-        ${panneau('p-efacture', (window.__aVenir || []).includes('efacture') ? '' : info('set.efacture'))}${!(window.__aVenir || []).includes('efacture') ? '' : `
-          <p class="small" id="efacture-a-venir"><span class="pastille-avenir">À venir</span> La facture électronique (El Fatoora) n'est pas encore branchée sur ce serveur. Tes factures s'émettent et s'impriment normalement ; dès que la liaison avec TTN sera ouverte, le réglage apparaîtra ici.</p><div hidden>`}
-          <label class="check"><input type="checkbox" name="efacture" ${c.efacture ? 'checked' : ''}> Mon entreprise est soumise à la facture électronique</label>
-          <p class="small muted mt">SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l'émission, avec les montants de la pièce. Soumise, ton entreprise ne peut pas émettre une pièce dont le fichier serait refusé (ton matricule, l'identifiant du client) : SkanFact le dit avant de prendre le numéro, avec le bouton qui corrige. Chaque pièce émise se signe ensuite avec DigiGo (« Signer (DigiGo)… », dans son menu « Plus ») ; signée, elle part d'elle-même à la TTN, avec le compte El Fatoora de l'entreprise. Qui est soumis, et depuis quand : À VÉRIFIER avec ton comptable (loi de finances 2026, art. 53).</p><div id="signataire-panel"></div><div id="ttn-panel"></div>${!(window.__aVenir || []).includes('efacture') ? '' : '</div>'}</div>
-        ${!(window.__aVenir || []).includes('paiement') && !(window.__ferme || []).includes('paiement') ? `${panneau('p-paiement')}<div id="paiement-panel"></div></div>` : ''}
-        ${bridge.dessinerImprimante ? `${panneau('p-imprimante')}<div id="imprimante-panel"></div></div>` : ''}
-        ${/* (1.388.68, retour de Skander) La caisse « À venir » n'a pas de réglages à montrer : ils ne servent qu'aux tickets. */''}
-        ${(window.__aVenir || []).includes('caisse') ? '' : `${panneau('p-caisse')}
-          <p class="small muted mb">Ces réglages ne servent qu'aux tickets de la page Caisse : tes devis et tes factures n'en dépendent pas.</p>
-          <div class="grid-2">
-            <label class="field">${lbl('Largeur du papier', 'cs.largeur')}<select name="caisseLargeur"><option value="80" ${Number(c.caisseLargeur) !== 58 ? 'selected' : ''}>80 mm (le plus courant)</option><option value="58" ${Number(c.caisseLargeur) === 58 ? 'selected' : ''}>58 mm</option></select></label>
-            <label class="check" style="align-self:end"><input type="checkbox" name="caisseTimbre" ${c.caisseTimbre ? 'checked' : ''}> Timbre fiscal sur chaque ticket ${info('cs.timbre')}</label>
-            ${field(lbl('Remise permise sans code à la caisse (%)', 'cs.plafond'), 'remiseCaisseAuDela', Number(c.remiseCaisseAuDela) > 0 ? c.remiseCaisseAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="0"${estResponsable() ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
-            <label class="field span-2">${lbl('Message en bas du ticket', 'cs.pied')}<textarea name="caissePied" rows="2" placeholder="Merci de votre visite.">${h(c.caissePied || '')}</textarea></label>
-          </div></div>`}
-        </section>
-
-        <section data-pane="envois" hidden>
-        ${/* 10.12.0 — hors Mac il n'y a rien à choisir : la phrase était posée dans un « champ » qui
-             répétait le titre du panneau en étiquette, et elle héritait du gras des étiquettes. La
-             bulle passe sur le titre, la phrase redevient une phrase. */''}
-        ${panneau('p-envoi')}<p class="small muted" id="mail-fixe">Le message s'ouvre dans la messagerie de ton appareil, sans pièce jointe : un navigateur ne sait pas en joindre. Pour une facture ou un avoir émis, SkanFact met dans le message le lien de la pièce : ton client y voit la pièce telle que tu l'imprimes, et ce qu'il en doit ; il la règle en ligne si tu as branché le paiement en ligne (onglet Documents). Il n'y a rien à régler ici.</p></div>
-        ${panneau('p-comptable')}<div class="grid-2">
-          ${field(lbl('E-mail du comptable', 'compta.comptable'), 'accountantEmail', c.accountantEmail || '', 'email', 'placeholder="comptable@cabinet.tn"')}
-        </div><p class="small muted mt" id="email-comptable-note">${h(phraseEmailComptable())}</p></div>
-        ${panneau('p-modeles', info('mail.templates'))}
-          <p class="small muted mt">Variables utilisables : {numero} {client} {objet} {montant} {echeance} {jours} {societe} {reference}. Les documents en anglais utilisent les modèles en anglais.</p>
-          <!-- Les deux jeux sont REPLIÉS : trente-deux champs de texte à eux seuls, c'est-à-dire
-               deux écrans et demi pour un onglet qui en compte quatre. Un modèle de message se
-               modifie une fois par an ; on l'ouvre quand on vient pour ça. Le sommaire de l'onglet
-               et la recherche mènent ici directement, donc rien n'est perdu. -->
-          ${[['fr', 'et', 'Modèles en français'], ['en', 'eten', 'Modèles en anglais (clients étrangers)']].map(([lg, prefix, title]) => { const modeles = [['devis', lg === 'fr' ? 'Envoi d\'un devis' : 'Quote'], ['devisModifie', lg === 'fr' ? 'Nouvelle version d\'un devis' : 'New version of a quote'], ['facture', lg === 'fr' ? 'Envoi d\'une facture' : 'Invoice'], ['avoir', lg === 'fr' ? 'Envoi d\'un avoir' : 'Credit note'], ['relance1', lg === 'fr' ? 'Rappel (≤ 15 jours de retard)' : 'Reminder (≤ 15 days)'], ['relance2', lg === 'fr' ? 'Relance (16 à 45 jours)' : 'Second reminder (16–45 days)'], ['relance3', lg === 'fr' ? 'Dernière relance (> 45 jours)' : 'Final reminder (> 45 days)'], ['relanceDevis', lg === 'fr' ? 'Relance d\'un devis sans réponse' : 'Quote follow-up'], ['comptable', lg === 'fr' ? 'Envoi au comptable' : 'To the accountant']];
-            // Le compte se DÉDUIT de la liste (10.14.1) : écrit « 9 » à la main, il en annonçait un de
-            // moins que les dix de l'éditeur. Le modèle affiché est celui qui PARTIRA (`modeleMail`) :
-            // celui d'une profession libérale nomme sa note d'honoraires (MR-09).
-            return `<details><summary>${title} <span class="muted small">— ${modeles.length} messages</span></summary>
-          ${modeles.map(([k, label]) => {
-            const t = C.modeleMail(c, k, lg === 'en');
-            return `<div class="section-head"><h2 class="small">${label}</h2></div><div class="grid-2"><label class="field span-2">${lbl('Objet', 'mail.modeleObjet')}<input type="text" name="${prefix}_${k}_subject" value="${h(t.subject)}"></label><label class="field span-2">${lbl('Message', 'mail.modeleMessage')}<textarea name="${prefix}_${k}_body" rows="4">${h(t.body)}</textarea></label></div>`; }).join('')}
-          </details>`; }).join('')}
-        </div>
-        </section>
-
-        <!-- L'onglet « Apparence » ne pesait plus qu'un demi-écran une fois l'image de marque
-             partie avec les documents : deux listes déroulantes ne font pas un onglet. Il vit
-             désormais en tête de « L'application », avec ce qui parle du logiciel lui-même. -->
-        <section data-pane="app" hidden>
-        ${panneau('p-apparence')}<div class="grid-3">
-          <label class="field">${lbl('Thème', 'ap.theme')}${(() => { const t = themePerso() || c.theme || 'auto'; return `<select id="set-theme" aria-label="Thème, sur cet appareil"><option value="light" ${t === 'light' ? 'selected' : ''}>Clair</option><option value="dark" ${t === 'dark' ? 'selected' : ''}>Sombre</option><option value="auto" ${t === 'auto' ? 'selected' : ''}>Comme le système</option></select>`; })()}</label>
-          <label class="field">${lbl('Langue des documents par défaut', 'ap.defaultLang')}<select name="defaultLang"><option value="fr" ${c.defaultLang !== 'en' ? 'selected' : ''}>Français</option><option value="en" ${c.defaultLang === 'en' ? 'selected' : ''}>English</option></select></label>
-        </div><p class="small muted mt">Le thème sombre ne concerne que l'interface : les documents restent clairs. Le changement se voit tout de suite et se garde sur cet appareil, sans rien enregistrer.</p></div>
-        </section>
-      </form>
-
-      <!-- Ce qui suit vit HORS du formulaire : ce sont des panneaux d'action, dont les boutons
-           n'ont pas l'attribut type=button et soumettraient donc le formulaire. Un même onglet peut
-           s'écrire en deux sections portant le même data-pane : elles se montrent ensemble, et les
-           panneaux voisins, masqués, ne laissent aucun trou entre elles. -->
-      <section data-pane="envois" hidden>
-        ${/* (1.390.179, DIR-10) Le mandat se dessinait ici EN ENTIER, et une seconde fois dans Comptabilité › Cabinet, où
-             mènent « Inviter mon comptable » et la messagerie : deux portes pour un même réglage. Ici, une phrase et le
-             chemin ; la recherche des Paramètres continue de le trouver. */''}
-        ${panneau('p-cabinet')}
-          <p class="small muted mb" id="cab-renvoi">Ton cabinet se relie, et ton dossier se confie, dans <b>Comptabilité › Cabinet</b> : c'est là aussi que tu lis ses questions et que tu y réponds.</p>
-          <button type="button" class="btn" id="go-cabinet">Ouvrir l'onglet Cabinet</button>
-        </div>
-      </section>
-
-      <section data-pane="app" hidden>
-      ${panneau('p-modules')}
-        <p class="small muted mb">SkanFact sait faire beaucoup de choses. Tu choisis lesquelles apparaissent
-        dans le menu de gauche — sans rien supprimer : ce qui est masqué reste atteignable par la
-        recherche, et un module qui contient des données se réaffiche tout seul.</p>
-        <div class="inline">
-          <button type="button" class="btn" id="go-modules">Choisir les modules affichés…</button>
-          <button type="button" class="btn btn-ghost" id="redo-setup">Revoir l'assistant de démarrage…</button>
-        </div>
-      </div>
-      ${panneau('p-volontaire')}<div id="volontaire-panel"></div></div>
-      ${panneau('p-depannage')}
-        <p class="small muted mb">Quand quelque chose ne va pas, le journal vaut mieux qu'une description : il dit où
-        l'écran s'est arrêté ; tu le lis avant, et il ne part avec ta demande que si tu le coches. Et quand quelque chose manque,
-        dis-le : ce sont les retours de ceux qui s'en servent qui décident de la suite.</p>
-        <div class="inline">
-          ${/* 10.12.0 — vert au repos, « Signaler un problème » disait qu'il y en avait un. */''}
-          <button type="button" class="btn" id="set-support">Signaler un problème…</button>
-          <button type="button" class="btn" id="set-idee">Proposer une amélioration…</button>
-          <button type="button" class="btn" id="set-log">Voir le journal de cet écran</button>
-          <button type="button" class="btn" id="set-aide">Ouvrir l'aide</button>
-        </div>
-      </div>
-      </section>
-
-      ${equipeVisible() ? `<section data-pane="equipe" hidden>
-      ${panneau('p-equipe', info('set.equipe'))}<div id="equipe-panel"></div></div>
-      ${bridge.accesSupport ? `${panneau('p-acces-support', info('set.accesSupport'))}<div id="acces-panel"></div></div>` : ''}
-      </section>` : ''}
-
-      ${abonnementVisible() ? `<section data-pane="abonnement" hidden>
-      ${panneau('p-abonnement', info('set.abonnement'))}<div id="abonnement-panel"></div></div>
-      </section>` : ''}
-
-      <section data-pane="compte" hidden>
-      ${panneau('p-compte')}<div id="compte-panel"></div></div>
-      ${panneau('p-appareils')}<div id="appareils-panel"></div></div>
-      </section>
-
-      <section data-pane="donnees" hidden>
-      ${exportVisible() ? `${panneau('p-export', info('data.export'))}<div id="export-panel"></div></div>` : ''}
-      ${exportVisible() ? `${panneau('p-mes-sauvegardes', info('data.mes-sauvegardes'))}<div id="mes-sauvegardes-panel"></div></div>` : ''}
-      ${bridge.quarantaine() ? `${panneau('p-quarantaine')}<div id="quarantaine-panel"></div></div>` : ''}
-      ${panneau('p-services')}<div id="services-panel"></div></div>
-      <!-- La lecture de photo était rangée sous « Mises à jour », par accident d'histoire : c'est
-           là qu'était le seul autre panneau qui parle à internet. Mais ce n'est pas un réglage du
-           logiciel — c'est la SEULE fonction qui fait sortir quelque chose de cet ordinateur, et
-           c'est à ce titre qu'on la cherche. Elle vit donc avec les données et la sécurité. -->
-      ${panneau('p-ocr', info('ocr.ia'))}<div id="ocr-panel"></div></div>
-      <!-- Charger l'exemple n'est PAS un geste dangereux : une sauvegarde est prise, la société est
-           conservée, un bandeau permanent offre le retour, et l'article « Démarrer » le présente
-           comme l'étape d'apprentissage. Il vivait pourtant dans l'encadré rouge, collé à « Tout
-           effacer » — donc on hésitait à cliquer sur ce qu'on nous demandait de faire, puis on
-           prenait le bouton écarlate d'à côté pour en sortir, et on perdait tout. -->
-      ${panneau('p-exemple', info('data.demo'))}
-        <div class="dz-row">
-          <div><b>Ouvrir l'exemple</b>
-            <div class="small muted">Ton entreprise d'essai, remplie de cinq ans d'activité inventée, pour cliquer partout sans rien risquer. Elle vit à part : rien de ce que tu y fais ne touche cette entreprise, et rien n'est remplacé ici.</div></div>
-          <button class="btn" id="load-demo">Ouvrir l'exemple</button>
-        </div>
-      </div>
-      </section>
-      </div>
-
-      <div class="save-bar" id="save-bar" hidden>
-        <span>Modifications non enregistrées</span>
-        <button class="btn" id="cancel-set">Abandonner les modifications</button>
-        <button class="btn btn-primary" id="save">Enregistrer</button>
-      </div>`;
-
-    // --- onglets, sommaire et recherche
-    //
-    // Un onglet de huit panneaux fait deux écrans de haut : on descend en lisant les titres un par
-    // un pour savoir s'il contient ce qu'on cherche. Le sommaire les montre tous d'un coup ; la
-    // recherche répond quand on ne sait même pas dans quel onglet regarder. Les deux sont dans
-    // `reglages.js`, partagé avec l'app du cabinet, et ils lisent l'ÉCRAN : un panneau ajouté demain
-    // est trouvable le jour où il est écrit.
-    // `garder` : le premier dessin de la page ne remonte pas en haut — `render(true)` (un redessin après un geste) a déjà
-    // remis le lecteur où il était ; une page ouverte depuis ailleurs, `render` l'a déjà posée en haut.
-    const showTab = (id, garder) => {
-      settingsTab = id;
-      $$('#set-tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
-      $$('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== id);
-      reg.rafraichirSommaire(id);
-      if (!garder) $('#view').scrollTop = 0;
-    };
-    const reg = Reglages.installer({
-      corps: $('#set-corps'), champ: $('#set-q'), resultats: $('#set-res'), sommaire: $('#set-somm'),
-      nomOnglet: pane => (SETTINGS_TABS.find(t => t[0] === pane) || [pane, pane])[1],
-      ouvrirOnglet: pane => showTab(pane),
-      ongletCourant: () => settingsTab,
-      pluriel: pl,
-      rienTrouve: (mots, phrase) => `<div class="empty"><p>${phrase} Ou regarde dans l'Aide, qui explique à quoi
-        sert chaque réglage.</p>
-        <button type="button" class="btn btn-primary" id="set-vers-aide">Ouvrir l'aide</button></div>`,
-      apresResultats: res => { if ($('#set-vers-aide', res)) $('#set-vers-aide', res).onclick = () => navigate('#/aide'); }
-    });
-    $$('#set-tabs button').forEach(b => b.onclick = () => { settingsFocus = ''; showTab(b.dataset.tab); });
-    showTab(settingsTab, true);
-    // Un lien qui promet « le mot de passe » ou « la copie externe » atterrissait en haut d'une pile
-    // de six panneaux : on redescendait à la main en cherchant le titre. On amène le panneau visé —
-    // et par la même porte que le sommaire, donc l'onglet suit même si l'appelant s'est trompé.
-    // `panneau:champ` amène le panneau ET met le curseur dans le champ (10.12.0) : « Le renseigner »
-    // qui ouvrait la fiche société en haut laissait chercher la case parmi douze. La même porte sert
-    // aux renvois d'un panneau à l'autre (`data-vers-champ`) : `allerParametres` depuis la page
-    // elle-même viserait l'adresse courante, et ne redessinerait rien (7.15.0).
-    const amenerChamp = spec => {
-      const [vise, champ] = String(spec).split(':');
-      reg.montrer(vise);
-      // Le champ visé reçoit le curseur, et ce qu'il contient déjà est sélectionné : « Saisir la
-      // nouvelle » attestation remplace l'ancien numéro à la première frappe (10.15.0, H7).
-      if (champ) setTimeout(() => { const el = $(`#pf [name="${champ}"]`); if (el) { el.focus(); if (el.value && typeof el.select === 'function') el.select(); } }, 80);
-    };
-    amenerDansParametres = spec => { if (spec) amenerChamp(spec); };
-    $$('#pf [data-vers-champ]').forEach(b => b.onclick = () => amenerChamp(b.dataset.versChamp));
-    if (settingsFocus) { const spec = settingsFocus; settingsFocus = ''; amenerChamp(spec); }
-
-    // --- barre « Enregistrer » : elle n'apparaît que s'il y a quelque chose à enregistrer
-    let setDirty = false;
-    const markSet = () => { if (setDirty) return; setDirty = true; const sb = $('#save-bar'); sb.classList.remove('save-bar-repos'); sb.hidden = false; };
-    $('#pf').addEventListener('input', markSet);
-    $('#pf').addEventListener('change', markSet);
-    // Le timbre se règle dans la devise de l'entreprise : son unité suit la liste pendant qu'on la
-    // change (règle 9.4.8). Elle ne le faisait que dans l'écran « facturation » de l'assistant, parti
-    // en 10.14.0 — la règle déménage avec le seul champ qui reste, sinon l'unité mentirait jusqu'à
-    // l'enregistrement.
-    $('#pf').addEventListener('change', e => {
-      if (e.target && e.target.name === 'currency') { const u = $('#pf [data-unite-timbre]'); if (u) u.textContent = C.normCurrency(e.target.value); }
-    });
-    // La numérotation (10.14.0). La prochaine pièce se lit PENDANT la frappe, par la même fonction que
-    // l'enregistrement : un aperçu calculé à part finirait par annoncer un autre numéro que celui que
-    // la facture portera. Un refus se dit sur la ligne, en orange, sans bloquer la frappe.
-    const anneeNum = C.today().slice(0, 4);
-    const numEssai = el => C.poserNumerotation({ documents: data.documents, counters: { ...data.counters } }, el.dataset.num, anneeNum, el.value);
-    // Toutes les lignes se relisent à chaque frappe : le motif affiché est celui de la PREMIÈRE ligne
-    // refusée, nommée, et il s'efface quand elle est corrigée — pas quand on tape dans une autre.
-    const majNumerotation = () => {
-      let motif = '';
-      $$('#pf [data-num]').forEach(el => {
-        const r = numEssai(el);
-        if (r.ok) { $(`#pf [data-num-prochaine="${el.dataset.num}"]`).textContent = r.etat.prochaine; el.classList.remove('champ-doute'); }
-        else { el.classList.add('champ-doute'); if (!motif) motif = `${el.dataset.nom} : ${/^[A-ZÀ-Ý][a-zà-ÿ]/.test(r.motif) ? r.motif[0].toLowerCase() + r.motif.slice(1) : r.motif}`; }
-      });
-      $('#num-motif').textContent = motif;
-    };
-    $$('#pf [data-num]').forEach(el => el.addEventListener('input', () => { majNumerotation(); markSet(); }));
-    const applySettings = () => {
-      if (!peutEcrireDossier('company')) { toast('Ton rôle ne permet pas de modifier les paramètres de l\'entreprise : ils se règlent par le propriétaire ou un administrateur. Rien n\'a été enregistré.', true); return false; }
-      // La numérotation d'abord : un refus n'écrit RIEN du reste — le contrôle passe avant
-      // l'écriture (6.0.0), et une page à moitié enregistrée ne se relit plus.
-      const nums = $$('#pf [data-num]').filter(el => el.value.trim() !== (el.dataset.avant || ''));
-      for (const el of nums) { const r = numEssai(el); if (!r.ok) { refus(el, r.motif); return false; } }
-      nums.forEach(el => { C.poserNumerotation(data, el.dataset.num, anneeNum, el.value); el.dataset.avant = el.value.trim(); });
-      const v = formValues($('#pf'));
-      // (plateforme, 1.87.13) Un matricule mal formé se refuse ici comme dans « Compléter ma fiche » : la fiche
-      // l'enregistrait sans un mot (« 1234567X », la suite oubliée), le serveur ne le portait pas à l'entreprise, et seule
-      // l'émission le disait (recette du 21/10/2026). Le contrôle passe avant l'écriture : rien d'autre n'est enregistré.
-      const mfEl = $('#pf [name="matricule"]');
-      if (mfEl && String(v.matricule || '').trim() && !C.matriculeBienForme(v.matricule)) {
-        refus(mfEl, `« ${String(v.matricule).trim()} » n'a pas la forme d'un matricule fiscal : sept chiffres, une lettre (jamais I, O ni U), puis code TVA, catégorie et établissement (1234567A/A/M/000), tels qu'ils figurent sur ta carte d'identification fiscale.`);
-        return false;
-      }
-      // (1.387.75, issue 14 ENTSOCLE-7) « pas une adresse e-mail » s'affichait, et « Paramètres enregistrés » quand même :
-      // « pas-un-email » et « abc » s'imprimaient en haut de chaque facture. Le contrôle passe avant l'écriture, comme
-      // sur la fiche d'un client ; un champ vide reste permis.
-      const emEl = $('#pf [name="email"]'), emFaute = emEl && VERIFS.email(String(v.email || '').trim());
-      if (emFaute) { refus(emEl, emFaute.raison); return false; }
-      const telEl = $('#pf [name="phone"]');
-      if (telEl && telephoneRefuse(v.phone)) { refus(telEl, telephoneRefuse(v.phone)); return false; }
-      // L'attestation d'exonération de retenue (10.15.0, H7) : ses trois champs ne sont pas des
-      // réglages de la fiche, et une attestation sans fin se refuse avant d'écrire quoi que ce soit.
-      // (1.387.29, issue 16, constat 18) Un nombre sous son minimum se refuse ici, avant d'écrire : un
-      // objectif « -5 » devenait 0 sans un mot, un timbre négatif aussi. Le champ refusé se MONTRE.
-      for (const el of $$('#pf input[type=number]:not([disabled])')) {
-        if (el.validity && el.validity.badInput) { refus(el, 'Ce nombre ne se lit pas : retape-le avec des chiffres (la virgule ou le point pour les décimales).'); return false; }
-        if (el.value.trim() !== '' && el.min !== '' && Number(el.value) < Number(el.min)) { refus(el, `Ce nombre ne peut pas être inférieur à ${String(el.min).replace('.', ',')} : un montant ou un délai négatif n'a pas de sens ici. Corrige-le, ou vide la case pour revenir à la valeur proposée.`); return false; }
-      }
-      const exosCo = lireAttestationRS(data.company, v, $('#pf'));
-      if (!exosCo) return false;
-      // Le taux des nouvelles lignes d'une entreprise qui ne facture pas de TVA est AFFICHÉ à 0 %,
-      // grisé : c'est ce que ses lignes porteront, pas un réglage qu'elle a choisi (10.14.0). Le
-      // ranger écrasait son vrai taux — et le jour où elle passait au réel, chaque ligne naissait à
-      // 0 % : la TVA collectée manquait sur ses factures, donc sur sa déclaration.
-      if (!C.assujettiTVA({ ...data.company, ...v })) delete v.defaultVatRate;
-      const et = {}, eten = {};
-      Object.keys(v).forEach(k => { const m = k.match(/^(et|eten)_(\w+)_(subject|body)$/); if (m) { const bag = m[1] === 'et' ? et : eten; bag[m[2]] = bag[m[2]] || {}; bag[m[2]][m[3]] = v[k]; delete v[k]; } });
-      const regimeAvant = C.regimeOf(data.company);
-      Object.assign(data.company, v, { emailTemplates: et, emailTemplatesEn: eten, exonerationsRS: exosCo });
-      // Un champ `type=number` vidé rend la CHAÎNE VIDE, pas zéro. Trois réglages étaient bornés
-      // ici et trois autres du même bloc ne l'étaient pas : vider le timbre fiscal le mettait
-      // silencieusement à 0 sur toutes les factures à venir, et vider un délai donnait 0 jour sur
-      // un chemin (`newDocument`) et 30 sur l'autre (`invoiceFromQuote`, qui replie sur 30). Un
-      // réglage vidé par erreur ne doit pas donner deux réponses différentes selon l'écran.
-      data.company.defaultWithholdingRate = Number(data.company.defaultWithholdingRate) || 0;
-      data.company.revenueTarget = Math.max(0, Number(data.company.revenueTarget) || 0);
-      data.company.dormantDays = Math.max(1, Number(data.company.dormantDays) || 180);
-      data.company.stampFee = Math.max(0, Number(data.company.stampFee) || 0);
-      data.company.currency = C.normCurrency(data.company.currency);
-      // 0 est un délai (« à réception ») : seule une case VIDE reprend les 30 jours (10.12.0).
-      data.company.quoteValidityDays = C.delaiJours(data.company.quoteValidityDays, 30);
-      data.company.paymentTermsDays = C.delaiJours(data.company.paymentTermsDays, 30);
-      // Le seuil de retenue (9.1.1). Un seuil négatif n'a pas de sens et un seuil vidé veut dire
-      // « aucun » : les deux retombent sur 0, la valeur qui ne fait rien.
-      data.company.withholdingThreshold = Math.max(0, Number(data.company.withholdingThreshold) || 0);
-      data.company.caisseLargeur = Number(data.company.caisseLargeur) === 58 ? 58 : 80;
-      // (brique 125) Le plafond de remise de la caisse : vide, 0 % (toute remise demande un responsable).
-      data.company.remiseCaisseAuDela = Math.min(100, Math.max(0, Number(data.company.remiseCaisseAuDela) || 0));
-      // L'accord d'un responsable (brique 100) : oui ou non ; « non » est la valeur qui ne change rien (03 D11).
-      data.company.encoursAccord = data.company.encoursAccord === true;
-      // La remise permise sans accord (brique 103) : vide ou zéro, pas de seuil ; jamais plus de 100 %.
-      data.company.remiseAccordAuDela = Math.min(100, Math.max(0, Number(data.company.remiseAccordAuDela) || 0));
-      // Le montant d'une commande fournisseur permis sans accord (brique 114) : vide ou zéro, pas de seuil.
-      data.company.commandeAccordAuDela = Math.max(0, Number(data.company.commandeAccordAuDela) || 0);
-      save(true); applyTheme(); $('#brand-company').textContent = data.company.name || 'Ton entreprise';
-      // La licence est attachée au matricule fiscal : une fiche société modifiée se revérifie.
-      rafraichirLicence().then(() => { redessinerBarre(); });
-      // (1.327.0) Enregistré, la barre se tait mais garde sa place : retirée, elle raccourcissait la page, et en bas de
-      // page tout descendait de 73 points sous la souris au moment du clic (rien qui pousse sous le curseur).
-      setDirty = false; $('#save-bar').classList.add('save-bar-repos');
-      if ($('#set-manque-zone')) $('#set-manque-zone').innerHTML = bandeauManques(C.companyGaps(company()));
-      dessinerAchatsHorsRegime();
-      const regimeApres = C.regimeOf(data.company);
-      // Enregistré, le régime n'est plus un changement à décider : la remarque du cabinet s'en va.
-      if ($('#regime-note')) $('#regime-note').innerHTML = noteRegime(data.company);
-      if (regimeApres.id !== regimeAvant.id && peutEcrireAuCabinet()) {
-        toastUndo(`Régime enregistré : ${regimeApres.label}. Ton cabinet fait tes déclarations.`,
-          () => ecrireAuComptable(`Bonjour, j'ai changé mon régime fiscal dans SkanFact le ${C.fmtDate(C.today())} : « ${regimeApres.label} » (avant : « ${regimeAvant.label} »). Mes prochaines factures suivent ce régime. Est-ce juste pour mes déclarations ?`),
-          'Le dire à mon comptable');
-        return 'dit';   // le message passager est posé : « Paramètres enregistrés » ne le remplace pas
-      }
-      return true;
-    };
-    // Le régime choisi se lit tout de suite, AVANT d'enregistrer (9.4.2) : la phrase qui dit ce qu'il
-    // fait, et le taux des nouvelles lignes, grisé à 0 % quand il ne facture pas de TVA.
-    const selRegime = $('#pf select[name=taxRegime]');
-    if (selRegime) selRegime.addEventListener('change', () => {
-      const co = { ...data.company, taxRegime: selRegime.value };
-      if ($('#regime-note')) $('#regime-note').innerHTML = noteRegime(co) + noteRegimeCabinet(co);
-      const tv = $('#pf select[name=defaultVatRate]');
-      // Au réel, le taux retrouve celui des réglages ; sinon, 0 % et grisé — la même règle que `defaultVat`.
-      if (tv) { tv.disabled = !C.assujettiTVA(co); tv.value = String(C.defaultVat(co)); }
-      dessinerCatalogueSansTva(); dessinerSourcesSansTva();
-    });
-    // Le taux choisi change ce que dit la note (des lignes à 0 %) et ce que le catalogue peut recevoir.
-    const selTaux = $('#pf select[name=defaultVatRate]');
-    if (selTaux) selTaux.addEventListener('change', () => {
-      if ($('#regime-note')) $('#regime-note').innerHTML = noteRegime(regimeChoisi()) + noteRegimeCabinet(regimeChoisi());
-      dessinerCatalogueSansTva(); dessinerSourcesSansTva();
-    });
-    dessinerCatalogueSansTva(); dessinerSourcesSansTva();
-    dessinerAchatsHorsRegime();
-    if (selRegime) selRegime.addEventListener('change', dessinerAchatsHorsRegime);
-    // (1.327.0) Les droits (grille A.6) : un rôle qui ne règle pas l'entreprise (un commercial, une caissière) tapait dans
-    // les cases de la fiche, puis lisait à « Enregistrer » que rien n'était permis — tout ce qu'il venait de taper perdu.
-    // Le refus se dit AVANT le geste (9.4.2) : les réglages de l'entreprise se lisent, sans se changer, et chaque onglet
-    // qui les porte dit pourquoi. Son compte, lui, reste à lui. Le serveur refuse de toute façon (`applySettings`).
-    if (!peutEcrireDossier('company')) {
-      $$('#pf input, #pf select, #pf textarea').forEach(el => { el.disabled = true; });
-      $$('#pf section[data-pane]').forEach(sec => sec.insertAdjacentHTML('afterbegin', '<div class="set-manque mb" data-lecture><b>Tu lis ces réglages sans pouvoir les changer :</b> ton rôle ne règle pas l\'entreprise. Ils se règlent par le propriétaire ou un administrateur.</div>'));
-    }
-    setGuard({ dirty: () => setDirty, what: 'les paramètres', save: applySettings, discard: applyTheme });
-    $('#save').onclick = () => { if (applySettings() === true) toast('Paramètres enregistrés'); };
-    // « Annuler », collé à « Enregistrer », jetait sans un mot tout ce qui venait d'être tapé —
-    // y compris dix minutes de modèles d'email. Le mot dit maintenant ce qu'il fait, et il demande.
-    $('#cancel-set').onclick = async () => {
-      if (!await confirmDialog('Abandonner les modifications en cours des paramètres ?\n\nCe qui vient d\'être saisi et pas encore enregistré sera perdu.', 'Abandonner', true)) return;
-      setDirty = false; applyTheme(); render();
-    };
-    // Le thème et les couleurs sont purement visuels et réversibles : les montrer tout de suite
-    // évite de chercher « Enregistrer » pour savoir à quoi ça ressemble. L'enregistrement, lui,
-    // reste explicite — la barre du bas apparaît comme pour tout le reste.
-    // (COLLAB-21) Le thème se range sur cet appareil, tout de suite : il ne part plus dans la fiche de l'entreprise.
-    const themeSel = $('#set-theme');
-    // (1.390.124, COLLAB-21) Il ne marque pas les Paramètres « non enregistrés » : rien n'y attend d'être enregistré.
-    if (themeSel) { themeSel.disabled = false; themeSel.oninput = e => e.stopPropagation(); themeSel.onchange = e => {
-      e.stopPropagation();
-      try { localStorage.setItem('skanfact.theme_perso', themeSel.value); } catch (_) { /* sans stockage : le défaut de l'entreprise */ }
-      applyTheme();
-    }; }
-    // ---------- le cabinet comptable ----------
-    // (1.388.92) En ligne, le cabinet se relie par son code (le mandat, onglet Cabinet de la comptabilité) et lit le dossier
-    // en direct : l'appairage par fichier et les paquets chiffrés pour lui (6.2.0) n'existent plus — leur panneau, resté
-    // après le `return` du mandat, était du code que rien n'atteignait.
-    if ($('#go-cabinet')) $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
-    if ($('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
-    if ($('#compte-panel')) void bridge.dessinerCompte($('#compte-panel'), { modal, toast });
-    if ($('#equipe-panel')) void bridge.dessinerEquipe($('#equipe-panel'), { modal, toast, confirmDialog, nom: company().name });
-    if (bridge.accesSupport && $('#acces-panel')) bridge.accesSupport.dessiner($('#acces-panel'), { toast: (t, erreur) => toast(t, erreur), nomDePage: p => PAGE_LABELS[p] || p });
-    if ($('#abonnement-panel')) void bridge.dessinerAbonnement($('#abonnement-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question') : null });
-    if ($('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
-    if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
-    if ($('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
-    if ($('#services-panel')) void bridge.dessinerServices($('#services-panel'));
-    if ($('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
-    if ($('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));
-    if ($('#signataire-panel')) void bridge.dessinerSignataire($('#signataire-panel'));
-    if ($('#ttn-panel')) void bridge.dessinerTtn($('#ttn-panel'));
-    if (bridge.dessinerImprimante && $('#imprimante-panel')) void bridge.dessinerImprimante($('#imprimante-panel'));
-    drawOcrPanel();
-    $('#go-modules').onclick = () => navigate('#/modules');
-    $$('#redo-setup, #redo-setup-2').forEach(b => { b.onclick = rejouerAssistant; b.hidden = !peutEcrireDossier('company'); });
-    // « Signaler un problème » n'existait que dans l'Aide. C'est pourtant dans les Paramètres qu'on
-    // va quand quelque chose ne marche pas — et le journal, qui est ce qui sert vraiment à dépanner,
-    // n'était atteignable que depuis un message d'erreur de mise à jour.
-    $('#set-support').onclick = supportForm;
-    $('#set-idee').onclick = ideeForm;
-    $('#set-log').onclick = () => voirJournal(bridge.journalDeLEcran());
-    $('#set-aide').onclick = () => navigate('#/aide');
-    // Choisir une image redessine toute la page : sans ce `applySettings()` préalable, tout ce qui était
-    // saisi et pas encore enregistré dans le formulaire disparaissait en silence (défaut de l'audit).
-    // UNE porte pour le logo, le cachet et les couleurs : la fenêtre qui les montre sur la prochaine
-    // facture. Le panneau gardait ses propres champs à côté — deux façons de modifier la même chose,
-    // et « Voir sur une facture… » enregistrait d'abord ce qui était tapé, donc une couleur pas encore
-    // vue (vu à la souris, 10.14.0). Ce qui est tapé AILLEURS dans la page s'enregistre d'abord, sinon
-    // le redessin qui suit l'effacerait (5.2.1).
-    // (essai en production du 14/12/2026) Enregistrée, l'image de marque redessinait la page EN HAUT : on retrouvait
-    // « Ton compte » au lieu du panneau qu'on venait de changer. La page se redessine là où on était.
-    $('#marque-apercu').onclick = () => { if (applySettings() === false) return; imageDeMarque(() => render(true)); };
-    $('#load-demo').onclick = loadDemo;
-  };
 
   // ---------- Aide ----------
   // ---------- Tous les modules (7.0.0) ----------
@@ -7694,7 +7180,7 @@
   //     le module dans le menu sans plus aucun moyen de revenir en arrière ;
   //   — décocher ne supprime rien : la phrase le dit avant, pas après, et masquer un module qui
   //     contient quelque chose se confirme, en nommant ce qui reste atteignable.
-  // (DIR-13, issue 8) Poser ou retirer un sous-module : UNE fonction pour la case de « Tous les modules » et pour le bouton de la
+  // (DIR-13, issue 8) Poser ou retirer un sous-module : UNE fonction pour la case de Réglages › Modules et pour le bouton de la
   // Comptabilité. `null` (aucun choix enregistré) devient la liste de tous les modules plus le sous-module (7.0.0).
   function poserSousModule(id, on) {
     const liste = Array.isArray(company().modules) ? company().modules.slice() : C.MODULES.map(m => m.id);
@@ -7708,127 +7194,11 @@
   // modules, la case tout en bas, et on quittait la Comptabilité. La question dit AVANT si l'option est dans l'offre.
   async function ajouterComptaComplete() {
     const offre = (licence.options || []).includes('compta') ? '' : ` Ils ne sont pas dans ton offre ${licence.offreLabel || 'Essentiel'} : les trois onglets s'afficheront avec un cadenas et diront quoi faire.`;
-    if (!await confirmDialog(`Ajouter le grand livre, la balance et les états financiers à cette page ? Rien n'est supprimé si tu les retires plus tard, dans « Tous les modules ».${offre}`, 'Les ajouter', false, { titre: 'Comptabilité complète' })) return;
+    if (!await confirmDialog(`Ajouter le grand livre, la balance et les états financiers à cette page ? Rien n'est supprimé si tu les retires plus tard, dans Réglages › Modules.${offre}`, 'Les ajouter', false, { titre: 'Comptabilité complète' })) return;
     poserSousModule('compta.livres', true);
     render();
     toast('Grand livre, balance et états financiers ajoutés à cette page');
   }
-  routes.modules = () => {
-    const co = company();
-    const choisis = Array.isArray(co.modules) ? co.modules.slice() : null;
-    const dessine = () => {
-      const lignes = C.MODULES.map(m => {
-        const n = C.moduleCount(data, m.id);
-        const why = C.moduleWhy(data, m.id);
-        // (1.381.0) Un module à venir (la caisse) ne se coche pas et ne s'ouvre pas : il s'annonce. Un module en bêta le dit.
-        const PA = window.__pastilles || { moduleAVenir: () => false, enBeta: () => false, beta: '' };
-        const bientot = PA.moduleAVenir(m);
-        const on = !bientot && C.moduleOn(data, m.id);
-        // (1.387.75, issue 14 ENTSOCLE-2) « Pages : Devis · Factures · Relances » : Relances n'est pas une ligne du menu,
-        // c'est l'onglet « En retard » des Factures (comme Immobilisations dans la Comptabilité). La page dit où la trouver.
-        const pages = C.PAGES.filter(p => p.module === m.id && !p.horsMenu).map(p => p.vueDe && C.pageById(p.vueDe) ? `${p.titre} (dans ${C.pageById(p.vueDe).titre})` : p.titre).join(' · ');
-        const contenu = n ? `${n} élément${n > 1 ? 's' : ''} enregistré${n > 1 ? 's' : ''}.` : 'Rien d\'enregistré pour l\'instant.';
-        const note = bientot ? 'Pas encore ouvert : il apparaîtra dans le menu de lui-même, le jour où il sera prêt.'
-          : m.toujours ? 'Toujours affiché : c\'est le cœur du métier.'
-          : why === 'tout' ? `Affiché : tu n'as encore rien retiré du menu. ${contenu}`
-          : why === 'masque' ? `Hors du menu. ${contenu}${n ? ' Rien n\'est supprimé.' : ''}`
-          : contenu;
-        return `<div class="mod-row${on ? ' on' : ''}${bientot ? ' a-venir' : ''}"${bientot ? ` data-a-venir="${h(m.id)}"` : ''}>
-          <label class="mod-check">${bientot ? `<span class="mod-lock" title="${h(note)}" aria-hidden="true">…</span>` : m.toujours
-            ? `<span class="mod-lock" title="${h(note)}">★</span>`
-            : `<input type="checkbox" data-mod="${h(m.id)}" data-n="${n}" ${on ? 'checked' : ''}>`}</label>
-          <div class="mod-txt">
-            <div class="mod-t">${h(m.label)}${bientot ? ' <span class="pastille-avenir">À venir</span>' : ''}${!bientot && (m.pages || []).some(PA.enBeta) ? ' ' + PA.beta : ''}${!bientot && (licence.reserves || []).includes(m.id) ? ' <span class="badge">offre Complet : tu peux lire, pas créer</span>' : ''}</div>
-            <div class="small muted">${h(m.quoi)}</div>
-            <div class="small muted mt-s"><b>Pages :</b> ${h(pages)} · ${h(note)}</div>
-          </div>
-          <div class="mod-go">${on && pages ? `<button class="btn btn-sm" data-open="${h(m.id)}">Ouvrir</button>` : ''}</div>
-        </div>${(m.sousModules || []).map(sm => {
-          // Une option payante est **décochée par défaut** : on ne fait pas apparaître chez
-          // quelqu'un un écran qu'il n'a pas demandé et qui se paie. Et la case reste ACTIVE même
-          // si l'option manque à la licence — un réglage qui se retire la possibilité de revenir
-          // en arrière est le piège de la 7.12.0. C'est `optionBlock` qui parle de la licence,
-          // au moment où on ouvre l'onglet, pas cette case.
-          const smOn = C.sousModuleOn(data, sm.id);
-          const aOption = (licence.options || []).includes(sm.option);
-          return `<div class="mod-row mod-sub${smOn ? ' on' : ''}" id="sm-${h(sm.id.replace(/\./g, '-'))}">
-            <label class="mod-check"><input type="checkbox" data-sousmod="${h(sm.id)}" ${smOn ? 'checked' : ''}></label>
-            <div class="mod-txt">
-              <div class="mod-t">${h(sm.label)} <span class="badge">${aOption ? 'dans ton offre' : 'offre Complet'}</span></div>
-              <div class="small muted">${h(sm.quoi)}</div>
-              ${aOption ? '' : `<div class="small muted mt-s">Ils ne sont pas dans ton offre ${h(licence.offreLabel || 'Essentiel')} : les trois onglets s'affichent avec un cadenas et disent quoi faire.</div>`}
-            </div><div class="mod-go"></div>
-          </div>`;
-        }).join('')}`;
-      }).join('');
-      $('#mod-list').innerHTML = lignes;
-      $$('[data-mod]').forEach(cb => cb.onchange = async () => {
-        const id = cb.dataset.mod;
-        const n = Number(cb.dataset.n) || 0;
-        // Masquer un module qui contient quelque chose est un geste légitime — c'est son menu — mais
-        // il mérite une phrase : ce qu'il advient des données (rien), par où la page reste
-        // atteignable, et le fait qu'elle revienne d'elle-même le jour où il y enregistre autre
-        // chose. Sans elle, décocher « Achats » après trente factures fournisseur fait peur.
-        if (!cb.checked && n) {
-          const ok = await confirmDialog(
-            `Retirer « ${C.moduleById(id).label} » du menu ?\n\n`
-            + `Il contient ${n} élément${n > 1 ? 's' : ''} : rien n'est supprimé et aucun calcul ne change. `
-            + `Ses pages restent atteignables par la recherche (${MOD}+K) et par leur adresse, et le module revient tout seul `
-            + 'dans le menu le jour où tu y enregistres quelque chose de nouveau.',
-            'Retirer du menu', false);   // rien n'est détruit : le bouton n'a pas à être rouge
-          if (!ok) { cb.checked = true; return; }
-        }
-        const liste = Array.isArray(company().modules) ? company().modules.slice() : C.MODULES.map(m => m.id);
-        const i = liste.indexOf(id);
-        if (cb.checked && i < 0) liste.push(id);
-        if (!cb.checked && i >= 0) liste.splice(i, 1);
-        company().modules = liste;
-        save();
-        dessine();
-        drawNav();
-        // Le panneau se redessine (les explications changent au premier choix) : sans ce rappel, le
-        // focus retombait sur le corps de la page et il fallait reprendre la souris à chaque case.
-        const encore = $(`[data-mod="${id}"]`);
-        if (encore) encore.focus();
-        // Où le module vient d'apparaître : une ligne du menu (et sa famille), ou l'onglet d'une page qui y est déjà.
-        const pm = C.PAGES.filter(x => x.module === id && !x.horsMenu), directe = pm.find(x => !x.vueDe), vue = pm.find(x => x.vueDe && C.pageById(x.vueDe));
-        const ou = directe ? `Affiché dans le menu${directe.famille ? ` : ${directe.titre}, dans « ${directe.famille} »` : ''}` : vue ? `Affiché : ${vue.titre} est dans ${C.pageById(vue.vueDe).titre}, onglet « ${vue.vueNom || vue.titre} »` : 'Affiché dans le menu';
-        toast(cb.checked ? ou : 'Retiré du menu — rien n\'est supprimé, et la case reste là pour revenir en arrière');
-      });
-      $$('[data-sousmod]').forEach(cb => cb.onchange = () => {
-        const id = cb.dataset.sousmod;
-        // `null` (aucun choix enregistré) devient la liste de tous les modules VISIBLES plus le
-        // sous-module : sans le « plus », cocher l'option masquerait d'un coup tout le reste du
-        // menu. C'est la règle « on ne masque jamais ce que quelqu'un a saisi » (7.0.0).
-        poserSousModule(id, cb.checked);
-        dessine();
-        const encore = $(`[data-sousmod="${id}"]`);
-        if (encore) encore.focus();
-        toast(cb.checked ? 'Affiché dans la page Comptabilité' : 'Retiré — rien n\'est supprimé, et la case reste là');
-      });
-      $$('[data-open]').forEach(b => b.onclick = () => {
-        const p = C.PAGES.find(x => x.module === b.dataset.open && !x.horsMenu);
-        if (p) navigate('#/' + p.id);
-      });
-    };
-    $('#view').innerHTML = `<div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Tous les modules</span></div><h1>Tous les modules</h1></div>
-      <div class="actions">${backButton('#/dashboard')}${choisis ? '<button class="btn" id="mod-all">Tout afficher</button>' : ''}</div></div>
-      <p class="lead">SkanFact sait faire beaucoup de choses. Tu n'en as pas besoin le premier jour, et
-      une liste de ${C.PAGES.filter(p => !p.horsMenu).length} entrées dans le menu ne t'aide pas à trouver la bonne.</p>
-      <div class="panel">
-        <p class="small muted mb"><b>Retirer un module du menu ne supprime rien</b> et ne désactive aucun calcul :
-        ses pages restent atteignables par la recherche (${MOD}+K) et par leur adresse, et la case reste
-        là pour le remettre. Un module que tu as masqué <b>revient tout seul</b> le jour où tu y
-        enregistres quelque chose — on ne cache jamais ton travail.</p>
-        <div id="mod-list"></div>
-      </div>`;
-    dessine();
-    bindBack('#/dashboard');
-    if ($('#mod-all')) $('#mod-all').onclick = () => {
-      company().modules = null; save(); drawNav(); render();
-      toast('Toutes les pages sont affichées');
-    };
-  };
 
   // L'aide comptait trente-deux articles présentés en une liste plate de trente-deux titres, sans
   // recherche : quelqu'un qui bute sur « assiette » ne pouvait pas taper « assiette ». Il devait
@@ -8962,7 +8332,7 @@
         <label class="field mt span-2">${lbl('Régime fiscal', 'co.taxRegime')}
           <select id="sf-regime">${C.REGIMES.map(r => `<option value="${r.id}" ${reg.id === r.id ? 'selected' : ''}>${h(r.label)}</option>`).join('')}</select></label>
         <p class="small muted" id="sf-regime-aide">${h(reg.aide)}</p>
-        <p class="small muted"><em>À VÉRIFIER avec ton comptable :</em> le régime dépend de ton chiffre d'affaires et de ta forme juridique. Dans le doute, garde « Réel » — c'est le cas le plus courant, et ça se change ensuite dans Paramètres.</p>`;
+        <p class="small muted"><em>À VÉRIFIER avec ton comptable :</em> le régime dépend de ton chiffre d'affaires et de ta forme juridique. Dans le doute, garde « Réel » — c'est le cas le plus courant, et ça se change ensuite dans Réglages → Entreprise.</p>`;
         }
         // Tant que personne ne posait la question, `company.modules` restait à `null` et le menu
         // affichait ses dix-sept entrées dès le premier jour : Stock, Paie, Immobilisations et
@@ -9124,7 +8494,7 @@
           if (!await confirmDialog(
             (saisi ? `Ce que tu as déjà rempli (${saisi} champ${saisi > 1 ? 's' : ''}) est conservé. ` : '')
             + (surLaPorte ? 'Passer l\'assistant et découvrir SkanFact seul ?' : 'Passer la suite de l\'assistant ?')
-            + ' Tu pourras tout régler dans Paramètres'
+            + ' Tu pourras tout régler dans Réglages'
             + (manque.length ? `, mais une facture sans ${manque.join(' ni ')} n'est pas conforme.` : '.'),
             'Passer', false)) return;
           porteVue();

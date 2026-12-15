@@ -8,7 +8,7 @@ const racine = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(racine, f), 'utf8');
 // Le CODE seul : un commentaire qui cite la règle ne doit pas la satisfaire.
 const code = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').map(l => l.replace(/^\s*\/\/.*$/, '').replace(/\s\/\/ .*$/, '')).join('\n');
-const ECRANS = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js'];
+const ECRANS = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js'];
 
 describe('le statut d\'une pièce se dit avec le mot des listes (ENTSOCLE-17)', () => {
   it('aucun badge n\'écrit la valeur brute de effStatus : il passe par statusBadge (ou statusLabel)', () => {

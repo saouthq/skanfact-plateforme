@@ -78,11 +78,12 @@ describe('services connectés, à la souris', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard(p);
-    await p.getByRole('tab', { name: 'Données et sécurité', exact: true }).click();
+    await p.getByRole('tab', { name: 'Confidentialité', exact: true }).click();
     const panneau = p.locator('#p-services');
     await expect.poll(() => panneau.innerText(), { timeout: 15_000 }).toContain('SkanEcom (connexion)');
     const texte = await panneau.innerText();
-    expect(texte).toContain('Services connectés');
+    // (maquette du 14/12/2026) La carte s'appelle « Services reliés ».
+    expect(texte).toContain('Services reliés');
     expect(texte).toContain(`Peut : ${rendre(t('geste.ventes.boutique.facturer'), 'fr')} ; ${rendre(t('geste.ventes.pieces.voir'), 'fr')}.`);
     expect(texte).toContain('Relié le 01/10/2026, jusqu');
     expect(texte).toContain('dernière action le 01/10/2026 à 0 h 40.');
@@ -91,10 +92,10 @@ describe('services connectés, à la souris', () => {
     expect(texte).not.toContain('Ancien outil');
     expect(texte).not.toContain('Outil expiré');
     await p.screenshot({ path: path.join(PHOTOS, 'services-1-liste.png') });
-    // Le jour à Tunis aussi dans « Tes appareils », passé dans l'onglet Ton compte (lot onboarding).
-    await p.getByRole('tab', { name: 'Ton compte', exact: true }).click();
+    // Le jour à Tunis aussi dans « Tes appareils », passé dans la page Compte (lot onboarding).
+    await p.getByRole('tab', { name: 'Compte', exact: true }).click();
     await expect.poll(() => p.locator('#p-appareils tr').filter({ hasText: 'Préparation' }).innerText(), { timeout: 15_000 }).toContain('dernière activité le 01/10/2026');
-    await p.getByRole('tab', { name: 'Données et sécurité', exact: true }).click();
+    await p.getByRole('tab', { name: 'Confidentialité', exact: true }).click();
 
     // « Couper l'accès… » demande d'abord ; rien n'est coupé tant qu'on n'a pas confirmé.
     await panneau.getByRole('button', { name: 'Couper l\'accès…', exact: true }).click();

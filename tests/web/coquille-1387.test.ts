@@ -111,15 +111,15 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     expect(net(await p.locator('#pal-res').innerText())).not.toContain('EUR');
     // (1.388.91) Exactement une ligne : « au plus une » passait sur la liste encore vide, avant même la recherche.
     await p.locator('#pal-q').fill('abonnement');
-    await expect.poll(async () => (net(await p.locator('#pal-res').innerText()).match(/Paramètres → Ton abonnement/g) || []).length, { timeout: 10_000 }).toBe(1);
+    await expect.poll(async () => (net(await p.locator('#pal-res').innerText()).match(/Réglages → Abonnement ›/g) || []).length, { timeout: 10_000 }).toBe(1);
     await p.keyboard.press('Escape');
 
     // « Tous les modules » dit où est Relances : dans Factures, pas dans le menu.
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/modules`);
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 15_000 }).toContain('Relances (dans Factures)');
 
-    // Les Paramètres : une adresse fausse, un téléphone en lettres ne s'enregistrent pas.
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    // Les Réglages : une adresse fausse, un téléphone en lettres ne s'enregistrent pas (page « Entreprise »).
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/entreprise`);
     const email = p.locator('#pf [name="email"]');
     await email.waitFor({ timeout: 30_000 });
     await email.fill('pas-un-email');
@@ -147,8 +147,9 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     const abandon = p.getByRole('button', { name: /Abandonner/ });
     await abandon.waitFor({ timeout: 3_000 }).then(() => abandon.click()).catch(() => undefined);
     await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(0);
-    await p.evaluate(() => { location.hash = '#/parametres'; });
-    await p.locator('#pf').waitFor({ timeout: 30_000 });
+    // La numérotation vit dans « Règles de facturation » (maquette des Réglages, 14/12/2026).
+    await p.evaluate(() => { location.hash = '#/parametres/regles'; });
+    await p.locator('#pf input[data-num="facture"]').waitFor({ timeout: 30_000 });
     // (1.387.76) La cloche dit « en retard » : son clic ouvre ce qui est en retard — les relances pour les factures, les
     // achats filtrés sur « En retard » pour les achats — et plus la liste entière. Et les cases de la numérotation se nomment.
     expect(String(await p.locator('#pf input[data-num="facture"]').getAttribute('aria-label'))).toContain('Dernière facture émise');
@@ -182,13 +183,13 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     expect(ailleurs).not.toBeNull();
     await p2.evaluate((r) => (window as unknown as { __naviguer: (h: string) => void }).__naviguer(`#/${r}`), ailleurs?.route ?? '');
     await expect.poll(() => p2.evaluate((f) => [...document.querySelectorAll('#nav .nav-volet.ici')].map((b) => (b as HTMLElement).dataset.famille).join('|') === f, ailleurs?.famille ?? ''), { timeout: 10_000 }).toBe(true);
-    // (1.387.77, ENTSOCLE-13) Recharger garde l'onglet des Paramètres où l'on était.
+    // (1.387.77, ENTSOCLE-13) Recharger garde la page des Réglages où l'on était (ici « Aide »).
     await p2.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
-    await p2.locator('#set-tabs [data-tab="app"]').click();
-    await expect.poll(() => p2.locator('#set-tabs [data-tab="app"]').getAttribute('class'), { timeout: 10_000 }).toContain('active');
+    await p2.locator('#set-tabs [data-tab="aide"]').click();
+    await expect.poll(() => p2.locator('#set-tabs [data-tab="aide"]').getAttribute('class'), { timeout: 10_000 }).toContain('active');
     await p2.reload();
     await p2.locator('#set-tabs').waitFor({ timeout: 30_000 });
-    await expect.poll(() => p2.locator('#set-tabs [data-tab="app"]').getAttribute('class'), { timeout: 10_000 }).toContain('active');
+    await expect.poll(() => p2.locator('#set-tabs [data-tab="aide"]').getAttribute('class'), { timeout: 10_000 }).toContain('active');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 150_000);
@@ -439,7 +440,7 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     await p.locator('#ed-texte2').click();
     const bt = p.locator('.ed-pop #pop-txt-neuf');
     await bt.waitFor({ timeout: 10_000 });
-    expect(net(await p.locator('.ed-pop').last().innerText())).not.toContain('Paramètres');
+    expect(net(await p.locator('.ed-pop').last().innerText())).not.toMatch(/Paramètres|Réglages/);
     await bt.click();
     const f = p.locator('#modal-root .modal').last();
     await f.locator('input[name=name]').fill('Garantie');

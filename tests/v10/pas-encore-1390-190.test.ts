@@ -19,7 +19,7 @@ describe('(1.390.190) plus de geste « pas encore en ligne »', () => {
     }
   });
   it('la lecture des factures d\'achat n\'a plus que le chemin du serveur', () => {
-    const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js'].map(lire).join('\n');
+    const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js'].map(lire).join('\n');
     for (const mort of ['OCR_EN_PAUSE', 'lectureSurLeServeur', 'ocrKeyForm', 'ocrSetKey', 'ocr-key', 'ocr-off']) expect(ecrans.includes(mort), mort).toBe(false);
     const guide = lire('modules/socle/aide/guide.js');
     for (const cle of ['ocr.key', 'ocr.model']) expect(guide.includes(`'${cle}'`), cle).toBe(false);

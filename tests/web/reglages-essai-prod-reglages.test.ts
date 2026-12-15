@@ -75,7 +75,7 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
 
   it('l\'ordinateur : la pastille du panneau trouvé s\'allume, seuls les mots se surlignent, et l\'image de marque enregistrée garde la page où elle était', async () => {
     const x = await monter();
-    const { p, erreurs } = await ouvrir(x, '#/parametres');
+    const { p, erreurs } = await ouvrir(x, '#/parametres/entreprise');
     await p.locator('#set-tabs').waitFor({ timeout: 25_000 });
 
     // La bulle « i » de « Raison sociale » s'ouvre SOUS le champ qu'elle explique, et pas sur le menu de gauche.
@@ -99,17 +99,17 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-essai-prod-menu.png') });
     await p.keyboard.press('Escape');
 
-    await onglet(p, 'documents');
-
-    // Elle clique « Image de marque » dans le sommaire, puis cherche « timbre » et ouvre le résultat : c'est la pastille
-    // des Règles de facturation qui s'allume, et elle seule.
-    await p.locator('#set-somm [data-somm="p-marque"]').click();
+    // (maquette du 14/12/2026) La recherche est sur la vue d'ensemble : « timbre » ouvert mène aux Règles de facturation,
+    // et c'est leur ligne du menu des réglages qui s'allume, elle seule.
+    await onglet(p, 'accueil');
     await p.locator('#set-q').fill('timbre');
     await p.locator('#set-res [data-go="p-facturation"]').click();
-    await expect.poll(() => p.locator('#set-somm .somm-chip.ici').evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.somm)), { timeout: 5_000 }).toEqual(['p-facturation']);
-    expect(await p.locator('#set-somm [data-somm="p-facturation"]').getAttribute('aria-current')).toBe('true');
+    await expect.poll(() => p.locator('#set-tabs .rn.active').evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.tab)), { timeout: 5_000 }).toEqual(['regles']);
+    expect(await p.locator('#set-tabs [data-tab="regles"]').getAttribute('aria-selected')).toBe('true');
+    await expect.poll(() => p.locator('#p-facturation').isVisible(), { timeout: 5_000 }).toBe(true);
 
     // « mot de passe » : « mot » et « passe » se surlignent, jamais le « de » d'un autre mot (« Recommandé »).
+    await onglet(p, 'accueil');
     await p.locator('#set-q').fill('mot de passe');
     await expect.poll(() => p.locator('#set-res .set-hit').count(), { timeout: 5_000 }).toBeGreaterThan(0);
     const marques = (await p.locator('#set-res mark').allInnerTexts()).map((t) => t.toLowerCase());
@@ -117,22 +117,28 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     expect([...new Set(marques)].sort()).toEqual(['mot', 'passe']);
     await p.locator('#set-q').fill('');
 
-    // L'image de marque : on descend jusqu'à elle, on change la couleur, on enregistre — la page reste sur le panneau.
-    await p.locator('#p-marque').scrollIntoViewIfNeeded();
-    await p.locator('#view').evaluate((v) => { const m = document.getElementById('p-marque'); if (m) v.scrollTop += m.getBoundingClientRect().top - 200; });
+    // L'image de marque : sur la page Modèle de facture, on descend jusqu'à la couleur, on en change, on enregistre — la page
+    // reste où elle était.
+    await onglet(p, 'modele');
+    await p.locator('#view').evaluate((v) => { const m = document.getElementById('p-couleur'); if (m) v.scrollTop += m.getBoundingClientRect().top - 200; });
     await p.waitForTimeout(300);
     const avant = await p.locator('#view').evaluate((v) => v.scrollTop);
     expect(avant).toBeGreaterThan(300);
-    await p.locator('#marque-apercu').click();
-    await p.locator('#mq-apercu').waitFor({ timeout: 10_000 });
-    expect(net(await p.locator('.marque > p').first().innerText())).not.toMatch(/à droite/);
-    await p.locator('[data-mq-accent]').nth(3).click();
-    await p.locator('#mq-ok').click();
-    await expect.poll(() => p.locator('#mq-apercu').count(), { timeout: 10_000 }).toBe(0);
+    await p.locator('#p-couleur [data-rg-teinte="accentColor"][aria-checked="false"]').nth(2).click();
+    await p.locator('#save-bar #save').click();
+    await expect.poll(() => p.locator('#save-bar').isHidden(), { timeout: 10_000 }).toBe(true);
     await p.waitForTimeout(500);
     expect(Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - avant)).toBeLessThanOrEqual(2);
-    const boite = await p.locator('#p-marque').boundingBox();
+    const boite = await p.locator('#p-couleur').boundingBox();
     expect(boite && boite.y > 0 && boite.y < 900).toBe(true);
+    // « Abandonner » redessine la page : elle reste, elle aussi, où elle était, la couleur enregistrée revenue.
+    const enregistree = await p.locator('#p-couleur [data-rg-teinte="accentColor"][aria-checked="true"]').getAttribute('data-v');
+    await p.locator('#p-couleur [data-rg-teinte="accentColor"][aria-checked="false"]').first().click();
+    await p.locator('#save-bar #cancel-set').click();
+    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Abandonner', exact: true }).click();
+    await expect.poll(() => p.locator('#p-couleur [data-rg-teinte="accentColor"][aria-checked="true"]').getAttribute('data-v'), { timeout: 10_000 }).toBe(enregistree);
+    await p.waitForTimeout(500);
+    expect(Math.abs(await p.locator('#view').evaluate((v) => v.scrollTop) - avant)).toBeLessThanOrEqual(2);
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-essai-prod-ordinateur.png') });
     expect(erreurs).toEqual([]);
     await p.context().close();
@@ -144,6 +150,10 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     try {
       const { p, erreurs } = await ouvrir(x, '#/parametres');
       await p.locator('#set-tabs').waitFor({ timeout: 25_000 });
+      // (maquette du 14/12/2026) Dans les Réglages, Ctrl K cherche un réglage (la boîte de la page) : la palette s'ouvre
+      // d'ailleurs.
+      await p.evaluate(() => { location.hash = '#/dashboard'; });
+      await expect.poll(() => p.locator('#rg').count(), { timeout: 10_000 }).toBe(0);
       const chercher = async (q: string) => {
         if (await p.locator('#palette-root').isHidden()) await p.keyboard.press('Control+k');
         await p.locator('#pal-q').waitFor({ timeout: 5_000 });
@@ -152,21 +162,28 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
         // Le nom de chaque résultat (sans sa ligne d'explication).
         return p.locator('#pal-res .res .main').evaluateAll((l) => l.map((m) => (m.firstChild?.textContent || '').replace(/\s+/g, ' ').trim()));
       };
-      expect(await chercher('mode sombre')).toContain('Paramètres → Apparence');
-      expect(await chercher('changer mon e-mail')).toContain('Paramètres → Ton compte');
-      expect(await chercher('supprimer mon compte')).toContain('Paramètres → Ton compte');
+      // (maquette du 14/12/2026) Les pages ont leur nom de la maquette : « Réglages → <page> › <carte> ».
+      expect(await chercher('mode sombre')).toContain('Réglages → Affichage › Thème');
+      expect(await chercher('changer mon e-mail')).toContain('Réglages → Compte › Toi');
+      expect(await chercher('supprimer mon compte')).toContain('Réglages → Compte › Toi');
       const modele = await chercher('modèle de facture');
       expect(modele).toContain('Ta facture à ton image (logo, cachet, couleurs)');
-      expect(modele).toContain('Paramètres → Image de marque (sur tes documents)');
-      // « timbre » : la caisse est « À venir », son panneau n'est pas dans la page — la palette ne le propose pas.
+      expect(modele).toContain('Réglages → Modèle de facture › Mise en page');
+      // « timbre » : la caisse est « À venir », sa page n'est pas dans les réglages — la palette ne la propose pas.
       const timbre = await chercher('timbre');
-      expect(timbre).toContain('Paramètres → Règles de facturation');
-      expect(timbre).not.toContain('Paramètres → Caisse et tickets');
+      expect(timbre).toContain('Réglages → Règles de facturation › Sur chaque facture');
+      expect(timbre.filter((t) => t.startsWith('Réglages → Caisse'))).toEqual([]);
       await p.keyboard.press('Escape');
-      // El Fatoora à venir : sa bulle ne décrit plus une case qui n'est pas là.
-      await onglet(p, 'documents');
-      expect(await p.locator('#p-efacture h2 button.i').count()).toBe(0);
-      expect(net(await p.locator('#efacture-a-venir').innerText())).toMatch(/^À venir/);
+      // La caisse et El Fatoora à venir : leur page n'apparaît pas (ni au menu des réglages, ni ses cartes), pas même
+      // à la recherche des réglages.
+      await p.evaluate(() => { location.hash = '#/parametres'; });
+      await p.locator('#set-tabs').waitFor({ timeout: 25_000 });
+      expect(await p.locator('#set-tabs [data-tab="efacture"], #set-tabs [data-tab="caisse"]').count()).toBe(0);
+      expect(await p.locator('#p-efacture, #p-caisse').count()).toBe(0);
+      await onglet(p, 'accueil');
+      await p.locator('#set-q').fill('fatoora');
+      await p.waitForTimeout(300);
+      expect(await p.locator('#set-res [data-go="p-efacture"]').count()).toBe(0);
       expect(erreurs).toEqual([]);
       await p.context().close();
     } finally { process.env.SKANFACT_A_VENIR = ''; }
@@ -184,28 +201,30 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     expect(noms).toEqual(expect.arrayContaining(['Devis', 'Factures']));
     expect(noms.filter((n) => /Au quotidien/.test(n))).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-essai-prod-plus.png') });
-    // Le bas du volet : « Paramètres » porte une roue dentée, pas le soleil d'un thème.
-    expect(await plus.locator('.plus-pied a[href="#/parametres"] svg').innerHTML()).not.toContain('M4.9 4.9 7 7');
-    await plus.locator('.plus-pied a[href="#/parametres"]').click();
-    await p.locator('#set-tabs').waitFor({ timeout: 25_000 });
-    await onglet(p, 'documents');
+    // « Réglages » ouvre le volet (maquette du 14/12/2026 : sa première ligne), avec une roue dentée, pas le soleil d'un thème.
+    const porte = plus.locator('a[href="#/parametres"]').first();
+    expect(await porte.locator('svg').first().innerHTML()).not.toContain('M4.9 4.9 7 7');
+    await porte.click();
+    await p.locator('#rg').waitFor({ timeout: 25_000 });
+    await p.evaluate(() => { location.hash = '#/parametres/regles'; });
+    await expect.poll(() => p.locator('section[data-pane="regles"]').first().isVisible(), { timeout: 10_000 }).toBe(true);
     // La numérotation : « FAC-2026-001 » tient sur une ligne.
     const num = p.locator('[data-num-prochaine="facture"]');
     const hautNum = (await num.boundingBox())?.height ?? 0;
     expect(hautNum).toBeGreaterThan(0);
     expect(hautNum).toBeLessThan(30);
-    // Le résumé de l'image de marque : une colonne, chaque bloc de toute la largeur.
-    const blocs = await p.locator('.mq-resume > .mq-bloc').evaluateAll((l) => l.map((e) => e.getBoundingClientRect().width));
-    expect(Math.min(...blocs)).toBeGreaterThan(250);
-    await p.locator('#marque-apercu').scrollIntoViewIfNeeded();
-    await p.locator('#marque-apercu').click();
-    const apercu = p.locator('#mq-apercu');
+    // « Modèle de facture » : la facture d'aperçu est AU-DESSUS des choix, et « Voir en grand » la montre avec son numéro.
+    await p.evaluate(() => { location.hash = '#/parametres/modele'; });
+    await expect.poll(() => p.locator('#rg-apercu-mini').isVisible(), { timeout: 10_000 }).toBe(true);
+    const mini = await p.locator('#rg-apercu-mini').boundingBox(), choix = await p.locator('#p-modele').boundingBox();
+    expect(mini && choix && mini.y < choix.y).toBe(true);
+    await p.locator('#rg-grand-tel').click();
+    const apercu = p.locator('#modal-root iframe').last();
     await apercu.waitFor({ timeout: 10_000 });
     await p.waitForTimeout(600);
-    const a = await apercu.boundingBox(), choix = await p.locator('#mq-choix').boundingBox();
+    const a = await apercu.boundingBox();
     expect(a && a.width).toBeGreaterThan(300);
     expect(a && a.height).toBeGreaterThan(300);
-    expect(a && choix && a.y < choix.y).toBe(true);
     // La facture d'aperçu se dessine dedans, avec son numéro.
     await expect.poll(() => apercu.evaluate((f) => (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''), { timeout: 10_000 }).toMatch(/FAC-\d{4}-\d{3}/);
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-essai-prod-marque-telephone.png') });

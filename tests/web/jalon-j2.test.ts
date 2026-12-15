@@ -108,7 +108,7 @@ describe('le jalon J2, d\'un bout à l\'autre', () => {
 
     await noter('A1');
     // 1. La fiche : matricule, adresse, soumise à la facture électronique.
-    await nadia.goto(`${serveur.adresse}/v10/?e=${m.ent}#/parametres`);
+    await nadia.goto(`${serveur.adresse}/v10/?e=${m.ent}#/parametres/entreprise`);
     await expect.poll(() => nadia.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(nadia);
     // Son matricule, que la TTN simulée connaît : repris à l'entreprise d'un test précédent (une entreprise à la fois :
@@ -117,7 +117,8 @@ describe('le jalon J2, d\'un bout à l\'autre', () => {
     await nadia.locator('#pf input[name=matricule]').fill('7654321B/A/M/000');
     await nadia.locator('#pf [name=address]').fill('12 rue de l\'Artisanat, Ben Arous');
     await nadia.locator('#save-bar #save').click();
-    await nadia.locator('#set-tabs button[data-tab=documents]').click();
+    // (maquette des Réglages, 14/12/2026) La facture électronique a sa page : l'interrupteur, le signataire, le compte.
+    await nadia.locator('#set-tabs button[data-tab=efacture]').click();
     await nadia.locator('#pf input[name=efacture]').check();
     await nadia.locator('#save-bar #save').click();
     await expect.poll(async () => (await objets()).find((o) => o.cle === 'company')?.contenu, { timeout: 10_000 })
@@ -132,6 +133,7 @@ describe('le jalon J2, d\'un bout à l\'autre', () => {
     await tt.getByLabel('Mot de passe El Fatoora').fill('Mot-de-passe-TTN-7');
     await tt.getByRole('button', { name: 'Brancher', exact: true }).click();
     await expect.poll(async () => net(await tt.locator('#ttn-etat').innerText()), { timeout: 10_000 }).toMatch(/^Branché le /);
+    await nadia.locator('#set-tabs button[data-tab=paiement]').click();
     const pl = nadia.locator('#p-paiement');
     await pl.getByLabel('Identifiant de ton portefeuille Konnect').fill('portefeuille-nadia-7');
     await pl.getByLabel('Clé de l\'API Konnect').fill('sk_test_nadia-cle-secrete-b3f2');

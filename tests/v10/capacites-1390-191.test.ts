@@ -10,7 +10,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
-const FICHIERS = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/personnel/ecrans/entreprise/paie.js'];
+const FICHIERS = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js', 'modules/personnel/ecrans/entreprise/paie.js'];
 // Le code, sans ses commentaires : un commentaire qui cite une règle ne doit pas satisfaire l'assertion.
 const sansCommentaires = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 const ecrans = FICHIERS.map(lire).map(sansCommentaires).join('\n');

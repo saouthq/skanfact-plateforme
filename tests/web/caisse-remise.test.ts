@@ -148,13 +148,13 @@ describe('la remise à la caisse, à l\'écran', () => {
     await expect.poll(toast, { timeout: 10_000 }).toBe(`Avoir AVO-${annee}-001 : 1,156 DT rendus.`);
     await p.locator('#cs-tabs [data-tab=vendre]').click();
 
-    // Nadia règle 15 % sans code, dans Paramètres → Caisse.
+    // Nadia règle 15 % sans code, dans Réglages → Caisse.
     const bureau = await ouvrir(nadia, ent);
     const b = bureau.p;
     await b.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await expect.poll(() => b.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(b);
-    await b.locator('#set-tabs button[data-tab=documents]').click();
+    await b.locator('#set-tabs button[data-tab=caisse]').click();
     await b.locator('#pf input[name=remiseCaisseAuDela]').fill('15');
     await b.locator('#save-bar #save').click();
     await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, nadia)).corps.objets as { cle: string; contenu: Record<string, unknown> }[])

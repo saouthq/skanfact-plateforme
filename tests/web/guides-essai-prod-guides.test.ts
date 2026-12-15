@@ -311,31 +311,45 @@ describe('les guides, rejoués à l\'écran (essai sur la production, mission «
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
-  it('La visite de « Paramètres » garde « sur 9 » d\'un bout à l\'autre, et chaque chapitre porte le titre de son onglet', async () => {
+  it('La visite des Réglages garde « sur 18 » d\'un bout à l\'autre, et chaque chapitre porte le titre de sa page', async () => {
     const { jeton, ent } = await personne();
     await commerce(jeton, ent);
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/parametres');
     await lancer(p, 'page-parametres');
     const vus: { chapitre: number | null; titre: string; tete: string }[] = [];
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 60; i++) {
       const c = await enCours(p) as { fin: boolean; chapitre: number | null } | null;
       if (!c || c.fin) break;
       vus.push({ chapitre: c.chapitre, titre: (await etape(p))?.titre ?? '', tete: (await bulle(p)).slice(0, 60) });
-      if (vus.length === 9) await photo(p, 'parametres-envois');
+      if (vus.length === 6) await photo(p, 'parametres-envois');
       await suivant(p);
       await p.waitForTimeout(700);
     }
     await toutFermer(p);
     const chapitres = vus.filter((v) => v.chapitre !== null);
     // Le compte des chapitres ne fond pas en route (avant : 1/9, puis 2/8, puis 3/6).
-    expect(new Set(chapitres.map((v) => (/SUR (\d+)/.exec(v.tete) || [])[1]))).toEqual(new Set(['9']));
-    // Les neuf chapitres sont tous visités, les onglets sans bouton compris.
-    expect(new Set(chapitres.map((v) => v.chapitre)).size).toBe(9);
+    expect(new Set(chapitres.map((v) => (/SUR (\d+)/.exec(v.tete) || [])[1]))).toEqual(new Set(['18']));
+    // (maquette des Réglages, 14/12/2026) Le menu des pages, la vue d'ensemble et les seize pages : toutes visitées,
+    // celles sans bouton comprises.
+    expect(new Set(chapitres.map((v) => v.chapitre)).size).toBe(18);
     // « Envois » et « L'application » ont leur propre titre (avant : « Identité de l'entreprise », celui d'un onglet caché).
     const titres = chapitres.map((v) => v.titre);
-    expect(titres).toContain('Envoi des e-mails');
-    expect(titres).toContain('Apparence');
-    expect(titres.filter((t) => t === 'Identité de l\'entreprise')).toHaveLength(1);
+    expect(titres).toContain('E-mails');
+    expect(titres).toContain('Affichage');
+    // Le titre d'un volet ne déborde pas sur les autres pages : « Identité » n'est lu qu'une fois, dans « Entreprise ».
+    expect(titres.filter((t) => t === 'Identité')).toHaveLength(1);
+    // Un bloc qui garde un volet caché AVANT son intitulé visible prend l'intitulé visible, pas celui du volet caché
+    // (l'onglet Envois s'appelait « Identité de l'entreprise »).
+    const lus = await p.evaluate(() => {
+      const r = document.createElement('div');
+      r.id = 'essai-titre';
+      r.innerHTML = '<div class="panel"><div hidden><h2>Identité</h2></div><div class="carte-tete"><h2>Couleur</h2></div><button type="button" data-rg-teinte="accentColor" data-v="#123456">a</button></div>';
+      document.querySelector('#view')?.appendChild(r);
+      const v = (window as unknown as { Visite: { etapesDeLaVue: (o: object) => { titre: string }[] } }).Visite.etapesDeLaVue({ racine: '#essai-titre' });
+      r.remove();
+      return v.map((e) => e.titre);
+    });
+    expect(lus).toEqual(['Couleur']);
     expect(erreurs).toEqual([]);
     await fermer();
   }, 200_000);

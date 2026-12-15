@@ -77,7 +77,7 @@ describe('Paramètres 1.327.0 : la fiche de l\'entreprise, et ce qui se dit à s
     await cx.addInitScript(sansVisite);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/entreprise`);
     await p.locator('#pf input[name=matricule]').waitFor({ timeout: 25_000 });
     await plusTard(p);
     const note = (nom: string) => p.locator(`#pf .field:has(input[name=${nom}]) .rib-note`);
@@ -99,7 +99,7 @@ describe('Paramètres 1.327.0 : la fiche de l\'entreprise, et ce qui se dit à s
     // En bas de page, « Enregistrer » ne fait rien descendre sous la souris : la barre se tait sans rendre sa place.
     await p.locator('#pf input[name=bank]').fill('BIAT');
     await p.locator('#view').evaluate((v) => { v.scrollTop = v.scrollHeight; });
-    const titre = p.locator('section[data-pane="societe"] #p-banque h2').first();
+    const titre = p.locator('section[data-pane="entreprise"] #p-banque h2').first();
     const y = async () => (await titre.boundingBox())?.y ?? Number.NaN;
     const avant = await y();
     await p.locator('#save-bar #save').click();
@@ -107,14 +107,15 @@ describe('Paramètres 1.327.0 : la fiche de l\'entreprise, et ce qui se dit à s
     expect(Math.abs(await y() - avant)).toBeLessThanOrEqual(1);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'parametres-1327-a-fiche.png') });
 
-    // Envois : le cabinet tient le dossier — la phrase ne propose plus de le relier.
-    await p.locator('#set-tabs [data-tab="envois"]').click();
+    // Comptable (maquette du 14/12/2026) : le cabinet tient le dossier — la phrase ne propose plus de le relier.
+    await p.locator('#set-tabs [data-tab="comptable"]').click();
     await expect.poll(async () => net(await p.locator('#email-comptable-note').innerText()), { timeout: 15_000 })
       .toBe('Ton cabinet tient déjà ton dossier sur SkanFact Cabinet (Comptabilité › Cabinet) : il voit tes pièces au fil de l\'eau, sans e-mail. Ce champ ne sert qu\'à « Envoyer au comptable » tes journaux à quelqu\'un d\'autre.');
 
     // Le régime : la remarque AVANT d'enregistrer, la proposition APRÈS, et le message prêt dans la conversation.
-    await p.locator('#set-tabs [data-tab="societe"]').click();
-    await p.locator('#pf select[name=taxRegime]').selectOption('forfaitaire');
+    await p.locator('#set-tabs [data-tab="entreprise"]').click();
+    // Le régime se choisit sur sa tuile (la maquette du 14/12/2026 : des cartes à cocher, plus une liste déroulante).
+    await p.locator('#pf label.tuile:has(input[name=taxRegime][value=forfaitaire])').click();
     await expect.poll(async () => net(await p.locator('#regime-note').innerText())).toContain('Ton cabinet fait tes déclarations : ce régime change ce qu\'il dépose pour toi.');
     await p.locator('#save-bar #save').click();
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 10_000 })
@@ -129,14 +130,15 @@ describe('Paramètres 1.327.0 : la fiche de l\'entreprise, et ce qui se dit à s
     expect(erreurs).toEqual([]);
     await cx.close();
 
-    // Au téléphone, la recherche des réglages prend sa rangée (elle s'arrêtait aux trois quarts, sa phrase coupée).
+    // Au téléphone, la recherche des réglages prend sa rangée (elle s'arrêtait aux trois quarts, sa phrase coupée) :
+    // depuis la maquette du 14/12/2026, c'est sa boîte (la loupe et le champ) qui se mesure à la rangée qui la porte.
     const tel = await contexte(sarra, 390, 844);
     await tel.addInitScript(sansVisite);
     const t = await tel.newPage();
     await t.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await t.locator('#set-q').waitFor({ timeout: 25_000 });
     await plusTard(t);
-    const [champ, rangee] = await t.locator('#set-q').evaluate((e) => [e.getBoundingClientRect().width, (e.parentElement ?? e).getBoundingClientRect().width]);
+    const [champ, rangee] = await t.locator('#set-q').evaluate((e) => { const boite = e.closest('.cherche') ?? e; return [boite.getBoundingClientRect().width, (boite.parentElement ?? boite).getBoundingClientRect().width]; });
     expect(Math.round(champ)).toBe(Math.round(rangee));
     expect(await t.evaluate(problemes, [true, 390] as [boolean, number])).toEqual([]);
     await t.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'parametres-1327-c-telephone.png') });

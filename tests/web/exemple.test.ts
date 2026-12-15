@@ -219,18 +219,21 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
     // Revenue avec les pièces jointes (1.89.0).
     expect(guide).toContain('Joindre un justificatif, et le retrouver');
 
-    // 6. Les Paramètres : aucune puce vers un panneau absent ; « Ouvrir l'exemple » ramène à l'exemple, sans rien
-    // reverser ni rien écrire ici.
+    // 6. Les Réglages : aucune carte vers ce qui n'existe pas en ligne ; « Ouvrir l'exemple » ramène à l'exemple, sans
+    // rien reverser ni rien écrire ici. (Maquette des Réglages, 14/12/2026 : le sommaire de puces a laissé place aux cartes
+    // de chaque page ; la règle reste : ce qu'on montre existe.)
     await p.evaluate(() => { location.hash = '#/parametres'; });
-    await p.locator('#view h1').filter({ hasText: 'Paramètres' }).waitFor({ timeout: 15_000 });
+    await p.locator('#view h1').filter({ hasText: 'Réglages' }).first().waitFor({ timeout: 15_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    // « Tes appareils » vit dans Ton compte, avec l'adresse, le mot de passe et le code (lot onboarding).
+    // « Tes appareils » vit dans Compte, avec l'adresse, le mot de passe et le code (lot onboarding).
     await p.locator('#set-tabs [data-tab=compte]').click();
-    expect(await p.locator('#set-somm .somm-chip:visible').allInnerTexts()).toEqual(['Ton compte', 'Tes appareils']);
-    await p.locator('#set-tabs [data-tab=donnees]').click();
-    const puces = await p.locator('#set-somm .somm-chip:visible').allInnerTexts();
-    expect(puces).toContain('Essayer sans risque');
-    for (const absente of ['Dossiers', 'Sauvegardes', 'Copie externe', 'Mot de passe', 'Zone sensible']) expect(puces).not.toContain(absente);
+    expect(await p.locator('#rg section[data-pane="compte"] .panel[id]').evaluateAll((xs) => xs.map((x) => x.id))).toEqual(['p-compte', 'p-appareils']);
+    const cartes = async (page: string) => p.locator(`#rg section[data-pane="${page}"] .panel h2`).allInnerTexts();
+    await p.locator('#set-tabs [data-tab=sauvegardes]').click();
+    await p.locator('#set-tabs [data-tab=aide]').click();
+    const ici = [...await cartes('sauvegardes'), ...await cartes('aide')].map(net);
+    expect(ici.some((t) => t.includes('Découvrir sans risque'))).toBe(true);
+    for (const absente of ['Dossiers', 'Copie externe', 'Zone sensible']) expect(ici.filter((t) => t.includes(absente))).toEqual([]);
     const avant = await compter('socle.dossier_v10', vraie);
     const pieces = await compter('ventes.piece', essai);
     await p.locator('#load-demo').click();
@@ -240,7 +243,10 @@ describe('l\'exemple rempli et « Faire une facture », à l\'écran', () => {
     // (1.387.80, issue 14 ENTSOCLE-18) Les Paramètres de l'exemple gardent son bandeau (la page se dessine en deux temps et
     // l'emportait) et portent leur fil d'Ariane.
     await p.evaluate(() => { location.hash = '#/parametres'; });
-    await expect.poll(() => p.locator('#view .lf-tete .chemin').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Accueil.*Paramètres$/);
+    // Le fil d'Ariane d'une page des Réglages : « Réglages › son groupe », et « Réglages » ramène à l'accueil des Réglages.
+    await expect.poll(() => p.locator('#view h1').filter({ hasText: 'Réglages' }).count(), { timeout: 20_000 }).toBeGreaterThan(0);
+    await p.locator('#set-tabs [data-tab=entreprise]').click();
+    await expect.poll(() => p.locator('#rg-tete .fil').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Réglages\s*Ton commerce$/);
     await expect.poll(() => p.locator('#view > .demo-banner').isVisible().catch(() => false), { timeout: 20_000 }).toBe(true);
     // (1.390.166, DIR-16) Au téléphone, le bandeau de l'exemple tient en deux rangées — son nom, puis ses deux gestes —,
     // accueil compris (il y faisait 194 px de haut sur 844).

@@ -39,8 +39,13 @@ describe('(1.390.196) l\'entrée et les premiers gestes, finis', () => {
   it('l\'entrée du menu porte le nom de l\'onglet qu\'elle ouvre : « Ton compte », à l\'ordinateur et au téléphone', () => {
     const barre = sansCommentaires(lire('web/public/plateforme/barre.js'));
     expect(barre).not.toContain('Mon profil et ma sécurité');
-    expect(barre).toMatch(/data-moi="compte">[\s\S]{0,80}<span class="lib">Ton compte</);
-    expect(barre).toMatch(/data-plus="compte">[\s\S]{0,80}<span class="lib">Ton compte<\/span>/);
+    // (maquette des Réglages, 14/12/2026) L'onglet s'appelle « Compte » à l'entreprise, « Ton compte » au Cabinet : le menu
+    // dit le nom de l'onglet qu'il ouvre, de chaque côté.
+    const nom = /<span class="lib">\$\{auCabinet\(\) \? 'Ton compte' : 'Compte'\}/;
+    expect(barre).toMatch(new RegExp(`data-moi="compte">[\\s\\S]{0,80}${nom.source}`));
+    expect(barre).toMatch(new RegExp(`data-plus="compte">[\\s\\S]{0,80}${nom.source}`));
+    expect(sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js'))).toContain("['compte', 'Compte']");
+    expect(sansCommentaires(lire('modules/socle/ecrans/cabinet/app-2.js'))).toContain("['compte', 'Ton compte']");
   });
   it('« Ce serveur n\'envoie pas encore d\'e-mails » se dit une fois dans le code de connexion', () => {
     const compte = lire('web/public/plateforme/compte.js');

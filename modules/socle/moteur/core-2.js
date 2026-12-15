@@ -1609,7 +1609,7 @@
     byId.tva.forme = forme;
     byId.tva.note = forme === 'morale' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Pour une société : le 28 du mois suivant. À VÉRIFIER avec ton comptable.'
       : forme === 'physique' ? 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. En nom propre (personne physique) : le 15 du mois suivant. À VÉRIFIER avec ton comptable.'
-      : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Paramètres → Mon entreprise, le calendrier suivra. À VÉRIFIER avec ton comptable.';
+      : 'Déclaration et paiement de la TVA du mois précédent, avec les retenues à la source opérées. Attention : le 15 en nom propre (personne physique), le 28 pour une société. Dis ta forme juridique dans Réglages → Entreprise, le calendrier suivra. À VÉRIFIER avec ton comptable.';
     custom.forEach(d => { if (d && d.id) byId[d.id] = { ...(byId[d.id] || {}), ...d }; });
     return Object.values(byId);
   }
@@ -5689,7 +5689,16 @@
 
     // (1.155.0) Une colonne « Remise » quand une ligne a la sienne ; une ligne de titre ouvre une section et porte son
     // sous-total HT (maquette de la facture, « Lignes de titre et sous-totaux par section »).
-    const remiseLigne = !noPrices && t.lines.some(l => !l.titre && Number(l.discount) > 0);
+    // (maquette des Réglages, 14/12/2026) L'habit de l'imprimé : la mise en page, la police, la place du logo, la colonne
+    // Remise cachée. Rien n'y change un montant ; absents, la pièce est celle d'avant (Moderne, Nette, logo à gauche).
+    const modele = ['classique', 'sobre'].includes(company.modeleFacture) ? company.modeleFacture : 'moderne';
+    const police = ['elegante', 'bureau'].includes(company.policeFacture) ? company.policeFacture : 'nette';
+    const logoPos = company.logo && ['centre', 'droite'].includes(company.logoPosition) ? company.logoPosition : 'gauche';
+    const nomSousLogo = !(company.logo && company.logoPorteNom === true);
+    const remiseCachee = company.masquerColonneRemise === true;
+    const habit = (modele !== 'moderne' ? ' m-' + modele : '') + (police !== 'nette' ? ' p-' + police : '') + (logoPos !== 'gauche' ? ' lg-' + logoPos : '');
+    const remiseDesLignes = !noPrices && t.lines.some(l => !l.titre && Number(l.discount) > 0);
+    const remiseLigne = remiseDesLignes && !remiseCachee;
     const sousTotaux = t.lines.some(l => l.titre) ? sousTotauxDeSections(doc, company) : {};
     const nbCols = 2 + (noPrices ? 0 : 2 + (showVat ? 1 : 0) + (remiseLigne ? 1 : 0));
     // (1.390.210, revue du 30/11, FISC-8) Quand seules certaines lignes portent la FODEC, l'imprimé dit lesquelles.
@@ -5702,7 +5711,7 @@
       <tr>
         <td>
           <div class="lbl">${escapeHtml(l.label)}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
-          ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}
+          ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
         </td>
         <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
@@ -5958,19 +5967,46 @@
   .page.dense .info + .info, .page.dense .notes { margin-top: 2.4mm; }
   .page.dense .sign { margin-top: 2.5mm; }
   .page.dense .sign .s { height: 11mm; }
-  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }
+  .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${habit ? `
+  /* L'habit choisi dans Réglages › Modèle de facture. Les polices sont celles du poste qui imprime : rien ne se charge. */
+  .page.p-elegante { font-family: Georgia, "Times New Roman", "Liberation Serif", serif; }
+  .page.p-bureau { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }
+  .page.lg-centre .logo-c { display: flex; justify-content: center; margin-bottom: 4mm; }
+  .page.lg-centre .logo-c .logo { max-height: 16mm; max-width: 60mm; }
+  .page.lg-droite .title .logo { max-height: 16mm; max-width: 52mm; display: block; margin: 0 0 3mm auto; }
+  .page.m-classique .hero, .page.m-sobre .hero { background: #fff; }
+  .page.m-classique .hero::after, .page.m-sobre .hero::after { display: none; }
+  .page.m-classique .hero { border-bottom: .6mm solid ${accent}; }
+  .page.m-classique .title .kind { font-size: 15pt; font-weight: 700; letter-spacing: 1.6mm; text-transform: uppercase; color: ${accent}; border: .4mm solid ${accent}; padding: 2mm 4mm; display: inline-block; }
+  .page.m-classique .title .number, .page.m-sobre .title .number { box-shadow: none; padding: 0; background: none; border-radius: 0; display: block; }
+  .page.m-classique .chip, .page.m-sobre .chip { box-shadow: none; border: .25mm solid #d5dbe1; border-radius: 1mm; }
+  .page.m-classique table.lines { border-collapse: collapse; }
+  .page.m-classique table.lines thead th { background: #f1f4f3; border: .25mm solid #cdd5d3; border-radius: 0; }
+  .page.m-classique table.lines tbody td { border: .25mm solid #cdd5d3; }
+  .page.m-classique .party { border-left: 0; border: .25mm solid #cdd5d3; padding: 3mm 4mm; }
+  .page.m-classique .card { background: #fff; border: .4mm solid ${accent}; border-radius: 0; }
+  .page.m-sobre .title .kind { font-weight: 300; letter-spacing: -.6mm; }
+  .page.m-sobre .title .number { color: ${ink}; }
+  .page.m-sobre table.lines thead th { background: none; border-bottom: .35mm solid ${ink}; border-radius: 0; padding-left: 0; }
+  .page.m-sobre table.lines tbody td { padding-left: 0; }
+  .page.m-sobre .party { border-left: 0; padding-left: 0; }
+  .page.m-sobre .card { background: none; padding: 0; border-radius: 0; }
+  .page.m-sobre .grand { border-top: .35mm solid ${ink}; }` : ''}${nomSousLogo ? '' : `
+  .brand .name { display: none; }`}
 </style></head>
-<body><div class="page t-${escapeHtml(doc.type || 'devis')}">
+<body><div class="page t-${escapeHtml(doc.type || 'devis')}${habit}">
   ${stampText ? `<div class="stamp${stampKey === 'draft' ? ' draft' : ''}">${escapeHtml(stampText)}</div>` : ''}
   <div class="hero">
+    ${logoPos === 'centre' ? `<div class="logo-c"><img class="logo" src="${company.logo}" alt=""></div>` : ''}
     <div class="head">
       <div class="brand">
-        ${company.logo ? `<img class="logo" src="${company.logo}" alt="">` : ''}
+        ${company.logo && logoPos === 'gauche' ? `<img class="logo" src="${company.logo}" alt="">` : ''}
         <div class="name">${escapeHtml(company.name)}</div>
         ${company.tagline ? `<div class="tag">${escapeHtml(company.tagline)}</div>` : ''}
         <div class="addr">${[company.address ? nl2br(company.address) : '', String(company.matricule || '').trim() ? `${L.mf} ${escapeHtml(matriculeLisible(company.matricule))}` : '', contact].filter(Boolean).join('<br>')}</div>
       </div>
       <div class="title">
+        ${logoPos === 'droite' ? `<img class="logo" src="${company.logo}" alt="">` : ''}
         <div class="kind">${title}</div>
         <div class="number">${escapeHtml(numberText)}</div>
       </div>

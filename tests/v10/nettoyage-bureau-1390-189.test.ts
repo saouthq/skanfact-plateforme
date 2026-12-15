@@ -10,7 +10,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
-const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/personnel/ecrans/entreprise/paie.js'].map(lire).join('\n');
+const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js', 'modules/personnel/ecrans/entreprise/paie.js'].map(lire).join('\n');
 
 describe('(1.390.189) le code de l\'application de bureau a quitté les écrans', () => {
   it('les écrans de l\'entreprise n\'appellent plus aucun geste du bureau', () => {

@@ -73,7 +73,7 @@ describe('1.379.3 : ce qui n\'est pas encore branché porte « À venir » (la c
     return p;
   };
 
-  it('à venir : la ligne « Caisse » est grisée avec sa pastille, sa page dit qu\'elle arrive, « Créer » ne la propose pas, et les Paramètres le disent de la facture électronique', async () => {
+  it('à venir : la ligne « Caisse » est grisée avec sa pastille, sa page dit qu\'elle arrive, « Créer » ne la propose pas, et les Réglages ne montrent ni elle ni la facture électronique', async () => {
     const x = await monter();
     process.env.SKANFACT_A_VENIR = 'caisse,efacture'; process.env.SKANFACT_BETA = 'paie';
     try {
@@ -96,18 +96,18 @@ describe('1.379.3 : ce qui n\'est pas encore branché porte « À venir » (la c
       expect(creer).not.toContain('caisse');
       await p.locator('#pi-accueil').click();
       await p.waitForURL(/#\/dashboard/);
+      // (maquette des Réglages, 14/12/2026) La facture électronique et la caisse à venir restent cachées : ni page, ni
+      // ligne du menu des réglages, ni carte. « Modules » ne propose pas la caisse : il dit qu'elle apparaîtra.
       await p.evaluate(() => { location.hash = '#/parametres'; });
-      await p.locator('#efacture-a-venir').waitFor({ state: 'attached', timeout: 8_000 }).catch(async () => { throw new Error(`pas de ligne : ${p.url()} · ${erreurs.join(' | ')} · ${await p.evaluate(() => [String((window as unknown as { __aVenir: unknown }).__aVenir), document.querySelector('#view h1')?.textContent, document.querySelectorAll('[data-pane]').length, !!document.querySelector('#p-efacture')].join(' · '))}`); });
-      expect(espace(await p.locator('#efacture-a-venir').innerText().catch(async () => String(await p.locator('#efacture-a-venir').textContent())))).toMatch(/^À venir La facture électronique \(El Fatoora\) n'est pas encore branchée/);
-      expect(await p.locator('input[name="efacture"]').isVisible()).toBe(false);
-      // (1.381.0) « Ajouter un module » : la caisse ne se coche pas et ne s'ouvre pas, elle s'annonce.
+      await p.locator('#set-tabs [data-tab="entreprise"]').waitFor({ timeout: 10_000 });
+      expect(await p.locator('#set-tabs [data-tab="efacture"], #set-tabs [data-tab="caisse"]').count()).toBe(0);
+      expect(await p.locator('#p-efacture, #p-caisse, input[name="efacture"]').count()).toBe(0);
       await p.evaluate(() => { location.hash = '#/modules'; });
-      const rang = p.locator('.mod-row[data-a-venir]').first();
-      await rang.waitFor({ timeout: 10_000 });
-      expect(espace(await rang.locator('.mod-t').innerText())).toMatch(/À venir$/);
-      expect(await rang.locator('input[type="checkbox"]').count()).toBe(0);
-      expect(await rang.locator('button').count()).toBe(0);
-      expect(await p.locator('.mod-row:not([data-a-venir]) .pastille-beta').count()).toBe(1);
+      await p.locator('#mod-list .mo').first().waitFor({ timeout: 10_000 });
+      expect(p.url()).toMatch(/#\/parametres\/modules$/);
+      expect((await p.locator('#mod-list .mo b').allInnerTexts()).map(espace).filter((t) => /^Caisse/.test(t))).toEqual([]);
+      expect(espace((await p.locator('#rg section[data-pane="modules"]').allInnerTexts()).join(' '))).toContain('La caisse apparaîtra ici le jour où elle ouvrira');
+      expect(await p.locator('#mod-list .pastille-beta').count()).toBe(1);
       // (1.390.156, IFACE-10) L'Aide : la pastille et la section « Encaisser » ne comptent plus l'article de la caisse.
       await p.evaluate(() => { location.hash = '#/aide'; });
       await p.locator('.help-chip[data-theme="encaisser"]').waitFor({ timeout: 10_000 });

@@ -197,8 +197,10 @@ describe('le menu selon le rôle, à la souris', () => {
     const onglet = await kt.evaluate(() => document.querySelector('#set-theme')?.closest('[data-pane]')?.getAttribute('data-pane') ?? '');
     expect(onglet).not.toBe('');
     await kt.locator(`#set-tabs [data-tab="${onglet}"]`).click();
-    expect(await kt.locator('#set-theme').isDisabled()).toBe(false);
-    await kt.locator('#set-theme').selectOption('dark');
+    // (maquette des Réglages, 14/12/2026) Le thème se choisit par trois tuiles : « Sombre » reste un geste permis.
+    const sombre = kt.locator('#set-theme [data-rg-theme="dark"]');
+    expect(await sombre.isDisabled()).toBe(false);
+    await sombre.click();
     await expect.poll(() => kt.evaluate(() => document.body.classList.contains('dark'))).toBe(true);
     const fiche = ((await api('GET', `/entreprises/${ent}/dossier-v10`, nadia.jeton)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[])
       .find((o) => o.collection === '_racine' && o.cle === 'company');

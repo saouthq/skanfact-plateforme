@@ -148,7 +148,8 @@ describe('l\'aide, le guide et le support, à la souris (1.331.0)', () => {
     expect(net(await p.locator('.help-body').innerText())).not.toMatch(/SKAN1|licence expirée|ton ordinateur/);
     await p.locator('[data-geste]').click();
     await p.locator('#p-abonnement').waitFor({ state: 'visible', timeout: 10_000 });
-    expect(p.url()).toMatch(/#\/parametres$/);
+    // (maquette du 14/12/2026) Chaque page des Réglages a son adresse : le geste mène à celle du panneau.
+    expect(p.url()).toMatch(/#\/parametres\/abonnement$/);
 
     // « Travailler à plusieurs » mène à l'équipe, pas en haut de « Ton compte ».
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/aide/deux`);

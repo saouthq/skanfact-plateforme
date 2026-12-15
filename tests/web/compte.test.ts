@@ -73,7 +73,8 @@ describe('ton compte, à la souris', () => {
     if (adresse) await p.goto(`${base}${adresse}`); else await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await p.getByRole('tab', { name: 'Ton compte', exact: true }).click();
+    // « Compte » dans les Réglages de l'entreprise (maquette du 14/12/2026), « Ton compte » au Cabinet.
+    await p.getByRole('tab', { name: /^(Ton compte|Compte)$/ }).click();
   }
   async function page(jeton: string) {
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
@@ -206,7 +207,7 @@ describe('ton compte, à la souris', () => {
     expect(await fenetre(p).innerText()).toContain(`Un e-mail de confirmation est parti à ${nouvelle}.`);
     expect(partis.filter((m) => m.a === nouvelle).at(-1)?.objet).toBe('Ton code de connexion arrive désormais par e-mail');
     await p.screenshot({ path: path.join(PHOTOS, 'compte-2-desactive.png') });
-    await bouton(p, 'Revenir aux paramètres').click();
+    await bouton(p, 'Revenir aux réglages').click();
     await expect.poll(() => p.locator('#cpt-etat').innerText()).toBe('Par e-mail');
     expect((await api('GET', '/moi', jeton)).corps.code_methode).toBeNull();
     expect(erreurs).toEqual([]);
@@ -415,7 +416,7 @@ describe('ton compte, à la souris', () => {
     await bouton(p, 'Revenir à l\'e-mail').click();
     await expect.poll(() => fenetre(p).locator('h2').innerText()).toBe('Ton code arrive désormais par e-mail');
     expect(partis.filter((m) => m.a === email).at(-1)?.objet).toBe('Ton code de connexion arrive désormais par e-mail');
-    await bouton(p, 'Revenir aux paramètres').click();
+    await bouton(p, 'Revenir aux réglages').click();
     await expect.poll(() => p.locator('#cpt-etat').innerText()).toBe('Par e-mail');
     expect((await api('GET', '/moi', jeton)).corps.code_methode).toBeNull();
     // Rien d'autre que le numéro et le code n'est parti chez le fournisseur.

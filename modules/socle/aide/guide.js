@@ -112,7 +112,7 @@
     'ed.convert': { t: 'Convertir en facture', d: 'Crée un brouillon de facture reprenant le devis à l\'identique, et marque le devis « accepté ». Rien n\'est définitif tant que tu n\'as pas cliqué sur « Émettre ».' },
     'ed.template': { t: 'Modèles de documents', d: 'Une prestation type que tu vends souvent, enregistrée avec ses lignes, son objet et ses notes. Un nouveau devis identique se crée alors en deux clics.' },
     'set.efacture': { t: 'Facture électronique (El Fatoora)', d: 'Coche si ton entreprise doit émettre ses factures en électronique (loi de finances 2026, art. 53 : les prestataires de services ; qui exactement, et depuis quand : À VÉRIFIER avec ton comptable). SkanFact écrit le fichier TEIF de chaque facture et de chaque avoir à l\'émission. Soumise, une pièce dont le fichier serait refusé ne s\'émet pas, et SkanFact dit pourquoi avant de prendre le numéro. Non soumise, tes pièces s\'émettent comme avant, et leur fichier s\'écrit quand ta fiche et celle du client le permettent.' },
-    'ed.signer': { t: 'Signer (DigiGo)', d: 'Signe le fichier El Fatoora de cette pièce (celui que SkanFact a écrit à l\'émission) avec le certificat DigiGo de ton signataire, chez TunTrust. Un code arrive sur SON téléphone : rien ne se signe sans lui. Le signataire se désigne dans Paramètres → Documents. Une pièce signée ne se signe plus : « Fichier pour El Fatoora » télécharge alors le fichier signé, celui qui se dépose à la TTN.' },
+    'ed.signer': { t: 'Signer (DigiGo)', d: 'Signe le fichier El Fatoora de cette pièce (celui que SkanFact a écrit à l\'émission) avec le certificat DigiGo de ton signataire, chez TunTrust. Un code arrive sur SON téléphone : rien ne se signe sans lui. Le signataire se désigne dans Réglages → Facture électronique. Une pièce signée ne se signe plus : « Fichier pour El Fatoora » télécharge alors le fichier signé, celui qui se dépose à la TTN.' },
     'ed.teif': { t: 'Fichier pour El Fatoora', d: 'Fabrique le fichier électronique de cette pièce au format <b>TEIF</b> de Tunisie TradeNet, avec les mêmes montants que le PDF. SkanFact ne le signe pas et ne le dépose pas : tu le signes avec ta signature électronique (TunTrust, DigiGo) puis tu le déposes sur El Fatoora. Si ton matricule ou celui du client est incomplet, la fenêtre le dit d\'abord, avec le bouton qui ouvre la fiche. <em>À VÉRIFIER avec ton comptable : si tu es tenu à la facture électronique.</em>' },
     'ed.recurring': { t: 'Rendre récurrent', d: 'Transforme cette facture en contrat : SkanFact te proposera automatiquement la même facture chaque mois, trimestre ou année.' },
     // — listes et pages —
@@ -482,7 +482,7 @@
     'stat.aging': { t: 'Ce qu\'on te doit', d: 'Ce qui reste dû aujourd\'hui, rangé par ancienneté du retard — toutes périodes confondues, parce qu\'un impayé de l\'an dernier reste un impayé. Au-delà de 90 jours, les chances de récupérer baissent fortement : passe à l\'écrit et garde une trace.' },
     'stat.items': { t: 'Ce qui se vend le mieux', d: 'Tes lignes de facture regroupées par libellé, sur la période. Utilise les mêmes libellés d\'un devis à l\'autre (le catalogue est là pour ça) pour que ce classement soit juste. La remise globale d\'une facture est déduite de chaque ligne. Un acompte facturé a sa propre ligne, « Acomptes facturés (repris au solde) », le mois où il est facturé ; le mois du solde, sa déduction vient en moins de cette ligne — et la prestation, elle, compte en entier sur la facture de solde. Ainsi le classement, pris en entier, fait le chiffre d\'affaires de la période, comme sur la page Marges.' },
     'stat.clients': { t: 'Meilleurs clients', d: 'Tes plus gros clients de la période, hors taxes. Si le premier pèse plus de la moitié de ton chiffre d\'affaires, ton entreprise est fragile : sa perte, ou simplement son retard de paiement, te mettrait en difficulté.' },
-    'stat.mouvement': { t: 'Nouveaux et endormis', d: '<b>Nouveaux</b> : ceux dont la toute première facture tombe dans la période. <b>Endormis</b> : ceux qui ont déjà travaillé avec toi mais dont plus rien n\'est sorti depuis longtemps — c\'est le fichier le plus rentable à rappeler, ils te connaissent déjà. Le seuil se règle dans Paramètres → Documents.' },
+    'stat.mouvement': { t: 'Nouveaux et endormis', d: '<b>Nouveaux</b> : ceux dont la toute première facture tombe dans la période. <b>Endormis</b> : ceux qui ont déjà travaillé avec toi mais dont plus rien n\'est sorti depuis longtemps — c\'est le fichier le plus rentable à rappeler, ils te connaissent déjà. Le seuil se règle dans Réglages → Règles de facturation.' },
     'stat.payeurs': { t: 'Qui paie vite, qui paie tard', d: 'Le délai moyen entre la date de facture et le dernier paiement, client par client, sur les factures soldées. Un client systématiquement au-delà de ton délai annoncé mérite un acompte à la commande plutôt qu\'une relance tous les mois.' },
     'stat.target': { t: 'Objectif de chiffre d\'affaires', d: 'Le montant hors taxes que tu veux facturer sur une année entière. Il n\'apparaît que dans la page Statistiques, jamais sur un document. Laisse la case vide si tu n\'en veux pas.' },
     'stat.encaisse': { t: 'Encaissé', d: 'L\'argent entré sur la période : les règlements de tes factures et de tes tickets de caisse datés de la période, en dinars reçus (l\'argent rendu au comptoir vient en moins). C\'est le même chiffre que la liste des encaissements. Il ne suit pas le chiffre d\'affaires au mois près : une facture de décembre payée en janvier rentre en janvier. Ce qui reste dû aujourd\'hui, toutes périodes confondues, s\'écrit dessous ; l\'onglet Clients le range par retard.' },
@@ -516,7 +516,7 @@
     'cl.name': { t: 'Nom / Raison sociale', d: 'Le nom exact de ton client, tel qu\'il doit figurer sur ses factures : forme juridique comprise pour une société (« Hôtel Dar El Marsa SARL »), nom et prénom pour un particulier. Une facture émise au mauvais nom se corrige par un avoir.' },
     'cl.phone': { t: 'Téléphone', d: 'S\'imprime sous le nom du client, sur ses devis et ses factures. Deux numéros ? Sépare-les par « / ».' },
     'cl.email': { t: 'E-mail', d: 'S\'imprime sous le nom du client, sur ses devis et ses factures, et SkanFact la propose quand tu lui envoies une pièce ou son relevé. Laissée vide, elle se remplit à ton premier envoi.' },
-    'cl.lang': { t: 'Langue des documents', d: '« Par défaut », ses pièces prennent la langue réglée dans tes Paramètres. « English » fait ses devis et ses factures en anglais — titres, mentions et montant en lettres. Le choix se pose sur chaque NOUVELLE pièce de ce client ; ce qui est déjà émis ne change pas.', a: 'etranger' },
+    'cl.lang': { t: 'Langue des documents', d: '« Par défaut », ses pièces prennent la langue réglée dans tes Réglages (Modèle de facture). « English » fait ses devis et ses factures en anglais — titres, mentions et montant en lettres. Le choix se pose sur chaque NOUVELLE pièce de ce client ; ce qui est déjà émis ne change pas.', a: 'etranger' },
     'cl.currency': { t: 'Devise', d: '« Par défaut », ses pièces sont dans ta devise. Une autre devise se pose sur chaque nouvelle pièce de ce client, avec son taux de change à saisir : c\'est lui qui convertit la pièce dans ta comptabilité.', a: 'etranger' },
     'cl.address': { t: 'Adresse', d: 'S\'imprime sous le nom du client, sur ses devis, ses factures et son relevé de compte : rue, code postal et ville.' },
     'cl.notesSaisie': { t: 'Notes internes', d: 'Ce qu\'il faut se rappeler de ce client et qui ne s\'imprime nulle part : l\'interlocuteur à appeler, les délais réels, les conditions négociées. Tu les retrouves sur sa fiche.' },
@@ -585,13 +585,13 @@
     'cat.snipName': { t: 'Nom du texte', d: 'C\'est ce nom que tu choisis dans « Insérer un texte prédéfini… » de l\'éditeur. Il ne s\'imprime pas : seul le texte part sur le document.' },
     'cat.snipText': { t: 'Texte', d: 'Il s\'ajoute à la fin des notes du document au moment où tu l\'insères, et s\'imprime avec elles. Le modifier ici ne change pas les documents où tu l\'as déjà inséré.' },
     'mail.to': { t: 'Destinataire', d: 'Pré-rempli avec l\'email de la fiche du client. Si sa fiche n\'en avait pas, l\'adresse que tu tapes y est enregistrée pour les envois suivants. L\'envoi est noté, avec cette adresse, dans l\'historique de la pièce.' },
-    'mail.relanceModele': { t: 'Modèle de la relance', d: 'Trois niveaux : le rappel courtois, la relance, puis la dernière relance, plus ferme. Changer de modèle remplace le message par celui de ce niveau (Paramètres → Envois). Tu peux encore le retoucher avant de l\'envoyer.' },
-    'mail.objet': { t: 'Objet du mail', d: 'Proposé par le modèle de ce message (Paramètres → Envois). Ce que tu changes ici ne vaut que pour cet envoi : le modèle ne bouge pas. Le message s\'ouvre ensuite dans ta messagerie, où tu le relis avant de l\'envoyer.' },
-    'mail.lien': { t: 'Le lien de la pièce', d: 'Un navigateur ne joint pas de fichier : à la place, le message porte le lien de cette facture ou de cet avoir, avant la formule de politesse. Ton client l\'ouvre sans rien installer : il voit la pièce telle que tu l\'imprimes et ce qu\'il en doit, et il la règle en ligne si tu as branché le paiement en ligne (Paramètres → Documents). Le lien se crée quand tu ouvres le message ; il se retrouve, et se retire, dans « Plus » → « Lien pour le client… ».' },
-    'wa.envoi': { t: 'Envoyer par WhatsApp', d: 'Ouvre WhatsApp sur la conversation du client, le message déjà écrit (le même modèle que l\'email, Paramètres → Envois). Un lien WhatsApp ne porte pas de fichier : pour une facture ou un avoir émis, le message porte le lien de la pièce ; ton client l\'ouvre, la voit telle que tu l\'imprimes, et la règle en ligne si tu as branché le paiement en ligne. L\'envoi fait passer la pièce en « envoyée » et se note dans son historique, « par WhatsApp ».' },
+    'mail.relanceModele': { t: 'Modèle de la relance', d: 'Trois niveaux : le rappel courtois, la relance, puis la dernière relance, plus ferme. Changer de modèle remplace le message par celui de ce niveau (Réglages → E-mails). Tu peux encore le retoucher avant de l\'envoyer.' },
+    'mail.objet': { t: 'Objet du mail', d: 'Proposé par le modèle de ce message (Réglages → E-mails). Ce que tu changes ici ne vaut que pour cet envoi : le modèle ne bouge pas. Le message s\'ouvre ensuite dans ta messagerie, où tu le relis avant de l\'envoyer.' },
+    'mail.lien': { t: 'Le lien de la pièce', d: 'Un navigateur ne joint pas de fichier : à la place, le message porte le lien de cette facture ou de cet avoir, avant la formule de politesse. Ton client l\'ouvre sans rien installer : il voit la pièce telle que tu l\'imprimes et ce qu\'il en doit, et il la règle en ligne si tu as branché le paiement en ligne (Réglages → Paiement en ligne). Le lien se crée quand tu ouvres le message ; il se retrouve, et se retire, dans « Plus » → « Lien pour le client… ».' },
+    'wa.envoi': { t: 'Envoyer par WhatsApp', d: 'Ouvre WhatsApp sur la conversation du client, le message déjà écrit (le même modèle que l\'email, Réglages → E-mails). Un lien WhatsApp ne porte pas de fichier : pour une facture ou un avoir émis, le message porte le lien de la pièce ; ton client l\'ouvre, la voit telle que tu l\'imprimes, et la règle en ligne si tu as branché le paiement en ligne. L\'envoi fait passer la pièce en « envoyée » et se note dans son historique, « par WhatsApp ».' },
     'wa.numero': { t: 'Numéro WhatsApp', d: 'Pré-rempli avec le téléphone de la fiche du client. Huit chiffres pour un numéro tunisien (l\'indicatif 216 est ajouté), ou l\'indicatif du pays devant pour un numéro étranger (+33…). S\'il manquait sur la fiche, celui que tu tapes y est gardé. Un numéro fixe (qui commence par 7) n\'a en général pas WhatsApp.' },
-    'wa.message': { t: 'Message', d: 'Le texte du modèle d\'email de cette pièce (Paramètres → Envois), sans l\'objet. Adapte-le si besoin : ça ne vaut que pour cet envoi. Il arrive dans WhatsApp déjà écrit ; c\'est toi qui appuies sur « Envoyer ».' },
-    'mail.message': { t: 'Message', d: 'Le texte du mail, déjà rempli par le modèle (Paramètres → Envois). Adapte-le si besoin : ça ne vaut que pour cet envoi, et SkanFact ne garde pas ce texte. Il s\'ouvre dans ta messagerie, qui l\'envoie une fois que tu l\'as relu.' },
+    'wa.message': { t: 'Message', d: 'Le texte du modèle d\'email de cette pièce (Réglages → E-mails), sans l\'objet. Adapte-le si besoin : ça ne vaut que pour cet envoi. Il arrive dans WhatsApp déjà écrit ; c\'est toi qui appuies sur « Envoyer ».' },
+    'mail.message': { t: 'Message', d: 'Le texte du mail, déjà rempli par le modèle (Réglages → E-mails). Adapte-le si besoin : ça ne vaut que pour cet envoi, et SkanFact ne garde pas ce texte. Il s\'ouvre dans ta messagerie, qui l\'envoie une fois que tu l\'as relu.' },
     'rel.niveauTel': { t: 'Niveau de la relance', d: 'Proposé d\'après le retard : rappel, relance ou dernière relance. Il sert de trace — colonne « Dernière relance » et historique de la facture. Le niveau de la relance suivante se calcule toujours sur les jours de retard, pas sur celui-ci.' },
     'rel.noteTel': { t: 'Ce qui a été dit', d: 'La réponse du client : une promesse, une date, un désaccord. Elle s\'affiche sous la dernière relance dans les Relances et dans l\'historique de la facture, pour que tu la retrouves avant de rappeler. Le client ne la voit jamais.' },
     'buy.payRate': { t: 'Taux du jour', d: 'Pour une pièce en devise : combien de dinars valait une unité de la devise le jour du règlement — celui qu\'applique ta banque sur l\'avis de débit. Proposé : le taux de la pièce. La banque sort le montant AU TAUX DU JOUR ; le fournisseur est soldé au taux de sa pièce ; payer plus de dinars qu\'elle n\'en porte est une perte de change (655), en payer moins un gain (755). À VÉRIFIER avec ton comptable.' },
@@ -656,15 +656,15 @@
       id: 'demarrer', title: 'Démarrer : tes premiers pas', sub: 'La porte du premier jour, puis chaque étape du panneau d\'accueil',
       body: `
 <p>SkanFact est <b>en ligne</b> : tes documents, tes clients et tes chiffres vivent sur le serveur de SkanFact, hébergé en France (conforme au RGPD), et tu les retrouves depuis n'importe quel ordinateur ou téléphone en te connectant. Les voient ton équipe — les personnes que tu invites —, ton comptable si tu lui confies ton dossier, et l'équipe SkanFact seulement si tu lui ouvres l'accès pour une demande. Les sauvegardes se font toutes seules, chaque nuit : tu n'as rien à faire pour ne rien perdre.</p>
-<p>Au tout premier démarrage, SkanFact t'ouvre une porte à deux battants : <b>découvrir avec un exemple</b> — une entreprise de cinq ans, toute remplie, dont il te fait faire le tour — ou <b>commencer avec ton entreprise</b>. Dans les deux cas, quelques questions la préparent : ton entreprise, ton métier et ce dont tu as besoin — après la découverte, si c'est le battant que tu as choisi. Le reste a ses valeurs d'usage (timbre fiscal de 1 dinar, trente jours de validité et de paiement, pas de retenue à la source) et se règle dans <b>Paramètres → Documents</b>.</p>
-<p>Ces questions <b>se rejouent</b>, préremplies avec tes réponses actuelles : le bouton « Revoir l'assistant de démarrage… » est en tête de <b>Paramètres → Mon entreprise</b>, et la recherche (<kbd>⌘</kbd> <kbd>K</kbd>) le trouve en tapant « assistant ». Les rejouer ne touche aucune de tes pièces.</p>
+<p>Au tout premier démarrage, SkanFact t'ouvre une porte à deux battants : <b>découvrir avec un exemple</b> — une entreprise de cinq ans, toute remplie, dont il te fait faire le tour — ou <b>commencer avec ton entreprise</b>. Dans les deux cas, quelques questions la préparent : ton entreprise, ton métier et ce dont tu as besoin — après la découverte, si c'est le battant que tu as choisi. Le reste a ses valeurs d'usage (timbre fiscal de 1 dinar, trente jours de validité et de paiement, pas de retenue à la source) et se règle dans <b>Réglages → Règles de facturation</b>.</p>
+<p>Ces questions <b>se rejouent</b>, préremplies avec tes réponses actuelles : le bouton « Revoir l'assistant de démarrage… » est en tête de <b>Réglages → Entreprise</b>, et la recherche (<kbd>⌘</kbd> <kbd>K</kbd>) le trouve en tapant « assistant ». Les rejouer ne touche aucune de tes pièces.</p>
 <p>L'accueil affiche ensuite un panneau <b>« Tes premiers pas »</b> tant que l'essentiel n'est pas fait. Chaque ligne y porte son bouton et sa visite guidée (<b>« Me guider »</b>), et son état est <b>déduit de tes données</b> — rien à cocher soi-même. Trois étapes sont marquées <b>facultatif</b> : la découverte, ta facture à ton image et ton comptable. Elles attendent sans jamais passer devant les autres. Voici chaque étape, dans l'ordre du panneau, avec ce qu'il faut savoir.</p>
 <h3>Découvrir SkanFact avec l'exemple (facultatif)</h3>
 <p>Le grand tour, sur cinq ans d'activité fictive : chaque page remplie, chaque bouton expliqué. Clique partout, casse tout, ça n'a aucune importance : <b>tes données sont mises de côté avant</b> — une sauvegarde est prise —, et un bandeau lilas reste affiché sur chaque page tant que l'exemple est chargé. Ce bandeau porte <b>Quitter l'exemple</b>, qui te rend exactement ce que tu avais. N'utilise pas « Tout effacer » pour ça : ce bouton-là efface pour de bon, il ne restaure rien. La découverte se relance à tout moment depuis <b>« Me guider »</b>, en bas du menu.</p>
 <h3>Compléter ta fiche société</h3>
-<p><b>Paramètres → Mon entreprise</b>, au minimum : raison sociale, matricule fiscal, adresse, téléphone, email. Ces informations s'impriment en haut de chaque document — une facture sans matricule fiscal n'est pas conforme. Ajoute ton <b>RIB</b> dans le même écran, bloc <b>Coordonnées bancaires</b> : c'est ce que ton client copiera pour te virer l'argent, relis-le caractère par caractère. Et vérifie tes délais dans <b>Paramètres → Documents</b> : validité des devis et délai de paiement (30 jours est l'usage pour les deux) calculent les dates imprimées.</p>
+<p><b>Réglages → Entreprise</b>, au minimum : raison sociale, matricule fiscal, adresse, téléphone, email. Ces informations s'impriment en haut de chaque document — une facture sans matricule fiscal n'est pas conforme. Ajoute ton <b>RIB</b> dans le même écran, bloc <b>Coordonnées bancaires</b> : c'est ce que ton client copiera pour te virer l'argent, relis-le caractère par caractère. Et vérifie tes délais dans <b>Réglages → Règles de facturation</b> : validité des devis et délai de paiement (30 jours est l'usage pour les deux) calculent les dates imprimées.</p>
 <h3>Ta facture à ton image (facultatif)</h3>
-<p>Ton logo en haut, ton cachet ou ta signature dans la case du bas, et une couleur d'accent pour le numéro et « Net à payer ». La fenêtre <b>« Ta facture à ton image »</b> te montre chaque choix <b>tout de suite, sur ta prochaine facture</b> — son vrai numéro, tes prestations, ton premier client —, sans ouvrir de devis ni rien enregistrer avant ton clic. Les pastilles proposées se lisent toutes sur une page blanche ; une couleur trop claire, SkanFact te le dit avant que tu l'enregistres, parce que c'est ton client qui devrait la lire. Sans logo, ta raison sociale s'écrit à sa place : c'est propre aussi. La même fenêtre s'ouvre depuis <b>Paramètres → Documents → Changer le logo, le cachet ou les couleurs…</b>.</p>
+<p>Ton logo en haut, ton cachet ou ta signature dans la case du bas, et une couleur d'accent pour le numéro et « Net à payer ». La fenêtre <b>« Ta facture à ton image »</b> te montre chaque choix <b>tout de suite, sur ta prochaine facture</b> — son vrai numéro, tes prestations, ton premier client —, sans ouvrir de devis ni rien enregistrer avant ton clic. Les pastilles proposées se lisent toutes sur une page blanche ; une couleur trop claire, SkanFact te le dit avant que tu l'enregistres, parce que c'est ton client qui devrait la lire. Sans logo, ta raison sociale s'écrit à sa place : c'est propre aussi. La même fenêtre s'ouvre depuis <b>Réglages → Modèle de facture</b>.</p>
 <h3>Enregistrer ton premier client</h3>
 <p>Tu n'es pas obligé de commencer par là : le sélecteur de client, dans le devis, porte un bouton <b>« + Nouveau client »</b>. Le matricule fiscal du client est utile dès qu'il s'agit d'une entreprise ; une retenue à la source propre à ce client se règle sur sa fiche, une fois pour toutes.</p>
 <p>Ta liste est déjà dans un tableur, ou dans ton ancien logiciel ? <b>Clients → Importer…</b> : copie tes lignes — avec celle des titres — et colle-les. SkanFact reconnaît les colonnes à leur titre (Nom, Matricule, Téléphone, Email, Adresse…), te montre ce qui entre <b>avant</b> d'écrire quoi que ce soit, ne double jamais un client qui existe déjà — il complète seulement ses cases vides — et nomme chaque ligne qu'il refuse. Un fichier CSV s'ouvre aussi, et « Annuler » défait l'import pendant quelques secondes.</p>
@@ -674,16 +674,16 @@
 <h3>Faire ton premier devis</h3>
 <p>Un devis annonce un prix avant de travailler. Il prend son numéro dès le premier enregistrement, et reste modifiable. Voir <a href="#/aide/devis">Le devis : proposer un prix</a>.</p>
 <h3>Tes données à l'abri</h3>
-<p>Rien à faire : elles sont sur le serveur de SkanFact, copiées chaque nuit, et l'étape se coche d'elle-même. Ce que tu peux faire en plus, quand tu veux : télécharger une copie complète de tes données, dans <b>Paramètres → Données et sécurité → Toutes les données de l'entreprise</b>. Voir <a href="#/aide/donnees">Tes données : où elles sont, et comment les reprendre</a>.</p>
+<p>Rien à faire : elles sont sur le serveur de SkanFact, copiées chaque nuit, et l'étape se coche d'elle-même. Ce que tu peux faire en plus, quand tu veux : télécharger une copie complète de tes données, dans <b>Réglages → Sauvegardes → Toutes tes données</b>. Voir <a href="#/aide/donnees">Tes données : où elles sont, et comment les reprendre</a>.</p>
 <h3>L'envoyer à ton client</h3>
 <p>Le bouton <b>E-mail</b> prépare le message avec le lien de la pièce, et fait passer le devis en « envoyé ». Si tu l'envoies autrement — WhatsApp, impression, main propre — l'application te demande après l'export si elle doit le marquer envoyé : réponds oui, sinon elle ne le relancera jamais et ne le comptera pas dans tes statistiques.</p>
-<p><b>Par WhatsApp</b> : « Plus ▾ → Envoyer par WhatsApp… » (ou le menu « Actions » d'une ligne de la liste) ouvre la conversation du client avec le message déjà écrit — le même texte que l'email, réglé une fois dans Paramètres → Envois. Un lien WhatsApp ne peut pas joindre de fichier : le PDF s'affiche dans son dossier, glisse-le dans la conversation. Le devis passe en « envoyé », et l'historique dit « par WhatsApp ». Une relance part de la même façon, depuis la page Relances.</p>
+<p><b>Par WhatsApp</b> : « Plus ▾ → Envoyer par WhatsApp… » (ou le menu « Actions » d'une ligne de la liste) ouvre la conversation du client avec le message déjà écrit — le même texte que l'email, réglé une fois dans Réglages → E-mails. Un lien WhatsApp ne peut pas joindre de fichier : le PDF s'affiche dans son dossier, glisse-le dans la conversation. Le devis passe en « envoyé », et l'historique dit « par WhatsApp ». Une relance part de la même façon, depuis la page Relances.</p>
 <h3>Transformer un devis accepté en facture</h3>
 <p>Quand le client dit oui, passe le devis en « accepté » : le bouton <b>Facturer ce devis</b> devient le bouton vert de l'écran, et il existe aussi sur chaque ligne de la liste. La facture reprend tout, sans ressaisie. Voir <a href="#/aide/facture">La facture : réclamer ton argent</a>.</p>
 <h3>Confier ton dossier à ton comptable (facultatif)</h3>
 <p><b>Comptabilité → Cabinet</b> : tape le <b>code de son cabinet</b> (il le lit dans SkanFact Cabinet), coche ce que tu lui confies, puis « Confier mon dossier ». Une fois qu'il a accepté, il tient tes livres <b>ici même</b> : il lit tes écritures à jour et valide tes mois. Rien ne lui est envoyé — il n'y a ni paquet ni fichier —, et ses questions te reviennent dans le même onglet, en face de la pièce qu'elles concernent. Voir <a href="#/aide/cabinet">Confier ta comptabilité à ton comptable</a>.</p>
 <h3>Et si tu veux revoir les questions du départ</h3>
-<p>L'assistant se rejoue à tout moment : <b>Paramètres → Mon entreprise → Revoir l'assistant de démarrage…</b>. Tes réponses actuelles y sont déjà inscrites, et aucune de tes pièces n'est touchée.</p>`
+<p>L'assistant se rejoue à tout moment : <b>Réglages → Aide → Revoir l'assistant de démarrage…</b>. Tes réponses actuelles y sont déjà inscrites, et aucune de tes pièces n'est touchée.</p>`
     },
     {
       id: 'devis', title: 'Le devis : proposer un prix', sub: 'Comment il se prépare, s\'envoie et se transforme',
@@ -716,7 +716,7 @@
 <p>Tant que ta facture est un <b>brouillon</b>, elle n'a pas de numéro et tu peux tout changer, ou la supprimer. Au clic sur <b>Émettre</b>, elle reçoit son numéro définitif (FAC-2026-001, FAC-2026-002…) et se verrouille.</p>
 <p>C'est pour ça que le numéro n'est pas donné plus tôt : si les brouillons étaient numérotés, en supprimer un créerait un trou dans la série. Or une numérotation <b>continue, sans trou et dans l'ordre des dates</b> est exactement ce qu'un contrôleur vérifie.</p>
 <h3>Tu facturais déjà avant SkanFact ?</h3>
-<p>Si tu as émis des factures cette année dans un autre logiciel ou sur un carnet, ta série ne doit pas repartir à 001 : deux factures FAC-2026-001 la même année, c'est un doublon. À ta toute première émission, la fenêtre de confirmation propose <b>« Je facturais déjà : continuer ma numérotation… »</b> : tu tapes le numéro de ta dernière facture (47 pour FAC-2026-047), et la prochaine portera 048. Le même réglage vit dans <b>Paramètres → Documents → Numérotation de tes pièces</b>, pour les factures, les avoirs et les devis.</p>
+<p>Si tu as émis des factures cette année dans un autre logiciel ou sur un carnet, ta série ne doit pas repartir à 001 : deux factures FAC-2026-001 la même année, c'est un doublon. À ta toute première émission, la fenêtre de confirmation propose <b>« Je facturais déjà : continuer ma numérotation… »</b> : tu tapes le numéro de ta dernière facture (47 pour FAC-2026-047), et la prochaine portera 048. Le même réglage vit dans <b>Réglages → Règles de facturation → Numérotation</b>, pour les factures, les avoirs et les devis.</p>
 <p>Dès qu'une facture de l'année a reçu son numéro ici, la suite ne se règle plus : SkanFact la tient, c'est ce qui la garde sans trou. <em>À VÉRIFIER avec ton comptable : la façon de reprendre une numérotation commencée ailleurs.</em></p>
 <h3>Je me suis trompé, que faire ?</h3>
 <ul>
@@ -787,7 +787,7 @@
 <p>Certaines entreprises détiennent une <b>attestation d'exonération</b> (ou de non-soumission) de la retenue à la source, valable jusqu'à une date. Tant qu'elle court, on ne leur retient rien.</p>
 <ul>
   <li><b>Ton fournisseur en a une ?</b> Saisis-la sur sa fiche : numéro et dates. Un achat daté dans sa validité propose alors 0 % de retenue, et SkanFact prévient si tu en mets une quand même — ou si l'attestation a expiré avant le règlement.</li>
-  <li><b>Ton entreprise en a une ?</b> Saisis-la dans <b>Paramètres → Mon entreprise → Régime fiscal et TVA</b>. Tes factures sans retenue portent alors la mention « Exonéré de la retenue à la source », avec le numéro et la date de fin : ton client sait qu'il ne doit rien retenir.</li>
+  <li><b>Ton entreprise en a une ?</b> Saisis-la dans <b>Réglages → Entreprise → TVA et régime fiscal</b>. Tes factures sans retenue portent alors la mention « Exonéré de la retenue à la source », avec le numéro et la date de fin : ton client sait qu'il ne doit rien retenir.</li>
 </ul>
 <p>Une attestation a une fin. « À faire » te prévient trente jours avant, pour la tienne comme pour celles de tes fournisseurs. SkanFact ne change jamais un taux tout seul : il le propose et il prévient. <em>À VÉRIFIER avec ton comptable : ce que ton attestation couvre exactement.</em></p>`
     },
@@ -989,13 +989,13 @@
     {
       id: 'caisse', title: 'Vendre au comptoir', sub: 'Scanner, encaisser, imprimer le ticket, et compter le tiroir le soir',
       body: `
-<p>Deux onglets : <b>Vendre</b> et <b>Tickets et bilan du jour</b>. La page apparaît quand le module <b>Caisse</b> est coché (Paramètres → L'application → Ce que l'application t'affiche) ; elle l'est d'office pour le commerce, la restauration et la beauté.</p>
+<p>Deux onglets : <b>Vendre</b> et <b>Tickets et bilan du jour</b>. La page apparaît quand le module <b>Caisse</b> est coché (Réglages → Modules) ; elle l'est d'office pour le commerce, la restauration et la beauté.</p>
 <p>La caisse s'<b>ouvre</b> avant la première vente du jour, par la personne qui la tient, avec le <b>fond de caisse</b> (les espèces déjà dans le tiroir), et se <b>ferme</b> le soir : on compte le tiroir sans voir ce qu'il devrait contenir, et SkanFact fige le <b>Z</b> — les ventes de la session, l'attendu, l'écart. Une caissière qui passe la main à une autre le fait en changeant de caissier, sans fermer la caisse.</p>
 <h3>Avant la première vente</h3>
 <ul>
   <li><b>Créer la caisse</b> : le compte où arrivent les espèces, avec ton fond de caisse. La page le propose tant qu'il n'existe pas — sans lui, les espèces iraient sur ton compte bancaire.</li>
   <li><b>Ton catalogue</b> : la caisse vend les articles du Catalogue, à leur prix. Pour la douchette, donne à chaque article son <b>code-barres</b> (le champ « Code-barres ou référence » de sa fiche : clique dedans et scanne l'étiquette).</li>
-  <li><b>L'imprimante à tickets</b> : SkanFact imprime par la fenêtre d'impression de ton ordinateur. La largeur du papier (80 ou 58 mm) se règle dans Paramètres → Documents → Caisse et tickets.</li>
+  <li><b>L'imprimante à tickets</b> : SkanFact imprime par la fenêtre d'impression de ton ordinateur. La largeur du papier (80 ou 58 mm) se règle dans Réglages → Caisse.</li>
 </ul>
 <h3>Une vente</h3>
 <p>Scanne l'article : il entre dans le ticket, et le curseur revient pour le suivant. Sans douchette, tape son nom ou clique sa case. Une <b>remise</b> sur le ticket se pose avant d'encaisser, en pourcentage ; au-delà du plafond réglé pour la caisse, elle demande le code d'un responsable présent. Choisis le mode — espèces, carte, chèque —, tape au besoin le billet reçu pour lire la monnaie à rendre, puis <b>Encaisser</b> (ou <kbd>⌘</kbd> + <kbd>↵</kbd>). Le ticket prend son numéro (TIC-2026-001…), s'enregistre payé, et « Imprimer le ticket » l'imprime.</p>
@@ -1188,7 +1188,7 @@
 <p>Échéance usuelle : le 15 du mois suivant la fin du trimestre — le jour se règle dans le <a href="#/compta">calendrier fiscal</a>, et la Paie le lit au même endroit. <em>À VÉRIFIER avec ton comptable.</em></p>
 <h3>Le fichier à déposer</h3>
 <p>Un trimestre <b>terminé</b>, <b>« Fabriquer le fichier CNSS… »</b> écrit le fichier de télédéclaration des salaires : sur le portail de la CNSS, tu le déposes au lieu de taper chaque salarié. Il porte le nom que la CNSS exige — <b>ne le renomme pas</b>, le portail refuserait un autre nom.</p>
-<p>Il a besoin de ton <b>matricule d'employeur</b> et de ton <b>code d'exploitation</b> (Paramètres → Mon entreprise), et du <b>numéro d'assuré</b> de chaque salarié. Tant qu'il en manque un, il ne sort pas : la ligne le dit, avec le bouton qui ouvre la bonne fiche. Une identité reprise du nom de la fiche ou un CIN vide ne bloquent pas, ils se signalent. Sur le portail, vérifie que le nombre de salariés et le total sont ceux du tableau avant de valider. <em>À VÉRIFIER : la première fois, avec ton comptable.</em></p>
+<p>Il a besoin de ton <b>matricule d'employeur</b> et de ton <b>code d'exploitation</b> (Réglages → Entreprise), et du <b>numéro d'assuré</b> de chaque salarié. Tant qu'il en manque un, il ne sort pas : la ligne le dit, avec le bouton qui ouvre la bonne fiche. Une identité reprise du nom de la fiche ou un CIN vide ne bloquent pas, ils se signalent. Sur le portail, vérifie que le nombre de salariés et le total sont ceux du tableau avant de valider. <em>À VÉRIFIER : la première fois, avec ton comptable.</em></p>
 <h3>La déclaration annuelle d'employeur</h3>
 <p>Elle porte sur <b>deux choses distinctes</b>, et c'est la source de confusion la plus fréquente :</p>
 <ol>
@@ -1214,7 +1214,7 @@
 <h3>Tu vérifies avant que la pièce se remplisse</h3>
 <p>Ce que l'IA a compris s'affiche <b>case par case</b> : tu corriges ce qui est mal lu, tu valides, et l'écran d'achat se remplit. Tu peux encore tout changer avant d'enregistrer, et la photo reste jointe comme justificatif. L'application ne remplit jamais une pièce sans que tu l'aies relue.</p>
 <h3>Couper la lecture par l'IA</h3>
-<p><b>Paramètres → Données et sécurité → Lecture des factures d'achat — ce qui part, et où</b> la coupe : elle ne se propose plus, et les pièces se joignent et se saisissent à la main.</p>
+<p><b>Réglages → Confidentialité → Lecture des factures d'achat par l'IA</b> la coupe : elle ne se propose plus, et les pièces se joignent et se saisissent à la main.</p>
 <h3>Confier la saisie à ton comptable</h3>
 <p>Si un cabinet tient ton dossier, <b>Confier au cabinet</b> lui envoie la photo dans votre conversation : c'est lui qui la saisit.</p>
 <h3>Conseils de photo</h3>
@@ -1295,7 +1295,7 @@
 <p>La petite flèche sous chaque chiffre le compare à la <b>même période l'année précédente</b>, jamais au mois d'avant. Comparer janvier à décembre ne veut rien dire : décembre est presque toujours plus chargé. Comparer janvier à janvier, oui. La flèche des achats reste grise : acheter plus n'est ni bien ni mal.</p>
 <p>Sur le graphique, les barres grises derrière sont l'année précédente. Les creux qui reviennent au même moment chaque année, c'est ta saisonnalité : le bon moment pour prospecter, c'est deux mois avant le creux, pas pendant.</p>
 <h3>Ventes : factures et comptoir</h3>
-<p>Le chiffre d'affaires se coupe entre tes factures et tes tickets de caisse, chacun avec son <b>panier moyen</b> : celui d'un ticket et celui d'une facture de chantier ne se mélangent pas. Dessous, ce qui se vend le mieux et tes meilleurs clients. L'objectif annuel se règle dans <b>Paramètres → Documents</b> : la barre montre où tu en es, le petit trait où tu devrais en être aujourd'hui.</p>
+<p>Le chiffre d'affaires se coupe entre tes factures et tes tickets de caisse, chacun avec son <b>panier moyen</b> : celui d'un ticket et celui d'une facture de chantier ne se mélangent pas. Dessous, ce qui se vend le mieux et tes meilleurs clients. L'objectif annuel se règle ici même, avec « Se fixer un objectif… » : la barre montre où tu en es, le petit trait où tu devrais en être aujourd'hui.</p>
 <h3>Devis : ce qu'ils deviennent, et pourquoi on refuse</h3>
 <p>Le taux d'acceptation ne compte que les devis <b>tranchés</b> : un devis encore en attente ne le fait pas baisser. Si beaucoup expirent sans réponse, le problème est rarement le prix — c'est qu'il a manqué une relance. Le motif que tu notes quand un client refuse (« Trop cher », « Un concurrent »…) se range dans « Pourquoi les clients refusent » : plusieurs « trop cher » disent quelque chose, mais regarde ta marge avant de baisser tes prix.</p>
 <h3>Clients : ce qu'on te doit</h3>
@@ -1352,7 +1352,7 @@
     {
       id: 'licence', title: 'Ton abonnement', sub: 'L\'essai, les deux offres, et ce qui se passe à l\'échéance',
       body: `
-<p>SkanFact se paie par un abonnement, <b>par entreprise</b> — jamais par utilisateur : toute ton équipe y travaille pour le même prix. Tout se règle dans <b>Paramètres → Ton abonnement</b>, que voient le propriétaire et un administrateur ; les autres rôles voient l'état de l'abonnement, et qui le règle.</p>
+<p>SkanFact se paie par un abonnement, <b>par entreprise</b> — jamais par utilisateur : toute ton équipe y travaille pour le même prix. Tout se règle dans <b>Réglages → Abonnement</b>, que voient le propriétaire et un administrateur ; les autres rôles voient l'état de l'abonnement, et qui le règle.</p>
 <h3>L'essai</h3>
 <p>Une entreprise neuve a <b>trente jours d'essai</b>, tout ouvert, sans carte bancaire. La pastille en bas de la barre de gauche dit combien de jours il reste ; elle passe à l'orange la dernière semaine.</p>
 <h3>Les deux offres</h3>
@@ -1371,15 +1371,15 @@
       id: 'donnees', title: 'Tes données : où elles sont, et comment les reprendre', sub: 'Les sauvegardes de chaque nuit, la copie complète, tes appareils',
       body: `
 <p>Tes données vivent sur le <b>serveur de SkanFact</b>, hébergé en France (conforme au RGPD) — pas sur ton ordinateur. Fermer l'onglet, changer d'ordinateur ou perdre ton téléphone ne les emporte pas : tu te reconnectes, elles sont là.</p>
-<p class="small muted">Tu ne sais pas dans quel onglet des Paramètres un réglage a été rangé ? <b>Ne cherche pas : tape son nom</b> dans le champ de recherche, en haut de la page des Paramètres. Il t'emmène directement dessus.</p>
+<p class="small muted">Tu ne sais pas dans quelle page des Réglages un réglage a été rangé ? <b>Ne cherche pas : tape son nom</b> dans le champ de recherche, en haut de la page des Réglages. Il t'emmène directement dessus.</p>
 <h3>Les sauvegardes de chaque nuit</h3>
-<p>SkanFact copie toutes les données <b>chaque nuit</b>, garde les dernières nuits, et de quoi revenir à n'importe quelle <b>minute</b> des derniers jours. <b>Paramètres → Données et sécurité → Tes sauvegardes</b> dit ce que la surveillance du serveur a vu : la dernière copie de la nuit, la copie de secours dans un second lieu, le dernier essai de restauration. Une copie qui a échoué s'y dit aussi.</p>
+<p>SkanFact copie toutes les données <b>chaque nuit</b>, garde les dernières nuits, et de quoi revenir à n'importe quelle <b>minute</b> des derniers jours. <b>Réglages → Sauvegardes</b> dit ce que la surveillance du serveur a vu : la dernière copie de la nuit, la copie de secours dans un second lieu, le dernier essai de restauration. Une copie qui a échoué s'y dit aussi.</p>
 <h3>Revenir en arrière</h3>
 <p><b>Demander de revenir en arrière…</b>, dans le même panneau, efface tout ce qui a été fait après la minute choisie : ça ne se fait pas d'un clic. Ta demande part au support ; l'équipe SkanFact fait d'abord un essai, qui ne change rien et nomme les pièces numérotées qui disparaîtraient, puis te le dit. Seuls le propriétaire et un administrateur la demandent.</p>
 <h3>Une copie complète, chez toi</h3>
 <p><b>Toutes les données de l'entreprise → Télécharger toutes les données</b> (même onglet) enregistre une copie de tout ce que l'entreprise contient, dans un format ouvert : un fichier que tu ranges où tu veux, lisible sans SkanFact. Le propriétaire et un administrateur la demandent quand ils veulent, y compris en lecture seule : jamais de données en otage.</p>
 <h3>Ton compte et tes appareils</h3>
-<p><b>Paramètres → Ton compte</b> : ton adresse, ton mot de passe, et la double authentification. Un mot de passe oublié se refait depuis la page de connexion. <b>Tes appareils</b>, dans le même onglet, liste les ordinateurs et téléphones où ton compte est ouvert : un appareil perdu ou volé s'y retire.</p>`
+<p><b>Réglages → Compte</b> : ton adresse, ton mot de passe, et la double authentification. Un mot de passe oublié se refait depuis la page de connexion. <b>Tes appareils</b>, dans le même onglet, liste les ordinateurs et téléphones où ton compte est ouvert : un appareil perdu ou volé s'y retire.</p>`
     },
     {
       id: 'gestion', title: 'Bien gérer sa première entreprise', sub: 'Les réflexes qui évitent les mauvaises surprises',
@@ -1408,7 +1408,7 @@
       body: `
 <p>SkanFact est en ligne : toute ton équipe travaille sur la même entreprise, chacun depuis son ordinateur ou son téléphone, en même temps. Il n'y a ni fichier à partager ni synchronisation à attendre : ce que l'un enregistre, l'autre le voit.</p>
 <h3>Inviter quelqu'un</h3>
-<p><b>Paramètres → L'équipe → Inviter quelqu'un…</b> : son adresse e-mail et son rôle. Il reçoit un lien — par e-mail, et la fenêtre te le donne aussi —, qui vaut jusqu'à la date qu'elle dit, une seule fois, pour l'adresse que tu as tapée. Il se connecte avec cette adresse, ou crée son compte avec elle, et rejoint l'entreprise. Le nombre de personnes n'est pas limité, et ne change pas le prix.</p>
+<p><b>Réglages → Équipe → Inviter quelqu'un…</b> : son adresse e-mail et son rôle. Il reçoit un lien — par e-mail, et la fenêtre te le donne aussi —, qui vaut jusqu'à la date qu'elle dit, une seule fois, pour l'adresse que tu as tapée. Il se connecte avec cette adresse, ou crée son compte avec elle, et rejoint l'entreprise. Le nombre de personnes n'est pas limité, et ne change pas le prix.</p>
 <h3>Les rôles</h3>
 <p>Un rôle dit ce que la personne peut faire ; on peut en donner plusieurs à la même personne.</p>
 <ul>
@@ -1460,7 +1460,7 @@
 </ul>
 
 <h3>Ce qui n'est jamais perdu</h3>
-<p>Tes données vivent sur le serveur de SkanFact, pas sur cet appareil : fermer l'onglet, changer d'ordinateur ou perdre ton téléphone ne les emporte pas. Le propriétaire ou un administrateur en télécharge une copie complète quand il veut : Paramètres → Données et sécurité → « Toutes les données de l'entreprise ».</p>`
+<p>Tes données vivent sur le serveur de SkanFact, pas sur cet appareil : fermer l'onglet, changer d'ordinateur ou perdre ton téléphone ne les emporte pas. Le propriétaire ou un administrateur en télécharge une copie complète quand il veut : Réglages → Sauvegardes → « Toutes tes données ».</p>`
     },
     {
       id: 'vocabulaire', title: 'Le vocabulaire', sub: 'Les mots qu\'on emploie sans les expliquer',
@@ -1647,7 +1647,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   // quelque chose — le bouton est la moitié qui manquait.
   // `hash` doit désigner une vraie route : un test le vérifie contre core.PAGES.
   const GESTES = {
-    demarrer: { label: 'Ouvrir les Paramètres', hash: '#/parametres' },
+    demarrer: { label: 'Ouvrir les Réglages', hash: '#/parametres' },
     gestion: { label: 'Aller à l\'accueil', hash: '#/dashboard' },
     devis: { label: 'Voir mes devis', hash: '#/devis' },
     facture: { label: 'Voir mes factures', hash: '#/factures' },
@@ -1676,10 +1676,10 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
     statistiques: { label: 'Voir mes statistiques', hash: '#/stats' },
     // (1.331.0) Un geste peut viser un panneau des Paramètres (`reglage` : l'onglet, puis le panneau) ou un onglet de la
     // Comptabilité (`compta`) : « Ouvrir les Paramètres » déposait en haut de « Ton compte ».
-    donnees: { label: 'Voir tes sauvegardes', hash: '#/parametres', reglage: 'donnees:p-mes-sauvegardes' },
+    donnees: { label: 'Voir tes sauvegardes', hash: '#/parametres', reglage: 'sauvegardes:p-mes-sauvegardes' },
     deux: { label: 'Inviter quelqu\'un', hash: '#/parametres', reglage: 'equipe:p-equipe' },
     partager: { label: 'Voir ton équipe', hash: '#/parametres', reglage: 'equipe:p-equipe' },
-    licence: { label: 'Voir ton abonnement', hash: '#/parametres', reglage: 'abonnement:p-licence' }
+    licence: { label: 'Voir ton abonnement', hash: '#/parametres', reglage: 'abonnement:p-abonnement' }
     // `vocabulaire`, `raccourcis` et `support` n'ont volontairement pas de geste : on ne renvoie
     // nulle part depuis un glossaire, et « Signaler un problème » a déjà son propre bouton.
   };
@@ -1703,7 +1703,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
   // entreprise » des Paramètres). Un onglet absent de sa table garde l'article de la page. Un test
   // confronte chaque onglet nommé ici à la barre qui le porte, et chaque article à ARTICLES.
   const PAR_ONGLET = {
-    parametres: { barre: '#set-tabs', articles: { societe: 'demarrer', documents: 'facture', envois: 'cabinet', donnees: 'donnees', app: 'support' } },
+    parametres: { barre: '#set-tabs', articles: { entreprise: 'demarrer', modele: 'facture', regles: 'facture', efacture: 'facture', caisse: 'caisse', comptable: 'cabinet', sauvegardes: 'donnees', confidentialite: 'donnees', modules: 'gestion', abonnement: 'licence', aide: 'support' } },
     paie: { barre: '#p-tabs', articles: { conges: 'conges', avances: 'conges', registre: 'conges', declarations: 'declarations' } },
     stock: { barre: '#st-tabs', articles: { series: 'series' } },
     compta: { barre: '#c-tabs', articles: { achats: 'achats', tva: 'fiscal', calendrier: 'fiscal', clotures: 'cloture', cabinet: 'cabinet' } }

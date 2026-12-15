@@ -53,10 +53,10 @@ describe('l\'Aide de l\'entreprise, en ligne', () => {
     expect(ARTICLES.filter((a) => faux.test(`${a.title} ${a.sub ?? ''} ${a.body}`)).map((a) => `${a.id} : ${(`${a.title} ${a.sub ?? ''} ${a.body}`.match(faux) || [''])[0]}`)).toEqual([]);
     // Ce qui existe se dit : l'abonnement (son onglet), les sauvegardes de chaque nuit, l'équipe et ses rôles.
     expect(article('licence')?.title).toBe('Ton abonnement');
-    expect(texte(article('licence'))).toContain('Paramètres → Ton abonnement');
+    expect(texte(article('licence'))).toContain('Réglages → Abonnement');
     expect(texte(article('donnees'))).toMatch(/chaque nuit/);
     expect(texte(article('donnees'))).toContain('Toutes les données de l\'entreprise');
-    expect(texte(article('deux'))).toContain('Paramètres → L\'équipe → Inviter quelqu\'un…');
+    expect(texte(article('deux'))).toContain('Réglages → Équipe → Inviter quelqu\'un…');
     for (const r of ['Propriétaire', 'Administrateur', 'Commercial', 'Caissier', 'Magasinier', 'Comptabilité interne', 'Paie', 'Lecture']) expect(texte(article('deux'))).toContain(r);
     expect(texte(article('conges'))).toContain('Note la demande');
     expect(texte(article('paie'))).toMatch(/Pointer.*Les bulletins.*Payer.*Déclarer/);
