@@ -36324,6 +36324,26 @@ prouver $'V10HR les dates AAAAMMJJ du FEC ne se lisent plus' modules/socle/moteu
   $'if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
   $'if (false && m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
   $'les dates collées : AAAAMMJJ'
+prouver $'V10HS la fiche face à la pièce écrit un total qui n\'est pas celui lu sans un mot' modules/socle/ecrans/cabinet/app-2.js \
+  $'    if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(' \
+  $'    if (false && !await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(' \
+  $'la pièce lue contre la saisie'
+prouver $'V10HT la grille écrit au nom d\'un autre fournisseur que celui de la pièce sans un mot' modules/socle/ecrans/cabinet/app-2.js \
+  $'        if (!await confirmerEcartsSx(p.depuisClasseur && p.depuisClasseur.nom, ecarts))' \
+  $'        if (false && !await confirmerEcartsSx(p.depuisClasseur && p.depuisClasseur.nom, ecarts))' \
+  $'la pièce lue contre la saisie'
+prouver $'V10HU l\'écart de total n\'est pas compté' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (t > 0 && o.total != null && Math.abs(' \
+  $'if (false && t > 0 && o.total != null && Math.abs(' \
+  $'la pièce lue contre la saisie'
+prouver $'V10HV l\'écart de fournisseur n\'est pas compté' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (mots.length && !mots.some(m => normSx(o.noms).includes(m)))' \
+  $'if (false && mots.length && !mots.some(m => normSx(o.noms).includes(m)))' \
+  $'la pièce lue contre la saisie'
+prouver $'V10HW un total tapé à la main se dit encore « lu »' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (lu) { lu.textContent = \'\'; lu.className = \'sx-src\'; } }' \
+  $'if (false && lu) { lu.textContent = \'\'; lu.className = \'sx-src\'; } }' \
+  $'la pièce lue contre la saisie'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -81,6 +81,9 @@ describe('la banque que le cabinet suit, vue chez la gérante (1.390.239)', () =
     const erreurs: string[] = [];
     const p = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));
+    // Le cabinet s'apprend APRÈS le premier dessin de la Trésorerie, à coup sûr : sur une machine lente comme sur une
+    // rapide (la preuve « appris après le dessin » restait verte quand la réponse arrivait avant le dessin).
+    await p.route('**/messages/attente*', async (r) => { await new Promise((ok) => setTimeout(ok, 2500)); await r.continue().catch(() => undefined); });
     await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, client);
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/tresorerie`);
     await p.reload();

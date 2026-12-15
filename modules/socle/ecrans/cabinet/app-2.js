@@ -3622,6 +3622,28 @@
     p.touchee = true;
     return true;
   }
+  // (1.390.278, essai B n° 9) Le garde-fou entre la photo et la saisie : ce que SkanFact a lu sur la pièce (total, numéro,
+  // fournisseur) face à ce qui va s'écrire. Un écart se dit AVANT d'écrire et n'interdit rien : la lecture peut se tromper.
+  function ecartsLuSx(lu, o) {
+    if (!lu) return [];
+    const out = [], t = lu.total && (!lu.devise || lu.devise === 'TND') ? montantDe(lu.total) : 0;
+    if (t > 0 && o.total != null && Math.abs(Math.abs(o.total) - t) >= 0.0005) out.push(`le total : la pièce dit <b>${esc(dtCd(t))} DT</b>, l'écriture <b>${esc(dtCd(Math.abs(o.total)))} DT</b>`);
+    const n = normSx(lu.numero || '');
+    if (n && !normSx(o.numeros).includes(n)) out.push(`le numéro : la pièce porte le n° <b>${esc(lu.numero)}</b>, ${o.piece ? `l'écriture le n° <b>${esc(o.piece)}</b>` : 'l\'écriture n\'en porte aucun'}`);
+    const mots = sansAccentsCl(lu.fournisseur || '').split(/[^a-z0-9]+/).filter(m => m.length >= 3 && !/^(sarl|suarl|ste|societe|ets|etablissements|cie|les|des)$/.test(m));
+    if (mots.length && !mots.some(m => normSx(o.noms).includes(m))) out.push(`le fournisseur : la pièce dit <b>${esc(lu.fournisseur)}</b>, l'écriture ne le nomme pas`);
+    return out;
+  }
+  const confirmerEcartsSx = (nom, ecarts) => !ecarts.length || confirmDialog(ecarts.length > 1 ? 'La pièce ne dit pas la même chose' : 'La pièce dit autre chose',
+    `<p>Ce que SkanFact a lu sur <b>${esc(nom || 'la pièce')}</b> ne correspond pas à cette écriture :</p><ul>${ecarts.map(x => `<li>${x}</li>`).join('')}</ul><p class="small muted">La lecture peut se tromper : si l'écriture est juste, enregistre-la ; sinon, corrige avant d'écrire.</p>`,
+    'L\'enregistrer quand même', false, 'Corriger');
+  // La pièce jointe de la grille (venue de Pièces reçues ou de « Face à la pièce ») et ce qu'on y a lu.
+  function luDeLaGrilleSx(dossier, dc) {
+    const s = livresState;
+    if (!dc || !s.livre) return null;
+    const x = modeleCl(dossier, String(s.annee), s.livre).find(y => (y.p && dc.message === y.p.id) || (y.doc && dc.doc === y.doc.id));
+    return (x && x.lu) || null;
+  }
   function cotePieceSx(dossier, P) {
     if (!P.pret || !P.liste.length) return '';
     const x = P.liste.find(y => y.k === sxState.sel) || P.liste[0];
@@ -3721,6 +3743,7 @@
     // (S4) Le même fournisseur, le même numéro : déjà au livre, on le dit avant d'écrire.
     const deux = f.numero && ecrituresSx().find(y => achatSx(y) && normSx(nomTiersSx(y)) === normSx(f.four) && `${y.libelle || ''} ${y.piece || ''}`.includes(f.numero));
     if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.piece || 'Une écriture')} du ${esc(fmtJourCourt(deux.date))} porte déjà le numéro <b>${esc(f.numero)}</b> de ${esc(f.four)}. L'écrire encore compterait la facture deux fois.</p>`, 'L\'écrire quand même')) return;
+    if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(x.lu, { total: f.devise ? null : E.ttc / 1000, numeros: `${f.numero || ''} ${f.piece || ''}`, piece: f.numero || f.piece, noms: f.four || '' }))) { const c = $('#sx-ttc'); if (c) c.focus(); return; }
     const ok = el && $$('#sx-ok, #sx-ok-valider', el); if (ok) ok.forEach(b => { b.disabled = true; });
     const banque = !f.devise && !f.avoir && f.paye ? ligneBanqueSx(E.ttc, f.date) : null;
     try {
@@ -3909,7 +3932,7 @@
       const r = $('#sx-refus', zone); if (r) { const E = ecritureSx(f); r.hidden = !E.refus; r.textContent = E.refus ? E.refus[1] : ''; }
     };
     if (f) {
-      const champ = (id, k, lire) => { const c = $(id, zone); if (c) c.addEventListener('input', () => { f[k] = lire ? lire(c.value) : c.value; c.classList.remove('sx-ko'); c.removeAttribute('aria-invalid'); if (k === 'four' || k === 'ttc' || k === 'date' || k === 'timbre') { f[`${k}Src`] = ''; } majEcriture(); }); };
+      const champ = (id, k, lire) => { const c = $(id, zone); if (c) c.addEventListener('input', () => { f[k] = lire ? lire(c.value) : c.value; c.classList.remove('sx-ko'); c.removeAttribute('aria-invalid'); if (k === 'four' || k === 'ttc' || k === 'date' || k === 'timbre') { f[`${k}Src`] = ''; const lu = c.closest('.sx-fi-r') && c.closest('.sx-fi-r').querySelector('.sx-src'); if (lu) { lu.textContent = ''; lu.className = 'sx-src'; } } majEcriture(); }); };
       champ('#sx-four', 'four'); champ('#sx-ttc', 'ttc'); champ('#sx-timbre', 'timbre'); champ('#sx-mdev', 'montantDev'); champ('#sx-taux', 'taux'); champ('#sx-tva-autre', 'tvaAutre'); champ('#sx-piece', 'piece');
       const dt = $('#sx-date', zone);
       // (1.342.0) La date tapée n'est plus celle d'arrivée : l'avertissement « mets celle de la pièce » se tait, il restait là.
@@ -4783,6 +4806,9 @@
           `<p>Cette écriture porte les comptes <b>${esc([...new Set(etrange.comptes)].join(', '))}</b>, ceux d'une pièce ${esc(etrange.quoi)}, dans le journal ${esc(etrange.ici)} (${esc(p.journal)}). C'est souvent un journal mal choisi.</p>`,
           'L\'enregistrer quand même', false, 'Changer le journal')) { if (j) j.focus(); return; }
       }
+      { const L = ecr.lignes || [], c40 = L.filter(l => /^40/.test(String(l.compte))).reduce((t, l) => t + montantDe(l.credit) - montantDe(l.debit), 0);
+        const ecarts = ecartsLuSx(luDeLaGrilleSx(dossier, p.depuisClasseur), { total: c40 || L.reduce((t, l) => t + montantDe(l.debit), 0), numeros: `${ecr.piece || ''} ${ecr.libelle || ''} ${L.map(l => l.libelle || '').join(' ')}`, piece: ecr.piece, noms: `${ecr.libelle || ''} ${L.map(l => `${l.libelle || ''} ${l.tiers || ''}`).join(' ')}` });
+        if (!await confirmerEcartsSx(p.depuisClasseur && p.depuisClasseur.nom, ecarts)) { if (lb) lb.focus(); return; } }
       const deux = doublonDe() || doublonAilleurs();
       if (deux && !await confirmDialog('Déjà au livre ?', `<p>${esc(deux.journal)} ${esc(deux.piece)} du ${esc(fmtJour(deux.date))} porte déjà ce numéro. L'enregistrer encore compterait la pièce deux fois.</p>`, 'L\'enregistrer quand même')) return;
       // (plateforme) 1.105.0 — sans réseau, valider attend le serveur : on le dit avant d'écrire, la pièce reste ici.

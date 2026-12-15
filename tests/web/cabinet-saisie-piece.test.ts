@@ -506,6 +506,58 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
   // (1.390.10, issue 6, CAB-6) Une quatrième décimale tapée : la case montre le millime, et une note reste SOUS la grille
   // tant que la case n'est pas retouchée — pareil « Au kilomètre » et « Une écriture à la main » (au kilomètre, rien ne
   // le disait ; à la main, un message passager à coche verte le présentait comme une réussite).
+  it('(1.390.278) la pièce lue contre la saisie : un total ou un fournisseur qui ne correspond pas se dit avant d\'écrire, dans la fiche et dans la grille', async () => {
+    const { associe, cab, ent } = await laBoulangerie();
+    const ecrituresAC = async () => ((await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, associe)).corps.ecritures as Ecriture[]).filter((e) => e.journal === 'AC' && e.lignes.some((l) => l.compte === '6066'));
+    // La grille, depuis Pièces reçues : le ticket lu (Total Ennasr, 85,000) saisi au nom d'un autre fournisseur. « Corriger » n'écrit rien.
+    const { p: q, erreurs: e2 } = await ouvrir(associe, cab.id, ent);
+    await q.evaluate((x) => { location.hash = `#/pieces/${encodeURIComponent(x)}`; }, ent);
+    await q.locator('#page-pieces .pc-r[data-piece]').filter({ hasText: 'ticket-carburant-24-09' }).click({ timeout: 20_000 });
+    await expect.poll(() => q.locator('#pc-geste').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^Saisir/);
+    await q.locator('#pc-geste').click();
+    await q.locator('#sa-date').waitFor({ timeout: 15_000 });
+    await q.locator('#sa-libelle').fill('Carburant Shell');
+    await q.locator('#sa-piece').fill('T-24');
+    await q.locator('#sa-lignes input[data-k="compte"]').nth(0).fill('6066');
+    await q.locator('#sa-lignes input[data-k="debit"]').nth(0).fill('85,000');
+    await q.locator('#sa-lignes input[data-k="compte"]').nth(1).fill('532');
+    await q.locator('#sa-lignes input[data-k="credit"]').nth(1).fill('85,000');
+    await q.locator('#sa-lignes input[data-k="credit"]').nth(1).press('Tab');
+    await q.locator('#sa-ok').click();
+    const fen2 = q.locator('#modal-root .modal').last();
+    await expect.poll(() => fen2.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/le fournisseur : la pièce dit Total Ennasr, l'écriture ne le nomme pas/);
+    expect(net(await fen2.innerText())).not.toMatch(/le total/);
+    await fen2.getByRole('button', { name: 'Corriger', exact: true }).click();
+    expect(await q.evaluate(() => document.activeElement?.id)).toBe('sa-libelle');
+    expect(await ecrituresAC()).toEqual([]);
+    expect(e2).toEqual([]);
+    const { p, erreurs } = await ouvrir(associe, cab.id, ent);
+    // La fiche, face au ticket lu (Total Ennasr, 85,000) : 58,000 tapé par erreur.
+    await puce(p, 'Total Ennasr').click();
+    await expect.poll(() => p.locator('#sx-four').inputValue()).toBe('Total Ennasr');
+    await p.locator('#sx-compte').fill('6066');
+    await p.locator('#sx-compte').press('Escape');
+    await p.locator('#sx-ttc').fill('58,000');
+    await p.locator('#sx-ttc').press('Tab');
+    // Tapé à la main, le total ne se dit plus « lu ».
+    expect(net(await p.locator('#sx-ttc').locator('xpath=ancestor::*[contains(@class,"sx-fi-r")][1]').locator('.sx-src').innerText())).toBe('');
+    await p.locator('#sx-ok').click();
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fen.innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^La pièce dit autre chose Ce que SkanFact a lu sur .* ne correspond pas à cette écriture : le total : la pièce dit 85,000 DT, l'écriture 58,000 DT La lecture peut se tromper/);
+    await p.screenshot({ path: path.join(PHOTOS, 'saisie-piece-ecart-lu.png') });
+    await fen.getByRole('button', { name: 'Corriger', exact: true }).click();
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('sx-ttc');
+    expect(await ecrituresAC()).toEqual([]);
+    // Juste : rien ne se demande, l'achat s'écrit.
+    await p.locator('#sx-ttc').fill('85,000');
+    await p.locator('#sx-ttc').press('Tab');
+    await p.locator('#sx-ok').click();
+    await expect.poll(async () => (await ecrituresAC()).length, { timeout: 15_000 }).toBe(1);
+    expect(await p.locator('#modal-root .modal').count()).toBe(0);
+    expect(erreurs).toEqual([]);
+
+  }, 180_000);
+
   it('quatre décimales tapées : l\'arrondi au millime se dit sous la grille, dans les deux saisies', async () => {
     const { associe, cab, ent } = await laBoulangerie();
     const { p, erreurs } = await ouvrir(associe, cab.id, ent);
