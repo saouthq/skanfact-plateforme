@@ -233,6 +233,7 @@
     'bq.eDate': { t: 'La date', d: 'Celle de la ligne du relevé : c\'est elle qui permet de rapprocher l\'écriture de sa ligne.' },
     'bq.eLibelle': { t: 'Le libellé', d: 'Repris du relevé. Il se corrige librement : le rapprochement ne tient que le compte, le montant et la date.' },
     'bq.eContrepartie': { t: 'La contrepartie', d: 'Le compte en face de la banque (606, 411…). Son nom s\'affiche dessous ; un compte que le dossier n\'a jamais servi est ajouté à son plan.' },
+    'ao.compte': { t: 'Le compte où va le solde', d: 'Le compte qui explique d\'où vient l\'argent du solde de départ : un apport, un emprunt, un report… Le compte d\'attente (47…) n\'y va pas.' },
     'bq.rCompte': { t: 'Le compte bancaire', d: 'Le compte de classe 5 du livre que ce relevé rapproche (532 en général).' },
     'bq.rBanque': { t: 'La banque', d: 'Son nom retient l\'association de ses colonnes : le relevé suivant de la même banque s\'importe sans rien associer.' },
     'bq.rDebut': { t: 'Le solde au début', d: 'Celui imprimé sur le relevé. Avec le solde de fin, il vérifie que le fichier est complet : un relevé qui ne se boucle pas n\'entre pas.' },

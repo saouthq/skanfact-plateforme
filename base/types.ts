@@ -293,6 +293,7 @@ export interface BaseDeDonnees {
     payee_le: string | null;
     payee_par: string | null;
     ecriture: string | null;
+    premier_depot_le: string | null;
   };
   'compta.ecriture': {
     id: Generated<string>;

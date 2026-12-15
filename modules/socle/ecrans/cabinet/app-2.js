@@ -1084,7 +1084,7 @@
     });
     const d0 = KC.round3(Number(EC.premierR.soldeDebut) - EC.livreAvantPremier);
     if (d0) {
-      pistes.push(`<div class="bqp-pi"><b>Le premier relevé ne part pas du solde du livre</b><span>le relevé du ${esc(fmtJour(EC.premier))} commence à ${esc(money(EC.premierR.soldeDebut))} ; le livre ${esc(R.compte)} disait ${esc(money(EC.livreAvantPremier))} la veille (${esc(money(d0))} d'écart) : le solde d'ouverture du compte, ou des relevés d'avant qui manquent.</span></div>`);
+      pistes.push(`<div class="bqp-pi"><b>Le premier relevé ne part pas du solde du livre</b><span>le relevé du ${esc(fmtJour(EC.premier))} commence à ${esc(money(EC.premierR.soldeDebut))} ; le livre ${esc(R.compte)} disait ${esc(money(EC.livreAvantPremier))} la veille (${esc(money(d0))} d'écart) : le solde d'ouverture du compte, ou des relevés d'avant qui manquent.</span><button type="button" class="btn btn-sm" id="bq-reprendre-soldes" title="Le solde de départ du compte ${esc(R.compte)} se pose dans la balance d'ouverture de l'exercice">Reprendre les soldes d'ouverture…</button></div>`);
     }
     EC.ruptures.forEach(p => {
       pistes.push(`<div class="bqp-pi"><b>Un relevé ne commence pas où le précédent finit</b><span>fin du ${esc(fmtJour(p.avant.au))} : ${esc(money(p.avant.soldeFin))} · début du ${esc(fmtJour(p.apres.du))} : ${esc(money(p.apres.soldeDebut))}. Des mouvements entre les deux ne sont dans aucun relevé.</span></div>`);
@@ -1431,6 +1431,7 @@
       redessiner();
       const n2 = $('#bq-cherche'); if (n2) { n2.scrollIntoView({ behavior: 'smooth', block: 'center' }); n2.focus(); }
     });
+    sur('#bq-reprendre-soldes', () => repriseForm(root, dossier));
     sur('#bq-regles', () => ouvrirReglesBq(root, dossier, R));
     sur('#bq-revoir', () => { banqueState.revoir = R.id; redessiner(); });
     sur('#bq-annuler', async () => {
@@ -5504,6 +5505,16 @@
           { hors: true, apres: async () => {} });
         } });
     }
+    // (1.390.286, essai B n° 95) Le solde de départ d'un compte que le client ouvre arrive au compte d'attente (« à affecter :
+    // apport, retrait de la banque ou solde déjà repris ») ; rien ne disait comment l'affecter. Une OD du même jour le sort
+    // du compte d'attente vers le compte choisi : l'écriture d'ouverture reste celle du client (elle se recalcule s'il
+    // change son solde), et l'affectation se relit au livre.
+    const attenteOuv = affectationOuverture(e);
+    if (attenteOuv && e.statut !== 'extournee') {
+      a.push({ icon: 'texte', label: 'Affecter le solde de départ…', court: 'Affecter…',
+        hint: `${money(attenteOuv.montant)} au compte d'attente ${attenteOuv.compte} : apport, capital, ou solde déjà repris`,
+        run: () => affecterOuvertureForm(root, dossier, e, attenteOuv) });
+    }
     // (plateforme) 1.189.0 — une question au client sur CETTE écriture, posée d'ici (la fenêtre de la révision) : elle porte
     // l'écriture, sa pièce et sa période ; « Envoyer maintenant » ou « Garder pour l'envoi groupé ».
     if (!dossier.manual && e.statut !== 'extournee') {
@@ -5519,6 +5530,62 @@
     }
     if (detruire) a.push({ sep: true }, detruire);
     return a;
+  }
+
+  // L'écriture d'ouverture d'un compte de trésorerie, tant que son compte d'attente n'est pas affecté : sa ligne au 47…
+  // et son montant ; null sinon (ou si une affectation du même jour, du même montant, est déjà au livre).
+  function affectationOuverture(e) {
+    if (!/^Solde de départ\b/.test(String(e.libelle || '')) || (e.lignes || []).length !== 2) return null;
+    const l = e.lignes.find(x => /^47/.test(String(x.compte || '')));
+    const autre = e.lignes.find(x => x !== l);
+    if (!l || !autre) return null;
+    const montant = Number(l.credit) || Number(l.debit) || 0;
+    if (!montant) return null;
+    const deja = ((livresState.livre && livresState.livre.ecritures) || []).some(x => x.id !== e.id && x.date === e.date
+      && /^Affectation du solde de départ\b/.test(String(x.libelle || '')) && x.statut !== 'extournee' && !x.contrepassee
+      && (x.lignes || []).some(y => y.compte === l.compte && KC.round3((Number(y.debit) || 0) + (Number(y.credit) || 0) - montant) === 0));
+    return deja ? null : { compte: String(l.compte), montant, auCredit: Number(l.credit) > 0, tresorerie: String(autre.compte) };
+  }
+  function affecterOuvertureForm(root, dossier, e, att) {
+    const s = livresState;
+    const nom = String(e.libelle || '').replace(/^Solde de départ\s*—\s*/, '').replace(/\s*\(à affecter[^)]*\)\s*$/, '');
+    // Comptes à vérifier avec le plan du dossier (À VÉRIFIER) : la case « Autre compte » reste ouverte.
+    const choix = [
+      { k: 'apport', compte: '4421', lib: 'Un apport de l\'associé en compte courant', aide: 'l\'argent mis par l\'associé, à lui rendre un jour' },
+      { k: 'capital', compte: '101', lib: 'Le capital versé à la création', aide: 'le dépôt du capital, à la constitution' },
+      { k: 'repris', compte: att.tresorerie, lib: 'Déjà dans les soldes d\'ouverture repris', aide: `le compte ${att.tresorerie} compterait deux fois : l'affectation le ramène` },
+      { k: 'autre', compte: '', lib: 'Un autre compte', aide: '' }];
+    modal(`<h2>Affecter le solde de départ${nom ? ` de ${esc(nom)}` : ''}</h2>
+      <p class="small muted">${esc(money(att.montant))} attendent au compte d'attente ${esc(att.compte)} depuis le ${esc(fmtJour(e.date))}.
+      D'où vient cet argent ? Une opération diverse du même jour le sort du compte d'attente ; l'écriture d'ouverture ne bouge pas.</p>
+      <form id="ao" style="display:grid;gap:10px;margin-top:12px">${choix.map((c, i) => `<label style="display:flex;gap:10px;align-items:baseline;cursor:pointer"><input type="radio" name="k" value="${c.k}"${i ? '' : ' checked'}>
+        <span><b>${esc(c.lib)}</b>${c.compte ? ` <span class="muted">(${esc(c.compte)})</span>` : ''}${c.aide ? `<small class="muted"> — ${esc(c.aide)}</small>` : ''}</span></label>`).join('')}
+        <label class="field" id="ao-autre" hidden>${lbl('Compte', 'ao.compte')}<input name="compte" class="num" style="width:8em" placeholder="4421"></label></form>
+      <p class="small muted mt">Elle arrive au <b>brouillard</b> (pièce OUVERTURE), à valider avec l'ouverture.</p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button>
+        <button class="btn btn-primary" id="ok">Passer au brouillard</button></div>`,
+    (rm, close) => {
+      const lu = () => { const k = (($('input[name=k]:checked', rm) || {}).value) || 'apport'; const c = choix.find(x => x.k === k);
+        return { k, compte: k === 'autre' ? String(($('[name=compte]', rm) || {}).value || '').trim() : c.compte }; };
+      $$('input[name=k]', rm).forEach(r => { r.onchange = () => { $('#ao-autre', rm).hidden = lu().k !== 'autre'; if (lu().k === 'autre') $('[name=compte]', rm).focus(); }; });
+      $('#ok', rm).onclick = async () => {
+        const c = lu();
+        if (!/^\d{2,}$/.test(c.compte)) { toast('Écris le numéro du compte où va ce solde (au moins deux chiffres).', 'error'); const x = $('[name=compte]', rm); if (x) x.focus(); return; }
+        if (c.compte === att.compte) { toast(`Le compte ${att.compte} est le compte d'attente lui-même : choisis le compte où va le solde.`, 'error'); return; }
+        const lib = `Affectation du solde de départ${nom ? ` — ${nom}` : ''}`.slice(0, 200);
+        const m = att.montant;
+        const ec = { date: e.date, journal: 'OD', piece: 'OUVERTURE', libelle: lib, source: 'saisie', pieceJointe: null,
+          lignes: [{ compte: att.compte, libelle: lib, debit: att.auCredit ? m : 0, credit: att.auCredit ? 0 : m },
+            { compte: c.compte, libelle: lib, debit: att.auCredit ? 0 : m, credit: att.auCredit ? m : 0 }] };
+        const b = $('#ok', rm); b.disabled = true;
+        try {
+          const res = await api.saisir(dossier.id, s.annee, ec);
+          s.livre = res.livre; close();
+          toast(`Solde de départ affecté au ${c.compte} : ${money(m)} au brouillard, à valider.`);
+          await drawLivres(root, dossier);
+        } catch (err) { toast(plainError(err), 'error'); b.disabled = false; }
+      };
+    });
   }
 
   async function extournerEcriture(root, dossier, e) {

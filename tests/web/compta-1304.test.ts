@@ -290,6 +290,13 @@ describe('la Comptabilité 1.304.0 : la période validée par le cabinet dite da
     await p.locator('#ecr-od-demander').click();
     await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/comptable');
     expect(await ecrituresDe(ent, leila, 'OD-2026-001')).toEqual([expect.objectContaining({ date: '2026-09-12', statut: 'validee', type: 'operation_diverse' })]);
+    // (1.390.286, essai B n° 103) La Trésorerie dit ce que ses soldes comptent, et où se lit ce que le cabinet saisit.
+    await p.evaluate(() => { location.hash = '#/tresorerie'; });
+    await p.locator('#view [data-tab="position"]').first().click({ timeout: 15_000 });
+    await expect.poll(async () => net(await p.locator('#tr-note-cabinet').innerText().catch(() => '')), { timeout: 15_000 })
+      .toBe('Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans Comptabilité › Écritures.');
+    await p.locator('#tr-vers-ecritures').click();
+    await expect.poll(() => p.locator('#c-tabs [data-tab="ecritures"].active').count(), { timeout: 15_000 }).toBe(1);
     // Mourad reprend un temps sa comptabilité (le cabinet garde la paie) : il supprime l'opération en double, la question dit
     // l'annulation chez le cabinet, le message part. Puis il la lui confie de nouveau.
     expect((await api('PUT', `/entreprises/${ent}/mandat/perimetre`, mourad, { perimetre: ['paie'] })).statut).toBe(200);

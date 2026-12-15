@@ -3033,16 +3033,16 @@
   // texte : deux recherches sur les mêmes pièces ne donnent qu'une réponse.
   const pieceCorrespond = (p, q) => !q || `${(p.fichier && p.fichier.nom) || ''} ${p.de || ''} ${p.texte || ''} ${p.demande || ''} ${p.achat || ''} ${p.vente || ''} ${(((S && S.dossiers) || []).find(x => x.id === p.entreprise) || { name: 'Dossier retiré' }).name}`
     .toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').includes(sansAccentsCl(q));
+  // (1.390.286, essai A) Le NOM du fichier passe avant le texte de la demande : « facture-steg-janvier.pdf » envoyée en réponse
+  // à « tes relevés de janvier et la facture STEG » se lisait « relevé » (le mot de la demande), et n'avait plus d'issue.
+  const genreDuTexte = t => /relev/i.test(t) ? 'releve' : /ticket|re[çc]u[-_ ]/i.test(t) ? 'ticket'
+    : /contrat|bail|attestation|statut|assurance|registre|patente|kbis/i.test(t) ? 'doc' : /factur|\bfac\b|\bfac[-_ ]?\d/i.test(t) ? 'achat' : '';
   function genrePiece(p) {
-    const nom = `${p.fichier.nom} ${p.demande || ''}`;
     if (p.achat) return 'rangee';
     // (1.390.158, PONT-7) Jointe par le client à une de ses VENTES (la copie d'un chèque, un avis de virement) : ce n'est pas
     // un achat à saisir, elle se range.
     if (p.vente) return 'doc';
-    if (/relev/i.test(nom)) return 'releve';
-    if (/ticket|re[çc]u[-_ ]/i.test(nom)) return 'ticket';
-    if (/contrat|bail|attestation|statut|assurance|registre|patente|kbis/i.test(nom)) return 'doc';
-    return 'achat';
+    return genreDuTexte(String(p.fichier.nom || '')) || genreDuTexte(String(p.demande || '')) || 'achat';
   }
   const quandPc = (iso, long) => {
     const d = new Date(iso);
@@ -9049,7 +9049,7 @@
       <tbody>${rubriques}
         <tr class="dc-rub"><th colspan="5">Récapitulatif : ce qui se paie <span class="dc-ar" lang="ar" dir="rtl">خلاصة الأداءات والمعاليم الواجب دفعها</span></th></tr>
         ${recap}
-        <tr class="dc-total"><td>Total de la déclaration${sans ? `<div class="small muted dc-raison">${esc(sans)}</div>` : ''}${f.aDecaisser != null ? `<div class="small muted dc-raison">Dont ${esc(money(f.aDecaisser))} portés au compte ${esc(d.comptes.aPayer)} par l'écriture du mois (TVA, timbre, retenues opérées) ; le reste se verse depuis les comptes de la paie.</div>` : ''}</td>
+        <tr class="dc-total"><td>Total de la déclaration${sans ? `<div class="small muted dc-raison">${esc(sans)}</div>` : ''}${f.alerteCaisse ? `<div class="small warn-text dc-raison" id="dc-alerte-caisse">${esc(f.alerteCaisse)}</div>` : ''}${f.aDecaisser != null ? `<div class="small muted dc-raison">Dont ${esc(money(f.aDecaisser))} portés au compte ${esc(d.comptes.aPayer)} par l'écriture du mois (TVA, timbre, retenues opérées) ; le reste se verse depuis les comptes de la paie.</div>` : ''}</td>
           <td></td><td></td><td class="r nw">${boutonCopie('total', f.total, 'Total de la déclaration')}</td><td></td></tr>
         <tr class="dc-rub"><th colspan="5">Hors de ce formulaire</th></tr>
         ${f.horsFormulaire.map(l => ligneFormulaire(l, etat) + sous(l)).join('')}
@@ -10437,7 +10437,12 @@
         // (1.387.6) La période signée est celle qu'on a CHOISIE, pas celle du dernier dossier lu : signer pendant que la
         // période choisie se charge signait le compte sur l'ancienne.
         const r = await api.signerCompte({ dossierId: dossier.id, annee: s.annee, periode: s.revPeriode || s.revision.dossier.periode, compte: id, revu });
-        s.livre = r.livre; toast(r.revu ? `Compte ${id} signé.` : `Signature retirée sur ${id}.`); relire();
+        // (1.390.286, essai A) « Signer » ne demandait rien et ne s'annonçait que d'un mot : la signature se répare, le bandeau
+        // offre « Annuler » (règle 7.12.0), et dit ce qu'elle engage.
+        s.livre = r.livre;
+        if (r.revu) toastUndo(`Compte ${id} signé : revu et juste pour la période.`, () => signer(id, false));
+        else toast(`Signature retirée sur ${id}.`);
+        relire();
       } catch (e) { toast(plainError(e), 'error'); }
     };
     // (1.348.0) Signer est le geste de la feuille maîtresse : un bouton sur la ligne, pas un menu puis un choix.

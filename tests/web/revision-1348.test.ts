@@ -142,9 +142,15 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     await p.locator('#rv-periode').selectOption(String(an));
     await ligne.getByRole('button', { name: 'Signer', exact: true }).click();
     lent = false;
-    await expect.poll(() => p.locator('#toast').innerText().catch(() => ''), { timeout: 15_000 }).toContain('Compte 532 signé.');
+    await expect.poll(() => p.locator('#toast').innerText().catch(() => ''), { timeout: 15_000 }).toContain('Compte 532 signé : revu et juste pour la période.');
     await expect.poll(async () => net(await p.locator('#view table.list tbody tr').filter({ has: p.locator('[data-rowmenu="RV:532"]') }).innerText().catch(() => '')), { timeout: 15_000 }).toContain('revu');
     expect(await p.locator('#view table.list tbody tr').filter({ has: p.locator('[data-rowmenu="RV:532"]') }).getByRole('button', { name: 'Signer', exact: true }).count()).toBe(0);
+    // (1.390.286, essai A) « Signer » ne demandait rien : la signature se répare, le bandeau offre « Annuler ».
+    const signer532 = () => p.locator('#view table.list tbody tr').filter({ has: p.locator('[data-rowmenu="RV:532"]') }).getByRole('button', { name: 'Signer', exact: true });
+    await p.locator('#toast .toast-undo').click();
+    await expect.poll(() => signer532().count(), { timeout: 15_000 }).toBe(1);
+    await signer532().click();
+    await expect.poll(() => signer532().count(), { timeout: 15_000 }).toBe(0);
     // Un seul modèle de question : « Poser la question de ton cabinet », jamais « Poser les 1 question ».
     expect(net(await p.locator('#rv-poser').innerText())).toBe('Poser la question de ton cabinet');
     await p.screenshot({ path: path.join(PHOTOS, 'revision-1348-a-feuille.png'), fullPage: true });

@@ -5151,6 +5151,9 @@
     const cur = docCur(doc), dl = C.addDays(doc.date, -60), dh = C.addDays(doc.date, 60);
     return data.documents.filter(d => d.type === 'facture' && d.number && d.id !== doc.id && d.clientId === doc.clientId && docCur(d) === cur
       && d.date >= dl && d.date <= dh && C.effectiveStatus(d, data, company()) !== 'annulée'
+      // (1.390.286, essai A) La facture d'un contrat revient chaque mois au même montant : celle d'un AUTRE mois du même
+      // contrat n'est pas un doublon (« Un doublon ? » à chaque échéance) ; deux du même mois le restent.
+      && !(doc.recurringId && d.recurringId === doc.recurringId && String(d.date).slice(0, 7) !== String(doc.date).slice(0, 7))
       && Math.abs(C.computeTotals(d, company()).netToPay - net) < 0.0005)
       .sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(doc.date)) - Math.abs(Date.parse(b.date) - Date.parse(doc.date)))[0] || null;
   }

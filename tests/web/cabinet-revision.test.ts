@@ -109,7 +109,7 @@ describe('la révision et les questions au client, à la souris', () => {
     const intitule471 = async () => (await p.locator('tr:has([data-rowmenu="RV:471"]) td.tronq').boundingBox())?.width ?? 0;
     const avant = await intitule471();
     await menu('RV:512', 'Signer ce compte');
-    await expect.poll(toast, APRES_LE_SERVEUR).toBe('Compte 512 signé.');
+    await expect.poll(toast, APRES_LE_SERVEUR).toContain('Compte 512 signé : revu et juste pour la période.');
     expect((await revision())?.comptes.map((c) => [c.compte, c.revuPar])).toEqual([['512', 'associe']]);
     await expect.poll(() => p.locator('#view').innerText()).toMatch(/1\scompte signé sur 2/);
     await expect.poll(() => p.locator('tr:has([data-rowmenu="RV:512"]) td.rv-revu').innerText()).toBe('revu');

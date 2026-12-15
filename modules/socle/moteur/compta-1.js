@@ -3598,6 +3598,45 @@
     { id: 'tcl', titre: 'Taxes des collectivités locales', ar: 'المعاليم الراجعة للجماعات المحلية' }
   ];
   const MOTIF_TCL = 'La taxe sur les établissements (TCL) : 0,2 % du chiffre d\'affaires local brut, 0,1 % à l\'export — ou 25 % de l\'impôt sur le revenu ou sur les sociétés, selon la catégorie de l\'entreprise (formulaire 2026). La catégorie se choisit : rien ne la dit dans ce livre. ' + A_VERIFIER + '.';
+  // La paie la plus proche dans les trois mois d'avant la période (« 2027-01 ») : sa période et son nombre de bulletins.
+  function paieDesMoisDAvant(livre, p) {
+    const [a, m] = String(p).split('-').map(Number);
+    if (!a || !m) return null;
+    for (let k = 1; k <= 3; k++) {
+      const d = new Date(Date.UTC(a, m - 1 - k, 1));
+      const per = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      const n = (livre.bulletins || []).filter(b => `${b.annee}-${String(b.mois).padStart(2, '0')}` === per).length;
+      if (n) return { periode: per, n };
+    }
+    return null;
+  }
+  // (1.390.286, essai B n° 105) Les jours de caisse d'un mois : les dates distinctes où une écriture met des ventes à la
+  // caisse (54 au débit, 70… au crédit), au brouillard ou validée. Un café qui envoie 10 Z sur 31 jours se déclarait exact
+  // sur ce qu'il avait envoyé, et rien ne le disait.
+  function joursDeCaisse(livre, per) {
+    const jours = new Set();
+    (livre.ecritures || []).forEach(e => {
+      if (!e || String(e.date).slice(0, 7) !== per || e.statut === 'extournee' || e.contrepassee) return;
+      const ls = e.lignes || [];
+      if (ls.some(l => /^54/.test(String(l.compte)) && Number(l.debit) > 0) && ls.some(l => /^70/.test(String(l.compte)) && Number(l.credit) > 0)) jours.add(String(e.date).slice(0, 10));
+    });
+    return jours.size;
+  }
+  function alerteJoursDeCaisse(livre, p) {
+    const n = joursDeCaisse(livre, p);
+    const [a, m] = String(p).split('-').map(Number);
+    if (!a || !m) return '';
+    let avant = 0, moisAvant = '';
+    for (let k = 1; k <= 3; k++) {
+      const d = new Date(Date.UTC(a, m - 1 - k, 1));
+      const per = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+      const x = joursDeCaisse(livre, per);
+      if (x > avant) { avant = x; moisAvant = per; }
+    }
+    // Un commerce qui envoie un Z par semaine (4 par mois) ne se compare pas : il faut une habitude d'au moins 8 jours.
+    if (avant < 8 || n >= avant * 0.6) return '';
+    return `${n ? `Seulement ${plFr(n, 'jour')} de caisse` : 'Aucun jour de caisse'} en ${fmtMois(p)}, contre ${avant} en ${fmtMois(moisAvant)} : les tickets Z qui manquent ne sont pas dans cette TVA.`;
+  }
   function formulaireMensuel(livre, decl) {
     if (!decl || !decl.ok || !decl.cases) return null;
     const c = decl.cases;
@@ -3636,7 +3675,13 @@
     // zéro connu. Un titre sans une ligne dessous se lisait comme une case perdue (26/09).
     // Son zéro se colle dans la case de la RUBRIQUE : la phrase n'est pas une case du portail, et
     // « colle-le dans la case « Aucune retenue ce mois… » » envoyait chercher ce qui n'existe pas.
-    if (!rs.length) rs.push(ligne({ cle: 'rs0', libelle: 'Aucune retenue ce mois : ni salaire, ni honoraires, loyers ou achats retenus', montant: 0, caseCopie: 'Retenue à la source' }));
+    // (1.390.286, essai A n° 7) Un mois SANS paie dans un dossier qui en a une : « ni salaire » se déposait à zéro sans
+    // rien dire, et la paie faite ensuite rendait la déclaration fausse. La ligne nomme le mois d'avant et ses bulletins.
+    const avant = !rs.length ? paieDesMoisDAvant(livre, p) : null;
+    if (!rs.length && avant) {
+      rs.push(ligne({ cle: 'rs0', libelle: `Aucune paie ce mois : ${fmtMois(avant.periode)} en avait ${plFr(avant.n, 'bulletin')}`, montant: 0, caseCopie: 'Retenue à la source',
+        note: 'Des salaires versés ce mois ? Fais la paie avant de déposer : déposée à zéro, la déclaration serait à refaire. Personne n\'a été payé ce mois ? Elle se dépose à zéro.' }));
+    } else if (!rs.length) rs.push(ligne({ cle: 'rs0', libelle: 'Aucune retenue ce mois : ni salaire, ni honoraires, loyers ou achats retenus', montant: 0, caseCopie: 'Retenue à la source' }));
     // 2 et 3. La TFP et le FOPROLOS, avec leur base quand les bulletins la donnent.
     // (1.390.243) Le 4335 porte la TFP et le FOPROLOS ENSEMBLE, sans bulletin pour les séparer : une ligne pour les deux,
     // dans le total ; le FOPROLOS renvoie à elle au lieu de dire « à vérifier » une seconde fois.
@@ -3698,7 +3743,7 @@
       ligne({ cle: 'retenuesSubies', libelle: 'Retenues subies — à récupérer sur l\'impôt de l\'année, pas à payer', montant: m('retenuesSubies'), source: 'retenuesSubies' }),
       ligne({ cle: 'acomptes', libelle: 'Acomptes provisionnels — une déclaration à part', motif: (c.acomptes || {}).motif || CASES_A_VERIFIER.acomptes })
     ];
-    return { periode: p, rubriques, recap, total, manquent, horsFormulaire, aDecaisser: m('aDecaisser') };
+    return { periode: p, rubriques, recap, total, manquent, horsFormulaire, aDecaisser: m('aDecaisser'), alerteCaisse: alerteJoursDeCaisse(livre, p) };
   }
 
   // Les contrôles AVANT dépôt. Ils ne bloquent jamais — un mois déclaré avec deux manques signalés
@@ -4888,11 +4933,16 @@
     const anormaux = bal.rows.filter(r =>
       (String(r.account).startsWith(txt(o.compteClients) || '411') && r.solde < -0.001)
       || (String(r.account).startsWith(txt(o.compteFournisseurs) || '401') && r.solde > 0.001));
+    // (1.390.286, essai A) Le personnel qui doit de l'argent à l'entreprise (425, 3 709,921 DT chez Amira) ne se signalait
+    // nulle part : une avance à retenir sur les salaires, ou une paie dont le net n'est pas écrit.
+    const avancesPersonnel = round3(bal.rows.filter(r => String(r.account).startsWith('425') && r.solde > 0.001).reduce((t, r) => t + r.solde, 0));
     out.push({
-      id: 'tiers', ok: !anormaux.length,
-      detail: anormaux.length
+      id: 'tiers', ok: !anormaux.length && !avancesPersonnel,
+      detail: [anormaux.length
         ? `${plFr(anormaux.length, 'compte')} de tiers au solde inversé (${anormaux.slice(0, 3).map(r => r.account).join(', ')}). Un acompte l'explique ; une pièce oubliée aussi.`
-        : ''
+        : '',
+      avancesPersonnel ? `Le personnel doit ${fmtMontant(avancesPersonnel, 'DT')} à l'entreprise (425) : des avances à retenir sur les salaires, ou une paie dont le net n'est pas écrit.` : ''
+      ].filter(Boolean).join(' ')
     });
 
     // Les dotations de l'exercice sont-elles passées ? C'est le contrôle qui relie la 9.7.0 à la

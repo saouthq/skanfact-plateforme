@@ -3950,6 +3950,7 @@
       const nonPointe = C.round3(pos.accounts.filter(a => !C.seCompte(a)).reduce((x, a) => x + (a.pending || 0), 0));
       $('#t-body').innerHTML = `
         <div class="tr-cartes" id="tr-comptes">${pos.accounts.map(carte).join('')}</div>
+        ${/* (1.390.286, essai B n° 103) Le cabinet tient la comptabilité : dix-sept Z posés par lui, et la caisse disait 0,000 sans dire pourquoi. */''}${comptaTenueParCabinet() ? `<p class="small muted mb" id="tr-note-cabinet">Ces soldes comptent ce que tu fais dans SkanFact : tes encaissements, tes règlements, tes comptages du tiroir. Ce que ton cabinet saisit pour toi (tickets Z, relevés de banque) est dans sa comptabilité, que tu lis dans <button type="button" class="btn-lien" id="tr-vers-ecritures">Comptabilité › Écritures</button>.</p>` : ''}
         ${/* (1.353.0) L'argent reçu ou payé sans compte (un virement noté avant d'avoir un compte bancaire) : compté, nommé, avec le geste. */''}${pos.sansCompte && pos.sansCompte.nombre ? `<div class="bandeau info mb" id="tr-sans-compte"><div class="txt"><b>${C.money(pos.sansCompte.montant, cur)} sans compte</b>
           <span class="small">${pl(pos.sansCompte.nombre, 'règlement')} par virement, chèque ou carte ${pos.sansCompte.nombre > 1 ? 'n\'ont' : 'n\'a'} pas de compte bancaire où se ranger : ${pos.sansCompte.nombre > 1 ? 'ils sont comptés' : 'il est compté'} dans « Disponible », et ${pos.sansCompte.nombre > 1 ? 'iront' : 'ira'} dans ton compte dès qu'il existe.</span></div>
           <button type="button" class="btn btn-sm" id="tr-creer-banque">Créer le compte bancaire…</button></div>` : ''}
@@ -3979,6 +3980,7 @@
       $$('#tr-comptes [data-compter]').forEach(b => b.onclick = () => { s.account = b.dataset.compter; s.tab = 'rapprochement'; render(true); });
       $$('#tr-comptes [data-acc]').forEach(c => c.onclick = e => { if (e.target.closest('button, a')) return; s.account = c.dataset.acc; s.tab = 'mouvements'; s.moves.page = 1; render(true); });
       if ($('#tr-creer-banque')) $('#tr-creer-banque').onclick = () => accountForm(null, () => render(), modeleCompte());
+      if ($('#tr-vers-ecritures')) $('#tr-vers-ecritures').onclick = () => { comptaState.tab = 'ecritures'; navigate('#/compta'); };
       // La banque où l'on verse les espèces d'une caisse : le compte bancaire par défaut, sinon le premier compte bancaire.
       const banqueDeVersement = c => { const b = data.accounts.filter(x => x.id !== c.id && x.kind !== 'caisse'); return b.find(x => x.isDefault) || b[0] || null; };
       bindRowMenus($('#tr-comptes'), id => {

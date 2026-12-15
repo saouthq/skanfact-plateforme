@@ -20828,7 +20828,7 @@ prouver 'le menu « ⋯ » de la charte refermé par la surveillance des anciens
 # preuves des briques 66 à 70 étaient après lui).
 # (1.167.0) Les pièces reçues telles que la maquette : le genre, l'ordre, le clavier, la raison, les demandes.
 prouver 'pièces reçues 1 : un ticket se lit comme une facture' modules/socle/ecrans/cabinet/app-1.js \
-  "    if (/ticket|re[çc]u[-_ ]/i.test(nom)) return 'ticket';" '' \
+  " : /ticket|re[çc]u[-_ ]/i.test(t) ? 'ticket'" '' \
   'les pièces reçues : chaque pièce a son geste'
 prouver 'pièces reçues 2 : la plus récente d'"'"'abord dans un dossier' modules/socle/ecrans/cabinet/app-1.js \
   'return classees ? x : x.reverse(); };' 'return x; };' \
@@ -36569,6 +36569,47 @@ prouver $'V10JH « Bêta » déborde sur l\'icône de la barre repliée' web/pub
 ' \
   $'' \
   $'repliée et au clavier'
+# V10JI–V10JK (1.390.286) : le solde de départ au compte d'attente s'affecte d'un geste (B n° 95) ; la piste de la banque ouvre la reprise (A n° 10).
+prouver $'V10JI le solde de départ au 471 sans geste pour l\'affecter' modules/socle/ecrans/cabinet/app-2.js \
+  $'    if (attenteOuv && e.statut !== \'extournee\') {' \
+  $'    if (false) {' \
+  $'le cabinet affecte au compte courant'
+prouver $'V10JJ l\'affectation se propose encore une fois faite' modules/socle/ecrans/cabinet/app-2.js \
+  $'    return deja ? null : { compte: String(l.compte)' \
+  $'    return { compte: String(l.compte)' \
+  $'le geste ne se propose plus'
+prouver $'V10JK la piste du premier relevé sans geste vers la reprise' modules/socle/ecrans/cabinet/app-2.js \
+  $'    sur(\'#bq-reprendre-soldes\', () => repriseForm(root, dossier));' \
+  $'' \
+  $'offre « Reprendre les soldes'
+prouver $'V10JL un mois sans paie se déclare à zéro sans rien dire' modules/socle/moteur/compta-1.js \
+  $'    if (!rs.length && avant) {' \
+  $'    if (false) {' \
+  $'nomme la paie du mois d\'avant'
+prouver $'V10JM la facture du contrat se dit doublon de celle du mois d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'      && !(doc.recurringId && d.recurringId === doc.recurringId && String(d.date).slice(0, 7) !== String(doc.date).slice(0, 7))' \
+  $'' \
+  $'ne se dit pas doublon de la facture du mois'
+prouver $'V10JN une facture reçue en réponse à une demande de relevés se dit relevé' modules/socle/ecrans/cabinet/app-1.js \
+  $'    return genreDuTexte(String(p.fichier.nom || \'\')) || genreDuTexte(String(p.demande || \'\')) || \'achat\';' \
+  $'    return genreDuTexte(`${p.fichier.nom} ${p.demande || \'\'}`) || \'achat\';' \
+  $'une facture envoyée en réponse à une demande de relevés'
+prouver $'V10JO signer un compte sans Annuler sous la main' modules/socle/ecrans/cabinet/app-1.js \
+  $'        if (r.revu) toastUndo(`Compte ${id} signé : revu et juste pour la période.`, () => signer(id, false));' \
+  $'        if (r.revu) toast(`Compte ${id} signé : revu et juste pour la période.`);' \
+  $'« Signer » d\'un clic'
+prouver $'V10JP le 425 débiteur ne se signale nulle part' modules/socle/moteur/compta-1.js \
+  $'      id: \'tiers\', ok: !anormaux.length && !avancesPersonnel,' \
+  $'      id: \'tiers\', ok: !anormaux.length,' \
+  $'une avance au personnel restée au 425'
+prouver $'V10JQ dix jours de caisse sur trente et un se déclarent sans rien dire' modules/socle/moteur/compta-1.js \
+  $'    if (avant < 8 || n >= avant * 0.6) return \'\';' \
+  $'    return \'\';' \
+  $'dix jours de Z après vingt-six se disent'
+prouver $'V10JR la trésorerie de la gérante tait ce que le cabinet saisit' modules/socle/ecrans/entreprise/app-2.js \
+  $'${comptaTenueParCabinet() ? `<p class="small muted mb" id="tr-note-cabinet">' \
+  $'${false ? `<p class="small muted mb" id="tr-note-cabinet">' \
+  $'le grossiste fait le ménage dans septembre'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
