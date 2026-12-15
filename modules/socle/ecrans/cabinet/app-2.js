@@ -5636,7 +5636,7 @@
       nomCompte: (c, l) => nom(c, l.tiers),
       // Un sous-compte de tiers (411001) est son propre compte auxiliaire ; sur un collectif nu, le
       // code se tire du nom du tiers (1.378.3) : vide, le logiciel qui reprend le fichier perdait le client.
-      aux: KC.fecAuxDeTiers(),
+      aux: KC.fecAuxDeTiers(((S.dossiers || []).find(x => x.id === s.dossierId) || {}).codesTiers),
       dateValidation: p => valideLe.get((p.lignes[0] || {}).ecritureId) || p.date
     });
     if (!r.ok) {

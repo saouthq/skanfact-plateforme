@@ -2187,7 +2187,9 @@
       const compte = cible(coll);
       if (!compte) { ignorees.push({ ligne: no, motif: `« ${nom || code} » : la balance de la fenêtre n'a pas de compte ${coll}`, valeur: code }); return; }
       if (!parCompte.has(compte)) parCompte.set(compte, []);
-      parCompte.get(compte).push({ tiers: (nom || code).slice(0, 200), solde });
+      // (1.390.275, l'essai du comptable qui garde Sage, n° 3 et 4) Le code du tiers dans l'ancien logiciel se garde à côté
+      // de son nom : le FEC le reprend en compte auxiliaire, au lieu d'en fabriquer un (411NOM) que Sage ne connaît pas.
+      parCompte.get(compte).push({ tiers: (nom || code).slice(0, 200), code: nom && code && code !== nom ? code.replace(/\s+/g, '').slice(0, 40) : '', solde });
     });
     if (!parCompte.size) return { motif: `« ${txt(fichier)} » ne détaille aucun compte de la balance de la fenêtre.${ignorees.length ? ' ' + ignorees.slice(0, 3).map(x => x.motif).join(' ; ') + '.' : ''}` };
     const comptes = [];
@@ -2208,7 +2210,9 @@
       if (ecart) out.push({ compte: c, libelle: libelle || 'Reste non détaillé', debit: ecart > 0 ? ecart : 0, credit: ecart < 0 ? round3(-ecart) : 0 });
       comptes.push({ compte: c, libelle, tiers: tiers.length, total, detail, ecart });
     });
-    return { motif: '', lignes: out, ignorees, rapport: { fichier: txt(fichier), colonnes: soldes ? 'soldes' : 'mouvements', comptes, tiers: comptes.reduce((a, x) => a + x.tiers, 0) } };
+    const codes = {};
+    parCompte.forEach(T => T.forEach(t => { if (t.code && /^[0-9A-Za-z._-]{1,40}$/.test(t.code)) codes[t.tiers] = t.code; }));
+    return { motif: '', lignes: out, ignorees, codes, rapport: { fichier: txt(fichier), colonnes: soldes ? 'soldes' : 'mouvements', comptes, tiers: comptes.reduce((a, x) => a + x.tiers, 0), codes: Object.keys(codes).length } };
   }
 
   // (1.369.0) Une balance de fin d'exercice, sortie avant l'affectation du résultat, porte encore les comptes de charges

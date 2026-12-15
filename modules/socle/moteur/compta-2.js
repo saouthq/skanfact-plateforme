@@ -50,12 +50,18 @@
   // code se tire du NOM du tiers (411CAFEJASMIN) : il ne change pas d'un export à l'autre, et se
   // relit. Un nom sans lettre latine prend son identifiant. Deux tiers au même début de nom ne se
   // confondent pas : le second prend un chiffre. Une fabrique par fichier, pour tenir ce registre.
-  function fecAuxDeTiers() {
+  // (1.390.275) `codes` : le code de chaque tiers dans l'ancien logiciel du dossier (sa fiche, repris de sa balance des
+  // tiers) ; un tiers qui en a un le porte tel quel, celui de Sage, au lieu d'un code tiré de son nom.
+  function fecAuxDeTiers(codes) {
     const pris = new Map();
+    const connus = codes && typeof codes === 'object' ? codes : {};
     return l => {
       const compte = String((l && l.account) || '');
       const tiers = String((l && l.tiers) || '').trim();
       if (!tiers || !/^4[01]/.test(compte)) return null;
+      // Le code connu d'abord : sur un plan à huit chiffres (41100000, le collectif de Sage), le compte n'est pas le tiers.
+      const sien = Object.prototype.hasOwnProperty.call(connus, tiers) ? String(connus[tiers] || '') : '';
+      if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }
       if (compte.length > 3) return { num: compte, lib: tiers };
       const cle = tiers.toLowerCase();
       const brut = tiers.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 12)

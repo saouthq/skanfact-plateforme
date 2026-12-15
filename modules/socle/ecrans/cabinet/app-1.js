@@ -5953,7 +5953,7 @@
       const nomLv = nomDeCompte(lv);
       const r = lignes.length ? KC.fichierFec(lignes, { identifiant: d.matricule || d.name, fin: (lv.exercice || {}).au, decimales: 3,
         nomJournal: c => ((lv.journaux || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === c) || {}).libelle || c,
-        nomCompte: (c, l) => nomLv(c, l && l.tiers), aux: KC.fecAuxDeTiers(), // (1.378.3) le même fichier que celui du journal : le compte porte son nom, le tiers ses deux colonnes
+        nomCompte: (c, l) => nomLv(c, l && l.tiers), aux: KC.fecAuxDeTiers(d.codesTiers), // (1.378.3) le même fichier que celui du journal : le compte porte son nom, le tiers ses deux colonnes
         dateValidation: p => valideLe.get((p.lignes[0] || {}).ecritureId) || p.date }) : null;
       if (r && r.ok) { ajouter({ chemin: r.nom || `FEC-${an}.txt`, octets: r.texte }); fec += r.pieces || 0; } else if (r) fecRefus += (r.refus || []).length || 1;
     }
@@ -7809,6 +7809,9 @@
         };
         // (1.390.220, l'essai du comptable qui garde Sage) La balance générale ne dit pas QUI doit les 41100000 : la balance
         // des tiers les détaille, client par client, sur la même ligne de compte — ce que la fenêtre montre avant de changer.
+        // (1.390.275) Les codes des tiers dans l'ancien logiciel (C0001…), lus avec leur balance : la fiche les garde au
+        // « Créer le livre », et le FEC les porte en compte auxiliaire.
+        let codesRepris = {};
         $('#rf-tiers', rootModal).onclick = async () => {
           try {
             const actuelles = lireRangees().filter(l => String(l.compte || '').trim())
@@ -7818,6 +7821,7 @@
             const R = r.rapport;
             const html = `<p>« ${esc(r.fichier)} » détaille ${R.tiers > 1 ? `${R.tiers} tiers` : 'un tiers'} :</p><ul>${R.comptes.map(c => `<li><b>${esc(c.compte)}</b> ${esc(c.libelle || '')} : ${c.tiers > 1 ? `${c.tiers} lignes` : 'une ligne'}, ${esc(montant(Math.abs(c.detail)))}${c.ecart ? ` — <span class="err-inline">le compte porte ${esc(montant(Math.abs(c.total)))} : l'écart de ${esc(montant(Math.abs(c.ecart)))} reste sur une ligne sans tiers</span>` : ' — c\'est bien le solde du compte'}</li>`).join('')}</ul>${r.ignorees.length ? `<p class="small">Pas repris : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne}, ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}.</p>` : ''}<p class="small muted">Le total de la balance ne change pas.</p>`;
             if (!(await confirmDialog('Détailler la balance par tiers ?', html, 'Détailler ces comptes', false))) return;
+            codesRepris = { ...codesRepris, ...(r.codes || {}) };
             lignes = r.lignes.map(l => ({ compte: l.compte, libelle: l.libelle, tiers: l.tiers || '', debit: montantChamp(l.debit), credit: montantChamp(l.credit) }));
             redessine();
           } catch (e) { await infoDialog('Détail impossible', plainError(e)); }
@@ -7834,6 +7838,10 @@
           if (!ex.ok) return refus($(`input[name=${ex.champ}]`, f), ex.motif.split('. ')[0].replace(/\.?$/, '.'));
           try {
             const r = await api.reprendre({ dossierId: dossier.id, annee: Number(v.annee), du: v.du, au: v.au, ouverture: lire(), source: 'balance' });
+            const gardes = Object.fromEntries(Object.entries(codesRepris).filter(([n]) => lire().some(l => l.tiers === n)));
+            if (Object.keys(gardes).length) {
+              try { S = (await api.saveDossier(dossier.id, { codesTiers: { ...(dossier.codesTiers || {}), ...gardes } })).state; dossier.codesTiers = { ...(dossier.codesTiers || {}), ...gardes }; } catch (e) { toast(`Les codes des tiers ne sont pas gardés : ${plainError(e)}`, 'error'); }
+            }
             s.annee = v.annee; s.livre = r.livre; s.livreEtat = 'ouvert'; s.livreCle = dossier.id + '|' + v.annee; livresConnus.set(dossier.id, true);
             exerciceConnu(v.annee, v.du);
             suivreExercice(dossier);

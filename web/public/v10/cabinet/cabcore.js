@@ -202,6 +202,8 @@
       // Créé à la main : le client n'utilise pas (encore) SkanFact. On ne lui réclame rien, mais il
       // compte dans le portefeuille — c'est ce qui permet au cabinet de voir ses 60 clients ici.
       manual: !!d.manual,
+      // (1.390.275) Le code de chaque tiers dans l'ancien logiciel (Sage…), repris de sa balance des tiers : le FEC le porte.
+      codesTiers: d.codesTiers && typeof d.codesTiers === 'object' ? Object.fromEntries(Object.entries(d.codesTiers).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(String(c)))) : {},
       // (1.168.0) Ce que le client a confié au cabinet (plateforme) : null quand on ne le sait pas, ou dossier tenu.
       perimetre: Array.isArray(d.perimetre) ? d.perimetre.map(String) : null,
       // (1.172.0) Depuis quand le dossier est relié au cabinet (le début de son mandat, AAAA-MM) : vide pour un dossier tenu.

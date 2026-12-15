@@ -982,7 +982,7 @@
       contenu.banque = { ...(bq.compte ? { compte: String(bq.compte) } : {}), ...(bq.banque ? { banque: String(bq.banque) } : {}),
         ...(bq.jours != null && bq.jours !== '' ? { jours: Number(bq.jours) } : {}) };
     }
-    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5);
+    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(c)).slice(0, 5000));
     // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce, pour ce dossier (la Saisie).
     if (Array.isArray(f.sansVerifier)) contenu.sansVerifier = f.sansVerifier.map((/** @type {unknown} */ n) => String(n).trim().slice(0, 200)).filter(Boolean).slice(0, 200);
     if (Array.isArray(f.abonnements)) {
@@ -1597,7 +1597,7 @@
       /** @type {any} */ const FEC = /** @type {any} */ (window).SkanFec;
       const texte = await lireTableur(f);
       // (1.390.220) `o.tiers` : la balance des tiers d'un ancien logiciel détaille `o.lignes` client par client (compta.js, detailParTiers).
-      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, fichier: f.name }; }
+      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, codes: r.codes || {}, fichier: f.name }; }
       if (FEC.estFec(texte)) {
         const lu = FEC.lire(texte);
         if (!lu.ok) throw new Error(lu.motif);

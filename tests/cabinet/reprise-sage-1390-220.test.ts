@@ -13,7 +13,8 @@ type L = { compte: string; libelle: string; tiers?: string; debit: number; credi
 type Detail = { motif: string; lignes: L[]; ignorees: { ligne: number; motif: string }[]; rapport: { tiers: number; comptes: { compte: string; tiers: number; total: number; detail: number; ecart: number }[] } };
 const KC = ecranDeLaPlateforme('compta.js') as {
   rangeesDeTexte: (t: string) => string[][];
-  detailParTiers: (rows: string[][], lignes: L[], fichier: string) => Detail;
+  detailParTiers: (rows: string[][], lignes: L[], fichier: string) => Detail & { codes: Record<string, string> };
+  fecAuxDeTiers: (codes?: Record<string, string>) => (l: { account: string; tiers: string }) => { num: string; lib: string } | null;
   repriseDepuisBalance: (rows: string[][], fichier: string) => { lignes: L[] };
   comptesProposables: (plan: { compte: string; libelle: string }[]) => { compte: string; horsPlan?: boolean }[];
 };
@@ -81,5 +82,17 @@ describe('1.390.220 — reprendre un dossier de Sage', () => {
     expect(proposes).toContain('41100000');
     expect(proposes).not.toContain('411');
     expect(proposes).toContain('401');
+  });
+
+  it('(1.390.275) le code de chaque tiers dans Sage se garde, et le FEC le porte en compte auxiliaire', () => {
+    const r = KC.detailParTiers(KC.rangeesDeTexte(auxiliaire), generale, 'BAL_AUX_DARJER.csv');
+    expect(r.codes).toEqual({ 'Hôtel Ulysse': 'CHOTELULY', 'Restaurant El Menzel': 'CRESTOMEN', 'Semoulerie du Sud': 'FSEMOULE', 'Boissons de Djerba': 'FBOISSON' });
+    const aux = KC.fecAuxDeTiers(r.codes);
+    // Sur le collectif à huit chiffres, le code de Sage, jamais 41100000 ni un code tiré du nom.
+    expect(aux({ account: '41100000', tiers: 'Hôtel Ulysse' })).toEqual({ num: 'CHOTELULY', lib: 'Hôtel Ulysse' });
+    expect(aux({ account: '401', tiers: 'Semoulerie du Sud' })).toEqual({ num: 'FSEMOULE', lib: 'Semoulerie du Sud' });
+    // Un tiers sans code garde la règle d'avant (1.378.3).
+    expect(KC.fecAuxDeTiers()({ account: '411', tiers: 'Café Jasmin' })).toEqual({ num: '411CAFEJASMIN', lib: 'Café Jasmin' });
+    expect(aux({ account: '411', tiers: 'Café Jasmin' })).toEqual({ num: '411CAFEJASMIN', lib: 'Café Jasmin' });
   });
 });

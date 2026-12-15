@@ -36250,6 +36250,40 @@ prouver $'V10GZ l\'import ne dit pas où va l\'autre moitié d\'une liste de tie
   $'if (p.autres) morceaux.push(' \
   $'if (false) morceaux.push(' \
   $'importe ses fournisseurs depuis un CSV'
+prouver $'V10HA la balance des tiers ne rend pas les codes qu\'elle a lus' web/public/plateforme/pont-cabinet.js \
+  $'rapport: r.rapport, codes: r.codes || {}, fichier: f.name' \
+  $'rapport: r.rapport, fichier: f.name' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HB le FEC tire le code du nom quand Sage en donne un' modules/socle/moteur/compta-2.js \
+  $'if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'if (false) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HC sur un collectif à huit chiffres, le FEC prend le collectif pour le tiers' modules/socle/moteur/compta-2.js \
+  $'      if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }
+      if (compte.length > 3) return { num: compte, lib: tiers };' \
+  $'      if (compte.length > 3) return { num: compte, lib: tiers };
+      if (sien) { pris.set(sien, tiers.toLowerCase()); return { num: sien, lib: tiers }; }' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HD la balance des tiers oublie la colonne des codes' modules/socle/moteur/compta-1.js \
+  $'if (t.code && /^[0-9A-Za-z._-]{1,40}$/.test(t.code)) codes[t.tiers] = t.code;' \
+  $'if (false) codes[t.tiers] = t.code;' \
+  $'le code de chaque tiers dans Sage se garde'
+prouver $'V10HE « Créer le livre » ne garde pas les codes des tiers' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (Object.keys(gardes).length) {' \
+  $'if (false) {' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HF le serveur jette les codes des tiers de la fiche' serveur/cabinet/routes.ts \
+  $'  codesTiers: z.record(' \
+  $'  codesTiersRetires: z.record(' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HG le FEC du livre-journal ignore les codes gardés' modules/socle/ecrans/cabinet/app-2.js \
+  $'aux: KC.fecAuxDeTiers(((S.dossiers || []).find(x => x.id === s.dossierId) || {}).codesTiers),' \
+  $'aux: KC.fecAuxDeTiers(),' \
+  $'la balance des tiers donne leurs codes'
+prouver $'V10HH la liste des dossiers oublie les codes des tiers' web/public/v10/cabinet/cabcore.js \
+  $'      codesTiers: d.codesTiers && typeof d.codesTiers === \'object\'' \
+  $'      codesTiersOublies: d.codesTiers && typeof d.codesTiers === \'object\'' \
+  $'la balance des tiers donne leurs codes'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
