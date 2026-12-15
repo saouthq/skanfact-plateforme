@@ -2497,6 +2497,7 @@
   const barreLivres = (controles, libelleExport, reimport) => `<div class="filters" data-export="${esc(libelleExport)}"${reimport ? ' data-fec' : ''}>${controles}
     ${RowMenu.bouton('EXP', 'Exporter', 'btn btn-sm btn-ghost')}${reimport ? info('lv.fec') : ''}
     ${reimport ? `<button class="btn btn-sm btn-ghost" id="lv-reimport" title="Le livre-journal exporté et corrigé dans ton tableur, ou le FEC de ton ancien logiciel : ce qu'il change entre en brouillard, rien n'est supprimé">Importer un tableur ou un FEC…</button>` : ''}
+    ${reimport && livresState.dossierId && jourAvantMission((S.dossiers || []).find(d => d.id === livresState.dossierId)) && !cumulDejaRepris() ? `<button class="btn btn-sm btn-ghost" id="lv-cumul" title="La balance de ton ancien logiciel arrêtée la veille de ta mission : les mois d'avant entrent en une écriture">Cumul des mois d'avant…</button>` : ''}
     ${/* (1.390.20, issue 9 CABDECLARER-35) « Exporter les écritures de tous les clients… » est passé dans le menu
           « Exporter », en dernier, après un trait : posé dans la barre de chacun des quatre livres d'UN dossier, il se
           lisait comme un geste du dossier. */''}</div>`;
@@ -5550,7 +5551,7 @@
     });
     const a = $('#lv-aux', el); if (a) a.onclick = () => { s.aux = !s.aux; s.page = 1; redraw(); };
     const ar = $('#lv-aux-role', el); if (ar) ar.onchange = () => { s.auxRole = ar.value; s.page = 1; redraw(); };
-    const ri = $('#lv-reimport', el); if (ri) ri.onclick = () => importerTableur(root, dossier);
+    const ri = $('#lv-reimport', el); if (ri) ri.onclick = () => importerTableur(root, dossier); const cu = $('#lv-cumul', el); if (cu) cu.onclick = () => reprendreCumul(root, dossier);
     // Le lettrage automatique (9.5.0). Il DIT ce qu'il a posé et ce qu'il a laissé : « 12 lignes
     // traitées » laisserait croire que tout est réglé alors que la moitié attend une décision.
     const au = $('#lv-auto', el);
@@ -5788,6 +5789,35 @@
   // qui ne lui rend pas la main pour ça est un logiciel qu'on contourne. Deux temps : la fenêtre dit
   // ce qui entrera AVANT d'écrire quoi que ce soit (le moteur ne touche au livre qu'au second geste,
   // et il relit le fichier à ce moment-là).
+  // (1.390.283, essai B n° 7) Le cumul des mois d'avant la mission : une mission qui commence en octobre reprend la balance de
+  // l'ancien logiciel arrêtée au 30/09, charges et produits compris. Le jour est la veille du début de mission, dans l'exercice.
+  const jourAvantMission = dossier => {
+    const ex = (livresState.livre && livresState.livre.exercice) || {}, du = String(ex.du || ''), au = String(ex.au || ''), m = String((dossier && dossier.from) || '').slice(0, 7);
+    if (!/^\d{4}-\d{2}$/.test(m) || !du || `${m}-01` <= du || (au && `${m}-01` > au)) return '';
+    return new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
+  };
+  const cumulDejaRepris = () => ((livresState.livre && livresState.livre.ecritures) || []).some(e => e.piece === 'CUMUL' && !e.contrepassee);
+  async function reprendreCumul(root, dossier) {
+    const s = livresState, jour = jourAvantMission(dossier);
+    if (!s.livre || !jour) return;
+    let r;
+    try { r = await api.importerBalance({ brute: true }); } catch (e) { return infoDialog('Balance illisible', plainError(e)); }
+    if (!r || r.annule) return;
+    const c = KC.cumulAvantMission(s.livre, r.lignes, jour);
+    if (c.motif) return infoDialog('Le cumul ne se reprend pas', c.motif);
+    const de = K.monthLabel(String(s.livre.exercice.du).slice(0, 7)), a = K.monthLabel(jour.slice(0, 7));
+    if (!(await confirmDialog(`Reprendre le cumul jusqu'au ${fmtJour(jour)} ?`,
+      `<p>« ${esc(r.fichier)} » arrête les comptes au ${esc(fmtJour(jour))}. Entre ce que le livre porte déjà (l'ouverture) et cette balance, <b>${esc(pl(c.lignes.length, 'compte'))}</b> ${c.lignes.length > 1 ? 'bougent' : 'bouge'}, pour <b>${esc(montant(c.total))} DT</b> de chaque côté. Les charges et les produits restent dans l'année.</p>`
+      + `<p class="small muted">Une seule écriture, au journal ${esc(journalOdCumul())}, datée du ${esc(fmtJour(jour))}, entre au brouillard : tu la relis, puis tu la valides.</p>`, 'Écrire le cumul', false))) return;
+    try {
+      const res = await api.saisir(dossier.id, s.annee, { date: jour, journal: journalOdCumul(), piece: 'CUMUL', libelle: `Cumul repris de l'ancien logiciel, de ${de} à ${a}`.slice(0, 120), source: 'saisie', pieceJointe: null,
+        lignes: c.lignes.map(l => ({ compte: l.compte, libelle: l.libelle, debit: l.debit, credit: l.credit })) });
+      s.livre = res.livre;
+      toast(`Cumul de ${de} à ${a} écrit au brouillard : ${pl(c.lignes.length, 'compte')}, ${montant(c.total)} DT de chaque côté.`);
+      drawLivres(root, dossier);
+    } catch (e) { await infoDialog('Cumul non écrit', plainError(e)); }
+  }
+  const journalOdCumul = () => { const J = (livresState.livre && livresState.livre.journaux && livresState.livre.journaux.length ? livresState.livre.journaux : KC.JOURNAUX_PAR_DEFAUT) || []; return (J.find(x => x.type === 'od') || J.find(x => x.code === 'OD') || { code: 'OD' }).code; };
   async function importerTableur(root, dossier) {
     const s = livresState;
     if (!s.livre) return;

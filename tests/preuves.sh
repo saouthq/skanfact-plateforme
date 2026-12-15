@@ -36452,6 +36452,26 @@ prouver $'V10IH le lettrage s\'ouvre sur 411 malgré le compte clients du cabine
   $'const c411 = compteRoleCl(livresState.livre, \'clients\') || \'411\';' \
   $'const c411 = \'411\';' \
   $'le plan du cabinet : ses comptes'
+prouver $'V10II le cumul compte les écritures d\'après la veille de la mission' modules/socle/moteur/compta-1.js \
+  $'if (txt(e.date) > j || e.contrepassee) return;' \
+  $'if (e.contrepassee) return;' \
+  $'l\'écart avec ce que le livre porte'
+prouver $'V10IJ une balance fausse s\'écrit en cumul' modules/socle/moteur/compta-1.js \
+  $'if (d0 !== c0) return { motif: `Cette balance ne tombe pas juste' \
+  $'if (false) return { motif: `Cette balance ne tombe pas juste' \
+  $'une balance qui ne tombe pas juste'
+prouver $'V10IK le cumul range les charges et les produits au résultat' web/public/plateforme/pont-cabinet.js \
+  $' if (o.brute) { const r = KC.balanceDepuisCsv(KC.rangeesDeTexte(texte));' \
+  $' if (false) { const r = KC.balanceDepuisCsv(KC.rangeesDeTexte(texte));' \
+  $'une mission d\'octobre'
+prouver $'V10IL les mois d\'avant la mission ne se proposent pas après « Créer le livre »' modules/socle/ecrans/cabinet/app-1.js \
+  $'const veille = jourAvantMission(dossier), repris = ouvertureReprise;' \
+  $'const veille = \'\', repris = ouvertureReprise;' \
+  $'une mission d\'octobre'
+prouver $'V10IM « Cumul des mois d\'avant » reste proposé une fois repris' modules/socle/ecrans/cabinet/app-2.js \
+  $'const cumulDejaRepris = () => ((livresState.livre && livresState.livre.ecritures) || []).some(e => e.piece === \'CUMUL\' && !e.contrepassee);' \
+  $'const cumulDejaRepris = () => false;' \
+  $'une mission d\'octobre'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

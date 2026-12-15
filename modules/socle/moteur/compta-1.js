@@ -2186,6 +2186,32 @@
     if (!comptes.length) return { motif: 'Aucun compte lisible dans ce fichier.', ignorees };
     return { motif: '', comptes, ignorees };
   }
+  // (1.390.283, essai B n° 7) Le cumul des mois d'avant la mission : la balance de l'ancien logiciel arrêtée la veille du
+  // premier mois tenu (le 30/09 pour une mission d'octobre), comptes de charges et de produits compris. Ce qui s'écrit est
+  // l'ÉCART avec ce que le livre porte déjà à ce jour (l'ouverture, au moins) : une écriture qui tombe juste, rien d'inventé.
+  function cumulAvantMission(livre, lignes, jour) {
+    const j = txt(jour);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(j)) return { motif: 'Le jour du cumul manque.' };
+    const L = (Array.isArray(lignes) ? lignes : []).filter(l => txt(l.compte));
+    if (!L.length) return { motif: 'La balance est vide.' };
+    const d0 = round3(L.reduce((t, l) => t + num(l.debit), 0)), c0 = round3(L.reduce((t, l) => t + num(l.credit), 0));
+    if (d0 !== c0) return { motif: `Cette balance ne tombe pas juste : ${d0.toFixed(3)} au débit, ${c0.toFixed(3)} au crédit. Le cumul serait faux.` };
+    const deja = new Map();
+    ((livre && livre.ecritures) || []).forEach(e => {
+      if (txt(e.date) > j || e.contrepassee) return;
+      (e.lignes || []).forEach(l => { const c = txt(l.compte); deja.set(c, round3((deja.get(c) || 0) + num(l.debit) - num(l.credit))); });
+    });
+    const voulu = new Map();
+    L.forEach(l => { const c = txt(l.compte); voulu.set(c, round3((voulu.get(c) || 0) + num(l.debit) - num(l.credit))); });
+    const libelles = new Map(L.map(l => [txt(l.compte), txt(l.libelle)]));
+    const out = [];
+    [...new Set([...voulu.keys(), ...deja.keys()])].sort().forEach(c => {
+      const ecart = round3((voulu.get(c) || 0) - (deja.get(c) || 0));
+      if (ecart) out.push({ compte: c, libelle: libelles.get(c) || '', debit: ecart > 0 ? ecart : 0, credit: ecart < 0 ? round3(-ecart) : 0 });
+    });
+    if (!out.length) return { motif: 'Le livre porte déjà ces soldes à ce jour : il n\'y a rien à reprendre.' };
+    return { motif: '', lignes: out, total: round3(out.reduce((t, l) => t + l.debit, 0)) };
+  }
   // (1.390.282, essai B n° 1) Les comptes que les écritures préparées par SkanFact écrivent, rôle par rôle : le compte par
   // défaut (411, 401, 532…) cède la place au compte du cabinet qui le détaille (41100000, 40100000, 53200000…). Le premier du plan
   // qui commence par le compte par défaut est proposé ; le cabinet le change avant de reprendre.

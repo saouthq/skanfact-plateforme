@@ -7864,6 +7864,7 @@
               const plan = { ...(dossier.planCabinet || {}), ...planRepris }, roles = { ...(dossier.rolesCabinet || {}), ...rolesRepris };
               try { S = (await api.saveDossier(dossier.id, { planCabinet: plan, rolesCabinet: roles })).state; dossier.planCabinet = plan; dossier.rolesCabinet = roles; } catch (e) { toast(`Le plan du cabinet n'est pas gardé : ${plainError(e)}`, 'error'); }
             }
+            const ouvertureReprise = lire().some(l => l.debit || l.credit);
             const r = await api.reprendre({ dossierId: dossier.id, annee: Number(v.annee), du: v.du, au: v.au, ouverture: lire(), source: 'balance' });
             if (r.livre && dossier.planCabinet) KC.poserPlanCabinet(r.livre, dossier.planCabinet, dossier.rolesCabinet);
             const gardes = Object.fromEntries(Object.entries(codesRepris).filter(([n]) => lire().some(l => l.tiers === n)));
@@ -7880,6 +7881,9 @@
             // commence un client hors SkanFact.
             allerSousOnglet(root, dossier, depuis);
             toast(dejaOuvert && String(v.annee) === String(annee) ? `Soldes d'ouverture de ${v.annee} repris` : livreTenu ? `Exercice ${v.annee} ouvert` : `Livre de ${v.annee} créé`);
+            // (1.390.283, essai B n° 7) La mission commence après l'ouverture : les mois d'avant se reprennent tout de suite, d'un geste.
+            const veille = jourAvantMission(dossier), repris = ouvertureReprise; // un client qui démarre (livre vide) n'a pas d'« ancien logiciel »
+            if (veille && repris && !cumulDejaRepris() && await confirmDialog('Et les mois d\'avant ta mission ?', `<p>Ta mission commence en ${esc(K.monthLabel(String(dossier.from).slice(0, 7)))}. Les mois d'avant se reprennent d'un coup : choisis la balance de ton ancien logiciel arrêtée au <b>${esc(fmtJour(veille))}</b>, et SkanFact écrit ce qui a bougé depuis l'ouverture, charges et produits compris.</p>`, 'Choisir la balance…', false, 'Plus tard')) await reprendreCumul(root, dossier);
           } catch (e) { await infoDialog('Reprise impossible', plainError(e)); }
         };
       });

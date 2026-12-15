@@ -41,3 +41,22 @@ describe('le plan du cabinet', () => {
     expect(roles).toEqual(['banque=53200002', 'fournisseurs=40100000']);
   });
 });
+
+describe('(1.390.283) le cumul des mois d\'avant la mission', () => {
+  type K2 = { cumulAvantMission: (l: unknown, b: { compte: string; libelle?: string; debit: number; credit: number }[], j: string) => { motif: string; lignes?: { compte: string; debit: number; credit: number }[]; total?: number } };
+  const C = KC as unknown as K2;
+  const livre = () => ({ ecritures: [{ date: '2026-01-01', lignes: [{ compte: '10100000', debit: 0, credit: 20000 }, { compte: '53200000', debit: 20000, credit: 0 }] },
+    { date: '2026-10-05', lignes: [{ compte: '53200000', debit: 0, credit: 99 }, { compte: '627', debit: 99, credit: 0 }] }] });
+  const bal = [{ compte: '10100000', debit: 0, credit: 20000 }, { compte: '41100000', debit: 5000, credit: 0 }, { compte: '53200000', debit: 23450.75, credit: 0 },
+    { compte: '60610000', debit: 1250.25, credit: 0 }, { compte: '70600000', debit: 0, credit: 9701 }];
+  it('l\'écart avec ce que le livre porte à ce jour, compte par compte ; ce qui suit le jour ne compte pas', () => {
+    const r = C.cumulAvantMission(livre(), bal, '2026-09-30');
+    expect(r.motif).toBe('');
+    expect(r.lignes?.map((l) => `${l.compte} ${l.debit} ${l.credit}`)).toEqual(['41100000 5000 0', '53200000 3450.75 0', '60610000 1250.25 0', '70600000 0 9701']);
+    expect(r.total).toBe(9701);
+  });
+  it('une balance qui ne tombe pas juste, ou déjà portée, ne s\'écrit pas', () => {
+    expect(C.cumulAvantMission(livre(), [...bal, { compte: '471', debit: 0.001, credit: 0 }], '2026-09-30').motif).toMatch(/ne tombe pas juste : 29701\.001 au débit, 29701\.000 au crédit/);
+    expect(C.cumulAvantMission(livre(), [{ compte: '10100000', debit: 0, credit: 20000 }, { compte: '53200000', debit: 20000, credit: 0 }], '2026-09-30').motif).toMatch(/rien à reprendre/);
+  });
+});

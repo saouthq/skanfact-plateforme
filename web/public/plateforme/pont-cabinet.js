@@ -1597,7 +1597,7 @@
       /** @type {any} */ const FEC = /** @type {any} */ (window).SkanFec;
       const texte = await lireTableur(f);
       // (1.390.220) `o.tiers` : la balance des tiers d'un ancien logiciel détaille `o.lignes` client par client (compta.js, detailParTiers).
-      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, codes: r.codes || {}, fichier: f.name }; } if (o.plan) { const r = KC.planDepuisRangees(KC.rangeesDeTexte(texte)); if (r.motif) throw new Error(r.motif); return { comptes: r.comptes, ignorees: r.ignorees, fichier: f.name }; } // (1.390.281) le plan du cabinet
+      if (o.tiers) { const r = KC.detailParTiers(KC.rangeesDeTexte(texte), o.lignes || [], f.name); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, rapport: r.rapport, codes: r.codes || {}, fichier: f.name }; } if (o.plan) { const r = KC.planDepuisRangees(KC.rangeesDeTexte(texte)); if (r.motif) throw new Error(r.motif); return { comptes: r.comptes, ignorees: r.ignorees, fichier: f.name }; } if (o.brute) { const r = KC.balanceDepuisCsv(KC.rangeesDeTexte(texte)); if (r.motif) throw new Error(r.motif); return { lignes: r.lignes, ignorees: r.ignorees, fichier: f.name }; } // (1.390.281) le plan du cabinet ; (1.390.283) le cumul, classes 6 et 7 gardées
       if (FEC.estFec(texte)) {
         const lu = FEC.lire(texte);
         if (!lu.ok) throw new Error(lu.motif);
