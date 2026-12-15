@@ -15,7 +15,7 @@ describe('1.390.113 — quatre constats', () => {
   });
 
   it('l\'épicier et le boulanger lisent « Articles » (MET1-10)', () => {
-    expect(lireEcran('v10/app.js')).toContain("const METIERS_ARTICLES = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];");
+    expect(lireEcran('v10/app.js')).toContain("const METIERS_ARTICLES = ['commerce', 'gros', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];");
   });
 
   it('un mandat arrêté : les questions se relisent sans « Répondre », et rien ne promet un lecteur (#26 N2)', () => {

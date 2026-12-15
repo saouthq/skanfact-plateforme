@@ -4026,7 +4026,7 @@
   function premiersPas() {
     // (1.390.290, essai C) Un administrateur INVITÉ (le père du gérant) revoyait la porte du débutant et ses premiers pas :
     // ils sont ceux de qui a créé l'entreprise. L'invité lit l'accueil de son rôle.
-    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();
+    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();
     relireDemarrage();
     const p = lesPas();
     if (!p.demarrage) return restesDesPremiersPas(p);
@@ -4264,7 +4264,7 @@
     // (1.221.0, l'épreuve d'un mois) Ce qui coûte maintenant (le cabinet qui attend une pièce en retard) passe AVANT la
     // porte de bienvenue : la cliente qui n'a pas encore de facture le lisait sous deux écrans de premiers pas.
     const urgentDabord = !duGrain && coute > 0;
-    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && (bridge.droitsDossier() || {}).proprietaire !== false;
+    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && bridge.droitsDossier().proprietaire !== false;
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
     const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`

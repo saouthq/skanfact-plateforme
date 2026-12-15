@@ -156,9 +156,11 @@ describe('(1.390.268) des espèces sans caisse ne vont pas en silence à la banq
     await expect.poll(() => note.isVisible(), { timeout: 10_000 }).toBe(false);
     await f.locator('#ok').click();
     await expect.poll(() => f.count(), { timeout: 10_000 }).toBe(0);
-    const objets = (await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[];
-    const caisse = objets.find((o) => o.collection === 'accounts' && (o.contenu as Obj).kind === 'caisse')?.contenu as Obj;
-    expect(caisse?.name).toBe('Caisse');
+    // La caisse arrive au serveur avec l'envoi suivant de l'écran : on l'attend, sans lire trop tôt.
+    await expect.poll(async () => (((await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[])
+      .find((o) => o.collection === 'accounts' && (o.contenu as Obj).kind === 'caisse')?.contenu as Obj | undefined)?.name, { timeout: 15_000 }).toBe('Caisse');
+    const caisse = (((await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[])
+      .find((o) => o.collection === 'accounts' && (o.contenu as Obj).kind === 'caisse')?.contenu ?? {}) as Obj;
     await expect.poll(async () => {
       const o = (await api('GET', `/entreprises/${ent}/dossier-v10`, nour)).corps.objets as Obj[];
       return ((o.find((x) => x.collection === 'documents' && x.cle === 'f1')?.contenu as Obj)?.payments as Obj[] || []).map((x) => `${x.method} ${x.accountId === caisse.id ? 'caisse' : x.accountId}`);

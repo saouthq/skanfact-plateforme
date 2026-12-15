@@ -5396,7 +5396,7 @@ prouver "un écran du Cabinet pensé pour un ordinateur qui ne le dit pas au té
 # ── Brique 111 : l'accueil selon le rôle (web/v10/accueil-role.txt ; tests/web/menu-role.test.ts) ──
 MR="chacun ne voit dans son menu que les pages de son rôle"
 prouver "la mise en place de l'entreprise proposée à un membre qui ne la tient pas" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();
+  "    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();
 " "" \
   "$MR"
 prouver "« À faire » qui mène à une page que le rôle ne montre pas" modules/socle/ecrans/entreprise/app-1.js \
@@ -36655,11 +36655,11 @@ prouver $'V10KB l\'aide cite un onglet « Retenues à la source » qui n\'existe
   $'chaque « Comptabilité → … » de l\'aide nomme un onglet'
 # V10KC–V10KE (1.390.290, essai C) : l'administrateur invité et l'accueil du débutant ; le métier du grossiste.
 prouver $'V10KC l\'invité revoit la porte du débutant' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();' \
+  $'    if (!estResponsable() || bridge.droitsDossier().proprietaire === false) return accueilDuRole();' \
   $'    if (!estResponsable()) return accueilDuRole();' \
   $'céder la propriété : demandée depuis'
 prouver $'V10KD l\'invité lit « Tes premiers pas, juste en dessous »' modules/socle/ecrans/entreprise/app-1.js \
-  $' && estResponsable() && (bridge.droitsDossier() || {}).proprietaire !== false;' \
+  $' && estResponsable() && bridge.droitsDossier().proprietaire !== false;' \
   $' && estResponsable();' \
   $'céder la propriété : demandée depuis'
 prouver $'V10KE le grossiste sans son métier' modules/socle/moteur/core-1.js \
