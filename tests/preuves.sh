@@ -36304,6 +36304,26 @@ prouver $'V10HM la balance ne s\'exporte pas en Excel' modules/socle/ecrans/cabi
   $'          { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
   $'          null && { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
   $'une ligne ouvre son écriture, un compte de la balance son grand livre'
+prouver $'V10HN un fichier Montant + Sens n\'importe rien' modules/socle/moteur/compta-1.js \
+  $'const parSens = map.debit == null && map.credit == null && map.montant != null;' \
+  $'const parSens = false;' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HO les dates JJMMAA de Sage ne se lisent pas' modules/socle/moteur/compta-1.js \
+  $'|| s.match(/^(\\d{2})(\\d{2})(\\d{2})$/);' \
+  $';' \
+  $'les dates collées : AAAAMMJJ'
+prouver $'V10HP un sens illisible est écarté sans dire pourquoi' modules/socle/moteur/compta-1.js \
+  $'...(d || k || !v ? {} : { sensIllisible:' \
+  $'...(true ? {} : { sensIllisible:' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HQ un fichier sans Débit ni Crédit mais avec Montant est refusé' modules/socle/moteur/compta-1.js \
+  $'&& col.credit == null && col.montant == null)' \
+  $'&& col.credit == null)' \
+  $'Montant et Sens rangent chaque ligne'
+prouver $'V10HR les dates AAAAMMJJ du FEC ne se lisent plus' modules/socle/moteur/compta-1.js \
+  $'if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
+  $'if (false && m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
+  $'les dates collées : AAAAMMJJ'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -97,7 +97,7 @@ const FICHE = z.object({
   // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce (la Saisie, « Ne plus me faire vérifier »).
   sansVerifier: z.array(z.string().min(1).max(200)).max(200),
   // (1.390.275) Le code de chaque tiers dans l'ancien logiciel du dossier (Sage…), repris de sa balance des tiers : le FEC le porte.
-  codesTiers: z.record(z.string().min(1).max(200), z.string().regex(/^[0-9A-Za-z._-]{1,40}$/)).refine((o) => Object.keys(o).length <= 5000, 'Trop de codes de tiers (5 000 au plus).'),
+  codesTiers: z.record(z.string().min(1).max(200), z.string().regex(/^[0-9A-Za-z._-]{1,40}$/)).refine((o) => Object.keys(o).length <= 5000),
   // Les abonnements du dossier (brique 51).
   abonnements: z.array(ABONNEMENT).max(50),
   // Les taux par contrat de la paie du dossier (brique 55), et les taux propres à l'entreprise (1.66.0) :

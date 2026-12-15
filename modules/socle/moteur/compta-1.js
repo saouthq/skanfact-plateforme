@@ -206,7 +206,15 @@
     'débit': 'debit', 'debit': 'debit',
     'crédit': 'credit', 'credit': 'credit',
     'lettrage': 'lettre', 'lettre': 'lettre',
-    'devise': 'currency', 'monnaie': 'currency'
+    'devise': 'currency', 'monnaie': 'currency',
+    // (1.390.277, l'essai du comptable qui garde Sage, n° 5) Les titres d'un export d'écritures de Sage et de ses voisins :
+    // le compte, le tiers, le libellé et la date sous leurs noms longs, et un MONTANT unique que son SENS (D ou C) range.
+    'n° compte général': 'account', 'numéro de compte': 'account', 'numero de compte': 'account', 'n° de compte': 'account', 'compte general': 'account',
+    'n° compte tiers': 'tiers', 'compte auxiliaire': 'tiers', 'n° tiers': 'tiers', 'code tiers': 'tiers',
+    'libellé écriture': 'label', 'libelle ecriture': 'label', 'libellé de l\'écriture': 'label',
+    'date pièce': 'date', 'date piece': 'date', 'date écriture': 'date', 'date ecriture': 'date', 'date (jjmmaa)': 'date',
+    'montant': 'montant', 'montant tnd': 'montant', 'montant dt': 'montant', 'montant (dt)': 'montant',
+    'sens': 'sens', 'd/c': 'sens', 'débit/crédit': 'sens', 'debit/credit': 'sens'
   };
 
   // Un montant tel qu'un tableur l'écrit. Trois écritures possibles pour le même nombre, et la
@@ -256,6 +264,12 @@
     if (m) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
     m = s.match(/^(\d{4})[/.](\d{1,2})[/.](\d{1,2})$/);                  // 2026/03/10
     if (m) return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}`;
+    // (1.390.277, essai B n° 5) Les dates collées des logiciels comptables : AAAAMMJJ (le FEC) quand le jour existe ainsi,
+    // sinon JJMMAAAA ; et JJMMAA (Sage), siècle 2000. Un jour qui n'existe pas reste tel quel : l'écran le montrera.
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(`${m[1]}-${m[2]}-${m[3]}`)) return `${m[1]}-${m[2]}-${m[3]}`;
+    m = s.match(/^(\d{2})(\d{2})(\d{4})$/) || s.match(/^(\d{2})(\d{2})(\d{2})$/);
+    if (m) { const iso = `${m[3].length === 2 ? '20' + m[3] : m[3]}-${m[2]}-${m[1]}`; if (jourQuiExiste(iso)) return iso; }
     return s;   // ce qu'on ne sait pas lire reste tel quel : l'écran le montrera, on ne l'invente pas
   }
 
@@ -349,6 +363,17 @@
     // tout le tableur. Une ligne de tableur se compte à partir de 1, entête compris — c'est le numéro
     // que le comptable voit à gauche de sa feuille.
     out.ignoreesLignes = [];
+    // (1.390.277, essai B n° 5) Un montant et son sens (Sage : « Montant » et « Sens » D ou C) quand le fichier n'a ni
+    // débit ni crédit : le sens range le montant ; sans colonne de sens, un montant négatif est au crédit. Un sens qu'on
+    // ne sait pas lire n'est jamais deviné : la ligne arrive sans montant, et la pièce qui ne tombe pas juste le dit.
+    const parSens = map.debit == null && map.credit == null && map.montant != null;
+    const montantsDeLigne = c => {
+      if (!parSens) return { debit: round3(map.debit == null ? 0 : nombreDepuisCsv(c[map.debit])), credit: round3(map.credit == null ? 0 : nombreDepuisCsv(c[map.credit])) };
+      const v = round3(nombreDepuisCsv(c[map.montant]));
+      const sens = map.sens == null ? (v < 0 ? 'c' : 'd') : txt(c[map.sens]).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const d = /^(d|db|deb|debit|\+|1)$/.test(sens), k = /^(c|cr|cred|credit|-|2)$/.test(sens);
+      return { debit: d ? Math.abs(v) : 0, credit: k ? Math.abs(v) : 0, ...(d || k || !v ? {} : { sensIllisible: txt(c[map.sens]) || '(vide)' }) };
+    };
     for (let r = h + 1; r < rows.length; r++) {
       const c = rows[r];
       const at = k => (map[k] == null ? '' : txt(c[map[k]]));
@@ -365,8 +390,7 @@
         numero: Number(at('numero')) || 0,
         date: dateDepuisCsv(at('date')), journal: at('journal'), piece: at('piece'),
         account, tiers: at('tiers'), label: at('label'),
-        debit: round3(map.debit == null ? 0 : nombreDepuisCsv(c[map.debit])),
-        credit: round3(map.credit == null ? 0 : nombreDepuisCsv(c[map.credit])),
+        ...montantsDeLigne(c),
         lettre: at('lettre'), currency: at('currency')
       });
     }
@@ -1754,7 +1778,7 @@
     }
     const col = lu.colonnes;
     if (col.date == null) { res.motif = 'Ce fichier n\'a pas de colonne « Date » : sans elle, SkanFact ne saurait pas dans quel mois ranger chaque pièce.'; return res; }
-    if (col.debit == null && col.credit == null) { res.motif = 'Ce fichier n\'a ni colonne « Débit » ni colonne « Crédit » : il n\'y a aucun montant à importer.'; return res; }
+    if (col.debit == null && col.credit == null && col.montant == null) { res.motif = 'Ce fichier n\'a ni colonne « Débit » ni colonne « Crédit » (ni « Montant » avec son « Sens ») : il n\'y a aucun montant à importer.'; return res; }
     res.avecTiers = col.tiers != null;
     (lu.ignoreesLignes || []).forEach(no => res.ignorees.push({ ligne: no, motif: 'aucun compte sur cette ligne' }));
 
@@ -1773,7 +1797,7 @@
       if (d < 0) { c = round3(c - d); d = 0; }
       if (c < 0) { d = round3(d - c); c = 0; }
       if (d && c) { const n = round3(d - c); d = n > 0 ? n : 0; c = n < 0 ? -n : 0; }
-      if (!d && !c) { res.ignorees.push({ ligne: l.ligneCsv, motif: `aucun montant sur le compte ${compte}` }); return; }
+      if (!d && !c) { res.ignorees.push({ ligne: l.ligneCsv, motif: l.sensIllisible ? `le sens « ${l.sensIllisible} » n'est ni D (débit) ni C (crédit)` : `aucun montant sur le compte ${compte}` }); return; }
       const cle = l.numero > 0 ? 'N:' + l.numero : 'P:' + cleDePiece(l);
       if (!groupes.has(cle)) {
         groupes.set(cle, { numero: l.numero > 0 ? l.numero : 0, date: l.date, journal: l.journal, piece: l.piece, libelle: '', lignes: [], lignesCsv: [] });
