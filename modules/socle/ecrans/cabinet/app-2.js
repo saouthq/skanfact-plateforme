@@ -1096,7 +1096,7 @@
   // Aucun relevé : l'écran montre la page qu'il deviendra (grisée), et le geste qui la remplit (règle des maquettes).
   function banqueVide(dossier, mois, releves) {
     const L = livresState.livre;
-    const compte = (dossier.banque || {}).compte || '532';
+    const compte = (dossier.banque || {}).compte || compteRoleCl(livresState.livre, 'banque') || '532';
     const lignesAp = n => Array.from({ length: n }, (_, i) => `<div class="apx-l"><span class="apx-b"></span><span class="t"><span class="apx-b"></span><span class="apx-b"></span></span><span class="apx-b" style="width:${60 + (i * 17) % 30}%;justify-self:end"></span></div>`).join('');
     const nb = KC.lignesBancaires(L, compte).length;
     const nomBq = (dossier.banque || {}).banque || ((releves || [])[0] || {}).banque || '';
@@ -2156,7 +2156,7 @@
     const s = livresState;
     const banques = (S.banques && typeof S.banques === 'object') ? S.banques : {};
     const comptes = (s.livre.plan || []).map(c => c.compte).filter(c => /^5/.test(c)).sort();
-    const defaut = (dossier.banque || {}).compte || comptes[0] || '532';
+    const defaut = (dossier.banque || {}).compte || comptes[0] || compteRoleCl(livresState.livre, 'banque') || '532';
     let lu = null;
     const fermer = () => { banqueState.importer = false; drawLivres(root, dossier); };
     // (1.215.0, la maquette) Le relevé attendu se nomme (celui du mois qui suit le dernier de ce compte) ; la page a deux
@@ -2231,7 +2231,7 @@
           // Le verdict juge le BOUCLAGE : sans compte, `releveValide` refuse avant de compter, et le
           // verdict ne pouvait jamais dire « juste » (vu au guide, 10.14.1). Le compte manquant a son
           // propre refus, à l'import.
-          const juste = !!(lu && (lu.lignes || []).length && v('fin') && KC.releveValide({ compte: v('compte') || '532',
+          const juste = !!(lu && (lu.lignes || []).length && v('fin') && KC.releveValide({ compte: v('compte') || compteRoleCl(livresState.livre, 'banque') || '532',
             soldeDebut: KC.nombreDepuisCsv(v('debut')), soldeFin: KC.nombreDepuisCsv(v('fin')), lignes: lu.lignes }).ok);
           // Lu dans le fichier, la phrase tient sur UNE ligne : sur deux, elle poussait « Choisir le
           // fichier… » au moment où le relevé se lisait (H-E1).
@@ -2888,7 +2888,9 @@
   const tauxDeSx = e => { if (lignesTvaSx(e).length > 1) return 'mixte'; const h = htSx(e) || sommeSx(e, /^[26]/, 'credit'), t = Math.abs(tvaSx(e)); return h > 0 && t > 0 ? String(Math.round(t * 1000 / h) / 10) : 'sans'; };
   const journalAchatsSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(AC|HA)|achat/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : 'AC'; };
   // (1.342.0) Un ticket payé en espèces : sa caisse (le premier compte 54 du plan du dossier, sinon 54) et son journal.
-  const compteCaisseSx = () => { const c = ((livresState.livre && livresState.livre.plan) || []).find(x => /^54/.test(String(x.compte))); return c ? String(c.compte) : '54'; };
+  const compteCaisseSx = () => { const r = compteRoleCl(livresState.livre, 'caisse'); if (r && r !== '54') return r; const c = ((livresState.livre && livresState.livre.plan) || []).find(x => /^54/.test(String(x.compte))); return c ? String(c.compte) : '54'; };
+  // (1.390.282) Le compte des fournisseurs : celui du cabinet (40100000) quand il l'a dit, sinon 401.
+  const c401Sx = () => compteRoleCl(livresState.livre, 'fournisseurs') || '401';
   const journalCaisseSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(CA|CAI)|caisse/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : journalBanqueSx(); };
   const journalBanqueSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(BQ|BAN)|banque/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : 'BQ'; };
   const fichierSx = x => (x.p ? x.p.fichier : x.doc ? x.doc.fichier : null) || { nom: x.titre || 'pièce', type: '' };
@@ -3038,7 +3040,7 @@
       ttc: lu && lu.total && tnd ? dtSx(millimesSx(lu.total)) : '', ttcSrc: lu && lu.total && tnd ? 'lu' : '',
       tva: h.n && h.taux !== 'mixte' ? h.taux : ticket ? 'sans' : '', tvaAutre: '', tvaSrc: h.n && h.taux !== 'mixte' ? 'hab' : ticket ? 'ticket' : '',
       compte: h.n ? h.compte : '', compteSrc: h.n ? 'hab' : '',
-      c40: h.c40 || '401', journal: j, serie: ticket ? serieTicketSx(j) : '', numero: (lu && lu.numero) || '',
+      c40: h.c40 || c401Sx(), journal: j, serie: ticket ? serieTicketSx(j) : '', numero: (lu && lu.numero) || '',
       paye: true, devise: tnd ? '' : String(lu.devise), montantDev: tnd ? '' : String(lu.total || '').replace('.', ','), taux: tnd ? '' : prefs.get(`sxTaux:${lu.devise}`, '') || '',
     };
     f.piece = numeroSuivantSx(j, f.serie);
@@ -3082,7 +3084,7 @@
     const lignes = [
       sens(charge, { compte: String(f.compte || '').trim(), libelle: lib }),
       ...tvas.map(t => sens(t.m, { compte: tvaCompteSx(), libelle: `TVA ${t.taux.replace('.', ',')} % · ${four}`.slice(0, 120) })),
-      f.avoir ? { compte: f.c40 || '401', libelle: lib, debit: ttc, credit: 0, tiers: four } : { compte: f.c40 || '401', libelle: lib, debit: 0, credit: ttc, tiers: four },
+      f.avoir ? { compte: f.c40 || c401Sx(), libelle: lib, debit: ttc, credit: 0, tiers: four } : { compte: f.c40 || c401Sx(), libelle: lib, debit: 0, credit: ttc, tiers: four },
     ];
     return { ttc, ht: charge - timbre, tva, taux: 'fichier', timbre, lib, lignes, refus };
   }
@@ -3109,7 +3111,7 @@
     const lignes = [
       { compte: String(f.compte || '').trim(), libelle: lib, debit: ht + timbre, credit: 0 },
       ...(tva ? [{ compte: tvaCompteSx(), libelle: `TVA ${String(taux).replace('.', ',')} % · ${String(f.four || '').trim()}`.slice(0, 120), debit: tva, credit: 0 }] : []),
-      { compte: f.c40 || '401', libelle: lib, debit: 0, credit: ttc, tiers: String(f.four || '').trim() },
+      { compte: f.c40 || c401Sx(), libelle: lib, debit: 0, credit: ttc, tiers: String(f.four || '').trim() },
     ];
     // (1.325.0) Un avoir (lu dans son fichier) s'écrit à l'envers : le fournisseur au débit, la charge et la TVA reprises.
     if (f.avoir) return { ttc, ht, tva, taux, timbre, lib: `Avoir ${lib}`.slice(0, 120), lignes: lignes.map(l => ({ ...l, libelle: l.libelle === lib ? `Avoir ${lib}`.slice(0, 120) : l.libelle, debit: l.credit, credit: l.debit })), refus };
@@ -3184,7 +3186,7 @@
         <li class="info"><i>i</i><span><b>La TVA et les droits payés à la douane</b><small>arrivent avec la déclaration en douane du transitaire : une pièce à part, à demander</small></span>${dossier.manual ? '' : `<button type="button" class="cp-plus" id="sx-douane">Demander</button>`}</li></ul>` : '';
     return `<div class="sx-fi" id="sx-fiche" data-arrondi-hote><div class="sx-fi-t"><div><b>${esc(f.devise ? `${f.four || fichierSx(x).nom} · facture en ${f.devise === 'EUR' ? 'euros' : f.devise}` : x.lu && x.lu.fournisseur ? `${x.lu.fournisseur}${x.lu.numero ? ` · ${f.avoir ? 'avoir' : un} ${x.lu.numero}` : ''}` : fichierSx(x).nom)}</b><small>${esc(D ? 'lue dans le fichier El Fatoora, sans l\'IA : chaque montant est celui du fichier, au millime' : x.lu ? `lue par SkanFact ${x.lu.luLe ? `le ${jjmm(jourTunisCl(x.lu.luLe))}` : ''} : chaque champ lu se vérifie sur la pièce` : 'pas encore lue : la fiche part de ses pièces d\'avant')}</small>${lireSx(dossier, x)}</div><span class="cl-st ambre">${esc(x.sx.mot)}</span></div>
       <div class="sx-fi-g">
-        ${ch('Fournisseur', 'sx-four', `<span class="sx-cpt sx-cpt-f"><input id="sx-four" class="sx-in" autocomplete="off" list="sx-fours" value="${esc(f.four)}" placeholder="Son nom"><small id="sx-c40" class="mono" title="Son compte : celui de ses écritures d'avant, ou 401">${esc(f.c40 || '401')}</small></span><datalist id="sx-fours">${[...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`, f.fourSrc ? srcSx(f.fourSrc, f.fourSrc === 'lu' ? luT : '') : h.n ? srcSx('hab', `${h.n} ${h.n > 1 ? plusieurs : un} au livre`) : '<span class="sx-src ambre">nouveau fournisseur</span>')}
+        ${ch('Fournisseur', 'sx-four', `<span class="sx-cpt sx-cpt-f"><input id="sx-four" class="sx-in" autocomplete="off" list="sx-fours" value="${esc(f.four)}" placeholder="Son nom"><small id="sx-c40" class="mono" title="Son compte : celui de ses écritures d'avant, ou 401">${esc(f.c40 || c401Sx())}</small></span><datalist id="sx-fours">${[...new Set(ecrituresSx().filter(achatSx).map(nomTiersSx).filter(Boolean))].map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`, f.fourSrc ? srcSx(f.fourSrc, f.fourSrc === 'lu' ? luT : '') : h.n ? srcSx('hab', `${h.n} ${h.n > 1 ? plusieurs : un} au livre`) : '<span class="sx-src ambre">nouveau fournisseur</span>')}
         ${ch('Date', 'sx-date', `<input id="sx-date" class="sx-in" autocomplete="off" value="${esc(f.date ? fmtJourCourt(f.date) : '')}" placeholder="24/09/2026">`, srcSx(f.dateSrc, f.dateSrc === 'lu' ? luT || 'lu' : ''))}
         ${f.devise ? ch('Montant', 'sx-mdev', `<input id="sx-mdev" class="sx-in" inputmode="decimal" autocomplete="off" value="${esc(f.montantDev)}">`, `<span class="sx-src">${esc(f.devise)}</span>`)
           : ch('Total TTC', 'sx-ttc', `<input id="sx-ttc" class="sx-in montant" inputmode="decimal" autocomplete="off" value="${esc(f.ttc)}" placeholder="85,000">`, srcSx(f.ttcSrc, luT || 'lu'))}
@@ -3221,8 +3223,8 @@
     const paye = banque && f.paye && !f.devise && !f.avoir;
     const r = E.lignes.map(l => `<tr><td class="mono">${esc(l.compte || '—')}</td><td>${esc(nomC(l.compte, l))}</td><td class="r">${l.debit ? esc(dtSx(l.debit)) : ''}</td><td class="r">${l.credit ? esc(dtSx(l.credit)) : ''}</td></tr>`).join('');
     // (1.342.0) Payée en espèces : le règlement en caisse se montre sous l'achat, comme celui du relevé.
-    const ca = !paye && f.especes && !f.devise && !f.avoir && E.ttc > 0 ? `<tr class="bq"><td class="mono">${esc(f.c40 || '401')}</td><td>Règlement en espèces${f.date ? ` du ${esc(jjmm(f.date))}` : ''}</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(compteCaisseSx())}</td><td>Caisse</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
-    const b = paye ? `<tr class="bq"><td class="mono">${esc(f.c40 || '401')}</td><td>Règlement du ${esc(jjmm(banque.l.date))} · rapproché</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(banque.R.compte || '532')}</td><td>${esc(banque.R.banque || 'Banque')}</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
+    const ca = !paye && f.especes && !f.devise && !f.avoir && E.ttc > 0 ? `<tr class="bq"><td class="mono">${esc(f.c40 || c401Sx())}</td><td>Règlement en espèces${f.date ? ` du ${esc(jjmm(f.date))}` : ''}</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(compteCaisseSx())}</td><td>Caisse</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
+    const b = paye ? `<tr class="bq"><td class="mono">${esc(f.c40 || c401Sx())}</td><td>Règlement du ${esc(jjmm(banque.l.date))} · rapproché</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(banque.R.compte || '532')}</td><td>${esc(banque.R.banque || 'Banque')}</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
     return r + b + ca;
   }
 
@@ -3510,7 +3512,7 @@
     const four = String(L.four || '').trim(), h = habitudesSx(four);
     const jour = /^\d{1,2}$/.test(String(L.jour).trim()) ? String(L.jour).trim().padStart(2, '0') : '';
     const date = jour ? `${m}-${jour}` : '';
-    const f = { four, date, ttc: L.ttc, tva: h.n && h.taux !== 'mixte' ? h.taux : '', tvaAutre: '', compte: h.n ? h.compte : '', c40: (h.n && h.c40) || '401', journal: j, piece: L.piece || numeroSuivantSx(j), numero: '', devise: '' };
+    const f = { four, date, ttc: L.ttc, tva: h.n && h.taux !== 'mixte' ? h.taux : '', tvaAutre: '', compte: h.n ? h.compte : '', c40: (h.n && h.c40) || c401Sx(), journal: j, piece: L.piece || numeroSuivantSx(j), numero: '', devise: '' };
     const E = ecritureSx(f);
     const dateOk = date && !Number.isNaN(Date.parse(`${date}T12:00:00Z`)) && new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date;
     const refus = !four ? 'Le fournisseur manque.' : !h.n ? `${four} n'a pas de pièce d'avant : rien ne se propose. « Ouvrir en lignes » la saisit dans la grille.` : !dateOk ? `Le jour manque : 1 à ${new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()}.` : E.refus ? E.refus[1] : '';
@@ -3617,7 +3619,7 @@
     if (lu.total && tnd) {
       const t = montantChamp(Number(lu.total));
       const l40 = p.lignes.find(l => /^40/.test(String(l.compte))) || p.lignes.find(l => !l.compte && !l.debit && !l.credit);
-      if (l40) { if (!l40.compte) l40.compte = '401'; l40.credit = t; l40.debit = ''; if (lu.fournisseur && !l40.libelle) l40.libelle = lu.fournisseur; }
+      if (l40) { if (!l40.compte) l40.compte = c401Sx(); l40.credit = t; l40.debit = ''; if (lu.fournisseur && !l40.libelle) l40.libelle = lu.fournisseur; }
     }
     p.touchee = true;
     return true;
@@ -3757,7 +3759,7 @@
       if (banque) {
         try {
           const r2 = await api.saisir(dossier.id, s.annee, { date: banque.l.date, journal: journalBanqueSx(), piece: '', libelle: `Règlement ${f.four} · ${banque.l.libelle}`.slice(0, 120), source: 'saisie', pieceJointe: null,
-            lignes: versLeLivreSx([{ compte: f.c40 || '401', libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: banque.R.compte || '532', libelle: banque.l.libelle, debit: 0, credit: E.ttc }]) });
+            lignes: versLeLivreSx([{ compte: f.c40 || c401Sx(), libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: banque.R.compte || compteRoleCl(livresState.livre, 'banque') || '532', libelle: banque.l.libelle, debit: 0, credit: E.ttc }]) });
           s.livre = r2.livre;
           aValider.push(r2.id);
           const x2 = await api.rapprocher({ dossierId: dossier.id, annee: s.annee, releveId: banque.R.id, ligneId: banque.l.id, choix: { ecritureId: r2.id, ligne: 1, niveau: 'certain', date: K.today() } });
@@ -3768,7 +3770,7 @@
         // (1.342.0) Payée en espèces : le règlement s'écrit en caisse, le même jour (le fournisseur ne reste pas dû).
         try {
           const r2 = await api.saisir(dossier.id, s.annee, { date: f.date, journal: journalCaisseSx(), piece: '', libelle: `Règlement ${f.four} · espèces`.slice(0, 120), source: 'saisie', pieceJointe: null,
-            lignes: versLeLivreSx([{ compte: f.c40 || '401', libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: compteCaisseSx(), libelle: 'Caisse', debit: 0, credit: E.ttc }]) });
+            lignes: versLeLivreSx([{ compte: f.c40 || c401Sx(), libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: compteCaisseSx(), libelle: 'Caisse', debit: 0, credit: E.ttc }]) });
           s.livre = r2.livre;
           aValider.push(r2.id);
           dit += ', son règlement en espèces écrit';
@@ -5555,10 +5557,10 @@
     if (au) au.onclick = async () => {
       au.disabled = true;
       try {
-        const r = await api.lettrageAuto({ dossierId: dossier.id, annee: s.annee, compte: s.compte || '411' });
+        const r = await api.lettrageAuto({ dossierId: dossier.id, annee: s.annee, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || '411' });
         s.livre = r.livre;
         const brl = r.auBrouillard > 0 ? ` ${pl(r.auBrouillard, 'ligne au brouillard', 'lignes au brouillard')} ne se lettre${r.auBrouillard > 1 ? 'nt' : ''} qu'une fois validée${r.auBrouillard > 1 ? 's' : ''}.` : '';
-        s.autoBilan = { dossier: dossier.id, compte: s.compte || '411', annee: s.annee, texte: r.poses.length
+        s.autoBilan = { dossier: dossier.id, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || '411', annee: s.annee, texte: r.poses.length
           ? `${pl(r.poses.length, 'lettre posée', 'lettres posées')} ; ${pl(r.restent, 'ligne validée reste ouverte', 'lignes validées restent ouvertes')}.${brl}`
           : `Rien à lettrer d'office : ${pl(r.restent, 'ligne validée ouverte', 'lignes validées ouvertes')}, aucune paire qui se solde sans ambiguïté.${brl}` };
         redraw();
@@ -5698,7 +5700,7 @@
       J && s.journal ? `journal ${s.journal}` : '',
       J && q ? `recherche « ${q} »` : '',
       s.onglet === 'grand-livre' && s.compte ? `compte ${s.compte}` : '',
-      s.onglet === 'lettrage' ? `compte ${s.compte || '411'}` : '',
+      s.onglet === 'lettrage' ? `compte ${s.compte || compteRoleCl(livresState.livre, 'clients') || '411'}` : '',
       s.onglet === 'balance' && s.aux ? (s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients') : '',
       s.brouillard ? 'brouillards compris' : '',
     ].filter(Boolean);
@@ -5731,7 +5733,7 @@
       // celui du grand livre, capital et TVA compris, sous le nom « lettrage ».
       // (1.388.4, CABDECLARER-9) Le livre-journal exporte ce que l'écran GARDE (le journal choisi, la recherche) : la même fonction.
       : (s.onglet === 'lettrage' ? KC.journalDepuisLignes(lignes) : journalGarde(lignes).lj).pieces.flatMap(p => p.lignes.map(e => ({ ...e, numero: p.numero })))
-        .filter(e => s.onglet !== 'lettrage' || String(e.account || '').startsWith(s.compte || '411'));
+        .filter(e => s.onglet !== 'lettrage' || String(e.account || '').startsWith(s.compte || compteRoleCl(livresState.livre, 'clients') || '411'));
     // `K.toCsvLine` échappe comme le reste du Cabinet : un libellé de facture contient un
     // point-virgule un jour sur dix, et un montant s'écrit à la virgule décimale.
     // Un montant et une date au format de l'app entreprise (C2) : les colonnes se reconnaissent à leur
@@ -5749,7 +5751,7 @@
       .join('\r\n') + '\r\n';
     const nomQ = String(s.q || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
     const nom = [s.onglet === 'balance' ? `balance${s.aux ? `-${s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients'}` : ''}` : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
-      : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
+      : s.onglet === 'lettrage' ? `lettrage-${s.compte || compteRoleCl(livresState.livre, 'clients') || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
     periodeEnNom(s), s.brouillard ? 'avec-brouillards' : ''].filter(Boolean).join('-');
     const dit = `${ONGLETS_COMPTA[s.onglet] || 'Livre'} exporté · ${ceQueGardeLExport()} (${pl(rows.length, 'ligne')}).`;
     // (1.390.276, essai B n° 6) Le classeur Excel : les mêmes colonnes, lignes et total que le CSV, des montants qui sont des

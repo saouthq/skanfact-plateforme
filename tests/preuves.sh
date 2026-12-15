@@ -27448,7 +27448,7 @@ prouver 'consulter 1.347.0 e : « Reste » sans dire qui doit quoi' modules/socl
   'const motReste = sens < 0 ? '\''Reste à payer'\'' : '\''Reste dû'\'';' 'const motReste = '\''Reste'\'';' \
   "$CO1347"
 prouver 'consulter 1.347.0 f : le 411 proposé deux fois dans la liste du lettrage' modules/socle/ecrans/cabinet/app-1.js \
-  'comptes.filter(c => c !== '\''411'\'').map(' 'comptes.map(' \
+  'comptes.filter(c => c !== c411).map(' 'comptes.map(' \
   "$CO1347"
 prouver 'consulter 1.347.0 g : « 406 » ne trouve pas 406,980' modules/socle/moteur/compta-1.js \
   'const entier = montant != null && !/[.,]\d/.test(terme);' 'const entier = false;' \
@@ -29742,7 +29742,7 @@ prouver $'jour1 1.371.0 l : un n° CNSS mal écrit entre tel quel' modules/socle
   $'        r.salaries.forEach(x => { if (false && x.cnss) { x.cnssIllisible = x.cnss; x.cnss = \'\'; } });' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 m : « Exporter le lettrage » sort le grand livre' modules/socle/ecrans/cabinet/app-2.js \
-  $'        .filter(e => s.onglet !== \'lettrage\' || String(e.account || \'\').startsWith(s.compte || \'411\'));' \
+  $'        .filter(e => s.onglet !== \'lettrage\' || String(e.account || \'\').startsWith(s.compte || compteRoleCl(livresState.livre, \'clients\') || \'411\'));' \
   $'        ;' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 n : « À voir » ne groupe plus les débuts de mission' modules/socle/ecrans/cabinet/app-1.js \
@@ -36407,7 +36407,7 @@ prouver $'V10WF les gestes à faire annoncés sans dire ceux qui ne sont pas mon
   $'${false ? `<p class="ad" id="rg-afaire-reste">' \
   $'chaque page s'
 prouver $'V10HX le livre rechargé oublie le plan du cabinet' web/public/plateforme/pont-cabinet.js \
-  $'return KC.poserPlanCabinet(livre, ((fiches.get(ent) || {}).contenu || {}).planCabinet);' \
+  $'return KC.poserPlanCabinet(livre, fc.planCabinet, fc.rolesCabinet);' \
   $'return livre;' \
   $'le plan du cabinet : ses comptes'
 prouver $'V10HY un compte vu deux fois dans le plan prend le second nom' modules/socle/moteur/compta-1.js \
@@ -36423,12 +36423,34 @@ prouver $'V10IA le nom du cabinet se laisse réécrire par une reprise' modules/
   $'if (c) { c.libelle = libelle; }' \
   $'posé sur un livre'
 prouver $'V10IB la fiche ne garde pas le plan du cabinet' modules/socle/ecrans/cabinet/app-1.js \
-  $'try { S = (await api.saveDossier(dossier.id, { planCabinet: plan })).state;' \
-  $'try { S = (await api.saveDossier(dossier.id, {})).state;' \
+  $'{ planCabinet: plan, rolesCabinet: roles }' \
+  $'{ rolesCabinet: roles }' \
   $'le plan du cabinet : ses comptes'
 prouver $'V10IC les lignes de la balance ne prennent pas les noms du plan' modules/socle/ecrans/cabinet/app-1.js \
   $'return n ? { ...l, libelle: n } : l; });' \
   $'return l; });' \
+  $'le plan du cabinet : ses comptes'
+prouver $'V10ID les rôles choisis par le cabinet ne se posent pas sur le livre' modules/socle/moteur/compta-1.js \
+  $'      if (c) c.role = role;
+' \
+  $'      void c;
+' \
+  $'les rôles : le premier compte'
+prouver $'V10IE deux comptes tiennent le même rôle' modules/socle/moteur/compta-1.js \
+  $'livre.plan.forEach(x => { if (x.role === role && x.compte !== compte) delete x.role; });' \
+  $'void 0;' \
+  $'les rôles : le premier compte'
+prouver $'V10IF aucun rôle proposé depuis le plan du cabinet' modules/socle/moteur/compta-1.js \
+  $'if (c && c !== defaut) out[role] = c;' \
+  $'void c;' \
+  $'les rôles : le premier compte'
+prouver $'V10IG la fiche ne garde pas les rôles du cabinet' modules/socle/ecrans/cabinet/app-1.js \
+  $'(await api.saveDossier(dossier.id, { planCabinet: plan, rolesCabinet: roles })).state;' \
+  $'(await api.saveDossier(dossier.id, { planCabinet: plan })).state;' \
+  $'le plan du cabinet : ses comptes'
+prouver $'V10IH le lettrage s\'ouvre sur 411 malgré le compte clients du cabinet' modules/socle/ecrans/cabinet/app-1.js \
+  $'const c411 = compteRoleCl(livresState.livre, \'clients\') || \'411\';' \
+  $'const c411 = \'411\';' \
   $'le plan du cabinet : ses comptes'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

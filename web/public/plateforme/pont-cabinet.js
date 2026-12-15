@@ -553,7 +553,7 @@
       }
     }
     livre.lettrages = [...lettrages.values()];
-    return KC.poserPlanCabinet(livre, ((fiches.get(ent) || {}).contenu || {}).planCabinet); // (1.390.281) le plan du cabinet nomme ses comptes
+    const fc = (fiches.get(ent) || {}).contenu || {}; return KC.poserPlanCabinet(livre, fc.planCabinet, fc.rolesCabinet); // (1.390.281) le plan du cabinet nomme ses comptes
   }
   // Le livre d'une année ; ses bornes sont celles de l'exercice ouvert sur le serveur, s'il l'est (un
   // premier exercice commence en cours d'année).
@@ -982,7 +982,7 @@
       contenu.banque = { ...(bq.compte ? { compte: String(bq.compte) } : {}), ...(bq.banque ? { banque: String(bq.banque) } : {}),
         ...(bq.jours != null && bq.jours !== '' ? { jours: Number(bq.jours) } : {}) };
     }
-    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(String(c))).slice(0, 5000)); if (f.planCabinet && typeof f.planCabinet === 'object') contenu.planCabinet = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.planCabinet)).map(([n, l]) => [String(n).replace(/\s+/g, ''), String(l).replace(/\s+/g, ' ').trim().slice(0, 120)]).filter(([n, l]) => l && /^[0-9][0-9A-Za-z]{0,19}$/.test(String(n))).slice(0, 5000));
+    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(String(c))).slice(0, 5000)); if (f.planCabinet && typeof f.planCabinet === 'object') contenu.planCabinet = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.planCabinet)).map(([n, l]) => [String(n).replace(/\s+/g, ''), String(l).replace(/\s+/g, ' ').trim().slice(0, 120)]).filter(([n, l]) => l && /^[0-9][0-9A-Za-z]{0,19}$/.test(String(n))).slice(0, 5000)); if (f.rolesCabinet && typeof f.rolesCabinet === 'object') contenu.rolesCabinet = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.rolesCabinet)).map(([r, c]) => [r, String(c).trim()]).filter(([r, c]) => /^[a-zA-Z]{2,30}$/.test(String(r)) && /^[0-9][0-9A-Za-z]{0,19}$/.test(String(c))).slice(0, 40));
     // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce, pour ce dossier (la Saisie).
     if (Array.isArray(f.sansVerifier)) contenu.sansVerifier = f.sansVerifier.map((/** @type {unknown} */ n) => String(n).trim().slice(0, 200)).filter(Boolean).slice(0, 200);
     if (Array.isArray(f.abonnements)) {

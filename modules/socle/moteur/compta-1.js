@@ -2186,14 +2186,34 @@
     if (!comptes.length) return { motif: 'Aucun compte lisible dans ce fichier.', ignorees };
     return { motif: '', comptes, ignorees };
   }
+  // (1.390.282, essai B n° 1) Les comptes que les écritures préparées par SkanFact écrivent, rôle par rôle : le compte par
+  // défaut (411, 401, 532…) cède la place au compte du cabinet qui le détaille (41100000, 40100000, 53200000…). Le premier du plan
+  // qui commence par le compte par défaut est proposé ; le cabinet le change avant de reprendre.
+  const ROLES_DU_CABINET = [['clients', '411', 'Clients'], ['fournisseurs', '401', 'Fournisseurs'], ['banque', '532', 'Banque'], ['caisse', '54', 'Caisse'],
+    ['tvaDeductible', '4366', 'TVA déductible'], ['tvaCollectee', '4367', 'TVA collectée'], ['tvaAPayer', '4365', 'TVA à payer'], ['timbre', '4368', 'Timbre fiscal'],
+    ['rsOperee', '4352', 'Retenue à la source opérée'], ['rsSubie', '4358', 'Retenue à la source subie']];
+  function rolesDepuisPlan(comptes) {
+    const L = (Array.isArray(comptes) ? comptes : []).map(c => txt(c && c.compte)).filter(Boolean);
+    const out = {};
+    ROLES_DU_CABINET.forEach(([role, defaut]) => { const c = L.find(x => x.startsWith(defaut)); if (c && c !== defaut) out[role] = c; });
+    return out;
+  }
   // Le plan du cabinet posé sur un livre : ses comptes y entrent avec leur nom, et leur nom n'y est plus réécrit (source « cabinet »).
-  function poserPlanCabinet(livre, plan) {
+  function poserPlanCabinet(livre, plan, roles) {
     if (!livre || !Array.isArray(livre.plan) || !plan || typeof plan !== 'object') return livre;
     Object.entries(plan).forEach(([n, nom]) => {
       const compte = String(n || '').trim(), libelle = String(nom || '').trim();
       if (!/^[0-9][0-9A-Za-z]{0,19}$/.test(compte) || !libelle) return;
       const c = livre.plan.find(x => x.compte === compte);
       if (c) { c.libelle = libelle; c.source = 'cabinet'; } else livre.plan.push({ compte, libelle, nature: natureDeCompte(compte), source: 'cabinet' });
+    });
+    // Un rôle tenu par UN compte : celui que le cabinet a choisi (compteDuRole le lit).
+    Object.entries(roles && typeof roles === 'object' ? roles : {}).forEach(([role, n]) => {
+      const compte = String(n || '').trim();
+      if (!ROLES_DU_CABINET.some(r => r[0] === role) || !/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) return;
+      livre.plan.forEach(x => { if (x.role === role && x.compte !== compte) delete x.role; });
+      const c = livre.plan.find(x => x.compte === compte) || assurerCompte(livre, compte, (plan && plan[compte]) || '');
+      if (c) c.role = role;
     });
     return livre;
   }

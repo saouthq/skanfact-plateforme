@@ -100,6 +100,8 @@ const FICHE = z.object({
   codesTiers: z.record(z.string().min(1).max(200), z.string().regex(/^[0-9A-Za-z._-]{1,40}$/)).refine((o) => Object.keys(o).length <= 5000),
   // (1.390.281) Le plan comptable du cabinet pour ce dossier (numéro → intitulé), repris de son ancien logiciel.
   planCabinet: z.record(z.string().regex(/^[0-9][0-9A-Za-z]{0,19}$/), z.string().min(1).max(120)).refine((o) => Object.keys(o).length <= 5000),
+  // (1.390.282) Le compte du cabinet pour chaque rôle (clients, fournisseurs, banque…) : les écritures préparées l'écrivent.
+  rolesCabinet: z.record(z.string().regex(/^[a-zA-Z]{2,30}$/), z.string().regex(/^[0-9][0-9A-Za-z]{0,19}$/)).refine((o) => Object.keys(o).length <= 40),
   // Les abonnements du dossier (brique 51).
   abonnements: z.array(ABONNEMENT).max(50),
   // Les taux par contrat de la paie du dossier (brique 55), et les taux propres à l'entreprise (1.66.0) :

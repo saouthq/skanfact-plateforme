@@ -73,6 +73,10 @@ describe('les codes des tiers de Sage, gardés et portés par le FEC (1.390.275)
     const fen = p.locator('#modal-root .modal').last();
     await expect.poll(async () => net(await fen.innerText()), { timeout: 10_000 }).toMatch(/« PLAN_DARJER\.csv » donne 5 comptes avec leur intitulé : ils entreront au plan de ce dossier sous ces noms, et 4 lignes de la balance ci-dessous les prendront\./);
     expect(net(await fen.locator('#rf-plan-ecartees').innerText())).toBe('3 lignes écartées : ligne 7 — « TOTAL » n\'est pas un numéro de compte ; ligne 8 — le compte 60610000 est déjà plus haut ; ligne 9 — le compte 70610000 n\'a pas d\'intitulé');
+    // (1.390.282) Les comptes que SkanFact écrira à la place des siens, proposés et modifiables : la banque passe au 53200001.
+    expect(await fen.locator('#rf-roles [data-role]').evaluateAll((xs) => xs.map((x) => `${(x as HTMLInputElement).dataset.role}=${(x as HTMLInputElement).value}`)))
+      .toEqual(['clients=41100000', 'fournisseurs=40100000', 'banque=53200000']);
+    await fen.locator('#rf-roles [data-role="banque"]').fill('53200001');
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-plan-1-apercu.png') });
     await fen.getByRole('button', { name: 'Reprendre 5 comptes', exact: true }).click();
     await expect.poll(() => f.locator('#rf-lignes input[name^="l"]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value)), { timeout: 10_000 })
@@ -84,6 +88,9 @@ describe('les codes des tiers de Sage, gardés et portés par le FEC (1.390.275)
     // La fiche du cabinet garde le plan ; rien n'est écrit chez le client.
     const plan = async () => ((await api('GET', `/cabinets/${cabinet}/fiches`, associe)).corps.fiches as { entreprise: string; contenu: { planCabinet?: Record<string, string> } }[])
       .find((x) => x.entreprise === ent)?.contenu.planCabinet;
+    const roles = async () => ((await api('GET', `/cabinets/${cabinet}/fiches`, associe)).corps.fiches as { entreprise: string; contenu: { rolesCabinet?: Record<string, string> } }[])
+      .find((x) => x.entreprise === ent)?.contenu.rolesCabinet;
+    await expect.poll(roles, { timeout: 15_000 }).toEqual({ clients: '41100000', fournisseurs: '40100000', banque: '53200001' });
     await expect.poll(plan, { timeout: 15_000 }).toEqual({ '10100000': 'Capital souscrit appelé versé', '41100000': 'Clients ordinaires', '40100000': 'Fournisseurs d\'exploitation', '53200000': 'BIAT agence Djerba', '60610000': 'Électricité STEG' });
 
     // Rechargé, le livre nomme ses comptes du nom du cabinet, et 60610000 (sans solde) se saisit sans « Créer le compte ? ».
@@ -104,6 +111,9 @@ describe('les codes des tiers de Sage, gardés et portés par le FEC (1.390.275)
     await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/balance`);
     await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 20_000 }).toMatch(/41100000 Clients ordinaires/);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-plan-2-balance.png') });
+    // Le lettrage s'ouvre sur le compte clients du cabinet, pas sur 411.
+    await p.evaluate((h) => { location.hash = h; }, `#/dossier/${ent}/comptabilite/lettrage`);
+    await expect.poll(async () => net(await p.locator('#lv-compte option').first().innerText().catch(() => '')), { timeout: 20_000 }).toBe('41100000 — Clients ordinaires');
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

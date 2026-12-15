@@ -620,7 +620,7 @@
          <button class="btn ${danger ? 'btn-danger' : 'btn-primary'}" id="ok">${esc(okLabel || 'Continuer')}</button></div>`,
         (layer, close) => {
           $('#no', layer).onclick = () => { close(); resolve(false); };
-          $('#ok', layer).onclick = () => { close(); resolve(true); };
+          $('#ok', layer).onclick = () => { if (opts && opts.avant) opts.avant(layer); close(); resolve(true); }; // (1.390.282) `avant` lit les cases de la fenêtre
           // (CABDECLARER-25) Une question PRUDENTE pose le curseur sur le bouton qui ne détruit rien : Entrée, par réflexe, garde
           // ce qui est là (`modal()` ne reprend pas un curseur déjà posé dans la fenêtre).
           if (opts && opts.prudent) { try { $('#no', layer).focus({ preventScroll: true }); } catch (_) { $('#no', layer).focus(); } }
@@ -1237,7 +1237,7 @@
     const proposes = [...new Set([
       ...(/acompte|avance|arrhes/i.test(q.reponse) ? [recu ? '419' : '409'] : []),
       ...(/associ|g[ée]rant|apport|compte courant/i.test(q.reponse) ? ['442'] : []),
-      recu ? '411' : '401'])].filter(c => c !== im.compte).slice(0, 3);
+      recu ? (compteRoleCl(livresState.livre, 'clients') || '411') : (compteRoleCl(livresState.livre, 'fournisseurs') || '401')])].filter(c => c !== im.compte).slice(0, 3);
     modal(`<h2>Imputer ${im.banque ? 'le virement' : 'le montant'} · ${esc(somme)}</h2>
       <p class="muted pc-m-sous">${esc(d ? d.name : 'Le client')} a répondu : « ${esc(q.reponse)} »</p>
       <div class="info-box mb">Le compte ${esc(im.compte)} est ${sortie} de ${esc(somme)} ; le compte que tu choisis est ${entree} d'autant. L'écriture va au brouillard : tu la relis et la valides dans la saisie.</div>
@@ -7829,7 +7829,7 @@
         };
         // (1.390.281, essai B n° 2) Le plan comptable du cabinet, lu de son ancien logiciel : ses comptes et leurs noms
         // entrent au plan de CE dossier (la fiche du cabinet, rien chez le client) ; les lignes de la balance les prennent.
-        let planRepris = {};
+        let planRepris = {}, rolesRepris = {};
         $('#rf-plan', rootModal).onclick = async () => {
           try {
             const r = await api.importerBalance({ plan: true });
@@ -7837,9 +7837,13 @@
             const dans = lireRangees().filter(l => r.comptes.some(c => c.compte === String(l.compte || '').trim())).length;
             const html = `<p>« ${esc(r.fichier)} » donne <b>${esc(pl(r.comptes.length, 'compte'))}</b> avec leur intitulé : ${r.comptes.length > 1 ? 'ils entreront' : 'il entrera'} au plan de ce dossier sous ces noms${dans ? `, et ${esc(pl(dans, 'ligne'))} de la balance ci-dessous ${dans > 1 ? 'les prendront' : 'le prendra'}` : ''}.</p>`
               + (r.ignorees.length ? `<p class="small" id="rf-plan-ecartees">${esc(pl(r.ignorees.length, 'ligne écartée', 'lignes écartées'))} : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne} — ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}</p>` : '')
+              + (() => { const pr = KC.rolesDepuisPlan(r.comptes); return Object.keys(pr).length ? `<p class="mt">Les écritures que SkanFact prépare (achats, banque, TVA…) écriront ces comptes à la place des siens :</p><table class="list compact" id="rf-roles"><tbody>${KC.ROLES_DU_CABINET.filter(([role]) => pr[role]).map(([role, defaut, nom]) => `<tr><td>${esc(nom)}</td><td class="muted">au lieu de <span class="mono">${esc(defaut)}</span></td><td style="width:150px"><input class="mono" data-role="${esc(role)}" value="${esc(pr[role])}" aria-label="${esc(nom)}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</tbody></table>` : ''; })()
               + '<p class="small muted">Rien n\'est écrit chez ton client : c\'est le plan du cabinet pour ce dossier.</p>';
-            if (!(await confirmDialog('Reprendre le plan du cabinet ?', html, `Reprendre ${pl(r.comptes.length, 'compte')}`, false))) return;
+            let rolesLus = {};
+            if (!(await confirmDialog('Reprendre le plan du cabinet ?', html, `Reprendre ${pl(r.comptes.length, 'compte')}`, false, null, {
+              avant: layer => { rolesLus = Object.fromEntries($$('#rf-roles [data-role]', layer).map(i => [i.dataset.role, i.value.replace(/\s+/g, '')]).filter(([, c]) => /^[0-9][0-9A-Za-z]{0,19}$/.test(c))); } }))) return;
             planRepris = { ...planRepris, ...Object.fromEntries(r.comptes.map(c => [c.compte, c.libelle])) };
+            rolesRepris = { ...rolesRepris, ...rolesLus };
             lignes = lireRangees().map(l => { const n = planRepris[String(l.compte || '').trim()]; return n ? { ...l, libelle: n } : l; });
             redessine();
             toast(`${pl(r.comptes.length, 'compte')} du cabinet : ${r.comptes.length > 1 ? 'ils entreront' : 'il entrera'} au plan à la création du livre.`);
@@ -7857,11 +7861,11 @@
           if (!ex.ok) return refus($(`input[name=${ex.champ}]`, f), ex.motif.split('. ')[0].replace(/\.?$/, '.'));
           try {
             if (Object.keys(planRepris).length) {
-              const plan = { ...(dossier.planCabinet || {}), ...planRepris };
-              try { S = (await api.saveDossier(dossier.id, { planCabinet: plan })).state; dossier.planCabinet = plan; } catch (e) { toast(`Le plan du cabinet n'est pas gardé : ${plainError(e)}`, 'error'); }
+              const plan = { ...(dossier.planCabinet || {}), ...planRepris }, roles = { ...(dossier.rolesCabinet || {}), ...rolesRepris };
+              try { S = (await api.saveDossier(dossier.id, { planCabinet: plan, rolesCabinet: roles })).state; dossier.planCabinet = plan; dossier.rolesCabinet = roles; } catch (e) { toast(`Le plan du cabinet n'est pas gardé : ${plainError(e)}`, 'error'); }
             }
             const r = await api.reprendre({ dossierId: dossier.id, annee: Number(v.annee), du: v.du, au: v.au, ouverture: lire(), source: 'balance' });
-            if (r.livre && dossier.planCabinet) KC.poserPlanCabinet(r.livre, dossier.planCabinet);
+            if (r.livre && dossier.planCabinet) KC.poserPlanCabinet(r.livre, dossier.planCabinet, dossier.rolesCabinet);
             const gardes = Object.fromEntries(Object.entries(codesRepris).filter(([n]) => lire().some(l => l.tiers === n)));
             if (Object.keys(gardes).length) {
               try { S = (await api.saveDossier(dossier.id, { codesTiers: { ...(dossier.codesTiers || {}), ...gardes } })).state; dossier.codesTiers = { ...(dossier.codesTiers || {}), ...gardes }; } catch (e) { toast(`Les codes des tiers ne sont pas gardés : ${plainError(e)}`, 'error'); }
@@ -8843,7 +8847,7 @@
     // Le compte par défaut est le COLLECTIF CLIENTS, pas « toute la classe 4 » : les comptes de TVA
     // y vivent aussi, et lettrer de la TVA n'a aucun sens. Ma première version prenait « 4 » et
     // annonçait un écart qui ne voulait rien dire.
-    const prefixe = s.compte || '411';
+    const prefixe = s.compte || compteRoleCl(livresState.livre, 'clients') || '411';
     // (1.390.94, revue du 30/11, CALCC-2) Un lettrage se lit sur tout ce qui est ouvert AU JOUR DIT : sur « Un mois », le
     // livre lu depuis le début de l'exercice jusqu'à la fin du mois. Sur le seul mois, « le solde du compte » était le
     // mouvement de novembre (−7 672,034 au lieu de 10 720,944 au débit), et le règlement d'une facture d'octobre devenait
@@ -8882,11 +8886,12 @@
     // (1.347.0) Chaque compte porte son nom, et le 411 n'y paraît qu'une fois (« Clients (411) », puis « 411 » nu, juste
     // dessous) : un numéro seul ne dit pas lequel est celui des fournisseurs.
     const nomC = nomDeCompte();
-    return `${barreLivres(`<select id="lv-compte" aria-label="Le compte à lettrer"><option value="">411 — ${esc(nomC('411') || 'Clients')}</option>${comptes.filter(c => c !== '411').map(c => `<option value="${esc(c)}" ${s.compte === c ? 'selected' : ''}>${esc(c)}${nomC(c) ? ` — ${esc(nomC(c))}` : ''}</option>`).join('')}</select>
+    const c411 = compteRoleCl(livresState.livre, 'clients') || '411'; // (1.390.282) le compte clients du cabinet
+    return `${barreLivres(`<select id="lv-compte" aria-label="Le compte à lettrer"><option value="">${esc(c411)} — ${esc(nomC(c411) || 'Clients')}</option>${comptes.filter(c => c !== c411).map(c => `<option value="${esc(c)}" ${s.compte === c ? 'selected' : ''}>${esc(c)}${nomC(c) ? ` — ${esc(nomC(c))}` : ''}</option>`).join('')}</select>
       ${s.livre ? `<button class="btn btn-sm" id="lv-auto">Lettrer automatiquement</button>${info('bq.lettrageAuto')}` : ''}`, 'Exporter le lettrage')}
       ${/* (1.390.21, issue 9 CABDECLARER-38) Le compte rendu du lettrage automatique se lit DANS la page, sous la barre : en
             bandeau passager, il se posait en bas au centre, sur l'en-tête et la première ligne du tableau qu'on venait de lettrer. */''}
-      ${s.autoBilan && s.autoBilan.dossier === s.dossierId && s.autoBilan.compte === (s.compte || '411') && s.autoBilan.annee === s.annee ? `<p class="small lv-auto-bilan" id="lv-auto-bilan" role="status">${esc(s.autoBilan.texte)}</p>` : ''}
+      ${s.autoBilan && s.autoBilan.dossier === s.dossierId && s.autoBilan.compte === (s.compte || compteRoleCl(livresState.livre, 'clients') || '411') && s.autoBilan.annee === s.annee ? `<p class="small lv-auto-bilan" id="lv-auto-bilan" role="status">${esc(s.autoBilan.texte)}</p>` : ''}
       ${verdict}
       ${agee.total ? `<div class="panel mt"><h2>${sens < 0 ? 'Ce qui reste à payer' : 'Ce qui reste dû'}, par ancienneté ${info('bq.agee')}</h2>
         <div class="scroll-x"><table class="list compact"><thead><tr><th>Tiers</th>
