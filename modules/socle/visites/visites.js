@@ -117,10 +117,10 @@
       texte: "<p>Le mois : ce qui reste à traiter, les contrôles, puis un seul geste à la fois (établir, approuver, payer, remettre). Le pointage nourrit les bulletins ; les congés, les avances et les saisies sur salaire s'y retiennent seuls.</p><p>Un bulletin payé ne se réécrit pas : l'écart passe sur le mois suivant. La CNSS et la retenue payées sortent de ta trésorerie. Les taux sont des <b>barèmes réglables</b> : ton comptable les vérifie une fois (À VÉRIFIER).</p>" },
     compta: { titre: "La comptabilité", resume: "Ce que tu déclares, et ce que tu envoies à ton comptable.",
       texte: "<p>Tes journaux de ventes et d'achats, la <b>TVA du mois</b> à déclarer, le calendrier fiscal, les clôtures de mois, et ce que ton comptable voit de ta comptabilité.</p><p>Tout se <b>déduit</b> de tes pièces : il n'y a rien à ressaisir ici.</p>" },
-    modules: { titre: "Tous les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué.",
+    modules: { titre: "Les modules", resume: "Tout ce que SkanFact sait faire, même ce qui est masqué : Réglages › Modules.",
       texte: "<p>Tous les modules de SkanFact, y compris ceux que tu as retirés du menu. Rien n'est jamais supprimé : un module masqué garde ses données et revient d'un clic.</p>" },
-    parametres: { titre: "Les paramètres", resume: "Ta fiche société, tes documents, tes envois, tes données.",
-      texte: "<p>Tout ce qui se règle, rangé en cinq onglets. La recherche en haut trouve un réglage par son nom (« timbre », « sauvegarde »…).</p><p>Une modification ne compte qu'une fois <b>enregistrée</b> : la barre du bas te le rappelle.</p>" },
+    parametres: { titre: "Les réglages", resume: "Ton entreprise, ta facture, tes clients, ton équipe, tes données.",
+      texte: "<p>Tout ce qui se règle, rangé en seize pages et cinq groupes. La recherche en haut trouve un réglage par son nom (« timbre », « sauvegarde »…) et t'y amène.</p><p>Une modification ne compte qu'une fois <b>enregistrée</b> : la barre du bas te le rappelle.</p>" },
     aide: { titre: "L'aide", resume: "Comment marche SkanFact, et comment tenir sa gestion.",
       texte: "<p>Trente-deux articles rangés par domaine : facturer, encaisser, acheter, la TVA, la routine du mois. Chacun finit par le geste qui le met en pratique.</p>" },
     guide: { titre: "Me guider", resume: "Toutes les visites guidées, rangées par ce que tu veux faire.",
@@ -158,6 +158,10 @@
     // Dit tel qu'il EST : le bouton vert nommé, ou son absence (`texteDuHaut`, 10.14.1).
     { sel: '.page-head', titre: "Le haut de la page", texte: el => M.texteDuHaut(el, el.querySelector('.guide-moi') ? "« Guide-moi » liste tout ce qu'on peut faire ici : la visite de la page, chaque geste montré pas à pas, et l'article qui l'explique." : '') },
     { sel: '#bal-vues', titre: "Les quatre vues de la balance", texte: "La même balance, lue de quatre façons." },
+    // (maquette des Réglages, 14/12/2026) Le menu des Réglages, à gauche, porte la barre de leurs pages : chacune devient
+    // un chapitre de la visite, la vue d'ensemble d'abord.
+    { sel: '.rg-nav, #set-corps > section, #pf > section, .mod-grid, .mod-grid > div, #rg-tete-modele', descendre: true },
+    { sel: '#set-tabs', titre: "Les pages des réglages", texte: "La vue d'ensemble, puis chaque page, rangée dans son groupe. Je vais te les ouvrir une par une ; « Passer au chapitre suivant » en saute une." },
     { sel: '.tabs', titre: "Les onglets", texte: "La page se range en onglets. Je vais te les ouvrir un par un ; « Passer au chapitre suivant » en saute un." },
     { sel: '.filters', titre: "Retrouver une ligne", texte: "La recherche lit le numéro, le nom et l'objet pendant que tu tapes ; les listes filtrent par statut et par année. « n sur N » dit combien de lignes tu gardes." },
     { sel: '.pager', titre: "Les pages de la liste", texte: "La liste se découpe en pages. Les totaux du bas portent toujours sur <b>toute</b> la sélection, pas seulement sur la page affichée." },
@@ -218,11 +222,22 @@
     'catalogue:presta': "Tes prestations et articles, avec leur prix.",
     'catalogue:modeles': "Tes modèles de documents : un devis tout fait, à reprendre en un clic.",
     'catalogue:textes': "Tes textes prédéfinis : conditions, mentions, à insérer dans une pièce.",
-    'parametres:societe': "Ta fiche société : raison sociale, matricule, adresse, RIB, logo. Tout ce qui s'imprime en haut de tes documents.",
-    'parametres:documents': "Tes règles de facturation : délai de paiement, validité des devis, timbre, retenue, mentions.",
-    'parametres:envois': "Les mails que SkanFact prépare : devis, facture, relances. Tu en changes le texte.",
-    'parametres:donnees': "Tes sauvegardes, la copie de sécurité automatique, le mot de passe, et tes dossiers d'entreprise.",
-    'parametres:app': "L'application : thème, langue, modules affichés, mises à jour, licence.",
+    'parametres:entreprise': "Ta fiche : raison sociale, matricule, adresse, régime fiscal, banque. Tout ce qui s'imprime en haut de tes documents.",
+    'parametres:modele': "Ta facture à ton image : modèle, logo, couleur, police, colonnes, cachet et textes, en regardant l'aperçu.",
+    'parametres:regles': "Tes règles de facturation : timbre, délai de paiement, validité des devis, retenue, numérotation.",
+    'parametres:efacture': "La facture électronique : ton obligation, le signataire et l'envoi à El Fatoora.",
+    'parametres:caisse': "La caisse : le ticket, son timbre, son pied, l'imprimante de ce poste.",
+    'parametres:emails': "Les mails que SkanFact prépare : devis, facture, relances. Tu en changes le texte.",
+    'parametres:paiement': "Le paiement en ligne : tes clients règlent depuis le lien de leur facture.",
+    'parametres:comptable': "Ton comptable : son cabinet sur SkanFact, ou son adresse pour lui envoyer tes écritures.",
+    'parametres:compte': "Ton compte : ton nom, ton mot de passe, tes appareils.",
+    'parametres:equipe': "Ton équipe : qui entre, et ce que chacun peut faire.",
+    'parametres:abonnement': "Ton abonnement : ton offre, tes modules, tes factures SkanFact.",
+    'parametres:sauvegardes': "Tes sauvegardes et l'export complet de tes données.",
+    'parametres:confidentialite': "Ce que tu confies : la lecture des factures d'achat, l'accès du support.",
+    'parametres:modules': "Les modules : ce qui s'affiche dans ton menu. Rien n'est supprimé quand tu en retires un.",
+    'parametres:affichage': "L'affichage : thème clair ou sombre, densité des listes.",
+    'parametres:aide': "L'aide : signaler un problème, proposer une idée, l'exemple, la version.",
     'compta:generale': "La balance générale : tous les comptes.",
     'compta:clients': "L'auxiliaire clients : ce que chaque client te doit.",
     'compta:fournisseurs': "L'auxiliaire fournisseurs : ce que tu dois à chacun.",
@@ -574,21 +589,14 @@
   b('#c-plus', "L'option « Comptabilité complète » : grand livre, balance, états financiers.");
 
   // ---------- paramètres ----------
-  b('#set-q', "Cherche un réglage par son nom (« timbre », « sauvegarde »…) : il te dit dans quel onglet il vit.", { nom: 'Chercher un réglage' });
-  b('[data-somm]', "Descend au panneau nommé.", { nom: 'Le sommaire', cle: 'somm' });
+  b('#set-q', "Cherche un réglage par son nom (« timbre », « sauvegarde »…) : il te dit dans quelle page il vit, et t'y amène.", { nom: 'Chercher un réglage' });
+  b('#set-tabs [data-tab]', "Ouvre cette page des réglages.", { nom: 'Une page', cle: 'rn' });
   b('[data-vers-champ]', "T'emmène au champ cité.", { nom: 'Lien' });
-  // « Ta facture à ton image » (10.14.0) : la fenêtre qui montre chaque choix sur la prochaine facture.
-  b('#marque-apercu', "Ouvre « Ta facture à ton image » : ton logo, ton cachet et tes couleurs se changent en regardant ta prochaine facture.");
-  b('#mq-logo', "Choisis ton logo (PNG, JPG ou SVG) : il se pose tout de suite en haut de la facture d'aperçu.");
-  b('#mq-logo-rm', "Retire le logo : ta raison sociale s'écrit à sa place.");
-  b('#mq-cachet', "Choisis l'image de ton cachet ou de ta signature : elle se pose dans la case du bas.");
-  b('#mq-cachet-rm', "Retire le cachet : la case de signature reste vide, à signer à la main.");
-  b('[data-mq-accent]', "Une couleur d'accent qui se lit sur une page blanche : le numéro, les petits titres et « Net à payer » la prennent.", { nom: 'Une couleur proposée', cle: 'mq-nuance' });
-  b('#mq-accent', "N'importe quelle autre couleur d'accent. SkanFact te prévient si elle devient trop claire pour être lue.");
-  b('#mq-principale', "La couleur de TOUT le texte de tes documents. Un noir bleuté se lit le mieux.");
-  b('#mq-origine', "Remet les deux couleurs de départ. Ton logo et ton cachet ne bougent pas.");
-  b('#mq-ok', "Enregistre ton logo, ton cachet et tes couleurs : chaque devis et chaque facture les porteront.");
-  b('#go-modules', "Choisis les modules qui s'affichent dans le menu. Rien n'est supprimé : un module masqué revient d'un clic.");
+  // Réglages › Modèle de facture (maquette du 14/12/2026) : chaque choix se voit sur la prochaine facture.
+  b('#rg-grand', "Ouvre l'aperçu en grand : ta prochaine facture, avec chaque choix pas encore enregistré.");
+  b('#rg-logo', "Choisis ton logo (PNG, JPG ou SVG) : il se pose tout de suite sur l'aperçu.");
+  b('[data-rg-teinte]', "La couleur du numéro, des petits titres et de « Net à payer » : l'aperçu change tout de suite.", { nom: 'Une couleur' });
+  b('#mod-all', "Tous les modules d'un coup. Rien n'est supprimé : un module retiré du menu revient d'un clic.");
   b('#set-support', "Prépare un mail pour signaler un problème, avec le journal technique joint.");
   b('#set-idee', "Propose une amélioration : ce que tu aimerais faire, et comment tu t'en sors aujourd'hui.");
   b('#set-log', "Ouvre le journal technique (utile quand on te dépanne).");
@@ -605,8 +613,7 @@
   // `data-open` porte QUATRE gestes selon la page : une entreprise, un module, un fichier joint, une
   // ligne d'achat. Sans la route, la bulle d'un fichier joint disait « Ouvre cette entreprise » : une
   // explication fausse est pire qu'une explication absente, parce qu'aucun instrument ne la voit.
-  b('[data-open]', "Ouvre cette entreprise : l'application se recharge sur ses données.", { route: 'parametres', nom: 'Ouvrir' });
-  b('[data-open]', "Ouvre la première page de ce module.", { route: 'modules', nom: 'Ouvrir', cle: 'mod-open' });
+  b('[data-open]', "Ouvre la première page de ce module.", { route: 'parametres', nom: 'Ouvrir', cle: 'mod-open' });
   b('[data-open]', "Ouvre le fichier joint dans un nouvel onglet : la photo ou le PDF, tel que tu l'as joint.", { route: ['doc', 'achat'], nom: 'Le fichier joint', cle: 'att-open' });
   b('#aide-q', "Tape un mot ou une question : la recherche lit le contenu des articles, pas seulement les titres.", { nom: 'Recherche' });
   b('[data-art]', "Ouvre cet article.", { nom: 'Un article', cle: 'art' });
@@ -642,7 +649,6 @@
   b('[data-qrem]', "Prépare le mail qui relance le client sur ce devis resté sans réponse, prêt à partir.", { nom: 'Relancer le devis', cle: 'qrem' });
   b('#clear', "Retire le report : la facture revient tout de suite dans la liste des relances.", { route: 'relances' });
   b('#redo-setup', "Rejoue l'assistant du premier jour, prérempli avec tes réponses : il ne réécrit que ce que tu lui redonnes.");
-  b('#redo-setup-2', "Rejoue l'assistant du premier jour, prérempli avec tes réponses : il ne réécrit que ce que tu lui redonnes.");
   b('#c-del', "Supprime le contrat, après confirmation. Les factures qu'il a déjà générées restent.");
   b('#add-bon', "Ajoute une prime ou une indemnité au bulletin : elle entre dans le brut, et le net se recalcule.");
   b('#add-ded', "Ajoute une retenue au bulletin — une avance remboursée, par exemple : le net se recalcule.");
@@ -926,7 +932,7 @@
       texte: 'Le prix d\'une unité, <b>hors TVA</b>. Si tu connais plutôt ton prix TTC, tape-le juste dessous : SkanFact retrouve le hors taxe.',
       action: 'Tape le prix unitaire HT.', fait: () => montantTape(T_LIGNE + ' [data-tf="unitPrice"]') > 0, essai: { taper: '350' } },
     ...(tva ? [{ si: () => auDoigt() && !!$('#ed-tel-ajout') && !sansTvaTel(), cible: T_LIGNE + ' [data-tva]', zone: T_LIGNE + ' .tf-ch:has([data-tva])', cote: 'dessus', titre: 'La TVA de la ligne',
-      texte: 'Elle vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }] : []),
+      texte: 'Elle vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Le total de la ligne, dessous, la suit. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }] : []),
     { si: () => auDoigt() && !!$('#ed-tel-ajout'), cible: T_LIGNE + ' [data-tf-ok]', cote: 'dessus', faire: 'clic', titre: 'Valider la ligne',
       texte: 'La ligne rejoint la pièce. Touche-la plus tard pour la changer, ou ajoute la suivante.',
       action: 'Touche <b>« Valider »</b>.', fait: () => !$(T_LIGNE) && !!$(LIGNE_1), essai: { clic: true } }
@@ -1044,7 +1050,7 @@
           texte: 'Quand ton comptable a une question, elle arrive ici <b>et sur la pièce qu\'elle vise</b>. Tu réponds en une phrase ; il la lit dès que tu l\'enregistres.' },
 
         // — Réglages
-        { chapitre: 'Réglages et sécurité', couleur: 'piloter', page: '#/parametres', avant: onglet('#set-tabs', 'societe'), cible: '#view .panel', cote: 'dessus', titre: 'Ta fiche société',
+        { chapitre: 'Réglages et sécurité', couleur: 'piloter', page: '#/parametres', avant: onglet('#set-tabs', 'entreprise'), cible: ['#p-identite', '#view .panel'], cote: 'dessus', titre: 'Ta fiche société',
           texte: 'Raison sociale, matricule fiscal, adresse, RIB, logo : <b>tout ce qui s\'imprime</b> en haut de tes documents.' },
         { page: '#/parametres', avant: onglet('#set-tabs', 'compte'), cible: '#p-appareils', cote: 'dessous', titre: 'Tes données à l\'abri',
           texte: 'Tes données vivent sur le serveur SkanFact, sauvegardé chaque nuit : rien à copier de ton côté. Ce qui se règle ici, ce sont <b>tes appareils</b> : un téléphone perdu ou un ordinateur donné se retire d\'un clic, et il ne peut plus rien ouvrir.' },
@@ -1107,7 +1113,7 @@
       bravo: 'Ta fiche est à jour',
       conclusion: 'Tout ce que tu viens de saisir s\'imprime en haut de tes devis et factures. Tu peux le changer à tout moment.',
       etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'societe'), cible: '#view input[name="name"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
+        { page: '#/parametres', avant: onglet('#set-tabs', 'entreprise'), cible: '#view input[name="name"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
           titre: 'La raison sociale', texte: 'Le nom officiel, avec la forme juridique (SUARL, SARL…) : c\'est lui qui engage.', action: 'Vérifie ou tape ta raison sociale.', essai: { taper: 'Atelier Test SUARL' } },
         { page: '#/parametres', cible: '#view input[name="matricule"]', cote: 'droite', faire: 'valeur', bouton: 'Suivant',
           titre: 'Le matricule fiscal', texte: 'Obligatoire sur toute facture. En Tunisie : <b>1234567X/A/M/000</b>.', action: 'Tape ton matricule fiscal.', essai: { taper: '1234567A/A/M/000' } },
@@ -1115,7 +1121,7 @@
           titre: 'L\'adresse', texte: 'Celle du siège, sur deux lignes : elle s\'imprime telle quelle.', action: 'Tape ton adresse.', essai: { taper: '12 rue de la Liberté\n1002 Tunis' } },
         // (plateforme, lot débutant 2) La visite sautait le régime fiscal, juste sous l'adresse : c'est lui qui décide si tes
         // factures portent de la TVA (règle 7.22.0), et un débutant ne sait pas qu'il a à le choisir.
-        { page: '#/parametres', cible: '#view select[name="taxRegime"]', cote: 'droite', titre: 'Ton régime fiscal',
+        { page: '#/parametres', cible: ['#view [data-rg-radios="taxRegime"]', '#view input[name="taxRegime"]'], cote: 'droite', titre: 'Ton régime fiscal',
           texte: 'C\'est lui, et pas ton métier, qui décide si tes factures portent de la TVA. Au <b>réel</b>, tu factures la TVA, tu la déclares chaque mois et tu récupères celle de tes achats ; au <b>forfaitaire</b>, tes factures sortent sans TVA, avec la mention qui le dit. Si tu ne sais pas, ton comptable te le dit : <em>À VÉRIFIER avec lui.</em>' },
         // La banque et le RIB sont deux GESTES : une étape « à regarder » n'affiche pas sa consigne, et
         // l'accueil disait « il manque le RIB » pendant que la bulle ne disait pas de le taper — et
@@ -1134,32 +1140,29 @@
       ]
     });
 
-    // « Ta facture à ton image » (10.14.0) : l'étape facultative des premiers pas, et la même fenêtre
-    // depuis Paramètres → Documents. On règle en regardant la prochaine facture, jamais à l'aveugle.
+    // « Ta facture à ton image » (10.14.0) : l'étape facultative des premiers pas. Depuis la maquette du
+    // 14/12/2026, elle se fait sur la page Réglages › Modèle de facture, en regardant l'aperçu, jamais à l'aveugle.
     visite({
       id: 'marque', theme: 'demarrer', type: 'faire', reel: true, duree: '1 min', page: '#/parametres',
       titre: 'Ta facture à ton image',
       resume: 'Ton logo, ton cachet et ta couleur, réglés en regardant ta prochaine facture.',
       mots: ['logo', 'cachet', 'signature', 'couleur', 'accent', 'marque', 'image', 'apparence', 'personnaliser'],
       suite: ['premier-client', 'premier-devis'],
-      mesure: () => marque(), but: m0 => aucuneFenetre() && !!m0 && marque().some((x, k) => x !== m0[k]),
+      mesure: () => marque(), but: m0 => parametresEnregistres() && !!m0 && marque().some((x, k) => x !== m0[k]),
       bravo: 'Ta facture est à ton image',
-      conclusion: 'Chaque devis et chaque facture portent maintenant tes couleurs. La même fenêtre se rouvre depuis Paramètres → Documents → « Changer le logo, le cachet ou les couleurs… ».',
+      conclusion: 'Chaque devis et chaque facture portent maintenant tes couleurs. Tout se rechange depuis Réglages → Modèle de facture.',
       etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'documents'), cible: '#marque-apercu', cote: 'dessous', faire: 'clic',
-          titre: 'Ton image de marque', texte: 'Ce qui est posé aujourd\'hui : ton logo, ton cachet, tes deux couleurs. Ils se changent en regardant ta prochaine facture — pas à l\'aveugle.',
-          action: 'Clique sur <b>« Changer le logo, le cachet ou les couleurs… »</b>.', fait: () => fenetre('ton image'), essai: { clic: true } },
-        { cible: '#modal-root #mq-apercu', cote: 'gauche', titre: 'Ta prochaine facture',
-          texte: 'Son vrai numéro, tes prestations, ton premier client. Elle n\'existe que dans cette fenêtre : aucun numéro n\'est pris, rien n\'est enregistré avant ton clic.' },
-        { cible: '#modal-root #mq-logo', cote: 'droite', titre: 'Ton logo',
-          texte: 'Une image PNG, JPG ou SVG : elle se pose tout de suite en haut de la facture. Sans logo, ta raison sociale s\'écrit à sa place — c\'est propre aussi.', facultatif: true },
-        { cible: ['#modal-root .mq-nuancier'], cote: 'droite', faire: 'clic',
+        { page: '#/parametres', avant: onglet('#set-tabs', 'modele'), cible: ['#view #rg-apercu-mini', '#view .ap-col'], cote: 'gauche', titre: 'Ta prochaine facture',
+          texte: 'Son vrai numéro, tes prestations, ton premier client. Chaque choix de cette page s\'y voit tout de suite : rien n\'est enregistré avant ton clic.' },
+        { cible: '#view #rg-logo', cote: 'droite', titre: 'Ton logo',
+          texte: 'Une image PNG, JPG ou SVG : elle se pose tout de suite sur l\'aperçu. Sans logo, ta raison sociale s\'écrit à sa place — c\'est propre aussi.', facultatif: true },
+        { cible: ['#view [data-rg-teinte="accentColor"][aria-checked="false"]'], cote: 'droite', faire: 'clic',
           titre: 'Ta couleur', texte: 'Elle colore le numéro, les petits titres et « Net à payer ». Chaque pastille se lit sur une page blanche.',
-          action: 'Clique sur une <b>autre</b> pastille : la facture change tout de suite.',
-          fait: () => !!document.querySelector('#modal-root #mq-ok:not([disabled])'), essai: { clic: true } },
-        { cible: '#modal-root #mq-ok', cote: 'dessus', faire: 'clic',
+          action: 'Clique sur une <b>autre</b> pastille : l\'aperçu change tout de suite.',
+          fait: () => !parametresEnregistres(), essai: { clic: true } },
+        { cible: '#save-bar #save', cote: 'dessus', faire: 'clic',
           titre: 'Enregistrer', texte: 'Rien n\'est enregistré avant ce clic : « Annuler » laisse tout comme avant.',
-          action: 'Clique sur <b>« Enregistrer »</b>.', fait: () => aucuneFenetre(), essai: { clic: true } }
+          action: 'Clique sur <b>« Enregistrer »</b>, dans la barre en bas de l\'écran.', fait: parametresEnregistres, essai: { clic: true } }
       ]
     });
 
@@ -1273,7 +1276,7 @@
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA et le total se calculent tout seuls.',
           action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
         auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
         ...lignesAuDoigt(),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit ce que tu tapes, ligne par ligne. Rien à calculer. Dessous, la <b>marge estimée</b> retire le coût de revient de chaque ligne (celui de ton catalogue) : c\'est pour toi, elle ne s\'imprime pas.' },
         // 10.14.1 — les deux panneaux sous les lignes, que la visite laissait seuls (vu au guide).
@@ -1346,7 +1349,7 @@
           titre: 'Le prix unitaire hors taxe', texte: 'Le prix d\'une unité, <b>hors TVA</b>. La TVA, le timbre et le total se calculent tout seuls.',
           action: 'Tape le prix unitaire HT.', fait: () => Number(valeur('#lines tr:first-child input[data-k="unitPrice"]')) > 0, essai: { taper: '350' } }),
         auBureau({ cible: '#lines tr:first-child select[data-k="vatRate"]', cote: 'dessous', titre: 'L\'unité et la TVA de la ligne', eclairer: '#lines tr:first-child select[data-k="unit"]',
-          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Paramètres, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
+          texte: 'L\'unité s\'imprime à côté de la quantité : la pièce, l\'heure, le mètre carré… La TVA vient de ton catalogue, sinon de tes Réglages, et chaque ligne a la sienne. Ce que tu prends au catalogue apporte les deux. En cas de doute sur un taux, À VÉRIFIER avec ton comptable.' }),
         ...lignesAuDoigt({ vendre: 'ce que tu factures', essai: 'Pose de vitrage' }),
         { cible: '#totals', cote: 'gauche', titre: 'Les totaux',
           texte: 'Hors taxe, TVA, timbre, total, et le <b>net à payer</b> (la retenue déduite) : tout suit ce que tu tapes, ligne par ligne. Rien à calculer.' },
@@ -1383,7 +1386,7 @@
           titre: 'L\'envoi est dans « Plus »', texte: 'Ce devis est déjà parti : renvoyer n\'est plus l\'étape suivante, alors le geste attend dans le menu.',
           action: 'Clique sur <b>« Plus ▾ »</b>.', fait: () => { const l = $('#more-list'); return !!(l && !l.hidden); }, essai: { clic: true } },
         { page: () => ctx.premier('pieceAEnvoyer'), cible: '#email', cote: 'dessous', faire: 'clic',
-          titre: 'Envoyer par mail', texte: 'SkanFact prépare le mail dans ta messagerie, avec un texte poli (que tu changes dans Paramètres → Envois) ; pour une facture ou un avoir émis, avec le lien de la pièce.',
+          titre: 'Envoyer par mail', texte: 'SkanFact prépare le mail dans ta messagerie, avec un texte poli (que tu changes dans Réglages → E-mails) ; pour une facture ou un avoir émis, avec le lien de la pièce.',
           // Fait quand une fenêtre s'ouvre : « Annuler » dans la question qui suit y ramène (10.14.1).
           // (essai sur la production) Le bouton s'appelle « Envoyer le devis » (le grand geste de la pièce), « E-mail » ou
           // « Envoyer par e-mail… » selon la pièce : la bulle nomme celui qu'elle montre.
@@ -1397,7 +1400,7 @@
           action: 'Pour la visite, <b>« Continuer quand même »</b> : rien ne part tant que tu n\'as pas cliqué sur Envoyer dans ta messagerie.',
           fait: () => !$('#demo-q') && !aucuneFenetre(), essai: { clic: true } },
         { si: () => !!$('#msg-choix'), cible: '#msg-choix', zone: '#modal-root .modal', cote: 'gauche', faire: 'clic',
-          titre: 'Ta messagerie', texte: 'La toute première fois seulement : Mail, qui joint le PDF tout seul, ou ta messagerie habituelle. Tu pourras changer d\'avis dans Paramètres → Envois.',
+          titre: 'Ta messagerie', texte: 'La toute première fois seulement : Mail, qui joint le PDF tout seul, ou ta messagerie habituelle. Tu pourras changer d\'avis dans Réglages → E-mails.',
           action: 'Choisis celle avec laquelle tu écris.', fait: () => !$('#msg-choix'), essai: { clic: true } },
         { cible: '#modal-root .modal', cote: 'gauche', titre: 'Relis avant d\'envoyer',
           texte: '<b>Destinataire</b> : l\'adresse de la fiche du client (corrige-la ici, elle se retiendra). <b>Objet</b> et <b>message</b> : un texte poli, rempli avec le numéro, le montant et l\'échéance — change ce que tu veux. Pas de pièce jointe (un navigateur ne sait pas en joindre) : pour une facture ou un avoir émis, <b>Ajouter le lien de la pièce</b> la montre à ton client telle que tu l\'imprimes.' },
@@ -1725,11 +1728,9 @@
       bravo: 'Tu sais où se règlent tes envois',
       conclusion: 'Chaque envoi se prépare dans ta messagerie, pièce jointe comprise : tu relis, et tu envoies. Rien ne part sans toi.',
       etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'envois'), cible: '#p-envoi', cote: 'dessus', titre: 'Comment partent tes mails',
-          texte: 'SkanFact prépare le message dans ta messagerie, avec le lien de la pièce : tu relis, et tu envoies. Rien ne part sans toi.' },
-        { page: '#/parametres', cible: '#p-modeles', cote: 'dessus', titre: 'Tes modèles de messages',
-          texte: 'L\'objet et le texte proposés pour chaque envoi — devis, facture, relances. <b>{numero}</b>, <b>{client}</b>, <b>{montant}</b>… se remplacent tout seuls.' },
-        { page: '#/parametres', cible: '#p-comptable', cote: 'dessus', titre: 'L\'adresse de ton comptable',
+        { page: '#/parametres', avant: onglet('#set-tabs', 'emails'), cible: '#p-modeles', cote: 'dessus', titre: 'Tes modèles de messages',
+          texte: 'SkanFact prépare chaque message dans ta messagerie, avec le lien de la pièce : tu relis, et tu envoies. Rien ne part sans toi. L\'objet et le texte proposés — devis, facture, relances — se changent ici ; <b>{numero}</b>, <b>{client}</b>, <b>{montant}</b>… se remplacent tout seuls.' },
+        { page: '#/parametres', avant: onglet('#set-tabs', 'comptable'), cible: '#p-comptable', cote: 'dessus', titre: 'L\'adresse de ton comptable',
           texte: '« Envoyer au comptable » s\'en sert pour tes journaux et ta balance.' }
       ]
     });
@@ -2358,7 +2359,7 @@
       si: () => nb('employees') > 0,
       manque: { texte: 'Il te faut d\'abord un salarié.', visite: 'salarie' },
       bravo: 'Tu sais établir un document du personnel',
-      conclusion: 'Le PDF porte la raison sociale et le matricule de ta société, et le nom du gérant qui signe s\'il est renseigné dans Paramètres. Un certificat de travail ne dit que les dates et l\'emploi — jamais le motif du départ.',
+      conclusion: 'Le PDF porte la raison sociale et le matricule de ta société, et le nom du gérant qui signe s\'il est renseigné dans Réglages → Entreprise. Un certificat de travail ne dit que les dates et l\'emploi — jamais le motif du départ.',
       etapes: [
         { page: () => ctx.premier('salarie'), cible: '[data-fs="doc"]', cote: 'dessous', faire: 'clic',
           titre: 'Établir un document', texte: 'Sur la fiche du salarié : le document porte ses informations.',
@@ -2420,14 +2421,14 @@
     });
 
     visite({
-      id: 'modules', theme: 'reglages', type: 'faire', duree: '1 min', page: '#/modules',
+      id: 'modules', theme: 'reglages', type: 'faire', duree: '1 min', page: '#/parametres',
       titre: 'Choisir ce qui s\'affiche dans le menu',
       resume: 'Masque ce dont tu n\'as pas besoin ; rien n\'est supprimé.',
       mots: ['modules', 'menu', 'masquer', 'afficher'],
       bravo: 'Tu sais choisir ton menu',
       conclusion: 'Un module masqué garde ses données, et revient d\'un clic.',
       etapes: [
-        { page: '#/modules', cible: '#view', zone: '#view', titre: 'Tous les modules', texte: 'Coche ce que tu veux voir dans le menu. La paie, le stock, les immobilisations… n\'apparaissent que si tu en as besoin.' }
+        { page: '#/parametres', avant: onglet('#set-tabs', 'modules'), cible: ['#p-modules', '#view'], cote: 'dessus', titre: 'Tes modules', texte: 'Allume ce que tu veux voir dans le menu. La paie, le stock, les immobilisations… n\'apparaissent que si tu en as besoin.' }
       ]
     });
 
@@ -2441,7 +2442,7 @@
       bravo: 'Tu sais à qui parler',
       conclusion: 'SkanFact est écrit par une seule personne : ce que tu signales, et ce que tu proposes, décide de la suite.',
       etapes: [
-        { page: '#/parametres', avant: onglet('#set-tabs', 'app'), cible: '#p-depannage', cote: 'dessus', titre: 'Aide et dépannage',
+        { page: '#/parametres', avant: onglet('#set-tabs', 'aide'), cible: '#p-depannage', cote: 'dessus', titre: 'Aide et dépannage',
           texte: 'Quand quelque chose ne va pas, ou quand quelque chose te manque.' },
         { page: '#/parametres', cible: '#set-support', cote: 'dessous', titre: 'Signaler un problème',
           texte: 'Écris au support : la demande part avec la version et la page, et le <b>journal de cet écran</b> si tu le coches. La réponse revient ici, dans « Tes demandes au support ».' },

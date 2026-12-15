@@ -2339,6 +2339,9 @@
     const out = [];
     const walk = (el, prof) => {
       for (const c of el.children) {
+        // Un conteneur sans boîte (`display: contents`, le formulaire des Réglages) n'a pas de taille : ses enfants, eux,
+        // sont à l'écran. Il se traverse, au même niveau (maquette des Réglages, 14/12/2026).
+        if (!c.closest('[hidden], #visite-bulle') && getComputedStyle(c).display === 'contents') { if (!(exclure && c.matches(exclure))) walk(c, prof); continue; }
         if (!visible(c) || c.closest('#visite-bulle')) continue;
         if (exclure && c.matches(exclure)) continue;
         // (1.372.0) L'hôte parle d'abord. Un bloc qu'il a NOMMÉ (une zone écrite pour lui) est un bloc,

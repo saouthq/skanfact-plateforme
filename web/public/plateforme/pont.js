@@ -2210,7 +2210,7 @@
   // l'imprimante de tickets, sans fenêtre d'impression ; un ticket payé en espèces ouvre le tiroir. Dans un
   // navigateur (pas d'agent), rien ne change. Un échec se dit en clair, avec ce qu'il faut vérifier.
   const bureau = /** @type {any} */ (window).skanfactBureau;
-  const VERS_REGLAGE = 'Paramètres → Documents → Imprimante de tickets';
+  const VERS_REGLAGE = 'Réglages → Caisse → Imprimante de ce poste';
   /** @type {Record<string, string>} */
   const RAISONS_IMPRIMANTE = {
     injoignable: `l'imprimante de tickets ne répond pas : vérifie qu'elle est allumée et branchée, et son adresse (${VERS_REGLAGE})`,
@@ -2636,7 +2636,7 @@
                 close();
                 amenerSignataire = true;
                 const w = /** @type {any} */ (window);
-                if (typeof w.__allerParametres === 'function') w.__allerParametres('documents', 'p-efacture');
+                if (typeof w.__allerParametres === 'function') w.__allerParametres('efacture', 'rg-ef-comptes');
               };
             }
             dire(x);
@@ -2795,7 +2795,7 @@
       close();
       amenerTtn = true;
       const w = /** @type {any} */ (window);
-      if (typeof w.__allerParametres === 'function') w.__allerParametres('documents', 'p-efacture');
+      if (typeof w.__allerParametres === 'function') w.__allerParametres('efacture', 'ttn-panel');
     };
     if (f.essai) { el.innerHTML = '<p id="ttn-piece">Entreprise d\'essai : cette pièce ne part jamais à la TTN.</p>'; return; }
     if (!x) { el.innerHTML = '<p id="ttn-piece">Cette pièce n\'est pas en route vers la TTN (signée avant que l\'envoi n\'existe).</p>'; return; }
@@ -2932,7 +2932,7 @@
     const quoi = n > 1 ? `(${n} changements) : ils attendent` : n === 1 ? '(un changement) : il attend' : (remises.length > 1 ? ': ils attendent' : ': il attend');
     poste.annoncer(`${qui} ${quoi} ta décision.`, 'Voir', () => {
       const w = /** @type {any} */ (window);
-      if (typeof w.__allerParametres === 'function') w.__allerParametres('donnees', 'p-quarantaine');
+      if (typeof w.__allerParametres === 'function') w.__allerParametres('sauvegardes', 'p-quarantaine');
     });
   }
   // Ce qu'est un changement, en clair : « Client « Café des Arts » ajouté ».

@@ -55,7 +55,8 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg .pal-btn { display: flex; align-items: center; gap: 8px; width: 100%; border: 1px solid var(--trait); background: var(--papier); border-radius: 11px; padding: 8px 10px; color: var(--gris-2); font-size: 13.5px; margin-bottom: 14px; cursor: pointer; }
 .rg .kbd { margin-left: auto; font-family: var(--texte); font-size: 11.5px; font-weight: 600; border: 1px solid var(--trait-fort); border-radius: 6px; padding: 1px 6px; color: var(--gris); }
 .rg .rn-g { font-size: 12.5px; font-weight: 650; color: var(--gris-2); padding: 14px 10px 4px; }
-#view .rg #set-tabs { display: block; box-shadow: none; overflow: visible; }
+/* `.tabs` : la visite guidée y lit une barre d'onglets (chaque page, un chapitre) ; la barre commune n'y dessine rien. */
+#view .rg #set-tabs { display: block; box-shadow: none; overflow: visible; border: 0; margin: 0; }
 #view .rg #set-tabs .rn { display: flex; align-items: center; gap: 10px; width: 100%; height: auto; min-height: 40px; border: 0; background: none; text-align: left; padding: 6px 8px; border-radius: 10px; font-size: 14px; font-weight: 550; color: var(--encre); cursor: pointer; box-shadow: none; }
 #view .rg #set-tabs .rn:hover { background: var(--surv); }
 #view .rg #set-tabs .rn.active { background: var(--papier); box-shadow: var(--o1), 0 0 0 1px var(--trait); font-weight: 650; }
@@ -216,6 +217,8 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg .champ-c { display: flex; align-items: center; gap: 10px; height: 54px; border: 1px solid var(--champ); background: var(--papier); border-radius: 16px; padding: 0 14px; box-shadow: var(--o1); color: var(--gris-2); }
 .rg .champ-c:focus-within { border-color: var(--sar); box-shadow: 0 0 0 4px color-mix(in srgb, var(--sar) 18%, transparent); }
 .rg .champ-c input { flex: 1; border: 0; outline: 0; background: none; font-size: 16px; height: 100%; color: var(--encre); min-width: 0; box-shadow: none; padding: 0; }
+/* En sombre, la règle des champs (body.dark input:not()…) posait son fond dans la boîte de recherche : la case est la boîte. */
+body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=range]) { background: none; border: 0; box-shadow: none; }
 .rg .res { position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 30; background: var(--papier); border: 1px solid var(--trait-fort); border-radius: 16px; box-shadow: var(--o3); padding: 6px; max-height: 380px; overflow: auto; }
 .rg .re { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; background: none; text-align: left; padding: 9px 10px; border-radius: 11px; cursor: pointer; color: var(--encre); }
 .rg .re[aria-selected="true"], .rg .re:hover { background: var(--surv); }
@@ -369,10 +372,32 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
   .rg .tel-tete .ret[hidden] { display: flex !important; visibility: hidden; }
   .rg-page { padding: 18px 16px 110px; }
   .rg :is(input, select, textarea) { font-size: 16px !important; }
-  .rg .btn { min-height: 44px; }
+  /* Au doigt, chaque cible a ses 44 points : les petits boutons (« Guide-moi », « Ajouter », les suggestions) aussi. */
+  .rg .btn, .rg :is(.btn.s, .btn-sm), .rg .acompl .btn, .rg .sugg button { min-height: 44px; }
   #view .rg .save-bar { flex-wrap: nowrap; padding: 8px 8px 8px 14px; gap: 6px; bottom: 76px; }
   #view .rg .save-bar > span { font-size: 13.5px; line-height: 1.3; }
   #view .rg .save-bar > span small { display: none; }
   #view .rg .save-bar .btn { padding: 8px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .rg *, .rg { animation: none !important; transition: none !important; } }
+
+/* ── Facture électronique : les trois étapes de la maquette, et les panneaux que le serveur dessine ── */
+.rg .etapes { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.rg .etapes li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 14px 0; border-top: 1px solid var(--trait); }
+.rg .etapes li:first-child { border-top: 0; padding-top: 0; }
+.rg .etapes .n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 13px; background: var(--surv); color: var(--gris); }
+.rg .etapes .n.fait { background: var(--sar); color: #fff; }
+.rg .etapes .et { font-weight: 620; }
+.rg .etapes .ed { font-size: 13.5px; color: var(--gris); }
+@media (max-width: 760px) { .rg .etapes li { grid-template-columns: 34px minmax(0, 1fr); } .rg .etapes li > .btn, .rg .etapes li > .pas { grid-column: 2; justify-self: start; } }
+.rg .rg-pont h4 { font-size: 14px; font-weight: 650; color: var(--encre); margin: 18px 0 6px; padding-top: 14px; border-top: 1px solid var(--trait); text-transform: none; letter-spacing: 0; }
+.rg .rg-pont #signataire-panel > h4:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.rg .rg-pont p { font-size: 13.5px; color: var(--gris); margin: 4px 0; }
+.rg .rg-pont p strong { color: var(--encre); }
+.rg .rg-pont label.field { margin-top: 10px; }
+/* Un seul bouton principal par écran : c'est l'étape suivante, dans la liste du haut ; ceux des formulaires restent discrets. */
+.rg .rg-pont .btn-primary { background: var(--papier); border-color: var(--trait-fort); color: var(--encre); box-shadow: none; margin-top: 8px; }
+.rg .rg-pont .btn-primary:hover { background: var(--papier); border-color: var(--gris-2); }
+/* Au doigt, la feuille du téléphone grossit chaque « i » à 44 px avec des marges négatives : ici la bulle garde sa
+   taille et sa zone de toucher (::before), sans mordre sur le libellé. */
+@media (pointer: coarse) { .rg button.i { width: 22px; height: 22px; flex-basis: 22px; margin: 0 0 0 4px; background: none; } .rg .kbd { display: none; } }

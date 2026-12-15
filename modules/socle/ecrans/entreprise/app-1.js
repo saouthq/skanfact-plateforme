@@ -41,7 +41,7 @@
   // Aperçu masqué (petit écran) : préférence gardée d'une session à l'autre
   let previewHidden = false;
   try { previewHidden = localStorage.getItem('skanfact.preview') === '0'; } catch (_) {}
-  let settingsTab = 'societe';   // onglet ouvert dans Paramètres
+  let settingsTab = 'accueil';   // page ouverte dans les Réglages
   // Un lien qui promet un réglage précis doit y arriver, pas en haut d'une pile de six panneaux.
   // `settingsFocus` porte l'identifiant du panneau visé ; il est consommé une seule fois.
   let settingsFocus = '';
@@ -83,9 +83,11 @@
   }
   // (plateforme) Le point de contact mène à un panneau des Paramètres (brique 74 bis).
   window.__allerParametres = (tab, focus) => allerParametres(tab, focus);
+  // (maquette des Réglages, 14/12/2026) Chaque page a son adresse (#/parametres/modele) ; déjà dans les Réglages, on y va
+  // sans redessiner, donc sans jeter une saisie en cours.
   function allerParametres(tab, focus) {
-    if (location.hash === '#/parametres' && amenerDansParametres && $('#pf')) { amenerDansParametres(focus || ''); return; }
-    settingsTab = tab || 'societe'; settingsFocus = focus || ''; navigate('#/parametres');
+    if (routeOf(location.hash) === 'parametres' && amenerDansParametres && $('#pf')) { amenerDansParametres(focus || '', tab || ''); return; }
+    settingsTab = tab || 'entreprise'; settingsFocus = focus || ''; navigate('#/parametres/' + settingsTab);
   }
   // La même idée, pour n'importe quelle page : « n attestations à réclamer » déposait tout en haut de
   // Comptabilité → Ventes, trois écrans au-dessus du panneau qui les liste. Le routeur consomme
@@ -234,7 +236,7 @@
         <button class="btn" data-close>Fermer</button>
         <button class="btn btn-primary" id="mf-corriger">Corriger mon matricule</button>
       </div>`, (root, close) => {
-      $('#mf-corriger', root).onclick = () => { close(); allerParametres('societe', 'p-identite:matricule'); };
+      $('#mf-corriger', root).onclick = () => { close(); allerParametres('entreprise', 'p-identite:matricule'); };
     }, () => { matriculeOuvert = false; });
   }
 
@@ -815,7 +817,7 @@
     if (adresse) return toast(messageOuvert(joint));
     const c = await choiceDialog('Message préparé', `${messageOuvert(joint)}. Il s'ouvre sans destinataire : l'adresse de ton comptable n'est pas enregistrée. Si tu la renseignes une fois, tous les envois suivants la reprendront.`,
       'Renseigner son email…', null, 'Plus tard');
-    if (c === 'a') allerParametres('envois', 'p-comptable');
+    if (c === 'a') allerParametres('comptable', 'p-comptable');
   }
   // En ligne, une messagerie s'ouvre par un lien : rien ne s'y joint, le fichier se télécharge à côté.
   function messageOuvert(joint) {
@@ -1424,7 +1426,7 @@
     // fenêtre sans aucune case. Elle a la sienne ; on peut la laisser vide (on prévient, on ne bloque pas).
     const manqueAdresse = !String(co.address || '').trim();
     modal(`<h2>Compléter ta fiche société</h2>
-      <p class="small muted">Ce qui s'imprime en haut de chaque pièce${manqueRib ? ', et dans son bloc « Règlement » : c\'est là que ton client lit où virer' : ''}. Le reste de ta fiche se règle dans Paramètres → Mon entreprise.</p>
+      <p class="small muted">Ce qui s'imprime en haut de chaque pièce${manqueRib ? ', et dans son bloc « Règlement » : c\'est là que ton client lit où virer' : ''}. Le reste de ta fiche se règle dans Réglages → Entreprise.</p>
       <form id="cf" class="grid-2">
         ${manqueNom ? field(lbl('Raison sociale', 'co.name'), 'name', co.name || '', 'text', 'autocomplete="organization"') : ''}
         ${manqueMf ? field(lbl('Matricule fiscal', 'co.matricule'), 'matricule', co.matricule || '', 'text', 'placeholder="1234567A/A/M/000" autocomplete="off" spellcheck="false"') : ''}
@@ -1475,7 +1477,7 @@
   // Continuer une numérotation commencée ailleurs (10.14.0) : on demande le numéro qu'on a sous les
   // yeux — celui de sa DERNIÈRE pièce — et la fenêtre annonce la suivante pendant la frappe, par la
   // même fonction qui l'enregistrera. Utilisée à la toute première émission ; le même réglage vit
-  // dans Paramètres → Documents → Numérotation.
+  // dans Réglages → Règles de facturation → Numérotation.
   function numerotationForm(type, annee, done) {
     const e = C.etatNumerotation(data, type, annee);
     const quoi = type === 'avoir' ? 'avoir' : type === 'devis' ? 'devis' : 'facture';
@@ -2456,7 +2458,7 @@
   const PAGE_LABELS = {
     dashboard: 'Accueil', devis: 'Devis', factures: 'Factures', relances: 'Relances', contrats: 'Facturation récurrente',
     contrat: 'le contrat', autres: 'Proforma, bons et contrats', clients: 'Clients', client: 'la fiche client', catalogue: 'Catalogue', listesprix: 'Listes de prix', listeprix: 'la liste de prix',
-    tresorerie: 'Trésorerie', stats: 'Statistiques', compta: 'Comptabilité', parametres: 'Paramètres', aide: 'Aide', doc: 'le document', comptable: 'Mon comptable', support: 'Tes demandes au support',
+    tresorerie: 'Trésorerie', stats: 'Statistiques', compta: 'Comptabilité', parametres: 'Réglages', aide: 'Aide', doc: 'le document', comptable: 'Mon comptable', support: 'Tes demandes au support',
     achats: 'Achats et dépenses', achat: 'l\'achat', fournisseurs: 'Fournisseurs', fournisseur: 'la fiche fournisseur',
     commandesf: 'Commandes fournisseurs', commandef: 'la commande fournisseur', reception: 'la réception',
     marges: 'Marges', affaire: 'l\'affaire', immos: 'Immobilisations', immo: 'l\'immobilisation', groupe: 'Le groupe',
@@ -2803,7 +2805,7 @@
   const paieConfieeAuCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.paieConfiee);
   // (1.390.244) La comptabilité confiée : le cabinet écrit et clôture ; l'entreprise lit ses livres.
   const comptaTenueParCabinet = () => !!(messagerieVue && messagerieVue.cabinet && messagerieVue.comptaConfiee);
-  // (1.327.0) Paramètres → Envois : la phrase sous « Email du comptable » disait « Relie-le plutôt dans Ton cabinet
+  // (1.327.0) Réglages → E-mails : la phrase sous « Email du comptable » disait « Relie-le plutôt dans Ton cabinet
   // comptable » à une entreprise dont le cabinet tient déjà le dossier, relié juste en dessous (vu en jouant les
   // Paramètres comme la boulangerie). Elle dit ce qui est vrai, et suit ce qu'on apprend du cabinet.
   const phraseEmailComptable = () => (messagerieVue && messagerieVue.cabinet
@@ -2909,7 +2911,7 @@
     $$('[data-cab-ouvrir]', m).forEach(b => b.onclick = async () => { fermerDossiers(); if (!await leaveOk()) return; location.assign(`/v10/cabinet/?c=${encodeURIComponent(b.dataset.cabOuvrir)}`); });
     $('#dm-new', m).onclick = () => { fermerDossiers(); nouvelleEntreprise(); };
     if ($('#dm-groupe', m)) $('#dm-groupe', m).onclick = () => { fermerDossiers(); navigate('#/groupe'); };
-    if ($('#dm-reglages', m)) $('#dm-reglages', m).onclick = () => { fermerDossiers(); allerParametres('societe'); };
+    if ($('#dm-reglages', m)) $('#dm-reglages', m).onclick = () => { fermerDossiers(); allerParametres('accueil'); };
   }
 
   // UNE porte pour créer une entreprise. Le menu du haut et les Paramètres en portaient chacun une
@@ -3904,8 +3906,8 @@
   // Le panneau prend la place des quatre compteurs à zéro tant que rien n'a été fait, et disparaît
   // tout seul quand tout est fait (il se retrouve alors dans l'Aide).
   const PAS_ACTIONS = {
-    societe: ['Compléter ma fiche', () => allerParametres('societe', 'p-identite')],
-    marque: ['Personnaliser ma facture', () => imageDeMarque(() => render(true))],
+    societe: ['Compléter ma fiche', () => allerParametres('entreprise', 'p-identite')],
+    marque: ['Personnaliser ma facture', () => allerParametres('modele', 'p-marque')],
     client: ['+ Créer un client', () => clientForm(null, () => render())],
     catalogue: ['Remplir le catalogue', () => navigate('#/catalogue')],
     devis: ['+ Créer un devis', () => navigate('#/doc/new/devis')],
@@ -3920,13 +3922,13 @@
     // Les deux étapes facultatives (10.14.0). La découverte REPREND là où elle s'était arrêtée : la
     // recommencer au début ferait relire dix bulles déjà lues.
     decouverte: ['Faire la découverte', () => { const r = decouverteEnPause(); lancerVisite('decouvrir', r ? r.i : 0); }],
-    comptable: ['Relier mon comptable', () => allerParametres('envois', 'p-comptable')],
+    comptable: ['Relier mon comptable', () => allerParametres('comptable', 'p-comptable')],
     // (plateforme, lot onboarding) Les gestes des premiers pas de la plateforme (plateforme/premiers-pas.js) : vérifier son
     // adresse et choisir son code de connexion (Ton compte), choisir son activité (l'assistant, revu : rien ne s'écrit avant la fin), le
     // RIB (Mon entreprise), confier son dossier à son cabinet (Comptabilité → Ton cabinet comptable).
     adresse: ['Vérifier mon adresse', () => allerParametres('compte', 'p-compte')],
     assistant: ['Choisir mon activité', () => runSetup(true).then(fait => { if (fait) render(true); })],
-    rib: ['Ajouter mon RIB', () => allerParametres('societe', 'p-banque:rib')],
+    rib: ['Ajouter mon RIB', () => allerParametres('entreprise', 'p-banque:rib')],
     code: ['Choisir mon code', () => allerParametres('compte', 'p-compte')],
     // (plateforme) 1.94.0 — et le curseur se pose sur l'adresse de son comptable (`versInvitation`, lu par l'onglet Cabinet).
     mandat: ['Inviter mon comptable', () => allerInviterComptable()]
@@ -4568,7 +4570,7 @@
     'Proposer un prix, avant de travailler': { ic: 'piece' },
     'Ce que tu dépenses, et la TVA que tu récupères': { ic: 'photo', etapes: [['Tu joins la pièce', 'la photo ou le PDF de la facture du fournisseur'], ['Tu la saisis en la regardant', 'le fournisseur, les lignes, la TVA'], ['Tu la règles', 'ce que tu dois se suit dans « À payer »'], ['Tu récupères la TVA', 'celle que tu as payée se déduit de ta déclaration']] },
     'Ton cabinet saisit tes achats': { ic: 'photo', etapes: [['Tu envoies la photo', 'de chaque facture fournisseur, à ton comptable'], ['Ton cabinet la saisit', 'le fournisseur, les lignes, la TVA'], ['Tu la retrouves ici', 'avec ce que tu dois encore lui payer']] },
-    'Relancer tes impayés': { ic: 'cloche', etapes: [['Une facture dépasse son échéance', 'elle arrive ici toute seule'], ['Le ton suit le retard', 'rappel amical, relance, dernière relance'], ['Tu envoies l\'e-mail prêt', 'ses textes se modifient dans Paramètres → Envois']] },
+    'Relancer tes impayés': { ic: 'cloche', etapes: [['Une facture dépasse son échéance', 'elle arrive ici toute seule'], ['Le ton suit le retard', 'rappel amical, relance, dernière relance'], ['Tu envoies l\'e-mail prêt', 'ses textes se modifient dans Réglages → E-mails']] },
     'Des prix à part pour certains clients': { ic: 'etiquette', etapes: [['Tu nommes la liste', 'pour une catégorie de clients ou des clients choisis'], ['Tu poses ses prix', 'article par article, à partir d\'une date'], ['Elle s\'applique toute seule', 'sur leurs devis et leurs factures, à la place du catalogue']] },
     'Les factures qui se répètent toutes seules': { ic: 'recurrent', etapes: [['Tu décris le contrat', 'le client, les lignes, la périodicité'], ['Un brouillon t\'attend', 'à chaque échéance, prêt à relire'], ['Tu l\'émets', 'ou il part seul si le contrat est « Émise seule »']] },
     'Ce que tu commandes à tes fournisseurs': { ic: 'envoi', etapes: [['Tu commandes', 'la commande part chez le fournisseur en PDF'], ['Tu reçois', 'livraison par livraison ; ce qui manque reste à recevoir'], ['La marchandise entre en stock', 'au fil des réceptions']] },
@@ -5800,7 +5802,7 @@
   const envoisDuDevis = d => ((d && d.emails) || []).filter(x => !/^relance/.test(x.kind || ''));
   const devisChezLeClient = d => !!d && d.type === 'devis' && envoisDuDevis(d).length > 0 && ['envoyé', 'expiré'].includes(effStatus(d));
   // Le renvoyer par le canal du dernier envoi (WhatsApp ou e-mail).
-  // (1.307.0) Le message de la nouvelle version (« Voici la nouvelle version de notre devis… », Paramètres → Envois).
+  // (1.307.0) Le message de la nouvelle version (« Voici la nouvelle version de notre devis… », Réglages → E-mails).
   const renvoyerDevis = d => { const e = envoisDuDevis(d), der = e[e.length - 1]; return der && der.canal === 'whatsapp' ? sendByWhatsApp(d, 'devisModifie') : sendByEmail(d, 'devisModifie'); };
   function ldStatut(d) {
     const st = effStatus(d);
@@ -8684,7 +8686,7 @@
         points.push([true, `La facture fera ${C.money(tf.netToPay, cur)} à payer${tf.stamp || tf.withholding ? ` (${[tf.stamp ? 'timbre' : '', tf.withholding ? 'retenue' : ''].filter(Boolean).join(' et ')} compris)` : ''}`, '']);
       }
       el.innerHTML = `<h3>${isQ || (isExtra && envoiSuivant) ? 'Avant d\'envoyer' : isExtra ? 'Avant d\'enregistrer' : 'Avant d\'émettre'}</h3><ul>${points.map(([ok, txt, g]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'aide', 15, 2.4)}<span>${numerosInsecables(h(txt))}</span>${g}</li>`).join('')}</ul>`;
-      const f = $('[data-avant=fiche]', el); if (f) f.onclick = () => allerParametres('societe', 'p-identite');
+      const f = $('[data-avant=fiche]', el); if (f) f.onclick = () => allerParametres('entreprise', 'p-identite');
       const c = $('[data-avant=client]', el); if (c) c.onclick = ouvrirFicheClient;
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
       const ex = $('[data-avant=export]', el);
@@ -8745,7 +8747,7 @@
         poser('info', 'factures', `Facture de ${pl(n, 'bon')} de livraison : ${doc.bonsLivraison.map(x => x.number).filter(Boolean).join(', ')}`, `Le stock est déjà sorti avec les bons : la facture ne le sort pas une seconde fois. Chaque bon sera marqué « facturé ».`, n === 1 ? { id: 'devis', lib: 'Voir le bon', doc: doc.bonsLivraison[0].id } : { id: 'bons', lib: 'Voir les bons' });
       }
       if (isInv && C.estLiberal(co)) poser('info', 'aide', 'Activité libérale : la pièce s\'appelle « note d\'honoraires »', 'La loi l\'impose aux professions non commerciales (art. 18 II bis du code de la TVA), avec les mêmes mentions et ton matricule sur chaque note. Le client retient sur des honoraires, pas au taux des achats : 3 % au régime réel selon plusieurs guides, À VÉRIFIER.');
-      if (!C.assujettiTVA(co) && !doc.export) poser('info', 'aide', `Régime ${C.regimeOf(co).court.toLowerCase()} : pas de TVA sur tes factures`, `La colonne TVA disparaît, et la mention « ${C.mentionTVA(C.regimeOf(co), 'fr') || 'TVA non applicable'} » s'imprime d'elle-même. Le régime se change dans Paramètres.`, { id: 'regime', lib: 'Paramètres' });
+      if (!C.assujettiTVA(co) && !doc.export) poser('info', 'aide', `Régime ${C.regimeOf(co).court.toLowerCase()} : pas de TVA sur tes factures`, `La colonne TVA disparaît, et la mention « ${C.mentionTVA(C.regimeOf(co), 'fr') || 'TVA non applicable'} » s'imprime d'elle-même. Le régime se change dans Réglages → Entreprise.`, { id: 'regime', lib: 'Réglages' });
       if (navigator.onLine === false) b.unshift({ ton: 'gris', ic: 'horsligne', titre: 'Pas de réseau : l\'émission attend la connexion', texte: posteGarde() ? 'Tu continues à écrire ; le brouillon est gardé sur cet appareil et le numéro viendra du serveur au retour du réseau.' : 'Tu continues à écrire, mais ce navigateur ne garde rien sur l\'appareil : garde la page ouverte jusqu\'au retour du réseau, le numéro viendra alors du serveur.' });
       const montres = b.slice(0, 2);
       const sig = JSON.stringify(montres.map(x => [x.ton, x.titre, x.texte]));
@@ -8762,7 +8764,7 @@
         else if (g.id === 'contrat') navigate('#/contrat/' + doc.recurringId);
         else if (g.id === 'devis') navigate('#/doc/' + g.doc);
         else if (g.id === 'bons') navigate('#/autres/livraison');
-        else if (g.id === 'regime') allerParametres('societe', 'p-identite');
+        else if (g.id === 'regime') allerParametres('entreprise', 'p-identite');
       });
     }
     // (maquette de l'avoir) Sur quelle facture, pourquoi, et ce qu'elle laissera à payer après lui.
@@ -9190,7 +9192,7 @@
       if (isInv && !(co.rib || '').trim() && (C.ribAttendu(co) || ditVirement)) w.push(C.ribAttendu(co) ? 'Aucun RIB n\'est renseigné : le client ne saura pas où virer le paiement.' : 'La facture imprime « paiement par virement » sans RIB : ajoute ton RIB dans ta fiche, ou change la phrase des conditions de paiement (Réglages).');
       // Un RIB présent mais faux (rapport QA, 10.12.0) : il s'imprime dans le bloc « Règlement », et
       // un virement vers un compte qui n'existe pas revient des jours plus tard, ou ne revient pas.
-      if (isInv && (co.rib || '').trim() && !C.verifRib(co.rib).ok) w.push(`Le RIB de ta fiche société semble faux — ${C.verifRib(co.rib).raison} Il s'imprime sur la facture : un virement vers un compte qui n'existe pas n'arrive jamais (Paramètres → Mon entreprise).`);
+      if (isInv && (co.rib || '').trim() && !C.verifRib(co.rib).ok) w.push(`Le RIB de ta fiche société semble faux — ${C.verifRib(co.rib).raison} Il s'imprime sur la facture : un virement vers un compte qui n'existe pas n'arrive jamais (Réglages → Entreprise).`);
       // De la TVA sur la pièce d'une entreprise qui n'en facture pas (10.14.0) : une ligne reprise d'un
       // modèle, d'un ancien article ou d'avant un changement de régime. La pièce émise la garderait
       // pour toujours (7.22.0) — on le dit avant, pendant qu'elle se corrige encore.
@@ -9208,7 +9210,7 @@
       if (exoCo) w.push(`Ton entreprise est exonérée de retenue à la source jusqu'au ${C.fmtDate(exoCo.au)}${exoCo.numero ? ` (attestation n°\u00a0${exoCo.numero})` : ''}, mais cette facture porte une retenue de ${pct(doc.withholdingRate)} % : le client la retiendrait. Mets-la à 0 % — la facture portera alors la mention d'exonération.`);
       // Deux délais sur la même pièce (10.12.0, H-E23) : on MONTRE la phrase, on ne la réécrit pas.
       const deuxDelais = C.delaisContradictoires(co, doc);
-      if (deuxDelais) w.push(`Tes conditions de paiement disent « ${deuxDelais} », mais cette facture est à régler avant le ${C.fmtDate(doc.dueDate)} : les deux s'impriment sur la pièce, et se contredisent. Le délai s'imprime déjà tout seul — la phrase peut se contenter du moyen de paiement (Paramètres → Mon entreprise).`);
+      if (deuxDelais) w.push(`Tes conditions de paiement disent « ${deuxDelais} », mais cette facture est à régler avant le ${C.fmtDate(doc.dueDate)} : les deux s'impriment sur la pièce, et se contredisent. Le délai s'imprime déjà tout seul — la phrase peut se contenter du moyen de paiement (Réglages → Entreprise).`);
       // Une facture de la TOTALITÉ d'un devis qui a déjà donné un acompte ou une autre facture
       // (rapport QA E-03) : émise telle quelle, le client est facturé plus que le devis. On le dit
       // AVANT le geste irréversible — la question de « Facturer ce devis » ne suffit pas, puisqu'on
@@ -9272,7 +9274,7 @@
         `Il manque ${C.liste(gaps)} sur ta fiche société. Ces informations s'impriment en haut du document, et le matricule fiscal est obligatoire sur une facture en Tunisie.`,
         'Compléter ma fiche', 'Exporter quand même');
       if (!c) return false;
-      if (c === 'a') { allerParametres('societe', 'p-identite'); return false; }
+      if (c === 'a') { allerParametres('entreprise', 'p-identite'); return false; }
       co.premierExportAverti = true; save();
       return true;
     }
@@ -11520,7 +11522,7 @@
         $$('[data-teif-go]', root).forEach(btn => { btn.onclick = () => {
           const b = bloquants[Number(btn.dataset.teifGo)];
           close();
-          if (b.cible.startsWith('societe')) { allerParametres('societe', 'p-identite:' + (b.cible.split(':')[1] || 'matricule')); return; }
+          if (b.cible.startsWith('societe')) { allerParametres('entreprise', 'p-identite:' + (b.cible.split(':')[1] || 'matricule')); return; }
           clientForm(cl, () => render());
           const champ = b.cible.split(':')[1];
           if (champ) setTimeout(() => { const i = $$(`.modal [name=${champ}]`).pop(); if (i) refus(i, b.message); }, 60);
@@ -11913,7 +11915,8 @@
   // les voir, ouvre un document » : on choisissait à l'aveugle, puis on allait chercher un devis pour
   // voir ce que ça donnait. Ici, chaque choix se voit TOUT DE SUITE sur une vraie facture — la
   // prochaine, avec le numéro qu'elle prendra, tes prestations et ton premier client. Rien n'est
-  // enregistré avant le clic : la facture d'aperçu n'existe que dans cette fenêtre.
+  // enregistré avant le clic : la facture d'aperçu n'existe que dans l'aperçu. Depuis la maquette du
+  // 14/12/2026, c'est la page Réglages › Modèle de facture qui la montre (la fenêtre a disparu).
   function factureDApercu(co) {
     const doc = newDocument('facture');
     // Émise, pour qu'aucun tampon « BROUILLON » ne couvre ce qu'on regarde ; son numéro est celui que
@@ -11927,105 +11930,6 @@
     const client = (data.clients || [])[0] || { id: 'apercu', name: 'Ton client SARL', address: 'Rue de l\'exemple\n1000 Tunis', matricule: '' };
     doc.clientId = client.id;
     return { doc, client };
-  }
-  const MARQUE_CHAMPS = ['logo', 'stampImage', 'accentColor', 'primaryColor'];
-  function imageDeMarque(done) {
-    const depart = {};
-    MARQUE_CHAMPS.forEach(k => { depart[k] = company()[k] || ''; });
-    const b = { ...depart };
-    const change = () => MARQUE_CHAMPS.some(k => String(b[k] || '').toLowerCase() !== String(depart[k] || '').toLowerCase());
-    const image = (k, vide) => `<div class="mq-image" id="mq-${k}-vue">${b[k] ? `<img src="${b[k]}" alt="">` : `<span class="small muted">${vide}</span>`}</div>`;
-    modal(`<div class="marque"><h2>Ta facture à ton image ${info('mq.titre')}</h2>
-      <p class="small muted">Ton logo, ton cachet et ta couleur s'impriment sur chaque devis et chaque facture. Chaque choix se voit tout de suite sur ta prochaine facture — rien n'est enregistré avant ton clic.</p>
-      <div class="mq-grille">
-        <div class="mq-choix" id="mq-choix">
-          <div class="mq-bloc"><div class="mq-t">Logo ${info('co.logo')}</div>
-            <div id="mq-logo-zone"></div>
-            <div class="inline"><button type="button" class="btn btn-sm" id="mq-logo">Choisir une image…</button><button type="button" class="btn btn-sm btn-ghost" id="mq-logo-rm">Retirer</button></div></div>
-          <div class="mq-bloc"><div class="mq-t">Cachet ou signature ${info('co.stampImage')}</div>
-            <div id="mq-cachet-zone"></div>
-            <div class="inline"><button type="button" class="btn btn-sm" id="mq-cachet">Choisir une image…</button><button type="button" class="btn btn-sm btn-ghost" id="mq-cachet-rm">Retirer</button></div></div>
-          <div class="mq-bloc"><div class="mq-t">Couleur d'accent ${info('mq.accent')}<span class="mq-note" id="mq-note-accentColor" aria-live="polite"></span></div>
-            <div class="mq-nuancier">${C.ACCENTS_PROPOSES.map(a => `<button type="button" class="mq-nuance" data-mq-accent="${a.hex}" style="--nuance:${a.hex}" title="${h(a.nom)}" aria-label="${h(a.nom)}"></button>`).join('')}
-              <label class="mq-autre"><input type="color" id="mq-accent" aria-label="Une autre couleur d'accent"><span class="small muted">Autre…</span></label></div></div>
-          <div class="mq-bloc"><div class="mq-t">Couleur du texte ${info('mq.principale')}<span class="mq-note" id="mq-note-primaryColor" aria-live="polite"></span></div>
-            <div class="inline"><label class="mq-autre"><input type="color" id="mq-principale" aria-label="Couleur du texte des documents"></label><button type="button" class="btn btn-sm btn-ghost" id="mq-origine">Couleurs d'origine</button></div></div>
-        </div>
-        <div class="mq-apercu-cadre"><iframe id="mq-apercu" title="Aperçu de ta prochaine facture"></iframe></div>
-      </div>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="mq-ok" disabled title="Choisis un logo, un cachet ou une couleur : l'enregistrement s'allume au premier changement.">Enregistrer</button></div></div>`,
-    (layer, close) => {
-      const ok = $('#mq-ok', layer), f = $('#mq-apercu', layer);
-      const ex = factureDApercu(company());
-      let minuteur = null;
-      const facture = () => {
-        const co = { ...company(), ...b };
-        // La page ENTIÈRE, pas sa largeur (7.13.0) : le logo est en haut, le cachet en bas, et on
-        // doit voir les deux sans faire défiler l'aperçu. 1 190 px : la feuille A4 et ses marges.
-        const zoom = Math.max(0.3, Math.floor(Math.min((f.clientWidth - 2) / 794, (f.clientHeight - 2) / 1190) * 100) / 100);
-        f.onload = () => { try { mettreEnPage(f.contentDocument); ajusterAuCadre(f.contentDocument); } catch (_) { /* aperçu indisponible */ } };
-        f.srcdoc = C.documentHtml(ex.doc, ex.client, co, { preview: true, stampText: stampFor(ex.doc), zoom });
-      };
-      const dessiner = () => {
-        $('#mq-logo-zone', layer).innerHTML = image('logo', 'Aucun logo : ta raison sociale s\'écrit à sa place.');
-        $('#mq-cachet-zone', layer).innerHTML = image('stampImage', 'Aucun cachet : la case de signature reste vide.');
-        $('#mq-logo-rm', layer).hidden = !b.logo;
-        $('#mq-cachet-rm', layer).hidden = !b.stampImage;
-        const accent = (b.accentColor || C.DEFAULT_COMPANY.accentColor).toLowerCase();
-        $$('[data-mq-accent]', layer).forEach(x => x.setAttribute('aria-pressed', String(x.dataset.mqAccent.toLowerCase() === accent)));
-        $('#mq-accent', layer).value = accent;
-        $('#mq-principale', layer).value = (b.primaryColor || C.DEFAULT_COMPANY.primaryColor).toLowerCase();
-        // Une couleur trop claire se DIT avant d'enregistrer, jamais après (9.4.2) — et ne s'interdit
-        // pas. Dans la ligne de SON titre, jamais dessous : posée sous les choix, elle poussait
-        // « Enregistrer » de 41 px au moment où on le visait (H-E1, dans une fenêtre — vu à la souris).
-        const alertes = C.lisibiliteMarque({ ...company(), ...b });
-        ['accentColor', 'primaryColor'].forEach(k => {
-          const a = alertes.find(x => x.champ === k), n = $('#mq-note-' + k, layer);
-          n.textContent = a ? a.court : ''; n.title = a ? a.texte : '';
-        });
-        ok.disabled = !change();
-        ok.title = ok.disabled ? 'Choisis un logo, un cachet ou une couleur : l\'enregistrement s\'allume au premier changement.' : '';
-        clearTimeout(minuteur);
-        minuteur = setTimeout(facture, 120);
-      };
-      const choisir = async (k, titre) => {
-        try { const l = await bridge.pickLogo(titre); if (l) { b[k] = l; dessiner(); } } catch (e) { toast(plainError(e), true); }
-      };
-      $('#mq-logo', layer).onclick = () => choisir('logo');
-      $('#mq-cachet', layer).onclick = () => choisir('stampImage', 'Choisir l\'image du cachet / de la signature');
-      $('#mq-logo-rm', layer).onclick = () => { b.logo = ''; dessiner(); };
-      $('#mq-cachet-rm', layer).onclick = () => { b.stampImage = ''; dessiner(); };
-      $$('[data-mq-accent]', layer).forEach(x => x.onclick = () => { b.accentColor = x.dataset.mqAccent; dessiner(); });
-      $('#mq-accent', layer).oninput = e => { b.accentColor = e.target.value; dessiner(); };
-      $('#mq-principale', layer).oninput = e => { b.primaryColor = e.target.value; dessiner(); };
-      $('#mq-origine', layer).onclick = () => { b.accentColor = C.DEFAULT_COMPANY.accentColor; b.primaryColor = C.DEFAULT_COMPANY.primaryColor; dessiner(); };
-      ok.onclick = () => {
-        if (!change()) return;
-        MARQUE_CHAMPS.forEach(k => { data.company[k] = b[k]; });
-        save(true);
-        close();
-        if (done) done();
-        toast('C\'est enregistré : ton image habille chaque devis et chaque facture.');
-      };
-      dessiner();
-      // Le curseur sur le premier choix, pas dans le sélecteur de couleur : Espace l'aurait ouvert.
-      $('#mq-logo', layer).focus();
-    }, null, { garde: () => change(), perte: 'Le logo, le cachet et les couleurs choisis dans cette fenêtre ne seront pas enregistrés.' });
-  }
-
-  // Ce que l'image de marque est AUJOURD'HUI, pour le panneau des Paramètres : on la regarde ici, on
-  // la change dans la fenêtre qui la montre sur une facture. Une couleur déjà trop claire le dit.
-  function marqueResume(c) {
-    const alertes = C.lisibiliteMarque(c);
-    const note = k => { const a = alertes.find(x => x.champ === k); return a ? `<span class="mq-note" title="${h(a.texte)}">${h(a.court)}</span>` : ''; };
-    const img = (src, vide, alt) => `<div class="mq-image mq-mini">${src ? `<img src="${src}" alt="${alt}">` : `<span class="small muted">${vide}</span>`}</div>`;
-    const couleur = (k, nom) => `<div class="mq-resume-c"><span class="mq-pastille" style="--nuance:${h(c[k] || C.DEFAULT_COMPANY[k])}"></span><span>${nom}</span>${note(k)}</div>`;
-    return `<div class="mq-resume">
-        <div class="mq-bloc"><div class="mq-t">Logo ${info('co.logo')}</div>${img(c.logo, 'Aucun logo : ta raison sociale s\'écrit à sa place.', 'Ton logo')}</div>
-        <div class="mq-bloc"><div class="mq-t">Cachet ou signature ${info('co.stampImage')}</div>${img(c.stampImage, 'Aucun cachet : la case de signature reste vide.', 'Ton cachet')}</div>
-        <div class="mq-bloc"><div class="mq-t">Couleurs ${info('co.colors')}</div>${couleur('accentColor', 'Accent')}${couleur('primaryColor', 'Texte')}</div>
-      </div>
-      <div class="mq-param mt"><button type="button" class="btn btn-sm" id="marque-apercu">Changer le logo, le cachet ou les couleurs…</button><span class="small muted">La fenêtre les montre sur ta prochaine facture, et rien n'est enregistré avant ton clic. Ils habillent tes devis et tes factures, pas l'application.</span></div>`;
   }
 
   // Un matricule fiscal (« 1472411D/A/M/000 ») est un seul mot pour le navigateur : dans une
@@ -14294,7 +14198,7 @@
         <label class="field span-2">${lbl('Objet', 'mail.objet')}<input type="text" name="subject" value="${h(m.subject)}"></label>
         <label class="field span-2">${lbl('Message', 'mail.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie, sans pièce jointe : un navigateur ne sait pas en joindre. Pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite au message.'} Modèles d'e-mail : Paramètres → Envois.</p>
+      <p class="small muted" id="mf-envoi">${lien ? 'Le message s\'ouvre dans ta messagerie : tu le relis et tu cliques sur Envoyer. Un navigateur ne joint pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Le message s\'ouvre dans ta messagerie, sans pièce jointe : un navigateur ne sait pas en joindre. Pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite au message.'} Modèles d'e-mail : Réglages → E-mails.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir dans la messagerie</button></div>`,
       (root, close) => { if (lien && !charteM) bridge.lienBascule(root, m.body, corpsOrigine);
         if (charteM) {
@@ -14371,7 +14275,7 @@
   }
 
   // ---------- WhatsApp (10.15.0, H2) ----------
-  // Le canal réel en Tunisie. Le message vient du MÊME modèle que l'email (Paramètres → Envois) : un
+  // Le canal réel en Tunisie. Le message vient du MÊME modèle que l'email (Réglages → E-mails) : un
   // texte qu'on règle une fois, deux canaux. Un lien WhatsApp ne porte pas de fichier : le PDF est
   // préparé et montré dans son dossier, et la fenêtre le dit AVANT le geste — pas après, quand on
   // cherche la pièce jointe dans la conversation.
@@ -14396,7 +14300,7 @@
         <p class="small muted span-2 annonce-stable" id="wf-num"></p>
         <label class="field span-2">${lbl('Message', 'wa.message')}<textarea name="body" rows="9">${h(m.body)}</textarea></label>
       </form>
-      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'e-mail (Paramètres → Envois).</p>
+      <p class="small muted">WhatsApp s'ouvre sur la conversation, le message déjà écrit. ${lien ? 'Un lien WhatsApp ne porte pas de fichier : le lien de la pièce s\'ajoute avant la formule de politesse, et ton client y voit la pièce telle que tu l\'imprimes' + (doc.type === 'devis' ? '.' : ', et ce qu\'il en doit.') : 'Un lien WhatsApp ne porte pas de fichier : pour envoyer le PDF, le bouton « PDF » de la pièce l\'enregistre (« Enregistrer au format PDF ») ; joins-le ensuite à la conversation.'} Le texte vient du modèle d'e-mail (Réglages → E-mails).</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Ouvrir WhatsApp</button></div>`,
       (root, close) => {
         if (lien) bridge.lienBascule(root, m.body, corpsOrigine);
@@ -15323,7 +15227,7 @@
       $('#r-wrap').innerHTML = rienDuTout ? etatVide('Relancer tes impayés',
         [...(prochaine ? [`<b>Aucune facture n'est en retard aujourd'hui.</b> La prochaine échéance est celle de <a href="#/doc/${h(prochaine.doc.id)}">${h(prochaine.doc.number)}</a> (${h(clientName(prochaine.doc.clientId))}, ${C.money(prochaine.remaining, docCur(prochaine.doc))}) le <b>${C.fmtDate(prochaine.dueDate)}</b>${aVenir.length > 1 ? `, puis ${pl(aVenir.length - 1, 'autre facture', 'autres factures')} non échue${sPl(aVenir.length - 1)}` : ''} : si elle n'est pas réglée ce jour-là, elle apparaîtra ici.`] : []),
          'Dès qu\'une facture dépasse son échéance, elle apparaît ici toute seule : le nombre de jours de retard, ce qui reste à récupérer, et un e-mail prêt à partir. <b>Tu n\'as rien à saisir sur cette page.</b>',
-         'Trois tons, choisis pour toi selon le retard : rappel amical jusqu\'à 15 jours, relance jusqu\'à 45 jours, dernière relance au-delà. Les textes se modifient dans Paramètres → Envois.'],
+         'Trois tons, choisis pour toi selon le retard : rappel amical jusqu\'à 15 jours, relance jusqu\'à 45 jours, dernière relance au-delà. Les textes se modifient dans Réglages → E-mails.'],
         aDesFactures ? [['rel-vers-fac', 'Voir mes factures', true]] : [['rel-vers-new', '+ Créer ma première facture', true]])
         : `
         ${filtersBar(`
@@ -15349,7 +15253,7 @@
           ${quotesPage.rows.map(d => `<tr><td><strong><a href="#/doc/${d.id}">${h(d.number)}</a></strong><div class="small muted">${h(d.subject || '')}</div></td><td>${h(nomClientPiece(d))}</td><td>${pl(C.daysBetween(d.date, C.today()), 'jour')}</td><td>${effStatus(d) === 'expiré' ? '<span class="badge expiré">expiré</span>' : C.fmtDate(d.dueDate)}</td><td class="r">${C.money(C.computeTotals(d, company()).totalTTC, docCur(d))}</td>
             <td class="actions"><button class="btn btn-sm" data-qrem="${d.id}">Relancer par e-mail</button></td></tr>`).join('')}
         </tbody></table>${pagerBar(quotesPage.pg, { noun: 'devis', pluriel: 'devis' })}</div>` : ''}
-        <p class="small muted mt">Niveaux : rappel amical jusqu'à 15 jours, relance jusqu'à 45 jours, dernière relance au-delà. Textes modifiables dans Paramètres → Envois.</p>`;
+        <p class="small muted mt">Niveaux : rappel amical jusqu'à 15 jours, relance jusqu'à 45 jours, dernière relance au-delà. Textes modifiables dans Réglages → E-mails.</p>`;
       const find = id => all.find(x => x.doc.id === id);
       if ($('#rel-vers-fac')) $('#rel-vers-fac').onclick = () => navigate('#/factures');
       if ($('#rel-vers-new')) $('#rel-vers-new').onclick = () => navigate('#/doc/new/facture');
@@ -15566,7 +15470,7 @@
     'receptions-a-facturer': { label: 'Voir les réceptions', run: vers('#/commandesf/receptions') },
     'commandesf-retard': { label: 'Voir les commandes', run: vers('#/commandesf/commandes') },
     'lots-peremption': { label: 'Voir l\'article', run: () => { const x = C.lotsAPerimer(data, C.today(), 30)[0]; navigate(x ? '#/article/' + x.itemId : '#/stock'); } },
-    societe: { label: 'Compléter', run: vers('#/parametres', () => { settingsTab = 'societe'; settingsFocus = 'p-identite'; }) },
+    societe: { label: 'Compléter', run: vers('#/parametres', () => { settingsTab = 'entreprise'; settingsFocus = 'p-identite'; }) },
     'devis-brouillons': { label: 'Voir les devis', run: vers('#/devis', filtre('devis', 'brouillon')) },
     'devis-acceptes': { label: 'Facturer', run: vers('#/devis', filtre('devis', 'accepté')) },
     'devis-expires': { label: 'Voir les devis', run: vers('#/devis', filtre('devis', 'expiré')) },
@@ -15589,7 +15493,7 @@
     }, { vers: '#/fournisseurs' }) },
     // Les attestations d'exonération de retenue (10.15.0, H7) : la tienne se renouvelle là où elle se
     // saisit (le panneau fiscal), celle d'un fournisseur sur SA fiche — la première qui finit.
-    'exoneration-entreprise': { label: 'Saisir la nouvelle', run: () => allerParametres('societe', 'p-regime:exoNumero') },
+    'exoneration-entreprise': { label: 'Saisir la nouvelle', run: () => allerParametres('entreprise', 'p-regime:exoNumero') },
     'exonerations-fournisseurs': { label: 'Ouvrir le fournisseur', run: () => {
       const x = C.exonerationsAFaire(data, company(), C.today()).find(y => y.qui === 'fournisseur');
       navigate(x && x.id ? '#/fournisseur/' + x.id : '#/fournisseurs');
@@ -15861,13 +15765,25 @@
       ? { un: 'article', des: 'Articles', nouveau: 'Nouvel article', le: 'l\'article', unNom: 'un article', suivi: 'suivi' }
       : { un: 'prestation', des: 'Prestations', nouveau: 'Nouvelle prestation', le: 'la prestation', unNom: 'une prestation', suivi: 'suivie' };
   }
-  // Cinq onglets, et chacun pèse quelque chose (refonte 7.30.0 ; voir le commentaire au-dessus de
-  // `routes.parametres`). « Licence » et « Cabinet comptable » avaient leur propre onglet pour une
-  // phrase chacun ; « Apparence » n'en portait plus que deux une fois l'image de marque partie avec
-  // les documents. Les identifiants sont ceux que visent `allerParametres` et la palette : un test
-  // vérifie qu'aucun lien ne désigne un onglet ou un panneau disparu.
-  const SETTINGS_TABS = [['compte', 'Ton compte'], ['societe', 'Mon entreprise'], ['equipe', 'L\'équipe'], ['abonnement', 'Ton abonnement'], ['documents', 'Documents'], ['envois', 'Envois'],
-    ['donnees', 'Données et sécurité'], ['app', 'L\'application']];
+  // Les seize pages des Réglages (maquette validée par Skander le 14/12/2026 : docs/maquettes/reglages/reglages.html),
+  // rangées en cinq groupes dans `reglages.js`. Les identifiants sont ceux que visent `allerParametres` et la palette ; les
+  // noms d'avant (societe, documents, envois, donnees, app) y mènent encore (`REG_ALIAS`). Un test vérifie qu'aucun lien ne
+  // désigne une page ou un panneau disparu.
+  const SETTINGS_TABS = [['entreprise', 'Entreprise'], ['modele', 'Modèle de facture'], ['regles', 'Règles de facturation'], ['efacture', 'Facture électronique'], ['caisse', 'Caisse'],
+    ['emails', 'E-mails'], ['paiement', 'Paiement en ligne'], ['comptable', 'Comptable'],
+    ['compte', 'Compte'], ['equipe', 'Équipe'], ['abonnement', 'Abonnement'],
+    ['sauvegardes', 'Sauvegardes'], ['confidentialite', 'Confidentialité'],
+    ['modules', 'Modules'], ['affichage', 'Affichage'], ['aide', 'Aide']];
+  // Une page qui n'a rien à montrer n'existe pas : ni carte, ni ligne du menu des réglages, ni résultat de recherche (la
+  // caisse et la facture électronique pas encore ouvertes, l'équipe et l'abonnement pour qui ne les règle pas).
+  function pageReglageVisible(id) {
+    if (id === 'efacture') return !aVenir('efacture');
+    if (id === 'caisse') return !aVenir('caisse');
+    if (id === 'paiement') return !aVenir('paiement') && !fermeParConsole('paiement');
+    if (id === 'equipe') return equipeVisible();
+    if (id === 'abonnement') return abonnementVisible();
+    return SETTINGS_TABS.some(t => t[0] === id);
+  }
 
   // Les PANNEAUX, et une seule fois. Cette table dit, pour chacun : dans quel onglet il vit, comment
   // il s'intitule, et les mots qu'on tape pour le chercher et qui ne sont écrits nulle part à
@@ -15886,43 +15802,47 @@
   // ses gestes à tout autre rôle (03 D3).
   const equipeVisible = () => !!bridge.droitsDossier().responsable;
   const SETTINGS_PANNEAUX = {
-    'p-identite': { onglet: 'societe', titre: 'Identité de l\'entreprise', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc cnss capital adresse telephone email site web slogan assistant' },
-    'p-regime': { onglet: 'societe', titre: 'Régime fiscal et TVA', mots: 'tva assujetti forfaitaire reel exonere regime fiscal taux mention' },
-    'p-banque': { onglet: 'societe', titre: 'Coordonnées bancaires', mots: 'rib banque iban virement reglement paiement conditions' },
-    'p-facturation': { onglet: 'documents', titre: 'Règles de facturation', mots: 'timbre fiscal validite devis delai paiement echeance retenue source devise pdf export' },
-    'p-numerotation': { onglet: 'documents', titre: 'Numérotation de tes pièces', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
-    // (essai en production du 14/12/2026) « modèle de facture », « mode sombre », « changer mon e-mail », « supprimer mon
-    // compte » ne rendaient rien d'utile : les mots qu'on tape pour ces réglages s'ajoutent ici.
-    'p-marque': { onglet: 'documents', titre: 'Image de marque (sur tes documents)', mots: 'logo cachet signature couleur accent marque entete image modele facture devis mise en page apparence personnaliser' },
-    'p-textes': { onglet: 'documents', titre: 'Textes imprimés sur les documents', mots: 'pied de page footer conditions mentions anglais english' },
-    'p-objectifs': { onglet: 'societe', titre: 'Objectifs et statistiques', mots: 'objectif chiffre affaires client endormi dormant statistiques' },
-    'p-efacture': { onglet: 'documents', titre: 'Facture électronique (El Fatoora)', mots: 'facture electronique el fatoora ttn teif xml signature soumis obligation matricule', visible: () => !(window.__aVenir || []).includes('efacture') },
-    'p-paiement': { onglet: 'documents', titre: 'Paiement en ligne', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !aVenir('paiement') && !fermeParConsole('paiement') },
-    // La caisse « À venir » n'a pas ce panneau (app-2, 1.388.68) : la palette ne le propose pas non plus (« timbre » menait
-    // à « Paramètres → Caisse et tickets », une section absente de la page ; essai en production du 14/12/2026).
-    'p-caisse': { onglet: 'documents', titre: 'Caisse et tickets', mots: 'caisse ticket comptoir imprimante thermique 80 mm 58 mm papier timbre message douchette', visible: () => !aVenir('caisse') },
-    'p-imprimante': { onglet: 'documents', titre: 'Imprimante de tickets', mots: 'imprimante ticket thermique tiroir caisse reseau port usb essai bureau', visible: () => !!bridge.dessinerImprimante },
-    'p-envoi': { onglet: 'envois', titre: 'Envoi des e-mails', mots: 'mail messagerie apple mailto envoyer piece jointe' },
-    // (plateforme) 1.75.0 — « Ton comptable » (une adresse) et « Ton cabinet comptable » (un code) se suivaient sous Envois,
-    // et la recherche proposait les deux sous le même mot (recette du 20/10/2026) : le premier dit ce qu'il fait.
-    'p-comptable': { onglet: 'envois', titre: 'Envoyer tes écritures par e-mail', mots: 'comptable email adresse envoyer journaux ecritures' },
-    'p-modeles': { onglet: 'envois', titre: 'Modèles de messages', mots: 'modele message objet relance rappel email gabarit variables' },
-    'p-cabinet': { onglet: 'envois', titre: 'Ton cabinet comptable', mots: 'cabinet comptable expert code confier mandat livres' },
-    'p-mes-sauvegardes': { onglet: 'donnees', titre: 'Tes sauvegardes', mots: 'sauvegarde sauvegardes copie copies nuit restaurer restauration revenir arriere minute perdu efface annuler secours', visible: () => exportVisible() },
-    'p-export': { onglet: 'donnees', titre: 'Toutes les données de l\'entreprise', mots: 'export exporter telecharger donnees tout fichier copie sauvegarde json garder quitter partir recuperer reversibilite', visible: () => exportVisible() },
-    'p-quarantaine': { onglet: 'donnees', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine()) },
-    'p-acces-support': { onglet: 'equipe', titre: 'Le support de SkanFact', mots: 'support skanfact acces dossier lecture accorder refuser retirer qui a regarde mes donnees pages lues equipe confidentialite', visible: () => equipeVisible() && !!bridge.accesSupport },
-    'p-equipe': { onglet: 'equipe', titre: 'L\'équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },
-    'p-compte': { onglet: 'compte', titre: 'Ton compte', mots: 'compte adresse email e-mail mail courriel mot de passe changer modifier nom code telephone authentification double secours activer desactiver appareil verifier quitter ceder supprimer fermer' },
+    'p-identite': { onglet: 'entreprise', titre: 'Identité', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc capital gerant adresse telephone email site web' },
+    'p-cnss': { onglet: 'entreprise', titre: 'Salariés (CNSS)', mots: 'cnss employeur code exploitation salaries paie bulletin' },
+    'p-regime': { onglet: 'entreprise', titre: 'TVA et régime fiscal', mots: 'tva assujetti forfaitaire reel exonere regime fiscal taux mention fodec fabricant attestation exoneration retenue' },
+    'p-banque': { onglet: 'entreprise', titre: 'Banque', mots: 'rib banque iban virement reglement paiement coordonnees bancaires' },
+    'p-modele': { onglet: 'modele', titre: 'Mise en page', mots: 'modele facture devis mise en page classique moderne sobre apparence personnaliser gabarit' },
+    // (essai en production du 14/12/2026) « modèle de facture » ne rendait rien d'utile : les mots qu'on tape s'ajoutent ici.
+    'p-marque': { onglet: 'modele', titre: 'Logo', mots: 'logo image marque entete position gauche centre droite nom' },
+    'p-couleur': { onglet: 'modele', titre: 'Couleur', mots: 'couleur accent marque teinte texte encre contraste lisible' },
+    'p-police': { onglet: 'modele', titre: 'Police', mots: 'police caracteres ecriture nette elegante bureau typographie' },
+    'p-colonnes': { onglet: 'modele', titre: 'Colonnes', mots: 'colonnes remise tva cacher masquer tableau lignes' },
+    'p-cachet': { onglet: 'modele', titre: 'Cachet ou signature', mots: 'cachet signature tampon image case bas' },
+    'p-textes': { onglet: 'modele', titre: 'Textes et langue', mots: 'slogan pied de page footer conditions paiement devis mentions anglais english langue etrangers' },
+    'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal validite devis delai paiement echeance retenue source' },
+    'p-numerotation': { onglet: 'regles', titre: 'Numérotation', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
+    'p-avance': { onglet: 'regles', titre: 'Réglages avancés', mots: 'devise euro dollar seuil retenue accord proprietaire administrateur encours remise commande fournisseur' },
+    'p-efacture': { onglet: 'efacture', titre: 'Ton obligation', mots: 'facture electronique el fatoora ttn teif xml signature digigo signataire soumis obligation matricule', visible: () => !aVenir('efacture') },
+    'p-paiement': { onglet: 'paiement', titre: 'Konnect', mots: 'paiement en ligne konnect carte portefeuille payer client espace lien encaisser', visible: () => !aVenir('paiement') && !fermeParConsole('paiement') },
+    // La caisse « À venir » n'a pas ces panneaux (1.388.68) : la palette ne les propose pas non plus (essai en production du 14/12/2026).
+    'p-caisse': { onglet: 'caisse', titre: 'Le ticket', mots: 'caisse ticket comptoir thermique 80 mm 58 mm papier largeur timbre message remise', visible: () => !aVenir('caisse') },
+    'p-imprimante': { onglet: 'caisse', titre: 'Imprimante de ce poste', mots: 'imprimante ticket thermique tiroir caisse reseau port usb essai bureau', visible: () => !aVenir('caisse') && !!bridge.dessinerImprimante },
+    'p-modeles': { onglet: 'emails', titre: 'Modèles de messages', mots: 'modele message objet relance rappel email e-mail mail gabarit variables envoyer messagerie' },
+    'p-cabinet': { onglet: 'comptable', titre: 'Ton cabinet', mots: 'cabinet comptable expert code confier mandat livres relier' },
+    // (plateforme) 1.75.0 — « Ton comptable » (une adresse) et « Ton cabinet » (un code) : le premier dit ce qu'il fait.
+    'p-comptable': { onglet: 'comptable', titre: 'Envoyer tes écritures par e-mail', mots: 'comptable email adresse envoyer journaux ecritures' },
+    'p-compte': { onglet: 'compte', titre: 'Toi', mots: 'compte adresse email e-mail mail courriel mot de passe changer modifier nom code telephone authentification double secours activer desactiver appareil verifier quitter ceder supprimer fermer' },
     'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie' },
-    'p-services': { onglet: 'donnees', titre: 'Services connectés', mots: 'service connecte boutique skanecom cle api partenaire couper acces relier' },
-    'p-ocr': { onglet: 'donnees', titre: 'Lecture des factures d\'achat — ce qui part, et où', mots: 'photo scanner ocr lecture facture achat intelligence artificielle cle api internet confidentialite', },
-    'p-exemple': { onglet: 'donnees', titre: 'Essayer sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives' },
-    'p-apparence': { onglet: 'app', titre: 'Apparence', mots: 'theme mode sombre nuit noir clair jour systeme langue anglais francais apparence' },
-    'p-modules': { onglet: 'app', titre: 'Ce que l\'application t\'affiche', mots: 'modules menu masquer afficher pages barre laterale assistant demarrage' },
-    'p-volontaire': { onglet: 'app', titre: 'Les nouveautés en avant-première', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
-    'p-abonnement': { onglet: 'abonnement', titre: 'Ton abonnement', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
-    'p-depannage': { onglet: 'app', titre: 'Aide et dépannage', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque' }
+    'p-equipe': { onglet: 'equipe', titre: 'Ton équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },
+    'p-abonnement': { onglet: 'abonnement', titre: 'Ton offre', mots: 'abonnement essai offre essentiel complet prix tarif payer paiement renouveler echeance lecture seule facture skanfact licence', visible: () => abonnementVisible() },
+    'p-mes-sauvegardes': { onglet: 'sauvegardes', titre: 'Revenir en arrière', mots: 'sauvegarde sauvegardes copie copies nuit restaurer restauration revenir arriere minute perdu efface annuler secours', visible: () => exportVisible() },
+    'p-export': { onglet: 'sauvegardes', titre: 'Toutes tes données', mots: 'export exporter telecharger donnees tout fichier copie sauvegarde json garder quitter partir recuperer reversibilite', visible: () => exportVisible() },
+    'p-quarantaine': { onglet: 'sauvegardes', titre: 'Remis par un appareil retiré', mots: 'appareil retire quarantaine remis hors ligne accepter rejeter changement attente', visible: () => !!(bridge.quarantaine()) },
+    'p-acces-support': { onglet: 'confidentialite', titre: 'Le support de SkanFact', mots: 'support skanfact acces dossier lecture accorder refuser retirer qui a regarde mes donnees pages lues confidentialite', visible: () => equipeVisible() && !!bridge.accesSupport },
+    'p-ocr': { onglet: 'confidentialite', titre: 'Lecture des factures d\'achat par l\'IA', mots: 'photo scanner ocr lecture facture achat intelligence artificielle ia cle api internet confidentialite' },
+    'p-services': { onglet: 'confidentialite', titre: 'Services reliés', mots: 'service connecte relie boutique skanecom cle api partenaire couper acces relier' },
+    'p-modules': { onglet: 'modules', titre: 'Ce que ton menu affiche', mots: 'modules menu masquer afficher pages barre laterale' },
+    'p-compta-livres': { onglet: 'modules', titre: 'Comptabilité complète', mots: 'grand livre balance etats financiers comptabilite complete option' },
+    'p-apparence': { onglet: 'affichage', titre: 'Thème', mots: 'theme mode sombre nuit noir clair jour systeme apparence' },
+    'p-densite': { onglet: 'affichage', titre: 'Taille du texte', mots: 'taille texte compact confortable densite lignes' },
+    'p-volontaire': { onglet: 'affichage', titre: 'Nouveautés', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
+    'p-depannage': { onglet: 'aide', titre: 'Quand quelque chose ne va pas', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque raccourcis clavier' },
+    'p-exemple': { onglet: 'aide', titre: 'Découvrir sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives assistant demarrage' }
   };
   // L'ouverture d'un panneau de réglages. `extra` est la bulle « i » qui suit le titre.
   const panneau = (id, extra) => {
@@ -16017,13 +15937,13 @@
       ['Immobilisations', '#/immos', v => { immoState.tab = v; }, IMMO_TABS],
       ['Proforma, bons et contrats', '#/autres', v => { autresTab = v; }, AUTRES_TABS],
       ['Catalogue', '#/catalogue', v => { catalogTab = v; }, CATALOG_TABS],
-      ['Paramètres', '#/parametres', v => { settingsTab = v; }, SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()))]
+      ['Réglages', '#/parametres', v => { settingsTab = v; }, SETTINGS_TABS.filter(t => pageReglageVisible(t[0]))]
     // (17 § 3.3, lot P1b) Les onglets des pages que les modules posent, chacun à son rang (la Paie, au deuxième).
     ], Socle.entrees('pages').filter(p => p.onglets).map(p => ({ rang: p.onglets.rang, p })), ({ p }) => [p.libelle, '#/' + p.route, p.onglets.ouvrir, p.onglets.liste]);
   }
   // Les réglages, PANNEAU par panneau. La palette n'indexait que les onglets : taper « mot de
   // passe » menait, au mieux, en haut d'un onglet de sept panneaux où il fallait chercher — et
-  // depuis la refonte des onglets, les six alias écrits à la main (« Paramètres → Mon entreprise »,
+  // depuis la refonte des onglets, les six alias écrits à la main (« Réglages → Entreprise »,
   // « → Apparence »…) ne correspondaient plus à aucune entrée, donc ne rendaient plus rien du tout.
   // Engendrés depuis `SETTINGS_PANNEAUX`, ils ne peuvent plus se périmer.
   function reglagesDePalette() {
@@ -16031,7 +15951,7 @@
       const p = SETTINGS_PANNEAUX[id];
       const court = p.titre.split(' — ')[0];
       return {
-        kind: 'Action', main: `Paramètres → ${court}`,
+        kind: 'Action', main: `Réglages → ${(SETTINGS_TABS.find(t => t[0] === p.onglet) || ['', ''])[1]} › ${court}`,
         text: `parametres paramètres réglages ${p.titre} ${p.mots}`.toLowerCase(),
         run: vers('#/parametres', () => { settingsTab = p.onglet; settingsFocus = id; })
       };
@@ -16090,10 +16010,10 @@
     const actions = aLeurRang([
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
       ['Accueil', () => navigate('#/dashboard')], ['Devis', () => navigate('#/devis')], ['Factures', () => navigate('#/factures')], ['Relances', () => navigate('#/relances')],
-      ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Paramètres', () => navigate('#/parametres')],
+      ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => render(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => render(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => render(true))],
-      ['Ta facture à ton image (logo, cachet, couleurs)', () => imageDeMarque(() => render(true))],
+      ['Ta facture à ton image (logo, cachet, couleurs)', () => allerParametres('modele', 'p-marque')],
       // (1.390.105, UXE-16) « exporter mes factures » rendait d'abord « Facturer à l'étranger » : le geste a sa ligne.
       ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
@@ -16322,7 +16242,7 @@
   });
   document.addEventListener('keydown', e => {
     if (onEditorKey && !modalClose && onEditorKey(e)) return;
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); }
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (regChercher && !modalClose && routeOf(location.hash) === 'parametres') regChercher(); else openPalette(); }
     // ⌘↵ à la caisse (10.15.0) : encaisser sans lâcher le clavier, la douchette dans l'autre main.
     // Jamais par-dessus une fenêtre : Entrée y appartient à la question posée.
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && location.hash.startsWith('#/caisse') && !modalClose && $('#cs-encaisser')) {
@@ -20332,7 +20252,7 @@
       // l'IA puis revenir sur un achat neuf disait encore « facultatif » (vu à l'écran, 27/10/2026).
       iaCoupee = company().lectureIA === false;
       b.hidden = false;
-      if (iaCoupee && $('#photo-tag')) { $('#photo-tag').textContent = 'coupée'; $('#photo-sous').textContent = 'Coupée dans tes paramètres : un clic pour la rallumer'; }
+      if (iaCoupee && $('#photo-tag')) { $('#photo-tag').textContent = 'coupée'; $('#photo-sous').textContent = 'Coupée dans tes réglages : un clic pour la rallumer'; }
     });
     const iaProposee = async () => { const st = await statutLecture; return !!(st && st.iaServeur && company().lectureIA !== false); };
     const joindreFichier = async (file) => {
@@ -20430,7 +20350,7 @@
       zoneChoix.ondrop = e => { e.preventDefault(); zoneChoix.classList.remove('sur'); deposer((e.dataTransfer && e.dataTransfer.files || [])[0]); };
     }
     if ($('#photo')) $('#photo').onclick = async () => {
-      if (iaCoupee) { allerParametres('donnees', 'p-ocr'); return; }
+      if (iaCoupee) { allerParametres('confidentialite', 'p-ocr'); return; }
       let file;
       try { file = await bridge.ocrPick(); } catch (e) { return toast(e.message || 'Fichier illisible', true); }
       if (!file) return;
@@ -20444,7 +20364,7 @@
       // (coupée, ou absente de ce serveur), la pièce se joint et se saisit à la main, et la phrase dit pourquoi.
       if (opts.ia === undefined && !await iaProposee()) {
         sortirDuChoix();
-        const pourquoi = company().lectureIA === false ? 'la lecture par l\'IA est coupée dans tes paramètres' : 'ce serveur n\'a pas la lecture par l\'IA';
+        const pourquoi = company().lectureIA === false ? 'la lecture par l\'IA est coupée dans tes réglages' : 'ce serveur n\'a pas la lecture par l\'IA';
         if (bridge.piecesJointes !== false && await joindreFichier(file)) toast(`« ${file.name} » jointe : ${pourquoi}, saisis la pièce à la main`);
         return;
       }

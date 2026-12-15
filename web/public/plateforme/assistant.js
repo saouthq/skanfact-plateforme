@@ -68,7 +68,7 @@
   const MENU = { id: 'menu', fil: 2, puce: 'Ton activité · 3 sur 3', titre: 'De quoi as-tu besoin ?' };
   const ETAPES = [COORDONNEES, ACTIVITE, TVA, MENU];
   // Les réglages de départ, ceux que posait l'assistant de la v10 : un timbre de 1 dinar, trente jours de validité et de
-  // paiement, pas de retenue (À VÉRIFIER avec un comptable ; ils se changent dans Paramètres → Documents).
+  // paiement, pas de retenue (À VÉRIFIER avec un comptable ; ils se changent dans Réglages → Règles de facturation).
   const DEFAUTS = { currency: 'DT', stampFee: 1, quoteValidityDays: 30, paymentTermsDays: 30, defaultWithholdingRate: 0 };
   const INDICATIF = '+216';
   // Ce que dit chaque régime, à la première personne : la mention vient du régime lui-même (C.REGIMES).
@@ -309,7 +309,7 @@
       /** @param {any} x */
       const detailMetier = (x) => !x.catalog.length ? 'catalogue vide'
         : `${x.catalog.length} ${x.catalog.length > 1 ? 'articles proposés' : 'article proposé'}${x.honoraires ? '\u00a0·\u00a0honoraires' : ''}`;
-      const corpsActivite = () => `${tete(ACTIVITE, 'On te prépare un catalogue de départ et le bon nom pour tes factures. Rien n\'est figé : tout se change ensuite dans Paramètres.')}
+      const corpsActivite = () => `${tete(ACTIVITE, 'On te prépare un catalogue de départ et le bon nom pour tes factures. Rien n\'est figé : tout se change ensuite dans Réglages.')}
         <div class="as-refus" id="as-refus-metier" role="alert" hidden></div>
         <fieldset class="as-grille" id="as-metiers" aria-label="Ton métier">
           ${C.ACTIVITIES.map((/** @type {any} */ x) => `<label class="as-tuile"><input type="radio" name="metier" value="${esc(x.id)}"${a.activity === x.id ? ' checked' : ''}>
@@ -404,7 +404,7 @@
                 <span class="txt"><span class="titre">${dit(t.titre)}${t.courant ? '<span class="badge">Le plus courant</span>' : ''}</span><span>${dit(t.texte(r))}</span></span></label>`;
             }).join('')}
           </fieldset>
-          <p class="as-avertir">${dessin('alerte')}<span><b>${dit('À vérifier avec ton comptable.')}</b> ${dit('Le régime dépend de ton chiffre d\'affaires et de ta forme juridique. Pas sûr ? Garde « Oui » et pose-lui la question : ça se change dans Paramètres, et tes factures déjà émises ne bougent pas.')}</span></p>
+          <p class="as-avertir">${dessin('alerte')}<span><b>${dit('À vérifier avec ton comptable.')}</b> ${dit('Le régime dépend de ton chiffre d\'affaires et de ta forme juridique. Pas sûr ? Garde « Oui » et pose-lui la question : ça se change dans Réglages, et tes factures déjà émises ne bougent pas.')}</span></p>
           <div class="as-pied"><div class="as-pied-gauche">${retour}</div>${suite('Continuer')}</div>
         </div><div class="as-apercu" id="as-apercu" aria-hidden="true">${apercuBas()}</div></div>`;
       // Le bas de la vraie facture : une ligne du métier choisi (ou de ton catalogue), ses totaux, et la mention qui remplace
@@ -484,7 +484,7 @@
             <li class="qui"><span class="as-logo" aria-hidden="true">S</span><span><b>SkanFact</b>${esc(societe().name || '')}</span></li>
             ${jour.length ? `<li class="famille">Au quotidien</li>${['dashboard', ...jour].map((id) => `<li class="page${id === 'dashboard' ? ' accueil' : ''}">${titre(id)}</li>`).join('')}<li class="famille">Tout le reste</li>${familles.map((g) => `<li class="page groupe"><b>${esc(g.nom || 'Autres')}</b> · ${g.pages.map((p) => esc(p.titre)).join(', ')}</li>`).join('')}`
               : familles.map((g) => (g.nom ? `<li class="famille">${esc(g.nom)}</li>` : '') + g.pages.map((p) => `<li class="page${p.id === 'dashboard' ? ' accueil' : ''}">${esc(p.titre)}</li>`).join('')).join('')}
-          </ul><span class="as-note">${dit('Tout se change ensuite dans Paramètres → L\'application.')}</span>`;
+          </ul><span class="as-note">${dit('Tout se change ensuite dans Réglages → Modules.')}</span>`;
       };
       const brancherMenu = () => {
         racine.querySelectorAll('input[data-module]').forEach((/** @type {any} */ c) => {

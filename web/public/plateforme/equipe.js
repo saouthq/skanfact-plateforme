@@ -111,7 +111,7 @@
         <button type="button" class="btn btn-primary" id="eqp-inviter">Inviter quelqu'un…</button>
       </div>
       ${eq.transfert && cede ? `<p class="small eqp-transfert" id="eqp-transfert" role="status">${eq.transfert.vers === eq.moi
-        ? `La propriété de ${esc(nomEntreprise)} t'est cédée : accepte-la depuis Paramètres › Ton compte.`
+        ? `La propriété de ${esc(nomEntreprise)} t'est cédée : accepte-la depuis Réglages › Compte.`
         : `La propriété est cédée à ${esc(nomDe(cede))} depuis le ${esc(jour(eq.transfert.demande))} : elle attend son accord, dans son compte. D'ici là, rien ne change.`}</p>` : ''}
       <h3 class="eqp-titre">${pl(eq.membres.length, 'personne')} dans l'équipe</h3>
       <ul class="eqp-liste" id="eqp-membres">${eq.membres.map(ligneMembre).join('')}</ul>
@@ -267,7 +267,7 @@
   // nouveau propriétaire accepte. Le serveur avait le geste ; aucun écran ne le portait.
   /** @param {Outils} o @param {Membre} m @param {string} nomEntreprise @param {() => void} fini */
   async function ceder(o, m, nomEntreprise, fini) {
-    const ok = await o.confirmDialog(`Céder la propriété de ${nomEntreprise} à ${nomDe(m)} ?\n\nRien ne change tant qu'il n'a pas accepté, depuis son compte (Paramètres › Ton compte). Une fois accepté, il devient propriétaire (l'abonnement, le comptable, l'équipe) et toi administrateur : tu gardes l'accès à tout, sauf ce qui n'est qu'au propriétaire.`, 'Lui céder la propriété', true);
+    const ok = await o.confirmDialog(`Céder la propriété de ${nomEntreprise} à ${nomDe(m)} ?\n\nRien ne change tant qu'il n'a pas accepté, depuis son compte (Réglages › Compte). Une fois accepté, il devient propriétaire (l'abonnement, le comptable, l'équipe) et toi administrateur : tu gardes l'accès à tout, sauf ce qui n'est qu'au propriétaire.`, 'Lui céder la propriété', true);
     if (!ok) return;
     try { await o.appel('POST', '/transfert', { vers: m.utilisateur }); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
     o.toast(`C'est demandé : ${nomDe(m)} doit accepter depuis son compte.`);

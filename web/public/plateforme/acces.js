@@ -4,7 +4,7 @@
 //
 //   - `SkanAcces`, chez le client : le propriétaire ou un administrateur voit la demande de l'équipe (qui, pourquoi), en
 //     haut de chaque page ; il l'ACCORDE pour quelques heures, ou la refuse ; un accès qui court se voit de même, avec
-//     sa fin, et se RETIRE d'un clic. Le panneau « Le support de SkanFact » (Paramètres › L'équipe) garde tout : les
+//     sa fin, et se RETIRE d'un clic. Le panneau « Le support de SkanFact » (Réglages › Confidentialité) garde tout : les
 //     demandes, les accès, et chaque page que le support a lue (« Qui a regardé mes données »).
 //   - `SkanLecture`, chez le support : la même application, ouverte depuis la console en LECTURE (« ?support=… ») ; un
 //     bandeau en haut de chaque page dit à qui est ce dossier, jusqu'à quand, et que rien ne s'enregistre ; un accès qui
@@ -98,7 +98,7 @@
     try {
       await a.repondre(id, accorder, heures);
       const t = options.toast;
-      if (t) t(accorder ? `Accès accordé pour ${duree(Number(heures))}. Tu le retires quand tu veux : Paramètres › L'équipe.` : 'Demande refusée : l\'équipe SkanFact le voit, et ne lit rien.');
+      if (t) t(accorder ? `Accès accordé pour ${duree(Number(heures))}. Tu le retires quand tu veux : Réglages › Confidentialité.` : 'Demande refusée : l\'équipe SkanFact le voit, et ne lit rien.');
     } catch (e) {
       if (options.toast) options.toast(motif(e), true);
     } finally { if (bouton) bouton.removeAttribute('disabled'); }

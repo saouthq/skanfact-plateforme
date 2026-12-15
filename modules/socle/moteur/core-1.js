@@ -483,7 +483,7 @@
     // (plateforme, Support S1) Les demandes au support de SkanFact et leurs réponses : l'Aide y mène.
     { id: 'support', titre: 'Tes demandes au support', module: null, horsMenu: true,
       quoi: 'Tes demandes à l\'équipe SkanFact et ses réponses : y répondre, dire que c\'est réglé.' },
-    { id: 'parametres', titre: 'Paramètres', module: null, pied: true },
+    { id: 'parametres', titre: 'Réglages', module: null, pied: true },
     { id: 'aide', titre: 'Aide', module: null, pied: true }
   ];
 

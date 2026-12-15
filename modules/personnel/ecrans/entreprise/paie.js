@@ -1181,7 +1181,7 @@
         else if (compte && !String(compte.rib || '').trim()) motifs.push(`<div class="ctrl-geste" id="ps-compte-rib"><span>Le compte « ${h(compte.name)} » n'a pas de RIB : l'ordre ne dira pas quel compte débiter.</span><button type="button" class="btn btn-sm" id="ps-compte-go">Renseigner le RIB du compte…</button></div>`);
         $('#ps-avert', root).innerHTML = motifs.length ? `<div class="warn-box">${motifs.join('')}</div>` : '';
         const so = $('#ps-societe-go', root);
-        if (so) so.onclick = () => { close(); allerParametres('societe', 'p-identite:name'); };
+        if (so) so.onclick = () => { close(); allerParametres('entreprise', 'p-identite:name'); };
         // Le bouton du cadre fait le geste de la pastille du tableau (la fiche du salarié, puis la fenêtre comme on l'a laissée).
         $$('[data-ps-rib-cadre]', root).forEach(b => { b.onclick = () => { const p = $$('[data-ps-rib]', root).find(x => x.dataset.psRib === b.dataset.psRibCadre); if (p) p.click(); }; });
         const cc = $('#ps-creer-compte', root);
@@ -1352,7 +1352,7 @@
         ev.preventDefault(); fermer();
         [...document.querySelectorAll('#modal-root .modal-bg')].reverse().forEach(l => { const x = l.querySelector('[data-close]'); if (x) x.click(); });
         if (document.querySelector('#modal-root .modal')) return;
-        allerParametres('societe', 'p-identite:' + a.dataset.bgFiche);
+        allerParametres('entreprise', 'p-identite:' + a.dataset.bgFiche);
       });
     }, null, { classe: 'pa-bul' });
   }
@@ -2030,7 +2030,7 @@
         const apercu = () => poserApercu($('#hf-apercu', root), docHtml(), { zoom });
         // Ce qui manque au document choisi, chacun avec le geste qui le renseigne ; rien ne bloque l'export.
         const MANQUE = [
-          { id: 'hf-gerant', si: () => !company().managerName, dit: 'Le document dira « Je soussigné » <b>sans nom</b> : le nom du gérant n\'est pas renseigné.', geste: 'Renseigner le gérant…', fait: () => { close(); allerParametres('societe', 'p-identite:managerName'); } },
+          { id: 'hf-gerant', si: () => !company().managerName, dit: 'Le document dira « Je soussigné » <b>sans nom</b> : le nom du gérant n\'est pas renseigné.', geste: 'Renseigner le gérant…', fait: () => { close(); allerParametres('entreprise', 'p-identite:managerName'); } },
           { id: 'hf-civ', si: () => !e.gender, dit: `Le document parlera ${deNomP(h(e.name))} au masculin, sans « Madame » ni « Monsieur » : sa civilité n'est pas renseignée.`, geste: 'Renseigner sa civilité…', champ: 'gender' },
           { id: 'hf-cin', si: k => !e.cin && ['contrat', 'avenant', 'attestation', 'certificat', 'salaire', 'annuelle', 'solde'].includes(k), dit: 'Sa CIN n\'est pas sur sa fiche : la ligne « CIN n° … » ne s\'imprime pas.', geste: 'Renseigner sa CIN…', champ: 'cin' },
           { id: 'hf-poste', si: () => !e.position, dit: 'Son poste n\'est pas renseigné : le document écrit « — ».', geste: 'Renseigner son poste…', champ: 'position' },
@@ -2871,7 +2871,7 @@
       $$('#p-body [data-traiter]').forEach(b => b.onclick = () => {
         const x = traiter[Number(b.dataset.traiter)]; if (!x) return;
         const e = employeeById(x.salarie);
-        if (x.societe) return allerParametres('societe', 'p-identite:' + x.societe);
+        if (x.societe) return allerParametres('entreprise', 'p-identite:' + x.societe);
         if (x.demande) { s.tab = 'conges'; marquerVue(); return draw(); }
         if (x.essai && e) return finEssaiFenetre(e, apres);
         if (x.conge) return leaveForm((data.leaves || []).find(l => l.id === x.conge), null, apres);
@@ -5119,8 +5119,8 @@
         { key: 'employee', label: 'Part salarié', type: 'money' }, { key: 'employer', label: 'Part employeur', type: 'money' },
         { key: 'accident', label: 'Accident du travail', type: 'money' }, { key: 'total', label: 'Total', type: 'money' }
       ];
-      if ($('#cn-mat')) $('#cn-mat').onclick = e => { e.preventDefault(); allerParametres('societe', 'p-identite:cnss'); };
-      $$('[data-cn-regl]').forEach(b => { b.onclick = () => allerParametres('societe', 'p-identite:' + b.dataset.cnRegl); });
+      if ($('#cn-mat')) $('#cn-mat').onclick = e => { e.preventDefault(); allerParametres('entreprise', 'p-identite:cnss'); };
+      $$('[data-cn-regl]').forEach(b => { b.onclick = () => allerParametres('entreprise', 'p-identite:' + b.dataset.cnRegl); });
       $$('[data-cn-sal]').forEach(b => { b.onclick = () => {
         const emp = employeeById(b.dataset.cnSal);
         if (emp) employeeForm(emp, () => draw(), { focus: b.dataset.cnChamp });

@@ -670,7 +670,7 @@
         corps.innerHTML = `<span class="cpt-ico">${dessin('enveloppe')}</span>
           <h2>${relais ? 'Ton code arrive désormais par e-mail' : 'Le code est désactivé'}</h2>
           <p class="small">${r.confirme ? `Un e-mail de confirmation est parti à ${esc(email)}. ` : ''}Tu peux choisir le SMS ou une application quand tu veux, ici même.</p>
-          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Revenir aux paramètres</button></div>`;
+          <div class="modal-actions"><button type="button" class="btn btn-primary" id="cpt-fini">Revenir aux réglages</button></div>`;
         /** @type {HTMLElement} */ (racine.querySelector('#cpt-fini')).onclick = () => fermer();
         /** @type {HTMLElement} */ (racine.querySelector('#cpt-fini')).focus();
         fini();
