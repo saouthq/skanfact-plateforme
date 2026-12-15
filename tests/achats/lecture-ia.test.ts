@@ -16,7 +16,8 @@ import type { FastifyInstance } from 'fastify';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { declarerGestesAchats } from '../../serveur/achats/gestes.ts';
-import { appelAnthropic, CONSIGNE, creerLecteurIA, enEntier, IAIndisponible, IARefuse, propositionDeLIA, type AppelIA, type ReponseIA } from '../../serveur/achats/lecture-ia.ts';
+import { appelAnthropic, CONSIGNE, creerLecteurIA, DELAI_IA_MS, enEntier, IAIndisponible, IARefuse, MODELE_DE_SECOURS, propositionDeLIA, type AppelIA, type ReponseIA } from '../../serveur/achats/lecture-ia.ts';
+import Anthropic from '@anthropic-ai/sdk';
 import { prendrePlaceIA, routesAchats } from '../../serveur/achats/routes.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
@@ -105,14 +106,28 @@ describe('la réponse de l\'IA, relue et recomptée', () => {
   });
 });
 
+// (1.390.292) La réponse arrive en continu (streaming) : l'essai la rend comme l'API, événement par événement.
+function enFlux(texte: string, o: { modele?: string; stop?: string; erreur?: string } = {}): Response {
+  const ev = (type: string, data: Record<string, unknown>) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const corps = [
+    ev('message_start', { message: { id: 'msg_essai', type: 'message', role: 'assistant', model: o.modele ?? 'essai', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 0 } } }),
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }),
+    ...(o.erreur ? [ev('error', { error: { type: o.erreur, message: 'Overloaded' } })] : [
+      ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: texte } }),
+      ev('content_block_stop', { index: 0 }),
+      ev('message_delta', { delta: { stop_reason: o.stop ?? 'end_turn', stop_sequence: null }, usage: { output_tokens: 1 } }),
+      ev('message_stop', {})]),
+  ].join('');
+  return new Response(corps, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+}
+
 describe('l\'appel à l\'IA', () => {
   const pieceJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
   it('n\'envoie que la pièce et la consigne : ni le nom ni le matricule de l\'entreprise', async () => {
     const partis: { url: string; entetes: Record<string, string>; corps: Record<string, unknown> }[] = [];
     const faux: typeof fetch = async (url, init) => {
       partis.push({ url: String(url), entetes: Object.fromEntries(new Headers(init?.headers).entries()), corps: JSON.parse(String(init?.body)) as Record<string, unknown> });
-      return new Response(JSON.stringify({ id: 'msg_essai', type: 'message', role: 'assistant', model: 'essai', stop_reason: 'end_turn', stop_sequence: null,
-        content: [{ type: 'text', text: JSON.stringify(bureauPlus()) }], usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return enFlux(JSON.stringify(bureauPlus()));
     };
     const lu = await creerLecteurIA(appelAnthropic('cle-essai', 'modele-essai', { fetch: faux })).lire(pieceJpeg, 'jpeg');
     expect(lu.fournisseur).toBe('Bureau Plus Sfax');
@@ -124,8 +139,8 @@ describe('l\'appel à l\'IA', () => {
     // Les en-têtes : la clé, la version de l'API, et ce que la bibliothèque dit d'elle-même et de notre serveur (rien du client).
     expect(Object.keys(p?.entetes ?? {}).filter((k) => !k.startsWith('x-stainless-')).sort()).toEqual(['accept', 'anthropic-beta', 'anthropic-version', 'authorization', 'content-type', 'user-agent']);
     // La liste comptée de ce qui part : ces clés-là, et rien d'autre.
-    expect(Object.keys(p?.corps ?? {}).sort()).toEqual(['fallbacks', 'max_tokens', 'messages', 'model', 'output_config', 'system']);
-    expect(p?.corps).toMatchObject({ model: 'modele-essai', fallbacks: 'default', system: CONSIGNE, output_config: { effort: 'medium', format: { type: 'json_schema' } } });
+    expect(Object.keys(p?.corps ?? {}).sort()).toEqual(['fallbacks', 'max_tokens', 'messages', 'model', 'output_config', 'stream', 'system']);
+    expect(p?.corps).toMatchObject({ model: 'modele-essai', stream: true, fallbacks: 'default', system: CONSIGNE, output_config: { effort: 'medium', format: { type: 'json_schema' } } });
     expect(p?.corps.messages).toEqual([{ role: 'user', content: [
       { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: pieceJpeg.toString('base64') } },
       { type: 'text', text: 'Lis cette pièce d\'achat.' }] }]);
@@ -136,7 +151,7 @@ describe('l\'appel à l\'IA', () => {
     let corps: Record<string, unknown> = {};
     const faux: typeof fetch = async (_url, init) => {
       corps = JSON.parse(String(init?.body)) as Record<string, unknown>;
-      return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'essai', stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text: JSON.stringify(bureauPlus()) }], usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return enFlux(JSON.stringify(bureauPlus()));
     };
     await creerLecteurIA(appelAnthropic('cle', undefined, { fetch: faux })).lire(Buffer.from('%PDF-1.4'), 'pdf');
     expect(JSON.stringify(corps.messages)).toContain('"type":"document","source":{"type":"base64","media_type":"application/pdf"');
@@ -149,7 +164,7 @@ describe('l\'appel à l\'IA', () => {
     let corps: { output_config?: { format?: { schema?: unknown } } } = {};
     const faux: typeof fetch = async (_url, init) => {
       corps = JSON.parse(String(init?.body)) as typeof corps;
-      return new Response(JSON.stringify({ id: 'm', type: 'message', role: 'assistant', model: 'essai', stop_reason: 'end_turn', stop_sequence: null, content: [{ type: 'text', text: JSON.stringify(bureauPlus()) }], usage: { input_tokens: 1, output_tokens: 1 } }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return enFlux(JSON.stringify(bureauPlus()));
     };
     await creerLecteurIA(appelAnthropic('cle', undefined, { fetch: faux })).lire(pieceJpeg, 'jpeg');
     let unions = 0, facultatifs = 0;
@@ -190,6 +205,72 @@ describe('l\'appel à l\'IA', () => {
     await expect(avec({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{' }] })).rejects.toBeInstanceOf(IAIndisponible);
     await expect(avec(new Error('réseau'))).rejects.toBeInstanceOf(IAIndisponible);
     await expect(creerLecteurIA(null).lire(Buffer.alloc(4), 'png')).rejects.toBeInstanceOf(IAIndisponible);
+  });
+
+  // (1.390.292, 15/12/2026, Skander : « pleins de fois je reçois ce message ») Un appel d'un bloc coupait à 120 secondes,
+  // trois fois de suite, et une IA surchargée finissait sur la même phrase qu'une panne. Désormais : la réponse en continu,
+  // cinq minutes pour la lecture entière, un second modèle quand le premier est surchargé, et la raison dite.
+  const raison = async (p: Promise<unknown>) => { try { await p; return 'lue'; } catch (e) { return e instanceof IAIndisponible ? e.raison : 'autre'; } };
+  it('surchargé (529, ou au milieu de la réponse), le premier modèle passe une fois la main au second, qui lit', async () => {
+    for (const panne of ['529', 'en-cours'] as const) {
+      const modeles: string[] = [];
+      const faux: typeof fetch = async (_url, init) => {
+        const m = String((JSON.parse(String(init?.body)) as { model: string }).model);
+        modeles.push(m);
+        if (m === MODELE_DE_SECOURS) return enFlux(JSON.stringify(bureauPlus()), { modele: m });
+        if (panne === 'en-cours') return enFlux('', { erreur: 'overloaded_error' });
+        return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }), { status: 529, headers: { 'content-type': 'application/json' } });
+      };
+      const suivi: { modele?: string } = {};
+      const lu = await creerLecteurIA(appelAnthropic('cle', 'claude-opus-5-5', { fetch: faux, nouvellesTentatives: 0 })).lire(pieceJpeg, 'jpeg', suivi);
+      expect(lu.fournisseur).toBe('Bureau Plus Sfax');
+      expect(modeles).toEqual(['claude-opus-5-5', MODELE_DE_SECOURS]);
+      expect(suivi.modele).toBe(MODELE_DE_SECOURS);
+    }
+  });
+
+  it('surchargés tous les deux, la raison est « surcharge » ; une requête refusée (400) ne passe pas au second : « panne »', async () => {
+    const appels: string[] = [];
+    const surcharge: typeof fetch = async (_url, init) => { appels.push(String((JSON.parse(String(init?.body)) as { model: string }).model));
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }), { status: 529, headers: { 'content-type': 'application/json' } }); };
+    expect(await raison(creerLecteurIA(appelAnthropic('cle', undefined, { fetch: surcharge, nouvellesTentatives: 0 })).lire(pieceJpeg, 'jpeg'))).toBe('surcharge');
+    expect(appels).toHaveLength(2);
+    appels.length = 0;
+    const mauvaise: typeof fetch = async (_url, init) => { appels.push(String((JSON.parse(String(init?.body)) as { model: string }).model));
+      return new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'bad' } }), { status: 400, headers: { 'content-type': 'application/json' } }); };
+    expect(await raison(creerLecteurIA(appelAnthropic('cle', undefined, { fetch: mauvaise, nouvellesTentatives: 0 })).lire(pieceJpeg, 'jpeg'))).toBe('panne');
+    expect(appels).toHaveLength(1);
+  });
+
+  it('une réponse qui n\'en finit pas est coupée au délai, la lecture entière comprise (« delai »), sans passer au second', async () => {
+    expect(DELAI_IA_MS).toBe(300_000);
+    let appels = 0;
+    const lente: typeof fetch = async (_url, init) => {
+      appels++;
+      // Les en-têtes arrivent aussitôt, puis plus rien : le délai de la bibliothèque (premier octet) ne la couperait pas.
+      const signal = init?.signal;
+      const flux = new ReadableStream<Uint8Array>({ start(c) {
+        c.enqueue(new TextEncoder().encode('event: message_start\ndata: {"type":"message_start","message":{"id":"m","type":"message","role":"assistant","model":"essai","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":1,"output_tokens":0}}}\n\n'));
+        signal?.addEventListener('abort', () => c.error(Object.assign(new Error('aborted'), { name: 'AbortError' })));
+      } });
+      return new Response(flux, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    };
+    expect(await raison(creerLecteurIA(appelAnthropic('cle', undefined, { fetch: lente, ms: 150, nouvellesTentatives: 0 })).lire(pieceJpeg, 'jpeg'))).toBe('delai');
+    expect(appels).toBe(1);
+  });
+
+  it('chaque erreur dit sa raison : délai, liaison coupée, surcharge, panne, réponse hors forme, pièce trop longue', async () => {
+    const jette = (e: unknown) => raison(creerLecteurIA(async () => { throw e; }).lire(Buffer.alloc(4), 'png'));
+    expect(await jette(new Anthropic.APIConnectionTimeoutError())).toBe('delai');
+    expect(await jette(new Anthropic.APIUserAbortError())).toBe('delai');
+    expect(await jette(new Anthropic.APIConnectionError({ message: 'coupé' }))).toBe('reseau');
+    expect(await jette(new Anthropic.RateLimitError(429, undefined, 'trop', new Headers(), null))).toBe('surcharge');
+    expect(await jette(new Anthropic.InternalServerError(500, undefined, 'panne', new Headers(), null))).toBe('surcharge');
+    expect(await jette(new Anthropic.AuthenticationError(401, undefined, 'cle', new Headers(), null))).toBe('panne');
+    expect(await jette(new Error('autre'))).toBe('panne');
+    const avec = (r: Awaited<ReturnType<AppelIA>>) => raison(creerLecteurIA(async () => r).lire(Buffer.alloc(4), 'png'));
+    expect(await avec({ stop_reason: 'max_tokens', content: [{ type: 'text', text: '{' }] })).toBe('trop-longue');
+    expect(await avec({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'Voici la facture' }] })).toBe('reponse');
   });
 });
 
@@ -278,12 +359,37 @@ describe('la lecture par l\'IA, sur le serveur', () => {
   });
 
   it('si l\'IA ne répond pas ou refuse, rien n\'est lu (aucune lecture de repli), et la phrase le dit', async () => {
-    const r = await (await atelier(await serveur(async () => { throw new Error('surcharge'); }))).lire(true);
+    const r = await (await atelier(await serveur(async () => { throw new Error('panne'); }))).lire(true);
     expect(r.statut).toBe(503);
-    expect(texte(r.corps.motif)).toMatch(/^L'IA n'a pas pu lire « photo-facture\.jpg » : rien n'a été lu/);
+    expect(texte(r.corps.motif)).toMatch(/^L'IA n'a pas pu lire « photo-facture\.jpg » \(un incident de notre côté\) : rien n'a été lu/);
+    // (1.390.292) Surchargée, trop lente : la phrase dit la vraie raison, et quand réessayer.
+    const surcharge = await (await atelier(await serveur(async () => { throw new Anthropic.APIError(undefined, undefined, 'Overloaded', undefined, 'overloaded_error'); }))).lire(true);
+    expect(surcharge.statut).toBe(503);
+    expect(texte(surcharge.corps.motif)).toMatch(/^L'IA de Claude est très demandée en ce moment et n'a pas pu lire « photo-facture\.jpg » : rien n'a été lu\. Réessaie dans une minute/);
+    const lente = await (await atelier(await serveur(async () => { throw new Anthropic.APIUserAbortError(); }))).lire(true);
+    expect(lente.statut).toBe(504);
+    expect(texte(lente.corps.motif)).toMatch(/^L'IA n'a pas fini de lire « photo-facture\.jpg » en 5 minutes/);
     const refus = await (await atelier(await serveur(async () => ({ stop_reason: 'refusal', content: [] })))).lire(true);
     expect(refus.statut).toBe(422);
     expect(texte(refus.corps.motif)).toMatch(/^L'IA a refusé/);
+  });
+
+  it('(1.390.292) chaque lecture se note, réussie ou non, avec sa raison, sa durée et le modèle ; jamais la pièce ni son nom', async () => {
+    const ok = await atelier(await serveur(async () => ({ stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(bureauPlus()) }] })));
+    expect((await ok.lire(true)).statut).toBe(200);
+    const ko = await atelier(await serveur(async () => { throw new Anthropic.InternalServerError(529, undefined, 'Overloaded', new Headers(), 'overloaded_error'); }));
+    expect((await ko.lire(true)).statut).toBe(503);
+    const lignes = async (ent: string) => (await admin.query('select * from plateforme.lecture_ia where entreprise = $1', [ent])).rows as Record<string, unknown>[];
+    const [lue] = await lignes(ok.ent);
+    expect(lue).toMatchObject({ depuis: 'achats', issue: 'lue', modele: 'claude-opus-5-5', sorte: 'jpeg', octets: Buffer.from(PHOTO, 'base64').length });
+    expect(Number(lue?.duree_ms)).toBeGreaterThanOrEqual(0);
+    expect((await lignes(ko.ent)).map((l) => [l.issue, l.modele])).toEqual([['surcharge', null]]);
+    // Les colonnes, comptées : rien de ce qui a été lu, ni le nom du fichier.
+    expect(Object.keys(lue ?? {}).sort()).toEqual(['depuis', 'duree_ms', 'entreprise', 'id', 'issue', 'le', 'modele', 'octets', 'sorte']);
+    // L'application ne lit ni n'écrit la table elle-même : seulement par la fonction qui note.
+    const app = new pg.Client({ connectionString: inject('pgApp') });
+    await app.connect();
+    try { await expect(app.query('select * from plateforme.lecture_ia')).rejects.toThrow(/permission|droit/i); } finally { await app.end(); }
   });
 
   it('ce qui n\'est ni une photo ni un PDF, ou trop lourd, se refuse sans rien envoyer', async () => {
@@ -351,7 +457,7 @@ describe('la lecture par l\'IA, sur le serveur', () => {
     expect(r.corps.lecture).toBeUndefined();
   });
 
-  it('(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d\'elles-mêmes au bout de trois minutes', () => {
+  it('(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d\'elles-mêmes passé le délai d\'une lecture', () => {
     const t = 1_000_000;
     const rendre = [prendrePlaceIA('e1', 'p1', t), prendrePlaceIA('e1', 'p2', t)];
     expect(rendre.every(Boolean)).toBe(true);
@@ -362,8 +468,10 @@ describe('la lecture par l\'IA, sur le serveur', () => {
     rendre[0]?.();
     const r = prendrePlaceIA('e4', 'p6', t);
     expect(r).not.toBeNull();
-    // Trois minutes plus tard, une place jamais rendue se libère.
-    expect(prendrePlaceIA('e5', 'p7', t + 180_000)).not.toBeNull();
+    // (1.390.292) Une lecture dure jusqu'à cinq minutes : sa place tient jusque-là, puis une place jamais rendue se libère
+    // (trente secondes plus tard).
+    expect(prendrePlaceIA('e5', 'p7', t + DELAI_IA_MS)).toBeNull();
+    expect(prendrePlaceIA('e5', 'p7', t + DELAI_IA_MS + 30_000)).not.toBeNull();
     for (const f of [...rendre, ...autres, r]) f?.();
   });
 
@@ -371,5 +479,10 @@ describe('la lecture par l\'IA, sur le serveur', () => {
     const r = await (await atelier(await serveur(async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(bureauPlus({ estUneFacture: false })) }] })))).lire(true);
     expect(r.statut).toBe(422);
     expect(texte(r.corps.motif)).toMatch(/^L'IA ne voit pas de facture d'achat/);
+    // (1.390.292, Skander : la capture de son tableau d'achats) Ce que l'IA voit se dit, et ce qu'il faut lui donner.
+    const vu = await (await atelier(await serveur(async () => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(bureauPlus({ estUneFacture: false, vu: 'un tableau de 4 achats, capture  d\'un tableur' })) }] })))).lire(true);
+    expect(vu.statut).toBe(422);
+    expect(texte(vu.corps.motif)).toBe('Sur « photo-facture.jpg », l\'IA voit un tableau de 4 achats, capture d\'un tableur, pas une facture d\'achat : rien n\'a été lu. Elle lit une facture à la fois : prends en photo (ou en PDF) la facture elle-même.');
+    expect(vu.corps.lecture).toBeUndefined();
   });
 });

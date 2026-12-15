@@ -11,7 +11,7 @@ import type { Route } from '../app.ts';
 import type { Transaction } from '../base.ts';
 import type { Contexte } from '../connexion.ts';
 import { motif, rendre, t } from '../../textes/index.ts';
-import { IARefuse, propositionDeLIA } from '../achats/lecture-ia.ts';
+import { echecDeLecture, issueDe, noterLectureIA, propositionDeLIA } from '../achats/lecture-ia.ts';
 import { type DetailEfacture, lireEfacture } from './efacture.ts';
 import { noterPresence } from '../v10/presence.ts';
 import { sorteDe, sorteJointeDe } from '../achats/sorte.ts';
@@ -336,10 +336,15 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
       const sorte = sorteDe(fichier);
       if (!sorte) return { statut: 415, corps: { motif: motif('cabinet.classeur.format', { nom }), bouton: null } };
       let r;
-      try { r = await ctx.lecteurIA.lire(fichier, sorte); } catch (e) {
+      // (1.390.292) La lecture se note (base 0259), et un échec dit sa raison (l'IA surchargée, trop lente…).
+      const debut = Date.now(), suivi: { modele?: string } = {};
+      try { r = await ctx.lecteurIA.lire(fichier, sorte, suivi); } catch (e) {
         console.error(`la lecture par l'IA (Cabinet) n'a pas abouti (${e instanceof Error ? e.message : String(e)})`);
-        return { statut: e instanceof IARefuse ? 422 : 503, corps: { motif: motif('cabinet.classeur.lecture_echec', { nom }), bouton: null } };
+        await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: issueDe(e), modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
+        const echec = echecDeLecture(e, 'cabinet', nom);
+        return { statut: echec.statut, corps: { motif: echec.motif, bouton: null } };
       }
+      await noterLectureIA(ctx.pool, { entreprise, depuis: 'cabinet', issue: r.estUneFacture ? 'lue' : 'pas-facture', modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
       if (!r.estUneFacture) return { statut: 422, corps: { motif: motif('cabinet.classeur.lecture_pas_facture', { nom }), bouton: null } };
       const p = propositionDeLIA(r, { notreMatricule: ent?.matricule_fiscal || null }).lecture;
       const total = p.totalTTC && /^\d{1,12}(\.\d{1,3})?$/.test(p.totalTTC) ? p.totalTTC : null;

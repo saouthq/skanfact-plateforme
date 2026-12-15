@@ -257,6 +257,8 @@ describe('le règlement déjà au livre du cabinet (1.390.232, essai A)', () => 
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/`);
     await plusTard(p);
     await expect.poll(async () => net(await p.locator('#view').innerText().catch(() => '')), { timeout: 20_000 }).toContain('1 facture déjà encaissée par ton cabinet');
+    // (1.390.292, Skander, capture du téléphone) Un « } » égaré s'affichait entre « On te doit » et « Facturé en… ».
+    expect(await p.locator('#view').innerText()).not.toMatch(/[{}]/);
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
     await plusTard(p);
     await expect.poll(async () => net(await p.locator('#lf-au-livre').innerText().catch(() => '')), { timeout: 20_000 })

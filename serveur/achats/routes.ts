@@ -13,7 +13,7 @@ import { motif, t } from '../../textes/index.ts';
 import { objetDuDossier } from '../v10/lecture.ts';
 import { etatsDAchats } from './etat.ts';
 import { sorteDe } from './sorte.ts';
-import { IARefuse, propositionDeLIA, type ReponseIA } from './lecture-ia.ts';
+import { DELAI_IA_MS, echecDeLecture, issueDe, noterLectureIA, propositionDeLIA, type IssueIA, type ReponseIA } from './lecture-ia.ts';
 import { moduleOuvertPour } from '../modules-pilotes.ts';
 import './textes.ts';
 
@@ -40,7 +40,8 @@ const LIMITE_FICHIER = 10 * 1_048_576;
 const LIMITE_CORPS = 16 * 1_048_576;
 
 // (1.276.0, l'audit G11) Les lectures par l'IA en cours : une par personne (ou clé), deux par entreprise, quatre pour le
-// serveur. Une place se rend à la fin de l'appel, et d'elle-même au bout de trois minutes (une réponse jamais partie).
+// serveur. Une place se rend à la fin de l'appel, et d'elle-même passé le délai d'une lecture et trente secondes (une
+// réponse jamais partie ; 1.390.292 : la lecture dure jusqu'à cinq minutes, la place ne se rend plus avant elle).
 export const PLACES_IA = { parPersonne: 1, parEntreprise: 2, serveur: 4 };
 export const ATTENTE_IA = 20;
 const enCours = new Map<symbol, { entreprise: string; qui: string; jusqua: number }>();
@@ -50,7 +51,7 @@ export function prendrePlaceIA(entreprise: string, qui: string, maintenant = Dat
   if (toutes.length >= PLACES_IA.serveur || toutes.filter((v) => v.entreprise === entreprise).length >= PLACES_IA.parEntreprise
     || toutes.filter((v) => v.qui === qui).length >= PLACES_IA.parPersonne) return null;
   const k = Symbol('lecture');
-  enCours.set(k, { entreprise, qui, jusqua: maintenant + 180_000 });
+  enCours.set(k, { entreprise, qui, jusqua: maintenant + DELAI_IA_MS + 30_000 });
   return () => { enCours.delete(k); };
 }
 
@@ -192,16 +193,25 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
       const lecteur = ctx.lecteurIA;
       // La pièce part chez Anthropic, rien d'autre (lecture-ia.ts) ; notre matricule se reconnaît ici, au retour. Si l'IA ne
       // répond pas (panne, refus, réponse hors forme), rien n'est lu : la phrase le dit, la pièce se joint et se saisit.
-      // L'appel se fait transaction close (`ensuite`) : il dure jusqu'à une minute, sans garder une connexion à la base.
+      // L'appel se fait transaction close (`ensuite`) : il dure jusqu'à cinq minutes, sans garder une connexion à la base.
+      // (1.390.292) Chaque lecture se note (base 0259), et un échec dit sa raison : l'IA surchargée, trop lente, injoignable…
+      const entrepriseLue = params.entreprise ?? '';
       return { corps: {}, ensuite: async () => {
         let r: ReponseIA;
-        try { r = await lecteur.lire(fichier, sorte); } catch (e) {
+        const debut = Date.now(), suivi: { modele?: string } = {};
+        const noter = (issue: IssueIA) =>
+          noterLectureIA(ctx.pool, { entreprise: entrepriseLue, depuis: 'achats', issue, modele: suivi.modele ?? null, debut, octets: fichier.length, sorte });
+        try { r = await lecteur.lire(fichier, sorte, suivi); } catch (e) {
           // Pour l'exploitant (journalctl) : la raison et le message de l'API, jamais la pièce ni la clé.
           const cause = e instanceof Error && e.cause instanceof Error ? ` : ${e.cause.message.slice(0, 300)}` : '';
           console.error(`la lecture par l'IA n'a pas abouti (${e instanceof Error ? e.message : String(e)})${cause}`);
-          return { statut: e instanceof IARefuse ? 422 : 503, corps: { motif: motif(e instanceof IARefuse ? 'achats.lecture.ia_refus' : 'achats.lecture.ia_echec', { nom }), bouton: null } };
+          const echec = echecDeLecture(e, 'achats', nom);
+          await noter(issueDe(e));
+          return { statut: echec.statut, corps: { motif: echec.motif, bouton: null } };
         } finally { place(); }
-        if (!r.estUneFacture) return { statut: 422, corps: { motif: motif('achats.lecture.ia_pas_facture', { nom }), bouton: null } };
+        await noter(r.estUneFacture ? 'lue' : 'pas-facture');
+        const vu = (r.vu ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        if (!r.estUneFacture) return { statut: 422, corps: { motif: vu ? motif('achats.lecture.ia_pas_facture_vu', { nom, vu }) : motif('achats.lecture.ia_pas_facture', { nom }), bouton: null } };
         const p = propositionDeLIA(r, { notreMatricule });
         return { corps: { lecture: p.lecture, ou: p.ou, remarques: p.remarques, doutes: p.doutes, moteur: 'ia', pages: 1 } };
       } };

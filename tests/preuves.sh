@@ -20386,17 +20386,17 @@ prouver 'ia 4 : un refus de l'"'"'IA lu comme une réponse' serveur/achats/lectu
   "      if (r.stop_reason === 'refusal') throw new IARefuse('refus');" "" \
   'un refus, une panne, une réponse hors forme ne rendent jamais une lecture'
 prouver 'ia 5 : la réponse de l'"'"'IA crue sans sa forme' serveur/achats/lecture-ia.ts \
-  "      if (!lu.success) throw new IAIndisponible('reponse-hors-forme');
+  "      if (!lu.success) throw new IAIndisponible('reponse-hors-forme', 'reponse');
       return lu.data;" "      return brut as ReponseIA;" \
   'un refus, une panne, une réponse hors forme ne rendent jamais une lecture'
 prouver 'ia 6 : le recomptage ne départage plus la quantité' serveur/achats/lecture-ia.ts \
   "      return ecart(somme(hts as bigint[]), totalHT) <= BigInt(r.lignes.length);" "      return true;" \
   'départage un doute sur une quantité par le recomptage'
 prouver 'ia 7 : une donnée de plus part chez Anthropic' serveur/achats/lecture-ia.ts \
-  "      model: modele, max_tokens: 16_000," "      model: modele, max_tokens: 16_000, metadata: { user_id: 'entreprise' }," \
+  "        model: m, max_tokens: 32_000," "        model: m, max_tokens: 32_000, metadata: { user_id: 'entreprise' }," \
   'n'"'"'envoie que la pièce et la consigne : ni le nom ni le matricule de l'"'"'entreprise'
 prouver 'ia 8 : la panne de l'"'"'IA rendue comme une lecture réussie' serveur/achats/routes.ts \
-  "        return { statut: e instanceof IARefuse ? 422 : 503," "        return { statut: 200," \
+  "          return { statut: echec.statut, corps:" "          return { statut: 200, corps:" \
   'si l'"'"'IA ne répond pas ou refuse, rien n'"'"'est lu'
 prouver 'ia 9 : l'"'"'écran envoie sans poser la question' modules/socle/ecrans/entreprise/app-1.js \
   "      if (opts.ia === undefined && await iaProposee()) {" "      if (opts.ia === undefined && await iaProposee()) { opts = { ia: true }; } if (false) {" \
@@ -24201,11 +24201,11 @@ prouver 'audit G11 c : deux lectures à la fois pour une personne' serveur/achat
   '(G11) l'"'"'appel à l'"'"'IA se fait sans connexion prise à la base ; une deuxième lecture attend la première ; un droit retiré pendant l'"'"'appel ne reçoit rien'
 prouver 'audit G11 d : une entreprise prend toutes les places' serveur/achats/routes.ts \
   ' || toutes.filter((v) => v.entreprise === entreprise).length >= PLACES_IA.parEntreprise' '' \
-  '(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d'"'"'elles-mêmes au bout de trois minutes'
+  '(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d'"'"'elles-mêmes passé le délai d'"'"'une lecture'
 prouver 'audit G11 e : une place jamais rendue bloque pour toujours' serveur/achats/routes.ts \
   '  for (const [k, v] of enCours) if (v.jusqua <= maintenant) enCours.delete(k);
 ' '' \
-  '(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d'"'"'elles-mêmes au bout de trois minutes'
+  '(G11) les places de lecture : une par personne, deux par entreprise, quatre pour le serveur ; rendues d'"'"'elles-mêmes passé le délai d'"'"'une lecture'
 prouver 'audit G12 a : le créneau libéré au premier arrivé' serveur/pdf/imprimeur.ts \
   '(meilleur < 0 || (enCours.get(place.qui) ?? 0) < (enCours.get(file[meilleur]?.qui ?? '"'"''"'"') ?? 0))' 'meilleur < 0' \
   '(G12) chacun sa part : trois PDF au plus par personne, et le créneau libéré va à celle qui en a le moins en cours'
@@ -36666,6 +36666,38 @@ prouver $'V10KE le grossiste sans son métier' modules/socle/moteur/core-1.js \
   $'      id: \'gros\', label: \'Commerce de gros et quincaillerie\',' \
   $'      id: \'gros-x\', label: \'Commerce de gros et quincaillerie\',' \
   $'« Commerce de gros et quincaillerie »'
+# (1.390.292, 15/12/2026, Skander : « pleins de fois je reçois ce message ») La lecture par l'IA : en continu, cinq
+# minutes, un second modèle quand le premier est surchargé, la raison dite, et chaque lecture notée.
+prouver $'V10KF la lecture d\'un bloc, coupée au premier octet et jamais au bout' serveur/achats/lecture-ia.ts \
+  $'      }, { signal }).finalMessage();' $'      }).finalMessage();' \
+  $'une réponse qui n\'en finit pas est coupée au délai'
+prouver $'V10KG l\'IA surchargée sans second modèle' serveur/achats/lecture-ia.ts \
+  $'      return lire(secours);' $'      throw e;' \
+  $'le premier modèle passe une fois la main au second'
+prouver $'V10KH une requête refusée (400) envoyée au second modèle' serveur/achats/lecture-ia.ts \
+  $"raisonDeLErreur(e) !== 'surcharge') throw e;" $'false) throw e;' \
+  $'une requête refusée (400) ne passe pas au second'
+prouver $'V10KI la surcharge dite comme une panne' serveur/achats/lecture-ia.ts \
+  $"['overloaded_error', 'api_error', 'rate_limit_error'].includes(e.type ?? '')) return 'surcharge';" $"false) return 'surcharge';" \
+  $'surchargé (529, ou au milieu de la réponse)'
+prouver $'V10KJ la phrase de la panne pour une IA surchargée' serveur/achats/lecture-ia.ts \
+  $"issue === 'surcharge' ? 'achats.lecture.ia_surcharge' :" $'' \
+  $'si l\'IA ne répond pas ou refuse, rien n\'est lu'
+prouver $'V10KK la lecture qui ne se note pas' serveur/achats/routes.ts \
+  $"        await noter(r.estUneFacture ? 'lue' : 'pas-facture');" $'' \
+  $'chaque lecture se note, réussie ou non'
+prouver $'V10KL la place de lecture rendue avant la fin de la lecture' serveur/achats/routes.ts \
+  $'jusqua: maintenant + DELAI_IA_MS + 30_000' $'jusqua: maintenant + 180_000' \
+  $'rendues d\'elles-mêmes passé le délai d\'une lecture'
+
+prouver $'V10KM le refus « pas une facture » qui ne dit pas ce que l\'IA voit' serveur/achats/routes.ts \
+  $"motif: vu ? motif('achats.lecture.ia_pas_facture_vu', { nom, vu }) :" $'motif:' \
+  $'ce qui n\'est pas une facture se dit, sans rien proposer'
+
+prouver $'V10KN le « } » égaré entre deux cartes de l\'accueil' modules/socle/ecrans/entreprise/app-1.js \
+  $'\'Aucune facture ne reste à encaisser\')}\n' $'\'Aucune facture ne reste à encaisser\')}}\n' \
+  $'la liste des factures offre de noter payées, d\'un geste'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

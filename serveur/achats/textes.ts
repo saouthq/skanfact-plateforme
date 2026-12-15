@@ -31,8 +31,16 @@ declarerTextes({
   'achats.lecture.devise': 'la pièce est en {devise} : saisis le taux de change sur l\'achat avant de l\'enregistrer',
   // La lecture par l'IA de Claude (Anthropic), hors de Tunisie (24/10/2026, branchée le 27/10/2026 : lecture-ia.ts).
   'achats.lecture.ia_sans_designation': 'ligne sans désignation lisible',
-  'achats.lecture.ia_echec': 'l\'IA n\'a pas pu lire « {nom} » : rien n\'a été lu. Réessaie dans un moment, ou saisis la facture à la main',
+  // (1.390.292) La raison d'un échec, dite à la personne (lecture-ia.ts, RaisonIA) ; « ia_echec » : une panne de notre côté.
+  'achats.lecture.ia_echec': 'l\'IA n\'a pas pu lire « {nom} » (un incident de notre côté) : rien n\'a été lu. Réessaie dans un moment, ou saisis la facture à la main',
+  'achats.lecture.ia_surcharge': 'l\'IA de Claude est très demandée en ce moment et n\'a pas pu lire « {nom} » : rien n\'a été lu. Réessaie dans une minute, ou saisis la facture à la main',
+  'achats.lecture.ia_delai': 'l\'IA n\'a pas fini de lire « {nom} » en {minutes} minutes : rien n\'a été lu. Réessaie ; un PDF de plusieurs pages se lit plus vite réduit à la page de la facture',
+  'achats.lecture.ia_reseau': 'la liaison entre SkanFact et l\'IA a coupé pendant la lecture de « {nom} » : rien n\'a été lu. Réessaie dans une minute',
+  'achats.lecture.ia_trop_longue': '« {nom} » a trop de lignes pour être lue d\'un coup : rien n\'a été lu. Envoie une page à la fois, ou saisis la facture à la main',
+  'achats.lecture.ia_reponse': 'l\'IA a rendu pour « {nom} » une réponse que SkanFact ne sait pas relire : rien n\'a été lu. Réessaie ; si ça recommence, saisis la facture à la main',
   'achats.lecture.ia_occupee': 'l\'IA lit déjà une autre pièce pour toi ou ton entreprise : rien n\'a été envoyé. Réessaie dans {secondes} secondes',
   'achats.lecture.ia_refus': 'l\'IA a refusé de lire « {nom} » : rien n\'a été lu. Saisis la facture à la main',
   'achats.lecture.ia_pas_facture': 'l\'IA ne voit pas de facture d\'achat sur « {nom} » : vérifie que c\'est bien la pièce, nette et entière',
+  // (1.390.292) Ce que l'IA voit à la place, dit à la personne ; une facture se lit une à la fois.
+  'achats.lecture.ia_pas_facture_vu': 'sur « {nom} », l\'IA voit {vu}, pas une facture d\'achat : rien n\'a été lu. Elle lit une facture à la fois : prends en photo (ou en PDF) la facture elle-même',
 });
