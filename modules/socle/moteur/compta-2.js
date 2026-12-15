@@ -120,6 +120,47 @@
       au: pieces.reduce((m, p) => (p.date > m ? p.date : m), '')
     };
   }
+  // (1.390.276, l'essai du comptable qui garde Sage, n° 6) Un tableau du livre (balance, grand livre, livre-journal) en
+  // classeur Excel (.xlsx) : ce qu'un cabinet ouvre et retravaille sans convertir un CSV. Les MONTANTS sont des nombres
+  // (au format 0,000 du dinar), pas du texte ; les lignes de tête disent le dossier, la période et le filtre de l'écran
+  // (un fichier sorti d'un écran filtré qui ne le dit pas passe pour le tout) ; la ligne de total, en gras, ferme la
+  // feuille. Rend les fichiers XML du classeur ; l'appelant les range dans un ZIP (le format d'un .xlsx).
+  function classeurDeTableau(o) {
+    const x = v => String(v == null ? '' : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const lettre = i => { let s = ''; for (let n = i + 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s; return s; };
+    const cols = o.cols || [], montants = o.montants || [];
+    const cellule = (v, i, r, gras) => {
+      const ref = lettre(i) + r;
+      if (v === '' || v == null) return '';
+      if (typeof v === 'number' && Number.isFinite(v)) return `<c r="${ref}" s="${gras ? 3 : 2}"><v>${round3(v)}</v></c>`;
+      return `<c r="${ref}" t="inlineStr"${gras ? ' s="1"' : ''}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+    };
+    const rangees = [];
+    (o.titres || []).filter(Boolean).forEach((t, k) => rangees.push({ cases: [t], gras: k === 0 }));
+    if (rangees.length) rangees.push({ cases: [] });
+    rangees.push({ cases: cols.map(c => c[1]), gras: true });
+    const valeur = (r, k) => {
+      const v = r[k];
+      if (montants.includes(k)) { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) || Math.abs(n) < 0.0005 ? '' : round3(n); }
+      return v == null ? '' : String(v);
+    };
+    (o.rows || []).forEach(r => rangees.push({ cases: cols.map(([k]) => valeur(r, k)) }));
+    if (o.total) rangees.push({ cases: cols.map(([k]) => valeur(o.total, k)), gras: true });
+    const lignesXml = rangees.map((r, i) => `<row r="${i + 1}">${r.cases.map((v, j) => cellule(v, j, i + 1, r.gras)).join('')}</row>`).join('');
+    const largeurs = cols.map(([k], i) => `<col min="${i + 1}" max="${i + 1}" width="${montants.includes(k) ? 16 : k === 'label' || k === 'intitule' || k === 'tiers' ? 46 : 12}" customWidth="1"/>`).join('');
+    const tete = (o.titres || []).filter(Boolean).length + ((o.titres || []).filter(Boolean).length ? 1 : 0) + 1;
+    const nomFeuille = x(String(o.feuille || 'Feuille').replace(/[[\]:*?/\\]/g, ' ').slice(0, 31) || 'Feuille');
+    const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    return [
+      { chemin: '[Content_Types].xml', octets: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>` },
+      { chemin: '_rels/.rels', octets: `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+      { chemin: 'xl/workbook.xml', octets: `${XML}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="${nomFeuille}" sheetId="1" r:id="rId1"/></sheets></workbook>` },
+      { chemin: 'xl/_rels/workbook.xml.rels', octets: `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+      { chemin: 'xl/styles.xml', octets: `${XML}<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.000"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs></styleSheet>` },
+      { chemin: 'xl/worksheets/sheet1.xml', octets: `${XML}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="${tete}" topLeftCell="A${tete + 1}" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>${largeurs ? `<cols>${largeurs}</cols>` : ''}<sheetData>${lignesXml}</sheetData></worksheet>` }
+    ];
+  }
   return {
     round3, fmtMontant, fmtJour, jourDeLInstant, fmtMois, deMois, phraseEntreSocietes, cleDePiece, csvDangereux, nombreDepuisCsv, nombreStrict, dateDepuisCsv,
     ecritureValide, entreesDepuisCsv,
@@ -162,7 +203,7 @@
     anEnVigueur, livreSuivantVide, ecartAnouveaux, lignesComplementAnouveaux, poserComplementAnouveaux, etatExerciceSuivant, dateDuMiroir,
     etatsDepuisLignes, groupesDesEtats, sigDepuisLignes, clotureValide,
     // Le fichier des écritures (H3)
-    FEC_COLONNES, fichierFec, fecAuxDeTiers, fecMontant, fecNom,
+    FEC_COLONNES, fichierFec, fecAuxDeTiers, fecMontant, fecNom, classeurDeTableau,
     // La liasse et l'annuel (10.0.0)
     LIASSE_ETATS, MODELE_LIASSE, RETRAITEMENTS,
     modeleLiasse, migrerModeleLiasse, rubriqueDuCompte, liasseDepuisLignes,

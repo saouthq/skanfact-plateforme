@@ -36284,6 +36284,26 @@ prouver $'V10HH la liste des dossiers oublie les codes des tiers' web/public/v10
   $'      codesTiers: d.codesTiers && typeof d.codesTiers === \'object\'' \
   $'      codesTiersOublies: d.codesTiers && typeof d.codesTiers === \'object\'' \
   $'la balance des tiers donne leurs codes'
+prouver $'V10HI le classeur Excel écrit les montants en texte' modules/socle/moteur/compta-2.js \
+  $'if (typeof v === \'number\' && Number.isFinite(v)) return' \
+  $'if (false) return' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HJ le classeur Excel perd sa ligne de total' modules/socle/moteur/compta-2.js \
+  $'if (o.total) rangees.push(' \
+  $'if (false) rangees.push(' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HK le classeur Excel écrit 0,000 dans les cases à zéro' modules/socle/moteur/compta-2.js \
+  $'|| Math.abs(n) < 0.0005 ? \'\' : round3(n)' \
+  $'? \'\' : round3(n)' \
+  $'les fichiers d\'un classeur, des nombres au format du dinar'
+prouver $'V10HL le classeur Excel ne dit pas de quel livre ni de quel dossier il vient' modules/socle/ecrans/cabinet/app-2.js \
+  $'titres: [`${quoi} — ${dos.name}' \
+  $'titres: [`${dos.name}' \
+  $'une ligne ouvre son écriture, un compte de la balance son grand livre'
+prouver $'V10HM la balance ne s\'exporte pas en Excel' modules/socle/ecrans/cabinet/app-2.js \
+  $'          { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
+  $'          null && { icon: \'extraire\', label: \'Exporter en Excel (.xlsx)\'' \
+  $'une ligne ouvre son écriture, un compte de la balance son grand livre'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

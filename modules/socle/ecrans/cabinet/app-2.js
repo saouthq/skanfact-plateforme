@@ -5590,6 +5590,7 @@
         const barre = $('.filters[data-export]', el);
         return [
           { icon: 'extraire', label: barre ? barre.dataset.export : 'Exporter en CSV', cle: 'export-csv', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un fichier CSV que tout tableur ouvre`, run: () => exporterLivre(lignes) },
+          { icon: 'extraire', label: 'Exporter en Excel (.xlsx)', cle: 'export-xlsx', hint: `Ce que tu vois (${ceQueGardeLExport()}), dans un classeur Excel : des nombres qui se calculent, la période en tête`, run: () => exporterLivre(lignes, 'xlsx') },
           { icon: 'pdf', label: 'Exporter en PDF', cle: 'export-pdf', hint: `Ce que tu vois (${ceQueGardeLExport()}), en PDF : à imprimer, ou à remettre au client ou au banquier`, run: () => exporterLivre(lignes, 'pdf') },
           s.livre && barre && barre.hasAttribute('data-fec') ? { icon: 'extraire', label: 'Fichier FEC…', cle: 'export-fec', hint: 'Les écritures validées de l\'exercice, au format que Sage, EBP ou Cegid importent', run: () => exporterFec() } : null,
           // Un libellé décrit l'écran d'ARRIVÉE (7.29.0) : il quitte ce dossier pour la page Écritures, l'export de tout le portefeuille.
@@ -5725,6 +5726,18 @@
       : s.onglet === 'lettrage' ? `lettrage-${s.compte || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
     periodeEnNom(s), s.brouillard ? 'avec-brouillards' : ''].filter(Boolean).join('-');
     const dit = `${ONGLETS_COMPTA[s.onglet] || 'Livre'} exporté · ${ceQueGardeLExport()} (${pl(rows.length, 'ligne')}).`;
+    // (1.390.276, essai B n° 6) Le classeur Excel : les mêmes colonnes, lignes et total que le CSV, des montants qui sont des
+    // NOMBRES, et en tête le dossier, la période et le filtre de l'écran (ceQueGardeLExport) — le fichier dit ce qu'il porte.
+    if (format === 'xlsx') {
+      const dos = s.data.dossier;
+      const quoi = `${ONGLETS_COMPTA[s.onglet] || 'Livre'}${s.onglet === 'balance' && s.aux ? ' auxiliaire' : ''}`;
+      const enDate = r => (r.date ? { ...r, date: K.csvDate(r.date) } : r);
+      const fichiers = KC.classeurDeTableau({ feuille: quoi, cols, montants: MONTANTS, rows: rows.map(enDate), total,
+        titres: [`${quoi} — ${dos.name}${dos.matricule ? ` · ${dos.matricule}` : ''}`, `Ce que porte ce fichier : ${ceQueGardeLExport()} · ${pl(rows.length, 'ligne')}`] });
+      try { const f = await api.exportXlsx(fichiers, `${nom}-${dos.matricule || dos.name}`); if (f) toast(`${dit} ${fichierDit(f)}`); }
+      catch (e) { toast(plainError(e), 'error'); }
+      return;
+    }
     if (format === 'pdf') {
       const per = ceQueGardeLExport();
       const quoi = s.onglet === 'balance' && s.aux ? ' auxiliaire' : '';

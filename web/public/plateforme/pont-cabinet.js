@@ -982,7 +982,7 @@
       contenu.banque = { ...(bq.compte ? { compte: String(bq.compte) } : {}), ...(bq.banque ? { banque: String(bq.banque) } : {}),
         ...(bq.jours != null && bq.jours !== '' ? { jours: Number(bq.jours) } : {}) };
     }
-    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(c)).slice(0, 5000));
+    if (f.dernierJournal != null) contenu.dernierJournal = String(f.dernierJournal).toUpperCase().slice(0, 5); if (f.codesTiers && typeof f.codesTiers === 'object') contenu.codesTiers = Object.fromEntries(Object.entries(/** @type {Record<string, unknown>} */ (f.codesTiers)).map(([n, c]) => [String(n).trim().slice(0, 200), String(c).replace(/\s+/g, '')]).filter(([n, c]) => n && /^[0-9A-Za-z._-]{1,40}$/.test(String(c))).slice(0, 5000));
     // (1.210.0) Les fournisseurs que le cabinet ne vérifie plus pièce par pièce, pour ce dossier (la Saisie).
     if (Array.isArray(f.sansVerifier)) contenu.sansVerifier = f.sansVerifier.map((/** @type {unknown} */ n) => String(n).trim().slice(0, 200)).filter(Boolean).slice(0, 200);
     if (Array.isArray(f.abonnements)) {
@@ -1639,7 +1639,7 @@
       const f = telecharger(`ecritures-${slug(nomDuCabinet || 'cabinet')}-${periode}.csv`, out.csv);
       return { path: f.path, lignes: out.lignes, dossiers: out.dossiers, vides: out.vides, illisibles: [], mois: [...new Set(sources.map((/** @type {any} */ x) => x.month))] };
     },
-    exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`),
+    exportCsv: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(`${slug(nom || 'dossiers')}.csv`, `\uFEFF${String(texte || '')}`), exportXlsx: async (/** @type {{ chemin: string, octets: string }[]} */ fichiers, /** @type {string} */ nom) => telecharger(`${slug(nom || 'export')}.xlsx`, /** @type {any} */ (window).SkanZip.creer(fichiers)),
     exportFec: async (/** @type {string} */ texte, /** @type {string} */ nom) => telecharger(String(nom || 'FEC.txt').split(/[\\/]/).pop() || 'FEC.txt', String(texte || '')),
     // Réimporter depuis un tableur : le fichier choisi est lu dans le navigateur et comparé au livre
     // du serveur (l'analyse de la v10) ; la fenêtre dit ce que l'import fera avant d'écrire quoi que ce soit.

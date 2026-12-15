@@ -194,6 +194,23 @@ describe('les livres s\'ouvrent d\'une ligne, et leurs exports disent ce que l\'
     const tiersFec = lignesFec.slice(1).filter((x) => /^4[01]1?$/.test(x[col('CompteNum')] ?? '')).map((x) => `${x[col('CompteNum')]}|${x[col('CompAuxNum')]}|${x[col('CompAuxLib')]}`).sort();
     expect(tiersFec).toEqual(['401|401LEVURESDUSAH|Levures du Sahel', '401|401MINOTERIEDUC|Minoterie du Cap Bon', '411|411CAFEJASMIN|Café Jasmin']);
 
+    // (1.390.276, essai B n° 6) La balance en classeur Excel : la tête dit le dossier et la période, les montants sont des
+    // nombres au format du dinar, la ligne « Total » ferme la feuille. Le ZIP d'un .xlsx est rangé sans compression : sa
+    // feuille se lit dans le fichier tel quel.
+    await ouvrir('balance');
+    const attenteX = p.waitForEvent('download', { timeout: 15_000 });
+    await p.locator('.filters [data-rowmenu="EXP"]').click();
+    await p.getByRole('menuitem', { name: /Exporter en Excel/ }).click();
+    const dx = await attenteX;
+    expect(dx.suggestedFilename()).toMatch(/^balance-.*\.xlsx$/);
+    const octets = fs.readFileSync(await dx.path());
+    fs.copyFileSync(await dx.path(), path.join(PHOTOS, 'livres-1378-balance.xlsx'));
+    expect(octets.subarray(0, 2).toString('latin1')).toBe('PK');
+    const feuilleX = /<worksheet[\s\S]*<\/worksheet>/.exec(octets.toString('utf8'))?.[0] ?? '';
+    expect(feuilleX).toMatch(/<t xml:space="preserve">Balance — [^<]+<\/t>/);
+    expect(feuilleX).toMatch(/<t xml:space="preserve">Total<\/t><\/is><\/c>(<c r="[A-Z]+\d+" s="3"><v>[0-9.]+<\/v><\/c>)+<\/row><\/sheetData>/);
+    expect(feuilleX).toContain('<c r="A5" t="inlineStr"><is><t xml:space="preserve">');
+
     // ── (CABDECLARER-13) En descendant le livre-journal, son en-tête colle sous la barre des écrans ─────────────
     await ouvrir('journal');
     await p.setViewportSize({ width: 1440, height: 420 });
