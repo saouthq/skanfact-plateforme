@@ -466,6 +466,13 @@ describe('le parcours, à la souris', () => {
     await expect.poll(() => p.locator('#toast').innerText()).toMatch(/inférieur à 0/);
     expect(await delai.evaluate((el) => el === document.activeElement)).toBe(true);
     await delai.fill('30');
+    // (maquette du 14/12/2026) Une case de nombre au minimum positif (la validité des devis) : le navigateur y refuse le
+    // signe moins sans un mot ; on le DIT, une fois par case.
+    const validite = p.locator('#pf input[name=quoteValidityDays]');
+    await validite.fill('');
+    await validite.pressSequentially('-');
+    await expect.poll(() => p.locator('#toast').innerText()).toMatch(/ne peut pas être négatif : le signe moins ne s.écrit pas dans cette case \(au moins 0\)/);
+    await validite.fill('45');
     // Les Statistiques : l'objectif se refuse négatif dans sa fenêtre, et une fois posé il se CHANGE là où on le lit.
     const st = await qui.ouvrir(qui.essai, '#/stats');
     await expect.poll(() => st.locator('#s-goal').innerText().catch(() => ''), { timeout: 30_000 }).toBe('Se fixer un objectif…');

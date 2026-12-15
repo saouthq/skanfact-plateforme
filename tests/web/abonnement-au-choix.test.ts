@@ -246,7 +246,9 @@ describe('l\'abonnement au choix, à la souris', () => {
     const ent = String((await api('POST', '/entreprises', yosr.jeton, { raisonSociale: 'Atelier Couture Bardo' })).corps.id);
     await admin.query(`update plateforme.abonnement set essai_jusqu_au = $2::date - 200, paye_jusqu_au = $2::date + 150, offre = 'essentiel', periodicite = 'annuel',
       modules = '{paie}' where entreprise = $1`, [ent, jour]);
-    const cx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+    // (maquette du 14/12/2026) À 390 points, le long libellé tient désormais sur sa ligne : on mesure à 360, un téléphone
+    // Android courant, où il ne tient pas sans passer à la ligne.
+    const cx = await navigateur.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, locale: 'fr-FR' });
     await cx.addInitScript((x) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', x); }, yosr.jeton);
     const p = await cx.newPage();
     p.on('pageerror', (e) => erreurs.push(e.message));

@@ -88,6 +88,10 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     const bulle = await p.locator('#info-pop').boundingBox(), rc = await champ.boundingBox(), vue = await p.locator('#view').boundingBox();
     expect(bulle && rc && bulle.y >= rc.y + rc.height).toBe(true);
     expect(bulle && vue && bulle.x >= vue.x).toBe(true);
+    // (maquette du 14/12/2026) Alignée sur le « i » (son bord gauche, à quelques points près), pas centrée dessous : centrée,
+    // elle débordait sur le menu de gauche quand le champ en était proche.
+    const ib = await champ.locator('button.i').boundingBox();
+    expect(bulle && ib && bulle.x >= ib.x - 18 && bulle.x <= ib.x + 2).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-essai-prod-bulle.png') });
     await p.locator('#info-pop .ip-close').click();
 

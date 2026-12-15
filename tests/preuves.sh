@@ -4085,12 +4085,12 @@ prouver "un scellé ouvert pour une autre entreprise" serveur/coffre.ts \
 |||  d.setAAD(Buffer.from(lie, 'utf8'));
 " "|||" \
   "$PA1"
-prouver "la clé ramassée par les Paramètres de la v10" web/public/plateforme/pont.js \
-  "<input data-champ=\"cle\" type=\"password\"" "<input data-champ=\"cle\" name=\"cle\" type=\"password\"" \
-  "$PW"
-prouver "la frappe de la clé qui propose d'enregistrer les Paramètres" web/public/plateforme/pont.js \
-  "    for (const t of ['input', 'change']) el.addEventListener(t, (ev) => ev.stopPropagation());
-    const form = /** @type {HTMLElement} */ (el.querySelector('#pl-form'));" "    const form = /** @type {HTMLElement} */ (el.querySelector('#pl-form'));" \
+# (1.390.293) « la clé ramassée par les Paramètres » : depuis la maquette du 14/12/2026, la clé est tenue deux fois (son
+# champ n'a pas de nom, ET son panneau vit hors du formulaire) ; aucun défaut seul ne la fait ramasser. La place du
+# panneau se prouve juste en dessous.
+prouver $'la frappe de la clé qui propose d\'enregistrer les Paramètres (le panneau rangé dans le formulaire)' modules/socle/ecrans/entreprise/reglages.js \
+  $'          ${sec(\'comptable\', regPageComptableForm(c), ordre(\'comptable\') + 1)}\n        </form>\n|||ordre(\'paiement\')) : \'\'}\n' \
+  $'          ${sec(\'comptable\', regPageComptableForm(c), ordre(\'comptable\') + 1)}\n|||ordre(\'paiement\')) : \'\'}\n        </form>\n' \
   "$PW"
 prouver "le champ de la clé vide qui ne se montre pas" web/public/plateforme/pont.js \
   "portefeuille Konnect.'); champ(vide).focus(); return; }" "portefeuille Konnect.'); return; }" \
@@ -6897,14 +6897,10 @@ prouver "sans imprimante, chaque encaissement se plaint" web/public/plateforme/p
 prouver "l'échec d'impression dit un code au lieu d'une phrase" web/public/plateforme/pont.js \
   "{ ok: false, raison: \`Ticket encaissé, mais pas imprimé : \${phraseImprimante(r.raison)}.\` }" "{ ok: false, raison: r.raison }" \
   "$TB"
-prouver "le réglage de l'imprimante propose d'enregistrer les Paramètres" web/public/plateforme/pont.js \
-  "      for (const t of ['input', 'change']) el.addEventListener(t, (ev) => ev.stopPropagation());
-    }
-    /** @param {string} s */
-    const champ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));" "    }
-    /** @param {string} s */
-    const champ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));" \
-  "$TB"
+prouver $'le réglage de l\'imprimante propose d\'enregistrer les Paramètres (le panneau rangé dans le formulaire)' modules/socle/ecrans/entreprise/reglages.js \
+  $'          ${sec(\'comptable\', regPageComptableForm(c), ordre(\'comptable\') + 1)}\n        </form>\n|||ordre(\'paiement\')) : \'\'}\n' \
+  $'          ${sec(\'comptable\', regPageComptableForm(c), ordre(\'comptable\') + 1)}\n|||ordre(\'paiement\')) : \'\'}\n        </form>\n' \
+  'Nadia règle l'"'"'imprimante de son comptoir, encaisse en espèces (ticket et tiroir) puis par carte (ticket seul)'
 prouver "l'imprimante proposée dans un navigateur" web/public/plateforme/pont.js \
   "...(/** @type {any} */ (window).skanfactBureau ? { dessinerImprimante, imprimerTicket: imprimerParAgent, ticketEncaisse } : {})," "...({ dessinerImprimante, imprimerTicket: imprimerParAgent, ticketEncaisse })," \
   "$TB"
@@ -18985,10 +18981,9 @@ prouver 'l'\''entrée construite sans le plancher' 'web/vite.config.ts' \
   '  build: { outDir: '\''../dist/web'\'', emptyOutDir: true, target: PLANCHER },' \
   '  build: { outDir: '\''../dist/web'\'', emptyOutDir: true },' \
   'la construction vise le plancher déclaré'
-prouver 'la recherche des Paramètres qui sort d'\''un téléphone de 320' 'web/public/plateforme/telephone.css' \
-  '  .set-search, .set-search #set-q { min-width: 0; flex: 1 1 100%; width: 100%; max-width: none; }' \
-  '' \
-  'au plus étroit (320 points, au doigt)'
+# (1.390.293) « la recherche des Paramètres qui sort d'un téléphone de 320 » : la règle qui lui donnait 320 points est
+# partie avec la maquette du 14/12/2026 ; la boîte de recherche est une case de grille à minmax(0, …) dont le champ se
+# rétrécit de lui-même (mesuré : sans « min-width: 0 », elle tient encore à 320). Le test garde la mesure de la page.
 
 # ── 1.113.0 : les exercices de crise (0166 ; C24 quater) ──
 prouver 'des temps d'\''exercice dans le désordre, acceptés par la base' 'base/migrations/0166_exercices_crise.sql' \
@@ -26634,8 +26629,8 @@ prouver $'parametres 1.327.0 h : « Paramètres enregistrés » efface la propos
   $'if (applySettings() === true) toast(\'Réglages enregistrés\');' \
   $'if (applySettings()) toast(\'Réglages enregistrés\');' \
   $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
-prouver 'parametres 1.327.0 i : au téléphone, la recherche des réglages s'\''arrête aux trois quarts de sa rangée' web/public/plateforme/telephone.css \
-  '.set-search, .set-search #set-q {' '.set-search, .set-search input[type=search] {' \
+prouver 'parametres 1.327.0 i : au téléphone, la recherche des réglages s'\''arrête aux trois quarts de sa rangée' modules/socle/styles/reglages.css \
+  $'  .rg .acc-haut { grid-template-columns: minmax(0, 1fr); }\n' '' \
   "$PA"
 prouver 'parametres 1.327.0 j : la visite « Compléter ma fiche » croit la fiche jamais enregistrée (la barre au repos)' modules/socle/visites/visites.js \
   "return !b || b.hidden || b.classList.contains('save-bar-repos');" 'return !(b && !b.hidden);' \
@@ -30881,10 +30876,8 @@ prouver $'recherche-un-seul-signe' modules/socle/ecrans/entreprise/app-1.js \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
 # (1.388.91) La palette retire aussi les doublons à l'affichage (même groupe, même nom) : le défaut réel, c'est l'onglet
 # ET son panneau gardés tous les deux, sans le tri de l'affichage.
-prouver $'recherche-abonnement-une-fois' modules/socle/ecrans/entreprise/app-1.js \
-  $'[...actions.filter(a => !reglagesP.some(r => r.main === a.main)), ...reglagesP,|||if (vus.has(k)) return false; vus.add(k); return true;' \
-  $'[...actions, ...reglagesP,|||vus.add(k); return true;' \
-  $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
+# (1.390.293) « recherche-abonnement-une-fois » : depuis la maquette du 14/12/2026, les lignes des réglages viennent d'une
+# seule liste (reglagesDePalette) ; l'onglet et son panneau ne se doublent plus. Le filtre reste, sans défaut à poser.
 prouver $'parametres-e-mail-refuse' modules/socle/ecrans/entreprise/reglages.js \
   $'      if (emFaute) { montrer(\'p-identite\'); refus(emEl, emFaute.raison); return false; }\n' \
   $'' \
@@ -30917,10 +30910,8 @@ prouver $'barre-famille-de-la-page' modules/socle/ecrans/entreprise/app-1.js \
   $'b.classList.toggle(\'ici\', !auQuotidien' \
   $'b.classList.toggle(\'ici\', false && !auQuotidien' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
-prouver $'recharger-garde-l-onglet' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (typeof x.onglet === \'string\') settingsTab = x.onglet;' \
-  $'if (false) settingsTab = x.onglet;' \
-  $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
+# (1.390.293) « recharger-garde-l-onglet » : depuis la maquette du 14/12/2026, la page des Paramètres est dans l'adresse
+# (#/parametres/modele) ; recharger la garde sans la note de session.
 prouver $'chercher-client-pas-modifier' modules/socle/ecrans/entreprise/app-1.js \
   $'qi.oninput = e => { if (e && e.stopPropagation) e.stopPropagation(); pqSel = 0;' \
   $'qi.oninput = e => { pqSel = 0;' \
@@ -35412,10 +35403,8 @@ prouver 'v10 1.390.231 : un envoi par bulletin' web/public/plateforme/pont-cabin
 prouver 'v10 1.390.231 : la preparation ne dit pas qu elle travaille' modules/personnel/ecrans/cabinet/paie.js \
   "    if (bouton) { bouton.disabled = true; bouton.setAttribute('aria-busy', 'true'); bouton.textContent = prets.length > 1 ? \`Préparation des \${prets.length} bulletins…\` : 'Préparation du bulletin…'; }" "" \
   "$V10ET1"
-prouver 'v10 1.390.231 : un double clic enregistre deux bulletins' modules/personnel/ecrans/cabinet/paie.js \
-  "        envoi = true; btns.forEach(x => { x.disabled = true; x.setAttribute('aria-busy', 'true'); });
-" "" \
-  "$V10ET1"
+# (1.390.293) « un double clic enregistre deux bulletins » : depuis l'essai de Sonia (le double clic, décembre 2026), le garde commun des
+# appels du Cabinet refuse le second clic ; le garde de la fenêtre reste, en double, sans défaut seul qui passe.
 
 prouver 'v10 1.390.231 : la cloture ferme une autre periode que celle lue' modules/socle/ecrans/entreprise/app-2.js \
   "              if (to !== montre) { points(); return; }
@@ -36020,13 +36009,11 @@ prouver $'V10XA « Plus » colle « Au quotidien » au nom de la page' web/publi
   $'    const PAS_LE_NOM = `${PASTILLES}, .quotidien`;' \
   $'    const PAS_LE_NOM = PASTILLES;' \
   "$V10XT"
-prouver $'V10XB l\'aperçu de « Ta facture à ton image » écrasé au téléphone' web/public/plateforme/telephone.css \
-  $'  .mq-grille, .mq-resume { grid-template-columns: minmax(0, 1fr); }' \
-  $'  .mq-resume { grid-template-columns: minmax(0, 1fr); }' \
+prouver $'V10XB l\'aperçu réduit de « Ta facture à ton image » absent au téléphone' modules/socle/styles/reglages.css \
+  $'  .rg .ap-mini { display: grid;' $'  .rg .ap-mini { display: none;' \
   "$V10XT"
-prouver $'V10XB l\'aperçu de « Ta facture à ton image » sous les choix au téléphone' web/public/plateforme/telephone.css \
-  $'  .mq-apercu-cadre { order: -1; }' \
-  $'' \
+prouver $'V10XB l\'aperçu de « Ta facture à ton image » sous les choix au téléphone' modules/socle/styles/reglages.css \
+  $'  .rg .ap-col { order: -1; ' $'  .rg .ap-col { ' \
   "$V10XT"
 prouver $'V10XC le numéro de la prochaine facture coupé sur trois lignes' web/public/v10/style.css \
   $'#num-table .mono { white-space: nowrap; }' \
@@ -36036,9 +36023,8 @@ prouver $'V10XD l\'icône des Paramètres redevient un soleil' web/public/platef
   $'    reglages: \'<path d="M12.22' \
   $'    reglages: \'<path d="M4.9 4.9 7 7M17 17l2.1 2.1"/><path d="M12.22' \
   $'l\'icône des Paramètres est une roue dentée'
-prouver $'V10XE la pastille du sommaire reste l\'ancienne après une recherche' web/public/v10/reglages.js \
-  $'      marquer(pid);\n' \
-  $'' \
+prouver $'V10XE la pastille du sommaire reste l\'ancienne après une recherche' modules/socle/ecrans/entreprise/reglages.js \
+  $"b.classList.toggle('active', ici);" $"if (ici) b.classList.add('active');" \
   "$V10XO"
 prouver $'V10XF la recherche des réglages surligne le milieu d\'un mot' web/public/v10/reglages.js \
   $'if (debutDeMot(bas, k)) coupes.push' \

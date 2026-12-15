@@ -87,7 +87,8 @@ describe('toutes les données de l\'entreprise, à la souris', () => {
     await p.keyboard.press('Escape');
     for (let i = 0; i < 2 && await p.locator('#modal-root .modal').count(); i++) await p.getByRole('button', { name: /^Abandonner/ }).first().click().catch(() => undefined);
     await p.screenshot({ path: path.join(PHOTOS, 'export-complet-panneau.png') });
-    const dessous = async () => (await p.locator('#services-panel').boundingBox())?.y ?? -1;
+    // (maquette du 14/12/2026) Les services ne sont plus sous le téléchargement : c'est la carte elle-même qui ne grandit pas.
+    const dessous = async () => (await p.locator('#export-panel').boundingBox())?.height ?? -1;
     const avant = await dessous();
     const [telechargement] = await Promise.all([p.waitForEvent('download'), bouton.click()]);
     expect(telechargement.suggestedFilename()).toMatch(/^skanfact-boulangerie-de-l-essai-\d{4}-\d{2}-\d{2}\.jsonl$/);
@@ -97,8 +98,8 @@ describe('toutes les données de l\'entreprise, à la souris', () => {
     expect(lignes.join('\n')).toContain('Café du Port');
     // (La typographie de la v10 pose une espace fine avant les deux points : le texte se compare aplati.)
     await expect.poll(async () => (await p.locator('#export-etat').innerText()).replace(/[\s\u202f\u00a0]+/g, ' ')).toMatch(/^Téléchargé : skanfact-boulangerie-de-l-essai-.+\.jsonl \(\d+ Ko\)\.$/);
-    // Le résultat s'écrit dans une place réservée : le panneau du dessous n'a pas bougé.
-    expect(await dessous()).toBe(avant);
+    // Le résultat s'écrit dans une place réservée : la carte n'a pas grandi, rien en dessous n'a bougé.
+    expect(Math.abs((await dessous()) - avant)).toBeLessThanOrEqual(2);
     expect(await bouton.isEnabled()).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'export-complet-telecharge.png') });
 

@@ -2269,12 +2269,8 @@
         ${reglee ? '<button type="button" class="btn btn-sm" id="imp-oublier">Ne plus imprimer depuis ce poste</button>' : ''}
       </div>
       <p class="small" role="alert">${reglee ? '' : 'Aucune imprimante de tickets n\'est réglée sur ce poste : les tickets s\'impriment par la fenêtre d\'impression.'}</p>`;
-    // Ce réglage est celui du poste, pas des Paramètres de l'entreprise : ses frappes ne remontent pas (elles ne
-    // proposent pas « Enregistrer » les Paramètres, et n'empêchent pas d'en sortir).
-    if (!el.dataset.horsReglages) {
-      el.dataset.horsReglages = '1';
-      for (const t of ['input', 'change']) el.addEventListener(t, (ev) => ev.stopPropagation());
-    }
+    // Ce réglage est celui du poste, pas des Paramètres de l'entreprise. (maquette du 14/12/2026) Son panneau vit HORS du
+    // formulaire des Paramètres (reglages.js) : ses frappes ne proposent pas « Enregistrer » les Paramètres.
     /** @param {string} s */
     const champ = (s) => /** @type {HTMLInputElement} */ (el.querySelector(s));
     /** @param {string} x */
@@ -2348,11 +2344,9 @@
         <td>${esc(ETATS_PAIEMENT[d.statut] || d.statut)}${d.encaisseLe ? ` le ${esc(quand(d.encaisseLe))}` : ''}${d.motif ? `<div class="small muted">${esc(d.motif)}</div>` : ''}</td></tr>`).join('')}</tbody></table>` : ''}`;
     /** @param {unknown} x */
     const dire = (x) => { const a = el.querySelector('[role=alert]'); if (a) a.textContent = x instanceof Error ? x.message : String(x); };
-    // Le panneau vit DANS le formulaire des Paramètres, qui ramasse chaque champ nommé dans la fiche de
-    // l'entreprise (le dossier que toute l'équipe lit) : ces champs n'ont pas de nom, pas de <form>, et
-    // leurs frappes ne remontent pas (elles ne proposent pas « Enregistrer » les Paramètres). La clé ne
-    // part que vers le serveur, qui la scelle.
-    for (const t of ['input', 'change']) el.addEventListener(t, (ev) => ev.stopPropagation());
+    // (maquette du 14/12/2026) Le panneau vit HORS du formulaire des Paramètres, qui ramasse chaque champ nommé dans la
+    // fiche de l'entreprise (le dossier que toute l'équipe lit) : ses frappes ne proposent pas « Enregistrer » les
+    // Paramètres, et ses champs n'ont pas de nom. La clé ne part que vers le serveur, qui la scelle.
     const form = /** @type {HTMLElement} */ (el.querySelector('#pl-form'));
     const champ = (/** @type {string} */ nom) => /** @type {HTMLInputElement} */ (form.querySelector(`[data-champ=${nom}]`));
     const bouton = /** @type {HTMLElement} */ (form.querySelector('#pl-brancher'));
