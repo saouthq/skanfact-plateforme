@@ -781,7 +781,7 @@
 <h3>La retenue à la source</h3>
 <p>C'est celle qui surprend le plus. Certains clients — sociétés, administrations — ne te versent pas la totalité : ils gardent un pourcentage et le reversent au fisc <b>en ton nom</b>. Sur une facture de 1 190,000 DT toutes taxes, plus 1,000 DT de timbre, avec 1,5 % de retenue : le client garde 17,850 DT (1,5 % de 1 190,000, le timbre n'y entre pas) et tu reçois 1 173,150 DT.</p>
 <p><b>Ce n'est pas une perte</b>, à une condition : ton client doit te remettre une <b>attestation de retenue à la source</b>. Elle prouve que cet argent a été versé pour toi et te permet de le déduire de ton impôt. Sans attestation, tu paies deux fois.</p>
-<p>SkanFact suit ces attestations : <b>Comptabilité → Retenues à la source</b> liste celles que tu n'as pas encore reçues. Réclame-les, elles ne viennent pas toutes seules.</p>
+<p>SkanFact suit ces attestations : <b>Comptabilité → Ventes</b>, au panneau « Retenues à la source — attestations à recevoir », liste celles que tu n'as pas encore reçues. Réclame-les, elles ne viennent pas toutes seules.</p>
 <p>Règle le taux dans la fiche de chaque client : il s'appliquera à toutes ses factures. Les taux proposés (0,5 · 1 · 1,5 · 2,5 · 3 · 5 · 10 · 15 · 20 · 25 %) sont ceux qu'on rencontre le plus souvent ; ils dépendent de la nature de la prestation, du régime de ton client et de la loi de finances de l'année. Si celui qu'on t'applique n'est pas dans la liste, choisis <b>« Autre taux… »</b> et tape-le : il restera proposé ensuite. <em>À VÉRIFIER avec ton comptable : SkanFact ne devine aucun taux, il applique celui que tu poses.</em></p>
 <h3>L'attestation d'exonération</h3>
 <p>Certaines entreprises détiennent une <b>attestation d'exonération</b> (ou de non-soumission) de la retenue à la source, valable jusqu'à une date. Tant qu'elle court, on ne leur retient rien.</p>
@@ -1045,7 +1045,7 @@
 <p>C'est le point le plus important de cette version, et le moins visible. Avant, acheter 10 000 DT de marchandise apparaissait comme une charge : ton résultat du mois plongeait, puis remontait quand tu la vendais. C'était faux dans les deux sens.</p>
 <p>Maintenant, l'achat entre en <b>stock</b> — de l'argent transformé, pas dépensé — et la charge apparaît au moment de la <b>vente</b>, au coût moyen de ce qui est sorti. C'est ce qu'on appelle le <b>coût des marchandises vendues</b>, et tu le vois :</p>
 <ul>
-  <li>dans <b>Comptabilité → Résultat simplifié</b>, en face du chiffre d'affaires ;</li>
+  <li>dans <b>Comptabilité → TVA à payer</b>, au panneau « Résultat simplifié », en face du chiffre d'affaires ;</li>
   <li>dans <b>Marges → Seuil de rentabilité</b>, rangé dans les charges variables — pas de vente, pas de coût.</li>
 </ul>
 <h3>Ce que cette page ne fait pas</h3>
@@ -1276,7 +1276,7 @@
 <p><em>À VÉRIFIER avec ton comptable : une plus-value de cession est en principe imposable, une moins-value déductible, et il existe des régimes particuliers.</em></p>
 <h3>Ce que ça change ailleurs dans l'app</h3>
 <ul>
-  <li><b>Comptabilité → Résultat simplifié</b> : la dotation de l'année est retirée du résultat. Sans elle, l'année d'un gros investissement paraissait excellente.</li>
+  <li><b>Comptabilité → TVA à payer</b>, au panneau « Résultat simplifié » : la dotation de l'année est retirée du résultat. Sans elle, l'année d'un gros investissement paraissait excellente.</li>
   <li><b>Marges → Seuil de rentabilité</b> : la dotation compte parmi tes charges fixes. Elle tombe que tu vendes ou non.</li>
   <li><b>Trésorerie</b> : rien. C'est normal — un amortissement ne sort aucun argent.</li>
 </ul>

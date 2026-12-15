@@ -5396,7 +5396,7 @@ prouver "un écran du Cabinet pensé pour un ordinateur qui ne le dit pas au té
 # ── Brique 111 : l'accueil selon le rôle (web/v10/accueil-role.txt ; tests/web/menu-role.test.ts) ──
 MR="chacun ne voit dans son menu que les pages de son rôle"
 prouver "la mise en place de l'entreprise proposée à un membre qui ne la tient pas" modules/socle/ecrans/entreprise/app-1.js \
-  "    if (!estResponsable()) return accueilDuRole();
+  "    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();
 " "" \
   "$MR"
 prouver "« À faire » qui mène à une page que le rôle ne montre pas" modules/socle/ecrans/entreprise/app-1.js \
@@ -9386,7 +9386,7 @@ KNV3="« Compléter ma fiche société » montre le régime fiscal, avant la ban
 KNV4="« Ajouter au catalogue » montre le prix TTC à côté du hors taxe, et l'unité avec la TVA"
 KNA="confier son dossier à son comptable : le code du cabinet, sans paquet ni fichier d'appairage"
 prouver "le catalogue d'une quincaillerie qui parle de prestations" modules/socle/ecrans/entreprise/app-1.js \
-  "const METIERS_ARTICLES = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];" "const METIERS_ARTICLES = [];" \
+  "const METIERS_ARTICLES = ['commerce', 'gros', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];" "const METIERS_ARTICLES = [];" \
   "$KN1"
 prouver "le coût du stock de départ laissé à 0 à côté d'un coût de revient" modules/socle/ecrans/entreprise/app-1.js \
   "const suivre = () => { if (!departTouche && lireMontant(champRevient.value) > 0) champDepart.value = champRevient.value; };" "const suivre = () => {};" \
@@ -34045,10 +34045,10 @@ prouver 'v10 1.390.113 b : le mois payé dit encore son brut après' modules/per
   $'      if (tenu) return t([' $'      if (false && tenu) return t([' \
   "$V10AL2"
 prouver 'v10 1.390.113 c : l épicier lit encore Prestations' modules/socle/ecrans/entreprise/app-1.js \
-  $'const METIERS_ARTICLES = [\'commerce\', \'alimentation\', \'boulangerie\', \'restauration\', \'artisanat\'];' $'const METIERS_ARTICLES = [\'commerce\', \'restauration\', \'artisanat\'];' \
+  $'const METIERS_ARTICLES = [\'commerce\', \'gros\', \'alimentation\', \'boulangerie\', \'restauration\', \'artisanat\'];' $'const METIERS_ARTICLES = [\'commerce\', \'gros\', \'restauration\', \'artisanat\'];' \
   "$V10AL3"
 prouver 'v10 1.390.113 d : l article de l épicier naît prestation' modules/socle/moteur/core-1.js \
-  $'    if (a === \'commerce\' || a === \'alimentation\') return \'marchandises\';' $'    if (a === \'commerce\') return \'marchandises\';' \
+  $'    if (a === \'commerce\' || a === \'alimentation\' || a === \'gros\') return \'marchandises\';' $'    if (a === \'commerce\' || a === \'gros\') return \'marchandises\';' \
   "$V10AL4"
 prouver 'v10 1.390.113 e : le mandat arrêté garde Corriger ma réponse' modules/socle/ecrans/entreprise/app-2.js \
   $'const arrete = !!messagerieVue && (!messagerieVue.cabinet || !!messagerieVue.cabinetQuitte);' $'const arrete = false;' \
@@ -36649,6 +36649,23 @@ prouver $'V10KA la facture rouverte se nomme AN-…' modules/socle/moteur/compta
   $'piece: rouverte ? rouverte[1] : txt(e.piece),' \
   $'piece: txt(e.piece),' \
   $'le virement de janvier se lettre avec SA facture rouverte'
+prouver $'V10KB l\'aide cite un onglet « Retenues à la source » qui n\'existe pas' modules/socle/aide/guide.js \
+  $'<b>Comptabilité → Ventes</b>, au panneau « Retenues à la source — attestations à recevoir »' \
+  $'<b>Comptabilité → Retenues à la source</b>' \
+  $'chaque « Comptabilité → … » de l\'aide nomme un onglet'
+# V10KC–V10KE (1.390.290, essai C) : l'administrateur invité et l'accueil du débutant ; le métier du grossiste.
+prouver $'V10KC l\'invité revoit la porte du débutant' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();' \
+  $'    if (!estResponsable()) return accueilDuRole();' \
+  $'céder la propriété : demandée depuis'
+prouver $'V10KD l\'invité lit « Tes premiers pas, juste en dessous »' modules/socle/ecrans/entreprise/app-1.js \
+  $' && estResponsable() && (bridge.droitsDossier() || {}).proprietaire !== false;' \
+  $' && estResponsable();' \
+  $'céder la propriété : demandée depuis'
+prouver $'V10KE le grossiste sans son métier' modules/socle/moteur/core-1.js \
+  $'      id: \'gros\', label: \'Commerce de gros et quincaillerie\',' \
+  $'      id: \'gros-x\', label: \'Commerce de gros et quincaillerie\',' \
+  $'« Commerce de gros et quincaillerie »'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

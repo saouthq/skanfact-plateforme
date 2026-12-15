@@ -38,6 +38,7 @@
     batiment: 'M4 15a8 8 0 0 1 16 0 M2 15h20v3H2z M12 7v4',
     conseil: 'M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z',
     commerce: 'M6 8h12l-1 12H7z M9 8V6a3 3 0 0 1 6 0v2',
+    gros: 'M3 20V9l9-5 9 5v11 M7 20v-6h10v6 M7 17h10',
     alimentation: 'M3 6h2l2.5 10h11L21 9H6.5 M9 20a1 1 0 1 0 0.01 0 M17 20a1 1 0 1 0 0.01 0',
     boulangerie: 'M4 14c0-5 4-8 8-8s8 3 8 8v3H4z M8 10l1.5 3 M12 9v4 M16 10l-1.5 3',
     sante: 'M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z',

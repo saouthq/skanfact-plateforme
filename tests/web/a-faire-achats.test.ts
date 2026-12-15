@@ -72,7 +72,8 @@ describe('« À faire » annonce les achats en attente, et chaque ligne mène à
       .toMatch(/1 commande fournisseur en retard de livraison La plus ancienne : BCF-2026-001 \(Ciments de Bizerte\), attendue le 01\/09\/2026\. Relance le fournisseur\. Voir les commandes/);
     await plusTard(p);
     expect(net(await p.locator('#todo-list').innerText())).toMatch(/1 réception attend la facture du fournisseur Ciments de Bizerte : la marchandise est en stock, sa facture n'est pas saisie\. Saisis-la depuis la réception\. Voir les réceptions/);
-    await p.locator('#todo-list').scrollIntoViewIfNeeded();
+    // L'accueil se redessine quand ses lectures arrivent : la liste peut être remplacée entre deux gestes, on la reprend.
+    await expect.poll(() => p.locator('#todo-list').scrollIntoViewIfNeeded({ timeout: 2_000 }).then(() => true, () => false), { timeout: 15_000 }).toBe(true);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'a-faire-achats-1-accueil.png') });
 
     // « Voir les commandes » : la liste marque la commande en retard.

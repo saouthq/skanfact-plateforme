@@ -254,6 +254,11 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     expect(await roles()).toEqual([['Karim', ['administrateur']], ['Nadia', ['proprietaire']]]);
 
     const k = await page(karim.jeton);
+    // (1.390.290, essai C) L'administrateur invité ne revoit pas la porte du débutant : l'accueil de son rôle.
+    await k.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
+    await expect.poll(async () => aplatir(await k.locator('#accueil-role').innerText().catch(() => '')), { timeout: 30_000 }).toMatch(/^Bienvenue dans Droguerie de l'essai Tu y es Administrateur/);
+    expect(aplatir(await k.locator('#view').innerText())).not.toContain('Tes premiers pas, juste en dessous');
+    expect(await k.locator('.pp-accueil, #pp-restes, .premiers-pas').count()).toBe(0);
     await parametres(k, ent);
     await k.locator('#set-tabs [data-tab="compte"]').click();
     const accepter = k.getByRole('button', { name: 'Accepter la propriété', exact: true });

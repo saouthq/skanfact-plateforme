@@ -510,7 +510,10 @@
   // (1.390.285, Skander 15/12) Les Réglages ont leur propre colonne : deux barres côte à côte, ce n'est pas beau. La barre se
   // replie le temps des Réglages et se rouvre en sortant, sans toucher au choix retenu (un clic sur « Replier » reste le maître).
   function barreDesReglages() {
+    // (1.390.290) Un changement d'adresse pendant que la page se remplace (une page imprimée, un document réécrit) arrive
+    // sans corps : la barre n'a rien à replier.
     const b = document.body;
+    if (!b || !$('barre')) return;
     const ici = !auCabinet() && /^#\/(parametres|reglages)(\/|$)/.test(location.hash) && !telephone() && !tablette();
     if (ici && !b.classList.contains('barre-repliee')) { b.classList.add('barre-repliee', 'repliee-reglages'); boutonReplier(true); }
     else if (!ici && b.classList.contains('repliee-reglages')) { b.classList.remove('barre-repliee', 'repliee-reglages'); boutonReplier(false); }

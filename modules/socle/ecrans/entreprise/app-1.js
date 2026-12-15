@@ -3033,7 +3033,7 @@
   // (plateforme/barre.js). Le rôle retire ce qui n'est pas à lui (pageCachee) : le caissier n'a que sa caisse, le
   // commercial la vente. Une page n'a qu'UN lien dans la barre (l'accueil d'un rôle, les lecteurs d'écran, les tests
   // lisent la liste des liens) ; épinglée, elle n'est plus dans son volet qu'un bouton qui y mène.
-  const METIER_DE = { commerce: 'commerce', automobile: 'commerce', alimentation: 'commerce', boulangerie: 'commerce', restauration: 'restauration', batiment: 'batiment', artisanat: 'batiment',
+  const METIER_DE = { commerce: 'commerce', gros: 'commerce', automobile: 'commerce', alimentation: 'commerce', boulangerie: 'commerce', restauration: 'restauration', batiment: 'batiment', artisanat: 'batiment',
     architecture: 'batiment', sante: 'sante', beaute: 'sante' };
   const METIERS = {
     commerce: { quotidien: ['caisse', 'factures', 'achats', 'stock'], onglets: ['caisse', 'achats'], creer: ['vente', 'facture', 'photo', 'article'] },
@@ -4024,7 +4024,9 @@
     </div>`;
   }
   function premiersPas() {
-    if (!estResponsable()) return accueilDuRole();
+    // (1.390.290, essai C) Un administrateur INVITÉ (le père du gérant) revoyait la porte du débutant et ses premiers pas :
+    // ils sont ceux de qui a créé l'entreprise. L'invité lit l'accueil de son rôle.
+    if (!estResponsable() || (bridge.droitsDossier() || {}).proprietaire === false) return accueilDuRole();
     relireDemarrage();
     const p = lesPas();
     if (!p.demarrage) return restesDesPremiersPas(p);
@@ -4262,7 +4264,7 @@
     // (1.221.0, l'épreuve d'un mois) Ce qui coûte maintenant (le cabinet qui attend une pièce en retard) passe AVANT la
     // porte de bienvenue : la cliente qui n'a pas encore de facture le lisait sous deux écrans de premiers pas.
     const urgentDabord = !duGrain && coute > 0;
-    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable();
+    const bienvenue = !urgentDabord && !duGrain && !!pas && premiersPasVisibles() && estResponsable() && (bridge.droitsDossier() || {}).proprietaire !== false;
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
     const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`
@@ -15833,7 +15835,7 @@
   // produits disent « article », les autres gardent « prestation ». Une fonction, lue à chaque dessin : changer de métier
   // dans l'assistant change le mot.
   // (1.390.113, revue du 30/11, MET1-10) L'épicier et le boulanger vendent des articles, comme le commerçant.
-  const METIERS_ARTICLES = ['commerce', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];
+  const METIERS_ARTICLES = ['commerce', 'gros', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];
   function motsCatalogue() {
     return METIERS_ARTICLES.includes(company().activity)
       ? { un: 'article', des: 'Articles', nouveau: 'Nouvel article', le: 'l\'article', unNom: 'un article', suivi: 'suivi' }

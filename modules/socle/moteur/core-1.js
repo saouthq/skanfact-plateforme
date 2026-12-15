@@ -202,6 +202,17 @@
       ]
     },
     {
+      // (1.390.290, essai C) Le grossiste (quincaillerie, matériaux, demi-gros) n'avait pas son métier : il choisissait
+      // « Commerce et vente de produits », pensé pour le comptoir. Il vend surtout à crédit, livre, et tient plusieurs
+      // dépôts : pas de « comptant », les bons de livraison et le stock d'emblée. Aucun prix n'est deviné.
+      id: 'gros', label: 'Commerce de gros et quincaillerie', tagline: 'Gros · Demi-gros · Quincaillerie · Matériaux',
+      catalog: [
+        ['Article', 'Désignation de l\'article vendu', 0, 'u'],
+        ['Article au carton', 'Vendu par carton ou par lot', 0, 'u'],
+        ['Livraison chantier', 'Livraison chez le client', 0, 'u']
+      ]
+    },
+    {
       // (MET1-10) L'épicier et la boulangère n'avaient pas leur métier : l'un recevait « Installation / mise en
       // service », l'autre « Autre activité », sans catalogue ni module. Les prix restent à fixer (aucun prix de
       // produit n'est deviné) et aucun taux n'est écrit ici : la TVA suit le régime — À VÉRIFIER avec le comptable.
@@ -822,6 +833,7 @@
   const MODULES_PAR_ACTIVITE = {
     commerce: ['achats', 'stock', 'pilotage', 'caisse'],
     alimentation: ['achats', 'stock', 'pieces', 'caisse'],     // bons de livraison aux clients à crédit
+    gros: ['achats', 'stock', 'pieces', 'pilotage', 'caisse'],  // à crédit et livré ; un comptoir aussi
     boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel
     artisanat: ['achats', 'stock', 'pieces'],
     batiment: ['achats', 'pieces', 'pilotage'],
@@ -955,7 +967,7 @@
   // L'exemple de familles d'articles suit le métier (1.390.49, DIR-24) : « Pain, Boissons, Épicerie »
   // se lisait dans une société d'informatique. Ce n'est qu'une invite : rien n'est imposé.
   const FAMILLES_EXEMPLE = {
-    boulangerie: 'Pain, Viennoiseries, Pâtisseries…', alimentation: 'Épicerie, Boissons, Produits frais…',
+    boulangerie: 'Pain, Viennoiseries, Pâtisseries…', alimentation: 'Épicerie, Boissons, Produits frais…', gros: 'Visserie, Outillage, Plomberie…',
     restauration: 'Plats, Boissons, Desserts…', commerce: 'Vêtements, Accessoires, Maison…',
     informatique: 'Matériel, Logiciels, Prestations…', batiment: 'Matériaux, Main-d\'œuvre, Location…',
     artisanat: 'Matières, Créations, Commandes…', sante: 'Consultations, Soins, Produits…',
@@ -1985,7 +1997,7 @@
   function natureProposee(company, auComptoir) {
     const a = String((company && company.activity) || '').trim();
     // (1.390.113, revue du 30/11, MET1-10) L'épicier revend (707) ; le boulanger fabrique (701).
-    if (a === 'commerce' || a === 'alimentation') return 'marchandises';
+    if (a === 'commerce' || a === 'alimentation' || a === 'gros') return 'marchandises';
     if (a === 'artisanat' || a === 'restauration' || a === 'boulangerie') return 'produits';
     return auComptoir ? 'marchandises' : 'services';
   }
