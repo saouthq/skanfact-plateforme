@@ -21789,7 +21789,7 @@ prouver 'règlements 6 : deux combinaisons tombent juste, la première se propos
   "if (trouvees.length === 1) remise = trouvees[0]" "if (trouvees.length >= 1) remise = trouvees[0]" \
   'une remise de chèques : trois factures dont la somme fait la ligne, ventilées une par une'
 prouver 'règlements 7 : une facture au brouillard se dit « lettrée »' modules/socle/ecrans/cabinet/app-2.js \
-  "pieces.every(p => p.statut !== 'brouillard' && p.entiere && p.seule)" "pieces.every(p => p.entiere && p.seule)" \
+  "pieces.every(p => p.statut !== 'brouillard' && p.entiere && (p.seule || p.journal === 'AN'))" "pieces.every(p => p.entiere && (p.seule || p.journal === 'AN'))" \
   "$WB2"
 prouver 'règlements 8 : « Rapprocher et lettrer » ne lettre pas' modules/socle/ecrans/cabinet/app-2.js \
   "    if (!lettrer) return { id: r.id, msg:" "    if (lettrer || !lettrer) return { id: r.id, msg:" \
@@ -32883,7 +32883,7 @@ prouver "la barre du lettrage qui ne dit pas son client" modules/socle/ecrans/ca
   "compte: barre.dataset.compte, ids, tiers });" "compte: barre.dataset.compte, ids });" \
   "le portefeuille compte les mois du serveur"
 prouver "le moteur qui lettre toutes les lignes d'un à-nouveau" modules/socle/moteur/compta-1.js \
-  "if (l.compte === n && ligneDuTiers(l, tiers)) lignes.push({ e, i, l });" "if (l.compte === n) lignes.push({ e, i, l });" \
+  "if (l.compte === n && ligneDuTiers(l, tiers) && ligneRetenue(tiers, e.id, i)) lignes.push({ e, i, l });" "if (l.compte === n) lignes.push({ e, i, l });" \
   "chaque client de l'à-nouveau se lettre avec son règlement"
 prouver "le lettrage automatique qui n'envoie pas les lignes du client" web/public/plateforme/pont-cabinet.js \
   "...KC.lignesDuTiers(livre, o.compte, p.ecritures, p.tiers) });" " });" \
@@ -36632,6 +36632,23 @@ prouver $'V10JW les réglages du cabinet se remplissent par un collègue, refus�
   $'    if (!estAssocie()) [\'cabinet\', \'compta\'].forEach(pane => {' \
   $'    if (false) [\'cabinet\', \'compta\'].forEach(pane => {' \
   $'inviter par l\'adresse, rejoindre par le lien'
+# V10JX–V10KA (1.390.289, essai B n° 32) : les à-nouveaux des tiers rouvrent pièce par pièce, et chaque facture rouverte se lettre seule.
+prouver $'V10JX les à-nouveaux résument le non lettré en une ligne par tiers' modules/socle/moteur/compta-1.js \
+  $'      const detail = !t.lettre ? piecesOuvertes(t) : null;' \
+  $'      const detail = null;' \
+  $'les factures encore dues rouvrent une par une'
+prouver $'V10JY le lettrage additionne les factures rouvertes d\'un même client' modules/socle/moteur/compta-1.js \
+  $'        if (memes.length > 1) { x.seule = true;' \
+  $'        if (false) { x.seule = true;' \
+  $'se lettre avec SA ligne d\'à-nouveau'
+prouver $'V10JZ la banque ne lettre pas une facture rouverte' modules/socle/ecrans/cabinet/app-2.js \
+  $'p.entiere && (p.seule || p.journal === \'AN\'));' \
+  $'p.entiere && p.seule);' \
+  $'le virement de janvier se lettre avec SA facture rouverte'
+prouver $'V10KA la facture rouverte se nomme AN-…' modules/socle/moteur/compta-1.js \
+  $'piece: rouverte ? rouverte[1] : txt(e.piece),' \
+  $'piece: txt(e.piece),' \
+  $'le virement de janvier se lettre avec SA facture rouverte'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

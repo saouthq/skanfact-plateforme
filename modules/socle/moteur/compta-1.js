@@ -1417,15 +1417,19 @@
   // (1.390.11, CABDECLARER-7) `tiers` ({ id } ou { libelle }) limite le lettrage aux lignes d'UN client, comme l'écran les
   // range : une pièce d'à-nouveaux porte chaque client sur sa ligne, et ses autres clients ne comptent pas dans la somme.
   // C'est la règle du serveur (compta.ligne_du_tiers, 0247).
-  const ligneDuTiers = (l, tiers) => !tiers ? true
+  const ligneDuTiers = (l, tiers) => !tiers || (!tiers.id && tiers.libelle == null) ? true
     : tiers.id ? String(l.tiersId || '') === String(tiers.id) : !l.tiersId && String(l.tiers || '') === String(tiers.libelle || '');
   // Les lignes d'un client parmi des écritures (le pont les envoie au serveur, qui ne lettre que celles-là) : `ligneId`
   // est l'identifiant de la ligne côté serveur. Sans client : rien (toutes les lignes du compte).
+  // (1.390.289) Une pièce d'à-nouveaux rouvre parfois plusieurs factures d'un MÊME client (une ligne par pièce encore due) :
+  // `tiers.seules` vise, dans une écriture, les seules lignes de la paire (par leur rang) — le virement d'une facture de
+  // décembre se lettre avec SA ligne, pas avec la somme des factures du client.
+  const ligneRetenue = (tiers, ecritureId, i) => !(tiers && tiers.seules && Array.isArray(tiers.seules[ecritureId])) || tiers.seules[ecritureId].includes(i);
   function lignesDuTiers(livre, compte, ids, tiers) {
     if (!tiers) return {};
     const n = String(compte || '').trim(), garde = new Set(ids || []);
     const lignes = [];
-    (livre.ecritures || []).forEach(e => { if (garde.has(e.id)) (e.lignes || []).forEach(l => { if (l.compte === n && l.ligneId && ligneDuTiers(l, tiers)) lignes.push(String(l.ligneId)); }); });
+    (livre.ecritures || []).forEach(e => { if (garde.has(e.id)) (e.lignes || []).forEach((l, i) => { if (l.compte === n && l.ligneId && ligneDuTiers(l, tiers) && ligneRetenue(tiers, e.id, i)) lignes.push(String(l.ligneId)); }); });
     return { lignes };
   }
   function lettrer(livre, compte, ids, lettre, qui, dateIso, tiers) {
@@ -1434,7 +1438,7 @@
     if (ecr.length !== (ids || []).length) return { ok: false, motif: 'Une des écritures à lettrer n\'existe pas.' };
     if (ecr.length < 2) return { ok: false, motif: 'Le lettrage relie au moins deux écritures : une facture et son règlement.' };
     const lignes = [];
-    ecr.forEach(e => e.lignes.forEach((l, i) => { if (l.compte === n && ligneDuTiers(l, tiers)) lignes.push({ e, i, l }); }));
+    ecr.forEach(e => e.lignes.forEach((l, i) => { if (l.compte === n && ligneDuTiers(l, tiers) && ligneRetenue(tiers, e.id, i)) lignes.push({ e, i, l }); }));
     if (!lignes.length) return { ok: false, motif: `Aucune de ces écritures ne touche le compte ${n}.` };
     const solde = round3(lignes.reduce((s, x) => s + x.l.debit - x.l.credit, 0));
     // La somme nulle n'est pas une formalité : un lettrage qui ne solde pas affirme qu'une facture
@@ -2824,7 +2828,10 @@
         if (!groupes.has(k)) groupes.set(k, []);
         // `seule` : la pièce ne porte que cette ligne sur le compte ; c'est ce qui permet de la lettrer avec son règlement
         // (le lettrage solde TOUTES les lignes du compte des écritures qu'il relie).
-        groupes.get(k).push({ ecritureId: e.id, ligne: i, date: txt(e.date), piece: txt(e.piece), libelle: txt(l.libelle) || txt(e.libelle), journal: txt(e.journal),
+        // (1.390.289) Une facture rouverte par l'à-nouveau se nomme par SON numéro (« Agence Ulysse — K-2512-131 du 09/12/2025 »),
+        // pas par celui de la pièce d'à-nouveaux que portent toutes ses voisines.
+        const rouverte = txt(e.journal) === 'AN' ? /—\s*(\S+)\s+du\s+\d\d\/\d\d\/\d{4}$/.exec(txt(l.libelle)) : null;
+        groupes.get(k).push({ ecritureId: e.id, ligne: i, date: txt(e.date), piece: rouverte ? rouverte[1] : txt(e.piece), libelle: txt(l.libelle) || txt(e.libelle), journal: txt(e.journal),
           statut: e.statut, compte, tiers, montant: m, seule: round3(surCompte[compte] - m) === 0 });
       });
     });
@@ -3099,16 +3106,24 @@
     let auBrouillard = 0;
     (livre.ecritures || []).forEach(e => {
       if (e.statut === 'brouillard') { auBrouillard += (e.lignes || []).filter(l => txt(l.compte) === n && !txt(l.lettre)).length; return; }
-      (e.lignes || []).forEach(l => {
+      const ici = [];
+      (e.lignes || []).forEach((l, i) => {
         if (txt(l.compte) !== n || txt(l.lettre)) return;
-        ouvertes.push({ id: e.id, date: e.date, piece: txt(e.piece), tiersId: txt(l.tiersId), tiers: txt(l.tiers), montant: round3(num(l.debit) - num(l.credit)) });
+        ici.push({ id: e.id, i, date: e.date, piece: txt(e.piece), tiersId: txt(l.tiersId), tiers: txt(l.tiers), montant: round3(num(l.debit) - num(l.credit)) });
+      });
+      // (1.390.289) Plusieurs lignes ouvertes du même client dans une écriture (les à-nouveaux pièce par pièce) : chacune
+      // se lettre seule, la pièce rouverte lue dans son libellé départage deux montants égaux.
+      ici.forEach(x => {
+        const memes = ici.filter(y => (y.tiersId || '~' + y.tiers) === (x.tiersId || '~' + x.tiers));
+        if (memes.length > 1) { x.seule = true; const lib = txt((e.lignes[x.i] || {}).libelle); x.piece = (/—\s*(\S+)\s+du\s/.exec(lib) || [])[1] || x.piece; }
+        ouvertes.push(x);
       });
     });
     const debits = ouvertes.filter(x => x.montant > 0);
     const credits = ouvertes.filter(x => x.montant < 0);
     // (1.390.11) Une écriture d'à-nouveaux porte plusieurs clients : ce qui est « utilisé » est la ligne d'UN client, pas
     // l'écriture entière, et la paire se lettre sur les lignes de ce client.
-    const cle = x => `${x.id}|${x.tiersId || '~' + x.tiers}`;
+    const cle = x => `${x.id}|${x.tiersId || '~' + x.tiers}${x.seule ? '|' + x.i : ''}`;
     // Le client de la paire : le même identifiant des deux côtés, ou — sans identifiant des deux côtés — le même nom (un
     // dossier hors SkanFact ne nomme ses clients que par leur nom). Sinon la règle d'avant : la paire se forme, et se lettre
     // sur toutes les lignes du compte des deux écritures.
@@ -3127,7 +3142,10 @@
       const parRef = cands.filter(c => d.piece && c.piece && (c.piece.includes(d.piece) || d.piece.includes(c.piece)));
       const choisi = parRef.length === 1 ? parRef[0] : (cands.length === 1 ? cands[0] : null);
       if (!choisi) return;
-      const t = tiersDe(d, choisi);
+      const t0 = tiersDe(d, choisi);
+      const seules = [d, choisi].filter(x => x.seule);
+      const t = seules.length && t0 ? { ...t0, seules: Object.fromEntries(seules.map(x => [x.id, [x.i]])) } : t0;
+      if (seules.length && !t0) return;
       const r = lettrer(livre, n, [d.id, choisi.id], '', o.par || 'auto', o.date || '', t);
       if (!r.ok) return;
       utilises.add(cle(d)); utilises.add(cle(choisi));
@@ -5062,13 +5080,41 @@
     const parTiers = new Map();
     lignes.filter(l => deTiers(l.account)).forEach(l => {
       const k = [txt(l.account), l.tiersId || txt(l.tiers), l.lettre ? 'L:' + l.lettre : 'N'].join('|');
-      const t = parTiers.get(k) || { compte: txt(l.account), tiers: txt(l.tiers), tiersId: l.tiersId || '', lettre: l.lettre || '', piece: l.lettre ? txt(l.piece) : '', v: 0 };
+      const t = parTiers.get(k) || { compte: txt(l.account), tiers: txt(l.tiers), tiersId: l.tiersId || '', lettre: l.lettre || '', piece: l.lettre ? txt(l.piece) : '', v: 0, ls: [] };
       t.v = round3(t.v + num(l.debit) - num(l.credit));
+      if (!l.lettre) t.ls.push(l);
       parTiers.set(k, t);
     });
+    // (1.390.289, essai B n° 32) Le non lettré d'un tiers rouvre PIÈCE PAR PIÈCE quand ses pièces les plus récentes, du
+    // côté de son solde, le font exactement (les factures de décembre que janvier va payer) : une seule ligne « non
+    // lettré » faisait dire au rapprochement de janvier « Rien dans le livre au même montant » pour 22 virements sur 24.
+    // Ce qui ne tombe pas juste (un acompte, un règlement partiel) garde sa ligne unique ; le total ne change pas.
+    const piecesOuvertes = t => {
+      const cote = t.v > 0 ? 'debit' : 'credit', cible = Math.abs(t.v);
+      const xs = t.ls.filter(l => num(l[cote]) > 0).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.piece || '').localeCompare(String(a.piece || '')));
+      const pris = [];
+      let somme = 0;
+      for (const l of xs) {
+        if (pris.length >= 60 || somme >= cible) break;
+        pris.push(l); somme = round3(somme + num(l[cote]));
+      }
+      return round3(somme - cible) === 0 && pris.length > 1 ? pris.reverse() : null;
+    };
     [...parTiers.keys()].sort().forEach(k => {
       const t = parTiers.get(k);
       if (!t.v) return;
+      const detail = !t.lettre ? piecesOuvertes(t) : null;
+      if (detail) {
+        detail.forEach(l => {
+          const m = round3(num(l[t.v > 0 ? 'debit' : 'credit']));
+          const ligne = { compte: t.compte, libelle: [t.tiers, `${txt(l.piece) || 'sans n°'} du ${String(l.date).slice(8, 10)}/${String(l.date).slice(5, 7)}/${String(l.date).slice(0, 4)}`].filter(Boolean).join(' — '),
+            debit: t.v > 0 ? m : 0, credit: t.v < 0 ? m : 0 };
+          if (t.tiers) ligne.tiers = t.tiers;
+          if (t.tiersId) ligne.tiersId = t.tiersId;
+          out.push(ligne);
+        });
+        return;
+      }
       const quoi = t.lettre ? (t.piece || t.lettre) : 'non lettré';
       const ligne = { compte: t.compte, libelle: [t.tiers, quoi].filter(Boolean).join(' — '), debit: t.v > 0 ? t.v : 0, credit: t.v < 0 ? round3(-t.v) : 0 };
       if (t.tiers) ligne.tiers = t.tiers;

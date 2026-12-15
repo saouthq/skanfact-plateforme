@@ -1032,7 +1032,9 @@
     const retenue = KC.round3(m - somme) ? KC.retenueDeReglement(pieces, m, tauxRetenueBq()) : null;
     const ecart = retenue ? 0 : KC.round3(m - somme);
     const ec = KC.ecritureDeReglement(l, pieces, { compte: R.compte, journal: 'BQ', retenue });
-    const lettrable = !ecart && pieces.every(p => p.statut !== 'brouillard' && p.entiere && p.seule);
+    // (1.390.289) Une facture rouverte par l'à-nouveau (une ligne parmi d'autres de la pièce AN) se lettre aussi : le lettrage
+    // ne vise que SA ligne (`seules`).
+    const lettrable = !ecart && pieces.every(p => p.statut !== 'brouillard' && p.entiere && (p.seule || p.journal === 'AN'));
     return { cles: pieces.map(cleP), pieces, somme, retenue, ecart, ec, lettrable };
   }
   // (1.299.0) La remise que la ligne choisie rapprocherait : les écritures cochées (celles qu'on a cochées, sinon la
@@ -1184,7 +1186,9 @@
       const comptes = [...new Set(rg.pieces.map(p => p.compte))];
       for (const c of comptes) {
         const ids = [...new Set(rg.pieces.filter(p => p.compte === c).map(p => p.ecritureId)), r.id];
-        s.livre = (await api.lettrer({ dossierId: dossier.id, annee: s.annee, compte: c, ids })).livre;
+        const seules = {};
+        rg.pieces.filter(p => p.compte === c && !p.seule).forEach(p => { (seules[p.ecritureId] = seules[p.ecritureId] || []).push(p.ligne); });
+        s.livre = (await api.lettrer({ dossierId: dossier.id, annee: s.annee, compte: c, ids, ...(Object.keys(seules).length ? { tiers: { seules } } : {}) })).livre;
       }
       return { id: r.id, msg: `Rapproché : ${dit} ${noms.length > 1 ? 'sont payées, lettrées' : 'est payée, lettrée'} au ${comptes.join(', ')}${rs}.` };
     } catch (e) {
