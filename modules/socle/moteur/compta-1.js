@@ -2007,10 +2007,12 @@
       // l'ordre (montant fixe, taux, base, solde) et oublie le reste sans un mot : cochée « base »
       // avec un loyer fixe, la ligne ignorait le montant tapé ; cochée « solde » avec un taux, elle
       // ignorait le taux. Un guide qui dit deux choses sur la même ligne en fait une fausse.
-      const sources = [txt(l.montant) && 'un montant fixe', txt(l.taux) && 'un taux', l.base && '« base »', l.solde && '« solde »'].filter(Boolean);
+      const sources = [txt(l.montant) && 'un montant fixe', txt(l.taux) && 'un taux', l.base && '« base »', l.base2 && '« 2e montant »', l.solde && '« solde »'].filter(Boolean);
       if (sources.length > 1) motifs.push(`Ligne ${i + 1} : ${sources.slice(0, -1).join(', ')} et ${sources[sources.length - 1]} à la fois — une ligne prend son montant d'un seul endroit. Garde celui que tu veux.`);
     });
     const soldes = lignes.filter(l => l.solde).length;
+    // (1.390.285, essai B n° 100) Le second montant tapé à la saisie (la part carte d'un Z) : une seule ligne le prend.
+    if (lignes.filter(l => l.base2).length > 1) motifs.push('Une seule ligne peut prendre le 2e montant : deux lignes qui le réclament le compteraient deux fois.');
     if (soldes > 1) motifs.push('Une seule ligne peut porter le solde : deux lignes qui réclament « le reste » n\'ont pas de réponse.');
     return { ok: !motifs.length, motif: motifs[0] || '', motifs };
   }
@@ -2029,6 +2031,7 @@
       let m = 0;
       if (txt(l.montant)) m = round3(nombreDuGuide(l.montant));
       else if (txt(l.taux)) m = round3(base * nombreDuGuide(l.taux) / 100);
+      else if (l.base2) m = round3(nombreDuGuide(c.montant2));
       else if (l.base) m = round3(base);
       return {
         compte: txt(l.compte), tiersId: l.tiersId || null,
@@ -4850,7 +4853,17 @@
       })
       .filter(x => x.ecart.length)
       .sort((a, b) => String(a.dd.periode).localeCompare(String(b.dd.periode)));
-    const deposees = perimees.filter(x => x.deposee), preparees = perimees.filter(x => !x.deposee);
+    const deposees0 = perimees.filter(x => x.deposee), preparees = perimees.filter(x => !x.deposee);
+    // (1.390.285, essai B n° 110) Un écart sur un mois où RIEN n'a été saisi ni validé depuis le dépôt ne vient pas
+    // d'une saisie : il vient du calcul (une case ajoutée depuis, la TFP du 1.390.243). L'écran le dit, au lieu de
+    // laisser croire qu'une pièce a changé un mois déclaré.
+    const touchApres = x => {
+      const fin = Date.parse(String(x.dd.deposee.le).slice(0, 10) + 'T23:59:59Z');
+      if (!Number.isFinite(fin)) return true;
+      return (livre.ecritures || []).some(e => String(e.date).slice(0, 7) === x.dd.periode && e.journal !== 'AN' && (!x.dd.ecritureId || e.id !== x.dd.ecritureId)
+        && (e.statut === 'brouillard' || Number(e.valideeLe) > fin));
+    };
+    const parCalcul = deposees0.filter(x => !touchApres(x)), deposees = deposees0.filter(x => touchApres(x));
     // (1.378.5, CABDECLARER-24) Un mois DÉPOSÉ dont l'écriture de déclaration n'est pas au livre : le compte de TVA
     // collectée reste chargé, et ce contrôle disait « rien à signaler ». Il se nomme, mois par mois.
     const sansEcriture = (livre.declarations || [])
@@ -4863,6 +4876,7 @@
       detail: [
         sansEcriture.length ? `${plFr(sansEcriture.length, 'mois déposé n\'a pas son écriture de déclaration', 'mois déposés n\'ont pas leur écriture de déclaration')} au livre : ${sansEcriture.slice(0, 4).map(fmtMois).join(', ')}${sansEcriture.length > 4 ? '…' : ''}. Écris-la dans l'onglet Déclaration.` : '',
         deposees.length ? `${plFr(deposees.length, 'déclaration déposée ne correspond', 'déclarations déposées ne correspondent')} plus au livre : ${moisDe(deposees)}. Une déclaration rectificative est à déposer — À VÉRIFIER avec le client.` : '',
+        parCalcul.length ? `${plFr(parCalcul.length, 'déclaration déposée diffère', 'déclarations déposées diffèrent')} du calcul d'aujourd'hui sans qu'aucune pièce du mois n'ait été saisie ni validée depuis le dépôt : ${moisDe(parCalcul)}. L'écart vient d'une règle de calcul ajoutée depuis, pas d'une saisie : compare avec le formulaire déposé avant de rectifier — À VÉRIFIER avec le client.` : '',
         preparees.length ? `${plFr(preparees.length, 'déclaration préparée est périmée', 'déclarations préparées sont périmées')} : ${moisDe(preparees)}. Refais-les dans l'onglet Déclaration.` : ''
       ].filter(Boolean).join(' ')
     });

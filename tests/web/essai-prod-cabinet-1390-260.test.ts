@@ -108,9 +108,13 @@ describe('(1.390.260) essai en production « Cabinet »', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'essai-cabinet-journal-etrange.png') });
     await q.getByRole('button', { name: 'Changer le journal', exact: true }).click();
     expect((await ecritures()).filter((e) => e.piece === 'FA-5521')).toEqual([]);
+    // La question refermée, le geste fini (le bouton n'est plus « occupé ») : la grille qu'on touche est celle qui restera.
+    await expect.poll(() => p.locator('#modal-root .modal').count()).toBe(0);
+    await expect.poll(() => p.locator('#sa-ok:not([aria-busy]):not([disabled])').count()).toBe(1);
     await p.locator('#sa-journal').selectOption('AC');
+    expect(await p.locator('#sa-journal').inputValue()).toBe('AC');
     await p.locator('#sa-ok').click();
-    await expect.poll(async () => (await ecritures()).filter((e) => e.piece === 'FA-5521').map((e) => e.journal), { timeout: 10_000 }).toEqual(['AC']);
+    await expect.poll(async () => (await ecritures()).filter((e) => e.piece === 'FA-5521').map((e) => e.journal), { timeout: 15_000 }).toEqual(['AC']);
 
     // ── La même pièce, au même total, saisie une seconde fois à un autre journal : « Déjà au livre ? » ───────────
     await saisir('VT', 'FA-5521', [['411', '100,250', ''], ['707', '', '100,250']]);

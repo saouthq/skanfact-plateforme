@@ -735,7 +735,9 @@
     };
     // (1.390.240) Pendant un « Valider les N », le bouton le dit (un écran redessiné en cours de route ne le rend pas cliquable).
     const valider = n('prop') && !lect ? (banqueState.validation ? `<button type="button" class="btn btn-sm" data-bq-valider disabled>Rapprochement en cours…</button>`
-      : `<button type="button" class="btn btn-sm" data-bq-valider>${svgBq(BQ_IC.ok, 14)} Valider ${coches.length ? `les ${coches.length} cochées` : n('prop') > 1 ? `les ${n('prop')}` : 'la proposée'}</button>`) : '';
+      // (1.390.285, essai B n° 109) Le geste RAPPROCHE : les règlements qu'il écrit attendent au brouillard, à valider dans la
+      // Saisie. « Valider les 12 » faisait croire à des règlements validés (23 sont restés quinze jours au brouillard).
+      : `<button type="button" class="btn btn-sm" data-bq-valider title="Les règlements qu'il écrit entrent au brouillard : tu les valides avec le mois, dans la Saisie">${svgBq(BQ_IC.ok, 14)} Rapprocher ${coches.length ? `les ${coches.length} cochées` : n('prop') > 1 ? `les ${n('prop')}` : 'la proposée'}</button>`) : '';
     const groupesTab = GROUPES_BQ.map(([g, titre]) => {
       const rs = lus.filter(x => x.g === g);
       if (!rs.length || !voit(g)) return '';
@@ -1335,7 +1337,7 @@
         const remises = lot.filter(x => !x.c);
         const parts = [lot.length - remises.length ? `${lot.length - remises.length === n ? 'chacune' : lot.length - remises.length} avec l'écriture proposée` : '',
           remises.length ? (remises.length > 1 ? `${remises.length} remises avec leurs écritures` : `une remise avec ses ${remises[0].remise.length} écritures`) : '',
-          ecrites.length ? `${pl(ecrites.length, 'règlement écrit', 'règlements écrits')} au brouillard d'après ${ecrites.length > 1 ? 'leurs factures' : 'sa facture'}` : ''].filter(Boolean);
+          ecrites.length ? `${pl(ecrites.length, 'règlement écrit', 'règlements écrits')} au brouillard d'après ${ecrites.length > 1 ? 'leurs factures' : 'sa facture'}, à valider dans la Saisie` : ''].filter(Boolean);
         // Ce qui n'a pas pu se rapprocher se dit : un règlement gardé sur ce poste (sans réseau), une ligne dont la somme ne
         // fait pas la facture (elle reste « proposée », à ouvrir).
         const restees = factures.length - ecrites.length - gardees.length;
@@ -2747,7 +2749,7 @@
     const m = String(date || '').slice(0, 7);
     const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
     if (!(dc && dc.deposee)) return '';
-    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date, et sa TVA se récupère sur une déclaration suivante (À VÉRIFIER : le délai et la façon de la reporter).</span></span>`;
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date, et sa TVA se récupère sur une déclaration suivante (À VÉRIFIER : le délai et la façon de la reporter). Une vente oubliée, elle, ajoute de la TVA à payer à ce mois : une déclaration rectificative est à déposer (À VÉRIFIER avec le client), le contrôle de clôture la nommera.</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {
@@ -4210,6 +4212,7 @@
       ${guides.length ? `<div class="sa-outils">
         <select id="sa-guide" aria-label="Partir d'un guide d'écritures"><option value="">Partir d'un guide…</option>${guides.map(g => `<option value="${esc(g.id)}">${esc(g.nom)}</option>`).join('')}</select>
           <input id="sa-guide-montant" class="sa-montant" inputmode="decimal" placeholder="Montant" aria-label="Montant du guide" autocomplete="off">
+          <input id="sa-guide-montant2" class="sa-montant" inputmode="decimal" placeholder="2e montant" aria-label="Second montant du guide" autocomplete="off" hidden>
       </div>` : ''}
       ${/* 10.12.0 (U-26) — des largeurs FIXES : l'intitulé du compte apparaît pendant la frappe, et
             la grille se recalculait à chaque caractère — les colonnes sautaient sous le curseur. */''}
@@ -4691,6 +4694,9 @@
         champG.addEventListener('keydown', e => { if (e.key === 'Enter' && gs.value) { e.preventDefault(); e.stopPropagation(); gs.onchange(); } });
         champG.addEventListener('change', () => { if (gs.value && String(champG.value).trim()) gs.onchange(); });
       }
+      // (1.390.285, essai B n° 100) Le guide qui prend un 2e montant (la part carte d'un Z) l'attend après le premier.
+      const champG2 = $('#sa-guide-montant2', el);
+      if (champG2) champG2.addEventListener('keydown', e => { if (e.key === 'Enter' && gs.value) { e.preventDefault(); e.stopPropagation(); gs.onchange(); } });
       gs.onchange = () => {
         const g = K.guidesDuDossier(S, dossier).find(x => x.id === gs.value);
         if (!g) return;
@@ -4700,7 +4706,12 @@
         const champM = $('#sa-guide-montant', el);
         if (champM && montantIllisible(champM.value)) { gs.value = ''; return refus(champM, motifIllisible(champM.value)); }
         const montant = lireMontant((champM || {}).value);
-        const ecr = KC.ecritureDepuisGuide(g, { date: p.date, journal: g.journal, piece: p.piece, libelle: p.libelle, montant });
+        const l2 = (g.lignes || []).find(l => l && l.base2);
+        if (l2 && champG2 && !String(champG2.value).trim()) {
+          champG2.hidden = false; champG2.placeholder = `${l2.libelle || `Compte ${l2.compte}`}, puis Entrée`; champG2.classList.add('sa-attend'); champG2.focus(); return;
+        }
+        if (l2 && champG2 && montantIllisible(champG2.value)) { gs.value = ''; return refus(champG2, motifIllisible(champG2.value)); }
+        const ecr = KC.ecritureDepuisGuide(g, { date: p.date, journal: g.journal, piece: p.piece, libelle: p.libelle, montant, montant2: l2 && champG2 ? lireMontant(champG2.value) : 0 });
         p.journal = ecr.journal; p.libelle = ecr.libelle;
         p.lignes = ecr.lignes.map(l => ({
           compte: l.compte, libelle: l.libelle,
@@ -7062,12 +7073,14 @@
     // (1.334.0) Un client sur SkanFact n'envoie pas ses ventes ni ses achats : il les enregistre, et le cabinet les lit dans
     // ses livres (le message le lui dit). En faire une « pièce demandée » lui proposait d'en envoyer une photo ou un PDF.
     // Seuls ses relevés bancaires sont une pièce ; les demandes datées ne vivent que dans la conversation.
-    const attendus = !mois.length || !relie ? [] : [`Vos relevés bancaires ${K.de(lesMois)}`];
+    // (1.390.285, essai B n° 96) Un client de caisse (un café) envoie ses tickets Z en photo, et n'a pas toujours de relevé
+    // suivi : la relance les propose aussi (pas cochés d'office), et son texte ne dit plus « seuls vos relevés ».
+    const attendus = !mois.length || !relie ? [] : [`Vos relevés bancaires ${K.de(lesMois)}`, `Vos tickets Z de caisse ${K.de(lesMois)}`];
     const bonjour = D.contact ? `Bonjour ${String(D.contact).split(' ')[0]}` : 'Bonjour';
     const texte = o.texte || (!mois.length
       ? `${bonjour}, `
       : relie
-        ? `${bonjour}, pour tenir votre comptabilité à jour, il me manque vos pièces ${K.de(lesMois)}${o.retard || ''}. Il vous suffit d'enregistrer vos ventes et vos achats dans SkanFact : je les vois dans vos livres dès qu'ils y sont, sans rien avoir à m'envoyer. Seuls vos relevés bancaires sont à joindre. Bien à vous, ${signe}`
+        ? `${bonjour}, pour tenir votre comptabilité à jour, il me manque vos pièces ${K.de(lesMois)}${o.retard || ''}. Il vous suffit d'enregistrer vos ventes et vos achats dans SkanFact : je les vois dans vos livres dès qu'ils y sont, sans rien avoir à m'envoyer. Ce qui n'y est pas (vos relevés bancaires, vos tickets Z de caisse s'il y en a), envoyez-le-moi en photo ou en PDF, en réponse à ce message. Bien à vous, ${signe}`
         : `${bonjour}, pour tenir votre comptabilité à jour, il me manque vos pièces ${K.de(lesMois)}${o.retard || ''} : vos factures de ventes et d'achats, et vos relevés bancaires. Envoyez-les-moi en photo ou en PDF, en réponse à ce message. Bien à vous, ${signe}`);
     const sujet = mois.length ? `Il me manque vos pièces ${K.de(lesMois)}` : `Un mot de ${signe}`;
     // Dans deux jours, au calendrier du poste (jamais un instant converti par toISOString : à Tunis, entre minuit et une
@@ -7097,7 +7110,7 @@
     modal(`<h2>${esc(o.titre || (mois.length ? `Relancer ${D.name}` : `Écrire à ${D.name}`))}</h2><p class="muted pc-m-sous">Choisis par où il part, relis le message, change ce que tu veux.</p>
       <div class="field"><span class="ec-lab">Par où</span><div class="pc-chips ec-par" role="group" aria-label="Par où">${CHEMINS.map(([k, t, s]) => `<button type="button" data-ec-par="${k}" aria-pressed="${k === par}"${k === 'fil' && !relie ? ' disabled' : ''}><b>${t}</b><small>${s}</small></button>`).join('')}</div></div>
       <label class="field" id="ec-mail-l"${par === 'mail' ? '' : ' hidden'}><span>Adresse e-mail</span><input type="email" id="ec-mail" value="${esc(D.email || '')}" placeholder="adresse@client.tn"></label>
-      ${attendus.length ? `<div class="field" id="ec-att-l"${par === 'fil' ? '' : ' hidden'}><span>Ce qu'on attend</span><span class="ec-dems">${attendus.map((t, i) => `<label><input type="checkbox" data-ec-att="${i}" checked> ${esc(t)}</label>`).join('')}</span></div>
+      ${attendus.length ? `<div class="field" id="ec-att-l"${par === 'fil' ? '' : ' hidden'}><span>Ce qu'on attend</span><span class="ec-dems">${attendus.map((t, i) => `<label><input type="checkbox" data-ec-att="${i}"${i === 0 ? ' checked' : ''}> ${esc(t)}</label>`).join('')}</span></div>
       <label class="field" id="ec-pour-l"${par === 'fil' ? '' : ' hidden'}><span>Pour le</span><input type="date" id="ec-pour" value="${pour}" min="${K.today()}"></label>` : ''}
       <div class="field"><span>Le message <button type="button" class="pc-lien" id="ec-modele">Partir d'un modèle…</button></span><textarea class="pc-txt" id="ec-msg" rows="6" maxlength="4000" aria-label="Le message">${esc(texte)}</textarea></div>
       <p class="pc-note"><span id="ec-par-note">${NOTES[par]}</span>${mois.length ? ' Sa ligne dira « relancé aujourd\'hui ».' : ''} Tu l'as appelé ? <button type="button" class="pc-lien" id="ec-appel">Noter un appel comme relance</button>${relie && !tournee ? `<span id="ec-conv-l"${par === 'fil' ? '' : ' hidden'}> Un fichier à joindre ? <button type="button" class="pc-lien" id="ec-conv">Écrire plutôt dans la conversation</button></span>` : ''}</p>
@@ -8138,6 +8151,7 @@
       <td><input data-k="montant" class="num montant" inputmode="decimal" value="${esc(montantDuGuide(l.montant))}" placeholder="fixe"></td>
       <td><input data-k="taux" class="r" inputmode="decimal" value="${esc(tauxDuGuide(l.taux))}" placeholder="%"></td>
       <td class="nw"><label class="check"><input type="checkbox" data-k="base" ${l.base ? 'checked' : ''}> base</label></td>
+      <td class="nw"><label class="check"><input type="checkbox" data-k="base2" ${l.base2 ? 'checked' : ''}> 2e montant</label></td>
       <td class="nw"><label class="check"><input type="checkbox" data-k="solde" ${l.solde ? 'checked' : ''}> solde</label></td>
       <td class="sa-sup"><button type="button" class="btn btn-sm" data-sup="${i}" aria-label="Retirer cette ligne">✕</button></td>
     </tr>`).join('');
@@ -8151,10 +8165,10 @@
        <h3 class="mt">Les lignes ${info('sa.guideLigne')}</h3>
        <div class="scroll-x"><table class="list compact sa-table"><thead><tr>
          <th class="nw">Compte</th><th>Libellé</th><th class="nw">Sens</th><th class="r nw">Montant</th>
-         <th class="r nw">Taux</th><th class="nw"></th><th class="nw"></th><th></th></tr></thead>
+         <th class="r nw">Taux</th><th class="nw"></th><th class="nw"></th><th class="nw"></th><th></th></tr></thead>
        <tbody id="g-lignes">${lignesHtml()}</tbody></table></div>
        <div class="modal-actions" style="justify-content:flex-start"><button type="button" class="btn btn-sm" id="g-add">Ajouter une ligne</button></div>
-       <p class="muted small">« base » = le montant que tu tapes. « taux » = un pourcentage de ce montant. « solde » = ce qu'il manque pour que la pièce tombe juste — une seule ligne peut le porter.</p>
+       <p class="muted small">« base » = le montant que tu tapes. « taux » = un pourcentage de ce montant. « 2e montant » = un second montant tapé à la saisie, après le premier (la part payée par carte d'un Z de caisse, le reste allant en caisse par « solde »). « solde » = ce qu'il manque pour que la pièce tombe juste — une seule ligne peut le porter.</p>
        <div class="modal-actions">
          ${existe ? '<button class="btn btn-danger" id="g-sup">Supprimer ce guide</button>' : ''}
          <button class="btn" id="no" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`,

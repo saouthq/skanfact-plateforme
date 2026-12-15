@@ -215,6 +215,8 @@ describe('la Comptabilité 1.301.0 : le grossiste et sa comptable', () => {
     await fen.getByRole('button', { name: 'Clôturer', exact: true }).click();
     await expect.poll(async () => lire('#toast')).toMatch(/^septembre 2026 clôturé Le dire à mon comptable/);
     expect(await p.locator('#clot-cabinet').innerText()).not.toContain('Clôture-les aussi');
+    // (1.390.285, essai B n° 112) Octobre, prochain mois à clôturer : ce qui attend au brouillard du cabinet se dit aussi.
+    await expect.poll(async () => net(await p.locator('#c-body').innerText()), { timeout: 15_000 }).toMatch(/\d+ écritures? attendent? la validation de ton cabinet Datées? de octobre 2026, (elles sont|elle est) encore au brouillard de ses livres : ta clôture ne (les|la) fige pas\. Demande-lui où il en est\./);
     await p.locator('#toast-undo').click();
     await expect.poll(async () => net(await p.locator('#msg-racine textarea').first().inputValue()), { timeout: 10_000 }).toBe('Bonjour, j\'ai clôturé jusqu\'au 30/09/2026 : mes pièces jusqu\'à cette date ne bougeront plus.');
     await p.getByRole('button', { name: 'Envoyer', exact: true }).click();

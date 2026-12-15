@@ -80,6 +80,8 @@ describe('la maquette des Réglages (14/12/2026)', () => {
     const x = await monter();
     const { p, erreurs } = await ouvrir(x, '#/parametres');
     expect(net(await p.locator('#view h1').first().innerText())).toBe('Réglages');
+    // (1.390.285, Skander 15/12) Ouverts depuis leur adresse, les Réglages replient la barre : une seule colonne de menus.
+    await expect.poll(() => p.evaluate(() => document.body.classList.contains('barre-repliee'))).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-0-ensemble.png') });
     // Le compte et sa liste disent le même chiffre : trois gestes montrés, et ce qui reste au-delà dit.
     const annonce = Number((net(await p.locator('#rg h2').filter({ hasText: /^Encore \d+ gestes?/ }).first().innerText()).match(/\d+/) || ['0'])[0]);

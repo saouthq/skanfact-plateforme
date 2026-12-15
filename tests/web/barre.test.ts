@@ -310,6 +310,21 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     await p.locator('#view h1').first().click();
     await p.keyboard.press('[');
     await expect.poll(() => barreDroite(p), { timeout: 5_000 }).toBe(266);
+    // (1.390.285, Skander 15/12) Les Réglages ont leur propre colonne : la barre se replie le temps des Réglages, se rouvre en
+    // sortant, et le choix retenu (dépliée) ne change pas.
+    await p.evaluate(() => { location.hash = '#/parametres'; });
+    await expect.poll(() => barreDroite(p), { timeout: 5_000 }).toBe(68);
+    await p.evaluate(() => { location.hash = '#/parametres/modele'; });
+    await p.waitForTimeout(300);
+    expect(await barreDroite(p)).toBe(68);
+    // Une page « Bêta » porte sa pastille dans la barre : repliée, elle débordait sur l'icône. Le témoin est posé ici,
+    // l'exemple n'ayant aucune page en bêta.
+    await p.evaluate(() => { document.querySelector('#barre .lien')?.insertAdjacentHTML('beforeend', ' <span class="pastille-beta" data-temoin>Bêta</span>'); });
+    expect(await p.locator('#barre .lien .pastille-beta[data-temoin]').count()).toBe(1);
+    expect(await p.locator('#barre .lien .pastille-beta:visible, #barre .lien .pastille-avenir:visible').count()).toBe(0);
+    await p.evaluate(() => { document.querySelector('[data-temoin]')?.remove(); location.hash = '#/dashboard'; });
+    await expect.poll(() => barreDroite(p), { timeout: 5_000 }).toBe(266);
+    await p.locator('#view h1').first().click();
     // « ? » : les raccourcis ; Échap les ferme.
     await p.keyboard.press('?');
     await expect.poll(() => p.locator('.sb-raccourcis').isVisible(), { timeout: 5_000 }).toBe(true);

@@ -5298,6 +5298,10 @@
   // Un brouillon qu'on ne pourra pas émettre tel quel le dit sous son nom : sa date tombe dans un mois clôturé, ou précède
   // la dernière pièce émise de son année (la numérotation ne serait plus chronologique, la fenêtre d'émission le dit aussi).
   function lfNoteBrouillon(d, dernieres) {
+    // (1.390.285, essai B n° 104) Un brouillon qui double une facture émise (même client, même montant, à 60 jours) le
+    // dit dans la liste, avec le geste qui le retire ; la tuile ne le compte plus « en attente d'émission ».
+    const jum = d.type === 'facture' && d.clientId && d.date ? jumelleDe(d, C.computeTotals(d, company()).netToPay) : null;
+    if (jum) return { texte: `double ${jum.number} du ${lfJm(jum.date)}`, double: jum };
     if (d.date && C.isClosedDate(data, d.date)) return { texte: 'mois clôturé : à redater', redater: true };
     const last = dernieres[`${d.type}-${(d.date || '').slice(0, 4)}`];
     if (last && d.date && last.date > d.date) return { texte: `à redater : sa date précède ${last.number} du ${lfJm(last.date)}`, redater: true, last };
@@ -5456,7 +5460,8 @@
       const on = st => s.st === st && !s.year && !s.q;
       const devises = enc.filter(d => cur(d) !== base && lfReste(d) > 0);
       const dernieres = lfDernieres();
-      const aRedater = brl.map(d => lfNoteBrouillon(d, dernieres)).filter(n => n.redater);
+      const notesBrl = brl.map(d => lfNoteBrouillon(d, dernieres)), aRedater = notesBrl.filter(n => n.redater);
+      const doublons = brl.filter((d, i) => notesBrl[i].double), brlVrais = brl.filter((d, i) => !notesBrl[i].double);
       const m = n => C.money(n, '', C.decimalsFor(base));
       return `<div class="tuiles${ttn ? '' : ' trois'}" id="lf-tuiles">
         <button type="button" class="tuile large" data-tuile="à encaisser" aria-pressed="${on('à encaisser')}"><span class="tu-t">À encaisser <span class="mu">· ${C.estLiberal(company()) ? pl(enc.length, 'note', 'notes') : pl(enc.length, 'facture')}, toutes années</span></span><b class="tu-m">${m(tot)} <small>${h(base)}</small></b>
@@ -5465,7 +5470,7 @@
         <button type="button" class="tuile alerte" data-tuile="retard" aria-pressed="${on('retard')}"><span class="tu-t">En retard <span class="mu">· ${C.estLiberal(company()) ? pl(ret.length, 'note', 'notes') : pl(ret.length, 'facture')}</span></span><b class="tu-m">${m(enRet)} <small>${h(base)}</small></b>
           <span class="ages">${tr.map(([n, x]) => `<span><small>${n}</small><i><b style="width:${Math.round(x / maxTr * 100)}%"></b></i><em>${x ? m(x) : '—'}</em></span>`).join('')}</span></button>
         ${ttn ? `<div class="tuile fixe" id="lf-signer"><span class="tu-t">${lfIc('cadenas', 14)} <span class="tu-t-texte">El Fatoora</span></span><div class="tu-corps" id="sg-a-signer"><b class="tu-m">&nbsp;</b><span class="tu-s">&nbsp;</span></div></div>` : ''}
-        <button type="button" class="tuile" data-tuile="brouillon" aria-pressed="${on('brouillon')}"><span class="tu-t">Brouillons <span class="mu">· pas encore numérotés</span></span><b class="tu-m">${brl.length}</b><span class="tu-s">${m(brl.reduce((a, d) => a + versBase(d, C.computeTotals(d, company()).netToPay), 0))} ${h(base)} en attente d'émission</span>${aRedater.length ? `<span class="tu-s ambre">${aRedater.length} à redater${aRedater[0].last ? ` : ${aRedater.length > 1 ? 'leur date précède' : 'sa date précède'} ${h(aRedater[0].last.number)} du ${lfJm(aRedater[0].last.date)}` : ''}</span>` : ''}</button>
+        <button type="button" class="tuile" data-tuile="brouillon" aria-pressed="${on('brouillon')}"><span class="tu-t">Brouillons <span class="mu">· pas encore numérotés</span></span><b class="tu-m">${brl.length}</b><span class="tu-s">${m(brlVrais.reduce((a, d) => a + versBase(d, C.computeTotals(d, company()).netToPay), 0))} ${h(base)} en attente d'émission</span>${doublons.length ? `<span class="tu-s ambre" id="lf-brl-doublons">${doublons.length > 1 ? `${doublons.length} doublent une facture émise` : `1 double ${h(notesBrl[brl.indexOf(doublons[0])].double.number)}`} : à supprimer</span>` : ''}${aRedater.length ? `<span class="tu-s ambre">${aRedater.length} à redater${aRedater[0].last ? ` : ${aRedater.length > 1 ? 'leur date précède' : 'sa date précède'} ${h(aRedater[0].last.number)} du ${lfJm(aRedater[0].last.date)}` : ''}</span>` : ''}</button>
       </div>`;
     }
 
@@ -5508,7 +5513,7 @@
       const peutPayer = d.type === 'facture' && num && st !== 'annulée' && r > 0.0005;
       return `<tr class="clickable${num ? '' : ' brl'}${choisie ? ' choisie' : ''}" data-id="${h(d.id)}">
         <td class="cx">${num ? `<input type="checkbox" data-x="${h(d.id)}" aria-label="Choisir ${h(num)}"${choisie ? ' checked' : ''}>` : ''}</td>
-        <td class="cn"><span class="num">${num ? h(num) : 'Brouillon'}</span>${d.type === 'avoir' ? '<span class="tag">Avoir</span>' : ''}${pj.length ? `<span class="pj" role="img" aria-label="${h(pjDit)}" title="${h(pjDit)}">${lfIc('epingle', 13)}${pj.length}</span>` : ''}${note ? `<small class="${note.redater ? 'ambre' : 'mu'}">${h(note.texte)}</small>` : ''}</td>
+        <td class="cn"><span class="num">${num ? h(num) : 'Brouillon'}</span>${d.type === 'avoir' ? '<span class="tag">Avoir</span>' : ''}${pj.length ? `<span class="pj" role="img" aria-label="${h(pjDit)}" title="${h(pjDit)}">${lfIc('epingle', 13)}${pj.length}</span>` : ''}${note ? `<small class="${note.redater || note.double ? 'ambre' : 'mu'}">${h(note.texte)}${note.double && !enLecture('documents') ? ` · <button type="button" class="btn-lien" data-suppr-double="${h(d.id)}">Supprimer ce brouillon</button>` : ''}</small>` : ''}</td>
         <td class="cl"><span class="cl-i">${pastilleClient(d.clientId)}<span><b>${h(nomClientPiece(d) || '—')}</b>${d.subject ? `<small>${h(d.subject)}</small>` : ''}${justifTrouve(d.attachments, s.q)}${parMontant ? `<small class="trouve">${lfIc('recherche', 12)} trouvée par son montant</small>` : ''}</span></span></td>
         <td class="cd nw">${C.fmtDate(d.date)}</td>
         <td class="ech">${lfEcheance(d, st, etat)}</td>
@@ -5534,8 +5539,10 @@
       // Sans tri choisi, la liste se range par mois ; chaque mois dit ce qu'il contient (sur TOUTE la sélection, pas la page).
       const cle = d => (d.number && d.status !== 'brouillon' ? (d.date || '').slice(0, 7) : 'brouillons');
       const groupes = {};
-      sorted.forEach(d => { const k = cle(d); const g = groupes[k] || (groupes[k] = { n: 0, m: 0 }); g.n++; g.m += versBase(d, d.number ? montantDeListe(d) : C.computeTotals(d, company()).netToPay); });
-      const tete = k => { const g = groupes[k]; return `<tr class="mois"><td colspan="${nb - 2}"><b>${k === 'brouillons' ? 'Brouillons' : `${LF_MOIS[+k.slice(5) - 1] || ''} ${k.slice(0, 4)}`}</b> <span>${pl(g.n, 'pièce')} · ${C.money(g.m, base)}${k === 'brouillons' ? ' en attente' : ' nets'}</span></td><td class="cd"></td><td class="ech"></td></tr>`; };
+      // (1.390.285, essai B n° 104) Un brouillon qui double une facture émise ne s'additionne pas à ce qui attend : il se compte à part.
+      const enDouble = d => !d.number && d.type === 'facture' && d.clientId && d.date && jumelleDe(d, C.computeTotals(d, company()).netToPay);
+      sorted.forEach(d => { const k = cle(d); const g = groupes[k] || (groupes[k] = { n: 0, m: 0, d: 0 }); g.n++; if (k === 'brouillons' && enDouble(d)) g.d++; else g.m += versBase(d, d.number ? montantDeListe(d) : C.computeTotals(d, company()).netToPay); });
+      const tete = k => { const g = groupes[k]; return `<tr class="mois"><td colspan="${nb - 2}"><b>${k === 'brouillons' ? 'Brouillons' : `${LF_MOIS[+k.slice(5) - 1] || ''} ${k.slice(0, 4)}`}</b> <span>${pl(g.n, 'pièce')} · ${C.money(g.m, base)}${k === 'brouillons' ? ` en attente${g.d ? ` · ${g.d} en double` : ''}` : ' nets'}</span></td><td class="cd"></td><td class="ech"></td></tr>`; };
       const dernieres = lfDernieres();
       let dernier = null;
       const corps = paged.rows.map(d => { const k = cle(d); const t = !s.sort && k !== dernier ? tete(k) : ''; dernier = k; return t + ligne(d, dernieres); }).join('');
@@ -5708,6 +5715,7 @@
       const tout = $('input[data-xtout]', w);
       if (tout) tout.onchange = () => { $$('input[data-x]', w).forEach(x => { if (tout.checked) s.sel.add(x.dataset.x); else s.sel.delete(x.dataset.x); }); draw(); };
       $$('[data-enc]', w).forEach(b => b.onclick = () => { const d = docById(b.dataset.enc); if (d) paymentForm(d, redessiner); });
+      $$('[data-suppr-double]', w).forEach(b => b.onclick = () => { const d = docById(b.dataset.supprDouble); if (d) supprimerPiece(d, redessiner); });
       bindRowMenus(w, id => actionsFacture(docById(id), redessiner), id => {
         const d = docById(id); if (!d) return '';
         return [d.number || 'Brouillon', d.clientId || d.passage ? nomClientPiece(d) : ''].filter(Boolean).join(' · ');

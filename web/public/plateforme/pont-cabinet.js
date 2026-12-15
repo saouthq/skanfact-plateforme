@@ -1887,7 +1887,7 @@
         id: String(g.id), nom: String(g.nom).trim(), journal: String(g.journal).trim().toUpperCase(),
         lignes: (g.lignes || []).filter((/** @type {any} */ l) => l && String(l.compte || '').trim()).map((/** @type {any} */ l) => ({
           compte: String(l.compte).trim(), libelle: String(l.libelle || '').trim(), sens: l.sens,
-          montant: decimal(l.montant, 3), taux: decimal(l.taux, 6), base: !!l.base, solde: !!l.solde,
+          montant: decimal(l.montant, 3), taux: decimal(l.taux, 6), base: !!l.base, solde: !!l.solde, ...(l.base2 ? { base2: true } : {}),
         })),
       }));
       const contenu = { ...reglages.contenu, guides: aEcrire };

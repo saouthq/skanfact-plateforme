@@ -50,6 +50,25 @@ describe('les contrôles avant clôture regardent les déclarations comme un com
     expect(de(KC.controlesCloture(livre, { aujourdhui: '2026-11-16' }), 'declarations').ok).toBe(true);
   });
 
+  // (1.390.285, essai B n° 110) Une déclaration déposée dont le mois n'a reçu AUCUNE pièce depuis le dépôt et qui
+  // diffère du calcul d'aujourd'hui : l'écart vient d'une règle ajoutée depuis (la TFP), pas d'une saisie — et l'écran le dit.
+  it('un écart sans pièce saisie depuis le dépôt se dit venir du calcul ; une pièce saisie après le ramène à la rectificative', () => {
+    const livre = KC.livreVide('d1', 2026);
+    const v = { ...vente('v1', 1, '2026-10-12'), valideeLe: Date.parse('2026-10-15T09:00:00Z') };
+    livre.ecritures.push(v);
+    livre.declarations.push({ type: 'mensuelle', periode: '2026-10', ecritureId: '', cases: { tvaCollectee: { montant: '13.000' } }, deposee: { le: '2026-11-10' } });
+    const d = de(KC.controlesCloture(livre, { aujourdhui: '2026-12-02' }), 'declarations');
+    expect(d.ok).toBe(false);
+    expect(d.detail).toContain('1 déclaration déposée diffère du calcul d\'aujourd\'hui sans qu\'aucune pièce du mois n\'ait été saisie ni validée depuis le dépôt : octobre 2026');
+    expect(d.detail).toContain('L\'écart vient d\'une règle de calcul ajoutée depuis, pas d\'une saisie');
+    expect(d.detail).not.toContain('ne correspond plus au livre');
+    // Une vente d'octobre validée APRÈS le dépôt : l'écart vient d'elle, la rectificative se demande.
+    livre.ecritures.push({ ...vente('v2', 2, '2026-10-20'), valideeLe: Date.parse('2026-11-20T09:00:00Z') } as Ecr);
+    const d2 = de(KC.controlesCloture(livre, { aujourdhui: '2026-12-02' }), 'declarations');
+    expect(d2.detail).toContain('1 déclaration déposée ne correspond plus au livre : octobre 2026');
+    expect(d2.detail).not.toContain('règle de calcul ajoutée');
+  });
+
   it('l\'écran donne la date du jour au contrôle (sans elle, le mois en cours se réclame encore)', () => {
     const pont = lireEcran('plateforme/pont-cabinet.js');
     expect(pont).toMatch(/controlesCloture\(livre, \{ aujourdhui: .*CabCore\.today\(\) \}\)/);

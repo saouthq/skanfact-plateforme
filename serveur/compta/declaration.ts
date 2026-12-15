@@ -42,7 +42,7 @@ export function routesDeclaration(ctx: Contexte): Route<never>[] {
       const annee = Number(query.annee);
       if (!Number.isInteger(annee) || annee < 1900 || annee > 2999) return champInvalide('annee', t('compta.champ.annee'));
       const lignes = (await tx.query(`select d.id, d.type, d.periode, d.cases, d.preparee_le, coalesce(u.nom, '') par,
-          to_char(d.deposee_le, 'YYYY-MM-DD') deposee_le, coalesce(ud.nom, '') deposee_par, d.deposee_reference,
+          to_char(d.deposee_le, 'YYYY-MM-DD') deposee_le, coalesce(ud.nom, '') deposee_par, d.deposee_reference, to_char(d.premier_depot_le, 'YYYY-MM-DD') premier_depot_le,
           to_char(d.payee_le, 'YYYY-MM-DD') payee_le, coalesce(up.nom, '') payee_par,
           case when compta.ecriture_vivante(d.ecriture) then d.ecriture end ecriture
           from compta.declaration d left join socle.utilisateur u on u.id = d.preparee_par
@@ -54,7 +54,9 @@ export function routesDeclaration(ctx: Contexte): Route<never>[] {
             id: d.id, type: d.type, periode: d.periode,
             cases: Object.fromEntries(Object.entries(d.cases as Record<string, number | null>).map(([k, v]) => [k, v === null ? null : versTexte(BigInt(v), 3)])),
             prepareeLe: d.preparee_le, par: d.par,
-            deposee: { le: d.deposee_le ?? '', par: d.deposee_le ? d.deposee_par : '', reference: d.deposee_reference },
+            // Le premier dépôt, quand le dépôt a été annulé puis refait à une autre date (0258, essai B n° 108).
+            deposee: { le: d.deposee_le ?? '', par: d.deposee_le ? d.deposee_par : '', reference: d.deposee_reference,
+              ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },
             payee: { le: d.payee_le ?? '', par: d.payee_le ? d.payee_par : '' },
             ecriture: d.ecriture ?? null,
           })),

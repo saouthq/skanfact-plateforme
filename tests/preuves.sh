@@ -2404,10 +2404,10 @@ prouver "une déclaration refaite qui s'ajoute" $M24 \
     update compta.declaration set cases" "  if false then
     update compta.declaration set cases" \
   "$DC1"
-prouver "payée sans être déposée" $M24 \
+prouver "payée sans être déposée" base/migrations/0258_premier_depot_de_la_declaration.sql \
   "  if p_quoi = 'payee' and p_le is not null and d.deposee_le is null then" "  if false then" \
   "$DC1"
-prouver "le paiement qui tombe avec le dépôt, sans le dire" $M24 \
+prouver "le paiement qui tombe avec le dépôt, sans le dire" base/migrations/0258_premier_depot_de_la_declaration.sql \
   "    v_aussi := p_le is null and d.payee_le is not null;" "    v_aussi := false;" \
   "$DC1"
 prouver "les déclarations d'une voisine lues" $M24 \
@@ -2437,7 +2437,7 @@ begin
   perform compta.exiger_declarer(p_entreprise);" "declare d compta.declaration; v_id uuid; k text; v jsonb;
 begin" \
   "$DC2"
-prouver "pointer sans le garde, dans la base" $M24 \
+prouver "pointer sans le garde, dans la base" base/migrations/0258_premier_depot_de_la_declaration.sql \
   "declare d compta.declaration; v_aussi boolean := false;
 begin
   perform compta.exiger_declarer(p_entreprise);" "declare d compta.declaration; v_aussi boolean := false;
@@ -21321,7 +21321,7 @@ prouver 'messages 34 : la relance envoyée de la conversation ne se note pas sur
   "if (apresEnvoiPrepare) { const f = apresEnvoiPrepare;" "if (false) { const f = apresEnvoiPrepare;" \
   '(1.175.0) une personne physique à son jour, le portail, la relance notée sur la fiche'
 prouver 'messages 35 : les pièces demandées parlent du client à la troisième personne' modules/socle/ecrans/cabinet/app-2.js \
-  "[\`Vos relevés bancaires \${K.de(lesMois)}\`]" "[\`Ses relevés bancaires \${K.de(lesMois)}\`]" \
+  "[\`Vos relevés bancaires \${K.de(lesMois)}\`, \`Vos tickets Z" "[\`Ses relevés bancaires \${K.de(lesMois)}\`, \`Vos tickets Z" \
   'au bureau : la déclaration en retard, relancer un client'
 prouver 'messages 36 : la conversation ouverte d'\''une relance ne ramène pas aux Échéances' modules/socle/ecrans/cabinet/app-2.js \
   "[/^#\/echeances/, 'Revenir aux Échéances']" "[/^#\/zz/, 'Revenir aux Échéances']" \
@@ -27019,7 +27019,7 @@ prouver 'relances 1.334.0 t : la page d'\''où l'\''on relance ne se redessine p
   ' else if (/^#\/(relances|production|dossiers)(\/|$)/.test(location.hash) && !tournee) render();' '' \
   "$REL1334W1"
 prouver 'relances 1.334.0 u : un client sur SkanFact se voit demander ses ventes et ses achats en pièce' modules/socle/ecrans/cabinet/app-2.js \
-  'const attendus = !mois.length || !relie ? [] : [`Vos relevés bancaires ${K.de(lesMois)}`];' 'const attendus = !mois.length || !relie ? [] : [`Vos ventes et vos achats ${K.de(lesMois)}, enregistrés dans SkanFact`, `Vos relevés bancaires ${K.de(lesMois)}`];' \
+  'const attendus = !mois.length || !relie ? [] : [`Vos relevés bancaires ${K.de(lesMois)}`, `Vos tickets Z' 'const attendus = !mois.length || !relie ? [] : [`Vos ventes et vos achats ${K.de(lesMois)}, enregistrés dans SkanFact`, `Vos relevés bancaires ${K.de(lesMois)}`, `Vos tickets Z' \
   "$REL1334W1"
 prouver 'relances 1.334.0 v : la relance ne dit pas la pièce déjà demandée' modules/socle/ecrans/cabinet/app-2.js \
   'const deja = r && Array.isArray(r.deja) ? r.deja.length : 0, neuves' 'const deja = 0, neuves' \
@@ -36504,6 +36504,71 @@ prouver $'V10IU l\'accueil ne dit pas les factures déjà encaissées par le cab
   $'const dejaCabinet = voitFactures ? lfANoterPayees().filter(' \
   $'const dejaCabinet = false ? lfANoterPayees().filter(' \
   $'noter payées, d\'un geste'
+prouver $'V10IV le bouton de la banque dit « Valider » pour ce qui n\'écrit qu\'au brouillard' modules/socle/ecrans/cabinet/app-2.js \
+  $'${svgBq(BQ_IC.ok, 14)} Rapprocher ${coches' \
+  $'${svgBq(BQ_IC.ok, 14)} Valider ${coches' \
+  $'la remise se rapproche et se lettre d\'un geste'
+prouver $'V10IW les salaires payés ne répondent pas à la demande du cabinet' modules/declarations/pont/entreprise.js \
+  $'      if (!ouverte) return false;
+      await appel(\'POST\', \'/messages\', { cote: \'entreprise\', texte, repondA: ouverte.id, ecrite: true });
+      return true;
+    } catch { return false; }
+  };
+})();' \
+  $'      if (!ouverte) return false;
+      return true;
+    } catch { return false; }
+  };
+})();' \
+  $'les salaires du mois marqués payés répondent à la demande du cabinet'
+prouver $'V10IX un dépôt annulé puis refait perd la date du premier dépôt' base/migrations/0258_premier_depot_de_la_declaration.sql \
+  $'      premier_depot_le = coalesce(premier_depot_le, p_le),' \
+  $'      premier_depot_le = p_le,' \
+  $'une période a une déclaration'
+prouver $'V10IY un écart sans saisie après le dépôt se dit encore « rectificative »' modules/socle/moteur/compta-1.js \
+  $'const parCalcul = deposees0.filter(x => !touchApres(x)), deposees = deposees0.filter(x => touchApres(x));' \
+  $'const parCalcul = [], deposees = deposees0;' \
+  $'un écart sans pièce saisie depuis le dépôt se dit venir du calcul'
+prouver $'V10IZ un brouillon qui double une facture émise compte « en attente d\'émission »' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (jum) return { texte: `double ${jum.number} du ${lfJm(jum.date)}`, double: jum };
+' \
+  $'' \
+  $'les tuiles comptent comme la liste'
+prouver $'V10JA la clôture de la gérante ignore le brouillard du cabinet' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (nBrl) checks.push(' \
+  $'      if (false) checks.push(' \
+  $'un grossiste, deux mois, sa comptable'
+prouver $'V10JB un guide n\'a qu\'un montant : la part carte d\'un Z ne se tape pas' modules/socle/moteur/compta-1.js \
+  $'      else if (l.base2) m = round3(nombreDuGuide(c.montant2));
+' \
+  $'' \
+  $'créer un guide, s\'en servir dans la saisie'
+prouver $'V10JC la relance n\'offre pas les tickets Z d\'un client de caisse' modules/socle/ecrans/cabinet/app-2.js \
+  $', `Vos tickets Z de caisse ${K.de(lesMois)}`];' \
+  $'];' \
+  $'Relances : la phrase de la page'
+prouver $'V10JD le second montant du guide ne s\'enregistre pas au serveur' web/public/plateforme/pont-cabinet.js \
+  $' solde: !!l.solde, ...(l.base2 ? { base2: true } : {}),' \
+  $' solde: !!l.solde,' \
+  $'créer un guide, s\'en servir dans la saisie'
+prouver $'V10JE l\'échéance d\'une déclaration redéposée dit la date du second dépôt' serveur/compta/declaration.ts \
+  $'              ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },' \
+  $'              },' \
+  $'une période a une déclaration'
+prouver $'V10JF les Réglages gardent la barre dépliée à côté de leur colonne' web/public/plateforme/barre.js \
+  $'const ici = !auCabinet() && /^#\\/(parametres|reglages)(\\/|$)/.test(location.hash)' \
+  $'const ici = false && /^#\\/(parametres|reglages)(\\/|$)/.test(location.hash)' \
+  $'chaque page s\'ouvre depuis son adresse'
+prouver $'V10JG la barre repliée sur Réglages ne se rouvre pas en sortant' web/public/plateforme/barre.js \
+  $'    else if (!ici && b.classList.contains(\'repliee-reglages\')) { b.classList.remove(\'barre-repliee\', \'repliee-reglages\'); boutonReplier(false); }
+' \
+  $'' \
+  $'repliée et au clavier'
+prouver $'V10JH « Bêta » déborde sur l\'icône de la barre repliée' web/public/plateforme/barre.css \
+  $'body.barre-repliee #barre .lien .pastille-beta, body.barre-repliee #barre .lien .pastille-avenir { display: none !important; }
+' \
+  $'' \
+  $'repliée et au clavier'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

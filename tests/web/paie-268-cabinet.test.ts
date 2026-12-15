@@ -161,6 +161,30 @@ describe('la paie 1.268.0 : avec un cabinet, chaque étape dit qui la fait', () 
     expect(erreurs).toEqual([]);
   }, 120_000);
 
+  // (1.390.285, essai B n° 106) La demande du cabinet « Payer les salaires de … » se ferme quand la gérante marque le mois payé
+  // (elle restait « En attente de toi », relancée, et l'accueil lui reprochait une pièce en retard).
+  it('les salaires du mois marqués payés répondent à la demande du cabinet qui les attendait', async () => {
+    const x = await monter('seule');
+    const email = `cab-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Anis', motDePasse: 'Un-bon-mot-de-passe' });
+    const ja = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    await api('POST', '/moi/code', ja, { methode: 'application' });
+    const c = await api('POST', '/cabinets', ja, { nom: 'Cabinet Ennour' });
+    const mandat = String((await api('POST', `/entreprises/${x.ent}/mandat`, x.j, { codeCabinet: String(c.corps.code) })).corps.mandat);
+    expect((await api('POST', `/cabinets/${String(c.corps.id)}/mandats/${mandat}/accepter`, ja)).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${x.ent}/messages`, ja, { cote: 'cabinet', texte: '', demande: `Payer les salaires ${x.nom === 'avril' || x.nom === 'août' || x.nom === 'octobre' ? 'd\'' : 'de '}${x.nom}` })).statut).toBe(201);
+    const ouverte = async () => ((await api('GET', `/entreprises/${x.ent}/messages?cote=cabinet`, ja)).corps.messages as { demande?: { texte: string; recueLe: string | null } }[])
+      .filter((m) => m.demande && /salaires/i.test(m.demande.texte)).map((m) => !!m.demande?.recueLe);
+    expect(await ouverte()).toEqual([false]);
+    const p = await ouvrir(x);
+    await leMois(p, x);
+    await p.locator('#p-sous [data-sous="payer"]').click();
+    await p.locator('#p-payer').click();
+    await p.locator('#modal-root #ps-payer').click();
+    await expect.poll(ouverte, { timeout: 15_000 }).toEqual([true]);
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   // (1.270.0) Skander, 04/11 : « es ce que t'as pensé aux personnes qui n'ont pas un comptable sur SkanFact ». Une
   // entreprise en paie tenue quitte son cabinet : ses anciens bulletins portent encore l'accord du cabinet, mais plus
   // personne ne prépare ses bulletins. La paie redevient la sienne : « Établir », sans « ton comptable » ni envoi.

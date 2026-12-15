@@ -498,10 +498,22 @@
   // ── 4. La barre repliée, les raccourcis, la visite ──
   function replier(oui = !document.body.classList.contains('barre-repliee')) {
     document.body.classList.toggle('barre-repliee', oui);
+    document.body.classList.remove('repliee-reglages');
     ecrire('barreRepliee', oui);
+    boutonReplier(oui);
+    fermer();
+  }
+  function boutonReplier(/** @type {boolean} */ oui) {
     const b = $('b-replier');
     if (b) { const t = oui ? 'Déplier la barre ( [ )' : 'Replier la barre ( [ )'; b.title = t; b.setAttribute('aria-label', t.replace(' ( [ )', '')); b.setAttribute('aria-expanded', String(!oui)); }
-    fermer();
+  }
+  // (1.390.285, Skander 15/12) Les Réglages ont leur propre colonne : deux barres côte à côte, ce n'est pas beau. La barre se
+  // replie le temps des Réglages et se rouvre en sortant, sans toucher au choix retenu (un clic sur « Replier » reste le maître).
+  function barreDesReglages() {
+    const b = document.body;
+    const ici = !auCabinet() && /^#\/(parametres|reglages)(\/|$)/.test(location.hash) && !telephone() && !tablette();
+    if (ici && !b.classList.contains('barre-repliee')) { b.classList.add('barre-repliee', 'repliee-reglages'); boutonReplier(true); }
+    else if (!ici && b.classList.contains('repliee-reglages')) { b.classList.remove('barre-repliee', 'repliee-reglages'); boutonReplier(false); }
   }
   function ouvrirRaccourcis() {
     fermer();
@@ -987,7 +999,7 @@
     return true;
   }
   const RACCOURCIS_LETTRES = ['g', 'n', 'v'];
-  window.addEventListener('hashchange', () => { fermer(); fermerPlus(); fermerTiroir(); lancerVisite(0); requestAnimationFrame(() => { noterRecent(); apresCompte(); }); });
+  window.addEventListener('hashchange', () => { fermer(); fermerPlus(); fermerTiroir(); barreDesReglages(); lancerVisite(0); requestAnimationFrame(() => { noterRecent(); apresCompte(); }); });
   window.addEventListener('resize', () => { fermer(); if (!telephone()) fermerPlus(); if (!tablette()) fermerTiroir(); lancerVisite(0); hautTel(); poserCloche(); });
   // La bulle de la barre repliée : le nom de l'entrée (et ce qui y attend), au survol et au clavier.
   /** @type {HTMLElement | null} */ let bulle = null;
@@ -1015,6 +1027,7 @@
     document.body.classList.add('avec-barre');
     if (lire('barreRepliee', false)) replier(true);
     else replier(false);
+    barreDesReglages();
     // La place des pastilles du téléphone, sous le haut de la barre.
     const pastilles = document.createElement('div');
     pastilles.className = 'sb-pastilles';

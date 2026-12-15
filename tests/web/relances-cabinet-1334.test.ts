@@ -160,7 +160,10 @@ describe('(1.334.0) les Relances et les Échéances du Cabinet, à la souris', (
     await expect.poll(() => phrase.innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/^4 clients/);
     await ligne('Librairie Ennour').getByRole('button', { name: 'Écrire', exact: true }).click();
     await expect.poll(() => fen.locator('h2').first().innerText()).toBe('Relancer Librairie Ennour');
-    expect(await fen.locator('[data-ec-att]').evaluateAll((l) => l.map((x) => (x.closest('label') ?? x.parentElement)?.textContent?.trim()))).toEqual([expect.stringMatching(/^Vos relevés bancaires de septembre/)]);
+    expect(await fen.locator('[data-ec-att]').evaluateAll((l) => l.map((x) => (x.closest('label') ?? x.parentElement)?.textContent?.trim()))).toEqual([expect.stringMatching(/^Vos relevés bancaires de septembre/), expect.stringMatching(/^Vos tickets Z de caisse de septembre/)]);
+    // (1.390.285, essai B n° 96) Les tickets Z se proposent sans se cocher d'office : un client sans caisse ne les doit pas.
+    expect(await fen.locator('[data-ec-att]').evaluateAll((l) => l.map((x) => (x as HTMLInputElement).checked))).toEqual([true, false]);
+    expect(await fen.locator('#ec-msg').inputValue()).toContain('Ce qui n\'y est pas (vos relevés bancaires, vos tickets Z de caisse s\'il y en a), envoyez-le-moi en photo ou en PDF');
     await fen.locator('#ec-pour').fill(AVENIR);
     await fen.getByRole('button', { name: 'Envoyer dans sa conversation' }).click();
     await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/^Relance partie à Librairie Ennour : 1 demande pour le \d\d\/\d\d\.$/);

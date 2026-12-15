@@ -79,7 +79,7 @@ describe('la Banque : « Valider les N »', () => {
     const groupes = () => p.locator('table.bq-t [data-bq-ligne]').evaluateAll((ls) => ls.map((l) => l.getAttribute('data-groupe')));
     await expect.poll(async () => (await groupes()).filter((g) => g === 'prop').length, { timeout: 15_000 }).toBe(12);
     const bouton = p.locator('table.bq-t [data-bq-valider]');
-    expect(await bouton.innerText()).toContain('Valider les 12');
+    expect(await bouton.innerText()).toContain('Rapprocher les 12');
     // Les lectures du livre pendant le geste : deux par appel groupé, jamais deux par ligne (25 s pour seize lignes chez B).
     let lectures = 0;
     p.on('request', (r) => { if (r.method() === 'GET' && /\/compta\/ecritures\?/.test(r.url())) lectures++; });

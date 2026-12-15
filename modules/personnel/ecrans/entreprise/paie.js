@@ -1245,6 +1245,9 @@
         const dvPs = dateDansLaPeriodeValidee([v.date]);
         ids.forEach(id => { const x = data.payslips.find(p => p.id === id); x.paidDate = v.date; x.accountId = v.accountId || ''; });
         save(true); close(); if (done) done();
+        // (1.390.285, essai B n° 106) Tous les salaires du mois payés : la demande du cabinet qui les attendait est répondue.
+        const tousPayes = (data.payslips || []).filter(x => Number(x.year) === Number(year) && Number(x.month) === Number(month)).every(x => x.paidDate);
+        if (tousPayes && bridge.repondreDemandeSalaires) void bridge.repondreDemandeSalaires(MONTHS_LONG[month - 1], `Bonjour, les salaires ${window.SkanCompta.deMois(periode)} sont payés depuis le ${C.fmtDate(v.date)}.`); // le message d'« Annuler » reste à l'écran
         // (1.305.0) Dans la période validée : le message qui offre de le dire au comptable (le paiement se défait depuis le menu
         // de chaque bulletin, « Annuler le paiement »).
         if (dvPs) { direAuComptableApres(`${pl(ids.length, 'salaire')} ${window.SkanCompta.deMois(periode)} ${ids.length > 1 ? 'marqués payés' : 'marqué payé'}`, { fait: 'd\'enregistrer', fem: false,

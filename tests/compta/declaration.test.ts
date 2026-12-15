@@ -138,6 +138,10 @@ describe('la déclaration du mois', () => {
     // Dé-pointer le dépôt dé-pointe le paiement, et le dit.
     expect((await pointer(d.ent, d.collaborateur, '2026-03', 'deposee', null)).corps).toEqual({ aussiPayee: true });
     expect((await declarations(d.ent, d.collaborateur))[0]).toMatchObject({ deposee: { le: '', reference: '' }, payee: { le: '' } });
+    // (1.390.285, essai B n° 108) Redéposée à une autre date : la date du premier dépôt reste lisible.
+    expect((await pointer(d.ent, d.collaborateur, '2026-03', 'deposee', '2026-06-15')).statut).toBe(200);
+    expect((await declarations(d.ent, d.collaborateur))[0]?.deposee).toMatchObject({ le: '2026-06-15', premierLe: '2026-04-20' });
+    expect((await pointer(d.ent, d.collaborateur, '2026-03', 'deposee', null)).statut).toBe(200);
     expect((await preparer(d.ent, d.collaborateur, '2026-03', { tvaCollectee: '300' })).statut).toBe(200);
     // Rangée dans son année ; une voisine n'en lit rien, même dans la base.
     expect(await declarations(d.ent, d.collaborateur, 2025)).toEqual([]);

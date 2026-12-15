@@ -164,8 +164,10 @@ describe('la Banque : ce qu\'une ligne paie', () => {
     expect(await livre()).toMatch(/À VÉRIFIER : le taux et l'assiette/);
 
     // ── « Valider les 2 » : la STEG et la Minoterie s'écrivent au brouillard d'après leur facture, et se rapprochent.
+    // (1.390.285, essai B n° 109) Le bouton dit ce qu'il fait : il rapproche ; les règlements attendent la validation du mois.
+    expect((await p.locator('[data-bq-valider]').first().innerText()).trim()).toBe('Rapprocher les 2');
     await p.locator('[data-bq-valider]').first().click();
-    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/2 lignes rapprochées : 2 règlements écrits au brouillard d'après leurs factures/);
+    await expect.poll(() => p.locator('#toast').innerText(), { timeout: 15_000 }).toMatch(/2 lignes rapprochées : 2 règlements écrits au brouillard d'après leurs factures, à valider dans la Saisie/);
     const bq = (await ecritures()).filter((e) => e.journal === 'BQ' && e.statut === 'brouillard');
     const n = (x: string) => Number(String(x).replace(',', '.'));
     expect(bq.map((e) => e.lignes.map((l) => `${l.compte} ${n(l.debit)} ${n(l.credit)}`).sort().join(' | ')).sort()).toEqual([

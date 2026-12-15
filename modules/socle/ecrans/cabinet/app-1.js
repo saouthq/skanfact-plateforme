@@ -8968,14 +8968,16 @@
       <select id="dc-format" aria-label="La forme d'un montant copié">${K.FORMATS_COPIE.map(f =>
         `<option value="${f.id}" ${f.id === formatCopie() ? 'selected' : ''}>${esc(f.label)}</option>`).join('')}</select>${info('dc.format')}</div>`;
   }
-  function ligneEcheanceDeclaration(dossier, periode, deposeeLe, sorte, idLien, payeeAuLivre) {
+  function ligneEcheanceDeclaration(dossier, periode, deposeeLe, sorte, idLien, payeeAuLivre, premierLe) {
     sorte = sorte || 'tva';
+    // (1.390.285, essai B n° 108) Un dépôt annulé puis refait garde sa date d'origine : la date limite se juge sur elle.
+    const juge = premierLe && deposeeLe && String(premierLe) < String(deposeeLe).slice(0, 10) ? premierLe : deposeeLe;
     const limite = K.dateLimiteDeclaration(S, periode, sorte, dossier);
     const portail = K.PORTAILS[sorte === 'cnss' ? 'cnss' : 'ejibaya'];
     const lien = `<a class="btn btn-sm btn-ghost" id="${esc(idLien || 'dc-portail')}" href="${esc(portail.url)}" target="_blank" rel="noopener">Ouvrir ${esc(portail.label)} ↗</a>`;
     const retard = !deposeeLe && !payeeAuLivre && limite < K.today();
     const phrase = payeeAuLivre && !deposeeLe ? `<span class="ok-text">Payée</span> : le versement est au livre — la date limite était le ${esc(fmtJour(limite))}.`
-      : deposeeLe ? `Déposée le ${esc(fmtJour(deposeeLe))} — ${String(deposeeLe).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'} ${esc(fmtJour(limite))}.`
+      : deposeeLe ? `Déposée le ${esc(fmtJour(juge))}${juge !== deposeeLe ? `, redéposée le ${esc(fmtJour(deposeeLe))}` : ''} — ${String(juge).slice(0, 10) <= String(limite) ? 'avant la date limite du' : 'la date limite était le'} ${esc(fmtJour(limite))}.`
       : retard ? `<b>Date limite dépassée</b> : c'était le ${esc(fmtJour(limite))}.`
         : `À déposer au plus tard le <b>${esc(fmtJour(limite))}</b>.`;
     return `<div class="dc-echeance${retard ? ' retard' : ''}"><span>${phrase}</span>${lien}${info('dc.portail')}</div>`;
@@ -9192,7 +9194,7 @@
           tiennent en une ligne discrète, et seul un contrôle qui ÉCHOUE garde l'orange : il porte
           un geste à faire. Un vert de plus au-dessus des cases n'apprenait rien. */''}
     <div class="panel dc-suite" id="dc-suite"><h2>Les étapes du mois ${info('dc.suite')}</h2>
-      ${ligneEcheanceDeclaration(dossier, d.periode, deposee && posee.deposee.le)}
+      ${ligneEcheanceDeclaration(dossier, d.periode, deposee && posee.deposee.le, '', '', false, deposee && posee.deposee.premierLe)}
       ${enCours && !posee ? `<div class="warn-box mt" id="dc-en-cours"><div>${esc(K.monthLabel(d.periode).replace(/^./, c => c.toUpperCase()))} n'est pas terminé : sa TVA se déclare le mois prochain, une fois toutes ses pièces saisies.${
           // (plateforme) 1.96.0 — le mois d'avant, seulement si le livre y a des écritures (un dossier commencé ce mois-ci
           // n'a rien à déclarer avant lui).

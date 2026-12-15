@@ -50,4 +50,21 @@
       return true;
     } catch { return false; }
   };
+  // (1.390.285, essai B n° 106) Les salaires d'un mois marqués payés répondent aussi à la demande du cabinet qui les attend
+  // (« Payer les salaires d'octobre ») : elle restait « En attente de toi », relancée, et l'accueil de la gérante lui
+  // reprochait une pièce en retard. La plus ancienne demande ouverte qui parle de salaires (ou de paie) de ce mois, ou sans mois.
+  w.skanfact.repondreDemandeSalaires = async (/** @type {string} */ moisNom, /** @type {string} */ texte) => {
+    try {
+      const fil = await appel('GET', '/messages?cote=entreprise');
+      const mois = String(moisNom || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const MOIS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
+      const ouverte = (Array.isArray(fil.messages) ? fil.messages : [])
+        .filter((/** @type {any} */ m) => m && m.demande && !m.demande.recueLe && /\b(salaires?|paie)\b/i.test(String(m.demande.texte || '')))
+        .filter((/** @type {any} */ m) => { const t = String(m.demande.texte).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); const nomme = MOIS.filter(x => new RegExp(`\\b${x}\\b`).test(t)); return !nomme.length || nomme.includes(mois); })
+        .sort((/** @type {any} */ x, /** @type {any} */ y) => String(x.ecritLe).localeCompare(String(y.ecritLe)))[0];
+      if (!ouverte) return false;
+      await appel('POST', '/messages', { cote: 'entreprise', texte, repondA: ouverte.id, ecrite: true });
+      return true;
+    } catch { return false; }
+  };
 })();

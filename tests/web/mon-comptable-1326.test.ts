@@ -112,7 +112,8 @@ describe('Mon comptable 1.326.0 : la page du client et le fil du cabinet, à l\'
     await expect.poll(async () => net(await carte.innerText()), { timeout: 15_000 })
       .toBe(`Ton dernier mois rempli · ${nomPrec} Aucune vente · 1 achat, dont 1 sans justificatif. Ton cabinet n'a encore rien validé : 1 écriture attend au brouillard. Voir l'achat sans justificatif`);
     // Une carte comme les autres : à gauche, sans le point de couleur des pastilles de mois.
-    expect(await carte.evaluate((e) => [getComputedStyle(e).display, getComputedStyle(e).alignItems, getComputedStyle(e, '::before').content])).toEqual(['flex', 'flex-start', 'none']);
+    // L'alignement se compare à celui d'un bloc témoin en « flex-start » : un Chromium récent l'écrit « flow-start ».
+    expect(await carte.evaluate((e) => { const t = document.createElement('div'); t.style.display = 'flex'; t.style.alignItems = 'flex-start'; document.body.appendChild(t); const debut = getComputedStyle(t).alignItems; t.remove(); return [getComputedStyle(e).display, getComputedStyle(e).alignItems === debut, getComputedStyle(e, '::before').content]; })).toEqual(['flex', true, 'none']);
     // Un cabinet tient le dossier : le menu dit « Mon comptable », jamais « Inviter mon comptable » à côté.
     await expect.poll(() => p.locator('#foot-comptable:visible').count(), { timeout: 15_000 }).toBe(1);
     await expect.poll(() => p.locator('#b-inviter-comptable:visible').count(), { timeout: 15_000 }).toBe(0);

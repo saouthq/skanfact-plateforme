@@ -47,7 +47,7 @@ describe('les guides d\'écritures, à la souris', () => {
     return jeton;
   };
 
-  type Guide = { id: string; nom: string; journal: string; lignes: { compte: string; sens: string; montant: string; taux: string; base: boolean; solde: boolean }[] };
+  type Guide = { id: string; nom: string; journal: string; lignes: { compte: string; sens: string; montant: string; taux: string; base: boolean; solde: boolean; base2?: true }[] };
   type Ligne = { compte: string; debit: string; credit: string };
 
   it('créer un guide, s\'en servir dans la saisie, retenir le journal, modifier puis supprimer le guide', async () => {
@@ -204,6 +204,44 @@ describe('les guides d\'écritures, à la souris', () => {
     await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Supprimer', exact: true }).click();
     await expect.poll(toast).toBe('Guide supprimé.');
     expect(await guides()).toEqual([]);
+
+    // ── (1.390.285, essai B n° 100) Un Z de caisse : le total, puis la part carte ; le reste va en caisse ───────────
+    const rg = await api('GET', `/cabinets/${cabinet}/reglages`, associe);
+    const z = { id: 'g-z', nom: 'Z du soir 7 %', journal: 'VT', lignes: [
+      { compte: '54', libelle: 'Espèces', sens: 'debit', montant: '', taux: '', base: false, solde: true },
+      { compte: '531', libelle: 'Carte', sens: 'debit', montant: '', taux: '', base: false, solde: false, base2: true },
+      { compte: '706', libelle: 'Ventes', sens: 'credit', montant: '', taux: '93.457944', base: false, solde: false },
+      { compte: '4367', libelle: 'TVA 7 %', sens: 'credit', montant: '', taux: '6.542056', base: false, solde: false }] };
+    expect((await api('PUT', `/cabinets/${cabinet}/reglages`, associe, { contenu: { ...(rg.corps.contenu as object), guides: [z] }, revision: rg.corps.revision })).statut).toBe(200);
+    await p.reload();
+    await aller(`#/dossier/${garage}/comptabilite/saisie/2026`);
+    await p.locator('#sa-guide').selectOption({ label: 'Z du soir 7 %' });
+    await expect.poll(() => p.evaluate(() => document.activeElement?.id)).toBe('sa-guide-montant');
+    await p.keyboard.type('107,000');
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.evaluate(() => document.activeElement?.id)).toBe('sa-guide-montant2');
+    expect(await p.locator('#sa-guide-montant2').getAttribute('placeholder')).toBe('Carte, puis Entrée');
+    await p.keyboard.type('40,000');
+    await p.keyboard.press('Enter');
+    await expect.poll(() => p.locator('#sa-lignes tr[data-i="0"] input[data-k="compte"]').inputValue()).toBe('54');
+    const lignesZ = await p.locator('#sa-lignes tr[data-i]').evaluateAll((trs) => trs.map((tr) => [
+      (tr.querySelector('input[data-k="compte"]') as HTMLInputElement).value,
+      (tr.querySelector('input[data-k="debit"]') as HTMLInputElement).value.replace(/\s/g, ''),
+      (tr.querySelector('input[data-k="credit"]') as HTMLInputElement).value.replace(/\s/g, ''),
+    ]).filter((l) => l[0]));
+    expect(lignesZ).toEqual([['54', '67,000', ''], ['531', '40,000', ''], ['706', '', '100,000'], ['4367', '', '7,000']]);
+    // Le guide repasse par les Réglages (« Modifier ce guide », Enregistrer) : son 2e montant reste au serveur.
+    await aller('#/reglages');
+    await ouvrir('#set-tabs [data-tab="compta"]', '#sr-guides');
+    await expect.poll(async () => {
+      if (!await p.getByRole('menuitem').filter({ hasText: 'Modifier ce guide' }).count()) await p.locator('[data-rowmenu^="G:"]').first().click({ timeout: 2_000 }).catch(() => {});
+      return p.getByRole('menuitem').filter({ hasText: 'Modifier ce guide' }).count();
+    }, { timeout: 30_000 }).toBe(1);
+    await p.getByRole('menuitem').filter({ hasText: 'Modifier ce guide' }).click();
+    expect(await fenetre.locator('tr[data-i="1"] input[data-k="base2"]').isChecked()).toBe(true);
+    await fenetre.locator('#ok').click();
+    await expect.poll(toast).toBe('Guide modifié.');
+    expect((await guides())[0]?.lignes.map((l) => !!l.base2)).toEqual([false, true, false, false]);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-guides.png') });
     expect(erreurs).toEqual([]);
   }, 240_000);

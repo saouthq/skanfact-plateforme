@@ -179,6 +179,7 @@ const REGLAGES = z.object({
     lignes: z.array(z.object({
       compte: z.string().regex(/^\d{1,12}$/), libelle: texte(200), sens: z.enum(['debit', 'credit']),
       montant: z.string().regex(/^(\d{1,12}(\.\d{1,3})?)?$/), taux: z.string().regex(/^(\d{1,4}(\.\d{1,6})?)?$/), base: z.boolean(), solde: z.boolean(),
+      base2: z.literal(true).optional(), // (1.390.285) le second montant tapé à la saisie : la part carte d'un Z
     }).strict()).min(2).max(40),
   }).strict()).max(200),
   // La méthode de révision du cabinet (brique 44) : le questionnaire de fin d'exercice (soixante

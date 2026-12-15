@@ -5458,6 +5458,8 @@
 
   // (1.301.0) Les livres du cabinet lus au serveur (`bridge.livresDuCabinet`) : ses déclarations de l'année, sa période validée.
   let livresCabinetLus = null;
+  // (1.390.285, essai B n° 112) Les écritures qui attendent au brouillard du cabinet sur le mois à clôturer, lues au serveur.
+  let brouillardCabLu = null;
   const depotsParAnnee = new Map();   // (1.390.253) les dépôts du cabinet, une lecture par année
   // (1.355.6) La Paie lit les MÊMES livres du cabinet que la Comptabilité : la déclaration d'un mois que le cabinet a déposée
   // (la part paie y est, avec la TVA) ne se pointe pas « déposée » une seconde fois chez l'entreprise — elle disait « Tu la
@@ -6636,6 +6638,21 @@
       // comme une correction, sans que personne ne l'ait dit.
       const avecCab = !!(messagerieVue && messagerieVue.cabinet);
       const valideCab = avecCab && livresCabinetLus && !livresCabinetLus.enCours && !livresCabinetLus.illisible ? livresCabinetLus.valideJusqua || '' : '';
+      // (1.390.285, essai B n° 112) Le contrôle disait « rien à signaler » d'un janvier dont une contre-passation de 48 215,640
+      // dormait au brouillard du cabinet : il ne regardait que les pièces de la gérante. Il lit aussi ce qui attend chez lui.
+      const cleBrl = avecCab && next && bridge.messagerie && bridge.messagerie.resume ? `${next.from}|${next.to}` : '';
+      if (cleBrl && (!brouillardCabLu || brouillardCabLu.cle !== cleBrl || Date.now() - brouillardCabLu.lu > 60_000)) {
+        const lu = brouillardCabLu = { cle: cleBrl, n: brouillardCabLu && brouillardCabLu.cle === cleBrl ? brouillardCabLu.n : 0, lu: Date.now() };
+        Promise.resolve(bridge.messagerie.resume(next.from, next.to)).then(r => {
+          const n = Number(r && r.brouillard) || 0;
+          if (brouillardCabLu !== lu || lu.n === n) return;
+          lu.n = n;
+          if (comptaState.tab === 'clotures' && $('#c-body')) drawClosures();
+        }).catch(() => {});
+      }
+      const nBrl = cleBrl && brouillardCabLu && brouillardCabLu.cle === cleBrl ? brouillardCabLu.n : 0;
+      if (nBrl) checks.push({ id: 'brouillard-cabinet', level: 'info', label: `${nBrl > 1 ? `${nBrl} écritures attendent` : '1 écriture attend'} la validation de ton cabinet`,
+        detail: `Datée${nBrl > 1 ? 's' : ''} de ${next.label}, ${nBrl > 1 ? 'elles sont' : 'elle est'} encore au brouillard de ses livres : ta clôture ne ${nBrl > 1 ? 'les' : 'la'} fige pas. Demande-lui où il en est.`, count: nBrl });
       // Un seul bouton pour un geste : quand le mois validé est le prochain à clôturer, c'est « Clôturer septembre », plus bas.
       const clotPossible = valideCab && valideCab > (closed || '') && months.some(m => m.to === valideCab);
       const aligner = clotPossible && !(next && next.to === valideCab) ? valideCab : '';

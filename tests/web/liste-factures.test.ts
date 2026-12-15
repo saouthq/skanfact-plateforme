@@ -152,6 +152,28 @@ describe('la liste des factures, à la souris et au clavier', () => {
     await p.keyboard.press('Enter');
     await expect.poll(() => p.locator('#view h1').first().innerText()).toMatch(new RegExp(`^${n3}`));
     expect([n1, n2].every(Boolean)).toBe(true);
+
+    // 8. (1.390.285, essai B n° 104) Un brouillon qui double une facture émise (même client, même montant) : la tuile ne
+    // le compte plus « en attente d'émission » et le nomme ; sa ligne porte « Supprimer ce brouillon », qui le retire.
+    const f3 = objets.find((o) => o.collection === 'documents' && o.cle === 'f3');
+    if (!f3) throw new Error('f3 absente');
+    const copie = Object.fromEntries(Object.entries(f3.contenu).filter(([k]) => !['number', 'issuedTs', 'status'].includes(k)));
+    const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'documents', cle: 'b2', rang: 8, revision: null,
+      contenu: { ...copie, id: 'b2', number: '', status: 'brouillon', createdAt: 8, payments: [] } }] });
+    expect(pose.motif).toBeUndefined();
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
+    await p.reload();
+    await p.locator('#list-wrap tr[data-id="b2"]').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await expect.poll(() => tuile('brouillon').innerText().then(net)).toContain(`Brouillons · pas encore numérotés 2 143,395 DT en attente d'émission 1 double ${n3} : à supprimer`);
+    const ligneB2 = p.locator('#list-wrap tr[data-id="b2"]');
+    expect(net(await ligneB2.innerText())).toContain(`double ${n3} du ${jm(aujourdhui)} · Supprimer ce brouillon`);
+    expect(net(await p.locator('#list-wrap tr.mois').first().innerText())).toBe('Brouillons 2 pièces · 143,395 DT en attente · 1 en double');
+    await p.screenshot({ path: path.join(PHOTOS, 'liste-factures-3-doublon.png') });
+    await ligneB2.getByRole('button', { name: 'Supprimer ce brouillon', exact: true }).click();
+    await p.locator('#modal-root .modal').last().getByRole('button', { name: 'Supprimer', exact: true }).click();
+    await expect.poll(() => p.locator('#list-wrap tr[data-id="b2"]').count()).toBe(0);
+    await expect.poll(() => tuile('brouillon').innerText().then(net)).not.toContain('à supprimer');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
