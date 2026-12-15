@@ -53,8 +53,17 @@ def api(chemin):
 manque = []
 envois = api(f'actions/workflows/verifier.yml/runs?head_sha={sha}&event=push&per_page=10')['workflow_runs']
 if not envois: manque.append("sa vérification n'a pas tourné")
-elif envois[0]['status'] != 'completed': manque.append('sa vérification tourne encore')
-elif envois[0]['conclusion'] != 'success': manque.append(f"sa vérification est {envois[0]['conclusion']}")
+elif envois[0]['status'] == 'completed' and envois[0]['conclusion'] != 'success': manque.append(f"sa vérification est {envois[0]['conclusion']}")
+else:
+    # (15/12/2026, Skander : « c'est la vérification GitHub qui prend autant de temps ») Les preuves du changement (~30 min)
+    # disent si les tests sont solides, pas si l'application marche : la version part dès que tout le reste est vert, elles
+    # finissent derrière. Une preuve déjà tombée refuse ; une qui tombe après se répare par un test, sans retirer la version.
+    jobs = api(f"actions/runs/{envois[0]['id']}/jobs?per_page=100")['jobs']
+    preuve = lambda j: j['name'].startswith('Preuves du changement')
+    for j in jobs:
+        if j['status'] == 'completed' and j['conclusion'] not in ('success', 'skipped'): manque.append(f"« {j['name']} » est {j['conclusion']}")
+        elif j['status'] != 'completed' and not preuve(j): manque.append(f"« {j['name']} » tourne encore")
+    if not any(not preuve(j) for j in jobs): manque.append("sa vérification n'a pas encore ses tests")
 nuits = [r for r in api('actions/workflows/preuves-completes.yml/runs?event=workflow_dispatch&status=completed&per_page=30')['workflow_runs']
          if r['head_branch'] == 'dev' and r['conclusion'] in ('success', 'failure')]
 if not nuits: manque.append("aucune passe de toutes les preuves n'est finie")
