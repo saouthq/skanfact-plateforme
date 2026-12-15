@@ -108,6 +108,14 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await fenetre.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect.poll(() => p.locator('#eq-invitations').innerText()).toMatch(new RegExp(adresse.replace(/[.]/g, '\\.')));
 
+    // ── (1.390.288, essai A) Le lien ouvert sans compte : la vitrine dit « rejoins » le cabinet, pas les trois étapes d'une entreprise.
+    const vierge = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+    await vierge.goto(lien);
+    await expect.poll(async () => (await vierge.locator('body').innerText()).replace(/\s+/g, ' '), { timeout: 20_000 }).toMatch(/Rejoins Cabinet Ennour .* t'a invité dans son équipe/i);
+    expect((await vierge.locator('body').innerText()).replace(/\s+/g, ' ')).not.toMatch(/trois étapes|ton entreprise|ton activité/i);
+    await vierge.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-0-invitation.png') });
+    await vierge.close();
+
     // ── La personne ouvre le lien, connectée avec cette adresse : elle entre dans le cabinet ──────
     await api('POST', '/inscription', undefined, { email: adresse, nom: 'Amine', motDePasse: 'Un-bon-mot-de-passe' });
     const amine = String((await api('POST', '/connexion', undefined, { email: adresse, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
@@ -119,6 +127,17 @@ describe('l\'équipe du cabinet, à la souris', () => {
     await a.waitForURL(new RegExp(`/v10/cabinet/\\?c=${cabinet}`), { timeout: 20_000 });
     await expect.poll(async () => (await equipe()).membres.map((m) => [m.nom, m.roles])).toEqual([['Amine', ['revision']], ['associe', ['supervision']]]);
     const utilAmine = String((await equipe()).membres.find((m) => m.nom === 'Amine')?.utilisateur);
+    // (1.390.288, essai A) Les réglages du cabinet se lisent sans se modifier quand on n'est pas associé : le refus d'abord.
+    await a.evaluate(() => { location.hash = '#/reglages'; });
+    await a.locator('#set-tabs [data-tab="cabinet"]').click({ timeout: 15_000 });
+    await expect.poll(async () => (await a.locator('#set-lecture-cabinet').innerText().catch(() => '')).replace(/\s+/g, ' ').trim(), { timeout: 15_000 })
+      .toBe('Ces réglages sont ceux du cabinet : tu les lis, seul un associé les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).');
+    expect(await a.locator('#c-name').isDisabled()).toBe(true);
+    expect(await a.locator('#c-save').isDisabled()).toBe(true);
+    await a.locator('#set-tabs [data-tab="compta"]').click();
+    await expect.poll(() => a.locator('#set-lecture-compta').count()).toBe(1);
+    expect(await a.locator('section[data-pane="compta"] :is([data-enreg], [data-touche-reset], input, select):not([disabled])').count()).toBe(0);
+    await a.screenshot({ path: path.join(PHOTOS, 'cabinet-equipe-reglages-lecture.png') });
 
     // ── Un rôle posé dans la fiche du dossier le lui confie (l'état du cabinet se relit à l'ouverture) ─
     await aller(`#/dossier/${cafe}/suivi`);

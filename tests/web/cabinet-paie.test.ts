@@ -255,6 +255,10 @@ describe('la paie tenue par le cabinet, à la souris', () => {
     expect(journal.texte).toContain('Nombre de salariés : 1');
     // 1.235.0 — l'état CNSS du trimestre vit dans sa vue (« CNSS du trimestre »).
     await p.locator('[data-pa-vue="cnss"]').click();
+    // (1.390.288, essai A n° 7) Le trimestre n'a que la paie de septembre : l'écran le dit, au lieu d'un total qui se croit juste.
+    await expect.poll(async () => (await p.locator('#pa-cnss-mois-vides').innerText().catch(() => '')).replace(/\s+/g, ' ').trim(), { timeout: 15_000 })
+      .toBe('Juillet et août n\'ont aucun bulletin : ce total ne compte que 1 mois sur trois. Une paie oubliée se fait avant de déposer ; un mois sans salarié se laisse tel quel.');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-paie-cnss-mois-vides.png') });
     const etat = await pdfTelecharge(p, () => p.locator('#pa-etat').click());
     expect(etat.nom).toBe('Etat_recapitulatif_CNSS_2026-T3.pdf');
     expect(etat.texte).toContain('État récapitulatif des salaires déclarés');

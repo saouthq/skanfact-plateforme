@@ -169,6 +169,11 @@ describe('la banque, à la souris', () => {
     expect(opts).toContain('OD');
     expect(opts).not.toContain('AN');
     await fenetre.locator('[name=compte]').fill('6061');
+    // (1.390.288, essai A) La TVA comprise : un taux qui n'en est pas un se refuse sur sa case ; 19 sépare HT et TVA.
+    await fenetre.locator('[name=tva]').fill('19x');
+    await fenetre.getByRole('button', { name: 'Créer le brouillard' }).click();
+    await expect.poll(() => p.locator('body').innerText()).toContain('« 19x » n\'est pas un taux');
+    await fenetre.locator('[name=tva]').fill('19');
     await fenetre.locator('[name=retenir]').check();
     await fenetre.locator('[name=motif]').fill('STEG');
     await fenetre.getByRole('button', { name: 'Créer le brouillard' }).click();
@@ -178,8 +183,9 @@ describe('la banque, à la souris', () => {
     const steg = lu?.lignes[1]?.rapprochement;
     expect(steg).toMatchObject({ rang: 1, niveau: 'certain', auto: false });
     const ecrite = (await api('GET', `/entreprises/${cafe}/compta/ecritures?limite=500`, associe)).corps.ecritures as { id: string; statut: string; lignes: { compte: string; debit: string; credit: string }[] }[];
-    expect(ecrite.find((e) => e.id === steg?.ecriture)).toMatchObject({ statut: 'brouillard', lignes: [{ compte: '532', debit: '0.000', credit: '85.125' }, { compte: '6061', debit: '85.125', credit: '0.000' }] });
-    expect(((await api('GET', `/cabinets/${cabinet}/reglages`, associe)).corps.contenu as { libelles?: unknown }).libelles).toEqual([{ motif: 'STEG', compte: '6061' }]);
+    expect(ecrite.find((e) => e.id === steg?.ecriture)).toMatchObject({ statut: 'brouillard', lignes: [{ compte: '532', debit: '0.000', credit: '85.125' },
+      { compte: '6061', debit: '71.534', credit: '0.000' }, { compte: '4366', debit: '13.591', credit: '0.000' }] });
+    expect(((await api('GET', `/cabinets/${cabinet}/reglages`, associe)).corps.contenu as { libelles?: unknown }).libelles).toEqual([{ motif: 'STEG', compte: '6061', tva: { taux: '19', compte: '4366' } }]);
 
     // ── Tout est rapproché : le mois le dit, le pied boucle, les règles et l'état se lisent ─────────
     // Le relevé rapproché en entier : la carte au milieu de l'écran (maquette), ses trois gestes.

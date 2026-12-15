@@ -154,6 +154,7 @@
         ${/* La date limite par la règle des Échéances (le jour réglé dans les Réglages) : la Paie
               écrivait « le 15 » à côté d'un calendrier réglable — deux écrans, deux dates pour la
               même déclaration (10.14.0, dateLimiteSociale). */''}
+        ${(cnss.moisSansBulletin || []).length && !trimEnCours ? `<div class="warn-box mt" id="pa-cnss-mois-vides"><b>${esc((xs => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}` : xs[0])((cnss.moisSansBulletin || []).map(x => KC.moisPaie(x))).replace(/^./, c => c.toUpperCase()))} ${cnss.moisSansBulletin.length > 1 ? 'n\'ont' : 'n\'a'} aucun bulletin</b> : ce total ne compte que ${esc(pl(3 - cnss.moisSansBulletin.length, 'mois', 'mois'))} sur trois. Une paie oubliée se fait avant de déposer ; un mois sans salarié se laisse tel quel.</div>` : ''}
         <div class="mt">${ligneEcheanceDeclaration(dossier, `${s.annee}-${String(t * 3).padStart(2, '0')}`, null, 'cnss', 'pa-portail', cnssPayeeAuLivre(s.livre, s.annee, t, cnss))}</div>
         ${paieCnssDuLivre(L, s.annee, t, cnss)}
         ${/* 1.344.0 — un trimestre EN COURS ne se dépose pas (la phrase du fichier le dit) : « Déposée ? Range son

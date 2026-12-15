@@ -1347,6 +1347,9 @@
     return {
       annee: Number(annee), trimestre: Number(trimestre), libelle: t[1], mois: t[2],
       lignes, salaries: lignes.length, bulletins: dans.length,
+      // (1.390.288, essai A n° 7) Les mois du trimestre sans AUCUN bulletin, quand d'autres en ont : la CNSS se disait juste
+      // au millime avec un seul mois sur trois, et l'oubli d'une paie passait jusqu'au portail.
+      moisSansBulletin: dans.length ? t[2].filter(m => !dans.some(b => Number(b.mois) === m)) : [],
       assiette: som('assiette'), partSalarie: som('partSalarie'), partEmployeur: som('partEmployeur'),
       accident: som('accident'),
       total: round3(som('partSalarie') + som('partEmployeur') + som('accident')),

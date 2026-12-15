@@ -27,7 +27,7 @@ declarerTextes({
   'ecran.invitation.perimee': 'ce lien d\'invitation ne vaut plus : il a déjà servi, a été annulé, ou ses 7 jours sont passés. Demande un nouveau lien à la personne qui t\'a invité',
   'ecran.vitrine.invitation_titre': 'rejoins {ou}',
   'ecran.vitrine.invitation_sous': '{qui} t\'a invité dans son équipe',
-  'ecran.vitrine.invitation_compte': 'ton nom, l\'adresse invitée et un mot de passe. Ce compte est à toi : il te suit si tu travailles un jour pour une autre entreprise',
+  'ecran.vitrine.invitation_compte': 'ton nom, l\'adresse invitée et un mot de passe. Ce compte est à toi : il te suit si tu travailles un jour ailleurs',
   'ecran.vitrine.invitation_entree': 'tu arrives directement dans {ou}, avec les accès qu\'on t\'a donnés : tu ne vois que ce qui te sert',
   'ecran.vitrine.invitation_entree_titre': 'tu entres',
   // La phrase d'accueil de la v10, sous le titre de chaque carte.

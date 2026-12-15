@@ -36610,6 +36610,28 @@ prouver $'V10JR la trésorerie de la gérante tait ce que le cabinet saisit' mod
   $'${comptaTenueParCabinet() ? `<p class="small muted mb" id="tr-note-cabinet">' \
   $'${false ? `<p class="small muted mb" id="tr-note-cabinet">' \
   $'le grossiste fait le ménage dans septembre'
+# V10JS–V10JT (1.390.288, essai A n° 7) : la CNSS d'un trimestre nomme ses mois sans bulletin.
+prouver $'V10JS la CNSS du trimestre tait ses mois sans paie' modules/personnel/moteur/compta-paie.js \
+  $'      moisSansBulletin: dans.length ? t[2].filter(m => !dans.some(b => Number(b.mois) === m)) : [],' \
+  $'      moisSansBulletin: [],' \
+  $'nomme les mois sans bulletin'
+prouver $'V10JT l\'écran de la CNSS ne dit pas les mois sans paie' modules/personnel/ecrans/cabinet/paie.js \
+  $'        ${(cnss.moisSansBulletin || []).length && !trimEnCours ? `<div class="warn-box mt" id="pa-cnss-mois-vides">' \
+  $'        ${false ? `<div class="warn-box mt" id="pa-cnss-mois-vides">' \
+  $'un bulletin du client à trois primes et deux retenues'
+# V10JU–V10JV (1.390.288, essai A) : la TVA comprise dans « Écrire autre chose », et la règle qui la garde (STEG → 606 TTC).
+prouver $'V10JU la TVA comprise tapée ne sépare pas le hors taxe' modules/socle/ecrans/cabinet/app-2.js \
+  $'          if (tvaRegle) {' \
+  $'          if (false) {' \
+  $'l\'écran vide, puis un relevé s\'importe'
+prouver $'V10JV la règle apprise oublie sa TVA' modules/socle/ecrans/cabinet/app-2.js \
+  $'.concat([{ motif: mot, compte, ...(tvaRegle ? { tva: tvaRegle } : {}) }]);' \
+  $'.concat([{ motif: mot, compte }]);' \
+  $'l\'écran vide, puis un relevé s\'importe'
+prouver $'V10JW les réglages du cabinet se remplissent par un collègue, refusés au clic seulement' modules/socle/ecrans/cabinet/app-2.js \
+  $'    if (!estAssocie()) [\'cabinet\', \'compta\'].forEach(pane => {' \
+  $'    if (false) [\'cabinet\', \'compta\'].forEach(pane => {' \
+  $'inviter par l\'adresse, rejoindre par le lien'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

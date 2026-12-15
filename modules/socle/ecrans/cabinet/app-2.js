@@ -2036,12 +2036,14 @@
         <label class="field">${lbl('Compte ' + esc(R.compte), 'bq.eBanque')}<input value="${esc(money(ligne.montant))}" disabled></label>
         <label class="field obligatoire">${lbl('Contrepartie', 'bq.eContrepartie')}<input name="compte" value="${esc(contre.compte)}" placeholder="${Number(ligne.montant) >= 0 ? '411, ou tape « client »' : '627, ou tape « frais »'}">
           <small class="muted bf-nom" id="bf-nom">${esc(nomDeCompte()(contre.compte) || ' ')}</small></label>
+        ${/* (1.390.288, essai A) La TVA comprise dans le montant : la règle « STEG » apprise mettait le TTC entier au 606, et
+              chaque facture d'électricité était à reventiler à la main dans la grille. */''}${brouillon.regle ? '' : `<label class="field">${lbl('TVA comprise', 'bq.eTva')}<span class="bqr-tva"><input name="tva" inputmode="decimal" placeholder="aucune" aria-label="Taux de TVA compris dans le montant, en %" style="width:7em"> %</span></label>`}
         ${brouillon.regle ? '' : `<div class="span-2 bf-retenir"><label class="check">${/* 1.382.0 (issue 11, constat 16) : une règle est une décision, la case arrive décochée. */''}<input type="checkbox" name="retenir"> <span>Proposer ce compte aux lignes qui contiennent</span></label>
           <input name="motif" class="bf-motif" value="${esc(KC.motifDeLibelle(ligne.libelle))}" placeholder="STEG" aria-label="Mot retenu"></div>`}
       </form>
       ${/* 10.14.1 — la TVA d'une facture payée par la banque se ventile APRÈS : la pièce arrive en
             brouillard, « Reprendre dans la grille » l'ouvre, et la ligne de banque reste rapprochée. */''}
-      <p class="small muted">Une TVA à récupérer ? Crée le brouillard, puis <b>Reprendre dans la grille</b> (onglet Saisie) pour ventiler HT et TVA : la ligne ${esc(R.compte)} reste rapprochée.</p>
+      <p class="small muted">Une TVA à récupérer ? Tape son taux dans <b>TVA comprise</b> : le hors taxe va à la contrepartie, la TVA à son compte, et la règle retenue la garde. Pour une ventilation plus fine, <b>Reprendre dans la grille</b> (onglet Saisie) : la ligne ${esc(R.compte)} reste rapprochée.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="ok">Créer le brouillard</button></div>`,
       (rootModal, close) => {
@@ -2081,7 +2083,20 @@
           };
           // La règle du libellé porte parfois une TVA (une troisième ligne) : elle reste tant que le
           // compte proposé est gardé. Un autre compte choisi à la main reprend le montant entier.
-          const tvaR = brouillon.lignes.slice(2);
+          // (1.390.288) La TVA comprise tapée : hors taxe à la contrepartie, la TVA au compte du rôle (déductible à la sortie,
+          // collectée à l'entrée), au millime comme une règle (la TVA est le reste) ; le taux vient de la frappe, rien en dur.
+          const tTape = v('tva') ? Number(v('tva').replace(',', '.')) : 0;
+          if (v('tva') && !(tTape > 0 && tTape < 100)) return refus($('[name=tva]', rootModal), `« ${v('tva')} » n'est pas un taux : tape le pourcentage de TVA compris dans le montant (par exemple 19), ou laisse vide.`);
+          const sortie = Number(ligne.montant) < 0;
+          const cTva = tTape ? compteRoleCl(s.livre, sortie ? 'tvaDeductible' : 'tvaCollectee') : '';
+          if (tTape && !cTva) return refus($('[name=tva]', rootModal), `Le plan du dossier n'a pas de compte de TVA ${sortie ? 'déductible' : 'collectée'} : ajoute-le au plan, ou laisse la TVA vide.`);
+          const tvaRegle = tTape ? { taux: String(tTape), compte: String(cTva) } : null;
+          if (tvaRegle) {
+            const aT = Math.abs(KC.round3(Number(ligne.montant) || 0)), tv = KC.round3(aT - KC.round3(aT / (1 + tTape / 100))), ht = KC.round3(aT - tv);
+            const sens = x => (sortie ? { debit: x, credit: 0 } : { debit: 0, credit: x });
+            ec.lignes = [ec.lignes[0], { ...ec.lignes[1], ...sens(ht) }, { compte: String(cTva), libelle: `TVA ${String(tTape).replace('.', ',')} % · ${v('libelle')}`, ...sens(tv) }];
+          }
+          const tvaR = tvaRegle ? [] : brouillon.lignes.slice(2);
           if (tvaR.length && !tiersR && compte === brouillon.lignes[1].compte) ec.lignes.push(...tvaR);
           else if (tvaR.length) { const bq = ec.lignes[0]; ec.lignes[1] = { ...ec.lignes[1], debit: bq.credit, credit: bq.debit }; }
           delete ec.aChoisir; delete ec.regle;
@@ -2096,7 +2111,7 @@
             if (coche && coche.checked) {
               const mot = v('motif').toUpperCase();
               if (mot) {
-                const table2 = (Array.isArray(S.libelles) ? S.libelles : []).filter(x => x.motif !== mot).concat([{ motif: mot, compte }]);
+                const table2 = (Array.isArray(S.libelles) ? S.libelles : []).filter(x => x.motif !== mot).concat([{ motif: mot, compte, ...(tvaRegle ? { tva: tvaRegle } : {}) }]);
                 S = await api.saveBanque({ libelles: table2 });
               }
             }
@@ -8643,6 +8658,17 @@
       if (!await confirmerRetraitExemple()) return;
       try { S = await chargerOuRetirerExemple(false); render(); toast('Dossier d\'exemple retiré.'); } catch (e) { toast(plainError(e), 'error'); }
     };
+    // (1.390.288, essai A) Un collègue qui n'est pas associé pouvait remplir les réglages du cabinet, et le refus ne tombait
+    // qu'au clic sur « Enregistrer » (le serveur le refuse : compte.cabinet.gerer). L'onglet le dit d'abord, et ses cases
+    // se lisent sans se modifier ; celles qui s'ajoutent plus tard (guides, cycles) aussi. Son compte et ses appareils restent à lui.
+    if (!estAssocie()) ['cabinet', 'compta'].forEach(pane => {
+      const sec = $(`section[data-pane="${pane}"]`, view);
+      if (!sec) return;
+      sec.insertAdjacentHTML('afterbegin', `<div class="info-box mb set-lecture" id="set-lecture-${pane}">Ces réglages sont ceux du cabinet : tu les lis, seul un associé les change. Ton compte et tes appareils, eux, sont à toi (onglet « Ton compte »).</div>`);
+      const verrouiller = () => $$('input, select, textarea, [data-enreg], [data-touche-reset], button[id^="sr-"]:not(#sr-liasse-ouvrir)', sec).forEach(x => { if (!x.disabled) { x.disabled = true; x.title = 'Seul un associé du cabinet change ce réglage'; } });
+      verrouiller();
+      new MutationObserver(verrouiller).observe(sec, { childList: true, subtree: true });
+    });
     $('#c-save').onclick = async () => {
       // Les trois jours sont bornés côté processus principal, qui écarte SILENCIEUSEMENT ce qui
       // sort des bornes et remet l'ancienne valeur. L'écran, lui, affichait « ✓ enregistré » en
