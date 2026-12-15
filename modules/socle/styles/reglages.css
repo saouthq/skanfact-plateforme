@@ -236,6 +236,7 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 .rg .acompl h2 { font-size: 18px; color: #fff; }
 .rg .acompl .ad { color: var(--nuit-g); font-size: 13.5px; }
 .rg .acompl ul { grid-column: 1 / -1; list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 6px; }
+.rg .acompl #rg-afaire-reste { grid-column: 1 / -1; margin: 6px 0 0; }
 .rg .acompl li { display: flex; align-items: center; gap: 10px; background: rgba(255, 255, 255, .05); border-radius: 12px; padding: 8px 8px 8px 12px; font-size: 14px; }
 .rg .acompl li span { flex: 1; }
 .rg .acompl .btn { background: none; border-color: rgba(127, 224, 211, .3); color: var(--nuit-t); min-height: 34px; padding: 5px 12px; font-size: 13px; }

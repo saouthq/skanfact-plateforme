@@ -224,7 +224,8 @@
         "44px de haut, arrondi 8, texte 12.5px gras 600"
       ],
       "toleres": {
-        "34px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
+        "34px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages",
+        "44px de haut, arrondi 10, texte 13.5px gras 650": "la charte des Réglages (maquette validée le 14/12/2026), au téléphone : elle ne vaut que pour les Réglages"
       }
     },
     "carte": {
@@ -276,7 +277,8 @@
         "44px de haut, arrondi 10, texte 14.5px gras 600": "voulu — le geste final d'une pièce (« Émettre », « Régler ») : un seul bouton plus grand par page",
         "78px de haut, arrondi 12, texte 13.5px gras 600": "voulu — un choix illustré (lire un fichier, saisir à la main) : une tuile, pas un bouton de barre",
         "48px de haut, arrondi 10, texte 13.5px gras 600": "voulu — le geste principal du jour, posé en bas de l'écran sous le pouce (valider le pointage)",
-        "34px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages"
+        "34px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026) : elle ne vaut que pour les Réglages",
+        "44px de haut, arrondi 11, texte 13px gras 650": "la charte des Réglages (maquette validée le 14/12/2026), au téléphone : elle ne vaut que pour les Réglages"
       }
     },
     "bouton principal": {

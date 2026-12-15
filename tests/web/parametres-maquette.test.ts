@@ -80,6 +80,13 @@ describe('la maquette des Réglages (14/12/2026)', () => {
     const x = await monter();
     const { p, erreurs } = await ouvrir(x, '#/parametres');
     expect(net(await p.locator('#view h1').first().innerText())).toBe('Réglages');
+    await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-0-ensemble.png') });
+    // Le compte et sa liste disent le même chiffre : trois gestes montrés, et ce qui reste au-delà dit.
+    const annonce = Number((net(await p.locator('#rg h2').filter({ hasText: /^Encore \d+ gestes?/ }).first().innerText()).match(/\d+/) || ['0'])[0]);
+    const montres = await p.locator('#rg [data-rg-vers]').filter({ visible: true }).count();
+    const reste = Number((net(await p.locator('#rg-afaire-reste').innerText().catch(() => '')).match(/\d+/) || ['0'])[0]);
+    expect(annonce).toBeGreaterThan(3);
+    expect(montres + reste).toBe(annonce);
     // Les seize pages, dans l'ordre de la maquette, et rien d'autre.
     expect(await p.locator('#set-tabs [data-tab]:not([data-tab="accueil"])').evaluateAll((xs) => xs.map((b) => (b as HTMLElement).dataset.tab))).toEqual(PAGES);
     for (const id of PAGES) {
@@ -153,6 +160,13 @@ describe('la maquette des Réglages (14/12/2026)', () => {
     await expect.poll(() => mini.evaluate((f) => (f as HTMLIFrameElement).contentDocument?.body?.innerText || ''), { timeout: 10_000 }).toMatch(/FAC-\d{4}-\d{3}/);
     expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-2-telephone.png') });
+    // « ‹ Réglages » ramène à la vue d'ensemble, qui tient dans la largeur du téléphone.
+    await p.getByRole('link', { name: 'Réglages' }).or(p.getByRole('button', { name: 'Réglages' })).filter({ visible: true }).first().click();
+    await expect.poll(() => p.locator('#rg section[data-pane="accueil"]').first().isVisible(), { timeout: 10_000 }).toBe(true);
+    await p.screenshot({ path: path.join(PHOTOS, 'parametres-maquette-3-telephone-ensemble.png') });
+    const larges = await p.evaluate(() => [...document.querySelectorAll('body *')].filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 8).map((e) => `${e.tagName}#${e.id}.${String(e.className).slice(0, 40)} ${Math.round(e.getBoundingClientRect().right)}`));
+    expect(larges).toEqual([]);
+    expect(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(erreurs).toEqual([]);
     await p.context().close();
   }, 120_000);

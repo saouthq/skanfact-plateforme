@@ -36382,6 +36382,10 @@ prouver $'V10HR les dates AAAAMMJJ du FEC ne se lisent plus' modules/socle/moteu
   $'if (m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
   $'if (false && m && /^(19|20)/.test(m[1]) && jourQuiExiste(' \
   $'les dates collées : AAAAMMJJ'
+prouver $'V10WF les gestes à faire annoncés sans dire ceux qui ne sont pas montrés' modules/socle/ecrans/entreprise/reglages.js \
+  $'${aFaire.length > 3 ? `<p class="ad" id="rg-afaire-reste">' \
+  $'${false ? `<p class="ad" id="rg-afaire-reste">' \
+  $'chaque page s'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
