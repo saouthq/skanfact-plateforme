@@ -66,7 +66,7 @@ describe('les sauvegardes, vues de l\'entreprise, à la souris', () => {
     await p.locator('#view h1').first().waitFor({ timeout: 30_000 });
     await p.waitForTimeout(800);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await p.locator('#set-tabs [data-tab="donnees"]').click();
+    await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
   };
 
   it('le propriétaire voit les copies telles qu\'elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau', async () => {
@@ -118,7 +118,7 @@ describe('les sauvegardes, vues de l\'entreprise, à la souris', () => {
     await admin.query('insert into socle.membre (utilisateur, entreprise, roles) select u.id, $2, $3 from socle.utilisateur u where u.email = $1', [sami.email, ent, ['commercial']]);
     const q = await page(sami.jeton);
     await donnees(q, ent);
-    await q.locator('[data-pane="donnees"]').waitFor({ timeout: 15_000 });
+    await q.locator('[data-pane="sauvegardes"]').waitFor({ timeout: 15_000 });
     expect(await q.locator('#mes-sauvegardes-panel').count()).toBe(0);
     expect(erreurs).toEqual([]);
   }, 180_000);

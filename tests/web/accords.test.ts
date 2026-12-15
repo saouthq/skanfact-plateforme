@@ -105,7 +105,9 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     await n.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await expect.poll(() => n.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(n);
-    await n.locator('#set-tabs button[data-tab=documents]').click();
+    // (maquette du 14/12/2026) Règles de facturation › Réglages avancés : les accords s'y déplient.
+    await n.locator('#set-tabs button[data-tab=regles]').click();
+    await n.locator('#rg-regles-av > summary').click();
     const caseAccord = n.locator('#pf input[name=encoursAccord]');
     await expect.poll(() => caseAccord.isVisible(), { timeout: 10_000 }).toBe(true);
     expect(await caseAccord.isDisabled()).toBe(false);
@@ -245,7 +247,10 @@ describe('l\'accord d\'un responsable, à la souris', () => {
     await n.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await expect.poll(() => n.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(n);
-    await n.locator('#set-tabs button[data-tab=documents]').click();
+    // (maquette du 14/12/2026) Au téléphone, les Réglages s'ouvrent sur leurs tuiles : Règles de facturation › Réglages
+    // avancés, où les accords se déplient.
+    await n.locator('#rg .cr[data-rg-page=regles]').click();
+    await n.locator('#rg-regles-av > summary').click();
     await n.locator('#pf input[name=remiseAccordAuDela]').fill('10');
     await n.locator('#save-bar #save').click();
     await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { cle: string; contenu: Record<string, unknown> }[])

@@ -84,7 +84,9 @@ describe('l\'accord au-delà d\'une commande fournisseur, à la souris', () => {
     await n.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await expect.poll(() => n.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(n);
-    await n.locator('#set-tabs button[data-tab=documents]').click();
+    // (maquette du 14/12/2026) Règles de facturation › Réglages avancés : les accords s'y déplient.
+    await n.locator('#set-tabs button[data-tab=regles]').click();
+    await n.locator('#rg-regles-av > summary').click();
     const seuil = n.locator('#pf input[name=commandeAccordAuDela]');
     await expect.poll(() => seuil.isVisible(), { timeout: 10_000 }).toBe(true);
     await seuil.fill('1000');

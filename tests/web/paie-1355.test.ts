@@ -166,7 +166,7 @@ describe('le premier salarié, du vide au bulletin à payer (1.355.0)', () => {
     expect(tete).toContain('matricule fiscal à renseigner · CNSS employeur à renseigner');
     expect(tete).not.toContain('celui de ta fiche');
     await p.locator('#modal-root .modal').last().locator('[data-bg-fiche="cnss"]').click();
-    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toBe('#/parametres');
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toBe('#/parametres/entreprise');
     await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLInputElement | null)?.name || ''), { timeout: 10_000 }).toBe('cnss');
     expect(await p.locator('#modal-root .modal').count()).toBe(0);
     await p.evaluate(() => { location.hash = '#/paie'; });

@@ -155,7 +155,7 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     // Un commercial ne gère pas l'équipe : l'onglet ne lui est pas montré.
     await parametres(y, ent);
     expect(await y.locator('#set-tabs [data-tab="equipe"]').count()).toBe(0);
-    expect(await y.locator('#set-tabs [data-tab="societe"]').count()).toBe(1);
+    expect(await y.locator('#set-tabs [data-tab="entreprise"]').count()).toBe(1);
     await y.waitForTimeout(1_500);
     expect(refus403.filter((c) => /\/(messages\/attente|cabinet\/range|acces-support|cles-api)$/.test(c))).toEqual([]);
 

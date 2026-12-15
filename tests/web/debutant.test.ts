@@ -94,7 +94,8 @@ describe('le lot débutant (1), à la souris', () => {
     // Le matricule tapé à moitié, comme le débutant (quatre chiffres) ; la raison sociale et l'adresse sont là.
     await poser(jeton, ent, [{ collection: '_racine', cle: 'company', rang: null, revision: f?.revision ?? null,
       contenu: { ...f?.contenu, name: 'Amine Informatique', address: 'Avenue Habib Bourguiba\n4000 Sousse', matricule: '1234' } }]);
-    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/parametres');
+    // (maquette des Réglages, 14/12/2026) La fiche et son bandeau vivent dans la page « Entreprise ».
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/parametres/entreprise');
     // Les visites se chargent au premier geste qui les demande (1.273.0, L9) : « Guide-moi », ouvert puis refermé.
     await p.locator('#guide-moi').click();
     await p.waitForFunction(() => 'SkanVisites' in window);
@@ -115,21 +116,25 @@ describe('le lot débutant (1), à la souris', () => {
     expect(await ficheAJour()).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'debutant-1-fiche.png') });
 
-    // La recherche : ce qu'elle annonce est ce qu'elle montre (un réglage absent en ligne ne se compte pas).
-    const annonceEtVus = async (mot: string) => {
+    // La recherche : ce qu'elle montre existe (un réglage absent en ligne ne se montre pas). Depuis la maquette des
+    // Réglages (14/12/2026), elle n'annonce plus de compte (« 4 réglages sur 28 ») : chaque résultat mène à une carte posée
+    // dans la page, et aucun chiffre ne promet plus qu'elle ne montre.
+    await p.locator('#rg-chercher-nav').click();
+    const resultats = async (mot: string) => {
       await p.locator('#set-q').fill(mot);
       await expect.poll(() => p.locator('#set-res').isVisible()).toBe(true);
-      const texte = net(await p.locator('#set-res').innerText());
-      const annonce = /^(\d+) réglages? sur \d+/.exec(texte);
-      const vus = await p.locator('#set-res .set-hit').evaluateAll((xs) => xs.filter((x) => (x as HTMLElement).offsetParent !== null).length);
-      return [annonce ? Number(annonce[1]) : 0, vus];
+      expect(net(await p.locator('#set-res').innerText())).not.toMatch(/\d+ réglages? sur \d+/);
+      return p.locator('#set-res [data-go]').evaluateAll((xs) => xs.map((x) => {
+        const id = (x as HTMLElement).dataset.go || '';
+        return id === '#stats' || !!document.getElementById(id);
+      }));
     };
-    const [annonceSauvegarde, vusSauvegarde] = await annonceEtVus('sauvegarde');
-    expect(annonceSauvegarde).toBe(vusSauvegarde);
-    const [annonceTimbre, vusTimbre] = await annonceEtVus('timbre');
-    expect(vusTimbre).toBeGreaterThan(0);
-    expect(annonceTimbre).toBe(vusTimbre);
-    expect(await p.locator('#set-q').getAttribute('placeholder')).toBe('Chercher un réglage : timbre, logo…');
+    const sauvegarde = await resultats('sauvegarde');
+    expect(sauvegarde.every(Boolean)).toBe(true);
+    const timbre = await resultats('timbre');
+    expect(timbre.length).toBeGreaterThan(0);
+    expect(timbre.every(Boolean)).toBe(true);
+    expect(await p.locator('#set-q').getAttribute('placeholder')).toBe('Cherche un réglage ou une action : logo, timbre, mode sombre…');
     expect(erreurs).toEqual([]);
     await fermer();
   }, 120_000);

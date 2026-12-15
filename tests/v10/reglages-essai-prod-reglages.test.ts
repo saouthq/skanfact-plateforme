@@ -50,9 +50,10 @@ describe('Essai en production du 14/12/2026 : les réglages, dans le code', () =
     // « Ce serveur », « du JSON », « hors de la machine » : des mots d'informaticien.
     const compte = fs.readFileSync('web/public/plateforme/compte.js', 'utf8');
     expect(compte).not.toMatch(/Ce serveur n\\'envoie/);
-    expect(fs.readFileSync('web/public/plateforme/pont.js', 'utf8')).not.toMatch(/du JSON, une ligne/);
+    expect(lireEcran('plateforme/pont.js')).not.toMatch(/du JSON, une ligne/);
     expect(fs.readFileSync('modules/socle/sauvegardes/etat.js', 'utf8')).not.toMatch(/Copie hors de la machine/);
-    // La facture électronique « À venir » n'a pas de case : sa bulle (« Coche si… ») ne se pose pas.
-    expect(lireEcran('v10/app.js')).toContain("${panneau('p-efacture', (window.__aVenir || []).includes('efacture') ? '' : info('set.efacture'))}");
+    // La facture électronique « À venir » n'a pas de case : depuis la maquette des Réglages (14/12/2026), sa page entière
+    // reste cachée tant qu'elle est à venir, et sa bulle avec elle.
+    expect(lireEcran('v10/app.js')).toContain("if (id === 'efacture') return !aVenir('efacture');");
   });
 });

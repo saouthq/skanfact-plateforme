@@ -158,8 +158,10 @@ describe('la cohérence des écrans : une identité, les mêmes formes d\'une pa
           faux.push(`${cle} — ${famille} : une forme inconnue, « ${forme} », sur ${ou[0]}${ou.length > 1 ? ` (et ${ou.length - 1} autre${ou.length > 2 ? 's' : ''})` : ''}. La maison : ${f ? f.regle.join(' ; ') : '(famille inconnue)'}.`);
         }
       }
-      const hors = Object.keys(vu.horsCharte).length;
-      if (hors > plafond(cle)) faux.push(`${cle} : ${hors} couleurs hors charte pour ${plafond(cle)} tolérées. Les plus rares : ${Object.entries(vu.horsCharte).sort((a, b) => a[1].length - b[1].length).slice(0, 8).map(([c, ou]) => `${c} (${ou[0]})`).join(' ; ')}`);
+      // (maquette des Réglages, 14/12/2026) Les Réglages ont leur charte à eux, validée par Skander (docs/maquettes/reglages) :
+      // leurs couleurs ne comptent pas dans le plafond de la maison ; une couleur hors charte vue AILLEURS compte toujours.
+      const hors = Object.entries(vu.horsCharte).filter(([, ou]) => !ou.every((o) => o.startsWith('#/parametres '))).length;
+      if (hors > plafond(cle)) faux.push(`${cle} : ${hors} couleurs hors charte pour ${plafond(cle)} tolérées. Les plus rares : ${Object.entries(vu.horsCharte).filter(([, ou]) => !ou.every((o) => o.startsWith('#/parametres '))).sort((a, b) => a[1].length - b[1].length).slice(0, 8).map(([c, ou]) => `${c} (${ou[0]})`).join(' ; ')}`);
     }
     fs.mkdirSync(path.join(RACINE, 'dist'), { recursive: true });
     fs.writeFileSync(path.join(RACINE, 'dist/coherence.json'), JSON.stringify(rapport, null, 1));

@@ -283,7 +283,7 @@ describe('le lot facture, à l\'écran', () => {
     const p = await cx.newPage();
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(`${e.message} @ ${p.url()}`));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/entreprise`);
     const mf = p.locator('#pf [name="matricule"]');
     await mf.waitFor({ timeout: 20_000 });
     await plusTard(p);
@@ -331,7 +331,7 @@ describe('le lot facture, à l\'écran', () => {
     const p = await cx.newPage();
     const erreurs: string[] = [];
     p.on('pageerror', (e) => erreurs.push(`${e.message} @ ${p.url()}`));
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/entreprise`);
     const mf = p.locator('#pf [name="matricule"]');
     await mf.waitFor({ timeout: 20_000 });
     await plusTard(p);

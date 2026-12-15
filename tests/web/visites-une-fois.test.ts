@@ -65,9 +65,9 @@ describe('les propositions de visite, une par ouverture', () => {
     const demandes: string[] = [];
     p.on('request', (r) => demandes.push(new URL(r.url()).pathname));
     const demande = (f: string) => demandes.some((d) => d === `/v10/${f}`);
-    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres/entreprise`);
     await passerAssistant(p);
-    const bulle = p.locator('#view .i[data-info]').first();
+    const bulle = p.locator('#view .i[data-info]:visible').first();
     await bulle.waitFor({ timeout: 20_000 });
     await p.waitForTimeout(2_500);
     for (const f of ['visite.js', 'visites.js', 'guide-textes.js']) expect(demande(f), f).toBe(false);

@@ -216,7 +216,7 @@ describe('l\'abonnement, à la souris', () => {
     expect(await documents()).toBe(0);
     // Le bouton du refus mène à l'abonnement.
     await refus.locator('#go-lic').click();
-    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toBe('#/parametres');
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 10_000 }).toBe('#/parametres/abonnement');
     await expect.poll(() => p.locator('#abonnement-panel .abo-tete h3').isVisible().catch(() => false), { timeout: 15_000 }).toBe(true);
 
     // Au téléphone, menu fermé : la pastille se voit sous la barre du haut (1.87.9) — elle vivait dans le menu replié, et

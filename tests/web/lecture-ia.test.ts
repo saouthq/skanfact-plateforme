@@ -442,7 +442,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
     const avant = envois.length;
     const carte = p.locator('#photo');
     await expect.poll(() => carte.isVisible(), { timeout: 10_000 }).toBe(true);
-    expect(net(await carte.innerText())).toBe('Lire avec l\'IA coupée Coupée dans tes paramètres : un clic pour la rallumer');
+    expect(net(await carte.innerText())).toBe('Lire avec l\'IA coupée Coupée dans tes réglages : un clic pour la rallumer');
     await p.screenshot({ path: path.join(PHOTOS, 'lecture-ia-7-carte-coupee.png') });
     await carte.click();
     const panneau = p.locator('#ocr-panel');

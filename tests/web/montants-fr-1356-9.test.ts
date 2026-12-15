@@ -145,7 +145,7 @@ describe('1.356.9 : les cases chiffrées s\'écrivent en français, même sur un
   it('aucune case à virgule ne reste numérique dans les écrans de l\'entreprise et de la paie, hors la grille de la pièce', () => {
     // La grille des lignes d'une facture et d'un devis (`dessinerLignesCharte`) garde ses cases numériques : une vue en français
     // est posée par-dessus quand on n'y est pas (1.155.3). C'est la seule exception, nommée ici.
-    const sources = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js',
+    const sources = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js',
       'modules/personnel/ecrans/entreprise/paie.js', 'modules/personnel/ecrans/cabinet/paie.js'];
     const fautes: string[] = [];
     for (const f of sources) {

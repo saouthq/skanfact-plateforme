@@ -1,7 +1,7 @@
 // Le paiement en ligne, à la souris (brique 78 ; docs/paiement-en-ligne.md ; 14 § 2.2), avec un Konnect
 // simulé (tests/konnect-simule.ts). Nadia a émis une facture à la Menuiserie du Lac, qui en a payé 200.
 // Ce que le parcours vérifie, écran ET serveur :
-//   - Paramètres → Documents → « Paiement en ligne » : Nadia branche son compte Konnect (portefeuille et
+//   - Réglages → « Paiement en ligne » : Nadia branche son compte Konnect (portefeuille et
 //     clé) ; la clé ne se relit pas, seules ses dernières lettres s'affichent ;
 //   - le client ouvre le lien de son compte, la facture, et « Payer 873,190 DT en ligne » l'emmène chez
 //     Konnect, pour ce montant, sur le portefeuille de Nadia ; il paie ;
@@ -79,7 +79,7 @@ describe('le paiement en ligne, à la souris', () => {
     await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'documents', cle: 'f1', rang: 0, revision: Number(emise.corps.revision),
       contenu: { ...(emise.corps.contenu as Record<string, unknown>), payments: [{ id: 'p1', date: '2026-10-05', amount: 200, method: 'virement', reference: 'VIR-77' }] } }] });
 
-    // Nadia : Paramètres → Documents → Paiement en ligne. Un champ vide se refuse, et se montre.
+    // Nadia : Réglages → Paiement en ligne. Un champ vide se refuse, et se montre.
     const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
     await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
     const nadia = await cn.newPage();
@@ -89,7 +89,7 @@ describe('le paiement en ligne, à la souris', () => {
     await nadia.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await nadia.waitForTimeout(800);
     await plusTard(nadia);
-    await nadia.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await nadia.getByRole('tab', { name: 'Paiement en ligne', exact: true }).click();
     const panneau = nadia.locator('#p-paiement');
     await expect.poll(async () => net(await panneau.locator('#pl-etat').innerText()), { timeout: 15_000 }).toBe('Pas branché : tes clients ne voient pas « Payer en ligne ».');
     await panneau.getByLabel('Identifiant de ton portefeuille Konnect').fill('portefeuille-nadia-7');
@@ -103,12 +103,13 @@ describe('le paiement en ligne, à la souris', () => {
     expect(await nadia.locator('#save-bar').isHidden()).toBe(true);
     // Et si Nadia enregistre ses Paramètres (le slogan changé) pendant que la clé est tapée, pas encore
     // branchée, la fiche de l'entreprise (que l'équipe et le cabinet lisent) ne l'emporte pas.
-    await nadia.getByRole('tab', { name: 'Mon entreprise', exact: true }).click();
+    // (maquette du 14/12/2026) Le slogan s'imprime sous le nom : il se règle dans « Modèle de facture › Textes ».
+    await nadia.locator('#set-tabs [data-tab="modele"]').click();
     await nadia.locator('#pf [name=tagline]').fill('Mobilier sur mesure');
     await nadia.locator('#save-bar').getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect.poll(async () => JSON.stringify((await objets()).find((o) => o.collection === '_racine' && o.cle === 'company')?.contenu), { timeout: 15_000 }).toContain('Mobilier sur mesure');
     expect(JSON.stringify(await objets())).not.toContain('nadia-cle-secrete');
-    await nadia.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await nadia.getByRole('tab', { name: 'Paiement en ligne', exact: true }).click();
     await panneau.getByLabel('Identifiant de ton portefeuille Konnect').fill('portefeuille-nadia-7');
     await panneau.getByLabel('Clé de l\'API Konnect').fill('sk_test_nadia-cle-secrete-b3f2');
     await panneau.getByRole('button', { name: 'Brancher', exact: true }).click();
@@ -172,7 +173,7 @@ describe('le paiement en ligne, à la souris', () => {
     await nadia2.screenshot({ path: path.join(PHOTOS, 'paiement-6-facture-nadia.png') });
     await nadia2.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await nadia2.locator('#view h1').first().waitFor({ timeout: 20_000 });
-    await nadia2.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await nadia2.getByRole('tab', { name: 'Paiement en ligne', exact: true }).click();
     await expect.poll(async () => net(await nadia2.locator('#pl-demandes').innerText()), { timeout: 15_000 })
       .toMatch(/^\d\d\/\d\d\/\d{4} à \d+ h \d\d FAC-2026-001 873,190 DT Reçu le \d\d\/\d\d\/\d{4} à \d+ h \d\d$/);
     await nadia2.locator('#p-paiement').scrollIntoViewIfNeeded();

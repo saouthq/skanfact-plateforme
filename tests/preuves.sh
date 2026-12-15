@@ -3649,10 +3649,10 @@ prouver "retirer l'appareil où l'on est" web/public/plateforme/compte.js \
 prouver "le nom d'un appareil illisible (la signature du navigateur)" web/src/ecrans/Connexion.tsx \
   "return { nom: nomDeCetAppareil(), type: 'navigateur'" "return { nom: navigator.userAgent.slice(0, 80) || 'Navigateur', type: 'navigateur'" \
   "$AW1"
-prouver "le panneau « Tes appareils » absent des Paramètres" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#appareils-panel'\'')) void bridge.dessinerAppareils($('\''#appareils-panel'\''));
-' '' \
-  "$AW1"
+prouver $'le panneau « Tes appareils » absent des Paramètres' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#appareils-panel\')) void bridge.dessinerAppareils($(\'#appareils-panel\'));\n' \
+  $'' \
+  $'le bureau retire le portable perdu ; le portable, à sa reconnexion, efface ce qu\'il gardait, et l\'entrée le dit'
 
 # ── Brique 74 bis : la quarantaine (docs/hors-ligne.md, H10) ──
 AQ1="remis par l'appareil retiré, jamais appliqué d'office ; accepté, ce qui a changé depuis est mis de côté et dit"
@@ -3722,10 +3722,10 @@ prouver "« Voir » qui ne mène nulle part" modules/socle/ecrans/entreprise/app
   "  window.__allerParametres = (tab, focus) => allerParametres(tab, focus);
 " "" \
   "$AW2"
-prouver "le panneau des remises jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#quarantaine-panel'\'')) bridge.dessinerQuarantaine($('\''#quarantaine-panel'\''));
-' '' \
-  "$AW2"
+prouver $'le panneau des remises jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#quarantaine-panel\')) bridge.dessinerQuarantaine($(\'#quarantaine-panel\'));\n' \
+  $'' \
+  $'le portable retiré remet ce qu\'il avait fait hors ligne ; accepté, ce qui a changé depuis est mis de côté et dit'
 prouver "rejeter une remise sans demander" $PONT \
   "        if (!rej.dataset.confirme) {" "        if (false) {" \
   "$AW2"
@@ -4108,10 +4108,10 @@ prouver "le lien de l'espace oublié au retour" web/public/espace/espace.js \
 prouver "« Paiement reçu » jamais dit" web/public/espace/retour.js \
   "if (lu.etat === 'encaisse') {" "if (lu.etat === 'jamais') {" \
   "$PW"
-prouver "le panneau « Paiement en ligne » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#paiement-panel'\'')) void bridge.dessinerPaiement($('\''#paiement-panel'\''));
-' '' \
-  "$PW"
+prouver $'le panneau « Paiement en ligne » jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#paiement-panel\')) void bridge.dessinerPaiement($(\'#paiement-panel\'));\n' \
+  $'' \
+  $'Nadia branche Konnect ; son client paie sa facture en ligne ; le paiement arrive sur la facture'
 prouver "le mode « Paiement en ligne » inconnu de la v10" modules/socle/moteur/core-1.js \
   "['en_ligne', 'Paiement en ligne'], " "" \
   "$PW"
@@ -4168,8 +4168,8 @@ prouver "WhatsApp dit « bloqué » d'une fenêtre ouverte (noopener)" web/publi
 prouver "« Lien pour le client… » tait par où le lien est parti" web/public/plateforme/pont.js \
   "\${CANAUX[l.canal] || 'donné'} le" "donné le" \
   "$EN2"
-prouver "Paramètres → Envois propose encore de choisir sa messagerie" modules/socle/ecrans/entreprise/app-2.js \
-  "\${panneau('p-envoi')}<p class=\"small muted\" id=\"mail-fixe\">" "\${panneau('p-envoi')}<select name=\"mailClient\"></select><p class=\"small muted\" id=\"mail-fixe\">" \
+prouver "Paramètres → Envois propose encore de choisir sa messagerie" modules/socle/ecrans/entreprise/reglages.js \
+  "\${sec('emails', \`<p class=\"muted mb\" id=\"mail-fixe\">" "\${sec('emails', \`<select name=\"mailClient\"></select><p class=\"muted mb\" id=\"mail-fixe\">" \
   "$EN2"
 prouver "le relevé dit joint alors qu'un navigateur ne joint rien" modules/socle/ecrans/entreprise/app-1.js \
   "toast('Message ouvert dans ta messagerie, sans le relevé" "toast('Message ouvert dans ta messagerie avec le relevé joint, sans le relevé" \
@@ -4215,9 +4215,10 @@ prouver "« Fichier pour El Fatoora » refait par l'écran au lieu du fichier du
 prouver "la fenêtre dit « enregistré » d'un fichier téléchargé" modules/socle/ecrans/entreprise/app-1.js \
   '</b> est dans tes Téléchargements.' '</b> est enregistré.' \
   "$EFW"
-prouver "le réglage « soumise à la facture électronique » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  $'        ${panneau(\'p-efacture\', (window.__aVenir || []).includes(\'efacture\') ? \'\' : info(\'set.efacture\'))}' $'        ${false ? panneau(\'p-efacture\', info(\'set.efacture\')) : \'\'}' \
-  "$EFW"
+prouver $'le réglage « soumise à la facture électronique » jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'${rgOpt({ t: \'Mon entreprise est soumise à la facture électronique\'' \
+  $'${false && rgOpt({ t: \'Mon entreprise est soumise à la facture électronique\'' \
+  $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier ; complétée, la facture s\'émet et son fichier se télécharge'
 
 # ── Brique 81 : la signature DigiGo (docs/facture-electronique.md) ──
 SG1="le signataire désigné reçoit un code ; le bon code signe les fichiers du serveur, qui se gardent tels quels"
@@ -4286,10 +4287,10 @@ prouver "après un code faux, le curseur n'est plus dans la case du code" web/pu
 prouver "« Signer (DigiGo)… » absent du menu d'une pièce émise" modules/socle/ecrans/entreprise/app-1.js \
   '&& !C.estTicket(doc) && !aVenir('\''efacture'\'') ? `<div class="ml-ligne"><button id="signer">' '&& false ? `<div class="ml-ligne"><button id="signer">' \
   "$SGW"
-prouver "le panneau « Qui signe » jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#signataire-panel'\'')) void bridge.dessinerSignataire($('\''#signataire-panel'\''));
-' '' \
-  "$SGW"
+prouver $'le panneau « Qui signe » jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#signataire-panel\')) void bridge.dessinerSignataire($(\'#signataire-panel\'));\n' \
+  $'' \
+  $'Nadia désigne le signataire depuis le refus, puis signe la facture avec le code reçu ; le fichier signé se télécharge'
 prouver "la fenêtre du fichier signé dit qu'il reste deux gestes" modules/socle/ecrans/entreprise/app-1.js \
   "\${duServeur && duServeur.signe ? \`Il est signé" "\${false ? \`Il est signé" \
   "$SGW"
@@ -4374,10 +4375,10 @@ prouver "taper le compte El Fatoora propose d'enregistrer les Paramètres" web/p
   "    for (const t of ['input', 'change']) el.addEventListener(t, (ev) => ev.stopPropagation());
     const form = /** @type {HTMLElement} */ (el.querySelector('#ttn-form'));" "    const form = /** @type {HTMLElement} */ (el.querySelector('#ttn-form'));" \
   "$TTW"
-prouver "le panneau du compte El Fatoora jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#ttn-panel'\'')) void bridge.dessinerTtn($('\''#ttn-panel'\''));
-' '' \
-  "$TTW"
+prouver $'le panneau du compte El Fatoora jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#ttn-panel\')) void bridge.dessinerTtn($(\'#ttn-panel\'));\n' \
+  $'' \
+  $'la pièce signée attend le compte El Fatoora ; Nadia le pose depuis la fenêtre ; acceptée, la facture validée se télécharge, et la pièce imprimée porte sa référence et son code QR, jusque dans l\'espace client'
 prouver "la fenêtre du fichier qui tait où en est l'envoi à la TTN" modules/socle/ecrans/entreprise/app-1.js \
   '        if ($('\''#teif-ttn'\'', root)) bridge.ttnDansLaFenetre($('\''#teif-ttn'\'', root), doc, duServeur, close);
 ' '' \
@@ -5168,11 +5169,10 @@ prouver "le prix d'un article accepté à l'écran puis perdu" modules/socle/ecr
   "$DDW"
 # (1.327.0) Repointée : le refus ne se dit plus à « Enregistrer » (tout ce qui venait d'être tapé, perdu) mais avant, les
 # cases de l'entreprise fermées à un rôle qui ne la règle pas.
-prouver "les paramètres acceptés à l'écran puis perdus" modules/socle/ecrans/entreprise/app-2.js \
-  "    if (!peutEcrireDossier('company')) {
-      \$\$('#pf input, #pf select, #pf textarea')" "    if (false) {
-      \$\$('#pf input, #pf select, #pf textarea')" \
-  "$DDW"
+prouver $'les paramètres acceptés à l\'écran puis perdus' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if (lecture) {\n      $$(\'#pf input, #pf select, #pf textarea\')' \
+  $'    if (false) {\n      $$(\'#pf input, #pf select, #pf textarea\')' \
+  $'Karim, commercial, facture son client sans voir la paie ; un prix du catalogue lui est refusé'
 
 # ── Brique 100 : les écrans de l'accord d'un responsable (docs/accords.md) ──
 ACW="Karim demande, Nadia refuse puis accorde, Karim émet"
@@ -5182,9 +5182,10 @@ prouver "le commercial pris pour un responsable" serveur/v10/droits.ts \
 prouver "le responsable que l'écran ne reconnaît pas" web/public/plateforme/pont.js \
   "    responsable = !!(d && d.responsable === true);" "    responsable = false;" \
   "$ACW"
-prouver "le réglage de l'accord perdu à l'enregistrement" modules/socle/ecrans/entreprise/app-2.js \
-  "      data.company.encoursAccord = data.company.encoursAccord === true;" "      data.company.encoursAccord = false;" \
-  "$ACW"
+prouver $'le réglage de l\'accord perdu à l\'enregistrement' modules/socle/ecrans/entreprise/reglages.js \
+  $'      data.company.encoursAccord = data.company.encoursAccord === true;' \
+  $'      data.company.encoursAccord = false;' \
+  $'Karim demande, Nadia refuse puis accorde, Karim émet'
 # (1.330.0) « l'avertissement qui dit « émets quand même » à qui ne le peut pas » est retirée avec son code : depuis la
 # 1.328.0, qui devra demander l'accord ne voit plus le récapitulatif (le bouton vert le demande, `accordAttendu`).
 prouver "le refus de l'émission qui ne propose pas l'accord" modules/socle/ecrans/entreprise/app-1.js \
@@ -5275,12 +5276,14 @@ prouver "le taux d'une demande réécrit en base" base/migrations/0054_accord_re
 prouver "la remise au-delà qui ne se dit pas avant" modules/socle/ecrans/entreprise/app-1.js \
   "    if (seuil > 0) {" "    if (false) {" \
   "$ARW"
-prouver "le seuil de remise qui ne se règle pas à l'écran" modules/socle/ecrans/entreprise/app-2.js \
-  '          ${field(lbl('\''Remise permise sans accord (%)'\''' '          ${false && field(lbl('\''Remise permise sans accord (%)'\''' \
-  "$ARW"
-prouver "le seuil de remise perdu à l'enregistrement" modules/socle/ecrans/entreprise/app-2.js \
-  "      data.company.remiseAccordAuDela = Math.min(100, Math.max(0, Number(data.company.remiseAccordAuDela) || 0));" "      data.company.remiseAccordAuDela = 0;" \
-  "$ARW"
+prouver $'le seuil de remise qui ne se règle pas à l\'écran' modules/socle/ecrans/entreprise/reglages.js \
+  $'          ${field(lbl(\'Remise sans accord, jusqu\\\'à (%)\'' \
+  $'          ${false && field(lbl(\'Remise sans accord, jusqu\\\'à (%)\'' \
+  $'Nadia règle la remise permise ; Karim remise au-delà, demande, Nadia accorde depuis la facture, Karim émet'
+prouver $'le seuil de remise perdu à l\'enregistrement' modules/socle/ecrans/entreprise/reglages.js \
+  $'      data.company.remiseAccordAuDela = Math.min(100, Math.max(0, Number(data.company.remiseAccordAuDela) || 0));' \
+  $'      data.company.remiseAccordAuDela = 0;' \
+  $'Nadia règle la remise permise ; Karim remise au-delà, demande, Nadia accorde depuis la facture, Karim émet'
 prouver "une demande de remise lue comme une demande d'encours" modules/socle/ecrans/entreprise/app-1.js \
   "    const remise = a.geste === 'remise';" "    const remise = false;" \
   "$ARW"
@@ -5475,9 +5478,10 @@ prouver "une commande en devise comptée sans son taux" modules/socle/moteur/cor
 prouver "le propriétaire arrêté par le seuil de commande" serveur/v10/accords.ts \
   "  if (!parties.length || await estResponsable(tx, entreprise)) return;" "  if (!parties.length) return;" \
   "$KC2"
-prouver "le seuil de commande qui ne se règle pas à l'écran" modules/socle/ecrans/entreprise/app-2.js \
-  '          ${field(lbl(`Commande fournisseur permise sans accord' '          ${false && field(lbl(`Commande fournisseur permise sans accord' \
-  "$KCW"
+prouver $'le seuil de commande qui ne se règle pas à l\'écran' modules/socle/ecrans/entreprise/reglages.js \
+  $'          ${field(lbl(`Commande fournisseur sans accord, jusqu\'à' \
+  $'          ${false && field(lbl(`Commande fournisseur sans accord, jusqu\'à' \
+  $'Ines demande, Nadia accorde depuis son accueil, Ines envoie la commande'
 prouver "une commande au-delà qui part sans proposer l'accord" modules/socle/ecrans/entreprise/app-1.js \
   "      if (besoin) o.status = stored && stored.status !== 'envoyée' ? stored.status : 'brouillon';" "      if (false) o.status = 'brouillon';" \
   "$KCW"
@@ -6014,9 +6018,10 @@ prouver "« Encaisser » qui ne demande pas le code avant le geste" modules/socl
 prouver "le code du responsable qui ne part pas avec le ticket" web/public/plateforme/pont.js \
   "...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });" "...(fait ? { poste: fait.poste } : {}) });" \
   "$CMW"
-prouver "le plafond de la caisse absent des Paramètres" modules/socle/ecrans/entreprise/app-2.js \
-  '            ${field(lbl('\''Remise permise sans code à la caisse (%)'\''' '            ${false && field(lbl('\''Remise permise sans code à la caisse (%)'\''' \
-  "$CMW"
+prouver $'le plafond de la caisse absent des Paramètres' modules/socle/ecrans/entreprise/reglages.js \
+  $'            ${field(lbl(\'Remise sans code, jusqu\\\'à (%)\'' \
+  $'            ${false && field(lbl(\'Remise sans code, jusqu\\\'à (%)\'' \
+  $'Sami remise 10 % avec le code de Nadia ; sous le plafond qu\'elle règle, sans code'
 
 # Vu à l'écran le 01/10/2026 (passage à la main) : le ticket imprimé sans sa remise, la fenêtre du responsable qui
 # parlait d'un retour, le choix d'un responsable seul, la ligne de remise qui poussait « Encaisser ».
@@ -6684,13 +6689,14 @@ prouver "la page qui ne fait pas créer l'entreprise" web/src/ecrans/Connecter.t
 
 # Brique 134 : « Services connectés » (voir et couper l'accès d'un partenaire).
 BSC="la boutique reliée se voit avec ce qu'elle peut faire ; « Couper l'accès » demande, puis coupe, et la clé ne vaut plus rien"
-prouver "le panneau Services connectés jamais posé" modules/socle/ecrans/entreprise/app-2.js \
-  '      ${panneau('\''p-services'\'')}<div id="services-panel"></div></div>' '' \
-  "$BSC"
-prouver "le panneau Services connectés jamais dessiné" modules/socle/ecrans/entreprise/app-2.js \
-  '    if ($('\''#services-panel'\'')) void bridge.dessinerServices($('\''#services-panel'\''));
-' '' \
-  "$BSC"
+prouver $'le panneau Services connectés jamais posé' modules/socle/ecrans/entreprise/reglages.js \
+  $'${rgCarte(\'p-services\')}<div id="services-panel"></div></div>' \
+  $'' \
+  $'la boutique reliée se voit avec ce qu\'elle peut faire ; « Couper l\'accès » demande, puis coupe, et la clé ne vaut plus rien'
+prouver $'le panneau Services connectés jamais dessiné' modules/socle/ecrans/entreprise/reglages.js \
+  $'    if ($(\'#services-panel\')) void bridge.dessinerServices($(\'#services-panel\'));\n' \
+  $'' \
+  $'la boutique reliée se voit avec ce qu\'elle peut faire ; « Couper l\'accès » demande, puis coupe, et la clé ne vaut plus rien'
 prouver "une clé coupée montrée dans Services connectés" web/public/plateforme/pont.js \
   "cles.filter((k) => !k.revoquee_le && Date.parse(k.expire_le) > Date.now())" "cles.filter((k) => Date.parse(k.expire_le) > Date.now())" \
   "$BSC"
@@ -6909,10 +6915,10 @@ prouver "une adresse oubliée ne montre pas son champ" web/public/plateforme/pon
   "        champ(r.branchement === 'port' ? '#imp-chemin' : (r.hote ? '#imp-port' : '#imp-hote')).focus();
 " "" \
   "$TB"
-prouver "le panneau de l'imprimante jamais posé" modules/socle/ecrans/entreprise/app-2.js \
-  "        \${bridge.dessinerImprimante ? \`\${panneau('p-imprimante')}<div id=\"imprimante-panel\"></div></div>\` : ''}
-" "" \
-  "$TB"
+prouver $'le panneau de l\'imprimante jamais posé' modules/socle/ecrans/entreprise/reglages.js \
+  $'avecCaisse && bridge.dessinerImprimante ? sec(\'caisse\'' \
+  $'false ? sec(\'caisse\'' \
+  $'Nadia règle l\'imprimante de son comptoir, encaisse en espèces (ticket et tiroir) puis par carte (ticket seul)'
 
 # Brique 137 : la coque de bureau (docs/bureau.md, B).
 CI="la page de SkanFact imprime un ticket entier, à la largeur du rouleau, puis la coupe et le tiroir quand on le demande"
@@ -8164,9 +8170,10 @@ prouver 'la case des Paramètres qui montre le matricule refusé' modules/socle/
   '    if (champ) champ.value = x.garde;
 ' '' \
   "$FDE5"
-prouver '« Corriger mon matricule » qui ne mène pas à la case' modules/socle/ecrans/entreprise/app-1.js \
-  "allerParametres('societe', 'p-identite:matricule'); };" "allerParametres('societe', 'p-identite'); };" \
-  "$FDE5"
+prouver $'« Corriger mon matricule » qui ne mène pas à la case' modules/socle/ecrans/entreprise/app-1.js \
+  $'allerParametres(\'entreprise\', \'p-identite:matricule\'); };' \
+  $'allerParametres(\'entreprise\', \'p-identite\'); };' \
+  $'la fiche société : un matricule déjà pris est refusé seul, le reste s\'enregistre, et rien ne reste bloqué (E5)'
 prouver '« Compléter ma fiche » qui se ferme sur un matricule refusé' modules/socle/ecrans/entreprise/app-1.js \
   "            if (r && r.matriculeRefuse) { b.disabled = false; return refuser('matricule', r.matriculeRefuse.motif); }
 " '' \
@@ -8379,9 +8386,10 @@ prouver "le mot de passe de SkanFact posé par Chrome dans celui d'El Fatoora" w
 prouver "le mot de passe de SkanFact posé par Chrome dans la clé Konnect" web/public/plateforme/pont.js \
   '<input data-champ="cle" type="password" autocomplete="new-password"' '<input data-champ="cle" type="password" autocomplete="off"' \
   "$KDK"
-prouver "le bandeau « Il manque » qui ne se redessine pas à l'enregistrement" modules/socle/ecrans/entreprise/app-2.js \
-  "      if (\$('#set-manque-zone')) \$('#set-manque-zone').innerHTML = bandeauManques(C.companyGaps(company()));" "      if (false) \$('#set-manque-zone').innerHTML = bandeauManques(C.companyGaps(company()));" \
-  "$KD1"
+prouver $'le bandeau « Il manque » qui ne se redessine pas à l\'enregistrement' modules/socle/ecrans/entreprise/reglages.js \
+  $'      if ($(\'#set-manque-zone\')) $(\'#set-manque-zone\').innerHTML = regBandeauManques(' \
+  $'      if (false) $(\'#set-manque-zone\').innerHTML = regBandeauManques(' \
+  $'Paramètres : la recherche ne compte que ce qu\'elle montre ; le bandeau se redessine ; « Ta fiche est à jour » exige un matricule complet'
 prouver "« Ta fiche est à jour » avec un matricule incomplet" modules/socle/visites/visites.js \
   "        && K.matriculeBienForme(c.matricule) && !(String(c.rib" "        && !(String(c.rib" \
   "$KD1"
@@ -8775,9 +8783,10 @@ prouver "un numéro refusé qui ne montre pas sa case" $CPTJS \
 prouver "le numéro entier à l'écran de connexion" serveur/connexion.ts \
   "telephone: numeroMasque(u.telephone)," "telephone: u.telephone," \
   "le code par SMS : la connexion dit le numéro à demi caché"
-prouver "l'onglet Ton compte absent des Paramètres" modules/socle/ecrans/entreprise/app-1.js \
-  'const SETTINGS_TABS = [['\''compte'\'', '\''Ton compte'\''], ' 'const SETTINGS_TABS = [' \
-  "$CPTE"
+prouver $'l\'onglet Ton compte absent des Paramètres' modules/socle/ecrans/entreprise/app-1.js \
+  $'[\'compte\', \'Compte\'], [\'equipe\', \'Équipe\']' \
+  $'[\'equipe\', \'Équipe\']' \
+  $'de nouveaux codes de secours, puis le code désactivé'
 prouver "l'onglet Ton compte absent des Réglages du Cabinet" modules/socle/ecrans/cabinet/app-2.js \
   "const REG_TABS = [['compte', 'Ton compte'], " "const REG_TABS = [" \
   "$CPTC"
@@ -9014,9 +9023,10 @@ prouver "la suite des premiers pas pas dite « À faire maintenant »" modules/s
 prouver "la bulle de la page posée sur les premiers pas" modules/socle/ecrans/entreprise/app-2.js \
   "    if (\$('#view .pp-accueil, #view .premiers-pas')) return;" "    if (\$('#view .pp-accueil')) return;" \
   "$PPW1"
-prouver "« Ajouter mon RIB » qui ne mène pas à sa case" modules/socle/ecrans/entreprise/app-1.js \
-  "    rib: ['Ajouter mon RIB', () => allerParametres('societe', 'p-banque:rib')]," "    rib: ['Ajouter mon RIB', () => allerParametres('societe', 'p-banque')]," \
-  "$PPW1"
+prouver $'« Ajouter mon RIB » qui ne mène pas à sa case' modules/socle/ecrans/entreprise/app-1.js \
+  $'    rib: [\'Ajouter mon RIB\', () => allerParametres(\'entreprise\', \'p-banque:rib\')],' \
+  $'    rib: [\'Ajouter mon RIB\', () => allerParametres(\'entreprise\', \'p-banque\')],' \
+  $'après la porte et l\'assistant : le panneau de la maquette, la suite mise en avant, chaque bouton mène où il dit, et ce qui se fait ailleurs se coche au retour'
 PPW5="sans relais d'e-mails, « Protège ton compte » reste à faire"
 prouver "« Choisir mon code » qui ne mène pas à Ton compte" modules/socle/ecrans/entreprise/app-1.js \
   "    code: ['Choisir mon code', () => allerParametres('compte', 'p-compte')]," "    code: ['Choisir mon code', () => allerParametres('societe')]," \
@@ -9274,9 +9284,10 @@ prouver "l'aperçu qui en dit plus que le message" serveur/routes/socle.ts \
   "type: r.entreprise ? 'entreprise' : 'cabinet', invitePar" "type: r.entreprise ? 'entreprise' : 'cabinet', roles: [], invitePar" \
   "$EQ5"
 EQW="inviter, rejoindre par le lien sans compte, changer les rôles, retirer, annuler une invitation"
-prouver "l'onglet de l'équipe montré à qui ne la gère pas" modules/socle/ecrans/entreprise/app-2.js \
-  "    const TABS = SETTINGS_TABS.filter(t => (t[0] !== 'equipe' || equipeVisible()) && (t[0] !== 'abonnement' || abonnementVisible()));" "    const TABS = SETTINGS_TABS.filter(t => t[0] !== 'abonnement' || abonnementVisible());" \
-  "$EQW"
+prouver $'l\'onglet de l\'équipe montré à qui ne la gère pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (id === \'equipe\') return equipeVisible();' \
+  $'    if (id === \'equipe\') return true;' \
+  $'inviter, rejoindre par le lien sans compte, changer les rôles, retirer, annuler une invitation'
 prouver "un rôle coché d'avance à l'invitation" web/public/plateforme/equipe.js \
   "\${casesRoles(donnables, [], 'Ce qu\\'elle pourra faire')}" "\${casesRoles(donnables, ['commercial'], 'Ce qu\\'elle pourra faire')}" \
   "$EQW"
@@ -9415,9 +9426,10 @@ prouver "une étape par case dans l'en-tête du devis" modules/socle/visites/vis
 prouver "l'unité de la ligne qui reprend son étape" modules/socle/visites/visites.js \
   "        { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" "        { cible: '#lines tr:first-child select[data-k=\"unit\"]', titre: 'Unité' }, { cible: '#totals', cote: 'gauche', titre: 'Les totaux', texte: 'Hors taxe, TVA, total : tout suit" \
   "$KNV2"
-prouver "la visite de la fiche qui saute le régime fiscal" modules/socle/visites/visites.js \
-  "cible: '#view select[name=\"taxRegime\"]'" "cible: '#view select[name=\"defaultVatRate\"]'" \
-  "$KNV3"
+prouver $'la visite de la fiche qui saute le régime fiscal' modules/socle/visites/visites.js \
+  $'cible: [\'#view [data-rg-radios="taxRegime"]\', \'#view input[name="taxRegime"]\']' \
+  $'cible: \'#view select[name="defaultVatRate"]\'' \
+  $'« Compléter ma fiche société » montre le régime fiscal, avant la banque'
 prouver "la visite d'un article qui ne montre pas le prix TTC" modules/socle/visites/visites.js \
   "eclairer: '#modal-root .modal #cat-ttc'," "" \
   "$KNV4"
@@ -17526,10 +17538,10 @@ prouver 'le nom de la société absent qui laisse imprimer l'"'"'ordre' modules/
   '        const sansNom = !String(company().name || '"'"''"'"').trim();' \
   '        const sansNom = false;' \
   'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
-prouver 'la fiche société ouverte ailleurs que sur sa raison sociale' modules/personnel/ecrans/entreprise/paie.js \
-  'if (so) so.onclick = () => { close(); allerParametres('"'"'societe'"'"', '"'"'p-identite:name'"'"'); };' \
-  'if (so) so.onclick = () => { close(); allerParametres('"'"'societe'"'"', '"'"'p-identite'"'"'); };' \
-  'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
+prouver $'la fiche société ouverte ailleurs que sur sa raison sociale' modules/personnel/ecrans/entreprise/paie.js \
+  $'allerParametres(\'entreprise\', \'p-identite:name\'); };' \
+  $'allerParametres(\'entreprise\', \'p-identite\'); };' \
+  $'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l\'ordre de virement, marquer payés puis annuler'
 prouver 'décocher une ligne qui pousse les boutons sous le curseur' modules/personnel/ecrans/entreprise/paie.js \
   '        const horsOrdre = lignes.filter(l => l.mode !== '"'"'virement'"'"' || l.manque);' \
   '        const horsOrdre = ch.filter(l => l.mode !== '"'"'virement'"'"' || l.manque);' \
@@ -18204,9 +18216,10 @@ prouver '« Aperçu » qui masque l'"'"'aperçu du bas de page au téléphone' m
 " "" \
   "une pièce au téléphone : l'étape suivante dans la barre du bas, « WhatsApp » en tête, chaque bulle avec son bouton ; le bandeau d'une pièce émise tient"
 
-prouver 'un matricule mal formé enregistré sans un mot par la fiche société' modules/socle/ecrans/entreprise/app-2.js \
-  "      if (mfEl && String(v.matricule || '').trim() && !C.matriculeBienForme(v.matricule)) {" '      if (false) {' \
-  'la fiche société : un matricule mal formé est refusé avant d'\''écrire, la case montrée, rien d'\''autre n'\''est enregistré'
+prouver $'un matricule mal formé enregistré sans un mot par la fiche société' modules/socle/ecrans/entreprise/reglages.js \
+  $'      if (mfEl && String(v.matricule || \'\').trim() && !C.matriculeBienForme(v.matricule)) {' \
+  $'      if (false) {' \
+  $'la fiche société : un matricule mal formé est refusé avant d\'écrire, la case montrée, rien d\'autre n\'est enregistré'
 
 prouver 'la caisse tenue sur un appareil perdu, que personne ne peut plus fermer' modules/socle/ecrans/entreprise/app-2.js \
   '  function fermerDIci() { return Boolean(bridge.droitsDossier().responsable); }' '  function fermerDIci() { return false; }' \
@@ -18331,9 +18344,10 @@ prouver 'une copie hors de la machine pas en place dite à jour' modules/socle/s
 prouver 'une demande de retour en arrière sans motif, sans la case montrée' web/public/plateforme/pont.js \
   $': motif.length < 3 ? \'#sv-motif\' : \'\';' $': \'\';' \
   'le propriétaire voit les copies telles qu'\''elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau'
-prouver 'le panneau des sauvegardes montré à un commercial' modules/socle/ecrans/entreprise/app-2.js \
-  '${exportVisible() ? `${panneau('\''p-mes-sauvegardes'\''' '${bridge.dessinerSauvegardes ? `${panneau('\''p-mes-sauvegardes'\''' \
-  'le propriétaire voit les copies telles qu'\''elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau'
+prouver $'le panneau des sauvegardes montré à un commercial' modules/socle/ecrans/entreprise/reglages.js \
+  $'${exportVisible() ? `${rgCarte(\'p-mes-sauvegardes\'' \
+  $'${bridge.dessinerSauvegardes ? `${rgCarte(\'p-mes-sauvegardes\'' \
+  $'le propriétaire voit les copies telles qu\'elles sont, et demande de revenir en arrière ; un commercial ne voit pas le panneau'
 
 prouver 'une erreur de l'\''écran que le journal ne note pas' web/public/plateforme/pont.js \
   $'  window.addEventListener(\'error\', (e) => noterErreur(e.message, e.filename, e.lineno, e.colno));\n' $'' \
@@ -20445,9 +20459,10 @@ prouver 'ia 27 : « Annuler » qui laisse la fiche créée' modules/socle/ecrans
 prouver 'ia 28 : la carte de l'"'"'IA coupée qui disparaît sans rien dire' modules/socle/ecrans/entreprise/app-1.js \
   "      if (!b || !st || !(st.hasKey || st.iaServeur)) return;" "      if (!b || !st || !st.hasKey) return;" \
   'seule l'"'"'IA lit : coupée par l'"'"'entreprise'
-prouver 'ia 29 : la carte de l'"'"'IA coupée qui ne mène pas au réglage' modules/socle/ecrans/entreprise/app-1.js \
-  "      if (iaCoupee) { allerParametres('donnees', 'p-ocr'); return; }" "" \
-  'seule l'"'"'IA lit : coupée par l'"'"'entreprise'
+prouver $'ia 29 : la carte de l\'IA coupée qui ne mène pas au réglage' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (iaCoupee) { allerParametres(\'confidentialite\', \'p-ocr\'); return; }\n' \
+  $'' \
+  $'seule l\'IA lit : coupée par l\'entreprise'
 prouver 'ia 30 : la carte de l'"'"'IA qui croit le réglage d'"'"'avant' modules/socle/ecrans/entreprise/app-1.js \
   "      iaCoupee = company().lectureIA === false;" "      iaCoupee = !st.hasKey;" \
   'seule l'"'"'IA lit : coupée par l'"'"'entreprise'
@@ -26588,31 +26603,36 @@ prouver 'mon comptable 1.326.0 g : les gestes de la zone d'\''écriture redevien
   "$MC"
 # (1.327.0) Les Paramètres joués comme la boulangerie : la fiche, l'enregistrement en bas de page, le régime et son cabinet.
 PA="Sarra règle sa fiche : le matricule et l'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet"
-prouver 'parametres 1.327.0 a : le refus d'\''un matricule incomplet ne vit que trois secondes' modules/socle/ecrans/entreprise/app-2.js \
-  'placeholder="1234567X/A/M/000" data-verif="matricule"' 'placeholder="1234567X/A/M/000"' \
-  "$PA"
-prouver 'parametres 1.327.0 b : une adresse e-mail sans « @ » s'\''enregistre sans un mot' modules/socle/ecrans/entreprise/app-2.js \
-  "'co.email'), 'email', c.email, 'email', 'data-verif=\"email\"')" "'co.email'), 'email', c.email, 'email')" \
-  "$PA"
-prouver 'parametres 1.327.0 c : enregistrer en bas de page fait descendre la page sous la souris' modules/socle/ecrans/entreprise/app-2.js \
-  "setDirty = false; \$('#save-bar').classList.add('save-bar-repos');" "setDirty = false; \$('#save-bar').hidden = true;" \
-  "$PA"
+prouver $'parametres 1.327.0 a : le refus d\'un matricule incomplet ne vit que trois secondes' modules/socle/ecrans/entreprise/reglages.js \
+  $'placeholder="1234567X/A/M/000" data-verif="matricule"' \
+  $'placeholder="1234567X/A/M/000"' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
+prouver $'parametres 1.327.0 b : une adresse e-mail sans « @ » s\'enregistre sans un mot' modules/socle/ecrans/entreprise/reglages.js \
+  $'<input type="email" name="email" value="${h(c.email || \'\')}" data-verif="email">' \
+  $'<input type="email" name="email" value="${h(c.email || \'\')}">' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
+prouver $'parametres 1.327.0 c : enregistrer en bas de page fait descendre la page sous la souris' modules/socle/ecrans/entreprise/reglages.js \
+  $'setDirty = false; $(\'#save-bar\').classList.add(\'save-bar-repos\');' \
+  $'setDirty = false; $(\'#save-bar\').hidden = true;' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
 prouver 'parametres 1.327.0 d : « relie-le plutôt » à une entreprise dont le cabinet tient déjà le dossier' modules/socle/ecrans/entreprise/app-1.js \
   'const phraseEmailComptable = () => (messagerieVue && messagerieVue.cabinet' 'const phraseEmailComptable = () => (false' \
   "$PA"
 prouver 'parametres 1.327.0 e : un changement de régime ne dit rien du cabinet avant d'\''enregistrer' modules/socle/ecrans/entreprise/app-2.js \
   "    if (!peutEcrireAuCabinet() || C.regimeOf(co).id === C.regimeOf(data.company).id) return '';" "    return '';" \
   "$PA"
-prouver 'parametres 1.327.0 f : le régime changé ne propose pas de le dire au comptable' modules/socle/ecrans/entreprise/app-2.js \
-  'if (regimeApres.id !== regimeAvant.id && peutEcrireAuCabinet()) {' 'if (false) {' \
-  "$PA"
-prouver 'parametres 1.327.0 g : la remarque du cabinet reste après l'\''enregistrement' modules/socle/ecrans/entreprise/app-2.js \
-  "      if (\$('#regime-note')) \$('#regime-note').innerHTML = noteRegime(data.company);
-" '' \
-  "$PA"
-prouver 'parametres 1.327.0 h : « Paramètres enregistrés » efface la proposition de le dire au comptable' modules/socle/ecrans/entreprise/app-2.js \
-  "if (applySettings() === true) toast('Paramètres enregistrés');" "if (applySettings()) toast('Paramètres enregistrés');" \
-  "$PA"
+prouver $'parametres 1.327.0 f : le régime changé ne propose pas de le dire au comptable' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (regimeApres.id !== regimeAvant.id && peutEcrireAuCabinet()) {' \
+  $'if (false) {' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
+prouver $'parametres 1.327.0 g : la remarque du cabinet reste après l\'enregistrement' modules/socle/ecrans/entreprise/reglages.js \
+  $'      if ($(\'#regime-note\')) $(\'#regime-note\').innerHTML = noteRegime(data.company);\n' \
+  $'' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
+prouver $'parametres 1.327.0 h : « Paramètres enregistrés » efface la proposition de le dire au comptable' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (applySettings() === true) toast(\'Réglages enregistrés\');' \
+  $'if (applySettings()) toast(\'Réglages enregistrés\');' \
+  $'Sarra règle sa fiche : le matricule et l\'e-mail se disent pendant la frappe, rien ne saute, et son régime se dit à son cabinet'
 prouver 'parametres 1.327.0 i : au téléphone, la recherche des réglages s'\''arrête aux trois quarts de sa rangée' web/public/plateforme/telephone.css \
   '.set-search, .set-search #set-q {' '.set-search, .set-search input[type=search] {' \
   "$PA"
@@ -26798,9 +26818,10 @@ prouver 'aide 1.331.0 k : la clôture dit « cet ordinateur » au lieu de la per
 prouver 'aide 1.331.0 l : le journal des clôtures ne dit plus qui' modules/socle/ecrans/entreprise/app-2.js \
   '<th>Le</th><th>Par</th>|||<td>${e.by ? h(e.by) : '\''<span class="muted">—</span>'\''}</td>' '<th>Le</th>|||' \
   "$AIDE1331J"
-prouver 'aide 1.331.0 m : l'\''article de l'\''abonnement renvoie à la licence de l'\''application de bureau' modules/socle/aide/guide.js \
-  'Paramètres → Ton abonnement' 'Paramètres → L'\''application → Licence' \
-  "$AIDE1331A"
+prouver $'aide 1.331.0 m : l\'article de l\'abonnement renvoie à la licence de l\'application de bureau' modules/socle/aide/guide.js \
+  $'Réglages → Abonnement' \
+  $'Paramètres → L\'application → Licence' \
+  $'aucun article ne décrit l\'application de bureau, ni ne nomme une version'
 prouver 'aide 1.331.0 n : l'\''équipe du Cabinet se rejoint par la copie externe' modules/socle/aide/cabguide.js \
   'Inviter un collaborateur…</b>, avec son adresse' 'Ajouter un poste par la copie externe</b>, avec son adresse' \
   "$AIDE1331C"
@@ -28022,9 +28043,10 @@ prouver 'hotel 1.356.4 a : la pastille « Retenue » reste « sous le seuil » u
 prouver 'hotel 1.356.4 b : « Ta fiche » en vert sur une société sans adresse' 'modules/socle/moteur/core-2.js' \
   'if (!String(c.address || '\'''\'').trim()) out.push('\''l\'\''adresse'\'');' '' \
   "$PS13564"
-prouver 'hotel 1.356.4 c : les Paramètres ouverts depuis une pièce n'\''y ramènent pas' 'modules/socle/ecrans/entreprise/app-2.js' \
-  '${depuisPiece ? backButton('\''#/dashboard'\'') : '\'''\''}' '' \
-  "$PS13564"
+prouver $'hotel 1.356.4 c : les Paramètres ouverts depuis une pièce n\'y ramènent pas' modules/socle/ecrans/entreprise/reglages.js \
+  $'const retour = () => depuisPiece ? backButton(\'#/dashboard\') : \'\';' \
+  $'const retour = () => \'\';' \
+  $'la pastille suit les lignes, les noms s\'élident, l\'adresse manque, et le retour ramène à la facture'
 prouver 'hotel 1.356.4 d : le retour vers un brouillon ne dit pas son client' 'modules/socle/ecrans/entreprise/app-1.js' \
   'if (entier && !d.number && d.clientId && clientById(d.clientId)) return `${l} — ${clientName(d.clientId)}`; ' '' \
   "$PS13564"
@@ -30399,9 +30421,9 @@ prouver $'bêta a : la paie sans sa pastille dans le titre' modules/personnel/ec
   $'window.__pastilles.enBeta(\'paie\') ? \' \' + window.__pastilles.beta : \'\'' \
   $'false ? \' \' + window.__pastilles.beta : \'\'' \
   $'à venir : la ligne « Caisse » est grisée avec sa pastille'
-prouver $'bêta b : la caisse à venir encore cochable dans « Ajouter un module »' modules/socle/ecrans/entreprise/app-2.js \
-  $'        const bientot = PA.moduleAVenir(m);\n' \
-  $'        const bientot = false;\n' \
+prouver $'bêta b : la caisse à venir encore cochable dans « Ajouter un module »' modules/socle/ecrans/entreprise/reglages.js \
+  $'const tuiles = C.MODULES.filter(m => !PA.moduleAVenir(m)).map(m => {' \
+  $'const tuiles = C.MODULES.map(m => {' \
   $'à venir : la ligne « Caisse » est grisée avec sa pastille'
 prouver $'bêta c : l\'écran à venir sans ses trois cadres' modules/socle/ecrans/entreprise/app-1.js \
   $'<li><b>Le jour où elle ouvre</b>' \
@@ -30683,7 +30705,10 @@ prouver $'code-cabinet-forme' web/public/plateforme/pont.js $' if (!/^[A-Za-z0-9
 prouver $'solde-total-pas-net' modules/personnel/moteur/core-paie.js $'<tr class="tot"><td>Total du solde</td>' $'<tr class="tot"><td>Net à percevoir</td>' $'un dossier tenu : le gérant et la civilité renseignés depuis le document, le solde proposé, les documents imprimés au nom du client'
 prouver $'cdd-sans-fin' modules/personnel/ecrans/entreprise/paie.js $'          if (v.contract === \'cdd\' && !v.endDate &&' $'          if (false &&' $'les primes de chaque mois à la souris : posées sur la fiche, reprises au jour par le bulletin, et des barèmes d\'avant 2026 se disent'
 prouver $'signe-moins-dit' modules/socle/ecrans/entreprise/app-1.js $'    x.dataset.signeDit = \'1\'; toast(`Ce nombre' $'    x.dataset.signeDit = \'1\'; (`Ce nombre' $'un nombre négatif dans les Paramètres se refuse en montrant sa case, et le signe moins d\'un montant se dit (issue 16, constat 18)'
-prouver $'nombre-sous-min' modules/socle/ecrans/entreprise/app-2.js $'Number(el.value) < Number(el.min)) { refus' $'false) { refus' $'un nombre négatif dans les Paramètres se refuse en montrant sa case, et le signe moins d\'un montant se dit (issue 16, constat 18)'
+prouver $'nombre-sous-min' modules/socle/ecrans/entreprise/reglages.js \
+  $'Number(el.value) < Number(el.min)) { montrer' \
+  $'false) { montrer' \
+  $'un nombre négatif dans les Paramètres se refuse en montrant sa case, et le signe moins d\'un montant se dit (issue 16, constat 18)'
 prouver $'objectif-changer' modules/socle/ecrans/entreprise/app-2.js $'${obj ? \'Changer l\\\'objectif…\' : \'Se fixer un objectif…\'}' $'Se fixer un objectif…' $'un nombre négatif dans les Paramètres se refuse en montrant sa case, et le signe moins d\'un montant se dit (issue 16, constat 18)'
 prouver $'tva-saut-dit' modules/socle/ecrans/entreprise/app-2.js $'${comptaState.sautTva === comptaState.month ? `<p' $'${false ? `<p' $'Sarra verse la TVA d\'octobre déclarée par Leila : le montant, le geste, le mouvement, l\'écriture du cabinet et son étape'
 prouver $'marquer-recue' modules/socle/ecrans/entreprise/app-2.js $'data-cert="${d.id}">Marquer reçue</button>' $'data-cert="${d.id}">Attestation reçue</button>' $'le bouton de la ligne dit le geste, et la visite le nomme du même mot'
@@ -30859,15 +30884,15 @@ prouver $'recherche-abonnement-une-fois' modules/socle/ecrans/entreprise/app-1.j
   $'[...actions.filter(a => !reglagesP.some(r => r.main === a.main)), ...reglagesP,|||if (vus.has(k)) return false; vus.add(k); return true;' \
   $'[...actions, ...reglagesP,|||vus.add(k); return true;' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
-prouver $'parametres-e-mail-refuse' modules/socle/ecrans/entreprise/app-2.js \
-  $'      if (emFaute) { refus(emEl, emFaute.raison); return false; }\n' \
+prouver $'parametres-e-mail-refuse' modules/socle/ecrans/entreprise/reglages.js \
+  $'      if (emFaute) { montrer(\'p-identite\'); refus(emEl, emFaute.raison); return false; }\n' \
   $'' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
-prouver $'parametres-telephone-refuse' modules/socle/ecrans/entreprise/app-2.js \
-  $'      if (telEl && telephoneRefuse(v.phone)) { refus(telEl, telephoneRefuse(v.phone)); return false; }\n' \
+prouver $'parametres-telephone-refuse' modules/socle/ecrans/entreprise/reglages.js \
+  $'      if (telEl && telephoneRefuse(v.phone)) { montrer(\'p-identite\'); refus(telEl, telephoneRefuse(v.phone)); return false; }\n' \
   $'' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
-prouver $'modules-dit-ou-est-la-page' modules/socle/ecrans/entreprise/app-2.js \
+prouver $'modules-dit-ou-est-la-page' modules/socle/ecrans/entreprise/reglages.js \
   $'map(p => p.vueDe && C.pageById(p.vueDe) ? `' \
   $'map(p => false ? `' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
@@ -30875,7 +30900,7 @@ prouver $'cloche-ouvre-le-retard' modules/socle/ecrans/entreprise/app-1.js \
   $'vers(\'#/achats\', () => filtreAchats(\'retard\')) : vers(\'#/relances\'))();' \
   $'vers(\'#/achats\') : vers(\'#/factures\'))();' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
-prouver $'numerotation-cases-nommees' modules/socle/ecrans/entreprise/app-2.js \
+prouver $'numerotation-cases-nommees' modules/socle/ecrans/entreprise/reglages.js \
   $'facture: \'Dernière facture émise\'' \
   $'facture: \'Dernier numéro\'' \
   $'le même montant sur l\'accueil et dans la recherche, qui trouve un montant et un compte ; une adresse fausse ne s\'enregistre pas'
@@ -30945,7 +30970,10 @@ prouver $'code-classes-sans-collision' web/public/plateforme/compte.css $'.cpt-e
 prouver $'bandeau-demo-repose' modules/socle/ecrans/entreprise/app-1.js $'Promise.resolve(dessine).then(() => { if (!$(\'#view > .demo-banner\') && routeOf(location.hash) === name) bandeauDemo(name); }, () => {});' $'void 0;' $'Skander, sur un compte neuf : l\'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu\'au brouillon'
 prouver $'aide-sur-toute-l-entree' web/src/composants/Entree.tsx $'<span className="ent-droite"><LienAide />{droite}</span>' $'{droite ?? <span />}' $'les écrans de l\'entrée, sur un téléphone et un ordinateur, en français et en langue factice : rien ne déborde, rien n\'est coupé, tout se touche du doigt, tout vient du catalogue'
 prouver $'console-filet-d-ecran' web/console/src/Console.tsx $'<Filet cle={location.hash}><Page route={route} role={ctx.moi.role} /></Filet>' $'<Page route={route} role={ctx.moi.role} />' $'un écran qui tombe n\'emporte que lui : la barre reste, l\'écran dit quoi faire, un autre écran s\'ouvre'
-prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/app-2.js $'<div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Paramètres</span></div>' $'' $'Skander, sur un compte neuf : l\'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu\'au brouillon'
+prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/reglages.js \
+  $'<div class="fil"><a href="#/parametres" data-rg-page="accueil">Réglages</a>${rgIc(\'chd\', 14)}<span>${h(regGroupeDe(id).titre)}</span></div>' \
+  $'' \
+  $'Skander, sur un compte neuf : l\'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu\'au brouillon'
 prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' $'' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie);' $'poste.envoye(n, conflits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
@@ -31965,8 +31993,9 @@ prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
 prouver "le seuil dit hors timbre" modules/socle/ecrans/entreprise/app-1.js \
   'TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue' 'TTC : pas de retenue' \
   $'le devis respecte le seuil, l\'acompte s\'annonce comme il naîtra, et le message dit le montant de la facture'
-prouver "les Paramètres disent aucun seuil" modules/socle/ecrans/entreprise/app-2.js \
-  '(Number(bridge.seuilRetenue()) > 0) ?' 'false ?' \
+prouver $'les Paramètres disent aucun seuil' modules/socle/ecrans/entreprise/reglages.js \
+  $'(Number(bridge.seuilRetenue()) > 0) ?' \
+  $'false ?' \
   $'le devis respecte le seuil, l\'acompte s\'annonce comme il naîtra, et le message dit le montant de la facture'
 prouver "le TTC du fabriqué sans FODEC" modules/socle/ecrans/entreprise/app-1.js \
   "const tauxFabrique = () => (caseFabrique &&" "const tauxFabrique = () => (false &&" \
@@ -33136,9 +33165,10 @@ prouver 'l invitation dit il pour la personne' web/public/plateforme/equipe.js \
 prouver 'la visite cite relancer par email' modules/socle/visites/visites.js \
   'action: '"'"'Clique sur <b>« Relancer par e-mail »</b>.'"'"'' 'action: '"'"'Clique sur <b>« Relancer par email »</b>.'"'"'' \
   'les textes visibles écrivent « e-mail »'
-prouver 'un texte visible ecrit envoi des emails' modules/socle/ecrans/entreprise/app-1.js \
-  'titre: '"'"'Envoi des e-mails'"'"',' 'titre: '"'"'Envoi des emails'"'"',' \
-  'les textes visibles écrivent « e-mail »'
+prouver $'un texte visible ecrit envoi des emails' modules/socle/ecrans/entreprise/reglages.js \
+  $'id="mail-fixe">Tes e-mails s\'ouvrent' \
+  $'id="mail-fixe">Envoi des emails : ils s\'ouvrent' \
+  $'les textes visibles écrivent « e-mail »'
 
 # 1.390.53 — le devis dit ce qui est vraiment parti (DIR-4).
 prouver 'le devis dit le pdf et le lien apres un lien seul' modules/socle/ecrans/entreprise/app-1.js \
@@ -34160,16 +34190,18 @@ V10AW1=$'l\'assistant de démarrage se refuse avant d\'être parcouru'
 prouver 'v10 1.390.124 a : l assistant se refuse au role' modules/socle/ecrans/entreprise/app-2.js \
   $'    if (!peutEcrireDossier(\'company\')) return toast(\'Ton rôle ne règle pas l\\\'entreprise' $'    if (false) return toast(\'Ton rôle ne règle pas l\\\'entreprise' \
   "$V10AW1"
-prouver 'v10 1.390.124 b : les boutons de l assistant se cachent' modules/socle/ecrans/entreprise/app-2.js \
-  $'b.hidden = !peutEcrireDossier(\'company\'); });' $'b.hidden = false; });' \
-  "$V10AW1"
+prouver $'v10 1.390.124 b : les boutons de l assistant se cachent' modules/socle/ecrans/entreprise/reglages.js \
+  $'b.hidden = !peutEcrireDossier(\'company\'); });' \
+  $'b.hidden = false; });' \
+  $'l\'assistant de démarrage se refuse avant d\'être parcouru'
 prouver 'v10 1.390.124 c : la palette ne propose plus l assistant' modules/socle/ecrans/entreprise/app-1.js \
   $'...(peutEcrireDossier(\'company\') ? [[\'Revoir' $'...(true ? [[\'Revoir' \
   "$V10AW1"
 V10AW2=$'le thème ne marque pas les Paramètres « non enregistrés »'
-prouver 'v10 1.390.124 d : le theme marque les parametres' modules/socle/ecrans/entreprise/app-2.js \
-  $'themeSel.oninput = e => e.stopPropagation(); ' $'themeSel.oninput = null; ' \
-  "$V10AW2"
+prouver $'v10 1.390.124 d : le theme marque les parametres' modules/socle/ecrans/entreprise/reglages.js \
+  $'      applyTheme();\n      $$(\'[data-rg-theme]\', rg).forEach(x =>' \
+  $'      applyTheme(); markSet();\n      $$(\'[data-rg-theme]\', rg).forEach(x =>' \
+  $'le thème ne marque pas les Paramètres « non enregistrés »'
 V10AW3=$'un rôle qui n\'est pas le propriétaire lit pourquoi il ne peut pas inviter le comptable'
 prouver 'v10 1.390.124 e : l invitation se refuse avant la case' web/public/plateforme/pont.js \
   $'if (!m && droitsLus && !proprio) return poser(' $'if (false) return poser(' \
@@ -34448,9 +34480,10 @@ prouver 'v10 1.390.151 : les parametres sautes' modules/socle/ecrans/entreprise/
   "$V10BX1"
 # (1.390.152) ENTSOCLE-16 : les objectifs vivent avec l'entreprise
 V10BY1=$'la table des panneaux range'
-prouver 'v10 1.390.152 : les objectifs parmi les documents' modules/socle/ecrans/entreprise/app-1.js \
-  $"'p-objectifs': { onglet: 'societe'," $"'p-objectifs': { onglet: 'documents'," \
-  "$V10BY1"
+prouver $'v10 1.390.152 : les objectifs parmi les documents' modules/socle/ecrans/entreprise/app-2.js \
+  $'<input type="number" name="dormantDays" min="1" step="1" class="num" value="${h(company().dormantDays || 180)}">' \
+  $'' \
+  $'la fenêtre des objectifs règle l\'objectif annuel ET le client endormi'
 # (1.390.153) ENTSOCLE-21 : l'exemple prêt s'ouvre aussi sans la visite
 V10BZ1=$'le second bouton n\'existe que quand une visite était prévue'
 prouver 'v10 1.390.153 : une seule porte sur l exemple pret' web/src/ecrans/ExemplePrepare.tsx \
@@ -34588,9 +34621,10 @@ prouver 'v10 1.390.178 : message au-dessus de la fenetre' web/public/v10/style.c
   "$V10CV1"
 # (1.390.179) DIR-10 : le cabinet comptable a une seule porte
 V10CW1='les Paramètres ne dessinent plus le mandat : ils mènent à Comptabilité › Cabinet'
-prouver 'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/ecrans/entreprise/app-2.js \
-  $'<button type="button" class="btn" id="go-cabinet">Ouvrir l\'onglet Cabinet</button>' '<div id="cab-pair"></div>' \
-  "$V10CW1"
+prouver $'v10 1.390.179 : le mandat dessine dans les Parametres' modules/socle/ecrans/entreprise/reglages.js \
+  $'<button type="button" class="btn" id="go-cabinet">Ouvrir Comptabilité › Cabinet ${rgIc(\'fleche\', 16)}</button>' \
+  $'<div id="cab-pair"></div>' \
+  $'les Paramètres ne dessinent plus le mandat : ils mènent à Comptabilité › Cabinet'
 # (1.390.180) DIR-20 : la commande fournisseur dit ce qui manque avant d'enregistrer
 V10CX1=$'une commande neuve porte « Avant d\'enregistrer », relu à chaque saisie et au choix du fournisseur'
 prouver 'v10 1.390.180 : avant d enregistrer une commande' modules/socle/ecrans/entreprise/app-1.js \
@@ -34736,9 +34770,10 @@ prouver "v10 1.390.193 : l'écran démarre sans pont" modules/socle/ecrans/entre
 prouver "v10 1.390.193 : « saisi par » redemande si le pont sait le dire" modules/socle/ecrans/entreprise/app-1.js \
   "bridge.saisiPar(stored.id);" "bridge.saisiPar ? bridge.saisiPar(stored.id) : '';" \
   "$V10DK2"
-prouver 'v10 1.390.193 : les avant-premières redemandent leur panneau au pont' modules/socle/ecrans/entreprise/app-2.js \
-  "if (\$('#volontaire-panel')) void bridge.dessinerVolontaire" "if (bridge.dessinerVolontaire && \$('#volontaire-panel')) void bridge.dessinerVolontaire" \
-  "$V10DK2"
+prouver $'v10 1.390.193 : les avant-premières redemandent leur panneau au pont' modules/socle/ecrans/entreprise/reglages.js \
+  $'if ($(\'#volontaire-panel\')) void bridge.dessinerVolontaire' \
+  $'if (bridge.dessinerVolontaire && $(\'#volontaire-panel\')) void bridge.dessinerVolontaire' \
+  $'le pont pose ces gestes sans condition, et les écrans ne les testent plus'
 prouver 'v10 1.390.193 : la palette cherche encore le paquet de bureau' modules/socle/ecrans/entreprise/app-1.js \
   "'Comptabilité → Cabinet': 'envoyer comptable mensuel'," "'Comptabilité → Cabinet': 'paquet skanpack envoyer comptable mensuel'," \
   "$V10DK3"
@@ -34804,7 +34839,7 @@ prouver "v10 1.390.196 : la bulle « i » se repose sur la case qu'elle explique
   "  if (champ && lw - champ.right >= w + 20) return" "  if (false) return" \
   "$V10DN2"
 prouver "v10 1.390.196 : au téléphone, l'entrée du compte reprend le nom de la personne" web/public/plateforme/barre.js \
-  "<span class=\"lib\">Ton compte</span><span class=\"d\">" "<span class=\"lib\">\${esc(p.nom || 'Mon profil')}</span><span class=\"d\">" \
+  "<span class=\"lib\">\${auCabinet() ? 'Ton compte' : 'Compte'}</span><span class=\"d\">" "<span class=\"lib\">\${esc(p.nom || 'Mon profil')}</span><span class=\"d\">" \
   "$V10DN3"
 prouver "v10 1.390.196 : « Ce serveur n'envoie pas encore d'e-mails » redit sous l'adresse" web/public/plateforme/compte.js \
   "        : 'Tu pourras la vérifier dès que le serveur enverra des e-mails.';" "        : 'Ce serveur n\\'envoie pas encore d\\'e-mails : tu pourras la vérifier dès qu\\'il le pourra.';" \
@@ -36012,14 +36047,14 @@ prouver $'V10XG « mon », « de » exigés dans la recherche des réglages' web
   $'    return utiles.length ? utiles : tous;' \
   $'    return tous;' \
   $'les petits mots de liaison ne cherchent ni ne surlignent rien'
-prouver $'V10XH l\'image de marque enregistrée renvoie en haut des Paramètres' modules/socle/ecrans/entreprise/app-2.js \
-  $'imageDeMarque(() => render(true)); };' \
-  $'imageDeMarque(() => render()); };' \
-  "$V10XO"
-prouver $'V10XH le redessin des Paramètres remonte en haut' modules/socle/ecrans/entreprise/app-2.js \
-  $'    showTab(settingsTab, true);' \
-  $'    showTab(settingsTab);' \
-  "$V10XO"
+prouver $'V10XH l\'image de marque enregistrée renvoie en haut des Paramètres' modules/socle/ecrans/entreprise/reglages.js \
+  $'      dessinerAchatsHorsRegime();\n      $$(\'#set-tabs [data-tab]\', rg)' \
+  $'      dessinerAchatsHorsRegime(); ouvrirPage(settingsTab);\n      $$(\'#set-tabs [data-tab]\', rg)' \
+  $'l\'ordinateur : la pastille du panneau trouvé s\'allume, seuls les mots se surlignent, et l\'image de marque enregistrée garde la page où elle était'
+prouver $'V10XH le redessin des Paramètres remonte en haut' modules/socle/ecrans/entreprise/reglages.js \
+  $'ouvrirPage(page, true);' \
+  $'ouvrirPage(page);' \
+  $'l\'ordinateur : la pastille du panneau trouvé s\'allume, seuls les mots se surlignent, et l\'image de marque enregistrée garde la page où elle était'
 prouver $'V10XI la bulle « i » couvre le champ qu\'elle explique' modules/socle/ecrans/entreprise/app-1.js \
   $'    let top = Math.max(r.bottom, rc.bottom) + 8;' \
   $'    let top = r.bottom + 8;' \
@@ -36045,13 +36080,13 @@ prouver $'V10XK « modèle de facture » ne propose pas « Ta facture à ton ima
   $'    \'Ta facture à ton image (logo, cachet, couleurs)\': \'logo\'' \
   "$V10XP"
 prouver $'V10XK la palette propose « Caisse et tickets », absente de la page' modules/socle/ecrans/entreprise/app-1.js \
-  $'douchette\', visible: () => !aVenir(\'caisse\') },' \
-  $'douchette\' },' \
-  "$V10XP"
-prouver $'V10XL la bulle de la facture électronique à venir décrit une case absente' modules/socle/ecrans/entreprise/app-2.js \
-  $'${panneau(\'p-efacture\', (window.__aVenir || []).includes(\'efacture\') ? \'\' : info(\'set.efacture\'))}' \
-  $'${panneau(\'p-efacture\', info(\'set.efacture\'))}' \
-  "$V10XP"
+  $'remise\', visible: () => !aVenir(\'caisse\') },' \
+  $'remise\' },' \
+  $'la palette : « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture » mènent au réglage'
+prouver $'V10XL la bulle de la facture électronique à venir décrit une case absente' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (id === \'efacture\') return !aVenir(\'efacture\');' \
+  $'if (id === \'efacture\') return true;' \
+  $'la palette : « mode sombre », « changer mon e-mail », « supprimer mon compte », « modèle de facture » mènent au réglage'
 prouver $'V10XM « Mot de passe seul » en vert' web/public/plateforme/compte.js \
   $'${actif || parMail ? \'cpt-ok\' : \'cpt-attente\'}' \
   $'${actif || relais ? \'cpt-ok\' : \'cpt-eteint\'}' \
@@ -36131,12 +36166,12 @@ prouver $'V10YI la fiche du bien se regarde sans se remplir' modules/socle/visit
 prouver $'V10YJ un onglet des Paramètres prend le titre d\'un volet caché' web/public/v10/visite.js \
   $'const t = [\':scope > h2, :scope > h3\', \':scope > .panel-head h2, :scope > header h2\', \'h2, h3\']\n      .map(sel => [...el.querySelectorAll(sel)].find(x => !x.closest(\'[hidden]\') && x.getClientRects().length > 0)).find(Boolean);' \
   $'const t = el.querySelector(\':scope > h2, :scope > h3, :scope > .panel-head h2, :scope > header h2, h2, h3\');' \
-  $'garde « sur 9 » d\'un bout à l\'autre'
+  $'garde « sur 18 » d\'un bout à l\'autre'
 
 prouver $'V10YK un onglet sans bouton disparaît de la visite de la page' web/public/v10/visite.js \
   $'return lu.length ? lu : surLOnglet();' \
   $'return lu;' \
-  $'garde « sur 9 » d\'un bout à l\'autre'
+  $'garde « sur 18 » d\'un bout à l\'autre'
 
 # 14/12/2026 — la caisse « à venir » : sa visite et « la page marche normalement » (essai guides).
 prouver $'V10YL la visite de la caisse « à venir » se propose' modules/socle/visites/visites.js \
@@ -36164,6 +36199,29 @@ prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' 
   $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'
+
+# V10W (maquette des Réglages, 14/12/2026) : les seize pages, la recherche qui suit un réglage déplacé, un réglage qui
+# revient après rafraîchissement, l'aperçu de facture au téléphone, et ce qu'un rôle sans droits ne voit pas.
+prouver $'V10WA une page des Réglages qui ne s\'ouvre plus' modules/socle/ecrans/entreprise/reglages.js \
+  $'pages: [\'modules\', \'affichage\', \'aide\'] }' \
+  $'pages: [\'modules\', \'affichage\'] }' \
+  $'chaque page s\'ouvre depuis son adresse'
+prouver $'V10WB la recherche qui perd les objectifs partis dans Statistiques' modules/socle/ecrans/entreprise/reglages.js \
+  $'REG_GESTES_CHERCHES.filter(([, pid]) => pid === \'#stats\' || panneaux.some(' \
+  $'REG_GESTES_CHERCHES.filter(([, pid]) => panneaux.some(' \
+  $'la recherche trouve un réglage déplacé'
+prouver $'V10WC « Enregistrer » qui n\'enregistre pas la fiche' modules/socle/ecrans/entreprise/reglages.js \
+  $'      save(true); applyTheme(); $(\'#brand-company\')' \
+  $'      applyTheme(); $(\'#brand-company\')' \
+  $'un réglage enregistré revient après rafraîchissement'
+prouver $'V10WD le téléphone sans l\'aperçu de la facture' modules/socle/ecrans/entreprise/reglages.js \
+  $'<div class="ap-mini"><div class="ap-vign">' \
+  $'<div class="ap-mini" style="display:none"><div class="ap-vign">' \
+  $'au téléphone, « Modèle de facture » montre l\'aperçu'
+prouver $'V10WE l\'abonnement montré à un commercial' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (id === \'abonnement\') return abonnementVisible();' \
+  $'    if (id === \'abonnement\') return true;' \
+  $'un rôle sans droits ne voit pas ce qu\'il ne doit pas voir'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

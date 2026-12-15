@@ -199,10 +199,10 @@ describe('le parcours, à la souris', () => {
     // Paramètres → Ton compte : ce serveur n'envoie pas d'e-mails, le mot de passe suffit ; une application
     // d'authentification, recommandée, s'active dans une fenêtre en quatre étapes (lot onboarding ; le choix du code,
     // 0081) ; rien ne change avant le premier code juste.
-    await p.getByRole('link', { name: 'Paramètres', exact: true }).first().click();
-    await pageV10(p, /Paramètres/);
+    await p.getByRole('link', { name: 'Réglages', exact: true }).first().click();
+    await pageV10(p, /Réglages/);
     await plusTard(p);
-    await p.getByRole('tab', { name: 'Ton compte', exact: true }).click();
+    await p.getByRole('tab', { name: 'Compte', exact: true }).click();
     const carte = p.locator('#cpt-code');
     await expect.poll(() => carte.locator('#cpt-etat').innerText(), { timeout: 15_000 }).toBe('Mot de passe seul');
     expect(await carte.getAttribute('class')).toContain('cpt-recommande');
@@ -428,15 +428,14 @@ describe('le parcours, à la souris', () => {
     const [fichier] = await Promise.all([p.waitForEvent('download'), p.evaluate(() => (window as unknown as { skanfact: { saveText: (n: string, c: string) => Promise<string> } }).skanfact.saveText('journal-ventes-2026.csv', 'a;b\n1;2'))]);
     expect(fichier.suggestedFilename()).toBe('journal-ventes-2026.csv');
     expect(fs.readFileSync(await fichier.path(), 'utf8')).toBe('a;b\n1;2');
-    // Données et sécurité : ni sauvegardes du disque, ni mot de passe du fichier, ni « Tout effacer » — ni leurs puces
-    // dans le sommaire de l'onglet (elles menaient à un panneau caché, vu le 05/10/2026).
-    await p.getByText('Données et sécurité', { exact: true }).click();
+    // Ni sauvegardes du disque, ni mot de passe du fichier, ni « Tout effacer » (ils menaient à un panneau caché, vu le
+    // 05/10/2026). Depuis la maquette du 14/12/2026, les pages « Sauvegardes » et « Aide » n'ont plus de sommaire : ces
+    // panneaux n'existent nulle part, et « Découvrir sans risque » (l'exemple) est dans l'Aide.
+    await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
+    await expect.poll(() => p.locator('#rg [data-pane="sauvegardes"]').first().isVisible()).toBe(true);
+    await p.locator('#set-tabs [data-tab="aide"]').click();
     await expect.poll(() => p.locator('#p-exemple').isVisible()).toBe(true);
-    for (const id of ['p-sauvegardes', 'p-externe', 'p-motdepasse', 'p-danger', 'p-dossiers']) {
-      expect(await p.locator(`#${id}`).isVisible()).toBe(false);
-      expect(await p.locator(`#set-somm [data-somm="${id}"]`).isVisible()).toBe(false);
-    }
-    expect(await p.locator('#set-somm [data-somm="p-exemple"]').isVisible()).toBe(true);
+    expect(await p.locator('#p-sauvegardes, #p-externe, #p-motdepasse, #p-danger, #p-dossiers').count()).toBe(0);
     await p.screenshot({ path: path.join(PHOTOS, 'reglages-donnees.png') });
     expect(qui.erreurs).toEqual([]);
   }, 120_000);
@@ -447,32 +446,26 @@ describe('le parcours, à la souris', () => {
     await expect.poll(() => p.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(p);
     const ongletDe = (nom: string) => p.locator(`#pf [name=${nom}]`).evaluate((el) => (el.closest('[data-pane]') as HTMLElement).dataset.pane);
-    // (1.390.152, ENTSOCLE-16) Les objectifs ne règlent aucun document : ils vivent dans « Mon entreprise ».
-    expect([await ongletDe('revenueTarget'), await ongletDe('dormantDays')]).toEqual(['societe', 'societe']);
-    // L'objectif (une case de montant) : « -5 » devenait 5 sans un mot ; le signe retiré se DIT.
-    await p.locator(`#set-tabs button[data-tab=${await ongletDe('revenueTarget')}]`).click();
-    const objectif = p.locator('#pf input[name=revenueTarget]');
-    await expect.poll(() => objectif.isVisible()).toBe(true);
-    await objectif.fill('');
-    await objectif.pressSequentially('-5');
-    await expect.poll(() => p.locator('#toast').innerText()).toMatch(/ne peut pas être négatif/);
-    expect(await objectif.inputValue()).toBe('5');
-    await objectif.fill('');
-    // Une case de nombre entier sous son minimum se refuse en montrant sa case : rien n'est écrit.
-    await p.locator(`#set-tabs button[data-tab=${await ongletDe('dormantDays')}]`).click();
-    const dormant = p.locator('#pf input[name=dormantDays]');
-    await dormant.fill('0');
-    await p.locator('#save-bar #save').click();
-    await expect.poll(() => p.locator('#toast').innerText()).toMatch(/inférieur à 1/);
-    expect(await dormant.evaluate((el) => el === document.activeElement)).toBe(true);
-    await dormant.fill('180');
-    // Le timbre : même règle, une autre case de montant.
+    // (maquette du 14/12/2026) Les objectifs ne règlent aucun document : ils vivent dans la fenêtre des Statistiques,
+    // plus dans les Réglages.
+    expect(await p.locator('#pf input[name=revenueTarget], #pf input[name=dormantDays]').count()).toBe(0);
+    // Le timbre (une case de montant) : « -1 » devenait 1 sans un mot ; le signe retiré se DIT.
     await p.locator(`#set-tabs button[data-tab=${await ongletDe('stampFee')}]`).click();
     const timbre = p.locator('#pf input[name=stampFee]');
+    await expect.poll(() => timbre.isVisible()).toBe(true);
     await timbre.fill('');
     await timbre.pressSequentially('-1');
     await expect.poll(() => p.locator('#toast').innerText()).toMatch(/ne peut pas être négatif/);
     expect(await timbre.inputValue()).toBe('1');
+    // Un délai sous son minimum (une valeur que le navigateur a gardée, sans passer par la frappe) se refuse à
+    // l'enregistrement, en montrant sa case : rien n'est écrit.
+    const delai = p.locator('#pf input[name=paymentTermsDays]');
+    await p.locator('#pf input[name=quoteValidityDays]').fill('45');
+    await delai.evaluate((el) => { (el as HTMLInputElement).value = '-3'; });
+    await p.locator('#save-bar #save').click();
+    await expect.poll(() => p.locator('#toast').innerText()).toMatch(/inférieur à 0/);
+    expect(await delai.evaluate((el) => el === document.activeElement)).toBe(true);
+    await delai.fill('30');
     // Les Statistiques : l'objectif se refuse négatif dans sa fenêtre, et une fois posé il se CHANGE là où on le lit.
     const st = await qui.ouvrir(qui.essai, '#/stats');
     await expect.poll(() => st.locator('#s-goal').innerText().catch(() => ''), { timeout: 30_000 }).toBe('Se fixer un objectif…');
@@ -484,8 +477,16 @@ describe('le parcours, à la souris', () => {
     // devenait 5 et s'enregistrait.
     expect(await champ.inputValue()).toBe('-5');
     await st.locator('#modal-root #ok').click();
-    await expect.poll(() => st.locator('#toast').innerText()).toMatch(/ne peut pas être négatif/);
+    await expect.poll(() => st.locator('#toast').innerText()).toMatch(/ne peut pas être négatif|en positif/);
     expect(await st.locator('#modal-root #gf').count()).toBe(1);
+    // Une case de nombre entier sous son minimum se refuse en montrant sa case : rien n'est écrit.
+    await champ.fill('1000');
+    const dormant = st.locator('#gf [name=dormantDays]');
+    await dormant.fill('0');
+    await st.locator('#modal-root #ok').click();
+    await expect.poll(() => st.locator('#toast').innerText()).toMatch(/au moins (1\b|un jour)/);
+    expect(await dormant.evaluate((el) => el === document.activeElement)).toBe(true);
+    await dormant.fill('180');
     await champ.fill('1000');
     await st.locator('#modal-root #ok').click();
     await expect.poll(() => st.locator('#s-goal').innerText()).toBe('Changer l\'objectif…');

@@ -6,8 +6,9 @@ import { lireEcran } from '../../commun/assemblage.ts';
 
 const app = lireEcran('v10/app.js');
 const panneauParametres = (() => {
-  const i = app.indexOf("${panneau('p-cabinet')}");
-  return i < 0 ? '' : app.slice(i, app.indexOf('</section>', i));
+  // (maquette des Réglages, 14/12/2026) La carte du cabinet vit dans la page « Comptable » : elle va jusqu'à la fin de sa section.
+  const i = app.indexOf("${rgCarte('p-cabinet'");
+  return i < 0 ? '' : app.slice(i, app.indexOf("ordre('comptable')", i));
 })();
 
 describe('1.390.179 — le cabinet comptable a une seule porte', () => {

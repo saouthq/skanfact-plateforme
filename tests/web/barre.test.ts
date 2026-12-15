@@ -101,7 +101,9 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     // La tête et le pied.
     await expect.poll(() => p.locator('#barre .brand-mark').innerText(), { timeout: 10_000 }).toBe('BE');
     await expect.poll(() => p.locator('#b-moi').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('NG Nadia Gharbi Propriétaire');
-    expect(await p.locator('#barre .pied-liens a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).toEqual(['Paramètres', 'Me guider', 'Aide']);
+    // (maquette des Réglages, 14/12/2026) Une porte, un nom : « Réglages », avec son engrenage, au-dessus du pied.
+    expect(await p.locator('#barre .pied-liens a').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label')))).toEqual(['Me guider', 'Aide']);
+    expect(net(await p.locator('#foot-reglages').innerText())).toBe('Réglages');
     expect(await barreDroite(p)).toBe(266);
     expect(Math.round(await bordBarre(p))).toBe(Math.round(266 * 0.9));
     // La barre descend jusqu'en bas de l'écran malgré l'échelle (elle s'arrêtait à 810 px sur 900, 26/10/2026).
@@ -223,7 +225,7 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     expect(await creer.count()).toBe(0);
     await p.keyboard.press('Escape');
     // Dans un champ d'une page aussi (le nom de l'entreprise, dans les paramètres).
-    await p.evaluate(() => { location.hash = '#/parametres'; });
+    await p.evaluate(() => { location.hash = '#/parametres/entreprise'; });
     const champ = p.locator('#view input[type="text"]:visible').first();
     await champ.waitFor({ timeout: 15_000 });
     await champ.click();
@@ -249,14 +251,16 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     const moi = p.locator('.sb-moi');
     await expect.poll(() => moi.isVisible(), { timeout: 5_000 }).toBe(true);
     expect(await moi.locator('button .lib').evaluateAll((xs) => xs.map((x) => (x.firstChild?.textContent ?? '').trim())))
-      .toEqual(['Ton compte', 'Mon équipe', 'Ton abonnement', 'Réglages de l\'entreprise', 'Raccourcis clavier', 'Découvrir la barre', 'Affichage compact', 'Apparence', 'Se déconnecter']);
+      // (maquette des Réglages, 14/12/2026) À l'entreprise, le menu du nom ne garde que ce qui est à toi : l'équipe,
+      // l'abonnement, les raccourcis, la visite de la barre et l'affichage vivent dans les Réglages.
+      .toEqual(['Compte', 'Réglages de l\'entreprise', 'Se déconnecter']);
     // (1.390.223, essai A) Les réglages de l'entreprise s'ouvrent aussi d'ici : la page Paramètres, sur la fiche société.
     await moi.getByRole('menuitem', { name: /Réglages de l'entreprise/ }).click();
-    await p.waitForURL(/#\/parametres$/, { timeout: 10_000 });
+    await p.waitForURL(/#\/parametres\/entreprise$/, { timeout: 10_000 });
     await p.locator('#pf').waitFor({ timeout: 10_000 });
-    await p.locator('#b-moi').click();
-    await expect.poll(() => moi.isVisible(), { timeout: 5_000 }).toBe(true);
-    await moi.getByRole('menuitem', { name: /Découvrir la barre/ }).click();
+    // « Découvrir la barre » : dans Réglages › Aide.
+    await p.locator('#set-tabs [data-tab="aide"]').click();
+    await p.locator('#set-visite').click();
     // La visite de la barre : trois étapes, sur ses trois zones.
     const visite = p.locator('.sb-visite');
     await expect.poll(() => visite.isVisible(), { timeout: 5_000 }).toBe(true);
@@ -290,8 +294,8 @@ describe('la barre des maquettes, à la souris et au clavier', () => {
     expect((await bulle.boundingBox())?.x ?? 0).toBeGreaterThan(await bordBarre(p));
     // (1.387.96, issue 12 CABPORTEFEUILLE-26) Repliée, la barre garde Paramètres, Me guider et Aide, visibles, dans la barre,
     // et chacun mène à sa page.
-    for (const nom of ['Paramètres', 'Me guider', 'Aide']) {
-      const b = p.locator('#barre .pied-liens a', { has: p.locator('svg') }).and(p.locator(`[aria-label="${nom}"]`));
+    for (const nom of ['Réglages', 'Me guider', 'Aide']) {
+      const b = nom === 'Réglages' ? p.locator('#foot-reglages') : p.locator('#barre .pied-liens a', { has: p.locator('svg') }).and(p.locator(`[aria-label="${nom}"]`));
       expect(await b.isVisible(), nom).toBe(true);
       const r = await b.boundingBox();
       expect((r?.x ?? 0) + (r?.width ?? 0), nom).toBeLessThanOrEqual(await bordBarre(p) + 1);

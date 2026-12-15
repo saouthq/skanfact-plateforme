@@ -115,7 +115,7 @@ describe('la signature DigiGo, à la souris', () => {
     await nadia.screenshot({ path: path.join(PHOTOS, 'signature-1-sans-signataire.png') });
     expect((await admin.query('select count(*)::int n from ventes.signature_demande where entreprise = $1', [ent])).rows[0].n).toBe(0);
     await fenetre.getByRole('button', { name: 'Désigner le signataire', exact: true }).click();
-    await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Paramètres');
+    await expect.poll(() => nadia.locator('#view h1:visible').first().innerText().catch(() => ''), { timeout: 20_000 }).toBe('Facture électronique');
     const panneau = nadia.locator('#signataire-panel');
     await expect.poll(async () => net(await panneau.locator('#sg-etat').innerText()), { timeout: 10_000 }).toBe('Personne n\'est désigné : les pièces ne peuvent pas encore être signées.');
     // Le bouton AMÈNE le réglage à l'écran : le champ du signataire est dans la fenêtre, sans défiler.

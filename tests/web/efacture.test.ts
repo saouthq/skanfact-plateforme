@@ -86,10 +86,10 @@ describe('la facture électronique, à la souris', () => {
 
     // Paramètres → Documents : « Mon entreprise est soumise à la facture électronique ».
     await nadia.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
-    await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Paramètres');
+    await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Réglages');
     await nadia.waitForTimeout(600);
     await plusTard(nadia);
-    await nadia.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await nadia.getByRole('tab', { name: 'Facture électronique', exact: true }).click();
     const panneau = nadia.locator('#p-efacture');
     await panneau.getByLabel('Mon entreprise est soumise à la facture électronique').check();
     await nadia.screenshot({ path: path.join(PHOTOS, 'efacture-1-reglage.png') });

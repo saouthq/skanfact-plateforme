@@ -36,7 +36,9 @@ describe('1.390.105 — pointage, abonnement, forme juridique, export (UXE)', ()
     expect(as).toContain("const forme = f.querySelector('input[name=\"formeJuridique\"]:checked');");
     expect(readFileSync('web/public/v10/onboarding.js', 'utf8')).toContain("'activity', 'taxRegime', 'formeJuridique'].forEach(k => {");
     const app = lireEcran('v10/app.js');
-    expect(app).toContain('<select name="formeJuridique"><option value="">— à préciser</option>');
+    // (maquette des Réglages, 14/12/2026) Dans la fiche, deux tuiles ; aucune cochée tant que la forme n'est pas précisée.
+    expect(app).toContain("rgTuiles('formeJuridique', [{ v: 'physique', t: 'En nom propre'");
+    expect(app).toContain("{ v: 'morale', t: 'Société', s: 'SARL, SUARL, SA…' }], c.formeJuridique || '')");
   });
 
   it('UXE-11 : sans pointage réglé ni rien de pointé, les bulletins ne l\'attendent pas', () => {

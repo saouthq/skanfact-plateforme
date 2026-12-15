@@ -123,21 +123,24 @@ describe('les droits dans le dossier, à la souris', () => {
     await p.locator('#modal-root').getByRole('button', { name: 'Annuler', exact: true }).click();
     await p.locator('#modal-root').getByRole('button', { name: 'Abandonner la saisie', exact: true }).click();
     await expect.poll(() => p.locator('#kf').count()).toBe(0);
-    await p.evaluate(() => { location.hash = '#/parametres'; });
-    await expect.poll(() => p.locator('#pf input[name=name]').count(), { timeout: 10_000 }).toBe(1);
+    await p.evaluate(() => { location.hash = '#/parametres/entreprise'; });
+    await expect.poll(() => p.locator('#pf input[name=name]').isVisible(), { timeout: 10_000 }).toBe(true);
     await plusTard(p);
     // (1.327.0) Le refus se dit AVANT le geste : les cases de l'entreprise se lisent sans se changer, l'onglet dit pourquoi,
     // et la barre « Enregistrer » ne paraît jamais. Son compte, lui, reste à lui.
     const nomAvant = await p.locator('#pf input[name=name]').inputValue();
     expect(await p.locator('#pf input[name=name]').isDisabled()).toBe(true);
-    expect(await p.locator('#pf select[name=taxRegime]').isDisabled()).toBe(true);
-    expect(net(await p.locator('section[data-pane="societe"] [data-lecture]').innerText()))
+    // (maquette du 14/12/2026) Le régime se choisit sur des tuiles : chacune est fermée ; le bandeau de la lecture seule
+    // est en tête des pages de l'entreprise, et pas sur la page Compte.
+    expect(await p.locator('#pf input[name=taxRegime]').evaluateAll((l) => l.length > 0 && l.every((x) => (x as HTMLInputElement).disabled))).toBe(true);
+    expect(net(await p.locator('#rg [data-lecture]').innerText()))
       .toBe('Tu lis ces réglages sans pouvoir les changer : ton rôle ne règle pas l\'entreprise. Ils se règlent par le propriétaire ou un administrateur.');
-    expect(await p.locator('section[data-pane="compte"] [data-lecture]').count()).toBe(0);
     await p.locator('#pf input[name=name]').click({ force: true });
     await p.keyboard.type('Autre nom');
     expect(await p.locator('#pf input[name=name]').inputValue()).toBe(nomAvant);
     expect(await p.locator('#save-bar').isHidden()).toBe(true);
+    await p.locator('#set-tabs [data-tab="compte"]').click();
+    await expect.poll(() => p.locator('#rg [data-lecture]').isHidden(), { timeout: 5_000 }).toBe(true);
     const lu = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { cle: string; contenu: Record<string, unknown> }[];
     expect(lu.find((o) => o.cle === 'ciment')?.contenu.unitPrice).toBe(21);
     expect(erreurs).toEqual([]);

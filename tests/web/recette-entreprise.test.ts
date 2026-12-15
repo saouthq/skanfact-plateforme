@@ -282,7 +282,7 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
 
     // ── Paramètres › Envois : l'adresse du comptable dit ce qu'elle fait, et renvoie au cabinet ───────────
     await p.evaluate(() => { location.hash = '#/parametres'; });
-    await p.locator('#set-tabs [data-tab="envois"]').click();
+    await p.locator('#set-tabs [data-tab="comptable"]').click();
     const adresseComptable = p.locator('#p-comptable');
     await adresseComptable.waitFor();
     expect(net(await adresseComptable.locator('h2').first().innerText())).toBe('Envoyer tes écritures par e-mail');

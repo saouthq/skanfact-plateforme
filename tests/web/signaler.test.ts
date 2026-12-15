@@ -63,7 +63,7 @@ describe('signaler un problème, à la souris', () => {
     await p.locator('#view h1').first().waitFor({ timeout: 30_000 });
     await p.waitForTimeout(800);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await p.locator('#set-tabs [data-tab="donnees"]').click();
+    await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
   };
 
   it('l\'erreur de l\'écran se lit, part avec la demande si on le coche, et pas sinon', async () => {
@@ -75,11 +75,11 @@ describe('signaler un problème, à la souris', () => {
     await p.evaluate(() => { location.hash = '#/catalogue'; });
     await expect.poll(() => p.locator('#view h1').first().innerText()).toContain('Prestations');
     await p.evaluate(() => { location.hash = '#/parametres'; });
-    await p.locator('#set-tabs [data-tab="donnees"]').click();
+    await p.locator('#set-tabs [data-tab="sauvegardes"]').click();
     // Une erreur de l'écran, comme une vraie : levée hors de tout appel.
     await p.evaluate(() => { setTimeout(() => { throw new Error('Essai du journal de l\'écran'); }, 0); });
     await expect.poll(() => erreurs.length).toBe(1);
-    await p.locator('#set-tabs [data-tab="app"]').click();
+    await p.locator('#set-tabs [data-tab="aide"]').click();
     await p.locator('#p-depannage').waitFor({ timeout: 10_000 });
     await p.locator('#set-log').click();
     await expect.poll(() => p.locator('#journal-ecran').innerText()).toContain('Essai du journal de l\'écran');
@@ -96,7 +96,7 @@ describe('signaler un problème, à la souris', () => {
     await p.locator('.modal', { has: p.locator('#journal-ecran') }).getByRole('button', { name: 'Fermer' }).click();
     await expect.poll(() => p.locator('#journal-ecran').count()).toBe(0);
     // (1.390.151) Écrite depuis les Paramètres, la demande nomme les Paramètres : pas la page vue avant.
-    expect((await fenetre.innerText()).replace(/\s+/g, ' ')).toContain('la page où tu es (Paramètres)');
+    expect((await fenetre.innerText()).replace(/\s+/g, ' ')).toContain('la page où tu es (Réglages)');
     await fenetre.locator('#sup-sujet').fill('La page des paramètres affiche une erreur');
     await fenetre.locator('#sup-texte-demande').fill('En ouvrant les paramètres, un message d\'erreur est apparu.');
     await fenetre.locator('#sup-send').click();
@@ -111,7 +111,7 @@ describe('signaler un problème, à la souris', () => {
     await donnees(p, ent);
     await p.evaluate(() => { setTimeout(() => { throw new Error('Une seconde erreur'); }, 0); });
     await expect.poll(() => erreurs.length).toBe(2);
-    await p.locator('#set-tabs [data-tab="app"]').click();
+    await p.locator('#set-tabs [data-tab="aide"]').click();
     await p.locator('#set-support').click();
     const seconde = p.locator('.modal').last();
     await seconde.locator('#sup-journal').uncheck();

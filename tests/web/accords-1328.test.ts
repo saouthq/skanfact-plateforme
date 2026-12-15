@@ -109,7 +109,9 @@ describe('l\'accord qui suit la pièce (1.328.0)', () => {
     await n.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await expect.poll(() => n.locator('#pf input[name=name]').count(), { timeout: 20_000 }).toBe(1);
     await plusTard(n);
-    await n.locator('#set-tabs button[data-tab=documents]').click();
+    // (maquette du 14/12/2026) Règles de facturation › Réglages avancés : les accords s'y déplient.
+    await n.locator('#set-tabs button[data-tab=regles]').click();
+    await n.locator('#rg-regles-av > summary').click();
     await n.locator('#pf input[name=encoursAccord]').check();
     await n.locator('#save-bar #save').click();
     await expect.poll(async () => (await pieceServeur('company'))?.encoursAccord, { timeout: 10_000 }).toBe(true);

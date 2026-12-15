@@ -58,7 +58,7 @@ describe('les clés d\'accès, à la souris', () => {
     if (adresse) await p.goto(`${base}${adresse}`); else await p.reload();
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click();
-    await p.getByRole('tab', { name: 'Ton compte', exact: true }).click();
+    await p.getByRole('tab', { name: 'Compte', exact: true }).click();
   }
   async function page(jeton: string) {
     const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });

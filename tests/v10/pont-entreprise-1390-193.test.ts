@@ -11,7 +11,7 @@ const RACINE = path.join(import.meta.dirname, '../..');
 const lire = (f: string) => fs.readFileSync(path.join(RACINE, f), 'utf8');
 const sansCommentaires = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 const app1 = sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js'));
-const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/personnel/ecrans/entreprise/paie.js']
+const ecrans = ['modules/socle/ecrans/entreprise/app-1.js', 'modules/socle/ecrans/entreprise/app-2.js', 'modules/socle/ecrans/entreprise/reglages.js', 'modules/personnel/ecrans/entreprise/paie.js']
   .map(lire).map(sansCommentaires).join('\n');
 
 describe('(1.390.193) plus de repli de bureau sous le pont de l\'entreprise', () => {

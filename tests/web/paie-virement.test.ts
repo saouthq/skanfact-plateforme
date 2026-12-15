@@ -111,7 +111,7 @@ describe('payer les salaires du mois, à la souris', () => {
     expect(await lire('#ps-societe')).toBe('Le nom de ta société n\'est pas sur ta fiche : l\'ordre de virement ne dirait pas qui l\'envoie. Renseigner ta fiche…');
     expect(await fenetre.locator('#ps-ordre').isDisabled()).toBe(true);
     await fenetre.locator('#ps-societe-go').click();
-    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/parametres');
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/parametres/entreprise');
     await expect.poll(() => p.evaluate(() => document.activeElement?.getAttribute('name'))).toBe('name');
     await p.keyboard.type('Boulangerie du Port');
     await p.getByRole('button', { name: 'Enregistrer', exact: true }).click();

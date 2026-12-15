@@ -120,7 +120,7 @@ describe('la caisse dans l\'application de bureau', () => {
     await page.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await page.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await page.getByRole('tab', { name: 'Caisse', exact: true }).click();
     const panneau = page.locator('#p-imprimante');
     const dit = async () => net2(await panneau.locator('[role=alert]').innerText());
     await expect.poll(() => dit(), { timeout: 15_000 })
@@ -196,7 +196,7 @@ describe('la caisse dans l\'application de bureau', () => {
     await lait.click();
     await page.locator('#cs-encaisser').click();
     await page.locator('#cs-valider').click();
-    await expect.poll(toast, { timeout: 15_000 }).toBe('Ticket encaissé, mais pas imprimé : l\'imprimante de tickets ne répond pas : vérifie qu\'elle est allumée et branchée, et son adresse (Paramètres → Documents → Imprimante de tickets).');
+    await expect.poll(toast, { timeout: 15_000 }).toBe('Ticket encaissé, mais pas imprimé : l\'imprimante de tickets ne répond pas : vérifie qu\'elle est allumée et branchée, et son adresse (Réglages → Caisse → Imprimante de ce poste).');
     expect(papier.combien()).toBe(5);
     await page.screenshot({ path: path.join(PHOTOS, 'bureau-2-eteinte.png') });
 
@@ -204,7 +204,7 @@ describe('la caisse dans l\'application de bureau', () => {
     await page.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await page.locator('#view h1').first().waitFor({ timeout: 20_000 });
     await plusTard();
-    await page.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await page.getByRole('tab', { name: 'Caisse', exact: true }).click();
     await panneau.getByRole('button', { name: 'Ne plus imprimer depuis ce poste', exact: true }).click();
     await expect.poll(dit).toBe('Aucune imprimante de tickets n\'est réglée sur ce poste : les tickets s\'impriment par la fenêtre d\'impression.');
     // (Revenue d'une autre page, la caisse reprend la vente : la monnaie de la dernière a été rendue.)
@@ -228,7 +228,7 @@ describe('la caisse dans l\'application de bureau', () => {
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
     await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
-    await p.getByRole('tab', { name: 'Documents', exact: true }).click();
+    await p.getByRole('tab', { name: 'Caisse', exact: true }).click();
     await p.locator('#p-caisse').waitFor();
     expect(await p.locator('#p-imprimante').count()).toBe(0);
     await nav.close();

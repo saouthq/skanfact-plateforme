@@ -157,7 +157,7 @@ describe('l\'envoi à la TTN, à la souris', () => {
     await expect.poll(async () => net(await f.fenetre.locator('#ttn-piece').innerText())).toBe('Elle part à la TTN : SkanFact la dépose tout seul. Pour l\'instant, le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira.');
     await nadia.screenshot({ path: path.join(PHOTOS, 'ttn-1-en-attente.png') });
     await f.fenetre.getByRole('button', { name: 'Brancher le compte El Fatoora', exact: true }).click();
-    await expect.poll(() => nadia.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Paramètres');
+    await expect.poll(() => nadia.locator('#view h1:visible').first().innerText().catch(() => ''), { timeout: 20_000 }).toBe('Facture électronique');
     const panneau = nadia.locator('#ttn-panel');
     const identifiant = panneau.getByLabel('Identifiant de ton compte El Fatoora');
     const aLEcran = () => identifiant.evaluate((i) => { const b = i.getBoundingClientRect(); return b.top >= 0 && b.bottom <= window.innerHeight; });

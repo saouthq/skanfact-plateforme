@@ -324,7 +324,7 @@ describe('l\'assistant de démarrage, à la souris', () => {
     const ouvrirLeRejeu = async () => {
       await p.goto(`${serveur.adresse}/v10/?e=${ent}#/parametres`);
       await p.locator('#view h1').first().waitFor({ timeout: 20_000 });
-      await p.locator('#set-tabs [data-tab=app]').click();
+      await p.locator('#set-tabs [data-tab=aide]').click();
       await p.locator('#redo-setup').click();
       await p.locator('.modal').getByRole('button', { name: 'Revoir l\'assistant', exact: true }).click();
       await ecran(p, 'Où te joindre ?');

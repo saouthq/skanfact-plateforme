@@ -147,7 +147,7 @@ describe('1.388.69 : un module posé depuis la console, pour une entreprise', ()
       const p = await ouvrir(x);
       expect(await p.evaluate(() => (window as unknown as { __aVenir: string[] }).__aVenir)).toContain('stock');
       await p.evaluate(() => { location.hash = '#/parametres'; });
-      await p.locator('#set-tabs [data-tab="app"]').click();
+      await p.locator('#set-tabs [data-tab="affichage"]').click();
       const c = p.locator('#vol-beta');
       await c.waitFor({ timeout: 10_000 });
       expect(await c.isChecked()).toBe(false);
