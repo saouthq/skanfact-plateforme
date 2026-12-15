@@ -36406,6 +36406,30 @@ prouver $'V10WF les gestes à faire annoncés sans dire ceux qui ne sont pas mon
   $'${aFaire.length > 3 ? `<p class="ad" id="rg-afaire-reste">' \
   $'${false ? `<p class="ad" id="rg-afaire-reste">' \
   $'chaque page s'
+prouver $'V10HX le livre rechargé oublie le plan du cabinet' web/public/plateforme/pont-cabinet.js \
+  $'return KC.poserPlanCabinet(livre, ((fiches.get(ent) || {}).contenu || {}).planCabinet);' \
+  $'return livre;' \
+  $'le plan du cabinet : ses comptes'
+prouver $'V10HY un compte vu deux fois dans le plan prend le second nom' modules/socle/moteur/compta-1.js \
+  $'if (vus.has(compte)) { ignorees.push(' \
+  $'if (false && vus.has(compte)) { ignorees.push(' \
+  $'chaque compte avec son nom'
+prouver $'V10HZ un compte sans intitulé entre au plan' modules/socle/moteur/compta-1.js \
+  $'if (!libelle) { ignorees.push({ ligne: no, motif: `le compte ${compte} n\'a pas d\'intitulé` }); continue; }' \
+  $'' \
+  $'chaque compte avec son nom'
+prouver $'V10IA le nom du cabinet se laisse réécrire par une reprise' modules/socle/moteur/compta-1.js \
+  $'if (c) { c.libelle = libelle; c.source = \'cabinet\'; }' \
+  $'if (c) { c.libelle = libelle; }' \
+  $'posé sur un livre'
+prouver $'V10IB la fiche ne garde pas le plan du cabinet' modules/socle/ecrans/cabinet/app-1.js \
+  $'try { S = (await api.saveDossier(dossier.id, { planCabinet: plan })).state;' \
+  $'try { S = (await api.saveDossier(dossier.id, {})).state;' \
+  $'le plan du cabinet : ses comptes'
+prouver $'V10IC les lignes de la balance ne prennent pas les noms du plan' modules/socle/ecrans/cabinet/app-1.js \
+  $'return n ? { ...l, libelle: n } : l; });' \
+  $'return l; });' \
+  $'le plan du cabinet : ses comptes'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

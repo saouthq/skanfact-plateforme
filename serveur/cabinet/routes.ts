@@ -98,6 +98,8 @@ const FICHE = z.object({
   sansVerifier: z.array(z.string().min(1).max(200)).max(200),
   // (1.390.275) Le code de chaque tiers dans l'ancien logiciel du dossier (Sage…), repris de sa balance des tiers : le FEC le porte.
   codesTiers: z.record(z.string().min(1).max(200), z.string().regex(/^[0-9A-Za-z._-]{1,40}$/)).refine((o) => Object.keys(o).length <= 5000),
+  // (1.390.281) Le plan comptable du cabinet pour ce dossier (numéro → intitulé), repris de son ancien logiciel.
+  planCabinet: z.record(z.string().regex(/^[0-9][0-9A-Za-z]{0,19}$/), z.string().min(1).max(120)).refine((o) => Object.keys(o).length <= 5000),
   // Les abonnements du dossier (brique 51).
   abonnements: z.array(ABONNEMENT).max(50),
   // Les taux par contrat de la paie du dossier (brique 55), et les taux propres à l'entreprise (1.66.0) :

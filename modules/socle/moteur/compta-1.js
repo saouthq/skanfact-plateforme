@@ -2161,6 +2161,42 @@
   //   - un compte déjà détaillé se redétaille (le même fichier repris deux fois ne double rien) ;
   //   - si les tiers ne font pas le solde du compte, l'écart reste sur une ligne sans tiers, et se dit : la balance ne
   //     change jamais de total.
+  // (1.390.281, essai B n° 2) Le plan comptable du cabinet (Sage : « N° compte », « Intitulé ») : chaque compte avec son
+  // nom, tel que le cabinet l'écrit. Rien n'est inventé : une ligne sans numéro lisible ou sans intitulé est écartée et
+  // nommée, un numéro vu deux fois garde son premier intitulé.
+  function planDepuisRangees(rows) {
+    const r = Array.isArray(rows) ? rows : [];
+    const ALIAS = {
+      compte: ['compte', 'ncompte', 'numerodecompte', 'numero', 'numerocompte', 'ndecompte', 'ncomptegeneral', 'comptegeneral', 'codecompte', 'code'],
+      libelle: ['intitule', 'libelle', 'intituleducompte', 'libelleducompte', 'designation', 'nom', 'nomducompte']
+    };
+    const h = ligneDEntete(r, l => { const c = colonnesPar(l, ALIAS); return c.compte !== undefined && c.libelle !== undefined; });
+    const col = colonnesPar(r[h] || [], ALIAS);
+    if (col.compte === undefined || col.libelle === undefined) return { motif: 'Il faut une colonne « Compte » (ou « N° compte ») et une colonne « Intitulé » (ou « Libellé ») : le numéro de chaque compte et son nom.' };
+    const comptes = [], ignorees = [], vus = new Set();
+    for (let i = h + 1; i < r.length; i++) {
+      const c = r[i] || [], no = c.no || i + 1;
+      const compte = txt(c[col.compte]).replace(/\s+/g, ''), libelle = txt(c[col.libelle]).replace(/\s+/g, ' ').slice(0, 120);
+      if (!compte && !libelle) continue;
+      if (!/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) { ignorees.push({ ligne: no, motif: compte ? `« ${compte.slice(0, 30)} » n'est pas un numéro de compte` : 'pas de numéro de compte' }); continue; }
+      if (!libelle) { ignorees.push({ ligne: no, motif: `le compte ${compte} n'a pas d'intitulé` }); continue; }
+      if (vus.has(compte)) { ignorees.push({ ligne: no, motif: `le compte ${compte} est déjà plus haut` }); continue; }
+      vus.add(compte); comptes.push({ compte, libelle });
+    }
+    if (!comptes.length) return { motif: 'Aucun compte lisible dans ce fichier.', ignorees };
+    return { motif: '', comptes, ignorees };
+  }
+  // Le plan du cabinet posé sur un livre : ses comptes y entrent avec leur nom, et leur nom n'y est plus réécrit (source « cabinet »).
+  function poserPlanCabinet(livre, plan) {
+    if (!livre || !Array.isArray(livre.plan) || !plan || typeof plan !== 'object') return livre;
+    Object.entries(plan).forEach(([n, nom]) => {
+      const compte = String(n || '').trim(), libelle = String(nom || '').trim();
+      if (!/^[0-9][0-9A-Za-z]{0,19}$/.test(compte) || !libelle) return;
+      const c = livre.plan.find(x => x.compte === compte);
+      if (c) { c.libelle = libelle; c.source = 'cabinet'; } else livre.plan.push({ compte, libelle, nature: natureDeCompte(compte), source: 'cabinet' });
+    });
+    return livre;
+  }
   function detailParTiers(rows, lignes, fichier) {
     const r = Array.isArray(rows) ? rows : [];
     const L = (Array.isArray(lignes) ? lignes : []).filter(l => txt(l.compte));

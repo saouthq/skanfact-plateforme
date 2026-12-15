@@ -7700,8 +7700,9 @@
         <button type="button" class="btn btn-sm" id="rf-add">Ajouter une ligne</button>
         <button type="button" class="btn btn-sm" id="rf-csv">Importer une balance ou un FEC…</button>
         <button type="button" class="btn btn-sm" id="rf-tiers" title="La balance de tes clients et fournisseurs (la « balance auxiliaire » de ton ancien logiciel) : chaque compte collectif se détaille tiers par tiers">Détailler par tiers…</button>${info('rp.tiers')}
-        <span id="rf-ecart" class="small"></span>
+        <button type="button" class="btn btn-sm" id="rf-plan" title="Le plan comptable de ton ancien logiciel (numéro et intitulé de chaque compte) : ses comptes entrent au plan de ce dossier, sous tes noms">Le plan du cabinet…</button>
       </div>
+      ${/* (1.390.281) L'écart sur sa ligne, d'une hauteur fixe : la rangée de boutons s'allongeait quand « Équilibrée… » s'écrivait, et « Créer le livre » sautait. */ ''}<p class="annonce-stable" style="min-height:2lh;margin:2px 0 0" aria-live="polite"><span id="rf-ecart" class="small"></span></p>
       <div class="modal-actions">
         <button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="ok">${dejaOuvert ? 'Reprendre ces soldes' : livreTenu ? 'Ouvrir l\'exercice' : 'Créer le livre'}</button></div>`,
@@ -7826,6 +7827,24 @@
             redessine();
           } catch (e) { await infoDialog('Détail impossible', plainError(e)); }
         };
+        // (1.390.281, essai B n° 2) Le plan comptable du cabinet, lu de son ancien logiciel : ses comptes et leurs noms
+        // entrent au plan de CE dossier (la fiche du cabinet, rien chez le client) ; les lignes de la balance les prennent.
+        let planRepris = {};
+        $('#rf-plan', rootModal).onclick = async () => {
+          try {
+            const r = await api.importerBalance({ plan: true });
+            if (r.annule) return;
+            const dans = lireRangees().filter(l => r.comptes.some(c => c.compte === String(l.compte || '').trim())).length;
+            const html = `<p>« ${esc(r.fichier)} » donne <b>${esc(pl(r.comptes.length, 'compte'))}</b> avec leur intitulé : ${r.comptes.length > 1 ? 'ils entreront' : 'il entrera'} au plan de ce dossier sous ces noms${dans ? `, et ${esc(pl(dans, 'ligne'))} de la balance ci-dessous ${dans > 1 ? 'les prendront' : 'le prendra'}` : ''}.</p>`
+              + (r.ignorees.length ? `<p class="small" id="rf-plan-ecartees">${esc(pl(r.ignorees.length, 'ligne écartée', 'lignes écartées'))} : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne} — ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}</p>` : '')
+              + '<p class="small muted">Rien n\'est écrit chez ton client : c\'est le plan du cabinet pour ce dossier.</p>';
+            if (!(await confirmDialog('Reprendre le plan du cabinet ?', html, `Reprendre ${pl(r.comptes.length, 'compte')}`, false))) return;
+            planRepris = { ...planRepris, ...Object.fromEntries(r.comptes.map(c => [c.compte, c.libelle])) };
+            lignes = lireRangees().map(l => { const n = planRepris[String(l.compte || '').trim()]; return n ? { ...l, libelle: n } : l; });
+            redessine();
+            toast(`${pl(r.comptes.length, 'compte')} du cabinet : ${r.comptes.length > 1 ? 'ils entreront' : 'il entrera'} au plan à la création du livre.`);
+          } catch (e) { await infoDialog('Plan illisible', plainError(e)); }
+        };
         $('#ok', rootModal).onclick = async () => {
           const f = $('#rf', rootModal);
           const v = { annee: $('input[name=annee]', f).value.trim(), du: jourRp($('input[name=du]', f).value, $('input[name=annee]', f).value), au: jourRp($('input[name=au]', f).value, $('input[name=annee]', f).value) };
@@ -7837,7 +7856,12 @@
           // fenêtre, sous les dates, et deux fois la même phrase de trois lignes ne se lit plus.
           if (!ex.ok) return refus($(`input[name=${ex.champ}]`, f), ex.motif.split('. ')[0].replace(/\.?$/, '.'));
           try {
+            if (Object.keys(planRepris).length) {
+              const plan = { ...(dossier.planCabinet || {}), ...planRepris };
+              try { S = (await api.saveDossier(dossier.id, { planCabinet: plan })).state; dossier.planCabinet = plan; } catch (e) { toast(`Le plan du cabinet n'est pas gardé : ${plainError(e)}`, 'error'); }
+            }
             const r = await api.reprendre({ dossierId: dossier.id, annee: Number(v.annee), du: v.du, au: v.au, ouverture: lire(), source: 'balance' });
+            if (r.livre && dossier.planCabinet) KC.poserPlanCabinet(r.livre, dossier.planCabinet);
             const gardes = Object.fromEntries(Object.entries(codesRepris).filter(([n]) => lire().some(l => l.tiers === n)));
             if (Object.keys(gardes).length) {
               try { S = (await api.saveDossier(dossier.id, { codesTiers: { ...(dossier.codesTiers || {}), ...gardes } })).state; dossier.codesTiers = { ...(dossier.codesTiers || {}), ...gardes }; } catch (e) { toast(`Les codes des tiers ne sont pas gardés : ${plainError(e)}`, 'error'); }
