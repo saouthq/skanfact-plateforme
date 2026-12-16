@@ -17,7 +17,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import type { Imprimeur } from './pdf/imprimeur.ts';
 import type { LecteurIA } from './achats/lecture-ia.ts';
-import type { AppelImport } from './achats/porte.ts';
+import type { AppelImport, SecoursClasseur } from './achats/porte.ts';
 import type { Adresses } from './adresses.ts';
 import type { EnvoiCourriel } from './courriel.ts';
 import type { Nouveaute } from './nouveautes.ts';
@@ -56,6 +56,8 @@ export type Contexte = {
   lecteurIA?: LecteurIA;
   // (1.390.294) « Importer avec l'IA » : l'appel à l'IA pour un classeur ou une photo de tableau ; absent sans clé.
   importIA?: AppelImport | null;
+  // (1.390.296) Le second système qui ouvre un classeur (chez Anthropic) ; absent sans clé.
+  secoursClasseur?: SecoursClasseur | null;
   // Le PDF fait par le serveur (docs/pdf.md) : Chromium et sa file ; absent, l'écran ouvre la fenêtre d'impression.
   imprimeur?: Imprimeur;
   // L'envoi des e-mails (lot entrée ; serveur/courriel.ts) et l'adresse publique où mènent ses liens ; absent, aucun

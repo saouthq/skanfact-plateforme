@@ -3,3 +3,4 @@
 // l'appel à l'IA de « Importer avec l'IA », que le serveur branche au démarrage.
 
 export { appelImportAnthropic, type AppelImport } from './import-ia.ts';
+export { secoursAnthropic, type SecoursClasseur } from './secours-classeur.ts';

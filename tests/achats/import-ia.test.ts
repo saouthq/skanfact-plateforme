@@ -15,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { declarerGestesAchats } from '../../serveur/achats/gestes.ts';
 import { appelImportAnthropic, appliquerPlan, jourDe, millimesDe, propositionDuDocument, type AppelImport, type LignesIA, type PlanIA } from '../../serveur/achats/import-ia.ts';
 import { routesAchats } from '../../serveur/achats/routes.ts';
+import type { SecoursClasseur } from '../../serveur/achats/secours-classeur.ts';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
@@ -130,8 +131,8 @@ const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const pool = creerPool(inject('pgApp'));
 type Reponse = { statut: number; corps: Record<string, unknown> };
 const apps: FastifyInstance[] = [];
-async function serveur(importIA: AppelImport | null) {
-  const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} }, importIA };
+async function serveur(importIA: AppelImport | null, secoursClasseur: SecoursClasseur | null = null) {
+  const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} }, importIA, secoursClasseur };
   const app = creerApp(ctx, [...routesSocle(ctx), ...routesAchats(ctx), ...routesV10(ctx)]);
   await app.ready();
   apps.push(app);
@@ -186,6 +187,23 @@ describe('importer avec l\'IA, sur le serveur', () => {
     const vide = await a.importer(Buffer.from('\n;;\n'), 'vide.csv', true);
     expect(vide.statut).toBe(422);
     expect(vus).toHaveLength(1);
+  });
+
+  it('(1.390.296) un ancien .xls s\'ouvre par le second système, puis suit le même chemin : plan, cases, recomptage', async () => {
+    const ouverts: string[] = [];
+    const secours: SecoursClasseur = async (_f, ext, suivi) => { ouverts.push(ext); if (suivi) suivi.modele = 'claude-opus-5-5'; return lireClasseur(registre()); };
+    const a = await amira(await serveur(plan([]), secours));
+    const r = await a.importer(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]), 'vieux.xls', true);
+    expect(r.statut).toBe(200);
+    expect(ouverts).toEqual(['xls']);
+    expect((r.corps.remarques as string[])[0]).toBe('Ton fichier (un classeur Excel de l\'ancien format) a été ouvert par le second système, chez Anthropic, puis effacé de chez eux.');
+    expect(r.corps).toMatchObject({ nature: 'achats', moteur: 'classeur', controle: { lignes: 4, totalTtc: '11371.412', ecart: null } });
+    expect((await admin.query('select issue, sorte from plateforme.lecture_ia where entreprise = $1', [a.ent])).rows).toEqual([{ issue: 'lue', sorte: 'secours' }]);
+    // Un ZIP protégé par un mot de passe ne part pas au secours : il ne s'ouvrirait pas mieux là-bas.
+    const protege = zip({ 'xl/workbook.xml': '<workbook/>' });
+    protege.writeUInt16LE(1, protege.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02])) + 8);
+    expect((await a.importer(protege, 'secret.xlsx', true)).statut).toBe(422);
+    expect(ouverts).toEqual(['xls']);
   });
 
   it('l\'IA surchargée : la phrase le dit, l\'échec se note', async () => {

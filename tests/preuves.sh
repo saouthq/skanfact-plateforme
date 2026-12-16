@@ -36739,6 +36739,20 @@ prouver $'V10LF « Annuler » l\'import qui laisse les achats' modules/socle/ecr
   $'          data.purchases = data.purchases.filter(a => !crees.achats.includes(a.id));\n' $'' \
   $'Amira importe son registre Excel'
 
+# (1.390.296) Le second système qui ouvre un classeur, de secours (chez Anthropic).
+prouver $'V10LH le classeur laissé chez Anthropic après la lecture' serveur/achats/secours-classeur.ts \
+  $'if (id) await client.files.delete(id)' $'if (id && !id) await client.files.delete(id)' \
+  $'dépose le fichier, le fait ouvrir par le programme'
+prouver $'V10LI une date mal formée imprimée par le secours, crue' serveur/achats/secours-classeur.ts \
+  $'    if (t === \'date\' && !/^\\d{4}-\\d{2}-\\d{2}$/.test(v)) continue;\n' $'' \
+  $'les cases imprimées deviennent la grille'
+prouver $'V10LJ un ZIP protégé envoyé au secours' serveur/achats/routes.ts \
+  $'if (!e.secours || !ctx.secoursClasseur) {' $'if (!ctx.secoursClasseur) {' \
+  $'un ancien .xls s\'ouvre par le second système'
+prouver $'V10LK le secours qui ne se compte pas au relevé' serveur/achats/routes.ts \
+  $'sorte ?? (parSecours ? \'secours\' : lu?.format ?? \'csv\')' $'sorte ?? lu?.format ?? \'xlsx\'' \
+  $'un ancien .xls s\'ouvre par le second système'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

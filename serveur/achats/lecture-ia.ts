@@ -196,7 +196,7 @@ export const issueDe = (e: unknown): IssueIA => (e instanceof IARefuse ? 'refus'
 // Note une lecture, réussie ou non : quand, l'entreprise, d'où, l'issue, le modèle, la durée, le poids et la sorte du
 // fichier ; JAMAIS la pièce, son nom ni ce qui a été lu. Hors de la requête de la personne : une note ratée se dit au
 // journal et ne fait jamais échouer la lecture.
-export async function noterLectureIA(pool: pg.Pool | undefined, n: { entreprise: string; depuis: 'achats' | 'cabinet' | 'import'; issue: IssueIA; modele?: string | null; debut: number; octets: number; sorte: Sorte | 'xlsx' | 'ods' | 'csv' }): Promise<void> {
+export async function noterLectureIA(pool: pg.Pool | undefined, n: { entreprise: string; depuis: 'achats' | 'cabinet' | 'import'; issue: IssueIA; modele?: string | null; debut: number; octets: number; sorte: Sorte | 'xlsx' | 'ods' | 'csv' | 'secours' }): Promise<void> {
   if (!pool) return;
   try {
     await enTantQue(pool, null, async (tx) => {

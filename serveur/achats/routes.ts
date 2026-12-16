@@ -243,25 +243,32 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
       // Une photo ou un PDF se lit par l'IA elle-même ; tout le reste s'ouvre ICI comme un classeur (le premier système).
       const sorte = sorteDe(fichier);
       let classeur: Classeur | null = null;
+      // (1.390.296) Le second système, de secours (secours-classeur.ts) : un classeur que le premier ne sait pas ouvrir
+      // (l'ancien .xls, un classeur abîmé ou d'un autre logiciel) part chez Anthropic, où Python l'ouvre.
+      let parSecours: string | null = null;
       if (!sorte) {
         try { classeur = lireClasseur(fichier); } catch (e) {
-          if (e instanceof ClasseurIllisible) {
+          if (!(e instanceof ClasseurIllisible)) throw e;
+          if (!e.secours || !ctx.secoursClasseur) {
             return { statut: 422, corps: { motif: /ancien format/.test(e.message) ? motif('achats.import.xls', { nom }) : motif('achats.import.illisible', { nom, raison: e.message }), bouton: null } };
           }
-          throw e;
+          parSecours = fichier[0] === 0xd0 && fichier[1] === 0xcf ? 'xls' : /\.ods$/i.test(nom) ? 'ods' : /\.xlsm$/i.test(nom) ? 'xlsm' : 'xlsx';
         }
-        if (!classeur.onglets.some((o) => o.lignes.length)) return { statut: 422, corps: { motif: motif('achats.import.vide', { nom }), bouton: null } };
+        if (classeur && !classeur.onglets.some((o) => o.lignes.length)) return { statut: 422, corps: { motif: motif('achats.import.vide', { nom }), bouton: null } };
       }
       const place = prendrePlaceIA(entreprise, qui?.cle?.id ?? qui?.utilisateur ?? '');
       if (!place) return { statut: 429, corps: { motif: motif('achats.lecture.ia_occupee', { secondes: ATTENTE_IA }), attendreSecondes: ATTENTE_IA, bouton: null } };
       const appel = ctx.importIA;
-      const lu = classeur;
+      const secours = ctx.secoursClasseur ?? null;
+      let lu = classeur;
       return { corps: {} as Record<string, never>, ensuite: async () => {
         const debut = Date.now(), suivi: { modele?: string } = {};
-        const noter = (issue: IssueIA) => noterLectureIA(ctx.pool, { entreprise, depuis: 'import', issue, modele: suivi.modele ?? null, debut, octets: fichier.length, sorte: sorte ?? lu?.format ?? 'csv' });
+        const noter = (issue: IssueIA) => noterLectureIA(ctx.pool, { entreprise, depuis: 'import', issue, modele: suivi.modele ?? null, debut, octets: fichier.length, sorte: sorte ?? (parSecours ? 'secours' : lu?.format ?? 'csv') });
         let p: Proposition;
         try {
+          if (parSecours && secours) lu = await secours(fichier, parSecours, suivi);
           p = lu ? appliquerPlan(lu, await planDuClasseur(appel, lu, suivi)) : propositionDuDocument(await lignesDuDocument(appel, fichier, sorte ?? 'pdf', suivi));
+          if (parSecours) p.remarques.unshift(`Ton fichier (${parSecours === 'xls' ? 'un classeur Excel de l\'ancien format' : 'un classeur que SkanFact lit mal'}) a été ouvert par le second système, chez Anthropic, puis effacé de chez eux.`);
         } catch (e) {
           const cause = e instanceof Error && e.cause instanceof Error ? ` : ${e.cause.message.slice(0, 300)}` : '';
           console.error(`l'import par l'IA n'a pas abouti (${e instanceof Error ? e.message : String(e)})${cause}`);
