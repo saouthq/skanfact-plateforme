@@ -18872,7 +18872,8 @@
   const ENVOIS_EN_MEME_TEMPS = 3;
   const ESSAIS_OCCUPEE = 15;
   // (1.390.310) `o.accepte` : le plan du dossier a déjà été accepté (pas de seconde question) ; `o.sansFenetre` : le suivi du
-  // dossier montre la lecture, pas la fenêtre de ce lot ; `o.etat` : l'objet que ce suivi lit.
+  // dossier montre la lecture, pas la fenêtre de ce lot ; `o.etat` : l'objet que ce suivi lit (au serveur, `echecs` : chaque
+  // photo pas partie, avec sa raison, que le suivi nomme et renvoie).
   async function importerPlusieurs(fichiers, o = {}) {
     const estTableur = f => /\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name);
     const estPiece = f => !f.tropLourd && !estTableur(f) && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') || /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
@@ -18905,7 +18906,7 @@
       }, () => { if (!fait) resolve(false); });
     });
     if (!oui) return;
-    const etat = Object.assign(o.etat || {}, { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length, fini: false, serveur: !!o.serveur });
+    const etat = Object.assign(o.etat || {}, { faites: 0, lues: 0, ratees: 0, perdues: [], echecs: [], total: pieces.length, fini: false, serveur: !!o.serveur });
     lotEnCours = etat;
     const avantDeFermer = e => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avantDeFermer);
@@ -18945,14 +18946,15 @@
       <div class="modal-actions"><button class="btn btn-primary" data-close>Continuer à travailler</button></div>`,
     (root, close) => { racine = root; $('[data-close]', root).onclick = close; });
     if ((location.hash || '').startsWith('#/achats')) render(true);
-    const lot = new Date().toISOString();
+    // (1.390.315) `o.lot` : un renvoi (les photos pas parties d'un dossier) reste dans le lot du dossier, que son suivi compte.
+    const lot = o.lot || new Date().toISOString();
     etat.lot = lot;
     const file = pieces.map((f, rang) => ({ f, rang }));
     const traiter = async ({ f, rang }) => {
       // (1.390.312) Confiée au serveur : la photo part (réduite) avec sa demande de lecture ; il la lit, l'ordinateur fermé, et
       // la pose dans la pile. Ici, seul l'envoi se compte (`lues` : les envoyées).
       if (o.serveur) {
-        try { await bridge.ocrConfierAuServeur(f.path, { nom: f.name, lot, rang }); etat.lues++; } catch (e) { etat.ratees++; etat.perdues.push(f.name); }
+        try { await bridge.ocrConfierAuServeur(f.path, { nom: f.name, lot, rang }); etat.lues++; } catch (e) { etat.ratees++; etat.perdues.push(f.name); etat.echecs.push({ f, raison: plainError(e) }); }
         etat.faites++; maj();
         return;
       }

@@ -27,6 +27,9 @@
 .dos-ligne:first-child { border-top: 0; }
 .dos-ligne > div { min-width: 0; overflow-wrap: anywhere; }
 .dos-suivi .pile-barre { margin: -2px 0 6px; }
+.dos-boutons { display: flex; flex-wrap: wrap; gap: 8px; }
+.dos-rates { margin-top: 4px; font-size: 13px; }
+.dos-rates summary { cursor: pointer; color: var(--primary, #0e7a6e); font-weight: 600; }
 .ok-txt { color: var(--sb-vert, #1c8f5a); font-weight: 650; display: inline-flex; align-items: center; gap: 4px; }
 .dos-plan p, .dos-suivi p, .dos-choisir p { margin: 0; }
 .dos-vers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }

@@ -36936,6 +36936,23 @@ prouver $'V10NH la pile pas redessinée une fois la fenêtre du suivi fermée' m
   $'    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);' $'    void 0;' \
   $'le dossier « jolene »'
 
+# ── 1.390.315 : les photos d'un dossier pas parties au serveur se nomment et se renvoient seules ──
+prouver $'V10NI « Renvoyer » qui ne fait rien' web/public/plateforme/dossier.js \
+  $'          if ($(\'#dos-renvoyer\', root)) $(\'#dos-renvoyer\', root).onclick = () => { void renvoyer(d); };' '' \
+  $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+prouver $'V10NJ la photo déposée oubliée quand sa demande de lecture est refusée' modules/achats/pont/entreprise.js \
+  $'    const fiche = deposees.get(chemin) || await w.skanfact.deposerAllege(chemin);' $'    const fiche = await w.skanfact.deposerAllege(chemin);' \
+  $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+prouver $'V10NK le fichier oublié avant que son dépôt réussisse' web/public/plateforme/pont.js \
+  $'choisis-le de nouveau.\');\n      const r = await allegerPourIA(f);' $'choisis-le de nouveau.\');\n      fichiersALire.delete(chemin);\n      const r = await allegerPourIA(f);' \
+  $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+prouver $'V10NL la photo pas partie sans son nom ni sa raison' modules/socle/ecrans/entreprise/app-1.js \
+  $' etat.echecs.push({ f, raison: plainError(e) }); }' $' }' \
+  $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+prouver $'V10NM le renvoi compté dans un autre lot que celui du dossier' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const lot = o.lot || new Date().toISOString();' $'    const lot = new Date().toISOString();' \
+  $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

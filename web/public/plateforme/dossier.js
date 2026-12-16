@@ -159,10 +159,16 @@
         const e = d.etat, pile = o.donnees().aVerifier || [], prets = pile.filter((/** @type {Tout} */ x) => x.statut === 'lue').length;
         // (1.390.312) Au serveur : d'abord l'envoi (combien sur combien), puis ce qu'il a lu de ce lot, arrivé dans la pile.
         const parServeur = pile.filter((/** @type {Tout} */ x) => x.lot === e.lot).length;
-        const fact = d.factures && e.serveur ? `<div class="dos-ligne"><div><b>${e.fini ? `Factures d'achat : ${parServeur} sur ${e.lues || 0} lues par le serveur` : `Envoi au serveur : ${e.faites || 0} sur ${e.total || d.factures}`}</b>
-            <div class="small muted">${e.fini ? (parServeur >= (e.lues || 0) ? 'Toutes lues.' : 'Tu peux fermer SkanFact : le serveur continue, elles arrivent dans « À vérifier ».') : 'Garde cet onglet ouvert jusqu\'à la fin de l\'envoi.'}${e.ratees ? ` ${pl(e.ratees, 'fichier')} pas envoyé${e.ratees > 1 ? 's' : ''}.` : ''}</div></div>
-            ${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div>
-          <div class="pile-barre"><span style="width:${Math.round(((e.fini ? parServeur : (e.faites || 0)) / Math.max(1, e.fini ? (e.lues || 1) : (e.total || d.factures))) * 100)}%"></span></div>`
+        // (1.390.315, vu sur dev le 16/12/2026) Une photo pas partie (le réseau coupé, le serveur qui refuse) se nomme, avec sa
+        // raison, et se renvoie seule : « 1 fichier pas envoyé » ne disait ni lequel ni quoi faire, et tout réimporter relisait
+        // (et payait) les photos déjà parties.
+        const echecs = /** @type {Tout[]} */ (e.echecs || []), re = e.renvoi;
+        const rates = e.fini && !re && echecs.length ? `<details class="dos-rates"><summary>${pl(echecs.length, 'photo')} pas envoyée${echecs.length > 1 ? 's' : ''} : voir pourquoi</summary>
+            <ul class="dos-fichiers">${echecs.slice(0, 40).map((x) => `<li>${h(x.f.rel || x.f.name)} <span class="muted">— ${h(x.raison)}</span></li>`).join('')}${echecs.length > 40 ? `<li class="muted">… et ${echecs.length - 40} autres</li>` : ''}</ul></details>` : '';
+        const fact = d.factures && e.serveur ? `<div class="dos-ligne"><div><b>${re ? `Renvoi au serveur : ${re.faites || 0} sur ${re.total || echecs.length}` : e.fini ? `Factures d'achat : ${parServeur} sur ${e.lues || 0} lues par le serveur` : `Envoi au serveur : ${e.faites || 0} sur ${e.total || d.factures}`}</b>
+            <div class="small muted">${re || !e.fini ? 'Garde cet onglet ouvert jusqu\'à la fin de l\'envoi.' : !(e.lues || 0) ? 'Aucune n\'est partie.' : parServeur >= (e.lues || 0) ? 'Toutes lues.' : 'Tu peux fermer SkanFact : le serveur continue, elles arrivent dans « À vérifier ».'}</div>${rates}</div>
+            <div class="dos-boutons">${rates ? `<button type="button" class="btn" id="dos-renvoyer">Renvoyer ${pl(echecs.length, 'photo')}</button>` : ''}${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div></div>
+          <div class="pile-barre"><span style="width:${Math.round((re ? (re.faites || 0) / Math.max(1, re.total || 1) : (e.fini ? parServeur : (e.faites || 0)) / Math.max(1, e.fini ? (e.lues || 1) : (e.total || d.factures))) * 100)}%"></span></div>`
           : d.factures ? `<div class="dos-ligne"><div><b>Factures d'achat : ${e.faites || 0} sur ${e.total || d.factures} lues</b>
             <div class="small muted">${e.fini ? `Fini : ${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')} (elles se relisent depuis la pile)` : ''}` : `${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`}</div></div>
             ${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div>
@@ -177,6 +183,7 @@
       (/** @type {Tout} */ root, /** @type {() => void} */ close) => {
         const brancher = () => {
           if ($('#dos-serie', root)) $('#dos-serie', root).onclick = () => { close(); o.ouvrirSerie(''); };
+          if ($('#dos-renvoyer', root)) $('#dos-renvoyer', root).onclick = () => { void renvoyer(d); };
           $$('[data-dos-imp]', root).forEach((/** @type {Tout} */ b) => { b.onclick = () => { close(); importerDoc(d.docs[Number(b.dataset.dosImp)]); }; });
         };
         brancher();
@@ -188,6 +195,18 @@
         }, 1000);
         $('[data-close]', root).onclick = close;
       }, () => { if (minuteur) clearInterval(minuteur); });
+    }
+
+    // Les photos pas parties, renvoyées seules, dans le lot du dossier (son suivi les compte avec les autres). Celles qui
+    // échouent encore restent nommées, avec leur nouvelle raison.
+    /** @param {Tout} d */
+    async function renvoyer(d) {
+      const e = d.etat, liste = (e.echecs || []).map((/** @type {Tout} */ x) => x.f);
+      if (!liste.length || e.renvoi) return;
+      /** @type {Tout} */ const re = { faites: 0, total: liste.length };
+      e.renvoi = re;
+      try { await o.importerPlusieurs(liste, { accepte: true, sansFenetre: true, etat: re, serveur: true, lot: e.lot }); }
+      finally { e.lues = (e.lues || 0) + (re.lues || 0); e.ratees = re.ratees || 0; e.echecs = re.echecs || []; e.perdues = re.perdues || []; e.renvoi = null; }
     }
 
     /** @param {Tout} x */

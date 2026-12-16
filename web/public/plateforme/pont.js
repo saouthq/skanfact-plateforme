@@ -1851,9 +1851,9 @@
     deposerAllege: async (/** @type {string} */ chemin) => {
       const f = fichiersALire.get(chemin);
       if (!f) throw new Error('Le fichier lu n\'est plus là : choisis-le de nouveau.');
-      fichiersALire.delete(chemin);
       const r = await allegerPourIA(f);
-      return deposerPiece(r === f ? f : new File([r], /\.jpe?g$/i.test(f.name) ? f.name : `${f.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' }));
+      // (1.390.315) Oublié seulement une fois déposé : un dépôt refusé (le réseau coupé) se refait avec le même fichier.
+      return deposerPiece(r === f ? f : new File([r], /\.jpe?g$/i.test(f.name) ? f.name : `${f.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' })).then((fiche) => { fichiersALire.delete(chemin); return fiche; });
     },
     // (1.390.304) Le justificatif d'une facture lue d'avance (la pile « À vérifier »), redevenu un fichier à lire : il porte
     // `pieceJointe`, la pièce déjà déposée, que l'achat reprend telle quelle au lieu de la déposer une seconde fois.

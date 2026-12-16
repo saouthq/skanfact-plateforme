@@ -197,4 +197,67 @@ describe('un dossier entier importé', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  // (1.390.315, vu sur dev le 16/12/2026) Des photos qui ne partent pas : l'une dont le DÉPÔT est refusé, l'autre
+  // déposée mais dont la DEMANDE de lecture est refusée. Le suivi les nomme, avec leur raison ; « Renvoyer » ne renvoie
+  // qu'elles, dans le lot du dossier ; celle déjà partie ne repart pas, et la photo déposée ne se redépose pas.
+  it('une photo pas partie se nomme, avec sa raison, et se renvoie seule', async () => {
+    const { jeton, ent } = await nadia();
+    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[];
+    const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'dossier-'));
+    const ecrire = (rel: string, marque: string) => { const f = path.join(racine, 'sami', rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, Buffer.concat([fs.readFileSync(PHOTO), Buffer.from(marque, 'latin1')])); };
+    ecrire('10-2026/IMG_0101.JPG', 'FACTURE-A');
+    ecrire('10-2026/IMG_0102.JPG', 'FACTURE-B');
+    ecrire('11-2026/IMG_0103.JPG', 'FACTURE-A, troisième photo');
+    const avant = envois.length;
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent);
+    let refuser = 1, coupe = 1, demandes = 0, depots = 0;
+    await p.route('**/pieces-jointes', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      depots++;
+      if (coupe > 0 && String(r.request().postDataJSON()?.nom) === 'IMG_0103.JPG') { coupe--; return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ motif: 'Le dépôt a été coupé : réessaie.' }) }); }
+      return r.continue();
+    });
+    await p.route('**/achats/lectures-attente', async (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      demandes++;
+      if (refuser > 0 && String(r.request().postDataJSON()?.nom) === 'IMG_0102.JPG') { refuser--; return r.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ motif: 'Le serveur est en maintenance : réessaie dans un instant.' }) }); }
+      return r.continue();
+    });
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Achats et dépenses');
+    await p.locator('#import-dossier').click();
+    const choix = p.waitForEvent('filechooser');
+    await p.locator('#dos-choisir').click();
+    await (await choix).setFiles(path.join(racine, 'sami'));
+    await p.locator('#dos-go').click();
+
+    const suivi = p.locator('#modal-root .modal').filter({ hasText: 'Import du dossier « sami »' });
+    await expect.poll(async () => net(await suivi.innerText().catch(() => '')), { timeout: 60_000 }).toContain('Factures d\'achat : 1 sur 1 lues par le serveur Toutes lues.');
+    const rates = suivi.locator('details.dos-rates');
+    expect(net(await rates.locator('summary').innerText())).toBe('2 photos pas envoyées : voir pourquoi');
+    await rates.locator('summary').click();
+    expect((await rates.locator('li').allInnerTexts()).map(net).sort()).toEqual([
+      expect.stringMatching(/^sami\/10-2026\/IMG_0102\.JPG — Le serveur est en maintenance : réessaie dans un instant\.$/),
+      expect.stringMatching(/^sami\/11-2026\/IMG_0103\.JPG — Le dépôt a été coupé : réessaie\.$/),
+    ]);
+    expect(await suivi.locator('#dos-renvoyer').innerText()).toBe('Renvoyer 2 photos');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-5-pas-partie.png') });
+    expect(envois.length - avant).toBe(1);
+    expect(depots).toBe(3);
+
+    await suivi.locator('#dos-renvoyer').click();
+    await expect.poll(async () => net(await suivi.innerText()), { timeout: 60_000 }).toContain('Factures d\'achat : 3 sur 3 lues par le serveur Toutes lues.');
+    expect(await suivi.locator('details.dos-rates').count()).toBe(0);
+    expect(await suivi.locator('#dos-renvoyer').count()).toBe(0);
+    // Trois dépôts au premier passage (dont celui coupé), un seul au renvoi (la photo coupée) : la photo refusée ne se redépose pas.
+    expect(depots).toBe(4);
+    expect(demandes).toBe(4);
+    expect(envois.length - avant).toBe(3);
+    const pile = (await objets()).filter((x) => x.collection === 'aVerifier').map((x) => x.contenu);
+    expect(pile.map((x) => x.nom).sort()).toEqual(['IMG_0101.JPG', 'IMG_0102.JPG', 'IMG_0103.JPG']);
+    expect(new Set(pile.map((x) => x.lot)).size).toBe(1);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });
