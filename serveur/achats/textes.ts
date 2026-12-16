@@ -42,5 +42,16 @@ declarerTextes({
   'achats.lecture.ia_refus': 'l\'IA a refusé de lire « {nom} » : rien n\'a été lu. Saisis la facture à la main',
   'achats.lecture.ia_pas_facture': 'l\'IA ne voit pas de facture d\'achat sur « {nom} » : vérifie que c\'est bien la pièce, nette et entière',
   // (1.390.292) Ce que l'IA voit à la place, dit à la personne ; une facture se lit une à la fois.
+  // (1.390.294) « Importer avec l'IA » (import-ia.ts) : un classeur, un CSV, la photo ou le PDF d'un tableau.
+  'achats.import.accord': 'le fichier ne part chez l\'IA qu\'avec ton accord pour ce fichier : rien n\'a été lu',
+  'achats.import.vide': '« {nom} » est vide : aucune ligne à importer',
+  'achats.import.illisible': '« {nom} » ne s\'ouvre pas : {raison}. Rien n\'a été lu',
+  'achats.import.xls': '« {nom} » est un classeur Excel de l\'ancien format (.xls), que SkanFact n\'ouvre pas encore : rien n\'a été lu. Dans Excel : Fichier › Enregistrer sous… › « Classeur Excel (.xlsx) », puis choisis ce fichier-là',
+  'achats.import.surcharge': 'l\'IA de Claude est très demandée en ce moment et n\'a pas pu lire « {nom} » : rien n\'a été importé. Réessaie dans une minute',
+  'achats.import.delai': 'l\'IA n\'a pas fini de lire « {nom} » en {minutes} minutes : rien n\'a été importé. Réessaie ; un très grand fichier s\'importe mieux en deux morceaux',
+  'achats.import.trop_longue': '« {nom} » a trop de lignes pour être lu d\'un coup : rien n\'a été importé. Coupe-le en deux fichiers',
+  'achats.import.reponse': 'l\'IA a rendu pour « {nom} » une réponse que SkanFact ne sait pas relire : rien n\'a été importé. Réessaie',
+  'achats.import.refus': 'l\'IA a refusé de lire « {nom} » : rien n\'a été importé',
+  'achats.import.echec': 'l\'IA n\'a pas pu lire « {nom} » (un incident de notre côté) : rien n\'a été importé. Réessaie dans un moment',
   'achats.lecture.ia_pas_facture_vu': 'sur « {nom} », l\'IA voit {vu}, pas une facture d\'achat : rien n\'a été lu. Elle lit une facture à la fois : prends en photo (ou en PDF) la facture elle-même',
 });

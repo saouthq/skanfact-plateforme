@@ -974,6 +974,17 @@ export interface BaseDeDonnees {
     courriel: string | null;
     courriel_le: Date | null;
   };
+  'plateforme.lecture_ia': {
+    id: Generated<bigint>;
+    le: Generated<Date>;
+    entreprise: string | null;
+    depuis: string;
+    issue: string;
+    modele: string | null;
+    duree_ms: number;
+    octets: number;
+    sorte: string;
+  };
   'plateforme.lecture_seule': {
     id: Generated<bigint>;
     message: string | null;

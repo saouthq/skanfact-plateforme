@@ -196,7 +196,7 @@ export const issueDe = (e: unknown): IssueIA => (e instanceof IARefuse ? 'refus'
 // Note une lecture, réussie ou non : quand, l'entreprise, d'où, l'issue, le modèle, la durée, le poids et la sorte du
 // fichier ; JAMAIS la pièce, son nom ni ce qui a été lu. Hors de la requête de la personne : une note ratée se dit au
 // journal et ne fait jamais échouer la lecture.
-export async function noterLectureIA(pool: pg.Pool | undefined, n: { entreprise: string; depuis: 'achats' | 'cabinet'; issue: IssueIA; modele?: string | null; debut: number; octets: number; sorte: Sorte }): Promise<void> {
+export async function noterLectureIA(pool: pg.Pool | undefined, n: { entreprise: string; depuis: 'achats' | 'cabinet' | 'import'; issue: IssueIA; modele?: string | null; debut: number; octets: number; sorte: Sorte | 'xlsx' | 'ods' | 'csv' }): Promise<void> {
   if (!pool) return;
   try {
     await enTantQue(pool, null, async (tx) => {
@@ -208,9 +208,14 @@ export async function noterLectureIA(pool: pg.Pool | undefined, n: { entreprise:
 
 // La phrase d'un échec, par sa raison (achats.lecture.ia_* ; cabinet.classeur.lecture_*), et son statut : 504 pour le
 // délai, 503 pour ce qui se réessaie, 422 pour ce qui ne se réessaie pas (un refus, une pièce trop longue).
-export function echecDeLecture(e: unknown, depuis: 'achats' | 'cabinet', nom: string): { statut: number; motif: Texte } {
+export function echecDeLecture(e: unknown, depuis: 'achats' | 'cabinet' | 'import', nom: string): { statut: number; motif: Texte } {
   const issue = issueDe(e);
   const minutes = Math.round(DELAI_IA_MS / 60_000);
+  if (depuis === 'import') {
+    const cle = issue === 'refus' ? 'achats.import.refus' : issue === 'surcharge' || issue === 'reseau' ? 'achats.import.surcharge' : issue === 'delai' ? 'achats.import.delai'
+      : issue === 'trop-longue' ? 'achats.import.trop_longue' : issue === 'reponse' ? 'achats.import.reponse' : 'achats.import.echec';
+    return { statut: issue === 'refus' || issue === 'trop-longue' ? 422 : issue === 'delai' ? 504 : 503, motif: motif(cle, { nom, minutes }) };
+  }
   if (depuis === 'cabinet') {
     const cle = issue === 'surcharge' || issue === 'reseau' ? 'cabinet.classeur.lecture_surcharge' : issue === 'delai' ? 'cabinet.classeur.lecture_delai'
       : issue === 'trop-longue' ? 'cabinet.classeur.lecture_trop_longue' : 'cabinet.classeur.lecture_echec';

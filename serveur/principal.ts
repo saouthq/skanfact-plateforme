@@ -73,6 +73,7 @@ import { routesCaisse } from './caisse/routes.ts';
 import { declarerGestesAchats } from './achats/gestes.ts';
 import { declarerGestesCaisse } from './caisse/gestes.ts';
 import { appelAnthropic, creerLecteurIA, MODELE_PAR_DEFAUT, type AppelIA } from './achats/lecture-ia.ts';
+import { appelImportAnthropic, type AppelImport } from './achats/import-ia.ts';
 import { imprimeurDuServeur } from './pdf/imprimeur.ts';
 import { routesPdf } from './pdf/routes.ts';
 import { routesAchats } from './achats/routes.ts';
@@ -302,7 +303,7 @@ export function routesDuServeur(ctx: Contexte, options: { veille: string | null;
     ...routesMessageClients(ctx.maintenant), ...routesLectureSeule(ctx), ...routesVersionMinimale(ctx), ...routesReglagesDistants(ctx), ...routesAdressesConsole(ctx), ...routesNouveautes(ctx), ...routesPdf(ctx)];
 }
 
-export async function demarrer(c: Configuration, dependances: { envoyer?: Envoyeur; courriel?: EnvoiCourriel; sms?: Contexte['sms']; nouveautes?: readonly Nouveaute[]; ia?: AppelIA } = {}): Promise<{ adresse: string; arreter: () => Promise<void> }> {
+export async function demarrer(c: Configuration, dependances: { envoyer?: Envoyeur; courriel?: EnvoiCourriel; sms?: Contexte['sms']; nouveautes?: readonly Nouveaute[]; ia?: AppelIA; importIA?: AppelImport } = {}): Promise<{ adresse: string; arreter: () => Promise<void> }> {
   const pool = creerPool(c.base);
   // L'adresse publique : réglée, sinon celle où le serveur écoute (connue une fois qu'il écoute).
   let publique = c.adresse ?? '';
@@ -310,7 +311,8 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   const sms = dependances.sms ?? (c.sms === 'aucun' ? smsAucun : smsWinsms({ cle: c.sms.cle, expediteur: c.sms.expediteur, adresse: c.sms.adresse }));
   const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(c.listeVolee), sms, version: c.version, factureAuChoix: c.factureAuChoix, paiement: { konnect: c.konnect, coffre: c.coffre, adresse: () => publique },
     ...(c.digigo ? { efacture: { digigo: c.digigo.base, cleDigigo: c.digigo.cle } } : {}), ttn: { adresse: c.ttn, coffre: c.coffre },
-    lecteurIA: creerLecteurIA(dependances.ia ?? (c.ia ? appelAnthropic(c.ia.cle, c.ia.modele) : null)), imprimeur: imprimeurDuServeur({ simultanees: c.impressions, navigateur: c.navigateur }), partenaires: { liste: c.partenaires, cle: c.coffre },
+    lecteurIA: creerLecteurIA(dependances.ia ?? (c.ia ? appelAnthropic(c.ia.cle, c.ia.modele) : null)),
+    importIA: dependances.importIA ?? (c.ia ? appelImportAnthropic(c.ia.cle, c.ia.modele) : null), imprimeur: imprimeurDuServeur({ simultanees: c.impressions, navigateur: c.navigateur }), partenaires: { liste: c.partenaires, cle: c.coffre },
     // Les nouveautés que ce serveur porte : celles du code (serveur/nouveautes.ts), sauf dans un essai.
     ...(dependances.nouveautes ? { nouveautes: dependances.nouveautes } : {}),
     // Les adresses internet de l'entrée (0143) : comptées, et fermées depuis la console.

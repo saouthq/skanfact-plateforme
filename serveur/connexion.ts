@@ -17,6 +17,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import type { Imprimeur } from './pdf/imprimeur.ts';
 import type { LecteurIA } from './achats/lecture-ia.ts';
+import type { AppelImport } from './achats/import-ia.ts';
 import type { Adresses } from './adresses.ts';
 import type { EnvoiCourriel } from './courriel.ts';
 import type { Nouveaute } from './nouveautes.ts';
@@ -53,6 +54,8 @@ export type Contexte = {
   // La lecture des factures d'achat (brique 84) par l'IA de Claude (Anthropic), hors de Tunisie : branchée si l'environnement
   // donne sa clé (lecture-ia.ts) ; c'est la seule lecture (27/10/2026).
   lecteurIA?: LecteurIA;
+  // (1.390.294) « Importer avec l'IA » : l'appel à l'IA pour un classeur ou une photo de tableau ; absent sans clé.
+  importIA?: AppelImport | null;
   // Le PDF fait par le serveur (docs/pdf.md) : Chromium et sa file ; absent, l'écran ouvre la fenêtre d'impression.
   imprimeur?: Imprimeur;
   // L'envoi des e-mails (lot entrée ; serveur/courriel.ts) et l'adresse publique où mènent ses liens ; absent, aucun

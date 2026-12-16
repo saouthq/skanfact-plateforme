@@ -36684,6 +36684,35 @@ prouver $'V10KN le « } » égaré entre deux cartes de l\'accueil' modules/socl
   $'\'Aucune facture ne reste à encaisser\')}\n' $'\'Aucune facture ne reste à encaisser\')}}\n' \
   $'la liste des factures offre de noter payées, d\'un geste'
 
+# (1.390.294) « Importer avec l'IA » : le classeur lu ici, le plan de l'IA appliqué aux cases, deux chemins un chiffre.
+prouver $'V10KO un montant « 1,234.56 » lu à la virgule' serveur/achats/import-ia.ts \
+  $'const dec = s.lastIndexOf(\',\') > s.lastIndexOf(\'.\') ? \',\' : \'.\';' $'const dec = \',\';' \
+  $'un montant écrit à la main se lit au millime'
+prouver $'V10KP une ligne qui ne se recompte pas, importée sans un mot' serveur/achats/import-ia.ts \
+  $'if (calcule !== ttc) doutes.push(' $'if (false) doutes.push(' \
+  $'les valeurs viennent des cases ; le total se compare'
+prouver $'V10KQ le total du classeur jamais lu' serveur/achats/import-ia.ts \
+  $'total = millimesDe(k.valeur); ouTotal' $'total = null; ouTotal' \
+  $'les valeurs viennent des cases ; le total se compare'
+prouver $'V10KR une ligne exclue par le plan, importée quand même' serveur/achats/import-ia.ts \
+  $' || exclues.has(numero)) continue;' $') continue;' \
+  $'une ligne oubliée par le plan se voit à l\'écart'
+prouver $'V10KS le classeur part chez l\'IA sans l\'accord pour ce fichier' serveur/achats/routes.ts \
+  $'if (!corps.ia) return { statut: 409, corps: { motif: motif(\'achats.import.accord\')' $'if (false) return { statut: 409, corps: { motif: motif(\'achats.import.accord\')' \
+  $'le registre Excel d\'Amira devient une proposition recomptée'
+prouver $'V10KT la date d\'Excel lue comme un nombre' serveur/import/classeur.ts \
+  $': estDateStyle[s] ? { ref, type: \'date\'' $': false ? { ref, type: \'date\'' \
+  $'Excel : chaque onglet, chaque case avec son type'
+prouver $'V10KU le ZIP qui gonfle sans borne' serveur/import/zip.ts \
+  $'{ maxOutputLength: Math.min(limites.parFichier, Math.max(decompresse, 1)) }' $'{}' \
+  $'une bombe (un fichier qui gonfle mille fois)'
+prouver $'V10KV l\'onglet masqué dit visible' serveur/import/classeur.ts \
+  $'lignes: [], fusions: [], colonnesMasquees: [], ...(masque ? { masque: true as const } : {}) };' $'lignes: [], fusions: [], colonnesMasquees: [] };' \
+  $'Excel : chaque onglet, chaque case avec son type'
+prouver $'V10KW l\'import qui ne se note pas au relevé' serveur/achats/routes.ts \
+  $'        await noter(p.lignes.length ? \'lue\' : \'pas-facture\');\n' $'' \
+  $'le registre Excel d\'Amira devient une proposition recomptée'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

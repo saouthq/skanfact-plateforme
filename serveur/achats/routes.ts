@@ -13,6 +13,8 @@ import { motif, t } from '../../textes/index.ts';
 import { objetDuDossier } from '../v10/lecture.ts';
 import { etatsDAchats } from './etat.ts';
 import { sorteDe } from './sorte.ts';
+import { ClasseurIllisible, lireClasseur, type Classeur } from '../import/classeur.ts';
+import { appliquerPlan, lignesDuDocument, planDuClasseur, propositionDuDocument, type Proposition } from './import-ia.ts';
 import { DELAI_IA_MS, echecDeLecture, issueDe, noterLectureIA, propositionDeLIA, type IssueIA, type ReponseIA } from './lecture-ia.ts';
 import { moduleOuvertPour } from '../modules-pilotes.ts';
 import './textes.ts';
@@ -142,8 +144,9 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
 
   // L'IA de Claude (24/10/2026) se propose si ce serveur a sa clé et que l'entreprise ne l'a pas coupée dans ses réglages
   // (« Lire les photos avec l'IA », company.lectureIA de la v10) ; l'écran la demande encore avant chaque envoi.
-  const iaPossible = async (tx: Transaction | null | undefined, entreprise: string) => {
-    if (!ctx.lecteurIA?.disponible || !tx) return false;
+  // `branchee` : ce serveur a l'IA de ce geste (la lecture d'une facture par défaut ; l'import avec l'IA, 1.390.294).
+  const iaPossible = async (tx: Transaction | null | undefined, entreprise: string, branchee = !!ctx.lecteurIA?.disponible) => {
+    if (!branchee || !tx) return false;
     // Le module « ia » piloté depuis la console (0226) : à venir ou fermé, la lecture ne se propose pas.
     if (!(await moduleOuvertPour((sql, v) => tx.query(sql, v), 'ia', entreprise))) return false;
     const societe = await objetDuDossier(tx, entreprise, '_racine', 'company');
@@ -214,6 +217,60 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
         if (!r.estUneFacture) return { statut: 422, corps: { motif: vu ? motif('achats.lecture.ia_pas_facture_vu', { nom, vu }) : motif('achats.lecture.ia_pas_facture', { nom }), bouton: null } };
         const p = propositionDeLIA(r, { notreMatricule });
         return { corps: { lecture: p.lecture, ou: p.ou, remarques: p.remarques, doutes: p.doutes, moteur: 'ia', pages: 1 } };
+      } };
+    },
+  });
+
+  // (1.390.294) « Importer avec l'IA » (Skander, 15/12/2026 ; import-ia.ts) : un classeur, un CSV, la photo ou le PDF d'un
+  // tableau devient une PROPOSITION de lignes (rien ne s'enregistre ici) ; l'écran la montre, recomptée, avant d'importer.
+  // Les mêmes portes que la lecture d'une facture : le module IA ouvert, l'IA non coupée par l'entreprise, l'accord de la
+  // personne pour CE fichier, une place de lecture ; l'appel se fait transaction close.
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/achats/import-ia', geste: 'achats.facture.lire', limiteCorps: LIMITE_CORPS,
+    corps: z.object({ nom: z.string().trim().min(1).max(200), contenu: z.string().min(1).max(LIMITE_CORPS), ia: z.boolean().optional() }),
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const entreprise = params.entreprise ?? '';
+      if (!ctx.importIA) return { statut: 503, corps: { motif: motif('achats.lecture.indisponible'), bouton: null } };
+      if (!(await moduleOuvertPour((sql, v) => tx.query(sql, v), 'ia', entreprise))) return { statut: 503, corps: { motif: motif('achats.lecture.pas_ouverte'), bouton: null } };
+      if (!await iaPossible(tx, entreprise, true)) return { statut: 409, corps: { motif: motif('achats.lecture.ia_coupee'), bouton: null } };
+      if (!corps.ia) return { statut: 409, corps: { motif: motif('achats.import.accord'), bouton: null } };
+      const nom = corps.nom;
+      const fichier = /^[A-Za-z0-9+/]+={0,2}$/.test(corps.contenu) ? Buffer.from(corps.contenu, 'base64') : Buffer.alloc(0);
+      if (LIMITE_FICHIER < fichier.length) {
+        return { statut: 413, corps: { motif: motif('achats.lecture.trop_lourd', { nom, taille: (fichier.length / 1_048_576).toFixed(1).replace('.', ','), limite: LIMITE_FICHIER / 1_048_576 }), bouton: null } };
+      }
+      // Une photo ou un PDF se lit par l'IA elle-même ; tout le reste s'ouvre ICI comme un classeur (le premier système).
+      const sorte = sorteDe(fichier);
+      let classeur: Classeur | null = null;
+      if (!sorte) {
+        try { classeur = lireClasseur(fichier); } catch (e) {
+          if (e instanceof ClasseurIllisible) {
+            return { statut: 422, corps: { motif: /ancien format/.test(e.message) ? motif('achats.import.xls', { nom }) : motif('achats.import.illisible', { nom, raison: e.message }), bouton: null } };
+          }
+          throw e;
+        }
+        if (!classeur.onglets.some((o) => o.lignes.length)) return { statut: 422, corps: { motif: motif('achats.import.vide', { nom }), bouton: null } };
+      }
+      const place = prendrePlaceIA(entreprise, qui?.cle?.id ?? qui?.utilisateur ?? '');
+      if (!place) return { statut: 429, corps: { motif: motif('achats.lecture.ia_occupee', { secondes: ATTENTE_IA }), attendreSecondes: ATTENTE_IA, bouton: null } };
+      const appel = ctx.importIA;
+      const lu = classeur;
+      return { corps: {} as Record<string, never>, ensuite: async () => {
+        const debut = Date.now(), suivi: { modele?: string } = {};
+        const noter = (issue: IssueIA) => noterLectureIA(ctx.pool, { entreprise, depuis: 'import', issue, modele: suivi.modele ?? null, debut, octets: fichier.length, sorte: sorte ?? lu?.format ?? 'csv' });
+        let p: Proposition;
+        try {
+          p = lu ? appliquerPlan(lu, await planDuClasseur(appel, lu, suivi)) : propositionDuDocument(await lignesDuDocument(appel, fichier, sorte ?? 'pdf', suivi));
+        } catch (e) {
+          const cause = e instanceof Error && e.cause instanceof Error ? ` : ${e.cause.message.slice(0, 300)}` : '';
+          console.error(`l'import par l'IA n'a pas abouti (${e instanceof Error ? e.message : String(e)})${cause}`);
+          await noter(issueDe(e));
+          const echec = echecDeLecture(e, 'import', nom);
+          return { corps: { motif: echec.motif, bouton: null }, statut: echec.statut };
+        } finally { place(); }
+        await noter(p.lignes.length ? 'lue' : 'pas-facture');
+        return { corps: p };
       } };
     },
   });
