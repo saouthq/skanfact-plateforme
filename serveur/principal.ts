@@ -73,7 +73,7 @@ import { routesCaisse } from './caisse/routes.ts';
 import { declarerGestesAchats } from './achats/gestes.ts';
 import { declarerGestesCaisse } from './caisse/gestes.ts';
 import { appelAnthropic, creerLecteurIA, MODELE_PAR_DEFAUT, type AppelIA } from './achats/lecture-ia.ts';
-import { appelImportAnthropic, type AppelImport } from './achats/import-ia.ts';
+import { appelImportAnthropic, type AppelImport } from './achats/porte.ts';
 import { imprimeurDuServeur } from './pdf/imprimeur.ts';
 import { routesPdf } from './pdf/routes.ts';
 import { routesAchats } from './achats/routes.ts';

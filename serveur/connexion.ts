@@ -17,7 +17,7 @@ import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import type { Imprimeur } from './pdf/imprimeur.ts';
 import type { LecteurIA } from './achats/lecture-ia.ts';
-import type { AppelImport } from './achats/import-ia.ts';
+import type { AppelImport } from './achats/porte.ts';
 import type { Adresses } from './adresses.ts';
 import type { EnvoiCourriel } from './courriel.ts';
 import type { Nouveaute } from './nouveautes.ts';
