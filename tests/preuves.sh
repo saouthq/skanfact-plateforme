@@ -36818,6 +36818,22 @@ prouver $'V10MC le refus de l encaissement qui reste affiché après correction'
   $'root.addEventListener(\'input\', () => { $(\'#va-refus\', root).hidden = true; });' $'void 0;' \
   $'Hela encaisse en partie'
 
+# (1.390.304) Plusieurs factures lues d'un coup par l'IA, et la pile « À vérifier » : l'achat reprend le justificatif déposé à
+# la lecture (pas une seconde copie), la lecture faite d'avance ne repart pas à l'IA, l'achat enregistré quitte la pile, et la
+# page vide ne s'ajoute pas sous la pile.
+prouver $'V10MD l achat de la pile qui redépose son justificatif' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (file.pieceJointe) return joindre([file.pieceJointe]);' $'      void 0;' \
+  $'Nadia choisit trois photos'
+prouver $'V10ME la facture de la pile renvoyée à l IA à son ouverture' modules/socle/ecrans/entreprise/app-1.js \
+  $'try { read = opts.lu || await bridge.ocrRead(file.path, opts); }' $'try { read = await bridge.ocrRead(file.path, opts); }' \
+  $'Nadia choisit trois photos'
+prouver $'V10MF l achat enregistré qui reste dans la pile' modules/socle/ecrans/entreprise/app-1.js \
+  $'        data.aVerifier = (data.aVerifier || []).filter(x => x.id !== fait.id);' $'        void 0;' \
+  $'Nadia choisit trois photos'
+prouver $'V10MG la page vide sous la pile' modules/socle/ecrans/entreprise/app-1.js \
+  $'      : pileSeule ? \'\'' $'      : false ? \'\'' \
+  $'Nadia choisit trois photos'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -1810,6 +1810,28 @@
       fichiersALire.set(chemin, fichier);
       return { path: chemin, name: fichier.name, size: fichier.size, type: fichier.type };
     },
+    // (1.390.304) Plusieurs fichiers d'un coup, pour « Importer avec l'IA » (Skander, 16/12/2026 : « joindre toutes les
+    // anciennes factures et les faire lire par l'IA ») : chacun gardé à lire comme avec ocrPick ; un fichier trop lourd revient
+    // marqué `tropLourd`, pour que l'écran le dise sans arrêter les autres.
+    ocrPickMany: async (/** @type {string | undefined} */ accepte) => {
+      const choisis = await choisirFichiers(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
+      return choisis.map((f) => {
+        if (f.size > LECTURE_MAX) return { path: '', name: f.name, size: f.size, type: f.type, tropLourd: true };
+        const chemin = `lecture:${++lecturesChoisies}`;
+        fichiersALire.set(chemin, f);
+        return { path: chemin, name: f.name, size: f.size, type: f.type };
+      });
+    },
+    // (1.390.304) Le justificatif d'une facture lue d'avance (la pile « À vérifier »), redevenu un fichier à lire : il porte
+    // `pieceJointe`, la pièce déjà déposée, que l'achat reprend telle quelle au lieu de la déposer une seconde fois.
+    ocrDepuisPiece: async (/** @type {{ name: string, file: string, size?: number, date?: string }} */ piece) => {
+      if (!piece || !/^[0-9a-f-]{36}$/.test(String(piece.file))) throw new Error('Le justificatif de cette facture n\'est plus là.');
+      const f = await appel('GET', `/pieces-jointes/${piece.file}`);
+      const fichier = new File([Uint8Array.from(atob(String(f.contenu)), (c) => c.charCodeAt(0))], piece.name, { type: String(f.type) });
+      const chemin = `lecture:${++lecturesChoisies}`;
+      fichiersALire.set(chemin, fichier);
+      return { path: chemin, name: fichier.name, size: fichier.size, type: fichier.type, pieceJointe: piece };
+    },
     // La version au pied du menu : celle que le serveur a écrite dans la page (« 1.1.0 · 879fcb2 » : le numéro que l'envoi
     // déclare, puis le début de son empreinte ; serveur/ecrans.ts), la même que le code qui tourne. Le menu dit le numéro
     // (« v1.1.0 »), l'envoi se lit au survol ; sans rien, « dev » comme la v10 dans un navigateur.

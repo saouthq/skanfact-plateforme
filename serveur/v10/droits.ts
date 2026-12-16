@@ -83,6 +83,8 @@ export const LISTES: Record<string, Regle> = {
   clients: R('ventes.pieces.voir', 'ventes.client.modifier'),
   catalog: R('stock.voir', 'ventes.prix.modifier'), priceLists: R('ventes.pieces.voir', 'ventes.prix.modifier'),
   suppliers: ACHATS, purchases: ACHATS, supplierOrders: ACHATS, receptions: ACHATS,
+  // (1.390.304) La pile « À vérifier » : les factures d'achat lues d'avance par l'IA, pas encore des achats.
+  aVerifier: ACHATS,
   accounts: R('tresorerie.comptes.voir', 'tresorerie.comptes.modifier'), movements: R('tresorerie.voir', 'tresorerie.modifier'),
   stockAdjustments: STOCK, serials: STOCK, depots: STOCK, etatsGaranties: STOCK,
   etatsStock: R('stock.couts.voir', 'stock.etat.envoyer'),

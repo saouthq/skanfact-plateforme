@@ -2780,6 +2780,8 @@
   // (1.356.2) La frise de l'achat ouvert (son étape « Au cabinet »), redessinée quand le cabinet est appris après la page.
   let redessinerFriseAchat = null;
   let rangementDuMessage = null;
+  // (1.390.304) La facture de la pile « À vérifier » qu'on ouvre : sa lecture faite d'avance remplit l'achat neuf.
+  let pileAOuvrir = null;
   // (1.155.13) La pièce dont on veut parler à son cabinet (« Écrire au cabinet sur cette pièce », depuis un achat).
   let pieceDuMessage = null;
   // (plateforme) 1.227.0 — un texte prêt pour la conversation (« Demander une correction » d'un bulletin) : relu avant d'envoyer.
@@ -3757,7 +3759,7 @@
     const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
     const name = parts[0];
     // (plateforme, lot messagerie) La photo d'un message à ranger appartient à l'achat qu'elle ouvre : ailleurs, elle s'oublie.
-    if (name !== 'achat') rangementDuMessage = null;
+    if (name !== 'achat') { rangementDuMessage = null; pileAOuvrir = null; }
     // L'invitation « Première fois sur cette page ? » appartient à la page qu'on quitte ; l'observateur
     // qui repose « Guide-moi » se branche une fois, au premier dessin.
     const appelOuvert = !!document.getElementById('guide-appel');
@@ -18281,6 +18283,8 @@
     };
 
     const videAchats = !data.purchases.length && !(s.q || s.st || s.kind || s.cat || s.year || s.du);
+    // (1.390.304) Des factures attendent dans la pile « À vérifier » : la page vide (« Saisis ta première facture ») ne s'y ajoute pas.
+    const pileSeule = videAchats && !roleLit && (data.aVerifier || []).length > 0;
     // (plateforme) 1.126.0 — le mandat confie la saisie des achats au cabinet : ce qu'on attend de l'entreprise, c'est la
     // photo de chaque facture. Le bouton principal l'envoie dans le fil du cabinet ; saisir soi-même reste possible
     // (revue du mois d'un client, point 6).
@@ -18293,6 +18297,7 @@
         <div class="actions">${roleLit ? '' : `<button class="btn" id="import-ia">${lfIc('etoile', 15, 2)} Importer avec l'IA</button><button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
           <input type="file" id="photo-cab-f" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf">` : ''}`}</div></div>
       ${bandeau}
+      ${roleLit ? '' : pileAVerifier()}
       ${confies ? '<div id="la-envoyees" hidden></div><div id="la-cabinet" hidden></div>' : ''}
       ${videAchats && confies ? etatVide('Ton cabinet saisit tes achats',
         ['Tu as confié la saisie de tes achats à ton cabinet : envoie-lui la photo ou le PDF de chaque facture fournisseur, il la saisit pour toi. C\'est ce qui permet de récupérer la TVA que tu as payée.',
@@ -18300,6 +18305,7 @@
         [['vide-photo', 'Envoyer une photo à mon comptable', true], ['vide-achat', 'Saisir moi-même'], ['vide-dep', '+ Noter une dépense']])
       : videAchats && roleLit ? etatVide('Ce que tu dépenses, et la TVA que tu récupères',
         ['Les factures fournisseurs et les dépenses de l\'entreprise s\'affichent ici dès qu\'elles sont saisies. Ton rôle les lit ; le propriétaire ou un administrateur peut te donner le rôle qui permet de les saisir.'], [])
+      : pileSeule ? ''
       : videAchats ? etatVide('Ce que tu dépenses, et la TVA que tu récupères',
         ['Saisis ici tes factures fournisseurs et tes dépenses : c\'est ce qui permet de récupérer la TVA que tu as payée, et de connaître ta marge réelle.',
          'Commence par joindre la photo ou le PDF de la facture : la saisie se fait en la regardant.'],
@@ -18312,6 +18318,7 @@
     if ($('#vide-dep')) $('#vide-dep').onclick = () => navigate('#/achat/new/-/depense');
     if ($('#import-ia')) $('#import-ia').onclick = () => importerAchatsIA();
     if ($('#vide-import-ia')) $('#vide-import-ia').onclick = () => importerAchatsIA();
+    brancherPile();
     // (1.388.67, retour de Skander) Ce qu'on a envoyé au cabinet se retrouve ICI : la page de suivi d'un envoi ne se
     // retrouvait plus une fois quittée. Les photos du fil, la plus récente d'abord, avec leur état.
     if (confies && bridge.messagerie.fil) bridge.messagerie.fil().then(r => {
@@ -18404,6 +18411,167 @@
     return C.delaiJours(sup ? sup.paymentTermsDays : '', 30);
   }
 
+  // (1.390.304) La pile « À vérifier » (Skander, 16/12/2026 : « joindre toutes les anciennes factures et les faire lire par
+  // l'IA, qu'elle les remplisse automatiquement ») : « Importer avec l'IA » lit plusieurs photos ou PDF de factures d'un coup ;
+  // chacune entre ici avec son justificatif déposé et ce que l'IA y a lu. Ce n'est PAS encore un achat : rien ne compte (TVA,
+  // comptabilité, à payer) avant que la personne l'ouvre, la vérifie en regardant la photo, et l'enregistre.
+  const PILE_PAGE = 20;
+  let pileVue = PILE_PAGE;
+  const nomSimple = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  // Une facture déjà saisie : le même numéro chez un fournisseur du même nom (ce que la pièce enregistrée refuserait aussi).
+  function dejaSaisie(l) {
+    if (!l || !l.number) return '';
+    const num = nomSimple(l.number), four = nomSimple(l.supplier);
+    const p = (data.purchases || []).find(x => nomSimple(x.number) === num && (!four || nomSimple(supplierName(x.supplierId)) === four));
+    return p ? `le n° ${l.number} est déjà saisi${p.supplierId ? ` chez ${supplierName(p.supplierId)}` : ''}, le ${C.fmtDate(p.date)}` : '';
+  }
+  // Dans l'ordre du choix : le lot (l'heure où il a été lancé), puis le rang du fichier dans le lot ; les lectures finissent
+  // dans le désordre (trois à la fois), l'ordre de la pile ne les suit pas.
+  const pileTriee = () => (data.aVerifier || []).slice().sort((a, b) => String(a.lot || a.creeLe || '').localeCompare(String(b.lot || b.creeLe || ''))
+    || (Number(a.rang) || 0) - (Number(b.rang) || 0) || String(a.nom).localeCompare(String(b.nom)));
+  const prochaineAVerifier = () => pileTriee().find(x => x.statut === 'lue') || null;
+  function ouvrirDeLaPile(it) {
+    if (!it || !(data.aVerifier || []).some(x => x.id === it.id)) return;
+    pileAOuvrir = { id: it.id, piece: it.piece, lecture: it.lecture };
+    navigate('#/achat/new');
+  }
+  function pileAVerifier() {
+    const pile = pileTriee();
+    if (!pile.length) return '';
+    const cur = company().currency || 'TND';
+    const lues = pile.filter(x => x.statut === 'lue').length;
+    const ratees = pile.length - lues;
+    const lignes = pile.slice(0, pileVue).map(it => {
+      const l = it.lecture || {};
+      const deja = it.statut === 'lue' ? dejaSaisie(l) : '';
+      const etat = it.statut !== 'lue' ? `<span class="badge retard">Pas lue</span><div class="small muted">${h(it.motif || '')}</div>`
+        : deja ? `<span class="badge partielle">Déjà saisie ?</span><div class="small muted">${h(deja)}</div>` : '<span class="badge payée">Lue</span>';
+      const ttc = l.totalTTC != null && l.totalTTC !== '' ? C.money(Number(l.totalTTC), l.currency || cur) : '—';
+      return `<tr data-pile="${h(it.id)}"><td class="pile-nom">${h(it.nom)}</td><td>${h(l.supplier || '—')}</td><td class="nw">${h(l.number || '—')}</td>
+        <td class="nw">${l.date ? h(C.fmtDate(l.date)) : '—'}</td><td class="r num nw">${ttc}</td><td>${etat}</td>
+        <td class="r nw">${it.statut === 'lue' ? `<button class="btn btn-sm btn-primary" data-pile-ouvrir="${h(it.id)}">Vérifier</button>` : `<button class="btn btn-sm" data-pile-relire="${h(it.id)}">Relire</button>`}
+          <button class="btn btn-sm" data-pile-retirer="${h(it.id)}" aria-label="Retirer « ${h(it.nom)} » de la pile">Retirer</button></td></tr>`;
+    }).join('');
+    const reste = pile.length - Math.min(pileVue, pile.length);
+    return `<div class="card pile-av" id="pile-av">
+      <div class="pile-tete"><div><h2>${pl(pile.length, 'facture')} à vérifier</h2>
+        <p class="small muted">Lues par l'IA depuis tes fichiers : ${pl(lues, 'lue')}${ratees ? `, ${pl(ratees, 'pas lue')}` : ''}. Ouvre-les une à une : tout est rempli, la photo à côté. Elles ne comptent (TVA, comptabilité, à payer) qu'une fois enregistrées.</p></div>
+        ${lues ? '<button class="btn btn-primary" id="pile-suivante">Vérifier la première</button>' : ''}</div>
+      <div class="scroll-x"><table class="list compact" id="pile-liste"><thead><tr><th>Fichier</th><th>Fournisseur lu</th><th>N°</th><th>Date</th><th class="r">TTC lu</th><th>État</th><th></th></tr></thead>
+        <tbody>${lignes}</tbody></table></div>
+      ${reste ? `<div class="pile-plus"><button class="btn" id="pile-plus">Voir ${pl(Math.min(reste, PILE_PAGE), 'facture')} de plus</button> <span class="small muted">(${reste} en attente)</span></div>` : ''}
+    </div>`;
+  }
+  function brancherPile() {
+    const z = $('#pile-av'); if (!z) return;
+    const parId = id => (data.aVerifier || []).find(x => x.id === id);
+    if ($('#pile-suivante', z)) $('#pile-suivante', z).onclick = () => ouvrirDeLaPile(prochaineAVerifier());
+    if ($('#pile-plus', z)) $('#pile-plus', z).onclick = () => { pileVue += PILE_PAGE; render(true); };
+    $$('[data-pile-ouvrir]', z).forEach(b => { b.onclick = () => ouvrirDeLaPile(parId(b.dataset.pileOuvrir)); });
+    $$('[data-pile-retirer]', z).forEach(b => {
+      b.onclick = () => {
+        const it = parId(b.dataset.pileRetirer); if (!it) return;
+        data.aVerifier = (data.aVerifier || []).filter(x => x.id !== it.id);
+        save(true); render(true);
+        toastUndo(`« ${it.nom} » retirée de la pile`, () => { data.aVerifier = (data.aVerifier || []).concat([it]); save(true); render(true); });
+      };
+    });
+    $$('[data-pile-relire]', z).forEach(b => {
+      b.onclick = async () => {
+        const it = parId(b.dataset.pileRelire); if (!it) return;
+        b.disabled = true; b.textContent = 'Lecture…';
+        try {
+          const file = await bridge.ocrDepuisPiece(it.piece);
+          const lecture = await bridge.ocrRead(file.path, { ia: true });
+          Object.assign(it, { statut: 'lue', lecture, motif: '' });
+          save(true); render(true);
+          toast(`« ${it.nom} » lue : elle t'attend dans la pile`);
+        } catch (e) { it.motif = e.message || 'Erreur inconnue.'; save(true); render(true); toast(plainError(e), true); }
+      };
+    });
+  }
+
+  // (1.390.304) Plusieurs photos ou PDF de factures, lus l'un après l'autre : chacun entre dans la pile « À vérifier », lu
+  // ou pas. La question de l'envoi chez l'IA se pose UNE fois, pour la liste comptée qu'elle nomme. Une seule lecture à la
+  // fois : le serveur n'en accepte qu'une par personne (serveur/achats/routes.ts, PLACES_IA, l'audit G11) ; « occupée »
+  // (une lecture dans un autre onglet) se réessaie après l'attente qu'il donne, jamais comme un échec.
+  const LECTURES_EN_MEME_TEMPS = 1;
+  const ESSAIS_OCCUPEE = 15;
+  async function importerPlusieurs(fichiers) {
+    const estTableur = f => /\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name);
+    const estPiece = f => !f.tropLourd && !estTableur(f) && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') || /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
+    const pieces = fichiers.filter(estPiece);
+    const tableurs = fichiers.filter(f => !f.tropLourd && estTableur(f));
+    const lourds = fichiers.filter(f => f.tropLourd);
+    const autres = fichiers.filter(f => !f.tropLourd && !estTableur(f) && !estPiece(f));
+    const ecartes = [
+      tableurs.length ? `${pl(tableurs.length, 'tableur')} (${tableurs.map(f => f.name).slice(0, 3).join(', ')}${tableurs.length > 3 ? '…' : ''}) : un tableur s'importe seul, choisis-le à part` : '',
+      lourds.length ? `${pl(lourds.length, 'fichier')} de plus de 10 Mo (${lourds.map(f => f.name).slice(0, 3).join(', ')}${lourds.length > 3 ? '…' : ''}) : prends une photo moins lourde` : '',
+      autres.length ? `${pl(autres.length, 'fichier')} ni photo ni PDF (${autres.map(f => f.name).slice(0, 3).join(', ')}${autres.length > 3 ? '…' : ''})` : '',
+    ].filter(Boolean);
+    if (!pieces.length) {
+      infoDialog('Rien à lire dans ce choix', `SkanFact lit ici des photos (JPG, PNG) ou des PDF de factures. ${ecartes.join(' ; ')}.`);
+      return;
+    }
+    const poids = pieces.reduce((t, f) => t + (f.size || 0), 0);
+    const oui = await new Promise(resolve => {
+      let fait = false;
+      modal(`<h2>Lire ${pl(pieces.length, 'facture')} avec l'IA ?</h2>
+        <p>${pl(pieces.length, 'fichier')} (${(poids / 1048576).toFixed(1).replace('.', ',')} Mo) : chaque facture lue entre dans la pile <b>« À vérifier »</b> de tes achats, avec sa photo. Tu les vérifies ensuite une à une : rien ne compte avant.</p>
+        ${ecartes.length ? `<p class="small muted">Laissés de côté : ${h(ecartes.join(' ; '))}.</p>` : ''}
+        <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Chaque fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : le nom du fournisseur, les montants.</span></div>
+          <div class="gl">${lfIc('cadenas', 15, 2)}<span>Rien d'autre n'est envoyé : ni tes clients, ni tes autres chiffres.</span></div>
+          <div class="gl">${lfIc('coche', 15, 2.4)}<span>Garde cet onglet ouvert pendant la lecture : les factures se lisent l'une après l'autre, compte une demi-minute chacune.</span></div></div>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-plus-ok">${lfIc('etoile', 15, 2)}Lire ${pl(pieces.length, 'facture')}</button></div>`,
+      (root, close) => {
+        $('[data-close]', root).onclick = () => { fait = true; close(); resolve(false); };
+        $('#imp-plus-ok', root).onclick = () => { fait = true; close(); resolve(true); };
+      }, () => { if (!fait) resolve(false); });
+    });
+    if (!oui) return;
+    const etat = { faites: 0, lues: 0, ratees: 0, perdues: [] };
+    let racine = null;
+    const maj = () => {
+      if (!racine || !racine.isConnected) return;
+      $('#imp-plus-n', racine).textContent = `${etat.faites} sur ${pieces.length}`;
+      $('#imp-plus-barre', racine).style.width = `${Math.round((etat.faites / pieces.length) * 100)}%`;
+      $('#imp-plus-det', racine).textContent = `${pl(etat.lues, 'lue')}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')} (elle${etat.ratees > 1 ? 's' : ''} se relit depuis la pile)` : ''}`;
+    };
+    modal(`<h2>Lecture de tes factures</h2>
+      <p><b id="imp-plus-n">0 sur ${pieces.length}</b> · <span id="imp-plus-det" class="muted">l'IA commence</span></p>
+      <div class="pile-barre"><span id="imp-plus-barre" style="width:0%"></span></div>
+      <p class="small muted">Tu peux fermer cette fenêtre et continuer à travailler : la lecture continue tant que l'onglet reste ouvert, et chaque facture lue arrive dans « À vérifier ».</p>
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Continuer à travailler</button></div>`,
+    (root, close) => { racine = root; $('[data-close]', root).onclick = close; });
+    const lot = new Date().toISOString();
+    const file = pieces.map((f, rang) => ({ f, rang }));
+    const traiter = async ({ f, rang }) => {
+      let lecture = null, motif = '';
+      for (let essai = 0; ; essai++) {
+        try { lecture = await bridge.ocrRead(f.path, { ia: true }); break; } catch (e) {
+          if (e.statut === 429 && essai < ESSAIS_OCCUPEE) { await new Promise(ok => setTimeout(ok, 1000 * (Number(e.attendreSecondes) || 20))); continue; }
+          motif = e.message || 'Erreur inconnue.'; break;
+        }
+      }
+      let piece = null;
+      try { piece = await bridge.attachPath('', f.path); } catch (e) { if (!motif) motif = e.message || 'Le justificatif n\'a pas pu être déposé.'; }
+      etat.faites++;
+      if (!piece) { etat.ratees++; etat.perdues.push(f.name); maj(); return; }
+      data.aVerifier = data.aVerifier || [];
+      data.aVerifier.push(Object.assign({ id: C.uid(), nom: f.name, piece, lot, rang, creeLe: new Date().toISOString() }, lecture ? { statut: 'lue', lecture } : { statut: 'echec', motif }));
+      if (lecture) etat.lues++; else etat.ratees++;
+      save(true); maj();
+      if ((location.hash || '').startsWith('#/achats')) render(true);
+    };
+    const ouvrier = async () => { while (file.length) await traiter(file.shift()); };
+    await Promise.all(Array.from({ length: Math.min(LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier));
+    if (racine && racine.isConnected) { const b = $('[data-close]', racine); if (b) b.click(); }
+    if ((location.hash || '').startsWith('#/achats')) render(true);
+    const fin = `${pl(etat.lues, 'facture')} lue${etat.lues > 1 ? 's' : ''}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''}${etat.perdues.length ? ` (${etat.perdues.length} fichier${etat.perdues.length > 1 ? 's' : ''} pas gardé${etat.perdues.length > 1 ? 's' : ''} : ${etat.perdues.slice(0, 3).join(', ')})` : ''}`;
+    if (etat.lues && prochaineAVerifier()) toastUndo(`${fin} : elles t'attendent dans « À vérifier »`, () => ouvrirDeLaPile(prochaineAVerifier()), 'Vérifier la première');
+    else toast(`${fin}.`, !etat.lues);
+  }
+
   // (1.390.295) « Importer avec l'IA » (Skander, 15/12/2026 : « il veut donner un Excel, et c'est lui qui s'occupe de tout » ;
   // docs/cadrage/README.md). Un classeur, un CSV, la photo ou le PDF d'un tableau d'achats : le serveur le lit (le classeur
   // case par case, la photo par l'IA), l'IA dit ce que veut dire chaque colonne, tout est RECOMPTÉ. Ici, la relecture :
@@ -18419,8 +18587,19 @@
         : 'Ce serveur n\'a pas la lecture par l\'IA : tes achats se saisissent un à un.');
       return;
     }
+    const ACCEPTE = '.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf';
     let f;
-    try { f = await bridge.ocrPick('.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf'); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
+    // (1.390.304) Plusieurs fichiers d'un coup : les photos et les PDF de factures se lisent en lot, vers la pile « À vérifier ».
+    if (bridge.ocrPickMany) {
+      let choisis;
+      try { choisis = await bridge.ocrPickMany(ACCEPTE); } catch (e) { toast(e.message || 'Ces fichiers ne se choisissent pas.', true); return; }
+      if (!choisis.length) return;
+      if (choisis.length > 1) { await importerPlusieurs(choisis); return; }
+      f = choisis[0];
+      if (f.tropLourd) { toast(`Le fichier « ${f.name} » fait ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : au-delà de 10 Mo, il ne se lit pas. Prends une photo moins lourde.`, true); return; }
+    } else {
+      try { f = await bridge.ocrPick(ACCEPTE); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
+    }
     if (!f) return;
     const oui = await new Promise(resolve => {
       let fait = false;
@@ -20586,6 +20765,8 @@
     });
     const iaProposee = async () => { const st = await statutLecture; return !!(st && st.iaServeur && company().lectureIA !== false); };
     const joindreFichier = async (file) => {
+      // (1.390.304) Une facture de la pile « À vérifier » a son justificatif déjà déposé : il se joint tel quel.
+      if (file.pieceJointe) return joindre([file.pieceJointe]);
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
       catch (e) { toast(e.message || 'Impossible de joindre la photo', true); return false; }
     };
@@ -20713,7 +20894,7 @@
       const boutonPhoto = $('#photo');
       if (boutonPhoto) boutonPhoto.disabled = true;
       const annulee = isNew && !clos ? lectureEnCours(file, !!opts.ia) : Object.assign(() => false, { finir: async () => {} });
-      try { read = await bridge.ocrRead(file.path, opts); }
+      try { read = opts.lu || await bridge.ocrRead(file.path, opts); }
       catch (e) {
         fermerLecture();
         if (annulee()) return;
@@ -21233,6 +21414,14 @@
       }, () => {});
     }
 
+    // (1.390.304) Arrivé depuis la pile « À vérifier » : la lecture faite d'avance s'ouvre comme une lecture qui vient de
+    // finir, la photo à côté ; rien n'est enregistré avant « Enregistrer ».
+    if (isNew && pileAOuvrir && !pileAOuvrir.ouverte) {
+      const it = pileAOuvrir;
+      it.ouverte = true;
+      bridge.ocrDepuisPiece(it.piece).then(file => lirePhoto(file, { ia: true, lu: it.lecture }), e => toast(plainError(e), true));
+    }
+
     // --- règlements
     function drawPayments() {
       const el = $('#b-pay'); if (!el) return;
@@ -21457,6 +21646,18 @@
         const quoi = `${p.kind === 'avoir' ? 'un avoir' : fem ? 'une dépense' : 'un achat'} daté${fem ? 'e' : ''} du ${C.fmtDate(dv)}${p.supplierId ? ` (${supplierName(p.supplierId)}${p.number ? `, n° ${p.number}` : ''}, ${C.money(t.netToPay, p.currency || company().currency)})` : ''}`;
         direAuComptableApres(dit, { fait: isNew ? 'd\'enregistrer' : 'de modifier', quoi, fem });
       } else toast(dit);
+      if (isNew && pileAOuvrir && pileAOuvrir.ouverte) {
+        const fait = pileAOuvrir;
+        pileAOuvrir = null;
+        data.aVerifier = (data.aVerifier || []).filter(x => x.id !== fait.id);
+        save(true);
+        const suivante = prochaineAVerifier();
+        if (suivante) {
+          toastUndo(`Enregistré. ${pl((data.aVerifier || []).filter(x => x.statut === 'lue').length, 'facture lue reste', 'factures lues restent')} à vérifier.`, () => ouvrirDeLaPile(suivante), 'Vérifier la suivante');
+          remplacerPage('#/achat/' + p.id);
+          return;
+        }
+      }
       if (isNew && rangementDuMessage && rangementDuMessage.lu && bridge.messagerie) {
         const r = rangementDuMessage;
         rangementDuMessage = null;

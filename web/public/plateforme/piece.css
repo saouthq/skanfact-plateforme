@@ -1757,3 +1757,13 @@
   .editor.charte.buy-editor.dep-neuve .ed-lignes { order: 0; }
   .ed-geste .btn-grand kbd { display: none; }
 }
+
+/* (1.390.304) La pile « À vérifier » des achats : les factures lues d'avance par « Importer avec l'IA ». */
+.pile-av { margin: 0 0 16px; padding: 16px 18px; }
+.pile-av .pile-tete { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 10px; }
+.pile-av .pile-tete h2 { margin: 0 0 4px; font-size: 16px; }
+.pile-av .pile-tete p { margin: 0; max-width: 70ch; }
+.pile-av .pile-nom { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pile-av .pile-plus { margin-top: 10px; }
+.pile-barre { height: 8px; border-radius: 4px; background: var(--border, #e5e7eb); overflow: hidden; margin: 4px 0 12px; }
+.pile-barre > span { display: block; height: 100%; background: var(--primary, #0f766e); transition: width .3s; }

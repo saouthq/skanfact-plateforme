@@ -1,0 +1,196 @@
+// (1.390.304) Plusieurs factures d'un coup avec « Importer avec l'IA », et la pile « À vérifier » (Skander, 16/12/2026 : « si
+// j'ai envie d'importer mes anciennes factures d'achat, comment joindre toutes les anciennes factures et les faire lire par
+// l'IA, qu'elle les remplisse automatiquement ? »). L'IA est jouée par un essai : aucun appel réel ne part. Ce que le
+// parcours vérifie, écran ET données :
+//   - la question se pose UNE fois, pour la liste comptée (trois fichiers), avant tout envoi ;
+//   - chaque fichier entre dans la pile avec son justificatif déposé, lu ou pas ; aucun achat n'est créé ;
+//   - « Vérifier » ouvre l'achat neuf rempli par la lecture faite d'avance, sans renvoyer la photo à l'IA ;
+//   - « Enregistrer » crée l'achat avec CE justificatif (pas une seconde copie) et le retire de la pile ; la suivante se propose ;
+//   - une facture pas lue se relit depuis la pile, et « Retirer » la retire (« Annuler » la remet).
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import pg from 'pg';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import type { AppelIA, ReponseIA } from '../../serveur/achats/lecture-ia.ts';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { libererMatricule } from '../matricule-libre.ts';
+
+const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
+const PHOTO = path.join(RACINE, 'tests/donnees/lecture/quincaillerie-photo.jpg');
+const NOUS = '7654321B/A/M/000';
+// Deux factures de Bureau Plus Sfax, nettes (aucun doute) : des montants qui ne tombent pas ronds.
+const FACTURE_A: ReponseIA = {
+  estUneFacture: true, fournisseur: 'Bureau Plus Sfax',
+  matricules: [{ valeur: '1390022T/A/M/000', de: 'emetteur' }, { valeur: NOUS, de: 'client' }],
+  numero: 'BP-7001', date: '2026-10-05', echeance: null, objet: null, devise: 'TND',
+  lignes: [{ designation: 'Ramettes A4', quantite: '11', prixUnitaire: '12.350', remise: null, tauxTva: '19', totalHT: '135.850' }],
+  totalHT: '135.850', totalTVA: '25.812', timbre: '1.000', fodec: null, retenue: null, totalTTC: '162.662', netAPayer: '162.662',
+  ou: [], doutes: [],
+};
+const FACTURE_B: ReponseIA = {
+  ...FACTURE_A, numero: 'BP-7002', date: '2026-10-12',
+  lignes: [{ designation: 'Cartouches d\'encre', quantite: '3', prixUnitaire: '48.900', remise: null, tauxTva: '19', totalHT: '146.700' }],
+  totalHT: '146.700', totalTVA: '27.873', totalTTC: '175.573', netAPayer: '175.573',
+};
+
+describe('plusieurs factures lues par l\'IA, et la pile « À vérifier »', () => {
+  let navigateur: Browser;
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-import-plusieurs-'));
+  const envois: Buffer[] = [];
+  // L'IA jouée : chaque photo porte, à sa fin, le nom de la facture qu'elle montre ; la troisième fait tomber l'IA.
+  const ia: AppelIA = async ({ fichier }) => {
+    envois.push(fichier);
+    const queue = fichier.subarray(-40).toString('latin1');
+    if (queue.includes('FACTURE-C')) throw new Error('surcharge jouée');
+    const r = queue.includes('FACTURE-B') ? FACTURE_B : FACTURE_A;
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
+  };
+  beforeAll(async () => {
+    await admin.connect();
+    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 }, { ia });
+    navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
+  }, 120_000);
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); await admin.end(); fs.rmSync(dossier, { recursive: true, force: true }); });
+
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
+  };
+  const plusTard = async (p: Page) => {
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+  };
+  const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+  // Nadia, son atelier et Bureau Plus Sfax, déjà dans ses fournisseurs avec son matricule (sauf `sansFournisseur`).
+  async function nadia(reglage: Record<string, unknown> = {}, sansFournisseur = false) {
+    const email = `nadia-ia-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
+    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
+    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
+    const r = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Chrome sur Linux', type: 'navigateur' } });
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Atelier Nadia' })).corps.id);
+    type Objet = { collection: string; cle: string; revision: number; contenu: Record<string, unknown> };
+    const fiche = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[]).find((o) => o.collection === '_racine' && o.cle === 'company');
+    await libererMatricule(inject('pgAdmin'), NOUS);
+    const ok = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: '_racine', cle: 'company', rang: null, revision: fiche?.revision ?? null, contenu: { ...fiche?.contenu, name: 'Atelier Nadia', matricule: NOUS, ...reglage } },
+      ...(sansFournisseur ? [] : [{ collection: 'suppliers', cle: 'bureau', rang: 0, revision: null, contenu: { id: 'bureau', name: 'Bureau Plus Sfax', matricule: '1390022T/A/M/000' } }]),
+    ] });
+    expect(ok.statut, JSON.stringify(ok.corps)).toBe(200);
+    return { jeton, ent };
+  }
+  async function ouvrir(jeton: string, ent: string, viewport = { width: 1440, height: 900 }) {
+    const cn = await navigateur.newContext({ viewport, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/achat/new`);
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toMatch(/achat/i);
+    await plusTard(p);
+    return { p, erreurs, fermer: () => cn.close() };
+  }
+
+  type Objet = { collection: string; cle: string; revision: number; contenu: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('Nadia choisit trois photos : une question, trois fichiers dans la pile, deux lus ; elle vérifie, enregistre, passe à la suivante', async () => {
+    const { jeton, ent } = await nadia();
+    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[];
+    const de = async (col: string) => (await objets()).filter((o) => o.collection === col).map((o) => o.contenu);
+    const dossierPhotos = fs.mkdtempSync(path.join(os.tmpdir(), 'factures-'));
+    const photo = (nom: string, marque: string) => { const f = path.join(dossierPhotos, nom); fs.writeFileSync(f, Buffer.concat([fs.readFileSync(PHOTO), Buffer.from(marque, 'latin1')])); return f; };
+    const fichiers = [photo('IMG_9991.JPG', 'FACTURE-A'), photo('IMG_9992.JPG', 'FACTURE-B'), photo('IMG_9993.JPG', 'FACTURE-C')];
+
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent);
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Achats et dépenses');
+    expect(await p.locator('#pile-av').count()).toBe(0);
+    const choix = p.waitForEvent('filechooser');
+    await p.locator('#import-ia').click();
+    await (await choix).setFiles(fichiers);
+
+    // Une seule question, pour la liste comptée ; rien n'est parti avant.
+    const questionLot = p.locator('#modal-root .modal').filter({ hasText: 'Lire 3 factures avec l\'IA ?' });
+    await expect.poll(() => questionLot.isVisible(), { timeout: 10_000 }).toBe(true);
+    expect(net(await questionLot.innerText())).toContain('Chaque fichier part en entier chez l\'IA de Claude (Anthropic), hors de Tunisie');
+    expect(envois).toHaveLength(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-plusieurs-1-question.png') });
+    // Les messages passent (six secondes) : la page les note tous, le test les relit.
+    await p.evaluate(() => {
+      const w = window as unknown as { messages: string[] };
+      w.messages = [];
+      const t = document.querySelector('#toast');
+      if (t) new MutationObserver(() => { if (t.textContent) w.messages.push(t.textContent); }).observe(t, { childList: true, subtree: true, characterData: true });
+    });
+    const messages = () => p.evaluate(() => (window as unknown as { messages: string[] }).messages.map((m) => m.replace(/\s+/g, ' ').trim()).join(' | '));
+    await questionLot.getByRole('button', { name: 'Lire 3 factures' }).click();
+
+    // Trois fichiers dans la pile, deux lus, un pas lu ; aucun achat.
+    await expect.poll(() => p.locator('#pile-av h2').innerText().then(net).catch(() => ''), { timeout: 30_000 }).toBe('3 factures à vérifier');
+    await expect.poll(messages, { timeout: 15_000 }).toContain('2 factures lues, 1 pas lue : elles t\'attendent dans « À vérifier »');
+    expect(envois).toHaveLength(3);
+    await expect.poll(async () => (await de('aVerifier')).length, { timeout: 15_000 }).toBe(3);
+    const pile = await de('aVerifier');
+    expect(pile.map((x) => [x.nom, x.statut, x.lecture?.number ?? null]).sort()).toEqual([['IMG_9991.JPG', 'lue', 'BP-7001'], ['IMG_9992.JPG', 'lue', 'BP-7002'], ['IMG_9993.JPG', 'echec', null]]);
+    expect(pile.every((x) => /^[0-9a-f-]{36}$/.test(String(x.piece?.file)))).toBe(true);
+    expect(await de('purchases')).toEqual([]);
+    // La page vide (« Saisis ta première facture ») ne s'ajoute pas sous la pile.
+    expect(await p.locator('#view').getByText('Ce que tu dépenses, et la TVA que tu récupères').count()).toBe(0);
+    const ligne = (nom: string) => p.locator('#pile-liste tr').filter({ hasText: nom });
+    expect(net(await ligne('IMG_9991.JPG').innerText())).toMatch(/Bureau Plus Sfax BP-7001 05\/10\/2026 162,662 (DT|TND) Lue/);
+    expect(net(await ligne('IMG_9993.JPG').innerText())).toContain('Pas lue');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-plusieurs-2-pile.png'), fullPage: true });
+
+    // « Vérifier la première » : l'achat neuf, rempli par la lecture faite d'avance ; la photo ne repart pas à l'IA.
+    await p.locator('#pile-suivante').click();
+    await p.locator('#ac-lecture').getByText('Ce que SkanFact a compris').waitFor({ timeout: 30_000 });
+    expect(envois).toHaveLength(3);
+    await p.locator('#lec-remplir').click();
+    await expect.poll(() => p.locator('input[data-k=label]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value))).toEqual(['Ramettes A4']);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-plusieurs-3-verifier.png') });
+    await p.locator('#save').click();
+    await expect.poll(messages, { timeout: 15_000 }).toContain('Enregistré. 1 facture lue reste à vérifier.');
+
+    // L'achat porte le justificatif déposé à la lecture (le même fichier, pas une seconde copie) ; la pile en a deux.
+    await expect.poll(async () => (await de('purchases')).length, { timeout: 15_000 }).toBe(1);
+    const achat = (await de('purchases'))[0] as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(achat.number).toBe('BP-7001');
+    expect(achat.attachments.map((a: Record<string, unknown>) => a.file)).toEqual([pile.find((x) => x.nom === 'IMG_9991.JPG')?.piece.file]);
+    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_9992.JPG', 'IMG_9993.JPG']);
+
+    // « Vérifier la suivante », depuis le message.
+    await p.locator('#toast-undo').click();
+    await p.locator('#ac-lecture').getByText('Ce que SkanFact a compris').waitFor({ timeout: 30_000 });
+    await p.locator('#lec-remplir').click();
+    await expect.poll(() => p.locator('input[data-k=label]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value))).toEqual(['Cartouches d\'encre']);
+
+    // Retour à la liste sans enregistrer : la facture reste dans la pile. La pas-lue se retire ; « Annuler » la remet.
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await p.locator('#modal-root .modal').getByRole('button', { name: /Quitter|Abandonner|Ne pas enregistrer/ }).first().click({ timeout: 5_000 }).catch(() => undefined);
+    await expect.poll(() => p.locator('#pile-av h2').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('2 factures à vérifier');
+    await ligne('IMG_9993.JPG').getByRole('button', { name: 'Retirer « IMG_9993.JPG » de la pile' }).click();
+    await expect.poll(() => p.locator('#pile-av h2').innerText().then(net).catch(() => ''), { timeout: 15_000 }).toBe('1 facture à vérifier');
+    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom), { timeout: 15_000 }).toEqual(['IMG_9992.JPG']);
+    await p.locator('#toast-undo').click();
+    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_9992.JPG', 'IMG_9993.JPG']);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+});

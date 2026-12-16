@@ -123,6 +123,7 @@ declarerTextes({
   'v10.partie.etatsStock': 'les états du stock envoyés au comptable',
   'v10.partie.etatsImpayes': 'l\'état des impayés envoyé au comptable',
   'v10.partie.ventesAvant': 'les factures de vente d\'avant SkanFact',
+  'v10.partie.aVerifier': 'les factures d\'achat lues, à vérifier',
   'v10.partie.etatsGaranties': 'les états du parc sous garantie envoyés au comptable',
   'v10.partie.serials': 'les numéros de série',
   'v10.partie.depots': 'les dépôts',

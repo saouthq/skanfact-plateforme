@@ -24,7 +24,8 @@
   "collections": [
     "purchases",
     "supplierOrders",
-    "receptions"
+    "receptions",
+    "aVerifier"
   ],
   "racine": [
     "expenseCategories",
