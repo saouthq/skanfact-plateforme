@@ -30756,7 +30756,7 @@ prouver $'compta : le journal centralisateur replié reste bord à bord' web/pub
   $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]), .lf.mg.cpt .cf-onglet .panel > details > .scroll-x { margin-inline: -16px; }' $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: -16px; }' \
   $'le grossiste lit chaque onglet dans la DA, au bureau et au téléphone, puis saisit l\'achat de septembre oublié'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
-  $'    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0;' $'    const duGrain = data.documents.length > 0;' \
+  $'    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0 || (data.ventesAvant || []).length > 0;' $'    const duGrain = data.documents.length > 0 || (data.ventesAvant || []).length > 0;' \
   $'(1.387.62, ENTACHATS-13) une entreprise qui commence par acheter lit ce qu\'elle doit sur l\'accueil, dès son premier achat'
 prouver $'fournisseur-telephone-refuse' modules/socle/ecrans/entreprise/app-1.js \
   $"          if (telephoneRefuse(v.phone)) return refus('#sf input[name=phone]', telephoneRefuse(v.phone));" "" \
@@ -36796,6 +36796,27 @@ prouver $'V10LV la caisse proposée en « 54 » dans un plan à six chiffres' mo
 prouver $'V10LW un doute de l import écrit en dur, hors du catalogue' serveur/achats/import-ia.ts \
   $'  if (!fournisseur) doutes.push(t(\'achats.import.doute.sans_fournisseur\'));' $'  if (!fournisseur) doutes.push(t(\'achats.import.doute.sans_fournisseur\', { x: \'sans fournisseur\' }));' \
   $'aucune phrase n'
+
+# (1.390.302) Encaisser une facture d'avant SkanFact : la Trésorerie et les écritures disent le même montant, le contrôle
+# passe avant d'écrire, « Annuler » remet le reste ; l'accueil les montre dès l'import ; le refus s'efface quand on corrige.
+prouver $'V10LX l encaissement d une facture d avant absent de la Trésorerie' modules/socle/moteur/core-2.js \
+  $'amount: round3(Number(p.amount) || 0), method: p.method || \'\', reference: p.reference || \'\',' $'amount: 0, method: p.method || \'\', reference: p.reference || \'\',' \
+  $'la Trésorerie et les écritures disent le même montant'
+prouver $'V10LY l encaissement d une facture d avant absent des écritures' modules/socle/moteur/core-1.js \
+  $'amount: montant, amountTiers: montant, rs: 0,' $'amount: 0, amountTiers: 0, rs: 0,' \
+  $'la Trésorerie et les écritures disent le même montant'
+prouver $'V10LZ encaisser plus que le reste d une facture d avant' modules/socle/moteur/core-2.js \
+  $'if (montant > reste + 0.0005) return { refus:' $'if (montant > reste + 1e9) return { refus:' \
+  $'le contrôle passe avant d'
+prouver $'V10MA « Annuler » qui ne remet pas le reste' modules/socle/moteur/core-2.js \
+  $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));' $'v.reste = round3(Number(v.reste) || 0);' \
+  $'« Annuler » remet le reste'
+prouver $'V10MB l accueil muet sur les factures d avant tant qu aucune pièce n est émise' modules/socle/ecrans/entreprise/app-1.js \
+  $'|| (data.ventesAvant || []).length > 0;' $';' \
+  $'Hela encaisse en partie'
+prouver $'V10MC le refus de l encaissement qui reste affiché après correction' modules/socle/ecrans/entreprise/app-1.js \
+  $'root.addEventListener(\'input\', () => { $(\'#va-refus\', root).hidden = true; });' $'void 0;' \
+  $'Hela encaisse en partie'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

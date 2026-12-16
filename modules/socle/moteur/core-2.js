@@ -245,6 +245,50 @@
     return { liste, total: round3(liste.reduce((s, v) => s + (Number(v.ttc) || 0), 0)), reste: round3(liste.reduce((s, v) => s + (Number(v.reste) || 0), 0)) };
   }
 
+  // (1.390.302) Les factures d'avant SkanFact qui restent à encaisser, toutes clientes confondues : la liste que l'accueil
+  // annonce (« et 1 200,000 d'avant SkanFact ») et que la fenêtre montre, calculées par CETTE fonction (un compteur et la
+  // liste qu'il annonce, une seule fonction). Les plus en retard d'abord ; une facture sans échéance n'est pas en retard.
+  function ventesAvantOuvertes(data, todayIso) {
+    const t = todayIso || today();
+    const nomDe = id => ((data.clients || []).find(c => c.id === id) || {}).name || '';
+    const liste = (data.ventesAvant || []).filter(v => Number(v.reste) > 0.0005).map(v => {
+      const retard = v.dueDate && v.dueDate < t ? daysBetween(v.dueDate, t) : 0;
+      return { v, client: nomDe(v.clientId), reste: round3(Number(v.reste)), retard };
+    }).sort((a, b) => b.retard - a.retard || String(a.v.date).localeCompare(String(b.v.date)));
+    return { liste, total: round3(liste.reduce((s, x) => s + x.reste, 0)), enRetard: round3(liste.filter(x => x.retard > 0).reduce((s, x) => s + x.reste, 0)) };
+  }
+
+  // Encaisser (en tout ou en partie) une facture d'avant : le règlement se range DANS la facture d'avant (`payments`),
+  // et la Trésorerie (`cashMovements`) comme les écritures (`paymentsJournal`) le lisent là : deux chemins, un chiffre.
+  // Le contrôle passe AVANT d'écrire : rien n'est touché quand il refuse. Rend le règlement créé, ou { refus }.
+  function encaisserVenteAvant(data, id, r, todayIso) {
+    const v = (data.ventesAvant || []).find(x => x.id === id);
+    if (!v) return { refus: 'Cette facture d\'avant n\'existe plus.' };
+    const reste = round3(Number(v.reste) || 0);
+    const montant = round3(Number(r && r.amount));
+    const date = String((r && r.date) || todayIso || today());
+    if (reste <= 0.0005) return { refus: `${v.number || 'Cette facture'} est déjà payée.` };
+    if (!(montant > 0)) return { refus: 'Le montant reçu doit être plus grand que zéro.' };
+    if (montant > reste + 0.0005) return { refus: `Le montant reçu (${money(montant)}) dépasse ce qui reste à encaisser (${money(reste)}).` };
+    if (date > (todayIso || today())) return { refus: 'La date du règlement est à venir : un encaissement se note le jour où l\'argent arrive.' };
+    if (v.date && date < v.date) return { refus: `La date du règlement est avant celle de la facture (${fmtDate(v.date)}).` };
+    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: (r && r.accountId) || '' };
+    v.payments = (v.payments || []).concat([p]);
+    v.reste = round3(reste - montant);
+    if (v.reste <= 0.0005) { v.reste = 0; v.paye = true; v.payeLe = date; }
+    return { reglement: p };
+  }
+  // Le geste « Annuler » de l'encaissement : le règlement s'en va, ce qu'il soldait redevient dû.
+  function annulerEncaissementVenteAvant(data, id, reglementId) {
+    const v = (data.ventesAvant || []).find(x => x.id === id);
+    const p = v && (v.payments || []).find(x => x.id === reglementId);
+    if (!p) return false;
+    v.payments = v.payments.filter(x => x.id !== reglementId);
+    v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));
+    if (v.reste > 0.0005) { v.paye = false; v.payeLe = ''; }
+    return true;
+  }
+
   // ---------- numéros de série, garanties et parc client (4.1.0) ----------
   // Un numéro de série est une unité physique qu'on peut suivre nommément : entrée par un achat,
   // sortie chez un client, sous garantie jusqu'à une date. C'est ce qui permet de répondre à
@@ -770,6 +814,16 @@
           party: !d.clientId && d.caisse ? 'Vente au comptoir' : clientName(d.clientId),
         amount: montantRegle(d, p, company), method: p.method || '',
         reference: p.reference || '', docId: d.id, reconciled: !!p.reconciled, source: 'vente'
+      });
+    }));
+    // (1.390.302) L'argent reçu sur une facture d'avant SkanFact : entré comme les autres (`paymentsJournal` le lit aussi).
+    (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => {
+      if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
+      out.push({
+        id: p.id, kind: 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
+        label: `Encaissement ${v.number || 'd\'une facture d\'avant SkanFact'}`, party: clientName(v.clientId),
+        amount: round3(Number(p.amount) || 0), method: p.method || '', reference: p.reference || '',
+        venteAvantId: v.id, clientId: v.clientId || '', reconciled: !!p.reconciled, source: 'venteAvant'
       });
     }));
     (data.purchases || []).forEach(pu => (pu.payments || []).forEach(p => {
@@ -7760,7 +7814,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, ventesAvantDuClient,
+    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

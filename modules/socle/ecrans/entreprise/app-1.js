@@ -2213,6 +2213,78 @@
   function statusBadge(doc) { return badge(etatAffichePiece(doc), doc && doc.type); }
   // (1.358.0) « poche » n'est pas un mode de la liste : c'est un achat payé avec l'argent personnel du gérant (`C.POCHE`).
   function methodLabel(m) { if (m === 'poche') return 'De ta poche'; const x = C.PAYMENT_METHODS.find(p => p[0] === m); return x ? x[1] : (m || ''); }
+
+  // (1.390.302) Encaisser une facture d'avant SkanFact (importée) : en tout ou en partie, le jour où l'argent arrive. Le
+  // règlement se range dans la facture d'avant ; la Trésorerie et les écritures le lisent là. Le refus dit ce qui ne va
+  // pas et montre la case ; « Annuler » défait l'encaissement. `apres` redessine l'écran qui a ouvert la fenêtre.
+  function encaisserAvant(id, apres) {
+    const v = (data.ventesAvant || []).find(x => x.id === id);
+    if (!v) return;
+    const cl = (data.clients || []).find(c => c.id === v.clientId) || {};
+    const cur = company().currency || 'TND';
+    const comptes = data.accounts || [];
+    const enCase = n => C.round3(n).toFixed(3).replace('.', ',');
+    modal(`<h2>Encaisser ${h(v.number || 'une facture d\'avant SkanFact')}</h2>
+      <p class="small muted" id="va-qui">${h(cl.name || '—')} · facture du ${C.fmtDate(v.date)} · reste à encaisser <b>${C.money(Number(v.reste) || 0, cur)}</b></p>
+      <div class="grid-2">
+        <label class="field">${lbl('Reçu le')}<input type="date" id="va-date" value="${C.today()}" max="${C.today()}"></label>
+        <label class="field">${lbl('Montant reçu')}<input id="va-montant" inputmode="decimal" value="${enCase(Number(v.reste) || 0)}"></label>
+        <label class="field">${lbl('Moyen')}<select id="va-mode">${C.PAYMENT_METHODS.filter(([k]) => k !== 'en_ligne').map(([k, l]) => `<option value="${k}">${h(l)}</option>`).join('')}</select></label>
+        ${comptes.length > 1 ? `<label class="field">${lbl('Sur le compte')}<select id="va-compte"><option value="">Selon le moyen</option>${comptes.map(a => `<option value="${h(a.id)}">${h(a.name)}</option>`).join('')}</select></label>` : ''}
+        <label class="field span-2">${lbl('Référence')}<input id="va-ref" placeholder="N° du chèque, du virement…"></label>
+      </div>
+      <p class="small warn-text" id="va-refus" hidden></p>
+      <p class="small muted">L'argent entre dans ta trésorerie et dans tes écritures, au compte du client. La facture, elle, date d'avant SkanFact : ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER avec lui).</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="va-ok">Encaisser</button></div>`, (root, close) => {
+      // Le compte suit le moyen : des espèces vont dans la caisse, le reste à la banque (la personne peut changer).
+      const choixCompte = $('#va-compte', root);
+      const suivreMoyen = () => { if (!choixCompte) return; const esp = $('#va-mode', root).value === 'especes';
+        const c = comptes.find(a => (a.kind === 'caisse') === esp && a.isDefault) || comptes.find(a => (a.kind === 'caisse') === esp); choixCompte.value = c ? c.id : ''; };
+      $('#va-mode', root).onchange = suivreMoyen; suivreMoyen();
+      // Le refus dit ce qui ne va pas MAINTENANT : il s'efface dès qu'une case change.
+      root.addEventListener('input', () => { $('#va-refus', root).hidden = true; });
+      $('#va-ok', root).onclick = () => {
+        const champ = { date: '#va-date', montant: '#va-montant' };
+        const r = C.encaisserVenteAvant(data, id, { date: $('#va-date', root).value, amount: nombreFr($('#va-montant', root).value), method: $('#va-mode', root).value,
+          reference: $('#va-ref', root).value, accountId: ($('#va-compte', root) || {}).value || '' }, C.today());
+        if (r.refus) {
+          const refus = $('#va-refus', root); refus.textContent = r.refus; refus.hidden = false;
+          const fautif = $(/date/.test(r.refus) ? champ.date : champ.montant, root); fautif.focus(); if (fautif.select) fautif.select();
+          return;
+        }
+        save(true); close();
+        const montant = C.money(r.reglement.amount, cur);
+        toastUndo(`${montant} encaissés sur ${v.number || 'la facture d\'avant'}`, () => { C.annulerEncaissementVenteAvant(data, id, r.reglement.id); save(true); if (apres) apres(); });
+        if (apres) apres();
+      };
+    });
+  }
+
+  // (1.390.302) Toutes les factures d'avant SkanFact qui restent à encaisser : la fenêtre qu'ouvre l'accueil (« et … d'avant
+  // SkanFact »). La liste et le montant annoncé viennent de la même fonction (`C.ventesAvantOuvertes`).
+  function ventesAvantAEncaisser() {
+    const cur = company().currency || 'TND';
+    const peut = !enLecture('documents');
+    let fermer = null;
+    const corps = () => {
+      const o = C.ventesAvantOuvertes(data, C.today());
+      if (!o.liste.length) return '<p id="va-rien">Plus rien à encaisser sur tes factures d\'avant SkanFact.</p>';
+      return `<p class="small muted" id="va-t">${pl(o.liste.length, 'facture')} d'avant SkanFact · ${C.money(o.total, cur)} à encaisser${o.enRetard > 0.0005 ? `, dont ${C.money(o.enRetard, cur)} en retard` : ''}</p>
+        <div class="scroll-x"><table class="cf-mini" id="va-liste"><thead><tr><th>Client</th><th>Facture</th><th>Échéance</th><th class="r">Reste</th><th></th></tr></thead><tbody>
+        ${o.liste.map(x => `<tr><td><a href="#/client/${h(x.v.clientId)}" data-va-client>${h(x.client || '—')}</a></td><td><b>${h(x.v.number || '—')}</b><small>du ${C.fmtDate(x.v.date)}</small></td><td class="nw">${x.v.dueDate ? C.fmtDate(x.v.dueDate) : '—'}${x.retard ? `<small>${pl(x.retard, 'jour')} de retard</small>` : ''}</td><td class="r num nw">${C.money(x.reste, cur)}</td>
+          <td class="r">${peut ? `<button type="button" class="btn btn-sm" data-va-encaisser="${h(x.v.id)}">Encaisser</button>` : ''}</td></tr>`).join('')}
+        </tbody></table></div>`;
+    };
+    modal(`<h2>Factures d'avant SkanFact à encaisser</h2><div id="va-corps">${corps()}</div>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`, (root, close) => {
+      fermer = close;
+      const lier = () => {
+        $$('[data-va-encaisser]', root).forEach(b => { b.onclick = () => encaisserAvant(b.dataset.vaEncaisser, () => { if (root.isConnected) { $('#va-corps', root).innerHTML = corps(); lier(); } if (routeOf(location.hash) === 'dashboard') render(true); }); });
+        $$('[data-va-client]', root).forEach(a => { a.onclick = () => { if (fermer) fermer(); }; });
+      };
+      lier();
+    }, null, { classe: 'large' });
+  }
   // Le mode d'un RÈGLEMENT d'achat : payé de la poche du gérant, on le dit d'abord (le mode seul, « Carte », faisait croire à
   // la carte de l'entreprise), avec la carte ou les espèces quand on les connaît.
   function modeReglement(r) {
@@ -4233,7 +4305,8 @@
     // La place revient alors aux premiers pas, qui eux disent quoi faire.
     // (1.387.62, ENTACHATS-13) Une entreprise qui commence par ACHETER a du grain aussi : sa première dette se lit
     // dans « Tu dois » dès le premier achat, pas après sa première facture de vente.
-    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0;
+    // (1.390.302) Des factures d'avant SkanFact importées comptent : leurs impayés se lisent dans « On te doit » dès le premier jour.
+    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0 || (data.ventesAvant || []).length > 0;
     const duGraphique = series.some(x => x.invoiced || x.collected);
 
     // UN seul vert (U-11) : tant que « Tes premiers pas » porte l'étape suivante en vert (« + Créer un
@@ -4306,6 +4379,9 @@
     };
     // (1.390.103, UXE-9) « Tu dois » compte les fournisseurs ; les salaires établis et pas payés se disent à côté.
     const salDus = C.salairesDus(data);
+    // (1.390.302) Les factures d'avant SkanFact encore dues se disent à côté de « On te doit », comme les salaires à côté de
+    // « Tu dois » : la page Factures ne les montre pas, leur lien ouvre leur propre liste (la même fonction compte et liste).
+    const avantOuv = voitFactures ? C.ventesAvantOuvertes(data, C.today()) : { liste: [], total: 0, enRetard: 0 };
     // (1.390.233, essai B) Les salaires dus disent de quel mois ils sont, et mènent à la Paie : « 3 379,646 de salaires
     // établis à payer » (quatre bulletins de décembre 2026) ouvrait les achats, et rien ne disait où les payer.
     const moisDe = x => `${String(C.MONTHS_FR[x.month - 1] || '').toLowerCase()} ${x.year}`;
@@ -4319,7 +4395,7 @@
       ${!duGrain ? (urgentDabord ? pas : todoPanel(pasEnCours)) : `
       <div class="stats a-ch${commercial ? ' a-ch2' : ''}${horsLigne ? ' a-gris' : ''}">
         ${commercial ? carteDevis() : ''}
-        ${!voitFactures ? '' : carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : `${h(cur)} · rien à encaisser`, open.length ? (dejaCabinet.length ? `${pl(dejaCabinet.length, 'facture')} déjà ${dejaCabinet.length > 1 ? 'encaissées' : 'encaissée'} par ton cabinet · ` : '') + (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', late.length ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
+        ${!voitFactures ? '' : carte('encaisser', 'On te doit', nb(openAmount), open.length ? `${h(cur)} · ${C.estLiberal(company()) ? pl(open.length, 'note', 'notes') : pl(open.length, 'facture')}` : avantOuv.total > 0.0005 ? `${h(cur)} · aucune facture SkanFact à encaisser` : `${h(cur)} · rien à encaisser`, [open.length ? (dejaCabinet.length ? `${pl(dejaCabinet.length, 'facture')} déjà ${dejaCabinet.length > 1 ? 'encaissées' : 'encaissée'} par ton cabinet · ` : '') + (late.length ? `dont ${nb(lateAmount)} en retard` : 'rien en retard') : '', avantOuv.total > 0.0005 ? `<a href="#/" id="a-avant">et ${nb(avantOuv.total)} d'avant SkanFact</a>` : ''].filter(Boolean).join(' · '), late.length || avantOuv.enRetard > 0.0005 ? 'alerte' : '', open.length ? `Voir les ${pl(open.length, 'facture')} qui restent à encaisser` : 'Aucune facture ne reste à encaisser')}
         ${commercial || !voitAchats ? '' : carte('dois', 'Tu dois', nb(doisTout), dettes.length ? `${h(cur)} · ${pl(dettes.length, 'achat')}${dette.aDeduire > 0.0005 ? `, ${dette.avoirs.length > 1 ? 'avoirs déduits' : 'avoir déduit'}` : ''}${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : ''}` : salDus.total > 0.0005 ? `${h(cur)} · rien aux fournisseurs` : `${h(cur)} · rien à payer`, [dettes.length ? (doisRetard > 0.0005 ? `dont ${nb(doisRetard)} en retard` : 'rien en retard') : '', salDus.total > 0.0005 ? `<a href="#/paie" id="dois-salaires">et ${nb(salDus.total)} de salaires ${salairesDe(salDus)}</a>` : ''].filter(Boolean).join(' · '), doisRetard > 0.0005 ? 'alerte' : '', rsAGarderTout > 0.0005 && dettes.length ? `Voir les achats à payer. Tu garderas ${nb(rsAGarderTout)} de retenue à la source en payant, pour l'État : le compte 401 de tes écritures porte ce montant en plus` : 'Voir les achats à payer')}
         ${commercial || !voitFactures ? '' : carte('ca-mois', `Facturé en ${nomMois(month)}`, nb(sumHT(ofMonth)), `${h(cur)} HT · ${nb(sumTTC(ofMonth))} TTC${cessionsMois > 0.0005 ? ` · dont ${nb(cessionsMois)} de revente d'un bien` : ''}`, `${nomMois(moisAvant)} : ${nb(sumHT(ofAvant))}`, '', 'Voir le journal des ventes du mois')}
         ${commercial || !voitFactures ? '' : carteDevis()}
@@ -4401,6 +4477,7 @@
       dois: vers('#/achats', () => filtreAchats(A_REGLER)),
       devis: vers('#/devis', filtre('devis', 'envoyé'))
     };
+    const lienAvant = $('#a-avant'); if (lienAvant) lienAvant.onclick = e => { e.preventDefault(); ventesAvantAEncaisser(); };
     $$('[data-stat]').forEach(c => {
       const aller = e => { if (e.target.closest('button.i, a')) return; STAT_ACTIONS[c.dataset.stat](); };
       c.onclick = aller;
@@ -12674,9 +12751,10 @@
     }
     function ongletAvant() {
       if (!avant.liste.length) return vide('Aucune facture d\'avant SkanFact', 'Les factures que tu lui faisais avant SkanFact s\'importent avec l\'IA, depuis Achats et dépenses › « Importer avec l\'IA ».');
-      return `<div class="cf-o-t"><span class="mu" id="cf-avant-t">${pl(avant.liste.length, 'facture')} d'avant SkanFact · ${mo(avant.total)}${avant.reste > 0.0005 ? ` · <b>${mo(avant.reste)}</b> restaient à encaisser` : ' · toutes payées'}</span></div>
-        <div class="scroll-x"><table class="cf-mini" id="cf-avant"><thead><tr><th>Date</th><th>N°</th><th>Objet</th><th class="r">TTC</th><th class="r">Reste</th></tr></thead><tbody>
-        ${avant.liste.map(v => `<tr><td class="nw">${h(C.fmtDate(v.date))}</td><td>${h(v.number || '—')}</td><td>${h(v.subject || '')}</td><td class="r num nw">${mo(Number(v.ttc) || 0)}</td><td class="r num nw">${Number(v.reste) > 0.0005 ? mo(Number(v.reste)) : '—'}</td></tr>`).join('')}
+      return `<div class="cf-o-t"><span class="mu" id="cf-avant-t">${pl(avant.liste.length, 'facture')} d'avant SkanFact · ${mo(avant.total)}${avant.reste > 0.0005 ? ` · <b>${mo(avant.reste)}</b> restent à encaisser` : ' · toutes payées'}</span></div>
+        <div class="scroll-x"><table class="cf-mini" id="cf-avant"><thead><tr><th>Date</th><th>N°</th><th>Objet</th><th class="r">TTC</th><th class="r">Reste</th><th></th></tr></thead><tbody>
+        ${avant.liste.map(v => `<tr><td class="nw">${h(C.fmtDate(v.date))}</td><td>${h(v.number || '—')}</td><td>${h(v.subject || '')}</td><td class="r num nw">${mo(Number(v.ttc) || 0)}</td><td class="r num nw">${Number(v.reste) > 0.0005 ? mo(Number(v.reste)) : '—'}${(v.payments || []).length ? `<small>${pl(v.payments.length, 'règlement noté', 'règlements notés')}</small>` : ''}</td>
+          <td class="r">${peutVendre && Number(v.reste) > 0.0005 ? `<button type="button" class="btn btn-sm" data-va-encaisser="${h(v.id)}">Encaisser</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>
         <p class="cf-pied">${lfIc('aide', 13)} Importées avec leur numéro d'origine : elles ne comptent ni dans ta TVA ni dans ton journal des ventes (elles ont été déclarées avant SkanFact).</p>`;
     }
@@ -12767,6 +12845,7 @@
     $$('#view tr[data-rid]').forEach(tr => tr.onclick = () => navigate('#/contrat/' + tr.dataset.rid));
     $$('#view [data-modifier]').forEach(b => b.onclick = () => clientForm(c, refaire));
     $$('#view [data-relancer]').forEach(b => b.onclick = () => { const x = late.find(y => y.doc.id === b.dataset.relancer); if (x) sendReminder(x, 'email'); });
+    $$('#view [data-va-encaisser]').forEach(b => b.onclick = () => encaisserAvant(b.dataset.vaEncaisser, () => render(true)));
     if ($('#cf-relancer')) $('#cf-relancer').onclick = () => sendReminder(late[0], 'email');
     if ($('#cf-releve')) $('#cf-releve').onclick = () => releveForm(c.id);
     if ($('#new-dev')) $('#new-dev').onclick = () => navigate('#/doc/new/devis/client/' + c.id);

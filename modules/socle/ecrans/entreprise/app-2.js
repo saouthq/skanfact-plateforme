@@ -4259,7 +4259,7 @@
           <button class="btn btn-sm" id="exp-moves">${lfIc('exporter', 15)} Exporter</button>
         </div>
         ${rows.length ? `<div id="m-wrap"><div class="scroll-x"><table class="list sortable" id="t-moves"><thead>${sortHead(cols, s.moves.sort)}</thead><tbody>
-          ${pg.rows.map((m, k) => { const cible = m.source === 'libre' ? '' : m.docId ? '#/doc/' + m.docId : m.purchaseId ? '#/achat/' + m.purchaseId : m.payslipId || m.advanceId || m.socialId ? '#/paie' : m.saisieId ? `#/salarie/${encodeURIComponent(m.employeeId)}` : '';
+          ${pg.rows.map((m, k) => { const cible = m.source === 'libre' ? '' : m.docId ? '#/doc/' + m.docId : m.purchaseId ? '#/achat/' + m.purchaseId : m.venteAvantId ? '#/client/' + m.clientId : m.payslipId || m.advanceId || m.socialId ? '#/paie' : m.saisieId ? `#/salarie/${encodeURIComponent(m.employeeId)}` : '';
             const mois = (m.date || '').slice(0, 7), avant = k ? (pg.rows[k - 1].date || '').slice(0, 7) : '';
             const sep = parDate && mois && mois !== avant ? `<tr class="tr-mois"><td colspan="${cols.length}">${h(enTete(C.MONTHS_FR[Number(mois.slice(5, 7)) - 1] || ''))} ${h(mois.slice(0, 4))}</td></tr>` : '';
             return `${sep}<tr class="${m.source === 'libre' || cible ? 'clickable' : ''}" data-mv="${m.source === 'libre' ? h(m.movementId) : ''}" data-go="${h(cible)}">
@@ -4485,6 +4485,7 @@
         let hit = null;
         data.documents.forEach(d => (d.payments || []).forEach(p => { if (p.id === id) hit = p; }));
         data.purchases.forEach(pu => (pu.payments || []).forEach(p => { if (p.id === id) hit = p; }));
+        (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => { if (p.id === id) hit = p; }));
         data.movements.forEach(m => { if (m.id === id) hit = m; });
         // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
         // reçoit : son drapeau est `reconciledVers`, jamais celui du départ — sinon pointer la caisse
@@ -5667,7 +5668,7 @@
         <div class="panel"><h2>Encaissements — ${h(periodLabel())}</h2>
           <div class="inline mb"><button class="btn" id="exp-pays">Exporter en CSV</button></div>
           ${pays.length ? `<div id="p-wrap"><table class="list compact sortable"><thead>${sortHead(payCols, comptaState.pays.sort)}</thead><tbody>
-            ${pPage.rows.map(r => `<tr class="clickable" data-id="${r.docId}">${payCols.map(c => `<td class="${c.r ? 'r nw' : ''}">${c.get(r)}</td>`).join('')}</tr>`).join('')}
+            ${pPage.rows.map(r => `<tr class="clickable" ${r.avant ? `data-client="${h(r.clientId)}"` : `data-id="${r.docId}"`}>${payCols.map(c => `<td class="${c.r ? 'r nw' : ''}">${c.get(r)}</td>`).join('')}</tr>`).join('')}
           </tbody></table></div>${pagerBar(pPage.pg, { noun: 'paiement' })}` : '<div class="empty">Aucun encaissement sur cette période.</div>'}
         </div>
         <div class="panel" id="p-rs-clients"><h2>Retenues à la source — attestations à recevoir ${info('compta.rs')}</h2>
@@ -5680,6 +5681,7 @@
       // un bouton posé DANS la ligne agit ET fait quitter la page. « Attestation reçue » cochait la
       // case puis emmenait sur la facture — on ne voyait jamais que c'était noté.
       $$('tr.clickable[data-id]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; navigate('#/doc/' + tr.dataset.id); });
+      $$('tr.clickable[data-client]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; navigate('#/client/' + tr.dataset.client); });
       // Chaque tableau a son propre tri et sa propre pagination : on limite la liaison à son panneau.
       const jPanel = $('#j-wrap') && $('#j-wrap').closest('.panel');
       const pPanel = $('#p-wrap') && $('#p-wrap').closest('.panel');

@@ -2090,6 +2090,13 @@
         rows.push({ id: p.id, date: p.date, number: d.number, client: clientName(d.clientId) || (estTicket(d) ? CLIENT_COMPTOIR : ''), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
       });
     });
+    // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
+    // dans le solde repris à l'ouverture, pas dans le journal des ventes. En dinars, sans retenue (l'import n'en lit pas).
+    (data.ventesAvant || []).forEach(v => (v.payments || []).filter(p => inPeriod(p.date, period.from, period.to)).forEach(p => {
+      const m = PAYMENT_METHODS.find(x => x[0] === p.method);
+      const montant = round3(Number(p.amount) || 0);
+      rows.push({ id: p.id, date: p.date, number: v.number || '', client: clientName(v.clientId), clientId: v.clientId || '', amount: montant, amountTiers: montant, rs: 0, remboursement: false, method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: '', docId: '', venteAvantId: v.id, avant: true, currency: company.currency, accountId: p.accountId || '' });
+    }));
     return rows.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   }
 

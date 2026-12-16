@@ -219,7 +219,7 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     const port = (await objets()).find((o) => o.collection === 'clients' && o.contenu.name === 'Café du Port');
     await p.evaluate((id) => { location.hash = `#/client/${id}`; }, String(port?.cle));
     await p.locator('.cf-onglets [data-onglet="avant"]').click();
-    await expect.poll(async () => net(await p.locator('#cf-avant-t').innerText().catch(() => ''))).toMatch(/^2 factures d'avant SkanFact · 1 691,000 (DT|TND) · 1 691,000 (DT|TND) restaient à encaisser$/);
+    await expect.poll(async () => net(await p.locator('#cf-avant-t').innerText().catch(() => ''))).toMatch(/^2 factures d'avant SkanFact · 1 691,000 (DT|TND) · 1 691,000 (DT|TND) restent à encaisser$/);
     await p.screenshot({ path: path.join(PHOTOS, 'import-ventes-avant-fiche.png') });
     expect(erreurs).toEqual([]);
     await cn.close();
