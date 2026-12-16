@@ -181,7 +181,7 @@
     }
     return lu;
   }
-  /** @type {any} */ (window).Socle?.declarer('pont', { appel }); // (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3)
+  /** @type {any} */ (window).Socle?.declarer('pont', { appel, appelCompte }); // (1.301.0) le serveur des morceaux modules/<m>/pont/ (17 § 3.3) ; (1.390.320) et le compte (le PDF)
   // ── Les nombres : texte exact à l'aller, nombre au retour ───────────────────────────────────
   /** @param {unknown} v @returns {unknown} */
   function encoder(v) {

@@ -73,6 +73,10 @@ export const GESTES_SOCLE: Geste[] = [
     roles: { proprietaire: P, administrateur: P } },
   { code: 'socle.export_complet', module: 'socle', horsCle: true, ecrit: false, prevenirProprietaire: true, sensible: true,
     roles: { proprietaire: P, administrateur: P } },
+  // (1.390.320) Le lien du mois pour un comptable hors SkanFact (00 § 4 ter) : une personne donne à un tiers l'accès, 30 jours,
+  // à des exports du mois. Jamais une clé de l'API ; le propriétaire est prévenu.
+  { code: 'socle.lien_du_mois.partager', module: 'socle', horsCle: true, ecrit: true, prevenirProprietaire: true,
+    roles: { proprietaire: P, administrateur: P } },
   // Les sauvegardes, vues de l'entreprise (0161, docs/sauvegardes-ecran.md) : les lire, et demander de revenir à une
   // minute passée (une demande au support ; rien ne change d'ici).
   { code: 'socle.sauvegardes.voir', module: 'socle', horsCle: true, ecrit: false,

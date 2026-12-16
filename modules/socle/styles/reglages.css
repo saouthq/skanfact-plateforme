@@ -402,3 +402,13 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 /* Au doigt, la feuille du téléphone grossit chaque « i » à 44 px avec des marges négatives : ici la bulle garde sa
    taille et sa zone de toucher (::before), sans mordre sur le libellé. */
 @media (pointer: coarse) { .rg button.i { width: 22px; height: 22px; flex-basis: 22px; margin: 0 0 0 4px; background: none; } .rg .kbd { display: none; } }
+
+/* (1.390.320) Le lien du mois pour un comptable hors SkanFact : le mois et le bouton sur une ligne, alignés par le bas ;
+   chaque lien envoyé, une ligne (le mois, puis ce qu'il porte et jusqu'à quand, puis s'il a été ouvert ; « Retirer » à droite). */
+.rg #p-lien-mois .lm-cree { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.rg #p-lien-mois .lm-cree .field { margin: 0; flex: 0 1 260px; }
+.rg .lm-liens { list-style: none; margin: 10px 0 0; padding: 0; }
+.rg .lm-liens li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--trait); }
+.rg .lm-liens li > b { grid-column: 1; color: var(--encre); }
+.rg .lm-liens li > span { grid-column: 1; }
+.rg .lm-liens li > button { grid-column: 2; grid-row: 1 / span 3; }

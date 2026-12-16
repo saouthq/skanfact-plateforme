@@ -395,6 +395,101 @@
         <p class="aide-l" id="email-comptable-note">${h(phraseEmailComptable())}</p></div>`;
   }
 
+  // (1.390.320) Le lien du mois, pour un comptable qui n'est pas sur SkanFact (décidé avec Skander le 13/12/2026 ;
+  // docs/cadrage/00-les-trois-parcours.md § 4 ter). Les fichiers sont CEUX QUE LA GÉRANTE EXPORTE DÉJÀ, chacun par la
+  // fonction de son export : les journaux (ventes, encaissements, achats, règlements), les écritures et leur FEC, l'état des
+  // impayés, les PDF des factures et avoirs émis du mois. Ils sont figés au moment du lien.
+  const COLS_IMPAYES_LIEN = [{ key: 'numero', label: 'Facture' }, { key: 'date', label: 'Date', type: 'date' }, { key: 'echeance', label: 'Échéance', type: 'date' },
+    { key: 'client', label: 'Client' }, { key: 'retard', label: 'Jours de retard' }, { key: 'resteTTC', label: 'Reste dû TTC', type: 'money' }, { key: 'resteHT', label: 'Reste dû HT', type: 'money' },
+    { key: 'relances', label: 'Relances' }, { key: 'derniereRelance', label: 'Dernière relance', type: 'date' }, { key: 'litige', label: 'Litige' }];
+  function fichiersDuMois(mois) {
+    const p = C.packPeriod(mois.slice(0, 4), mois.slice(5, 7)), co = company(), f = [];
+    const tableau = (nom, lignes, cols) => { if (lignes.length) f.push({ nom, texte: C.toCsv(lignes, cols), sorte: 'tableau' }); };
+    const ventes = C.salesJournal(data, co, p);
+    tableau(`journal-ventes-${mois}.csv`, ventes, C.salesCsvColumns());
+    tableau(`encaissements-${mois}.csv`, C.paymentsJournal(data, co, p), C.payCsvColumns());
+    tableau(`journal-achats-${mois}.csv`, C.purchaseJournal(data, co, p), C.buyCsvColumns());
+    tableau(`reglements-fournisseurs-${mois}.csv`, C.supplierPayments(data, co, p), C.supplierPayCsvColumns());
+    if (!pageCachee('compta')) {
+      tableau(`ecritures-${mois}.csv`, C.livreJournal(data, co, p, {}), C.entryCsvColumns());
+      // Le FEC suit sa règle d'export : pas sans la paie, et pas s'il ne passerait pas l'import d'un logiciel comptable.
+      const fec = paieCachee() ? null : C.fecEntreprise(data, co, p);
+      if (fec && fec.ok) f.push({ nom: fec.nom, texte: fec.texte, sorte: 'fec' });
+    }
+    tableau(`impayes-au-${C.today()}.csv`, C.etatDesImpayes(data, co, undefined, auLivreImpayes).lignes, COLS_IMPAYES_LIEN);
+    ventes.map(r => docById(r.id)).filter(Boolean).forEach(d => f.push({ sorte: 'pdf',
+      nom: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`,
+      html: C.documentHtml(d, clientById(d.clientId), co, { stampText: stampFor(d) }) }));
+    return f;
+  }
+  const moisEnClair = m => C.monthLabel(`${m}-01`);
+  function resumeFichiersDuMois(f) {
+    const pdf = f.filter(x => x.sorte === 'pdf').length, tab = f.filter(x => x.sorte === 'tableau').length, fec = f.some(x => x.sorte === 'fec');
+    const parts = [pdf ? pl(pdf, 'facture ou avoir en PDF', 'factures et avoirs en PDF') : '', tab ? pl(tab, 'tableau', 'tableaux') + ' (journaux, écritures, impayés)' : '', fec ? 'le fichier FEC' : ''].filter(Boolean);
+    return parts.length ? `Il portera ${parts.join(', ').replace(/, ([^,]*)$/, ' et $1')}.` : 'Rien n\'est exporté pour ce mois : ni pièce, ni écriture.';
+  }
+  function messageLienDuMois(mois, adresse, fin) {
+    return `Bonjour,\n\nVoici les fichiers ${C.deLibelle(moisEnClair(mois))} de ${company().name || 'mon entreprise'} : ${adresse}\n\nLe lien s'ouvre sans compte, jusqu'au ${C.fmtDate(fin)}.\n\nMerci.`;
+  }
+  function montrerLienDuMois(r) {
+    const adresse = `${location.origin}${r.adresse}`, fin = C.jourDeLInstant(r.expireLe), texte = messageLienDuMois(r.mois, adresse, fin);
+    modal(`<h2>Le lien ${h(C.deLibelle(moisEnClair(r.mois)))} est prêt</h2>
+      <p class="small">Envoie-le à ton comptable : il l'ouvre sans compte, jusqu'au ${h(C.fmtDate(fin))}. Tu le vois dans la liste quand il l'ouvre.</p>
+      <input type="text" id="lm-adresse" readonly value="${h(adresse)}" style="width:100%">
+      <p class="small muted mt">Garde-le pour toi et ton comptable : qui a le lien voit ces fichiers. Tu peux le retirer à tout moment.</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn" id="lm-wa">Par WhatsApp</button><button class="btn" id="lm-mail">Par e-mail</button><button class="btn btn-primary" id="lm-copier">Copier le lien</button></div>`,
+    (root, close) => {
+      $('[data-close]', root).onclick = close;
+      $('#lm-copier', root).onclick = () => copierTexte(adresse, 'Lien copié : colle-le dans ton message');
+      $('#lm-wa', root).onclick = async () => { try { await bridge.ouvrirWhatsApp({ numero: '', texte }); } catch (e) { toast(plainError(e), true); } };
+      $('#lm-mail', root).onclick = async () => {
+        try { await bridge.composeMail({ to: company().accountantEmail || '', subject: `Les fichiers ${C.deLibelle(moisEnClair(r.mois))} — ${company().name || ''}`.trim(), body: texte }); } catch (e) { toast(plainError(e), true); }
+      };
+    });
+  }
+  function dessinerLiensDuMois(el) {
+    const auj = C.today(), mois = [];
+    for (let i = 0; i < 12; i++) { const d = new Date(Date.UTC(Number(auj.slice(0, 4)), Number(auj.slice(5, 7)) - 1 - i, 1)); mois.push(d.toISOString().slice(0, 7)); }
+    // Le mois fini d'abord : c'est celui qu'on envoie au comptable.
+    const choisi = el.dataset.mois || mois[1];
+    el.innerHTML = `<div class="lm-cree inline"><label class="field">${lbl('Le mois', 'lienmois.mois')}<select id="lm-mois">${mois.map(m => `<option value="${m}"${m === choisi ? ' selected' : ''}>${h(moisEnClair(m))}${m === mois[0] ? ' (en cours)' : ''}</option>`).join('')}</select></label>
+        <button type="button" class="btn btn-primary" id="lm-creer">Créer le lien</button></div>
+      <p class="aide-l" id="lm-contenu" aria-live="polite"></p>
+      <div id="lm-liste"><p class="small muted">Lecture de tes liens…</p></div>`;
+    const dire = () => { const f = fichiersDuMois($('#lm-mois', el).value); $('#lm-contenu', el).textContent = resumeFichiersDuMois(f); $('#lm-creer', el).disabled = !f.length; return f; };
+    $('#lm-mois', el).onchange = () => { el.dataset.mois = $('#lm-mois', el).value; dire(); };
+    dire();
+    $('#lm-creer', el).onclick = async () => {
+      const m = $('#lm-mois', el).value, f = dire(), b = $('#lm-creer', el);
+      if (!f.length) return;
+      b.disabled = true;
+      const avance = (n, t) => { $('#lm-contenu', el).textContent = `Préparation des fichiers : ${n} sur ${t}…`; };
+      avance(0, f.length);
+      try {
+        const r = await bridge.creerLienDuMois(m, f.map(({ nom, texte, html }) => (html != null ? { nom, html } : { nom, texte })), avance);
+        montrerLienDuMois(r);
+        dessinerLiensDuMois(el);
+      } catch (e) { toast(`Le lien n'a pas été créé : ${plainError(e)}`, true); dire(); } finally { b.disabled = false; }
+    };
+    void bridge.liensDuMois().then(liens => {
+      const zone = $('#lm-liste', el); if (!zone) return;
+      if (!liens.length) { zone.innerHTML = '<p class="small muted">Aucun lien envoyé pour l\'instant.</p>'; return; }
+      const maintenant = new Date().toISOString();
+      zone.innerHTML = `<ul class="lm-liens">${liens.map(l => {
+        const vues = (l.ouvertures || []).filter(o => o.quoi == null || o.quoi), derniere = vues[0];
+        const etat = l.retireLe ? `retiré le ${C.fmtDate(C.jourDeLInstant(l.retireLe))}` : l.expireLe < maintenant ? `fini le ${C.fmtDate(C.jourDeLInstant(l.expireLe))}` : `valable jusqu'au ${C.fmtDate(C.jourDeLInstant(l.expireLe))}`;
+        const ouvert = !vues.length ? 'pas encore ouvert' : `ouvert ${pl(vues.filter(o => o.quoi == null).length || 1, 'fois', 'fois')}, la dernière le ${C.fmtDate(C.jourDeLInstant(derniere.le))} à ${new Date(derniere.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Tunis' })}${vues.some(o => o.quoi) ? ` · ${pl(vues.filter(o => o.quoi).length, 'téléchargement')}` : ''}`;
+        return `<li data-lm="${h(l.id)}"><b>${h(moisEnClair(l.mois))}</b><span class="small muted">envoyé le ${h(C.fmtDate(C.jourDeLInstant(l.publieLe)))}${l.creePar ? ` par ${h(l.creePar)}` : ''} · ${pl(l.fichiers, 'fichier')} · ${h(etat)}</span>
+          <span class="small${vues.length ? ' ok-text' : ''}">${h(ouvert)}</span>${!l.retireLe && l.expireLe > maintenant ? `<button type="button" class="btn btn-sm" data-lm-retirer="${h(l.id)}">Retirer</button>` : ''}</li>`;
+      }).join('')}</ul>`;
+      $$('[data-lm-retirer]', zone).forEach(b => b.onclick = async () => {
+        const l = liens.find(x => x.id === b.dataset.lmRetirer);
+        if (!(await confirmDialog(`Le lien ${C.deLibelle(moisEnClair(l.mois))} ne s'ouvrira plus, et ses fichiers s'effacent. Ton comptable devra t'en demander un nouveau.`, 'Retirer le lien', true, { titre: 'Retirer ce lien ?' }))) return;
+        try { await bridge.retirerLienDuMois(l.id); toast('Lien retiré : il ne s\'ouvre plus'); dessinerLiensDuMois(el); } catch (e) { toast(plainError(e), true); }
+      });
+    }).catch(e => { const zone = $('#lm-liste', el); if (zone) zone.innerHTML = `<p class="small warn-text">Tes liens ne se lisent pas : ${h(plainError(e))}</p>`; });
+  }
+
   function regPageModules() {
     const PA = window.__pastilles || { moduleAVenir: () => false, enBeta: () => false, beta: '' };
     const icones = { ventes: 'facture', fichiers: 'users', pieces: 'regles', achats: 'sac', stock: 'boite', immos: 'base', paie: 'user', pilotage: 'stat', compta: 'livre' };
@@ -503,6 +598,7 @@
           <div class="voies"><div class="role"><b>Ce qu'il peut faire</b>Lire tes pièces, passer tes écritures, préparer tes déclarations, te poser des questions.</div><div class="role"><b>Ce qu'il ne fait jamais</b>Émettre une facture ou modifier une pièce validée sans ton accord.</div></div>
           <p class="small muted mt" id="cab-renvoi">${peutEcrireAuCabinet() ? 'Ton cabinet est relié : il travaille dans tes pièces.' : 'Pas encore de cabinet relié.'}</p>
           <div class="mt"><button type="button" class="btn" id="go-cabinet">Ouvrir Comptabilité › Cabinet ${rgIc('fleche', 16)}</button></div></div>`, ordre('comptable'))}
+        ${exportVisible() && bridge.creerLienDuMois ? sec('comptable', `${rgCarte('p-lien-mois', info('lienmois.quoi'), 'Pour un comptable qui n\'est pas sur SkanFact : il ouvre le lien sans compte et télécharge les fichiers du mois. Le lien vaut 30 jours, et tu vois quand il l\'ouvre.')}<div id="lien-mois-panel"></div></div>`, ordre('comptable') + 2) : ''}
         ${sec('compte', `${rgCarte('p-compte')}<div id="compte-panel"></div></div>${rgCarte('p-appareils', '', 'Retire un appareil perdu : il est déconnecté tout de suite.')}<div id="appareils-panel"></div></div>`, ordre('compte'))}
         ${visibles.includes('equipe') ? sec('equipe', `${rgCarte('p-equipe', info('set.equipe'))}<div id="equipe-panel"></div></div>`, ordre('equipe')) : ''}
         ${visibles.includes('abonnement') ? sec('abonnement', `${rgCarte('p-abonnement', info('set.abonnement'))}<div id="abonnement-panel"></div></div>`, ordre('abonnement')) : ''}
@@ -961,6 +1057,7 @@
     if ($('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
     if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
     if ($('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
+    if ($('#lien-mois-panel')) dessinerLiensDuMois($('#lien-mois-panel'));
     if ($('#services-panel')) void bridge.dessinerServices($('#services-panel'));
     if ($('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
     if ($('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));

@@ -25,6 +25,7 @@ const MATRICE: Record<string, string[]> = {
   'socle.cabinet.choisir':        ['✓', '—', '—', '—', '—', '—', '—', '—', '—'],
   'socle.support.autoriser':      ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.export_complet':         ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
+  'socle.lien_du_mois.partager':  ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.sauvegardes.voir':       ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.sauvegardes.demander':   ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],
   'socle.audit.lire':             ['✓', '✓', '—', '—', '—', '—', '—', '—', '—'],

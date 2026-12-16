@@ -36500,12 +36500,12 @@ prouver $'V10IW les salaires payés ne répondent pas à la demande du cabinet' 
       return true;
     } catch { return false; }
   };
-})();' \
+  // (1.390.320) Le lien du mois, pour un comptable' \
   $'      if (!ouverte) return false;
       return true;
     } catch { return false; }
   };
-})();' \
+  // (1.390.320) Le lien du mois, pour un comptable' \
   $'les salaires du mois marqués payés répondent à la demande du cabinet'
 prouver $'V10IX un dépôt annulé puis refait perd la date du premier dépôt' base/migrations/0258_premier_depot_de_la_declaration.sql \
   $'      premier_depot_le = coalesce(premier_depot_le, p_le),' \
@@ -36996,6 +36996,33 @@ prouver $'V10NZ le cabinet sans droit de lire les déclarations sociales du clie
 prouver $'V10O0 les Échéances du cabinet ne lisent pas la CNSS notée par le client' serveur/cabinet/classeur.ts \
   $"where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]\$'" $"where false" \
   $'la carte CNSS du dernier trimestre ne vise que l\'employeur'
+prouver $'V11A le lien du mois s\'ouvre passé ses 30 jours' base/migrations/0264_lien_du_mois.sql \
+  $'expire_le > p_maintenant;\n  if not found then return null;' $'true;\n  if not found then return null;' \
+  $'Amira crée le lien de novembre'
+prouver $'V11B un fichier du lien se télécharge passé ses 30 jours' base/migrations/0264_lien_du_mois.sql \
+  $'expire_le > p_maintenant;\n  if not found then return; end if;' $'true;\n  if not found then return; end if;' \
+  $'Amira crée le lien de novembre'
+prouver $'V11C l\'ouverture de la page du lien pas notée' base/migrations/0264_lien_du_mois.sql \
+  $'  insert into socle.lien_du_mois_ouverture (lien, entreprise, le, quoi) values (l.id, l.entreprise, p_maintenant, null);\n' '' \
+  $'Amira crée le lien de novembre'
+prouver $'V11D un lien retiré garde ses fichiers' serveur/lien-du-mois.ts \
+  $'      await tx.query(\'delete from socle.lien_du_mois_fichier where lien = $1\', [params.lien]);\n' '' \
+  $'retiré d\'un geste, il ne s\'ouvre plus'
+prouver $'V11E un fichier s\'ajoute à un lien déjà envoyé' serveur/lien-du-mois.ts \
+  $'      if (l.publie_le) return { statut: 409, corps: { motif: motif(\'lien_du_mois.publie\') } };\n      const contenu' $'      const contenu' \
+  $'Amira crée le lien de novembre'
+prouver $'V11F un lien publié se republie (un second jeton)' serveur/lien-du-mois.ts \
+  $'      if (l.publie_le) return { statut: 409, corps: { motif: motif(\'lien_du_mois.publie\') } };\n      const f = ' $'      const f = ' \
+  $'Amira crée le lien de novembre'
+prouver $'V11G un lien pas encore envoyé se liste' serveur/lien-du-mois.ts \
+  $'where l.entreprise = $1 and l.publie_le is not null order by' $'where l.entreprise = $1 order by' \
+  $'Amira crée le lien de novembre'
+prouver $'V11H le lien du mois sans les PDF des factures' modules/socle/ecrans/entreprise/reglages.js \
+  $'    ventes.map(r => docById(r.id)).filter(Boolean).forEach(' $'    ventes.map(r => docById(r.id)).filter(() => false).forEach(' \
+  $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V11I « Retirer » offert sur un lien déjà retiré' modules/socle/ecrans/entreprise/reglages.js \
+  $'${!l.retireLe && l.expireLe > maintenant ? ' $'${l.expireLe > maintenant ? ' \
+  $'Amira envoie le lien du mois fini à son comptable'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

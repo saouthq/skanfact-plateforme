@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!-- Le lien du mois (1.390.320 ; docs/cadrage/00-les-trois-parcours.md § 4 ter) : le jeton est dans le fragment « # »,
+       que le navigateur n'envoie jamais ; il part au serveur dans le corps d'une requête. -->
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'">
+  <title>Les fichiers du mois</title>
+  <link rel="stylesheet" href="lien.css">
+  <script src="lien.js" defer></script>
+</head>
+<body>
+  <main id="lien" aria-live="polite"><p class="attente">Ouverture du lien…</p></main>
+</body>
+</html>

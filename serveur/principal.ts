@@ -43,6 +43,7 @@
 //   SKANFACT_MESURES_MS      le rythme où le serveur range ses mesures dans la base (60 000 par défaut ;
 //                            serveur/service/collecte.ts)
 
+import { routesLienDuMois } from './lien-du-mois.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -299,7 +300,7 @@ export function routesDuServeur(ctx: Contexte, options: { veille: string | null;
   declarerGestesCompta();
   declarerGestesMessagerie();
   declarerGestesSupport();
-  return [...routesSocle(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
+  return [...routesSocle(ctx), ...routesLienDuMois(ctx), ...routesGroupe(ctx), ...routesVentes(ctx), ...routesCaisse(), ...routesAchats(ctx), ...routesPaie(ctx), ...routesCompta(ctx),
     ...routesCabinet(ctx), ...routesClasseur(ctx), ...routesV10(ctx), ...routesPiecesJointes(), ...routesPartenaires(ctx), ...routesMessagerie(ctx), ...routesSupport(ctx), ...routesSauvegardes(ctx), ...routesAbonnement(ctx), ...routesAbonnementCabinet(ctx), ...routesConsole(ctx, options),
     ...routesMessageClients(ctx.maintenant), ...routesLectureSeule(ctx), ...routesVersionMinimale(ctx), ...routesReglagesDistants(ctx), ...routesAdressesConsole(ctx), ...routesNouveautes(ctx), ...routesPdf(ctx)];
 }

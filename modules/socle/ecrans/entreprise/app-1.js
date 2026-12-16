@@ -16020,6 +16020,7 @@
     'p-cabinet': { onglet: 'comptable', titre: 'Ton cabinet', mots: 'cabinet comptable expert code confier mandat livres relier' },
     // (plateforme) 1.75.0 — « Ton comptable » (une adresse) et « Ton cabinet » (un code) : le premier dit ce qu'il fait.
     'p-comptable': { onglet: 'comptable', titre: 'Envoyer tes écritures par e-mail', mots: 'comptable email adresse envoyer journaux ecritures' },
+    'p-lien-mois': { onglet: 'comptable', titre: 'Le lien du mois pour ton comptable', mots: 'lien mois comptable envoyer fichiers factures journaux fec whatsapp' },
     'p-compte': { onglet: 'compte', titre: 'Toi', mots: 'compte adresse email e-mail mail courriel mot de passe changer modifier nom code telephone authentification double secours activer desactiver appareil verifier quitter ceder supprimer fermer' },
     'p-appareils': { onglet: 'compte', titre: 'Tes appareils', mots: 'appareil ordinateur telephone perdu vole retirer session connexion hors ligne copie' },
     'p-equipe': { onglet: 'equipe', titre: 'Ton équipe', mots: 'equipe inviter invitation collaborateur salarie vendeur commercial caissier caissiere magasinier comptabilite paie lecture acces role droits retirer membre personne', visible: () => equipeVisible() },

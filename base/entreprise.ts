@@ -223,6 +223,9 @@ export const CLASSEMENT: Record<string, Classe> = {
   // Ce qu'un appareil retiré a remis (0044) : à l'entreprise, décidé ou non.
   'socle.quarantaine': { classe: 'entreprise' },
   'ventes.lien': { classe: 'hors', raison: 'un lien de l\'espace client est une clé d\'accès : il ne quitte jamais la plateforme, on en redonne un' },
+  'socle.lien_du_mois': { classe: 'hors', raison: 'le lien du mois pour un comptable hors SkanFact (1.390.320) est une clé d\'accès qui vaut 30 jours : il ne quitte jamais la plateforme, on en redonne un' },
+  'socle.lien_du_mois_fichier': { classe: 'hors', raison: 'les fichiers figés d\'un lien du mois : des exports de ce que l\'entreprise garde déjà, refaits par un nouveau lien' },
+  'socle.lien_du_mois_ouverture': { classe: 'hors', raison: 'les ouvertures d\'un lien du mois, qui ne part pas avec l\'entreprise' },
   'ventes.prestataire': { classe: 'hors', raison: 'la clé du prestataire de paiement est scellée par le coffre de CE serveur : elle se repose après une restauration' },
   'ventes.paiement_en_ligne': { classe: 'entreprise' },
   'ventes.efacture': { classe: 'entreprise' },

@@ -25,6 +25,7 @@ declarerTextes({
 
   // ── Ce qu'un champ a de travers (les vérifications des données reçues) ──────────────────────
   'champ.manquant': 'il manque',
+  'champ.nom_de_fichier': 'un nom de fichier, sans « / » ni point au début',
   'champ.type': 'ce n\'est pas le bon genre de valeur',
   'champ.trop_court': 'il faut au moins {min} caractères',
   'champ.vide': 'ce champ ne peut pas rester vide',
@@ -236,6 +237,13 @@ declarerTextes({
   'geste.socle.cabinet.choisir': 'choisir le cabinet ou arrêter son mandat',
   'geste.socle.support.autoriser': 'accorder un accès au support',
   'geste.socle.export_complet': 'exporter toute l\'entreprise',
+  'geste.socle.lien_du_mois.partager': 'donner à un comptable le lien des exports d\'un mois',
+  'lien_du_mois.invalide': 'ce lien n\'est plus valable (retiré, ou passé ses 30 jours) : demande un nouveau lien à l\'entreprise qui te l\'a envoyé',
+  'lien_du_mois.mois_a_venir': 'le mois {mois} n\'est pas encore commencé : le lien se donne pour un mois commencé ou fini',
+  'lien_du_mois.publie': 'ce lien est déjà envoyé : ses fichiers ne changent plus. Crée un nouveau lien pour un mois corrigé',
+  'lien_du_mois.vide': 'ce lien n\'a encore aucun fichier : rien à envoyer',
+  'lien_du_mois.trop_lourd': 'les fichiers de ce lien dépassent {limite} Mo : le lien ne les reçoit pas',
+  'lien_du_mois.trop_de_fichiers': 'un lien porte au plus {limite} fichiers',
   'geste.socle.sauvegardes.voir': 'voir les sauvegardes de l\'entreprise',
   'geste.socle.sauvegardes.demander': 'demander de revenir à une minute passée',
   // Les sauvegardes, vues de l'entreprise (lot Fonctions 3 ; docs/sauvegardes-ecran.md).

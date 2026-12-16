@@ -1730,6 +1730,32 @@ export interface BaseDeDonnees {
     courriel: string | null;
     courriel_le: Date | null;
   };
+  'socle.lien_du_mois': {
+    id: Generated<string>;
+    entreprise: string;
+    mois: string;
+    jeton_empreinte: string;
+    cree_par: string;
+    cree_le: Date;
+    expire_le: Date;
+    publie_le: Date | null;
+    retire_le: Date | null;
+    retire_par: string | null;
+  };
+  'socle.lien_du_mois_fichier': {
+    lien: string;
+    entreprise: string;
+    nom: string;
+    type: string;
+    contenu: Buffer;
+  };
+  'socle.lien_du_mois_ouverture': {
+    id: Generated<bigint>;
+    lien: string;
+    entreprise: string;
+    le: Date;
+    quoi: string | null;
+  };
   'socle.maillon': {
     entreprise: string;
     cle: string;

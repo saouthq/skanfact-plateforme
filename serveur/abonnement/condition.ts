@@ -43,6 +43,8 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'socle.sauvegardes.demander': 'ouvert',
   'socle.cles_api.gerer': 'ouvert',
   'socle.avis.gerer': 'ouvert',
+  // (1.390.320) Le lien du mois donne à son comptable ce qui existe déjà : jamais de données en otage.
+  'socle.lien_du_mois.partager': 'ouvert',
   // Le dossier de la v10 : l'écran y retient la création avant le geste ; une modification reste permise (6.4.0 :
   // une faute de frappe se corrige toujours), et un paiement se note sur une pièce déjà émise.
   'socle.dossier.modifier': 'ouvert',
