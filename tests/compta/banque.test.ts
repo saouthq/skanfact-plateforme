@@ -133,6 +133,31 @@ describe('la banque', () => {
     expect((await releves(d.ent, d.assistant, 2026)).length).toBe(1);
   });
 
+  it('le second envoi qui passe le contrôle pendant que le premier s\'écrit : il attend, puis se refuse par la phrase du doublon, jamais une panne', async () => {
+    // (1.390.303) Le test ci-dessus dépend de la vitesse du serveur : quand les deux envois ne se croisent pas, le second
+    // tombe sur le contrôle de la fonction, et le refus de la contrainte n'est jamais joué (la grande vérification du
+    // 16/12/2026 l'a laissé vert sur son défaut). Ici le croisement est forcé : un premier import tient la ligne sans la
+    // valider, le second passe le contrôle (il ne la voit pas encore) et attend sur l'unicité ; le premier validé, il bute.
+    const d = await dossier();
+    const premier = new pg.Client({ connectionString: inject('pgAdmin') });
+    await premier.connect();
+    try {
+      await premier.query('begin');
+      await premier.query(`insert into compta.releve (entreprise, annee, compte, banque, du, au, solde_debut, solde_fin, fichier, empreinte, importe_par)
+        values ($1, 2026, '532', 'BIAT', '2026-03-02', '2026-03-10', 10000500, 10405625, 'releve-mars.csv', $2, $3)`, [d.ent, MARS.empreinte, d.assistant.utilisateur]);
+      const second = importer(d.ent, d.assistant, MARS);
+      await expect.poll(async () => Number((await admin.query(`select count(*) n from pg_stat_activity where wait_event_type = 'Lock' and query like '%importer_releve%'`)).rows[0].n), { timeout: 15_000 }).toBeGreaterThan(0);
+      await premier.query('commit');
+      const r = await second;
+      expect(r.statut).toBe(403);
+      expect(String(r.corps.motif)).toMatch(/^Ce fichier vient d'être importé : le second envoi n'a rien ajouté/);
+    } finally {
+      await premier.query('rollback').catch(() => undefined);
+      await premier.end();
+    }
+    expect((await releves(d.ent, d.assistant, 2026)).length).toBe(1);
+  });
+
   it('un rapprochement : une ligne du relevé, une ligne d\'écriture du même compte, qui ne répond que d\'elle ; un brouillard qui change le fait tomber ; tout se défait, le relevé se retire', async () => {
     const d = await dossier();
     const e1 = await saisir(d.ent, d.assistant, '2026-03-02', 'VIR-1', [['532', '1190,250', ''], ['411', '', '1190,250']]);

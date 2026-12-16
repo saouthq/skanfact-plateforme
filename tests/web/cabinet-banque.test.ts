@@ -177,6 +177,11 @@ describe('la banque, à la souris', () => {
     await fenetre.locator('[name=retenir]').check();
     await fenetre.locator('[name=motif]').fill('STEG');
     await fenetre.getByRole('button', { name: 'Créer le brouillard' }).click();
+    // (1.390.303) Trois appels se suivent (l'écriture, la règle, le rapprochement) : la fenêtre se ferme quand le dernier a
+    // répondu, ou garde l'erreur dans sa case. On attend l'un ou l'autre et on lit l'erreur, s'il y en a une — la grande
+    // vérification du 16/12/2026, sur une machine chargée, n'avait vu qu'un rapprochement encore vide au bout de 10 s.
+    await expect.poll(async () => (await fenetre.isVisible().catch(() => false))
+      ? ((await fenetre.locator('#bf-err').isVisible().catch(() => false)) ? `erreur : ${await fenetre.locator('#bf-err').innerText()}` : 'ouverte') : 'fermée', { timeout: 30_000 }).toBe('fermée');
     // (1.343.0) Plus de message en bas de l'écran : c'était la dernière ligne, et la carte du mois rapproché le dit.
     await expect.poll(async () => (await releves(cafe, associe))[0]?.lignes[1]?.rapprochement?.niveau ?? '', { timeout: 10_000 }).toBe('certain');
     const lu = (await releves(cafe, associe))[0];

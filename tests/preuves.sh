@@ -27981,7 +27981,7 @@ prouver 'four 1.356.2 i : la durée de la famille, gardée telle quelle, se dit 
   'f.touchee && !(f.category && Number(f.years) === Number(C.assetClassYears(f.category)))' 'f.touchee' \
   "$PS13562"
 prouver 'four 1.356.2 j : au kilomètre, la pièce suivante s'\''invente d'\''après le numéro du fournisseur' 'modules/socle/ecrans/cabinet/app-2.js' \
-  'e.journal === journal && e.source !== '\''skanfact'\'' && e.source !== '\''an'\'' && /' 'e.journal === journal && /' \
+  'e.journal === journal && e.source !== '\''skanfact'\'' && e.source !== '\''an'\'' && /|||    if (tiers.size < 2) return '\'''\'';' 'e.journal === journal && /|||' \
   "$PS13562"
 prouver 'four 1.356.2 k : une liste d'\''une fenêtre passe sous sa flèche' 'web/public/plateforme/charte.css' \
   '#modal-root .modal select:not([multiple]):not([size]):not([data-natif]) { padding-inline-end: 30px; }' '#modal-root .modal select:not([multiple]):not([size]):not([data-natif]) { }' \
@@ -30497,7 +30497,7 @@ prouver $'console 1.384.1 b : « Équipe » ouvre « Ton compte » sans le dire'
 
 prouver $'banque 1.384.2 a : le double clic sur Importer tombe en panne' serveur/compta/banque.ts \
   $"pg.code === '23505' && pg.constraint === 'releve_entreprise_empreinte_key' ? new Refus('compta.releve_double') : e" $"e" \
-  $'deux envois du même relevé au même instant (un double clic) : un seul s\'importe, l\'autre est refusé par une phrase, jamais une panne'
+  $'le second envoi qui passe le contrôle pendant que le premier s\'écrit : il attend, puis se refuse par la phrase du doublon, jamais une panne'
 
 prouver $'banque 1.384.3 a : le 32/13 est pris pour une date' modules/socle/moteur/compta-1.js \
   $" || !jourQuiExiste(date)) { ignorees.push(" $") { ignorees.push(" \
@@ -32778,7 +32778,7 @@ prouver "la liste des cabinets qui tait le code exigé" serveur/cabinet/routes.t
   'o.code_exige "codeExige", ' "" \
   "un associé demande un code à chaque comptable, et ne le demande plus"
 prouver "la case ouverte à une collaboratrice" modules/socle/ecrans/cabinet/app-2.js \
-  "\${equipe.codeExige ? ' checked' : ''}\${g.ok ? '' : ' disabled'}>" "\${equipe.codeExige ? ' checked' : ''}>" \
+  "\${equipe.codeExige ? ' checked' : ''}\${g.ok ? '' : ' disabled'}>|||if (!estAssocie()) ['cabinet', 'compta'].forEach(pane => {" "\${equipe.codeExige ? ' checked' : ''}>|||if (false) ['cabinet', 'compta'].forEach(pane => {" \
   "puis ne le demande plus ; la collaboratrice voit la case fermée"
 prouver "la case cochée qui ne dit rien au serveur" modules/socle/ecrans/cabinet/app-2.js \
   "        await api.exigerCode(voulu);
