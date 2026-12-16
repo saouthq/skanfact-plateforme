@@ -38,6 +38,7 @@
   "collections": [
     "documents",
     "etatsImpayes",
+    "ventesAvant",
     "recurring",
     "templates",
     "snippets",

@@ -47,6 +47,14 @@ const LISTE = zip({
     <row r="3">${t('A3', 'Raison sociale')}${t('B3', 'Matricule fiscal')}</row>
     <row r="4">${t('A4', 'Kamel Matériaux')}${t('B4', '1234567A/M/000')}</row><row r="5">${t('A5', 'Sfax Peinture')}</row></sheetData></worksheet>`,
 });
+// (1.390.298) Ses factures de vente d'avant SkanFact.
+const VENTES = zip({
+  'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Ventes 2025" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1">${t('A1', 'Client')}${t('B1', 'Facture')}${t('C1', 'Date')}${t('D1', 'TTC')}</row>
+    <row r="2">${t('A2', 'Café du Port')}${t('B2', 'F-2025-120')}${t('C2', '20/12/2025')}${t('D2', '1 191,000')}</row>
+    <row r="3">${t('A3', 'Café du Port')}${t('B3', 'F-2025-121')}${t('C3', '28/12/2025')}${t('D3', '500,000')}</row></sheetData></worksheet>`,
+});
 const PLAN: PlanIA = { nature: 'achats', vu: 'un registre de 4 achats d\'octobre 2026', caseDuTotal: 'Achats 2026!F7', remarques: [],
   onglets: [{ nom: 'Achats 2026', premiereLigne: 2, derniereLigne: 5, lignesExclues: [], colonnes: { date: 'A', fournisseur: 'B', matricule: '', numero: 'C', objet: '', ht: 'D', tva: 'E', timbre: '', ttc: 'F', paye: 'G', echeance: '' } }] };
 
@@ -60,10 +68,13 @@ describe('importer des achats avec l\'IA, à la souris', () => {
   // (1.390.297) Une liste de fournisseurs (sa ligne de titres sous un titre de page) : l'IA la reconnaît comme telle.
   const PLAN_FOURNISSEURS: PlanIA = { nature: 'fournisseurs', vu: 'une liste de 2 fournisseurs', caseDuTotal: '', remarques: [],
     onglets: [{ nom: 'Achats 2026', premiereLigne: 4, derniereLigne: 5, lignesExclues: [], colonnes: { date: '', fournisseur: 'A', matricule: 'B', numero: '', objet: '', ht: '', tva: '', timbre: '', ttc: '', paye: '', echeance: '' } }] };
+  const PLAN_VENTES: PlanIA = { nature: 'ventes', vu: 'les ventes de décembre 2025', caseDuTotal: '', remarques: [],
+    onglets: [{ nom: 'Ventes 2025', premiereLigne: 2, derniereLigne: 3, lignesExclues: [], colonnes: { date: 'C', fournisseur: 'A', matricule: '', numero: 'B', objet: '', ht: '', tva: '', timbre: '', ttc: 'D', paye: '', echeance: '' } }] };
   const importIA: AppelImport = async (r) => {
     const vu = JSON.stringify(r.contenu);
     envois.push(vu);
-    return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(vu.includes('Raison sociale') ? PLAN_FOURNISSEURS : PLAN) }] };
+    const plan = vu.includes('Raison sociale') ? PLAN_FOURNISSEURS : vu.includes('Ventes 2025') ? PLAN_VENTES : PLAN;
+    return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(plan) }] };
   };
   const ia: AppelIA = async () => ({ stop_reason: 'end_turn', content: [] });
   beforeAll(async () => {
@@ -184,6 +195,32 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     await p.locator('#imp-ok').click();
     await expect.poll(async () => (await objets()).filter((o) => o.collection === 'suppliers').map((o) => o.contenu.name).sort(), { timeout: 15_000 })
       .toEqual(['Kamel Matériaux', 'Le Glacon', 'Sfax Peinture']);
+
+    // (1.390.298) Ses ventes de décembre 2025, d'avant SkanFact : à part, ni TVA ni journal ; dans la fiche du client.
+    const ventesF = path.join(path.dirname(fichier), 'ventes-2025.xlsx');
+    fs.writeFileSync(ventesF, VENTES);
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    const choixV = p.waitForEvent('filechooser');
+    await p.locator('#import-ia').click();
+    await (await choixV).setFiles(ventesF);
+    await p.locator('#modal-root .modal').filter({ hasText: 'Importer « ventes-2025.xlsx » avec l\'IA ?' }).getByRole('button', { name: 'Importer avec l\'IA' }).click();
+    const relV = p.locator('#modal-root .modal').filter({ has: p.locator('#iva-lignes') });
+    await expect.poll(() => relV.isVisible(), { timeout: 20_000 }).toBe(true);
+    expect(net(await relV.locator('h2').innerText())).toBe('Importer 2 factures d\'avant SkanFact de « ventes-2025.xlsx »');
+    expect(net(await relV.locator('#iva-regle').innerText())).toContain('Elles gardent leur numéro, et ne comptent ni dans ta TVA ni dans ton journal des ventes');
+    // Le fichier ne dit pas lesquelles sont payées : Amira dit que la seconde… toutes restent à encaisser.
+    await relV.locator('#iva-payees').selectOption('non');
+    await expect.poll(async () => net(await relV.locator('#iva-lignes tbody tr').first().innerText())).toContain('reste 1 191,000');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-ventes-avant-relecture.png') });
+    await relV.locator('#iva-go').click();
+    await expect.poll(async () => net((await p.locator('#toast').textContent()) ?? '')).toContain('2 factures d\'avant SkanFact importées, 1 client créé.');
+    await expect.poll(async () => (await objets()).filter((o) => o.collection === 'ventesAvant').length, { timeout: 15_000 }).toBe(2);
+    expect((await objets()).filter((o) => o.collection === 'documents')).toEqual([]);
+    const port = (await objets()).find((o) => o.collection === 'clients' && o.contenu.name === 'Café du Port');
+    await p.evaluate((id) => { location.hash = `#/client/${id}`; }, String(port?.cle));
+    await p.locator('.cf-onglets [data-onglet="avant"]').click();
+    await expect.poll(async () => net(await p.locator('#cf-avant-t').innerText().catch(() => ''))).toMatch(/^2 factures d'avant SkanFact · 1 691,000 (DT|TND) · 1 691,000 (DT|TND) restaient à encaisser$/);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-ventes-avant-fiche.png') });
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 180_000);

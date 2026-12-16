@@ -36764,6 +36764,20 @@ prouver $'V10LN la liste reconnue par l\'IA qui n\'ouvre pas l\'import de sa pag
   $'    if (PAGE[r.nature] && r.texte) {' $'    if (false) {' \
   $'Amira importe son registre Excel'
 
+# (1.390.298) Les factures de vente d'avant SkanFact : à part, ni journal ni TVA ; dans la fiche du client.
+prouver $'V10LO une facture d\'avant au numéro d\'une facture émise, importée' modules/socle/moteur/core-2.js \
+  $'const emise = (data.documents || []).find(' $'const emise = null && (data.documents || []).find(' \
+  $'déjà importée, ou au numéro d\'une facture émise dans SkanFact'
+prouver $'V10LP les factures d\'avant rangées parmi les pièces émises' modules/socle/moteur/core-2.js \
+  $'data.ventesAvant.push(v); crees.ventes.push(v.id);' $'data.documents.push(v); crees.ventes.push(v.id);' \
+  $'écrire : à part des pièces émises'
+prouver $'V10LQ « payées » choisi par la personne, ignoré' modules/socle/moteur/core-2.js \
+  $'const paye = l.paye == null ? !!payeesParDefaut : !!l.paye;' $'const paye = !!l.paye;' \
+  $'déjà importée, ou au numéro d\'une facture émise dans SkanFact'
+prouver $'V10LR l\'onglet « Avant SkanFact » de la fiche du client caché' modules/socle/ecrans/entreprise/app-1.js \
+  $'id !== \'avant\' || avant.liste.length' $'id !== \'avant\'' \
+  $'Amira importe son registre Excel'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

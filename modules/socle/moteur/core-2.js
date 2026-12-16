@@ -170,6 +170,81 @@
     return crees;
   }
 
+  // ---------- les factures de vente d'avant SkanFact (1.390.298 ; décision du 16/12/2026) ----------
+  // Une collection À PART (`ventesAvant`), jamais `documents` : une facture d'avant garde son numéro d'origine, n'est ni
+  // renumérotée, ni réémise, ni scellée, ni dans le journal des ventes, ni dans la TVA (déclarée ailleurs). Elle se lit dans
+  // la fiche du client et les statistiques ; son reste à payer (`reste`) se suit. Le plan, comme celui des achats : chaque
+  // ligne lue devient une facture d'avant neuve, DÉJÀ là (même client, même numéro, déjà importée ou émise dans SkanFact),
+  // ou À VÉRIFIER (un doute du serveur, une date à venir, la même pièce deux fois dans le fichier).
+  // `payeesParDefaut` : ce que vaut une ligne dont le fichier ne dit pas si elle est payée (la personne le choisit).
+  function planImportVentesAvant(prop, data, todayIso, payeesParDefaut) {
+    const t = todayIso || today();
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const mf = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const nombre = x => (x == null || x === '' ? null : Number(x));
+    const neufs = new Map();
+    const vus = new Set();
+    const lignes = (prop && Array.isArray(prop.lignes) ? prop.lignes : []).map(l => {
+      const raisons = (l.doutes || []).filter(d => d !== 'sans fournisseur');
+      const nomClient = String(l.fournisseur || '').trim();
+      if (!nomClient) raisons.push('sans client');
+      const connu = (data.clients || []).find(x => l.matricule && mf(x.matricule) && mf(x.matricule) === mf(l.matricule))
+        || (data.clients || []).find(x => nomClient && norm(x.name) === norm(nomClient)) || null;
+      if (!connu && nomClient && !neufs.has(norm(nomClient))) neufs.set(norm(nomClient), { name: nomClient, matricule: String(l.matricule || '').trim() });
+      const ttc = nombre(l.ttc);
+      const date = l.date || '';
+      if (date && date > t) raisons.push('sa date est à venir');
+      const numero = String(l.numero || '').trim();
+      const paye = l.paye == null ? !!payeesParDefaut : !!l.paye;
+      const vente = { id: uid(), number: numero, date: date || t, dueDate: l.echeance || '', clientId: connu ? connu.id : '', subject: String(l.objet || '').trim(),
+        ht: nombre(l.ht), tva: nombre(l.tva), timbre: nombre(l.timbre), ttc: ttc == null ? 0 : ttc, avoir: ttc != null && ttc < 0,
+        paye, payeLe: l.payeLe || '', reste: paye || ttc == null || ttc < 0 ? 0 : ttc, payments: [], source: 'import' };
+      let statut = raisons.length ? 'verifier' : 'nouveau';
+      const k = `${norm(nomClient)}|${norm(numero)}`;
+      if (numero && nomClient && vus.has(k)) { statut = 'verifier'; raisons.push('la même facture est deux fois dans le fichier'); }
+      if (numero && nomClient) vus.add(k);
+      let jumeau = '';
+      if (numero) {
+        const meme = x => norm(x.number) === norm(numero);
+        const avant = connu ? (data.ventesAvant || []).find(x => x.clientId === connu.id && meme(x)) : null;
+        const emise = (data.documents || []).find(x => (x.type === 'facture' || x.type === 'avoir') && x.number && meme(x));
+        if (avant) { statut = 'deja'; jumeau = avant.id; } else if (emise) { statut = 'deja'; jumeau = emise.id; raisons.push('ce numéro est celui d\'une facture émise dans SkanFact'); }
+      }
+      return { ou: l.ou, statut, raisons, vente, client: connu ? connu.name : nomClient, clientNeuf: !connu && !!nomClient, jumeau };
+    });
+    return { lignes, clientsNeufs: Array.from(neufs.values()) };
+  }
+
+  function appliquerImportVentesAvant(data, plan, choisis) {
+    const pris = new Set(choisis || []);
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const crees = { clients: [], ventes: [] };
+    const parNom = new Map();
+    data.ventesAvant = data.ventesAvant || []; data.clients = data.clients || [];
+    plan.lignes.forEach((l, i) => {
+      if (l.statut === 'deja' || !pris.has(i)) return;
+      const v = JSON.parse(JSON.stringify(l.vente));
+      if (!v.clientId && l.client) {
+        let c = parNom.get(norm(l.client));
+        if (!c) {
+          const neuf = (plan.clientsNeufs || []).find(n => norm(n.name) === norm(l.client)) || { name: l.client, matricule: '' };
+          c = clientVierge({ name: neuf.name, matricule: neuf.matricule });
+          data.clients.push(c); crees.clients.push(c.id); parNom.set(norm(l.client), c);
+        }
+        v.clientId = c.id;
+      }
+      v.importeLe = today();
+      data.ventesAvant.push(v); crees.ventes.push(v.id);
+    });
+    return crees;
+  }
+
+  // Ce qu'un client a acheté avant SkanFact : ses factures d'avant, leur total et ce qui en reste à payer.
+  function ventesAvantDuClient(data, clientId) {
+    const liste = (data.ventesAvant || []).filter(v => v.clientId === clientId).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    return { liste, total: round3(liste.reduce((s, v) => s + (Number(v.ttc) || 0), 0)), reste: round3(liste.reduce((s, v) => s + (Number(v.reste) || 0), 0)) };
+  }
+
   // ---------- numéros de série, garanties et parc client (4.1.0) ----------
   // Un numéro de série est une unité physique qu'on peut suivre nommément : entrée par un achat,
   // sortie chez un client, sous garantie jusqu'à une date. C'est ce qui permet de répondre à
@@ -7685,7 +7760,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats,
+    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, ventesAvantDuClient,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

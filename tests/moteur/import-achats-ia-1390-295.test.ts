@@ -85,3 +85,45 @@ describe('les lignes lues deviennent des achats', () => {
     expect((autre.purchases.at(-1) as any).payments).toEqual([]);
   });
 });
+
+// (1.390.298, décision du 16/12/2026) Les factures de vente d'avant SkanFact : une liste à part, jamais des pièces émises.
+type PlanV = { lignes: { ou: string; statut: string; raisons: string[]; vente: Record<string, any>; client: string; clientNeuf: boolean; jumeau: string }[]; clientsNeufs: { name: string; matricule: string }[] };
+const ventes = ecranDeLaPlateforme('core.js') as {
+  planImportVentesAvant: (p: unknown, data: unknown, jour: string, payees: boolean) => PlanV;
+  appliquerImportVentesAvant: (data: any, plan: PlanV, choisis: number[]) => { clients: string[]; ventes: string[] };
+  ventesAvantDuClient: (data: unknown, id: string) => { liste: unknown[]; total: number; reste: number };
+};
+describe('les factures de vente d\'avant SkanFact', () => {
+  const base = () => ({ company, clients: [{ id: 'c-port', name: 'Café du Port', matricule: '' }],
+    documents: [{ id: 'd1', type: 'facture', number: 'FAC-2026-001', clientId: 'c-port', status: 'payée', date: '2026-11-02', lines: [] }],
+    ventesAvant: [{ id: 'v0', clientId: 'c-port', number: 'F-2025-120', date: '2025-12-20', ttc: 500, reste: 0 }] });
+  const lignes = [
+    ligne({ fournisseur: 'café du port', numero: 'F-2025-121', date: '2025-12-28', ht: '1000.000', tva: '190.000', timbre: '1.000', ttc: '1191.000' }),
+    ligne({ ou: 'V!3', fournisseur: 'Café du Port', numero: 'F-2025-120', ttc: '500.000' }),
+    ligne({ ou: 'V!4', fournisseur: 'Hôtel Mahdia', numero: 'FAC-2026-001', ttc: '300.000', paye: false }),
+    ligne({ ou: 'V!5', fournisseur: 'Hôtel Mahdia', numero: '77', ttc: '250.000', paye: false }),
+  ];
+  it('déjà importée, ou au numéro d\'une facture émise dans SkanFact : déjà là ; « payée » choisie quand le fichier ne le dit pas', () => {
+    const p = ventes.planImportVentesAvant({ lignes }, base(), '2026-12-16', true);
+    expect(p.lignes.map((l) => [l.ou, l.statut, l.raisons, l.vente.clientId, l.vente.ttc, l.vente.paye, l.vente.reste])).toEqual([
+      ['Achats!2', 'nouveau', [], 'c-port', 1191, true, 0],
+      ['V!3', 'deja', [], 'c-port', 500, true, 0],
+      ['V!4', 'deja', ['ce numéro est celui d\'une facture émise dans SkanFact'], '', 300, false, 300],
+      ['V!5', 'nouveau', [], '', 250, false, 250],
+    ]);
+    // Le fichier ne disait rien de la première : « elles restent toutes à encaisser » la laisse à encaisser.
+    expect(ventes.planImportVentesAvant({ lignes }, base(), '2026-12-16', false).lignes[0]?.vente.reste).toBe(1191);
+    expect(p.clientsNeufs).toEqual([{ name: 'Hôtel Mahdia', matricule: '' }]);
+  });
+  it('écrire : à part des pièces émises (rien dans `documents`), le client neuf une fois ; la fiche du client les additionne', () => {
+    const data = base();
+    const plan = ventes.planImportVentesAvant({ lignes }, data, '2026-12-16', true);
+    const crees = ventes.appliquerImportVentesAvant(data, plan, [0, 1, 2, 3]);
+    expect(crees.ventes).toHaveLength(2);
+    expect(crees.clients).toHaveLength(1);
+    expect(data.documents).toHaveLength(1);
+    expect(ventes.ventesAvantDuClient(data, 'c-port')).toMatchObject({ total: 1691, reste: 0 });
+    const mahdia = (data.clients as { id: string; name: string }[]).find((c) => c.name === 'Hôtel Mahdia');
+    expect(ventes.ventesAvantDuClient(data, mahdia?.id ?? '')).toMatchObject({ total: 250, reste: 250 });
+  });
+});

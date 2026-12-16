@@ -12543,7 +12543,7 @@
   // (relancer s'il est en retard, sinon la prochaine pièce), les bandeaux qui disent ce qui presse, cinq onglets (documents,
   // paiements, relances, affaires et contrats, matériel) et, à droite, ses coordonnées, ses conditions et ses notes.
   const ficheClientState = { id: '', onglet: 'pieces' };
-  const CF_ONGLETS = [['pieces', 'Documents'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['affaires', 'Affaires et contrats'], ['materiel', 'Matériel installé']];
+  const CF_ONGLETS = [['pieces', 'Documents'], ['paiements', 'Paiements'], ['relances', 'Relances'], ['affaires', 'Affaires et contrats'], ['materiel', 'Matériel installé'], ['avant', 'Avant SkanFact']];
   const cfMois = iso => { const m = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']; return iso ? `${m[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}` : ''; };
   // Archiver : le client sort de la liste et des choix d'une pièce ; ses documents restent. « Annuler » le remet.
   function archiverClient(c, refaire) {
@@ -12627,7 +12627,9 @@
     if (etranger) bandeaux.push(`<div class="banner info"><span><b>Client à l'étranger : ses pièces sont en ${h(c.currency)}${c.lang === 'en' ? ' et en anglais' : ''}</b> — ce qu'il doit se lit ici converti en ${h(symboleDevise(cur))}. La mention qui justifie l'exonération et le timbre d'une facture à l'export : À VÉRIFIER avec ton comptable.</span></div>`);
     if (!c.matricule && !etranger) bandeaux.push(`<div class="banner" id="cf-mf"><span><b>Son matricule fiscal manque</b> — le brouillon s'écrit sans lui ; à l'émission, El Fatoora le demandera. Pour un particulier, c'est son numéro de CIN.</span>${peutEcrire ? '<button type="button" class="btn" data-modifier>Compléter la fiche</button>' : ''}</div>`);
 
-    const nbOnglet = { pieces: docs.length, paiements: paiements.length, relances: late.length, affaires: affaires.length + contrats.length, materiel: parc.length };
+    // (1.390.298) Ses factures d'avant SkanFact (importées) : un onglet à elles, seulement s'il en a.
+    const avant = C.ventesAvantDuClient(data, c.id);
+    const nbOnglet = { pieces: docs.length, paiements: paiements.length, relances: late.length, affaires: affaires.length + contrats.length, materiel: parc.length, avant: avant.liste.length };
     const vide = (t, p, gestes) => `<div class="cf-vide"><b>${t}</b><span>${p}</span>${gestes || ''}</div>`;
     let fpPaiements, fpRetards, fpRelances, fpAffaires, fpContrats, fpMateriel;
     function ongletPaiements() {
@@ -12669,6 +12671,14 @@
           return `<tr class="clic" data-rid="${h(r.id)}"><td><b>${h(objetDeContrat(r) || 'Contrat')}</b></td><td>${h((C.PERIODS.find(x => x[0] === r.every) || [])[1] || '')}</td><td class="nw">${r.active === false ? '<span class="mu">suspendu</span>' : C.fmtDate(r.nextDate)}</td><td class="r">${C.money(ht, r.currency || cur)}</td><td><span class="badge ${r.active !== false ? 'b-due' : ''}">${r.active !== false ? 'actif' : 'suspendu'}</span></td></tr>`; }).join('')}
         </tbody></table></div>${fpContrats.pied('contrat')}` : ''}
         ${gestes}`;
+    }
+    function ongletAvant() {
+      if (!avant.liste.length) return vide('Aucune facture d\'avant SkanFact', 'Les factures que tu lui faisais avant SkanFact s\'importent avec l\'IA, depuis Achats et dépenses › « Importer avec l\'IA ».');
+      return `<div class="cf-o-t"><span class="mu" id="cf-avant-t">${pl(avant.liste.length, 'facture')} d'avant SkanFact · ${mo(avant.total)}${avant.reste > 0.0005 ? ` · <b>${mo(avant.reste)}</b> restaient à encaisser` : ' · toutes payées'}</span></div>
+        <div class="scroll-x"><table class="cf-mini" id="cf-avant"><thead><tr><th>Date</th><th>N°</th><th>Objet</th><th class="r">TTC</th><th class="r">Reste</th></tr></thead><tbody>
+        ${avant.liste.map(v => `<tr><td class="nw">${h(C.fmtDate(v.date))}</td><td>${h(v.number || '—')}</td><td>${h(v.subject || '')}</td><td class="r num nw">${mo(Number(v.ttc) || 0)}</td><td class="r num nw">${Number(v.reste) > 0.0005 ? mo(Number(v.reste)) : '—'}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="cf-pied">${lfIc('aide', 13)} Importées avec leur numéro d'origine : elles ne comptent ni dans ta TVA ni dans ton journal des ventes (elles ont été déclarées avant SkanFact).</p>`;
     }
     function ongletMateriel() {
       if (!parc.length) return vide('Aucun matériel suivi chez ce client', 'Un article suivi par numéro de série, livré sur une de ses pièces, vient ici tout seul, avec sa garantie.');
@@ -12729,8 +12739,8 @@
         <div class="actions">${secondaire}${releveSec}<button type="button" class="row-menu-btn btn ico" data-rowmenu="CL:${h(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       ${bandeaux.length ? `<div class="cf-bandeaux">${bandeaux.join('')}<div id="cf-ttn"></div></div>` : '<div class="cf-bandeaux"><div id="cf-ttn"></div></div>'}
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
-        <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${CF_ONGLETS.map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'relances' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
-        <div class="cf-onglet" id="cf-onglet">${st.onglet === 'pieces' ? `<div id="cl-docs"></div>` : { paiements: ongletPaiements, relances: ongletRelances, affaires: ongletAffaires, materiel: ongletMateriel }[st.onglet]()}</div>
+        <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${CF_ONGLETS.filter(([id]) => id !== 'avant' || avant.liste.length).map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'relances' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
+        <div class="cf-onglet" id="cf-onglet">${st.onglet === 'pieces' ? `<div id="cl-docs"></div>` : { paiements: ongletPaiements, relances: ongletRelances, affaires: ongletAffaires, materiel: ongletMateriel, avant: ongletAvant }[st.onglet]()}</div>
       </div></div><div class="cf-droite">${droite}</div></div>`;
 
     const refaire = () => render(true);
@@ -18368,6 +18378,8 @@
       importerTableau(PAGE[r.nature], () => render(), r.texte);
       return;
     }
+    // (1.390.298) Des factures de vente d'avant SkanFact : elles entrent à part (ni journal, ni TVA), décision du 16/12/2026.
+    if (r.nature === 'ventes' && (r.lignes || []).length) { relireImportVentesAvant(r, f.name); return; }
     if (r.nature !== 'achats' || !(r.lignes || []).length) {
       infoDialog(`L'IA voit ${r.vu || 'autre chose'}`, r.nature !== 'achats'
         ? `Ce sont ${NATURES[r.nature] || NATURES.autre}, pas des achats : rien n'a été importé. ${r.nature === 'clients' || r.nature === 'fournisseurs' || r.nature === 'articles' ? 'Leur page a son « Importer depuis un tableur ».' : ''}`
@@ -18375,6 +18387,56 @@
       return;
     }
     relireImportAchats(r, f.name);
+  }
+
+  // (1.390.298) La relecture des factures de vente d'avant SkanFact (décision du 16/12/2026) : elles entrent dans une liste à
+  // part, avec leur numéro d'origine, sans jamais passer par la numérotation, le journal des ventes ni la TVA ; elles se
+  // lisent dans la fiche de chaque client. Quand le fichier ne dit pas lesquelles sont payées, la personne le choisit.
+  function relireImportVentesAvant(r, nom) {
+    if (enLecture('documents')) return toast(refusLecture('documents'), true);
+    const cur = company().currency || 'TND';
+    const sansPaye = (r.lignes || []).every(l => l.paye == null);
+    let payees = true;
+    const ETATS = { nouveau: ['Nouvelle', 'payée'], deja: ['Déjà là', ''], verifier: ['À vérifier', 'partielle'] };
+    modal(`<h2>Importer ${pl(r.lignes.length, 'facture')} d'avant SkanFact de « ${h(nom)} »</h2>
+      <p class="muted">L'IA voit ${h(r.vu || 'des factures de vente')}. ${r.moteur === 'classeur' ? 'Les montants sont pris dans les cases de ton fichier.' : 'Les montants sont lus sur ta photo : vérifie-les.'}</p>
+      <div class="bandeau info" id="iva-regle">${lfIc('aide', 18)}<span class="txt"><b>Elles gardent leur numéro, et ne comptent ni dans ta TVA ni dans ton journal des ventes</b><span>Leur TVA a été déclarée avant SkanFact. Tu les retrouves dans la fiche de chaque client.</span></span></div>
+      ${sansPaye ? `<label class="field mt" id="iva-payees-l">Ton fichier ne dit pas lesquelles sont payées<select id="iva-payees"><option value="oui">elles sont toutes payées</option><option value="non">elles restent toutes à encaisser</option></select></label>` : ''}
+      <p class="small" id="iva-neufs"></p>
+      <div id="iva-zone"></div>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="iva-go"></button></div>`,
+    (root, close) => {
+      let plan = null;
+      const coches = new Set();
+      const dessiner = () => {
+        plan = C.planImportVentesAvant(r, data, C.today(), payees);
+        if (!coches.size) plan.lignes.forEach((l, i) => { if (l.statut === 'nouveau') coches.add(i); });
+        $('#iva-neufs', root).textContent = plan.clientsNeufs.length ? `${pl(plan.clientsNeufs.length, 'client')} ${plan.clientsNeufs.length > 1 ? 'seront créés' : 'sera créé'} : ${plan.clientsNeufs.map(x => x.name).join(', ')}.` : '';
+        $('#iva-zone', root).innerHTML = `<div class="scroll-x"><table class="list compact" id="iva-lignes"><thead><tr><th></th><th>Date</th><th>Client</th><th>N°</th><th class="r">TTC</th><th>Payée</th><th>État</th></tr></thead><tbody>
+          ${plan.lignes.map((l, i) => { const [lib, ton] = ETATS[l.statut]; return `<tr data-i="${i}">
+            <td><input type="checkbox" data-iva="${i}" ${coches.has(i) && l.statut !== 'deja' ? 'checked' : ''} ${l.statut !== 'deja' ? '' : 'disabled'} aria-label="Importer la ligne ${h(l.ou)}"></td>
+            <td class="nw">${h(C.fmtDate(l.vente.date))}</td><td>${h(l.client || '—')}${l.clientNeuf ? ' <span class="badge">nouveau</span>' : ''}</td><td>${h(l.vente.number || '—')}</td>
+            <td class="r num nw">${C.money(l.vente.ttc, cur)}</td><td>${l.vente.paye ? 'oui' : `reste ${C.money(l.vente.reste, cur)}`}</td>
+            <td><span class="badge ${ton}">${lib}</span>${l.raisons.length ? `<div class="small muted">${h(l.raisons.join(' ; '))}</div>` : ''}</td></tr>`; }).join('')}
+          </tbody></table></div>`;
+        $$('[data-iva]', root).forEach(x => { x.onchange = () => { const i = Number(x.dataset.iva); if (x.checked) coches.add(i); else coches.delete(i); maj(); }; });
+        maj();
+      };
+      const go = $('#iva-go', root);
+      const maj = () => { const n = [...coches].filter(i => plan.lignes[i] && plan.lignes[i].statut !== 'deja').length; go.textContent = n ? `Importer ${pl(n, 'facture')}` : 'Coche les lignes à importer'; go.disabled = !n; };
+      if ($('#iva-payees', root)) $('#iva-payees', root).onchange = e => { payees = e.target.value === 'oui'; dessiner(); };
+      dessiner();
+      $('[data-close]', root).onclick = close;
+      go.onclick = () => {
+        const crees = C.appliquerImportVentesAvant(data, plan, [...coches]);
+        save(true); close(); render();
+        toastUndo(`${pl(crees.ventes.length, 'facture')} d'avant SkanFact importée${crees.ventes.length > 1 ? 's' : ''}${crees.clients.length ? `, ${pl(crees.clients.length, 'client')} créé${crees.clients.length > 1 ? 's' : ''}` : ''}.`, () => {
+          data.ventesAvant = (data.ventesAvant || []).filter(v => !crees.ventes.includes(v.id));
+          data.clients = data.clients.filter(x => !crees.clients.includes(x.id) || data.documents.some(d => d.clientId === x.id) || (data.ventesAvant || []).some(v => v.clientId === x.id));
+          save(true); render();
+        });
+      };
+    });
   }
 
   function relireImportAchats(r, nom) {

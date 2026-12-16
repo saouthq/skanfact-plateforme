@@ -78,6 +78,8 @@ export const LISTES: Record<string, Regle> = {
   // Les heures notées sur une affaire (1.263.0) sont à l'affaire, pas à la paie (16 § 4 : les Projets appellent le coût de
   // l'heure du Personnel) : qui lit les affaires les lit, qui les écrit les note (l'écran le refuse déjà aux autres).
   projectTime: VENTES,
+  // (1.390.298) Les factures de vente d'avant SkanFact : une partie des ventes, lue et écrite comme elles.
+  ventesAvant: VENTES,
   clients: R('ventes.pieces.voir', 'ventes.client.modifier'),
   catalog: R('stock.voir', 'ventes.prix.modifier'), priceLists: R('ventes.pieces.voir', 'ventes.prix.modifier'),
   suppliers: ACHATS, purchases: ACHATS, supplierOrders: ACHATS, receptions: ACHATS,
