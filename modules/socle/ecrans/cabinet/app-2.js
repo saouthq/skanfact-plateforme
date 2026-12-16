@@ -5439,6 +5439,10 @@
   }
   function voirEcriture(e) {
     if (!e) return;
+    const nom = nomDeCompte();
+    const t = KC.soldeDeLignes(e.lignes || []);
+    const etat = e.statut === 'brouillard' ? 'au brouillard, sans numéro' : e.statut === 'contrepassee' ? `contre-passée (n°\u00a0${e.numero || '—'})` : `validée, n°\u00a0${e.numero || '—'}${valideurSx(e) ? ` par ${esc(valideurSx(e))}${ancienSx(e.validePar) ? ' (qui a quitté le cabinet)' : ''}` : ''}`;
+    const jl = ((livresState.livre && livresState.livre.journaux) || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === e.journal);
     // Le dossier de la page ouverte (le classeur, la saisie, les livres) : celui des Livres n'est pas posé ailleurs.
     const ici = /^#\/dossier\/([^/]+)/.exec(location.hash);
     const did = ici ? decodeURIComponent(ici[1]) : livresState.dossierId;
@@ -5450,10 +5454,6 @@
         if (el && el.dataset.ecr === e.id && el.firstElementChild) el.firstElementChild.innerHTML = `${phraseJustif(e, jointeAuClasseur(did, e.id) || '')} `;
       }, () => undefined);
     }
-    const nom = nomDeCompte();
-    const t = KC.soldeDeLignes(e.lignes || []);
-    const etat = e.statut === 'brouillard' ? 'au brouillard, sans numéro' : e.statut === 'contrepassee' ? `contre-passée (n°\u00a0${e.numero || '—'})` : `validée, n°\u00a0${e.numero || '—'}${valideurSx(e) ? ` par ${esc(valideurSx(e))}${ancienSx(e.validePar) ? ' (qui a quitté le cabinet)' : ''}` : ''}`;
-    const jl = ((livresState.livre && livresState.livre.journaux) || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === e.journal);
     const justif = phraseJustif(e, duClasseur);
     return infoHtml(`${e.piece || '(sans référence)'} · ${fmtJour(e.date)}`,
       `<p class="small" id="ve-tete">Journal <b>${esc(e.journal || '')}</b>${jl && jl.libelle ? ` (${esc(jl.libelle)})` : ''} — écriture ${etat}.${e.libelle ? ` ${esc(e.libelle)}` : ''}</p>
