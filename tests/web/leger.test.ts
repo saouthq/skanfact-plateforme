@@ -308,6 +308,8 @@ describe('léger sur une connexion lente', () => {
       // (1.362.1, 1.390.212) La feuille du fil des messages non plus : elle se charge avec le fil. Le poids seul ne suffisait
       // pas à le dire, la marge sous les 1 300 Ko l'absorbait.
       expect(avantDessin.filter((c) => /\/plateforme\/messagerie-fil\.css$/.test(c))).toEqual([]);
+      // (1.390.310) L'import d'un dossier entier (dossier.js et dossier.css) non plus : il se charge au clic sur « Un dossier entier ».
+      expect(avantDessin.filter((c) => /\/plateforme\/dossier\.(js|css)$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

@@ -36901,15 +36901,18 @@ prouver $'V10MW les factures rangées sous « Factures fournisseurs » prises po
 prouver $'V10MX les fichiers du système comptés comme laissés de côté' modules/socle/moteur/core-2.js \
   $"      if (DOSSIER_SYSTEME.test(nom) || rel.split('/').some(x => x.startsWith('.') || x === '__MACOSX')) { r.systeme++; return; }" $"      void DOSSIER_SYSTEME;" \
   $'ce qui ne se lit pas est laissé de côté avec sa raison'
-prouver $'V10MY la photo en double lue deux fois' modules/socle/ecrans/entreprise/app-1.js \
-  $'        if (e && vus.has(e)) doubles.add(i); else if (e) vus.set(e, i);' $'        if (e) vus.set(e, i);' \
+prouver $'V10MY la photo en double lue deux fois' web/public/plateforme/dossier.js \
+  $'if (e && vus.has(e)) doubles.add(i); else if (e) vus.set(e, i);' $'if (e) vus.set(e, i);' \
   $'le dossier « jolene »'
-prouver $'V10MZ la copie gardée au lieu de l original' modules/socle/ecrans/entreprise/app-1.js \
-  $"    fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" $'    void 0;' \
+prouver $'V10MZ la copie gardée au lieu de l original' web/public/plateforme/dossier.js \
+  $"fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" $'void 0;' \
   $'le dossier « jolene »'
-prouver $'V10NA le tableau des clients envoyé à l IA au lieu d être lu sur l ordinateur' modules/socle/ecrans/entreprise/app-1.js \
-  $"  const docSurOrdinateur = d => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);" $'  const docSurOrdinateur = d => !d;' \
+prouver $'V10NA le tableau des clients envoyé à l IA au lieu d être lu sur l ordinateur' web/public/plateforme/dossier.js \
+  $"const docSurOrdinateur = (d) => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);" $'const docSurOrdinateur = (d) => !d;' \
   $'le dossier « jolene »'
+prouver $'V10NC l import d un dossier qui part avec la première ouverture' web/public/v10/index.html \
+  $'  <link rel="stylesheet" href="../plateforme/piece.css">' $'  <link rel="stylesheet" href="../plateforme/piece.css">\n  <link rel="stylesheet" href="../plateforme/dossier.css">' \
+  $'S1 et S2 : la première ouverture et la suivante'
 prouver $'V10NB le suivi du dossier qui ne se rouvre plus de la pile' modules/socle/ecrans/entreprise/app-1.js \
   $'    if (!lotEnCours) return dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)' $'    if (!lotEnCours) return false && dossierEnCours.docs.some(x => !x.ouvert)' \
   $'le dossier « jolene »'
