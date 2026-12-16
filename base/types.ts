@@ -8,6 +8,19 @@ import type { ColumnType, Generated } from 'kysely';
 export type Json = unknown;
 
 export interface BaseDeDonnees {
+  'achats.lecture_attente': {
+    id: Generated<string>;
+    entreprise: string;
+    piece: string;
+    nom: string;
+    lot: string;
+    rang: number;
+    fiche: ColumnType<Json, string, string>;
+    demande_par: string;
+    demande_le: Generated<Date>;
+    essais: Generated<number>;
+    prochain_essai: Generated<Date>;
+  };
   'achats.ligne': {
     id: Generated<string>;
     piece: string;

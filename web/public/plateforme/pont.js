@@ -643,7 +643,10 @@
   // (1.94.0) Les questions du cabinet, relues toutes les deux minutes et au retour sur l'onglet (`skanfact-questions`). (audit #30, ROB-3) Avec elles, ce qu'un
   // AUTRE poste a écrit depuis la lecture (révisions que `vu` ne connaît pas) : l'écran le dit (`skanfact-ailleurs`) ; nos propres envois sont déjà dans `vu`.
   const autreRev = (/** @type {any} */ o) => o.revision !== (vu.get(`${o.collection}\u0000${o.cle}`) || {}).revision;
-  async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`).catch(() => null); const n = r && r.partiel ? (r.objets || []).filter(autreRev).length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`)).length : 0; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'documents' && autreRev(o)).length, clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length } })); }
+  // (1.390.312) Les factures que le SERVEUR a lues (achats/lecture-fond.ts) entrent dans la pile « À vérifier » tout de suite : la page les
+  // reçoit (`__adopterPile`), le pont les compte comme lues (jamais « changé sur un autre poste », ni réécrites comme neuves).
+  const pileDuServeur = (/** @type {any} */ r) => { const w = /** @type {any} */ (window), l = r && r.partiel && w.__adopterPile ? (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'aVerifier' && !vu.has(`aVerifier\u0000${o.cle}`)) : []; for (const o of l) vu.set(`aVerifier\u0000${o.cle}`, { json: JSON.stringify(o.contenu), rang: o.rang, revision: o.revision }); if (l.length) w.__adopterPile(l.map((/** @type {any} */ o) => decoder(o.contenu))); };
+  async function voirAilleurs() { if (!marqueLue || enCours || nonEnregistre) return; /** @type {any} */ const r = await appel('GET', `/dossier-v10?depuis=${encodeURIComponent(marqueLue)}&profil=${encodeURIComponent(profilLu)}`).catch(() => null); pileDuServeur(r); const n = r && r.partiel ? (r.objets || []).filter(autreRev).length + (r.retires || []).filter((/** @type {any} */ x) => vu.has(`${x.collection}\u0000${x.cle}`)).length : 0; if (n) window.dispatchEvent(new CustomEvent('skanfact-ailleurs', { detail: { n, documents: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'documents' && autreRev(o)).length, clients: (r.objets || []).filter((/** @type {any} */ o) => o.collection === 'clients' && autreRev(o)).length } })); }
   async function relireLesQuestions() {
     if (!ent || LECTURE || document.hidden || !navigator.onLine) return; void voirAilleurs();
     /** @type {any[] | null} */ const q = await questionsDuCabinet().catch(() => null);
@@ -1764,7 +1767,7 @@
       etatLecture ??= appel('GET', '/achats/lecture').catch((/** @type {any} */ e) => { if (e.horsLigne) etatLecture = null; return { disponible: false }; });
       const st = await etatLecture;
       // (27/10/2026) `iaServeur` : ce serveur a la clé de l'IA de Claude ; l'écran la propose si l'entreprise ne l'a pas coupée.
-      return { hasKey: !!(st && st.disponible), iaServeur: !!(st && st.iaServeur) };
+      return { hasKey: !!(st && st.disponible), iaServeur: !!(st && st.iaServeur), lectureFond: !!(st && st.lectureFond) }; // (1.390.312) lu aussi par le serveur, ordinateur fermé
     },
     ocrPick: async (/** @type {string | undefined} */ accepte) => { // (1.390.295) `accepte` : un tableur aussi, pour l'import avec l'IA
       const f = await choisirFichier(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');

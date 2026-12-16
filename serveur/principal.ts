@@ -73,7 +73,7 @@ import { routesCaisse } from './caisse/routes.ts';
 import { declarerGestesAchats } from './achats/gestes.ts';
 import { declarerGestesCaisse } from './caisse/gestes.ts';
 import { appelAnthropic, creerLecteurIA, MODELE_PAR_DEFAUT, type AppelIA } from './achats/lecture-ia.ts';
-import { appelImportAnthropic, secoursAnthropic, type AppelImport, type SecoursClasseur } from './achats/porte.ts';
+import { appelImportAnthropic, secoursAnthropic, tourDuLecteur, type AppelImport, type SecoursClasseur } from './achats/porte.ts';
 import { imprimeurDuServeur } from './pdf/imprimeur.ts';
 import { routesPdf } from './pdf/routes.ts';
 import { routesAchats } from './achats/routes.ts';
@@ -116,7 +116,7 @@ import { Collecte, envoyerMesures, nomExemplaire } from './service/collecte.ts';
 export type Configuration = {
   base: string; environnement: 'test' | 'production'; port: number; hote: string; listeVolee: string;
   // Le fournisseur de SMS (0081) : aucun, ou WinSMS avec sa clé (de l'environnement, jamais du dépôt).
-  sms: 'aucun' | { fournisseur: 'winsms'; cle: string; expediteur: string | null; adresse: string }; livreurMs: number; web: string; adresse: string | null; adresseConsole: string | null; konnect: string; coffre: Buffer; verificationMs: number;
+  sms: 'aucun' | { fournisseur: 'winsms'; cle: string; expediteur: string | null; adresse: string }; livreurMs: number; lectureFondMs: number; web: string; adresse: string | null; adresseConsole: string | null; konnect: string; coffre: Buffer; verificationMs: number;
   digigo: { base: string; cle: string } | null;
   ttn: string | null; ttnMs: number; contratsMs: number; alertesMs: number; relancesMs: number; mesuresMs: number;
   // La facture au choix (1.119.0 ; serveur/abonnement/facturier.ts) : branchée en production, ou par
@@ -220,6 +220,7 @@ export function lireConfiguration(env: Record<string, string | undefined>): Conf
     // n'en portait que quatre, et une production sans SKANFACT_LISTE_VOLEE acceptait « 1234567890 ».
     listeVolee: env.SKANFACT_LISTE_VOLEE ?? path.join(ici, 'donnees/mots-de-passe-courants.txt'),
     livreurMs: Number(env.SKANFACT_LIVREUR_MS ?? 15_000),
+    lectureFondMs: Number(env.SKANFACT_LECTURE_FOND_MS ?? 5_000),
     web: env.SKANFACT_WEB ?? path.join(ici, '../dist/web'),
     adresse, adresseConsole, konnect, coffre, verificationMs: Number(env.SKANFACT_VERIFICATION_MS ?? 60_000),
     digigo: digigo ? { base: digigo, cle: env.SKANFACT_DIGIGO_CLE ?? '' } : null,
@@ -346,6 +347,15 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     enCours = true;
     tour = suivreTour(pool, 'livreur', () => livrerAvis(pool, envoyer)).catch((e: unknown) => { noterPanne('tâche livrerAvis', e); }).finally(() => { enCours = false; });
   }, c.livreurMs);
+
+  // (1.390.312) Le lecteur des factures envoyées en lot (achats/lecture-fond.ts) : une à la fois, un seul tour à la fois.
+  let lecture: Promise<unknown> = Promise.resolve();
+  let enLecture = false;
+  const lecteurFond = setInterval(() => {
+    if (enLecture || !ctx.lecteurIA?.disponible) return;
+    enLecture = true;
+    lecture = suivreTour(pool, 'lecteur', () => tourDuLecteur(ctx)).catch((e: unknown) => { noterPanne('tâche tourDuLecteur', e); }).finally(() => { enLecture = false; });
+  }, c.lectureFondMs);
 
   // Le filet du paiement en ligne (brique 78) : chaque minute, les demandes restées ouvertes se
   // redemandent au prestataire ; un seul tour à la fois.
@@ -477,6 +487,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     adresse,
     arreter: async () => {
       clearInterval(minuterie);
+      clearInterval(lecteurFond);
       clearInterval(veilleur);
       clearInterval(facteur);
       clearInterval(contrats);
@@ -490,6 +501,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
       clearInterval(portier);
       arretDemande = true;
       await tour;
+      await lecture;
       await verification;
       await tournee;
       await echeancier;

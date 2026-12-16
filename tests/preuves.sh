@@ -23397,7 +23397,7 @@ prouver 'R0a h : un gros fichier qui ne passe plus par l'"'"'assemblage' modules
 # (1.302.0) Le rouge GitHub de 1.301.0 : ce test exigeait l'unique morceau d'un pont ; il dit maintenant la règle (le pont
 # d'abord, puis les morceaux des modules, chacun dans son dossier pont/).
 prouver 'R0a h2 : un morceau de module assemblé avant le pont qu'"'"'il ouvre' modules/assemblage.json \
-  '"plateforme/pont.js": ["web/public/plateforme/pont.js", "modules/declarations/pont/entreprise.js", "modules/ventes/pont/entreprise.js"],' '"plateforme/pont.js": ["modules/declarations/pont/entreprise.js", "web/public/plateforme/pont.js", "modules/ventes/pont/entreprise.js"],' \
+  '"plateforme/pont.js": ["web/public/plateforme/pont.js", "modules/declarations/pont/entreprise.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js"],' '"plateforme/pont.js": ["modules/declarations/pont/entreprise.js", "web/public/plateforme/pont.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js"],' \
   "$RA3"
 prouver 'R0a i : la construction qui n'"'"'écrit pas les fichiers assemblés' web/vite.config.ts \
   '      ecrireLesAssembles(sortie.dir);
@@ -36914,7 +36914,26 @@ prouver $'V10NC l import d un dossier qui part avec la première ouverture' web/
   $'  <link rel="stylesheet" href="../plateforme/piece.css">' $'  <link rel="stylesheet" href="../plateforme/piece.css">\n  <link rel="stylesheet" href="../plateforme/dossier.css">' \
   $'S1 et S2 : la première ouverture et la suivante'
 prouver $'V10NB le suivi du dossier qui ne se rouvre plus de la pile' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (!lotEnCours) return dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)' $'    if (!lotEnCours) return false && dossierEnCours.docs.some(x => !x.ouvert)' \
+  $'    if (!lotEnCours) return auServeur + (dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)' $'    if (!lotEnCours) return auServeur + (false && dossierEnCours.docs.some(x => !x.ouvert)' \
+  $'le dossier « jolene »'
+
+# (1.390.312) La lecture par le serveur des factures envoyées en lot (Skander : « Prends la décision à ma place, go ») : le
+# lecteur pose chaque facture dans la pile, réessaie une IA surchargée, refuse la pièce d'une autre entreprise ; l'écran fait
+# entrer dans la pile ce que le serveur a lu, sans recharger, et la redessine une fois la fenêtre fermée.
+prouver $'V10ND la facture lue par le serveur jamais posée dans la pile' serveur/achats/lecture-fond.ts \
+  $"  await appliquer(tx, d.entreprise, d.demande_par, [{ collection: 'aVerifier', cle: d.id, rang, revision: null, contenu: encoder(item) }], { serveur: true });" $'  void appliquer; void item; void rang;' \
+  $'deux factures demandées, lues par le serveur'
+prouver $'V10NE l IA surchargée qui fait perdre la facture au lieu de la réessayer' serveur/achats/lecture-fond.ts \
+  $"const REPRISE = new Set(['surcharge', 'delai', 'reseau', 'panne']);" $"const REPRISE = new Set(['jamais']);" \
+  $'une IA surchargée : la facture se réessaie plus tard'
+prouver $'V10NF la photo d une autre entreprise confiée au lecteur' serveur/achats/routes.ts \
+  $"      if (!p || corps.fiche.file !== corps.piece) return" $"      if (false) return" \
+  $'sans l\'accord de la personne, pour une pièce d\'une autre entreprise'
+prouver $'V10NG les factures lues par le serveur qui n entrent dans la pile qu au rechargement' web/public/plateforme/pont.js \
+  $'.catch(() => null); pileDuServeur(r); const n =' $'.catch(() => null); void pileDuServeur; const n =' \
+  $'le dossier « jolene »'
+prouver $'V10NH la pile pas redessinée une fois la fenêtre du suivi fermée' modules/socle/ecrans/entreprise/app-1.js \
+  $'    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);' $'    void 0;' \
   $'le dossier « jolene »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été

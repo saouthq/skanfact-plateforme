@@ -4,3 +4,5 @@
 
 export { appelImportAnthropic, type AppelImport } from './import-ia.ts';
 export { secoursAnthropic, type SecoursClasseur } from './secours-classeur.ts';
+// (1.390.312) Le lecteur des factures envoyées en lot, que le serveur fait tourner (principal.ts).
+export { tourDuLecteur } from './lecture-fond.ts';

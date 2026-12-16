@@ -159,7 +159,47 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
     methode: 'GET', chemin: '/entreprises/:entreprise/achats/lecture', geste: 'achats.facture.lire',
     traiter: async ({ params }, tx) => {
       const ia = await iaPossible(tx, params.entreprise ?? '');
-      return { corps: { disponible: ia, ia, iaServeur: !!ctx.lecteurIA?.disponible, limite: String(LIMITE_FICHIER) } };
+      // (1.390.312) `lectureFond` : ce serveur lit aussi les factures envoyées en lot, l'ordinateur fermé (lecture-fond.ts).
+      return { corps: { disponible: ia, ia, iaServeur: !!ctx.lecteurIA?.disponible, lectureFond: !!ctx.lecteurIA?.disponible, limite: String(LIMITE_FICHIER) } };
+    },
+  });
+
+  // (1.390.312) Les factures envoyées en lot, que le serveur lit lui-même (lecture-fond.ts ; base 0262) : la photo est déjà
+  // déposée (une pièce jointe) ; la demande dit son nom, son lot, son rang et sa fiche (ce que la pile montrera). Les mêmes
+  // portes que la lecture à l'écran, l'accord de la personne compris (celui qu'elle a donné au plan du dossier).
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/achats/lectures-attente', geste: 'achats.facture.lire',
+    corps: z.object({
+      piece: z.string().uuid(), nom: z.string().trim().min(1).max(200), lot: z.string().trim().min(1).max(60), rang: z.number().int().min(0).max(1_000_000),
+      fiche: z.object({ name: z.string().max(200), file: z.string().uuid(), size: z.number().int().min(0).optional(), date: z.string().max(40).optional() }).passthrough(), ia: z.boolean().optional(),
+    }),
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const entreprise = params.entreprise ?? '';
+      const lecteurBranche = !!ctx.lecteurIA?.disponible;
+      if (!lecteurBranche) return { statut: 503, corps: { motif: motif('achats.lecture.indisponible'), bouton: null } };
+      if (!(await moduleOuvertPour((sql, v) => tx.query(sql, v), 'ia', entreprise))) return { statut: 503, corps: { motif: motif('achats.lecture.pas_ouverte'), bouton: null } };
+      if (!await iaPossible(tx, entreprise)) return { statut: 409, corps: { motif: motif('achats.lecture.ia_coupee'), bouton: null } };
+      const accord = corps.ia === true;
+      if (!accord) return { statut: 409, corps: { motif: motif('achats.lecture.ia_accord'), bouton: null } };
+      // Le serveur lit au nom d'une PERSONNE (la sécurité par ligne la suit) : une clé de l'API ne confie pas de lot.
+      if (!qui?.utilisateur) return { statut: 403, corps: { motif: motif('commun.connexion_requise'), bouton: null } };
+      // La pièce est celle de l'entreprise (la sécurité par ligne ne montre que les siennes), et la fiche la désigne.
+      const p = (await tx.query('select id from socle.piece_jointe where id = $1 and entreprise = $2', [corps.piece, entreprise])).rows[0];
+      if (!p || corps.fiche.file !== corps.piece) return { statut: 404, corps: { motif: motif('achats.lecture.piece_absente', { nom: corps.nom }), bouton: null } };
+      await tx.query(`insert into achats.lecture_attente (entreprise, piece, nom, lot, rang, fiche, demande_par) values ($1, $2, $3, $4, $5, $6::jsonb, $7)
+        on conflict (entreprise, piece) do nothing`, [entreprise, corps.piece, corps.nom, corps.lot, corps.rang, JSON.stringify(corps.fiche), qui?.utilisateur]);
+      const n = (await tx.query('select count(*)::int as n from achats.lecture_attente where entreprise = $1', [entreprise])).rows[0] as { n: number };
+      return { statut: 201, corps: { enAttente: n.n } };
+    },
+  });
+  // Ce qui attend encore d'être lu, par lot : la pile le dit (« 312 factures en lecture sur le serveur »).
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/achats/lectures-attente', geste: 'achats.facture.lire',
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const lots = (await tx.query(`select lot, count(*)::int as n from achats.lecture_attente where entreprise = $1 group by lot order by min(demande_le)`, [params.entreprise ?? ''])).rows as { lot: string; n: number }[];
+      return { corps: { enAttente: lots.reduce((t, l) => t + l.n, 0), lots } };
     },
   });
 

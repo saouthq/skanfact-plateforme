@@ -34,6 +34,8 @@
       if (o.lotEnCours()) return toast('Une lecture de factures est déjà en cours : attends qu\'elle finisse avant d\'importer un dossier.', true);
       const st = await bridge.ocrStatus().catch(() => null);
       const iaOk = !!(st && st.iaServeur && o.company().lectureIA !== false);
+      // (1.390.312) Le serveur lit lui-même les factures : le navigateur ne fait que les envoyer, puis on peut fermer SkanFact.
+      const auServeur = !!(st && st.lectureFond && o.bridge.ocrConfierAuServeur);
       /** @type {Tout[] | null} */
       const fichiers = await new Promise((resolve) => {
         let fait = false;
@@ -81,16 +83,16 @@
       }
       const factures = tri.factures.filter((/** @type {number} */ i) => !doubles.has(i));
       const docs = tri.documents.map((/** @type {Tout} */ d) => Object.assign({}, d, { f: fichiers[d.i] }));
-      const plan = await planDuDossier(nomDossier, fichiers, tri, factures, doubles.size, docs, iaOk);
+      const plan = await planDuDossier(nomDossier, fichiers, tri, factures, doubles.size, docs, iaOk, auServeur);
       if (!plan) return;
       const d = o.dossier({ nom: nomDossier, etat: {}, factures: plan.factures.length, docs: plan.docs.map((/** @type {Tout} */ x) => Object.assign(x, { ouvert: false })), cotes: tri.cotes.length });
-      if (plan.factures.length) o.importerPlusieurs(plan.factures.map((/** @type {number} */ i) => fichiers[i]), { accepte: true, sansFenetre: true, etat: d.etat });
+      if (plan.factures.length) o.importerPlusieurs(plan.factures.map((/** @type {number} */ i) => fichiers[i]), { accepte: true, sansFenetre: true, etat: d.etat, serveur: auServeur });
       else d.etat = { faites: 0, total: 0, lues: 0, ratees: 0, fini: true };
       suivi();
     }
 
-    /** @param {string} nom @param {Tout[]} fichiers @param {Tout} tri @param {number[]} factures @param {number} nDoubles @param {Tout[]} docs @param {boolean} iaOk @returns {Promise<Tout>} */
-    function planDuDossier(nom, fichiers, tri, factures, nDoubles, docs, iaOk) {
+    /** @param {string} nom @param {Tout[]} fichiers @param {Tout} tri @param {number[]} factures @param {number} nDoubles @param {Tout[]} docs @param {boolean} iaOk @param {boolean} auServeur @returns {Promise<Tout>} */
+    function planDuDossier(nom, fichiers, tri, factures, nDoubles, docs, iaOk, auServeur) {
       return new Promise((resolve) => {
         let fait = false;
         const photos = factures.filter((i) => !/\.pdf$/i.test(fichiers[i].name)).length, pdf = factures.length - photos;
@@ -125,7 +127,7 @@
           </ul>
           <p class="small dos-comment">Comment j'ai trié : par les <b>noms des dossiers et des fichiers</b> et leurs extensions, sur ton ordinateur. Pour trier, rien n'est parti.</p>
           <p class="small" id="dos-partent">${partent()}</p>
-          <p class="small muted">Garde cet onglet ouvert pendant la lecture des factures (une demi-minute chacune) : tu peux travailler à côté, et vérifier celles déjà lues.</p>
+          <p class="small muted">${auServeur ? 'Garde cet onglet ouvert le temps d\'envoyer les photos ; ensuite le serveur les lit une à une : tu peux fermer SkanFact, elles arrivent dans « À vérifier ».' : 'Garde cet onglet ouvert pendant la lecture des factures (une demi-minute chacune) : tu peux travailler à côté, et vérifier celles déjà lues.'}</p>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dos-go">${go()}</button></div></div>`,
         (/** @type {Tout} */ root, /** @type {() => void} */ close) => {
           const maj = () => { $('#dos-go', root).textContent = go(); $('#dos-go', root).disabled = go() === 'Rien de coché'; $('#dos-partent', root).innerHTML = partent(); };
@@ -154,8 +156,14 @@
       /** @type {ReturnType<typeof setInterval> | null} */
       let minuteur = null;
       const lignes = () => {
-        const e = d.etat, prets = (o.donnees().aVerifier || []).filter((/** @type {Tout} */ x) => x.statut === 'lue').length;
-        const fact = d.factures ? `<div class="dos-ligne"><div><b>Factures d'achat : ${e.faites || 0} sur ${e.total || d.factures} lues</b>
+        const e = d.etat, pile = o.donnees().aVerifier || [], prets = pile.filter((/** @type {Tout} */ x) => x.statut === 'lue').length;
+        // (1.390.312) Au serveur : d'abord l'envoi (combien sur combien), puis ce qu'il a lu de ce lot, arrivé dans la pile.
+        const parServeur = pile.filter((/** @type {Tout} */ x) => x.lot === e.lot).length;
+        const fact = d.factures && e.serveur ? `<div class="dos-ligne"><div><b>${e.fini ? `Factures d'achat : ${parServeur} sur ${e.lues || 0} lues par le serveur` : `Envoi au serveur : ${e.faites || 0} sur ${e.total || d.factures}`}</b>
+            <div class="small muted">${e.fini ? (parServeur >= (e.lues || 0) ? 'Toutes lues.' : 'Tu peux fermer SkanFact : le serveur continue, elles arrivent dans « À vérifier ».') : 'Garde cet onglet ouvert jusqu\'à la fin de l\'envoi.'}${e.ratees ? ` ${pl(e.ratees, 'fichier')} pas envoyé${e.ratees > 1 ? 's' : ''}.` : ''}</div></div>
+            ${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div>
+          <div class="pile-barre"><span style="width:${Math.round(((e.fini ? parServeur : (e.faites || 0)) / Math.max(1, e.fini ? (e.lues || 1) : (e.total || d.factures))) * 100)}%"></span></div>`
+          : d.factures ? `<div class="dos-ligne"><div><b>Factures d'achat : ${e.faites || 0} sur ${e.total || d.factures} lues</b>
             <div class="small muted">${e.fini ? `Fini : ${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')} (elles se relisent depuis la pile)` : ''}` : `${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`}</div></div>
             ${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div>
           <div class="pile-barre"><span style="width:${Math.round(((e.faites || 0) / Math.max(1, e.total || d.factures)) * 100)}%"></span></div>` : '';
@@ -164,7 +172,7 @@
         return `${fact}${docs}${d.cotes ? `<p class="small muted">${pl(d.cotes, 'fichier')} laissé${d.cotes > 1 ? 's' : ''} de côté, resté${d.cotes > 1 ? 's' : ''} sur ton ordinateur.</p>` : ''}`;
       };
       modal(`<div class="dos-suivi"><h2>Import du dossier « ${h(d.nom)} »</h2><div id="dos-lignes">${lignes()}</div>
-        <p class="small muted">Rien n'entre dans tes achats tant que tu ne l'as pas vérifié. Ferme cette fenêtre quand tu veux : la lecture continue tant que l'onglet reste ouvert, et ce suivi se rouvre depuis la pile « À vérifier » de tes achats.</p>
+        <p class="small muted">Rien n'entre dans tes achats tant que tu ne l'as pas vérifié. ${d.etat && d.etat.serveur ? 'Ferme cette fenêtre quand tu veux ; une fois l\'envoi fini, ferme même SkanFact : le serveur continue de lire, et ce suivi se rouvre depuis la pile « À vérifier » de tes achats.' : 'Ferme cette fenêtre quand tu veux : la lecture continue tant que l\'onglet reste ouvert, et ce suivi se rouvre depuis la pile « À vérifier » de tes achats.'}</p>
         <div class="modal-actions"><button class="btn" data-close>Fermer</button></div></div>`,
       (/** @type {Tout} */ root, /** @type {() => void} */ close) => {
         const brancher = () => {

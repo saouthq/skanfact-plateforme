@@ -18671,6 +18671,8 @@
     if ($('#import-ia')) $('#import-ia').onclick = () => importerAchatsIA();
     if ($('#vide-import-ia')) $('#vide-import-ia').onclick = () => importerAchatsIA();
     if ($('#import-dossier')) $('#import-dossier').onclick = () => importerDossier();
+    // (1.390.312) Ce que le serveur lit encore se relit à l'ouverture des achats (au plus toutes les quinze secondes).
+    if (Date.now() - lecturesVuesLe > 15_000) { lecturesVuesLe = Date.now(); surveillerLectures(); }
     if ($('#pile-dossier')) $('#pile-dossier').onclick = () => suiviDuDossier();
     brancherPile();
     // (1.388.67, retour de Skander) Ce qu'on a envoyé au cabinet se retrouve ICI : la page de suivi d'un envoi ne se
@@ -18789,12 +18791,14 @@
   // fenêtre fermée : combien sur combien, la barre ; et le navigateur demande avant de fermer l'onglet.
   let lotEnCours = null;
   function suiviDuLot() {
+    // (1.390.312) Les factures que le serveur lit encore : la pile le dit, et qu'on peut fermer SkanFact.
+    const auServeur = !lotEnCours && lecturesAuServeur > 0 ? `<div class="pile-encours" id="pile-serveur" role="status"><div><b>${pl(lecturesAuServeur, 'facture')} en lecture sur le serveur</b> <span class="muted small">Tu peux fermer SkanFact : elles arrivent ici une à une.</span></div></div>` : '';
     // (1.390.310) La lecture finie, les tableaux d'un dossier encore à importer gardent leur porte sur la pile.
-    if (!lotEnCours) return dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)
-      ? `<div class="pile-encours" id="pile-encours" role="status"><div><b>Dossier « ${h(dossierEnCours.nom)} »</b> <span class="muted small">${pl(dossierEnCours.docs.filter(x => !x.ouvert).length, 'tableau à importer', 'tableaux à importer')}</span></div><button type="button" class="btn btn-sm" id="pile-dossier">Reprendre</button></div>` : '';
+    if (!lotEnCours) return auServeur + (dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)
+      ? `<div class="pile-encours" id="pile-encours" role="status"><div><b>Dossier « ${h(dossierEnCours.nom)} »</b> <span class="muted small">${pl(dossierEnCours.docs.filter(x => !x.ouvert).length, 'tableau à importer', 'tableaux à importer')}</span></div><button type="button" class="btn btn-sm" id="pile-dossier">Reprendre</button></div>` : '');
     const l = lotEnCours;
-    return `<div class="pile-encours" id="pile-encours" role="status"><div><b>Lecture en cours : <span data-lot-n>${l.faites} sur ${l.total}</span></b>
-      <span class="muted small" data-lot-det>${pl(l.lues, 'lue')}${l.ratees ? `, ${pl(l.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert</span></div>
+    return `<div class="pile-encours" id="pile-encours" role="status"><div><b>${l.serveur ? 'Envoi au serveur' : 'Lecture en cours'} : <span data-lot-n>${l.faites} sur ${l.total}</span></b>
+      <span class="muted small" data-lot-det>${l.serveur ? `${pl(l.lues, 'envoyée')} · garde cet onglet ouvert jusqu'à la fin de l'envoi` : `${pl(l.lues, 'lue')}${l.ratees ? `, ${pl(l.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`}</span></div>
       <div class="pile-barre"><span data-lot-barre style="width:${Math.round((l.faites / l.total) * 100)}%"></span></div>${dossierEnCours ? `<button type="button" class="btn btn-sm" id="pile-dossier">Le dossier « ${h(dossierEnCours.nom)} »</button>` : ''}</div>`;
   }
   const prochaineAVerifier = () => pileTriee().find(x => x.statut === 'lue') || null;
@@ -18864,6 +18868,8 @@
   // fois : le serveur n'en accepte qu'une par personne (serveur/achats/routes.ts, PLACES_IA, l'audit G11) ; « occupée »
   // (une lecture dans un autre onglet) se réessaie après l'attente qu'il donne, jamais comme un échec.
   const LECTURES_EN_MEME_TEMPS = 1;
+  // (1.390.312) Les envois au serveur, eux, vont trois par trois : la lecture se fait ensuite, chez lui, une à une.
+  const ENVOIS_EN_MEME_TEMPS = 3;
   const ESSAIS_OCCUPEE = 15;
   // (1.390.310) `o.accepte` : le plan du dossier a déjà été accepté (pas de seconde question) ; `o.sansFenetre` : le suivi du
   // dossier montre la lecture, pas la fenêtre de ce lot ; `o.etat` : l'objet que ce suivi lit.
@@ -18899,7 +18905,7 @@
       }, () => { if (!fait) resolve(false); });
     });
     if (!oui) return;
-    const etat = Object.assign(o.etat || {}, { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length, fini: false });
+    const etat = Object.assign(o.etat || {}, { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length, fini: false, serveur: !!o.serveur });
     lotEnCours = etat;
     const avantDeFermer = e => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avantDeFermer);
@@ -18923,7 +18929,8 @@
       const z = $('#pile-encours');
       if (z) {
         $('[data-lot-n]', z).textContent = `${etat.faites} sur ${etat.total}`;
-        $('[data-lot-det]', z).textContent = `${pl(etat.lues, 'lue')}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`;
+        $('[data-lot-det]', z).textContent = etat.serveur ? `${pl(etat.lues, 'envoyée')}${etat.ratees ? `, ${pl(etat.ratees, 'pas envoyée')}` : ''} · garde cet onglet ouvert jusqu'à la fin de l'envoi`
+          : `${pl(etat.lues, 'lue')}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`;
         $('[data-lot-barre]', z).style.width = `${Math.round((etat.faites / etat.total) * 100)}%`;
       }
       if (!racine || !racine.isConnected) return;
@@ -18939,8 +18946,16 @@
     (root, close) => { racine = root; $('[data-close]', root).onclick = close; });
     if ((location.hash || '').startsWith('#/achats')) render(true);
     const lot = new Date().toISOString();
+    etat.lot = lot;
     const file = pieces.map((f, rang) => ({ f, rang }));
     const traiter = async ({ f, rang }) => {
+      // (1.390.312) Confiée au serveur : la photo part (réduite) avec sa demande de lecture ; il la lit, l'ordinateur fermé, et
+      // la pose dans la pile. Ici, seul l'envoi se compte (`lues` : les envoyées).
+      if (o.serveur) {
+        try { await bridge.ocrConfierAuServeur(f.path, { nom: f.name, lot, rang }); etat.lues++; } catch (e) { etat.ratees++; etat.perdues.push(f.name); }
+        etat.faites++; maj();
+        return;
+      }
       let lecture = null, motif = '';
       for (let essai = 0; ; essai++) {
         try { lecture = await bridge.ocrRead(f.path, { ia: true }); break; } catch (e) {
@@ -18959,11 +18974,16 @@
       if ((location.hash || '').startsWith('#/achats')) render(true);
     };
     const ouvrier = async () => { while (file.length) await traiter(file.shift()); };
-    try { await Promise.all(Array.from({ length: Math.min(LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier)); }
+    try { await Promise.all(Array.from({ length: Math.min(o.serveur ? ENVOIS_EN_MEME_TEMPS : LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier)); }
     finally { etat.fini = true; lotEnCours = null; window.removeEventListener('beforeunload', avantDeFermer); window.removeEventListener('hashchange', flottant); flottant(); }
     if (racine && racine.isConnected) { const b = $('[data-close]', racine); if (b) b.click(); }
     if ((location.hash || '').startsWith('#/achats')) render(true);
     const fin = `${pl(etat.lues, 'facture')} lue${etat.lues > 1 ? 's' : ''}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''}${etat.perdues.length ? ` (${etat.perdues.length} fichier${etat.perdues.length > 1 ? 's' : ''} pas gardé${etat.perdues.length > 1 ? 's' : ''} : ${etat.perdues.slice(0, 3).join(', ')})` : ''}`;
+    if (o.serveur) {
+      surveillerLectures();
+      toast(`${pl(etat.lues, 'facture')} envoyée${etat.lues > 1 ? 's' : ''} : le serveur les lit, tu peux fermer SkanFact. Elles arrivent une à une dans « À vérifier »${etat.ratees ? ` (${pl(etat.ratees, 'fichier')} pas envoyé${etat.ratees > 1 ? 's' : ''} : ${etat.perdues.slice(0, 3).join(', ')})` : ''}.`, !etat.lues);
+      return;
+    }
     if (etat.lues && prochaineAVerifier()) toastUndo(`${fin} : elles t'attendent dans « À vérifier »`, () => ouvrirSerie(''), 'Vérifier en série');
     else toast(`${fin}.`, !etat.lues);
   }
@@ -18980,6 +19000,34 @@
         dossier: d => (d === undefined ? dossierEnCours : (dossierEnCours = d)) }));
     });
   const importerDossier = () => avecDossier(D => D.importer());
+  // (1.390.312) Ce que le serveur lit encore : relu à l'ouverture des achats, puis toutes les quinze secondes tant qu'il en
+  // reste ; à chaque fois, le pont fait entrer dans la pile celles qu'il a lues (`__adopterPile`), sans recharger la page.
+  let lecturesAuServeur = 0, veilleLectures = null, lecturesVuesLe = 0;
+  function surveillerLectures() {
+    if (veilleLectures || !bridge.lecturesEnAttente) return;
+    const relire = () => bridge.lecturesEnAttente().then(r => {
+      const n = Number(r && r.enAttente) || 0, avant = lecturesAuServeur;
+      lecturesAuServeur = n;
+      if (window.__relireQuestions) window.__relireQuestions();
+      if (n !== avant && (location.hash || '').startsWith('#/achats') && !$('#modal-root .modal')) render(true);
+      if (!n && veilleLectures) { clearInterval(veilleLectures); veilleLectures = null; }
+    }, () => {});
+    veilleLectures = setInterval(relire, 15_000);
+    relire();
+  }
+  window.__adopterPile = items => {
+    data.aVerifier = data.aVerifier || [];
+    let neuves = 0;
+    for (const it of items) if (it && it.id && !data.aVerifier.some(x => x.id === it.id)) { data.aVerifier.push(it); neuves++; }
+    if (neuves) redessinerLaPile();
+  };
+  // La page des achats se redessine quand rien n'est en cours (ni fenêtre, ni case active) ; sinon un peu plus tard.
+  let pileARedessiner = null;
+  function redessinerLaPile() {
+    if (pileARedessiner || !(location.hash || '').startsWith('#/achats')) return;
+    if (!$('#modal-root .modal') && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) { render(true); return; }
+    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);
+  }
   const suiviDuDossier = () => avecDossier(D => D.suivi());
 
   // (1.390.295) « Importer avec l'IA » (Skander, 15/12/2026 : « il veut donner un Excel, et c'est lui qui s'occupe de tout » ;

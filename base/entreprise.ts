@@ -135,6 +135,7 @@ export const CLASSEMENT: Record<string, Classe> = {
   'plateforme.abonnement': { classe: 'hors', raison: 'le compte de l\'entreprise chez SkanFact (essai, échéances, paiements) : une remise ne le fait jamais revenir en arrière' },
   'plateforme.evenement_abonnement': { classe: 'hors', raison: 'l\'histoire de l\'abonnement chez SkanFact, avec les notes de SkanFact' },
   'plateforme.relance_abonnement': { classe: 'hors', raison: 'les relances déjà parties : une remise ne les fait pas repartir' },
+  'achats.lecture_attente': { classe: 'hors', raison: 'les factures que le serveur doit encore lire (1.390.312) : une file de passage, retirée à chaque lecture ; une remise ne la fait pas repartir, le dossier « À vérifier » garde ce qui a été lu' },
   'plateforme.lecture_ia': { classe: 'hors', raison: 'le relevé des lectures par l\'IA (1.390.292) : l\'exploitation compte les échecs, la pièce n\'y est pas' },
   'plateforme.prix': { classe: 'hors', raison: 'la grille de SkanFact, commune à toutes les entreprises' },
   'plateforme.prix_option': { classe: 'hors', raison: 'les prix de ce qui s\'ajoute à une offre (14c) : la grille de SkanFact, commune à toutes les entreprises' },

@@ -4,7 +4,8 @@
 //   - choisir le dossier n'envoie RIEN : le plan se fait sur l'ordinateur, d'après les noms ;
 //   - le plan compte ce qu'il a trouvé : les factures (une photo en double ignorée), le tableau des clients, ce qui est
 //     laissé de côté avec sa raison, et les fichiers du système même pas comptés ;
-//   - « Importer » lit les factures vers la pile (deux envois à l'IA, pas trois) ; le suivi le dit, puis « Vérifier en série » ;
+//   - « Importer » ENVOIE les factures au serveur (1.390.312), qui les lit lui-même, l'ordinateur fermé (deux lectures par
+//     l'IA, pas trois) ; elles entrent dans la pile sans recharger la page ; le suivi le dit, puis « Vérifier en série » ;
 //   - le tableau des clients s'importe par l'import de sa page, lu sur l'ordinateur (aucun envoi), avec son aperçu.
 
 import fs from 'node:fs';
@@ -60,7 +61,7 @@ describe('un dossier entier importé', () => {
   beforeAll(async () => {
     await admin.connect();
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
-    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 }, { ia });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test', SKANFACT_LECTURE_FOND_MS: '200' }), port: 0, web: dossier, livreurMs: 60_000 }, { ia });
     navigateur = await chromium.launch();
     fs.mkdirSync(PHOTOS, { recursive: true });
   }, 120_000);
@@ -164,11 +165,11 @@ describe('un dossier entier importé', () => {
     // Le suivi : deux lectures (la copie n'est pas partie), puis « Vérifier en série ».
     const suivi = p.locator('#modal-root .modal').filter({ hasText: 'Import du dossier « jolene »' });
     await expect.poll(() => suivi.isVisible(), { timeout: 10_000 }).toBe(true);
-    await expect.poll(async () => net(await suivi.innerText()), { timeout: 60_000 }).toContain('Factures d\'achat : 2 sur 2 lues');
+    await expect.poll(async () => net(await suivi.innerText()), { timeout: 60_000 }).toContain('Factures d\'achat : 2 sur 2 lues par le serveur Toutes lues.');
     expect(envois).toHaveLength(2);
     await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_0001.JPG', 'IMG_0002.JPG']);
     expect((await de('purchases')).length).toBe(0);
-    expect(await suivi.locator('#dos-serie').innerText()).toBe('Vérifier en série (2)');
+    await expect.poll(() => suivi.locator('#dos-serie').innerText(), { timeout: 30_000 }).toBe('Vérifier en série (2)');
     await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-3-suivi.png') });
 
     // Fermé, le suivi se rouvre depuis la pile des achats, tant qu'un tableau attend.
