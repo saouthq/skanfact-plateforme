@@ -123,7 +123,14 @@ export function routesClasseur(ctx?: Contexte): Route<never>[] {
           join socle.portefeuille($1) p on p.entreprise = d.entreprise and p.statut = 'actif'
          where d.cabinet = $1 and d.rubrique = 'accuse' and d.remplace_par is null and d.periode is not null
            and d.titre like 'L''accusé CNSS du %'
-         order by d.entreprise, d.periode`, [params.cabinet ?? ''])).rows as { entreprise: string; periode: string }[];
+         union
+        -- (1.390.319) Et les trimestres que l'entreprise a notés déposés elle-même (« cnss-2028-T4 ») : le dernier mois de chacun.
+        select distinct o.entreprise, format('%s-%s', substr(f.id, 6, 4), lpad((substr(f.id, 12, 1)::int * 3)::text, 2, '0'))
+          from socle.dossier_v10 o
+          join socle.portefeuille($1) p on p.entreprise = o.entreprise and p.statut = 'actif'
+          cross join lateral (select coalesce(o.contenu->>'id', o.cle) id) f
+         where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]$'
+         order by 1, 2`, [params.cabinet ?? ''])).rows as { entreprise: string; periode: string }[];
       return { corps: { accuses: lignes.map((l) => ({ dossier: l.entreprise, periode: l.periode })) } };
     },
   });

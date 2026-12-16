@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -82,6 +83,25 @@ describe('la CNSS des seuls employeurs, à la souris', () => {
     expect(texte).toMatch(/clients employeurs : leur Paie ou leurs comptes de rémunération le disent\./);
     expect(texte).not.toMatch(/prudence/);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-employeurs.png') });
+
+    // (1.390.319, essai A du 12/01/2029) Le garage note lui-même la CNSS du trimestre déposée (sa Paie, « Marquer déposée ») :
+    // les Échéances du cabinet ne la réclament plus.
+    const id = `cnss-${annee}-T${trimestre}`;
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    await admin.query(`insert into socle.dossier_v10 (entreprise, collection, cle, contenu) values ($1, 'socialFilings', $2, $3)`, [garage, id, JSON.stringify({ id, filedAt: `${annee}-12-31`, label: 'CNSS' })]);
+    await admin.end();
+    await p.reload();
+    await p.locator('#view h1').first().waitFor({ timeout: 15_000 });
+    await expect.poll(async () => (await p.locator('#page-ech .ec-gt.depose').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 20_000 }).toMatch(/^déposées ?1\b/i);
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+    expect(await p.locator('#page-ech .ec-i').filter({ hasText: new RegExp(`CNSS du ${trimestre}\\S* trimestre`) }).count()).toBe(0);
+    expect(await p.locator('#ec-deposees').innerText()).toMatch(new RegExp(`CNSS du ${trimestre}\\S* trimestre`));
+    const voile = async () => p.evaluate(() => { let n: Element | null = document.querySelector('#page-ech'); let o = 1; while (n) { o *= Number(getComputedStyle(n).opacity); n = n.parentElement; } return o; });
+    await expect.poll(voile).toBe(1); // la page entre en fondu
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-employeurs-cnss-notee.png') });
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

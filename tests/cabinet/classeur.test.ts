@@ -392,4 +392,17 @@ describe('le classeur d\'un dossier', () => {
     expect(etranger.statut >= 403 || JSON.stringify(etranger.corps.accuses) === '[]').toBe(true);
     expect((await lire(d.autre.jeton, d.cab2)).corps.accuses).toEqual([]);
   });
+
+  it('(1.390.319) et les trimestres que la gérante a notés déposés elle-même : seulement la CNSS, jamais pour un autre cabinet', async () => {
+    const d = await unDossier();
+    const lire = async (jeton = d.associe.jeton, cab = d.cab) => appeler('GET', `/cabinets/${cab}/accuses-cnss`, jeton);
+    // Essai A du 12/01/2029 : Amira déclare et paie la CNSS du 4e trimestre le 05/01 ; les Échéances du cabinet disaient « à faire ».
+    expect((await d.envoyer('socialFilings', 'cnss-2028-T4', { id: 'cnss-2028-T4', filedAt: '2029-01-05', label: 'CNSS du 4e trimestre' })).statut).toBe(200);
+    expect((await d.envoyer('socialFilings', 'employeur-2028', { id: 'employeur-2028', filedAt: '2029-01-20', label: 'Déclaration d\'employeur' })).statut).toBe(200);
+    expect((await lire()).corps.accuses).toEqual([{ dossier: d.ent, periode: '2028-12' }]);
+    expect((await lire(d.autre.jeton, d.cab2)).corps.accuses).toEqual([]);
+    // Le cabinet ne lit que cela du dossier : ni ses pièces, ni ses réglages.
+    const vus = await enTantQue(pool, d.associe.utilisateur, (tx) => tx.query(`select collection from socle.dossier_v10 where entreprise = $1 and collection in ('socialFilings', 'purchases') order by 1`, [d.ent]));
+    expect(vus.rows.map((r) => r.collection)).toEqual(['socialFilings', 'socialFilings']);
+  });
 });

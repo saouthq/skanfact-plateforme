@@ -36987,6 +36987,15 @@ prouver $'V10NW la question « lesquels sont payés » jamais posée' modules/so
 prouver $'V10NX la réponse « tous payés » perdue à l\'import' modules/socle/ecrans/entreprise/app-1.js \
   $'{ compte, toutPaye: !!tous }' $'{ compte, toutPaye: false }' \
   $'Amira importe son registre Excel'
+prouver $'V10NY la CNSS notée par la gérante ignorée des Échéances du cabinet' serveur/cabinet/classeur.ts \
+  $"where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]\$'" $"where false" \
+  $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V10NZ le cabinet sans droit de lire les déclarations sociales du client' base/migrations/0263_declarations_sociales_au_cabinet.sql \
+  $"  collection = 'socialFilings'" $"  collection = 'personne'" \
+  $'et les trimestres que la gérante a notés déposés elle-même'
+prouver $'V10O0 les Échéances du cabinet ne lisent pas la CNSS notée par le client' serveur/cabinet/classeur.ts \
+  $"where o.collection = 'socialFilings' and f.id ~ '^cnss-[0-9]{4}-T[1-4]\$'" $"where false" \
+  $'la carte CNSS du dernier trimestre ne vise que l\'employeur'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
