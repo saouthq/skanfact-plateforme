@@ -36846,6 +36846,19 @@ prouver $'V10MJ la photo lourde déposée telle quelle dans la pile' modules/soc
   $'piece = await (bridge.deposerAllege ? bridge.deposerAllege(f.path) : bridge.attachPath(\'\', f.path));' $'piece = await bridge.attachPath(\'\', f.path);' \
   $'une photo lourde de téléphone entre dans la pile allégée'
 
+# (1.390.306) Trois retours d'essai du cabinet : la fiche de l'écriture dit le justificatif joint depuis le classeur ;
+# « Ouvrir FA-0919 » ouvre l'écriture, pas la saisie ; la pièce envoyée par le client arrive sans recharger la page.
+prouver $'V10MK la fiche de l écriture qui ignore la pièce jointe depuis le classeur' modules/socle/ecrans/cabinet/app-2.js \
+  $'      : duClasseur ? `Justificatif joint depuis le classeur : ${esc(duClasseur)}.`' $'      : false ? \'\'' \
+  $'une pièce lue dont le total est celui d'
+prouver $'V10ML « Ouvrir » de la pièce jointe qui n ouvre rien' modules/socle/ecrans/cabinet/app-1.js \
+  $'    $$(\'[data-cl-ecr]\', view).forEach(b => { b.onclick = () => voirEcriture(ecritureDuLivre(livre, b.dataset.clEcr)); });' $'    void 0;' \
+  $'une pièce lue dont le total est celui d'
+prouver $'V10MM la pièce du client qui n arrive qu au rechargement' modules/socle/ecrans/cabinet/app-1.js \
+  $'      if (avant !== null && avant !== boiteSignature) void relirePieces();|||  setInterval(() => { if (document.visibilityState === \'visible\') void relirePieces(); }, 30 * 1000);' \
+  $'      void 0;|||  setInterval(() => { if (document.visibilityState === \'visible\') void relirePieces(); }, 2 * 60 * 1000);' \
+  $'arrive dans les « Pièces reçues » ouvertes'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

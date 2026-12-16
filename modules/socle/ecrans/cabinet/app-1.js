@@ -1113,10 +1113,16 @@
   // « À traiter », la pastille de ses messages (revue du 22/10/2026, point 11 : elle n'était que dans le menu). Un client
   // a la pastille sur sa ligne exactement quand il compte dans celle du menu (les mêmes lignes du serveur).
   let etatsMessages = new Map();
+  let boiteSignature = null;
   async function rafraichirPastilleMessages() {
     if (document.visibilityState !== 'visible') return;
     try {
       const b = await api.messagerie.lireBoite();
+      // (1.390.306, retour d'essai : « la pièce envoyée par la cliente n'apparaît dans les "Pièces reçues" qu'après un
+      // rechargement ») Un fil qui bouge (un message, une pièce du client) fait relire les pièces reçues tout de suite.
+      const avant = boiteSignature;
+      boiteSignature = JSON.stringify(b.dossiers);
+      if (avant !== null && avant !== boiteSignature) void relirePieces();
       etatsMessages = new Map(b.dossiers.map(d => [d.entreprise, d]));
       majPastilleMessages(aTraiterDeMaPortee(b.dossiers));
       redessinerPrioritesSiOuvertes();
@@ -1125,10 +1131,11 @@
       if (/^#\/dossiers/.test(location.hash) && $('#page-tb') && !$('#modal-root').children.length && !(ici && /INPUT|SELECT|TEXTAREA/.test(ici.tagName))) drawDossiersCd($('#view'));
     } catch (_) { /* les pastilles attendent la relecture suivante */ }
   }
-  setInterval(rafraichirPastilleMessages, 60 * 1000);
+  setInterval(rafraichirPastilleMessages, 30 * 1000);
   document.addEventListener('visibilitychange', () => { void rafraichirPastilleMessages(); });
-  // (1.152.0) Les pièces reçues se relisent aussi d'elles-mêmes (toutes les deux minutes, et au retour sur la fenêtre).
-  setInterval(() => { if (document.visibilityState === 'visible') void relirePieces(); }, 2 * 60 * 1000);
+  // (1.152.0) Les pièces reçues se relisent aussi d'elles-mêmes (toutes les trente secondes depuis le 1.390.306 : deux
+  // minutes, c'était « pas en direct » ; et au retour sur la fenêtre).
+  setInterval(() => { if (document.visibilityState === 'visible') void relirePieces(); }, 30 * 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void relirePieces(); });
   // La barre et les Priorités suivent ce qui vient d'être lu ; une fenêtre ouverte ne se redessine pas sous les doigts.
   // (1.335.0) `piecesChangees` : les Relances et les Échéances lisent aussi les pièces reçues (un client qui en a envoyé
@@ -6540,7 +6547,7 @@
       } else if (raison === 'jointe' && eJ) {
         bloc = `<div class="cl-ap-b ok"><b>Jointe à ${esc(eJ.piece || 'son écriture')}${jourTunisCl((p || x).classeeLe) === K.today() ? '' : ` le ${esc(jjmm(jourTunisCl((p || x).classeeLe)))}`} à ${esc(heureCl((p || x).classeeLe))}</b><span>L'achat ${esc(deQui(qui))} a son justificatif. Rien n'a été saisi deux fois.</span></div>`;
         apres = tableE(eJ, `L'écriture de ${esc(eJ.piece || '')}, avec son justificatif`);
-        actions = `<a class="btn btn-sm" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie">Ouvrir ${esc(eJ.piece || 'l\'écriture')}</a><button type="button" class="btn btn-sm btn-ghost" data-cl-ap="detacher"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Détacher</button>`;
+        actions = `<button type="button" class="btn btn-sm" data-cl-ecr="${esc(eJ.id)}">Ouvrir ${esc(eJ.piece || 'l\'écriture')}</button><button type="button" class="btn btn-sm btn-ghost" data-cl-ap="detacher"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Détacher</button>`;
       } else if (raison === 'illisible') {
         const le = (p || x).classeeLe, jours = Math.max(0, Math.round((Date.parse(`${aujourdhui}T12:00:00Z`) - Date.parse(`${jourTunisCl(le)}T12:00:00Z`)) / 86_400_000));
         bloc = `<div class="cl-ap-b rouge"><b>Illisible : la pièce ne se lit pas assez pour être saisie</b><span>Marquée illisible par ${esc(quiCl((p || x).classeePar))}${p && p.note ? ` et redemandée ${esc(aQui(qui))}` : ''} le ${esc(jjmm(jourTunisCl(le)))} à ${esc(heureCl(le))}${jours ? `, sans réponse depuis ${pl(jours, 'jour')}` : ''}. Tant qu'elle n'est pas lisible, elle ne se saisit pas.</span></div>`;
@@ -6565,7 +6572,7 @@
         const ach = String(p.achat || '').split(' · ')[0];
         const eA = (livre.ecritures || []).find(y => y.piece === ach);
         bloc = `<div class="cl-ap-b ok"><b>Déjà saisie par ${esc(qui)} : ${esc(ach || 'un achat')}</b><span>${esc(qui)} l'a rangée dans son achat${eA ? ` (${esc(dtCd((eA.lignes || []).reduce((t, l) => t + (Number(l.debit) || 0), 0)))} DT)` : ''}. Il reste à la marquer vérifiée.</span></div>`;
-        actions = `${eA ? `<a class="btn btn-sm" href="#/dossier/${encodeURIComponent(d.id)}/comptabilite/saisie">Ouvrir ${esc(ach)}</a>` : ''}${enSaisie ? parReviseur('verifiee') : `<button type="button" class="btn btn-sm btn-primary" data-cl-ap="verifiee"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Marquer vérifiée</button>`}`;
+        actions = `${eA ? `<button type="button" class="btn btn-sm" data-cl-ecr="${esc(eA.id)}">Ouvrir ${esc(ach)}</button>` : ''}${enSaisie ? parReviseur('verifiee') : `<button type="button" class="btn btn-sm btn-primary" data-cl-ap="verifiee"${bloque ? ` disabled title="${esc(bloque)}"` : ''}>Marquer vérifiée</button>`}`;
         if (eA) apres = tableE(eA, `L'écriture ${esc(ach)}, ${eA.statut === 'brouillard' ? 'au brouillard' : 'validée'}`);
       } else if (g === 'releve') {
         bloc = `<div class="cl-ap-b ambre"><b>Le relevé n'est pas encore dans ses livres</b><span>Il s'importe dans Banque : chaque mouvement y trouve son écriture.</span></div>`;
@@ -6809,6 +6816,9 @@
       await faire(x, act === 'saisir' ? 'saisir' : act);
     };
     $$('[data-cl-ap]', view).forEach(b => { b.onclick = () => surSel(b.dataset.clAp); });
+    // (1.390.306, retour d'essai : « "Ouvrir EN-2026-0418" mène à la saisie au lieu de l'écriture ») Le bouton ouvre
+    // l'écriture qu'il nomme : toutes ses lignes et son justificatif (voirEcriture), sans quitter le classeur.
+    $$('[data-cl-ecr]', view).forEach(b => { b.onclick = () => voirEcriture(ecritureDuLivre(livre, b.dataset.clEcr)); });
     $$('[data-cl-menu]', view).forEach(b => { b.onclick = async e => {
       e.stopPropagation(); const act = b.dataset.clMenu; clState.menu = '';
       if (act === 'grand') { $('#cl-grand', view) && $('#cl-grand', view).click(); return; }

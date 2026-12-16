@@ -5419,20 +5419,49 @@
   // comptes nommés, le tiers, la lettre, le total des deux colonnes et son état. C'est le geste de base d'un contrôle —
   // « d'où vient ce montant ? » — et aucun écran ne l'offrait : la Recherche ne montrait qu'un total, le grand livre une
   // ligne sans sa contrepartie. La fenêtre ne modifie rien ; ses gestes restent ceux du menu de la ligne.
+  // (1.390.306, retour d'essai : « le détail de l'écriture EN-2026-0418 affiche "Aucun justificatif joint" alors que le
+  // classeur montre la pièce jointe ») La pièce jointe à l'écriture DEPUIS LE CLASSEUR (une pièce reçue du client, ou un
+  // document rangé par le cabinet) : son nom ; '' s'il n'y en a pas ; null tant que le classeur du dossier n'est pas lu.
+  function jointeAuClasseur(did, ecr) {
+    const D = clState.docs.get(did);
+    const classees = clState.classeesDe === did ? clState.classees : null;
+    const doc = ((D && D.documents) || []).find(x => !x.remplacePar && x.jointe === ecr);
+    if (doc) return (doc.fichier && doc.fichier.nom) || doc.titre || 'un document du classeur';
+    const p = (classees || []).find(x => x.jointe === ecr);
+    if (p) return (p.fichier && p.fichier.nom) || 'la pièce reçue du client';
+    return D && D.lu && classees ? '' : null;
+  }
+  function phraseJustif(e, duClasseur) {
+    return e.pieceJointe ? `Justificatif joint au cabinet : ${esc(String(e.pieceJointe).split(/[\\/]/).pop())}.`
+      : duClasseur ? `Justificatif joint depuis le classeur : ${esc(duClasseur)}.`
+        : e.justifClient === true ? 'Justificatif joint par le client à son achat, dans SkanFact.'
+          : duClasseur === null ? 'Justificatif : lecture du classeur…' : 'Aucun justificatif joint.';
+  }
   function voirEcriture(e) {
     if (!e) return;
+    // Le dossier de la page ouverte (le classeur, la saisie, les livres) : celui des Livres n'est pas posé ailleurs.
+    const ici = /^#\/dossier\/([^/]+)/.exec(location.hash);
+    const did = ici ? decodeURIComponent(ici[1]) : livresState.dossierId;
+    const duClasseur = jointeAuClasseur(did, e.id);
+    if (duClasseur === null && !e.pieceJointe && e.justifClient !== true) {
+      const d = (S.dossiers || []).find(x => x.id === did);
+      if (d) Promise.all([chargerDocsCl(d), chargerClasseesCl(d)]).then(() => {
+        const el = document.getElementById('ve-justif');
+        if (el && el.dataset.ecr === e.id && el.firstElementChild) el.firstElementChild.innerHTML = `${phraseJustif(e, jointeAuClasseur(did, e.id) || '')} `;
+      }, () => undefined);
+    }
     const nom = nomDeCompte();
     const t = KC.soldeDeLignes(e.lignes || []);
     const etat = e.statut === 'brouillard' ? 'au brouillard, sans numéro' : e.statut === 'contrepassee' ? `contre-passée (n°\u00a0${e.numero || '—'})` : `validée, n°\u00a0${e.numero || '—'}${valideurSx(e) ? ` par ${esc(valideurSx(e))}${ancienSx(e.validePar) ? ' (qui a quitté le cabinet)' : ''}` : ''}`;
     const jl = ((livresState.livre && livresState.livre.journaux) || KC.JOURNAUX_PAR_DEFAUT).find(j => j.code === e.journal);
-    const justif = e.pieceJointe ? `Justificatif joint au cabinet : ${esc(String(e.pieceJointe).split(/[\\/]/).pop())}.` : e.justifClient === true ? 'Justificatif joint par le client à son achat, dans SkanFact.' : 'Aucun justificatif joint.';
+    const justif = phraseJustif(e, duClasseur);
     return infoHtml(`${e.piece || '(sans référence)'} · ${fmtJour(e.date)}`,
       `<p class="small" id="ve-tete">Journal <b>${esc(e.journal || '')}</b>${jl && jl.libelle ? ` (${esc(jl.libelle)})` : ''} — écriture ${etat}.${e.libelle ? ` ${esc(e.libelle)}` : ''}</p>
        <div class="scroll-x"><table class="list compact" id="ve-lignes"><thead><tr><th class="nw">Compte</th><th>Intitulé</th><th>Tiers</th><th>Libellé</th><th class="r nw">Débit</th><th class="r nw">Crédit</th><th class="nw">Let.</th></tr></thead>
        <tbody>${(e.lignes || []).map(l => `<tr><td class="nw">${esc(l.compte)}</td><td>${esc(nom(l.compte, l.tiers) || '')}</td><td>${esc(l.tiers || '')}</td><td>${esc(l.libelle || e.libelle || '')}</td>
          <td class="r nw">${l.debit ? esc(montant(l.debit)) : ''}</td><td class="r nw">${l.credit ? esc(montant(l.credit)) : ''}</td><td class="nw muted">${esc(l.lettre || '')}</td></tr>`).join('')}</tbody>
        <tfoot><tr><td colspan="4"><strong>${pl((e.lignes || []).length, 'ligne')}</strong></td><td class="r nw"><strong>${esc(montant(t.debit))}</strong></td><td class="r nw"><strong>${esc(montant(t.credit))}</strong></td><td></td></tr></tfoot></table></div>
-       <p class="small muted" id="ve-justif">${justif} Pour la valider, la contre-passer ou y joindre un fichier : le bouton « Actions » de sa ligne.</p>`);
+       <p class="small muted" id="ve-justif" data-ecr="${esc(e.id)}"><span>${justif} </span>Pour la valider, la contre-passer ou y joindre un fichier : le bouton « Actions » de sa ligne.</p>`);
   }
 
   function actionsEcriture(root, dossier, e) {

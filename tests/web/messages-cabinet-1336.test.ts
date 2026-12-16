@@ -143,4 +143,30 @@ describe('les Messages du Cabinet, et le pont (1.336.0)', () => {
     expect(erreursY).toEqual([]);
     await cy.close();
   }, 180_000);
+
+  it('(1.390.306) la pièce que le client envoie arrive dans les « Pièces reçues » ouvertes, sans recharger la page', async () => {
+    const leila = await personne('Leïla Jlassi');
+    const cab = (await api('POST', '/cabinets', leila, { nom: 'Jlassi Conseil' })).corps as { id: string; code: string };
+    const yasmine = await personne('Yasmine Dridi');
+    const ent = String((await api('POST', '/entreprises', yasmine, { raisonSociale: 'Institut Yasmine' })).corps.id);
+    const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, yasmine, { codeCabinet: cab.code })).corps.mandat);
+    expect((await api('POST', `/cabinets/${cab.id}/mandats/${mandat}/accepter`, leila)).statut).toBe(200);
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.clock.install();
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, leila);
+    await p.goto(`${serveur.adresse}/v10/cabinet/?c=${cab.id}#/pieces`);
+    await p.locator('#view h1').filter({ hasText: /Pièces reçues/ }).waitFor({ timeout: 25_000 });
+    await p.waitForTimeout(1500);
+    expect(await p.locator('#view').getByText('facture-steg.png').count()).toBe(0);
+    // Yasmine envoie sa facture ; la page reste ouverte, personne ne la recharge.
+    const f = await api('POST', `/entreprises/${ent}/messages/fichiers`, yasmine, { cote: 'entreprise', nom: 'facture-steg.png', contenu: PNG });
+    expect((await api('POST', `/entreprises/${ent}/messages`, yasmine, { cote: 'entreprise', texte: '', fichier: f.corps.id })).statut).toBe(201);
+    await p.clock.runFor(31_000);
+    await expect.poll(() => p.locator('#view').getByText('facture-steg.png').count(), { timeout: 15_000 }).toBeGreaterThan(0);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });

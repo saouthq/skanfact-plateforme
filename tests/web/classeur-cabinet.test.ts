@@ -312,6 +312,15 @@ describe('le classeur du dossier au Cabinet, à la souris', () => {
     await expect.poll(() => p.locator(`li[data-cl-k="${k}"]`).innerText().catch(() => '')).toMatch(/jointe à FA-0919/);
     expect(avant.indexOf(k)).toBeLessThan(avant.findIndex((x) => x !== k && x?.startsWith('p:')));
     expect((await cles()).indexOf(k)).toBe(avant.indexOf(k));
+    // (1.390.306, retour d'essai) « Ouvrir FA-0919 » ouvre l'écriture elle-même, sans quitter le classeur, et sa fiche dit
+    // le justificatif joint depuis le classeur (elle disait « Aucun justificatif joint »).
+    const ici = p.url();
+    await p.locator('.cl-ap [data-cl-ecr]', { hasText: 'Ouvrir FA-0919' }).click();
+    const fiche = p.locator('#modal-root .modal').filter({ has: p.locator('#ve-justif') });
+    await expect.poll(() => fiche.locator('h2').innerText().catch(() => ''), { timeout: 10_000 }).toMatch(/^FA-0919 · /);
+    await expect.poll(() => fiche.locator('#ve-justif').innerText().then((x) => x.replace(/\s+/g, ' ')).catch(() => '')).toMatch(/^Justificatif joint depuis le classeur : IMG_8850\.jpg\./);
+    expect(p.url()).toBe(ici);
+    await p.keyboard.press('Escape');
     // Le même fichier, déposé par le cabinet : « déjà là », et il se marque en double de lui.
     await p.locator('#cl-deposer').click();
     await p.locator('#dp-f').setInputFiles({ name: 'IMG_8850.jpg', mimeType: 'image/png', buffer: Buffer.from(PNG, 'base64') });
