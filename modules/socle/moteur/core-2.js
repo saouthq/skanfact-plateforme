@@ -170,6 +170,73 @@
     return crees;
   }
 
+  // ---------- un dossier entier à importer (1.390.310 ; maquette validée par Skander le 16/12/2026) ----------
+  // Le tri se fait sur l'ordinateur, d'après les NOMS seuls (dossiers, fichiers, extensions, tailles) : rien ne part pour
+  // trier. Les photos et les PDF vont aux factures d'achat (lues par l'IA, puis « Vérifier en série ») ; un tableur ou un
+  // document que son nom désigne (salaires, chiffre d'affaires, clients, fournisseurs, menu, économat) va à l'import de sa
+  // page ; ce qui ne se lit pas est laissé de côté, avec sa raison. `fichiers` : [{ rel, name, size, type, tropLourd }].
+  const DOSSIER_SYSTEME = /^(\.|~\$)|^(thumbs\.db|desktop\.ini|icon\r?)$/i;
+  const DOSSIER_PHOTO = /\.(jpe?g|png|webp)$/i, DOSSIER_PDF = /\.pdf$/i, DOSSIER_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv)$/i;
+  const DOSSIER_COTE = [
+    [/\.(heic|heif)$/i, 'photo d\'iPhone (HEIC) : SkanFact ne la lit pas encore ; exporte-la en JPEG'],
+    [/\.(mp4|mov|avi|mkv|3gp|webm)$/i, 'vidéo'], [/\.(zip|rar|7z|gz|tar)$/i, 'archive : ouvre-la, puis choisis son dossier'],
+    [/\.(docx?|odt|pages|rtf|txt)$/i, 'texte : SkanFact n\'en importe rien'], [/\.(pptx?|key|odp)$/i, 'présentation']];
+  const DOSSIER_MOTS = [
+    ['salaries', /salaire|paie|personnel|employe|cnss/],
+    ['ventes', /(^|[^a-z])ca([^a-z]|$)|chiffre|vente|recette/],
+    ['stock', /economat|stock|inventaire/],
+    ['catalogue', /menu|carte|tarif|catalogue|article|produit|prix/],
+    ['clients', /client/], ['fournisseurs', /fournisseur/], ['achats', /achat|facture|depense/]];
+  const DOSSIER_MOIS = ['janv', 'fev', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
+  const sansAccents = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  // Le mois d'un chemin : « 03-2025 », « 2025-03 », « mars 2025 » (le dossier le plus proche du fichier d'abord).
+  function moisDuChemin(rel) {
+    const parts = sansAccents(rel).split('/').reverse();
+    for (const x of parts) {
+      let m = /(?:^|[^0-9])(0?[1-9]|1[0-2])[-_. ](20\d\d)(?:[^0-9]|$)/.exec(x);
+      if (m) return `${m[2]}-${String(m[1]).padStart(2, '0')}`;
+      m = /(?:^|[^0-9])(20\d\d)[-_. ](0[1-9]|1[0-2])(?:[^0-9]|$)/.exec(x);
+      if (m) return `${m[1]}-${m[2]}`;
+      const i = DOSSIER_MOIS.findIndex(n => new RegExp(`(^|[^a-z])${n}[a-z]*[ _.-]*(20\\d\\d)`).test(x));
+      if (i >= 0) return `${/(20\d\d)/.exec(x.slice(x.indexOf(DOSSIER_MOIS[i])))[1]}-${String(i + 1).padStart(2, '0')}`;
+    }
+    return null;
+  }
+  function trierDossier(fichiers) {
+    const r = { factures: [], documents: [], cotes: [], systeme: 0, dossiers: 0, periode: null, poids: 0 };
+    const dossiers = new Set(), mois = [];
+    (fichiers || []).forEach((f, i) => {
+      const nom = String(f.name || ''), rel = String(f.rel || nom);
+      if (DOSSIER_SYSTEME.test(nom) || rel.split('/').some(x => x.startsWith('.') || x === '__MACOSX')) { r.systeme++; return; }
+      r.poids += Number(f.size) || 0;
+      // Les SOUS-dossiers : le dossier choisi lui-même (le premier nom du chemin) ne se compte pas.
+      if (rel.split('/').length > 2) dossiers.add(rel.slice(0, rel.lastIndexOf('/')));
+      const cote = DOSSIER_COTE.find(([re]) => re.test(nom));
+      if (cote) { r.cotes.push({ i, raison: cote[1] }); return; }
+      const tableur = DOSSIER_TABLEUR.test(nom), piece = DOSSIER_PHOTO.test(nom) || DOSSIER_PDF.test(nom);
+      if (!tableur && !piece) { r.cotes.push({ i, raison: 'format que SkanFact ne sait pas lire' }); return; }
+      if (f.tropLourd) { r.cotes.push({ i, raison: DOSSIER_PHOTO.test(nom) ? 'photo de plus de 40 Mo' : 'PDF de plus de 10 Mo' }); return; }
+      // Le nom du FICHIER désigne un document ; celui des dossiers, seulement pour un tableur (« Factures fournisseurs/ »
+      // range des factures, pas une liste de fournisseurs).
+      const motsNom = sansAccents(nom.replace(/\.[^.]+$/, '')), motsTout = sansAccents(rel.replace(/\.[^.]+$/, ''));
+      const mot = (DOSSIER_MOTS.find(([, re]) => re.test(motsNom)) || (tableur ? DOSSIER_MOTS.find(([, re]) => re.test(motsTout)) : null) || [null])[0];
+      if (piece && (!mot || mot === 'achats' || mot === 'fournisseurs' || mot === 'clients')) {
+        r.factures.push(i);
+        const m = moisDuChemin(rel);
+        if (m) mois.push(m);
+        return;
+      }
+      if (piece && mot === 'salaries') { r.cotes.push({ i, raison: 'bulletin ou état de paie : SkanFact ne l\'importe pas encore' }); return; }
+      if (piece && mot === 'stock') { r.cotes.push({ i, raison: 'économat ou inventaire en photo : importe-le depuis un tableur' }); return; }
+      // Un tableur ou un document nommé : coché quand son nom est clair ; l'économat (stock de départ ?) et un tableur sans
+      // nom parlant attendent la personne.
+      r.documents.push({ i, dest: mot || 'achats', coche: !!mot && mot !== 'stock', tableur });
+    });
+    r.dossiers = dossiers.size;
+    if (mois.length) { mois.sort(); r.periode = { de: mois[0], a: mois[mois.length - 1] }; }
+    return r;
+  }
+
   // ---------- les factures de vente d'avant SkanFact (1.390.298 ; décision du 16/12/2026) ----------
   // Une collection À PART (`ventesAvant`), jamais `documents` : une facture d'avant garde son numéro d'origine, n'est ni
   // renumérotée, ni réémise, ni scellée, ni dans le journal des ventes, ni dans la TVA (déclarée ailleurs). Elle se lit dans
@@ -7814,7 +7881,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant,
+    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

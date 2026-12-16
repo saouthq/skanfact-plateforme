@@ -1,0 +1,199 @@
+// (1.390.310) Importer un dossier entier (maquette validée par Skander le 16/12/2026 : « Oui construis-le ») : son frère veut
+// « tout importer » de son dossier (photos de factures rangées par mois, tableaux). L'IA est jouée par un essai. Ce que le
+// parcours vérifie, écran ET données :
+//   - choisir le dossier n'envoie RIEN : le plan se fait sur l'ordinateur, d'après les noms ;
+//   - le plan compte ce qu'il a trouvé : les factures (une photo en double ignorée), le tableau des clients, ce qui est
+//     laissé de côté avec sa raison, et les fichiers du système même pas comptés ;
+//   - « Importer » lit les factures vers la pile (deux envois à l'IA, pas trois) ; le suivi le dit, puis « Vérifier en série » ;
+//   - le tableau des clients s'importe par l'import de sa page, lu sur l'ordinateur (aucun envoi), avec son aperçu.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import pg from 'pg';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import type { AppelIA, ReponseIA } from '../../serveur/achats/lecture-ia.ts';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
+import { libererMatricule } from '../matricule-libre.ts';
+
+const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
+const PHOTO = path.join(RACINE, 'tests/donnees/lecture/quincaillerie-photo.jpg');
+const NOUS = '7654321B/A/M/000';
+// Deux factures de Bureau Plus Sfax, nettes (aucun doute) : des montants qui ne tombent pas ronds.
+const FACTURE_A: ReponseIA = {
+  estUneFacture: true, fournisseur: 'Bureau Plus Sfax',
+  matricules: [{ valeur: '1390022T/A/M/000', de: 'emetteur' }, { valeur: NOUS, de: 'client' }],
+  numero: 'BP-7001', date: '2026-10-05', echeance: null, objet: null, devise: 'TND',
+  lignes: [{ designation: 'Ramettes A4', quantite: '11', prixUnitaire: '12.350', remise: null, tauxTva: '19', totalHT: '135.850', zone: [60, 330, 880, 40] }],
+  totalHT: '135.850', totalTVA: '25.812', timbre: '1.000', fodec: null, retenue: null, totalTTC: '162.662', netAPayer: '162.662',
+  // (1.390.308) Où se lit chaque case, en millièmes de l'image : l'écran « Vérifier en série » y pose ses repères.
+  ou: [{ champ: 'numero', texte: 'Facture n° BP-7001', zone: [620, 60, 300, 40] }, { champ: 'date', texte: 'Date : 05/10/2026', zone: [620, 110, 300, 40] },
+    { champ: 'totalTTC', texte: 'Net à payer 162,662', zone: [600, 760, 330, 50] }],
+  doutes: [],
+};
+const FACTURE_B: ReponseIA = {
+  ...FACTURE_A, numero: 'BP-7002', date: '2026-10-12',
+  lignes: [{ designation: 'Cartouches d\'encre', quantite: '3', prixUnitaire: '48.900', remise: null, tauxTva: '19', totalHT: '146.700' }],
+  totalHT: '146.700', totalTVA: '27.873', totalTTC: '175.573', netAPayer: '175.573',
+};
+
+describe('un dossier entier importé', () => {
+  let navigateur: Browser;
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-import-dossier-'));
+  const envois: Buffer[] = [];
+  // L'IA jouée : chaque photo porte, à sa fin, le nom de la facture qu'elle montre ; la troisième fait tomber l'IA.
+  const lenteur = 0;
+  const ia: AppelIA = async ({ fichier }) => {
+    envois.push(fichier);
+    if (lenteur) await new Promise((ok) => setTimeout(ok, lenteur));
+    const queue = fichier.subarray(-40).toString('latin1');
+    if (queue.includes('FACTURE-C')) throw new Error('surcharge jouée');
+    const r = queue.includes('FACTURE-B') ? FACTURE_B : FACTURE_A;
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(r) }] };
+  };
+  beforeAll(async () => {
+    await admin.connect();
+    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 }, { ia });
+    navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
+  }, 120_000);
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); await admin.end(); fs.rmSync(dossier, { recursive: true, force: true }); });
+
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
+  };
+  const plusTard = async (p: Page) => {
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+  };
+  const net = (t: string) => t.replace(/\s+/g, ' ').trim();
+
+  // Nadia, son atelier et Bureau Plus Sfax, déjà dans ses fournisseurs avec son matricule (sauf `sansFournisseur`).
+  async function nadia(reglage: Record<string, unknown> = {}, sansFournisseur = false) {
+    const email = `nadia-ia-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Nadia', motDePasse: 'Un-bon-mot-de-passe' });
+    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
+    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
+    const r = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Chrome sur Linux', type: 'navigateur' } });
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Atelier Nadia' })).corps.id);
+    type Objet = { collection: string; cle: string; revision: number; contenu: Record<string, unknown> };
+    const fiche = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[]).find((o) => o.collection === '_racine' && o.cle === 'company');
+    await libererMatricule(inject('pgAdmin'), NOUS);
+    const ok = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: '_racine', cle: 'company', rang: null, revision: fiche?.revision ?? null, contenu: { ...fiche?.contenu, name: 'Atelier Nadia', matricule: NOUS, ...reglage } },
+      ...(sansFournisseur ? [] : [{ collection: 'suppliers', cle: 'bureau', rang: 0, revision: null, contenu: { id: 'bureau', name: 'Bureau Plus Sfax', matricule: '1390022T/A/M/000' } }]),
+    ] });
+    expect(ok.statut, JSON.stringify(ok.corps)).toBe(200);
+    return { jeton, ent };
+  }
+  async function ouvrir(jeton: string, ent: string, viewport = { width: 1440, height: 900 }) {
+    const cn = await navigateur.newContext({ viewport, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/achat/new`);
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toMatch(/achat/i);
+    await plusTard(p);
+    return { p, erreurs, fermer: () => cn.close() };
+  }
+
+  type Objet = { collection: string; cle: string; revision: number; contenu: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+
+  it('le dossier « jolene » : un plan sans rien envoyer, deux factures lues, la copie ignorée, les clients importés par leur page', async () => {
+    const { jeton, ent } = await nadia();
+    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[];
+    const de = async (col: string) => (await objets()).filter((o) => o.collection === col).map((o) => o.contenu);
+    const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'dossier-'));
+    const jolene = path.join(racine, 'jolene');
+    const ecrire = (rel: string, contenu: Buffer | string) => { const f = path.join(jolene, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, contenu); };
+    const photo = (marque: string) => Buffer.concat([fs.readFileSync(PHOTO), Buffer.from(marque, 'latin1')]);
+    ecrire('01-2026/IMG_0001.JPG', photo('FACTURE-A'));
+    ecrire('02-2026/IMG_0002.JPG', photo('FACTURE-B'));
+    ecrire('02-2026/IMG_0001 copie.JPG', photo('FACTURE-A'));
+    ecrire('clients.csv', 'Nom;Téléphone\nHôtel Dar El Marsa;71 234 567\nCafé Ennour;98 765 432\n');
+    ecrire('cuisine.mp4', Buffer.alloc(2048, 7));
+    ecrire('.DS_Store', Buffer.alloc(64, 1));
+
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent);
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Achats et dépenses');
+    await p.locator('#import-dossier').click();
+    const choisir = p.locator('#modal-root .modal').filter({ hasText: 'Importer un dossier entier' });
+    await expect.poll(() => choisir.isVisible(), { timeout: 10_000 }).toBe(true);
+    expect(net(await choisir.innerText())).toContain('Rien ne part à cette étape');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-1-choisir.png') });
+    const choix = p.waitForEvent('filechooser');
+    await choisir.locator('#dos-choisir').click();
+    await (await choix).setFiles(jolene);
+
+    // Le plan : sur l'ordinateur, rien n'est parti.
+    const plan = p.locator('#modal-root .modal').filter({ hasText: 'Voici ce que j\'ai trouvé dans « jolene »' });
+    await expect.poll(() => plan.isVisible(), { timeout: 15_000 }).toBe(true);
+    expect(envois).toHaveLength(0);
+    const texte = net(await plan.innerText());
+    expect(texte).toContain('5 fichiers');
+    expect(texte).toContain('2 sous-dossiers, janvier 2026 → février 2026');
+    expect(texte).toContain('1 photo en double, ignorée');
+    expect(texte).toContain('Factures d\'achat 2');
+    expect(texte).toContain('clients.csv');
+    expect(texte).toContain('Laissés de côté 1');
+    expect(texte).toContain('Pour trier, rien n\'est parti');
+    expect(await plan.locator('#dos-go').innerText()).toBe('Importer 2 factures et 1 tableau');
+    expect(net(await plan.locator('#dos-partent').innerText())).toContain('les 2 factures (photos réduites). Le reste se lit sur ton ordinateur.');
+    await plan.locator('details').last().locator('summary').click();
+    expect(net(await plan.innerText())).toContain('jolene/cuisine.mp4 — vidéo');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-2-plan.png') });
+    await plan.locator('#dos-go').click();
+
+    // Le suivi : deux lectures (la copie n'est pas partie), puis « Vérifier en série ».
+    const suivi = p.locator('#modal-root .modal').filter({ hasText: 'Import du dossier « jolene »' });
+    await expect.poll(() => suivi.isVisible(), { timeout: 10_000 }).toBe(true);
+    await expect.poll(async () => net(await suivi.innerText()), { timeout: 60_000 }).toContain('Factures d\'achat : 2 sur 2 lues');
+    expect(envois).toHaveLength(2);
+    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_0001.JPG', 'IMG_0002.JPG']);
+    expect((await de('purchases')).length).toBe(0);
+    expect(await suivi.locator('#dos-serie').innerText()).toBe('Vérifier en série (2)');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-3-suivi.png') });
+
+    // Fermé, le suivi se rouvre depuis la pile des achats, tant qu'un tableau attend.
+    await suivi.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await expect.poll(() => suivi.count()).toBe(0);
+    await expect.poll(async () => net(await p.locator('#pile-encours').innerText()), { timeout: 10_000 }).toContain('Dossier « jolene » 1 tableau à importer');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-4-pile.png') });
+    await p.locator('#pile-dossier').click();
+    await expect.poll(() => suivi.isVisible(), { timeout: 10_000 }).toBe(true);
+
+    // Le tableau des clients : l'import de sa page, rempli sur l'ordinateur ; rien de plus n'est parti.
+    await suivi.locator('[data-dos-imp="0"]').click();
+    const imp = p.locator('#modal-root .modal').filter({ hasText: 'Importer mes clients' });
+    await expect.poll(() => imp.isVisible(), { timeout: 10_000 }).toBe(true);
+    expect(await imp.locator('#imp-texte').inputValue()).toContain('Hôtel Dar El Marsa');
+    await expect.poll(() => imp.locator('#imp-ok').isEnabled(), { timeout: 10_000 }).toBe(true);
+    await imp.locator('#imp-ok').click();
+    await expect.poll(async () => (await de('clients')).map((c) => c.name).sort(), { timeout: 15_000 }).toEqual(['Café Ennour', 'Hôtel Dar El Marsa']);
+    expect(envois).toHaveLength(2);
+
+    // Tout est ouvert : la pile ne propose plus le dossier.
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(async () => net(await p.locator('#view').innerText()), { timeout: 10_000 }).toContain('Vérifier en série');
+    expect(await p.locator('#pile-dossier').count()).toBe(0);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+});

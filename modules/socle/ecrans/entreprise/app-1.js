@@ -18646,7 +18646,7 @@
         : confies && !videAchats ? '<div class="banner info" id="achats-confies"><span><b>Tu as confié la saisie de tes achats à ton cabinet</b> — envoie-lui la photo de chaque facture : il la saisit, elle arrive ici avec son justificatif. Tu peux aussi en saisir une toi-même.</span></div>' : '';
     $('#view').innerHTML = `
       <div class="page-head lf-tete la-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Achats et dépenses</span></div><h1>Achats et dépenses</h1><p class="sous">Ce que tu achètes, ce que tu dois, la TVA que tu récupères</p></div>
-        <div class="actions">${roleLit ? '' : `<button class="btn" id="import-ia">${lfIc('etoile', 15, 2)} Importer avec l'IA</button><button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
+        <div class="actions">${roleLit ? '' : `<button class="btn" id="import-ia">${lfIc('etoile', 15, 2)} Importer avec l'IA</button><button class="btn" id="import-dossier">${lfIc('depot', 15)} Un dossier entier</button><button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
           <input type="file" id="photo-cab-f" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf">` : ''}`}</div></div>
       ${bandeau}
       ${roleLit ? '' : pileAVerifier()}
@@ -18670,6 +18670,8 @@
     if ($('#vide-dep')) $('#vide-dep').onclick = () => navigate('#/achat/new/-/depense');
     if ($('#import-ia')) $('#import-ia').onclick = () => importerAchatsIA();
     if ($('#vide-import-ia')) $('#vide-import-ia').onclick = () => importerAchatsIA();
+    if ($('#import-dossier')) $('#import-dossier').onclick = () => importerDossier();
+    if ($('#pile-dossier')) $('#pile-dossier').onclick = () => suiviDuDossier();
     brancherPile();
     // (1.388.67, retour de Skander) Ce qu'on a envoyé au cabinet se retrouve ICI : la page de suivi d'un envoi ne se
     // retrouvait plus une fois quittée. Les photos du fil, la plus récente d'abord, avec leur état.
@@ -18787,11 +18789,13 @@
   // fenêtre fermée : combien sur combien, la barre ; et le navigateur demande avant de fermer l'onglet.
   let lotEnCours = null;
   function suiviDuLot() {
-    if (!lotEnCours) return '';
+    // (1.390.310) La lecture finie, les tableaux d'un dossier encore à importer gardent leur porte sur la pile.
+    if (!lotEnCours) return dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)
+      ? `<div class="pile-encours" id="pile-encours" role="status"><div><b>Dossier « ${h(dossierEnCours.nom)} »</b> <span class="muted small">${pl(dossierEnCours.docs.filter(x => !x.ouvert).length, 'tableau à importer', 'tableaux à importer')}</span></div><button type="button" class="btn btn-sm" id="pile-dossier">Reprendre</button></div>` : '';
     const l = lotEnCours;
     return `<div class="pile-encours" id="pile-encours" role="status"><div><b>Lecture en cours : <span data-lot-n>${l.faites} sur ${l.total}</span></b>
       <span class="muted small" data-lot-det>${pl(l.lues, 'lue')}${l.ratees ? `, ${pl(l.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert</span></div>
-      <div class="pile-barre"><span data-lot-barre style="width:${Math.round((l.faites / l.total) * 100)}%"></span></div></div>`;
+      <div class="pile-barre"><span data-lot-barre style="width:${Math.round((l.faites / l.total) * 100)}%"></span></div>${dossierEnCours ? `<button type="button" class="btn btn-sm" id="pile-dossier">Le dossier « ${h(dossierEnCours.nom)} »</button>` : ''}</div>`;
   }
   const prochaineAVerifier = () => pileTriee().find(x => x.statut === 'lue') || null;
   function ouvrirDeLaPile(it) {
@@ -18861,7 +18865,9 @@
   // (une lecture dans un autre onglet) se réessaie après l'attente qu'il donne, jamais comme un échec.
   const LECTURES_EN_MEME_TEMPS = 1;
   const ESSAIS_OCCUPEE = 15;
-  async function importerPlusieurs(fichiers) {
+  // (1.390.310) `o.accepte` : le plan du dossier a déjà été accepté (pas de seconde question) ; `o.sansFenetre` : le suivi du
+  // dossier montre la lecture, pas la fenêtre de ce lot ; `o.etat` : l'objet que ce suivi lit.
+  async function importerPlusieurs(fichiers, o = {}) {
     const estTableur = f => /\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name);
     const estPiece = f => !f.tropLourd && !estTableur(f) && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') || /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
     const pieces = fichiers.filter(estPiece);
@@ -18878,7 +18884,7 @@
       return;
     }
     const poids = pieces.reduce((t, f) => t + (f.size || 0), 0);
-    const oui = await new Promise(resolve => {
+    const oui = o.accepte ? true : await new Promise(resolve => {
       let fait = false;
       modal(`<h2>Lire ${pl(pieces.length, 'facture')} avec l'IA ?</h2>
         <p>${pl(pieces.length, 'fichier')} (${(poids / 1048576).toFixed(1).replace('.', ',')} Mo) : chaque facture lue entre dans la pile <b>« À vérifier »</b> de tes achats, avec sa photo. Tu les vérifies ensuite une à une : rien ne compte avant.</p>
@@ -18893,7 +18899,7 @@
       }, () => { if (!fait) resolve(false); });
     });
     if (!oui) return;
-    const etat = { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length };
+    const etat = Object.assign(o.etat || {}, { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length, fini: false });
     lotEnCours = etat;
     const avantDeFermer = e => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', avantDeFermer);
@@ -18925,7 +18931,7 @@
       $('#imp-plus-barre', racine).style.width = `${Math.round((etat.faites / pieces.length) * 100)}%`;
       $('#imp-plus-det', racine).textContent = `${pl(etat.lues, 'lue')}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')} (elle${etat.ratees > 1 ? 's' : ''} se relit depuis la pile)` : ''}`;
     };
-    modal(`<h2>Lecture de tes factures</h2>
+    if (!o.sansFenetre) modal(`<h2>Lecture de tes factures</h2>
       <p><b id="imp-plus-n">0 sur ${pieces.length}</b> · <span id="imp-plus-det" class="muted">l'IA commence</span></p>
       <div class="pile-barre"><span id="imp-plus-barre" style="width:0%"></span></div>
       <p class="small muted">Tu peux fermer cette fenêtre et continuer à travailler : la lecture continue tant que l'onglet reste ouvert, et chaque facture lue arrive dans « À vérifier ».</p>
@@ -18954,12 +18960,183 @@
     };
     const ouvrier = async () => { while (file.length) await traiter(file.shift()); };
     try { await Promise.all(Array.from({ length: Math.min(LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier)); }
-    finally { lotEnCours = null; window.removeEventListener('beforeunload', avantDeFermer); window.removeEventListener('hashchange', flottant); flottant(); }
+    finally { etat.fini = true; lotEnCours = null; window.removeEventListener('beforeunload', avantDeFermer); window.removeEventListener('hashchange', flottant); flottant(); }
     if (racine && racine.isConnected) { const b = $('[data-close]', racine); if (b) b.click(); }
     if ((location.hash || '').startsWith('#/achats')) render(true);
     const fin = `${pl(etat.lues, 'facture')} lue${etat.lues > 1 ? 's' : ''}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''}${etat.perdues.length ? ` (${etat.perdues.length} fichier${etat.perdues.length > 1 ? 's' : ''} pas gardé${etat.perdues.length > 1 ? 's' : ''} : ${etat.perdues.slice(0, 3).join(', ')})` : ''}`;
     if (etat.lues && prochaineAVerifier()) toastUndo(`${fin} : elles t'attendent dans « À vérifier »`, () => ouvrirSerie(''), 'Vérifier en série');
     else toast(`${fin}.`, !etat.lues);
+  }
+
+  // ---------- (1.390.310) Importer un dossier entier (maquette validée par Skander le 16/12/2026 : « Oui construis-le ») ----------
+  // Son frère : « tout importer » de son dossier (photos de factures rangées par mois, chiffre d'affaires, économat, salaires,
+  // menu ; parfois 1 Go et plus). Trois temps : choisir le dossier (ou le glisser) ; relire le plan coché, fait SUR
+  // L'ORDINATEUR d'après les noms (C.trierDossier : rien ne part pour trier) ; suivre l'import. Les factures se lisent en
+  // lot vers « Vérifier en série » ; chaque tableau ou document passe par l'import de sa page, avec son aperçu et son « Annuler ».
+  let dossierEnCours = null;
+  const DOSSIER_DEST = {
+    ventes: ['Ventes d\'avant SkanFact', 'l\'IA le lit'], salaries: ['Salariés', 'lu sur ton ordinateur'], clients: ['Clients', 'lu sur ton ordinateur'],
+    fournisseurs: ['Fournisseurs', 'lu sur ton ordinateur'], catalogue: ['Catalogue', 'lu sur ton ordinateur'], stock: ['Articles et stock de départ', 'lu sur ton ordinateur'],
+    achats: ['Achats (un tableau)', 'l\'IA le lit'] };
+  // Un tableur pour une page qui sait coller un tableau se lit sur l'ordinateur ; le reste (un PDF, des ventes, des achats en
+  // tableau) passe par l'import avec l'IA, qui dit ce qu'il contient.
+  const docSurOrdinateur = d => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);
+  const moisLisible = m => m ? `${C.monthLabel(`${m}-01`)}` : '';
+  async function importerDossier() {
+    if (enLecture('purchases')) return toast(refusLecture('purchases'), true);
+    if (licenceBlock('Importer des achats', 'achats')) return;
+    if (!bridge.ocrPickDossier) return toast('Ce poste ne sait pas ouvrir un dossier entier : choisis tes fichiers avec « Importer avec l\'IA ».', true);
+    if (lotEnCours) return toast('Une lecture de factures est déjà en cours : attends qu\'elle finisse avant d\'importer un dossier.', true);
+    const st = await bridge.ocrStatus().catch(() => null);
+    const iaOk = !!(st && st.iaServeur && company().lectureIA !== false);
+    const fichiers = await new Promise(resolve => {
+      let fait = false;
+      modal(`<div class="dos-choisir"><h2>Importer un dossier entier</h2>
+        <div class="dos-depot" id="dos-depot" tabindex="-1">
+          <svg viewBox="0 0 96 72" aria-hidden="true"><path d="M6 14a6 6 0 0 1 6-6h22l8 8h42a6 6 0 0 1 6 6v40a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="currentColor" opacity=".18"/><path d="M6 24h84v38a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6z" fill="currentColor" opacity=".55"/></svg>
+          <b>Glisse ton dossier ici</b><span class="small muted">Photos, PDF, Excel et CSV, avec tous ses sous-dossiers. Même 1 Go et plus.</span>
+          <button type="button" class="btn btn-primary" id="dos-choisir">Choisir un dossier…</button></div>
+        <div class="bandeau info">${lfIc('cadenas', 18)}<span class="txt"><b>Rien ne part à cette étape</b><span>SkanFact regarde d'abord, sur ton ordinateur, les noms, les dossiers et les tailles. Il te montre son plan avant d'envoyer quoi que ce soit.</span></span></div>
+        ${iaOk ? '' : `<p class="small warn-box">${company().lectureIA === false ? 'La lecture par l\'IA est coupée dans tes réglages (Réglages › Confidentialité) : les factures en photo ne pourront pas être lues ; les tableaux, si.' : 'Ce serveur n\'a pas la lecture par l\'IA : les factures en photo ne pourront pas être lues ; les tableaux, si.'}</p>`}
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button></div></div>`,
+      (root, close) => {
+        const fini = liste => { fait = true; close(); resolve(liste); };
+        $('[data-close]', root).onclick = () => fini(null);
+        $('#dos-choisir', root).onclick = async () => { try { const l = await bridge.ocrPickDossier(); if (l.length) fini(l); } catch (e) { toast(plainError(e), true); } };
+        const zone = $('#dos-depot', root);
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('survol'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('survol'));
+        zone.addEventListener('drop', e => {
+          e.preventDefault(); zone.classList.remove('survol');
+          bridge.ocrDepuisDepot(e.dataTransfer).then(l => { if (l.length) fini(l); else toast('Rien à lire dans ce que tu as glissé.', true); }, e2 => toast(plainError(e2), true));
+        });
+      }, () => { if (!fait) resolve(null); });
+    });
+    if (!fichiers) return;
+    // Dans l'ordre du dossier (« 01-2026 » avant « 02-2026 », IMG_2 avant IMG_10) : des deux photos identiques, la première
+    // gardée est l'originale, pas sa copie rangée plus loin.
+    fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));
+    const nomDossier = (String(fichiers[0].rel || '').split('/')[0] || 'ton dossier');
+    const tri = C.trierDossier(fichiers);
+    // Deux photos identiques ne se lisent qu'une fois : l'empreinte ne se calcule que pour les fichiers de même taille.
+    const parTaille = new Map();
+    tri.factures.forEach(i => { const k = fichiers[i].size; parTaille.set(k, (parTaille.get(k) || []).concat(i)); });
+    const doubles = new Set();
+    for (const ix of parTaille.values()) {
+      if (ix.length < 2) continue;
+      const vus = new Map();
+      for (const i of ix) {
+        const e = await bridge.ocrEmpreinte(fichiers[i].path).catch(() => '');
+        if (e && vus.has(e)) doubles.add(i); else if (e) vus.set(e, i);
+      }
+    }
+    const factures = tri.factures.filter(i => !doubles.has(i));
+    const docs = tri.documents.map(d => Object.assign({}, d, { f: fichiers[d.i] }));
+    const plan = await planDuDossier(nomDossier, fichiers, tri, factures, doubles.size, docs, iaOk);
+    if (!plan) return;
+    dossierEnCours = { nom: nomDossier, etat: {}, factures: plan.factures.length, docs: plan.docs.map(d => Object.assign(d, { ouvert: false })), cotes: tri.cotes.length };
+    if (plan.factures.length) importerPlusieurs(plan.factures.map(i => fichiers[i]), { accepte: true, sansFenetre: true, etat: dossierEnCours.etat });
+    else dossierEnCours.etat = { faites: 0, total: 0, lues: 0, ratees: 0, fini: true };
+    suiviDuDossier();
+  }
+  function planDuDossier(nom, fichiers, tri, factures, nDoubles, docs, iaOk) {
+    return new Promise(resolve => {
+      let fait = false;
+      const photos = factures.filter(i => !/\.pdf$/i.test(fichiers[i].name)).length, pdf = factures.length - photos;
+      let avecFactures = iaOk && factures.length > 0;
+      const liste = (ix, n = 40) => `<ul class="dos-fichiers">${ix.slice(0, n).map(i => `<li>${h(fichiers[i].rel || fichiers[i].name)}</li>`).join('')}${ix.length > n ? `<li class="muted">… et ${ix.length - n} autres</li>` : ''}</ul>`;
+      const per = tri.periode ? `, ${moisLisible(tri.periode.de)} → ${moisLisible(tri.periode.a)}` : '';
+      const go = () => {
+        const n = (avecFactures ? factures.length : 0), m = docs.filter(d => d.coche).length;
+        return n || m ? `Importer ${[n ? pl(n, 'facture') : '', m ? pl(m, 'tableau', 'tableaux') : ''].filter(Boolean).join(' et ')}` : 'Rien de coché';
+      };
+      const partent = () => {
+        const ia = docs.filter(d => d.coche && !docSurOrdinateur(d)).length;
+        return `Partent chez l'IA de Claude (Anthropic), hors de Tunisie, une à une : ${[avecFactures && factures.length ? `les <b>${pl(factures.length, 'facture')}</b> (photos réduites)` : '', ia ? `<b>${pl(ia, 'document')}</b> que l'IA lit` : ''].filter(Boolean).join(' et ') || '<b>rien</b>'}. Le reste se lit sur ton ordinateur.`;
+      };
+      modal(`<div class="dos-plan"><h2>Voici ce que j'ai trouvé dans « ${h(nom)} »</h2>
+        <p class="muted small">Coche ce qui doit entrer ; rien n'est encore importé.</p>
+        <div class="dos-chiffres"><div><b>${(fichiers.length - tri.systeme).toLocaleString('fr-FR')}</b><span>fichiers, ${(tri.poids / 1048576).toFixed(tri.poids > 1073741824 ? 0 : 1).replace('.', ',')} Mo</span></div>
+          ${tri.dossiers ? `<div><b>${tri.dossiers}</b><span>sous-dossier${tri.dossiers > 1 ? 's' : ''}${h(per)}</span></div>` : ''}
+          ${nDoubles ? `<div><b>${nDoubles}</b><span>photo${nDoubles > 1 ? 's' : ''} en double, ignorée${nDoubles > 1 ? 's' : ''}</span></div>` : ''}</div>
+        <ul class="dos-liste">
+          ${factures.length ? `<li data-dos="factures"><label class="dos-case"><input type="checkbox" id="dos-factures"${avecFactures ? ' checked' : ''}${iaOk ? '' : ' disabled'}></label>
+            <div><div class="dos-t">Factures d'achat <span class="badge payée">${factures.length}</span></div>
+            <div class="small muted">${[photos ? pl(photos, 'photo') : '', pdf ? pl(pdf, 'PDF', 'PDF') : ''].filter(Boolean).join(' et ')} → <b>lues par l'IA, puis « Vérifier en série »</b>${iaOk ? '' : ' (la lecture par l\'IA n\'est pas disponible)'}</div>
+            <details><summary>Voir les fichiers</summary>${liste(factures)}</details></div></li>` : ''}
+          ${docs.map((d, k) => `<li data-dos-doc="${k}"><label class="dos-case"><input type="checkbox" data-dos-coche="${k}"${d.coche ? ' checked' : ''}${!iaOk && !docSurOrdinateur(d) ? ' disabled' : ''}></label>
+            <div><div class="dos-t">${h(d.f.name)}${d.coche ? '' : ' <span class="badge partielle">à toi de dire</span>'}</div>
+            <div class="small muted dos-vers"><span aria-hidden="true">→</span><select data-dos-dest="${k}" aria-label="Où importer « ${h(d.f.name)} »">${Object.entries(DOSSIER_DEST).filter(([c]) => d.tableur || !['salaries', 'stock'].includes(c)).map(([c, [l]]) => `<option value="${c}"${c === d.dest ? ' selected' : ''}>${h(l)}</option>`).join('')}</select>
+              <span data-dos-comment="${k}">${h(DOSSIER_DEST[d.dest][1])}</span></div></div></li>`).join('')}
+          ${tri.cotes.length ? `<li class="dos-cote"><span class="dos-case"></span><div><div class="dos-t">Laissés de côté <span class="badge partielle">${tri.cotes.length}</span></div>
+            <div class="small muted">Ils restent sur ton ordinateur.</div>
+            <details><summary>Voir la liste</summary><ul class="dos-fichiers">${tri.cotes.slice(0, 60).map(c => `<li>${h(fichiers[c.i].rel || fichiers[c.i].name)} <span class="muted">— ${h(c.raison)}</span></li>`).join('')}${tri.cotes.length > 60 ? `<li class="muted">… et ${tri.cotes.length - 60} autres</li>` : ''}</ul></details></div></li>` : ''}
+        </ul>
+        <p class="small dos-comment">Comment j'ai trié : par les <b>noms des dossiers et des fichiers</b> et leurs extensions, sur ton ordinateur. Pour trier, rien n'est parti.</p>
+        <p class="small" id="dos-partent">${partent()}</p>
+        <p class="small muted">Garde cet onglet ouvert pendant la lecture des factures (une demi-minute chacune) : tu peux travailler à côté, et vérifier celles déjà lues.</p>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dos-go">${go()}</button></div></div>`,
+      (root, close) => {
+        const maj = () => { $('#dos-go', root).textContent = go(); $('#dos-go', root).disabled = go() === 'Rien de coché'; $('#dos-partent', root).innerHTML = partent(); };
+        if ($('#dos-factures', root)) $('#dos-factures', root).onchange = e => { avecFactures = e.target.checked; maj(); };
+        $$('[data-dos-coche]', root).forEach(c => c.onchange = () => { docs[Number(c.dataset.dosCoche)].coche = c.checked; maj(); });
+        $$('[data-dos-dest]', root).forEach(c => c.onchange = () => {
+          const d = docs[Number(c.dataset.dosDest)];
+          d.dest = c.value; $(`[data-dos-comment="${c.dataset.dosDest}"]`, root).textContent = DOSSIER_DEST[d.dest][1];
+          if (!d.coche) { d.coche = true; $(`[data-dos-coche="${c.dataset.dosDest}"]`, root).checked = true; }
+          maj();
+        });
+        $('[data-close]', root).onclick = () => { fait = true; close(); resolve(null); };
+        $('#dos-go', root).onclick = () => { fait = true; close(); resolve({ factures: avecFactures ? factures : [], docs: docs.filter(d => d.coche) }); };
+        maj();
+      }, () => { if (!fait) resolve(null); }, { classe: 'large' });
+    });
+  }
+  // Le suivi du dossier : la lecture des factures (combien sur combien, la barre, « Vérifier en série »), puis chaque tableau,
+  // à importer d'un clic (sa fenêtre d'import s'ouvre ; le suivi se rouvre de la pile des achats).
+  function suiviDuDossier() {
+    const d = dossierEnCours;
+    if (!d) return;
+    let minuteur = null;
+    const lignes = () => {
+      const e = d.etat, prets = (data.aVerifier || []).filter(x => x.statut === 'lue').length;
+      const fact = d.factures ? `<div class="dos-ligne"><div><b>Factures d'achat : ${e.faites || 0} sur ${e.total || d.factures} lues</b>
+          <div class="small muted">${e.fini ? `Fini : ${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')} (elles se relisent depuis la pile)` : ''}` : `${pl(e.lues || 0, 'lue')}${e.ratees ? `, ${pl(e.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`}</div></div>
+          ${prets ? `<button type="button" class="btn btn-primary" id="dos-serie">Vérifier en série (${prets})</button>` : ''}</div>
+        <div class="pile-barre"><span style="width:${Math.round(((e.faites || 0) / Math.max(1, e.total || d.factures)) * 100)}%"></span></div>` : '';
+      const docs = d.docs.map((x, k) => `<div class="dos-ligne"><div><b>${h(x.f.name)}</b><div class="small muted">→ ${h(DOSSIER_DEST[x.dest][0])} · ${h(DOSSIER_DEST[x.dest][1])}</div></div>
+          ${x.ouvert ? `<span class="small ok-txt">${lfIc('coche', 14, 2.4)} Ouvert</span> <button type="button" class="btn btn-sm" data-dos-imp="${k}">Rouvrir</button>` : `<button type="button" class="btn" data-dos-imp="${k}">Importer</button>`}</div>`).join('');
+      return `${fact}${docs}${d.cotes ? `<p class="small muted">${pl(d.cotes, 'fichier')} laissé${d.cotes > 1 ? 's' : ''} de côté, resté${d.cotes > 1 ? 's' : ''} sur ton ordinateur.</p>` : ''}`;
+    };
+    modal(`<div class="dos-suivi"><h2>Import du dossier « ${h(d.nom)} »</h2><div id="dos-lignes">${lignes()}</div>
+      <p class="small muted">Rien n'entre dans tes achats tant que tu ne l'as pas vérifié. Ferme cette fenêtre quand tu veux : la lecture continue tant que l'onglet reste ouvert, et ce suivi se rouvre depuis la pile « À vérifier » de tes achats.</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button></div></div>`,
+    (root, close) => {
+      const brancher = () => {
+        if ($('#dos-serie', root)) $('#dos-serie', root).onclick = () => { close(); ouvrirSerie(''); };
+        $$('[data-dos-imp]', root).forEach(b => b.onclick = () => { close(); importerDocDuDossier(d.docs[Number(b.dataset.dosImp)]); });
+      };
+      brancher();
+      let avant = '';
+      minuteur = setInterval(() => {
+        if (!root.isConnected) { clearInterval(minuteur); return; }
+        const z = $('#dos-lignes', root), html = lignes();
+        if (html !== avant) { z.innerHTML = html; avant = html; brancher(); }
+      }, 1000);
+      $('[data-close]', root).onclick = close;
+    }, () => clearInterval(minuteur));
+  }
+  async function importerDocDuDossier(x) {
+    x.ouvert = true;
+    const finir = () => { render(); };
+    if (docSurOrdinateur(x)) {
+      let r;
+      try { r = await bridge.ocrTexteTableur(x.f.path); } catch (e) { return toast(plainError(e), true); }
+      if (!r || !r.ok) return toast(`« ${x.f.name} » ne se lit pas : ${(r && r.motif) || 'fichier illisible'}.`, true);
+      importerTableau(x.dest === 'stock' ? 'catalogue' : x.dest, finir, r.texte);
+      return;
+    }
+    await importerUnFichierIA(x.f, { accepte: true });
   }
 
   // (1.390.295) « Importer avec l'IA » (Skander, 15/12/2026 : « il veut donner un Excel, et c'est lui qui s'occupe de tout » ;
@@ -18991,7 +19168,11 @@
       try { f = await bridge.ocrPick(ACCEPTE); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
     }
     if (!f) return;
-    const oui = await new Promise(resolve => {
+    await importerUnFichierIA(f);
+  }
+  // (1.390.310) Un fichier choisi (ou venu d'un dossier) importé avec l'IA : elle dit ce qu'il contient, et sa page le relit.
+  async function importerUnFichierIA(f, o = {}) {
+    const oui = o.accepte ? true : await new Promise(resolve => {
       let fait = false;
       modal(`<h2>Importer « ${h(f.name)} » avec l'IA ?</h2><div class="pj-carte"><span class="pj-ic">${/\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name) ? 'XLS' : /pdf/i.test(f.type || f.name) ? 'PDF' : 'IMG'}</span><span class="pj-n"><b>${h(f.name)}</b><small>${fileSize(f.size || 0)}</small></span></div>
         <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Le fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : les noms de tes fournisseurs, les montants.</span></div>
@@ -19013,7 +19194,7 @@
       const reessai = e.statut === 503 || e.statut === 504 || e.horsLigne;
       modal(`<h2>« ${h(f.name)} » n'a pas pu être importé</h2><p>${h(e.message || 'Erreur inconnue.')}</p><p class="small muted">Rien n'a été importé.</p>
         <div class="modal-actions"><button class="btn${reessai ? '' : ' btn-primary'}" data-close>Fermer</button>${reessai ? '<button class="btn btn-primary" id="imp-ia-relire">Réessayer</button>' : ''}</div>`,
-      (root, close) => { $('[data-close]', root).onclick = close; if ($('#imp-ia-relire', root)) $('#imp-ia-relire', root).onclick = () => { close(); importerAchatsIA(); }; });
+      (root, close) => { $('[data-close]', root).onclick = close; if ($('#imp-ia-relire', root)) $('#imp-ia-relire', root).onclick = () => { close(); importerUnFichierIA(f, o); }; });
       return;
     }
     fermerAttente();

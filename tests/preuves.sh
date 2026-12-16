@@ -36837,7 +36837,7 @@ prouver $'V10MG la page vide sous la pile' modules/socle/ecrans/entreprise/app-1
 # (1.390.305) La lecture d'un lot se suit la fenêtre fermée (sur la pile, et en bas de l'écran ailleurs) ; une photo lourde
 # entre dans la pile allégée.
 prouver $'V10MH la lecture en cours invisible une fois la fenêtre fermée' modules/socle/ecrans/entreprise/app-1.js \
-  $'    if (!lotEnCours) return \'\';\n    const l = lotEnCours;' $'    if (true) return \'\';\n    const l = lotEnCours;' \
+  $'    const l = lotEnCours;' $'    return \'\'; const l = lotEnCours;' \
   $'Nadia choisit trois photos'
 prouver $'V10MI le compteur de la lecture absent des autres pages' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (!lotEnCours || ici) { if (b) b.remove(); return; }' $'      if (true) { if (b) b.remove(); return; }' \
@@ -36892,6 +36892,27 @@ prouver $'V10MU la carte de bienvenue qui ne lit que le navigateur' modules/socl
 prouver $'V10MV le SMS proposé quand SkanFact n en envoie pas' web/public/plateforme/premiers-pas.js \
   $"compte && compte.sms ? 'par SMS' : ''" $"'par SMS'" \
   $'le refus du métier ne fait rien bouger'
+
+# (1.390.310) Importer un dossier entier (maquette validée par Skander le 16/12/2026) : le tri sur l'ordinateur d'après les
+# noms, les photos en double lues une fois (l'originale gardée), le tableau lu sur l'ordinateur, le suivi qui se rouvre.
+prouver $'V10MW les factures rangées sous « Factures fournisseurs » prises pour une liste' modules/socle/moteur/core-2.js \
+  $"      if (piece && (!mot || mot === 'achats' || mot === 'fournisseurs' || mot === 'clients')) {" $"      if (piece && (!mot || mot === 'achats')) {" \
+  $'les photos et les PDF vont aux factures d'
+prouver $'V10MX les fichiers du système comptés comme laissés de côté' modules/socle/moteur/core-2.js \
+  $"      if (DOSSIER_SYSTEME.test(nom) || rel.split('/').some(x => x.startsWith('.') || x === '__MACOSX')) { r.systeme++; return; }" $"      void DOSSIER_SYSTEME;" \
+  $'ce qui ne se lit pas est laissé de côté avec sa raison'
+prouver $'V10MY la photo en double lue deux fois' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (e && vus.has(e)) doubles.add(i); else if (e) vus.set(e, i);' $'        if (e) vus.set(e, i);' \
+  $'le dossier « jolene »'
+prouver $'V10MZ la copie gardée au lieu de l original' modules/socle/ecrans/entreprise/app-1.js \
+  $"    fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" $'    void 0;' \
+  $'le dossier « jolene »'
+prouver $'V10NA le tableau des clients envoyé à l IA au lieu d être lu sur l ordinateur' modules/socle/ecrans/entreprise/app-1.js \
+  $"  const docSurOrdinateur = d => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);" $'  const docSurOrdinateur = d => !d;' \
+  $'le dossier « jolene »'
+prouver $'V10NB le suivi du dossier qui ne se rouvre plus de la pile' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!lotEnCours) return dossierEnCours && dossierEnCours.docs.some(x => !x.ouvert)' $'    if (!lotEnCours) return false && dossierEnCours.docs.some(x => !x.ouvert)' \
+  $'le dossier « jolene »'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

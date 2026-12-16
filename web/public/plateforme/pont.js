@@ -1823,6 +1823,25 @@
         return { path: chemin, name: f.name, size: f.size, type: f.type };
       });
     },
+    // (1.390.310) Un dossier entier (maquette validée par Skander le 16/12/2026 : « Oui construis-le ») : choisi, ou glissé
+    // sur la fenêtre. Chaque fichier, avec son chemin dans le dossier, est gardé à lire comme avec ocrPickMany ; RIEN ne part :
+    // l'écran fait l'inventaire et le plan d'après les noms, les dossiers et les tailles, sur l'ordinateur.
+    ocrPickDossier: async () => garderLeDossier(await choisirDossier()),
+    ocrDepuisDepot: async (/** @type {DataTransfer} */ depot) => garderLeDossier(await fichiersDuDepot(depot)),
+    // L'empreinte d'un fichier gardé (SHA-256) : deux photos identiques ne se lisent qu'une fois.
+    ocrEmpreinte: async (/** @type {string} */ chemin) => {
+      const f = fichiersALire.get(chemin);
+      if (!f) return '';
+      const h = new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()));
+      return Array.from(h, (o) => o.toString(16).padStart(2, '0')).join('');
+    },
+    // Un tableur gardé, lu en texte sur l'ordinateur (comme openText) : l'import de sa page le reprend sans rien envoyer.
+    ocrTexteTableur: async (/** @type {string} */ chemin) => {
+      const f = fichiersALire.get(chemin);
+      if (!f) return { ok: false, motif: 'Le fichier n\'est plus là : choisis de nouveau le dossier.' };
+      if (f.size > 5 * 1048576) return { ok: false, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : trop lourd pour un tableau à importer.` };
+      return Object.assign({ nom: f.name }, await /** @type {any} */ (window).SkanTableur.lire(new Uint8Array(await f.arrayBuffer()), f.name));
+    },
     // (1.390.305) Le justificatif d'une facture de la pile, déposé allégé : une photo de téléphone (2 à 4 Mo, 4 000 points)
     // part réduite à 2 400 points en JPEG, comme la copie lue par l'IA ; elle reste lisible et pèse trois à quatre fois moins
     // (Skander : « des dossiers de 1 Go et plus »). Un PDF part tel quel.
@@ -3109,6 +3128,51 @@
       i.addEventListener('cancel', () => { resolve([]); i.remove(); });
       document.body.appendChild(i);
       i.click();
+    });
+  }
+  // (1.390.310) Le dossier : le sélecteur des dossiers du navigateur, ou ce qu'on y glisse (sous-dossiers compris).
+  /** @typedef {{ fichier: File, rel: string }} FichierDuDossier */
+  /** @returns {Promise<FichierDuDossier[]>} */
+  function choisirDossier() {
+    return new Promise((resolve) => {
+      const i = document.createElement('input');
+      i.type = 'file'; i.multiple = true; i.hidden = true; i.setAttribute('webkitdirectory', '');
+      i.addEventListener('change', () => { resolve(i.files ? [...i.files].map((f) => ({ fichier: f, rel: f.webkitRelativePath || f.name })) : []); i.remove(); });
+      i.addEventListener('cancel', () => { resolve([]); i.remove(); });
+      document.body.appendChild(i);
+      i.click();
+    });
+  }
+  /** @param {DataTransfer} depot @returns {Promise<FichierDuDossier[]>} */
+  async function fichiersDuDepot(depot) {
+    /** @type {FichierDuDossier[]} */ const tous = [];
+    /** @param {any} entree @param {string} dans */
+    const parcourir = async (entree, dans) => {
+      if (!entree) return;
+      if (entree.isFile) {
+        const f = await new Promise((ok, ko) => entree.file(ok, ko)).catch(() => null);
+        if (f) tous.push({ fichier: /** @type {File} */ (f), rel: dans + entree.name });
+        return;
+      }
+      if (!entree.isDirectory) return;
+      const lecteur = entree.createReader();
+      for (;;) {
+        const lot = /** @type {any[]} */ (await new Promise((ok, ko) => lecteur.readEntries(ok, ko)).catch(() => []));
+        if (!lot.length) break;
+        for (const e of lot) await parcourir(e, `${dans}${entree.name}/`);
+      }
+    };
+    const entrees = [...(depot.items || [])].map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null));
+    if (entrees.some(Boolean)) { for (const e of entrees) await parcourir(e, ''); return tous; }
+    return [...(depot.files || [])].map((f) => ({ fichier: f, rel: f.name }));
+  }
+  /** @param {FichierDuDossier[]} liste */
+  function garderLeDossier(liste) {
+    return liste.map(({ fichier: f, rel }) => {
+      const lourd = f.size > (/^image\//.test(f.type || '') ? PHOTO_MAX : LECTURE_MAX) && !/\.(xlsx|xlsm|xls|ods|csv)$/i.test(f.name);
+      const chemin = `lecture:${++lecturesChoisies}`;
+      fichiersALire.set(chemin, f);
+      return { path: chemin, name: f.name, rel, size: f.size, type: f.type, tropLourd: lourd || undefined };
     });
   }
   /** @param {string} nom @param {string | Blob} contenu */
