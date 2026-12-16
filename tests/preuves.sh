@@ -18774,9 +18774,9 @@ prouver 'la marque « attend le réseau » pâle, en italique' 'web/public/plate
   '.badge.sa-attente { background: var(--warning-soft); color: var(--warning); font-style: normal; }' \
   '' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
-prouver 'le serveur revenu sans que le navigateur le dise, attendu en vain' 'web/public/plateforme/pont-cabinet.js' \
-  '  setInterval(() => { if (navigator.onLine && attentes && attentes.some((x) => !x.refus)) void envoyer(); }, 30_000);' \
-  '' \
+prouver 'le serveur revenu sans que le navigateur le dise, attendu en vain (ni les 30 secondes, ni la première réponse du serveur)' 'web/public/plateforme/pont-cabinet.js' \
+  $'  setInterval(() => { if (navigator.onLine && attentes && attentes.some((x) => !x.refus)) void envoyer(); }, 30_000);|||    sansReseau = false;\n    if (poste) poste.enLigne();' \
+  '|||    sansReseau = false;' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
 
 # ── 1.106.0 : la branche que suit un serveur (docs/mise-en-ligne.md, L) ──
