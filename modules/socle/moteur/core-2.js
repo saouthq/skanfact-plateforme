@@ -160,7 +160,8 @@
         }
         a.supplierId = s.id;
       }
-      if (l.paye && o.compte) {
+      // (1.390.317) Un registre qui ne dit pas ce qui est payé : la personne dit « tous payés, depuis ce compte ».
+      if ((l.paye || o.toutPaye) && o.compte) {
         const compte = (data.accounts || []).find(x => x.id === o.compte);
         const net = purchaseTotals(a, data.company || {}).netToPay;
         if (compte && net > 0.0005) a.payments = [{ id: uid(), date: l.payeLe || a.date, amount: net, method: compte.kind === 'caisse' ? 'especes' : 'virement', accountId: compte.id, reference: a.number, note: 'Importé avec l\'IA' }];

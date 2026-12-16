@@ -55,6 +55,17 @@ const VENTES = zip({
     <row r="2">${t('A2', 'Café du Port')}${t('B2', 'F-2025-120')}${t('C2', '20/12/2025')}${t('D2', '1 191,000')}</row>
     <row r="3">${t('A3', 'Café du Port')}${t('B3', 'F-2025-121')}${t('C3', '28/12/2025')}${t('D3', '500,000')}</row></sheetData></worksheet>`,
 });
+// (1.390.317) Un registre du trimestre passé, sans colonne « payé » (l'essai réel du 16/12/2026 sur dev).
+const PASSE = zip({
+  'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="T1" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1">${t('A1', 'Registre sans payé')}</row>
+    <row r="2">${t('A2', 'Date')}${t('B2', 'Fournisseur')}${t('C2', 'N°')}${t('D2', 'TTC')}${t('E2', 'HT')}${t('F2', 'TVA')}</row>
+    <row r="3">${t('A3', '16/01/2026')}${t('B3', 'STEG')}${t('C3', '884512')}${t('D3', '371,756')}${t('E3', '312,400')}${t('F3', '59,356')}</row>
+    <row r="4">${t('A4', '09/03/2026')}${t('B4', 'SONEDE')}${t('C4', 'E-77120')}${t('D4', '52,122')}${t('E4', '48,712')}${t('F4', '3,410')}</row></sheetData></worksheet>`,
+});
+const PLAN_PASSE: PlanIA = { nature: 'achats', vu: 'un registre de 2 achats du 1er trimestre 2026', caseDuTotal: '', remarques: [],
+  onglets: [{ nom: 'T1', premiereLigne: 3, derniereLigne: 4, lignesExclues: [], colonnes: { date: 'A', fournisseur: 'B', matricule: '', numero: 'C', objet: '', ht: 'E', tva: 'F', timbre: '', ttc: 'D', paye: '', echeance: '' } }] };
 const PLAN: PlanIA = { nature: 'achats', vu: 'un registre de 4 achats d\'octobre 2026', caseDuTotal: 'Achats 2026!F7', remarques: [],
   onglets: [{ nom: 'Achats 2026', premiereLigne: 2, derniereLigne: 5, lignesExclues: [], colonnes: { date: 'A', fournisseur: 'B', matricule: '', numero: 'C', objet: '', ht: 'D', tva: 'E', timbre: '', ttc: 'F', paye: 'G', echeance: '' } }] };
 
@@ -73,7 +84,7 @@ describe('importer des achats avec l\'IA, à la souris', () => {
   const importIA: AppelImport = async (r) => {
     const vu = JSON.stringify(r.contenu);
     envois.push(vu);
-    const plan = vu.includes('Raison sociale') ? PLAN_FOURNISSEURS : vu.includes('Ventes 2025') ? PLAN_VENTES : PLAN;
+    const plan = vu.includes('Registre sans payé') ? PLAN_PASSE : vu.includes('Raison sociale') ? PLAN_FOURNISSEURS : vu.includes('Ventes 2025') ? PLAN_VENTES : PLAN;
     return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(plan) }] };
   };
   const ia: AppelIA = async () => ({ stop_reason: 'end_turn', content: [] });
@@ -221,6 +232,29 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     await p.locator('.cf-onglets [data-onglet="avant"]').click();
     await expect.poll(async () => net(await p.locator('#cf-avant-t').innerText().catch(() => ''))).toMatch(/^2 factures d'avant SkanFact · 1 691,000 (DT|TND) · 1 691,000 (DT|TND) restent à encaisser$/);
     await p.screenshot({ path: path.join(PHOTOS, 'import-ventes-avant-fiche.png') });
+
+    // (1.390.317) Le registre du trimestre passé ne dit pas ce qui est payé : sans un mot, tout irait « à payer ».
+    // Amira dit « ils sont tous payés, depuis BIAT » : chacun se règle à la date de sa pièce.
+    const passe = path.join(path.dirname(fichier), 'registre-T1.xlsx');
+    fs.writeFileSync(passe, PASSE);
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    const choixP = p.waitForEvent('filechooser');
+    await p.locator('#import-ia').click();
+    await (await choixP).setFiles(passe);
+    await p.locator('#modal-root .modal').filter({ hasText: 'Importer « registre-T1.xlsx » avec l\'IA ?' }).getByRole('button', { name: 'Importer avec l\'IA' }).click();
+    const relP = p.locator('#modal-root .modal').filter({ has: p.locator('#imp-ia-lignes') });
+    await expect.poll(() => relP.isVisible(), { timeout: 20_000 }).toBe(true);
+    expect(await relP.locator('#imp-ia-compte').count()).toBe(0);
+    expect(net(await relP.locator('#imp-ia-payes-l').innerText())).toMatch(/^Ton fichier ne dit pas lesquels sont payés/);
+    expect(await relP.locator('#imp-ia-payes').inputValue()).toBe('');
+    await relP.locator('#imp-ia-payes').selectOption('biat');
+    await p.screenshot({ path: path.join(PHOTOS, 'import-achats-ia-tous-payes.png') });
+    await relP.locator('#imp-ia-go').click();
+    await expect.poll(async () => net((await p.locator('#toast').textContent()) ?? '')).toContain('2 achats importés, 2 fournisseurs créés.');
+    await expect.poll(async () => (await objets()).filter((o) => o.collection === 'purchases' && ['884512', 'E-77120'].includes(String(o.contenu.number))).length, { timeout: 15_000 }).toBe(2);
+    const reglements = (await objets()).filter((o) => ['884512', 'E-77120'].includes(String(o.contenu.number)))
+      .map((o) => (o.contenu.payments as Record<string, unknown>[]).map((r) => [r.date, r.accountId])).sort();
+    expect(reglements).toEqual([[['2026-01-16', 'biat']], [['2026-03-09', 'biat']]]);
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 180_000);

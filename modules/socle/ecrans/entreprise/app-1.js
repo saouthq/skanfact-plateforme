@@ -19201,6 +19201,7 @@
         <td class="r num nw">${l.achat.kind === 'avoir' ? '−' : ''}${C.money(t.totalHT, cur)}</td><td class="r num nw">${l.achat.kind === 'avoir' ? '−' : ''}${C.money(t.totalTTC, cur)}</td>
         <td>${l.paye ? 'oui' : '—'}</td><td><span class="badge ${ton}">${lib}</span>${l.raisons.length ? `<div class="small muted">${h(l.raisons.join(' ; '))}</div>` : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
+      ${!payes && comptes.length ? `<label class="field mt" id="imp-ia-payes-l">Ton fichier ne dit pas lesquels sont payés<select id="imp-ia-payes"><option value="">ils restent tous à payer</option>${comptes.map(a => `<option value="${h(a.id)}">ils sont tous payés, depuis ${h(a.name)}</option>`).join('')}</select></label>` : ''}
       ${payes ? `<label class="field mt" id="imp-ia-compte-l">Les ${pl(payes, 'achat')} marqués payés se règlent depuis<select id="imp-ia-compte"><option value="">ne pas noter leur paiement</option>${comptes.map(a => `<option value="${h(a.id)}">${h(a.name)}</option>`).join('')}</select></label>` : ''}
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ia-go"></button></div>`,
     (root, close) => {
@@ -19212,8 +19213,9 @@
       go.onclick = () => {
         const choisis = $$('[data-imp]:checked', root).map(x => Number(x.dataset.imp));
         if (choisis.some(i => C.isClosedDate(data, plan.lignes[i].achat.date))) { toast('Une ligne cochée tombe dans un mois clôturé : décoche-la, ou rouvre le mois.', true); return; }
-        const compte = $('#imp-ia-compte', root) ? $('#imp-ia-compte', root).value : '';
-        const crees = C.appliquerImportAchats(data, plan, choisis, { compte });
+        const tous = $('#imp-ia-payes', root) ? $('#imp-ia-payes', root).value : '';
+        const compte = tous || ($('#imp-ia-compte', root) ? $('#imp-ia-compte', root).value : '');
+        const crees = C.appliquerImportAchats(data, plan, choisis, { compte, toutPaye: !!tous });
         save(true); close(); render();
         toastUndo(`${pl(crees.achats.length, 'achat')} importé${crees.achats.length > 1 ? 's' : ''}${crees.fournisseurs.length ? `, ${pl(crees.fournisseurs.length, 'fournisseur')} créé${crees.fournisseurs.length > 1 ? 's' : ''}` : ''}.`, () => {
           data.purchases = data.purchases.filter(a => !crees.achats.includes(a.id));

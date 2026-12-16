@@ -15,7 +15,7 @@ type Ligne = Record<string, unknown>;
 type Plan = { lignes: { ou: string; statut: string; raisons: string[]; achat: Record<string, any>; fournisseur: string; fournisseurNeuf: boolean; jumeau: string }[]; fournisseursNeufs: { name: string; matricule: string }[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const core = ecranDeLaPlateforme('core.js') as {
   planImportAchats: (p: unknown, data: unknown, company: unknown, jour: string) => Plan;
-  appliquerImportAchats: (data: any, plan: Plan, choisis: number[], o?: { compte?: string }) => { fournisseurs: string[]; achats: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
+  appliquerImportAchats: (data: any, plan: Plan, choisis: number[], o?: { compte?: string; toutPaye?: boolean }) => { fournisseurs: string[]; achats: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
   purchaseTotals: (a: unknown, c: unknown) => { totalTTC: number; netToPay: number };
 };
 
@@ -83,6 +83,25 @@ describe('les lignes lues deviennent des achats', () => {
     const autre = donnees();
     core.appliquerImportAchats(autre, core.planImportAchats({ lignes }, autre, company, '2026-12-16'), [0]);
     expect((autre.purchases.at(-1) as any).payments).toEqual([]); // eslint-disable-line @typescript-eslint/no-explicit-any
+  });
+
+  it('(1.390.317) un registre qui ne dit pas ce qui est payé : « tous payés, depuis la caisse », à la date de chaque pièce', () => {
+    const data = donnees();
+    const lignes = [
+      ligne({ fournisseur: 'STEG', numero: '884512', date: '2026-01-16', ht: '312.400', tva: '59.356', ttc: '371.756' }),
+      ligne({ ou: 'Achats!3', fournisseur: 'SONEDE', numero: 'E-77120', date: '2026-03-09', ht: '48.712', tva: '3.410', ttc: '52.122' }),
+    ];
+    const plan = core.planImportAchats({ lignes }, data, company, '2026-12-16');
+    const crees = core.appliquerImportAchats(data, plan, [0, 1], { compte: 'caisse', toutPaye: true });
+    const neufs = data.purchases.filter((a) => crees.achats.includes(a.id)) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(neufs.map((a) => a.payments.map((r: any) => [r.date, r.amount, r.method, r.accountId]))).toEqual([ // eslint-disable-line @typescript-eslint/no-explicit-any
+      [['2026-01-16', 371.756, 'especes', 'caisse']],
+      [['2026-03-09', 52.122, 'especes', 'caisse']],
+    ]);
+    // Sans « tous payés », ils restent à payer.
+    const autre = donnees();
+    core.appliquerImportAchats(autre, core.planImportAchats({ lignes }, autre, company, '2026-12-16'), [0, 1], { compte: 'caisse' });
+    expect(autre.purchases.slice(-2).map((a: any) => a.payments)).toEqual([[], []]); // eslint-disable-line @typescript-eslint/no-explicit-any
   });
 });
 

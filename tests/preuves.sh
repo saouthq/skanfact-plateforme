@@ -36978,6 +36978,15 @@ prouver $'V10NT les remarques du classeur sans limite' serveur/achats/import-ia.
 prouver $'V10NU les remarques d\'une photo sans limite' serveur/achats/import-ia.ts \
   $'remarques: r.remarques.slice(0, REMARQUES_IA) }' $'remarques: r.remarques }' \
   $'trois remarques de l\'IA au plus'
+prouver $'V10NV « tous payés » ignoré par le moteur' modules/socle/moteur/core-2.js \
+  $'if ((l.paye || o.toutPaye) && o.compte) {' $'if (l.paye && o.compte) {' \
+  $'un registre qui ne dit pas ce qui est payé'
+prouver $'V10NW la question « lesquels sont payés » jamais posée' modules/socle/ecrans/entreprise/app-1.js \
+  $'${!payes && comptes.length ? `<label class="field mt" id="imp-ia-payes-l">' $'${false ? `<label class="field mt" id="imp-ia-payes-l">' \
+  $'Amira importe son registre Excel'
+prouver $'V10NX la réponse « tous payés » perdue à l\'import' modules/socle/ecrans/entreprise/app-1.js \
+  $'{ compte, toutPaye: !!tous }' $'{ compte, toutPaye: false }' \
+  $'Amira importe son registre Excel'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
