@@ -4051,7 +4051,14 @@
   // (plateforme) 1.139.0 — le métier a commencé : une facture ou un avoir émis. La porte de la bienvenue se retire, et
   // l'Accueil se lit dans l'ordre du travail (UX 3).
   const metierCommence = () => (data.documents || []).some(d => (d.type === 'facture' || d.type === 'avoir') && d.status && d.status !== 'brouillon');
-  const accueilVisible = () => { const et = visitesEtat(); return !et.faites.decouvrir && !et.accueilVu && !metierCommence(); };
+  // (1.390.309, revue des captures du 16/12/2026) « Non merci » se retenait dans CE navigateur seulement : sur le téléphone,
+  // un autre ordinateur ou une fenêtre privée, la carte revenait. La réponse se garde aussi dans l'entreprise
+  // (`company.accueilVu`) : la carte n'est montrée qu'à qui la met en place, et une seule réponse vaut partout.
+  const accueilVisible = () => { const et = visitesEtat(); return !et.faites.decouvrir && !et.accueilVu && !company().accueilVu && !metierCommence(); };
+  const accueilRepondu = () => {
+    visitesPoser(e => { e.accueilVu = true; });
+    if (!company().accueilVu && !C.estDemo(data)) { data.company.accueilVu = true; save(true); }
+  };
   // (plateforme, brique 111) Ce qu'un membre de l'équipe trouve sur l'accueil à la place de la mise en place de
   // l'entreprise (le travail du propriétaire et des administrateurs) : les pages que son rôle lui ouvre, celles du
   // menu (déjà filtré par le rôle, brique 101). Le premier bouton est vert quand l'en-tête n'en a pas.
@@ -4168,9 +4175,9 @@
     // (plateforme) 1.75.0 — ce qui reste des premiers pas, masqué pour la personne.
     if ($('#pp-restes-masquer')) $('#pp-restes-masquer').onclick = () => { visitesPoser(e => { e.restesVus = true; }); render(true); };
     if ($('#pp-decouvrir')) $('#pp-decouvrir').onclick = () => lancerVisite('decouvrir');
-    if ($('#pp-guider')) $('#pp-guider').onclick = () => { visitesPoser(e => { e.accueilVu = true; }); lancerVisite('premiers-pas'); };
+    if ($('#pp-guider')) $('#pp-guider').onclick = () => { accueilRepondu(); lancerVisite('premiers-pas'); };
     if ($('#pp-plus-tard')) $('#pp-plus-tard').onclick = () => {
-      visitesPoser(e => { e.accueilVu = true; });
+      accueilRepondu();
       toast('D\'accord. La découverte et chaque visite guidée restent dans « Me guider », en bas du menu.');
       render(true);
     };
@@ -18275,6 +18282,8 @@
     const rang = pile.findIndex(x => x.it.id === it.id);
     const cur = (e.p && e.p.currency) || company().currency;
     const zones = Object.assign({}, (it.lecture && it.lecture.zones) || {});
+    // Le total : le « net à payer » si l'IA l'a situé, sinon son total hors taxes (vu sur une vraie facture, 16/12/2026).
+    if (!zones.totalTTC && zones.totalHT) zones.totalTTC = zones.totalHT;
     // Les cases de la facture, dans l'ordre où on les lit ; chacune a son numéro, et son repère quand l'IA l'a située.
     const cases = [];
     const ajouter = (cle, nom, html, revoir) => cases.push({ cle, nom, html, revoir, zone: zones[cle] || null });
@@ -18426,7 +18435,7 @@
   });
   // Les factures sans aucun doute, d'un coup : la liste comptée, « Annuler » retire tout.
   async function enregistrerSansDoute() {
-    if (enLecture('purchases')) { toast(refusLecture('purchases'), true); return; }
+    if (enLecture('purchases')) return toast(refusLecture('purchases'), true);
     if (licenceBlock('Enregistrer de nouveaux achats', 'achats')) return;
     const lot = listeSerie().filter(x => x.e.cle === 'sans');
     if (!lot.length) return;
@@ -18964,7 +18973,7 @@
     const st = await bridge.ocrStatus().catch(() => null);
     if (!st || !st.iaServeur || company().lectureIA === false) {
       infoDialog('L\'import avec l\'IA n\'est pas disponible', company().lectureIA === false
-        ? 'La lecture par l\'IA est coupée dans tes réglages : Paramètres › Confidentialité › « Lire les photos avec l\'IA ». Rallume-la pour importer avec elle.'
+        ? 'La lecture par l\'IA est coupée dans tes réglages : Réglages › Confidentialité › « Lecture des factures d\'achat par l\'IA ». Rallume-la pour importer avec elle.'
         : 'Ce serveur n\'a pas la lecture par l\'IA : tes achats se saisissent un à un.');
       return;
     }

@@ -111,7 +111,7 @@ describe('la signature DigiGo, à la souris', () => {
     await expect.poll(async () => (await fenetre.locator('#sg-etape ol.sg-etapes > li b').allInnerTexts()).map(net)).toEqual(['Envoyer le code au signataire', 'Tape le code reçu', 'Elle part d\'elle-même à El Fatoora']);
     expect(await fenetre.locator('#sg-etape li.cours #sg-demander').count()).toBe(1);
     await fenetre.getByRole('button', { name: 'Envoyer le code au signataire', exact: true }).click();
-    await expect.poll(async () => net(await fenetre.locator('[role=alert]').innerText())).toBe('Personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Paramètres → Documents.');
+    await expect.poll(async () => net(await fenetre.locator('[role=alert]').innerText())).toBe('Personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Réglages › Facture électronique.');
     await nadia.screenshot({ path: path.join(PHOTOS, 'signature-1-sans-signataire.png') });
     expect((await admin.query('select count(*)::int n from ventes.signature_demande where entreprise = $1', [ent])).rows[0].n).toBe(0);
     await fenetre.getByRole('button', { name: 'Désigner le signataire', exact: true }).click();

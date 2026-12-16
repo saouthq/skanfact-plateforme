@@ -258,7 +258,7 @@ describe('le lot facture, à l\'écran', () => {
     await p.locator('#lines tr:first-child input[data-k="qty"]').fill('120');
     await p.locator('#lines tr:first-child input[data-k="unitPrice"]').fill('0.85');
     await p.locator('#lines tr:first-child input[data-k="unitPrice"]').press('Tab');
-    const motif = 'Le timbre fiscal n\'est pas renseigné au 05/10/2026 : renseigne-le dans Paramètres → Documents.';
+    const motif = 'Le timbre fiscal n\'est pas renseigné au 05/10/2026 : renseigne-le dans Réglages › Facture électronique.';
     await p.route('**/dossier-v10/emettre', (r) => r.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ motif }) }));
     await p.locator('#issue').click();
     await p.locator('#modal-root #ok').click();

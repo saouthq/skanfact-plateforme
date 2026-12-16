@@ -146,7 +146,7 @@ describe('l\'état El Fatoora dans la liste des factures', () => {
     expect(net(await etatDe('f1').innerText())).toBe('El Fatoora : à signer');
     expect(net(await etatDe('f3').innerText())).toBe('El Fatoora : à signer');
     // Retenue : pourquoi, au survol.
-    expect(await etatDe('f2').locator('[title]').getAttribute('title')).toBe('Le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira.');
+    expect(await etatDe('f2').locator('[title]').getAttribute('title')).toBe('Le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Réglages › Facture électronique, et la pièce partira.');
     // Un seul appel, pour les trois pièces de la page.
     expect(demandes).toHaveLength(1);
     expect(new URL(demandes[0] ?? '').searchParams.get('cles')?.split(',').sort()).toEqual(['f1', 'f2', 'f3']);

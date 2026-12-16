@@ -8823,7 +8823,7 @@ prouver "l'assistant ouvert à un membre de l'équipe" modules/socle/ecrans/entr
   "$AS3"
 prouver "l'accueil qui repose la question de la porte après l'assistant" modules/socle/ecrans/entreprise/app-2.js \
   "      visitesPoser(e => { e.accueilVu = true; });
-      if (!data.company.setupDone && !data.company.setupStarted) {" "      if (!data.company.setupDone && !data.company.setupStarted) {" \
+      // (1.390.309) Gardé|||      if (aGarder) data.company.accueilVu = true;" "      // (1.390.309) Gardé|||      void 0;" \
   "$AS1"
 prouver "la porte qui ne demande pas l'assistant" web/src/ecrans/Porte.tsx \
   "sessionStorage.setItem('skanfact.assistant', r.corps.id);" "void r;" \
@@ -19986,7 +19986,7 @@ prouver 'ux2 138 : les Échéances qui disent « aucune échéance » d'\''une l
   "    if (!liste.length && questionsAttenteRefus) {" "    if (false) {" \
   'au Cabinet, la Comptabilité, la Production et les Échéances refusées le disent, et « Réessayer » les relit'
 prouver 'ux3 139 : la bienvenue qui reste devant une entreprise qui facture déjà' modules/socle/ecrans/entreprise/app-1.js \
-  " && !et.accueilVu && !metierCommence(); };" " && !et.accueilVu; };" \
+  " && !et.accueilVu && !company().accueilVu && !metierCommence(); };" " && !et.accueilVu && !company().accueilVu; };" \
   'avant la première facture, la bienvenue en tête ; une facture émise, l'\''À faire et les chiffres d'\''abord, puis ce qui reste'
 prouver 'ux3 139 : les premiers pas faits qui restent listés une fois le métier commencé' modules/socle/ecrans/entreprise/app-1.js \
   "p.etapes.filter(e => !(e.fait && metierCommence())).map(e => {" "p.etapes.map(e => {" \
@@ -36877,6 +36877,21 @@ prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecran
 prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/app-1.js \
   $'      data.purchases = data.purchases.filter(x => !crees.includes(x.id));' $'      void 0;' \
   $'les factures sans aucun doute s'
+
+# (1.390.309) La revue des captures du 16/12/2026 : le refus du métier qui faisait bouger l'écran sous la souris, la carte de
+# bienvenue qui revenait dans un autre navigateur, le SMS proposé alors que SkanFact n'en envoie pas.
+prouver $'V10MS le refus du métier qui pousse « Continuer » sous la souris' web/public/plateforme/assistant.css \
+  $'#setup.as .as-pied > .as-refus { position: absolute; left: 0; right: 0; bottom: 100%;' $'#setup.as .as-pied > .as-refus { flex-basis: 100%;' \
+  $'le refus du métier ne fait rien bouger'
+prouver $'V10MT la porte vue qui ne se garde pas dans l entreprise' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (aGarder) data.company.accueilVu = true;' $'      void 0;' \
+  $'le refus du métier ne fait rien bouger'
+prouver $'V10MU la carte de bienvenue qui ne lit que le navigateur' modules/socle/ecrans/entreprise/app-1.js \
+  $'return !et.faites.decouvrir && !et.accueilVu && !company().accueilVu && !metierCommence(); };' $'return !et.faites.decouvrir && !et.accueilVu && !metierCommence(); };' \
+  $'le refus du métier ne fait rien bouger'
+prouver $'V10MV le SMS proposé quand SkanFact n en envoie pas' web/public/plateforme/premiers-pas.js \
+  $"compte && compte.sms ? 'par SMS' : ''" $"'par SMS'" \
+  $'le refus du métier ne fait rien bouger'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

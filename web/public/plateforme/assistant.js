@@ -311,13 +311,12 @@
       const detailMetier = (x) => !x.catalog.length ? 'catalogue vide'
         : `${x.catalog.length} ${x.catalog.length > 1 ? 'articles proposés' : 'article proposé'}${x.honoraires ? '\u00a0·\u00a0honoraires' : ''}`;
       const corpsActivite = () => `${tete(ACTIVITE, 'On te prépare un catalogue de départ et le bon nom pour tes factures. Rien n\'est figé : tout se change ensuite dans Réglages.')}
-        <div class="as-refus" id="as-refus-metier" role="alert" hidden></div>
         <fieldset class="as-grille" id="as-metiers" aria-label="Ton métier">
           ${C.ACTIVITIES.map((/** @type {any} */ x) => `<label class="as-tuile"><input type="radio" name="metier" value="${esc(x.id)}"${a.activity === x.id ? ' checked' : ''}>
             <span class="ico">${dessinMetier(x.id)}</span><span class="txt"><b>${esc(x.label)}</b><small>${dit(detailMetier(x))}</small></span></label>`).join('')}
         </fieldset>
         <section class="as-bloc" id="as-catalogue" aria-labelledby="as-cat-titre">${blocCatalogue()}</section>
-        <div class="as-pied"><div class="as-pied-gauche">${retour}<button type="button" class="as-lien gris" id="as-plus-tard">Plus tard</button></div>${suite('Continuer')}</div>`;
+        <div class="as-pied"><div class="as-pied-gauche">${retour}<button type="button" class="as-lien gris" id="as-plus-tard">Plus tard</button></div>${suite('Continuer')}<div class="as-refus" id="as-refus-metier" role="alert" hidden></div></div>`;
       // Le catalogue que le métier propose, ses prix d'exemple, et ce que le métier change d'autre (la note d'honoraires, le
       // régime proposé à l'écran suivant).
       const blocCatalogue = () => {
@@ -377,8 +376,10 @@
           if (!a.activity) {
             const refus = $('#as-refus-metier');
             refus.innerHTML = `${dessin('alerte')}<span>${dit('Choisis ton métier : il prépare ton catalogue et le nom de tes factures. Aucun ne correspond ? « Autre activité ». Pas encore décidé ? « Plus tard ».')}</span>`;
+            // (1.390.309, revue des captures du 16/12/2026) Le refus se lit dans le pied, juste au-dessus de « Continuer » qu'on
+            // vient de toucher : posé en tête des métiers, il fallait faire défiler l'écran pour le montrer, et la page bougeait
+            // toute seule sous la souris. Le pied colle au bas de l'écran et grandit vers le haut : rien ne bouge sous le doigt.
             refus.hidden = false;
-            refus.scrollIntoView({ block: 'nearest' });
             /** @type {any} */ (racine.querySelector('input[name=metier]')).focus({ preventScroll: true });
             return;
           }

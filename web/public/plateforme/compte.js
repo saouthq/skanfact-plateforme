@@ -147,12 +147,12 @@
 
     const etatCode = methode === 'sms' ? 'Par SMS' : methode === 'application' ? 'Par application' : parMail ? 'Par e-mail' : 'Mot de passe seul';
     const explication = c.codeExige && !actif
-      ? 'Il est exigé de chaque comptable d\'un cabinet, qui voit les comptes et les salaires de ses clients : choisis le SMS ou une application.'
+      ? `Il est exigé de chaque comptable d'un cabinet, qui voit les comptes et les salaires de ses clients : choisis ${c.sms ? 'le SMS ou une application' : 'une application'}.`
       : actif || parMail
         ? 'Sur un appareil que SkanFact ne connaît pas, il faut ton mot de passe et ce code : personne n\'entre à ta place avec ton seul mot de passe.'
         : relais
           ? 'Aujourd\'hui, ton mot de passe suffit pour entrer. Recommandé : un code en plus sur un appareil que SkanFact ne connaît pas. Par e-mail, il n\'y a rien à installer.'
-          : 'SkanFact n\'envoie pas encore d\'e-mails : ton mot de passe suffit. Recommandé : un code par SMS ou dans une application, en plus.';
+          : 'SkanFact n\'envoie pas encore d\'e-mails : ton mot de passe suffit. Recommandé : un code ' + (c.sms ? 'par SMS ou ' : '') + 'dans une application, en plus.';
     // (1.390.196, issue 4 ENTREE-21) « Ce serveur n'envoie pas encore d'e-mails » se dit une fois, en tête du code de
     // connexion : redit quatre fois dans Ton compte, la phrase se lisait comme une panne.
     // Les trois choix ; celui du compte est marqué, les autres disent le geste qui y mène.
@@ -179,7 +179,7 @@
       ? [`Un nouvel appareil demande ${methode === 'sms' ? 'le code reçu par SMS' : 'le code de ton application'}`, 'C\'est lui qui prouve que c\'est toi sur un appareil que SkanFact ne connaît pas : il remplace l\'e-mail.']
       : parMail
         ? ['Un nouvel appareil se vérifie par e-mail', 'Quand tu te connectes depuis un appareil que SkanFact ne connaît pas, un code part à ton adresse. L\'appareil est ensuite reconnu 30 jours.']
-        : ['Un nouvel appareil entre avec le mot de passe', relais ? 'Rien d\'autre n\'est demandé sur un nouvel appareil. Recommandé : active un code (par e-mail, par SMS ou dans une application), il le protège.' : 'Rien d\'autre n\'est demandé sur un nouvel appareil. Un code par SMS ou dans une application le protège.'];
+        : ['Un nouvel appareil entre avec le mot de passe', relais ? `Rien d'autre n'est demandé sur un nouvel appareil. Recommandé : active un code (par e-mail${c.sms ? ', par SMS' : ''} ou dans une application), il le protège.` : `Rien d'autre n'est demandé sur un nouvel appareil. Un code ${c.sms ? 'par SMS ou ' : ''}dans une application le protège.`];
     // Vérifier l'adresse sans en changer (0077) : qui a le code du téléphone ne reçoit jamais de code par e-mail à la
     // connexion. La phrase disait « elle se vérifie à ta prochaine connexion », ce qui était faux pour lui.
     const adresseNote = c.adresseVerifiee

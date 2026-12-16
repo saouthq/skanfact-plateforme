@@ -98,7 +98,7 @@ describe('la signature de la facture électronique', () => {
   it('le signataire désigné reçoit un code ; le bon code signe les fichiers du serveur, qui se gardent tels quels', async () => {
     const e = await essai();
     expect((await appeler('GET', `/entreprises/${e.ent}/efacture/signataire`, e.jeton)).corps).toEqual({ signataire: null, branche: true });
-    expect(await e.demander(['f1'])).toMatchObject({ statut: 403, corps: { motif: 'Personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Paramètres → Documents.', bouton: 'efacture.signataire' } });
+    expect(await e.demander(['f1'])).toMatchObject({ statut: 403, corps: { motif: 'Personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Réglages › Facture électronique.', bouton: 'efacture.signataire' } });
     expect((await e.signataire('09876543')).statut).toBe(200);
     expect((await appeler('GET', `/entreprises/${e.ent}/efacture/signataire`, e.jeton)).corps.signataire).toMatchObject({ identifiant: '09876543', posePar: expect.stringMatching(/^Signature/) });
 

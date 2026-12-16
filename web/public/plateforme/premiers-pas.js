@@ -27,7 +27,7 @@
    * @param {any} C le moteur de la v10
    * @param {any} data le dossier
    * @param {any} co la fiche de l'entreprise
-   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean } | null, mandat?: string | null, essai?: boolean }} [etat]
+   * @param {{ compte?: { adresseVerifiee: boolean, courriel: boolean, codeActif: boolean, codeCourriel?: boolean, sms?: boolean } | null, mandat?: string | null, essai?: boolean }} [etat]
    */
   function etapes(C, data, co, etat) {
     const d = data || {};
@@ -79,8 +79,12 @@
     // ou le code par e-mail sur un nouvel appareil, s'il a été CHOISI. (1.390.220, l'essai d'Amira) Depuis 0219, ce code
     // est un choix (non par défaut) : un serveur qui sait envoyer des e-mails cochait l'étape sans que rien ne protège rien.
     const code = !!(compte && (compte.codeActif || compte.codeCourriel));
+    // (1.390.309, revue des captures du 16/12/2026) Les voies que SkanFact ouvre vraiment : le SMS ne se propose que s'il en
+    // envoie (Ton compte le dit « Pas encore ouvert »), l'e-mail que s'il en envoie ; l'application, toujours.
+    const voies = [compte && compte.courriel ? 'par e-mail' : '', compte && compte.sms ? 'par SMS' : '', 'dans une application'].filter(Boolean);
+    const parVoies = voies.length > 1 ? `${voies.slice(0, -1).join(', ')} ou ${voies[voies.length - 1]}` : voies[0];
     lesEtapes.push({ id: 'code', titre: 'Protège ton compte', fait: code, action: 'code', badge: 'Recommandé', reco: true, recommande: true,
-      quoi: code ? '' : 'Ton code de connexion, par SMS ou dans une application, en plus du mot de passe : même avec ton mot de passe, personne n\'entre sans lui. Deux minutes.' });
+      quoi: code ? '' : `Ton code de connexion, ${parVoies}, en plus du mot de passe : même avec ton mot de passe, personne n'entre sans lui. Deux minutes.` });
 
     // 6. et 7. Ton premier client, ton premier devis (ou ta première facture : qui facture sans devis a commencé aussi).
     lesEtapes.push({ id: 'client', titre: 'Ton premier client', fait: (d.clients || []).length > 0, action: 'client',

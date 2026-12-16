@@ -190,7 +190,7 @@ declarerTextes({
   'efacture.etats_trop': 'pas plus de 100 pièces à la fois',
   // La signature DigiGo (brique 81).
   'efacture.signature_indisponible': 'la signature DigiGo n\'est pas encore branchée sur ce serveur : rien n\'a été signé',
-  'efacture.sans_signataire': 'personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Paramètres → Documents',
+  'efacture.sans_signataire': 'personne n\'est désigné pour signer : pose l\'identifiant DigiGo du signataire dans Réglages › Facture électronique',
   'efacture.sans_fichier': 'la pièce {numero} n\'a pas de fichier El Fatoora écrit par le serveur : rien n\'a été signé',
   'efacture.deja_signee': 'la pièce {numero} est déjà signée',
   'efacture.digigo_injoignable': 'DigiGo ne répond pas pour le moment : rien n\'a été signé, réessaie dans un instant',
@@ -203,9 +203,9 @@ declarerTextes({
   // L'envoi à la TTN (brique 82).
   'ttn.injoignable': 'la TTN ne répond pas pour le moment : SkanFact réessaiera tout seul',
   'ttn.panne': 'la TTN a répondu par une erreur (réponse {statut}) : SkanFact réessaiera tout seul',
-  'ttn.sans_compte': 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira',
-  'ttn.compte_illisible': 'le mot de passe El Fatoora ne se lit plus sur ce serveur : pose-le de nouveau dans Paramètres → Documents',
-  'ttn.compte_refuse': 'la TTN refuse le compte El Fatoora de l\'entreprise (« {message} ») : vérifie l\'identifiant et le mot de passe dans Paramètres → Documents',
+  'ttn.sans_compte': 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Réglages › Facture électronique, et la pièce partira',
+  'ttn.compte_illisible': 'le mot de passe El Fatoora ne se lit plus sur ce serveur : pose-le de nouveau dans Réglages › Facture électronique',
+  'ttn.compte_refuse': 'la TTN refuse le compte El Fatoora de l\'entreprise (« {message} ») : vérifie l\'identifiant et le mot de passe dans Réglages › Facture électronique',
   'ttn.depot_refuse': 'la TTN a refusé la pièce au dépôt : « {message} »',
   'ttn.refusee': 'la TTN a refusé la pièce : {accuses}',
   'ttn.renvoi_impossible': 'seule une pièce refusée par la TTN se renvoie ; la pièce {numero} ne l\'est pas',

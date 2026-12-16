@@ -8642,11 +8642,14 @@
     // v10 après la sienne (`porteVue`).
     if (bridge.assistantDemande()) {
       visitesPoser(e => { e.accueilVu = true; });
+      // (1.390.309) Gardé aussi dans l'entreprise : sur un autre navigateur, la carte revenait (revue des captures, 16/12/2026).
+      const aGarder = !data.company.accueilVu && !C.estDemo(data);
+      if (aGarder) data.company.accueilVu = true;
       if (!data.company.setupDone && !data.company.setupStarted) {
         data.company.setupStarted = true;
         data.company.setupStep = 0;
         save(true);
-      }
+      } else if (aGarder) save(true);
     }
     const premierLancement = OB.needsSetup(data);
     if (premierLancement && estResponsable()) {

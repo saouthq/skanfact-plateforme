@@ -154,7 +154,7 @@ describe('l\'envoi à la TTN, à la souris', () => {
     // La pièce attend : la fenêtre dit pourquoi, et son bouton mène au réglage.
     let f = await fichierElFatoora();
     expect(f.nom).toBe('TEIF_7654321BAM000_FAC-2026-001_signe.xml');
-    await expect.poll(async () => net(await f.fenetre.locator('#ttn-piece').innerText())).toBe('Elle part à la TTN : SkanFact la dépose tout seul. Pour l\'instant, le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira.');
+    await expect.poll(async () => net(await f.fenetre.locator('#ttn-piece').innerText())).toBe('Elle part à la TTN : SkanFact la dépose tout seul. Pour l\'instant, le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Réglages › Facture électronique, et la pièce partira.');
     await nadia.screenshot({ path: path.join(PHOTOS, 'ttn-1-en-attente.png') });
     await f.fenetre.getByRole('button', { name: 'Brancher le compte El Fatoora', exact: true }).click();
     await expect.poll(() => nadia.locator('#view h1:visible').first().innerText().catch(() => ''), { timeout: 20_000 }).toBe('Facture électronique');

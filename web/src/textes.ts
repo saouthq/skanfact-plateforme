@@ -78,7 +78,7 @@ declarerTextes({
   'ecran.etape.entreprise': 'ton entreprise',
   'ecran.etape.entreprise_texte': 'son nom et son matricule fiscal, ce qui s\'imprime en haut de chaque facture ; ou une entreprise d\'essai, pour découvrir. Comptable ? Tu y crées ton cabinet à la place',
   'ecran.etape.activite': 'ton activité',
-  'ecran.etape.activite_texte': 'ton métier, ta TVA et ton menu. Ton code de connexion arrive par e-mail ; un SMS ou une application, si tu préfères, se choisissent quand tu veux dans les Paramètres',
+  'ecran.etape.activite_texte': 'ton métier, ta TVA et ton menu. Ton code de connexion arrive par e-mail ; un SMS ou une application, si tu préfères, se choisissent quand tu veux dans les Réglages',
   'ecran.etape.cabinet': 'ton cabinet',
   'ecran.etape.depart': 'ton départ',
 
@@ -103,7 +103,7 @@ declarerTextes({
   'ecran.connexion.cle_annulee': 'la clé d\'accès n\'a pas servi : réessaie, ou connecte-toi avec ton adresse et ton mot de passe',
   'ecran.connexion.aide': 'besoin d\'aide ?',
   // (issue 18, ENT2-2) L'appareil retiré depuis un autre poste : le vrai motif, qui reste, et où attend ce qui était enregistré.
-  'ecran.connexion.appareil_retire': 'cet appareil a été retiré de ton compte depuis un autre appareil. Ce qu\'il n\'avait pas encore envoyé est remis au serveur : le propriétaire ou un administrateur de l\'entreprise l\'accepte ou le rejette dans Paramètres › Données et sécurité. Reconnecte-toi pour continuer',
+  'ecran.connexion.appareil_retire': 'cet appareil a été retiré de ton compte depuis un autre appareil. Ce qu\'il n\'avait pas encore envoyé est remis au serveur : le propriétaire ou un administrateur de l\'entreprise l\'accepte ou le rejette dans Réglages › Sauvegardes, « Remis par un appareil retiré ». Reconnecte-toi pour continuer',
   'ecran.connexion.session_finie': 'ta session a été fermée : trop longtemps sans activité, ou ton mot de passe a changé sur un autre appareil. Reconnecte-toi pour reprendre où tu en étais',
   'ecran.connexion.session_perdu': 'ce que tu enregistrais n\'a pas pu être gardé : sur l\'ordinateur d\'un autre, rien ne reste sur le poste. Refais-le une fois reconnecté',
   'ecran.aide.titre': 'écris-nous',
@@ -314,7 +314,7 @@ declarerTextes({
   'ecran.porte.apercu_raison': 'ta raison sociale',
   'ecran.porte.apercu_mf': 'MF',
   'ecran.porte.apercu_type': 'facture',
-  'ecran.porte.apercu_note': 'l\'adresse, le logo, le RIB et le régime fiscal se règlent ensuite, dans Paramètres',
+  'ecran.porte.apercu_note': 'l\'adresse, le logo, le RIB et le régime fiscal se règlent ensuite, dans Réglages',
   'ecran.porte.retour': 'retour',
   'ecran.porte.creer': 'créer mon entreprise',
   // Un cabinet comptable qui arrive : son nom, puis le Cabinet.

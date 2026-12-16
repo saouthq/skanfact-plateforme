@@ -125,6 +125,9 @@ body.dark #setup.as .as-logo { background: #0f9d8f; color: #fff; }
 #setup.as .as-pied { display: flex; flex-wrap: wrap-reverse; justify-content: space-between; align-items: center; gap: 12px;
   position: sticky; bottom: 0; z-index: 2; padding-block: 12px; margin-block: -6px -12px; background: var(--e-fond); border-block-start: 1px solid var(--e-trait); }
 #setup.as .as-pied-gauche { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+/* (1.390.309) Le refus de « Que fais-tu ? » vit dans le pied, et flotte juste au-dessus de lui, sur son fond : posé dans
+   la page, il la faisait défiler ou poussait « Continuer » sous la souris (33 px, vu à 1366×640). Il ne prend aucune place. */
+#setup.as .as-pied > .as-refus { position: absolute; left: 0; right: 0; bottom: 100%; padding-block: 10px; background: var(--e-fond); border-block-start: 1px solid var(--e-trait); }
 /* (1.390.60) Un champ qu'on vient de toucher se pose au-dessus du pied collé, jamais dessous : au téléphone le pied fait
    135 px (le bouton principal, puis « Je le ferai plus tard »), et « Téléphone » se tapait à moitié caché sous « Continuer ». */
 #setup.as { scroll-padding-block-end: 96px; }

@@ -136,7 +136,7 @@ describe('l\'envoi à la TTN', () => {
     const avant = ttn.appels();
     await envoyerALaTtn(ctx);
     expect(ttn.appels()).toBe(avant);
-    expect((await e.teif('f1')).envoi).toMatchObject({ statut: 'a_envoyer', motif: 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira' });
+    expect((await e.teif('f1')).envoi).toMatchObject({ statut: 'a_envoyer', motif: 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Réglages › Facture électronique, et la pièce partira' });
 
     // Le compte posé : les deux pièces partent aussitôt (sans attendre l'heure prévue), puis se relisent.
     expect((await e.compte('nadia-el-fatoora', 'Mot-de-passe-TTN-7')).statut).toBe(200);
@@ -296,7 +296,7 @@ describe('l\'envoi à la TTN', () => {
     try {
       await e.signer(['f3']);
       await envoyerALaTtn(ctx);
-      const refus = 'la TTN refuse le compte El Fatoora de l\'entreprise (« Authentification refusee : identifiant ou mot de passe incorrect ») : vérifie l\'identifiant et le mot de passe dans Paramètres → Documents';
+      const refus = 'la TTN refuse le compte El Fatoora de l\'entreprise (« Authentification refusee : identifiant ou mot de passe incorrect ») : vérifie l\'identifiant et le mot de passe dans Réglages › Facture électronique';
       expect(await e.envoi('f3')).toMatchObject({ statut: 'a_envoyer', motif: { cle: 'ttn.compte_refuse' } });
       expect((await e.ttn()).compte).toMatchObject({ dernierRefus: refus });
       expect(ttn.deposesDe('FAC-2026-003')).toBe(0);
@@ -324,7 +324,7 @@ describe('l\'envoi à la TTN', () => {
     await envoyerALaTtn(ctx);
     expect(await etats(['f1', 'f2'])).toEqual({
       f1: { etat: 'a_signer', reference: null, motif: null },
-      f2: { etat: 'retenue', reference: null, motif: 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Paramètres → Documents, et la pièce partira' },
+      f2: { etat: 'retenue', reference: null, motif: 'le compte El Fatoora de l\'entreprise n\'est pas posé : branche-le dans Réglages › Facture électronique, et la pièce partira' },
     });
     // Le compte posé : en route ; puis déposée ; puis acceptée, avec sa référence.
     await e.compte('nadia-el-fatoora', 'Mot-de-passe-TTN-7');

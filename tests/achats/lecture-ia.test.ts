@@ -346,7 +346,7 @@ describe('la lecture par l\'IA, sur le serveur', () => {
     expect((await a.etat()).corps).toMatchObject({ disponible: false, ia: false, iaServeur: true });
     const r = await a.lire(true);
     expect(r.statut).toBe(409);
-    expect(texte(r.corps.motif)).toMatch(/coupée dans les paramètres de l'entreprise : rien n'a été lu\. Rallume-la dans Paramètres › Lecture des factures d'achat/);
+    expect(texte(r.corps.motif)).toMatch(/coupée dans les réglages de l'entreprise : rien n'a été lu\. Rallume-la dans Réglages › Confidentialité › Lecture des factures d'achat par l'IA/);
     expect(n.appels).toBe(0);
   });
 
