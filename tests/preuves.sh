@@ -36972,6 +36972,12 @@ prouver $'V10NR « Plus de 45 jours » sans les factures d\'avant' modules/socle
 prouver $'V10NS la page vide quand seules des factures d\'avant sont en retard' modules/socle/ecrans/entreprise/app-1.js \
   $'      const rienDuTout = !all.length && !avAll.length && ' $'      const rienDuTout = !all.length && ' \
   $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+prouver $'V10NT les remarques du classeur sans limite' serveur/achats/import-ia.ts \
+  $'plan.remarques.slice(0, REMARQUES_IA)' $'[...plan.remarques]' \
+  $'trois remarques de l\'IA au plus'
+prouver $'V10NU les remarques d\'une photo sans limite' serveur/achats/import-ia.ts \
+  $'remarques: r.remarques.slice(0, REMARQUES_IA) }' $'remarques: r.remarques }' \
+  $'trois remarques de l\'IA au plus'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

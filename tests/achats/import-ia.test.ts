@@ -86,6 +86,16 @@ describe('le plan de l\'IA appliqué au classeur', () => {
     expect(ailleurs.remarques).toContain('L\'onglet « Feuil9 » que l\'IA a désigné n\'existe pas dans le fichier : il n\'est pas importé.');
   });
 
+  it('(1.390.317) trois remarques de l\'IA au plus, celles du serveur en plus (essai réel sur dev)', () => {
+    const cinq = ['Remarque 1.', 'Remarque 2.', 'Remarque 3.', 'Remarque 4.', 'Remarque 5.'];
+    const doc = propositionDuDocument({ nature: 'achats', vu: 'une photo', totalImprime: '', remarques: cinq, lignes: [] });
+    expect(doc.remarques).toEqual(cinq.slice(0, 3));
+    const plan = appliquerPlan(lireClasseur(registre()), { ...PLAN, remarques: cinq, onglets: [ONGLET, { ...ONGLET, nom: 'Feuil9' }] });
+    expect(plan.remarques.slice(0, 3)).toEqual(cinq.slice(0, 3));
+    expect(plan.remarques).toHaveLength(4);
+    expect(rendu(plan).remarques[3]).toContain('Feuil9');
+  });
+
   it('une photo de tableau : les lignes de l\'IA se recomptent, et le total imprimé se compare', () => {
     const r: LignesIA = { nature: 'achats', vu: 'une photo d\'un cahier d\'achats', totalImprime: '1 000,000', remarques: [], lignes: [
       { date: '03/11/2026', fournisseur: 'Hanout Sfax', matricule: '', numero: '12', objet: 'farine', ht: '', tva: '', timbre: '', ttc: '400,500', paye: 'x', echeance: '' },
