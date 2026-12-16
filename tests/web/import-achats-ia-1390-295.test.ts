@@ -40,6 +40,13 @@ const REGISTRE = zip({
     <row r="7">${t('B7', 'Total')}<c r="F7"><f>SUM(F2:F5)</f><v>11371.412</v></c></row>
   </sheetData></worksheet>`,
 });
+const LISTE = zip({
+  'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Achats 2026" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
+  'xl/worksheets/sheet1.xml': `<worksheet><sheetData><row r="1">${t('A1', 'Mes fournisseurs')}</row>
+    <row r="3">${t('A3', 'Raison sociale')}${t('B3', 'Matricule fiscal')}</row>
+    <row r="4">${t('A4', 'Kamel Matériaux')}${t('B4', '1234567A/M/000')}</row><row r="5">${t('A5', 'Sfax Peinture')}</row></sheetData></worksheet>`,
+});
 const PLAN: PlanIA = { nature: 'achats', vu: 'un registre de 4 achats d\'octobre 2026', caseDuTotal: 'Achats 2026!F7', remarques: [],
   onglets: [{ nom: 'Achats 2026', premiereLigne: 2, derniereLigne: 5, lignesExclues: [], colonnes: { date: 'A', fournisseur: 'B', matricule: '', numero: 'C', objet: '', ht: 'D', tva: 'E', timbre: '', ttc: 'F', paye: 'G', echeance: '' } }] };
 
@@ -50,7 +57,14 @@ describe('importer des achats avec l\'IA, à la souris', () => {
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-import-ia-'));
   const fichier = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'registre-')), 'registre-octobre.xlsx');
   const envois: string[] = [];
-  const importIA: AppelImport = async (r) => { envois.push(JSON.stringify(r.contenu)); return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(PLAN) }] }; };
+  // (1.390.297) Une liste de fournisseurs (sa ligne de titres sous un titre de page) : l'IA la reconnaît comme telle.
+  const PLAN_FOURNISSEURS: PlanIA = { nature: 'fournisseurs', vu: 'une liste de 2 fournisseurs', caseDuTotal: '', remarques: [],
+    onglets: [{ nom: 'Achats 2026', premiereLigne: 4, derniereLigne: 5, lignesExclues: [], colonnes: { date: '', fournisseur: 'A', matricule: 'B', numero: '', objet: '', ht: '', tva: '', timbre: '', ttc: '', paye: '', echeance: '' } }] };
+  const importIA: AppelImport = async (r) => {
+    const vu = JSON.stringify(r.contenu);
+    envois.push(vu);
+    return { stop_reason: 'end_turn', modele: 'claude-opus-5-5', content: [{ type: 'text', text: JSON.stringify(vu.includes('Raison sociale') ? PLAN_FOURNISSEURS : PLAN) }] };
+  };
   const ia: AppelIA = async () => ({ stop_reason: 'end_turn', content: [] });
   beforeAll(async () => {
     await admin.connect();
@@ -152,6 +166,24 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     await p.locator('#toast-undo').click();
     await expect.poll(async () => (await objets()).filter((o) => o.collection === 'purchases').map((o) => o.cle), { timeout: 15_000 }).toEqual(['av12']);
     expect((await objets()).filter((o) => o.collection === 'suppliers').map((o) => o.contenu.name)).toEqual(['Le Glacon']);
+
+    // (1.390.297) Ses fournisseurs : un fichier au titre de page au-dessus des colonnes. Depuis l'import de la page, « L'IA le
+    // lit » ; la fenêtre de l'import se rouvre remplie des seules lignes de la liste, et elle importe comme un collage.
+    const liste = path.join(path.dirname(fichier), 'fournisseurs.xlsx');
+    fs.writeFileSync(liste, LISTE);
+    await p.evaluate(() => { location.hash = '#/fournisseurs'; });
+    await p.locator('#imp-fournisseurs').click();
+    const choixListe = p.waitForEvent('filechooser');
+    await p.locator('#imp-ia').click();
+    await (await choixListe).setFiles(liste);
+    await p.locator('#modal-root .modal').filter({ hasText: 'Importer « fournisseurs.xlsx » avec l\'IA ?' }).getByRole('button', { name: 'Importer avec l\'IA' }).click();
+    const champ = p.locator('#imp-texte');
+    await expect.poll(() => champ.inputValue().catch(() => ''), { timeout: 20_000 }).toBe('Raison sociale;Matricule fiscal\nKamel Matériaux;1234567A/M/000\nSfax Peinture;');
+    await expect.poll(async () => net(await p.locator('#imp-ok').innerText())).toMatch(/2/);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-achats-ia-fournisseurs.png') });
+    await p.locator('#imp-ok').click();
+    await expect.poll(async () => (await objets()).filter((o) => o.collection === 'suppliers').map((o) => o.contenu.name).sort(), { timeout: 15_000 })
+      .toEqual(['Kamel Matériaux', 'Le Glacon', 'Sfax Peinture']);
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 180_000);

@@ -11835,7 +11835,7 @@
       <form id="imp-form" onsubmit="return false">
         <label class="field">${lbl('Tes lignes', 'imp.lignes')}<textarea id="imp-texte" rows="6" spellcheck="false" placeholder="${h(T.exemple)}"></textarea></label>
       </form>
-      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button><span class="small muted" id="imp-lu"></span></div>
+      <div class="inline imp-source"><button type="button" class="btn btn-sm" id="imp-fichier">Ouvrir un fichier Excel ou CSV…</button>${prerempli ? '' : `<button type="button" class="btn btn-sm" id="imp-ia">${lfIc('etoile', 14, 2)}Un fichier en désordre ? L'IA le lit</button>`}<span class="small muted" id="imp-lu"></span></div>
       <div id="imp-apercu" aria-live="polite"></div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ok" disabled>Importer</button></div></div>`,
     (layer, close) => {
@@ -11937,6 +11937,9 @@
         clearTimeout(minuteur);
         minuteur = setTimeout(dessiner, 120);
       };
+      // (1.390.297) Un fichier aux titres sur trois lignes, à plusieurs onglets, ou une photo : l'IA le lit (importerAchatsIA
+      // reconnaît ce qu'il contient, et rouvre cette fenêtre remplie s'il s'agit de cette liste).
+      if ($('#imp-ia', layer)) $('#imp-ia', layer).onclick = () => { close(); importerAchatsIA(); };
       $('#imp-fichier', layer).onclick = async () => {
         let r;
         try { r = await bridge.openText({ title: T.titre }); } catch (e) { return toast(plainError(e), true); }
@@ -18357,6 +18360,14 @@
     }
     fermerAttente();
     const NATURES = { ventes: 'des factures à tes clients', clients: 'une liste de clients', fournisseurs: 'une liste de fournisseurs', articles: 'un catalogue d\'articles', autre: 'autre chose que des achats' };
+    // (1.390.297) Une liste de clients, de fournisseurs ou d'articles : l'import de sa page s'ouvre, rempli des lignes que
+    // l'IA a désignées (prises dans les cases) ; il reconnaît ses colonnes et montre ce qui entre, comme pour un collage.
+    const PAGE = { clients: 'clients', fournisseurs: 'fournisseurs', articles: 'catalogue' };
+    if (PAGE[r.nature] && r.texte) {
+      toast(`L'IA voit ${r.vu || NATURES[r.nature]} : vérifie les colonnes, puis importe.`);
+      importerTableau(PAGE[r.nature], () => render(), r.texte);
+      return;
+    }
     if (r.nature !== 'achats' || !(r.lignes || []).length) {
       infoDialog(`L'IA voit ${r.vu || 'autre chose'}`, r.nature !== 'achats'
         ? `Ce sont ${NATURES[r.nature] || NATURES.autre}, pas des achats : rien n'a été importé. ${r.nature === 'clients' || r.nature === 'fournisseurs' || r.nature === 'articles' ? 'Leur page a son « Importer depuis un tableur ».' : ''}`

@@ -186,7 +186,34 @@ export type LigneImportee = {
   doutes: string[];
 };
 export type Controle = { lignes: number; totalTtc: string; totalDuFichier: string | null; ecart: string | null; ou: string | null };
-export type Proposition = { nature: Nature; vu: string; moteur: 'classeur' | 'document'; lignes: LigneImportee[]; controle: Controle; remarques: string[] };
+// `texte` (1.390.297) : pour une liste de clients, de fournisseurs ou d'articles, les lignes désignées par l'IA (avec leur
+// ligne de titres), en texte de tableur : l'écran les donne à l'import de la page, qui reconnaît déjà ses colonnes et
+// montre ce qui entre (C.planImport). Les valeurs sont celles des cases.
+export type Proposition = { nature: Nature; vu: string; moteur: 'classeur' | 'document'; lignes: LigneImportee[]; controle: Controle; remarques: string[]; texte?: string };
+
+const LISTES: Nature[] = ['clients', 'fournisseurs', 'articles'];
+function texteDuPlan(c: Classeur, plan: PlanIA): string | undefined {
+  const p = plan.onglets[0];
+  const o = p && c.onglets.find((x) => x.nom === p.nom);
+  if (!p || !o) return undefined;
+  const exclues = new Set(p.lignesExclues);
+  const entete = o.lignes.filter((l) => l.numero < p.premiereLigne).at(-1);
+  const donnees = o.lignes.filter((l) => l.numero >= p.premiereLigne && l.numero <= p.derniereLigne && !exclues.has(l.numero));
+  const lignes = [...(entete ? [entete] : []), ...donnees];
+  const col = (ref: string) => ref.replace(/\d+$/, '');
+  const rang = (l: string) => l.split('').reduce((n, ch) => n * 26 + (ch.charCodeAt(0) - 64), 0) - 1;
+  const max = Math.max(0, ...lignes.flatMap((l) => l.cases.map((k) => rang(col(k.ref)))));
+  const cellule = (v: string) => (/[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  return lignes.map((l) => {
+    const par = new Map(l.cases.map((k) => [rang(col(k.ref)), k]));
+    return Array.from({ length: max + 1 }, (_, i) => {
+      const k = par.get(i);
+      if (!k || k.sansResultat) return '';
+      // Une date du classeur s'écrit comme une personne l'écrit (jour/mois/année) : l'import la lit ainsi.
+      return cellule(k.type === 'date' ? k.valeur.split('-').reverse().join('/') : k.type === 'nombre' ? k.valeur.replace('.', ',') : k.valeur);
+    }).join(';');
+  }).join('\n');
+}
 
 const enTexte = (v: bigint | null) => (v == null ? null : versTexte(v, 3));
 // Un montant dans une phrase : à la française (« 60,567 »).
@@ -276,7 +303,8 @@ export function appliquerPlan(c: Classeur, plan: PlanIA): Proposition {
     if (k && k.type === 'nombre' && !k.sansResultat) { total = millimesDe(k.valeur); ouTotal = plan.caseDuTotal.trim(); }
     else if (k?.sansResultat) remarques.push(`La case du total (${plan.caseDuTotal}) est une formule sans résultat enregistré : le total ne se compare pas.`);
   }
-  return { nature: plan.nature, vu: plan.vu.trim().slice(0, 120), moteur: 'classeur', lignes, controle: controleDe(lignes, total, ouTotal), remarques };
+  const texte = LISTES.includes(plan.nature) ? texteDuPlan(c, plan) : undefined;
+  return { nature: plan.nature, vu: plan.vu.trim().slice(0, 120), moteur: 'classeur', lignes: texte ? [] : lignes, controle: controleDe(texte ? [] : lignes, texte ? null : total, texte ? null : ouTotal), remarques, ...(texte ? { texte } : {}) };
 }
 
 export function propositionDuDocument(r: LignesIA): Proposition {

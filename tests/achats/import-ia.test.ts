@@ -98,6 +98,23 @@ describe('le plan de l\'IA appliqué au classeur', () => {
   });
 });
 
+describe('(1.390.297) une liste de fournisseurs, de clients ou d\'articles', () => {
+  it('ses lignes désignées (avec leurs titres) partent à l\'import de la page, en texte de tableur, valeurs des cases', () => {
+    const feuille = `<worksheet><sheetData>
+      <row r="1">${t('A1', 'Mes fournisseurs 2026')}</row>
+      <row r="3">${t('A3', 'Raison sociale')}${t('B3', 'Matricule')}${t('C3', 'Depuis')}${t('D3', 'Solde')}</row>
+      <row r="4">${t('A4', 'Ben Ali; fils')}${t('B4', '1234567A/M/000')}${n('C4', '46296', 1)}${n('D4', '1250.5')}</row>
+      <row r="5">${t('A5', 'Sous-total')}</row>
+      <row r="6">${t('A6', 'Le Glaçon')}</row>
+    </sheetData></worksheet>`;
+    const c = lireClasseur(zip({ 'xl/workbook.xml': WB, 'xl/_rels/workbook.xml.rels': RELS, 'xl/styles.xml': STYLES, 'xl/worksheets/sheet1.xml': feuille }));
+    const p = appliquerPlan(c, { nature: 'fournisseurs', vu: 'une liste de 2 fournisseurs', caseDuTotal: '', remarques: [],
+      onglets: [{ ...ONGLET, premiereLigne: 4, derniereLigne: 6, lignesExclues: [5] }] });
+    expect(p.lignes).toEqual([]);
+    expect(p.texte).toBe('Raison sociale;Matricule;Depuis;Solde\n"Ben Ali; fils";1234567A/M/000;01/10/2026;1250,5\nLe Glaçon;;;');
+  });
+});
+
 describe('l\'appel à l\'IA', () => {
   it('le classeur part en grille, la réponse arrive en continu, à la forme imposée', async () => {
     let corps: Record<string, unknown> = {};

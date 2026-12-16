@@ -36753,6 +36753,17 @@ prouver $'V10LK le secours qui ne se compte pas au relevé' serveur/achats/route
   $'sorte ?? (parSecours ? \'secours\' : lu?.format ?? \'csv\')' $'sorte ?? lu?.format ?? \'xlsx\'' \
   $'un ancien .xls s\'ouvre par le second système'
 
+# (1.390.297) Une liste de clients, de fournisseurs ou d'articles : l'import de sa page, rempli.
+prouver $'V10LL une ligne de sous-total donnée à l\'import de la page' serveur/achats/import-ia.ts \
+  $'&& l.numero <= p.derniereLigne && !exclues.has(l.numero));' $'&& l.numero <= p.derniereLigne);' \
+  $'ses lignes désignées (avec leurs titres) partent'
+prouver $'V10LM la liste de fournisseurs donnée sans sa ligne de titres' serveur/achats/import-ia.ts \
+  $'const lignes = [...(entete ? [entete] : []), ...donnees];' $'const lignes = [...donnees];' \
+  $'ses lignes désignées (avec leurs titres) partent'
+prouver $'V10LN la liste reconnue par l\'IA qui n\'ouvre pas l\'import de sa page' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (PAGE[r.nature] && r.texte) {' $'    if (false) {' \
+  $'Amira importe son registre Excel'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
