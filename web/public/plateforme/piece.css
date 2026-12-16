@@ -1767,3 +1767,7 @@
 .pile-av .pile-plus { margin-top: 10px; }
 .pile-barre { height: 8px; border-radius: 4px; background: var(--border, #e5e7eb); overflow: hidden; margin: 4px 0 12px; }
 .pile-barre > span { display: block; height: 100%; background: var(--primary, #0f766e); transition: width .3s; }
+/* (1.390.305) La lecture en cours, suivie sur la pile la fenêtre fermée. */
+.pile-encours { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--primary-soft, #e6f5f3); }
+.pile-encours .pile-barre { margin: 0; }
+.lot-flottant { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 50; padding: 10px 14px; border-radius: 999px; border: 0; background: var(--primary, #0f9d8f); color: #fff; font: inherit; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); cursor: pointer; }

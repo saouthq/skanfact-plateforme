@@ -18284,7 +18284,7 @@
 
     const videAchats = !data.purchases.length && !(s.q || s.st || s.kind || s.cat || s.year || s.du);
     // (1.390.304) Des factures attendent dans la pile « À vérifier » : la page vide (« Saisis ta première facture ») ne s'y ajoute pas.
-    const pileSeule = videAchats && !roleLit && (data.aVerifier || []).length > 0;
+    const pileSeule = videAchats && !roleLit && ((data.aVerifier || []).length > 0 || !!lotEnCours);
     // (plateforme) 1.126.0 — le mandat confie la saisie des achats au cabinet : ce qu'on attend de l'entreprise, c'est la
     // photo de chaque facture. Le bouton principal l'envoie dans le fil du cabinet ; saisir soi-même reste possible
     // (revue du mois d'un client, point 6).
@@ -18427,8 +18427,20 @@
   }
   // Dans l'ordre du choix : le lot (l'heure où il a été lancé), puis le rang du fichier dans le lot ; les lectures finissent
   // dans le désordre (trois à la fois), l'ordre de la pile ne les suit pas.
+  // (1.390.305) Dans un lot, par le nom du fichier, ses nombres comptés comme des nombres (IMG_9991 avant IMG_9992, « 2 »
+  // avant « 10 ») : le sélecteur rend les fichiers dans l'ordre qu'il veut.
   const pileTriee = () => (data.aVerifier || []).slice().sort((a, b) => String(a.lot || a.creeLe || '').localeCompare(String(b.lot || b.creeLe || ''))
-    || (Number(a.rang) || 0) - (Number(b.rang) || 0) || String(a.nom).localeCompare(String(b.nom)));
+    || String(a.nom).localeCompare(String(b.nom), 'fr', { numeric: true }) || (Number(a.rang) || 0) - (Number(b.rang) || 0));
+  // (1.390.305, Skander : « si je ferme, rien ne me dit que c'est en cours ») La lecture en cours se suit sur la pile, la
+  // fenêtre fermée : combien sur combien, la barre ; et le navigateur demande avant de fermer l'onglet.
+  let lotEnCours = null;
+  function suiviDuLot() {
+    if (!lotEnCours) return '';
+    const l = lotEnCours;
+    return `<div class="pile-encours" id="pile-encours" role="status"><div><b>Lecture en cours : <span data-lot-n>${l.faites} sur ${l.total}</span></b>
+      <span class="muted small" data-lot-det>${pl(l.lues, 'lue')}${l.ratees ? `, ${pl(l.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert</span></div>
+      <div class="pile-barre"><span data-lot-barre style="width:${Math.round((l.faites / l.total) * 100)}%"></span></div></div>`;
+  }
   const prochaineAVerifier = () => pileTriee().find(x => x.statut === 'lue') || null;
   function ouvrirDeLaPile(it) {
     if (!it || !(data.aVerifier || []).some(x => x.id === it.id)) return;
@@ -18437,7 +18449,7 @@
   }
   function pileAVerifier() {
     const pile = pileTriee();
-    if (!pile.length) return '';
+    if (!pile.length) return lotEnCours ? `<div class="card pile-av" id="pile-av">${suiviDuLot()}</div>` : '';
     const cur = company().currency || 'TND';
     const lues = pile.filter(x => x.statut === 'lue').length;
     const ratees = pile.length - lues;
@@ -18453,7 +18465,7 @@
           <button class="btn btn-sm" data-pile-retirer="${h(it.id)}" aria-label="Retirer « ${h(it.nom)} » de la pile">Retirer</button></td></tr>`;
     }).join('');
     const reste = pile.length - Math.min(pileVue, pile.length);
-    return `<div class="card pile-av" id="pile-av">
+    return `<div class="card pile-av" id="pile-av">${suiviDuLot()}
       <div class="pile-tete"><div><h2>${pl(pile.length, 'facture')} à vérifier</h2>
         <p class="small muted">Lues par l'IA depuis tes fichiers : ${pl(lues, 'lue')}${ratees ? `, ${pl(ratees, 'pas lue')}` : ''}. Ouvre-les une à une : tout est rempli, la photo à côté. Elles ne comptent (TVA, comptabilité, à payer) qu'une fois enregistrées.</p></div>
         ${lues ? '<button class="btn btn-primary" id="pile-suivante">Vérifier la première</button>' : ''}</div>
@@ -18506,7 +18518,7 @@
     const autres = fichiers.filter(f => !f.tropLourd && !estTableur(f) && !estPiece(f));
     const ecartes = [
       tableurs.length ? `${pl(tableurs.length, 'tableur')} (${tableurs.map(f => f.name).slice(0, 3).join(', ')}${tableurs.length > 3 ? '…' : ''}) : un tableur s'importe seul, choisis-le à part` : '',
-      lourds.length ? `${pl(lourds.length, 'fichier')} de plus de 10 Mo (${lourds.map(f => f.name).slice(0, 3).join(', ')}${lourds.length > 3 ? '…' : ''}) : prends une photo moins lourde` : '',
+      lourds.length ? `${pl(lourds.length, 'fichier')} trop lourd${lourds.length > 1 ? 's' : ''} (un PDF de plus de 10 Mo, une photo de plus de 40 Mo : ${lourds.map(f => f.name).slice(0, 3).join(', ')}${lourds.length > 3 ? '…' : ''})` : '',
       autres.length ? `${pl(autres.length, 'fichier')} ni photo ni PDF (${autres.map(f => f.name).slice(0, 3).join(', ')}${autres.length > 3 ? '…' : ''})` : '',
     ].filter(Boolean);
     if (!pieces.length) {
@@ -18529,9 +18541,33 @@
       }, () => { if (!fait) resolve(false); });
     });
     if (!oui) return;
-    const etat = { faites: 0, lues: 0, ratees: 0, perdues: [] };
+    const etat = { faites: 0, lues: 0, ratees: 0, perdues: [], total: pieces.length };
+    lotEnCours = etat;
+    const avantDeFermer = e => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', avantDeFermer);
     let racine = null;
+    // Hors de la page des achats, un petit compteur en bas de l'écran ; il y ramène.
+    const flottant = () => {
+      let b = document.getElementById('lot-flottant');
+      const ici = (location.hash || '').startsWith('#/achats');
+      if (!lotEnCours || ici) { if (b) b.remove(); return; }
+      if (!b) {
+        b = document.createElement('button');
+        b.type = 'button'; b.id = 'lot-flottant'; b.className = 'lot-flottant';
+        b.onclick = () => navigate('#/achats');
+        document.body.appendChild(b);
+      }
+      b.textContent = `Lecture des factures : ${etat.faites} sur ${etat.total}`;
+    };
+    window.addEventListener('hashchange', flottant);
     const maj = () => {
+      flottant();
+      const z = $('#pile-encours');
+      if (z) {
+        $('[data-lot-n]', z).textContent = `${etat.faites} sur ${etat.total}`;
+        $('[data-lot-det]', z).textContent = `${pl(etat.lues, 'lue')}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''} · garde cet onglet ouvert`;
+        $('[data-lot-barre]', z).style.width = `${Math.round((etat.faites / etat.total) * 100)}%`;
+      }
       if (!racine || !racine.isConnected) return;
       $('#imp-plus-n', racine).textContent = `${etat.faites} sur ${pieces.length}`;
       $('#imp-plus-barre', racine).style.width = `${Math.round((etat.faites / pieces.length) * 100)}%`;
@@ -18543,6 +18579,7 @@
       <p class="small muted">Tu peux fermer cette fenêtre et continuer à travailler : la lecture continue tant que l'onglet reste ouvert, et chaque facture lue arrive dans « À vérifier ».</p>
       <div class="modal-actions"><button class="btn btn-primary" data-close>Continuer à travailler</button></div>`,
     (root, close) => { racine = root; $('[data-close]', root).onclick = close; });
+    if ((location.hash || '').startsWith('#/achats')) render(true);
     const lot = new Date().toISOString();
     const file = pieces.map((f, rang) => ({ f, rang }));
     const traiter = async ({ f, rang }) => {
@@ -18554,7 +18591,7 @@
         }
       }
       let piece = null;
-      try { piece = await bridge.attachPath('', f.path); } catch (e) { if (!motif) motif = e.message || 'Le justificatif n\'a pas pu être déposé.'; }
+      try { piece = await (bridge.deposerAllege ? bridge.deposerAllege(f.path) : bridge.attachPath('', f.path)); } catch (e) { if (!motif) motif = e.message || 'Le justificatif n\'a pas pu être déposé.'; }
       etat.faites++;
       if (!piece) { etat.ratees++; etat.perdues.push(f.name); maj(); return; }
       data.aVerifier = data.aVerifier || [];
@@ -18564,7 +18601,8 @@
       if ((location.hash || '').startsWith('#/achats')) render(true);
     };
     const ouvrier = async () => { while (file.length) await traiter(file.shift()); };
-    await Promise.all(Array.from({ length: Math.min(LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier));
+    try { await Promise.all(Array.from({ length: Math.min(LECTURES_EN_MEME_TEMPS, pieces.length) }, ouvrier)); }
+    finally { lotEnCours = null; window.removeEventListener('beforeunload', avantDeFermer); window.removeEventListener('hashchange', flottant); flottant(); }
     if (racine && racine.isConnected) { const b = $('[data-close]', racine); if (b) b.click(); }
     if ((location.hash || '').startsWith('#/achats')) render(true);
     const fin = `${pl(etat.lues, 'facture')} lue${etat.lues > 1 ? 's' : ''}${etat.ratees ? `, ${pl(etat.ratees, 'pas lue')}` : ''}${etat.perdues.length ? ` (${etat.perdues.length} fichier${etat.perdues.length > 1 ? 's' : ''} pas gardé${etat.perdues.length > 1 ? 's' : ''} : ${etat.perdues.slice(0, 3).join(', ')})` : ''}`;

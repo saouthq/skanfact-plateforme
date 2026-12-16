@@ -1812,15 +1812,26 @@
     },
     // (1.390.304) Plusieurs fichiers d'un coup, pour « Importer avec l'IA » (Skander, 16/12/2026 : « joindre toutes les
     // anciennes factures et les faire lire par l'IA ») : chacun gardé à lire comme avec ocrPick ; un fichier trop lourd revient
-    // marqué `tropLourd`, pour que l'écran le dise sans arrêter les autres.
+    // marqué `tropLourd`, pour que l'écran le dise sans arrêter les autres. (1.390.305, « des dossiers de 1 Go et plus ») Une
+    // photo se réduit avant de partir (deposerAllege, allegerPourIA) : elle passe jusqu'à 40 Mo ; un PDF, jusqu'à 10 Mo.
     ocrPickMany: async (/** @type {string | undefined} */ accepte) => {
       const choisis = await choisirFichiers(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
       return choisis.map((f) => {
-        if (f.size > LECTURE_MAX) return { path: '', name: f.name, size: f.size, type: f.type, tropLourd: true };
+        if (f.size > (/^image\//.test(f.type || '') ? PHOTO_MAX : LECTURE_MAX)) return { path: '', name: f.name, size: f.size, type: f.type, tropLourd: true };
         const chemin = `lecture:${++lecturesChoisies}`;
         fichiersALire.set(chemin, f);
         return { path: chemin, name: f.name, size: f.size, type: f.type };
       });
+    },
+    // (1.390.305) Le justificatif d'une facture de la pile, déposé allégé : une photo de téléphone (2 à 4 Mo, 4 000 points)
+    // part réduite à 2 400 points en JPEG, comme la copie lue par l'IA ; elle reste lisible et pèse trois à quatre fois moins
+    // (Skander : « des dossiers de 1 Go et plus »). Un PDF part tel quel.
+    deposerAllege: async (/** @type {string} */ chemin) => {
+      const f = fichiersALire.get(chemin);
+      if (!f) throw new Error('Le fichier lu n\'est plus là : choisis-le de nouveau.');
+      fichiersALire.delete(chemin);
+      const r = await allegerPourIA(f);
+      return deposerPiece(r === f ? f : new File([r], /\.jpe?g$/i.test(f.name) ? f.name : `${f.name.replace(/\.[^.]+$/, '')}.jpg`, { type: 'image/jpeg' }));
     },
     // (1.390.304) Le justificatif d'une facture lue d'avance (la pile « À vérifier »), redevenu un fichier à lire : il porte
     // `pieceJointe`, la pièce déjà déposée, que l'achat reprend telle quelle au lieu de la déposer une seconde fois.
@@ -2500,6 +2511,8 @@
   // d'un téléphone l'est souvent. La copie envoyée à l'IA se réduit à 2 400 points au plus long côté, en JPEG de bonne
   // qualité (une facture écrite à la main y reste lisible) ; une image déjà légère et un PDF partent tels quels.
   const IA_OCTETS = 3.5 * 1048576, IA_COTE = 2400;
+  // (1.390.305) Une photo choisie pour un lot se réduit avant tout envoi : elle passe plus lourde qu'un PDF.
+  const PHOTO_MAX = 40 * 1048576;
   /** @param {File} f @returns {Promise<Blob>} */
   async function allegerPourIA(f) {
     if (!/^image\/(jpeg|png|webp)$/.test(f.type || '') || typeof createImageBitmap !== 'function') return f;

@@ -36834,6 +36834,18 @@ prouver $'V10MG la page vide sous la pile' modules/socle/ecrans/entreprise/app-1
   $'      : pileSeule ? \'\'' $'      : false ? \'\'' \
   $'Nadia choisit trois photos'
 
+# (1.390.305) La lecture d'un lot se suit la fenêtre fermée (sur la pile, et en bas de l'écran ailleurs) ; une photo lourde
+# entre dans la pile allégée.
+prouver $'V10MH la lecture en cours invisible une fois la fenêtre fermée' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (!lotEnCours) return \'\';\n    const l = lotEnCours;' $'    if (true) return \'\';\n    const l = lotEnCours;' \
+  $'Nadia choisit trois photos'
+prouver $'V10MI le compteur de la lecture absent des autres pages' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!lotEnCours || ici) { if (b) b.remove(); return; }' $'      if (true) { if (b) b.remove(); return; }' \
+  $'Nadia choisit trois photos'
+prouver $'V10MJ la photo lourde déposée telle quelle dans la pile' modules/socle/ecrans/entreprise/app-1.js \
+  $'piece = await (bridge.deposerAllege ? bridge.deposerAllege(f.path) : bridge.attachPath(\'\', f.path));' $'piece = await bridge.attachPath(\'\', f.path);' \
+  $'une photo lourde de téléphone entre dans la pile allégée'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

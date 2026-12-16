@@ -46,8 +46,10 @@ describe('plusieurs factures lues par l\'IA, et la pile « À vérifier »', () 
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-import-plusieurs-'));
   const envois: Buffer[] = [];
   // L'IA jouée : chaque photo porte, à sa fin, le nom de la facture qu'elle montre ; la troisième fait tomber l'IA.
+  let lenteur = 0;
   const ia: AppelIA = async ({ fichier }) => {
     envois.push(fichier);
+    if (lenteur) await new Promise((ok) => setTimeout(ok, lenteur));
     const queue = fichier.subarray(-40).toString('latin1');
     if (queue.includes('FACTURE-C')) throw new Error('surcharge jouée');
     const r = queue.includes('FACTURE-B') ? FACTURE_B : FACTURE_A;
@@ -140,11 +142,26 @@ describe('plusieurs factures lues par l\'IA, et la pile « À vérifier »', () 
       if (t) new MutationObserver(() => { if (t.textContent) w.messages.push(t.textContent); }).observe(t, { childList: true, subtree: true, characterData: true });
     });
     const messages = () => p.evaluate(() => (window as unknown as { messages: string[] }).messages.map((m) => m.replace(/\s+/g, ' ').trim()).join(' | '));
+    lenteur = 1500;
     await questionLot.getByRole('button', { name: 'Lire 3 factures' }).click();
+    // (1.390.305) La fenêtre fermée, la lecture se suit sur la page : combien sur combien, la barre.
+    await p.locator('#modal-root .modal').filter({ hasText: 'Lecture de tes factures' }).getByRole('button', { name: 'Continuer à travailler' }).click();
+    await expect.poll(() => p.locator('#pile-encours').innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/^Lecture en cours : [0-2] sur 3 .*garde cet onglet ouvert$/);
+    expect(await p.locator('#view').getByText('Ce que tu dépenses, et la TVA que tu récupères').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-plusieurs-1b-en-cours.png') });
+    // Sur une autre page, un compteur en bas de l'écran ; il ramène aux achats.
+    await p.evaluate(() => { location.hash = '#/clients'; });
+    await expect.poll(() => p.locator('#lot-flottant').innerText().catch(() => ''), { timeout: 10_000 }).toMatch(/^Lecture des factures : [0-2] sur 3$/);
+    await p.screenshot({ path: path.join(PHOTOS, 'import-plusieurs-1c-ailleurs.png') });
+    await p.locator('#lot-flottant').click();
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 10_000 }).toBe('Achats et dépenses');
+    expect(await p.locator('#lot-flottant').count()).toBe(0);
 
     // Trois fichiers dans la pile, deux lus, un pas lu ; aucun achat.
     await expect.poll(() => p.locator('#pile-av h2').innerText().then(net).catch(() => ''), { timeout: 30_000 }).toBe('3 factures à vérifier');
     await expect.poll(messages, { timeout: 15_000 }).toContain('2 factures lues, 1 pas lue : elles t\'attendent dans « À vérifier »');
+    expect(await p.locator('#pile-encours').count()).toBe(0);
+    lenteur = 0;
     expect(envois).toHaveLength(3);
     await expect.poll(async () => (await de('aVerifier')).length, { timeout: 15_000 }).toBe(3);
     const pile = await de('aVerifier');
@@ -190,6 +207,46 @@ describe('plusieurs factures lues par l\'IA, et la pile « À vérifier »', () 
     await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom), { timeout: 15_000 }).toEqual(['IMG_9992.JPG']);
     await p.locator('#toast-undo').click();
     await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_9992.JPG', 'IMG_9993.JPG']);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
+  it('(1.390.305) une photo lourde de téléphone entre dans la pile allégée : réduite à 2 400 points, en JPEG, lisible', async () => {
+    const { jeton, ent } = await nadia();
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent);
+    const lourde = Buffer.from(await p.evaluate(async () => {
+      const t = document.createElement('canvas'); t.width = 4000; t.height = 3000;
+      const c = t.getContext('2d');
+      const img = c?.createImageData(4000, 3000);
+      if (!c || !img) return '';
+      for (let i = 0; i < img.data.length; i += 4) { const v = (i * 2654435761) >>> 24; img.data[i] = v; img.data[i + 1] = v ^ 0x5a; img.data[i + 2] = 255 - v; img.data[i + 3] = 255; }
+      c.putImageData(img, 0, 0);
+      const b = await new Promise<Blob | null>((ok) => t.toBlob(ok, 'image/png'));
+      const o = new Uint8Array(await (b ?? new Blob()).arrayBuffer());
+      let s = ''; for (let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode(...o.subarray(i, i + 0x8000));
+      return btoa(s);
+    }), 'base64');
+    expect(lourde.length).toBeGreaterThan(5 * 1_048_576);
+    const dossierPhotos = fs.mkdtempSync(path.join(os.tmpdir(), 'factures-'));
+    const grande = path.join(dossierPhotos, 'SCAN_0001.png');
+    fs.writeFileSync(grande, lourde);
+    const petite = path.join(dossierPhotos, 'IMG_0002.JPG');
+    fs.writeFileSync(petite, Buffer.concat([fs.readFileSync(PHOTO), Buffer.from('FACTURE-B', 'latin1')]));
+    await p.evaluate(() => { location.hash = '#/achats'; });
+    await expect.poll(() => p.locator('#view h1').first().innerText(), { timeout: 20_000 }).toBe('Achats et dépenses');
+    const choix = p.waitForEvent('filechooser');
+    await p.locator('#import-ia').click();
+    await (await choix).setFiles([grande, petite]);
+    await p.locator('#modal-root .modal').filter({ hasText: 'Lire 2 factures avec l\'IA ?' }).getByRole('button', { name: 'Lire 2 factures' }).click();
+    await expect.poll(() => p.locator('#pile-av h2').innerText().then(net).catch(() => ''), { timeout: 60_000 }).toBe('2 factures à vérifier');
+    type Objet = { collection: string; contenu: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const pile = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Objet[]).filter((o) => o.collection === 'aVerifier').map((o) => o.contenu);
+    await expect.poll(async () => (await pile()).length, { timeout: 15_000 }).toBe(2);
+    const deposee = (await pile()).find((x) => x.nom === 'SCAN_0001.png');
+    expect(deposee?.piece.name).toBe('SCAN_0001.jpg');
+    expect(Number(deposee?.piece.size)).toBeLessThan(lourde.length / 2);
+    // La petite photo, déjà légère, part telle quelle.
+    expect((await pile()).find((x) => x.nom === 'IMG_0002.JPG')?.piece.name).toBe('IMG_0002.JPG');
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
