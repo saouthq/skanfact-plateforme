@@ -1766,8 +1766,8 @@
       // (27/10/2026) `iaServeur` : ce serveur a la clé de l'IA de Claude ; l'écran la propose si l'entreprise ne l'a pas coupée.
       return { hasKey: !!(st && st.disponible), iaServeur: !!(st && st.iaServeur) };
     },
-    ocrPick: async () => {
-      const f = await choisirFichier('image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
+    ocrPick: async (/** @type {string | undefined} */ accepte) => { // (1.390.295) `accepte` : un tableur aussi, pour l'import avec l'IA
+      const f = await choisirFichier(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
       if (!f) return null;
       if (f.size > LECTURE_MAX) throw new Error(`Le fichier « ${f.name} » fait ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : au-delà de 10 Mo, il ne se lit pas. Prends une photo moins lourde.`);
       const chemin = `lecture:${++lecturesChoisies}`;
@@ -1775,7 +1775,7 @@
       return { path: chemin, name: f.name, size: f.size, type: f.type };
     },
     // `ia` : la personne a dit oui, pour CE fichier, à la lecture par l'IA de Claude (hors de Tunisie).
-    ocrRead: async (/** @type {string} */ chemin, /** @type {{ ia?: boolean }} */ opts = {}) => {
+    ocrRead: async (/** @type {string} */ chemin, /** @type {{ ia?: boolean, importer?: boolean }} */ opts = {}) => {
       const f = fichiersALire.get(chemin);
       if (!f) throw new Error('Le fichier choisi n\'est plus là : choisis-le de nouveau.');
       // Gardé : une fois la facture lue, il se joint à elle (attachPath), tel quel ; seule la copie lue par l'IA s'allège.
@@ -1786,8 +1786,8 @@
         r.onerror = () => ko(new Error(`« ${f.name} » ne se lit pas sur cet appareil.`));
         r.readAsDataURL(envoye);
       });
-      const r = await appel('POST', '/achats/lecture', { nom: f.name, contenu, ...(opts.ia ? { ia: true } : {}) });
-      return Object.assign({}, r.lecture, { remarques: r.remarques || [], ou: r.ou || {}, doutes: r.doutes || [], moteur: r.moteur });
+      const r = await appel('POST', opts.importer ? '/achats/import-ia' : '/achats/lecture', { nom: f.name, contenu, ...(opts.ia ? { ia: true } : {}) });
+      return opts.importer ? r : Object.assign({}, r.lecture, { remarques: r.remarques || [], ou: r.ou || {}, doutes: r.doutes || [], moteur: r.moteur });
     },
     // (1.155.12) Un fichier glissé sur « Comment arrive cette pièce ? », lu comme s'il avait été choisi : la photo ou le PDF
     // (le même plafond que le sélecteur) ; la facture électronique, relue comme `openText` la relit.

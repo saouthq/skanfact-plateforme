@@ -36713,6 +36713,32 @@ prouver $'V10KW l\'import qui ne se note pas au relevé' serveur/achats/routes.t
   $'        await noter(p.lignes.length ? \'lue\' : \'pas-facture\');\n' $'' \
   $'le registre Excel d\'Amira devient une proposition recomptée'
 
+# (1.390.295) « Importer avec l'IA », l'écran : la relecture, l'écriture des lignes cochées, « Annuler ».
+prouver $'V10KY un achat déjà saisi importé une seconde fois' modules/socle/moteur/core-2.js \
+  $'if (!pris.has(i) || l.statut === \'deja\') return;' $'if (!pris.has(i)) return;' \
+  $'écrire : chaque fournisseur neuf une fois'
+prouver $'V10KZ un taux de TVA inventé quand la TVA ne tombe sur aucun' modules/socle/moteur/core-2.js \
+  $'        if (trouve == null) raisons.push(`la TVA (${fr3(tva)}) ne tombe sur aucun taux (0, 7, 13 ou 19 %) du hors taxes`);' $'        if (trouve == null) taux = 19;' \
+  $'le plan : neuf, déjà saisi, à vérifier'
+prouver $'V10LA une ligne d\'un mois clôturé proposée comme neuve' modules/socle/moteur/core-2.js \
+  $'      if (date && isClosedDate(data, date)) raisons.push(\'son mois est clôturé\');\n' $'' \
+  $'le plan : neuf, déjà saisi, à vérifier'
+prouver $'V10LB le paiement importé à la date de la pièce' modules/socle/moteur/core-2.js \
+  $'date: l.payeLe || a.date, amount: net,' $'date: a.date, amount: net,' \
+  $'écrire : chaque fournisseur neuf une fois'
+prouver $'V10LC le fournisseur neuf créé à chaque ligne' modules/socle/moteur/core-2.js \
+  $'data.suppliers.push(s); crees.fournisseurs.push(s.id); parNom.set(norm(l.fournisseur), s);' $'data.suppliers.push(s); crees.fournisseurs.push(s.id);' \
+  $'écrire : chaque fournisseur neuf une fois'
+prouver $'V10LD la ligne déjà saisie cochable à la relecture' modules/socle/ecrans/entreprise/app-1.js \
+  $'${l.statut === \'deja\' ? \'disabled\' : \'\'}' $'' \
+  $'Amira importe son registre Excel'
+prouver $'V10LE les lignes à vérifier cochées d\'avance' modules/socle/ecrans/entreprise/app-1.js \
+  $'(l.statut === \'nouveau\' ? i : -1)' $'(l.statut !== \'deja\' ? i : -1)' \
+  $'Amira importe son registre Excel'
+prouver $'V10LF « Annuler » l\'import qui laisse les achats' modules/socle/ecrans/entreprise/app-1.js \
+  $'          data.purchases = data.purchases.filter(a => !crees.achats.includes(a.id));\n' $'' \
+  $'Amira importe son registre Excel'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

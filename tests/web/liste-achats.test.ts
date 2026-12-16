@@ -98,7 +98,7 @@ describe('la liste des achats et dépenses, à la souris et au téléphone', () 
     const cellules = async (id: string) => (await p.locator(`#list-wrap tr[data-id="${id}"] td`).evaluateAll((tds) => tds.map((td) => (td as HTMLElement).innerText.replace(/\s+/g, ' ').trim()))).slice(1, 8);
 
     // 1. L'en-tête : un bouton principal, « Facture d'achat » ; pas de tuiles.
-    expect(net(await p.locator('#view .la-tete').innerText())).toBe('Accueil Achats et dépenses Achats et dépenses Ce que tu achètes, ce que tu dois, la TVA que tu récupères Guide-moi Dépense Facture d\'achat');
+    expect(net(await p.locator('#view .la-tete').innerText())).toBe('Accueil Achats et dépenses Achats et dépenses Ce que tu achètes, ce que tu dois, la TVA que tu récupères Guide-moi Importer avec l\'IA Dépense Facture d\'achat');
     expect(await p.locator('#view .la-tete .btn-primary').innerText()).toBe('Facture d\'achat');
     expect(await p.locator('#view .tuile').count()).toBe(0);
 

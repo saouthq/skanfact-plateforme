@@ -189,6 +189,8 @@ export type Controle = { lignes: number; totalTtc: string; totalDuFichier: strin
 export type Proposition = { nature: Nature; vu: string; moteur: 'classeur' | 'document'; lignes: LigneImportee[]; controle: Controle; remarques: string[] };
 
 const enTexte = (v: bigint | null) => (v == null ? null : versTexte(v, 3));
+// Un montant dans une phrase : à la française (« 60,567 »).
+const dit = (v: bigint) => versTexte(v, 3).replace('.', ',');
 const ouiNon = (brut: string): { paye: boolean | null; le: string | null } => {
   const s = brut.trim().toLowerCase();
   if (!s) return { paye: null, le: null };
@@ -229,7 +231,7 @@ function ligneDe(ou: string, lire: (c: Champ) => { texte: string; nombre?: strin
   if (ttc == null && ht != null) ttcFinal = ht + (tva ?? 0n) + (timbre ?? 0n);
   else if (ttc != null && ht != null && tva != null) {
     const calcule = ht + tva + (timbre ?? 0n);
-    if (calcule !== ttc) doutes.push(`le TTC (${versTexte(ttc, 3)}) n'est pas hors taxes + TVA${timbre != null ? ' + timbre' : ''} (${versTexte(calcule, 3)})`);
+    if (calcule !== ttc) doutes.push(`le TTC (${dit(ttc)}) n'est pas hors taxes + TVA${timbre != null ? ' + timbre' : ''} (${dit(calcule)})`);
   }
   if (ttcFinal == null) doutes.push('sans montant');
   return {

@@ -76,6 +76,100 @@
     };
   }
 
+  // ---------- « Importer avec l'IA » : les lignes lues deviennent des achats (1.390.295) ----------
+  // Le serveur rend une PROPOSITION (serveur/achats/import-ia.ts) : des lignes recomptées, en millimes écrits (« 267.776 »).
+  // Ce plan, pur, dit pour chacune ce qu'elle deviendrait : un achat neuf, un achat DÉJÀ SAISI (même fournisseur, même
+  // numéro, même nature : `achatDoublon`, la règle de la saisie), ou une ligne À VÉRIFIER (un doute du serveur, un mois
+  // clôturé, une date à venir, seul le TTC connu). Rien n'est écrit ici : `appliquerImportAchats` écrit ce que la personne a
+  // coché. Un fournisseur se reconnaît au matricule, puis au nom (comme la lecture d'une facture) ; sinon il se crée.
+  // Le taux de TVA se déduit de la TVA et du hors-taxes, s'il tombe sur un taux connu (0, 7, 13, 19) au millime près ;
+  // sinon 0 et la ligne est à vérifier (jamais un taux inventé).
+  function planImportAchats(prop, data, company, todayIso) {
+    const t = todayIso || today();
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const mf = x => String(x || '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+    const nombre = x => (x == null || x === '' ? null : Number(x));
+    const fr3 = x => x.toFixed(3).replace('.', ',');
+    const neufs = new Map();
+    const vus = new Set();
+    const lignes = (prop && Array.isArray(prop.lignes) ? prop.lignes : []).map(l => {
+      const raisons = (l.doutes || []).slice();
+      const connu = (data.suppliers || []).find(x => l.matricule && mf(x.matricule) && mf(x.matricule) === mf(l.matricule))
+        || (data.suppliers || []).find(x => l.fournisseur && norm(x.name) === norm(l.fournisseur)) || null;
+      const cle = norm(l.fournisseur);
+      if (!connu && cle && !neufs.has(cle)) neufs.set(cle, { name: String(l.fournisseur).trim(), matricule: String(l.matricule || '').trim() });
+      const ttc = nombre(l.ttc), timbre = Math.abs(nombre(l.timbre) || 0);
+      const avoir = ttc != null && ttc < 0;
+      let ht = nombre(l.ht), tva = nombre(l.tva);
+      if (ht != null) ht = Math.abs(ht);
+      if (tva != null) tva = Math.abs(tva);
+      let taux = 0;
+      if (ht == null && ttc != null) { ht = round3(Math.abs(ttc) - timbre); tva = null; raisons.push('seul le TTC est connu : choisis le taux de TVA'); }
+      else if (ht != null && ht > 0.0005 && tva != null) {
+        // Le taux le plus proche, à un demi pour cent près de la TVA (les taux sont loin l'un de l'autre) ; puis la TVA qu'il
+        // donne, comparée au millime : une TVA calculée ligne à ligne peut différer de quelques millimes, et ça se DIT.
+        const trouve = VAT_RATES.find(r => Math.abs(round3(ht * r / 100) - tva) <= Math.max(0.0015, tva * 0.005));
+        if (trouve == null) raisons.push(`la TVA (${fr3(tva)}) ne tombe sur aucun taux (0, 7, 13 ou 19 %) du hors taxes`);
+        else {
+          taux = trouve;
+          const calculee = round3(ht * trouve / 100);
+          if (Math.abs(calculee - tva) > 0.0005) raisons.push(`à ${trouve} %, la TVA fait ${fr3(calculee)} ; le fichier dit ${fr3(tva)}`);
+        }
+      }
+      const date = l.date || '';
+      if (date && isClosedDate(data, date)) raisons.push('son mois est clôturé');
+      if (date && date > t) raisons.push('sa date est à venir');
+      const achat = {
+        id: uid(), kind: avoir ? 'avoir' : 'facture', supplierId: connu ? connu.id : '', number: String(l.numero || '').trim(),
+        date: date || t, dueDate: l.echeance || '', subject: String(l.objet || '').trim(), category: '', notes: '', fees: timbre, achatLie: '',
+        withholdingRate: 0,
+        lines: [{ label: String(l.objet || '').trim() || 'Achat importé', qty: 1, unit: '', unitPrice: ht || 0, vatRate: taux, destination: 'charge', deductible: true }],
+        tvaRecuperable: assujettiTVA(company), currency: (company && company.currency) || 'TND', exchangeRate: 1, payments: []
+      };
+      let statut = raisons.length ? 'verifier' : 'nouveau';
+      const k = `${cle}|${achat.kind}|${norm(achat.number)}`;
+      if (achat.number && cle && vus.has(k)) { statut = 'verifier'; raisons.push('la même pièce est deux fois dans le fichier'); }
+      if (achat.number && cle) vus.add(k);
+      const jumeau = connu ? achatDoublon(data, achat) : null;
+      if (jumeau) statut = 'deja';
+      return { ou: l.ou, statut, raisons, achat, fournisseur: connu ? connu.name : String(l.fournisseur || '').trim(), fournisseurNeuf: !connu && !!cle,
+        ttc: ttc == null ? null : Math.abs(ttc), paye: l.paye === true, payeLe: l.payeLe || '', jumeau: jumeau ? jumeau.id : '' };
+    });
+    return { lignes, fournisseursNeufs: Array.from(neufs.values()) };
+  }
+
+  // Écrit les lignes choisies : les fournisseurs neufs d'abord (ceux que ces lignes portent), puis les achats ; un achat
+  // « payé » se règle depuis `compte` (son TTC net, à la date du paiement lue, sinon celle de la pièce), jamais sans compte.
+  // Rend ce qui a été créé, pour « Annuler ».
+  function appliquerImportAchats(data, plan, choisis, opts) {
+    const o = opts || {};
+    const pris = new Set(choisis || []);
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const crees = { fournisseurs: [], achats: [] };
+    const parNom = new Map();
+    data.purchases = data.purchases || []; data.suppliers = data.suppliers || [];
+    plan.lignes.forEach((l, i) => {
+      if (!pris.has(i) || l.statut === 'deja') return;
+      const a = JSON.parse(JSON.stringify(l.achat));
+      if (!a.supplierId && l.fournisseur) {
+        let s = parNom.get(norm(l.fournisseur));
+        if (!s) {
+          const neuf = (plan.fournisseursNeufs || []).find(n => norm(n.name) === norm(l.fournisseur)) || { name: l.fournisseur, matricule: '' };
+          s = fournisseurVierge({ name: neuf.name, matricule: neuf.matricule });
+          data.suppliers.push(s); crees.fournisseurs.push(s.id); parNom.set(norm(l.fournisseur), s);
+        }
+        a.supplierId = s.id;
+      }
+      if (l.paye && o.compte) {
+        const compte = (data.accounts || []).find(x => x.id === o.compte);
+        const net = purchaseTotals(a, data.company || {}).netToPay;
+        if (compte && net > 0.0005) a.payments = [{ id: uid(), date: l.payeLe || a.date, amount: net, method: compte.kind === 'caisse' ? 'especes' : 'virement', accountId: compte.id, reference: a.number, note: 'Importé avec l\'IA' }];
+      }
+      data.purchases.push(a); crees.achats.push(a.id);
+    });
+    return crees;
+  }
+
   // ---------- numéros de série, garanties et parc client (4.1.0) ----------
   // Un numéro de série est une unité physique qu'on peut suivre nommément : entrée par un achat,
   // sortie chez un client, sous garantie jusqu'à une date. C'est ce qui permet de répondre à
@@ -7591,7 +7685,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase,
+    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

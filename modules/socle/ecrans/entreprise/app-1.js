@@ -18198,7 +18198,7 @@
         : confies && !videAchats ? '<div class="banner info" id="achats-confies"><span><b>Tu as confié la saisie de tes achats à ton cabinet</b> — envoie-lui la photo de chaque facture : il la saisit, elle arrive ici avec son justificatif. Tu peux aussi en saisir une toi-même.</span></div>' : '';
     $('#view').innerHTML = `
       <div class="page-head lf-tete la-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Achats et dépenses</span></div><h1>Achats et dépenses</h1><p class="sous">Ce que tu achètes, ce que tu dois, la TVA que tu récupères</p></div>
-        <div class="actions">${roleLit ? '' : `<button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
+        <div class="actions">${roleLit ? '' : `<button class="btn" id="import-ia">${lfIc('etoile', 15, 2)} Importer avec l'IA</button><button class="btn" id="new-dep">${lfIc('piece', 15)} Dépense</button><button class="btn ${videAchats || confies || lecture ? '' : 'btn-primary'}" id="new">${lfIc('croix', 15, 2.4)} Facture d'achat</button>${confies ? `<button class="btn btn-primary" id="photo-cab">${lfIc('photo', 15)} Envoyer une photo à mon comptable</button>
           <input type="file" id="photo-cab-f" hidden multiple accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf">` : ''}`}</div></div>
       ${bandeau}
       ${confies ? '<div id="la-envoyees" hidden></div><div id="la-cabinet" hidden></div>' : ''}
@@ -18211,13 +18211,15 @@
       : videAchats ? etatVide('Ce que tu dépenses, et la TVA que tu récupères',
         ['Saisis ici tes factures fournisseurs et tes dépenses : c\'est ce qui permet de récupérer la TVA que tu as payée, et de connaître ta marge réelle.',
          'Commence par joindre la photo ou le PDF de la facture : la saisie se fait en la regardant.'],
-        [['vide-achat', '+ Saisir ma première facture d\'achat', true], ['vide-dep', '+ Noter une dépense']])
+        [['vide-achat', '+ Saisir ma première facture d\'achat', true], ['vide-import-ia', 'Importer mes achats avec l\'IA'], ['vide-dep', '+ Noter une dépense']])
       : `<div class="lf la" id="la">${laAPayer(peutRegler)}<div id="lf-barre"></div><div id="list-wrap"></div><div id="la-choix"></div>
           <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> d'une pièce à l'autre · <kbd>Entrée</kbd> l'ouvrir · <kbd>Espace</kbd> la choisir · <kbd>Échap</kbd> fermer</p></div>`}`;
     if ($('#new')) $('#new').onclick = () => navigate('#/achat/new');
     if ($('#new-dep')) $('#new-dep').onclick = () => navigate('#/achat/new/-/depense');
     if ($('#vide-achat')) $('#vide-achat').onclick = () => navigate('#/achat/new');
     if ($('#vide-dep')) $('#vide-dep').onclick = () => navigate('#/achat/new/-/depense');
+    if ($('#import-ia')) $('#import-ia').onclick = () => importerAchatsIA();
+    if ($('#vide-import-ia')) $('#vide-import-ia').onclick = () => importerAchatsIA();
     // (1.388.67, retour de Skander) Ce qu'on a envoyé au cabinet se retrouve ICI : la page de suivi d'un envoi ne se
     // retrouvait plus une fois quittée. Les photos du fil, la plus récente d'abord, avec leur état.
     if (confies && bridge.messagerie.fil) bridge.messagerie.fil().then(r => {
@@ -18308,6 +18310,106 @@
   function delaiAchat(supplierId) {
     const sup = supplierId ? supplierById(supplierId) : null;
     return C.delaiJours(sup ? sup.paymentTermsDays : '', 30);
+  }
+
+  // (1.390.295) « Importer avec l'IA » (Skander, 15/12/2026 : « il veut donner un Excel, et c'est lui qui s'occupe de tout » ;
+  // docs/cadrage/README.md). Un classeur, un CSV, la photo ou le PDF d'un tableau d'achats : le serveur le lit (le classeur
+  // case par case, la photo par l'IA), l'IA dit ce que veut dire chaque colonne, tout est RECOMPTÉ. Ici, la relecture :
+  // chaque ligne dit ce qu'elle deviendra (un achat neuf, déjà saisi, à vérifier), rien n'entre avant « Importer », et
+  // « Annuler » retire ce qui vient d'entrer.
+  async function importerAchatsIA() {
+    if (enLecture('purchases')) return toast(refusLecture('purchases'), true);
+    if (licenceBlock('Importer des achats', 'achats')) return;
+    const st = await bridge.ocrStatus().catch(() => null);
+    if (!st || !st.iaServeur || company().lectureIA === false) {
+      infoDialog('L\'import avec l\'IA n\'est pas disponible', company().lectureIA === false
+        ? 'La lecture par l\'IA est coupée dans tes réglages : Paramètres › Confidentialité › « Lire les photos avec l\'IA ». Rallume-la pour importer avec elle.'
+        : 'Ce serveur n\'a pas la lecture par l\'IA : tes achats se saisissent un à un.');
+      return;
+    }
+    let f;
+    try { f = await bridge.ocrPick('.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf'); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
+    if (!f) return;
+    const oui = await new Promise(resolve => {
+      let fait = false;
+      modal(`<h2>Importer « ${h(f.name)} » avec l'IA ?</h2><div class="pj-carte"><span class="pj-ic">${/\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name) ? 'XLS' : /pdf/i.test(f.type || f.name) ? 'PDF' : 'IMG'}</span><span class="pj-n"><b>${h(f.name)}</b><small>${fileSize(f.size || 0)}</small></span></div>
+        <div class="lec-q"><div class="gl loin">${lfIc('etoile', 15, 2)}<span>Le fichier part <b>en entier</b> chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>, avec ce qu'il contient : les noms de tes fournisseurs, les montants.</span></div>
+          <div class="gl">${lfIc('cadenas', 15, 2)}<span>Rien d'autre n'est envoyé : ni tes clients, ni tes autres chiffres.</span></div>
+          <div class="gl">${lfIc('coche', 15, 2.4)}<span>L'IA dit ce que veut dire chaque colonne ; SkanFact prend les montants dans ton fichier et les recompte. Tu vérifies tout avant que rien n'entre.</span></div></div>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ia-ok">${lfIc('etoile', 15, 2)}Importer avec l'IA</button></div>`,
+      (root, close) => {
+        $('[data-close]', root).onclick = () => { fait = true; close(); resolve(false); };
+        $('#imp-ia-ok', root).onclick = () => { fait = true; close(); resolve(true); };
+      }, () => { if (!fait) resolve(false); });
+    });
+    if (!oui) return;
+    let fermerAttente = () => {};
+    modal(`<h2>Lecture de « ${h(f.name)} »…</h2><p class="muted" id="imp-ia-att">L'IA lit ton fichier, puis SkanFact recompte chaque ligne. Un grand fichier prend une à deux minutes.</p>`,
+      (root, close) => { fermerAttente = close; });
+    let r;
+    try { r = await bridge.ocrRead(f.path, { ia: true, importer: true }); } catch (e) {
+      fermerAttente();
+      const reessai = e.statut === 503 || e.statut === 504 || e.horsLigne;
+      modal(`<h2>« ${h(f.name)} » n'a pas pu être importé</h2><p>${h(e.message || 'Erreur inconnue.')}</p><p class="small muted">Rien n'a été importé.</p>
+        <div class="modal-actions"><button class="btn${reessai ? '' : ' btn-primary'}" data-close>Fermer</button>${reessai ? '<button class="btn btn-primary" id="imp-ia-relire">Réessayer</button>' : ''}</div>`,
+      (root, close) => { $('[data-close]', root).onclick = close; if ($('#imp-ia-relire', root)) $('#imp-ia-relire', root).onclick = () => { close(); importerAchatsIA(); }; });
+      return;
+    }
+    fermerAttente();
+    const NATURES = { ventes: 'des factures à tes clients', clients: 'une liste de clients', fournisseurs: 'une liste de fournisseurs', articles: 'un catalogue d\'articles', autre: 'autre chose que des achats' };
+    if (r.nature !== 'achats' || !(r.lignes || []).length) {
+      infoDialog(`L'IA voit ${r.vu || 'autre chose'}`, r.nature !== 'achats'
+        ? `Ce sont ${NATURES[r.nature] || NATURES.autre}, pas des achats : rien n'a été importé. ${r.nature === 'clients' || r.nature === 'fournisseurs' || r.nature === 'articles' ? 'Leur page a son « Importer depuis un tableur ».' : ''}`
+        : 'L\'IA n\'y trouve aucune ligne d\'achat : rien n\'a été importé.');
+      return;
+    }
+    relireImportAchats(r, f.name);
+  }
+
+  function relireImportAchats(r, nom) {
+    const cur = company().currency || 'TND';
+    const plan = C.planImportAchats(r, data, company(), C.today());
+    const comptes = (data.accounts || []).filter(a => !a.archived);
+    const payes = plan.lignes.filter(l => l.paye).length;
+    const ETATS = { nouveau: ['Nouveau', 'payée'], deja: ['Déjà saisi', ''], verifier: ['À vérifier', 'partielle'] };
+    const c = r.controle || {};
+    const controle = c.totalDuFichier == null ? `${pl(c.lignes, 'ligne')}, ${C.money(Number(c.totalTtc), cur)} TTC au total.`
+      : c.ecart == null ? `${pl(c.lignes, 'ligne')}, ${C.money(Number(c.totalTtc), cur)} TTC : c'est le total que ton fichier porte lui-même (${h(c.ou)}).`
+        : `${pl(c.lignes, 'ligne')}, ${C.money(Number(c.totalTtc), cur)} TTC ; ton fichier porte ${C.money(Number(c.totalDuFichier), cur)} (${h(c.ou)}) : un écart de ${C.money(Number(c.ecart), cur)}. Vérifie qu'il ne manque pas une ligne.`;
+    const coches = new Set(plan.lignes.map((l, i) => (l.statut === 'nouveau' ? i : -1)).filter(i => i >= 0));
+    modal(`<h2>Importer ${pl(plan.lignes.length, 'achat')} de « ${h(nom)} »</h2>
+      <p class="muted">L'IA voit ${h(r.vu || 'un tableau d\'achats')}. ${r.moteur === 'classeur' ? 'Les montants sont pris dans les cases de ton fichier.' : 'Les montants sont lus sur ta photo : vérifie-les.'}</p>
+      <div class="bandeau ${c.ecart == null ? 'info' : 'ambre'}" id="imp-ia-controle">${lfIc(c.ecart == null ? 'coche' : 'aide', 18)}<span class="txt">${controle}</span></div>
+      ${(r.remarques || []).length ? `<ul class="small" id="imp-ia-remarques">${r.remarques.map(x => `<li>${h(x)}</li>`).join('')}</ul>` : ''}
+      ${plan.fournisseursNeufs.length ? `<p class="small" id="imp-ia-neufs">${pl(plan.fournisseursNeufs.length, 'fournisseur')} ${plan.fournisseursNeufs.length > 1 ? 'seront créés' : 'sera créé'} : ${h(plan.fournisseursNeufs.map(x => x.name).join(', '))}.</p>` : ''}
+      <div class="scroll-x"><table class="list compact" id="imp-ia-lignes"><thead><tr><th></th><th>Date</th><th>Fournisseur</th><th>N°</th><th class="r">HT</th><th class="r">TTC</th><th>Payé</th><th>État</th></tr></thead><tbody>
+      ${plan.lignes.map((l, i) => { const t = C.purchaseTotals(l.achat, company()); const [lib, ton] = ETATS[l.statut]; return `<tr data-i="${i}">
+        <td><input type="checkbox" data-imp="${i}" ${coches.has(i) ? 'checked' : ''} ${l.statut === 'deja' ? 'disabled' : ''} aria-label="Importer la ligne ${h(l.ou)}"></td>
+        <td class="nw">${h(C.fmtDate(l.achat.date))}</td><td>${h(l.fournisseur || '—')}${l.fournisseurNeuf ? ' <span class="badge">nouveau</span>' : ''}</td><td>${h(l.achat.number || '—')}</td>
+        <td class="r num nw">${l.achat.kind === 'avoir' ? '−' : ''}${C.money(t.totalHT, cur)}</td><td class="r num nw">${l.achat.kind === 'avoir' ? '−' : ''}${C.money(t.totalTTC, cur)}</td>
+        <td>${l.paye ? 'oui' : '—'}</td><td><span class="badge ${ton}">${lib}</span>${l.raisons.length ? `<div class="small muted">${h(l.raisons.join(' ; '))}</div>` : ''}</td></tr>`; }).join('')}
+      </tbody></table></div>
+      ${payes ? `<label class="field mt" id="imp-ia-compte-l">Les ${pl(payes, 'achat')} marqués payés se règlent depuis<select id="imp-ia-compte"><option value="">ne pas noter leur paiement</option>${comptes.map(a => `<option value="${h(a.id)}">${h(a.name)}</option>`).join('')}</select></label>` : ''}
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="imp-ia-go"></button></div>`,
+    (root, close) => {
+      const go = $('#imp-ia-go', root);
+      const maj = () => { const n = $$('[data-imp]:checked', root).length; go.textContent = n ? `Importer ${pl(n, 'achat')}` : 'Coche les lignes à importer'; go.disabled = !n; };
+      $$('[data-imp]', root).forEach(x => { x.onchange = maj; });
+      maj();
+      $('[data-close]', root).onclick = close;
+      go.onclick = () => {
+        const choisis = $$('[data-imp]:checked', root).map(x => Number(x.dataset.imp));
+        if (choisis.some(i => C.isClosedDate(data, plan.lignes[i].achat.date))) { toast('Une ligne cochée tombe dans un mois clôturé : décoche-la, ou rouvre le mois.', true); return; }
+        const compte = $('#imp-ia-compte', root) ? $('#imp-ia-compte', root).value : '';
+        const crees = C.appliquerImportAchats(data, plan, choisis, { compte });
+        save(true); close(); render();
+        toastUndo(`${pl(crees.achats.length, 'achat')} importé${crees.achats.length > 1 ? 's' : ''}${crees.fournisseurs.length ? `, ${pl(crees.fournisseurs.length, 'fournisseur')} créé${crees.fournisseurs.length > 1 ? 's' : ''}` : ''}.`, () => {
+          data.purchases = data.purchases.filter(a => !crees.achats.includes(a.id));
+          data.suppliers = data.suppliers.filter(x => !crees.fournisseurs.includes(x.id) || data.purchases.some(a => a.supplierId === x.id));
+          save(true); render();
+        });
+      };
+    });
   }
 
   function newPurchase(kind, supplierId) {

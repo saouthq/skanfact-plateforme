@@ -66,7 +66,7 @@ describe('le plan de l\'IA appliqué au classeur', () => {
     expect(p.lignes.map((l) => [l.ou, l.date, l.fournisseur, l.numero, l.ht, l.tva, l.ttc, l.paye, l.payeLe, l.doutes])).toEqual([
       ['Achats 2026!2', '2026-10-01', 'STE GLOBAL QUINCAILLERIE', 'FA-881', '225.020', '42.756', '267.776', true, null, []],
       ['Achats 2026!3', '2026-10-04', 'LE GLACON', 'AV-12', '-100.000', '-19.000', '-119.000', false, null, []],
-      ['Achats 2026!4', '2026-10-05', 'SKA DISTRIBUTION', '559', '55.670', '3.897', '59.567', true, '2026-10-12', ['le TTC (60.567) n\'est pas hors taxes + TVA (59.567)']].map((x, i) => (i === 6 ? '60.567' : x)),
+      ['Achats 2026!4', '2026-10-05', 'SKA DISTRIBUTION', '559', '55.670', '3.897', '59.567', true, '2026-10-12', ['le TTC (60,567) n\'est pas hors taxes + TVA (59,567)']].map((x, i) => (i === 6 ? '60.567' : x)),
       ['Achats 2026!5', '2026-10-05', 'FONTANA EVENTS', 'F 2026/77', '9379.890', '1782.179', '11162.069', null, null, []],
     ]);
     // 267,776 - 119 + 60,567 + 11 162,069 = 11 371,412 : la case F7 du classeur dit la même chose.
@@ -91,7 +91,7 @@ describe('le plan de l\'IA appliqué au classeur', () => {
     const p = propositionDuDocument(r);
     expect(p.lignes.map((l) => [l.date, l.ttc, l.paye, l.doutes])).toEqual([
       ['2026-11-03', '400.500', true, []],
-      [null, '597.000', null, ['date illisible (« 2026-11-31 »)', 'payé ? (« peut-être »)', 'sans fournisseur', 'le TTC (597.000) n\'est pas hors taxes + TVA + timbre (596.000)']],
+      [null, '597.000', null, ['date illisible (« 2026-11-31 »)', 'payé ? (« peut-être »)', 'sans fournisseur', 'le TTC (597,000) n\'est pas hors taxes + TVA + timbre (596,000)']],
     ]);
     expect(p.controle).toEqual({ lignes: 2, totalTtc: '997.500', totalDuFichier: '1000.000', ecart: '-2.500', ou: 'le total imprimé' });
   });
