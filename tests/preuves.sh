@@ -36859,6 +36859,25 @@ prouver $'V10MM la pièce du client qui n arrive qu au rechargement' modules/soc
   $'      void 0;|||  setInterval(() => { if (document.visibilityState === \'visible\') void relirePieces(); }, 2 * 60 * 1000);' \
   $'arrive dans les « Pièces reçues » ouvertes'
 
+# (1.390.308) « Vérifier en série » (maquette validée le 16/12/2026) : un repère par case que l'IA situe, un clic sur une case
+# amène la photo dessus agrandie, la facture enregistrée garde sa photo déposée, la pas-lue passe devant, et « Annuler »
+# retire toutes les factures enregistrées d'un coup.
+prouver $'V10MN les cases que l IA situe sans repère sur la photo' serveur/achats/lecture-ia.ts \
+  $'  for (const x of r.ou) { const z = zoneDe(x.zone); if (z) zones[CHAMP_OU[x.champ]] ??= z; }' $'  void zoneDe;' \
+  $'Nadia choisit trois photos'
+prouver $'V10MO la case visée qui n agrandit pas la photo' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const z = Math.max(serie.zoom, 2.4);' $'    const z = serie.zoom;' \
+  $'Nadia choisit trois photos'
+prouver $'V10MP la facture enregistrée en série sans sa photo' modules/socle/ecrans/entreprise/app-1.js \
+  $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: it.piece ? [it.piece] : [] });' $'      category: c.category != null ? c.category : categorieHabituelle(supplierId), attachments: [] });' \
+  $'Nadia choisit trois photos'
+prouver $'V10MQ la facture pas lue rangée parmi les autres' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const rang = { revoir: 0, deja: 1, pas: 2, sans: 3 };' $'    const rang = { revoir: 0, deja: 0, pas: 0, sans: 0 };' \
+  $'Nadia choisit trois photos'
+prouver $'V10MR « Annuler » qui laisse les factures enregistrées d un coup' modules/socle/ecrans/entreprise/app-1.js \
+  $'      data.purchases = data.purchases.filter(x => !crees.includes(x.id));' $'      void 0;' \
+  $'les factures sans aucun doute s'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

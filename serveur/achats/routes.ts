@@ -216,7 +216,7 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
         const vu = (r.vu ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
         if (!r.estUneFacture) return { statut: 422, corps: { motif: vu ? motif('achats.lecture.ia_pas_facture_vu', { nom, vu }) : motif('achats.lecture.ia_pas_facture', { nom }), bouton: null } };
         const p = propositionDeLIA(r, { notreMatricule });
-        return { corps: { lecture: p.lecture, ou: p.ou, remarques: p.remarques, doutes: p.doutes, moteur: 'ia', pages: 1 } };
+        return { corps: { lecture: p.lecture, ou: p.ou, zones: p.zones, remarques: p.remarques, doutes: p.doutes, moteur: 'ia', pages: 1 } };
       } };
     },
   });

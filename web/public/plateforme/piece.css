@@ -1771,3 +1771,61 @@
 .pile-encours { display: grid; gap: 6px; margin: 0 0 12px; padding: 10px 12px; border-radius: 8px; background: var(--primary-soft, #e6f5f3); }
 .pile-encours .pile-barre { margin: 0; }
 .lot-flottant { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 50; padding: 10px 14px; border-radius: 999px; border: 0; background: var(--primary, #0f9d8f); color: #fff; font: inherit; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .18); cursor: pointer; }
+
+/* (1.390.308) « Vérifier en série » : la pile à gauche, la photo au centre, ce que l'IA a lu à droite (maquette du 16/12/2026). */
+.vs-tete { flex-wrap: wrap; gap: 12px 24px; }
+.vs-tete .vs-avance { flex: 0 1 340px; min-width: 220px; display: grid; gap: 6px; }
+.vs-tete .vs-avance > div:first-child { display: flex; justify-content: space-between; gap: 8px; }
+.vs-tete .vs-avance .pile-barre { margin: 0; }
+.vs { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.vs .card { margin: 0; }
+.vs-liste { flex: 1 1 240px; max-width: 290px; min-width: 220px; padding: 0; overflow: hidden; }
+.vs-filtres { display: flex; gap: 6px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.vs-items { max-height: calc(100vh - 240px); overflow-y: auto; }
+.vs-item { display: flex; width: 100%; gap: 8px; align-items: flex-start; text-align: left; padding: 10px 12px; border: 0; border-bottom: 1px solid var(--border, #eef2f5); background: transparent; font: inherit; color: inherit; cursor: pointer; }
+.vs-item.on { background: var(--primary-soft, #e6f5f3); box-shadow: inset 3px 0 0 var(--primary, #0f9d8f); }
+.vs-item:hover { background: var(--primary-soft, #e6f5f3); }
+.vs-i-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.vs-i-t b, .vs-i-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-photo { flex: 999 1 480px; min-width: 0; padding: 0; display: flex; flex-direction: column; }
+.vs-outils { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--border, #e5e7eb); }
+.vs-nom { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-esp { flex: 1; }
+.vs-zv { min-width: 52px; text-align: center; font-weight: 600; }
+.vs-vue { position: relative; height: calc(100vh - 250px); min-height: 420px; overflow: hidden; background: #3a4250; touch-action: none; cursor: grab; user-select: none; }
+.vs-vue.tient { cursor: grabbing; }
+.vs-toile { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.vs-rot { position: relative; transform-origin: 50% 50%; transition: transform .2s; }
+.vs-rot img { display: block; width: 100%; height: auto; box-shadow: 0 6px 24px rgba(0, 0, 0, .35); background: #fff; }
+.vs-marques { position: absolute; inset: 0; }
+.vs-marque { position: absolute; padding: 0; border: 2px solid #12a150; border-radius: 4px; background: transparent; cursor: pointer; }
+.vs-marque.revoir { border-color: #e07b00; }
+.vs-marque.on { background: rgba(255, 200, 0, .22); box-shadow: 0 0 0 3px rgba(255, 200, 0, .55); }
+.vs-marque span { position: absolute; left: -11px; top: -11px; width: 20px; height: 20px; border-radius: 50%; background: #12a150; color: #fff; font: 700 11px/20px Inter, system-ui, sans-serif; text-align: center; }
+.vs-marque.revoir span { background: #e07b00; }
+.vs-charge { position: absolute; left: 50%; top: 45%; transform: translateX(-50%); color: #fff; }
+.vs-aide { margin: 0; padding: 8px 12px; }
+.vs-lu { flex: 1 1 340px; max-width: 430px; min-width: 290px; display: flex; flex-direction: column; gap: 10px; }
+.vs-lu-t { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.vs-case { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; }
+.vs-case.revoir { background: #fff8ec; border-color: #f3c98b; }
+.vs-case.on { border-color: var(--primary, #0f9d8f); box-shadow: 0 0 0 2px var(--primary-soft, #e6f5f3); }
+.vs-num { flex: 0 0 22px; width: 22px; height: 22px; border-radius: 50%; border: 0; padding: 0; background: #12a150; color: #fff; font-weight: 700; font-size: 11px; cursor: pointer; }
+.vs-case.revoir .vs-num { background: #e07b00; }
+.vs-num:disabled { background: #9aa4b0; cursor: default; }
+.vs-c { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.vs-c-n { font-size: 12px; color: var(--text-muted, #5b6573); }
+.vs-c small { color: var(--text-muted, #5b6573); }
+.vs-c input, .vs-c select, .vs-cat select { padding: 7px 9px; border: 1px solid var(--border, #cfd8e0); border-radius: 8px; font: inherit; max-width: 100%; }
+.vs-doute { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #8a5300; }
+.vs-ok { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.vs-cat { display: grid; gap: 4px; font-size: 12px; color: var(--text-muted, #5b6573); }
+.vs-refus { margin: 0; color: var(--danger, #b42318); font-size: 13px; }
+.vs-gestes { display: grid; gap: 8px; }
+.vs-ok-btn { padding: 12px 14px; font-size: 15px; }
+.vs-ok-btn span { font-weight: 500; opacity: .85; }
+.vs-2 { display: flex; gap: 8px; }
+.vs-2 .btn { flex: 1; }
+.vs-lien { border: 0; background: none; color: var(--primary-hover, #0c877b); text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; }
+.vs-fini { padding: 24px; display: grid; gap: 8px; justify-items: start; }
+.vs-item .badge { flex-shrink: 0; white-space: nowrap; }

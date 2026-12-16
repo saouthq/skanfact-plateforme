@@ -1787,7 +1787,7 @@
         r.readAsDataURL(envoye);
       });
       const r = await appel('POST', opts.importer ? '/achats/import-ia' : '/achats/lecture', { nom: f.name, contenu, ...(opts.ia ? { ia: true } : {}) });
-      return opts.importer ? r : Object.assign({}, r.lecture, { remarques: r.remarques || [], ou: r.ou || {}, doutes: r.doutes || [], moteur: r.moteur });
+      return opts.importer ? r : Object.assign({}, r.lecture, { remarques: r.remarques || [], ou: r.ou || {}, zones: r.zones || {}, doutes: r.doutes || [], moteur: r.moteur });
     },
     // (1.155.12) Un fichier glissé sur « Comment arrive cette pièce ? », lu comme s'il avait été choisi : la photo ou le PDF
     // (le même plafond que le sélecteur) ; la facture électronique, relue comme `openText` la relit.
