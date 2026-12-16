@@ -13,7 +13,8 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
-const AUJOURDHUI = new Date().toISOString().slice(0, 10);
+// Le jour à Tunis, celui de l'application : à minuit et demi à Tunis, la date UTC est encore la veille (la CI échouait sur 1.390.320).
+const AUJOURDHUI = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
 
 describe('les guides, rejoués à l\'écran (essai sur la production, mission « Guides »)', () => {
   let navigateur: Browser;

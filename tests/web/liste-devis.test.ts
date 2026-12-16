@@ -157,7 +157,7 @@ describe('la liste des devis, à la souris et au clavier', () => {
     await valable.press('Tab');
     await p.locator('#modal-root #pr-ok').click();
     await expect.poll(() => td('q3', 'st')).toBe('Envoyé');
-    expect(await td('q3', 'ech')).toBe(`${jm(jour(15))} encore 15 jours`);
+    expect(await td('q3', 'ech')).toBe(`${jmA(jour(15))} encore 15 jours`);
 
     // 6. Choisir : « Relancer » ne vaut que pour un seul devis qui attend sa réponse.
     await p.locator('#list-wrap input[data-x="q2"]').check();

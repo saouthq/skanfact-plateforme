@@ -119,7 +119,7 @@ describe('MET1 (1.388.51) : l\'épicier, le boulanger et le menuisier retrouvent
     const jeton = await personne('menuisier');
     const ent = String((await api('POST', '/entreprises-essai', jeton)).corps.id);
     await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
-    const jour = new Date().toISOString().slice(0, 10);
+    const jour = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' });
     const ligne = { label: 'Bibliothèque en chêne', description: '', qty: 1, unit: 'u', unitPrice: 4000, vatRate: 19 };
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
       { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Villa Essai' } },
