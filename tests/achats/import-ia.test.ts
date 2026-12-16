@@ -29,6 +29,8 @@ import { zip } from '../classeur.ts';
 import path from 'node:path';
 
 const texte = (x: unknown) => String(typeof x === 'string' ? x : rendreTout(x, 'fr')).replace(/[\u00a0\u202f]/g, ' ');
+// (1.390.300) Les doutes et les remarques sont des textes du catalogue : rendus en français, comme la réponse du serveur.
+const rendu = <T>(x: T): T => JSON.parse(JSON.stringify(rendreTout(x, 'fr')).replace(/[\u00a0\u202f]/g, ' ')) as T;
 
 // Le registre d'achats d'Amira, tel qu'elle le tient dans Excel : une ligne de titres, quatre achats (dont un avoir et une
 // ligne masquée), une ligne « Total » en formule. Les montants ont le bruit du binaire d'Excel.
@@ -62,7 +64,7 @@ describe('les valeurs lues ici', () => {
 
 describe('le plan de l\'IA appliqué au classeur', () => {
   it('les valeurs viennent des cases ; le total se compare à celui que le classeur porte lui-même', () => {
-    const p = appliquerPlan(lireClasseur(registre()), PLAN);
+    const p = rendu(appliquerPlan(lireClasseur(registre()), PLAN));
     expect(p.moteur).toBe('classeur');
     expect(p.lignes.map((l) => [l.ou, l.date, l.fournisseur, l.numero, l.ht, l.tva, l.ttc, l.paye, l.payeLe, l.doutes])).toEqual([
       ['Achats 2026!2', '2026-10-01', 'STE GLOBAL QUINCAILLERIE', 'FA-881', '225.020', '42.756', '267.776', true, null, []],
@@ -76,10 +78,10 @@ describe('le plan de l\'IA appliqué au classeur', () => {
   });
 
   it('une ligne oubliée par le plan se voit à l\'écart avec le total du classeur ; une colonne inventée ne lit rien', () => {
-    const p = appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, lignesExclues: [3], colonnes: { ...COLONNES, matricule: 'Z' } }] });
+    const p = rendu(appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, lignesExclues: [3], colonnes: { ...COLONNES, matricule: 'Z' } }] }));
     expect(p.controle).toMatchObject({ lignes: 3, totalTtc: '11490.412', totalDuFichier: '11371.412', ecart: '119.000' });
     expect(p.lignes.every((l) => l.matricule === '')).toBe(true);
-    const ailleurs = appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, nom: 'Feuil9' }] });
+    const ailleurs = rendu(appliquerPlan(lireClasseur(registre()), { ...PLAN, onglets: [{ ...ONGLET, nom: 'Feuil9' }] }));
     expect(ailleurs.lignes).toEqual([]);
     expect(ailleurs.remarques).toContain('L\'onglet « Feuil9 » que l\'IA a désigné n\'existe pas dans le fichier : il n\'est pas importé.');
   });
@@ -89,7 +91,7 @@ describe('le plan de l\'IA appliqué au classeur', () => {
       { date: '03/11/2026', fournisseur: 'Hanout Sfax', matricule: '', numero: '12', objet: 'farine', ht: '', tva: '', timbre: '', ttc: '400,500', paye: 'x', echeance: '' },
       { date: '2026-11-31', fournisseur: '', matricule: '', numero: '', objet: '', ht: '500', tva: '95', timbre: '1', ttc: '597', paye: 'peut-être', echeance: '' },
     ] };
-    const p = propositionDuDocument(r);
+    const p = rendu(propositionDuDocument(r));
     expect(p.lignes.map((l) => [l.date, l.ttc, l.paye, l.doutes])).toEqual([
       ['2026-11-03', '400.500', true, []],
       [null, '597.000', null, ['date illisible (« 2026-11-31 »)', 'payé ? (« peut-être »)', 'sans fournisseur', 'le TTC (597,000) n\'est pas hors taxes + TVA + timbre (596,000)']],

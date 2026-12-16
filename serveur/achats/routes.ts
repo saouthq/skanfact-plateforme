@@ -250,7 +250,7 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
         try { classeur = lireClasseur(fichier); } catch (e) {
           if (!(e instanceof ClasseurIllisible)) throw e;
           if (!e.secours || !ctx.secoursClasseur) {
-            return { statut: 422, corps: { motif: /ancien format/.test(e.message) ? motif('achats.import.xls', { nom }) : motif('achats.import.illisible', { nom, raison: e.message }), bouton: null } };
+            return { statut: 422, corps: { motif: e.raison.cle === 'import.classeur.xls' ? motif('achats.import.xls', { nom }) : motif('achats.import.illisible', { nom, raison: e.raison }), bouton: null } };
           }
           parSecours = fichier[0] === 0xd0 && fichier[1] === 0xcf ? 'xls' : /\.ods$/i.test(nom) ? 'ods' : /\.xlsm$/i.test(nom) ? 'xlsm' : 'xlsx';
         }
@@ -268,7 +268,7 @@ export function routesAchats(ctx: Contexte): Route<never>[] {
         try {
           if (parSecours && secours) lu = await secours(fichier, parSecours, suivi);
           p = lu ? appliquerPlan(lu, await planDuClasseur(appel, lu, suivi)) : propositionDuDocument(await lignesDuDocument(appel, fichier, sorte ?? 'pdf', suivi));
-          if (parSecours) p.remarques.unshift(`Ton fichier (${parSecours === 'xls' ? 'un classeur Excel de l\'ancien format' : 'un classeur que SkanFact lit mal'}) a été ouvert par le second système, chez Anthropic, puis effacé de chez eux.`);
+          if (parSecours) p.remarques.unshift(motif(parSecours === 'xls' ? 'achats.import.secours_xls' : 'achats.import.secours_autre'));
         } catch (e) {
           const cause = e instanceof Error && e.cause instanceof Error ? ` : ${e.cause.message.slice(0, 300)}` : '';
           console.error(`l'import par l'IA n'a pas abouti (${e instanceof Error ? e.message : String(e)})${cause}`);

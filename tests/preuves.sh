@@ -36792,6 +36792,11 @@ prouver $'V10LV la caisse proposée en « 54 » dans un plan à six chiffres' mo
   $'return c ? String(c.compte) : compteAuPlan(livresState.livre, \'54\'); };' $'return c ? String(c.compte) : \'54\'; };' \
   $'face à la pièce : 436600 et 401000'
 
+# (1.390.300) Une phrase de l'import écrite en dur dans le serveur se voit (tests/socle/textes.test.ts).
+prouver $'V10LW un doute de l import écrit en dur, hors du catalogue' serveur/achats/import-ia.ts \
+  $'  if (!fournisseur) doutes.push(t(\'achats.import.doute.sans_fournisseur\'));' $'  if (!fournisseur) doutes.push(t(\'achats.import.doute.sans_fournisseur\', { x: \'sans fournisseur\' }));' \
+  $'aucune phrase n'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

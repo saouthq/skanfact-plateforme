@@ -12,9 +12,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { z } from 'zod';
 import { versTexte } from '../../moteur/argent.ts';
+import { motif, t, type Texte } from '../../textes/index.ts';
 import { type Classeur, type Case, grillePourIA } from '../import/classeur.ts';
 import { DELAI_IA_MS, IAIndisponible, IARefuse, MODELE_DE_SECOURS, MODELE_PAR_DEFAUT, raisonDeLErreur } from './lecture-ia.ts';
 import type { Sorte } from './sorte.ts';
+import './textes.ts';
 
 export const NATURES = ['achats', 'ventes', 'clients', 'fournisseurs', 'articles', 'autre'] as const;
 export type Nature = (typeof NATURES)[number];
@@ -63,7 +65,7 @@ export const SCHEMA_LIGNES = objet({
   lignes: { type: 'array', items: colonnesSchema }, totalImprime: texte, remarques: { type: 'array', items: texte },
 });
 
-const COMMUN = `Une entreprise tunisienne importe dans son logiciel de gestion des données qu'elle tenait ailleurs. Une personne relira chaque ligne avant que rien ne s'enregistre.
+const CONSIGNE_COMMUNE = `Une entreprise tunisienne importe dans son logiciel de gestion des données qu'elle tenait ailleurs. Une personne relira chaque ligne avant que rien ne s'enregistre.
 - "nature" : ce que contient le document : "achats" (des factures de fournisseurs), "ventes" (des factures à des clients), "clients", "fournisseurs", "articles" (un catalogue), ou "autre".
 - "vu" : ce que montre le document, en quelques mots (au plus 80 caractères, en français, sans majuscule au début) : « un tableau de 48 achats de 2026 ».
 - Les champs : "date" (de la pièce), "fournisseur" (ou le client pour des ventes), "matricule" (fiscal), "numero" (de la pièce), "objet" (la désignation), "ht" (hors taxes), "tva" (le montant de TVA), "timbre", "ttc", "paye" (oui/non, ou la date du paiement), "echeance".
@@ -72,13 +74,13 @@ const COMMUN = `Une entreprise tunisienne importe dans son logiciel de gestion d
 
 export const CONSIGNE_PLAN = `Tu reçois la grille d'un classeur : chaque onglet, et pour chaque ligne non vide ses cases, avec leur référence (« C7 »), leur type (nombre, date, texte) et leur valeur.
 Tu ne recopies AUCUNE valeur : tu dis où elles sont. Le logiciel les prendra lui-même dans les cases.
-${COMMUN}
+${CONSIGNE_COMMUNE}
 - "onglets" : chaque onglet qui contient des lignes à importer (souvent un seul ; plusieurs s'ils continuent le même tableau, un par mois par exemple). Pour chacun : "premiereLigne" et "derniereLigne" (les numéros de la première et de la dernière ligne de données, sans la ligne des titres), "lignesExclues" (dans cet intervalle : les lignes vides, de titre répété, de sous-total ou de total, les lignes qui ne sont pas une pièce), et "colonnes" : la lettre de la colonne de chaque champ ("" si le classeur ne l'a pas).
 - Un onglet masqué ou des lignes masquées : dis-le dans les remarques, et ne les importe que s'ils font clairement partie du tableau.
 - "caseDuTotal" : si le classeur porte lui-même le total TTC des lignes à importer (une ligne « Total », souvent une formule), sa référence avec son onglet (« Achats 2026!C52 ») ; "" sinon.`;
 
 export const CONSIGNE_LIGNES = `Tu reçois la photo ou le PDF d'un tableau (une liste d'achats, de ventes, de clients…).
-${COMMUN}
+${CONSIGNE_COMMUNE}
 - "lignes" : chaque ligne du tableau, une pièce par ligne, chaque champ recopié tel qu'écrit ("" s'il n'y est pas). Les montants en chiffres, avec un point décimal et sans séparateur de milliers ("1 234,567" s'écrit "1234.567") ; les dates au format AAAA-MM-JJ (une date tunisienne s'écrit jour/mois/année). Ne recopie pas les lignes de sous-total ou de total.
 - "totalImprime" : le total TTC que le document imprime pour ces lignes, s'il en imprime un ; "" sinon.`;
 
@@ -183,13 +185,13 @@ export type LigneImportee = {
   ou: string; // « Achats 2026!7 », ou « ligne 3 » d'une photo
   date: string | null; fournisseur: string; matricule: string; numero: string; objet: string; echeance: string | null;
   ht: string | null; tva: string | null; timbre: string | null; ttc: string | null; paye: boolean | null; payeLe: string | null;
-  doutes: string[];
+  doutes: Texte[];
 };
-export type Controle = { lignes: number; totalTtc: string; totalDuFichier: string | null; ecart: string | null; ou: string | null };
+export type Controle = { lignes: number; totalTtc: string; totalDuFichier: string | null; ecart: string | null; ou: string | Texte | null };
 // `texte` (1.390.297) : pour une liste de clients, de fournisseurs ou d'articles, les lignes désignées par l'IA (avec leur
 // ligne de titres), en texte de tableur : l'écran les donne à l'import de la page, qui reconnaît déjà ses colonnes et
 // montre ce qui entre (C.planImport). Les valeurs sont celles des cases.
-export type Proposition = { nature: Nature; vu: string; moteur: 'classeur' | 'document'; lignes: LigneImportee[]; controle: Controle; remarques: string[]; texte?: string };
+export type Proposition = { nature: Nature; vu: string; moteur: 'classeur' | 'document'; lignes: LigneImportee[]; controle: Controle; remarques: (string | Texte)[]; texte?: string };
 
 const LISTES: Nature[] = ['clients', 'fournisseurs', 'articles'];
 function texteDuPlan(c: Classeur, plan: PlanIA): string | undefined {
@@ -230,46 +232,48 @@ const ouiNon = (brut: string): { paye: boolean | null; le: string | null } => {
 
 // Une ligne, ses champs lus (d'une case, ou recopiés par l'IA), et ses doutes : ce qui ne se lit pas, ce qui ne se recompte pas.
 function ligneDe(ou: string, lire: (c: Champ) => { texte: string; nombre?: string; date?: string } | null): LigneImportee {
-  const doutes: string[] = [];
-  const montant = (c: Champ, nom: string) => {
+  const doutes: Texte[] = [];
+  let dateIllisible = false;
+  const montant = (c: Champ, nom: Texte) => {
     const v = lire(c);
     if (!v || (!v.texte && v.nombre == null)) return null;
     const m = millimesDe(v.nombre ?? v.texte);
-    if (m == null) doutes.push(`${nom} illisible (« ${v.texte.slice(0, 30)} »)`);
+    if (m == null) doutes.push(t('achats.import.doute.illisible', { champ: nom, valeur: v.texte.slice(0, 30) }));
     return m;
   };
-  const jour = (c: Champ, nom: string) => {
+  const jour = (c: Champ, nom: Texte) => {
     const v = lire(c);
     if (!v || (!v.texte && !v.date)) return null;
     const d = v.date ?? jourDe(v.texte);
-    if (!d) doutes.push(`${nom} illisible (« ${v.texte.slice(0, 30)} »)`);
+    if (!d) { doutes.push(t('achats.import.doute.illisible', { champ: nom, valeur: v.texte.slice(0, 30) })); if (c === 'date') dateIllisible = true; }
     return d;
   };
-  const date = jour('date', 'date');
-  const echeance = jour('echeance', 'échéance');
-  const ht = montant('ht', 'hors taxes'), tva = montant('tva', 'TVA'), timbre = montant('timbre', 'timbre'), ttc = montant('ttc', 'TTC');
+  const nom = (c: Champ) => t(`achats.import.champ.${c}`);
+  const date = jour('date', nom('date'));
+  const echeance = jour('echeance', nom('echeance'));
+  const ht = montant('ht', nom('ht')), tva = montant('tva', nom('tva')), timbre = montant('timbre', nom('timbre')), ttc = montant('ttc', nom('ttc'));
   const p = ouiNon(lire('paye')?.texte ?? '');
-  if (lire('paye')?.texte && p.paye == null) doutes.push(`payé ? (« ${lire('paye')?.texte.slice(0, 30)} »)`);
+  if (lire('paye')?.texte && p.paye == null) doutes.push(t('achats.import.doute.paye', { valeur: (lire('paye')?.texte ?? '').slice(0, 30) }));
   const fournisseur = (lire('fournisseur')?.texte ?? '').trim();
-  if (!fournisseur) doutes.push('sans fournisseur');
-  if (!date) doutes.push(doutes.some((d) => d.startsWith('date')) ? '' : 'sans date');
+  if (!fournisseur) doutes.push(t('achats.import.doute.sans_fournisseur'));
+  if (!date && !dateIllisible) doutes.push(t('achats.import.doute.sans_date'));
   // Deux chemins, un chiffre : hors taxes + TVA + timbre = TTC, au millime.
   let ttcFinal = ttc;
   if (ttc == null && ht != null) ttcFinal = ht + (tva ?? 0n) + (timbre ?? 0n);
   else if (ttc != null && ht != null && tva != null) {
     const calcule = ht + tva + (timbre ?? 0n);
-    if (calcule !== ttc) doutes.push(`le TTC (${dit(ttc)}) n'est pas hors taxes + TVA${timbre != null ? ' + timbre' : ''} (${dit(calcule)})`);
+    if (calcule !== ttc) doutes.push(t(timbre != null ? 'achats.import.doute.ttc_timbre' : 'achats.import.doute.ttc', { ttc: dit(ttc), calcule: dit(calcule) }));
   }
-  if (ttcFinal == null) doutes.push('sans montant');
+  if (ttcFinal == null) doutes.push(t('achats.import.doute.sans_montant'));
   return {
     ou, date, fournisseur, matricule: (lire('matricule')?.texte ?? '').trim(), numero: (lire('numero')?.texte ?? '').trim(), objet: (lire('objet')?.texte ?? '').trim(),
     echeance, ht: enTexte(ht), tva: enTexte(tva), timbre: enTexte(timbre), ttc: enTexte(ttcFinal), paye: p.paye, payeLe: p.le,
-    doutes: doutes.filter(Boolean),
+    doutes,
   };
 }
 
 const somme = (lignes: LigneImportee[]) => lignes.reduce((s, l) => s + (millimesDe(l.ttc ?? '') ?? 0n), 0n);
-function controleDe(lignes: LigneImportee[], totalDuFichier: bigint | null, ou: string | null): Controle {
+function controleDe(lignes: LigneImportee[], totalDuFichier: bigint | null, ou: string | Texte | null): Controle {
   const t = somme(lignes);
   return { lignes: lignes.length, totalTtc: versTexte(t, 3), totalDuFichier: enTexte(totalDuFichier), ecart: totalDuFichier == null || totalDuFichier === t ? null : versTexte(t - totalDuFichier, 3), ou };
 }
@@ -277,12 +281,12 @@ function controleDe(lignes: LigneImportee[], totalDuFichier: bigint | null, ou: 
 // Le plan de l'IA appliqué à la grille : chaque ligne désignée, ses valeurs prises dans ses cases. Une colonne ou un onglet
 // que le classeur n'a pas ne se devine pas : il se dit dans les remarques.
 export function appliquerPlan(c: Classeur, plan: PlanIA): Proposition {
-  const remarques = [...plan.remarques];
+  const remarques: (string | Texte)[] = [...plan.remarques];
   const lignes: LigneImportee[] = [];
   const index = new Map(c.onglets.map((o) => [o.nom, new Map(o.lignes.map((l) => [l.numero, new Map(l.cases.map((k) => [k.ref.replace(/\d+$/, ''), k]))]))]));
   for (const p of plan.onglets) {
     const o = index.get(p.nom);
-    if (!o) { remarques.push(`L'onglet « ${p.nom} » que l'IA a désigné n'existe pas dans le fichier : il n'est pas importé.`); continue; }
+    if (!o) { remarques.push(motif('achats.import.onglet_absent', { nom: p.nom })); continue; }
     const exclues = new Set(p.lignesExclues);
     const col = Object.fromEntries(CHAMPS.map((ch) => [ch, /^[A-Z]{1,3}$/.test(p.colonnes[ch]) ? p.colonnes[ch] : ''])) as Record<Champ, string>;
     for (const [numero, cases] of o) {
@@ -301,7 +305,7 @@ export function appliquerPlan(c: Classeur, plan: PlanIA): Proposition {
   if (m) {
     const k = index.get(m[1] ?? '')?.get(Number(m[3]))?.get(m[2] ?? '');
     if (k && k.type === 'nombre' && !k.sansResultat) { total = millimesDe(k.valeur); ouTotal = plan.caseDuTotal.trim(); }
-    else if (k?.sansResultat) remarques.push(`La case du total (${plan.caseDuTotal}) est une formule sans résultat enregistré : le total ne se compare pas.`);
+    else if (k?.sansResultat) remarques.push(motif('achats.import.total_sans_resultat', { case: plan.caseDuTotal }));
   }
   const texte = LISTES.includes(plan.nature) ? texteDuPlan(c, plan) : undefined;
   return { nature: plan.nature, vu: plan.vu.trim().slice(0, 120), moteur: 'classeur', lignes: texte ? [] : lignes, controle: controleDe(texte ? [] : lignes, texte ? null : total, texte ? null : ouTotal), remarques, ...(texte ? { texte } : {}) };
@@ -310,6 +314,6 @@ export function appliquerPlan(c: Classeur, plan: PlanIA): Proposition {
 export function propositionDuDocument(r: LignesIA): Proposition {
   const lignes = r.lignes.map((l, i) => ligneDe(`ligne ${i + 1}`, (ch) => (l[ch] ? { texte: l[ch] } : null)));
   const total = r.totalImprime ? millimesDe(r.totalImprime) : null;
-  return { nature: r.nature, vu: r.vu.trim().slice(0, 120), moteur: 'document', lignes, controle: controleDe(lignes, total, total == null ? null : 'le total imprimé'), remarques: r.remarques };
+  return { nature: r.nature, vu: r.vu.trim().slice(0, 120), moteur: 'document', lignes, controle: controleDe(lignes, total, total == null ? null : t('achats.import.total_imprime')), remarques: r.remarques };
 }
 

@@ -17,6 +17,8 @@
 //  - une formule porte son dernier résultat (`<v>`) ; un fichier fabriqué par un programme peut ne pas l'avoir : la case
 //    le dit (`sansResultat`), elle ne vaut pas zéro.
 
+import { t, type Texte } from '../../textes/index.ts';
+import './textes.ts';
 import { ouvrirZip, ZipIllisible } from './zip.ts';
 
 export type TypeCase = 'nombre' | 'date' | 'texte' | 'bool' | 'erreur';
@@ -28,10 +30,16 @@ export type Classeur = { format: 'xlsx' | 'ods' | 'csv'; onglets: Onglet[] };
 export const LIMITES_CLASSEUR = { onglets: 30, lignes: 20_000, colonnes: 80, caractères: 2_000 };
 
 export class ClasseurIllisible extends Error {
+  // `raison` : ce qui se dit à celui qui a envoyé le fichier, dans sa langue (le message, en français, va au journal).
   // `secours` : le second système (chez Anthropic) saurait peut-être l'ouvrir (un .xls, un classeur que nous lisons mal).
+  readonly raison: Texte;
   readonly secours: boolean;
-  constructor(message: string, secours: boolean) { super(message); this.secours = secours; }
+  constructor(raison: Texte, secours: boolean) { super(raison.toString()); this.raison = raison; this.secours = secours; }
 }
+
+// Un texte écrit pour l'IA (la grille qu'elle lit), jamais montré à personne : il reste en français quelle que soit la
+// langue de l'écran, comme les consignes (tests/socle/textes.test.ts le reconnaît à ce nom).
+export const pourLIA = (s: string) => s;
 
 // ── Les petites briques ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -77,7 +85,7 @@ function formatEstDate(code: string) {
 
 function lireXlsx(lire: (nom: string) => string | null): Onglet[] {
   const wb = lire('xl/workbook.xml');
-  if (wb == null) throw new ClasseurIllisible('le classeur n\'a pas de table des onglets', true);
+  if (wb == null) throw new ClasseurIllisible(t('import.classeur.sans_onglets'), true);
   const date1904 = /<workbookPr\b[^>]*\bdate1904="(1|true)"/i.test(wb);
   const rels = lire('xl/_rels/workbook.xml.rels') ?? '';
   const cible = (id: string) => {
@@ -278,24 +286,24 @@ export function lireCsv(texte: string): Onglet[] {
 
 export function lireClasseur(octets: Buffer): Classeur {
   if (octets[0] === 0xd0 && octets[1] === 0xcf && octets[2] === 0x11 && octets[3] === 0xe0) {
-    throw new ClasseurIllisible('c\'est un classeur Excel de l\'ancien format (.xls)', true);
+    throw new ClasseurIllisible(t('import.classeur.xls'), true);
   }
   if (octets[0] === 0x50 && octets[1] === 0x4b) {
     let entrees;
-    try { entrees = ouvrirZip(octets); } catch (e) { throw new ClasseurIllisible(e instanceof ZipIllisible ? e.message : 'il ne s\'ouvre pas', !(e instanceof ZipIllisible && /mot de passe/.test(e.message))); }
+    try { entrees = ouvrirZip(octets); } catch (e) { throw new ClasseurIllisible(e instanceof ZipIllisible ? e.raison : t('import.classeur.ne_s_ouvre_pas'), !(e instanceof ZipIllisible && e.raison.cle === 'import.zip.mot_de_passe')); }
     const par = new Map(entrees.map((e) => [e.nom, e]));
     const lire = (nom: string) => { const e = par.get(nom); if (!e) return null; try { return e.lire().toString('utf8'); } catch { return null; } };
     if (par.has('xl/workbook.xml')) return { format: 'xlsx', onglets: lireXlsx(lire) };
     if (par.has('content.xml')) {
       const contenu = lire('content.xml');
-      if (contenu == null) throw new ClasseurIllisible('son contenu ne s\'ouvre pas', true);
+      if (contenu == null) throw new ClasseurIllisible(t('import.classeur.contenu'), true);
       return { format: 'ods', onglets: lireOds(contenu) };
     }
-    throw new ClasseurIllisible('ce ZIP n\'est pas un classeur', false);
+    throw new ClasseurIllisible(t('import.classeur.zip_pas_classeur'), false);
   }
   const texte = texteDuFichier(octets);
   // Un fichier binaire inconnu (une image envoyée par erreur) n'est pas du texte : pas de grille de caractères illisibles.
-  if ([...texte.slice(0, 4_000)].some((ch) => { const n = ch.charCodeAt(0); return n < 9 || (n > 13 && n < 32); })) throw new ClasseurIllisible('ce n\'est ni un classeur ni un texte', false);
+  if ([...texte.slice(0, 4_000)].some((ch) => { const n = ch.charCodeAt(0); return n < 9 || (n > 13 && n < 32); })) throw new ClasseurIllisible(t('import.classeur.ni_classeur_ni_texte'), false);
   return { format: 'csv', onglets: lireCsv(texte) };
 }
 
@@ -304,10 +312,10 @@ export function lireClasseur(octets: Buffer): Classeur {
 export function grillePourIA(c: Classeur): string {
   const q = (s: string) => `«${s.replace(/\s+/g, ' ')}»`;
   return c.onglets.map((o) => {
-    const tete = [`=== Onglet ${q(o.nom)}${o.masque ? ' (masqué)' : ''} : ${o.lignes.length} lignes non vides${o.coupe ? ' (coupé : trop de lignes)' : ''}`];
-    if (o.colonnesMasquees.length) tete.push(`colonnes masquées : ${o.colonnesMasquees.join(', ')}`);
-    if (o.fusions.length) tete.push(`cases fusionnées : ${o.fusions.slice(0, 60).join(', ')}`);
-    const lignes = o.lignes.map((l) => `${l.numero}${l.masquee ? ' (masquée)' : ''} | ${l.cases.map((k) => `${k.ref} ${k.type}${k.formule ? '(formule)' : ''} ${k.sansResultat ? '(sans résultat)' : k.type === 'texte' ? q(k.valeur) : k.valeur}`).join(' | ')}`);
+    const tete = [pourLIA(`=== Onglet ${q(o.nom)}${o.masque ? ' (masqué)' : ''} : ${o.lignes.length} lignes non vides${o.coupe ? pourLIA(' (coupé : trop de lignes)') : ''}`)];
+    if (o.colonnesMasquees.length) tete.push(pourLIA(`colonnes masquées : ${o.colonnesMasquees.join(', ')}`));
+    if (o.fusions.length) tete.push(pourLIA(`cases fusionnées : ${o.fusions.slice(0, 60).join(', ')}`));
+    const lignes = o.lignes.map((l) => `${l.numero}${l.masquee ? ' (masquée)' : ''} | ${l.cases.map((k) => `${k.ref} ${k.type}${k.formule ? '(formule)' : ''} ${k.sansResultat ? pourLIA('(sans résultat)') : k.type === 'texte' ? q(k.valeur) : k.valeur}`).join(' | ')}`);
     return [...tete, ...lignes].join('\n');
   }).join('\n\n');
 }

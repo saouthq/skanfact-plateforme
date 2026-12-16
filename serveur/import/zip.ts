@@ -8,10 +8,16 @@
 //  - un fichier chiffré, une méthode inconnue : refusés en le disant, jamais lus de travers.
 
 import zlib from 'node:zlib';
+import { t, type Texte } from '../../textes/index.ts';
+import './textes.ts';
 
 export const LIMITES_ZIP = { entrees: 4_000, parFichier: 64 * 1_048_576, total: 160 * 1_048_576 };
 
-export class ZipIllisible extends Error {}
+// `raison` : ce qui se dit à celui qui a envoyé le fichier, dans sa langue (le message, en français, va au journal).
+export class ZipIllisible extends Error {
+  readonly raison: Texte;
+  constructor(raison: Texte) { super(raison.toString()); this.raison = raison; }
+}
 
 export type EntreeZip = { nom: string; taille: number; lire: () => Buffer };
 
@@ -23,17 +29,17 @@ export function ouvrirZip(octets: Buffer, limites = LIMITES_ZIP): EntreeZip[] {
   for (let i = fin - 22; i >= Math.max(0, fin - 22 - 65_535); i--) {
     if (octets.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
   }
-  if (eocd < 0) throw new ZipIllisible('ce n\'est pas un fichier ZIP entier');
+  if (eocd < 0) throw new ZipIllisible(t('import.zip.incomplet'));
   const nombre = octets.readUInt16LE(eocd + 10);
   const taille = octets.readUInt32LE(eocd + 12);
   const debut = octets.readUInt32LE(eocd + 16);
-  if (nombre > limites.entrees) throw new ZipIllisible(`il contient ${nombre} fichiers`);
-  if (debut + taille > fin) throw new ZipIllisible('sa table des fichiers sort du fichier');
+  if (nombre > limites.entrees) throw new ZipIllisible(t('import.zip.trop_de_fichiers', { nombre }));
+  if (debut + taille > fin) throw new ZipIllisible(t('import.zip.table_hors'));
   const entrees: EntreeZip[] = [];
   let total = 0;
   let p = debut;
   for (let k = 0; k < nombre; k++) {
-    if (p + 46 > fin || octets.readUInt32LE(p) !== 0x02014b50) throw new ZipIllisible('sa table des fichiers est abîmée');
+    if (p + 46 > fin || octets.readUInt32LE(p) !== 0x02014b50) throw new ZipIllisible(t('import.zip.table_abimee'));
     const drapeaux = octets.readUInt16LE(p + 8);
     const methode = octets.readUInt16LE(p + 10);
     const compresse = octets.readUInt32LE(p + 20);
@@ -43,20 +49,20 @@ export function ouvrirZip(octets: Buffer, limites = LIMITES_ZIP): EntreeZip[] {
     const nom = octets.subarray(p + 46, p + 46 + lnom).toString('utf8');
     p += 46 + lnom + lextra + lcomm;
     if (nom.endsWith('/')) continue;
-    if (drapeaux & 1) throw new ZipIllisible('il est protégé par un mot de passe');
-    if (decompresse > limites.parFichier) throw new ZipIllisible(`« ${nom.slice(0, 80)} » y est trop gros`);
+    if (drapeaux & 1) throw new ZipIllisible(t('import.zip.mot_de_passe'));
+    if (decompresse > limites.parFichier) throw new ZipIllisible(t('import.zip.fichier_trop_gros', { nom: nom.slice(0, 80) }));
     total += decompresse;
-    if (total > limites.total) throw new ZipIllisible('il est trop gros une fois ouvert');
+    if (total > limites.total) throw new ZipIllisible(t('import.zip.trop_gros'));
     entrees.push({
       nom, taille: decompresse,
       lire: () => {
-        if (local + 30 > fin || octets.readUInt32LE(local) !== 0x04034b50) throw new ZipIllisible(`« ${nom.slice(0, 80)} » y est abîmé`);
+        if (local + 30 > fin || octets.readUInt32LE(local) !== 0x04034b50) throw new ZipIllisible(t('import.zip.fichier_abime', { nom: nom.slice(0, 80) }));
         const d = local + 30 + octets.readUInt16LE(local + 26) + octets.readUInt16LE(local + 28);
         const brut = octets.subarray(d, d + compresse);
         if (methode === 0) return Buffer.from(brut.subarray(0, limites.parFichier));
-        if (methode !== 8) throw new ZipIllisible(`« ${nom.slice(0, 80)} » y est compressé d'une façon inconnue`);
+        if (methode !== 8) throw new ZipIllisible(t('import.zip.compression', { nom: nom.slice(0, 80) }));
         try { return zlib.inflateRawSync(brut, { maxOutputLength: Math.min(limites.parFichier, Math.max(decompresse, 1)) }); } catch {
-          throw new ZipIllisible(`« ${nom.slice(0, 80)} » y est abîmé ou plus gros qu'annoncé`);
+          throw new ZipIllisible(t('import.zip.fichier_menteur', { nom: nom.slice(0, 80) }));
         }
       },
     });
