@@ -2714,7 +2714,7 @@
   // garde son adresse (un lien, une palette, un favori y mènent) ; la bande dit seulement qu'elles vont ensemble, et le
   // nombre de ce qui attend dans l'autre. Posée une fois par page dessinée ; une page qui se redessine la repose.
   const COMPTE_DE_VUE = {
-    relances: () => C.overdueInvoices(data, company()).filter(C.aRelancer).length,
+    relances: () => nARelancer(),
     contrats: () => C.dueRecurrences(data).length,
   };
   function poserVues(id) {
@@ -15196,6 +15196,9 @@
   }
 
   const relState = { sort: null, page: 1, q: '', vue: 'facture' };   // tri, page, recherche et vue (par facture, par client)
+  // (1.390.316) Le chiffre des Relances (menu, bande des vues) : les factures de SkanFact ET celles d'avant SkanFact à
+  // relancer aujourd'hui, les deux listes que la page montre.
+  function nARelancer() { return C.overdueInvoices(data, company()).filter(C.aRelancer).length + C.relancesAvant(data).filter(C.aRelancer).length; }
   // (1.293.0) La dernière relance, en mots : la date, le canal, le ton (« niveau 2 » ne disait rien), combien en tout.
   const CANAL_RELANCE = { tel: 'téléphone', whatsapp: 'WhatsApp' };
   function derniereRelance(x, court) {
@@ -15255,7 +15258,7 @@
       refaire();
       const noter = (to, canalNote) => {
         choisies().forEach(x => {
-          const s = docById(x.doc.id); if (!s) return;
+          const s = x.avant || docById(x.doc.id); if (!s) return;
           s.reminders = s.reminders || [];
           s.reminders.push({ date: C.today(), level, channel: canalNote, ...(choisies().length > 1 ? { groupe: true } : {}) });
           s.emails = s.emails || [];
@@ -15340,6 +15343,16 @@
       // ton, la dernière relance faite sur l'une d'elles ; UN geste pour toutes.
       const groupes = C.relancesParClient(od, company());
       const plusieurs = groupes.some(g => g.factures.length > 1);
+      // (1.390.316) Les factures d'avant SkanFact échues, rangées par client : un message par client, le même que pour les
+      // autres (numéro, date, échéance, reste, retard), sans lien ni PDF (elles n'ont pas été faites ici).
+      const avAll = C.relancesAvant(data), avOd = avAll.filter(x => C.aRelancer(x) && match(x)), avAttente = avAll.filter(x => x.attente && match(x)).length;
+      const avGroupes = C.relancesParClient(avOd, company());
+      const ligneAvant = g => `<tr data-avant-groupe="${h(g.clientId)}">
+        <td>${g.clientId ? `<a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a>` : '<strong class="muted">Client inconnu</strong>'}<div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `${h(x.doc.number)} du ${C.fmtDate(x.doc.date)}`).join(', ')}</div></td>
+        <td class="r nw">${g.retard} j <span class="level l${g.level}" title="Le ton de la relance à envoyer, d'après le plus grand retard">${h(C.REMINDER_LABELS[g.level])} à envoyer</span></td>
+        <td class="r nw">${C.money(g.reste, cur)}</td>
+        <td>${g.derniere ? derniereRelance({ lastReminder: g.derniere, reminders: [g.derniere] }, true) : '<span class="muted">jamais</span>'}</td>
+        <td class="actions nw">${g.clientId ? `<button type="button" class="btn btn-sm" data-rel-avant="${h(g.clientId)}">${g.factures.length > 1 ? `Relancer les ${g.factures.length}` : 'Relancer'}</button>` : ''}</td></tr>`;
       const vue = relState.vue === 'client' ? 'client' : 'facture';
       const ligneClient = g => `<tr data-groupe="${h(g.clientId)}">
         <td><a href="#/client/${h(g.clientId)}"><strong>${h(clientName(g.clientId))}</strong></a><div class="small muted">${g.factures.length > 1 ? `${g.factures.length} factures : ` : ''}${g.factures.map(x => `<a href="#/doc/${x.doc.id}">${h(x.doc.number)}</a>`).join(', ')}</div></td>
@@ -15368,7 +15381,7 @@
       // savoir qu'elle se remplit TOUTE SEULE et qu'il n'y a rien à y saisir. Elle ouvrait sur un
       // moteur de recherche posé au-dessus de zéro ligne, et une note sur trois niveaux de relance
       // dont aucun exemple n'était visible.
-      const rienDuTout = !all.length && !soon.length && !quotes.length && !q;
+      const rienDuTout = !all.length && !avAll.length && !soon.length && !quotes.length && !q;
       const aDesFactures = data.documents.some(d => d.type === 'facture' && d.number);
       // Vide, mais pas faute de factures : on dit laquelle arrive à échéance, et quand (10.12.0).
       const aVenir = rienDuTout ? C.facturesAVenir(data, company()) : [];
@@ -15376,11 +15389,11 @@
       // (1.283.0) Les quatre chiffres, sur TOUTES les factures (pas la recherche) : ce qu'il faut relancer et ce que ça
       // représente, ce qui traîne au-delà de 45 jours (le ton « dernière relance »), ce qui arrive à échéance, les devis
       // sans réponse. Ceux qui nomment une section y mènent.
-      const enCours = all.filter(C.aRelancer);
-      const nAttente = all.filter(x => x.attente).length;
+      const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));
+      const nAttente = all.filter(x => x.attente).length + avAll.filter(x => x.attente).length;
       const aRecuperer = C.round3(enCours.reduce((s2, x) => s2 + C.toBase(x.doc, x.remaining, company()), 0));
       // « Plus de 45 jours » dit un retard, pas un geste à faire : une facture relancée qui attend sa réponse y reste.
-      const vieux = all.filter(x => !x.snoozed && x.level === 3);
+      const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);
       const vieuxAttente = vieux.filter(x => x.attente).length;
       // (1.321.0) Une facture contestée reste un retard ancien, mais ne se relance pas : la tuile le dit au lieu d'un ton.
       const vieuxLitige = vieux.filter(x => x.litige).length;
@@ -15411,11 +15424,14 @@
           <input type="search" id="rel-q" placeholder="Rechercher : n°, client, objet…" value="${h(relState.q)}">
           ${q ? `<span class="small muted">${od.length} sur ${nAll}</span>${filterReset(true)}` : ''}`, all.length, !!q)}
         ${od.length ? `<div class="banner">${pl(od.length, 'facture')} à relancer${vue === 'client' ? ` chez ${pl(groupes.length, 'client')}` : ''} — ${C.money(total, cur)} à récupérer</div>`
-          : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length ? `${attente.length ? ', ' : ' ('}${pl(later.length, 'reportée')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
+          : avOd.length ? '' : `<div class="banner info">${q ? 'Aucune facture ne correspond à cette recherche.' : `Aucune facture à relancer aujourd'hui${attente.length ? ` : ${attente.length > 1 ? `${attente.length} relancées attendent leur réponse` : '1 relancée attend sa réponse'}` : ''}${later.length ? `${attente.length ? ', ' : ' ('}${pl(later.length, 'reportée')}${attente.length ? '' : ')'}` : ''}.`}</div>`}
         ${!q && all.length && peutEcrireAuCabinet() ? carteImpayesPourLeComptable() : ''}
         ${od.length && plusieurs ? `<div class="choix-t rl-vue" role="tablist" aria-label="Ranger par"><button type="button" data-rl-vue="facture"${vue === 'facture' ? ' class="on"' : ''}>Par facture</button><button type="button" data-rl-vue="client"${vue === 'client' ? ' class="on"' : ''}>Par client</button></div>` : ''}
         ${od.length && vue === 'client' && plusieurs ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${groupes.map(ligneClient).join('')}</tbody></table>`
           : od.length ? `<table class="list sortable rl-t"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${head}<tbody>${odPage.rows.map(row).join('')}</tbody></table>${pagerBar(odPage.pg, { noun: 'facture' })}` : ''}
+        ${avOd.length || avAttente ? `<div id="r-avant"><div class="section-head"><h2>Factures d'avant SkanFact en retard</h2></div>
+          <p class="small muted">Importées de ton ancien logiciel : la relance rappelle leur numéro, leur date et ce qui reste dû, sans lien ni PDF (elles n'ont pas été faites dans SkanFact).${avAttente ? ` ${avAttente > 1 ? `${avAttente} relancées attendent leur réponse.` : '1 relancée attend sa réponse.'}` : ''}</p>
+          ${avGroupes.length ? `<table class="list rl-t rl-clients"><colgroup><col class="c-cl"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup><thead><tr><th>Client</th><th class="r">Plus grand retard</th><th class="r">Reste à payer</th><th>Dernière relance</th><th></th></tr></thead><tbody>${avGroupes.map(ligneAvant).join('')}</tbody></table>` : ''}</div>` : ''}
         ${attente.length ? `<div id="r-attente"><div class="section-head"><h2>Relancées, en attente de réponse ${info('rel.attente')}</h2></div><table class="list rl-t"><colgroup><col class="c-fac"><col class="c-cli"><col class="c-ech"><col class="c-ret"><col class="c-reste"><col class="c-der"><col class="c-act"></colgroup>${headFixed}<tbody>${attentePage.rows.map(row).join('')}</tbody></table>${pagerBar(attentePage.pg, { noun: 'facture' })}</div>` : ''}
         ${litiges.length ? `<div id="r-litiges"><div class="section-head"><h2>Contestées par le client ${info('rel.litige')}</h2></div><div class="scroll-x"><table class="list compact" id="litiges-t"><thead><tr><th>Facture</th><th>Client</th><th class="r">Retard</th><th class="r">Reste</th><th>Ce que dit le client</th><th></th></tr></thead><tbody>
           ${litiges.map(x => `<tr data-litige="${h(x.doc.id)}"><td class="nw"><strong><a href="#/doc/${h(x.doc.id)}">${h(x.doc.number)}</a></strong></td><td>${h(nomClientPiece(x.doc))}</td><td class="r nw">${pl(x.daysLate, 'jour')}</td>
@@ -15486,6 +15502,7 @@
         if (g.factures.length === 1) sendReminder(g.factures[0]); else relanceClientForm(g, draw);
       });
       $$('[data-releve]').forEach(b => b.onclick = () => releveForm(b.dataset.releve));
+      $$('[data-rel-avant]').forEach(b => b.onclick = () => { const g = avGroupes.find(x => x.clientId === b.dataset.relAvant); if (g) relanceClientForm(g, draw); });
       // `if (e.target.closest('button')) return` comme les sept autres liaisons de ligne : sans lui,
       // un bouton posé DANS la ligne agit ET fait quitter la page. « Attestation reçue » cochait la
       // case puis emmenait sur la facture — on ne voyait jamais que c'était noté.
@@ -15882,7 +15899,7 @@
       const a = cs.closest('a'); if (a) a.dataset.tip = 'Caisse' + (ouverte ? ' · ouverte' : '');
     }
     const rel = $('#nav-relances');
-    if (rel) { const n = C.overdueInvoices(data, company()).filter(C.aRelancer).length; rel.hidden = !n; rel.textContent = n > 99 ? '99+' : n; ton(rel, 'attire', `${n} à faire`); }
+    if (rel) { const n = nARelancer(); rel.hidden = !n; rel.textContent = n > 99 ? '99+' : n; ton(rel, 'attire', `${n} à faire`); }
     const ct = $('#nav-contrats');
     if (ct) { const n = C.dueRecurrences(data).length; ct.hidden = !n; ct.textContent = n; }
     const ach = $('#nav-achats');

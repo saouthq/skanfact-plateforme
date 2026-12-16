@@ -24338,10 +24338,10 @@ prouver 'listesprix 1.282 c : un prix nul compte comme un prix négocié' module
   '.filter(x => x.itemId && Number(x.prix) > 0).map(x => x.itemId)' '.filter(x => x.itemId).map(x => x.itemId)' \
   'l'"'"'en-tête, les quatre chiffres sur les listes en vigueur, l'"'"'état de chaque liste ; au téléphone rien ne déborde'
 prouver 'relances 1.283 a : les chiffres suivent la recherche' modules/socle/ecrans/entreprise/app-1.js \
-  'const enCours = all.filter(C.aRelancer);' 'const enCours = od;' \
+  'const enCours = all.filter(C.aRelancer).concat(avAll.filter(C.aRelancer));' 'const enCours = od.concat(avOd);' \
   'l'"'"'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
 prouver 'relances 1.283 b : « Plus de 45 jours » compte aussi les retards plus courts' modules/socle/ecrans/entreprise/app-1.js \
-  'const vieux = all.filter(x => !x.snoozed && x.level === 3);' 'const vieux = all.filter(x => !x.snoozed && x.level >= 2);' \
+  'const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);' 'const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level >= 2);' \
   'l'"'"'en-tête, les quatre chiffres sur toutes les factures ; la recherche ne les change pas ; au téléphone rien ne déborde'
 prouver 'relances 1.283 c : « Échéances sous 7 jours » ne mène pas à sa section' modules/socle/ecrans/entreprise/app-1.js \
   'if (cible) cible.scrollIntoView(' 'if (cible && 0) cible.scrollIntoView(' \
@@ -24610,14 +24610,14 @@ prouver 'relances 1.293 h : le chiffre du menu garde l'"'"'ancien compte' module
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
 prouver 'relances 1.293 i : la relance groupée se note aussi sur la facture décochée' modules/socle/ecrans/entreprise/app-1.js \
   '        choisies().forEach(x => {
-          const s = docById(x.doc.id); if (!s) return;' '        g.factures.forEach(x => {
-          const s = docById(x.doc.id); if (!s) return;' \
+          const s = x.avant || docById(x.doc.id); if (!s) return;' '        g.factures.forEach(x => {
+          const s = x.avant || docById(x.doc.id); if (!s) return;' \
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
 prouver 'relances 1.293 j : un message retouché à la main se refait au changement de ton' modules/socle/ecrans/entreprise/app-1.js \
   '        if (corps.value === genere.body) corps.value = n.body;' '        corps.value = n.body;' \
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
 prouver 'relances 1.293 k : « Plus de 45 jours » oublie la facture qui attend sa réponse' modules/socle/ecrans/entreprise/app-1.js \
-  'const vieux = all.filter(x => !x.snoozed && x.level === 3);' 'const vieux = enCours.filter(x => x.level === 3);' \
+  'const vieux = all.concat(avAll).filter(x => !x.snoozed && x.level === 3);' 'const vieux = enCours.filter(x => x.level === 3);' \
   'relancer un client pour toutes ses factures d'"'"'un message, puis attendre sa réponse une semaine ; le menu dit le même chiffre'
 # 1.294.0 — la caisse jouée comme une épicière (docs/revue-modules.md, « La caisse »).
 prouver 'caisse 1.294 a : le premier chiffre du comptage se perd (rien n'"'"'a le focus)' modules/socle/ecrans/entreprise/app-2.js \
@@ -36952,6 +36952,26 @@ prouver $'V10NL la photo pas partie sans son nom ni sa raison' modules/socle/ecr
 prouver $'V10NM le renvoi compté dans un autre lot que celui du dossier' modules/socle/ecrans/entreprise/app-1.js \
   $'    const lot = o.lot || new Date().toISOString();' $'    const lot = new Date().toISOString();' \
   $'une photo pas partie se nomme, avec sa raison, et se renvoie seule'
+
+# ── 1.390.316 : les factures d'avant SkanFact se relancent ──
+prouver $'V10NN une facture d\'avant sans échéance comptée en retard' modules/socle/moteur/core-2.js \
+  $'filter(v => Number(v.reste) > 0.0005 && v.dueDate && v.dueDate < t).map(v => {\n      const daysLate' $'filter(v => Number(v.reste) > 0.0005 && (!v.dueDate || v.dueDate < t)).map(v => {\n      const daysLate' \
+  $'seules les échues et pas soldées'
+prouver $'V10NO une facture d\'avant relancée cette semaine relancée encore' modules/socle/moteur/core-2.js \
+  $'      const attente = !!remontre && remontre > t;\n      return { doc: { id: v.id' $'      const attente = false;\n      return { doc: { id: v.id' \
+  $'seules les échues et pas soldées'
+prouver $'V10NP la relance pas notée sur la facture d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'          const s = x.avant || docById(x.doc.id); if (!s) return;' $'          const s = docById(x.doc.id); if (!s) return;' \
+  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+prouver $'V10NQ le menu des Relances qui ne compte pas les factures d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $' + C.relancesAvant(data).filter(C.aRelancer).length; }' $'; }' \
+  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+prouver $'V10NR « Plus de 45 jours » sans les factures d\'avant' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const vieux = all.concat(avAll).filter(' $'      const vieux = all.filter(' \
+  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
+prouver $'V10NS la page vide quand seules des factures d\'avant sont en retard' modules/socle/ecrans/entreprise/app-1.js \
+  $'      const rienDuTout = !all.length && !avAll.length && ' $'      const rienDuTout = !all.length && ' \
+  $'Sonia relance le Café du Port pour ses deux factures d\'avant échues'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

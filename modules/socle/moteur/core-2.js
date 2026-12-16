@@ -4859,6 +4859,22 @@
       .sort((a, b) => (a.snoozed ? 1 : 0) - (b.snoozed ? 1 : 0) || b.daysLate - a.daysLate);
   }
   const RELANCE_ATTENTE = 7;
+  // (1.390.316) Les factures d'AVANT SkanFact échues et impayées, à relancer comme les autres (même ton selon le retard,
+  // même attente d'une semaine après une relance, même message) : sous la forme d'`overdueInvoices` (`doc` porte le numéro,
+  // les dates, le client), pour que `relancesParClient` et `relanceGroupee` les prennent telles quelles. `avant` : la
+  // facture d'avant elle-même, où la relance se note. Sans échéance, elle n'est pas en retard (rien n'invente une date).
+  function relancesAvant(data, todayIso) {
+    const t = todayIso || today();
+    return (data.ventesAvant || []).filter(v => Number(v.reste) > 0.0005 && v.dueDate && v.dueDate < t).map(v => {
+      const daysLate = daysBetween(v.dueDate, t);
+      const reminders = v.reminders || [];
+      const last = reminders.length ? reminders[reminders.length - 1] : null;
+      const remontre = last && last.date ? addDays(last.date, RELANCE_ATTENTE) : '';
+      const attente = !!remontre && remontre > t;
+      return { doc: { id: v.id, number: v.number || 'sans numéro', date: v.date, dueDate: v.dueDate, clientId: v.clientId, currency: v.currency, subject: v.subject || '' }, avant: v,
+        remaining: round3(Number(v.reste)), daysLate, level: reminderLevel(daysLate), reminders, lastReminder: last, snoozed: false, attente, remontre: attente ? remontre : '', litige: null };
+    }).sort((a, b) => b.daysLate - a.daysLate);
+  }
   // Ce qu'il faut relancer AUJOURD'HUI : ni reporté, ni relancé il y a moins d'une semaine. Le chiffre du menu, celui de
   // la page et sa liste passent tous par ici (un compteur et la liste qu'il annonce : la même fonction).
   // (1.321.0) Une facture que le client CONTESTE ne se relance pas : on ne réclame pas ce qu'on discute. Elle reste due et en
@@ -7866,7 +7882,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
