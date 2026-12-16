@@ -29737,7 +29737,7 @@ prouver $'jour1 1.371.0 l : un n° CNSS mal écrit entre tel quel' modules/socle
   $'        r.salaries.forEach(x => { if (false && x.cnss) { x.cnssIllisible = x.cnss; x.cnss = \'\'; } });' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 m : « Exporter le lettrage » sort le grand livre' modules/socle/ecrans/cabinet/app-2.js \
-  $'        .filter(e => s.onglet !== \'lettrage\' || String(e.account || \'\').startsWith(s.compte || compteRoleCl(livresState.livre, \'clients\') || \'411\'));' \
+  $'        .filter(e => s.onglet !== \'lettrage\' || String(e.account || \'\').startsWith(s.compte || compteRoleCl(livresState.livre, \'clients\') || compteAuPlan(livresState.livre, \'411\')));' \
   $'        ;' \
   $'un client créé demande son début de mission, sa fiche dit par où commencer, ses salariés et ses biens se collent'
 prouver $'jour1 1.371.0 n : « À voir » ne groupe plus les débuts de mission' modules/socle/ecrans/cabinet/app-1.js \
@@ -36435,7 +36435,7 @@ prouver $'V10IG la fiche ne garde pas les rôles du cabinet' modules/socle/ecran
   $'(await api.saveDossier(dossier.id, { planCabinet: plan })).state;' \
   $'le plan du cabinet : ses comptes'
 prouver $'V10IH le lettrage s\'ouvre sur 411 malgré le compte clients du cabinet' modules/socle/ecrans/cabinet/app-1.js \
-  $'const c411 = compteRoleCl(livresState.livre, \'clients\') || \'411\';' \
+  $'const c411 = compteRoleCl(livresState.livre, \'clients\') || compteAuPlan(livresState.livre, \'411\');' \
   $'const c411 = \'411\';' \
   $'le plan du cabinet : ses comptes'
 prouver $'V10II le cumul compte les écritures d\'après la veille de la mission' modules/socle/moteur/compta-1.js \
@@ -36777,6 +36777,20 @@ prouver $'V10LQ « payées » choisi par la personne, ignoré' modules/socle/mot
 prouver $'V10LR l\'onglet « Avant SkanFact » de la fiche du client caché' modules/socle/ecrans/entreprise/app-1.js \
   $'id !== \'avant\' || avant.liste.length' $'id !== \'avant\'' \
   $'Amira importe son registre Excel'
+
+# (1.390.299) Les trois défauts remontés au Cabinet sur un plan à six chiffres (tests/web/cabinet-formats-1390-299.test.ts).
+prouver $'V10LS les comptes proposés gardent le format du plan (436600, 401000)' modules/socle/ecrans/cabinet/app-1.js \
+  $'return plan.filter(x => x.length === L && x.startsWith(c)).sort()[0] || c.padEnd(L, \'0\');' $'return c;' \
+  $'face à la pièce : 436600 et 401000'
+prouver $'V10LT la pièce suivante tirée de la facture d\'un seul fournisseur' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (tiers.size < 2) return \'\';' $'if (tiers.size < 1) return \'\';' \
+  $'face à la pièce : 436600 et 401000'
+prouver $'V10LU « à le client » dans le classeur' modules/socle/ecrans/cabinet/app-1.js \
+  $'const aQui = q => (/^le client$/i.test(String(q)) ? \'au client\' : `à ${q}`);' $'const aQui = q => `à ${q}`;' \
+  $'face à la pièce : 436600 et 401000'
+prouver $'V10LV la caisse proposée en « 54 » dans un plan à six chiffres' modules/socle/ecrans/cabinet/app-2.js \
+  $'return c ? String(c.compte) : compteAuPlan(livresState.livre, \'54\'); };' $'return c ? String(c.compte) : \'54\'; };' \
+  $'face à la pièce : 436600 et 401000'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -95,7 +95,7 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     const texte = await r.text();
     return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
   };
-  const net = (x: string) => x.replace(/[\s  ]+/g, ' ').trim();
+  const net = (x: string) => x.replace(/[\s\u202f\u00a0]+/g, ' ').trim();
   const plusTard = async (p: Page) => {
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
       await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
@@ -167,10 +167,10 @@ describe('importer des achats avec l\'IA, à la souris', () => {
     const achats = (await objets()).filter((o) => o.collection === 'purchases' && o.cle !== 'av12').map((o) => o.contenu);
     const fournisseurs = (await objets()).filter((o) => o.collection === 'suppliers').map((o) => o.contenu);
     expect(fournisseurs.map((s) => s.name).sort()).toEqual(['FONTANA EVENTS', 'Le Glacon', 'STE GLOBAL QUINCAILLERIE']);
-    const global = achats.find((a) => a.number === 'FA-881') as Record<string, any>;
+    const global = achats.find((a) => a.number === 'FA-881') as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(global.supplierId).toBe(fournisseurs.find((s) => s.name === 'STE GLOBAL QUINCAILLERIE')?.id);
     expect(global.payments.map((r: Record<string, unknown>) => [r.date, r.accountId, r.method])).toEqual([['2026-10-01', 'biat', 'virement']]);
-    expect((achats.find((a) => a.number === 'F 2026/77') as Record<string, any>).payments).toEqual([]);
+    expect((achats.find((a) => a.number === 'F 2026/77') as Record<string, any>).payments).toEqual([]); // eslint-disable-line @typescript-eslint/no-explicit-any
     await p.screenshot({ path: path.join(PHOTOS, 'import-achats-ia-importes.png') });
 
     // « Annuler » : les deux achats et les deux fournisseurs qui venaient de naître s'en vont.

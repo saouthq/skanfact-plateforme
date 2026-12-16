@@ -1103,7 +1103,7 @@
   // Aucun relevé : l'écran montre la page qu'il deviendra (grisée), et le geste qui la remplit (règle des maquettes).
   function banqueVide(dossier, mois, releves) {
     const L = livresState.livre;
-    const compte = (dossier.banque || {}).compte || compteRoleCl(livresState.livre, 'banque') || '532';
+    const compte = (dossier.banque || {}).compte || compteRoleCl(livresState.livre, 'banque') || compteAuPlan(livresState.livre, '532');
     const lignesAp = n => Array.from({ length: n }, (_, i) => `<div class="apx-l"><span class="apx-b"></span><span class="t"><span class="apx-b"></span><span class="apx-b"></span></span><span class="apx-b" style="width:${60 + (i * 17) % 30}%;justify-self:end"></span></div>`).join('');
     const nb = KC.lignesBancaires(L, compte).length;
     const nomBq = (dossier.banque || {}).banque || ((releves || [])[0] || {}).banque || '';
@@ -1576,7 +1576,7 @@
       apres: () => {
         const suivante = suivanteBq(dossier, R, l.id) || l.id;
         banqueState.sel = suivante;
-        banqueState.annonce = { sel: suivante, msg: `« ${String(l.libelle || 'Ligne du relevé').slice(0, 40)} » : demandée à ${contactBq(dossier) || 'le client'} ; elle attend sa réponse${suivante !== l.id ? ' ; la ligne suivante est choisie' : ''}.`, defaire: null };
+        banqueState.annonce = { sel: suivante, msg: `« ${String(l.libelle || 'Ligne du relevé').slice(0, 40)} » : demandée ${aQui(contactBq(dossier) || 'le client')} ; elle attend sa réponse${suivante !== l.id ? ' ; la ligne suivante est choisie' : ''}.`, defaire: null };
         drawLivres(root, dossier);
       }
     });
@@ -2181,7 +2181,7 @@
     const s = livresState;
     const banques = (S.banques && typeof S.banques === 'object') ? S.banques : {};
     const comptes = (s.livre.plan || []).map(c => c.compte).filter(c => /^5/.test(c)).sort();
-    const defaut = (dossier.banque || {}).compte || comptes[0] || compteRoleCl(livresState.livre, 'banque') || '532';
+    const defaut = (dossier.banque || {}).compte || comptes[0] || compteRoleCl(livresState.livre, 'banque') || compteAuPlan(livresState.livre, '532');
     let lu = null;
     const fermer = () => { banqueState.importer = false; drawLivres(root, dossier); };
     // (1.215.0, la maquette) Le relevé attendu se nomme (celui du mois qui suit le dernier de ce compte) ; la page a deux
@@ -2256,7 +2256,7 @@
           // Le verdict juge le BOUCLAGE : sans compte, `releveValide` refuse avant de compter, et le
           // verdict ne pouvait jamais dire « juste » (vu au guide, 10.14.1). Le compte manquant a son
           // propre refus, à l'import.
-          const juste = !!(lu && (lu.lignes || []).length && v('fin') && KC.releveValide({ compte: v('compte') || compteRoleCl(livresState.livre, 'banque') || '532',
+          const juste = !!(lu && (lu.lignes || []).length && v('fin') && KC.releveValide({ compte: v('compte') || compteRoleCl(livresState.livre, 'banque') || compteAuPlan(livresState.livre, '532'),
             soldeDebut: KC.nombreDepuisCsv(v('debut')), soldeFin: KC.nombreDepuisCsv(v('fin')), lignes: lu.lignes }).ok);
           // Lu dans le fichier, la phrase tient sur UNE ligne : sur deux, elle poussait « Choisir le
           // fichier… » au moment où le relevé se lisait (H-E1).
@@ -2350,7 +2350,7 @@
                 <div><small>Ce fichier</small><b>${esc(moisLong(du.slice(0, 7)))} · ${esc(pl(lignes.length, 'mouvement'))}</b><small>du ${esc(fmtJour(du))} au ${esc(fmtJour(au))}</small></div></div>
               <ul class="bqk-ok"><li>${svgBq(BQ_IC.ok, 14)}<span>le fichier est bien un relevé${banqueNom ? ` ${esc(deBanqueBq(banqueNom))}` : ''}, ${esc(compte)}</span></li>
                 ${doubles ? `<li class="ko">${svgBq(BQ_IC.alerte, 14)}<span>${esc(pl(doubles, 'ligne déjà importée', 'lignes déjà importées'))}</span></li>` : `<li>${svgBq(BQ_IC.ok, 14)}<span>aucun doublon</span></li>`}</ul>
-              <div class="cp-gestes"><button type="button" class="btn btn-primary" id="rv-dabord">Importer d'abord celui ${esc(deMois(trou[0]))}…</button>${!dossier.manual ? `<button type="button" class="btn" id="rv-demander">Le demander à ${esc(contact)}</button>` : ''}<button type="button" class="btn btn-ghost" id="rv-forcer">L'importer quand même</button></div></div>` : '');
+              <div class="cp-gestes"><button type="button" class="btn btn-primary" id="rv-dabord">Importer d'abord celui ${esc(deMois(trou[0]))}…</button>${!dossier.manual ? `<button type="button" class="btn" id="rv-demander">Le demander ${esc(aQui(contact))}</button>` : ''}<button type="button" class="btn btn-ghost" id="rv-forcer">L'importer quand même</button></div></div>` : '');
           rootModal.classList.toggle('bqi-bloque', !!htmlTrou);
           const zoneT = $('#rv-trou-z', rootModal);
           if (zoneT && zoneT.dataset.h !== htmlTrou) { zoneT.innerHTML = htmlTrou; zoneT.dataset.h = htmlTrou; }
@@ -2914,9 +2914,9 @@
   const tauxDeSx = e => { if (lignesTvaSx(e).length > 1) return 'mixte'; const h = htSx(e) || sommeSx(e, /^[26]/, 'credit'), t = Math.abs(tvaSx(e)); return h > 0 && t > 0 ? String(Math.round(t * 1000 / h) / 10) : 'sans'; };
   const journalAchatsSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(AC|HA)|achat/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : 'AC'; };
   // (1.342.0) Un ticket payé en espèces : sa caisse (le premier compte 54 du plan du dossier, sinon 54) et son journal.
-  const compteCaisseSx = () => { const r = compteRoleCl(livresState.livre, 'caisse'); if (r && r !== '54') return r; const c = ((livresState.livre && livresState.livre.plan) || []).find(x => /^54/.test(String(x.compte))); return c ? String(c.compte) : '54'; };
+  const compteCaisseSx = () => { const r = compteRoleCl(livresState.livre, 'caisse'); if (r && r !== '54') return r; const c = ((livresState.livre && livresState.livre.plan) || []).find(x => /^54/.test(String(x.compte))); return c ? String(c.compte) : compteAuPlan(livresState.livre, '54'); };
   // (1.390.282) Le compte des fournisseurs : celui du cabinet (40100000) quand il l'a dit, sinon 401.
-  const c401Sx = () => compteRoleCl(livresState.livre, 'fournisseurs') || '401';
+  const c401Sx = () => compteRoleCl(livresState.livre, 'fournisseurs') || compteAuPlan(livresState.livre, '401');
   const journalCaisseSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(CA|CAI)|caisse/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : journalBanqueSx(); };
   const journalBanqueSx = () => { const j = ((livresState.livre && livresState.livre.journaux) || []).find(x => /^(BQ|BAN)|banque/i.test(`${x.code} ${x.libelle || ''}`)); return j ? j.code : 'BQ'; };
   const fichierSx = x => (x.p ? x.p.fichier : x.doc ? x.doc.fichier : null) || { nom: x.titre || 'pièce', type: '' };
@@ -2986,6 +2986,12 @@
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.piece).localeCompare(String(b.piece))).pop();
     if (!der) return '';
     const m = /^(.*?)(\d+)$/.exec(String(der.piece));
+    // (1.390.299, remonté : « EN-2026-0419 » proposé pour un nouveau fournisseur, la suite de la facture du précédent) Une
+    // série n'est celle du JOURNAL que si elle sert à plusieurs fournisseurs ; tapé comme pièce, le numéro de la facture d'un
+    // fournisseur n'a de suite que chez lui. Sinon rien ne se propose : une case vide plutôt qu'un numéro faux.
+    const meme = e => { const x = /^(.*?)(\d+)$/.exec(String(e.piece || '')); return x && x[1] === m[1] && x[2].length === m[2].length; };
+    const tiers = new Set(ecrituresSx().filter(e => e.journal === journal && e.source !== 'skanfact' && e.source !== 'an' && meme(e)).map(e => nomTiersSx(e) || ''));
+    if (tiers.size < 2) return '';
     let n = Number(m[2]) + 1, p = '';
     for (let i = 0; i < 50; i++, n++) { p = `${m[1]}${String(n).padStart(m[2].length, '0')}`; if (!pris.has(p)) break; }
     return p;
@@ -3250,7 +3256,7 @@
     const r = E.lignes.map(l => `<tr><td class="mono">${esc(l.compte || '—')}</td><td>${esc(nomC(l.compte, l))}</td><td class="r">${l.debit ? esc(dtSx(l.debit)) : ''}</td><td class="r">${l.credit ? esc(dtSx(l.credit)) : ''}</td></tr>`).join('');
     // (1.342.0) Payée en espèces : le règlement en caisse se montre sous l'achat, comme celui du relevé.
     const ca = !paye && f.especes && !f.devise && !f.avoir && E.ttc > 0 ? `<tr class="bq"><td class="mono">${esc(f.c40 || c401Sx())}</td><td>Règlement en espèces${f.date ? ` du ${esc(jjmm(f.date))}` : ''}</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(compteCaisseSx())}</td><td>Caisse</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
-    const b = paye ? `<tr class="bq"><td class="mono">${esc(f.c40 || c401Sx())}</td><td>Règlement du ${esc(jjmm(banque.l.date))} · rapproché</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(banque.R.compte || '532')}</td><td>${esc(banque.R.banque || 'Banque')}</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
+    const b = paye ? `<tr class="bq"><td class="mono">${esc(f.c40 || c401Sx())}</td><td>Règlement du ${esc(jjmm(banque.l.date))} · rapproché</td><td class="r">${esc(dtSx(E.ttc))}</td><td></td></tr><tr class="bq"><td class="mono">${esc(banque.R.compte || compteRoleCl(livresState.livre, 'banque') || compteAuPlan(livresState.livre, '532'))}</td><td>${esc(banque.R.banque || 'Banque')}</td><td></td><td class="r">${esc(dtSx(E.ttc))}</td></tr>` : '';
     return r + b + ca;
   }
 
@@ -3337,12 +3343,12 @@
     const cc = confianceChiffreeSx(x, tiers);
     const chiffre = cc.tout ? `${pl(cc.tout, `pièce de ${qui} déjà vérifiée`, `pièces de ${qui} déjà vérifiées`)} en ${livresState.annee}${cc.four ? `, dont ${cc.four} de ${tiers}` : ''}.` : '';
     const gestes = enSaisie ? `<span class="fd-qui" id="sx-qui-verifie">${esc(rev)} la vérifie</span>`
-      : `<button type="button" class="btn${ko ? '' : ' btn-primary'}" id="sx-verifiee">Marquer vérifiée${ko ? '' : ' <kbd>↵</kbd>'}</button>${dossier.manual ? '' : `<button type="button" class="btn${ko ? ' btn-primary' : ''}" id="sx-corriger">Corriger…${ko ? ' <kbd>↵</kbd>' : ''}</button><button type="button" class="btn" id="sx-demander">Demander à ${esc(qui)}</button>`}`;
+      : `<button type="button" class="btn${ko ? '' : ' btn-primary'}" id="sx-verifiee">Marquer vérifiée${ko ? '' : ' <kbd>↵</kbd>'}</button>${dossier.manual ? '' : `<button type="button" class="btn${ko ? ' btn-primary' : ''}" id="sx-corriger">Corriger…${ko ? ' <kbd>↵</kbd>' : ''}</button><button type="button" class="btn" id="sx-demander">Demander ${esc(aQui(qui))}</button>`}`;
     return `<div class="sx-fi" id="sx-fiche"><div class="sx-fi-t"><div><b>${esc(tiers || e.libelle || 'Achat')}${x.lu && x.lu.numero ? ` · ${esc(x.lu.numero)}` : ''}</b><small>saisie par ${esc(qui)} le ${esc(jjmm(e.date))} dans SkanFact · ${esc(e.piece || '')}</small></div><span class="cl-st ${conf ? 'gris' : 'ambre'}">${esc(x.sx.mot)}</span></div>
       <div class="sx-qui"><span class="sx-pers" aria-hidden="true">${esc(qui.slice(0, 1).toUpperCase())}</span><span><b>${esc(qui)} l'a saisie elle-même</b><small>la pièce est rangée dans son achat · l'écriture est ${e.statut === 'validee' ? 'validée' : 'au brouillard'} : elle suit son achat, ${esc(qui)} la corrige dans SkanFact</small></span></div>
       ${conf ? `<p class="sx-aide">Tu as dit de ne plus vérifier les factures de ${esc(tiers)} : la marquer vérifiée suffit. <button type="button" class="cp-plus" id="sx-conf-non">Reprendre la vérification</button></p>` : ''}
       <ul class="sx-ck">${L.map(([t, titre, sous, droite, geste]) => `<li class="${t}"><i>${ic[t]}</i><span><b>${esc(titre)}</b><small>${esc(sous)}</small></span>${geste === 'certif' ? '<button type="button" class="cp-plus" id="sx-certif">Le préparer</button>' : droite ? `<span class="mono">${esc(droite)}</span>` : ''}</li>`).join('')}</ul>
-      ${ko ? `<p class="sx-refus" role="status">Un contrôle ne passe pas : « Corriger… » demande à ${esc(qui)} de corriger son achat, l'écriture suit ; puis la pièce se vérifie.</p>` : ''}
+      ${ko ? `<p class="sx-refus" role="status">Un contrôle ne passe pas : « Corriger… » demande ${esc(aQui(qui))} de corriger son achat, l'écriture suit ; puis la pièce se vérifie.</p>` : ''}
       <div class="sx-gestes">${gestes}</div>
       ${!conf && tiers && !ko && !enSaisie ? `<p class="sx-conf">${CL_IC.ok}<span>${chiffre ? `${esc(chiffre)} ` : ''}Ses factures de ${esc(tiers)} passent toujours ?</span><button type="button" class="cp-plus" id="sx-conf-oui">Ne plus me faire vérifier ${esc(tiers)}</button></p>` : ''}
       ${enSaisie ? '' : `<p class="sx-touches">${SX_IC.clavier}<span>${ko ? `<kbd>↵</kbd> demande la correction` : `<kbd>↵</kbd> marque vérifiée et ouvre la pièce suivante${esc(suivanteSx(x))}`}${dossier.manual ? '' : ' · <kbd>C</kbd> corriger'} · <kbd>Alt</kbd>+<kbd>→</kbd> la passe</span></p>`}</div>`;
@@ -3424,13 +3430,13 @@
         <span class="fl" aria-hidden="true">→</span>
         <div class="vers"><b>${esc(cap(moisLong(mP)))}</b><span class="r"><span>TVA déductible</span><b class="plus">${esc(dtSx(avantP))} → ${esc(dtSx(avantP + tva))}</b></span><span class="r" id="sx-mv-payer-p"><span>TVA à payer</span><b>${esc(aPayer(payP))} → ${esc(aPayer(payP - tva))}</b></span><span class="r"><span>l'écriture</span><b class="mono">${esc(e.piece || '')} · ${esc(jjmm(lu.date))}</b></span>${depotTxt ? `<span class="mu" id="sx-mv-depot">${esc(cap(moisLong(mP)))} ${esc(depotTxt)}</span>` : ''}</div></div>
       <ul class="sx-ck"><li class="${declE ? 'info' : 'ok'}"><i>${declE ? 'i' : CL_IC.ok}</i><span><b>${esc(cap(moisLong(mE)))} ${declE ? 'est déposé' : 'n\'est pas déposé'}</b><small>${declE ? `rien de déclaré ne se réécrit : la contre-passation se date du ${esc(jjmm(cp))}, dans le mois de la pièce` : 'rien de déclaré ne change'}</small></span></li>
-        ${client ? `<li class="info"><i>i</i><span><b>${esc(e.piece || 'L\'écriture')} suit l'achat de ${esc(qui)}</b><small>elle ne se change pas dans les livres : ${esc(qui)} corrige la date dans SkanFact, et l'écriture suit${declE ? ` (${esc(moisLong(mE))} étant déposé, SkanFact la régularise au mois de la pièce)` : ''}</small></span></li>`
+        ${client ? `<li class="info"><i>i</i><span><b>${esc(e.piece || 'L\'écriture')} suit l'achat ${esc(deQui(qui))}</b><small>elle ne se change pas dans les livres : ${esc(qui)} corrige la date dans SkanFact, et l'écriture suit${declE ? ` (${esc(moisLong(mE))} étant déposé, SkanFact la régularise au mois de la pièce)` : ''}</small></span></li>`
           : `<li class="ok"><i>${CL_IC.ok}</i><span><b>${e.statut === 'validee' ? `${esc(e.piece || 'L\'écriture')} se contre-passe au ${esc(jjmm(cp))}, et s'écrit à nouveau au ${esc(jjmm(lu.date))}` : `${esc(e.piece || 'L\'écriture')} est au brouillard : sa date passe au ${esc(jjmm(lu.date))}`}</b><small>${e.statut === 'validee' ? 'une écriture validée ne se modifie pas : elle se contre-passe' : 'rien n\'est encore validé : elle se corrige'}</small></span></li>`}</ul>
       ${bloque ? `<p class="sx-refus" role="status">${esc(bloque)}</p>` : ''}
-      ${demDate ? `<p class="sx-attend" id="sx-date-demandee" role="status">${CL_IC.ok}<span><b>Demandée à ${esc(qui)} le ${esc(jjmm(KC.jourDeLInstant(demDate.demandeeLe)))}</b> : elle corrige la date dans SkanFact, l'écriture suit. ${esc(e.piece || 'L\'écriture')} reste au brouillard d'ici là.</span></p>` : ''}
-      <div class="sx-gestes">${enSaisie ? `<span class="fd-qui" id="sx-qui-verifie">${esc(rev)} ${client ? `la demande à ${esc(qui)}` : 'la déplace'}</span>` : `${client ? (dossier.manual ? '' : demDate ? `<button type="button" class="btn" id="sx-demander-date">Relancer ${esc(qui)}</button>` : `<button type="button" class="btn btn-primary" id="sx-demander-date">Demander à ${esc(qui)} de la dater du ${esc(jjmm(lu.date))} <kbd>↵</kbd></button>`)
+      ${demDate ? `<p class="sx-attend" id="sx-date-demandee" role="status">${CL_IC.ok}<span><b>Demandée ${esc(aQui(qui))} le ${esc(jjmm(KC.jourDeLInstant(demDate.demandeeLe)))}</b> : elle corrige la date dans SkanFact, l'écriture suit. ${esc(e.piece || 'L\'écriture')} reste au brouillard d'ici là.</span></p>` : ''}
+      <div class="sx-gestes">${enSaisie ? `<span class="fd-qui" id="sx-qui-verifie">${esc(rev)} ${client ? `la demande ${esc(aQui(qui))}` : 'la déplace'}</span>` : `${client ? (dossier.manual ? '' : demDate ? `<button type="button" class="btn" id="sx-demander-date">Relancer ${esc(qui)}</button>` : `<button type="button" class="btn btn-primary" id="sx-demander-date">Demander ${esc(aQui(qui))} de la dater du ${esc(jjmm(lu.date))} <kbd>↵</kbd></button>`)
         : `<button type="button" class="btn btn-primary" id="sx-deplacer"${bloque ? ' disabled' : ''}>Déplacer en ${esc(moisLong(mP))}${bloque ? '' : ' <kbd>↵</kbd>'}</button>`}<button type="button" class="btn" id="sx-verifiee" title="La date de l'écriture est la bonne : la pièce est vérifiée">Laisser en ${esc(moisLong(mE))}</button>`}</div>
-      ${enSaisie || demDate ? '' : `<p class="sx-touches">${SX_IC.clavier}<span><kbd>↵</kbd> ${client ? `demande la date à ${esc(qui)} et ouvre la pièce suivante` : `déplace et ouvre la pièce suivante${esc(suivanteSx(x))}`} · <kbd>Alt</kbd>+<kbd>→</kbd> la passe${client || declE ? '' : ` · la déclaration ${esc(deMois(mE))} se recalcule seule`}</span></p>`}</div>`;
+      ${enSaisie || demDate ? '' : `<p class="sx-touches">${SX_IC.clavier}<span><kbd>↵</kbd> ${client ? `demande la date ${esc(aQui(qui))} et ouvre la pièce suivante` : `déplace et ouvre la pièce suivante${esc(suivanteSx(x))}`} · <kbd>Alt</kbd>+<kbd>→</kbd> la passe${client || declE ? '' : ` · la déclaration ${esc(deMois(mE))} se recalcule seule`}</span></p>`}</div>`;
   }
 
   function ficheDoubleSx(dossier, x) {
@@ -3504,7 +3510,7 @@
           <div class="apx-2"><div class="apx-r apx-cad">${b2(30)}${[82, 64, 90, 58, 76, 70].map(b2).join('')}</div><div class="apx-r apx-cad">${[1, 2, 3, 4, 5].map(() => '<span class="apx-b" style="height:28px"></span>').join('')}</div></div></div>
           <div class="apx-c" id="sx-vide"><span class="apx-ic">${CL_IC.ok}</span><b>${esc(cap(moisLong(m)))} : aucune pièce à saisir pour l'instant</b>
             <p>${dossier.manual ? 'Ce dossier est tenu au cabinet : ses pièces se déposent dans son classeur, puis s\'ouvrent ici, en grand, face à leur fiche.' : `Quand ${esc(qui || 'le client')} photographie une facture ou un ticket dans SkanFact, la pièce arrive ici, en grand, face à sa fiche déjà remplie. Ses ventes et sa caisse arrivent seules au livre.`}${br ? ` ${esc(pl(br, 'écriture attend', 'écritures attendent'))} au brouillard.` : ''}</p>
-            ${dossier.manual ? '' : `<div class="cp-gestes"><button type="button" class="btn${fermeSx && fermeSx.clos ? '' : ' btn-primary'}" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` à ${esc(qui)}` : ''}</button></div>`}
+            ${dossier.manual ? '' : `<div class="cp-gestes"><button type="button" class="btn${fermeSx && fermeSx.clos ? '' : ' btn-primary'}" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` ${esc(aQui(qui))}` : ''}</button></div>`}
             ${fermeSx ? `<p class="ambre" id="sx-vide-ferme">${esc(fermeSx.texte)}</p>` : ''}
             <div class="cp-gestes"><button type="button" class="btn${dossier.manual && !(fermeSx && fermeSx.clos) ? ' btn-primary' : ''}" id="sx-vide-main"${fermeSx && fermeSx.tout ? ` disabled title="${esc(fermeSx.texte)}"` : ''}>Une écriture à la main</button><button type="button" class="btn" id="sx-vide-km"${fermeSx && fermeSx.tout ? ` disabled title="${esc(fermeSx.texte)}"` : ''}>Au kilomètre</button></div>
             ${faites || brAv ? `<span class="apx-mini" id="sx-vide-av">${esc(cap(moisLong(av)))} : ${esc(pl(faites, 'pièce saisie', 'pièces saisies'))}${brAv ? ` · ${esc(pl(brAv, 'écriture attend', 'écritures attendent'))} au brouillard` : ''}</span>` : ''}</div></div></div>`;
@@ -3513,7 +3519,7 @@
         <span>${dossier.manual ? 'Ce dossier est tenu au cabinet : ses pièces se déposent dans son classeur, puis s\'ouvrent ici, face à leur fiche.' : `Quand ${esc(qui || 'le client')} envoie une facture ou un ticket, la pièce arrive ici, en grand, face à sa fiche déjà remplie.`}${br ? ` ${esc(pl(br, 'écriture attend', 'écritures attendent'))} au brouillard.` : ''}</span>
         ${m ? (() => { const av = moisAvantSx(m), faites = (P.items || []).filter(y => (y.p || y.doc) && y.mois === av && y.etat[2] === 'ordre' && y.etat[1] !== 'en double').length, brAv = auBrouillardSx(av);
           return `<small class="sx-vide-av" id="sx-vide-av">${faites || brAv ? `${esc(cap(moisLong(av)))} : ${esc(pl(faites, 'pièce traitée', 'pièces traitées'))}${brAv ? ` · ${esc(pl(brAv, 'écriture attend', 'écritures attendent'))} au brouillard` : ''}. ` : ''}${dossier.manual ? '' : 'Ses ventes et sa caisse, saisies dans SkanFact, arrivent seules au livre.'}</small>`; })() : ''}</span>
-        ${dossier.manual || !m ? '' : `<button type="button" class="btn btn-sm" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` à ${esc(qui)}` : ''}</button>`}</div>`;
+        ${dossier.manual || !m ? '' : `<button type="button" class="btn btn-sm" id="sx-demander-mois">Demander les pièces ${esc(deMois(m))}${qui ? ` ${esc(aQui(qui))}` : ''}</button>`}</div>`;
     }
     if (!P.liste.some(x => x.k === sxState.sel)) sxState.sel = P.liste[0].k;
     const x = P.liste.find(y => y.k === sxState.sel);
@@ -3785,7 +3791,7 @@
       if (banque) {
         try {
           const r2 = await api.saisir(dossier.id, s.annee, { date: banque.l.date, journal: journalBanqueSx(), piece: '', libelle: `Règlement ${f.four} · ${banque.l.libelle}`.slice(0, 120), source: 'saisie', pieceJointe: null,
-            lignes: versLeLivreSx([{ compte: f.c40 || c401Sx(), libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: banque.R.compte || compteRoleCl(livresState.livre, 'banque') || '532', libelle: banque.l.libelle, debit: 0, credit: E.ttc }]) });
+            lignes: versLeLivreSx([{ compte: f.c40 || c401Sx(), libelle: `Règlement ${f.four}`, debit: E.ttc, credit: 0, tiers: f.four }, { compte: banque.R.compte || compteRoleCl(livresState.livre, 'banque') || compteAuPlan(livresState.livre, '532'), libelle: banque.l.libelle, debit: 0, credit: E.ttc }]) });
           s.livre = r2.livre;
           aValider.push(r2.id);
           const x2 = await api.rapprocher({ dossierId: dossier.id, annee: s.annee, releveId: banque.R.id, ligneId: banque.l.id, choix: { ecritureId: r2.id, ligne: 1, niveau: 'certain', date: K.today() } });
@@ -4055,7 +4061,7 @@
     on('#sx-deplacer', () => deplacerSx(root, dossier, x));
     on('#sx-corriger', () => corrigerSx(dossier, x));
     on('#sx-certif', () => certificatSx(dossier, x));
-    on('#sx-relancer', () => { if (x.p) redemanderPiece(x.p, dossier, async note => { try { await api.pieces.classer(dossier.id, x.p.id, false); await api.pieces.classer(dossier.id, x.p.id, true, 'illisible', note); } catch { /* déjà classée : la relance est partie */ } toast(`Relance envoyée à ${prenomCl(dossier.contact) || 'le client'}.`); await apresSx(root, dossier, x); }); });
+    on('#sx-relancer', () => { if (x.p) redemanderPiece(x.p, dossier, async note => { try { await api.pieces.classer(dossier.id, x.p.id, false); await api.pieces.classer(dossier.id, x.p.id, true, 'illisible', note); } catch { /* déjà classée : la relance est partie */ } toast(`Relance envoyée ${aQui(prenomCl(dossier.contact) || 'le client')}.`); await apresSx(root, dossier, x); }); });
     on('#sx-lisible', async () => { try { await declasserSx(dossier, x); sxState.saisir.add(x.k); await apresSx(root, dossier, { k: '' }); sxState.sel = x.k; redessinerSx(dossier, true, '#sx-four'); } catch (err) { toast(plainError(err), 'error'); } });
     on('#sx-demander-date', () => {
       const e = x.sx.e, qui = prenomCl(dossier.contact);
@@ -5470,7 +5476,7 @@
       if (e.source === 'skanfact' && e.origineType === 'encaissement' && !dossier.manual) {
         const total = (e.lignes || []).reduce((t, l) => t + (Number(l.debit) || 0), 0);
         const qui = prenomCl(dossier.contact) || 'ton client';
-        a.push({ icon: 'email', label: `C'est un doublon ? Le dire à ${qui}…`, hint: 'Ce règlement est déjà à ton livre : il le marque chez lui, et il quitte ton brouillard',
+        a.push({ icon: 'email', label: `C'est un doublon ? Le dire ${aQui(qui)}…`, hint: 'Ce règlement est déjà à ton livre : il le marque chez lui, et il quitte ton brouillard',
           run: () => questionForm(root, dossier, {
             ecritureId: e.id, periode: String(e.date).slice(0, 7), piece: e.piece || '', montant: total, attendu: 'confirmation',
             titre: `${e.journal || ''} ${e.piece || '(sans pièce)'}`.trim(), sous: `${fmtJour(e.date)} · ${e.libelle || ''}${total ? ` · ${money(total)}` : ''}`,
@@ -5658,10 +5664,10 @@
     if (au) au.onclick = async () => {
       au.disabled = true;
       try {
-        const r = await api.lettrageAuto({ dossierId: dossier.id, annee: s.annee, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || '411' });
+        const r = await api.lettrageAuto({ dossierId: dossier.id, annee: s.annee, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411') });
         s.livre = r.livre;
         const brl = r.auBrouillard > 0 ? ` ${pl(r.auBrouillard, 'ligne au brouillard', 'lignes au brouillard')} ne se lettre${r.auBrouillard > 1 ? 'nt' : ''} qu'une fois validée${r.auBrouillard > 1 ? 's' : ''}.` : '';
-        s.autoBilan = { dossier: dossier.id, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || '411', annee: s.annee, texte: r.poses.length
+        s.autoBilan = { dossier: dossier.id, compte: s.compte || compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411'), annee: s.annee, texte: r.poses.length
           ? `${pl(r.poses.length, 'lettre posée', 'lettres posées')} ; ${pl(r.restent, 'ligne validée reste ouverte', 'lignes validées restent ouvertes')}.${brl}`
           : `Rien à lettrer d'office : ${pl(r.restent, 'ligne validée ouverte', 'lignes validées ouvertes')}, aucune paire qui se solde sans ambiguïté.${brl}` };
         redraw();
@@ -5801,7 +5807,7 @@
       J && s.journal ? `journal ${s.journal}` : '',
       J && q ? `recherche « ${q} »` : '',
       s.onglet === 'grand-livre' && s.compte ? `compte ${s.compte}` : '',
-      s.onglet === 'lettrage' ? `compte ${s.compte || compteRoleCl(livresState.livre, 'clients') || '411'}` : '',
+      s.onglet === 'lettrage' ? `compte ${s.compte || compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411')}` : '',
       s.onglet === 'balance' && s.aux ? (s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients') : '',
       s.brouillard ? 'brouillards compris' : '',
     ].filter(Boolean);
@@ -5834,7 +5840,7 @@
       // celui du grand livre, capital et TVA compris, sous le nom « lettrage ».
       // (1.388.4, CABDECLARER-9) Le livre-journal exporte ce que l'écran GARDE (le journal choisi, la recherche) : la même fonction.
       : (s.onglet === 'lettrage' ? KC.journalDepuisLignes(lignes) : journalGarde(lignes).lj).pieces.flatMap(p => p.lignes.map(e => ({ ...e, numero: p.numero })))
-        .filter(e => s.onglet !== 'lettrage' || String(e.account || '').startsWith(s.compte || compteRoleCl(livresState.livre, 'clients') || '411'));
+        .filter(e => s.onglet !== 'lettrage' || String(e.account || '').startsWith(s.compte || compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411')));
     // `K.toCsvLine` échappe comme le reste du Cabinet : un libellé de facture contient un
     // point-virgule un jour sur dix, et un montant s'écrit à la virgule décimale.
     // Un montant et une date au format de l'app entreprise (C2) : les colonnes se reconnaissent à leur
@@ -5852,7 +5858,7 @@
       .join('\r\n') + '\r\n';
     const nomQ = String(s.q || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 24);
     const nom = [s.onglet === 'balance' ? `balance${s.aux ? `-${s.auxRole === 'fournisseurs' ? 'fournisseurs' : 'clients'}` : ''}` : GL ? `grand-livre${s.compte ? `-${s.compte}` : ''}`
-      : s.onglet === 'lettrage' ? `lettrage-${s.compte || compteRoleCl(livresState.livre, 'clients') || '411'}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
+      : s.onglet === 'lettrage' ? `lettrage-${s.compte || compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411')}` : `livre-journal${s.journal ? `-${s.journal}` : ''}${nomQ ? `-recherche-${nomQ}` : ''}`,
     periodeEnNom(s), s.brouillard ? 'avec-brouillards' : ''].filter(Boolean).join('-');
     const dit = `${ONGLETS_COMPTA[s.onglet] || 'Livre'} exporté · ${ceQueGardeLExport()} (${pl(rows.length, 'ligne')}).`;
     // (1.390.276, essai B n° 6) Le classeur Excel : les mêmes colonnes, lignes et total que le CSV, des montants qui sont des

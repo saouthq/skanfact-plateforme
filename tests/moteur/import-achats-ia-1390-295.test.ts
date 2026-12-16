@@ -12,10 +12,10 @@ import { describe, expect, it } from 'vitest';
 import { ecranDeLaPlateforme } from './v10.ts';
 
 type Ligne = Record<string, unknown>;
-type Plan = { lignes: { ou: string; statut: string; raisons: string[]; achat: Record<string, any>; fournisseur: string; fournisseurNeuf: boolean; jumeau: string }[]; fournisseursNeufs: { name: string; matricule: string }[] };
+type Plan = { lignes: { ou: string; statut: string; raisons: string[]; achat: Record<string, any>; fournisseur: string; fournisseurNeuf: boolean; jumeau: string }[]; fournisseursNeufs: { name: string; matricule: string }[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const core = ecranDeLaPlateforme('core.js') as {
   planImportAchats: (p: unknown, data: unknown, company: unknown, jour: string) => Plan;
-  appliquerImportAchats: (data: any, plan: Plan, choisis: number[], o?: { compte?: string }) => { fournisseurs: string[]; achats: string[] };
+  appliquerImportAchats: (data: any, plan: Plan, choisis: number[], o?: { compte?: string }) => { fournisseurs: string[]; achats: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
   purchaseTotals: (a: unknown, c: unknown) => { totalTTC: number; netToPay: number };
 };
 
@@ -73,24 +73,24 @@ describe('les lignes lues deviennent des achats', () => {
     expect(crees.fournisseurs).toHaveLength(1);
     expect(crees.achats).toHaveLength(2);
     const fontana = data.suppliers.find((s) => s.name === 'Fontana Events');
-    const neufs = data.purchases.filter((a) => crees.achats.includes(a.id)) as any[];
+    const neufs = data.purchases.filter((a) => crees.achats.includes(a.id)) as any[]; // eslint-disable-line @typescript-eslint/no-explicit-any
     expect(neufs.every((a) => a.supplierId === fontana?.id)).toBe(true);
-    expect(neufs.map((a) => [a.number, core.purchaseTotals(a, company).totalTTC, a.payments.map((r: any) => [r.date, r.amount, r.method, r.accountId])])).toEqual([
+    expect(neufs.map((a) => [a.number, core.purchaseTotals(a, company).totalTTC, a.payments.map((r: any) => [r.date, r.amount, r.method, r.accountId])])).toEqual([ // eslint-disable-line @typescript-eslint/no-explicit-any
       ['77', 1191, [['2026-10-12', 1191, 'virement', 'biat']]],
       ['78', 119, [['2026-10-01', 119, 'virement', 'biat']]],
     ]);
     // Sans compte choisi, rien ne se règle : la trésorerie ne bouge pas d'un paiement qu'on n'a pas situé.
     const autre = donnees();
     core.appliquerImportAchats(autre, core.planImportAchats({ lignes }, autre, company, '2026-12-16'), [0]);
-    expect((autre.purchases.at(-1) as any).payments).toEqual([]);
+    expect((autre.purchases.at(-1) as any).payments).toEqual([]); // eslint-disable-line @typescript-eslint/no-explicit-any
   });
 });
 
 // (1.390.298, décision du 16/12/2026) Les factures de vente d'avant SkanFact : une liste à part, jamais des pièces émises.
-type PlanV = { lignes: { ou: string; statut: string; raisons: string[]; vente: Record<string, any>; client: string; clientNeuf: boolean; jumeau: string }[]; clientsNeufs: { name: string; matricule: string }[] };
+type PlanV = { lignes: { ou: string; statut: string; raisons: string[]; vente: Record<string, any>; client: string; clientNeuf: boolean; jumeau: string }[]; clientsNeufs: { name: string; matricule: string }[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
 const ventes = ecranDeLaPlateforme('core.js') as {
   planImportVentesAvant: (p: unknown, data: unknown, jour: string, payees: boolean) => PlanV;
-  appliquerImportVentesAvant: (data: any, plan: PlanV, choisis: number[]) => { clients: string[]; ventes: string[] };
+  appliquerImportVentesAvant: (data: any, plan: PlanV, choisis: number[]) => { clients: string[]; ventes: string[] }; // eslint-disable-line @typescript-eslint/no-explicit-any
   ventesAvantDuClient: (data: unknown, id: string) => { liste: unknown[]; total: number; reste: number };
 };
 describe('les factures de vente d\'avant SkanFact', () => {
