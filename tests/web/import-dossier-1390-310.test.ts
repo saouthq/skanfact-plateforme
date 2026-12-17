@@ -124,9 +124,12 @@ describe('un dossier entier importé', () => {
     const jolene = path.join(racine, 'jolene');
     const ecrire = (rel: string, contenu: Buffer | string) => { const f = path.join(jolene, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, contenu); };
     const photo = (marque: string) => Buffer.concat([fs.readFileSync(PHOTO), Buffer.from(marque, 'latin1')]);
-    ecrire('01-2026/IMG_0001.JPG', photo('FACTURE-A'));
+    // (1.390.326) La copie (IMG_10) écrite avant l'original (IMG_9) : seul le tri du dossier (« IMG_9 avant IMG_10 »)
+    // garde l'original. Par l'ordre d'écriture, par celui des octets ou par l'ordre alphabétique, la copie passerait
+    // devant : la preuve V10MZ restait verte sur GitHub quand le dossier y arrivait déjà dans le bon ordre.
+    ecrire('01-2026/IMG_10.JPG', photo('FACTURE-A'));
+    ecrire('01-2026/IMG_9.JPG', photo('FACTURE-A'));
     ecrire('02-2026/IMG_0002.JPG', photo('FACTURE-B'));
-    ecrire('02-2026/IMG_0001 copie.JPG', photo('FACTURE-A'));
     ecrire('clients.csv', 'Nom;Téléphone\nHôtel Dar El Marsa;71 234 567\nCafé Ennour;98 765 432\n');
     ecrire('cuisine.mp4', Buffer.alloc(2048, 7));
     ecrire('.DS_Store', Buffer.alloc(64, 1));
@@ -167,7 +170,7 @@ describe('un dossier entier importé', () => {
     await expect.poll(() => suivi.isVisible(), { timeout: 10_000 }).toBe(true);
     await expect.poll(async () => net(await suivi.innerText()), { timeout: 60_000 }).toContain('Factures d\'achat : 2 sur 2 lues par le serveur Toutes lues.');
     expect(envois).toHaveLength(2);
-    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_0001.JPG', 'IMG_0002.JPG']);
+    await expect.poll(async () => (await de('aVerifier')).map((x) => x.nom).sort(), { timeout: 15_000 }).toEqual(['IMG_0002.JPG', 'IMG_9.JPG']);
     expect((await de('purchases')).length).toBe(0);
     await expect.poll(() => suivi.locator('#dos-serie').innerText(), { timeout: 30_000 }).toBe('Vérifier en série (2)');
     await p.screenshot({ path: path.join(PHOTOS, 'import-dossier-3-suivi.png') });

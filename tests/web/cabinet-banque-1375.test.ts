@@ -117,7 +117,9 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     lacher();
     await rendue;
     await p.unroute(reglage);
-    await p.waitForTimeout(1200);
+    // (1.390.326) Le temps qu'une relecture fautive se montre, même sur une machine chargée : à 1,2 s, la passe complète
+    // des preuves de GitHub ne la voyait pas encore, et la preuve restait verte.
+    await p.waitForTimeout(3000);
     expect(await imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
     expect(await imp.locator('#rv-par-modele').count()).toBe(0);
     await imp.locator('[name=compte]').fill('532');

@@ -153,6 +153,11 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const erreurs: string[] = [];
     const p = await page(patron, erreurs);
     await p.clock.setFixedTime(new Date('2026-01-10T09:00:00Z'));
+    // (1.390.326) La lecture de l'année en cours (2026) répond APRÈS celle de l'an passé : c'est l'ordre où une lecture qui
+    // effacerait les autres années perdrait décembre. Sur GitHub, les réponses arrivaient dans l'autre ordre, et la preuve
+    // V10FP restait verte.
+    let annee2026Lue = false;
+    await p.route(/\/compta\/declarations\?annee=2026$/, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.continue(); annee2026Lue = true; });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`);
     await p.locator('#p-tabs').waitFor({ timeout: 20_000 });
     await plusTard(p);
@@ -162,8 +167,15 @@ describe('la déclaration du mois déposée et payée par le cabinet, chez une g
     const ligne = p.locator('#dc-verses li').filter({ hasText: 'Déclaration de décembre' }).first();
     await expect.poll(async () => espace(await ligne.innerText().catch(() => '')), { timeout: 20_000 }).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(await ligne.locator('button').count()).toBe(0);
-    // Et elle le reste : la lecture de l'année en cours (janvier) ne l'efface pas au tour suivant.
-    await p.waitForTimeout(2500);
+    // Et elle le reste : la lecture de l'année en cours (janvier), arrivée après, ne l'efface pas. L'écran redessiné tout de
+    // suite (sans attendre de relecture) la dit encore déposée et payée.
+    // Une relecture de l'an passé, s'il en fallait une, est retenue : l'écran ne dit que ce qu'il a GARDÉ.
+    await expect.poll(() => annee2026Lue, { timeout: 15_000 }).toBe(true);
+    await p.route(/\/compta\/declarations\?annee=2025$/, async (r) => { await new Promise((ok) => setTimeout(ok, 8000)); await r.continue().catch(() => undefined); });
+    await p.waitForTimeout(300);
+    await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
+    await p.locator('#dc-verses').waitFor({ timeout: 5_000 });
+    await p.waitForTimeout(1000);
     expect(espace(await ligne.innerText())).toContain(`déposée le ${fr(deposeLe)} et payée par ton cabinet`);
     expect(erreurs).toEqual([]);
   }, 240_000);
