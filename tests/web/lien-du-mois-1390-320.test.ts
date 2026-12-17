@@ -13,6 +13,7 @@ import path from 'node:path';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import type { Courriel } from '../../serveur/courriel.ts';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
@@ -21,17 +22,22 @@ const PHOTOS = path.join(RACINE, 'dist/photos');
 describe('le lien du mois, à la souris', () => {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
+  // (1.390.324) Un second serveur, qui envoie des e-mails (un relais d'essai : rien ne part) : l'envoi automatique.
+  let relais: Awaited<ReturnType<typeof demarrer>>;
+  const partis: Courriel[] = [];
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-lien-mois-'));
   beforeAll(async () => {
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
+    relais = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 },
+      { courriel: { envoyer: async (m) => { partis.push(m); } } });
     navigateur = await chromium.launch();
     fs.mkdirSync(PHOTOS, { recursive: true });
   }, 120_000);
-  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); await relais?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
 
-  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
-    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown, ou = serveur.adresse) => {
+    const r = await fetch(`${ou}/v1${chemin}`, {
       method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
       ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
     });
@@ -45,34 +51,39 @@ describe('le lien du mois, à la souris', () => {
     }
   };
 
+  // Novembre (le mois fini) : deux factures émises au Café du Port, et un achat ; `plus`, des réglages de la fiche société.
+  async function novembre(jeton: string, ent: string, ou: string, plus: Record<string, unknown>) {
+      const auj0 = new Date();
+      const moisFini = new Date(Date.UTC(auj0.getUTCFullYear(), auj0.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
+      type Obj = { collection: string; cle: string; revision: number; rang: number | null; contenu: Record<string, unknown> };
+      const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton, undefined, ou)).corps.objets as Obj[];
+      const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
+      const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+        { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Ben Salah',
+          name: 'Quincaillerie El Amen', city: 'Sfax', address: '12 rue de la Liberté, Sfax', activity: 'commerce', ...plus } },
+        { collection: 'clients', cle: 'c-port', rang: 0, revision: null, contenu: { id: 'c-port', name: 'Café du Port', city: 'La Goulette' } },
+        { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
+        { collection: 'purchases', cle: 'a-1', rang: 0, revision: null, contenu: { id: 'a-1', kind: 'facture', number: 'STEG-884512', date: `${moisFini}-16`, supplierId: 's-steg',
+          currency: 'DT', fees: 0, withholdingRate: 0, createdAt: 1, lines: [{ label: 'Électricité', qty: 1, unitPrice: { '~n': '312.4' }, vatRate: 19, destination: 'charge' }] } },
+      ] }, ou);
+      expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
+      const client = (await objets()).find((o) => o.cle === 'c-port')?.contenu;
+      for (const [i, [jour, qte, net]] of ([['10', 1, '29.750'], ['20', 4, '119.000']] as const).entries()) {
+        const r = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id: `f${i}`, type: 'facture', number: '', status: 'brouillon', date: `${moisFini}-${jour}`,
+          dueDate: `${moisFini}-28`, clientId: 'c-port', createdAt: i + 1, lines: [{ label: 'Ciment gris 50 kg', description: '', qty: qte, unit: 'sac', unitPrice: 25, vatRate: 19 }],
+          discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] }, client, revision: null, rang: i + 1, netAPayer: net }, ou);
+        expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+      }
+    return moisFini;
+  }
+
   it('Amira envoie le lien du mois fini à son comptable ; il l\'ouvre sans compte ; elle le voit, puis le retire', async () => {
     const email = `amira-lien-${Date.now()}@exemple.tn`;
     await api('POST', '/inscription', undefined, { email, nom: 'Amira', motDePasse: 'Un-bon-mot-de-passe' });
     const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
     const ent = String((await api('POST', '/entreprises-essai', jeton)).corps.id);
     await api('POST', '/moi/code', jeton, { methode: 'application' });
-    // Novembre (le mois fini) : deux factures émises au Café du Port, et un achat.
-    const auj0 = new Date();
-    const moisFini = new Date(Date.UTC(auj0.getUTCFullYear(), auj0.getUTCMonth() - 1, 1)).toISOString().slice(0, 7);
-    type Obj = { collection: string; cle: string; revision: number; rang: number | null; contenu: Record<string, unknown> };
-    const objets = async () => (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Obj[];
-    const fiche = (await objets()).find((o) => o.collection === '_racine' && o.cle === 'company');
-    const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
-      { collection: '_racine', cle: 'company', rang: null, revision: fiche ? fiche.revision : null, contenu: { ...(fiche ? fiche.contenu : {}), setupDone: true, managerName: 'Amira Ben Salah',
-        name: 'Quincaillerie El Amen', city: 'Sfax', address: '12 rue de la Liberté, Sfax', activity: 'commerce' } },
-      { collection: 'clients', cle: 'c-port', rang: 0, revision: null, contenu: { id: 'c-port', name: 'Café du Port', city: 'La Goulette' } },
-      { collection: 'suppliers', cle: 's-steg', rang: 0, revision: null, contenu: { id: 's-steg', name: 'STEG' } },
-      { collection: 'purchases', cle: 'a-1', rang: 0, revision: null, contenu: { id: 'a-1', kind: 'facture', number: 'STEG-884512', date: `${moisFini}-16`, supplierId: 's-steg',
-        currency: 'DT', fees: 0, withholdingRate: 0, createdAt: 1, lines: [{ label: 'Électricité', qty: 1, unitPrice: { '~n': '312.4' }, vatRate: 19, destination: 'charge' }] } },
-    ] });
-    expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
-    const client = (await objets()).find((o) => o.cle === 'c-port')?.contenu;
-    for (const [i, [jour, qte, net]] of ([['10', 1, '29.750'], ['20', 4, '119.000']] as const).entries()) {
-      const r = await api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: { id: `f${i}`, type: 'facture', number: '', status: 'brouillon', date: `${moisFini}-${jour}`,
-        dueDate: `${moisFini}-28`, clientId: 'c-port', createdAt: i + 1, lines: [{ label: 'Ciment gris 50 kg', description: '', qty: qte, unit: 'sac', unitPrice: 25, vatRate: 19 }],
-        discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [] }, client, revision: null, rang: i + 1, netAPayer: net });
-      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
-    }
+    await novembre(jeton, ent, serveur.adresse, {});
 
     const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', acceptDownloads: true });
     await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
@@ -148,5 +159,59 @@ describe('le lien du mois, à la souris', () => {
     await expect.poll(async () => net(await c.locator('main').innerText())).toMatch(/^Ce lien n'est plus valable Ce lien n'est plus valable \(retiré, ou passé ses 30 jours\)/);
     expect(erreurs).toEqual([]);
     await cn.close(); await compta.close();
+  }, 240_000);
+
+  it('(1.390.324) chaque mois, tout seul : à l\'ouverture de SkanFact, le lien du mois fini part à son comptable, une fois', async () => {
+    const ou = relais.adresse;
+    const email = `amira-auto-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Amira', motDePasse: 'Un-bon-mot-de-passe' }, ou);
+    // Ce serveur envoie des e-mails : l'adresse se vérifie par le code reçu (« Ton code SkanFact : 482913 »).
+    const defi = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } }, ou)).corps.defi);
+    const code = /(\d{6})$/.exec(partis.filter((m) => m.a === email).at(-1)?.objet ?? '')?.[1] ?? '';
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi, code }, ou)).corps.jeton);
+    const ent = String((await api('POST', '/entreprises-essai', jeton, undefined, ou)).corps.id);
+    const comptable = `cabinet-karim-${Date.now()}@exemple.tn`;
+    const moisFini = await novembre(jeton, ent, ou, { accountantEmail: comptable, lienMoisAuto: true });
+    const avant = partis.length;
+
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    await cn.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
+    await cn.addInitScript(() => { if (location.protocol.startsWith('http')) localStorage.setItem('skanfact.visites', JSON.stringify({ proposer: false })); });
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${ou}/v10/?e=${ent}#/dashboard`);
+    await expect.poll(async () => net((await p.locator('#toast').textContent()) ?? ''), { timeout: 60_000 }).toMatch(new RegExp(`^Le lien (de|d') \\S+ \\d{4} est parti tout seul à ${comptable.replace(/[.]/g, '\\.')}`));
+    await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-auto-1.png') });
+    // Ce qui est parti : un e-mail au comptable, le lien seul.
+    const recus = partis.slice(avant).filter((m) => m.a === comptable);
+    expect(recus).toHaveLength(1);
+    const lien = /(https?:\/\/\S+\/lien-du-mois\/#[A-Za-z0-9_-]+)/.exec(recus[0]?.texte ?? '')?.[1] ?? '';
+    expect(lien).not.toBe('');
+    expect(`${recus[0]?.objet} ${recus[0]?.texte}`).not.toMatch(/Quincaillerie|El Amen|Amira|novembre|Café du Port/);
+    // Le comptable l'ouvre : les fichiers de novembre.
+    const c = await (await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR' })).newPage();
+    await c.goto(lien.replace(/^https?:\/\/[^/]+/, ou));
+    await expect.poll(async () => (await c.locator('ul.fichiers .nom').allInnerTexts()).join(' '), { timeout: 15_000 }).toContain(`journal-ventes-${moisFini}.csv`);
+    // Une seconde ouverture ne renvoie rien.
+    await p.reload();
+    await p.waitForTimeout(7_000);
+    expect(partis.slice(avant).filter((m) => m.a === comptable)).toHaveLength(1);
+    // La carte le dit, et la case se décoche.
+    await p.goto(`${ou}/v10/?e=${ent}#/parametres/comptable`);
+    const carte = p.locator('#p-lien-mois');
+    await expect.poll(() => carte.isVisible(), { timeout: 20_000 }).toBe(true);
+    await expect.poll(async () => net(await carte.locator('#lm-liste').innerText()), { timeout: 15_000 }).toMatch(new RegExp(`parti par e-mail à ${comptable.replace(/[.]/g, '\\.')} le \\d{2}/\\d{2}/\\d{4}`));
+    expect(await carte.locator('#lm-auto-c').isChecked()).toBe(true);
+    await carte.scrollIntoViewIfNeeded();
+    await p.screenshot({ path: path.join(PHOTOS, 'lien-du-mois-auto-2.png') });
+    await carte.locator('#lm-auto-c').uncheck();
+    await expect.poll(async () => {
+      const o = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton, undefined, ou)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[]);
+      return o.find((x) => x.collection === '_racine' && x.cle === 'company')?.contenu.lienMoisAuto;
+    }, { timeout: 15_000 }).toBe(false);
+    expect(erreurs).toEqual([]);
+    await cn.close();
   }, 240_000);
 });

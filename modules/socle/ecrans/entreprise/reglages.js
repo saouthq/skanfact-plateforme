@@ -395,14 +395,18 @@
         <p class="aide-l" id="email-comptable-note">${h(phraseEmailComptable())}</p></div>`;
   }
 
-  // (1.390.320) Le lien du mois, pour un comptable qui n'est pas sur SkanFact (00 § 4 ter) : sa carte se charge à
-  // l'ouverture de son panneau (plateforme/lien-du-mois-carte.js), jamais avec la première ouverture (docs/leger.md, L).
+  // (1.390.320, 324) Le lien du mois : chargé à la demande (plateforme/lien-du-mois-carte.js ; docs/leger.md).
+  const lienDuMois = () => chargerScript('../plateforme/lien-du-mois-carte.js').then(ok => (ok && window.SkanLienDuMois ? window.SkanLienDuMois({
+    $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, save, donnees: () => data,
+    docById, clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
   function dessinerLiensDuMois(el) {
-    void chargerScript('../plateforme/lien-du-mois-carte.js').then(ok => {
-      if (!ok || !window.SkanLienDuMois) { el.innerHTML = '<p class="small warn-text">Le lien du mois ne s\'est pas chargé : vérifie la connexion, puis rouvre cette page.</p>'; return; }
-      window.SkanLienDuMois({ $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, donnees: () => data,
-        docById, clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }).dessiner(el);
-    });
+    void lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = '<p class="small warn-text">Le lien du mois ne s\'est pas chargé : rouvre cette page.</p>')));
+  }
+  let lienDuMoisAutoVu = false;
+  function lienDuMoisAuto() {
+    if (lienDuMoisAutoVu || !company().lienMoisAuto || !exportVisible()) return;
+    lienDuMoisAutoVu = true;
+    setTimeout(() => { void lienDuMois().then(L => L && L.auto()); }, 4000);
   }
 
   function regPageModules() {

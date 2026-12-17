@@ -2810,6 +2810,7 @@ declarerTextes({
   'console.ecran.service.tr.t.tour.mesureur': 'le mesureur',
   'console.ecran.service.tr.t.tour.chaines': 'la relecture des chaînes d\'empreintes',
   'console.ecran.service.tr.t.tour.echeances': 'les périodes payées d\'avance qui commencent',
+  'console.ecran.service.tr.t.tour.liens': 'le ménage des liens du mois',
   'console.ecran.service.tr.t.debranche_ttn': 'aucun accès à la TTN sur ce serveur : il ne tourne pas',
   'console.ecran.service.tr.t.debranche_courriel': 'aucun relais d\'e-mails sur ce serveur : il ne tourne pas',
   'console.ecran.service.tr.t.debranche_x': 'pas branché',

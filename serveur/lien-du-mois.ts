@@ -16,7 +16,7 @@ import { enTantQue } from './base.ts';
 import type { Contexte } from './connexion.ts';
 import { aujourdhuiATunis } from './reglements.ts';
 import { tracer } from './trace.ts';
-import { motif } from '../textes/index.ts';
+import { motif, rendre, t } from '../textes/index.ts';
 
 export const DUREE_JOURS = 30;
 export const LIMITE_FICHIER = 10 * 1048576;
@@ -24,6 +24,7 @@ export const LIMITE_LIEN = 60 * 1048576;
 export const FICHIERS_MAX = 400;
 
 const uuid = z.string().uuid();
+const jourATunis = (d: Date) => d.toLocaleDateString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', year: 'numeric' });
 const empreinte = (jeton: string) => createHash('sha256').update(jeton, 'utf8').digest('hex');
 const introuvable = { statut: 404, corps: { motif: motif('commun.introuvable') } };
 const invalide = { statut: 404, corps: { motif: motif('lien_du_mois.invalide') } };
@@ -108,9 +109,13 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
   });
 
   // Publier : le jeton se tire, il n'est rendu qu'ici. Le lien s'ouvre jusqu'à sa fin.
+  // (1.390.324) `email` : le serveur l'envoie aussi à cette adresse (celle du comptable, l'envoi automatique de chaque mois).
+  // Ce qui part chez le relais d'e-mails, compté (décision du 13/12/2026, « avec le lien seul ») : l'adresse, le lien et sa
+  // date de fin ; ni le nom de l'entreprise, ni le mois, ni les fichiers. Le lien ne se publie que si l'e-mail est parti.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/liens-du-mois/:lien/publier', geste: 'socle.lien_du_mois.partager',
-    traiter: async ({ params }, tx) => {
+    corps: z.object({ email: z.string().trim().toLowerCase().email().max(200).optional() }).strict().optional(),
+    traiter: async ({ params, corps }, tx) => {
       if (!tx || !uuid.safeParse(params.lien).success) return introuvable;
       const ent = params.entreprise ?? '';
       const l = (await tx.query(`select mois, publie_le, retire_le, expire_le from socle.lien_du_mois where id = $1 and entreprise = $2`, [params.lien, ent])).rows[0] as
@@ -120,9 +125,19 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
       const f = (await tx.query('select count(*)::int n from socle.lien_du_mois_fichier where lien = $1', [params.lien])).rows[0] as { n: number };
       if (!f.n) return { statut: 409, corps: { motif: motif('lien_du_mois.vide') } };
       const jeton = randomBytes(32).toString('base64url');
-      await tx.query('update socle.lien_du_mois set jeton_empreinte = $2, publie_le = $3 where id = $1', [params.lien, empreinte(jeton), maintenant()]);
+      const email = corps?.email?.trim().toLowerCase() ?? null;
+      if (email) {
+        if (!ctx.courriel) return { statut: 409, corps: { motif: motif('lien_du_mois.sans_relais') } };
+        const lien = `${ctx.courriel.adresse()}/lien-du-mois/#${jeton}`, fin = jourATunis(l.expire_le);
+        try {
+          await ctx.courriel.envoi.envoyer({ a: email, objet: rendre(t('lien_du_mois.courriel.objet', {}), 'fr'), texte: rendre(t('lien_du_mois.courriel.texte', { lien, fin }), 'fr'),
+            bouton: rendre(t('lien_du_mois.courriel.bouton', {}), 'fr'), langue: 'fr' });
+        } catch { return { statut: 502, corps: { motif: motif('lien_du_mois.courriel_refuse') } }; }
+      }
+      await tx.query('update socle.lien_du_mois set jeton_empreinte = $2, publie_le = $3, envoye_a = $4, envoye_le = $5 where id = $1',
+        [params.lien, empreinte(jeton), maintenant(), email, email ? maintenant() : null]);
       await tracer(tx, ent, 'socle.lien_du_mois.partager', { type: 'lien_du_mois', id: params.lien ?? null }, null, { mois: l.mois, fichiers: f.n });
-      return { corps: { jeton, adresse: `/lien-du-mois/#${jeton}`, expireLe: l.expire_le.toISOString(), mois: l.mois } };
+      return { corps: { jeton, adresse: `/lien-du-mois/#${jeton}`, expireLe: l.expire_le.toISOString(), mois: l.mois, envoyeA: email } };
     },
   });
 
@@ -131,19 +146,19 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
     methode: 'GET', chemin: '/entreprises/:entreprise/liens-du-mois', geste: 'socle.lien_du_mois.partager',
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
-      const liens = (await tx.query(`select l.id, l.mois, l.cree_le, coalesce(u.nom, '') cree_par, l.expire_le, l.publie_le, l.retire_le,
+      const liens = (await tx.query(`select l.id, l.mois, l.cree_le, coalesce(u.nom, '') cree_par, l.expire_le, l.publie_le, l.retire_le, l.envoye_a, l.envoye_le,
           (select count(*)::int from socle.lien_du_mois_fichier f where f.lien = l.id) fichiers,
           (select coalesce(sum(octet_length(f.contenu)), 0)::bigint from socle.lien_du_mois_fichier f where f.lien = l.id) taille,
           (select coalesce(jsonb_agg(jsonb_build_object('le', o.le, 'quoi', o.quoi) order by o.le desc, o.id desc), '[]'::jsonb)
              from (select * from socle.lien_du_mois_ouverture o where o.lien = l.id order by o.le desc, o.id desc limit 50) o) ouvertures
         from socle.lien_du_mois l left join socle.utilisateur u on u.id = l.cree_par
         where l.entreprise = $1 and l.publie_le is not null order by l.cree_le desc limit 50`, [params.entreprise])).rows as
-        { id: string; mois: string; cree_le: Date; cree_par: string; expire_le: Date; publie_le: Date; retire_le: Date | null; fichiers: number; taille: string; ouvertures: { le: string; quoi: string | null }[] }[];
+        { id: string; mois: string; cree_le: Date; cree_par: string; expire_le: Date; publie_le: Date; retire_le: Date | null; envoye_a: string | null; envoye_le: Date | null; fichiers: number; taille: string; ouvertures: { le: string; quoi: string | null }[] }[];
       return {
         corps: {
           liens: liens.map((l) => ({
             id: l.id, mois: l.mois, creeLe: l.cree_le.toISOString(), creePar: l.cree_par, expireLe: l.expire_le.toISOString(), publieLe: l.publie_le.toISOString(),
-            retireLe: l.retire_le ? l.retire_le.toISOString() : null, fichiers: l.fichiers, taille: Number(l.taille),
+            retireLe: l.retire_le ? l.retire_le.toISOString() : null, envoyeA: l.envoye_a, envoyeLe: l.envoye_le ? l.envoye_le.toISOString() : null, fichiers: l.fichiers, taille: Number(l.taille),
             ouvertures: l.ouvertures.map((o) => ({ le: new Date(o.le).toISOString(), quoi: o.quoi })),
           })),
         },

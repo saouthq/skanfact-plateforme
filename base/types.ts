@@ -1741,6 +1741,8 @@ export interface BaseDeDonnees {
     publie_le: Date | null;
     retire_le: Date | null;
     retire_par: string | null;
+    envoye_a: string | null;
+    envoye_le: Date | null;
   };
   'socle.lien_du_mois_fichier': {
     lien: string;

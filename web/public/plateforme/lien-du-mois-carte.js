@@ -17,7 +17,7 @@
   const auServeur = {
     lister: async () => (await porte().appel('GET', '/liens-du-mois')).liens || [],
     retirer: async (/** @type {any} */ id) => porte().appel('DELETE', `/liens-du-mois/${encodeURIComponent(id)}`),
-    creer: async (/** @type {any} */ mois, /** @type {any} */ fichiers, /** @type {any} */ avance) => {
+    creer: async (/** @type {any} */ mois, /** @type {any} */ fichiers, /** @type {any} */ avance, email = '') => {
       const { appel, appelCompte } = porte();
       const { id } = await appel('POST', '/liens-du-mois', { mois });
       try {
@@ -29,7 +29,7 @@
             : { nom: f.nom, type: /\.csv$/i.test(f.nom) ? 'text/csv' : 'text/plain', contenu: enBase64(String(f.texte || '')) });
           if (avance) avance(++fait, fichiers.length);
         }
-        return await appel('POST', `/liens-du-mois/${id}/publier`);
+        return await appel('POST', `/liens-du-mois/${id}/publier`, email ? { email } : {});
       } catch (e) {
         await appel('DELETE', `/liens-du-mois/${id}`).catch(() => null);
         throw e;
@@ -98,7 +98,20 @@
       el.innerHTML = `<div class="lm-cree inline"><label class="field">${lbl('Le mois', 'lienmois.mois')}<select id="lm-mois">${mois.map((/** @type {any} */ m) => `<option value="${m}"${m === choisi ? ' selected' : ''}>${h(moisEnClair(m))}${m === mois[0] ? ' (en cours)' : ''}</option>`).join('')}</select></label>
           <button type="button" class="btn btn-primary" id="lm-creer">Créer le lien</button></div>
         <p class="aide-l" id="lm-contenu" aria-live="polite"></p>
+        <div id="lm-auto" class="mt"></div>
         <div id="lm-liste"><p class="small muted">Lecture de tes liens…</p></div>`;
+      // (1.390.324) L'envoi automatique : le lien du mois fini part tout seul, par le serveur, à l'adresse du comptable, à la
+      // première ouverture de SkanFact du mois (`auto`, plus bas). Il faut cette adresse, et un serveur qui envoie des e-mails.
+      const email = String(company().accountantEmail || '').trim();
+      void Promise.resolve(bridge.etatDuDemarrage()).then((/** @type {any} */ e) => !!(e && e.compte && e.compte.courriel), () => false).then((/** @type {boolean} */ relais) => {
+        const zone = $('#lm-auto', el); if (!zone) return;
+        zone.innerHTML = !email ? '<p class="small muted" id="lm-auto-dit">Pour que le lien parte tout seul chaque mois, donne l\'e-mail de ton comptable plus haut.</p>'
+          : !relais ? '<p class="small muted" id="lm-auto-dit">L\'envoi automatique chaque mois viendra quand ce serveur enverra des e-mails : d\'ici là, crée le lien et envoie-le toi-même.</p>'
+            : `<label class="check" id="lm-auto-l"><input type="checkbox" id="lm-auto-c"${company().lienMoisAuto ? ' checked' : ''}> Chaque mois, l'envoyer tout seul à <b>${h(email)}</b></label>
+              <p class="small muted" id="lm-auto-dit">À ta première ouverture de SkanFact du mois, le lien du mois fini part par e-mail depuis SkanFact (le lien seul, sans le nom de ton entreprise), s'il n'est pas déjà parti.</p>`;
+        const c = $('#lm-auto-c', zone);
+        if (c) c.onchange = () => { company().lienMoisAuto = !!c.checked; o.save(true); toast(c.checked ? `Chaque mois, le lien partira tout seul à ${email}` : 'Le lien du mois ne partira plus tout seul'); };
+      });
       const dire = () => { const f = fichiersDuMois($('#lm-mois', el).value); $('#lm-contenu', el).textContent = resumeFichiersDuMois(f); $('#lm-creer', el).disabled = !f.length; return f; };
       $('#lm-mois', el).onchange = () => { el.dataset.mois = $('#lm-mois', el).value; dire(); };
       dire();
@@ -122,7 +135,7 @@
           const vues = (l.ouvertures || []).filter((/** @type {any} */ o) => o.quoi == null || o.quoi), derniere = vues[0];
           const etat = l.retireLe ? `retiré le ${C.fmtDate(C.jourDeLInstant(l.retireLe))}` : l.expireLe < maintenant ? `fini le ${C.fmtDate(C.jourDeLInstant(l.expireLe))}` : `valable jusqu'au ${C.fmtDate(C.jourDeLInstant(l.expireLe))}`;
           const ouvert = !vues.length ? 'pas encore ouvert' : `ouvert ${pl(vues.filter((/** @type {any} */ o) => o.quoi == null).length || 1, 'fois', 'fois')}, la dernière le ${C.fmtDate(C.jourDeLInstant(derniere.le))} à ${new Date(derniere.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Tunis' })}${vues.some((/** @type {any} */ o) => o.quoi) ? ` · ${pl(vues.filter((/** @type {any} */ o) => o.quoi).length, 'téléchargement')}` : ''}`;
-          return `<li data-lm="${h(l.id)}"><b>${h(moisEnClair(l.mois))}</b><span class="small muted">envoyé le ${h(C.fmtDate(C.jourDeLInstant(l.publieLe)))}${l.creePar ? ` par ${h(l.creePar)}` : ''}${l.fichiers ? ` · ${pl(l.fichiers, 'fichier')}` : ' · ses fichiers sont effacés'} · ${h(etat)}</span>
+          return `<li data-lm="${h(l.id)}"><b>${h(moisEnClair(l.mois))}</b><span class="small muted">${l.envoyeA ? `parti par e-mail à ${h(l.envoyeA)} le` : 'envoyé le'} ${h(C.fmtDate(C.jourDeLInstant(l.publieLe)))}${l.creePar ? ` par ${h(l.creePar)}` : ''}${l.fichiers ? ` · ${pl(l.fichiers, 'fichier')}` : ' · ses fichiers sont effacés'} · ${h(etat)}</span>
             <span class="small${vues.length ? ' ok-text' : ''}">${h(ouvert)}</span>${!l.retireLe && l.expireLe > maintenant ? `<button type="button" class="btn btn-sm" data-lm-retirer="${h(l.id)}">Retirer</button>` : ''}</li>`;
         }).join('')}</ul>`;
         $$('[data-lm-retirer]', zone).forEach((/** @type {any} */ b) => b.onclick = async () => {
@@ -132,6 +145,29 @@
         });
       }).catch((/** @type {any} */ e) => { const zone = $('#lm-liste', el); if (zone) zone.innerHTML = `<p class="small warn-text">Tes liens ne se lisent pas : ${h(plainError(e))}</p>`; });
     }
-    return { dessiner, fichiersDuMois };
+    // (1.390.324) L'envoi automatique du mois fini : rien s'il est déjà parti (un lien de ce mois existe, même retiré), rien
+    // s'il n'a aucun fichier ; sinon le lien se crée et part à l'adresse du comptable. Rend ce qui est parti, ou null.
+    // Appelée par l'application quelques secondes après l'accueil (reglages.js, `lienDuMoisAuto`) ; elle dit ce qu'elle a fait.
+    async function auto() {
+      try {
+        const r = await envoyerSeul();
+        if (r) toast(`Le lien ${C.deLibelle(r.moisEnClair)} est parti tout seul à ${r.email}`);
+        return r;
+      } catch (e) {
+        toast(`Le lien du mois n'est pas parti tout seul : ${plainError(e)}. Envoie-le depuis Réglages › Comptable.`, true);
+        return null;
+      }
+    }
+    async function envoyerSeul() {
+      const email = String(company().accountantEmail || '').trim();
+      if (!company().lienMoisAuto || !email) return null;
+      const auj = C.today(), mois = new Date(Date.UTC(Number(auj.slice(0, 4)), Number(auj.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7);
+      if ((await auServeur.lister()).some((/** @type {any} */ l) => l.mois === mois)) return null;
+      const f = fichiersDuMois(mois);
+      if (!f.length) return null;
+      const r = await auServeur.creer(mois, f.map(({ nom, texte, html }) => (html != null ? { nom, html } : { nom, texte })), null, email);
+      return { mois, email, moisEnClair: moisEnClair(mois), r };
+    }
+    return { dessiner, fichiersDuMois, auto };
   };
 })();

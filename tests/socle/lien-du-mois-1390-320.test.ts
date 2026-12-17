@@ -143,6 +143,47 @@ describe('le lien du mois', () => {
     expect((await appeler('POST', '/lien-du-mois', undefined, { jeton: 'x'.repeat(43) })).corps.motif).toBe((await appeler('POST', '/lien-du-mois', undefined, { jeton })).corps.motif);
   });
 
+  it('(1.390.324) envoyé par le serveur à l\'adresse du comptable : le lien seul ; sans relais ou refusé, rien n\'est publié', async () => {
+    horloge = new Date('2026-12-16T10:00:00Z');
+    const a = await personne();
+    const lienPret = async () => {
+      const id = String((await appeler('POST', `/entreprises/${a.ent}/liens-du-mois`, a.jeton, { mois: '2026-11' })).corps.id);
+      await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/fichiers`, a.jeton, { nom: 'journal.csv', type: 'text/csv', contenu: b64(CSV) });
+      return id;
+    };
+    const publie = async (id: string) => (await admin.query('select publie_le, envoye_a from socle.lien_du_mois where id = $1', [id])).rows[0] as { publie_le: Date | null; envoye_a: string | null };
+    // Sans relais d'e-mails : refusé, et le lien attend toujours.
+    const sans = await lienPret();
+    const r0 = await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${sans}/publier`, a.jeton, { email: 'cabinet.karim@exemple.tn' });
+    expect(r0.statut).toBe(409);
+    expect((await publie(sans)).publie_le).toBeNull();
+    // Avec un relais : le message part, puis le lien se publie.
+    const partis: { a: string; objet: string; texte: string }[] = [];
+    let refuser = false;
+    ctx.courriel = { envoi: { envoyer: async (c) => { if (refuser) throw new Error('relais'); partis.push(c); } }, adresse: () => 'https://app.exemple.tn' };
+    try {
+      const id = await lienPret();
+      const r = await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${id}/publier`, a.jeton, { email: ' Cabinet.Karim@exemple.tn ' });
+      expect(r.statut, JSON.stringify(r.corps)).toBe(200);
+      expect(r.corps.envoyeA).toBe('cabinet.karim@exemple.tn');
+      expect(partis).toHaveLength(1);
+      const m = partis[0] as { a: string; objet: string; texte: string };
+      expect(m.a).toBe('cabinet.karim@exemple.tn');
+      expect(m.texte).toContain(`https://app.exemple.tn/lien-du-mois/#${String(r.corps.jeton)}`);
+      expect(m.texte).toContain('jusqu\'au 15/01/2027');
+      // Le lien seul : ni l'entreprise, ni la personne, ni le mois.
+      expect(`${m.objet} ${m.texte}`).not.toMatch(/Amira|novembre|2026-11|journal\.csv/);
+      const liste = (await appeler('GET', `/entreprises/${a.ent}/liens-du-mois`, a.jeton)).corps.liens as { id: string; envoyeA: string | null; envoyeLe: string | null }[];
+      expect(liste.find((l) => l.id === id)).toMatchObject({ envoyeA: 'cabinet.karim@exemple.tn', envoyeLe: '2026-12-16T10:00:00.000Z' });
+      // Le relais refuse : rien n'est publié, la gérante le lit.
+      refuser = true;
+      const autre = await lienPret();
+      const r2 = await appeler('POST', `/entreprises/${a.ent}/liens-du-mois/${autre}/publier`, a.jeton, { email: 'cabinet.karim@exemple.tn' });
+      expect(r2.statut).toBe(502);
+      expect((await publie(autre)).publie_le).toBeNull();
+    } finally { delete ctx.courriel; }
+  });
+
   it('le .zip se relit : chaque fichier à sa place, son nom en UTF-8, son contenu intact', () => {
     const f = [{ nom: 'écritures-2026-11.csv', contenu: Buffer.from('Journal;Pièce\nVE;FAC-1\n') }, { nom: 'b.pdf', contenu: PDF }];
     const z = zipRange(f, new Date('2026-12-16T10:00:00Z'));

@@ -37035,6 +37035,21 @@ prouver $'V11L le ménage efface un lien en train de se préparer' base/migratio
 prouver $'V11M un lien retiré dit « 0 fichier »' web/public/plateforme/lien-du-mois-carte.js \
   $' : \' · ses fichiers sont effacés\'} · ' $' : ` · ${pl(l.fichiers, \'fichier\')}`} · ' \
   $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V11N le lien à envoyer par e-mail sans relais d\'e-mails' serveur/lien-du-mois.ts \
+  $'        if (!ctx.courriel) return { statut: 409, corps: { motif: motif(\'lien_du_mois.sans_relais\') } };\n' '' \
+  $'envoyé par le serveur à l\'adresse du comptable'
+prouver $'V11O le lien publié alors que l\'e-mail n\'est pas parti' serveur/lien-du-mois.ts \
+  $'} catch { return { statut: 502, corps: { motif: motif(\'lien_du_mois.courriel_refuse\') } }; }' $'} catch { /* tant pis */ }' \
+  $'envoyé par le serveur à l\'adresse du comptable'
+prouver $'V11P l\'envoi automatique repart à chaque ouverture' web/public/plateforme/lien-du-mois-carte.js \
+  $'      if ((await auServeur.lister()).some((/** @type {any} */ l) => l.mois === mois)) return null;\n' '' \
+  $'chaque mois, tout seul'
+prouver $'V11Q l\'envoi automatique jamais lancé' modules/socle/ecrans/entreprise/app-1.js \
+  $'  routes.dashboard = () => {\n    lienDuMoisAuto();\n' $'  routes.dashboard = () => {\n' \
+  $'chaque mois, tout seul'
+prouver $'V11R la case de l\'envoi automatique ne s\'enregistre pas' web/public/plateforme/lien-du-mois-carte.js \
+  $'company().lienMoisAuto = !!c.checked; o.save(true);' $'void c.checked;' \
+  $'chaque mois, tout seul'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

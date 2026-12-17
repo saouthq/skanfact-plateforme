@@ -4272,6 +4272,7 @@
   }
 
   routes.dashboard = () => {
+    lienDuMoisAuto();
     const cur = company().currency;
     const month = C.today().slice(0, 7);
     const year = C.today().slice(0, 4);
