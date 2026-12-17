@@ -175,8 +175,11 @@ describe('le lot facture, à l\'écran', () => {
     expect((await surLeServeur()).find((o) => o.collection === '_racine' && o.cle === 'company')?.contenu.matricule).toBe('1357913B/A/M/000');
 
     // 4. Émise : son matricule (sous sa forme lisible, en tête et au pied) et son RIB s'impriment ; la retenue est partie
-    // en nombre.
+    // en nombre. (1.390.329) Lue dans la demande d'émission elle-même : sur le serveur, une seconde plus tard, la page l'avait
+    // déjà réenregistrée relue en nombre sur une machine lente (GitHub), et le taux émis en texte passait inaperçu.
+    const emission = p.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/dossier-v10/emettre'));
     await p.locator('#modal-root #ok').click();
+    expect(((await emission).postDataJSON() as { document: { withholdingRate: unknown } }).document.withholdingRate).toBe(1);
     await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 15_000 }).toBe('FAC-2026-001');
     await expect.poll(() => apercu.locator('.brand').innerText().then(net).catch(() => '')).toBe('Pâtisserie Les Délices de Sfax MF 1357913B/A/M/000');
     expect(net(await apercu.locator('.footer').innerText())).toContain('Matricule fiscal 1357913B/A/M/000');
