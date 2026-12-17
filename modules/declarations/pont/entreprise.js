@@ -67,35 +67,4 @@
       return true;
     } catch { return false; }
   };
-  // (1.390.320) Le lien du mois, pour un comptable qui n'est pas sur SkanFact (00 § 4 ter ; serveur/lien-du-mois.ts). Les
-  // fichiers sont faits ici, par les exports que la gérante a déjà (l'écran les prépare : `fichiersDuMois`) ; les PDF des
-  // pièces, imprimés par le serveur comme « Exporter les PDF ». Le lien se crée, reçoit ses fichiers un à un, puis se
-  // publie : c'est là seulement qu'il rend son adresse. Une étape qui échoue retire le lien commencé (rien ne reste à moitié).
-  /** @type {(methode: string, chemin: string, corps?: unknown) => Promise<any>} */
-  const appelCompte = w.Socle.porte('pont').appelCompte;
-  const enBase64 = (/** @type {string} */ t) => {
-    const o = new TextEncoder().encode(t);
-    let b = '';
-    for (let i = 0; i < o.length; i += 0x8000) b += String.fromCharCode.apply(null, Array.from(o.subarray(i, i + 0x8000)));
-    return btoa(b);
-  };
-  w.skanfact.liensDuMois = async () => (await appel('GET', '/liens-du-mois')).liens || [];
-  w.skanfact.retirerLienDuMois = async (/** @type {string} */ id) => appel('DELETE', `/liens-du-mois/${encodeURIComponent(id)}`);
-  w.skanfact.creerLienDuMois = async (/** @type {string} */ mois, /** @type {{ nom: string, texte?: string, html?: string }[]} */ fichiers, /** @type {(fait: number, total: number) => void} */ avance) => {
-    const { id } = await appel('POST', '/liens-du-mois', { mois });
-    try {
-      let fait = 0;
-      for (const f of fichiers) {
-        const pdf = f.html != null ? await appelCompte('POST', '/pdf', { html: f.html, nom: f.nom }) : null;
-        await appel('POST', `/liens-du-mois/${id}/fichiers`, pdf
-          ? { nom: f.nom, type: 'application/pdf', contenu: String(pdf.pdf) }
-          : { nom: f.nom, type: /\.csv$/i.test(f.nom) ? 'text/csv' : 'text/plain', contenu: enBase64(String(f.texte || '')) });
-        if (avance) avance(++fait, fichiers.length);
-      }
-      return await appel('POST', `/liens-du-mois/${id}/publier`);
-    } catch (e) {
-      await appel('DELETE', `/liens-du-mois/${id}`).catch(() => null);
-      throw e;
-    }
-  };
 })();

@@ -36500,12 +36500,12 @@ prouver $'V10IW les salaires payés ne répondent pas à la demande du cabinet' 
       return true;
     } catch { return false; }
   };
-  // (1.390.320) Le lien du mois, pour un comptable' \
+})();' \
   $'      if (!ouverte) return false;
       return true;
     } catch { return false; }
   };
-  // (1.390.320) Le lien du mois, pour un comptable' \
+})();' \
   $'les salaires du mois marqués payés répondent à la demande du cabinet'
 prouver $'V10IX un dépôt annulé puis refait perd la date du premier dépôt' base/migrations/0258_premier_depot_de_la_declaration.sql \
   $'      premier_depot_le = coalesce(premier_depot_le, p_le),' \
@@ -37017,10 +37017,10 @@ prouver $'V11F un lien publié se republie (un second jeton)' serveur/lien-du-mo
 prouver $'V11G un lien pas encore envoyé se liste' serveur/lien-du-mois.ts \
   $'where l.entreprise = $1 and l.publie_le is not null order by' $'where l.entreprise = $1 order by' \
   $'Amira crée le lien de novembre'
-prouver $'V11H le lien du mois sans les PDF des factures' modules/socle/ecrans/entreprise/reglages.js \
-  $'    ventes.map(r => docById(r.id)).filter(Boolean).forEach(' $'    ventes.map(r => docById(r.id)).filter(() => false).forEach(' \
+prouver $'V11H le lien du mois sans les PDF des factures' web/public/plateforme/lien-du-mois-carte.js \
+  $'docById(r.id)).filter(Boolean).forEach(' $'docById(r.id)).filter(() => false).forEach(' \
   $'Amira envoie le lien du mois fini à son comptable'
-prouver $'V11I « Retirer » offert sur un lien déjà retiré' modules/socle/ecrans/entreprise/reglages.js \
+prouver $'V11I « Retirer » offert sur un lien déjà retiré' web/public/plateforme/lien-du-mois-carte.js \
   $'${!l.retireLe && l.expireLe > maintenant ? ' $'${l.expireLe > maintenant ? ' \
   $'Amira envoie le lien du mois fini à son comptable'
 

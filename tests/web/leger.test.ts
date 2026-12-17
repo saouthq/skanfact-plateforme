@@ -310,6 +310,8 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/plateforme\/messagerie-fil\.css$/.test(c))).toEqual([]);
       // (1.390.310) L'import d'un dossier entier (dossier.js et dossier.css) non plus : il se charge au clic sur « Un dossier entier ».
       expect(avantDessin.filter((c) => /\/plateforme\/dossier\.(js|css)$/.test(c))).toEqual([]);
+      // (1.390.321) La carte du lien du mois non plus : elle se charge à l'ouverture de son panneau des Réglages.
+      expect(avantDessin.filter((c) => /\/plateforme\/lien-du-mois-carte\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);
