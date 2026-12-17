@@ -19785,6 +19785,9 @@
     let cur = p.currency || company().currency;
     // Le signe de la devise dans la puce du taux (« 1 € = 3,398 DT »), comme la fenêtre de la facture.
     const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
+    // (1.390.336, essai comptable T17 ; À VÉRIFIER) Une pièce NEUVE garde le seuil de retenue du jour, comme une vente
+    // (`bridge.seuilRetenue`, la règle du serveur) : sous lui, pas de retenue. Une pièce d'avant n'en reçoit pas.
+    if (isNew && (p.seuilRetenue === undefined || p.seuilRetenue === null || p.seuilRetenue === '')) p.seuilRetenue = Number(bridge.seuilRetenue()) || 0;
     const stored = isNew ? null : purchaseById(p.id);
     // Le brouillon d'un achat neuf se garde sur « mon ordinateur » seulement (la session gardée sur l'appareil).
     const brouillonPossible = isNew && bridge.brouillonAchat.garde();
@@ -20674,9 +20677,9 @@
       if (rsFiche) {
         // (1.160.0, maquette « aucune · sous 1 000 DT TTC ») Un fournisseur à retenue, sous le seuil RÉGLÉ de l'entreprise (aucun
         // seuil écrit ici : sans réglage, rien ne se dit).
-        const seuilRs = C.seuilRetenue(company());
-        const sousSeuil = supR && !(Number(p.withholdingRate) > 0) && Number(C.tauxRetenueFournisseur(supR, p.date)) > 0 && seuilRs > 0 && cur === company().currency && t.totalTTC < seuilRs;
-        rsFiche.textContent = supR && Number(p.withholdingRate) > 0 && Number(p.withholdingRate) === Number(C.tauxRetenueFournisseur(supR, p.date)) ? '· de sa fiche' : noteRs && noteRs.ton === 'ok' ? '· exonéré' : sousSeuil ? `· sous ${C.money(seuilRs, company().currency)} TTC` : '';
+        const seuilRs = Number(p.seuilRetenue) > 0 ? Number(p.seuilRetenue) : C.seuilRetenue(company());
+        const sousSeuil = t.sousLeSeuil || (supR && !(Number(p.withholdingRate) > 0) && Number(C.tauxRetenueFournisseur(supR, p.date)) > 0 && seuilRs > 0 && cur === company().currency && t.totalTTC < seuilRs);
+        rsFiche.textContent = t.sousLeSeuil ? `· sous ${C.money(seuilRs, company().currency)} TTC : aucune` : supR && Number(p.withholdingRate) > 0 && Number(p.withholdingRate) === Number(C.tauxRetenueFournisseur(supR, p.date)) ? '· de sa fiche' : noteRs && noteRs.ton === 'ok' ? '· exonéré' : sousSeuil ? `· sous ${C.money(seuilRs, company().currency)} TTC` : '';
         rsFiche.closest('.puce-champ').classList.toggle('on', Number(p.withholdingRate) > 0);
       }
       const cpt = $('#ac-compte'); if (cpt) { const nl = p.lines.filter(l => String(l.label || '').trim()).length; cpt.textContent = nl ? pl(nl, 'ligne') : 'aucune ligne remplie'; }

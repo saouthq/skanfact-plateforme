@@ -2531,7 +2531,13 @@
     // Retenue à la source que TU opères en payant un prestataire : tu la retiens et tu la reverses.
     // Qui doit retenir et à quel taux : À VÉRIFIER avec le comptable.
     const withholdingRate = Number(purchase.withholdingRate) || 0;
-    const withholding = rd((totalHT + totalVAT) * withholdingRate / 100);
+    // (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue, comme pour une vente : gardé SUR la pièce
+    // (`seuilRetenue`, en dinars, posé à sa création depuis la règle `retenue.seuil` du serveur), comparé au TTC hors frais
+    // converti en dinars. 795,087 TTC à 1 % retenaient 7,941 sous un seuil que les ventes respectaient. Une pièce d'avant
+    // n'en porte pas : rien ne change pour elle (sa retenue est peut-être déjà déclarée).
+    const seuilAchat = Number(purchase.seuilRetenue) || 0;
+    const sousLeSeuil = seuilAchat > 0 && withholdingRate > 0 && round3(toBase(purchase, totalHT + totalVAT, company || {})) < seuilAchat;
+    const withholding = sousLeSeuil ? 0 : rd((totalHT + totalVAT) * withholdingRate / 100);
     const netToPay = rd(totalTTC - withholding);
     const byDestination = {};
     LINE_DESTINATIONS.forEach(([k]) => { byDestination[k] = 0; });
@@ -2598,7 +2604,7 @@
       avance: estAvance ? conv(round3(totalHT + fees)) : 0
     };
     return {
-      lines, totalHT, vatByRate, totalVAT, deductibleVAT, fees, totalTTC, withholdingRate, withholding, netToPay, byDestination,
+      lines, totalHT, vatByRate, totalVAT, deductibleVAT, fees, totalTTC, withholdingRate, withholding, sousLeSeuil, netToPay, byDestination,
       nonDeductibleParDestination: ndByDestination,
       currency: purchase.currency || (company || {}).currency || '', rate: rateOf(purchase, company || {}), sens, base
     };

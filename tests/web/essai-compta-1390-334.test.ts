@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import pg from 'pg';
 import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
@@ -102,6 +103,34 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(await annee.locator('option').allInnerTexts()).toContain('2025');
     await annee.selectOption('2025');
     await expect.poll(() => annee.inputValue()).toBe('2025');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
+  it('T17 (1.390.336, À VÉRIFIER) : un achat neuf sous le seuil de retenue ne retient rien, l\'écran le dit, la pièce garde son seuil', async () => {
+    const { jeton, ent } = await essai();
+    const admin = new pg.Client({ connectionString: inject('pgAdmin') });
+    await admin.connect();
+    try {
+      const proprio = String((await admin.query('select cree_par from socle.membre where entreprise = $1 limit 1', [ent]).catch(() => ({ rows: [] }))).rows[0]?.cree_par
+        ?? (await admin.query(`select u.id from socle.utilisateur u where u.email like 'sana-334-%' order by u.id desc limit 1`)).rows[0].id);
+      await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', '2000-01-01', 'Seuil de l''essai', $2)`, [ent, proprio]);
+    } finally { await admin.end(); }
+    const stylos = { id: 's-stylos', name: 'Stylos et Cie', matricule: '1472583B/A/M/000', withholdingRate: 1 };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'suppliers', cle: stylos.id, rang: 0, revision: null, contenu: stylos }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/achat/new/s-stylos');
+    const num = p.locator('#b-head [name=number]');
+    await num.waitFor({ timeout: 15_000 });
+    await num.fill('ST-2701-04');
+    await p.locator('#b-lines input[data-k=label]').first().fill('Stylos à bille');
+    await p.locator('#b-lines input[data-k=unitPrice]').first().fill('668.141');
+    // 795,088 TTC à 1 % de sa fiche : sous les 1 000 DT, aucune retenue (l'essai retenait 7,951).
+    await expect.poll(() => p.locator('#ac-rs-fiche').innerText()).toMatch(/sous\s1\s?000,000\sDT\sTTC\s:\saucune/);
+    await p.locator('#save').click();
+    await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toMatch(/^#\/achat\/[^/]+$/);
+    const lus = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[];
+    const achat = lus.find((o) => o.collection === 'purchases' && o.contenu.number === 'ST-2701-04');
+    expect(achat?.contenu.seuilRetenue).toBe(1000);
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);

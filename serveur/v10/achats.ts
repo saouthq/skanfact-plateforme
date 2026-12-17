@@ -14,6 +14,7 @@ import { versTexte } from '../../moteur/argent.ts';
 import { famillesDesAchats, reecrireFamillesDAchat } from '../compta/achats.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
+import { regle } from '../regles.ts';
 import { REGLEMENTS_ACHATS, tenirReglements } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, PLAFOND_UNITES, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
@@ -53,7 +54,7 @@ async function ficheFournisseur(tx: Transaction, entreprise: string, ref: string
 // ── Lire un achat de la v10 ──────────────────────────────────────────────────────────────────────
 type AchatLu = {
   nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; echeance: string | null;
-  devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; frais: bigint; tvaRecuperable: boolean;
+  devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; seuilRetenue: bigint | null; frais: bigint; tvaRecuperable: boolean;
   objet: string | null; categorie: string | null; lie: string | null;
   lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean; ttcTicket: bigint | null }[];
 };
@@ -82,6 +83,12 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
   if (frais === null || (frais < 0n ? -frais : frais) > PLAFOND_UNITES * 10n ** BigInt(d.decimales)) throw new Refus('v10.achat_frais', { valeurs: { numero, devise, decimales: String(d.decimales) } });
   const tauxRetenue = exact(p.withholdingRate ?? 0, DEC.taux);
   if (tauxRetenue === null || tauxRetenue < 0n || tauxRetenue > CENT_POUR_CENT) throw new Refus('v10.achat_retenue', { valeurs: { numero } });
+  // (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue : seulement sur une pièce où l'écran l'a posé à sa
+  // création (une pièce d'avant garde la retenue qu'elle avait, peut-être déjà déclarée). Sa valeur est celle de la règle
+  // `retenue.seuil` à la date de la pièce, lue ici : jamais le chiffre envoyé par l'écran.
+  const scelle = p.seuilRetenue !== undefined && p.seuilRetenue !== null && p.seuilRetenue !== '' && Number(exact(p.seuilRetenue, 3) ?? 0n) > 0;
+  const regleSeuil = scelle && tauxRetenue > 0n ? await regle(tx, entreprise, 'retenue.seuil', p.date as string) : null;
+  const seuilRetenue = regleSeuil ? BigInt(regleSeuil.valeur as string | number) : null;
 
   const lignes = (Array.isArray(p.lines) ? p.lines : []).map((l, i) => {
     const x = estObjet(l) ? l : {};
@@ -111,7 +118,7 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
   }
   return {
     nature, fournisseur, numero: texteOuNul(p.number, 200), date: p.date as string, echeance,
-    devise, decimales: d.decimales, cours, tauxRetenue, frais,
+    devise, decimales: d.decimales, cours, tauxRetenue, seuilRetenue, frais,
     // La valeur de la pièce, sinon le régime de l'entreprise ce jour-là, gardée sur la pièce (D6).
     tvaRecuperable: typeof p.tvaRecuperable === 'boolean' ? p.tvaRecuperable : recuperableParDefaut,
     objet: texteOuNul(p.subject, 500), categorie: texteOuNul(p.category, 200),
@@ -122,10 +129,12 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
 
 // Les montants d'un achat, dans SA devise : le moteur calcule sans cours quand on lui donne la
 // devise de la pièce comme devise de la comptabilité (ses montants en dinars viennent à la lecture).
-export function totauxDansSaDevise(a: Pick<AchatLu, 'nature' | 'devise' | 'decimales' | 'lignes' | 'frais' | 'tauxRetenue' | 'tvaRecuperable'>) {
+export function totauxDansSaDevise(a: Pick<AchatLu, 'nature' | 'devise' | 'decimales' | 'lignes' | 'frais' | 'tauxRetenue' | 'tvaRecuperable'> & Partial<Pick<AchatLu, 'seuilRetenue' | 'cours'>>) {
   const devise = { code: a.devise, decimales: a.decimales };
   const achat: Achat = {
     nature: a.nature, devise, lignes: a.lignes.map((l) => ({ ...l })), frais: a.frais, tauxRetenue: a.tauxRetenue, tvaRecuperable: a.tvaRecuperable,
+    // Le cours sert seulement à comparer le seuil en dinars : les montants restent dans la devise de la pièce.
+    seuilRetenue: a.seuilRetenue ?? null, cours: a.cours ?? undefined,
   };
   return calculerAchat(achat, devise);
 }
@@ -142,7 +151,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
   }
   const champs = {
     nature: a.nature, fournisseur: a.fournisseur, numero_fournisseur: a.numero, date_piece: a.date, echeance: a.echeance,
-    devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, frais: a.frais, tva_recuperable: a.tvaRecuperable,
+    devise: a.devise, cours: a.cours, taux_retenue: a.tauxRetenue, seuil_retenue: a.seuilRetenue, frais: a.frais, tva_recuperable: a.tvaRecuperable,
     objet: a.objet, categorie: a.categorie,
     // Le rattachement se pose ensuite, quand toutes les pièces de l'envoi existent.
     lie: null,

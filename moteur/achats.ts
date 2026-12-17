@@ -11,7 +11,7 @@
 //
 // Pur : il ne lit ni la base ni les règles.
 
-import { diviserArrondi, echelle, MILLE, MILLION, type Devise } from './argent.ts';
+import { diviserArrondi, echelle, MILLE, MILLION, TND, type Devise } from './argent.ts';
 import { dansLaDeviseDe, versLaBase, type EnDevise, type LigneEcriture, type NatureLigne } from './ecritures.ts';
 import { retenueAuFil, type Reglement } from './reglements.ts';
 
@@ -38,6 +38,9 @@ export type Achat = {
   lignes: LigneAchat[];
   frais?: bigint;               // dans la devise de la pièce
   tauxRetenue?: bigint;         // à six décimales : la retenue que l'entreprise opère en payant
+  // (1.390.336, À VÉRIFIER) Le seuil de la retenue, en MILLIMES, gardé sur la pièce (règle `retenue.seuil` à sa création) :
+  // sous lui (TTC hors frais, en dinars), pas de retenue. Une pièce d'avant n'en a pas.
+  seuilRetenue?: bigint | null;
   // L'entreprise récupère-t-elle la TVA de cet achat ? (non, pour une entreprise non assujettie)
   tvaRecuperable: boolean;
 };
@@ -95,7 +98,9 @@ export function calculerAchat(a: Achat, base: Devise): TotauxAchat {
   }
   const frais = a.frais ?? 0n;
   const totalTTC = totalHT + totalTVA + frais;
-  const retenue = auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);
+  const seuil = a.seuilRetenue ?? 0n;
+  const sousLeSeuil = seuil > 0n && (a.tauxRetenue ?? 0n) > 0n && versLaBase(totalHT + totalTVA, a.devise, a.cours, TND) < seuil;
+  const retenue = sousLeSeuil ? 0n : auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);
   const netAPayer = totalTTC - retenue;
   const parDestination = vide(), nonDeductibleParDestination = vide();
   for (const l of lignes) {

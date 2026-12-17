@@ -879,7 +879,7 @@ prouver "l'avance d'un acompte sans ses frais" $MA \
   "      avance: avance ? conv(totalHT + frais) : 0n," "      avance: avance ? conv(totalHT) : 0n," \
   "un avoir retire et un acompte n'est pas une charge"
 prouver "la retenue d'un achat calculée sur les frais" $MA \
-  "  const retenue = auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);" "  const retenue = auTaux(totalTTC, a.tauxRetenue ?? 0n);" \
+  "const retenue = sousLeSeuil ? 0n : auTaux(totalHT + totalTVA, a.tauxRetenue ?? 0n);" "const retenue = sousLeSeuil ? 0n : auTaux(totalTTC, a.tauxRetenue ?? 0n);" \
   "la retenue porte sur le TTC hors frais"
 prouver "la TVA non déductible oubliée dans le coût" $MA \
   "    b.cout[k] = b.parDestination[k] + b.nonDeductibleParDestination[k];" "    b.cout[k] = b.parDestination[k];" \
@@ -37197,6 +37197,27 @@ prouver $'V13J les années de la Comptabilité lues dans les seules ventes (T14)
 prouver $'V13K les contrôles de paie disent « juste » un RIB à la clé fausse (T21)' modules/personnel/moteur/core-paie.js \
   $"add('rib', !sansRib.length && !ribFaux.length," $"add('rib', !sansRib.length," \
   $'un RIB à la clé fausse'
+
+# (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue gardé sur un achat neuf, comme sur une vente.
+prouver $'V13L l écran retient sous le seuil d un achat neuf' modules/socle/moteur/core-1.js \
+  $'const withholding = sousLeSeuil ? 0 : rd((totalHT + totalVAT) * withholdingRate / 100);' $'const withholding = rd((totalHT + totalVAT) * withholdingRate / 100);' \
+  $'795,088 TTC sous 1 000'
+prouver $'V13M le serveur retient sous le seuil d un achat neuf' moteur/achats.ts \
+  $'const retenue = sousLeSeuil ? 0n : auTaux(' $'const retenue = auTaux(' \
+  $'795,088 TTC sous 1 000'
+prouver $'V13N le serveur ignore le seuil gardé sur l achat' serveur/v10/achats.ts \
+  $'const seuilRetenue = regleSeuil ? BigInt(regleSeuil.valeur as string | number) : null;' $'const seuilRetenue = null;' \
+  $'sous le seuil de retenue gardé sur la pièce'
+prouver $'V13O le serveur applique le seuil à une pièce d avant' serveur/v10/achats.ts \
+  $'const regleSeuil = scelle && tauxRetenue > 0n ?' $'const regleSeuil = tauxRetenue > 0n ?' \
+  $'sous le seuil de retenue gardé sur la pièce'
+prouver $'V13P le règlement relu de la base sans le seuil de l achat' serveur/compta/achats.ts \
+  $'seuilRetenue: p.seuil_retenue, ' $'' \
+  $'sous le seuil de retenue gardé sur la pièce'
+
+prouver $'V13Q l achat neuf ne garde pas le seuil du jour' modules/socle/ecrans/entreprise/app-1.js \
+  $"p.seuilRetenue = Number(bridge.seuilRetenue()) || 0;" $'void 0;' \
+  $'T17 (1.390.336'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

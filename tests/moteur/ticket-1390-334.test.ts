@@ -41,3 +41,23 @@ describe('le ticket fait foi : la TVA d\'une dépense est ce qui reste de ce qu\
     expect(serveur(70_000_000n, 70_002n, 0n)).toEqual([70_000n, 0n, 70_000n]);
   });
 });
+
+// (1.390.336, essai comptable T17 ; À VÉRIFIER) Le seuil de la retenue sur un achat, comme sur une vente : gardé sur la pièce.
+describe('le seuil de retenue gardé sur un achat neuf, dans les deux moteurs', () => {
+  const ecranR = (qty: number, seuilRetenue?: number) => {
+    const t = C.purchaseTotals({ kind: 'facture', currency: 'DT', fees: 0, withholdingRate: 1, ...(seuilRetenue === undefined ? {} : { seuilRetenue }), lines: [{ label: 'Stylos', qty, unitPrice: 668.141, vatRate: 19, destination: 'charge', deductible: true }] }, societe);
+    return [t.withholding, t.netToPay, t.sousLeSeuil];
+  };
+  const serveurR = (quantite: bigint, seuilRetenue: bigint | null) => {
+    const t = calculerAchat({ nature: 'facture', devise: TND, tvaRecuperable: true, tauxRetenue: 10_000n, seuilRetenue, lignes: [{ quantite, prixUnitaire: 668_141_000n, tauxTva: 190_000n }] }, TND);
+    return [t.retenue, t.netAPayer];
+  };
+  it('795,088 TTC sous 1 000 : aucune retenue ; au-dessus, ou sur une pièce d\'avant (sans seuil), la retenue', () => {
+    expect(ecranR(1, 1000)).toEqual([0, 795.088, true]);
+    expect(serveurR(1000n, 1_000_000n)).toEqual([0n, 795_088n]);
+    expect(ecranR(2, 1000)).toEqual([15.902, 1574.274, false]);
+    expect(serveurR(2000n, 1_000_000n)).toEqual([15_902n, 1_574_274n]);
+    expect(ecranR(1)).toEqual([7.951, 787.137, false]);
+    expect(serveurR(1000n, null)).toEqual([7_951n, 787_137n]);
+  });
+});

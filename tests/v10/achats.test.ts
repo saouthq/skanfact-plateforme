@@ -83,7 +83,7 @@ async function essai() {
   const idDe = async (ref: string) => String((await admin.query('select id from achats.piece where entreprise = $1 and ref_v10 = $2', [ent, ref])).rows[0]?.id ?? '');
   const lire = async (ref: string) => (await appeler('GET', `/entreprises/${ent}/achats/${await idDe(ref)}`, jeton)).corps;
   const trace = async () => (await admin.query(`select geste from socle.audit where entreprise = $1 and geste like 'achats.%' order by instant, id`, [ent])).rows.map((x) => String(x.geste));
-  return { jeton, ent, envoyer, idDe, lire, trace };
+  return { jeton, ent, email, envoyer, idDe, lire, trace };
 }
 const fournisseur = (id: string, name = 'Bureau Plus SARL') => ({ id, name, matricule: '1234567/A/M/000', address: 'Rue de Marseille, Tunis', phone: '71 000 000', email: '', rib: '', notes: '' });
 // Une facture fournisseur telle que l'éditeur de la v10 l'écrit.
@@ -211,6 +211,29 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     // Une quantité changée depuis : le ticket ne dit plus vrai, la ligne revient au calcul.
     expect((await e.envoyer('purchases', [['d1', depense([{ ...ligne, qty: 2 }])]])).statut).toBe(200);
     expect(await totaux()).toEqual({ ht: '117648', tva: '22353', ttc: '140001' });
+  });
+
+  it('(1.390.336) sous le seuil de retenue gardé sur la pièce, un achat neuf ne porte pas de retenue ; une pièce d\'avant garde la sienne', async () => {
+    const e = await essai();
+    const proprio = String((await admin.query('select id from socle.utilisateur where email = $1', [e.email])).rows[0].id);
+    await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', '2000-01-01', 'Seuil de l''essai', $2)`, [e.ent, proprio]);
+    await e.envoyer('suppliers', [['s1', fournisseur('s1', 'Stylos et Cie')]]);
+    // 668,141 HT + 19 % = 795,088 TTC à 1 % : sous les 1 000 DT, pas de retenue (l'essai retenait 7,951).
+    const achat = (id: string, x: Partial<Achat10> & { seuilRetenue?: number }) => facture(id, 's1', { fees: 0, withholdingRate: 1, lines: [{ label: 'Stylos', qty: 1, unitPrice: 668.141, vatRate: 19, destination: 'charge', deductible: true }], ...x } as Partial<Achat10>);
+    expect((await e.envoyer('purchases', [['neuf', achat('neuf', { seuilRetenue: 1000 })], ['ancien', achat('ancien', {})], ['gros', achat('gros', { seuilRetenue: 1000, lines: [{ label: 'Stylos', qty: 2, unitPrice: 668.141, vatRate: 19, destination: 'charge', deductible: true }] } as Partial<Achat10>)]])).statut).toBe(200);
+    const lus = new Map((await admin.query('select ref_v10, retenue::text r, net_a_payer::text n, seuil_retenue::text s from achats.piece where entreprise = $1', [e.ent])).rows.map((x) => [x.ref_v10, [x.r, x.n, x.s]]));
+    expect(lus.get('neuf')).toEqual(['0', '795088', '1000000']);
+    expect(lus.get('ancien')).toEqual(['7951', '787137', null]);
+    expect(lus.get('gros')).toEqual(['15902', '1574274', '1000000']);
+    // L'écriture que le serveur en tient : le fournisseur crédité du TTC entier, aucune retenue opérée.
+    const ecr = (await admin.query(`select l.compte, sum(l.credit)::int c from compta.ecriture e join compta.ligne l on l.ecriture = e.id join achats.piece p on p.id::text = e.origine::text
+      where e.entreprise = $1 and p.ref_v10 = 'neuf' group by l.compte having sum(l.credit) > 0`, [e.ent])).rows;
+    expect(ecr).toEqual([{ compte: '401', c: 795088 }]);
+    // Payé en entier : le règlement ne retient rien (relu de la base, avec le seuil de la pièce).
+    expect((await e.envoyer('purchases', [['neuf', { ...achat('neuf', { seuilRetenue: 1000 }), payments: [{ id: 'r1', date: '2026-09-15', amount: 795.088, method: 'virement' }] }]])).statut).toBe(200);
+    expect((await admin.query(`select e.origine_type, l.compte, l.debit::int d, l.credit::int c from compta.ecriture e join compta.ligne l on l.ecriture = e.id
+      where e.entreprise = $1 and e.origine_type <> 'achat' order by l.compte`, [e.ent])).rows).toEqual([
+      { origine_type: 'reglement_fournisseur', compte: '401', d: 795088, c: 0 }, { origine_type: 'reglement_fournisseur', compte: '532', d: 0, c: 795088 }]);
   });
 
   it('un achat ou son règlement daté de 1900, ou de dans trois ans, ne s\'enregistre pas (BACK-3)', async () => {

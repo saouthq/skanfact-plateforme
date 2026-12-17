@@ -30,7 +30,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
   const pieces = await db.selectFrom('achats.piece as p').innerJoin('socle.devise as d', 'd.code', 'p.devise')
     .leftJoin('socle.tiers as t', 't.id', 'p.fournisseur')
     .select(['p.id', 'p.nature', 'p.lie', 'p.fournisseur', 'p.numero_fournisseur', 'p.date_piece', 'p.devise', 'd.decimales', 'p.cours',
-      'p.frais', 'p.taux_retenue', 'p.tva_recuperable', 't.raison_sociale'])
+      'p.frais', 'p.taux_retenue', 'p.seuil_retenue', 'p.tva_recuperable', 't.raison_sociale'])
     .where('p.entreprise', '=', entreprise).where((eb) => eb.or([eb('p.id', '=', racine), eb('p.lie', '=', racine)]))
     .orderBy('p.date_piece').orderBy('p.id').execute();
   const tete = pieces.find((p) => p.id === racine);
@@ -43,7 +43,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
   const membres = pieces.map((p): Membre => {
     const devise: Devise = { code: p.devise, decimales: p.decimales };
     const achat: Achat = {
-      nature: p.nature as NatureAchat, devise, cours: p.cours ?? undefined, frais: p.frais, tauxRetenue: p.taux_retenue, tvaRecuperable: p.tva_recuperable,
+      nature: p.nature as NatureAchat, devise, cours: p.cours ?? undefined, frais: p.frais, tauxRetenue: p.taux_retenue, seuilRetenue: p.seuil_retenue, tvaRecuperable: p.tva_recuperable,
       lignes: lignes.filter((l) => l.piece === p.id).map((l) => ({
         quantite: l.quantite, prixUnitaire: l.prix_unitaire, tauxTva: l.taux_tva, destination: l.destination as Destination, nonDeductible: l.non_deductible,
         ttcTicket: l.ttc_ticket,

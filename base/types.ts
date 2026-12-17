@@ -65,6 +65,7 @@ export interface BaseDeDonnees {
     modifie_par: string | null;
     modifie_le: Generated<Date>;
     revision: Generated<bigint>;
+    seuil_retenue: bigint | null;
   };
   'achats.reglement': {
     id: Generated<string>;
