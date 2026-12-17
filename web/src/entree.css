@@ -333,6 +333,9 @@ body.dark .ent-choix .reco { background: var(--e-nuit-2); }
   .ent-apercu-mini .ent-apercu-nom strong { font-size: 18px; }
 }
 .ent-exemples { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; background: var(--e-doux); font-size: 13px; line-height: 1.5; color: var(--e-encre); font-weight: 400; }
+/* (1.390.331) La demande d'accès, sous le matricule déjà pris : le chemin, pas seulement le refus. */
+.ent-acces { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border-radius: 10px; background: var(--e-doux); font-size: 13.5px; line-height: 1.5; color: var(--e-encre); }
+.ent-acces p { margin: 0; }
 .ent-apercu { display: flex; flex-direction: column; gap: 14px; }
 .ent-apercu-etiquette { font-size: 12px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--e-gris); }
 .ent-apercu-page { background: #fff; color: #13211f; border-radius: 18px; border: 1px solid #e1e8e6; box-shadow: 0 30px 70px rgba(11, 39, 36, .12); padding: 28px; display: flex; flex-direction: column; gap: 26px; }

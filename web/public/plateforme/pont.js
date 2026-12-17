@@ -338,7 +338,7 @@
   // changement-là est refusé désormais : la fiche reprend le matricule que le serveur a, le reste repart, et l'écran dit
   // ce qui n'a pas changé (ce qui a été tapé, ce que la fiche garde, pourquoi). `false` : le refus vient d'ailleurs, il
   // se dit tel quel.
-  /** @type {{ tape: string, garde: string, motif: string } | null} */
+  /** @type {{ tape: string, garde: string, motif: string, bouton: string | null } | null} */
   let matriculeRefuse = null;
   /** @param {unknown} e @param {{ collection: string, cle: string }[]} lot @param {Record<string, any>} data */
   function garderLeMatricule(e, lot, data) {
@@ -349,7 +349,7 @@
     const avant = vu.get('_racine\u0000company');
     const garde = String((avant ? JSON.parse(avant.json).matricule : '') ?? '');
     if (!fiche || typeof fiche !== 'object' || String(fiche.matricule ?? '') === garde) return false;
-    matriculeRefuse = { tape: String(fiche.matricule ?? ''), garde, motif: String(x.message) };
+    matriculeRefuse = { tape: String(fiche.matricule ?? ''), garde, motif: String(x.message), bouton: x.bouton || null }; // (1.390.331) « demander_acces »
     fiche.matricule = garde;
     return true;
   }
@@ -1608,6 +1608,8 @@
     // Un dossier de la v10 était un fichier sur l'ordinateur ; ici, c'est une entreprise du compte.
     // Le tableau de bord du groupe (brique 113) : les sociétés de la personne, leurs chiffres lus dans leurs livres.
     groupe: async () => appelCompte('GET', '/moi/groupe'),
+    // (1.390.331, 0267) Demander l'accès à l'entreprise qui porte déjà ce matricule (la fiche société le propose).
+    demanderAcces: async (/** @type {string} */ m) => appelCompte('POST', '/demandes-acces', { matriculeFiscal: m }),
     listDossiers: async () => {
       // En lecture pour le support : l'entreprise lue, et elle seule.
       if (LECTURE) {
@@ -2115,7 +2117,8 @@
   // gère. Les appels portent sur CETTE entreprise ; la base refuse à qui n'est ni propriétaire ni administrateur.
   /** @param {HTMLElement} el @param {{ modal: any, toast: (t: string, erreur?: boolean) => void, confirmDialog: any, nom?: string }} v10 */
   async function dessinerEquipe(el, v10) {
-    return (await /** @type {any} */ (window).SkanChargerCompte(el)) && /** @type {any} */ (window).SkanEquipe.dessiner(el, { appel, modal: v10.modal, toast: v10.toast, confirmDialog: v10.confirmDialog, nom: v10.nom || '' });
+    const w = /** @type {any} */ (window); // (1.390.331, L16) equipe.js se charge à l'ouverture de l'onglet
+    return (await w.SkanChargerCompte(el)) && ((await w.SkanChargerEquipe()) || (el.innerHTML = '<p class="small" role="alert">« L\'équipe » ne s\'est pas chargée : vérifie la connexion, puis réessaie.</p>', false)) && w.SkanEquipe.dessiner(el, { appel, modal: v10.modal, toast: v10.toast, confirmDialog: v10.confirmDialog, nom: v10.nom || '' });
   }
   // ── Toutes les données de l'entreprise (« Télécharger toutes mes données », 0080 ; docs/export-complet.md) : le
   // fichier complet, que le serveur fabrique au nom de la personne (le propriétaire, un administrateur). Il demande le

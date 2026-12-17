@@ -278,6 +278,18 @@ GitHub a mesuré S1 à **1 301 Ko** sur la 1.390.70. Le levier :
 - Le dossier du mois pour le comptable (1.390.71, `plateforme/dossier-du-mois.js`) naît chargé à la demande, pour la même
   raison : il ne sert qu'une fois par mois.
 
+## L17 : les conversions de fichiers et « L'équipe » à la demande (17/12/2026, 1.390.329 et 1.390.331)
+
+S1 mesurait **1 301 Ko**, puis **1 302 Ko** (les lots « tous les formats » et « Demander l'accès »). Les leviers :
+
+- **`plateforme/convertir.js`** (1.390.329) porte tout ce qui convertit un fichier (HEIC, TIFF, PDF trop lourd, ZIP), la
+  réduction de la copie lue par l'IA (`allegerPourIA`, venue de `pont.js`) et le choix ou le glisser d'un dossier : il ne se
+  charge qu'au premier fichier qui en a besoin, ou à l'ouverture de « Un dossier entier ». Ses décodeurs (`tiers/libheif`,
+  `tiers/utif`, `tiers/pdfjs`) ne se chargent qu'à leur tour.
+- **`plateforme/equipe.js`** (1.390.331) ne part plus avec la page : il ne sert qu'à l'onglet « L'équipe » des Réglages.
+  `app-1.js` le charge par `SkanChargerEquipe()` (le contrat de L8) ; sans réseau, l'onglet le dit. Les noms des rôles,
+  que la barre et l'accueil lisent dès l'ouverture, vivent désormais dans `plateforme/barre.js` (`SkanRoles`).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

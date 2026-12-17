@@ -154,7 +154,9 @@ describe('le lot facture, à l\'écran', () => {
     await fiche.locator('#cf [name=matricule]').fill('2222222B/A/M/000');
     await fiche.locator('#ok').click();
     await expect.poll(() => fiche.locator('#cf-refus').innerText().then(net).catch(() => ''), { timeout: 10_000 })
-      .toBe('Ce matricule fiscal est déjà celui d\'une autre entreprise sur SkanFact : relis-le sur ta carte d\'identification fiscale.');
+      .toBe('Cette entreprise est déjà sur SkanFact. Si tu y travailles, demande l\'accès à la personne qui la gère ; sinon, relis le matricule sur ta carte d\'identification fiscale. Demander l\'accès');
+    // (1.390.331) Le double créé sans matricule : la demande d'accès se propose ici aussi.
+    expect(await fiche.locator('#cf-refus #cf-acces').count()).toBe(1);
     expect(await fiche.locator('#cf [name=matricule]').evaluate((el) => el.closest('.field')?.classList.contains('champ-faute'))).toBe(true);
     expect(await p.getByRole('heading', { name: 'Ton matricule fiscal n\'a pas changé' }).count()).toBe(0);
     expect((await surLeServeur()).find((o) => o.collection === '_racine' && o.cle === 'company')?.contenu.matricule ?? '').toBe('');
@@ -301,7 +303,7 @@ describe('le lot facture, à l\'écran', () => {
     const fenetre = dessus(p);
     await expect.poll(() => fenetre.locator('h2').innerText().catch(() => ''), { timeout: 10_000 }).toBe('Ton matricule fiscal n\'a pas changé');
     const dit = net(await fenetre.innerText());
-    expect(dit).toContain('Tu as écrit « 4142135 c a m 000 ». Ce matricule fiscal est déjà celui d\'une autre entreprise sur SkanFact : relis-le sur ta carte d\'identification fiscale.');
+    expect(dit).toContain('Tu as écrit « 4142135 c a m 000 ». Cette entreprise est déjà sur SkanFact. Si tu y travailles, demande l\'accès à la personne qui la gère ; sinon, relis le matricule sur ta carte d\'identification fiscale.');
     expect(dit).toContain('Ta fiche garde « 7320508D/A/M/000 », et tout le reste est enregistré.');
     expect(dit).not.toContain('Réessayer');
     expect(await mf.inputValue()).toBe('7320508D/A/M/000');

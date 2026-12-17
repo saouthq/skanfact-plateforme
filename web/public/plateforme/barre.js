@@ -23,6 +23,24 @@
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
+  // Les rôles d'une entreprise, en une phrase chacun (skanfact docs/cadrage/03-droits.md § 2) ; (1.390.331) venus de
+  // plateforme/equipe.js, qui ne se charge plus avec la page : la barre et l'accueil les lisent dès l'ouverture.
+  /** @type {Record<string, [string, string]>} */
+  const ROLES = {
+    proprietaire: ['Propriétaire', 'Tout, dont l\'abonnement, le comptable et la propriété'],
+    administrateur: ['Administrateur', 'Tout, sauf l\'abonnement, le choix du comptable et la propriété. Il gère aussi l\'équipe'],
+    commercial: ['Commercial', 'Vendre : devis, factures, clients, relances'],
+    caissier: ['Caissier', 'La caisse'],
+    serveur: ['Serveur', 'La salle : prendre les commandes, les envoyer en cuisine'],
+    magasinier: ['Magasinier', 'Le stock : mouvements, transferts entre dépôts, inventaires, numéros de série'],
+    comptabilite_interne: ['Comptabilité interne', 'Achats, banque, déclarations, écritures. Pas la paie'],
+    paie: ['Paie', 'Salariés, bulletins, déclarations sociales'],
+    lecture: ['Lecture', 'Tout voir, rien changer (un associé, un banquier), sauf le détail de la paie'],
+  };
+  // L'ordre des cases : du plus étroit au plus large. « Serveur » attend la restauration (vague 1) : il ne se propose
+  // pas encore, et se lit quand quelqu'un l'a.
+  const PROPOSES = ['commercial', 'caissier', 'magasinier', 'comptabilite_interne', 'paie', 'lecture', 'administrateur'];
+  w.SkanRoles = { ROLES, PROPOSES };
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const IC = {
@@ -290,7 +308,7 @@
     /** @type {any} */ let p;
     try { p = await pont.profil(); } catch { return; }
     if (!p || !p.nom) return;
-    const roles = (w.SkanEquipe && w.SkanEquipe.ROLES) || {};
+    const roles = ROLES;
     const r = p.roleTexte != null ? String(p.roleTexte) : (p.roles || []).map((/** @type {string} */ x) => (roles[x] || [x])[0]).join(', ');
     personne = { nom: p.nom, email: p.email || '', role: r };
     /** @type {HTMLElement} */ (b.querySelector('.avatar')).textContent = initiales(p.nom);

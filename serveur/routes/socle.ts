@@ -9,6 +9,7 @@ import type { Route } from '../app.ts';
 import type { Transaction } from '../base.ts';
 import { connecter, corrigerAdresse, deconnecter, demanderReinitialisation, envoyerCodeReinitialisation, essayerCode, inscrire, lireReinitialisation, mettreEnPlaceCode, reinitialiser, renvoyerCode, revoquerAppareil, validerCode, type Contexte } from '../connexion.ts';
 import { enMots, envoyerInvitation, etatVu, lienApplication, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
+import { prevenirDeLaDemande, prevenirDuRefus, type DemandeEcrite } from '../demande-acces.ts';
 import { activerCode, activerSms, changerMotDePasse, changerNom, confirmerChangementAdresse, confirmerVerificationAdresse, demanderChangementAdresse, demanderVerificationAdresse, envoyerPreuveSms, nouveauxCodesDeSecours, preparerCode, prevenirLeCompte, preparerSms, retirerCode, type Refuse } from '../compte.ts';
 import { numeroMasque } from '../sms.ts';
 import { cleDisponible, connecterParCle, mesCles, preparerConnexion, preparerCreation, retirerCle, terminerCreation } from '../cle-acces.ts';
@@ -494,10 +495,13 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
       // (issue 18, ENT2-4) La propriété cédée qui attend l'accord (le propriétaire et la personne désignée la voient seuls).
       const transfert = (await tx.query(`select id, vers, demande_le from socle.transfert_propriete
         where entreprise = $1 and accepte_le is null and annule_le is null limit 1`, [params.entreprise])).rows[0] as { id: string; vers: string; demande_le: Date } | undefined;
+      // (1.390.331, 0267) Les demandes d'accès qui attendent : pour qui gère l'équipe seulement (la base ne rend rien aux autres).
+      const demandes = (await tx.query('select id, nom, email, cree_le from socle.demandes_acces($1) limit $2', [params.entreprise, LIMITE_MAX])).rows as { id: string; nom: string; email: string; cree_le: Date }[];
       return {
         corps: {
           membres, moi: r.moi, donnables: r.donnables,
           transfert: transfert ? { id: transfert.id, vers: transfert.vers, demande: transfert.demande_le.toISOString() } : null,
+          demandes: demandes.map((d) => ({ id: d.id, nom: d.nom, email: d.email, le: d.cree_le.toISOString() })),
           // Ce que son e-mail est devenu (0124 ; 0138 : « sans réponse » au-delà de dix minutes sans réponse du relais).
           invitations: invitations.map((i) => ({ id: i.id, email: i.email, roles: i.roles, expire: i.expire_le.toISOString(), courriel: etatVu(i.courriel, i.courriel_le, maintenant()) })),
         },
@@ -513,17 +517,56 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     // Le lien d'invitation n'est rendu qu'ici, une fois ; la base n'en garde que l'empreinte.
     traiter: async ({ params, corps }, tx) => {
       if (!tx) throw new Error('transaction attendue');
-      const jeton = randomBytes(24).toString('base64url');
-      const expire = new Date(maintenant().getTime() + 7 * 24 * 3600_000);
-      const id = (await tx.query('select socle.inviter($1, $2, $3, $4, $5) id', [params.entreprise, corps.email, corps.roles, sha256(jeton), expire])).rows[0].id;
-      // Elle part aussi par e-mail (0119, docs/console.md C42) : qui invite, l'entreprise, ses rôles, le lien.
-      const n = (await tx.query(`select (select nom from socle.utilisateur where id = socle.moi()) qui,
-          (select raison_sociale from socle.entreprise where id = $1) ou`, [params.entreprise])).rows[0] as { qui: string | null; ou: string | null };
-      // L'e-mail part une fois l'invitation écrite (0124, l'audit C07) ; la réponse dit ce qu'il est devenu.
-      const invitation = { a: corps.email.toLowerCase(), qui: n.qui ?? '', ou: n.ou ?? '', role: corps.roles.map(roleDansLaPhrase).join(', '), lien: lienApplication(ctx, jeton), expire };
-      // « À envoyer », dans la transaction (0138, l'audit 1.42.0 A08) : un arrêt avant l'envoi en laisse la trace.
-      await noterAEnvoyer(tx, sha256(jeton), maintenant());
-      return { statut: 201, corps: { id, jeton, expire }, apres: async () => enMots(await envoyerInvitation(ctx, invitation, sha256(jeton))) };
+      return inviter(tx, params.entreprise ?? '', corps.email, corps.roles);
+    },
+  });
+  // Inviter (une adresse tapée dans l'équipe, ou une demande d'accès acceptée) : l'invitation, puis son e-mail.
+  async function inviter(tx: Transaction, entreprise: string, email: string, roles: string[]) {
+    const jeton = randomBytes(24).toString('base64url');
+    const expire = new Date(maintenant().getTime() + 7 * 24 * 3600_000);
+    const id = (await tx.query('select socle.inviter($1, $2, $3, $4, $5) id', [entreprise, email, roles, sha256(jeton), expire])).rows[0].id as string;
+    // Elle part aussi par e-mail (0119, docs/console.md C42) : qui invite, l'entreprise, ses rôles, le lien.
+    const n = (await tx.query(`select (select nom from socle.utilisateur where id = socle.moi()) qui,
+        (select raison_sociale from socle.entreprise where id = $1) ou`, [entreprise])).rows[0] as { qui: string | null; ou: string | null };
+    // L'e-mail part une fois l'invitation écrite (0124, l'audit C07) ; la réponse dit ce qu'il est devenu.
+    const invitation = { a: email.toLowerCase(), qui: n.qui ?? '', ou: n.ou ?? '', role: roles.map(roleDansLaPhrase).join(', '), lien: lienApplication(ctx, jeton), expire };
+    // « À envoyer », dans la transaction (0138, l'audit 1.42.0 A08) : un arrêt avant l'envoi en laisse la trace.
+    await noterAEnvoyer(tx, sha256(jeton), maintenant());
+    return { statut: 201, corps: { id, jeton, expire }, apres: async () => enMots(await envoyerInvitation(ctx, invitation, sha256(jeton))) };
+  }
+
+  // (1.390.331, 0267 ; Skander, 17/12/2026) Demander l'accès à une entreprise déjà sur SkanFact : celui qui voulait la
+  // créer (le fils de la famille, un associé) n'a plus seulement un refus. La réponse ne dit RIEN de qui la gère ; ceux qui
+  // la gèrent sont prévenus par e-mail et répondent dans Réglages › L'équipe.
+  ajouter({
+    methode: 'POST', chemin: '/demandes-acces', geste: 'compte.entreprise.creer',
+    corps: z.object({ matriculeFiscal: z.string().max(40) }),
+    traiter: async ({ corps }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const matricule = matriculeCanonique(corps.matriculeFiscal);
+      if (!matricule) return refusDuMatricule(corps.matriculeFiscal);
+      const d = (await tx.query('select * from socle.demander_acces($1, $2)', [matricule, maintenant()])).rows[0] as DemandeEcrite;
+      return { statut: 201, corps: { ok: true }, apres: async () => { await prevenirDeLaDemande(ctx, d); return {}; } };
+    },
+  });
+  // Accepter : la demande se ferme, et la personne est INVITÉE avec les rôles choisis (l'invitation ordinaire : son lien,
+  // son e-mail, son « Rejoindre ») ; refuser : elle le sait par e-mail.
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/demandes-acces/:demande/accepter', geste: 'socle.equipe.gerer',
+    corps: z.object({ roles: ROLES }),
+    traiter: async ({ params, corps }, tx) => {
+      if (!tx || !uuid.safeParse(params.demande).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      const d = (await tx.query('select email from socle.repondre_demande_acces($1, $2, true, $3)', [params.entreprise, params.demande, maintenant()])).rows[0] as { email: string };
+      const r = await inviter(tx, params.entreprise ?? '', d.email, corps.roles);
+      return { ...r, corps: { ...r.corps, email: d.email } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/demandes-acces/:demande/refuser', geste: 'socle.equipe.gerer',
+    traiter: async ({ params }, tx) => {
+      if (!tx || !uuid.safeParse(params.demande).success) return { statut: 404, corps: { motif: motif('commun.introuvable') } };
+      const d = (await tx.query('select email, entreprise from socle.repondre_demande_acces($1, $2, false, $3)', [params.entreprise, params.demande, maintenant()])).rows[0] as { email: string; entreprise: string };
+      return { corps: { ok: true }, apres: async () => ({ courriel: await prevenirDuRefus(ctx, d.email, d.entreprise) }) };
     },
   });
 

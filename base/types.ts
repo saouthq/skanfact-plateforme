@@ -1620,6 +1620,15 @@ export interface BaseDeDonnees {
     envois: Generated<number>;
     envoye_le: Date | null;
   };
+  'socle.demande_acces': {
+    id: Generated<string>;
+    entreprise: string;
+    demandeur: string;
+    cree_le: Date;
+    etat: Generated<string>;
+    traitee_le: Date | null;
+    traitee_par: string | null;
+  };
   'socle.devise': {
     code: string;
     symbole: string;

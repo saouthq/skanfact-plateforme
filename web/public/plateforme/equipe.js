@@ -20,22 +20,12 @@
   'use strict';
   const w = /** @type {any} */ (window);
 
-  // Les rôles d'une entreprise, en une phrase chacun (skanfact docs/cadrage/03-droits.md § 2).
+  // Les rôles d'une entreprise et l'ordre des cases (1.390.331 : dans plateforme/barre.js, chargé avec la page : la barre
+  // et l'accueil les lisent dès l'ouverture, et ce fichier ne se charge qu'à l'ouverture de « L'équipe », docs/leger.md L16).
   /** @type {Record<string, [string, string]>} */
-  const ROLES = {
-    proprietaire: ['Propriétaire', 'Tout, dont l\'abonnement, le comptable et la propriété'],
-    administrateur: ['Administrateur', 'Tout, sauf l\'abonnement, le choix du comptable et la propriété. Il gère aussi l\'équipe'],
-    commercial: ['Commercial', 'Vendre : devis, factures, clients, relances'],
-    caissier: ['Caissier', 'La caisse'],
-    serveur: ['Serveur', 'La salle : prendre les commandes, les envoyer en cuisine'],
-    magasinier: ['Magasinier', 'Le stock : mouvements, transferts entre dépôts, inventaires, numéros de série'],
-    comptabilite_interne: ['Comptabilité interne', 'Achats, banque, déclarations, écritures. Pas la paie'],
-    paie: ['Paie', 'Salariés, bulletins, déclarations sociales'],
-    lecture: ['Lecture', 'Tout voir, rien changer (un associé, un banquier), sauf le détail de la paie'],
-  };
-  // L'ordre des cases : du plus étroit au plus large. « Serveur » attend la restauration (vague 1) : il ne se propose
-  // pas encore, et se lit quand quelqu'un l'a.
-  const PROPOSES = ['commercial', 'caissier', 'magasinier', 'comptabilite_interne', 'paie', 'lecture', 'administrateur'];
+  const ROLES = w.SkanRoles.ROLES;
+  /** @type {string[]} */
+  const PROPOSES = w.SkanRoles.PROPOSES;
   /** @param {string} r */
   const nomRole = (r) => (ROLES[r] || [r])[0];
 
@@ -49,6 +39,7 @@
    * }} Outils
    * @typedef {{ id: string, utilisateur: string, nom: string | null, email: string, roles: string[] }} Membre
    * @typedef {{ id: string, email: string, roles: string[], expire: string, courriel?: string | null }} Invitation
+   * @typedef {{ id: string, nom: string, email: string, le: string }} Demande
    */
 
   const aides = () => w.SkanCompte.aides;
@@ -60,7 +51,7 @@
   /** @param {HTMLElement} el @param {Outils} o */
   async function dessiner(el, o) {
     const { esc, jour, pl } = aides();
-    /** @type {{ membres: Membre[], moi: string, donnables: string[], invitations: Invitation[], transfert?: { id: string, vers: string, demande: string } | null }} */
+    /** @type {{ membres: Membre[], moi: string, donnables: string[], invitations: Invitation[], transfert?: { id: string, vers: string, demande: string } | null, demandes?: Demande[] }} */
     let eq;
     try { eq = await o.appel('GET', '/equipe'); } catch (x) {
       el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p><button type="button" class="btn btn-sm" id="eqp-relire">Réessayer</button>`;
@@ -103,6 +94,17 @@
         ${w.RowMenu.bouton(`I:${i.id}`, 'Actions')}
       </li>`;
 
+    // (1.390.331, 0267) Les demandes d'accès : quelqu'un a tapé le matricule de l'entreprise en voulant la créer (le fils
+    // de la famille, un associé). On l'accepte en choisissant ses rôles (une invitation part), ou on refuse (il le sait).
+    const demandes = eq.demandes || [];
+    const ligneDemande = (/** @type {Demande} */ d) => `<li class="eqp-ligne eqp-attente">
+        <span class="eqp-avatar" aria-hidden="true">?</span>
+        <div class="eqp-qui"><span class="eqp-nom"><b>${esc(d.nom)}</b></span>
+          <span class="small muted">${esc(d.email)} · demande du ${esc(jour(d.le))}</span></div>
+        <div class="eqp-roles"><button type="button" class="btn btn-sm btn-primary" data-eqp-accepter="${esc(d.id)}">Accepter…</button>
+          <button type="button" class="btn btn-sm" data-eqp-refuser="${esc(d.id)}">Refuser</button></div><span></span>
+      </li>`;
+
     el.innerHTML = `<div class="eqp">
       <div class="eqp-tete">
         <p class="small muted">${seul
@@ -117,7 +119,18 @@
       <ul class="eqp-liste" id="eqp-membres">${eq.membres.map(ligneMembre).join('')}</ul>
       ${eq.invitations.length ? `<h3 class="eqp-titre">${eq.invitations.length > 1 ? 'Invitations qui attendent' : 'Une invitation qui attend'}</h3>
       <ul class="eqp-liste" id="eqp-invitations">${eq.invitations.map(ligneInvitation).join('')}</ul>` : ''}
+      ${demandes.length ? `<h3 class="eqp-titre">${demandes.length > 1 ? `${demandes.length} demandes d'accès` : 'Une demande d\'accès'}</h3>
+      <p class="small muted">Ces personnes ont tapé le matricule fiscal de ${esc(nomEntreprise)} en voulant la créer de leur côté. N'accepte que quelqu'un que tu connais : tu choisis ses rôles, et une invitation lui part.</p>
+      <ul class="eqp-liste" id="eqp-demandes">${demandes.map(ligneDemande).join('')}</ul>` : ''}
     </div>`;
+    el.querySelectorAll('[data-eqp-accepter]').forEach((b) => {
+      const d = demandes.find((x) => x.id === /** @type {HTMLElement} */ (b).dataset.eqpAccepter);
+      if (d) /** @type {HTMLElement} */ (b).onclick = () => accepterDemande(o, d, eq.donnables, nomEntreprise, redessiner);
+    });
+    el.querySelectorAll('[data-eqp-refuser]').forEach((b) => {
+      const d = demandes.find((x) => x.id === /** @type {HTMLElement} */ (b).dataset.eqpRefuser);
+      if (d) /** @type {HTMLElement} */ (b).onclick = () => { void refuserDemande(o, d, nomEntreprise, redessiner); };
+    });
 
     /** @type {HTMLElement} */ (el.querySelector('#eqp-inviter')).onclick = () => inviter(o, eq.donnables, nomEntreprise, redessiner);
     w.RowMenu.brancherMenus(el, (/** @type {string} */ cle) => {
@@ -187,6 +200,37 @@
         montrerLien(o, email, r, nomEntreprise);
       });
     });
+  }
+
+  // ── Une demande d'accès : accepter (ses rôles, puis l'invitation part) ou refuser ────────────────────────────────
+  /** @param {Outils} o @param {Demande} d @param {string[]} donnables @param {string} nomEntreprise @param {() => void} fini */
+  function accepterDemande(o, d, donnables, nomEntreprise, fini) {
+    const { esc, refuser, effacerRefus, surClic } = aides();
+    o.modal(`<h2>Accepter ${esc(d.nom)}</h2>
+      <p class="small muted">${esc(d.nom)} (${esc(d.email)}) reçoit une invitation à rejoindre ${esc(nomEntreprise)}, avec les rôles que tu coches, et y entre avec son propre compte.</p>
+      <form class="cpt-form" novalidate>
+        ${casesRoles(donnables, [], 'Ce que cette personne pourra faire')}
+        <p class="small muted">Pour quelqu'un qui gère l'entreprise avec toi, coche « Administrateur ».</p>
+        <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="submit" class="btn btn-primary" id="eqp-accepter-ok">Accepter et l'inviter</button></div>
+        <p class="small cpt-alerte" role="alert"></p>
+      </form>`, (racine, fermer) => {
+      surClic(racine, '#eqp-accepter-ok', async () => {
+        effacerRefus(racine);
+        const roles = rolesCoches(racine);
+        if (!roles.length) { refuser(racine, AU_MOINS_UN(), { roles: 'input[name="eqp-role"]' }); return; }
+        try { await o.appel('POST', `/demandes-acces/${encodeURIComponent(d.id)}/accepter`, { roles }); } catch (x) { refuser(racine, x, {}); return; }
+        fermer();
+        fini();
+        o.toast(`Invitation envoyée à ${d.nom} : ${nomEntreprise} s'ouvre pour cette personne dès qu'elle l'accepte, depuis l'e-mail qu'elle vient de recevoir.`);
+      });
+    });
+  }
+  /** @param {Outils} o @param {Demande} d @param {string} nomEntreprise @param {() => void} fini */
+  async function refuserDemande(o, d, nomEntreprise, fini) {
+    if (!await o.confirmDialog(`Refuser la demande de ${d.nom} (${d.email}) ?\nCette personne le saura par e-mail, et n'aura accès à rien de ${nomEntreprise}.`, 'Refuser', true)) return;
+    try { await o.appel('POST', `/demandes-acces/${encodeURIComponent(d.id)}/refuser`); } catch (x) { o.toast(x instanceof Error ? x.message : String(x), true); return; }
+    fini();
+    o.toast(`La demande de ${d.nom} est refusée.`);
   }
 
   // Un nouveau lien pour une invitation qui attend : la base remplace l'ancienne (0079), dont le lien ne vaut plus.

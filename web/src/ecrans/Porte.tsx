@@ -59,6 +59,9 @@ export function Porte({ creee, cabinetCree, decouvrir, deconnecte, pourUnClient,
   const [matricule, setMatricule] = useState(lu?.matricule ?? '');
   // Sa ville, facultative (0110) : l'équipe SkanFact la lit sur sa fiche pour le reconnaître au téléphone.
   const [ville, setVille] = useState(lu?.ville ?? '');
+  // (1.390.331, 0267) Le matricule est déjà celui d'une entreprise sur SkanFact (le refus le propose : `bouton`) : on peut
+  // en demander l'accès à qui la gère, sans rien apprendre de lui. Tout autre matricule tapé efface la proposition.
+  const [acces, setAcces] = useState<'' | 'proposer' | 'envoye'>('');
   useEffect(() => {
     if (!personne || etape === 'depart') return;
     try { sessionStorage.setItem(BROUILLON, JSON.stringify({ qui: personne, etape, raison, matricule, ville, nomCabinet } satisfies Brouillon)); } catch { /* sans stockage : la saisie vit en mémoire */ }
@@ -72,10 +75,16 @@ export function Porte({ creee, cabinetCree, decouvrir, deconnecte, pourUnClient,
   const creer = () => g.geste(async () => {
     const r = await g.api<{ id: string }>('POST', '/entreprises', { raisonSociale: raison.trim(), ...(matricule.trim() ? { matriculeFiscal: matricule.trim() } : {}), ...(ville.trim() ? { ville: ville.trim() } : {}) });
     if (!r) return;
-    if (r.statut !== 201) { g.refuser(refusDe(r)); return; }
+    if (r.statut !== 201) { setAcces(r.corps.bouton === 'demander_acces' ? 'proposer' : ''); g.refuser(refusDe(r)); return; }
     try { sessionStorage.setItem('skanfact.assistant', r.corps.id); } catch { /* sans stockage : l'entreprise s'ouvre sur ses premiers pas */ }
     oublierBrouillon();
     creee(r.corps.id);
+  });
+  const demanderAcces = () => g.geste(async () => {
+    const r = await g.api('POST', '/demandes-acces', { matriculeFiscal: matricule.trim() });
+    if (!r) return;
+    if (r.statut !== 201) { g.refuser(refusDe(r)); return; }
+    setAcces('envoye');
   });
   const creerCabinet = () => g.geste(async () => {
     const r = await g.api<{ id: string }>('POST', '/cabinets', { nom: nomCabinet.trim() });
@@ -145,8 +154,12 @@ export function Porte({ creee, cabinetCree, decouvrir, deconnecte, pourUnClient,
             <ApercuEntete mini raison={raison} matricule={matricule} note={phrase('ecran.porte.apercu_note')} />
             <Champ obligatoire libelle={titre('ecran.porte.raison')} aide={phrase('ecran.porte.raison_aide')} valeur={raison} changer={setRaison} autoComplete="organization" premier
               dessous={<div className="ent-exemples"><span>{phrase('ecran.porte.raison_patente')}</span><span>{phrase('ecran.porte.raison_societe')}</span></div>} {...g.sur('raisonSociale')} />
-            <Champ libelle={titre('ecran.porte.matricule')} aide={phrase('ecran.porte.matricule_aide')} valeur={matricule} changer={setMatricule} placeholder="1234567A/A/M/000"
+            <Champ libelle={titre('ecran.porte.matricule')} aide={phrase('ecran.porte.matricule_aide')} valeur={matricule} changer={(v) => { setMatricule(v); setAcces(''); }} placeholder="1234567A/A/M/000"
               dessous={<AideMatricule matricule={matricule} />} {...g.sur('matriculeFiscal')} />
+            {acces ? <div className="ent-acces" id="porte-acces" role="status">
+              {acces === 'envoye' ? <p>{phrase('ecran.porte.acces_envoye')}</p>
+                : <><p>{phrase('ecran.porte.acces_texte')}</p><Bouton id="porte-demander-acces" occupe={g.occupe} onClick={() => { void demanderAcces(); }}>{titre('ecran.porte.acces_bouton')}</Bouton></>}
+            </div> : null}
             <Champ libelle={titre('ecran.porte.ville')} aide={phrase('ecran.porte.ville_aide')} valeur={ville} changer={setVille} autoComplete="address-level2" {...g.sur('ville')} />
             <Bouton principal type="submit" occupe={g.occupe}>{titre('ecran.porte.creer')}<Dessin id="fleche" /></Bouton>
           </form>

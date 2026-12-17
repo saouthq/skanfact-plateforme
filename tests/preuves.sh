@@ -8104,7 +8104,7 @@ FDE5='la fiche société : un matricule déjà pris est refusé seul, le reste s
 FD15='Samia, sans matricule ni RIB : la pièce n'\''imprime rien de vide, la fiche se complète avant d'\''émettre, et le reste suit'
 for t in "$POR2" "$NT1" "$IDT5" "$PARC"; do
   prouver "le refus d'un matricule déjà pris, sans son champ (${t:0:40}…)" serveur/app.ts \
-    'bouton: err.bouton ?? null, ...(champ ? { champ } : {}) });' 'bouton: err.bouton ?? null });' \
+    'bouton: err.bouton ?? boutonDuRefus(texte), ...(champ ? { champ } : {}) });' 'bouton: err.bouton ?? boutonDuRefus(texte) });' \
     "$t"
 done
 prouver 'le matricule déjà pris à la porte et sur la fiche, sans son champ' serveur/erreurs.ts \
@@ -8116,7 +8116,7 @@ prouver 'le matricule déjà pris d'\''un dossier tenu, sans son champ' serveur/
 " '' \
   "$NT1"
 prouver 'le matricule déjà pris qui dit « Rien n'\''a été enregistré » quand le reste l'\''est' textes/base.ts \
-  'relis-le sur ta carte d\'\''identification fiscale'\'' },' 'relis-le sur ta carte d\'\''identification fiscale. Rien n\'\''a été enregistré'\'' },' \
+  'relis le matricule sur ta carte d\'\''identification fiscale'\'' },' 'relis le matricule sur ta carte d\'\''identification fiscale. Rien n\'\''a été enregistré'\'' },' \
   "$POR2"
 prouver 'la case du Cabinet qui laisse passer la lettre-clé O' modules/socle/ecrans/cabinet/app-2.js \
   'const matriculeFiscalLisible = m => !m || /^[0-9]{7}[A-HJ-NP-TV-Z]' 'const matriculeFiscalLisible = m => !m || /^[0-9]{7}[A-Z]' \
@@ -8171,8 +8171,9 @@ prouver $'« Corriger mon matricule » qui ne mène pas à la case' modules/socl
   $'allerParametres(\'entreprise\', \'p-identite\'); };' \
   $'la fiche société : un matricule déjà pris est refusé seul, le reste s\'enregistre, et rien ne reste bloqué (E5)'
 prouver '« Compléter ma fiche » qui se ferme sur un matricule refusé' modules/socle/ecrans/entreprise/app-1.js \
-  "            if (r && r.matriculeRefuse) { b.disabled = false; return refuser('matricule', r.matriculeRefuse.motif); }
-" '' \
+  "            if (r && r.matriculeRefuse) {
+              b.disabled = false;" "            if (false) {
+              b.disabled = false;" \
   "$FD15"
 
 # ── Le lot téléphone (06/10/2026 ; le parcours d'un commerçant au téléphone, la caisse sur la tablette ; docs/telephone.md) ──
@@ -13832,8 +13833,8 @@ prouver 'l'"'"'adresse de l'"'"'invité à retaper' 'web/console/src/ecrans/Entr
 
 # 1.26.0 : l'invitation part par e-mail (0119 ; docs/console.md C42).
 prouver 'l'"'"'invitation d'"'"'une entreprise part à une autre adresse' 'serveur/routes/socle.ts' \
-  'const invitation = { a: corps.email.toLowerCase(), qui: n.qui ?? '"'"''"'"', ou: n.ou ?? '"'"''"'"', role: corps.roles' \
-  'const invitation = { a: '"'"'quelqu-un@exemple.tn'"'"', qui: n.qui ?? '"'"''"'"', ou: n.ou ?? '"'"''"'"', role: corps.roles' \
+  'const invitation = { a: email.toLowerCase(), qui: n.qui ?? '"'"''"'"', ou: n.ou ?? '"'"''"'"', role: roles' \
+  'const invitation = { a: '"'"'quelqu-un@exemple.tn'"'"', qui: n.qui ?? '"'"''"'"', ou: n.ou ?? '"'"''"'"', role: roles' \
   'l'"'"'équipe d'"'"'une entreprise : qui invite, l'"'"'entreprise, ses rôles et le lien, à cette adresse seule ; le lien est celui que l'"'"'écran reçoit'
 prouver 'le lien de l'"'"'e-mail n'"'"'est pas celui de l'"'"'invitation' 'serveur/invitation-courriel.ts' \
   '/?invitation=${encodeURIComponent(jeton)}`' \
@@ -15227,9 +15228,9 @@ prouver 'le montant d'"'"'une sortie qui dit deux fois sa devise' 'web/console/s
   'montant: s.remboursement.montant ? `${montant(s.remboursement.montant)}\u00a0DT` : '"'"''"'"',' \
   'la sortie d'"'"'un client (0131) : la direction l'"'"'ouvre sur sa fiche ; la carte dit ce qui reste ; « Il est parti » attend le remboursement ; le support ne la voit pas'
 prouver '« à envoyer » pas écrit avant l'"'"'envoi' 'serveur/routes/socle.ts' \
-  '      await noterAEnvoyer(tx, sha256(jeton), maintenant());
-' \
-  '' \
+  '    await noterAEnvoyer(tx, sha256(jeton), maintenant());
+    return { statut: 201, corps: { id, jeton, expire }' \
+  '    return { statut: 201, corps: { id, jeton, expire }' \
   '« à envoyer » est déjà écrit quand l'"'"'e-mail part : un arrêt entre les deux en laisse la trace (A08)'
 prouver '« à envoyer » refusé par la base' 'base/migrations/0155_inviter_son_client_tenu.sql' \
   '  if p_etat not in ('"'"'a_envoyer'"'"', '"'"'parti'"'"', '"'"'refuse'"'"', '"'"'en_attente'"'"', '"'"'sans_relais'"'"') then perform socle.refus('"'"'cet état d'"'"''"'"'un e-mail' \
@@ -37090,6 +37091,36 @@ prouver $'V12D le HEIC et le TIFF laissés de côté au tri du dossier' modules/
 prouver $'V12E la raison de l archive qui ne s ouvre pas perdue' modules/socle/moteur/core-2.js \
   $'      if (f.motif) { r.cotes.push({ i, raison: f.motif }); return; }\n' '' \
   $'tout part en JPEG ou en PDF de 10 Mo au plus'
+prouver $'V12F le matricule déjà pris sans « Demander l accès »' serveur/erreurs.ts \
+  $"const BOUTONS_DES_REFUS: Record<string, string> = { 'base.entreprise.matricule_pris': 'demander_acces' };" $'const BOUTONS_DES_REFUS: Record<string, string> = {};' \
+  $'le fils crée la même entreprise'
+prouver $'V12G la demande d accès envoyée à toute l équipe' base/migrations/0267_demande_acces.sql \
+  $"where m.entreprise = v_ent.id and m.actif and m.roles && array['proprietaire', 'administrateur']::text[]" $'where m.entreprise = v_ent.id and m.actif' \
+  $'le fils crée la même entreprise'
+prouver $'V12H les demandes d accès vues par qui ne gère pas l équipe' base/migrations/0267_demande_acces.sql \
+  $'and cardinality(socle.roles_donnables(p_entreprise)) > 0' $'and true' \
+  $'le fils crée la même entreprise'
+prouver $'V12I une demande refusée qui se refait aussitôt' base/migrations/0267_demande_acces.sql \
+  $"and d.etat = 'refusee'" $'and false' \
+  $'refusée : celui qui a demandé le sait par e-mail'
+prouver $'V12J des demandes d accès sans limite par jour' base/migrations/0267_demande_acces.sql \
+  $"d.cree_le > p_maintenant - interval '1 day') >= 5 then" $"d.cree_le > p_maintenant - interval '1 day') >= 500 then" \
+  $'les abus bornés'
+prouver $'V12K la réponse à la demande qui dit qui gère l entreprise' serveur/routes/socle.ts \
+  $'corps: { ok: true }, apres: async () => { await prevenirDeLaDemande(ctx, d); return {}; } };' $'corps: { ok: true, ...d }, apres: async () => { await prevenirDeLaDemande(ctx, d); return {}; } };' \
+  $'le fils crée la même entreprise'
+prouver $'V12L la porte sans « Demander l accès »' web/src/ecrans/Porte.tsx \
+  $"setAcces(r.corps.bouton === 'demander_acces' ? 'proposer' : '');" $"setAcces('');" \
+  $'le fils tape le matricule à la porte'
+prouver $'V12M la fiche société sans « Demander l accès »' modules/socle/ecrans/entreprise/app-1.js \
+  $"const acces = x.bouton === 'demander_acces' && bridge.demanderAcces;" $'const acces = false;' \
+  $'le double créé sans matricule'
+prouver $'V12N le pont qui perd le geste proposé par le refus du matricule' web/public/plateforme/pont.js \
+  $', bouton: x.bouton || null };' $', bouton: null };' \
+  $'le double créé sans matricule'
+prouver $'V12O « Compléter ma fiche » sans « Demander l accès »' modules/socle/ecrans/entreprise/app-1.js \
+  $"if (r.matriculeRefuse.bouton === 'demander_acces' && bridge.demanderAcces) {" $'if (false) {' \
+  $'Samia, sans matricule ni RIB'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

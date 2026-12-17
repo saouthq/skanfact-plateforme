@@ -54,6 +54,9 @@ export const CLASSEMENT: Record<string, Classe> = {
   'socle.mandat': { classe: 'entreprise' },
   'socle.mandat_affectation': { classe: 'entreprise', condition: 'mandat in (select id from socle.mandat where entreprise = $1)' },
   'socle.invitation': { classe: 'entreprise' },
+  // 1.390.331 — la demande d'accès (0267) : celle d'une personne EXTÉRIEURE à l'entreprise (son nom, son adresse) ; acceptée,
+  // elle devient une invitation, qui part avec l'entreprise.
+  'socle.demande_acces': { classe: 'hors', raison: 'une demande d\'accès vient d\'une personne extérieure à l\'entreprise ; acceptée, elle devient une invitation, exportée' },
   // 1.77.0 — l'invitation du comptable par e-mail (0154) : l'empreinte du lien, l'adresse, le mandat qu'elle a fait naître.
   'socle.invitation_comptable': { classe: 'entreprise' },
   // 1.78.0 — l'invitation du client tenu à rejoindre son dossier (0155) : l'empreinte du lien, l'adresse, le cabinet.

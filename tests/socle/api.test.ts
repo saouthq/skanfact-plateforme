@@ -552,7 +552,9 @@ describe('le matricule à la porte (E4)', () => {
     for (const ecrit of ['5772156B/A/M/000', '5772156BAM000', '5772156 b a m 000']) {
       const x = await appeler('POST', '/entreprises', b.jeton, { raisonSociale: 'Droguerie Ennasr', matriculeFiscal: ecrit });
       expect(x.statut, ecrit).toBe(403);
-      expect(x.corps.motif).toBe('Ce matricule fiscal est déjà celui d\'une autre entreprise sur SkanFact : relis-le sur ta carte d\'identification fiscale.');
+      // (1.390.331) Souvent, quelqu'un de la famille ou un associé l'a déjà créée : le refus dit le chemin, et le propose.
+      expect(x.corps.motif).toBe('Cette entreprise est déjà sur SkanFact. Si tu y travailles, demande l\'accès à la personne qui la gère ; sinon, relis le matricule sur ta carte d\'identification fiscale.');
+      expect(x.corps.bouton).toBe('demander_acces');
       // Le refus nomme sa case (E5) : la porte la marque, au lieu d'un bandeau seul.
       expect(x.corps.champ).toBe('matriculeFiscal');
     }

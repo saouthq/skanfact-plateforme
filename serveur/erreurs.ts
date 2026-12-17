@@ -42,6 +42,12 @@ const CHAMPS_DES_REFUS: Record<string, string> = {
 export function champDuRefus(texte: Texte | string): string | null {
   return texte instanceof Texte ? CHAMPS_DES_REFUS[texte.cle] ?? null : null;
 }
+// (1.390.331) Le geste qu'un refus propose : un matricule déjà celui d'une autre entreprise propose « Demander l'accès »
+// (la porte, la fiche société) ; l'écran le lit dans `bouton`.
+const BOUTONS_DES_REFUS: Record<string, string> = { 'base.entreprise.matricule_pris': 'demander_acces' };
+export function boutonDuRefus(texte: Texte | string): string | null {
+  return texte instanceof Texte ? BOUTONS_DES_REFUS[texte.cle] ?? null : null;
+}
 
 // L'objet a changé depuis que la personne l'a ouvert (01 R15) : on ne l'écrase pas.
 export class Perimee extends Error {

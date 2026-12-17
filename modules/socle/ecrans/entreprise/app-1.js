@@ -229,14 +229,26 @@
     if (champ) champ.value = x.garde;
     if (matriculeOuvert || $('#cf-refus')) return;
     matriculeOuvert = true;
+    // (1.390.331, 0267) Déjà celui d'une entreprise sur SkanFact : cette entreprise-ci est sans doute un double, créée
+    // sans matricule. « Demander l'accès » prévient qui gère l'autre (il t'invitera), sans rien t'apprendre de lui.
+    const acces = x.bouton === 'demander_acces' && bridge.demanderAcces;
     modal(`<h2>Ton matricule fiscal n'a pas changé</h2>
       <p>Tu as écrit « ${h(x.tape)} ». ${h(x.motif)}</p>
       <p class="small muted">${x.garde ? `Ta fiche garde « ${h(x.garde)} »` : 'Ta fiche reste sans matricule'}, et tout le reste est enregistré.</p>
+      ${acces ? '<p class="small" id="mf-acces">Si c\'est bien ton entreprise, l\'entreprise ouverte ici en est un double : demande l\'accès à la vraie, et travaille dans la même que ton associé. La personne qui la gère reçoit un e-mail ; si elle accepte, une invitation t\'arrive.</p>' : ''}
       <div class="modal-actions">
         <button class="btn" data-close>Fermer</button>
+        ${acces ? '<button class="btn" id="mf-acces-demander">Demander l\'accès</button>' : ''}
         <button class="btn btn-primary" id="mf-corriger">Corriger mon matricule</button>
       </div>`, (root, close) => {
       $('#mf-corriger', root).onclick = () => { close(); allerParametres('entreprise', 'p-identite:matricule'); };
+      const b = $('#mf-acces-demander', root);
+      if (b) b.onclick = async () => {
+        b.disabled = true;
+        try { await bridge.demanderAcces(x.tape); } catch (e) { b.disabled = false; return toast(plainError(e), true); }
+        $('#mf-acces', root).textContent = 'Ta demande est partie : la personne qui gère cette entreprise l\'a reçue par e-mail. Si elle accepte, une invitation arrivera à ton adresse.';
+        b.remove();
+      };
     }, () => { matriculeOuvert = false; });
   }
 
@@ -743,6 +755,8 @@
   // ils partent quand l'onglet se dessine, plus avec la première ouverture. Leur feuille (compte.css) reste dans la page :
   // « Mon comptable » et deux fenêtres du pont portent ses cartes. Sans réseau, le refus se dit et le prochain geste réessaie.
   // Le pont l'appelle avec le panneau à remplir (`el`) ; equipe.js aussi en dépend (les bulles de SkanCompte.aides).
+  // (1.390.331, L16) « L'équipe » (plateforme/equipe.js) ne part plus avec la page : chargée à l'ouverture de son onglet.
+  window.SkanChargerEquipe = () => (window.SkanEquipe ? Promise.resolve(true) : chargerScript('../plateforme/equipe.js'));
   window.SkanChargerCompte = (el) => (window.SkanCompte ? Promise.resolve(true) : chargerScript('../plateforme/compte.js')).then(ok => {
     if (ok && window.SkanCompte) return window.SkanCompte;
     if (el) el.innerHTML = '<p class="small cpt-alerte" role="alert">« Ton compte » ne s\'est pas chargé : vérifie la connexion, puis réessaie.</p>';
@@ -1462,7 +1476,22 @@
             const r = await bridge.saveData(data);
             if (r && r.conflict) await resolveConflict(r);
             // Le matricule seul refusé (E5) : le point de contact a remis celui de la fiche, et enregistré le reste.
-            if (r && r.matriculeRefuse) { b.disabled = false; return refuser('matricule', r.matriculeRefuse.motif); }
+            if (r && r.matriculeRefuse) {
+              b.disabled = false;
+              refuser('matricule', r.matriculeRefuse.motif);
+              // (1.390.331, 0267) Déjà celui d'une entreprise sur SkanFact : on peut en demander l'accès d'ici.
+              if (r.matriculeRefuse.bouton === 'demander_acces' && bridge.demanderAcces) {
+                const p = $('#cf-refus', root), d = document.createElement('button');
+                d.type = 'button'; d.className = 'btn btn-sm'; d.id = 'cf-acces'; d.textContent = 'Demander l\'accès';
+                d.onclick = async () => {
+                  d.disabled = true;
+                  try { await bridge.demanderAcces(r.matriculeRefuse.tape); } catch (e) { d.disabled = false; return toast(plainError(e), true); }
+                  p.textContent = 'Ta demande est partie : la personne qui gère cette entreprise l\'a reçue par e-mail. Si elle accepte, une invitation arrivera à ton adresse.';
+                };
+                p.append(' ', d);
+              }
+              return;
+            }
           } catch (e) {
             Object.assign(co, avant);
             b.disabled = false;
@@ -4064,7 +4093,7 @@
   // menu (déjà filtré par le rôle, brique 101). Le premier bouton est vert quand l'en-tête n'en a pas.
   // Les noms des rôles, ceux de l'écran de l'équipe (plateforme/equipe.js) : « Magasinier et Paie ».
   function nomsDesRoles(roles) {
-    const R = (window.SkanEquipe && window.SkanEquipe.ROLES) || {};
+    const R = (window.SkanRoles && window.SkanRoles.ROLES) || {};
     const n = roles.map(r => (R[r] || [r])[0]);
     return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : (n[0] || '');
   }

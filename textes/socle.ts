@@ -75,6 +75,13 @@ declarerTextes({
   'invitation.membre_objet': '{qui} t\'invite à rejoindre {ou} sur SkanFact',
   'invitation.membre_texte': 'Bonjour,\n\n{qui} t\'invite à rejoindre {ou} sur SkanFact, comme {role}. Ouvre ce lien, puis connecte-toi avec cette adresse ({email}), ou crée ton compte avec elle :\n\n{lien}\n\nLe lien vaut jusqu\'au {le}, une seule fois. Tu ne t\'y attendais pas ? Ne fais rien : sans toi, il ne sert à rien, et il s\'éteint seul.\n\nSkanFact',
   'invitation.membre_bouton': 'Rejoindre {ou}',
+  // (1.390.331, 0267) La demande d'accès : à qui gère l'entreprise (le propriétaire, ses administrateurs), puis, refusée, à
+  // qui l'a faite. Acceptée, c'est l'invitation ordinaire qui part (ci-dessus), avec les rôles choisis.
+  'demande_acces.objet': '{qui} demande à rejoindre {ou} sur SkanFact',
+  'demande_acces.texte': 'Bonjour,\n\n{qui} ({email}) demande à rejoindre {ou} sur SkanFact : cette personne a tapé le matricule fiscal de ton entreprise en voulant la créer de son côté.\n\nSi tu la connais et qu\'elle travaille avec toi, ouvre SkanFact, puis Réglages › L\'équipe : tu choisis ce qu\'elle pourra faire, et elle reçoit une invitation. Sinon, refuse sa demande : elle n\'aura accès à rien, et n\'apprend rien de toi.\n\n{lien}\n\nSkanFact',
+  'demande_acces.bouton': 'Répondre à la demande',
+  'demande_acces.refusee_objet': 'Ta demande pour rejoindre {ou} n\'a pas été acceptée',
+  'demande_acces.refusee_texte': 'Bonjour,\n\nLa personne qui gère {ou} sur SkanFact n\'a pas accepté ta demande d\'accès. Si tu travailles avec cette entreprise, demande-lui directement de t\'inviter.\n\nSkanFact',
   'invitation.comptable_objet': '{qui} t\'invite à tenir les livres de {ou} sur SkanFact',
   'invitation.comptable_texte': 'Bonjour,\n\n{qui} t\'invite à tenir les livres de {ou} sur SkanFact, avec SkanFact Cabinet : ses pièces t\'arrivent au fil de l\'eau, sans fichier à envoyer. Ouvre ce lien, crée ton compte avec cette adresse ({email}) puis ton cabinet, ou connecte-toi si tu en as déjà un :\n\n{lien}\n\nLe dossier arrive alors dans tes Dossiers : tu l\'acceptes, et tu vois ce que {qui} a choisi de te confier. Le lien vaut jusqu\'au {le}, une seule fois. Tu ne t\'y attendais pas ? Ne fais rien : il s\'éteint seul.\n\nSkanFact',
   'invitation.comptable_bouton': 'Tenir les livres de {ou}',
