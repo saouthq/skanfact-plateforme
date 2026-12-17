@@ -1,0 +1,5 @@
+libheif 1.23 (struktur AG), construite pour le navigateur par le paquet npm libheif-js 1.23.5 (Kiril Vatev), fichier
+libheif-wasm/libheif-bundle.js copié tel quel le 17/12/2026. Licence GNU LGPL 3.0 (LICENSE) ; sources :
+https://github.com/strukturag/libheif et https://github.com/catdad-experiments/libheif-js (non modifiées ici).
+Sert à convertir en JPEG, dans le navigateur, les photos d'iPhone (HEIC, HEIF) avant tout envoi
+(plateforme/heic-travailleur.js, chargé seulement quand une telle photo est choisie).

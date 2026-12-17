@@ -74,6 +74,8 @@
       if (o.licenceBlock('Importer des achats', 'achats')) return;
       if (!bridge.ocrPickDossier) return toast('Ce poste ne sait pas ouvrir un dossier entier : choisis tes fichiers avec « Importer avec l\'IA ».', true);
       if (o.lotEnCours()) return toast('Une lecture de factures est déjà en cours : attends qu\'elle finisse avant d\'importer un dossier.', true);
+      // (1.390.329) Les outils du dossier (plateforme/convertir.js) se chargent pendant qu'on regarde la fenêtre.
+      if (bridge.ocrConvertir) void bridge.ocrConvertir();
       const st = await bridge.ocrStatus().catch(() => null);
       const iaOk = !!(st && st.iaServeur && o.company().lectureIA !== false);
       // (1.390.312) Le serveur lit lui-même les factures : le navigateur ne fait que les envoyer, puis on peut fermer SkanFact.

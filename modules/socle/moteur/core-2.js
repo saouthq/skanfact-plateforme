@@ -177,10 +177,11 @@
   // document que son nom désigne (salaires, chiffre d'affaires, clients, fournisseurs, menu, économat) va à l'import de sa
   // page ; ce qui ne se lit pas est laissé de côté, avec sa raison. `fichiers` : [{ rel, name, size, type, tropLourd }].
   const DOSSIER_SYSTEME = /^(\.|~\$)|^(thumbs\.db|desktop\.ini|icon\r?)$/i;
-  const DOSSIER_PHOTO = /\.(jpe?g|png|webp)$/i, DOSSIER_PDF = /\.pdf$/i, DOSSIER_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv)$/i;
+  // (1.390.329) Toute photo se lit : le navigateur convertit lui-même un HEIC d'iPhone, un TIFF de scanner, un BMP… en JPEG
+  // avant de l'envoyer (plateforme/convertir.js), et allège une photo ou un PDF trop lourd ; une archive ZIP s'ouvre.
+  const DOSSIER_PHOTO = /\.(jpe?g|png|webp|hei[cf]|tiff?|bmp|gif|avif)$/i, DOSSIER_PDF = /\.pdf$/i, DOSSIER_TABLEUR = /\.(xlsx|xlsm|xls|ods|csv)$/i;
   const DOSSIER_COTE = [
-    [/\.(heic|heif)$/i, 'photo d\'iPhone (HEIC) : SkanFact ne la lit pas encore ; exporte-la en JPEG'],
-    [/\.(mp4|mov|avi|mkv|3gp|webm)$/i, 'vidéo'], [/\.(zip|rar|7z|gz|tar)$/i, 'archive : ouvre-la, puis choisis son dossier'],
+    [/\.(mp4|mov|avi|mkv|3gp|webm)$/i, 'vidéo'], [/\.(rar|7z|gz|tar)$/i, 'archive RAR, 7z ou TAR : ouvre-la sur ton ordinateur'],
     [/\.(docx?|odt|pages|rtf|txt)$/i, 'texte : SkanFact n\'en importe rien'], [/\.(pptx?|key|odp)$/i, 'présentation']];
   const DOSSIER_MOTS = [
     ['salaries', /salaire|paie|personnel|employe|cnss/],
@@ -212,11 +213,13 @@
       r.poids += Number(f.size) || 0;
       // Les SOUS-dossiers : le dossier choisi lui-même (le premier nom du chemin) ne se compte pas.
       if (rel.split('/').length > 2) dossiers.add(rel.slice(0, rel.lastIndexOf('/')));
+      // `motif` : ce que le navigateur a déjà dit du fichier (une archive ZIP qui ne s'ouvre pas, avec sa raison).
+      if (f.motif) { r.cotes.push({ i, raison: f.motif }); return; }
       const cote = DOSSIER_COTE.find(([re]) => re.test(nom));
       if (cote) { r.cotes.push({ i, raison: cote[1] }); return; }
       const tableur = DOSSIER_TABLEUR.test(nom), piece = DOSSIER_PHOTO.test(nom) || DOSSIER_PDF.test(nom);
       if (!tableur && !piece) { r.cotes.push({ i, raison: 'format que SkanFact ne sait pas lire' }); return; }
-      if (f.tropLourd) { r.cotes.push({ i, raison: DOSSIER_PHOTO.test(nom) ? 'photo de plus de 40 Mo' : 'PDF de plus de 10 Mo' }); return; }
+      if (f.tropLourd) { r.cotes.push({ i, raison: 'fichier de plus de 300 Mo' }); return; }
       // Le nom du FICHIER désigne un document ; celui des dossiers, seulement pour un tableur (« Factures fournisseurs/ »
       // range des factures, pas une liste de fournisseurs).
       const motsNom = sansAccents(nom.replace(/\.[^.]+$/, '')), motsTout = sansAccents(rel.replace(/\.[^.]+$/, ''));

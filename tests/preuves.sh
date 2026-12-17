@@ -1194,7 +1194,7 @@ prouver "les écrans servis hors de leur dossier" serveur/principal.ts \
   "    if (!fichier.startsWith(racine + path.sep) && fichier !== racine) return reponse.code(404).send({});" "" \
   "il sert les écrans à côté de l'API"
 prouver "des écrans sans leurs en-têtes de sécurité" serveur/principal.ts \
-  "      .header('content-security-policy', POLITIQUE)" "" \
+  "      .header('content-security-policy', path.basename(fichier) === 'heic-travailleur.js' ? POLITIQUE_WASM : POLITIQUE)" "" \
   "il sert les écrans à côté de l'API"
 
 # ── Le dossier v10 tenu par le serveur (0011) ───────────────────────────────────────────────────
@@ -30343,7 +30343,7 @@ prouver $'issue 16 1.379.1 d : « Un bulletin » s\'ouvre pour un salarié pas e
   $'un salarié entré ce mois-ci reçoit le bulletin de ce mois'
 # 1.379.2 — issue 13 : la photo choisie au clic, le total « versés » net, la flèche d'un avoir, la casse trop grosse.
 prouver $'issue 13 1.379.2 a : le clic sur la zone n\'ouvre que le choix d\'un XML' modules/socle/ecrans/entreprise/app-1.js \
-  $'i.accept = \'.xml,text/xml,application/xml,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf\';' \
+  $'i.accept = \'.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf\';' \
   $'i.accept = \'.xml,text/xml,application/xml\';' \
   $'la photo choisie en cliquant la zone se joint'
 prouver $'issue 13 1.379.2 b : un remboursement reçu s\'ajoute au total « versés »' modules/socle/ecrans/entreprise/app-1.js \
@@ -36897,7 +36897,7 @@ prouver $'V10MV le SMS proposé quand SkanFact n en envoie pas' web/public/plate
 # noms, les photos en double lues une fois (l'originale gardée), le tableau lu sur l'ordinateur, le suivi qui se rouvre.
 prouver $'V10MW les factures rangées sous « Factures fournisseurs » prises pour une liste' modules/socle/moteur/core-2.js \
   $"      if (piece && (!mot || mot === 'achats' || mot === 'fournisseurs' || mot === 'clients')) {" $"      if (piece && (!mot || mot === 'achats')) {" \
-  $'les photos et les PDF vont aux factures d'
+  $'les photos (HEIC et TIFF compris) et les PDF vont aux factures d'
 prouver $'V10MX les fichiers du système comptés comme laissés de côté' modules/socle/moteur/core-2.js \
   $"      if (DOSSIER_SYSTEME.test(nom) || rel.split('/').some(x => x.startsWith('.') || x === '__MACOSX')) { r.systeme++; return; }" $"      void DOSSIER_SYSTEME;" \
   $'ce qui ne se lit pas est laissé de côté avec sa raison'
@@ -37069,6 +37069,27 @@ prouver $'V11W le tableau au nom muet pas reconnu à ses colonnes' web/public/pl
 prouver $'V11X « Ne pas l importer » qui importe quand même' web/public/plateforme/dossier.js \
   $'d.coche = !!c.value; d.devine' $'d.coche = true; d.devine' \
   $'le dossier « jolene » : un plan sans rien envoyer'
+prouver $'V11Y le HEIC lu par l IA sans être converti' web/public/plateforme/pont.js \
+  $'opts = {}) => {\n      const f = await standard(chemin);' $'opts = {}) => {\n      const f = fichiersALire.get(chemin);' \
+  $'un HEIC glissé sur un achat'
+prouver $'V11Z la pièce jointe TIFF déposée sans être convertie' web/public/plateforme/pont.js \
+  $'    f = await enStandard(f);\n' '' \
+  $'un HEIC glissé sur un achat'
+prouver $'V12A le PDF de 12 Mo envoyé tel quel' web/public/plateforme/pont.js \
+  $'f.size <= LECTURE_MAX ? f :' $'true ? f :' \
+  $'tout part en JPEG ou en PDF de 10 Mo au plus'
+prouver $'V12B l archive ZIP pas ouverte' web/public/plateforme/convertir.js \
+  $'    return avecArchives(entrees ?' $'    return (entrees ?' \
+  $'tout part en JPEG ou en PDF de 10 Mo au plus'
+prouver $'V12C le lecteur HEIC sans le droit de WebAssembly' serveur/principal.ts \
+  $'=== \'heic-travailleur.js\' ? POLITIQUE_WASM' $'=== \'aucun.js\' ? POLITIQUE_WASM' \
+  $'un HEIC glissé sur un achat'
+prouver $'V12D le HEIC et le TIFF laissés de côté au tri du dossier' modules/socle/moteur/core-2.js \
+  $'webp|hei[cf]|tiff?|bmp' $'webp|bmp' \
+  $'les photos (HEIC et TIFF compris)'
+prouver $'V12E la raison de l archive qui ne s ouvre pas perdue' modules/socle/moteur/core-2.js \
+  $'      if (f.motif) { r.cotes.push({ i, raison: f.motif }); return; }\n' '' \
+  $'tout part en JPEG ou en PDF de 10 Mo au plus'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

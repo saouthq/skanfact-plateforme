@@ -1708,15 +1708,15 @@
     // La pièce garde la fiche (name, file, size, date), comme dans la v10 ; `file` est l'identifiant du fichier.
     // (maquette facture) Les fichiers glissés sur la zone arrivent déjà choisis : on ne rouvre pas le sélecteur.
     addAttachments: async (/** @type {unknown} */ _id, /** @type {File[] | undefined} */ glisses) => {
-      const choisis = glisses && glisses.length ? glisses.filter(f => /^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)) : await choisirFichiers('image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
-      if (glisses && glisses.length && !choisis.length) throw new Error('Une pièce jointe est une photo (JPEG, PNG, WebP) ou un PDF.');
+      const choisis = glisses && glisses.length ? glisses.filter(f => /^(image\/|application\/pdf)/.test(f.type) || /\.(hei[cf]|tiff?)$/i.test(f.name)) : await choisirFichiers(ACCEPTE);
+      if (glisses && glisses.length && !choisis.length) throw new Error('Une pièce jointe est une photo ou un PDF.');
       /** @type {unknown[]} */ const fiches = [];
       for (const f of choisis) fiches.push(await deposerPiece(f));
       return fiches;
     },
     // Le fichier qu'on vient de lire (une facture d'achat en photo) : joint sans le rechoisir.
     attachPath: async (/** @type {string} */ _id, /** @type {string} */ chemin) => {
-      const f = fichiersALire.get(chemin);
+      const f = await standard(chemin);
       if (!f) throw new Error('Le fichier lu n\'est plus là : joins-le avec « Joindre un justificatif… ».');
       fichiersALire.delete(chemin);
       return deposerPiece(f);
@@ -1770,16 +1770,12 @@
       return { hasKey: !!(st && st.disponible), iaServeur: !!(st && st.iaServeur), lectureFond: !!(st && st.lectureFond) }; // (1.390.312) lu aussi par le serveur, ordinateur fermé
     },
     ocrPick: async (/** @type {string | undefined} */ accepte) => { // (1.390.295) `accepte` : un tableur aussi, pour l'import avec l'IA
-      const f = await choisirFichier(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
-      if (!f) return null;
-      if (f.size > LECTURE_MAX) throw new Error(`Le fichier « ${f.name} » fait ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : au-delà de 10 Mo, il ne se lit pas. Prends une photo moins lourde.`);
-      const chemin = `lecture:${++lecturesChoisies}`;
-      fichiersALire.set(chemin, f);
-      return { path: chemin, name: f.name, size: f.size, type: f.type };
+      const f = await choisirFichier(accepte || ACCEPTE);
+      return f ? { path: garderALire(tropGros(f)), name: f.name, size: f.size, type: f.type } : null;
     },
     // `ia` : la personne a dit oui, pour CE fichier, à la lecture par l'IA de Claude (hors de Tunisie).
     ocrRead: async (/** @type {string} */ chemin, /** @type {{ ia?: boolean, importer?: boolean }} */ opts = {}) => {
-      const f = fichiersALire.get(chemin);
+      const f = await standard(chemin);
       if (!f) throw new Error('Le fichier choisi n\'est plus là : choisis-le de nouveau.');
       // Gardé : une fois la facture lue, il se joint à elle (attachPath), tel quel ; seule la copie lue par l'IA s'allège.
       const envoye = opts.ia ? await allegerPourIA(f) : f;
@@ -1796,12 +1792,7 @@
     // (le même plafond que le sélecteur) ; la facture électronique, relue comme `openText` la relit.
     // (1.155.13) Le fichier choisi pour la lecture, pour le montrer pendant qu'on vérifie ce qui a été lu.
     fichierALire: (/** @type {string} */ chemin) => fichiersALire.get(chemin) || null,
-    ocrGlisse: (/** @type {File} */ f) => {
-      if (f.size > LECTURE_MAX) throw new Error(`Le fichier « ${f.name} » fait ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : au-delà de 10 Mo, il ne se lit pas. Prends une photo moins lourde.`);
-      const chemin = `lecture:${++lecturesChoisies}`;
-      fichiersALire.set(chemin, f);
-      return { path: chemin, name: f.name, size: f.size, type: f.type };
-    },
+    ocrGlisse: (/** @type {File} */ f) => ({ path: garderALire(tropGros(f)), name: f.name, size: f.size, type: f.type }),
     texteGlisse: async (/** @type {File} */ f) => {
       if (f.size > 5 * 1024 * 1024) return { ok: false, nom: f.name, motif: `« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : une facture électronique en fait quelques dizaines de Ko. Ce n'est probablement pas le bon fichier.` };
       return Object.assign({ nom: f.name, taille: f.size, chemin: garderALire(f) }, /** @type {any} */ (window).SkanCompta.lireFichierTexte(new Uint8Array(await f.arrayBuffer()), f.name, {}));
@@ -1809,28 +1800,27 @@
     // (lot messagerie) La photo ou le PDF d'un message, à lire comme un fichier choisi (« Ranger dans mes achats »).
     ocrDepuisFichier: (/** @type {{ nom: string, type: string, contenu: string }} */ f) => {
       const fichier = new File([Uint8Array.from(atob(f.contenu), (c) => c.charCodeAt(0))], f.nom, { type: f.type });
-      const chemin = `lecture:${++lecturesChoisies}`;
-      fichiersALire.set(chemin, fichier);
-      return { path: chemin, name: fichier.name, size: fichier.size, type: fichier.type };
+      return { path: garderALire(fichier), name: fichier.name, size: fichier.size, type: fichier.type };
     },
     // (1.390.304) Plusieurs fichiers d'un coup, pour « Importer avec l'IA » (Skander, 16/12/2026 : « joindre toutes les
     // anciennes factures et les faire lire par l'IA ») : chacun gardé à lire comme avec ocrPick ; un fichier trop lourd revient
     // marqué `tropLourd`, pour que l'écran le dise sans arrêter les autres. (1.390.305, « des dossiers de 1 Go et plus ») Une
-    // photo se réduit avant de partir (deposerAllege, allegerPourIA) : elle passe jusqu'à 40 Mo ; un PDF, jusqu'à 10 Mo.
+    // photo se réduit avant de partir (deposerAllege, allegerPourIA) ; (1.390.329) tout fichier passe jusqu'à 300 Mo, converti.
     ocrPickMany: async (/** @type {string | undefined} */ accepte) => {
-      const choisis = await choisirFichiers(accepte || 'image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf');
-      return choisis.map((f) => {
-        if (f.size > (/^image\//.test(f.type || '') ? PHOTO_MAX : LECTURE_MAX)) return { path: '', name: f.name, size: f.size, type: f.type, tropLourd: true };
-        const chemin = `lecture:${++lecturesChoisies}`;
-        fichiersALire.set(chemin, f);
-        return { path: chemin, name: f.name, size: f.size, type: f.type };
-      });
+      const choisis = await choisirFichiers(accepte || ACCEPTE);
+      return choisis.map((f) => (f.size > ENTREE_MAX ? { path: '', name: f.name, size: f.size, type: f.type, tropLourd: true } : { path: garderALire(f), name: f.name, size: f.size, type: f.type }));
     },
     // (1.390.310) Un dossier entier (maquette validée par Skander le 16/12/2026 : « Oui construis-le ») : choisi, ou glissé
     // sur la fenêtre. Chaque fichier, avec son chemin dans le dossier, est gardé à lire comme avec ocrPickMany ; RIEN ne part :
     // l'écran fait l'inventaire et le plan d'après les noms, les dossiers et les tailles, sur l'ordinateur.
-    ocrPickDossier: async () => garderLeDossier(await choisirDossier()),
-    ocrDepuisDepot: async (/** @type {DataTransfer} */ depot) => garderLeDossier(await fichiersDuDepot(depot)),
+    ocrPickDossier: async () => garderLeDossier(await (await outilsConvertir()).dossier()),
+    // Ce qu'on glisse se lit PENDANT le glisser (ses entrées) ; le reste, une fois les outils chargés.
+    ocrDepuisDepot: (/** @type {DataTransfer} */ depot) => {
+      const e = [...(depot.items || [])].map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null)), f = [...(depot.files || [])];
+      return outilsConvertir().then((C) => C.dossier(e, f)).then(garderLeDossier);
+    },
+    // Chargés d'avance quand s'ouvre « Un dossier entier » : le sélecteur de dossier s'ouvre alors dans le clic.
+    ocrConvertir: () => outilsConvertir().catch(() => null),
     // L'empreinte d'un fichier gardé (SHA-256) : deux photos identiques ne se lisent qu'une fois.
     ocrEmpreinte: async (/** @type {string} */ chemin) => {
       const f = fichiersALire.get(chemin);
@@ -1849,7 +1839,7 @@
     // part réduite à 2 400 points en JPEG, comme la copie lue par l'IA ; elle reste lisible et pèse trois à quatre fois moins
     // (Skander : « des dossiers de 1 Go et plus »). Un PDF part tel quel.
     deposerAllege: async (/** @type {string} */ chemin) => {
-      const f = fichiersALire.get(chemin);
+      const f = await standard(chemin);
       if (!f) throw new Error('Le fichier lu n\'est plus là : choisis-le de nouveau.');
       const r = await allegerPourIA(f);
       // (1.390.315) Oublié seulement une fois déposé : un dépôt refusé (le réseau coupé) se refait avec le même fichier.
@@ -2529,29 +2519,22 @@
   /** @type {Map<string, File>} */ const fichiersALire = new Map();
   let lecturesChoisies = 0;
   const LECTURE_MAX = 10 * 1048576;
-  // (27/10/2026) L'API d'Anthropic refuse une image de plus de 5 Mo (ou de plus de 8 000 points de côté) : la photo
-  // d'un téléphone l'est souvent. La copie envoyée à l'IA se réduit à 2 400 points au plus long côté, en JPEG de bonne
-  // qualité (une facture écrite à la main y reste lisible) ; une image déjà légère et un PDF partent tels quels.
-  const IA_OCTETS = 3.5 * 1048576, IA_COTE = 2400;
-  // (1.390.305) Une photo choisie pour un lot se réduit avant tout envoi : elle passe plus lourde qu'un PDF.
-  const PHOTO_MAX = 40 * 1048576;
+  // (1.390.329) Skander : « on doit pouvoir lire tous les formats ; on convertit nous-mêmes, surtout pour la taille ». Un HEIC,
+  // un TIFF, un BMP… devient un JPEG, une photo ou un PDF de plus de 10 Mo un fichier allégé, ICI, avant tout envoi ; une
+  // archive ZIP s'ouvre (plateforme/convertir.js, chargé au premier fichier qui en a besoin). Au-delà de 300 Mo, rien.
+  const ENTREE_MAX = 300 * 1048576, ACCEPTE = 'image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
+  const tropGros = (/** @type {File} */ f) => { if (f.size > ENTREE_MAX) throw new Error(`« ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : au-delà de 300 Mo, il ne se lit pas.`); return f; };
+  /** @type {Promise<any> | null} */ let convertisseur = null;
+  const outilsConvertir = () => (convertisseur ??= new Promise((ok, ko) => document.head.appendChild(Object.assign(document.createElement('script'), {
+    src: new URL('../plateforme/convertir.js', document.baseURI).href, onload: () => ok(/** @type {any} */ (window).SkanConvertir),
+    onerror: () => { convertisseur = null; ko(new Error('La conversion du fichier n\'a pas pu se charger : vérifie ta connexion, puis réessaie.')); } }))));
+  /** @param {File} f @returns {Promise<File>} */
+  const enStandard = async (f) => (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') && f.size <= LECTURE_MAX ? f : (await outilsConvertir()).convertir(f, LECTURE_MAX));
+  // La copie convertie remplace l'originale pour la suite : l'aperçu pendant qu'on vérifie, la pièce jointe.
+  const standard = async (/** @type {string} */ chemin) => { const f = fichiersALire.get(chemin), s = f && await enStandard(f); if (s && s !== f) fichiersALire.set(chemin, s); return s; };
+  // (27/10/2026) La copie que lit l'IA, réduite (l'API refuse une image de plus de 5 Mo ou de 8 000 points) : plateforme/convertir.js.
   /** @param {File} f @returns {Promise<Blob>} */
-  async function allegerPourIA(f) {
-    if (!/^image\/(jpeg|png|webp)$/.test(f.type || '') || typeof createImageBitmap !== 'function') return f;
-    let image;
-    try { image = await createImageBitmap(f, { imageOrientation: 'from-image' }); } catch { return f; }
-    const echelle = Math.min(1, IA_COTE / Math.max(image.width, image.height));
-    if (f.size <= IA_OCTETS && echelle === 1) { image.close(); return f; }
-    const toile = document.createElement('canvas');
-    toile.width = Math.round(image.width * echelle); toile.height = Math.round(image.height * echelle);
-    const ctx = toile.getContext('2d');
-    if (!ctx) { image.close(); return f; }
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, toile.width, toile.height);
-    ctx.drawImage(image, 0, 0, toile.width, toile.height);
-    image.close();
-    const reduite = await new Promise((ok) => toile.toBlob(ok, 'image/jpeg', 0.9));
-    return reduite && reduite.size < f.size ? reduite : f;
-  }
+  const allegerPourIA = async (f) => (/^image\/(jpeg|png|webp)$/.test(f.type || '') ? (await outilsConvertir()).alleger(f) : f);
   // « Veuillez trouver ci-joint notre facture » : rien n'est joint. La phrase des modèles devient « Voici ».
   /** @param {string} texte */
   function sansPieceJointe(texte) {
@@ -3088,6 +3071,7 @@
   }
   /** @param {File} f */
   async function deposerPiece(f) {
+    f = await enStandard(f);
     if (f.size > PIECE_MAX) throw new Error(`Le fichier « ${f.name} » pèse ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : une pièce jointe pèse 10 Mo au plus. Une photo moins lourde, ou un PDF compressé, passera.`);
     const contenu = await new Promise((ok, ko) => {
       const r = new FileReader();
@@ -3133,49 +3117,14 @@
       i.click();
     });
   }
-  // (1.390.310) Le dossier : le sélecteur des dossiers du navigateur, ou ce qu'on y glisse (sous-dossiers compris).
-  /** @typedef {{ fichier: File, rel: string }} FichierDuDossier */
-  /** @returns {Promise<FichierDuDossier[]>} */
-  function choisirDossier() {
-    return new Promise((resolve) => {
-      const i = document.createElement('input');
-      i.type = 'file'; i.multiple = true; i.hidden = true; i.setAttribute('webkitdirectory', '');
-      i.addEventListener('change', () => { resolve(i.files ? [...i.files].map((f) => ({ fichier: f, rel: f.webkitRelativePath || f.name })) : []); i.remove(); });
-      i.addEventListener('cancel', () => { resolve([]); i.remove(); });
-      document.body.appendChild(i);
-      i.click();
-    });
-  }
-  /** @param {DataTransfer} depot @returns {Promise<FichierDuDossier[]>} */
-  async function fichiersDuDepot(depot) {
-    /** @type {FichierDuDossier[]} */ const tous = [];
-    /** @param {any} entree @param {string} dans */
-    const parcourir = async (entree, dans) => {
-      if (!entree) return;
-      if (entree.isFile) {
-        const f = await new Promise((ok, ko) => entree.file(ok, ko)).catch(() => null);
-        if (f) tous.push({ fichier: /** @type {File} */ (f), rel: dans + entree.name });
-        return;
-      }
-      if (!entree.isDirectory) return;
-      const lecteur = entree.createReader();
-      for (;;) {
-        const lot = /** @type {any[]} */ (await new Promise((ok, ko) => lecteur.readEntries(ok, ko)).catch(() => []));
-        if (!lot.length) break;
-        for (const e of lot) await parcourir(e, `${dans}${entree.name}/`);
-      }
-    };
-    const entrees = [...(depot.items || [])].map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null));
-    if (entrees.some(Boolean)) { for (const e of entrees) await parcourir(e, ''); return tous; }
-    return [...(depot.files || [])].map((f) => ({ fichier: f, rel: f.name }));
-  }
+  // (1.390.310) Le dossier : le sélecteur des dossiers du navigateur, ou ce qu'on y glisse (sous-dossiers compris) ; (1.390.329)
+  // lu par plateforme/convertir.js, qui ouvre aussi ses archives ZIP.
+  /** @typedef {{ fichier: File, rel: string, motif?: string }} FichierDuDossier */
   /** @param {FichierDuDossier[]} liste */
   function garderLeDossier(liste) {
-    return liste.map(({ fichier: f, rel }) => {
-      const lourd = f.size > (/^image\//.test(f.type || '') ? PHOTO_MAX : LECTURE_MAX) && !/\.(xlsx|xlsm|xls|ods|csv)$/i.test(f.name);
-      const chemin = `lecture:${++lecturesChoisies}`;
-      fichiersALire.set(chemin, f);
-      return { path: chemin, name: f.name, rel, size: f.size, type: f.type, tropLourd: lourd || undefined };
+    return liste.map(({ fichier: f, rel, motif }) => {
+      const lourd = f.size > ENTREE_MAX && !/\.(xlsx|xlsm|xls|ods|csv)$/i.test(f.name);
+      return { path: garderALire(f), name: f.name, rel, size: f.size, type: f.type, tropLourd: lourd || undefined, motif };
     });
   }
   /** @param {string} nom @param {string | Blob} contenu */

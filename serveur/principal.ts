@@ -259,6 +259,9 @@ const TYPES: Record<string, string> = {
 // propre politique le permet).
 const POLITIQUE = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' data: blob:; "
   + "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+// (1.390.329) Le lecteur des photos d'iPhone (plateforme/heic-travailleur.js) compile libheif en WebAssembly : lui seul en a
+// le droit ('wasm-unsafe-eval' n'autorise que WebAssembly, jamais eval), dans son travailleur ; la page garde la politique stricte.
+const POLITIQUE_WASM = POLITIQUE.replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';");
 export function servirLesEcrans(app: ReturnType<typeof creerApp>, dossier: string, version = 'dev') {
   const racine = path.resolve(dossier);
   if (!fs.existsSync(path.join(racine, 'index.html'))) return;
@@ -280,7 +283,7 @@ export function servirLesEcrans(app: ReturnType<typeof creerApp>, dossier: strin
     const etag = `"${f.empreinte}"`;
     const immuable = fichier.includes(`${path.sep}assets${path.sep}`) || new URL(requete.url, 'http://x').searchParams.get('v') === f.empreinte;
     reponse.header('content-type', type)
-      .header('content-security-policy', POLITIQUE).header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer')
+      .header('content-security-policy', path.basename(fichier) === 'heic-travailleur.js' ? POLITIQUE_WASM : POLITIQUE).header('x-content-type-options', 'nosniff').header('referrer-policy', 'no-referrer')
       .header('cache-control', immuable ? 'public, max-age=31536000, immutable' : 'no-cache')
       .header('etag', etag).header('vary', 'accept-encoding');
     if (dejaGarde(requete.headers['if-none-match'], etag)) return reponse.code(304).send();

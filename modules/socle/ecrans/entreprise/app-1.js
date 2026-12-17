@@ -18895,18 +18895,18 @@
   // photo pas partie, avec sa raison, que le suivi nomme et renvoie).
   async function importerPlusieurs(fichiers, o = {}) {
     const estTableur = f => /\.(xlsx|xlsm|xls|ods|csv|txt)$/i.test(f.name);
-    const estPiece = f => !f.tropLourd && !estTableur(f) && (/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type || '') || /\.(jpe?g|png|webp|pdf)$/i.test(f.name));
+    const estPiece = f => !f.tropLourd && !estTableur(f) && (/^(image\/|application\/pdf)/.test(f.type || '') || /\.(jpe?g|png|webp|pdf|hei[cf]|tiff?|bmp|gif|avif)$/i.test(f.name));
     const pieces = fichiers.filter(estPiece);
     const tableurs = fichiers.filter(f => !f.tropLourd && estTableur(f));
     const lourds = fichiers.filter(f => f.tropLourd);
     const autres = fichiers.filter(f => !f.tropLourd && !estTableur(f) && !estPiece(f));
     const ecartes = [
       tableurs.length ? `${pl(tableurs.length, 'tableur')} (${tableurs.map(f => f.name).slice(0, 3).join(', ')}${tableurs.length > 3 ? '…' : ''}) : un tableur s'importe seul, choisis-le à part` : '',
-      lourds.length ? `${pl(lourds.length, 'fichier')} trop lourd${lourds.length > 1 ? 's' : ''} (un PDF de plus de 10 Mo, une photo de plus de 40 Mo : ${lourds.map(f => f.name).slice(0, 3).join(', ')}${lourds.length > 3 ? '…' : ''})` : '',
+      lourds.length ? `${pl(lourds.length, 'fichier')} trop lourd${lourds.length > 1 ? 's' : ''} (plus de 300 Mo : ${lourds.map(f => f.name).slice(0, 3).join(', ')}${lourds.length > 3 ? '…' : ''})` : '',
       autres.length ? `${pl(autres.length, 'fichier')} ni photo ni PDF (${autres.map(f => f.name).slice(0, 3).join(', ')}${autres.length > 3 ? '…' : ''})` : '',
     ].filter(Boolean);
     if (!pieces.length) {
-      infoDialog('Rien à lire dans ce choix', `SkanFact lit ici des photos (JPG, PNG) ou des PDF de factures. ${ecartes.join(' ; ')}.`);
+      infoDialog('Rien à lire dans ce choix', `SkanFact lit ici des photos (JPG, PNG, HEIC d'iPhone, TIFF…) ou des PDF de factures. ${ecartes.join(' ; ')}.`);
       return;
     }
     const poids = pieces.reduce((t, f) => t + (f.size || 0), 0);
@@ -19066,7 +19066,7 @@
         : 'Ce serveur n\'a pas la lecture par l\'IA : tes achats se saisissent un à un.');
       return;
     }
-    const ACCEPTE = '.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf';
+    const ACCEPTE = '.xlsx,.xlsm,.ods,.csv,.txt,.xls,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
     let f;
     // (1.390.304) Plusieurs fichiers d'un coup : les photos et les PDF de factures se lisent en lot, vers la pile « À vérifier ».
     if (bridge.ocrPickMany) {
@@ -19075,7 +19075,7 @@
       if (!choisis.length) return;
       if (choisis.length > 1) { await importerPlusieurs(choisis); return; }
       f = choisis[0];
-      if (f.tropLourd) { toast(`Le fichier « ${f.name} » fait ${(f.size / 1048576).toFixed(1).replace('.', ',')} Mo : au-delà de 10 Mo, il ne se lit pas. Prends une photo moins lourde.`, true); return; }
+      if (f.tropLourd) { toast(`Le fichier « ${f.name} » fait ${Math.round(f.size / 1048576)} Mo : au-delà de 300 Mo, il ne se lit pas.`, true); return; }
     } else {
       try { f = await bridge.ocrPick(ACCEPTE); } catch (e) { toast(e.message || 'Ce fichier ne se choisit pas.', true); return; }
     }
@@ -21322,7 +21322,7 @@
         if (!f) return;
         try {
           if (/\.xml$/i.test(f.name) || /xml/.test(f.type)) return lireTeifDe(await bridge.texteGlisse(f));
-          if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)) return toast(`« ${f.name} » n'est ni une facture électronique (XML), ni une photo, ni un PDF.`, true);
+          if (!/^(image\/|application\/pdf)/.test(f.type) && !/\.(hei[cf]|tiff?)$/i.test(f.name)) return toast(`« ${f.name} » n'est ni une facture électronique (XML), ni une photo, ni un PDF.`, true);
           const fichier = bridge.ocrGlisse(f);
           // (27/10/2026) Seule l'IA lit : elle se demande (« Lire avec l'IA ? ») ; sans elle, la pièce se joint et se saisit à la main.
           if ($('#photo') && !$('#photo').hidden) return lirePhoto(fichier);
@@ -21335,7 +21335,7 @@
       zoneChoix.onclick = () => {
         const i = document.createElement('input');
         i.type = 'file'; i.id = 'ac-zone-fichier'; i.hidden = true;
-        i.accept = '.xml,text/xml,application/xml,image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf';
+        i.accept = '.xml,text/xml,application/xml,image/*,application/pdf,.heic,.heif,.tif,.tiff,.pdf';
         i.addEventListener('change', () => { const f = i.files && i.files[0]; i.remove(); deposer(f); });
         i.addEventListener('cancel', () => i.remove());
         document.body.appendChild(i);

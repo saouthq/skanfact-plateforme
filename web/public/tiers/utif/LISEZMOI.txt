@@ -1,0 +1,3 @@
+UTIF.js 3.1.0 (Photopea, licence MIT : LICENSE), copié tel quel du paquet npm utif le 17/12/2026. Sert à lire, dans le
+navigateur, les images TIFF des scanners avant de les convertir en JPEG (plateforme/convertir.js). Sans pako, les rares
+TIFF compressés en « deflate » ne se lisent pas (ils sont laissés de côté avec leur raison).
