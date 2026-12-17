@@ -36905,8 +36905,10 @@ prouver $'V10MX les fichiers du système comptés comme laissés de côté' modu
 prouver $'V10MY la photo en double lue deux fois' web/public/plateforme/dossier.js \
   $'if (e && vus.has(e)) doubles.add(i); else if (e) vus.set(e, i);' $'if (e) vus.set(e, i);' \
   $'le dossier « jolene »'
+# (1.390.332) Le tri inversé, et non retiré : sans tri, l'ordre est celui où le disque liste le dossier, qui change d'une
+# machine à l'autre (sur GitHub, l'original venait le premier, et la preuve restait verte par hasard).
 prouver $'V10MZ la copie gardée au lieu de l original' web/public/plateforme/dossier.js \
-  $"fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" $'void 0;' \
+  $"fichiers.sort((x, y) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" $"fichiers.sort((y, x) => String(x.rel || x.name).localeCompare(String(y.rel || y.name), 'fr', { numeric: true }));" \
   $'le dossier « jolene »'
 prouver $'V10NA le tableau des clients envoyé à l IA au lieu d être lu sur l ordinateur' web/public/plateforme/dossier.js \
   $"const docSurOrdinateur = (d) => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);" $'const docSurOrdinateur = (d) => !d;' \

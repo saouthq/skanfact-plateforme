@@ -315,7 +315,7 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     await tel.fermer();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     const [choix] = await Promise.all([p.waitForEvent('filechooser', { timeout: 10_000 }), p.locator('#ac-zone').click()]);
-    expect(await choix.element().getAttribute('accept')).toMatch(/image\/jpeg.*application\/pdf/);
+    expect(await choix.element().getAttribute('accept')).toMatch(/image\/\*.*application\/pdf.*\.heic/);
     await choix.setFiles({ name: 'facture-minoterie.png', mimeType: 'image/png', buffer: png });
     // Soit la pièce se joint tout de suite, soit l'IA se propose d'abord : jamais le refus « pas une facture électronique ».
     await expect.poll(async () => (await p.locator('#ac-arrivee').count()) === 0 || (await p.locator('#modal-root .modal').count()) > 0, { timeout: 15_000 }).toBe(true);
@@ -334,7 +334,7 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     await tel.p.locator('.sb-onglets [data-tel="creer"]').click();
     const tuile = tel.p.locator('.sb-feuille button').filter({ hasText: 'Photo d' });
     const [choix] = await Promise.all([tel.p.waitForEvent('filechooser', { timeout: 10_000 }), tuile.click()]);
-    expect(await choix.element().getAttribute('accept')).toMatch(/image\/jpeg.*application\/pdf/);
+    expect(await choix.element().getAttribute('accept')).toMatch(/image\/\*.*application\/pdf.*\.heic/);
     expect(net(await tel.p.locator('#ac-zone').innerText())).not.toMatch(/glisse/);
     await choix.setFiles({ name: 'facture-minoterie.png', mimeType: 'image/png', buffer: png });
     await expect.poll(async () => (await tel.p.locator('#ac-arrivee').count()) === 0 || (await tel.p.locator('#modal-root .modal').count()) > 0, { timeout: 15_000 }).toBe(true);
@@ -347,7 +347,7 @@ describe('les compléments dessinés le 27/10/2026, à la souris', () => {
     await ord.p.locator('#b-creer').click();
     const ligne = ord.p.locator('.sb-creer [role=menuitem]').filter({ hasText: 'Photo d' });
     const [choix2] = await Promise.all([ord.p.waitForEvent('filechooser', { timeout: 10_000 }), ligne.click()]);
-    expect(await choix2.element().getAttribute('accept')).toMatch(/image\/jpeg.*application\/pdf/);
+    expect(await choix2.element().getAttribute('accept')).toMatch(/image\/\*.*application\/pdf.*\.heic/);
     expect(net(await ord.p.locator('#ac-zone').innerText())).toMatch(/ou glisse-le/);
     expect(ord.erreurs).toEqual([]);
     await ord.fermer();
