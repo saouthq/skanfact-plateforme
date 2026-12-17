@@ -240,7 +240,7 @@ describe('les premiers pas de la plateforme, à la souris', () => {
     await mf.locator('input').fill('1732052M/A/M/000');
     await expect.poll(() => zone.innerText()).toMatch(/Matricule complet/);
     await p.locator('form').getByRole('button', { name: /Créer mon entreprise/ }).click();
-    await expect.poll(() => zone.locator('[role=alert]').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/déjà celui d'une autre entreprise/);
+    await expect.poll(() => zone.locator('[role=alert]').innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/cette entreprise est déjà sur SkanFact/i);
     expect(await zone.innerText()).not.toMatch(/Matricule complet/);
     // (issue 4, ENTREE-11) Le refus se lit sous sa case, et seulement là : plus de message en double en bas de l'écran.
     await p.waitForTimeout(400);

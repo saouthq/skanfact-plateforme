@@ -2180,12 +2180,21 @@
 
   // (#28, ROB-10) Sur 5 000 factures, chaque lettre tapée refaisait toute la liste : la frappe traînait. Au-delà de
   // 500 pièces, la liste attend que la frappe se pose (150 ms) ; en dessous, elle suit chaque lettre comme avant.
-  let rebondFrappe = 0;
+  let rebondFrappe = 0, frappeEnAttente = null;
   function apresFrappe(f) {
-    clearTimeout(rebondFrappe);
+    clearTimeout(rebondFrappe); frappeEnAttente = null;
     if ((data.documents || []).length + (data.purchases || []).length <= 500) return f();
-    rebondFrappe = setTimeout(f, 150);
+    frappeEnAttente = f;
+    rebondFrappe = setTimeout(() => { frappeEnAttente = null; f(); }, 150);
   }
+  // (1.390.334, essai comptable T25) « FAC-2027-004 » tapé, la ligne cliquée aussitôt : la liste se filtrait APRÈS
+  // l'appui, et le clic tombait sur la ligne venue prendre la place (un paiement posé trois fois sur la mauvaise facture).
+  // Un appui pendant que la liste attend : elle se filtre d'abord ; le clic ne vise plus une ligne qui n'est plus là.
+  document.addEventListener('pointerdown', e => {
+    if (!frappeEnAttente || (e.target instanceof Element && e.target.closest('input, textarea, select'))) return;
+    const f = frappeEnAttente;
+    clearTimeout(rebondFrappe); frappeEnAttente = null; f();
+  }, true);
 
   // ---------- unité d'une ligne ----------
   const UNIT_OTHER = '__autre__';
@@ -20383,6 +20392,8 @@
         el[ev] = () => {
           const i = Number(el.closest('tr').dataset.i);
           p.lines[i][el.dataset.k] = el.type === 'checkbox' ? el.checked : el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
+          // Une quantité, un prix ou un taux changé à la main : le montant du ticket ne dit plus vrai (1.390.334).
+          if (['qty', 'unitPrice', 'vatRate'].includes(el.dataset.k)) delete p.lines[i].ttcTicket;
           if (el.classList.contains('lu-douteux')) { el.classList.remove('lu-douteux'); oterMarque(i, el.dataset.k); }
           touch(); refresh();
         };
@@ -20426,6 +20437,8 @@
       if (!champ || champ.value.trim() === '') return;
       if (p.lines.length !== 1) { note.textContent = 'Plusieurs lignes : saisis le hors taxes de chacune.'; return; }
       const voulu = C.round3(lireMontant(champ.value)), l = p.lines[0], frais = Number(p.fees) || 0, taux = Number(l.vatRate) || 0;
+      // (1.390.334, essai T18) Le ticket fait foi : la TVA est ce qui reste du payé (le moteur, `tvaLigneAchat`).
+      l.ttcTicket = C.round3(voulu - frais);
       const total = ht => C.purchaseTotals({ ...p, lines: [{ ...l, qty: 1, unitPrice: ht }] }, company()).totalTTC;
       const base = C.round3((voulu - frais) / (1 + taux / 100));
       let ht = base;

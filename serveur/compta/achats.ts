@@ -36,7 +36,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
   const tete = pieces.find((p) => p.id === racine);
   if (!tete || tete.lie !== null) return [];
   const ids = pieces.map((p) => p.id);
-  const lignes = await db.selectFrom('achats.ligne').select(['piece', 'quantite', 'prix_unitaire', 'taux_tva', 'destination', 'non_deductible'])
+  const lignes = await db.selectFrom('achats.ligne').select(['piece', 'quantite', 'prix_unitaire', 'taux_tva', 'destination', 'non_deductible', 'ttc_ticket'])
     .where('piece', 'in', ids).orderBy('piece').orderBy('rang').execute();
   const reglements = await db.selectFrom('achats.reglement').select(['id', 'piece', 'date_reglement', 'montant', 'cours', 'mode', 'compte', 'rang', 'effet_recu_le', 'rejet_de'])
     .where('entreprise', '=', entreprise).where('piece', 'in', ids).orderBy('rang').execute();
@@ -46,6 +46,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
       nature: p.nature as NatureAchat, devise, cours: p.cours ?? undefined, frais: p.frais, tauxRetenue: p.taux_retenue, tvaRecuperable: p.tva_recuperable,
       lignes: lignes.filter((l) => l.piece === p.id).map((l) => ({
         quantite: l.quantite, prixUnitaire: l.prix_unitaire, tauxTva: l.taux_tva, destination: l.destination as Destination, nonDeductible: l.non_deductible,
+        ttcTicket: l.ttc_ticket,
       })),
     };
     return {

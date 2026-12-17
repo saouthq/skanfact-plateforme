@@ -1,0 +1,91 @@
+// (1.390.334) Les trouvailles de l'essai comptable de deux ans (Sana, Papeterie El Amal), à la souris :
+//   - T25 : dans une entreprise de plus de 500 pièces, la recherche attend que la frappe se pose (150 ms). « DEV-2027-004 »
+//     tapé, la ligne cliquée aussitôt : le clic tombait sur la ligne d'avant le filtre (un paiement posé trois fois sur la
+//     mauvaise facture). Un appui pendant l'attente filtre d'abord la liste : jamais la pièce d'avant le filtre.
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { chromium, type Browser } from 'playwright-core';
+import { build } from 'vite';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+
+const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
+
+describe('l\'essai comptable de deux ans, à la souris', () => {
+  let navigateur: Browser;
+  let serveur: Awaited<ReturnType<typeof demarrer>>;
+  const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-essai-334-'));
+  beforeAll(async () => {
+    await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
+    serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
+    navigateur = await chromium.launch();
+    fs.mkdirSync(PHOTOS, { recursive: true });
+  }, 120_000);
+  afterAll(async () => { await navigateur?.close(); await serveur?.arreter(); fs.rmSync(dossier, { recursive: true, force: true }); });
+
+  const api = async (methode: string, chemin: string, jeton?: string, corps?: unknown) => {
+    const r = await fetch(`${serveur.adresse}/v1${chemin}`, {
+      method: methode, headers: { ...(jeton ? { authorization: `Bearer ${jeton}` } : {}), ...(corps === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(corps === undefined ? {} : { body: JSON.stringify(corps) }),
+    });
+    const texte = await r.text();
+    return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
+  };
+  const ouvrir = async (jeton: string, ent: string, route: string, largeur = 1440) => {
+    const cx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    await cx.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (x) => erreurs.push(x.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}${route}`);
+    await p.locator('#view h1').first().waitFor({ timeout: 30_000 });
+    for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) {
+      await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click({ timeout: 3_000 }).catch(() => undefined);
+    }
+    return { p, erreurs, fermer: () => cx.close() };
+  };
+  const essai = async () => {
+    const email = `sana-334-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Sana Gharbi', motDePasse: 'Un-bon-mot-de-passe' });
+    const jeton = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Poste', type: 'navigateur' } })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises-essai', jeton)).corps.id);
+    await api('POST', '/moi/code', jeton, { methode: 'application' });
+    expect((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).statut).toBe(200);
+    return { jeton, ent };
+  };
+
+  it('T25 : un clic juste après la frappe ne tombe jamais sur la pièce d\'avant le filtre (plus de 500 pièces)', async () => {
+    const { jeton, ent } = await essai();
+    // 520 devis : la liste attend que la frappe se pose. Le plus récent (DEV-2027-520) est en tête avant le filtre.
+    const client = { id: 'c-sah', name: 'Sahel Services' };
+    const devis = Array.from({ length: 520 }, (_, i) => {
+      const n = String(i + 1).padStart(3, '0'), jour = `2027-0${1 + Math.floor(i / 100)}-${String(1 + (i % 28)).padStart(2, '0')}`;
+      return { collection: 'documents', cle: `d${n}`, rang: i, revision: null, contenu: { id: `d${n}`, type: 'devis', number: `DEV-2027-${n}`, status: 'envoyé', date: jour, validUntil: jour,
+        createdAt: i + 1, subject: `Fournitures ${n}`, discountRate: 0, withholdingRate: 0, applyStamp: false, payments: [], clientId: client.id, currency: 'DT',
+        lines: [{ label: 'Ramettes', description: '', qty: 1, unit: 'u', unitPrice: { '~n': '12.345' }, vatRate: 19 }] } };
+    });
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: client.id, rang: 0, revision: null, contenu: client }, ...devis] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/devis');
+    const premiere = p.locator('table.ld-table tbody tr.clickable[data-id]').first();
+    await premiere.waitFor({ timeout: 30_000 });
+    const avant = await premiere.getAttribute('data-id');
+    expect(avant).not.toBe('d004');
+    // La recherche tapée, la première ligne cliquée aussitôt (avant les 150 ms) : jamais la pièce d'avant le filtre.
+    await p.locator('#q').fill('DEV-2027-004');
+    await premiere.click({ timeout: 2_000 }).catch(() => undefined);
+    await p.waitForTimeout(400);
+    expect(await p.evaluate(() => location.hash)).not.toBe(`#/doc/${avant}`);
+    // La liste filtrée ne montre que la pièce cherchée ; un clic l'ouvre.
+    if (!(await p.evaluate(() => location.hash)).startsWith('#/doc/')) {
+      await expect.poll(() => p.locator('table.ld-table tbody tr.clickable[data-id]').evaluateAll((trs) => trs.map((tr) => (tr as HTMLElement).dataset.id))).toEqual(['d004']);
+      await p.locator('table.ld-table tbody tr.clickable[data-id="d004"]').click();
+    }
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/doc/d004');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+});

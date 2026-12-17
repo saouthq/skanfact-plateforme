@@ -163,7 +163,15 @@
     const avant = addMonths(courant, -1, 1);
     const ym = iso => ({ year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) });
     const a = ym(avant), c = ym(courant);
-    if (missingPayslips(data, a.year, a.month).length) return a;
+    // (1.390.334, essai comptable T19) Le mois d'avant SkanFact : décembre payé ailleurs, aucun bulletin avant janvier. Le
+    // 29 et le 31 janvier, et même janvier établi, la page s'ouvrait sur décembre et son « Établir les 2 bulletins ». Un mois
+    // d'avant sans AUCUN bulletin, quand rien n'a été établi avant lui, ne retient plus la page si le mois en cours a déjà
+    // ses bulletins, ou en fin de mois (le 25 ou après : les salaires se préparent alors). Un trou au milieu de bulletins
+    // (novembre établi, décembre oublié) la retient toujours.
+    const avantSkanFact = !payslipsOf(data, a.year, a.month).length
+      && !(data.payslips || []).some(x => Number(x.year) * 12 + Number(x.month) < a.year * 12 + a.month)
+      && (payslipsOf(data, c.year, c.month).length > 0 || Number(t.slice(8, 10)) >= 25);
+    if (missingPayslips(data, a.year, a.month).length && !avantSkanFact) return a;
     // (1.355.0) Le mois d'avant établi et pas encore payé : c'est lui qui attend, même si le bulletin du mois en cours manque
     // (il ne se prépare qu'en fin de mois). La page s'ouvrait sur novembre, vide, pendant qu'octobre attendait d'être payé.
     if (payslipsOf(data, a.year, a.month).some(x => !x.paidDate)) return a;

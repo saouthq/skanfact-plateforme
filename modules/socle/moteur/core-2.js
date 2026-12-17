@@ -609,9 +609,10 @@
   // payé en euros entrait à son montant en euros) et TVA non déductible comprise. Sinon le 22 et le
   // tableau des biens divergent dès le premier achat en devise.
   function valeurLigneImmo(data, p, l) {
-    const ht = (Number(l.qty) || 0) * (Number(l.unitPrice) || 0);
-    const nd = tvaNonDeductible(l, p, data.company) ? ht * (Number(l.vatRate) || 0) / 100 : 0;
-    return round3(toBase(p, round3(ht) + round3(nd), data.company || {}));
+    const ht = round3((Number(l.qty) || 0) * (Number(l.unitPrice) || 0));
+    // La TVA de la ligne comme l'achat la compte (le ticket fait foi : `tvaLigneAchat`), pour que le 22 et la fiche disent pareil.
+    const nd = tvaNonDeductible(l, p, data.company) ? tvaLigneAchat(l, ht, Number(l.vatRate) || 0, round3) : 0;
+    return round3(toBase(p, ht + nd, data.company || {}));
   }
   // Ce que les AVOIRS du fournisseur retirent de chaque ligne « immobilisation » d'un achat
   // (10.14.1). Un rabais sur une machine diminue son coût : l'écriture de l'avoir crédite le 22, et

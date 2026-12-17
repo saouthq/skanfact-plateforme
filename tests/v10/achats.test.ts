@@ -195,6 +195,24 @@ describe('les achats du dossier v10, tenus par le serveur', () => {
     expect((await e.envoyer('purchases', [['a2', facture('a2', 's1', { lines: [{ label: 'Papier', qty: 10, unitPrice: 12, vatRate: 19, destination: 'charge', deductible: true }, { label: 'Remise', qty: 1, unitPrice: -5, vatRate: 19, destination: 'charge', deductible: true }] })]])).statut).toBe(200);
   });
 
+  it('(1.390.334) une dépense saisie par ce qu\'on a payé : le ticket fait foi, au serveur comme à l\'écran (70,000 et non 70,001)', async () => {
+    const e = await essai();
+    await e.envoyer('suppliers', [['s1', fournisseur('s1', 'Dépenses diverses')]]);
+    // 70,000 payés à 19 % : 58,824 hors taxes, et la TVA est ce qui reste (11,176 ; le calcul seul donne 11,177).
+    const ligne = { label: 'Carburant', qty: 1, unitPrice: 58.824, vatRate: 19, destination: 'charge', deductible: true, ttcTicket: 70 };
+    const depense = (lignes: unknown[]) => facture('d1', 's1', { kind: 'depense', fees: 0, withholdingRate: 0, lines: lignes } as Partial<Achat10>);
+    expect((await e.envoyer('purchases', [['d1', depense([ligne])]])).statut).toBe(200);
+    const totaux = async () => (await admin.query('select total_ht::text ht, total_tva::text tva, total_ttc::text ttc from achats.piece where entreprise = $1 and ref_v10 = $2', [e.ent, 'd1'])).rows[0];
+    expect(await totaux()).toEqual({ ht: '58824', tva: '11176', ttc: '70000' });
+    expect((await admin.query('select ttc_ticket::text t, tva::text tva from achats.ligne where piece = $1', [await e.idDe('d1')])).rows).toEqual([{ t: '70000', tva: '11176' }]);
+    // L'écriture que le serveur en tient (relue depuis la base) : la même TVA, le même total.
+    expect((await admin.query(`select e.origine_type, l.compte, l.debit::int d, l.credit::int c from compta.ecriture e join compta.ligne l on l.ecriture = e.id where e.entreprise = $1 order by l.compte`, [e.ent])).rows).toEqual([
+      { origine_type: 'achat', compte: '401', d: 0, c: 70000 }, { origine_type: 'achat', compte: '4366', d: 11176, c: 0 }, { origine_type: 'achat', compte: '606', d: 58824, c: 0 }]);
+    // Une quantité changée depuis : le ticket ne dit plus vrai, la ligne revient au calcul.
+    expect((await e.envoyer('purchases', [['d1', depense([{ ...ligne, qty: 2 }])]])).statut).toBe(200);
+    expect(await totaux()).toEqual({ ht: '117648', tva: '22353', ttc: '140001' });
+  });
+
   it('un achat ou son règlement daté de 1900, ou de dans trois ans, ne s\'enregistre pas (BACK-3)', async () => {
     const e = await essai();
     await e.envoyer('suppliers', [['s1', fournisseur('s1')]]);

@@ -26,6 +26,9 @@ export type LigneAchat = {
   destination?: Destination; // par défaut : une charge
   // TVA non déductible (voiture de tourisme, réception…) : elle entre dans le coût. À VÉRIFIER.
   nonDeductible?: boolean;
+  // (1.390.334) Une dépense saisie par ce qu'on a payé : le TTC du ticket, dans les plus petites unités de la devise.
+  // La TVA est ce qui en reste, tant que l'écart avec le calcul est celui d'un arrondi (`tvaDeLaLigne`).
+  ttcTicket?: bigint | null;
 };
 
 export type Achat = {
@@ -62,13 +65,22 @@ export type TotauxAchat = {
 };
 
 const auTaux = (montant: bigint, taux: bigint) => diviserArrondi(montant * taux, MILLION);
+// (1.390.334, essai comptable T18) La TVA d'une ligne : son hors taxes fois son taux. Sauf le ticket qui fait foi : 70,000
+// payés à 19 % donnaient 58,824 + 11,177 = 70,001 sortis de la caisse ; c'est 58,824 + 11,176. Seulement pour l'écart
+// d'un arrondi (2 millimes ; rien en centimes), comme `tvaLigneAchat` de la v10 : une ligne changée revient au calcul.
+function tvaDeLaLigne(l: LigneAchat, ht: bigint, s: bigint): bigint {
+  const tva = auTaux(ht, l.tauxTva);
+  if (l.ttcTicket === undefined || l.ttcTicket === null || l.tauxTva === 0n) return tva;
+  const reste = l.ttcTicket - ht, ecart = reste > tva ? reste - tva : tva - reste;
+  return reste >= 0n && ecart * 10_000n <= 25n * s ? reste : tva;
+}
 const vide = (): ParDestination => ({ charge: 0n, stock: 0n, immobilisation: 0n });
 
 export function calculerAchat(a: Achat, base: Devise): TotauxAchat {
   const s = echelle(a.devise);
   const lignes = a.lignes.map((l) => {
     const ht = diviserArrondi(l.quantite * l.prixUnitaire * s, MILLE * MILLION);
-    const tva = auTaux(ht, l.tauxTva);
+    const tva = tvaDeLaLigne(l, ht, s);
     return { ...l, ht, tva, ttc: ht + tva, destination: l.destination ?? 'charge', deductible: a.tvaRecuperable && !l.nonDeductible };
   });
   const somme = (f: (l: (typeof lignes)[number]) => bigint) => lignes.reduce((t, l) => t + f(l), 0n);

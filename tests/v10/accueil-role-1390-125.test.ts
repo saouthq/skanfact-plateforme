@@ -12,7 +12,7 @@ describe('1.390.125 — l\'arrivée dans l\'équipe', () => {
   it('les rôles se nomment comme dans l\'écran de l\'équipe, « Magasinier et Paie »', () => {
     const code = tranche('function nomsDesRoles(roles) {', '\n  }\n') + '\n  }';
     const ROLES = { magasinier: ['Magasinier', ''], paie: ['Paie', ''], caissier: ['Caissier', ''] };
-    const f = vm.runInNewContext(`${code}; nomsDesRoles`, { window: { SkanEquipe: { ROLES } } }) as (r: string[]) => string;
+    const f = vm.runInNewContext(`${code}; nomsDesRoles`, { window: { SkanRoles: { ROLES } } }) as (r: string[]) => string;
     expect(f(['magasinier'])).toBe('Magasinier');
     expect(f(['magasinier', 'paie'])).toBe('Magasinier et Paie');
     expect(f(['caissier', 'magasinier', 'paie'])).toBe('Caissier, Magasinier et Paie');

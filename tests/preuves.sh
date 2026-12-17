@@ -1343,7 +1343,7 @@ prouver "un achat qui ignore le régime de l'entreprise" $VA \
   "  const recuperable = !REGIMES_SANS_TVA.includes(String(societe?.taxRegime ?? '').trim());" "  const recuperable = societe !== undefined;" \
   "$ARG"
 prouver "une ligne d'achat dont la TVA non déductible est déduite" $VA \
-  "nonDeductible: x.deductible === false };" "nonDeductible: false };" \
+  "nonDeductible: x.deductible === false, ttcTicket };" "nonDeductible: false, ttcTicket };" \
   "$AH"
 prouver "une ligne d'achat rangée en charge quoi qu'elle soit" $VA \
   "    const destination = (DESTINATIONS as unknown[]).includes(x.destination) ? x.destination as Destination : 'charge';" "    const destination: Destination = DESTINATIONS[0] ?? 'charge';" \
@@ -37149,6 +37149,46 @@ prouver $'V12U les boutons d une demande d accès à gauche de leur colonne' web
 prouver $'V12V la pastille d une ligne sans menu loin du bord droit' web/public/plateforme/equipe.css \
   $'.eqp-roles:has(+ span:empty) { grid-column: 3 / -1; }' $'' \
   $'la page s\'élargit, pastilles et boutons'
+
+# (1.390.334, essai comptable T18) La dépense saisie par ce qu'on a payé : le ticket fait foi (70,000 et non 70,001).
+prouver $'V12X la TVA d une dépense au calcul seul, à l écran (70,001 sortis de la caisse)' modules/socle/moteur/core-1.js \
+  $'      const vat = tvaLigneAchat(l, ht, rate, rd);' $'      const vat = rd(ht * rate / 100);' \
+  $'70,000 payés à 19 % : 58,824 + 11,176, dans les deux moteurs'
+prouver $'V12Y le ticket de la v10 suivi même après une quantité changée' modules/socle/moteur/core-1.js \
+  $'return reste >= 0 && Math.abs(reste - vat) <= 0.0025 ? reste : vat;' $'return reste >= 0 ? reste : vat;' \
+  $'une ligne changée depuis revient au calcul'
+prouver $'V12Z la TVA d une dépense au calcul seul, au serveur' moteur/achats.ts \
+  $'    const tva = tvaDeLaLigne(l, ht, s);' $'    const tva = auTaux(ht, l.tauxTva);' \
+  $'70,000 payés à 19 % : 58,824 + 11,176, dans les deux moteurs'
+prouver $'V13A le ticket du serveur suivi même après une quantité changée' moteur/achats.ts \
+  $'return reste >= 0n && ecart * 10_000n <= 25n * s ? reste : tva;' $'return reste >= 0n ? reste : tva;' \
+  $'une ligne changée depuis revient au calcul'
+prouver $'V13B l écran ne garde pas le montant du ticket' modules/socle/ecrans/entreprise/app-1.js \
+  $'      l.ttcTicket = C.round3(voulu - frais);' $'' \
+  $'Dépense : elle se saisit par ce qu'
+prouver $'V13C le serveur ne lit pas le ticket d une dépense' serveur/v10/achats.ts \
+  $'nonDeductible: x.deductible === false, ttcTicket };' $'nonDeductible: x.deductible === false, ttcTicket: null };' \
+  $'le ticket fait foi, au serveur comme'
+prouver $'V13D le ticket d une dépense pas gardé en base' serveur/v10/achats.ts \
+  $'ttc_ticket: brut?.ttcTicket ?? null,' $'ttc_ticket: null,' \
+  $'le ticket fait foi, au serveur comme'
+prouver $'V13E l écriture du serveur relue sans le ticket' serveur/compta/achats.ts \
+  $'        ttcTicket: l.ttc_ticket,' $'' \
+  $'le ticket fait foi, au serveur comme'
+
+prouver $'V13F un clic juste après la frappe tombe sur la ligne d avant le filtre (T25)' modules/socle/ecrans/entreprise/app-1.js \
+  $'    clearTimeout(rebondFrappe); frappeEnAttente = null; f();\n  }, true);' $'  }, true);' \
+  $'T25 : un clic juste après la frappe'
+
+prouver $'V13G la Paie ouverte sur le mois d avant SkanFact (T19)' modules/personnel/moteur/core-paie.js \
+  $'if (missingPayslips(data, a.year, a.month).length && !avantSkanFact) return a;' $'if (missingPayslips(data, a.year, a.month).length) return a;' \
+  $'décembre payé ailleurs'
+prouver $'V13H un mois oublié entre deux mois de paie pris pour un mois d avant SkanFact' modules/personnel/moteur/core-paie.js \
+  $'      && !(data.payslips || []).some(x => Number(x.year) * 12 + Number(x.month) < a.year * 12 + a.month)\n' $'' \
+  $'un trou au milieu des bulletins'
+prouver $'V13I la fin du mois ne compte pas : décembre jusqu au bout de janvier' modules/personnel/moteur/core-paie.js \
+  $' || Number(t.slice(8, 10)) >= 25);' $');' \
+  $'décembre payé ailleurs'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -35,6 +35,7 @@ export interface BaseDeDonnees {
     ht: bigint;
     tva: bigint;
     ttc: bigint;
+    ttc_ticket: bigint | null;
   };
   'achats.piece': {
     id: Generated<string>;

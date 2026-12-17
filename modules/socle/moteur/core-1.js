@@ -2486,6 +2486,16 @@
 
   // Totaux d'un achat. Même moteur que les ventes, deux différences : pas de remise globale (elle est
   // déjà dans le prix du fournisseur) et la TVA peut être non déductible ligne par ligne.
+  // (1.390.334, essai comptable T18) La TVA d'une ligne d'achat : son hors taxes fois son taux, au millime. Sauf pour une
+  // dépense saisie par ce qu'on a payé (« ttcTicket ») : le ticket fait foi, et la TVA est ce qui reste. 70,000 payés à
+  // 19 % donnaient 58,824 + 11,177 = 70,001 sortis de la caisse (aucun hors taxes ne tombe juste) ; c'est 58,824 + 11,176.
+  // Seulement pour l'écart d'un arrondi (deux millimes au plus) : une ligne changée depuis revient au calcul.
+  function tvaLigneAchat(l, ht, rate, rd) {
+    const vat = rd(ht * rate / 100), ticket = l.ttcTicket == null || l.ttcTicket === '' ? NaN : Number(l.ttcTicket);
+    if (!rate || !Number.isFinite(ticket)) return vat;
+    const reste = rd(ticket - ht);
+    return reste >= 0 && Math.abs(reste - vat) <= 0.0025 ? reste : vat;
+  }
   function purchaseTotals(purchase, company) {
     // Aux décimales de la devise de la pièce (10.14.1), comme une facture de vente : une facture
     // fournisseur en euros se lit et se paie au centime.
@@ -2496,7 +2506,7 @@
       const unit = Number(l.unitPrice) || 0;
       const rate = Number(l.vatRate) || 0;
       const ht = rd(qty * unit);
-      const vat = rd(ht * rate / 100);
+      const vat = tvaLigneAchat(l, ht, rate, rd);
       return {
         ...l, qty, unitPrice: unit, vatRate: rate, ht, vat, ttc: rd(ht + vat),
         destination: LINE_DESTINATIONS.some(d => d[0] === l.destination) ? l.destination : 'charge',

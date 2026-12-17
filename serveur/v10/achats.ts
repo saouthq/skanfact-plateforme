@@ -55,7 +55,7 @@ type AchatLu = {
   nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; echeance: string | null;
   devise: string; decimales: number; cours: bigint | null; tauxRetenue: bigint; frais: bigint; tvaRecuperable: boolean;
   objet: string | null; categorie: string | null; lie: string | null;
-  lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean }[];
+  lignes: { designation: string; quantite: bigint; prixUnitaire: bigint; tauxTva: bigint; destination: Destination; nonDeductible: boolean; ttcTicket: bigint | null }[];
 };
 
 async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperableParDefaut: boolean): Promise<AchatLu> {
@@ -92,7 +92,10 @@ async function lireAchat(tx: Transaction, entreprise: string, p: Json, recuperab
       throw new Refus('v10.achat_ligne', { valeurs: { numero, rang: String(i + 1) } });
     }
     const destination = (DESTINATIONS as unknown[]).includes(x.destination) ? x.destination as Destination : 'charge';
-    return { designation: String(x.label ?? '').trim().slice(0, 500) || '—', quantite, prixUnitaire, tauxTva, destination, nonDeductible: x.deductible === false };
+    // (1.390.334) Le TTC du ticket d'une dépense : une valeur illisible ne se refuse pas, la ligne revient au calcul.
+    const ticket = x.ttcTicket === undefined || x.ttcTicket === null || x.ttcTicket === '' ? null : exact(x.ttcTicket, d.decimales);
+    const ttcTicket = ticket !== null && ticket >= 0n && ticket <= PLAFOND_UNITES * 10n ** BigInt(d.decimales) ? ticket : null;
+    return { designation: String(x.label ?? '').trim().slice(0, 500) || '—', quantite, prixUnitaire, tauxTva, destination, nonDeductible: x.deductible === false, ttcTicket };
   });
 
   // Le fournisseur : sa fiche au serveur, créée depuis le dossier s'il n'en a pas encore.
@@ -161,7 +164,7 @@ async function tenirAchat(tx: Transaction, entreprise: string, utilisateur: stri
     const brut = a.lignes[i];
     await db.insertInto('achats.ligne').values({
       piece: id, entreprise, rang: i + 1, designation: brut?.designation ?? '—', quantite: l.quantite, prix_unitaire: l.prixUnitaire, taux_tva: l.tauxTva,
-      destination: l.destination, non_deductible: !!l.nonDeductible, ht: l.ht, tva: l.tva, ttc: l.ttc,
+      destination: l.destination, non_deductible: !!l.nonDeductible, ht: l.ht, tva: l.tva, ttc: l.ttc, ttc_ticket: brut?.ttcTicket ?? null,
     }).execute();
   }
   await tenirReglements(tx, REGLEMENTS_ACHATS, entreprise, utilisateur, id, lirePaiements(p.payments, nomDe(p), a.decimales, a.devise, 'v10.achat_reglement'));

@@ -187,6 +187,14 @@ describe('le lot débutant (1), à la souris', () => {
     await expect.poll(() => p.locator('input[data-k=unitPrice]').first().inputValue()).toBe('71,765');
     expect(net(await p.locator('#b-totals').innerText())).toContain('Payé 85,400 DT');
     expect(net(await p.locator('#b-ttc-note').innerText())).toBe('SkanFact en déduit le hors taxes (71,765) et la TVA à 19 % (13,635), au millime : tape ce qui est écrit sur le ticket.');
+    // (1.390.334, essai comptable T18) 70,000 à 19 % : aucun hors taxes ne tombe juste (58,824 donne 70,001). Le ticket fait
+    // foi : 58,824 + 11,176, et la caisse ne perd pas un millime.
+    await p.locator('#b-ttc').fill('70');
+    await expect.poll(() => p.locator('input[data-k=unitPrice]').first().inputValue()).toBe('58,824');
+    expect(net(await p.locator('#b-totals').innerText())).toContain('Payé 70,000 DT');
+    expect(net(await p.locator('#b-ttc-note').innerText())).toBe('SkanFact en déduit le hors taxes (58,824) et la TVA à 19 % (11,176), au millime : tape ce qui est écrit sur le ticket.');
+    await p.locator('#b-ttc').fill('85.4');
+    await expect.poll(() => p.locator('input[data-k=unitPrice]').first().inputValue()).toBe('71,765');
     // (27/10/2026, maquette achat « Dépense ») Sans fournisseur, la carte « Dépenses diverses » ; un ticket se paie sur le moment.
     expect(net(await p.locator('#ac-sup').innerText())).toContain('Dépenses diverses sans fournisseur : un ticket, un reçu');
     expect(await p.locator('#ac-dep-paye').inputValue()).toBe('especes');
