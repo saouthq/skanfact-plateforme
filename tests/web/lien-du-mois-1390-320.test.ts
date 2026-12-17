@@ -142,7 +142,7 @@ describe('le lien du mois, à la souris', () => {
     const question = p.locator('#modal-root .modal').filter({ hasText: 'Retirer ce lien ?' });
     expect(net(await question.innerText())).toMatch(/ne s'ouvrira plus, et ses fichiers s'effacent/);
     await question.getByRole('button', { name: 'Retirer le lien' }).click();
-    await expect.poll(async () => net(await carte.locator('#lm-liste').innerText())).toMatch(/retiré le \d{2}\/\d{2}\/\d{4}/);
+    await expect.poll(async () => net(await carte.locator('#lm-liste').innerText())).toMatch(/· ses fichiers sont effacés · retiré le \d{2}\/\d{2}\/\d{4}/);
     expect(await carte.locator('[data-lm-retirer]').count()).toBe(0);
     await c.reload();
     await expect.poll(async () => net(await c.locator('main').innerText())).toMatch(/^Ce lien n'est plus valable Ce lien n'est plus valable \(retiré, ou passé ses 30 jours\)/);

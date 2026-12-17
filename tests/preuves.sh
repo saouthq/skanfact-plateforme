@@ -37023,6 +37023,18 @@ prouver $'V11H le lien du mois sans les PDF des factures' web/public/plateforme/
 prouver $'V11I « Retirer » offert sur un lien déjà retiré' web/public/plateforme/lien-du-mois-carte.js \
   $'${!l.retireLe && l.expireLe > maintenant ? ' $'${l.expireLe > maintenant ? ' \
   $'Amira envoie le lien du mois fini à son comptable'
+prouver $'V11J le ménage garde les fichiers des liens passés leurs 30 jours' base/migrations/0265_lien_du_mois_menage.sql \
+  $'  delete from socle.lien_du_mois_fichier f using socle.lien_du_mois l\n   where f.lien = l.id and l.publie_le is not null and l.expire_le <= p_maintenant;\n' '' \
+  $'Amira crée le lien de novembre'
+prouver $'V11K le ménage garde les liens jamais publiés' base/migrations/0265_lien_du_mois_menage.sql \
+  $'  delete from socle.lien_du_mois where publie_le is null and cree_le < p_maintenant - interval \'1 day\';\n' '' \
+  $'Amira crée le lien de novembre'
+prouver $'V11L le ménage efface un lien en train de se préparer' base/migrations/0265_lien_du_mois_menage.sql \
+  $' and cree_le < p_maintenant - interval \'1 day\';' $';' \
+  $'Amira crée le lien de novembre'
+prouver $'V11M un lien retiré dit « 0 fichier »' web/public/plateforme/lien-du-mois-carte.js \
+  $' : \' · ses fichiers sont effacés\'} · ' $' : ` · ${pl(l.fichiers, \'fichier\')}`} · ' \
+  $'Amira envoie le lien du mois fini à son comptable'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

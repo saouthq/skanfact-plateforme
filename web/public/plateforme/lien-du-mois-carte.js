@@ -122,7 +122,7 @@
           const vues = (l.ouvertures || []).filter((/** @type {any} */ o) => o.quoi == null || o.quoi), derniere = vues[0];
           const etat = l.retireLe ? `retiré le ${C.fmtDate(C.jourDeLInstant(l.retireLe))}` : l.expireLe < maintenant ? `fini le ${C.fmtDate(C.jourDeLInstant(l.expireLe))}` : `valable jusqu'au ${C.fmtDate(C.jourDeLInstant(l.expireLe))}`;
           const ouvert = !vues.length ? 'pas encore ouvert' : `ouvert ${pl(vues.filter((/** @type {any} */ o) => o.quoi == null).length || 1, 'fois', 'fois')}, la dernière le ${C.fmtDate(C.jourDeLInstant(derniere.le))} à ${new Date(derniere.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Tunis' })}${vues.some((/** @type {any} */ o) => o.quoi) ? ` · ${pl(vues.filter((/** @type {any} */ o) => o.quoi).length, 'téléchargement')}` : ''}`;
-          return `<li data-lm="${h(l.id)}"><b>${h(moisEnClair(l.mois))}</b><span class="small muted">envoyé le ${h(C.fmtDate(C.jourDeLInstant(l.publieLe)))}${l.creePar ? ` par ${h(l.creePar)}` : ''} · ${pl(l.fichiers, 'fichier')} · ${h(etat)}</span>
+          return `<li data-lm="${h(l.id)}"><b>${h(moisEnClair(l.mois))}</b><span class="small muted">envoyé le ${h(C.fmtDate(C.jourDeLInstant(l.publieLe)))}${l.creePar ? ` par ${h(l.creePar)}` : ''}${l.fichiers ? ` · ${pl(l.fichiers, 'fichier')}` : ' · ses fichiers sont effacés'} · ${h(etat)}</span>
             <span class="small${vues.length ? ' ok-text' : ''}">${h(ouvert)}</span>${!l.retireLe && l.expireLe > maintenant ? `<button type="button" class="btn btn-sm" data-lm-retirer="${h(l.id)}">Retirer</button>` : ''}</li>`;
         }).join('')}</ul>`;
         $$('[data-lm-retirer]', zone).forEach((/** @type {any} */ b) => b.onclick = async () => {

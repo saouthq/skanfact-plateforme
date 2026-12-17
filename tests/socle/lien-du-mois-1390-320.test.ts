@@ -14,7 +14,7 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool } from '../../serveur/base.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
-import { routesLienDuMois, zipRange } from '../../serveur/lien-du-mois.ts';
+import { menageDesLiens, routesLienDuMois, zipRange } from '../../serveur/lien-du-mois.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
@@ -109,6 +109,18 @@ describe('le lien du mois', () => {
     horloge = new Date('2027-01-15T10:00:01Z');
     expect((await appeler('POST', '/lien-du-mois', undefined, { jeton })).statut).toBe(404);
     expect((await appeler('POST', '/lien-du-mois/fichier', undefined, { jeton })).statut).toBe(404);
+    // (1.390.323) Le ménage de l'heure : ses fichiers s'effacent ; le lien et ses ouvertures restent pour la gérante. Un lien
+    // commencé et jamais publié depuis plus d'un jour s'efface ; celui d'il y a une heure attend encore.
+    const brouillon = async (avant: string) => String((await admin.query(`insert into socle.lien_du_mois (entreprise, mois, jeton_empreinte, cree_par, cree_le, expire_le)
+      select entreprise, '2026-12', md5(random()::text), cree_par, $2::timestamptz - $3::interval, $2::timestamptz + interval '29 days' from socle.lien_du_mois where id = $1 returning id`,
+    [id, horloge.toISOString(), avant])).rows[0].id);
+    const vieux = await brouillon('2 days'), recent = await brouillon('1 hour');
+    const fait = await menageDesLiens(ctx);
+    expect(fait.fichiers).toBeGreaterThanOrEqual(2);
+    expect(fait.brouillons).toBeGreaterThanOrEqual(1);
+    expect((await admin.query('select count(*)::int n from socle.lien_du_mois_fichier where lien = $1', [id])).rows[0].n).toBe(0);
+    expect((await admin.query('select id from socle.lien_du_mois where id = any($1::uuid[]) order by id', [[id, vieux, recent]])).rows.map((r) => r.id).sort()).toEqual([id, recent].sort());
+    expect((await admin.query('select count(*)::int n from socle.lien_du_mois_ouverture where lien = $1', [id])).rows[0].n).toBe(3);
   });
 
   it('retiré d\'un geste, il ne s\'ouvre plus et ses fichiers s\'effacent ; personne d\'autre n\'y touche', async () => {

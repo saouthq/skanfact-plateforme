@@ -43,7 +43,7 @@
 //   SKANFACT_MESURES_MS      le rythme où le serveur range ses mesures dans la base (60 000 par défaut ;
 //                            serveur/service/collecte.ts)
 
-import { routesLienDuMois } from './lien-du-mois.ts';
+import { menageDesLiens, routesLienDuMois } from './lien-du-mois.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -368,6 +368,14 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     verification = suivreTour(pool, 'paiements', () => verifierEnAttente(ctx)).catch((e: unknown) => { noterPanne('tâche verifierEnAttente', e); }).finally(() => { verifie = false; });
   }, c.verificationMs);
 
+  // (1.390.323) Le ménage des liens du mois (base 0265) : chaque heure ; un seul tour à la fois.
+  let menageLiens = false;
+  const menagere = setInterval(() => {
+    if (menageLiens) return;
+    menageLiens = true;
+    void suivreTour(pool, 'liens', () => menageDesLiens(ctx)).catch((e: unknown) => { noterPanne('tâche menageDesLiens', e); }).finally(() => { menageLiens = false; });
+  }, 3_600_000);
+
   // Le facteur de la TTN (brique 82) : les pièces signées à déposer, celles déposées à relire ; un seul
   // tour à la fois.
   let tournee: Promise<unknown> = Promise.resolve();
@@ -489,6 +497,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
     arreter: async () => {
       clearInterval(minuterie);
       clearInterval(lecteurFond);
+      clearInterval(menagere);
       clearInterval(veilleur);
       clearInterval(facteur);
       clearInterval(contrats);

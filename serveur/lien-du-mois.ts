@@ -54,6 +54,13 @@ export function zipRange(fichiers: { nom: string; contenu: Buffer }[], quand: Da
   return Buffer.concat([...locaux, annuaire, fin]);
 }
 
+// (1.390.323) Le ménage, chaque heure (le tour « liens ») : les fichiers des liens passés leurs 30 jours s'effacent, et les
+// liens commencés et jamais publiés depuis un jour (base 0265). Rend ce qu'il a fait, en nombres.
+export async function menageDesLiens(ctx: Contexte): Promise<{ fichiers: number; brouillons: number }> {
+  const maintenant = (ctx.maintenant ?? (() => new Date()))();
+  return enTantQue(ctx.pool, null, async (tx) => (await tx.query('select socle.menage_liens_du_mois($1) r', [maintenant])).rows[0].r as { fichiers: number; brouillons: number });
+}
+
 export function routesLienDuMois(ctx: Contexte): Route<never>[] {
   const routes: Route<never>[] = [];
   const ajouter = <C>(r: Route<C>) => { routes.push(r as unknown as Route<never>); };

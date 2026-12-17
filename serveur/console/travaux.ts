@@ -19,6 +19,8 @@ export const TOURS = [
   { nom: 'chaines', pasMs: 3_600_000, branche: null },
   // Les périodes payées d'avance qui commencent (0121) : chaque heure, ce qu'elles changent s'applique à leur jour.
   { nom: 'echeances', pasMs: 3_600_000, branche: null },
+  // Le ménage des liens du mois (0265) : chaque heure, les fichiers des liens passés leurs 30 jours.
+  { nom: 'liens', pasMs: 3_600_000, branche: null },
 ] as const;
 export type NomTour = typeof TOURS[number]['nom'];
 export const ARRETE_APRES_PAS = 3;
