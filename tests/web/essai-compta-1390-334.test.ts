@@ -88,4 +88,21 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  it('T14 (1.390.335) : l\'année d\'une reprise par opération diverse reste dans le choix d\'année, sans aucune vente ce jour-là', async () => {
+    const { jeton, ent } = await essai();
+    // La reprise du bilan au 31/12/2025, rien d'autre en 2025 : l'année se proposait seulement si une VENTE y était datée.
+    const od = { id: 'od-reprise', date: '2025-12-31', label: 'Reprise du bilan d\'ouverture', lignes: [
+      { compte: '532', label: 'Banque', debit: { '~n': '23618.745' }, credit: 0 }, { compte: '101', label: 'Capital', debit: 0, credit: { '~n': '23618.745' } }] };
+    const pose = await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'ecrituresOD', cle: od.id, rang: 0, revision: null, contenu: od }] });
+    expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
+    const annee = p.locator('#c-year');
+    await annee.waitFor({ timeout: 30_000 });
+    expect(await annee.locator('option').allInnerTexts()).toContain('2025');
+    await annee.selectOption('2025');
+    await expect.poll(() => annee.inputValue()).toBe('2025');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });

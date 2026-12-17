@@ -11,6 +11,7 @@ type Core = {
   payslipInputFor: (d: unknown, e: unknown, y: number, m: number) => Record<string, unknown>;
   computePayslip: (e: unknown, i: unknown, s: unknown) => { net: number; gross: number };
   payrollSettings: (d: unknown) => unknown;
+  controlesDuMois: (d: unknown, y: number, m: number) => { id: string; ok: boolean; dit: string }[];
 };
 const charger = (f: string, req: (n: string) => unknown) => {
   const m = { exports: {} as unknown };
@@ -44,5 +45,20 @@ describe('le mois où la page Paie s\'ouvre, quand la paie commence dans SkanFac
     const d = donnees();
     etablir(d, 2026, 11, '2026-11-30');
     expect(core.moisDePaie(d, '2027-01-29')).toEqual({ year: 2026, month: 12 });
+  });
+});
+
+describe('(1.390.335, essai comptable T21) le RIB des contrôles de paie, comme la fenêtre de paiement', () => {
+  it('un RIB à la clé fausse n\'est plus « juste » : les contrôles le disent à corriger, avec qui et pourquoi', () => {
+    const d = donnees();
+    const [amel, youssef] = d.employees as (ReturnType<typeof sal> & { iban: string })[];
+    if (!amel || !youssef) throw new Error('deux salariés attendus');
+    amel.iban = '08100123456789012359';    // juste
+    youssef.iban = '08100123456789012358';    // la clé fausse
+    etablir(d, 2027, 1, '');
+    const rib = () => core.controlesDuMois(d, 2027, 1).find((c) => c.id === 'rib');
+    expect(rib()).toMatchObject({ ok: false, dit: 'Salarié youssef : RIB à corriger (clé incorrecte)' });
+    youssef.iban = '08100123456789012359';
+    expect(rib()?.ok).toBe(true);
   });
 });

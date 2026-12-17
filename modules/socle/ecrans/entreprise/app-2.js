@@ -5524,7 +5524,9 @@
   const deMois = m => (/^[aeiouyéèêâh]/i.test(String(m)) ? `d'${m}` : `de ${m}`);
   routes.compta = () => {
     const cur = company().currency;
-    const years = Array.from(new Set(data.documents.map(d => (d.date || '').slice(0, 4)).filter(Boolean).concat([C.today().slice(0, 4)]))).sort().reverse();
+    // (1.390.335, essai comptable T14) Les années de TOUTES les pièces, pas des seules ventes : une entreprise reprise au
+    // 31/12/2026 par une opération diverse (bilan d'ouverture, achats, banque) perdait 2026 dès janvier 2027.
+    const years = Array.from(new Set(C.datesDesPieces(data).map(d => String(d).slice(0, 4)).filter(y => /^\d{4}$/.test(y)).concat([C.today().slice(0, 4)]))).sort().reverse();
     if (!years.includes(comptaState.year)) comptaState.year = years[0];
     // Un mois finit à son VRAI dernier jour (10.14.0) : « -31 » pour tous faisait arrêter les états
     // « au 31/09/2025 », et février comptait deux jours d'amortissement de trop (le 31 février vaut

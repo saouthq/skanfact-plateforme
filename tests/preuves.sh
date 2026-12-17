@@ -37190,6 +37190,14 @@ prouver $'V13I la fin du mois ne compte pas : décembre jusqu au bout de janvier
   $' || Number(t.slice(8, 10)) >= 25);' $');' \
   $'décembre payé ailleurs'
 
+prouver $'V13J les années de la Comptabilité lues dans les seules ventes (T14)' modules/socle/ecrans/entreprise/app-2.js \
+  $'const years = Array.from(new Set(C.datesDesPieces(data).map(d => String(d).slice(0, 4))' $'const years = Array.from(new Set(data.documents.map(d => String(d.date || \'\').slice(0, 4))' \
+  $'T14 (1.390.335)'
+
+prouver $'V13K les contrôles de paie disent « juste » un RIB à la clé fausse (T21)' modules/personnel/moteur/core-paie.js \
+  $"add('rib', !sansRib.length && !ribFaux.length," $"add('rib', !sansRib.length," \
+  $'un RIB à la clé fausse'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

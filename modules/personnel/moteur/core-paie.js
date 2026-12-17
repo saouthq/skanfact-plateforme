@@ -325,8 +325,13 @@
     const cnssDoubles = Object.values(parCnss).filter(l => l.length > 1);
     if (cnssDoubles.length) add('cnss-double', false, 'Pas deux salariés sur le même n° CNSS', cnssDoubles.map(l => `${noms(l)} : le même n°`).join(' · ') + ' ; à corriger avant la déclaration du trimestre');
     const sansRib = L.filter(x => x.method !== 'especes' && !String(x.employee.iban || '').trim());
+    // (1.390.335, essai comptable T21) Le RIB se contrôle comme la fenêtre de paiement le contrôle (`verifRib`, la clé) : le
+    // contrôle disait « juste » d'un RIB à la clé fausse, et « Payer les salaires » le disait « à corriger ».
+    const ribFaux = L.filter(x => x.method !== 'especes' && String(x.employee.iban || '').trim() && !verifRib(String(x.employee.iban).trim()).ok);
     const especes = L.filter(x => x.method === 'especes');
-    add('rib', !sansRib.length, 'RIB de chaque salarié payé par virement', sansRib.length ? `${noms(sansRib.map(x => x.employeeName))} : à demander` : especes.length ? `${noms(especes.map(x => x.employeeName.split(/\s+/)[0]))} payé${especes.length > 1 ? 's' : ''} en espèces, contre reçu` : '');
+    add('rib', !sansRib.length && !ribFaux.length, 'RIB de chaque salarié payé par virement', sansRib.length || ribFaux.length
+      ? [sansRib.length ? `${noms(sansRib.map(x => x.employeeName))} : à demander` : '', ribFaux.length ? `${noms(ribFaux.map(x => x.employeeName))} : RIB à corriger (${verifRib(String(ribFaux[0].employee.iban).trim()).court || 'clé fausse'})` : ''].filter(Boolean).join(' · ')
+      : especes.length ? `${noms(especes.map(x => x.employeeName.split(/\s+/)[0]))} payé${especes.length > 1 ? 's' : ''} en espèces, contre reçu` : '');
     // Ceux qui demandent un geste en tête, puis les justes.
     return out.filter(c => !c.ok).concat(out.filter(c => c.ok));
   }
