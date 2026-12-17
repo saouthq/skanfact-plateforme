@@ -92,7 +92,8 @@
 .lf table.lf-table th.sorted .sort-ar { opacity: 1; color: var(--sb-sarcelle-texte); }
 .lf table.lf-table td { padding: 9px 8px; border-bottom: 1px solid var(--sb-trait); vertical-align: middle; }
 .lf table.lf-table tbody tr.clickable { cursor: pointer; }
-.lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); }
+/* (1.390.332) Le survol d'une souris seulement : au doigt, il restait collé à la dernière ligne touchée. */
+@media (hover: hover) { .lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); } }
 .lf table.lf-table tbody tr.brl td { background: color-mix(in srgb, var(--sb-papier-2) 70%, var(--sb-papier)); }
 .lf table.lf-table tbody tr.choisie td { background: color-mix(in srgb, var(--sb-sarcelle) 6%, var(--sb-papier)); }
 .lf table.lf-table tbody tr.kb td { box-shadow: inset 0 1px 0 var(--sb-sarcelle), inset 0 -1px 0 var(--sb-sarcelle); }

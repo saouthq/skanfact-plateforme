@@ -225,6 +225,16 @@
   table.list[data-cartes] > * > tr:has(> td.row-actions:not([data-tel="vide"])) > [data-tel="titre"] > :is(div, p, br) { flex-basis: 100%; }
   table.list[data-cartes] tr.clickable:hover td { background: none; }
   table.list[data-cartes] tr.total-row td { background: none; }
+  /* (1.390.332, Skander le 17/12/2026, au téléphone) La carte « Total de la sélection » peignait chaque case de son fond
+     (liste.css, plus précis que la règle du dessus) : des blocs gris dans la carte. Elle prend son fond d'un seul tenant.
+     Le gris du survol resté sur la dernière carte touchée : liste.css ne le donne plus qu'à une souris. */
+  .lf table.list.lf-table[data-cartes] > tfoot > tr { background: var(--sb-papier-2); }
+  .lf table.list.lf-table[data-cartes] > tfoot > tr > td { background: none; }
+  .scroll-x table.list[data-cartes] tr.clickable:hover td.row-actions { background: none; }   /* et sa case d'actions (style.css) */
+  /* (1.390.332) Au téléphone, le texte d'un bandeau prend toute la largeur et ses boutons passent dessous : le bandeau
+     « Décembre est clôturé » tenait sur une colonne d'un mot à côté de « Refaire à la date d'aujourd'hui ». */
+  .bandeau { flex-wrap: wrap; }
+  .bandeau > .txt.txt { flex: 1 1 calc(100% - 34px); }   /* .txt.txt : piece.css, lu après, dit « flex: 1 » */
 
   /* Une fenêtre longue (un client, un fournisseur, ce que SkanFact a lu) : ses boutons restent au bas de l'écran pendant
      qu'on la parcourt. « Enregistrer » était au bout de la fenêtre, à 1 161 points sur un écran de 844. */

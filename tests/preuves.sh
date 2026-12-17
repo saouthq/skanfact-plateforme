@@ -37122,6 +37122,32 @@ prouver $'V12O « Compléter ma fiche » sans « Demander l accès »' modules/s
   $"if (r.matriculeRefuse.bouton === 'demander_acces' && bridge.demanderAcces) {" $'if (false) {' \
   $'Samia, sans matricule ni RIB'
 
+# (1.390.332) Les retours d'écran de Skander du 17/12/2026 : cartes au téléphone, bandeau du mois clôturé, Équipe.
+prouver $'V12P le survol des lignes aussi au doigt (gris resté sur la carte touchée)' web/public/plateforme/liste.css \
+  $'@media (hover: hover) { .lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); } }' $'.lf table.lf-table tbody tr.clickable:hover td { background: var(--sb-survol); }' \
+  $'le devis d\'un mois clôturé se nomme'
+prouver $'V12Q la carte du total peinte case par case' web/public/plateforme/telephone.css \
+  $'.lf table.list.lf-table[data-cartes] > tfoot > tr > td { background: none; }' $'' \
+  $'le devis d\'un mois clôturé se nomme'
+prouver $'V12W la case d actions grise sous le doigt' web/public/plateforme/telephone.css \
+  $'.scroll-x table.list[data-cartes] tr.clickable:hover td.row-actions { background: none; }' $'' \
+  $'le devis d\'un mois clôturé se nomme'
+prouver $'V12R le bandeau au téléphone garde ses boutons à côté du texte' web/public/plateforme/telephone.css \
+  $'.bandeau > .txt.txt { flex: 1 1 calc(100% - 34px); }' $'' \
+  $'le devis d\'un mois clôturé se nomme'
+prouver $'V12S le devis d un mois clôturé dit « cette facture »' modules/socle/ecrans/entreprise/app-1.js \
+  $"replace(/^la /, 'cette ') : isQ ? 'ce devis'" $"replace(/^la /, 'cette ') : isQ ? 'cette facture'" \
+  $'le devis d\'un mois clôturé se nomme'
+prouver $'V12T les Réglages serrés à 900 px' modules/socle/styles/reglages.css \
+  $'container: page / inline-size; max-width: 1120px;' $'container: page / inline-size; max-width: 900px;' \
+  $'la page s\'élargit, pastilles et boutons'
+prouver $'V12U les boutons d une demande d accès à gauche de leur colonne' web/public/plateforme/equipe.css \
+  $'justify-content: flex-end; align-items: center' $'align-items: center' \
+  $'la page s\'élargit, pastilles et boutons'
+prouver $'V12V la pastille d une ligne sans menu loin du bord droit' web/public/plateforme/equipe.css \
+  $'.eqp-roles:has(+ span:empty) { grid-column: 3 / -1; }' $'' \
+  $'la page s\'élargit, pastilles et boutons'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

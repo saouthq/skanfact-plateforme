@@ -7367,7 +7367,11 @@
       ${!clos ? '' : charte ? (() => {
         // (maquette « mois clôturé ») Le mois de la pièce, sa date, et le geste qui ne perd rien.
         const mois = C.closedPeriodLabel(data, stored.date), Mois = mois.charAt(0).toUpperCase() + mois.slice(1).replace(/ \d{4}$/, '');
-        return `<div class="bandeau ambre" id="clos-banner" role="status">${lfIc('cadenas', 18)}<span class="txt"><b>${h(Mois)} est clôturé : ${stored.number ? `${isAv ? 'cet avoir daté' : 'cette facture datée'}` : 'ce brouillon daté'} du ${lfJm(stored.date)} ne se modifie plus</b><span>Une saisie dans un mois clôturé changerait une TVA déjà déclarée. ${isAv ? 'Tu peux le lire, l\'imprimer et l\'envoyer.' : `Refais-${stored.number ? 'la' : 'le'} à la date d'aujourd'hui : rien n'est perdu.`}</span></span>
+        // (1.390.332, Skander le 17/12/2026) La pièce se nomme elle-même : un devis disait « cette facture datée du 16/12 ».
+        const cette = !stored.number ? 'ce brouillon' : isAv ? 'cet avoir' : isInv ? laPiece().replace(/^la /, 'cette ') : isQ ? 'ce devis'
+          : doc.type === 'proforma' ? 'cette proforma' : 'ce ' + (C.TITLES[doc.type] || 'document').toLowerCase();
+        const fem = cette.startsWith('cette');
+        return `<div class="bandeau ambre" id="clos-banner" role="status">${lfIc('cadenas', 18)}<span class="txt"><b>${h(Mois)} est clôturé : ${h(cette)} daté${fem ? 'e' : ''} du ${lfJm(stored.date)} ne se modifie plus</b><span>Une saisie dans un mois clôturé changerait une TVA déjà déclarée. ${isAv ? 'Tu peux le lire, l\'imprimer et l\'envoyer.' : `Refais-${fem ? 'la' : 'le'} à la date d'aujourd'hui : rien n'est perdu.`}</span></span>
           ${isAv || !stored.number ? '' : '<button class="btn btn-sm" id="clos-dup">Refaire à la date d\'aujourd\'hui</button>'}<button class="btn btn-sm" id="clos-go">Voir les clôtures</button></div>`;
       })() : `<div class="banner info lock-banner" id="clos-banner">
         <span><b>Cette pièce est datée de ${h(C.closedPeriodLabel(data, stored.date))}, un mois clôturé : elle ne se modifie plus.</b>

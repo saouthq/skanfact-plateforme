@@ -63,7 +63,9 @@ html.compact .rg { --t: 13.5px; --h: 38px; --pad: 16px; }
 .rg .rn .pt { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--ambre); flex: none; }
 .rg .gi { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, currentColor 12%, transparent); }
 .rg .g1 { color: var(--g1); } .rg .g2 { color: var(--g2); } .rg .g3 { color: var(--g3); } .rg .g4 { color: var(--g4); } .rg .g5 { color: var(--g5); }
-.rg-page { container: page / inline-size; max-width: 900px; width: 100%; margin: 0 auto; padding: 30px 40px 120px; }
+/* (1.390.332, Skander le 17/12/2026 : « l'espace de la page n'est pas occupé, le contenu est serré au milieu ») 1 120 px au plus,
+   au lieu de 900 : sur un écran de 1 440, la page prend la largeur qu'elle a. */
+.rg-page { container: page / inline-size; max-width: 1120px; width: 100%; margin: 0 auto; padding: 30px 40px 120px; }
 .rg.large .rg-page { max-width: 1240px; }
 /* À l'ordinateur, SkanFact s'affiche à 90 % (charte.css, `html.echelle`) : la colonne divise par l'échelle pour toucher le bas. */
 @media (min-width: 761px) { html.echelle body:not(.mode-caisse) .rg-nav { height: calc(100dvh / var(--echelle, .9)); } }
