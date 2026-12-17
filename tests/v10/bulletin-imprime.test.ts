@@ -5,8 +5,8 @@
 //   - celui vu à l'impression le 19/10/2026 : entré le 15 du mois, absent deux jours ; il sortait sur deux pages, la
 //     seconde ne portant que le pied ;
 //   - un bulletin chargé : la fiche entière, l'adresse sur deux lignes, une entrée, une absence, six primes et deux
-//     retenues (dix-huit lignes de rubriques), qui sortait lui aussi sur deux pages ;
-//   - un bulletin hors du commun (quarante-deux lignes) : il passe sur une deuxième page, il ne se tronque pas.
+//     retenues (dix-huit lignes de rubriques, dix-neuf depuis le salaire imposable de la 1.390.326), qui sortait lui aussi sur deux pages ;
+//   - un bulletin hors du commun (quarante-deux lignes, quarante-trois depuis) : il passe sur une deuxième page, il ne se tronque pas.
 // Sur une page, le pied se pose en bas (à 10 mm du bord), quelle que soit la longueur du bulletin.
 
 import { chromium, type Browser, type Page } from 'playwright-core';
@@ -66,12 +66,12 @@ describe('le bulletin imprimé', () => {
   it('tient sur une page, même chargé (une entrée, une absence, six primes, deux retenues) ; le pied en bas de la page ; plus long, il ne se tronque pas', async () => {
     // Celui vu à l'impression : le pied seul sur une deuxième page.
     const vu = await imprimer(page, bulletinHtml(SALARIE, 0, 0));
-    expect(vu.rubriques).toBe(10);
+    expect(vu.rubriques).toBe(11);
     expect(vu.pages).toBe(1);
     expect(vu.pied).toBeCloseTo(297 - 10, 0);
 
     const charge = await imprimer(page, bulletinHtml(FICHE_ENTIERE, 6, 2));
-    expect(charge.rubriques).toBe(18);
+    expect(charge.rubriques).toBe(19);
     expect(charge.pages).toBe(1);
     expect(charge.pied).toBeCloseTo(297 - 10, 0);
     // Et de la marge : les signatures finissent avant 275 mm. Le pied et l'air qui le précède en prennent 8 : il reste
@@ -80,7 +80,7 @@ describe('le bulletin imprimé', () => {
 
     // Plus long qu'une page, la suite passe sur une deuxième : aucune rubrique n'est coupée de la feuille.
     const horsDuCommun = await imprimer(page, bulletinHtml(FICHE_ENTIERE, 30, 2));
-    expect(horsDuCommun.rubriques).toBe(42);
+    expect(horsDuCommun.rubriques).toBe(43);
     expect(horsDuCommun.pages).toBe(2);
   });
 });

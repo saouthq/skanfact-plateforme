@@ -29,7 +29,8 @@
     name: 'DÉMO — Société de services SUARL', matricule: '1234567X/A/M/000', rc: 'B01234562024', capital: '1 000 DT',
     address: '08 Rue de l\'Université, Manar 1\n2092 Tunis', tagline: 'Cybersécurité · Infrastructure · Services informatiques',
     phone: '+216 55 123 456', email: 'contact@exemple.tn', website: 'www.exemple.tn',
-    bank: 'BIAT — Agence El Manar', rib: '00 006 0000123456789 01'
+    bank: 'BIAT — Agence El Manar', rib: '00 006 0000123456789 01',
+    cnss: '123456-78'
   };
 
   // (1.390.201, issue 16 GEST-22) « de octobre », « de août », « de avril » s'élident, comme partout ailleurs.
@@ -570,13 +571,13 @@
     // mois (sa fiche reste : son nom vit sur ses bulletins, qui ne se réécrivent pas) ; l'assistante
     // est arrivée au printemps.
     const empTech = { id: C.uid(), name: 'Ahmed Ben Salah', cin: '09123456', cnss: '112233-44',
-      position: 'Technicien systèmes et réseaux', contract: 'cdi', hireDate: mo(50, 1), endDate: '',
+      position: 'Technicien systèmes et réseaux', categorie: 'Agent de maîtrise, échelon 2', contract: 'cdi', hireDate: mo(50, 1), endDate: '',
       grossSalary: 1850, headOfFamily: true, children: 2, method: 'virement', iban: '', notes: '' };
     const empAssist = { id: C.uid(), name: 'Ines Gharbi', cin: '11223344', cnss: '556677-88',
-      position: 'Assistante administrative', contract: 'cdd', hireDate: mo(3, 1), endDate: '',
+      position: 'Assistante administrative', categorie: 'Employée, échelon 1', contract: 'cdd', hireDate: mo(3, 1), endDate: '',
       grossSalary: 900, headOfFamily: false, children: 0, method: 'virement', iban: '', notes: 'CDD d\'un an, renouvelable.' };
     const empYassine = { id: C.uid(), name: 'Yassine Trabelsi', cin: '08765432', cnss: '223344-55',
-      position: 'Technicien helpdesk', contract: 'cdi', hireDate: mo(34, 1), endDate: C.addDays(mo(9, 1), -1),
+      position: 'Technicien helpdesk', categorie: 'Agent technique, échelon 3', contract: 'cdi', hireDate: mo(34, 1), endDate: C.addDays(mo(9, 1), -1),
       grossSalary: 1250, headOfFamily: false, children: 0, method: 'virement', iban: '', notes: 'Parti de lui-même, rejoint une banque. Solde de tout compte remis.' };
     d.employees = [empTech, empAssist, empYassine];
     // Le salaire d'un mois passé est celui de CE mois-là : une augmentation ne réécrit pas un bulletin.

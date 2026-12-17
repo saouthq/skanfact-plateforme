@@ -2709,6 +2709,8 @@
         ${/* (plateforme) 1.72.0 — la civilité, qui fait l'accord des documents du personnel. */''}
         <label class="field">${lbl('Civilité', 'pa.civilite')}<select name="genre"><option value="">— à préciser —</option>${KC.CIVILITES.map(([v, l]) => `<option value="${v}" ${e.genre === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label class="field">${lbl('Poste occupé', 'pa.poste')}<input name="poste" value="${esc(e.poste || '')}"></label>
+        ${/* (plateforme) 1.390.326 — la catégorie et l'échelon, que le bulletin imprime (le champ de l'entreprise). */''}
+        <label class="field">${lbl('Catégorie, échelon', 'pa.categorie')}<input name="categorie" value="${esc(e.categorie || '')}" placeholder="Ouvrier qualifié, échelon 3"></label>
         <label class="field">${lbl('Type de contrat', 'pa.contrat')}<select name="contrat">${KC.CONTRACT_TYPES.map(c => `<option value="${c[0]}" ${c[0] === (e.contrat || 'cdi') ? 'selected' : ''}>${esc(c[1].split(' —')[0])}</option>`).join('')}</select></label>
         ${/* 10.12.0 — la règle H-3 portée à la Paie (le jumeau manquant) : un montant s'écrit et se
               relit en français (« 1 250,500 »), une date se saisit JJ/MM/AAAA. Les champs
@@ -2794,6 +2796,7 @@
         const v = {
           id: x ? x.id : '', nom: $('[name=nom]', f).value, cin: $('[name=cin]', f).value,
           cnss: $('[name=cnss]', f).value, identiteCnss: $('[name=identiteCnss]', f).value, poste: $('[name=poste]', f).value,
+          categorie: $('[name=categorie]', f).value,
           // (plateforme) 1.72.0
           genre: $('[name=genre]', f).value,
           contrat: $('[name=contrat]', f).value, brut: lireMontant($('[name=brut]', f).value),

@@ -768,7 +768,7 @@
     // écrivait `identiteCnss`, que l'entreprise ignore. Celle d'un client sur SkanFact n'arrivait pas au fichier du Cabinet
     // (qui reprenait le nom), et celle saisie au Cabinet n'arrivait pas au sien. Lue sous les deux noms (un dossier tenu
     // l'a sous le second), écrite sous le premier.
-    id: e.id, nom: e.name || '', cin: e.cin || '', cnss: e.cnss || '', identiteCnss: e.cnssName || e.identiteCnss || '', poste: e.position || '',
+    id: e.id, nom: e.name || '', cin: e.cin || '', cnss: e.cnss || '', identiteCnss: e.cnssName || e.identiteCnss || '', poste: e.position || '', categorie: e.categorie || '',
     // 1.72.0 — sa civilité (l'accord des documents du personnel).
     genre: e.gender === 'f' || e.gender === 'm' ? e.gender : '',
     contrat: e.contract || 'cdi', embauche: e.hireDate || '', sortie: e.endDate || '', sortieMotif: e.endDate ? e.sortieMotif || '' : '', brut: Number(e.grossSalary) || 0,
@@ -784,7 +784,7 @@
     /** @type {Record<string, unknown>} */ const garde = { ...(avant || {}) };
     delete garde.identiteCnss;
     return {
-      method: 'virement', iban: '', ...garde, id: s.id, name: s.nom, cin: s.cin, cnss: s.cnss, cnssName: s.identiteCnss, position: s.poste,
+      method: 'virement', iban: '', ...garde, id: s.id, name: s.nom, cin: s.cin, cnss: s.cnss, cnssName: s.identiteCnss, position: s.poste, categorie: s.categorie || '',
       // 1.72.0 — sa civilité.
       gender: s.genre || '',
       contract: s.contrat, hireDate: s.embauche, endDate: s.sortie, grossSalary: s.brut, headOfFamily: s.chefDeFamille, children: s.enfants,

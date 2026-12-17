@@ -1071,6 +1071,7 @@
       // comme sur la carte d'assuré. Vide, le fichier du trimestre reprend `nom` et le dit.
       identiteCnss: String(e.identiteCnss || '').trim(),
       poste: String(e.poste || '').trim(),
+      categorie: String(e.categorie || '').trim(),
       // (plateforme) 1.72.0 — sa civilité (« m », « f »), qui fait l'accord des documents du personnel ; inconnue, vide.
       genre: CIVILITES.some(c => c[0] === e.genre) ? e.genre : '',
       contrat: CONTRACT_TYPES.some(c => c[0] === e.contrat) ? e.contrat : 'cdi',

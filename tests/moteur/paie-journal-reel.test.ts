@@ -160,3 +160,40 @@ describe('la paie de 2026 contre un vrai logiciel : le journal de paie de septem
     expect(core.tauxAvant2026({ payrollSettings: {} })).toEqual([]);
   });
 });
+
+// (1.390.326) Un autre vrai bulletin, d'août 2026, donné par Skander le 17/12/2026 et JAMAIS gardé : de lui, rien que des
+// montants. Chef de famille avec un enfant (« M1 »), 25 jours payés sur 26, les deux primes au jour ; son logiciel imprime au
+// centime. Il imprime aussi le SALAIRE IMPOSABLE (le brut soumis moins la CNSS) et la catégorie : notre bulletin ne disait
+// ni l'un ni l'autre, et sa ligne d'impôt montre une base plus basse (après frais professionnels et situation de famille).
+describe('un vrai bulletin d\'août 2026 : chef de famille, un enfant, 25 jours sur 26', () => {
+  const fiche = { id: 'e1', name: 'Salarié d\'août', grossSalary: 1136, headOfFamily: true, children: 1, contract: 'cdi', categorie: 'Catégorie 0, échelon 1', primes: PRIMES };
+  const saisie = { gross: 1136, workedDays: 26, absentDays: 1, bonuses: core.primesDuMois(fiche, 25, 26), deductions: [] };
+  const ecran = compta.computePayslip(fiche, { ...saisie, year: 2026, month: 8 }, REGLAGES);
+  const moteur = calculerBulletin({ chefDeFamille: true, enfants: 1 }, {
+    brut: millimes(1136), joursOuvrables: 26_000n, joursAbsence: 1_000n,
+    primes: saisie.bonuses.map((p) => ({ montant: millimes(p.amount), imposable: p.taxable !== false })),
+  }, BAREME);
+  const centimes = (x: bigint) => (Number(x) / 1000).toFixed(2);
+
+  it('chaque montant du bulletin tombe au centime, par l\'écran comme par le serveur', () => {
+    expect(saisie.bonuses.map((p) => p.amount)).toEqual([28.846, 48.077]);
+    const nous = { brut: moteur.brut, cnss: moteur.cnssSalarie, imposable: moteur.apresCnss, irpp: moteur.irpp, css: moteur.css, net: moteur.net };
+    expect(Object.fromEntries(Object.entries(nous).map(([k, v]) => [k, centimes(v)])))
+      .toEqual({ brut: '1169.23', cnss: '113.18', imposable: '1056.05', irpp: '83.44', css: '4.59', net: '968.02' });
+    for (const [n, a] of [['brut', 'gross'], ['cnssSalarie', 'cnssEmployee'], ['apresCnss', 'afterCnss'], ['irpp', 'irpp'], ['css', 'css'], ['net', 'net']] as const) {
+      expect(millimes(ecran[a]), n).toBe(moteur[n]);
+    }
+  });
+
+  it('le bulletin imprimé dit le salaire imposable, après les charges, avant l\'impôt ; et la catégorie de la fiche', () => {
+    const slip = { id: 'b1', employeeId: 'e1', year: 2026, month: 8, ...saisie, computed: ecran, issuedAt: '2026-08-31' };
+    const html = core.payslipHtml(slip, { employees: [fiche], payslips: [slip], payrollSettings: {} }, { name: 'Essai', currency: 'DT', accentColor: '#0f9d8f' }, {});
+    // Sa place : après les charges (la dernière, le FOPROLOS), avant l'impôt.
+    const ou = (t: string) => html.indexOf(`>${t}<`);
+    expect([ou('FOPROLOS'), ou('Impôt sur le revenu (IRPP)')].every((x) => x > 0)).toBe(true);
+    expect(ou('Salaire imposable')).toBeGreaterThan(ou('FOPROLOS'));
+    expect(ou('Salaire imposable')).toBeLessThan(ou('Impôt sur le revenu (IRPP)'));
+    expect(html.replace(/\s|&nbsp;/g, '')).toMatch(/<td>Salaireimposable<\/td><tdclass="n"><\/td><tdclass="n"><\/td><tdclass="n">1056,049</);
+    expect(html).toMatch(/Catégorie<\/span><span>Catégorie 0, échelon 1</);
+  });
+});

@@ -172,6 +172,7 @@
     'pa.docDate': { a: 'paie', t: 'Daté du', d: 'Le jour écrit au bas du document, en JJ/MM/AAAA. Pour un salarié sans date de sortie, c\'est aussi le jour où s\'arrête le compte de ses congés non pris.' },
     'pa.docSalaire': { a: 'paie', t: 'Mentionner le salaire', d: 'L\'attestation dit alors son salaire brut mensuel, celui de sa fiche. Une banque ou un bailleur le demande souvent ; sans demande, ne l\'écris pas : c\'est une information personnelle du salarié.' },
     'pa.numCnss': { t: 'Le numéro d\'assuré CNSS', d: 'Huit chiffres au plus, puis la clé sur deux. Inutile pour calculer un bulletin ; sans lui, le fichier CNSS du trimestre ne sort pas.' },
+    'pa.categorie': { t: 'Catégorie, échelon', d: 'Ce que dit sa convention collective : la catégorie et l\'échelon, imprimés sur son bulletin (À VÉRIFIER avec la grille de la convention).' },
     'pa.poste': { t: 'Le poste occupé', d: 'Gardé sur la fiche et montré dans la liste des salariés ; l\'attestation et le certificat de travail l\'impriment (c\'est tout ce que le certificat dit de son emploi : écris-le comme sur le contrat). Il n\'entre dans aucun calcul.' },
     'pa.contrat': { a: 'paie', t: 'Le type de contrat', d: 'CDI, CDD, saisonnier, CIVP, Karama… Un contrat sans règle propre suit le barème général. Un CIVP ou un contrat Karama peut être exonéré d\'une partie des charges ou de l\'impôt : le régime se règle pour ce client dans « Taux de la paie… », au-dessus de la liste des salariés, et chaque bulletin du contrat le suit.' },
     // (plateforme) 1.68.0

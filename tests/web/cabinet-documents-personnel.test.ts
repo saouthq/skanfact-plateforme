@@ -108,6 +108,8 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     await fenetre.locator('#dp-civ-go').click();
     await expect.poll(() => p.evaluate(() => document.activeElement?.getAttribute('name'))).toBe('genre');
     await fenetre.locator('[name=genre]').selectOption('f');
+    // (1.390.326) Et sa catégorie, que le bulletin imprime : elle arrive dans la fiche de l'entreprise, sous son nom à elle.
+    await fenetre.locator('[name=categorie]').fill('Agent de maîtrise, échelon 2');
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Salarié enregistré.');
     // Enregistrée, la fiche rend la main au document, qui ne réclame plus la civilité.
@@ -116,7 +118,7 @@ describe('les documents du personnel au Cabinet, à la souris', () => {
     const salarie = async () => ((await api('GET', `/entreprises/${ent}/paie/dossier`, associe)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
       .find((o) => o.collection === 'employees')?.contenu ?? {};
     const lu = await salarie();
-    expect([lu.gender, lu.cnssName, 'identiteCnss' in lu]).toEqual(['f', 'Une Numéro Salariée', false]);
+    expect([lu.gender, lu.cnssName, 'identiteCnss' in lu, lu.categorie]).toEqual(['f', 'Une Numéro Salariée', false, 'Agent de maîtrise, échelon 2']);
 
     // Le document choisi se garde à travers la fiche du dossier.
     await fenetre.locator('[name=kind]').selectOption('certificat');

@@ -471,6 +471,7 @@
     <div class="box"><h2>Salarié</h2>
       <div class="kv"><span>Nom</span><span><b>${escapeHtml(emp.name || '')}</b></span></div>
       ${emp.position ? `<div class="kv"><span>Poste</span><span>${escapeHtml(emp.position)}</span></div>` : ''}
+      ${emp.categorie ? `<div class="kv"><span>Catégorie</span><span>${escapeHtml(emp.categorie)}</span></div>` : ''}
       ${emp.cin ? `<div class="kv"><span>CIN</span><span>${escapeHtml(emp.cin)}</span></div>` : ''}
       ${emp.cnss ? `<div class="kv"><span>N° CNSS</span><span>${escapeHtml(emp.cnss)}</span></div>` : ''}
       ${emp.hireDate ? `<div class="kv"><span>Embauché le</span><span>${fmtDate(emp.hireDate)}</span></div>` : ''}
@@ -502,11 +503,12 @@
         const auJour = x.parJour && round3(Number(x.amount) || 0) === b.amount ? ` (${pct(x.jours)} j sur ${pct(x.sur)})` : '';
         return row(b.label + auJour + (b.taxable ? '' : ' (non imposable)'), null, null, b.amount, null);
       }).join('')}
-      <tr class="sec"><td>Salaire brut</td><td class="n"></td><td class="n"></td><td class="n">${fmt(c.gross)}</td><td class="n"></td></tr>
+      ${row('Salaire brut', null, null, c.gross, null, 'sec')}
       ${row('CNSS', c.cnssBase, c.rates.cnssEmployee, -c.cnssEmployee, c.cnssEmployer)}
       ${c.accident ? row('Accident du travail', c.cnssBase, c.rates.accidentRate, null, c.accident) : ''}
       ${c.tfp ? row('Taxe de formation professionnelle (TFP)', c.cnssBase, c.rates.tfpRate, null, c.tfp) : ''}
       ${c.foprolos ? row('FOPROLOS', c.cnssBase, c.rates.foprolosRate, null, c.foprolos) : ''}
+      ${row('Salaire imposable', null, null, c.afterCnss ?? c.cnssBase - c.cnssEmployee, null, 'sec')}
       ${row('Impôt sur le revenu (IRPP)', round3(c.annualTaxable / 12), null, -c.irpp, null)}
       ${c.css ? row('Contribution sociale de solidarité', round3(c.annualTaxable / 12), c.rates.solidarity, -c.css, null) : c.cssFinie ? row(`Contribution sociale de solidarité : non retenue, sa règle s'arrête le ${fmtDate(c.cssFinie)}`, null, null, 0, null) : ''}
       ${c.deductions.map(d => row(d.label, null, null, -d.amount, null)).join('')}

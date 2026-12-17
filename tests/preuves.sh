@@ -37050,6 +37050,19 @@ prouver $'V11Q l\'envoi automatique jamais lancé' modules/socle/ecrans/entrepri
 prouver $'V11R la case de l\'envoi automatique ne s\'enregistre pas' web/public/plateforme/lien-du-mois-carte.js \
   $'company().lienMoisAuto = !!c.checked; o.save(true);' $'void c.checked;' \
   $'chaque mois, tout seul'
+# 1.390.326 — le bulletin d'après un vrai bulletin d'août : le salaire imposable, la catégorie ; la catégorie saisie au Cabinet.
+prouver $'V11S le bulletin ne dit pas le salaire imposable' modules/personnel/moteur/core-paie.js \
+  $'${row(\'Salaire imposable\',' $'${row(\'—\',' \
+  $'le bulletin imprimé dit le salaire imposable'
+prouver $'V11T le bulletin ne dit pas la catégorie' modules/personnel/moteur/core-paie.js \
+  $'<span>Catégorie</span><span>${escapeHtml(emp.categorie)}</span>' $'<span>Poste</span><span>${escapeHtml(emp.position)}</span>' \
+  $'le bulletin imprimé dit le salaire imposable'
+prouver $'V11U la catégorie saisie au Cabinet perdue' web/public/plateforme/pont-cabinet.js \
+  $' categorie: s.categorie || \'\',' '' \
+  $'le gérant et la civilité renseignés'
+prouver $'V11V la catégorie jetée par la fiche du Cabinet' modules/personnel/moteur/compta-paie.js \
+  $'      categorie: String(e.categorie || \'\').trim(),\n' '' \
+  $'le gérant et la civilité renseignés'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
