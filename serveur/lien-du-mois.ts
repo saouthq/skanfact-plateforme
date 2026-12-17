@@ -130,8 +130,8 @@ export function routesLienDuMois(ctx: Contexte): Route<never>[] {
         if (!ctx.courriel) return { statut: 409, corps: { motif: motif('lien_du_mois.sans_relais') } };
         const lien = `${ctx.courriel.adresse()}/lien-du-mois/#${jeton}`, fin = jourATunis(l.expire_le);
         try {
-          await ctx.courriel.envoi.envoyer({ a: email, objet: rendre(t('lien_du_mois.courriel.objet', {}), 'fr'), texte: rendre(t('lien_du_mois.courriel.texte', { lien, fin }), 'fr'),
-            bouton: rendre(t('lien_du_mois.courriel.bouton', {}), 'fr'), langue: 'fr' });
+          await ctx.courriel.envoi.envoyer({ a: email, objet: rendre(t('lien_du_mois.courriel.objet'), 'fr'), texte: rendre(t('lien_du_mois.courriel.texte', { lien, fin }), 'fr'),
+            bouton: rendre(t('lien_du_mois.courriel.bouton'), 'fr'), langue: 'fr' });
         } catch { return { statut: 502, corps: { motif: motif('lien_du_mois.courriel_refuse') } }; }
       }
       await tx.query('update socle.lien_du_mois set jeton_empreinte = $2, publie_le = $3, envoye_a = $4, envoye_le = $5 where id = $1',
