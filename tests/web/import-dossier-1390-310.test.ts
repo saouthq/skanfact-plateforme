@@ -131,6 +131,9 @@ describe('un dossier entier importé', () => {
     ecrire('01-2026/IMG_9.JPG', photo('FACTURE-A'));
     ecrire('02-2026/IMG_0002.JPG', photo('FACTURE-B'));
     ecrire('clients.csv', 'Nom;Téléphone\nHôtel Dar El Marsa;71 234 567\nCafé Ennour;98 765 432\n');
+    // (1.390.328) Un tableur au nom muet, reconnu à ses colonnes ; un autre que rien ne reconnaît : la question se pose.
+    ecrire('Feuille sans titre.csv', 'Nom;CIN;Poste;Salaire de base\nAhmed Ben Ali;01234567;Cuisinier;1200\n');
+    ecrire('notes.csv', 'Quoi;Combien\nCafé;3\n');
     ecrire('cuisine.mp4', Buffer.alloc(2048, 7));
     ecrire('.DS_Store', Buffer.alloc(64, 1));
 
@@ -151,11 +154,27 @@ describe('un dossier entier importé', () => {
     await expect.poll(() => plan.isVisible(), { timeout: 15_000 }).toBe(true);
     expect(envois).toHaveLength(0);
     const texte = net(await plan.innerText());
-    expect(texte).toContain('5 fichiers');
+    expect(texte).toContain('7 fichiers');
     expect(texte).toContain('2 sous-dossiers, janvier 2026 → février 2026');
     expect(texte).toContain('1 photo en double, ignorée');
     expect(texte).toContain('Factures d\'achat 2');
     expect(texte).toContain('clients.csv');
+    // Chaque tableau montre ses colonnes, lues sur l'ordinateur, et UNE question : « C'est : … ».
+    const ligne = (nom: string) => plan.locator('li[data-dos-doc]').filter({ hasText: nom });
+    expect(net(await ligne('clients.csv').innerText())).toContain('Colonnes : Nom · Téléphone (2 lignes)');
+    expect(await ligne('clients.csv').locator('select').inputValue()).toBe('clients');
+    expect(net(await ligne('Feuille sans titre.csv').innerText())).toContain('Colonnes : Nom · CIN · Poste · Salaire de base (1 ligne)');
+    expect(await ligne('Feuille sans titre.csv').locator('select').inputValue()).toBe('salaries');
+    expect(net(await ligne('Feuille sans titre.csv').innerText())).toContain('reconnu à ses colonnes');
+    expect(await ligne('notes.csv').locator('select').inputValue()).toBe('');
+    expect(net(await ligne('notes.csv').innerText())).toContain('Je ne l\'ai pas reconnu : dis-moi ce que c\'est.');
+    expect(await ligne('notes.csv').getAttribute('class')).toBe('dos-question');
+    expect(await plan.locator('#dos-go').innerText()).toBe('Importer 2 factures et 2 tableaux');
+    // « Ne pas l'importer », choisi : le tableau sort du compte et reste sur l'ordinateur (la question est répondue).
+    await ligne('Feuille sans titre.csv').locator('select').selectOption('');
+    expect(await ligne('Feuille sans titre.csv').getAttribute('class')).toBeNull();
+    expect(net(await ligne('Feuille sans titre.csv').innerText())).toContain('Il reste sur ton ordinateur.');
+    expect(net(await ligne('Feuille sans titre.csv').innerText())).not.toContain('reconnu à ses colonnes');
     expect(texte).toContain('Laissés de côté 1');
     expect(texte).toContain('Pour trier, rien n\'est parti');
     expect(await plan.locator('#dos-go').innerText()).toBe('Importer 2 factures et 1 tableau');

@@ -37063,6 +37063,12 @@ prouver $'V11U la catégorie saisie au Cabinet perdue' web/public/plateforme/pon
 prouver $'V11V la catégorie jetée par la fiche du Cabinet' modules/personnel/moteur/compta-paie.js \
   $'      categorie: String(e.categorie || \'\').trim(),\n' '' \
   $'le gérant et la civilité renseignés'
+prouver $'V11W le tableau au nom muet pas reconnu à ses colonnes' web/public/plateforme/dossier.js \
+  $'        if (a && a.devine && (iaOk' $'        if (a && false && a.devine && (iaOk' \
+  $'le dossier « jolene » : un plan sans rien envoyer'
+prouver $'V11X « Ne pas l importer » qui importe quand même' web/public/plateforme/dossier.js \
+  $'d.coche = !!c.value; d.devine' $'d.coche = true; d.devine' \
+  $'le dossier « jolene » : un plan sans rien envoyer'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

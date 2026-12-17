@@ -20,6 +20,48 @@
   // tableau) passe par l'import avec l'IA, qui dit ce qu'il contient.
   /** @param {Tout} d */
   const docSurOrdinateur = (d) => d.tableur && ['salaries', 'clients', 'fournisseurs', 'catalogue', 'stock'].includes(d.dest);
+  const plier = (/** @type {unknown} */ t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const LISTES = ['salaries', 'catalogue', 'fournisseurs', 'clients'];
+
+  // (1.390.328) Skander, sur dev le 17/12/2026 : « ça me demande quelle colonne… je ne le trouve ni ludique ni facile ». Un
+  // tableur ne se reconnaissait qu'à son NOM : « Feuille de calcul sans titre.xlsx » attendait qu'on dise ce qu'il est, sans
+  // rien montrer de lui. Il se lit ici, sur l'ordinateur (rien ne part) : ses titres de colonnes s'affichent sous son nom, et
+  // disent ce qu'il est quand ils ne laissent pas de doute (les titres que l'import de chaque page reconnaît déjà).
+  /** @param {Tout} C @param {Tout} r ce que rend `ocrTexteTableur` */
+  function apercuTableur(C, r) {
+    if (!r || !r.ok || !r.texte) return null;
+    const lignes = C.decouperTableau(r.texte, C.separateurTableau(r.texte))
+      .map((/** @type {unknown[]} */ l) => l.map((c) => String(c == null ? '' : c).trim())).filter((/** @type {string[]} */ l) => l.some(Boolean));
+    if (!lignes.length) return null;
+    // La ligne des titres : parmi les cinq premières, celle où l'import reconnaît le plus de colonnes (un « EXPORT 2019 »
+    // au-dessus n'en est pas une) ; une liste de pièces (une date ET un montant) passe avant une liste de fiches.
+    const mouvement = lignes.slice(0, 5).findIndex((/** @type {string[]} */ l) => /\bdate\b/.test(plier(l.join(' | '))) && /\b(ttc|ht|montant|total|net a payer)\b/.test(plier(l.join(' | '))));
+    let k = Math.max(0, mouvement), devine = '';
+    if (mouvement >= 0) {
+      const t = plier(lignes[k].join(' | '));
+      devine = /fournisseur/.test(t) && !/client/.test(t) ? 'achats' : /client/.test(t) && !/fournisseur/.test(t) ? 'ventes' : '';
+    }
+    // Une date et un montant sans tiers nommé (« Date d'embauche », « Net à payer ») : une liste de fiches, peut-être.
+    if (!devine) {
+      /** @type {Record<string, number>} */ const score = {};
+      let meilleur = -1, best = 0;
+      lignes.slice(0, 5).forEach((/** @type {string[]} */ l, /** @type {number} */ i) => LISTES.forEach((t) => {
+        const n = l.filter((c) => C.champDeEntete(t, c)).length;
+        if (n > best) { best = n; meilleur = i; }
+      }));
+      if (meilleur >= 0) {
+        k = meilleur;
+        LISTES.forEach((t) => { score[t] = lignes[k].filter((/** @type {string} */ c) => C.champDeEntete(t, c)).length; });
+        const tete = plier(lignes[k].join(' | '));
+        const top = LISTES.filter((t) => score[t] === best);
+        // Les clients et les fournisseurs ont les mêmes colonnes : seul un titre qui les nomme les départage.
+        if (best >= 2) devine = top.length === 1 ? String(top[0]) : top.every((t) => t === 'clients' || t === 'fournisseurs')
+          ? (/fournisseur/.test(tete) && !/client/.test(tete) ? 'fournisseurs' : /client/.test(tete) && !/fournisseur/.test(tete) ? 'clients' : '') : '';
+      }
+    }
+    const titres = lignes[k].filter(Boolean);
+    return { titres: titres.slice(0, 6).join(' · ') + (titres.length > 6 ? ' …' : ''), n: lignes.length - k - 1, devine };
+  }
 
   /** @param {Tout} o */
   w.SkanDossier = function (o) {
@@ -83,6 +125,16 @@
       }
       const factures = tri.factures.filter((/** @type {number} */ i) => !doubles.has(i));
       const docs = tri.documents.map((/** @type {Tout} */ d) => Object.assign({}, d, { f: fichiers[d.i] }));
+      // (1.390.328) Un seul choix par tableau : ce qu'il est, ou « Ne pas l'importer ». Son nom pas clair, ses colonnes
+      // le disent ; sinon la question reste posée (le nom qui fait penser à l'économat le suggère seulement).
+      let lus = 0;
+      for (const d of docs) {
+        // Quarante tableurs lus au plus (chacun en quelques millisecondes) : au-delà, leur nom seul les range.
+        const a = d.tableur && bridge.ocrTexteTableur && lus++ < 40 ? apercuTableur(C, await bridge.ocrTexteTableur(d.f.path).catch(() => null)) : null;
+        if (a) { d.colonnes = a.titres; d.lignes = a.n; }
+        if (a && a.devine && (iaOk || !['ventes', 'achats'].includes(a.devine))) { d.devine = a.devine !== d.dest || !d.coche; d.dest = a.devine; d.coche = true; }
+        if (!d.coche) { d.suggere = d.dest === 'stock' ? d.dest : ''; d.dest = ''; }
+      }
       const plan = await planDuDossier(nomDossier, fichiers, tri, factures, doubles.size, docs, iaOk, auServeur);
       if (!plan) return;
       const d = o.dossier({ nom: nomDossier, etat: {}, factures: plan.factures.length, docs: plan.docs.map((/** @type {Tout} */ x) => Object.assign(x, { ouvert: false })), cotes: tri.cotes.length });
@@ -99,6 +151,9 @@
         let avecFactures = iaOk && factures.length > 0;
         const liste = (/** @type {number[]} */ ix, n = 40) => `<ul class="dos-fichiers">${ix.slice(0, n).map((i) => `<li>${h(fichiers[i].rel || fichiers[i].name)}</li>`).join('')}${ix.length > n ? `<li class="muted">… et ${ix.length - n} autres</li>` : ''}</ul>`;
         const per = tri.periode ? `, ${moisLisible(tri.periode.de)} → ${moisLisible(tri.periode.a)}` : '';
+        // Sous le choix, ce qu'il fera (lu sur l'ordinateur, ou par l'IA) ; d'où vient la réponse ; ou la question.
+        const commentaire = (/** @type {Tout} */ d) => d.dest ? `${dest(d.dest)[1]}${d.devine ? ' · reconnu à ses colonnes' : ''}`
+          : d.repondu ? 'Il reste sur ton ordinateur.' : `Je ne l'ai pas reconnu : dis-moi ce que c'est${d.suggere ? ` (peut-être : ${dest(d.suggere)[0]})` : ''}.`;
         const go = () => {
           const n = (avecFactures ? factures.length : 0), m = docs.filter((d) => d.coche).length;
           return n || m ? `Importer ${[n ? pl(n, 'facture') : '', m ? pl(m, 'tableau', 'tableaux') : ''].filter(Boolean).join(' et ')}` : 'Rien de coché';
@@ -108,7 +163,7 @@
           return `Partent chez l'IA de Claude (Anthropic), hors de Tunisie, une à une : ${[avecFactures && factures.length ? `les <b>${pl(factures.length, 'facture')}</b> (photos réduites)` : '', ia ? `<b>${pl(ia, 'document')}</b> que l'IA lit` : ''].filter(Boolean).join(' et ') || '<b>rien</b>'}. Le reste se lit sur ton ordinateur.`;
         };
         modal(`<div class="dos-plan"><h2>Voici ce que j'ai trouvé dans « ${h(nom)} »</h2>
-          <p class="muted small">Coche ce qui doit entrer ; rien n'est encore importé.</p>
+          <p class="muted small">Choisis ce qui doit entrer ; rien n'est encore importé.</p>
           <div class="dos-chiffres"><div><b>${(fichiers.length - tri.systeme).toLocaleString('fr-FR')}</b><span>fichiers, ${(tri.poids / 1048576).toFixed(tri.poids > 1073741824 ? 0 : 1).replace('.', ',')} Mo</span></div>
             ${tri.dossiers ? `<div><b>${tri.dossiers}</b><span>sous-dossier${tri.dossiers > 1 ? 's' : ''}${h(per)}</span></div>` : ''}
             ${nDoubles ? `<div><b>${nDoubles}</b><span>photo${nDoubles > 1 ? 's' : ''} en double, ignorée${nDoubles > 1 ? 's' : ''}</span></div>` : ''}</div>
@@ -117,27 +172,29 @@
               <div><div class="dos-t">Factures d'achat <span class="badge payée">${factures.length}</span></div>
               <div class="small muted">${[photos ? pl(photos, 'photo') : '', pdf ? pl(pdf, 'PDF', 'PDF') : ''].filter(Boolean).join(' et ')} → <b>lues par l'IA, puis « Vérifier en série »</b>${iaOk ? '' : ' (la lecture par l\'IA n\'est pas disponible)'}</div>
               <details><summary>Voir les fichiers</summary>${liste(factures)}</details></div></li>` : ''}
-            ${docs.map((d, k) => `<li data-dos-doc="${k}"><label class="dos-case"><input type="checkbox" data-dos-coche="${k}"${d.coche ? ' checked' : ''}${!iaOk && !docSurOrdinateur(d) ? ' disabled' : ''}></label>
-              <div><div class="dos-t">${h(d.f.name)}${d.coche ? '' : ' <span class="badge partielle">à toi de dire</span>'}</div>
-              <div class="small muted dos-vers"><span aria-hidden="true">→</span><select data-dos-dest="${k}" aria-label="Où importer « ${h(d.f.name)} »">${Object.entries(DOSSIER_DEST).filter(([c]) => d.tableur || !['salaries', 'stock'].includes(c)).map(([c, [l]]) => `<option value="${c}"${c === d.dest ? ' selected' : ''}>${h(l)}</option>`).join('')}</select>
-                <span data-dos-comment="${k}">${h(dest(d.dest)[1])}</span></div></div></li>`).join('')}
+            ${docs.map((d, k) => `<li data-dos-doc="${k}"${d.dest ? '' : ' class="dos-question"'}><span class="dos-case dos-ic" aria-hidden="true">${lfIc('piece', 18)}</span>
+              <div><div class="dos-t">${h(d.f.name)}</div>
+              ${d.colonnes ? `<div class="small muted dos-cols">Colonnes : ${h(d.colonnes)}${d.lignes ? ` <span class="dos-n">(${pl(d.lignes, 'ligne')})</span>` : ''}</div>` : ''}
+              <div class="small dos-vers"><label for="dos-dest-${k}">C'est :</label><select id="dos-dest-${k}" data-dos-dest="${k}">
+                <option value=""${d.dest ? '' : ' selected'}>— Ne pas l'importer —</option>${Object.entries(DOSSIER_DEST).filter(([c]) => d.tableur || !['salaries', 'stock'].includes(c)).map(([c, [l]]) => `<option value="${c}"${c === d.dest ? ' selected' : ''}${!iaOk && !docSurOrdinateur({ tableur: d.tableur, dest: c }) ? ' disabled' : ''}>${h(l)}</option>`).join('')}</select>
+                <span class="muted" data-dos-comment="${k}">${h(commentaire(d))}</span></div></div></li>`).join('')}
             ${tri.cotes.length ? `<li class="dos-cote"><span class="dos-case"></span><div><div class="dos-t">Laissés de côté <span class="badge partielle">${tri.cotes.length}</span></div>
               <div class="small muted">Ils restent sur ton ordinateur.</div>
               <details><summary>Voir la liste</summary><ul class="dos-fichiers">${tri.cotes.slice(0, 60).map((/** @type {Tout} */ c) => `<li>${h(fichiers[c.i].rel || fichiers[c.i].name)} <span class="muted">— ${h(c.raison)}</span></li>`).join('')}${tri.cotes.length > 60 ? `<li class="muted">… et ${tri.cotes.length - 60} autres</li>` : ''}</ul></details></div></li>` : ''}
           </ul>
-          <p class="small dos-comment">Comment j'ai trié : par les <b>noms des dossiers et des fichiers</b> et leurs extensions, sur ton ordinateur. Pour trier, rien n'est parti.</p>
-          <p class="small" id="dos-partent">${partent()}</p>
-          <p class="small muted">${auServeur ? 'Garde cet onglet ouvert le temps d\'envoyer les photos ; ensuite le serveur les lit une à une : tu peux fermer SkanFact, elles arrivent dans « À vérifier ».' : 'Garde cet onglet ouvert pendant la lecture des factures (une demi-minute chacune) : tu peux travailler à côté, et vérifier celles déjà lues.'}</p>
+          <div class="small dos-comment">${lfIc('cadenas', 15)}<div><p>Trié sur ton ordinateur, d'après les noms des dossiers et des fichiers et les colonnes des tableaux. Pour trier, rien n'est parti. Rien n'entre dans SkanFact sans que tu l'aies vu.</p>
+            <p id="dos-partent">${partent()}</p>
+            <p class="muted">${auServeur ? 'Garde cet onglet ouvert le temps d\'envoyer les photos ; ensuite le serveur les lit une à une : tu peux fermer SkanFact, elles arrivent dans « À vérifier ».' : 'Garde cet onglet ouvert pendant la lecture des factures (une demi-minute chacune) : tu peux travailler à côté, et vérifier celles déjà lues.'}</p></div></div>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dos-go">${go()}</button></div></div>`,
         (/** @type {Tout} */ root, /** @type {() => void} */ close) => {
           const maj = () => { $('#dos-go', root).textContent = go(); $('#dos-go', root).disabled = go() === 'Rien de coché'; $('#dos-partent', root).innerHTML = partent(); };
           if ($('#dos-factures', root)) $('#dos-factures', root).onchange = (/** @type {Tout} */ e) => { avecFactures = e.target.checked; maj(); };
-          $$('[data-dos-coche]', root).forEach((/** @type {Tout} */ c) => { c.onchange = () => { docs[Number(c.dataset.dosCoche)].coche = c.checked; maj(); }; });
           $$('[data-dos-dest]', root).forEach((/** @type {Tout} */ c) => {
             c.onchange = () => {
-              const d = docs[Number(c.dataset.dosDest)];
-              d.dest = c.value; $(`[data-dos-comment="${c.dataset.dosDest}"]`, root).textContent = dest(d.dest)[1];
-              if (!d.coche) { d.coche = true; $(`[data-dos-coche="${c.dataset.dosDest}"]`, root).checked = true; }
+              const k = c.dataset.dosDest, d = docs[Number(k)];
+              d.dest = c.value; d.coche = !!c.value; d.devine = false; d.repondu = true;
+              $(`[data-dos-comment="${k}"]`, root).textContent = commentaire(d);
+              $(`[data-dos-doc="${k}"]`, root).classList.toggle('dos-question', false);
               maj();
             };
           });

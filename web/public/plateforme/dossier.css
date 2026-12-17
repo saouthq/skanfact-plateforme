@@ -22,7 +22,19 @@
 .dos-liste details { margin-top: 4px; font-size: 13px; }
 .dos-liste summary { cursor: pointer; color: var(--primary, #0e7a6e); font-weight: 600; }
 .dos-fichiers { margin: 6px 0 0; padding-left: 18px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
-.dos-comment { margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--sb-fond, #f5f7fa) 80%, transparent); }
+.dos-comment { margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--sb-fond, #f5f7fa) 80%, transparent);
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; }
+.dos-comment > svg { margin-top: 2px; color: var(--sb-gris, #5b6675); }
+.dos-comment > div { display: grid; gap: 4px; }
+/* (1.390.328) Un tableau : son nom, ses colonnes, puis UNE question (« C'est : … »). Celui qu'on n'a pas reconnu se voit. */
+.dos-ic { color: var(--sb-gris, #5b6675); padding-top: 1px; }
+.dos-cols { margin-top: 2px; overflow-wrap: anywhere; }
+.dos-vers label { font-weight: 600; color: var(--sb-encre, inherit); }
+.dos-liste > li.dos-question { background: var(--sb-ambre-doux); }
+.dos-liste > li.dos-question select { border-color: var(--sb-ambre); }
+.dos-liste > li.dos-question [data-dos-comment] { color: var(--sb-ambre-texte); font-weight: 600; }
+/* Le bouton « Importer » reste visible même quand la fenêtre défile. */
+.modal > .dos-plan:last-child > .modal-actions { position: sticky; bottom: -26px; margin-bottom: -26px; padding: 12px 0 26px; background: var(--panel); z-index: 3; }
 .dos-ligne { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding: 8px 0; border-top: 1px solid var(--sb-trait, #e6eaf0); }
 .dos-ligne:first-child { border-top: 0; }
 .dos-ligne > div { min-width: 0; overflow-wrap: anywhere; }
