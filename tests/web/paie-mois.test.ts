@@ -289,6 +289,27 @@ describe('la paie : le mois, tel que sa maquette', () => {
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     expect(await p.locator('#p-traiter .apy-n b, #p-traiter .apy-n small').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.textContent))).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'paie-aujourdhui-telephone.png'), fullPage: true });
+    // (1.390.337, essai comptable T33) Le mois payé attend sa déclaration. Marquée déposée au CALENDRIER fiscal (la même
+    // déclaration mensuelle, employeur et TVA), elle est « déclarée » dans la Paie aussi ; retirée, elle ne l'est plus.
+    {
+      const q = await (await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' })).newPage();
+      q.on('pageerror', (e) => erreurs.push(e.message));
+      await q.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, patron);
+      const bande = q.locator(`#p-mois [data-p-mois="${mois}"] small`);
+      const ouvrirPaie = async () => { await q.goto(`${serveur.adresse}/v10/?e=${ent}#/paie`); await q.locator('#p-tabs').waitFor({ timeout: 20_000 }); };
+      await ouvrirPaie();
+      await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toMatch(/^(à déclarer|non déclarée)$/);
+      const suivant = mois === 12 ? `${annee + 1}-01` : `${annee}-${String(mois + 1).padStart(2, '0')}`;
+      const depot = `tva@${suivant}-28`;
+      expect(await poser('fiscalFilings', depot, { id: depot, at: 1 })).toBe(200);
+      await q.reload(); await q.locator('#p-tabs').waitFor({ timeout: 20_000 });
+      await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toBe('déclarée');
+      const rev = (await objets()).find((o) => o.collection === 'fiscalFilings' && o.cle === depot)?.revision ?? null;
+      expect((await api('POST', `/entreprises/${ent}/dossier-v10`, patron, { changements: [{ collection: 'fiscalFilings', cle: depot, rang: null, revision: rev, contenu: null }] })).statut).toBe(200);
+      await q.reload(); await q.locator('#p-tabs').waitFor({ timeout: 20_000 });
+      await expect.poll(async () => espace(await bande.innerText()), { timeout: 15_000 }).toMatch(/^(à déclarer|non déclarée)$/);
+      await q.context().close();
+    }
     expect(erreurs).toEqual([]);
   }, 240_000);
 });

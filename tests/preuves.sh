@@ -37219,6 +37219,10 @@ prouver $'V13Q l achat neuf ne garde pas le seuil du jour' modules/socle/ecrans/
   $"p.seuilRetenue = Number(bridge.seuilRetenue()) || 0;" $'void 0;' \
   $'T17 (1.390.336'
 
+prouver $'V13R la Paie ignore la déclaration mensuelle marquée déposée au calendrier (T33)' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (!parCalendrier && !(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {' $'if (!(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {' \
+  $'Aujourd\'hui et son bouton vert'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

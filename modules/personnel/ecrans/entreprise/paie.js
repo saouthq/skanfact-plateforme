@@ -2396,7 +2396,11 @@
       if (ym === mc) return ['', 'en cours'];
       if (C.missingPayslips(data, y, m).length) return ['ambre', 'à faire'];
       if (C.payslipsOf(data, y, m).some(b => !b.paidDate)) return ['ambre', 'à payer'];
-      if (!(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {
+      // (1.390.337, essai comptable T33) La déclaration mensuelle est UNE (employeur et TVA) : marquée déposée au calendrier
+      // fiscal (`tva@` du mois suivant), elle l'est aussi ici. Janvier à mai restaient « non déclarée » dans la Paie.
+      const suivant = C.addMonths(`${ym}-01`, 1, 1).slice(0, 7);
+      const parCalendrier = (data.fiscalFilings || []).some(f => String(f.id || '').startsWith(`tva@${suivant}`));
+      if (!parCalendrier && !(data.socialFilings || []).some(f => f.id === `dm-${ym}`)) {
         const dE = C.declarationMensuelleSalaires(data, y, m);
         if (!dE.salaries) return ['ok', 'payée'];
         // (1.355.7) Le cabinet l'a déposée : il reste à la verser. La pastille disait « à déclarer » au-dessus de la ligne
