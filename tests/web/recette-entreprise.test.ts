@@ -273,6 +273,10 @@ describe('la recette d\'une entreprise neuve, au clavier et à la souris', () =>
     let fondVu = await lireFond();
     for (let i = 0; i < 16 && rvb(fondVu) <= 600; i++) { await p.waitForTimeout(500); fondVu = await lireFond(); }
     expect(rvb(fondVu), `le fond vu sous « Tes premiers pas » : ${fondVu}`).toBeGreaterThan(600);
+    // (1.390.340) Sans transition : une couleur lue pendant qu'elle glisse (un bouton redessiné qui part de l'encre par défaut)
+    // disait « sombre » sans la règle, et la preuve restait verte sur GitHub.
+    await p.addStyleTag({ content: '#view .premiers-pas *, #view .premiers-pas { transition: none !important; animation: none !important; }' });
+    await p.waitForTimeout(100);
     expect(rvb(await restes.locator('#pp-restes-masquer').evaluate((e) => getComputedStyle(e).color))).toBeLessThan(300);
     await restes.locator('#pp-restes-masquer').click();
     await expect.poll(() => restes.count()).toBe(0);

@@ -180,12 +180,21 @@ describe('les abonnements d\'un dossier, à la souris', () => {
     await fenetre.locator('#ab-piece').fill('STEG');
     await fenetre.locator('#ok').click();
     await expect.poll(toast).toBe('Écriture qui revient enregistrée.');
+    // (1.390.340) Chaque écriture retenue 1,5 s au réseau : sans la file du pont, la seconde génération lit le livre pendant
+    // que la première écrit encore, et la course a lieu à coup sûr (sur GitHub, elle n'avait pas toujours lieu : la preuve
+    // restait verte).
+    const ecrituresLentes = /\/compta\/ecritures$/;
+    await p.route(ecrituresLentes, async (route) => {
+      if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
     const deux = await p.evaluate(async (dossierId) => {
       const c = (window as unknown as { cabinet: { genererAbonnements: (o: unknown) => Promise<unknown> } }).cabinet;
       const o = { dossierId, annee: 2026, jusquA: new Date().toISOString().slice(0, 10) };
       return Promise.all([c.genererAbonnements(o), c.genererAbonnements(o)]).then(() => true, (e) => String(e));
     }, garage);
     expect(deux).toBe(true);
+    await p.unroute(ecrituresLentes);
     const steg = (await ecritures()).filter((e) => e.piece.startsWith('STEG')).map((e) => e.date.slice(0, 7)).sort();
     expect(steg).toEqual(dus.slice(2));
     expect(erreurs).toEqual([]);
