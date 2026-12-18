@@ -19786,8 +19786,14 @@
     // Le signe de la devise dans la puce du taux (« 1 € = 3,398 DT »), comme la fenêtre de la facture.
     const symb = c => ({ EUR: '€', USD: '$', GBP: '£' })[C.normCurrency(c)] || c;
     // (1.390.336, essai comptable T17 ; À VÉRIFIER) Une pièce NEUVE garde le seuil de retenue du jour, comme une vente
-    // (`bridge.seuilRetenue`, la règle du serveur) : sous lui, pas de retenue. Une pièce d'avant n'en reçoit pas.
-    if (isNew && (p.seuilRetenue === undefined || p.seuilRetenue === null || p.seuilRetenue === '')) p.seuilRetenue = Number(bridge.seuilRetenue()) || 0;
+    // (`bridge.seuilRetenue`, la règle du serveur) : sous lui, pas de retenue. Une pièce d'avant n'en reçoit pas. Les règles
+    // du jour arrivent parfois après l'ouverture (1.357.0, 1.390.338) : la pièce le reprend dès qu'elles sont lues, si c'est
+    // encore elle qui est à l'écran.
+    if (isNew && !(Number(p.seuilRetenue) > 0) && bridge.reglesLues) bridge.reglesLues().then(() => {
+      const sr = Number(bridge.seuilRetenue()) || 0;
+      if (!(sr > 0) || Number(p.seuilRetenue) > 0 || !$('#b-head')) return;
+      p.seuilRetenue = sr; refresh();
+    }, () => {});
     const stored = isNew ? null : purchaseById(p.id);
     // Le brouillon d'un achat neuf se garde sur « mon ordinateur » seulement (la session gardée sur l'appareil).
     const brouillonPossible = isNew && bridge.brouillonAchat.garde();

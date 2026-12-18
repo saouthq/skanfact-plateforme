@@ -35,8 +35,9 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     const texte = await r.text();
     return { statut: r.status, corps: (texte ? JSON.parse(texte) : {}) as Record<string, unknown> };
   };
-  const ouvrir = async (jeton: string, ent: string, route: string, largeur = 1440) => {
+  const ouvrir = async (jeton: string, ent: string, route: string, largeur = 1440, avant?: (cx: import('playwright-core').BrowserContext) => Promise<void>) => {
     const cx = await navigateur.newContext({ viewport: { width: largeur, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    if (avant) await avant(cx);
     await cx.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
     await cx.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
     const p = await cx.newPage();
@@ -107,31 +108,47 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     await fermer();
   }, 180_000);
 
-  it('T17 (1.390.336, À VÉRIFIER) : un achat neuf sous le seuil de retenue ne retient rien, l\'écran le dit, la pièce garde son seuil', async () => {
+  // T17 (1.390.336, À VÉRIFIER) : un achat neuf sous le seuil de retenue ne retient rien, l'écran le dit, la pièce garde son
+  // seuil. Deux ordres : la règle du jour lue AVANT d'ouvrir l'achat, ou APRÈS (la réponse tenue exprès, 1.390.338).
+  const t17 = async (regleEnRetard: boolean) => {
     const { jeton, ent } = await essai();
     const admin = new pg.Client({ connectionString: inject('pgAdmin') });
     await admin.connect();
     try {
-      const proprio = String((await admin.query('select cree_par from socle.membre where entreprise = $1 limit 1', [ent]).catch(() => ({ rows: [] }))).rows[0]?.cree_par
-        ?? (await admin.query(`select u.id from socle.utilisateur u where u.email like 'sana-334-%' order by u.id desc limit 1`)).rows[0].id);
+      const proprio = String((await admin.query(`select u.id from socle.utilisateur u where u.email like 'sana-334-%' order by u.id desc limit 1`)).rows[0].id);
       await admin.query(`insert into socle.regle_entreprise (entreprise, code, valeur, debut, motif, cree_par) values ($1, 'retenue.seuil', '1000000', '2000-01-01', 'Seuil de l''essai', $2)`, [ent, proprio]);
     } finally { await admin.end(); }
     const stylos = { id: 's-stylos', name: 'Stylos et Cie', matricule: '1472583B/A/M/000', withholdingRate: 1 };
     expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'suppliers', cle: stylos.id, rang: 0, revision: null, contenu: stylos }] })).statut).toBe(200);
-    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/achat/new/s-stylos');
+    let lacher = () => {};
+    const tenue = new Promise<void>((r) => { lacher = r; });
+    let regleLue = () => {};
+    const lue = new Promise<void>((r) => { regleLue = r; });
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, regleEnRetard ? '#/achat/new/s-stylos' : '#/dashboard', 1440, async (cx) => {
+      await cx.route(/\/regles\/retenue\.seuil/, async (route) => {
+        if (regleEnRetard) await tenue;
+        await route.continue();
+        regleLue();
+      });
+    });
+    if (!regleEnRetard) { await lue; await p.waitForTimeout(300); await p.evaluate(() => { location.hash = '#/achat/new/s-stylos'; }); }
     const num = p.locator('#b-head [name=number]');
     await num.waitFor({ timeout: 15_000 });
     await num.fill('ST-2701-04');
     await p.locator('#b-lines input[data-k=label]').first().fill('Stylos à bille');
     await p.locator('#b-lines input[data-k=unitPrice]').first().fill('668.141');
+    if (regleEnRetard) lacher();
     // 795,088 TTC à 1 % de sa fiche : sous les 1 000 DT, aucune retenue (l'essai retenait 7,951).
     await expect.poll(() => p.locator('#ac-rs-fiche').innerText()).toMatch(/sous\s1\s?000,000\sDT\sTTC\s:\saucune/);
     await p.locator('#save').click();
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toMatch(/^#\/achat\/[^/]+$/);
-    const lus = (await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[];
-    const achat = lus.find((o) => o.collection === 'purchases' && o.contenu.number === 'ST-2701-04');
-    expect(achat?.contenu.seuilRetenue).toBe(1000);
+    // L'enregistrement part au serveur sans attendre : on relit jusqu'à ce qu'il y soit (rouge de GitHub, 1.390.338).
+    const seuilGarde = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
+      .find((o) => o.collection === 'purchases' && o.contenu.number === 'ST-2701-04')?.contenu.seuilRetenue;
+    await expect.poll(seuilGarde, { timeout: 15_000 }).toBe(1000);
     expect(erreurs).toEqual([]);
     await fermer();
-  }, 180_000);
+  };
+  it('T17 (1.390.336) : la règle lue avant d\'ouvrir l\'achat neuf, il garde le seuil et ne retient rien sous lui', () => t17(false), 180_000);
+  it('T17 (1.390.338) : la règle arrivée après l\'ouverture, l\'achat neuf la reprend', () => t17(true), 180_000);
 });
