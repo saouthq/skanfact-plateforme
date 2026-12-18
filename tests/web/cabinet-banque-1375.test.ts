@@ -102,8 +102,10 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     const tenue = new Promise<void>((r) => { lacher = r; });
     const rendue = new Promise<void>((r) => { servie = r; });
     const reglage = /\/cabinets\/[^/]+\/reglages$/;
+    let tenues = 0;
     await p.route(reglage, async (route) => {
       if (route.request().method() !== 'PUT') return route.continue();
+      tenues++;
       const rep = await route.fetch();
       await tenue;
       await route.fulfill({ response: rep });
@@ -114,14 +116,18 @@ describe('(1.375.0) la revue « saisie et banque »', () => {
     // Le fichier clair, rechoisi : toujours lu à ses titres ; il s'importe.
     await choisir('releve-clair.csv', clair);
     await expect.poll(() => imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
+    // (1.390.338) La réponse a bien été tenue : sans elle, il n'y aurait pas de course, et le test serait vert pour rien.
+    expect(tenues).toBe(1);
     lacher();
     await rendue;
     await p.unroute(reglage);
-    // (1.390.326) Le temps qu'une relecture fautive se montre, même sur une machine chargée : à 1,2 s, la passe complète
-    // des preuves de GitHub ne la voyait pas encore, et la preuve restait verte.
-    await p.waitForTimeout(3000);
-    expect(await imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
-    expect(await imp.locator('#rv-par-modele').count()).toBe(0);
+    // (1.390.326, 1.390.338) Une relecture fautive peut se montrer tard sur une machine chargée : l'aperçu est relu toutes les
+    // 200 ms pendant 4 s, et chaque lecture doit dire le fichier clair (un coup d'œil à 3 s laissait la preuve verte sur GitHub).
+    for (let i = 0; i < 20; i++) {
+      await p.waitForTimeout(200);
+      expect(await imp.locator('#rv-apercu').innerText()).toMatch(/3 lignes lues · mouvements 321,500/);
+      expect(await imp.locator('#rv-par-modele').count()).toBe(0);
+    }
     await imp.locator('[name=compte]').fill('532');
     await imp.locator('[name=debut]').fill('10000');
     await imp.locator('[name=fin]').fill('10321,5');
