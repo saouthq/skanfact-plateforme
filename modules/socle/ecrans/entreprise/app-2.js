@@ -7042,7 +7042,14 @@
 
     const tagOf = () => comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
     const resetPages = () => { comptaState.journal.page = 1; comptaState.pays.page = 1; comptaState.buys.page = 1; comptaState.decs.page = 1; };
-    $('#c-year').onchange = e => { comptaState.year = e.target.value; resetPages(); draw(); };
+    // (1.390.341, essai comptable T44) Une autre année se lit en entier : le mois choisi restait, et on lisait « arrêtés au
+    // 31/01/2027 » ou la TVA de décembre de l'autre année sans s'en apercevoir. Seule la TVA, qui se déclare mois par mois,
+    // garde son mois.
+    $('#c-year').onchange = e => {
+      comptaState.year = e.target.value;
+      if (comptaState.tab !== 'tva') { comptaState.month = ''; comptaState.moisChoisi = false; if ($('#c-month')) $('#c-month').value = ''; }
+      resetPages(); draw();
+    };
     $('#c-month').onchange = e => { comptaState.month = e.target.value; comptaState.moisChoisi = true; comptaState.sautTva = ''; resetPages(); draw(); };
     // La porte mène à LA CASE, pas à la page qui mène à la page qui la contient. Les Paramètres
     // n'en portent qu'un bouton (« Choisir les modules affichés… ») : y envoyer ferait deux clics

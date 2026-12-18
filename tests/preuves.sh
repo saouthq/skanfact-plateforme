@@ -37224,6 +37224,10 @@ prouver $'V13S l achat neuf ne garde pas le seuil du jour' modules/socle/ecrans/
   $'      p.seuilRetenue = sr; refresh();\n' $'' \
   $'T17 (1.390.33'
 
+prouver $'V13T une autre année garde le mois choisi (T44)' modules/socle/ecrans/entreprise/app-2.js \
+  "if (comptaState.tab !== 'tva') { comptaState.month = ''; comptaState.moisChoisi = false; if (\$('#c-month')) \$('#c-month').value = ''; }" 'void 0;' \
+  $'T44 (1.390.341)'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

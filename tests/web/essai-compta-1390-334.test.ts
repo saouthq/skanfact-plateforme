@@ -151,4 +151,21 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
   };
   it('T17 (1.390.336) : la règle lue avant d\'ouvrir l\'achat neuf, il garde le seuil et ne retient rien sous lui', () => t17(false), 180_000);
   it('T17 (1.390.338) : la règle arrivée après l\'ouverture, l\'achat neuf la reprend', () => t17(true), 180_000);
+
+  it('T44 (1.390.341) : une autre année choisie en Comptabilité se lit en entier, le mois d\'avant ne reste pas', async () => {
+    const { jeton, ent } = await essai();
+    const od = { id: 'od-reprise', date: '2025-12-31', label: 'Reprise du bilan d\'ouverture', lignes: [
+      { compte: '532', label: 'Banque', debit: { '~n': '1000.5' }, credit: 0 }, { compte: '101', label: 'Capital', debit: 0, credit: { '~n': '1000.5' } }] };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'ecrituresOD', cle: od.id, rang: 0, revision: null, contenu: od }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
+    const annee = p.locator('#c-year'), mois = p.locator('#c-month');
+    await annee.waitFor({ timeout: 30_000 });
+    await mois.selectOption('03');
+    await expect.poll(() => mois.inputValue()).toBe('03');
+    await annee.selectOption('2025');
+    await expect.poll(() => p.locator('#c-year').inputValue()).toBe('2025');
+    expect(await p.locator('#c-month').inputValue()).toBe('');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });
