@@ -28,6 +28,10 @@
 
 /* ── la frise d'une facture émise : où elle en est ── */
 .ed-frise { padding: 18px 20px 16px; }
+.ed-malgre { padding: 12px 20px; font-size: 13px; }
+.ed-malgre summary { cursor: pointer; color: var(--text-soft, var(--muted)); }
+.ed-malgre summary b { color: var(--text); font-weight: 600; }
+.ed-malgre ul { margin: 8px 0 0; padding-inline-start: 18px; color: var(--text-soft, var(--muted)); line-height: 1.5; }
 .ed-frise ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .ed-frise li { position: relative; display: grid; gap: 10px; align-content: start; }
 .ed-frise li:not(:last-child)::after { content: ''; position: absolute; top: 12px; left: 32px; right: -4px; height: 2px; background: var(--sb-trait); border-radius: 2px; }
@@ -1472,7 +1476,7 @@
 #view .bandeau.a-band > svg { align-self: flex-start; margin-top: 2px; }
 #view .bandeau.gris.a-band > svg { color: var(--sb-gris); }
 #view .bandeau.a-band .info-btn, #view .bandeau.a-band .i { display: none; }
-@media (max-width: 760px) { #view .bandeau.a-band .lock-go { width: 100%; margin-inline-start: 30px; } #view .bandeau.a-band .lock-go .btn { flex: 1 1 auto; min-height: 44px; } }
+@media (max-width: 760px) { #view .bandeau.a-band .lock-go { width: calc(100% - 30px); margin-inline-start: 30px; } #view .bandeau.a-band .lock-go .btn { flex: 1 1 auto; min-height: 44px; } }
 #view .a-tete .a-hl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sb-ambre-texte); white-space: nowrap; }
 #view .stats.a-ch.a-ch2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 #view .stats.a-ch.a-gris .val { color: var(--sb-gris); }

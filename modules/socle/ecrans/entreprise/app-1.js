@@ -1313,6 +1313,14 @@
     }).filter(Boolean).join(' · ');
   }
 
+  // (1.390.356, essai C) Ce qu'une pièce émise « quand même » avait de signalé : sous la frise, replié, avec qui et quand.
+  function emiseMalgreHtml(doc) {
+    const m = doc && doc.emiseMalgre;
+    if (!doc || !doc.number || !m || !Array.isArray(m.avertissements) || !m.avertissements.length) return '';
+    const n = m.avertissements.length;
+    return `<details class="panel ed-malgre" id="ed-malgre"><summary><b>Émise malgré ${n > 1 ? `${n} avertissements` : 'un avertissement'}</b>${m.par ? ` par ${h(m.par)}` : ''}${m.le ? ` le ${h(C.fmtDate(m.le))}` : ''}</summary>
+      <ul>${m.avertissements.map(x => `<li>${h(x)}</li>`).join('')}</ul></details>`;
+  }
   function confirmerEmission(doc, numero, avertissements, opts) {
     if (montantNonEmettable(doc)) return Promise.resolve(false);
     const exporter = !!(opts && opts.exporter);
@@ -1370,6 +1378,11 @@
     return new Promise(resolve => {
       let settled = false;
       const finish = (close, v) => { settled = true; close(); resolve(v); };
+      // (1.390.356, essai C) « Émettre quand même » garde sa décision : la pièce émise dit ce qui était signalé, qui l'a
+      // émise malgré tout, et quel jour. Les avertissements sont ceux qu'on lit au moment du clic (une fiche complétée en
+      // a retiré).
+      let lus = avertissements, parQui = '';
+      if (bridge.profil) bridge.profil().then(p => { parQui = p && p.nom ? String(p.nom).trim() : ''; }).catch(() => {});
       modal(`<h2 id="em-titre">Émettre ${isAv ? 'l\'avoir' : laPiece()} ${h(numero)} ?</h2>
         <div class="kv recap-emission">
           ${ligne('Client', `<strong>${h(cl ? cl.name : doc.passage ? nomClientPiece(doc) + ' · de passage' : '—')}</strong>`)}
@@ -1393,6 +1406,8 @@
         <div class="modal-actions"><button class="btn" data-close>Annuler</button>${exporter ? '<button class="btn" id="em-brouillon">Exporter le brouillon</button>' : ''}<button class="btn${manquesFiche().length ? '' : ' btn-primary'}" id="ok">${libelleOk(avertissements)}</button></div>`,
         (root, close) => {
           $('#ok', root).onclick = () => {
+            if (lus.length) doc.emiseMalgre = { avertissements: lus.slice(0, 12).map(x => String(x).slice(0, 600)), le: C.today(), ...(parQui ? { par: parQui } : {}) };
+            else delete doc.emiseMalgre;
             apresEmission = Object.fromEntries($$('[data-apres]', root).map(c => [c.dataset.apres, c.checked]));
             finish(close, exporter ? 'emettre' : true);
           };
@@ -1401,6 +1416,7 @@
             const b = $('#em-fiche', root);
             if (b) b.onclick = () => completerFicheForm(!isAv, () => {
               const l = opts.avertir();
+              lus = l;
               $('#em-avert', root).innerHTML = avertir(l);
               $('#ok', root).textContent = libelleOk(l);
               // (1.379.0, issue 4, ENTREE-7) Tant que la fiche est incomplète, le geste mis en avant est celui qui rend
@@ -7128,7 +7144,7 @@
           g: dernier ? '' : '<button type="button" class="btn btn-sm" data-frise="email">Envoyer</button>' },
         { t: annuleeF ? 'Annulée' : !paye && recu > 0.0005 ? 'Payée en partie' : 'Payée', fait: !!paye && !annuleeF, alerte: annuleeF, partiel: !paye && recu > 0.0005, d: annuleeF ? (b && b.credits.length ? `par ${b.credits.map(a => h(a.number)).join(', ')}` : 'plus rien n\'est dû') : b && b.remaining < -0.0005 ? `${argentLu(-b.remaining, cur)} à son crédit` : paye && effetEnAttente(doc) ? `${parEffet(effetEnAttente(doc))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(doc).date)}</span>` : paye ? 'plus rien n\'est dû' : recu > 0.0005 ? `${C.money(recu, null, C.decimalsFor(cur))} sur ${argentLu(duApresAvoirs, cur)}` : b && b.credited > 0.0005 ? `rien de reçu · reste ${argentLu(b.remaining, cur)}` : `rien de reçu${doc.dueDate ? ` · échéance ${lfJm(doc.dueDate)}` : ''}` },
       ];
-      return friseHtml(etapes);
+      return friseHtml(etapes) + emiseMalgreHtml(doc);
     };
     const friseHtml = etapes => `<div class="panel ed-frise${etapes.length === 4 ? ' quatre' : ''}" id="ed-frise"><ol>${etapes.map((x, i) => `<li class="${x.fait ? 'fait' : ''}${x.alerte ? ' alerte' : ''}${x.partiel ? ' partiel' : ''}"${x.k ? ` data-k="${x.k}"` : ''}>
           <span class="rond" aria-hidden="true">${x.fait ? lfIc('coche', 13, 3) : i + 1}</span>

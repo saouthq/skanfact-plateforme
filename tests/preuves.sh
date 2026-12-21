@@ -35132,6 +35132,20 @@ prouver $'V16B : l\'entreprise arrête le mandat, le brouillard garde les compte
   $'      await suivreLesComptesDuCabinet(tx, entreprise, avant);\n      await tracer(tx, entreprise, \'cabinet.mandat.arreter\'' $'      await tracer(tx, entreprise, \'cabinet.mandat.arreter\'' \
   $'Dar Jerba confie sa comptabilit'
 
+# (1.390.356, essai C) « Qui le règle ? » hors de son bandeau au téléphone ; « Émettre quand même » sans trace.
+prouver $'V16C : le bouton d un bandeau déborde de 30 px au téléphone' web/public/plateforme/piece.css \
+  $'#view .bandeau.a-band .lock-go { width: calc(100% - 30px); margin-inline-start: 30px; }' $'#view .bandeau.a-band .lock-go { width: 100%; margin-inline-start: 30px; }' \
+  $'au téléphone, le bouton « Qui le règle ? » tient dans'
+prouver $'V16D : la pièce émise quand même ne garde pas ses avertissements' modules/socle/ecrans/entreprise/app-1.js \
+  $'            if (lus.length) doc.emiseMalgre = ' $'            if (lus.length && false) doc.emiseMalgre = ' \
+  $'Hatem émet quand même, sans matricule'
+prouver $'V16E : la fiche complétée, les avertissements d avant restent sur la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $'              lus = l;\n' $'' \
+  $'Samia, sans matricule ni RIB'
+prouver $'V16F : la pièce émise quand même ne le montre pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'      return friseHtml(etapes) + emiseMalgreHtml(doc);' $'      return friseHtml(etapes);' \
+  $'Hatem émet quand même, sans matricule'
+
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
   "const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);" "const effacer = useCallback(() => { setFaute(null); }, []);" \

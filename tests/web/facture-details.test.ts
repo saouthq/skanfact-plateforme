@@ -29,6 +29,7 @@ import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
+const CLE = 'skanfact.jeton';
 
 describe('le lot facture, à l\'écran', () => {
   let navigateur: Browser;
@@ -188,6 +189,9 @@ describe('le lot facture, à l\'écran', () => {
     expect(net(await apercu.locator('.after').innerText())).toContain('08100012345678901269');
     const f1 = (await surLeServeur()).find((o) => o.collection === 'documents' && o.contenu.number === 'FAC-2026-001');
     expect(f1?.contenu.withholdingRate).toBe(1);
+    // (1.390.356) La fiche complétée a retiré les avertissements : la facture n'a rien d'« émis malgré ».
+    expect(f1?.contenu.emiseMalgre).toBeUndefined();
+    expect(await p.locator('#ed-malgre').count()).toBe(0);
     // (1.275.0, audit G04) Créée à l'écran, la facture naît en règle de calcul 2 (la remise répartie exactement, la TVA d'un taux
     // sur sa base entière), et le serveur l'a scellée ainsi.
     expect(f1?.contenu.calcul).toBe(2);
@@ -278,6 +282,60 @@ describe('le lot facture, à l\'écran', () => {
   // E5 (vu sur le serveur d'essai, 06/10/2026) : dans Paramètres, un matricule déjà celui d'une autre entreprise faisait
   // refuser TOUT l'envoi ; la page le gardait, et chaque enregistrement suivant repartait avec lui — un client, un devis :
   // « Rien n'a été enregistré », avec la phrase du matricule, et « Réessayer » qui redonnait le même refus.
+  // (1.390.356, essai C) « Émettre quand même » sans trace : on émettait malgré les avertissements, et plus rien ne le disait.
+  // La pièce émise garde ce qui était signalé, qui l'a émise et quel jour, replié sous sa frise.
+  it('Hatem émet quand même, sans matricule : la facture émise dit ce qui était signalé, par qui et quel jour', async () => {
+    const { jeton, ent } = await personne('Hatem', 'Négoce du Sud');
+    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'clients', cle: 'c1', rang: 0, revision: null, contenu: { id: 'c1', name: 'Quincaillerie Mokhtar', matricule: '7654321C/A/M/000', address: 'Rue de Tunis, Sfax' } },
+    ] })).statut).toBe(200);
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR', timezoneId: 'Africa/Tunis' });
+    await cx.addInitScript(({ j, cle }) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem(cle)) sessionStorage.setItem(cle, j); }, { j: jeton, cle: CLE });
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(`${e.message} @ ${p.url()}`));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
+    await plusTard(p);
+    await p.getByRole('button', { name: /^\+? ?Nouvelle facture$/ }).first().click({ timeout: 20_000 });
+    await p.locator('#view h1').filter({ hasText: 'Nouvelle facture' }).waitFor({ timeout: 15_000 });
+    await plusTard(p);
+    await p.locator('#ed-pq-q:visible, #ed-client:visible').first().waitFor({ timeout: 20_000 });
+    if (await p.locator('#ed-pq-q').isVisible()) {
+      await p.locator('#ed-pq-q').fill('Quincaillerie');
+      await p.locator('#ed-pq-liste [role=option][data-cl]').first().click();
+    }
+    if (!(await p.locator('[data-k=label]').count())) await p.locator('#ed-ajout').press('Enter');
+    await p.locator('#lines tr:first-child input[data-k="label"]').fill('Vis inox, boîte de 200');
+    await p.locator('#lines tr:first-child input[data-k="qty"]').fill('3');
+    await p.locator('#lines tr:first-child input[data-k="unitPrice"]').fill('41.25');
+    await p.locator('#lines tr:first-child input[data-k="unitPrice"]').press('Tab');
+    await p.locator('#issue').click();
+    const avert = () => p.locator('#modal-root #em-avert').innerText().then(net).catch(() => '');
+    await expect.poll(avert).toContain('Ton matricule fiscal manque');
+    const signale = (await p.locator('#modal-root #em-avert > .warn-box > div').allInnerTexts()).map((x) => net(x).replace(/^⚠ /, '')).filter((x) => x && !/^Compléter ma fiche/.test(x));
+    expect(net(await p.locator('#modal-root #ok').innerText())).toBe('Émettre quand même');
+    // Ce qui part de l'écran se décoche : rien ne part par e-mail.
+    for (const c of await p.locator('#modal-root [data-apres]').all()) if (await c.isChecked()) await c.uncheck();
+    await p.locator('#modal-root #ok').click();
+    await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 15_000 }).toMatch(/^FAC-\d{4}-001$/);
+    // Sous la frise, replié : combien, qui, quand ; déplié, chaque phrase lue au moment du clic.
+    const malgre = p.locator('#ed-malgre');
+    await expect.poll(() => malgre.locator('summary').innerText().then(net).catch(() => ''), { timeout: 10_000 })
+      .toMatch(new RegExp(`^Émise malgré ${signale.length > 1 ? `${signale.length} avertissements` : 'un avertissement'} par Hatem le \\d{2}/\\d{2}/\\d{4}$`));
+    await malgre.locator('summary').click();
+    expect((await malgre.locator('li').allInnerTexts()).map(net)).toEqual(signale);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'facture-emise-malgre.png') });
+    // Le serveur la garde avec la pièce : rechargée, elle le dit encore.
+    const doc = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
+      .find((o) => o.collection === 'documents' && /^FAC-/.test(String(o.contenu.number)));
+    expect((doc?.contenu.emiseMalgre as { avertissements: string[]; par: string }).avertissements).toEqual(signale);
+    expect((doc?.contenu.emiseMalgre as { par: string }).par).toBe('Hatem');
+    await p.reload();
+    await expect.poll(() => p.locator('#ed-malgre summary').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toContain('Émise malgré');
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   it('la fiche société : un matricule déjà pris est refusé seul, le reste s\'enregistre, et rien ne reste bloqué (E5)', async () => {
     // Une autre entreprise porte 4142135C/A/M/000 ; Hédi a le sien (des matricules à ce fichier seul).
     await personne('Lotfi', 'Quincaillerie El Amen', '4142135C/A/M/000');

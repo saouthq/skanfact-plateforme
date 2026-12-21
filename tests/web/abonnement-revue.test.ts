@@ -142,6 +142,41 @@ describe('l\'abonnement après sa revue, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
+  // (1.390.356, essai C) « Qui le règle ? » débordait de l'écran d'un iPhone : chaque bandeau de l'abonnement tient dans
+  // la largeur, son bouton compris, et la page ne défile pas de côté.
+  it('au téléphone, le bouton « Qui le règle ? » tient dans l\'écran, à l\'accueil, dans une facture neuve et dans une liste vide', async () => {
+    const nadia = await personne('Nadia');
+    const ent = String((await api('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Quincaillerie du Port' })).corps.id);
+    const karim = await personne('Karim');
+    const inv = String((await api('POST', `/entreprises/${ent}/invitations`, nadia.jeton, { email: karim.email, roles: ['commercial'] })).corps.jeton);
+    expect((await api('POST', '/invitations/accepter', karim.jeton, { jeton: inv })).statut).toBe(200);
+    await finEssai(ent, plusJours(aujourdhui, -40));
+    const cx = await navigateur.newContext({ viewport: { width: 390, height: 844 }, locale: 'fr-FR', isMobile: true, hasTouch: true });
+    await cx.addInitScript((x) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', x); }, karim.jeton);
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    const deborde = () => p.evaluate(() => {
+      const larg = document.documentElement.clientWidth;
+      const boutons = [...document.querySelectorAll('#abo-accueil-go, #abo-voir, #vide-voir-abo')].filter((b) => (b as HTMLElement).offsetParent);
+      // Le bouton reste dans son cadre : le bandeau qui le porte, sinon l'écran (vu le 21/12 : 30 px hors du cadre rose).
+      const dedans = (b: Element) => {
+        const r = b.getBoundingClientRect(), cadre = b.closest('.bandeau, .banner')?.getBoundingClientRect() ?? { left: 0, right: larg };
+        return r.left >= cadre.left - 1 && r.right <= cadre.right + 1 && r.left >= 0 && r.right <= larg + 1;
+      };
+      return { page: document.documentElement.scrollWidth > larg + 1, boutons: boutons.length, dehors: boutons.filter((b) => !dedans(b)).map((b) => b.id) };
+    });
+    for (const [hash, nom] of [['#/dashboard', 'accueil'], ['#/doc/new/facture', 'facture'], ['#/contrats', 'liste']] as const) {
+      await p.goto(`${serveur.adresse}/v10/?e=${ent}${hash}`);
+      await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 20_000 }).not.toBe('');
+      await plusTard(p);
+      await expect.poll(async () => (await deborde()).boutons, { timeout: 15_000 }).toBeGreaterThan(0).catch(async (e) => { await p.screenshot({ path: path.join(PHOTOS, `abo-tel-qui-regle-${nom}.png`) }); throw e; });
+      await p.waitForTimeout(400);
+      await p.screenshot({ path: path.join(PHOTOS, `abo-tel-qui-regle-${nom}.png`) });
+      expect(await deborde(), nom).toEqual({ page: false, boutons: expect.any(Number), dehors: [] });
+    }
+    expect(erreurs).toEqual([]);
+  }, 120_000);
+
   it('suspendue, l\'entreprise est invitée à nous écrire, jamais à s\'abonner ; prolongé, l\'essai ne dit pas un total faux', async () => {
     const nizar = await personne('Nizar');
     const ent = String((await api('POST', '/entreprises', nizar.jeton, { raisonSociale: 'Garage Suspendu' })).corps.id);
