@@ -21,6 +21,7 @@ import { EntrepriseNeuve, type DepuisOu } from './ecrans/EntrepriseNeuve.tsx';
 import { ExemplePrepare } from './ecrans/ExemplePrepare.tsx';
 import { Inscription } from './ecrans/Inscription.tsx';
 import { NouveauMotDePasse, Oubli } from './ecrans/Oubli.tsx';
+import { TelephonePerdu } from './ecrans/TelephonePerdu.tsx';
 import { Ouverture, type Ouvrir } from './ecrans/Ouverture.tsx';
 import { Porte } from './ecrans/Porte.tsx';
 import { phrase, titre } from './langue.ts';
@@ -45,7 +46,7 @@ const PROFIL_DEMANDE: Profil | null = (() => {
   return v;
 })();
 type Accueil = { ecran: 'connexion'; email?: string; note?: string } | { ecran: 'inscription' } | { ecran: 'code'; defi: Defi } | { ecran: 'dedans' }
-  | { ecran: 'oubli'; email: string } | { ecran: 'nouveau'; jeton: string };
+  | { ecran: 'oubli'; email: string } | { ecran: 'nouveau'; jeton: string } | { ecran: 'perdu'; jeton: string; sorte: 'confirmer' | 'annuler' };
 // (issue 4, ENTREE-12) Les écrans de l'entrée qui ont leur page dans l'historique du navigateur.
 const ENTREE_HISTOIRE = new Set<Accueil['ecran']>(['connexion', 'inscription', 'oubli', 'code']);
 type Moi = { id: string; code_methode: string | null; codeAConfigurer: boolean; entreprises: EntrepriseDeMoi[]; cabinets: { id: string; nom: string }[] };
@@ -76,6 +77,16 @@ const REINITIALISER = (() => {
   q.delete('reinitialiser');
   history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
   return j;
+})();
+// (1.390.350) Les liens du téléphone perdu : confirmer la demande (`code-perdu`), ou l'arrêter (`code-garde`). Retirés de
+// l'adresse aussitôt, comme celui du mot de passe oublié.
+const PERDU = (() => {
+  const q = new URLSearchParams(location.search);
+  const c = q.get('code-perdu'), a = q.get('code-garde');
+  if (!c && !a) return null;
+  q.delete('code-perdu'); q.delete('code-garde');
+  history.replaceState(null, '', `${location.pathname}${q.size ? `?${q}` : ''}`);
+  return c ? { jeton: c, sorte: 'confirmer' as const } : { jeton: a as string, sorte: 'annuler' as const };
 })();
 // Le jeton d'une invitation arrivé dans l'adresse : gardé dans l'onglet, retiré de l'adresse.
 {
@@ -188,6 +199,7 @@ export function ouvrirCabinet(id: string) {
 export function App() {
   const [accueil, setAccueilBrut] = useState<Accueil>(() => {
     if (REINITIALISER) return { ecran: 'nouveau', jeton: REINITIALISER };
+    if (PERDU) return { ecran: 'perdu', ...PERDU };
     if (session.jeton()) return { ecran: 'dedans' };
     const defi = defiEnCours.lire();
     // Un lien d'invitation est le plus souvent ouvert par quelqu'un qui n'a pas encore de compte (un vendeur, une
@@ -429,6 +441,7 @@ export function App() {
       inscription={(v) => { choisirProfil(v); setAccueil({ ecran: 'inscription' }); }} sous={attend ?? sousInvitation('connexion')} key={accueil.email ?? invite?.email ?? ''}
       {...(accueil.email ? { email: accueil.email } : invite ? { email: invite.email } : emailDuClient ? { email: emailDuClient } : duDossier ? { email: duDossier.email } : {})} {...(accueil.note ? { note: accueil.note } : {})} />; break;
     case 'oubli': ecran = <Oubli email={accueil.email} retour={vers({ ecran: 'connexion', email: accueil.email })} />; break;
+    case 'perdu': ecran = <TelephonePerdu jeton={accueil.jeton} sorte={accueil.sorte} retour={vers({ ecran: 'connexion' })} />; break;
     case 'nouveau': ecran = <NouveauMotDePasse jeton={accueil.jeton} fait={() => { session.quitter(); setMoi(null); setAccueil({ ecran: 'connexion' }); }}
       redemander={vers({ ecran: 'oubli', email: '' })} retour={vers({ ecran: 'connexion' })} />; break;
     default:

@@ -282,6 +282,8 @@ export const CLASSEMENT: Record<string, Classe> = {
   'socle.tentative': { classe: 'hors', raison: 'le journal technique des connexions n\'appartient pas à l\'entreprise' },
   'socle.sms_envoye': { classe: 'hors', raison: 'le compte des SMS envoyés à une personne (sa limite par heure et par jour) n\'appartient pas à l\'entreprise' },
   'socle.reinitialisation': { classe: 'hors', raison: 'un lien de mot de passe oublié est un secret de connexion' },
+  // 1.390.350 — le téléphone perdu (0271) : les empreintes de ses deux liens, et une demande qui regarde le compte de la personne.
+  'socle.retrait_code': { classe: 'hors', raison: 'une demande de retrait du code du téléphone est un secret de connexion' },
   'socle.changement_adresse': { classe: 'hors', raison: 'un changement d\'adresse en cours porte un code de connexion, qui est un secret' },
   'socle.file_appareil': { classe: 'hors', raison: 'l\'ordre des gestes d\'un appareil appartient à l\'appareil' },
   // À REVOIR avec la file (étape 2) : les gestes « À reprendre » encore ouverts sont comptés dans

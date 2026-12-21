@@ -91,6 +91,7 @@ import { declarerGestesSupport } from './support/gestes.ts';
 import { routesSauvegardes } from './sauvegardes.ts';
 import { routesSupport } from './support/routes.ts';
 import { relancerLesAbonnements } from './abonnement/relances.ts';
+import { executerRetraitsCode } from './telephone-perdu.ts';
 import { annoncerLesFactures } from './abonnement/courriels.ts';
 import { facturerLesChoix } from './abonnement/facturier.ts';
 import { facturerLesCabinets, routesAbonnementCabinet } from './abonnement/cabinet.ts';
@@ -436,6 +437,17 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
   tourDesRelances();
   const relanceur = setInterval(tourDesRelances, c.relancesMs);
 
+  // (1.390.350, 0271) Le téléphone perdu : chaque heure, les codes dont les 48 heures d'attente sont passées tombent.
+  let retraits: Promise<unknown> = Promise.resolve();
+  let enRetraits = false;
+  const tourDesRetraits = () => {
+    if (enRetraits) return;
+    enRetraits = true;
+    retraits = suivreTour(pool, 'retraits-code', () => executerRetraitsCode(ctx)).catch((e: unknown) => { noterPanne('tâche executerRetraitsCode', e); }).finally(() => { enRetraits = false; });
+  };
+  tourDesRetraits();
+  const retireur = setInterval(tourDesRetraits, c.relancesMs);
+
   // Les périodes payées d'avance qui commencent (0121, l'audit C01) : au démarrage, puis chaque heure, ce qu'elles
   // changent s'applique à leur jour (un client garde au pire une heure de plus ce qu'il avait payé, jamais moins).
   let bascules: Promise<unknown> = Promise.resolve();
@@ -505,7 +517,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
       clearInterval(facteur);
       clearInterval(contrats);
       clearInterval(postier);
-      clearInterval(relanceur);
+      clearInterval(relanceur); clearInterval(retireur);
       clearInterval(facturier);
       clearInterval(basculeur);
       clearInterval(mesureur);
@@ -520,7 +532,7 @@ export async function demarrer(c: Configuration, dependances: { envoyer?: Envoye
       await echeancier;
       await alertes;
       await factures;
-      await relances;
+      await relances; await retraits;
       await bascules;
       await relecture;
       await relectureDemandee;

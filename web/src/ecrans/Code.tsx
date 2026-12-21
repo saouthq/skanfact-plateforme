@@ -31,6 +31,8 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
   const [renvoye, setRenvoye] = useState(false);
   const [perime, setPerime] = useState(false);
   const [restants, setRestants] = useState<number | null>(null);
+  // (1.390.350) Le téléphone perdu, et les codes de secours avec : la question, puis « un lien est parti ».
+  const [perdu, setPerdu] = useState<'question' | 'parti' | null>(null);
   const decompte = useDecompte();
   const sms = defi.methode === 'sms';
 
@@ -56,6 +58,11 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
     try { r = await appeler('POST', '/connexion/code/renvoyer', { defi: defi.defi }); } catch (x) { g.refuser({ texte: phrase(x instanceof ErreurReseau ? 'ecran.erreur_reseau' : 'ecran.erreur_serveur'), champ: null }); return; }
     if (r.statut === 202) { setEnvoi('parti'); setRenvoye(true); setCode(''); decompte.repartir(); } else g.refuser({ ...refusDe(r), champ: null });
   });
+  const demanderLien = () => g.geste(async () => {
+    let r;
+    try { r = await appeler('POST', '/connexion/code/perdu', { defi: defi.defi }); } catch (x) { g.refuser({ texte: phrase(x instanceof ErreurReseau ? 'ecran.erreur_reseau' : 'ecran.erreur_serveur'), champ: null }); return; }
+    if (r.statut === 202) setPerdu('parti'); else g.refuser({ ...refusDe(r), champ: null });
+  });
   // Ce que dit la carte d'un défi par SMS : le numéro où le code est parti, ou pourquoi il n'est pas parti.
   const sousSms = defi.methode !== 'sms' ? null : envoi === 'parti'
     ? <>{titre('ecran.code.sms_parti')} <b data-donnee className="ent-numero">{defi.telephone}</b>. {phrase('ecran.code.sms_valable')}</>
@@ -75,6 +82,25 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
       onSubmit={connecte} pied={<Bouton principal type="submit">{titre('ecran.code.continuer')}</Bouton>} />
   );
 
+  // (1.390.350) Plus de téléphone, plus de codes de secours : un lien à l'adresse du compte, puis 48 heures pendant
+  // lesquelles la personne et sa gérante peuvent tout arrêter. Le support ne retire jamais un code lui-même.
+  if (perdu === 'parti') return (
+    <Carte icone="enveloppe" titre={titre('ecran.perdu.parti_titre')} droite={<button type="button" className="ent-lien" onClick={retour}><Dessin id="retour" />{titre('ecran.code.retour')}</button>}
+      pied={<Bouton principal onClick={retour}>{titre('ecran.code.retour')}</Bouton>}>
+      <p className="ent-message" role="status" id="perdu-parti">{phrase('ecran.perdu.parti')}</p>
+    </Carte>
+  );
+  if (perdu === 'question') return (
+    <Carte icone="telephone" titre={titre('ecran.perdu.titre')} sous={phrase('ecran.perdu.sous')}
+      droite={<button type="button" className="ent-lien" onClick={() => { setPerdu(null); g.effacer(); }}><Dessin id="retour" />{titre('ecran.perdu.revenir')}</button>}
+      onSubmit={() => { void demanderLien(); }}
+      pied={<Bouton principal type="submit" occupe={g.occupe}>{titre('ecran.perdu.bouton')}</Bouton>}>
+      <ol className="ent-perdu" id="perdu-etapes">
+        <li>{phrase('ecran.perdu.etape1')}</li><li>{phrase('ecran.perdu.etape2')}</li><li>{phrase('ecran.perdu.etape3')}</li>
+      </ol>
+    </Carte>
+  );
+
   return (
     <Carte icone={secours ? 'cle' : 'telephone'} titre={titre(secours ? 'ecran.code.titre_secours' : 'ecran.code.titre')}
       sous={secours ? phrase('ecran.code.sous_secours') : sousSms ?? phrase('ecran.code.application')}
@@ -85,6 +111,7 @@ function CodeTelephone({ defi, connecte, retour }: { defi: Exclude<Defi, { metho
         {renvoi}
         <b>{titre(secours ? 'ecran.code.retrouve' : 'ecran.code.perdu')}</b>
         <button type="button" id="code-perdu" className="ent-lien" onClick={() => { setSecours(!secours); setCode(''); g.effacer(); }}>{titre(secours ? 'ecran.code.utiliser_telephone' : 'ecran.code.utiliser_secours')}</button>
+        {secours ? <button type="button" id="code-tout-perdu" className="ent-lien" onClick={() => { setPerdu('question'); g.effacer(); }}>{titre('ecran.perdu.lien')}</button> : null}
       </>}>
       <Champ key={secours ? 'secours' : 'telephone'} classe={`ent-code${secours ? ' secours' : ''}`} libelle={titre(secours ? 'ecran.code.champ_secours' : sms ? 'ecran.code.sms_champ' : 'ecran.code.champ')}
         aide={phrase('ecran.code.champ_aide')} valeur={code} changer={setCode} autoComplete="one-time-code" inputMode={secours ? 'text' : 'numeric'} premier

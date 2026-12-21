@@ -1901,6 +1901,18 @@ export interface BaseDeDonnees {
     sms_envois: Generated<number>;
     sms_le: Date | null;
   };
+  'socle.retrait_code': {
+    id: Generated<string>;
+    utilisateur: string;
+    lien_empreinte: string;
+    annuler_empreinte: string | null;
+    demande_le: Date;
+    lien_expire_le: Date;
+    confirme_le: Date | null;
+    effet_le: Date | null;
+    annule_le: Date | null;
+    fait_le: Date | null;
+  };
   'socle.serie': {
     id: Generated<string>;
     entreprise: string;

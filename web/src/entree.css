@@ -481,3 +481,6 @@ body.dark .ent-etapes-courtes .num { background: var(--e-menthe); color: var(--e
 /* (1.390.36, issue 4 ENTREE-18) Le message passager et la bulle « i » vivent hors de .ent (au bout de la page) : ils
    gardaient la police du système au milieu d'écrans en Instrument Sans. Ils prennent celle de l'entrée. */
 #toast, #info-pop { font-family: 'Instrument Sans Variable', 'Segoe UI', system-ui, sans-serif; }
+
+/* (1.390.350) Le téléphone perdu : les trois temps, numérotés. */
+.ent-perdu { margin: 0; padding-inline-start: 22px; display: flex; flex-direction: column; gap: 10px; color: var(--e-encre); font-size: 15px; line-height: 1.5; }

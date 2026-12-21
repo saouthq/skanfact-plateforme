@@ -37331,6 +37331,36 @@ prouver $'V15A Annuler ne remet pas l attestation dans la liste' modules/socle/e
 prouver $'V15B Imprimer depuis la liste rouvre la fenêtre de l attestation' modules/socle/ecrans/entreprise/app-1.js \
   $'if (opts && opts.direct) return exporter(null);' $'if (false) return exporter(null);' \
   $'T28 (1.390.349)'
+prouver $'V15C deux demandes de retrait du code à la fois' base/migrations/0271_telephone_perdu.sql \
+  $'  if exists (select 1 from socle.retrait_code r where r.utilisateur = v_u and r.annule_le is null and r.fait_le is null' $'  if false and exists (select 1 from socle.retrait_code r where r.utilisateur = v_u and r.annule_le is null and r.fait_le is null' \
+  $'une demande à la fois'
+prouver $'V15D plus de trois demandes de retrait par jour' base/migrations/0271_telephone_perdu.sql \
+  $"> p_maintenant - interval '1 day') >= 3 then return;" $"> p_maintenant - interval '1 day') >= 30 then return;" \
+  $'trois demandes par jour au plus'
+prouver $'V15E le code retiré avant les 48 heures' base/migrations/0271_telephone_perdu.sql \
+  $'where effet_le <= p_maintenant and fait_le is null and annule_le is null order by effet_le' $"where effet_le <= p_maintenant + interval '2 days' and fait_le is null and annule_le is null order by effet_le" \
+  $'confirmée, 48 heures courent'
+prouver $'V15F la demande arrêtée retire quand même le code' base/migrations/0271_telephone_perdu.sql \
+  $'where effet_le <= p_maintenant and fait_le is null and annule_le is null order by effet_le' $'where effet_le <= p_maintenant and fait_le is null order by effet_le' \
+  $'la gérante arrête la demande faite en son nom'
+prouver $'V15G la gérante n est pas prévenue' base/migrations/0271_telephone_perdu.sql \
+  $'and m.actif and m.entreprise is not null and p.utilisateur <> r.utilisateur;' $'and m.actif and m.entreprise is not null and false;' \
+  $'confirmée, 48 heures courent'
+prouver $'V15H les codes de secours survivent au retrait' base/migrations/0271_telephone_perdu.sql \
+  $'    delete from socle.code_secours where utilisateur = r.utilisateur;' $'    perform 1;' \
+  $'confirmée, 48 heures courent'
+prouver $'V15I le compte sans aucun code après le retrait' base/migrations/0271_telephone_perdu.sql \
+  $', code_courriel = true where id = r.utilisateur;' $' where id = r.utilisateur;' \
+  $'confirmée, 48 heures courent'
+prouver $'V15J le geste proposé avant le code de secours' web/src/ecrans/Code.tsx \
+  $'{secours ? <button type="button" id="code-tout-perdu"' $'{true ? <button type="button" id="code-tout-perdu"' \
+  $'le téléphone perdu, et les codes de secours avec (1.390.350)'
+prouver $'V15K le lien périmé se dit dans un message qui s efface' web/src/ecrans/TelephonePerdu.tsx \
+  $'setRefus(refusDe(r).texte);' $'void refusDe(r);' \
+  $'le téléphone perdu, et les codes de secours avec (1.390.350)'
+prouver $'V15L le jeton du lien reste dans l adresse' web/src/App.tsx \
+  $"  q.delete('code-perdu'); q.delete('code-garde');" $'  void 0;' \
+  $'le téléphone perdu, et les codes de secours avec (1.390.350)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

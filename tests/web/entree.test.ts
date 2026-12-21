@@ -722,4 +722,47 @@ describe('l\'entrée refaite, à la souris', () => {
     expect(await q.evaluate(() => document.body.classList.contains('dark'))).toBe(false);
     await q.context().close();
   }, 120_000);
+  it('le téléphone perdu, et les codes de secours avec (1.390.350) : depuis l\'écran du code, un lien part ; ouvert, il se confirme d\'un clic ; « Arrêter la demande » arrête tout, une fois', async () => {
+    const { email, jeton } = await personne();
+    expect((await api('POST', '/moi/code', jeton, { methode: 'application' })).cle).toBeTruthy();
+    const q = await page();
+    await q.goto(serveur.adresse);
+    await champ(q, 'ecran.connexion.email').fill(email);
+    await champ(q, 'ecran.connexion.mot_de_passe').fill(MDP_PERSONNE);
+    await bouton(q, 'ecran.connexion.bouton').click();
+    await ecran(q, 'ecran.code.titre');
+    // Le geste ne se propose qu'une fois sur le code de secours : qui a encore ses codes n'en a pas besoin.
+    expect(await q.locator('#code-tout-perdu').count()).toBe(0);
+    await q.locator('#code-perdu').click();
+    await q.locator('#code-tout-perdu').click();
+    await ecran(q, 'ecran.perdu.titre');
+    expect(await q.locator('#perdu-etapes li').allInnerTexts()).toEqual([phrase('ecran.perdu.etape1'), phrase('ecran.perdu.etape2'), phrase('ecran.perdu.etape3')]);
+    await q.screenshot({ path: path.join(PHOTOS, 'entree-telephone-perdu.png') });
+    const avant = partis.length;
+    await bouton(q, 'ecran.perdu.bouton').click();
+    await ecran(q, 'ecran.perdu.parti_titre');
+    expect(partis.slice(avant).map((m) => m.a)).toEqual([email]);
+    const lienDe = (param: string) => new RegExp(`https?://[^\\s]+\\?${param}=[A-Za-z0-9_-]+`).exec(partis.filter((m) => m.a === email).at(-1)?.texte ?? '')?.[0] ?? '';
+    // Le lien ouvert ne décide rien seul : il faut le clic. Il quitte l'adresse aussitôt.
+    await q.goto(lienDe('code-perdu').replace(/^https?:\/\/[^/]+/, serveur.adresse));
+    await ecran(q, 'ecran.perdu.confirmer_titre');
+    expect(q.url()).not.toContain('code-perdu');
+    await q.screenshot({ path: path.join(PHOTOS, 'entree-telephone-perdu-confirmer.png') });
+    await bouton(q, 'ecran.perdu.confirmer_bouton').click();
+    await ecran(q, 'ecran.perdu.confirme_titre');
+    expect(await q.locator('#perdu-fait').innerText()).toMatch(/^Le code sera retiré de ton compte le \d{2}\/\d{2}\/\d{4} à \d{2}:\d{2}/);
+    const arreter = lienDe('code-garde').replace(/^https?:\/\/[^/]+/, serveur.adresse);
+    await q.goto(arreter);
+    await ecran(q, 'ecran.perdu.annuler_titre');
+    await bouton(q, 'ecran.perdu.annuler_bouton').click();
+    await ecran(q, 'ecran.perdu.annule_titre');
+    expect((await api('GET', '/moi', jeton)).code_methode).toBe('application');
+    // Une seconde fois : il n'y a plus rien à arrêter, la carte le dit et ne garde que le retour.
+    await q.goto(arreter);
+    await ecran(q, 'ecran.perdu.annuler_titre');
+    await bouton(q, 'ecran.perdu.annuler_bouton').click();
+    await expect.poll(() => q.locator('#perdu-refus').innerText().catch(() => '')).toBe(phrase('perdu.annulation_perimee'));
+    expect(await bouton(q, 'ecran.perdu.annuler_bouton').count()).toBe(0);
+    await q.context().close();
+  }, 120_000);
 });

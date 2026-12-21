@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import type { Route } from '../app.ts';
 import type { Transaction } from '../base.ts';
+import { annulerRetraitCode, ATTENTE_HEURES, confirmerRetraitCode, demanderRetraitCode } from '../telephone-perdu.ts';
 import { connecter, corrigerAdresse, deconnecter, demanderReinitialisation, envoyerCodeReinitialisation, essayerCode, inscrire, lireReinitialisation, mettreEnPlaceCode, reinitialiser, renvoyerCode, revoquerAppareil, validerCode, type Contexte } from '../connexion.ts';
 import { enMots, envoyerInvitation, etatVu, lienApplication, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
 import { prevenirDeLaDemande, prevenirDuRefus, type DemandeEcrite } from '../demande-acces.ts';
@@ -133,6 +134,33 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     traiter: async ({ corps }) => {
       const r = await renvoyerCode(ctx, corps.defi);
       return r.ok ? { statut: 202, corps: { ok: true } } : { statut: 409, corps: { motif: r.motif } };
+    },
+  });
+  // (1.390.350, 0271) Le téléphone perdu, et ses codes de secours avec : la demande depuis l'écran du code (le défi prouve
+  // le mot de passe ; la réponse est la même, que le lien parte ou non), la confirmation depuis le lien, l'arrêt depuis
+  // « Ce n'est pas moi ». Le code ne tombe que 48 heures après la confirmation (`executerRetraitsCode`, chaque heure).
+  ajouter({
+    methode: 'POST', chemin: '/connexion/code/perdu', geste: 'public',
+    corps: z.object({ defi: uuid }),
+    traiter: async ({ corps }) => {
+      const r = await demanderRetraitCode(ctx, corps.defi);
+      return r.ok ? { statut: 202, corps: { ok: true } } : { statut: 409, corps: { motif: r.motif } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/connexion/code/perdu/confirmer', geste: 'public',
+    corps: z.object({ jeton: z.string().min(20).max(100) }),
+    traiter: async ({ corps }) => {
+      const r = await confirmerRetraitCode(ctx, corps.jeton);
+      return r.ok ? { corps: { ok: true, effet: r.effet.toISOString(), heures: ATTENTE_HEURES } } : { statut: 409, corps: { motif: r.motif } };
+    },
+  });
+  ajouter({
+    methode: 'POST', chemin: '/connexion/code/perdu/annuler', geste: 'public',
+    corps: z.object({ jeton: z.string().min(20).max(100) }),
+    traiter: async ({ corps }) => {
+      const r = await annulerRetraitCode(ctx, corps.jeton);
+      return r.ok ? { corps: { ok: true } } : { statut: 409, corps: { motif: r.motif } };
     },
   });
   // « Ce n'est pas ton adresse ? La corriger » : pendant le défi de l'inscription (0076).
