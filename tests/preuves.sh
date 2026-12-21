@@ -35113,7 +35113,7 @@ prouver $'V15U : la page qui arrive ferme la palette ouverte sur elle' modules/s
 prouver $'V15V : le plan du serveur ignore les comptes du cabinet' serveur/compta/plan.ts \
   $'planAvecLeCabinet(planDeLEntreprise(estObjet(reglage) ? reglage : null), duCabinet)' $'planDeLEntreprise(estObjet(reglage) ? reglage : null)' \
   $'Dar Jerba confie sa comptabilit'
-prouver $'V15W : les comptes du cabinet sans la comptabilité confiée' base/migrations/0272_comptes_du_cabinet.sql \
+prouver $'V15W : les comptes du cabinet sans la comptabilité confiée' base/migrations/0273_comptes_du_cabinet_horloge.sql \
   $' and d.statut = \'actif\' and \'comptabilite\' = any(d.perimetre)' $' and d.statut = \'actif\'' \
   $'Dar Jerba confie sa comptabilit'
 prouver $'V15X : la fiche du cabinet changée, le brouillard pas réécrit' serveur/cabinet/routes.ts \
