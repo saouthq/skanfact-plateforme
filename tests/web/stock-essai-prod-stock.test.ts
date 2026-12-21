@@ -225,4 +225,69 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
+
+  // (1.390.356, essai C) « Un seul article par transfert » : le réassort d'un magasin en porte plusieurs. Depuis Stock, la
+  // fenêtre prend une ligne par article ; tout se vérifie avant d'écrire (une ligne refusée n'en laisse passer aucune) ;
+  // un article en double se dit.
+  it('Walid transfère deux articles d\'un coup vers le dépôt principal ; trop demandé sur une ligne, rien ne part', async () => {
+    const auj = jourTunis();
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'catalog', cle: 'dj32', rang: 1, revision: null, contenu: { id: 'dj32', label: 'Disjoncteur 32 A', unit: 'pièce', unitPrice: { '~n': '29.9' }, vatRate: 19, tracked: true } },
+      { collection: 'purchases', cle: 'p2', rang: 1, revision: null, contenu: { id: 'p2', kind: 'facture', number: 'FA-7790', date: auj, supplierId: 's1', currency: 'DT', category: 'Achats de marchandises',
+        fees: 0, withholdingRate: 0, depotId: 'sakiet', createdAt: Date.now(), lines: [{ label: 'Disjoncteur 32 A', description: '', unit: 'pièce', vatRate: 19, itemId: 'dj32', qty: 50, unitPrice: { '~n': '21.12' }, destination: 'stock' }] } },
+    ] })).statut).toBe(200);
+    const cx = await contexte();
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/stock');
+    const transferts = async () => (((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
+      .filter((o) => o.collection === 'stockAdjustments' && o.contenu.source === 'transfert')).length;
+    const avant = await transferts();
+    await p.locator('#st-transfert').click({ timeout: 15_000 });
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fen.locator('h2').innerText().then(net), { timeout: 10_000 }).toBe('Transférer de la marchandise');
+    await fen.locator('select[name=de]').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
+    await fen.locator('select[name=vers]').selectOption({ label: 'Dépôt principal' });
+    const article = async (i: number, nom: string) => {
+      await fen.locator(`[data-combo=item${i}] .combo-btn`).click();
+      await fen.locator(`[data-combo=item${i}] .combo-it`).filter({ hasText: nom }).first().click();
+    };
+    await article(0, 'Disjoncteur 16 A');
+    await expect.poll(() => fen.locator('[data-dispo="0"]').innerText().then(net)).toMatch(/^Entrepôt Sakiet Ezzit en a \d+ pièces/);
+    const sakiet16 = Number(/en a (\d+) pièces/.exec(net(await fen.locator('[data-dispo="0"]').innerText()))?.[1]);
+    await fen.locator('input[name=qty0]').fill('10');
+    await fen.locator('#tr-plus').click();
+    await article(1, 'Disjoncteur 32 A');
+    await expect.poll(() => fen.locator('[data-dispo="1"]').innerText().then(net)).toBe(`Entrepôt Sakiet Ezzit en a 50 pièces le ${fr(auj)}.`);
+    // 60 de la seconde : Sakiet n'en a que 50, et RIEN ne part (pas même les 10 de la première).
+    await fen.locator('input[name=qty1]').fill('60');
+    await fen.locator('#tr-ok').click();
+    await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 5_000 }).toBe(1);
+    await expect.poll(async () => net(await fen.innerText()), { timeout: 5_000 }).toContain('Disjoncteur 32 A :');
+    await p.waitForTimeout(500);
+    expect(await transferts()).toBe(avant);
+    // La même ligne deux fois : on le dit, au lieu de vérifier chacune contre un stock qui ne compte pas l'autre.
+    await fen.locator('#tr-plus').click();
+    await article(2, 'Disjoncteur 16 A');
+    await fen.locator('input[name=qty2]').fill('1');
+    await fen.locator('#tr-ok').click();
+    await expect.poll(async () => net(await fen.innerText()), { timeout: 5_000 }).toContain('« Disjoncteur 16 A » est déjà sur une autre ligne');
+    // La ligne en trop se retire ; 30 au lieu de 60, et les deux partent ensemble.
+    await fen.locator('[data-retirer="2"]').click();
+    expect(await fen.locator('[data-ligne]').count()).toBe(2);
+    await fen.locator('input[name=qty1]').fill('30');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-transfert-lignes.png') });
+    await fen.locator('#tr-ok').click();
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 })
+      .toBe('Transfert enregistré : 2 articles, d\'Entrepôt Sakiet Ezzit vers Dépôt principal.');
+    await expect.poll(transferts, { timeout: 15_000 }).toBe(avant + 4);
+    await p.locator('#st-tabs button[data-tab="etat"]').click();
+    await p.locator('#st-depot').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
+    await expect.poll(async () => net(await p.locator('#st-body tr[data-iid="dj32"]').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Disjoncteur 32 A .*\b20 pièces 50 pièces /);
+    // Ce que Sakiet Ezzit avait, moins les 10 partis (les autres tests de ce fichier font varier le reste).
+    expect(net(await p.locator('#st-body tr[data-iid="dj16"]').innerText())).toMatch(new RegExp(`^Disjoncteur 16 A .*\\b${sakiet16 - 10} pièces `));
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });

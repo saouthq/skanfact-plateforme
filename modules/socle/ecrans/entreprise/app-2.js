@@ -49,43 +49,78 @@
     const fixe = itemId ? (data.catalog || []).find(c => c.id === itemId) || null : null;
     if (!fixe && !items.length) return toast('Aucun article n\'est suivi en stock : il n\'y a rien à transférer.', true);
     const opts = sel => deps.map(d => `<option value="${h(d.id)}" ${d.id === sel ? 'selected' : ''}>${h(d.nom)}</option>`).join('');
+    // (1.390.356, essai C) Depuis Stock, un transfert porte PLUSIEURS articles (le réassort d'un magasin) : une ligne par
+    // article, chacune avec ce que le dépôt de départ en a. Depuis la fiche d'un article ou une alerte, il reste sur lui.
+    const choix = items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label }));
+    const ligneHtml = i => `<div class="tr-ligne" data-ligne="${i}"><div class="field obligatoire">${i ? '' : lbl('Article', 'stk.adjustItem')}${combo({ name: `item${i}`, value: '', items: choix, placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}</div>
+        <label class="field">${i ? '' : 'Quantité'}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty${i}" class="num" aria-label="Quantité, ligne ${i + 1}"></label>
+        <small class="muted trf-dispo" data-dispo="${i}"></small>${i ? `<button type="button" class="btn btn-sm btn-ghost" data-retirer="${i}" aria-label="Retirer la ligne ${i + 1}" title="Retirer cette ligne">×</button>` : ''}</div>`;
+    let nLignes = 1;
     modal(`<h2>${fixe ? `Transférer « ${h(fixe.label)} »` : 'Transférer de la marchandise'}</h2>
       <form id="tr-form" class="grid-2" onsubmit="return false">
-        ${fixe ? '' : `<div class="field span-2 obligatoire">${lbl('Article', 'stk.adjustItem')}${combo({ name: 'itemId', value: '', items: items.map(c => ({ v: c.id, label: c.label, sub: c.unit || '', text: c.label })), placeholder: '— Choisir un article —', search: 'Rechercher un article…' })}</div>`}
         <label class="field">De<select name="de">${opts((pre && pre.de) || deps[0].id)}</select></label>
         <label class="field">Vers<select name="vers">${opts((pre && pre.vers) || deps[1].id)}</select></label>
-        <label class="field">Quantité${fixe && fixe.unit ? ` (${h(fixe.unit)})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>
+        ${fixe ? `<label class="field">Quantité${fixe.unit ? ` (${h(fixe.unit)})` : ''}<input type="text" inputmode="decimal" data-montant autocomplete="off" name="qty" class="num" value="${pre && pre.qty ? h(frChiffre(pre.qty)) : ''}"></label>` : ''}
         ${dateFieldHtml('Date', 'date', C.today())}
-        ${/* (essai « stock », 14/12/2026) Ce que le dépôt de départ a, lu avant de taper : on ne découvrait le manque qu'au refus. */''}
-        <p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>
+        ${fixe ? '<p class="span-2 small muted" id="tr-dispo" style="margin:0"></p>' : `<div class="span-2" id="tr-lignes">${ligneHtml(0)}</div>
+        <div class="span-2"><button type="button" class="btn btn-sm" id="tr-plus">+ Un autre article</button></div>`}
         <label class="field span-2">Note (optionnel)<input type="text" name="note" placeholder="Réassort du magasin"></label>
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="tr-ok">Transférer</button></div>`,
     (root, fermer) => {
-      if (!fixe) bindCombo($('[data-combo=itemId]', root), { items: items.map(c => ({ v: c.id, label: c.label, text: c.label })), placeholder: '— Choisir un article —' });
+      const lier = i => bindCombo($(`[data-combo=item${i}]`, root), { items: choix.map(c => ({ v: c.v, label: c.label, text: c.text })), placeholder: '— Choisir un article —' });
+      if (!fixe) lier(0);
+      // Ce que le dépôt de départ a, lu avant de taper (essai « stock », 14/12/2026) : on ne découvrait le manque qu'au refus.
+      const qteDe = (art, v) => (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
+      const dit = (art, v) => { const q = qteDe(art, v); return `${h(C.nomDepot(data, v.de))} en a <b>${pct(q)}${art.unit ? ' ' + h(C.uniteAccordee(q, art.unit)) : ''}</b> le ${C.fmtDate(v.date || C.today())}.`; };
+      const presentes = () => $$('[data-ligne]', root).map(el => Number(el.dataset.ligne));
       const dispo = () => {
         const v = formValues($('#tr-form', root));
-        const art = fixe || (data.catalog || []).find(c => c.id === v.itemId);
-        const el = $('#tr-dispo', root); if (!el) return;
-        if (!art) { el.textContent = 'Choisis l\'article : son stock dans chaque dépôt s\'affiche ici.'; return; }
-        const q = (C.stockParDepot(data, art.id, v.date || C.today()).find(x => x.depotId === v.de) || { qty: 0 }).qty;
-        el.innerHTML = `${h(C.nomDepot(data, v.de))} en a <b>${pct(q)}${art.unit ? ' ' + h(C.uniteAccordee(q, art.unit)) : ''}</b> le ${C.fmtDate(v.date || C.today())}.`;
+        if (fixe) { const el = $('#tr-dispo', root); if (el) el.innerHTML = dit(fixe, v); return; }
+        for (const i of presentes()) {
+          const el = $(`[data-dispo="${i}"]`, root), art = (data.catalog || []).find(c => c.id === v[`item${i}`]);
+          if (el) el.innerHTML = art ? dit(art, v) : i ? '' : 'Choisis l\'article : son stock dans le dépôt de départ s\'affiche ici.';
+        }
       };
       $('#tr-form', root).addEventListener('change', dispo);
       $('#tr-form', root).addEventListener('input', dispo);
+      // Une ligne ajoutée par erreur se retire (la première reste) ; les lignes se lisent d'après ce qui est à l'écran.
+      $('#tr-form', root).addEventListener('click', e => {
+        const b = e.target && e.target.closest && e.target.closest('[data-retirer]');
+        if (b) { const l = b.closest('[data-ligne]'); if (l) l.remove(); }
+      });
+      if ($('#tr-plus', root)) $('#tr-plus', root).onclick = () => {
+        $('#tr-lignes', root).insertAdjacentHTML('beforeend', ligneHtml(nLignes));
+        lier(nLignes);
+        nLignes++;
+        const champ = $(`[data-combo=item${nLignes - 1}] input`, root);
+        if (champ) champ.focus();
+      };
       dispo();
       $('#tr-ok', root).onclick = () => {
         const v = formValues($('#tr-form', root));
-        const id = fixe ? fixe.id : v.itemId;
-        if (!id) return refus($('[name=itemId]', root), 'Choisis l\'article à transférer.');
-        const r = C.transfertStock(data, { id: C.uid(), itemId: id, de: v.de, vers: v.vers, qty: v.qty, date: v.date || C.today(), note: String(v.note || '').trim() });
-        if (r.erreur) return toast(r.erreur, true);
+        const lignes = fixe ? [{ i: 0, itemId: fixe.id, qty: v.qty }]
+          : presentes().map(i => ({ i, itemId: v[`item${i}`], qty: v[`qty${i}`] })).filter(l => l.itemId || String(l.qty || '').trim());
+        if (!lignes.length || !lignes[0].itemId) return refus($(`[name=${fixe ? 'qty' : 'item0'}]`, root), 'Choisis l\'article à transférer.');
+        const sansArticle = lignes.find(l => !l.itemId);
+        if (sansArticle) return refus($(`[name=item${sansArticle.i}]`, root), `Ligne ${sansArticle.i + 1} : choisis l'article, ou vide sa quantité.`);
+        const vus = new Set();
+        const double = lignes.find(l => vus.has(l.itemId) || !vus.add(l.itemId));
+        if (double) return refus($(`[name=item${double.i}]`, root), `« ${((data.catalog || []).find(c => c.id === double.itemId) || {}).label || 'Cet article'} » est déjà sur une autre ligne : additionne les quantités sur une seule.`);
+        // Tout se vérifie AVANT d'écrire : une ligne refusée n'en laisse passer aucune (pas de transfert à moitié fait).
+        const note = String(v.note || '').trim(), date = v.date || C.today();
+        const faits = [];
+        for (const l of lignes) {
+          const r = C.transfertStock(data, { id: C.uid(), itemId: l.itemId, de: v.de, vers: v.vers, qty: l.qty, date, note });
+          const art = (data.catalog || []).find(c => c.id === l.itemId) || {};
+          if (r.erreur) return refus($(`[name=${fixe ? 'qty' : 'qty' + l.i}]`, root), lignes.length > 1 ? `${art.label || `Ligne ${l.i + 1}`} : ${r.erreur}` : r.erreur);
+          faits.push({ r, art });
+        }
         data.stockAdjustments = data.stockAdjustments || [];
-        r.ajustements.forEach(a => data.stockAdjustments.push(a));
+        faits.forEach(f => f.r.ajustements.forEach(a => data.stockAdjustments.push(a)));
         // (essai « stock ») Le message nomme l'article et l'unité, et élide (« d'Entrepôt », pas « de Entrepôt »).
-        const art = (data.catalog || []).find(c => c.id === id) || {};
-        const qte = r.ajustements[1].qty;
-        save(true); fermer(); toast(`Transfert enregistré : ${art.label || 'l\'article'}, ${pct(qte)}${art.unit ? ' ' + C.uniteAccordee(qte, art.unit) : ''}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);
+        const quoi = faits.length > 1 ? `${faits.length} articles` : (({ r, art }) => { const qte = r.ajustements[1].qty; return `${art.label || 'l\'article'}, ${pct(qte)}${art.unit ? ' ' + C.uniteAccordee(qte, art.unit) : ''}`; })(faits[0]);
+        save(true); fermer(); toast(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);
         if (done) done();
       };
     });

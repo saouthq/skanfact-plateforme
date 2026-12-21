@@ -4936,7 +4936,7 @@ prouver "le dépôt choisi sur la réception oublié" modules/socle/ecrans/entre
 " "" \
   "$DPW"
 prouver "un transfert qui ne s'enregistre pas" modules/socle/ecrans/entreprise/app-2.js \
-  "        r.ajustements.forEach(a => data.stockAdjustments.push(a));" "" \
+  "        faits.forEach(f => f.r.ajustements.forEach(a => data.stockAdjustments.push(a)));" "" \
   "$DPW"
 prouver "la moitié d'un transfert supprimée seule" modules/socle/ecrans/entreprise/app-2.js \
   "    const ids = paire.length > 1 ? paire.map(x => x.id) : [id];" "    const ids = [id];" \
@@ -35160,6 +35160,20 @@ prouver $'V16J : le nom du fichier d un dépôt perd ses lettres accentuées' mo
   $"C.nomDepot(data, dep).normalize('NFD')" $"C.nomDepot(data, dep)" \
   $'l\'entrepôt principal à −27'
 
+# (1.390.356, essai C) Le transfert entre dépôts à plusieurs articles, vérifié en entier avant d'écrire.
+prouver $'V16K : une ligne refusée laisse passer les précédentes' modules/socle/ecrans/entreprise/app-2.js \
+  $'          faits.push({ r, art });' $'          faits.push({ r, art }); r.ajustements.forEach(a => (data.stockAdjustments = data.stockAdjustments || []).push(a));' \
+  $'Walid transfère deux articles d\'un coup'
+prouver $'V16L : le même article sur deux lignes, sans un mot' modules/socle/ecrans/entreprise/app-2.js \
+  $'        const double = lignes.find(l => vus.has(l.itemId) || !vus.add(l.itemId));' $'        const double = null;' \
+  $'Walid transfère deux articles d\'un coup'
+prouver $'V16M : le transfert ne prend que la première ligne' modules/socle/ecrans/entreprise/app-2.js \
+  $'          : presentes().map(i => ({ i, itemId:' $'          : [0].map(i => ({ i, itemId:' \
+  $'Walid transfère deux articles d\'un coup'
+prouver $'V16N : une ligne en trop ne se retire pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (b) { const l = b.closest(\'[data-ligne]\'); if (l) l.remove(); }' $'if (b) { const l = b.closest(\'[data-ligne]\'); if (l && false) l.remove(); }' \
+  $'Walid transfère deux articles d\'un coup'
+
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
   "const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);" "const effacer = useCallback(() => { setFaute(null); }, []);" \
@@ -36042,8 +36056,8 @@ prouver $'V10ZK la valeur filtrée sur un dépôt est celle du total' modules/so
   $'const valeur = r => Math.max(0, r.value);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ecrans/entreprise/app-2.js \
-  $'toast(`Transfert enregistré : ${art.label || \'l\\\'article\'}, ${pct(qte)}${art.unit ? \' \' + C.uniteAccordee(qte, art.unit) : \'\'}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);' \
-  $'toast(`Transféré : ${pct(Number(v.qty))} de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
+  $'toast(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);' \
+  $'toast(`Transféré : de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
   $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      especes(mode);\n      if (touche) return;' \

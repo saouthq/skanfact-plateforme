@@ -131,11 +131,11 @@ describe('le stock par dépôt et les transferts, à la souris', () => {
     await p.locator('#st-transfert').click({ timeout: 15_000 });
     const tf = p.locator('#modal-root .modal').last();
     await expect.poll(() => tf.locator('h2').innerText().then(net), { timeout: 10_000 }).toBe('Transférer de la marchandise');
-    await tf.locator('[data-combo=itemId] .combo-btn').click();
+    await tf.locator('[data-combo=item0] .combo-btn').click();
     await tf.locator('.combo-it').filter({ hasText: 'Ciment gris 50 kg' }).first().click();
     await tf.locator('select[name=de]').selectOption({ label: 'Magasin de Sfax' });
     await tf.locator('select[name=vers]').selectOption({ label: 'Magasin de Tunis' });
-    await tf.locator('input[name=qty]').fill('8');
+    await tf.locator('input[name=qty0]').fill('8');
     await tf.locator('#tr-ok').click();
     await expect.poll(() => p.locator('#modal-root .modal').count(), { timeout: 10_000 }).toBe(0);
     await p.locator('#st-tabs button[data-tab="etat"]').click();

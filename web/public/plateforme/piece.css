@@ -1835,3 +1835,12 @@
 .vs-item .badge { flex-shrink: 0; white-space: nowrap; }
 
 .pile-encours #pile-dossier { justify-self: start; }
+
+/* (1.390.356, essai C) Le transfert à plusieurs articles : une rangée par article (l'article, la quantité, « × »), ce que
+   le dépôt de départ en a juste dessous. */
+#tr-lignes { display: flex; flex-direction: column; gap: 10px; }
+.tr-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 9em 32px; gap: 4px 12px; align-items: end; }
+.tr-ligne > .field { margin: 0; min-width: 0; }
+.tr-ligne .trf-dispo { grid-column: 1 / -1; grid-row: 2; }
+.tr-ligne [data-retirer] { grid-column: 3; grid-row: 1; align-self: end; width: 32px; height: 38px; padding: 0; }
+@media (max-width: 560px) { .tr-ligne { grid-template-columns: minmax(0, 1fr) 6.5em 32px; } }
