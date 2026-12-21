@@ -37268,6 +37268,18 @@ prouver $'V14F l écriture d une opération à un seul tiers ne nomme pas sa fic
 prouver $'V14G la base refuse l origine d un encaissement d avant' base/migrations/0270_encaissement_avant.sql \
   $", 'encaissement_avant'));" $"));" \
   $'l\'encaissement d\'une facture d\'avant'
+prouver $'V14H le serveur écrit le mouvement vers un client sans nommer sa fiche' serveur/compta/mouvements.ts \
+  $'if (duTiers.sorte) tiers = fiche;' $'if (duTiers.sorte) tiers = null;' \
+  $'le mouvement qui nomme un client ou un fournisseur'
+prouver $'V14I la v10 écrit le mouvement vers un client au 411 nu' modules/socle/moteur/core-2.js \
+  $'const duTiers = !jVers && m.tiersId && (choisi === acc.clients' $'const duTiers = false && (choisi === acc.clients' \
+  $'le mouvement qui nomme un client ou un fournisseur'
+prouver $'V14J un mouvement au 411 enregistré sans client' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (cptTiers && !v.tiersId) return refus' $'if (cptTiers && !v.tiersId && false) return refus' \
+  $'T35 (1.390.345)'
+prouver $'V14K le choix du client caché au 411 d un mouvement' modules/socle/ecrans/entreprise/app-2.js \
+  $"\$('#mf-tiers', root).hidden = !sorte;" $"\$('#mf-tiers', root).hidden = true;" \
+  $'T35 (1.390.345)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

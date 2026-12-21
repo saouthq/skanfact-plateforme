@@ -35,6 +35,10 @@ const f118 = { id: 'va-118', number: 'F-118', date: '2026-11-12', dueDate: '2026
   { id: 'r1', date: '2027-01-08', amount: 846.275, method: 'virement', reference: 'VIR 4471', accountId: 'bq' },
   { id: 'r2', date: '2027-01-20', amount: 1000, method: 'especes', reference: '', accountId: 'cs' }] };
 
+// (1.390.345) Le Café règle à la banque la créance reprise ; la Droguerie est payée en espèces de ce qu'on lui devait.
+const mouvements = [
+  { id: 'mv-cafe', date: '2027-01-10', kind: 'autre-entree', amount: 312.6, accountId: 'bq', method: 'virement', label: 'Le Café règle sa créance reprise', reference: 'VIR 4490', compte: '411', tiersId: 'c-cafe', tiers: 'Café Errachid' },
+  { id: 'mv-dro', date: '2027-01-12', kind: 'autre-sortie', amount: 733.475, accountId: 'cs', method: 'especes', label: 'Solde de la Droguerie', reference: '', compte: '401', tiersId: 'f-dro', tiers: 'Droguerie du Sahel' }];
 const changements = (): Changement[] => [
   { collection: '_racine', cle: 'auxiliaires', rang: 0, revision: null, contenu: true },
   ...clients.map((c, rang) => ({ collection: 'clients', cle: c.id, rang, revision: null, contenu: c })),
@@ -42,8 +46,9 @@ const changements = (): Changement[] => [
   ...comptes.map((c, rang) => ({ collection: 'accounts', cle: c.id, rang, revision: null, contenu: c })),
   ...[reprise, seule].map((o, rang) => ({ collection: 'ecrituresOD', cle: o.id, rang, revision: null, contenu: encoder(o) })),
   { collection: 'ventesAvant', cle: f118.id, rang: 0, revision: null, contenu: encoder(f118) },
+  ...mouvements.map((m, rang) => ({ collection: 'movements', cle: m.id, rang, revision: null, contenu: encoder(m) })),
 ];
-const donnees = (avant = f118) => ({ company: societe, auxiliaires: true, clients, suppliers: fournisseurs, accounts: comptes, documents: [], purchases: [], movements: [],
+const donnees = (avant = f118) => ({ company: societe, auxiliaires: true, clients, suppliers: fournisseurs, accounts: comptes, documents: [], purchases: [], movements: mouvements,
   ecrituresOD: [reprise, seule], ventesAvant: [avant] });
 
 const tenues = async (e: string, types: string[]) => (await admin.query(`select e.journal, e.date_ecriture::text date, e.piece, e.origine_type, t.ref_v10 tiers, l.compte, l.debit::text debit, l.credit::text credit, l.libelle ligne
@@ -94,5 +99,13 @@ describe('les reprises dans les livres du serveur, contre la v10 (1.390.344)', (
     const t2 = await tenues(ent, ['encaissement_avant']);
     expect(lues(t2)).toEqual(attendues(avant(core.journalEntries(donnees(sans), societe, {}, { sections: ['encaissements'] }))));
     expect(t2.map((l) => l.date)).toEqual(['2027-01-08', '2027-01-08']);
+  }, 240_000);
+
+  it('(1.390.345) le mouvement qui nomme un client ou un fournisseur : son compte auxiliaire et sa fiche, comme la v10', async () => {
+    await pret();
+    const t = await tenues(ent, ['mouvement']);
+    expect(lues(t)).toEqual(attendues(core.journalEntries(donnees(), societe, {}, { sections: ['tresorerie'] })));
+    expect(t.map((l) => `${l.date} ${l.journal} ${l.compte} ${l.debit}/${l.credit} ${l.tiers}`)).toEqual([
+      '2027-01-10 BQ 411002 0/312600 c-cafe', '2027-01-10 BQ 532 312600/0 c-cafe', '2027-01-12 CA 401003 733475/0 f-dro', '2027-01-12 CA 54 0/733475 f-dro']);
   }, 240_000);
 });

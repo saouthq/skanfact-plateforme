@@ -15,7 +15,8 @@ import type { Plan } from '../../moteur/comptes.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { aVraimentChange, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
 import { ecrireFamille, libelle, type EcritureAEcrire } from './ecrire.ts';
-import { journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
+import { compteDuTiersV10, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
+import { ficheDuTiersV10 } from './tiers-v10.ts';
 import './textes.ts';
 
 // Les natures de la v10 (`MOVE_KINDS` et `MOVE_ACCOUNTS`, core.js) : le sens, et le rôle du compte de contrepartie.
@@ -51,7 +52,8 @@ export async function lireContexte(tx: Transaction, entreprise: string): Promise
 }
 
 // L'écriture d'un mouvement (aucune s'il est illisible, nul, ou un virement d'un compte vers lui-même).
-export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossier, ctx: Contexte): EcritureAEcrire[] {
+// `fiche` : la fiche du serveur du client ou du fournisseur que le mouvement nomme (1.390.345), s'il en nomme un.
+export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossier, ctx: Contexte, fiche: string | null = null): EcritureAEcrire[] {
   if (!estObjet(m) || !estJour(m.date)) return [];
   const montantSigne = exact(m.amount ?? 0, 3);
   if (montantSigne === null || montantSigne === 0n) return [];
@@ -60,8 +62,9 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   const n = NATURES[kind] ?? { sens: -1 as const, role: 'attente' as const };
   const nom = (id: string) => ctx.noms.get(id) || libelle('compta.libelle.mouvement.un_autre_compte', {});
   const piece = texte(m.reference).trim() || nature(kind);
+  let tiers: string | null = null;
   const ecriture = (journal: 'BQ' | 'CA' | 'OD', entree: string, debit: string, credit: string): EcritureAEcrire[] => [{
-    journal, date, origineType: 'mouvement', origine: famille, piece, tiers: null, libelle: entree,
+    journal, date, origineType: 'mouvement', origine: famille, piece, tiers, libelle: entree,
     lignes: [{ compte: debit, libelle: entree, debit: montant, credit: 0n, tauxTva: null }, { compte: credit, libelle: entree, debit: 0n, credit: montant, tauxTva: null }],
   }];
   // Les deux côtés d'un virement (`virementCotes`, core.js) : chacun un compte qui EXISTE, ou ''.
@@ -84,7 +87,12 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   const jVers = vers ? journalDeCompte(p, vers, mode, date) : null;
   // Les deux côtés d'un virement déjà dans leurs soldes de départ : rien ne bouge, rien ne s'écrit (1.357.7).
   if (j.journal === 'OD' && jVers?.journal === 'OD') return [];
-  const contrepartie = jVers ? jVers.compte : (kind !== 'virement' && texte(m.compte).trim()) || p.plan[role];
+  // (1.390.345, essai comptable T16/T35) Le client ou le fournisseur nommé au compte collectif : son compte auxiliaire, et
+  // l'écriture nomme sa fiche, comme la v10 (`cptClient`, `cptFourn`).
+  const choisi = kind !== 'virement' ? texte(m.compte).trim() : '';
+  const duTiers = !jVers && choisi ? compteDuTiersV10(p, choisi, texte(m.tiersId)) : { compte: choisi, sorte: null };
+  if (duTiers.sorte) tiers = fiche;
+  const contrepartie = jVers ? jVers.compte : duTiers.compte || p.plan[role];
   const entree = texte(m.label) || (vers ? libelle('compta.libelle.mouvement.virement_vers', { compte: nom(vers) }) : nature(kind));
   // (1.357.7, bout en bout 16) Une échéance d'emprunt porte ses intérêts : le capital à la contrepartie, les intérêts en charge
   // (651), une seule pièce (`interetsDeLEcheance`, core.js : bornés au montant, rien pour une autre nature).
@@ -97,7 +105,7 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
       { compte: p.plan.interets, libelle: libInterets, debit: i, credit: 0n, tauxTva: null },
       { compte: j.compte, libelle: entree, debit: 0n, credit: montant, tauxTva: null },
     ].filter((l) => l.debit > 0n || l.credit > 0n);
-    return [{ journal: j.journal, date, origineType: 'mouvement', origine: famille, piece, tiers: null, libelle: entree, lignes }];
+    return [{ journal: j.journal, date, origineType: 'mouvement', origine: famille, piece, tiers, libelle: entree, lignes }];
   }
   return n.sens > 0 ? ecriture(j.journal, entree, j.compte, contrepartie) : ecriture(j.journal, entree, contrepartie, j.compte);
 }
@@ -156,7 +164,12 @@ async function ecrireLOuverture(tx: Transaction, entreprise: string, cle: string
 
 async function ecrireLeMouvement(tx: Transaction, entreprise: string, cle: string, contenu: unknown, p: PlanDuDossier, ctx: Contexte) {
   const famille = familleDuMouvement(entreprise, cle);
-  await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDuMouvement(famille, contenu, p, ctx));
+  let fiche: string | null = null;
+  if (estObjet(contenu) && texte(contenu.kind) !== 'virement') {
+    const { sorte } = compteDuTiersV10(p, texte(contenu.compte).trim(), texte(contenu.tiersId));
+    if (sorte) fiche = await ficheDuTiersV10(tx, entreprise, sorte, texte(contenu.tiersId));
+  }
+  await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDuMouvement(famille, contenu, p, ctx, fiche));
 }
 
 // Tous les mouvements (le plan a changé : D3).

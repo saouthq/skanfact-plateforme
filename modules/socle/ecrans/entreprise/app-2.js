@@ -3587,7 +3587,8 @@
         <label class="field obligatoire" id="mf-vers" ${m.kind === 'virement' ? '' : 'hidden'}>${lbl('Vers le compte', 'tre.moveVers')}<select name="versAccountId"><option value="">— Choisir le compte qui reçoit —</option>${data.accounts.map(a => `<option value="${a.id}" ${m.versAccountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         <label class="field mf-rep">${lbl('Se répète', 'tre.repete')}<select name="repete">${[['', 'Non, une seule fois'], ['mois', 'Chaque mois'], ['trimestre', 'Chaque trimestre'], ['annee', 'Chaque année']].map(([v, l]) => `<option value="${v}" ${(m.repete || '') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="mf-rep mf-jusqu">${dateFieldHtml(lbl('Jusqu\'au (facultatif)', 'tre.repeteJusqu'), 'repeteJusqu', m.repeteJusqu || '', {})}</div>
-        <details class="span-2 plus-details" id="mf-cp" ${m.kind === 'virement' ? 'hidden' : ''}${m.compte ? ' open' : ''}><summary>Choisir le compte comptable moi-même <span class="muted small">— sinon la nature du mouvement le décide</span></summary><label class="field mt">${lbl('Contrepartie comptable', 'tre.compte')}<select name="compte">${C.COMPTES_CONTREPARTIE.map(([v, l]) => `<option value="${v}" ${String(m.compte || '') === v ? 'selected' : ''}>${v ? v + ' — ' : ''}${l}</option>`).join('')}${m.compte && !C.COMPTES_CONTREPARTIE.some(([v]) => v === String(m.compte)) ? `<option value="${h(m.compte)}" selected>${h(m.compte)} — ${h(C.accountLabel(data, m.compte))}</option>` : ''}</select></label></details>
+        <details class="span-2 plus-details" id="mf-cp" ${m.kind === 'virement' ? 'hidden' : ''}${m.compte ? ' open' : ''}><summary>Choisir le compte comptable moi-même <span class="muted small">— sinon la nature du mouvement le décide</span></summary><label class="field mt">${lbl('Contrepartie comptable', 'tre.compte')}<select name="compte">${C.COMPTES_CONTREPARTIE.map(([v, l]) => `<option value="${v}" ${String(m.compte || '') === v ? 'selected' : ''}>${v ? v + ' — ' : ''}${l}</option>`).join('')}${m.compte && !C.COMPTES_CONTREPARTIE.some(([v]) => v === String(m.compte)) ? `<option value="${h(m.compte)}" selected>${h(m.compte)} — ${h(C.accountLabel(data, m.compte))}</option>` : ''}</select></label>
+          <label class="field mt" id="mf-tiers" hidden><span class="mf-tiers-t">Quel client</span><select name="tiersId"></select></label></details>
       </form>
       ${avertValideHtml('mf-valide')}
       ${avertValideHtml('mf-avant')}
@@ -3606,6 +3607,24 @@
         // (1.357.6) La partie qui change vit dans son propre élément : la règle qui colle la bulle « i » à son dernier mot
         // (`collerBulles`) déplace le texte de l'étiquette, et réécrire son premier nœud de texte donnait « Depuis le compte Compte ».
         const texteCompte = $('.mf-compte-t', root);
+        // (1.390.345, essai comptable T16/T35) Une contrepartie « client » (411) ou « fournisseur » (401) : le tiers se choisit,
+        // et le mouvement solde ce qu'il devait (ou ce qu'on lui devait) au démarrage. La case n'apparaît qu'alors, sous le
+        // compte, en dernière rangée : elle ne pousse rien sous le curseur.
+        const tiersSel = $('[name=tiersId]', root);
+        let sorteTiers = '';
+        const montrerTiers = () => {
+          const cpt = kindSel.value === 'virement' ? '' : $('[name=compte]', root).value;
+          const sorte = cpt === '411' ? 'client' : cpt === '401' ? 'fournisseur' : '';
+          $('#mf-tiers', root).hidden = !sorte;
+          if (sorte === sorteTiers) return;
+          sorteTiers = sorte;
+          if (!sorte) { tiersSel.innerHTML = ''; return; }
+          const liste = (sorte === 'client' ? data.clients : data.suppliers || []).filter(x => !x.archived || x.id === m.tiersId)
+            .slice().sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'));
+          $('.mf-tiers-t', root).textContent = sorte === 'client' ? 'Quel client' : 'Quel fournisseur';
+          tiersSel.innerHTML = `<option value="">— Choisir le ${sorte} —</option>${liste.map(x => `<option value="${h(x.id)}" ${m.tiersId === x.id ? 'selected' : ''}>${h(x.name || '')}</option>`).join('')}`;
+        };
+        $('[name=compte]', root).addEventListener('change', montrerTiers);
         const libelle = $('[name=label]', root);
         const accorder = () => {
           const vir = kindSel.value === 'virement';
@@ -3616,6 +3635,7 @@
             ? `Capital remboursé : ${C.money(C.round3(total - int), company().currency)} · les intérêts sont une charge.`
             : 'Le montant de l\'échéance d\'abord : le capital remboursé se calcule.';
           $('#mf-cp', root).hidden = vir; $('#mf-vers', root).hidden = !vir;
+          montrerTiers();
           $('#mf-sal-paie', root).hidden = !(paieIci && kindSel.value === 'salaire');
           texteCompte.textContent = vir ? 'Depuis le compte' : 'Compte';
           // Le compte d'où l'argent part ne se propose pas comme compte d'arrivée : l'enregistrement le
@@ -3654,7 +3674,7 @@
         // (1.304.0) Daté dans la période que le cabinet a validée : la phrase pendant la saisie, comme le paiement d'une facture.
         // Rouvert sans rien changer de ce qui s'écrit chez lui (date, nature, montant, compte, contrepartie, compte qui reçoit),
         // rien : un libellé ou une référence ne change pas ses livres.
-        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, x.accountId || '', x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '']);
+        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, x.accountId || '', x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '', x.kind === 'virement' ? '' : x.tiersId || '']);
         const valideDuMouvement = (v, quandLu) => (!mv || empreinteMv(v) !== empreinteMv(mv) ? dateDansLaPeriodeValidee([v.date, mv && mv.date], quandLu) : '');
         const majValideM = () => { const v = formValues($('#mf2', root)); majAvertValide($('#mf-valide', root), valideDuMouvement(v, majValideM), v.date, { sujet: 'Ce mouvement', fem: false, neuve: !mv, geste: 'En l\'enregistrant' }); };
         $('#mf2', root).addEventListener('input', majValideM);
@@ -3711,6 +3731,8 @@
           if (!v.date) return refus($('[name=date]', root), 'Date invalide.');
           if (v.kind === 'virement' && !v.versAccountId) return refus($('[name=versAccountId]', root), 'Choisis le compte qui reçoit l\'argent.');
           if (v.kind === 'virement' && v.versAccountId === v.accountId) return refus($('[name=versAccountId]', root), 'Un virement va d\'un compte à un AUTRE : choisis le compte qui reçoit l\'argent.');
+          const cptTiers = v.kind !== 'virement' && (v.compte === '411' || v.compte === '401') ? v.compte : '';
+          if (cptTiers && !v.tiersId) return refus(tiersSel, cptTiers === '411' ? 'Choisis le client dont ce mouvement solde la créance : son compte la suit.' : 'Choisis le fournisseur que ce mouvement paie : son compte la suit.');
           // (1.357.7) Les intérêts d'une échéance tiennent dans l'échéance : au-delà, la part du capital serait négative.
           if (v.kind === 'emprunt' && Number(v.interets) > Number(v.amount) + 0.0005) return refus($('[name=interets]', root), `Les intérêts ne peuvent pas dépasser l'échéance (${C.money(Number(v.amount), company().currency)}) : écris la part d'intérêts de cette échéance, par exemple 135,000.`);
           if (!mv && licenceBlock('Créer un mouvement de trésorerie', 'pilotage')) return;
@@ -3729,6 +3751,8 @@
             if (dep && apres < -0.0005 && !await confirmDialog(`Le compte « ${dep.name || 'de départ'} » porte ${C.money(porte, company().currency)} au ${C.fmtDate(v.date)} : après ce virement, il serait à ${C.money(apres, company().currency)}. Enregistrer quand même ?`, 'Enregistrer le virement', undefined, { titre: 'Le compte passe dans le rouge' })) return;
           }
           Object.assign(m, v, { amount: Math.abs(Number(v.amount)), compte: vir ? '' : String(v.compte || '').trim() });
+          if (cptTiers) m.tiers = ((cptTiers === '411' ? data.clients : data.suppliers || []).find(x => x.id === v.tiersId) || {}).name || '';
+          else { delete m.tiersId; delete m.tiers; }
           if (!vir) { delete m.versAccountId; delete m.reconciledVers; }
           if (v.kind === 'emprunt' && Number(v.interets) > 0) m.interets = C.round3(Number(v.interets)); else delete m.interets;
           if (vir || !m.repete) { delete m.repete; delete m.repeteJusqu; } else if (!m.repeteJusqu) delete m.repeteJusqu;

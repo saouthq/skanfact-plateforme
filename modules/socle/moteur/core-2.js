@@ -2569,7 +2569,11 @@
     ['4321', 'IRPP retenu sur les salaires'], ['4352', 'Retenue à la source opérée'], ['434', 'Acompte provisionnel'],
     ['431', 'Impôt sur les sociétés'], ['4331', 'TCL'], ['4335', 'TFP et FOPROLOS'], ['627', 'Frais bancaires'],
     ['651', 'Intérêts d\'emprunt'], ['16', 'Emprunt (capital)'], ['4421', 'Compte courant d\'associé'],
-    ['775', 'Prix de cession d\'une immobilisation'], ['471', 'À ventiler par le comptable']
+    ['775', 'Prix de cession d\'une immobilisation'],
+    // (1.390.345, essai comptable T16/T35) Ce qu'un client devait, ou ce qu'on devait à un fournisseur, au démarrage (repris
+    // au bilan d'ouverture) : le mouvement nomme le tiers, et son compte le suit (auxiliaire compris).
+    ['411', 'Un client : ce qu\'il devait avant SkanFact'], ['401', 'Un fournisseur : ce que tu lui devais avant SkanFact'],
+    ['471', 'À ventiler par le comptable']
   ];
   // Le plan comptable tunisien (Système comptable des entreprises, 1996), classe par classe. Il ne
   // sert qu'à NOMMER un compte à l'écran et dans les exports : le compte 6270 s'appelle « Services
@@ -2967,9 +2971,13 @@
         const jVers = vers ? journalDeCompte(data, acc, vers, m.method, m.date) : null;
         // Les deux côtés d'un virement déjà dans leurs soldes de départ : rien ne bouge, rien ne s'écrit.
         if (j.avantDepart && jVers && jVers.avantDepart) return;
+        const choisi = m.kind !== 'virement' ? String(m.compte || '').trim() : '';
+        // (1.390.345) Le client ou le fournisseur nommé au compte collectif : son compte auxiliaire, et l'écriture le nomme.
+        const duTiers = !jVers && m.tiersId && (choisi === acc.clients || choisi === acc.fournisseurs);
         const contrepartie = jVers ? jVers.compte
-          : (m.kind !== 'virement' && String(m.compte || '').trim()) || acc[compteDuMouvement(data, m, bulletins)];
-        const e = entrySet({ date: m.date, journal: j.journal, piece: m.reference || nature, tiers: '', tiersId: '', source: 'mouvement', docId: m.id, currency: cur });
+          : duTiers ? (choisi === acc.clients ? cptClient(m.tiersId) : cptFourn(m.tiersId))
+            : choisi || acc[compteDuMouvement(data, m, bulletins)];
+        const e = entrySet({ date: m.date, journal: j.journal, piece: m.reference || nature, tiers: duTiers ? m.tiers || '' : '', tiersId: duTiers ? m.tiersId : '', source: 'mouvement', docId: m.id, currency: cur });
         const label = m.label || (vers ? `Virement vers ${nomDe(vers)}` : nature);
         const interets = vers ? 0 : interetsDeLEcheance(m);
         if (moveSign(m.kind) > 0) { e.debit(j.compte, label, montant); e.credit(contrepartie, label, montant); }

@@ -230,4 +230,34 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  it('T35 (1.390.345) : un mouvement de banque solde ce qu\'un client devait au démarrage, en le nommant', async () => {
+    const { jeton, ent } = await essai();
+    const oli = { id: 'c-oli', name: 'Clinique Les Oliviers' };
+    const bq = { id: 'bq', kind: 'banque', isDefault: true, opening: 0, name: 'BIAT' };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: oli.id, rang: 0, revision: null, contenu: oli },
+      { collection: 'accounts', cle: bq.id, rang: 0, revision: null, contenu: bq }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/tresorerie');
+    await p.locator('#new-move').click({ timeout: 30_000 });
+    const f = p.locator('#modal-root #mf2');
+    await f.waitFor({ timeout: 10_000 });
+    await f.locator('select[name=kind]').selectOption('autre-entree');
+    await f.locator('input[name=amount]').fill('2480.150');
+    await f.locator('input[name=label]').fill('La Clinique règle sa créance reprise');
+    // Le choix du client n'existe qu'au compte des clients.
+    expect(await p.locator('#modal-root #mf-tiers').isVisible()).toBe(false);
+    await p.locator('#modal-root #mf-cp summary').click();
+    await f.locator('select[name=compte]').selectOption('411');
+    await expect.poll(() => p.locator('#modal-root #mf-tiers').isVisible()).toBe(true);
+    // Sans client : refusé, rien n'est écrit, la case est montrée.
+    await p.locator('#modal-root #ok').click();
+    await expect.poll(() => p.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute('name'))).toBe('tiersId');
+    await f.locator('select[name=tiersId]').selectOption({ label: 'Clinique Les Oliviers' });
+    await p.locator('#modal-root #ok').click();
+    const mv = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: { compte?: string; tiersId?: string; tiers?: string } }[])
+      .filter((o) => o.collection === 'movements').map((o) => [o.contenu.compte, o.contenu.tiersId, o.contenu.tiers]);
+    await expect.poll(mv, { timeout: 15_000 }).toEqual([['411', 'c-oli', 'Clinique Les Oliviers']]);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });
