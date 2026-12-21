@@ -290,4 +290,55 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
+
+  // (1.390.358, essai C : « l'inventaire sans import de comptage, 53 pages à saisir à la main ») La feuille de comptage
+  // s'exporte rangée par emplacement, se remplit en rayon, et se réimporte : la colonne « Compté » se remplit, rien n'est
+  // enregistré avant « Enregistrer les écarts ». Une ligne qui ne nomme aucun article suivi se dit.
+  it('Walid exporte sa feuille de comptage, la remplit en rayon et la réimporte : le comptage se remplit, sans rien enregistrer', async () => {
+    const cx = await contexte();
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/stock');
+    await p.locator('#st-tabs button[data-tab="inventaire"]').click();
+    await p.locator('#inv-import').waitFor({ timeout: 15_000 });
+    if (await p.locator('#inv-depot').count()) await p.locator('#inv-depot').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
+    const [t] = await Promise.all([p.waitForEvent('download'), p.locator('#st-csv').click()]);
+    const feuille = fs.readFileSync(String(await t.path()), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+    expect(feuille[0]).toBe('Référence;Article;Emplacement;Unité;Selon SkanFact;Compté;Écart;Valeur de l\'écart');
+    const ligneDe = (nom: string) => feuille.find((l) => l.split(';')[1] === nom) ?? '';
+    const livres16 = Number(ligneDe('Disjoncteur 16 A').split(';')[4]), livres32 = Number(ligneDe('Disjoncteur 32 A').split(';')[4]);
+    expect(livres16).toBeGreaterThan(5);
+    // En rayon : 3 disjoncteurs 16 A de moins que les livres ; le 32 A juste ; une boîte que SkanFact ne suit pas.
+    const remplie = [feuille[0], ...feuille.slice(1).map((l) => {
+      const c = l.split(';');
+      if (c[1] === 'Disjoncteur 16 A') c[5] = String(livres16 - 3);
+      if (c[1] === 'Disjoncteur 32 A') c[5] = String(livres32);
+      return c.join(';');
+    }), ';Boîte de dérivation;Allée D;;7'].join('\r\n');
+    const fichier = path.join(dossier, 'comptage-sakiet.csv');
+    fs.writeFileSync(fichier, '\uFEFF' + remplie);
+    const selecteur = p.waitForEvent('filechooser');
+    await p.locator('#inv-import').click();
+    await (await selecteur).setFiles(fichier);
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(() => fen.locator('h2').innerText().then(net), { timeout: 10_000 }).toBe('Importer ce comptage ?');
+    const dit = net(await fen.innerText());
+    expect(dit).toContain('« comptage-sakiet.csv » donne le comptage de 2 articles pour Entrepôt Sakiet Ezzit');
+    expect(dit).toContain('rien n\'est enregistré avant « Enregistrer les écarts »');
+    expect(dit).toMatch(/1 ligne ne nomme aucun article suivi en stock .*- ligne \d+ : « Boîte de dérivation »/);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-9-comptage-importe.png') });
+    const ecrits = async () => (((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
+      .filter((o) => o.collection === 'stockAdjustments' && o.contenu.source === 'inventaire')).length;
+    const avant = await ecrits();
+    await fen.locator('#ok').click();
+    await expect.poll(() => p.locator('#st-body .inv-in[data-iid="dj16"]').inputValue(), { timeout: 10_000 }).toBe(String(livres16 - 3));
+    expect(await p.locator('#st-body .inv-in[data-iid="dj32"]').inputValue()).toBe(String(livres32));
+    expect(net(await p.locator('#inv-apply').innerText())).toBe('Enregistrer 1 écart');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-10-comptage-rempli.png') });
+    await p.waitForTimeout(500);
+    expect(await ecrits()).toBe(avant);
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });

@@ -35174,6 +35174,23 @@ prouver $'V16N : une ligne en trop ne se retire pas' modules/socle/ecrans/entrep
   $'if (b) { const l = b.closest(\'[data-ligne]\'); if (l) l.remove(); }' $'if (b) { const l = b.closest(\'[data-ligne]\'); if (l && false) l.remove(); }' \
   $'Walid transfère deux articles d\'un coup'
 
+# (1.390.358, essai C) L'inventaire s'importe d'un fichier de comptage ; la feuille s'exporte rangée par emplacement.
+prouver $'V16O : le comptage importé ne remplit rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'        Object.assign(s.counts, c.comptes);\n' $'' \
+  $'Walid exporte sa feuille de comptage'
+prouver $'V16P : une ligne de comptage ne se reconnaît pas à sa référence' modules/socle/moteur/core-2.js \
+  $'        article = (ref && parCode.get(plier(ref))) || (nom &&' $'        article = (nom &&' \
+  $'par référence, puis par nom sans accents'
+prouver $'V16Q : le même article sur deux lignes de comptage ne s additionne pas' modules/socle/moteur/core-2.js \
+  $'      comptes[article.id] = round3((comptes[article.id] || 0) + qte);' $'      comptes[article.id] = qte;' \
+  $'par référence, puis par nom sans accents'
+prouver $'V16R : les numéros de ligne du comptage ne sont pas ceux du fichier' modules/socle/moteur/core-2.js \
+  $".replace(/^[ \\t;,]*$/gm, '\\u0000');" $";" \
+  $'par référence, puis par nom sans accents'
+prouver $'V16S : la feuille de comptage sans référence' modules/socle/ecrans/entreprise/app-2.js \
+  $"          { key: 'code', label: 'Référence' }, { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' }," $"          { key: 'label', label: 'Article' }," \
+  $'Walid exporte sa feuille de comptage'
+
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
   "const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);" "const effacer = useCallback(() => { setFaute(null); }, []);" \

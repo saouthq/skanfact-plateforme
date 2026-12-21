@@ -1858,6 +1858,7 @@
           <div class="inline mt">
             <button class="btn btn-primary" id="inv-apply" disabled></button>
             <button class="btn" id="inv-clear" disabled>Effacer le comptage</button>
+            <button class="btn" id="inv-import">Importer un comptage…</button>
             <span class="small" id="inv-impact"></span>
           </div>
           <p class="small muted mt">Rien n'est modifié tant que tu ne cliques pas : le comptage reste à l'écran, et c'est toi qui décides de le passer en mouvements d'inventaire.</p>
@@ -1879,6 +1880,30 @@
       if ($('#inv-q')) $('#inv-q').oninput = e => { s.invQ = e.target.value; s.inv.page = 1; sansPerdreLaFrappe(e.target, drawInventory); };
       // (1.387.64, ENTACHATS-15) Effacer un comptage d'une centaine de lignes se faisait d'un toucher, sans retour : il laisse
       // désormais « Annuler » sous la main (ce qui se répare laisse un Annuler, 7.12.0) et dit combien de lignes il efface.
+      // (1.390.358, essai C : « 53 pages à saisir à la main ») Le fichier de comptage rempli en rayon (ou la feuille
+      // exportée ici, complétée) remplit la colonne « Compté ». Rien n'est enregistré : on relit, puis « Enregistrer les écarts ».
+      $('#inv-import').onclick = async () => {
+        let r;
+        try { r = await bridge.openText({ title: 'Importer un comptage' }); } catch (e) { return toast(plainError(e), true); }
+        if (!r || r.canceled) return;
+        if (!r.ok) return infoDialog('Fichier illisible', r.motif);
+        const c = C.comptageDepuisTableau(data, r.texte);
+        const lignesDe = (l, dire) => l.slice(0, 8).map(x => `- ligne ${x.ligne} : ${dire(x)}`).join('\n') + (l.length > 8 ? `\n- … et ${pl(l.length - 8, 'autre ligne', 'autres lignes')}` : '');
+        const inconnus = c.nonReconnus.length ? `\n\n${pl(c.nonReconnus.length, 'ligne ne nomme', 'lignes ne nomment')} aucun article suivi en stock (ni sa référence, ni son nom) ; ${c.nonReconnus.length > 1 ? 'elles restent' : 'elle reste'} de côté :\n${lignesDe(c.nonReconnus, x => `« ${x.texte} »`)}` : '';
+        const illisibles = c.refus.length ? `\n\n${pl(c.refus.length, 'ligne', 'lignes')} sans quantité lisible :\n${lignesDe(c.refus, x => `${x.texte}, ${x.motif}`)}` : '';
+        if (!c.articles) return infoDialog('Aucun article reconnu', `« ${r.nom} » ne donne le comptage d'aucun article suivi en stock. Il faut une colonne avec la référence ou le nom de l'article, et une avec la quantité comptée (« Compté », « Quantité »…).${inconnus}${illisibles}`);
+        const dejaSaisis = Object.keys(c.comptes).filter(id => s.counts[id] !== '' && s.counts[id] != null && Number(s.counts[id]) !== c.comptes[id]).length;
+        const msg = `« ${r.nom} » donne le comptage de ${pl(c.articles, 'article')}${invDepot() ? ` pour ${C.nomDepot(data, invDepot())}` : ''}, au ${C.fmtDate(s.countDate)}. ${c.articles > 1 ? 'Ils remplissent' : 'Il remplit'} la colonne « Compté » : rien n'est enregistré avant « Enregistrer les écarts ».`
+          + (c.additionnes.length ? `\n\nSur plusieurs lignes, additionné : ${C.liste(c.additionnes)}.` : '')
+          + (dejaSaisis ? `\n\n${pl(dejaSaisis, 'article déjà compté', 'articles déjà comptés')} à l'écran ${dejaSaisis > 1 ? 'prennent' : 'prend'} la quantité du fichier.` : '')
+          + inconnus + illisibles;
+        if (!await confirmDialog(msg, `Remplir ${pl(c.articles, 'article')}`, false, { titre: 'Importer ce comptage ?' })) return;
+        const avant = { ...s.counts };
+        Object.assign(s.counts, c.comptes);
+        s.inv.page = 1;
+        drawInventory();
+        toastUndo(`Comptage importé : ${pl(c.articles, 'article')}.`, () => { s.counts = avant; drawInventory(); });
+      };
       $('#inv-clear').onclick = () => {
         const avant = { ...s.counts }, n = Object.values(avant).filter(v => v !== '' && v != null).length;
         s.counts = {}; drawInventory();
@@ -2207,11 +2232,17 @@
           { key: 'inDate', label: 'Entrée', type: 'date' }, { key: 'outDate', label: 'Sortie', type: 'date' },
           { key: 'warrantyEndDate', label: 'Fin de garantie', type: 'date' }]
       }),
+      // (1.390.358, essai C) La feuille de comptage : la référence et l'emplacement, rangée par emplacement (on la remplit en
+      // parcourant les allées) ; complétée, elle se réimporte par « Importer un comptage… » (la colonne « Compté »).
       inventaire: () => ({
-        nom: `inventaire-${s.countDate}.csv`, rows: C.inventoryDiff(data, s.counts, s.countDate, invDepot()), cols: [
-          { key: 'label', label: 'Article' }, { key: 'unit', label: 'Unité' },
-          { key: 'book', label: 'Selon SkanFact' }, { key: 'counted', label: 'Compté' },
-          { key: 'gap', label: 'Écart' }, { key: 'value', label: 'Valeur de l\'écart', type: 'money' }]
+        nom: `inventaire-${s.countDate}.csv`, rows: (() => {
+          const fiche = new Map((data.catalog || []).map(c => [c.id, c]));
+          return C.inventoryDiff(data, s.counts, s.countDate, invDepot()).map(r => ({ ...r, code: (fiche.get(r.itemId) || {}).code || '', location: (fiche.get(r.itemId) || {}).location || '' }))
+            .sort((a, b) => (a.location || '\uffff').localeCompare(b.location || '\uffff', 'fr') || (a.label || '').localeCompare(b.label || '', 'fr'));
+        })(), cols: [
+          { key: 'code', label: 'Référence' }, { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' }, { key: 'unit', label: 'Unité' },
+          { key: 'book', label: 'Selon SkanFact', type: 'qte' }, { key: 'counted', label: 'Compté', type: 'qte' },
+          { key: 'gap', label: 'Écart', type: 'qte' }, { key: 'value', label: 'Valeur de l\'écart', type: 'money' }]
       }),
       alertes: () => ({
         nom: `a-recommander-${C.today()}.csv`, rows: C.stockAlerts(data), cols: [

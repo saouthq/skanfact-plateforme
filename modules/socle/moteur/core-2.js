@@ -7506,6 +7506,59 @@
   // point-virgule (un CSV à la française) puis la virgule — à condition que la moitié au moins des
   // lignes aient le même nombre de colonnes que la première : une liste de noms collée d'une seule
   // colonne (« Ben Salah, Ali ») ne se découpe pas sur ses virgules.
+  // (1.390.358, essai C : « 53 pages à saisir à la main ») Un fichier de comptage — celui qu'on a rempli en rayon, ou la
+  // feuille exportée par SkanFact et complétée — devient le comptage de l'inventaire. Chaque ligne se reconnaît par la
+  // référence de l'article, sinon par son nom (sans accents ni majuscules) ; la quantité est celle de la colonne
+  // « Compté » (ou « Quantité », « Qté »… ; « Stock » seulement s'il n'y a rien d'autre). Le même article sur deux lignes
+  // (deux rayons) s'additionne. Rien n'est écrit ici : ce qui revient remplit le comptage à l'écran, qu'on relit.
+  function comptageDepuisTableau(data, texte) {
+    const plier = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    // Chaque rangée garde son numéro dans le FICHIER (les lignes vides comprises) : c'est là qu'on la cherchera.
+    // (decouperTableau retire les lignes vides : une marque les y garde, retirée ici.)
+    const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
+    const rangs = decouperTableau(marque, separateurTableau(texte)).map((r, k) => Object.assign(r.map(c => (c === '\u0000' ? '' : String(c == null ? '' : c)).trim()), { k })).filter(r => r.some(Boolean));
+    const articles = trackedItems(data);
+    const parCode = new Map(articles.filter(c => plier(c.code)).map(c => [plier(c.code), c]));
+    const parNom = new Map(articles.map(c => [plier(c.label), c]));
+    const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+    // Les titres : la première ligne où l'on reconnaît une colonne d'article et une de quantité.
+    const estRef = t => /^(ref|reference|code|sku|code ?barre|ean)\b/.test(t);
+    const estNom = t => /(article|designation|libelle|produit|nom|intitule)/.test(t);
+    const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
+    let titre = -1, cRef = -1, cNom = -1, cQte = -1;
+    for (let i = 0; i < Math.min(rangs.length, 15) && titre < 0; i++) {
+      const t = rangs[i].map(plier);
+      const q = t.map(quantiteRang), meilleur = Math.max(0, ...q);
+      const ref = t.findIndex(estRef), nom = t.findIndex((x, j) => j !== ref && estNom(x));
+      if (meilleur && (ref >= 0 || nom >= 0)) { titre = i; cRef = ref; cNom = nom; cQte = q.indexOf(meilleur); }
+    }
+    const comptes = {}, lus = [], nonReconnus = [], refus = [];
+    const n = new Map();
+    rangs.forEach((r, i) => {
+      if (i <= titre) return;
+      let article = null, nomLu = '', qte = null;
+      if (titre >= 0) {
+        const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '';
+        nomLu = nom || ref;
+        article = (ref && parCode.get(plier(ref))) || (nom && (parNom.get(plier(nom)) || parCode.get(plier(nom)))) || null;
+        qte = quantite(r[cQte]);
+      } else {
+        // Sans titres : l'article dans la première colonne, la quantité dans la dernière qui est un nombre.
+        nomLu = r[0];
+        article = parCode.get(plier(r[0])) || parNom.get(plier(r[0])) || null;
+        for (let j = r.length - 1; j > 0 && qte == null; j--) qte = quantite(r[j]);
+      }
+      if (!nomLu && qte == null) return;
+      if (!article) { nonReconnus.push({ ligne: r.k + 1, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
+      if (qte == null) { refus.push({ ligne: r.k + 1, texte: article.label, motif: `la quantité « ${r[cQte] != null && titre >= 0 ? r[cQte] : r[r.length - 1]} » n'est pas un nombre` }); return; }
+      comptes[article.id] = round3((comptes[article.id] || 0) + qte);
+      n.set(article.id, (n.get(article.id) || 0) + 1);
+      lus.push({ ligne: r.k + 1, itemId: article.id });
+    });
+    const additionnes = [...n].filter(([, k]) => k > 1).map(([id]) => (articles.find(c => c.id === id) || {}).label || id);
+    return { comptes, articles: Object.keys(comptes).length, lignes: lus.length, nonReconnus, refus, additionnes, titres: titre >= 0 };
+  }
+
   function separateurTableau(texte) {
     const s = String(texte == null ? '' : texte);
     if (s.includes('\t')) return '\t';
@@ -8017,7 +8070,7 @@
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
-    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, uniteImport,
+    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, uniteImport,
     planImport, appliquerImport, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
     qrImage: null
