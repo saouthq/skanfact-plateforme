@@ -11,6 +11,7 @@ import { chromium, type Browser } from 'playwright-core';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
+import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
 const PHOTOS = path.join(RACINE, 'dist/photos');
@@ -302,6 +303,79 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
       .toEqual(['613', '6261', undefined]);
     // Le brouillard suit le plan : le loyer déjà saisi passe au 613.
     await expect.poll(charges, { timeout: 15_000 }).toEqual(['613']);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
+  it('T28 (1.390.349) : « Les remettre » ouvre la liste des attestations par fournisseur ; chacune s\'imprime et se note remise', async () => {
+    const { jeton, ent } = await essai();
+    const fours = [{ id: 's-pap', name: 'Papeterie El Amal' }, { id: 's-imm', name: 'SCI Les Jasmins' }];
+    const achat = (id: string, sup: string, number: string, pu: string, regle: string) => ({ id, kind: 'facture', number, date: '2026-11-03', supplierId: sup, withholdingRate: { '~n': '1.5' },
+      lines: [{ label: 'Prestation', qty: 1, unitPrice: { '~n': pu }, vatRate: 19, destination: 'charge' }],
+      payments: [{ id: `r-${id}`, date: '2026-11-20', amount: { '~n': regle }, method: 'virement' }] });
+    // 1 250,375 HT + 19 % = 1 487,946 TTC ; 1,5 % retenus : 22,319 ; versé : 1 465,627. 2 104,6 HT : 2 504,474 TTC ; 37,567 retenus.
+    const achats = [achat('a-loy', 's-imm', 'LOY-11', '1250.375', '1465.627'), achat('a-pap', 's-pap', 'FP-0417', '2104.6', '2466.907')];
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      ...fours.map((f, rang) => ({ collection: 'suppliers', cle: f.id, rang, revision: null, contenu: f })),
+      ...achats.map((a, rang) => ({ collection: 'purchases', cle: a.id, rang, revision: null, contenu: a }))] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/dashboard');
+    await p.getByRole('button', { name: 'Les remettre', exact: true }).first().click();
+    const m = p.locator('#modal-root #ar-liste');
+    await m.waitFor({ timeout: 15_000 });
+    // Par fournisseur, dans l'ordre de leur nom ; chaque ligne dit sa pièce et sa retenue.
+    const lignes = async () => (await m.locator('tbody tr').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
+    const avant = await lignes();
+    expect(avant).toHaveLength(2);
+    expect(avant[0]).toMatch(/^Papeterie El Amal FP-0417 du 03\/11\/2026 37,567 DT/);
+    expect(avant[1]).toMatch(/^SCI Les Jasmins LOY-11 du 03\/11\/2026 22,319 DT/);
+    expect((await p.locator('#modal-root #ar-t').innerText()).replace(/\s+/g, ' ')).toContain('2 attestations · 59,886 DT retenus, 2 fournisseurs');
+    await p.screenshot({ path: path.join(PHOTOS, 'essai-t28-attestations.png') });
+    await m.locator('[data-ar-pdf="a-loy"]').click();
+    await expect.poll(() => p.locator('body').innerText(), { timeout: 15_000 }).toContain('Attestation LOY-11 prête');
+    await m.locator('[data-ar-remise="a-loy"]').click();
+    await expect.poll(lignes).toHaveLength(1);
+    const lue = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: { withholdingCertificate?: boolean; withholdingCertificateAmount?: unknown } }[])
+      .find((o) => o.collection === 'purchases' && o.cle === 'a-loy')?.contenu;
+    await expect.poll(async () => [(await lue())?.withholdingCertificate, String((x => (x && typeof x === 'object' ? (x as { '~n': string })['~n'] : x))((await lue())?.withholdingCertificateAmount))], { timeout: 15_000 })
+      .toEqual([true, '22.319']);
+    // « Annuler » la remet dans la liste.
+    await p.getByRole('button', { name: 'Annuler', exact: true }).last().click();
+    await expect.poll(lignes).toHaveLength(2);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
+  it('T42/T50 (1.390.349) : l\'année finie a sa déclaration annuelle dans la Paie, et « Voir l\'état » montre un salarié par ligne', async () => {
+    const { jeton, ent } = await essai();
+    const y0 = new Date().getFullYear() - 1;
+    const ecran = ecranDeLaPlateforme('compta.js') as { computePayslip: (e: unknown, i: unknown, s: unknown) => Record<string, unknown>; baremesPaie: (r: unknown) => unknown };
+    const sami = { id: 's1', name: 'Sami Gharbi', cin: '08471265', grossSalary: 1234.5, hireDate: `${y0}-01-01`, contract: 'cdi', headOfFamily: false, children: 0, active: true, method: 'especes', iban: '', cnss: '', primes: [] };
+    const saisie = { gross: 1234.5, workedDays: 26, absentDays: 0, bonuses: [], deductions: [] };
+    const bul = (m: number) => ({ id: `b-${m}`, employeeId: 's1', year: y0, month: m, ...saisie, computed: ecran.computePayslip(sami, saisie, ecran.baremesPaie({})),
+      paidDate: `${y0}-${String(m).padStart(2, '0')}-28`, remisLe: `${y0}-${String(m).padStart(2, '0')}-28`, accountId: '', method: 'especes', reference: '', issuedAt: `${y0}-${String(m).padStart(2, '0')}-28` });
+    const encoder = (v: unknown): unknown => (typeof v === 'number' && !Number.isInteger(v) ? { '~n': String(v) }
+      : Array.isArray(v) ? v.map(encoder) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, encoder(x)])) : v);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'employees', cle: 's1', rang: null, revision: null, contenu: encoder(sami) },
+      ...[3, 4].map((m) => ({ collection: 'payslips', cle: `b-${m}`, rang: null, revision: null, contenu: encoder(bul(m)) }))] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/paie');
+    await p.locator('#p-tabs [data-tab="bulletins"]').click();
+    await p.locator('#p-sous .pa-etape[data-sous="declarations"]').click();
+    const ligne = p.locator('#dc-verses li').filter({ hasText: `Déclaration annuelle d'employeur ${y0}` });
+    await expect.poll(() => ligne.count(), { timeout: 15_000 }).toBe(1);
+    await ligne.getByRole('button', { name: 'Voir l\'état' }).click();
+    const pan = p.locator('#an-panneau');
+    await expect.poll(async () => (await pan.locator('h2').innerText()).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur — ${y0}`);
+    expect(await pan.locator('tbody tr').filter({ hasText: 'Sami Gharbi' }).innerText()).toMatch(/08471265\s+2\s+2\s469,000/);
+    expect(await pan.locator('h2').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
+    await p.screenshot({ path: path.join(PHOTOS, 'essai-t42-etat.png') });
+    // Le calendrier : « Préparer » la déclaration annuelle ouvre l'état de l'année qu'elle déclare.
+    await p.goto(`${p.url().split('#')[0]}#/compta`);
+    await p.locator('#c-tabs button[data-tab="calendrier"]').click();
+    const prep = p.locator(`[data-fvers="employeur"][data-fdate^="${y0 + 1}-"]`).first();
+    await prep.waitFor({ timeout: 15_000 });
+    await prep.click();
+    await expect.poll(async () => (await p.locator('#an-panneau h2').innerText().catch(() => '')).replace(/\s+/g, ' '), { timeout: 15_000 }).toContain(`Déclaration annuelle d'employeur — ${y0}`);
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);

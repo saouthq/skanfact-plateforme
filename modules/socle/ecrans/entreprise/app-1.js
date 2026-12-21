@@ -15803,7 +15803,8 @@
     'attestations-fournisseurs': { label: 'Les remettre', run: Object.assign(() => {
       const sups = [...new Set(C.withholdingsToIssue(data, company()).map(x => (purchaseById(x.id) || {}).supplierId).filter(Boolean))];
       if (sups.length === 1) return vers('#/fournisseur/' + sups[0], () => { Object.assign(ficheFournState, { id: sups[0], onglet: 'retenues' }); })();
-      return vers('#/compta', () => { comptaState.tab = 'achats'; })();
+      // (1.390.349, essai comptable T28) Plusieurs fournisseurs : leur liste, par fournisseur, chacune à imprimer et à noter remise.
+      return attestationsARemettre();
     }, { vers: '#/fournisseurs' }) },
     // Les attestations d'exonération de retenue (10.15.0, H7) : la tienne se renouvelle là où elle se
     // saisit (le panneau fiscal), celle d'un fournisseur sur SA fiche — la première qui finit.
@@ -16302,6 +16303,7 @@
     'Immobilisations → À immobiliser': 'lignes à immobiliser',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
+    'Attestations de retenue à remettre': 'attestation retenue à la source rs remettre imprimer fournisseurs certificat',
     'Plan de comptes : les comptes de mes charges': 'plan comptable compte de charge catégorie dépense loyer téléphone publicité carburant 606 613 626 état de résultat',
     'Reprendre mon bilan d\'ouverture': 'bilan d\'ouverture reprise reprendre à-nouveaux a nouveaux à nouveau solde de départ soldes d\'ouverture démarrage créances dettes',
     'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue',
@@ -16336,6 +16338,7 @@
       // (1.390.347) Démarrer SkanFact en cours de route : où reprendre ce qu'on avait et devait.
       ['Reprendre mon bilan d\'ouverture', () => repriseBilan()],
       // (1.390.348, essai comptable T22) Le plan de comptes, et les comptes de chaque catégorie de dépense.
+      ['Attestations de retenue à remettre', () => attestationsARemettre()],
       ['Plan de comptes : les comptes de mes charges', () => {
         vers('#/compta', () => { comptaState.tab = 'ecritures'; })();
         let n = 0;
@@ -19413,7 +19416,8 @@
   // (1.155.13, maquette achat « L'attestation de retenue ») Ce que les règlements ont retenu, à remettre au fournisseur :
   // le bénéficiaire, la pièce, le montant brut (TTC hors timbre) et la retenue opérée. Le PDF se fait d'un geste. Le
   // modèle officiel de l'attestation, ses mentions et son numéro : À VÉRIFIER.
-  function attestationRetenue(pur) {
+  // (1.390.349) `direct` : le PDF tout de suite, sans la fenêtre de l'attestation (la liste des attestations à remettre).
+  function attestationRetenue(pur, opts) {
     if (!pur) return;
     const co = company(), sup = supplierById(pur.supplierId) || {}, cur = pur.currency || co.currency;
     const t = C.purchaseTotals(pur, co), rs = C.retenueDesReglements(pur, co, data);
@@ -19435,12 +19439,7 @@
       ['Montant brut', `${C.money(brut, cur)} TTC hors timbre${moinsLieesHtml}`],
       ...(partiel ? [['Brut réglé', `<b>${C.money(brutRegle, cur)}</b> · ${C.money(verse, cur)} versés + ${C.money(rs.operee, cur)} retenus : la retenue porte sur ce montant`]] : []),
       ['Retenue', `<b>${C.money(rs.operee, cur)}</b> · ${pct(t.withholdingRate)} %`], ['Réglée le', h(reglements || '—')]];
-    modal(`<h2>Attestation de retenue à la source</h2>
-      <dl class="ac-recap">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
-      <p class="small muted">Elle se remet au fournisseur au règlement ; la retenue se déclare et se reverse le mois suivant. Le modèle officiel de l'attestation : À VÉRIFIER.</p>
-      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok">${lfIc('exporter', 15, 2)}PDF de l'attestation</button></div>`,
-    (root, close) => {
-      $('#ok', root).onclick = async () => {
+    const exporter = async close => {
         const html = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Attestation de retenue à la source</title><style>
           body{font:13px/1.5 Inter,Arial,sans-serif;color:#1b2430;margin:48px}h1{font-size:20px;margin:0 0 4px}p.s{color:#5b6675;margin:0 0 28px}
           .p{display:flex;justify-content:space-between;gap:24px;margin-bottom:24px}.p div{flex:1;border:1px solid #d3d9e2;border-radius:8px;padding:12px}
@@ -19455,9 +19454,71 @@
           <p class="n">Le modèle officiel de cette attestation, ses mentions et sa numérotation sont À VÉRIFIER avec ton comptable.</p></body></html>`;
         try {
           const f = await bridge.exportPdf(html, `Attestation-retenue_${String(pur.number || 'achat').replace(/[^\w-]/g, '')}.pdf`);
-          close(); toast(f ? 'Attestation prête : PDF téléchargé' : 'Attestation prête');
-        } catch (e) { toast('Export PDF impossible : ' + plainError(e), true); }
+          if (close) close();
+          toast(f ? `Attestation ${pur.number || ''} prête : PDF téléchargé`.replace('  ', ' ') : 'Attestation prête');
+          return true;
+        } catch (e) { toast('Export PDF impossible : ' + plainError(e), true); return false; }
+    };
+    if (opts && opts.direct) return exporter(null);
+    modal(`<h2>Attestation de retenue à la source</h2>
+      <dl class="ac-recap">${lignes.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>
+      <p class="small muted">Elle se remet au fournisseur au règlement ; la retenue se déclare et se reverse le mois suivant. Le modèle officiel de l'attestation : À VÉRIFIER.</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok">${lfIc('exporter', 15, 2)}PDF de l'attestation</button></div>`,
+    (root, close) => { $('#ok', root).onclick = () => exporter(close); });
+  }
+  // (1.390.349, essai comptable T28) « N attestations de retenue à remettre » › « Les remettre » ouvrait les achats du dernier mois
+  // regardé, qui n'en disent rien : il fallait ouvrir chaque achat réglé. La liste les range par fournisseur ; chacune
+  // s'imprime (le PDF, sans détour) et se note remise — « Annuler » la remet dans la liste. Une attestation corrigée (un avoir
+  // après la remise) le dit. Vingt lignes à la fois.
+  function attestationsARemettre() {
+    const cur = company().currency;
+    const peut = !enLecture('purchases');
+    let combien = 20;
+    modal(`<h2>Attestations de retenue à remettre</h2><div id="ar-corps"></div>
+      <div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, (root) => {
+      const dessiner = () => {
+        const tout = C.withholdingsToIssue(data, company());
+        const fourn = id => supplierById((purchaseById(id) || {}).supplierId) || {};
+        const rangees = tout.map(x => ({ ...x, four: fourn(x.id) })).sort((a, b) => String(a.four.name || a.supplier).localeCompare(String(b.four.name || b.supplier), 'fr') || String(a.date).localeCompare(String(b.date)));
+        const total = C.round3(tout.reduce((s2, x) => s2 + x.amount, 0));
+        const vues = rangees.slice(0, combien);
+        let dernier = null;
+        const corps = $('#ar-corps', root);
+        if (!corps) return;
+        corps.innerHTML = !tout.length ? '<div class="todo-ok" id="ar-vide">Toutes les attestations de retenue sont remises.</div>'
+          : `<p class="small muted" id="ar-t">${pl(tout.length, 'attestation')} · ${C.money(total, cur)} retenus, ${pl(new Set(rangees.map(x => x.four.id || x.supplier)).size, 'fournisseur')}. Chacune se remet au fournisseur ; la retenue se déclare et se reverse le mois suivant.</p>
+          <div class="scroll-x"><table class="list compact" id="ar-liste"><thead><tr><th>Fournisseur</th><th>Pièce</th><th class="r">Retenue</th><th></th></tr></thead><tbody>
+          ${vues.map(x => { const tete = dernier !== (x.four.id || x.supplier); dernier = x.four.id || x.supplier;
+            return `<tr data-ar="${h(x.id)}"><td>${tete ? (x.four.id ? `<a href="#/fournisseur/${h(x.four.id)}" data-ar-four="${h(x.four.id)}"><b>${h(x.supplier)}</b></a>` : `<b>${h(x.supplier)}</b>`) : ''}</td>
+              <td class="nw">${h(x.number || '—')} <span class="muted">du ${C.fmtDate(x.date)}</span>${x.corrigee ? `<div class="small ambre">corrigée : la remise portait ${C.money(x.remise, cur)}</div>` : ''}</td>
+              <td class="r nw"><b>${C.money(x.amount, cur)}</b></td>
+              <td class="r nw">${peut ? `<button type="button" class="btn btn-sm" data-ar-pdf="${h(x.id)}">Imprimer</button> <button type="button" class="btn btn-sm btn-ghost" data-ar-remise="${h(x.id)}">Remise</button>` : '<span class="ambre">à remettre</span>'}</td></tr>`; }).join('')}
+          </tbody></table></div>
+          ${rangees.length > vues.length ? `<button type="button" class="btn mt" id="ar-plus">Voir ${pl(Math.min(20, rangees.length - vues.length), 'autre')} (${rangees.length - vues.length} restent)</button>` : ''}`;
+        $$('[data-ar-pdf]', corps).forEach(b => b.onclick = () => attestationRetenue(purchaseById(b.dataset.arPdf), { direct: true }));
+        $$('[data-ar-four]', corps).forEach(a => a.onclick = ev => {
+          ev.preventDefault();
+          const id = a.dataset.arFour;
+          const fermer = $('[data-close]', root); if (fermer) fermer.click();
+          vers('#/fournisseur/' + id, () => { Object.assign(ficheFournState, { id, onglet: 'retenues' }); })();
+        });
+        $$('[data-ar-remise]', corps).forEach(b => b.onclick = () => {
+          const pur = purchaseById(b.dataset.arRemise);
+          if (!pur) return;
+          const avant = { c: pur.withholdingCertificate, m: pur.withholdingCertificateAmount };
+          pur.withholdingCertificate = true;
+          pur.withholdingCertificateAmount = C.round3(C.retenueDesReglements(pur, company(), data).operee);
+          save(true); dessiner();
+          toastUndo(`Attestation ${pur.number || ''} notée remise`.replace('  ', ' '), () => {
+            pur.withholdingCertificate = avant.c;
+            if (avant.m === undefined) delete pur.withholdingCertificateAmount; else pur.withholdingCertificateAmount = avant.m;
+            save(true); dessiner();
+          });
+        });
+        const plus = $('#ar-plus', corps);
+        if (plus) plus.onclick = () => { combien += 20; dessiner(); };
       };
+      dessiner();
     });
   }
   // (1.155.13, maquette achat « Historique ») Ce qui est arrivé à la pièce, daté : sa saisie, ses réceptions, ses

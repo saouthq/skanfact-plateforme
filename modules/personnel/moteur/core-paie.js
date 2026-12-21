@@ -1396,7 +1396,9 @@
           dueDate: d.dueDate, late: d.dueDate < t, amount: d.total });
       });
       const a = employerAnnual(data, yy, data.company);
-      if (a.rows.length && a.dueDate <= addDays(t, 60)) {
+      // (1.390.349, essai comptable T50) Une année FINIE se déclare dès le 1er janvier : le 31/01/2029, la déclaration de
+      // 2028 (due le 30/04) n'était nulle part dans la Paie, faute d'être à moins de soixante jours.
+      if (a.rows.length && (`${yy}-12-31` < t || a.dueDate <= addDays(t, 60))) {
         const id = `employeur-${yy}`;
         if (!done.has(id)) out.push({ id, kind: 'employeur', year: yy, label: `Déclaration annuelle d'employeur ${yy}`,
           dueDate: a.dueDate, late: a.dueDate < t, amount: round3(a.irpp + a.css) });

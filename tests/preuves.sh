@@ -37310,6 +37310,27 @@ prouver $'V14T la recherche ouvre le plan en haut de sa longue liste' modules/so
 prouver $'V14U le serveur ne lit pas les comptes des catégories' serveur/compta/plan.ts \
   $'if (c) comptesCharges.set(categorie.trim(), c);' $'if (c) void 0;' \
   $'le loyer au 613, le téléphone au 626'
+prouver $'V14V l année finie attend soixante jours avant sa déclaration annuelle' modules/personnel/moteur/core-paie.js \
+  $'(`${yy}-12-31` < t || a.dueDate <= addDays(t, 60))' $'(a.dueDate <= addDays(t, 60))' \
+  $'dès le 1er janvier, l\'année finie est à déclarer'
+prouver $'V14W la déclaration annuelle sans Voir l état' modules/personnel/ecrans/entreprise/paie.js \
+  $"(x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)" $'geste(x.id, x.label)' \
+  $'T42/T50 (1.390.349)'
+prouver $'V14X Voir l état laisse le panneau hors de l écran' modules/personnel/ecrans/entreprise/paie.js \
+  $"if (pan) pan.scrollIntoView({ block: 'start' });" $'if (pan) void 0;' \
+  $'T42/T50 (1.390.349)'
+prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/paie.js \
+  $'paieState.year = String(Number(echeance.slice(0, 4)) - 1);' $'paieState.year = String(Number(echeance.slice(0, 4)));' \
+  $'T42/T50 (1.390.349)'
+prouver $'V14Z Les remettre ouvre les achats du mois' modules/socle/ecrans/entreprise/app-1.js \
+  $'      return attestationsARemettre();' $"      return vers('#/compta', () => { comptaState.tab = 'achats'; })();" \
+  $'T28 (1.390.349)'
+prouver $'V15A Annuler ne remet pas l attestation dans la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'            pur.withholdingCertificate = avant.c;' $'            void 0;' \
+  $'T28 (1.390.349)'
+prouver $'V15B Imprimer depuis la liste rouvre la fenêtre de l attestation' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (opts && opts.direct) return exporter(null);' $'if (false) return exporter(null);' \
+  $'T28 (1.390.349)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

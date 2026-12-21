@@ -4969,7 +4969,10 @@
         // (plateforme) 1.234.0 — plus de panneau « À déposer » (la maquette) : le geste vit sur la ligne de ce qu'on verse.
         // Ce qui reste dû d'avant (un trimestre oublié, l'année passée) s'ajoute en tête, avec le même geste.
         const geste = (id, lab, payer) => `<button type="button" class="btn btn-sm" data-file="${h(id)}" data-lab="${h(lab)}"${raisonDe(id) ? ` disabled title="${h(raisonDe(id))}"` : ''}>${/^employeur-/.test(id) ? 'Marquer déposée' : payer ? 'Marquer payée…' : 'Marquer déposée et payée…'}</button>`;
-        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, geste(x.id, x.label)]);
+        // (1.390.349, essai comptable T42) La déclaration annuelle annonce « un salarié par ligne » : « Voir l'état » le montre,
+        // l'année de la déclaration choisie et son panneau à l'écran. Seul « Marquer déposée » y menait.
+        const voirEtat = an2 => `<button type="button" class="btn btn-sm btn-ghost" data-an-voir="${h(an2)}">Voir l'état</button>`;
+        const avant = due.filter(x => x.id !== idP && x.id !== idE).map(x => ['echeance', x.label, x.kind === 'employeur' ? 'un salarié par ligne, ses salaires et ses retenues' : 'pas encore notée déposée', `avant le ${C.fmtDate(x.dueDate)}`, x.amount || null, !!x.late, (x.kind === 'employeur' ? voirEtat(x.year) : '') + geste(x.id, x.label)]);
         // (1.355.6) Personne n'était encore embauché (ou tous étaient partis) sur ce trimestre : il n'y a rien à verser, et
         // « la paie était tenue ailleurs ? » serait une fausse question — la boulangerie qui embauche Hédi le 1er octobre lisait
         // la CNSS du 3e trimestre sous ce doute. Le Cabinet dit déjà « il n'y a rien à déclarer » ; la ligne disparaît.
@@ -4982,7 +4985,7 @@
           // (1.251.0) Le mois en cours, comme le trimestre en cours : ce que ses bulletins déjà établis ajouteront.
           ['echeance', `Déclaration ${/^[aeiouyéè]/i.test(MONTHS_LONG[tm - 1]) ? 'd\'' : 'de '}${MONTHS_LONG[tm - 1]} : retenues et taxes sur les salaires`, `en cours : ${pl(dC.salaries, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(dC.dueDate)}`, dC.salaries ? dC.total : null, false, ''],
           ['echeance', `CNSS du ${C.quarterLabel(cq)} ${ty}`, `en cours : ${pl(cC.slips, 'bulletin')} jusqu'ici`, `avant le ${C.fmtDate(cC.dueDate)}`, cC.total, false, ''],
-          ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, '']]);
+          ['echeance', `Déclaration annuelle d'employeur ${ty}`, 'un salarié par ligne, ses salaires et ses retenues', `avant le ${C.fmtDate(C.dateLimiteSociale(data, 'employeur', ty))}`, null, false, C.employerAnnual(data, ty, company()).rows.length ? voirEtat(ty) : '']]);
         return `<section class="pa-carte" id="dc-verses"><div class="pa-carte-t"><b>Ce que tu verses, et quand ${info('soc.due')}</b><span class="mu">les dates : celles de tes réglages</span></div>
           <ul class="pa-ctl">${L.map(([ic, t2, d, q2, mt, tard, g]) => `<li class="${ic === 'coche' ? 'ok' : ''}${g ? ' pa-ctl-g' : ''}">${lfIc(ic, 16, 2)}<span><b>${h(t2)}</b><small>${h(d)}</small></span><span class="pa-q${tard ? ' ambre' : ''}">${h(q2)}</span><b class="pa-mt">${mt == null ? '—' : montantU(mt, cur)}</b>${g}</li>`).join('')}</ul>
           <p class="small muted pa-note-c">SkanFact ne dépose rien et ne se connecte à aucune administration : il prépare les chiffres et te rappelle la date. <em>À VÉRIFIER avec ton comptable, pour tout cet écran : les dates, les taux et le barème des réglages, la base et le mois où se déclare une paie, la forme des formulaires et les modalités de dépôt.</em></p></section>`;
@@ -5058,7 +5061,7 @@
             : `<div class="empty">Aucun bulletin sur ce trimestre.</div>`}
         </div>
 
-        <div class="panel"><h2>Déclaration annuelle d'employeur — ${y} ${info('soc.annual')}</h2>
+        <div class="panel" id="an-panneau"><h2>Déclaration annuelle d'employeur — ${y} ${info('soc.annual')}</h2>
           <p class="small muted mb">Le récapitulatif de ce que tu as versé et de ce que tu as retenu dans l'année. Il porte sur deux choses distinctes qu'on confond souvent : les <b>salaires</b>, et les <b>retenues à la source pratiquées sur des fournisseurs</b>. Échéance usuelle : ${C.fmtDate(an.dueDate)}${filed('employeur-' + y) ? ` · <span class="ok-text">déposée le ${C.fmtDate(filed('employeur-' + y).filedAt)}</span>` : ''}.</p>
           <h3 class="sub-h">Salaires versés</h3>
           ${an.rows.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
@@ -5117,6 +5120,9 @@
         } catch (e) { toast(e.message || 'Export impossible', true); }
       };
       $$('#p-body [data-file]').forEach(b => b.onclick = () => mark(b.dataset.file, b.dataset.lab));
+      $$('#p-body [data-an-voir]').forEach(b => b.onclick = () => { s.year = b.dataset.anVoir; s.moisTouche = true; s.voirAnnuelle = true; draw(); });
+      // L'année choisie par « Voir l'état » (ou « Préparer » du calendrier) : son panneau à l'écran.
+      if (s.voirAnnuelle) { delete s.voirAnnuelle; const pan = $('#an-panneau'); if (pan) pan.scrollIntoView({ block: 'start' }); }
       $$('#p-body [data-file-v]').forEach(b => b.onclick = () => mark(b.dataset.fileV, b.dataset.lab));
       if ($('#cn-file')) $('#cn-file').onclick = () => mark(`cnss-${y}-T${q}`, `la déclaration CNSS ${C.quarterLabel(q)} ${y}`);
       if ($('#an-file')) $('#an-file').onclick = () => mark('employeur-' + y, `la déclaration d'employeur ${y}`);
@@ -5914,6 +5920,11 @@
   // Le point « déclarations sociales » du calendrier fiscal : la CNSS et la déclaration d'employeur se préparent sur
   // l'onglet Déclarations de la paie, et leur mention « déposée » se retire par la même question (16 § 10.1-6).
   const versDeclarations = () => { paieState.tab = 'declarations'; navigate('#/paie'); };
+  // (1.390.349, essai comptable T42) « Préparer » la déclaration annuelle due le 30/04/2029 ouvre l'état de 2028, pas l'année en cours.
+  const versAnnuelle = echeance => {
+    if (/^\d{4}/.test(echeance || '')) { paieState.year = String(Number(echeance.slice(0, 4)) - 1); paieState.moisTouche = true; }
+    paieState.voirAnnuelle = true; versDeclarations();
+  };
   // (1.355.9) La déclaration MENSUELLE porte la TVA et la part paie : l'onglet TVA de la Comptabilité dit ce que la paie y
   // ajoute (`partDuMois`, null sans bulletin ce mois-là) et ouvre CE mois dans les déclarations de la paie (`ouvrirMois`) —
   // il ouvrait la Paie sur « Aujourd'hui ». C'est le module qui lit ses bulletins : le socle ne les nomme pas.
@@ -5929,7 +5940,7 @@
   })();
   Socle.remplir('declarations-sociales', 'personnel', () => [
     { id: 'cnss', preparer: versDeclarations, retirer: retirerDeclarationSociale },
-    { id: 'employeur', preparer: versDeclarations, retirer: retirerDeclarationSociale },
+    { id: 'employeur', preparer: versAnnuelle, retirer: retirerDeclarationSociale },
     { id: 'mensuelle', partDuMois, ouvrirMois }
   ]);
   })(); // la boîte du Personnel se ferme ici
