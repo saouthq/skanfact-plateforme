@@ -1131,3 +1131,9 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 #view .la-envoyees .la-env-l li > span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #view .la-envoyees .la-env-l b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #view .la-envoyees .la-env-l small { color: var(--sb-gris); }
+
+/* (1.390.347) « Reprendre ton bilan d'ouverture » : un morceau par rangée, son bouton à droite ; au téléphone, dessous. */
+.rb { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+.rb-l { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--line, #e3e6ea); border-radius: 10px; }
+.rb-l > div { flex: 1 1 260px; min-width: 0; }
+.rb-l p { margin: 2px 0 0; }

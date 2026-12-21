@@ -2298,6 +2298,41 @@
     });
   }
 
+  // (1.390.347, essai comptable T2) « Bilan d'ouverture », « reprise », « à-nouveaux » ne rendaient rien dans la recherche :
+  // la gérante qui démarrait SkanFact en cours de route ne trouvait pas où reprendre ce qu'elle avait et devait. Une fenêtre
+  // dit où vit chaque morceau, chacun avec le bouton qui y mène. Ce qu'elle annonce existe : les soldes de départ des comptes
+  // (Trésorerie), les factures d'avant (fiche du client), le stock de départ (fiche d'un article), les immobilisations,
+  // l'opération diverse qui nomme son client ou son fournisseur (1.390.342), le mouvement vers un tiers (1.390.345).
+  function repriseBilan() {
+    const lecture = !peutEcrireDossier('ecrituresOD');
+    const ligne = (titre, texte, id, bouton) => `<div class="rb-l"><div><b>${titre}</b><p class="small muted">${texte}</p></div><button type="button" class="btn btn-sm" id="${id}">${bouton}</button></div>`;
+    modal(`<h2>Reprendre ton bilan d'ouverture</h2>
+      <p class="small muted">Ce que ton entreprise avait et devait le jour où tu commences SkanFact. Chaque morceau a sa place :</p>
+      <div class="rb" id="rb-liste">
+        ${ligne('L\'argent en banque et en caisse', 'Le solde de départ de chaque compte, à sa date.', 'rb-treso', 'Trésorerie')}
+        ${ligne('Ce que tes clients te devaient', 'Une facture d\'avant SkanFact sur la fiche du client (menu +), ou importées avec l\'IA : elles s\'encaissent et se relancent.', 'rb-clients', 'Mes clients')}
+        ${ligne('Ton stock', 'Le stock de départ, sur la fiche de chaque article suivi en stock.', 'rb-stock', 'Catalogue')}
+        ${ligne('Ton matériel', 'Une fiche par immobilisation : elle s\'amortit ensuite toute seule.', 'rb-immos', 'Immobilisations')}
+        ${ligne('Tout le reste', 'Capital, emprunts, ce que tu devais aux fournisseurs, impôts : une opération diverse au jour d\'ouverture. Sur une ligne 411 ou 401, tu choisis le client ou le fournisseur.', 'rb-od', lecture ? 'Écritures' : 'Écrire l\'opération')}
+      </div>
+      <p class="small muted">Ce qui est payé ensuite : un mouvement de trésorerie dont la contrepartie est « Un client » ou « Un fournisseur ». Les comptes et les montants de ton bilan se vérifient avec ton comptable (À VÉRIFIER).</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`, (root, close) => {
+      const aller = (fn) => () => { close(); fn(); };
+      $('#rb-treso', root).onclick = aller(vers('#/tresorerie', () => { tresoState.tab = 'position'; }));
+      $('#rb-clients', root).onclick = aller(() => navigate('#/clients'));
+      $('#rb-stock', root).onclick = aller(() => navigate('#/catalogue'));
+      $('#rb-immos', root).onclick = aller(() => navigate('#/immos'));
+      // L'opération diverse s'ouvre là où elle vit (Comptabilité › Écritures), une fois la page dessinée.
+      $('#rb-od', root).onclick = aller(() => {
+        vers('#/compta', () => { comptaState.tab = 'ecritures'; })();
+        if (lecture) return;
+        let n = 0;
+        const ouvrir = () => { const b = $('#ecr-od'); if (b) b.click(); else if (++n < 40) setTimeout(ouvrir, 50); };
+        setTimeout(ouvrir, 0);
+      });
+    });
+  }
+
   // (1.390.343, essai comptable T16/T35) Une facture d'avant SkanFact, saisie à la main depuis la fiche du client : ce qu'il
   // te devait au démarrage. Le moteur contrôle avant d'écrire (`C.ajouterVenteAvant`) ; le refus montre la case ; « Annuler »
   // la retire. `apres(v)` redessine la fiche.
@@ -16267,6 +16302,7 @@
     'Immobilisations → À immobiliser': 'lignes à immobiliser',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
+    'Reprendre mon bilan d\'ouverture': 'bilan d\'ouverture reprise reprendre à-nouveaux a nouveaux à nouveau solde de départ soldes d\'ouverture démarrage créances dettes',
     'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue',
     'Ta facture à ton image (logo, cachet, couleurs)': 'modèle de facture mise en page personnaliser apparence marque'
   };
@@ -16296,6 +16332,8 @@
       ['Ta facture à ton image (logo, cachet, couleurs)', () => allerParametres('modele', 'p-marque')],
       // (1.390.105, UXE-16) « exporter mes factures » rendait d'abord « Facturer à l'étranger » : le geste a sa ligne.
       ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
+      // (1.390.347) Démarrer SkanFact en cours de route : où reprendre ce qu'on avait et devait.
+      ['Reprendre mon bilan d\'ouverture', () => repriseBilan()],
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
       // qui rend le filtrage de la barre latérale inoffensif.
       ['Tous les modules', () => navigate('#/modules')],

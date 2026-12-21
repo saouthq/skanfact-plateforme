@@ -37280,6 +37280,12 @@ prouver $'V14J un mouvement au 411 enregistré sans client' modules/socle/ecrans
 prouver $'V14K le choix du client caché au 411 d un mouvement' modules/socle/ecrans/entreprise/app-2.js \
   $"\$('#mf-tiers', root).hidden = !sorte;" $"\$('#mf-tiers', root).hidden = true;" \
   $'T35 (1.390.345)'
+prouver $'V14L la recherche ne connaît pas les à-nouveaux' modules/socle/ecrans/entreprise/app-1.js \
+  $'à-nouveaux a nouveaux à nouveau solde de départ' $'solde' \
+  $'T2 (1.390.347)'
+prouver $'V14M Écrire l opération mène aux écritures sans l ouvrir' modules/socle/ecrans/entreprise/app-1.js \
+  $"const ouvrir = () => { const b = \$('#ecr-od'); if (b) b.click();" $"const ouvrir = () => { const b = \$('#ecr-od'); if (b) void 0;" \
+  $'T2 (1.390.347)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

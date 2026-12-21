@@ -260,4 +260,26 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  it('T2 (1.390.347) : « bilan d\'ouverture » tapé dans la recherche dit où reprendre chaque chose, et ouvre l\'opération diverse', async () => {
+    const { jeton, ent } = await essai();
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/dashboard');
+    for (const mot of ['bilan d\'ouverture', 'à-nouveaux', 'solde de départ']) {
+      await p.keyboard.press('Control+k');
+      await p.locator('#pal-q').fill(mot);
+      const res = p.locator('#pal-res .res[data-i]').filter({ hasText: 'Reprendre mon bilan d\'ouverture' });
+      await expect.poll(() => res.count(), { timeout: 5_000 }).toBe(1);
+      if (mot !== 'solde de départ') { await p.keyboard.press('Escape'); continue; }
+      await res.click();
+    }
+    const m = p.locator('#modal-root #rb-liste');
+    await m.waitFor({ timeout: 10_000 });
+    expect((await m.locator('.rb-l b').allInnerTexts())).toEqual(['L\'argent en banque et en caisse', 'Ce que tes clients te devaient', 'Ton stock', 'Ton matériel', 'Tout le reste']);
+    // « Écrire l'opération » mène à Comptabilité › Écritures et ouvre l'opération diverse.
+    await m.locator('#rb-od').click();
+    await p.locator('#modal-root #odf').waitFor({ timeout: 15_000 });
+    expect(p.url()).toContain('#/compta');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });
