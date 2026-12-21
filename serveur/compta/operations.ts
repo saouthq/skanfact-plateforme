@@ -12,6 +12,8 @@ import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
 import { aVraimentChange, canonique, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
 import { ecrireFamille, type EcritureAEcrire, type LigneAEcrire } from './ecrire.ts';
+import { compteDuTiersV10, lirePlan, type PlanDuDossier } from './plan.ts';
+import { ficheDuTiersV10 } from './tiers-v10.ts';
 
 const JOURNAUX = ['VT', 'AC', 'BQ', 'CA', 'OD', 'PAIE'] as const;
 type Journal = (typeof JOURNAUX)[number];
@@ -27,11 +29,16 @@ const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 // L'écriture d'une opération (aucune si elle est illisible, sans libellé, sans deux lignes, ou si elle ne tombe pas juste).
 // Les mêmes lignes que la v10 : une ligne au débit OU au crédit, son libellé, sinon celui de l'opération ; une ligne
 // entièrement vide (ni compte ni montant) est ignorée, comme `odValide` l'ignore.
-export function ecrituresDeLOperation(famille: string, o: unknown): EcritureAEcrire[] {
+// (1.390.342 ; 1.390.344) Une ligne au compte collectif (411, 401) qui nomme son client ou son fournisseur (`tiersId`) : son
+// compte auxiliaire quand l'entreprise en tient (`compteDuTiersV10`, comme la v10), et l'écriture nomme sa fiche quand elle
+// est la seule nommée. `tiers` : `p` le plan, `fiches` la fiche du serveur de chaque tiers (« client:<id> »).
+export type TiersDesLignes = { p: PlanDuDossier; fiches: Map<string, string> };
+export function ecrituresDeLOperation(famille: string, o: unknown, tiers?: TiersDesLignes): EcritureAEcrire[] {
   if (!estObjet(o) || !estJour(o.date) || !Array.isArray(o.lignes)) return [];
   const intitule = texte(o.label);
   if (!intitule.trim()) return [];
   const lignes: LigneAEcrire[] = [];
+  const nommes = new Set<string>();
   let debits = 0n, credits = 0n;
   for (const l of o.lignes) {
     if (!estObjet(l)) return [];
@@ -40,17 +47,37 @@ export function ecrituresDeLOperation(famille: string, o: unknown): EcritureAEcr
     if (debit === null || credit === null) return [];
     if (!compte && debit === 0n && credit === 0n) continue;
     if (!/^\d{1,12}$/.test(compte) || debit < 0n || credit < 0n || (debit > 0n) === (credit > 0n)) return [];
-    lignes.push({ compte, libelle: (texte(l.label) || intitule).slice(0, 500), debit, credit, tauxTva: null });
+    const aux = tiers ? compteDuTiersV10(tiers.p, compte, texte(l.tiersId)) : { compte, sorte: null };
+    const fiche = aux.sorte ? tiers?.fiches.get(`${aux.sorte}:${texte(l.tiersId)}`) : undefined;
+    if (fiche) nommes.add(fiche);
+    lignes.push({ compte: aux.compte, libelle: (texte(l.label) || intitule).slice(0, 500), debit, credit, tauxTva: null });
     debits += debit; credits += credit;
   }
   if (lignes.length < 2 || debits !== credits) return [];
   const journal: Journal = (JOURNAUX as readonly string[]).includes(texte(o.journal)) ? (texte(o.journal) as Journal) : 'OD';
-  return [{ journal, date: o.date as string, origineType: 'operation_diverse', origine: famille, piece: texte(o.piece) || null, tiers: null, libelle: intitule.slice(0, 500), lignes }];
+  return [{ journal, date: o.date as string, origineType: 'operation_diverse', origine: famille, piece: texte(o.piece) || null,
+    tiers: nommes.size === 1 ? [...nommes][0] ?? null : null, libelle: intitule.slice(0, 500), lignes }];
 }
 
-async function ecrireLOperation(tx: Transaction, entreprise: string, cle: string, contenu: unknown) {
+// Les fiches du serveur des tiers que les lignes nomment sur un compte collectif (créées au besoin).
+async function fichesDesLignes(tx: Transaction, entreprise: string, p: PlanDuDossier, contenu: unknown): Promise<Map<string, string>> {
+  const fiches = new Map<string, string>();
+  if (!estObjet(contenu) || !Array.isArray(contenu.lignes)) return fiches;
+  for (const l of contenu.lignes) {
+    if (!estObjet(l)) continue;
+    const ref = texte(l.tiersId);
+    const { sorte } = compteDuTiersV10(p, texte(l.compte).trim(), ref);
+    if (!sorte || fiches.has(`${sorte}:${ref}`)) continue;
+    const id = await ficheDuTiersV10(tx, entreprise, sorte, ref);
+    if (id) fiches.set(`${sorte}:${ref}`, id);
+  }
+  return fiches;
+}
+
+async function ecrireLOperation(tx: Transaction, entreprise: string, cle: string, contenu: unknown, p: PlanDuDossier) {
   const famille = familleDeLOperation(entreprise, cle);
-  await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDeLOperation(famille, contenu));
+  const tiers = contenu === null ? undefined : { p, fiches: await fichesDesLignes(tx, entreprise, p, contenu) };
+  await ecrireFamille(tx, entreprise, famille, contenu === null ? [] : ecrituresDeLOperation(famille, contenu, tiers));
 }
 
 // (1.390.244, Skander le 13/12/2026) Quand un cabinet a le mandat de la comptabilité, c'est lui qui écrit et clôture :
@@ -76,12 +103,16 @@ export async function garderLaComptaConfiee(tx: Transaction, entreprise: string,
 
 // Ce qu'un envoi change : les opérations touchées (ajoutées, modifiées, supprimées).
 export async function suivreOperations(tx: Transaction, entreprise: string, changements: ChangementLu[]): Promise<void> {
-  for (const c of changements) if (c.collection === 'ecrituresOD' && aVraimentChange(c)) await ecrireLOperation(tx, entreprise, c.cle, c.apres);
+  const touchees = changements.filter((c) => c.collection === 'ecrituresOD' && aVraimentChange(c));
+  if (!touchees.length) return;
+  const p = await lirePlan(tx, entreprise);
+  for (const c of touchees) await ecrireLOperation(tx, entreprise, c.cle, c.apres, p);
 }
 
 // Toutes les opérations du dossier : celles saisies avant 1.303.0 (le serveur ne les écrivait pas), ou une reprise.
 export async function reecrireLesOperations(tx: Transaction, entreprise: string): Promise<number> {
   const toutes = await requetes(tx).selectFrom('socle.dossier_v10').select(['cle', 'contenu']).where('entreprise', '=', entreprise).where('collection', '=', 'ecrituresOD').execute();
-  for (const o of toutes) await ecrireLOperation(tx, entreprise, o.cle, o.contenu);
+  const p = await lirePlan(tx, entreprise);
+  for (const o of toutes) await ecrireLOperation(tx, entreprise, o.cle, o.contenu, p);
   return toutes.length;
 }

@@ -3125,8 +3125,11 @@
           (od.lignes || []).forEach(l => {
             // (1.390.342) Le tiers choisi sur une ligne 411/401 : par son identifiant, comme une facture ou un règlement.
             const t = { tiers: l.tiers || '', ...(l.tiersId ? { tiersId: l.tiersId } : {}) };
-            if (Number(l.debit) > 0) e.debit(l.compte, l.label || od.label || '', Number(l.debit), t);
-            if (Number(l.credit) > 0) e.credit(l.compte, l.label || od.label || '', Number(l.credit), t);
+            // (1.390.344) Au compte collectif nu, son compte auxiliaire quand l'entreprise en tient (le serveur : `compteDuTiersV10`).
+            const cpt = String(l.compte || '').trim();
+            const compte = l.tiersId && cpt === acc.clients ? cptClient(l.tiersId) : l.tiersId && cpt === acc.fournisseurs ? cptFourn(l.tiersId) : l.compte;
+            if (Number(l.debit) > 0) e.debit(compte, l.label || od.label || '', Number(l.debit), t);
+            if (Number(l.credit) > 0) e.credit(compte, l.label || od.label || '', Number(l.credit), t);
           });
           out.push(...e.done());
         });

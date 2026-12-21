@@ -1690,7 +1690,7 @@ prouver "un plan changé qui ne réécrit pas les achats" serveur/v10/dossier.ts
 # définition EN VIGUEUR (une preuve qui vise une définition remplacée reste verte : code mort).
 # La contrainte des origines est redéfinie par 0021 : ses preuves visent la définition EN VIGUEUR.
 # La liste des origines est redéfinie par 0037 (la reprise de la v10) : ces trois preuves visent la dernière.
-prouver "la base qui refuse l'origine d'une imputation" base/migrations/0212_effet_recu.sql \
+prouver "la base qui refuse l'origine d'une imputation" base/migrations/0270_encaissement_avant.sql \
   "'achat', 'imputation', 'reglement_fournisseur', 'paie'" "'achat', 'reglement_fournisseur', 'paie'" \
   "$LAC"
 
@@ -1735,7 +1735,7 @@ prouver "la paie réécrite par qui ne la voit pas" $CPA \
 prouver "un plan changé qui ne réécrit pas la paie" serveur/v10/dossier.ts \
   "    await reecrireLaPaie(tx, entreprise);" "" \
   "$PP"
-prouver "la base qui refuse l'origine d'une paie du mois" base/migrations/0212_effet_recu.sql \
+prouver "la base qui refuse l'origine d'une paie du mois" base/migrations/0270_encaissement_avant.sql \
   "'reglement_fournisseur', 'paie', 'salaires', 'avance'," "'reglement_fournisseur', 'salaires', 'avance'," \
   "$PE"
 
@@ -1935,7 +1935,7 @@ S4="contre-passer et extourner une écriture saisie : le miroir validé, jamais 
 S5="lettrer une facture et son règlement : la somme fait zéro, sinon l'écart est dit ; un brouillard ne se lettre pas ; délettrer"
 S6="les mois du portefeuille disent ce que disent les livres : écritures, brouillards, chiffre d'affaires (deux chemins, un chiffre)"
 W38="le portefeuille compte les mois du serveur ; la grille saisit, valide ; le livre-journal contre-passe ; le lettrage automatique lettre ; la balance reste celle du serveur"
-prouver "la base qui refuse l'origine d'une écriture saisie" base/migrations/0212_effet_recu.sql \
+prouver "la base qui refuse l'origine d'une écriture saisie" base/migrations/0270_encaissement_avant.sql \
   "'contre_passation', 'saisie', 'extourne', 'reprise_v10'," "'contre_passation', 'extourne', 'reprise_v10'," \
   "$S1"
 prouver "une saisie déséquilibrée qui entre" base/migrations/0221_reprise_garde_le_rapprochement.sql \
@@ -23181,7 +23181,7 @@ prouver 'paie 10.1-3 h : un versement de saisie retiré qui reste dans les livre
 prouver 'paie 10.1-3 i : un plan changé qui oublie le mois des déclarations payées' serveur/compta/paie.ts \
   "    if (lisible(f)) mois.push(moisDe(f.date));" "" \
   "$LPP"
-prouver 'paie 10.1-3 j : la base qui refuse l'"'"'origine d'"'"'une déclaration payée' base/migrations/0212_effet_recu.sql \
+prouver 'paie 10.1-3 j : la base qui refuse l'"'"'origine d'"'"'une déclaration payée' base/migrations/0270_encaissement_avant.sql \
   "'reprise_v10', 'declaration_sociale', 'saisie_salaire'," "'reprise_v10', 'saisie_salaire'," \
   "$LPP"
 prouver 'paie 10.1-3 k : une déclaration payée illisible acceptée' serveur/v10/paie.ts \
@@ -25189,8 +25189,8 @@ prouver 'l'\''opération écrite sans son numéro de pièce' "$OPS" \
 prouver 'la question au client : le curseur posé en retard défait la sélection de la comptable' modules/socle/ecrans/cabinet/app-1.js \
   'setTimeout(() => { if (document.activeElement === txt) return; txt.focus();' 'setTimeout(() => { txt.focus();' \
   "la révision se tient à la souris et se garde au serveur ; une question part au client à l'envoi, et sa réponse revient"
-prouver 'la base refuse l'\''origine des opérations diverses du client' base/migrations/0212_effet_recu.sql \
-  "                          'operation_diverse', 'effet'));" "                          'effet'));" \
+prouver 'la base refuse l'\''origine des opérations diverses du client' base/migrations/0270_encaissement_avant.sql \
+  "                          'operation_diverse', 'effet', 'encaissement_avant'));" "                          'effet', 'encaissement_avant'));" \
   "$T303S"
 
 # (1.304.0) La période validée par le cabinet dite aussi dans la trésorerie (le mouvement qu'on saisit, qu'on corrige), et
@@ -28977,9 +28977,9 @@ prouver $'traite 1.361.0 r : le règlement fournisseur ne montre que l\'échéan
   $'${rows.map(x => `<tr><td>${dateDuReglement(x)}</td>' \
   $'${rows.map(x => `<tr><td>${C.fmtDate(x.date)}</td>' \
   $'la traite de l\'hôtel : le 411 soldé le jour de la traite, le 413 jusqu\'à l\'échéance ; la traite à la minoterie : le 403'
-prouver $'traite 1.361.0 s : la base refuse l\'origine d\'un effet' base/migrations/0212_effet_recu.sql \
-  $'                          \'operation_diverse\', \'effet\'));' \
-  $'                          \'operation_diverse\'));' \
+prouver $'traite 1.361.0 s : la base refuse l\'origine d\'un effet' base/migrations/0270_encaissement_avant.sql \
+  $'                          \'operation_diverse\', \'effet\', \'encaissement_avant\'));' \
+  $'                          \'operation_diverse\', \'encaissement_avant\'));' \
   $'la traite de l\'hôtel : le 411 soldé le jour de la traite, le 413 jusqu\'à l\'échéance ; la traite à la minoterie : le 403'
 prouver $'traite 1.361.0 t : la frise de l\'achat dit l\'échéance de la traite comme jour du règlement' modules/socle/ecrans/entreprise/app-1.js \
   $'d: regle ? (effetEnAttente(stored) ? `${parEffet(effetEnAttente(stored))} · à la banque <span class="nw">le ${lfJmA(effetEnAttente(stored).date)}</span>` : dernierReglement' \
@@ -37253,6 +37253,21 @@ prouver $'V14A une facture d avant sans reste donné notée payée' modules/socl
 prouver $'V14B la fiche client sans le geste facture d avant' modules/socle/ecrans/entreprise/app-1.js \
   $"label: 'Une facture d\\'avant SkanFact…'" $"label: 'Autre chose…'" \
   $'T16 (1.390.343)'
+prouver $'V14C le serveur écrit la reprise au 411 nu malgré les comptes auxiliaires' serveur/compta/plan.ts \
+  $'if (compte === p.plan.clients) {' $'if (compte === p.plan.clients + \'x\') {' \
+  $'l\'opération diverse qui nomme ses tiers'
+prouver $'V14D le serveur n écrit pas l encaissement d une facture d avant' serveur/compta/avant.ts \
+  $'if (!touchees.length) return;' $'if (touchees.length >= 0) return;' \
+  $'l\'encaissement d\'une facture d\'avant'
+prouver $'V14E la v10 écrit la reprise au 411 nu malgré les comptes auxiliaires' modules/socle/moteur/core-2.js \
+  $'const compte = l.tiersId && cpt === acc.clients ? cptClient(l.tiersId)' $'const compte = l.tiersId && cpt === acc.clients ? l.compte' \
+  $'l\'opération diverse qui nomme ses tiers'
+prouver $'V14F l écriture d une opération à un seul tiers ne nomme pas sa fiche' serveur/compta/operations.ts \
+  $'if (fiche) nommes.add(fiche);' $'if (fiche && false) nommes.add(fiche);' \
+  $'l\'opération diverse qui nomme ses tiers'
+prouver $'V14G la base refuse l origine d un encaissement d avant' base/migrations/0270_encaissement_avant.sql \
+  $", 'encaissement_avant'));" $"));" \
+  $'l\'encaissement d\'une facture d\'avant'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -15,6 +15,10 @@ export type PlanDuDossier = {
   // Le code auxiliaire de chaque client et de chaque fournisseur, par sa fiche du serveur (socle.tiers).
   codesClients: Map<string, string>;
   codesFournisseurs: Map<string, string>;
+  // (1.390.344) Les mêmes codes, par l'identifiant v10 de la fiche (celui qu'une opération diverse ou un mouvement porte en
+  // `tiersId`) : le compte se calcule comme dans la v10, même avant que le serveur ait une fiche du tiers.
+  codesClientsV10?: Map<string, string>;
+  codesFournisseursV10?: Map<string, string>;
   tresorerie: CompteDeTresorerie[];
 };
 
@@ -46,19 +50,21 @@ export async function lirePlan(tx: Transaction, entreprise: string): Promise<Pla
   const reglage = racine.get('chartAccounts');
   const auxiliaires = racine.get('auxiliaires') === true;
   const codesClients = new Map<string, string>(), codesFournisseurs = new Map<string, string>();
+  const codesClientsV10 = new Map<string, string>(), codesFournisseursV10 = new Map<string, string>();
   if (auxiliaires) {
     // Un tiers du dossier est une fiche du serveur par son identifiant v10.
     const fiches = await requetes(tx).selectFrom('socle.tiers').select(['id', 'ref_v10']).where('entreprise', '=', entreprise).where((eb) => eb.not(eb('ref_v10', 'is', null))).execute();
-    for (const [collection, cible] of [['clients', codesClients], ['suppliers', codesFournisseurs]] as const) {
+    for (const [collection, cible, parV10] of [['clients', codesClients, codesClientsV10], ['suppliers', codesFournisseurs, codesFournisseursV10]] as const) {
       const codes = codesAuxiliaires((await objetsDe(tx, entreprise, collection)).map((o) => ({ id: o.cle, compteAux: estObjet(o.contenu) ? o.contenu.compteAux : undefined })));
       for (const f of fiches) { const c = codes.get(f.ref_v10 ?? ''); if (c) cible.set(f.id, c); }
+      for (const [ref, c] of codes) parV10.set(ref, c);
     }
   }
   const tresorerie = (await objetsDe(tx, entreprise, 'accounts')).filter((o) => estObjet(o.contenu)).map((o) => {
     const a = o.contenu as Record<string, unknown>;
     return { id: o.cle, caisse: a.kind === 'caisse', parDefaut: a.isDefault === true, depart: estJour(a.openingDate) ? a.openingDate : null };
   });
-  return { plan: planDeLEntreprise(estObjet(reglage) ? reglage : null), auxiliaires, codesClients, codesFournisseurs, tresorerie };
+  return { plan: planDeLEntreprise(estObjet(reglage) ? reglage : null), auxiliaires, codesClients, codesFournisseurs, codesClientsV10, codesFournisseursV10, tresorerie };
 }
 
 // Le compte d'un client : 411, ou 411 + son code quand l'entreprise tient des comptes auxiliaires.
@@ -71,6 +77,22 @@ export const compteFournisseur = (p: PlanDuDossier, tiers: string | null) => {
   const code = p.auxiliaires && tiers ? p.codesFournisseurs.get(tiers) : undefined;
   return code ? p.plan.fournisseurs + code : p.plan.fournisseurs;
 };
+
+// (1.390.344) Le compte d'un tiers nommé par son identifiant v10 (`tiersId` d'une ligne d'opération diverse ou d'un
+// mouvement) quand la ligne porte le compte collectif nu (411 ou 401) : 411 + son code s'il y a des comptes auxiliaires,
+// comme `cptClient` / `cptFourn` de la v10. Tout autre compte reste tel que le client l'a écrit.
+export function compteDuTiersV10(p: PlanDuDossier, compte: string, ref: string): { compte: string; sorte: 'client' | 'fournisseur' | null } {
+  if (!ref) return { compte, sorte: null };
+  if (compte === p.plan.clients) {
+    const code = p.auxiliaires ? p.codesClientsV10?.get(ref) : undefined;
+    return { compte: code ? p.plan.clients + code : compte, sorte: 'client' };
+  }
+  if (compte === p.plan.fournisseurs) {
+    const code = p.auxiliaires ? p.codesFournisseursV10?.get(ref) : undefined;
+    return { compte: code ? p.plan.fournisseurs + code : compte, sorte: 'fournisseur' };
+  }
+  return { compte, sorte: null };
+}
 
 // Le journal et le compte d'un règlement (`journalDeCompte`, core.js) : le compte de trésorerie
 // choisi, sinon celui par défaut, sinon le premier ; sans aucun, les espèces vont à la caisse.
