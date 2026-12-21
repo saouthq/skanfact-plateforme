@@ -195,4 +195,39 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  it('T16 (1.390.343) : ce qu\'un client devait avant SkanFact se note depuis sa fiche, puis s\'encaisse', async () => {
+    const { jeton, ent } = await essai();
+    const oli = { id: 'c-oli', name: 'Clinique Les Oliviers' };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: oli.id, rang: 0, revision: null, contenu: oli }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/client/c-oli');
+    // Aucune facture d'avant : pas d'onglet ; le geste vit dans le menu de la fiche.
+    expect(await p.locator('[data-onglet="avant"]').count()).toBe(0);
+    await p.locator('[data-rowmenu="CL:c-oli"]').first().click();
+    await p.getByRole('menuitem', { name: /Une facture d'avant SkanFact/ }).click();
+    const m = p.locator('#modal-root');
+    await m.locator('#fa-num').fill('F-118');
+    await m.locator('#fa-ttc').fill('2346,275');
+    // Sans date : le refus le dit et montre la case, rien n'est écrit.
+    await m.locator('#fa-ok').click();
+    await expect.poll(() => m.locator('#fa-refus').textContent()).toMatch(/date/);
+    expect(await p.evaluate(() => document.activeElement?.id)).toBe('fa-date');
+    await m.locator('#fa-date').fill('2026-11-12');
+    await m.locator('#fa-reste').fill('1846,275');
+    await m.locator('#fa-ech').fill('2026-12-12');
+    await m.locator('#fa-ok').click();
+    // Le serveur rend un nombre à virgule sous la forme { '~n': '…' } (jamais un nombre à virgule flottante).
+    const nb = (x: unknown) => Number(x && typeof x === 'object' ? (x as { '~n': string })['~n'] : x);
+    const lue = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: { number?: string; clientId?: string; ttc?: unknown; reste?: unknown; source?: string } }[])
+      .filter((o) => o.collection === 'ventesAvant').map((o) => [o.contenu.number, o.contenu.clientId, nb(o.contenu.ttc), nb(o.contenu.reste), o.contenu.source]);
+    await expect.poll(lue, { timeout: 15_000 }).toEqual([['F-118', 'c-oli', 2346.275, 1846.275, 'saisie']]);
+    // La fiche montre l'onglet, la facture et son reste, et elle s'encaisse.
+    await expect.poll(() => p.locator('[data-onglet="avant"]').getAttribute('aria-selected')).toBe('true');
+    expect(await p.locator('#cf-avant-t').textContent()).toMatch(/1\s846,275\sDT\srestent à encaisser/);
+    await p.locator('#cf-avant [data-va-encaisser]').click();
+    await m.locator('#va-ok').click();
+    await expect.poll(async () => (await lue())[0]?.[3], { timeout: 15_000 }).toBe(0);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });

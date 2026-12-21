@@ -2298,6 +2298,45 @@
     });
   }
 
+  // (1.390.343, essai comptable T16/T35) Une facture d'avant SkanFact, saisie à la main depuis la fiche du client : ce qu'il
+  // te devait au démarrage. Le moteur contrôle avant d'écrire (`C.ajouterVenteAvant`) ; le refus montre la case ; « Annuler »
+  // la retire. `apres(v)` redessine la fiche.
+  function factureAvantForm(c, apres) {
+    const cur = company().currency || 'TND';
+    modal(`<h2>Une facture d'avant SkanFact</h2>
+      <p class="small muted" id="fa-qui">${h(c.name)} · une facture que tu lui as faite avant SkanFact et qu'il n'a pas encore (toute) payée</p>
+      <div class="grid-2">
+        <label class="field">${lbl('Son numéro')}<input id="fa-num" placeholder="Celui qu'elle portait, ex. F-2026-118"></label>
+        <label class="field">${lbl('Datée du')}<input type="date" id="fa-date" max="${C.today()}"></label>
+        <label class="field">${lbl('Montant TTC')}<input id="fa-ttc" inputmode="decimal" placeholder="0,000"></label>
+        <label class="field">${lbl('Reste à encaisser')}<input id="fa-reste" inputmode="decimal" placeholder="tout le montant"></label>
+        <label class="field">${lbl('Échéance')}<input type="date" id="fa-ech"></label>
+        <label class="field">${lbl('Objet')}<input id="fa-objet" placeholder="facultatif"></label>
+      </div>
+      <p class="small warn-text" id="fa-refus" hidden></p>
+      <p class="small muted">Elle ne compte ni dans ta TVA ni dans ton journal des ventes : elle a été déclarée avant SkanFact. Elle s'encaisse et se relance comme les autres. Au compte du client, ton comptable la reprend dans le solde d'ouverture (À VÉRIFIER avec lui).</p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="fa-ok">Ajouter</button></div>`, (root, close) => {
+      root.addEventListener('input', () => { $('#fa-refus', root).hidden = true; });
+      const champ = { number: '#fa-num', date: '#fa-date', dueDate: '#fa-ech', ttc: '#fa-ttc', reste: '#fa-reste' };
+      $('#fa-ok', root).onclick = () => {
+        const reste = $('#fa-reste', root).value.trim();
+        const r = C.ajouterVenteAvant(data, c.id, { number: $('#fa-num', root).value, date: $('#fa-date', root).value, dueDate: $('#fa-ech', root).value,
+          ttc: nombreFr($('#fa-ttc', root).value), reste: reste === '' ? null : nombreFr(reste), subject: $('#fa-objet', root).value }, C.today());
+        if (r.refus) {
+          const refus = $('#fa-refus', root); refus.textContent = r.refus; refus.hidden = false;
+          const fautif = champ[r.champ] && $(champ[r.champ], root); if (fautif) { fautif.focus(); if (fautif.select) fautif.select(); }
+          return;
+        }
+        save(true); close();
+        const v = r.vente;
+        toastUndo(`${v.number} ajoutée : ${v.reste > 0.0005 ? `${C.money(v.reste, cur)} à encaisser` : 'déjà payée'}`, () => {
+          data.ventesAvant = (data.ventesAvant || []).filter(x => x.id !== v.id || (x.payments || []).length); save(true); if (apres) apres();
+        });
+        if (apres) apres(v);
+      };
+    });
+  }
+
   // (1.390.302) Toutes les factures d'avant SkanFact qui restent à encaisser : la fenêtre qu'ouvre l'accueil (« et … d'avant
   // SkanFact »). La liste et le montant annoncé viennent de la même fonction (`C.ventesAvantOuvertes`).
   function ventesAvantAEncaisser() {
@@ -12803,12 +12842,12 @@
     }
     function ongletAvant() {
       if (!avant.liste.length) return vide('Aucune facture d\'avant SkanFact', 'Les factures que tu lui faisais avant SkanFact s\'importent avec l\'IA, depuis Achats et dépenses › « Importer avec l\'IA ».');
-      return `<div class="cf-o-t"><span class="mu" id="cf-avant-t">${pl(avant.liste.length, 'facture')} d'avant SkanFact · ${mo(avant.total)}${avant.reste > 0.0005 ? ` · <b>${mo(avant.reste)}</b> restent à encaisser` : ' · toutes payées'}</span></div>
+      return `<div class="cf-o-t"><span class="mu" id="cf-avant-t">${pl(avant.liste.length, 'facture')} d'avant SkanFact · ${mo(avant.total)}${avant.reste > 0.0005 ? ` · <b>${mo(avant.reste)}</b> restent à encaisser` : ' · toutes payées'}</span>${peutVendre ? '<button type="button" class="btn btn-sm" id="cf-avant-ajouter">Ajouter une facture d\'avant</button>' : ''}</div>
         <div class="scroll-x"><table class="cf-mini" id="cf-avant"><thead><tr><th>Date</th><th>N°</th><th>Objet</th><th class="r">TTC</th><th class="r">Reste</th><th></th></tr></thead><tbody>
         ${avant.liste.map(v => `<tr><td class="nw">${h(C.fmtDate(v.date))}</td><td>${h(v.number || '—')}</td><td>${h(v.subject || '')}</td><td class="r num nw">${mo(Number(v.ttc) || 0)}</td><td class="r num nw">${Number(v.reste) > 0.0005 ? mo(Number(v.reste)) : '—'}${(v.payments || []).length ? `<small>${pl(v.payments.length, 'règlement noté', 'règlements notés')}</small>` : ''}</td>
           <td class="r">${peutVendre && Number(v.reste) > 0.0005 ? `<button type="button" class="btn btn-sm" data-va-encaisser="${h(v.id)}">Encaisser</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>
-        <p class="cf-pied">${lfIc('aide', 13)} Importées avec leur numéro d'origine : elles ne comptent ni dans ta TVA ni dans ton journal des ventes (elles ont été déclarées avant SkanFact).</p>`;
+        <p class="cf-pied">${lfIc('aide', 13)} Gardées avec leur numéro d'origine : elles ne comptent ni dans ta TVA ni dans ton journal des ventes (elles ont été déclarées avant SkanFact).</p>`;
     }
     function ongletMateriel() {
       if (!parc.length) return vide('Aucun matériel suivi chez ce client', 'Un article suivi par numéro de série, livré sur une de ses pièces, vient ici tout seul, avec sa garantie.');
@@ -12898,6 +12937,7 @@
     $$('#view [data-modifier]').forEach(b => b.onclick = () => clientForm(c, refaire));
     $$('#view [data-relancer]').forEach(b => b.onclick = () => { const x = late.find(y => y.doc.id === b.dataset.relancer); if (x) sendReminder(x, 'email'); });
     $$('#view [data-va-encaisser]').forEach(b => b.onclick = () => encaisserAvant(b.dataset.vaEncaisser, () => render(true)));
+    if ($('#cf-avant-ajouter')) $('#cf-avant-ajouter').onclick = () => factureAvantForm(c, refaire);
     if ($('#cf-relancer')) $('#cf-relancer').onclick = () => sendReminder(late[0], 'email');
     if ($('#cf-releve')) $('#cf-releve').onclick = () => releveForm(c.id);
     if ($('#new-dev')) $('#new-dev').onclick = () => navigate('#/doc/new/devis/client/' + c.id);
@@ -12930,7 +12970,9 @@
         ...groupe('Ses documents', [{ icon: 'pdf', label: 'Relevé de compte…',
           hint: rv.total > 0.0005 ? `${C.money(rv.total, rv.currency)} encore dû` : rv.total < -0.0005 ? `${C.money(-rv.total, rv.currency)} en sa faveur` : 'Le compte est soldé', run: () => releveForm(c.id) },
           // (1.360.0) Un paiement qui règle plusieurs de ses factures : là où l'on voit ce qu'il doit.
-          ...(aEncaisserC.length > 1 && !enLecture('documents') ? [{ icon: 'argent', label: 'Un paiement pour plusieurs factures…', hint: `${pl(aEncaisserC.length, 'facture')} à encaisser, ${C.money(C.round3(aEncaisserC.reduce((a, d) => a + balance(d).remaining, 0)), company().currency)}`, run: () => encaisserEnsemble(c.id, {}, refaire) }] : [])]),
+          ...(aEncaisserC.length > 1 && !enLecture('documents') ? [{ icon: 'argent', label: 'Un paiement pour plusieurs factures…', hint: `${pl(aEncaisserC.length, 'facture')} à encaisser, ${C.money(C.round3(aEncaisserC.reduce((a, d) => a + balance(d).remaining, 0)), company().currency)}`, run: () => encaisserEnsemble(c.id, {}, refaire) }] : []),
+          // (1.390.343) Ce qu'il te devait au démarrage, facture par facture : elle s'encaisse et se relance ensuite.
+          ...(peutVendre ? [{ icon: 'nouveau', label: 'Une facture d\'avant SkanFact…', hint: 'Ce qu\'il te devait avant SkanFact', run: () => factureAvantForm(c, () => { st.onglet = 'avant'; refaire(); }) }] : [])]),
         ...(peutEcrire ? [{ sep: true },
           c.archived ? { icon: 'restaurer', label: 'Le remettre dans la liste', hint: 'Il revient dans la liste et dans les choix d\'une pièce', run: () => desarchiverClient(c, refaire) }
             : { icon: 'dossier', label: 'Archiver', hint: 'Il sort de la liste et des choix ; ses documents restent', run: () => archiverClient(c, refaire) },

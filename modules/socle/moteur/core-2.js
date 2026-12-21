@@ -360,6 +360,36 @@
     return true;
   }
 
+  // (1.390.343, essai comptable T16/T35) Une facture d'avant SkanFact saisie À LA MAIN, depuis la fiche du client : la
+  // créance qu'on reprend au démarrage (« il me devait 2 400 DT sur sa facture F-118 ») sans passer par l'IA. Elle rejoint
+  // les factures importées : elle s'encaisse, se relance et se lit à l'accueil, hors TVA et hors journal des ventes. Le
+  // contrôle passe AVANT d'écrire ; un refus nomme la case (`champ`). `f` : { number, date, dueDate, ttc, reste, subject }.
+  function ajouterVenteAvant(data, clientId, f, todayIso) {
+    const t = todayIso || today();
+    const norm = x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const c = (data.clients || []).find(x => x.id === clientId);
+    if (!c) return { refus: 'Ce client n\'existe plus.', champ: '' };
+    const number = String((f && f.number) || '').trim();
+    const date = String((f && f.date) || '');
+    const dueDate = String((f && f.dueDate) || '');
+    const ttc = round3(Number(f && f.ttc));
+    const reste = f && f.reste != null && f.reste !== '' ? round3(Number(f.reste)) : ttc;
+    if (!number) return { refus: 'Écris le numéro qu\'elle portait : c\'est lui que ton client retrouvera dans ses papiers.', champ: 'number' };
+    const meme = x => norm(x.number) === norm(number);
+    if ((data.ventesAvant || []).some(x => x.clientId === clientId && meme(x))) return { refus: `La facture ${number} de ${c.name} est déjà là, parmi ses factures d'avant SkanFact.`, champ: 'number' };
+    if ((data.documents || []).some(x => (x.type === 'facture' || x.type === 'avoir') && x.number && meme(x))) return { refus: `${number} est le numéro d'une facture émise dans SkanFact : celle-là se suit déjà.`, champ: 'number' };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { refus: 'Indique la date de la facture.', champ: 'date' };
+    if (date > t) return { refus: 'Sa date est à venir : une facture d\'avant SkanFact date d\'avant aujourd\'hui.', champ: 'date' };
+    if (dueDate && dueDate < date) return { refus: `L'échéance est avant la date de la facture (${fmtDate(date)}).`, champ: 'dueDate' };
+    if (!(ttc > 0)) return { refus: 'Le montant TTC doit être plus grand que zéro.', champ: 'ttc' };
+    if (!(reste >= 0)) return { refus: 'Ce qui reste à encaisser ne peut pas être négatif.', champ: 'reste' };
+    if (reste > ttc + 0.0005) return { refus: `Ce qui reste à encaisser (${money(reste)}) dépasse le montant de la facture (${money(ttc)}).`, champ: 'reste' };
+    const v = { id: uid(), number, date, dueDate, clientId, subject: String((f && f.subject) || '').trim(), ht: null, tva: null, timbre: null, ttc, avoir: false,
+      paye: reste <= 0.0005, payeLe: '', reste: reste <= 0.0005 ? 0 : reste, payments: [], source: 'saisie', saisieLe: t };
+    data.ventesAvant = (data.ventesAvant || []).concat([v]);
+    return { vente: v };
+  }
+
   // ---------- numéros de série, garanties et parc client (4.1.0) ----------
   // Un numéro de série est une unité physique qu'on peut suivre nommément : entrée par un achat,
   // sortie chez un client, sous garantie jusqu'à une date. C'est ce qui permet de répondre à
@@ -7904,7 +7934,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant,
+    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,

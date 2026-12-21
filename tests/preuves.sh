@@ -37238,6 +37238,21 @@ prouver $'V13V l écran n enregistre pas le client d une ligne 411' modules/socl
 prouver $'V13W le choix du client n apparaît pas sur une ligne 411' modules/socle/ecrans/entreprise/app-2.js \
   $'sel.hidden = !sorte; }' $'sel.hidden = true; }' \
   $'T3 (1.390.342)'
+prouver $'V13X une facture d avant à venir acceptée' modules/socle/moteur/core-2.js \
+  $'if (date > t) return { refus: \'Sa date est à venir' $'if (false) return { refus: \'Sa date est à venir' \
+  $'refuse ce qui ne va pas AVANT d\'écrire'
+prouver $'V13Y la même facture d avant notée deux fois chez le même client' modules/socle/moteur/core-2.js \
+  $'(data.ventesAvant || []).some(x => x.clientId === clientId && meme(x))' $'(data.ventesAvant || []).some(x => x.clientId === clientId && meme(x) && false)' \
+  $'refuse ce qui ne va pas AVANT d\'écrire'
+prouver $'V13Z un reste plus grand que la facture d avant accepté' modules/socle/moteur/core-2.js \
+  $'if (reste > ttc + 0.0005) return' $'if (false) return' \
+  $'refuse ce qui ne va pas AVANT d\'écrire'
+prouver $'V14A une facture d avant sans reste donné notée payée' modules/socle/moteur/core-2.js \
+  $"f.reste !== '' ? round3(Number(f.reste)) : ttc;" $"f.reste !== '' ? round3(Number(f.reste)) : 0;" \
+  $'un reste à zéro la dit payée'
+prouver $'V14B la fiche client sans le geste facture d avant' modules/socle/ecrans/entreprise/app-1.js \
+  $"label: 'Une facture d\\'avant SkanFact…'" $"label: 'Autre chose…'" \
+  $'T16 (1.390.343)'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
