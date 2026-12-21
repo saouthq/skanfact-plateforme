@@ -35098,11 +35098,16 @@ prouver 'V10EE5 : l'"'"'état d'"'"'entrée ne vaut pas « pas fait »' web/publ
 
 # (1.390.213) La palette Ctrl K fermée par un redessin de la même page (vu sur GitHub, une machine lente).
 prouver 'V10EE6 : un redessin de la même page ferme la palette' modules/socle/ecrans/entreprise/app-1.js \
-  "if (autrePage) closePalette();" "closePalette();" \
+  "if (autrePage && !(palette && palette.dataset.sur === location.hash)) closePalette();" "closePalette();" \
   "Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien"
 prouver 'V10EE7 : un redessin de la même page ferme la palette (le test v10)' modules/socle/ecrans/entreprise/app-1.js \
-  "if (autrePage) closePalette();" "closePalette();" \
+  "if (autrePage && !(palette && palette.dataset.sur === location.hash)) closePalette();" "closePalette();" \
   $'un redessin de la même page ne ferme pas la palette Ctrl K où l\'on tape'
+
+# (1.390.353) La palette ouverte pendant qu'une autre page arrivait, refermée par la fin de son dessin (GitHub, 21/12).
+prouver $'V15U : la page qui arrive ferme la palette ouverte sur elle' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (autrePage && !(palette && palette.dataset.sur === location.hash)) closePalette();' $'if (autrePage) closePalette();' \
+  $'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \

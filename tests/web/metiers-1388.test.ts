@@ -88,6 +88,17 @@ describe('MET1 (1.388.51) : l\'épicier, le boulanger et le menuisier retrouvent
     await p.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
     await p.waitForTimeout(600);
     expect(await p.locator('#palette-root').isHidden()).toBe(false);
+    // (1.390.353) Ctrl K pressé pendant qu'une autre page arrive (le rouge du 21/12 sur GitHub, une machine lente) : la
+    // page qui finit de se dessiner ne ferme pas la recherche ouverte sur elle. L'adresse change d'abord, la page suit.
+    await p.keyboard.press('Escape');
+    await expect.poll(() => p.locator('#palette-root').isHidden(), { timeout: 5_000 }).toBe(true);
+    await p.evaluate(() => history.pushState(history.state, '', '#/clients'));
+    await p.keyboard.press('Control+k');
+    await p.locator('#pal-q').waitFor({ timeout: 5_000 });
+    await p.evaluate(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
+    await expect.poll(() => p.locator('#view h1').first().innerText().catch(() => ''), { timeout: 10_000 }).toContain('Clients');
+    await p.waitForTimeout(300);
+    expect(await p.locator('#palette-root').isHidden()).toBe(false);
     await p.locator('#pal-q').fill('creer facture');
     await expect.poll(async () => (await p.locator('#palette-root').innerText().catch(() => '')).includes('Nouvelle facture'), { timeout: 10_000 }).toBe(true);
     await p.keyboard.press('Enter');

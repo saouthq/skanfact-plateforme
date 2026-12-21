@@ -4007,7 +4007,10 @@
     if (!(history.state && history.state.skEntree)) { try { history.replaceState({ ...(history.state || {}), skEntree: ++entreeSuivante }, ''); } catch (_) {} }
     entreeCourante = (history.state && history.state.skEntree) || entreeCourante;
     updateNavCounts();
-    if (autrePage) closePalette();
+    // (1.390.353) …mais pas celle qu'on vient d'ouvrir SUR la page qui se dessine : Ctrl K pressé pendant qu'une page
+    // lente arrive était refermé sous les doigts (vu sur GitHub : « Chantier B12 » tapé dans un champ disparu).
+    const palette = $('#palette-root');
+    if (autrePage && !(palette && palette.dataset.sur === location.hash)) closePalette();
     closeInfoPop();
     setWindowTitle(name, parts.slice(1));
     // Le panneau visé est amené à l'écran et marqué une seconde et demie : arriver en haut d'une page
@@ -16328,6 +16331,7 @@
     closeMenus();
     fermerAppelGuide();
     root.hidden = false;
+    root.dataset.sur = location.hash;
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
     root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher"><kbd>Échap</kbd></div><div class="results" id="pal-res"></div><div class="hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer</div></div>`;
     const cur = company().currency;
