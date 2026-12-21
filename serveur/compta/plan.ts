@@ -20,10 +20,12 @@ export type PlanDuDossier = {
   codesClientsV10?: Map<string, string>;
   codesFournisseursV10?: Map<string, string>;
   tresorerie: CompteDeTresorerie[];
+  // (1.390.348) Le compte d'une charge selon sa catégorie (`comptesCharges`, posé par l'entreprise) ; absent : le 606.
+  comptesCharges?: Map<string, string>;
 };
 
 // Ce qui, changé dans le dossier, change le plan : le serveur réécrit alors tout le brouillard.
-export const REGLAGES_DU_PLAN = [{ collection: '_racine', cle: 'chartAccounts' }, { collection: '_racine', cle: 'auxiliaires' }, { collection: 'accounts' }];
+export const REGLAGES_DU_PLAN = [{ collection: '_racine', cle: 'chartAccounts' }, { collection: '_racine', cle: 'auxiliaires' }, { collection: '_racine', cle: 'comptesCharges' }, { collection: 'accounts' }];
 
 async function objetsDe(tx: Transaction, entreprise: string, collection: string) {
   return requetes(tx).selectFrom('socle.dossier_v10').select(['cle', 'contenu'])
@@ -64,8 +66,21 @@ export async function lirePlan(tx: Transaction, entreprise: string): Promise<Pla
     const a = o.contenu as Record<string, unknown>;
     return { id: o.cle, caisse: a.kind === 'caisse', parDefaut: a.isDefault === true, depart: estJour(a.openingDate) ? a.openingDate : null };
   });
-  return { plan: planDeLEntreprise(estObjet(reglage) ? reglage : null), auxiliaires, codesClients, codesFournisseurs, codesClientsV10, codesFournisseursV10, tresorerie };
+  const parCategorie = racine.get('comptesCharges');
+  const comptesCharges = new Map<string, string>();
+  if (estObjet(parCategorie)) {
+    for (const [categorie, compte] of Object.entries(parCategorie)) {
+      const c = typeof compte === 'string' || typeof compte === 'number' ? String(compte).trim() : '';
+      if (c) comptesCharges.set(categorie.trim(), c);
+    }
+  }
+  return { plan: planDeLEntreprise(estObjet(reglage) ? reglage : null), auxiliaires, codesClients, codesFournisseurs, codesClientsV10, codesFournisseursV10, tresorerie, comptesCharges };
 }
+
+// (1.390.348, essai comptable T22) Le compte d'une charge : celui de sa catégorie quand l'entreprise en a posé un
+// (`compteDeCharge`, core.js), sinon le compte des charges.
+export const compteDeCharge = (p: PlanDuDossier, categorie: string | null | undefined) =>
+  (categorie ? p.comptesCharges?.get(categorie.trim()) : undefined) || p.plan.charges;
 
 // Le compte d'un client : 411, ou 411 + son code quand l'entreprise tient des comptes auxiliaires.
 export const compteClient = (p: PlanDuDossier, tiers: string | null) => {

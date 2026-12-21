@@ -14,10 +14,10 @@ import type { LigneEcriture } from '../../moteur/ecritures.ts';
 import { retenueAuFil, type PieceLiee, type Reglement, type RetenueAuFil } from '../../moteur/reglements.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { ecrireFamille, jourEcrit, libelle, type EcritureAEcrire, type LigneAEcrire } from './ecrire.ts';
-import { compteFournisseur, journalDeCompte, lirePlan, POCHE, type PlanDuDossier } from './plan.ts';
+import { compteDeCharge, compteFournisseur, journalDeCompte, lirePlan, POCHE, type PlanDuDossier } from './plan.ts';
 
 type Membre = {
-  id: string; nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; nom: string;
+  id: string; nature: NatureAchat; fournisseur: string | null; numero: string | null; date: string; nom: string; categorie: string | null;
   achat: Achat; totaux: TotauxAchat;
   reglements: { id: string; date: string; montant: bigint; cours: bigint | null; mode: string; compte: string | null; rang: number; effetRecuLe: string | null }[];
 };
@@ -30,7 +30,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
   const pieces = await db.selectFrom('achats.piece as p').innerJoin('socle.devise as d', 'd.code', 'p.devise')
     .leftJoin('socle.tiers as t', 't.id', 'p.fournisseur')
     .select(['p.id', 'p.nature', 'p.lie', 'p.fournisseur', 'p.numero_fournisseur', 'p.date_piece', 'p.devise', 'd.decimales', 'p.cours',
-      'p.frais', 'p.taux_retenue', 'p.seuil_retenue', 'p.tva_recuperable', 't.raison_sociale'])
+      'p.frais', 'p.taux_retenue', 'p.seuil_retenue', 'p.tva_recuperable', 'p.categorie', 't.raison_sociale'])
     .where('p.entreprise', '=', entreprise).where((eb) => eb.or([eb('p.id', '=', racine), eb('p.lie', '=', racine)]))
     .orderBy('p.date_piece').orderBy('p.id').execute();
   const tete = pieces.find((p) => p.id === racine);
@@ -50,7 +50,7 @@ async function lireMembres(tx: Transaction, entreprise: string, racine: string):
       })),
     };
     return {
-      id: p.id, nature: achat.nature, fournisseur: p.fournisseur, numero: p.numero_fournisseur, date: p.date_piece, nom: p.raison_sociale ?? '—',
+      id: p.id, nature: achat.nature, fournisseur: p.fournisseur, numero: p.numero_fournisseur, date: p.date_piece, nom: p.raison_sociale ?? '—', categorie: p.categorie,
       achat, totaux: calculerAchat(achat, TND),
       reglements: reglements.filter((r) => r.piece === p.id).map((r) => ({ id: r.id, date: r.date_reglement, montant: r.montant, cours: r.cours, mode: r.mode, compte: r.compte, rang: r.rang,
         // (1.361.0) La traite remise avant son échéance (0212) ; jamais pour un rejet.
@@ -95,7 +95,8 @@ export async function ecrituresDeLaFamilleDAchat(tx: Transaction, entreprise: st
   if (!tete) return [];
   const P = plan.plan;
   const comptes = (m: Membre): ComptesAchat => ({
-    fournisseurs: compteFournisseur(plan, m.fournisseur), charges: P.charges, achatsStock: P.achatsStock, immobilisations: P.immobilisations,
+    // (1.390.348) La charge va au compte de sa catégorie ; une pièce rattachée sans catégorie prend celle de sa facture.
+    fournisseurs: compteFournisseur(plan, m.fournisseur), charges: compteDeCharge(plan, m.categorie || tete.categorie), achatsStock: P.achatsStock, immobilisations: P.immobilisations,
     fraisAccessoires: P.fraisAccessoires, tvaDeductible: P.tvaDeductible, avancesFournisseurs: P.avancesFournisseurs,
     gainsChange: P.gainsChange, pertesChange: P.pertesChange, retenueOperee: P.rsOperee,
   });

@@ -2633,6 +2633,25 @@
     return { ...DEFAULT_ACCOUNTS, ...((data && data.chartAccounts) || {}) };
   }
 
+  // (1.390.348, essai comptable T22) Le compte d'une charge selon sa CATÉGORIE. Loyer, téléphone, publicité, carburant :
+  // tout allait au 606, et l'état de résultat ne distinguait rien. La proposition ne nomme que les catégories dont le compte
+  // n'est pas celui des charges (les fournitures, l'énergie, le petit équipement et « Divers » restent au 606) — les
+  // numéros sont ceux du plan comptable tunisien tels qu'on les lit, À VÉRIFIER avec le comptable.
+  // Elle ne s'applique qu'à une entreprise qui l'a (`data.comptesCharges`) : posée à la fin de l'assistant de démarrage, ou
+  // par « Un compte par catégorie » du plan de comptes. Sans elle, tout reste au compte des charges, comme avant : changer
+  // d'office les comptes d'une entreprise qui tient déjà ses livres mêlerait deux plans dans le même exercice.
+  const DEFAULT_COMPTES_CHARGES = {
+    'Achats de marchandises': '607', 'Achats de matières premières': '601', 'Sous-traitance': '611',
+    'Loyer et charges locatives': '613', 'Téléphone et internet': '626', 'Carburant et déplacements': '625',
+    'Entretien et réparations': '615', 'Assurances': '616', 'Honoraires (comptable, avocat)': '622',
+    'Publicité et communication': '623', 'Frais bancaires': '627', 'Impôts et taxes': '665', 'Formation': '618'
+  };
+  function compteDeCharge(data, acc, categorie) {
+    const m = data && data.comptesCharges;
+    const c = m && typeof m === 'object' && categorie ? String(m[String(categorie).trim()] || '').trim() : '';
+    return c || acc.charges;
+  }
+
   // Le compte de trésorerie d'un règlement : espèces → caisse, tout le reste → banque.
   const cashAccountFor = (method, acc) => (method === 'espèces' || method === 'especes' || method === 'Espèces') ? acc.caisse : acc.banque;
   // Depuis la 8.9.0 le compte de trésorerie DÉCIDE : un règlement affecté à la caisse va au journal
@@ -2783,7 +2802,9 @@
           // lignes — et c'est l'imputation, plus bas, qui le solde le jour de la facture.
           // L'avoir, lui, garde les comptes de la facture : ses montants `base` sont NÉGATIFS et
           // `entrySet` change la colonne tout seul (règle 6.3.0).
-          const dest = { charge: acc.charges, stock: acc.achatsStock, immobilisation: acc.immobilisations };
+          // (1.390.348) La charge va au compte de sa catégorie ; un avoir sans catégorie prend celle de sa facture.
+          const categorie = p.category || (p.achatLie && achatsById[p.achatLie] ? achatsById[p.achatLie].category : '');
+          const dest = { charge: compteDeCharge(data, acc, categorie), stock: acc.achatsStock, immobilisation: acc.immobilisations };
           // Tout ce qui entre dans un LIVRE est en devise de base (10.1.0) : une écriture porte la
           // devise de la comptabilité, jamais celle de la facture du fournisseur. Le montant
           // d'origine reste sur la pièce, et c'est elle qu'on rouvre pour le lire.
@@ -7915,7 +7936,7 @@
     packPeriod, dossierDuPaquet, nomDansPaquet,
     // Les justificatifs (10.14.1, S-04)
     nomsJustificatifs, justificatifsDe, sansJustificatif, referenceAchat,
-    DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, journalEntries,
+    DEFAULT_ACCOUNTS, ACCOUNT_LABELS, ENTRY_JOURNALS, journalLabel, chartAccounts, DEFAULT_COMPTES_CHARGES, compteDeCharge, journalEntries,
     entriesBalance, entriesByAccount, entryCsvColumns, fecEntreprise, MOVE_ACCOUNTS, COMPTES_CONTREPARTIE, journalDeCompte, clotureValide,
     // Les questions du cabinet (9.10.0)
     QUESTION_ATTENDUS, questionsDeLaPiece, repondreQuestion, questionsEnRetard,

@@ -86,6 +86,12 @@
       co.setupStarted = true;
       if (o.step != null) co.setupStep = Number(o.step) || 0;
     } else {
+      // (1.390.348, essai comptable T22) Une entreprise qui commence reçoit un compte de charge par catégorie (le loyer au
+      // 613, le téléphone au 626…) — À VÉRIFIER avec son comptable, qui les change dans le plan de comptes. Seulement au
+      // premier passage, avant toute pièce d'achat : une entreprise qui tient déjà ses livres garde les siens.
+      if (!co.setupDone && data.comptesCharges === undefined && !(data.purchases || []).length && C.DEFAULT_COMPTES_CHARGES) {
+        data.comptesCharges = { ...C.DEFAULT_COMPTES_CHARGES };
+      }
       co.setupDone = true;
       delete co.setupStarted;
       delete co.setupStep;

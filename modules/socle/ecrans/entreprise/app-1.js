@@ -16302,6 +16302,7 @@
     'Immobilisations → À immobiliser': 'lignes à immobiliser',
     'Marges → Seuil de rentabilité': 'point mort',
     'Tous les modules': 'menu cacher afficher page manquante',
+    'Plan de comptes : les comptes de mes charges': 'plan comptable compte de charge catégorie dépense loyer téléphone publicité carburant 606 613 626 état de résultat',
     'Reprendre mon bilan d\'ouverture': 'bilan d\'ouverture reprise reprendre à-nouveaux a nouveaux à nouveau solde de départ soldes d\'ouverture démarrage créances dettes',
     'Revoir l\'assistant de démarrage': 'assistant onboarding recommencer premier démarrage bienvenue',
     'Ta facture à ton image (logo, cachet, couleurs)': 'modèle de facture mise en page personnaliser apparence marque'
@@ -16334,6 +16335,20 @@
       ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
       // (1.390.347) Démarrer SkanFact en cours de route : où reprendre ce qu'on avait et devait.
       ['Reprendre mon bilan d\'ouverture', () => repriseBilan()],
+      // (1.390.348, essai comptable T22) Le plan de comptes, et les comptes de chaque catégorie de dépense.
+      ['Plan de comptes : les comptes de mes charges', () => {
+        vers('#/compta', () => { comptaState.tab = 'ecritures'; })();
+        let n = 0;
+        // Ouverte depuis la recherche, la fenêtre descend aux charges : la liste des rôles fait quarante lignes au-dessus.
+        const ouvrir = () => {
+          const b = $('#ecr-plan');
+          if (!b) { if (++n < 40) setTimeout(ouvrir, 50); return; }
+          b.click();
+          const cat = $('#ch-cat');
+          if (cat) { cat.open = true; cat.scrollIntoView({ block: 'start' }); }
+        };
+        setTimeout(ouvrir, 0);
+      }],
       // La palette liste TOUTES les pages, y compris celles des modules retirés du menu : c'est ce
       // qui rend le filtrage de la barre latérale inoffensif.
       ['Tous les modules', () => navigate('#/modules')],

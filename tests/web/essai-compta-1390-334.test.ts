@@ -261,6 +261,51 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     await fermer();
   }, 180_000);
 
+  it('T22 (1.390.348) : « loyer » tapé dans la recherche ouvre le plan de comptes ; la proposition remplit les cases vides, et le loyer s\'écrit au 613', async () => {
+    const { jeton, ent } = await essai();
+    const four = { id: 's-imm', name: 'SCI Les Jasmins' };
+    const loyer = { id: 'a-loyer', kind: 'depense', number: 'LOY-03', date: '2026-12-01', supplierId: 's-imm', category: 'Loyer et charges locatives',
+      lines: [{ label: 'Loyer de décembre', qty: 1, unitPrice: { '~n': '1250.375' }, vatRate: 19, destination: 'charge' }] };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'suppliers', cle: four.id, rang: 0, revision: null, contenu: four },
+      { collection: 'purchases', cle: loyer.id, rang: 0, revision: null, contenu: loyer }] })).statut).toBe(200);
+    type Ecriture = { origine?: { type: string }; lignes: { compte: string; debit: unknown }[] };
+    const charges = async () => ((await api('GET', `/entreprises/${ent}/compta/ecritures?limite=500`, jeton)).corps.ecritures as Ecriture[] ?? [])
+      .filter((e) => e.origine?.type === 'achat').flatMap((e) => e.lignes.filter((l) => /^6/.test(l.compte)).map((l) => l.compte));
+    await expect.poll(charges, { timeout: 15_000 }).toEqual(['606']);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/dashboard');
+    await p.keyboard.press('Control+k');
+    await p.locator('#pal-q').fill('loyer');
+    const res = p.locator('#pal-res .res[data-i]').filter({ hasText: 'Plan de comptes : les comptes de mes charges' });
+    await expect.poll(() => res.count(), { timeout: 5_000 }).toBe(1);
+    await res.click();
+    const m = p.locator('#modal-root #chf');
+    await m.waitFor({ timeout: 15_000 });
+    expect(p.url()).toContain('#/compta');
+    // Une entreprise sans comptes par catégorie voit la section ouverte, chaque case vide sur le compte des charges.
+    expect(await m.locator('#ch-cat').getAttribute('open')).not.toBeNull();
+    // Ouverte depuis la recherche, la fenêtre montre les charges sans défiler : leur titre est dans la fenêtre.
+    expect(await m.locator('#ch-cat summary').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })).toBe(true);
+    const caseDe = (cat: string) => m.locator(`input[data-cat="${cat}"]`);
+    expect([await caseDe('Loyer et charges locatives').inputValue(), await caseDe('Loyer et charges locatives').getAttribute('placeholder')]).toEqual(['', '606']);
+    // Un numéro dicté par le comptable ne se remplace pas ; une catégorie hors de la proposition reste vide.
+    await caseDe('Téléphone et internet').fill('6261');
+    await m.locator('#ch-cat-prop').click();
+    expect(await caseDe('Loyer et charges locatives').inputValue()).toBe('613');
+    expect(await caseDe('Téléphone et internet').inputValue()).toBe('6261');
+    expect(await caseDe('Fournitures de bureau').inputValue()).toBe('');
+    await p.screenshot({ path: path.join(PHOTOS, 'essai-t22-plan.png') });
+    await p.locator('#modal-root #ch-ok').click();
+    const lus = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: Record<string, string> }[])
+      .find((o) => o.collection === '_racine' && o.cle === 'comptesCharges')?.contenu;
+    await expect.poll(async () => [(await lus())?.['Loyer et charges locatives'], (await lus())?.['Téléphone et internet'], (await lus())?.['Fournitures de bureau']], { timeout: 15_000 })
+      .toEqual(['613', '6261', undefined]);
+    // Le brouillard suit le plan : le loyer déjà saisi passe au 613.
+    await expect.poll(charges, { timeout: 15_000 }).toEqual(['613']);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
   it('T2 (1.390.347) : « bilan d\'ouverture » tapé dans la recherche dit où reprendre chaque chose, et ouvre l\'opération diverse', async () => {
     const { jeton, ent } = await essai();
     const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/dashboard');

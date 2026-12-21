@@ -6627,6 +6627,17 @@
             <td style="width:140px"><input type="text" name="${h(k)}" value="${h(acc[k])}" placeholder="${h(C.DEFAULT_ACCOUNTS[k])}"></td></tr>`).join('')}
         </tbody></table>
         <label class="check mt"><input type="checkbox" name="auxiliaires" ${C.auxiliairesActifs(data) ? 'checked' : ''}> Un sous-compte par client et par fournisseur (411001, 401001…) ${info('plan.aux')}</label>
+        ${/* (1.390.348, essai comptable T22) Loyer, téléphone, publicité : tout allait au compte des charges. Chaque catégorie de
+          dépense a sa case ; vide, elle suit le compte des charges. La proposition ne remplit que les cases vides. */''}
+        <details class="mt" id="ch-cat" ${Object.keys(data.comptesCharges || {}).length ? '' : 'open'}>
+          <summary><strong>Les charges, par catégorie</strong> ${info('plan.categories')}</summary>
+          <p class="small muted">Chaque dépense va au compte de sa catégorie, pour que l'état de résultat sépare le loyer, le téléphone ou la publicité. Une case vide suit le compte des charges (${h(acc.charges)}). <em>À VÉRIFIER.</em></p>
+          <table class="list compact"><tbody>
+            ${C.expenseCategories(data).map(cat => `<tr><td>${h(cat)}</td>
+              <td style="width:140px"><input type="text" data-cat="${h(cat)}" aria-label="Compte de « ${h(cat)} »" value="${h((data.comptesCharges || {})[cat] || '')}" placeholder="${h(acc.charges)}"></td></tr>`).join('')}
+          </tbody></table>
+          <button type="button" class="btn mt" id="ch-cat-prop">Proposer un compte par catégorie</button>
+        </details>
         </form>
         <details class="mt"><summary class="small">Le plan comptable tunisien, pour nommer les comptes (${C.PLAN_COMPTABLE.length} intitulés)</summary>
           <div style="max-height:260px;overflow:auto"><table class="list compact"><tbody>
@@ -6647,11 +6658,23 @@
               'Remettre la proposition', true)) return;
             delete data.chartAccounts; save(); close(); toast('Comptes remis à la proposition de départ'); if (done) done();
           };
+          // La proposition remplit les cases vides : un numéro que le comptable a dicté ne se remplace pas.
+          $('#ch-cat-prop', layer).onclick = () => {
+            let n = 0;
+            $$('input[data-cat]', layer).forEach(i => {
+              const p = C.DEFAULT_COMPTES_CHARGES[i.dataset.cat];
+              if (p && !i.value.trim()) { i.value = p; n++; }
+            });
+            toast(n ? `${n} compte${n > 1 ? 's' : ''} proposé${n > 1 ? 's' : ''} : vérifie-les avec ton comptable, puis « Enregistrer ».` : 'Chaque catégorie de la proposition a déjà son compte.');
+          };
           $('#ch-ok', layer).onclick = () => {
             const v = formValues($('#chf', layer));
             const out = {};
             keys.forEach(k => { const val = String(v[k] || '').trim(); if (val && val !== C.DEFAULT_ACCOUNTS[k]) out[k] = val; });
             if (Object.keys(out).length) data.chartAccounts = out; else delete data.chartAccounts;
+            const parCat = {};
+            $$('input[data-cat]', layer).forEach(i => { const val = i.value.trim(); if (val) parCat[i.dataset.cat] = val; });
+            if (Object.keys(parCat).length) data.comptesCharges = parCat; else delete data.comptesCharges;
             // Les sous-comptes par tiers : on fige les codes dès qu'on les active, pour que le
             // 411004 d'aujourd'hui soit encore le même client dans six mois.
             data.auxiliaires = !!$('input[name=auxiliaires]', layer).checked;

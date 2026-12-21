@@ -37286,6 +37286,30 @@ prouver $'V14L la recherche ne connaît pas les à-nouveaux' modules/socle/ecran
 prouver $'V14M Écrire l opération mène aux écritures sans l ouvrir' modules/socle/ecrans/entreprise/app-1.js \
   $"const ouvrir = () => { const b = \$('#ecr-od'); if (b) b.click();" $"const ouvrir = () => { const b = \$('#ecr-od'); if (b) void 0;" \
   $'T2 (1.390.347)'
+prouver $'V14N la charge au compte des charges quelle que soit sa catégorie (écran)' modules/socle/moteur/core-2.js \
+  $'charge: compteDeCharge(data, acc, categorie), stock:' $'charge: acc.charges, stock:' \
+  $'le loyer au 613, le téléphone au 626'
+prouver $'V14O la charge au compte des charges quelle que soit sa catégorie (serveur)' serveur/compta/achats.ts \
+  $'charges: compteDeCharge(plan, m.categorie || tete.categorie)' $'charges: P.charges' \
+  $'le loyer au 613, le téléphone au 626'
+prouver $'V14P le brouillard ne suit pas les comptes des catégories changés' serveur/compta/suivre.ts \
+  $" || c.cle === 'comptesCharges')" $")" \
+  $'le brouillard le suit ; retiré'
+prouver $'V14Q l assistant rejoué pose la proposition des charges' web/public/v10/onboarding.js \
+  $'if (!co.setupDone && data.comptesCharges === undefined' $'if (data.comptesCharges === undefined' \
+  $'jamais en cours de route'
+prouver $'V14R la proposition remplace un compte dicté par le comptable' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (p && !i.value.trim()) { i.value = p; n++; }' $'if (p) { i.value = p; n++; }' \
+  $'T22 (1.390.348)'
+prouver $'V14S l avoir sans catégorie ne suit pas sa facture (écran)' modules/socle/moteur/core-2.js \
+  $"const categorie = p.category || (p.achatLie && achatsById[p.achatLie] ? achatsById[p.achatLie].category : '');" $'const categorie = p.category;' \
+  $'le loyer au 613, le téléphone au 626'
+prouver $'V14T la recherche ouvre le plan en haut de sa longue liste' modules/socle/ecrans/entreprise/app-1.js \
+  $"if (cat) { cat.open = true; cat.scrollIntoView({ block: 'start' }); }" $'if (cat) void 0;' \
+  $'T22 (1.390.348)'
+prouver $'V14U le serveur ne lit pas les comptes des catégories' serveur/compta/plan.ts \
+  $'if (c) comptesCharges.set(categorie.trim(), c);' $'if (c) void 0;' \
+  $'le loyer au 613, le téléphone au 626'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
