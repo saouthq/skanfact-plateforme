@@ -197,6 +197,47 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     await fermer();
   }, 180_000);
 
+  it('T4 (1.390.352) : un mobilier d\'avant SkanFact entre avec ses amortissements d\'avant, au premier jour que SkanFact tient', async () => {
+    const { jeton, ent } = await essai();
+    // La reprise du bilan au 31/12/2026 : SkanFact tient les comptes à partir du 01/01/2027.
+    const od = { id: 'od-rep', date: '2026-12-31', journal: 'OD', piece: 'REPRISE', label: 'Reprise du bilan au 31/12/2026', lignes: [{ compte: '532', debit: 20000 }, { compte: '101', credit: 20000 }] };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'ecrituresOD', cle: od.id, rang: 0, revision: null, contenu: od }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/immos');
+    await p.getByRole('button', { name: /Enregistrer mon premier bien/ }).click();
+    await p.locator('#imf [name=label]').fill('Mobilier du magasin');
+    await p.locator('#imf select[name=category]').selectOption({ index: 1 });
+    // Mis en service cette année : la question ne se pose pas.
+    expect(await p.locator('#imf-entree').isVisible()).toBe(false);
+    await p.locator('#imf .datefield .d-txt').first().fill('01/07/2020');
+    await p.locator('#imf .datefield .d-txt').first().press('Tab');
+    await p.locator('#imf [name=amount]').fill('18450');
+    await p.locator('#imf [name=years]').fill('10');
+    await p.locator('#imf [name=residual]').click();
+    // La question se pose, et part du premier exercice que SkanFact tient ; le cumul d'avant se compte à la main :
+    // 922,500 (2020, six mois) + 6 × 1 845,000 = 11 992,500 ; valeur nette 6 457,500.
+    await expect.poll(() => p.locator('#imf-entree').isVisible()).toBe(true);
+    expect(await p.locator('#imf select[name=entreeLe]').inputValue()).toBe('2027-01-01');
+    const avant = async () => ((await p.locator('#amort-avant').count()) ? (await p.locator('#amort-avant').innerText()).replace(/\s/g, ' ') : '');
+    await expect.poll(avant).toContain('Déjà amorti avant SkanFact : 11 992,500 DT (2020 à 2026)');
+    expect(await avant()).toContain('Valeur nette ce jour-là : 6 457,500 DT');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'essai-334-t4-mobilier.png') });
+    // « Dès sa mise en service » : plus de cumul annoncé (SkanFact tient alors aussi les années d'avant).
+    await p.locator('#imf select[name=entreeLe]').selectOption('');
+    await expect.poll(avant).toBe('');
+    await p.locator('#imf select[name=entreeLe]').selectOption('2027-01-01');
+    await expect.poll(avant).toContain('11 992,500');
+    await p.locator('.modal').last().locator('#ok').click();
+    const bien = async () => (((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: { date?: string; entreeLe?: string } }[])
+      .find((o) => o.collection === 'assets')?.contenu ?? null);
+    await expect.poll(async () => (await bien())?.entreeLe ?? '', { timeout: 15_000 }).toBe('2027-01-01');
+    expect((await bien())?.date).toBe('2020-07-01');
+    // Rouverte, la fiche garde le choix (rien ne change derrière le dos).
+    await p.locator('#view table.list tbody tr').first().click();
+    await expect.poll(async () => (await p.locator('#view').innerText()).replace(/\s/g, ' ')).toContain('entré dans tes livres le 01/01/2027');
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
+
   it('T16 (1.390.343) : ce qu\'un client devait avant SkanFact se note depuis sa fiche, puis s\'encaisse', async () => {
     const { jeton, ent } = await essai();
     const oli = { id: 'c-oli', name: 'Clinique Les Oliviers' };

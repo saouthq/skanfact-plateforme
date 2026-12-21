@@ -2884,6 +2884,7 @@
         <div class="field">${lbl('Fournisseur', 'immo.supplier')}
           ${combo({ name: 'supplierId', value: a.supplierId || '', items: supItems(a.supplierId), placeholder: '— Aucun —', search: 'Rechercher un fournisseur…' })}
         </div>
+        <label class="field span-2" id="imf-entree" hidden>${lbl('Dans tes comptes SkanFact depuis', 'immo.entree')}<select name="entreeLe"></select></label>
         <div class="span-2 annonce-stable" id="amort-hint"></div>
         <label class="field span-2">${lbl('Notes', 'immo.notes')}<input type="text" name="notes" value="${h(a.notes || '')}"></label>
       </form>
@@ -2896,14 +2897,39 @@
         // le champ, on ne l'écrase pas derrière son dos.
         let yearsTouched = !!asset;
         $('input[name=years]', root).oninput = () => { yearsTouched = true; };
+        // (1.390.352, essai comptable T4) Un bien d'avant SkanFact (saisi à la main, en service avant l'exercice en cours) :
+        // depuis quand SkanFact tient ses comptes. Ses amortissements d'avant entrent avec lui ce jour-là (28 contre report à
+        // nouveau) ; sans ce choix, ils devenaient des charges d'années que personne ne tient ici. Un bien déjà enregistré
+        // garde ce qu'il avait (rien ne change derrière le dos) ; un nouveau part du premier exercice que SkanFact tient.
+        const selEntree = $('select[name=entreeLe]', root);
+        let entreeTouchee = false;
+        // « input » part avant le « change » et remonte au formulaire, qui redessine : le choix se note dès « input ».
+        selEntree.oninput = selEntree.onchange = () => { entreeTouchee = true; };
+        const choixEntree = (date) => {
+          const ans = Number(C.today().slice(0, 4));
+          const y0 = Number(String(date || '').slice(0, 4));
+          const montrer = !a.purchaseId && y0 > 0 && y0 < ans;
+          $('#imf-entree', root).hidden = !montrer;
+          if (!montrer) { selEntree.innerHTML = '<option value=""></option>'; return; }
+          const garde = entreeTouchee ? selEntree.value : asset ? (a.entreeLe || '') : (() => { const d = C.debutDansSkanFact(data, C.today()); return d > date ? d : ''; })();
+          const jours = [];
+          for (let y = y0 + 1; y <= ans + 1; y++) jours.push(`${y}-01-01`);
+          if (garde && garde > date && !jours.includes(garde)) jours.push(garde);
+          jours.sort();
+          selEntree.innerHTML = `<option value="">Dès sa mise en service (SkanFact tient aussi les années d'avant)</option>${jours.map(j => `<option value="${j}">${h(C.fmtDate(j))}</option>`).join('')}`;
+          selEntree.value = garde && garde > date && jours.includes(garde) ? garde : '';
+        };
         const hint = () => {
           const v = formValues($('#imf', root));
-          const draft = { ...a, ...v, amount: Number(v.amount) || 0, residual: Number(v.residual) || 0, years: Number(v.years) || 0 };
+          choixEntree(v.date);
+          const draft = { ...a, ...v, amount: Number(v.amount) || 0, residual: Number(v.residual) || 0, years: Number(v.years) || 0, entreeLe: $('#imf-entree', root).hidden ? '' : selEntree.value };
           const rows = C.assetSchedule(draft);
           const el = $('#amort-hint', root);
           if (!rows.length) { el.innerHTML = `<span class="small muted">${v.category ? 'Renseigne une valeur, une durée et une date de mise en service pour voir le plan d\'amortissement.' : 'Choisis la famille du bien : elle propose sa durée d\'amortissement usuelle, que tu pourras changer.'}</span>`; return; }
           const cur = company().currency;
-          el.innerHTML = `<span class="small muted">Plan sur ${pl(rows.length, 'exercice')} — ${rows.slice(0, 4).map(r => `<b>${r.year}</b> : ${C.money(r.annuity, cur)}`).join(' · ')}${rows.length > 4 ? ' · …' : ''}</span>`;
+          const ant = draft.entreeLe ? C.amortissementsAnterieurs(draft) : { montant: 0 };
+          const avant = ant.montant ? `<span class="small" id="amort-avant">Déjà amorti avant SkanFact : <b>${C.money(ant.montant, cur)}</b> (${ant.de === ant.a ? ant.de : `${ant.de} à ${ant.a}`}). Ce cumul entre avec le bien le ${h(C.fmtDate(draft.entreeLe))}, contre le report à nouveau : il ne redevient pas une charge. Valeur nette ce jour-là : <b>${C.money(C.round3(draft.amount - ant.montant), cur)}</b>.</span><br>` : '';
+          el.innerHTML = `${avant}<span class="small muted">Plan sur ${pl(rows.length, 'exercice')} — ${rows.slice(0, 4).map(r => `<b>${r.year}</b> : ${C.money(r.annuity, cur)}`).join(' · ')}${rows.length > 4 ? ' · …' : ''}</span>`;
         };
         $('select[name=category]', root).onchange = e => {
           if (!yearsTouched && e.target.value) $('input[name=years]', root).value = C.assetClassYears(e.target.value);
@@ -2928,10 +2954,15 @@
           // lui, ne bouge plus.
           if (asset && closedBlock(C.entreeDuBien(a), 'Ce bien')) return;
           if (!asset && licenceBlock('Créer la fiche du bien', 'immos')) return;
-          let entreeLe = '';
+          // (1.390.352, T4) Le jour où SkanFact commence à tenir ce bien, quand il est choisi.
+          let entreeLe = !a.purchaseId && !$('#imf-entree', root).hidden && v.entreeLe > v.date ? v.entreeLe : '';
+          delete v.entreeLe;
+          // Un jour choisi dans une période clôturée cède la place au premier jour ouvert (rien ne bouge dans un mois clôturé).
+          const choisi = !!entreeLe && !C.isClosedDate(data, entreeLe);
+          if (!choisi) entreeLe = '';
           if (C.isClosedDate(data, v.date)) {
-            entreeLe = asset && a.entreeLe && !C.isClosedDate(data, a.entreeLe) ? a.entreeLe : C.addDays(C.closedUntil(data), 1);
-            if (!(asset && a.entreeLe === entreeLe && a.date === v.date) && !await confirmDialog(
+            if (!choisi) entreeLe = asset && a.entreeLe && !C.isClosedDate(data, a.entreeLe) ? a.entreeLe : C.addDays(C.closedUntil(data), 1);
+            if (!choisi && !(asset && a.entreeLe === entreeLe && a.date === v.date) && !await confirmDialog(
               `Ce bien est en service depuis le ${C.fmtDate(v.date)}, dans une période clôturée jusqu'au ${C.fmtDate(C.closedUntil(data))}.\n\nSon amortissement part bien du ${C.fmtDate(v.date)}. Son entrée dans tes livres, elle, se date au ${C.fmtDate(entreeLe)}, le premier jour ouvert : rien de ce que ton comptable a déjà reçu ne change.`,
               'Enregistrer le bien', false, { titre: 'Un bien d\'avant la clôture' })) return;
           }

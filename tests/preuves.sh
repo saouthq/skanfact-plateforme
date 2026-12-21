@@ -37377,6 +37377,21 @@ prouver $'V15P le stock pas redessiné quand le cabinet s apprend après lui' mo
   $'else if (/^#\\/stock(\\/|$)/.test(location.hash)' $'else if (false' \
   $'l\'état du stock au 31/12 part au cabinet, se renvoie quand le stock a changé'
 
+# (1.390.352, essai comptable T4) Un bien d'avant SkanFact entre au premier jour que SkanFact tient, avec ses amortissements
+# d'avant (28 contre report à nouveau), jamais en charges d'années que SkanFact ne tient pas.
+prouver $'V15Q les amortissements d avant oubliés à l entrée du bien' modules/socle/moteur/core-2.js \
+  $'const anterieurs = amortissementsAnterieurs(a).montant;' $'const anterieurs = 0;' \
+  $'entré au 01/01/2027 : le cumul arrive avec lui'
+prouver $'V15R une reprise au 31/12 qui ouvrirait son propre exercice' modules/socle/moteur/core-2.js \
+  $"(d.slice(5) === '12-31' ? 1 : 0)" $'0' \
+  $'le premier exercice tenu : celui de la plus ancienne opération'
+prouver $'V15S le jour d entrée choisi jamais enregistré' modules/socle/ecrans/entreprise/app-2.js \
+  $"let entreeLe = !a.purchaseId && !\$('#imf-entree', root).hidden && v.entreeLe > v.date ? v.entreeLe : '';" $"let entreeLe = '';" \
+  $'T4 (1.390.352)'
+prouver $'V15T le choix de la gérante écrasé par le redessin' modules/socle/ecrans/entreprise/app-2.js \
+  $'selEntree.oninput = selEntree.onchange = ' $'selEntree.onchange = ' \
+  $'T4 (1.390.352)'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

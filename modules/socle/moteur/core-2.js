@@ -596,6 +596,28 @@
   // (1.364.0) Le jour où un bien entre dans les livres : sa mise en service, sauf s'il a été enregistré alors que ce jour
   // était déjà clôturé — alors le premier jour ouvert d'alors, figé sur la fiche (`entreeLe`).
   function entreeDuBien(a) { return a && a.entreeLe && a.entreeLe > (a.date || '') ? a.entreeLe : (a && a.date) || ''; }
+  // (1.390.352, essai comptable T4) Les dotations des exercices finis avant l'entrée du bien dans les livres : elles entrent
+  // avec lui (au 28, contre le report à nouveau), jamais en charges d'années que SkanFact ne tient pas. La même fonction
+  // pour l'écriture et pour ce que la fiche annonce.
+  function amortissementsAnterieurs(a) {
+    const entree = entreeDuBien(a);
+    const dis = a && a.disposal && a.disposal.date ? a.disposal.date : '';
+    if (!a || !(entree > (a.date || ''))) return { montant: 0, de: 0, a: 0 };
+    const rows = assetSchedule(a).filter(r => `${r.year}-12-31` < entree && !(dis && Number(dis.slice(0, 4)) <= r.year));
+    return { montant: round3(rows.reduce((t, r) => t + r.annuity, 0)), de: rows.length ? rows[0].year : 0, a: rows.length ? rows[rows.length - 1].year : 0 };
+  }
+  // (1.390.352, T4) Le premier exercice que SkanFact tient : celui de la plus ancienne opération (ni bien ni bulletin), ou
+  // l'exercice en cours s'il n'y en a pas. Une reprise datée du 31 décembre ouvre l'exercice qui suit.
+  function debutDansSkanFact(data, todayIso) {
+    const dates = [];
+    const noter = d => { if (d && /^\d{4}-\d{2}-\d{2}/.test(d)) dates.push(String(d).slice(0, 10)); };
+    (data.documents || []).forEach(d => noter(d.date)); (data.purchases || []).forEach(p => noter(p.date));
+    (data.movements || []).forEach(m => noter(m.date)); (data.accounts || []).forEach(a => noter(a.openingDate));
+    (data.ecrituresOD || []).forEach(o => noter(o.date));
+    const d = dates.sort()[0] || String(todayIso || today()).slice(0, 10);
+    const y = Number(d.slice(0, 4)) + (d.slice(5) === '12-31' ? 1 : 0);
+    return `${y}-01-01`;
+  }
 
   function assetsList(data, year) {
     const y = Number(year) || Number(today().slice(0, 4));
@@ -3180,7 +3202,7 @@
         // exercices finis avant ce jour entrent avec lui, contre le report à nouveau. Rien ne bouge dans un mois clôturé.
         const entree = entreeDuBien(a);
         const dis = a.disposal && a.disposal.date ? a.disposal.date : '';
-        const anterieurs = entree > a.date ? round3(assetSchedule(a).filter(r => `${r.year}-12-31` < entree && !(dis && Number(dis.slice(0, 4)) <= r.year)).reduce((t, r) => t + r.annuity, 0)) : 0;
+        const anterieurs = amortissementsAnterieurs(a).montant;
         if ((!a.purchaseId || anterieurs) && inPeriod(entree, period && period.from, period && period.to)) {
           const e = entrySet({ date: entree, journal: 'OD', piece: 'IMMO', tiers: '', tiersId: '', source: 'immobilisation', docId: a.id, currency: cur });
           if (!a.purchaseId) e.debit(acc.immobilisations, `Entrée — ${a.label || 'immobilisation'} (saisie à la main)`, brut);
@@ -3235,7 +3257,7 @@
       const noter = d => { if (d && /^\d{4}-\d{2}-\d{2}/.test(d)) dates.push(d.slice(0, 10)); };
       (data.documents || []).forEach(d => noter(d.date)); (data.purchases || []).forEach(p => noter(p.date));
       (data.movements || []).forEach(m => noter(m.date)); (data.accounts || []).forEach(a => noter(a.openingDate));
-      (data.assets || []).forEach(a => noter(a.date)); (data.payslips || []).forEach(s => noter(payslipDate(s)));
+      (data.assets || []).forEach(a => noter(entreeDuBien(a))); (data.payslips || []).forEach(s => noter(payslipDate(s)));
       (data.ecrituresOD || []).forEach(o => noter(o.date));
       if (dates.length) {
         const premiere = Number(dates.sort()[0].slice(0, 4));
@@ -7962,7 +7984,7 @@
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,
-    assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
+    assetCumulated, assetNBV, disposalResult, assetsList, entreeDuBien, amortissementsAnterieurs, debutDansSkanFact, assetTotals, assetsToCreate, immosEnAttente, immosHorsTableau, ligneDeFiche, biensADiminuer, depreciationFor,
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
