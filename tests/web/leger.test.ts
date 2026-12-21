@@ -312,6 +312,9 @@ describe('léger sur une connexion lente', () => {
       expect(avantDessin.filter((c) => /\/plateforme\/dossier\.(js|css)$/.test(c))).toEqual([]);
       // (1.390.321) La carte du lien du mois non plus : elle se charge à l'ouverture de son panneau des Réglages.
       expect(avantDessin.filter((c) => /\/plateforme\/lien-du-mois-carte\.js$/.test(c))).toEqual([]);
+      // (1.390.351, L18) La page des demandes au support (support-page.js et .css) et la feuille de « L'équipe » non plus :
+      // elles se chargent à l'ouverture de leur page.
+      expect(avantDessin.filter((c) => /\/plateforme\/(support-page\.(js|css)|equipe\.css)$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

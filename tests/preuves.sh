@@ -11934,7 +11934,7 @@ prouver 'le curseur qui ne vient pas sur la ligne vide' web/console/src/ecrans/S
 prouver 'Ctrl + Entrée qui n'"'"'envoie rien' web/console/src/ecrans/Support.tsx \
   'faute={faute > 0} n={faute} touche={touche} />' 'faute={faute > 0} n={faute} />' \
   "$SUPW3"
-prouver 'une seconde réponse à l'"'"'écran qui reste « à lire »' web/public/plateforme/support.js \
+prouver 'une seconde réponse à l'"'"'écran qui reste « à lire »' web/public/plateforme/support-page.js \
   '      const cle = `${d.id}#${(d.messages || []).length}`;' '      const cle = d.id;' \
   "$SUPW4"
 prouver 'la console qui ne se relit pas au retour sur l'"'"'onglet' web/console/src/ecrans/Support.tsx \
@@ -37361,6 +37361,21 @@ prouver $'V15K le lien périmé se dit dans un message qui s efface' web/src/ecr
 prouver $'V15L le jeton du lien reste dans l adresse' web/src/App.tsx \
   $"  q.delete('code-perdu'); q.delete('code-garde');" $'  void 0;' \
   $'le téléphone perdu, et les codes de secours avec (1.390.350)'
+
+# (1.390.351, L18 ; docs/leger.md) La page des demandes au support et la feuille de « L'équipe » se chargent à l'ouverture
+# de leur page, plus avec la première ouverture (S1 était passé à 1 302 Ko sur GitHub).
+prouver $'V15M la feuille de l équipe remise dans la page' web/public/v10/index.html \
+  $'  <link rel="stylesheet" href="../plateforme/compte.css">\n' $'  <link rel="stylesheet" href="../plateforme/compte.css">\n  <link rel="stylesheet" href="../plateforme/equipe.css">\n' \
+  $'S1 et S2 : la première ouverture et la suivante, sur une connexion lente'
+prouver $'V15N la feuille de l équipe jamais chargée avec l onglet' modules/socle/ecrans/entreprise/app-1.js \
+  $"chargerFeuille('../plateforme/equipe.css', '../plateforme/compte.css')" $'true' \
+  $'inviter, rejoindre par le lien sans compte, changer les rôles'
+prouver $'V15O la feuille de la page du support jamais chargée' web/public/plateforme/support.js \
+  $"poserFichier('link', 'support-page.css')" $'Promise.resolve(true)' \
+  $'la personne écrit depuis l\'Aide, et arrive sur sa demande'
+prouver $'V15P le stock pas redessiné quand le cabinet s apprend après lui' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (/^#\\/stock(\\/|$)/.test(location.hash)' $'else if (false' \
+  $'l\'état du stock au 31/12 part au cabinet, se renvoie quand le stock a changé'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

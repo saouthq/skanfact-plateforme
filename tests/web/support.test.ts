@@ -123,6 +123,11 @@ describe('le support, à la souris, des deux côtés', () => {
     demande = (await c.evaluate(() => location.hash)).replace('#/support/', '');
     await expect.poll(() => c.locator('[data-sup-liste] [data-sup-id]').count(), { timeout: 15_000 }).toBe(1);
     expect(net(await c.locator('[data-sup-fil]').innerText())).toContain('Le timbre de 1 dinar ne s\'ajoute pas');
+    // (1.390.351, L18) La page et sa feuille se chargent à l'ouverture (support-page.js, support-page.css) : la mise en
+    // page des deux colonnes vient bien de la feuille chargée.
+    expect(await c.evaluate(() => getComputedStyle(document.querySelector('.sup-page') as Element).display)).toBe('flex');
+    fs.mkdirSync(path.join(RACINE, 'dist/photos'), { recursive: true });
+    await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos/support-client-1440.png') });
     expect(erreurs).toEqual([]);
     await fermer(c);
   }, 60_000);
@@ -365,6 +370,7 @@ describe('le support, à la souris, des deux côtés', () => {
     const c = await client(`#/support/${demande}`, 390, 844);
     await expect.poll(() => c.locator('[data-sup-fil] [data-sup-messages]').count(), { timeout: 15_000 }).toBe(1);
     expect(await c.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    await c.screenshot({ animations: 'disabled', path: path.join(RACINE, 'dist/photos/support-client-390.png') });
     await fermer(c);
     expect(erreurs).toEqual([]);
   }, 60_000);

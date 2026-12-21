@@ -109,6 +109,22 @@ describe('le stock 1.319.0 : la droguerie envoie l\'état de son stock, sa compt
     const etatsEnvoyes = async () => (await objets()).filter((o) => o.collection === 'etatsStock').map((o) => o.contenu as Obj);
     const nombre = (v: unknown) => (v && typeof v === 'object' ? Number((v as Obj)['~n']) : Number(v));
 
+    // (1.390.351) Le cabinet appris APRÈS le dessin de l'onglet (une connexion lente, vu sur GitHub le 21/12/2026) : la carte
+    // vient d'elle-même, sans changer de page. La réponse qui dit qu'un cabinet est relié est retenue jusqu'au clic.
+    let lacher = () => {};
+    const retenue = new Promise<void>((ok) => { lacher = ok; });
+    const attente = /\/messages\/attente(\?|$)/;
+    await p.route(attente, async (r) => { await retenue; await r.continue(); });
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/stock`);
+    await p.locator('#st-tabs button[data-tab="inventaire"]').waitFor({ timeout: 20_000 });
+    await plusTard(p);
+    await p.locator('#st-tabs button[data-tab="inventaire"]').click();
+    await p.locator('#st-body h2', { hasText: 'Inventaire physique' }).waitFor({ timeout: 15_000 });
+    expect(await carte().count()).toBe(0);
+    lacher();
+    await carte().waitFor({ timeout: 15_000 });
+    await p.unroute(attente);
+
     // A. Le 31/12/2025, proposé d'office (il y avait du stock) : deux articles (le vernis, à zéro, n'y est pas ; la sortie de
     // janvier 2026 non plus), 2 317,659 DT — la valeur de la page Stock, pas 37 × 61,667.
     await ouvrirInventaire();

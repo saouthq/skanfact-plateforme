@@ -290,6 +290,20 @@ S1 mesurait **1 301 Ko**, puis **1 302 Ko** (les lots « tous les formats » et 
   `app-1.js` le charge par `SkanChargerEquipe()` (le contrat de L8) ; sans réseau, l'onglet le dit. Les noms des rôles,
   que la barre et l'accueil lisent dès l'ouverture, vivent désormais dans `plateforme/barre.js` (`SkanRoles`).
 
+## L18 : la page du support et la feuille de « L'équipe » à la demande (21/12/2026, 1.390.351)
+
+GitHub a mesuré S1 à **1 302 Ko** sur la 1.390.349 (les lots de l'essai comptable : comptes de charges, attestations de
+retenue, déclaration annuelle) ; **1 303 Ko** mesurés ici. Les leviers :
+
+- **`plateforme/support.js`** ne garde que ce qui se pose dès l'ouverture : le bandeau « l'équipe a répondu » et la
+  pastille de l'Aide (5,7 Ko au lieu de 23 Ko). La page « Tes demandes au support » vit dans **`support-page.js`** et sa
+  feuille dans **`support-page.css`** : `SkanSupport.page` les charge à côté de `support.js` (l'entreprise et le Cabinet),
+  et la page attend les deux. Sans réseau, la page le dit ; la suivante réessaie.
+- **`plateforme/equipe.css`** ne part plus avec la page : `SkanChargerEquipe()` la charge avec `equipe.js`, juste après
+  `compte.css`.
+- Mesuré : **1 296 Ko** (S1), 1 297 Ko avec la copie gardée. `tests/web/leger.test.ts` refuse que ces trois fichiers
+  reviennent avant le premier dessin (preuve V15M).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

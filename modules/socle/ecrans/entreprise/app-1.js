@@ -756,7 +756,9 @@
   // « Mon comptable » et deux fenêtres du pont portent ses cartes. Sans réseau, le refus se dit et le prochain geste réessaie.
   // Le pont l'appelle avec le panneau à remplir (`el`) ; equipe.js aussi en dépend (les bulles de SkanCompte.aides).
   // (1.390.331, L16) « L'équipe » (plateforme/equipe.js) ne part plus avec la page : chargée à l'ouverture de son onglet.
-  window.SkanChargerEquipe = () => (window.SkanEquipe ? Promise.resolve(true) : chargerScript('../plateforme/equipe.js'));
+  // (1.390.351, L18) Sa feuille (equipe.css) non plus : elle vient avec lui, juste après compte.css, et l'onglet l'attend.
+  window.SkanChargerEquipe = () => Promise.all([window.SkanEquipe ? true : chargerScript('../plateforme/equipe.js'), chargerFeuille('../plateforme/equipe.css', '../plateforme/compte.css')])
+    .then(([script, feuille]) => !!(script && feuille));
   window.SkanChargerCompte = (el) => (window.SkanCompte ? Promise.resolve(true) : chargerScript('../plateforme/compte.js')).then(ok => {
     if (ok && window.SkanCompte) return window.SkanCompte;
     if (el) el.innerHTML = '<p class="small cpt-alerte" role="alert">« Ton compte » ne s\'est pas chargé : vérifie la connexion, puis réessaie.</p>';
@@ -3032,6 +3034,9 @@
       // (1.321.0) Les Relances aussi : la carte de l'état des impayés pour le comptable n'attend pas un changement de page.
       // (1.322.0) Les Garanties aussi : la carte du parc sous garantie pour le comptable.
       if (/^#\/(compta|paie|relances|garanties)/.test(location.hash) && !$('#modal-root .modal') && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) render();
+      // (1.390.351) Le Stock aussi : la carte de l'état du stock pour le comptable (onglet Inventaire) restait absente quand
+      // le cabinet s'apprenait après le dessin de l'onglet (une connexion lente), jusqu'au changement de page.
+      else if (/^#\/stock(\/|$)/.test(location.hash) && !$('#modal-root .modal') && !(document.activeElement && document.activeElement.matches('input, textarea, select'))) render();
       const lien = $('#foot-comptable');
       if (lien) lien.hidden = !avecMessagerie(a);
       // (1.326.0) « Inviter mon comptable » se pose quand le menu se dessine AVANT qu'on sache qu'un cabinet tient le

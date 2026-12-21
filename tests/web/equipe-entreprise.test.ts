@@ -88,6 +88,8 @@ describe('l\'équipe de l\'entreprise, à la souris', () => {
     await parametres(p, ent);
     await p.locator('#set-tabs [data-tab="equipe"]').click();
     await p.locator('#eqp-inviter').waitFor({ timeout: 15_000 });
+    // (1.390.351, L18) La feuille de « L'équipe » vient avec l'onglet (equipe.css n'est plus dans la page) : la liste est bien mise en page.
+    expect(await p.evaluate(() => getComputedStyle(document.querySelector('.eqp-liste') as Element).listStyleType)).toBe('none');
     // Sa propre ligne n'a pas de menu : personne ne change ses propres rôles.
     expect(await p.locator('#eqp-membres [data-rowmenu]').count()).toBe(0);
     expect(aplatir(await p.locator('#eqp-membres').innerText())).toMatch(/Nadia toi .*Propriétaire/);
