@@ -76,3 +76,18 @@ export function planDeLEntreprise(regle: Record<string, unknown> | null | undefi
   }
   return plan;
 }
+
+// (1.390.354, essai B n° 1) Les rôles que le cabinet choisit pour un dossier à la reprise (`rolesCabinet`, 1.390.282 ; les
+// mêmes que `ROLES_DU_CABINET` de l'écran du cabinet). Ils l'emportent sur le plan de l'entreprise quand elle lui a confié
+// sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro illisible ne remplace rien.
+export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'rsOperee', 'rsSubie'] as const satisfies readonly RoleCompte[];
+export function planAvecLeCabinet(plan: Plan, roles: unknown): Plan {
+  if (!roles || typeof roles !== 'object' || Array.isArray(roles)) return plan;
+  const sortie: Plan = { ...plan };
+  for (const role of ROLES_DU_CABINET) {
+    const v = (roles as Record<string, unknown>)[role];
+    const texte = typeof v === 'string' ? v.trim() : '';
+    if (/^[0-9][0-9A-Za-z]{0,19}$/.test(texte)) sortie[role] = texte;
+  }
+  return sortie;
+}

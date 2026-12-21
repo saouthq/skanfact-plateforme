@@ -29,13 +29,11 @@ import { suivreIdentite } from './identite.ts';
 import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
-import { reecrireLesAchats } from '../compta/achats.ts';
-import { reecrireLaPaie } from '../compta/paie.ts';
 import { planChange } from '../compta/suivre.ts';
-import { reecrireLesMouvements, suivreMouvements } from '../compta/mouvements.ts';
+import { suivreMouvements } from '../compta/mouvements.ts';
 import { suivreLeTiroir } from '../caisse/porte.ts';
-import { garderLaComptaConfiee, reecrireLesOperations, reecrireLesVentesAvant, suivreOperations, suivreVentesAvant } from '../compta/porte.ts';
-import { ecrireFamilleDeVente, reecrireLesVentes } from '../compta/ventes.ts';
+import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreOperations, suivreVentesAvant } from '../compta/porte.ts';
+import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
 import { commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
@@ -394,15 +392,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   // La raison sociale et le matricule de la fiche société sont ceux de l'entreprise (lot facture, 0071).
   await suivreIdentite(tx, entreprise, lus);
   // Le plan comptable changé (comptes, auxiliaires, trésorerie) : tout le brouillard le suit (D3).
-  if (await planChange(tx, entreprise, lus)) {
-    await reecrireLesVentes(tx, entreprise);
-    await reecrireLesAchats(tx, entreprise);
-    await reecrireLaPaie(tx, entreprise);
-    await reecrireLesMouvements(tx, entreprise);
-    // (1.390.344) Une ligne 411 ou 401 qui nomme son tiers suit ses comptes auxiliaires.
-    await reecrireLesOperations(tx, entreprise);
-    await reecrireLesVentesAvant(tx, entreprise);
-  }
+  if (await planChange(tx, entreprise, lus)) await reecrireToutLeBrouillard(tx, entreprise);
   return resultat;
 }
 

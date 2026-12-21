@@ -29,6 +29,7 @@ import { enMots, envoyerInvitation, etatVu, lienApplication, lienComptable, lien
 import { matriculeCanonique, refusDuMatricule } from '../matricule.ts';
 import { PERIODE_REVISION, REVISION } from './revision.ts';
 import { facturerCabinetBientot } from '../abonnement/cabinet.ts';
+import { reecrireToutLeBrouillard } from '../compta/porte.ts';
 
 const uuid = z.string().uuid();
 // (1.370.0) Le nom du dossier d'exemple : un texte, rangé avec les autres.
@@ -206,6 +207,24 @@ async function mandatDuCabinet(tx: Transaction, cabinet: string, mandat: string)
 async function mandatEnCours(tx: Transaction, entreprise: string) {
   return await requetes(tx).selectFrom('socle.mandat').select(['id', 'cabinet', 'statut', 'perimetre', 'debut'])
     .where('entreprise', '=', entreprise).where('statut', 'in', ['propose', 'actif']).executeTakeFirst() ?? null;
+}
+
+// (1.390.354, essai B n° 1 et n° 97) Les comptes du cabinet appliqués à une comptabilité confiée (0272) : quand ils
+// changent (le cabinet les règle, le mandat commence, finit ou perd la comptabilité), tout le brouillard de l'entreprise
+// les suit, comme quand elle change son propre plan. Les écritures validées ne bougent pas.
+const comptesDuCabinet = async (tx: Transaction, entreprise: string) =>
+  canonique((await tx.query('select socle.comptes_du_cabinet($1) r', [entreprise])).rows[0]?.r ?? null);
+async function suivreLesComptesDuCabinet(tx: Transaction, entreprise: string, avant: string) {
+  if (await comptesDuCabinet(tx, entreprise) !== avant) await reecrireToutLeBrouillard(tx, entreprise);
+}
+// Le cabinet qui arrête le mandat ne voit plus rien du dossier une fois arrêté : le brouillard reprend le plan de
+// l'entreprise AVANT, pendant que le cabinet y a encore accès (la base ignore ses comptes le temps de cette réécriture).
+async function rendreLePlanALEntreprise(tx: Transaction, entreprise: string) {
+  const avant = await comptesDuCabinet(tx, entreprise);
+  if (avant === 'null') return;
+  await tx.query(`select set_config('app.sans_comptes_cabinet', '1', true)`);
+  await reecrireToutLeBrouillard(tx, entreprise);
+  await tx.query(`select set_config('app.sans_comptes_cabinet', '', true)`);
 }
 
 export function routesCabinet(ctx: Contexte): Route<never>[] {
@@ -600,7 +619,9 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       if (!tx) throw new Error('transaction attendue');
       const d = await mandatDuCabinet(tx, params.cabinet ?? '', params.mandat ?? '');
       if (!d) return introuvable;
+      const avant = await comptesDuCabinet(tx, d.entreprise);
       const entreprise = (await tx.query('select socle.accepter_mandat($1) e', [d.id])).rows[0].e as string;
+      await suivreLesComptesDuCabinet(tx, entreprise, avant);
       await tracer(tx, entreprise, 'cabinet.mandat.accepter', d.id, { statut: d.statut }, { statut: 'actif' });
       return { corps: { entreprise, statut: 'actif' } };
     },
@@ -617,6 +638,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       // Tracé AVANT : une fois le mandat arrêté, le cabinet ne voit plus l'entreprise. Le motif voyage dans la trace : c'est
       // elle que la page « Mon comptable » du client relit (GET /mandat, `refus`).
       await tracer(tx, d.entreprise, 'cabinet.mandat.arreter', d.id, { statut: d.statut }, { statut: 'termine', ...(corps.motif ? { motif: corps.motif } : {}) });
+      await rendreLePlanALEntreprise(tx, d.entreprise);
       await tx.query('select socle.arreter_mandat($1)', [d.id]);
       return { corps: { statut: 'termine' } };
     },
@@ -795,6 +817,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
         else delete apres.regle;
       }
       const contenu = JSON.stringify(corps.contenu);
+      const comptesAvant = await comptesDuCabinet(tx, entreprise);
       // La révision connue se vérifie DANS l'écriture : deux postes qui enregistrent au même instant
       // ne passent pas tous les deux (le second reçoit le refus, jamais un écrasement ni une erreur).
       const ecrites = deja
@@ -803,6 +826,7 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
         : (await db.insertInto('cabinet.fiche').values({ cabinet, entreprise, contenu, modifie_par: qui.utilisateur })
           .onConflict((oc) => oc.doNothing()).executeTakeFirst()).numInsertedOrUpdatedRows;
       if (!ecrites) return { statut: 409, corps: { motif: motif('cabinet.fiche_changee'), revision: null } };
+      await suivreLesComptesDuCabinet(tx, entreprise, comptesAvant);
       return { corps: { revision: (connue ?? 0) + 1, ...(apres?.regle ? { paieRegle: apres.regle } : {}) } };
     },
   });
@@ -1038,7 +1062,9 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const entreprise = params.entreprise ?? '';
       const d = await mandatEnCours(tx, entreprise);
       if (!d) return introuvable;
+      const avant = await comptesDuCabinet(tx, entreprise);
       await tx.query('select socle.changer_perimetre($1, $2::text[])', [d.id, corps.perimetre]);
+      await suivreLesComptesDuCabinet(tx, entreprise, avant);
       await tracer(tx, entreprise, 'cabinet.mandat.perimetre', d.id, { perimetre: d.perimetre }, { perimetre: corps.perimetre });
       return { corps: { perimetre: corps.perimetre } };
     },
@@ -1051,7 +1077,9 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const entreprise = params.entreprise ?? '';
       const d = await mandatEnCours(tx, entreprise);
       if (!d) return introuvable;
+      const avant = await comptesDuCabinet(tx, entreprise);
       await tx.query('select socle.arreter_mandat($1)', [d.id]);
+      await suivreLesComptesDuCabinet(tx, entreprise, avant);
       await tracer(tx, entreprise, 'cabinet.mandat.arreter', d.id, { statut: d.statut }, { statut: 'termine' });
       return { corps: { statut: 'termine' } };
     },

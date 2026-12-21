@@ -1582,7 +1582,7 @@ prouver "un compte par défaut qui n'est pas celui de la v10" moteur/comptes.ts 
   "  ventes: '706'," "  ventes: '707'," \
   "$CP"
 prouver "un plan changé qui ne réécrit pas le brouillard" serveur/v10/dossier.ts \
-  "  if (await planChange(tx, entreprise, lus)) {" "  if (await planChange(tx, entreprise, lus) && entreprise === '') {" \
+  "  if (await planChange(tx, entreprise, lus)) await reecrireToutLeBrouillard(tx, entreprise);" "  if (await planChange(tx, entreprise, lus) && entreprise === '') await reecrireToutLeBrouillard(tx, entreprise);" \
   "$LP"
 prouver "un compte de trésorerie ajouté qui ne change pas le plan" serveur/compta/suivre.ts \
   "  if (vrais.some((c) => c.collection === 'accounts' &&" "  if (vrais.some((c) => c.collection === 'nulle-part' &&" \
@@ -1683,8 +1683,8 @@ prouver "une famille sans tête qui ne se vide pas" $CAS \
 prouver "un fournisseur renommé dont les écritures gardent l'ancien nom" $VAC \
   "  if (fournisseurs.length) {" "  if (false) {" \
   "$LAC"
-prouver "un plan changé qui ne réécrit pas les achats" serveur/v10/dossier.ts \
-  "    await reecrireLesAchats(tx, entreprise);" "" \
+prouver "un plan changé qui ne réécrit pas les achats" serveur/compta/reecrire.ts \
+  "  await reecrireLesAchats(tx, entreprise);" "" \
   "$LAC"
 # La contrainte des origines est redéfinie à chaque brique (0016, 0017, 0018) : la preuve vise la
 # définition EN VIGUEUR (une preuve qui vise une définition remplacée reste verte : code mort).
@@ -1732,8 +1732,8 @@ prouver "une avance changée qui ne réécrit pas son mois" $VPA \
 prouver "la paie réécrite par qui ne la voit pas" $CPA \
   "  if (!voit) throw new Error('les écritures de la paie se réécrivent par qui voit la paie');" "" \
   "$PV"
-prouver "un plan changé qui ne réécrit pas la paie" serveur/v10/dossier.ts \
-  "    await reecrireLaPaie(tx, entreprise);" "" \
+prouver "un plan changé qui ne réécrit pas la paie" serveur/compta/reecrire.ts \
+  "  await reecrireLaPaie(tx, entreprise);" "" \
   "$PP"
 prouver "la base qui refuse l'origine d'une paie du mois" base/migrations/0270_encaissement_avant.sql \
   "'reglement_fournisseur', 'paie', 'salaires', 'avance'," "'reglement_fournisseur', 'salaires', 'avance'," \
@@ -35108,6 +35108,29 @@ prouver 'V10EE7 : un redessin de la même page ferme la palette (le test v10)' m
 prouver $'V15U : la page qui arrive ferme la palette ouverte sur elle' modules/socle/ecrans/entreprise/app-1.js \
   $'if (autrePage && !(palette && palette.dataset.sur === location.hash)) closePalette();' $'if (autrePage) closePalette();' \
   $'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K'
+
+# (1.390.354, essai B n° 1 et n° 97) La comptabilité confiée : les écritures du serveur prennent les comptes du cabinet.
+prouver $'V15V : le plan du serveur ignore les comptes du cabinet' serveur/compta/plan.ts \
+  $'planAvecLeCabinet(planDeLEntreprise(estObjet(reglage) ? reglage : null), duCabinet)' $'planDeLEntreprise(estObjet(reglage) ? reglage : null)' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V15W : les comptes du cabinet sans la comptabilité confiée' base/migrations/0272_comptes_du_cabinet.sql \
+  $' and d.statut = \'actif\' and \'comptabilite\' = any(d.perimetre)' $' and d.statut = \'actif\'' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V15X : la fiche du cabinet changée, le brouillard pas réécrit' serveur/cabinet/routes.ts \
+  $'      await suivreLesComptesDuCabinet(tx, entreprise, comptesAvant);\n' $'' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V15Y : le cabinet arrête le mandat, le brouillard garde ses comptes' serveur/cabinet/routes.ts \
+  $'      await rendreLePlanALEntreprise(tx, d.entreprise);\n' $'' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V15Z : le périmètre perd la comptabilité, le brouillard garde les comptes du cabinet' serveur/cabinet/routes.ts \
+  $'      await suivreLesComptesDuCabinet(tx, entreprise, avant);\n      await tracer(tx, entreprise, \'cabinet.mandat.perimetre\'' $'      await tracer(tx, entreprise, \'cabinet.mandat.perimetre\'' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V16A : le mandat accepté, les comptes du cabinet pas appliqués' serveur/cabinet/routes.ts \
+  $'      await suivreLesComptesDuCabinet(tx, entreprise, avant);\n      await tracer(tx, entreprise, \'cabinet.mandat.accepter\'' $'      await tracer(tx, entreprise, \'cabinet.mandat.accepter\'' \
+  $'Dar Jerba confie sa comptabilit'
+prouver $'V16B : l\'entreprise arrête le mandat, le brouillard garde les comptes du cabinet' serveur/cabinet/routes.ts \
+  $'      await suivreLesComptesDuCabinet(tx, entreprise, avant);\n      await tracer(tx, entreprise, \'cabinet.mandat.arreter\'' $'      await tracer(tx, entreprise, \'cabinet.mandat.arreter\'' \
+  $'Dar Jerba confie sa comptabilit'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \

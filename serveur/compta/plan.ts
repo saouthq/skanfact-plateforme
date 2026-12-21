@@ -3,7 +3,7 @@
 // les comptes auxiliaires quand elle les a demandés (`auxiliaires` : 411 + le code du client), et ses
 // comptes de trésorerie (`accounts`), qui décident du journal d'un règlement.
 
-import { planDeLEntreprise, type Plan } from '../../moteur/comptes.ts';
+import { planAvecLeCabinet, planDeLEntreprise, type Plan } from '../../moteur/comptes.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { estJour, estObjet } from '../v10/lecture.ts';
 
@@ -74,7 +74,9 @@ export async function lirePlan(tx: Transaction, entreprise: string): Promise<Pla
       if (c) comptesCharges.set(categorie.trim(), c);
     }
   }
-  return { plan: planDeLEntreprise(estObjet(reglage) ? reglage : null), auxiliaires, codesClients, codesFournisseurs, codesClientsV10, codesFournisseursV10, tresorerie, comptesCharges };
+  // (1.390.354) La comptabilité confiée : les comptes que son cabinet a choisis pour ce dossier l'emportent (0272).
+  const duCabinet = (await tx.query('select socle.comptes_du_cabinet($1) r', [entreprise])).rows[0]?.r as unknown;
+  return { plan: planAvecLeCabinet(planDeLEntreprise(estObjet(reglage) ? reglage : null), duCabinet), auxiliaires, codesClients, codesFournisseurs, codesClientsV10, codesFournisseursV10, tresorerie, comptesCharges };
 }
 
 // (1.390.348, essai comptable T22) Le compte d'une charge : celui de sa catégorie quand l'entreprise en a posé un
