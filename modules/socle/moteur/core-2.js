@@ -3093,8 +3093,10 @@
         .forEach(od => {
           const e = entrySet({ date: od.date, journal: od.journal || 'OD', piece: od.piece || '', tiers: '', tiersId: '', source: 'od', docId: od.id, currency: cur });
           (od.lignes || []).forEach(l => {
-            if (Number(l.debit) > 0) e.debit(l.compte, l.label || od.label || '', Number(l.debit), { tiers: l.tiers || '' });
-            if (Number(l.credit) > 0) e.credit(l.compte, l.label || od.label || '', Number(l.credit), { tiers: l.tiers || '' });
+            // (1.390.342) Le tiers choisi sur une ligne 411/401 : par son identifiant, comme une facture ou un règlement.
+            const t = { tiers: l.tiers || '', ...(l.tiersId ? { tiersId: l.tiersId } : {}) };
+            if (Number(l.debit) > 0) e.debit(l.compte, l.label || od.label || '', Number(l.debit), t);
+            if (Number(l.credit) > 0) e.credit(l.compte, l.label || od.label || '', Number(l.credit), t);
           });
           out.push(...e.done());
         });

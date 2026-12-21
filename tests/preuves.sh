@@ -37228,6 +37228,17 @@ prouver $'V13T une autre année garde le mois choisi (T44)' modules/socle/ecrans
   "if (comptaState.tab !== 'tva') { comptaState.month = ''; comptaState.moisChoisi = false; if (\$('#c-month')) \$('#c-month').value = ''; }" 'void 0;' \
   $'T44 (1.390.341)'
 
+# (1.390.342, essai comptable T3) Une opération diverse sur le compte d'un client ou d'un fournisseur dit lequel.
+prouver $'V13U la ligne 411 d une opération diverse perd son client' modules/socle/moteur/core-2.js \
+  $'const t = { tiers: l.tiers || \'\', ...(l.tiersId ? { tiersId: l.tiersId } : {}) };' $'const t = { tiers: l.tiers || \'\' };' \
+  $'la ligne 411 garde le client choisi'
+prouver $'V13V l écran n enregistre pas le client d une ligne 411' modules/socle/ecrans/entreprise/app-2.js \
+  $'...(tiers ? { tiers: tiers.name || \'\', tiersId: tiers.id } : {})' $'' \
+  $'T3 (1.390.342)'
+prouver $'V13W le choix du client n apparaît pas sur une ligne 411' modules/socle/ecrans/entreprise/app-2.js \
+  $'sel.hidden = !sorte; }' $'sel.hidden = true; }' \
+  $'T3 (1.390.342)'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

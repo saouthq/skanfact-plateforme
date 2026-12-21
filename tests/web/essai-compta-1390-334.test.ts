@@ -168,4 +168,31 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  it('T3 (1.390.342) : une opération diverse sur le 411 dit quel client, et la reprise se range sous lui', async () => {
+    const { jeton, ent } = await essai();
+    const oli = { id: 'c-oli', name: 'Clinique Les Oliviers' };
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'clients', cle: oli.id, rang: 0, revision: null, contenu: oli }] })).statut).toBe(200);
+    const { p, erreurs, fermer } = await ouvrir(jeton, ent, '#/compta');
+    await p.locator('#c-tabs [data-tab="ecritures"]').click({ timeout: 15_000 });
+    await p.locator('#ecr-od').click({ timeout: 15_000 });
+    await p.locator('#modal-root #odf').waitFor({ timeout: 10_000 });
+    await p.locator('#modal-root #odf input[name=label]').fill('Reprise du bilan au 31/12');
+    const lignes = p.locator('#modal-root #od-lignes tbody tr');
+    // Le choix du tiers n'apparaît que pour un compte de clients ou de fournisseurs.
+    expect(await lignes.nth(0).locator('.od-tiers').isVisible()).toBe(false);
+    await lignes.nth(0).locator('.od-compte').fill('411');
+    await expect.poll(() => lignes.nth(0).locator('.od-tiers').isVisible()).toBe(true);
+    await lignes.nth(0).locator('.od-tiers').selectOption({ label: 'Clinique Les Oliviers' });
+    await lignes.nth(0).locator('.od-debit').fill('2480.150');
+    await lignes.nth(1).locator('.od-compte').fill('101');
+    await lignes.nth(1).locator('.od-credit').fill('2480.150');
+    expect(await lignes.nth(1).locator('.od-tiers').isVisible()).toBe(false);
+    await p.locator('#modal-root #od-ok').click();
+    const od = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: { label?: string; lignes?: { compte: string; tiersId?: string; tiers?: string }[] } }[])
+      .find((o) => o.collection === 'ecrituresOD' && o.contenu.label === 'Reprise du bilan au 31/12')?.contenu.lignes?.map((l) => [l.compte, l.tiersId ?? '', l.tiers ?? '']);
+    await expect.poll(od, { timeout: 15_000 }).toEqual([['411', 'c-oli', 'Clinique Les Oliviers'], ['101', '', '']]);
+    expect(erreurs).toEqual([]);
+    await fermer();
+  }, 180_000);
 });

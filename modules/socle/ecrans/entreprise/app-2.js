@@ -6284,9 +6284,17 @@
       const o = od ? deepCopy(od) : { id: C.uid(), date: C.today(), piece: '', journal: 'OD', label: '', lignes: [{ compte: '', label: '', debit: 0, credit: 0 }, { compte: '', label: '', debit: 0, credit: 0 }] };
       if (!Array.isArray(o.lignes) || !o.lignes.length) o.lignes = [{ compte: '', label: '', debit: 0, credit: 0 }, { compte: '', label: '', debit: 0, credit: 0 }];
       const proposes = C.comptesProposes(data, company());
+      // (1.390.342, essai comptable T3) Une ligne au compte des clients (411) ou des fournisseurs (401, 404) dit LEQUEL : la
+      // reprise d'une créance ou d'une dette se range alors sous ce tiers (balance auxiliaire, lettrage), et non sur le
+      // compte collectif seul. L'essai reprenait 12 874,650 de créances que personne ne savait à qui réclamer.
+      const sorteTiers = compte => /^411/.test(String(compte || '')) ? 'client' : /^40[14]/.test(String(compte || '')) ? 'fournisseur' : '';
+      const optionsTiers = (sorte, choisi) => !sorte ? '' : `<option value="">— ${sorte === 'client' ? 'quel client ?' : 'quel fournisseur ?'}</option>`
+        + (sorte === 'client' ? data.clients || [] : data.suppliers || []).slice().sort((x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'fr'))
+          .map(x => `<option value="${h(x.id)}" ${x.id === choisi ? 'selected' : ''}>${h(x.name || '—')}</option>`).join('');
       const ligneHtml = (l, i) => `<tr data-i="${i}">
         <td style="width:120px"><input type="text" class="od-compte mono" list="od-comptes" value="${h(l.compte || '')}" placeholder="616" inputmode="numeric"></td>
-        <td class="small muted od-lib">${h(C.accountLabel(data, l.compte || ''))}</td>
+        <td class="small muted"><span class="od-lib">${h(C.accountLabel(data, l.compte || ''))}</span>
+          <select class="od-tiers" data-sorte="${sorteTiers(l.compte)}" aria-label="Le client ou le fournisseur de cette ligne"${sorteTiers(l.compte) ? '' : ' hidden'}>${optionsTiers(sorteTiers(l.compte), l.tiersId || '')}</select></td>
         <td><input type="text" class="od-label" value="${h(l.label || '')}" placeholder="Libellé de la ligne (facultatif)"></td>
         <td style="width:110px"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="od-debit num montant" value="${l.debit ? h(frChiffre(l.debit)) : ''}"></td>
         <td style="width:110px"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="od-credit num montant" value="${l.credit ? h(frChiffre(l.credit)) : ''}"></td>
@@ -6313,10 +6321,15 @@
           const majValideOd = () => { const n = lire(); majAvertValide($('#od-valide', layer), valideDeLOd(n, majValideOd), n.date, { sujet: 'Cette opération', fem: true, neuve: !od, geste: 'En l\'enregistrant' }); };
           const lire = () => {
             const v = formValues($('#odf', layer));
-            const lignes = $$('#od-lignes tbody tr', layer).map(tr => ({
-              compte: $('.od-compte', tr).value.trim(), label: $('.od-label', tr).value.trim(),
-              debit: lireChiffre($('.od-debit', tr)), credit: lireChiffre($('.od-credit', tr))
-            }));
+            const lignes = $$('#od-lignes tbody tr', layer).map(tr => {
+              const sel = $('.od-tiers', tr), sorte = sorteTiers($('.od-compte', tr).value.trim());
+              const tiers = sorte && sel && sel.value ? (sorte === 'client' ? data.clients || [] : data.suppliers || []).find(x => x.id === sel.value) : null;
+              return {
+                compte: $('.od-compte', tr).value.trim(), label: $('.od-label', tr).value.trim(),
+                debit: lireChiffre($('.od-debit', tr)), credit: lireChiffre($('.od-credit', tr)),
+                ...(tiers ? { tiers: tiers.name || '', tiersId: tiers.id } : {})
+              };
+            });
             return { ...o, date: v.date, label: v.label, piece: od ? String(v.piece || '').trim() || o.piece : o.piece, lignes };
           };
           const recalc = () => {
@@ -6324,7 +6337,12 @@
             $('#od-td', layer).textContent = montantCompta(v.debit); $('#od-tc', layer).textContent = montantCompta(v.credit);
             const ecart = C.round3(v.debit - v.credit);
             $('#od-ecart', layer).innerHTML = ecart ? `<span class="due">Écart de ${C.money(Math.abs(ecart), company().currency)} : l'écriture ne tombe pas juste.</span>` : (v.debit ? '<span class="ok">Débit = crédit : l\'écriture tombe juste.</span>' : '');
-            $$('#od-lignes tbody tr', layer).forEach(tr => { $('.od-lib', tr).textContent = C.accountLabel(data, $('.od-compte', tr).value.trim()); });
+            $$('#od-lignes tbody tr', layer).forEach(tr => {
+              const compte = $('.od-compte', tr).value.trim(), sel = $('.od-tiers', tr), sorte = sorteTiers(compte);
+              $('.od-lib', tr).textContent = C.accountLabel(data, compte);
+              // Le choix du tiers apparaît dès que le compte le demande ; il garde la ligne de sa place (le champ est réservé).
+              if (sel && sel.dataset.sorte !== sorte) { const avant = sel.value; sel.dataset.sorte = sorte; sel.innerHTML = optionsTiers(sorte, avant); sel.hidden = !sorte; }
+            });
             majValideOd();
           };
           $('#odf', layer).addEventListener('input', majValideOd);
