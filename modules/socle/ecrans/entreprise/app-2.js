@@ -2139,21 +2139,31 @@
     // Le bouton exportait l'état du stock quel que soit l'onglet ouvert : depuis « Mouvements », on
     // demandait le journal et on recevait l'inventaire, sans un mot. Un export suit ce qu'on regarde.
     const ST_EXPORTS = {
-      etat: () => ({
-        nom: `stock-${C.today()}.csv`, rows: C.stockTotals(data).rows, cols: [
-          { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
-          { key: 'qty', label: 'En stock' }, { key: 'unit', label: 'Unité' },
-          { key: 'minStock', label: 'Seuil' }, ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', type: 'money' },
-            { label: 'Valeur', type: 'money', get: r => Math.max(0, r.value) }] : []),
-          { key: 'unitPrice', label: 'Prix de vente', type: 'money' }]
-      }),
+      // (1.390.356, essai C) L'export suit l'écran : avec deux dépôts ou plus, une colonne par dépôt ; filtré sur un dépôt,
+      // sa quantité et sa valeur (celles de l'écran), le total de tous les dépôts à côté. Il n'en disait que le total.
+      etat: () => {
+        const deps = C.depotsDe(data);
+        const dep = deps.length > 1 && deps.some(d => d.id === s.depot) ? s.depot : '';
+        const qteDe = (r, id) => (C.stockParDepot(data, r.itemId).find(x => x.depotId === id) || { qty: 0 }).qty;
+        const parDepot = !dep && deps.length > 1 ? deps.map(d => ({ label: d.nom, type: 'qte', get: r => qteDe(r, d.id) })) : [];
+        return {
+          nom: `stock-${dep ? C.nomDepot(data, dep).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '-' : ''}${C.today()}.csv`,
+          rows: C.stockTotals(data).rows, cols: [
+            { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' },
+            ...(dep ? [{ label: C.nomDepot(data, dep), type: 'qte', get: r => qteDe(r, dep) }] : parDepot),
+            { key: 'qty', label: dep || parDepot.length ? 'Tous dépôts' : 'En stock', type: 'qte' }, { key: 'unit', label: 'Unité' },
+            { key: 'minStock', label: 'Seuil', type: 'qte' }, ...(voitCouts() ? [{ key: 'cmp', label: 'Coût moyen', type: 'money' },
+              { label: dep ? 'Valeur du dépôt' : 'Valeur', type: 'money', get: r => dep ? Math.max(0, C.round3(qteDe(r, dep) * r.cmp)) : Math.max(0, r.value) }] : []),
+            { key: 'unitPrice', label: 'Prix de vente', type: 'money' }]
+        };
+      },
       mouvements: () => ({
         nom: `mouvements-stock-${s.year}.csv`,
         rows: C.stockJournal(data, { from: `${s.year}-01-01`, to: `${s.year}-12-31` }), cols: [
           { key: 'date', label: 'Date', type: 'date' }, { key: 'label', label: 'Article' },
           { label: 'Origine', get: m => C.moveSourceLabel(m.source, m) }, { key: 'ref', label: 'Référence' },
-          { key: 'note', label: 'Note' }, { key: 'qty', label: 'Quantité' },
-          ...(voitCouts() ? [{ key: 'unitApplied', label: 'Coût unitaire', type: 'money' }] : []), { key: 'qtyAfter', label: 'Stock après' }]
+          { key: 'note', label: 'Note' }, { key: 'qty', label: 'Quantité', type: 'qte' },
+          ...(voitCouts() ? [{ key: 'unitApplied', label: 'Coût unitaire', type: 'money' }] : []), { key: 'qtyAfter', label: 'Stock après', type: 'qte' }]
       }),
       series: () => ({
         nom: `numeros-serie-${C.today()}.csv`, rows: C.serialList(data, { status: s.ser.status }), cols: [

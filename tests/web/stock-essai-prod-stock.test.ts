@@ -138,6 +138,24 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(ligne).toContain('2 086,200');
     expect(ligne).not.toContain('1 616,805');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-3-valeur-depot.png') });
+    // (1.390.356, essai C) L'export suit l'écran : filtré sur Sakiet Ezzit, la quantité et la valeur du dépôt ; tous les
+    // dépôts, une colonne par dépôt. Il n'en disait que le total (93).
+    const exporter = async () => {
+      const [t] = await Promise.all([p.waitForEvent('download'), p.locator('#st-csv').click()]);
+      return { nom: t.suggestedFilename(), lignes: fs.readFileSync(String(await t.path()), 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean) };
+    };
+    const filtre = await exporter();
+    expect(filtre.nom).toMatch(/^stock-entrepot-sakiet-ezzit-\d{4}-\d{2}-\d{2}\.csv$/);
+    expect(filtre.lignes).toEqual(['Article;Emplacement;Entrepôt Sakiet Ezzit;Tous dépôts;Unité;Seuil;Coût moyen;Valeur du dépôt;Prix de vente',
+      'Disjoncteur 16 A;;120;93;pièce;0;17,385;2086,200;24,650']);
+    await p.locator('#st-depot').selectOption({ label: 'Tous les dépôts' });
+    await expect.poll(async () => net(await p.locator('#st-body thead').innerText()), { timeout: 10_000 }).not.toContain('Valeur du dépôt');
+    const tous = await exporter();
+    expect(tous.nom).toMatch(/^stock-\d{4}-\d{2}-\d{2}\.csv$/);
+    // Le dépôt négatif s'écrit en nombre (-27), pas en texte protégé ('-27) que le tableur n'additionne pas.
+    expect(tous.lignes).toEqual(['Article;Emplacement;Dépôt principal;Entrepôt Sakiet Ezzit;Tous dépôts;Unité;Seuil;Coût moyen;Valeur;Prix de vente',
+      'Disjoncteur 16 A;;-27;120;93;pièce;0;17,385;1616,805;24,650']);
+    await p.locator('#st-depot').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
 
     await p.locator('#st-tabs button[data-tab="alertes"]').click();
     const alerte = p.locator('#st-body tr[data-see="dj16"]');

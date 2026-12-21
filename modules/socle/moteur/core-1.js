@@ -2110,6 +2110,9 @@
     const cell = (v, type) => {
       if (type === 'money') return round3(v).toFixed(3).replace('.', ',');
       if (type === 'date') return fmtDate(v);
+      // (1.390.356, essai C) Une quantité est un nombre : « -27 » d'un dépôt négatif sortait « '-27 », pris pour une formule
+      // (la garde des cellules de texte), et le tableur ne l'additionnait plus.
+      if (type === 'qte') { const n = Number(v); return v === '' || v == null || !Number.isFinite(n) ? '' : String(round3(n)).replace('.', ','); }
       let texte = String(v == null ? '' : v);
       if (Compta.csvDangereux(texte)) texte = '\'' + texte;
       return /[;"\n\r]/.test(texte) ? '"' + texte.replace(/"/g, '""') + '"' : texte;

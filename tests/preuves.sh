@@ -35146,6 +35146,20 @@ prouver $'V16F : la pièce émise quand même ne le montre pas' modules/socle/ec
   $'      return friseHtml(etapes) + emiseMalgreHtml(doc);' $'      return friseHtml(etapes);' \
   $'Hatem émet quand même, sans matricule'
 
+# (1.390.356, essai C) L'export du stock suit l'écran (les dépôts), et une quantité s'écrit en nombre.
+prouver $'V16G : une quantité négative exportée comme une formule protégée' modules/socle/moteur/core-1.js \
+  $"      if (type === 'qte') {" $"      if (type === 'qte-jamais') {" \
+  $'-27 s\'écrit en nombre'
+prouver $'V16H : l export de tous les dépôts sans une colonne par dépôt' modules/socle/ecrans/entreprise/app-2.js \
+  $"type: 'qte', get: r => qteDe(r, dep) }] : parDepot)," $"type: 'qte', get: r => qteDe(r, dep) }] : [])," \
+  $'l\'entrepôt principal à −27'
+prouver $'V16I : l export filtré sur un dépôt dit la valeur de tous' modules/socle/ecrans/entreprise/app-2.js \
+  $'get: r => dep ? Math.max(0, C.round3(qteDe(r, dep) * r.cmp)) : Math.max(0, r.value) }' $'get: r => Math.max(0, r.value) }' \
+  $'l\'entrepôt principal à −27'
+prouver $'V16J : le nom du fichier d un dépôt perd ses lettres accentuées' modules/socle/ecrans/entreprise/app-2.js \
+  $"C.nomDepot(data, dep).normalize('NFD')" $"C.nomDepot(data, dep)" \
+  $'l\'entrepôt principal à −27'
+
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
   "const effacer = useCallback(() => { clearTimeout(enAttente.current); setFaute(null); }, []);" "const effacer = useCallback(() => { setFaute(null); }, []);" \
