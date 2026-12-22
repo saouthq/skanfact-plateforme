@@ -17889,7 +17889,7 @@ prouver 'le livre du Cabinet qui ne se relit pas en revenant sur la fenêtre' mo
   '' \
   'Consulter se relit en revenant sur la fenêtre, Déclarer dit le même chiffre que l'"'"'en-tête, la saisie ne bouge pas'
 prouver 'la déclaration lue après un livre resté ancien' modules/socle/ecrans/cabinet/app-1.js \
-  'try { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; } catch (_) { /* le livre déjà lu */ }' \
+  'try { const r = await api.livre(dossier.id, s.annee); if (s.livreCle !== cle) return; if (r && r.livre) s.livre = r.livre; } catch (_) { /* le livre déjà lu */ }' \
   '' \
   'Consulter se relit en revenant sur la fenêtre, Déclarer dit le même chiffre que l'"'"'en-tête, la saisie ne bouge pas'
 prouver 'la saisie du Cabinet redessinée sous la main' modules/socle/ecrans/cabinet/app-1.js \
@@ -36098,8 +36098,8 @@ prouver $'V10ZK la valeur filtrée sur un dépôt est celle du total' modules/so
   $'const valeur = r => Math.max(0, r.value);' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZL le transfert ne dit ni l\'article ni l\'unité' modules/socle/ecrans/entreprise/app-2.js \
-  $'toast(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);' \
-  $'toast(`Transféré : de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`);' \
+  $'toastUndo(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`,' \
+  $'toastUndo(`Transféré : de ${C.nomDepot(data, v.de)} vers ${C.nomDepot(data, v.vers)}.`,' \
   $'l\'entrepôt principal à −27'
 prouver $'V10ZM une traite garde « n° du virement, du chèque… »' modules/socle/ecrans/entreprise/app-1.js \
   $'    return mode => {\n      referenceSuitLeMode(form, mode);\n      especes(mode);\n      if (touche) return;' \
@@ -37503,6 +37503,34 @@ prouver $'V15S le jour d entrée choisi jamais enregistré' modules/socle/ecrans
 prouver $'V15T le choix de la gérante écrasé par le redessin' modules/socle/ecrans/entreprise/app-2.js \
   $'selEntree.oninput = selEntree.onchange = ' $'selEntree.onchange = ' \
   $'T4 (1.390.352)'
+
+# (1.390.363, rouge de GitHub) La révision du Cabinet : ses gestes marchent pendant qu'elle se relit, et elle suit le client.
+prouver $'V17A : une période choisie pendant la relecture de la révision est perdue' modules/socle/ecrans/cabinet/app-1.js \
+  $'    if (!s.revision || s.revision.erreur) return;\n' $'    if (relecture || s.revision.erreur) return;\n' \
+  $'chaque compte dans son cycle, la table d\'avant suivie'
+prouver $'V17B : la révision du client précédent reste à l écran' modules/socle/ecrans/cabinet/app-1.js \
+  $'s.revisionCle = cle; s.revision = null; s.revisionRev = \'\'; s.revPeriode = \'\';' $'s.revisionCle = cle;' \
+  $'ne montre jamais la révision du précédent'
+prouver $'V17C : la liasse du client précédent reste à l écran' modules/socle/ecrans/cabinet/app-1.js \
+  $'s.cloture = null; s.liasse = null;' $'s.cloture = null;' \
+  $'ne montre jamais la révision du précédent'
+
+# (1.390.363, essai C) Le tarif d'un fichier remplit une liste de prix ; un transfert donne son bon.
+prouver $'V17D : un prix d achat proposé comme prix de vente' modules/socle/moteur/core-2.js \
+  $'/(achat|cout|revient|fournisseur|marge|remise)/.test(t) ? 0 : ' $'' \
+  $'prend la colonne qui nomme les clients de la liste'
+prouver $'V17E : un prix TTC pris pour un HT' modules/socle/moteur/core-2.js \
+  $'round3(colonne && colonne.ttc ? v /' $'round3(colonne && false ? v /' \
+  $'une autre colonne se choisit'
+prouver $'V17F : le bon mélange deux transferts du même jour' modules/socle/moteur/core-1.js \
+  $'Number(a.qty) < 0 && a.createdAt === x.s.createdAt && ' $'Number(a.qty) < 0 && ' \
+  $'réunit ce qui est parti ensemble'
+prouver $'V17G : le bon ne porte que le premier article du transfert' modules/socle/ecrans/entreprise/app-2.js \
+  $'qty: l.qty, date, note, createdAt });' $'qty: l.qty, date, note, createdAt: createdAt + l.i });' \
+  $'Walid transfère deux articles d\'un coup'
+prouver $'V17H : le fichier efface les prix qu il ne connaît pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'return p == null ? x : { itemId: x.itemId, prix: p }; })' $'return { itemId: x.itemId, prix: p == null ? \'\' : p }; })' \
+  $'fin proche, liste qui passe avant'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

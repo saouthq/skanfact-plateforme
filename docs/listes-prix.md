@@ -39,6 +39,15 @@ champ sur la fiche du client (`categorieTarif`).
   ligne à 19,500, l'ancienne à 21. Deux écrans regardés.
 - 9 preuves (`tests/preuves.sh`, brique 93).
 
+## Remplir depuis un fichier (1.390.363)
+
+L'essai du négociant : « les prix artisan et revendeur, négociés article par article, sont perdus » (l'import du catalogue
+n'en prend qu'un). « Remplir depuis un fichier… », dans la fiche d'une liste, lit un tableur ou un CSV : l'article par sa
+référence, sinon par son nom ; le prix dans la colonne qui nomme les clients de la liste, ou celle qu'on choisit. Un prix
+d'achat n'est jamais proposé ; un TTC revient au HT à la TVA de l'article ; trois exemples se relisent avant de remplir.
+Ce que le fichier ne dit pas ne change pas, et « Annuler le remplissage » rend l'avant. Tests :
+`tests/moteur/prix-et-transfert-1390-363.test.ts`, `tests/web/listeprix-fiche.test.ts` ; preuves V17D, V17E, V17H.
+
 ## Reste connu
 
 - Changer le **client** d'une pièce en cours ne reprend pas les prix de ses lignes (elles gardent le leur) :

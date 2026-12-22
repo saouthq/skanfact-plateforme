@@ -7567,10 +7567,13 @@
     // Tout ce qui est lu POUR un couple (dossier, exercice) se périme avec lui. Garder l'état des
     // immobilisations d'un dossier en ouvrant le suivant afficherait les biens de quelqu'un d'autre
     // — et personne ne le verrait, puisque le tableau serait plein (règle 7.1.x).
-    s.decl = null; s.immo = null; s.inv = null; s.cloture = null;
+    s.decl = null; s.immo = null; s.inv = null; s.cloture = null; s.liasse = null;
     const annee = s.annee || String(new Date().getFullYear());
     const cle = dossier.id + '|' + annee;
     s.livreCle = cle;
+    // (1.390.363) La révision aussi, avec sa période et son cycle : deux dossiers qui portent autant d'écritures gardaient à
+    // l'écran la feuille du client d'avant. Au retour sur le MÊME dossier, la période choisie reste.
+    if (s.revisionCle !== cle) { s.revisionCle = cle; s.revision = null; s.revisionRev = ''; s.revPeriode = ''; s.revCycle = ''; s.revHors = false; }
     // (1.362.3) Une réponse en retard ne repeint pas l'écran qu'on a quitté (10.5.0) : passé à 2027 puis revenu sur 2026
     // avant que 2027 n'arrive, le livre de 2027 remplaçait celui de 2026 sous l'étiquette « 2026 » — ses écritures, ses
     // salariés, sa paie. Seul le livre de l'exercice qu'on regarde encore s'installe.
@@ -9569,13 +9572,18 @@
   window.addEventListener('focus', () => { void relireLeLivreSiChange(); });
   document.addEventListener('visibilitychange', () => { void relireLeLivreSiChange(); });
 
+  // (1.390.363) Une réponse en retard ne s'installe pas chez le client suivant : chaque écran retient pour quel dossier et
+  // quel exercice il a demandé (`livreCle`), et laisse tomber ce qui arrive après qu'on en a changé.
   async function chargerDeclaration(root, dossier) {
-    const s = livresState;
+    const s = livresState, cle = s.livreCle;
     // (plateforme) 1.79.0 — la déclaration et l'en-tête du livre (« 9 écritures en brouillard ») lus au même moment.
-    try { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; } catch (_) { /* le livre déjà lu */ }
-    try {
-      s.decl = await api.declaration({ dossierId: dossier.id, annee: s.annee, periode: moisDeLaDeclaration() });
-    } catch (e) { s.decl = { erreur: plainError(e), periode: moisDeLaDeclaration() }; }
+    try { const r = await api.livre(dossier.id, s.annee); if (s.livreCle !== cle) return; if (r && r.livre) s.livre = r.livre; } catch (_) { /* le livre déjà lu */ }
+    if (s.livreCle !== cle) return;
+    let lue;
+    try { lue = await api.declaration({ dossierId: dossier.id, annee: s.annee, periode: moisDeLaDeclaration() }); }
+    catch (e) { lue = { erreur: plainError(e), periode: moisDeLaDeclaration() }; }
+    if (s.livreCle !== cle) return;
+    s.decl = lue;
     s.declRev = revDuLivre(s.livre);
     drawLivres(root, dossier);
   }
@@ -9964,9 +9972,12 @@
   }
 
   async function chargerCloture(root, dossier) {
-    const s = livresState;
-    try { s.cloture = await api.cloture({ dossierId: dossier.id, annee: s.annee }); }
-    catch (e) { s.cloture = { erreur: plainError(e) }; }
+    const s = livresState, cle = s.livreCle;
+    let lue;
+    try { lue = await api.cloture({ dossierId: dossier.id, annee: s.annee }); }
+    catch (e) { lue = { erreur: plainError(e) }; }
+    if (s.livreCle !== cle) return;
+    s.cloture = lue;
     s.clotureRev = revDuLivre(s.livre);
     drawLivres(root, dossier);
   }
@@ -9980,9 +9991,12 @@
   // liasse réelle du pilote n'a pas encore été produite.
 
   async function chargerLiasse(root, dossier) {
-    const s = livresState;
-    try { s.liasse = await api.liasse({ dossierId: dossier.id, annee: s.annee }); }
-    catch (e) { s.liasse = { erreur: plainError(e) }; }
+    const s = livresState, cle = s.livreCle;
+    let lue;
+    try { lue = await api.liasse({ dossierId: dossier.id, annee: s.annee }); }
+    catch (e) { lue = { erreur: plainError(e) }; }
+    if (s.livreCle !== cle) return;
+    s.liasse = lue;
     s.liasseRev = revDuLivre(s.livre);
     drawLivres(root, dossier);
   }
@@ -10252,11 +10266,11 @@
     const s = livresState;
     // (1.387.6) Une réponse en retard ne repeint pas l'écran : changer de période puis signer aussitôt laissait la
     // première lecture, arrivée après la seconde, remettre « à revoir » sur un compte signé. Seule la dernière demande compte.
-    const tour = s.revisionTour = (s.revisionTour || 0) + 1;
+    const tour = s.revisionTour = (s.revisionTour || 0) + 1, cle = s.livreCle;
     let lue;
     try { lue = await api.revision({ dossierId: dossier.id, annee: s.annee, periode: s.revPeriode || String(s.annee) }); }
     catch (e) { lue = { erreur: plainError(e) }; }
-    if (tour !== s.revisionTour) return;
+    if (tour !== s.revisionTour || s.livreCle !== cle) return;
     s.revision = lue;
     s.revisionRev = revDeLaRevision(s);
     drawLivres(root, dossier);
@@ -10438,13 +10452,16 @@
     // Le dossier se relit dès que le LIVRE a bougé : signer un compte, valider un brouillard ou
     // poser une question change ce que les feuilles maîtresses montrent (même parade qu'en T-24).
     const rev = revDeLaRevision(s);
-    if (!s.revision || s.revisionRev !== rev) { s.revisionRev = rev; chargerRevision(root, dossier); return; }
-    if (s.revision.erreur) return;
+    // (1.390.363) Une feuille déjà à l'écran se relit SANS perdre ses gestes : choisir une période ou signer pendant la
+    // relecture ne faisait rien, sans un mot.
+    const relecture = !s.revision || s.revisionRev !== rev;
+    if (relecture) { s.revisionRev = rev; chargerRevision(root, dossier); }
+    if (!s.revision || s.revision.erreur) return;
     // 10.13.0 — un raccourci vise un PANNEAU (7.18.0) : « Lire la réponse », depuis le compte rendu
     // d'import, ouvrait la Révision en haut, et la réponse du client vivait trois panneaux plus bas.
     // La cible n'existe qu'une fois le dossier de révision LU : posée plus tôt, `focaliser` la
     // consommait sur l'écran « Lecture du dossier… » et ne trouvait rien.
-    if (s.revViser) { pageFocus = s.revViser; s.revViser = ''; }
+    if (s.revViser && !relecture) { pageFocus = s.revViser; s.revViser = ''; }
     const relire = () => { s.revisionRev = ''; chargerRevision(root, dossier); };
 
     const per = $('#rv-periode', el);
@@ -11276,9 +11293,12 @@
   }
 
   async function chargerImmobilisations(root, dossier) {
-    const s = livresState;
-    try { s.immo = await api.immobilisations({ dossierId: dossier.id, annee: s.annee }); }
-    catch (e) { s.immo = { erreur: plainError(e) }; }
+    const s = livresState, cle = s.livreCle;
+    let lue;
+    try { lue = await api.immobilisations({ dossierId: dossier.id, annee: s.annee }); }
+    catch (e) { lue = { erreur: plainError(e) }; }
+    if (s.livreCle !== cle) return;
+    s.immo = lue;
     s.immoRev = revDuLivre(s.livre);
     drawLivres(root, dossier);
   }

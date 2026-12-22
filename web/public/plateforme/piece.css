@@ -1726,6 +1726,7 @@
    clients choisis qui défile, un seul geste à côté. */
 .lp-fiche .ed-deux { grid-template-columns: 1fr; }
 .lp-fiche .lp-outils { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.lp-fiche .lp-gestes { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 .lp-fiche .lp-remise { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--sb-gris); }
 .lp-fiche .lp-remise input { width: 76px; }
 .lp-fiche .lp-clients-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; max-height: 240px; overflow: auto; }

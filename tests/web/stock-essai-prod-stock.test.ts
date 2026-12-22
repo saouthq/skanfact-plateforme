@@ -170,7 +170,7 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(await fen.locator('input[name=qty]').inputValue()).toBe('27');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-5-transfert.png') });
     await fen.locator('#tr-ok').click();
-    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 })
+    await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net), { timeout: 10_000 })
       .toBe('Transfert enregistré : Disjoncteur 16 A, 27 pièces, d\'Entrepôt Sakiet Ezzit vers Dépôt principal.');
     await expect.poll(() => p.locator('#st-body tr[data-see="dj16"]').count(), { timeout: 10_000 }).toBe(0);
     await expect.poll(async () => net(await p.locator('#st-resume [data-stat=neg]').count().then(String))).toBe('0');
@@ -279,9 +279,21 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     await fen.locator('input[name=qty1]').fill('30');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-8-transfert-lignes.png') });
     await fen.locator('#tr-ok').click();
-    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 })
+    await expect.poll(() => p.locator('#toast .toast-txt').innerText().then(net), { timeout: 10_000 })
       .toBe('Transfert enregistré : 2 articles, d\'Entrepôt Sakiet Ezzit vers Dépôt principal.');
+    // (1.390.363) Le bon à faire signer s'imprime d'ici, et se retrouve dans les mouvements : les deux articles sur le même.
+    const envoye = p.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/pdf'));
+    const [bon] = await Promise.all([p.waitForEvent('download', { timeout: 30_000 }), p.locator('#toast .toast-undo').click()]);
+    const surLeBon = String((JSON.parse((await envoye).postData() ?? '{}') as { html?: string }).html);
+    expect(surLeBon.match(/Disjoncteur \d+ A/g)).toEqual(['Disjoncteur 16 A', 'Disjoncteur 32 A']);
+    expect(bon.suggestedFilename()).toBe(`bon-de-transfert-${jourTunis()}.pdf`);
+    fs.copyFileSync(String(await bon.path()), path.join(PHOTOS, 'stock-essai-bon-transfert.pdf'));
     await expect.poll(transferts, { timeout: 15_000 }).toBe(avant + 4);
+    await p.locator('#st-tabs button[data-tab="mouvements"]').click();
+    await p.locator('#st-mvnat').selectOption('transfert');
+    const [encore] = await Promise.all([p.waitForEvent('download', { timeout: 30_000 }), p.locator('#st-body [data-mv-bon]').first().click()]);
+    expect(encore.suggestedFilename()).toBe(`bon-de-transfert-${jourTunis()}.pdf`);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-bon-mouvements.png') });
     await p.locator('#st-tabs button[data-tab="etat"]').click();
     await p.locator('#st-depot').selectOption({ label: 'Entrepôt Sakiet Ezzit' });
     await expect.poll(async () => net(await p.locator('#st-body tr[data-iid="dj32"]').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Disjoncteur 32 A .*\b20 pièces 50 pièces /);

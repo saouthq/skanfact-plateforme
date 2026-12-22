@@ -166,9 +166,23 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     expect(await p.locator('.cp-an .cp-mo.on').getAttribute('data-cp-mois')).toBe(`${an}-04`);
     expect(net(await p.locator('details.gl-compte[open]').innerText())).toContain('AGIOS-4');
     expect(await p.locator('#lv-mode').inputValue()).toBe('mois');
+    // (1.390.363, rouge de GitHub) Au retour, la feuille gardée s'affiche pendant qu'elle se relit : la période choisie à ce
+    // moment-là était perdue (le choix n'était branché qu'après la lecture). Les lectures traînent, on choisit tout de suite.
     await p.goBack();
     await expect.poll(() => p.evaluate(() => location.hash), { timeout: 15_000 }).toContain('/comptabilite/revision');
+    await expect.poll(banque, { timeout: 15_000 }).toMatch(/^532 Banques 10 000,500 D/);
+    // (1.390.363, rouge de GitHub) Le livre a bougé (ici une signature de février, posée puis retirée) et la fenêtre reprend
+    // la main : la feuille se redessine et se relit. La période choisie PENDANT cette relecture était perdue, sans un mot.
+    await p.evaluate(async ({ d, a }) => {
+      const c = (window as unknown as { cabinet: { signerCompte: (o: unknown) => Promise<unknown> } }).cabinet;
+      for (const revu of [true, false]) await c.signerCompte({ dossierId: d, annee: a, periode: `${a}-02`, compte: '532', revu });
+    }, { d: ent, a: String(an) });
+    const avant = await p.locator('#rv-periode').elementHandle();
+    lent = true;
+    await p.evaluate(() => { window.dispatchEvent(new Event('focus')); });
+    await expect.poll(() => avant ? avant.evaluate((x) => !x.isConnected) : true, { timeout: 15_000, interval: 20 }).toBe(true);
     await p.locator('#rv-periode').selectOption(String(an));
+    lent = false;
     await expect.poll(banque, { timeout: 15_000 }).toContain('revu');
 
     // ── (CABDECLARER-12) La frise EST la période révisée ; la bande « Période » ne la contredit plus ──────────
@@ -239,4 +253,60 @@ describe('la révision d\'un dossier, jouée comme un comptable (1.348.0)', () =
     expect(erreurs).toEqual([]);
     await ctx.close();
   }, 180_000);
+
+  // (1.390.363) Deux clients qui portent autant d'écritures : la révision du second gardait à l'écran la feuille du
+  // premier (rien ne la périmait), avec la période choisie chez l'autre.
+  it('(1.390.363) passer d\'un client à l\'autre ne montre jamais la révision du précédent', async () => {
+    const client = await personne('deux'), associe = await personne('associe-deux');
+    const cab = await api('POST', '/cabinets', associe, { nom: 'Cabinet Trabelsi' }), cabinet = String(cab.corps.id);
+    const an = new Date().toLocaleDateString('sv-SE', { timeZone: 'Africa/Tunis' }).slice(0, 4);
+    const dossierDe = async (raisonSociale: string, solde: string) => {
+      const ent = String((await api('POST', '/entreprises', client, { raisonSociale })).corps.id);
+      const mandat = String((await api('POST', `/entreprises/${ent}/mandat`, client, { codeCabinet: String(cab.corps.code) })).corps.mandat);
+      expect((await api('POST', `/cabinets/${cabinet}/mandats/${mandat}/accepter`, associe)).statut).toBe(200);
+      const e = await api('POST', `/entreprises/${ent}/compta/ecritures`, associe, { date: `${an}-01-15`, journal: 'BQ', piece: 'CAP-1', libelle: 'Capital', lignes: [{ compte: '532', debit: solde, credit: '' }, { compte: '101', debit: '', credit: solde }] });
+      expect((await api('POST', `/entreprises/${ent}/compta/ecritures/valider`, associe, { ids: [String(e.corps.id)] })).statut).toBe(200);
+      return ent;
+    };
+    const un = await dossierDe('Pâtisserie Un', '1111,100'), deux = await dossierDe('Garage Deux', '2222,200');
+    const ctx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    const p = await ctx.newPage();
+    await p.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, associe);
+    const page = (ent: string, ecran = 'revision') => `${serveur.adresse}/v10/cabinet/?c=${cabinet}#/dossier/${ent}/comptabilite/${ecran}/${an}`;
+    const vue = async () => (await p.locator('#view').innerText().catch(() => '')).replace(/\s+/g, ' ');
+    await p.goto(page(un));
+    await expect.poll(vue, { timeout: 20_000 }).toContain('1 111,100');
+    await p.locator('#rv-periode').selectOption(`${an}-01`);
+    await p.locator('#rv-mois').waitFor({ timeout: 15_000 });
+    // Le même onglet, un autre client : l'adresse change, la page ne se recharge pas.
+    await p.goto(page(deux));
+    await expect.poll(vue, { timeout: 15_000 }).toContain('2 222,200');
+    expect(await vue()).not.toContain('1 111,100');
+    expect(await p.locator('#rv-periode').inputValue()).toBe(an);
+    // La liasse non plus : la fermer sur un client ne la laisse pas ouverte sur l'autre.
+    await p.goto(page(deux, 'liasse'));
+    await expect.poll(vue, { timeout: 15_000 }).toContain('2 222,200');
+    // Même un instant : chaque dessin de la page est relu, le nom de l'un ne s'y trouve jamais avec les chiffres de l'autre.
+    await p.evaluate(() => {
+      const w = window as unknown as { melanges: number }; w.melanges = 0;
+      const lire = () => { const t = ((document.querySelector('#view') as HTMLElement | null)?.innerText ?? '').replace(/\s+/g, ' '); if (t.includes('Pâtisserie Un') && t.includes('2 222,200')) w.melanges++; };
+      new MutationObserver(lire).observe(document.body, { childList: true, subtree: true });
+    });
+    await p.goto(page(un, 'liasse'));
+    await expect.poll(vue, { timeout: 15_000 }).toContain('1 111,100');
+    expect(await vue()).not.toContain('2 222,200');
+    expect(await p.evaluate(() => (window as unknown as { melanges: number }).melanges)).toBe(0);
+    // Et une lecture qui traîne, arrivée après le changement de client, ne s'installe pas chez le suivant.
+    let demandee = false;
+    await p.goto(page(deux));
+    await expect.poll(vue, { timeout: 15_000 }).toContain('2 222,200');
+    await p.route(`**/v1/**${un}**`, async (r) => { if (r.request().url().includes('/revisions/')) { demandee = true; await new Promise((ok) => setTimeout(ok, 2_500)); } await r.continue().catch(() => {}); });
+    await p.goto(page(un));
+    await expect.poll(() => demandee, { timeout: 15_000 }).toBe(true);
+    await p.goto(page(deux));
+    await expect.poll(vue, { timeout: 15_000 }).toContain('2 222,200');
+    await p.waitForTimeout(3_000);
+    expect(await vue()).not.toContain('1 111,100');
+    await ctx.close();
+  }, 90_000);
 });

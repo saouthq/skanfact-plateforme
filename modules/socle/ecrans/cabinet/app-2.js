@@ -307,9 +307,12 @@
   }
 
   async function chargerInventaire(root, dossier) {
-    const s = livresState;
-    try { s.inv = await api.inventaire({ dossierId: dossier.id, annee: s.annee }); }
-    catch (e) { s.inv = { erreur: plainError(e) }; }
+    const s = livresState, cle = s.livreCle;
+    let lue;
+    try { lue = await api.inventaire({ dossierId: dossier.id, annee: s.annee }); }
+    catch (e) { lue = { erreur: plainError(e) }; }
+    if (s.livreCle !== cle) return;
+    s.inv = lue;
     s.invRev = revDuLivre(s.livre);
     drawLivres(root, dossier);
   }

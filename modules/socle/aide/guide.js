@@ -543,7 +543,7 @@
     'lp.page': { t: 'Listes de prix', d: 'Des prix à part pour certains clients : une liste vaut pour une catégorie de clients (celle de leur fiche) ou pour des clients choisis, à partir d\'une date et, si tu veux, jusqu\'à une autre. Sur leurs nouvelles lignes de devis et de factures, ses prix remplacent ceux du catalogue ; les pièces déjà faites gardent les leurs.' },
     'lp.liste': { t: 'La liste', d: 'Son nom, à qui elle s\'applique et depuis quand. Si deux listes valent pour le même client, celle qui le nomme l\'emporte sur celle de sa catégorie ; à égalité, la plus récente.' },
     'lp.aqui': { t: 'S\'applique à', d: 'Une catégorie de clients (« Revendeur ») : tous les clients dont la fiche porte cette catégorie. Ou des clients choisis un par un.' },
-    'lp.prix': { t: 'Les prix', d: 'Le prix hors taxes de chaque article pour ces clients, en dinars. Un article absent de la liste garde son prix du catalogue (et ses prix par quantité).' },
+    'lp.prix': { t: 'Les prix', d: 'Le prix hors taxes de chaque article pour ces clients, en dinars. Un article absent de la liste garde son prix du catalogue (et ses prix par quantité). « Remplir depuis un fichier… » reprend le tarif d\'un tableur : une colonne avec la référence ou le nom de l\'article, une avec son prix.' },
     'cl.categorie': { t: 'Catégorie de prix', d: 'Le groupe de prix de ce client (revendeur, chantier, particulier…). Une liste de prix peut s\'appliquer à toute une catégorie. Vide : les prix du catalogue.' },
     'cat.paliers': { t: 'Prix par quantité', d: 'Des prix dégressifs : « 10 : 20,500 ; 100 : 19 » veut dire 20,500 à partir de 10, et 19 à partir de 100 (sous 10, le prix unitaire). Sur un devis ou une facture, la ligne de cet article suit la quantité que tu tapes, tant que tu n\'as pas tapé son prix toi-même.' },
     'cat.price': { t: 'Prix unitaire HT', d: 'Le prix proposé quand tu ajoutes cette prestation à un devis ou une facture — hors TVA, dans la devise de ton entreprise. Il reste modifiable sur chaque pièce ; changer ce prix ici ne touche aucune pièce déjà faite.' },
@@ -1054,7 +1054,7 @@
   <li>dans <b>Marges → Seuil de rentabilité</b>, rangé dans les charges variables — pas de vente, pas de coût.</li>
 </ul>
 <h3>Ce que cette page ne fait pas</h3>
-<p>Pas de FIFO ni de LIFO : un seul coût moyen. Le reste existe, à part : les <b>numéros de série</b> (l'onglet du même nom, voir <a href="#/aide/series">Savoir qui a quoi</a>), les <b>lots</b> avec leur date de péremption (la case « Suivre par lot » de la fiche d'un article), et <b>plusieurs dépôts</b> avec leurs transferts (« Dépôts… » sur cette page : tant qu'il n'y en a qu'un, rien ne change à l'écran).</p>`
+<p>Pas de FIFO ni de LIFO : un seul coût moyen. Le reste existe, à part : les <b>numéros de série</b> (l'onglet du même nom, voir <a href="#/aide/series">Savoir qui a quoi</a>), les <b>lots</b> avec leur date de péremption (la case « Suivre par lot » de la fiche d'un article), et <b>plusieurs dépôts</b> avec leurs transferts (« Dépôts… » sur cette page : tant qu'il n'y en a qu'un, rien ne change à l'écran). Un transfert donne un <b>bon à imprimer</b>, à signer au départ et à l'arrivée ; il se retrouve dans l'onglet Mouvements. <em>À VÉRIFIER avec ton comptable : le document exigé pour circuler sur la route.</em></p>`
     },
     {
       id: 'paie', title: 'Payer quelqu\'un', sub: 'Bulletins, cotisations, et ce que ça coûte vraiment',

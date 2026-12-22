@@ -34,6 +34,14 @@
     data.stockAdjustments = data.stockAdjustments.filter(x => !ids.includes(x.id));
     save(true); render();
   }
+  // (1.390.363, essai C) Le bon du transfert, à faire voyager avec la marchandise et à faire signer à l'arrivée : après le
+  // transfert, ou plus tard depuis ses mouvements. Tout ce qui est parti ensemble tient sur le même bon.
+  async function bonDuTransfert(transfertId) {
+    const bon = C.bonDeTransfert(data, transfertId);
+    if (!bon) return toast('Ce transfert n\'existe plus : il n\'y a pas de bon à imprimer.', true);
+    try { const f = await bridge.exportPdf(C.bonTransfertHtml(bon, company()), `bon-de-transfert-${bon.date}.pdf`); if (f) toast('Bon de transfert enregistré : ' + f.split(/[\\/]/).pop()); }
+    catch (e) { toast(plainError(e), true); }
+  }
   const stockState = { tab: 'etat', q: '', only: '', counts: {}, countDate: C.today(), year: C.today().slice(0, 4), moves: { page: 1 }, etat: { page: 1 }, inv: { page: 1 }, alertes: { page: 1 },
     ser: { q: '', status: '', page: 1 } };
   let demandeEtatStock = null;
@@ -108,10 +116,10 @@
         const double = lignes.find(l => vus.has(l.itemId) || !vus.add(l.itemId));
         if (double) return refus($(`[name=item${double.i}]`, root), `« ${((data.catalog || []).find(c => c.id === double.itemId) || {}).label || 'Cet article'} » est déjà sur une autre ligne : additionne les quantités sur une seule.`);
         // Tout se vérifie AVANT d'écrire : une ligne refusée n'en laisse passer aucune (pas de transfert à moitié fait).
-        const note = String(v.note || '').trim(), date = v.date || C.today();
+        const note = String(v.note || '').trim(), date = v.date || C.today(), createdAt = Date.now();
         const faits = [];
         for (const l of lignes) {
-          const r = C.transfertStock(data, { id: C.uid(), itemId: l.itemId, de: v.de, vers: v.vers, qty: l.qty, date, note });
+          const r = C.transfertStock(data, { id: C.uid(), itemId: l.itemId, de: v.de, vers: v.vers, qty: l.qty, date, note, createdAt });
           const art = (data.catalog || []).find(c => c.id === l.itemId) || {};
           if (r.erreur) return refus($(`[name=${fixe ? 'qty' : 'qty' + l.i}]`, root), lignes.length > 1 ? `${art.label || `Ligne ${l.i + 1}`} : ${r.erreur}` : r.erreur);
           faits.push({ r, art });
@@ -120,7 +128,7 @@
         faits.forEach(f => f.r.ajustements.forEach(a => data.stockAdjustments.push(a)));
         // (essai « stock ») Le message nomme l'article et l'unité, et élide (« d'Entrepôt », pas « de Entrepôt »).
         const quoi = faits.length > 1 ? `${faits.length} articles` : (({ r, art }) => { const qte = r.ajustements[1].qty; return `${art.label || 'l\'article'}, ${pct(qte)}${art.unit ? ' ' + C.uniteAccordee(qte, art.unit) : ''}`; })(faits[0]);
-        save(true); fermer(); toast(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`);
+        save(true); fermer(); toastUndo(`Transfert enregistré : ${quoi}, ${deNom(C.nomDepot(data, v.de))} vers ${C.nomDepot(data, v.vers)}.`, () => bonDuTransfert(faits[0].r.ajustements[0].transfertId), 'Bon à imprimer');
         if (done) done();
       };
     });
@@ -1651,7 +1659,7 @@
               <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
               ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
               <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
-              <td class="r nw">${m.manual ? `<button class="btn btn-sm" data-mv-rm="${h(m.id)}" data-mv-label="${h(m.label)}">Retirer…</button>` : ''}</td></tr>`).join('')}
+              <td class="r nw">${m.source === 'transfert' ? `<button class="btn btn-sm" data-mv-bon="${h(m.id)}">Bon</button> ` : ''}${m.manual ? `<button class="btn btn-sm" data-mv-rm="${h(m.id)}" data-mv-label="${h(m.label)}">Retirer…</button>` : ''}</td></tr>`).join('')}
           </tbody></table></div>
           ${paged.pg ? pagerBar(paged.pg, { noun: 'mouvement' }) : ''}
           <p class="small muted mt">Tout vient des pièces déjà saisies : une ligne d'achat en destination « stock » fait une entrée, une facture ou un bon de livraison fait une sortie. Seuls la matière utilisée, la casse, l'inventaire et l'ajustement se saisissent à la main.</p>`
@@ -1661,6 +1669,7 @@
       $('#st-mvnat').onchange = e => { s.mvNature = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvq').oninput = e => { s.mvq = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => drawMoves()); };
       $$('#st-body tr[data-go]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; navigate(tr.dataset.go); });
+      $$('#st-body [data-mv-bon]').forEach(b => b.onclick = () => bonDuTransfert(((data.stockAdjustments || []).find(a => a.id === b.dataset.mvBon) || {}).transfertId));
       $$('#st-body [data-mv-rm]').forEach(b => b.onclick = () => retirerMouvementManuel(b.dataset.mvRm, b.dataset.mvLabel));
       bindPager($('#st-body'), s.moves, () => drawMoves(), '#st-body');
     }

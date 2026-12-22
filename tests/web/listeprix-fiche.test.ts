@@ -141,8 +141,45 @@ describe('la fiche d\'une liste de prix', () => {
     await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 5_000 }).toBe('« Ciment gris 50 kg » est deux fois dans la liste : garde une seule ligne par article.');
     const stocke = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).objets as { collection: string; cle: string; contenu: { lignes: unknown[] } }[]).find((x) => x.collection === 'priceLists' && x.cle === 'llac');
     expect(stocke?.contenu.lignes.length).toBe(1);
-    expect(erreurs).toEqual([]);
     await p.screenshot({ path: path.join(PHOTOS, 'listeprix-fiche-1-double.png') });
+
+    // 6. (1.390.363) Le tarif de l'ancien logiciel remplit la liste : la colonne « Prix revendeur » est prise d'office, le
+    // prix d'achat n'est pas proposé ; une autre colonne change les exemples ; le sable, sans prix revendeur, garde le sien.
+    // La ligne en double se retire et la liste s'enregistre : on la quitte sans question.
+    await p.locator('#lp-lignes [data-lrm]').nth(1).click();
+    await vert().click();
+    await expect.poll(() => p.locator('#dirty-dot').isHidden(), { timeout: 10_000 }).toBe(true);
+    await ouvrir('lrev');
+    await expect.poll(prix, { timeout: 10_000 }).toEqual(['19,500', '2\u00a0390,000']);
+    const tarif = path.join(dossier, 'tarif-ancien.csv');
+    fs.writeFileSync(tarif, '\uFEFF' + ['Désignation;Prix d\'achat;Prix artisan;Prix revendeur', 'ciment gris 50 KG;17,400;20,100;19,250', 'Fer à béton 12 mm (t);2210;2400;', 'Sable fin (m³);40;55,500;54,000', 'Gravier;30;40;38'].join('\r\n'));
+    const choisir = async () => { const f = p.waitForEvent('filechooser'); await p.locator('#lp-fichier').click(); await (await f).setFiles(tarif); };
+    await choisir();
+    const fen = p.locator('#modal-root .modal').last();
+    await expect.poll(async () => net(await fen.innerText().catch(() => '')), { timeout: 10_000 }).toContain('Remplir depuis « tarif-ancien.csv »');
+    expect(await fen.locator('#lpf-col option').allInnerTexts()).toEqual(['Prix artisan', 'Prix revendeur']);
+    expect(await fen.locator('#lpf-col option:checked').innerText()).toBe('Prix revendeur');
+    const vue = async () => net(await fen.locator('#lpf-vue').innerText());
+    expect(await vue()).toContain('2 prix à reprendre. Vérifie sur ces exemples : Ciment gris 50 kg : 19,250 DT HT (catalogue 21,000 DT)');
+    expect(await vue()).toContain('1 article sans prix dans cette colonne : rien ne change pour lui.');
+    expect(await vue()).toContain('1 ligne ne nomme aucun article du catalogue (ni sa référence, ni son nom) : ligne 5 : Gravier');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'listeprix-fiche-2-fichier.png') });
+    await fen.locator('#lpf-col').selectOption({ label: 'Prix artisan' });
+    await expect.poll(vue).toContain('3 prix à reprendre. Vérifie sur ces exemples : Ciment gris 50 kg : 20,100 DT HT');
+    await fen.locator('#lpf-col').selectOption({ label: 'Prix revendeur' });
+    await fen.locator('#lpf-ok').click();
+    // Le ciment prend le prix du fichier, le fer garde le sien, le sable arrive ; « Annuler le remplissage » rend l'avant.
+    await expect.poll(prix, { timeout: 5_000 }).toEqual(['19,250', '2\u00a0390,000', '54,000']);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'listeprix-fiche-3-remplie.png') });
+    await p.locator('#lp-pct-annuler').click();
+    expect(await prix()).toEqual(['19,500', '2\u00a0390,000']);
+    await choisir();
+    await fen.locator('#lpf-ok').click();
+    await expect.poll(prix, { timeout: 5_000 }).toEqual(['19,250', '2\u00a0390,000', '54,000']);
+    await p.locator('#ed-geste #save').click();
+    const lignesEcrites = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).objets as { collection: string; cle: string; contenu: { lignes: unknown[] } }[]).find((x) => x.collection === 'priceLists' && x.cle === 'lrev')?.contenu.lignes.length;
+    await expect.poll(lignesEcrites, { timeout: 15_000 }).toBe(3);
+    expect(erreurs).toEqual([]);
     await cx.close();
   }, 180_000);
 });

@@ -12586,7 +12586,7 @@
           <div class="panel"><h2>Les prix ${info('lp.prix')}</h2>
             <div class="scroll-x"><table class="lines-edit"><thead><tr><th>Article</th><th class="r">Prix du catalogue</th><th class="r">Prix de la liste HT (${h(cur)})</th><th class="r lp-ecart">Écart</th><th></th></tr></thead><tbody id="lp-lignes"></tbody></table></div>
             <div id="lp-pg"></div>
-            <div class="lp-outils"><button class="btn btn-sm" id="lp-add">+ Article</button>
+            <div class="lp-outils"><span class="lp-gestes"><button class="btn btn-sm" id="lp-add">+ Article</button><button class="btn btn-sm" id="lp-fichier">Remplir depuis un fichier…</button></span>
               <span class="lp-remise"><label for="lp-pct">Tout le catalogue à</label><input type="text" inputmode="decimal" data-montant autocomplete="off" id="lp-pct" class="num" placeholder="10"><span>% de remise</span><button class="btn btn-sm" id="lp-pct-ok">Remplir</button><button class="btn btn-sm btn-ghost" id="lp-pct-annuler" hidden>Annuler le remplissage</button></span></div>
           </div>
           ${stored ? '<p class="small"><button type="button" class="btn-lien danger-text" id="lp-del">Supprimer la liste</button> <span class="muted">· les pièces déjà faites gardent leurs prix</span></p>' : ''}
@@ -12718,6 +12718,43 @@
       $('#lp-pct-annuler').hidden = false;
       touch(); dessiner();
       toast(`${pl(avecPrix.length, 'article')} à ${String(pct).replace('.', ',')} % sous le prix du catalogue. Retouche ceux qui ont un prix négocié, puis enregistre.`);
+    };
+    // (1.390.363, essai C : « les prix artisan et revendeur, négociés article par article, sont perdus ») Le tarif de
+    // l'ancien logiciel remplit la liste. S'il porte plusieurs prix, on choisit la colonne, et trois exemples le montrent
+    // avant de remplir ; un article déjà dans la liste prend le prix du fichier, les autres lignes restent.
+    $('#lp-fichier').onclick = async () => {
+      let r;
+      try { r = await bridge.openText({ title: 'Remplir la liste de prix' }); } catch (e) { return toast(plainError(e), true); }
+      if (!r || r.canceled) return;
+      if (!r.ok) return infoDialog('Fichier illisible', r.motif);
+      const c0 = lireCible();
+      const lire = colonne => C.prixDepuisTableau(articles, r.texte, { colonne, groupe: `${c0.categorie} ${c0.nom}`, groupes: categories.concat(c0.categorie) });
+      let lu = lire();
+      const cote = (l2, quoi) => (l2.length ? `<p class="small muted">${quoi}</p><ul class="small">${l2.slice(0, 6).map(x => `<li>ligne ${x.ligne} : ${h(x.texte)}${x.motif ? `, ${h(x.motif)}` : ''}</li>`).join('')}${l2.length > 6 ? `<li>… et ${pl(l2.length - 6, 'autre')}</li>` : ''}</ul>` : '');
+      const laisses = () => cote(lu.nonReconnus, `${pl(lu.nonReconnus.length, 'ligne ne nomme', 'lignes ne nomment')} aucun article du catalogue (ni sa référence, ni son nom) :`) + cote(lu.refus, `${pl(lu.refus.length, 'ligne laissée', 'lignes laissées')} de côté :`);
+      const vue = () => {
+        const ex = articles.filter(a => lu.prix[a.id] != null).slice(0, 3);
+        return (lu.articles ? `<p><b>${pl(lu.articles, 'prix', 'prix')}</b> à reprendre${lu.colonne && lu.colonne.ttc ? ', ramenés du TTC au HT à la TVA de chaque article' : ''}. Vérifie sur ces exemples :</p>
+          <ul>${ex.map(a => `<li>${h(a.label)} : <b>${h(C.money(lu.prix[a.id], cur))}</b> HT <span class="muted">(catalogue ${h(C.money(Number(a.unitPrice) || 0, cur))})</span></li>`).join('')}</ul>`
+          : '<p>Aucun prix reconnu. Il faut une colonne avec la référence ou le nom de l\'article, et une avec son prix (« Prix revendeur », « Prix HT »…).</p>')
+          + (lu.sansPrix ? `<p class="small muted">${pl(lu.sansPrix, 'article sans prix', 'articles sans prix')} dans cette colonne : rien ne change pour ${lu.sansPrix > 1 ? 'eux' : 'lui'}.</p>` : '') + laisses();
+      };
+      modal(`<h2>Remplir depuis « ${h(r.nom)} »</h2>
+        ${lu.colonnes.length > 1 ? `<label class="field">Le prix à prendre<select id="lpf-col">${lu.colonnes.map(c => `<option value="${c.i}" ${lu.colonne === c ? 'selected' : ''}>${h(c.titre)}</option>`).join('')}</select></label>` : ''}
+        <div id="lpf-vue">${vue()}</div>
+        <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="lpf-ok" ${lu.articles ? '' : 'disabled'}>Remplir la liste</button></div>`,
+      (root, fermer) => {
+        if ($('#lpf-col', root)) $('#lpf-col', root).onchange = e => { lu = lire(Number(e.target.value)); $('#lpf-vue', root).innerHTML = vue(); $('#lpf-ok', root).disabled = !lu.articles; };
+        $('#lpf-ok', root).onclick = () => {
+          avantRemplissage = deepCopy(l.lignes);
+          const reste = Object.assign({}, lu.prix);
+          l.lignes = l.lignes.filter(x => x.itemId).map(x => { const p = reste[x.itemId]; delete reste[x.itemId]; return p == null ? x : { itemId: x.itemId, prix: p }; })
+            .concat(articles.filter(a => reste[a.id] != null).map(a => ({ itemId: a.id, prix: reste[a.id] })));
+          $('#lp-pct-annuler').hidden = false; pgL.page = 1;
+          fermer(); touch(); dessiner();
+          toast(`${pl(lu.articles, 'prix repris', 'prix repris')} du fichier. Relis-les, puis enregistre la liste.`);
+        };
+      });
     };
     $('#lp-pct-annuler').onclick = () => { if (avantRemplissage) l.lignes = avantRemplissage; avantRemplissage = null; $('#lp-pct-annuler').hidden = true; touch(); dessiner(); };
     $('#lp-head').addEventListener('input', touch);

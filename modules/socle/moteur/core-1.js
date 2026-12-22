@@ -4347,6 +4347,61 @@
     ] };
   }
 
+  // (1.390.363, essai C) Le bon d'un transfert : tout ce qui est parti ensemble d'un dépôt vers l'autre (la même fenêtre,
+  // donc le même instant), lu dans ses mouvements de stock. `transfertId` nomme l'une de ses lignes.
+  function bonDeTransfert(data, transfertId) {
+    const mv = (data.stockAdjustments || []).filter(a => a.source === 'transfert' && a.transfertId);
+    const paire = id => ({ s: mv.find(a => a.transfertId === id && Number(a.qty) < 0), e: mv.find(a => a.transfertId === id && Number(a.qty) > 0) });
+    const x = paire(transfertId);
+    if (!x.s || !x.e) return null;
+    const lignes = mv.filter(a => Number(a.qty) < 0 && a.createdAt === x.s.createdAt && a.date === x.s.date && a.depotId === x.s.depotId)
+      .filter(a => (paire(a.transfertId).e || {}).depotId === x.e.depotId)
+      .map(a => { const c = (data.catalog || []).find(y => y.id === a.itemId) || {}; return { code: c.code || '', label: c.label || 'Article supprimé', unit: c.unit || '', qty: round3(-Number(a.qty)) }; });
+    const note = String(x.s.note || ''), coupe = note.indexOf(' · ');
+    return { date: x.s.date, de: nomDepot(data, x.s.depotId), vers: nomDepot(data, x.e.depotId), note: coupe < 0 ? '' : note.slice(coupe + 3), lignes };
+  }
+  // Sans coût ni prix : ce papier voyage avec la marchandise, et le rôle Magasinier ne les voit pas.
+  function bonTransfertHtml(bon, company) {
+    const co = company || {}, e = escapeHtml, ink = co.primaryColor || '#1b2430', accent = co.accentColor || '#0f9d8f';
+    return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Bon de transfert</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; color: ${ink}; font-size: 10pt; line-height: 1.4; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .head { display: flex; justify-content: space-between; gap: 18px; padding-bottom: 8px; border-bottom: 2px solid ${accent}; }
+  .co-name { font-size: 12pt; font-weight: 700; }
+  .co-sub { font-size: 8.5pt; color: #6a7480; }
+  h1 { margin: 0; font-size: 16pt; color: ${accent}; text-align: right; }
+  .jour { text-align: right; font-weight: 600; }
+  .trajet { display: flex; gap: 12px; margin: 16px 0; }
+  .trajet div { flex: 1; border: 1px solid #d9dee5; border-radius: 6px; padding: 8px 10px; font-weight: 600; font-size: 11pt; }
+  .trajet span { display: block; font-size: 8pt; font-weight: 400; color: #6a7480; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th { font-size: 8pt; text-transform: uppercase; color: ${accent}; border-bottom: 1px solid ${ink}; padding: 5px 4px; text-align: left; }
+  td { padding: 6px 4px; border-bottom: 1px solid #e6e9ee; }
+  .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .recu { width: 24mm; }
+  .visas { display: flex; gap: 12px; margin-top: 22px; break-inside: avoid; }
+  .visas div { flex: 1; height: 30mm; border: 1px solid #d9dee5; border-radius: 6px; padding: 6px 8px; font-size: 8.5pt; color: #6a7480; }
+</style></head>
+<body>
+  <div class="head">
+    <div><div class="co-name">${e(co.name || '')}</div><div class="co-sub">${e(co.address || '').replace(/\n/g, '<br>')}${co.matricule ? `<br>MF ${e(matriculeLisible(co.matricule))}` : ''}</div></div>
+    <div><h1>Bon de transfert</h1><div class="jour">${e(fmtDate(bon.date))}</div></div>
+  </div>
+  <div class="trajet"><div><span>Part de</span>${e(bon.de)}</div><div><span>Arrive à</span>${e(bon.vers)}</div></div>
+  ${bon.note ? `<p>${e(bon.note)}</p>` : ''}
+  <table><thead><tr><th>Référence</th><th>Article</th><th class="n">Quantité</th><th>Unité</th><th class="n recu">Reçu</th></tr></thead><tbody>
+    ${bon.lignes.map(l => `<tr><td>${e(l.code)}</td><td>${e(l.label)}</td><td class="n">${String(l.qty).replace('.', ',')}</td><td>${e(uniteAccordee(l.qty, l.unit))}</td><td></td></tr>`).join('')}
+  </tbody></table>
+  <div class="visas"><div>Préparé par</div><div>Transporté par</div><div>Reçu par, le</div></div>
+</body></html>`;
+  }
+
   // Déroule les mouvements d'un article et tient le coût moyen pondéré à jour.
   // Une sortie sort au CMP du moment ; une entrée le recalcule.
   function runningStock(moves) {

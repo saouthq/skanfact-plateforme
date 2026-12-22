@@ -7512,52 +7512,82 @@
   // « Compté » (ou « Quantité », « Qté »… ; « Stock » seulement s'il n'y a rien d'autre). Le même article sur deux lignes
   // (deux rayons) s'additionne. Rien n'est écrit ici : ce qui revient remplit le comptage à l'écran, qu'on relit.
   function comptageDepuisTableau(data, texte) {
-    const plier = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+    const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
+    const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
+    const articles = trackedItems(data), lu = tableauDArticles(articles, texte, quantiteRang);
+    const cQte = lu.titres ? lu.notes.indexOf(Math.max(...lu.notes)) : -1;
+    const comptes = {}, lus = [], nonReconnus = [], refus = [];
+    const n = new Map();
+    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+      // Sans titres, la quantité est dans la dernière colonne qui est un nombre.
+      const qte = lu.titres ? quantite(r[cQte]) : dernierNombre(r, quantite);
+      if (!nomLu && qte == null) return;
+      if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
+      if (qte == null) { refus.push({ ligne, texte: article.label, motif: `la quantité « ${r[cQte] != null && lu.titres ? r[cQte] : r[r.length - 1]} » n'est pas un nombre` }); return; }
+      comptes[article.id] = round3((comptes[article.id] || 0) + qte);
+      n.set(article.id, (n.get(article.id) || 0) + 1);
+      lus.push({ ligne, itemId: article.id });
+    });
+    const additionnes = [...n].filter(([, k]) => k > 1).map(([id]) => (articles.find(c => c.id === id) || {}).label || id);
+    return { comptes, articles: Object.keys(comptes).length, lignes: lus.length, nonReconnus, refus, additionnes, titres: lu.titres };
+  }
+  const dernierNombre = (r, lire) => { for (let j = r.length - 1; j > 0; j--) { const v = lire(r[j]); if (v != null) return v; } return null; };
+  // Un tableau qui parle d'articles, ligne par ligne (le comptage d'un inventaire, les prix d'une liste) : les titres sont
+  // la première ligne où l'on reconnaît une colonne d'article (référence ou nom) et une que `noter` retient (sa note, > 0).
+  function tableauDArticles(articles, texte, noter) {
+    const plier = plierTitre;
     // Chaque rangée garde son numéro dans le FICHIER (les lignes vides comprises) : c'est là qu'on la cherchera.
     // (decouperTableau retire les lignes vides : une marque les y garde, retirée ici.)
     const marque = String(texte || '').replace(/\r\n?/g, '\n').replace(/^[ \t;,]*$/gm, '\u0000');
     const rangs = decouperTableau(marque, separateurTableau(texte)).map((r, k) => Object.assign(r.map(c => (c === '\u0000' ? '' : String(c == null ? '' : c)).trim()), { k })).filter(r => r.some(Boolean));
-    const articles = trackedItems(data);
     const parCode = new Map(articles.filter(c => plier(c.code)).map(c => [plier(c.code), c]));
     const parNom = new Map(articles.map(c => [plier(c.label), c]));
-    const quantite = v => { const t = String(v || '').replace(/[\s\u00a0\u202f]/g, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : null; };
-    // Les titres : la première ligne où l'on reconnaît une colonne d'article et une de quantité.
     const estRef = t => /^(ref|reference|code|sku|code ?barre|ean)\b/.test(t);
     const estNom = t => /(article|designation|libelle|produit|nom|intitule)/.test(t);
-    const quantiteRang = t => /(compte|reel|physique|inventaire)/.test(t) ? 3 : /(quantite|qte|qty|nombre|^nb\b)/.test(t) ? 2 : /stock/.test(t) && !/(theorique|selon|livre)/.test(t) ? 1 : 0;
-    let titre = -1, cRef = -1, cNom = -1, cQte = -1;
+    let titre = -1, cRef = -1, cNom = -1, notes = [];
     for (let i = 0; i < Math.min(rangs.length, 15) && titre < 0; i++) {
-      const t = rangs[i].map(plier);
-      const q = t.map(quantiteRang), meilleur = Math.max(0, ...q);
-      const ref = t.findIndex(estRef), nom = t.findIndex((x, j) => j !== ref && estNom(x));
-      if (meilleur && (ref >= 0 || nom >= 0)) { titre = i; cRef = ref; cNom = nom; cQte = q.indexOf(meilleur); }
+      const t = rangs[i].map(plier), q = t.map(noter);
+      const ref = t.findIndex(estRef), seul = t.findIndex((x, j) => j !== ref && !q[j] && estNom(x));
+      const nom = seul >= 0 ? seul : t.findIndex((x, j) => j !== ref && estNom(x));
+      if (Math.max(0, ...q) && (ref >= 0 || nom >= 0)) { titre = i; cRef = ref; cNom = nom; notes = q; }
     }
-    const comptes = {}, lus = [], nonReconnus = [], refus = [];
-    const n = new Map();
-    rangs.forEach((r, i) => {
-      if (i <= titre) return;
-      let article = null, nomLu = '', qte = null;
+    const lignes = rangs.slice(titre + 1).map(r => {
+      let article = null, nomLu = r[0];
       if (titre >= 0) {
         const ref = cRef >= 0 ? r[cRef] : '', nom = cNom >= 0 ? r[cNom] : '';
-        nomLu = nom || ref;
+        nomLu = nom || ref || '';
         article = (ref && parCode.get(plier(ref))) || (nom && (parNom.get(plier(nom)) || parCode.get(plier(nom)))) || null;
-        qte = quantite(r[cQte]);
-      } else {
-        // Sans titres : l'article dans la première colonne, la quantité dans la dernière qui est un nombre.
-        nomLu = r[0];
-        article = parCode.get(plier(r[0])) || parNom.get(plier(r[0])) || null;
-        for (let j = r.length - 1; j > 0 && qte == null; j--) qte = quantite(r[j]);
-      }
-      if (!nomLu && qte == null) return;
-      if (!article) { nonReconnus.push({ ligne: r.k + 1, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
-      if (qte == null) { refus.push({ ligne: r.k + 1, texte: article.label, motif: `la quantité « ${r[cQte] != null && titre >= 0 ? r[cQte] : r[r.length - 1]} » n'est pas un nombre` }); return; }
-      comptes[article.id] = round3((comptes[article.id] || 0) + qte);
-      n.set(article.id, (n.get(article.id) || 0) + 1);
-      lus.push({ ligne: r.k + 1, itemId: article.id });
+      } else article = parCode.get(plier(r[0])) || parNom.get(plier(r[0])) || null;
+      return { ligne: r.k + 1, r, nomLu, article };
     });
-    const additionnes = [...n].filter(([, k]) => k > 1).map(([id]) => (articles.find(c => c.id === id) || {}).label || id);
-    return { comptes, articles: Object.keys(comptes).length, lignes: lus.length, nonReconnus, refus, additionnes, titres: titre >= 0 };
+    return { lignes, notes, entetes: titre >= 0 ? rangs[titre].slice() : [], titres: titre >= 0 };
   }
+  // (1.390.363, essai C : « les prix artisan et revendeur négociés article par article sont perdus ») Le tarif de l'ancien
+  // logiciel remplit une liste de prix. Il porte souvent plusieurs prix (passant, artisan, revendeur) : `colonnes` les
+  // rend toutes, et celle dont le titre nomme les clients de la liste (`groupe`) est prise d'office. Un prix d'achat n'en
+  // est jamais une. Un prix TTC est ramené en HT à la TVA de l'article. Une case vide ou à 0 laisse le prix du catalogue.
+  function prixDepuisTableau(articles, texte, opts) {
+    const o = opts || {}, groupes = (o.groupes || []).map(plierTitre).filter(Boolean);
+    const lu = tableauDArticles(articles, texte, t => /(achat|cout|revient|fournisseur|marge|remise)/.test(t) ? 0 : /(prix|tarif|\bpu\b|\bpv\b)/.test(t) || groupes.includes(t) ? 1 : 0);
+    const colonnes = lu.notes.map((x, i) => ({ i, titre: lu.entetes[i], ttc: /\bttc\b/.test(plierTitre(lu.entetes[i])) && !/\bht\b/.test(plierTitre(lu.entetes[i])) })).filter(c => lu.notes[c.i]);
+    const mots = plierTitre(o.groupe).split(/[^a-z]+/).filter(m => m.length > 3).map(m => m.replace(/[sx]$/, ''));
+    const colonne = colonnes.find(c => c.i === o.colonne) || colonnes.find(c => mots.some(m => plierTitre(c.titre).includes(m))) || colonnes.find(c => !c.ttc) || colonnes[0] || null;
+    const lire = v => { const x = nombreImport(v); return x === null || Number.isNaN(x) ? null : x; };
+    const prix = {}, ligneDe = {}, nonReconnus = [], refus = [];
+    let sansPrix = 0;
+    lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
+      const brut = colonne ? r[colonne.i] : null, v = colonne ? nombreImport(brut) : dernierNombre(r, lire);
+      if (!nomLu && !v) return;
+      if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
+      if (Number.isNaN(v) || v < 0) { refus.push({ ligne, texte: article.label, motif: `« ${brut} » n'est pas un prix` }); return; }
+      if (!v) { sansPrix++; return; }
+      const p = round3(colonne && colonne.ttc ? v / (1 + (Number(article.vatRate) || 0) / 100) : v);
+      if (prix[article.id] != null) { if (prix[article.id] !== p) refus.push({ ligne, texte: article.label, motif: `un autre prix que la ligne ${ligneDe[article.id]}, qui est gardée` }); return; }
+      prix[article.id] = p; ligneDe[article.id] = ligne;
+    });
+    return { prix, articles: Object.keys(prix).length, sansPrix, nonReconnus, refus, colonnes, colonne, titres: lu.titres };
+  }
+  const plierTitre = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
   function separateurTableau(texte) {
     const s = String(texte == null ? '' : texte);
@@ -8027,7 +8057,7 @@
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
-    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
+    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
@@ -8070,7 +8100,7 @@
     contrasteSurBlanc, lisibiliteMarque, ACCENTS_PROPOSES, marquePersonnalisee,
     estBeta,
     // L'import depuis un tableur, et le modèle vierge d'une fiche (10.14.0)
-    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, uniteImport,
+    clientVierge, articleVierge, fournisseurVierge, IMPORT_CHAMPS, dateImport, champDeEntete, decouperTableau, separateurTableau, comptageDepuisTableau, prixDepuisTableau, uniteImport,
     planImport, appliquerImport, lireFichierTexte,
     // (plateforme) Dessiner un code QR : `qrImage(texte)` rend un <svg>. Vide ici ; la page le branche (brique 83).
     qrImage: null
