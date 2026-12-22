@@ -79,5 +79,6 @@ declarerTextes({
   'caisse.credit_sans_encours': '{client} n\'a pas d\'encours autorisé sur sa fiche : laisser {montant} sur son compte demande le code d\'un responsable présent. Rien n\'a été vendu',
   'caisse.credit_depasse': '{client} doit déjà {encours} ; avec {montant} de plus, il dépasse son encours autorisé ({plafond}) : il faut le code d\'un responsable présent. Rien n\'a été vendu',
   'caisse.credit_responsable_inconnu': 'cette personne n\'approuve pas à la caisse : elle doit être propriétaire ou administrateur et avoir posé son code de responsable, et la vente se fait sur l\'appareil de la caisse. Rien n\'a été vendu',
+  'caisse.chiffres_responsable': 'les chiffres du comptoir se lisent par le propriétaire ou un administrateur',
   'caisse.montant_illisible': 'le montant « {valeur} » ne se lit pas : tape-le comme 150 ou 150,500',
 });

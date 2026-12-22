@@ -571,6 +571,16 @@ s'en aperçoive.
 
 Tests : `tests/moteur/promotion-1390-372.test.ts`, `tests/web/caisse-promo-1390-372.test.ts` ; preuves V18R à V18V.
 
+## Les chiffres du comptoir (1.390.373, 22/12/2026)
+
+L'onglet **« Chiffres »** de la Caisse, pour le propriétaire et l'administrateur : aujourd'hui, hier, 7 jours, ce mois, le mois
+dernier. Les ventes (retours déduits), le panier moyen et l'heure la plus forte ; puis **par heure**, **par caissier** (tickets,
+ventes, panier moyen, remises accordées, retours faits), **par article** (quantité et ventes, retours déduits), et par moyen de
+paiement. Le calcul est dans le moteur (`chiffresDuComptoir`) sur les tickets que l'écran tient déjà, et ses totaux sont ceux du
+bilan du jour. Le serveur ne donne que le nom de qui a fait chaque ticket (`GET /caisse/auteurs`), et le refuse à un caissier.
+
+Tests : `tests/moteur/chiffres-comptoir-1390-373.test.ts`, `tests/web/caisse-chiffres-1390-373.test.ts` ; preuves V18W à V18Z.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)

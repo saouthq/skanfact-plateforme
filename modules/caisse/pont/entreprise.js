@@ -77,6 +77,8 @@
   });
   // (1.390.371 ; docs/caisse.md, « Sur le compte du client ») Ce qu'un client doit, et l'encaisser au comptoir : le serveur
   // répartit sur ses pièces les plus anciennes, l'écran reçoit celles qui ont changé.
+  // (1.390.373) Qui a fait chaque ticket, pour les chiffres du comptoir.
+  w.skanfact.auteursDesTickets = async (/** @type {string} */ du, /** @type {string} */ au) => (await appel('GET', `/caisse/auteurs?du=${du}&au=${au}`)).auteurs;
   w.skanfact.clientsDeCaisse = async () => JSON.parse(JSON.stringify(await appel('GET', '/caisse/clients')), (_, x) => (x && typeof x === 'object' && '~n' in x ? Number(x['~n']) : x));
   w.skanfact.compteClient = async (/** @type {string} */ client) => appel('GET', `/caisse/compte/${encodeURIComponent(client)}`);
   w.skanfact.reglerCompte = async (/** @type {string} */ client, /** @type {{ id: string, montant: string, mode: string }} */ o) => {

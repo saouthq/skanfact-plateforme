@@ -212,7 +212,7 @@
   // ---------- la caisse (son écran : modules/caisse/ecrans/entreprise/caisse.js, chargé à sa première ouverture) ----------
   // Ce qui reste ici : l'onglet et le ticket en cours (la palette choisit un onglet avant que l'écran soit là).
   const caisseState = { tab: 'vendre', panier: [], mode: 'especes', recu: '', verses: [], clientId: '', q: '', jour: '', dernierId: null };
-  const CAISSE_TABS = [['vendre', 'Vendre'], ['tickets', 'Tickets et bilan du jour']];
+  const CAISSE_TABS = [['vendre', 'Vendre'], ['tickets', 'Tickets et bilan du jour'], ['chiffres', 'Chiffres du comptoir']];
   // (plateforme) 1.94.0 — les questions du cabinet, relues par le point de contact : elles entrent dans les données, et
   // l'Accueil (« À faire ») et la Comptabilité se redessinent ; jamais pendant une saisie (une fenêtre, une case active).
   window.addEventListener('skanfact-questions', e => {

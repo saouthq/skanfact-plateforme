@@ -7163,6 +7163,41 @@
       retours: avoirs.length, retoursTtc: round3(retoursTtc), avoirs: avoirs.map(a => a.number || ''),
       net: round3(round3(total) - round3(retoursTtc)), tvaNette: round3(round3(tva) - round3(retoursTva)) };
   }
+  // (1.390.373 ; docs/caisse.md, « Les chiffres du comptoir ») Ce que la caisse a vendu d'un jour à l'autre, retours déduits : par
+  // heure, par caissier, par article, par moyen de paiement. `auteurs` (du serveur) : qui a fait chaque ticket et chaque retour.
+  // Les totaux sont ceux du bilan du jour (`bilanCaisse`) : deux écrans, un chiffre.
+  function chiffresDuComptoir(data, company, du, au, auteurs) {
+    const docs = ((data || {}).documents || []).filter(d => d.status !== 'brouillon' && d.date >= du && d.date <= au);
+    const tickets = docs.filter(estTicket), ids = new Set(((data || {}).documents || []).filter(estTicket).map(d => d.id));
+    const retours = docs.filter(d => d.type === 'avoir' && ids.has(d.creditOf));
+    const heures = Array.from({ length: 24 }, (_, h) => ({ h, total: 0, nombre: 0 }));
+    const caissiers = new Map(), articles = new Map(), modes = new Map();
+    const de = (m, k, neuf) => { if (!m.has(k)) m.set(k, neuf); return m.get(k); };
+    const caissier = d => { const nom = (auteurs || {})[d.id] || 'Inconnu'; return de(caissiers, nom, { nom, tickets: 0, total: 0, remises: 0, retours: 0, rendu: 0 }); };
+    let total = 0, tva = 0, retoursTtc = 0, pieces = 0;
+    const lignes = (d, t, sens) => (d.lines || []).forEach((l, i) => {
+      const g = 1 - (Number(t.discountRate) || 0) / 100, qte = Number(l.qty) || 0;
+      const a = de(articles, l.itemId || `libre:${l.label}`, { label: l.label, unit: l.unit || '', qte: 0, total: 0 });
+      a.qte = round3(a.qte + sens * qte); a.total = round3(a.total + sens * ((t.lines[i] || {}).ttc || 0) * g);
+      if (sens > 0) pieces += uniteImport(l.unit) === 'kg' || uniteImport(l.unit) === 'g' ? 1 : qte;
+    });
+    tickets.forEach(d => {
+      const t = computeTotals(d, company), c = caissier(d), h = new Date(Number(d.issuedTs) || 0).getHours();
+      total += t.netToPay; tva += t.totalVAT;
+      if (Number(d.issuedTs)) { heures[h].total = round3(heures[h].total + t.netToPay); heures[h].nombre++; }
+      c.tickets++; c.total = round3(c.total + t.netToPay);
+      // Ce que le ticket aurait fait sans ses remises, celles des lignes et la sienne.
+      const plein = computeTotals({ ...d, discountRate: 0, lines: (d.lines || []).map(l => ({ ...l, discount: 0 })) }, company).netToPay;
+      c.remises = round3(c.remises + Math.max(0, plein - t.netToPay));
+      lignes(d, t, 1);
+      paiementsDuTicket(d).forEach(p => { const m = de(modes, p.mode || 'especes', { mode: p.mode || 'especes', nom: nomDuMode(p.mode) || 'Autre', total: 0 }); m.total = round3(m.total + (p.montant == null ? t.netToPay : p.montant)); });
+    });
+    retours.forEach(d => { const t = computeTotals(d, company), c = caissier(d); retoursTtc += t.netToPay; tva -= t.totalVAT; c.retours++; c.rendu = round3(c.rendu + t.netToPay); lignes(d, t, -1); });
+    const tri = m => [...m.values()].sort((a, b) => b.total - a.total);
+    return { nombre: tickets.length, total: round3(total), retours: retours.length, retoursTtc: round3(retoursTtc), net: round3(total - retoursTtc), tva: round3(tva),
+      panier: tickets.length ? round3(total / tickets.length) : 0, articlesParTicket: tickets.length ? Math.round(pieces / tickets.length * 10) / 10 : 0,
+      heures, caissiers: tri(caissiers), articles: tri(articles), modes: tri(modes) };
+  }
   // (1.390.369) Retrouver un ticket d'un autre jour : le client revient avec un article et sans son ticket. On cherche par le
   // numéro (sa fin suffit : « 128 »), l'article, le client ou le montant payé (« 12,5 » trouve 12,500) ; chaque mot doit se
   // trouver, et les plus récents viennent d'abord.
@@ -8164,7 +8199,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

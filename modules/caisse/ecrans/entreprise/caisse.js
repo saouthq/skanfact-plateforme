@@ -667,7 +667,10 @@ window.SkanCaisse = function (o) {
     // (05/10/2026) La caisse tactile prend tout l'écran (`body.mode-caisse`, posé par le routeur) : une barre du haut — la
     // sortie, la caisse, son état, ses deux onglets, qui est au poste, le menu des gestes plus rares — puis l'écran du
     // moment. L'en-tête reste celui de la page : « Guide-moi » et les bandeaux s'y posent comme ailleurs.
-    const ONGLETS_CAISSE = { vendre: 'Vendre', tickets: 'Tickets du jour' };
+    const ONGLETS_CAISSE = { vendre: 'Vendre', tickets: 'Tickets du jour', chiffres: 'Chiffres' };
+    // (1.390.373) Les chiffres du comptoir : au propriétaire et à l'administrateur (`caisse.chiffres_responsable`).
+    const onglets = CAISSE_TABS.filter(([id]) => id !== 'chiffres' || (fermerDIci() && bridge.auteursDesTickets));
+    if (!onglets.some(([id]) => id === s.tab)) s.tab = 'vendre';
     // Revenir à la caisse depuis une autre page : la monnaie de la dernière vente a été rendue, la vente reprend.
     if (s.ecran === 'rendu' && !$('#cs-body')) s.ecran = 'vente';
     $('#view').innerHTML = `
@@ -675,7 +678,7 @@ window.SkanCaisse = function (o) {
         <a class="ct-sortie" href="#/dashboard" aria-label="Quitter la caisse : revenir à SkanFact" title="Quitter la caisse"><span aria-hidden="true">‹</span><span class="ct-marque" aria-hidden="true">SF</span></a>
         <span class="ct-nom"><h1>Caisse</h1><small>${h(company().name || '')}</small></span>
         <span class="ct-etat" id="cs-etat"></span>
-        <div class="ct-onglets" id="cs-tabs" role="tablist" aria-label="La caisse">${CAISSE_TABS.map(([id, label]) =>
+        <div class="ct-onglets" id="cs-tabs" role="tablist" aria-label="La caisse">${onglets.map(([id, label]) =>
           `<button type="button" role="tab" aria-selected="${id === s.tab}" data-tab="${id}" class="${id === s.tab ? 'active' : ''}">${id === 'tickets' ? 'Tickets<span class="ct-long"> du jour</span>' : h(ONGLETS_CAISSE[id] || label)}</button>`).join('')}</div>
         <span class="ct-espace"></span>
         <div class="actions ct-gestes" id="cs-actions"></div>
@@ -684,7 +687,7 @@ window.SkanCaisse = function (o) {
           <div class="ct-menu-liste" id="cs-menu" role="menu" hidden></div></div>
       </header>
       <div id="cs-session"></div>
-      <div class="ct-corps${s.tab === 'tickets' ? ' ct-defile' : ''}" id="cs-body"></div>`;
+      <div class="ct-corps${s.tab !== 'vendre' ? ' ct-defile' : ''}" id="cs-body"></div>`;
     $('#cs-menu-bouton').onclick = e => {
       e.stopPropagation();
       const m = $('#cs-menu');
@@ -1591,7 +1594,45 @@ window.SkanCaisse = function (o) {
           .catch(e => toast(plainError(e), true));
       };
     };
-    if (s.tab === 'tickets') drawTickets(); else drawVendre();
+    // ---- Les chiffres du comptoir (1.390.373 ; docs/caisse.md) ----
+    const PERIODES = () => {
+      const j = C.today(), mois = j.slice(0, 7) + '-01', fin = C.addDays(mois, -1);
+      return [['jour', 'Aujourd\'hui', j, j], ['hier', 'Hier', C.addDays(j, -1), C.addDays(j, -1)], ['semaine', '7 derniers jours', C.addDays(j, -6), j], ['mois', 'Ce mois', mois, j], ['avant', 'Mois dernier', fin.slice(0, 7) + '-01', fin]];
+    };
+    const drawChiffres = () => {
+      const periodes = PERIODES(), per = periodes.find(p => p[0] === s.periode) || periodes[2], [, nom, du, au] = per;
+      const cle = `${du}/${au}`;
+      if (!s.auteurs || s.auteurs.cle !== cle) {
+        s.auteurs = { cle, qui: {} };
+        bridge.auteursDesTickets(du, au).then(qui => { s.auteurs = { cle, qui, lu: true }; }, e => { s.auteurs = { cle, qui: {}, lu: true, refus: plainError(e) }; }).then(() => { if (s.tab === 'chiffres' && $('#cs-chiffres')) drawChiffres(); });
+      }
+      const x = C.chiffresDuComptoir(data, company(), du, au, s.auteurs.qui);
+      const m = v => C.money(v, cur), chiffre = (l, v, sous) => `<div class="mg-chiffre"><span class="mu lbl">${l}</span><b class="val">${v}</b><small class="sub">${sous}</small></div>`;
+      const actives = x.heures.filter(y => y.nombre), de = actives.length ? Math.min(actives[0].h, 8) : 8, a = actives.length ? Math.max(actives[actives.length - 1].h, 19) : 19;
+      const haut = Math.max(...x.heures.map(y => y.total), 0.001), pointe = actives.slice().sort((p, q) => q.total - p.total)[0];
+      const barre = (part, total) => `<span class="cs-barre" aria-hidden="true"><i style="width:${total > 0 ? Math.max(1, Math.round(part / total * 100)) : 0}%"></i></span>`;
+      const combien = s.combienArticles || 10;
+      $('#cs-actions').innerHTML = '';
+      $('#cs-body').innerHTML = `<div class="lf mg ca cs-tk" id="cs-chiffres">
+        <div class="ct-familles" role="tablist" aria-label="La période">${periodes.map(([id, l]) => `<button type="button" role="tab" aria-selected="${id === per[0]}" data-periode="${id}">${l}</button>`).join('')}</div>
+        <div class="cf-carte mg-resume">
+          ${chiffre(`${x.retours ? 'Ventes, retours déduits' : 'Ventes TTC'} ${info('cs.chiffres')}`, m(x.net), x.retours ? `${m(x.total)} vendus − ${m(x.retoursTtc)} en ${pl(x.retours, 'retour')}` : `dont TVA ${m(x.tva)}`)}
+          ${chiffre('Tickets', String(x.nombre), nom.toLowerCase())}${chiffre('Panier moyen', m(x.panier), x.nombre ? `${pct(x.articlesParTicket)} article${x.articlesParTicket >= 2 ? 's' : ''} par ticket` : 'aucun ticket')}
+          ${chiffre('L\'heure la plus forte', pointe ? `${pointe.h} h – ${pointe.h + 1} h` : '—', pointe ? `${m(pointe.total)} en ${pl(pointe.nombre, 'ticket')}` : 'aucun ticket')}</div>
+        ${!x.nombre && !x.retours ? `<div class="cf-carte"><div class="cf-onglet"><div class="mg-vide"><b>Aucune vente au comptoir</b><span>${nom} : choisis une autre période.</span></div></div></div>` : `
+        <div class="cf-carte"><div class="cf-onglet"><h2>Par heure</h2><div class="cs-heures" role="list">${x.heures.slice(de, a + 1).map(y => `<div role="listitem" title="${y.h} h : ${h(m(y.total))} en ${h(pl(y.nombre, 'ticket'))}" aria-label="${y.h} heures : ${h(m(y.total))}, ${h(pl(y.nombre, 'ticket'))}">
+          <b>${y.nombre || ''}</b><i style="height:${y.total ? Math.max(3, Math.round(y.total / haut * 120)) : 0}px"></i><span>${y.h}<em> h</em></span></div>`).join('')}</div><p class="small muted">La hauteur dit les ventes, le chiffre le nombre de tickets.</p></div></div>
+        <div class="cf-carte"><div class="cf-onglet"><h2>Par caissier</h2>${s.auteurs.refus ? `<p class="small warn-text">${h(s.auteurs.refus)}</p>` : !s.auteurs.lu ? '<p class="small muted">Lecture…</p>' : `<div class="scroll-x"><table class="list compact" id="cs-par-caissier"><thead><tr><th>Caissier</th><th class="r">Tickets</th><th class="r">Ventes</th><th class="r">Panier moyen</th><th class="r">Remises</th><th class="r">Retours</th></tr></thead><tbody>
+          ${x.caissiers.map(c => `<tr><td><strong>${h(c.nom)}</strong></td><td class="r">${c.tickets}</td><td class="r nw">${m(c.total)}</td><td class="r nw">${c.tickets ? m(C.round3(c.total / c.tickets)) : '—'}</td><td class="r nw">${c.remises ? m(c.remises) : '—'}</td><td class="r nw">${c.retours ? `${c.retours} · ${m(c.rendu)}` : '—'}</td></tr>`).join('')}</tbody></table></div>`}</div></div>
+        <div class="cf-carte"><div class="cf-onglet"><h2>Par article</h2><div class="scroll-x"><table class="list compact" id="cs-par-article"><thead><tr><th>Article</th><th class="r">Quantité</th><th class="r">Ventes</th><th class="cs-part">Part</th></tr></thead><tbody>
+          ${x.articles.slice(0, combien).map(y => `<tr><td>${h(y.label)}</td><td class="r nw">${pct(y.qte)}${y.unit && y.unit !== 'u' ? ' ' + h(y.unit) : ''}</td><td class="r nw">${m(y.total)}</td><td class="cs-part">${barre(y.total, x.net)}</td></tr>`).join('')}</tbody></table></div>
+          ${x.articles.length > combien ? `<button type="button" class="btn btn-sm mt" id="cs-plus-articles">Les ${Math.min(20, x.articles.length - combien)} suivants…</button>` : ''}</div></div>
+        <div class="cf-carte"><div class="cf-onglet"><h2>Comment on t'a payé</h2><table class="list compact"><tbody>${x.modes.map(y => `<tr><td>${h(y.nom)}</td><td class="r nw">${m(y.total)}</td><td class="cs-part">${barre(y.total, x.total)}</td></tr>`).join('')}</tbody></table></div></div>`}
+      </div>`;
+      $$('[data-periode]').forEach(b => { b.onclick = () => { s.periode = b.dataset.periode; s.combienArticles = 10; drawChiffres(); }; });
+      if ($('#cs-plus-articles')) $('#cs-plus-articles').onclick = () => { s.combienArticles = combien + 20; drawChiffres(); };
+    };
+    if (s.tab === 'tickets') drawTickets(); else if (s.tab === 'chiffres') drawChiffres(); else drawVendre();
   };
 
   return {

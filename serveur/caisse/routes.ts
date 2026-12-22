@@ -277,6 +277,22 @@ export function routesCaisse(): Route<never>[] {
     },
   });
 
+  // Qui a fait chaque ticket et chaque retour, d'un jour à l'autre (1.390.373) : pour les chiffres du comptoir, que seuls le
+  // propriétaire et l'administrateur lisent (03 § 2.1 : ce qu'un caissier vend se compare au bureau, pas au comptoir).
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/caisse/auteurs', geste: 'caisse.voir',
+    traiter: async ({ params, query }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const ent = params.entreprise ?? '';
+      if (!(await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) throw new Refus('caisse.chiffres_responsable');
+      const jour = (v: string | undefined) => (/^\d{4}-\d{2}-\d{2}$/.test(v ?? '') ? v : aujourdhuiATunis());
+      const lignes = (await tx.query(`select d.cle, u.nom from socle.dossier_v10 d join socle.utilisateur u on u.id = d.cree_par
+         where d.entreprise = $1 and d.collection = 'documents' and d.contenu->>'date' between $2 and $3
+           and (d.contenu->>'ticket' = 'true' or (d.contenu->>'type' = 'avoir' and d.contenu ? 'retourCaisse'))`, [ent, jour(query.du), jour(query.au)])).rows as { cle: string; nom: string }[];
+      return { corps: { auteurs: Object.fromEntries(lignes.map((l) => [l.cle, l.nom])) } };
+    },
+  });
+
   // Les Z passés (brique 126 ; docs/caisse.md, Z1 à Z3), les plus récents d'abord, par pages de 20 (`avant` : l'instant de
   // fermeture du dernier Z lu). Le propriétaire et l'administrateur les lisent tous ; un autre membre, ceux des sessions
   // qu'il a ouvertes.

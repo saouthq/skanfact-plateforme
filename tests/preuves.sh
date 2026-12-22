@@ -28432,7 +28432,7 @@ prouver 'tiroir 1.357.6 d : un avoir remboursé en espèces sort du tiroir' serv
   'const sens = o.kind === '"'"'avoir'"'"' ? -1n : 1n;' 'const sens = 1n;' \
   'caisse fermée, rien n'"'"'est noté ; un avoir remboursé en espèces entre, un remboursement au client sort'
 prouver 'tiroir 1.357.6 e : les espèces d'"'"'un ticket comptent deux fois' serveur/caisse/sortie.ts \
-  'if (o.type !== '"'"'facture'"'"' || o.ticket) return [];' 'if (o.type !== '"'"'facture'"'"') return [];' \
+  "if (c.collection === 'documents' && ((estObjet(c.apres)" "if (c.collection === 'aucune' && ((estObjet(c.apres)" \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 f : une pièce changée garde ce qu'"'"'elle avait noté' serveur/caisse/sortie.ts \
   '    await tx.query('"'"'delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2'"'"', [s.id, prefixe]);
@@ -37666,6 +37666,20 @@ prouver $'V18U : le caissier ne lit pas les promotions' serveur/v10/droits.ts \
 prouver $'V18V : la revendeuse paie le prix d\'un passant à la caisse du caissier' serveur/caisse/compte.ts \
   $'[\'name\', \'phone\', \'categorieTarif\',' $'[\'name\', \'phone\',' \
   $'Nadia met le pain en promotion'
+
+# (1.390.373) Les chiffres du comptoir (docs/caisse.md, « Les chiffres du comptoir »).
+prouver $'V18W : un article rendu compte encore dans les ventes' modules/socle/moteur/core-2.js \
+  $'c.rendu = round3(c.rendu + t.netToPay); lignes(d, t, -1); });' $'c.rendu = round3(c.rendu + t.netToPay); });' \
+  $'par heure, par caissier (remises et retours)'
+prouver $'V18X : les remises d\'un caissier ne comptent pas celles des lignes' modules/socle/moteur/core-2.js \
+  $'lines: (d.lines || []).map(l => ({ ...l, discount: 0 })) }, company).netToPay;' $'lines: (d.lines || []) }, company).netToPay;' \
+  $'par heure, par caissier (remises et retours)'
+prouver $'V18Y : le caissier lit ce que vendent les autres' serveur/caisse/routes.ts \
+  $'.rows[0]?.r) throw new Refus(\'caisse.chiffres_responsable\');' $'.rows[0]) throw new Refus(\'caisse.chiffres_responsable\');' \
+  $'Nadia lit les ventes par heure'
+prouver $'V18Z : l\'onglet des chiffres montré au caissier' modules/caisse/ecrans/entreprise/caisse.js \
+  $'id !== \'chiffres\' || (fermerDIci() && bridge.auteursDesTickets)' $'id !== \'chiffres\' || bridge.auteursDesTickets' \
+  $'Nadia lit les ventes par heure'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

@@ -148,7 +148,7 @@ function fluxDuTiroir(c: ChangementLu, plan: PlanDuDossier, tiroir: string, devi
   // Une facture (pas un ticket : ses espèces sont celles du Z) : un paiement reçu ENTRE dans le tiroir, un remboursement en sort.
   // L'argent rendu sur un retour de ticket ne passe jamais ici : un retour ne se fait QUE sur un ticket (`retour.ts` refuse le
   // reste), et le ticket est écarté juste au-dessus.
-  if (o.type !== 'facture' || o.ticket) return [];
+  if (o.type !== 'facture') return [];
   return paiements.filter((p) => compte(p.accountId, p.method) === tiroir)
     .map((p) => ({ nature: 'vente' as const, cle: texte(p.id) || 'p', montant: -enEntier(p.amount, tauxDe(o, p), decimales), jour: texte(p.date) || null }));
 }
