@@ -6988,6 +6988,9 @@
   // La remise en TTC, comme les lignes du ticket : les lignes, moins elle, font le total avant timbre. La même pour le
   // panier à l'écran et pour le ticket imprimé (deux écrans, un chiffre).
   const remiseTtc = t => round3(t.lines.reduce((s, l) => s + l.ttc, 0) - t.netHT - t.totalVAT);
+  // (1.390.367) Un ticket se paie en plusieurs fois (20 DT en espèces, le reste par carte) : `verses`, ce que le client a déjà
+  // donné ({ mode, montant }) ; `reste`, ce que le dernier paiement couvre. La monnaie et le manque se comptent sur ce reste.
+  const sommeVersee = verses => round3((verses || []).reduce((s, v) => s + (Number(v.montant) || 0), 0));
   function totauxDuPanier(lignes, company, opts) {
     const o = opts || {};
     const co = company || {};
@@ -6995,8 +6998,9 @@
       applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0, currency: co.currency };
     const t = computeTotals(doc, co);
     const recu = montantTape(o.recu);
-    const rendu = recu == null || !isFinite(recu) ? null : round3(recu - t.netToPay);
-    return { ...t, remiseTtc: remiseTtc(t), recu, rendu, manque: rendu != null && rendu < 0 ? round3(-rendu) : 0 };
+    const verse = sommeVersee(o.verses), reste = round3(t.netToPay - verse);
+    const rendu = recu == null || !isFinite(recu) ? null : round3(recu - reste);
+    return { ...t, remiseTtc: remiseTtc(t), verse, reste, recu, rendu, manque: rendu != null && rendu < 0 ? round3(-rendu) : 0 };
   }
   // Ce qui empêche d'encaisser — la MÊME fonction pour le bouton éteint et pour le refus (9.4.5).
   const MOTIF_SANS_BANQUE = 'Aucun compte bancaire : la carte et le chèque arrivent sur ta banque, pas dans le tiroir. Crée ton compte bancaire, ou encaisse en espèces.';
@@ -7011,14 +7015,23 @@
     if (sansPrix) return `« ${String(sansPrix.label || 'Article').trim()} » n'a pas de prix : fixe-le au catalogue, puis rajoute-le.`;
     const r = tauxRemise(o.remise);
     if (!(r >= 0 && r <= 100)) return 'La remise est un pourcentage entre 0 et 100 : tape-la comme 10 ou 7,5.';
+    const verses = o.verses || [];
+    if (verses.length) {
+      const t = totauxDuPanier(ls, company, { remise: o.remise, verses });
+      const cur = (company || {}).currency;
+      if (t.reste < 0) return `Le client a déjà donné ${money(t.verse, cur)}, plus que le total (${money(t.netToPay, cur)}) : retire un paiement.`;
+      if (!t.reste) return '';
+    }
     const mode = o.mode || 'especes';
     if (!MODES_CAISSE.some(m => m[0] === mode)) return 'Choisis le mode de paiement.';
     if (mode === 'especes' && !comptesDeCaisse(data).especes) return 'Aucun compte de caisse : crée-le pour que les espèces aillent dans le tiroir, pas à la banque.';
     if (mode !== 'especes' && !comptesDeCaisse(data).banque) return MOTIF_SANS_BANQUE;
-    if (mode === 'especes' && o.recu !== '' && o.recu != null) {
-      const t = totauxDuPanier(ls, company, { recu: o.recu, remise: o.remise });
-      if (!isFinite(t.recu)) return 'Le montant reçu n\'est pas un nombre : tape-le comme 50 ou 50,500.';
-      if (t.manque > 0) return `Il manque ${money(t.manque, (company || {}).currency)} : le montant reçu est plus petit que le total.`;
+    if (o.recu !== '' && o.recu != null) {
+      const t = totauxDuPanier(ls, company, { recu: o.recu, remise: o.remise, verses });
+      if (!isFinite(t.recu)) return `Le montant ${mode === 'especes' ? 'reçu' : 'tapé'} n'est pas un nombre : tape-le comme 50 ou 50,500.`;
+      if (t.manque > 0) return `Il manque ${money(t.manque, (company || {}).currency)} : le montant ${mode === 'especes' ? 'reçu' : 'tapé'} est plus petit que ${verses.length ? 'le reste à payer' : 'le total'}.`;
+      // Une carte ou un chèque ne rend pas de monnaie : le montant tapé ne dépasse pas ce qui reste à payer.
+      if (mode !== 'especes' && t.rendu > 0) return `${money(t.recu, (company || {}).currency)}, c'est plus que ce qui reste à payer (${money(t.reste, (company || {}).currency)}) : une carte ou un chèque ne rend pas de monnaie.`;
     }
     return '';
   }
@@ -7034,7 +7047,10 @@
       qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0,
       // (1.318.0) La nature de la ligne, prise au panier (`ligneDePanier`) : le compte de sa vente.
       ...(l.nature === 'marchandises' || l.nature === 'produits' ? { nature: l.nature } : {}) }));
-    const t = totauxDuPanier(ls, co, { recu: o.recu, remise: o.remise });
+    const verses = (o.verses || []).filter(v => Number(v.montant) > 0);
+    const t = totauxDuPanier(ls, co, { recu: o.recu, remise: o.remise, verses });
+    // Chaque paiement est un règlement du ticket, dans l'ordre où le client l'a donné ; le dernier couvre le reste.
+    const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)) })).concat(t.reste > 0 || !verses.length ? [{ mode, montant: t.reste }] : []);
     const maintenant = o.maintenant || Date.now();
     const doc = {
       id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour, dueDate: jour,
@@ -7042,11 +7058,21 @@
       applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0,
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
-      caisse: { mode, recu: t.recu, rendu: t.rendu },
-      payments: [{ id: uid(), date: jour, amount: t.netToPay, method: mode, accountId: compteDuMode(data, mode) || '', reference: '', note: 'Encaissé en caisse' }]
+      // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
+      caisse: { mode: parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
+      payments: parts.map(p => ({ id: uid(), date: jour, amount: p.montant, method: p.mode, accountId: compteDuMode(data, p.mode) || '', reference: '', note: 'Encaissé en caisse' }))
     };
     return doc;
   }
+  // Comment un ticket a été payé : ses paiements (jamais l'argent rendu plus tard sur un retour, un règlement négatif), et
+  // leur nom (« Espèces + Carte »). Le ticket d'avant la 1.390.367 n'en a qu'un.
+  function paiementsDuTicket(d) {
+    const p = ((d || {}).payments || []).filter(x => Number(x.amount) > 0).map(x => ({ mode: x.method, montant: Number(x.amount) }));
+    return p.length ? p : [{ mode: ((d || {}).caisse || {}).mode || '', montant: null }];
+  }
+  const nomDuMode = m => (MODES_CAISSE.find(x => x[0] === m) || PAYMENT_METHODS.find(x => x[0] === m) || [null, ''])[1];
+  function nomDuPaiement(d) { return [...new Set(paiementsDuTicket(d).map(p => nomDuMode(p.mode)).filter(Boolean))].join(' + '); }
+  const enEspeces = d => paiementsDuTicket(d).some(p => p.mode === 'especes');
   // Les tickets d'un jour, et ce que le tiroir doit contenir le soir : le bilan de fin de journée
   // (le « Z » des caisses enregistreuses). Un ticket remboursé par un avoir compte au jour du
   // remboursement : l'argent est sorti ce jour-là.
@@ -7153,7 +7179,9 @@
     const largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
     const cl = (o.clientName || '').trim();
     const ca = d.caisse || {};
-    const mode = (MODES_CAISSE.find(x => x[0] === ca.mode) || PAYMENT_METHODS.find(x => x[0] === ca.mode) || [null, ''])[1];
+    // Chaque paiement sur sa ligne ; en espèces, ce que le client a donné, puis la monnaie rendue.
+    const parts = paiementsDuTicket(d), dernier = parts.length - 1;
+    const payes = parts.map((p, i) => [nomDuMode(p.mode) || 'Payé', i === dernier && p.mode === 'especes' && ca.recu != null ? ca.recu : p.montant == null ? t.netToPay : p.montant]);
     const tva = Object.keys(t.vatByRate).map(Number).filter(r => t.vatByRate[r].base).sort((a, b) => a - b);
     const pied = String(co.caissePied || '').trim() || 'Merci de votre visite.';
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(d.number || 'Ticket')}</title><style>
@@ -7190,8 +7218,8 @@
       </table>
       <hr>
       <table>
-        <tr><td>${escapeHtml(mode || 'Payé')}</td><td class="r">${m(ca.recu != null && ca.mode === 'especes' ? ca.recu : t.netToPay)}</td></tr>
-        ${ca.mode === 'especes' && ca.rendu ? `<tr><td>Rendu</td><td class="r">${m(ca.rendu)}</td></tr>` : ''}
+        ${payes.map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">${m(montant)}</td></tr>`).join('')}
+        ${ca.rendu ? `<tr><td>Rendu</td><td class="r">${m(ca.rendu)}</td></tr>` : ''}
       </table>
       <hr>
       <div class="c">${escapeHtml(pied).replace(/\n/g, '<br>')}</div>
@@ -8028,7 +8056,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

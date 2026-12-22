@@ -97,6 +97,13 @@ describe('le ticket de caisse encaissé en ligne', () => {
     expect(String(court.corps.motif)).toBe('Le paiement du ticket (20.000) n\'est pas son total (29.750) : rien n\'a été vendu.');
     const t2 = await encaisser(sami.jeton, ticket('t2', [{ label: 'Huile d\'olive 1 L', qty: 2, pu: '12.5', tva: 19 }], '29.75', { clientId: 'c1' }), '29.750');
     expect(t2.corps.numero).toBe(`TIC-${annee}-002`);
+    // (1.390.367) Payé en plusieurs fois : une part négative (le tiroir faussé sans changer le total) ou d'un moyen inconnu ne passe pas.
+    const parts = (l: [string, string][]) => ({ payments: l.map(([montant, mode], i) => ({ id: `pp${i}`, date: aujourdhui, amount: { '~n': montant }, method: mode, accountId: 'k-caisse', reference: '', note: '' })) });
+    for (const l of [[['40', 'carte'], ['-10.25', 'especes']], [['20', 'especes'], ['9.75', 'troc']]] as [string, string][][]) {
+      const faux = await encaisser(sami.jeton, ticket('ty', [{ label: 'Huile d\'olive 1 L', qty: 2, pu: '12.5', tva: 19 }], '29.75', parts(l)), '29.750');
+      expect(faux.statut).toBe(403);
+      expect(String(faux.corps.motif)).toContain('Chaque paiement du ticket se dit en espèces, par carte ou par chèque');
+    }
     // Le commercial n'encaisse pas (03 § 2.1).
     const parKarim = await encaisser(karim.jeton, ticket('t3', [{ label: 'Sucre 1 kg', qty: 1, pu: '1.8', tva: 7 }], '1.926'), '1.926');
     expect(parKarim.statut).toBe(403);

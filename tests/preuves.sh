@@ -6882,7 +6882,7 @@ prouver "les places jamais remplies" web/public/plateforme/pont.js \
 # Brique 138 : la caisse imprime par l'agent local (docs/bureau.md, C).
 TB="Nadia règle l'imprimante de son comptoir, encaisse en espèces (ticket et tiroir) puis par carte (ticket seul)"
 prouver "le tiroir s'ouvre pour un ticket payé par carte" modules/socle/ecrans/entreprise/app-2.js \
-  "company().caisseLargeur, !!(e.caisse && e.caisse.mode === 'especes')))" "company().caisseLargeur, true))" \
+  "company().caisseLargeur, C.enEspeces(e)))" "company().caisseLargeur, true))" \
   "$TB"
 prouver "le ticket encaissé ne sort pas tout seul" modules/socle/ecrans/entreprise/app-2.js \
   '        if (bridge.ticketEncaisse) {' '        if (bridge.ticketEncaisse && false) {' \
@@ -7438,14 +7438,14 @@ prouver "l'article libre au prix arrondi sans un mot" modules/socle/ecrans/entre
   "            if (!r.exact) toast(\`Aucun prix HT ne donne exactement" "            if (false) toast(\`Aucun prix HT ne donne exactement" \
   "$TAC"
 prouver "la vente mise en attente, perdue" modules/socle/ecrans/entreprise/app-2.js \
-  "        s.attente = (s.attente || []).concat([{ panier: s.panier, remise: s.remise, clientId: s.clientId, le: Date.now() }]);" "        s.attente = s.attente || [];" \
+  "        s.attente = (s.attente || []).concat([{ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() }]);" "        s.attente = s.attente || [];" \
   "$TAC"
 prouver "la vente reprise qui efface le ticket en cours" modules/socle/ecrans/entreprise/app-2.js \
-  "            if (s.panier.length) l.push({ panier: s.panier, remise: s.remise, clientId: s.clientId, le: Date.now() });
+  "            if (s.panier.length) l.push({ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() });
 " "" \
   "$TAC"
 prouver "le ticket annulé sans retour en arrière" modules/socle/ecrans/entreprise/app-2.js \
-  "          toastUndo('Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');" "          toast('Ticket annulé.');" \
+  " : 'Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');" " : 'Ticket annulé.', () => {}, 'Reprendre le ticket');" \
   "$TAC"
 prouver "l'écran du client qui, ouvert, ne sait pas ce que la caisse montre" modules/socle/ecrans/entreprise/app-2.js \
   "canalClient.onmessage = m => { if (m.data && m.data.demande && pourLeClient) canalClient.postMessage(pourLeClient); };" "canalClient.onmessage = null;" \
@@ -37550,6 +37550,20 @@ prouver $'V17L : la facture demandée sans dire depuis quand' web/public/platefo
 prouver $'V17M : une facture qui tarde ne se relance pas' web/public/plateforme/abonnement-page.js \
   $'joursEntre(demandeeLe, a.aujourdhui) >= 1;' $'false;' \
   $'une facture demandée qui tarde'
+
+# (1.390.367) Un ticket payé en plusieurs fois.
+prouver $'V17N : la monnaie comptée sur le total, pas sur le reste' modules/socle/moteur/core-2.js \
+  $'round3(recu - reste);' $'round3(recu - t.netToPay);' \
+  $'le reste, la monnaie et le manque se comptent sur ce qui reste à payer'
+prouver $'V17O : le ticket ne garde que son dernier paiement' modules/socle/moteur/core-2.js \
+  $'const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)) })).concat(' $'const parts = [].concat(' \
+  $'un règlement par part, chacun sur son compte'
+prouver $'V17P : une part négative acceptée par le serveur' serveur/v10/routes.ts \
+  $'depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || ' $'' \
+  $'le caissier encaisse dans la série des tickets, payé en entier'
+prouver $'V17Q : « Valider » dit le total au lieu de ce qui passe sur la carte' modules/socle/ecrans/entreprise/app-2.js \
+  $'s.verses.length && t.reste ? `Valider · ${versesEnClair(' $'false ? `Valider · ${versesEnClair(' \
+  $'payer en plusieurs fois : une part en espèces'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

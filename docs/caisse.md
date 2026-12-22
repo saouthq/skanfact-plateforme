@@ -399,7 +399,7 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   serveur avec l'article, dans le dossier v10 (un champ de plus, décidé avec la maquette le 05/10/2026).
 
 **Reporté, et pourquoi** (05/10/2026) :
-- **Le paiement mixte** (une part en espèces, une part par carte) et **le crédit client** (« sur le compte du
+- **Le paiement mixte** (fait : 1.390.367) et **le crédit client** (« sur le compte du
   client ») : un ticket porte aujourd'hui un seul paiement, et le serveur le vérifie ; les deux changent ce que le
   serveur accepte d'un ticket (et le crédit, son écriture comptable). Un lot à part.
 - **Le motif d'un écart** (dans la maquette) : le comptage restant à l'aveugle, l'écart ne se connaît qu'au Z, une fois
@@ -456,6 +456,25 @@ Tests : `tests/moteur/banc-v10.test.ts` (20 000 tickets, et 10 760 prix d'étiqu
 (2 × 1,200 = 2,400 scellé, l'écran qui dirait 2,399 refusé, le ticket d'avant et la facture inchangés, le retour qui
 rend 2,400), `tests/web/caisse-tactile.test.ts` (à la tablette : 2,400, rendre 2,600, « Créer la caisse », la fiche).
 13 preuves (`tests/preuves.sh`, lot caisse 3).
+
+## Payer en plusieurs fois (1.390.367, 22/12/2026)
+
+Demande de Skander (« quand tu vois les vrais logiciels de caisse… ») : le manque le plus visible du comptoir. Une cliente
+donne 5 DT en espèces et le reste par carte.
+
+- **À l'écran**, chaque mode a son montant (le pavé sert à tous) : moins que le reste, « Prendre 5,000 DT, puis le reste »
+  note la part ; « À payer » devient « Reste à payer … sur … » ; une part se retire d'un doigt. « Valider » dit ce qui passe
+  maintenant (« Valider · 9,875 DT par carte »), jamais le total : c'est ce que le caissier tape sur le terminal.
+- **Rien n'est encaissé avant « Valider »** : le ticket part entier, un règlement par part, chacun sur son compte (les
+  espèces au tiroir, la carte et le chèque à la banque). Une carte ou un chèque ne rend pas de monnaie.
+- Une vente **mise en attente** garde ce que le client a donné ; un ticket **annulé** dit quoi lui rendre ; un ticket réduit
+  sous ce qui est déjà donné ne se valide pas.
+- **Le serveur** refuse une part négative, nulle ou d'un moyen inconnu (elle fausserait le tiroir sans changer le total).
+- Le ticket imprimé, l'écran du client, la liste du jour, le bilan et le Z disent chaque part. Le tiroir s'ouvre dès qu'une
+  part est en espèces. Sur le ticket, `caisse.mode` vaut « mixte » ; ses paiements font foi (`paiementsDuTicket`).
+
+Tests : `tests/moteur/caisse-plusieurs-paiements-1390-367.test.ts`, `tests/web/caisse-tactile.test.ts`,
+`tests/v10/ticket.test.ts` ; preuves V17N à V17Q.
 
 ## Ce qui part au serveur
 

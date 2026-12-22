@@ -80,6 +80,61 @@ describe('la caisse tactile, à l\'écran', () => {
     return { cx, p, erreurs };
   }
 
+  // (1.390.367) La cliente paie 5 DT en espèces et le reste par carte, puis se ravise ; le Z range chaque part dans son mode.
+  it('payer en plusieurs fois : une part en espèces, le reste par carte ; une part se retire ; le ticket, l\'écran du client et le Z disent les deux', async () => {
+    const { jeton, ent } = await epicerie();
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);
+    const { cx, p, erreurs } = await ouvrirPage(jeton, ent, { largeur: 1440, hauteur: 900 });
+    await p.locator('#cs-articles .cs-art', { hasText: 'Huile' }).click();
+    const client = await cx.newPage();
+    await client.goto(`${serveur.adresse}/plateforme/ecran-client.html?e=${ent}`);
+    await p.locator('#cs-encaisser').click();
+    expect(await texte(p, '.ct-apayer')).toBe('À payer 14,875 DT');
+    // Éteint tant que rien n'est tapé : le bouton garde sa place.
+    expect(await p.locator('#cs-partie').isDisabled()).toBe(true);
+    const place = await p.locator('#cs-partie').boundingBox();
+    await p.locator('#cs-pave [data-touche="5"]').click();
+    await expect.poll(() => texte(p, '#cs-partie')).toBe('Prendre 5,000 DT, puis le reste');
+    expect(await p.locator('#cs-partie').boundingBox()).toEqual(place);
+    await p.locator('#cs-partie').click();
+    await expect.poll(() => texte(p, '.ct-apayer')).toBe('Reste à payer sur 14,875 DT 9,875 DT');
+    expect(await texte(p, '#cs-verses')).toBe('Espèces 5,000 DT ×');
+    expect(await p.locator('#cs-paiement [data-mode=carte]').getAttribute('aria-checked')).toBe('true');
+    await expect.poll(() => texte(client, 'body')).toContain('Reste à payer 9,875 DT Déjà donné : 5,000 DT en espèces, sur 14,875 DT');
+    // Le bouton dit ce qui passe sur le terminal : le reste, pas le total.
+    expect(await texte(p, '#cs-valider')).toBe('Valider · 9,875 DT par carte');
+    // Une carte ne rend pas la monnaie : trop tapé, « Valider » s'éteint et dit pourquoi.
+    for (const k of ['2', '0']) await p.locator(`#cs-pave [data-touche="${k}"]`).click();
+    await expect.poll(() => texte(p, '#cs-motif')).toContain('une carte ou un chèque ne rend pas de monnaie');
+    expect(await p.locator('#cs-valider').isDisabled()).toBe(true);
+    for (let i = 0; i < 2; i++) await p.locator('#cs-pave [data-touche="⌫"]').click();
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-plusieurs-1.png') });
+    // Elle se ravise : la part se retire, puis se redonne ; de retour au ticket, ce qu'elle a donné reste dit.
+    await p.locator('#cs-verses [data-verse="0"]').click();
+    await expect.poll(() => texte(p, '.ct-apayer')).toBe('À payer 14,875 DT');
+    await p.locator('#cs-paiement [data-mode=especes]').click();
+    await p.locator('#cs-pave [data-touche="6"]').click();
+    await p.locator('#cs-partie').click();
+    await p.locator('#cs-revenir').click();
+    expect(await texte(p, '#cs-encaisser')).toBe('Encaisser le reste · 8,875 DT');
+    await p.locator('#cs-encaisser').click();
+    await p.locator('#cs-paiement [data-mode=carte]').click();
+    await p.locator('#cs-valider').click();
+    await expect.poll(() => texte(p, '#cs-rendu-ecran .ct-rendu-titre'), { timeout: 15_000 }).toBe('Payé en plusieurs fois : rien à rendre');
+    expect(await texte(p, '.ct-rendu-detail')).toBe(`Ticket TIC-${annee}-001 · 6,000 DT en espèces et 8,875 DT par carte`);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-plusieurs-2.png') });
+    // La vente suivante repart à zéro.
+    await p.locator('#cs-nouvelle').click();
+    await p.locator('#cs-articles .cs-art', { hasText: 'Pain' }).click();
+    expect(await texte(p, '#cs-encaisser')).toBe('Encaisser 1,284 DT');
+    await p.locator('#cs-tabs [data-tab=tickets]').click();
+    await expect.poll(() => texte(p, '#cs-liste tbody tr')).toContain('Espèces + Carte');
+    const z = (await api('POST', `/entreprises/${ent}/caisse/fermer`, jeton, { compte: '56' })).corps.z as Record<string, unknown>;
+    expect(z).toMatchObject({ total: '14.875', parMode: { especes: '6.000', carte: '8.875' }, attendu: '56.000', ecart: '0.000' });
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   it('au comptoir : familles, douchette, article libre, attente, annulation, écran du client, monnaie ; le soir, le comptage billet par billet', async () => {
     const { jeton, ent } = await epicerie();
     expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);

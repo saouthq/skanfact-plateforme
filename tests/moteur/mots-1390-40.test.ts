@@ -28,6 +28,6 @@ describe('les mots ne se contredisent plus (1.390.40)', () => {
     vm.runInNewContext(`${a2.slice(debut, fin)}\nthis.r = [sousTiroir({ tiroir: 0 }, 'DT'), sousTiroir({ tiroir: 50 }, 'DT')];`, c);
     expect(c.r).toEqual(['Le tiroir doit être vide ce soir', 'Le tiroir doit contenir <b>50,000 DT</b> ce soir, fond de caisse compris']);
     expect(a1).not.toContain('Que veut-on faire');
-    expect(ligne(a2, "toastUndo('Ticket annulé.'")).toContain("'Reprendre le ticket'");
+    expect(ligne(a2, "'Ticket annulé.', () =>")).toContain("'Reprendre le ticket'");
   });
 });

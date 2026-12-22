@@ -203,7 +203,13 @@ body.dark .ct-pastille { background: hsl(var(--teinte, 175) 35% 22%); color: hsl
 .ct-recap-pied .ct-bouton { height: 52px; }
 .ct-payer { min-width: 0; min-height: 0; padding: 18px 24px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
 .ct-payer-defile { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
-.ct-payer > .ct-principal { flex: 0 0 auto; }
+.ct-valider-ligne { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 12px; }
+.ct-valider-ligne .ct-bouton { height: auto; min-height: 74px; border-radius: 16px; font-size: 16px; white-space: normal; line-height: 1.25; }
+/* Ce que le client a déjà donné, quand il paie en plusieurs fois : chaque part se retire d'un doigt. */
+.ct-verses { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.ct-verses li { display: flex; align-items: center; gap: 10px; padding-inline-start: 14px; border-radius: 12px; background: var(--ct-vert-doux); color: var(--ct-vert-fonce); font-size: 15px; }
+.ct-verses button { width: 44px; height: 44px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 22px; cursor: pointer; }
+.ct-apayer small { font-weight: 500; font-size: 15px; color: var(--ct-discret); }
 .ct-apayer { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ct-apayer span { font-size: 18px; font-weight: 600; color: var(--ct-texte2); }
 .ct-apayer b { font-size: 46px; font-weight: 800; letter-spacing: -1px; white-space: nowrap; }
@@ -413,7 +419,9 @@ body.dark .ct-pastille { background: hsl(var(--teinte, 175) 35% 22%); color: hsl
   .ct-payer-defile { overflow: visible; }
   .ct-especes { display: flex; flex-direction: column; align-items: stretch; }
   .ct-pave button { height: 54px; }
-  .ct-payer > .ct-principal { position: sticky; bottom: 8px; z-index: 5; }
+  .ct-valider-ligne { position: sticky; bottom: 8px; z-index: 5; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .ct-valider-ligne .ct-principal { order: -1; }
+  .ct-valider-ligne .ct-bouton { min-height: 48px; }
   .ct-recap-pied { padding: 8px 12px; }
   .ct-recap-pied small { flex-direction: column; align-items: flex-end; gap: 0; }
   .ct-apayer b { font-size: 34px; }

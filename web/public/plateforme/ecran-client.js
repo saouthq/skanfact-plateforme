@@ -9,7 +9,7 @@
   /** @param {unknown} v */
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
   const OK = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
-  /** @typedef {{ etat: string, societe?: string, pied?: string, lignes?: { nom: string, qte: string, total: string }[], remise?: string, total?: string, recu?: string, rendu?: string, numero?: string }} Etat */
+  /** @typedef {{ etat: string, societe?: string, pied?: string, lignes?: { nom: string, qte: string, total: string }[], remise?: string, total?: string, recu?: string, rendu?: string, donne?: string, reste?: string, numero?: string }} Etat */
   /** @param {Etat} m */
   const dessiner = (m) => {
     $('ec-societe').textContent = m.societe || 'SkanFact';
@@ -32,8 +32,8 @@
     const paiement = m.etat === 'paiement';
     corps.innerHTML = `<div class="lignes">${vues.map((l) => `<div class="ligne"><span class="q">${esc(l.qte)} ×</span><span class="n">${esc(l.nom)}</span><span class="t">${esc(l.total)}</span></div>`).join('')}
         ${m.remise ? `<div class="ligne remise"><span class="q"></span><span class="n">Remise</span><span class="t">${esc(m.remise)}</span></div>` : ''}</div>
-      <div class="total"><span>${paiement ? 'À payer' : 'Total'}</span><b>${esc(m.total)}</b>
-        ${paiement && m.recu ? `<small>Reçu ${esc(m.recu)}</small>` : ''}${paiement && m.rendu ? `<small>Votre monnaie ${esc(m.rendu)}</small>` : ''}
+      <div class="total"><span>${paiement ? (m.reste ? 'Reste à payer' : 'À payer') : 'Total'}</span><b>${esc((paiement && m.reste) || m.total)}</b>
+        ${paiement && m.donne ? `<small>Déjà donné : ${esc(m.donne)}, sur ${esc(m.total)}</small>` : ''}        ${paiement && m.recu ? `<small>Reçu ${esc(m.recu)}</small>` : ''}${paiement && m.rendu ? `<small>Votre monnaie ${esc(m.rendu)}</small>` : ''}
         ${!paiement ? `<small>${lignes.length} ligne${lignes.length > 1 ? 's' : ''}</small>` : ''}</div>`;
   };
   dessiner({ etat: 'repos' });

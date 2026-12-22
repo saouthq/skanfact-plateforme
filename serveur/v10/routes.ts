@@ -202,6 +202,11 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const paye = paiements.reduce((s, p) => s + depuisTexte(nombreEnTexte(p.amount), dec), 0n);
       if (paye !== depuisTexte(corps.netAPayer, dec)) throw new Refus('caisse.paiement_manquant', { valeurs: { paye: versTexte(paye, dec), total: corps.netAPayer } });
+      // (1.390.367) Payé en plusieurs fois, chaque part est un vrai paiement : jamais négative, d'un moyen que la caisse connaît
+      // (une part négative en espèces compensée par une carte fausserait le tiroir sans changer le total).
+      if (!corps.poste?.horsLigne && paiements.length > 1 && paiements.some((x) => depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || !['especes', 'carte', 'cheque'].includes(String(x.method)))) {
+        throw new Refus('caisse.paiement_part');
+      }
       // La caisse ouverte sur CET appareil (brique 116) : un ticket ne s'encaisse que là (une caisse, un appareil).
       // Un ticket encaissé sans réseau revient dans SA session, même fermée entre-temps (dit en alerte).
       // Un poste en ligne qui croit tenir une session déjà finie (fermée d'ailleurs, puis rouverte) : sa numérotation est
