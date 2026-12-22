@@ -38,10 +38,13 @@ window.SkanCaisse = function (o) {
   function garderLaVente() {
     const s = caisseState;
     try {
-      if (!s.panier.length && !(s.attente || []).length) sessionStorage.removeItem(cleVente());
-      else sessionStorage.setItem(cleVente(), JSON.stringify({ jour: C.today(), panier: s.panier, remise: s.remise || '', clientId: s.clientId, verses: s.verses, attente: s.attente || [] }));
+      if (!s.panier.length && !s.echange && !(s.attente || []).length) sessionStorage.removeItem(cleVente());
+      else sessionStorage.setItem(cleVente(), JSON.stringify({ jour: C.today(), panier: s.panier, remise: s.remise || '', clientId: s.clientId, verses: s.verses, echange: s.echange || null, attente: s.attente || [] }));
     } catch (_) { /* sans mémoire d'onglet, la vente ne vit que dans la page */ }
   }
+  // Ce qui fait UNE vente en cours : mise en attente, annulée ou reprise, elle bouge d'un bloc.
+  const laVente = () => { const s = caisseState; return { panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, echange: s.echange || null }; };
+  const viderLaVente = () => Object.assign(caisseState, { panier: [], remise: '', clientId: '', verses: [], echange: null });
   function reprendreLaVente() {
     const s = caisseState;
     if (s.relue) return;
@@ -49,7 +52,7 @@ window.SkanCaisse = function (o) {
     try {
       const v = JSON.parse(sessionStorage.getItem(cleVente()) || 'null');
       if (!v || v.jour !== C.today() || s.panier.length) return;
-      Object.assign(s, { panier: v.panier || [], remise: v.remise || '', clientId: v.clientId || '', verses: v.verses || [], attente: v.attente || [] });
+      Object.assign(s, { panier: v.panier || [], remise: v.remise || '', clientId: v.clientId || '', verses: v.verses || [], echange: v.echange || null, attente: v.attente || [] });
     } catch (_) { /* illisible : on repart d'un ticket vide */ }
   }
   function imprimerTicketDe(doc) {
@@ -137,8 +140,8 @@ window.SkanCaisse = function (o) {
         };
       });
   }
-  async function rendreParLeServeur(doc, r, root, close) {
-    const b = $('#ok', root);
+  async function rendreParLeServeur(doc, r, root, close, echanger) {
+    const b = $('#ok', root), be = $('#rd-echanger', root);
     let responsable;
     if ($('#rd-responsable', root)) {
       const qui = $('#rd-resp', root), code = $('#rd-code', root);
@@ -147,17 +150,30 @@ window.SkanCaisse = function (o) {
       if (!/^[0-9]{4}$/.test(code.value)) return refus(code, 'Le code de responsable a 4 chiffres.');
       responsable = { utilisateur: qui.value, code: code.value };
     }
-    b.disabled = true;
+    b.disabled = true; if (be) be.disabled = true;
     try {
       const x = await bridge.rendreTicket(doc, Object.assign({}, r.avoir, { number: '' }), r.paiement, r.montant, responsable);
       data.documents.push(x.avoir);
       const i = data.documents.findIndex(d => d.id === doc.id);
       if (i >= 0) data.documents[i] = x.ticket;
       close();
+      if (echanger) {
+        const s = caisseState;
+        // La vente en cours laisse sa place : elle attend, comme avec « pause ».
+        if (s.panier.length || s.echange) s.attente = (s.attente || []).concat([Object.assign(laVente(), { le: Date.now() })]);
+        viderLaVente();
+        Object.assign(s, { tab: 'vendre', ecran: 'vente', famille: 'tout', q: '', clientId: doc.clientId || '', echange: { avoir: x.numero, montant: r.argent } });
+        garderLaVente();
+        toast(`Avoir ${x.numero} : l'article est repris. Choisis ce que le client prend à la place.`);
+        vers('#/caisse')();
+        return;
+      }
+      // Des espèces à rendre : le tiroir électrique s'ouvre, comme à une vente.
+      if (r.argent && r.paiement.method === 'especes') ouvrirLeTiroir({ siReglee: true });
       toast(r.argent ? `Avoir ${x.numero} : ${C.money(r.argent, company().currency)} rendus.` : `Avoir ${x.numero} : ${C.money(r.montant, company().currency)} de moins sur son compte.`);
       vers('#/caisse')();
     } catch (e) {
-      b.disabled = false;
+      b.disabled = false; if (be) be.disabled = false;
       if ($('#rd-code', root)) $('#rd-code', root).value = '';
       refus($('#rd-code', root) || $('[data-rd]', root), plainError(e));
     }
@@ -168,6 +184,8 @@ window.SkanCaisse = function (o) {
     const du = C.invoiceBalance(doc, data, company()).remaining;
     // Un ticket payé en plusieurs fois se rend d'abord en espèces s'il en a eu, sinon par son premier paiement.
     const modeOrig = C.enEspeces(doc) ? 'especes' : C.MODES_CAISSE.some(m => m[0] === C.paiementsDuTicket(doc)[0].mode) ? C.paiementsDuTicket(doc)[0].mode : 'especes';
+    // (1.390.374) L'échange finit au comptoir, par une vente : il faut la caisse ouverte sur cet appareil, et son tiroir.
+    const echangePossible = !!(caisseEtat && caisseEtat.session && caisseEtat.session.ici && C.comptesDeCaisse(data).especes);
     modal(`<h2>Rendre sur le ticket ${h(doc.number)}</h2>
       <p class="small muted">Un avoir est établi sur le ticket, l'article revient au stock, et l'argent rendu sort du compte du mode choisi.</p>
       <table class="list compact" id="rd-t"><thead><tr><th>Article</th><th class="r">Vendu</th><th class="r">Déjà rendu</th><th class="r" style="width:110px">À rendre</th></tr></thead><tbody>
@@ -180,7 +198,7 @@ window.SkanCaisse = function (o) {
       </form>
       ${!bridge.droitsDossier().responsable ? '<div class="grid-2 mt" id="rd-responsable"></div>' : ''}
       <p class="annonce-stable" id="rd-annonce"></p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok" disabled style="min-width:14em;justify-content:center">Rembourser</button></div>`,
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button>${echangePossible ? `<button class="btn" id="rd-echanger" disabled aria-describedby="rd-annonce">Échanger contre autre chose</button>` : ''}<button class="btn btn-primary" id="ok" disabled style="min-width:14em;justify-content:center">Rembourser</button></div>`,
     (root, close) => {
       const qtes = () => { const o = {}; $$('[data-rd]', root).forEach(i => { o[i.dataset.rd] = Math.min(Number(i.max) || 0, Math.max(0, Number(i.value) || 0)); }); return o; };
       const annonce = () => {
@@ -196,11 +214,14 @@ window.SkanCaisse = function (o) {
         // réservée, sinon le montant qui s'y écrit pousse « Annuler » sous le curseur (H-E1).
         $('#ok', root).textContent = !lignes.length ? 'Rembourser' : argent ? `Rembourser ${C.money(argent, cur)}` : 'Reprendre l\'article';
         $('#ok', root).disabled = !lignes.length;
+        if ($('#rd-echanger', root)) $('#rd-echanger', root).disabled = !argent;
       };
       root.addEventListener('input', annonce); annonce();
       if ($('#rd-responsable', root)) dessinerResponsable($('#rd-responsable', root));
-      $('#ok', root).onclick = () => {
+      const rendre = echanger => {
         const v = formValues($('#rdf', root));
+        // L'échange passe par les espèces : l'argent de l'avoir revient aussitôt au ticket suivant, le tiroir ne bouge pas.
+        if (echanger) { v.mode = 'especes'; v.motif = v.motif || 'Échange'; }
         if (closedBlock(C.today(), 'Ce remboursement')) return;
         if (licenceBlock('Émettre un avoir sur un ticket', 'caisse')) return;
         // (1.357.7) Quand le serveur numérote l'avoir, le numéro que le moteur prend sur ce poste se REND, comme pour un ticket
@@ -212,8 +233,10 @@ window.SkanCaisse = function (o) {
         // Le refus montre la case qui le règle : le mode quand c'est le compte qui manque, sinon la quantité.
         if (!r.ok) return refus(C.compteDuMode(data, v.mode) ? $('[data-rd]', root) : $('[name=mode]', root), motifDuRole(r.motif));
         // (plateforme, brique 124) Le serveur numérote l'avoir et rend l'argent : le numéro pris sur ce poste ne sert pas.
-        void rendreParLeServeur(doc, r, root, close);
+        void rendreParLeServeur(doc, r, root, close, echanger);
       };
+      $('#ok', root).onclick = () => rendre(false);
+      if ($('#rd-echanger', root)) $('#rd-echanger', root).onclick = () => rendre(true);
     });
   }
 
@@ -600,6 +623,8 @@ window.SkanCaisse = function (o) {
   // sans caisse (recette du 21/10/2026).
   function fermerDIci() { return Boolean(bridge.droitsDossier().responsable); }
   function fermerCaisse() {
+    const e = caisseState.echange || ((caisseState.attente || []).find(a => a.echange) || {}).echange;
+    if (e) { toast(`Un échange n'est pas fini : le client a encore ${C.money(e.montant, company().currency)} de l'avoir ${e.avoir}. Finis la vente, ou annule le ticket et rends-lui l'argent, puis ferme la caisse.`, true); return; }
     caisseState.tab = 'vendre'; caisseState.ecran = 'fermeture';
     vers('#/caisse')();
   }
@@ -889,14 +914,15 @@ window.SkanCaisse = function (o) {
       // Ce qui empêche d'aller au paiement : la session, puis le panier. Sans compte de caisse, la carte et le chèque
       // restent possibles : le paiement le dit pour les espèces.
       const motifDuPanier = () => {
-        const o = mode => ({ mode, recu: '', remise: s.remise, verses: s.verses });
+        const { verses } = partsIci(), o = mode => ({ mode, recu: '', remise: s.remise, verses });
         const m = motifSession() || C.motifEncaissement(data, company(), s.panier, o('especes'));
         return m && !C.comptesDeCaisse(data).especes && !motifSession() && !C.motifEncaissement(data, company(), s.panier, o('carte')) ? '' : m;
       };
       const drawTicket = () => {
         // (1.317.0) Chaque ligne prend le prix d'une facture au même client : sa liste de prix, le palier de sa quantité.
         C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());
-        const t = C.totauxDuPanier(s.panier, company(), { recu: '', remise: s.remise, verses: s.verses });
+        const p = partsIci();
+        const t = C.totauxDuPanier(s.panier, company(), { recu: '', remise: s.remise, verses: p.verses });
         const motif = motifDuPanier();
         // Le panier est bon, la caisse ouverte : seul le compte manque (la carte, elle, bute sur la banque absente).
         const sansCompte = !motifSession() && !C.comptesDeCaisse(data).especes
@@ -908,7 +934,7 @@ window.SkanCaisse = function (o) {
         $('#cs-ticket').innerHTML = `<button type="button" class="ct-tirer" id="cs-ticket-tirer" aria-expanded="${!!s.ticketOuvert}"><b>Ticket · ${h(pl(nbArticles(), 'article'))}</b><span>${s.ticketOuvert ? 'Replier' : 'Tout voir'}</span></button>
           <div class="ct-ticket-tete">
             <button type="button" class="ct-client" id="cs-client-bouton">${ICONES.client}<span><small>Client</small><b>${h(client || 'Vente au comptoir')}</b></span><span aria-hidden="true" class="ct-chevron">›</span></button>
-            <button type="button" class="ct-bouton carre" id="cs-attente" aria-label="Mettre la vente en attente" ${s.panier.length ? '' : 'disabled'}>${ICONES.pause}</button>
+            <button type="button" class="ct-bouton carre" id="cs-attente" aria-label="Mettre la vente en attente" ${s.panier.length || s.echange ? '' : 'disabled'}>${ICONES.pause}</button>
             ${/* L'horloge garde sa place, vide ou non : en apparaissant, elle aurait poussé « pause » sous le doigt. */''}
             <button type="button" class="ct-bouton carre ct-horloge" id="cs-reprendre" ${attente.length ? `aria-label="${h(pl(attente.length, 'vente'))} en attente : en reprendre une"` : 'style="visibility:hidden" aria-hidden="true" tabindex="-1"'}>${ICONES.horloge}<span class="ct-nb" aria-hidden="true">${attente.length || 0}</span></button>
           </div>
@@ -919,17 +945,18 @@ window.SkanCaisse = function (o) {
               <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}</small></button>
               <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
-          }).join('') : `<div class="ct-vide">${ICONES.scan}<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s'ajoute ici.</span></div>`}</div>
+          }).join('') : `<div class="ct-vide">${ICONES.scan}${s.echange ? `<b>Que prend-il à la place ? ${info('cs.echange')}</b><span>L'article repris lui donne ${C.money(s.echange.montant, cur)} : scanne ou touche ce qu'il choisit.</span>` : '<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s\'ajoute ici.</span>'}</div>`}</div>
           <div class="ct-ticket-pied">
             <div class="ct-gestes-ticket">
               <button type="button" class="ct-bouton" id="cs-remise-bouton" ${s.panier.length ? '' : 'disabled'}>${s.remise ? `Remise ${h(String(s.remise).replace('.', ','))} %` : '% Remise'}</button>
-              <button type="button" class="ct-bouton danger" id="cs-vider" ${s.panier.length ? '' : 'disabled'}>Annuler le ticket</button>
+              <button type="button" class="ct-bouton danger" id="cs-vider" ${s.panier.length || s.echange ? '' : 'disabled'}>Annuler ${s.echange ? "l'échange" : 'le ticket'}</button>
             </div>
             <div class="ct-sous" id="cs-ligne-remise"${t.discount ? '' : ' style="visibility:hidden" aria-hidden="true"'}><span>Remise ${h(String(s.remise || '0').replace('.', ','))} %</span><span>− ${C.money(t.remiseTtc, cur)}</span></div>
             <div class="ct-sous"><span>${h(pl(nbArticles(), 'article'))}</span><span>dont TVA ${C.money(t.totalVAT, cur)}${t.stamp ? ` · timbre ${C.money(t.stamp, cur)}` : ''}</span></div>
             <div class="ct-total"><span>Total ${info('cs.ticket')}</span><b id="cs-total">${C.money(t.netToPay, cur)}</b></div>
+            ${s.echange ? `<div class="ct-sous ct-echange" id="cs-echange"><span>Article repris, avoir ${h(s.echange.avoir)}</span><b>− ${C.money(s.echange.montant, cur)}</b></div>` : ''}
             <p class="cs-motif" id="cs-motif">${s.panier.length && motif ? h(motifDuRole(motif)) : ''}${s.panier.length && motif && sansCompte && peutComptes() ? ' <button type="button" class="btn btn-sm" id="cs-creer-caisse">Créer la caisse</button>' : ''}</p>
-            <button type="button" class="ct-principal cs-encaisser" id="cs-encaisser" ${motif ? 'disabled' : ''}>${s.verses.length ? 'Encaisser le reste ·' : 'Encaisser'} ${s.panier.length ? C.money(Math.max(0, t.reste), cur) : ''}</button>
+            <button type="button" class="ct-principal cs-encaisser" id="cs-encaisser" ${motif ? 'disabled' : ''}>${p.couvre && s.panier.length ? (p.aRendre ? `Échanger · rendre ${C.money(p.aRendre, cur)}` : 'Échanger, rien à payer') : `${p.verses.length ? 'Encaisser le reste ·' : 'Encaisser'} ${s.panier.length ? C.money(Math.max(0, t.reste), cur) : ''}`}</button>
           </div>`;
         $('#cs-ticket-tirer').onclick = () => { s.ticketOuvert = !s.ticketOuvert; drawTicket(); };
         $('#cs-client-bouton').onclick = choisirClient;
@@ -960,8 +987,16 @@ window.SkanCaisse = function (o) {
         });
         // Annuler le ticket se répare : « Annuler » sur le bandeau remet le panier tel qu'il était.
         $('#cs-vider').onclick = () => {
-          const avant = { panier: s.panier.slice(), remise: s.remise, clientId: s.clientId, verses: s.verses };
-          s.panier = []; s.remise = ''; s.clientId = ''; s.verses = [];
+          const avant = Object.assign(laVente(), { panier: s.panier.slice() });
+          // L'avoir est fait : renoncer à l'échange, c'est rendre l'argent. Cela se dit avant, et se confirme.
+          if (s.echange) {
+            void renoncerALEchange(avant).then(oui => {
+              if (!oui) return;
+              viderLaVente(); drawTicket(); drawArticles(); scan();
+            });
+            return;
+          }
+          viderLaVente();
           drawTicket(); drawArticles(); scan();
           // Un client qui avait déjà donné une part la reprend : on le dit, avec ce qu'il faut rendre et comment.
           toastUndo(avant.verses.length ? `Ticket annulé : rends au client ${versesEnClair(avant.verses)}.` : 'Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');
@@ -980,11 +1015,19 @@ window.SkanCaisse = function (o) {
       // Une vente mise en attente (le client est allé chercher un article) : elle reste en mémoire sur ce poste, comme le
       // panier, jamais au serveur — un panier n'est pas une pièce.
       const mettreEnAttente = () => {
-        if (!s.panier.length) return;
-        s.attente = (s.attente || []).concat([{ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() }]);
-        s.panier = []; s.remise = ''; s.clientId = ''; s.verses = [];
+        if (!s.panier.length && !s.echange) return;
+        s.attente = (s.attente || []).concat([Object.assign(laVente(), { le: Date.now() })]);
+        viderLaVente();
         drawTicket(); drawArticles(); scan();
         toast('Vente mise en attente : le bouton de l\'horloge la reprend.');
+      };
+      // L'argent d'un échange qui ne se fait pas : l'avoir existe, les espèces se rendent au client.
+      const renoncerALEchange = async v => {
+        const autres = (v.verses || []).filter(x => x.mode !== 'especes');
+        const especes = C.round3(v.echange.montant + (v.verses || []).filter(x => x.mode === 'especes').reduce((x, y) => x + y.montant, 0));
+        const oui = await confirmDialog(`L'article est déjà repris (avoir ${v.echange.avoir}) : rends au client ${C.money(especes, cur)} en espèces${autres.length ? `, et ${versesEnClair(autres)}` : ''}.`, 'Argent rendu', false, { titre: 'Annuler l\'échange ?', annuler: 'Continuer l\'échange' });
+        if (oui) { ouvrirLeTiroir({ siReglee: true }); toast('Échange annulé : l\'argent est rendu au client.'); }
+        return oui;
       };
       const reprendreAttente = () => {
         const liste = s.attente || [];
@@ -993,23 +1036,25 @@ window.SkanCaisse = function (o) {
             const t = C.totauxDuPanier(a.panier || [], company(), { recu: '', remise: a.remise });
             const n = C.nombreDArticles(a.panier);
             const noms = (a.panier || []).map(l => l.label);
-            return `<div class="ct-attente"><span><b>${h(noms.slice(0, 2).join(', '))}${noms.length > 2 ? ` et ${noms.length - 2} autre${noms.length > 3 ? 's' : ''}` : ''}</b><br><small>${h(new Date(a.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))} · ${h(pl(n, 'article'))} · ${C.money(t.netToPay, cur)}${(a.verses || []).length ? ` · déjà donné : ${h(versesEnClair(a.verses))}` : ''}${a.clientId ? ` · ${h(nomDuClient(a.clientId))}` : ''}</small></span>
+            return `<div class="ct-attente"><span><b>${a.echange ? `Échange (avoir ${h(a.echange.avoir)}, ${C.money(a.echange.montant, cur)})${noms.length ? ' : ' : ''}` : ''}${h(noms.slice(0, 2).join(', '))}${noms.length > 2 ? ` et ${noms.length - 2} autre${noms.length > 3 ? 's' : ''}` : ''}</b><br><small>${h(new Date(a.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))} · ${h(pl(n, 'article'))} · ${C.money(t.netToPay, cur)}${(a.verses || []).length ? ` · déjà donné : ${h(versesEnClair(a.verses))}` : ''}${a.clientId ? ` · ${h(nomDuClient(a.clientId))}` : ''}</small></span>
               <button type="button" class="btn" data-oublier="${i}">Abandonner</button><button type="button" class="btn btn-primary" data-reprendre="${i}">Reprendre</button></div>`;
           }).join('')}</div>
-          ${s.panier.length ? '<p class="small muted">Le ticket en cours passe en attente à sa place.</p>' : ''}
+          ${s.panier.length || s.echange ? '<p class="small muted">Le ticket en cours passe en attente à sa place.</p>' : ''}
           <div class="modal-actions"><button class="btn" data-close>Fermer</button></div>`,
         (root, close) => {
           $('[data-close]', root).onclick = close;
           $$('[data-reprendre]', root).forEach(b => { b.onclick = () => {
             const l = (s.attente || []).slice(); const [a] = l.splice(Number(b.dataset.reprendre), 1);
-            if (s.panier.length) l.push({ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() });
+            if (s.panier.length || s.echange) l.push(Object.assign(laVente(), { le: Date.now() }));
             s.attente = l;
-            s.panier = a.panier || []; s.remise = a.remise || ''; s.clientId = a.clientId || ''; s.verses = a.verses || [];
+            s.panier = a.panier || []; s.remise = a.remise || ''; s.clientId = a.clientId || ''; s.verses = a.verses || []; s.echange = a.echange || null;
             close(); drawTicket(); drawArticles();
           }; });
           $$('[data-oublier]', root).forEach(b => { b.onclick = () => {
             const avant = (s.attente || []).slice();
-            const l = avant.slice(); l.splice(Number(b.dataset.oublier), 1); s.attente = l;
+            const l = avant.slice(); const [a] = l.splice(Number(b.dataset.oublier), 1);
+            if (a.echange) { close(); void renoncerALEchange(a).then(oui => { if (oui) { s.attente = l; drawTicket(); } }); return; }
+            s.attente = l;
             close(); drawTicket();
             toastUndo('Vente en attente abandonnée.', () => { s.attente = avant; drawTicket(); });
           }; });
@@ -1092,11 +1137,18 @@ window.SkanCaisse = function (o) {
       const plafond = c.plafond == null ? null : Number(c.plafond);
       return { du: Number(c.du), plafond, apres: C.round3(Number(c.encours) + montant), accord: !bridge.droitsDossier().responsable && (plafond == null || C.round3(Number(c.encours) + montant) > plafond + 0.0005) };
     };
-    const versesEnClair = l => C.liste(l.map(v => (v.mode === 'compte' ? `${C.money(v.montant, cur)} sur son compte` : `${C.money(v.montant, cur)} ${v.mode === 'especes' ? 'en' : 'par'} ${NOMS_MODES[v.mode]}`)));
-    const optionsPaiement = () => ({ mode: s.mode, recu: s.mode === 'compte' ? '' : s.recu, remise: s.remise, verses: s.verses, clientId: s.clientId });
+    const versesEnClair = l => C.liste(l.map(v => (v.echange ? `${C.money(v.montant, cur)} de l'article repris` : v.mode === 'compte' ? `${C.money(v.montant, cur)} sur son compte` : `${C.money(v.montant, cur)} ${v.mode === 'especes' ? 'en' : 'par'} ${NOMS_MODES[v.mode]}`)));
+    // (1.390.374) Ce que le client a déjà donné : l'article repris d'un échange d'abord, puis ses paiements.
+    const partsIci = () => C.paiementDEchange(s.panier, company(), { remise: s.remise, verses: s.verses, echange: s.echange });
+    const optionsPaiement = () => {
+      const p = partsIci(), commun = { remise: s.remise, verses: p.verses, clientId: s.clientId, echange: s.echange };
+      return p.couvre ? { ...commun, mode: 'especes', recu: p.recu } : { ...commun, mode: s.mode, recu: s.mode === 'compte' ? '' : s.recu };
+    };
     const drawPaiement = () => {
-      const t = C.totauxDuPanier(s.panier, company(), { recu: '', remise: s.remise, verses: s.verses });
-      const especes = s.mode === 'especes', compte = s.mode === 'compte', fini = s.verses.length > 0 && !t.reste;
+      const p = partsIci();
+      const t = C.totauxDuPanier(s.panier, company(), { recu: '', remise: s.remise, verses: p.verses });
+      if (p.couvre) s.mode = 'especes';
+      const especes = s.mode === 'especes', compte = s.mode === 'compte', fini = p.couvre || (p.verses.length > 0 && !t.reste);
       if (compte) lireCompte();
       const cr = compte && s.clientId ? creditDe(t.reste) : null;
       const dec = C.decimalsFor(cur);
@@ -1113,11 +1165,12 @@ window.SkanCaisse = function (o) {
         </section>
         <section class="ct-payer" aria-label="Encaisser">
           <div class="ct-payer-defile">
-          <div class="ct-apayer"><span>${s.verses.length ? `Reste à payer <small>sur ${C.money(t.netToPay, cur)}</small>` : 'À payer'}</span><b id="cs-a-payer">${C.money(Math.max(0, t.reste), cur)}</b></div>
-          ${s.verses.length ? `<ul class="ct-verses" id="cs-verses" aria-label="Déjà donné">${s.verses.map((v, i) => `<li><span>${h(C.MODES_CAISSE.find(m => m[0] === v.mode)[1])}</span><b>${C.money(v.montant, cur)}</b><button type="button" data-verse="${i}" aria-label="Retirer ${h(versesEnClair([v]))}">×</button></li>`).join('')}</ul>` : ''}
-          <div class="ct-modes cs-modes" role="radiogroup" aria-label="Mode de paiement">${C.MODES_CAISSE.concat(bridge.compteClient ? [['compte', 'Sur son compte']] : []).map(([k, l]) =>
-            `<button type="button" role="radio" aria-checked="${s.mode === k}" class="cs-mode ct-mode${s.mode === k ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>
-          ${fini ? '<div class="ct-autre"><div><b>Tout est donné</b><p>Le client a payé le ticket en entier : valide pour l\'encaisser.</p></div></div>' : compte ? `<div class="ct-autre" id="cs-compte-client"><div>
+          <div class="ct-apayer"><span>${p.couvre ? `À rendre au client <small>la vente fait ${C.money(t.netToPay, cur)}</small>` : p.verses.length ? `Reste à payer <small>sur ${C.money(t.netToPay, cur)}</small>` : 'À payer'}</span><b id="cs-a-payer">${C.money(p.couvre ? p.aRendre : Math.max(0, t.reste), cur)}</b></div>
+          ${s.echange || s.verses.length ? `<ul class="ct-verses" id="cs-verses" aria-label="Déjà donné">${s.echange ? `<li class="repris"><span>Article repris</span><b>${C.money(s.echange.montant, cur)}</b></li>` : ''}${s.verses.map((v, i) => `<li><span>${h(C.MODES_CAISSE.find(m => m[0] === v.mode)[1])}</span><b>${C.money(v.montant, cur)}</b><button type="button" data-verse="${i}" aria-label="Retirer ${h(versesEnClair([v]))}">×</button></li>`).join('')}</ul>` : ''}
+          ${p.couvre ? '' : `<div class="ct-modes cs-modes" role="radiogroup" aria-label="Mode de paiement">${C.MODES_CAISSE.concat(bridge.compteClient ? [['compte', 'Sur son compte']] : []).map(([k, l]) =>
+            `<button type="button" role="radio" aria-checked="${s.mode === k}" class="cs-mode ct-mode${s.mode === k ? ' on' : ''}" data-mode="${k}">${l}</button>`).join('')}</div>`}
+          ${p.couvre ? `<div class="ct-autre"><div><b>L'article repris paie tout</b><p>${p.aRendre ? `Il vaut ${C.money(p.recu, cur)}, la vente fait ${C.money(t.netToPay, cur)} : rends ${C.money(p.aRendre, cur)} au client en espèces.` : 'Il vaut exactement le prix de cette vente : rien à payer, rien à rendre.'}</p></div></div>`
+            : fini ? '<div class="ct-autre"><div><b>Tout est donné</b><p>Le client a payé le ticket en entier : valide pour l\'encaisser.</p></div></div>' : compte ? `<div class="ct-autre" id="cs-compte-client"><div>
             <b>${s.clientId ? `Sur le compte de ${h(nomDuClient(s.clientId))}` : 'Qui doit cette vente ?'}</b>
             <p>${!s.clientId ? 'Choisis le client : la vente part à son nom, et il la paiera plus tard.'
               : (s.compte || {}).refus ? h(s.compte.refus)
@@ -1186,7 +1239,7 @@ window.SkanCaisse = function (o) {
     };
     const majPaiement = () => {
       const especes = s.mode === 'especes';
-      const t = C.totauxDuPanier(s.panier, company(), optionsPaiement());
+      const p = partsIci(), t = C.totauxDuPanier(s.panier, company(), optionsPaiement());
       const motif = motifSession() || C.motifEncaissement(data, company(), s.panier, optionsPaiement());
       if ($('#cs-rendu')) {
         const lu = t.recu != null && isFinite(t.recu);
@@ -1209,9 +1262,9 @@ window.SkanCaisse = function (o) {
       const b = $('#cs-valider');
       b.disabled = !!motif;
       b.textContent = motif ? (t.manque > 0 ? `Il manque ${C.money(t.manque, cur)}` : 'Valider')
-        : s.mode === 'compte' && t.reste ? `Mettre ${C.money(t.reste, cur)} sur son compte` : t.rendu > 0 ? `Valider · rendre ${C.money(t.rendu, cur)}` : s.verses.length && t.reste ? `Valider · ${versesEnClair([{ mode: s.mode, montant: t.reste }])}` : `Valider ${C.money(t.netToPay, cur)}`;
+        : s.mode === 'compte' && t.reste ? `Mettre ${C.money(t.reste, cur)} sur son compte` : t.rendu > 0 ? `Valider · rendre ${C.money(t.rendu, cur)}` : !p.couvre && p.verses.length && t.reste ? `Valider · ${versesEnClair([{ mode: s.mode, montant: t.reste }])}` : `Valider ${C.money(t.netToPay, cur)}`;
       ecranClient('paiement', { recu: especes && t.recu != null && isFinite(t.recu) ? C.money(t.recu, cur) : '', rendu: especes && t.rendu > 0 ? C.money(t.rendu, cur) : '',
-        donne: s.verses.length ? versesEnClair(s.verses) : '', reste: s.verses.length ? C.money(Math.max(0, t.reste), cur) : '' });
+        donne: p.verses.length ? versesEnClair(p.verses) : '', reste: p.verses.length ? C.money(Math.max(0, t.reste), cur) : '' });
     };
     // ---- La monnaie à rendre, en grand ----
     const drawRendu = () => {
@@ -1219,7 +1272,7 @@ window.SkanCaisse = function (o) {
       if (!d) { s.ecran = 'vente'; drawVendre(); return; }
       const ca = d.caisse || {};
       const tt = C.computeTotals(d, company());
-      const parts = C.paiementsDuTicket(d), plusieurs = parts.length > 1;
+      const parts = C.paiementsDuTicket(d).map((p, i) => (ca.echange && !i ? { ...p, echange: true } : p)), plusieurs = parts.length > 1;
       const especes = ca.mode === 'especes' || (plusieurs && ca.recu != null);
       const rendu = especes && Number(ca.rendu) > 0 ? Number(ca.rendu) : 0;
       const modeNom = C.nomDuPaiement(d);
@@ -1229,9 +1282,9 @@ window.SkanCaisse = function (o) {
       const credit = Number(ca.surCompte) || 0;
       $('#cs-body').innerHTML = `<div class="ct-rendu" id="cs-rendu-ecran"><div class="ct-rendu-contenu">
         <span class="ct-ok">${ICONES.ok}</span>
-        <p class="ct-rendu-titre">${credit ? `Sur le compte de ${h(nomDuClient(d.clientId))}` : rendu ? 'Rendre au client' : monnaie ? 'Le compte est juste : rien à rendre' : especes ? 'Encaissé en espèces' : plusieurs ? 'Payé en plusieurs fois : rien à rendre' : `Payé par ${h(modeNom.toLowerCase())} : rien à rendre`}</p>
+        <p class="ct-rendu-titre">${credit ? `Sur le compte de ${h(nomDuClient(d.clientId))}` : rendu ? 'Rendre au client' : monnaie ? 'Le compte est juste : rien à rendre' : especes ? 'Encaissé en espèces' : ca.echange ? 'Échange fait : rien à rendre' : plusieurs ? 'Payé en plusieurs fois : rien à rendre' : `Payé par ${h(modeNom.toLowerCase())} : rien à rendre`}</p>
         ${credit ? `<b class="ct-rendu-montant" id="cs-credit">${C.money(credit, cur)}</b>` : monnaie ? `<b class="ct-rendu-montant" id="cs-a-rendre">${C.money(rendu, cur)}</b>` : `<b class="ct-rendu-montant" id="cs-paye">${C.money(tt.netToPay, cur)}</b>`}
-        <p class="ct-rendu-detail">Ticket ${h(d.number)}${d.caisseHorsLigne ? ' (sans réseau : il partira au serveur au retour du réseau)' : ''} · ${plusieurs ? h(versesEnClair(parts)) : especes && ca.recu != null ? `${C.money(ca.recu, cur)} reçus en espèces sur ${C.money(tt.netToPay, cur)}` : `${h(modeNom)} · ${C.money(tt.netToPay, cur)}`}</p>
+        <p class="ct-rendu-detail">Ticket ${h(d.number)}${d.caisseHorsLigne ? ' (sans réseau : il partira au serveur au retour du réseau)' : ''} · ${plusieurs ? h(versesEnClair(parts)) : especes && ca.recu != null ? `${C.money(ca.recu, cur)} ${ca.echange ? 'de l\'article repris' : 'reçus en espèces'} sur ${C.money(tt.netToPay, cur)}` : `${h(modeNom)} · ${C.money(tt.netToPay, cur)}`}</p>
         <div class="ct-rendu-gestes">
           <button type="button" class="ct-bouton" id="cs-print-last">${ICONES.imprimante} ${bridge.ticketEncaisse ? 'Réimprimer le ticket' : 'Imprimer le ticket'}</button>
           <button type="button" class="ct-bouton" id="cs-voir-ticket">Voir le ticket</button>
@@ -1274,7 +1327,7 @@ window.SkanCaisse = function (o) {
       b.dataset.busy = '1'; b.disabled = true;
       // Le numéro vient du serveur : celui que le moteur vient de prendre sur ce poste se rend.
       const compteurs = JSON.stringify(data.counters || {});
-      const t = C.ticketDeCaisse(avecClients(), company(), s.panier, { mode: s.mode, recu: s.recu === '' ? null : s.recu, verses: s.verses, clientId: s.clientId, remise: s.remise });
+      const t = C.ticketDeCaisse(avecClients(), company(), s.panier, Object.assign(optionsPaiement(), s.recu === '' && !partsIci().couvre ? { recu: null } : {}));
       if (aCrediter) s.compte = null;
       data.counters = JSON.parse(compteurs); t.number = '';
       bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
@@ -1282,9 +1335,9 @@ window.SkanCaisse = function (o) {
         // (plateforme, brique 138) L'application de bureau imprime le ticket encaissé, et ouvre le tiroir pour des espèces.
         if (bridge.ticketEncaisse) {
           Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? nomDuClient(e.clientId) : '', exemple: C.estDemo(data) }),
-            company().caisseLargeur, C.enEspeces(e))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
+            company().caisseLargeur, C.tiroirALaVente(e))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
         }
-        s.panier = []; s.recu = ''; s.verses = []; s.clientId = ''; s.remise = ''; s.dernierId = e.id; garderLaVente();
+        viderLaVente(); s.recu = ''; s.dernierId = e.id; garderLaVente();
         // La monnaie s'affiche en grand ; la vente suivante recommence en espèces.
         s.ecran = 'rendu'; s.mode = 'especes';
         const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';

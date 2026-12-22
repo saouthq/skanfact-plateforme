@@ -241,6 +241,7 @@
     'cs.pied': { t: 'Message en bas du ticket', d: 'Une phrase imprimée à la fin de chaque ticket : un remerciement, tes horaires, ta politique d\'échange. Vide, le ticket dit « Merci de votre visite. »' },
     'cs.nomCaisse': { t: 'Nom de la caisse', d: 'Le nom du compte où arrivent les espèces. Il apparaît dans la Trésorerie, à côté de tes comptes bancaires.' },
     'cs.fond': { t: 'Fond de caisse', d: 'L\'argent déjà dans le tiroir le jour où tu commences : la monnaie pour rendre. Le solde de la caisse part de ce montant, et chaque vente en espèces s\'y ajoute.' },
+    'cs.echange': { t: 'Échange', d: 'Le client rend un article et en prend un autre. « Échanger contre autre chose » reprend l\'article (un avoir), puis ouvre la vente : ce qu\'il a rapporté paie le nouvel article. Plus cher, il complète comme il veut ; moins cher, tu lui rends la différence en espèces. S\'il ne prend rien, « Annuler l\'échange » te dit combien lui rendre.' },
     'cs.modeRendu': { t: 'Rendu en', d: 'Comment tu rends l\'argent : en espèces il sort de la caisse, par carte ou chèque de la banque. Par défaut, le mode du ticket.' },
     'cs.motif': { t: 'Motif', d: 'Facultatif : pourquoi l\'article revient. Il s\'imprime sur l\'avoir et sert à s\'en souvenir.' },
     'cat.photo': { t: 'La photo à la caisse', d: 'Elle remplace les initiales sur la tuile de l\'article : le caissier le reconnaît d\'un coup d\'œil. SkanFact la recadre en carré et la réduit avant de l\'envoyer. Facultatif.' },

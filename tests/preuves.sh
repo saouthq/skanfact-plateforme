@@ -5962,7 +5962,7 @@ prouver "le caissier qui ne voit pas les retours faits sur ses tickets" serveur/
   "      and contenu ->> 'creditOf' in (select cle from tickets)\`" "      and false\`" \
   "$CT"
 prouver "le retour à l'écran qui ne passe pas par le serveur" modules/caisse/ecrans/entreprise/caisse.js \
-  '        void rendreParLeServeur(doc, r, root, close);
+  '        void rendreParLeServeur(doc, r, root, close, echanger);
 ' '' \
   "$CTW"
 prouver "« Mon code de responsable » absent pour la propriétaire" modules/caisse/ecrans/entreprise/caisse.js \
@@ -6880,7 +6880,7 @@ prouver "les places jamais remplies" web/public/plateforme/pont.js \
 # Brique 138 : la caisse imprime par l'agent local (docs/bureau.md, C).
 TB="Nadia règle l'imprimante de son comptoir, encaisse en espèces (ticket et tiroir) puis par carte (ticket seul)"
 prouver "le tiroir s'ouvre pour un ticket payé par carte" modules/caisse/ecrans/entreprise/caisse.js \
-  "company().caisseLargeur, C.enEspeces(e)))" "company().caisseLargeur, true))" \
+  "company().caisseLargeur, C.tiroirALaVente(e)))" "company().caisseLargeur, true))" \
   "$TB"
 prouver "le ticket encaissé ne sort pas tout seul" modules/caisse/ecrans/entreprise/caisse.js \
   '        if (bridge.ticketEncaisse) {' '        if (bridge.ticketEncaisse && false) {' \
@@ -7436,10 +7436,12 @@ prouver "l'article libre au prix arrondi sans un mot" modules/caisse/ecrans/entr
   "            if (!r.exact) toast(\`Aucun prix HT ne donne exactement" "            if (false) toast(\`Aucun prix HT ne donne exactement" \
   "$TAC"
 prouver "la vente mise en attente, perdue" modules/caisse/ecrans/entreprise/caisse.js \
-  "        s.attente = (s.attente || []).concat([{ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() }]);" "        s.attente = s.attente || [];" \
+  "        s.attente = (s.attente || []).concat([Object.assign(laVente(), { le: Date.now() })]);
+        viderLaVente();" "        s.attente = s.attente || [];
+        viderLaVente();" \
   "$TAC"
 prouver "la vente reprise qui efface le ticket en cours" modules/caisse/ecrans/entreprise/caisse.js \
-  "            if (s.panier.length) l.push({ panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, le: Date.now() });
+  "            if (s.panier.length || s.echange) l.push(Object.assign(laVente(), { le: Date.now() }));
 " "" \
   "$TAC"
 prouver "le ticket annulé sans retour en arrière" modules/caisse/ecrans/entreprise/caisse.js \
@@ -37560,7 +37562,7 @@ prouver $'V17P : une part négative acceptée par le serveur' serveur/v10/routes
   $'depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || ' $'' \
   $'le caissier encaisse dans la série des tickets, payé en entier'
 prouver $'V17Q : « Valider » dit le total au lieu de ce qui passe sur la carte' modules/caisse/ecrans/entreprise/caisse.js \
-  $'s.verses.length && t.reste ? `Valider · ${versesEnClair(' $'false ? `Valider · ${versesEnClair(' \
+  $'!p.couvre && p.verses.length && t.reste ? `Valider · ${versesEnClair(' $'false ? `Valider · ${versesEnClair(' \
   $'payer en plusieurs fois : une part en espèces'
 
 # (1.390.368) La remise d'une ligne, « 3* », l'étiquette d'une balance, la vente gardée au rechargement.
@@ -37680,6 +37682,16 @@ prouver $'V18Y : le caissier lit ce que vendent les autres' serveur/caisse/route
 prouver $'V18Z : l\'onglet des chiffres montré au caissier' modules/caisse/ecrans/entreprise/caisse.js \
   $'id !== \'chiffres\' || (fermerDIci() && bridge.auteursDesTickets)' $'id !== \'chiffres\' || bridge.auteursDesTickets' \
   $'Nadia lit les ventes par heure'
+
+# L'échange à la caisse (1.390.374).
+prouver $'V19A un article repris plus cher que la vente ne rend pas la différence' modules/socle/moteur/core-2.js \
+  $'if (montant >= net && !verses.length) return' $'if (false) return' $'moins cher : la vente est payée par l\'article repris'
+prouver $'V19B le tiroir s\'ouvre pour un échange dont la différence part en carte' modules/socle/moteur/core-2.js \
+  $'return !ca.echange ? enEspeces(d)' $'return true ? enEspeces(d)' $'plus cher : l\'article repris est la première part'
+prouver $'V19C la caisse se ferme au milieu d\'un échange' modules/caisse/ecrans/entreprise/caisse.js \
+  $'    if (e) { toast(`Un échange n\'est pas fini' $'    if (false) { toast(`Un échange n\'est pas fini' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
+prouver $'V19D un échange se perd au rechargement de la page' modules/caisse/ecrans/entreprise/caisse.js \
+  $'echange: v.echange || null, attente' $'echange: null, attente' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

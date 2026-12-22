@@ -216,6 +216,8 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 /* Ce que le client a déjà donné, quand il paie en plusieurs fois : chaque part se retire d'un doigt. */
 .ct-verses { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .ct-verses li { display: flex; align-items: center; gap: 10px; padding-inline-start: 14px; border-radius: 12px; background: var(--ct-vert-doux); color: var(--ct-vert-fonce); font-size: 15px; }
+.ct-verses li.repris { padding-inline-end: 14px; min-height: 44px; }
+.ct-echange { color: var(--ct-vert-fonce); font-weight: 600; }
 .ct-verses button { width: 44px; height: 44px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 22px; cursor: pointer; }
 .ct-apayer small { font-weight: 500; font-size: 15px; color: var(--ct-discret); }
 .ct-apayer { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -472,3 +474,10 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .cs-part { width: 30%; min-width: 90px; }
 .cs-barre { display: block; height: 8px; border-radius: 4px; background: var(--sb-trait); overflow: hidden; }
 .cs-barre i { display: block; height: 100%; border-radius: 4px; background: var(--sb-sarcelle); }
+
+/* (1.390.374) À la caisse, un message se lit en haut, sur les onglets : en bas, il cachait « Encaisser » et « Valider », le
+   seul bouton que le caissier touche à chaque vente. */
+@media (min-width: 701px) {
+  body.mode-caisse #toast { bottom: auto; top: 8px; transform: translateX(-50%) translateY(-6px); }
+  body.mode-caisse #toast.show { transform: translateX(-50%) translateY(0); }
+}

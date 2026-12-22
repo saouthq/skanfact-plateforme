@@ -7040,6 +7040,17 @@
   }
   // Ce qui empêche d'encaisser — la MÊME fonction pour le bouton éteint et pour le refus (9.4.5).
   const MOTIF_SANS_BANQUE = 'Aucun compte bancaire : la carte et le chèque arrivent sur ta banque, pas dans le tiroir. Crée ton compte bancaire, ou encaisse en espèces.';
+  // (1.390.374) L'échange : l'article repris a son avoir (l'argent sort en espèces sur le papier) et le client choisit autre
+  // chose ; ce qu'il a rapporté est la première part du ticket suivant, en espèces : le tiroir ne bouge que de la différence.
+  // Rapporté plus que la vente (`couvre`) : le ticket est payé par ce qu'il a rapporté, et la monnaie se rend.
+  function paiementDEchange(lignes, company, opts) {
+    const o = opts || {}, verses = o.verses || [];
+    const montant = round3(Number((o.echange || {}).montant) || 0);
+    if (!(montant > 0)) return { verses, couvre: false, aRendre: 0 };
+    const net = totauxDuPanier(lignes, company, { remise: o.remise }).netToPay;
+    if (montant >= net && !verses.length) return { verses: [], couvre: true, recu: montant, aRendre: round3(montant - net) };
+    return { verses: [{ mode: 'especes', montant, echange: true }].concat(verses), couvre: false, aRendre: 0 };
+  }
   function motifEncaissement(data, company, lignes, opts) {
     const o = opts || {};
     const ls = (lignes || []).filter(l => (Number(l.qty) || 0) !== 0);
@@ -7102,8 +7113,8 @@
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
       // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
-      caisse: { ...(surCompte ? { surCompte, comptant: t.verse } : {}), mode: surCompte && !parts.length ? 'compte' : surCompte || parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
-      payments: parts.map(p => ({ id: uid(), date: jour, amount: p.montant, method: p.mode, accountId: compteDuMode(data, p.mode) || '', reference: '', note: 'Encaissé en caisse' }))
+      caisse: { ...((o.echange || {}).avoir ? { echange: { avoir: o.echange.avoir, montant: round3(Number(o.echange.montant) || 0) } } : {}), ...(surCompte ? { surCompte, comptant: t.verse } : {}), mode: surCompte && !parts.length ? 'compte' : surCompte || parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
+      payments: parts.map((p, i) => ({ id: uid(), date: jour, amount: p.montant, method: p.mode, accountId: compteDuMode(data, p.mode) || '', reference: '', note: !i && (o.echange || {}).avoir ? `Échange, avoir ${o.echange.avoir}` : 'Encaissé en caisse' }))
     };
     return doc;
   }
@@ -7123,6 +7134,11 @@
   const nomDuMode = m => m === 'compte' ? 'Sur son compte' : (MODES_CAISSE.find(x => x[0] === m) || PAYMENT_METHODS.find(x => x[0] === m) || [null, ''])[1];
   function nomDuPaiement(d) { return [...new Set(paiementsDuTicket(d).map(p => nomDuMode(p.mode)).filter(Boolean))].join(' + '); }
   const enEspeces = d => paiementsDuTicket(d).some(p => p.mode === 'especes');
+  // Le tiroir s'ouvre pour des espèces qui bougent vraiment : pas pour un échange dont la différence est nulle ou part en carte.
+  const tiroirALaVente = d => {
+    const ca = (d || {}).caisse || {};
+    return !ca.echange ? enEspeces(d) : ca.recu != null && paiementsDuTicket(d).length === 1 ? Number(ca.rendu) > 0 : paiementsDuTicket(d).slice(1).some(p => p.mode === 'especes');
+  };
   // Les tickets d'un jour, et ce que le tiroir doit contenir le soir : le bilan de fin de journée
   // (le « Z » des caisses enregistreuses). Un ticket remboursé par un avoir compte au jour du
   // remboursement : l'argent est sorti ce jour-là.
@@ -7304,7 +7320,7 @@
     const ca = d.caisse || {};
     // Chaque paiement sur sa ligne ; en espèces, ce que le client a donné, puis la monnaie rendue.
     const parts = paiementsDuTicket(d), dernier = parts.length - 1;
-    const payes = parts.map((p, i) => [nomDuMode(p.mode) || 'Payé', i === dernier && p.mode === 'especes' && ca.recu != null ? ca.recu : p.montant == null ? t.netToPay : p.montant]);
+    const payes = parts.map((p, i) => [!i && ca.echange ? `Article repris (avoir ${ca.echange.avoir})` : nomDuMode(p.mode) || 'Payé', i === dernier && p.mode === 'especes' && ca.recu != null ? ca.recu : p.montant == null ? t.netToPay : p.montant]);
     const tva = Object.keys(t.vatByRate).map(Number).filter(r => t.vatByRate[r].base).sort((a, b) => a - b);
     const pied = String(co.caissePied || '').trim() || 'Merci de votre visite.';
     return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(d.number || 'Ticket')}</title><style>
@@ -8199,7 +8215,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementDEchange, paiementsDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

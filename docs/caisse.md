@@ -581,6 +581,26 @@ bilan du jour. Le serveur ne donne que le nom de qui a fait chaque ticket (`GET 
 
 Tests : `tests/moteur/chiffres-comptoir-1390-373.test.ts`, `tests/web/caisse-chiffres-1390-373.test.ts` ; preuves V18W à V18Z.
 
+## L'échange (1.390.374, 22/12/2026)
+
+Le client rapporte un article et en prend un autre. Dans « Rendre un article », le bouton **« Échanger contre autre chose »**
+reprend l'article (un avoir, comme pour un remboursement, avec le code d'un responsable si le caissier n'en est pas un), puis
+ouvre la vente. Ce que l'article vaut est la première part du ticket suivant (`paiementDEchange`) :
+
+- **plus cher** : « Encaisser le reste », par le moyen que le client veut ;
+- **moins cher** : l'article repris paie tout, l'écran dit combien rendre en espèces ;
+- **rien ne lui plaît** : « Annuler l'échange » dit combien rendre, et le tiroir s'ouvre.
+
+Sur le papier, l'argent de l'avoir sort en espèces et revient aussitôt au ticket suivant : le tiroir ne bouge que de la
+différence, et le Z tombe juste sans règle nouvelle au serveur. Le ticket imprimé nomme l'avoir (« Article repris »). Le tiroir
+électrique ne s'ouvre que si des espèces bougent vraiment (`tiroirALaVente`) ; il s'ouvre aussi, désormais, pour un
+remboursement en espèces. L'échange survit à un rechargement et peut attendre comme une vente ; la caisse ne se ferme pas tant
+qu'il en reste un. L'échange demande la caisse ouverte sur l'appareil et un compte de caisse.
+
+À la caisse, les messages se lisent désormais en haut : en bas, ils cachaient « Encaisser » et « Valider ».
+
+Tests : `tests/moteur/echange-1390-374.test.ts`, `tests/web/caisse-echange-1390-374.test.ts` ; preuves V19A à V19D.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
