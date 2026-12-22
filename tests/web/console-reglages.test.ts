@@ -333,6 +333,23 @@ describe('les réglages de la plateforme, à la souris', () => {
     // « Ce qui peut s'ajouter à l'offre » est replié tant que l'entreprise ne dépasse pas son offre (1.118.0) : il s'ouvre.
     await cliquer(c.locator('#abo-plus > summary'));
     expect(net(await c.locator('#abo-plus li[data-option="caisse"] .abo-plus-quoi').innerText())).toBe('Une caisse de plus Essentiel en comprend une ; Complet, deux.');
+    // (1.390.364) La caisse « arrive bientôt » : la page ne la vend plus, ni dans les cartes, ni en plus, ni à venir.
+    // L'état des modules arrive avec le compte (`/moi`), comme quand la direction la laisse « à venir ».
+    await c.route(/\/v1\/moi$/, async (r) => {
+      const rep = await r.fetch(), m = await rep.json() as { entreprises?: { modules?: Record<string, unknown> }[] };
+      (m.entreprises ?? []).forEach((e) => { e.modules = { ...e.modules, aVenir: ['caisse'] }; });
+      await r.fulfill({ response: rep, json: m });
+    });
+    await c.reload();
+    await cliquer(c.locator('#set-tabs [data-tab="abonnement"]'));
+    await c.locator('#abo-offres .abo-inclus').first().waitFor({ timeout: 15_000 });
+    const lesOffres = net(await c.locator('#abo-offres').innerText());
+    expect(lesOffres).not.toMatch(/\bcaisses?\b/i);
+    expect(lesOffres).not.toContain('Un changement annoncé'); // le seul annoncé parlait des caisses
+    await cliquer(c.locator('#abo-plus > summary'));
+    expect(await c.locator('#abo-plus li').evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.option))).toEqual(['etablissement', 'salarie', 'module_paie', 'module_compta']);
+    expect(net(await c.locator('#abo-plus .abo-plus-tete p').innerText())).toMatch(/^Un établissement ou un salarié de plus/);
+    await c.screenshot({ path: path.join(RACINE, 'dist/photos', 'abonnement-sans-caisse.png'), fullPage: true });
     await fermer(c);
     // Retiré avant sa date : il quitte la grille ; le journal dit sur quoi, de quoi à quoi.
     await cliquer(venir.getByRole('button', { name: 'Le retirer avant sa date…' }));

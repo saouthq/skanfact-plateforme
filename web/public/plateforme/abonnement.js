@@ -96,13 +96,18 @@
   // (1.390.99, NCONS-4) « la paie, la comptabilité complète et le stock » : une virgule avant le dernier, jamais « et … et ».
   const enListe = (ms) => { const n = ms.map((m) => MODULES[m] || m); return n.length > 1 ? `${n.slice(0, -1).join(', ')} et ${n[n.length - 1]}` : n.join(''); };
 
+  // (1.390.364, décision de Skander du 22/12/2026) L'offre ne vend pas ce que l'écran dit « arrive bientôt » : tant que la
+  // caisse n'est pas ouverte (`__aVenir`, l'état des modules réglé dans la console), ni les cartes, ni les ajouts, ni les
+  // changements annoncés n'en parlent. Le jour où elle s'ouvre, elle y revient d'elle-même.
+  const caisseAVenir = () => (Array.isArray(w.__aVenir) ? w.__aVenir : []).includes('caisse');
+
   // Les lignes d'une carte : les fonctions de l'offre, puis ce qu'elle compte. Un nombre inconnu ne se dit pas.
   /** @param {string} k @param {Contenu} c @param {Contenu} [essentiel] */
   function inclusDe(k, c, essentiel) {
     const caisses = nombreDe(c.caisses), etab = nombreDe(c.etablissements), salaries = nombreDe(c.salaries);
     const paie = c.paie === 1 ? `La paie${salaries !== null ? `, jusqu'à ${compte(salaries, 'salarié', 'salariés')}` : ''}` : '';
     const compta = c.compta === 1 ? 'La comptabilité complète' : '';
-    const lesCaisses = caisses === null ? '' : caisses === 0 ? 'Pas de caisse au comptoir' : majuscule(`${compte(caisses, 'caisse', 'caisses', true)} au comptoir`);
+    const lesCaisses = caisses === null || caisseAVenir() ? '' : caisses === 0 ? 'Pas de caisse au comptoir' : majuscule(`${compte(caisses, 'caisse', 'caisses', true)} au comptoir`);
     const equipe = `Des utilisateurs sans limite${etab === null ? '' : `, ${etab === 0 ? 'sans établissement' : compte(etab, 'établissement', 'établissements')}`}`;
     // (1.388.78) Le stock et la trésorerie se règlent par offre : une offre qui ne les comprend pas ne les annonce pas, et
     // Complet les nomme quand Essentiel ne les a pas.
@@ -122,7 +127,7 @@
   /** @param {{ quoi: string, nombre: number, aPartirDu: string }} v */
   function changementEnClair(v) {
     const n = v.nombre;
-    const quoi = v.quoi === 'caisses' ? (n === 0 ? 'plus aucune caisse comprise' : `${compte(n, 'caisse', 'caisses', true)} comprise${n > 1 ? 's' : ''}`)
+    const quoi = v.quoi === 'caisses' ? (caisseAVenir() ? '' : n === 0 ? 'plus aucune caisse comprise' : `${compte(n, 'caisse', 'caisses', true)} comprise${n > 1 ? 's' : ''}`)
       : v.quoi === 'etablissements' ? (n === 0 ? 'plus aucun établissement compris' : `${compte(n, 'établissement', 'établissements')} compris`)
         : v.quoi === 'salaries' ? `la paie compte jusqu'à ${compte(n, 'salarié', 'salariés')}`
           : v.quoi === 'stock' ? (n === 1 ? 'le stock compris' : 'le stock n\'est plus compris')
@@ -484,5 +489,5 @@
   }
 
   w.SkanAbonnement = { licence, pastille, bandeau, dessiner, etatEnClair, montant, OFFRES, volontaire, aAmener: '',
-    _: { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
+    _: { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
 })();

@@ -30,6 +30,22 @@ describe('les textes de l\'abonnement', () => {
     expect(net(A.etatEnClair({ ...actif, jours: 164 }, { relances }, { rappels: [] }).texte)).toBe('Encore 164 jours. Un rappel partira par e-mail 15 jours avant l\'échéance.');
   });
 
+  it('(1.390.364) la caisse qui « arrive bientôt » n\'est promise par aucune offre ; ouverte, elle y revient', () => {
+    const { inclusDe, changementEnClair } = (fenetre.SkanAbonnement as { _: { inclusDe: (k: string, c: unknown, e?: unknown) => string[]; changementEnClair: (v: unknown) => string } })._;
+    const c = { caisses: 2, etablissements: 2, salaries: 20, paie: 1, compta: 1, stock: 1, pilotage: 1 };
+    const venir = { quoi: 'caisses', nombre: 3, aPartirDu: '2027-02-01' };
+    const tout = () => [...inclusDe('essentiel', { ...c, caisses: 1 }), ...inclusDe('complet', c, c), changementEnClair(venir)].join(' | ');
+    expect(tout()).toContain('Une caisse au comptoir');
+    expect(tout()).toContain('Deux caisses au comptoir');
+    fenetre.__aVenir = ['caisse'];
+    expect(tout()).not.toMatch(/caisse/i);
+    // Un nombre à zéro ne dit pas non plus « Pas de caisse » : la ligne se tait ; le reste de l'offre ne bouge pas.
+    expect(inclusDe('essentiel', { ...c, caisses: 0 }).join()).not.toMatch(/caisse/i);
+    expect(inclusDe('complet', c, c)).toEqual(['Tout Essentiel', 'La paie, jusqu\'à vingt salariés', 'La comptabilité complète', 'Des utilisateurs sans limite, deux établissements']);
+    delete fenetre.__aVenir;
+    expect(tout()).toContain('trois caisses comprises');
+  });
+
   it('ce qui rouvre : choisir, régler, ou attendre la facture ; une entreprise suspendue nous écrit', () => {
     const seule = { etat: 'lecture_seule', depuis: '2026-10-20', raison: 'essai_termine' };
     expect(net(A.etatEnClair(seule, {}, {}).texte)).toContain('Choisis ton offre : ta facture arrive ici, et dès qu\'elle est réglée, tout se rouvre, tel que tu l\'as laissé.');

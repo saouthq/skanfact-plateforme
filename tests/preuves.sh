@@ -37532,6 +37532,14 @@ prouver $'V17H : le fichier efface les prix qu il ne connaît pas' modules/socle
   $'return p == null ? x : { itemId: x.itemId, prix: p }; })' $'return { itemId: x.itemId, prix: p == null ? \'\' : p }; })' \
   $'fin proche, liste qui passe avant'
 
+# (1.390.364, décision de Skander) La caisse qui « arrive bientôt » n'est plus vendue par les offres.
+prouver $'V17I : l offre promet une caisse qui arrive bientôt' web/public/plateforme/abonnement.js \
+  $'caisses === null || caisseAVenir() ?' $'caisses === null ?' \
+  $'n\'est promise par aucune offre'
+prouver $'V17J : une caisse de plus se vend avant d être ouverte' web/public/plateforme/abonnement-page.js \
+  $'if (l.option === \'caisse\' && caisseAVenir() && !auj.plus) return \'\';' $'' \
+  $'ce que chaque offre comprend : préparé avec son aperçu'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

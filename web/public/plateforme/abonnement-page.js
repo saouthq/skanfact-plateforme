@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
-  const { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
+  const { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
   // Les types que la page partage avec abonnement.js (un script ne voit pas ceux d'un autre) : recopiés, sans effet au chargement.
   /** @typedef {{ aujourdhui?: string, etat: 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors', jusquAu?: string, jours?: number,
    *   offre?: string, periodicite?: string, resilie?: boolean, echeance?: string, lectureSeuleLe?: string, apresEssai?: boolean,
@@ -378,7 +378,7 @@
     const prixDe = (offre, periodicite) => (a.prix.find((p) => p.offre === offre && p.periodicite === periodicite) || {}).montantHt;
     // Ce que chaque offre comprend aujourd'hui, et ce qui changera (0105).
     const contenus = (a.contenu && a.contenu.duJour) || {};
-    const changements = (a.contenu && a.contenu.aVenir) || [];
+    const changements = ((a.contenu && a.contenu.aVenir) || []).filter((/** @type {any} */ v) => !!changementEnClair(v));
     // Les prix à venir (0103) : chacun se dit sous le prix d'aujourd'hui dès qu'il est préparé, à l'année puis au mois ;
     // sur la carte d'une offre, ensuite, ce qu'elle comprendra (0105), par date.
     /** @param {string} quoi */
@@ -456,6 +456,8 @@
       // Un module que les deux offres contiennent ne s'achète pas seul : sa ligne se tait.
       if ((!an && !mois) || (!l.compte && !compris)) return '';
       const auj = aujourdhui(l);
+      // Pas encore ouverte, la caisse ne se propose pas ; celle qui se compterait déjà en plus, elle, se dit toujours.
+      if (l.option === 'caisse' && caisseAVenir() && !auj.plus) return '';
       return `<li data-option="${l.option}"><span class="abo-plus-quoi"><b>${esc(l.nom)}</b>${compris ? `<span>${esc(compris)}</span>` : ''}${auj.texte ? `<span class="abo-plus-auj${auj.plus ? ' en-plus' : ''}">${esc(auj.texte)}</span>` : ''}</span>
         <span class="abo-plus-prix">${an ? `<b>${esc(montant(an, mm))} HT par an</b>` : ''}${mois ? `<span>${an ? 'ou ' : ''}${esc(montant(mois, mm))} HT par mois</span>` : ''}${annonces(l.option).map((t) => `<span class="abo-plus-avenir">${esc(t)}</span>`).join('')}</span></li>`;
     }).join('');
@@ -532,7 +534,7 @@
         ${pasDeChoix}
         ${enPlus ? `<details class="abo-plus" id="abo-plus"${/class="abo-plus-auj en-plus"/.test(enPlus) ? ' open' : ''}>
           <summary class="abo-plus-tete"><h4>Ce qui peut s'ajouter à l'offre</h4>
-            <p>Une caisse, un établissement ou un salarié de plus, un module acheté seul : compté le jour où ta facture se prépare, pour la période qu'elle paie. Ton équipe, elle, n'a pas de limite.</p></summary>
+            <p>${caisseAVenir() ? 'Un' : 'Une caisse, un'} établissement ou un salarié de plus, un module acheté seul : compté le jour où ta facture se prépare, pour la période qu'elle paie. Ton équipe, elle, n'a pas de limite.</p></summary>
           <ul class="abo-plus-liste">${enPlus}</ul>
         </details>` : ''}
       </div>
