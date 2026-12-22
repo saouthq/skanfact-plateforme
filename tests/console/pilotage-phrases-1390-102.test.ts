@@ -9,7 +9,7 @@ const lire = (f: string) => fs.readFileSync(f, 'utf8');
 
 describe('1.390.102 — les phrases du pilotage', () => {
   it('un simple trop-perçu ne parle pas d\'avoir ; « après l\'avoir » seulement quand un avoir a crédité la facture (NCONS-7)', () => {
-    const a = lire('web/public/plateforme/abonnement.js');
+    const a = lire('web/public/plateforme/abonnement-page.js');
     expect(a).toContain("payés en trop${Number(p.credite || 0) > 0 ? ' après l\\'avoir' : ''} : SkanFact te les doit");
     expect(a).not.toContain("payés en trop après l'avoir : SkanFact");
   });
