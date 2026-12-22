@@ -56,6 +56,7 @@ describe('les e-mails habillés', () => {
       // Rien n'est resté à remplir, et le pied est là.
       expect(html, e.cle).not.toContain('{{');
       expect(vu, e.cle).toContain(rendre(t('courriel.pied_marque'), 'fr'));
+      expect(vu, `${e.cle} : la caisse n'est pas encore ouverte`).not.toMatch(/la gestion, la caisse/);
     }
     const code = habiller(courriel(ENVOIS[1] ?? { cle: '' }));
     expect(code).toMatch(/<div class="sf-code"[^>]*>482&nbsp;915<\/div>/);

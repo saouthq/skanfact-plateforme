@@ -161,7 +161,8 @@ declarerTextes({
   // le lien de secours sous le bouton, et le pied, fixe. {site} devient le lien vers la page de contact.
   'courriel.bouton': 'Ouvrir le lien',
   'courriel.lien_secours': 'Le bouton ne s\'ouvre pas ? Copie ce lien dans ton navigateur :',
-  'courriel.pied_marque': 'SkanFact — la gestion, la caisse et la comptabilité des entreprises tunisiennes.',
+  // (1.390.365, décision de Skander du 22/12/2026) Sans « la caisse » tant qu'elle « arrive bientôt » ; à remettre à son ouverture.
+  'courriel.pied_marque': 'SkanFact — la gestion et la comptabilité des entreprises tunisiennes.',
   'courriel.pied_reponses': 'Cette adresse ne lit pas les réponses : pour nous écrire : {site}.',
   'mot_de_passe.trop_court': 'ton mot de passe doit faire au moins {min} caractères',
   'mot_de_passe.vole': 'ce mot de passe figure dans une liste de mots de passe déjà volés : choisis-en un autre',
