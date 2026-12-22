@@ -111,8 +111,12 @@ describe('le lot débutant (1), à la souris', () => {
     // Le matricule complet, « Enregistrer » : le bandeau ne parle plus du matricule, sans recharger la page.
     await libererMatricule(inject('pgAdmin'), '2345678C/A/M/000');
     await p.locator('#pf input[name=matricule]').fill('2345678C/A/M/000');
+    // (1.390.379) Le bandeau suit déjà la frappe : le RIB reste à dire, puis plus rien ; à l'enregistrement, il s'en va.
+    await expect.poll(async () => net(await p.locator('#set-manque-zone').innerText())).toMatch(/Il manque 1 information : le RIB/);
+    await p.locator('#pf input[name=rib]').fill('07040005810111129653');
+    await expect.poll(async () => net(await p.locator('#set-manque-zone').innerText())).toContain('Il ne manque plus rien');
     await p.locator('#save').click();
-    await expect.poll(async () => net(await p.locator('#set-manque-zone').innerText())).not.toContain('matricule');
+    await expect.poll(async () => net(await p.locator('#set-manque-zone').innerText())).toBe('');
     expect(await ficheAJour()).toBe(true);
     await p.screenshot({ path: path.join(PHOTOS, 'debutant-1-fiche.png') });
 

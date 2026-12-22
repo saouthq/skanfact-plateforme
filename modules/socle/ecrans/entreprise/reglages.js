@@ -680,6 +680,9 @@
     const degager = () => {
       const sb = $('#save-bar'), el = document.activeElement;
       if (!sb || sb.hidden || !el || !pf.contains(el) || sb.contains(el)) return;
+      // Un bouton ou une coche qu'on presse à la souris ne bouge pas : la page partait entre l'appui et le relâchement, et le
+      // clic se perdait. Un champ où l'on écrit, ou ce qu'on atteint au clavier, si.
+      if (!el.matches(':focus-visible')) return;
       // Dessous aussi : la bande qui dépasse sous la barre ne montre pas un champ.
       const dessous = () => el.getBoundingClientRect().bottom - sb.getBoundingClientRect().top;
       if (dessous() <= 0) return;

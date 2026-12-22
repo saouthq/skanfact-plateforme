@@ -4551,7 +4551,7 @@
       </div>
       ${metierCommence() && !commercial ? pas : ''}
       <div class="a-deux"><div class="a-g">
-        ${todoPanel(metierCommence() && !commercial && pasEnCours)}
+        ${todoPanel(pasEnCours)}
         ${commercial || !voitFactures ? '' : `<div class="panel a-graph"><div class="a-bloc-t"><h2>Facturé et encaissé, 12 mois ${info('dash.chart')}</h2><span class="small muted">${year} : ${nb(sumHT(ofYear))} ${h(cur)} HT · ${nb(sumTTC(ofYear))} TTC, avoirs déduits</span></div>
           ${duGraphique ? `<div class="legend"><span><i class="cl-fac"></i>Facturé HT, avoirs déduits</span><span><i class="cl-enc"></i>Encaissé</span><span class="unite">en ${h(cur === 'TND' || cur === 'DT' ? 'dinars' : cur)}</span></div><div class="a-g-zone">${barChart(series, true)}<div class="bulle-g" id="a-bulle" hidden></div></div>`
           : '<p class="small muted">Ce graphique se remplira tout seul : une barre verte par mois facturé, une barre bleue par mois encaissé. L\'écart entre les deux, c\'est ce qu\'on te doit.</p>'}

@@ -250,6 +250,11 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
       { collection: 'documents', cle: 'f9', rang: 0, revision: null, contenu: { id: 'f9', type: 'facture', number: '', status: 'brouillon', date: '2026-10-11', dueDate: '2026-11-11', clientId: 'c1', createdAt: 6,
         subject: 'Clés', lines: [{ label: 'Clés', description: '', qty: n('1'), unit: '', unitPrice: n('10.000'), vatRate: 19 }], discountRate: 0, withholdingRate: 0, applyStamp: true, stampFee: 1,
         notes: '', currency: 'DT', regimeTva: 'reel', payments: [] } },
+      // (1.390.382) Une facture de fournisseur en retard : une ligne qui PRESSE, quel que soit le jour. Le 23/12/2026, la TVA du 28
+      // passait sous cinq jours, sa ligne prenait un second vert, et le parcours tombait chaque mois à la même date.
+      { collection: 'suppliers', cle: 's9', rang: 0, revision: null, contenu: { id: 's9', name: 'Quincaillerie du Sahel' } },
+      { collection: 'purchases', cle: 'a9', rang: 0, revision: null, contenu: { id: 'a9', kind: 'facture', supplierId: 's9', number: 'QS-12', date: '2026-10-01', dueDate: '2026-10-15', currency: 'DT', exchangeRate: 1, fees: 0,
+        withholdingRate: 0, tvaRecuperable: true, lines: [{ label: 'Serrures', qty: n('1'), unitPrice: n('40.000'), vatRate: 19, destination: 'charge', deductible: true }], payments: [] } },
     ] });
     expect(pose.statut, JSON.stringify(pose.corps)).toBe(200);
     await p.reload();
@@ -260,6 +265,7 @@ describe('la coquille : accueil, recherche, paramètres, modules (1.387.75)', ()
     expect(await p.locator('#view [data-todo].btn-primary').count()).toBe(0);
     // La liste porte au moins une ligne à geste : sans elle, « aucun vert dans À faire » ne prouverait rien.
     expect(await p.locator('#view [data-todo]').count()).toBeGreaterThan(0);
+    expect(await p.locator('#view .lvl-danger [data-todo], #view .lvl-warn [data-todo]').count()).toBeGreaterThan(0);
     // Le nom long de l'entreprise se lit en entier au survol de l'en-tête.
     await expect.poll(async () => String(await p.locator('#brand-btn').getAttribute('title')), { timeout: 10_000 }).toContain('Quincaillerie du Port de Sfax et de sa Région SARL');
     // Un commerce dont la caisse est « à venir » garde quatre gestes dans « Créer », sans deux fois la même touche.

@@ -204,6 +204,19 @@ describe('les remarques du tournage sur les Réglages (1.390.379)', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'remarques-4-rib.png') });
     expect(await haut()).toBe(h0);
     await expect.poll(async () => net(await zone.innerText())).toMatch(/Il ne manque plus rien/);
+    // Un bouton à moitié sous la barre, pressé à la souris sur ce qui dépasse : la page ne bouge pas, le clic arrive.
+    const lien = p.locator('#p-banque [data-vers-champ]');
+    const pose = await lien.evaluate((e) => {
+      const m = document.querySelector('main') as HTMLElement, barre = document.querySelector('#save-bar') as HTMLElement;
+      m.scrollTop = 0;
+      for (let i = 0; i < 900 && e.getBoundingClientRect().top + 4 > barre.getBoundingClientRect().top; i++) m.scrollTop += 2;
+      const r = e.getBoundingClientRect(); return { x: r.left + 8, y: r.top + 1.5, couvert: r.bottom > barre.getBoundingClientRect().top, st: m.scrollTop };
+    });
+    expect(pose.couvert).toBe(true);
+    await p.mouse.move(pose.x, pose.y); await p.mouse.down(); await p.waitForTimeout(60);
+    expect(await p.evaluate(() => (document.querySelector('main') as HTMLElement).scrollTop)).toBe(pose.st);
+    await p.mouse.move(5, 5); await p.mouse.up();
+    await rib.click();
     // Chaque champ de la page, pris au clavier : jamais sous la barre.
     for (let i = 0; i < 14; i++) { await p.keyboard.press('Shift+Tab'); expect(await couvert(), `champ ${i}`).toBe(false); }
     await p.locator('#save').click();

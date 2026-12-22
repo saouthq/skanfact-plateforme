@@ -37783,6 +37783,10 @@ prouver $'V20T l\'IBAN ne suit pas le RIB qu\'on tape' modules/socle/ecrans/entr
   $'pf.addEventListener(\'input\', majIban); majIban();' $'majIban();' $'le RIB tapé donne l\'IBAN'
 prouver $'V20U le SWIFT se range comme il est tapé' modules/socle/ecrans/entreprise/reglages.js \
   $'v.bic = String(v.bic || \'\').replace(/\\s/g, \'\').toUpperCase();' $'v.bic = String(v.bic || \'\');' $'le RIB tapé donne l\'IBAN'
+prouver $'V20V presser un bouton près de la barre fait bouger la page' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (!el.matches(\':focus-visible\')) return;' $'' $'le matricule se lit dans la police du texte'
+prouver $'V20W un second bouton vert sur l\'accueil d\'une entreprise qui n\'a qu\'un brouillon' modules/socle/ecrans/entreprise/app-1.js \
+  $'        ${todoPanel(pasEnCours)}' $'        ${todoPanel(metierCommence() && !commercial && pasEnCours)}' $'l\'accueil d\'une entreprise neuve n\'a qu\'un vert'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
