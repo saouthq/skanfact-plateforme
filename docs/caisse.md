@@ -518,12 +518,23 @@ contrepartie d'une dépense du tiroir (elle attend dans « Autre sortie », à r
 Tests : `tests/v10/caisse-tiroir-1390-369.test.ts`, `tests/moteur/caisse-tiroir-1390-369.test.ts`,
 `tests/web/caisse-tiroir-1390-369.test.ts` ; preuves V17W à V18E.
 
+## Les photos (1.390.370, 22/12/2026)
+
+La fiche d'un article porte une **photo** (« Photo à la caisse », là où la caisse s'ouvre) : elle remplace les initiales de sa
+tuile. Le poste la recadre en carré et la réduit à 240 points (quelques Ko) **avant** de l'envoyer, puis la dépose comme une
+pièce jointe (`photo-article.jpg`) ; la fiche garde son identifiant (`photo`). La caisse les demande par lots de 60, par la clé
+des articles (`GET /caisse/photos`) : jamais avec l'ouverture du dossier, ni un autre fichier qu'une photo d'article. Sur « mon
+ordinateur », elles se gardent dans la réserve du navigateur pour le hors-ligne, effacée avec le reste à la déconnexion.
+
+Test : `tests/web/caisse-photos-1390-370.test.ts` ; preuves V18F à V18H.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
 : rien de plus. À la fermeture, avec le total compté, le détail du comptage s'il est donné (chaque coupure et son
 nombre, 05/10/2026). Avec un article du Catalogue, sa famille (05/10/2026). Le drapeau « prix TTC » du ticket et de l'avoir
 de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026).
+Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests

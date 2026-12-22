@@ -6,6 +6,58 @@
   'use strict';
   const w = /** @type {any} */ (window);
   if (!w.skanfact) return;
+  // (1.390.370 ; docs/caisse.md, « Les photos ») La photo d'un article : réduite ICI à un carré de 240 points (quelques Ko, au
+  // lieu des 4 Mo d'un téléphone), puis déposée. Les tuiles les demandent par lots ; une photo lue se garde le temps de la page,
+  // et sur « mon ordinateur » dans la réserve du navigateur : elle revient sans réseau.
+  const COTE = 240;
+  /** @type {Map<string, string>} */ const photosLues = new Map();
+  const RESERVE = 'skanfact-photos';
+  const reserve = async () => (w.SkanPoste?.garde?.() && 'caches' in window ? caches.open(RESERVE).catch(() => null) : null);
+  /** @param {string} photo */
+  const cleDePhoto = (photo) => new URL(`/photo-article/${photo}`, location.origin).href;
+  w.skanfact.choisirPhotoArticle = () => new Promise((ok, ko) => {
+    const i = document.createElement('input');
+    i.type = 'file'; i.accept = 'image/jpeg,image/png,image/webp'; i.hidden = true;
+    i.oncancel = () => { i.remove(); ok(null); };
+    i.onchange = async () => {
+      const f = i.files?.[0]; i.remove();
+      if (!f) { ok(null); return; }
+      try {
+        const img = await createImageBitmap(f).catch(() => { throw new Error(`« ${f.name} » ne se lit pas comme une photo : choisis une image JPEG, PNG ou WebP.`); });
+        const c = document.createElement('canvas'); c.width = COTE; c.height = COTE;
+        const cote = Math.min(img.width, img.height), dessin = c.getContext('2d');
+        if (!dessin) throw new Error('Ce navigateur ne sait pas réduire la photo.');
+        // Un fond blanc : un détourage transparent deviendrait noir en JPEG.
+        dessin.fillStyle = '#fff'; dessin.fillRect(0, 0, COTE, COTE);
+        dessin.drawImage(img, (img.width - cote) / 2, (img.height - cote) / 2, cote, cote, 0, 0, COTE, COTE);
+        const blob = await new Promise((fait) => c.toBlob(fait, 'image/jpeg', 0.82));
+        const [fiche] = await w.skanfact.addAttachments('', [new File([/** @type {Blob} */ (blob)], 'photo-article.jpg', { type: 'image/jpeg' })]);
+        photosLues.set(fiche.file, c.toDataURL('image/jpeg', 0.82));
+        ok(fiche.file);
+      } catch (e) { ko(e); }
+    };
+    document.body.append(i);
+    i.click();
+  });
+  // Les photos de ces articles, par identifiant de photo ; celles qui ne viennent pas (sans réseau) manquent, sans erreur.
+  w.skanfact.photosArticles = async (/** @type {{ id: string, photo?: string }[]} */ articles) => {
+    const avec = articles.filter((a) => a.photo);
+    let manquent = avec.filter((a) => !photosLues.has(String(a.photo)));
+    const r = manquent.length ? await reserve() : null;
+    if (r) {
+      await Promise.all(manquent.map(async (a) => { const lue = await r.match(cleDePhoto(String(a.photo))).catch(() => null); if (lue) photosLues.set(String(a.photo), await lue.text()); }));
+      manquent = manquent.filter((a) => !photosLues.has(String(a.photo)));
+    }
+    if (manquent.length) {
+      const lues = await w.Socle.porte('pont').appel('GET', `/caisse/photos?articles=${manquent.map((a) => encodeURIComponent(a.id)).join(',')}`).catch(() => ({ photos: [] }));
+      for (const l of lues.photos) {
+        const adresse = `data:${l.type};base64,${l.contenu}`;
+        photosLues.set(l.photo, adresse);
+        if (r) void r.put(cleDePhoto(l.photo), new Response(adresse)).catch(() => undefined);
+      }
+    }
+    return Object.fromEntries(avec.filter((a) => photosLues.has(String(a.photo))).map((a) => [a.photo, photosLues.get(String(a.photo))]));
+  };
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   /** @param {string} iso */

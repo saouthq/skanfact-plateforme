@@ -18,6 +18,7 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
 import { routeRetour } from './retour.ts';
+import { routePhotos } from './photos.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
@@ -377,6 +378,7 @@ export function routesCaisse(): Route<never>[] {
     },
   });
   routes.push(routeRetour(sessionOuverte));
+  routes.push(routePhotos());
   routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
   return routes;
 }

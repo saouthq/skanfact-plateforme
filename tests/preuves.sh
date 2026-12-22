@@ -37610,6 +37610,17 @@ prouver $'V18E : l\'écran de la caisse part avec la première ouverture' module
   $'  routes.caisse = attendreAvant(' $'  void chargerScript(\'caisse.js\'); routes.caisse = attendreAvant(' \
   $'S1 et S2 : la première ouverture et la suivante'
 
+# (1.390.370) Les photos des articles à la caisse (docs/caisse.md, « Les photos »).
+prouver $'V18F : la caisse montre un autre fichier du dossier en photo' serveur/caisse/photos.ts \
+  $" and p.nom like 'photo-article%'" $'' \
+  $'la photo choisie dans la fiche remplace les initiales'
+prouver $'V18G : la photo part en taille réelle' modules/caisse/pont/entreprise.js \
+  $'c.width = COTE; c.height = COTE;' $'c.width = img.width; c.height = img.height;' \
+  $'la photo choisie dans la fiche remplace les initiales'
+prouver $'V18H : la photo choisie ne s\'enregistre pas avec la fiche' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (photo) it.photo = photo; else delete it.photo;' $'' \
+  $'la photo choisie dans la fiche remplace les initiales'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

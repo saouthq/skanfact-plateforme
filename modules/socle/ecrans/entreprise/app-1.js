@@ -13397,6 +13397,8 @@
         <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne l'étiquette, ou tape la référence"></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
+        ${/* (1.390.370) La photo de la tuile, à la caisse : seulement là où la caisse s'ouvre. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
+          ? `<div class="field span-2">${lbl('Photo à la caisse', 'cat.photo')}<div class="inline" style="align-items:center"><span id="cat-photo-vue" aria-hidden="true" style="flex:none;width:56px;height:56px;border-radius:10px;overflow:hidden;background:var(--sb-fond, #eef1f5)"></span><button type="button" class="btn btn-sm" id="cat-photo">Choisir une photo…</button><button type="button" class="btn btn-sm btn-ghost" id="cat-photo-rm" hidden>Retirer</button></div></div>` : ''}
         ${/* La phrase de marge parle des deux prix : elle vit SOUS eux. Elle tombait entre la TVA et
            l'Unité, qui occupaient chacune une rangée à moitié vide — on la lisait comme une remarque
            sur la TVA (10.12.0, parcours d'une menuiserie). Les prix disent leur unité (9.4.8). */''}
@@ -13474,6 +13476,20 @@
           save(true); close(); if (done) done(null);
         };
         bindUnitSelect($('#cat-unit', root), () => unit, u => { unit = u; });
+        // (1.390.370) La photo : elle ne s'écrit sur l'article qu'à « Enregistrer », comme le reste de la fiche.
+        let photo = it.photo || '';
+        if ($('#cat-photo', root)) {
+          const montrerPhoto = async () => {
+            $('#cat-photo', root).textContent = photo ? 'Changer la photo…' : 'Choisir une photo…';
+            $('#cat-photo-rm', root).hidden = !photo;
+            const lue = photo ? (await bridge.photosArticles([{ id: it.id, photo }]))[photo] : '';
+            const vue = $('#cat-photo-vue', root); vue.innerHTML = '';
+            if (lue) { const i = new Image(56, 56); i.alt = ''; i.src = lue; i.style.objectFit = 'cover'; vue.append(i); }
+          };
+          $('#cat-photo', root).onclick = async () => { try { const p = await bridge.choisirPhotoArticle(); if (p) { photo = p; await montrerPhoto(); } } catch (e) { toast(plainError(e), true); } };
+          $('#cat-photo-rm', root).onclick = () => { photo = ''; void montrerPhoto(); };
+          void montrerPhoto();
+        }
         // Les composants d'un kit (brique 96) : des articles suivis en stock, chacun avec sa quantité par kit.
         const composants = (it.composants || []).map(k => ({ itemId: k.itemId, qty: k.qty }));
         const suivis = data.catalog.filter(c => c.tracked && c.id !== it.id).sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'));
@@ -13672,6 +13688,7 @@
             serialized: !!v.tracked && !!v.serialized, warrantyMonths: Number(v.warrantyMonths) || 0,
             initialQty: Number(v.initialQty) || 0, initialCost: Number(v.initialCost) || 0,
             initialDate: it.initialDate || C.today() });
+          if (photo) it.photo = photo; else delete it.photo;
           // Enregistrer une prestation, c'est la DÉCIDER (10.12.0) : elle cesse d'être un exemple de
           // l'assistant, même à prix nul (« sur devis » est une décision). C'est ce geste — et lui
           // seul — qui coche « Remplir ton catalogue » : un prix d'exemple posé par le logiciel ne

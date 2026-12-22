@@ -156,6 +156,8 @@
       for (const k of Object.keys(localStorage)) if (/^skanfact\.(caisse|emportes)\./.test(k)) localStorage.removeItem(k);
       sessionStorage.removeItem('skanfact.ou_j_etais');
     } catch { /* rien à retirer */ }
+    // (1.390.370) Les photos des articles que la caisse gardait pour le hors-ligne (modules/caisse/pont).
+    try { await caches.delete('skanfact-photos'); } catch { /* pas de réserve ici */ }
     // Bloquée, la suppression attend que la lecture en cours se referme (quelques millisecondes) : on l'attend un
     // instant, plutôt que de partir en la laissant derrière soi. Bornée : un autre onglet figé ne retient pas la page.
     await new Promise((ok) => {

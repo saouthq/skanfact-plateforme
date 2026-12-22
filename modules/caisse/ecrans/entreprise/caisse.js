@@ -726,12 +726,17 @@ window.SkanCaisse = function (o) {
             const bas = st && st.qty > 0 && st.qty <= (Number(a.minStock) || 3);
             const stock = !st ? '' : st.qty <= 0 ? '<span class="cs-art-stock rupture">Rupture</span>' : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
             return `<button type="button" class="cs-art${n ? ' dans' : ''}" data-art="${h(a.id)}" role="listitem" aria-label="${h(a.label)}, ${prix ? h(prix) : 'prix à fixer'}${n ? `, ${pct(n)} dans le ticket` : ''}">
-              <span class="cs-art-tete"><span class="ct-pastille" style="--teinte:${teinte(a.famille || a.label)}" aria-hidden="true">${h(initiales(a.label))}</span><span class="cs-art-nom">${h(a.label)}</span></span>
+              <span class="cs-art-tete"><span class="ct-pastille${a.photo ? ' photo' : ''}"${a.photo ? ` data-photo="${h(a.photo)}"` : ''} style="--teinte:${teinte(a.famille || a.label)}" aria-hidden="true">${h(initiales(a.label))}</span><span class="cs-art-nom">${h(a.label)}</span></span>
               <span class="cs-art-pied">${prix ? `<span class="cs-art-prix">${prix}</span>` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>
               ${n ? `<span class="ct-badge" aria-hidden="true">${pct(n)}</span>` : ''}
             </button>`;
           }).join('') + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length} autres articles : précise la recherche.</p>` : '')
           : `<p class="small muted">Aucun article ne correspond à « ${h(q)} ».${peutEcrireDossier('catalog') ? ' <button type="button" class="btn btn-sm" id="cs-creer-art">+ Créer cet article</button>' : ' Le catalogue se complète par le propriétaire ou un administrateur.'}</p>`;
+        // (1.390.370) Les photos arrivent après la tuile : ses initiales tiennent leur place, et restent si la photo ne vient pas.
+        const photographies = vus.filter(a => a.photo);
+        if (photographies.length && bridge.photosArticles) void bridge.photosArticles(photographies).then(lues => {
+          $$('#cs-articles [data-photo]').forEach(p => { const u = lues[p.dataset.photo]; if (u && !p.firstElementChild) { const i = new Image(); i.alt = ''; i.src = u; p.replaceChildren(i); } });
+        });
         // À la souris, le curseur revient au champ du haut après chaque tuile (la douchette reste prête) ; au doigt, non :
         // le clavier de l'écran s'ouvrirait. Une frappe de la douchette y arrive quand même (voir `caisseClavier`).
         $$('#cs-articles [data-art]').forEach(b => { b.onclick = () => { ajouter(articles.find(a => a.id === b.dataset.art)); if (window.matchMedia('(pointer: fine)').matches) scan(); }; });
