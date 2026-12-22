@@ -191,7 +191,10 @@ describe('les remarques du tournage sur les Réglages (1.390.379)', () => {
     // Dès la première frappe, pas à la vingtième.
     await p.keyboard.type('0');
     await expect.poll(() => p.locator('#save-bar').isVisible()).toBe(true);
-    expect(await p.evaluate(() => (document.activeElement as HTMLElement).getBoundingClientRect().bottom <= (document.querySelector('#save-bar') as HTMLElement).getBoundingClientRect().top)).toBe(true);
+    // Les mesures avec le verdict : un rouge sur une autre version de Chrome dit pourquoi.
+    const vu = await p.evaluate(() => { const c = (document.activeElement as HTMLElement).getBoundingClientRect(), b = (document.querySelector('#save-bar') as HTMLElement).getBoundingClientRect(), m = document.querySelector('main') as HTMLElement;
+      return { champ: (document.activeElement as HTMLInputElement).name, haut: c.top, bas: c.bottom, barre: b.top, ecran: innerHeight, page: m.scrollTop, max: m.scrollHeight - m.clientHeight }; });
+    expect(vu.bas, `${nav.version()} ${JSON.stringify(vu)}`).toBeLessThanOrEqual(vu.barre);
     await p.keyboard.type('8006000671012345644', { delay: 15 });
     const cle = await p.evaluate(() => { const C = (window as unknown as { SkanCore?: { verifRib?: (r: string) => { ok: boolean } } }).SkanCore; return C?.verifRib ? C.verifRib((document.querySelector('#pf [name="rib"]') as HTMLInputElement).value).ok : null; });
     expect(cle === null || typeof cle === 'boolean').toBe(true);

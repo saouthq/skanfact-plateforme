@@ -37764,7 +37764,7 @@ prouver $'V20K le matricule en police de machine à écrire' modules/socle/ecran
 prouver $'V20L le bandeau « Il manque » ne suit pas la frappe' modules/socle/ecrans/entreprise/reglages.js \
   $'    pf.addEventListener(\'input\', suivreManques);\n' $'' $'le matricule se lit dans la police du texte'
 prouver $'V20M la barre « Enregistrer » couvre le champ écrit' modules/socle/ecrans/entreprise/reglages.js \
-  $'el.scrollIntoView({ block: \'nearest\' });' $'el.blur && 0;' $'le matricule se lit dans la police du texte'
+  $'if (dessous() <= 0) return;' $'if (dessous() <= 1e6) return;' $'le matricule se lit dans la police du texte'
 prouver $'V20N annuler une invitation redemande' web/public/plateforme/equipe.js \
   $'e.stopImmediatePropagation(); fermer();' $'' $'annuler une invitation ferme sans question'
 prouver $'V20O vingt fois le même navigateur dans « Tes appareils »' web/public/plateforme/compte.js \

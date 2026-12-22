@@ -680,11 +680,18 @@
     const degager = () => {
       const sb = $('#save-bar'), el = document.activeElement;
       if (!sb || sb.hidden || !el || !pf.contains(el) || sb.contains(el)) return;
-      const c = el.getBoundingClientRect(), b = sb.getBoundingClientRect();
-      if (c.bottom <= b.top) return; // dessous aussi : la bande qui dépasse sous la barre ne montre pas un champ
-      // La place que la barre prend vraiment en bas (elle passe sur deux lignes au téléphone), à l'échelle de l'écran.
-      el.style.scrollMarginBottom = `${Math.ceil((window.innerHeight - b.top) / (c.height / el.offsetHeight || 1)) + 12}px`;
-      el.scrollIntoView({ block: 'nearest' });
+      // Dessous aussi : la bande qui dépasse sous la barre ne montre pas un champ.
+      const dessous = () => el.getBoundingClientRect().bottom - sb.getBoundingClientRect().top;
+      if (dessous() <= 0) return;
+      let page = el.parentElement;
+      while (page && !(page.scrollHeight > page.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(page).overflowY))) page = page.parentElement;
+      page = page || document.scrollingElement;
+      // On avance, on remesure : l'écran est à l'échelle (90 %), et les navigateurs ne comptent pas tous un pixel pareil.
+      for (let i = 0; i < 8 && dessous() > -12; i++) {
+        const avant = page.scrollTop;
+        page.scrollTo({ top: avant + Math.ceil(dessous() + 12), behavior: 'instant' });
+        if (page.scrollTop === avant) break;
+      }
     };
     const suivreManques = () => {
       const z = $('#set-manque-zone'); if (!z || !(z.firstElementChild || z.dataset.frappe)) return;
