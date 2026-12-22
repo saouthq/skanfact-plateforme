@@ -6,3 +6,5 @@
 export { suivreLeTiroir } from './sortie.ts';
 // (1.390.371) Laisser une vente sur le compte d'un client : la route du ticket demande si un responsable doit l'approuver.
 export { creditAuDela } from './compte.ts';
+// (1.390.375) Un ticket payé par un bon d'achat.
+export { payerParBon, verifierLesBons } from './bon.ts';

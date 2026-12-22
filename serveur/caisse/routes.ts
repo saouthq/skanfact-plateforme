@@ -20,6 +20,7 @@ import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sor
 import { routeRetour } from './retour.ts';
 import { routePhotos } from './photos.ts';
 import { routesCompte } from './compte.ts';
+import { routesBon } from './bon.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
@@ -79,12 +80,14 @@ async function calculerZ(tx: Transaction, session: string, fond: bigint) {
   const avoirs = (await tx.query(`select a.numero_texte numero, t.numero_texte ticket, a.net_a_payer::text montant, coalesce(a.total_tva, 0)::text tva
     from caisse.retour r join ventes.piece a on a.id = r.piece join ventes.piece t on t.id = r.ticket
     where r.session = $1 order by r.cree_le, a.numero_texte`, [session])).rows as { numero: string; ticket: string; montant: string; tva: string }[];
+  // (1.390.375) Les bons d'achat donnés à la place de l'argent.
+  const bons = (await tx.query('select count(*)::int nombre, coalesce(sum(montant), 0)::text montant from caisse.bon where session = $1', [session])).rows[0] as { nombre: number; montant: string };
   const retoursTtc = avoirs.reduce((s, a) => s + BigInt(a.montant), 0n);
   const retoursTva = avoirs.reduce((s, a) => s + BigInt(a.tva), 0n);
   return { nombre: tot.nombre, premier: tot.premier, dernier: tot.dernier, credit: BigInt(tot.credit), total: BigInt(tot.total), tva: BigInt(tot.tva), parMode, rendu,
     retours: rendus.reduce((n, m) => n + m.nombre, 0), sorties, autresSorties: autres.sorties, autresEntrees: autres.entrees,
     attendu: fond + especes - sorties - autres.sorties + autres.entrees,
-    avoirs: avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: BigInt(a.montant) })), retoursTtc,
+    avoirs: avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: BigInt(a.montant) })), retoursTtc, bons,
     net: BigInt(tot.total) - retoursTtc, tvaNette: BigInt(tot.tva) - retoursTva };
 }
 
@@ -101,7 +104,7 @@ async function chiffresDeLaSession(tx: Transaction, session: string, fond: bigin
     avoirs: z0.avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: texte(a.montant) })),
     retoursTtc: texte(z0.retoursTtc), net: texte(z0.net), tvaNette: texte(z0.tvaNette), sorties: texte(z0.sorties),
     ...(z0.autresSorties ? { autresSorties: texte(z0.autresSorties) } : {}), ...(z0.autresEntrees ? { autresEntrees: texte(z0.autresEntrees) } : {}),
-    ...(z0.credit ? { surCompte: texte(z0.credit) } : {}), ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
+    ...(z0.bons.nombre ? { bons: { nombre: z0.bons.nombre, montant: texte(BigInt(z0.bons.montant)) } } : {}), ...(z0.credit ? { surCompte: texte(z0.credit) } : {}), ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
 }
 
 // Ce que le poste qui tient la caisse doit savoir pour numéroter et chaîner sans réseau (brique 120 ; docs/caisse.md,
@@ -396,6 +399,7 @@ export function routesCaisse(): Route<never>[] {
   });
   routes.push(routeRetour(sessionOuverte));
   routes.push(routePhotos());
+  routes.push(...routesBon({ deviseDe, estResponsable: async (tx, ent) => Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) }));
   routes.push(...routesCompte({ sessionOuverte, deviseDe, lireMontant }));
   routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
   return routes;

@@ -5938,13 +5938,13 @@ prouver "rendre un article à un autre prix que celui du ticket" serveur/caisse/
   " || !meme(l.unitPrice, t.unitPrice)" "" \
   "$CT"
 prouver "l'argent rendu qui n'est pas le net de l'avoir" serveur/caisse/retour.ts \
-  "if (rendu !== aRendre || (corps" "if ((corps" \
+  "if ((!corps.bon && rendu !== aRendre) || (corps" "if ((corps" \
   "$CT"
 prouver "rendre depuis un autre appareil que celui qui tient la caisse" serveur/caisse/retour.ts \
   "      if (s.appareil !== qui.appareil) throw new Refus('caisse.ouverte_ailleurs_retour'" "      if (false) throw new Refus('caisse.ouverte_ailleurs_retour'" \
   "$CT"
 prouver "l'avoir du retour qui ne porte pas le nom du responsable" serveur/caisse/retour.ts \
-  "retourCaisse: { faitPar, ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) }" "retourCaisse: { faitPar }" \
+  "retourCaisse: { faitPar, ...(corps.bon ? { bon: true } : {}), ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) }" "retourCaisse: { faitPar }" \
   "$CT"
 prouver "un ancien administrateur qui approuve encore à la caisse" base/migrations/0063_retour_caisse.sql \
   "                    and m.roles && array['proprietaire', 'administrateur']::text[])" "                    )" \
@@ -37556,7 +37556,7 @@ prouver $'V17N : la monnaie comptée sur le total, pas sur le reste' modules/soc
   $'round3(recu - reste);' $'round3(recu - t.netToPay);' \
   $'le reste, la monnaie et le manque se comptent sur ce qui reste à payer'
 prouver $'V17O : le ticket ne garde que son dernier paiement' modules/socle/moteur/core-2.js \
-  $'const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)) })).concat(' $'const parts = [].concat(' \
+  $'const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)), ...(v.bon ? { bon: v.bon } : {}) })).concat(' $'const parts = [].concat(' \
   $'un règlement par part, chacun sur son compte'
 prouver $'V17P : une part négative acceptée par le serveur' serveur/v10/routes.ts \
   $'depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || ' $'' \
@@ -37692,6 +37692,20 @@ prouver $'V19C la caisse se ferme au milieu d\'un échange' modules/caisse/ecran
   $'    if (e) { toast(`Un échange n\'est pas fini' $'    if (false) { toast(`Un échange n\'est pas fini' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
 prouver $'V19D un échange se perd au rechargement de la page' modules/caisse/ecrans/entreprise/caisse.js \
   $'echange: v.echange || null, attente' $'echange: null, attente' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
+
+# Le bon d'achat (1.390.375).
+prouver $'V19E un bon paie plus que ce qu\'il en reste' serveur/caisse/bon.ts \
+  $'if (montant > BigInt(b.reste)) throw' $'if (false) throw' $'entamé puis dépensé, jamais plus'
+prouver $'V19F l\'argent du bon rendu une seconde fois' serveur/caisse/bon.ts \
+  $'if (aRendre < montant) throw' $'if (false) throw' $'l\'argent rendu autrement entre-temps'
+prouver $'V19G le bon payé au compte que l\'écran envoie' serveur/caisse/bon.ts \
+  $'? { ...p, accountId: compte } : p' $'? p : p' $'entamé puis dépensé, jamais plus'
+prouver $'V19H le bilan du jour prend un bon pour des espèces' modules/socle/moteur/core-2.js \
+  $'if (p.method === \'bon\') { bons' $'if (false) { bons' $'rien ne sort au retour ; payé par un bon'
+prouver $'V19I un caissier reçoit le ticket de son collègue' serveur/v10/droits.ts \
+  $'if (siens.has(d.cle)) return d;' $'if (d.cle) return d;' $'un bon de 25 DT donné, 18 dépensés chez un autre caissier'
+prouver $'V19J le bon pris en entier sur un ticket plus petit' modules/caisse/ecrans/entreprise/caisse.js \
+  $'Math.min(Number(b.reste), reste)' $'Number(b.reste)' $'un bon de 25 DT donné, 18 dépensés chez un autre caissier'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

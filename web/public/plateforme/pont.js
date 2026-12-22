@@ -1509,7 +1509,7 @@
       const decimales = !doc.currency || doc.currency === 'DT' || doc.currency === 'TND' ? 3 : 2;
       const net = Number(netAPayer).toFixed(decimales);
       // (1.390.371) Ce qu'un client doit déjà ne se vérifie qu'au serveur : une vente sur son compte ne se garde pas sans réseau.
-      const aCredit = !!(doc.caisse && doc.caisse.surCompte), SANS_RESEAU_CREDIT = 'Sans réseau, une vente ne se met pas sur le compte d\'un client : encaisse-la, ou attends le réseau. Rien n\'a été vendu.';
+      const aCredit = !!(doc.caisse && doc.caisse.surCompte) || (doc.payments || []).some((/** @type {any} */ p) => p.method === 'bon'), SANS_RESEAU_CREDIT = 'Sans réseau, une vente ne se met pas sur le compte d\'un client et ne se paie pas par un bon d\'achat : encaisse-la autrement, ou attends le réseau. Rien n\'a été vendu.';
       if (aCredit && !navigator.onLine) throw new Error(SANS_RESEAU_CREDIT);
       const k = `documents\u0000${doc.id}`;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
@@ -1523,7 +1523,7 @@
       try {
         if (fileTickets.length) throw Object.assign(new Error('hors ligne'), { horsLigne: true });
         const r = await appel('POST', '/dossier-v10/ticket', { document, rang, netAPayer: net, ...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });
-        retenirNumerotation(r.caisse);
+        retenirNumerotation(r.caisse); if (r.autres) await /** @type {any} */ (window).skanfact.tenirDocuments(r.autres);
         vu.set(k, { json: JSON.stringify(r.contenu), rang, revision: r.revision });
         base.set(k, r.revision);
         await garderLaCopieMaintenant();
@@ -1575,25 +1575,25 @@
     tenirDocuments: async (/** @type {any[]} */ liste) => {
       const d = /** @type {any} */ (window).__data;
       for (const x of liste) {
-        tenir('documents', x);
+        // Une pièce que la page n'affiche pas, ou que cette personne ne lit pas (sans contenu), ne se tient pas.
         const i = d && Array.isArray(d.documents) ? d.documents.findIndex((/** @type {any} */ y) => y && y.id === x.cle) : -1;
-        if (i >= 0) d.documents[i] = decoder(x.contenu);
+        if (i >= 0 && x.contenu) { tenir('documents', x); d.documents[i] = decoder(x.contenu); }
       }
       await garderLaCopieMaintenant();
     },
     // Le retour à la caisse (brique 124 ; docs/caisse.md, T1 à T5) : le serveur numérote l'avoir, rend l'argent sur le
     // ticket et le compte au Z ; un caissier y joint le code d'un responsable présent. Il faut le réseau.
-    rendreTicket: async (/** @type {any} */ ticket, /** @type {any} */ avoir, /** @type {any} */ paiement, /** @type {number} */ montant, /** @type {any} */ responsable) => {
+    rendreTicket: async (/** @type {any} */ ticket, /** @type {any} */ avoir, /** @type {any} */ paiement, /** @type {number} */ montant, /** @type {any} */ responsable, /** @type {boolean | undefined} */ enBon) => {
       if (enCours) await enCours;
       const decimales = !avoir.currency || avoir.currency === 'DT' || avoir.currency === 'TND' ? 3 : 2;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
       const rang = Array.isArray(liste) ? liste.length : null;
       const r = await appel('POST', '/dossier-v10/rendre', { ticket: ticket.id, avoir: encoder(avoir), rang,
-        netAPayer: Number(montant).toFixed(decimales), ...(paiement ? { paiement: encoder(paiement) } : {}), ...(responsable ? { responsable } : {}) });
+        netAPayer: Number(montant).toFixed(decimales), ...(paiement ? { paiement: encoder(paiement) } : {}), ...(enBon ? { bon: true } : {}), ...(responsable ? { responsable } : {}) });
       tenir('documents', { cle: ticket.id, ...r.ticket, rang: vu.get(`documents\u0000${ticket.id}`)?.rang ?? null });
       tenir('documents', { cle: avoir.id, ...r.avoir, rang });
       await garderLaCopieMaintenant();
-      return { avoir: decoder(r.avoir.contenu), ticket: decoder(r.ticket.contenu), numero: r.numero };
+      return { avoir: decoder(r.avoir.contenu), ticket: decoder(r.ticket.contenu), numero: r.numero, bon: r.bon };
     },
     // Changer de caissier (brique 123 ; docs/caisse.md, R1 à R5) : chacun pose son code à 4 chiffres ; sur le poste de la
     // caisse, le suivant le tape et prend la main. Ce qui attend le réseau part d'abord : sinon, il partirait sous son nom.

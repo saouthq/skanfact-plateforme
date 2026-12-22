@@ -318,3 +318,18 @@ export async function avecSesTickets<O extends { collection: string; cle: string
   // (1.390.241) Ses tickets en entier remplacent leur copie « pour le stock » (pourLeStock), jamais en double.
   return [...visibles.filter((o) => !(o.collection === 'documents' && siens.has(o.cle))), ...tous.filter((o) => o.collection === 'documents' && siens.has(o.cle))];
 }
+
+// (1.390.375) Des pièces que la caisse vient de changer, dans sa réponse : leur contenu ne va qu'à qui les lit (un caissier
+// règle le compte d'un client sur le ticket d'un collègue, ou prend un bon donné par un autre, sans lire ces pièces). Les
+// autres n'en gardent que la clé et le numéro.
+export async function sansCeQuIlNeLitPas<D extends { cle: string; contenu: unknown }>(tx: Transaction, entreprise: string, utilisateur: string, docs: D[]): Promise<(D | Omit<D, 'contenu'>)[]> {
+  const roles = await mesRoles(tx, entreprise);
+  if (!docs.length || permet(roles, 'ventes.pieces.voir', false)) return docs;
+  const siens = new Set((await avecSesTickets(tx, entreprise, utilisateur, roles, docs.map((d) => ({ collection: 'documents', cle: d.cle, contenu: null })), [])).map((d) => d.cle));
+  return docs.map((d) => {
+    if (siens.has(d.cle)) return d;
+    const reste: Omit<D, 'contenu'> & { contenu?: unknown } = { ...d };
+    delete reste.contenu;
+    return reste;
+  });
+}

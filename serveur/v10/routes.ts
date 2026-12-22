@@ -15,7 +15,7 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { accordRemiseDeLaPiece, commandeDuServeur, depassementDuServeur, estResponsable, remiseDuServeur } from './accords.ts';
 import { refuserSiLectureSeule } from '../abonnement/condition.ts';
-import { avecSesTickets, EMPREINTE_REGLES, filtrer, mesRoles, permet, regleDe } from './droits.ts';
+import { avecSesTickets, EMPREINTE_REGLES, filtrer, mesRoles, permet, regleDe, sansCeQuIlNeLitPas } from './droits.ts';
 import { prochainNumeroV10 } from './numerotation.ts';
 import { appliquer, Conflit, emettreDepuisV10, lireDepuis, lireDossier, marqueDeLecture, PARTIES_A_AUTEUR, type Changement } from './dossier.ts';
 import { verserExemple } from './exemple.ts';
@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela } from '../caisse/porte.ts';
+import { creditAuDela, payerParBon, verifierLesBons } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -198,7 +198,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       const doc = corps.document as Record<string, unknown>;
-      const paiements = Array.isArray(doc.payments) ? doc.payments as Record<string, unknown>[] : [];
+      const paiements = await verifierLesBons(tx, ent, Array.isArray(doc.payments) ? doc.payments as Record<string, unknown>[] : [], corps.poste?.horsLigne === true);
       // Le paiement fait le total, au millime (le reçu et le rendu restent sur le ticket, `caisse`).
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const paye = paiements.reduce((s, p) => s + depuisTexte(nombreEnTexte(p.amount), dec), 0n);
@@ -215,7 +215,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       if (paye + surCompte !== depuisTexte(corps.netAPayer, dec)) throw new Refus('caisse.paiement_manquant', { valeurs: { paye: versTexte(paye, dec), total: corps.netAPayer } });
       // (1.390.367) Payé en plusieurs fois, chaque part est un vrai paiement : jamais négative, d'un moyen que la caisse connaît
       // (une part négative en espèces compensée par une carte fausserait le tiroir sans changer le total).
-      if (!corps.poste?.horsLigne && (paiements.length > 1 || surCompte) && paiements.some((x) => depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || !['especes', 'carte', 'cheque'].includes(String(x.method)))) {
+      if (!corps.poste?.horsLigne && (paiements.length > 1 || surCompte || paiements[0]?.method === 'bon') && paiements.some((x) => depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || !['especes', 'carte', 'cheque', 'bon'].includes(String(x.method)))) {
         throw new Refus('caisse.paiement_part');
       }
       // La caisse ouverte sur CET appareil (brique 116) : un ticket ne s'encaisse que là (une caisse, un appareil).
@@ -299,7 +299,9 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       }
       const avecPaiement = { ...r.contenu, payments: paiements, ...(p ? { numeroPoste: p.numero } : {}) };
       const [ecrit] = await appliquer(tx, ent, qui.utilisateur, [{ collection: 'documents', cle, rang: corps.rang, revision: r.revision, contenu: avecPaiement }], { serveur: true });
-      return { corps: { contenu: avecPaiement, revision: ecrit?.revision ?? r.revision, numero: r.numero, caisse: await etatDeNumerotation(tx, ent) } };
+      // Payé par un bon d'achat : le bon est entamé, et le ticket d'où il vient change avec celui-ci.
+      const autres = await sansCeQuIlNeLitPas(tx, ent, qui.utilisateur, await payerParBon(tx, ent, qui.utilisateur, { piece, numero: r.numero, paiements, decimales: dec }));
+      return { corps: { contenu: avecPaiement, revision: ecrit?.revision ?? r.revision, numero: r.numero, ...(autres.length ? { autres } : {}), caisse: await etatDeNumerotation(tx, ent) } };
     },
   });
 

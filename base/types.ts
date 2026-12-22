@@ -205,6 +205,26 @@ export interface BaseDeDonnees {
     detail: ColumnType<Json, string | undefined, string>;
     cree_le: Generated<Date>;
   };
+  'caisse.bon': {
+    id: Generated<string>;
+    entreprise: string;
+    session: string;
+    code: string;
+    avoir: string;
+    ticket: string;
+    montant: bigint;
+    reste: bigint;
+    cree_par: string;
+    cree_le: Generated<Date>;
+  };
+  'caisse.bon_usage': {
+    bon: string;
+    entreprise: string;
+    ticket: string;
+    montant: bigint;
+    cree_par: string;
+    cree_le: Generated<Date>;
+  };
   'caisse.caisse': {
     id: Generated<string>;
     entreprise: string;

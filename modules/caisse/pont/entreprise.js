@@ -81,6 +81,9 @@
   w.skanfact.auteursDesTickets = async (/** @type {string} */ du, /** @type {string} */ au) => (await appel('GET', `/caisse/auteurs?du=${du}&au=${au}`)).auteurs;
   w.skanfact.clientsDeCaisse = async () => JSON.parse(JSON.stringify(await appel('GET', '/caisse/clients')), (_, x) => (x && typeof x === 'object' && '~n' in x ? Number(x['~n']) : x));
   w.skanfact.compteClient = async (/** @type {string} */ client) => appel('GET', `/caisse/compte/${encodeURIComponent(client)}`);
+  // (1.390.375) Un bon d'achat : ce qu'il en reste (`code`), et tous ceux qui restent à dépenser.
+  w.skanfact.bonDeCaisse = async (/** @type {string} */ code) => appel('GET', `/caisse/bon/${encodeURIComponent(code)}`);
+  w.skanfact.bonsDeCaisse = async () => appel('GET', '/caisse/bons');
   w.skanfact.reglerCompte = async (/** @type {string} */ client, /** @type {{ id: string, montant: string, mode: string }} */ o) => {
     const r = await appel('POST', `/caisse/compte/${encodeURIComponent(client)}/regler`, o);
     await w.skanfact.tenirDocuments(r.documents);

@@ -16,6 +16,7 @@ import { Refus } from '../erreurs.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { appliquer } from '../v10/dossier.ts';
+import { sansCeQuIlNeLitPas } from '../v10/droits.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
 import { codeDeLEcran, commeLaV10 } from '../v10/teif.ts';
 import { rendre, t } from '../../textes/index.ts';
@@ -134,7 +135,7 @@ export function routesCompte({ sessionOuverte, deviseDe, lireMontant }: Outils):
       }
       const ecrits = await appliquer(tx, ent, qui.utilisateur, changements, { serveur: true });
       await tracer(tx, ent, 'caisse.compte.regler', { type: 'session_caisse', id: s.id }, null, { client: c.nom, montant: m(montant), mode: corps.mode, pieces: c.pieces.slice(0, changements.length).map((p) => p.numero) });
-      return { corps: { du: m(c.du - montant), documents: changements.map((x, i) => ({ cle: x.cle, rang: x.rang, revision: ecrits[i]?.revision ?? x.revision + 1, contenu: x.contenu, numero: c.pieces[i]?.numero ?? '' })) } };
+      return { corps: { du: m(c.du - montant), documents: await sansCeQuIlNeLitPas(tx, ent, qui.utilisateur, changements.map((x, i) => ({ cle: x.cle, rang: x.rang, revision: ecrits[i]?.revision ?? x.revision + 1, contenu: x.contenu, numero: c.pieces[i]?.numero ?? '' }))) } };
     },
   };
   return [choisir as unknown as Route<never>, voir as unknown as Route<never>, regler as unknown as Route<never>];

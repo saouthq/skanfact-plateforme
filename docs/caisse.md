@@ -601,6 +601,29 @@ qu'il en reste un. L'échange demande la caisse ouverte sur l'appareil et un com
 
 Tests : `tests/moteur/echange-1390-374.test.ts`, `tests/web/caisse-echange-1390-374.test.ts` ; preuves V19A à V19D.
 
+## Le bon d'achat (1.390.375, 22/12/2026)
+
+Le client rend un article et ne veut rien d'autre aujourd'hui : dans « Rendu en », **« Bon d'achat »** lui donne un papier de
+cette somme au lieu de l'argent. Le bon porte un code-barres (EAN-8, préfixe 2, le dernier chiffre vérifie les autres) ; au
+paiement, « Bon d'achat… » le scanne ou prend ses huit chiffres. Il sert en une ou plusieurs fois : ce qui dépasse reste dessus.
+
+- **Un bon est un avoir dont l'argent n'est pas encore rendu.** S'en servir, c'est rendre l'argent sur l'ancien ticket et
+  l'encaisser sur le nouveau, dans le même geste (`serveur/caisse/bon.ts`), au compte de caisse : le tiroir, la Trésorerie et
+  les livres ne bougent que de la vente. Le Z et le bilan du jour le comptent à part des espèces.
+- **Jamais deux fois** : le serveur verrouille le bon, vérifie ce qu'il en reste, et que l'argent n'a pas été rendu autrement
+  depuis sur le ticket d'origine. Sans réseau, un bon ne se prend pas.
+- Le caissier qui donne un bon joint le code d'un responsable, comme pour tout retour.
+- « Les bons d'achat… » (menu de la caisse, propriétaire et administrateur) : ce que l'entreprise doit encore en marchandise,
+  et de quoi réimprimer un bon perdu.
+- **À VÉRIFIER** avec un comptable : la durée de validité qu'un commerçant peut fixer, et ce que devient un bon jamais dépensé.
+  Rien n'expire aujourd'hui.
+
+Corrigé au passage : la réponse du serveur ne donne plus à un caissier le contenu du ticket d'un collègue (réglé depuis le compte
+d'un client, ou soldé par un bon) : il en reçoit la clé et le numéro (`sansCeQuIlNeLitPas`).
+
+Tests : `tests/v10/caisse-bon-1390-375.test.ts`, `tests/moteur/bon-achat-1390-375.test.ts`,
+`tests/web/caisse-bon-1390-375.test.ts` ; preuves V19E à V19J.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)

@@ -2269,7 +2269,7 @@
   }
   function statusBadge(doc) { return badge(etatAffichePiece(doc), doc && doc.type); }
   // (1.358.0) « poche » n'est pas un mode de la liste : c'est un achat payé avec l'argent personnel du gérant (`C.POCHE`).
-  function methodLabel(m) { if (m === 'poche') return 'De ta poche'; const x = C.PAYMENT_METHODS.find(p => p[0] === m); return x ? x[1] : (m || ''); }
+  function methodLabel(m) { if (m === 'poche') return 'De ta poche'; if (m === 'bon') return 'Bon d\'achat'; const x = C.PAYMENT_METHODS.find(p => p[0] === m); return x ? x[1] : (m || ''); }
 
   // (1.390.302) Encaisser une facture d'avant SkanFact (importée) : en tout ou en partie, le jour où l'argent arrive. Le
   // règlement se range dans la facture d'avant ; la Trésorerie et les écritures le lisent là. Le refus dit ce qui ne va
