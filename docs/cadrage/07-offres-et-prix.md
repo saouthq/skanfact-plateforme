@@ -140,6 +140,8 @@ commission versée).
   avec un juriste), et l'export complet reste possible à tout moment.
 - Un rappel **15 jours**, **7 jours** et **la veille** de l'échéance, puis **7 jours de grâce** pendant
   lesquels tout marche encore, avant la lecture seule.
+- Une offre choisie dont la facture n'est pas encore partie garde l'entreprise ouverte, jusqu'à **7 jours après l'envoi** de la
+  facture (Skander, 22/12/2026).
 
 ## Tout se règle depuis la console (Skander, 14/10/2026)
 

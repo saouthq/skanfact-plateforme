@@ -11,7 +11,7 @@ export type Etat =
   | { etat: 'hors'; raison: 'bac_a_sable' | 'tenu_par_cabinet' | 'offert' | 'inconnu' }
   | { etat: 'essai'; jusquAu: string; jours: number }
   | { etat: 'actif'; offre: Offre; periodicite: Periodicite; jusquAu: string; jours: number; resilie: boolean }
-  | { etat: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
+  | { etat: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean; attend?: true }
   | { etat: 'lecture_seule'; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' };
 export type Faits = {
   connu: boolean; essaiJusquAu: string | null; payeJusquAu: string | null; offre: Offre | null; periodicite: Periodicite | null;
@@ -44,7 +44,7 @@ export function expliquer(e: Etat, aujourdhui: string): string {
   switch (e.etat) {
     case 'essai': return dire('console.ecran.expl.essai', { le: jourCourt(e.jusquAu), dans: dans(e.jusquAu, aujourdhui) });
     case 'actif': return dire(e.resilie ? 'console.ecran.expl.actif_resilie' : 'console.ecran.expl.actif', { le: jourCourt(e.jusquAu), dans: dans(e.jusquAu, aujourdhui) });
-    case 'en_retard': return dire('console.ecran.expl.en_retard', { le: jourCourt(e.lectureSeuleLe), dans: dans(e.lectureSeuleLe, aujourdhui) });
+    case 'en_retard': return e.attend ? dire('console.ecran.expl.attend_facture') : dire('console.ecran.expl.en_retard', { le: jourCourt(e.lectureSeuleLe), dans: dans(e.lectureSeuleLe, aujourdhui) });
     case 'lecture_seule': return dire('console.ecran.expl.lecture_seule', { le: jourCourt(e.depuis) });
     default: return dire(`console.ecran.abo.hors.${e.raison}`);
   }

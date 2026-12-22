@@ -37,6 +37,15 @@ abonnement offert. Les états :
 | En retard | les sept jours qui suivent l'échéance, celle de l'essai comme celle d'une période payée (07 les nomme ensemble) : un commerçant qui a oublié la fin de son essai ne trouve pas sa caisse fermée le lendemain matin | tout ; l'écran dit le jour de la lecture seule |
 | Lecture seule | ensuite ; le lendemain de l'échéance pour une résiliation (sans grâce) ; le jour même d'une suspension par SkanFact | lire, imprimer, exporter, ce que la loi demande (plus bas) |
 
+**Un choix qui attend sa facture garde l'entreprise ouverte** (1.390.377 ; `0278` ; Skander, 22/12/2026). Le client a choisi
+son offre et SkanFact ne lui a pas encore envoyé sa facture : il ne passe pas en lecture seule. L'entreprise reste ouverte
+jusqu'à **sept jours après l'envoi** (l'émission) de cette facture ; une grâce ou un délai plus long l'emporte. L'écran dit
+« Ta facture se prépare », sans date : elle ne dépend pas de lui. Le fait (`attente`, `plateforme.attente_de_facture`) est
+la première facture préparée après le choix ; tant qu'elle attend son paiement, un autre choix se refuse, donc le délai ne se
+rejoue pas. Un client résilié qui choisit une offre après sa résiliation en profite aussi ; une suspension par SkanFact, non.
+Les relances lisent les mêmes faits que la porte : « ton entreprise passe en lecture seule » part le jour où c'est vrai (un
+délai accordé par la console n'y était pas lu).
+
 **A3. La lecture seule : ce qui ferme une pièce nouvelle, jamais les données.** Chaque geste qui écrit a SA décision
 (`POLITIQUE_LECTURE_SEULE`, un test l'exige ; un geste nouveau reçoit la sienne, comme une table nouvelle reçoit sa place
 dans l'export) :

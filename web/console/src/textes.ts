@@ -473,6 +473,7 @@ declarerTextes({
   'console.ecran.expl.essai': 'jusqu\'au {le} ({dans})',
   'console.ecran.expl.actif': 'payé jusqu\'au {le} ({dans})',
   'console.ecran.expl.actif_resilie': 'résilié : finit le {le} ({dans})',
+  'console.ecran.expl.attend_facture': 'offre choisie, sa facture n\'est pas partie : ouverte jusqu\'à sept jours après son envoi',
   'console.ecran.expl.en_retard': 'lecture seule le {le} ({dans})',
   'console.ecran.expl.lecture_seule': 'depuis le {le}',
 

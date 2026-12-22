@@ -9943,7 +9943,7 @@ prouver 'une période payée échue qui se dit « essai terminé »' $AET \
   '  const apresEssai = !f.payeJusquAu || f.payeJusquAu < (f.essaiJusquAu ?? echeance);' '  const apresEssai = true;' \
   "$AE4"
 prouver 'une résiliation qui a droit à la grâce' $AET \
-  "  if (f.resilieLe) return { etat: 'lecture_seule', depuis: plusJours(echeance, 1), raison: 'resilie' };
+  "  if (f.resilieLe && !attente) return { etat: 'lecture_seule', depuis: plusJours(echeance, 1), raison: 'resilie' };
 " '' \
   "$AE5"
 prouver 'une suspension qui ferme avant son jour' $AET \
@@ -10033,7 +10033,7 @@ const memoire = new Map<string, Etat>();|||    const e = memoire.get(entreprise)
     if (e) memoire.set(entreprise, e);
     return e ? refusDeLectureSeule(e) : null;' \
   "$AB8"
-prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0104_regles_abonnement.sql \
+prouver 'une relance envoyée à toute l'"'"'équipe' base/migrations/0278_choix_garde_ouvert.sql \
   "where m.entreprise = a.entreprise and m.actif and m.roles && array['proprietaire', 'administrateur']))), '[]'::jsonb)" "where m.entreprise = a.entreprise and m.actif))), '[]'::jsonb)" \
   "$ABR1"
 prouver 'une relance partie et jamais notée' serveur/abonnement/relances.ts \
@@ -12511,7 +12511,7 @@ prouver "les relances rangées dans l'ordre tapé" $R104 \
 prouver "un essai de trente jours écrit en dur à la création de l'entreprise" base/migrations/0253_horloge_essai_ouverture.sql \
   "  v_jusqu_au date := v_jour + (plateforme.regle_du_jour('essai', v_jour))[1];" '  v_jusqu_au date := v_jour + 30;' \
   "$RG4"
-prouver 'les relances lointaines hors de ce que le serveur examine' $R104 \
+prouver 'les relances lointaines hors de ce que le serveur examine' base/migrations/0278_choix_garde_ouvert.sql \
   '     and x.echeance <= p_jour + coalesce((select max(j) from unnest(plateforme.regle_du_jour('"'"'relances'"'"', p_jour)) j), 0)' '     and x.echeance <= p_jour + 7' \
   "$RG3"
 prouver "la grâce d'une échéance prise au jour de l'échéance, pas à son lendemain" serveur/abonnement/etat.ts \
@@ -37715,6 +37715,18 @@ prouver $'V19O une caisse ouverte se retire' serveur/caisse/caisses.ts \
   $'fermee_le is null\', [c.id])).rowCount) throw' $'fermee_le is null\', [c.id])).rowCount && false) throw' $'une caisse se renomme et se retire'
 prouver $'V19P le poste ouvre toujours la première caisse libre, pas celle choisie' modules/caisse/ecrans/entreprise/caisse.js \
   $'l.find(k => k.id === caisseState.caisseChoisie && !k.session) || ' $'' $'Nadia ajoute la Terrasse ; Sami et elle encaissent en même temps'
+
+# Le choix d'offre qui attend sa facture garde l'entreprise ouverte (1.390.377).
+prouver $'V19Q la lecture seule tombe pendant que la facture attend chez SkanFact' serveur/abonnement/etat.ts \
+  $'const lectureSeuleLe = plusTard(avecDelai, pourRegler);' $'const lectureSeuleLe = avecDelai;' $'l\'offre choisie, sa facture pas encore partie : ouvert'
+prouver $'V19R six jours au lieu de sept pour régler' serveur/abonnement/etat.ts \
+  $'JOURS_POUR_REGLER + 1) : avecDelai' $'JOURS_POUR_REGLER) : avecDelai' $'l\'offre choisie, sa facture pas encore partie : ouvert'
+prouver $'V19S un choix d\'avant la résiliation rouvre l\'entreprise' serveur/abonnement/etat.ts \
+  $'(!f.resilieLe || f.attente.choixLe >= f.resilieLe)' $'(true)' $'l\'offre choisie, sa facture pas encore partie : ouvert'
+prouver $'V19T une facture payée laisse encore attendre' base/migrations/0278_choix_garde_ouvert.sql \
+  $'when f.id is not null and f.payee_le is null then' $'when f.id is not null then' $'l\'essai fini depuis longtemps, l\'offre choisie : l\'entreprise se rouvre'
+prouver $'V19U la console ne lit pas le choix qui attend' serveur/console/routes.ts \
+  $', attente: lireAttente(v?.attente) }]));' $' }]));' $'l\'essai fini depuis longtemps, l\'offre choisie : l\'entreprise se rouvre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

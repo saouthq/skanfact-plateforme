@@ -17,7 +17,7 @@
   const w = /** @type {any} */ (window);
 
   /** @typedef {{ aujourdhui?: string, etat: 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors', jusquAu?: string, jours?: number,
-   *   offre?: string, periodicite?: string, resilie?: boolean, echeance?: string, lectureSeuleLe?: string, apresEssai?: boolean,
+   *   offre?: string, periodicite?: string, resilie?: boolean, echeance?: string, lectureSeuleLe?: string, apresEssai?: boolean, attend?: boolean,
    *   depuis?: string, raison?: string, fermes?: string[] }} Etat */
 
   /** @param {unknown} v */
@@ -219,7 +219,7 @@
     if (e.etat === 'actif') return { ...base, state: 'active', daysLeft: e.jours, label: `${nomOffre(e.offre)} jusqu'au ${jour(e.jusquAu)}`, detail: e.resilie ? 'Résilié : il s\'arrête à cette date.' : '' };
     if (e.etat === 'en_retard') {
       return { ...base, state: e.apresEssai ? 'finessai' : 'retard', daysLeft: e.jours, label: e.apresEssai ? 'Ton essai est terminé' : 'Ton abonnement n\'est plus payé',
-        detail: `Tout marche encore jusqu'au ${jour(e.lectureSeuleLe ? plusJours(e.lectureSeuleLe, -1) : '')} ; ensuite, la lecture seule.` };
+        detail: e.attend ? 'Ta facture se prépare : tout marche en attendant.' : `Tout marche encore jusqu'au ${jour(e.lectureSeuleLe ? plusJours(e.lectureSeuleLe, -1) : '')} ; ensuite, la lecture seule.` };
     }
     return { ...base, state: e.raison === 'essai_termine' ? 'finessai' : 'expiree', locked: true, label: `Lecture seule depuis le ${jour(e.depuis)}`, detail: pourquoi(e) };
   }
@@ -259,6 +259,8 @@
       if (j > 15) return rien;
       return { show: true, ton: 'attire', texte: e.resilie ? `S'arrête le ${jour(e.jusquAu)}` : `Échéance le ${jour(e.jusquAu)}` };
     }
+    // (1.390.377) Son offre est choisie, sa facture n'est pas encore partie : rien ne presse de son côté.
+    if (e.etat === 'en_retard' && e.attend) return { show: true, ton: 'attire', texte: 'Ta facture se prépare' };
     if (e.etat === 'en_retard') return { show: true, ton: 'alerte', texte: `Lecture seule le ${jour(e.lectureSeuleLe)}` };
     // (1.388.58) La raison voyage : une entreprise que SkanFact a suspendue ne se fait pas dire « règle ta facture ».
     return { show: true, ton: 'alerte', texte: 'Lecture seule', raison: e.raison };
@@ -310,6 +312,10 @@
           : suite.aFaire === 'payer' ? `Encore ${pl(j, 'jour')}. Ta facture du renouvellement t'attend juste en dessous : réglée d'ici le ${jour(e.jusquAu)}, rien ne s'arrête.`
             : j <= 0 ? 'C\'est le dernier jour de la période payée.'
               : `Encore ${pl(j, 'jour')}.${rappelEnClair(j, regles.relances || [], suite.rappels || [])}` };
+    }
+    if (e.etat === 'en_retard' && e.attend) {
+      return { ton: 'attire', pastille: 'Facture en préparation', titre: 'Ton offre est choisie, ta facture se prépare', jauge: null,
+        texte: `${suite.demandeeLe ? `Demandée le ${jour(suite.demandeeLe)} : un` : 'Un'} e-mail te prévient quand elle est prête. Tout marche en attendant ; tu auras alors sept jours pour la régler.` };
     }
     if (e.etat === 'en_retard') {
       const j = Number(e.jours);
@@ -367,6 +373,7 @@
   function quandCommence(e) {
     if (e.etat === 'essai') return 'L\'abonnement commence à la fin de ton essai : les jours d\'essai qui restent ne se perdent pas.';
     if (e.etat === 'actif') return 'La nouvelle période prend la suite de celle qui est payée : aucun jour ne se perd.';
+    if (e.etat === 'en_retard' && e.attend) return 'L\'abonnement prend la suite de l\'échéance, sans interruption.';
     if (e.etat === 'en_retard') return `Réglé avant le ${jour(e.lectureSeuleLe)}, l'abonnement prend la suite de l'échéance, sans interruption.`;
     return 'L\'abonnement commence le jour du paiement : tout se rouvre dès qu\'il est confirmé.';
   }
@@ -419,6 +426,9 @@
       titre = e.resilie ? `Ton abonnement s'arrête le ${jour(e.jusquAu)}` : `Ton abonnement arrive à échéance le ${jour(e.jusquAu)}`;
       texte = e.resilie ? ' Il ne se renouvelle pas : ensuite, l\'entreprise passe en lecture seule. Tes données restent à toi.'
         : facture || ' Renouvelle-le dès maintenant : ta facture arrive dans « Ton abonnement », et réglée d\'ici là, rien ne s\'arrête.';
+    } else if (e.etat === 'en_retard' && e.attend) {
+      titre = 'Ton offre est choisie, ta facture se prépare';
+      texte = ' Tout marche en attendant. Un e-mail te prévient quand elle est prête ; tu auras alors sept jours pour la régler.';
     } else if (e.etat === 'en_retard') {
       titre = e.apresEssai ? 'Ton essai est terminé' : 'Ton abonnement n\'est plus payé';
       texte = ` Tout marche encore jusqu'au ${jour(plusJours(String(e.lectureSeuleLe), -1))} ; le ${jour(e.lectureSeuleLe)}, l'entreprise passe en lecture seule.${facture || ' Choisis ton offre avant cette date.'}`;
@@ -430,7 +440,7 @@
     if (!gere) texte += ' C\'est le propriétaire de l\'entreprise, ou un administrateur, qui règle l\'abonnement.';
     const bouton = !gere ? 'Qui le règle ?' : suspendue ? 'Écrire à SkanFact' : aFaire === 'payer' ? 'Régler ma facture'
       : aFaire === 'attendre' || (e.etat === 'actif' && e.resilie) ? 'Voir mon abonnement' : e.etat === 'actif' ? 'Renouveler' : 'Choisir mon offre';
-    return { ton: p.ton, titre, texte: texte.trim(), bouton, principal: e.etat === 'en_retard' || e.etat === 'lecture_seule', ecrire: gere && suspendue,
+    return { ton: p.ton, titre, texte: texte.trim(), bouton, principal: (e.etat === 'en_retard' && !e.attend) || e.etat === 'lecture_seule', ecrire: gere && suspendue,
       vers: bouton === 'Choisir mon offre' ? 'offres' : null };
   }
 

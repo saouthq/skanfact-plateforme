@@ -11,6 +11,9 @@
 //                  un cabinet (c'est le cabinet qui paie ce dossier, 07), un abonnement offert, une entreprise sans
 //                  ligne (rien ne se ferme jamais sur ce qu'on ne connaît pas).
 //
+// Un client qui a choisi son offre et dont la facture n'est pas encore partie reste ouvert, jusqu'à sept jours après son
+// envoi (Skander, 22/12/2026 ; 0278) : on ne ferme pas à qui attend de nous de quoi payer.
+//
 // Une résiliation va au bout de ce qui est payé, puis la lecture seule, sans grâce. Une suspension (la console) met en
 // lecture seule tout de suite.
 //
@@ -53,7 +56,12 @@ export type Faits = {
   // Une période payée avant son premier jour (0121, l'audit C01) : ce qu'elle change — son offre, sa périodicité, les
   // modules qui partent — attend ce jour-là ; d'ici là, la période payée qui court va au bout avec ce qu'elle avait.
   aVenir?: AVenir | null;
+  // Le choix d'offre dont la facture attend (0278) : le jour du choix, et celui où elle est partie (vide : chez nous).
+  attente?: Attente | null;
 };
+export type Attente = { choixLe: string; factureLe: string | null };
+// Le temps laissé pour régler la facture d'un choix, après son envoi.
+export const JOURS_POUR_REGLER = 7;
 export type AVenir = { le: string; offre: Offre; periodicite: Periodicite; retraits: readonly ModuleAchete[] };
 export type ContenuDesOffres = Partial<Record<Offre, Partial<Record<ModuleDeContenu, RegleDatee[]>>>>;
 
@@ -76,7 +84,9 @@ export type Etat =
   | { etat: 'hors'; raison: 'bac_a_sable' | 'tenu_par_cabinet' | 'offert' | 'inconnu' }
   | { etat: 'essai'; jusquAu: string; jours: number }
   | { etat: 'actif'; offre: Offre; periodicite: Periodicite; jusquAu: string; jours: number; resilie: boolean }
-  | { etat: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean }
+  | { etat: 'en_retard'; echeance: string; lectureSeuleLe: string; jours: number; apresEssai: boolean;
+      // `attend` : la facture de l'offre choisie n'est pas encore partie ; la date recule chaque jour, elle ne se promet pas.
+      attend?: true }
   | { etat: 'lecture_seule'; depuis: string; raison: 'essai_termine' | 'non_renouvele' | 'resilie' | 'suspendu' };
 
 // Une relance se nomme par ses jours avant l'échéance (« j15 », « j1 ») ; la dernière, par la lecture seule.
@@ -112,7 +122,7 @@ export function lireFaits(f: Record<string, unknown>): Faits {
     bacASable: f.bacASable === true, tenuParCabinet: f.tenuParCabinet === true,
     modules: lireModules(f.modules), regles: lireRegles(f.regles), contenu: lireContenu(f.contenu),
     delai: lireDelai(f.delai), offreSuivante: lireOffreSuivante(f.offreSuivante),
-    moisOffert: f.moisOffert === true, modulesARetirer: lireModules(f.modulesARetirer), aVenir: lireAVenir(f.aVenir),
+    moisOffert: f.moisOffert === true, modulesARetirer: lireModules(f.modulesARetirer), aVenir: lireAVenir(f.aVenir), attente: lireAttente(f.attente),
   };
 }
 const objetDe = (v: unknown): Record<string, unknown> | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : null);
@@ -128,6 +138,10 @@ export function lireOffreSuivante(v: unknown): OffreSuivante | null {
     ? { offre: o.offre, periodicite: o.periodicite, aPartirDu: o.aPartirDu } : null;
 }
 
+export function lireAttente(v: unknown): Attente | null {
+  const o = objetDe(v);
+  return o && estJour(o.choixLe) ? { choixLe: o.choixLe, factureLe: estJour(o.factureLe) ? o.factureLe : null } : null;
+}
 export function lireAVenir(v: unknown): AVenir | null {
   const o = objetDe(v);
   return o && (o.offre === 'essentiel' || o.offre === 'complet') && (o.periodicite === 'annuel' || o.periodicite === 'mensuel') && estJour(o.le)
@@ -217,16 +231,21 @@ export function etatAbonnement(f: Faits, jour: string): Etat {
     }
     return { etat: 'essai', jusquAu: echeance, jours: joursEntre(jour, echeance) };
   }
-  // Résilié : au bout de ce qui est payé, la lecture seule, sans grâce.
-  if (f.resilieLe) return { etat: 'lecture_seule', depuis: plusJours(echeance, 1), raison: 'resilie' };
+  // Résilié : au bout de ce qui est payé, la lecture seule, sans grâce ; sauf s'il a choisi une offre depuis (il revient).
+  const attente = f.attente && (!f.resilieLe || f.attente.choixLe >= f.resilieLe) ? f.attente : null;
+  if (f.resilieLe && !attente) return { etat: 'lecture_seule', depuis: plusJours(echeance, 1), raison: 'resilie' };
   // Une grâce qu'on ne connaît pas ne ferme rien.
   const grace = graceDe(f, echeance);
   if (grace === null) return { etat: 'hors', raison: 'inconnu' };
   // Un délai accordé pour CETTE échéance recule la lecture seule (il ne l'avance jamais).
   const normale = plusJours(echeance, grace + 1);
-  const lectureSeuleLe = f.delai && f.delai.echeance === echeance && plusJours(f.delai.jusquAu, 1) > normale ? plusJours(f.delai.jusquAu, 1) : normale;
+  const avecDelai = f.delai && f.delai.echeance === echeance && plusJours(f.delai.jusquAu, 1) > normale ? plusJours(f.delai.jusquAu, 1) : normale;
+  // La facture de son choix : sept jours après son envoi ; pas encore partie, comme si elle partait aujourd'hui.
+  const pourRegler = attente ? plusJours(attente.factureLe ?? jour, JOURS_POUR_REGLER + 1) : avecDelai;
+  const lectureSeuleLe = plusTard(avecDelai, pourRegler);
+  const attend = attente && !attente.factureLe ? { attend: true as const } : {};
   const apresEssai = !f.payeJusquAu || f.payeJusquAu < (f.essaiJusquAu ?? echeance);
-  if (jour < lectureSeuleLe) return { etat: 'en_retard', echeance, lectureSeuleLe, jours: joursEntre(jour, lectureSeuleLe), apresEssai };
+  if (jour < lectureSeuleLe) return { etat: 'en_retard', echeance, lectureSeuleLe, jours: joursEntre(jour, lectureSeuleLe), apresEssai, ...attend };
   return { etat: 'lecture_seule', depuis: lectureSeuleLe, raison: apresEssai ? 'essai_termine' : 'non_renouvele' };
 }
 

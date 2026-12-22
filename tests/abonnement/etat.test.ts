@@ -24,6 +24,24 @@ describe('l\'état d\'un abonnement', () => {
     expect(etatAbonnement(avec({ essaiJusquAu: null }), tard)).toEqual({ etat: 'hors', raison: 'inconnu' });
   });
 
+  it('l\'offre choisie, sa facture pas encore partie : ouvert, puis sept jours après son envoi ; jamais pour une suspension', () => {
+    // L'essai finit le 11/11, la grâce le 18/11. Le choix est du 10/11 ; le 05/12, la facture attend toujours chez SkanFact.
+    const choisi = (factureLe: string | null, plus: Partial<Faits> = {}) => avec({ attente: { choixLe: '2026-11-10', factureLe }, ...plus });
+    expect(etatAbonnement(ESSAI, '2026-12-05')).toMatchObject({ etat: 'lecture_seule', depuis: '2026-11-19' });
+    expect(etatAbonnement(choisi(null), '2026-12-05')).toEqual({ etat: 'en_retard', echeance: '2026-11-11', lectureSeuleLe: '2026-12-13', jours: 8, apresEssai: true, attend: true });
+    // Partie le 06/12 : ouvert jusqu'au 13/12 compris, lecture seule le 14.
+    expect(etatAbonnement(choisi('2026-12-06'), '2026-12-13')).toEqual({ etat: 'en_retard', echeance: '2026-11-11', lectureSeuleLe: '2026-12-14', jours: 1, apresEssai: true });
+    expect(etatAbonnement(choisi('2026-12-06'), '2026-12-14')).toEqual({ etat: 'lecture_seule', depuis: '2026-12-14', raison: 'essai_termine' });
+    // Partie le jour du choix : la grâce ordinaire (jusqu'au 18/11) est plus longue, elle l'emporte.
+    expect(etatAbonnement(choisi('2026-11-10'), '2026-11-18')).toMatchObject({ etat: 'en_retard', lectureSeuleLe: '2026-11-19' });
+    // Résilié, puis revenu : ouvert. Choisi AVANT de résilier : non. Suspendu par SkanFact : non plus.
+    expect(etatAbonnement(choisi(null, { resilieLe: '2026-11-09' }), '2026-12-05')).toMatchObject({ etat: 'en_retard', attend: true });
+    expect(etatAbonnement(choisi(null, { resilieLe: '2026-11-11' }), '2026-12-05')).toMatchObject({ etat: 'lecture_seule', raison: 'resilie' });
+    expect(etatAbonnement(choisi(null, { suspenduLe: '2026-12-01' }), '2026-12-05')).toMatchObject({ etat: 'lecture_seule', raison: 'suspendu' });
+    expect(lireFaits({ attente: { choixLe: '2026-11-10', factureLe: null } }).attente).toEqual({ choixLe: '2026-11-10', factureLe: null });
+    expect(lireFaits({ attente: { choixLe: 'hier' } }).attente).toBeNull();
+  });
+
   it('l\'essai : trente jours, le dernier compris', () => {
     expect(etatAbonnement(ESSAI, '2026-10-12')).toEqual({ etat: 'essai', jusquAu: '2026-11-11', jours: 30 });
     // Le 11/11 est le dernier jour de l'essai : il reste zéro jour après aujourd'hui, et tout marche encore.

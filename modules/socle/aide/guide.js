@@ -1372,7 +1372,7 @@
 <h3>S'abonner</h3>
 <p>Dans l'onglet, <b>Choisir mon offre</b>, puis l'offre et sa périodicité : SkanFact prépare ta facture, qui arrive dans « Tes factures » du même onglet, et un e-mail te prévient. Tu la règles en ligne quand c'est proposé, ou par virement ou par chèque — les coordonnées sont sur la facture. La période payée part de la fin de ton essai : aucun jour ne se perd.</p>
 <h3>À l'échéance</h3>
-<p>Un rappel part par e-mail avant l'échéance. Après elle, l'entreprise a quelques jours de grâce où tout marche encore ; l'onglet dit combien, et le jour où elle passera en <b>lecture seule</b>.</p>
+<p>Un rappel part par e-mail avant l'échéance. Après elle, l'entreprise a quelques jours de grâce où tout marche encore ; l'onglet dit combien, et le jour où elle passera en <b>lecture seule</b>. Ton offre choisie, l'entreprise reste ouverte tant que ta facture n'est pas partie, puis sept jours pour la régler.</p>
 <h3>La lecture seule : jamais tes données en otage</h3>
 <p>Ce qui se ferme, c'est la <b>création de pièces nouvelles</b> : émettre une facture, ouvrir la caisse, un nouveau devis, un nouvel achat, un nouveau bulletin. Le reste reste ouvert : lire, imprimer, exporter, corriger une pièce existante, noter un paiement sur une facture émise, ce que la loi demande pour ce qui existe déjà (la clôture, les déclarations), parler à ton comptable — et payer, pour tout rouvrir.</p>
 <h3>Renouveler, ou arrêter</h3>

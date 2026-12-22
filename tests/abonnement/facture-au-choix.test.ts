@@ -211,6 +211,40 @@ describe('la facture au choix', () => {
     } finally { await rib('10006012345678901234'); }
   });
 
+  // 1.390.377 (Skander, 22/12/2026) : on ne ferme pas à qui attend de nous de quoi payer.
+  it('l\'essai fini depuis longtemps, l\'offre choisie : l\'entreprise se rouvre en attendant sa facture, puis sept jours après son envoi', async () => {
+    const b = await abonnee('Quincaillerie en Attente', -30);
+    const etat = async () => (await appeler('GET', `/entreprises/${b.id}/abonnement/etat`, b.jeton)).corps;
+    const examinee = async () => ((await admin.query('select plateforme.relances_a_examiner($1::date) l', [jour])).rows[0].l as { entreprise: string; faits: Corps }[]).find((x) => x.entreprise === b.id);
+    expect(await etat()).toMatchObject({ etat: 'lecture_seule', raison: 'essai_termine' });
+    expect(await examinee()).toBeUndefined();
+    // Sa facture ne part pas (une pièce de cette période attend, à la main, chez SkanFact) : ouverte quand même.
+    const cle = `abonnement-${b.id}-${jour}`;
+    await appeler('POST', `/entreprises/${editeur}/dossier-v10`, amira.appli, { changements: [{ collection: 'documents', cle, rang: null, revision: null, contenu: { id: cle, type: 'facture', number: '', date: jour, status: 'brouillon', lines: [] } }] });
+    expect((await appeler('POST', `/entreprises/${b.id}/abonnement/choisir`, b.jeton, { offre: 'essentiel', periodicite: 'annuel' })).statut).toBe(201);
+    await attendreLeTour(b);
+    expect(await sesFactures(b)).toEqual([]);
+    expect(await etat()).toMatchObject({ etat: 'en_retard', attend: true, aFaire: 'attendre' });
+    expect((await examinee())?.faits.attente).toEqual({ choixLe: jour, factureLe: null });
+    // La console lit le même état que la porte.
+    const fiche = (await appeler('GET', `/console/entreprises/${b.id}`, amira.console)).corps;
+    expect(JSON.stringify(fiche)).toContain('"attend":true');
+    const aDecider = ((await appeler('GET', '/console/accueil', amira.console)).corps.decider as { sorte: string; entreprise?: { id: string } }[]).filter((l) => l.entreprise?.id === b.id);
+    expect(aDecider.map((l) => l.sorte)).toEqual(['offre_choisie']);
+    // La facture part : sept jours, à partir de son envoi.
+    await admin.query('update plateforme.choix_refuse r set le = r.le - interval \'25 hours\' from plateforme.offre_choisie c where c.id = r.choix and c.entreprise = $1', [b.id]);
+    await admin.query("delete from socle.dossier_v10 where entreprise = $1 and collection = 'documents' and cle = $2", [editeur, cle]);
+    expect(await facturerLesChoix(ctx, { entreprise: b.id })).toMatchObject({ emises: 1 });
+    const parti = await etat();
+    expect(parti).toMatchObject({ etat: 'en_retard', lectureSeuleLe: plusJours(jour, 8), aFaire: 'payer' });
+    expect(parti.attend).toBeUndefined();
+    // Un autre choix se refuse tant qu'elle attend son paiement : le délai ne se rejoue pas.
+    expect((await appeler('POST', `/entreprises/${b.id}/abonnement/choisir`, b.jeton, { offre: 'complet', periodicite: 'annuel' })).statut).toBe(409);
+    // Payée, le choix n'attend plus rien.
+    await admin.query('update plateforme.facture_abonnement set payee_le = now() where entreprise = $1', [b.id]);
+    expect((await admin.query('select plateforme.attente_de_facture($1) a', [b.id])).rows[0].a).toBeNull();
+  });
+
   it('ni pour un abonnement offert, ni pour un dossier qui ne se renouvelle plus : la console garde ces cas', async () => {
     const c = await abonnee('Mercerie Offerte', 3);
     await admin.query('update plateforme.abonnement set offert = true where entreprise = $1', [c.id]);

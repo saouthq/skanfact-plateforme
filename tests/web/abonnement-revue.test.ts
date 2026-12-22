@@ -86,14 +86,14 @@ describe('l\'abonnement après sa revue, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
-  it('(1.390.366) en lecture seule, une facture demandée qui tarde : on lit depuis quand, ce qui arrête la lecture seule, et on relance d\'un clic', async () => {
+  it('(1.390.366, 1.390.377) une facture demandée qui tarde : l\'entreprise s\'est rouverte, on lit depuis quand elle est demandée, et on relance d\'un clic', async () => {
     const nadia = await personne('Nadia');
     const ent = String((await api('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Quincaillerie qui Attend' })).corps.id);
     await finEssai(ent, plusJours(aujourdhui, -10));
     expect((await api('POST', `/entreprises/${ent}/abonnement/choisir`, nadia.jeton, { offre: 'essentiel', periodicite: 'annuel' })).statut).toBe(201);
     let p = await ouvrir(nadia.jeton, ent, '#/dashboard');
     // Le jour même : elle se prépare, rien à relancer.
-    await expect.poll(() => bandeau(p), { timeout: 15_000 }).toContain(`Ta facture, demandée le ${jourEnFrancais(aujourdhui)}, se prépare sur l'offre choisie : un e-mail te prévient quand elle est prête. La lecture seule s'arrête dès qu'elle est réglée.`);
+    await expect.poll(() => bandeau(p), { timeout: 15_000 }).toBe('Ton offre est choisie, ta facture se prépare Tout marche en attendant. Un e-mail te prévient quand elle est prête ; tu auras alors sept jours pour la régler. Voir mon abonnement');
     await p.locator('#abo-accueil-go').click();
     await p.locator('#abo-payer.abo-choisi').waitFor({ timeout: 15_000 });
     expect(await p.locator('#abo-tarde, #abo-ecrire').count()).toBe(0);
@@ -107,7 +107,7 @@ describe('l\'abonnement après sa revue, à la souris', () => {
     p = await ouvrir(nadia.jeton, ent2, '#/dashboard');
     await p.locator('#abo-accueil-go').click();
     await expect.poll(() => p.locator('#abo-tarde').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toBe('Demandée il y a 3 jours, elle n\'est pas encore là. Relance-nous : on te répond ici, dans SkanFact.');
-    expect(net(await p.locator('#abonnement-panel .abo-tete p').first().innerText())).toContain(`SkanFact prépare ta facture, demandée le ${jourEnFrancais(plusJours(aujourdhui, -3))} : un e-mail te prévient quand elle est prête. La lecture seule s'arrête dès qu'elle est réglée.`);
+    expect(net(await p.locator('#abonnement-panel .abo-tete p').first().innerText())).toContain(`Demandée le ${jourEnFrancais(plusJours(aujourdhui, -3))} : un e-mail te prévient quand elle est prête. Tout marche en attendant ; tu auras alors sept jours pour la régler.`);
     expect(await p.locator('#abonnement-panel .btn-primary:visible').evaluateAll((l) => l.map((b) => b.id))).toEqual(['abo-ecrire']);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'abonnement-revue-facture-qui-tarde.png') });
     await p.locator('#abo-ecrire').click();

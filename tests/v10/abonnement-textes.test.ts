@@ -68,6 +68,10 @@ describe('les textes de l\'abonnement', () => {
     expect(A.bandeau({ ...grace, aFaire: 'payer' }, true)).toMatchObject({ bouton: 'Régler ma facture', principal: true });
     expect(A.bandeau({ ...grace, aFaire: 'attendre' }, true)).toMatchObject({ bouton: 'Voir mon abonnement' });
     expect(A.bandeau(grace, false)).toMatchObject({ bouton: 'Qui le règle ?' });
+    // (1.390.377) Sa facture n'est pas encore partie : aucune date ne se promet, et rien ne presse de son côté.
+    const attend = { ...grace, attend: true, aFaire: 'attendre' };
+    expect(A.bandeau(attend, true)).toMatchObject({ ton: 'attire', bouton: 'Voir mon abonnement', principal: false });
+    for (const x of [A.bandeau(attend, true)?.texte, A.etatEnClair(attend, {}, {}).texte]) { expect(net(String(x))).toContain('sept jours pour la régler'); expect(net(String(x))).not.toContain('28/10/2026'); }
     expect(A.bandeau({ ...actif, jours: 10 }, true)).toMatchObject({ bouton: 'Renouveler', principal: false });
     expect(A.bandeau({ etat: 'lecture_seule', depuis: '2026-10-20', raison: 'suspendu' }, true)).toMatchObject({ bouton: 'Écrire à SkanFact', ecrire: true });
   });

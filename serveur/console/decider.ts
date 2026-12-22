@@ -5,7 +5,7 @@
 //   - une console où rien ne se passe affiche une liste vide, et le dit : elle n'invente pas de travail.
 
 import { confirme } from '../../exploitation/veille.ts';
-import { etatAbonnement, joursEntre, lireFaits, plusJours, type Delai, type Etat, type Faits, type AVenir, type ModuleAchete, type OffreSuivante, type Regles } from '../abonnement/etat.ts';
+import { etatAbonnement, joursEntre, lireFaits, plusJours, type Delai, type Etat, type Faits, type Attente, type AVenir, type ModuleAchete, type OffreSuivante, type Regles } from '../abonnement/etat.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { motif as texteDe, rendre } from '../../textes/index.ts';
 import '../abonnement/textes.ts';
@@ -50,7 +50,7 @@ export type EnPlus = { piecesMois: number; essaiJours: number | null; prolonge: 
 // lues une fois pour toute la liste.
 // `enPlus` : le délai d'une échéance et l'offre de la prochaine (0111), le mois offert qui attend et les modules qui
 // partent (0113), par entreprise.
-export type FaitsEnPlus = { delai: Delai | null; offreSuivante: OffreSuivante | null; moisOffert?: boolean; modulesARetirer?: readonly ModuleAchete[]; aVenir?: AVenir | null };
+export type FaitsEnPlus = { delai: Delai | null; offreSuivante: OffreSuivante | null; moisOffert?: boolean; modulesARetirer?: readonly ModuleAchete[]; aVenir?: AVenir | null; attente?: Attente | null };
 export function lireEntreprises(brut: unknown, jour: string, regles: Regles, enPlus: ReadonlyMap<string, FaitsEnPlus> = new Map()): Entreprise[] {
   if (!Array.isArray(brut)) return [];
   return brut.map((x: Record<string, unknown>) => {
@@ -407,7 +407,8 @@ export function aDecider(liste: Entreprise[], veille: Veille, jour: string, role
       if (sortants.has(e.id)) continue;
       const s = e.etat;
       const qui = { id: e.id, nom: e.raisonSociale };
-      if (s.etat === 'en_retard') lignes.push([1, s.jours, { sorte: 'en_retard', ouvre: 'fiche', entreprise: qui, echeance: s.echeance, lectureSeuleLe: s.lectureSeuleLe, jours: s.jours, apresEssai: s.apresEssai }]);
+      // Son offre est choisie et sa facture attend chez nous : la ligne « offre choisie » le dit déjà, rien ne se ferme.
+      if (s.etat === 'en_retard' && !s.attend) lignes.push([1, s.jours, { sorte: 'en_retard', ouvre: 'fiche', entreprise: qui, echeance: s.echeance, lectureSeuleLe: s.lectureSeuleLe, jours: s.jours, apresEssai: s.apresEssai }]);
       // Une suspension est une décision de SkanFact : elle n'a pas à revenir ici.
       else if (s.etat === 'lecture_seule' && s.raison !== 'suspendu' && joursEntre(s.depuis, jour) < LECTURE_SEULE_DE_LA_SEMAINE) {
         lignes.push([3, joursEntre(s.depuis, jour), { sorte: 'lecture_seule', ouvre: 'fiche', entreprise: qui, depuis: s.depuis, raison: s.raison }]);

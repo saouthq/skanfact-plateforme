@@ -241,6 +241,31 @@ describe('l\'abonnement au choix, à la souris', () => {
     await cx.close();
   }, 120_000);
 
+  // 1.390.377 (Skander, 22/12/2026) : l'offre choisie, la facture pas encore partie, l'entreprise reste ouverte.
+  it('Mehdi, l\'essai fini depuis un mois, a choisi son offre : l\'accueil dit que sa facture se prépare, et rien n\'est fermé', async () => {
+    const mehdi = await personne('Mehdi');
+    const ent = String((await api('POST', '/entreprises', mehdi.jeton, { raisonSociale: 'Quincaillerie Bardo' })).corps.id);
+    await admin.query('update plateforme.abonnement set essai_jusqu_au = $2::date - 30 where entreprise = $1', [ent, jour]);
+    const choix = (await admin.query("insert into plateforme.offre_choisie (entreprise, offre, periodicite, par) select $1, 'essentiel', 'annuel', utilisateur from socle.membre where entreprise = $1 limit 1 returning id", [ent])).rows[0].id;
+    await admin.query("insert into plateforme.choix_refuse (choix, motif) values ($1, 'la facture attend une décision')", [choix]);
+    const cx = await navigateur.newContext({ viewport: { width: 1440, height: 900 }, locale: 'fr-FR' });
+    await cx.addInitScript((x) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', x); }, mehdi.jeton);
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/dashboard`);
+    await expect.poll(() => p.locator('#abo-accueil-go').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toBe('Voir mon abonnement');
+    await plusTard(p);
+    expect(net(await p.locator('#lic-banner .abo-t').innerText())).toBe('Ta facture se prépare');
+    expect(net(await p.locator('#lic-banner small').innerText())).toBe('Tout marche en attendant');
+    expect(net(await p.locator('body').innerText())).toContain('Ton offre est choisie, ta facture se prépare');
+    await p.screenshot({ path: path.join(PHOTOS, 'abonnement-attend-accueil.png') });
+    await cliquer(p.locator('#abo-accueil-go'));
+    await expect.poll(() => p.locator('body').innerText().then(net), { timeout: 15_000 }).toContain('Facture en préparation');
+    await p.screenshot({ path: path.join(PHOTOS, 'abonnement-attend-onglet.png') });
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   it('au téléphone, la carte d\'Essentiel avec la paie ne déborde pas, et la prochaine facture dit ce qu\'elle compte', async () => {
     const yosr = await personne('Yosr');
     const ent = String((await api('POST', '/entreprises', yosr.jeton, { raisonSociale: 'Atelier Couture Bardo' })).corps.id);

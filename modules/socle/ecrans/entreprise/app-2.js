@@ -7126,7 +7126,7 @@
     if (!montre) return;
     const t = p.texte || '';
     const sous = lecture ? (p.raison === 'suspendu' ? 'Suspendue par SkanFact' : responsable ? 'Règle ta facture pour créer' : 'La propriétaire règle la facture')
-      : /^Lecture seule le/.test(t) ? 'Facture non réglée' : /^Échéance/.test(t) ? 'Ta facture t\'attend' : /^S'arrête/.test(t) ? 'Tu peux encore continuer'
+      : /^Lecture seule le/.test(t) ? 'Facture non réglée' : /^Ta facture/.test(t) ? 'Tout marche en attendant' : /^Échéance/.test(t) ? 'Ta facture t\'attend' : /^S'arrête/.test(t) ? 'Tu peux encore continuer'
         : /dernier jour/.test(t) ? 'Choisis ton offre aujourd\'hui' : p.ton === 'attire' ? 'Choisis ton offre' : 'Tout est ouvert, sans carte';
     const dessin = /Lecture seule/.test(t) ? '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'
       : /^(Échéance|S'arrête)/.test(t) ? '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/>' : '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>';

@@ -18,7 +18,7 @@ import * as invitations from './invitations.ts';
 import { enMots, envoyerInvitation, etatVu, lienConsole, noterAEnvoyer, roleDansLaPhrase } from '../invitation-courriel.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { etatServeur, moduleConnu, MODULES_PILOTES, nomModule, DONNEES_MODULE } from '../modules-pilotes.ts';
-import { etatAbonnement, lireDelai, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
+import { etatAbonnement, lireDelai, lireAttente, lireAVenir, lireFaits, lireModules, lireOffreSuivante, lireRegles, plusJours, regleAu, type Etat, type Faits, type Regles } from '../abonnement/etat.ts';
 import { calculerGeste, GESTES_ABONNEMENT, MOYENS_RECUS, type GesteAbonnement, type LigneAbonnement, type PaiementRecu } from '../abonnement/gestes.ts';
 import { lireFacturesAbonnement, lireLignesEnPlus, netDUneOffre, periodeDeLaFacture, preparerFacture } from '../abonnement/factures.ts';
 import type { Json } from '../v10/lecture.ts';
@@ -164,6 +164,7 @@ const faitsApres = (f: Faits, l: LigneAbonnement): Faits => ({ ...lireFaits({
   offreSuivante: l.suivante_offre ? { offre: l.suivante_offre, periodicite: l.suivante_periodicite, aPartirDu: l.suivante_a_partir_du } : null,
   moisOffert: (l.mois_offerts ?? 0) > 0, modulesARetirer: l.modules_a_retirer ?? [],
   aVenir: l.a_venir_le ? { le: l.a_venir_le, offre: l.a_venir_offre, periodicite: l.a_venir_periodicite, retraits: l.a_venir_retraits ?? [] } : null,
+  attente: f.attente ?? null,
 }), regles: f.regles });
 
 // Ce que l'écran des échéances dit des règles : les relances d'aujourd'hui, la grâce d'une échéance qui tomberait
@@ -180,7 +181,7 @@ const lireLesRegles = async (x: Transaction): Promise<Regles> => lireRegles(awai
 const lesFaitsEnPlus = async (x: Transaction) => {
   const b = await lireJson<Record<string, Record<string, unknown>>>(x, 'select plateforme.console_faits_en_plus() v');
   return new Map(Object.entries(b ?? {}).map(([id, v]) => [id, { delai: lireDelai(v?.delai), offreSuivante: lireOffreSuivante(v?.offreSuivante),
-    moisOffert: v?.moisOffert === true, modulesARetirer: lireModules(v?.modulesARetirer), aVenir: lireAVenir(v?.aVenir) }]));
+    moisOffert: v?.moisOffert === true, modulesARetirer: lireModules(v?.modulesARetirer), aVenir: lireAVenir(v?.aVenir), attente: lireAttente(v?.attente) }]));
 };
 // `seule` : la fiche d'un client lit sa ligne, par le même calcul que la liste (0141), sans lire celle de tous.
 // Les organisations de test (0225) ne sont dans AUCUNE liste (clients, abonnements, paiements, à décider, mesure) : une
