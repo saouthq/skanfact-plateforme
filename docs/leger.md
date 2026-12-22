@@ -316,6 +316,15 @@ l'import d'un comptage, les frais d'approche). Le levier :
   `abonnement.js`, une seule fois (`SkanAbonnement._`). Sans réseau, la page le dit ; la suivante réessaie.
 - Mesuré : **1 294 Ko** (S1). `tests/web/leger.test.ts` refuse qu'`abonnement-page.js` revienne avant le premier dessin.
 
+## L20 : l'écran de la caisse à la demande (22/12/2026, 1.390.369)
+
+Le tiroir et le relevé portaient S1 à **1 301 Ko**. Le levier : l'écran de la caisse (126 Ko, environ 25 Ko compressés sans ses
+commentaires) quitte `app-2.js` pour son module, **`modules/caisse/ecrans/entreprise/caisse.js`**, servi en `v10/caisse.js`. La
+Caisse l'attend avec sa feuille (L11), une fois ; l'application lui passe ses outils (`chargerCaisse`). L'imprimante de tickets
+et le tiroir de l'application de bureau quittent `pont.js` pour `modules/caisse/pont/entreprise.js`. Hors ligne, rien ne
+change : le service des écrans garde les deux fichiers dès la première ouverture de la Caisse. `tests/web/leger.test.ts` refuse
+que `caisse.js` revienne avant le premier dessin (V18E).
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

@@ -318,6 +318,8 @@ describe('léger sur une connexion lente', () => {
       // (1.390.361, L19) La page « Ton abonnement » (abonnement-page.js) non plus : la pastille et le bandeau restent dans
       // abonnement.js, la page se charge à son ouverture.
       expect(avantDessin.filter((c) => /\/plateforme\/abonnement-page\.js$/.test(c))).toEqual([]);
+      // (1.390.369, L20) L'écran de la caisse (modules/caisse) non plus : il attend qu'on l'ouvre.
+      expect(avantDessin.filter((c) => /\/v10\/caisse\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

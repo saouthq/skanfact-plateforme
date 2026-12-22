@@ -233,7 +233,7 @@ lisent (`compteDeTresorerie`, par la porte de la Compta) : un règlement en esp�
 défaut (la banque) dans les livres et la Trésorerie, donc pas au tiroir — c'est pourquoi l'écran nomme désormais la caisse
 quand le mode est « Espèces » (`compteSuitLeMode`, `compteDuMode`). Restent hors du compte : les tickets (le Z les compte
 déjà), l'ajustement du fond noté à l'ouverture, l'écart d'un Z. Le Z retire ou ajoute ces flux à l'attendu et les nomme à
-part : « Sorti du tiroir ailleurs (versements à la banque, achats, mouvements) » et « Entré dans le tiroir ailleurs
+part : « Sorti du tiroir hors ventes (versements à la banque, achats, mouvements) » et « Entré dans le tiroir hors ventes
 (factures payées en espèces, apports) ». À la fermeture, le compte du Z est retenu sur le compte du tiroir (« Comptée le … »).
 Hors session, le tiroir **se compte** à la Trésorerie (onglet Rapprochement, ou « Compter le tiroir » sur la carte de la
 caisse) : ce que SkanFact garde pour la caisse, le total tapé, le verdict pendant la frappe, et « Noter l'écart dans la
@@ -405,8 +405,7 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
 - **Le motif d'un écart** (dans la maquette) : le comptage restant à l'aveugle, l'écart ne se connaît qu'au Z, une fois
   figé ; son motif (« erreur de monnaie », « retrait non noté »…) se posera sur le Z figé, comme une note datée et
   signée de qui l'écrit. Le serveur doit l'accepter : le lot suivant de la caisse.
-- **Le bouton « Ouvrir le tiroir »** sans vente : un tiroir ouvert sans vente doit laisser une trace (qui, quand) —
-  **À DÉCIDER** avec Skander avant de l'ajouter. L'application de bureau ouvre déjà le tiroir à un encaissement en
+- **Le bouton « Ouvrir le tiroir »** sans vente : fait (1.390.369, « Le tiroir » plus bas), avec sa trace. L'application de bureau ouvre déjà le tiroir à un encaissement en
   espèces (brique 138).
 - **Le fond de caisse dans la comptabilité** : le fond tapé à l'ouverture et l'écart du Z ne s'écrivent pas au compte de
   caisse ; à l'ouverture, la caisse propose le solde de ce compte (brique 122), qui peut donc différer du tiroir compté
@@ -491,12 +490,41 @@ Tests : `tests/moteur/caisse-plusieurs-paiements-1390-367.test.ts`, `tests/web/c
 Tests : `tests/moteur/caisse-comptoir-1390-368.test.ts`, `tests/web/caisse-tactile.test.ts`,
 `tests/v10/caisse-remise.test.ts` ; preuves V17R à V17V.
 
+## Le tiroir (1.390.369, 22/12/2026)
+
+Une vraie caisse sait dire ce qui entre et sort du tiroir hors d'une vente. Avant, il fallait la Trésorerie, qu'un caissier
+ne voit pas : le Z du soir annonçait un manque.
+
+- **« Argent mis ou pris dans le tiroir… »** (menu « ⋯ », caisse ouverte sur ce poste). Ça sort : une dépense (ce qu'elle a
+  payé est obligatoire), des espèces versées à la banque, le patron qui en prend. Ça entre : la monnaie de la banque, le
+  patron qui en met. L'argent s'écrit **une fois**, en mouvement de la Trésorerie (`tiroir-<id>`), que `suivreLeTiroir` note
+  dans la session : le Z le compte comme il comptait déjà un mouvement saisi à la Trésorerie.
+- **L'accord.** Ce qui sort, et le tiroir ouvert sans vente, demandent le code d'un responsable présent (`03` § 2.1) ; un
+  responsable qui tient la caisse n'en tape pas. Ce qui entre n'en demande pas. Une sortie plus grande que ce que le tiroir
+  contient se refuse (une virgule oubliée), sans dire ce qu'il contient.
+- **« Ouvrir le tiroir sans vente… »** (l'application de bureau seulement : un navigateur n'ouvre pas un tiroir) : la raison,
+  l'accord, puis l'impulsion. Le geste est noté **avant** que le tiroir s'ouvre.
+- **La trace** (`caisse.tiroir`, 0274) : qui, avec l'accord de qui, l'heure, la raison. Rien ne la change ni ne l'efface. Le Z
+  et le relevé nomment chaque geste, à l'écran et sur la bande. Un mouvement supprimé ensuite dans la Trésorerie, la caisse
+  encore ouverte, sort de la liste comme du total ; la trace et le journal le gardent.
+- **Le relevé en cours de journée (X)** : les chiffres du Z sans fermer la caisse ni rien figer. Ce que le tiroir doit
+  contenir ne s'y dit qu'au propriétaire et à l'administrateur : le caissier compte sans le voir (S3).
+- **Retrouver un ticket d'un autre jour** (onglet des tickets) : la fin de son numéro, un article, le client ou le montant
+  payé ; puis le revoir, le réimprimer, rendre un article.
+
+Il faut le réseau pour ces gestes : le code d'un responsable se vérifie au serveur. **À VÉRIFIER** avec un comptable : la
+contrepartie d'une dépense du tiroir (elle attend dans « Autre sortie », à ranger) et du prélèvement du patron.
+
+Tests : `tests/v10/caisse-tiroir-1390-369.test.ts`, `tests/moteur/caisse-tiroir-1390-369.test.ts`,
+`tests/web/caisse-tiroir-1390-369.test.ts` ; preuves V17W à V18E.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
 : rien de plus. À la fermeture, avec le total compté, le détail du comptage s'il est donné (chaque coupure et son
 nombre, 05/10/2026). Avec un article du Catalogue, sa famille (05/10/2026). Le drapeau « prix TTC » du ticket et de l'avoir
 de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026).
+Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests
 

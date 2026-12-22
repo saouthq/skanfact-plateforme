@@ -7149,6 +7149,37 @@
       retours: avoirs.length, retoursTtc: round3(retoursTtc), avoirs: avoirs.map(a => a.number || ''),
       net: round3(round3(total) - round3(retoursTtc)), tvaNette: round3(round3(tva) - round3(retoursTva)) };
   }
+  // (1.390.369) Retrouver un ticket d'un autre jour : le client revient avec un article et sans son ticket. On cherche par le
+  // numéro (sa fin suffit : « 128 »), l'article, le client ou le montant payé (« 12,5 » trouve 12,500) ; chaque mot doit se
+  // trouver, et les plus récents viennent d'abord.
+  function chercherTickets(data, company, texte) {
+    const mots = sansAccents(String(texte || '')).toLowerCase().split(/\s+/).filter(Boolean);
+    if (!mots.length) return [];
+    const clients = new Map(((data || {}).clients || []).map(c => [c.id, c.name || '']));
+    const nombre = m => (/^\d+([.,]\d+)?$/.test(m) ? Number(m.replace(',', '.')) : null);
+    return ((data || {}).documents || []).filter(d => estTicket(d) && d.status !== 'brouillon').filter(d => {
+      const foin = sansAccents([d.number, clients.get(d.clientId) || '', ...(d.lines || []).map(l => l.label)].join(' ')).toLowerCase();
+      let net = null;
+      return mots.every(m => {
+        if (foin.includes(m)) return true;
+        const n = nombre(m);
+        if (n === null) return false;
+        if (net === null) net = computeTotals(d, company).netToPay;
+        return Math.abs(net - n) < 0.0005;
+      });
+    }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.issuedTs || 0) - (a.issuedTs || 0));
+  }
+  // (1.390.369) Les gestes du tiroir d'une session, en phrases : l'écran et la bande du Z disent les mêmes.
+  const NOMS_DU_TIROIR = { depense: 'Dépense', banque: 'Versé à la banque', retrait: 'Pris dans la caisse', monnaie: 'Monnaie apportée', apport: 'Apport' };
+  function gestesDuTiroir(z) {
+    const heure = x => new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
+    const tous = (z || {}).tiroir || [];
+    const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
+    return {
+      argent: tous.filter(g => g.nature !== 'ouverture').map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
+    };
+  }
   // Ce qu'un ticket peut encore rendre, article par article : ce qui a été vendu, moins ce que ses
   // avoirs ont déjà repris. On ne rend pas deux fois le même stylo.
   function resteARendre(data, ticket) {
@@ -7272,7 +7303,8 @@
     const quand = x => (x ? new Date(x).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
     const MODES = { especes: 'Espèces', carte: 'Carte', cheque: 'Chèque' };
     const ligne = (l, v, cls) => `<tr${cls ? ` class="${cls}"` : ''}><td>${l}</td><td class="r">${v}</td></tr>`;
-    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Z de caisse ${escapeHtml(quand(z.fermeeLe))}</title><style>
+    const tiroir = gestesDuTiroir(z);
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${z.enCours ? 'Relevé de caisse (X)' : 'Z de caisse'} ${escapeHtml(quand(z.enCours ? z.releveLe : z.fermeeLe))}</title><style>
       @page { size: ${largeur}mm auto; margin: 0; }
       html, body { margin: 0; background: #fff; color: #000; }
       body { width: ${largeur}mm; padding: 4mm 3.5mm 6mm; font: 11px/1.4 "Helvetica Neue", Arial, sans-serif; }
@@ -7282,9 +7314,9 @@
       .tot td { font-weight: 700; font-size: 13px; }
     </style></head><body>
       <div class="c co">${escapeHtml(co.name || '')}</div>
-      <div class="c"><b>Z de caisse</b></div>
+      <div class="c"><b>${z.enCours ? 'Relevé en cours de journée (X)' : 'Z de caisse'}</b></div>
       <div>Ouverte le ${escapeHtml(quand(z.ouverteLe))} par ${escapeHtml(z.ouvertePar || '')}</div>
-      <div>Fermée le ${escapeHtml(quand(z.fermeeLe))} par ${escapeHtml(z.fermePar || '')}</div>
+      <div>${z.enCours ? `Relevé le ${escapeHtml(quand(z.releveLe))}, caisse ouverte` : `Fermée le ${escapeHtml(quand(z.fermeeLe))} par ${escapeHtml(z.fermePar || '')}`}</div>
       <div>Poste : ${escapeHtml(z.appareil || '')}</div>
       <hr>
       <table>
@@ -7301,16 +7333,18 @@
       <hr>
       <table>
         ${Number(z.sorties) ? ligne('Payé du tiroir pour la paie', `− ${m(z.sorties)}`) : ''}
-        ${Number(z.autresSorties) ? ligne('Sorti du tiroir ailleurs (versements, achats, mouvements)', `− ${m(z.autresSorties)}`) : ''}
-        ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir ailleurs (factures, apports)', `+ ${m(z.autresEntrees)}`) : ''}
+        ${Number(z.autresSorties) ? ligne('Sorti du tiroir hors ventes (versements, achats, mouvements)', `− ${m(z.autresSorties)}`) : ''}
+        ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir hors ventes (factures, apports)', `+ ${m(z.autresEntrees)}`) : ''}
+        ${tiroir.argent.map(g => ligne(`&nbsp;&nbsp;${escapeHtml(g.texte)} (${escapeHtml(g.qui)})`, `${g.entre ? '+' : '−'} ${m(g.montant)}`)).join('')}
         ${ligne('Fond de caisse', m(z.fond))}
-        ${ligne('Le tiroir devait contenir', m(z.attendu), 'tot')}
-        ${ligne('Espèces comptées', m(z.compte))}
+        ${z.attendu == null ? '' : ligne(z.enCours ? 'Le tiroir doit contenir' : 'Le tiroir devait contenir', m(z.attendu), 'tot')}
+        ${z.enCours ? '' : ligne('Espèces comptées', m(z.compte))}
         ${(z.comptage || []).map(x => ligne(`&nbsp;&nbsp;${Number(x.nombre)} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}`, m(x.total))).join('')}
-        ${ligne('Écart', m(z.ecart), 'tot')}
+        ${z.enCours ? '' : ligne('Écart', m(z.ecart), 'tot')}
       </table>
+      ${tiroir.ouvertures.length ? `<hr><div><b>Tiroir ouvert sans vente : ${tiroir.ouvertures.length} fois</b></div>${tiroir.ouvertures.map(g => `<div>${escapeHtml(g.texte)} (${escapeHtml(g.qui)})</div>`).join('')}` : ''}
       <hr>
-      <div class="c">Le Z est figé : il garde ces chiffres.</div>
+      <div class="c">${z.enCours ? 'La caisse reste ouverte : ces chiffres bougent jusqu\'au Z.' : 'Le Z est figé : il garde ces chiffres.'}</div>
     </body></html>`;
   }
   function bilanCaisseHtml(bilan, company) {
@@ -8093,7 +8127,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

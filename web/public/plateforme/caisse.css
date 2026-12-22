@@ -442,6 +442,17 @@ body.dark .ct-pastille { background: hsl(var(--teinte, 175) 35% 22%); color: hsl
 .ct-corps .cs-tk .cs-tk-tete { display: flex; gap: 12px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; }
 .ct-corps .cs-tk h2 { margin: 0; font-size: 15px; font-weight: 650; color: var(--sb-encre); }
 .ct-corps .cs-tk .cs-tk-tete .field { margin: 0; }
+.ct-corps .cs-tk .cs-chercher { margin: 12px 0; max-width: 520px; }
 .ct-corps .cs-tk table.list { border: 0; }
 .ct-corps .cs-tk .mg-chiffre small b { font-size: inherit; font-weight: 600; color: var(--sb-encre); }
 .ct-corps .cs-tk .cs-tk-tete h2 { padding-bottom: 9px; }
+
+/* (1.390.369) L'argent mis ou pris dans le tiroir : cinq gestes à choisir du doigt, ce qui sort à gauche, ce qui entre à droite. */
+.ct-tiroir { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+.ct-tiroir > div { display: grid; gap: 8px; align-content: start; }
+.ct-tiroir-choix { display: flex; gap: 12px; align-items: center; min-height: 56px; padding: 8px 14px; border: 1px solid var(--sb-trait); border-radius: 12px; cursor: pointer; }
+.ct-tiroir-choix:has(input:checked) { border-color: var(--sb-sarcelle); box-shadow: inset 0 0 0 1px var(--sb-sarcelle); }
+.ct-tiroir-choix input { flex: none; width: 18px; height: 18px; margin: 0; }
+.ct-tiroir-choix span { display: grid; min-width: 0; }
+.ct-tiroir-choix b { font-size: 14px; font-weight: 600; }
+.ct-tiroir-choix small { font-size: 12.5px; color: var(--sb-gris-2); }

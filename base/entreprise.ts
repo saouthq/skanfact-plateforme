@@ -252,6 +252,8 @@ export const CLASSEMENT: Record<string, Classe> = {
   'caisse.retour': { classe: 'entreprise' },
   // Les sorties de la paie dans une session (16 § 10.1, urgence 5) : des faits de l'entreprise, que son Z retire.
   'caisse.sortie': { classe: 'entreprise' },
+  // Les gestes du tiroir (1.390.369) : qui, avec l'accord de qui, à quelle heure ; des faits de l'entreprise.
+  'caisse.tiroir': { classe: 'entreprise' },
   'caisse.code_responsable': { classe: 'hors', raison: 'un code de responsable est un secret personnel, gardé en empreinte : chaque responsable repose le sien après une restauration' },
   'caisse.code': { classe: 'hors', raison: 'un code de caisse est un secret personnel, gardé en empreinte : chaque caissier repose le sien après une restauration' },
   // Le code d'un cabinet n'est pas repris : unique sur la plateforme, il reste à son cabinet.

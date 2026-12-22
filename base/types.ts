@@ -273,6 +273,17 @@ export interface BaseDeDonnees {
     encaisse_le: Date | null;
     hors_ligne: Generated<boolean>;
   };
+  'caisse.tiroir': {
+    id: string;
+    entreprise: string;
+    session: string;
+    nature: string;
+    montant: bigint | null;
+    motif: Generated<string>;
+    fait_par: string;
+    approuve_par: string | null;
+    cree_le: Generated<Date>;
+  };
   'compta.annuel': {
     entreprise: string;
     annee: number;

@@ -281,6 +281,7 @@
       const base = ((r.ancetre && r.ancetre.documents) || []).find(d => d.id === ouvert);
       if (autre) conflitPiece = { id: ouvert, mienne, autre: JSON.parse(JSON.stringify(autre)), base: base ? JSON.parse(JSON.stringify(base)) : null, qui: (r.disk && r.disk.syncDeviceName) || '' };
       data = m.data;
+      if (ecranCaisse) ecranCaisse.relire();
       const w = await bridge.saveData(data, true);
       if (w && w.conflict) { toast('Enregistrement impossible : le dossier partagé bouge en permanence. Attends que l\'autre poste ait fini.', true); return; }
       try { window.__data = data; window.__lastMerge = m; } catch (_) {}
@@ -3487,8 +3488,8 @@
     else if (c === compta && !compta.checked && decl.checked) suivre(decl, false, 'Sans la comptabilité, ton cabinet ne prépare pas tes déclarations : « Les déclarations » est décochée aussi.');
   });
   // « Changer de caissier » (brique 123) depuis la barre : seulement là où il marche, le poste de la caisse.
-  window.__caissePoste = () => !!(caisseEtat && caisseEtat.posteDeCaisse);
-  window.__changerCaissier = () => changerDeCaissier();
+  window.__caissePoste = () => !!(etatDeLaCaisse() && etatDeLaCaisse().posteDeCaisse);
+  window.__changerCaissier = () => ecranCaisse && ecranCaisse.changerDeCaissier();
   // Ce que « Créer » propose (plateforme/barre.js) : les pièces du métier, que le rôle peut faire. Une entreprise en
   // lecture seule (abonnement) ne crée rien : « Créer » porte un cadenas et dit comment rouvrir, avant le geste.
   window.__creer = () => {
@@ -16076,7 +16077,7 @@
     }
     const cs = $('#nav-caisse');
     if (cs) {
-      const ouverte = !!(caisseEtat && caisseEtat.session);
+      const ouverte = !!(etatDeLaCaisse() && etatDeLaCaisse().session);
       cs.hidden = !ouverte; cs.textContent = ''; cs.classList.toggle('pt-ok', ouverte); cs.classList.toggle('compte', !ouverte);
       const a = cs.closest('a'); if (a) a.dataset.tip = 'Caisse' + (ouverte ? ' · ouverte' : '');
     }

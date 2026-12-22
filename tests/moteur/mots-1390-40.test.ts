@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const lire = (f: string) => fs.readFileSync(path.join(import.meta.dirname, '../../modules/socle/ecrans/entreprise', f), 'utf8');
-const a1 = lire('app-1.js'), a2 = lire('app-2.js');
+const a1 = lire('app-1.js');
 const ligne = (src: string, motif: string) => { const i = src.indexOf(motif); return i < 0 ? '' : src.slice(src.lastIndexOf('\n', i) + 1, src.indexOf('\n', i)); };
 
 describe('les mots ne se contredisent plus (1.390.40)', () => {
@@ -22,12 +22,14 @@ describe('les mots ne se contredisent plus (1.390.40)', () => {
     expect(autre).toContain('pas la modifier');
   });
   it('un tiroir vide se dit vide, et l\'application tutoie', () => {
-    const debut = a2.indexOf('  function sousTiroir(b, cur) {');
-    const fin = a2.indexOf('\n  }\n', debut) + 4;
+    // (1.390.369) L'écran de la caisse vit dans son module.
+    const cs = fs.readFileSync('modules/caisse/ecrans/entreprise/caisse.js', 'utf8');
+    const debut = cs.indexOf('  function sousTiroir(b, cur) {');
+    const fin = cs.indexOf('\n  }\n', debut) + 4;
     const c: Record<string, unknown> = { caisseDuJour: () => false, C: { money: (n: number) => `${n.toFixed(3).replace('.', ',')} DT` } };
-    vm.runInNewContext(`${a2.slice(debut, fin)}\nthis.r = [sousTiroir({ tiroir: 0 }, 'DT'), sousTiroir({ tiroir: 50 }, 'DT')];`, c);
+    vm.runInNewContext(`${cs.slice(debut, fin)}\nthis.r = [sousTiroir({ tiroir: 0 }, 'DT'), sousTiroir({ tiroir: 50 }, 'DT')];`, c);
     expect(c.r).toEqual(['Le tiroir doit être vide ce soir', 'Le tiroir doit contenir <b>50,000 DT</b> ce soir, fond de caisse compris']);
     expect(a1).not.toContain('Que veut-on faire');
-    expect(ligne(a2, "'Ticket annulé.', () =>")).toContain("'Reprendre le ticket'");
+    expect(ligne(cs, "'Ticket annulé.', () =>")).toContain("'Reprendre le ticket'");
   });
 });

@@ -18,6 +18,7 @@ import { aujourdhuiATunis } from '../reglements.ts';
 import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
 import { routeRetour } from './retour.ts';
+import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
 import { motif, rendre, t } from '../../textes/index.ts';
@@ -83,6 +84,22 @@ async function calculerZ(tx: Transaction, session: string, fond: bigint) {
     attendu: fond + especes - sorties - autres.sorties + autres.entrees,
     avoirs: avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: BigInt(a.montant) })), retoursTtc,
     net: BigInt(tot.total) - retoursTtc, tvaNette: BigInt(tot.tva) - retoursTva };
+}
+
+// Les chiffres d'une session en texte, comme le Z les garde et comme le relevé en cours de journée (X) les montre.
+async function chiffresDeLaSession(tx: Transaction, session: string, fond: bigint, devise: string, decimales: number) {
+  const z0 = await calculerZ(tx, session, fond);
+  const texte = (n: bigint) => versTexte(n, decimales);
+  // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
+  const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
+    motif: g.motif, qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
+  return { attendu: z0.attendu, chiffres: { devise, nombre: z0.nombre, premier: z0.premier, dernier: z0.dernier, total: texte(z0.total), tva: texte(z0.tva),
+    parMode: Object.fromEntries(Object.entries(z0.parMode).map(([k, v]) => [k, texte(v)])),
+    rendu: Object.fromEntries(Object.entries(z0.rendu).map(([k, v]) => [k, texte(v)])), retours: z0.retours,
+    avoirs: z0.avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: texte(a.montant) })),
+    retoursTtc: texte(z0.retoursTtc), net: texte(z0.net), tvaNette: texte(z0.tvaNette), sorties: texte(z0.sorties),
+    ...(z0.autresSorties ? { autresSorties: texte(z0.autresSorties) } : {}), ...(z0.autresEntrees ? { autresEntrees: texte(z0.autresEntrees) } : {}),
+    ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
 }
 
 // Ce que le poste qui tient la caisse doit savoir pour numéroter et chaîner sans réseau (brique 120 ; docs/caisse.md,
@@ -225,25 +242,36 @@ export function routesCaisse(): Route<never>[] {
       if (s.appareil !== qui.appareil && !responsable) throw new Refus('caisse.fermer_ailleurs', { valeurs: { appareil: s.appareil_nom } });
       await tx.query(`select 1 from caisse.session where id = $1 for update`, [s.id]);
       const fond = BigInt(s.fond);
-      const z0 = await calculerZ(tx, s.id, fond);
+      const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, fond, devise, decimales);
       const texte = (n: bigint) => versTexte(n, decimales);
       // (Brique 126) Le Z dit aussi qui l'a fermé, et quand : relu ou imprimé plus tard, il se suffit.
       const fermeeLe = new Date();
       const fermePar = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-      const z = { devise, nombre: z0.nombre, premier: z0.premier, dernier: z0.dernier, total: texte(z0.total), tva: texte(z0.tva),
-        parMode: Object.fromEntries(Object.entries(z0.parMode).map(([k, v]) => [k, texte(v)])),
-        rendu: Object.fromEntries(Object.entries(z0.rendu).map(([k, v]) => [k, texte(v)])), retours: z0.retours,
-        avoirs: z0.avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: texte(a.montant) })),
-        retoursTtc: texte(z0.retoursTtc), net: texte(z0.net), tvaNette: texte(z0.tvaNette), sorties: texte(z0.sorties),
-        ...(z0.autresSorties ? { autresSorties: texte(z0.autresSorties) } : {}), ...(z0.autresEntrees ? { autresEntrees: texte(z0.autresEntrees) } : {}),
-        fond: texte(fond), attendu: texte(z0.attendu), compte: texte(compte), ecart: texte(compte - z0.attendu),
+      const z = { ...chiffres, attendu: texte(attendu), compte: texte(compte), ecart: texte(compte - attendu),
         ...(comptage.length ? { comptage: comptage.map((c) => ({ valeur: texte(c.valeur), nombre: c.nombre, total: texte(c.total) })) } : {}),
         ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, fermeeLe, fermePar };
       await tx.query(`update caisse.session set fermee_par = socle.moi(), fermee_le = $6, compte = $2, attendu = $3, ecart = $4, z = $5 where id = $1`,
-        [s.id, compte.toString(), z0.attendu.toString(), (compte - z0.attendu).toString(), JSON.stringify(z), fermeeLe]);
+        [s.id, compte.toString(), attendu.toString(), (compte - attendu).toString(), JSON.stringify(z), fermeeLe]);
       await tracer(tx, ent, 'caisse.session.fermer', { type: 'session_caisse', id: s.id }, null, { compte: z.compte, attendu: z.attendu, ecart: z.ecart, nombre: z.nombre });
-      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, compte - z0.attendu, decimales);
+      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, compte - attendu, decimales);
       return { corps: { z, ...(mouvement ? { mouvement } : {}) } };
+    },
+  });
+
+  // Le relevé en cours de journée (X, 1.390.369) : les chiffres de la session, comme au Z, sans la fermer ni rien figer. Ce que
+  // le tiroir doit contenir ne se dit qu'à un responsable (un contrôle en pleine journée) : le caissier compte sans le voir (S3).
+  ajouter({
+    methode: 'GET', chemin: '/entreprises/:entreprise/caisse/x', geste: 'caisse.voir',
+    traiter: async ({ params }, tx) => {
+      if (!tx) throw new Error('transaction attendue');
+      const ent = params.entreprise ?? '';
+      const s = await sessionOuverte(tx, ent);
+      if (!s) throw new Refus('caisse.x_fermee');
+      const { devise, decimales } = await deviseDe(tx, ent);
+      const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, BigInt(s.fond), devise, decimales);
+      const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
+      return { corps: { x: { ...chiffres, enCours: true, ...(responsable ? { attendu: versTexte(attendu, decimales) } : {}),
+        ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, releveLe: new Date() } } };
     },
   });
 
@@ -349,5 +377,6 @@ export function routesCaisse(): Route<never>[] {
     },
   });
   routes.push(routeRetour(sessionOuverte));
+  routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
   return routes;
 }
