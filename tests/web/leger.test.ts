@@ -315,6 +315,9 @@ describe('léger sur une connexion lente', () => {
       // (1.390.351, L18) La page des demandes au support (support-page.js et .css) et la feuille de « L'équipe » non plus :
       // elles se chargent à l'ouverture de leur page.
       expect(avantDessin.filter((c) => /\/plateforme\/(support-page\.(js|css)|equipe\.css)$/.test(c))).toEqual([]);
+      // (1.390.361, L19) La page « Ton abonnement » (abonnement-page.js) non plus : la pastille et le bandeau restent dans
+      // abonnement.js, la page se charge à son ouverture.
+      expect(avantDessin.filter((c) => /\/plateforme\/abonnement-page\.js$/.test(c))).toEqual([]);
       expect(s1.ko).toBeLessThanOrEqual(1_300);
       expect(s1complet).toBeLessThanOrEqual(1_300);
       expect(s1.ms).toBeLessThan(15_000);

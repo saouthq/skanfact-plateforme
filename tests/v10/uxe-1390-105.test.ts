@@ -50,7 +50,8 @@ describe('1.390.105 — pointage, abonnement, forme juridique, export (UXE)', ()
   });
 
   it('UXE-12 : la fenêtre du choix dit qu\'il ne se change plus une fois la facture faite', () => {
-    const ab = readFileSync('web/public/plateforme/abonnement.js', 'utf8');
+    // (1.390.361) La page « Ton abonnement » vit dans abonnement-page.js, chargée à son ouverture.
+    const ab = readFileSync('web/public/plateforme/abonnement.js', 'utf8') + readFileSync('web/public/plateforme/abonnement-page.js', 'utf8');
     expect(ab).toContain("<li><b>Une fois ta facture faite, ce choix ne se change plus d'ici</b>");
   });
 

@@ -304,6 +304,18 @@ retenue, déclaration annuelle) ; **1 303 Ko** mesurés ici. Les leviers :
 - Mesuré : **1 296 Ko** (S1), 1 297 Ko avec la copie gardée. `tests/web/leger.test.ts` refuse que ces trois fichiers
   reviennent avant le premier dessin (preuve V15M).
 
+## L19 : la page de l'abonnement à la demande (22/12/2026, 1.390.361)
+
+GitHub a mesuré S1 à **1 301 Ko** sur la 1.390.360 (l'essai du négociant : le transfert à plusieurs articles,
+l'import d'un comptage, les frais d'approche). Le levier :
+
+- **`plateforme/abonnement.js`** ne garde que ce qui se pose dès l'ouverture : la pastille, le bandeau de l'accueil, la
+  porte de création, l'état en clair et les nouveautés en avant-première (13,3 Ko compressés au lieu de 25,8 Ko). La page
+  « Ton abonnement » (les offres, les factures, les modules) vit dans **`abonnement-page.js`** : `SkanAbonnement.dessiner`
+  la charge à côté d'`abonnement.js` à son ouverture. Ce qu'elles partagent (les mots, les montants, les offres) vit dans
+  `abonnement.js`, une seule fois (`SkanAbonnement._`). Sans réseau, la page le dit ; la suivante réessaie.
+- Mesuré : **1 294 Ko** (S1). `tests/web/leger.test.ts` refuse qu'`abonnement-page.js` revienne avant le premier dessin.
+
 ## Ce qui reste (et pourquoi)
 
 - **S4 sur l'ordinateur d'un autre** : sans copie gardée (la session ne vit que dans l'onglet), tout le dossier repart à

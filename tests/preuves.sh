@@ -12204,7 +12204,7 @@ prouver 'les avoirs de SkanFact oubliés dans ce que doit l'"'"'abonné' base/mi
   '        '"'"'avoirs'"'"', (select coalesce(jsonb_agg(a.net_a_payer::text), '"'"'[]'"'"') from ventes.piece a
                     where a.entreprise = p.entreprise and a.corrige = p.id and a.statut = '"'"'emise'"'"'),' '        '"'"'avoirs'"'"', '"'"'[]'"'"'::jsonb,' \
   "$MF3"
-prouver 'une facture due rangée sous les offres' web/public/plateforme/abonnement.js \
+prouver 'une facture due rangée sous les offres' web/public/plateforme/abonnement-page.js \
   '    const aFaire = !!a.factures && a.factures.pieces.some((p) => !!p.statut && DOIT.includes(p.statut));' '    const aFaire = false;' \
   "$MFW"
 prouver 'le retour qui ne ramène pas à l'"'"'abonnement' web/public/espace/retour.js \
@@ -12304,10 +12304,10 @@ prouver 'la console qui ne propose pas le module acheté seul' serveur/console/r
   "  if (!f.offert && ligne.offre !== 'complet' && (ligne.modules.length < 2 || partent.length > 0)) g.push('ouvrir-module');
 " '' \
   "$OCW"
-prouver 'la carte Essentiel qui ignore la paie achetée' web/public/plateforme/abonnement.js \
+prouver 'la carte Essentiel qui ignore la paie achetée' web/public/plateforme/abonnement-page.js \
   'ceQuiNEstPasDansLOffre(k, contenus, a.modules, a.fermes)' 'ceQuiNEstPasDansLOffre(k, contenus, [], a.fermes)' \
   "$OCW"
-prouver 'la promesse « jamais par utilisateur » oubliée' web/public/plateforme/abonnement.js \
+prouver 'la promesse « jamais par utilisateur » oubliée' web/public/plateforme/abonnement-page.js \
   "<p>Un prix par entreprise, jamais par utilisateur. Hors taxes : la TVA s'ajoute.\${" "<p>Un prix par entreprise, hors taxes : la TVA s'ajoute.\${" \
   "$OCW"
 
@@ -12444,10 +12444,10 @@ prouver 'le bouton qui prépare un prix absent des Réglages' web/console/src/ec
 prouver 'un jour trop tôt laissé à la base, sans montrer sa case' web/console/src/ecrans/Reglages.tsx \
   "    if (tape.trim() && (!dateLisible || date < plusTot)) { setApercu(null);" "    if (false) { setApercu(null);" \
   "$PXW"
-prouver 'le prix à venir absent de « Ton abonnement »' web/public/plateforme/abonnement.js \
+prouver 'le prix à venir absent de « Ton abonnement »' web/public/plateforme/abonnement-page.js \
   "      const aVenir = annonces(k);" "      const aVenir = /** @type {string[]} */ ([]);" \
   "$PXW"
-prouver 'l'"'"'autre carte sans sa ligne quand une offre annonce un prix' web/public/plateforme/abonnement.js \
+prouver 'l'"'"'autre carte sans sa ligne quand une offre annonce un prix' web/public/plateforme/abonnement-page.js \
   '          : '"'"'<p class="abo-avenir-rien">Aucun changement annoncé.</p>'"'"'}</div>` : '"'"''"'"'}' '          : '"'"''"'"'}</div>` : '"'"''"'"'}' \
   "$PXW"
 prouver "l'aperçu d'un prix sans sa place avant d'arriver" web/console/src/ecrans/Reglages.tsx \
@@ -12561,10 +12561,10 @@ prouver "l'aperçu d'une règle sans sa place avant d'arriver" web/console/src/e
 prouver "une règle de l'abonnement sans ce qu'elle change au journal" web/console/src/ecrans/Journal.tsx \
   '  if (r.regleAbonnement) {' '  if (r.regleAbonnement && false) {' \
   "$RGW"
-prouver "les rappels de la mise en place écrits en dur dans « Ton abonnement »" web/public/plateforme/abonnement.js \
+prouver "les rappels de la mise en place écrits en dur dans « Ton abonnement »" web/public/plateforme/abonnement-page.js \
   '<span>Un e-mail ${esc(relancesEnMots(regles.relances))}.</span>' '<span>Un e-mail ${esc(relancesEnMots([15, 7, 1]))}.</span>' \
   "$RGW"
-prouver "sept jours de grâce écrits en dur dans « Ton abonnement »" web/public/plateforme/abonnement.js \
+prouver "sept jours de grâce écrits en dur dans « Ton abonnement »" web/public/plateforme/abonnement-page.js \
   "<li><b>\${esc(pl(regles.grace, 'jour'))} de grâce</b>" "<li><b>\${esc(pl(7, 'jour'))} de grâce</b>" \
   "$RGW"
 
@@ -12634,10 +12634,10 @@ prouver 'une ligne de contenu inconnue que le journal nomme' serveur/console/reg
 prouver 'un changement retiré daté au journal comme ce qui reste' serveur/console/reglages.ts \
   '  const date = geste === '"'"'reglages.contenu_retire'"'"' ? avant?.aPartirDu : apres?.aPartirDu;' '  const date = apres?.aPartirDu;' \
   "$CTCJ"
-prouver 'un changement de contenu absent de la carte du client' web/public/plateforme/abonnement.js \
+prouver 'un changement de contenu absent de la carte du client' web/public/plateforme/abonnement-page.js \
   '      .concat(changements.filter((v) => v.offre === quoi).map(changementEnClair).filter(Boolean));' '      .concat([]);' \
   "$CTCW"
-prouver 'la carte d'"'"'une offre qui ne lit pas ses nombres' web/public/plateforme/abonnement.js \
+prouver 'la carte d'"'"'une offre qui ne lit pas ses nombres' web/public/plateforme/abonnement-page.js \
   'inclusDe(k, contenus[/** @type {'"'"'essentiel'"'"' | '"'"'complet'"'"'} */ (k)] || {}, contenus.essentiel)' 'inclusDe(k, {}, contenus.essentiel)' \
   "$CTCW"
 prouver 'la carte de l'"'"'offre qui ne dit pas ce qu'"'"'elle ferme' serveur/abonnement/routes.ts \
@@ -12812,7 +12812,7 @@ prouver 'l'"'"'aperçu d'"'"'un groupe où toutes ont la remise' web/console/src
 prouver 'les sociétés de la même propriétaire proposées décochées' web/console/src/ecrans/Fiche.tsx \
   '  const [cochees, setCochees] = useState<string[]>(() => g.voisines.map((v) => v.entreprise));' '  const [cochees, setCochees] = useState<string[]>([]);' \
   "$RMW"
-prouver '« Ton abonnement » qui tait la remise' web/public/plateforme/abonnement.js \
+prouver '« Ton abonnement » qui tait la remise' web/public/plateforme/abonnement-page.js \
   '        ${a.remise ? remiseEnClair(a.remise) : '"'"''"'"'}
 ' '' \
   "$RMW"
@@ -18076,15 +18076,15 @@ prouver '« à facturer » en plus de l'"'"'offre choisie' 'serveur/console/deci
   '|| partent.has(e.id) || choisies.has(e.id) ||' \
   '|| partent.has(e.id) ||' \
   'un abonnement payé qui finit dans trente jours (dix pour un mois) sans facture pour la période suivante ; la direction seule'
-prouver 'la confirmation qui ne dit pas l'"'"'offre choisie' 'web/public/plateforme/abonnement.js' \
+prouver 'la confirmation qui ne dit pas l'"'"'offre choisie' 'web/public/plateforme/abonnement-page.js' \
   'data-confirmer>${renouvelle ? '"'"'Renouveler'"'"' : `Je choisis ${esc(nom)}, ${dit}`}</button>' \
   'data-confirmer>${renouvelle ? '"'"'Renouveler'"'"' : '"'"'Je choisis cette offre'"'"'}</button>' \
   'Hela choisit son offre dans sa carte, confirme, et lit son choix ; la console le voit dans « À décider »'
-prouver 'le jour d'"'"'un choix lu en UTC, pas à Tunis' 'web/public/plateforme/abonnement.js' \
+prouver 'le jour d'"'"'un choix lu en UTC, pas à Tunis' 'web/public/plateforme/abonnement-page.js' \
   '${esc(jourDeTunis(String(a.choix.le)))}' \
   '${esc(jour(String(a.choix.le).slice(0, 10)))}' \
   'Hela choisit son offre dans sa carte, confirme, et lit son choix ; la console le voit dans « À décider »'
-prouver 'les boutons des offres en bouton principal d'"'"'un abonnement payé' 'web/public/plateforme/abonnement.js' \
+prouver 'les boutons des offres en bouton principal d'"'"'un abonnement payé' 'web/public/plateforme/abonnement-page.js' \
   '<button type="button" class="btn${i ? '"'"' abo-ou'"'"' : '"'"''"'"'}" data-choisir=' \
   '<button type="button" class="btn btn-primary${i ? '"'"' abo-ou'"'"' : '"'"''"'"'}" data-choisir=' \
   'Walid voit la facture de son abonnement, la paie en ligne, et revient sur son abonnement payé'
@@ -18113,7 +18113,7 @@ prouver 'une phrase de l'"'"'offre choisie absente du catalogue' textes/base.ts 
   'chaque phrase de la base est au catalogue, et chaque phrase du catalogue de la base est encore dans la base'
 
 # 1.86.1 — « Choisir mon offre suivante… » : les choix prennent la place de l'annonce, pas une seconde carte de même titre.
-prouver '« Changer de choix » qui ne rouvre pas les offres' web/public/plateforme/abonnement.js \
+prouver '« Changer de choix » qui ne rouvre pas les offres' web/public/plateforme/abonnement-page.js \
   "      offres.classList.remove('abo-replie'); re.disabled = true;" "      re.disabled = true;" \
   'Hela choisit son offre dans sa carte, confirme, et lit son choix ; la console le voit dans « À décider »'
 
@@ -19352,22 +19352,22 @@ prouver 'abo 118 : le commercial à qui on ne dit pas qui règle' modules/socle/
     if (!b) return '';" "    const b = bridge.bandeauAbonnement(true);
     if (!b) return '';" \
   "$W118C"
-prouver 'abo 118 : la suspendue sans l'\''adresse où écrire' $AJ118 \
+prouver 'abo 118 : la suspendue sans l'\''adresse où écrire' web/public/plateforme/abonnement-page.js \
   "    const boutonTete = suspendue ? (o.ecrire ? '<button type=\"button\" class=\"btn abo-tete-btn\" id=\"abo-ecrire\">Écrire au support</button>'" "    const boutonTete = suspendue ? (o.ecrire ? ''" \
   "$W118S"
 prouver 'abo 118 : l'\''essai prolongé qui dit un total faux' $AJ118 \
   "          const sur = regles.essai && !suite.prolonge ?" "          const sur = regles.essai ?" \
   "$W118S"
-prouver 'abo 118 : le choix parti au premier clic' $AJ118 \
+prouver 'abo 118 : le choix parti au premier clic' web/public/plateforme/abonnement-page.js \
   "        const ok = /** @type {HTMLButtonElement} */ (d.querySelector('[data-confirmer]'));" "        const ok = /** @type {HTMLButtonElement} */ (d.querySelector('[data-confirmer]')); void o.appel('POST', '/abonnement/choisir', { offre, periodicite });" \
   "$W118H"
-prouver 'abo 118 : deux verts pendant la confirmation' $AJ118 \
+prouver 'abo 118 : deux verts pendant la confirmation' web/public/plateforme/abonnement-page.js \
   "        if (tete) tete.classList.remove('btn-primary');" "" \
   "$W118H"
-prouver 'abo 118 : les mois offerts mal comptés' $AJ118 \
+prouver 'abo 118 : les mois offerts mal comptés' web/public/plateforme/abonnement-page.js \
   "economie = m * 12n - a;" "economie = m * 11n - a;" \
   "$W118H"
-prouver 'abo 118 : « Annuler » qui ne referme pas' $AJ118 \
+prouver 'abo 118 : « Annuler » qui ne referme pas' web/public/plateforme/abonnement-page.js \
   "    /** @type {HTMLElement} */ (f.querySelector('[data-annuler]')).onclick = () => f.close();" "" \
   "$W118H"
 
@@ -19462,28 +19462,28 @@ prouver 'abo 119 : le module ouvert au nom de SkanFact' base/migrations/0250_mod
 prouver 'abo 119 : le TTC qui dit le HT' $AR119 \
   "? { net: netDUneOffre(societe, p.offre, p.periodicite, BigInt(p.montantHt), jour).net } : {})" "? { net: netDUneOffre(societe, p.offre, p.periodicite, BigInt(p.montantHt), jour).ht } : {})" \
   "$T119T"
-prouver 'abo 119 : le TTC qui ne se lit pas' $AJ119 \
+prouver 'abo 119 : le TTC qui ne se lit pas' web/public/plateforme/abonnement-page.js \
   "        <p class=\"abo-ttc\">\${esc(ttcDe(k))}</p>" "        <p class=\"abo-ttc\"></p>" \
   "$W119N"
-prouver 'abo 119 : la confirmation qui promet la console quand la facture se fait seule' $AJ119 \
+prouver 'abo 119 : la confirmation qui promet la console quand la facture se fait seule' web/public/plateforme/abonnement-page.js \
   "\${infos.auto ? 'Ta facture est faite tout de suite" "\${false ? 'Ta facture est faite tout de suite" \
   "$W119N"
-prouver 'abo 119 : la facture qu'\''il faut recharger pour voir' $AJ119 \
+prouver 'abo 119 : la facture qu'\''il faut recharger pour voir' web/public/plateforme/abonnement-page.js \
   "        setTimeout(() => { if (el.isConnected && el.querySelector('#abo-payer.abo-choisi')) void dessiner(el, o); }, 3000);" "" \
   "$W119N"
-prouver 'abo 119 : « Ne pas renouveler » en bouton principal' $AJ119 \
+prouver 'abo 119 : « Ne pas renouveler » en bouton principal' web/public/plateforme/abonnement-page.js \
   "<button type=\"button\" class=\"btn btn-sm\" id=\"abo-arreter\">" "<button type=\"button\" class=\"btn btn-primary btn-sm\" id=\"abo-arreter\">" \
   "$W119S"
-prouver 'abo 119 : « Garder mon abonnement » qui ne referme pas' $AJ119 \
+prouver 'abo 119 : « Garder mon abonnement » qui ne referme pas' web/public/plateforme/abonnement-page.js \
   "<button type=\"button\" class=\"btn btn-primary\" data-annuler>Garder mon abonnement</button>" "<button type=\"button\" hidden data-annuler></button><button type=\"button\" class=\"btn btn-primary\">Garder mon abonnement</button>" \
   "$W119S"
-prouver 'abo 119 : la reprise qui ne se propose pas' $AJ119 \
+prouver 'abo 119 : la reprise qui ne se propose pas' web/public/plateforme/abonnement-page.js \
   "id=\"abo-reprendre\">Reprendre mon abonnement</button>'" "id=\"abo-reprendre\" hidden>Reprendre mon abonnement</button>'" \
   "$W119S"
-prouver 'abo 119 : un choix d'\''offre proposé pendant qu'\''il ne se renouvelle pas' $AJ119 \
+prouver 'abo 119 : un choix d'\''offre proposé pendant qu'\''il ne se renouvelle pas' web/public/plateforme/abonnement-page.js \
   "&& !suspendue && !resilie;" "&& !suspendue;" \
   "$W119S"
-prouver 'abo 119 : la confirmation qui ne dit pas le rattrapage' $AJ119 \
+prouver 'abo 119 : la confirmation qui ne dit pas le rattrapage' web/public/plateforme/abonnement-page.js \
   "\${esc(montant(String(ap.rattrapageHt), true))} HT</dd>" "\${esc(montant(String(ap.prixHt), true))} HT</dd>" \
   "$W119S"
 
@@ -19602,16 +19602,16 @@ T121H="Hela choisit son offre dans sa carte, confirme, et lit son choix ; la con
 T121J="créer son compte : la jauge dit pendant la frappe ce qui manque, « Afficher » montre le mot de passe"
 T121E="créer son compte : « Vérifie ton e-mail » tient au rechargement ; une adresse mal tapée se corrige, et le code part à la bonne"
 W121="Walid : en lecture seule, « Nouveau dossier client » refuse en le disant et mène à « Ton abonnement » d'un bouton"
-prouver 'abo 121 : le récapitulatif qui tait le total à régler' $AJ121 \
+prouver 'abo 121 : le récapitulatif qui tait le total à régler' web/public/plateforme/abonnement-page.js \
   "        const ttc = infos.netDe(offre, periodicite);" "        const ttc = undefined;" \
   "$T121N"
 prouver 'abo 121 : l'\''essai qui ne dit pas ce qui vient ensuite' $AJ121 \
   "\${suite.aFaire === 'payer' && suite.periode" "\${false && suite.periode" \
   "$T121N"
-prouver 'abo 121 : le récapitulatif ouvert dans la page, pas en fenêtre' $AJ121 \
+prouver 'abo 121 : le récapitulatif ouvert dans la page, pas en fenêtre' web/public/plateforme/abonnement-page.js \
   "    if (!f.open) f.showModal();" "    if (!f.open) f.show();" \
   "$T121H"
-prouver 'abo 121 : le récapitulatif refermé qui ne rend pas le vert au bouton du haut' $AJ121 \
+prouver 'abo 121 : le récapitulatif refermé qui ne rend pas le vert au bouton du haut' web/public/plateforme/abonnement-page.js \
   "          fermee: () => { fermer(); b.focus(); }," "          fermee: () => { b.focus(); }," \
   "$T121H"
 prouver 'abo 121 : deux boutons verts pour la même facture du cabinet' web/public/plateforme/abonnement-cabinet.js \
@@ -19661,42 +19661,42 @@ prouver 'abo 122 : la pastille orange à côté d'\''un bandeau rouge' modules/s
 prouver 'abo 122 : « Choisir mon offre » du bandeau qui ouvre le haut de l'\''onglet' $AJ122 \
   "      vers: bouton === 'Choisir mon offre' ? 'offres' : null };" "      vers: null };" \
   "$T122L"
-prouver 'abo 122 : l'\''endroit demandé par le bandeau oublié au dessin' $AJ122 \
+prouver 'abo 122 : l'\''endroit demandé par le bandeau oublié au dessin' web/public/plateforme/abonnement-page.js \
   "    if (vers) {" "    if (false) {" \
   "$T122L"
 prouver 'abo 122 : le bandeau de l'\''entreprise suspendue qui ouvre un e-mail' modules/socle/ecrans/entreprise/app-1.js \
   "        if (bridge.support) { void ecrireAuSupport('question'); return; }
 " "" \
   "$T122U"
-prouver 'abo 122 : l'\''onglet de l'\''entreprise suspendue qui ouvre un e-mail' $AJ122 \
+prouver 'abo 122 : l'\''onglet de l'\''entreprise suspendue qui ouvre un e-mail' web/public/plateforme/abonnement-page.js \
   "    const boutonTete = suspendue ? (o.ecrire ?" "    const boutonTete = suspendue ? (false ?" \
   "$T122U"
-prouver 'abo 122 : l'\''échéance proche sans « Renouveler maintenant »' $AJ122 \
+prouver 'abo 122 : l'\''échéance proche sans « Renouveler maintenant »' web/public/plateforme/abonnement-page.js \
   "          : renouveler ? \`<button type=\"button\" class=\"btn btn-primary abo-tete-btn\" id=\"abo-renouveler\"" "          : false ? \`<button type=\"button\" class=\"btn btn-primary abo-tete-btn\" id=\"abo-renouveler\"" \
   "$T122R"
-prouver 'abo 122 : « Renouveler » ce qui se renouvelle déjà' $AJ122 \
+prouver 'abo 122 : « Renouveler » ce qui se renouvelle déjà' web/public/plateforme/abonnement-page.js \
   "        .filter(([p]) => !(courante && p === a.etat.periodicite))
 " "" \
   "$T122R"
-prouver 'abo 122 : le renouvellement confirmé comme un choix d'\''offre' $AJ122 \
+prouver 'abo 122 : le renouvellement confirmé comme un choix d'\''offre' web/public/plateforme/abonnement-page.js \
   "          titre: renouvelle ? \`Renouveler \${esc(nom)}, \${dit}\` : \`\${esc(nom)}, \${dit}\`," "          titre: \`\${esc(nom)}, \${dit}\`," \
   "$T122R"
-prouver 'abo 122 : la prochaine facture sans son total TTC' $AJ122 \
+prouver 'abo 122 : la prochaine facture sans son total TTC' web/public/plateforme/abonnement-page.js \
   "\${netDeLaProchaine ? \`, soit" "\${false ? \`, soit" \
   "$T122R"
-prouver 'abo 122 : la prochaine facture qui tait le module acheté' $AJ122 \
+prouver 'abo 122 : la prochaine facture qui tait le module acheté' web/public/plateforme/abonnement-page.js \
   '${modulesEnPlus.length && p.offre !== '"'"'complet'"'"' ? `, avec' '${false ? `, avec' \
   "$T122Y"
 prouver 'abo 122 : la carte qui déborde au téléphone' web/public/plateforme/abonnement.css \
   "  .abo-offre-boutons .btn { white-space: normal; text-align: center; line-height: 1.3; }" "" \
   "$T122Y"
-prouver 'abo 122 : l'\''offre choisie qu'\''aucune carte ne montre' $AJ122 \
+prouver 'abo 122 : l'\''offre choisie qu'\''aucune carte ne montre' web/public/plateforme/abonnement-page.js \
   ": choisie ? '<span class=\"abo-badge\">Ton choix</span>' : ''}" ": ''}" \
   "$T122N"
 prouver 'abo 122 : l'\''abonnement qui s'\''arrêtera, au vert du calme' $AJ122 \
   "      return { ton: j <= 15 || e.resilie ? 'attire' : 'calme'," "      return { ton: j <= 15 ? 'attire' : 'calme'," \
   "$T122S"
-prouver 'abo 122 : « Ne pas renouveler » seul bouton de l'\''état' $AJ122 \
+prouver 'abo 122 : « Ne pas renouveler » seul bouton de l'\''état' web/public/plateforme/abonnement-page.js \
   "          : renouveler ? \`<button" "          : a.etat.etat === 'actif' && a.peutChoisir && !aFaire ? '<button type=\"button\" class=\"btn btn-sm abo-tete-btn\" id=\"abo-arreter\">Ne pas renouveler…</button>' : renouveler ? \`<button" \
   "$T122S"
 prouver 'abo 122 : « Rien ne s'\''arrête ici » pour un abonnement offert' $AJ122 \
@@ -32625,7 +32625,7 @@ prouver "la facture au choix qui part sans RIB" serveur/abonnement/facturier.ts 
 prouver "la facture d'un cabinet qui part sans RIB" serveur/abonnement/cabinet.ts \
   "  controlerAvantEmission(societe);" "" \
   "sans RIB à la fiche de l'entreprise SkanFact, la facture d'un cabinet ne part pas et sa raison se garde"
-prouver "« les coordonnées sont sur la facture » sans RIB sur la facture" web/public/plateforme/abonnement.js \
+prouver "« les coordonnées sont sur la facture » sans RIB sur la facture" web/public/plateforme/abonnement-page.js \
   "  const aideReglement = (societe) => (societe && typeof societe.rib === 'string' && societe.rib.trim()" "  const aideReglement = (societe) => (true" \
   "sans paiement en ligne, « Ton abonnement » ne dit « les coordonnées sont sur la facture » que si le RIB de SkanFact y est"
 prouver "la console qui ne dit pas que la fiche de SkanFact n'a pas de RIB" base/migrations/0241_editeur_en_attente.sql \
@@ -32674,7 +32674,7 @@ prouver "ce qui est reçu en trop, passé sous silence" serveur/console/nosfactu
 prouver "l'écran de Nos factures qui dit seulement « Payée »" web/console/src/ecrans/NosFactures.tsx \
   "  if (l.defaite && l.aRendre) return dire(" "  if (false) return dire(" \
   "une facture réglée puis annulée par son avoir dit « payée, puis annulée » et ce qui est à rendre, ici et chez la cliente (CONS3-5)"
-prouver "la cliente qui ne lit pas ce qu'on lui doit" web/public/plateforme/abonnement.js \
+prouver "la cliente qui ne lit pas ce qu'on lui doit" web/public/plateforme/abonnement-page.js \
   "    if (enTrop(p)) return esc(tropEnMots(p));
 " "" \
   "une facture réglée puis annulée par son avoir dit « payée, puis annulée » et ce qui est à rendre, ici et chez la cliente (CONS3-5)"
@@ -33034,7 +33034,7 @@ prouver 'le zéro de l accueil sans sa devise' modules/socle/ecrans/entreprise/a
   'avant la première facture, la bienvenue en tête'
 
 # 1.390.34 — ENTREE-25 : le total à régler d'un abonnement qui disparaissait sans le TTC connu.
-prouver 'le total à régler qui disparaît' web/public/plateforme/abonnement.js \
+prouver 'le total à régler qui disparaît' web/public/plateforme/abonnement-page.js \
   '<dd>précisé sur la facture</dd></div>'"'"'}' '<dd></dd></div>'"'"' && '"'"''"'"'}' \
   'connu : le montant ; inconnu : précisé sur la facture'
 
@@ -33770,7 +33770,7 @@ V10AA1='un simple trop-perçu ne parle pas d'\''avoir ; « après l'\''avoir » 
 V10AA2='la carte du retour dit où l'\''on revient, jamais l'\''état qu'\''on coche (NCONS-9)'
 V10AA3='les phrases du pilotage : l'\''élision, l'\''onglet qui porte le lien, un début passé, un nombre qui n'\''est pas entier, deux « Annuler » (NCONS-10)'
 V10AA4='une lecture seule prévue le jour même dit « Aujourd'\''hui » (NCONS-10)'
-prouver 'v10 1.390.102 a : après un avoir qui n existe pas' web/public/plateforme/abonnement.js \
+prouver 'v10 1.390.102 a : après un avoir qui n existe pas' web/public/plateforme/abonnement-page.js \
   'payés en trop${Number(p.credite || 0) > 0 ? '\'' après l\'\''avoir'\'' : '\'''\''} : SkanFact' 'payés en trop après l\'\''avoir : SkanFact' \
   "$V10AA1"
 prouver 'v10 1.390.102 b : la carte du retour dit l état coché' web/console/src/ecrans/Modules.tsx \
@@ -33835,7 +33835,7 @@ prouver 'v10 1.390.105 b : l assistant ne retient pas la forme' web/public/plate
 prouver 'v10 1.390.105 c : le pointage vide retient les bulletins' modules/personnel/ecrans/entreprise/paie.js \
   'if (!C.payrollSettings(data).pointageRegle && rienPointe) return [];' '' \
   "$V10AD3"
-prouver 'v10 1.390.105 d : le choix d abonnement tait qu il se fige' web/public/plateforme/abonnement.js \
+prouver 'v10 1.390.105 d : le choix d abonnement tait qu il se fige' web/public/plateforme/abonnement-page.js \
   '<li><b>Une fois ta facture faite, ce choix ne se change plus d'\''ici</b>' '<li><b>Ce choix se change ensuite</b>' \
   "$V10AD4"
 prouver 'v10 1.390.105 e : les trimestres mal comptés' modules/socle/ecrans/entreprise/app-1.js \
@@ -35207,6 +35207,14 @@ prouver $'V16W : la facture de frais ne se rattache pas depuis le résumé' modu
 prouver $'V16X : l achat ne dit pas ses frais d approche' modules/socle/ecrans/entreprise/app-1.js \
   $'      </dl>${approcheRecueHtml()}`;' $'      </dl>`;' \
   $'Walid rattache la quittance de douane'
+
+# (1.390.361, L19) La page « Ton abonnement » à la demande : la première ouverture sous 1 300 Ko, et la page s'ouvre encore.
+prouver $'V16Y : la page de l abonnement repart avec la première ouverture' web/public/v10/index.html \
+  $'  <script src="../plateforme/abonnement.js"></script>' $'  <script src="../plateforme/abonnement.js"></script>\n  <script src="../plateforme/abonnement-page.js"></script>' \
+  $'S1 et S2 : la première ouverture et la suivante'
+prouver $'V16Z : la page de l abonnement ne se charge plus' web/public/plateforme/abonnement.js \
+  $"    s.src = new URL('abonnement-page.js', ICI).href;" $"    s.src = new URL('abonnement-page-absente.js', ICI).href;" \
+  $'Walid voit la facture de son abonnement'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \
