@@ -37543,6 +37543,14 @@ prouver $'V17K : le pied des e-mails promet la caisse avant son ouverture' texte
   $'SkanFact — la gestion et la comptabilité des entreprises tunisiennes.' $'SkanFact — la gestion, la caisse et la comptabilité des entreprises tunisiennes.' \
   $'chaque e-mail dit son texte paragraphe par paragraphe'
 
+# (1.390.366, essai A) Ce qui arrête la lecture seule, depuis quand la facture est demandée, et la relance.
+prouver $'V17L : la facture demandée sans dire depuis quand' web/public/plateforme/abonnement.js \
+  $'${suite.demandeeLe ? `, demandée le ${jour(suite.demandeeLe)}` : \'\'}' $'' \
+  $'ce qui rouvre : choisir, régler'
+prouver $'V17M : une facture qui tarde ne se relance pas' web/public/plateforme/abonnement-page.js \
+  $'joursEntre(demandeeLe, a.aujourdhui) >= 1;' $'false;' \
+  $'une facture demandée qui tarde'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

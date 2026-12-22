@@ -14,7 +14,7 @@ type Etat = Record<string, unknown>;
 // Les espaces insécables des nombres (« 7 jours ») se lisent comme des espaces.
 const net = (t: string) => t.replace(/[\u00a0\u202f]/g, ' ');
 const A = fenetre.SkanAbonnement as {
-  etatEnClair: (e: Etat, regles?: { essai?: number; relances?: number[] }, suite?: { aFaire?: string | null; prolonge?: boolean; rappels?: { rang: string; le: string }[] }) => { titre: string; texte: string; pastille: string; jauge: { texte: string } | null };
+  etatEnClair: (e: Etat, regles?: { essai?: number; relances?: number[] }, suite?: { aFaire?: string | null; demandeeLe?: string; enLigne?: boolean; auto?: boolean; prolonge?: boolean; rappels?: { rang: string; le: string }[] }) => { titre: string; texte: string; pastille: string; jauge: { texte: string } | null };
   bandeau: (e: Etat | null, gere: boolean) => { titre: string; texte: string; bouton: string; principal: boolean; ecrire: boolean; vers: string | null } | null;
   pastille: (e: Etat | null) => { show: boolean; ton: string; texte: string; raison?: string };
 };
@@ -49,8 +49,11 @@ describe('les textes de l\'abonnement', () => {
   it('ce qui rouvre : choisir, régler, ou attendre la facture ; une entreprise suspendue nous écrit', () => {
     const seule = { etat: 'lecture_seule', depuis: '2026-10-20', raison: 'essai_termine' };
     expect(net(A.etatEnClair(seule, {}, {}).texte)).toContain('Choisis ton offre : ta facture arrive ici, et dès qu\'elle est réglée, tout se rouvre, tel que tu l\'as laissé.');
-    expect(net(A.etatEnClair(seule, {}, { aFaire: 'payer' }).texte)).toContain('Règle ta facture, juste en dessous : dès que le paiement est confirmé, tout se rouvre');
-    expect(net(A.etatEnClair(seule, {}, { aFaire: 'attendre' }).texte)).toContain('un e-mail te prévient quand elle est prête');
+    expect(net(A.etatEnClair(seule, {}, { aFaire: 'payer' }).texte)).toContain('Règle ta facture, juste en dessous : la lecture seule s\'arrête dès que SkanFact a reçu ton virement ou ton chèque. Tu retrouves tout, tel que tu l\'as laissé.');
+    // (1.390.366) Ce qui l'arrête, selon le moyen ; et depuis quand la facture est demandée, tant qu'elle n'est pas là.
+    expect(net(A.etatEnClair(seule, {}, { aFaire: 'payer', enLigne: true }).texte)).toContain('la lecture seule s\'arrête dès que ton paiement en ligne est confirmé ; par virement ou par chèque, dès que SkanFact l\'a reçu.');
+    expect(net(A.etatEnClair(seule, {}, { aFaire: 'attendre', demandeeLe: '2026-10-22' }).texte)).toContain('SkanFact prépare ta facture, demandée le 22/10/2026 : un e-mail te prévient quand elle est prête. La lecture seule s\'arrête dès qu\'elle est réglée.');
+    expect(net(A.etatEnClair(seule, {}, { aFaire: 'attendre', auto: true }).texte)).toContain('Ta facture arrive ici dans un instant : réglée, elle arrête la lecture seule.');
     const suspendue = A.etatEnClair({ ...seule, raison: 'suspendu' }, {}, {});
     expect(suspendue.pastille).toBe('Suspendu');
     expect(suspendue.texte).not.toMatch(/abonne-toi|Choisis ton offre/);

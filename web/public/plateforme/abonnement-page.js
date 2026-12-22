@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
-  const { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
+  const { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
   // Les types que la page partage avec abonnement.js (un script ne voit pas ceux d'un autre) : recopiés, sans effet au chargement.
   /** @typedef {{ aujourdhui?: string, etat: 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors', jusquAu?: string, jours?: number,
    *   offre?: string, periodicite?: string, resilie?: boolean, echeance?: string, lectureSeuleLe?: string, apresEssai?: boolean,
@@ -366,7 +366,9 @@
     // Une facture qui doit encore passe juste sous l'état : c'est ce qu'il y a à faire (calculé ici, avant l'état, qui le dit).
     const aFaire = !!a.factures && a.factures.pieces.some((p) => !!p.statut && DOIT.includes(p.statut));
     const aRegler = a.factures ? a.factures.pieces.find((p) => !!p.statut && DOIT.includes(p.statut) && !!p.periode) : undefined;
-    const c = etatEnClair(a.etat, regles, { aFaire: aFaire ? 'payer' : a.choix ? 'attendre' : null,
+    // (1.390.366) Le jour où le choix a été fait, et si sa facture se fait seule : la lecture seule dit depuis quand on attend.
+    const demandeeLe = a.choix ? jourIso(String(a.choix.le)) : '', seule = !!a.auto && !!a.choix && !a.choix.refuse;
+    const c = etatEnClair(a.etat, regles, { aFaire: aFaire ? 'payer' : a.choix ? 'attendre' : null, demandeeLe, enLigne: !!a.enLigne, auto: seule,
       prolonge: a.historique.some((v) => v.nature === 'essai_prolonge'), rappels: a.rappels || [], periode: aRegler ? aRegler.periode : null });
     // Choisir son offre ici (1.84.0, 0158 ; 1.118.0 : un bouton par offre) : qui peut payer l'abonnement, quand aucune
     // facture n'attend son paiement, et pour une entreprise qui a un abonnement que SkanFact n'a pas suspendu.
@@ -472,6 +474,8 @@
     const contact = `<a href="mailto:contact@skanfact.tn?subject=${sujet}">contact@skanfact.tn</a>`;
     // « Tu as choisi… » (1.84.0) : l'état de son choix, juste sous l'état, tant que sa facture se prépare ; « Changer de
     // choix » rouvre les boutons des offres.
+    // Le lendemain de la demande, une facture qui n'est pas là se relance d'un clic (elle se fait d'habitude dans la minute).
+    const tarde = !!a.choix && !aFaire && !suspendue && !!o.ecrire && joursEntre(demandeeLe, a.aujourdhui) >= 1;
     const choisi = a.choix ? `<section class="abo-payer abo-choisi" id="abo-payer">
         <span class="abo-payer-ico">${ICONE_MAIL}</span>
         <div class="abo-payer-txt">
@@ -479,7 +483,8 @@
           <p>Le ${esc(jourDeTunis(String(a.choix.le)))}${a.choix.par ? `, par ${esc(a.choix.par)}` : ''}. ${a.auto && !a.choix.refuse
             ? 'Ta facture se prépare : elle arrive ici, dans « Tes factures », dans un instant.'
             : 'SkanFact prépare ta facture sur ce choix : elle arrive ici, dans « Tes factures », et un e-mail te prévient quand elle est prête.'} ${a.enLigne ? 'Tu la règles en ligne, ou par virement ou par chèque.' : 'Tu la règles par virement ou par chèque.'} ${esc(quandCommence(a.etat))}</p>
-          ${peutChoisirIci ? '<p><button type="button" class="btn btn-sm" id="abo-rechoisir">Changer de choix</button></p>' : ''}
+          ${tarde ? `<p id="abo-tarde"><b>Demandée il y a ${esc(pl(joursEntre(demandeeLe, a.aujourdhui), 'jour'))}, elle n'est pas encore là.</b> Relance-nous : on te répond ici, dans SkanFact.</p>` : ''}
+          ${peutChoisirIci || tarde ? `<p>${tarde ? '<button type="button" class="btn btn-primary btn-sm" id="abo-ecrire">Relancer SkanFact</button> ' : ''}${peutChoisirIci ? '<button type="button" class="btn btn-sm" id="abo-rechoisir">Changer de choix</button>' : ''}</p>` : ''}
         </div>
       </section>` : '';
     // Sous les offres, ce qui empêche de choisir : une facture qui attend son paiement, ou un rôle qui ne choisit pas.

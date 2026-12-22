@@ -27,12 +27,14 @@
   const jour = (j) => (j && /^\d{4}-\d{2}-\d{2}$/.test(j) ? `${j.slice(8, 10)}/${j.slice(5, 7)}/${j.slice(0, 4)}` : '');
   // Le jour de Tunis d'un instant (un instant n'est pas un jour : passé 23 h en UTC, c'est déjà le lendemain à Tunis).
   /** @param {string} instant */
-  const jourDeTunis = (instant) => {
+  const jourIso = (instant) => {
     const d = new Date(instant);
-    if (Number.isNaN(d.getTime())) return jour(String(instant).slice(0, 10));
+    if (Number.isNaN(d.getTime())) return String(instant).slice(0, 10);
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Tunis', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(d).map((x) => [x.type, x.value]));
-    return jour(`${p.year}-${p.month}-${p.day}`);
+    return `${p.year}-${p.month}-${p.day}`;
   };
+  /** @param {string} instant */
+  const jourDeTunis = (instant) => jour(jourIso(instant));
   /** @param {number} n @param {string} un @param {string} [plusieurs] */
   const pl = (n, un, plusieurs) => `${n}\u00a0${n > 1 ? (plusieurs || `${un}s`) : un}`;
   // Un montant du serveur (« 390.000 ») : 390 DT ; 39,500 DT s'il a des millimes, ou si un montant voisin en a
@@ -266,7 +268,7 @@
   // `regles` : la durée de son essai et ses relances (0104), quand on les connaît. `suite` (1.118.0 ; la revue du
   // 22/10/2026) : ce qui attend (une facture à régler, un choix dont la facture se prépare), si l'essai a été prolongé
   // (sa durée n'est plus celle de la règle), et les rappels déjà partis pour l'échéance qui vient.
-  /** @typedef {{ aFaire?: 'payer' | 'attendre' | null, prolonge?: boolean, rappels?: { rang: string, le: string }[], periode?: { debut: string, offre: string, periodicite: string } | null }} Suite */
+  /** @typedef {{ aFaire?: 'payer' | 'attendre' | null, demandeeLe?: string, enLigne?: boolean, auto?: boolean, prolonge?: boolean, rappels?: { rang: string, le: string }[], periode?: { debut: string, offre: string, periodicite: string } | null }} Suite */
   /** @param {Etat} e @param {{ essai?: number | null, relances?: number[] }} [regles] @param {Suite} [suite] @returns {{ ton: string, pastille: string, titre: string, texte: string, jauge: { texte: string, part: number } | null }} */
   function etatEnClair(e, regles = {}, suite = {}) {
     if (e.etat === 'hors') {
@@ -338,8 +340,12 @@
       if (suite.aFaire === 'attendre') return ' Ta facture se prépare sur l\'offre que tu as choisie : un e-mail te prévient quand elle est prête. Réglée avant cette date, rien ne se ferme.';
       return ' Choisis ton offre : ta facture arrive ici, et réglée avant cette date, rien ne se ferme.';
     }
-    if (suite.aFaire === 'payer') return ' Règle ta facture, juste en dessous : dès que le paiement est confirmé, tout se rouvre, tel que tu l\'as laissé.';
-    if (suite.aFaire === 'attendre') return ' Ta facture se prépare sur l\'offre que tu as choisie : un e-mail te prévient quand elle est prête. Dès qu\'elle est réglée, tout se rouvre.';
+    // (1.390.366, essai A : « la sortie de la lecture seule reste sans date ») Elle n'a pas de date au calendrier : c'est le
+    // paiement qui l'arrête. On dit donc ce qui l'arrête et quand, selon le moyen ; et, tant que la facture n'est pas là,
+    // depuis quand elle est demandée.
+    if (suite.aFaire === 'payer') return ` Règle ta facture, juste en dessous : la lecture seule s'arrête ${suite.enLigne ? 'dès que ton paiement en ligne est confirmé ; par virement ou par chèque, ' : ''}dès que SkanFact ${suite.enLigne ? 'l\'a reçu' : 'a reçu ton virement ou ton chèque'}. Tu retrouves tout, tel que tu l'as laissé.`;
+    if (suite.aFaire === 'attendre') return suite.auto ? ' Ta facture arrive ici dans un instant : réglée, elle arrête la lecture seule.'
+      : ` SkanFact prépare ta facture${suite.demandeeLe ? `, demandée le ${jour(suite.demandeeLe)}` : ''} : un e-mail te prévient quand elle est prête. La lecture seule s'arrête dès qu'elle est réglée.`;
     return ' Choisis ton offre : ta facture arrive ici, et dès qu\'elle est réglée, tout se rouvre, tel que tu l\'as laissé.';
   }
 
@@ -392,15 +398,16 @@
   // fonction : les deux disent la même chose), avec un seul bouton — choisir son offre, régler sa facture, renouveler,
   // nous écrire pour une entreprise suspendue ; à qui ne gère pas l'abonnement, « Qui le règle ? ». `principal` : le
   // bouton est l'étape suivante de l'écran (la grâce et la lecture seule). `gere` : la personne règle l'abonnement.
-  /** @param {(Etat & { aFaire?: 'payer' | 'attendre' | null }) | null} e @param {boolean} gere
+  /** @param {(Etat & { aFaire?: 'payer' | 'attendre' | null, demandeeLe?: string }) | null} e @param {boolean} gere
    *  @returns {{ ton: string, titre: string, texte: string, bouton: string, principal: boolean, ecrire: boolean, vers: string | null } | null} */
   function bandeau(e, gere) {
     const p = pastille(e);
     if (!e || !p.show || p.ton === 'calme') return null;
     const suspendue = e.etat === 'lecture_seule' && e.raison === 'suspendu';
     const aFaire = e.aFaire || null;
-    const facture = aFaire === 'payer' ? ' Ta facture t\'attend dans « Ton abonnement ».'
-      : aFaire === 'attendre' ? ' Ta facture se prépare sur l\'offre choisie : un e-mail te prévient quand elle est prête.' : '';
+    const ferme = e.etat === 'lecture_seule';
+    const facture = aFaire === 'payer' ? ` Ta facture t'attend dans « Ton abonnement »${ferme ? ' : la lecture seule s\'arrête dès qu\'elle est réglée' : ''}.`
+      : aFaire === 'attendre' ? ` Ta facture${ferme && e.demandeeLe ? `, demandée le ${jour(e.demandeeLe)},` : ''} se prépare sur l'offre choisie : un e-mail te prévient quand elle est prête.${ferme ? ' La lecture seule s\'arrête dès qu\'elle est réglée.' : ''}` : '';
     let titre, texte;
     if (e.etat === 'essai') {
       // (1.157.0, maquette « Accueil ») Le compte des jours d'abord : « dans 3 jours, le 27/10 ».
@@ -489,5 +496,5 @@
   }
 
   w.SkanAbonnement = { licence, pastille, bandeau, dessiner, etatEnClair, montant, OFFRES, volontaire, aAmener: '',
-    _: { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
+    _: { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } };
 })();

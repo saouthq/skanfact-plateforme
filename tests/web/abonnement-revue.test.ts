@@ -86,6 +86,37 @@ describe('l\'abonnement après sa revue, à la souris', () => {
     expect(erreurs).toEqual([]);
   }, 120_000);
 
+  it('(1.390.366) en lecture seule, une facture demandée qui tarde : on lit depuis quand, ce qui arrête la lecture seule, et on relance d\'un clic', async () => {
+    const nadia = await personne('Nadia');
+    const ent = String((await api('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Quincaillerie qui Attend' })).corps.id);
+    await finEssai(ent, plusJours(aujourdhui, -10));
+    expect((await api('POST', `/entreprises/${ent}/abonnement/choisir`, nadia.jeton, { offre: 'essentiel', periodicite: 'annuel' })).statut).toBe(201);
+    let p = await ouvrir(nadia.jeton, ent, '#/dashboard');
+    // Le jour même : elle se prépare, rien à relancer.
+    await expect.poll(() => bandeau(p), { timeout: 15_000 }).toContain(`Ta facture, demandée le ${jourEnFrancais(aujourdhui)}, se prépare sur l'offre choisie : un e-mail te prévient quand elle est prête. La lecture seule s'arrête dès qu'elle est réglée.`);
+    await p.locator('#abo-accueil-go').click();
+    await p.locator('#abo-payer.abo-choisi').waitFor({ timeout: 15_000 });
+    expect(await p.locator('#abo-tarde, #abo-ecrire').count()).toBe(0);
+    // Trois jours après, toujours pas là : l'écran le dit, et le bouton vert écrit à SkanFact.
+    // (Un choix ne se modifie pas : une seconde entreprise, qui a choisi il y a trois jours.)
+    await p.context().close();
+    const ent2 = String((await api('POST', '/entreprises', nadia.jeton, { raisonSociale: 'Quincaillerie Oubliée' })).corps.id);
+    await finEssai(ent2, plusJours(aujourdhui, -10));
+    const moi = (await admin.query('select id from socle.utilisateur where email = $1', [nadia.email])).rows[0].id as string;
+    await admin.query("insert into plateforme.offre_choisie (entreprise, offre, periodicite, par, le) values ($1, 'essentiel', 'annuel', $2, now() - interval '3 days')", [ent2, moi]);
+    p = await ouvrir(nadia.jeton, ent2, '#/dashboard');
+    await p.locator('#abo-accueil-go').click();
+    await expect.poll(() => p.locator('#abo-tarde').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toBe('Demandée il y a 3 jours, elle n\'est pas encore là. Relance-nous : on te répond ici, dans SkanFact.');
+    expect(net(await p.locator('#abonnement-panel .abo-tete p').first().innerText())).toContain(`SkanFact prépare ta facture, demandée le ${jourEnFrancais(plusJours(aujourdhui, -3))} : un e-mail te prévient quand elle est prête. La lecture seule s'arrête dès qu'elle est réglée.`);
+    expect(await p.locator('#abonnement-panel .btn-primary:visible').evaluateAll((l) => l.map((b) => b.id))).toEqual(['abo-ecrire']);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'abonnement-revue-facture-qui-tarde.png') });
+    await p.locator('#abo-ecrire').click();
+    await expect.poll(() => p.locator('#modal-root .modal, .modal').last().innerText().then(net).catch(() => ''), { timeout: 10_000 }).toMatch(/support/i);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'abonnement-revue-relance.png') });
+    expect(erreurs).toEqual([]);
+    await p.context().close();
+  }, 120_000);
+
   it('en grâce, le bouton du bandeau est le seul vert : « + Nouvelle facture » ne l\'est plus, les premiers pas se taisent ; la grâce se dit sur sa durée', async () => {
     const sonia = await personne('Sonia');
     const ent = String((await api('POST', '/entreprises', sonia.jeton, { raisonSociale: 'Atelier en Grâce' })).corps.id);

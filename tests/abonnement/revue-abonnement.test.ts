@@ -209,12 +209,14 @@ describe('ce qui attend, la prochaine facture, les rappels partis', () => {
     expect(await etat(c.jeton)).toMatchObject({ etat: 'en_retard', aFaire: null });
     // Un choix : sa facture se prépare.
     expect((await appeler('POST', `/entreprises/${c.id}/abonnement/choisir`, c.jeton, { offre: 'essentiel', periodicite: 'mensuel' })).statut).toBe(201);
-    expect(await etat(c.jeton)).toMatchObject({ aFaire: 'attendre' });
+    // (1.390.366) … depuis quand elle est demandée : le bandeau de la lecture seule le dit.
+    expect(await etat(c.jeton)).toMatchObject({ aFaire: 'attendre', demandeeLe: jour });
     // La facture émise : elle est à régler. La commerciale lit l'état, jamais ce qui attend (la base lui refuse les factures).
     await (await facturer(c)).emettre();
     expect(await etat(c.jeton)).toMatchObject({ aFaire: 'payer' });
     const vu = await etat(hela);
     expect(vu).toMatchObject({ etat: 'en_retard', aFaire: null });
+    expect(vu).not.toHaveProperty('demandeeLe');
     // Loin de l'échéance, rien n'est lu : l'état ne demande rien.
     await admin.query('update plateforme.abonnement set essai_jusqu_au = $2::date + 60 where entreprise = $1', [c.id, jour]);
     expect(await etat(c.jeton)).toMatchObject({ etat: 'essai', aFaire: null });

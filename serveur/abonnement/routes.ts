@@ -75,15 +75,18 @@ export function routesAbonnement(ctx: Contexte): Route<never>[] {
       // l'abonnement — une facture à régler (« payer »), ou un choix dont la facture se prépare (« attendre »). Rien pour
       // un autre rôle (la base ne lui rend ni factures ni choix), ni quand l'échéance est loin.
       const proche = etat.etat === 'en_retard' || etat.etat === 'lecture_seule' || (etat.etat === 'essai' && etat.jours <= 7) || (etat.etat === 'actif' && etat.jours <= 15);
-      let aFaire: 'payer' | 'attendre' | null = null;
+      let aFaire: 'payer' | 'attendre' | null = null, demandeeLe: string | null = null;
       // Seul qui gère l'abonnement le lit (la base refuse les factures à tout autre rôle : on ne lui demande pas).
       if (proche && qui && (await peut(tx, qui, params.entreprise ?? '', 'socle.abonnement.voir')).ok) {
         const lu = (await tx.query('select plateforme.mes_factures_abonnement($1) v', [params.entreprise ?? ''])).rows[0].v as MesFactures | null;
         const doit = (lu?.pieces ?? []).some((p) => { const v = vueDePiece(p, lu?.paiement === true, jour); return v.statut === 'a_payer' || v.statut === 'en_retard' || v.statut === 'partielle'; });
-        aFaire = doit ? 'payer' : lireChoix((await tx.query('select plateforme.mon_offre_choisie($1) c', [params.entreprise ?? ''])).rows[0]?.c) ? 'attendre' : null;
+        const choix = doit ? null : lireChoix((await tx.query('select plateforme.mon_offre_choisie($1) c', [params.entreprise ?? ''])).rows[0]?.c);
+        aFaire = doit ? 'payer' : choix ? 'attendre' : null;
+        // (1.390.366) Depuis quand sa facture est demandée : le bandeau de la lecture seule le dit.
+        if (choix) demandeeLe = aujourdhuiATunis(new Date(choix.le));
       }
       // Les modules que l'offre ne contient pas, pour la personne qui lit (14c) : l'écran les retient AVANT le geste.
-      return { corps: { aujourdhui: jour, ...etat, aFaire, fermes: await modulesFermesPourMoi(tx, params.entreprise ?? '', jour) } };
+      return { corps: { aujourdhui: jour, ...etat, aFaire, ...(demandeeLe ? { demandeeLe } : {}), fermes: await modulesFermesPourMoi(tx, params.entreprise ?? '', jour) } };
     },
   });
 
