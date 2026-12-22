@@ -80,6 +80,56 @@ describe('la caisse tactile, à l\'écran', () => {
     return { cx, p, erreurs };
   }
 
+  // (1.390.368) Plus vite au comptoir : « 3* », l'étiquette de la balance, la remise d'une ligne ; la page se recharge, rien
+  // n'est perdu.
+  it('« 3* » puis la douchette, l\'étiquette d\'une balance, la remise d\'une ligne ; la page rechargée garde le ticket et l\'attente', async () => {
+    const { jeton, ent } = await epicerie();
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'catalog', cle: 'gruyere', rang: 3, revision: null,
+      contenu: { id: 'gruyere', label: 'Gruyère', code: '00123', famille: 'Crèmerie', unit: 'kg', unitPrice: { '~n': '30' }, vatRate: 19 } }] })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);
+    const { cx, p, erreurs } = await ouvrirPage(jeton, ent, { largeur: 1440, hauteur: 900 });
+    const lignes = async () => (await p.locator('#cs-zone .ct-ligne').allInnerTexts()).map(net);
+    const taper = async (t: string) => { await p.locator('#cs-scan').fill(t); await p.locator('#cs-scan').press('Enter'); };
+    await taper('3*');
+    await expect.poll(() => texte(p, '.ct-pret')).toBe('× 3 au prochain');
+    await taper('6191234567890');
+    await expect.poll(lignes).toEqual(['Lait demi-écrémé 1 L 2,797 DT l\'unité − 3 + 8,391 DT']);
+    expect(await texte(p, '.ct-pret')).toBe('Douchette prête');
+    // Le gruyère pesé : 345 g à 35,700 DT le kilo.
+    await taper('2100123003457');
+    await expect.poll(async () => (await lignes())[1]).toBe('Gruyère 35,700 DT le kg − 0,345 + 12,317 DT');
+    expect(await texte(p, '.ct-ticket-pied')).toContain('4 articles'); // trois laits et un morceau de gruyère
+    // Un poids tient entre ses deux boutons.
+    const [moins, poids, plus] = await Promise.all(['[data-moins="1"]', '[data-qte="1"]', '[data-plus="1"]'].map((x) => p.locator(`#cs-zone ${x}`).evaluate((e) => ({ g: e.getBoundingClientRect().left, d: e.getBoundingClientRect().right, trop: e.scrollWidth - e.clientWidth }))));
+    expect((poids?.g ?? 0) >= (moins?.d ?? 1) && (poids?.d ?? 1) <= (plus?.g ?? 0) && (poids?.trop ?? 1) <= 0).toBe(true);
+    // Le lait de la veille à moitié prix : la ligne le dit, le total suit, le fromage non.
+    await p.locator('#cs-zone [data-nom="0"]').click();
+    for (const k of ['5', '0']) await p.locator(`#modal-root [data-touche="${k}"]`).click();
+    await p.locator('#modal-root #pv-ok').click();
+    await expect.poll(async () => (await lignes())[0]).toBe('Lait demi-écrémé 1 L 1,398 DT l\'unité · remise 50 % − 3 + 4,195 DT');
+    expect(await texte(p, '#cs-total')).toBe('16,512 DT');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-remise-ligne.png') });
+    // En attente, puis une autre vente commencée ; la page se recharge.
+    await p.locator('#cs-attente').click();
+    await p.locator('#cs-articles .cs-art', { hasText: 'Pain' }).click();
+    await p.reload();
+    await expect.poll(() => p.locator('#cs-zone .ct-ligne').count(), { timeout: 20_000 }).toBe(1);
+    expect(await texte(p, '#cs-reprendre .ct-nb')).toBe('1');
+    await p.locator('#cs-reprendre').click();
+    await p.locator('#modal-root [data-reprendre="0"]').click();
+    await expect.poll(() => texte(p, '#cs-total')).toBe('16,512 DT');
+    await p.locator('#cs-encaisser').click();
+    await p.locator('#cs-valider').click();
+    await expect.poll(() => texte(p, '#cs-rendu-ecran .ct-rendu-titre'), { timeout: 15_000 }).toBe('Encaissé en espèces');
+    // Encaissée, elle ne revient pas ; le pain attend toujours.
+    await p.reload();
+    await expect.poll(() => p.locator('#cs-encaisser').count(), { timeout: 20_000 }).toBe(1);
+    expect(await lignes()).toEqual([]);
+    expect(await texte(p, '#cs-reprendre .ct-nb')).toBe('1');
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
+
   // (1.390.367) La cliente paie 5 DT en espèces et le reste par carte, puis se ravise ; le Z range chaque part dans son mode.
   it('payer en plusieurs fois : une part en espèces, le reste par carte ; une part se retire ; le ticket, l\'écran du client et le Z disent les deux', async () => {
     const { jeton, ent } = await epicerie();

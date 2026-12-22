@@ -268,7 +268,7 @@ elle, font le total avant timbre), avec la même fonction à l'écran et sur le 
   plus forte. Une remise hors de 0 à 100 % ne s'encaisse pas, et le motif le dit avant le geste.
 - **M4. Sans réseau**, le code ne se vérifie pas (la liste des responsables ne se lit même pas) : un ticket remisé au-delà
   qui arrive sans code s'enregistre (c'est un fait), et l'écart devient une **alerte de caisse** pour le propriétaire.
-  **À VÉRIFIER** : une remise par ligne (aujourd'hui sur tout le ticket) ; les listes de prix et les prix du client à la
+  La remise par ligne : fait (1.390.368). **À VÉRIFIER** : les listes de prix et les prix du client à la
   caisse (`remiseEffective` des factures, brique 104).
 
 Tests : `tests/v10/caisse-remise.test.ts` (sans remise, 10 % sans code, code faux, code d'un caissier, le bon code ; Nadia
@@ -475,6 +475,21 @@ donne 5 DT en espèces et le reste par carte.
 
 Tests : `tests/moteur/caisse-plusieurs-paiements-1390-367.test.ts`, `tests/web/caisse-tactile.test.ts`,
 `tests/v10/ticket.test.ts` ; preuves V17N à V17Q.
+
+## Plus vite au comptoir (1.390.368, 22/12/2026)
+
+- **La remise d'une ligne** (le pain de la veille à moitié prix) : toucher le nom de l'article, taper le pourcentage. Elle
+  s'ajoute à celle du ticket ; le plafond de la caisse regarde leur cumul (10 % puis 10 % : 19 %), à l'écran et au serveur.
+  Le ticket imprimé la dit, et un article vendu à moitié prix se rend à moitié prix.
+- **« 3* »** tapé avant de scanner en prend trois ; « 0,5*fromage » aussi. La pastille du champ dit « × 3 au prochain ».
+- **L'étiquette d'une balance** (13 chiffres commençant par 2 : l'article sur 5 chiffres, son poids sur 5, une clé) : un
+  article vendu au kilo ou au gramme, qui porte ce code au Catalogue, entre avec son poids. **À VÉRIFIER** avec des balances
+  en service : certaines impriment le prix au lieu du poids ; cette étiquette-là ne se lit pas encore.
+- **La page rechargée** garde le ticket en cours et les ventes en attente, dans l'onglet du navigateur, pour le jour ;
+  l'onglet fermé, ils disparaissent. Rien ne part au serveur.
+
+Tests : `tests/moteur/caisse-comptoir-1390-368.test.ts`, `tests/web/caisse-tactile.test.ts`,
+`tests/v10/caisse-remise.test.ts` ; preuves V17R à V17V.
 
 ## Ce qui part au serveur
 

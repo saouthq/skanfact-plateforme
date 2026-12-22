@@ -117,5 +117,20 @@ describe('la remise à la caisse', () => {
     expect((await vendre({ document: doc, rang: 4, netAPayer: '3.082', poste })).corps.numero).toBe(`TIC-${annee}-004`);
     const alertes = (await appeler('GET', `/entreprises/${ent}/caisse`, nadia.jeton)).corps.alertes as { nature: string; detail: Record<string, string> }[];
     expect(alertes.map((a) => [a.nature, a.detail])).toEqual([['remise', { taux: '20', plafond: '15' }]]);
+
+    // (1.390.368) La remise d'une LIGNE relève du même plafond, et se cumule avec celle du ticket (10 % puis 10 % : 19 %).
+    const enLigne = (id: string, ligne: number, remise: number, net: string) => { const d = ticket(id, remise, net); return { ...d, lines: (d.lines as Record<string, unknown>[]).map((l) => ({ ...l, discount: ligne })) }; };
+    expect(motif(await vendre({ document: enLigne('t5', 50, 0, '1.926'), rang: 5, netAPayer: '1.926' }))).toContain('une remise de 50 % dépasse ce que la caisse permet sans accord (15 %)');
+    expect(motif(await vendre({ document: enLigne('t5', 10, 10, '3.120'), rang: 5, netAPayer: '3.120' }))).toContain('une remise de 19 % dépasse');
+    const t5 = await vendre({ document: enLigne('t5', 50, 0, '1.926'), rang: 5, netAPayer: '1.926', responsable: { utilisateur: ids.Nadia, code: '1357' } });
+    expect(t5.corps, motif(t5)).toMatchObject({ numero: `TIC-${annee}-005`, contenu: { remiseCaisse: { taux: '50', approuvePar: 'Nadia' } } });
+    // Le pain vendu à moitié prix se rend à moitié prix.
+    const rendreT5 = (id: string, ligne: Record<string, unknown>, net: string) => appeler('POST', `/entreprises/${ent}/dossier-v10/rendre`, sami.jeton, {
+      ticket: 't5', rang: null, netAPayer: net, responsable: { utilisateur: ids.Nadia, code: '1357' },
+      avoir: { ...ticket(id, 0, net), type: 'avoir', ticket: undefined, creditOf: 't5', creditReason: 'Rassis', applyStamp: false, stampFee: 0,
+        lines: [{ itemId: 'pain', label: 'Pain de mie', unit: 'u', qty: 1, unitPrice: { '~n': '1.2' }, vatRate: 7, ligneTicket: 0, ...ligne }], payments: [], caisse: undefined },
+      paiement: { id: `p-${id}`, date: aujourdhui, amount: { '~n': `-${net}` }, method: 'especes', accountId: 'k-caisse', reference: '', note: 'Rendu sur le ticket' } });
+    expect((await rendreT5('a5', {}, '1.284')).statut).toBe(403);
+    expect((await rendreT5('a5', { discount: 50 }, '0.642')).corps).toMatchObject({ numero: `AVO-${annee}-002` });
   });
 });

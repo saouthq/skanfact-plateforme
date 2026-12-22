@@ -9,9 +9,17 @@ import { nombreEnTexte } from '../v10/lecture.ts';
 // En centièmes de pour cent ; une valeur illisible compte comme une remise entière (la plus prudente).
 const centiemes = (v: unknown) => { try { return depuisTexte(nombreEnTexte(v ?? 0), 2); } catch { return 10000n; } };
 
+// La plus forte remise du ticket, en centièmes de pour cent : celle d'une ligne (1.390.368) et celle du ticket entier se
+// cumulent ; arrondie au-dessus, pour ne jamais passer sous le plafond par l'arrondi.
+function laPlusForte(doc: Record<string, unknown>): bigint {
+  const ticket = centiemes(doc.discountRate);
+  const lignes = (Array.isArray(doc.lines) ? doc.lines as Record<string, unknown>[] : []).map((l) => centiemes(l.discount));
+  return lignes.reduce((max, l) => { const r = 10_000n - (10_000n - l) * (10_000n - ticket) / 10_000n; return r > max ? r : max; }, ticket);
+}
+
 // La remise du ticket quand elle dépasse le plafond, sinon null.
 export async function remiseAuDelaDuPlafond(tx: Transaction, entreprise: string, doc: Record<string, unknown>) {
-  const taux = centiemes(doc.discountRate);
+  const taux = laPlusForte(doc);
   if (taux <= 0n) return null;
   const fiche = (await tx.query(`select contenu -> 'remiseCaisseAuDela' p from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [entreprise])).rows[0]?.p;
   const plafond = fiche === null || fiche === undefined || fiche === '' ? 0n : centiemes(fiche);

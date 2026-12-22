@@ -7432,7 +7432,7 @@ prouver "les familles du Catalogue absentes de la caisse" modules/socle/ecrans/e
   "const familles = [...new Set(articles.map(a => String(a.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));" "const familles = [];" \
   "$TAC"
 prouver "la douchette qui n'ajoute pas l'article scanné" modules/socle/ecrans/entreprise/app-2.js \
-  "        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0]); drawFamilles(); drawArticles(); }" "        if (false) { scanIn.value = ''; s.q = ''; ajouter(liste[0]); drawFamilles(); drawArticles(); }" \
+  "        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" "        if (false) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" \
   "$TAC"
 prouver "l'article libre au prix arrondi sans un mot" modules/socle/ecrans/entreprise/app-2.js \
   "            if (!r.exact) toast(\`Aucun prix HT ne donne exactement" "            if (false) toast(\`Aucun prix HT ne donne exactement" \
@@ -25874,7 +25874,7 @@ prouver 'la tuile de la caisse dit le prix du catalogue' "$APP2" \
   "lines: C.prixDuPanier(data, [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
   "$T317"
 prouver 'la ligne du ticket ne dit pas d'\''où vient son prix' "$APP2" \
-  "l'unité\${l.prixSource === 'liste'" "l'unité\${false" \
+  "\${l.prixSource === 'liste' ? \` · prix «" "\${false ? \` · prix «" \
   "$T317"
 prouver 'choisir le client à la caisse ne redessine pas les tuiles' "$APP2" \
   "close(); drawTicket(); drawArticles(); };" "close(); drawTicket(); };" \
@@ -37564,6 +37564,23 @@ prouver $'V17P : une part négative acceptée par le serveur' serveur/v10/routes
 prouver $'V17Q : « Valider » dit le total au lieu de ce qui passe sur la carte' modules/socle/ecrans/entreprise/app-2.js \
   $'s.verses.length && t.reste ? `Valider · ${versesEnClair(' $'false ? `Valider · ${versesEnClair(' \
   $'payer en plusieurs fois : une part en espèces'
+
+# (1.390.368) La remise d'une ligne, « 3* », l'étiquette d'une balance, la vente gardée au rechargement.
+prouver $'V17R : la remise d une ligne ne relève pas du plafond' serveur/caisse/remise.ts \
+  $'  const taux = laPlusForte(doc);' $'  const taux = centiemes(doc.discountRate);' \
+  $'au-delà du plafond (0 % par défaut), le code d\'un responsable'
+prouver $'V17S : un article remisé se rend au prix plein' modules/socle/moteur/core-2.js \
+  $'...(Number(l.discount) ? { discount: l.discount } : {}), ligneTicket: r.i });' $'ligneTicket: r.i });' \
+  $'la remise d\'une ligne tient du panier au ticket imprimé et au retour'
+prouver $'V17T : une étiquette de balance mal lue acceptée' modules/socle/moteur/core-2.js \
+  $'    if (cle !== Number(k[12])) return null;\n' $'' \
+  $'l\'étiquette d\'une balance donne l\'article et son poids'
+prouver $'V17U : la page rechargée perd la vente' modules/socle/ecrans/entreprise/app-2.js \
+  $'      reprendreLaVente();\n' $'' \
+  $'la page rechargée garde le ticket et l\'attente'
+prouver $'V17V : une vente encaissée revient au rechargement' modules/socle/ecrans/entreprise/app-2.js \
+  $'s.dernierId = e.id; garderLaVente();' $'s.dernierId = e.id;' \
+  $'la page rechargée garde le ticket et l\'attente'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

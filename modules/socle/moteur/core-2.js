@@ -6930,6 +6930,41 @@
     if (!k) return null;
     return ((data || {}).catalog || []).find(c => normCode(c.code) === k) || null;
   }
+  // (1.390.368) L'étiquette d'une balance (fromage, fruits, viande au poids) : 13 chiffres qui commencent par 2, le code de
+  // l'article sur 5 chiffres, son poids sur 5, une clé. L'article se reconnaît s'il se vend au kilo ou au gramme et porte ce
+  // code (« 00123 », ou « 123 ») ; la quantité est le poids. Rien d'autre ne se devine : une étiquette qui porterait un prix
+  // ne se lit pas ici (À VÉRIFIER avec des balances en service). Un code du catalogue écrit en entier passe toujours avant.
+  function etiquetteDeBalance(data, code) {
+    const k = normCode(code);
+    if (!/^2\d{12}$/.test(k)) return null;
+    const cle = (10 - [...k.slice(0, 12)].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0) % 10) % 10;
+    if (cle !== Number(k[12])) return null;
+    const lu = k.slice(2, 7), poids = Number(k.slice(7, 12));
+    const it = ((data || {}).catalog || []).find(c => /^\d+$/.test(normCode(c.code)) && Number(normCode(c.code)) === Number(lu) && ['kg', 'g'].includes(uniteImport(c.unit)));
+    return it && poids > 0 ? { article: it, qty: uniteImport(it.unit) === 'kg' ? round3(poids / 1000) : poids } : null;
+  }
+  // Le prix d'une unité, TTC et remise de la ligne déduite, tel que le client le lit. Au poids, il se tire du prix (35,700 le
+  // kilo) et jamais du total arrondi (12,317 pour 0,345 kg redonnait 35,701).
+  function prixUnitaireTtc(l, ttc) {
+    const q = Number(l.qty) || 0;
+    if (Number.isInteger(q)) return q ? round3(ttc / q) : 0;
+    return round3(round3((Number(l.unitPrice) || 0) * (1 + (Number(l.vatRate) || 0) / 100)) * (1 - (Number(l.discount) || 0) / 100));
+  }
+  // Combien d'articles porte un ticket : un morceau pesé en est un, quel que soit son poids.
+  function nombreDArticles(lignes) {
+    return (lignes || []).reduce((n, l) => { const q = Number(l.qty) || 0; return n + (['kg', 'g'].includes(uniteImport(l.unit)) || !Number.isInteger(q) ? 1 : q); }, 0);
+  }
+  // Ce qu'on tape avant de scanner : « 3*6191234567890 » en prend trois, « 0,5* » vaut pour l'article d'après.
+  function lireMultiple(texte) {
+    const m = /^\s*(\d+(?:[.,]\d+)?)\s*[*×]\s*(.*)$/.exec(String(texte || ''));
+    return m && Number(m[1].replace(',', '.')) > 0 ? { qty: round3(Number(m[1].replace(',', '.'))), reste: m[2].trim() } : { qty: 1, reste: String(texte || '').trim(), sans: true };
+  }
+  // La plus forte remise d'un panier, en % : celle d'une ligne et celle du ticket se cumulent. C'est elle que le plafond de
+  // la caisse regarde (le serveur fait le même compte : serveur/caisse/remise.ts).
+  function remiseLaPlusForte(lignes, remise) {
+    const g = tauxRemise(remise);
+    return Math.max(g, ...(lignes || []).map(l => round3(100 - (100 - (Number(l.discount) || 0)) * (100 - g) / 100)));
+  }
   // Le compte où va chaque mode : les espèces dans la CAISSE, la carte et le chèque à la banque. Sans
   // compte de caisse, un paiement en espèces tomberait sur le compte par défaut — la banque — et le
   // solde de la Trésorerie ne retomberait jamais sur l'argent du tiroir. La page le dit, et propose
@@ -7013,6 +7048,7 @@
     // toujours un prix oublié au catalogue (l'assistant en propose un sans prix), jamais un cadeau.
     const sansPrix = ls.find(l => !(Number(l.unitPrice) > 0));
     if (sansPrix) return `« ${String(sansPrix.label || 'Article').trim()} » n'a pas de prix : fixe-le au catalogue, puis rajoute-le.`;
+    if (ls.some(l => l.discount && !(Number(l.discount) > 0 && Number(l.discount) <= 100))) return 'La remise d\'une ligne est un pourcentage entre 0 et 100.';
     const r = tauxRemise(o.remise);
     if (!(r >= 0 && r <= 100)) return 'La remise est un pourcentage entre 0 et 100 : tape-la comme 10 ou 7,5.';
     const verses = o.verses || [];
@@ -7046,6 +7082,7 @@
       itemId: l.itemId || '', label: String(l.label || '').trim() || 'Article', unit: l.unit || '',
       qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0,
       // (1.318.0) La nature de la ligne, prise au panier (`ligneDePanier`) : le compte de sa vente.
+      ...(Number(l.discount) > 0 ? { discount: Number(l.discount) } : {}),
       ...(l.nature === 'marchandises' || l.nature === 'produits' ? { nature: l.nature } : {}) }));
     const verses = (o.verses || []).filter(v => Number(v.montant) > 0);
     const t = totauxDuPanier(ls, co, { recu: o.recu, remise: o.remise, verses });
@@ -7139,7 +7176,7 @@
       const q = Math.min(r.reste, Math.max(0, Number((qtes || {})[r.i]) || 0));
       if (!(q > 0)) return;
       const l = ticket.lines[r.i];
-      lignes.push({ itemId: l.itemId || '', label: l.label, unit: l.unit || '', qty: q, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ligneTicket: r.i });
+      lignes.push({ itemId: l.itemId || '', label: l.label, unit: l.unit || '', qty: q, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ...(Number(l.discount) ? { discount: l.discount } : {}), ligneTicket: r.i });
     });
     if (!lignes.length) return { ok: false, motif: 'Choisis au moins un article à rendre.' };
     // Le compte d'où sort l'argent rendu, AVANT de prendre le numéro de l'avoir (6.0.0) : sans lui,
@@ -7207,7 +7244,7 @@
       <table><tr><td><b>Ticket ${escapeHtml(d.number || '')}</b></td><td class="r">${escapeHtml(fmtDate(d.date))}${heureDuTicket(d) ? ' ' + heureDuTicket(d) : ''}</td></tr></table>
       ${cl ? `<div>Client : ${escapeHtml(cl)}</div>` : ''}
       <hr>
-      <table>${t.lines.map(l => `<tr><td>${escapeHtml(l.label)}<div class="q">${escapeHtml(String(l.qty).replace('.', ','))} × ${m(l.qty ? round3(l.ttc / l.qty) : 0)}</div></td><td class="r">${m(l.ttc)}</td></tr>`).join('')}</table>
+      <table>${t.lines.map(l => `<tr><td>${escapeHtml(l.label)}<div class="q">${escapeHtml(String(l.qty).replace('.', ','))}${uniteImport(l.unit) === 'kg' || uniteImport(l.unit) === 'g' ? ' ' + uniteImport(l.unit) : ''} × ${m(prixUnitaireTtc(l, l.ttc))}${Number(l.discount) ? ` (remise ${escapeHtml(String(l.discount).replace('.', ','))} %)` : ''}</div></td><td class="r">${m(l.ttc)}</td></tr>`).join('')}</table>
       <hr>
       <table>
         ${t.discount ? `<tr><td>Remise ${escapeHtml(String(t.discountRate).replace('.', ','))} %</td><td class="r">− ${m(remiseTtc(t))}</td></tr>` : ''}
@@ -8056,7 +8093,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

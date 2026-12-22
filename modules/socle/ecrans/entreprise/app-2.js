@@ -217,6 +217,26 @@
   // sans toucher la souris. Le panier survit à un changement de page (on va vérifier un prix, on
   // revient), et il ne vit qu'en mémoire : un ticket n'existe qu'une fois encaissé.
   const caisseState = { tab: 'vendre', panier: [], mode: 'especes', recu: '', verses: [], clientId: '', q: '', jour: '', dernierId: null };
+  // (1.390.368) Le ticket en cours et les ventes en attente survivent à un rechargement de la page : gardés dans CET onglet
+  // du navigateur, pour cette entreprise et ce jour, jamais au serveur ; l'onglet fermé, ils disparaissent.
+  const cleVente = () => `skanfact.vente.${new URLSearchParams(location.search).get('e') || ''}`;
+  function garderLaVente() {
+    const s = caisseState;
+    try {
+      if (!s.panier.length && !(s.attente || []).length) sessionStorage.removeItem(cleVente());
+      else sessionStorage.setItem(cleVente(), JSON.stringify({ jour: C.today(), panier: s.panier, remise: s.remise || '', clientId: s.clientId, verses: s.verses, attente: s.attente || [] }));
+    } catch (_) { /* sans mémoire d'onglet, la vente ne vit que dans la page */ }
+  }
+  function reprendreLaVente() {
+    const s = caisseState;
+    if (s.relue) return;
+    s.relue = true;
+    try {
+      const v = JSON.parse(sessionStorage.getItem(cleVente()) || 'null');
+      if (!v || v.jour !== C.today() || s.panier.length) return;
+      Object.assign(s, { panier: v.panier || [], remise: v.remise || '', clientId: v.clientId || '', verses: v.verses || [], attente: v.attente || [] });
+    } catch (_) { /* illisible : on repart d'un ticket vide */ }
+  }
   const CAISSE_TABS = [['vendre', 'Vendre'], ['tickets', 'Tickets et bilan du jour']];
   function imprimerTicketDe(doc) {
     const html = C.ticketHtml(doc, company(), { clientName: doc.clientId ? clientName(doc.clientId) : '', exemple: C.estDemo(data) });
@@ -717,7 +737,7 @@
     // La couleur d'une tuile suit sa famille (ou son nom) : la même à chaque fois, sans réglage.
     const teinte = t => { let x = 0; for (const c of String(t || '')) x = (x * 31 + c.charCodeAt(0)) % 360; return x; };
     const initiales = l => String(l || '').replace(/\(.*?\)/g, ' ').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '•';
-    const nbArticles = () => C.round3(s.panier.reduce((x, l) => x + (Number(l.qty) || 0), 0));
+    const nbArticles = () => C.nombreDArticles(s.panier);
     // Un pavé de chiffres dans une fenêtre (une quantité, une remise) : `ok` reçoit le texte tapé (virgule décimale).
     // `o.entier` : un nombre de pièces, sans virgule (sa place reste vide, le pavé garde sa forme).
     const pave = (titre, valeur, o, ok) => {
@@ -746,6 +766,7 @@
     // Ce que l'écran de vente montre selon la session lue au serveur : fermée, tenue ailleurs, ou la vente.
     const vueDeSession = () => (caisseEtat && !caisseEtat.session ? 'fermee' : caisseEtat && !caisseEtat.session.ici ? 'ailleurs' : 'vente');
     const drawVendre = () => {
+      reprendreLaVente();
       if (!s.ecran) s.ecran = 'vente';
       // Un nouvel écran (paiement, monnaie, comptage) se montre par le haut : sur téléphone, la page défile.
       if (s.ecran !== s.ecranVu) { s.ecranVu = s.ecran; window.scrollTo(0, 0); }
@@ -796,7 +817,7 @@
         $$('#cs-familles [data-famille]').forEach(b => { b.onclick = () => { s.famille = b.dataset.famille; s.q = ''; $('#cs-scan').value = ''; drawFamilles(); drawArticles(); }; });
       };
       const drawArticles = () => {
-        const q = s.q.trim();
+        const q = C.lireMultiple(s.q).reste;
         const liste = q ? articles.filter(a => C.correspondRecherche(`${a.label} ${a.code || ''} ${a.description || ''} ${a.famille || ''}`, q))
           : s.famille === 'fav' ? favoris : s.famille.startsWith('f:') ? articles.filter(a => String(a.famille || '').trim() === s.famille.slice(2)) : articles;
         const vus = liste.slice(0, 60);
@@ -827,22 +848,26 @@
           catalogForm(articleNeuf(code ? { code } : { label: q }), it => { if (it) { s.q = ''; ajouter(it); vers('#/caisse')(); } }, { creation: true, titre: 'Nouvel article', comptoir: true });
         };
       };
-      const ajouter = it => {
+      const ajouter = (it, n) => {
         if (!it) return;
+        const qte = n || s.multiple || 1;
+        s.multiple = 0; direMultiple();
         // Un article sans prix ne part pas gratuitement : sa fiche s'ouvre pour qu'on le fixe, et il
         // entre dans le ticket une fois le prix enregistré (la même règle que `motifEncaissement`).
         if (!(Number(it.unitPrice) > 0)) {
           toast(`« ${it.label} » n'a pas encore de prix : fixe-le, il entrera dans le ticket.`);
-          catalogForm(it, maj => { if (maj && Number(maj.unitPrice) > 0) ajouter(maj); vers('#/caisse')(); }, { focus: 'unitPrice' });
+          catalogForm(it, maj => { if (maj && Number(maj.unitPrice) > 0) ajouter(maj, qte); vers('#/caisse')(); }, { focus: 'unitPrice' });
           return;
         }
         const deja = s.panier.find(l => l.itemId === it.id);
-        if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + 1);
-        else s.panier.push(C.ligneDePanier(it, company()));
+        if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + qte);
+        else s.panier.push({ ...C.ligneDePanier(it, company()), qty: qte });
         s.vise = deja ? s.panier.indexOf(deja) : s.panier.length - 1;
         drawTicket();
         drawArticles();
       };
+      // « 3 * » tapé avant de scanner : la pastille du champ le dit, jusqu'à l'article suivant.
+      const direMultiple = () => { const e = $('.ct-pret'); if (e) { e.textContent = s.multiple ? `× ${pct(s.multiple)} au prochain` : 'Douchette prête'; e.classList.toggle('multiple', !!s.multiple); } };
       const changerQte = (i, q) => {
         if (!s.panier[i]) return;
         if (!(q > 0)) s.panier.splice(i, 1); else { s.panier[i].qty = C.round3(q); s.vise = i; }
@@ -876,10 +901,10 @@
           </div>
           <div class="cs-zone ct-lignes" id="cs-zone">${s.panier.length ? s.panier.map((l, i) => {
             const tl = t.lines[i] || { ttc: 0 };
-            const unite = Number(l.qty) ? C.round3(tl.ttc / Number(l.qty)) : 0;
+            const unite = C.prixUnitaireTtc(l, tl.ttc), mesure = ['kg', 'g'].includes(l.unit) ? `le ${l.unit}` : 'l\'unité';
             return `<div class="ct-ligne" data-ligne="${i}">
-              <div class="ct-ligne-nom"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} l'unité${l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}</small></div>
-              <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
+              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}</small></button>
+              <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
           }).join('') : `<div class="ct-vide">${ICONES.scan}<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s'ajoute ici.</span></div>`}</div>
           <div class="ct-ticket-pied">
@@ -907,6 +932,16 @@
             changerQte(i, q);
           });
         }; });
+        // Toucher le nom d'un article : la remise de CETTE ligne (le pain de la veille à moitié prix), en plus de celle du ticket.
+        $$('[data-nom]', $('#cs-ticket')).forEach(b => { b.onclick = () => {
+          const l = s.panier[Number(b.dataset.nom)];
+          pave(`Remise sur ${l.label} (%)`, l.discount || '', { aide: 'Un pourcentage sur cette ligne seulement : 50, ou 7,5. Vide ou 0 : aucune remise.' }, v => {
+            const r = Number(String(v || '0').replace(/\s/g, '').replace(',', '.'));
+            if (!(r >= 0 && r <= 100)) { toast('La remise d\'une ligne est un pourcentage entre 0 et 100.', true); return; }
+            if (r) l.discount = r; else delete l.discount;
+            drawTicket();
+          });
+        }; });
         $('#cs-remise-bouton').onclick = () => pave('Remise sur le ticket (%)', s.remise, { aide: 'Un pourcentage du ticket entier : 10, ou 7,5. Vide ou 0 : aucune remise.' }, v => {
           s.remise = v === '0' ? '' : v; drawTicket();
         });
@@ -924,6 +959,7 @@
         const z = $('#cs-zone'), tr = s.vise != null && z ? $$('.ct-ligne', z)[s.vise] : null;
         if (tr) { const bas = tr.offsetTop + tr.offsetHeight; if (bas > z.scrollTop + z.clientHeight) z.scrollTop = bas - z.clientHeight; }
         s.vise = null;
+        garderLaVente();
         ecranClient(s.panier.length ? 'vente' : 'repos');
       };
       // Le client : une liste à toucher, avec sa recherche ; « Vente au comptoir » en tête.
@@ -960,7 +996,7 @@
         modal(`<h2>Les ventes en attente</h2>
           <div class="ct-attentes">${liste.map((a, i) => {
             const t = C.totauxDuPanier(a.panier || [], company(), { recu: '', remise: a.remise });
-            const n = C.round3((a.panier || []).reduce((x, l) => x + (Number(l.qty) || 0), 0));
+            const n = C.nombreDArticles(a.panier);
             const noms = (a.panier || []).map(l => l.label);
             return `<div class="ct-attente"><span><b>${h(noms.slice(0, 2).join(', '))}${noms.length > 2 ? ` et ${noms.length - 2} autre${noms.length > 3 ? 's' : ''}` : ''}</b><br><small>${h(new Date(a.le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }))} · ${h(pl(n, 'article'))} · ${C.money(t.netToPay, cur)}${(a.verses || []).length ? ` · déjà donné : ${h(versesEnClair(a.verses))}` : ''}${a.clientId ? ` · ${h(clientName(a.clientId))}` : ''}</small></span>
               <button type="button" class="btn" data-oublier="${i}">Abandonner</button><button type="button" class="btn btn-primary" data-reprendre="${i}">Reprendre</button></div>`;
@@ -1026,16 +1062,20 @@
         if (e.key === 'Escape' && scanIn.value) { e.preventDefault(); e.stopPropagation(); scanIn.value = ''; s.q = ''; drawFamilles(); drawArticles(); return; }
         if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return;
         e.preventDefault();
-        const q = scanIn.value.trim();
-        if (!q) return;
+        const m = C.lireMultiple(scanIn.value), q = m.reste;
+        if (!q && m.sans) return;
+        if (!q) { s.multiple = m.qty; scanIn.value = ''; s.q = ''; drawArticles(); direMultiple(); return; }
+        // L'étiquette d'une balance porte l'article et son poids.
+        const pese = C.articleParCode(data, q) ? null : C.etiquetteDeBalance(data, q);
+        if (pese) { scanIn.value = ''; s.q = ''; ajouter(pese.article, pese.qty); drawFamilles(); drawArticles(); return; }
         // Un code connu désigne UN article ; sinon un seul résultat de recherche fait l'affaire. Plusieurs
         // résultats : la liste reste filtrée, on choisit d'un clic.
         const parCode = C.articleParCode(data, q);
         const liste = parCode ? [parCode] : articles.filter(a => C.correspondRecherche(`${a.label} ${a.code || ''}`, q));
-        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0]); drawFamilles(); drawArticles(); }
+        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }
         else if (!liste.length) toast(`Aucun article ne porte le code « ${q} ».`, true);
       };
-      drawFamilles(); drawArticles(); drawTicket();
+      drawFamilles(); drawArticles(); drawTicket(); direMultiple();
       if (window.matchMedia('(pointer: fine)').matches) scan();
     };
     // ---- Encaisser : le mode, ce que le client donne, la monnaie ----
@@ -1110,12 +1150,12 @@
         $('#cs-recu').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); encaisser(); } };
       }
       $$('#cs-paiement [data-mode]').forEach(b => { b.onclick = () => { if (s.mode !== b.dataset.mode) s.recu = ''; s.mode = b.dataset.mode; drawPaiement(); }; });
-      $$('#cs-verses [data-verse]').forEach(b => { b.onclick = () => { s.verses = s.verses.filter((_, i) => i !== Number(b.dataset.verse)); s.recu = ''; drawPaiement(); }; });
+      $$('#cs-verses [data-verse]').forEach(b => { b.onclick = () => { s.verses = s.verses.filter((_, i) => i !== Number(b.dataset.verse)); s.recu = ''; garderLaVente(); drawPaiement(); }; });
       // La part tapée se note, et l'écran repasse sur l'autre moyen pour le reste.
       $('#cs-partie').onclick = () => {
         const m = C.totauxDuPanier(s.panier, company(), optionsPaiement());
         if (!(m.recu > 0 && m.recu < m.reste)) return;
-        s.verses = s.verses.concat([{ mode: s.mode, montant: C.round3(m.recu) }]);
+        s.verses = s.verses.concat([{ mode: s.mode, montant: C.round3(m.recu) }]); garderLaVente();
         s.mode = s.mode === 'especes' ? 'carte' : 'especes'; s.recu = '';
         drawPaiement();
       };
@@ -1194,7 +1234,7 @@
       if (closedBlock(C.today(), 'Ce ticket')) return;
       if (licenceBlock('Émettre un ticket de caisse', 'caisse')) return;
       // (brique 125) Une remise au-delà du plafond de la caisse : le code d'un responsable présent, demandé avant.
-      const remise = Number(String(s.remise || '0').replace(',', '.')) || 0;
+      const remise = C.remiseLaPlusForte(s.panier, s.remise);
       const plafond = Number(company().remiseCaisseAuDela) || 0;
       const responsable = bridge.droitsDossier().responsable;
       if (remise > plafond && !responsable && !b.dataset.code) {
@@ -1217,7 +1257,7 @@
           Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? clientName(e.clientId) : '', exemple: C.estDemo(data) }),
             company().caisseLargeur, C.enEspeces(e))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
         }
-        s.panier = []; s.recu = ''; s.verses = []; s.clientId = ''; s.remise = ''; s.dernierId = e.id;
+        s.panier = []; s.recu = ''; s.verses = []; s.clientId = ''; s.remise = ''; s.dernierId = e.id; garderLaVente();
         // La monnaie s'affiche en grand ; la vente suivante recommence en espèces.
         s.ecran = 'rendu'; s.mode = 'especes';
         const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';

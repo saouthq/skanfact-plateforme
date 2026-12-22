@@ -98,7 +98,7 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
         const i = Number(l.ligneTicket);
         const t = Number.isInteger(i) ? lignesTicket[i] : undefined;
         const q = quantite(l.qty);
-        if (!t || q <= 0n || String(l.label ?? '') !== String(t.label ?? '') || !meme(l.unitPrice, t.unitPrice) || !meme(l.vatRate, t.vatRate)) {
+        if (!t || q <= 0n || String(l.label ?? '') !== String(t.label ?? '') || !meme(l.unitPrice, t.unitPrice) || !meme(l.discount ?? 0, t.discount ?? 0) || !meme(l.vatRate, t.vatRate)) {
           throw new Refus('caisse.retour_ligne', { valeurs: { numero } });
         }
         dansCetAvoir.set(i, (dansCetAvoir.get(i) ?? 0n) + q);
