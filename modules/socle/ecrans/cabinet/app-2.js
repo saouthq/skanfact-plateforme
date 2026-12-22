@@ -3032,7 +3032,10 @@
     const conf = confianceSx(dossier);
     const liste = items.filter(x => (x.p || x.doc) && x.etat[2] === 'traiter' && x.rub === 'achats' && !['à importer', 'à ranger'].includes(x.etat[1]) && (x.etat[1] !== 'illisible' || x.p) && (!m || x.mois === m))
       .map(x => ({ ...x, sx: quoiSx(x, sansJustif, conf) }))
-      .sort((a, b) => (a.sx.k === 'confiance') - (b.sx.k === 'confiance') || String(a.date).localeCompare(String(b.date)));
+      // (1.390.360) À date égale, l'heure d'arrivée de la pièce puis sa clé : l'ordre ne dépendait que de celui du serveur, et
+      // la pièce ouverte après une validation changeait d'une machine à l'autre (vu sur GitHub, 22/12/2026).
+      .sort((a, b) => (a.sx.k === 'confiance') - (b.sx.k === 'confiance') || String(a.date).localeCompare(String(b.date))
+        || String((a.p || {}).recueLe || '').localeCompare(String((b.p || {}).recueLe || '')) || String(a.k).localeCompare(String(b.k)));
     return { pret: true, liste, items };
   }
   function quoiSx(x, sansJustif, conf) {

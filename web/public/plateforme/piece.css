@@ -210,7 +210,10 @@
 .editor.charte.lecture #f-head > #ed-options { display: grid; padding-top: 12px; }
 /* (1.357.0) La pièce d'achat enregistrée se lit aussi : la carte du fournisseur, son résumé, ses lignes éteintes. « Modifier la
    pièce » rouvre le formulaire. */
-.buy-editor.lecture #b-head > :not(#ac-sup):not(.lecture-piece), .buy-editor.lecture .ac-objet-notes { display: none; }
+.buy-editor.lecture #b-head > :not(#ac-sup):not(.lecture-piece):not(.ac-approche-recue), .buy-editor.lecture .ac-objet-notes { display: none; }
+/* (1.390.360) Les frais d'approche reçus par un achat de marchandises, sous son résumé. */
+.buy-editor #b-head > .ac-approche-recue { margin-top: 12px; }
+.ac-approche-recue ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .buy-editor.lecture #b-head > .lecture-piece { border-top: 1px dashed var(--sb-trait); margin-top: 12px; padding-top: 8px; }
 .buy-editor.lecture #b-head > #ac-sup[hidden] + .lecture-piece { border-top: 0; margin-top: 0; padding-top: 0; }
 /* « Montant payé (TTC) » d'une dépense : la devise à côté de la case, jamais dessous (vu en jouant la 1.357.0). */

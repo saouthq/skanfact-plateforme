@@ -337,7 +337,8 @@ describe('la facture électronique reçue 1.325.0 : le fichier El Fatoora du fou
     expect(String(eFa.statut)).toBe('validee');
 
     // L'avoir : à l'envers, la charge de sa dernière facture reprise.
-    await expect.poll(() => p.locator('#sx-rang').innerText().catch(() => ''), { timeout: 20_000 }).toBe('Pièce 1 sur 3');
+    // La pièce validée quitte la pile : il en reste trois (laquelle s'ouvre dépend de l'ordre d'arrivée des fichiers).
+    await expect.poll(() => p.locator('#sx-rang').innerText().catch(() => ''), { timeout: 20_000 }).toMatch(/^Pièce [123] sur 3$/);
     await puce('TEIF_AV-2026-0042').click().catch(() => undefined);
     await expect.poll(() => feuille.getAttribute('data-ef'), { timeout: 15_000 }).toBe('lu');
     await expect.poll(() => fiche.innerText().then(net), { timeout: 10_000 }).toContain('avoir AV-2026-0042');

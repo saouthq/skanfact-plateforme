@@ -341,4 +341,44 @@ describe('essai « stock » (14/12/2026) : l\'échéance du client, le négatif 
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);
+
+  // (1.390.360, essai C : « le coût de revient d'un conteneur, douane, FODEC, transit ») La quittance de douane, saisie à
+  // part, se rattache à l'achat des disjoncteurs : leur coût de revient la porte, l'achat le dit, l'état du stock aussi.
+  it('Walid rattache la quittance de douane à l\'achat des disjoncteurs : leur coût de revient passe de 17,385 à 20,823', async () => {
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'suppliers', cle: 'tr', rang: 1, revision: null, contenu: { id: 'tr', name: 'Transit Sfax' } },
+      { collection: 'purchases', cle: 'qd88', rang: 2, revision: null, contenu: { id: 'qd88', kind: 'facture', number: 'QD-88', date: jourTunis(), supplierId: 'tr', currency: 'DT', category: 'Frais accessoires',
+        fees: 0, withholdingRate: 0, tvaRecuperable: true, createdAt: Date.now(), payments: [], lines: [{ label: 'Droits de douane et FODEC', qty: 1, unitPrice: { '~n': '412.6' }, vatRate: 0, destination: 'charge' }] } },
+    ] })).statut).toBe(200);
+    const cx = await contexte();
+    const p = await cx.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    await ouvrir(p, '#/achat/qd88');
+    await plusTard(p);
+    // Depuis le résumé, comme l'affaire : « Rattacher à un achat de marchandises », puis l'achat dans la bulle.
+    await expect.poll(async () => net(await p.locator('#lp-approche').innerText().catch(() => '')), { timeout: 15_000 }).toContain('Aucun achat · Rattacher à un achat de marchandises');
+    await p.locator('#lp-appr-b').click();
+    await p.locator('[data-appr]').filter({ hasText: 'FA-7731' }).first().click();
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 10_000 })
+      .toBe('Rattachée à l\'achat FA-7731 : ses articles la portent dans leur coût de revient.');
+    expect(net(await p.locator('#lp-approche').innerText())).toContain('FA-7731 · Changer');
+    const lie = async () => ((((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[])
+      .find((o) => o.collection === 'purchases' && o.cle === 'qd88'))?.contenu.approchePour);
+    await expect.poll(lie, { timeout: 15_000 }).toBe('p1');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-11-frais-approche.png') });
+    await p.evaluate(() => { location.hash = '#/achat/p1'; });
+    const recu = p.locator('#ac-approche-recue');
+    await expect.poll(async () => net(await recu.innerText().catch(() => '')), { timeout: 15_000 }).toContain('Frais d\'approche : 412,600 DT, QD-88 (Transit Sfax).');
+    // 17,385 + 412,600 / 120 = 20,823 l'unité (une seule ligne en stock : elle prend tout).
+    expect(net(await recu.innerText())).toContain('Disjoncteur 16 A : 17,385 DT → 20,823 DT l\'unité');
+    // Lu, pas seulement écrit : le bloc se voit sous le résumé de l'achat (le résumé cachait tout ce qui le suivait).
+    expect(await recu.isVisible()).toBe(true);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'stock-essai-12-cout-de-revient.png') });
+    await p.evaluate(() => { location.hash = '#/stock'; });
+    await p.locator('#st-tabs button[data-tab="etat"]').click({ timeout: 15_000 });
+    await expect.poll(async () => net(await p.locator('#st-body tr[data-iid="dj16"]').innerText().catch(() => '')), { timeout: 10_000 }).toContain('20,823');
+    expect(erreurs).toEqual([]);
+    await cx.close();
+  }, 120_000);
 });

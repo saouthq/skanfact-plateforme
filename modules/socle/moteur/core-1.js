@@ -4117,6 +4117,42 @@
     return (data.catalog || []).find(c => (c.label || '').trim().toLowerCase() === label) || null;
   }
 
+  // (1.390.360, essai C : « le coût de revient d'un conteneur, douane, FODEC, transit ») Les FRAIS D'APPROCHE : une facture
+  // de frais (le transitaire, la quittance de douane, le transport) rattachée à l'achat de marchandises qu'elle concerne
+  // (`approchePour`). Ce qu'elle coûte (HT, TVA non déductible et frais, en dinars ; un avoir en retire) entre dans le coût
+  // de revient de ses articles, réparti au prorata de la valeur de chaque ligne mise en stock ; la comptabilité ne change
+  // pas (608, frais accessoires d'achat). Les frais d'une facture du fournisseur lui-même (« Timbre et frais ») restent
+  // une charge, comme avant. Compté à partir de la date de la facture de frais. À VÉRIFIER avec un comptable : la valeur
+  // en douane, la FODEC et la TVA à l'importation (leurs taux et leur base).
+  const estFraisDApproche = (f, toIso) => !!(f && f.approchePour && f.approchePour !== f.id && f.kind !== 'acompte' && (!toIso || f.date <= toIso));
+  function fraisDApproche(data, achatId, toIso) {
+    const pieces = (data.purchases || []).filter(f => estFraisDApproche(f, toIso) && f.approchePour === achatId)
+      .map(f => ({ id: f.id, number: f.number || '', supplierId: f.supplierId || '', date: f.date, montant: coutAchat(purchaseTotals(f, data.company || {})) }));
+    return { total: round3(pieces.reduce((a, x) => a + x.montant, 0)), pieces };
+  }
+  // Les mêmes totaux pour tous les achats d'un coup (le stock se calcule en lot : une passe, pas une par achat).
+  function fraisDApprocheParAchat(data, toIso) {
+    const m = new Map();
+    (data.purchases || []).forEach(f => { if (estFraisDApproche(f, toIso)) m.set(f.approchePour, round3((m.get(f.approchePour) || 0) + coutAchat(purchaseTotals(f, data.company || {})))); });
+    return m;
+  }
+  // La part des frais de chaque ligne mise en stock de l'achat (en dinars, pour la ligne entière) : au prorata de sa valeur.
+  // Les lignes entrées par une réception (`recue`) n'entrent pas ici : leur marchandise est entrée par la réception.
+  function repartitionApproche(data, p, total) {
+    const parts = new Map();
+    if (!total || !p || p.kind === 'acompte' || p.kind === 'avoir') return parts;
+    const lignes = (p.lines || []).map((l, i) => ({ l, i })).filter(({ l }) => l.destination === 'stock' && !l.recue && (itemOfLine(l, data) || {}).tracked && Number(l.qty) > 0);
+    const valeur = x => (Number(x.l.qty) || 0) * (Number(x.l.unitPrice) || 0);
+    const somme = lignes.reduce((a, x) => a + valeur(x), 0);
+    let reste = total;
+    lignes.forEach((x, k) => {
+      const part = k === lignes.length - 1 ? round3(reste) : round3(somme ? total * valeur(x) / somme : total / lignes.length);
+      reste = round3(reste - part);
+      parts.set(x.i, part);
+    });
+    return parts;
+  }
+
   // Tous les mouvements d'un article, dans l'ordre chronologique, déduits des pièces existantes.
   // `itemId` restreint à un article ; sans lui, tout le stock.
   function stockMovements(data, itemId, toIso) {
@@ -4147,11 +4183,13 @@
         source: 'depart', ref: '', docId: '', note: '', rang: 0, ts: 0 });
     });
 
+    const fraisParAchat = fraisDApprocheParAchat(data, limit);
     (data.purchases || []).forEach(p => {
       // Un acompte versé n'est pas de la marchandise : c'est de l'argent posé d'avance (10.2.0).
       // Un avoir fournisseur, si : la marchandise RESSORT du stock, elle retourne chez lui.
       if (p.kind === 'acompte') return;
       const sens = p.kind === 'avoir' ? -1 : 1;
+      const approche = repartitionApproche(data, p, fraisParAchat.get(p.id) || 0);
       (p.lines || []).forEach((l, i) => {
         if (l.destination !== 'stock') return;
         // Une ligne saisie depuis une réception (brique 87) : la marchandise est entrée par la réception.
@@ -4168,7 +4206,9 @@
         out.push({ id: `buy-${p.id}-${i}`, date: p.date, itemId: c.id, label: c.label, qty,
           // TVA non déductible comprise : c'est ce que la marchandise a coûté, et ce que l'écriture
           // porte au 607 (10.14.0).
-          unitCost: toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, data.company) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), data.company || {}),
+          unitCost: round3(toBase(p, (Number(l.unitPrice) || 0) * (tvaNonDeductible(l, p, data.company) ? 1 + (Number(l.vatRate) || 0) / 100 : 1), data.company || {})
+            + (approche.get(i) || 0) / Math.abs(qty)),
+          ...(approche.get(i) ? { approche: approche.get(i) } : {}),
           source: 'achat', ...(sens < 0 ? { avoirFournisseur: true } : {}), ref: p.number || '', docId: p.id, note: '', rang: 1, ts: Number(p.createdAt) || 0 });
       });
     });

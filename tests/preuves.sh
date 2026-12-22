@@ -28246,7 +28246,7 @@ prouver 'résumé de l'\''achat 1.357.0 b : le résumé de la pièce ne se pose 
   '${supplierCarte()}</div>${lecture ? resumeAchat() : '\'''\''}' '${supplierCarte()}</div>' \
   "$PS1357A"
 prouver 'résumé de l'\''achat 1.357.0 c : les cases du formulaire restent à l'\''écran sous le résumé' 'web/public/plateforme/piece.css' \
-  '.buy-editor.lecture #b-head > :not(#ac-sup):not(.lecture-piece), .buy-editor.lecture .ac-objet-notes { display: none; }' '.buy-editor.lecture .ac-objet-notes { display: none; }' \
+  '.buy-editor.lecture #b-head > :not(#ac-sup):not(.lecture-piece):not(.ac-approche-recue), .buy-editor.lecture .ac-objet-notes { display: none; }' '.buy-editor.lecture .ac-objet-notes { display: none; }' \
   "$PS1357A"
 prouver 'résumé de l'\''achat 1.357.0 d : les lignes du résumé restent modifiables' 'modules/socle/ecrans/entreprise/app-1.js' \
   '      if (clos || lecture) $$('\''input, select'\'', body).forEach(el => { el.disabled = true; });' '      if (clos) $$('\''input, select'\'', body).forEach(el => { el.disabled = true; });' \
@@ -35190,6 +35190,23 @@ prouver $'V16R : les numéros de ligne du comptage ne sont pas ceux du fichier' 
 prouver $'V16S : la feuille de comptage sans référence' modules/socle/ecrans/entreprise/app-2.js \
   $"          { key: 'code', label: 'Référence' }, { key: 'label', label: 'Article' }, { key: 'location', label: 'Emplacement' }," $"          { key: 'label', label: 'Article' }," \
   $'Walid exporte sa feuille de comptage'
+
+# (1.390.360, essai C) Les frais d'approche (douane, FODEC, transit) dans le coût de revient de l'achat qu'ils concernent.
+prouver $'V16T : les frais d approche n entrent pas dans le coût du stock' modules/socle/moteur/core-1.js \
+  $'            + (approche.get(i) || 0) / Math.abs(qty)),' $'            + 0),' \
+  $'la quittance de douane et le transit montent le coût de revient'
+prouver $'V16U : la TVA récupérable du transitaire comptée dans le coût de revient' modules/socle/moteur/core-1.js \
+  $'montant: coutAchat(purchaseTotals(f, data.company || {})) }));' $'montant: purchaseTotals(f, data.company || {}).base.totalTTC }));' \
+  $'la quittance de douane et le transit montent le coût de revient'
+prouver $'V16V : le reste de l arrondi des frais perdu' modules/socle/moteur/core-1.js \
+  $'      const part = k === lignes.length - 1 ? round3(reste) : round3(' $'      const part = k === lignes.length - 1 && false ? round3(reste) : round3(' \
+  $'trois lignes égales et 100,000 de frais'
+prouver $'V16W : la facture de frais ne se rattache pas depuis le résumé' modules/socle/ecrans/entreprise/app-1.js \
+  $'                p.approchePour = v;\n                if (!persist())' $'                if (!persist())' \
+  $'Walid rattache la quittance de douane'
+prouver $'V16X : l achat ne dit pas ses frais d approche' modules/socle/ecrans/entreprise/app-1.js \
+  $'      </dl>${approcheRecueHtml()}`;' $'      </dl>`;' \
+  $'Walid rattache la quittance de douane'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
 prouver 'le refus qui revient en message après la question changée' web/src/geste.ts \

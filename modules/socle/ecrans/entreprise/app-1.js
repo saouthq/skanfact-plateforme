@@ -19954,6 +19954,24 @@
     const inviteObjet = k => k === 'avoir' ? 'Ce que l\'avoir corrige : retour, remise, erreur de prix…'
       : k === 'acompte' ? 'Ce que l\'acompte paie d\'avance : la commande, le chantier…'
         : 'Ce que tu as acheté, et pour quel client ou quel chantier';
+    // (1.390.360, essai C) Les achats de marchandises qu'une facture de frais (douane, transit, transport) peut concerner :
+    // ceux qui mettent quelque chose en stock, jamais elle-même ni une autre facture de frais.
+    const approcheItems = () => data.purchases
+      .filter(x => x.id !== p.id && x.kind !== 'acompte' && x.kind !== 'avoir' && !x.approchePour && (x.lines || []).some(l => l.destination === 'stock'))
+      .sort((a2, b2) => (b2.date || '').localeCompare(a2.date || ''))
+      .map(x => ({ v: x.id, label: `${x.number || 'Sans numéro'} · ${supplierName(x.supplierId) || 'sans fournisseur'}`,
+        sub: [C.fmtDate(x.date), x.subject || ''].filter(Boolean).join(' · '), text: `${x.number || ''} ${x.subject || ''} ${supplierName(x.supplierId)}` }));
+    // Ce qu'un achat de marchandises a reçu en frais d'approche, et le coût de revient de chaque article qui en résulte.
+    const approcheRecueHtml = () => {
+      const fa = C.fraisDApproche(data, p.id);
+      if (!fa.total || p.kind === 'avoir') return '';
+      const parts = C.repartitionApproche(data, p, fa.total);
+      const cur = company().currency;
+      const lignes = (p.lines || []).map((l, i) => ({ l, i, part: parts.get(i) })).filter(x => x.part);
+      return `<div class="info-box ac-approche-recue" id="ac-approche-recue"><b>Frais d'approche : ${C.money(fa.total, cur)}</b>, ${fa.pieces.map(x => `<a href="#/achat/${h(x.id)}">${h(x.number || 'sans numéro')}</a>${x.supplierId ? ` (${h(supplierName(x.supplierId))})` : ''}`).join(', ')}. Ils entrent dans le coût de revient de ses articles, au prorata de leur valeur :
+        <ul>${lignes.map(x => { const avant = C.toBase(p, Number(x.l.unitPrice) || 0, company()); return `<li>${h(x.l.label || 'Article')} : ${C.money(avant, cur)} → <b>${C.money(C.round3(avant + x.part / (Number(x.l.qty) || 1)), cur)}</b> l'unité</li>`; }).join('')}</ul>
+        ${lignes.length ? '' : '<span class="small">Aucune ligne de cet achat n\'est entrée en stock ici (ses articles sont entrés par une réception) : les frais ne s\'y répartissent pas.</span>'}</div>`;
+    };
     const lieItems = supId => data.purchases
       .filter(x => x.id !== p.id && !C.PURCHASE_LIES.includes(x.kind) && (!supId || x.supplierId === supId))
       .sort((a2, b2) => (b2.date || '').localeCompare(a2.date || ''))
@@ -20336,8 +20354,17 @@
         ${ligne(lie || isDep ? 'Montant' : 'Net à payer', `<b class="lp-montant">${argentLu(t.netToPay, cur)}</b>${details.map(x => ' · ' + x).join('')}`)}
         <div class="lp-ligne" id="lp-compta" hidden><dt>Comptabilité</dt><dd></dd></div>
         <div class="lp-ligne" id="lp-affaire"><dt>Affaire</dt><dd>${affaireAchatLue()}</dd></div>
+        ${approcheProposee() ? `<div class="lp-ligne" id="lp-approche"><dt>Frais d'approche ${info('buy.approche')}</dt><dd>${approcheLue()}</dd></div>` : ''}
         ${String(p.notes || '').trim() ? ligne('Notes internes', h(p.notes).replace(/\n/g, '<br>')) : ''}
-      </dl>`;
+      </dl>${approcheRecueHtml()}`;
+    };
+    // (1.390.360) Une facture de frais (sans marchandise à elle) se rattache, depuis le résumé, à l'achat de marchandises
+    // qu'elle concerne ; comme l'affaire, sans rouvrir le formulaire. Elle ne change ni un montant ni une écriture.
+    const approcheProposee = () => p.kind !== 'acompte' && (!!p.approchePour || (!(p.lines || []).some(l => l.destination === 'stock') && approcheItems().length > 0));
+    const approcheLue = () => {
+      const cible = p.approchePour ? purchaseById(p.approchePour) : null;
+      return `${cible ? `<a href="#/achat/${h(cible.id)}">${h(String(cible.number || '').trim() || C.referenceAchat(cible, data))}</a>` : '<span class="muted">Aucun achat</span>'}${clos ? ''
+        : ` · <button type="button" class="lien-fl" id="lp-appr-b">${cible ? 'Changer' : 'Rattacher à un achat de marchandises'}</button>`}`;
     };
     // (1.357.8, demandé par Skander, capture à l'appui : « pourquoi la facture d'achat n'est pas comme la facture, avec le
     // résumé ? ») Comme celui d'une facture émise, le résumé d'achat dit TOUJOURS son affaire — « Aucune », sinon son lien — et
@@ -20407,11 +20434,15 @@
                 <label class="puce-champ"><span>Timbre et frais</span><input type="text" inputmode="decimal" data-montant name="fees" value="${Number(p.fees) ? h(frMontant(p.fees, p.currency)) : ''}" placeholder="aucun" class="num montant" autocomplete="off" aria-label="Timbre et frais"><span class="unite" data-unite-devise>${h(cur)}</span></label>
                 ${C.depotsDe(data).length > 1 ? `<label class="puce-champ"><span>Dépôt</span><select name="depotId" ${clos ? 'disabled' : ''}>${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === (p.depotId || C.DEPOT_PRINCIPAL) ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
                 ${clos ? '' : `<button type="button" class="puce-plus" data-montrer="ac-affaire"${p.projectId ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Affaire</button>`}
+                ${clos || p.kind === 'acompte' || !approcheItems().length ? '' : `<button type="button" class="puce-plus" data-montrer="ac-approche"${p.approchePour ? ' hidden' : ''}>${lfIc('croix', 13, 2.4)}Frais d'approche</button>`}
 
               </div>
               <div class="ed-options ac-options">
                 <div class="field" id="ac-affaire"${p.projectId ? '' : ' hidden'}>${lbl('Affaire (optionnel)', 'buy.project')}
                   ${combo({ name: 'projectId', value: p.projectId || '', items: projectItems(''), placeholder: '— Aucune affaire —', search: 'Rechercher une affaire…', add: clos ? null : '+ Nouvelle affaire', ro: clos })}
+                </div>
+                <div class="field" id="ac-approche"${p.approchePour ? '' : ' hidden'}>${lbl('Frais d\'approche de l\'achat', 'buy.approche')}
+                  ${combo({ name: 'approchePour', value: p.approchePour || '', items: [{ v: '', label: '— Aucun —', text: 'aucun', vide: true }].concat(approcheItems()), placeholder: '— Choisir l\'achat de marchandises —', search: 'Rechercher : n°, fournisseur…', ro: clos })}
                 </div>
               </div>
             </form>
@@ -21145,6 +21176,7 @@
       refresh();
     };
     const lieCombo = bindCombo($('[data-combo=achatLie]', head), { items: lieItems(p.supplierId), placeholder: phLie });
+    if ($('[data-combo=approchePour]', head)) bindCombo($('[data-combo=approchePour]', head), { items: [{ v: '', label: '— Aucun —', text: 'aucun', vide: true }].concat(approcheItems()), placeholder: '— Choisir l\'achat de marchandises —' });
     const supCombo = bindCombo($('[data-combo=supplierId]', head), {
       items: supplierItems(), vide: 'Aucun fournisseur pour l\'instant',
       // (plateforme, lot débutant 2) Une dépense peut rester sans fournisseur : la case le dit, là où on la regarde.
@@ -21270,6 +21302,38 @@
       };
     };
     brancherAffaireLue();
+    const brancherApprocheLue = () => {
+      const b = $('#lp-appr-b'); if (!b) return;
+      b.setAttribute('aria-haspopup', 'dialog'); b.setAttribute('aria-expanded', 'false');
+      b.onclick = () => {
+        const achats = approcheItems();
+        const choix = (v, libelle, sous, on) => `<button type="button" class="pop-o${on ? ' on' : ''}" data-appr="${h(v)}"><span>${libelle}${sous ? `<small>${sous}</small>` : ''}</span>${on ? lfIc('coche', 15, 2.6) : ''}</button>`;
+        ouvrirBulle(b, `<div class="pop-t">Frais d'approche de l'achat</div>
+            <label class="pop-q">${lfIc('loupe', 15)}<input type="search" id="pop-appr-q" placeholder="Rechercher : n°, fournisseur…" autocomplete="off"></label>
+            <div id="pop-appr-l" class="pop-liste"></div>
+            <p class="pop-n">Ce que coûte cette facture entre dans le coût de revient des articles de l'achat choisi. Ni un montant ni une écriture ne change.</p>`,
+          (pop, fermer) => {
+            const dessiner = q => {
+              const l = achats.filter(x => !q || sansAccents(x.text || x.label).includes(sansAccents(q))).slice(0, 6);
+              $('#pop-appr-l', pop).innerHTML = (p.approchePour ? choix('', 'Aucun achat', 'ne s\'ajoute à aucun coût de revient', false) : '')
+                + (l.length ? l.map(x => choix(x.v, h(x.label), h(x.sub || ''), x.v === p.approchePour)).join('') : '<p class="pop-n">Aucun achat de marchandises ne correspond.</p>');
+              $$('[data-appr]', pop).forEach(o => o.onclick = () => {
+                const avant = p.approchePour || '', v = o.dataset.appr;
+                fermer();
+                if (v === avant) return;
+                p.approchePour = v;
+                if (!persist()) { p.approchePour = avant; return; }
+                const dd = $('#lp-approche dd'); if (dd) { dd.innerHTML = approcheLue(); brancherApprocheLue(); }
+                const cible = v ? purchaseById(v) : null;
+                toast(cible ? `Rattachée à l'achat ${String(cible.number || '').trim() || C.referenceAchat(cible, data)} : ses articles la portent dans leur coût de revient.` : 'Détachée : elle ne compte plus dans aucun coût de revient.');
+              });
+            };
+            dessiner('');
+            $('#pop-appr-q', pop).oninput = e => dessiner(e.target.value.trim());
+          });
+      };
+    };
+    brancherApprocheLue();
     // ↶ (Ctrl Z) et Ctrl Maj Z : la pièce revient comme avant la dernière modification ; la page se redessine avec elle.
     // Les justificatifs et les règlements ne s'annulent pas ainsi (ils ont leurs gestes, et leur « Annuler ») : la pièce
     // remise garde ceux d'aujourd'hui.
