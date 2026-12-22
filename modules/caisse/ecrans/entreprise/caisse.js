@@ -186,6 +186,50 @@ window.SkanCaisse = function (o) {
         $$('[data-bon]', root).forEach(b => { b.onclick = () => { close(); montrerLeBon(r.bons[Number(b.dataset.bon)], false); }; });
       }, null, { garde: false });
   }
+  // Les caisses de l'entreprise, pour le propriétaire et l'administrateur : ce que fait chacune, en ajouter, renommer, retirer.
+  async function gererLesCaisses() {
+    let r;
+    try { r = await bridge.lesCaisses(); } catch (e) { toast(plainError(e), true); return; }
+    const etat = k => { const x = lesCaisses().find(y => y.id === k.id) || {}; return x.session ? `Ouverte sur « ${h(x.session.appareil)} » par ${h(x.session.qui)}` : x.dernierZ ? `Fermée, ${h(argentCaisse(x.dernierZ.compte))} comptés au dernier Z` : 'Fermée'; };
+    const n = r.caisses.length, comprises = r.offre ? r.offre.comprises : null, enPlus = comprises != null && n >= comprises;
+    const prix = r.prixParAn ? `${C.money(Number(r.prixParAn), 'DT').replace(/,000(?=\D|$)/, '')} hors taxes par an` : '';
+    const offre = r.offre ? { essentiel: 'Essentiel', complet: 'Complet' }[r.offre.nom] || r.offre.nom : '';
+    modal(`<h2>Les caisses</h2><p class="small">Une par comptoir. Chacune a son tiroir, sa série de tickets et ses Z ; un seul appareil la tient à la fois.</p>
+      <div class="ct-attentes" id="cs-les-caisses">${r.caisses.map((k, i) => `<div class="ct-attente"><span><b>${h(k.nom)}</b><br><small>${etat(k)} · tickets ${h(k.prefixe)}-…</small></span>
+        <button type="button" class="btn" data-renommer="${i}">Renommer</button>${n > 1 && !(lesCaisses().find(y => y.id === k.id) || {}).session ? `<button type="button" class="btn" data-retirer="${i}">Retirer</button>` : ''}</div>`).join('')}</div>
+      <form id="cs-ajout" class="mt"><label class="field">${lbl('Ajouter une caisse', 'cs.caisses')}<input type="text" name="nom" maxlength="60" placeholder="Comptoir 2, Terrasse, Étage…" autocomplete="off"></label></form>
+      <p class="small ${enPlus ? 'warn-text' : 'muted'}" id="cs-caisse-prix">${comprises == null ? 'L\'offre Essentiel comprend une caisse, Complet en comprend deux ; chacune au-delà s\'ajoute à l\'abonnement' + (prix ? `, ${prix}.` : '.')
+        : enPlus ? `Ton offre ${h(offre)} comprend ${h(pl(comprises, 'caisse'))} : la suivante s'ajoute à ton abonnement${prix ? `, ${prix}` : ''}, sur ta prochaine facture.`
+          : `Ton offre ${h(offre)} comprend ${h(pl(comprises, 'caisse'))} ; la suivante ne coûte rien de plus.`}</p>
+      <p class="small warn-text" role="alert" id="cs-caisse-refus"></p>
+      <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="cs-ajouter">Ajouter la caisse</button></div>`,
+      (root, close) => {
+        const refuse = e => { $('#cs-caisse-refus', root).textContent = typeof e === 'string' ? e : plainError(e); };
+        const relire = async () => { close(); vers('#/caisse')(); await gererLesCaisses(); };
+        $('[data-close]', root).onclick = close;
+        const ajouterUne = async () => {
+          const nom = $('[name=nom]', root).value.trim(), b = $('#cs-ajouter', root);
+          if (!nom) { refuse('Donne un nom à la caisse : c\'est lui que le caissier choisira en ouvrant.'); $('[name=nom]', root).focus(); return; }
+          b.disabled = true;
+          try { await bridge.ajouterCaisse(nom); toast(`Caisse « ${nom} » ajoutée : ouvre-la depuis l'appareil de son comptoir.`); await relire(); } catch (e) { b.disabled = false; refuse(e); }
+        };
+        $('#cs-ajouter', root).onclick = ajouterUne;
+        $('#cs-ajout', root).onsubmit = e => { e.preventDefault(); void ajouterUne(); };
+        $$('[data-renommer]', root).forEach(b => { b.onclick = () => {
+          const k = r.caisses[Number(b.dataset.renommer)];
+          modal(`<h2>Renommer « ${h(k.nom)} »</h2><label class="field">Son nom<input type="text" id="cs-nouveau-nom" maxlength="60" value="${h(k.nom)}"></label><p class="small warn-text" role="alert" id="cs-nom-refus"></p>
+            <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="cs-nom-ok">Renommer</button></div>`, (r2, fermer) => {
+            $('[data-close]', r2).onclick = fermer;
+            $('#cs-nom-ok', r2).onclick = async () => { try { await bridge.changerCaisse(k.id, { nom: $('#cs-nouveau-nom', r2).value.trim() }); fermer(); await relire(); } catch (e) { $('#cs-nom-refus', r2).textContent = plainError(e); } };
+          });
+        }; });
+        $$('[data-retirer]', root).forEach(b => { b.onclick = async () => {
+          const k = r.caisses[Number(b.dataset.retirer)];
+          if (!await confirmDialog(`« ${k.nom} » ne s'ouvrira plus. Ses tickets, ses Z et son compte dans la Trésorerie restent ; s'il lui reste de l'argent, verse-le dans une autre caisse ou à la banque.`, 'Retirer la caisse', true, { titre: `Retirer « ${k.nom} » ?` })) return;
+          try { await bridge.changerCaisse(k.id, { retirer: true }); toast(`Caisse « ${k.nom} » retirée.`); await relire(); } catch (e) { refuse(e); }
+        }; });
+      }, null, { garde: false });
+  }
   async function rendreParLeServeur(doc, r, root, close, echanger) {
     const b = $('#ok', root), be = $('#rd-echanger', root);
     let responsable;
@@ -335,6 +379,19 @@ window.SkanCaisse = function (o) {
     if (!caisseEtat.session.ici) return `La caisse est ouverte sur un autre appareil (« ${caisseEtat.session.appareil} ») : une caisse n'est tenue que par un appareil à la fois.`;
     return '';
   }
+  // (1.390.376) Les caisses de l'entreprise. Avec une seule, rien ne se nomme ; avec plusieurs, ce poste travaille sur celle
+  // qu'il tient, sinon celle qu'il a choisie, sinon la sienne d'hier, sinon la première libre.
+  const lesCaisses = () => (caisseEtat && caisseEtat.caisses) || [];
+  const plusieurs = () => lesCaisses().length > 1;
+  const laCaisse = () => {
+    const l = lesCaisses(), ss = caisseEtat && caisseEtat.session;
+    return (ss && l.find(k => k.id === ss.caisse)) || l.find(k => k.id === caisseState.caisseChoisie && !k.session) || l.find(k => k.mienne && !k.session) || l.find(k => !k.session) || l[0];
+  };
+  function choisirLaCaisse() {
+    const k = laCaisse();
+    C.tenirLaCaisse(k ? k.compte : '');
+    if (plusieurs() && k) caisseEtat.dernierZ = k.dernierZ;
+  }
   async function dessinerSession() {
     try { caisseEtat = await bridge.caisse(); } catch (e) {
       // (brique 120) Sans réseau, le poste qui tient la caisse encaisse quand même : il le dit, avec le prochain numéro.
@@ -345,14 +402,15 @@ window.SkanCaisse = function (o) {
       if ($('#cs-etat')) $('#cs-etat').innerHTML = hl ? '<span class="ct-puce hors-ligne">Sans réseau : la caisse encaisse sur ce poste</span>' : '';
       return;
     }
+    choisirLaCaisse();
     const el = $('#cs-session');
     if (!el) return;
     const ss = caisseEtat.session;
     // (05/10/2026) L'état de la caisse se lit dans la barre du haut ; fermée ou tenue ailleurs, l'écran de vente le dit en
     // grand, et l'ouvre.
-    $('#cs-etat').innerHTML = !ss ? '<span class="ct-puce fermee" id="cs-puce">Caisse fermée</span>'
+    $('#cs-etat').innerHTML = !ss ? `<span class="ct-puce fermee" id="cs-puce">${plusieurs() ? 'Aucune caisse ouverte ici' : 'Caisse fermée'}</span>`
       : !ss.ici ? `<span class="ct-puce ailleurs" id="cs-puce">Ouverte sur « ${h(ss.appareil)} »</span>`
-      : `<span class="ct-puce ouverte" id="cs-ouverte" title="Ouverte par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}. Fond de caisse : les espèces du tiroir à l'ouverture"><span class="ct-puce-texte">Ouverte<span class="ct-puce-qui"> par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}</span> · fond ${h(argentCaisse(ss.fond))}</span></span>`;
+      : `<span class="ct-puce ouverte" id="cs-ouverte" title="Ouverte par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}. Fond de caisse : les espèces du tiroir à l'ouverture"><span class="ct-puce-texte">${plusieurs() ? `${h((laCaisse() || {}).nom)}, ouverte` : 'Ouverte'}<span class="ct-puce-qui"> par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}</span> · fond ${h(argentCaisse(ss.fond))}</span></span>`;
     el.innerHTML = '';
     // (brique 123) Qui est au poste, et les gestes de la session (fermer, son code…).
     gestesCaisse();
@@ -416,6 +474,7 @@ window.SkanCaisse = function (o) {
       ss && ss.ici && bridge.ouvrirTiroir ? '<button type="button" role="menuitem" id="cs-tiroir-ouvrir">Ouvrir le tiroir sans vente…</button>' : '',
       ss && ss.ici && bridge.compteClient ? '<button type="button" role="menuitem" id="cs-dette">Encaisser ce qu\'un client doit…</button>' : '',
       bridge.bonsDeCaisse && d.responsable ? '<button type="button" role="menuitem" id="cs-bons-menu">Les bons d\'achat…</button>' : '',
+      bridge.lesCaisses && d.responsable ? '<button type="button" role="menuitem" id="cs-caisses-menu">Les caisses…</button>' : '',
       ss ? '<button type="button" role="menuitem" id="cs-x">Relevé en cours de journée (X)</button>' : '',
       e.posteDeCaisse ? '<button type="button" role="menuitem" id="cs-relais-menu">Changer de caissier…</button>' : '',
       d.caisse && !d.responsable ? '<button type="button" role="menuitem" id="cs-mon-code">Mon code de caisse…</button>' : '',
@@ -427,6 +486,7 @@ window.SkanCaisse = function (o) {
     if ($('#cs-tiroir-ouvrir')) $('#cs-tiroir-ouvrir').onclick = ouvrirSansVente;
     if ($('#cs-dette')) $('#cs-dette').onclick = encaisserUneDette;
     if ($('#cs-bons-menu')) $('#cs-bons-menu').onclick = lesBons;
+    if ($('#cs-caisses-menu')) $('#cs-caisses-menu').onclick = gererLesCaisses;
     if ($('#cs-x')) $('#cs-x').onclick = async () => { try { montrerZ(await bridge.releveX()); } catch (e2) { toast(plainError(e2), true); } };
     if ($('#cs-relais')) $('#cs-relais').onclick = changerDeCaissier;
     if ($('#cs-relais-menu')) $('#cs-relais-menu').onclick = changerDeCaissier;
@@ -683,7 +743,7 @@ window.SkanCaisse = function (o) {
     try { r = await bridge.listeZ(avant); } catch (e) { el.innerHTML = `<h2>Les Z</h2><p class="small warn-text">${h(plainError(e))}</p>`; return; }
     const tous = (deja || []).concat(r.z);
     el.innerHTML = `<h2>Les Z</h2>${tous.length ? `<div class="scroll-x"><table class="list compact" id="cs-z-liste"><thead><tr><th>Fermée le</th><th>Ouverte par</th><th>Fermée par</th><th class="r">Tickets</th><th class="r">Ventes TTC</th><th class="r">Écart</th></tr></thead><tbody>
-      ${tous.map((z, i) => `<tr class="clickable" data-z="${i}"><td class="nw">${h(heureCaisse(z.fermeeLe))}</td><td>${h(z.ouvertePar)}</td><td>${h(z.fermePar)}</td>
+      ${tous.map((z, i) => `<tr class="clickable" data-z="${i}"><td class="nw">${h(heureCaisse(z.fermeeLe))}${z.caisse ? `<div class="small muted">${h(z.caisse)}</div>` : ''}</td><td>${h(z.ouvertePar)}</td><td>${h(z.fermePar)}</td>
         <td class="r">${z.nombre}</td><td class="r nw">${h(argentCaisse(z.total))}</td><td class="r nw${Number(z.ecart) && !ecartDArrondi(z.ecart) ? ' warn-text' : ''}">${h(argentCaisse(z.ecart))}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="small muted">Aucun Z pour l\'instant : le premier s\'écrit à la fermeture de la caisse.</p>'}
       ${r.suite ? '<button type="button" class="btn btn-sm mt" id="cs-z-plus">Plus de Z…</button>' : ''}`;
@@ -702,7 +762,7 @@ window.SkanCaisse = function (o) {
     const x = Boolean(z.enCours);
     const tiroir = C.gestesDuTiroir(z);
     const petit = t => `<span class="small muted">${t}</span>`;
-    modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}</h2>
+    modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}${z.caisse ? ` · ${h(z.caisse)}` : ''}</h2>
       <p class="small muted" id="cs-z-qui">Ouverte par ${h(z.ouvertePar)} le ${h(heureCaisse(z.ouverteLe))} sur « ${h(z.appareil)} »${z.fermePar ? `, fermée par ${h(z.fermePar)} le ${h(heureCaisse(z.fermeeLe))}` : ''} ; ${z.nombre ? `${z.nombre} ticket${z.nombre > 1 ? 's' : ''}, du ${h(z.premier)} au ${h(z.dernier)}` : 'aucun ticket'}.</p>
       <table class="list compact" id="cs-z-table"><tbody>
         ${ligne('Ventes TTC', h(argentCaisse(z.total)))}${ligne('dont TVA', h(argentCaisse(z.tva)))}
@@ -734,6 +794,7 @@ window.SkanCaisse = function (o) {
     const s = caisseState;
     const cur = company().currency;
     if (!s.jour) s.jour = C.today();
+    if (caisseEtat) choisirLaCaisse();
     const comptes = C.comptesDeCaisse(data);
     // (1.318.0) Un article archivé ne se vend plus : sa tuile part (la douchette le trouve encore, s'il en reste un en rayon).
     const articles = (data.catalog || []).filter(c => !c.archived).sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'));
@@ -868,7 +929,11 @@ window.SkanCaisse = function (o) {
       // Fermée, ou tenue sur un autre appareil : rien ne se vend ici ; l'écran le dit, et l'ouvre.
       // (plateforme, 1.87.14) Tenue sur un autre appareil, le propriétaire ou un administrateur la ferme d'ici, par le même
       // comptage du tiroir (le serveur ne l'accepte que d'eux).
-      if (caisseEtat && (!ss || (!ss.ici && !(s.ecran === 'fermeture' && fermerDIci())))) { s.ecran = 'vente'; return drawFermee(); }
+      if (caisseEtat && (!ss || (!ss.ici && !(s.ecran === 'fermeture' && fermerDIci())))) {
+        // On renonce à fermer la caisse d'un autre poste : retour au choix, s'il en reste une libre.
+        if (ss && plusieurs() && lesCaisses().some(k => !k.session)) { caisseEtat.session = null; choisirLaCaisse(); }
+        s.ecran = 'vente'; return drawFermee();
+      }
       if (s.ecran === 'fermeture') return drawFermeture();
       if (s.ecran === 'paiement' && s.panier.length) return drawPaiement();
       if (s.ecran === 'rendu') return drawRendu();
@@ -1445,7 +1510,9 @@ window.SkanCaisse = function (o) {
       const zCompte = zDernier && zDernier.compte != null && isFinite(Number(zDernier.compte)) ? C.round3(Number(zDernier.compte)) : null;
       const repere = livresVus || zCompte == null ? dansLeTiroir : zCompte;
       const fondPropose = repere > 0 ? repere.toFixed(caisseEtat.decimales ?? 3).replace('.', ',') : '';
-      $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>La caisse est fermée.</h2>
+      const moi = laCaisse();
+      const choixCaisse = !plusieurs() ? '' : `<div class="ct-choix-caisses" role="radiogroup" aria-label="Quelle caisse ?">${lesCaisses().map(k => `<div class="ct-choix-caisse"><button type="button" role="radio" aria-checked="${k === moi}" data-caisse="${h(k.id)}" ${k.session ? 'disabled' : ''}><b>${h(k.nom)}</b><small>${k.session ? `Ouverte sur « ${h(k.session.appareil)} », par ${h(k.session.qui)}` : k.dernierZ ? `${h(argentCaisse(k.dernierZ.compte))} au dernier Z` : 'Jamais ouverte'}</small></button>${k.session && fermerDIci() ? `<button type="button" class="ct-bouton" data-fermer-caisse="${h(k.id)}">Fermer d'ici</button>` : ''}</div>`).join('')}</div>`;
+      $('#cs-body').innerHTML = `<div class="ct-fermee"><div class="ct-fermee-carte" id="cs-fermee"><h2>${plusieurs() ? 'Quelle caisse ouvrir ici ?' : 'La caisse est fermée.'}</h2>${choixCaisse}
         <p>Ouvre-la sur cet appareil avec le fond de caisse (les espèces déjà dans le tiroir) : elle encaisse ensuite ici, et seulement ici, jusqu'à sa fermeture. ${info('cs.session')}</p>
         ${o.licence().locked ? `<p class="ct-abo" id="cs-abo"><b>${h(o.licence().label)} :</b> la caisse ne s'ouvre plus tant que l'abonnement n'est pas réglé. ${h(o.licence().detail)} Les tickets déjà faits se lisent toujours.</p>` : ''}
         <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="0" value="${h(fondPropose)}"></label>
@@ -1476,6 +1543,13 @@ window.SkanCaisse = function (o) {
         boite.innerHTML = `<p>Ta caisse, dans la Trésorerie, a ${argentCaisse(dansLeTiroir)} : ${d > 0 ? `les ${argentCaisse(d)} de plus y entrent` : `les ${argentCaisse(-d)} qui manquent en sortent`} à l'ouverture.</p>
           <label class="field">${d > 0 ? 'D\'où viennent-ils ?' : 'Où sont-ils allés ?'}<select id="cs-fond-origine">${choix.map(([k, l]) => `<option value="${h(k)}"${k === garde ? ' selected' : ''}>${h(l)}</option>`).join('')}</select></label>`;
       };
+      $$('[data-caisse]', $('#cs-body')).forEach(b => { b.onclick = () => { s.caisseChoisie = b.dataset.caisse; choisirLaCaisse(); drawVendre(); }; });
+      // Un appareil perdu ou éteint : le propriétaire ferme sa caisse d'ici, même quand une autre est libre.
+      $$('[data-fermer-caisse]', $('#cs-body')).forEach(b => { b.onclick = () => {
+        const k = lesCaisses().find(x => x.id === b.dataset.fermerCaisse);
+        caisseEtat.session = Object.assign({ caisse: k.id }, k.session); choisirLaCaisse();
+        s.ecran = 'fermeture'; drawVendre();
+      }; });
       dessinerEcart();
       $('#cs-fond').addEventListener('input', dessinerEcart);
       // Le mouvement de l'ouverture, du jour, dans le compte de la caisse : un virement avec une banque, un apport, un manque.
@@ -1500,9 +1574,9 @@ window.SkanCaisse = function (o) {
         const d = ecartFond();
         if (!livresVus && Math.abs(d) >= 0.0005 && !await confirmDialog(`Au dernier Z (${heureCaisse(zDernier.fermeeLe)}), le tiroir comptait ${argentCaisse(zCompte)}. Tu ouvres avec ${argentCaisse(fondTape())} : ${argentCaisse(Math.abs(d))} de ${d > 0 ? 'plus' : 'moins'}. C'est bien ce que contient le tiroir ?`, `Ouvrir avec ${argentCaisse(fondTape())}`, false, { titre: d > 0 ? 'Plus d’argent qu’au dernier Z' : 'Moins d’argent qu’au dernier Z' })) { b.disabled = false; $('#cs-fond').focus(); return; }
         try {
-          const r = await bridge.ouvrirCaisse($('#cs-fond').value.trim() || '0');
+          const r = await bridge.ouvrirCaisse($('#cs-fond').value.trim() || '0', plusieurs() && moi ? moi.id : undefined);
           const m = Math.abs(d) >= 0.0005 ? noterEcartDuFond(d) : null;
-          toast(`Caisse ouverte, fond de caisse ${argentCaisse(r.fond)}${m ? ` ; ${m.label.charAt(0).toLowerCase()}${m.label.slice(1)} : ${argentCaisse(m.amount)}, noté dans la Trésorerie` : ''}`);
+          toast(`${plusieurs() && moi ? `« ${moi.nom} » ouverte` : 'Caisse ouverte'}, fond de caisse ${argentCaisse(r.fond)}${m ? ` ; ${m.label.charAt(0).toLowerCase()}${m.label.slice(1)} : ${argentCaisse(m.amount)}, noté dans la Trésorerie` : ''}`);
           vers('#/caisse')();
         } catch (e) { b.disabled = false; toast(plainError(e), true); $('#cs-fond').focus(); }
       };
@@ -1623,7 +1697,7 @@ window.SkanCaisse = function (o) {
         const comptage = tape ? [] : coupures.map(([v], i) => ({ valeur: (v / 1000).toFixed(3), nombre: Number(c.nombres[i]) || 0 })).filter(x => x.nombre > 0);
         b.disabled = true; refus('');
         try {
-          const r = await bridge.fermerCaisse(compte, comptage);
+          const r = await bridge.fermerCaisse(compte, comptage, caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined);
           // (1.357.6) Le Z est un COMPTAGE du tiroir : la caisse de la Trésorerie le retient (« Comptée le … »), sinon elle se
           // disait « pas encore comptée » le soir même d'un Z tombé juste.
           const idT = C.comptesDeCaisse(data).especes, accT = idT && data.accounts.find(a => a.id === idT);

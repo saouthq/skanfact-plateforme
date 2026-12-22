@@ -484,3 +484,12 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
   body.mode-caisse #toast { bottom: auto; top: 8px; transform: translateX(-50%) translateY(-6px); }
   body.mode-caisse #toast.show { transform: translateX(-50%) translateY(0); }
 }
+
+/* (1.390.376) Plusieurs caisses : laquelle ouvrir sur ce poste. */
+.ct-choix-caisses { display: flex; flex-direction: column; gap: 10px; }
+.ct-choix-caisse { display: flex; gap: 10px; align-items: stretch; }
+.ct-choix-caisse > [data-caisse] { flex: 1 1 auto; min-width: 0; min-height: 60px; padding: 10px 16px; border-radius: 14px; border: 2px solid var(--ct-trait-fort); background: var(--ct-carte); color: var(--ct-encre); font: inherit; text-align: start; cursor: pointer; }
+.ct-choix-caisse > [aria-checked=true] { border-color: var(--ct-vert); background: var(--ct-vert-doux); }
+.ct-choix-caisse > [data-caisse]:disabled { cursor: default; color: var(--ct-discret); background: var(--ct-pied); }
+.ct-choix-caisse b { display: block; font-size: 17px; } .ct-choix-caisse small { font-size: 14px; color: var(--ct-discret); }
+.ct-choix-caisse > .ct-bouton { flex: 0 0 auto; height: auto; padding: 0 14px; white-space: normal; max-width: 110px; }

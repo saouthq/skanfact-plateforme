@@ -23,6 +23,7 @@ import { mesRoles } from '../v10/droits.ts';
 import { nombreEnTexte } from '../v10/lecture.ts';
 import { motif } from '../../textes/index.ts';
 import { creerBon } from './bon.ts';
+import { compteDuTiroir } from './sortie.ts';
 import './textes.ts';
 
 type Json = Record<string, unknown>;
@@ -58,7 +59,7 @@ export async function codeDuResponsable(tx: Transaction, entreprise: string, rsp
   return { approuvePar: { id: rsp.utilisateur, nom: String((await tx.query('select nom from socle.utilisateur where id = $1', [rsp.utilisateur])).rows[0]?.nom ?? '') } };
 }
 
-export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string) => Promise<{ id: string; appareil: string; appareil_nom: string; qui: string } | undefined>): Route<never> {
+export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string, appareil: string | null) => Promise<{ id: string; appareil: string; appareil_nom: string; qui: string; compte: string | null } | undefined>): Route<never> {
   const route: Route<{ ticket: string; avoir: Record<string, unknown>; rang: number | null; netAPayer: string; paiement?: Record<string, unknown> | undefined; bon?: boolean | undefined; responsable?: { utilisateur: string; code: string } | undefined }> = {
     methode: 'POST', chemin: '/entreprises/:entreprise/dossier-v10/rendre', geste: 'caisse.ticket.rendre',
     corps: z.object({
@@ -70,7 +71,7 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       // L'argent rendu sort du tiroir : la caisse ouverte sur CET appareil, comme pour encaisser.
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil);
       if (!s) throw new Refus('caisse.fermee_retour', { bouton: 'caisse.session.ouvrir' });
       if (s.appareil !== qui.appareil) throw new Refus('caisse.ouverte_ailleurs_retour', { valeurs: { appareil: s.appareil_nom, qui: s.qui } });
 
@@ -111,8 +112,9 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
 
       // L'argent rendu : le net de l'avoir, sorti du compte du mode choisi, ce jour. (1.390.371) Sur un ticket que le client doit
       // encore, l'avoir diminue d'abord sa dette : seul ce qui dépasse se rend, et rien si le ticket n'était pas payé.
-      const p = corps.paiement ?? {};
-      const mode = corps.paiement ? String(p.method ?? '') : 'especes';
+      const mode = corps.paiement ? String(corps.paiement.method ?? '') : 'especes';
+      // Des espèces rendues sortent du tiroir de CETTE caisse, quoi que l'écran envoie.
+      const p: Json = corps.paiement && mode === 'especes' ? { ...corps.paiement, accountId: await compteDuTiroir(tx, ent, s.compte) ?? corps.paiement.accountId } : corps.paiement ?? {};
       if (!['especes', 'carte', 'cheque'].includes(mode)) throw new Refus('caisse.retour_mode');
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const net = depuisTexte(corps.netAPayer, dec);

@@ -79,6 +79,7 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'caisse.relais': 'ouvert',
   // Une session ouverte avant la lecture seule se ferme juste : ce qui entre et sort de son tiroir se note jusqu'au Z.
   'caisse.tiroir': 'ouvert',
+  'caisse.caisses.gerer': 'ouvert',
   // Encaisser ce qu'un client doit déjà : comme noter un paiement sur une facture.
   'caisse.compte.regler': 'ouvert',
   'caisse.code.poser': 'ouvert',

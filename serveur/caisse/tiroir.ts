@@ -27,9 +27,9 @@ export type NatureDuTiroir = typeof NATURES_DU_TIROIR[number];
 // Ce qui sort de l'argent, et l'ouverture sans vente : un responsable présent l'approuve.
 const AVEC_ACCORD: readonly NatureDuTiroir[] = ['ouverture', 'depense', 'banque', 'retrait'];
 
-type Session = { id: string; appareil: string; appareil_nom: string; qui: string; fond: string };
+type Session = { id: string; appareil: string; appareil_nom: string; qui: string; fond: string; compte: string | null };
 type Outils = {
-  sessionOuverte: (tx: Transaction, entreprise: string) => Promise<Session | undefined>;
+  sessionOuverte: (tx: Transaction, entreprise: string, appareil: string | null) => Promise<Session | undefined>;
   deviseDe: (tx: Transaction, entreprise: string) => Promise<{ devise: string; decimales: number }>;
   lireMontant: (valeur: string, decimales: number) => bigint;
   contenuDuTiroir: (tx: Transaction, session: string, fond: bigint) => Promise<bigint>;
@@ -57,7 +57,7 @@ export function routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTi
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil);
       if (!s) throw new Refus('caisse.tiroir_fermee', { bouton: 'caisse.session.ouvrir' });
       if (s.appareil !== qui.appareil) throw new Refus('caisse.tiroir_ailleurs', { valeurs: { appareil: s.appareil_nom, qui: s.qui } });
       // La session verrouillée : une fermeture en même temps attend, ou elle est déjà faite et rien ne s'écrit.
@@ -79,7 +79,7 @@ export function routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTi
       let tiroir: string | undefined;
       let banque: string | undefined;
       if (!ouverture) {
-        tiroir = await compteDuTiroir(tx, ent);
+        tiroir = await compteDuTiroir(tx, ent, s.compte);
         if (!tiroir) throw new Refus('caisse.tiroir_sans_compte');
         if (corps.nature === 'banque' || corps.nature === 'monnaie') {
           banque = (await tx.query(`select cle from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and coalesce(contenu->>'kind', 'banque') <> 'caisse'

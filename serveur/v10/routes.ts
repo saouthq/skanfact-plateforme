@@ -198,7 +198,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       const doc = corps.document as Record<string, unknown>;
-      const paiements = await verifierLesBons(tx, ent, Array.isArray(doc.payments) ? doc.payments as Record<string, unknown>[] : [], corps.poste?.horsLigne === true);
+      let paiements = Array.isArray(doc.payments) ? doc.payments as Record<string, unknown>[] : [];
       // Le paiement fait le total, au millime (le reçu et le rendu restent sur le ticket, `caisse`).
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const paye = paiements.reduce((s, p) => s + depuisTexte(nombreEnTexte(p.amount), dec), 0n);
@@ -222,7 +222,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // Un ticket encaissé sans réseau revient dans SA session, même fermée entre-temps (dit en alerte).
       // Un poste en ligne qui croit tenir une session déjà finie (fermée d'ailleurs, puis rouverte) : sa numérotation est
       // périmée, il la réapprend avec la réponse ; rien à comparer.
-      const ouverte = await sessionOuverte(tx, ent);
+      const ouverte = await sessionOuverte(tx, ent, qui.appareil);
       const p = corps.poste && (corps.poste.horsLigne || corps.poste.session === ouverte?.id) ? corps.poste : undefined;
       // Envoyé deux fois (la réponse perdue en route, 04 § 4), un ticket ne compte qu'une fois : le même ticket du même
       // poste rend ce qu'il a déjà rendu.
@@ -230,24 +230,25 @@ export function routesV10(ctx: Contexte): Route<never>[] {
         const deja = (await tx.query(`select d.contenu, d.revision, vp.numero_texte from caisse.ticket t join ventes.piece vp on vp.id = t.piece
             join socle.dossier_v10 d on d.entreprise = vp.entreprise and d.collection = 'documents' and d.cle = vp.ref_v10
            where t.entreprise = $1 and vp.ref_v10 = $2 and t.empreinte_poste = $3`, [ent, String(doc.id ?? ''), p.empreinte])).rows[0];
-        if (deja) return { corps: { contenu: deja.contenu, revision: Number(deja.revision), numero: deja.numero_texte, caisse: await etatDeNumerotation(tx, ent) } };
+        if (deja) return { corps: { contenu: deja.contenu, revision: Number(deja.revision), numero: deja.numero_texte, caisse: await etatDeNumerotation(tx, ent, qui.appareil) } };
       }
       // L'abonnement en lecture seule (docs/abonnement.md) : un nouveau ticket, non ; un ticket encaissé sans réseau quand
       // l'abonnement courait encore, oui (la vente est faite, le ticket imprimé).
       await refuserSiLectureSeule(tx, ent, p?.horsLigne ? { faitLe: aujourdhuiATunis(new Date(p.encaisseLe)) } : {});
-      let session: { id: string; ferme: boolean };
+      let session: { id: string; ferme: boolean; compte: string | null; prefixe: string };
       if (p?.horsLigne) {
-        const s = (await tx.query(`select id, appareil, fermee_le from caisse.session where id = $1 and entreprise = $2`, [p.session, ent])).rows[0] as
-          { id: string; appareil: string; fermee_le: Date | null } | undefined;
+        const s = (await tx.query(`select s.id, s.appareil, s.fermee_le, k.compte_v10 compte, k.prefixe from caisse.session s join caisse.caisse k on k.id = s.caisse where s.id = $1 and s.entreprise = $2`, [p.session, ent])).rows[0] as
+          { id: string; appareil: string; fermee_le: Date | null; compte: string | null; prefixe: string } | undefined;
         if (!s) throw new Refus('caisse.session_inconnue');
         if (s.appareil !== qui.appareil) throw new Refus('caisse.pas_ce_poste');
-        session = { id: s.id, ferme: s.fermee_le !== null };
+        session = { id: s.id, ferme: s.fermee_le !== null, compte: s.compte, prefixe: s.prefixe };
       } else {
         const s = ouverte;
         if (!s) throw new Refus('caisse.fermee', { bouton: 'caisse.session.ouvrir' });
         if (s.appareil !== qui.appareil) throw new Refus('caisse.ouverte_ailleurs', { valeurs: { appareil: s.appareil_nom, qui: s.qui } });
-        session = { id: s.id, ferme: false };
+        session = { id: s.id, ferme: false, compte: s.compte, prefixe: s.prefixe };
       }
+      paiements = await verifierLesBons(tx, ent, paiements, p?.horsLigne === true, session.compte);
       // La remise à la caisse (brique 125 ; docs/caisse.md, M1 à M4) : au-delà du plafond de l'entreprise (0 % par défaut),
       // le code d'un responsable présent, sauf pour un responsable lui-même. Sans réseau, le code ne se vérifie pas : le
       // ticket s'enregistre (c'est un fait), et l'écart se dit en alerte.
@@ -282,7 +283,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // La dernière empreinte de la session (avant ce ticket) : la précédente attendue.
       const derniere = String((await tx.query(`select empreinte_poste from caisse.ticket where session = $1 and empreinte_poste is not null
         order by cree_le desc, piece desc limit 1`, [session.id])).rows[0]?.empreinte_poste ?? PREMIERE);
-      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {}), ...(creditCaisse ? { creditCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true });
+      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {}), ...(creditCaisse ? { creditCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true, serieTicket: session.prefixe });
       const cle = String(doc.id);
       const piece = String((await tx.query(`insert into caisse.ticket (piece, entreprise, session, numero_poste, precedente, empreinte_poste, encaisse_le, hors_ligne, sur_compte)
         select id, entreprise, $3, $4, $5, $6, $7, $8, $9 from ventes.piece where entreprise = $1 and ref_v10 = $2 returning piece`,
@@ -301,7 +302,7 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       const [ecrit] = await appliquer(tx, ent, qui.utilisateur, [{ collection: 'documents', cle, rang: corps.rang, revision: r.revision, contenu: avecPaiement }], { serveur: true });
       // Payé par un bon d'achat : le bon est entamé, et le ticket d'où il vient change avec celui-ci.
       const autres = await sansCeQuIlNeLitPas(tx, ent, qui.utilisateur, await payerParBon(tx, ent, qui.utilisateur, { piece, numero: r.numero, paiements, decimales: dec }));
-      return { corps: { contenu: avecPaiement, revision: ecrit?.revision ?? r.revision, numero: r.numero, ...(autres.length ? { autres } : {}), caisse: await etatDeNumerotation(tx, ent) } };
+      return { corps: { contenu: avecPaiement, revision: ecrit?.revision ?? r.revision, numero: r.numero, ...(autres.length ? { autres } : {}), caisse: await etatDeNumerotation(tx, ent, qui.appareil) } };
     },
   });
 

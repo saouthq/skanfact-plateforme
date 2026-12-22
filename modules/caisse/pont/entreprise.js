@@ -84,6 +84,10 @@
   // (1.390.375) Un bon d'achat : ce qu'il en reste (`code`), et tous ceux qui restent à dépenser.
   w.skanfact.bonDeCaisse = async (/** @type {string} */ code) => appel('GET', `/caisse/bon/${encodeURIComponent(code)}`);
   w.skanfact.bonsDeCaisse = async () => appel('GET', '/caisse/bons');
+  // (1.390.376) Les caisses de l'entreprise : en ajouter une (son compte rejoint la Trésorerie), la renommer, la retirer.
+  w.skanfact.lesCaisses = async () => appel('GET', '/caisse/caisses');
+  w.skanfact.ajouterCaisse = async (/** @type {string} */ nom) => { const r = await appel('POST', '/caisse/caisses', { nom }); await w.skanfact.tenirMouvement(r.compte, 'accounts'); return r; };
+  w.skanfact.changerCaisse = async (/** @type {string} */ id, /** @type {{ nom?: string, retirer?: boolean }} */ o) => appel('PUT', `/caisse/caisses/${encodeURIComponent(id)}`, o);
   w.skanfact.reglerCompte = async (/** @type {string} */ client, /** @type {{ id: string, montant: string, mode: string }} */ o) => {
     const r = await appel('POST', `/caisse/compte/${encodeURIComponent(client)}/regler`, o);
     await w.skanfact.tenirDocuments(r.documents);

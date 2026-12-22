@@ -5149,7 +5149,7 @@ prouver "une partie sans règle ouverte à tous" serveur/v10/droits.ts \
 prouver "le catalogue écrit par le commercial" serveur/v10/droits.ts \
   "  catalog: R('stock.voir', 'ventes.prix.modifier')," "  catalog: R('stock.voir', 'ventes.brouillon.modifier')," \
   "$DD2"
-prouver "la série qu'un commercial ne crée pas" base/migrations/0066_serie_par_cle.sql \
+prouver "la série qu'un commercial ne crée pas" base/migrations/0277_plusieurs_caisses.sql \
   "                                                  else array['proprietaire', 'administrateur', 'commercial'] end)::text[]" "                                                  else array['proprietaire', 'administrateur'] end)::text[]" \
   "$DD3"
 prouver "une liste vide sans la règle de sa liste" serveur/v10/droits.ts \
@@ -5498,8 +5498,8 @@ prouver "une demande de commande lue comme une demande d'encours sur l'accueil" 
 # ── Brique 115 : le ticket de caisse encaissé en ligne (docs/caisse.md) ──
 TK="le caissier encaisse dans la série des tickets, payé en entier ; le commercial non ; la série des factures ne perd rien"
 TKW="Nadia encaisse deux tickets : le serveur les numérote dans leur série, et le bilan les compte"
-prouver "la série des tickets que le caissier ne crée pas" base/migrations/0066_serie_par_cle.sql \
-  "case when p_prefixe = 'TIC' then array['proprietaire', 'administrateur', 'caissier']" "case when p_prefixe = 'TIC' then array['proprietaire', 'administrateur']" \
+prouver "la série des tickets que le caissier ne crée pas" base/migrations/0277_plusieurs_caisses.sql \
+  "case when v_ticket then array['proprietaire', 'administrateur', 'caissier']" "case when v_ticket then array['proprietaire', 'administrateur']" \
   "$TK"
 prouver "le caissier qui n'encaisse pas" serveur/caisse/gestes.ts \
   "  { code: 'caisse.ticket.encaisser', module: 'caisse', horsCle: true, ecrit: true,
@@ -5515,10 +5515,10 @@ prouver "un ticket encaissé sans être payé en entier" serveur/v10/routes.ts \
   "      if (paye + surCompte !== depuisTexte(corps.netAPayer, dec)) throw" "      if (false) throw" \
   "$TK"
 prouver "un ticket numéroté dans la série des factures" serveur/v10/dossier.ts \
-  "  const prefixe = ticket ? 'TIC' : SERIE_V10[type] ?? 'FAC';" "  const prefixe = SERIE_V10[type] ?? 'FAC';" \
+  "  const prefixe = ticket ? options.serieTicket ?? 'TIC' : SERIE_V10[type] ?? 'FAC';" "  const prefixe = SERIE_V10[type] ?? 'FAC';" \
   "$TK"
 prouver "une facture de l'API numérotée dans la série des tickets" serveur/ventes/pieces.ts \
-  "    .\$if(serieVoulue === undefined, (q) => q.where('prefixe', '<>', 'TIC'))" "" \
+  "    .\$if(serieVoulue === undefined, (q) => q.where('prefixe', '!~', '^TIC'))" "" \
   "$TK"
 prouver "un ticket émis par la route des factures" serveur/v10/dossier.ts \
   "  if (ticket !== (doc.ticket === true)) throw" "  if (ticket && doc.ticket !== true) throw" \
@@ -5551,7 +5551,7 @@ prouver "un ticket encaissé depuis un autre appareil" serveur/v10/routes.ts \
   "        if (s.appareil !== qui.appareil) throw new Refus('caisse.ouverte_ailleurs'" "        if (false) throw new Refus('caisse.ouverte_ailleurs'" \
   "$CS"
 prouver "une caisse ouverte deux fois" serveur/caisse/routes.ts \
-  "      if (deja) {" "      if (false) {" \
+  "      if (deja) throw prise(deja);" "" \
   "$CS"
 prouver "un ticket hors de sa session" serveur/caisse/routes.ts \
   "from caisse.ticket t join ventes.piece p on p.id = t.piece where t.session = \$1\`, [session])).rows[0] as" "from caisse.ticket t join ventes.piece p on p.id = t.piece where t.entreprise = (select entreprise from caisse.session where id = \$1)\`, [session])).rows[0] as" \
@@ -5577,7 +5577,7 @@ prouver "un fond tapé avec une virgule illisible" serveur/caisse/routes.ts \
 # (La caisse tactile, 05/10/2026) Fermée, l'écran de vente laisse la place à la carte « La caisse est fermée » : rien ne
 # s'y vend, elle s'ouvre d'abord.
 prouver "la caisse fermée qui laisse encaisser à l'écran" modules/caisse/ecrans/entreprise/caisse.js \
-  "      if (caisseEtat && (!ss || (!ss.ici && !(s.ecran === 'fermeture' && fermerDIci())))) { s.ecran = 'vente'; return drawFermee(); }" "      if (false) { s.ecran = 'vente'; return drawFermee(); }" \
+  "      if (caisseEtat && (!ss || (!ss.ici && !(s.ecran === 'fermeture' && fermerDIci())))) {" "      if (false) {" \
   "$CSW"
 prouver "la page Caisse muette sur sa session" modules/caisse/ecrans/entreprise/caisse.js \
   'vers('\''#/caisse'\'')(); }; });
@@ -5784,7 +5784,7 @@ prouver "le poste qui ne connaît pas la fin de sa chaîne" serveur/caisse/route
   "    order by cree_le desc, piece desc limit 1\`, [s.id])).rows[0]?.empreinte_poste ?? PREMIERE);" "    order by cree_le desc, piece desc limit 1\`, [s.id])).rows[0]?.aucune ?? PREMIERE);" \
   "$CHS"
 prouver "la série des tickets inconnue du poste avant le premier ticket" serveur/caisse/routes.ts \
-  "      await tx.query(\`select ventes.serie_v10(\$1, 'facture', 'TIC')\`, [ent]);
+  "      await tx.query(\`select ventes.serie_v10(\$1, 'facture', \$2)\`, [ent, voulue.prefixe]);
 " "" \
   "$CHS"
 prouver "le numéro écrit autrement que la série (serveur)" serveur/caisse/chaine.ts \
@@ -6519,13 +6519,13 @@ prouver "une commande payée facturée sans son paiement" serveur/v10/boutique.t
 prouver "un paiement pour une commande inconnue accepté" serveur/v10/boutique.ts \
   "      if (!(await resultat(tx, ent, params.reference ?? '', true))) return { statut: 404," "      if (false) return { statut: 404," \
   "$BQ"
-prouver "une clé qui ne prend jamais la série des factures" base/migrations/0066_serie_par_cle.sql \
-  "             or (p_prefixe <> 'TIC' and exists (" "             or (false and exists (" \
+prouver "une clé qui ne prend jamais la série des factures" base/migrations/0277_plusieurs_caisses.sql \
+  "             or (not v_ticket and exists (" "             or (false and exists (" \
   "$BQ"
-prouver "une clé qui prend la série des tickets" base/migrations/0066_serie_par_cle.sql \
-  "             or (p_prefixe <> 'TIC' and exists (" "             or (true and exists (" \
+prouver "une clé qui prend la série des tickets" base/migrations/0277_plusieurs_caisses.sql \
+  "             or (not v_ticket and exists (" "             or (true and exists (" \
   "$BQ"
-prouver "une clé sans geste d'émission qui prend la série" base/migrations/0066_serie_par_cle.sql \
+prouver "une clé sans geste d'émission qui prend la série" base/migrations/0277_plusieurs_caisses.sql \
   " and k.gestes && array['ventes.facture.emettre', 'ventes.boutique.facturer']))) then" "))) then" \
   "$BQ"
 
@@ -8250,7 +8250,7 @@ prouver "la pastille de la caisse tranchée à 1 180 points" web/public/platefor
   "  .ct-puce-qui, .ct-nom small { display: none; }" "  .ct-nom small { display: none; }" \
   "$TL6"
 prouver "la pastille de la caisse sans forme courte" modules/caisse/ecrans/entreprise/caisse.js \
-  "Ouverte<span class=\"ct-puce-qui\"> par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))}</span> · fond" "Ouverte par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))} · fond" \
+  " : 'Ouverte'}<span class=\"ct-puce-qui\"> par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))}</span> · fond" " : 'Ouverte'} par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))} · fond" \
   "$TL6"
 prouver "« billets » tranché par la case du nombre" web/public/plateforme/caisse.css \
   "@container (max-width: 400px) { .ct-coupure-sorte { display: none; } }" "" \
@@ -17877,7 +17877,7 @@ prouver 'le virement d'"'"'un compte vers lui-même écrit' 'serveur/compta/mouv
   'if (false) return [];' \
   'chaque mouvement : le même journal, la même pièce, les mêmes comptes, libellés et montants que la v10'
 prouver 'l'"'"'écart du Z qui n'"'"'arrive pas en trésorerie' 'serveur/caisse/routes.ts' \
-  '      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, compte - attendu, decimales);' \
+  '      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, s.compte, compte - attendu, decimales);' \
   '      const mouvement = null;' \
   'fermée rien ne s'"'"'encaisse ; ouverte sur un appareil, lui seul la tient ; fermée, le Z dit l'"'"'attendu et l'"'"'écart, et ne change plus'
 prouver 'la date tapée après un clic qui s'"'"'ajoute à celle de la case' modules/socle/ecrans/entreprise/app-1.js \
@@ -23290,7 +23290,7 @@ prouver 'urgence 5 c : l'\''avance donnée du tiroir sans sa sortie' serveur/v10
   'montant: v ? v.montant : 0n,' 'montant: 0n,' \
   "$SOR1"
 prouver 'urgence 5 d : une sortie notée pour la banque ou le coffre' serveur/caisse/sortie.ts \
-  ' || !p.compte || p.compte !== await compteDuTiroir(tx, ent)) return;' ') return;' \
+  ' || !p.compte || p.compte !== s.tiroir) continue;' ') continue;' \
   "$SOR1"
 prouver 'urgence 5 e : une avance d'\''avant l'\''ouverture comptée dans la session' serveur/caisse/sortie.ts \
   ' || p.jour < s.jour' '' \
@@ -23302,16 +23302,11 @@ prouver 'urgence 5 g : le Z qui ne dit pas ce que la paie a pris au tiroir' serv
   ' sorties: texte(z0.sorties),' '' \
   "$SOR1"
 prouver 'urgence 5 h : le paiement refusé parce que la caisse est fermée' serveur/caisse/sortie.ts \
-  "  if (!s) return;
-  await tx.query('delete from caisse.sortie where session = \$1 and origine = \$2'" "  if (!s) throw new Error('caisse fermée');
-  await tx.query('delete from caisse.sortie where session = \$1 and origine = \$2'" \
+  "  for (const s of await sessionsOuvertes(tx, ent)) {" "  if (!(await sessionsOuvertes(tx, ent)).length) throw new Error('caisse fermée');
+  for (const s of await sessionsOuvertes(tx, ent)) {" \
   "$SOR2"
 prouver 'urgence 5 i : une sortie notée dans une session déjà fermée' serveur/caisse/sortie.ts \
-  'where entreprise = $1 and fermee_le is null order by ouverte_le limit 1 for update`, [ent])).rows[0] as { id: string; jour: string } | undefined;
-  if (!s) return;
-  await tx.query('\''delete from caisse.sortie where session = $1 and origine = $2'\''' 'where entreprise = $1 order by ouverte_le desc limit 1 for update`, [ent])).rows[0] as { id: string; jour: string } | undefined;
-  if (!s) return;
-  await tx.query('\''delete from caisse.sortie where session = $1 and origine = $2'\''' \
+  'where s.entreprise = $1 and s.fermee_le is null order by s.ouverte_le, s.id for update of s`' 'where s.entreprise = $1 order by s.ouverte_le, s.id for update of s`' \
   "$SOR2"
 prouver 'urgence 5 j : le Z à l'\''écran sans ce que la paie a pris au tiroir' modules/caisse/ecrans/entreprise/caisse.js \
   "\${Number(z.sorties) ? ligne('Payé du tiroir pour la paie (salaires, avances)'" "\${false ? ligne('Payé du tiroir pour la paie (salaires, avances)'" \
@@ -37706,6 +37701,20 @@ prouver $'V19I un caissier reçoit le ticket de son collègue' serveur/v10/droit
   $'if (siens.has(d.cle)) return d;' $'if (d.cle) return d;' $'un bon de 25 DT donné, 18 dépensés chez un autre caissier'
 prouver $'V19J le bon pris en entier sur un ticket plus petit' modules/caisse/ecrans/entreprise/caisse.js \
   $'Math.min(Number(b.reste), reste)' $'Number(b.reste)' $'un bon de 25 DT donné, 18 dépensés chez un autre caissier'
+
+# Plusieurs caisses (1.390.376).
+prouver $'V19K les espèces de la deuxième caisse vont dans le tiroir de la première' serveur/caisse/bon.ts \
+  $'const compte = await compteDuTiroir(tx, ent, tiroir);' $'const compte = await compteDuTiroir(tx, ent);' $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V19L la deuxième caisse numérote dans la série de la première' serveur/v10/routes.ts \
+  $'serieTicket: session.prefixe' $'serieTicket: \'TIC\'' $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V19M l\'argent d\'un tiroir compté dans le Z d\'un autre' serveur/caisse/sortie.ts \
+  $'tiroir: await compteDuTiroir(tx, ent, s.compte) });' $'tiroir: await compteDuTiroir(tx, ent) });' $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V19N une caisse libre ne se propose pas quand une autre est tenue' serveur/caisse/routes.ts \
+  $'return libre ? undefined : s;' $'return s;' $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V19O une caisse ouverte se retire' serveur/caisse/caisses.ts \
+  $'fermee_le is null\', [c.id])).rowCount) throw' $'fermee_le is null\', [c.id])).rowCount && false) throw' $'une caisse se renomme et se retire'
+prouver $'V19P le poste ouvre toujours la première caisse libre, pas celle choisie' modules/caisse/ecrans/entreprise/caisse.js \
+  $'l.find(k => k.id === caisseState.caisseChoisie && !k.session) || ' $'' $'Nadia ajoute la Terrasse ; Sami et elle encaissent en même temps'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

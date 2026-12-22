@@ -88,6 +88,13 @@ declarerTextes({
   'caisse.bon_hors_ligne': 'sans réseau, un bon d\'achat ne se prend pas : ce qu\'il en reste ne se vérifie pas',
   'caisse.bon_rien': 'il n\'y a pas d\'argent à rendre sur ce retour : aucun bon d\'achat n\'est donné',
   'caisse.bons_responsable': 'les bons d\'achat encore à dépenser se lisent par le propriétaire ou un administrateur',
+  'geste.caisse.caisses.gerer': 'ajouter, renommer ou retirer une caisse',
+  'caisse.nom_pris': 'une caisse s\'appelle déjà « {nom} » : donne-lui un autre nom',
+  'caisse.caisse_inconnue': 'cette caisse n\'existe plus : recharge la page',
+  'caisse.premiere_sans_compte': 'crée d\'abord le compte de caisse de ta première caisse (Trésorerie), puis ajoute la suivante',
+  'caisse.trop_de_caisses': 'une entreprise a au plus 99 caisses',
+  'caisse.retirer_ouverte': 'la caisse « {nom} » est ouverte : ferme-la d\'abord (son Z), puis retire-la',
+  'caisse.retirer_derniere': 'c\'est ta seule caisse : elle ne se retire pas',
   'caisse.chiffres_responsable': 'les chiffres du comptoir se lisent par le propriétaire ou un administrateur',
   'caisse.montant_illisible': 'le montant « {valeur} » ne se lit pas : tape-le comme 150 ou 150,500',
 });

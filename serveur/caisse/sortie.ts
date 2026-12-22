@@ -11,9 +11,10 @@ import { aVraimentChange, estObjet, nombreEnTexte, type ChangementLu, type Json 
 
 // Le compte du tiroir : le premier compte de caisse du dossier, celui où le Z écrit son écart et où la caisse de la v10 met
 // les espèces (`comptesDeCaisse`, core.js).
-export async function compteDuTiroir(tx: Transaction, ent: string): Promise<string | undefined> {
+// (1.390.376) Avec plusieurs caisses, chacune nomme le sien (`caisse.compte_v10`) ; archivé ou absent, on revient au premier.
+export async function compteDuTiroir(tx: Transaction, ent: string, compte: string | null = null): Promise<string | undefined> {
   return (await tx.query(`select cle from socle.dossier_v10 where entreprise = $1 and collection = 'accounts'
-    and contenu->>'kind' = 'caisse' and coalesce(contenu->>'archived', '') not in ('true') order by rang, cle limit 1`, [ent])).rows[0]?.cle as string | undefined;
+    and contenu->>'kind' = 'caisse' and coalesce(contenu->>'archived', '') not in ('true') order by (cle = $2) desc nulls last, rang, cle limit 1`, [ent, compte])).rows[0]?.cle as string | undefined;
 }
 
 // Ce que la paie a payé (montant nul : plus rien), le compte de trésorerie que ses livres créditent, et le jour.
@@ -23,13 +24,22 @@ export type PaiementDeLaPaie = { nature: 'salaire' | 'avance'; origine: string; 
 // dans une session ouverte, pour un jour de la session (de son ouverture à aujourd'hui), depuis le compte du tiroir.
 export async function noterSortieDeCaisse(tx: Transaction, ent: string, p: PaiementDeLaPaie): Promise<void> {
   // La session verrouillée : une fermeture en même temps attend, et son Z compte la sortie, ou elle est déjà fermée.
-  const s = (await tx.query(`select id, (ouverte_le at time zone 'Africa/Tunis')::date::text jour from caisse.session
-    where entreprise = $1 and fermee_le is null order by ouverte_le limit 1 for update`, [ent])).rows[0] as { id: string; jour: string } | undefined;
-  if (!s) return;
-  await tx.query('delete from caisse.sortie where session = $1 and origine = $2', [s.id, p.origine]);
-  if (p.montant <= 0n || !p.jour || p.jour < s.jour || p.jour > aujourdhuiATunis() || !p.compte || p.compte !== await compteDuTiroir(tx, ent)) return;
-  await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
-    [ent, s.id, p.nature, p.origine, p.montant.toString()]);
+  for (const s of await sessionsOuvertes(tx, ent)) {
+    await tx.query('delete from caisse.sortie where session = $1 and origine = $2', [s.id, p.origine]);
+    if (p.montant <= 0n || !p.jour || p.jour < s.jour || p.jour > aujourdhuiATunis() || !p.compte || p.compte !== s.tiroir) continue;
+    await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
+      [ent, s.id, p.nature, p.origine, p.montant.toString()]);
+  }
+}
+
+// (1.390.376) Les sessions ouvertes, verrouillées, chacune avec le compte de son tiroir : l'argent d'une caisse ne se compte
+// jamais dans le Z d'une autre.
+async function sessionsOuvertes(tx: Transaction, ent: string): Promise<{ id: string; jour: string; tiroir: string | undefined }[]> {
+  const l = (await tx.query(`select s.id, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, k.compte_v10 compte from caisse.session s join caisse.caisse k on k.id = s.caisse
+    where s.entreprise = $1 and s.fermee_le is null order by s.ouverte_le, s.id for update of s`, [ent])).rows as { id: string; jour: string; compte: string | null }[];
+  const sessions = [];
+  for (const s of l) sessions.push({ id: s.id, jour: s.jour, tiroir: await compteDuTiroir(tx, ent, s.compte) });
+  return sessions;
 }
 
 // Ce que la paie a pris au tiroir pendant une session, pour son Z.
@@ -60,16 +70,14 @@ const texte = (v: unknown) => (typeof v === 'string' ? v : '');
 export async function suivreLeTiroir(tx: Transaction, ent: string, changements: ChangementLu[]): Promise<void> {
   const touches = changements.filter((c) => COLLECTIONS_DU_TIROIR.includes(c.collection) && aVraimentChange(c));
   if (!touches.length) return;
-  const s = (await tx.query(`select id, (ouverte_le at time zone 'Africa/Tunis')::date::text jour from caisse.session
-    where entreprise = $1 and fermee_le is null order by ouverte_le limit 1 for update`, [ent])).rows[0] as { id: string; jour: string } | undefined;
-  if (!s) return;
-  const tiroir = await compteDuTiroir(tx, ent);
-  if (!tiroir) return;
+  const sessions = (await sessionsOuvertes(tx, ent)).filter((s) => s.tiroir);
+  if (!sessions.length) return;
   const plan = await lirePlan(tx, ent);
   const dev = (await tx.query(`select e.devise_base devise, coalesce(d.decimales, 3) decimales from socle.entreprise e
     left join socle.devise d on d.code = e.devise_base where e.id = $1`, [ent])).rows[0] as { devise: string; decimales: number };
   const auj = aujourdhuiATunis();
-  for (const c of touches) {
+  for (const s of sessions) for (const c of touches) {
+    const tiroir = s.tiroir ?? '';
     const prefixe = `${c.collection}/${c.cle}#`;
     if (c.collection === 'documents' && ((estObjet(c.apres) && c.apres.ticket === true) || (estObjet(c.avant) && c.avant.ticket === true))) {
       await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);

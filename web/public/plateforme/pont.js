@@ -564,12 +564,12 @@
   const tenir = (collection, x) => { const k = `${collection}\u0000${x.cle}`; vu.set(k, { json: JSON.stringify(x.contenu), rang: x.rang, revision: x.revision }); base.set(k, x.revision); };
   // Un mouvement que le serveur pose dans le dossier (l'écart du Z, 1.82.0 ; l'argent du tiroir, 1.390.369) : il rejoint ce que
   // l'écran tient, sinon la Trésorerie gardait l'ancien solde de la caisse jusqu'au rechargement de la page.
-  /** @param {any} mouvement */
-  async function tenirMouvement(mouvement) {
+  /** @param {any} mouvement @param {string} [ou] */
+  async function tenirMouvement(mouvement, ou = 'movements') {
     if (!mouvement) return;
-    tenir('movements', mouvement);
+    tenir(ou, mouvement);
     const d = /** @type {any} */ (window).__data;
-    if (d && Array.isArray(d.movements) && !d.movements.some((/** @type {any} */ m) => m && m.id === mouvement.contenu.id)) d.movements.push(decoder(mouvement.contenu));
+    if (d && Array.isArray(d[ou]) && !d[ou].some((/** @type {any} */ m) => m && m.id === mouvement.contenu.id)) d[ou].push(decoder(mouvement.contenu));
     await garderLaCopieMaintenant();
   }
   /** @param {any} doc @param {string} net @param {string} numero @param {string} encaisseLe */
@@ -1563,10 +1563,10 @@
       const n = numerotation.serie.remise === 'annuelle' && numerotation.prochain.periode !== annee ? 1 : numerotation.prochain.numero;
       return { prochain: formaterNumero(numerotation.serie.format, numerotation.serie.prefixe, annee, n) };
     },
-    ouvrirCaisse: async (/** @type {string} */ fond) => { const r = await appel('POST', '/caisse/ouvrir', { fond }); retenirNumerotation(r.numerotation); return r; },
+    ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse) => { const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}) }); retenirNumerotation(r.numerotation); return r; },
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
-    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage) => {
-      const r = await appel('POST', '/caisse/fermer', { compte, ...(comptage && comptage.length ? { comptage } : {}) });
+    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session) => {
+      const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
       await tenirMouvement(r.mouvement);
       return r;
     },

@@ -6973,9 +6973,12 @@
   // à pointer ni de mouvement « en cours de traitement ». La Trésorerie le disait « relevé jamais pointé, 4 mouvements à
   // pointer » et le contrôle de clôture réclamait chaque ticket encaissé en espèces.
   function seCompte(a) { return !!(a && a.kind === 'caisse'); }
+  // (1.390.376) Plusieurs caisses : chacune a son tiroir. L'écran dit laquelle ce poste tient (`tenirLaCaisse`) ; sinon, la première.
+  let caisseDuPoste = '';
+  function tenirLaCaisse(compte) { caisseDuPoste = compte || ''; }
   function comptesDeCaisse(data) {
     const acc = ((data || {}).accounts || []).filter(a => !a.archived);
-    const caisse = acc.find(a => a.kind === 'caisse');
+    const caisse = acc.find(a => a.kind === 'caisse' && a.id === caisseDuPoste) || acc.find(a => a.kind === 'caisse');
     const banque = acc.find(a => a.isDefault && a.kind !== 'caisse') || acc.find(a => a.kind !== 'caisse');
     return { especes: caisse ? caisse.id : null, banque: banque ? banque.id : null };
   }
@@ -7406,7 +7409,7 @@
       <div class="c"><b>${z.enCours ? 'Relevé en cours de journée (X)' : 'Z de caisse'}</b></div>
       <div>Ouverte le ${escapeHtml(quand(z.ouverteLe))} par ${escapeHtml(z.ouvertePar || '')}</div>
       <div>${z.enCours ? `Relevé le ${escapeHtml(quand(z.releveLe))}, caisse ouverte` : `Fermée le ${escapeHtml(quand(z.fermeeLe))} par ${escapeHtml(z.fermePar || '')}`}</div>
-      <div>Poste : ${escapeHtml(z.appareil || '')}</div>
+      <div>${z.caisse ? `Caisse : ${escapeHtml(z.caisse)}<br>` : ''}Poste : ${escapeHtml(z.appareil || '')}</div>
       <hr>
       <table>
         ${ligne('Tickets', z.nombre ? `${z.nombre} (${escapeHtml(z.premier || '')} à ${escapeHtml(z.dernier || '')})` : '0')}
@@ -8221,7 +8224,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementDEchange, paiementsDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, paiementDEchange, paiementsDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

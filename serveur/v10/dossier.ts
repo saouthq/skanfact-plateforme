@@ -473,12 +473,12 @@ async function lirePieceAEmettre(tx: Transaction, doc: Json) {
 
 // `type` : la pièce que la route émet (chacune a son geste : un commercial émet une facture, pas un
 // avoir, 03 § 2.1). Une pièce d'un autre type ne passe pas par cette route.
-// `ticket` (brique 115) : un ticket de caisse, par sa route à lui ; il a sa série (TIC) et peut se vendre à un passant
+// `ticket` (brique 115) : un ticket de caisse, par sa route à lui ; il a sa série (TIC, puis TIC2… une par caisse) et peut se vendre à un passant
 // (le client « Vente au comptoir »). Une facture marquée ticket ne passe pas par la route des factures, ni l'inverse.
 export async function emettreDepuisV10(tx: Transaction, entreprise: string, utilisateur: string,
   // `netAPayer` : celui que l'écran a montré ; `null` pour une pièce que le serveur fait seul (brique 129).
   demande: { document: Json; client: Json | null; revision: number | null; rang: number | null; netAPayer: string | null }, type: 'facture' | 'avoir' = 'facture',
-  options: { ticket?: boolean; retour?: boolean } = {}) {
+  options: { ticket?: boolean; serieTicket?: string; retour?: boolean } = {}) {
   const db = requetes(tx);
   const doc = demande.document;
   const cle = String(doc.id ?? '');
@@ -608,7 +608,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
 
   // 3. La série de la v10 (« FAC-2026-001 », « AVO-2026-001 ») : créée au premier besoin, comme la
   //    v10 numérotait dès la première pièce.
-  const prefixe = ticket ? 'TIC' : SERIE_V10[type] ?? 'FAC';
+  const prefixe = ticket ? options.serieTicket ?? 'TIC' : SERIE_V10[type] ?? 'FAC';
   // Créée au premier besoin par l'émission elle-même (brique 99) : un commercial n'a pas à créer la série.
   // Le retour à la caisse (brique 124) : la série des avoirs, que le caissier prend aussi pour ce geste-là.
   const serie = retour ? String((await tx.query('select caisse.serie_retour($1) id', [entreprise])).rows[0].id)

@@ -305,7 +305,7 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
   const serie = (await db.selectFrom('socle.serie').select('id')
     .where('entreprise', '=', entreprise).where('type', '=', p.type).where('legale', '=', true).where('active', '=', true)
     .$if(serieVoulue !== undefined, (q) => q.where('id', '=', serieVoulue ?? ''))
-    .$if(serieVoulue === undefined, (q) => q.where('prefixe', '<>', 'TIC'))
+    .$if(serieVoulue === undefined, (q) => q.where('prefixe', '!~', '^TIC'))
     .orderBy('cree_le').limit(1).executeTakeFirst())?.id;
   if (!serie) throw new Refus('ventes.sans_serie', { bouton: 'socle.reglages_fiscaux.modifier' });
   const societe = await db.selectFrom('socle.entreprise').select(['raison_sociale', 'matricule_fiscal']).where('id', '=', entreprise).executeTakeFirstOrThrow();

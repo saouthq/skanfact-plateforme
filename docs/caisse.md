@@ -624,6 +624,25 @@ d'un client, ou soldé par un bon) : il en reçoit la clé et le numéro (`sansC
 Tests : `tests/v10/caisse-bon-1390-375.test.ts`, `tests/moteur/bon-achat-1390-375.test.ts`,
 `tests/web/caisse-bon-1390-375.test.ts` ; preuves V19E à V19J.
 
+## Plusieurs caisses (1.390.376, 22/12/2026)
+
+Une boutique a deux comptoirs, ou une terrasse : deux caissiers encaissent **en même temps**, chacun sur son appareil. Le
+propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caisse, « Les caisses… » (`serveur/caisse/caisses.ts`,
+`0277`), la renomment, la retirent. Avec une seule caisse, rien ne se nomme et rien n'a changé.
+
+- **Chaque caisse a son tiroir** : un compte de caisse à elle dans la Trésorerie (`caisse.compte_v10`), créé avec elle. Le
+  serveur y met les espèces de ses tickets, de ses retours et de ses bons, quoi que l'écran envoie ; l'argent d'un tiroir ne
+  se compte jamais dans le Z d'un autre (`sessionsOuvertes`, `sortie.ts`).
+- **Chaque caisse a sa série** : TIC pour la première, puis TIC2, TIC3… Deux postes sans réseau ne prennent donc jamais le même
+  numéro. Une série n'est jamais reprise par une autre caisse, même retirée.
+- **Un appareil, une caisse** : en ouvrant, le caissier choisit la sienne ; celle qu'il a tenue la dernière fois se propose. Une
+  caisse prise ailleurs se voit, avec qui la tient ; le propriétaire peut la fermer d'ici (tablette perdue, éteinte).
+- **Chaque caisse a ses Z**, qui portent son nom. Le bilan du jour et les chiffres du comptoir additionnent toutes les caisses.
+- **Le prix se dit avant** : comprise dans l'offre (une en Essentiel, deux en Complet), ou en plus, au prix du jour (07).
+- Une caisse ouverte ne se retire pas, ni la dernière. Retirée, elle garde ses tickets, ses Z et son compte.
+
+Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
@@ -646,7 +665,7 @@ Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banq
 
 ## La suite (les briques suivantes)
 
-- Plusieurs caisses dans une entreprise (chacune sa série) ; le Z imprimé sur l'imprimante de tickets ; l'écriture
+- Plusieurs caisses : fait (1.390.376, plus haut). Le Z imprimé sur l'imprimante de tickets ; l'écriture
   comptable par session (`01` § 10, **À VÉRIFIER** avec un comptable : par session ou par jour).
 - Hors ligne : fait (brique 120, plus haut).
 - Le caissier à l'écran : fait (brique 121). Changer de caissier avec le code à 4 chiffres : fait (brique 123).

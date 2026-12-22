@@ -66,7 +66,7 @@ export async function creditAuDela(tx: Transaction, ent: string, client: string,
 }
 
 type Outils = {
-  sessionOuverte: (tx: Transaction, entreprise: string) => Promise<{ id: string; appareil: string; appareil_nom: string; qui: string } | undefined>;
+  sessionOuverte: (tx: Transaction, entreprise: string, appareil: string | null) => Promise<{ id: string; appareil: string; appareil_nom: string; qui: string; compte: string | null } | undefined>;
   deviseDe: (tx: Transaction, entreprise: string) => Promise<{ devise: string; decimales: number }>;
   lireMontant: (valeur: string, decimales: number) => bigint;
 };
@@ -103,7 +103,7 @@ export function routesCompte({ sessionOuverte, deviseDe, lireMontant }: Outils):
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       const client = params.client ?? '';
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil);
       if (!s) throw new Refus('caisse.compte_fermee', { bouton: 'caisse.session.ouvrir' });
       if (s.appareil !== qui.appareil) throw new Refus('caisse.compte_ailleurs', { valeurs: { appareil: s.appareil_nom, qui: s.qui } });
       if (!(await tx.query('select 1 from caisse.session where id = $1 and fermee_le is null for update', [s.id])).rowCount) throw new Refus('caisse.compte_fermee', { bouton: 'caisse.session.ouvrir' });
@@ -115,7 +115,7 @@ export function routesCompte({ sessionOuverte, deviseDe, lireMontant }: Outils):
       const montant = lireMontant(corps.montant, decimales);
       if (montant <= 0n) throw new Refus('caisse.tiroir_zero');
       if (montant > c.du) throw new Refus('caisse.compte_trop', { valeurs: { client: c.nom, du: m(c.du).replace('.', ','), montant: m(montant).replace('.', ',') } });
-      const compte = corps.mode === 'especes' ? await compteDuTiroir(tx, ent)
+      const compte = corps.mode === 'especes' ? await compteDuTiroir(tx, ent, s.compte)
         : (await tx.query(`select cle from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and coalesce(contenu->>'kind', 'banque') <> 'caisse' and coalesce(contenu->>'archived', '') <> 'true'
             order by (contenu->>'isDefault' = 'true') desc nulls last, rang, cle limit 1`, [ent])).rows[0]?.cle as string | undefined;
       if (!compte) throw new Refus(corps.mode === 'especes' ? 'caisse.tiroir_sans_compte' : 'caisse.tiroir_sans_banque');

@@ -66,16 +66,17 @@ export async function payerParBon(tx: Transaction, ent: string, qui: string, tk:
   return changes;
 }
 
-// Les paiements d'un ticket tels qu'ils se gardent : un bon passe par le compte de caisse, quoi que l'écran envoie. Le même bon
+// Les paiements d'un ticket tels qu'ils se gardent : des espèces et un bon vont au tiroir de la caisse qui encaisse, quoi que
+// l'écran envoie (1.390.376 : chaque caisse a le sien). Le même bon
 // ne sert pas deux fois sur un ticket, et il lui faut le réseau : ce qu'il en reste ne se lit qu'ici.
-export async function verifierLesBons(tx: Transaction, ent: string, paiements: Json[], horsLigne: boolean): Promise<Json[]> {
+export async function verifierLesBons(tx: Transaction, ent: string, paiements: Json[], horsLigne: boolean, tiroir: string | null): Promise<Json[]> {
   const bons = paiements.filter((p) => p.method === 'bon');
-  if (!bons.length) return paiements;
-  if (horsLigne) throw new Refus('caisse.bon_hors_ligne');
+  if (!paiements.some((p) => p.method === 'bon' || p.method === 'especes')) return paiements;
+  if (bons.length && horsLigne) throw new Refus('caisse.bon_hors_ligne');
   if (new Set(bons.map((p) => p.bon)).size !== bons.length) throw new Refus('caisse.paiement_part');
-  const compte = await compteDuTiroir(tx, ent);
-  if (!compte) throw new Refus('caisse.tiroir_sans_compte');
-  return paiements.map((p) => (p.method === 'bon' ? { ...p, accountId: compte } : p));
+  const compte = await compteDuTiroir(tx, ent, tiroir);
+  if (!compte && bons.length) throw new Refus('caisse.tiroir_sans_compte');
+  return paiements.map((p) => (compte && (p.method === 'bon' || p.method === 'especes') ? { ...p, accountId: compte } : p));
 }
 
 export function routesBon({ deviseDe, estResponsable }: {

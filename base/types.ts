@@ -232,6 +232,8 @@ export interface BaseDeDonnees {
     appareil: string | null;
     active: Generated<boolean>;
     cree_le: Generated<Date>;
+    compte_v10: string | null;
+    prefixe: Generated<string>;
   };
   'caisse.code': {
     entreprise: string;

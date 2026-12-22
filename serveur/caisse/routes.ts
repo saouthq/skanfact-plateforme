@@ -21,6 +21,7 @@ import { routeRetour } from './retour.ts';
 import { routePhotos } from './photos.ts';
 import { routesCompte } from './compte.ts';
 import { routesBon } from './bon.ts';
+import { caissesActives, lesCaisses, premiereCaisse, routesCaisses } from './caisses.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
@@ -47,11 +48,18 @@ function lireMontant(valeur: string, decimales: number): bigint {
 }
 
 // La session ouverte de l'entreprise (une caisse par entreprise, pour commencer), avec qui la tient et où.
-export async function sessionOuverte(tx: Transaction, entreprise: string) {
-  return (await tx.query(`select s.id, s.caisse, s.appareil, s.fond, s.ouverte_le, u.nom qui, s.appareil_nom
-      from caisse.session s join socle.utilisateur u on u.id = s.ouverte_par
-     where s.entreprise = $1 and s.fermee_le is null order by s.ouverte_le limit 1`, [entreprise])).rows[0] as
-    { id: string; caisse: string; appareil: string; fond: string; ouverte_le: Date; qui: string; appareil_nom: string } | undefined;
+// (1.390.376) Avec plusieurs caisses, celle que CET appareil tient ; sinon, une caisse libre se propose (rien d'ouvert pour lui),
+// et si toutes sont prises, la première, tenue ailleurs. Avec une seule caisse : la sienne, ici ou ailleurs, comme avant.
+export type SessionOuverte = { id: string; caisse: string; appareil: string; fond: string; ouverte_le: Date; qui: string; appareil_nom: string; compte: string | null; prefixe: string };
+export async function sessionOuverte(tx: Transaction, entreprise: string, appareil: string | null, id?: string): Promise<SessionOuverte | undefined> {
+  const s = (await tx.query(`select s.id, s.caisse, s.appareil, s.fond, s.ouverte_le, u.nom qui, s.appareil_nom, k.compte_v10 compte, k.prefixe
+      from caisse.session s join socle.utilisateur u on u.id = s.ouverte_par join caisse.caisse k on k.id = s.caisse
+     where s.entreprise = $1 and s.fermee_le is null and ($3::uuid is null or s.id = $3)
+     order by (s.appareil = $2) desc nulls last, s.ouverte_le limit 1`, [entreprise, appareil, id ?? null])).rows[0] as SessionOuverte | undefined;
+  if (!s || id || s.appareil === appareil) return s;
+  const libre = (await tx.query(`select 1 from caisse.caisse k where k.entreprise = $1 and k.active
+    and not exists (select 1 from caisse.session x where x.caisse = k.id and x.fermee_le is null) limit 1`, [entreprise])).rowCount;
+  return libre ? undefined : s;
 }
 
 // Le Z d'une session : ses tickets, leurs totaux et leurs paiements par mode, comptés par le serveur. Ses retours
@@ -110,11 +118,12 @@ async function chiffresDeLaSession(tx: Transaction, session: string, fond: bigin
 // Ce que le poste qui tient la caisse doit savoir pour numéroter et chaîner sans réseau (brique 120 ; docs/caisse.md,
 // H1 et H2) : la session, la forme de la série des tickets, le prochain numéro (et la période de sa remise à zéro), et
 // la dernière empreinte de la chaîne de la session.
-export async function etatDeNumerotation(tx: Transaction, entreprise: string) {
-  const s = await sessionOuverte(tx, entreprise);
-  const serie = (await tx.query(`select id, format, prefixe, remise from socle.serie where entreprise = $1 and type = 'facture' and prefixe = 'TIC'
-    and legale and active order by cree_le limit 1`, [entreprise])).rows[0] as { id: string; format: string; prefixe: string; remise: string } | undefined;
-  if (!s || !serie) return null;
+export async function etatDeNumerotation(tx: Transaction, entreprise: string, appareil: string | null) {
+  const s = await sessionOuverte(tx, entreprise, appareil);
+  if (!s) return null;
+  const serie = (await tx.query(`select id, format, prefixe, remise from socle.serie where entreprise = $1 and type = 'facture' and prefixe = $2
+    and legale and active order by cree_le limit 1`, [entreprise, s.prefixe])).rows[0] as { id: string; format: string; prefixe: string; remise: string } | undefined;
+  if (!serie) return null;
   const jour = aujourdhuiATunis();
   const prochain = (await tx.query(`select numero::int numero, socle.periode_de($2, $3::date) periode from socle.prochain_numero($1, $3::date)`, [serie.id, serie.remise, jour])).rows[0] as
     { numero: number; periode: number };
@@ -149,7 +158,8 @@ export function routesCaisse(): Route<never>[] {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       const { devise, decimales } = await deviseDe(tx, ent);
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil);
+      const caisses = await lesCaisses(tx, ent, qui.appareil, decimales);
       const dernier = (await tx.query(`select z, fermee_le from caisse.session where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
         { z: unknown; fermee_le: Date } | undefined;
       // Les alertes de caisse (brique 120) : pour le propriétaire et l'administrateur, les plus récentes d'abord.
@@ -159,32 +169,42 @@ export function routesCaisse(): Route<never>[] {
       // Changer de caissier (brique 123) : cet appareil est-il celui de la caisse (même fermée), et qui est au poste.
       const posteDeCaisse = qui.appareil ? Boolean((await tx.query('select 1 from caisse.caisse where entreprise = $1 and active and appareil = $2', [ent, qui.appareil])).rowCount) : false;
       const moi = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-      return { corps: { devise, decimales, posteDeCaisse, moi,
-        session: s ? { id: s.id, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
+      return { corps: { devise, decimales, posteDeCaisse, moi, caisses,
+        session: s ? { id: s.id, caisse: s.caisse, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
         dernierZ: dernier ? { ...(dernier.z as object), fermeeLe: dernier.fermee_le } : null,
-        numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent) : null, alertes } };
+        numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent, qui.appareil) : null, alertes } };
     },
   });
 
   // Ouvrir : sur CET appareil, avec le fond de caisse. La caisse naît à la première ouverture.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/ouvrir', geste: 'caisse.session.ouvrir',
-    corps: z.object({ fond: montant }),
+    corps: z.object({ fond: montant, caisse: z.uuid().optional() }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
       if (!qui.appareil) throw new Refus('caisse.sans_appareil');
       const { decimales } = await deviseDe(tx, ent);
       const fond = lireMontant(corps.fond, decimales);
-      const deja = await sessionOuverte(tx, ent);
-      if (deja) {
-        throw new Refus('caisse.deja_ouverte', { valeurs: { appareil: deja.appareil_nom, qui: deja.qui,
-          depuis: deja.ouverte_le.toLocaleString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) } });
+      const prise = (d: SessionOuverte) => new Refus('caisse.deja_ouverte', { valeurs: { appareil: d.appareil_nom, qui: d.qui,
+        depuis: d.ouverte_le.toLocaleString('fr-FR', { timeZone: 'Africa/Tunis', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) } });
+      const deja = await sessionOuverte(tx, ent, qui.appareil);
+      if (deja) throw prise(deja);
+      // La caisse choisie ; sinon celle que cet appareil a tenue, sinon la première libre.
+      await premiereCaisse(tx, ent);
+      await tx.query('select 1 from caisse.caisse where entreprise = $1 and active for update', [ent]);
+      const toutes = await caissesActives(tx, ent);
+      const libres: typeof toutes = [];
+      for (const k of toutes) if (!(await tx.query('select 1 from caisse.session where caisse = $1 and fermee_le is null', [k.id])).rowCount) libres.push(k);
+      const voulue = corps.caisse ? toutes.find((k) => k.id === corps.caisse) : libres.find((k) => k.appareil === qui.appareil) ?? libres[0];
+      if (!voulue) throw new Refus('caisse.caisse_inconnue');
+      if (!libres.includes(voulue)) {
+        const tenue = (await tx.query('select id from caisse.session where caisse = $1 and fermee_le is null', [voulue.id])).rows[0]?.id as string;
+        const d = await sessionOuverte(tx, ent, qui.appareil, tenue);
+        if (d) throw prise(d);
       }
-      let caisse = (await tx.query(`select id from caisse.caisse where entreprise = $1 and active order by cree_le limit 1 for update`, [ent])).rows[0]?.id as string | undefined;
-      if (!caisse) {
-        caisse = String((await tx.query(`insert into caisse.caisse (entreprise, nom) values ($1, $2) returning id`, [ent, rendre(t('caisse.nom_par_defaut'), 'fr')])).rows[0].id);
-      }
+      const caisse = voulue.id;
+      await tx.query(`update caisse.caisse set appareil = null where entreprise = $1 and appareil = $2 and id <> $3`, [ent, qui.appareil, caisse]);
       await tx.query(`update caisse.caisse set appareil = $2 where id = $1`, [caisse, qui.appareil]);
       // Le nom du poste : l'appareil, si la personne le lit (le sien) ; sinon celui que la caisse lui connaît déjà (une
       // caissière qui a pris la caisse avec son code ne lit pas les appareils d'une autre personne, brique 123).
@@ -193,9 +213,9 @@ export function routesCaisse(): Route<never>[] {
       const id = String((await tx.query(`insert into caisse.session (entreprise, caisse, appareil, appareil_nom, ouverte_par, fond) values ($1, $2, $3, $4, socle.moi(), $5) returning id`,
         [ent, caisse, qui.appareil, nom, fond.toString()])).rows[0].id);
       // La série des tickets existe dès l'ouverture (brique 120) : le poste connaît sa forme avant le premier ticket.
-      await tx.query(`select ventes.serie_v10($1, 'facture', 'TIC')`, [ent]);
+      await tx.query(`select ventes.serie_v10($1, 'facture', $2)`, [ent, voulue.prefixe]);
       await tracer(tx, ent, 'caisse.session.ouvrir', { type: 'session_caisse', id }, null, { fond: versTexte(fond, decimales) });
-      return { corps: { id, fond: versTexte(fond, decimales), numerotation: await etatDeNumerotation(tx, ent) } };
+      return { corps: { id, fond: versTexte(fond, decimales), numerotation: await etatDeNumerotation(tx, ent, qui.appareil) } };
     },
   });
 
@@ -205,9 +225,9 @@ export function routesCaisse(): Route<never>[] {
   // Un mouvement par Z (sa clé est celle de la session) ; sans compte de caisse au dossier, rien ne s'écrit.
   // Il rend le mouvement posé (1.82.0) : l'écran qui a fermé la caisse l'ajoute à ce qu'il tient, sinon la Trésorerie gardait
   // l'ancien solde de la caisse jusqu'au rechargement de la page.
-  async function noterEcartDuZ(tx: Transaction, ent: string, utilisateur: string, session: string, ecart: bigint, decimales: number) {
+  async function noterEcartDuZ(tx: Transaction, ent: string, utilisateur: string, session: string, compte: string | null, ecart: bigint, decimales: number) {
     if (ecart === 0n) return null;
-    const caisse = await compteDuTiroir(tx, ent);
+    const caisse = await compteDuTiroir(tx, ent, compte);
     if (!caisse) return null;
     const n = Number((await tx.query(`select count(*) n from socle.dossier_v10 where entreprise = $1 and collection = 'movements'`, [ent])).rows[0].n);
     const manque = ecart < 0n;
@@ -226,7 +246,7 @@ export function routesCaisse(): Route<never>[] {
   // doit tomber sur le total compté, et le Z le garde.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/fermer', geste: 'caisse.session.fermer',
-    corps: z.object({ compte: montant, comptage: z.array(z.object({ valeur: montant, nombre: z.number().int().min(1).max(99_999) })).max(30).optional() }),
+    corps: z.object({ session: z.uuid().optional(), compte: montant, comptage: z.array(z.object({ valeur: montant, nombre: z.number().int().min(1).max(99_999) })).max(30).optional() }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
@@ -241,7 +261,7 @@ export function routesCaisse(): Route<never>[] {
         // (Les montants s'y lisent comme à l'écran : 73,700.)
         throw new Refus('caisse.comptage_faux', { valeurs: { somme: versTexte(somme, decimales).replace('.', ','), compte: versTexte(compte, decimales).replace('.', ',') } });
       }
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil, corps.session);
       if (!s) throw new Refus('caisse.pas_ouverte');
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
       if (s.appareil !== qui.appareil && !responsable) throw new Refus('caisse.fermer_ailleurs', { valeurs: { appareil: s.appareil_nom } });
@@ -252,13 +272,14 @@ export function routesCaisse(): Route<never>[] {
       // (Brique 126) Le Z dit aussi qui l'a fermé, et quand : relu ou imprimé plus tard, il se suffit.
       const fermeeLe = new Date();
       const fermePar = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-      const z = { ...chiffres, attendu: texte(attendu), compte: texte(compte), ecart: texte(compte - attendu),
+      const toutes = await caissesActives(tx, ent);
+      const z = { ...chiffres, ...(toutes.length > 1 ? { caisse: toutes.find((k) => k.id === s.caisse)?.nom ?? '' } : {}), attendu: texte(attendu), compte: texte(compte), ecart: texte(compte - attendu),
         ...(comptage.length ? { comptage: comptage.map((c) => ({ valeur: texte(c.valeur), nombre: c.nombre, total: texte(c.total) })) } : {}),
         ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, fermeeLe, fermePar };
       await tx.query(`update caisse.session set fermee_par = socle.moi(), fermee_le = $6, compte = $2, attendu = $3, ecart = $4, z = $5 where id = $1`,
         [s.id, compte.toString(), attendu.toString(), (compte - attendu).toString(), JSON.stringify(z), fermeeLe]);
       await tracer(tx, ent, 'caisse.session.fermer', { type: 'session_caisse', id: s.id }, null, { compte: z.compte, attendu: z.attendu, ecart: z.ecart, nombre: z.nombre });
-      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, compte - attendu, decimales);
+      const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, s.compte, compte - attendu, decimales);
       return { corps: { z, ...(mouvement ? { mouvement } : {}) } };
     },
   });
@@ -267,10 +288,10 @@ export function routesCaisse(): Route<never>[] {
   // le tiroir doit contenir ne se dit qu'à un responsable (un contrôle en pleine journée) : le caissier compte sans le voir (S3).
   ajouter({
     methode: 'GET', chemin: '/entreprises/:entreprise/caisse/x', geste: 'caisse.voir',
-    traiter: async ({ params }, tx) => {
-      if (!tx) throw new Error('transaction attendue');
+    traiter: async ({ params, qui }, tx) => {
+      if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
-      const s = await sessionOuverte(tx, ent);
+      const s = await sessionOuverte(tx, ent, qui.appareil);
       if (!s) throw new Refus('caisse.x_fermee');
       const { devise, decimales } = await deviseDe(tx, ent);
       const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, BigInt(s.fond), devise, decimales);
@@ -399,6 +420,7 @@ export function routesCaisse(): Route<never>[] {
   });
   routes.push(routeRetour(sessionOuverte));
   routes.push(routePhotos());
+  routes.push(...routesCaisses());
   routes.push(...routesBon({ deviseDe, estResponsable: async (tx, ent) => Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) }));
   routes.push(...routesCompte({ sessionOuverte, deviseDe, lireMontant }));
   routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
