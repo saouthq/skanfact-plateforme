@@ -25,6 +25,8 @@ const P: Acces = 'oui';
 const V: Acces = 'voir';
 // Les gestes des parties du dossier qui n'ont pas encore de module à eux (03 § 2.1).
 export const GESTES_DU_DOSSIER: Geste[] = [
+  { code: 'ventes.prix.voir', module: 'ventes', horsCle: true, ecrit: false,
+    roles: { proprietaire: 'oui', administrateur: 'oui', commercial: 'oui', caissier: 'voir', comptabilite_interne: 'voir', lecture: 'voir', supervision: 'voir', revision: 'voir', saisie: 'voir' } },
   { code: 'ventes.prix.modifier', module: 'ventes', horsCle: true, ecrit: true,
     roles: { proprietaire: P, administrateur: P, commercial: V, caissier: V, magasinier: V, comptabilite_interne: V, lecture: V } },
   { code: 'stock.voir', module: 'stock', horsCle: true, ecrit: false,
@@ -81,7 +83,9 @@ export const LISTES: Record<string, Regle> = {
   // (1.390.298) Les factures de vente d'avant SkanFact : une partie des ventes, lue et écrite comme elles.
   ventesAvant: VENTES,
   clients: R('ventes.pieces.voir', 'ventes.client.modifier'),
-  catalog: R('stock.voir', 'ventes.prix.modifier'), priceLists: R('ventes.pieces.voir', 'ventes.prix.modifier'),
+  catalog: R('stock.voir', 'ventes.prix.modifier'),
+  // (1.390.372) Le caissier lit les listes de prix : sans elles, sa caisse vendait au prix du catalogue pendant une promotion.
+  priceLists: R('ventes.prix.voir', 'ventes.prix.modifier'),
   suppliers: ACHATS, purchases: ACHATS, supplierOrders: ACHATS, receptions: ACHATS,
   // (1.390.304) La pile « À vérifier » : les factures d'achat lues d'avance par l'IA, pas encore des achats.
   aVerifier: ACHATS,

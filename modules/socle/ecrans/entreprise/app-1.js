@@ -3166,7 +3166,7 @@
   const PARTIES_DES_PAGES = {
     devis: ['documents'], factures: ['documents'], relances: ['documents'], autres: ['documents'], doc: ['documents'],
     caisse: ['documents'], stats: ['documents'], accords: ['documents'], contrats: ['recurring'], contrat: ['recurring'],
-    clients: ['clients'], client: ['clients'], catalogue: ['catalog'], listesprix: ['priceLists'], listeprix: ['priceLists'],
+    clients: ['clients'], client: ['clients'], catalogue: ['catalog'], listesprix: ['priceLists', 'clients'], listeprix: ['priceLists', 'clients'],
     achats: ['purchases'], achat: ['purchases'], commandesf: ['supplierOrders'], commandef: ['supplierOrders'], reception: ['receptions'],
     fournisseurs: ['suppliers'], fournisseur: ['suppliers'], stock: ['stockAdjustments'], article: ['stockAdjustments'], garanties: ['serials'],
     immos: ['assets'], immo: ['assets'], tresorerie: ['accounts', 'movements'], marges: ['documents', 'purchases'], affaire: ['projects', 'purchases'],
@@ -8176,7 +8176,7 @@
         const montres = (brut ? propositionsCatalogue(data.catalog, brut, true, true).shown : data.catalog.filter(c => !c.archived).slice(0, 6));
         res.innerHTML = montres.map((c, k) => {
           const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
-          const sous = [c.unit || '', pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? `en stock : ${pct(C.stockOf(data, c.id).qty)}` : ''].filter(Boolean).join(' · ');
+          const sous = [c.unit || '', pr.source === 'promo' ? 'promotion' : pr.source === 'liste' ? 'prix du client' : c.tracked ? 'catalogue' : 'prestation', c.tracked ? `en stock : ${pct(C.stockOf(data, c.id).qty)}` : ''].filter(Boolean).join(' · ');
           return `<button type="button" class="tf-art${k === 0 && brut ? ' on' : ''}" data-tf-art="${k}"><span><b>${h(c.label)}</b><small>${h(sous)}</small></span><b>${prixAffiche(c)}</b></button>`;
         }).join('') + `<button type="button" class="tf-art libre" data-tf-libre>${lfIc('ajout', 15)}<span><b>${brut ? `Ligne libre « ${h(brut)} »` : 'Ligne libre'}</b><small>sans article du catalogue</small></span></button>`;
         $$('[data-tf-art]', res).forEach(b => b.onclick = () => { ajouterTel(montres[Number(b.dataset.tfArt)], false); fermer(); drawLines(); feuilleLigne(doc.lines.length - 1); });
@@ -10574,7 +10574,7 @@
             ${montres.map((c, i) => {
               const pr = C.prixArticlePour(data, c, doc.clientId, doc.date, 1);
               const v = ventes.get(c.id);
-              const sous = [c.code ? h(c.code) : '', c.unit ? h(c.unit) : '', pr.source === 'liste' ? `prix du client${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'palier' ? 'prix au palier' : c.tracked ? '' : ({ produits: 'produit fabriqué', marchandises: 'marchandise' })[C.natureDeLArticle(c)] || 'prestation', palierDuChoix(c), v ? `la dernière fois : ${C.money(v.pu, null, C.decimalsFor(v.cur))}` : ''].filter(Boolean).join(' · ');
+              const sous = [c.code ? h(c.code) : '', c.unit ? h(c.unit) : '', pr.source === 'promo' ? `promotion${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'liste' ? `prix du client${pr.liste ? ` (${h(pr.liste)})` : ''}` : pr.source === 'palier' ? 'prix au palier' : c.tracked ? '' : ({ produits: 'produit fabriqué', marchandises: 'marchandise' })[C.natureDeLArticle(c)] || 'prestation', palierDuChoix(c), v ? `la dernière fois : ${C.money(v.pu, null, C.decimalsFor(v.cur))}` : ''].filter(Boolean).join(' · ');
               return `<button type="button" class="aj-o${i === selA ? ' sel' : ''}" data-aj="${i}"><span class="aj-n"><b>${h(c.label)}</b><small>${sous}</small></span>${c.tracked ? `<span class="aj-st ${C.stockOf(data, c.id).qty > 0 ? 'ok' : 'alerte'}">en stock : ${pct(C.stockOf(data, c.id).qty)}</span>` : '<span></span>'}<span class="aj-p">${prixAffiche(c)} <small>HT</small></span></button>`;
             }).join('')}
             ${brut ? `${creerA ? `<button type="button" class="aj-o aj-cr${selA === montres.length ? ' sel' : ''}" data-aj-cr>${lfIc('ajout', 15, 2.4)}<b>Créer ${h(mc.le)} « ${h(brut)} »…</b></button>` : ''}
@@ -12494,7 +12494,7 @@
   // ---------- les listes de prix (plateforme, brique 93 ; 01 § 5) ----------
   const listesPrix = () => (data.priceLists = data.priceLists || []);
   const etatLp = { page: 1 };
-  const aQuiListe = l => l.categorie ? `la catégorie « ${l.categorie} »` : `${(l.clientIds || []).length > 1 ? (l.clientIds || []).length + ' clients' : ((clientById((l.clientIds || [])[0]) || {}).name || 'aucun client')}`;
+  const aQuiListe = l => l.pourTous ? 'tout le monde (promotion)' : l.categorie ? `la catégorie « ${l.categorie} »` : `${(l.clientIds || []).length > 1 ? (l.clientIds || []).length + ' clients' : ((clientById((l.clientIds || [])[0]) || {}).name || 'aucun client')}`;
   routes.listesprix = () => {
     const ls = listesPrix().slice().sort((a, b) => String(b.depuis || '').localeCompare(String(a.depuis || '')) || String(a.nom || '').localeCompare(String(b.nom || ''), 'fr'));
     // (1.282.0) La nouvelle DA, comme le Catalogue : l'en-tête, quatre chiffres sur toutes les listes, la liste dans sa carte.
@@ -12547,7 +12547,7 @@
     const preparee = !stored && !!listeAPreparer;
     listeAPreparer = null;
     if (!(l.lignes || []).length) l.lignes = [{ itemId: '', prix: '' }];
-    let mode = l.categorie || !(l.clientIds || []).length ? 'categorie' : 'clients';
+    let mode = l.pourTous ? 'tous' : l.categorie || !(l.clientIds || []).length ? 'categorie' : 'clients';
     const co = company(), cur = co.currency, t = C.today();
     const norm = x => String(x || '').trim().toLowerCase();
     const categories = Array.from(new Set([...(data.clients || []).map(x => x.categorieTarif), ...listesPrix().map(x => x.categorie)].map(x => String(x || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'fr'));
@@ -12564,7 +12564,7 @@
         ${retourListe('#/listesprix', 'listes de prix')}<div class="ed-titre">
           <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/listesprix" class="ed-retour">Listes de prix</a><span class="sep" aria-hidden="true">›</span><span aria-current="page">${stored ? h(l.nom || 'Liste de prix') : 'Nouvelle liste'}</span></div>
           <div class="ed-h1"><h1>${stored ? h(l.nom || 'Liste de prix') : 'Nouvelle liste de prix'} ${info('lp.page')}</h1><span class="badge ${ETAT_LP[etat][0]}" id="lp-etat">${ETAT_LP[etat][1]}</span><span class="dirty-dot" id="dirty-dot" hidden>Modifications non enregistrées</span></div>
-          <div class="small muted" id="lp-sous">${preparee ? 'Préparée depuis une autre liste : vérifie ses dates et ses prix, puis enregistre-la.' : 'Des prix à part pour une catégorie de clients ou des clients choisis, à partir d\'une date'}</div>
+          <div class="small muted" id="lp-sous">${preparee ? 'Préparée depuis une autre liste : vérifie ses dates et ses prix, puis enregistre-la.' : 'Des prix à part pour une catégorie de clients, des clients choisis, ou tout le monde le temps d\'une promotion'}</div>
         </div>
         <div class="actions"></div></div>
       <div class="buy-editor editor charte lp-fiche">
@@ -12574,10 +12574,10 @@
           <div class="panel"><h2>La liste ${info('lp.liste')}</h2>
             <form id="lp-head" class="grid-2" onsubmit="return false">
               <label class="field obligatoire">${lbl('Nom', '')}<input type="text" name="nom" value="${h(l.nom)}" placeholder="Revendeurs 2026"></label>
-              <label class="field">${lbl('S\'applique à', 'lp.aqui')}<select name="mode"><option value="categorie" ${mode === 'categorie' ? 'selected' : ''}>Une catégorie de clients</option><option value="clients" ${mode === 'clients' ? 'selected' : ''}>Des clients choisis</option></select></label>
+              <label class="field">${lbl('S\'applique à', 'lp.aqui')}<select name="mode"><option value="categorie" ${mode === 'categorie' ? 'selected' : ''}>Une catégorie de clients</option><option value="tous" ${mode === 'tous' ? 'selected' : ''}>Tout le monde (une promotion)</option><option value="clients" ${mode === 'clients' ? 'selected' : ''}>Des clients choisis</option></select></label>
               <label class="field" id="lp-cat" ${mode === 'categorie' ? '' : 'hidden'}>${lbl('Catégorie', 'cl.categorie')}<input type="text" name="categorie" value="${h(l.categorie || '')}" list="lp-categories" placeholder="Revendeur"><datalist id="lp-categories">${categories.map(x => `<option value="${h(x)}">`).join('')}</datalist></label>
               ${dateFieldHtml(lbl('À partir du', ''), 'depuis', l.depuis || '')}
-              ${dateFieldHtml(lbl('Jusqu\'au (optionnel)', ''), 'jusquau', l.jusquau || '')}
+              ${dateFieldHtml(lbl('Jusqu\'au <span id="lp-fin-opt">(optionnel)</span>', ''), 'jusquau', l.jusquau || '')}
             </form>
             <div id="lp-clients" class="mt" ${mode === 'clients' ? '' : 'hidden'}>
               <input type="search" id="lp-filtre" placeholder="Filtrer les clients…" class="mb">
@@ -12601,10 +12601,10 @@
     // Ce que le formulaire dit en ce moment : à qui, depuis quand, jusqu'à quand (le résumé suit la saisie).
     const lireCible = () => {
       const v = formValues($('#lp-head'));
-      const cible = mode === 'categorie' ? { categorie: String(v.categorie || '').trim(), clientIds: [] } : { categorie: '', clientIds: $$('#lp-clients input[type=checkbox]:checked').map(x => x.value) };
+      const cible = mode === 'tous' ? { pourTous: true, categorie: '', clientIds: [] } : mode === 'categorie' ? { categorie: String(v.categorie || '').trim(), clientIds: [] } : { categorie: '', clientIds: $$('#lp-clients input[type=checkbox]:checked').map(x => x.value) };
       return Object.assign(cible, { nom: String(v.nom || '').trim(), depuis: v.depuis || '', jusquau: v.jusquau || '' });
     };
-    const clientsDe = c => (data.clients || []).filter(x => c.categorie ? norm(x.categorieTarif) === norm(c.categorie) : c.clientIds.includes(x.id));
+    const clientsDe = c => (data.clients || []).filter(x => c.pourTous || (c.categorie ? norm(x.categorieTarif) === norm(c.categorie) : c.clientIds.includes(x.id)));
     // (1.292.0) Une autre liste qui passe avant celle-ci pour un client (elle le nomme, ou elle est plus récente) : la même
     // règle que le moteur (`listesPrixApplicables`), à la date où celle-ci s'applique.
     const masquages = (c, vis) => {
@@ -12635,6 +12635,7 @@
     const majVue = () => {
       const c = lireCible();
       const vis = clientsDe(c);
+      $('#lp-fin-opt').hidden = !!c.pourTous;
       const valides = l.lignes.filter(x => x.itemId && Number(x.prix) > 0);
       const ecarts = valides.map(x => ecart(x.prix, articles.find(a => a.id === x.itemId))).filter(v => v !== null);
       const moy = ecarts.length ? Math.round(ecarts.reduce((a, b) => a + b, 0) / ecarts.length * 10) / 10 : null;
@@ -12642,22 +12643,23 @@
       $('#lp-resume').innerHTML = `<table class="ed-tot">
         <tr><td>Articles à prix à part</td><td id="lp-r-art">${valides.length}</td></tr>
         <tr class="sous"><td>Écart moyen avec le catalogue</td><td id="lp-r-ecart">${moy === null ? '—' : fmtPct(moy)}</td></tr>
-        <tr class="trait"><td>Clients concernés</td><td id="lp-r-cl">${vis.length}</td></tr></table>
-        <p class="small muted lp-noms" id="lp-r-noms">${vis.length ? noms : c.categorie ? `Aucune fiche client ne porte la catégorie « ${h(c.categorie)} ».` : 'Aucun client choisi.'}</p>`;
+        <tr class="trait"><td>Clients concernés</td><td id="lp-r-cl">${c.pourTous ? 'tous' : vis.length}</td></tr></table>
+        <p class="small muted lp-noms" id="lp-r-noms">${c.pourTous ? 'Une vente au comptoir comprise. Un client qui a déjà un prix plus bas le garde.' : vis.length ? noms : c.categorie ? `Aucune fiche client ne porte la catégorie « ${h(c.categorie)} ».` : 'Aucun client choisi.'}</p>`;
       // Une liste finie ne se compare plus à rien : le bandeau parlerait d'aujourd'hui.
-      const m = c.jusquau && c.jusquau < t ? [] : masquages(c, vis);
+      // Une promotion ne passe pas avant ni après une autre : chacun paie le plus bas des deux prix.
+      const m = c.pourTous || (c.jusquau && c.jusquau < t) ? [] : masquages(c, vis);
       $('#lp-masque').innerHTML = m.length ? `<div class="banner warn" id="lp-masque-b">${m.map(x => `Pour ${[...x.clients].slice(0, 3).map(h).join(', ')}${x.clients.size > 3 ? ` et ${pl(x.clients.size - 3, 'autre')}` : ''}, la liste « ${h(x.nom)} » passe avant celle-ci sur certains articles${x.depuis ? ` à partir du ${h(C.fmtDate(x.depuis))}` : ''}.`).join(' ')} Une liste qui nomme le client l'emporte sur celle de sa catégorie ; à égalité, la plus récente.</div>` : '';
       dessinerFrise(c);
       // Le bouton vert : enregistrer tant qu'il y a quelque chose à enregistrer ; une liste qui finit ou qui a fini prépare
       // la suivante. Sinon la phrase dit où elle en est, sans vert.
       const jours = stored && stored.jusquau ? Math.round((Date.parse(stored.jusquau) - Date.parse(t)) / 86400000) : null;
       // (1.292.0) Sa suivante existe déjà (les mêmes clients, à partir de sa fin) : rien à préparer, la colonne y mène.
-      const memeCible = x => stored && (stored.categorie ? norm(x.categorie) === norm(stored.categorie) : !x.categorie && (x.clientIds || []).length && (x.clientIds || []).every(id => (stored.clientIds || []).includes(id)));
+      const memeCible = x => stored && (stored.pourTous ? !!x.pourTous : stored.categorie ? norm(x.categorie) === norm(stored.categorie) : !x.categorie && (x.clientIds || []).length && (x.clientIds || []).every(id => (stored.clientIds || []).includes(id)));
       const suivante = stored && stored.jusquau ? listesPrix().filter(x => x.id !== stored.id && memeCible(x) && x.depuis && x.depuis > stored.depuis && x.depuis <= C.addDays(stored.jusquau, 1)).sort((a2, b2) => a2.depuis.localeCompare(b2.depuis))[0] : null;
       let geste;
       if (stored && !dirty && suivante && (etat === 'terminee' || etat === 'vigueur')) geste = `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat === 'terminee' ? `Terminée le ${h(C.fmtDate(stored.jusquau))}.` : `Elle finit le ${h(C.fmtDate(stored.jusquau))}.`} Sa suivante : <a href="#/listeprix/${h(suivante.id)}" id="lp-suivante">${h(suivante.nom || 'liste suivante')}</a>, ${suivante.depuis <= t ? 'depuis' : 'dès'} le ${h(C.fmtDate(suivante.depuis))}.</span></p>`;
       else if (!stored || dirty) geste = `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="save">${lfIc('coche', 17, 2.4)}${stored ? 'Enregistrer les modifications' : 'Enregistrer la liste'}</button>
-          <p class="ed-phrase">Ses prix vaudront sur les nouvelles lignes des devis et factures de ${pl(vis.length, 'client')}${c.depuis && c.depuis > t ? `, à partir du ${h(C.fmtDate(c.depuis))}` : ''}. Les pièces déjà faites gardent les leurs.</p>`;
+          <p class="ed-phrase">Ses prix vaudront sur les nouvelles lignes des devis et factures ${c.pourTous ? 'de tout le monde, et à la caisse' : `de ${pl(vis.length, 'client')}`}${c.depuis && c.depuis > t ? `, à partir du ${h(C.fmtDate(c.depuis))}` : ''}. Les pièces déjà faites gardent les leurs.</p>`;
       else if (etat === 'terminee' || (etat === 'vigueur' && jours !== null && jours <= 30)) geste = `<div class="panel ed-geste" id="ed-geste"><button class="btn btn-primary btn-grand" id="lp-suite">${lfIc('recurrent', 17, 2.2)}Préparer la liste suivante</button>
           <p class="ed-phrase">${etat === 'terminee' ? `Terminée le ${h(C.fmtDate(stored.jusquau))} : ses prix ne valent plus.` : `Elle finit le ${h(C.fmtDate(stored.jusquau))} (${jours === 0 ? 'aujourd\'hui' : jours === 1 ? 'demain' : `dans ${jours} jours`}).`} La suivante reprend ses clients et ses prix, à partir du lendemain et pour un an ; tu les relis avant de l'enregistrer.</p>`;
       else geste = `<div class="panel ed-geste ed-geste-calme" id="ed-geste"><p class="ed-phrase ed-etat">${lfIc('coche', 16, 2.4)}<span>${etat === 'avenir' ? `Commence le ${h(C.fmtDate(stored.depuis))} : d'ici là, ses clients ont les prix du catalogue.` : vis.length ? `En vigueur${stored.depuis ? ` depuis le ${h(C.fmtDate(stored.depuis))}` : ''} : ses prix valent sur les nouvelles lignes de ${pl(vis.length, 'client')}.` : 'En vigueur, mais elle ne s\'applique à personne : mets la catégorie sur la fiche des clients concernés, ou choisis des clients.'}</span></p>`;
@@ -12771,7 +12773,11 @@
       if (!l.nom) return refus('#lp-head input[name=nom]', 'Donne un nom à la liste : c\'est lui qui se lit sur la page, et sur la ligne d\'un devis qui prend son prix.'), false;
       l.depuis = v.depuis || ''; l.jusquau = v.jusquau || '';
       if (l.depuis && l.jusquau && l.jusquau < l.depuis) return refus('#lp-head [name=jusquau]', 'La liste finit avant de commencer : « jusqu\'au » vient après « à partir du ».'), false;
-      if (mode === 'categorie') {
+      // (1.390.372) Une promotion sans fin deviendrait le prix de tout le monde, sans qu'on s'en aperçoive.
+      if (mode === 'tous' && !l.jusquau) return refus('#lp-head [name=jusquau]', 'Une promotion a une fin : dis jusqu\'à quand elle dure. Pour changer un prix pour de bon, change-le au Catalogue.'), false;
+      if (mode === 'tous') l.pourTous = true; else delete l.pourTous;
+      if (mode === 'tous') { l.categorie = ''; l.clientIds = []; }
+      else if (mode === 'categorie') {
         l.categorie = String(v.categorie || '').trim(); l.clientIds = [];
         if (!l.categorie) return refus('#lp-head input[name=categorie]', 'Choisis la catégorie de clients à qui elle s\'applique (celle de leur fiche), ou choisis des clients.'), false;
       } else {
@@ -12795,7 +12801,7 @@
     };
     const garde = { dirty: () => dirty, save: enregistrer, what: 'cette liste de prix' };
     setGuard(garde);
-    function sauver() { if (enregistrer()) { toast(`Liste « ${l.nom} » enregistrée : ses prix valent sur les nouvelles lignes des devis et factures de ses clients.`); if (!stored) remplacerPage('#/listeprix/' + l.id); else render(true); } }
+    function sauver() { if (enregistrer()) { toast(`Liste « ${l.nom} » enregistrée : ses prix valent sur les nouvelles lignes des devis et factures ${l.pourTous ? 'de tout le monde, et à la caisse' : 'de ses clients'}.`); if (!stored) remplacerPage('#/listeprix/' + l.id); else render(true); } }
     if ($('#lp-del')) $('#lp-del').onclick = async () => {
       if (!await confirmDialog(`Supprimer la liste « ${l.nom} » ? Les pièces déjà faites gardent leurs prix.`, 'Supprimer', true)) return;
       data.priceLists = listesPrix().filter(x => x.id !== l.id); save(true);

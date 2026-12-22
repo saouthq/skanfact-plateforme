@@ -78,11 +78,10 @@ export function routesCompte({ sessionOuverte, deviseDe, lireMontant }: Outils):
     methode: 'GET', chemin: '/entreprises/:entreprise/caisse/clients', geste: 'caisse.compte.voir',
     traiter: async ({ params }, tx) => {
       if (!tx) throw new Error('transaction attendue');
-      const lignes = (await tx.query(`select collection, cle, contenu from socle.dossier_v10 where entreprise = $1 and collection in ('clients', 'priceLists')
-          and coalesce(contenu->>'archived', '') <> 'true' order by collection, rang, cle`, [params.entreprise ?? ''])).rows as { collection: string; cle: string; contenu: Json }[];
-      const GARDES = ['name', 'phone', 'priceListId', 'paymentTermsDays', 'paymentTermsEom', 'currency'];
-      return { corps: { clients: lignes.filter((l) => l.collection === 'clients').map((l) => ({ id: l.cle, ...Object.fromEntries(GARDES.filter((k) => l.contenu[k] !== undefined).map((k) => [k, l.contenu[k]])) })),
-        listes: lignes.filter((l) => l.collection === 'priceLists').map((l) => l.contenu) } };
+      const lignes = (await tx.query(`select cle, contenu from socle.dossier_v10 where entreprise = $1 and collection = 'clients'
+          and coalesce(contenu->>'archived', '') <> 'true' order by rang, cle`, [params.entreprise ?? ''])).rows as { cle: string; contenu: Json }[];
+      const GARDES = ['name', 'phone', 'categorieTarif', 'paymentTermsDays', 'paymentTermsEom', 'currency'];
+      return { corps: { clients: lignes.map((l) => ({ id: l.cle, ...Object.fromEntries(GARDES.filter((k) => l.contenu[k] !== undefined).map((k) => [k, l.contenu[k]])) })) } };
     },
   };
   const voir: Route<undefined> = {

@@ -553,6 +553,24 @@ dans les livres, la fiche du client et les relances. Il manquait le geste au com
 
 Tests : `tests/v10/caisse-compte-1390-371.test.ts`, `tests/web/caisse-compte-1390-371.test.ts` ; preuves V18I à V18Q.
 
+## Les promotions (1.390.372, 22/12/2026)
+
+Une promotion est une **liste de prix pour tout le monde** (`pourTous`), le temps de ses dates : pas de second système de prix à
+côté des listes. Elle se fait dans « Listes de prix », « S'applique à : Tout le monde (une promotion) », article par article ou
+« Tout le catalogue à … % de remise ». Elle a **toujours une fin** : sinon elle deviendrait le prix de tout le monde sans qu'on
+s'en aperçoive.
+
+- **Personne ne paie plus cher à cause d'elle** (`prixArticlePour`) : elle ne vaut que si elle est plus basse que le prix du
+  client (sa liste, son palier, le catalogue). Deux promotions le même jour : la plus basse.
+- **À la caisse** : l'ancien prix barré sur la tuile, « Semaine du pain, au lieu de 1,284 DT » sur la ligne. Sur un devis et une
+  facture aussi, et l'article y dit « promotion ». Ce n'est pas une remise du caissier : aucun code de responsable.
+- **Le caissier lit les listes de prix** (`ventes.prix.voir`), comme `03` § 2.1 le prévoyait : sans elles, sa caisse vendait au
+  prix du catalogue, et un client revendeur y payait le prix d'un passant. La page « Listes de prix » ne lui est pas ouverte.
+
+**À VÉRIFIER** : les soldes ont des périodes et une déclaration réglementées en Tunisie ; SkanFact ne les contrôle pas.
+
+Tests : `tests/moteur/promotion-1390-372.test.ts`, `tests/web/caisse-promo-1390-372.test.ts` ; preuves V18R à V18V.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)

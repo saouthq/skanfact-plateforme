@@ -289,6 +289,7 @@ declarerTextes({
   'geste.socle.dossier.modifier': 'enregistrer des changements dans le dossier de l\'entreprise',
   'geste.socle.dossier.tout': 'modifier les parties du dossier réservées à ceux qui voient toute l\'entreprise',
   'geste.socle.quarantaine.voir': 'voir ce qu\'un appareil ou un membre retiré a remis',
+  'geste.ventes.prix.voir': 'voir les listes de prix et les promotions',
   'geste.ventes.prix.modifier': 'modifier les prix du catalogue et les listes de prix',
   'geste.stock.voir': 'voir le stock',
   'geste.stock.modifier': 'enregistrer des mouvements de stock, des dépôts et des numéros de série',

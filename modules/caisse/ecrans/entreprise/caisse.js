@@ -20,7 +20,7 @@ window.SkanCaisse = function (o) {
     if (clientsLus || !clientsCaches() || !bridge.clientsDeCaisse) return Promise.resolve();
     return bridge.clientsDeCaisse().then(r => { clientsLus = r; }, () => { /* sans réseau : la vente au comptoir reste */ });
   }
-  const avecClients = () => (clientsLus ? Object.assign({}, data, { clients: clientsLus.clients, priceLists: clientsLus.listes }) : data);
+  const avecClients = () => (clientsLus ? Object.assign({}, data, { clients: clientsLus.clients }) : data);
   const clientsIci = () => (clientsLus ? clientsLus.clients.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr')).map(c => ({ v: c.id, label: c.name, sub: c.phone || '', text: `${c.name} ${c.phone || ''}` })) : clientItems());
   const nomDuClient = id => (clientsLus ? (clientsLus.clients.find(c => c.id === id) || {}).name || '—' : clientName(id));
   const nomDeLaPiece = d => (clientsLus && d.clientId ? nomDuClient(d.clientId) : nomClientPiece(d));
@@ -830,13 +830,15 @@ window.SkanCaisse = function (o) {
           ? vus.map(a => {
             const st = a.tracked ? C.stockOf(data, a.id) : null;
             const n = dansPanier[a.id] || 0;
+            const promo = C.prixArticlePour(avecClients(), a, s.clientId, C.today(), 1);
             const prix = Number(a.unitPrice) > 0 ? C.money(ttcDe(a), cur) : '';
+            const barre = promo.source === 'promo' ? C.money(C.computeTotals({ type: 'facture', applyStamp: false, lines: [{ ...C.ligneDePanier(a, company()), unitPrice: promo.avant }] }, company()).totalTTC, cur) : '';
             // Le stock d'une tuile : « Rupture », « Reste 2 » sous le seuil d'alerte de l'article (3 sans seuil), sinon le stock.
             const bas = st && st.qty > 0 && st.qty <= (Number(a.minStock) || 3);
             const stock = !st ? '' : st.qty <= 0 ? '<span class="cs-art-stock rupture">Rupture</span>' : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
             return `<button type="button" class="cs-art${n ? ' dans' : ''}" data-art="${h(a.id)}" role="listitem" aria-label="${h(a.label)}, ${prix ? h(prix) : 'prix à fixer'}${n ? `, ${pct(n)} dans le ticket` : ''}">
               <span class="cs-art-tete"><span class="ct-pastille${a.photo ? ' photo' : ''}"${a.photo ? ` data-photo="${h(a.photo)}"` : ''} style="--teinte:${teinte(a.famille || a.label)}" aria-hidden="true">${h(initiales(a.label))}</span><span class="cs-art-nom">${h(a.label)}</span></span>
-              <span class="cs-art-pied">${prix ? `<span class="cs-art-prix">${prix}</span>` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>
+              <span class="cs-art-pied">${prix ? `<span class="cs-art-prix${barre ? ' promo' : ''}">${prix}</span>${barre ? `<s class="cs-art-avant">${barre}</s>` : ''}` : '<span class="cs-art-prix warn-text">prix à fixer</span>'}${stock}</span>
               ${n ? `<span class="ct-badge" aria-hidden="true">${pct(n)}</span>` : ''}
             </button>`;
           }).join('') + (liste.length > vus.length ? `<p class="small muted cs-plus">${liste.length - vus.length} autres articles : précise la recherche.</p>` : '')
@@ -911,7 +913,7 @@ window.SkanCaisse = function (o) {
             const tl = t.lines[i] || { ttc: 0 };
             const unite = C.prixUnitaireTtc(l, tl.ttc), mesure = ['kg', 'g'].includes(l.unit) ? `le ${l.unit}` : 'l\'unité';
             return `<div class="ct-ligne" data-ligne="${i}">
-              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}</small></button>
+              <button type="button" class="ct-ligne-nom" data-nom="${i}" aria-label="${h(l.label)} : remise sur cette ligne"><b><span class="ct-q">${pct(l.qty)} × </span>${h(l.label)}</b><small>${C.money(unite, cur)} ${mesure}${Number(l.discount) ? ` · <em>remise ${pct(l.discount)} %</em>` : ''}${l.prixSource === 'promo' ? ` · <em>${h(l.prixListe || 'promotion')}</em>, au lieu de ${C.money(C.prixUnitaireTtc(l, C.computeTotals({ type: 'facture', applyStamp: false, prixTtc: true, lines: [{ ...l, unitPrice: l.prixAvant }] }, company()).lines[0].ttc), cur)}` : l.prixSource === 'liste' ? ` · prix « ${h(l.prixListe || 'du client')} »` : l.prixSource === 'palier' ? ' · prix par quantité' : ''}</small></button>
               <div class="ct-pas"><button type="button" data-moins="${i}" aria-label="Un ${h(l.label)} de moins">−</button><button type="button" class="ct-qte${pct(l.qty).length > 3 ? ' long' : ''}" data-qte="${i}" aria-label="Quantité de ${h(l.label)} : ${pct(l.qty)}, à toucher pour la taper">${pct(l.qty)}</button><button type="button" data-plus="${i}" aria-label="Un ${h(l.label)} de plus">+</button></div>
               <b class="ct-ligne-total">${C.money(tl.ttc, cur)}</b></div>`;
           }).join('') : `<div class="ct-vide">${ICONES.scan}<b>Le ticket est vide</b><span>Scanne un article, ou touche-le à gauche : il s'ajoute ici.</span></div>`}</div>

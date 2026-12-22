@@ -24551,7 +24551,7 @@ prouver "une promotion qui commence pendant la liste, que la fiche ne voit pas" 
   "const dates = [d0, ...listesPrix().filter(x => x.id !== l.id && x.depuis && x.depuis > d0" "const dates = [d0, ...[].filter(x => x.id !== l.id && x.depuis && x.depuis > d0" \
   "$LPF"
 prouver "une liste finie qui parle encore de ce qui passe avant elle aujourd'hui" modules/socle/ecrans/entreprise/app-1.js \
-  "      const m = c.jusquau && c.jusquau < t ? [] : masquages(c, vis);" "      const m = masquages(c, vis);" \
+  "const m = c.pourTous || (c.jusquau && c.jusquau < t) ? [] :" "const m = c.pourTous ? [] :" \
   "$LPF"
 prouver "la liste suivante qui finit le même jour que l'ancienne" modules/socle/ecrans/entreprise/app-1.js \
   "jusquau: C.addDays(unAn, -1) });" "jusquau: stored.jusquau });" \
@@ -25872,7 +25872,7 @@ prouver 'la tuile de la caisse dit le prix du catalogue' modules/caisse/ecrans/e
   "lines: C.prixDuPanier(avecClients(), [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
   "$T317"
 prouver 'la ligne du ticket ne dit pas d'\''où vient son prix' modules/caisse/ecrans/entreprise/caisse.js \
-  "\${l.prixSource === 'liste' ? \` · prix «" "\${false ? \` · prix «" \
+  ": l.prixSource === 'liste' ? \` · prix «" ": false ? \` · prix «" \
   "$T317"
 prouver 'choisir le client à la caisse ne redessine pas les tuiles' modules/caisse/ecrans/entreprise/caisse.js \
   "fenetreClient(() => { drawTicket(); drawArticles(); });" "fenetreClient(() => { drawTicket(); });" \
@@ -37649,6 +37649,23 @@ prouver $'V18P : la caisse du caissier sans aucun client' modules/caisse/ecrans/
 prouver $'V18Q : le ticket réimprimé montre un règlement d\'un autre jour' modules/socle/moteur/core-2.js \
   $'const pris = round3(comptant + x.montant) <= Number(ca.comptant || 0) + 0.0005;' $'const pris = true;' \
   $'garde ce qui reste dû, prend le délai du client'
+
+# (1.390.372) Les promotions (docs/caisse.md, « Les promotions »).
+prouver $'V18R : une promotion plus chère que le prix du client s\'applique' modules/socle/moteur/core-1.js \
+  $'< (promo ? promo.prix : base.prix))' $'< (promo ? promo.prix : Infinity))' \
+  $'vaut pour tout le monde pendant ses dates'
+prouver $'V18S : une promotion finie s\'applique encore' modules/socle/moteur/core-1.js \
+  $'if (!l.pourTous || (l.depuis && l.depuis > d) || (l.jusquau && d > l.jusquau)) continue;' $'if (!l.pourTous || (l.depuis && l.depuis > d)) continue;' \
+  $'vaut pour tout le monde pendant ses dates'
+prouver $'V18T : une promotion sans fin s\'enregistre' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (mode === \'tous\' && !l.jusquau) return' $'if (false) return' \
+  $'Nadia met le pain en promotion'
+prouver $'V18U : le caissier ne lit pas les promotions' serveur/v10/droits.ts \
+  $'commercial: \'oui\', caissier: \'voir\', comptabilite_interne: \'voir\', lecture: \'voir\', supervision' $'commercial: \'oui\', comptabilite_interne: \'voir\', lecture: \'voir\', supervision' \
+  $'Nadia met le pain en promotion'
+prouver $'V18V : la revendeuse paie le prix d\'un passant à la caisse du caissier' serveur/caisse/compte.ts \
+  $'[\'name\', \'phone\', \'categorieTarif\',' $'[\'name\', \'phone\',' \
+  $'Nadia met le pain en promotion'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

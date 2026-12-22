@@ -144,6 +144,9 @@ body.dark .ct-pastille { background: hsl(var(--teinte, 175) 35% 22%); color: hsl
   overflow-wrap: anywhere; }
 .cs-art-pied { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .ct-tuiles .cs-art-prix { margin: 0; color: var(--ct-encre); font-weight: 750; font-size: 19px; letter-spacing: -.2px; white-space: nowrap; }
+.ct-tuiles .cs-art-prix.promo { color: #b3261e; }
+body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
+.cs-art-avant { font-size: 13px; color: var(--ct-discret); white-space: nowrap; margin-inline-end: auto; }
 .ct-tuiles .cs-art-stock { font-size: 13px; color: var(--ct-discret); white-space: nowrap; }
 .ct-tuiles .cs-art-stock.bas { color: var(--ct-ambre); font-weight: 700; }
 .ct-tuiles .cs-art-stock.rupture { color: var(--ct-ambre); background: var(--ct-ambre-doux); font-weight: 700; padding: 2px 8px; border-radius: 999px; font-size: 12px; }

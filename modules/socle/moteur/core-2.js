@@ -7006,6 +7006,7 @@
       if (!it) return;
       const p = prixArticlePour(data, it, clientId || '', jour || today(), l.qty);
       l.unitPrice = p.prix; l.prixSource = p.source === 'article' ? '' : p.source; l.prixListe = p.liste || '';
+      if (p.source === 'promo') l.prixAvant = p.avant; else delete l.prixAvant;
     });
     return panier;
   }

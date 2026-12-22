@@ -1058,7 +1058,7 @@
     const cat = normCategorie(c && c.categorieTarif);
     const nomme = l => Array.isArray(l.clientIds) && l.clientIds.includes(clientId);
     return (data.priceLists || [])
-      .filter(l => (!l.depuis || l.depuis <= d) && (!l.jusquau || d <= l.jusquau) && (nomme(l) || (cat && normCategorie(l.categorie) === cat)))
+      .filter(l => !l.pourTous && (!l.depuis || l.depuis <= d) && (!l.jusquau || d <= l.jusquau) && (nomme(l) || (cat && normCategorie(l.categorie) === cat)))
       .sort((a, b) => (nomme(b) ? 1 : 0) - (nomme(a) ? 1 : 0) || String(b.depuis || '').localeCompare(String(a.depuis || '')));
   }
   // Le prix d'un article pour ce client, à cette date et cette quantité, en dinars, et d'où il vient.
@@ -1066,6 +1066,18 @@
   // un palier de l'article plus bas que le prix de sa liste (12 boîtes de vis à 4,200 pour tous, 4,600 sur la liste des
   // artisans), c'est le palier (décidé par délégation le 07/11/2026).
   function prixArticlePour(data, item, clientId, dateIso, qty) {
+    // (1.390.372) Une promotion est une liste de prix « pour tout le monde » (`pourTous`), le temps de ses dates. Elle ne vaut que
+    // si elle est plus basse que le prix de ce client : personne ne paie plus cher à cause d'une promotion.
+    const base = prixDuClientPour(data, item, clientId, dateIso, qty), d = dateIso || today();
+    let promo = null;
+    for (const l of (data.priceLists || [])) {
+      if (!l.pourTous || (l.depuis && l.depuis > d) || (l.jusquau && d > l.jusquau)) continue;
+      const x = (l.lignes || []).find(y => y.itemId === (item && item.id) && Number(y.prix) > 0);
+      if (x && Number(x.prix) < (promo ? promo.prix : base.prix)) promo = { prix: Number(x.prix), source: 'promo', liste: l.nom || '', avant: base.prix };
+    }
+    return promo || base;
+  }
+  function prixDuClientPour(data, item, clientId, dateIso, qty) {
     for (const l of listesPrixApplicables(data, clientId, dateIso)) {
       const x = (l.lignes || []).find(y => y.itemId === (item && item.id) && Number(y.prix) > 0);
       if (!x) continue;
