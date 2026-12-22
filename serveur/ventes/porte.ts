@@ -4,3 +4,5 @@
 // (`annonces.ts`, `pieces.ts`) restent comptés dans la liste des écarts connus, jusqu'à ce qu'ils passent par ici.
 
 export { verifierDejaAuLivre } from './au-livre.ts';
+// (1.390.371) Ce qu'une facture (ou un ticket) doit encore : le retour à la caisse ne rend que ce qui a été payé.
+export { resteAvant } from './annonces.ts';

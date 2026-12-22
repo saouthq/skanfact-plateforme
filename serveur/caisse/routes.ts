@@ -19,6 +19,7 @@ import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
 import { routeRetour } from './retour.ts';
 import { routePhotos } from './photos.ts';
+import { routesCompte } from './compte.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10 } from '../v10/lecture.ts';
@@ -56,16 +57,16 @@ export async function sessionOuverte(tx: Transaction, entreprise: string) {
 // (brique 124) : l'argent rendu, par mode, sorti du tiroir ; l'argent rendu sur un ticket (un règlement négatif) ne se
 // compte pas avec ses encaissements, mais dans la session du retour.
 async function calculerZ(tx: Transaction, session: string, fond: bigint) {
-  const tot = (await tx.query(`select count(*)::int nombre, coalesce(sum(p.net_a_payer), 0)::text total, coalesce(sum(p.total_tva), 0)::text tva,
+  const tot = (await tx.query(`select count(*)::int nombre, coalesce(sum(t.sur_compte), 0)::text credit, coalesce(sum(p.net_a_payer), 0)::text total, coalesce(sum(p.total_tva), 0)::text tva,
       min(p.numero_texte) premier, max(p.numero_texte) dernier
     from caisse.ticket t join ventes.piece p on p.id = t.piece where t.session = $1`, [session])).rows[0] as
-    { nombre: number; total: string; tva: string; premier: string | null; dernier: string | null };
+    { nombre: number; credit: string; total: string; tva: string; premier: string | null; dernier: string | null };
   const modes = (await tx.query(`select r.mode, sum(r.montant)::text montant from caisse.ticket t join ventes.reglement r on r.piece = t.piece
     where t.session = $1 and r.montant > 0 group by r.mode order by r.mode`, [session])).rows as { mode: string; montant: string }[];
   const parMode = Object.fromEntries(modes.map((m) => [m.mode, BigInt(m.montant)])) as Record<string, bigint>;
   const rendus = (await tx.query(`select mode, sum(montant)::text montant, count(*)::int nombre from caisse.retour where session = $1 group by mode order by mode`, [session])).rows as
     { mode: string; montant: string; nombre: number }[];
-  const rendu = Object.fromEntries(rendus.map((m) => [m.mode, BigInt(m.montant)])) as Record<string, bigint>;
+  const rendu = Object.fromEntries(rendus.filter((m) => BigInt(m.montant) > 0n).map((m) => [m.mode, BigInt(m.montant)])) as Record<string, bigint>;
   const especes = (parMode.especes ?? 0n) - (rendu.especes ?? 0n);
   // (16 § 10.1, urgence 5) Les salaires et les avances payés du tiroir pendant la session : la paie les a déjà sortis.
   const sorties = await sortiesDeLaSession(tx, session);
@@ -75,12 +76,12 @@ async function calculerZ(tx: Transaction, session: string, fond: bigint) {
   // Les retours de la session, nommés (vu sur le serveur d'essai le 05/10/2026 : le Z ne citait pas l'avoir du retour) :
   // chaque avoir, le ticket qu'il reprend et l'argent rendu (le net de l'avoir, vérifié au retour) ; le net des ventes
   // en déduit leur total, et leur TVA.
-  const avoirs = (await tx.query(`select a.numero_texte numero, t.numero_texte ticket, r.montant::text montant, coalesce(a.total_tva, 0)::text tva
+  const avoirs = (await tx.query(`select a.numero_texte numero, t.numero_texte ticket, a.net_a_payer::text montant, coalesce(a.total_tva, 0)::text tva
     from caisse.retour r join ventes.piece a on a.id = r.piece join ventes.piece t on t.id = r.ticket
     where r.session = $1 order by r.cree_le, a.numero_texte`, [session])).rows as { numero: string; ticket: string; montant: string; tva: string }[];
   const retoursTtc = avoirs.reduce((s, a) => s + BigInt(a.montant), 0n);
   const retoursTva = avoirs.reduce((s, a) => s + BigInt(a.tva), 0n);
-  return { nombre: tot.nombre, premier: tot.premier, dernier: tot.dernier, total: BigInt(tot.total), tva: BigInt(tot.tva), parMode, rendu,
+  return { nombre: tot.nombre, premier: tot.premier, dernier: tot.dernier, credit: BigInt(tot.credit), total: BigInt(tot.total), tva: BigInt(tot.tva), parMode, rendu,
     retours: rendus.reduce((n, m) => n + m.nombre, 0), sorties, autresSorties: autres.sorties, autresEntrees: autres.entrees,
     attendu: fond + especes - sorties - autres.sorties + autres.entrees,
     avoirs: avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: BigInt(a.montant) })), retoursTtc,
@@ -93,14 +94,14 @@ async function chiffresDeLaSession(tx: Transaction, session: string, fond: bigin
   const texte = (n: bigint) => versTexte(n, decimales);
   // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
   const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
-    motif: g.motif, qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
+    motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
   return { attendu: z0.attendu, chiffres: { devise, nombre: z0.nombre, premier: z0.premier, dernier: z0.dernier, total: texte(z0.total), tva: texte(z0.tva),
     parMode: Object.fromEntries(Object.entries(z0.parMode).map(([k, v]) => [k, texte(v)])),
     rendu: Object.fromEntries(Object.entries(z0.rendu).map(([k, v]) => [k, texte(v)])), retours: z0.retours,
     avoirs: z0.avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: texte(a.montant) })),
     retoursTtc: texte(z0.retoursTtc), net: texte(z0.net), tvaNette: texte(z0.tvaNette), sorties: texte(z0.sorties),
     ...(z0.autresSorties ? { autresSorties: texte(z0.autresSorties) } : {}), ...(z0.autresEntrees ? { autresEntrees: texte(z0.autresEntrees) } : {}),
-    ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
+    ...(z0.credit ? { surCompte: texte(z0.credit) } : {}), ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
 }
 
 // Ce que le poste qui tient la caisse doit savoir pour numéroter et chaîner sans réseau (brique 120 ; docs/caisse.md,
@@ -379,6 +380,7 @@ export function routesCaisse(): Route<never>[] {
   });
   routes.push(routeRetour(sessionOuverte));
   routes.push(routePhotos());
+  routes.push(...routesCompte({ sessionOuverte, deviseDe, lireMontant }));
   routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
   return routes;
 }

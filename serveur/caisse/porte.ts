@@ -4,3 +4,5 @@
 // (`noterSortieDeCaisse`) reste compté dans la liste des écarts connus, jusqu'à ce qu'il passe par ici.
 
 export { suivreLeTiroir } from './sortie.ts';
+// (1.390.371) Laisser une vente sur le compte d'un client : la route du ticket demande si un responsable doit l'approuver.
+export { creditAuDela } from './compte.ts';

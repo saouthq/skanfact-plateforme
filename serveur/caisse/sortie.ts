@@ -71,6 +71,10 @@ export async function suivreLeTiroir(tx: Transaction, ent: string, changements: 
   const auj = aujourdhuiATunis();
   for (const c of touches) {
     const prefixe = `${c.collection}/${c.cle}#`;
+    if (c.collection === 'documents' && ((estObjet(c.apres) && c.apres.ticket === true) || (estObjet(c.avant) && c.avant.ticket === true))) {
+      await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);
+      continue;
+    }
     await tx.query('delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2', [s.id, prefixe]);
     const flux = fluxDuTiroir(c, plan, tiroir, dev.devise, Number(dev.decimales));
     for (const f of flux) {
@@ -78,6 +82,28 @@ export async function suivreLeTiroir(tx: Transaction, ent: string, changements: 
       await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, $3, $4, $5, socle.moi())`,
         [ent, s.id, f.nature, prefixe + f.cle, f.montant.toString()]);
     }
+  }
+}
+
+// (1.390.371) Un ticket mis sur le compte du client, payé un autre jour : l'argent entre dans le tiroir d'AUJOURD'HUI. Les
+// paiements de l'encaissement, et ceux d'un ticket de la session ouverte, sont déjà dans les espèces du Z (`calculerZ`) : seul
+// compte ici un paiement AJOUTÉ à un ticket d'une autre session. L'argent rendu (un règlement négatif) est dans `caisse.retour`.
+async function suivreUnTicket(tx: Transaction, ent: string, s: { id: string; jour: string }, c: ChangementLu, prefixe: string, plan: PlanDuDossier, tiroir: string, devise: string, decimales: number, auj: string) {
+  const paiements = (o: unknown) => (estObjet(o) && Array.isArray(o.payments) ? o.payments.filter(estObjet) as Json[] : []);
+  if (!estObjet(c.avant)) return;
+  const ici = (await tx.query(`select 1 from caisse.ticket t join ventes.piece p on p.id = t.piece where p.entreprise = $1 and p.ref_v10 = $2 and t.session = $3`, [ent, c.cle, s.id])).rowCount;
+  if (ici) return;
+  const avant = new Map(paiements(c.avant).map((p) => [texte(p.id), JSON.stringify(p)]));
+  const apres = new Map(paiements(c.apres).map((p) => [texte(p.id), p]));
+  for (const id of avant.keys()) if (!apres.has(id) || JSON.stringify(apres.get(id)) !== avant.get(id)) await tx.query('delete from caisse.sortie where session = $1 and origine = $2', [s.id, prefixe + id]);
+  for (const [id, p] of apres) {
+    if (!id || JSON.stringify(p) === avant.get(id)) continue;
+    const jour = texte(p.date);
+    const montant = enEntier(p.amount, 1, decimales);
+    if (montant <= 0n || !jour || jour < s.jour || jour > auj || compteDeTresorerie(plan, texte(p.accountId) || null, texte(p.method))?.id !== tiroir) continue;
+    // Changé sans avoir été noté dans cette session : un paiement de l'encaissement qu'on corrige, pas une entrée.
+    if (avant.has(id)) continue;
+    await tx.query(`insert into caisse.sortie (entreprise, session, nature, origine, montant, cree_par) values ($1, $2, 'vente', $3, $4, socle.moi())`, [ent, s.id, prefixe + id, (-montant).toString()]);
   }
 }
 

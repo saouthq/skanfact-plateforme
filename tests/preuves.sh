@@ -5512,7 +5512,7 @@ prouver "le commercial qui encaisse" serveur/caisse/gestes.ts \
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui', commercial: 'oui' } }," \
   "$TK"
 prouver "un ticket encaissé sans être payé en entier" serveur/v10/routes.ts \
-  "      if (paye !== depuisTexte(corps.netAPayer, dec)) throw" "      if (false) throw" \
+  "      if (paye + surCompte !== depuisTexte(corps.netAPayer, dec)) throw" "      if (false) throw" \
   "$TK"
 prouver "un ticket numéroté dans la série des factures" serveur/v10/dossier.ts \
   "  const prefixe = ticket ? 'TIC' : SERIE_V10[type] ?? 'FAC';" "  const prefixe = SERIE_V10[type] ?? 'FAC';" \
@@ -5938,7 +5938,7 @@ prouver "rendre un article à un autre prix que celui du ticket" serveur/caisse/
   " || !meme(l.unitPrice, t.unitPrice)" "" \
   "$CT"
 prouver "l'argent rendu qui n'est pas le net de l'avoir" serveur/caisse/retour.ts \
-  "if (rendu !== net || p.date" "if (p.date" \
+  "if (rendu !== aRendre || (corps" "if ((corps" \
   "$CT"
 prouver "rendre depuis un autre appareil que celui qui tient la caisse" serveur/caisse/retour.ts \
   "      if (s.appareil !== qui.appareil) throw new Refus('caisse.ouverte_ailleurs_retour'" "      if (false) throw new Refus('caisse.ouverte_ailleurs_retour'" \
@@ -5989,7 +5989,7 @@ prouver "un caissier qui remise au-delà du plafond sans responsable" serveur/v1
   "      if (remise && !(await estResponsable(tx, ent))) {" "      if (false) {" \
   "$CM"
 prouver "le ticket remisé qui ne porte pas le nom du responsable" serveur/v10/routes.ts \
-  "{ ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {}) }" "{ ...doc, payments: [] }" \
+  "{ ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {})," "{ ...doc, payments: []," \
   "$CM"
 prouver "le ticket remisé sans réseau qui ne s'enregistre pas" serveur/v10/routes.ts \
   "        if (p?.horsLigne) remiseSansAccord = true;
@@ -6013,7 +6013,7 @@ prouver "le ticket qui part sans sa remise" modules/socle/moteur/core-2.js \
   "discountRate: tauxRemise(o.remise) || 0," "discountRate: 0," \
   "$CMW"
 prouver "« Encaisser » qui ne demande pas le code avant le geste" modules/caisse/ecrans/entreprise/caisse.js \
-  '      if (remise > plafond && !responsable && !b.dataset.code) {' '      if (false) {' \
+  '      if ((remise > plafond || cr.accord) && !responsable && !b.dataset.code) {' '      if (false) {' \
   "$CMW"
 prouver "le code du responsable qui ne part pas avec le ticket" web/public/plateforme/pont.js \
   "...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });" "...(fait ? { poste: fait.poste } : {}) });" \
@@ -25866,16 +25866,16 @@ prouver 'le panier de la caisse garde le prix du catalogue' "$CORE2" \
   "l.unitPrice = p.prix; l.prixSource" "l.prixSource" \
   "$TP317b"
 prouver 'la caisse ne reprend pas les prix du client' modules/caisse/ecrans/entreprise/caisse.js \
-  "        C.prixDuPanier(data, s.panier, s.clientId, C.today());" "" \
+  "        C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());" "" \
   "$T317"
 prouver 'la tuile de la caisse dit le prix du catalogue' modules/caisse/ecrans/entreprise/caisse.js \
-  "lines: C.prixDuPanier(data, [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
+  "lines: C.prixDuPanier(avecClients(), [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
   "$T317"
 prouver 'la ligne du ticket ne dit pas d'\''où vient son prix' modules/caisse/ecrans/entreprise/caisse.js \
   "\${l.prixSource === 'liste' ? \` · prix «" "\${false ? \` · prix «" \
   "$T317"
 prouver 'choisir le client à la caisse ne redessine pas les tuiles' modules/caisse/ecrans/entreprise/caisse.js \
-  "close(); drawTicket(); drawArticles(); };" "close(); drawTicket(); };" \
+  "fenetreClient(() => { drawTicket(); drawArticles(); });" "fenetreClient(() => { drawTicket(); });" \
   "$T317"
 prouver 'le choix d'\''un article dit le prix du catalogue' "$APP1" \
   "const prixAffiche = c => enDevise(prixDuChoix(c));" "const prixAffiche = c => enDevise(c.unitPrice);" \
@@ -37620,6 +37620,35 @@ prouver $'V18G : la photo part en taille réelle' modules/caisse/pont/entreprise
 prouver $'V18H : la photo choisie ne s\'enregistre pas avec la fiche' modules/socle/ecrans/entreprise/app-1.js \
   $'if (photo) it.photo = photo; else delete it.photo;' $'' \
   $'la photo choisie dans la fiche remplace les initiales'
+
+# (1.390.371) La vente sur le compte du client (docs/caisse.md, « Sur le compte du client »).
+prouver $'V18I : le crédit au-delà de l\'encours sans accord' serveur/v10/routes.ts \
+  $'if (surCompte && !(await estResponsable(tx, ent))) {' $'if (false) {' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour'
+prouver $'V18J : un crédit sans client' serveur/v10/routes.ts \
+  $'if (typeof doc.clientId !== \'string\' || !doc.clientId) throw new Refus(\'caisse.credit_sans_client\');' $'' \
+  $'un paiement oublié n\'est jamais pris pour un crédit'
+prouver $'V18K : le règlement d\'un autre jour n\'entre pas dans le tiroir' serveur/caisse/sortie.ts \
+  $'      await suivreUnTicket(tx, ent, s, c, prefixe, plan, tiroir, dev.devise, Number(dev.decimales), auj);\n' $'' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour'
+prouver $'V18L : le règlement du même jour compté deux fois' serveur/caisse/sortie.ts \
+  $'  if (ici) return;\n' $'' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour'
+prouver $'V18M : un règlement renvoyé compte deux fois' serveur/caisse/compte.ts \
+  $'return { corps: { du: m(c.du), documents: [] } };' $'{ /* rien */ }' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour'
+prouver $'V18N : l\'article rendu rend de l\'argent jamais payé' serveur/caisse/retour.ts \
+  $'const aRendre = du <= 0n ? net : net > du ? net - du : 0n;' $'const aRendre = net;' \
+  $'un article rendu sur un ticket encore dû diminue la dette'
+prouver $'V18O : le caissier reçoit toute la fiche du client' serveur/caisse/compte.ts \
+  $'const GARDES = [\'name\', \'phone\',' $'const GARDES = [\'notes\', \'email\', \'name\', \'phone\',' \
+  $'Hédi prend à crédit, dépasse, puis paie un autre jour'
+prouver $'V18P : la caisse du caissier sans aucun client' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (clientsLus || !clientsCaches() || !bridge.clientsDeCaisse) return' $'if (true) return' \
+  $'trois pains sur le compte de Hédi'
+prouver $'V18Q : le ticket réimprimé montre un règlement d\'un autre jour' modules/socle/moteur/core-2.js \
+  $'const pris = round3(comptant + x.montant) <= Number(ca.comptant || 0) + 0.0005;' $'const pris = true;' \
+  $'garde ce qui reste dû, prend le délai du client'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

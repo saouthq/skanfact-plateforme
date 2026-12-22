@@ -218,7 +218,7 @@ body.dark .ct-pastille { background: hsl(var(--teinte, 175) 35% 22%); color: hsl
 .ct-apayer { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .ct-apayer span { font-size: 18px; font-weight: 600; color: var(--ct-texte2); }
 .ct-apayer b { font-size: 46px; font-weight: 800; letter-spacing: -1px; white-space: nowrap; }
-.ct-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.ct-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0; }
 .ct-corps .ct-mode { height: 64px; min-height: 64px; border-radius: 14px; font: inherit; font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center;
   gap: 10px; cursor: pointer; background: var(--ct-carte); color: var(--ct-encre); border: 2px solid var(--ct-trait-fort); padding: 0; }
 .ct-corps .ct-mode::before { content: ''; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #9aa6b8; box-sizing: border-box; }

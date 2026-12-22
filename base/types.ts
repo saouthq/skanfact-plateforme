@@ -272,6 +272,7 @@ export interface BaseDeDonnees {
     empreinte_poste: string | null;
     encaisse_le: Date | null;
     hors_ligne: Generated<boolean>;
+    sur_compte: Generated<bigint>;
   };
   'caisse.tiroir': {
     id: string;
@@ -283,6 +284,7 @@ export interface BaseDeDonnees {
     fait_par: string;
     approuve_par: string | null;
     cree_le: Generated<Date>;
+    mode: string | null;
   };
   'compta.annuel': {
     entreprise: string;

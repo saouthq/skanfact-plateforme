@@ -528,6 +528,31 @@ ordinateur », elles se gardent dans la réserve du navigateur pour le hors-lign
 
 Test : `tests/web/caisse-photos-1390-370.test.ts` ; preuves V18F à V18H.
 
+## Sur le compte du client (1.390.371, 22/12/2026)
+
+L'épicier note, le client paie à la fin du mois. Un ticket est une facture de la série des tickets : non payé, il est déjà dû
+dans les livres, la fiche du client et les relances. Il manquait le geste au comptoir.
+
+- **« Sur son compte »**, quatrième moyen de paiement : seul, ou pour le reste après des espèces ou une carte. Le ticket garde
+  `caisse.surCompte` (ce qui reste dû) et `caisse.comptant` ; son échéance est le délai de la fiche du client. Un paiement
+  oublié n'est jamais pris pour un crédit : le serveur exige que le ticket le dise, et au nom d'un client du dossier.
+- **Jusqu'où.** L'**encours autorisé** de la fiche (`creditLimit`, avec ce que le client doit déjà et ses bons non facturés).
+  Dedans, le caissier vend ; au-delà, ou sans encours fixé, le code d'un responsable présent. L'écran le dit avant de valider.
+- **« Encaisser ce qu'un client doit… »** (menu « ⋯ ») : son compte, ses pièces, tout ou une partie, un reçu à imprimer. Le
+  serveur solde les pièces les plus anciennes d'abord (factures comprises), jamais plus que ce qui est dû.
+- **Le tiroir.** Réglé en espèces, l'argent entre dans le tiroir de la session **du jour du règlement** : dans les espèces du Z
+  si le ticket est de la même session, sinon dans « Entré dans le tiroir hors ventes » (`suivreUnTicket`). Le Z dit ce qui est
+  parti sur le compte des clients, et nomme chaque règlement avec son moyen.
+- **Un article rendu** sur un ticket encore dû diminue la dette ; seul ce qui dépasse, donc déjà payé, se rend.
+- **Sans réseau**, pas de crédit : ce que le client doit ne se vérifie qu'au serveur.
+- **Le caissier et les clients.** Son rôle ne lit pas les fiches, et « Le client » de sa caisse n'en montrait **aucun**
+  (trouvé en testant cet écran). `GET /caisse/clients` lui donne le nom, le téléphone, la liste de prix et le délai, rien
+  d'autre ; un client choisi donne aussi son prix, comme chez la patronne.
+
+**À VÉRIFIER** avec un comptable : un ticket à crédit vaut-il facture pour un client assujetti, ou faut-il la lui établir.
+
+Tests : `tests/v10/caisse-compte-1390-371.test.ts`, `tests/web/caisse-compte-1390-371.test.ts` ; preuves V18I à V18Q.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)

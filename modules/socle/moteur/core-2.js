@@ -7059,6 +7059,8 @@
       if (!t.reste) return '';
     }
     const mode = o.mode || 'especes';
+    // (1.390.371) Sur le compte du client : il faut savoir qui doit.
+    if (mode === 'compte') return o.clientId ? '' : 'Choisis d\'abord le client : c\'est lui qui doit cette vente.';
     if (!MODES_CAISSE.some(m => m[0] === mode)) return 'Choisis le mode de paiement.';
     if (mode === 'especes' && !comptesDeCaisse(data).especes) return 'Aucun compte de caisse : crée-le pour que les espèces aillent dans le tiroir, pas à la banque.';
     if (mode !== 'especes' && !comptesDeCaisse(data).banque) return MOTIF_SANS_BANQUE;
@@ -7087,16 +7089,19 @@
     const verses = (o.verses || []).filter(v => Number(v.montant) > 0);
     const t = totauxDuPanier(ls, co, { recu: o.recu, remise: o.remise, verses });
     // Chaque paiement est un règlement du ticket, dans l'ordre où le client l'a donné ; le dernier couvre le reste.
-    const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)) })).concat(t.reste > 0 || !verses.length ? [{ mode, montant: t.reste }] : []);
+    // (1.390.371) « Sur son compte » : le reste n'est pas un paiement, le client le doit ; le ticket prend l'échéance de sa fiche.
+    const surCompte = mode === 'compte' ? t.reste : 0;
+    const parts = verses.map(v => ({ mode: v.mode, montant: round3(Number(v.montant)) })).concat(!surCompte && (t.reste > 0 || !verses.length) ? [{ mode, montant: t.reste }] : []);
     const maintenant = o.maintenant || Date.now();
     const doc = {
-      id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour, dueDate: jour,
+      id: uid(), type: 'facture', ticket: true, prixTtc: true, number: nextNumber(data, 'ticket', jour), date: jour,
+      dueDate: surCompte ? echeancePour(jour, ((data || {}).clients || []).find(c => c.id === o.clientId), co) : jour,
       clientId: o.clientId || '', subject: '', reference: '', lines: ls, discountRate: tauxRemise(o.remise) || 0,
       applyStamp: !!co.caisseTimbre, stampFee: co.caisseTimbre ? (Number(co.stampFee) || 0) : 0,
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
       // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
-      caisse: { mode: parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
+      caisse: { ...(surCompte ? { surCompte, comptant: t.verse } : {}), mode: surCompte && !parts.length ? 'compte' : surCompte || parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
       payments: parts.map(p => ({ id: uid(), date: jour, amount: p.montant, method: p.mode, accountId: compteDuMode(data, p.mode) || '', reference: '', note: 'Encaissé en caisse' }))
     };
     return doc;
@@ -7104,10 +7109,17 @@
   // Comment un ticket a été payé : ses paiements (jamais l'argent rendu plus tard sur un retour, un règlement négatif), et
   // leur nom (« Espèces + Carte »). Le ticket d'avant la 1.390.367 n'en a qu'un.
   function paiementsDuTicket(d) {
-    const p = ((d || {}).payments || []).filter(x => Number(x.amount) > 0).map(x => ({ mode: x.method, montant: Number(x.amount) }));
+    let p = ((d || {}).payments || []).filter(x => Number(x.amount) > 0).map(x => ({ mode: x.method, montant: Number(x.amount) }));
+    // (1.390.371) Un ticket mis sur le compte : ce que le client a réglé PLUS TARD n'est pas un paiement de ce ticket-là.
+    const ca = (d || {}).caisse || {};
+    if (Number(ca.surCompte) > 0) {
+      let comptant = 0;
+      p = p.filter(x => { const pris = round3(comptant + x.montant) <= Number(ca.comptant || 0) + 0.0005; if (pris) comptant = round3(comptant + x.montant); return pris; });
+      return p.concat([{ mode: 'compte', montant: Number(ca.surCompte) }]);
+    }
     return p.length ? p : [{ mode: ((d || {}).caisse || {}).mode || '', montant: null }];
   }
-  const nomDuMode = m => (MODES_CAISSE.find(x => x[0] === m) || PAYMENT_METHODS.find(x => x[0] === m) || [null, ''])[1];
+  const nomDuMode = m => m === 'compte' ? 'Sur son compte' : (MODES_CAISSE.find(x => x[0] === m) || PAYMENT_METHODS.find(x => x[0] === m) || [null, ''])[1];
   function nomDuPaiement(d) { return [...new Set(paiementsDuTicket(d).map(p => nomDuMode(p.mode)).filter(Boolean))].join(' + '); }
   const enEspeces = d => paiementsDuTicket(d).some(p => p.mode === 'especes');
   // Les tickets d'un jour, et ce que le tiroir doit contenir le soir : le bilan de fin de journée
@@ -7119,8 +7131,9 @@
     const tickets = docs.filter(d => estTicket(d) && d.date === j && d.status !== 'brouillon');
     const parMode = {};
     MODES_CAISSE.forEach(m => { parMode[m[0]] = 0; });
-    let total = 0, articles = 0, tva = 0;
+    let total = 0, articles = 0, tva = 0, surCompte = 0;
     tickets.forEach(d => {
+      surCompte += Number((d.caisse || {}).surCompte) || 0;
       const t = computeTotals(d, company);
       total += t.netToPay; tva += t.totalVAT;
       articles += (d.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
@@ -7144,7 +7157,7 @@
     const avoirs = docs.filter(d => d.type === 'avoir' && d.date === j && d.status !== 'brouillon' && idsTickets.has(d.creditOf));
     let retoursTtc = 0, retoursTva = 0;
     avoirs.forEach(a => { const t = computeTotals(a, company); retoursTtc += t.netToPay; retoursTva += t.totalVAT; });
-    return { jour: j, nombre: tickets.length, total: round3(total), tva: round3(tva), articles: round3(articles),
+    return { jour: j, nombre: tickets.length, total: round3(total), tva: round3(tva), articles: round3(articles), surCompte: round3(surCompte),
       parMode, rembourse, especes: parMode.especes, tiroir, tickets,
       retours: avoirs.length, retoursTtc: round3(retoursTtc), avoirs: avoirs.map(a => a.number || ''),
       net: round3(round3(total) - round3(retoursTtc)), tvaNette: round3(round3(tva) - round3(retoursTva)) };
@@ -7176,7 +7189,9 @@
     const tous = (z || {}).tiroir || [];
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
     return {
-      argent: tous.filter(g => g.nature !== 'ouverture').map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
+      reglements: tous.filter(g => g.nature === 'reglement').map(g => ({ texte: `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
+      argent: tous.filter(g => g.nature !== 'ouverture' && g.nature !== 'reglement').map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
       ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
     };
   }
@@ -7210,9 +7225,13 @@
       lignes.push({ itemId: l.itemId || '', label: l.label, unit: l.unit || '', qty: q, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ...(Number(l.discount) ? { discount: l.discount } : {}), ligneTicket: r.i });
     });
     if (!lignes.length) return { ok: false, motif: 'Choisis au moins un article à rendre.' };
+    // (1.390.371) Un ticket que le client doit encore : l'avoir diminue d'abord sa dette, seul ce qui dépasse se rend.
+    const du = invoiceBalance(ticket, data, co).remaining;
+    const net = computeTotals({ type: 'avoir', ...(ticket.prixTtc === true ? { prixTtc: true } : {}), discountRate: Number(ticket.discountRate) || 0, lines: lignes, applyStamp: false, regimeTva: ticket.regimeTva || regimeOf(co).id, currency: ticket.currency || co.currency }, co).netToPay;
+    const argent = du > 0 ? round3(Math.max(0, net - du)) : net;
     // Le compte d'où sort l'argent rendu, AVANT de prendre le numéro de l'avoir (6.0.0) : sans lui,
     // un avoir numéroté partirait sans que l'argent sorte d'aucun compte.
-    if (!compteDuMode(data, mode)) return { ok: false, motif: mode === 'especes' ? 'Aucun compte de caisse : crée la caisse, ou rends l\'argent par carte ou par chèque.' : MOTIF_SANS_BANQUE };
+    if (argent && !compteDuMode(data, mode)) return { ok: false, motif: mode === 'especes' ? 'Aucun compte de caisse : crée la caisse, ou rends l\'argent par carte ou par chèque.' : MOTIF_SANS_BANQUE };
     const maintenant = o.maintenant || Date.now();
     const avoir = {
       id: uid(), type: 'avoir', number: nextNumber(data, 'avoir', jour), status: 'émis', date: jour, dueDate: '',
@@ -7224,8 +7243,8 @@
       payments: [], createdAt: maintenant, issuedTs: maintenant
     };
     const montant = computeTotals(avoir, co).netToPay;
-    const paiement = { id: uid(), date: jour, amount: -montant, method: mode, accountId: compteDuMode(data, mode), reference: avoir.number, note: `Rendu sur le ticket ${ticket.number}` };
-    return { ok: true, avoir, paiement, montant };
+    const paiement = !argent ? null : { id: uid(), date: jour, amount: -argent, method: mode, accountId: compteDuMode(data, mode), reference: avoir.number, note: `Rendu sur le ticket ${ticket.number}` };
+    return { ok: true, avoir, paiement, montant, argent };
   }
   // L'heure d'un ticket : l'instant de l'encaissement, dans l'heure LOCALE du comptoir (un instant se
   // lit dans le calendrier de l'utilisateur, règle 5.2.3).
@@ -7293,6 +7312,20 @@
       <div class="c">${escapeHtml(pied).replace(/\n/g, '<br>')}</div>
     </body></html>`;
   }
+  // (1.390.371) Le reçu d'un client qui règle son compte au comptoir, sur la même bande que le ticket.
+  function recuDeCompteHtml(r, company) {
+    const co = company || {}, m = v => money(Number(v), co.currency), largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
+    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu de ${escapeHtml(r.nom)}</title><style>
+      @page { size: ${largeur}mm auto; margin: 0; } html, body { margin: 0; background: #fff; color: #000; }
+      body { width: ${largeur}mm; padding: 4mm 3.5mm 6mm; font: 12px/1.45 "Helvetica Neue", Arial, sans-serif; box-sizing: border-box; }
+      .c { text-align: center; } .co { font-weight: 700; font-size: 14px; } hr { border: 0; border-top: 1px dashed #000; margin: 2.5mm 0; }
+      table { width: 100%; border-collapse: collapse; } td.r { text-align: right; white-space: nowrap; } .tot td { font-weight: 700; font-size: 14px; }
+    </style></head><body><div class="c co">${escapeHtml(co.name || '')}</div>${co.matricule ? `<div class="c">MF ${escapeHtml(matriculeLisible(co.matricule))}</div>` : ''}
+      <hr><div class="c"><b>Reçu</b></div><div>Le ${escapeHtml(fmtDate(r.date))}, de ${escapeHtml(r.nom)}</div><hr>
+      <table><tr class="tot"><td>Reçu ${escapeHtml(r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque')}</td><td class="r">${m(r.montant)}</td></tr>
+        ${(r.pieces || []).length ? `<tr><td colspan="2">Pour ${escapeHtml(liste(r.pieces))}</td></tr>` : ''}
+        <tr><td>Reste dû</td><td class="r">${m(r.reste)}</td></tr></table></body></html>`;
+  }
   // Le bilan de la journée, sur la même bande de papier : ce que le tiroir doit contenir.
   // (plateforme, brique 126) Le Z imprimé : la même bande que le ticket et le bilan (80 ou 58 mm). Ses chiffres sont
   // ceux que le serveur a figés à la fermeture, en texte : rien ne se recompte ici.
@@ -7328,6 +7361,8 @@
       <hr>
       <table>
         ${Object.entries(z.parMode || {}).map(([k, v]) => ligne(MODES[k] || escapeHtml(k), m(v))).join('')}
+        ${Number(z.surCompte) ? ligne('Sur le compte des clients (non payé)', m(z.surCompte)) : ''}
+        ${tiroir.reglements.map(g => ligne(`${escapeHtml(g.texte)} (${escapeHtml(g.qui)})`, m(g.montant))).join('')}
         ${Object.entries(z.rendu || {}).map(([k, v]) => ligne(`Rendu (${(MODES[k] || escapeHtml(k)).toLowerCase()})`, `− ${m(v)}`)).join('')}
       </table>
       <hr>
@@ -7373,6 +7408,7 @@
       </table>
       <hr>
       <table>${MODES_CAISSE.map(([k, l]) => `<tr><td>${l}</td><td class="r">${m(bilan.parMode[k] || 0)}</td></tr>`).join('')}
+        ${bilan.surCompte ? `<tr><td>Sur le compte des clients</td><td class="r">${m(bilan.surCompte)}</td></tr>` : ''}
         ${bilan.rembourse ? `<tr><td>Dont remboursé</td><td class="r">− ${m(bilan.rembourse)}</td></tr>` : ''}</table>
       <hr>
       ${bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
@@ -8127,7 +8163,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, paiementsDuTicket, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

@@ -16,6 +16,7 @@ import { Refus } from '../erreurs.ts';
 import { correspond } from '../mot-de-passe.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { tracer } from '../trace.ts';
+import { resteAvant } from '../ventes/porte.ts';
 import { DECIMALES } from '../ventes/pieces.ts';
 import { appliquer, emettreDepuisV10 } from '../v10/dossier.ts';
 import { mesRoles } from '../v10/droits.ts';
@@ -57,11 +58,11 @@ export async function codeDuResponsable(tx: Transaction, entreprise: string, rsp
 }
 
 export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string) => Promise<{ id: string; appareil: string; appareil_nom: string; qui: string } | undefined>): Route<never> {
-  const route: Route<{ ticket: string; avoir: Record<string, unknown>; rang: number | null; netAPayer: string; paiement: Record<string, unknown>; responsable?: { utilisateur: string; code: string } | undefined }> = {
+  const route: Route<{ ticket: string; avoir: Record<string, unknown>; rang: number | null; netAPayer: string; paiement?: Record<string, unknown> | undefined; responsable?: { utilisateur: string; code: string } | undefined }> = {
     methode: 'POST', chemin: '/entreprises/:entreprise/dossier-v10/rendre', geste: 'caisse.ticket.rendre',
     corps: z.object({
       ticket: z.string().min(1).max(200), avoir: z.record(z.string(), contenu), rang: z.number().int().min(0).nullable(),
-      netAPayer: z.string().regex(/^\d+(\.\d+)?$/), paiement: z.record(z.string(), contenu),
+      netAPayer: z.string().regex(/^\d+(\.\d+)?$/), paiement: z.record(z.string(), contenu).optional(),
       responsable: z.object({ utilisateur: z.uuid(), code: z.string().trim().max(20) }).optional(),
     }),
     traiter: async ({ params, corps, qui }, tx) => {
@@ -107,16 +108,20 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
         }
       }
 
-      // L'argent rendu : le net de l'avoir, sorti du compte du mode choisi, ce jour.
-      const p = corps.paiement;
-      const mode = String(p.method ?? '');
+      // L'argent rendu : le net de l'avoir, sorti du compte du mode choisi, ce jour. (1.390.371) Sur un ticket que le client doit
+      // encore, l'avoir diminue d'abord sa dette : seul ce qui dépasse se rend, et rien si le ticket n'était pas payé.
+      const p = corps.paiement ?? {};
+      const mode = corps.paiement ? String(p.method ?? '') : 'especes';
       if (!['especes', 'carte', 'cheque'].includes(mode)) throw new Refus('caisse.retour_mode');
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const net = depuisTexte(corps.netAPayer, dec);
+      const pieceDuTicket = (await tx.query(`select id from ventes.piece where entreprise = $1 and ref_v10 = $2`, [ent, corps.ticket])).rows[0]?.id as string | undefined;
+      const du = pieceDuTicket ? BigInt(await resteAvant(tx, ent, pieceDuTicket)) : 0n;
+      const aRendre = du <= 0n ? net : net > du ? net - du : 0n;
       let rendu: bigint;
-      try { rendu = -depuisTexte(nombreEnTexte(p.amount), dec); } catch { rendu = -1n; }
-      if (rendu !== net || p.date !== aujourdhuiATunis() || typeof p.id !== 'string' || !p.id) throw new Refus('caisse.retour_paiement', { valeurs: { net: corps.netAPayer } });
-      const compte = (await tx.query(`select 1 from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2`, [ent, String(p.accountId ?? '')])).rowCount;
+      try { rendu = corps.paiement ? -depuisTexte(nombreEnTexte(p.amount), dec) : 0n; } catch { rendu = -1n; }
+      if (rendu !== aRendre || (corps.paiement && (rendu === 0n || p.date !== aujourdhuiATunis() || typeof p.id !== 'string' || !p.id))) throw new Refus('caisse.retour_paiement', { valeurs: { net: versTexte(aRendre, dec) } });
+      const compte = !corps.paiement || (await tx.query(`select 1 from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2`, [ent, String(p.accountId ?? '')])).rowCount;
       if (!compte) throw new Refus('caisse.retour_compte');
 
       // Le code d'un responsable, quand celui qui rend n'en est pas un (03 § 2.1).
@@ -140,14 +145,14 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
       await tx.query(`insert into caisse.retour (piece, entreprise, session, ticket, montant, mode, fait_par, approuve_par)
         select a.id, a.entreprise, $3, t.id, $4, $5, socle.moi(), $6 from ventes.piece a, ventes.piece t
          where a.entreprise = $1 and a.ref_v10 = $2 and t.entreprise = $1 and t.ref_v10 = $7`,
-      [ent, String(av.id), s.id, net.toString(), mode, approuvePar?.id ?? null, corps.ticket]);
+      [ent, String(av.id), s.id, rendu.toString(), mode, approuvePar?.id ?? null, corps.ticket]);
 
       // L'argent rendu, sur le ticket (comme la v10) : son règlement négatif, tenu par le serveur.
       const paiements = Array.isArray(tk.contenu.payments) ? tk.contenu.payments as unknown[] : [];
-      const ticket = { ...tk.contenu, payments: [...paiements, { ...p, reference: r.numero }] };
+      const ticket = { ...tk.contenu, payments: corps.paiement ? [...paiements, { ...p, reference: r.numero }] : paiements };
       const [ecrit] = await appliquer(tx, ent, qui.utilisateur, [{ collection: 'documents', cle: corps.ticket, rang: tk.rang, revision: Number(tk.revision), contenu: ticket }], { serveur: true });
       await tracer(tx, ent, 'caisse.ticket.rendre', { type: 'piece_v10', id: null }, null,
-        { ticket: numero, avoir: r.numero, rendu: versTexte(net, dec), mode, ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) });
+        { ticket: numero, avoir: r.numero, rendu: versTexte(rendu, dec), mode, ...(approuvePar ? { approuvePar: approuvePar.nom } : {}) });
       return { corps: { avoir: { contenu: r.contenu, revision: r.revision }, ticket: { contenu: ticket, revision: ecrit?.revision ?? Number(tk.revision) + 1 }, numero: r.numero } };
     },
   };

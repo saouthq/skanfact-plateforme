@@ -49,7 +49,7 @@
       manquent = manquent.filter((a) => !photosLues.has(String(a.photo)));
     }
     if (manquent.length) {
-      const lues = await w.Socle.porte('pont').appel('GET', `/caisse/photos?articles=${manquent.map((a) => encodeURIComponent(a.id)).join(',')}`).catch(() => ({ photos: [] }));
+      const lues = await appel('GET', `/caisse/photos?articles=${manquent.map((a) => encodeURIComponent(a.id)).join(',')}`).catch(() => ({ photos: [] }));
       for (const l of lues.photos) {
         const adresse = `data:${l.type};base64,${l.contenu}`;
         photosLues.set(l.photo, adresse);
@@ -57,6 +57,32 @@
       }
     }
     return Object.fromEntries(avec.filter((a) => photosLues.has(String(a.photo))).map((a) => [a.photo, photosLues.get(String(a.photo))]));
+  };
+  /** @type {(methode: string, chemin: string, corps?: unknown) => Promise<any>} */
+  const appel = (methode, chemin, corps) => w.Socle.porte('pont').appel(methode, chemin, corps);
+  Object.assign(w.skanfact, {
+    // (1.390.369) L'argent mis ou pris dans le tiroir, et le tiroir ouvert sans vente ; le relevé en cours de journée (X).
+    mouvementTiroir: async (/** @type {any} */ o) => {
+      const r = await appel('POST', '/caisse/tiroir', o);
+      await w.skanfact.tenirMouvement(r.mouvement);
+      return r;
+    },
+    releveX: async () => (await appel('GET', '/caisse/x')).x,
+    // Les Z passés (brique 126), par pages : `avant`, la `suite` de la page précédente.
+    listeZ: async (/** @type {string | undefined} */ avant) => appel('GET', `/caisse/z${avant ? `?avant=${encodeURIComponent(avant)}` : ''}`),
+    responsables: async () => (await appel('GET', '/caisse/responsables')).responsables,
+    poserCodeResponsable: async (/** @type {string} */ code) => appel('PUT', '/caisse/code-responsable', { code }),
+    caissiers: async () => (await appel('GET', '/caisse/caissiers')).caissiers,
+    poserCodeCaisse: async (/** @type {string} */ code) => appel('PUT', '/caisse/mon-code', { code }),
+  });
+  // (1.390.371 ; docs/caisse.md, « Sur le compte du client ») Ce qu'un client doit, et l'encaisser au comptoir : le serveur
+  // répartit sur ses pièces les plus anciennes, l'écran reçoit celles qui ont changé.
+  w.skanfact.clientsDeCaisse = async () => JSON.parse(JSON.stringify(await appel('GET', '/caisse/clients')), (_, x) => (x && typeof x === 'object' && '~n' in x ? Number(x['~n']) : x));
+  w.skanfact.compteClient = async (/** @type {string} */ client) => appel('GET', `/caisse/compte/${encodeURIComponent(client)}`);
+  w.skanfact.reglerCompte = async (/** @type {string} */ client, /** @type {{ id: string, montant: string, mode: string }} */ o) => {
+    const r = await appel('POST', `/caisse/compte/${encodeURIComponent(client)}/regler`, o);
+    await w.skanfact.tenirDocuments(r.documents);
+    return { du: r.du, pieces: r.documents.map((/** @type {any} */ d) => d.numero) };
   };
   /** @param {unknown} x */
   const esc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

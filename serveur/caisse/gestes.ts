@@ -31,6 +31,11 @@ export const GESTES_CAISSE: Geste[] = [
   // sort, et l'ouverture, avec le code d'un responsable présent.
   { code: 'caisse.tiroir', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
+  // Le compte d'un client (1.390.371) : ce qu'il doit, pour lui vendre à crédit, et l'encaisser au comptoir.
+  { code: 'caisse.compte.voir', module: 'caisse', horsCle: true, ecrit: false,
+    roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
+  { code: 'caisse.compte.regler', module: 'caisse', horsCle: true, ecrit: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
   // Voir la caisse, sa session et ses Z (03 § 2.1 : la comptabilité interne et la lecture voient).
   { code: 'caisse.voir', module: 'caisse', ecrit: false,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui', comptabilite_interne: 'voir', lecture: 'voir' } },

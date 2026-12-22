@@ -38,11 +38,11 @@ type Outils = {
 // Les gestes du tiroir d'une session, pour le relevé et le Z. Un mouvement supprimé ou changé ensuite dans la Trésorerie se
 // lit à son montant d'aujourd'hui (celui que le Z compte), ou ne se lit plus : la liste dit toujours le total du Z.
 export async function gestesDuTiroir(tx: Transaction, session: string) {
-  return (await tx.query(`select g.nature, abs(s.montant)::text montant, g.motif, f.nom qui, a.nom approuve, g.cree_le le
+  return (await tx.query(`select g.nature, coalesce(abs(s.montant), g.montant)::text montant, g.motif, g.mode, f.nom qui, a.nom approuve, g.cree_le le
       from caisse.tiroir g join socle.utilisateur f on f.id = g.fait_par left join socle.utilisateur a on a.id = g.approuve_par
       left join caisse.sortie s on s.session = g.session and left(s.origine, length('movements/tiroir-' || g.id || '#')) = 'movements/tiroir-' || g.id || '#'
-     where g.session = $1 and (g.nature = 'ouverture' or s.id is not null) order by g.cree_le, g.id`, [session])).rows as
-    { nature: NatureDuTiroir; montant: string | null; motif: string; qui: string; approuve: string | null; le: Date }[];
+     where g.session = $1 and (g.nature in ('ouverture', 'reglement') or s.id is not null) order by g.cree_le, g.id`, [session])).rows as
+    { nature: NatureDuTiroir | 'reglement'; montant: string | null; motif: string; mode: string | null; qui: string; approuve: string | null; le: Date }[];
 }
 
 export function routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir }: Outils): Route<never> {

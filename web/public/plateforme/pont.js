@@ -559,14 +559,15 @@
     ? Object.fromEntries(Object.keys(v).sort().map((c) => [c, trier(/** @type {any} */ (v)[c])])) : v);
   /** @param {string} t */
   const sha256 = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((o) => o.toString(16).padStart(2, '0')).join('');
+  // Un objet que le serveur vient d'écrire : l'écran le tient pour vu, à sa révision.
+  /** @param {string} collection @param {{ cle: string, contenu: any, rang: number | null, revision: number }} x */
+  const tenir = (collection, x) => { const k = `${collection}\u0000${x.cle}`; vu.set(k, { json: JSON.stringify(x.contenu), rang: x.rang, revision: x.revision }); base.set(k, x.revision); };
   // Un mouvement que le serveur pose dans le dossier (l'écart du Z, 1.82.0 ; l'argent du tiroir, 1.390.369) : il rejoint ce que
   // l'écran tient, sinon la Trésorerie gardait l'ancien solde de la caisse jusqu'au rechargement de la page.
   /** @param {any} mouvement */
   async function tenirMouvement(mouvement) {
     if (!mouvement) return;
-    const k = `movements\u0000${mouvement.cle}`;
-    vu.set(k, { json: JSON.stringify(mouvement.contenu), rang: mouvement.rang, revision: mouvement.revision });
-    base.set(k, mouvement.revision);
+    tenir('movements', mouvement);
     const d = /** @type {any} */ (window).__data;
     if (d && Array.isArray(d.movements) && !d.movements.some((/** @type {any} */ m) => m && m.id === mouvement.contenu.id)) d.movements.push(decoder(mouvement.contenu));
     await garderLaCopieMaintenant();
@@ -1332,7 +1333,6 @@
       dessiner: (/** @type {HTMLElement} */ el, /** @type {any} */ o) => /** @type {any} */ (window).SkanAcces.panneau(el, o),
     },
     // L'application de bureau (brique 138) : l'impression par l'agent local, seulement quand il est là.
-    // (Posée par modules/caisse/pont/entreprise.js, assemblé à la suite.)
     lienClient,
     ajouterLien,
     sansPieceJointe,
@@ -1508,6 +1508,9 @@
       if (enCours) await enCours;
       const decimales = !doc.currency || doc.currency === 'DT' || doc.currency === 'TND' ? 3 : 2;
       const net = Number(netAPayer).toFixed(decimales);
+      // (1.390.371) Ce qu'un client doit déjà ne se vérifie qu'au serveur : une vente sur son compte ne se garde pas sans réseau.
+      const aCredit = !!(doc.caisse && doc.caisse.surCompte), SANS_RESEAU_CREDIT = 'Sans réseau, une vente ne se met pas sur le compte d\'un client : encaisse-la, ou attends le réseau. Rien n\'a été vendu.';
+      if (aCredit && !navigator.onLine) throw new Error(SANS_RESEAU_CREDIT);
       const k = `documents\u0000${doc.id}`;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
       const rang = Array.isArray(liste) ? liste.length : null;
@@ -1515,6 +1518,7 @@
       const document = JSON.parse(JSON.stringify(encoder(doc)));
       // Des tickets attendent encore le réseau : celui-ci part après eux, jamais avant.
       if (fileTickets.length) await remettreTickets();
+      if (aCredit && fileTickets.length) throw new Error(SANS_RESEAU_CREDIT);
       const fait = numerotation ? await faireTicket(document, net) : null;
       try {
         if (fileTickets.length) throw Object.assign(new Error('hors ligne'), { horsLigne: true });
@@ -1526,6 +1530,7 @@
         return decoder(r.contenu);
       } catch (e) {
         if (!(/** @type {any} */ (e).horsLigne)) throw e;
+        if (aCredit) throw new Error('La connexion a coupé pendant l\'envoi : au retour du réseau, regarde « Tickets du jour » avant de recommencer cette vente.', { cause: e });
         // Sans réseau : sur « mon ordinateur », sur le poste qui tient la caisse, et 7 jours au plus sans le serveur.
         const refus = !poste.garde() ? 'Sans réseau, la caisse n\'encaisse que sur « mon ordinateur » (la session gardée sur cet appareil) : rien n\'a été vendu. Réessaie au retour du réseau.'
           : !fait ? 'Sans réseau, la caisse n\'encaisse que sur l\'appareil qui la tient, ouverte avant la coupure : rien n\'a été vendu. Réessaie au retour du réseau.'
@@ -1565,38 +1570,33 @@
       await tenirMouvement(r.mouvement);
       return r;
     },
-    // (1.390.369) L'argent mis ou pris dans le tiroir, et le tiroir ouvert sans vente ; le relevé en cours de journée (X).
-    mouvementTiroir: async (/** @type {any} */ o) => {
-      const r = await appel('POST', '/caisse/tiroir', o);
-      await tenirMouvement(r.mouvement);
-      return r;
+    // (1.390.371) Des pièces que le serveur vient de changer (le compte d'un client réglé à la caisse) : l'écran les tient.
+    tenirMouvement,
+    tenirDocuments: async (/** @type {any[]} */ liste) => {
+      const d = /** @type {any} */ (window).__data;
+      for (const x of liste) {
+        tenir('documents', x);
+        const i = d && Array.isArray(d.documents) ? d.documents.findIndex((/** @type {any} */ y) => y && y.id === x.cle) : -1;
+        if (i >= 0) d.documents[i] = decoder(x.contenu);
+      }
+      await garderLaCopieMaintenant();
     },
-    releveX: async () => (await appel('GET', '/caisse/x')).x,
-    // Les Z passés (brique 126), par pages : `avant`, la `suite` de la page précédente.
-    listeZ: async (/** @type {string | undefined} */ avant) => appel('GET', `/caisse/z${avant ? `?avant=${encodeURIComponent(avant)}` : ''}`),
     // Le retour à la caisse (brique 124 ; docs/caisse.md, T1 à T5) : le serveur numérote l'avoir, rend l'argent sur le
     // ticket et le compte au Z ; un caissier y joint le code d'un responsable présent. Il faut le réseau.
-    responsables: async () => (await appel('GET', '/caisse/responsables')).responsables,
-    poserCodeResponsable: async (/** @type {string} */ code) => appel('PUT', '/caisse/code-responsable', { code }),
     rendreTicket: async (/** @type {any} */ ticket, /** @type {any} */ avoir, /** @type {any} */ paiement, /** @type {number} */ montant, /** @type {any} */ responsable) => {
       if (enCours) await enCours;
       const decimales = !avoir.currency || avoir.currency === 'DT' || avoir.currency === 'TND' ? 3 : 2;
       const liste = /** @type {any} */ (window).__data && /** @type {any} */ (window).__data.documents;
       const rang = Array.isArray(liste) ? liste.length : null;
       const r = await appel('POST', '/dossier-v10/rendre', { ticket: ticket.id, avoir: encoder(avoir), rang,
-        netAPayer: Number(montant).toFixed(decimales), paiement: encoder(paiement), ...(responsable ? { responsable } : {}) });
-      for (const [cle, x] of [[ticket.id, r.ticket], [avoir.id, r.avoir]]) {
-        const k = `documents\u0000${cle}`;
-        vu.set(k, { json: JSON.stringify(x.contenu), rang: cle === avoir.id ? rang : vu.get(k)?.rang ?? null, revision: x.revision });
-        base.set(k, x.revision);
-      }
+        netAPayer: Number(montant).toFixed(decimales), ...(paiement ? { paiement: encoder(paiement) } : {}), ...(responsable ? { responsable } : {}) });
+      tenir('documents', { cle: ticket.id, ...r.ticket, rang: vu.get(`documents\u0000${ticket.id}`)?.rang ?? null });
+      tenir('documents', { cle: avoir.id, ...r.avoir, rang });
       await garderLaCopieMaintenant();
       return { avoir: decoder(r.avoir.contenu), ticket: decoder(r.ticket.contenu), numero: r.numero };
     },
     // Changer de caissier (brique 123 ; docs/caisse.md, R1 à R5) : chacun pose son code à 4 chiffres ; sur le poste de la
     // caisse, le suivant le tape et prend la main. Ce qui attend le réseau part d'abord : sinon, il partirait sous son nom.
-    caissiers: async () => (await appel('GET', '/caisse/caissiers')).caissiers,
-    poserCodeCaisse: async (/** @type {string} */ code) => appel('PUT', '/caisse/mon-code', { code }),
     relayerCaisse: async (/** @type {string} */ utilisateur, /** @type {string} */ code) => {
       if (fileTickets.length) await remettreTickets();
       if (fileTickets.length || attenteGardee || enCours) {

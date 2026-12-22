@@ -23,6 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
+import { creditAuDela } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -201,10 +202,20 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // Le paiement fait le total, au millime (le reçu et le rendu restent sur le ticket, `caisse`).
       const dec = (corps.netAPayer.split('.')[1] ?? '').length;
       const paye = paiements.reduce((s, p) => s + depuisTexte(nombreEnTexte(p.amount), dec), 0n);
-      if (paye !== depuisTexte(corps.netAPayer, dec)) throw new Refus('caisse.paiement_manquant', { valeurs: { paye: versTexte(paye, dec), total: corps.netAPayer } });
+      // (1.390.371 ; docs/caisse.md, « Sur le compte du client ») Ce qui n'est pas payé au comptoir reste dû par un client
+      // NOMMÉ, et l'écran le dit (`caisse.surCompte`) : un paiement oublié n'est jamais pris pour un crédit.
+      const caisse = (doc.caisse && typeof doc.caisse === 'object' ? doc.caisse : {}) as Record<string, unknown>;
+      const surCompte = caisse.surCompte === undefined || caisse.surCompte === null ? 0n : depuisTexte(nombreEnTexte(caisse.surCompte), dec);
+      if (surCompte !== 0n) {
+        if (corps.poste?.horsLigne) throw new Refus('caisse.credit_hors_ligne');
+        if (typeof doc.clientId !== 'string' || !doc.clientId) throw new Refus('caisse.credit_sans_client');
+        const reste = depuisTexte(corps.netAPayer, dec) - paye;
+        if (surCompte < 0n || surCompte !== reste) throw new Refus('caisse.credit_faux', { valeurs: { credit: versTexte(surCompte, dec), reste: versTexte(reste, dec) } });
+      }
+      if (paye + surCompte !== depuisTexte(corps.netAPayer, dec)) throw new Refus('caisse.paiement_manquant', { valeurs: { paye: versTexte(paye, dec), total: corps.netAPayer } });
       // (1.390.367) Payé en plusieurs fois, chaque part est un vrai paiement : jamais négative, d'un moyen que la caisse connaît
       // (une part négative en espèces compensée par une carte fausserait le tiroir sans changer le total).
-      if (!corps.poste?.horsLigne && paiements.length > 1 && paiements.some((x) => depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || !['especes', 'carte', 'cheque'].includes(String(x.method)))) {
+      if (!corps.poste?.horsLigne && (paiements.length > 1 || surCompte) && paiements.some((x) => depuisTexte(nombreEnTexte(x.amount), dec) <= 0n || !['especes', 'carte', 'cheque'].includes(String(x.method)))) {
         throw new Refus('caisse.paiement_part');
       }
       // La caisse ouverte sur CET appareil (brique 116) : un ticket ne s'encaisse que là (une caisse, un appareil).
@@ -252,6 +263,16 @@ export function routesV10(ctx: Contexte): Route<never>[] {
           remiseCaisse = { taux: remise.taux, approuvePar: v.approuvePar.nom };
         }
       }
+      // Le crédit : dans l'encours autorisé de la fiche du client, le caissier vend ; au-delà, un responsable présent l'approuve.
+      let creditCaisse: { approuvePar: string } | null = null;
+      if (surCompte && !(await estResponsable(tx, ent))) {
+        const au = await creditAuDela(tx, ent, String(doc.clientId), surCompte, dec);
+        if (au) {
+          const v = await codeDuResponsable(tx, ent, corps.responsable, qui.appareil, { sans: au.motif, inconnu: 'caisse.credit_responsable_inconnu', faux: 'caisse.remise_code_faux', valeurs: au.valeurs });
+          if ('reponse' in v) return v.reponse;
+          creditCaisse = { approuvePar: v.approuvePar.nom };
+        }
+      }
       // Le client, s'il y en a un, est celui du dossier (jamais celui de l'écran).
       let client: Record<string, unknown> | null = null;
       if (typeof doc.clientId === 'string' && doc.clientId) {
@@ -261,11 +282,11 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // La dernière empreinte de la session (avant ce ticket) : la précédente attendue.
       const derniere = String((await tx.query(`select empreinte_poste from caisse.ticket where session = $1 and empreinte_poste is not null
         order by cree_le desc, piece desc limit 1`, [session.id])).rows[0]?.empreinte_poste ?? PREMIERE);
-      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true });
+      const r = await emettreDepuisV10(tx, ent, qui.utilisateur, { document: { ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {}), ...(creditCaisse ? { creditCaisse } : {}) }, client, revision: null, rang: corps.rang, netAPayer: corps.netAPayer }, 'facture', { ticket: true });
       const cle = String(doc.id);
-      const piece = String((await tx.query(`insert into caisse.ticket (piece, entreprise, session, numero_poste, precedente, empreinte_poste, encaisse_le, hors_ligne)
-        select id, entreprise, $3, $4, $5, $6, $7, $8 from ventes.piece where entreprise = $1 and ref_v10 = $2 returning piece`,
-      [ent, cle, session.id, p?.numero ?? null, p?.precedente ?? null, p?.empreinte ?? null, p?.encaisseLe ?? null, p?.horsLigne === true])).rows[0].piece);
+      const piece = String((await tx.query(`insert into caisse.ticket (piece, entreprise, session, numero_poste, precedente, empreinte_poste, encaisse_le, hors_ligne, sur_compte)
+        select id, entreprise, $3, $4, $5, $6, $7, $8, $9 from ventes.piece where entreprise = $1 and ref_v10 = $2 returning piece`,
+      [ent, cle, session.id, p?.numero ?? null, p?.precedente ?? null, p?.empreinte ?? null, p?.encaisseLe ?? null, p?.horsLigne === true, surCompte.toString()])).rows[0].piece);
       // Ce que le serveur constate, sans rien corriger.
       if (p) {
         const alerter = (nature: string, detail: Record<string, unknown> = {}) => tx.query(`insert into caisse.alerte (entreprise, session, piece, nature, numero_poste, numero_serie, detail)
