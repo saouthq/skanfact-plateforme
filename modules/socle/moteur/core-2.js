@@ -4772,7 +4772,7 @@
     <div><div class="k">${W.aVenir}</div><div class="v">${fmt(r.aVenir)} ${escapeHtml(cur)}</div></div>
   </div>`}`
     : `<p>${W.solde}</p>`}
-  ${r.total > 0.0005 && company.rib ? `<p class="pay">${W.virement} <b>${escapeHtml(company.rib)}</b>${company.bank ? ' — ' + escapeHtml(company.bank) : ''}</p>` : ''}
+  ${r.total > 0.0005 && company.rib ? `<p class="pay">${W.virement} <b>${lignesDuCompte(company, lang === 'en' || normCurrency(cur) !== normCurrency(company.currency || 'DT'), '').map(([k, v]) => escapeHtml([k, v].filter(x => x && x !== 'RIB').join(' '))).join(' · ')}</b>${company.bank ? ' — ' + escapeHtml(company.bank) : ''}</p>` : ''}
   <p class="pay">${W.rappel}</p>
   <div class="foot">${escapeHtml(company.name || '')}${company.matricule ? ` — ${W.mf} ` + escapeHtml(matriculeLisible(company.matricule)) : ''}</div>
 </div></body></html>`;
@@ -5582,6 +5582,28 @@
     return out;
   }
 
+  // (1.390.380, demande de Skander) À l'étranger, on vire sur un IBAN et le code SWIFT (BIC) de la banque, jamais sur un RIB.
+  // L'IBAN d'un compte tunisien se calcule (TN59 puis son RIB, voir `verifRib`) : rien à retaper. Un RIB faux ne donne pas
+  // d'IBAN ; un IBAN déjà saisi à la place du RIB est rendu tel quel, par groupes de quatre.
+  function ibanDe(rib) {
+    const v = String(rib || '').replace(/[\s.\-]/g, '').toUpperCase(), r = verifRib(v);
+    if (!r.ok || r.vide) return '';
+    return (r.iban ? v : `TN59${v}`).replace(/(.{4})(?=.)/g, '$1 ');
+  }
+  // Huit caractères (banque 4, pays 2, ville 2), ou onze avec l'agence.
+  const bicBienForme = v => /^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(String(v || '').replace(/\s/g, '').toUpperCase());
+  // La pièce part-elle à l'étranger ? Une exportation, une autre devise que la nôtre, une pièce en anglais, ou un client au
+  // numéro fiscal étranger : ce que la pièce porte, pour que l'espace du client dise la même chose que le PDF.
+  const pieceALEtranger = (doc, client, company) => { const d = doc || {}, base = normCurrency((company || {}).currency || 'DT');
+    return d.export === true || d.lang === 'en' || normCurrency(d.currency || base) !== base || numeroFiscalEtranger((client || {}).matricule); };
+  // Les lignes du compte à imprimer : [ce que c'est, sa valeur].
+  function lignesDuCompte(company, etranger, motRib) {
+    const c = company || {}, rib = String(c.rib || '').trim(), iban = ibanDe(rib);
+    if (!rib) return [];
+    const lignes = [iban && (etranger || verifRib(rib).iban) ? ['IBAN', iban] : [motRib || 'RIB', rib]];
+    if (etranger && String(c.bic || '').trim()) lignes.push(['SWIFT/BIC', String(c.bic).replace(/\s/g, '').toUpperCase()]);
+    return lignes;
+  }
   // Un RIB tunisien : 20 chiffres (banque 2, agence 3, compte 13, clé 2), et la clé fait des vingt
   // chiffres, pris comme un nombre, un multiple de 97 — c'est ce qui donne « TN59 » à TOUS les IBAN
   // tunisiens (règle vérifiée sur un RIB publié, 07040005810111129653). Un IBAN, tunisien ou non, se
@@ -6212,6 +6234,8 @@
     const termesParDefaut = String(termesBruts || '').trim() === (lang === 'en' ? DEFAULT_COMPANY.paymentTermsEn : DEFAULT_COMPANY.paymentTerms);
     const paymentTerms = termesParDefaut && !String(company.rib || '').trim() ? '' : termesBruts;
     const quoteTerms = lang === 'en' ? company.quoteTermsEn : company.quoteTerms;
+    // Un IBAN porte des lettres : dans la police du texte, un B ne se lit pas comme un 8.
+    const etrangere = pieceALEtranger(doc, cl, company);
 
     return `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8">
@@ -6454,7 +6478,7 @@
         ${isInvoice && (company.rib || company.bank || paymentTerms) ? `
         <div class="info"><span class="k">${L.payment}</span>
           ${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}
-          ${company.rib ? `<div class="row"><span>${L.rib}</span><span class="mono">${escapeHtml(company.rib)}</span></div>` : ''}
+          ${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}
           ${doc.number ? `<div class="row"><span>${L.motif}</span><span>${escapeHtml(doc.number)}</span></div>` : ''}
           ${paymentTerms ? `<div class="terms">${nl2br(paymentTerms)}</div>` : ''}
         </div>` : ''}
@@ -6472,7 +6496,7 @@
         <div class="info"><span class="k">${L.proforma}</span><div class="terms">${L.proformaNote}</div></div>
         ${company.rib || company.bank ? `<div class="info"><span class="k">${L.payment}</span>
           ${company.bank ? `<div class="row"><span>${L.bank}</span><span>${escapeHtml(company.bank)}</span></div>` : ''}
-          ${company.rib ? `<div class="row"><span>${L.rib}</span><span class="mono">${escapeHtml(company.rib)}</span></div>` : ''}
+          ${lignesDuCompte(company, etrangere, L.rib).map(([k, v]) => `<div class="row"><span>${k}</span><span class="${etrangere ? 'num' : 'mono'}" style="white-space:nowrap">${escapeHtml(v)}</span></div>`).join('')}
         </div>` : ''}` : ''}
         ${isOrder ? `<div class="info"><span class="k">${L.commande}</span><div class="terms">${L.orderNote}</div></div>` : ''}
         ${isDelivery ? `<div class="info"><span class="k">${L.livraison}</span><div class="terms">${L.deliveryNote}</div></div>` : ''}
@@ -8278,7 +8302,7 @@
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,

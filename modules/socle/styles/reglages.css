@@ -331,6 +331,8 @@ body.dark .rg .champ-c input:not([type=checkbox]):not([type=radio]):not([type=fi
 .rg .set-manque { border-radius: 14px; }
 .rg .set-manque.plein { border-color: color-mix(in srgb, var(--vert-t) 35%, transparent); background: var(--vert-doux); color: var(--vert-t); }
 .rg .chiffres { font-variant-numeric: tabular-nums; }
+.rg .rg-iban { display: flex; align-items: center; gap: 10px; min-height: 44px; flex-wrap: wrap; }
+.rg .rg-iban > span { flex: 1 1 auto; overflow-wrap: anywhere; }
 
 /* ── Divers des pages ── */
 .rg .tab, #view .rg table.list { width: 100%; border-collapse: collapse; font-size: 14px; background: none; }

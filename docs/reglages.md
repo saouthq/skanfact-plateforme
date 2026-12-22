@@ -24,3 +24,19 @@ Douze remarques relevées en filmant le tutoriel des Réglages, à 1440 × 810.
 - **Les sauvegardes** disent ce que le serveur a fait : « pas encore faite » n'est vrai que sur un serveur neuf.
 
 Tests : `tests/web/reglages-remarques-1390-379.test.ts` ; preuves V20D à V20P.
+
+## L'IBAN et le SWIFT (1.390.380, 22/12/2026, demande de Skander)
+
+On vire de l'étranger sur un IBAN et le code SWIFT (BIC) de la banque, jamais sur un RIB.
+
+- **L'IBAN se calcule** : TN59, puis les 20 chiffres du RIB (`ibanDe`, `core-2.js`) ; il se lit et se copie dans Réglages ›
+  Entreprise › Banque. Un RIB faux n'en donne pas. Un IBAN saisi à la place du RIB s'imprime sous son vrai nom.
+- **Le code SWIFT se tape** (`company.bic`, facultatif) : huit caractères ou onze, vérifiés pendant la frappe, jamais refusés.
+- **La pièce qui part à l'étranger imprime l'IBAN et le SWIFT à la place du RIB** (`pieceALEtranger`) : une exportation, une autre
+  devise que la nôtre, une pièce en anglais, ou un client au numéro fiscal étranger. Une facture tunisienne ne change pas. La
+  proforma, le relevé de compte et l'espace du client suivent la même règle (`bic` s'ajoute à ce que l'espace du client reçoit de la
+  société : il est imprimé sur sa facture).
+- **Avant d'émettre**, une facture pour l'étranger sans SWIFT le dit ; elle ne bloque pas.
+- **À VÉRIFIER** : une entreprise qui exporte a souvent un compte en devises, avec un autre RIB ; SkanFact n'en imprime qu'un.
+
+Tests : `tests/moteur/iban-etranger-1390-380.test.ts`, `tests/web/iban-etranger-1390-380.test.ts` ; preuves V20Q à V20U.

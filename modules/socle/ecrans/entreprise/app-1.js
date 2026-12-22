@@ -1614,6 +1614,8 @@
   const VERIFS = {
     matricule: v => !v || C.matriculeBienForme(v) ? null
       : { court: 'forme : 1234567A/A/M/000', raison: `« ${v} » n'a pas la forme d'un matricule fiscal : sept chiffres, une lettre (jamais I, O ni U), puis code TVA, catégorie et établissement (1234567A/A/M/000), tels qu'ils figurent sur ta carte d'identification fiscale.` },
+    bic: v => !v || C.bicBienForme(v) ? null
+      : { court: '8 ou 11 caractères', raison: `« ${v} » n'a pas la forme d'un code SWIFT (BIC) : huit caractères, ou onze avec l'agence (quatre lettres pour la banque, deux pour le pays, le reste pour la ville). Ta banque te le donne.` },
     email: v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? null
       : { court: 'pas une adresse e-mail', raison: `« ${v} » n'a pas la forme d'une adresse e-mail (nom@domaine.tn) : elle s'imprime en haut de chaque devis et facture, et c'est là que tes clients te répondent.` },
   };
@@ -9454,6 +9456,8 @@
       // Un RIB présent mais faux (rapport QA, 10.12.0) : il s'imprime dans le bloc « Règlement », et
       // un virement vers un compte qui n'existe pas revient des jours plus tard, ou ne revient pas.
       if (isInv && (co.rib || '').trim() && !C.verifRib(co.rib).ok) w.push(`Le RIB de ta fiche société semble faux — ${C.verifRib(co.rib).raison} Il s'imprime sur la facture : un virement vers un compte qui n'existe pas n'arrive jamais (Réglages → Entreprise).`);
+      // (1.390.380) À l'étranger, la banque du client demande le code SWIFT de la nôtre : le dire avant d'émettre.
+      if (isInv && (co.rib || '').trim() && !(co.bic || '').trim() && C.pieceALEtranger(doc, clientById(doc.clientId), co)) w.push('Ton client est à l\'étranger : la facture lui donne ton IBAN, mais sa banque demandera aussi le code SWIFT (BIC) de la tienne. Ajoute-le dans Réglages › Entreprise › Banque.');
       // De la TVA sur la pièce d'une entreprise qui n'en facture pas (10.14.0) : une ligne reprise d'un
       // modèle, d'un ancien article ou d'avant un changement de régime. La pièce émise la garderait
       // pour toujours (7.22.0) — on le dit avant, pendant qu'elle se corrige encore.
@@ -16205,7 +16209,7 @@
     'p-identite': { onglet: 'entreprise', titre: 'Identité', mots: 'raison sociale forme juridique nom propre personne physique patente societe matricule fiscal registre commerce rc capital gerant adresse telephone email site web' },
     'p-cnss': { onglet: 'entreprise', titre: 'Salariés (CNSS)', mots: 'cnss employeur code exploitation salaries paie bulletin' },
     'p-regime': { onglet: 'entreprise', titre: 'TVA et régime fiscal', mots: 'tva assujetti forfaitaire reel exonere regime fiscal taux mention fodec fabricant attestation exoneration retenue' },
-    'p-banque': { onglet: 'entreprise', titre: 'Banque', mots: 'rib banque iban virement reglement paiement coordonnees bancaires' },
+    'p-banque': { onglet: 'entreprise', titre: 'Banque', mots: 'rib banque iban bic swift etranger virement reglement paiement coordonnees bancaires' },
     'p-modele': { onglet: 'modele', titre: 'Mise en page', mots: 'modele facture devis mise en page classique moderne sobre apparence personnaliser gabarit' },
     // (essai en production du 14/12/2026) « modèle de facture » ne rendait rien d'utile : les mots qu'on tape s'ajoutent ici.
     'p-marque': { onglet: 'modele', titre: 'Logo', mots: 'logo image marque entete position gauche centre droite nom' },

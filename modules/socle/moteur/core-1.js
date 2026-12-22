@@ -40,6 +40,7 @@
     email: '',
     website: '',
     rib: '',
+    bic: '',
     bank: '',
     logo: '',
     footer: '',           // vide : la ligne légale est composée à partir du nom et du matricule

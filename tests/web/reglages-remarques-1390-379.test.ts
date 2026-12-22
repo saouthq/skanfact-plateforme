@@ -188,11 +188,15 @@ describe('les remarques du tournage sur les Réglages (1.390.379)', () => {
     expect(await rib.evaluate((e) => innerHeight - e.getBoundingClientRect().bottom)).toBeLessThan(110); // la barre en prendra 113
     const haut = () => p.evaluate(() => (document.querySelector('#set-manque-zone') as HTMLElement).offsetHeight);
     const h0 = await haut();
-    await p.keyboard.type('08006000671012345644', { delay: 15 });
+    // Dès la première frappe, pas à la vingtième.
+    await p.keyboard.type('0');
+    await expect.poll(() => p.locator('#save-bar').isVisible()).toBe(true);
+    expect(await p.evaluate(() => (document.activeElement as HTMLElement).getBoundingClientRect().bottom <= (document.querySelector('#save-bar') as HTMLElement).getBoundingClientRect().top)).toBe(true);
+    await p.keyboard.type('8006000671012345644', { delay: 15 });
     const cle = await p.evaluate(() => { const C = (window as unknown as { SkanCore?: { verifRib?: (r: string) => { ok: boolean } } }).SkanCore; return C?.verifRib ? C.verifRib((document.querySelector('#pf [name="rib"]') as HTMLInputElement).value).ok : null; });
     expect(cle === null || typeof cle === 'boolean').toBe(true);
     await expect.poll(() => p.locator('#save-bar').isVisible()).toBe(true);
-    const couvert = () => p.evaluate(() => { const c = (document.activeElement as HTMLElement).getBoundingClientRect(), b = (document.querySelector('#save-bar') as HTMLElement).getBoundingClientRect(); return c.bottom > b.top && c.top < b.bottom; });
+    const couvert = () => p.evaluate(() => { const c = (document.activeElement as HTMLElement).getBoundingClientRect(), b = (document.querySelector('#save-bar') as HTMLElement).getBoundingClientRect(); return c.bottom > b.top; });
     await expect.poll(couvert).toBe(false);
     await p.screenshot({ path: path.join(PHOTOS, 'remarques-4-rib.png') });
     expect(await haut()).toBe(h0);

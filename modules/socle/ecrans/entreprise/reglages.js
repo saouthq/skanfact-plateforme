@@ -223,7 +223,10 @@
         <div class="grid-2">
           ${field(lbl('Banque', 'pay.bank'), 'bank', c.bank)}
           ${ribField('RIB', c.rib)}
+          ${field(lblVerif('Code SWIFT (BIC)', 'pay.bic'), 'bic', c.bic || '', 'text', 'placeholder="pour tes clients étrangers, facultatif" data-verif="bic" autocomplete="off" spellcheck="false" class="chiffres"')}
+          <div class="champ"><div class="etiq">IBAN ${info('pay.ibanSociete')}</div><div class="rg-iban"><span class="chiffres" id="rg-iban"></span><button type="button" class="btn btn-sm" id="rg-iban-copier">Copier</button></div></div>
         </div>
+        <p class="aide-l">Un client tunisien reçoit ton RIB ; un client à l'étranger, ton IBAN et ton code SWIFT.</p>
         <p class="aide-l">Les conditions de paiement s'impriment près du RIB : elles se règlent en les voyant, dans <button type="button" class="lien" data-vers-champ="p-textes:paymentTerms">Modèle de facture › Textes</button>.</p></div>`;
   }
   // `frappe` : pendant la frappe, le bandeau garde sa place même quand plus rien ne manque ; sans elle, la page remontait
@@ -678,7 +681,7 @@
       const sb = $('#save-bar'), el = document.activeElement;
       if (!sb || sb.hidden || !el || !pf.contains(el) || sb.contains(el)) return;
       const c = el.getBoundingClientRect(), b = sb.getBoundingClientRect();
-      if (c.bottom <= b.top || c.top >= b.bottom) return;
+      if (c.bottom <= b.top) return; // dessous aussi : la bande qui dépasse sous la barre ne montre pas un champ
       // La place que la barre prend vraiment en bas (elle passe sur deux lignes au téléphone), à l'échelle de l'écran.
       el.style.scrollMarginBottom = `${Math.ceil((window.innerHeight - b.top) / (c.height / el.offsetHeight || 1)) + 12}px`;
       el.scrollIntoView({ block: 'nearest' });
@@ -692,11 +695,13 @@
     pf.addEventListener('input', markSet);
     pf.addEventListener('change', markSet);
     pf.addEventListener('input', suivreManques);
+    // L'IBAN se calcule sur le RIB, pendant la frappe : rien à taper, rien à se tromper.
+    const majIban = () => { const z = $('#rg-iban'), el = $('#pf [name="rib"]'); if (!z || !el) return; const v = C.ibanDe(el.value); z.textContent = v || 'il se calcule sur ton RIB'; z.classList.toggle('muted', !v); $('#rg-iban-copier').disabled = !v; };
+    pf.addEventListener('input', majIban); majIban();
+    $('#rg-iban-copier').onclick = async () => { try { await navigator.clipboard.writeText($('#rg-iban').textContent.replace(/\s/g, '')); toast('IBAN copié'); } catch (_) { toast('Copie impossible : sélectionne l\'IBAN et copie-le à la main', true); } };
     pf.addEventListener('change', suivreManques);
     pf.addEventListener('focusin', () => degager());
     pf.addEventListener('input', () => degager());
-    // Elle arrive en glissant : sa place se mesure à l'arrivée.
-    $('#save-bar').addEventListener('animationend', () => degager());
     pf.addEventListener('submit', e => e.preventDefault());
     // Le timbre se règle dans la devise de l'entreprise : son unité suit la liste pendant qu'on la change (9.4.8).
     pf.addEventListener('change', e => {
@@ -753,6 +758,7 @@
       if (v.modeleFacture !== undefined && !REG_MODELES.some(m => m[0] === v.modeleFacture)) v.modeleFacture = 'moderne';
       if (v.policeFacture !== undefined && !REG_POLICES.some(m => m[0] === v.policeFacture)) v.policeFacture = 'nette';
       if (v.masquerColonneRemise !== undefined) v.masquerColonneRemise = v.masquerColonneRemise === '1';
+      if (v.bic !== undefined) v.bic = String(v.bic || '').replace(/\s/g, '').toUpperCase();
       const regimeAvant = C.regimeOf(data.company);
       Object.assign(data.company, v, { emailTemplates: et, emailTemplatesEn: eten, exonerationsRS: exosCo });
       // Un champ `type=number` vidé rend la CHAÎNE VIDE, pas zéro : chaque réglage retombe sur sa valeur qui ne fait rien.
@@ -816,7 +822,7 @@
     const coChoisie = () => {
       const v = formValues($('#pf'));
       const co = { ...company() };
-      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
+      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
       if (v.logoPorteNom !== undefined) co.logoPorteNom = v.logoPorteNom === true;
       if (v.masquerColonneRemise !== undefined) co.masquerColonneRemise = v.masquerColonneRemise === '1';
       if (v.defaultVatRate !== undefined) co.defaultVatRate = String(v.defaultVatRate);

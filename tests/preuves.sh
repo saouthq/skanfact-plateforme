@@ -37772,6 +37772,18 @@ prouver $'V20O vingt fois le même navigateur dans « Tes appareils »' web/publ
 prouver $'V20P deux personnes sur un navigateur déclarent un appareil à chaque fois' serveur/connexion.ts \
   $', ...(a.autres ?? [])]' $']' $'deux personnes à tour de rôle'
 
+# L'IBAN et le SWIFT (1.390.380).
+prouver $'V20Q une facture à l\'étranger imprime encore le RIB' modules/socle/moteur/core-2.js \
+  $'d.export === true || d.lang === \'en\'' $'false && d.lang === \'en\'' $'à l\'étranger : l\'IBAN et le SWIFT'
+prouver $'V20R un RIB faux donne un IBAN' modules/socle/moteur/core-2.js \
+  $'if (!r.ok || r.vide) return \'\';' $'if (r.vide) return \'\';' $'l\'IBAN se calcule sur un RIB juste'
+prouver $'V20S le SWIFT ne s\'imprime pas' modules/socle/moteur/core-2.js \
+  $'if (etranger && String(c.bic' $'if (false && String(c.bic' $'à l\'étranger : l\'IBAN et le SWIFT'
+prouver $'V20T l\'IBAN ne suit pas le RIB qu\'on tape' modules/socle/ecrans/entreprise/reglages.js \
+  $'pf.addEventListener(\'input\', majIban); majIban();' $'majIban();' $'le RIB tapé donne l\'IBAN'
+prouver $'V20U le SWIFT se range comme il est tapé' modules/socle/ecrans/entreprise/reglages.js \
+  $'v.bic = String(v.bic || \'\').replace(/\\s/g, \'\').toUpperCase();' $'v.bic = String(v.bic || \'\');' $'le RIB tapé donne l\'IBAN'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
