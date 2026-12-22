@@ -257,6 +257,8 @@ export const CLASSEMENT: Record<string, Classe> = {
   // Les bons d'achat (1.390.375) : ce que l'entreprise doit encore en marchandise, et ce qui en a été dépensé.
   'caisse.bon': { classe: 'entreprise' },
   'caisse.bon_usage': { classe: 'entreprise' },
+  // Les points de fidélité (1.390.378) : ce que l'entreprise a promis à ses clients.
+  'caisse.fidelite': { classe: 'entreprise' },
   'caisse.code_responsable': { classe: 'hors', raison: 'un code de responsable est un secret personnel, gardé en empreinte : chaque responsable repose le sien après une restauration' },
   'caisse.code': { classe: 'hors', raison: 'un code de caisse est un secret personnel, gardé en empreinte : chaque caissier repose le sien après une restauration' },
   // Le code d'un cabinet n'est pas repris : unique sur la plateforme, il reste à son cabinet.

@@ -643,6 +643,26 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
 
+## La fidélité (1.390.378, 22/12/2026)
+
+Règle approuvée par Skander le 22/12/2026 : **un point par dinar payé, 100 points font 5 DT** sur une vente suivante. **Éteinte au
+départ** ; le commerçant l'allume dans Réglages, à la caisse, et change les trois chiffres (`serveur/caisse/fidelite.ts`, `0279`).
+
+- **Au comptoir** : on nomme le client, ses points s'affichent sur le ticket ; dès qu'il en a assez, un bouton « − 5,000 DT pour
+  100 points » les prend. L'écran d'après la vente et le ticket disent les points gagnés et le total.
+- **Un nouveau client** se crée depuis la caisse avec son nom et son téléphone, rien d'autre ; un téléphone déjà connu rend le client
+  qui l'a. Il se retrouve en tapant son numéro, avec ou sans espaces.
+- **La récompense est une remise, pas un paiement** : la TVA se calcule sur ce que le client paie vraiment. Le serveur la recalcule,
+  points et montant. Elle ne demande pas le code d'un responsable ; la remise du caissier, à côté, garde son plafond.
+- **Jamais une vente gratuite** : il reste toujours quelque chose à payer.
+- **Un retour défait sa part** : les points gagnés sont repris, les points dépensés sont rendus, en proportion de l'argent rendu.
+- **Sans réseau**, les points se gagnent, ils ne se dépensent pas (deux caisses dépenseraient les mêmes).
+- **Changer la règle ne touche pas aux points déjà gagnés.** Les points n'expirent pas.
+- **À VÉRIFIER** avec un comptable : si les points non utilisés demandent une provision en fin d'année.
+
+Tests : `tests/moteur/fidelite-1390-378.test.ts`, `tests/v10/caisse-fidelite-1390-378.test.ts`,
+`tests/web/caisse-fidelite-1390-378.test.ts` ; preuves V19V à V20C.
+
 ## Ce qui part au serveur
 
 Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, reçu, rendu, paiement, client facultatif)
@@ -650,6 +670,7 @@ Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, r
 nombre, 05/10/2026). Avec un article du Catalogue, sa famille (05/10/2026). Le drapeau « prix TTC » du ticket et de l'avoir
 de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026).
 Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre.
+Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pour une récompense, les points qu'elle prend.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests

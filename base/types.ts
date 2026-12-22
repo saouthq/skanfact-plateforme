@@ -247,6 +247,16 @@ export interface BaseDeDonnees {
     empreinte: string;
     pose_le: Generated<Date>;
   };
+  'caisse.fidelite': {
+    id: Generated<string>;
+    entreprise: string;
+    client: string;
+    piece: string;
+    nature: string;
+    points: number;
+    cree_par: string;
+    cree_le: Generated<Date>;
+  };
   'caisse.retour': {
     piece: string;
     entreprise: string;

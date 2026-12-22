@@ -39,6 +39,9 @@ export const GESTES_CAISSE: Geste[] = [
   // Un bon d'achat (1.390.375) : ce qu'il en reste, quand un client paie avec.
   { code: 'caisse.bon.voir', module: 'caisse', horsCle: true, ecrit: false,
     roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
+  // Un client créé au comptoir (1.390.378) : son nom et son téléphone, pour lui compter ses points.
+  { code: 'caisse.client.creer', module: 'caisse', horsCle: true, ecrit: true,
+    roles: { proprietaire: 'oui', administrateur: 'oui', caissier: 'oui' } },
   // Les caisses de l'entreprise (1.390.376) : en ajouter une, la renommer, la retirer.
   { code: 'caisse.caisses.gerer', module: 'caisse', horsCle: true, ecrit: true,
     roles: { proprietaire: 'oui', administrateur: 'oui' } },

@@ -7044,6 +7044,22 @@
   }
   // Ce qui empêche d'encaisser — la MÊME fonction pour le bouton éteint et pour le refus (9.4.5).
   const MOTIF_SANS_BANQUE = 'Aucun compte bancaire : la carte et le chèque arrivent sur ta banque, pas dans le tiroir. Crée ton compte bancaire, ou encaisse en espèces.';
+  // (1.390.378) La récompense de fidélité baisse le prix : la remise du ticket qui fait tomber son total de `valeur`, en plus de
+  // celle du caissier. Une remise, jamais un paiement : la TVA suit ce que le client paie. Quatre décimales, comme le serveur la
+  // garde ; elle ne vaut que sur une vente plus grande qu'elle.
+  function remiseAvecFidelite(lignes, company, remise, valeur) {
+    const r0 = tauxRemise(remise) || 0, v = Number(valeur) || 0;
+    if (!(v > 0)) return r0;
+    const ttc = totauxDuPanier(lignes, { ...(company || {}), caisseTimbre: false }, { remise: r0 }).netToPay;
+    return ttc > v ? Math.round((100 - (100 - r0) * (1 - v / ttc)) * 1e4) / 1e4 : r0;
+  }
+  // Combien de récompenses cette vente peut prendre : les points du client, et un reste à payer.
+  function recompensesPossibles(lignes, company, remise, programme) {
+    const p = programme || {};
+    if (!p.actif || !(p.solde >= p.seuil)) return 0;
+    const ttc = totauxDuPanier(lignes, { ...(company || {}), caisseTimbre: false }, { remise }).netToPay;
+    return Math.max(0, Math.min(Math.floor(p.solde / p.seuil), Math.ceil(ttc / p.valeur - 1e-9) - 1));
+  }
   // (1.390.374) L'échange : l'article repris a son avoir (l'argent sort en espèces sur le papier) et le client choisit autre
   // chose ; ce qu'il a rapporté est la première part du ticket suivant, en espèces : le tiroir ne bouge que de la différence.
   // Rapporté plus que la vente (`couvre`) : le ticket est payé par ce qu'il a rapporté, et la monnaie se rend.
@@ -7117,7 +7133,7 @@
       regimeTva: regimeOf(co).id, status: 'envoyée', notes: '', withholdingRate: 0,
       lang: 'fr', currency: co.currency, exchangeRate: '', createdAt: maintenant, issuedTs: maintenant,
       // Le reçu et le rendu ne se disent qu'en espèces : le montant tapé d'une carte est son paiement.
-      caisse: { ...((o.echange || {}).avoir ? { echange: { avoir: o.echange.avoir, montant: round3(Number(o.echange.montant) || 0) } } : {}), ...(surCompte ? { surCompte, comptant: t.verse } : {}), mode: surCompte && !parts.length ? 'compte' : surCompte || parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
+      caisse: { ...(o.fidelite ? { fidelite: { points: o.fidelite.points, valeur: o.fidelite.valeur, remise: tauxRemise(o.fidelite.remise) || 0 } } : {}), ...((o.echange || {}).avoir ? { echange: { avoir: o.echange.avoir, montant: round3(Number(o.echange.montant) || 0) } } : {}), ...(surCompte ? { surCompte, comptant: t.verse } : {}), mode: surCompte && !parts.length ? 'compte' : surCompte || parts.length > 1 ? 'mixte' : parts[0].mode, recu: mode === 'especes' && t.reste > 0 ? t.recu : null, rendu: mode === 'especes' && t.reste > 0 ? t.rendu : null },
       payments: parts.map((p, i) => ({ id: uid(), date: jour, amount: p.montant, method: p.mode, ...(p.bon ? { bon: p.bon } : {}), accountId: compteDuMode(data, p.mode) || '', reference: '', note: !i && (o.echange || {}).avoir ? `Échange, avoir ${o.echange.avoir}` : 'Encaissé en caisse' }))
     };
     return doc;
@@ -7316,6 +7332,14 @@
   // Le ticket imprimé : une bande de 80 mm (ou 58 mm) de papier thermique. Tout y est TTC — c'est ce
   // que lit un client au comptoir — et la TVA se détaille par taux au pied, comme la loi le veut
   // d'une pièce de vente (À VÉRIFIER : les mentions exigées d'un ticket de caisse).
+  // Les remises d'un ticket, nommées : celle du caissier, puis la récompense de fidélité (ce qu'elle a vraiment baissé).
+  function remisesDuTicket(d, company) {
+    const t = computeTotals(d, company || {}), tout = remiseTtc(t), f = ((d || {}).caisse || {}).fidelite;
+    if (!t.discount) return [];
+    if (!f || !f.valeur) return [[`Remise ${String(t.discountRate).replace('.', ',')} %`, tout]];
+    const r0 = Number(f.remise) || 0, caissier = r0 ? remiseTtc(computeTotals({ ...d, discountRate: r0 }, company || {})) : 0;
+    return [...(r0 ? [[`Remise ${String(r0).replace('.', ',')} %`, caissier]] : []), [`Fidélité (${f.utilises || f.points} points)`, round3(tout - caissier)]];
+  }
   function ticketHtml(d, company, opts) {
     const o = opts || {};
     const co = company || {};
@@ -7356,7 +7380,7 @@
       <table>${t.lines.map(l => `<tr><td>${escapeHtml(l.label)}<div class="q">${escapeHtml(String(l.qty).replace('.', ','))}${uniteImport(l.unit) === 'kg' || uniteImport(l.unit) === 'g' ? ' ' + uniteImport(l.unit) : ''} × ${m(prixUnitaireTtc(l, l.ttc))}${Number(l.discount) ? ` (remise ${escapeHtml(String(l.discount).replace('.', ','))} %)` : ''}</div></td><td class="r">${m(l.ttc)}</td></tr>`).join('')}</table>
       <hr>
       <table>
-        ${t.discount ? `<tr><td>Remise ${escapeHtml(String(t.discountRate).replace('.', ','))} %</td><td class="r">− ${m(remiseTtc(t))}</td></tr>` : ''}
+        ${remisesDuTicket(d, co).map(([nom, montant]) => `<tr><td>${escapeHtml(nom)}</td><td class="r">− ${m(montant)}</td></tr>`).join('')}
         <tr><td>Total HT</td><td class="r">${m(t.netHT)}</td></tr>
         ${tva.map(r => `<tr><td>TVA ${r} % sur ${m(t.vatByRate[r].base)}</td><td class="r">${m(t.vatByRate[r].vat)}</td></tr>`).join('')}
         ${t.stamp ? `<tr><td>Timbre fiscal</td><td class="r">${m(t.stamp)}</td></tr>` : ''}
@@ -7368,6 +7392,7 @@
         ${ca.rendu ? `<tr><td>Rendu</td><td class="r">${m(ca.rendu)}</td></tr>` : ''}
       </table>
       <hr>
+      ${(ca.fidelite || {}).solde != null ? `<div class="c">Fidélité : ${ca.fidelite.gagnes ? `+${ca.fidelite.gagnes} points, ` : ''}<b>${ca.fidelite.solde} points</b> au total</div><hr>` : ''}
       <div class="c">${escapeHtml(pied).replace(/\n/g, '<br>')}</div>
     </body></html>`;
   }
@@ -8224,7 +8249,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, paiementDEchange, paiementsDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

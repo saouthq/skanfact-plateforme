@@ -23,6 +23,7 @@ import { mesRoles } from '../v10/droits.ts';
 import { nombreEnTexte } from '../v10/lecture.ts';
 import { motif } from '../../textes/index.ts';
 import { creerBon } from './bon.ts';
+import { reprendreLesPoints } from './fidelite.ts';
 import { compteDuTiroir } from './sortie.ts';
 import './textes.ts';
 
@@ -152,6 +153,8 @@ export function routeRetour(sessionOuverte: (tx: Transaction, entreprise: string
          where a.entreprise = $1 and a.ref_v10 = $2 and t.entreprise = $1 and t.ref_v10 = $7`,
       [ent, String(av.id), s.id, rendu.toString(), mode, approuvePar?.id ?? null, corps.ticket]);
 
+      // (1.390.378) L'article rendu reprend les points qu'il avait donnés, et rend ceux qu'il avait coûtés.
+      await reprendreLesPoints(tx, ent, { avoir: String(av.id), ticket: corps.ticket, net });
       const bon = corps.bon ? { code: await creerBon(tx, ent, { session: s.id, avoir: String(av.id), ticket: corps.ticket, montant: aRendre }), montant: versTexte(aRendre, dec) } : null;
 
       // L'argent rendu, sur le ticket (comme la v10) : son règlement négatif, tenu par le serveur.

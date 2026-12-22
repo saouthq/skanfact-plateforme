@@ -5524,7 +5524,7 @@ prouver "un ticket émis par la route des factures" serveur/v10/dossier.ts \
   "  if (ticket !== (doc.ticket === true)) throw" "  if (ticket && doc.ticket !== true) throw" \
   "$TK"
 prouver "un ticket encaissé sans son paiement" serveur/v10/routes.ts \
-  "      const avecPaiement = { ...r.contenu, payments: paiements," "      const avecPaiement = { ...r.contenu, payments: []," \
+  "...points } } } : {}), payments: paiements," "...points } } } : {}), payments: []," \
   "$TK"
 prouver "un passant vendu sans le client du comptoir" serveur/v10/dossier.ts \
   "  const comptoir = (ticket || retour || passage) && !doc.clientId;" "  const comptoir = (retour || passage) && !doc.clientId;" \
@@ -6026,7 +6026,7 @@ prouver $'le plafond de la caisse absent des Paramètres' modules/socle/ecrans/e
 # Vu à l'écran le 01/10/2026 (passage à la main) : le ticket imprimé sans sa remise, la fenêtre du responsable qui
 # parlait d'un retour, le choix d'un responsable seul, la ligne de remise qui poussait « Encaisser ».
 prouver "le ticket imprimé qui ne dit pas sa remise" modules/socle/moteur/core-2.js \
-  "        \${t.discount ? \`<tr><td>Remise \${escapeHtml(String(t.discountRate).replace('.', ','))} %</td>" "        \${false ? \`<tr><td>Remise \${escapeHtml(String(t.discountRate).replace('.', ','))} %</td>" \
+  "        \${remisesDuTicket(d, co).map((" "        \${[].map((" \
   "$CMW"
 prouver "la ligne de remise qui pousse « Encaisser » en apparaissant" modules/caisse/ecrans/entreprise/caisse.js \
   "' style=\"visibility:hidden\" aria-hidden=\"true\"'" "' style=\"display:none\"'" \
@@ -6042,7 +6042,7 @@ prouver "un responsable seul qu'il faut encore choisir" modules/caisse/ecrans/en
   "$CTW"
 
 prouver "la remise du panier en HT à côté de lignes en TTC" modules/caisse/ecrans/entreprise/caisse.js \
-  "<span>− \${C.money(t.remiseTtc, cur)}</span>" "<span>− \${C.money(t.discount, cur)}</span>" \
+  "<span>− \${C.money(tSans.remiseTtc, cur)}</span>" "<span>− \${C.money(tSans.discount, cur)}</span>" \
   "$CMW"
 prouver "le code du responsable qu'il faut d'abord cliquer" modules/caisse/ecrans/entreprise/caisse.js \
   "          if (n) \$('#rd-code', root).focus();" "          if (false) \$('#rd-code', root).focus();" \
@@ -37686,7 +37686,7 @@ prouver $'V19B le tiroir s\'ouvre pour un échange dont la différence part en c
 prouver $'V19C la caisse se ferme au milieu d\'un échange' modules/caisse/ecrans/entreprise/caisse.js \
   $'    if (e) { toast(`Un échange n\'est pas fini' $'    if (false) { toast(`Un échange n\'est pas fini' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
 prouver $'V19D un échange se perd au rechargement de la page' modules/caisse/ecrans/entreprise/caisse.js \
-  $'echange: v.echange || null, attente' $'echange: null, attente' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
+  $'echange: v.echange || null, recompenses' $'echange: null, recompenses' $'plus cher (la carte complète), moins cher (7 DT rendus), rien du tout'
 
 # Le bon d'achat (1.390.375).
 prouver $'V19E un bon paie plus que ce qu\'il en reste' serveur/caisse/bon.ts \
@@ -37727,6 +37727,22 @@ prouver $'V19T une facture payée laisse encore attendre' base/migrations/0278_c
   $'when f.id is not null and f.payee_le is null then' $'when f.id is not null then' $'l\'essai fini depuis longtemps, l\'offre choisie : l\'entreprise se rouvre'
 prouver $'V19U la console ne lit pas le choix qui attend' serveur/console/routes.ts \
   $', attente: lireAttente(v?.attente) }]));' $' }]));' $'l\'essai fini depuis longtemps, l\'offre choisie : l\'entreprise se rouvre'
+prouver $'V19V un retour garde les points que le client a dépensés' serveur/caisse/fidelite.ts \
+  $'and f.nature in (\'gain\', \'depense\') join' $'and f.nature in (\'gain\') join' $'un retour reprend les points gagnés et rend les points dépensés'
+prouver $'V19W la récompense ne vérifie plus le montant de la remise' serveur/caisse/fidelite.ts \
+  $'remise > 100 || Math.abs(juste - (Number(d.discountRate) || 0)) > 0.00005)' $'remise > 100)' $'100 points font 5 DT de moins, sans le code'
+prouver $'V19X un client dépense plus de points qu\'il n\'en a' serveur/caisse/fidelite.ts \
+  $'if (points > solde) throw' $'if (points > solde + 1000) throw' $'100 points font 5 DT de moins, sans le code'
+prouver $'V19Y la récompense demande le code d\'un responsable' serveur/v10/routes.ts \
+  $'recompense ? { ...doc, discountRate: recompense.remise } : doc' $'doc' $'100 points font 5 DT de moins, sans le code'
+prouver $'V19Z un numéro tapé sans espaces ne trouve pas le client' modules/caisse/ecrans/entreprise/caisse.js \
+  $'(/^\\d{4,}$/.test(n) &&' $'(false &&' $'Nadia l\'allume dans les réglages'
+prouver $'V20A la fidélité peut rendre une vente gratuite' modules/socle/moteur/core-2.js \
+  $'Math.ceil(ttc / p.valeur - 1e-9) - 1)' $'Math.ceil(ttc / p.valeur - 1e-9))' $'jamais une vente gratuite'
+prouver $'V20B éteinte, la fidélité compte quand même des points' serveur/caisse/fidelite.ts \
+  $'if (!p.actif) return null;' $'' $'éteinte au départ : rien ne se compte'
+prouver $'V20C le même téléphone crée un second client' serveur/caisse/fidelite.ts \
+  $'if (deja) return' $'if (deja && !deja) return' $'le même téléphone rend celui'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

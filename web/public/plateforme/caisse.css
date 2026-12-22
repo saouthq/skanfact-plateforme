@@ -493,3 +493,11 @@ body.dark .ct-tuiles .cs-art-prix.promo { color: #ff9d94; }
 .ct-choix-caisse > [data-caisse]:disabled { cursor: default; color: var(--ct-discret); background: var(--ct-pied); }
 .ct-choix-caisse b { display: block; font-size: 17px; } .ct-choix-caisse small { font-size: 14px; color: var(--ct-discret); }
 .ct-choix-caisse > .ct-bouton { flex: 0 0 auto; height: auto; padding: 0 14px; white-space: normal; max-width: 110px; }
+
+/* Quatre boutons sous un ticket : la fenêtre leur fait la place ; plus étroite, ils passent à la ligne au lieu de déborder. */
+.modal:has(> .modal-actions > #tk-rendre) { width: 630px; }
+.modal-actions:has(> #tk-rendre) { flex-wrap: wrap; }
+/* (1.390.378) Les points du client, sur le ticket. */
+.ct-fidelite { align-items: center; flex-wrap: wrap; color: var(--ct-vert-fonce); font-weight: 600; min-height: 44px; }
+.ct-fidelite > span { flex: 1 1 0; min-width: 120px; } .ct-fidelite > button { min-height: 44px; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; font-size: 22px; min-width: 44px; }
+.ct-fidelite > .ct-fid-prendre { font-size: 14px; font-weight: 700; border-radius: 12px; padding: 0 14px; background: var(--ct-vert-doux); }

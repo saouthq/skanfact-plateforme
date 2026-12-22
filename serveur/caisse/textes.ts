@@ -95,6 +95,13 @@ declarerTextes({
   'caisse.trop_de_caisses': 'une entreprise a au plus 99 caisses',
   'caisse.retirer_ouverte': 'la caisse « {nom} » est ouverte : ferme-la d\'abord (son Z), puis retire-la',
   'caisse.retirer_derniere': 'c\'est ta seule caisse : elle ne se retire pas',
+  'geste.caisse.client.creer': 'créer un client à la caisse',
+  'caisse.client_telephone': 'ce numéro de téléphone est trop court : il a huit chiffres',
+  'caisse.fidelite_fausse': 'la récompense de ce ticket ne correspond pas aux règles de ta fidélité : recharge la page, puis recommence. Rien n\'a été vendu',
+  'caisse.fidelite_hors_ligne': 'sans réseau, les points ne se dépensent pas : ce qu\'il en reste ne se vérifie pas. Retire la récompense',
+  'caisse.fidelite_sans_client': 'une récompense se donne à un client nommé : choisis-le. Rien n\'a été vendu',
+  'caisse.fidelite_eteinte': 'la fidélité est éteinte dans les réglages : retire la récompense. Rien n\'a été vendu',
+  'caisse.fidelite_trop': 'ce client n\'a plus que {solde} points, pas {points} : retire la récompense. Rien n\'a été vendu',
   'caisse.chiffres_responsable': 'les chiffres du comptoir se lisent par le propriétaire ou un administrateur',
   'caisse.montant_illisible': 'le montant « {valeur} » ne se lit pas : tape-le comme 150 ou 150,500',
 });

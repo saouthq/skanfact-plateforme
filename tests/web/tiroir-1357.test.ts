@@ -119,6 +119,9 @@ describe('le tiroir de la boulangerie 1.357.6 : il se compte, les espèces y von
     // La carte de la caisse dit quand elle a été comptée, et combien.
     await t.locator('#t-tabs [data-tab="position"]').click();
     await expect.poll(async () => net(await t.locator('#tr-comptes').innerText()), { timeout: 10_000 }).toContain(`Comptée le ${fr} : 47,000 DT`);
+    // L'écran a l'écart avant le serveur (l'envoi suit, et survit à la page fermée) : la page suivante lit le serveur, on l'attend
+    // (rouge GitHub de e32ef3e5 : elle s'ouvrait avec 47,500).
+    await expect.poll(async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, sarra)).corps.objets as { contenu?: { reference?: string } }[]).some((o) => o.contenu?.reference === 'Comptage'), { timeout: 15_000 }).toBe(true);
     await t.close();
 
     // ── 2. Régler la farine : en espèces, de la caisse ; par carte, de la banque ; un compte choisi à la main ne bouge plus.

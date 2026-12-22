@@ -23,7 +23,7 @@ import { nombreEnTexte } from './lecture.ts';
 import { rendUneIdentite } from '../paie/identite.ts';
 import { etatDeNumerotation, sessionOuverte } from '../caisse/routes.ts';
 import { empreinteDuPoste, PREMIERE, ticketDuPoste } from '../caisse/chaine.ts';
-import { creditAuDela, payerParBon, verifierLesBons } from '../caisse/porte.ts';
+import { creditAuDela, noterLesPoints, payerParBon, verifierLaRecompense, verifierLesBons } from '../caisse/porte.ts';
 import { remiseAuDelaDuPlafond } from '../caisse/remise.ts';
 import { codeDuResponsable } from '../caisse/retour.ts';
 import { routesContrats } from './api-contrats.ts';
@@ -252,7 +252,9 @@ export function routesV10(ctx: Contexte): Route<never>[] {
       // La remise à la caisse (brique 125 ; docs/caisse.md, M1 à M4) : au-delà du plafond de l'entreprise (0 % par défaut),
       // le code d'un responsable présent, sauf pour un responsable lui-même. Sans réseau, le code ne se vérifie pas : le
       // ticket s'enregistre (c'est un fait), et l'écart se dit en alerte.
-      const remise = await remiseAuDelaDuPlafond(tx, ent, doc);
+      // (1.390.378) La récompense de fidélité est une remise de l'entreprise, vérifiée ici : le plafond ne juge que celle du caissier.
+      const recompense = await verifierLaRecompense(tx, ent, doc, p?.horsLigne === true);
+      const remise = await remiseAuDelaDuPlafond(tx, ent, recompense ? { ...doc, discountRate: recompense.remise } : doc);
       let remiseCaisse: { taux: string; approuvePar: string } | null = null;
       let remiseSansAccord = false;
       if (remise && !(await estResponsable(tx, ent))) {
@@ -298,7 +300,8 @@ export function routesV10(ctx: Contexte): Route<never>[] {
         if (session.ferme) await alerter('apres_fermeture');
         if (remiseSansAccord && remise) await alerter('remise', remise);
       }
-      const avecPaiement = { ...r.contenu, payments: paiements, ...(p ? { numeroPoste: p.numero } : {}) };
+      const points = await noterLesPoints(tx, ent, { piece, client: typeof doc.clientId === 'string' ? doc.clientId : '', net: depuisTexte(corps.netAPayer, dec), decimales: dec, depenses: recompense?.points ?? 0 });
+      const avecPaiement = { ...r.contenu, ...(points ? { caisse: { ...(r.contenu as { caisse?: object }).caisse, fidelite: { ...(caisse.fidelite as object | undefined), ...points } } } : {}), payments: paiements, ...(p ? { numeroPoste: p.numero } : {}) };
       const [ecrit] = await appliquer(tx, ent, qui.utilisateur, [{ collection: 'documents', cle, rang: corps.rang, revision: r.revision, contenu: avecPaiement }], { serveur: true });
       // Payé par un bon d'achat : le bon est entamé, et le ticket d'où il vient change avec celui-ci.
       const autres = await sansCeQuIlNeLitPas(tx, ent, qui.utilisateur, await payerParBon(tx, ent, qui.utilisateur, { piece, numero: r.numero, paiements, decimales: dec }));

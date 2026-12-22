@@ -8,3 +8,5 @@ export { suivreLeTiroir } from './sortie.ts';
 export { creditAuDela } from './compte.ts';
 // (1.390.375) Un ticket payé par un bon d'achat.
 export { payerParBon, verifierLesBons } from './bon.ts';
+// (1.390.378) Les points de fidélité d'un ticket.
+export { noterLesPoints, verifierLaRecompense } from './fidelite.ts';

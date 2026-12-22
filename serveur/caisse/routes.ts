@@ -21,6 +21,7 @@ import { routeRetour } from './retour.ts';
 import { routePhotos } from './photos.ts';
 import { routesCompte } from './compte.ts';
 import { routesBon } from './bon.ts';
+import { routesFidelite } from './fidelite.ts';
 import { caissesActives, lesCaisses, premiereCaisse, routesCaisses } from './caisses.ts';
 import { gestesDuTiroir, routeTiroir } from './tiroir.ts';
 import { appliquer } from '../v10/dossier.ts';
@@ -421,6 +422,7 @@ export function routesCaisse(): Route<never>[] {
   routes.push(routeRetour(sessionOuverte));
   routes.push(routePhotos());
   routes.push(...routesCaisses());
+  routes.push(...routesFidelite());
   routes.push(...routesBon({ deviseDe, estResponsable: async (tx, ent) => Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) }));
   routes.push(...routesCompte({ sessionOuverte, deviseDe, lireMontant }));
   routes.push(routeTiroir({ sessionOuverte, deviseDe, lireMontant, contenuDuTiroir: async (tx, session, fond) => (await calculerZ(tx, session, fond)).attendu }));
