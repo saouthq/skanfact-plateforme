@@ -186,6 +186,9 @@
       const champ = /** @type {HTMLInputElement} */ (racine.querySelector('#eqp-email'));
       champ.focus();
       const cases = { email: '#eqp-email', roles: 'input[name="eqp-role"]' };
+      // (1.390.379) « Annuler » se choisit : une adresse à retaper ne vaut pas une question de plus. Échap ou un clic à côté,
+      // qui partent tout seuls, demandent toujours.
+      racine.querySelector('.modal-actions [data-close]')?.addEventListener('click', (e) => { e.stopImmediatePropagation(); fermer(); }, true);
       surClic(racine, '#eqp-ok', async () => {
         effacerRefus(racine);
         // L'adresse telle que la base la range (en minuscules) : c'est elle que le message redit à la personne.

@@ -693,13 +693,41 @@
   async function appareils(el, outils) {
     /** @type {any[]} */ let liste;
     try { liste = (await outils.appel('GET', '/moi/appareils')).appareils; } catch (x) { el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p>`; return; }
-    el.innerHTML = `<p class="small muted mb">Chaque navigateur ou téléphone où tu t'es connecté. Un appareil perdu, volé ou donné se retire ici : il ne peut plus rien ouvrir, et ce qu'il garde pour travailler sans réseau s'efface à sa prochaine connexion.</p>
-      <table class="list compact" id="appareils-liste"><tbody>${liste.map((a) => `<tr><td><strong>${esc(a.nom)}</strong>${a.celuiCi ? ' <span class="badge">cet appareil</span>' : ''}
+    /** @param {any} a */
+    const ligne = (a) => `<tr><td><strong>${esc(a.nom)}</strong>${a.celuiCi ? ' <span class="badge">cet appareil</span>' : ''}
         <div class="small muted">${esc(quandAppareil(a))}</div></td>
-        <td class="r">${a.celuiCi || a.retireLe ? '' : `<button type="button" class="btn btn-sm" data-retirer="${esc(a.id)}">Retirer…</button>`}</td></tr>`).join('')}</tbody></table>
+        <td class="r">${a.celuiCi || a.retireLe ? '' : `<button type="button" class="btn btn-sm" data-retirer="${esc(a.id)}">Retirer…</button>`}</td></tr>`;
+    // (1.390.379) Un navigateur qui ne garde rien (navigation privée, cache vidé) se présente comme neuf à chaque fois : vingt
+    // « Chrome sur Linux » pareils noyaient les autres. Celui-ci et le plus récent de chaque nom se montrent ; les plus
+    // anciens du même nom se replient, et se retirent ensemble.
+    /** @param {any} a */
+    const recent = (a) => String(a.derniereActivite || a.premierVu || '');
+    /** @type {Map<string, any[]>} */ const parNom = new Map();
+    for (const a of [...liste].sort((x, y) => (Number(!!y.celuiCi) - Number(!!x.celuiCi)) || recent(y).localeCompare(recent(x)))) if (!a.retireLe) parNom.set(a.nom, [...(parNom.get(a.nom) || []), a]);
+    const anciens = [...parNom].map(([nom, l]) => /** @type {[string, any[]]} */ ([nom, l.slice(1)])).filter(([, l]) => l.length);
+    const replies = new Set(anciens.flatMap(([, l]) => l.map((a) => a.id)));
+    const devant = liste.filter((a) => !replies.has(a.id));
+    el.innerHTML = `<p class="small muted mb">Chaque navigateur ou téléphone où tu t'es connecté. Un appareil perdu, volé ou donné se retire ici : il ne peut plus rien ouvrir, et ce qu'il garde pour travailler sans réseau s'efface à sa prochaine connexion.</p>
+      <table class="list compact" id="appareils-liste"><tbody>${devant.map(ligne).join('')}</tbody></table>
+      ${anciens.map(([nom, l], k) => `<details class="mt" data-anciens="${k}"><summary class="small">${l.length} ${l.length > 1 ? 'connexions plus anciennes' : 'connexion plus ancienne'} depuis « ${esc(nom)} »</summary>
+        <table class="list compact"><tbody>${l.map(ligne).join('')}</tbody></table>
+        ${l.length > 1 ? `<p class="mt"><button type="button" class="btn btn-sm" data-retirer-tous="${k}">Retirer ces ${l.length} connexions</button></p>` : ''}</details>`).join('')}
       <p class="small" role="alert"></p>`;
     /** @param {unknown} x */
     const dire = (x) => { const a = el.querySelector('[role=alert]'); if (a) a.textContent = x instanceof Error ? x.message : String(x); };
+    el.querySelectorAll('[data-retirer-tous]').forEach((b) => {
+      const bouton = /** @type {HTMLButtonElement} */ (b);
+      bouton.onclick = async () => {
+        const [nom, l] = anciens[Number(bouton.dataset.retirerTous)] || ['', []];
+        if (!bouton.dataset.confirme) {
+          bouton.dataset.confirme = '1'; bouton.textContent = 'Oui, les retirer';
+          dire(`Ces ${l.length} connexions depuis « ${nom} » ne pourront plus rien ouvrir. Celle d'aujourd'hui reste.`);
+          return;
+        }
+        bouton.disabled = true;
+        try { for (const a of l) await outils.appel('DELETE', `/moi/appareils/${encodeURIComponent(a.id)}`); await appareils(el, outils); } catch (x) { bouton.disabled = false; dire(x); }
+      };
+    });
     el.querySelectorAll('[data-retirer]').forEach((b) => {
       const bouton = /** @type {HTMLElement} */ (b);
       bouton.onclick = async () => {

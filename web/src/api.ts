@@ -14,6 +14,9 @@ const ecrire = (cle: string, v: string | null, ou: Storage) => { try { if (v ===
 let jeton: string | null = lire('skanfact.jeton', sessionStorage) ?? lire('skanfact.jeton', localStorage);
 // Ce que le poste garde pour le hors-ligne (plateforme/poste.js) : les copies chiffrées, ce qui attend
 // le réseau, et leur clé ; et à qui c'est.
+const appareilsConnus = (): string[] => {
+  try { const l = JSON.parse(lire('skanfact.appareils', localStorage) ?? '[]') as unknown; return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string' && /^[0-9a-f-]{36}$/i.test(x)).slice(0, 8) : []; } catch { return []; }
+};
 function effacerLePoste() {
   ecrire('skanfact.hors_ligne', null, localStorage);
   ecrire('skanfact.poste_de', null, localStorage);
@@ -40,7 +43,13 @@ export const session = {
   // L'entreprise dont le poste a une copie : sans réseau, l'entrée l'ouvre.
   horsLigne: () => (jeton ? lire('skanfact.hors_ligne', localStorage) : null),
   appareil: () => lire('skanfact.appareil', localStorage),
-  retenirAppareil: (id: string | null) => ecrire('skanfact.appareil', id, localStorage),
+  retenirAppareil: (id: string | null) => {
+    ecrire('skanfact.appareil', id, localStorage);
+    if (id) ecrire('skanfact.appareils', JSON.stringify([id, ...appareilsConnus().filter((x) => x !== id)].slice(0, 8)), localStorage);
+  },
+  // Les appareils que ce navigateur a été, un par personne qui s'y connecte : sans eux, deux personnes à tour de rôle en
+  // déclaraient un nouveau à chaque fois.
+  autresAppareils: () => appareilsConnus().filter((x) => x !== lire('skanfact.appareil', localStorage)),
 };
 
 export class ErreurReseau extends Error {}

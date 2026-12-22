@@ -21,7 +21,7 @@ import type { AppelImport, SecoursClasseur } from './achats/porte.ts';
 import type { Adresses } from './adresses.ts';
 import type { EnvoiCourriel } from './courriel.ts';
 import type { Nouveaute } from './nouveautes.ts';
-import { enTantQue } from './base.ts';
+import { enTantQue, type Transaction } from './base.ts';
 import { Refus } from './erreurs.ts';
 import { correspond, empreinte, verifierPolitique, verifierPourRien, type ListeVolee } from './mot-de-passe.ts';
 import type { Partenaire } from './partenaires.ts';
@@ -78,7 +78,7 @@ export type Contexte = {
   cles?: { adresse: () => string };
 };
 
-export type Appareil = { id?: string; nom: string; type: 'navigateur' | 'bureau' | 'telephone' };
+export type Appareil = { id?: string; autres?: string[] | undefined; nom: string; type: 'navigateur' | 'bureau' | 'telephone' };
 
 export type ResultatConnexion =
   | { etat: 'refuse'; motif: Texte; perime?: true }
@@ -126,6 +126,17 @@ export async function inscrire(ctx: Contexte, email: string, nom: string, motDeP
   }
 }
 
+// L'appareil qui se présente : le premier de ceux que ce navigateur connaît qui est à cette personne, et pas retiré ; sinon un
+// nouveau. (1.390.379) Le navigateur ne gardait que le dernier : deux personnes sur le même ordinateur, à tour de rôle, et
+// chaque connexion en déclarait un de plus.
+export async function appareilPresente(tx: Transaction, utilisateur: string, a: Appareil, maintenant: Date): Promise<{ appareil: string; reconnu: boolean }> {
+  const connus = [...(a.id ? [a.id] : []), ...(a.autres ?? [])];
+  const vu = connus.length ? (await tx.query(`select x.id, socle.appareil_reconnu($1, x.id, $3) reconnu from unnest($2::uuid[]) with ordinality x(id, rang)
+    where socle.appareil_de($1, x.id) order by x.rang limit 1`, [utilisateur, connus, maintenant])).rows[0] as { id: string; reconnu: boolean } | undefined : undefined;
+  if (vu) return { appareil: vu.id, reconnu: vu.reconnu };
+  return { appareil: (await tx.query('select socle.declarer_appareil($1, $2, $3, $4) id', [utilisateur, a.nom, a.type, maintenant])).rows[0].id as string, reconnu: false };
+}
+
 export async function connecter(ctx: Contexte, demande: {
   email: string; motDePasse: string; appareil: Appareil; posteDUnAutre?: boolean | undefined; ip?: string | undefined;
 }): Promise<ResultatConnexion> {
@@ -145,15 +156,7 @@ export async function connecter(ctx: Contexte, demande: {
     }
 
     // L'appareil : celui qu'on connaît déjà, ou un nouveau.
-    let appareil = demande.appareil.id ?? null;
-    let reconnu = false;
-    if (appareil) reconnu = (await tx.query('select socle.appareil_reconnu($1, $2, $3) r', [u.utilisateur, appareil, maintenant])).rows[0].r;
-    if (!appareil || !reconnu) {
-      // Un identifiant d'appareil qui n'est pas à cette personne ne sert à rien : on en déclare un.
-      const aLui = appareil ? (await tx.query('select socle.appareil_de($1, $2) r', [u.utilisateur, appareil])).rows[0].r : false;
-      if (!aLui) appareil = (await tx.query('select socle.declarer_appareil($1, $2, $3, $4) id',
-        [u.utilisateur, demande.appareil.nom, demande.appareil.type, maintenant])).rows[0].id;
-    }
+    const { appareil, reconnu } = await appareilPresente(tx, u.utilisateur, demande.appareil, maintenant);
 
     const aUnCode = u.code_methode === 'sms' || u.code_methode === 'application';
     const faut = (aUnCode || u.code_obligatoire) && !(reconnu && !posteDUnAutre);

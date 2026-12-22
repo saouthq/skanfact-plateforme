@@ -115,7 +115,7 @@ describe('Essai en production du 14/12/2026 : les réglages', () => {
     // « mot de passe » : « mot » et « passe » se surlignent, jamais le « de » d'un autre mot (« Recommandé »).
     await onglet(p, 'accueil');
     await p.locator('#set-q').fill('mot de passe');
-    await expect.poll(() => p.locator('#set-res .set-hit').count(), { timeout: 5_000 }).toBeGreaterThan(0);
+    await expect.poll(() => p.locator('#set-res .re').count(), { timeout: 5_000 }).toBeGreaterThan(0);
     const marques = (await p.locator('#set-res mark').allInnerTexts()).map((t) => t.toLowerCase());
     expect(marques.length).toBeGreaterThan(0);
     expect([...new Set(marques)].sort()).toEqual(['mot', 'passe']);

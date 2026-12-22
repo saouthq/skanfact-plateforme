@@ -37744,6 +37744,34 @@ prouver $'V20B éteinte, la fidélité compte quand même des points' serveur/ca
 prouver $'V20C le même téléphone crée un second client' serveur/caisse/fidelite.ts \
   $'if (deja) return' $'if (deja && !deja) return' $'le même téléphone rend celui'
 
+# Les remarques du tournage sur les Réglages (1.390.379).
+prouver $'V20D la barre se replie avant que la page Réglages soit là' web/public/plateforme/barre.js \
+  $'if (!force && !telephone()' $'if (false && !telephone()' $'la barre principale attend la page Réglages'
+prouver $'V20E la recherche des Réglages reprend l\'habit d\'avant' modules/socle/ecrans/entreprise/reglages.js \
+  $'class="re" role="option"' $'class="re set-hit" role="option"' $'la recherche des Réglages rend des lignes'
+prouver $'V20F l\'aperçu de la facture redevient blanc à chaque choix' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (!f.srcdoc) { f.onload' $'if (f) { f.onload' $'l\'aperçu de la facture ne clignote pas'
+prouver $'V20G le cachet couvre le nom de sa case' modules/socle/moteur/core-2.js \
+  $'company.stampImage ? \' a-cachet\' : \'\'' $'company.stampImage ? \'\' : \'\'' $'l\'aperçu de la facture ne clignote pas'
+prouver $'V20H la marge grise de l\'aperçu lui prend une barre' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (!zoom) d.body.style.padding = \'0\';' $'' $'l\'aperçu de la facture ne clignote pas'
+prouver $'V20I l\'aperçu ne suit pas la largeur de sa colonne' modules/socle/ecrans/entreprise/reglages.js \
+  $'if (l) apercu(); l = n;' $'l = n;' $'l\'aperçu de la facture ne clignote pas'
+prouver $'V20J la vignette « Comme l\'appareil » sans moitié sombre' modules/socle/styles/reglages.css \
+  $'.rg .themes .ill.auto i + i { background: #11201e; }' $'' $'la vignette « Comme l\'appareil »'
+prouver $'V20K le matricule en police de machine à écrire' modules/socle/ecrans/entreprise/reglages.js \
+  $'data-verif="matricule" class="chiffres"' $'data-verif="matricule" class="mono"' $'le matricule se lit dans la police du texte'
+prouver $'V20L le bandeau « Il manque » ne suit pas la frappe' modules/socle/ecrans/entreprise/reglages.js \
+  $'    pf.addEventListener(\'input\', suivreManques);\n' $'' $'le matricule se lit dans la police du texte'
+prouver $'V20M la barre « Enregistrer » couvre le champ écrit' modules/socle/ecrans/entreprise/reglages.js \
+  $'el.scrollIntoView({ block: \'nearest\' });' $'el.blur && 0;' $'le matricule se lit dans la police du texte'
+prouver $'V20N annuler une invitation redemande' web/public/plateforme/equipe.js \
+  $'e.stopImmediatePropagation(); fermer();' $'' $'annuler une invitation ferme sans question'
+prouver $'V20O vingt fois le même navigateur dans « Tes appareils »' web/public/plateforme/compte.js \
+  $'[nom, l.slice(1)]' $'[nom, l.slice(99)]' $'« Tes appareils » : les vieilles connexions'
+prouver $'V20P deux personnes sur un navigateur déclarent un appareil à chaque fois' serveur/connexion.ts \
+  $', ...(a.autres ?? [])]' $']' $'deux personnes à tour de rôle'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

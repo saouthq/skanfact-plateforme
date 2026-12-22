@@ -189,13 +189,13 @@
           <label class="field span-2">${lbl('Raison sociale', 'co.name')}<input type="text" name="name" value="${h(c.name || '')}"></label>
           <div class="champ span-2" id="z-forme"><div class="etiq">Forme juridique ${info('co.forme')}</div>
             ${rgTuiles('formeJuridique', [{ v: 'physique', t: 'En nom propre', s: 'Personne physique, patente' }, { v: 'morale', t: 'Société', s: 'SARL, SUARL, SA…' }], c.formeJuridique || '')}</div>
-          ${field(lblVerif('Matricule fiscal', 'co.matricule'), 'matricule', c.matricule, 'text', 'placeholder="1234567X/A/M/000" data-verif="matricule" class="mono"')}
+          ${field(lblVerif('Matricule fiscal', 'co.matricule'), 'matricule', c.matricule, 'text', 'placeholder="1234567X/A/M/000" data-verif="matricule" class="chiffres"')}
           ${field(lbl('Téléphone', 'co.phone'), 'phone', c.phone, 'text', 'inputmode="tel"')}
           <label class="field span-2">${lbl('Adresse', 'co.address')}<textarea name="address" rows="2">${h(c.address)}</textarea></label>
           <label class="field span-2">${lblVerif('E-mail de l\'entreprise', 'co.email')}<input type="email" name="email" value="${h(c.email || '')}" data-verif="email"></label>
         </div>
         ${rgRepli('rg-plus', morale ? 'Parce que ton entreprise est une société' : 'Plus d\'informations', 'Registre de commerce, capital, gérant, site web' + (morale ? '' : ' : facultatif en nom propre'), `<div class="grid-2">
-          ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', c.rc || '', 'text', 'placeholder="facultatif, ex. B123456789" class="mono"')}
+          ${field(lbl('Registre de commerce (RC)', 'co.rc'), 'rc', c.rc || '', 'text', 'placeholder="facultatif, ex. B123456789" class="chiffres"')}
           ${field(lbl('Capital social', 'co.capital'), 'capital', c.capital || '', 'text', 'placeholder="facultatif, ex. 1 000 DT"')}
           ${field(lbl('Gérant (qui signe)', 'co.managerName'), 'managerName', c.managerName || '', 'text', 'placeholder="Prénom et nom"')}
           ${field(lbl('Site web', 'co.website'), 'website', c.website || '', 'text', 'placeholder="www.…"')}</div>`, morale)}
@@ -203,8 +203,8 @@
       ${/* La CNSS de l'employeur ne parle qu'à qui paie des salariés : la carte se montre avec le module (ou ce qui est rempli). */''}
       ${rgCarte('p-cnss', '', 'Imprimé sur les bulletins de paie.', paie ? '<span class="pas sar">Salariés et paie</span>' : '').replace('class="panel"', `class="panel"${paie ? '' : ' hidden'}`)}
         <div class="grid-2">
-          ${field(lbl('Matricule CNSS employeur', 'pay.cnssEmployerId'), 'cnss', c.cnss || '', 'text', 'placeholder="s\'il y a des salariés" class="mono"')}
-          ${field(lbl('Code d\'exploitation CNSS', 'pay.cnssCode'), 'cnssCode', c.cnssCode || '', 'text', 'placeholder="0000" inputmode="numeric" class="mono"')}
+          ${field(lbl('Matricule CNSS employeur', 'pay.cnssEmployerId'), 'cnss', c.cnss || '', 'text', 'placeholder="s\'il y a des salariés" class="chiffres"')}
+          ${field(lbl('Code d\'exploitation CNSS', 'pay.cnssCode'), 'cnssCode', c.cnssCode || '', 'text', 'placeholder="0000" inputmode="numeric" class="chiffres"')}
         </div></div>
       ${rgCarte('p-regime', `${info('co.taxRegime')} ${RG_AVERIF}`, 'C\'est ton régime fiscal, pas ton métier, qui décide si tes factures portent la TVA.')}
         ${rgTuiles('taxRegime', C.REGIMES.map(r => ({ v: r.id, t: ({ reel: 'Réel', forfaitaire: 'Forfaitaire', exonere: 'Exonéré' })[r.id] || r.court, s: ({ reel: 'Je facture la TVA et je la déclare', forfaitaire: 'Pas de TVA ; une mention sur la facture', exonere: 'Mon activité est exonérée' })[r.id] || '' })), C.regimeOf(c).id)}
@@ -226,7 +226,9 @@
         </div>
         <p class="aide-l">Les conditions de paiement s'impriment près du RIB : elles se règlent en les voyant, dans <button type="button" class="lien" data-vers-champ="p-textes:paymentTerms">Modèle de facture › Textes</button>.</p></div>`;
   }
-  const regBandeauManques = m => m.length ? `<div class="set-manque mb"><b>Il manque ${pl(m.length, 'information')} :</b> ${h(m.join(', '))}.
+  // `frappe` : pendant la frappe, le bandeau garde sa place même quand plus rien ne manque ; sans elle, la page remontait
+  // sous le champ qu'on remplit. Il s'en va à l'enregistrement.
+  const regBandeauManques = (m, frappe) => !m.length && frappe ? '<div class="set-manque plein mb"><b>Il ne manque plus rien.</b><div class="small mt">Enregistre pour que ces informations s\'impriment sur tes documents.</div></div>' : m.length ? `<div class="set-manque mb"><b>Il manque ${pl(m.length, 'information')} :</b> ${h(m.join(', '))}.
             <div class="small mt">Ces informations s'impriment sur chaque document. Tant qu'elles manquent, SkanFact prévient avant chaque émission.</div></div>` : '';
 
   function regPageModele(c) {
@@ -647,7 +649,7 @@
       choix = 0;
       res.innerHTML = trouves.length ? trouves.map((p, k) => {
         const stat = p.id === '#stats', g = stat ? null : regGroupeDe(p.page);
-        return `<button type="button" class="re set-hit" role="option" aria-selected="${k === 0}" data-go="${h(p.id)}"><span class="gi ${stat ? 'g2' : g.c}">${rgIc(stat ? 'stat' : REG_PAGES[p.page].ic, 16)}</span><span><span class="rt set-hit-t">${Reglages.surligner(p.titre, mots.length ? mots : [brut])}</span><span class="rc set-hit-ou">${stat ? 'Statistiques › Objectifs (hors des réglages)' : `${h(g.titre)} › ${h(regTitre(p.page))}`}</span></span><span class="ch">${rgIc('chd', 16)}</span></button>`;
+        return `<button type="button" class="re" role="option" aria-selected="${k === 0}" data-go="${h(p.id)}"><span class="gi ${stat ? 'g2' : g.c}">${rgIc(stat ? 'stat' : REG_PAGES[p.page].ic, 16)}</span><span><span class="rt">${Reglages.surligner(p.titre, mots.length ? mots : [brut])}</span><span class="rc">${stat ? 'Statistiques › Objectifs (hors des réglages)' : `${h(g.titre)} › ${h(regTitre(p.page))}`}</span></span><span class="ch">${rgIc('chd', 16)}</span></button>`;
       }).join('') : `<div class="rien">Rien pour « ${h(brut)} ». Essaie « logo », « timbre », « mot de passe », ou regarde dans <button type="button" class="lien" id="set-vers-aide">l'Aide</button>.</div>`;
       $$('[data-go]', res).forEach(b => b.onclick = () => { const id = b.dataset.go; champQ.value = ''; chercher(); amenerChamp(id); });
       if ($('#set-vers-aide', res)) $('#set-vers-aide', res).onclick = () => navigate('#/aide');
@@ -670,10 +672,31 @@
 
     // --- la barre « Enregistrer » : elle n'apparaît que s'il y a quelque chose à enregistrer, et garde sa place ensuite
     let setDirty = false;
-    const markSet = () => { if (setDirty) return; setDirty = true; const sb = $('#save-bar'); sb.classList.remove('save-bar-repos'); sb.hidden = false; };
+    const markSet = () => { if (setDirty) return; setDirty = true; const sb = $('#save-bar'); sb.classList.remove('save-bar-repos'); sb.hidden = false; degager(); };
+    // (1.390.379) La barre reste en bas de l'écran : le champ qu'on remplit remonte au-dessus d'elle, jamais dessous.
+    const degager = () => {
+      const sb = $('#save-bar'), el = document.activeElement;
+      if (!sb || sb.hidden || !el || !pf.contains(el) || sb.contains(el)) return;
+      const c = el.getBoundingClientRect(), b = sb.getBoundingClientRect();
+      if (c.bottom <= b.top || c.top >= b.bottom) return;
+      // La place que la barre prend vraiment en bas (elle passe sur deux lignes au téléphone), à l'échelle de l'écran.
+      el.style.scrollMarginBottom = `${Math.ceil((window.innerHeight - b.top) / (c.height / el.offsetHeight || 1)) + 12}px`;
+      el.scrollIntoView({ block: 'nearest' });
+    };
+    const suivreManques = () => {
+      const z = $('#set-manque-zone'); if (!z || !(z.firstElementChild || z.dataset.frappe)) return;
+      if (!z.dataset.frappe) { z.dataset.frappe = '1'; z.style.minHeight = `${z.offsetHeight}px`; }
+      z.innerHTML = regBandeauManques(C.companyGaps(coChoisie()), true);
+    };
     const pf = $('#pf');
     pf.addEventListener('input', markSet);
     pf.addEventListener('change', markSet);
+    pf.addEventListener('input', suivreManques);
+    pf.addEventListener('change', suivreManques);
+    pf.addEventListener('focusin', () => degager());
+    pf.addEventListener('input', () => degager());
+    // Elle arrive en glissant : sa place se mesure à l'arrivée.
+    $('#save-bar').addEventListener('animationend', () => degager());
     pf.addEventListener('submit', e => e.preventDefault());
     // Le timbre se règle dans la devise de l'entreprise : son unité suit la liste pendant qu'on la change (9.4.8).
     pf.addEventListener('change', e => {
@@ -757,6 +780,7 @@
       rafraichirLicence().then(() => { redessinerBarre(); });
       // (1.327.0) Enregistré, la barre se tait mais garde sa place : rien ne remonte sous la souris.
       setDirty = false; $('#save-bar').classList.add('save-bar-repos');
+      const zm = $('#set-manque-zone'); if (zm) { delete zm.dataset.frappe; zm.style.minHeight = ''; }
       if ($('#set-manque-zone')) $('#set-manque-zone').innerHTML = regBandeauManques(C.companyGaps(company()));
       dessinerAchatsHorsRegime();
       $$('#set-tabs [data-tab]', rg).forEach(b => { const pt = $('.pt', b), att = b.dataset.tab !== 'accueil' && regEtat(b.dataset.tab, company()).att; if (pt && !att) pt.remove(); });
@@ -800,11 +824,35 @@
       return co;
     };
     // La feuille entière, à la largeur du cadre (la vignette du téléphone est une page A4 réduite par sa feuille de style).
+    // (1.390.379) La feuille suivante se dessine à côté, cachée, et ne prend la place de l'autre qu'une fois prête (mise en page
+    // et polices) : l'aperçu devenait tout blanc à chaque choix. Un choix de plus pendant ce temps remplace celle qui attend.
     const poserApercu = (f, co, ex, zoom) => {
       if (!f) return;
       const z = zoom || Math.max(0.2, Math.floor(((f.clientWidth || 600) - 2) / 794 * 1000) / 1000);
-      f.onload = () => { try { mettreEnPage(f.contentDocument); } catch (_) { /* aperçu indisponible */ } };
-      f.srcdoc = C.documentHtml(ex.doc, ex.client, co, { preview: true, stampText: stampFor(ex.doc), zoom: z });
+      const html = C.documentHtml(ex.doc, ex.client, co, { preview: true, stampText: stampFor(ex.doc), zoom: z });
+      // La marge grise autour de la feuille la rendait plus haute que son cadre : une barre verticale, qui prenait sa largeur, et
+      // une barre horizontale avec elle. La feuille remplit le cadre ; à deux pages, elle laisse la place de la barre verticale.
+      const finir = g => {
+        const d = g.contentDocument; if (!d || !d.body) return;
+        if (!zoom) d.body.style.padding = '0';
+        try { mettreEnPage(d); } catch (_) { /* aperçu indisponible */ }
+        if (!zoom) ajusterAuCadre(d);
+      };
+      if (!f.srcdoc) { f.onload = () => finir(f); f.srcdoc = html; return; }
+      const g = f.cloneNode(false), place = f.parentNode;
+      $$('iframe[data-attend]', place).forEach(x => x.remove());
+      g.removeAttribute('id'); g.removeAttribute('srcdoc'); g.dataset.attend = '1'; g.setAttribute('aria-hidden', 'true');
+      g.onload = async () => {
+        finir(g);
+        try { await Promise.race([g.contentDocument.fonts.ready, new Promise(r => setTimeout(r, 800))]); } catch (_) { /* sans polices à attendre */ }
+        if (!g.isConnected || !f.isConnected) return;
+        const haut = f.contentWindow ? f.contentWindow.scrollY : 0;
+        if (haut && g.contentWindow) g.contentWindow.scrollTo(0, haut);
+        g.id = f.id; g.removeAttribute('data-attend'); g.removeAttribute('aria-hidden');
+        f.remove();
+      };
+      g.srcdoc = html;
+      place.appendChild(g);
     };
     const apercu = () => {
       clearTimeout(minuteur);
@@ -824,6 +872,10 @@
     pf.addEventListener('input', () => { if (settingsTab === 'modele') apercu(); });
     pf.addEventListener('change', () => { if (settingsTab === 'modele') apercu(); });
     window.addEventListener('resize', apercu);
+    // La place de la feuille change aussi sans que la fenêtre change (la colonne de gauche s'allonge, la page prend sa barre) :
+    // une feuille restée à l'ancienne largeur prenait une barre horizontale.
+    const cadre = $('#rg .feuille');
+    if (cadre && window.ResizeObserver) { let l = 0; new ResizeObserver(() => { const n = cadre.clientWidth; if (n && n !== l) { if (l) apercu(); l = n; } }).observe(cadre); }
     // Un champ caché ne dit rien quand on le change : le changement se dit au formulaire, qui allume la barre et l'aperçu.
     const poserCache = (nom, valeur) => { const el = $(`#pf input[name="${nom}"]`); if (!el || lecture) return; el.value = valeur; el.dispatchEvent(new Event('change', { bubbles: true })); };
     $$('[data-rg-champ]', rg).forEach(b => b.onclick = () => {

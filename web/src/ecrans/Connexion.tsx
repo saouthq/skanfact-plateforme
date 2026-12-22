@@ -78,7 +78,7 @@ export function Connexion({ connecte, code, inscription, oubli, sous, note, emai
   const temps = `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}`;
 
   // L'appareil qui se présente, et la session qu'on ouvre : les mêmes pour le mot de passe et pour la clé d'accès (1.390.0).
-  const cetAppareil = () => { const id = session.appareil(); return { nom: nomDeCetAppareil(), type: 'navigateur' as const, ...(id ? { id } : {}) }; };
+  const cetAppareil = () => { const id = session.appareil(), autres = session.autresAppareils(); return { nom: nomDeCetAppareil(), type: 'navigateur' as const, ...(id ? { id } : {}), ...(autres.length ? { autres } : {}) }; };
   const oublierSortie = () => { try { sessionStorage.removeItem('skanfact.sortie'); sessionStorage.removeItem('skanfact.sortie_motif'); } catch { /* rien à oublier */ } };
   const ouvrir = (jeton: string, appareil: string | null | undefined) => {
     session.ouvrir(jeton, !posteDUnAutre);

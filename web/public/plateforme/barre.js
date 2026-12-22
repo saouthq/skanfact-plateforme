@@ -527,12 +527,24 @@
   }
   // (1.390.285, Skander 15/12) Les Réglages ont leur propre colonne : deux barres côte à côte, ce n'est pas beau. La barre se
   // replie le temps des Réglages et se rouvre en sortant, sans toucher au choix retenu (un clic sur « Replier » reste le maître).
-  function barreDesReglages() {
+  /** @type {(() => void) | null} */ let attenteReglages = null;
+  /** @param {boolean} [force] */
+  function barreDesReglages(force) {
     // (1.390.290) Un changement d'adresse pendant que la page se remplace (une page imprimée, un document réécrit) arrive
     // sans corps : la barre n'a rien à replier.
     const b = document.body;
     if (!b || !$('barre')) return;
     const ici = !auCabinet() && /^#\/(parametres|reglages)(\/|$)/.test(location.hash) && !telephone() && !tablette();
+    // (1.390.379) L'adresse change avant la page : la barre se repliait une demi-seconde sur l'accueil encore affiché. Elle
+    // attend que la page Réglages soit là (ou partie) ; quatre secondes au plus, et elle suit l'adresse.
+    if (attenteReglages) { attenteReglages(); attenteReglages = null; }
+    if (!force && !telephone() && !tablette() && ici !== !!$('rg') && ici !== b.classList.contains('repliee-reglages')) {
+      const o = new MutationObserver(() => { if (ici === !!$('rg')) barreDesReglages(); });
+      const m = setTimeout(() => barreDesReglages(true), 4000);
+      attenteReglages = () => { o.disconnect(); clearTimeout(m); };
+      o.observe($('view') || b, { childList: true, subtree: true });
+      return;
+    }
     if (ici && !b.classList.contains('barre-repliee')) { b.classList.add('barre-repliee', 'repliee-reglages'); boutonReplier(true); }
     else if (!ici && b.classList.contains('repliee-reglages')) { b.classList.remove('barre-repliee', 'repliee-reglages'); boutonReplier(false); }
   }

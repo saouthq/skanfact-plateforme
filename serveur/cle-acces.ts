@@ -13,7 +13,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { enTantQue } from './base.ts';
-import type { Appareil, Contexte, Qui, ResultatConnexion } from './connexion.ts';
+import { appareilPresente, type Appareil, type Contexte, type Qui, type ResultatConnexion } from './connexion.ts';
 import { prevenirLeCompte, prouverMotDePasse, type Refuse } from './compte.ts';
 import { origineEtDomaine, verifierAssertion, verifierCreation } from './webauthn.ts';
 import { motif, rendre, t } from '../textes/index.ts';
@@ -127,9 +127,7 @@ export async function connecterParCle(ctx: Contexte, d: {
     if (!v.ok) return refus();
     await tx.query('select socle.noter_cle_utilisee($1, $2, $3)', [cle.id, v.compteur, maintenant]);
     // L'appareil : celui qu'on connaît déjà, s'il est à cette personne et pas retiré ; sinon un nouveau.
-    let appareil = d.appareil.id ?? null;
-    const aLui = appareil ? (await tx.query('select socle.appareil_de($1, $2) r', [cle.utilisateur, appareil])).rows[0].r as boolean : false;
-    if (!aLui) appareil = (await tx.query('select socle.declarer_appareil($1, $2, $3, $4) id', [cle.utilisateur, d.appareil.nom, d.appareil.type, maintenant])).rows[0].id as string;
+    const { appareil } = await appareilPresente(tx, cle.utilisateur, d.appareil, maintenant);
     const jeton = randomBytes(32).toString('base64url');
     await tx.query('select socle.ouvrir_session($1, $2, $3, $4, $5, $6, $7)',
       [cle.utilisateur, appareil, createHash('sha256').update(jeton, 'utf8').digest('hex'), maintenant, posteDUnAutre, d.ip ?? null, false]);

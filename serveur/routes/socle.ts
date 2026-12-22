@@ -77,10 +77,10 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     methode: 'POST', chemin: '/connexion', geste: 'public',
     corps: z.object({
       email: z.string().min(1), motDePasse: z.string().max(200), posteDUnAutre: z.boolean().optional(),
-      appareil: z.object({ id: uuid.optional(), nom: z.string().min(1).max(80), type: z.enum(['navigateur', 'bureau', 'telephone']) }),
+      appareil: z.object({ id: uuid.optional(), autres: z.array(uuid).max(8).optional(), nom: z.string().min(1).max(80), type: z.enum(['navigateur', 'bureau', 'telephone']) }),
     }),
     traiter: async ({ corps, requete }) => {
-      const r = await connecter(ctx, { ...corps, appareil: { nom: corps.appareil.nom, type: corps.appareil.type, ...(corps.appareil.id ? { id: corps.appareil.id } : {}) }, ip: requete.ip });
+      const r = await connecter(ctx, { ...corps, appareil: { nom: corps.appareil.nom, type: corps.appareil.type, autres: corps.appareil.autres, ...(corps.appareil.id ? { id: corps.appareil.id } : {}) }, ip: requete.ip });
       const statut = r.etat === 'refuse' ? 401 : r.etat === 'attendre' ? 429 : 200;
       return { statut, corps: r };
     },
@@ -109,10 +109,10 @@ export function routesSocle(ctx: Contexte, maintenant: () => Date = () => new Da
     corps: z.object({
       defi: uuid, identifiant: z.string().min(16).max(1400), donnees: z.string().min(1).max(4000), demande: z.string().min(1).max(4000),
       signature: z.string().min(1).max(2000), posteDUnAutre: z.boolean().optional(),
-      appareil: z.object({ id: uuid.optional(), nom: z.string().min(1).max(80), type: z.enum(['navigateur', 'bureau', 'telephone']) }),
+      appareil: z.object({ id: uuid.optional(), autres: z.array(uuid).max(8).optional(), nom: z.string().min(1).max(80), type: z.enum(['navigateur', 'bureau', 'telephone']) }),
     }),
     traiter: async ({ corps, requete }) => {
-      const r = await connecterParCle(ctx, { ...corps, appareil: { nom: corps.appareil.nom, type: corps.appareil.type, ...(corps.appareil.id ? { id: corps.appareil.id } : {}) }, ip: requete.ip });
+      const r = await connecterParCle(ctx, { ...corps, appareil: { nom: corps.appareil.nom, type: corps.appareil.type, autres: corps.appareil.autres, ...(corps.appareil.id ? { id: corps.appareil.id } : {}) }, ip: requete.ip });
       return { statut: r.etat === 'connecte' ? 200 : 401, corps: r };
     },
   });

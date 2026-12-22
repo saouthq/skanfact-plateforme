@@ -6306,6 +6306,7 @@
   .sign .s { width: 64mm; height: 15mm; border: .3mm dashed ${tint(.5)}; border-radius: 3.5mm; padding: 3mm 4mm; position: relative; }
   .sign .s small { display: block; color: #9aa3ae; font-size: 8pt; margin-top: .6mm; }
   .sign .s img { position: absolute; right: 3mm; top: 1.5mm; max-height: 12mm; max-width: 34mm; }
+  .sign .s.a-cachet { width: 82mm; padding-right: 38mm; } .sign .s.a-cachet small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* (plateforme) Le tampon comme une encre (lot facture, 05/10/2026) : pâle, en travers du milieu de la page, il se
      multiplie avec ce qu'il couvre — un texte noir reste noir, le blanc prend sa couleur. Rien ne passe dessous. */
@@ -6502,7 +6503,7 @@
       ${isOrder ? `<div class="s"><span class="k">${L.orderApprove}</span><small>${L.approveSub}</small></div>` : ''}
       ${isDelivery ? `<div class="s"><span class="k">${L.received}</span><small>${L.receivedSub}</small></div>` : ''}
       ${isContract ? `<div class="s"><span class="k">${L.contractClient}</span><small>${escapeHtml(cl.name || '')} — ${L.contractSub}</small></div>` : ''}
-      <div class="s"><span class="k">${isQuote && ['commerce', 'restauration', 'artisanat'].includes(company.activity) ? (lang === 'en' ? 'The seller' : 'Le vendeur') : isQuote || isContract ? L.provider : L.stampSign}</span><small>${escapeHtml(company.name)}</small>${company.stampImage ? `<img src="${company.stampImage}" alt="">` : ''}</div>
+      <div class="s${company.stampImage ? ' a-cachet' : ''}"><span class="k">${isQuote && ['commerce', 'restauration', 'artisanat'].includes(company.activity) ? (lang === 'en' ? 'The seller' : 'Le vendeur') : isQuote || isContract ? L.provider : L.stampSign}</span><small>${escapeHtml(company.name)}</small>${company.stampImage ? `<img src="${company.stampImage}" alt="">` : ''}</div>
     </div>
   </div>
 
