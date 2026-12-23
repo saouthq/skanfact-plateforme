@@ -19837,7 +19837,7 @@ prouver 'mois 126 : la page Achats qui ne se redessine pas quand on apprend que 
   "if (!!(vueAvant && vueAvant.achatsConfies) !== !!(a && a.achatsConfies) && routeOf(location.hash) === 'achats'" "if (false && routeOf(location.hash) === 'achats'" \
   'Sarra a confié ses achats : la page le dit, la photo part chez Hatem, et plus rien quand le mandat ne les confie plus'
 prouver 'mois 127 : les encaissements comptés comme des ventes' serveur/compta/routes.ts \
-  "count(distinct origine) filter (where origine_type = 'vente') ventes" "count(*) ventes" \
+  "coalesce(array_agg(distinct origine::text) filter (where origine_type = 'vente'), '{}') ventes" "coalesce(array_agg(distinct origine::text), '{}') ventes" \
   'le résumé d'\''un mois : les ventes (facture, avoir) et les achats, sans leurs règlements, et les achats sans justificatif'
 prouver 'mois 127 : les règlements comptés comme des achats' serveur/compta/routes.ts \
   "filter (where origine_type = 'achat'), '{}') achats" "filter (where origine_type in ('achat', 'reglement_fournisseur')), '{}') achats" \
@@ -23243,7 +23243,7 @@ prouver 'paie 10.1-4 j : le point de contact oublie « sans la paie »' web/publ
   'paieCachee = !!(d && d.paieCachee === true);' 'paieCachee = false;' \
   "$SPP1"
 prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public/plateforme/pont.js \
-  'paieCachee, validerInventaire, couts, roles: [...mesRoles] } });' 'validerInventaire, couts, roles: [...mesRoles] } });' \
+  'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
   'caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
@@ -29361,8 +29361,8 @@ prouver $'carte 1.363.0 g : deux remises se partagent les mêmes tickets' module
   $'' \
   $'deux remises du même relevé prennent chacune leur jour, sans se voler les tickets'
 prouver $'carte 1.363.0 h : la ligne reste « absente », à créer une seconde fois' modules/socle/moteur/core-2.js \
-  $'const absentesVraies = restantes.filter(l => {' \
-  $'const absentesVraies = seules.filter(l => {' \
+  $'const sansLot = restantes.filter(l => {' \
+  $'const sansLot = seules.filter(l => {' \
   $'la ligne nette retrouve les ventes par carte du jour, et la différence est la commission'
 prouver $'carte 1.363.0 i : le ticket sans client porte un tiret' modules/socle/moteur/core-2.js \
   $'party: nomClientDe(d, data) || \'—\',' \
@@ -38969,7 +38969,7 @@ prouver $'V35N — l\'état de la banque part avec un salaire par ligne' modules
 prouver $'V35O — à la banque, les salaires d\'un mois restent un par un' modules/socle/moteur/core-2.js \
   $'cle = `${m.source}|${mois}`;' $'cle = `${m.source}|${mois}|${m.id}`;' $'à la banque, les salaires d\'un mois tiennent en une ligne'
 prouver $'V35P — un salaire noté à la main garde son libellé pour le comptable' modules/socle/moteur/core-2.js \
-  $'out.push(mv.kind === \'salaire\' ? { ...m, label: m.party, party: \'\' } : m);' $'out.push(m);' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+  $'out.push(mv.kind === \'salaire\' ? { ...m, label: m.party, party: \'\', reference: \'\' } : m);' $'out.push(m);' $'à la banque, les salaires d\'un mois tiennent en une ligne'
 prouver $'V35Q — les écritures en totaux nomment encore les salariés' modules/socle/moteur/core-2.js \
   $'const salaries = opts.paieEnTotaux ?' $'const salaries = false ?' $'les écritures portent la paie en totaux'
 prouver $'V35R — les écritures en totaux gardent une ligne par salarié' modules/socle/moteur/core-2.js \
@@ -39224,7 +39224,7 @@ prouver $'V38F — le fichier El Fatoora reste bloqué par un matricule corrigé
   $'const corrige = false && ' \
   $'le fichier El Fatoora fait après coup lit la même identité, complétée de ce qui manquait à l\'émission'
 prouver $'V38G — le serveur n\'écrit pas l\'identité en émettant' serveur/v10/dossier.ts \
-  $'    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };' \
+  $'    identite: ticket ? undefined : identiteALEmission(factureDuTicket && estObjet(factureDuTicket.client) ? factureDuTicket.client : comptoir ? null : retour ? clientDeLaCaisse(client) : client, societe) };' \
   $'    };' \
   $'l\'émission l\'écrit d\'après les fiches du serveur, jamais d\'après l\'écran ; la pièce suivante prend les nouvelles'
 prouver $'V38H — un écran change l\'identité d\'une facture émise' serveur/v10/dossier.ts \
@@ -39312,6 +39312,68 @@ prouver $'V42A — l\'espace du client tait la facture que cite l\'avoir d\'un t
   $'  \'factureDuTicket\',\n' $'' $'une pièce réduite à ce qu\'elle imprime'
 prouver $'V42B — la fiche recopiée sur la facture d\'un ticket sort entière dans l\'espace du client' serveur/ventes/espace.ts \
   $'{ client: nettoyerClient(d.factureDuTicket.client) }' $'{ client: d.factureDuTicket.client }' $'une pièce réduite à ce qu\'elle imprime'
+prouver $'V42C — la CNSS notée à la main paie les salaires du mois' modules/socle/moteur/core-2.js \
+  $'&& x.date <= au && paieUnSalarie(x))' $'&& x.date <= au)' $'la CNSS ou l\'impôt notés à la main sous'
+prouver $'V42D — sans contrepartie, le libellé « CNSS » ne se lit pas' modules/socle/moteur/core-2.js \
+  $'!/\\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?|charges? sociales?|securite sociale|patronales?|declarations?|rs)\\b/' $'!/\\b(aucun mot)\\b/' $'la CNSS ou l\'impôt notés à la main sous'
+prouver $'V42E — un lot de cartes fermé en cours de journée passe pour absent' modules/socle/moteur/core-2.js \
+  $'Number(l.montant) > 0 ? parCartes(l) : [];' $'[];' $'deux ventes sur trois font la ligne, au millime'
+prouver $'V42F — avant de créer un mouvement, la question tait les cartes' modules/socle/moteur/core-2.js \
+  $'return s.length ? s : sommesDuReleve(ligne, p, new Map(), 7, 0, true, \'seules\'); };' $'return s; };' $'deux lots possibles : la personne choisit'
+prouver $'V42G — la référence d\'un salaire noté à la main nomme le salarié au livre' serveur/compta/mouvements.ts \
+  $'(kind === \'salaire\' ? \'\' : texte(m.reference).trim())' $'texte(m.reference).trim()' $'ni son libellé ni sa référence ; la 0299'
+prouver $'V42H — la 0299 réécrit une écriture validée' base/migrations/0299_salaires_sans_nom_au_brouillard.sql \
+  $' and e.statut = \'brouillard\'\n' $'\n' $'ni son libellé ni sa référence ; la 0299'
+prouver $'V42I — la référence d\'un salaire reste dans les écritures en totaux' modules/socle/moteur/core-2.js \
+  $'piece: (opts.paieEnTotaux && m.kind === \'salaire\' ? \'\' : m.reference) || nature, tiers: duTiers' $'piece: m.reference || nature, tiers: duTiers' $'les écritures portent la paie en totaux'
+prouver $'V42J — la référence d\'un salaire reste dans l\'état de la banque' modules/socle/moteur/core-2.js \
+  $'party: \'\', reference: \'\' } : m);' $'party: \'\' } : m);' $'à la banque, les salaires d\'un mois tiennent en une ligne'
+prouver $'V42K — l\'avoir d\'un ticket facturé garde le client du ticket' serveur/v10/dossier.ts \
+  $'identiteALEmission(factureDuTicket && estObjet(factureDuTicket.client) ? factureDuTicket.client : comptoir ? null' $'identiteALEmission(comptoir ? null' $'la fiche et les réglages changent après coup'
+prouver $'V42L — la facture d\'un ticket naît sans identité' serveur/caisse/facturer.ts \
+  $' identite: identiteALEmission(copieClient, societe),' $'' $'la fiche et les réglages changent après coup'
+prouver $'V42M — l\'avoir d\'un retour porte toute la fiche du client' serveur/v10/dossier.ts \
+  $'retour ? clientDeLaCaisse(client) : client, societe)' $'client, societe)' $'la fiche et les réglages changent après coup'
+prouver $'V42N — « Ce mois-ci » compte la facture d\'un ticket comme une vente' serveur/compta/routes.ts \
+  $'(r?.ventes.length ?? 0) - redites' $'(r?.ventes.length ?? 0)' $'« Ce mois-ci » compte deux ventes'
+prouver $'V42O — le dossier du mois tait que la facture redit un ticket' web/public/plateforme/dossier-du-mois.js \
+  $'redit: r.factureDeTicket ? r.subject : \'\'' $'redit: \'\'' $'la facture tirée d\'un ticket dit qu\'elle redit une vente'
+prouver $'V42P — la relance d\'un ticket facturé tait sa facture' modules/socle/moteur/core-2.js \
+  $'(relance ? numeroPourLeClient(doc, data) : doc.number)' $'doc.number' $'la relance d\'un ticket à crédit dit le numéro de sa facture'
+prouver $'V42Q — un achat sans TVA déductible compte parmi ceux à prouver' modules/socle/moteur/core-2.js \
+  $'sansJustificatif(p) && r.deductible > 0.0005) reste.set||| v > 0.0005).map(' $'sansJustificatif(p)) reste.set||| v > -1).map(' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V42R — « TVA à payer » compte la TVA sans pièce sans un mot' modules/socle/ecrans/entreprise/app-2.js \
+  $'return sp && sp.nb ?' $'return sp && sp.nb < 0 ?' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+prouver $'V42S — le brouillon d\'un contrat ouvre un contrat qui n\'existe pas' modules/socle/ecrans/entreprise/app-2.js \
+  $'src === \'vente\' || e.aEmettre ?' $'src === \'vente\' ?' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+prouver $'V42T — la fiche d\'une dépense promet la TVA une fois le ticket joint' modules/socle/ecrans/entreprise/app-1.js \
+  $'TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\\u00a0Déduct.\\u00a0» (À\\u00a0VÉRIFIER)' $'TVA récupérable une fois le ticket joint : ${C.money(t.deductibleVAT, cur)}' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+prouver $'V42U — la Paie neuve se dessine dans une page dont le moteur est ancien' modules/personnel/ecrans/entreprise/paie.js \
+  $'sessionStorage.setItem(\'skanfact.version_paie\', \'1\'); } catch (_) { deja = true; }\n    if (!deja) { location.reload(); return' $'sessionStorage.setItem(\'skanfact.version_paie\', \'1\'); } catch (_) { deja = true; }\n    if (!deja) { return' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+prouver $'V42V — la page se recharge sans fin' modules/personnel/ecrans/entreprise/paie.js \
+  $'if (!deja) sessionStorage.setItem(\'skanfact.version_paie\', \'1\');' $'' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+prouver $'V43A — une commission inventée passe avant le lot exact au millime' modules/socle/moteur/core-2.js \
+  $'      if (t.somme !== cible && parCartes(l).length) return true;\n' $'' $'la vente laissée au lendemain pèse moins de 5 %'
+prouver $'V43B — avant de créer, les ventes par carte noient les virements' modules/socle/moteur/core-2.js \
+  $'dedans(x) && x.v * cible > 0 && (x.v > 0 && x.m.method === \'carte\') === (cartes === \'seules\'));' $'dedans(x) && x.v * cible > 0 && (seul || (x.v > 0 && x.m.method === \'carte\') === (cartes === \'seules\')));' $'avant de créer, deux virements d\'il y a un mois'
+prouver $'V43C — un salaire noté contre le compte d\'attente sort deux fois' modules/socle/moteur/core-2.js \
+  $'if (compte && !compte.startsWith(\'471\')) return' $'if (compte) return' $'la CNSS ou l\'impôt notés à la main sous'
+prouver $'V43D — un achat annulé par son avoir compte encore sans pièce' modules/socle/moteur/core-2.js \
+  $'if (p && p.kind === \'avoir\' && reste.has(p.achatLie))' $'if (false)' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43E — la part sans pièce dépasse la TVA déductible du mois' modules/socle/moteur/core-2.js \
+  $'Math.min(round3(ids.reduce((s, id) => s + reste.get(id), 0)), round3(rows.reduce((s, r) => s + r.deductible, 0)))' $'round3(ids.reduce((s, id) => s + reste.get(id), 0))' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43F — la garde de version recharge une saisie en cours' modules/personnel/ecrans/entreprise/paie.js \
+  $'let deja = !!window.onbeforeunload;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_paie\')' $'let deja = false;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_paie\')' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+prouver $'V43G — « Voir cet achat » ouvre toute la liste' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (ids.length === 1) navigate(\'#/achat/\' + ids[0]); else CHECK_ACTIONS' $'CHECK_ACTIONS' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+prouver $'V43H — la ligne au kilomètre suit chez le client suivant' modules/socle/ecrans/cabinet/app-2.js \
+  $'return { jm: jmParDossier.get(id) || null, jmTente: false }; };' $'return {}; };' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
+prouver $'V43I — le contrôle de clôture parle de TVA à qui n\'en déduit pas' modules/socle/moteur/core-2.js \
+  $'tvaNoProof && tvaNoProof.nb ?' $'tvaNoProof ?' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant' web/public/plateforme/lien-du-mois-carte.js \
+  $'if (!C.pieceParId) return {' $'if (false) return {' $'la carte du lien du mois, dans une page d\'avant la mise en ligne'
+prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/plateforme/pont.js \
+  $'roles: [...mesRoles], mission: [...mission] } });' $'roles: [...mesRoles] } });' $'le pont transmet les rôles et les arrivées'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \
@@ -39343,6 +39405,12 @@ prouver $'P397I — la page TVA tait ce que le crédit déposé ne porte pas' mo
   $'${cur1.creditDuDepot && cur1.creditDepose === undefined ? ' $'${false ? ' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397F — la page TVA tait d\'où vient le crédit de janvier' modules/socle/ecrans/entreprise/app-2.js \
   $'C.vatChain(data, company(), year, 12, creditDepose)' $'C.vatChain(data, company(), year, 12)' $'la page TVA de janvier part du crédit déposé en décembre'
+
+# 1.390.396 — « Au kilomètre » : le total d'une pièce enregistrée passait à la suivante (docs/cabinet.md).
+prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total du précédent' modules/socle/ecrans/cabinet/app-2.js \
+  $'c.addEventListener(\'input\', () => { ligneJm[k] = c.value; if (!c.isConnected) return;' \
+  $'c.addEventListener(\'input\', () => { jmSx()[k] = c.value;' \
+  $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

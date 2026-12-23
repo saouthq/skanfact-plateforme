@@ -36,7 +36,7 @@ import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreFacturesDeTicket
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, clientDeLaCaisse, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -719,7 +719,8 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
     ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}),
     // (1.390.392, Y28) L'identité du client et de l'entreprise, telle qu'à cet instant dans les fiches du serveur, jamais telle que
     // l'écran l'envoie : la pièce se réimprime avec elle. Un ticket s'imprime à la caisse, sans elle.
-    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };
+    // (1.390.396) L'avoir d'un ticket facturé garde le client de sa facture ; celui d'un retour, ce que son papier en dit.
+    identite: ticket ? undefined : identiteALEmission(factureDuTicket && estObjet(factureDuTicket.client) ? factureDuTicket.client : comptoir ? null : retour ? clientDeLaCaisse(client) : client, societe) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants
   //    sont ceux que le serveur vient de sceller, sinon rien n'est émis. Une entreprise non soumise dont
   //    la fiche ne permet pas le fichier émet quand même : il s'écrira à la main, comme dans la v10.

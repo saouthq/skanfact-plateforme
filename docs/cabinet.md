@@ -681,6 +681,11 @@ fournisseur **sans pièce d'avant** ne reçoit rien d'inventé : « Ouvrir en li
 charge à choisir. La grille au clavier reste dessous pour les écritures à plusieurs charges. Essai :
 `tests/web/cabinet-saisie-piece.test.ts` ; preuves « saisie 30 » à « saisie 34 ».
 
+**Le total ne passe pas d'une pièce à l'autre** (1.390.396) : la case du total se met en forme quand on la quitte, et la
+ligne enregistrée la quittait en s'effaçant ; « 107,000 » s'écrivait donc dans la ligne neuve, sous une case vide. Entrée
+tapée avant le total enregistrait l'achat suivant au montant du précédent. Chaque case n'écrit plus que dans sa ligne, et le
+total manquant se demande. Preuve V39L.
+
 ### La Saisie : le brouillard du mois (1.212.0, 31/10/2026)
 
 Le lot S8 de la revue des écarts. Sur un mois de la frise, **le brouillard est celui du mois** (« Le brouillard de

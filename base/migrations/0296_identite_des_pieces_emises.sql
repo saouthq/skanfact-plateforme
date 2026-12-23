@@ -8,7 +8,8 @@
 --   - une case vide de la copie ne dit rien, elle ne se reprend pas (« — » est le nom d'une fiche sans nom) ;
 --   - l'entreprise d'essai garde au serveur son nom de départ, que sa fiche ne change pas (0071) : son côté ne se reprend pas ;
 --   - une facture de passage porte le nom tapé sur elle, et un ticket s'imprime à la caisse : ni l'un ni l'autre ici ;
---   - le pays de la copie est toujours « TN », celui d'un client étranger est écrit dans son adresse.
+--   - le pays de la copie est toujours « TN » : il ne se reprend pas. Avant la 1.390.388, une pièce n'imprimait que la case
+--     « adresse » : la ville et le pays rangés dans leurs cases n'y étaient pas. Elle se réimprime comme elle est partie.
 --
 -- La pièce scellée (`ventes.piece`), son empreinte et son fichier El Fatoora ne bougent pas. Rejouable : une pièce qui a son
 -- identité est laissée. La révision monte : un onglet resté ouvert relit la pièce.

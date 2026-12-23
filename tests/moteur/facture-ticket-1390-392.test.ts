@@ -149,6 +149,16 @@ describe('la facture d\'un ticket : deux dossiers jumeaux', () => {
     expect(bande({})).not.toContain('Facturé');
   });
 
+  it('la relance d\'un ticket à crédit dit le numéro de sa facture, comme le relevé de compte (1.390.396)', () => {
+    const d = avec(), un = (kind: string, data: Obj) => { const m = f('emailFor')(kind, t2, { name: 'Hôtel Carthage', email: 'a@b.tn' }, co, undefined, data) as { subject: string; body: string }; return `${m.subject}\n${m.body}`; };
+    expect(un('relance1', d)).toContain('FAC-2026-013 (ticket TIC-2026-002)');
+    expect(un('relance1', base())).toContain('TIC-2026-002');
+    expect(un('relance1', base())).not.toContain('(ticket');
+    const groupe = (data: Obj) => (f('relanceGroupee')([{ doc: t2, remaining: 72.103, daysLate: 13, reminders: [] }], { name: 'Hôtel Carthage' }, co, 1, data) as { body: string }).body;
+    expect(groupe(d)).toContain('- FAC-2026-013 (ticket TIC-2026-002) du 02/12/2026');
+    expect(groupe(base())).toContain('- TIC-2026-002 du 02/12/2026');
+  });
+
   it('elle ne réclame rien : ce qui reste dû vit sur le ticket', () => {
     const lire = (d: Obj) => { const b = f('invoiceBalance')(d, avec(), co) as { paid: number; remaining: number }; return [b.paid, b.remaining]; };
     expect(lire(factureDe('x1', 'FAC-2026-012', t1))).toEqual([73.103, 0]);

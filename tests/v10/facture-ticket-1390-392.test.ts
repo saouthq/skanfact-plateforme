@@ -12,6 +12,8 @@ import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { creerApp, VERSION } from '../../serveur/app.ts';
 import { creerPool, enTantQue } from '../../serveur/base.ts';
 import { declarerGestesCaisse } from '../../serveur/caisse/gestes.ts';
+import { declarerGestesCompta } from '../../serveur/compta/gestes.ts';
+import { routesCompta } from '../../serveur/compta/routes.ts';
 import { routesCaisse } from '../../serveur/caisse/routes.ts';
 import type { Contexte } from '../../serveur/connexion.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
@@ -19,6 +21,7 @@ import { routesSocle } from '../../serveur/routes/socle.ts';
 import { relireLesContenus } from '../../serveur/service/contenus.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
 import { commeLaV10 } from '../../serveur/v10/teif.ts';
+import { nettoyerClient, nettoyerPiece, nettoyerSociete } from '../../serveur/ventes/espace.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
@@ -26,7 +29,7 @@ type Json = Record<string, unknown>;
 type Objet = { collection: string; cle: string; rang: number | null; revision: number; contenu: Json };
 type Reponse = { statut: number; corps: Json };
 type Ecriture = { lines?: unknown; account: string; debit: number; credit: number };
-const C = ecranDeLaPlateforme('core.js') as { journalEntries(d: Json, c: Json, p: Json, o: Json): Ecriture[]; salesJournal(d: Json, c: Json, p: Json): Json[]; computeTotals(d: Json, c: Json): { netToPay: number; totalVAT: number } };
+const C = ecranDeLaPlateforme('core.js') as { documentHtml(d: Json, c: Json | null, s: Json, o: Json): string; journalEntries(d: Json, c: Json, p: Json, o: Json): Ecriture[]; salesJournal(d: Json, c: Json, p: Json): Json[]; computeTotals(d: Json, c: Json): { netToPay: number; totalVAT: number } };
 const pool = creerPool(inject('pgApp'));
 const admin = new pg.Client({ connectionString: inject('pgAdmin') });
 const ctx: Contexte = { pool, listeVolee: listeDepuisFichier(path.join(import.meta.dirname, '../donnees/mots-de-passe-voles.txt')), sms: { envoyer: async () => {} } };
@@ -55,7 +58,8 @@ beforeAll(async () => {
   }
   declarerGestesVentes();
   declarerGestesCaisse();
-  app = creerApp(ctx, [...routesSocle(ctx), ...routesCaisse(), ...routesV10(ctx)]);
+  declarerGestesCompta();
+  app = creerApp(ctx, [...routesSocle(ctx), ...routesCaisse(), ...routesCompta(ctx), ...routesV10(ctx)]);
   await app.ready();
 });
 afterAll(async () => { await app.close(); await admin.end(); await pool.end(); });
@@ -245,6 +249,22 @@ describe('la facture d\'un ticket : la vente compte une fois', () => {
   });
 });
 
+describe('la facture d\'un ticket au livre du cabinet', () => {
+  it('« Ce mois-ci » compte deux ventes, avant la facture comme après : elle redit un ticket (1.390.396, 0299)', async () => {
+    const b = await boutique();
+    await b.vendre({ id: 't1' }); await b.vendre({ id: 't2' });
+    const ventes = async () => { const r = await appeler('GET', `/entreprises/${b.ent}/compta/resume?du=${aujourdhui.slice(0, 7)}-01&au=${aujourdhui}`, b.nadia.jeton); expect(r.statut, JSON.stringify(r.corps)).toBe(200); return r.corps.ventes; };
+    expect(await ventes()).toBe(2);
+    expect((await b.facturer('t1', { client: 'c-hotel' })).statut).toBe(201);
+    expect((await b.sql(`select 1 from compta.ecriture where entreprise = $1 and origine_type = 'vente'`)).length).toBeGreaterThan(2);
+    expect(await ventes()).toBe(2);
+    // Une autre personne, qui ne lit pas ces livres, n'en apprend rien.
+    const autre = await personne('Inconnu', 'Ailleurs');
+    const compte = (await enTantQue(pool, autre.id, (tx) => tx.query(`select compta.factures_de_tickets($1, (select array_agg(id) from (select $2::uuid id) x)) n`, [b.ent, '00000000-0000-0000-0000-000000000000']))).rows[0];
+    expect(Number(compte?.n)).toBe(0);
+  });
+});
+
 describe('la facture d\'un ticket et le retour', () => {
   // Un biscuit, un jus, deux cahiers : 8,759 rendus, dont 0,955 de TVA.
   const RENDU: [number, number][] = [[0, 1], [1, 1], [4, 2]];
@@ -349,6 +369,39 @@ describe('les cas à part', () => {
     const avant = await b.livre();
     expect((await changer({ ...f.contenu, payments: [{ ...p, reconciled: true }] })).statut).toBe(200);
     expect(await b.livre()).toEqual(avant);
+  });
+
+  // (1.390.396, Y28) Une pièce émise garde l'identité du jour de son émission (docs/facture-details.md) : celles de la caisse aussi.
+  it('la fiche et les réglages changent après coup : la facture, celle d\'un passant, l\'avoir qui la cite et celui d\'un ticket seul se relisent au texte près', async () => {
+    const b = await boutique({ societe: { phone: '71 000 111', tagline: 'Des objets qui durent', matricule: '1111111A/A/M/000', address: '4 avenue de Carthage\n1000 Tunis' } });
+    // Vendu au nom de l'usine, facturé au nom de l'hôtel : l'avoir est au nom de la facture qu'il cite.
+    await b.vendre({ id: 't1', clientId: 'c-export' });
+    await b.vendre({ id: 't2' });
+    await b.vendre({ id: 't3', clientId: 'c-hotel' });
+    const f1 = facture(await b.facturer('t1', { client: 'c-hotel' })), f2 = facture(await b.facturer('t2', { passage: { nom: 'Rym Trabelsi', adresse: '8 rue des Orangers, Nabeul' }, client: undefined }, b.sami.jeton));
+    // Un pain rendu sur le ticket facturé, un autre sur le ticket de l'hôtel, sans facture.
+    for (const [id, ticket] of [['a1', 't1'], ['a3', 't3']] as const) { const r = await b.rendre(id, ticket, [[3, 1]], '0.225'); expect(r.statut, JSON.stringify(r.corps)).toBe(200); }
+    // Les quatre papiers, tels que l'écran les imprime, et l'avoir tel que l'espace du client le réduit.
+    const lire = async (jeton = b.nadia.jeton) => {
+      const o = await b.objets(jeton), un = (cle: string) => commeLaV10(o.find((x) => x.cle === cle)?.contenu ?? {}) as Json, fiche = (id: unknown) => (o.some((x) => x.collection === 'clients' && x.cle === id) ? un(String(id)) : null);
+      const societe = un('company');
+      return Object.fromEntries([f1.cle, f2.cle, 'a1', 'a3'].flatMap((cle, i) => { const d = un(cle), papier = C.documentHtml(d, fiche(d.clientId), societe, {});
+        return [[`p${i}`, papier], ...(d.type === 'avoir' ? [[`e${i}`, C.documentHtml(nettoyerPiece(d), nettoyerClient(fiche(d.clientId)), nettoyerSociete(societe), {})]] : [])]; })) as Record<string, string>;
+    };
+    const avant = await lire();
+    expect([avant.p0, avant.p2, avant.p3].map((x) => String(x).includes('Hôtel Carthage') && String(x).includes('1234567A/A/M/000') && String(x).includes('71 000 111'))).toEqual([true, true, true]);
+    expect(avant.p1).toContain('Rym Trabelsi');
+    expect(avant.p2).toContain(`FAC-${annee}-001 (ticket TIC-${annee}-001)`);
+    expect([avant.e2, avant.e3]).toEqual([avant.p2, avant.p3]);
+    // Le caissier relit les siennes sans lire les fiches : elles ne portent que ce que le papier dit.
+    const siens = (await b.objets(b.sami.jeton)).filter((o) => [f1.cle, f2.cle, 'a1', 'a3'].includes(o.cle));
+    expect(siens).toHaveLength(4);
+    expect(JSON.stringify(siens)).not.toContain('compta@exemple.tn');
+
+    const o = await b.objets(), un = (cle: string) => o.find((x) => x.cle === cle) as Objet;
+    expect((await b.envoyer([['company', { name: 'Maison Essai et Fils', phone: '73 999 999', tagline: 'Autre slogan', matricule: '2222222B/A/M/000', address: 'Sousse' }], ['c-hotel', { name: 'Hôtel Hannibal', matricule: '5555555E/A/M/000', address: 'Sfax', phone: '20 000 000' }]]
+      .map(([cle, plus]) => ({ collection: un(String(cle)).collection, cle, rang: null, revision: un(String(cle)).revision, contenu: { ...un(String(cle)).contenu, ...(plus as Json) } })))).statut).toBe(200);
+    expect(await lire()).toEqual(avant);
   });
 
   it('le plan comptable change : le timbre et son encaissement suivent, au même montant', async () => {

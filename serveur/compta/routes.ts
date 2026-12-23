@@ -226,15 +226,17 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
       // (1.127.0) Et les pièces arrivées dans les livres : les ventes et les achats du client (une pièce, une fois), et
       // combien d'achats n'ont pas de justificatif (oui ou non, compta.achats_justifies, 0173). Le Suivi d'un dossier au
       // Cabinet le dit dans sa carte « Ce mois-ci » (revue du mois d'un client, point 9).
-      const r = (await sql<{ validees: string; brouillard: string; validee_le: string | null; ventes: string; achats: string[] }>`
+      const r = (await sql<{ validees: string; brouillard: string; validee_le: string | null; ventes: string[]; achats: string[] }>`
         select count(*) filter (where statut = 'validee') validees, count(*) filter (where statut = 'brouillard') brouillard,
           to_char(max(validee_le) at time zone 'Africa/Tunis', 'YYYY-MM-DD') validee_le,
-          count(distinct origine) filter (where origine_type = 'vente') ventes,
+          coalesce(array_agg(distinct origine::text) filter (where origine_type = 'vente'), '{}') ventes,
           coalesce(array_agg(distinct origine::text) filter (where origine_type = 'achat'), '{}') achats
         from compta.ecriture where entreprise = ${params.entreprise ?? ''}
           and (${p.du}::date is null or date_ecriture >= ${p.du}::date) and (${p.au}::date is null or date_ecriture <= ${p.au}::date)`
         .execute(requetes(tx))).rows[0];
       const achats = r?.achats ?? [];
+      // La facture tirée d'un ticket n'est pas une vente de plus : son écriture ne porte que son timbre (0299).
+      const redites = r?.ventes.length ? Number((await tx.query('select compta.factures_de_tickets($1, $2::uuid[]) n', [params.entreprise ?? '', r.ventes])).rows[0]?.n ?? 0) : 0;
       const nonJustifies = achats.length
         ? ((await tx.query('select piece::text, justifie from compta.achats_justifies($1, $2::uuid[])', [params.entreprise ?? '', achats])).rows as { piece: string; justifie: boolean }[]).filter((x) => !x.justifie).map((x) => x.piece)
         : [];
@@ -244,7 +246,7 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
         select sum(l.debit - l.credit)::text t from compta.ligne l join compta.ecriture e on e.id = l.ecriture
         where e.entreprise = ${params.entreprise ?? ''} and e.origine_type = 'achat' and e.origine::text = any(${nonJustifies}) and l.compte like '4366%'
           and (${p.du}::date is null or e.date_ecriture >= ${p.du}::date) and (${p.au}::date is null or e.date_ecriture <= ${p.au}::date)`.execute(requetes(tx))).rows[0]?.t : null;
-      return { corps: { validees: Number(r?.validees ?? 0), brouillard: Number(r?.brouillard ?? 0), valideeLe: r?.validee_le ?? null, ventes: Number(r?.ventes ?? 0), achats: achats.length,
+      return { corps: { validees: Number(r?.validees ?? 0), brouillard: Number(r?.brouillard ?? 0), valideeLe: r?.validee_le ?? null, ventes: (r?.ventes.length ?? 0) - redites, achats: achats.length,
         sansJustificatif: nonJustifies.length, tvaSansJustificatif: versTexte(BigInt(tva ?? '0'), 3) } };
     },
   });
