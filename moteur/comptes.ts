@@ -79,8 +79,9 @@ export function planDeLEntreprise(regle: Record<string, unknown> | null | undefi
 
 // (1.390.354, essai B n° 1) Les rôles que le cabinet choisit pour un dossier à la reprise (`rolesCabinet`, 1.390.282 ; les
 // mêmes que `ROLES_DU_CABINET` de l'écran du cabinet). Ils l'emportent sur le plan de l'entreprise quand elle lui a confié
-// sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro illisible ne remplace rien.
-export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'rsOperee', 'rsSubie'] as const satisfies readonly RoleCompte[];
+// sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro illisible ne remplace rien. (1.390.391) L'IRPP des
+// salaires se choisit dans « Les comptes de la déclaration » : la paie s'écrit au compte que la case lit.
+export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'rsOperee', 'rsSubie', 'irpp'] as const satisfies readonly RoleCompte[];
 export function planAvecLeCabinet(plan: Plan, roles: unknown): Plan {
   if (!roles || typeof roles !== 'object' || Array.isArray(roles)) return plan;
   const sortie: Plan = { ...plan };

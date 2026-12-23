@@ -2271,6 +2271,17 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   du relevé sans écriture se dit avant « Préparer ». Un mois sans aucune écriture se dit vide, et le déposer « néant » se
   confirme. Une case dont des pièces attendent au brouillard dit ce qu'elle vaudra « une fois validé ».
 
+- (1.390.391) **Un mois ne répond que de ses écritures.** Le complément d'un mois ne déplace que ce que ses écritures ont posé
+  (`remettreAuBonCompte`), et l'écriture du mois est la même qu'on déclare janvier avant ou après février, au brouillard ou
+  validé (`tvaPorteeAvant` refait les comptes mois par mois). Le crédit repris au 436700 et rangé au 4364 compte quel que
+  soit le journal. **Une ligne ne nourrit qu'une case** : celle dont le compte est le plus long début du sien
+  (`comptesDeLaDeclaration`). La TVA à payer reste au compte déjà utilisé cette année.
+- « Choisir ces comptes… » **refuse ce qu'il ne peut pas dire** (`refusComptesDeclaration`) : deux cases sur un compte, un
+  compte qui porte la paie et les retenues, le crédit cherché dans la collectée. Ce crédit-là se range au 4364, au brouillard,
+  depuis la page. Un mois sans activité qui porte un crédit ne se dit pas « néant ».
+- **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
+  clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
+
 **Une écriture, une seule fois**
 - Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
   tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.
@@ -2288,7 +2299,8 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 **Les gestes de tous les jours**
 - **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
   « Fournisseur : lequel ? ». Facultative ; elle propose les noms du livre et reprend l'écriture qu'il en a déjà.
-- **Contre-passer se date** : le dernier jour du premier mois pas encore déposé, à changer dans la fenêtre ; un mois déposé
+- **Contre-passer se date** : le dernier jour du premier mois pas encore déposé (ni déclaré par le comptable d'avant ; le jour
+  du geste quand le cabinet ne dépose rien pour ce dossier), à changer dans la fenêtre ; un mois déposé
   se dit. **Imputer** le compte d'attente se fait de toute écriture validée (son menu, l'alerte de la déclaration, la
   clôture, la révision du 471), par la même fenêtre que la réponse d'un client.
 - **« Une écriture »** ouvre la grille même quand le mois est fini. La grille ouverte pour une pièce l'oublie dès que la
