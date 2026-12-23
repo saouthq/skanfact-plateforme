@@ -39211,6 +39211,8 @@ prouver $'V36Y : une vente sur le compte du client, sans dire où la verser' mod
   $'${rt.reste ? `<div class="row"><span>Sur le compte du client' $'${false ? `<div class="row"><span>Sur le compte du client' $'sur le compte du client : la facture dit ce qui reste dû'
 prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la première' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (f) return o.factureDeTicket(\'montrer\', f);' $'if (false) return o.factureDeTicket(\'montrer\', f);' $'le comptoir la fait en trois gestes'
+prouver $'V40Q — au téléphone, les factures de tickets passent avant les factures' web/public/plateforme/liste.css \
+  $'  .lf #lf-tickets { order: 4; }' $'  .lf #lf-tickets { order: 0; }' $'le comptoir la fait en trois gestes'
 prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
   $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 

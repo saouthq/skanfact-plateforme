@@ -267,6 +267,8 @@ describe('la facture d\'un ticket, à l\'écran', () => {
     await p.setViewportSize({ width: 390, height: 844 });
     await p.goto(`${serveur.adresse}/v10/?e=${ent}#/factures`);
     await expect.poll(() => p.locator('#factures-tickets [data-fdt]').count(), { timeout: 20_000 }).toBe(3);
+    // Au téléphone comme à l'ordinateur, les factures de tickets suivent la liste : elles passaient au-dessus des factures.
+    expect(await p.evaluate(() => (document.querySelector('#factures-tickets')?.getBoundingClientRect().top ?? -1) - (document.querySelector('#lf #list-wrap')?.getBoundingClientRect().bottom ?? 1e6))).toBeGreaterThanOrEqual(0);
     await p.evaluate(() => document.body.classList.add('dark'));
     await p.locator('#factures-tickets').scrollIntoViewIfNeeded();
     await photo('16-telephone-factures');
