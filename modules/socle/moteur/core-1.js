@@ -1702,6 +1702,7 @@
       lines.forEach(l => {
         if (l.titre) return;
         const remisee = rd(l.noDiscount || discountable === 0 ? l.ht : regle2 ? partRepartie(l.ht) : l.ht * factor);
+        l.net = remisee;   // (1.390.399) le fichier El Fatoora écrit la même part : la base d'un taux est la somme de ses lignes
         const f = l.fodec === true && tauxFodec ? rd(remisee * tauxFodec / 100) : 0;
         if (f) { fodec = rd(fodec + f); fodecBase = rd(fodecBase + remisee); }
         const base = rd(remisee + f);

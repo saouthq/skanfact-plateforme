@@ -40171,6 +40171,24 @@ prouver $'V35CL — « Demander » pour des salaires laisse la ligne à traiter'
 prouver $'V35CM — les salaires notés payés par le client attendent encore sa réponse' "$BQE" \
   $'if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return' $'if (q) return' "$RL3"
 
+# Un total convenu, le même partout (1.390.399 ; docs/facture-electronique.md)
+prouver $'V49A — le pour cent d\'une remise s\'écrit en six signes dans le fichier El Fatoora' web/public/v10/teif.js \
+  $'k = n >= 10 ? 100 : 1000;' \
+  $'k = 1000;' \
+  $'le pour cent d\'une remise tient dans les cinq signes du schéma, d\'où qu\'il vienne'
+prouver $'V49B — un total convenu fait refuser le fichier El Fatoora (vu par le tirage au hasard)' web/public/v10/teif.js \
+  $'k = n >= 10 ? 100 : 1000; return' \
+  $'k = 1000; return' \
+  $'écran, serveur, avoir et fichier El Fatoora : 400 factures tirées au hasard'
+prouver $'V49C — une ligne à FODEC porte deux taxes dans le fichier El Fatoora' web/public/v10/teif.js \
+  $'        alc,\n        el(\'LinMoa\'' \
+  $'        l.fodec === true && t.fodec > 0 ? el(\'LinTax\', {}, [el(\'TaxTypeName\', { code: \'I-1603\' }, \'FODEC\'), el(\'TaxDetails\', {}, [el(\'TaxRate\', {}, tauxTeif(t.fodecRate))])]) : null,\n        alc,\n        el(\'LinMoa\'' \
+  $'une ligne qui porte la FODEC : une seule taxe sur la ligne (sa TVA), la FODEC dite en texte et comptée au pied'
+prouver $'V49D — le fichier El Fatoora répartit la remise à sa façon : la base d\'un taux n\'est plus la somme de ses lignes' modules/socle/moteur/core-1.js \
+  $'        l.net = remisee;   //' \
+  $'        //' \
+  $'écran, serveur, avoir et fichier El Fatoora : 400 factures tirées au hasard'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
