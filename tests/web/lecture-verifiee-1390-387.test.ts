@@ -78,7 +78,7 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     const n = await nadia();
     reponse = TICKET;
     // Sans le service des écrans : il garde lecture.js dès qu'il a le temps, et la page l'aurait déjà.
-    const { p, fermer } = await ouvrir(n.jeton, n.ent, { serviceWorkers: 'block' });
+    const { p, fermer } = await ouvrir(n.jeton, n.ent, { sansService: true });
     let parties = 0;
     p.on('request', (r) => { if (r.method() === 'POST' && /\/lecture/.test(new URL(r.url()).pathname)) parties += 1; });
     await p.route(/\/v10\/lecture\.js/, (r) => r.abort());
@@ -114,8 +114,8 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     const comptes = async () => (await admin.query('select numero_fournisseur numero, nature, total_ht::text ht, total_tva::text tva, total_ttc::text ttc from achats.piece where entreprise = $1 order by numero_fournisseur', [ent])).rows as { numero: string; nature: string; ht: string; tva: string; ttc: string }[];
     return { jeton, ent, de, comptes };
   }
-  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string } = {}) {
-    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
+  async function ouvrir(jeton: string, ent: string, o: { viewport?: { width: number; height: number }; garde?: boolean; page?: string; sansService?: boolean } = {}) {
+    const cn = await navigateur.newContext({ viewport: o.viewport ?? { width: 1440, height: 900 }, locale: 'fr-FR', serviceWorkers: o.sansService ? 'block' : 'allow', ...(o.viewport && o.viewport.width < 600 ? { hasTouch: true, isMobile: true } : {}) });
     await cn.addInitScript(([j, g]) => { if (location.protocol.startsWith('http')) (g ? localStorage : sessionStorage).setItem('skanfact.jeton', j as string); }, [jeton, !!o.garde] as const);
     const p = await cn.newPage();
     const erreurs: string[] = [];
