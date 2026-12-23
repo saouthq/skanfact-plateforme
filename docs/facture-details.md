@@ -288,11 +288,15 @@ Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre,
 
 - **sur une facture ou un avoir qui porte un timbre, d'une société** (`formeJuridique` : la forme choisie dans Réglages ›
   Entreprise, sinon la raison sociale). Rien en nom propre ni sans forme dite, rien pour une société de personnes (SNC,
-  commandite simple) ou un GIE, qui ne sont pas soumis à cet impôt ; rien sans timbre (l'export compris), rien sur un devis, une
+  commandite simple) ou un GIE, qui ne sont pas soumis à cet impôt, que la raison sociale dise le sigle, le sigle avec ses points
+  (« S.N.C. », 1.390.396) ou le nom entier ; une société civile n'est pas tranchée (`docs/a-decider.md`) ; rien sans timbre (l'export compris), rien sur un devis, une
   proforma, un bon, une commande, un contrat ou un ticket ;
 - en anglais, « Stamp duty paid on declaration », et la phrase française dessous ;
-- **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit) ;
-- la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total ;
+- **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit, de
+  quarante signes au plus) ;
+- la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total. (1.390.396) L'autorisation a sa ligne à elle, et
+  ses 2,4 mm sont repris aussi : elle passait à la ligne toute seule, et une facture de 19 lignes prenait une deuxième page.
+  L'essai compare la même facture sans mention, avec, et avec son numéro, de 1 à 40 lignes, dans les trois serrages ;
 - **une pièce émise avant cette version la porte aussi** : elle lit la forme juridique de la fiche à l'impression. Celle émise
   depuis lit la forme et l'autorisation du jour de son émission (plus bas). Ni l'empreinte ni le fichier El Fatoora n'en gardent
   rien. La même feuille sert l'aperçu, le PDF du serveur, l'espace du client et l'impression.
@@ -301,7 +305,7 @@ Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre,
 un avoir, et le cas d'une personne en nom propre autorisée (`docs/a-decider.md`).
 
 Essais : `tests/moteur/timbre-declare-1390-392`, `tests/web/timbre-declare-1390-392`, `tests/v10/espace-client`. Preuves : `V37A` à
-`V37J`.
+`V37N`.
 
 ## 1.390.392 : une pièce émise garde l'identité du jour de son émission (Y28)
 

@@ -38888,11 +38888,11 @@ prouver $'V37A — une société ne dit pas comment elle paie le timbre' modules
   $'    const declare = null;' \
   $'une société l\'écrit sous la ligne du timbre, sur une facture et un avoir ; en anglais, avec sa traduction'
 prouver $'V37B — la mention du timbre sur la facture d\'une personne en nom propre' modules/socle/moteur/core-2.js \
-  $'    return formeJuridique(company) === \'morale\' && !/' \
-  $'    return !/' \
+  $'    return formeJuridique(company) === \'morale\' && !societe' \
+  $'    return !societe' \
   $'rien en nom propre, sans forme dite, ni pour une société de personnes'
 prouver $'V37C — la mention du timbre sur une société de personnes' modules/socle/moteur/core-2.js \
-  $'    return formeJuridique(company) === \'morale\' && !/(^|[\\s.,])(SNC|SCS|GIE)\\.?($|[\\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || \'\'));' \
+  $'    return formeJuridique(company) === \'morale\' && !societeDePersonnes(String((company || {}).name || \'\'));' \
   $'    return formeJuridique(company) === \'morale\';' \
   $'rien en nom propre, sans forme dite, ni pour une société de personnes'
 prouver $'V37D — la mention du timbre sur une pièce sans timbre' modules/socle/moteur/core-2.js \
@@ -39188,6 +39188,24 @@ prouver $'V40Q — « Avant d\'envoyer » tait la clause restée en français' m
   $'      if (clausesFr.length) points.push(' \
   $'      if (false) points.push(' \
   $'un contrat en anglais a ses clauses en anglais ; la clause réécrite reste, et l\'écran dit qu\'elle est en français'
+
+# 1.390.396 — la mention du timbre, relue : les sigles avec leurs points, et le numéro de l'autorisation (docs/facture-details.md).
+prouver $'V37K — « S.N.C. » porte la mention que « SNC » ne porte pas' modules/socle/moteur/core-2.js \
+  $'S(\\.\\s?)?N(\\.\\s?)?C|' \
+  $'SNC|' \
+  $'une société de personnes ou un GIE, avec ou sans points, ou en toutes lettres'
+prouver $'V37L — un groupement d\'intérêt économique en toutes lettres porte la mention' modules/socle/moteur/core-2.js \
+  $'|groupements? d.? ?interets? economiques?/' \
+  $'/' \
+  $'une société de personnes ou un GIE, avec ou sans points, ou en toutes lettres'
+prouver $'V37M — l\'autorisation du timbre pousse la signature et ajoute une page' modules/socle/moteur/core-2.js \
+  $'  .card.a-declare .grand { margin-top: .9mm; padding-top: 1.2mm; }\n' \
+  $'' \
+  $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
+prouver $'V37N — l\'autorisation du timbre se coupe où elle peut' modules/socle/moteur/core-2.js \
+  $'display: block; width: 0; white-space: nowrap; font-size: 6.6pt;' \
+  $'display: block; font-size: 6.6pt;' \
+  $'la mention ne déplace rien : la case de signature reste à sa place, et aucune facture ne gagne de page'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

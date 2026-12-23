@@ -105,13 +105,13 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     expect(net(await p.locator('#ed-geste .btn-primary').innerText())).toBe('Envoyer la proforma');
 
     // La facture de la seconde est émise : elle quitte les brouillons, partout du même mot.
-    const tuile = async (nom: string) => net(await p.locator('#a-resume .mg-chiffre').filter({ hasText: nom }).innerText());
+    const tuile = async (nom: string) => net(await p.locator('#a-resume .mg-chiffre').filter({ hasText: nom }).first().innerText());
     await aller('#/autres/proforma');
     await expect.poll(() => tuile('Brouillons')).toContain('Brouillons 2 à finir et envoyer');
     // 1 200 × 1,19 + 1,000 = 1 429,000.
     const numero = await emettre('f2', '1429.000');
     const { p: q, photo: photoQ, aller: allerQ, erreurs: erreursQ } = await a.ouvrir(jeton, ent, '#/autres/proforma');
-    const tuileQ = async (nom: string) => net(await q.locator('#a-resume .mg-chiffre').filter({ hasText: nom }).innerText());
+    const tuileQ = async (nom: string) => net(await q.locator('#a-resume .mg-chiffre').filter({ hasText: nom }).first().innerText());
     await expect.poll(() => tuileQ('Brouillons'), { timeout: 15_000 }).toContain('Brouillons 1 à finir et envoyer');
     expect(await tuileQ('Montant')).toContain('1 200,000');
     await q.locator('#st').selectOption({ label: 'Facturée' });

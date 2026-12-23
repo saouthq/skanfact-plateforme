@@ -2079,14 +2079,22 @@
   function formeJuridique(company) {
     const f = String((company || {}).formeJuridique || '');
     if (f === 'physique' || f === 'morale') return f;
-    return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SNC|SCS|SCA|GIE)\.?($|[\s.,])/i.test(String((company || {}).name || '')) ? 'morale' : '';
+    const nom = String((company || {}).name || '');
+    return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SCA)\.?($|[\s.,])/i.test(nom) || societeDePersonnes(nom) ? 'morale' : '';
+  }
+  // (1.390.396) Une société de personnes ou un GIE, dans sa raison sociale : le sigle avec ou sans ses points (« S.N.C. », « S. C. S »,
+  // « GIE »), ou le nom entier. Avec ses points, elle passait pour une société soumise à l'impôt sur les sociétés. Une société
+  // civile n'est pas tranchée : À VÉRIFIER (docs/a-decider.md).
+  function societeDePersonnes(nom) {
+    return /(^|[\s.,(-])(S(\.\s?)?N(\.\s?)?C|S(\.\s?)?C(\.\s?)?S|G(\.\s?)?I(\.\s?)?E)(\.?$|\.?[\s,;)-])/i.test(nom)
+      || /en nom collectif|commandite simple|groupements? d.? ?interets? economiques?/.test(plier(nom));
   }
   // (1.390.392) Une société soumise à l'impôt sur les sociétés paie le timbre sur déclaration (code des droits d'enregistrement
   // et de timbre, art. 124) et doit l'écrire sur ses factures (art. 127) : « droit de timbre payé sur déclaration ». Une société
   // de personnes (SNC, commandite simple) ou un GIE n'est pas soumis à cet impôt : rien ne s'écrit sans le savoir, comme pour une
   // entreprise en nom propre ou sans forme dite.
   function timbreSurDeclaration(company) {
-    return formeJuridique(company) === 'morale' && !/(^|[\s.,])(SNC|SCS|GIE)\.?($|[\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || ''));
+    return formeJuridique(company) === 'morale' && !societeDePersonnes(String((company || {}).name || ''));
   }
   // La mention d'une facture ou d'un avoir qui porte un timbre, jamais d'un devis, d'une proforma, d'un bon ou d'un ticket. Elle se
   // lit dans la fiche à chaque impression, celle d'une pièce déjà émise comprise : ni la pièce ni son empreinte n'en gardent rien.
@@ -6757,14 +6765,23 @@
   .page.dense .sign { margin-top: 2.5mm; }
   .page.dense .sign .s { height: 11mm; }
   .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${declare ? `
-  /* La mention du timbre (2,4 mm) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
+  /* La mention du timbre (2,4 mm la ligne) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
   table.totals tr.timbre td { vertical-align: top; }
   table.totals small { font-size: 8pt; color: #8b95a3; }
-  table.totals .declare { display: block; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
+  table.totals .declare { display: block; width: 0; white-space: nowrap; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
   .card.a-declare .grand { margin-top: 1.2mm; padding-top: 1.6mm; }
   .card.a-declare .words { margin-top: 1.8mm; }
   .page.compact .a-declare .words { margin-top: 1.1mm; }
-  .page.dense .a-declare .words { margin-top: .7mm; }` : ''}${habit ? `
+  .page.dense .a-declare .words { margin-top: .7mm; }` : ''}${declare && declare.autorisation ? `
+  /* (1.390.396) L'autorisation a sa ligne : 2,4 mm de plus à reprendre. Une facture de 19 lignes prenait une deuxième page. */
+  table.totals tr.timbre td { padding-bottom: 0; }
+  .card.a-declare { margin-bottom: -.5mm; }
+  .card.a-declare .grand { margin-top: .9mm; padding-top: 1.2mm; }
+  .card.a-declare .words { margin-top: 1.3mm; }
+  .page.compact .card.a-declare { margin-bottom: -.7mm; }
+  .page.compact .a-declare .words { margin-top: .8mm; }
+  .page.dense .card.a-declare { margin-bottom: -.8mm; }
+  .page.dense .a-declare .words { margin-top: .5mm; }` : ''}${habit ? `
   /* L'habit choisi dans Réglages › Modèle de facture. Les polices sont celles du poste qui imprime : rien ne se charge. */
   .page.p-elegante { font-family: Georgia, "Times New Roman", "Liberation Serif", serif; }
   .page.p-bureau { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }
@@ -6869,7 +6886,7 @@
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
-          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
+          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">Droit de timbre payé sur déclaration${declare.autorisation ? `,<br>autorisation n° ${escapeHtml(declare.autorisation)}` : ''}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
