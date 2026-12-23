@@ -47,6 +47,7 @@ Quand un point est tranché, il sort de cette liste et la version qui le fait le
 |---|---|---|
 | CABPAIE-3 | Dans l'écriture de paie, le 425 reçoit le net ET les retenues (juste pour le remboursement d'une avance). | Une opposition sur salaire va-t-elle au 427 ? Et les autres retenues ? |
 | CABPAIE-30 | Le code d'exploitation CNSS s'écrit « 0000 » à l'écran et « 00 » sur l'état imprimé. | Combien de chiffres, et où le lire. |
+| FODEC au comptoir | Un produit fabriqué porte la FODEC sur une facture (250,000 HT : 300,475 TTC), jamais sur un ticket de caisse (297,500). La fiche dit les deux prix (1.390.386). | Un fabricant qui vend au détail à son comptoir doit-il la FODEC sur ces ventes ? Si oui, comment elle se lit dans un prix TTC de ticket. À VÉRIFIER. |
 
 ## Voulu, gardé
 

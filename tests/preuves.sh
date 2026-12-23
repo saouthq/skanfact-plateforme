@@ -4894,10 +4894,10 @@ prouver "une catégorie écrite autrement qui ne se reconnaît pas" modules/socl
   "  const normCategorie = s => String(s || '').trim().toLowerCase();" "  const normCategorie = s => String(s || '');" \
   "$LP1"
 prouver "le prix de la liste ignoré au profit du catalogue" modules/socle/moteur/core-1.js \
-  "      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '' };" "" \
+  "      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '', ...avecEtiquette(data, x, item) };" "" \
   "$LP2"
 prouver "un article choisi au prix du catalogue malgré la liste du client" modules/socle/ecrans/entreprise/app-1.js \
-  "const pu = C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, 1).prix, doc, company())" "const pu = C.prixDuCatalogue(it.unitPrice, doc, company())" \
+  "p = C.prixArticlePour(data, it, d.clientId, doc.date, qty), t" "p = { prix: it.unitPrice, source: 'article' }, t" \
   "$LPW"
 prouver "la catégorie de prix absente de la fiche du client" modules/socle/ecrans/entreprise/app-1.js \
   "<input type=\"text\" name=\"categorieTarif\"" "<input type=\"text\" name=\"categorieTarifAbsente\"" \
@@ -4906,7 +4906,7 @@ prouver "les listes de prix absentes du menu" modules/socle/moteur/core-1.js \
   "    { id: 'listesprix', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," "    { id: 'listesprix-absente', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," \
   "$LPW"
 prouver 'une ancienne ligne à un prix choisi que la quantité écrase' modules/socle/ecrans/entreprise/app-1.js \
-  " && Number(auto(ancienneQte)) === Number(l.unitPrice)) {" ") {" \
+  "!auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {" "!auPrix(l, x)) {" \
   "Nadia donne au ciment des prix dégressifs, et la ligne de sa facture les suit, jusqu'au prix qu'elle tape"
 
 # ── Brique 94 : le stock par dépôt, et les transferts (docs/depots.md) ──
@@ -6059,7 +6059,7 @@ prouver "l'avoir d'un retour qui oublie la remise du ticket (écran)" modules/so
   "lines: lignes, discountRate: Number(ticket.discountRate) || 0, applyStamp: false" "lines: lignes, discountRate: 0, applyStamp: false" \
   "$CMW"
 prouver "l'annonce du retour qui oublie la remise du ticket" modules/caisse/ecrans/entreprise/caisse.js \
-  "lines: lignes, discountRate: Number(doc.discountRate) || 0, applyStamp: false, currency: doc.currency" "lines: lignes, applyStamp: false, currency: doc.currency" \
+  "C.montantDuRetour(data, company(), doc, lignes)" "C.montantDuRetour(data, company(), { ...doc, discountRate: 0 }, lignes)" \
   "$CMW"
 
 # Vu à la main le 01/10/2026 : « Prendre la caisse » renvoyait la caisse à la connexion (l'ancien jeton relu).
@@ -7373,13 +7373,13 @@ prouver "le prix de l'étiquette qui bouge quand la TVA change" modules/socle/ec
   "champTva.addEventListener('change', () => { if (tapeTtc && champTtc.value !== '') majHt(true); else majTtc(); });" "champTva.addEventListener('change', () => { majTtc(); });" \
   "$TTC"
 prouver "un prix TTC inatteignable arrondi sans un mot" modules/socle/ecrans/entreprise/app-1.js \
-  "          if (dire && !r.exact) {" "          if (false) {" \
+  "          if (!r.exact && comptoir && !f) ecartTtc = prixDesDeuxCotes(r.cible, r.ttc, r.ht);" "          if (!r.exact && comptoir && !f) ecartTtc = '';" \
   "$TTC"
 prouver "le TTC qui ne suit pas le HT tapé" modules/socle/ecrans/entreprise/app-1.js \
   "champTtc.value = ht > 0 ? enChamp(" "champTtc.value = ht < 0 ? enChamp(" \
   "$TTC"
-prouver "le prix TTC enregistré sur l'article, en plus de son HT et de sa TVA" modules/socle/ecrans/entreprise/app-1.js \
-  'data-montant autocomplete="off" id="cat-ttc"' 'data-montant autocomplete="off" name="prixTtc" id="cat-ttc"' \
+prouver "le prix TTC tapé que l'article ne garde pas" modules/socle/ecrans/entreprise/app-1.js \
+  "lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);" "lireMontant(champTtc.value) > 0) delete it.prixEtiquette;" \
   "$TTC"
 prouver "la marge d'une « prestation » chez qui vend des marchandises" modules/socle/ecrans/entreprise/app-1.js \
   "la marge ne pourra pas se calculer." "la marge de cette prestation ne sera pas calculable." \
@@ -7432,8 +7432,8 @@ prouver "les familles du Catalogue absentes de la caisse" modules/caisse/ecrans/
 prouver "la douchette qui n'ajoute pas l'article scanné" modules/caisse/ecrans/entreprise/caisse.js \
   "        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" "        if (false) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" \
   "$TAC"
-prouver "l'article libre au prix arrondi sans un mot" modules/caisse/ecrans/entreprise/caisse.js \
-  "            if (!r.exact) toast(\`Aucun prix HT ne donne exactement" "            if (false) toast(\`Aucun prix HT ne donne exactement" \
+prouver "l'article libre vendu à un autre prix que celui qu'on a tapé" modules/caisse/ecrans/entreprise/caisse.js \
+  "unitPrice: C.htDeTtc(r.cible, taux), vatRate: taux" "unitPrice: r.ht, vatRate: taux" \
   "$TAC"
 prouver "la vente mise en attente, perdue" modules/caisse/ecrans/entreprise/caisse.js \
   "        s.attente = (s.attente || []).concat([Object.assign(laVente(), { le: Date.now() })]);
@@ -25860,13 +25860,13 @@ prouver 'le client d'\''une liste paie plus qu'\''un passant au-delà du palier'
   "      if (palier !== (Number(item && item.unitPrice) || 0) && palier < Number(x.prix)) return { prix: palier, source: 'palier', liste: '' };" "" \
   "$TP317a"
 prouver 'le panier de la caisse garde le prix du catalogue' "$CORE2" \
-  "l.unitPrice = p.prix; l.prixSource" "l.prixSource" \
+  "      l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;" "" \
   "$TP317b"
 prouver 'la caisse ne reprend pas les prix du client' modules/caisse/ecrans/entreprise/caisse.js \
   "        C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());" "" \
   "$T317"
 prouver 'la tuile de la caisse dit le prix du catalogue' modules/caisse/ecrans/entreprise/caisse.js \
-  "lines: C.prixDuPanier(avecClients(), [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
+  "C.prixAuComptoir(avecClients(), a, company(), s.clientId, C.today())" "C.prixAuComptoir(avecClients(), a, company(), '', C.today())" \
   "$T317"
 prouver 'la ligne du ticket ne dit pas d'\''où vient son prix' modules/caisse/ecrans/entreprise/caisse.js \
   ": l.prixSource === 'liste' ? \` · prix «" ": false ? \` · prix «" \
@@ -25881,7 +25881,7 @@ prouver 'le choix d'\''un article tait son palier' "$APP1" \
   "'prestation', palierDuChoix(c), v ?" "'prestation', v ?" \
   "$T317"
 prouver 'changer de client garde les prix de l'\''ancien' "$APP1" \
-  "          l.unitPrice = apres; delete l.puTtc; reprises++;" "" \
+  "          poserPrix(l, apres); reprises++;" "" \
   "$T317"
 prouver 'changer de client reprend les prix sans le dire' "$APP1" \
   "        if (reprises) toast(" "        if (false) toast(" \
@@ -25893,7 +25893,7 @@ prouver 'la facture d'\''un devis tait la liste moins chère' "$APP1" \
   "          if (x) points.push([false, \`\${prixAReprendre.length > 1" "          if (false) points.push([false, \`\${prixAReprendre.length > 1" \
   "$T317"
 prouver 'reprendre ses prix ne pose rien' "$APP1" \
-  "        prixAReprendre.forEach(({ l, pu }) => { l.unitPrice = pu; delete l.puTtc; });" "" \
+  "        prixAReprendre.forEach(({ l }) => poserPrix(l, prixCatalogue(data.catalog.find(c => c.id === l.itemId), l.qty)));" "" \
   "$T317"
 
 # (1.317.1) Le rouge de 1.314.0 : une restauration à une minute que les journaux archivés n'atteignent pas arrête
@@ -31973,7 +31973,7 @@ prouver "un bon en préparation se dit à facturer" modules/socle/ecrans/entrepr
   "livraison: () => aFacturer.length || !brouillons" "livraison: () => true" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la feuille du téléphone sans prix TTC" modules/socle/ecrans/entreprise/app-1.js \
-  "if (r.ok) brouillon.unitPrice = r.ht;" "if (false) brouillon.unitPrice = r.ht;" \
+  "if (v > 0) brouillon.unitPrice = C.htDeTtc(v, " "if (false) brouillon.unitPrice = C.htDeTtc(v, " \
   'MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC'
 prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
   "    boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel" "" \
@@ -37515,7 +37515,7 @@ prouver $'V17D : un prix d achat proposé comme prix de vente' modules/socle/mot
   $'/(achat|cout|revient|fournisseur|marge|remise)/.test(t) ? 0 : ' $'' \
   $'prend la colonne qui nomme les clients de la liste'
 prouver $'V17E : un prix TTC pris pour un HT' modules/socle/moteur/core-2.js \
-  $'round3(colonne && colonne.ttc ? v /' $'round3(colonne && false ? v /' \
+  $'round3(colonne && colonne.ttc ? htDeTtc' $'round3(colonne && false ? htDeTtc' \
   $'une autre colonne se choisit'
 prouver $'V17F : le bon mélange deux transferts du même jour' modules/socle/moteur/core-1.js \
   $'Number(a.qty) < 0 && a.createdAt === x.s.createdAt && ' $'Number(a.qty) < 0 && ' \
@@ -37524,7 +37524,7 @@ prouver $'V17G : le bon ne porte que le premier article du transfert' modules/so
   $'qty: l.qty, date, note, createdAt });' $'qty: l.qty, date, note, createdAt: createdAt + l.i });' \
   $'Walid transfère deux articles d\'un coup'
 prouver $'V17H : le fichier efface les prix qu il ne connaît pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'return p == null ? x : { itemId: x.itemId, prix: p }; })' $'return { itemId: x.itemId, prix: p == null ? \'\' : p }; })' \
+  $'return p == null ? x : ligneLue(x.itemId, p); })' $'return ligneLue(x.itemId, p == null ? \'\' : p); })' \
   $'fin proche, liste qui passe avant'
 
 # (1.390.364, décision de Skander) La caisse qui « arrive bientôt » n'est plus vendue par les offres.
@@ -37800,6 +37800,48 @@ prouver $'V21B — qui valide un dossier passe derrière son associé dans « su
 
 prouver $'V21C — une hausse de rôle abaisse un dossier ouvert plus largement' base/migrations/0280_role_suivi_par_les_dossiers.sql $'socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and ' $'' $'vaut tout de suite sur les dossiers déjà confiés'
 prouver $'V21D — deux invitations attendent ensemble à la même adresse' base/migrations/0280_role_suivi_par_les_dossiers.sql $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (new.organisation is not null)' $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (false)' $'vaut tout de suite sur les dossiers déjà confiés'
+
+# ── 1.390.386 : la caisse et le catalogue, après les deux journées de Salma (docs/caisse.md) ──
+# Le prix TTC tapé est le prix payé.
+prouver $'V24A : la caisse vend le hors taxe au millime, pas le prix tapé' modules/socle/moteur/core-2.js \
+  $'l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;' $'l.unitPrice = p.prix;' \
+  $'chaque prix tapé se vend à ce prix, pour toute quantité'
+prouver $'V24B : la tuile compte hors taxe d\'abord' modules/socle/moteur/core-2.js \
+  $'const ttc = unitPrice => computeTotals({ type: \'facture\', prixTtc: true, applyStamp' $'const ttc = unitPrice => computeTotals({ type: \'facture\', applyStamp' \
+  $'une promotion tapée 35 TTC se vend 35'
+prouver $'V24C : une étiquette périmée fait encore le prix' modules/socle/moteur/core-1.js \
+  $'return ht > 0 && Math.abs(' $'return ht > 0 || Math.abs(' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24D : l\'étiquette d\'un article vendu sans TVA' modules/socle/moteur/core-2.js \
+  $'const auTaux = (Number(l.vatRate) || 0) === (Number(it.vatRate) || 0);' $'const auTaux = true;' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24E : un produit fabriqué garde une étiquette' modules/socle/moteur/core-1.js \
+  $'if (!(e > 0) || !item || (item.fodec === true && (company || {}).fodec === true)) return 0;' $'if (!(e > 0) || !item) return 0;' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24F : le retour s\'annonce hors taxe d\'abord' modules/socle/moteur/core-2.js \
+  $'const net = computeTotals({ type: \'avoir\', ...(ticket.prixTtc === true ? { prixTtc: true } : {}),' $'const net = computeTotals({ type: \'avoir\',' \
+  $'trois paquets à 1,200 rendent 3,600'
+prouver $'V24G : l\'import jette le prix TTC du tableur' modules/socle/moteur/core-2.js \
+  $'      if (etiquette) obj.prixEtiquette = etiquette;' $'' \
+  $'la colonne TTC seule : l\'étiquette et son hors taxe'
+prouver $'V24H : l\'import accorde deux prix qui ne vont pas ensemble' modules/socle/moteur/core-2.js \
+  $'<= 0.5 / Math.pow(10, dec) + 1e-6) {' $'<= 0.010) {' \
+  $'les deux colonnes : elles vont ensemble quand'
+prouver $'V24I : réimporter annonce des articles qui ne changent pas' modules/socle/moteur/core-2.js \
+  $' && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]' $']' \
+  $'réimporter le fichier rend son étiquette à un article d\'avant'
+prouver $'V24J : la fiche rouverte dit 48,999 au lieu de 49' modules/socle/ecrans/entreprise/app-1.js \
+  $'const e = comptoir ? C.etiquetteDe(it, it, company()) : 0;' $'const e = 0;' \
+  $'un article tapé 49 DT TTC se rouvre à 49'
+prouver $'V24K : une ligne « P.U. TTC » prend le hors taxe du catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ttc = saisieTtc && p.etiquette && ' $'const ttc = false && p.etiquette && ' \
+  $'un article tapé 49 DT TTC se rouvre à 49'
+prouver $'V24L : une promotion se tape hors taxe' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!saisieChoisie && enTtc !== (assujetti && mode === \'tous\'))' $'if (false)' \
+  $'Nadia met le pain en promotion ; chez Sami la tuile barre'
+prouver $'V24M : un produit fabriqué ne dit qu\'un prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'const e = ecartTtc || deuxPrix();' $'const e = ecartTtc;' \
+  $'Hédi chiffre dix poutrelles'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

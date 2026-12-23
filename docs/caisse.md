@@ -330,9 +330,8 @@ autres viennent avec la nouvelle caisse tactile (maquette validée par Skander l
   4,998 DT en caisse, jamais aux 5,000 voulus. La fiche d'un article a maintenant un champ « Prix TTC » à côté du HT :
   tapé, il donne le HT qui y retombe exactement (le calculateur de la v10, « Prix TTC visé », en millimes entiers) ; le
   HT tapé, le TTC se calcule comme la tuile de la caisse (`ligneDePanier`, `computeTotals`). Quand la TVA change, le
-  prix tapé en dernier tient. Un TTC qu'aucun HT n'atteint (5,001 à 19 %) donne le plus proche, et la fiche le dit. Le
-  TTC ne s'enregistre pas sur l'article : son HT et sa TVA le disent déjà (rien de plus ne part au serveur). La phrase
-  de marge ne parle plus de « prestation ».
+  prix tapé en dernier tient. *Renversé en 1.390.386 : le TTC tapé se garde sur l'article (« Le prix tapé est le prix
+  payé », plus bas).* La phrase de marge ne parle plus de « prestation ».
 - **B1. Le bilan du jour dit le net.** Un retour (un avoir sur un ticket) compte au jour du retour ; la carte devient
   « Ventes du jour, retours déduits », avec les ventes, les retours et leurs avoirs ; le bilan imprimé aussi.
 - **Z4. Le Z cite ses retours.** Le serveur fige avec le Z les avoirs de la session (numéro, ticket repris, argent
@@ -366,8 +365,7 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   dans le ticket). À droite, le ticket : le client (une liste à toucher), mettre la vente en attente et la reprendre
   (l'horloge dit combien attendent), les lignes avec − / quantité / +, « % Remise » (au pavé), « Annuler le ticket »
   (qui se répare : « Annuler » sur le bandeau), le total et « Encaisser ».
-- **L'article libre** : une désignation, un prix TTC, une TVA ; le HT qui y retombe exactement, sinon le plus proche, et
-  la caisse le dit. Il ne crée rien au Catalogue et ne sort rien du stock.
+- **L'article libre** : une désignation, un prix TTC, une TVA ; il se vend à ce prix, exactement (1.390.386). Il ne crée rien au Catalogue et ne sort rien du stock.
 - **Les ventes en attente** restent en mémoire sur ce poste, comme le panier : un panier n'est pas une pièce, rien ne
   part au serveur.
 - **Encaisser** ouvre un écran à part : à payer, en grand ; le mode (Espèces, Carte, Chèque) ; le reçu (les billets
@@ -455,6 +453,34 @@ Tests : `tests/moteur/banc-v10.test.ts` (20 000 tickets, et 10 760 prix d'étiqu
 (2 × 1,200 = 2,400 scellé, l'écran qui dirait 2,399 refusé, le ticket d'avant et la facture inchangés, le retour qui
 rend 2,400), `tests/web/caisse-tactile.test.ts` (à la tablette : 2,400, rendre 2,600, « Créer la caisse », la fiche).
 13 preuves (`tests/preuves.sh`, lot caisse 3).
+
+## Le prix tapé est le prix payé (1.390.386, 23/12/2026)
+
+L'essai de Salma (deux caisses, trois jours) : un pantalon importé à 85,000 DT se vendait 85,001 ; une ceinture tapée 49 DT
+devenait 48,999, et 49,000 était impossible à vendre. La cliente donnait ses 85 DT, « Il manque 0,001 DT », « Valider » gris. À
+19 %, un prix TTC sur six n'a **aucun** hors taxe au millime qui le redonne (à 13 %, un sur neuf ; à 7 %, un sur quinze) : le
+format ne suffisait pas, les calculs étaient justes.
+
+- **L'article garde le TTC tapé** (`prixEtiquette`), à côté de son hors taxe au millime ; la ligne d'une liste de prix aussi.
+  À la caisse, la ligne porte un hors taxe à **six décimales** tiré de lui : la tuile, le ticket, l'écran du client, la remise,
+  la fidélité et le retour tombent au millime, pour toute quantité. Les deux moteurs de total n'ont pas changé.
+- **Une étiquette ne vaut que si le hors taxe écrit à côté en est l'arrondi** (`etiquetteDe`) : un prix ou une TVA changés par un
+  autre chemin la font taire, et l'article se vend comme avant. Un article d'avant n'en a pas : retaper son TTC, ou réimporter le
+  même tableur, la lui rend.
+- **Partout où un prix TTC se tape** : la fiche, le calculateur (« Prix TTC visé », « Arrondir le prix affiché »), l'article
+  libre, l'import d'un tableur, une promotion ou une liste (« HT | TTC » ; une promotion s'ouvre en TTC), son remplissage par un
+  fichier. Dans un tableur qui porte le HT **et** le TTC, ils vont ensemble quand le HT est l'arrondi du TTC à ses propres
+  décimales ; sinon le HT reste et la ligne le dit.
+- **La fenêtre d'un retour** annonce le montant de l'avoir (`montantDuRetour`, une seule fonction) : trois paquets à 1,200 DT
+  s'annonçaient 3,599 et se rendaient 3,600.
+- **Une facture ne change pas de calcul** : une ceinture y fait 48,999 DT, et la fiche le dit quand la caisse est ouverte. En
+  « P.U. TTC », et au téléphone, la ligne garde un hors taxe à six décimales : deux robinets à 650 font 1 300,000 des deux côtés.
+- **Un régime sans TVA** vend au prix hors taxe, comme avant. **Un produit fabriqué** chez qui doit la FODEC n'a pas d'étiquette :
+  sa facture porte la FODEC, un ticket jamais ; la fiche dit les deux prix. **À VÉRIFIER** (docs/a-decider.md).
+
+Tests : `tests/moteur/prix-etiquette-1390-386.test.ts` (23 100 ventes, écran et serveur), `tests/v10/ticket.test.ts`,
+`tests/web/caisse-premier-article.test.ts`, `tests/web/caisse-promo-1390-372.test.ts`, `tests/web/telephone-commercant.test.ts` ;
+preuves V24A à V24M.
 
 ## Payer en plusieurs fois (1.390.367, 22/12/2026)
 
@@ -669,6 +695,7 @@ Le ticket tel que la caisse de la v10 le faisait déjà (lignes, totaux, mode, r
 : rien de plus. À la fermeture, avec le total compté, le détail du comptage s'il est donné (chaque coupure et son
 nombre, 05/10/2026). Avec un article du Catalogue, sa famille (05/10/2026). Le drapeau « prix TTC » du ticket et de l'avoir
 de son retour (un oui ou un non, la règle de calcul ; lot caisse 3, 06/10/2026).
+Le prix TTC tapé d'un article ou d'une ligne de liste (1.390.386), à côté de son hors taxe.
 Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre.
 Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pour une récompense, les points qu'elle prend.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.

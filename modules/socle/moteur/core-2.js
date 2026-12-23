@@ -7034,10 +7034,21 @@
       const it = l && l.itemId ? ((data && data.catalog) || []).find(x => x.id === l.itemId) : null;
       if (!it) return;
       const p = prixArticlePour(data, it, clientId || '', jour || today(), l.qty);
-      l.unitPrice = p.prix; l.prixSource = p.source === 'article' ? '' : p.source; l.prixListe = p.liste || '';
-      if (p.source === 'promo') l.prixAvant = p.avant; else delete l.prixAvant;
+      // (1.390.386) Un prix TTC tapé se vend à ce prix : la ligne porte le HT à six décimales qui y retombe, pour toute quantité.
+      // Au taux de la fiche seulement : un régime sans TVA vend au prix HT, comme avant.
+      const auTaux = (Number(l.vatRate) || 0) === (Number(it.vatRate) || 0);
+      l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;
+      l.prixSource = p.source === 'article' ? '' : p.source; l.prixListe = p.liste || '';
+      if (p.source === 'promo') l.prixAvant = p.avantEtiquette && auTaux ? htDeTtc(p.avantEtiquette, l.vatRate) : p.avant; else delete l.prixAvant;
     });
     return panier;
+  }
+  // (1.390.386) Ce qu'une unité de cet article coûte au comptoir, TVA comprise, pour ce client : la tuile et la ligne du ticket
+  // disent le même prix. `avant` : le prix sans la promotion en cours.
+  function prixAuComptoir(data, item, company, clientId, jour) {
+    const [l] = prixDuPanier(data, [ligneDePanier(item, company)], clientId, jour);
+    const ttc = unitPrice => computeTotals({ type: 'facture', prixTtc: true, applyStamp: false, lines: [{ ...l, unitPrice }], currency: (company || {}).currency }, company || {}).totalTTC;
+    return { ttc: ttc(l.unitPrice), avant: l.prixAvant == null ? null : ttc(l.prixAvant), source: l.prixSource || 'article' };
   }
   // Un montant TAPÉ au comptoir : « 50,5 », « 50.5 », « 1 000 » — la virgule est la décimale de
   // l'utilisateur (H-3, 10.12.0). Vide vaut null (rien de reçu n'est pas zéro reçu) ; illisible, NaN,
@@ -7306,6 +7317,14 @@
     return (ticket.lines || []).map((l, i) => ({ i, label: l.label, unit: l.unit || '', vendu: Number(l.qty) || 0,
       rendu: repris[i] || 0, reste: round3(Math.max(0, (Number(l.qty) || 0) - (repris[i] || 0))) }));
   }
+  // (1.390.386) Ce que vaut un retour : `net`, le montant de l'avoir ; `argent`, ce qui sort vraiment (un ticket que le client doit
+  // encore voit d'abord sa dette diminuer). La fenêtre l'annonce et l'avoir le fait : une seule fonction, avec la règle de calcul
+  // du ticket (`prixTtc`). La fenêtre comptait hors taxes d'abord : trois paquets à 1,200 DT s'annonçaient 3,599 et se rendaient 3,600.
+  function montantDuRetour(data, company, ticket, lignes) {
+    const co = company || {}, du = invoiceBalance(ticket, data, co).remaining;
+    const net = computeTotals({ type: 'avoir', ...(ticket.prixTtc === true ? { prixTtc: true } : {}), discountRate: Number(ticket.discountRate) || 0, lines: lignes, applyStamp: false, regimeTva: ticket.regimeTva || regimeOf(co).id, currency: ticket.currency || co.currency }, co).netToPay;
+    return { net, argent: du > 0 ? round3(Math.max(0, net - du)) : net };
+  }
   // Rendre un article au comptoir : un AVOIR sur le ticket (la série légale des avoirs), et l'argent
   // rendu comme un règlement NÉGATIF sur le ticket — la règle du trop-perçu (10.14.0) : le reste du
   // ticket revient à zéro, la caisse voit une sortie, et l'article revient au stock par l'avoir.
@@ -7324,10 +7343,7 @@
       lignes.push({ itemId: l.itemId || '', label: l.label, unit: l.unit || '', qty: q, unitPrice: Number(l.unitPrice) || 0, vatRate: Number(l.vatRate) || 0, ...(Number(l.discount) ? { discount: l.discount } : {}), ligneTicket: r.i });
     });
     if (!lignes.length) return { ok: false, motif: 'Choisis au moins un article à rendre.' };
-    // (1.390.371) Un ticket que le client doit encore : l'avoir diminue d'abord sa dette, seul ce qui dépasse se rend.
-    const du = invoiceBalance(ticket, data, co).remaining;
-    const net = computeTotals({ type: 'avoir', ...(ticket.prixTtc === true ? { prixTtc: true } : {}), discountRate: Number(ticket.discountRate) || 0, lines: lignes, applyStamp: false, regimeTva: ticket.regimeTva || regimeOf(co).id, currency: ticket.currency || co.currency }, co).netToPay;
-    const argent = du > 0 ? round3(Math.max(0, net - du)) : net;
+    const { argent } = montantDuRetour(data, co, ticket, lignes);
     // Le compte d'où sort l'argent rendu, AVANT de prendre le numéro de l'avoir (6.0.0) : sans lui,
     // un avoir numéroté partirait sans que l'argent sorte d'aucun compte.
     if (argent && !compteDuMode(data, mode)) return { ok: false, motif: mode === 'especes' || mode === 'bon' ? 'Aucun compte de caisse : crée la caisse, ou rends l\'argent par carte ou par chèque.' : MOTIF_SANS_BANQUE };
@@ -7819,7 +7835,7 @@
     const mots = plierTitre(o.groupe).split(/[^a-z]+/).filter(m => m.length > 3).map(m => m.replace(/[sx]$/, ''));
     const colonne = colonnes.find(c => c.i === o.colonne) || colonnes.find(c => mots.some(m => plierTitre(c.titre).includes(m))) || colonnes.find(c => !c.ttc) || colonnes[0] || null;
     const lire = v => { const x = nombreImport(v); return x === null || Number.isNaN(x) ? null : x; };
-    const prix = {}, ligneDe = {}, nonReconnus = [], refus = [];
+    const prix = {}, etiquettes = {}, ligneDe = {}, nonReconnus = [], refus = [];
     let sansPrix = 0;
     lu.lignes.forEach(({ ligne, r, nomLu, article }) => {
       const brut = colonne ? r[colonne.i] : null, v = colonne ? nombreImport(brut) : dernierNombre(r, lire);
@@ -7827,11 +7843,13 @@
       if (!article) { nonReconnus.push({ ligne, texte: nomLu || r.filter(Boolean).slice(0, 2).join(', ') }); return; }
       if (Number.isNaN(v) || v < 0) { refus.push({ ligne, texte: article.label, motif: `« ${brut} » n'est pas un prix` }); return; }
       if (!v) { sansPrix++; return; }
-      const p = round3(colonne && colonne.ttc ? v / (1 + (Number(article.vatRate) || 0) / 100) : v);
+      const p = round3(colonne && colonne.ttc ? htDeTtc(v, article.vatRate) : v);
       if (prix[article.id] != null) { if (prix[article.id] !== p) refus.push({ ligne, texte: article.label, motif: `un autre prix que la ligne ${ligneDe[article.id]}, qui est gardée` }); return; }
       prix[article.id] = p; ligneDe[article.id] = ligne;
+      // (1.390.386) Un prix TTC du fichier se garde tel quel : c'est lui que la caisse vend.
+      if (colonne && colonne.ttc) etiquettes[article.id] = round3(v);
     });
-    return { prix, articles: Object.keys(prix).length, sansPrix, nonReconnus, refus, colonnes, colonne, titres: lu.titres };
+    return { prix, etiquettes, articles: Object.keys(prix).length, sansPrix, nonReconnus, refus, colonnes, colonne, titres: lu.titres };
   }
   const plierTitre = v => String(v == null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
@@ -8130,7 +8148,18 @@
       if (!assujetti && vat > 0) { ligne.avert.push(`TVA mise à 0 % au lieu de ${vat} % : ton régime ne facture pas de TVA.`); vat = 0; }
       let prix = nombre('unitPrice', 'un prix', 'un prix négatif');
       const ttc = nombre('unitPriceTTC', 'un prix', 'un prix négatif');
-      if (prix == null && ttc != null) prix = round3(ttc / (1 + vat / 100));
+      // (1.390.386) Le prix TTC du fichier est celui de l'étiquette : il se garde, et le HT est son arrondi. Les deux dans le
+      // fichier : ils vont ensemble quand le HT écrit est l'arrondi du TTC, à SES décimales (« 71,43 » pour 85) ; sinon le HT reste,
+      // et la ligne le dit. Jamais un seuil en dinars : 0,050 hors taxe n'est pas 0,055 TTC.
+      let etiquette = 0;
+      if (ttc > 0) {
+        const exact = htDeTtc(ttc, vat), brut = lire(r, 'unitPrice').replace(/[^\d.,]/g, ''), dec = Math.min(6, (/[.,](\d+)$/.exec(brut) || ['', ''])[1].length);
+        if (prix == null || Math.abs(exact - prix) <= 0.5 / Math.pow(10, dec) + 1e-6) {
+          etiquette = round3(ttc);
+          if (prix != null && round3(exact) !== round3(prix)) ligne.avert.push(`prix HT ${money(prix, co.currency)} arrondi dans ton fichier : ${money(round3(exact), co.currency)} retenu, celui de ${money(ttc, co.currency)} TTC.`);
+          prix = round3(exact);
+        } else ligne.avert.push(`son prix HT (${money(prix, co.currency)}) et son prix TTC (${money(ttc, co.currency)}) ne vont pas ensemble à ${String(vat).replace('.', ',')} % de TVA : le HT est gardé, et il se vendra ${money(round3(prix * (1 + vat / 100)), co.currency)} TTC.`);
+      }
       const cout = nombre('unitCost', 'un coût', 'un coût négatif');
       // (1.390.219, l'essai du grossiste de Sfax : 137 lignes refusées) Un stock NÉGATIF (« -2 », l'article vendu avant
       // d'être réceptionné) ne refuse plus l'article : il entre, suivi en stock, à zéro — et la ligne dit de le compter.
@@ -8140,6 +8169,7 @@
       const qte = negatif ? null : nombre('initialQty', 'une quantité', 'un stock de départ négatif');
       const seuil = nombre('minStock', 'un seuil', 'un seuil négatif');
       const obj = { label, code: lire(r, 'code'), description: lire(r, 'description'), unit: uniteImport(lire(r, 'unit')), unitPrice: prix || 0, unitCost: cout || 0, vatRate: vat };
+      if (etiquette) obj.prixEtiquette = etiquette;
       const famille = lire(r, 'famille'), emplacement = lire(r, 'location');
       if (famille) obj.famille = famille;
       if (emplacement) obj.location = emplacement;
@@ -8164,7 +8194,9 @@
         ligne.statut = 'existe'; ligne.existant = ex.id;
         ligne.complete = [['code', !String(ex.code || '').trim() && obj.code], ['description', !String(ex.description || '').trim() && obj.description], ['unit', !String(ex.unit || '').trim() && obj.unit],
           ['unitCost', !(Number(ex.unitCost) > 0) && obj.unitCost > 0], ['famille', !String(ex.famille || '').trim() && obj.famille],
-          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0]].filter(([, oui]) => oui).map(([k]) => k);
+          ['location', !String(ex.location || '').trim() && obj.location], ['minStock', !(Number(ex.minStock) > 0) && obj.minStock > 0],
+          // (1.390.386) Un article importé avant que le TTC ne se garde le retrouve, quand son HT en est l'arrondi et ne le redonne pas.
+          ['prixEtiquette', etiquette > 0 && !(Number(ex.prixEtiquette) > 0) && etiquetteDe({ ...ex, prix: ex.unitPrice, prixEtiquette: etiquette }, ex, co) > 0 && Number(ex.vatRate) === vat && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]].filter(([, oui]) => oui).map(([k]) => k);
         // Le stock d'une prestation qui existe déjà a peut-être déjà bougé : un stock de départ
         // posé après coup réécrirait son histoire. On le DIT au lieu de l'avaler (règle 9.8.0).
         if (obj.tracked && obj.initialQty > 0) ligne.avert.push('le stock de départ n\'est pas repris sur une prestation qui existe déjà : passe par un mouvement sur la page Stock.');
@@ -8224,6 +8256,7 @@
         const x = liste.find(y => y.id === l.existant);
         if (x) {
           ['label', 'unitPrice', 'vatRate'].forEach(k => { x[k] = l.objet[k]; });
+          if (l.objet.prixEtiquette) x.prixEtiquette = l.objet.prixEtiquette; else delete x.prixEtiquette;
           ['code', 'description', 'unit', 'famille', 'location', 'minStock'].forEach(k => { if (l.objet[k]) x[k] = l.objet[k]; });
           if (l.objet.unitCost) x.unitCost = l.objet.unitCost;
           // Un exemple de l'assistant n'a jamais été suivi en stock (l'enregistrer lui retire son
@@ -8274,7 +8307,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, MODES_CAISSE, tenirLaCaisse, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,

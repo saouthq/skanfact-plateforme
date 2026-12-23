@@ -13,12 +13,14 @@ import { demarrer, lireConfiguration } from '../../serveur/principal.ts';
 import { codeTotp, depuisBase32 } from '../../serveur/totp.ts';
 
 const RACINE = path.join(import.meta.dirname, '../..');
+const PHOTOS = path.join(RACINE, 'dist/photos');
 
 describe('le premier article de la caisse', () => {
   let navigateur: Browser;
   let serveur: Awaited<ReturnType<typeof demarrer>>;
   const dossier = fs.mkdtempSync(path.join(os.tmpdir(), 'web-premier-article-'));
   beforeAll(async () => {
+    fs.mkdirSync(PHOTOS, { recursive: true });
     await build({ configFile: path.join(RACINE, 'web/vite.config.ts'), logLevel: 'silent', build: { outDir: dossier, emptyOutDir: true } });
     serveur = await demarrer({ ...lireConfiguration({ SKANFACT_BASE: inject('pgApp'), SKANFACT_ENVIRONNEMENT: 'test' }), port: 0, web: dossier, livreurMs: 60_000 });
     navigateur = await chromium.launch({ args: ['--lang=en-US'] });
@@ -114,15 +116,15 @@ describe('le premier article de la caisse', () => {
     await p.keyboard.press('Control+A');
     await p.keyboard.type('4,2');
     await expect.poll(async () => lu(await ttc.inputValue())).toBe(4.998);
-    // Un prix TTC qu'aucun HT n'atteint à 19 % (5,001) : le plus proche, et la fiche le dit.
+    // Un prix TTC qu'aucun HT au millime n'atteint à 19 % (5,001) : la case le garde (1.390.386), et la fiche dit les deux prix,
+    // celui de la caisse et celui d'une facture.
     await ttc.click();
     await p.keyboard.press('Control+A');
     await p.keyboard.type('5,001');
     await ttc.press('Tab');
-    // (MET1-5) La case prend le vrai TTC, et l'écart se dit en orange sous le prix — pas dans un toast vert qui s'efface.
     await expect.poll(async () => net(await fiche.locator('#cat-ttc-ecart').innerText().catch(() => '')), { timeout: 5_000 })
-      .toBe('Le prix TTC devient 5,002 DT : aucun prix HT au millime ne donne exactement 5,001 DT TTC à 19 %. C\'est 5,002 DT qui s\'imprimera sur la facture.');
-    expect(await ttc.inputValue()).toBe('5,002');
+      .toBe('À la caisse : 5,001 DT, exactement. Sur une facture, une unité fait 5,002 DT : le prix hors taxe s\'y écrit au millime (4,203).');
+    expect(await ttc.inputValue()).toBe('5,001');
     expect(await ht.inputValue()).toBe('4,203');
     // Le prix de l'étiquette, enfin : 5,000.
     await ttc.click();
@@ -133,13 +135,83 @@ describe('le premier article de la caisse', () => {
     await fiche.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     const tuile = p.locator('#cs-articles .cs-art', { hasText: 'Piles AA (lot de 4)' });
     await expect.poll(() => tuile.locator('.cs-art-prix').innerText().then(net), { timeout: 10_000 }).toBe('5,000 DT');
-    // Le prix TTC ne s'enregistre pas sur l'article : son HT et sa TVA le disent déjà.
+    // Le prix TTC tapé reste sur l'article, à côté de son HT (1.390.386).
     const lireArticle = async () => (((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
       .find((o) => o.collection === 'catalog' && o.contenu.label === 'Piles AA (lot de 4)')?.contenu ?? {});
     await expect.poll(async () => (await lireArticle()).unitPrice, { timeout: 10_000 }).toEqual({ '~n': '4.202' });
     const article = await lireArticle();
     expect(article.vatRate).toBe(19);
-    expect(Object.keys(article).filter((k) => /ttc/i.test(k))).toEqual([]);
+    expect(article.prixEtiquette).toBe(5);
+    expect(erreurs).toEqual([]);
+    await cn.close();
+  }, 120_000);
+
+  // (1.390.386, S1) Une ceinture à 49 DT : 41,176 hors taxe donne 48,999, 41,177 donne 49,001. Salma ne pouvait ni l'étiqueter ni la
+  // vendre à 49, et la cliente qui donnait ses 49 DT s'entendait réclamer (ou rendre) un millime.
+  it('un article tapé 49 DT TTC se rouvre à 49, se vend 49 sur la tuile, le ticket et le paiement, et deux font 98 sur une facture tapée TTC', async () => {
+    const email = `salma-${Date.now()}@exemple.tn`;
+    await api('POST', '/inscription', undefined, { email, nom: 'Salma', motDePasse: 'Un-bon-mot-de-passe' });
+    const premier = String((await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Premier', type: 'navigateur' } })).corps.jeton);
+    const secret = /secret=([A-Z2-7]+)/.exec(String((await api('POST', '/moi/code', premier, { methode: 'application' })).corps.adresseApplication))?.[1] ?? '';
+    const r = await api('POST', '/connexion', undefined, { email, motDePasse: 'Un-bon-mot-de-passe', appareil: { nom: 'Caisse du comptoir', type: 'navigateur' } });
+    const jeton = String((await api('POST', '/connexion/code', undefined, { defi: r.corps.defi, code: codeTotp(depuisBase32(secret), Date.now()) })).corps.jeton);
+    const ent = String((await api('POST', '/entreprises', jeton, { raisonSociale: 'Boutique Salma' })).corps.id);
+    await api('GET', `/entreprises/${ent}/dossier-v10`, jeton);
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      { collection: 'accounts', cle: 'k-caisse', rang: 0, revision: null, contenu: { id: 'k-caisse', name: 'Caisse', kind: 'caisse', bank: '', rib: '', opening: 0, openingDate: '2026-01-01', isDefault: false, statementBalance: '', notes: '' } },
+      { collection: 'clients', cle: 'mouna', rang: 0, revision: null, contenu: { id: 'mouna', name: 'Mouna', address: 'Sfax' } },
+      { collection: 'catalog', cle: 'cei', rang: 0, revision: null, contenu: { id: 'cei', label: 'Ceinture', unit: 'u', unitPrice: 1, vatRate: 19 } },
+    ] })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '0' })).statut).toBe(200);
+    const cn = await navigateur.newContext({ viewport: { width: 1440, height: 900 } });
+    await cn.addInitScript((j) => { if (location.protocol.startsWith('http')) sessionStorage.setItem('skanfact.jeton', j); }, jeton);
+    const p = await cn.newPage();
+    const erreurs: string[] = [];
+    p.on('pageerror', (e) => erreurs.push(e.message));
+    const plusTard = async () => { for (const b of await p.getByRole('button', { name: 'Plus tard', exact: true }).all()) await b.click().catch(() => undefined); };
+    await p.goto(`${serveur.adresse}/v10/?e=${ent}#/catalogue`);
+    const ouvrirFiche = async () => { await p.locator('#view table.list tbody tr', { hasText: 'Ceinture' }).first().click({ timeout: 20_000 }); await p.locator('#cat-ttc').waitFor({ timeout: 10_000 }); };
+    await ouvrirFiche();
+    await plusTard();
+    await p.locator('#cat-ttc').click();
+    await p.keyboard.press('Control+A');
+    await p.keyboard.type('49');
+    await p.keyboard.press('Tab');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'etiquette-1-fiche.png') });
+    await p.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    // Rouverte, la fiche redit 49 ; un autre champ enregistré ne la fait pas glisser.
+    await ouvrirFiche();
+    expect(await p.locator('#cat-ttc').inputValue()).toBe('49,000');
+    expect(net(await p.locator('#cat-ttc-ecart').innerText())).toBe('À la caisse : 49,000 DT, exactement. Sur une facture, une unité fait 48,999 DT : le prix hors taxe s\'y écrit au millime (41,176).');
+    await p.locator('#kf [name=description]').fill('Cuir noir');
+    await p.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    const surLeServeur = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; contenu: Record<string, unknown> }[]).find((o) => o.collection === 'catalog')?.contenu;
+    await expect.poll(surLeServeur, { timeout: 10_000 }).toMatchObject({ description: 'Cuir noir', unitPrice: { '~n': '41.176' }, prixEtiquette: 49 });
+
+    // La caisse : la tuile, la ligne, le total, et 49 DT donnés suffisent.
+    await p.evaluate(() => { location.hash = '#/caisse'; });
+    const tuile = p.locator('#cs-articles .cs-art', { hasText: 'Ceinture' });
+    await tuile.waitFor({ timeout: 10_000 });
+    await plusTard();
+    expect(net(await tuile.locator('.cs-art-prix').innerText())).toBe('49,000 DT');
+    await tuile.click();
+    expect(net(await p.locator('#cs-total').innerText())).toBe('49,000 DT');
+    await p.locator('#cs-encaisser').click();
+    for (const k of ['4', '9']) await p.locator(`#cs-pave [data-touche="${k}"]`).click();
+    await expect.poll(async () => net(await p.locator('#cs-valider').innerText())).toBe('Valider 49,000 DT');
+    await p.locator('#cs-valider').click();
+    await expect.poll(async () => net(await p.locator('#toast').innerText().catch(() => '')), { timeout: 10_000 }).toMatch(/^Ticket TIC-\d{4}-001 encaissé/);
+
+    // Une facture tapée en « P.U. TTC » pose l'étiquette : deux ceintures font 98,000 (97,999 au hors taxe du catalogue).
+    await p.evaluate(() => { location.hash = '#/doc/new/facture'; });
+    await p.locator('.ed-seg [data-prix=ttc]').click({ timeout: 10_000 });
+    await p.locator('#ed-ajout').fill('Ceinture');
+    await p.locator('#ed-ajout').press('Enter');
+    await p.locator('#lines input[data-k=puTtc]').first().waitFor({ timeout: 5_000 });
+    expect(await p.locator('#lines input[data-k=puTtc]').first().inputValue()).toBe('49,000');
+    await p.locator('#lines input[data-k=qty]').first().fill('2');
+    // Les deux ceintures (98,000) et le timbre (1,000).
+    await expect.poll(async () => net(await p.locator('#totals').innerText()), { timeout: 5_000 }).toContain('99,000');
     expect(erreurs).toEqual([]);
     await cn.close();
   }, 120_000);

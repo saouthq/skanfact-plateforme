@@ -291,7 +291,6 @@ window.SkanCaisse = function (o) {
   function rendreForm(doc) {
     const reste = C.resteARendre(data, doc).filter(r => r.reste > 0);
     const cur = company().currency;
-    const du = C.invoiceBalance(doc, data, company()).remaining;
     // Un ticket payé en plusieurs fois se rend d'abord en espèces s'il en a eu, sinon par son premier paiement.
     const modeOrig = C.enEspeces(doc) ? 'especes' : C.paiementsDuTicket(doc)[0].mode === 'bon' ? 'bon' : C.MODES_CAISSE.some(m => m[0] === C.paiementsDuTicket(doc)[0].mode) ? C.paiementsDuTicket(doc)[0].mode : 'especes';
     // (1.390.374) L'échange finit au comptoir, par une vente : il faut la caisse ouverte sur cet appareil, et son tiroir.
@@ -314,11 +313,10 @@ window.SkanCaisse = function (o) {
       const annonce = () => {
         const q = qtes();
         const lignes = reste.filter(r => q[r.i] > 0).map(r => ({ ...doc.lines[r.i], qty: q[r.i] }));
-        const t = C.computeTotals({ type: 'avoir', lines: lignes, discountRate: Number(doc.discountRate) || 0, applyStamp: false, currency: doc.currency }, company());
-        // (1.390.371) Un ticket encore dû : l'avoir diminue d'abord sa dette, seul le reste se rend.
-        const argent = du > 0 ? C.round3(Math.max(0, t.netToPay - du)) : t.netToPay, enBon = $('[name=mode]', root).value === 'bon';
+        // (1.390.371) Un ticket encore dû : l'avoir diminue d'abord sa dette, seul le reste se rend. Le calcul est celui de l'avoir.
+        const { net, argent } = C.montantDuRetour(data, company(), doc, lignes), enBon = $('[name=mode]', root).value === 'bon';
         $('#rd-annonce', root).innerHTML = lignes.length
-          ? `${t.netToPay - argent > 0.0005 ? `Son compte diminue de <b>${C.money(C.round3(t.netToPay - argent), cur)}</b>. ` : ''}${argent && enBon ? `Le client repart avec un bon d'achat de <b>${C.money(argent, cur)}</b> : rien ne sort du tiroir.` : argent || t.netToPay - argent < 0.0005 ? `À rendre au client : <b>${C.money(argent, cur)}</b>.` : 'Rien à rendre : il ne l\'avait pas encore payé.'}`
+          ? `${net - argent > 0.0005 ? `Son compte diminue de <b>${C.money(C.round3(net - argent), cur)}</b>. ` : ''}${argent && enBon ? `Le client repart avec un bon d'achat de <b>${C.money(argent, cur)}</b> : rien ne sort du tiroir.` : argent || net - argent < 0.0005 ? `À rendre au client : <b>${C.money(argent, cur)}</b>.` : 'Rien à rendre : il ne l\'avait pas encore payé.'}`
           : '<span class="muted">Indique la quantité rendue sur la ligne de l\'article.</span>';
         // Rien de choisi : le bouton s'éteint (9.4.5) et l'annonce dit pourquoi ; sa largeur est
         // réservée, sinon le montant qui s'y écrit pousse « Annuler » sous le curseur (H-E1).
@@ -817,8 +815,6 @@ window.SkanCaisse = function (o) {
     const comptes = C.comptesDeCaisse(data);
     // (1.318.0) Un article archivé ne se vend plus : sa tuile part (la douchette le trouve encore, s'il en reste un en rayon).
     const articles = (data.catalog || []).filter(c => !c.archived).sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'));
-    // (1.317.0) La tuile dit le prix du client choisi (sa liste de prix), comme la ligne qu'elle posera.
-    const ttcDe = it => C.computeTotals({ type: 'facture', applyStamp: false, lines: C.prixDuPanier(avecClients(), [C.ligneDePanier(it, company())], s.clientId, C.today()) }, company()).totalTTC;
     // (05/10/2026) La caisse tactile prend tout l'écran (`body.mode-caisse`, posé par le routeur) : une barre du haut — la
     // sortie, la caisse, son état, ses deux onglets, qui est au poste, le menu des gestes plus rares — puis l'écran du
     // moment. L'en-tête reste celui de la page : « Guide-moi » et les bandeaux s'y posent comme ailleurs.
@@ -1019,9 +1015,9 @@ window.SkanCaisse = function (o) {
           ? vus.map(a => {
             const st = a.tracked ? C.stockOf(data, a.id) : null;
             const n = dansPanier[a.id] || 0;
-            const promo = C.prixArticlePour(avecClients(), a, s.clientId, C.today(), 1);
-            const prix = Number(a.unitPrice) > 0 ? C.money(ttcDe(a), cur) : '';
-            const barre = promo.source === 'promo' ? C.money(C.computeTotals({ type: 'facture', applyStamp: false, lines: [{ ...C.ligneDePanier(a, company()), unitPrice: promo.avant }] }, company()).totalTTC, cur) : '';
+            // (1.317.0) La tuile dit le prix du client choisi (sa liste de prix), comme la ligne qu'elle posera.
+            const p = C.prixAuComptoir(avecClients(), a, company(), s.clientId, C.today());
+            const prix = Number(a.unitPrice) > 0 ? C.money(p.ttc, cur) : '', barre = p.avant != null ? C.money(p.avant, cur) : '';
             // Le stock d'une tuile : « Rupture », « Reste 2 » sous le seuil d'alerte de l'article (3 sans seuil), sinon le stock.
             const bas = st && st.qty > 0 && st.qty <= (Number(a.minStock) || 3);
             const stock = !st ? '' : st.qty <= 0 ? '<span class="cs-art-stock rupture">Rupture</span>' : `<span class="cs-art-stock${bas ? ' bas' : ''}">${bas ? 'Reste' : 'Stock'} ${pct(st.qty)}</span>`;
@@ -1244,12 +1240,10 @@ window.SkanCaisse = function (o) {
           $('#al-ok', root).onclick = () => {
             const v = formValues($('#al', root));
             const taux = C.ligneDePanier({ vatRate: Number(v.tva) || 0 }, company()).vatRate;
-            // Le HT qui retombe exactement sur le prix TTC tapé, comme la fiche d'un article.
+            // Le prix TTC tapé est celui que le client paie (1.390.386) : la ligne en porte le HT à six décimales.
             const r = C.calculPrix({ mode: 'ttc', valeur: v.ttc, tva: taux, decimales: C.decimalsFor(cur) });
             if (!r.ok) { $('#al-refus', root).textContent = 'Tape le prix TTC, comme 12 ou 12,500.'; $('[name=ttc]', root).focus(); return; }
-            // Un prix TTC qu'aucun HT n'atteint à ce taux (4,500 à 19 %) : le plus proche, et la caisse le dit, comme la fiche.
-            if (!r.exact) toast(`Aucun prix HT ne donne exactement ${C.money(Number(String(v.ttc).replace(/\s/g, '').replace(',', '.')), cur)} TTC à ${pct(r.tva)} % : le plus proche donne ${C.money(r.ttc, cur)}.`);
-            s.panier.push({ itemId: '', label: String(v.label || '').trim() || 'Article divers', unit: '', qty: 1, unitPrice: r.ht, vatRate: taux });
+            s.panier.push({ itemId: '', label: String(v.label || '').trim() || 'Article divers', unit: '', qty: 1, unitPrice: C.htDeTtc(r.cible, taux), vatRate: taux });
             s.vise = s.panier.length - 1;
             close(); drawTicket(); drawArticles();
           };

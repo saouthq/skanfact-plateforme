@@ -6970,7 +6970,8 @@ toucherait une centaine de tables et ne se défait pas ; on les **classe**.
 - **MET1-4** — La tuile « À facturer » des bons de livraison ne dit plus « chaque bon a sa facture » tant qu'un bon
   est en préparation : elle dit « N bons en préparation : à faire signer (ou émettre) pour les facturer » et mène à eux.
 - **MET1-5** — Un prix TTC qu'aucun HT au millime n'atteint (16,500 à 19 %) : la case prend le vrai TTC (16,501) et
-  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait.
+  l'écart s'écrit en orange sous le prix, au lieu d'un toast à coche verte qui s'effaçait. *Là où la caisse est ouverte, la
+  1.390.386 garde le prix tapé et dit les deux prix ; ailleurs, cette règle reste.*
 - **MET1-7** — Au téléphone, la feuille d'une ligne montre et accepte le prix TTC (le prix du rayon), et le total de la
   ligne se redit en TTC.
 - Tests : `metiers-1388`, `telephone-commercant`, `caisse-premier-article` (retourné vers la règle) ; quatre preuves.

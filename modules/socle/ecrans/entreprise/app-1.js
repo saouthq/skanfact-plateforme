@@ -7775,11 +7775,21 @@
     // Un article du catalogue, tel qu'il se pose sur CETTE pièce (10.14.1) : son prix et son coût
     // sont tenus dans la devise de la société, et se convertissent au taux de la pièce. Sans taux
     // saisi, le prix reste vide et l'écran dit pourquoi — jamais 150 DT recopiés en 150 €.
+    // (1.390.386) Le prix que le catalogue donne à une ligne pour cette quantité : le HT au millime ; quand les prix se tapent TTC
+    // (« P.U. TTC ») et que l'article porte un prix d'étiquette, ce prix-là, par le HT à six décimales qu'on aurait en le tapant.
+    const prixCatalogue = (it, qty, de) => {
+      const d = de || doc, p = C.prixArticlePour(data, it, d.clientId, doc.date, qty), t = C.tauxPourRegime(company(), it.vatRate);
+      const ttc = saisieTtc && p.etiquette && Number(t) === Number(it.vatRate) && C.normCurrency(docCur(d)) === C.normCurrency(company().currency) ? p.etiquette : 0;
+      return { pu: ttc ? C.htDeTtc(ttc, t) : C.prixDuCatalogue(p.prix, d, company()), ttc, source: p.source };
+    };
+    const poserPrix = (l, x) => { l.unitPrice = x.pu; if (x.ttc) l.puTtc = x.ttc; else delete l.puTtc; };
+    // La ligne est-elle encore au prix du catalogue ? Au millime : 41,176471 (tapé TTC) et 41,176 sont le même prix.
+    const auPrix = (l, x) => x.pu !== null && x.pu !== '' && C.round3(Number(x.pu)) === C.round3(Number(l.unitPrice));
     const depuisCatalogue = it => {
-      const pu = C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, 1).prix, doc, company()), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
+      const { pu, ttc } = prixCatalogue(it, 1), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
       if (pu === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true);
       return { label: it.label, description: it.description || '', unit: it.unit || '',
-        unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu, vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id,
+        unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu, vatRate: C.tauxPourRegime(company(), it.vatRate), itemId: it.id, ...(ttc ? { puTtc: ttc } : {}),
         // Un produit fabriqué (sa fiche : « Produit fabriqué : FODEC ») la porte d'office, chez une entreprise qui fabrique.
         ...(fabrique && it.fodec === true ? { fodec: true } : {}),
         // (1.387.58, issue 13, ENTACHATS-14) Un article suivi par lot sort d'office du lot conseillé (celui qui périme le plus
@@ -7801,8 +7811,8 @@
       // Le prix par quantité (brique 92) et la liste de prix du client (brique 93) : la quantité déjà saisie
       // choisit le palier ; le prix n'est plus « tapé ».
       delete l.prixManuel;
-      const auPalier = C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty).prix, doc, company());
-      if (auPalier !== null && auPalier !== '') l.unitPrice = auPalier;
+      const auPalier = prixCatalogue(it, l.qty);
+      if (auPalier.pu !== null && auPalier.pu !== '') poserPrix(l, auPalier);
       if (it.description) openDesc.add(i);
       touch(); drawLines();
       const q = $(`tr[data-i="${i}"] input[data-k=qty]`, linesBody); if (q) { q.focus(); q.select(); }
@@ -8000,10 +8010,9 @@
             if (el.dataset.k === 'unitPrice') { l.prixManuel = true; delete l.puTtc; }
             if (el.dataset.k === 'qty' && l.itemId && !l.prixManuel) {
               const it = data.catalog.find(c => c.id === l.itemId);
-              const auto = q => it ? C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, q).prix, doc, company()) : null;
-              const pu = auto(l.qty);
-              if (pu !== null && pu !== '' && Number(pu) !== Number(l.unitPrice) && Number(auto(ancienneQte)) === Number(l.unitPrice)) {
-                l.unitPrice = pu;
+              const x = it ? prixCatalogue(it, l.qty) : null;
+              if (x && x.pu !== null && x.pu !== '' && !auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {
+                poserPrix(l, x);
                 const champ = el.closest('tr').querySelector('input[data-k=unitPrice], input[data-k=puTtc]');
                 if (champ) { champ.value = puAffiche(l); vueNum(champ); }
               }
@@ -8108,7 +8117,7 @@
       const total = () => { const essai = { ...doc, lines: [{ ...l, ...brouillon }] }; const tt = C.computeTotals(essai, company()).lines[0] || {}; return tt; };
       // (MET1-7) Le prix du rayon est TTC : la feuille le montre sous le HT et le laisse taper, comme la grille de
       // l'ordinateur (« HT | TTC ») — le commerçant debout ne connaissait pas son prix hors taxes.
-      const ttcUnitaire = () => (C.computeTotals({ ...doc, lines: [{ ...l, ...brouillon, qty: 1, discount: 0 }] }, company()).lines[0] || {}).ttc || 0;
+      const ttcUnitaire = () => C.round3(brouillon.unitPrice * (1 + brouillon.vatRate / 100));
       const remises = [0, 5, 10];
       // (1.155.12) Redessiner retire le champ qu'on vient de quitter : son « change » repart à la perte du focus, pendant le
       // dessin même, et le navigateur refuse le second dessin (vu au téléphone : le prix tapé, puis « OK »). Un seul à la fois.
@@ -8130,8 +8139,10 @@
         $$('[data-tf]', voile).forEach(x => x.onchange = () => { brouillon[x.dataset.tf] = lireMontant(x.value); dessiner(); });
         const champTtc = $('[data-tf-ttc]', voile);
         if (champTtc) champTtc.onchange = () => {
-          const r = C.calculPrix({ mode: 'ttc', valeur: lireMontant(champTtc.value), tva: C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate, decimales: dec });
-          if (r.ok) brouillon.unitPrice = r.ht;
+          // (1.390.386, M15) Le HT se garde à six décimales, comme dans l'éditeur de l'ordinateur : arrondi au millime, un robinet à
+          // 650 TTC en faisait deux à 1 299,999 au téléphone et à 1 300,000 au bureau.
+          const v = lireMontant(champTtc.value);
+          if (v > 0) brouillon.unitPrice = C.htDeTtc(v, C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate);
           dessiner();
         };
         $$('[data-rem]', voile).forEach(b => b.onclick = () => {
@@ -8321,13 +8332,12 @@
             if (el.dataset.k === 'qty' && doc.lines[i].itemId && !doc.lines[i].prixManuel) {
               const it = data.catalog.find(c => c.id === doc.lines[i].itemId);
               // Le prix que les règles donnent (liste du client, palier, article : brique 93) à une quantité.
-              const auto = q => it ? C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, q).prix, doc, company()) : null;
-              const pu = auto(doc.lines[i].qty);
+              const x = it ? prixCatalogue(it, doc.lines[i].qty) : null;
               // Une ligne d'avant ces règles, à un autre prix que le leur, a été choisie : elle ne bouge pas.
-              if (pu !== null && pu !== '' && Number(pu) !== Number(doc.lines[i].unitPrice) && Number(auto(ancienneQte)) === Number(doc.lines[i].unitPrice)) {
-                doc.lines[i].unitPrice = pu;
+              if (x && x.pu !== null && x.pu !== '' && !auPrix(doc.lines[i], x) && auPrix(doc.lines[i], prixCatalogue(it, ancienneQte))) {
+                poserPrix(doc.lines[i], x);
                 const champ = el.closest('tr').querySelector('input[data-k=unitPrice]');
-                if (champ) champ.value = frMontant(pu, cur);
+                if (champ) champ.value = frMontant(x.pu, cur);
               }
             }
           } else {
@@ -8494,10 +8504,9 @@
         let reprises = 0;
         if (docCur(ancienneDevise) === docCur(doc)) doc.lines.forEach(l => {
           const it = l && l.itemId && !l.prixManuel ? data.catalog.find(c => c.id === l.itemId) : null; if (!it) return;
-          const avant = C.prixDuCatalogue(C.prixArticlePour(data, it, ancienClient, doc.date, l.qty).prix, ancienneDevise, company());
-          const apres = C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty).prix, doc, company());
-          if (avant === null || apres === null || apres === '' || Number(avant) !== Number(l.unitPrice) || Number(apres) === Number(l.unitPrice)) return;
-          l.unitPrice = apres; delete l.puTtc; reprises++;
+          const avant = prixCatalogue(it, l.qty, { ...ancienneDevise, clientId: ancienClient }), apres = prixCatalogue(it, l.qty);
+          if (avant.pu === null || apres.pu === null || apres.pu === '' || !auPrix(l, avant) || auPrix(l, apres)) return;
+          poserPrix(l, apres); reprises++;
         });
         // (1.356.4) « le prix de Hôtel… » : le nom d'un client ne s'élide pas sans qu'on sache s'il commence par une voyelle ou
         // un h muet — « convenu avec » dit la même chose (sa liste de prix) sans élision à deviner.
@@ -8929,7 +8938,7 @@
             const it = l && l.itemId && !l.prixManuel && !C.estTitre(l) ? data.catalog.find(c => c.id === l.itemId) : null; if (!it) return null;
             const pr = C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty);
             const pu = pr.source === 'article' ? null : C.prixDuCatalogue(pr.prix, doc, co);
-            return pu !== null && pu !== '' && Number(l.unitPrice) > Number(pu) + 0.0005 ? { l, pu: Number(pu), pr } : null;
+            return pu !== null && pu !== '' && C.round3(l.unitPrice) > Number(pu) + 0.0005 ? { l, pu: Number(pu), pr } : null;
           }).filter(Boolean);
           const x = prixAReprendre[0];
           if (x) points.push([false, `${prixAReprendre.length > 1 ? `${prixAReprendre.length} lignes plus chères` : 'Une ligne plus chère'} que ${x.pr.liste ? `sa liste « ${x.pr.liste} »` : 'le palier de sa quantité'} : « ${x.l.label} » ${C.money(Number(x.l.unitPrice), cur)} au lieu de ${C.money(x.pu, cur)}`,
@@ -8957,7 +8966,7 @@
       const px = $('[data-avant=prix]', el);
       if (px) px.onclick = () => {
         const n = prixAReprendre.length;
-        prixAReprendre.forEach(({ l, pu }) => { l.unitPrice = pu; delete l.puTtc; });
+        prixAReprendre.forEach(({ l }) => poserPrix(l, prixCatalogue(data.catalog.find(c => c.id === l.itemId), l.qty)));
         touch(); drawLines(); refreshTotals();
         toast(`${pl(n, 'ligne')} au prix convenu avec ${clientName(doc.clientId)}.`);
       };
@@ -10498,11 +10507,10 @@
       function ajouterParCode(it) {
         const d = doc.lines[doc.lines.length - 1];
         if (d && d.itemId === it.id && Number.isFinite(Number(d.qty))) {
-          const auto = q => C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, q).prix, doc, company());
           const avant = Number(d.qty);
           d.qty = avant + 1;
-          const pu = d.prixManuel ? null : auto(d.qty);
-          if (pu !== null && pu !== '' && Number(auto(avant)) === Number(d.unitPrice)) d.unitPrice = pu;
+          const x = d.prixManuel ? null : prixCatalogue(it, d.qty);
+          if (x && x.pu !== null && x.pu !== '' && !auPrix(d, x) && auPrix(d, prixCatalogue(it, avant))) poserPrix(d, x);
           touch(); drawLines();
         } else {
           const prix = C.prixArticlePour(data, it, doc.clientId, doc.date, 1);
@@ -12560,6 +12568,14 @@
     const etat = stored ? etatDe(stored) : 'nouvelle';
     const ETAT_LP = { nouvelle: ['', 'Brouillon · pas encore enregistrée'], vigueur: ['envoyée', 'en vigueur'], avenir: ['', 'à venir'], terminee: ['annulée', 'terminée'] };
     const ecart = (prix, it) => { const c = Number(it && it.unitPrice) || 0, p = Number(prix) || 0; return c > 0 && p > 0 ? Math.round((p - c) / c * 1000) / 10 : null; };
+    // (1.390.386, S34) Une promotion se pense au prix que le client paie : ses prix se tapent TTC, et la caisse vend ce prix-là
+    // (`prixEtiquette`, à côté du HT que prend une facture). Une liste de revendeurs reste hors taxe ; « HT | TTC » change l'un ou l'autre.
+    const assujetti = C.assujettiTVA(co);
+    let enTtc = assujetti && mode === 'tous', saisieChoisie = false;
+    const tauxDe = it => Number(it && it.vatRate) || 0;
+    const catalogueTtc = it => C.etiquetteDe(it, it, co) || C.round3((Number(it.unitPrice) || 0) * (1 + tauxDe(it) / 100));
+    const ligneTtc = (x, it) => Number(x.prixEtiquette) || (Number(x.prix) > 0 ? C.round3(Number(x.prix) * (1 + tauxDe(it) / 100)) : '');
+    const poserTtc = (x, ttc, it) => { x.prixEtiquette = C.round3(ttc); x.prix = C.round3(C.htDeTtc(ttc, tauxDe(it))); };
     const fmtPct = v => `${v > 0 ? '+' : v < 0 ? '−' : ''}${String(Math.abs(v)).replace('.', ',')} %`;
     // (1.292.0) Le nom de la suivante : l'année qu'il porte avance d'un an (« Revendeurs 2026 » → « Revendeurs 2027 »).
     const nomSuivant = n => /\b(20\d\d)\b/.test(n || '') ? String(n).replace(/\b(20\d\d)\b/, y => String(Number(y) + 1)) : `${n || 'Liste'} (suite)`;
@@ -12588,8 +12604,8 @@
               <div class="lp-clients-liste">${data.clients.slice().sort((a, b) => (a.name || '').localeCompare(b.name || '', 'fr')).map(c => `<label class="check" data-nom="${h((c.name || '').toLowerCase())}"><input type="checkbox" value="${h(c.id)}" ${(l.clientIds || []).includes(c.id) ? 'checked' : ''}> ${h(c.name)}</label>`).join('')}</div>
             </div>
           </div>
-          <div class="panel"><h2>Les prix ${info('lp.prix')}</h2>
-            <div class="scroll-x"><table class="lines-edit"><thead><tr><th>Article</th><th class="r">Prix du catalogue</th><th class="r">Prix de la liste HT (${h(cur)})</th><th class="r lp-ecart">Écart</th><th></th></tr></thead><tbody id="lp-lignes"></tbody></table></div>
+          <div class="panel"><div class="lp-prix-tete"><h2>Les prix ${info('lp.prix')}</h2>${assujetti ? '<span class="ed-seg" id="lp-seg" role="group" aria-label="Prix saisis"><button type="button" data-prix="ht">HT</button><button type="button" data-prix="ttc">TTC</button></span>' : ''}</div>
+            <div class="scroll-x"><table class="lines-edit"><thead><tr><th>Article</th><th class="r">Prix du catalogue</th><th class="r" id="lp-th-prix">Prix de la liste HT (${h(cur)})</th><th class="r lp-ecart">Écart</th><th></th></tr></thead><tbody id="lp-lignes"></tbody></table></div>
             <div id="lp-pg"></div>
             <div class="lp-outils"><span class="lp-gestes"><button class="btn btn-sm" id="lp-add">+ Article</button><button class="btn btn-sm" id="lp-fichier">Remplir depuis un fichier…</button></span>
               <span class="lp-remise"><label for="lp-pct">Tout le catalogue à</label><input type="text" inputmode="decimal" data-montant autocomplete="off" id="lp-pct" class="num" placeholder="10"><span>% de remise</span><button class="btn btn-sm" id="lp-pct-ok">Remplir</button><button class="btn btn-sm btn-ghost" id="lp-pct-annuler" hidden>Annuler le remplissage</button></span></div>
@@ -12693,24 +12709,33 @@
       const vueL = paginate(l.lignes.map((x, i) => ({ x, i })), pgL);
       $('#lp-pg').innerHTML = pagerBar(vueL.pg, { noun: 'article' });
       bindPager($('#lp-pg'), pgL, dessiner);
+      $$('#lp-seg [data-prix]').forEach(b => { const on = (b.dataset.prix === 'ttc') === enTtc; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+      $('#lp-th-prix').textContent = `Prix de la liste ${enTtc ? 'TTC' : 'HT'} (${cur})`;
       $('#lp-lignes').innerHTML = vueL.rows.map(({ x, i }) => {
         const it = articles.find(a => a.id === x.itemId);
         const e = ecart(x.prix, it), cout = it ? C.coutDeLArticle(data, it).cout : 0, perte = cout > 0 && Number(x.prix) > 0 && Number(x.prix) < cout;
         return `<tr>
         <td><select data-lk="itemId" data-i="${i}"><option value="">— Choisir un article —</option>${articles.map(a => `<option value="${h(a.id)}" ${a.id === x.itemId ? 'selected' : ''}>${h(a.label)}</option>`).join('')}</select></td>
-        <td class="r num nw" data-lib="Catalogue">${it ? h(C.money(Number(it.unitPrice) || 0, cur)) : '—'}</td>
-        <td data-lib="Prix de la liste"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-lk="prix" data-i="${i}" value="${h(frChiffre(x.prix))}" aria-label="Prix de la liste HT"></td>
+        <td class="r num nw" data-lib="Catalogue">${it ? h(C.money(enTtc ? catalogueTtc(it) : Number(it.unitPrice) || 0, cur)) : '—'}</td>
+        <td data-lib="Prix de la liste ${enTtc ? 'TTC' : 'HT'}"><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-lk="prix" data-i="${i}" value="${h(frChiffre(enTtc ? ligneTtc(x, it) : x.prix))}" aria-label="Prix de la liste ${enTtc ? 'TTC' : 'HT'}"></td>
         <td class="r lp-ecart" data-lib="Écart" data-ecart="${i}">${e === null ? '—' : fmtPct(e)}${perte ? `<div class="small danger-text" data-perte="${i}">sous son coût (${h(C.money(cout, cur))})</div>` : ''}</td>
         <td><button type="button" class="btn btn-ghost btn-sm" data-lrm="${i}" aria-label="Retirer la ligne ${i + 1}">✕</button></td></tr>`;
       }).join('');
       // (1.356.9) Le prix d'une liste s'écrit en français : il se relit en nombre (« 12,500 », « 1 200,5 »).
       const valeurLk = el => (el.tagName === 'SELECT' ? el.value : el.value.trim() === '' ? '' : lireMontant(el.value));
-      $$('#lp-lignes [data-lk]').forEach(el => { el.onchange = () => { l.lignes[Number(el.dataset.i)][el.dataset.lk] = valeurLk(el); touch(); dessiner(); }; if (el.tagName !== 'SELECT') el.oninput = () => { l.lignes[Number(el.dataset.i)].prix = valeurLk(el); touch(); }; });
+      const prendre = el => {
+        const x = l.lignes[Number(el.dataset.i)], v = valeurLk(el), article = () => articles.find(a => a.id === x.itemId);
+        if (el.dataset.lk === 'itemId') { x.itemId = v; if (x.prixEtiquette) poserTtc(x, x.prixEtiquette, article()); }
+        else if (enTtc && v !== '') poserTtc(x, v, article());
+        else { x.prix = v; delete x.prixEtiquette; }
+      };
+      $$('#lp-lignes [data-lk]').forEach(el => { el.onchange = () => { prendre(el); touch(); dessiner(); }; if (el.tagName !== 'SELECT') el.oninput = () => { prendre(el); touch(); }; });
       $$('#lp-lignes [data-lrm]').forEach(b => { b.onclick = () => { l.lignes.splice(Number(b.dataset.lrm), 1); if (!l.lignes.length) l.lignes.push({ itemId: '', prix: '' }); touch(); dessiner(); }; });
     };
     dessiner();
     majVue();
     if (preparee) touch();
+    $$('#lp-seg [data-prix]').forEach(b => { b.onclick = () => { enTtc = b.dataset.prix === 'ttc'; saisieChoisie = true; dessiner(); }; });
     $('#lp-add').onclick = () => { l.lignes.push({ itemId: '', prix: '' }); pgL.page = 1e9; touch(); dessiner(); };
     // (1.292.0) « Tout le catalogue à −x % » : chaque article qui a un prix prend ce prix moins la remise (au millime) ;
     // le remplissage se défait d'un geste tant que la liste n'est pas enregistrée.
@@ -12721,7 +12746,7 @@
       const avecPrix = articles.filter(a => Number(a.unitPrice) > 0);
       if (!avecPrix.length) return refus('#lp-pct', 'Aucun article du catalogue n\'a de prix : ajoute les prix au catalogue, ou saisis ceux de la liste un par un.');
       avantRemplissage = deepCopy(l.lignes);
-      l.lignes = avecPrix.map(a => ({ itemId: a.id, prix: C.round3(Number(a.unitPrice) * (1 - pct / 100)) }));
+      l.lignes = avecPrix.map(a => { const x = { itemId: a.id, prix: C.round3(Number(a.unitPrice) * (1 - pct / 100)) }; if (enTtc) poserTtc(x, catalogueTtc(a) * (1 - pct / 100), a); return x; });
       $('#lp-pct-annuler').hidden = false;
       touch(); dessiner();
       toast(`${pl(avecPrix.length, 'article')} à ${String(pct).replace('.', ',')} % sous le prix du catalogue. Retouche ceux qui ont un prix négocié, puis enregistre.`);
@@ -12741,8 +12766,8 @@
       const laisses = () => cote(lu.nonReconnus, `${pl(lu.nonReconnus.length, 'ligne ne nomme', 'lignes ne nomment')} aucun article du catalogue (ni sa référence, ni son nom) :`) + cote(lu.refus, `${pl(lu.refus.length, 'ligne laissée', 'lignes laissées')} de côté :`);
       const vue = () => {
         const ex = articles.filter(a => lu.prix[a.id] != null).slice(0, 3);
-        return (lu.articles ? `<p><b>${pl(lu.articles, 'prix', 'prix')}</b> à reprendre${lu.colonne && lu.colonne.ttc ? ', ramenés du TTC au HT à la TVA de chaque article' : ''}. Vérifie sur ces exemples :</p>
-          <ul>${ex.map(a => `<li>${h(a.label)} : <b>${h(C.money(lu.prix[a.id], cur))}</b> HT <span class="muted">(catalogue ${h(C.money(Number(a.unitPrice) || 0, cur))})</span></li>`).join('')}</ul>`
+        return (lu.articles ? `<p><b>${pl(lu.articles, 'prix', 'prix')}</b> à reprendre${lu.colonne && lu.colonne.ttc ? ', en TTC : la caisse les vend tels quels, un devis ou une facture en prend le hors taxe' : ''}. Vérifie sur ces exemples :</p>
+          <ul>${ex.map(a => `<li>${h(a.label)} : ${lu.etiquettes[a.id] ? `<b>${h(C.money(lu.etiquettes[a.id], cur))}</b> TTC, soit ` : ''}<b>${h(C.money(lu.prix[a.id], cur))}</b> HT <span class="muted">(catalogue ${h(C.money(Number(a.unitPrice) || 0, cur))})</span></li>`).join('')}</ul>`
           : '<p>Aucun prix reconnu. Il faut une colonne avec la référence ou le nom de l\'article, et une avec son prix (« Prix revendeur », « Prix HT »…).</p>')
           + (lu.sansPrix ? `<p class="small muted">${pl(lu.sansPrix, 'article sans prix', 'articles sans prix')} dans cette colonne : rien ne change pour ${lu.sansPrix > 1 ? 'eux' : 'lui'}.</p>` : '') + laisses();
       };
@@ -12754,9 +12779,9 @@
         if ($('#lpf-col', root)) $('#lpf-col', root).onchange = e => { lu = lire(Number(e.target.value)); $('#lpf-vue', root).innerHTML = vue(); $('#lpf-ok', root).disabled = !lu.articles; };
         $('#lpf-ok', root).onclick = () => {
           avantRemplissage = deepCopy(l.lignes);
-          const reste = Object.assign({}, lu.prix);
-          l.lignes = l.lignes.filter(x => x.itemId).map(x => { const p = reste[x.itemId]; delete reste[x.itemId]; return p == null ? x : { itemId: x.itemId, prix: p }; })
-            .concat(articles.filter(a => reste[a.id] != null).map(a => ({ itemId: a.id, prix: reste[a.id] })));
+          const reste = Object.assign({}, lu.prix), ligneLue = (id, p) => ({ itemId: id, prix: p, ...(lu.etiquettes[id] ? { prixEtiquette: lu.etiquettes[id] } : {}) });
+          l.lignes = l.lignes.filter(x => x.itemId).map(x => { const p = reste[x.itemId]; delete reste[x.itemId]; return p == null ? x : ligneLue(x.itemId, p); })
+            .concat(articles.filter(a => reste[a.id] != null).map(a => ligneLue(a.id, reste[a.id])));
           $('#lp-pct-annuler').hidden = false; pgL.page = 1;
           fermer(); touch(); dessiner();
           toast(`${pl(lu.articles, 'prix repris', 'prix repris')} du fichier. Relis-les, puis enregistre la liste.`);
@@ -12766,7 +12791,7 @@
     $('#lp-pct-annuler').onclick = () => { if (avantRemplissage) l.lignes = avantRemplissage; avantRemplissage = null; $('#lp-pct-annuler').hidden = true; touch(); dessiner(); };
     $('#lp-head').addEventListener('input', touch);
     $('#lp-head').addEventListener('change', e => {
-      if (e.target.name === 'mode') { mode = e.target.value; $('#lp-cat').hidden = mode !== 'categorie'; $('#lp-clients').hidden = mode !== 'clients'; }
+      if (e.target.name === 'mode') { mode = e.target.value; if (!saisieChoisie && enTtc !== (assujetti && mode === 'tous')) { enTtc = !enTtc; dessiner(); } $('#lp-cat').hidden = mode !== 'categorie'; $('#lp-clients').hidden = mode !== 'clients'; }
       touch();
     });
     $('#lp-clients').addEventListener('change', touch);
@@ -12796,7 +12821,7 @@
         if (vus.has(x.itemId)) { const a = articles.find(y => y.id === x.itemId); pgL.page = Math.floor(i / (rowsPerPage() || 1e9)) + 1; dessiner(); return refus(`#lp-lignes select[data-i="${i}"]`, `« ${(a && a.label) || 'Cet article'} » est deux fois dans la liste : garde une seule ligne par article.`), false; }
         vus.set(x.itemId, i);
       }
-      l.lignes = l.lignes.filter(x => x.itemId && Number(x.prix) > 0).map(x => ({ itemId: x.itemId, prix: C.round3(Number(x.prix)) }));
+      l.lignes = l.lignes.filter(x => x.itemId && Number(x.prix) > 0).map(x => ({ itemId: x.itemId, prix: C.round3(Number(x.prix)), ...(Number(x.prixEtiquette) > 0 ? { prixEtiquette: C.round3(Number(x.prixEtiquette)) } : {}) }));
       if (!l.lignes.length) { l.lignes.push({ itemId: '', prix: '' }); dessiner(); toast('Ajoute au moins un article et son prix.', true); return false; }
       const i = listesPrix().findIndex(x => x.id === l.id);
       if (i >= 0) listesPrix()[i] = deepCopy(l); else listesPrix().push(deepCopy(l));
@@ -13172,6 +13197,11 @@
   // (`company.calculPrix`) : on chiffre toujours avec le même coefficient.
   // `o` : { devise, decimales, cout, frais, tva, sujet } pour un prix seul ; { lignes: [{ label, cout,
   // tva, prix }] } pour une pièce. `done(r)` reçoit le résultat (un prix) ou { lignes: [{ i, r }] }.
+  // (1.390.386, S1) Un prix TTC qu'aucun prix hors taxe au millime ne redonne : la caisse le vend quand même, exactement ; une
+  // facture se compte hors taxe d'abord, et l'écart d'une unité s'y dit (docs/debutant.md, « À décider »).
+  const prixDesDeuxCotes = (ttc, facture, ht) => { const cur = company().currency; return `À la caisse : <b>${C.money(ttc, cur)}</b>, exactement. Sur une facture, une unité fait ${C.money(facture, cur)} : le prix hors taxe s'y écrit au millime (${C.money(ht, null, C.decimalsFor(cur))}).`; };
+  // La caisse s'ouvre-t-elle pour cette entreprise et cette personne ? Sans elle, la fiche ne parle que de la facture (MET1-5).
+  const aLaCaisse = () => !pageCachee('caisse') && C.moduleOn(data, 'caisse');
   function prixCalculForm(o, done) {
     const dev = o.devise || company().currency || 'DT';
     const dec = o.decimales != null ? o.decimales : C.decimalsFor(dev);
@@ -13250,14 +13280,14 @@
         if (!r.ok) { res.innerHTML = `<p class="small ${lire(v.valeur) > 0 || v.mode === 'marque' ? 'warn-text' : 'muted'}">${h(r.motif)}</p>`; return; }
         res.innerHTML = `<div class="pc-grille">
             <div><span class="eyebrow">Prix HT</span><b class="pc-prix">${C.money(r.ht, dev)}</b></div>
-            <div><span class="eyebrow">Prix TTC</span><b>${C.money(r.ttc, dev)}</b></div>
+            <div><span class="eyebrow">Prix TTC</span><b>${C.money(o.auComptoir && r.cible ? r.cible : r.ttc, dev)}</b></div>
             <div><span class="eyebrow">Marge par unité</span><b class="${r.perte ? 'warn-text' : ''}">${C.money(r.marge, dev)}</b></div>
             <div><span class="eyebrow">Marge sur le coût</span>${r.tauxMarge == null ? '—' : pct(r.tauxMarge) + ' %'}</div>
             <div><span class="eyebrow">Taux de marque</span>${r.tauxMarque == null ? '—' : pct(r.tauxMarque) + ' %'}</div>
             <div><span class="eyebrow">Coefficient</span>${r.coef == null ? '—' : '× ' + pct(r.coef)}</div>
           </div>
           ${r.perte ? '<p class="small warn-text mt">À ce prix, tu vends à perte.</p>'
-            : !r.exact ? `<p class="small muted mt">Aucun prix HT ne donne exactement ${C.money(r.ttc, dev)} TTC à ${pct(r.tva)} % : c'est le plus proche.</p>` : ''}`;
+            : !r.exact ? `<p class="small muted mt">${o.auComptoir ? prixDesDeuxCotes(r.cible, r.ttc, r.ht) : `Aucun prix HT au millime ne donne exactement ${C.money(r.cible, dev)} TTC à ${pct(r.tva)} % : le plus proche donne ${C.money(r.ttc, dev)}.`}</p>` : ''}`;
       };
       // La ligne choisie apporte son coût et sa TVA : on ne recopie pas à la main ce que la pièce sait.
       const surCible = () => {
@@ -13413,8 +13443,8 @@
            l'Unité, qui occupaient chacune une rangée à moitié vide — on la lisait comme une remarque
            sur la TVA (10.12.0, parcours d'une menuiserie). Les prix disent leur unité (9.4.8). */''}
         ${field(lbl(`Prix unitaire HT (${h(company().currency || 'DT')})`, 'cat.price'), 'unitPrice', it.unitPrice, 'number', 'step="0.001" min="0" class="num"')}
-        ${/* (plateforme) Le prix TTC, celui de l'étiquette : tapé, il donne le HT qui y retombe exactement ; le HT tapé, il
-           se calcule ici. Sans nom : il ne s'enregistre pas sur l'article, que son HT et sa TVA disent déjà. */''}
+        ${/* (plateforme) Le prix TTC, celui de l'étiquette : tapé, il donne le HT ; le HT tapé, il se calcule ici. (1.390.386) Tapé,
+           il se garde aussi sur l'article (`prixEtiquette`) : à 19 %, un prix sur six n'a aucun HT au millime qui le redonne. */''}
         <label class="field">${lbl(`Prix TTC (${h(company().currency || 'DT')})`, 'cat.priceTtc')}<input type="text" inputmode="decimal" data-montant autocomplete="off" id="cat-ttc" class="num montant" value=""></label>
         <label class="field">${lbl(`Prix par quantité (${h(company().currency || 'DT')})`, 'cat.paliers')}<input type="text" name="paliers" id="cat-paliers" value="${h(C.paliersEnTexte(it.paliers))}" placeholder="10 : 20,500 ; 100 : 19"></label>
         ${voitCouts() ? field(lbl(`Coût de revient HT (${h(company().currency || 'DT')})`, 'cat.cost'), 'unitCost', it.unitCost || 0, 'number', 'step="0.001" min="0" class="num"') : '<input type="hidden" name="unitCost" value="">'}
@@ -13541,7 +13571,9 @@
         // orange, sous le prix, tant qu'on n'a pas retouché le prix — un toast à coche verte s'effaçait comme un succès,
         // et la facture sortait 16,501 pour un rayon à 16,500.
         let ecartTtc = '';
-        const hint = () => { hintMarge(); if (ecartTtc) $('#marge-hint', root).insertAdjacentHTML('afterbegin', `<span class="small warn-text" id="cat-ttc-ecart">${ecartTtc}</span><br>`); };
+        const hint = () => { hintMarge(); const e = ecartTtc || deuxPrix(); if (e) $('#marge-hint', root).insertAdjacentHTML('afterbegin', `<span class="small ${ecartTtc && !comptoir ? 'warn-text' : 'muted'}" id="cat-ttc-ecart">${e}</span><br>`); };
+        // (1.390.386) Là où la caisse s'ouvre, le TTC tapé est le prix qu'elle vend : la case le garde, et la phrase dit les deux prix.
+        const comptoir = aLaCaisse();
         const hintMarge = () => {
           const v = formValues($('#kf', root));
           const pv = Number(v.unitPrice) || 0, pa = Number(v.unitCost) || 0;
@@ -13555,7 +13587,7 @@
           const m = C.round3(pv - pa), r = pv ? Math.round(m / pv * 1000) / 10 : 0;
           el.innerHTML = `<span class="small ${m <= 0 ? 'warn-text' : 'ok-text'}">Marge : <strong>${C.money(m, company().currency)}</strong> par unité, soit ${pct(r)} %${m <= 0 ? ' — tu vends à perte.' : ''}</span>`;
         };
-        $('#kf', root).oninput = hint; hint();
+        $('#kf', root).oninput = hint;
         // (plateforme, lot débutant 2) Le coût du stock de départ restait à 0 sous un coût de revient de 14 DT : dix marteaux
         // entraient au stock pour 0 DT, et chaque vente sortait sans coût (vu à la souris, une quincaillerie). Il SUIT le coût
         // de revient tant qu'on n'y a pas touché (un champ déduit suit sa source, 7.19.0) ; une valeur tapée ne bouge plus.
@@ -13571,7 +13603,7 @@
         // caisse disent le même prix. Le TTC tapé donne le HT par le calculateur (« Prix TTC visé ») ; quand la TVA change,
         // le prix tapé en dernier tient (le prix de l'étiquette ne bouge pas parce qu'on corrige la TVA).
         const champHt = $('input[name=unitPrice]', root), champTtc = $('#cat-ttc', root), champTva = $('select[name=vatRate]', root);
-        let tapeTtc = false;
+        let tapeTtc = false, tapeHt = false;
         // (1.356.0) Un prix recalculé s'écrit avec les décimales de la devise, comme celui qu'on tape : « 0.2 » à côté de
         // « 0.200 » (la TVA passée à 0 %), « 0.84 » pour un croissant à 1 DT TTC.
         const enChamp = n => frMontant(n);
@@ -13579,6 +13611,12 @@
         const caseFabrique = $('input[name=fodec]', root);
         const tauxFabrique = () => (caseFabrique && caseFabrique.checked && company().fodec === true) ? (Number(bridge.tauxFodec()) || 0) : 0;
         const ttcDe = ht => { const f = tauxFabrique(); return C.computeTotals({ type: 'facture', applyStamp: false, ...(f ? { fodecRate: f } : {}), lines: [{ ...C.ligneDePanier({ unitPrice: ht, vatRate: Number(champTva.value) || 0 }, company()), ...(f ? { fodec: true } : {}) }] }, company()).totalTTC; };
+        // (1.390.386, S1 ter) Un produit fabriqué a deux prix TTC : sa facture porte la FODEC, un ticket jamais. À VÉRIFIER avec un
+        // comptable (docs/a-decider.md) ; en attendant, la fiche dit les deux.
+        const deuxPrix = () => {
+          const ht = lireMontant(champHt.value);
+          return comptoir && tauxFabrique() && ht > 0 ? `Sur une facture : <b>${C.money(ttcDe(ht), company().currency)}</b>, FODEC comprise. À la caisse : <b>${C.money(C.computeTotals({ type: 'facture', prixTtc: true, applyStamp: false, lines: [C.ligneDePanier({ unitPrice: ht, vatRate: Number(champTva.value) || 0 }, company())] }, company()).totalTTC, company().currency)}</b>, sans FODEC.` : '';
+        };
         const majTtc = () => {
           const ht = lireMontant(champHt.value);
           champTtc.value = ht > 0 ? enChamp(ttcDe(ht)) : '';
@@ -13596,18 +13634,23 @@
             r.ht = mieux; r.ttc = ttcDe(mieux); r.exact = Math.abs(r.ttc - vise) < pas / 2;
           }
           champHt.value = enChamp(r.ht);
-          if (dire && !r.exact) {
+          if (!r.exact && comptoir && !f) ecartTtc = prixDesDeuxCotes(r.cible, r.ttc, r.ht);
+          else if (dire && !r.exact) {
             ecartTtc = `Le prix TTC devient ${C.money(r.ttc, company().currency)} : aucun prix HT au millime ne donne exactement ${C.money(lireMontant(champTtc.value), company().currency)} TTC à ${pct(r.tva)} %. C'est ${C.money(r.ttc, company().currency)} qui s'imprimera sur la facture.`;
             champTtc.value = enChamp(r.ttc);
           } else if (dire || r.exact) ecartTtc = '';
           hint();
         };
         majTtc();
+        { const e = comptoir ? C.etiquetteDe(it, it, company()) : 0; if (e) { champTtc.value = enChamp(e); tapeTtc = true; majHt(true); } }
+        hint();
         champTtc.addEventListener('input', () => { tapeTtc = true; majHt(false); });
         champTtc.addEventListener('change', () => { if (tapeTtc) majHt(true); });
-        $('#kf', root).addEventListener('input', e => { if (e.target === champHt || e.target === e.currentTarget) { tapeTtc = false; ecartTtc = ''; majTtc(); hint(); } });
+        $('#kf', root).addEventListener('input', e => {
+          if (e.target === champHt) { tapeTtc = false; tapeHt = true; ecartTtc = ''; majTtc(); hint(); } else if (e.target === e.currentTarget && !tapeTtc) { majTtc(); hint(); }
+        });
         champTva.addEventListener('change', () => { if (tapeTtc && champTtc.value !== '') majHt(true); else majTtc(); });
-        if (caseFabrique) caseFabrique.addEventListener('change', () => { if (tapeTtc && champTtc.value !== '') majHt(true); else majTtc(); });
+        if (caseFabrique) caseFabrique.addEventListener('change', () => { if (tapeTtc && champTtc.value !== '') majHt(true); else majTtc(); hint(); });
         // Suivre par lot implique de suivre le stock (brique 97), comme le numéro de série : la case se coche.
         $('input[name=parLot]', root).onchange = e => {
           const cs = $('input[name=tracked]', root);
@@ -13618,7 +13661,8 @@
         $('#cat-calc', root).onclick = () => {
           const v = formValues($('#kf', root));
           const figee = !C.assujettiTVA(company());
-          prixCalculForm({ cout: Number(v.unitCost) || '', tva: Number(v.vatRate) || 0, tvaFigee: figee, sujet: v.label.trim() }, ({ r }) => {
+          prixCalculForm({ cout: Number(v.unitCost) || '', tva: Number(v.vatRate) || 0, tvaFigee: figee, sujet: v.label.trim(), auComptoir: comptoir && !tauxFabrique() }, ({ r }) => {
+            tapeTtc = false; tapeHt = true; ecartTtc = '';
             $('input[name=unitPrice]', root).value = frMontant(r.ht);
             $('input[name=unitCost]', root).value = frMontant(r.coutComplet);
             if (!figee) {
@@ -13626,6 +13670,8 @@
               $('select[name=vatRate]', root).dispatchEvent(new Event('change', { bubbles: true }));
             }
             $('#kf', root).dispatchEvent(new Event('input', { bubbles: true }));
+            // Un prix TTC visé (ou arrondi) est celui de l'étiquette : la fiche le garde, comme si on l'avait tapé.
+            if (r.cible && !tauxFabrique()) { champTtc.value = enChamp(r.cible); tapeTtc = true; majHt(true); }
           });
         };
         // Le bloc stock n'apparaît que si l'article est suivi : inutile d'imposer quatre champs de plus
@@ -13699,6 +13745,9 @@
             initialQty: Number(v.initialQty) || 0, initialCost: Number(v.initialCost) || 0,
             initialDate: it.initialDate || C.today() });
           if (photo) it.photo = photo; else delete it.photo;
+          // Le prix TTC tapé en dernier reste sur l'article ; le HT retapé, ou une TVA qui ne va plus avec lui, l'enlève.
+          if (tapeTtc && comptoir && !tauxFabrique() && lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);
+          else if (tapeHt || !C.etiquetteDe(it, it, company())) delete it.prixEtiquette;
           // Enregistrer une prestation, c'est la DÉCIDER (10.12.0) : elle cesse d'être un exemple de
           // l'assistant, même à prix nul (« sur devis » est une décision). C'est ce geste — et lui
           // seul — qui coche « Remplir ton catalogue » : un prix d'exemple posé par le logiciel ne
