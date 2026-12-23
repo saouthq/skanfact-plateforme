@@ -129,3 +129,31 @@ it('cinq cents lignes face à cinq mille mouvements : la recherche ne se sent pa
   expect(new Set(pris).size).toBe(pris.length);
   expect(duree, `${Math.round(duree)} ms`).toBeLessThan(3000);
 }, 30_000);
+
+describe('un lot de cartes fermé en cours de journée (1.390.396)', () => {
+  const carte = (id: string, montant: number, date: string) => vente(id, montant, date, `Passant ${id}`, { method: 'carte' });
+  const ligne = (montant: number, date = '2026-12-04') => ({ date, montant, libelle: 'REMISE TPE' });
+  const JOUR = [carte('v1', 212.45, '2026-12-04'), carte('v2', 187.3, '2026-12-04'), carte('v3', 38.905, '2026-12-04')];
+
+  it('deux ventes sur trois font la ligne, au millime : elles seules se proposent, sans commission inventée', () => {
+    const r = C.apparierReleve([ligne(399.75)], JOUR);
+    expect(r.remises.map((x: Obj) => [ids(x.mouvements), x.quoi])).toEqual([[['v1', 'v2'], '2 ventes par carte']]);
+    expect([r.remisesCarte, r.absentes, r.aChoisir]).toEqual([[], [], []]);
+    expect(ids(r.restants)).toEqual(['v3']);
+  });
+
+  it('un jour entier moins sa commission passe d\'abord ; une carte ne se mêle jamais à un virement', () => {
+    const entier = C.apparierReleve([ligne(431.62)], JOUR);
+    expect(entier.remisesCarte.map((x: Obj) => [ids(x.mouvements), x.commission])).toEqual([[['v1', 'v2', 'v3'], 7.035]]);
+    const mele = C.apparierReleve([ligne(251.355)], [JOUR[0], { ...JOUR[2], method: 'virement' }]);
+    expect([mele.remises, mele.remisesCarte, mele.absentes.length]).toEqual([[], [], 1]);
+  });
+
+  it('deux lots possibles : la personne choisit ; et avant de créer, la question montre les cartes', () => {
+    const deux = [carte('a', 12.345, '2026-12-04'), carte('b', 45.678, '2026-12-04'), carte('c', 45.678, '2026-12-04'), carte('d', 90.12, '2026-12-04')];
+    const r = C.apparierReleve([ligne(58.023)], deux);
+    expect(r.aChoisir.map((x: Obj) => x.choix.map((c: Obj) => ids(c.mouvements)))).toEqual([[['a', 'b'], ['a', 'c']]]);
+    expect(r.absentes).toEqual([]);
+    expect(C.sommesPourLigne(ligne(58.023), deux.slice(0, 2)).choix.map((c: Obj) => ids(c.mouvements))).toEqual([['a', 'b']]);
+  });
+});

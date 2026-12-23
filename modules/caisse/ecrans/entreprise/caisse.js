@@ -4,6 +4,14 @@
 // (`o`) ; `data` se relit à chaque dessin, et quand une fusion la remplace (`relire`).
 window.SkanCaisse = function (o) {
   'use strict';
+  // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
+  // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit.
+  if (typeof o.C.factureDuTicket !== 'function') {
+    let deja = true;
+    try { deja = sessionStorage.getItem('skanfact.version_caisse') === '1'; sessionStorage.setItem('skanfact.version_caisse', '1'); } catch (_) { /* sans stockage : elle le dit */ }
+    if (!deja) { location.reload(); return null; }
+    o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
+  }
   const {
     C, company, clientName, bridge, toast, plainError, peutComptes, modal, lbl, field, h, refusComptes, $,
     formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole, info, render, pl, sPl,

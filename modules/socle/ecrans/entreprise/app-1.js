@@ -2559,7 +2559,7 @@
     return d ? (d.name || 'Compte') + (d.isDefault ? ' (par défaut)' : '') : '—';
   }
   // Numéro que recevrait le document à l'émission, sans consommer le compteur
-  function peekNumber(type, date) { return C.nextNumber({ documents: data.documents, counters: { ...data.counters } }, type, date); }
+  function peekNumber(type, date) { return C.nextNumber({ documents: data.documents, facturesDeTickets: data.facturesDeTickets, counters: { ...data.counters } }, type, date); }
   // (1.329.0) Le numéro qu'une facture ou un avoir PRENDRA, lu au serveur qui le donnera (deux chemins, un chiffre) : le
   // récapitulatif annonçait FAC-2026-048 d'après la suite du dossier (« Je facturais déjà ») pendant que le serveur donnait
   // 001. Hors ligne, ou pour une pièce qui ne passe pas par la série du serveur, la règle de l'écran (`peekNumber`).
@@ -16136,7 +16136,7 @@
     let level = g.level, canal = 'email';
     const coches = new Set(g.factures.map(x => x.doc.id));
     const choisies = () => g.factures.filter(x => coches.has(x.doc.id));
-    const message = () => C.relanceGroupee(choisies(), client, company(), level);
+    const message = () => C.relanceGroupee(choisies(), client, company(), level, data);
     let genere = message();
     modal(`<h2>Relancer ${h(client.name)}</h2>
       <div class="choix-t env-canal" role="tablist" aria-label="Comment l'envoyer"><button type="button" class="on" data-canal="email">${lfIc('message', 15)}E-mail</button><button type="button" data-canal="wa">WhatsApp</button></div>
@@ -20881,7 +20881,7 @@
       if (jc && !(stored.attachments || []).length) return band('info', 'piece', `Justifié par ton cabinet : ${jc.nom}`, `${jc.cabinet} a joint cette pièce à l'achat${jc.le ? ` le ${lfJm(jc.le)}` : ''}, dans ton classeur. Tu la retrouves dans « Mon comptable ».`, '<button type="button" class="btn btn-sm" id="ac-voir-cabinet">Voir la pièce</button>', 'ac-band-cab');
       if (C.sansJustificatif(stored) && bridge.piecesJointes !== false && !C.PURCHASE_LIES.includes(p.kind)) {
         const dep = p.kind === 'depense';
-        return band('ambre', 'piece', 'Aucun justificatif : ni la charge ni la TVA ne sont récupérables sans lui', dep ? 'Photographie le ticket : il se joint ici, et ton cabinet le verra.' : 'Joins la photo, le PDF ou le fichier El Fatoora de la pièce : il se range ici, et ton cabinet le verra.', `<button type="button" class="btn btn-sm" data-frise="attach-top">${dep ? 'Joindre le ticket' : 'Joindre la pièce'}</button>`, 'ac-band-justif');
+        return band('ambre', 'piece', 'Aucun justificatif : en cas de contrôle, ni la charge ni la TVA ne tiennent sans lui', dep ? 'Photographie le ticket ou la facture : il se joint ici, et ton cabinet le verra.' : 'Joins la photo, le PDF ou le fichier El Fatoora de la pièce : il se range ici, et ton cabinet le verra.', `<button type="button" class="btn btn-sm" data-frise="attach-top">${dep ? 'Joindre le ticket' : 'Joindre la pièce'}</button>`, 'ac-band-justif');
       }
       return '';
     };
@@ -21544,7 +21544,7 @@
         : p.kind === 'acompte' ? (lie ? `une avance : elle se solde sur ${h(lie.number || 'sa facture')}` : 'une avance : elle se soldera sur sa facture')
         : !recup && t.totalVAT ? 'sa TVA est dans son coût : rien à récupérer'
         : t.withholding ? phraseReverse()
-        : t.deductibleVAT > 0.0005 ? (p.kind === 'depense' && !(p.attachments || []).length ? `TVA récupérable une fois le ticket joint : ${C.money(t.deductibleVAT, cur)}` : `TVA récupérable : ${C.money(t.deductibleVAT, cur)}`) : '';
+        : t.deductibleVAT > 0.0005 ? (p.kind === 'depense' && C.sansJustificatif({ ...p, justifCabinet: stored && stored.justifCabinet }) ? `TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\u00a0Déduct.\u00a0» (À\u00a0VÉRIFIER)` : `TVA récupérable : ${C.money(t.deductibleVAT, cur)}`) : '';
       $('#b-totals').innerHTML = `<table>
         <tr><td>Total HT</td><td>${mt(t.totalHT)}</td></tr>
         <tr><td>TVA</td><td>${mt(t.totalVAT)}</td></tr>

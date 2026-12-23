@@ -38,7 +38,7 @@
       const pdf = unique(`ventes/${C.dossierDuPaquet(r.number)}.pdf`);
       fichiers.push({ name: pdf, docId: r.id });
       const joints = joindre('ventes', r.number, r.number, { source: 'vente', docId: r.id });
-      return { id: r.id, number: r.number, date: r.date, type: r.type, tiers: r.client || '', ttc: r.ttc, annulee: r.status === 'annulée', fichiers: [pdf.slice(7), ...joints] };
+      return { id: r.id, number: r.number, date: r.date, type: r.type, tiers: r.client || '', ttc: r.ttc, annulee: r.status === 'annulée', redit: r.factureDeTicket ? r.subject : '', fichiers: [pdf.slice(7), ...joints] };
     });
     const achats = C.purchaseJournal(data, company, period).map((/** @type {any} */ r) => {
       const joints = joindre('achats', `${r.piece}_${r.supplier}`, r.piece, { purchaseId: r.id });
@@ -46,7 +46,7 @@
     });
     const sansJustif = achats.filter((/** @type {any} */ a) => !a.fichiers.length);
     const total = (/** @type {any[]} */ l) => C.round3(l.reduce((s, x) => s + (x.ttc || 0), 0));
-    const ligne = (/** @type {any} */ x, /** @type {string} */ montant) => `<tr><td class="c">☐</td><td class="n"><b>${esc(x.number || '—')}</b>${x.annulee ? ' <i>(annulée)</i>' : ''}</td><td>${C.fmtDate(x.date)}</td><td>${esc(x.tiers || '—')}</td><td class="r">${montant}</td><td class="f">${x.fichiers.length ? x.fichiers.map(esc).join('<br>') : '<b>sans justificatif</b>'}</td></tr>`;
+    const ligne = (/** @type {any} */ x, /** @type {string} */ montant) => `<tr><td class="c">☐</td><td class="n"><b>${esc(x.number || '—')}</b>${x.annulee ? ' <i>(annulée)</i>' : ''}${x.redit ? `<br><span class="redit">${x.ttc ? 'son timbre seul' : 'rien de plus'} : ${esc(x.redit[0].toLowerCase() + x.redit.slice(1))}, déjà comptée</span>` : ''}</td><td>${C.fmtDate(x.date)}</td><td>${esc(x.tiers || '—')}</td><td class="r">${montant}</td><td class="f">${x.fichiers.length ? x.fichiers.map(esc).join('<br>') : '<b>sans justificatif</b>'}</td></tr>`;
     const tableau = (/** @type {string} */ titre, /** @type {any[]} */ liste, /** @type {string} */ quoi) => `<h2>${titre} — ${liste.length}</h2>${liste.length ? `<table><thead><tr><th class="c">Vu</th><th>N°</th><th>Date</th><th>${quoi}</th><th class="r">Montant TTC</th><th>Fichier dans le dossier</th></tr></thead><tbody>${liste.map(x => ligne(x, C.money(x.ttc, cur))).join('')}<tr class="t"><td></td><td colspan="3">Total</td><td class="r">${C.money(total(liste), cur)}</td><td></td></tr></tbody></table>` : '<p class="sub">Aucune pièce sur la période.</p>'}`;
     const label = opts.label || `du ${C.fmtDate(period && period.from)} au ${C.fmtDate(period && period.to)}`;
     const html = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
@@ -63,6 +63,7 @@
       .c { width: 8mm; text-align: center; }
       td.c { font-size: 11pt; }
       .n { white-space: nowrap; }
+      .redit { font-size: 8pt; color: #5c6875; white-space: normal; }
       .f { font-size: 8pt; color: #5c6875; word-break: break-all; width: 34%; }
       tr { page-break-inside: avoid; }
       .t td { font-weight: 600; border-bottom: none; border-top: 0.8pt solid #1b2430; }
