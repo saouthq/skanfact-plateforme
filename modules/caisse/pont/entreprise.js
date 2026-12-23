@@ -186,6 +186,8 @@
     if (r.mouvement) tenirLesMouvements([r.mouvement]);
     return r;
   };
+  // (1.390.396) Le mot de qui a fermé, quand l'écart reste au Z.
+  w.skanfact.motifEcart = async (/** @type {string} */ session, /** @type {string} */ mot) => appel('POST', '/caisse/motif-ecart', { session, motif: mot });
   const tenirLesMouvements = (/** @type {any[]} */ mouvements) => {
     const dossier = w.Socle.porte('pont').dossier, l = (w.__data || {}).movements;
     for (const m of mouvements) {

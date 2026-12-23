@@ -66,6 +66,7 @@ fond, « Fermer la caisse (Z)… » ; ouverte ailleurs : lequel, par qui), et «
 **sans voir** ce que le tiroir devrait contenir ; le serveur calcule l'**attendu** (le fond, plus les espèces encaissées
 pendant la session, moins l'argent rendu et ce que la paie a payé du tiroir, plus bas) et l'**écart**, et fige le **Z** sur ses propres tickets de la session : leur nombre, du premier au
 dernier numéro, le total TTC, la TVA, les paiements par mode, le fond, l'attendu, le compté, l'écart, qui, où, quand.
+(1.390.396) Un gros écart se recompte d'abord, une fois : voir plus bas.
 Sur l'appareil qui tient la caisse, ou par le propriétaire ou un administrateur depuis ailleurs.
 
 **S4. Un Z ne change plus** (0057, `caisse.session_figee`) : une session fermée est un fait, même en écrivant en base.
@@ -764,6 +765,31 @@ au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune ré
 - Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend), une période clôturée.
 
 Tests : `tests/v10/fond-mal-tape-1390-396.test.ts`, `tests/web/fond-mal-tape-1390-396.test.ts` ; preuves V41E à V41O.
+
+## Un gros écart se recompte (1.390.396, 23/12/2026 ; revue UE2)
+
+Accord de Skander, le 23/12/2026. Le comptage se fait sans voir ce que le tiroir devait contenir, et le Z ne se défait pas : un billet oublié
+dans le compte devenait une perte, sortie au 658.
+
+- **La question.** Au-delà de l'écart réglé, la fermeture ne ferme pas : « Ton compte ne tombe pas juste. Tu recomptes ? », sans montant ni
+  sens, avec « Recompter » et « Fermer quand même ». Le serveur la pose (`POST /caisse/fermer`, `recompte: 'demander'` ; sa réponse est
+  `aRecompter`, et rien d'autre), **une fois par session**. L'envoi suivant ferme, quel que soit le compte.
+- **Le premier compte se garde** (`caisse.recompte`, `0295` : qui, quand, combien) et se lit sur le Z, à l'écran et imprimé, par le
+  propriétaire et les administrateurs. Sans lui, la question servirait à chercher ce que le tiroir devait contenir. Le Z figé ne change pas.
+- **L'écart qui reste s'explique.** Qui a fermé écrit un mot avant « Terminé » (`caisse.motif_ecart`, `POST /caisse/motif-ecart`), une
+  fois ; il se lit à côté du Z. Le mot vient après le Z, pas avant : le demander avant dirait que le second compte est faux lui aussi. S'il
+  ne part pas (réseau), le Z est fait et « Terminé » ferme sans lui.
+- **L'écart qui fait recompter : 5 dinars, À RÉGLER** (Paramètres, Caisse ; `caisseRecompterDes`, `C.recompterDes`). Une valeur proposée,
+  pas une règle : cinq dinars, c'est la plus grosse pièce, donc la plus petite coupure dont l'oubli se voit. En dessous, une journée de
+  monnaie rendue l'explique, et la question reviendrait tous les soirs. Une boutique à gros paniers monte ce chiffre ; zéro : jamais. Il se
+  règle par le propriétaire ou un administrateur, jusque dans la base.
+- **Pas de question quand l'ouverture explique déjà l'écart** (un fond mal tapé, S40) : recompter n'y changerait rien, et le Z le dit.
+- **Sans réseau, ou si le serveur ne répond pas**, rien ne se demande et rien ne se ferme : le Z est calculé par le serveur. Le compte reste à
+  l'écran, avec la raison ; il se renvoie au retour du réseau. La réponse perdue en route n'use pas la question : le même compte, renvoyé,
+  la reçoit de nouveau ; un autre compte ferme.
+- Un écran d'avant cette version ne sait pas poser la question : il n'envoie pas `recompte`, et ferme comme avant.
+
+Tests : `tests/v10/recompter-1390-396.test.ts`, `tests/web/recompter-1390-396.test.ts` ; preuves V41T à V41ZD.
 
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 

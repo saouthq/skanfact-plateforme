@@ -963,6 +963,23 @@ window.SkanCaisse = function (o) {
     caisseState.tab = 'vendre'; caisseState.ecran = 'fermeture';
     vers('#/caisse')();
   }
+  // (1.390.396, revue UE2) Un gros écart : « Tu recomptes ? », sans dire ni combien ni dans quel sens. Rend vrai s'il faut recompter. Échap
+  // recompte, et Entrée ne ferme pas la caisse (UE1) : seuls le clic et Espace le font.
+  function demanderDeRecompter() {
+    return new Promise(repondre => {
+      modal(`<h2>Ton compte ne tombe pas juste. Tu recomptes ?</h2>
+        <p>Une coupure oubliée, ou comptée deux fois, cela arrive. SkanFact ne dit ni de combien, ni dans quel sens : compte comme si c'était la première fois. ${info('cs.recompter')}</p>
+        <p class="small muted">La question ne se pose qu'une fois. Ton premier compte est gardé : ${fermerDIci() ? 'tu le liras sur le Z' : `${h(company().managerName || 'la direction')} le lira sur le Z`}.</p>
+        <div class="modal-actions"><button class="btn" id="rz-fermer">Fermer quand même</button><button class="btn btn-primary" id="rz-recompter">Recompter</button></div>`,
+      (root, close) => {
+        const dire = v => { repondre(v); close(); };
+        $('#rz-recompter', root).onclick = () => dire(true);
+        $('#rz-fermer', root).onclick = () => dire(false);
+        $('#rz-fermer', root).onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+        $('#rz-recompter', root).focus();
+      }, () => repondre(true));
+    });
+  }
   // (plateforme, brique 126) Les Z passés, les plus récents d'abord, 20 par page (« Plus de Z… » lit la suivante).
   async function dessinerLesZ(el, avant, deja) {
     let r;
@@ -992,6 +1009,8 @@ window.SkanCaisse = function (o) {
     const fondDit = x ? '' : C.phraseDuFond(z, company()), aDire = !!fondDit && !z.fondMalTape && !!z.session && fermerDIci();
     const alarme = ecart && !ecartDArrondi(ecart) && !fondDit;
     const suiteDuFond = !fondDit || z.fondMalTape || fermerDIci() ? '' : ` Dis-le à ${h(company().managerName || 'la direction')} : « le fond était mal tapé » remet les comptes justes.`;
+    // (1.390.396, revue UE2) L'écart est resté après le second compte : qui a fermé dit ce qu'il en sait. Le Z ne change pas, le mot se lit à côté.
+    const aExpliquer = !!z.motifAttendu && !!z.session && !z.motifEcart;
     modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}${z.caisse ? ` · ${h(z.caisse)}` : ''}</h2>
       <p class="small muted" id="cs-z-qui">Ouverte par ${h(z.ouvertePar)} le ${h(heureCaisse(z.ouverteLe))} sur « ${h(z.appareil)} »${z.fermePar ? `, fermée par ${h(z.fermePar)} le ${h(heureCaisse(z.fermeeLe))}` : ''} ; ${z.nombre ? `${z.nombre} ticket${z.nombre > 1 ? 's' : ''}, du ${h(z.premier)} au ${h(z.dernier)}` : 'aucun ticket'}.</p>
       <table class="list compact" id="cs-z-table"><tbody>
@@ -1011,10 +1030,14 @@ window.SkanCaisse = function (o) {
         ${ligne('Fond de caisse', h(argentCaisse(z.fond)))}${(z.fondCorrige || []).map(c => ligne(petit(`corrigé le ${h(heureCaisse(c.le))} par ${h(c.qui)}${c.approuvePar ? `, avec l'accord de ${h(c.approuvePar)}` : ''} ; avant`), petit(h(argentCaisse(c.avant))))).join('')}${z.attendu == null ? '' : ligne(`<b>Le tiroir ${x ? 'doit' : 'devait'} contenir</b>`, `<b>${h(argentCaisse(z.attendu))}</b>`)}
         ${x ? '' : ligne('Espèces comptées', h(argentCaisse(z.compte)))}
         ${(z.comptage || []).map(x => ligne(`<span class="small muted">${x.nombre} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}</span>`, `<span class="small muted">${h(argentCaisse(x.total))}</span>`)).join('')}
+        ${z.premierCompte ? ligne(petit(`premier compte, le ${h(heureCaisse(z.premierCompte.le))} par ${h(z.premierCompte.par)} : SkanFact a demandé de recompter`), petit(h(argentCaisse(z.premierCompte.compte)))) : ''}
         ${x ? '' : ligne('<b>Écart</b>', `<b>${h(argentCaisse(z.ecart))}</b>`, alarme ? 'warn-text' : '')}
       </tbody></table>
       ${tiroir.ouvertures.length ? `<p class="small" id="cs-z-ouvertures"><b>Tiroir ouvert sans vente : ${tiroir.ouvertures.length} fois.</b> ${tiroir.ouvertures.map(g => `${h(g.texte)} (${h(g.qui)})`).join(' · ')}</p>` : ''}
       ${x ? `<p class="small muted" id="cs-x-suite">La caisse reste ouverte : ces chiffres bougent jusqu'au Z.${z.total == null ? ' Les totaux se lisent au Z, une fois le tiroir compté : on le compte sans les voir.' : z.attendu == null ? ' Ce que le tiroir doit contenir ne se dit qu\'à un responsable.' : ''}</p>` : `<p class="small ${alarme ? 'warn-text' : 'muted'}" id="cs-z-ecart">${fondDit ? h(fondDit) + suiteDuFond : ecartDArrondi(ecart) ? `Écart de ${h(argentCaisse(Math.abs(ecart)))}, moins que la plus petite pièce (10 millimes) : l'arrondi de la monnaie rendue suffit à l'expliquer.` : ecart < 0 ? 'Il manque de l\'argent dans le tiroir.' : ecart > 0 ? 'Il y a plus d\'argent que prévu dans le tiroir.' : 'Le tiroir tombe juste.'} Le Z est figé : il garde ces chiffres.</p>`}
+      ${z.motifEcart ? `<p class="small" id="cs-z-mot-dit"><b>${h(z.motifEcart.par)} :</b> « ${h(z.motifEcart.motif)} »</p>` : ''}
+      ${aExpliquer ? `<label class="field mt">Un mot sur cet écart${fermerDIci() ? '' : `, pour ${h(company().managerName || 'la direction')}`}<input type="text" id="cs-z-mot" maxlength="300" autocomplete="off" placeholder="Une erreur de monnaie, je ne sais pas…"></label>
+      <p class="small warn-text" role="alert" id="cs-z-mot-refus"></p>` : ''}
       <div class="modal-actions">${aDire ? '<button class="btn" id="cs-z-mal-tape" style="margin-inline-end:auto">Le fond était mal tapé</button>' : ''}<button class="btn" id="cs-z-imprimer">Imprimer le ${x ? 'relevé' : 'Z'}</button><button class="btn btn-primary" id="cs-z-ok">Terminé</button></div>`,
       (root, close) => {
         if (aDire) $('#cs-z-mal-tape', root).onclick = async () => {
@@ -1022,7 +1045,20 @@ window.SkanCaisse = function (o) {
           try { await bridge.direLeFond(z.session, 'mal-tape'); } catch (e) { b.disabled = false; toast(plainError(e), true); return; }
           close(); toast('Noté : la Trésorerie et la comptabilité ne comptent plus cet écart. Le Z garde ses chiffres.'); vers('#/caisse')();
         };
-        $('#cs-z-ok', root).onclick = () => { close(); if (!x) vers('#/caisse')(); };
+        let sansMot = false;
+        const terminer = async () => {
+          const champ = $('#cs-z-mot', root), b = $('#cs-z-ok', root), dire = t => { $('#cs-z-mot-refus', root).textContent = t; };
+          if (champ && !sansMot) {
+            const mot = champ.value.trim();
+            if (!mot) { dire('Écris ce que tu sais de cet écart, ou « je ne sais pas ».'); champ.focus(); return; }
+            b.disabled = true;
+            try { await bridge.motifEcart(z.session, mot); }
+            catch (e) { b.disabled = false; sansMot = true; dire(`${plainError(e)} Le Z est fait : « Terminé » ferme sans ce mot.`); return; }
+          }
+          close(); if (!x) vers('#/caisse')();
+        };
+        $('#cs-z-ok', root).onclick = () => void terminer();
+        if ($('#cs-z-mot', root)) $('#cs-z-mot', root).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void terminer(); } };
         $('#cs-z-imprimer', root).onclick = () => Promise.resolve(bridge.imprimerTicket(C.zHtml(z, company()), company().caisseLargeur)).catch(e => toast(plainError(e), true));
       });
   }
@@ -2069,15 +2105,24 @@ window.SkanCaisse = function (o) {
         }
         const compte = tape || (tot / 1000).toFixed(3);
         const comptage = tape ? [] : coupures.map(([v], i) => ({ valeur: (v / 1000).toFixed(3), nombre: Number(c.nombres[i]) || 0 })).filter(x => x.nombre > 0);
+        // (1.390.396, revue UE2) Le serveur peut demander de recompter, une fois par session. Ensuite, la caisse se ferme avec le compte envoyé.
+        const session = caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined;
+        const envoyer = async () => {
+          const r = await bridge.fermerCaisse(compte, comptage, session, c.recompte && c.recompte.session === session ? 'fait' : 'demander');
+          if (!r || !r.aRecompter) return r;
+          c.recompte = { session };
+          return await demanderDeRecompter() ? null : envoyer();
+        };
         b.disabled = true; dire('');
         try {
-          const r = await bridge.fermerCaisse(compte, comptage, caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined);
+          const r = await envoyer();
+          if (!r) { b.disabled = false; c.frais = true; dire('Recompte les espèces, puis ferme : cette fois, la caisse se ferme avec le compte que tu donnes.'); auComptage(); return; }
           // (1.357.6) Le Z est un COMPTAGE du tiroir : la caisse de la Trésorerie le retient (« Comptée le … »), sinon elle se
           // disait « pas encore comptée » le soir même d'un Z tombé juste.
           const idT = C.comptesDeCaisse(data).especes, accT = idT && data.accounts.find(a => a.id === idT);
           if (accT && r && r.z && r.z.compte != null && isFinite(Number(r.z.compte))) { accT.statementBalance = C.round3(Number(r.z.compte)); accT.statementDate = C.today(); save(true); }
           s.comptage = null; s.ecran = 'vente';
-          montrerZ({ ...r.z, session: caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined });
+          montrerZ({ ...r.z, session, motifAttendu: r.motifAttendu });
         } catch (e) { b.disabled = false; dire(plainError(e)); auComptage(); }
       };
       maj();

@@ -115,6 +115,8 @@ span.ct-caissier { padding-inline-end: 4px; }
 .cs-fonds { list-style: none; margin: 0; padding: 0; }
 .cs-fonds li + li { margin-top: 8px; }
 .cs-fonds .btn { margin-inline-start: 6px; }
+/* (1.390.396) Au téléphone, une liste devient un bloc qui défile, plus étroit que son cadre : celle du Z, deux colonnes, garde toute la largeur. */
+#cs-z-table { display: table; }
 
 /* ── Vendre ── */
 .ct-vente { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 440px; }

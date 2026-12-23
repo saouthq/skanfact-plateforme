@@ -369,6 +369,7 @@
           <div class="grid-2 mt">
             <label class="field span-2">${lbl('Message en bas du ticket', 'cs.pied')}<textarea name="caissePied" rows="2" placeholder="Merci de votre visite.">${h(c.caissePied || '')}</textarea></label>
             ${field(lbl('Remise sans code, jusqu\'à (%)', 'cs.plafond'), 'remiseCaisseAuDela', Number(c.remiseCaisseAuDela) > 0 ? c.remiseCaisseAuDela : '', 'number', `step="0.01" min="0" max="100" class="num" placeholder="0"${resp ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
+            ${field(lbl(`Écart qui fait recompter le tiroir (${h(C.normCurrency(c.currency))})`, 'cs.recompter') + (c.caisseRecompterDes == null || c.caisseRecompterDes === '' ? ' <span class="averif">À RÉGLER</span>' : ''), 'caisseRecompterDes', c.caisseRecompterDes == null ? '' : c.caisseRecompterDes, 'number', `step="0.001" min="0" class="num" placeholder="${C.recompterDes()}"${resp ? '' : ' disabled title="Réglé par le propriétaire ou un administrateur"'}`)}
           </div>
           <div class="mt" id="rg-fidelite">${rgOpt({ t: 'Fidélité : tes clients gagnent des points', name: 'fideliteActive', on: c.fideliteActive === true, dis: !resp, i: info('cs.fidelite'), d: 'Un client nommé gagne des points à chaque ticket ; assez de points baissent le prix d\'une prochaine vente. Changer ces chiffres ne touche pas aux points déjà gagnés.' })}
           <div class="grid-2 mt">
@@ -787,6 +788,8 @@
       data.company.withholdingThreshold = Math.max(0, Number(data.company.withholdingThreshold) || 0);
       data.company.caisseLargeur = Number(data.company.caisseLargeur) === 58 ? 58 : 80;
       data.company.remiseCaisseAuDela = Math.min(100, Math.max(0, Number(data.company.remiseCaisseAuDela) || 0));
+      // (1.390.396) L'écart qui fait recompter : vide, la valeur proposée ; zéro, jamais.
+      { const des = data.company.caisseRecompterDes; data.company.caisseRecompterDes = des == null || des === '' ? '' : Math.max(0, C.round3(Number(des) || 0)); }
       // (1.390.378) La fidélité : un chiffre vidé ou nul reprend la règle de départ (1 point par dinar, 100 points, 5 DT).
       if (data.company.fideliteActive !== undefined) {
         data.company.fideliteActive = data.company.fideliteActive === true;

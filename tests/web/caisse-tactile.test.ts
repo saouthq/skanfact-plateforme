@@ -419,6 +419,8 @@ describe('la caisse tactile, à l\'écran', () => {
         const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
         if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) trouves.push(`coupé : ${m[0]}`);
       }
+      // La dernière ligne du nom ne disparaît pas sous le prix.
+      if (nom.getBoundingClientRect().bottom > (nom.parentElement as HTMLElement).getBoundingClientRect().bottom + 1) trouves.push(`caché : ${t.data}`);
       for (const x of tuile.querySelectorAll('.cs-art-prix, .cs-art-stock')) if (x.getBoundingClientRect().bottom > cadre.bottom - 8 || x.getBoundingClientRect().right > cadre.right - 8) trouves.push(`dehors : ${x.textContent}`);
       return trouves;
     }));

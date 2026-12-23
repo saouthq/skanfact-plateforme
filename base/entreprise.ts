@@ -256,6 +256,9 @@ export const CLASSEMENT: Record<string, Classe> = {
   'caisse.tiroir': { classe: 'entreprise' },
   // Les corrections d'un fond mal tapé (1.390.396) : ce qu'il disait, ce qu'il dit, qui et avec l'accord de qui.
   'caisse.fond_corrige': { classe: 'entreprise' },
+  // Le premier compte d'un tiroir recompté, et le mot sur l'écart qui reste (1.390.396) : des faits de l'entreprise, à côté de son Z.
+  'caisse.recompte': { classe: 'entreprise' },
+  'caisse.motif_ecart': { classe: 'entreprise' },
   // Les bons d'achat (1.390.375) : ce que l'entreprise doit encore en marchandise, et ce qui en a été dépensé.
   'caisse.bon': { classe: 'entreprise' },
   'caisse.bon_usage': { classe: 'entreprise' },

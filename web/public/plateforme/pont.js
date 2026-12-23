@@ -1562,8 +1562,8 @@
     },
     ouvrirCaisse: async (/** @type {string} */ fond, /** @type {string | undefined} */ caisse, /** @type {string | undefined} */ origine) => { if (enCours) await enCours; const r = await appel('POST', '/caisse/ouvrir', { fond, ...(caisse ? { caisse } : {}), ...(origine ? { origine } : {}) }); retenirNumerotation(r.numerotation); if (r.mouvement) await tenirMouvement(r.mouvement); return r; }, // (1.390.386) l'enregistrement en cours d'abord : le serveur compare le fond à ce qu'il garde
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
-    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session) => {
-      const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
+    fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session, /** @type {'demander' | 'fait' | undefined} */ recompte) => {
+      const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(recompte ? { recompte } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
       await tenirMouvement(r.mouvement);
       return r;
     },
