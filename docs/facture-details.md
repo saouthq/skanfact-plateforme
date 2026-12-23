@@ -288,11 +288,15 @@ Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre,
 
 - **sur une facture ou un avoir qui porte un timbre, d'une société** (`formeJuridique` : la forme choisie dans Réglages ›
   Entreprise, sinon la raison sociale). Rien en nom propre ni sans forme dite, rien pour une société de personnes (SNC,
-  commandite simple) ou un GIE, qui ne sont pas soumis à cet impôt ; rien sans timbre (l'export compris), rien sur un devis, une
+  commandite simple) ou un GIE, qui ne sont pas soumis à cet impôt, que la raison sociale dise le sigle, le sigle avec ses points
+  (« S.N.C. », 1.390.396) ou le nom entier ; une société civile n'est pas tranchée (`docs/a-decider.md`) ; rien sans timbre (l'export compris), rien sur un devis, une
   proforma, un bon, une commande, un contrat ou un ticket ;
 - en anglais, « Stamp duty paid on declaration », et la phrase française dessous ;
-- **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit) ;
-- la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total ;
+- **l'autorisation**, seulement si elle est remplie (Réglages › Règles de facturation, un champ que seule une société voit, de
+  quarante signes au plus) ;
+- la feuille ne bouge pas : la mention prend sa hauteur sur les marges du total. (1.390.396) L'autorisation a sa ligne à elle, et
+  ses 2,4 mm sont repris aussi : elle passait à la ligne toute seule, et une facture de 19 lignes prenait une deuxième page.
+  L'essai compare la même facture sans mention, avec, et avec son numéro, de 1 à 40 lignes, dans les trois serrages ;
 - **une pièce émise avant cette version la porte aussi** : elle lit la forme juridique de la fiche à l'impression. Celle émise
   depuis lit la forme et l'autorisation du jour de son émission (plus bas). Ni l'empreinte ni le fichier El Fatoora n'en gardent
   rien. La même feuille sert l'aperçu, le PDF du serveur, l'espace du client et l'impression.
@@ -301,7 +305,7 @@ Ce que SkanFact imprime (`mentionTimbre`, `core-2.js`), sous la ligne du timbre,
 un avoir, et le cas d'une personne en nom propre autorisée (`docs/a-decider.md`).
 
 Essais : `tests/moteur/timbre-declare-1390-392`, `tests/web/timbre-declare-1390-392`, `tests/v10/espace-client`. Preuves : `V37A` à
-`V37J`.
+`V37N`.
 
 ## 1.390.392 : une pièce émise garde l'identité du jour de son émission (Y28)
 
@@ -343,6 +347,98 @@ s'ajoute.
 Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprimé demain est figé, ou dit pourquoi),
 `tests/v10/identite-figee-1390-392`, `tests/web/identite-figee-1390-392` (les quatre chemins, avant et après),
 `tests/v10/espace-client`, `tests/moteur/adresse-imprimee-1390-388`. Preuves : `V38A` à `V38P`.
+
+## 1.390.394 : le millime qui reste après un paiement (M52), et le prix rond qui ne tombe pas juste (M15)
+
+Le hors taxe et la TVA s'arrondissent chacun au millime. À 19 %, un prix TTC rond sur six n'a aucun hors taxe qui le redonne : 85
+fait 86,001 avec le timbre, le client donne 86, et il « devait 0,001 DT » pour toujours. Les calculs sont justes ; ce qui
+manquait, c'est de le dire et de pouvoir le solder.
+
+**L'écart de règlement.** À l'encaissement (une facture, ou un paiement pour plusieurs), quand ce qui reste tient dans dix
+millimes, une case « Solder les 0,001 DT qui restent » paraît, cochée d'avance ; « Garder les 0,001 DT donnés en trop » dans
+l'autre sens. Au-delà, elle ne paraît jamais : c'est une remise, donc un avoir. Sa place est gardée quand le reste finit par un
+millime, pour que rien ne bouge sous le doigt.
+
+- **C'est un règlement de plus, sans argent** (`reglementEcart`, `core-1.js`) : son compte est `ECART`, il désigne le paiement
+  qu'il complète (`ecartDe`) et part avec lui, qu'on le retire, qu'on le corrige ou que la banque rende le chèque. La facture, sa
+  TVA, son empreinte et son fichier El Fatoora ne bougent pas.
+- **Ce qui le compte** : le reste dû (à l'écran, au serveur, dans l'espace du client). **Ce qui ne le compte pas** : la caisse, la
+  banque, « Encaissé », ce que la fiche du client dit reçu, le jour où il a payé, l'avis `reglement.enregistre` de l'API.
+- **L'écriture** : une opération diverse, 63 au débit (ce qu'on n'aura pas) ou 73 au crédit (ce qu'on garde), contre le client ; le
+  résultat simplifié le compte comme les écritures, et la retenue du client reste entière.
+- **Une facture déjà restée à un millime** porte le geste à la place de « Relancer… », et dans « Paiements et situation ».
+- **Le serveur vérifie** (`verifierEcarts`, `serveur/v10/lecture.ts`) : sur une facture en dinars, un écart par vrai paiement, dix
+  millimes au plus par facture, tous écarts ensemble. Ni sur un achat, ni en devise, ni sur un ticket.
+- **La limite et les comptes** sont À VÉRIFIER (`docs/a-decider.md`) et se changent chacun à un seul endroit : `LIMITE_ECART`
+  (`core-1.js`, que le serveur lit), et les rôles « Écarts de règlement » du plan de comptes (`ecartsPerte`, `ecartsGain`).
+
+**Le prix TTC qui ne tombe pas juste** (`ttcNonTenu`). Taper 650 laissait « 650,000 » au-dessus d'une ligne à 649,999, sans un mot.
+Sous la ligne (et dans la feuille du téléphone) : « 650,000 TTC ne tombe pas juste hors taxe : la ligne fait 649,999 », et « Prendre
+650,001 », l'autre prix voisin, qui tombe juste. Rien ne change tout seul : deux à 650 font bien 1 300,000, et le millime d'une
+seule se solde à l'encaissement. Extraire la TVA du TTC, comme la caisse, attend la réponse de la TTN (`docs/a-decider.md`).
+
+Essais : `tests/moteur/ecart-reglement-1390-394`, `tests/v10/ecart-reglement-1390-394`, `tests/web/ecart-reglement-1390-394`.
+Preuves : `V39A` à `V39T`.
+
+## 1.390.395 : des papiers irréprochables chez le client (Youssef : Y8, Y41, Y43, Y48)
+
+**Un contrat en anglais a ses clauses en anglais (Y43).** Il se signait à Berlin avec sept clauses en français. Les textes
+proposés existent dans les deux langues, titres compris (`clausesProposees`, `core-2.js`), et la clause de paiement suit ce que le
+contrat vend : « facturées mensuellement » dès qu'une ligne se vend au mois, « annuellement » à l'année, sinon « au prix indiqué
+ci-dessus, déduction faite des sommes déjà versées ».
+
+- **Tant qu'il est en brouillon**, un texte proposé suit la langue et les lignes, même enregistré avant (`clausesDuContrat`) ; une
+  clause réécrite ou vidée reste celle de la personne. Sur un contrat en anglais, elle se dit « Restée en français » sous son titre
+  et dans « Avant d'envoyer », qui y mène.
+- **Envoyé ou signé**, plus rien ne change : il garde le texte qu'il imprimait (`marquerPartie`), et ses titres avec.
+- Les textes, dans les deux langues, sont des formulations courantes : À FAIRE RELIRE par un juriste. La durée de douze mois et sa
+  reconduction restent proposées aussi pour un forfait : **à décider** (`docs/a-decider.md`).
+
+**Une pièce en anglais ne garde pas un mot français (Y8).** L'objet et les cinq motifs proposés d'un avoir, la ligne d'un acompte ou
+de son solde, le mois d'une facture de contrat, « client de passage » : ces phrases que SkanFact écrit lui-même restent en français
+dans le dossier, comme les unités, et `dansSaLangue` les traduit en les imprimant. Le relevé et le reçu d'un compte réglé à la caisse
+suivent la langue du client. Ce qu'une personne a tapé ne se traduit jamais. Un essai fabrique toutes les pièces avec un contenu tapé
+en anglais et y cherche le moindre accent ou mot français : il en reste une phrase, celle du timbre, que la loi donne en français.
+
+**La proforma qu'on joint, et celle qui est finie (Y41).** « PDF » sur une proforma ou un bon en brouillon demande s'il part : prêt,
+le PDF n'a pas de tampon ; « Pas encore », il porte « BROUILLON ». Le statut, lui, change avec l'envoi. Une proforma dont la facture
+est émise (tirée d'elle ou de son bon de livraison, `factureDeLaProforma`) se dit « Facturée » partout : la liste, son filtre, ses
+tuiles, sa page. Une facture annulée la rend à son statut.
+
+**Le nom d'un fichier téléchargé (Y48).** Un Chrome dont la machine n'est pas réglée en UTF-8 (un Linux sans langue choisie) remplace
+tout nom accentué par « download », sans numéro ni « .pdf » : reproduit, puis tenu par un essai qui lance ce Chrome-là. Tous les
+fichiers que SkanFact nomme passent par `nomDeFichier` (`compta-1.js`) : `FAC-2026-001_Patisserie_Nesrine.pdf`. Une pièce jointe
+garde le nom que son auteur lui a donné.
+
+Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40R` (la dernière,
+1.390.397 : dans l'espace du client, le mois d'une facture de contrat s'écrit en anglais comme sur le PDF).
+
+## 1.390.397 : « Total voulu », ou « fais-moi 600 tout rond » (M58)
+
+Un prix se convient souvent sur le total. Un pour cent n'y mène qu'à tâtons (sur 530,000 hors taxe, 5,03 % donne 599,976), et passé
+1 000 DT ses quatre décimales sautent des millimes. « Total voulu… », sous le net à payer d'une facture, d'un devis ou d'une proforma
+en brouillon, prend le total TTC convenu et trouve la remise.
+
+- **La remise se garde en montant** : `discountAmount`, donné pour une base de `discountOn` (le hors taxe remisable du jour) ; elle
+  remplace `discountRate`. Sur cette base, elle vaut son montant au millime ; sur une autre (un avoir partiel, une ligne changée
+  ensuite), sa part, comme un pour cent. L'écran (`computeTotals`, `core-1.js`) et le serveur (`remiseGlobale`, `moteur/piece.ts`)
+  font le même calcul : 3 000 pièces tirées au hasard, au millime. En base, deux colonnes (0297) ; l'empreinte d'une pièce ne les
+  porte que lorsqu'elles existent : celles d'avant ne changent pas.
+- **La fenêtre ne montre jamais un total qu'elle ne tient pas.** À 19 %, un total sur six n'a aucun hors taxe qui le redonne : elle
+  dit « 651,000 DT ne tombe pas juste avec la TVA », donne le plus proche (à un millime ; à égalité, le plus bas), et son bouton porte
+  ce total-là, « Prendre 650,999 DT ». En dinars, elle ajoute que le millime se solde à l'encaissement (§ 1.390.394). Plus haut que
+  les lignes, ou plus bas que le timbre : elle le dit, et ne pose rien.
+- **Ce que le client versera** se dit quand ce n'est pas ce total : le timbre que la facture ajoute au devis, la retenue du client.
+  Un devis ou une proforma déjà facturés n'ont plus ce geste : leur facture ne bougerait pas.
+- **La pièce imprime « Remise − 26,639 »**, sans pour cent à rallonge. L'éditeur montre le pour cent équivalent (« soit 5,0262 % »),
+  la case de la remise aussi ; un pour cent tapé remplace le montant, et « Annuler » le rend.
+- **Là où il faut un pour cent**, c'est l'équivalent (`tauxDeRemise`) : la limite au-delà de laquelle un responsable donne son accord,
+  un modèle, un contrat qui se répète, le fichier El Fatoora (le montant de chaque ligne y reste exact), une pièce qui change de devise.
+- **Ce que le serveur refuse** : un montant négatif, plus grand que sa base, ou plus fin que la devise. Un ticket de caisse ne se remise
+  qu'en pour cent, que la limite du caissier et la fidélité relisent.
+
+Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, `tests/web/total-voulu-1390-397`. Preuves : `V41A` à
+`V41S`.
 
 ## Ce qui reste (À FAIRE)
 
@@ -397,3 +493,20 @@ Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprim
   sur les factures photographiées et connu de la TTN simulée ; celui de la quincaillerie) se reprend d'abord à
   l'entreprise d'un test précédent (`tests/matricule-libre.ts`). Vu en rejouant toute la suite dans une seule base :
   sept fichiers tombaient (six qui écrivent une fiche société, un qui crée un dossier avec le matricule de Nadia).
+
+## Les numéros de série choisis sur un brouillon (1.390.397, Skander, 23/12/2026)
+
+- « Choisir celui qui manque… » travaille sur la facture telle qu'elle est à l'écran, et l'enregistre avec ses numéros. Sur une
+  facture jamais rouverte, la page va ensuite à son adresse (`#/doc/<id>`) : elle se redessinait à celle d'une facture neuve, vide.
+  Sans client ni ligne, elle dit ce qui manque avant d'ouvrir le choix.
+- Un numéro choisi sur un brouillon est **réservé** : il ne se propose plus ailleurs, mais rien n'a quitté l'entrepôt. L'accueil, la
+  page Stock et le contrôle de clôture ne parlent d'écart qu'une fois la pièce émise (`numerosReserves`, `core-2.js`).
+- Un brouillon supprimé, ou « Ne pas la garder », rend ses numéros au stock (`rendreLesSeries`).
+- (1.390.398) Le numéro suit sa pièce : le client et la date changés jusqu'à l'émission changent les siens. Réservé, il n'est ni au parc
+  du client ni sous garantie. La facture tirée d'un bon tient les numéros du bon ; un bon facturé qu'on supprime les lui laisse.
+- (1.390.398) Trop de numéros pour les unités vendues, ou un numéro pas choisi, se disent avant d'émettre et dans la fenêtre d'émission.
+- (1.390.398) Une fiche créée par « Créer » pendant une pièce ouverte ne redessine plus la page (`redessinerSansPerdre`) ; ce qu'on envoie
+  s'enregistre d'abord, et une pièce neuve prend son adresse avant de partir.
+- Un commercial ne choisit pas les numéros (droit « stock.modifier ») : l'écran le lui dit. À décider : l'y autoriser ?
+- `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts`,
+  `tests/web/stock-remarques-1390-398.test.ts` (les quatorze remarques de Skander sur le Stock) ; preuves V44A à V44ZC.

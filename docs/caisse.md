@@ -476,6 +476,12 @@ format ne suffisait pas, les calculs étaient justes.
 - **Une étiquette ne vaut que si le hors taxe écrit à côté en est l'arrondi** (`etiquetteDe`) : un prix ou une TVA changés par un
   autre chemin la font taire, et l'article se vend comme avant. Un article d'avant n'en a pas : retaper son TTC, ou réimporter le
   même tableur, la lui rend.
+- **Un article d'avant se dit** (1.390.399, essai S1 : « 189,001 à la caisse, et rien ne me le dit »). Quand son hors taxe est l'arrondi d'un
+  prix rond (à dix millimes) que la caisse manque d'un millime (`C.etiquetteProbable`), le catalogue le compte au-dessus de sa liste, et
+  « Voir et corriger… » les remet au prix de l'étiquette, article par article, avec « Annuler » ; la fiche le dit sous le prix. **Rien ne
+  change tout seul** : un hors taxe choisi tombe là lui aussi, une fois sur cinquante. Décoché, l'article garde son prix et la question ne
+  revient plus (`sansEtiquette`). Seulement là où la caisse s'ouvre, et pour qui écrit le catalogue. Les lignes d'une promotion ou d'une liste
+  de prix d'avant ne se cherchent pas : retaper leur TTC les corrige.
 - **Partout où un prix TTC se tape** : la fiche, le calculateur (« Prix TTC visé », « Arrondir le prix affiché »), l'article
   libre, l'import d'un tableur, une promotion ou une liste (« HT | TTC » ; une promotion s'ouvre en TTC), son remplissage par un
   fichier. Dans un tableur qui porte le HT **et** le TTC, ils vont ensemble quand le HT est l'arrondi du TTC à ses propres
@@ -492,7 +498,7 @@ format ne suffisait pas, les calculs étaient justes.
 
 Tests : `tests/moteur/prix-etiquette-1390-386.test.ts` (23 100 ventes, écran et serveur), `tests/v10/ticket.test.ts`,
 `tests/web/caisse-premier-article.test.ts`, `tests/web/caisse-promo-1390-372.test.ts`, `tests/web/telephone-commercant.test.ts` ;
-preuves V24A à V24M.
+preuves V24A à V24M ; `tests/moteur/etiquette-probable-1390-399.test.ts`, `tests/web/etiquettes-1390-399.test.ts` ; preuves V45ZB à V45ZH.
 
 ## Payer en plusieurs fois (1.390.367, 22/12/2026)
 
@@ -584,8 +590,8 @@ dans les livres, la fiche du client et les relances. Il manquait le geste au com
 - **Un article rendu** sur un ticket encore dû diminue la dette ; seul ce qui dépasse, donc déjà payé, se rend.
 - **Sans réseau**, pas de crédit : ce que le client doit ne se vérifie qu'au serveur.
 - **Le caissier et les clients.** Son rôle ne lit pas les fiches, et « Le client » de sa caisse n'en montrait **aucun**
-  (trouvé en testant cet écran). `GET /caisse/clients` lui donne le nom, le téléphone, la liste de prix et le délai, rien
-  d'autre ; un client choisi donne aussi son prix, comme chez la patronne.
+  (trouvé en testant cet écran). `GET /caisse/clients` lui donne le nom, le téléphone, la liste de prix, le délai et (1.390.395) la langue
+  de son reçu, rien d'autre ; un client choisi donne aussi son prix, comme chez la patronne.
 
 **À VÉRIFIER** avec un comptable : un ticket à crédit vaut-il facture pour un client assujetti, ou faut-il la lui établir.
 
@@ -682,8 +688,47 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
   par caisse. L'écran disait « 0,000 DT » : l'état des caisses ne portait que le compté. L'attendu d'un Z ne va qu'à qui lit ce Z :
   le propriétaire, l'administrateur, et qui avait ouvert la session. Aux autres, l'état de la caisse (`GET /caisse`, partout où il parle
   d'un Z ; 1.390.390) ne dit que ce qui a été compté, et quand.
+- **Un jour passé se lit dans ses Z** (1.390.399, essai S18) : « Tickets du jour » et le bilan imprimé disent chaque Z de ce jour-là, nommé,
+  avec ce qu'il attendait et ce qui a été compté (`GET /caisse/z?jour=`, ouvert ou fermé ce jour-là : une caisse peut se fermer après
+  minuit). Ils disaient « le tiroir doit contenir » avec le compté d'une seule caisse. Un caissier n'y lit que les siens ; sans réseau, la
+  phrase le dit ; sans aucun Z, c'est le solde de la Trésorerie ce soir-là.
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
+
+### D'une caisse à l'autre (1.390.399, 23/12/2026 ; essai S39)
+
+Le rez-de-chaussée donne trente dinars de monnaie à l'étage. Aucun geste ne le disait : un Z manquait de trente dinars, l'autre en avait
+trente de trop. « Argent mis ou pris dans le tiroir… » propose désormais, dès la deuxième caisse, « Des espèces passées à une autre
+caisse » et « Des espèces reçues d'une autre caisse ».
+
+- **Un seul geste, d'un côté ou de l'autre.** C'est un virement entre les comptes des deux tiroirs ; chaque Z le compte dans son sens et
+  nomme l'autre caisse, qui a tapé et qui l'a permis (`caisse.tiroir.autre` ; le reflet dans la session d'en face : `lie_a`, 0301).
+- **L'autre caisse est fermée** : rien à refléter, son ouverture trouve l'argent dans ce que SkanFact garde pour elle.
+- **Le code d'un responsable présent, dans les deux sens** : l'argent sort toujours d'un tiroir, le sien ou celui d'un collègue.
+- **Les deux caissiers le notent** : le second lit « Sami a déjà noté 30,000 avec la caisse « Rez-de-chaussée » à 14:20 », et rien ne s'ajoute.
+  La recherche va du dernier Z de sa caisse à maintenant, un passage retiré de la Trésorerie ne compte plus. Si c'est vraiment un second
+  passage de la même somme, un bouton le note.
+- **Plus que ce que le tiroir contient** se refuse, celui d'où l'argent sort, sans dire ce qu'il contient.
+
+Tests : `tests/v10/d-une-caisse-a-l-autre-1390-399.test.ts`, `tests/web/d-une-caisse-a-l-autre-1390-399.test.ts`,
+`tests/web/caisse-jour-passe-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ.
+
+## La douchette hors de la vente (1.390.399, 23/12/2026 ; essais S38, S42, S43)
+
+La douchette tape comme un clavier : là où est le curseur. À la réception d'une commande, elle écrivait « 6 194 100 002 034 paires » reçues ;
+à l'inventaire, elle trouvait l'article sans le compter. `ecouterLaDouchette` (app-1.js) la reconnaît à sa vitesse, sur ces deux pages, où que
+soit le curseur ; la case où le code vient de s'écrire reprend ce qu'elle disait.
+
+- **À la réception, chaque scan ajoute un à sa ligne** (ou le poids de l'étiquette d'une balance). Les quantités arrivent préremplies avec ce
+  que la commande attend : au premier scan, celles des articles à code repartent de zéro, avec « Annuler » ; les lignes sans code se
+  comptent à la main, et la phrase dit combien il y en a. Un article qui n'est pas de la commande se dit, sans rien compter.
+- **À l'inventaire, chaque scan ajoute un au compte** et montre sa ligne, même sur une autre page de la liste.
+- **Un code-barres n'est jamais une quantité** : dix millions et plus se refusent à l'enregistrement, la case montrée
+  (`C.quantiteImpossible`). À la réception, la valeur reçue ne le compte pas.
+- **À la caisse, un article qui se cherche appartient à son ticket.** Un code inconnu se redemande au serveur ; le ticket dit « Je cherche
+  « … »… ». Ticket annulé ou encaissé entre-temps, l'article ne tombe plus dans le suivant : une phrase le dit, à rescanner.
+
+Tests : `tests/web/douchette-1390-399.test.ts` ; preuves V45A à V45ZA, V45ZI, V45ZJ.
 
 ## Une caisse ouverte suit le catalogue (1.390.386, 23/12/2026)
 
@@ -754,17 +799,29 @@ au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune ré
 - **La caisse ouverte, le fond se corrige** (menu « ⋯ », « Corriger le fond de caisse… », `POST /caisse/corriger-fond`), sur le poste qui la
   tient. Le mouvement de l'ouverture suit, d'autant, et disparaît s'il n'a plus de raison d'être. L'ancien montant, le nouveau, qui et
   quand se gardent (`caisse.fond_corrige`, `0294`) et se lisent sur le Z ; la base refuse un fond changé sans cette trace.
-- **S'éloigner de ce que SkanFact gardait demande le code d'un responsable présent** ; s'en rapprocher, non. Sans cela, un manque de la
-  journée se ferait passer pour un manque de la veille.
+- **Sans code, le fond ne va qu'entre l'ancien et ce que SkanFact gardait** (à un dinar près au-delà). S'en éloigner, passer de l'autre côté,
+  ou changer un fond dont un responsable a déjà dit d'où il vient (un retrait de la banque, un apport confirmé, un mouvement déjà noté)
+  demande le code d'un responsable présent. Sans cela, un manque de la journée se ferait passer pour un manque de la veille : ouvrir trop
+  haut suffisait à en cacher autant de l'autre côté.
+- **Une réponse donnée ne change que de ce que la correction change** ; un mouvement encore à préciser, lui, prend tout ce qui sépare la
+  Trésorerie du tiroir (`ceQuIlManque`). Le propriétaire avait supprimé ce mouvement à la main, ou noté depuis un versement de la veille :
+  la correction n'en tire ni une sortie fausse, ni une question dont la réponse est déjà écrite.
+- **Le mouvement de l'ouverture est un fait.** Supprimé dans la Trésorerie et la caisse encore ouverte, il revient à la fermeture, à
+  préciser, avant que le Z se calcule (`remettreLOuverture`, `caisse.session.garde`) : sinon l'écart partait au 658 pour de l'argent qui
+  n'avait pas bougé. Supprimé après le Z, « le fond était mal tapé » se dit encore : le Z garde ce que l'ouverture avait trouvé.
+- **La fermeture relit le fond sous le verrou de la session** : corrigé au même instant sur un autre appareil, le Z compte avec le nouveau.
 - **Après le Z, il ne se réécrit pas.** Le propriétaire ou un administrateur répond « mal tapés à l'ouverture » à « D'où viennent ces
   90 DT ? » : le mouvement de l'ouverture prend la contrepartie de l'écart (658 ou 758), dans l'autre sens, et les deux s'annulent. Ni
   perte, ni attente ; il ne reste que le vrai écart. Le Z garde ses chiffres, et dit à côté qui l'a dit, et quel jour. La réponse ne se
   propose que si l'écart du Z va dans l'autre sens et s'en trouve réduit : sinon, l'argent était bien là.
 - **Le Z rapproche de lui-même**, à un dinar près : « Il ne manque sans doute rien : à l'ouverture, le fond tapé dépassait de 90,000 DT ce
-  que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase.
-- Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend), une période clôturée.
+  que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase. Pas quand un virement dit d'où vient
+  l'argent (la banque, une autre caisse) : il est dans le tiroir, et un billet oublié du même montant se recompte comme un autre.
+- Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend : la caisse ouverte, supprimer le
+  virement puis corriger le fond), une période clôturée.
 
-Tests : `tests/v10/fond-mal-tape-1390-397.test.ts`, `tests/web/fond-mal-tape-1390-397.test.ts` ; preuves V41E à V41O.
+Tests : `tests/v10/fond-mal-tape-1390-397.test.ts`, `tests/v10/fond-relu-1390-397.test.ts`, `tests/web/fond-mal-tape-1390-397.test.ts` ;
+`tests/moteur/fond-relu-1390-397.test.ts` ; preuves V41E à V41O, V41ZN à V41ZZ, V41ZZH, V41ZZI.
 
 ## Un gros écart se recompte (1.390.397, 23/12/2026 ; revue UE2)
 
@@ -788,8 +845,16 @@ dans le compte devenait une perte, sortie au 658.
   l'écran, avec la raison ; il se renvoie au retour du réseau. La réponse perdue en route n'use pas la question : le même compte, renvoyé,
   la reçoit de nouveau ; un autre compte ferme.
 - Un écran d'avant cette version ne sait pas poser la question : il n'envoie pas `recompte`, et ferme comme avant.
+- **Le mot sauté se rattrape.** Échap, ou un toucher à côté, ferme la fenêtre du Z et remet l'écran à jour (il restait sur un comptage mort,
+  la caisse dite « ouverte ») ; un mot commencé demande avant de se perdre. Il s'écrit encore depuis « Les Z », par qui a fermé, sans être
+  réclamé (`motifAttendu`, `GET /caisse/z`).
+- **Les ventes gardées sans réseau partent d'abord.** Le Z ne les connaissait pas, et disait « ton compte ne tombe pas juste » à qui avait bien
+  compté. S'il en reste (le serveur en refuse une), l'écran dit combien et leurs espèces ; « Fermer sans attendre » ferme, sans question ni
+  mot, et la fenêtre du Z le répète. Jamais bloqué : avec un seul poste, un ticket refusé pour de bon aurait empêché toute fermeture. Sans
+  réseau, rien n'a changé.
 
-Tests : `tests/v10/recompter-1390-397.test.ts`, `tests/web/recompter-1390-397.test.ts` ; preuves V41T à V41ZD.
+Tests : `tests/v10/recompter-1390-397.test.ts`, `tests/web/recompter-1390-397.test.ts`, `tests/web/fermer-avec-des-ventes-1390-397.test.ts` ;
+preuves V41T à V41ZD, V41ZZA à V41ZZG.
 
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 
@@ -950,7 +1015,8 @@ comptes, « à préciser »…), et plus tard la réponse du responsable.
 Le numéro d'un ticket cherché ailleurs (1.390.386), et le code d'un responsable quand il approuve une remise.
 Pour la facture d'un ticket (1.390.392) : le ticket, le client choisi, ou le nom, l'adresse et le matricule (ou la CIN) tapés, comment le
 timbre est payé, et le code du responsable s'il en faut un.
-Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
+Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie, ou l'autre caisse (1.390.399), et le code du
+responsable.
 
 ## Les tests
 

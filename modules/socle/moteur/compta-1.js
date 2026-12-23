@@ -73,6 +73,15 @@
   // ÉCRITURE du livre, relue dans le journal et le grand livre. Avril, août et octobre commencent
   // par une voyelle ; le jumeau de `de()` du Cabinet (Cabinet 1.0.0), pour un moteur qui ne le charge pas.
   const deMois = label => (/^[aeiouéèê]/i.test(String(label || '')) ? 'd\'' : 'de ') + String(label || '');
+  // (1.390.395, Y48) Le nom d'un fichier que le navigateur enregistre. Un Chrome dont la machine n'est pas en UTF-8 remplaçait
+  // tout nom accentué par « download » : « FAC-2029-028_Pâtisserie_Nesrine.pdf » perdait son numéro et son « .pdf ». Le nom
+  // s'écrit sans accent, avec les seules lettres que toute machine accepte ; le numéro et l'extension restent toujours.
+  function nomDeFichier(nom) {
+    const s = String(nom == null ? '' : nom).replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE').replace(/ß/g, 'ss').replace(/[–—]/g, '-').replace(/’/g, '\'')
+      .normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]/g, '_');
+    const point = s.lastIndexOf('.'), ext = point < 0 ? '' : s.slice(point);
+    return ((point < 0 ? s : s.slice(0, point)).replace(/[\s_-]+$/, '') || 'document') + ext;
+  }
 
   // (1.324.0) Ce qu'une pièce dit de l'écart entre deux sociétés d'un même groupe (serveur/groupe.ts, `entreSocietes`) :
   // une facture de l'une absente des achats de l'autre, un achat noté chez l'une sans facture de ce numéro chez l'autre,
@@ -2246,16 +2255,105 @@
     return { motif: '', lignes: out, total: round3(out.reduce((t, l) => t + l.debit, 0)) };
   }
   // (1.390.282, essai B n° 1) Les comptes que les écritures préparées par SkanFact écrivent, rôle par rôle : le compte par
-  // défaut (411, 401, 532…) cède la place au compte du cabinet qui le détaille (41100000, 40100000, 53200000…). Le premier du plan
-  // qui commence par le compte par défaut est proposé ; le cabinet le change avant de reprendre.
-  const ROLES_DU_CABINET = [['clients', '411', 'Clients'], ['fournisseurs', '401', 'Fournisseurs'], ['banque', '532', 'Banque'], ['caisse', '54', 'Caisse'],
-    ['tvaDeductible', '4366', 'TVA déductible'], ['tvaCollectee', '4367', 'TVA collectée'], ['tvaAPayer', '4365', 'TVA à payer'], ['timbre', '4368', 'Timbre fiscal'],
-    ['rsOperee', '4352', 'Retenue à la source opérée'], ['rsSubie', '4358', 'Retenue à la source subie']];
+  // défaut (411, 401, 532…) cède la place au compte du cabinet qui le détaille (41100000, 40100000, 53200000…).
+  // (1.390.392, N43) UNE liste, pour toute écriture que SkanFact propose (la paie y pose les siens, compta-paie.js) : le rôle, le
+  // compte de SkanFact, son nom, sa famille, et les mots qui font PROPOSER un compte du plan quand aucun numéro ne correspond.
+  const ROLES_DU_DOSSIER = [['clients', '411', 'Clients', 'tiers'], ['fournisseurs', '401', 'Fournisseurs', 'tiers'], ['banque', '532', 'Banque', 'tresorerie'],
+    ['caisse', '54', 'Caisse', 'tresorerie', /caisse/], ['attente', '471', 'Compte d\'attente', 'tresorerie', /attente/],
+    ['tvaDeductible', '4366', 'TVA déductible', 'tva', /tva.*(deduc|recup)/], ['tvaCollectee', '4367', 'TVA collectée', 'tva', /tva.*collect/],
+    ['creditTva', '4364', 'Crédit de TVA à reporter', 'tva', /credit.*tva|tva.*(report|credit)/], ['tvaAPayer', '4365', 'TVA à payer', 'tva', /tva.*(payer|decaisser)/],
+    ['timbre', '4368', 'Timbre fiscal', 'tva', /timbre/], ['fodec', '4369', 'FODEC collectée', 'tva', /fodec/],
+    ['rsOperee', '4352', 'Retenue à la source opérée', 'tva', /retenue.*(operee|source|tiers)/], ['rsSubie', '4358', 'Retenue à la source subie', 'tva', /retenue.*(subie|imputer|recuperer)/],
+    ['immobilisations', '22', 'Immobilisations', 'biens'], ['amortissements', '28', 'Amortissements', 'biens'], ['dotations', '681', 'Dotations aux amortissements', 'biens', /dotation/],
+    ['vncCedee', '675', 'Valeur comptable d\'un bien cédé', 'biens', /cede|cession/], ['produitsCession', '775', 'Produit d\'une cession', 'biens', /cession/],
+    ['stocks', '37', 'Stocks', 'biens', /stock/], ['variationStocks', '603', 'Variation des stocks', 'biens', /variation.*stock/],
+    ['resultat', '13', 'Résultat de l\'exercice', 'cloture', /resultat/], ['reportANouveau', '12', 'Report à nouveau', 'cloture', /report/]];
+  // Ce qui ne se demande pas : le relevé dit sa banque, la fiche du bien ses comptes, et des tiers ont chacun le leur.
+  const ROLES_SANS_QUESTION = new Set(['clients', 'fournisseurs', 'banque', 'immobilisations', 'amortissements']);
+  // Le compte que CE dossier utilise pour un rôle, et d'où il vient (une seule règle, partout) :
+  //   `choisi`    — le cabinet l'a dit (`rolesCabinet`) ;
+  //   `plan`      — son plan est à longueur fixe (Sage, six chiffres et plus) et un seul de ses comptes lui correspond (432100
+  //                 pour 4321 ; entre 436600 et 436610, c'est 436600) ;
+  //   `plusieurs` — SkanFact ne devine pas : il le demande une fois, et le retient (`aDemander`). D'ici là, le premier ;
+  //   `absent`    — aucun : la racine, au format du plan (433500), ou telle qu'elle est déjà au livre (4335). Elle ne se demande
+  //                 que si le plan nomme ailleurs un compte de ce rôle (437100 « TFP et FOPROLOS à payer » n'est pas sous 4335), ou
+  //                 si ce compte sert déjà à un autre rôle (`pris`) ;
+  //   `defaut`    — le dossier tient le plan de SkanFact.
+  function compteDuDossier(livre, role) {
+    const [, defaut, nom, famille, mots] = ROLES_DU_DOSSIER.find(r => r[0] === role) || [role, COMPTES_FISCAUX[role] || '', role, ''];
+    const plan = ((livre && livre.plan) || []), choisi = plan.find(c => c.role === role), base = { role, nom, famille, defaut };
+    if (choisi && txt(choisi.compte)) return { ...base, compte: txt(choisi.compte), source: 'choisi', candidats: [], aDemander: false };
+    const L = longueurDuPlan(livre);
+    if (!defaut || !L || L <= defaut.length) return { ...base, compte: defaut, source: 'defaut', candidats: [], aDemander: false };
+    const aLui = c => txt(c.compte).length === L && !c.role, C = plan.filter(c => aLui(c) && txt(c.compte).startsWith(defaut)).map(c => txt(c.compte)).sort();
+    const general = defaut.padEnd(L, '0'), seul = C.includes(general) ? general : C.length === 1 ? C[0] : '';
+    if (seul) return { ...base, compte: seul, source: 'plan', candidats: C, aDemander: false };
+    const candidats = C.length || !mots ? C : plan.filter(c => aLui(c) && txt(c.compte)[0] === defaut[0] && mots.test(sansAccents(c.libelle))).map(c => txt(c.compte)).sort();
+    const racine = plan.some(c => txt(c.compte) === defaut) ? defaut : general;
+    // Le compte de la racine tient déjà un autre rôle (les retenues des fournisseurs au 432100) : écrire là ferait perdre l'autre.
+    const pris = C.length ? null : plan.find(c => txt(c.compte) === racine && c.role);
+    return { ...base, compte: C[0] || racine, source: C.length ? 'plusieurs' : 'absent', candidats, ...(pris ? { pris: pris.role } : {}), aDemander: (candidats.length > 0 || !!pris) && !ROLES_SANS_QUESTION.has(role) };
+  }
+  // Ce qui se LIT d'un rôle : le début de ses comptes (`debut`), et `lit(compte)`, qui prend aussi le compte de SkanFact lui-même :
+  // le 425 et le 425000 d'un dossier sont le même personnel.
+  function lecteurDuRole(livre, role) {
+    const defaut = (ROLES_DU_DOSSIER.find(r => r[0] === role) || [])[1] || '', c = txt((((livre && livre.plan) || []).find(x => x.role === role) || {}).compte);
+    const debut = !c || (c.startsWith(defaut) && /^0*$/.test(c.slice(defaut.length))) ? defaut : c;
+    return { debut, lit: compte => txt(compte).startsWith(debut) || txt(compte) === defaut };
+  }
+  // Les rôles d'un plan qu'on reprend : ceux que ses comptes disent sans question.
   function rolesDepuisPlan(comptes) {
-    const L = (Array.isArray(comptes) ? comptes : []).map(c => txt(c && c.compte)).filter(Boolean);
-    const out = {};
-    ROLES_DU_CABINET.forEach(([role, defaut]) => { const c = L.find(x => x.startsWith(defaut)); if (c && c !== defaut) out[role] = c; });
+    const L = (Array.isArray(comptes) ? comptes : []).map(c => txt(c && c.compte)).filter(Boolean), out = {};
+    ROLES_DU_DOSSIER.filter(r => !['immobilisations', 'amortissements'].includes(r[0])).forEach(([role, defaut]) => {
+      const C = L.filter(x => x !== defaut && x.startsWith(defaut)), c = C.find(x => /^0*$/.test(x.slice(defaut.length))) || (C.length === 1 || ROLES_SANS_QUESTION.has(role) ? C[0] : '');
+      if (c) out[role] = c;
+    });
     return out;
+  }
+  // (1.390.392, N33 et N43) Deux comptes d'un même rôle : celui que SkanFact écrivait (4366, 425, 4321…) et celui du dossier
+  // (436600, 425000, 432100…). Ils restent face à face, et le bilan compte la même somme de chaque côté : 34 952,951 DT de trop
+  // sur la clinique de l'essai. Les écritures validées ne bougent pas : une OD ramène le solde du premier au second.
+  function comptesFaceAFace(livre, au) {
+    const plan = (livre && livre.plan) || [], fin = txt(au) || txt(((livre && livre.exercice) || {}).au) || '9999';
+    const paires = ROLES_DU_DOSSIER.map(([role]) => compteDuDossier(livre, role)).filter(r => (r.compte !== r.defaut || r.aDemander) && plan.some(c => txt(c.compte) === r.defaut));
+    if (!paires.length) return [];
+    const de = new Map(paires.map(r => [r.defaut, { solde: 0, brouillard: 0, dernier: '', tiers: new Map() }])), vers = new Map(paires.map(r => [r.compte, 0]));
+    ((livre && livre.ecritures) || []).forEach(e => {
+      if (e.date > fin) return;
+      (e.lignes || []).forEach(l => {
+        const c = txt(l.compte), v = round3(num(l.debit) - num(l.credit)), d = de.get(c);
+        if (e.statut === 'brouillard') { if (d) d.brouillard = round3(d.brouillard + v); return; }
+        if (vers.has(c)) vers.set(c, round3(vers.get(c) + v));
+        if (!d) return;
+        d.solde = round3(d.solde + v); if (e.date > d.dernier) d.dernier = e.date;
+        const t = txt(l.tiers), k = t || txt(l.tiersId), x = d.tiers.get(k) || { tiers: t, tiersId: l.tiersId || null, solde: 0 };
+        x.solde = round3(x.solde + v); d.tiers.set(k, x);
+      });
+    });
+    return paires.map(r => { const d = de.get(r.defaut);
+      // `pose` : l'écriture qui les réunit attend déjà au brouillard. `deTrop` : ce que le bilan compte deux fois. `dernier` :
+      // le jour de la dernière écriture au compte de SkanFact.
+      const v = r.compte === r.defaut ? 0 : vers.get(r.compte);
+      return { ...r, de: r.defaut, vers: r.compte, solde: d.solde, soldeVers: v, dernier: d.dernier, pose: Math.abs(round3(d.solde + d.brouillard)) < 0.0005, deTrop: d.solde * v < 0 ? Math.min(Math.abs(d.solde), Math.abs(v)) : 0,
+        tiers: [...d.tiers.values()].filter(x => Math.abs(x.solde) >= 0.0005) }; })
+      .filter(r => Math.abs(r.solde) >= 0.0005);
+  }
+  // Ce que le contrôle avant clôture en dit : les deux comptes, leurs montants, et ce qu'il reste à faire.
+  function phraseFaceAFace(paires) {
+    const cote = v => `${fmtMontant(Math.abs(v), 'DT')} au ${v > 0 ? 'débit' : 'crédit'}`, L = paires || [], aFaire = L.filter(p => !p.pose), trop = round3(aFaire.reduce((t, p) => t + p.deTrop, 0));
+    if (!L.length) return '';
+    if (!aFaire.length) return 'L\'écriture qui réunit les comptes en double attend au brouillard : elle compte une fois validée.';
+    const dites = aFaire.slice(0, 3).map(p => `${p.nom} : ${cote(p.solde)} au ${p.de}${p.aDemander ? '' : `, ${p.soldeVers ? cote(p.soldeVers) : 'rien'} au ${p.vers}`}`).join(' ; ');
+    return `${plFr(aFaire.length, 'rôle est tenu par deux comptes', 'rôles sont tenus par deux comptes')} : celui de SkanFact et celui de ce dossier. ${dites}${aFaire.length > 3 ? ` ; et ${aFaire.length - 3} de plus` : ''}.${trop ? ` Le bilan compte ${fmtMontant(trop, 'DT')} de trop de chaque côté.` : ''}`;
+  }
+  // L'OD qui les réunit, au brouillard, au jour donné ; un compte de tiers se déplace tiers par tiers. Rien à réunir : null.
+  function ecritureDeReclassement(livre, paires, date) {
+    const lignes = [];
+    (paires || []).filter(p => !p.aDemander && !p.pose).forEach(p => {
+      const libelle = `${p.nom} : du ${p.de} au ${p.vers}`, L = p.famille === 'tiers' ? p.tiers : [{ solde: p.solde }];
+      L.forEach(x => [[p.de, -x.solde], [p.vers, x.solde]].forEach(([compte, v]) => lignes.push({ compte, libelle, ...(x.tiers ? { tiers: x.tiers, tiersId: x.tiersId } : {}), debit: v > 0 ? round3(v) : 0, credit: v < 0 ? round3(-v) : 0 })));
+    });
+    return lignes.length ? { journal: 'OD', date, piece: 'RECLASSEMENT', libelle: 'Reclassement aux comptes du dossier', source: 'saisie', pieceJointe: null, lignes } : null;
   }
   // Le plan du cabinet posé sur un livre : ses comptes y entrent avec leur nom, et leur nom n'y est plus réécrit (source « cabinet »).
   function poserPlanCabinet(livre, plan, roles) {
@@ -2269,7 +2367,7 @@
     // Un rôle tenu par UN compte : celui que le cabinet a choisi (compteDuRole le lit).
     Object.entries(roles && typeof roles === 'object' ? roles : {}).forEach(([role, n]) => {
       const compte = String(n || '').trim();
-      if (!(ROLES_DU_CABINET.some(r => r[0] === role) || role === 'creditTva' || role === 'irpp') || !/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) return;
+      if (!ROLES_DU_DOSSIER.some(r => r[0] === role) || !/^[0-9][0-9A-Za-z]{0,19}$/.test(compte)) return;
       livre.plan.forEach(x => { if (x.role === role && x.compte !== compte) delete x.role; });
       const c = livre.plan.find(x => x.compte === compte) || assurerCompte(livre, compte, (plan && plan[compte]) || '');
       if (c) c.role = role;
@@ -2292,7 +2390,8 @@
       if (autre) return { role, motif: `Le ${txt(R[role])} sert déjà à « ${autre[1]} » : un compte ne nourrit qu'une case.` };
     }
     const { lit } = comptesDeLaDeclaration({ plan: Object.keys(R).map(role => ({ role, compte: txt(R[role]) })) });
-    const porte = (role, tiers) => ((livre && livre.ecritures) || []).find(e => (e.lignes || []).some(l => num(l.credit) > 0 && lit(role)(l.compte)) && (e.lignes || []).some(l => tiers.test(txt(l.compte))));
+    // Une ouverture porte tous les comptes à la fois : elle ne mêle rien (1.390.396).
+    const porte = (role, tiers) => ((livre && livre.ecritures) || []).find(e => e.journal !== 'AN' && (e.lignes || []).some(l => num(l.credit) > 0 && lit(role)(l.compte)) && (e.lignes || []).some(l => tiers.test(txt(l.compte))));
     for (const [role, quoi, tiers] of [['rsOperee', 'l\'IRPP des salaires', /^(42|64)/], ['irpp', 'la retenue d\'un fournisseur', /^40/]]) {
       const e = txt(R[role]) ? porte(role, tiers) : null;
       if (e) return { role, motif: `Le ${txt(R[role])} porte aussi ${quoi} (${txt(e.piece) || txt(e.libelle)}, le ${fmtJour(e.date)}) : la part de chacun ne se devine pas. Donne un compte à part à l'un des deux.` };
@@ -2308,6 +2407,20 @@
     const libelle = `Crédit de TVA repris au ${compte}, rangé au ${cible}`;
     return { journal: 'OD', date, piece: 'CREDIT-TVA', libelle, source: 'saisie', pieceJointe: null,
       lignes: [{ compte: cible, libelle, debit: v, credit: 0 }, { compte: txt(compte), libelle, debit: 0, credit: v }] };
+  }
+  // (1.390.392) Les crédits de TVA repris au compte de la collectée que ce mois porte encore : ce qui en reste à ranger, une
+  // fois comptés les rangements qu'il ne voit pas (au brouillard, ou datés d'après lui). La page de janvier redemandait un
+  // crédit rangé le 1er février : le second clic le comptait deux fois.
+  function creditsRepris(livre, decl) {
+    const { comptes, au } = decl || {};
+    return ((decl && decl.comptesNonLus) || []).filter(x => x.ouverture).map(x => {
+      const porte = round3(x.debit - x.credit), sur = e => round3((e.lignes || []).filter(l => txt(l.compte) === x.compte).reduce((t, l) => t + num(l.credit) - num(l.debit), 0));
+      const apres = (livre.ecritures || []).filter(e => (e.statut === 'brouillard' || e.date > au) && e.journal !== 'AN' && !estEcritureDeclaration(e, comptes) && estVirementDeTva(e, comptes) && sur(e));
+      const range = Math.min(porte, Math.max(0, round3(apres.reduce((t, e) => t + sur(e), 0))));
+      const poses = range ? apres.filter(e => sur(e) > 0 && e.statut !== 'contrepassee') : [];
+      return { compte: x.compte, libelle: x.libelle, montant: round3(porte - range), cible: rangementDuCredit(livre, x.compte, porte, '').lignes[0].compte,
+        range, le: poses.map(e => txt(e.date)).sort().pop() || '', auBrouillard: poses.some(e => e.statut === 'brouillard') };
+    });
   }
   function detailParTiers(rows, lignes, fichier) {
     const r = Array.isArray(rows) ? rows : [];
@@ -2392,8 +2505,7 @@
   // compte de résultat (13), exactement comme la clôture le fait (`anouveauxDe`). Pure : rend les lignes d'ouverture et
   // ce qui a été replié, pour que la fenêtre le dise avant de changer la balance.
   function ouvertureDepuisBalance(lignes, o) {
-    const compteResultat = txt(o && o.compteResultat) || '13';
-    const L = Array.isArray(lignes) ? lignes : [];
+    const L = Array.isArray(lignes) ? lignes : [], compteResultat = txt(o && o.compteResultat) || compteDuDossier({ plan: L.map(l => ({ compte: txt(l.compte), libelle: txt(l.libelle) })) }, 'resultat').compte;
     let gestion = 0, charges = 0, produits = 0, nb = 0;
     const out = [];
     L.forEach(l => {
@@ -2965,13 +3077,16 @@
       : /^43/.test(c) && !/^431/.test(c) && !horsDette.some(f => f(c)) ? 'declaration' : '');
     const sorteDe = c => { if (!sortes.has(c)) sortes.set(c, lireSorte(c)); return sortes.get(c); };
     const par = new Map(), paiements = [];
-    const vivantes = ((livre && livre.ecritures) || []).filter(e => e.statut !== 'contrepassee' && !e.contrepasseDe);
+    // (1.390.397) Ce que SkanFact avait écrit au sien (425, 4321) se doit au compte du dossier (425000, 432100) : l'écriture qui les
+    // réunit ne fait ni une dette ni un paiement, et la banque ne rouvre pas le compte qu'on vient de solder.
+    const auDossier = new Map(ROLES_DU_DOSSIER.map(([role]) => compteDuDossier(livre, role)).filter(r => r.compte !== r.defaut && !r.aDemander).map(r => [r.defaut, r.compte]));
+    const vivantes =((livre && livre.ecritures) || []).filter(e => e.statut !== 'contrepassee' && !e.contrepasseDe);
     vivantes.forEach(e => {
       const L = e.lignes || [], tresorerie = L.some(l => /^5/.test(txt(l.compte))) && !L.some(l => /^4[01]/.test(txt(l.compte)));
       const nomme = /^(?:DECL|PAIE)-(\d{4}-(?:0[1-9]|1[0-2]))/.exec(txt(e.piece));
       const periode = txt(e.journal) === 'AN' ? 'ouverture' : nomme && !tresorerie ? nomme[1] : txt(e.date).slice(0, 7);
       const soldes = new Map();
-      L.forEach(l => { const c = txt(l.compte); if (sorteDe(c)) soldes.set(c, (soldes.get(c) || 0) + Math.round((num(l.credit) - num(l.debit)) * 1000)); });
+      L.forEach(l => { const c = auDossier.get(txt(l.compte)) || txt(l.compte); if (sorteDe(c)) soldes.set(c, (soldes.get(c) || 0) + Math.round((num(l.credit) - num(l.debit)) * 1000)); });
       soldes.forEach((v, c) => {
         if (v < 0 && tresorerie) { paiements.push({ compte: c, reste: -v, date: txt(e.date) }); return; }
         const k = `${sorteDe(c)}|${periode}`, d = par.get(k) || { sorte: sorteDe(c), periode, brut: new Map(), reste: new Map() };
@@ -3490,26 +3605,40 @@
   // sa facture, n'y ressemble pas. Et un mois sans TVA mais avec un timbre (une vente exonérée) ou
   // une retenue opérée déclare ces seuls comptes contre le 4365 : la première signature les lit aussi,
   // sinon la case « Droit de timbre » tombait à zéro (1 DT déclaré par le client, 0 au Cabinet).
-  function estEcritureDeclaration(e, comptes) {
+  //
+  // (1.390.392) Un miroir a la nature de son ORIGINAL. Jugé sur ses lignes retournées, celui d'un crédit rangé au 4364 avait
+  // la forme d'une écriture de déclaration (la collectée au débit, le crédit au crédit, le dernier jour du mois), et celui
+  // d'un mois sans achat celle d'un rangement : l'un restait compté sans l'autre, et le crédit reporté était faux.
+  const aJuger = (e, comptes) => (e && (e.contrepasseDe || e.extourneDe) && comptes && comptes.originalDe && comptes.originalDe(e)) || e;
+  // (1.390.394) Jugée une fois par lecture du livre (`comptesDeLaDeclaration`) : chaque case relit toutes les écritures, et le
+  // contrôle avant clôture relit chaque mois.
+  const jugee = (quoi, e, comptes, juger) => {
+    const g = e && comptes && comptes.jugees ? comptes.jugees[quoi] : null;
+    if (!g) return juger(e, comptes);
+    if (!g.has(e)) g.set(e, juger(e, comptes));
+    return g.get(e);
+  };
+  function estEcritureDeclaration(ecriture, comptes) {
+    return jugee('declaration', ecriture, comptes, aLaFormeDeLaDeclaration);
+  }
+  function aLaFormeDeLaDeclaration(ecriture, comptes) {
+    const e = aJuger(ecriture, comptes);
     // (1.390.88, revue du 30/11, CALCC-1) Un À-NOUVEAU n'est jamais l'écriture de déclaration d'un mois : une balance
     // d'ouverture qui porte un crédit de TVA (4366) et la TVA de décembre à payer (4365) en avait la FORME, et janvier
     // cochait « ✓ Écriture du mois passée » sans qu'aucune ne le soit — plus aucun bouton ne l'écrivait.
     if (e && (e.journal === 'AN' || e.source === 'an')) return false;
     const c = comptes || {};
-    const a = txt(c.aPayer), coll = txt(c.collectee), ded = txt(c.deductible), cred = txt(c.credit);
-    if (!a) return false;
-    const lignes = (e && e.lignes) || [];
-    const touche = p => !!p && lignes.some(l => txt(l.compte).startsWith(p));
+    if (!txt(c.aPayer)) return false;
+    const lignes = (e && e.lignes) || [], roles = lignes.map(l => roleLu(l.compte, c)), touche = r => roles.includes(r), autres = ['collectee', 'deductible', 'credit', 'timbre', 'rsOperee', 'fodec'];
+    if (rangeSousLaDeductible(lignes, c, 1) || neTouchePasLesRoles(lignes, roles)) return false;
     // (1.390.391) Le 4364 aussi : une vente de janvier arrivée après coup réduit le crédit d'avril, et son complément ne touche
     // que le crédit et l'à-payer. Non reconnu, il n'était jamais proposé.
-    if (touche(a) && [coll, ded, cred, txt(c.timbre), txt(c.rsOperee), txt(c.fodec)].some(touche)) return true;
+    if (touche('aPayer') && autres.some(touche)) return true;
     // (1.390.385) Un mois sans achat s'impute tout entier sur le crédit reporté (4364) : la collectée au débit, le crédit au
     // crédit. Dans l'autre sens, c'est un reclassement (`estVirementDeTva`).
-    const surLeCredit = !!cred && lignes.some(l => txt(l.compte).startsWith(cred) && num(l.credit) > 0)
-      && lignes.some(l => txt(l.compte).startsWith(coll) && num(l.debit) > 0);
-    if (!coll || !ded || !touche(coll) || !(touche(ded) || surLeCredit)) return false;
-    const fiscaux = [a, coll, ded, cred, txt(c.timbre), txt(c.rsOperee), txt(c.fodec)].filter(Boolean);
-    if (!lignes.every(l => fiscaux.some(p => txt(l.compte).startsWith(p)))) return false;
+    const surLeCredit = lignes.some((l, i) => roles[i] === 'credit' && num(l.credit) > 0) && lignes.some((l, i) => roles[i] === 'collectee' && num(l.debit) > 0);
+    if (!touche('collectee') || !(touche('deductible') || surLeCredit)) return false;
+    if (!roles.every(r => r === 'aPayer' || autres.includes(r))) return false;
     const d = txt(e.date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
     return Number(d.slice(8, 10)) === new Date(Date.UTC(Number(d.slice(0, 4)), Number(d.slice(5, 7)), 0)).getUTCDate();
@@ -3517,41 +3646,78 @@
 
   // (1.390.385) Un virement entre comptes de TVA n'est l'activité d'aucun mois : le crédit rangé du 4366 au 4364, un 436700
   // repris au 4364, deux sous-comptes déductibles rectifiés. Compté, il se lisait comme de la TVA du mois.
-  function estVirementDeTva(e, comptes) {
-    const c = comptes || {}, coll = txt(c.collectee), ded = txt(c.deductible), cred = txt(c.credit);
-    const L = ((e && e.lignes) || []).map(l => txt(l.compte)).filter(Boolean);
-    if (!L.length || !ded) return false;
-    const sur = p => !!p && L.some(x => x.startsWith(p));
-    if (!L.every(x => [coll, ded, cred].some(p => p && x.startsWith(p)))) return false;
+  function estVirementDeTva(ecriture, comptes) {
+    return jugee('virement', ecriture, comptes, aLaFormeDuVirement);
+  }
+  function aLaFormeDuVirement(ecriture, comptes) {
+    // Un miroir a les comptes de son original : la forme se lit sur lui.
+    const c = comptes || {}, lignes = ((ecriture && ecriture.lignes) || []).filter(l => txt(l.compte)), L = lignes.map(l => roleLu(l.compte, c));
+    if (!L.length || !txt(c.deductible)) return false;
+    if (neTouchePasLesRoles(lignes, L)) return true;
+    if (!L.every(r => r === 'collectee' || r === 'deductible' || r === 'credit')) return false;
     // Une autoliquidation (collectée et déductible, sans le crédit reporté) est l'activité du mois.
-    return !sur(coll) || (sur(cred) && !sur(ded));
+    return !L.includes('collectee') || (L.includes('credit') && !L.includes('deductible')) || rangeSousLaDeductible(lignes, c);
+  }
+  // Le rôle fiscal qui LIT ce compte (`comptesDeLaDeclaration`) ; des comptes donnés sans leur livre : le plus long début.
+  const roleLu = (compte, comptes) => (comptes.roleDe ? comptes.roleDe(txt(compte))
+    : (Object.entries(comptes).filter(([, p]) => txt(p) && txt(compte).startsWith(txt(p))).sort((a, b) => txt(b[1]).length - txt(a[1]).length)[0] || [''])[0]);
+  // (1.390.392, N33) Une OD qui ramène au compte du dossier ce que SkanFact écrivait au sien (`ecritureDeReclassement`) : chaque
+  // rôle fiscal qu'elle touche y retrouve son total. Elle n'est ni l'activité ni la déclaration d'aucun mois.
+  const neTouchePasLesRoles = (lignes, roles) => {
+    const total = {};
+    lignes.forEach((l, i) => { if (roles[i]) total[roles[i]] = round3((total[roles[i]] || 0) + num(l.debit) - num(l.credit)); });
+    const v = Object.values(total);
+    return v.length > 0 && v.every(x => Math.abs(x) < 0.0005);
+  };
+  // (1.390.392) Le crédit à reporter que le cabinet a choisi SOUS la TVA déductible (43667) : un crédit repris à la collectée
+  // et rangé là se lisait comme une TVA collectée et une déductible de plus, et ne se déduisait d'aucun mois. `sens` : 1 pour
+  // ce qui y entre (l'autre sens est l'écriture d'un mois sans achat).
+  const rangeSousLaDeductible = (lignes, c, sens) => {
+    const L = (lignes || []).filter(l => txt(l.compte)), sous = l => txt(l.compte).startsWith(c.creditSous), net = L.filter(l => c.creditSous && sous(l)).reduce((t, l) => round3(t + num(l.debit) - num(l.credit)), 0);
+    return !!net && L.every(l => sous(l) || roleLu(l.compte, c) === 'collectee') && (!sens || net * sens > 0);
+  };
+  // (1.390.392) Le crédit de TVA qu'une écriture apporte (ou retire) hors de l'activité du mois et de sa déclaration : une
+  // ouverture, un rangement, son annulation, une OD au 4364. Il compte pour le mois de SA date, quel que soit le chemin qui
+  // calcule le crédit reporté : rangé le 1er février, il attendait mars, et février faisait payer 107,377 DT non dus.
+  function creditApporte(e, comptes, lit) {
+    if (estEcritureDeclaration(e, comptes)) return 0;
+    const entier = e.journal === 'AN' || estVirementDeTva(e, comptes), surCred = lit('credit'), surDed = lit('deductible');
+    return (e.lignes || []).reduce((t, l) => (surCred(l.compte) || (entier && surDed(l.compte)) ? round3(t + num(l.debit) - num(l.credit)) : t), 0);
   }
 
   // (1.390.299, remonté de l'écran à la 1.390.385) Un dossier au plan à six chiffres (401000, 436600) recevait des écritures
   // en 4366 et 401. Un compte écrit par défaut prend le FORMAT du plan du dossier : le compte du plan qui le prolonge
   // (« 4366 » → « 436600 »), sinon complété de zéros jusqu'à sa longueur.
   function compteAuPlan(livre, compte) {
-    const c = String(compte || '');
-    const plan = [...new Set(((livre && livre.plan) || []).map(x => String(x.compte || '')).filter(x => /^\d{3,}$/.test(x)))];
-    if (!c || !plan.length) return c;
-    // La longueur du plan : celle de la plupart de ses comptes (un 401 venu d'une pièce de SkanFact ne la change pas).
-    const longueurs = {};
+    const c = String(compte || ''), L = longueurDuPlan(livre);
+    if (!c || !L || L <= c.length) return c;
+    return livre.plan.map(x => String(x.compte || '')).filter(x => x.length === L && x.startsWith(c)).sort()[0] || c.padEnd(L, '0');
+  }
+  // La longueur du plan : celle de la plupart de ses comptes (un 401 venu d'une pièce de SkanFact ne la change pas). Seul un
+  // plan à longueur fixe (six chiffres ou plus, comme Sage) en a une : le plan tunisien mêle 401 et 4366. Rend 0 sinon.
+  const longueursLues = new WeakMap();
+  function longueurDuPlan(livre) {
+    const source = (livre && livre.plan) || [], lue = longueursLues.get(source);
+    if (lue && lue.n === source.length) return lue.L;
+    const plan = [...new Set(source.map(x => String(x.compte || '')).filter(x => /^\d{3,}$/.test(x)))], longueurs = {};
     plan.forEach(x => { longueurs[x.length] = (longueurs[x.length] || 0) + 1; });
-    const [L, n] = Object.entries(longueurs).map(([l, k]) => [Number(l), k]).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0];
-    // Seul un plan à longueur fixe (six chiffres ou plus, comme Sage) en a une : le plan tunisien mêle 401 et 4366.
-    if (L < 6 || n / plan.length < 0.6 || L <= c.length) return c;
-    return plan.filter(x => x.length === L && x.startsWith(c)).sort()[0] || c.padEnd(L, '0');
+    const [l, n] = Object.entries(longueurs).map(([x, k]) => [Number(x), k]).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0] || [0, 0];
+    const L = l < 6 || n / plan.length < 0.6 ? 0 : l;
+    longueursLues.set(source, { n: source.length, L });
+    return L;
   }
 
+  // Le début des comptes qu'une case LIT : celui du compte choisi. (1.390.392) Le compte général du plan (436600 pour 4366) lit
+  // toute sa famille, comme avant d'être choisi : 436610 et 436620 y sont.
   const compteDuRole = (livre, role) => {
-    const p = (livre.plan || []).find(c => c.role === role);
-    return txt(p && p.compte) || COMPTES_FISCAUX[role] || '';
+    const p = (livre.plan || []).find(c => c.role === role), c = txt(p && p.compte), defaut = COMPTES_FISCAUX[role] || '';
+    return !c || (defaut && c.startsWith(defaut) && /^0*$/.test(c.slice(defaut.length))) ? defaut : c;
   };
-  // Le compte où une écriture préparée ÉCRIT ce rôle : celui que le cabinet a choisi, sinon au format du plan. Lire se
-  // fait par le début du compte (`compteDuRole`), qui prend tous les sous-comptes.
+  const estReuni = (e, comptes) => { const L = ((e && e.lignes) || []).filter(l => txt(l.compte)); return neTouchePasLesRoles(L, L.map(l => roleLu(l.compte, comptes))); };
+  // Le compte où une écriture préparée ÉCRIT ce rôle : celui de ce dossier (`compteDuDossier`).
   const compteAEcrire = (livre, role) => {
     const p = ((livre && livre.plan) || []).find(c => c.role === role);
-    return txt(p && p.compte) || (role === 'tvaAPayer' && compteAPayerDeLAnnee(livre)) || compteAuPlan(livre, COMPTES_FISCAUX[role] || '');
+    return txt(p && p.compte) || (role === 'tvaAPayer' && compteAPayerDeLAnnee(livre)) || compteDuDossier(livre, role).compte;
   };
   // (1.390.391) La TVA à payer reste au compte que le livre utilise déjà cette année : janvier écrit au 4365 et payé au 4365,
   // février partait au 436500, et les deux comptes restaient ouverts de chaque côté du bilan. La dernière écriture de
@@ -3575,10 +3741,19 @@
     const cCred = (c => (!c || (cDed && c.startsWith(cDed)) || (cColl && c.startsWith(cColl)) ? '' : c))(compteDuRole(livre, 'creditTva'));
     const comptes = { collectee: cColl, deductible: cDed, credit: cCred, aPayer: de('tvaAPayer'), timbre: de('timbre'), rsOperee: de('rsOperee'), rsSubie: de('rsSubie'), irpp: de('irpp'), fodec: de('fodec') };
     const roles = Object.entries(comptes).filter(([, c]) => c), vus = new Map();
+    // Hors de la liste des comptes : l'écriture qu'un miroir annule (`aJuger`), cherchée au premier miroir ; et le compte du
+    // crédit à reporter quand il est sous la TVA déductible (`rangeSousLaDeductible`).
+    let parId = null;
+    const sousDed = compteDuRole(livre, 'creditTva');
+    // (1.390.392, N43) Et le compte de SkanFact lui-même (4352, sans suite) : ce qu'il y a écrit avant que le dossier ait son compte
+    // (432100) reste de ce rôle, sinon un mois déjà déclaré changeait de chiffre.
+    const nus = new Map(Object.keys(comptes).map(r => [COMPTES_FISCAUX[{ collectee: 'tvaCollectee', deductible: 'tvaDeductible', credit: 'creditTva', aPayer: 'tvaAPayer' }[r] || r], r]));
     const roleDe = compte => {
-      if (!vus.has(compte)) vus.set(compte, (roles.filter(([, c]) => compte.startsWith(c)).sort((a, b) => b[1].length - a[1].length)[0] || [''])[0]);
+      if (!vus.has(compte)) vus.set(compte, (roles.filter(([, c]) => compte.startsWith(c)).sort((a, b) => b[1].length - a[1].length)[0] || [nus.get(compte) || ''])[0]);
       return vus.get(compte);
     };
+    Object.defineProperties(comptes, { jugees: { value: { declaration: new WeakMap(), virement: new WeakMap() } }, creditSous: { value: cDed && sousDed !== cDed && sousDed.startsWith(cDed) ? sousDed : '' }, roleDe: { value: roleDe },
+      originalDe: { value: e => (parId = parId || new Map((livre.ecritures || []).map(x => [x.id, x]))).get(e.contrepasseDe || e.extourneDe) } });
     return { comptes, lit: role => { const r = { tvaCollectee: 'collectee', tvaDeductible: 'deductible' }[role] || role; return compte => roleDe(txt(compte)) === r; } };
   }
 
@@ -3597,7 +3772,7 @@
       if (exclure && exclure(e)) return;
       let touche = false;
       (e.lignes || []).forEach(l => {
-        if (!txt(l.compte).startsWith(n) || (lit && !lit(l.compte))) return;
+        if (lit ? !lit(l.compte) : !txt(l.compte).startsWith(n)) return;
         touche = true;
         debit = round3(debit + num(l.debit));
         credit = round3(credit + num(l.credit));
@@ -3637,7 +3812,7 @@
         && !(e.lignes || []).some(l => /^4[01]/.test(txt(l.compte)));
       let touche = false;
       (e.lignes || []).forEach(l => {
-        if (!txt(l.compte).startsWith(n) || (lit && !lit(l.compte))) return;
+        if (lit ? !lit(l.compte) : !txt(l.compte).startsWith(n)) return;
         const naitre = creance ? num(l.debit) : num(l.credit);
         const solder = tresorerie ? 0 : (creance ? num(l.credit) : num(l.debit));
         if (!naitre && !solder) return;
@@ -3682,7 +3857,7 @@
   // se déclaraient « 0,000 · calculé ». SkanFact ne dit pas ce que c'est (aucune correspondance ne s'invente) : il le nomme,
   // et le comptable choisit le compte à lire. Un versement à l'État n'en est pas un, et l'impôt sur les bénéfices (431) n'a
   // pas sa place dans cette déclaration. `ouverture` : un crédit de TVA repris au compte de la collectée, que rien ne reporte.
-  const compteTfpFoprolos = livre => txt(((livre.plan || []).find(c => c.role === 'tfpFoprolos') || {}).compte) || COMPTES_PAIE.tfpFoprolos;
+  const compteTfpFoprolos = livre => lecteurDuRole(livre, 'tfpFoprolos').debut;
   const prefixesLus = livre => [...ROLES_DE_LA_DECLARATION.map(r => r[0]), 'irpp', 'fodec', ...Object.keys(CASES_A_VERIFIER)].map(r => compteDuRole(livre, r))
     .concat(compteTfpFoprolos(livre)).filter(Boolean);
   const horsDesCases = (lus, compte) => /^43/.test(compte) && !/^431/.test(compte) && !lus.some(p => compte.startsWith(p));
@@ -3692,7 +3867,7 @@
     (livre.ecritures || []).forEach(e => {
       if (e.statut === 'brouillard' || e.date > au) return;
       // (1.390.391) Le crédit rangé au 4364 par une OD ne se redemande pas : elle solde l'ouverture, quel que soit son journal.
-      if (e.journal === 'AN' || (estVirementDeTva(e, comptes) && !estEcritureDeclaration(e, comptes))) { (e.lignes || []).filter(l => txt(comptes.collectee) && txt(l.compte).startsWith(comptes.collectee)).forEach(l => noter(ouv, l)); return; }
+      if (e.journal === 'AN' || (estVirementDeTva(e, comptes) && !estEcritureDeclaration(e, comptes))) { if (!estReuni(e, comptes)) (e.lignes || []).filter(l => roleLu(l.compte, comptes) === 'collectee').forEach(l => noter(ouv, l)); return; }
       if (e.date < du || estEcritureDeclaration(e, comptes)) return;
       const L = e.lignes || [];
       if (L.some(l => /^5/.test(txt(l.compte))) && !L.some(l => /^4[01]/.test(txt(l.compte)))) return;
@@ -3710,15 +3885,109 @@
     return [...vus.values()].sort((a, b) => a.compte.localeCompare(b.compte));
   }
 
+  // (1.390.394, N49) Un mois DÉPOSÉ ne se réécrit pas (règle 10.14.0) : ses cases restent celles du dépôt. Ce qu'une pièce
+  // arrivée après lui change se déclare dans le premier mois pas encore déposé, nommé à part, et le crédit qu'on y reporte est
+  // celui qui a été déposé. La page d'avril montrait 419,013 DT de crédit d'avant pour 410,463 déposés, et 8,550 DT de TVA
+  // déductible de moins : le solde tombait juste, et les deux cases à recopier étaient fausses. Le délai et la case d'une TVA
+  // oubliée : À VÉRIFIER (docs/a-decider.md).
+  const CASES_EN_RETARD = ['tvaCollectee', 'tvaDeductible', 'timbre', 'fodec', 'retenuesOperees', 'irpp', 'tfp', 'foprolos'];
+  const montantDeCase = x => (x && x.montant != null && x.montant !== '' ? num(x.montant) : null);
+  // Les chiffres déposés d'un mois (`case => montant`) ; null sans dépôt, ou quand ils ne disent pas la TVA (un dépôt noté sans
+  // déclaration préparée ici) : ce qu'on ne sait pas ne change rien au calcul.
+  function chiffresDeposes(livre, periode) {
+    const d = (livre.declarations || []).find(x => x.periode === periode);
+    if (!d || !d.cases || !d.deposee || !d.deposee.le) return null;
+    const lu = k => montantDeCase(d.cases[k]);
+    lu.vide = k => k in d.cases && lu(k) === null; // déposée sans qu'elle se sache : la paie du mois attendait
+    return ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter'].every(k => lu(k) !== null) ? lu : null;
+  }
+  // Mois par mois, du début de l'exercice à `p` : le crédit qui y arrive (`depose` : celui du dépôt d'avant, quand le mois
+  // d'avant est déposé), et ce que les mois déjà déposés n'ont pas déclaré (`retard`, par case ; `deMois`, lesquels). `apres`
+  // est ce qui reste à déclarer une fois `p` déposé.
+  function suiteDesMois(livre, p, lecture) {
+    const { comptes, lit } = lecture, surDed = lit('deductible'), surCred = lit('credit'), parMois = new Map(), mois = new Map(), servis = new Set(), debut = txt(livre.exercice.du);
+    (livre.ecritures || []).forEach(e => {
+      const m = txt(e.date).slice(0, 7);
+      if (e.statut === 'brouillard' || e.date < debut || m > p) return;
+      if (!parMois.has(m)) parMois.set(m, []);
+      parMois.get(m).push(e);
+    });
+    const horsMois = e => estEcritureDeclaration(e, comptes) || e.journal === 'AN' || estVirementDeTva(e, comptes);
+    let credit = 0, depose = null, parDepot = false, retard = {}, concernes = [], flou = false, out = null;
+    const bouger = (k, v) => { const r = round3((retard[k] || 0) + v); if (Math.abs(r) < 0.0005) delete retard[k]; else retard[k] = r; };
+    // Une pièce entrée depuis le dépôt, ou un compte que la déclaration ne lisait pas encore : la ligne ne dit que ce qui est sûr.
+    const saisi = pm => { const le = Date.parse(txt((livre.declarations || []).find(x => x.periode === pm).deposee.le).slice(0, 10) + 'T00:00:00Z') - 3600000;
+      return !Number.isFinite(le) || (parMois.get(pm) || []).some(e => !horsMois(e) && !(Number(e.valideeLe) < le)); };
+    const etat = () => ({ retard: { ...retard }, deMois: flou ? [] : [...concernes], saisi: flou || concernes.some(saisi) });
+    let y = Number(debut.slice(0, 4)), m = Number(debut.slice(5, 7));
+    for (let n = 0; n < 24; n++) {
+      const pm = `${y}-${String(m).padStart(2, '0')}`, L = parMois.get(pm) || [], lu = chiffresDeposes(livre, pm);
+      if (pm > p) break;
+      const apport = L.reduce((t, e) => round3(t + creditApporte(e, comptes, lit)), 0), entree = round3(credit + apport);
+      L.filter(e => e.journal === 'AN' || !horsMois(e)).forEach(e => (e.lignes || []).forEach(l => { if (surDed(l.compte)) servis.add(txt(l.compte)); }));
+      L.forEach(e => (e.lignes || []).forEach(l => { if (surCred(l.compte)) servis.add(txt(l.compte)); }));
+      if (pm === p) out = { credit: entree, depose: depose === null ? null : round3(depose + apport), parDepot, mois, ...etat() };
+      if (pm === p && !lu) break;
+      const c = declarationMensuelle({ ...livre, ecritures: L.filter(e => !horsMois(e)) }, pm, { lecture, propre: true }).cases;
+      if (lu) {
+        // Ce que ce dépôt a repris des mois d'avant lui ; puis ce qui lui est arrivé, à lui, depuis.
+        let ecart = round3(entree - lu('creditReporte')), repris = false;
+        CASES_EN_RETARD.forEach(k => { const v = lu(k + 'Retard'); if (v) { bouger(k, -v); repris = true; } });
+        // Un dépôt d'avant cette règle comptait cette TVA dans son crédit reporté : elle est déclarée.
+        if (ecart < 0 && retard.tvaDeductible > 0) { const v = Math.min(-ecart, retard.tvaDeductible); bouger('tvaDeductible', -v); ecart = round3(ecart + v); repris = true; }
+        if (!Object.keys(retard).length) { concernes = []; flou = false; } else if (repris) flou = true;
+        CASES_EN_RETARD.forEach(k => {
+          const a = lu(k), b = montantDeCase(c[k]);
+          if (a === null || b === null || Math.abs(round3(b - a + (lu(k + 'Retard') || 0))) < 0.0005) return;
+          bouger(k, round3(b - a + (lu(k + 'Retard') || 0)));
+          if (!concernes.includes(pm)) concernes.push(pm);
+        });
+        depose = lu('creditAReporter'); credit = round3(depose + ecart); parDepot = true;
+        mois.set(pm, { collectee: lu('tvaCollectee'), net: lu('netAPayer'), servis: [...servis] });
+      } else {
+        // Un crédit retiré après avoir servi (son rangement contre-passé) laisse un manque : le crédit suivant le comble,
+        // comme sur les comptes, et le remettre ne le compte pas deux fois.
+        const collectee = round3(c.tvaCollectee.montant + (retard.tvaCollectee || 0)), net = round3(collectee - c.tvaDeductible.montant - (retard.tvaDeductible || 0) - Math.max(0, entree));
+        if (Object.keys(retard).length) mois.set(pm, { collectee, net: Math.max(0, net) });
+        credit = round3(Math.min(0, entree) + Math.max(0, -net));
+        depose = null; retard = {}; concernes = []; flou = false;
+      }
+      if (pm === p) { out.apres = etat(); break; }
+      if (++m > 12) { m = 1; y++; }
+    }
+    return out || { credit: 0, depose: null, parDepot: false, mois, retard: {}, deMois: [] };
+  }
+  // Où se déclare ce qui est arrivé à un mois après son dépôt : `ou`, le premier mois pas encore déposé ('' quand l'exercice
+  // l'est en entier) ; `dans`, le mois déposé depuis qui l'a déjà repris. `reste` : il est encore à déclarer.
+  function ouSeDeclare(livre, p, lecture) {
+    const fin = txt(livre.exercice.au).slice(0, 7), suivant = x => (x.slice(5) === '12' ? `${Number(x.slice(0, 4)) + 1}-01` : `${x.slice(0, 5)}${String(Number(x.slice(5)) + 1).padStart(2, '0')}`);
+    let m = p, dans = '', lu = chiffresDeposes(livre, m);
+    while (lu && m <= fin) {
+      m = suivant(m); lu = m <= fin ? chiffresDeposes(livre, m) : null;
+      if (lu && CASES_EN_RETARD.some(k => lu(k + 'Retard'))) dans = m;
+    }
+    const s = suiteDesMois(livre, m > fin ? fin : m, lecture), reste = Object.keys((m > fin ? s.apres || s : s).retard).length > 0;
+    return { reste, ou: reste && m <= fin ? m : '', dans: reste ? '' : dans };
+  }
+  // « de janvier à mars », « de janvier et mars », « des mois déjà déposés » (quand un dépôt en a déjà repris une partie).
+  function moisEnRetard(liste) {
+    const L = [...(liste || [])].sort(), nom = m => fmtMois(m).split(' ')[0], rang = m => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
+    if (!L.length) return 'des mois déjà déposés';
+    if (L.length === 1) return deMois(nom(L[0]));
+    const suivis = L.every((m, i) => !i || rang(m) === rang(L[i - 1]) + 1);
+    return suivis && L.length > 2 ? `${deMois(nom(L[0]))} à ${nom(L[L.length - 1])}` : `${deMois(L.slice(0, -1).map(nom).join(', '))} et ${nom(L[L.length - 1])}`;
+  }
+
   // La déclaration d'une période, DÉDUITE des écritures validées. Rien ne se saisit : un chiffre
-  // saisi à côté d'un livre est un chiffre qui finira par le contredire.
+  // saisi à côté d'un livre est un chiffre qui finira par le contredire. `propre` : les seules cases que les pièces du mois
+  // remplissent (`suiteDesMois` les compare au dépôt).
   function declarationMensuelle(livre, periode, opts) {
     const o = opts || {};
     const p = txt(periode);
     if (!/^\d{4}-\d{2}$/.test(p)) return { ok: false, motif: 'La période d\'une déclaration mensuelle s\'écrit AAAA-MM.' };
     const du = p + '-01';
     const au = p + '-' + String(new Date(Date.UTC(Number(p.slice(0, 4)), Number(p.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0');
-    const { comptes, lit } = comptesDeLaDeclaration(livre), cColl = comptes.collectee, cDed = comptes.deductible, cCred = comptes.credit;
+    const lecture = o.lecture || comptesDeLaDeclaration(livre), { comptes, lit } = lecture, cColl = comptes.collectee, cDed = comptes.deductible, cCred = comptes.credit;
     // L'écriture de déclaration du mois — la nôtre ou celle que le client a déjà passée dans ses
     // propres livres — ne compte PAS dans ce qu'elle déclare : elle solde ce qu'on est en train de
     // lire. L'inclure ferait afficher zéro sur un mois plein.
@@ -3734,8 +4003,14 @@
     const horsMois = e => horsDeclaration(e) || ouverture(e) || estVirementDeTva(e, comptes);
     const mColl = mouvementCompte(livre, cColl, du, au, horsMois, lit('collectee'));
     const mDed = mouvementCompte(livre, cDed, du, au, horsMois, lit('deductible'));
-    const collectee = round3(mColl.credit - mColl.debit);
-    const deductible = round3(mDed.debit - mDed.credit);
+    // (1.390.394, N49) Ce que les mois déjà déposés n'ont pas déclaré entre ici, dans le premier mois pas encore déposé ; une
+    // fois celui-ci déposé, c'est ce que son dépôt en a repris.
+    const depot = o.propre ? null : chiffresDeposes(livre, p);
+    const suite = o.propre ? { credit: 0, depose: null, parDepot: false, retard: {}, deMois: [], mois: new Map() } : suiteDesMois(livre, p, lecture);
+    const retard = depot ? Object.fromEntries(CASES_EN_RETARD.map(k => [k, depot(k + 'Retard')]).filter(x => x[1])) : suite.retard;
+    const enPlus = k => retard[k] || 0;
+    const collectee = round3(mColl.credit - mColl.debit + enPlus('tvaCollectee'));
+    const deductible = round3(mDed.debit - mDed.credit + enPlus('tvaDeductible'));
     // Le crédit REPORTÉ, c'est ce que le 4366 portait encore la veille — jamais un chiffre saisi.
     // Une déclaration isolée qui l'ignore donne un net faux, et c'est le défaut que `vatChain`
     // corrigeait déjà côté entreprise en 3.1.0. Ce qu'il portait « la veille » du 1er janvier, c'est
@@ -3746,41 +4021,40 @@
     };
     // (1.390.391) Un crédit repris au compte de la collectée (436700) et rangé au 4364 dans le mois, même par une OD, est du
     // crédit d'avant : hors de l'activité du mois, il n'entrait nulle part, et janvier faisait payer 161,968 DT.
-    const avant = porte(e => e.date < du || ouverture(e) || (estVirementDeTva(e, comptes) && !horsDeclaration(e)));
+    const apport = (livre.ecritures || []).reduce((t, e) => (e.statut === 'brouillard' || e.date < du || e.date > au ? t : round3(t + creditApporte(e, comptes, lit))), 0);
+    // Une déclaration annulée et son miroir ne comptent ni l'un ni l'autre : annulée le 30 avril et refaite au 31 janvier,
+    // celle de janvier se lisait deux fois jusqu'en avril.
+    const annulee = e => horsDeclaration(e) && (e.statut === 'contrepassee' || (e.contrepasseDe && aJuger(e, comptes) !== e));
+    const avant = round3(porte(e => e.date < du && !annulee(e)) + apport);
     // 1.350.0 — Lire le crédit sur le 4366 suppose que chaque mois précédent a passé son écriture de déclaration : c'est
     // elle qui retire du 4366 la TVA déductible déjà imputée. Sans elle, le compte garde toute la TVA déductible depuis
     // janvier, et la case annonçait un « crédit du mois précédent » que l'entreprise n'a jamais eu — un chiffre que le
     // comptable recopie sur le portail (2 505,389 DT sur la boulangerie de l'exemple, dont chaque mois était à payer).
     // Le signe qui ne trompe pas : la TVA collectée n'est pas soldée à l'ouverture du mois. Alors le report se refait
     // par l'enchaînement des déclarations (la règle de `vatChain`, 3.1.0), mois par mois, et la case le DIT.
-    const collAvant = mouvementCompte(livre, cColl, livre.exercice.du, au, e => !(e.date < du), lit('collectee'));
+    // (1.390.392) Un crédit repris à ce compte et pas encore rangé n'est pas un mois sans déclaration : il se dit à part.
+    const soldeCollectee = garde => { const x = mouvementCompte(livre, cColl, livre.exercice.du, au, e => !(e.date < du && garde(e)), lit('collectee')); return round3(x.credit - x.debit); };
+    const collAvant = round3(soldeCollectee(e => !annulee(e)) - Math.min(0, soldeCollectee(e => ouverture(e) || (estVirementDeTva(e, comptes) && !horsDeclaration(e)))));
     // (1.390.391) Ou un mois sans vente dont les avoirs des fournisseurs l'emportent : sa TVA à payer, pas encore écrite, se
-    // retranchait du crédit du mois suivant.
-    const portee = tvaPorteeAvant(livre, p), collOuverte = Math.abs(round3(collAvant.credit - collAvant.debit)) > 0.0005;
+    // retranchait du crédit du mois suivant. (1.390.394) La TVA collectée arrivée après un dépôt n'en est pas un : ce mois-ci
+    // la déclare.
+    const portee = o.propre ? { portes: new Map(), avoirsDus: false } : tvaPorteeAvant(livre, p, suite, lecture), collOuverte = Math.abs(round3(collAvant - (suite.retard.tvaCollectee || 0))) > 0.0005;
     const nonSolde = collOuverte || portee.avoirsDus;
-    const enchainement = () => {
-      let r = Math.max(0, porte(ouverture));
-      let y = Number(txt(livre.exercice.du).slice(0, 4)), m = Number(txt(livre.exercice.du).slice(5, 7));
-      for (let k = 0; k < 24 && `${y}-${String(m).padStart(2, '0')}` < p; k++) {
-        const pm = `${y}-${String(m).padStart(2, '0')}`;
-        const fin = pm + '-' + String(new Date(Date.UTC(y, m, 0)).getUTCDate()).padStart(2, '0');
-        const c1 = mouvementCompte(livre, cColl, pm + '-01', fin, horsMois, lit('collectee'));
-        const d1 = porte(e => e.date >= pm + '-01' && e.date <= fin && !horsDeclaration(e) && !ouverture(e));
-        r = Math.max(0, round3(-(round3(c1.credit - c1.debit) - d1 - r)));
-        if (++m > 12) { m = 1; y++; }
-      }
-      return r;
-    };
-    const reporte = nonSolde ? enchainement() : Math.max(0, avant);
+    // (1.390.394, N49) Un mois d'avant déposé : le crédit reporté est celui de son dépôt. Et sur un mois déposé avant cette
+    // règle, la TVA arrivée après un dépôt a été comptée dans ce crédit : elle y reste.
+    const attendu = depot && suite.depose !== null ? suite.depose : suite.credit;
+    const compte = depot ? Math.min(Math.max(0, round3(depot('creditReporte') - Math.max(0, attendu))), Math.max(0, suite.retard.tvaDeductible || 0)) : 0;
+    const reporte = Math.max(0, suite.parDepot || nonSolde ? round3(Math.max(0, attendu) + compte) : avant);
     // (1.390.264, essai en production « Cabinet » n° 12) La note tenait en quatre lignes : une suffit à dire pourquoi la case n'est pas à zéro.
-    const noteReport = nonSolde
+    const noteReport = nonSolde && suite.depose === null
       ? `Recalculé mois par mois : les mois d'avant n'ont pas leur écriture de déclaration${collOuverte ? ` (${cColl} non soldé au ${du.slice(8, 10)}/${du.slice(5, 7)}/${du.slice(0, 4)})` : ''}.`
-      : '';
+      : !depot && suite.depose === reporte && !apport && Object.keys(retard).length ? 'Celui de la déclaration déposée le mois d\'avant.' : '';
     const net = round3(collectee - deductible - reporte);
     const retenu = (role, sens) => retenuDuMois(livre, comptes[role], du, au, horsMois, lit(role), sens);
     const timbre = retenu('timbre'), rsOp = retenu('rsOperee'), rsSub = retenu('rsSubie', 'creance'), irpp = retenu('irpp');
     // (1.155.0) La FODEC collectée du mois : ce que son compte a reçu. Seul un fabricant en a ; à zéro, la case se tait.
     const fodec = retenu('fodec');
+    [['timbre', timbre], ['retenuesOperees', rsOp], ['fodec', fodec]].forEach(([k, x]) => { x.v = round3(x.v + enPlus(k)); });
 
     // Le détail par TAUX ne s'invente pas : il demande un sous-compte de TVA collectée par taux.
     // Quand le plan n'en a qu'un, on le DIT au lieu de rendre un tableau à une ligne qui laisserait
@@ -3855,7 +4129,7 @@
           cases[k] = { ...caseInconnue(`La paie de ce mois n'a pas encore d'écriture validée : ${nomTaxe[k]} se lira sur ses bulletins dès qu'elle le sera.`), attente: 'paie' };
           return;
         }
-        const porte = retenuDuMois(livre, cTfp, du, au, horsMois);
+        const porte = retenuDuMois(livre, cTfp, du, au, horsMois, lecteurDuRole(livre, 'tfpFoprolos').lit);
         if (porte.v) {
           // (1.390.243, essai A) Leur SOMME, elle, se sait : le formulaire la compte dans son total (`ensemble`), sur une
           // ligne qui dit qu'elle porte les deux. Sans elle, le total de la déclaration perdait 139,500 DT par mois, et la
@@ -3874,6 +4148,20 @@
       }
       cases[k] = caseInconnue(CASES_A_VERIFIER[k]);
     });
+    if (o.propre) return { ok: true, cases };
+    // (1.390.394, N49) La part des mois déjà déposés se garde avec la case (« …Retard ») : le formulaire la nomme, et le dépôt
+    // dit ce qu'il a repris. Une case qui ne se sait pas encore (la paie au brouillard) ne reprend rien.
+    CASES_EN_RETARD.filter(k => enPlus(k) && cases[k].montant != null).forEach(k => {
+      if (['irpp', 'tfp', 'foprolos'].includes(k)) cases[k] = { ...cases[k], montant: round3(cases[k].montant + enPlus(k)) };
+      cases[k + 'Retard'] = caseDe(enPlus(k), []);
+    });
+    // Un mois déposé montre ce qui a été DÉPOSÉ ; ce que le livre donnerait aujourd'hui (`calcul`) ne sert qu'à dire l'écart.
+    const calcul = { ...cases };
+    if (depot) Object.keys(cases).forEach(k => {
+      const v = depot(k);
+      if (v !== null) cases[k] = { ...cases[k], montant: round3(v) };
+      else if (depot.vide(k) && cases[k].montant != null) cases[k] = { ...cases[k], ...caseInconnue('Elle n\'était pas connue au dépôt.') };
+    });
 
     // L'écriture de déclaration DÉJÀ passée sur ce mois, quelle que soit sa pièce : c'est elle qui
     // éteint le bouton « Écrire l'écriture du mois ». La repasser compterait la TVA deux fois.
@@ -3888,8 +4176,26 @@
     // (1.390.88, CALCC-8) Ce que CHAQUE compte de TVA collectée a reçu ce mois-ci (le compte du rôle et ses sous-comptes
     // par taux) : l'écriture du mois solde chacun, sinon les 4367x restent créditeurs et le 4367 débiteur — rangés de
     // part et d'autre du bilan, une créance qui n'existe pas.
-    const collecteeParCompte = Object.values(mColl.sous).map(x => ({ compte: x.compte, montant: round3(x.credit - x.debit) }))
-      .filter(x => Math.abs(x.montant) >= 0.0005).sort((a, b) => a.compte.localeCompare(b.compte));
+    // (1.390.394, N49) Avec ce que les mois déjà déposés ont laissé sur chaque compte : l'écriture du premier mois ouvert le solde.
+    // Un mois déposé, lui, ne solde que ce qu'il a déposé.
+    const parCompteDu = (role, k, duMoisSeul) => {
+      const somme = L => round3(L.reduce((t, x) => t + x.montant, 0)), propres = Object.entries(duMoisSeul).map(([compte, montant]) => ({ compte, montant: round3(montant) })).filter(x => Math.abs(x.montant) >= 0.0005);
+      const total = cases[k].montant || 0, ecart = round3(total - somme(propres));
+      if (Math.abs(ecart) < 0.0005) return propres.sort((a, b) => a.compte.localeCompare(b.compte));
+      const reste = {}, ajouter = (e, s) => (e.lignes || []).forEach(l => { const c = txt(l.compte); if (lit(role)(c)) reste[c] = round3((reste[c] || 0) + s * (num(l.credit) - num(l.debit))); });
+      // Déposé et écrit : les comptes de son écriture. Pas encore déposé : ce que les comptes portent la veille.
+      if (depot) duMois.forEach(e => ajouter(e, -1));
+      else (livre.ecritures || []).filter(e => e.date < du && !ouverture(e) && (e.statut !== 'brouillard' || horsDeclaration(e)) && (horsDeclaration(e) || !estVirementDeTva(e, comptes))).forEach(e => ajouter(e, 1));
+      const L = Object.entries(reste).map(([compte, montant]) => ({ compte, montant })).filter(x => x.montant);
+      const autres = depot && Math.abs(round3(somme(L) - total)) < 0.0005 ? L : null;
+      if (autres) return autres.sort((a, b) => a.compte.localeCompare(b.compte));
+      const ajout = !depot && Math.abs(round3(somme(L) - ecart)) < 0.0005 ? L
+        : [{ compte: (propres.slice().sort((a, b) => Math.abs(b.montant) - Math.abs(a.montant))[0] || { compte: compteAEcrire(livre, { collectee: 'tvaCollectee' }[role] || role) }).compte, montant: ecart }];
+      const tous = new Map(propres.map(x => [x.compte, x.montant]));
+      ajout.forEach(x => tous.set(x.compte, round3((tous.get(x.compte) || 0) + x.montant)));
+      return [...tous].map(([compte, montant]) => ({ compte, montant })).filter(x => Math.abs(x.montant) >= 0.0005).sort((a, b) => a.compte.localeCompare(b.compte));
+    };
+    const collecteeParCompte = parCompteDu('collectee', 'tvaCollectee', Object.fromEntries(Object.values(mColl.sous).map(x => [x.compte, x.credit - x.debit])));
     // (1.390.385, N33) Et chaque compte qui PORTE de la TVA déductible, du crédit reporté, du timbre, des retenues ou de la
     // FODEC : l'écriture créditait le 4366 d'un dossier dont les achats sont au 436600, et le bilan gonflait des deux côtés.
     const enListe = sous => Object.entries(sous).map(([compte, montant]) => ({ compte, montant: round3(montant) }))
@@ -3904,12 +4210,17 @@
     const portent = {
       deductible: enListe(soldesDe(cDed, 'deductible')),
       reporte: [...reportes.filter(x => !lit('credit')(x.compte)), ...reportes.filter(x => lit('credit')(x.compte))],
-      timbre: enListe(timbre.sous), rsOperee: enListe(rsOp.sous), fodec: enListe(fodec.sous)
+      timbre: parCompteDu('timbre', 'timbre', timbre.sous), rsOperee: parCompteDu('rsOperee', 'retenuesOperees', rsOp.sous), fodec: parCompteDu('fodec', 'fodec', fodec.sous)
     };
     // (CALCC-5) Les sous-comptes de TVA collectée que le PLAN tient (pas seulement ceux du mois).
     const sousDuPlan = (livre.plan || []).filter(x => txt(x.compte) !== cColl && txt(x.compte).startsWith(cColl) && cColl).length;
-    const out = { ok: true, type: 'mensuelle', periode: p, du, au, cases, parTaux, collecteeParCompte, portent, sousDuPlan, comptes, ecritureExistante: existante ? existante.id : '', ecritureAuBrouillard: auBrouillard ? auBrouillard.id : '' };
+    const out = { ok: true, type: 'mensuelle', periode: p, du, au, cases, calcul, retard: { cases: retard, deMois: suite.deMois, saisi: suite.saisi !== false },
+      parTaux: parTaux && (depot || enPlus('tvaCollectee')) ? collecteeParCompte.filter(x => x.compte !== cColl) : parTaux, collecteeParCompte, portent, sousDuPlan, comptes, ecritureExistante: existante ? existante.id : '', ecritureAuBrouillard: auBrouillard ? auBrouillard.id : '' };
     out.comptesNonLus = comptesNonLus(livre, du, au, comptes);
+    out.enAttente = depot && suite.apres ? suite.apres.retard : {}; // ce qui reste à déclarer une fois ce mois déposé
+    out.servis = (suite.mois.get(p) || {}).servis || null;
+    out.repris = creditsRepris(livre, out);
+    Object.defineProperty(out, 'decouverts', { value: portee.decouverts });
     out.lus = Object.fromEntries(Object.entries(ROLE_CASE).map(([k, [role]]) => [k, compteDuRole(livre, role)]));
     // 10.14.0 — ce qui MANQUE à l'écriture passée (une pièce saisie après elle), et ce qui sépare les
     // chiffres préparés de ceux du livre. Les deux se lisent ici, pas dans l'écran : c'est la même
@@ -3925,7 +4236,9 @@
     }));
     const posee = (livre.declarations || []).find(x => x.periode === p) || null;
     out.ecart = ecartDeclaration(posee, out);
-    out.controles = controlesDeclaration(livre, p, { ...cases, au, comptes, existante, passees: duMois, auBrouillard, complement: out.complement, reclasser, posee, ecart: out.ecart }, o);
+    // Ce qui est arrivé à un mois déposé : où cela se déclare, ou s'est déjà déclaré.
+    out.apresDepot = depot && out.ecart.some(x => CASES_EN_RETARD.includes(x.cle) && x.avant !== null && x.maintenant !== null) ? ouSeDeclare(livre, p, lecture) : null;
+    out.controles = controlesDeclaration(livre, p, { ...cases, au, comptes, repris: out.repris, enAttente: out.enAttente, apresDepot: out.apresDepot, existante, passees: duMois, auBrouillard, complement: out.complement, reclasser, posee, ecart: out.ecart }, o);
     // 10.14.1 — un mois sans TVA n'a pas d'écriture à passer : le bouton vert « Écrire l'écriture du
     // mois » l'apprenait par un refus rouge APRÈS le clic. La réponse vit ici, construite par la MÊME
     // fonction que celle qui écrira (`ecritureDeclaration`) : le bouton s'éteint en le disant, et le
@@ -3999,6 +4312,13 @@
     const c = decl.cases;
     const p = decl.periode;
     const m = k => (c[k] && c[k].montant != null ? c[k].montant : null);
+    // (1.390.394, N49) Ce que les mois déjà déposés n'ont pas déclaré, sur sa ligne à lui : comprise dans la case quand le
+    // portail n'en a qu'une (« Dont… »), à côté d'elle quand la rubrique s'additionne.
+    const plus = k => m(k + 'Retard') || 0, quels = moisEnRetard((decl.retard || {}).deMois);
+    const NOMS_RETARD = { tvaCollectee: ['Dont la TVA', 'e'], tvaDeductible: ['Dont la TVA', 'e'], timbre: ['Dont le timbre', ''], fodec: ['Dont la FODEC', 'e'],
+      retenuesOperees: ['Retenues', 'es'], irpp: ['Retenues sur les salaires', 'es'], tfp: ['TFP', 'e'], foprolos: ['FOPROLOS', ''] };
+    const enRetard = k => (plus(k) ? [ligne({ cle: k + 'Retard', libelle: `${NOMS_RETARD[k][0]} ${quels}, ${plus(k) < 0 ? 'corrigé' : decl.retard && decl.retard.saisi === false ? 'compté' : 'saisi'}${NOMS_RETARD[k][1]} après le dépôt`, montant: plus(k),
+      note: `Un mois déposé ne se réécrit pas : ce qui s'y ajoute se déclare dans le premier mois pas encore déposé. Le délai et la case : ${A_VERIFIER}.` })] : []);
     // Les bulletins du mois ÉCRITS : c'est eux qui séparent l'IRPP de la contribution sociale (le
     // 4321 les porte ensemble) et qui donnent la BASE de la TFP et du FOPROLOS — celle que le calcul
     // a réellement prise, pas une base refaite à côté.
@@ -4013,7 +4333,7 @@
 
     // 1. La retenue à la source.
     const rs = [];
-    const irpp = c.irpp || {};
+    const irpp = c.irpp && c.irpp.montant != null ? { ...c.irpp, montant: round3(c.irpp.montant - plus('irpp')) } : c.irpp || {};
     if (irpp.montant == null) {
       rs.push(ligne({ cle: 'rs1', ref: 'Lignes 1 et 3', libelle: 'Salaires : IRPP et contribution sociale solidaire', motif: irpp.motif || '', attente: irpp.attente || '' }));
     } else if (bulletins.length && Math.abs(round3(somme('irpp') + somme('css')) - irpp.montant) < 0.0005) {
@@ -4024,8 +4344,9 @@
       rs.push(ligne({ cle: 'rs1', ref: 'Lignes 1 et 3', libelle: 'Salaires : IRPP et contribution sociale solidaire, ensemble', montant: irpp.montant, source: 'irpp',
         note: `Le compte ${compteDuRole(livre, 'irpp')} les porte ensemble : leur répartition entre la ligne 1 et la ligne 3 se lit sur les bulletins du client.` }));
     }
-    if (m('retenuesOperees')) {
-      rs.push(ligne({ cle: 'rsAutres', ref: 'Lignes 4 à 31', libelle: 'Autres retenues opérées (honoraires, loyers, achats de 1 000 DT et plus…)', montant: m('retenuesOperees'), source: 'retenuesOperees',
+    const autres = round3((m('retenuesOperees') || 0) - plus('retenuesOperees'));
+    if (autres) {
+      rs.push(ligne({ cle: 'rsAutres', ref: 'Lignes 4 à 31', libelle: 'Autres retenues opérées (honoraires, loyers, achats de 1 000 DT et plus…)', montant: autres, source: 'retenuesOperees',
         note: 'Ce livre ne dit pas le taux de chaque retenue : le total se répartit sur le portail, ligne par ligne, selon la nature du paiement.' }));
     }
     // Rien de retenu ce mois (aucun salaire, aucune retenue opérée) : la rubrique le DIT, avec son
@@ -4042,6 +4363,7 @@
     } else if (!rs.length && (livre.ecritures || []).some(e => e.statut === 'brouillard' && e.date >= decl.du && e.date <= decl.au)) {
       rs.push(ligne({ cle: 'rs0', libelle: 'Aucune retenue dans les pièces validées de ce mois', montant: 0, caseCopie: 'Retenue à la source' }));
     } else if (!rs.length) rs.push(ligne({ cle: 'rs0', libelle: 'Aucune retenue ce mois : ni salaire, ni honoraires, loyers ou achats retenus', montant: 0, caseCopie: 'Retenue à la source' }));
+    rs.push(...enRetard('irpp'), ...enRetard('retenuesOperees'));
     // 2 et 3. La TFP et le FOPROLOS, avec leur base quand les bulletins la donnent.
     // (1.390.243) Le 4335 porte la TFP et le FOPROLOS ENSEMBLE, sans bulletin pour les séparer : une ligne pour les deux,
     // dans le total ; le FOPROLOS renvoie à elle au lieu de dire « à vérifier » une seconde fois.
@@ -4052,14 +4374,14 @@
         note: `Le compte ${ens.compte} les porte ensemble : leur répartition entre la TFP et le FOPROLOS se lit sur les bulletins du client. ${A_VERIFIER}.` })];
       if (ens && k === 'foprolos') return [ligne({ cle: k, libelle: 'Compris avec la TFP, ligne au-dessus', motif: `Le compte ${ens.compte} porte les deux ensemble.` })];
       if (x.montant == null) return [ligne({ cle: k, libelle: 'Base : la masse salariale du mois', motif: x.motif || '', attente: x.attente || '' })];
-      return [ligne({ cle: k, libelle: 'Base : la masse salariale du mois', base: bulletins.length ? somme('cnssBase') : null, taux: tauxDe(champTaux), montant: x.montant, source: k })];
+      return [ligne({ cle: k, libelle: 'Base : la masse salariale du mois', base: bulletins.length ? somme('cnssBase') : null, taux: tauxDe(champTaux), montant: round3(x.montant - plus(k)), source: k }), ...enRetard(k)];
     };
     // 4. La TVA, dans l'ordre du formulaire : ce qui est dû (I), ce qui se déduit (II), le report.
     const tva = [
       ligne({ cle: 'tvaI', ref: 'I', libelle: 'TVA due sur le chiffre d\'affaires', montant: m('tvaCollectee'), source: 'tvaCollectee',
-        note: decl.parTaux ? '' : noteTauxUnique(decl) }),
+        note: decl.parTaux ? '' : noteTauxUnique(decl) }), ...enRetard('tvaCollectee'),
       ligne({ cle: 'tvaII', ref: 'II', libelle: 'TVA déductible sur les achats', montant: m('tvaDeductible'), source: 'tvaDeductible',
-        note: 'Répartie sur le portail entre immeubles, équipements et autres achats, locaux ou importés : ce livre ne porte pas cette catégorie.' }),
+        note: 'Répartie sur le portail entre immeubles, équipements et autres achats, locaux ou importés : ce livre ne porte pas cette catégorie.' }), ...enRetard('tvaDeductible'),
       ligne({ cle: 'tvaReport', libelle: 'Crédit du mois précédent', montant: m('creditReporte'), source: 'creditReporte', note: (c.creditReporte || {}).note || '' }),
       m('creditAReporter') > 0
         ? ligne({ cle: 'tvaSolde', libelle: 'Solde : crédit à reporter', montant: m('creditAReporter'), source: 'creditAReporter' })
@@ -4071,14 +4393,14 @@
     R('tfp').lignes = taxe('tfp', 'tfpRate');
     R('foprolos').lignes = taxe('foprolos', 'foprolosRate');
     R('tva').lignes = tva;
-    R('timbre').lignes = [ligne({ cle: 'timbre', libelle: 'Droit de timbre sur les factures', montant: m('timbre'), source: 'timbre' })];
+    R('timbre').lignes = [ligne({ cle: 'timbre', libelle: 'Droit de timbre sur les factures', montant: m('timbre'), source: 'timbre' }), ...enRetard('timbre')];
     R('tcl').lignes = [ligne({ cle: 'tcl', libelle: 'Taxe sur les établissements (TCL)', motif: MOTIF_TCL })];
     // (1.155.0) La FODEC, pour un fabricant seulement : la rubrique n'existe que quand le mois en a collecté.
-    const avecFodec = m('fodec') > 0;
+    const avecFodec = m('fodec') > 0 || !!plus('fodec');
     if (avecFodec) {
       rubriques.splice(rubriques.findIndex(r => r.id === 'timbre'), 0, { id: 'fodec', titre: 'FODEC', ar: '', lignes: [
         ligne({ cle: 'fodec', libelle: 'FODEC sur les ventes de produits fabriqués', montant: m('fodec'), source: 'fodec',
-          note: 'La ligne du formulaire et le taux sont ' + A_VERIFIER + '.' })] });
+          note: 'La ligne du formulaire et le taux sont ' + A_VERIFIER + '.' }), ...enRetard('fodec')] });
     }
 
     // Le récapitulatif : une ligne par taxe, comme la dernière page du formulaire. Ce qui ne se
@@ -4111,13 +4433,13 @@
   // sa pièce nomme (« n° 12 »), sinon celle de la même pièce, sinon une autre. Cherchée au premier 471 et à son libellé, la
   // seconde ligne d'une écriture ne se proposait plus, et une imputation renommée se reproposait. Un compte soldé n'attend rien.
   function lignesEnAttente(livre, compte) {
-    const debut = txt(compte) || '471', L = [];
+    const lit = txt(compte) ? c => c.startsWith(txt(compte)) : lecteurDuRole(livre, 'attente').lit, L = [];
     (livre && livre.ecritures || []).forEach(e => {
       if (e.statut === 'contrepassee' || e.contrepasseDe) return;
       const caisse = (e.lignes || []).some(l => /^5/.test(txt(l.compte)));
       (e.lignes || []).forEach((ligne, rang) => {
         const montant = round3(num(ligne.debit) - num(ligne.credit));
-        if (txt(ligne.compte).startsWith(debut) && montant && !ligne.lettre) L.push({ e, ligne, rang, montant, caisse, sortie: false });
+        if (lit(txt(ligne.compte)) && montant && !ligne.lettre) L.push({ e, ligne, rang, montant, caisse, sortie: false });
       });
     });
     if (Math.abs(L.reduce((t, x) => round3(t + x.montant), 0)) < 0.0005) return [];
@@ -4157,7 +4479,7 @@
       id: 'brouillard', ok: !brouillards.length,
       detail: brouillards.length ? `${plFr(brouillards.length, 'pièce')} encore en brouillard sur ce mois : ${brouillards.length > 1 ? 'elles n\'entrent' : 'elle n\'entre'} dans aucun chiffre de cette déclaration.` : ''
     });
-    const attente = mouvementCompte(livre, txt(o.compteAttente) || '471', livre.exercice.du, au);
+    const lecAttente = lecteurDuRole(livre, 'attente'), attente = mouvementCompte(livre, lecAttente.debut, livre.exercice.du, au, null, lecAttente.lit);
     const solde471 = round3(attente.debit - attente.credit);
     out.push({
       id: 'attente', ok: solde471 === 0,
@@ -4174,9 +4496,12 @@
     // tant qu'elle n'est pas passée, la TVA du mois n'est écrite nulle part. Ce contrôle-là dit
     // exactement ce qu'il reste à faire, alors qu'un contrôle sur le report de crédit dirait la
     // même chose d'une façon que personne ne sait traduire en geste.
-    const cColl = (cases.comptes && cases.comptes.collectee) || compteDuRole(livre, 'tvaCollectee');
-    const cDed = (cases.comptes && cases.comptes.deductible) || compteDuRole(livre, 'tvaDeductible');
-    const soldeColl = (() => { const m = mouvementCompte(livre, cColl, livre.exercice.du, au); return round3(m.credit - m.debit); })();
+    const lus = cases.comptes || comptesDeLaDeclaration(livre).comptes, cColl = lus.collectee, litCase = r => c => roleLu(c, lus) === r;
+    const cDed = lus.deductible;
+    // (1.390.392) Un crédit repris à ce compte n'est la TVA d'aucun mois : il se compte et se dit à part. Rangé depuis, à une
+    // date d'après ce mois, il ne manque plus rien.
+    const repris = cases.repris || [], aRanger = repris.filter(x => x.montant || x.auBrouillard);
+    const soldeColl = (() => { const m = mouvementCompte(livre, cColl, livre.exercice.du, au, null, litCase('collectee')); return repris.reduce((t, x) => round3(t + x.montant + x.range), round3(m.credit - m.debit - ((cases.enAttente || {}).tvaCollectee || 0))); })();
     // 10.14.0 — la raison se DIT telle qu'elle est. « n'a pas été passée » s'affichait sous
     // « Écriture du mois passée ✓ » dès qu'une pièce arrivait après elle : deux phrases du même
     // écran qui se contredisent (6.8.1). Quand l'écriture passée ne couvre plus le mois, c'est le
@@ -4188,8 +4513,9 @@
     // validée, et c'est la seule raison à donner — pas « un mois précédent n'est pas soldé ».
     const br = cases.auBrouillard || (ex && ex.statut === 'brouillard' ? ex : null);
     out.push({
-      id: 'tva-soldee', ok: soldeColl === 0 || aCompleter,
-      detail: soldeColl === 0 || aCompleter ? ''
+      id: 'tva-soldee', ok: (soldeColl === 0 && !aRanger.length) || aCompleter,
+      detail: aCompleter ? ''
+        : soldeColl === 0 ? aRanger.map(x => `Le compte ${x.compte} porte encore ${fmtMontant(round3(x.montant + x.range), 'DT')} au débit : un crédit de TVA repris à l'ouverture, à ranger au ${x.cible}.`).join(' ')
         : !ex ? `Le compte ${cColl} porte encore ${fmtMontant(soldeColl, 'DT')} à la fin du mois : l'écriture de déclaration n'a pas été passée.`
         : br ? `Le compte ${cColl} porte encore ${fmtMontant(soldeColl, 'DT')} à la fin du mois : l'écriture de déclaration ${br.piece || piece} est encore au brouillard — elle ne le solde qu'une fois validée.`
         : `Le compte ${cColl} porte encore ${fmtMontant(soldeColl, 'DT')} à la fin du mois alors que l'écriture de déclaration ${piece} est passée : un mois précédent n'est pas soldé, ou cette écriture ne suit pas la forme attendue — vérifie le compte.`
@@ -4213,18 +4539,22 @@
     });
     // Les chiffres POINTÉS déposés ne sont plus ceux du livre : une pièce est arrivée après le dépôt.
     // On ne bloque rien (6.0.0) — le dépôt est fait — mais on le dit, avec ce qui a bougé.
-    const deposee = !!(cases.posee && cases.posee.deposee && cases.posee.deposee.le);
+    // (1.390.394, N49) Et où la différence se déclare : dans le premier mois pas encore déposé. Reprise par un dépôt, il n'y a
+    // plus rien à faire.
+    const deposee = !!(cases.posee && cases.posee.deposee && cases.posee.deposee.le), ad = cases.apresDepot;
     out.push({
-      id: 'depot-perime', ok: !(deposee && (cases.ecart || []).length),
-      detail: deposee && (cases.ecart || []).length
-        ? `Déposée le ${fmtJour(cases.posee.deposee.le)} avec d'autres chiffres (${phraseEcartDeclaration(cases.ecart)}) : une pièce a été saisie ou corrigée après le dépôt. À VÉRIFIER avec le client : une déclaration rectificative.`
+      id: 'depot-perime', ok: !(deposee && (cases.ecart || []).length && !(ad && !ad.reste)),
+      detail: deposee && (cases.ecart || []).length && !(ad && !ad.reste)
+        ? `Déposée le ${fmtJour(cases.posee.deposee.le)} avec d'autres chiffres (${phraseEcartDeclaration(cases.ecart)}) : une pièce a été saisie ou corrigée après le dépôt. ${ad && ad.ou
+          ? `Ce qui est déposé ne se réécrit pas : la différence se déclare en ${fmtMois(ad.ou)}, le premier mois pas encore déposé, sur une ligne à part. À VÉRIFIER avec le client : une déclaration rectificative à la place.`
+          : 'À VÉRIFIER avec le client : une déclaration rectificative.'}`
         : ''
     });
     // Et le 4366 ne peut pas être CRÉDITEUR : une TVA déductible négative n'existe pas. Quand elle
     // apparaît, c'est qu'une déclaration a imputé plus de crédit qu'il n'y en avait.
     // (1.390.385) Avec le crédit reporté que le cabinet tient au 4364 : l'un et l'autre se rangent, l'ensemble ne va pas sous zéro.
     const soldeDed = (() => {
-      const m = mouvementCompte(livre, cDed, livre.exercice.du, au), k = mouvementCompte(livre, cases.comptes && cases.comptes.credit, livre.exercice.du, au);
+      const m = mouvementCompte(livre, cDed, livre.exercice.du, au, null, litCase('deductible')), k = mouvementCompte(livre, lus.credit, livre.exercice.du, au, null, litCase('credit'));
       return round3(m.debit - m.credit + k.debit - k.credit);
     })();
     out.push({
@@ -4249,10 +4579,11 @@
     const duMois = lus(P.deductible), reporte = lus(P.reporte);
     // Un compte créditeur (l'avoir d'un fournisseur) se solde lui aussi. (1.390.391) En entier : arrêté au reste à imputer,
     // il gardait 231,636 au crédit quand le 4364 les portait au débit, et l'écriture se disait incomplète sitôt posée. Celui
-    // d'un mois sans vente se solde au mois suivant, de ce que les autres comptes portent.
-    let couvert = round3(reporte.reduce((t, x) => t + Math.max(0, x.montant), 0));
+    // d'un mois sans vente se solde au mois suivant, de ce que les autres comptes portent. (1.390.392) Tous les comptes, une
+    // fois l'imputation prise : un crédit retiré du 4364 après avoir servi se comble aussi du crédit de ce mois.
+    let couvert = round3([...duMois.map(x => x.montant), ...reporte.map(x => Math.max(0, x.montant))].reduce((t, v) => t + v, 0) - reste);
     [...duMois, ...reporte].filter(x => x.montant < 0).forEach(x => {
-      const part = duMois.includes(x) ? x.montant : Math.max(x.montant, -couvert);
+      const part = duMois.includes(x) ? x.montant : Math.max(x.montant, Math.min(0, -couvert));
       if (!duMois.includes(x)) couvert = round3(couvert + part);
       noter(x.compte, part); reste = round3(reste - part);
     });
@@ -4262,60 +4593,82 @@
     });
     // Ce qui ne trouve pas sa place (une déclaration enregistrée avant ce détail), et ce que les avoirs rendent : au compte
     // qui porte la TVA déductible du dossier, jamais au 4364, qui ne reçoit que du crédit.
-    if (Math.abs(reste) >= 0.0005) noter((duMois.find(x => x.montant > 0) || (P.reporte || []).find(x => num(x.montant) > 0 && txt(x.compte).startsWith(txt((decl.comptes || {}).deductible))) || { compte: compteAEcrire(livre, 'tvaDeductible') }).compte, reste);
+    if (Math.abs(reste) >= 0.0005) noter((duMois.find(x => x.montant > 0) || (P.reporte || []).find(x => num(x.montant) > 0 && roleLu(x.compte, decl.comptes || {}) === 'deductible') || { compte: compteAEcrire(livre, 'tvaDeductible') }).compte, reste);
     return [...parts].map(([compte, montant]) => ({ compte, montant })).filter(x => Math.abs(x.montant) >= 0.0005);
   }
   // Les comptes où prendre de la TVA déductible, dans l'ordre : ceux du mois, puis ceux d'avant, le crédit à reporter en dernier.
   function comptesQuiPortent(comptes, soldes, duMois) {
-    const cred = txt((comptes || {}).credit), rang = k => (cred && k.startsWith(cred) ? 2 : (duMois.get(k) || 0) > 0 ? 0 : 1);
+    const rang = k => (roleLu(k, comptes || {}) === 'credit' ? 2 : (duMois.get(k) || 0) > 0 ? 0 : 1);
     return [...soldes].filter(([, v]) => v > 0).sort(([a], [b]) => rang(a) - rang(b) || a.localeCompare(b)).map(([compte, montant]) => ({ compte, montant }));
   }
   // Les comptes que les écritures de déclaration d'un mois ont rendus créditeurs, remis à zéro par ceux qui portent la TVA du
   // dossier. (1.390.391) `soldes` part des mois d'avant une fois LEURS compléments passés (`tvaPorteeAvant`) : lu au solde du
   // jour, le complément de mars reprenait janvier et février, et les trois écrits ensemble déplaçaient 5 107,072 DT de trop.
-  function remettreAuBonCompte(comptes, soldes, duMois, touches, bouger) {
-    [...touches].sort().forEach(c => comptesQuiPortent(comptes, soldes, duMois).filter(x => x.compte !== c).forEach(({ compte: k }) => {
-      const v = Math.min(soldes.get(k) || 0, round3(-(soldes.get(c) || 0)));
-      if (v >= 0.0005) { bouger(c, v); bouger(k, round3(-v)); }
+  // (1.390.392) Le crédit à reporter aussi, quand un rangement annulé après coup l'a mis à découvert.
+  // (1.390.394) `servis` : sur un mois déposé, les comptes que les pièces du dossier utilisent. Leur découvert vient d'une pièce
+  // arrivée après (un avoir), pas d'une erreur de compte : le premier mois ouvert la déclare et le solde.
+  // (1.390.396) Et jamais plus que ce que le compte doit encore au livre d'AUJOURD'HUI (`decouverts`) : réunis d'un coup avant
+  // la clôture (`ecritureDeReclassement`), les mois d'avant ne redemandent plus leur complément.
+  function remettreAuBonCompte(comptes, soldes, duMois, touches, bouger, servis, decouverts) {
+    const aussi = [...soldes].filter(([k, v]) => v < 0 && roleLu(k, comptes || {}) === 'credit' && !touches.has(k)).map(([k]) => k);
+    [...touches, ...aussi].sort().filter(c => !(servis && servis.includes(c))).forEach(c => comptesQuiPortent(comptes, soldes, duMois).filter(x => x.compte !== c).forEach(({ compte: k }) => {
+      const v = Math.min(soldes.get(k) || 0, round3(-(soldes.get(c) || 0)), decouverts ? decouverts.get(c) || 0 : Infinity);
+      if (v >= 0.0005) { bouger(c, v); bouger(k, round3(-v)); if (decouverts) decouverts.set(c, round3(decouverts.get(c) - v)); }
     }));
+  }
+  function decouvertsDuLivre(livre, comptes) {
+    const soldes = new Map();
+    ((livre && livre.ecritures) || []).forEach(e => (e.lignes || []).forEach(l => {
+      const c = txt(l.compte), r = roleLu(c, comptes);
+      if (r === 'deductible' || r === 'credit') soldes.set(c, round3((soldes.get(c) || 0) + num(l.credit) - num(l.debit)));
+    }));
+    return soldes;
   }
   // (1.390.391) Ce que chaque compte de TVA déductible et de crédit porte au DÉBUT du mois, les mois d'avant une fois déclarés
   // et leurs compléments passés : l'écriture du mois est la même qu'on écrive janvier avant ou après février, au brouillard ou
   // validé. Lu au solde du jour, février prenait au 436600 ce que l'écriture de janvier allait y prendre.
-  function tvaPorteeAvant(livre, periode) {
-    const { comptes, lit } = comptesDeLaDeclaration(livre), surDed = lit('deductible'), surCred = lit('credit'), surColl = lit('collectee');
-    const portes = new Map(), parMois = new Map();
+  function tvaPorteeAvant(livre, periode, suite, lecture) {
+    const { comptes, lit } = lecture || comptesDeLaDeclaration(livre), surDed = lit('deductible'), surCred = lit('credit'), surColl = lit('collectee');
+    const portes = new Map(), parMois = new Map(), decouverts = decouvertsDuLivre(livre, comptes);
     let avoirsDus = false; // un mois d'avant sans vente, dont les avoirs des fournisseurs font une TVA à payer, sans son écriture
-    const noter = (carte, c, v) => carte.set(c, round3((carte.get(c) || 0) + v));
-    const verser = (carte, e) => (e.lignes || []).forEach(l => { const c = txt(l.compte); if (surDed(c) || surCred(c)) noter(carte, c, num(l.debit) - num(l.credit)); });
+    const noter = (carte, c, v) => carte.set(c, round3((carte.get(c) || 0) + v)), ouverture = e => e.journal === 'AN';
+    const verser =(carte, e) => (e.lignes || []).forEach(l => { const c = txt(l.compte); if (surDed(c) || surCred(c)) noter(carte, c, num(l.debit) - num(l.credit)); });
     (livre.ecritures || []).forEach(e => {
-      if (e.journal === 'AN') { if (e.statut !== 'brouillard' && e.date < periode + '-32') verser(portes, e); return; }
       const m = txt(e.date).slice(0, 7);
-      if (m < periode) { if (!parMois.has(m)) parMois.set(m, []); parMois.get(m).push(e); }
+      if (m < periode || (m === periode && ouverture(e))) { if (!parMois.has(m)) parMois.set(m, []); parMois.get(m).push(e); }
     });
     [...parMois.keys()].sort().forEach(m => {
-      const L = parMois.get(m), duMois = new Map();
-      let collectee = 0;
+      // Une ouverture compte au mois de sa date : contre-passée et reposée en février, elle ne change pas janvier.
+      parMois.get(m).filter(e => ouverture(e) && e.statut !== 'brouillard').forEach(e => verser(portes, e));
+      if (m === periode) return;
+      const L = parMois.get(m).filter(e => !ouverture(e)), duMois = new Map();
+      let collectee = 0, apport = 0;
       L.filter(e => e.statut !== 'brouillard' && !estEcritureDeclaration(e, comptes)).forEach(e => {
-        verser(duMois, e);
+        verser(duMois, e); apport = round3(apport + creditApporte(e, comptes, lit));
         if (!estVirementDeTva(e, comptes)) (e.lignes || []).forEach(l => { if (surColl(l.compte)) collectee = round3(collectee + num(l.credit) - num(l.debit)); });
       });
       const { passees, reclassements } = ecrituresDeLaDeclaration({ ecritures: L }, comptes, m + '-01', m + '-31');
       const liste = carte => [...carte].map(([compte, montant]) => ({ compte, montant })).sort((a, b) => (surCred(a.compte) ? 1 : 0) - (surCred(b.compte) ? 1 : 0) || a.compte.localeCompare(b.compte));
       const somme = carte => [...carte.values()].reduce((t, v) => round3(t + v), 0);
-      const imputee = Math.min(collectee, round3(Math.max(0, somme(portes)) + somme(duMois)));
+      let imputee = Math.min(collectee, round3(Math.max(0, round3(somme(portes) + apport)) + somme(duMois) - apport));
       if (!collectee && imputee < 0 && !passees.some(e => e.statut !== 'brouillard')) avoirsDus = true;
+      // (1.390.394, N49) Un mois déposé impute ce qu'il a déposé, et le premier mois ouvert prend aussi ce qu'il n'a pas déclaré.
+      const S = suite && suite.mois.get(m);
+      if (S) { collectee = S.collectee; imputee = round3(S.collectee - S.net); }
       if (passees.length) {
         passees.concat(reclassements.filter(e => e.statut === 'brouillard')).forEach(e => verser(duMois, e));
         const soldes = new Map(portes);
         duMois.forEach((v, c) => noter(soldes, c, v));
-        remettreAuBonCompte(comptes, soldes, duMois, new Set(passees.concat(reclassements).flatMap(e => (e.lignes || []).map(l => txt(l.compte)))), (c, v) => { noter(soldes, c, v); noter(duMois, c, v); });
+        remettreAuBonCompte(comptes, soldes, duMois, new Set(passees.concat(reclassements).flatMap(e => (e.lignes || []).map(l => txt(l.compte)))), (c, v) => { noter(soldes, c, v); noter(duMois, c, v); }, S && S.servis, decouverts);
       } else {
-        if (collectee || imputee < 0) placerImputation(livre, { comptes, portent: { deductible: liste(duMois), reporte: liste(portes) } }, imputee).forEach(x => noter(duMois, x.compte, -x.montant));
+        // Le 4364 du mois se range avec le crédit d'avant, comme dans la déclaration de ce mois (`portent`).
+        const avant = new Map(portes);
+        duMois.forEach((v, c) => { if (surCred(c)) noter(avant, c, v); });
+        if (collectee || imputee < 0) placerImputation(livre, { comptes, portent: { deductible: liste(duMois).filter(x => !surCred(x.compte)), reporte: liste(avant) } }, imputee).forEach(x => noter(duMois, x.compte, -x.montant));
       }
       duMois.forEach((v, c) => noter(portes, c, v));
     });
-    return { portes, avoirsDus };
+    return { portes, avoirsDus, decouverts };
   }
   const MOTIF_RIEN_A_ECRIRE = 'Ce mois ne porte aucune TVA : il n\'y a pas d\'écriture à passer.';
   function ecritureDeclaration(livre, decl) {
@@ -4381,7 +4734,7 @@
   // reporter (4364) et la TVA déductible ne font qu'un : l'un et l'autre s'imputent sur la collectée.
   const ROLES_DECL = ['collectee', 'deductible', 'credit', 'timbre', 'rsOperee', 'fodec', 'aPayer', 'irpp'];
   const roleFiscalDe = (compte, comptes) => {
-    const r = ROLES_DECL.filter(x => txt((comptes || {})[x]) && txt(compte).startsWith(txt(comptes[x]))).sort((a, b) => txt(comptes[b]).length - txt(comptes[a]).length)[0] || '';
+    const lu = roleLu(compte, comptes || {}), r = ROLES_DECL.includes(lu) ? lu : '';
     return r === 'credit' ? 'deductible' : r === 'irpp' ? '' : r;
   };
   // (1.390.385, N33) Un reclassement entre comptes d'un même rôle, au dernier jour du mois : c'est ce que pose le complément
@@ -4417,7 +4770,10 @@
     poses.forEach(e => (e.lignes || []).forEach(l => ajoute(l.compte, -1, num(l.debit) - num(l.credit))));
     const lignes = [];
     const poser = (compte, libelle, v) => { if (Math.abs(v) >= 0.0005) lignes.push({ compte: txt(compte), libelle, debit: v > 0 ? round3(v) : 0, credit: v < 0 ? round3(-v) : 0 }); };
-    const parCompte = r => Object.keys(net).filter(k => k.startsWith(r + ':')).sort().forEach(k => poser(k.slice(r.length + 1), `${LIBELLE_COMPLEMENT[r]} — complément`, net[k]));
+    // (1.390.392) Une taxe soldée au mauvais compte, et réunie depuis d'un coup (`ecritureDeReclassement`) : rien ne manque plus.
+    const reuni = K => Math.abs(K.reduce((t, k) => round3(t + net[k]), 0)) < 0.0005 && K.filter(k => net[k] < 0).every(k => (livre.ecritures || []).reduce((t, e) => (e.lignes || [])
+      .reduce((s, l) => (txt(l.compte) === k.slice(k.indexOf(':') + 1) ? round3(s + num(l.debit) - num(l.credit)) : s), t), 0) < 0.0005);
+    const parCompte = r => { const K = Object.keys(net).filter(k => k.startsWith(r + ':')).sort(); if (!reuni(K)) K.forEach(k => poser(k.slice(r.length + 1), `${LIBELLE_COMPLEMENT[r]} — complément`, net[k])); };
     parCompte('collectee');
     // La TVA déductible : ce qui manque se prend aux comptes qui en portent ENCORE, une fois retiré ce qui est passé ; puis un
     // compte que l'écriture du mois a rendu créditeur est remis à zéro par celui qui porte la TVA du dossier.
@@ -4437,12 +4793,15 @@
     if (aRendre) {
       const pris = new Map(), cred = txt(comptes.credit);
       declares.forEach(l => noter(pris, l.compte, num(l.credit) - num(l.debit)));
-      [...touches].sort().forEach(c => rendre(c, -(soldes.get(c) || 0)));
+      // (1.390.392) Le 4364 aussi, même si l'écriture du mois ne l'a pas touché : le crédit qui y manque a été retiré depuis.
+      [...touches].sort().concat([...soldes.keys()].filter(c => !touches.has(c)).sort()).forEach(c => rendre(c, -(soldes.get(c) || 0)));
       [...pris.keys()].sort((a, b) => (cred && b.startsWith(cred) ? 1 : 0) - (cred && a.startsWith(cred) ? 1 : 0) || a.localeCompare(b)).forEach(c => rendre(c, round3(pris.get(c) - Math.max(0, deplace.get(c) || 0))));
     }
     const manque = round3(aRendre + Math.min(0, net.deductible || 0));
-    if (Math.abs(manque) >= 0.0005) placerImputation(livre, { comptes, portent: { deductible: comptesQuiPortent(comptes, soldes, duMois) } }, -manque).forEach(x => bougerAussi(x.compte, -x.montant));
-    remettreAuBonCompte(comptes, soldes, duMois, touches, bougerAussi);
+    // (1.390.392) Un compte créditeur se solde avec ce qui se prend, comme dans l'écriture du mois (`placerImputation`).
+    const aDecouvert = [...soldes].filter(([, v]) => v < 0).map(([compte, montant]) => ({ compte, montant }));
+    if (Math.abs(manque) >= 0.0005) placerImputation(livre, { comptes, portent: { reporte: comptesQuiPortent(comptes, soldes, duMois).concat(aDecouvert) } }, -manque).forEach(x => bougerAussi(x.compte, -x.montant));
+    remettreAuBonCompte(comptes, soldes, duMois, touches, bougerAussi, decl.servis, decl.decouverts && new Map(decl.decouverts));
     [...deplace].forEach(([compte, v]) => poser(compte, Math.abs(net.deductible || 0) >= 0.0005 ? `${LIBELLE_COMPLEMENT.deductible} — complément` : 'TVA déductible remise au compte qui la porte', v));
     ['timbre', 'rsOperee', 'fodec'].forEach(parCompte);
     if (net.aPayer) poser((passees.flatMap(e => e.lignes || []).find(l => roleFiscalDe(l.compte, comptes) === 'aPayer') || { compte: compteAEcrire(livre, 'tvaAPayer') }).compte, `${LIBELLE_COMPLEMENT.aPayer} — complément`, net.aPayer);
@@ -4472,8 +4831,9 @@
   function ecartDeclaration(posee, decl) {
     if (!posee || !posee.cases || !decl || !decl.cases) return [];
     const m = x => (x && x.montant != null && x.montant !== '') ? num(x.montant) : null;
-    return Object.keys(decl.cases).filter(k => k in posee.cases).map(k => ({
-      cle: k, libelle: LIBELLES_CASES_DECL[k] || k, avant: m(posee.cases[k]), maintenant: m(decl.cases[k])
+    const livre = decl.calcul || decl.cases;
+    return Object.keys(livre).filter(k => k in posee.cases && !/Retard$/.test(k)).map(k => ({
+      cle: k, libelle: LIBELLES_CASES_DECL[k] || k, avant: m(posee.cases[k]), maintenant: m(livre[k])
     })).filter(x => !(x.avant === null && x.maintenant === null) && (x.avant === null || x.maintenant === null || Math.abs(x.avant - x.maintenant) >= 0.0005));
   }
   // « TVA collectée : 190,000 → 285,000 DT » — les deux premiers écarts, et le compte du reste.
@@ -4604,10 +4964,15 @@
     subvention: 'La subvention se reprend au rythme de l\'amortissement du bien. Les comptes et la règle sont À VÉRIFIER.'
   };
 
+  // (1.390.396, N43) Où une écriture d'inventaire s'ÉCRIT : le compte du dossier, comme toute écriture proposée. Lire se fait par
+  // `lecteurDuRole`. Les subventions n'ont pas de rôle au paramétrage : celui du plan du client, sinon le compte de SkanFact.
   const compteImmo = (livre, role) => {
+    if (ROLES_DU_DOSSIER.some(r => r[0] === role)) return compteDuDossier(livre, role).compte;
     const p = (livre.plan || []).find(c => c.role === role);
     return txt(p && p.compte) || COMPTES_IMMO[role] || '';
   };
+  // La fiche d'un bien porte son compte de dotation ; « 681 » tout court n'est que ce que le formulaire proposait.
+  const compteDeDotation = (livre, f) => (txt(f.compteDotation) && txt(f.compteDotation) !== COMPTES_IMMO.dotations ? txt(f.compteDotation) : compteImmo(livre, 'dotations'));
 
   // La fiche du livre → la forme que connaît le moteur partagé. Deux jeux de noms pour un seul
   // modèle : le livre écrit en français (`valeur`, `duree`, `cession`), le moteur porte les noms
@@ -4785,7 +5150,7 @@
       libelle: txt(fiche.libelle),
       compte: txt(fiche.compte) || compteImmo(livre, 'immobilisations'),
       compteAmort: txt(fiche.compteAmort) || compteImmo(livre, 'amortissements'),
-      compteDotation: txt(fiche.compteDotation) || compteImmo(livre, 'dotations'),
+      compteDotation: compteDeDotation(livre, fiche),
       dateAcquisition: txt(fiche.dateAcquisition) || txt(fiche.dateMiseEnService),
       dateMiseEnService: txt(fiche.dateMiseEnService) || txt(fiche.dateAcquisition),
       valeur: round3(num(fiche.valeur)),
@@ -4944,7 +5309,7 @@
   // a envoyé dans son paquet. On ne crée jamais la fiche tout seul — la durée d'amortissement est
   // une décision, pas une donnée (règle 3.5.0, portée ici).
   function immobilisationsACreer(livre, annee) {
-    const prefixe = compteImmo(livre, 'immobilisations');
+    const prefixe = lecteurDuRole(livre, 'immobilisations').debut;
     if (!prefixe) return [];
     const connus = new Set();
     (livre.immobilisations || []).forEach(f => { if (f.origine && f.origine.docId) connus.add(f.origine.docId); });
@@ -5070,7 +5435,7 @@
           journal: 'OD', date: ced && ced <= au ? ced : au, piece: 'DOT-' + y + '-' + f.id.slice(-4),
           libelle: `Dotation ${y} — ${f.libelle}`, source: 'inventaire',
           lignes: [
-            { compte: txt(f.compteDotation) || compteImmo(livre, 'dotations'), libelle: `Dotation ${y}`, debit: r.dotation, credit: 0 },
+            { compte: compteDeDotation(livre, f), libelle: `Dotation ${y}`, debit: r.dotation, credit: 0 },
             { compte: txt(f.compteAmort) || compteImmo(livre, 'amortissements'), libelle: `Amortissement ${f.libelle}`, debit: 0, credit: r.dotation }
           ]
         });
@@ -5131,7 +5496,7 @@
       const date = [mes, txt(b && b.entree), debut].sort().pop();
       if (date > fin) return;   // entré dans les livres après cet exercice : son entrée s'écrit dans le sien
       const anterieurs = date.slice(0, 4) > mes.slice(0, 4) ? round3(cumulDuBien(f, `${Number(date.slice(0, 4)) - 1}-12-31`)) : 0;
-      const ran = txt(((livre.plan || []).find(c => c.role === 'reportANouveau') || {}).compte) || '12';   // le compte du client (DEFAULT_ACCOUNTS.reportANouveau) : deux chemins, un chiffre
+      const ran = compteDuDossier(livre, 'reportANouveau').compte;   // le compte du client (DEFAULT_ACCOUNTS.reportANouveau) : deux chemins, un chiffre
       const lignes = [{ compte, libelle: `Entrée — ${f.libelle}`, debit: valeur, credit: 0 }];
       if (anterieurs) lignes.push({ compte: txt(f.compteAmort) || compteImmo(livre, 'amortissements'), libelle: 'Amortissements antérieurs', debit: 0, credit: anterieurs });
       // (1.390.112, revue du 30/11, CABPAIE-14) Un bien ACQUIS dans l'exercice n'est pas une reprise : le report à nouveau
@@ -5139,7 +5504,7 @@
       // d'immobilisations (404), que le règlement soldera. Un bien d'un exercice passé garde le report à nouveau.
       const acquis = mes >= debut;
       if (round3(valeur - anterieurs)) lignes.push(acquis
-        ? { compte: '404', libelle: `Acquisition — ${f.libelle}`, debit: 0, credit: round3(valeur - anterieurs) }
+        ? { compte: compteAuPlan(livre, '404'), libelle: `Acquisition — ${f.libelle}`, debit: 0, credit: round3(valeur - anterieurs) }
         : { compte: ran, libelle: 'Bien entré sans facture d\'achat', debit: 0, credit: round3(valeur - anterieurs) });
       out.push({ immoId: f.id, bien: txt(f.libelle), compte, valeur, journal: 'OD', date, piece, libelle: `Entrée — ${f.libelle} (saisie à la main)`, source: 'inventaire', lignes, ...(acquis ? { aChoisir: true } : {}) });
     });
@@ -5262,7 +5627,8 @@
     if (!inv) return { ok: false, motif: `Aucun inventaire saisi pour ${y}.` };
     const cStock = txt(inv.compte) || compteImmo(livre, 'stocks');
     const cVar = compteImmo(livre, 'variationStocks');
-    const m = mouvementCompte(livre, cStock, livre.exercice.du, inv.date, e => e.id === inv.ecritureId);
+    const lecteur = txt(inv.compte) ? null : lecteurDuRole(livre, 'stocks');
+    const m = mouvementCompte(livre, lecteur ? lecteur.debut : cStock, livre.exercice.du, inv.date, e => e.id === inv.ecritureId, lecteur && lecteur.lit);
     const initial = round3(m.debit - m.credit);
     const final = round3(inv.total);
     const ecart = round3(final - initial);
@@ -5404,7 +5770,7 @@
         : ''
     });
 
-    const attente = mouvementCompte(livre, txt(o.compteAttente) || '471', du, au);
+    const lecAttente = lecteurDuRole(livre, 'attente'), attente = mouvementCompte(livre, lecAttente.debut, du, au, null, lecAttente.lit);
     const solde471 = round3(attente.debit - attente.credit);
     out.push({
       id: 'attente', ok: solde471 === 0,
@@ -5435,12 +5801,15 @@
     // TVA collectée et le livre 285. La même fonction que l'onglet Déclaration (`ecartDeclaration`,
     // 10.14.0) dit l'écart ; une déposée demande une rectificative (À VÉRIFIER), une préparée se refait.
     // Ça ne bloque pas (règle 6.0.0) : ça se NOMME, mois par mois.
+    const lecture = comptesDeLaDeclaration(livre), calculees = new Map();
+    const calculer = m => { if (!calculees.has(m)) calculees.set(m, declarationMensuelle(livre, m, { lecture })); return calculees.get(m); };
     const perimees = (livre.declarations || [])
       .filter(dd => dd && dd.type === 'mensuelle' && dd.cases && dd.periode >= String(du).slice(0, 7) && dd.periode <= String(au).slice(0, 7))
       .map(dd => {
-        let ecart = [];
-        try { ecart = ecartDeclaration(dd, declarationMensuelle(livre, dd.periode)); } catch (_) { ecart = []; }
-        return { dd, ecart, deposee: !!(dd.deposee && dd.deposee.le) };
+        let ecart = [], ad = null;
+        // (1.390.394, N49) Ce qui est arrivé à un mois après son dépôt, et qu'un autre dépôt a déjà déclaré, n'attend plus rien.
+        try { const c = calculer(dd.periode); ad = c.apresDepot; ecart = ad && !ad.reste ? [] : ecartDeclaration(dd, c); } catch (_) { ecart = []; }
+        return { dd, ecart, ou: (ad && ad.ou) || '', deposee: !!(dd.deposee && dd.deposee.le) };
       })
       .filter(x => x.ecart.length)
       .sort((a, b) => String(a.dd.periode).localeCompare(String(b.dd.periode)));
@@ -5459,14 +5828,14 @@
     // collectée reste chargé, et ce contrôle disait « rien à signaler ». Il se nomme, mois par mois.
     const sansEcriture = (livre.declarations || [])
       .filter(dd => dd && dd.type === 'mensuelle' && dd.deposee && dd.deposee.le && dd.periode >= String(du).slice(0, 7) && dd.periode <= String(au).slice(0, 7))
-      .filter(dd => { try { const c = declarationMensuelle(livre, dd.periode); return !c.ecritureExistante && !c.rienAEcrire; } catch (_) { return false; } })
+      .filter(dd => { try { const c = calculer(dd.periode); return !c.ecritureExistante && !c.rienAEcrire; } catch (_) { return false; } })
       .map(dd => dd.periode).sort();
     const moisDe = xs => xs.slice(0, 3).map(x => `${fmtMois(x.dd.periode)} (${phraseEcartDeclaration(x.ecart.slice(0, 1))})`).join(', ') + (xs.length > 3 ? '…' : '');
     out.push({
       id: 'declarations', ok: !perimees.length && !sansEcriture.length,
       detail: [
         sansEcriture.length ? `${plFr(sansEcriture.length, 'mois déposé n\'a pas son écriture de déclaration', 'mois déposés n\'ont pas leur écriture de déclaration')} au livre : ${sansEcriture.slice(0, 4).map(fmtMois).join(', ')}${sansEcriture.length > 4 ? '…' : ''}. Écris-la dans l'onglet Déclaration.` : '',
-        deposees.length ? `${plFr(deposees.length, 'déclaration déposée ne correspond', 'déclarations déposées ne correspondent')} plus au livre : ${moisDe(deposees)}. Une déclaration rectificative est à déposer — À VÉRIFIER avec le client.` : '',
+        deposees.length ? `${plFr(deposees.length, 'déclaration déposée ne correspond', 'déclarations déposées ne correspondent')} plus au livre : ${moisDe(deposees)}. ${deposees.every(x => x.ou) ? `La différence se déclare ${deposees.every(x => x.ou === deposees[0].ou) ? `en ${fmtMois(deposees[0].ou)}, le premier mois pas encore déposé` : 'dans le premier mois pas encore déposé après chacun'}, sur une ligne à part — À VÉRIFIER avec le client : une déclaration rectificative à la place.` : 'Une déclaration rectificative est à déposer — À VÉRIFIER avec le client.'}` : '',
         parCalcul.length ? `${plFr(parCalcul.length, 'déclaration déposée diffère', 'déclarations déposées diffèrent')} du calcul d'aujourd'hui sans qu'aucune pièce du mois n'ait été saisie ni validée depuis le dépôt : ${moisDe(parCalcul)}. L'écart vient d'une règle de calcul ajoutée depuis, pas d'une saisie : compare avec le formulaire déposé avant de rectifier — À VÉRIFIER avec le client.` : '',
         preparees.length ? `${plFr(preparees.length, 'déclaration préparée est périmée', 'déclarations préparées sont périmées')} : ${moisDe(preparees)}. Refais-les dans l'onglet Déclaration.` : ''
       ].filter(Boolean).join(' ')
@@ -5481,13 +5850,20 @@
       || (String(r.account).startsWith(txt(o.compteFournisseurs) || '401') && r.solde > 0.001));
     // (1.390.286, essai A) Le personnel qui doit de l'argent à l'entreprise (425, 3 709,921 DT chez Amira) ne se signalait
     // nulle part : une avance à retenir sur les salaires, ou une paie dont le net n'est pas écrit.
-    const avancesPersonnel = round3(bal.rows.filter(r => String(r.account).startsWith('425') && r.solde > 0.001).reduce((t, r) => t + r.solde, 0));
+    // (1.390.396, N43) Le compte de SkanFact et celui du dossier sont le même personnel : 24 994,113 DT s'annonçaient pour 150,000.
+    const pers = lecteurDuRole(livre, 'personnel'), nomPers = compteDuDossier(livre, 'personnel'), parPers = new Map();
+    bal.rows.filter(r => pers.lit(r.account)).forEach(r => { const k = String(r.account) === nomPers.defaut ? nomPers.compte : String(r.account); parPers.set(k, round3((parPers.get(k) || 0) + r.solde)); });
+    const avancesPersonnel = round3([...parPers.values()].filter(v => v > 0.001).reduce((t, v) => t + v, 0));
+    // (1.390.396, N33 et N43) Deux comptes d'un même rôle face à face : le contrôle disait « rien à signaler » pendant que le
+    // bilan comptait la même somme de chaque côté.
+    const paires = comptesFaceAFace(livre, au);
+    out.push({ id: 'comptes', ok: !paires.length, paires, detail: phraseFaceAFace(paires) });
     out.push({
       id: 'tiers', ok: !anormaux.length && !avancesPersonnel,
       detail: [anormaux.length
         ? `${plFr(anormaux.length, 'compte')} de tiers au solde inversé (${anormaux.slice(0, 3).map(r => r.account).join(', ')}). Un acompte l'explique ; une pièce oubliée aussi.`
         : '',
-      avancesPersonnel ? `Le personnel doit ${fmtMontant(avancesPersonnel, 'DT')} à l'entreprise (425) : des avances à retenir sur les salaires, ou une paie dont le net n'est pas écrit.` : ''
+      avancesPersonnel ? `Le personnel doit ${fmtMontant(avancesPersonnel, 'DT')} à l'entreprise (${nomPers.compte}) : des avances à retenir sur les salaires, ou une paie dont le net n'est pas écrit.` : ''
       ].filter(Boolean).join(' ')
     });
 
@@ -5515,12 +5891,16 @@
     // d'ouverture sinon — et rien pour un bien sorti par une cession écrite.
     if ((livre.immobilisations || []).length) {
       const attendu = round3(etatImmo.rows.reduce((t, r) => t + (r.cession && r.ecrite ? 0 : r.ecrite ? r.cumul : r.ouverture), 0));
-      const pref = compteImmo(livre, 'amortissements') || '28';
+      const pref = lecteurDuRole(livre, 'amortissements').debut;
       const porte = round3(-bal.rows.filter(r => String(r.account).startsWith(pref)).reduce((t, r) => t + r.solde, 0));
       const ecart = round3(porte - attendu);
+      // (1.390.396, N48) Le cumul repris d'un autre logiciel s'arrondit une fois, le tableau année par année : 93 535,317 contre
+      // 93 535,316, « à voir » pour toujours, sans rien à y faire. Un millime au plus par bien repris et par exercice passé.
+      const an = Number(String(au).slice(0, 4)), marge = etatImmo.rows.reduce((t, r) => t + (r.ouverture ? Math.max(0, an - Number(String(r.date).slice(0, 4))) : 0), 0) / 1000;
+      const ok = Math.abs(ecart) < marge + 0.0005;
       out.push({
-        id: 'amortissements', ok: Math.abs(ecart) < 0.001, attendu, porte, ecart,
-        detail: Math.abs(ecart) < 0.001 ? '' : `Le compte ${pref} porte ${fmtMontant(porte, 'DT')} d'amortissements, le tableau des biens en justifie ${fmtMontant(attendu, 'DT')} (écart ${fmtMontant(ecart, 'DT')}). Un bien repris doit porter sa VRAIE date de mise en service : c'est elle qui reconstitue ce qui a déjà été amorti.`
+        id: 'amortissements', ok, attendu, porte, ecart,
+        detail: ok ? (ecart ? `Écart de ${fmtMontant(ecart, 'DT')} : l'arrondi au millime des amortissements repris. Rien à corriger.` : '') : `Le compte ${pref} porte ${fmtMontant(porte, 'DT')} d'amortissements, le tableau des biens en justifie ${fmtMontant(attendu, 'DT')} (écart ${fmtMontant(ecart, 'DT')}). Un bien repris doit porter sa VRAIE date de mise en service : c'est elle qui reconstitue ce qui a déjà été amorti.`
       });
     }
 
@@ -5586,7 +5966,7 @@
   // d'ouverture saisie par compte collectif ne se répartit pas : elle rouvre telle quelle.
   function anouveauxDe(livre, opts) {
     const o = opts || {};
-    const compteResultat = txt(o.compteResultat) || '13';
+    const compteResultat = txt(o.compteResultat) || compteDuDossier(livre, 'resultat').compte;
     const lignes = lignesDuLivre(livre, { du: livre.exercice.du, au: livre.exercice.au });
     const collectifs = collectifsDeTiers(livre, 'clients').concat(collectifsDeTiers(livre, 'fournisseurs'));
     const deTiers = compte => collectifs.some(c => txt(compte).startsWith(c));
@@ -6476,14 +6856,20 @@
     // verser : chaque versement au Trésor le débite, et au 31 décembre il ne restait que la retenue du dernier mois. Les
     // à-nouveaux (le reste de l'an passé) n'en sont pas. Un débit qui n'est pas un miroir est un versement : une
     // régularisation passée en débit direct ne se retranche donc pas (À VÉRIFIER au premier dossier réel).
-    const credit = pref => round3(lignes.filter(l => String(l.account).startsWith(pref) && l.journal !== 'AN')
-      .reduce((s, l) => s + (l.contrepasseDe || l.extourneDe ? -num(l.debit) : num(l.credit)), 0));
+    // (1.390.392) Une OD qui déplace le solde d'un compte du rôle à l'autre (4321 → 432100) ne retient rien.
+    const lecteur = (compte, role) => (txt(compte) ? { debut: txt(compte), lit: c => c.startsWith(txt(compte)) } : lecteurDuRole(livre, role));
+    const irpp = lecteur(o.compteIrpp, 'irpp'), rs = lecteur(o.compteRs, 'rsOperee');
+    const credit = ({ lit }) => {
+      const L = lignes.filter(l => lit(String(l.account)) && l.journal !== 'AN'), parE = new Map();
+      L.forEach(l => parE.set(l.ecritureId, round3((parE.get(l.ecritureId) || 0) + num(l.debit) - num(l.credit))));
+      return round3(L.filter(l => Math.abs(parE.get(l.ecritureId)) >= 0.0005).reduce((s, l) => s + (l.contrepasseDe || l.extourneDe ? -num(l.debit) : num(l.credit)), 0));
+    };
     // 10.12.0 (U-03) — les charges patronales se lisent là où la paie les ÉCRIT (645, et 647 que le
     // plan nomme « charges sociales légales »), jamais dans le 65 que le plan appelle « charges
     // financières ». Et les salaires sont le 64 MOINS ces charges : lire le 64 entier comptait les
     // charges sociales deux fois, une fois dans chaque case.
     const comptesCharges = (Array.isArray(o.comptesCharges) && o.comptesCharges.length
-      ? o.comptesCharges : [COMPTES_PAIE.chargesPatronales, '647']).map(txt);
+      ? o.comptesCharges : [...new Set([lecteurDuRole(livre, 'chargesPatronales').debut, '647'])]).map(txt);
     const charges = round3(comptesCharges.reduce((s, c) => s + masse(c), 0));
     const cases = [
       { id: 'salaires', label: 'Salaires et traitements versés', montant: round3(masse('64') - charges),
@@ -6492,8 +6878,8 @@
       // 1.351.0 — les retenues se lisent là où le logiciel les ÉCRIT : le compte du RÔLE (4352 pour une retenue opérée sur un
       // fournisseur, celui de la déclaration du mois et de la Banque). La case lisait un « 4322 » que rien n'écrit : elle
       // répondait « aucun mouvement » à un dossier qui avait retenu toute l'année (un rôle désigne le compte, 10.12.0).
-      { id: 'irpp', label: 'Retenues à la source sur salaires', montant: credit(txt(o.compteIrpp) || compteDuRole(livre, 'irpp')), comptes: [txt(o.compteIrpp) || compteDuRole(livre, 'irpp')] },
-      { id: 'rsFournisseurs', label: 'Retenues à la source sur fournisseurs', montant: credit(txt(o.compteRs) || compteDuRole(livre, 'rsOperee')), comptes: [txt(o.compteRs) || compteDuRole(livre, 'rsOperee')] }
+      { id: 'irpp', label: 'Retenues à la source sur salaires', montant: credit(irpp), comptes: [irpp.debut] },
+      { id: 'rsFournisseurs', label: 'Retenues à la source sur fournisseurs', montant: credit(rs), comptes: [rs.debut] }
     ].map(c => c.montant ? c : { ...c, montant: null, raison: `Aucun mouvement sur ${c.comptes.join(', ')} dans cet exercice.` });
     return { exercice: livre.exercice.annee, cases };
   }

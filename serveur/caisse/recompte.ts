@@ -21,7 +21,11 @@ import './textes.ts';
 type Json = Record<string, unknown>;
 type Chiffres = { ecart: string; fondEcart?: string };
 // La règle est celle du moteur (`grosEcart`) : le Z de l'écran, le rouleau et le serveur jugent le même écart.
-export const grosEcart = async (tx: Transaction, ent: string, chiffres: Chiffres) => codeDeLEcran<{ grosEcart: (z: Chiffres, societe: Json) => boolean }>('core.js').grosEcart(chiffres, await societeDuDossier(tx, ent));
+export async function jugeDesEcarts(tx: Transaction, ent: string): Promise<(z: Chiffres) => boolean> {
+  const societe = await societeDuDossier(tx, ent), { grosEcart: juge } = codeDeLEcran<{ grosEcart: (z: Chiffres, societe: Json) => boolean }>('core.js');
+  return (z) => juge(z, societe);
+}
+export const grosEcart = async (tx: Transaction, ent: string, chiffres: Chiffres) => (await jugeDesEcarts(tx, ent))(chiffres);
 
 // Faut-il recompter ? La session est verrouillée par qui appelle. Déjà demandé : le même compte reçoit la même réponse (la première
 // s'est perdue en route, le réseau a coupé) ; un autre compte ferme.

@@ -474,8 +474,10 @@
   }
 
   // Le parc d'un client : ce qu'il a chez lui, depuis quand, garanti jusqu'à quand.
+  // (1.390.398) Un numéro seulement réservé, sur un brouillon, n'est pas encore chez lui : ni matériel, ni garantie qui court.
   function clientFleet(data, clientId, todayIso) {
-    return serialList(data, { clientId, status: 'vendu' }, todayIso)
+    const pris = numerosReserves(data);
+    return serialList(data, { clientId, status: 'vendu' }, todayIso).filter(x => !pris.has(x.id))
       .sort((a, b) => (b.outDate || '').localeCompare(a.outDate || ''));
   }
 
@@ -483,9 +485,9 @@
   // contrat de maintenance, pas une mauvaise nouvelle.
   function warrantiesEnding(data, days, todayIso) {
     const t = todayIso || today();
-    const limit = addDays(t, days == null ? 60 : days);
+    const limit = addDays(t, days == null ? 60 : days), pris = numerosReserves(data);
     return serialList(data, { status: 'vendu' }, t)
-      .filter(x => x.warrantyEndDate && x.warrantyEndDate >= t && x.warrantyEndDate <= limit)
+      .filter(x => !pris.has(x.id) && x.warrantyEndDate && x.warrantyEndDate >= t && x.warrantyEndDate <= limit)
       .sort((a, b) => a.warrantyEndDate.localeCompare(b.warrantyEndDate));
   }
 
@@ -543,7 +545,9 @@
     const libelle = id => String(((data.catalog || []).find(c => c.id === id) || {}).label || 'Article').trim();
     const parArticle = new Map(), clients = new Set();
     let nombre = 0, ht = 0, anNombre = 0, anHt = 0;
+    const pris = numerosReserves(data);
     for (const x of data.serials || []) {
+      if (pris.has(x.id)) continue;
       const fin = warrantyEnd(x);
       if (!fin || !x.outDate || x.outDate > date) continue;
       const v = venteHTDeLUnite(docs.get(x.outDocId), x.itemId, co);
@@ -568,17 +572,43 @@
 
   // Le stock compté en quantité et le stock compté en numéros doivent dire la même chose. Quand ils
   // divergent, c'est qu'un numéro n'a pas été saisi à l'entrée ou pas attribué à la sortie.
-  function serialGap(data, itemId, todayIso) {
+  // (1.390.397) Un numéro choisi sur un brouillon est réservé, pas sorti : la quantité ne bouge qu'à l'émission, et l'accueil disait
+  // « les numéros ne collent pas au stock » tant que la facture attendait. Une ligne partie avec son bon est déjà sortie, elle.
+  // (1.390.398) Pas plus que les unités de ses lignes : le numéro de trop, lui, est un vrai écart.
+  function numerosReserves(data) {
+    const brouillons = new Map((data.documents || []).filter(d => d.status === 'brouillon' && (d.type === 'facture' || d.type === 'livraison')).map(d => [d.id, d]));
+    const reste = new Map(), out = new Set();
+    (data.serials || []).forEach(x => {
+      const d = x.status === 'vendu' && x.outDocId ? brouillons.get(x.outDocId) : null;
+      if (!d) return;
+      const k = `${d.id}|${x.itemId}`;
+      if (!reste.has(k)) reste.set(k, (d.lines || []).filter(l => !l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId).reduce((n, l) => n + (Number(l.qty) || 0), 0));
+      if (reste.get(k) > 0) { reste.set(k, reste.get(k) - 1); out.add(x.id); }
+    });
+    return out;
+  }
+  // Un numéro tenu par la pièce, ou par le bon de livraison dont elle est tirée.
+  function numeroDeLaVente(doc, x) { return !!x.outDocId && (x.outDocId === doc.id || bonsDeFacture(doc).some(b => b.id === x.outDocId)); }
+  function serialGap(data, itemId, todayIso, reserves) {
     const item = (data.catalog || []).find(c => c.id === itemId);
     if (!item || !item.serialized || !item.tracked) return null;
+    const pris = reserves || numerosReserves(data);
     const qty = stockOf(data, itemId, todayIso).qty;
-    const serials = (data.serials || []).filter(x => x.itemId === itemId && x.status === 'stock').length;
+    const serials = (data.serials || []).filter(x => x.itemId === itemId && (x.status === 'stock' || pris.has(x.id))).length;
     const gap = round3(qty - serials);
-    return gap === 0 ? null : { itemId, label: item.label, qty, serials, gap };
+    return gap === 0 ? null : { itemId, label: item.label, qty, serials, gap, reserves: (data.serials || []).filter(x => x.itemId === itemId && pris.has(x.id)).length };
   }
 
+  // L'accueil et la page Stock disent l'écart avec les mêmes mots : ce qui est libre, et ce qu'un brouillon retient.
+  function phraseEcartSeries(g) {
+    const libres = g.serials - (g.reserves || 0);
+    return `${String(g.qty).replace('.', ',')} en stock, ${plFr(libres, 'numéro')} disponible${sAccord(libres)}${g.reserves ? ` et ${g.reserves} réservé${sAccord(g.reserves)} sur un brouillon` : ''}`;
+  }
   function serialGaps(data, todayIso) {
-    return serializedItems(data).map(c => serialGap(data, c.id, todayIso)).filter(Boolean);
+    const items = serializedItems(data);
+    if (!items.length) return [];
+    const pris = numerosReserves(data);
+    return items.map(c => serialGap(data, c.id, todayIso, pris)).filter(Boolean);
   }
 
   // ---------- immobilisations et amortissements (3.5.0) ----------
@@ -1037,7 +1067,7 @@
     const supplierName = id => ((data.suppliers || []).find(s => s.id === id) || {}).name || '—';
 
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => (d.payments || []).forEach(p => {
-      if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
+      if (estEcart(p) || !inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
       const rend = Number(p.amount) < 0;
       out.push({
         id: p.id, kind: rend ? 'decaissement' : 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
@@ -1691,6 +1721,8 @@
     // (1.266.0) Les impôts dont on connaît la date ET dont on sait estimer le montant : la déclaration mensuelle (la TVA du
     // mois écoulé, les retenues opérées sur les achats et sur les salaires) et la CNSS du trimestre — sur ce qui est saisi à
     // ce jour, donc « estimé ». L'acompte provisionnel et le bilan gardent leur date seule : leur montant ne se devine pas.
+    const rienAVerser = new Set(); // (1.390.397) une déclaration estimée à zéro n'a pas un « montant inconnu »
+    let depuisUnDepot = false;
     if (o.impots !== false) {
       const regles = fiscalDeadlines(data).filter(r => r.active !== false);
       const done = fiscalDone(data), sociales = socialesDeposees(data);
@@ -1703,7 +1735,7 @@
       // La part des salaires, elle, se paie depuis la Paie : elle s'ajoute, comme au calendrier.
       const retenuesPrevues = (yy, mo) => sansBulletin(yy, mo).reduce((a, e) => { const c = ficheDe(e, yy, mo); return round3(a + (c.irpp || 0) + (c.css || 0) + (c.tfp || 0) + (c.foprolos || 0)); }, 0);
       const selonLeCabinet = (dit, calcule, sal) => (dit === false ? 0 : typeof dit === 'number' ? round3(dit + sal) : calcule);
-      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues).forEach(x => {
+      if (tva && o.tvaEchue !== false) tvaEchue(data, company, t, retenuesPrevues, o.creditDepose).forEach(x => {
         const montant = selonLeCabinet(typeof o.tvaEchue === 'function' ? o.tvaEchue(x.mois) : true, x.amount, x.salaires);
         if (montant > 0.0005) events.push({ date: t, amount: -montant, kind: 'fiscal', estime: true, late: true, label: `${tva.label} — ${x.moisLabel} (en retard)`, id: x.filingId });
       });
@@ -1715,8 +1747,10 @@
           // prévision la comptait (648,209 DT le 28/09) pendant que le calendrier disait « Déposée par ton cabinet ».
           const ailleurs = typeof o.tvaPayeeAilleurs === 'function' && o.tvaPayeeAilleurs(`${yy}-${pad2(mois)}`);
           if (!done.has(fiscalFilingId('tva', d)) && ailleurs !== true) {
-            const from = `${yy}-${pad2(mois)}-01`, to = addDays(from, daysInMonth(yy, mois) - 1);
-            const v = vatReturn(data, company, { from, to });
+            // (1.390.397) La TVA de la chaîne, comme la page TVA : lu seul, le mois ignorait le crédit reporté, et la prévision
+            // annonçait 19,000 DT à sortir en janvier quand le crédit de décembre les couvrait.
+            const v = vatChain(data, company, yy, mois, o.creditDepose)[mois - 1] || {};
+            if (v.creditDuDepot) depuisUnDepot = true; // l'écran dit ce que ce crédit ne porte pas encore
             // (1.266.7) La part paie payée à part (« Noter déposée et payée », `dm-AAAA-MM`) est déjà un mouvement : elle ne sort
             // pas une seconde fois. Sinon, celle des bulletins faits, plus l'estimation de ceux qui manquent.
             const sal = sociales.has(`dm-${yy}-${pad2(mois)}`) ? 0 : round3(partPaieDuMois(data, yy, mois) + retenuesPrevues(yy, mois));
@@ -1727,6 +1761,7 @@
             const montant = selonLeCabinet(typeof ailleurs === 'number' ? ailleurs : true, round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);
             if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: `${tva.label} — ${MONTHS_FR[mois - 1]} ${yy}`, id: fiscalFilingId('tva', d),
               detail: { tva: round3(v.toPay || 0), timbres: round3(v.stamps || 0), retenues: round3(v.withheldOnBuys || 0), fodec: round3(v.fodec || 0), salaires: sal } });
+            else rienAVerser.add(fiscalFilingId('tva', d));
           }
           d = nextDeadline(tva, addDays(d, 1));
         }
@@ -1798,7 +1833,7 @@
       }
     });
     // Les échéances fiscales : la date de toutes, pour la liste ; les montants estimés sont dans la courbe ci-dessus.
-    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90));
+    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90)).map(x => (rienAVerser.has(x.filingId) ? { ...x, rienAVerser: true } : x));
     // (1.266.0) L'essai « et si je décale ? » : une échéance déplacée à une autre date, rien n'est enregistré.
     const dec = o.decalages || {};
     for (let i = events.length - 1; i >= 0; i--) {
@@ -1824,7 +1859,7 @@
     let sous = null;
     for (const p of points) if (p.balance < seuil - 0.0005) { sous = { date: p.date, balance: p.balance, label: p.label }; break; }
     return {
-      today: t, horizon, start, events, points, inflow, outflow, end: running, lowest, fiscal, seuil, mode,
+      today: t, horizon, start, events, points, inflow, outflow, end: running, lowest, fiscal, depuisUnDepot, seuil, mode,
       estimes: round3(events.filter(e => e.estime).reduce((x, e) => x + e.amount, 0)),
       // Le seul chiffre qui compte vraiment : à quelle date, si rien ne change, on passe sous le seuil. Le PREMIER passage
       // (la date où il faut agir), avec le point le plus bas à côté (`lowest`).
@@ -1869,7 +1904,7 @@
   // Les listes du fichier qui se fusionnent pièce par pièce, grâce à leur identifiant.
   const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'ecrituresOD'];
   const LIST_LABELS = {
-    clients: 'client', catalog: 'prestation', documents: 'document', recurring: 'contrat récurrent',
+    clients: 'client', catalog: 'article du catalogue', documents: 'document', recurring: 'contrat récurrent',
     templates: 'modèle', snippets: 'texte', suppliers: 'fournisseur', purchases: 'achat',
     accounts: 'compte', movements: 'mouvement', projects: 'affaire', assets: 'immobilisation', stockAdjustments: 'mouvement de stock', serials: 'numéro de série', employees: 'salarié', payslips: 'bulletin de paie', leaves: 'congé', advances: 'avance sur salaire', socialFilings: 'déclaration sociale', fiscalFilings: 'échéance fiscale déposée', packs: 'envoi au cabinet', ecrituresOD: 'opération diverse'
   };
@@ -1877,7 +1912,7 @@
   // de paie » ni « 2 bulletin de paies ». Ajouter un « s » au bout n'accorde que le dernier mot, et
   // ne rien ajouter n'en accorde aucun. Les deux tables portent les MÊMES clés : un test les confronte.
   const LIST_PLURIELS = {
-    clients: 'clients', catalog: 'prestations', documents: 'documents', recurring: 'contrats récurrents',
+    clients: 'clients', catalog: 'articles du catalogue', documents: 'documents', recurring: 'contrats récurrents',
     templates: 'modèles', snippets: 'textes', suppliers: 'fournisseurs', purchases: 'achats',
     accounts: 'comptes', movements: 'mouvements', projects: 'affaires', assets: 'immobilisations', stockAdjustments: 'mouvements de stock', serials: 'numéros de série', employees: 'salariés', payslips: 'bulletins de paie', leaves: 'congés', advances: 'avances sur salaire', socialFilings: 'déclarations sociales', fiscalFilings: 'échéances fiscales déposées', packs: 'envois au cabinet', ecrituresOD: 'opérations diverses'
   };
@@ -2204,13 +2239,27 @@
       return min;
     });
   }
-  function reportTvaDebut(data, company, year) {
+  // (1.390.397) Le crédit de TVA que reporte la déclaration d'un mois DÉPOSÉE par le cabinet, parmi celles lues dans ses livres
+  // (null : pas déposée, ou la case vide). Une pièce arrivée après le dépôt n'y est pas : le cabinet la reprend dans le mois
+  // qu'il déclare ensuite, et les deux écrans le disent (un achat fera verser moins, une vente plus).
+  function creditDuDepot(declarations, mois) {
+    const d = (declarations || []).find(x => x && x.type === 'mensuelle' && String(x.periode) === String(mois) && x.deposee && x.deposee.le);
+    const v = ((d && d.cases) || {}).creditAReporter, n = v === null || v === undefined || v === '' ? NaN : Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) ? round3(n) : null;
+  }
+  // `creditDepose(mois)` rend ce crédit, ou null. Le mois d'après part de lui, comme au Cabinet : ses livres portent un crédit
+  // d'avant SkanFact que nos pièces n'ont pas.
+  const creditLu = (creditDepose, mois) => { const v = typeof creditDepose === 'function' ? creditDepose(mois) : null; return typeof v === 'number' && v >= 0 ? round3(v) : null; };
+  function reportTvaDebut(data, company, year, creditDepose) {
     const y = String(year);
     const saisi = round3(Math.max(0, Number((data.vatCarryIn || {})[y]) || 0));
+    const precedente = String(Number(y) - 1), depose = creditLu(creditDepose, `${precedente}-12`);
+    if (depose !== null) return { montant: depose, source: 'depose', saisi, depuis: precedente };
     const premiere = premiereAnneeTva(data);
     if (!premiere || y <= premiere) return { montant: saisi, source: 'saisi', saisi };
-    const precedente = String(Number(y) - 1);
-    const montant = duLot(data, 'tva:report:' + y, () => vatChain(data, company, precedente, 12)[11].carryOut);
+    // Décembre pas encore déposé : son crédit part du dernier dépôt de l'année d'avant (pas plus loin : une seule année se lit).
+    const montant = creditDepose ? vatChain(data, company, precedente, 12, mois => (mois.slice(0, 4) === precedente ? creditDepose(mois) : null))[11].carryOut
+      : duLot(data, 'tva:report:' + y, () => vatChain(data, company, precedente, 12)[11].carryOut);
     return { montant, source: 'calcule', saisi, depuis: precedente };
   }
 
@@ -2219,17 +2268,20 @@
   // d'avant, donc la chaîne jusqu'à M est le début de la chaîne entière. Sans ça, l'écriture des
   // à-nouveaux rappelait la chaîne de chaque année passée, et `reportTvaDebut` celle de l'année
   // d'avant, encore et encore : une entreprise de dix ans attendait quatre secondes par écran.
-  function vatChain(data, company, year, upToMonth) {
+  function vatChain(data, company, year, upToMonth, creditDepose) {
     const last = Math.min(12, Math.max(1, Number(upToMonth) || 12));
+    // Les dépôts du cabinet font une autre chaîne, sous sa propre clé : les crédits lus de l'année, et de celle d'avant qui l'ouvre.
+    const lus = creditDepose ? [Number(year) - 1, year].flatMap(a => Array.from({ length: 12 }, (_, i) => creditLu(creditDepose, `${a}-${pad2(i + 1)}`))) : [];
+    const depots = lus.some(v => v !== null) ? creditDepose : undefined;
     if (lot && data && typeof data === 'object') {
-      const pleine = duLot(data, 'tva:chaine:' + year, () => vatChainCalcul(data, company, year, 12));
+      const pleine = duLot(data, `tva:chaine:${year}${depots ? `:${lus.join()}` : ''}`, () => vatChainCalcul(data, company, year, 12, depots));
       return JSON.parse(JSON.stringify(pleine.slice(0, last)));
     }
-    return vatChainCalcul(data, company, year, last);
+    return vatChainCalcul(data, company, year, last, depots);
   }
-  function vatChainCalcul(data, company, year, last) {
-    const out = [];
-    let carry = reportTvaDebut(data, company, year).montant;
+  function vatChainCalcul(data, company, year, last, creditDepose) {
+    const out = [], debut = reportTvaDebut(data, company, year, creditDepose);
+    let carry = debut.montant, duDepot = debut.source === 'depose';
     for (let m = 1; m <= last; m++) {
       const from = `${year}-${pad2(m)}-01`;
       const to = `${year}-${pad2(m)}-${pad2(new Date(Date.UTC(Number(year), m, 0)).getUTCDate())}`;
@@ -2237,7 +2289,11 @@
       r.month = `${year}-${pad2(m)}`;
       r.label = MONTHS_FR[m - 1];
       out.push(r);
-      carry = r.carryOut;
+      if (duDepot) r.creditDuDepot = true; // le crédit repris est celui d'une déclaration déposée : la page le dit
+      const depose = creditLu(creditDepose, r.month);
+      duDepot = depose !== null;
+      if (duDepot) r.creditDepose = depose; // à côté de `carryOut`, qui reste la soustraction de nos pièces
+      carry = duDepot ? depose : r.carryOut;
     }
     return out;
   }
@@ -2266,7 +2322,8 @@
       const ecarts = [];
       if (deposee) {
         [['tvaCollectee', 'collectée', m.collected], ['tvaDeductible', 'déductible', m.deductible]].forEach(([cle, nom, maintenant]) => {
-          const declare = lu(d.cases && d.cases[cle]);
+          // (1.390.394) Sans la part des mois déjà déposés, que le cabinet déclare à part dans celui-ci.
+          const total = lu(d.cases && d.cases[cle]), declare = total === null ? null : round3(total - (lu(d.cases[cle + 'Retard']) || 0));
           if (declare === null || !Number.isFinite(declare)) return;
           const ecart = round3(maintenant - declare);
           if (Math.abs(ecart) > 0.0005) ecarts.push({ cle, nom, declare: round3(declare), maintenant: round3(maintenant), ecart });
@@ -2342,14 +2399,22 @@
   function formeJuridique(company) {
     const f = String((company || {}).formeJuridique || '');
     if (f === 'physique' || f === 'morale') return f;
-    return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SNC|SCS|SCA|GIE)\.?($|[\s.,])/i.test(String((company || {}).name || '')) ? 'morale' : '';
+    const nom = String((company || {}).name || '');
+    return /(^|[\s.,])(S\.?U?\.?A\.?R\.?L|S\.?A\.?S?|SCA)\.?($|[\s.,])/i.test(nom) || societeDePersonnes(nom) ? 'morale' : '';
+  }
+  // (1.390.396) Une société de personnes ou un GIE, dans sa raison sociale : le sigle avec ou sans ses points (« S.N.C. », « S. C. S »,
+  // « GIE »), ou le nom entier. Avec ses points, elle passait pour une société soumise à l'impôt sur les sociétés. Une société
+  // civile n'est pas tranchée : À VÉRIFIER (docs/a-decider.md).
+  function societeDePersonnes(nom) {
+    return /(^|[\s.,(-])(S(\.\s?)?N(\.\s?)?C|S(\.\s?)?C(\.\s?)?S|G(\.\s?)?I(\.\s?)?E)(\.?$|\.?[\s,;)-])/i.test(nom)
+      || /en nom collectif|commandite simple|groupements? d.? ?interets? economiques?/.test(plier(nom));
   }
   // (1.390.392) Une société soumise à l'impôt sur les sociétés paie le timbre sur déclaration (code des droits d'enregistrement
   // et de timbre, art. 124) et doit l'écrire sur ses factures (art. 127) : « droit de timbre payé sur déclaration ». Une société
   // de personnes (SNC, commandite simple) ou un GIE n'est pas soumis à cet impôt : rien ne s'écrit sans le savoir, comme pour une
   // entreprise en nom propre ou sans forme dite.
   function timbreSurDeclaration(company) {
-    return formeJuridique(company) === 'morale' && !/(^|[\s.,])(SNC|SCS|GIE)\.?($|[\s.,])|en nom collectif|commandite simple/i.test(String((company || {}).name || ''));
+    return formeJuridique(company) === 'morale' && !societeDePersonnes(String((company || {}).name || ''));
   }
   // La mention d'une facture ou d'un avoir qui porte un timbre, jamais d'un devis, d'une proforma, d'un bon ou d'un ticket. Elle se
   // lit dans la fiche à chaque impression, celle d'une pièce déjà émise comprise : ni la pièce ni son empreinte n'en gardent rien.
@@ -2470,8 +2535,8 @@
   // (1.390.103, revue du 30/11, UXE-6) La déclaration d'un mois en une phrase : ce qu'on VERSE (la TVA de la chaîne, les
   // timbres, les retenues opérées, la part paie — la même somme que « À déclarer » et que `tvaEchue`) et pour quand (la
   // règle du calendrier, réglable). `date` vaut '' quand la règle est éteinte : on ne promet pas de date.
-  function versementDuMois(data, company, y, mois) {
-    const v = vatChain(data, company, y, mois)[mois - 1] || {};
+  function versementDuMois(data, company, y, mois, creditDepose) {
+    const v = vatChain(data, company, y, mois, creditDepose)[mois - 1] || {};
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     const suivant = mois === 12 ? `${y + 1}-01-01` : `${y}-${pad2(mois + 1)}-01`;
     const paie = socialesDeposees(data).has(`dm-${y}-${pad2(mois)}`) ? 0 : partPaieDuMois(data, y, mois);
@@ -2501,7 +2566,7 @@
     return { n, total, mois: [...parMois.values()].sort((a, b) => a.ym.localeCompare(b.ym)) };
   }
   // `salairesPrevus(année, mois)` (la prévision seule) : les retenues estimées des salariés dont le bulletin manque encore.
-  function tvaEchue(data, company, todayIso, salairesPrevus) {
+  function tvaEchue(data, company, todayIso, salairesPrevus, creditDepose) {
     const t = todayIso || today();
     const r = fiscalDeadlines(data).find(x => x.id === 'tva' && x.active !== false);
     if (!r) return [];
@@ -2511,7 +2576,7 @@
     while (d && d < t && garde++ < 6) {
       if (!deposees.has(fiscalFilingId('tva', d))) {
         const y = Number(d.slice(0, 4)), mm = Number(d.slice(5, 7)) - 1, yy = mm === 0 ? y - 1 : y, mois = mm === 0 ? 12 : mm;
-        const v = vatChain(data, company, yy, mois)[mois - 1] || {};
+        const v = vatChain(data, company, yy, mois, creditDepose)[mois - 1] || {};
         let sal = 0;
         if (!sociales.has(`dm-${yy}-${pad2(mois)}`)) sal = round3(partPaieDuMois(data, yy, mois) + (salairesPrevus ? salairesPrevus(yy, mois) : 0));
         const aDeclarer = round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal);
@@ -2591,7 +2656,9 @@
     // ignorer ce que les écritures comptent (10.14.0 — sur l'exemple, 144 DT de frais par an).
     const autres = round3(journalEntries(data, company, period, { sections: ['tresorerie', 'od', 'amortissements'] })
       .filter(e => e.source !== 'amortissement' && compteDeGestion(e.account))
-      .reduce((s2, e) => s2 + e.debit - e.credit, 0));
+      .reduce((s2, e) => s2 + e.debit - e.credit, 0)
+      // (1.390.394) Et les écarts de règlement : le millime qu'on n'aura pas est une perte, celui qu'on garde un gain.
+      + paymentsJournal(data, company, period, true).reduce((s2, r) => s2 + (r.ecart ? r.amount : 0), 0));
     // L'achat d'une immobilisation n'est pas une charge, mais son AMORTISSEMENT en est une : sans lui,
     // le résultat de l'année d'un gros investissement serait artificiellement bon (3.5.0).
     const t = todayIso || today();
@@ -2970,6 +3037,10 @@
     // facture ; la différence est un gain ou une perte de change (À VÉRIFIER).
     pertesChange: '655',         // Pertes de change
     gainsChange: '755',          // Gains de change
+    // (1.390.394) Le millime qui solde une facture (`ECART`) : une charge, ou un produit, divers ordinaire. Le sous-compte exact
+    // est À VÉRIFIER avec le comptable (docs/a-decider.md) ; il se change ici, au plan de comptes.
+    ecartsPerte: '63',           // Écarts de règlement : ce qu'on n'aura pas
+    ecartsGain: '73',            // Écarts de règlement : ce que le client a donné de trop
     // (1.361.0) La traite reçue d'un client, ou remise à un fournisseur, avant son échéance : la créance (la dette)
     // quitte le 411 (le 401) le jour de la traite ; la banque solde le 413 (le 403) à l'échéance — À VÉRIFIER.
     effetsARecevoir: '413',      // Clients — effets à recevoir
@@ -2994,6 +3065,7 @@
     stocks: 'Stocks', variationStocks: 'Variation des stocks',
     subventions: 'Subventions d\'investissement', repriseSubventions: 'Quote-part de subvention reprise',
     pertesChange: 'Pertes de change', gainsChange: 'Gains de change',
+    ecartsPerte: 'Écarts de règlement (perte)', ecartsGain: 'Écarts de règlement (gain)',
     effetsARecevoir: 'Clients — effets à recevoir', effetsAPayer: 'Fournisseurs — effets à payer'
   };
   // Un mouvement libre de trésorerie (3.3.0) porte une NATURE ; la 8.9.0 lui donne sa contrepartie.
@@ -3122,9 +3194,11 @@
   // La règle est CELLE de la Trésorerie (`cashMovements`) : le compte affecté, sinon le compte par
   // défaut — le même argent ne peut pas être à la banque sur une page et en caisse sur l'autre.
   // Sans aucun compte de trésorerie, le mode de paiement décide.
-  function journalDeCompte(data, acc, accountId, method, date) {
+  function journalDeCompte(data, acc, accountId, method, date, montant) {
     // (1.358.0) Payé de la poche du gérant : une opération diverse contre son compte courant (`POCHE`).
     if (accountId === POCHE) return { journal: 'OD', compte: acc.associes, poche: true };
+    // (1.390.394) L'écart qui solde une facture (`ECART`) : une petite perte, ou un petit gain, sans argent.
+    if (accountId === ECART) return { journal: 'OD', compte: montant < 0 ? acc.ecartsGain : acc.ecartsPerte };
     const comptes = (data && data.accounts) || [];
     // (1.353.0) Sans compte nommé : `compteSansNom` — un virement ne tombe jamais dans une caisse par défaut.
     const compte = (accountId && comptes.find(a => a.id === accountId)) || compteSansNom(comptes, method);
@@ -3351,10 +3425,10 @@
 
     // --- encaissements clients
     if (want('encaissements')) {
-      paymentsJournal(data, company, period).forEach(r => {
-        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date);
+      paymentsJournal(data, company, period, true).forEach(r => {
+        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date, r.amount);
         const e = entrySet({ date: r.date, journal: j.journal, piece: r.number || '', tiers: r.client, tiersId: r.clientId || '', source: 'encaissement', docId: r.docId, currency: cur, lettre: lettreDoc(r.docId) });
-        const label = `${r.remboursement ? 'Remboursement' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
+        const label = `${r.ecart ? 'Écart de règlement' : r.remboursement ? 'Remboursement' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
         e.debit(j.compte, label, r.amount);
         // Le client est soldé de ce qu'il verse ET de la retenue qu'il garde pour l'État : c'est ici,
         // à l'encaissement, que la retenue subie naît (10.14.0).
@@ -4344,7 +4418,7 @@
     // Le devis reste l'origine reconnue par la facturation (acompte, solde, tableau de bord) : on la garde.
     if (doc.type === 'devis' && targetType === 'facture') { out.fromQuoteId = doc.id; out.fromQuoteNumber = doc.number || ''; }
     else if (doc.fromQuoteId) { out.fromQuoteId = doc.fromQuoteId; out.fromQuoteNumber = doc.fromQuoteNumber || ''; }
-    if (targetType === 'contrat') out.clauses = { ...DEFAULT_CLAUSES, ...(doc.clauses || {}) };
+    if (targetType === 'contrat') out.clauses = clausesDuContrat(out, company);
     if (targetType === 'livraison') out.hidePrices = true;   // un bon de livraison accompagne la marchandise : les prix n'ont rien à y faire
     if (doc.type === 'livraison' && targetType === 'facture') out.lines = (out.lines || []).map(l => (l && !l.noDiscount ? { ...l, fromBon: doc.number || '' } : l));
     else (out.lines || []).forEach(l => { if (l) delete l.fromBon; });
@@ -4708,6 +4782,22 @@
     const x = facturesDesBons(data);
     return x.parBon.get(bon.id) || x.parVente.get(x.racine(bon)) || null;
   }
+  // (1.390.395, Y41) La facture ÉMISE qu'on a tirée d'une proforma, ou d'une pièce tirée d'elle (son bon de livraison) : la
+  // proforma est finie, qu'on ait noté son envoi ou non. Une facture annulée ne finit rien.
+  function factureDeLaProforma(data, proforma) {
+    if (!proforma || !proforma.id) return null;
+    return duLot(data, 'factures-des-proformas', () => {
+      const docs = data.documents || [], parId = new Map(docs.map(d => [d.id, d])), finies = new Map();
+      docs.forEach(f => {
+        if (f.type !== 'facture' || !f.number || f.deposit || ['brouillon', 'annulée'].includes(effectiveStatus(f, data, data.company))) return;
+        [f.fromDocId, ...bonsDeFacture(f).map(b => b.id)].forEach(depart => {
+          let p = parId.get(depart);
+          for (let i = 0; p && i < 50; i++) { if (p.type === 'proforma' && !finies.has(p.id)) finies.set(p.id, f); p = parId.get(p.fromDocId); }
+        });
+      });
+      return finies;
+    }).get(proforma.id) || null;
+  }
   // (1.390.84, revue indépendante CALCV-4) Ce qu'un bon a déjà facturé, ligne par ligne. Une facture tirée d'un bon dont
   // on baisse la quantité (4 poutrelles sur 10 livrées) le couvrait en entier : les 6 autres, parties chez le client,
   // n'étaient plus jamais réclamées. Chaque ligne d'une facture qui vient d'un bon le dit (`fromBon`, un ou plusieurs
@@ -4835,6 +4925,50 @@
     ['objet', 'Objet du contrat'], ['duree', 'Durée'], ['reconduction', 'Reconduction'], ['preavis', 'Résiliation et préavis'],
     ['paiement', 'Conditions de paiement'], ['confidentialite', 'Confidentialité'], ['litiges', 'Litiges']
   ];
+  // (1.390.395, Y43) Les mêmes, pour un contrat en anglais : il se signait à Berlin avec ses sept clauses en français. À FAIRE
+  // RELIRE aussi. La clause de paiement suit ce que le contrat vend : au mois, à l'année, sinon au prix de ses lignes (un
+  // forfait déjà payé s'y disait « facturé mensuellement »).
+  const CLAUSES_EN = {
+    objet: 'The provider undertakes to perform for the client the services described above, under the terms of this agreement.',
+    duree: 'This agreement is entered into for a term of twelve (12) months from the date of its signature.',
+    reconduction: 'At the end of its term, this agreement is automatically renewed for successive periods of twelve (12) months, unless terminated by either party.',
+    preavis: 'Termination is notified by registered letter with acknowledgement of receipt, at least thirty (30) days before the end of the term.',
+    paiement: 'The services are invoiced monthly and payable within thirty (30) days of the invoice date. Any late payment may lead to the suspension of the services.',
+    confidentialite: 'Each party undertakes to keep confidential any information about the other party that comes to its knowledge in connection with this agreement.',
+    litiges: 'In the event of a dispute, the parties will endeavour to find an amicable solution. Failing that, the dispute will be brought before the competent courts of Tunis.'
+  };
+  const CLAUSE_LABELS_EN = { objet: 'Purpose of the agreement', duree: 'Term', reconduction: 'Renewal', preavis: 'Termination and notice', paiement: 'Payment terms', confidentialite: 'Confidentiality', litiges: 'Disputes' };
+  const CLAUSES_PAIEMENT = {
+    fr: { mois: DEFAULT_CLAUSES.paiement, an: DEFAULT_CLAUSES.paiement.replace('mensuellement', 'annuellement'),
+      prix: DEFAULT_CLAUSES.paiement.replace('facturées mensuellement', 'facturées au prix indiqué ci-dessus, déduction faite des sommes déjà versées,') },
+    en: { mois: CLAUSES_EN.paiement, an: CLAUSES_EN.paiement.replace('monthly', 'yearly'),
+      prix: CLAUSES_EN.paiement.replace('invoiced monthly', 'invoiced at the price stated above, less any amounts already paid,') }
+  };
+  const langueDe = (doc, company) => ((doc && doc.lang) || (company || {}).defaultLang) === 'en' ? 'en' : 'fr';
+  function clausesProposees(doc, company) {
+    const lang = langueDe(doc, company);
+    const unites = ((doc && doc.lines) || []).filter(l => l && !estTitre(l)).map(l => plier(l.unit).trim());
+    const rythme = unites.includes('mois') ? 'mois' : unites.some(u => /^(an|annee)s?$/.test(u)) ? 'an' : 'prix';
+    return { ...(lang === 'en' ? CLAUSES_EN : DEFAULT_CLAUSES), paiement: CLAUSES_PAIEMENT[lang][rythme] };
+  }
+  const estClauseProposee = (k, texte) => [DEFAULT_CLAUSES[k], CLAUSES_EN[k], ...(k === 'paiement' ? [...Object.values(CLAUSES_PAIEMENT.fr), ...Object.values(CLAUSES_PAIEMENT.en)] : [])].includes(String(texte).trim());
+  // Les clauses qu'imprime un contrat. En brouillon, un texte proposé suit la langue et les lignes ; celui qu'une personne a
+  // réécrit (ou vidé) reste le sien. Parti chez le client, plus rien ne change : il a ce texte entre les mains.
+  function clausesDuContrat(doc, company) {
+    const ecrites = (doc && doc.clauses) || {}, parti = !!(doc && doc.status) && doc.status !== 'brouillon';
+    if (parti) return { ...DEFAULT_CLAUSES, ...ecrites };
+    const out = clausesProposees(doc, company);
+    CLAUSE_LABELS.forEach(([k]) => { if (ecrites[k] != null && !estClauseProposee(k, ecrites[k])) out[k] = ecrites[k]; });
+    return out;
+  }
+  // Un texte resté en français sur une pièce en anglais : deux mots que l'anglais n'a pas suffisent.
+  const MOTS_FRANCAIS = /(^|[^a-zà-ÿ])(le|les|du|des|une|est|sont|dans|pour|avec|sans|aux|chaque|cette|ce|et|qui|que|sera|seront|par|sur|jours|mois|paiement|payées?|comptant|réception|règlement|prestations?|prestataire|facturée?s?)(?=[^a-zà-ÿ]|$)/gi;
+  const resteEnFrancais = texte => (String(texte || '').match(MOTS_FRANCAIS) || []).length >= 2;
+  function clausesEnFrancais(doc, company) {
+    if (!doc || doc.type !== 'contrat' || langueDe(doc, company) !== 'en') return [];
+    const c = clausesDuContrat(doc, company);
+    return CLAUSE_LABELS.filter(([k]) => resteEnFrancais(c[k]));
+  }
 
   // ---------- statistiques ----------
   // Bornes d'une période nommée. `kind` : 'annee' | 'trimestre' | 'mois'. `n` = numéro du trimestre (1-4)
@@ -4962,7 +5096,8 @@
   // globale comprise, en devise de base), factures émises moins avoirs — la règle de `topItems`, mais par article (son
   // identifiant), pas par libellé : un article renommé reste le même.
   function ventesDeLArticle(data, company, itemId, fromIso, toIso) {
-    let ht = 0, qty = 0, pieces = 0;
+    // (1.390.398, Skander) Une facture et son avoir ne font pas « 2 factures » : les avoirs se comptent à part.
+    let ht = 0, qty = 0, pieces = 0, avoirs = 0;
     ventesDuMetier(data, fromIso, toIso).forEach(d => {
       const sign = d.type === 'avoir' ? -1 : 1;
       const tt = computeTotals(d, company);
@@ -4974,9 +5109,9 @@
         qty = round3(qty + sign * (Number(l.qty) || 0));
         vu = true;
       });
-      if (vu) pieces++;
+      if (vu) { if (sign < 0) avoirs++; else pieces++; }
     });
-    return { ht, qty, pieces };
+    return { ht, qty, pieces, avoirs };
   }
 
   // Clients nouveaux sur la période (première facture dedans) et clients endormis (plus rien depuis `dormantDays`).
@@ -5083,7 +5218,7 @@
     const devise = opts.natif && devises.length === 1 ? devises[0] : base;
     const natif = devise !== base;
     const conv = (d, x) => natif ? round3(x) : toBase(d, x, company);
-    const origine = (d, x) => opts.natif && !natif && normCurrency(d.currency || base) !== base ? money(x, normCurrency(d.currency)) : '';
+    const origine = (d, x) => opts.natif && !natif && normCurrency(d.currency || base) !== base ? money(x, normCurrency(d.currency), null, lang) : '';
     const lang = !opts.natif ? 'fr' : client.lang === 'en' || client.lang === 'fr' ? client.lang
       : pieces.length && pieces.every(d => d.lang === 'en') ? 'en' : (company.defaultLang === 'en' ? 'en' : 'fr');
     // (1.379.7, issue 15 V-4) Arrêté à une date PASSÉE, le relevé dit la situation de ce jour-là : les règlements et les
@@ -5123,7 +5258,7 @@
         lignes.push({
           // (1.390.392) Un ticket à crédit qui a sa facture : le client la connaît par son numéro à elle.
           id: d.id, type: 'facture', date: d.date, number: numeroPourLeClient(d, data), dueDate: d.dueDate || '',
-          libelle: d.subject || '', montant, regle: round3(montant - reste), reste,
+          libelle: d.subject || '', ...(d.recurringId ? { contrat: true } : {}), montant, regle: round3(montant - reste), reste,
           retard: d.dueDate && d.dueDate < t ? daysBetween(d.dueDate, t) : 0, origine: origine(d, b.remaining)
         });
       });
@@ -5191,7 +5326,7 @@
     const W = RELEVE_MOTS[lang];
     const fmt = n => money(n, null, decimalsFor(cur), lang);
     const dt = fmtDate;   // la facture anglaise écrit aussi JJ/MM/AAAA
-    const libelle = l => l.libelle || (l.type === 'avoir' ? W.avoir : l.type === 'tropPercu' ? W.trop : '');
+    const libelle = l => dansSaLangue(l.libelle, lang, l.contrat) || (l.type === 'avoir' ? W.avoir : l.type === 'tropPercu' ? W.trop : '');
     const ink = company.primaryColor || '#1b2430';
     const accent = company.accentColor || '#0f9d8f';
     const hex = accent.replace('#', '');
@@ -5687,7 +5822,8 @@
     if (recAF.length) {
       const noms = Array.from(new Set(recAF.map(r => ((data.suppliers || []).find(x => x.id === r.supplierId) || {}).name).filter(Boolean)));
       out.push({ id: 'receptions-a-facturer', level: 'info', label: `${plFr(recAF.length, 'réception attend', 'réceptions attendent')} la facture du fournisseur`,
-        detail: `${noms.join(', ')} : la marchandise est en stock, sa facture n'est pas saisie. Saisis-la depuis la réception.`,
+        // (1.390.398, Skander) « En stock » seulement si tout ce qui est reçu y entre : des menus plastifiés, écrits à la main, non.
+        detail: `${noms.join(', ')} : la marchandise est ${recAF.every(r => (r.lines || []).every(l => { const c = itemOfLine(l, data); return c && c.tracked; })) ? 'en stock' : 'arrivée'}, sa facture n'est pas saisie. Saisis-la depuis la réception.`,
         count: recAF.length, route: '#/commandesf/receptions', docs: [] });
     }
     const enRetard = commandesFournisseurEnRetard(data, t);
@@ -5878,11 +6014,12 @@
       count: war.length, route: '#/garanties', docs: []
     });
     // Numéros de série et quantités qui ne disent plus la même chose
-    const gaps = serialGaps(data, t);
+    // Sans date, comme la page Stock et la clôture : une facture datée de demain faisait dire un écart à l'accueil seul.
+    const gaps = serialGaps(data);
     if (gaps.length) out.push({
       id: 'series-ecart', level: 'warn',
       label: `${gaps.length} article${gaps.length > 1 ? 's' : ''} dont les numéros de série ne collent pas au stock`,
-      detail: gaps.map(g => `${g.label} : ${g.qty} en stock, ${plFr(g.serials, 'numéro')} disponible${sAccord(g.serials)}`).join(' · ') + '. Un numéro n\'a pas été saisi à l\'entrée, ou pas attribué à la sortie.',
+      detail: gaps.map(g => `${g.label} : ${phraseEcartSeries(g)}`).join(' · ') + '. Un numéro n\'a pas été saisi à l\'entrée, ou pas attribué à la sortie.',
       count: gaps.length, route: '#/stock', docs: []
     });
     // Un bien créé avant l'avoir de son fournisseur (10.14.1) : sa fiche garde le montant d'avant, le
@@ -6342,7 +6479,7 @@
     }));
     (doc.payments || []).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-      ev.push({ date: p.date, kind: 'paiement', label: estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : p.method, p.reference].filter(Boolean).join(' · ') });
+      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} soldé` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · ') });
     });
     if (doc.remindAfter) ev.push({ date: doc.remindAfter, kind: 'report', label: 'Ne pas relancer avant cette date' });
     if (doc.type === 'facture') creditsFor(data, doc.id).forEach(a => ev.push({ date: a.date, kind: 'avoir', label: `Avoir ${a.number}`, detail: a.creditReason || '', id: a.id }));
@@ -6683,7 +6820,7 @@
     const surTicket = !!doc && doc.type === 'avoir' && (doc.lines || []).some(l => l && l.ligneTicket != null);
     if (dt && doc.client) client = doc.client;
     if (citee && citee.client) client = citee.client;
-    if (!client && doc && doc.passage) client = { name: doc.passage.nom || 'Client de passage', matricule: doc.passage.matricule || '' };
+    if (!client && doc && doc.passage) client = { name: doc.passage.nom || (langueDe(doc, company) === 'en' ? 'Walk-in client' : 'Client de passage'), matricule: doc.passage.matricule || '' };
     ({ client, company } = identiteDeLaPiece(doc, client, company));
     opts = opts || {};
     const t = computeTotals(doc, company);
@@ -6710,7 +6847,11 @@
     const isContract = doc.type === 'contrat';
     // Le bon de livraison accompagne la marchandise : par défaut il ne porte aucun prix.
     const noPrices = (isDelivery && doc.hidePrices !== false) || isDemandePrix;
-    const clauses = isContract ? { ...DEFAULT_CLAUSES, ...(doc.clauses || {}) } : null;
+    const clauses = isContract ? clausesDuContrat(doc, company) : null;
+    // Un contrat parti avec ses clauses en français garde aussi leurs titres : il se réimprime tel qu'il a été signé.
+    const titreClause = (k, label) => (lang === 'en' && !(doc.status && doc.status !== 'brouillon' && resteEnFrancais(clauses[k])) ? CLAUSE_LABELS_EN[k] : label);
+    // (1.390.397) « contrat » : ce que l'espace du client reçoit à la place du numéro du contrat (serveur/ventes/espace.ts).
+    const dit = texte => dansSaLangue(texte, lang, !!(doc.recurringId || doc.contrat));
     // Le titre imprimé. Pour une profession libérale, « Facture » devient « Note d'honoraires » —
     // même pièce, même numéro, même valeur comptable, le nom que le client attend.
     // (1.390.392) Un ticket enregistré en PDF depuis le bureau s'intitulait « Facture TIC-2026-003 » : une fausse facture.
@@ -6759,13 +6900,13 @@
     const fodecPartielle = !!t.fodec && t.lines.some(l => !l.titre && l.fodec !== true);
     const linesHtml = t.lines.map((l, i) => l.titre ? `
       <tr class="titre">
-        <td colspan="${nbCols - (noPrices ? 0 : 1)}"><div class="lbl">${escapeHtml(l.label)}</div></td>
+        <td colspan="${nbCols - (noPrices ? 0 : 1)}"><div class="lbl">${escapeHtml(dit(l.label))}</div></td>
         ${noPrices ? '' : `<td class="r num strong">${fmt(sousTotaux[i] || 0)}</td>`}
       </tr>` : `
       <tr>
         <td>
-          <div class="lbl">${escapeHtml(l.label)}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
-          ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
+          <div class="lbl">${escapeHtml(dit(l.label))}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
+          ${l.description ? `<div class="desc">${nl2br(dit(l.description))}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
         </td>
         <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
@@ -7042,14 +7183,23 @@
   .page.dense .sign { margin-top: 2.5mm; }
   .page.dense .sign .s { height: 11mm; }
   .page.dense.t-contrat .sign .s { height: auto; min-height: 11mm; }${declare ? `
-  /* La mention du timbre (2,4 mm) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
+  /* La mention du timbre (2,4 mm la ligne) prend sa hauteur sur les marges du total : la suite de la page ne descend pas. */
   table.totals tr.timbre td { vertical-align: top; }
   table.totals small { font-size: 8pt; color: #8b95a3; }
-  table.totals .declare { display: block; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
+  table.totals .declare { display: block; width: 0; white-space: nowrap; font-size: 6.6pt; line-height: 2.4mm; color: #8b95a3; }
   .card.a-declare .grand { margin-top: 1.2mm; padding-top: 1.6mm; }
   .card.a-declare .words { margin-top: 1.8mm; }
   .page.compact .a-declare .words { margin-top: 1.1mm; }
-  .page.dense .a-declare .words { margin-top: .7mm; }` : ''}${habit ? `
+  .page.dense .a-declare .words { margin-top: .7mm; }` : ''}${declare && declare.autorisation ? `
+  /* (1.390.396) L'autorisation a sa ligne : 2,4 mm de plus à reprendre. Une facture de 19 lignes prenait une deuxième page. */
+  table.totals tr.timbre td { padding-bottom: 0; }
+  .card.a-declare { margin-bottom: -.5mm; }
+  .card.a-declare .grand { margin-top: .9mm; padding-top: 1.2mm; }
+  .card.a-declare .words { margin-top: 1.3mm; }
+  .page.compact .card.a-declare { margin-bottom: -.7mm; }
+  .page.compact .a-declare .words { margin-top: .8mm; }
+  .page.dense .card.a-declare { margin-bottom: -.8mm; }
+  .page.dense .a-declare .words { margin-top: .5mm; }` : ''}${habit ? `
   /* L'habit choisi dans Réglages › Modèle de facture. Les polices sont celles du poste qui imprime : rien ne se charge. */
   .page.p-elegante { font-family: Georgia, "Times New Roman", "Liberation Serif", serif; }
   .page.p-bureau { font-family: Arial, Helvetica, "Liberation Sans", sans-serif; }
@@ -7104,7 +7254,7 @@
         ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : ''}
         ${clientContact ? `<div class="more">${clientContact}</div>` : ''}
       </div>
-      ${doc.subject ? `<div class="party"><span class="k">${L.subject}</span><div class="pname" style="font-weight:600;font-size:10.5pt">${escapeHtml(doc.subject)}</div></div>` : ''}
+      ${doc.subject ? `<div class="party"><span class="k">${L.subject}</span><div class="pname" style="font-weight:600;font-size:10.5pt">${escapeHtml(dit(doc.subject))}</div></div>` : ''}
     </div>
 
     <table class="lines">
@@ -7138,7 +7288,7 @@
         ${doc.ttn && doc.ttn.reference ? `<div class="info ttn"><span class="k">${lang === 'en' ? 'E-invoice' : 'Facture électronique'}</span><div style="display:flex;gap:3mm;align-items:center;margin-top:1mm">${doc.ttn.qr && typeof api.qrImage === 'function' ? api.qrImage(doc.ttn.qr) : ''}<div class="terms">${lang === 'en' ? 'Validated by TTN (El Fatoora)' : 'Validée par la TTN (El Fatoora)'}<br>${lang === 'en' ? 'Reference' : 'Référence'} <b>${escapeHtml(doc.ttn.reference)}</b></div></div></div>` : ''}
         ${isCredit ? `
         <div class="info"><span class="k">${L.avoir}</span>
-          ${citee ? L.creditText(`${escapeHtml(citee.number)} (ticket ${escapeHtml(doc.creditOfNumber || '')})`) : surTicket && doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), lang === 'en' ? 'receipt' : 'la vente du ticket') : doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), estLiberal(company) ? (lang === 'en' ? 'fee note' : 'la note d\'honoraires') : '') : L.creditFreeText}${doc.creditReason ? ' — ' + escapeHtml(doc.creditReason) : ''}.
+          ${citee ? L.creditText(`${escapeHtml(citee.number)} (ticket ${escapeHtml(doc.creditOfNumber || '')})`) : surTicket && doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), lang === 'en' ? 'receipt' : 'la vente du ticket') : doc.creditOfNumber ? L.creditText(escapeHtml(doc.creditOfNumber), estLiberal(company) ? (lang === 'en' ? 'fee note' : 'la note d\'honoraires') : '') : L.creditFreeText}${doc.creditReason ? ' — ' + escapeHtml(dit(doc.creditReason)) : ''}.
         </div>` : ''}
         ${isQuote ? `
         <div class="info"><span class="k">${L.conditions}</span>
@@ -7158,10 +7308,10 @@
       ${noPrices ? '' : `<div class="card${declare ? ' a-declare' : ''}">
         <table class="totals">
           ${dt ? dtLignes : `<tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>`}
-          ${t.discount && !dt ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
+          ${t.discount && !dt ? `<tr><td>${L.discount}${t.discountEnMontant ? '' : ` ${pct(t.discountRate)}${pc}`}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
           ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
-          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">${escapeHtml(declare.autorisation ? `Droit de timbre payé sur déclaration, autorisation n° ${declare.autorisation}` : 'Droit de timbre payé sur déclaration')}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
+          ${t.stamp ? `<tr${declare ? ' class="timbre"' : ''}><td>${L.stamp}${declare ? `${L.stampDeclared ? ` <small>${L.stampDeclared}</small>` : ''}<span class="declare">Droit de timbre payé sur déclaration${declare.autorisation ? `,<br>autorisation n° ${escapeHtml(declare.autorisation)}` : ''}</span>` : ''}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
         <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
@@ -7172,7 +7322,7 @@
 
     ${isContract ? `<div class="clauses">
       ${CLAUSE_LABELS.filter(([k]) => (clauses[k] || '').trim()).map(([k, label], i) =>
-        `<div class="cl"><div class="cl-t">${i + 1}. ${escapeHtml(label)}</div><div class="cl-b">${nl2br(clauses[k])}</div></div>`).join('')}
+        `<div class="cl"><div class="cl-t">${i + 1}. ${escapeHtml(titreClause(k, label))}</div><div class="cl-b">${nl2br(clauses[k])}</div></div>`).join('')}
     </div>` : ''}
 
     <div class="sign">
@@ -7449,6 +7599,31 @@
     if (!mot || Number(n) === 1 || / m$/.test(mot)) return mot || u;
     return mot === 'person' ? 'people' : mot === 'box' ? 'boxes' : mot + 's';
   }
+  // (1.390.395, Y8) Les phrases que SkanFact écrit lui-même sur une pièce (l'objet et le motif d'un avoir, la ligne d'un
+  // acompte, le mois d'une facture de contrat) se gardent en français dans le dossier, comme les unités : une pièce en anglais
+  // les imprime en anglais. Ce qu'une personne a tapé ne se traduit jamais.
+  const MOTIFS_AVOIR = [['Prestation non faite', 'Service not provided'], ['Remise accordée', 'Discount granted'], ['Retour de marchandise', 'Goods returned'], ['Erreur de prix', 'Pricing error'], ['Annulation totale', 'Full cancellation']];
+  const MONTHS_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MOIS_ANNEE = new RegExp(`(^|[^a-zà-ÿ])(${MONTHS_FR.join('|')})(?= \\d{4}(?!\\d))`, 'g');
+  const PHRASES_EN = [
+    [/^Avoir sur facture /, () => 'Credit note on invoice '],
+    [/^Acompte de ([\d,]+) % sur le devis /, (m, n) => `Deposit of ${n.replace(',', '.')}% on quote `],
+    [/^Acompte de ([\d\s,]+)([^\d\s]+) TTC sur le devis /, (m, n, cur) => `Deposit of ${money(Number(n.replace(/\s/g, '').replace(',', '.')), cur, null, 'en')} incl. VAT on quote `],
+    [/^Acompte déjà facturé \(/, () => 'Deposit already invoiced ('],
+    [/ \(soumis à la FODEC\)$/, () => ' (subject to FODEC)'],
+    [/^Contrat (?=\S*\d)/, () => 'Agreement '],
+    [/^Cession : /, () => 'Sale of asset: '],
+    [/^Maintenance : /, () => 'Maintenance: '],
+    [/^N° de série (.+?)(?: · à partir du (\S+), à la fin de la garantie du constructeur)?\.$/, (m, n, jour) => `Serial no. ${n}${jour ? ` · from ${jour}, when the manufacturer's warranty ends` : ''}.`]
+  ];
+  function dansSaLangue(texte, lang, contrat) {
+    const t = String(texte == null ? '' : texte);
+    if (lang !== 'en') return t;
+    const motif = MOTIFS_AVOIR.find(([fr]) => fr === t.trim());
+    if (motif) return motif[1];
+    const dit = PHRASES_EN.reduce((s, [quoi, par]) => s.replace(quoi, par), t);
+    return contrat ? dit.replace(MOIS_ANNEE, (m, avant, mois) => avant + MONTHS_EN[MONTHS_FR.indexOf(mois)]) : dit;
+  }
   function usedUnits(data, extra) {
     const known = new Set(LINE_UNITS.map(u => u[0]));
     const out = [];
@@ -7657,6 +7832,8 @@
     if (!k) return null;
     return ((data || {}).catalog || []).find(c => normCode(c.code) === k) || null;
   }
+  // (1.390.399, S38) Huit chiffres et plus ne sont pas une quantité : c'est un code-barres tombé dans la case (« 6 194 100 002 034 paires »).
+  function quantiteImpossible(q) { return Math.abs(Number(q) || 0) >= 1e7; }
   // (1.390.368) L'étiquette d'une balance (fromage, fruits, viande au poids) : 13 chiffres qui commencent par 2, le code de
   // l'article sur 5 chiffres, son poids sur 5, une clé. L'article se reconnaît s'il se vend au kilo ou au gramme et porte ce
   // code (« 00123 », ou « 123 ») ; la quantité est le poids. Rien d'autre ne se devine : une étiquette qui porterait un prix
@@ -8032,10 +8209,12 @@
     const heure = x => new Date(x).toLocaleTimeString('fr-FR', { timeZone: 'Africa/Tunis', hour: '2-digit', minute: '2-digit' });
     const tous = (z || {}).tiroir || [];
     const qui = g => `${heure(g.le)}, ${g.qui}${g.approuvePar ? `, accord de ${g.approuvePar}` : ''}`;
+    // (1.390.399, S39) D'une caisse à l'autre : l'autre se nomme, que le geste ait été noté ici ou là-bas.
+    const nom = g => (g.nature === 'vers_caisse' ? `Passé à « ${g.caisse} »` : g.nature === 'de_caisse' ? `Reçu de « ${g.caisse} »` : NOMS_DU_TIROIR[g.nature] || g.nature);
     return {
       // Ce qu'un client a réglé de son compte : déjà dans les espèces entrées, ou à la banque ; il se nomme à part.
       reglements: tous.filter(g => g.nature === 'reglement' || g.nature === 'timbre').map(g => ({ texte: g.nature === 'timbre' ? `Timbre de la facture ${g.motif}` : `Compte réglé : ${g.motif}`, qui: `${qui(g)}, ${g.mode === 'especes' ? 'en espèces' : g.mode === 'carte' ? 'par carte' : 'par chèque'}`, montant: g.montant })),
-      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${NOMS_DU_TIROIR[g.nature] || g.nature}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: g.nature === 'monnaie' || g.nature === 'apport' })),
+      argent: tous.filter(g => !['ouverture', 'reglement', 'timbre'].includes(g.nature)).map(g => ({ texte: `${nom(g)}${g.motif ? ` : ${g.motif}` : ''}`, qui: qui(g), montant: g.montant, entre: ['monnaie', 'apport', 'de_caisse'].includes(g.nature) })),
       ouvertures: tous.filter(g => g.nature === 'ouverture').map(g => ({ texte: g.motif, qui: qui(g) })),
     };
   }
@@ -8180,17 +8359,19 @@
   }
   // (1.390.371) Le reçu d'un client qui règle son compte au comptoir, sur la même bande que le ticket.
   function recuDeCompteHtml(r, company) {
-    const co = company || {}, m = v => money(Number(v), co.currency), largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
-    return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Reçu de ${escapeHtml(r.nom)}</title><style>
+    // (1.390.395, Y8) Il parle la langue de la fiche du client, comme ses factures (`r.lang`).
+    const en = r.lang === 'en', mot = (fr, anglais) => (en ? anglais : fr);
+    const co = company || {}, m = v => money(Number(v), co.currency, null, r.lang), largeur = Number(co.caisseLargeur) === 58 ? 58 : 80;
+    return `<!doctype html><html lang="${mot('fr', 'en')}"><head><meta charset="utf-8"><title>${mot('Reçu de', 'Receipt from')} ${escapeHtml(r.nom)}</title><style>
       @page { size: ${largeur}mm auto; margin: 0; } html, body { margin: 0; background: #fff; color: #000; }
       body { width: ${largeur}mm; padding: 4mm 3.5mm 6mm; font: 12px/1.45 "Helvetica Neue", Arial, sans-serif; box-sizing: border-box; }
       .c { text-align: center; } .co { font-weight: 700; font-size: 14px; } hr { border: 0; border-top: 1px dashed #000; margin: 2.5mm 0; }
       table { width: 100%; border-collapse: collapse; } td.r { text-align: right; white-space: nowrap; } .tot td { font-weight: 700; font-size: 14px; }
-    </style></head><body><div class="c co">${escapeHtml(co.name || '')}</div>${co.matricule ? `<div class="c">MF ${escapeHtml(matriculeLisible(co.matricule))}</div>` : ''}
-      <hr><div class="c"><b>Reçu</b></div><div>Le ${escapeHtml(fmtDate(r.date))}, de ${escapeHtml(r.nom)}</div><hr>
-      <table><tr class="tot"><td>Reçu ${escapeHtml(r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque')}</td><td class="r">${m(r.montant)}</td></tr>
-        ${(r.pieces || []).length ? `<tr><td colspan="2">Pour ${escapeHtml(liste(r.pieces))}</td></tr>` : ''}
-        <tr><td>Reste dû</td><td class="r">${m(r.reste)}</td></tr></table></body></html>`;
+    </style></head><body><div class="c co">${escapeHtml(co.name || '')}</div>${co.matricule ? `<div class="c">${mot('MF', 'Tax ID')} ${escapeHtml(matriculeLisible(co.matricule))}</div>` : ''}
+      <hr><div class="c"><b>${mot('Reçu', 'Receipt')}</b></div><div>${mot(`Le ${escapeHtml(fmtDate(r.date))}, de`, `${escapeHtml(fmtDate(r.date))}, from`)} ${escapeHtml(r.nom)}</div><hr>
+      <table><tr class="tot"><td>${mot('Reçu', 'Received')} ${r.mode === 'especes' ? mot('en espèces', 'in cash') : r.mode === 'carte' ? mot('par carte', 'by card') : mot('par chèque', 'by cheque')}</td><td class="r">${m(r.montant)}</td></tr>
+        ${(r.pieces || []).length ? `<tr><td colspan="2">${mot('Pour', 'For')} ${escapeHtml(en ? r.pieces.join(', ') : liste(r.pieces))}</td></tr>` : ''}
+        <tr><td>${mot('Reste dû', 'Balance due')}</td><td class="r">${m(r.reste)}</td></tr></table></body></html>`;
   }
   // Le bilan de la journée, sur la même bande de papier : ce que le tiroir doit contenir.
   // (plateforme, brique 126) Le Z imprimé : la même bande que le ticket et le bilan (80 ou 58 mm). Ses chiffres sont
@@ -8205,7 +8386,7 @@
   function phraseDuFond(z, company) {
     const m = v => money(Math.abs(Number(v)), (company || {}).currency), doute = fondSansDouteMalTape(z), dit = (z || {}).fondMalTape;
     const vrai = r => (Math.abs(r) < 0.0005 ? 'le tiroir tombait juste' : r < 0 ? `il ne manquait que ${m(r)}` : `il n'y avait que ${m(r)} de trop`);
-    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart) || 0) + (Number(z.ecart) || 0)))}.`;
+    if (dit) return `Le fond était mal tapé à l'ouverture (dit par ${dit.par} le ${fmtDate(dit.le)}) : ${vrai(round3((Number(z.fondEcart ?? dit.ecart) || 0) + (Number(z.ecart) || 0)))}.`; // un Z d'avant la 1.390.397 ne garde pas `fondEcart` : la réponse le porte
     return !doute ? '' : `${doute.tape > 0 ? 'Il ne manque sans doute rien' : 'Il n\'y a sans doute rien de trop'} : à l'ouverture, le fond tapé ${doute.tape > 0 ? 'dépassait' : 'était en dessous'} de ${m(doute.tape)} ${doute.tape > 0 ? 'ce' : 'de ce'} que SkanFact gardait.`;
   }
   // (1.390.397, revue UE2) L'écart à partir duquel la fermeture propose de recompter. Vide : 5 dinars, une valeur proposée et À RÉGLER par
@@ -8308,7 +8489,7 @@
         ${bilan.surCompte ? `<tr><td>Sur le compte des clients</td><td class="r">${m(bilan.surCompte)}</td></tr>` : ''}
         ${bilan.rembourse ? `<tr><td>Dont remboursé</td><td class="r">− ${m(bilan.rembourse)}</td></tr>` : ''}</table>
       <hr>
-      ${bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
+      ${/* (1.390.399, S18) Un jour passé : ce que ses Z disent, caisse par caisse. */''}${(bilan.z || []).map(z => `<table><tr class="tot"><td>Z${z.caisse ? ` de « ${escapeHtml(z.caisse)} »` : ''} : devait contenir</td><td class="r">${m(Number(z.attendu))}</td></tr><tr><td>Compté</td><td class="r">${m(Number(z.compte))}</td></tr></table>`).join('')}${bilan.z ? '' : bilan.tiroir != null ? `<table class="tot"><tr><td>Le tiroir doit contenir</td><td class="r">${m(bilan.tiroir)}</td></tr></table><div class="c">fond de caisse et jours précédents compris</div>` : `<div class="c">Espèces du jour : <b>${m(bilan.especes)}</b></div>`}
     </body></html>`;
   }
   // ---------- l'import depuis un tableur (10.14.0) ----------
@@ -9120,7 +9301,7 @@
 
   const api = {
     enLot, duLot,
-    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
+    CLIENT_COMPTOIR, nomClientDe, facturesDeTickets, estFactureDeTicket, factureDuTicket, natureDuKit, timbreDeLaFacture, reglementsDeLaFacture, numeroPourLeClient, pieceParId, MODES_CAISSE, tenirLaCaisse, figerLArticle, fondsADire, fondDejaSorti, remiseAvecFidelite, recompensesPossibles, paiementDEchange, paiementsDuTicket, remisesDuTicket, tiroirALaVente, nomDuPaiement, enEspeces, estTicket, estRetourDeTicket, estCession, serieDe, titreDePiece, normCode, articleParCode, quantiteImpossible, etiquetteDeBalance, prixUnitaireTtc, nombreDArticles, lireMultiple, remiseLaPlusForte, seCompte, comptesDeCaisse, compteDuMode, ligneDePanier, prixDuPanier, prixAuComptoir, htDeTtc, etiquetteDe, etiquetteProbable, montantDuRetour, totauxDuPanier, natureDeLArticle, natureProposee, motifEncaissement, MOTIF_SANS_BANQUE, ticketDeCaisse, bilanCaisse, chiffresDuComptoir, chercherTickets, gestesDuTiroir, fondSansDouteMalTape, phraseDuFond, recompterDes, grosEcart, heureDuTicket, resteARendre, remboursementDeTicket, ticketHtml, recuDeCompteHtml, bilanCaisseHtml, zHtml,
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
@@ -9144,17 +9325,17 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, reglementEcart,paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
-    EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
-    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
+    EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS, clausesProposees, clausesDuContrat, clausesEnFrancais, MOTIFS_AVOIR, dansSaLangue,
+    tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, factureDeLaProforma, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
-    vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
+    vatReturn, vatChain, creditDuDepot, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
     ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, sommesPourLigne, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
@@ -9179,7 +9360,7 @@
     // (plateforme) 1.72.0 — du moteur commun : la civilité, l'indemnité de congés non pris, les lignes du solde.
     CIVILITES, indemniteConges, lignesDuSolde,
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
-    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps,
+    serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps, phraseEcartSeries, numerosReserves, numeroDeLaVente,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,

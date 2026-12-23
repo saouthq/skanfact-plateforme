@@ -135,7 +135,7 @@
   }
   function adjustForm(itemId, done) {
     const items = C.trackedItems(data);
-    if (!items.length) return toast('Aucun article n\'est suivi en stock. Coche « Suivi en stock » sur une prestation du catalogue.', true);
+    if (!items.length) return toast('Aucun article n\'est suivi en stock. Coche « Suivi en stock » sur un article du catalogue.', true);
     const a = { id: C.uid(), date: C.today(), itemId: itemId || items[0].id, qty: 0, unitCost: '', source: 'casse', reference: '', note: '', createdAt: Date.now() };
     // (1.390.184) Sans le droit de valider les inventaires, on enregistre ce qui SORT sans pièce (la casse, la matière
     // utilisée) ; une entrée ou une correction passe par un inventaire, que valide qui en a le droit (le serveur le tient aussi).
@@ -478,10 +478,10 @@
             <span class="small muted">${all.length === dansLAnnee.length ? pl(all.length, 'mouvement') : `${all.length} sur ${pl(dansLAnnee.length, 'mouvement')}`}</span></div>
           ${all.length ? `<div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Date</th><th>Article</th><th>Origine</th><th>Référence</th><th class="r">Quantité</th>${voitCouts() ? '<th class="r">Coût unitaire</th>' : ''}<th class="r">Stock après</th><th></th></tr></thead><tbody>
-            ${paged.rows.map(m => `<tr class="clickable" data-go="${m.docId ? `${h(m.source === 'achat' ? '#/achat/' : '#/doc/')}${h(m.docId)}` : `#/article/${h(m.itemId)}`}">
+            ${paged.rows.map(m => `<tr class="clickable" data-go="${m.docId ? h(pageDuMouvement(m)) : `#/article/${h(m.itemId)}`}">
               <td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}</td>
               <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
-              <td class="nw">${h(m.ref) || '<span class="muted">—</span>'}</td>
+              <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : h(m.ref) || '<span class="muted">—</span>'}</td>
               <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
               ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
               <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
@@ -494,7 +494,7 @@
       $('#st-year').onchange = e => { s.year = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvnat').onchange = e => { s.mvNature = e.target.value; s.moves.page = 1; drawMoves(); };
       $('#st-mvq').oninput = e => { s.mvq = e.target.value; s.moves.page = 1; sansPerdreLaFrappe(e.target, () => drawMoves()); };
-      $$('#st-body tr[data-go]').forEach(tr => tr.onclick = e => { if (e.target.closest('button')) return; navigate(tr.dataset.go); });
+      $$('#st-body tr[data-go]').forEach(tr => tr.onclick = e => { if (e.target.closest('button, a')) return; navigate(tr.dataset.go); });
       $$('#st-body [data-mv-bon]').forEach(b => b.onclick = () => bonDuTransfert(((data.stockAdjustments || []).find(a => a.id === b.dataset.mvBon) || {}).transfertId));
       $$('#st-body [data-mv-rm]').forEach(b => b.onclick = () => retirerMouvementManuel(b.dataset.mvRm, b.dataset.mvLabel));
       bindPager($('#st-body'), s.moves, () => drawMoves(), '#st-body');
@@ -663,6 +663,25 @@
             : x.attend || peutValiderInv() ? `<button type="button" class="btn btn-sm" data-inv-annuler="${h(x.cle)}">Annuler cet inventaire</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>${pagerBar(pg.pg, { noun: 'inventaire' })}</div>`;
     };
+    // (1.390.399, S43) Chaque article scanné en rayon ajoute un à son compte, et sa ligne se montre, sur sa page. La douchette trouvait
+    // l'article sans le compter : il fallait taper sa quantité, puis vider la recherche, à chaque article.
+    let invEcoute = false;
+    function compterAuRayon(code) {
+      const lu = articleScanne(code);
+      if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
+      const { rows } = etatInventaire(), i = rows.findIndex(r => r.itemId === lu.article.id);
+      if (i < 0) return toast(`« ${lu.article.label} » n'est pas suivi en stock : il ne se compte pas ici.`, true);
+      const deja = s.counts[lu.article.id];
+      s.counts[lu.article.id] = C.round3((deja === '' || deja == null ? 0 : Number(deja) || 0) + lu.qty);
+      let champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
+      if (!champ) {
+        s.invQ = ''; s.inv.page = Math.floor(i / (rowsPerPage() || rows.length)) + 1;
+        drawInventory(); champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
+      }
+      if (champ) { champ.value = frChiffre(s.counts[lu.article.id]); champ.closest('tr').scrollIntoView({ block: 'nearest' }); }
+      majInventaire();
+      $('#inv-scan').innerHTML = `<b>${h(lu.article.label)}</b> : ${pct(s.counts[lu.article.id])} ${s.counts[lu.article.id] > 1 ? 'comptés' : 'compté'}.`;
+    }
     function drawInventory() {
       const { rows } = etatInventaire();
       // Paginé : le comptage d'un article d'une autre page reste dans `s.counts`, et les écarts se
@@ -677,12 +696,13 @@
         ${peutEcrireAuCabinet() ? carteEtatPourLeComptable() : ''}
         <div class="panel"><h2>Inventaire physique ${info('stk.inventory')}</h2>
           <p class="small muted mb">Une fois par an au minimum, on compte ce qu'il y a vraiment en rayon et on le compare à ce que dit l'application. Un écart n'est pas une faute : c'est de la casse non déclarée, une sortie oubliée, une erreur de saisie — ou la matière utilisée sans être notée, quand on compte chaque mois ce qui reste. L'important est de le voir.</p>
-          <div class="filters">
+          <div class="filters" style="align-items:flex-end">
             <label class="small">${lbl('Date du comptage', 'stk.countDate')} ${dateFieldHtml('', 'countDate', s.countDate, {})}</label>
             ${invDepot() ? `<label class="small">${lbl('Dépôt compté', 'dep.depots')} <select id="inv-depot">${C.depotsDe(data).map(d => `<option value="${h(d.id)}" ${d.id === invDepot() ? 'selected' : ''}>${h(d.nom)}</option>`).join('')}</select></label>` : ''}
             <input type="search" id="inv-q" placeholder="Rechercher un article…" value="${h(s.invQ || '')}" aria-label="Rechercher un article à compter">
-            <span class="small muted" id="inv-compte"></span>
+            <span class="small muted" id="inv-compte" style="margin-bottom:9px"></span>
           </div>
+          <p class="small muted" id="inv-scan" role="status">À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.</p>
           <div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">Valeur de l\'écart</th>' : ''}</tr></thead><tbody>
             ${invPage.rows.map(r => `<tr data-ligne="${h(r.itemId)}">
@@ -714,6 +734,7 @@
       $$('#st-body .inv-in').forEach(el => el.oninput = () => { s.counts[el.dataset.iid] = chiffreLisible(el) ? lireMontant(el.value) : ''; majInventaire(); });
       $$('#st-body .inv-lot').forEach(el => { el.onchange = () => { s.lotsInv[el.dataset.iid] = el.value; }; });
       if ($('#inv-q')) $('#inv-q').oninput = e => { s.invQ = e.target.value; s.inv.page = 1; sansPerdreLaFrappe(e.target, drawInventory); };
+      if (!invEcoute) { invEcoute = true; ecouterLaDouchette($('#st-body'), compterAuRayon, () => !!$('#inv-scan')); }
       // (1.387.64, ENTACHATS-15) Effacer un comptage d'une centaine de lignes se faisait d'un toucher, sans retour : il laisse
       // désormais « Annuler » sous la main (ce qui se répare laisse un Annuler, 7.12.0) et dit combien de lignes il efface.
       // (1.390.358, essai C : « 53 pages à saisir à la main ») Le fichier de comptage rempli en rayon (ou la feuille
@@ -797,6 +818,10 @@
         // Le résumé se lit AVANT les mouvements : après eux, le stock compté et le stock théorique sont les mêmes.
         const { gaps, counted, value } = etatInventaire();
         if (!gaps.length) return;
+        // (1.390.399, S38) Un code-barres dans la case du compte : montré ici, ou sur la page où il est.
+        const faux = gaps.find(r => C.quantiteImpossible(r.counted));
+        if (faux && !$(`.inv-in[data-iid="${CSS.escape(faux.itemId)}"]`)) { s.invQ = ''; s.inv.page = Math.floor(etatInventaire().rows.findIndex(r => r.itemId === faux.itemId) / (rowsPerPage() || 1e9)) + 1; drawInventory(); }
+        if (refuserQuantiteImpossible($$('#st-body .inv-in'))) return;
         if (licenceBlock('Créer les mouvements de cet inventaire', 'stock')) return;
         // (1.357.5, bout en bout joué à la souris : la farine comptée en fin de mois) La question dit CE QUI change et COMBIEN,
         // article par article (le dernier écran avant le geste récapitule), et ce que ça fait : ce qui manque a été utilisé
@@ -938,10 +963,10 @@
       const all = C.serialList(data, { status: s.ser.status })
         .filter(x => !q || C.correspondRecherche(`${x.serial || ''} ${x.itemLabel || ''} ${x.clientName || ''}`, q));
       const paged = paginate(all, s.ser);
-      const gaps = C.serialGaps(data);
+      const gaps = C.serialGaps(data), pris = C.numerosReserves(data);
       $('#st-body').innerHTML = `
-        ${gaps.length ? `<div class="panel" style="border-inline-start:3px solid var(--warning)"><h2>Les deux comptes ne disent pas la même chose ${info('ser.gap')}</h2>
-          <p class="small">${gaps.map(g => `<b>${h(g.label)}</b> : ${pct(g.qty)} en stock, ${pl(g.serials, 'numéro')} disponible${sPl(g.serials)}`).join(' · ')}. Un numéro n'a pas été saisi à l'entrée, ou pas attribué à la sortie.</p></div>` : ''}
+        ${gaps.length ? `<div class="warn-box mb"><b>Les deux comptes ne disent pas la même chose</b> ${info('ser.gap')}
+          <p class="small">${gaps.map(g => `<b>${h(g.label)}</b> : ${h(C.phraseEcartSeries(g))}`).join(' · ')}. Un numéro n'a pas été saisi à l'entrée, ou pas attribué à la sortie.</p></div>` : ''}
         <div class="panel"><h2>Numéros de série ${info('ser.list')}</h2>
           ${serialized.length ? `<div class="filters">
             <input type="search" id="se-q" placeholder="Rechercher : numéro, article, client…" value="${h(s.ser.q)}">
@@ -952,7 +977,7 @@
             <th>Numéro</th><th>Article</th><th>État</th><th>Entré le</th><th>Client</th><th>Livré le</th><th>Garantie</th><th></th></tr></thead><tbody>
             ${paged.rows.map(x => `<tr>
               <td><strong>${h(x.serial)}</strong></td><td>${h(x.itemLabel)}</td>
-              <td>${h(C.serialStatusLabel(x.status))}</td>
+              <td>${pris.has(x.id) ? 'Réservé, sur un brouillon' : h(C.serialStatusLabel(x.status))}</td>
               <td class="nw">${C.fmtDate(x.inDate)}</td>
               <td>${x.clientId ? `<a href="#/client/${h(x.clientId)}">${h(x.clientName)}</a>` : '<span class="muted">—</span>'}</td>
               <td class="nw">${x.outDate ? C.fmtDate(x.outDate) : '<span class="muted">—</span>'}</td>
@@ -1101,6 +1126,8 @@
   // qui décide d'une commande — d'où il vient (le dernier achat : fournisseur, prix, date) et combien il se vend (12 mois).
   // L'historique des mouvements se pagine (règle des listes) ; un seul bouton principal : l'étape suivante.
   const ficheArticle = { id: '', page: 1 };
+  // La pièce d'où vient un mouvement, la même porte pour la fiche et pour Stock › Mouvements (une réception y ouvrait une page vide).
+  const pageDuMouvement = m => `${m.source === 'achat' ? '#/achat/' : m.source === 'reception' ? '#/reception/' : '#/doc/'}${m.docId}`;
   routes.article = (parts) => {
     const item = data.catalog.find(c => c.id === parts[0]);
     if (!item) return navigate('#/stock');
@@ -1146,7 +1173,7 @@
             · <a href="${dernier.source === 'achat' ? '#/achat/' : '#/reception/'}${h(dernier.docId)}">${h(dernier.ref) || 'voir la pièce'}</a></p>`
             : `<p class="muted">Aucun achat ni réception de cet article : le premier bon de commande demandera le fournisseur.</p>`}</div>
         <div id="art-vendu"><div class="mu small">Vendu sur 12 mois ${info('stk.vendu12')}</div>
-          ${vendu.pieces ? `<p><b>${pct(vendu.qty)}${unite(vendu.qty)}</b> · ${C.money(vendu.ht, cur)} HT · sur ${pl(vendu.pieces, 'facture')}</p>`
+          ${vendu.pieces || vendu.avoirs ? `<p><b>${pct(vendu.qty)}${unite(vendu.qty)}</b> · ${C.money(vendu.ht, cur)} HT · sur ${[vendu.pieces ? pl(vendu.pieces, 'facture') : '', vendu.avoirs ? pl(vendu.avoirs, 'avoir') : ''].filter(Boolean).join(' et ')}</p>`
             : '<p class="muted">Aucune vente facturée depuis un an.</p>'}</div>
       </div></div>
       <div class="cf-carte" style="padding:14px 18px"><h2>Historique des mouvements</h2><div id="art-hist"></div></div>
@@ -1158,7 +1185,7 @@
           ${pg.rows.map(m => `<tr>
             <td class="nw">${C.fmtDate(m.date)}</td>
             <td>${h(C.moveSourceLabel(m.source, m))}${m.note ? `<div class="small muted">${h(m.note)}</div>` : ''}</td>
-            <td class="nw">${m.docId ? `<a href="${m.source === 'achat' ? '#/achat/' : m.source === 'reception' ? '#/reception/' : '#/doc/'}${h(m.docId)}">${h(m.ref) || 'voir'}</a>` : (h(m.ref) || '<span class="muted">—</span>')}${C.depotsDe(data).length > 1 ? `<div class="small muted" data-depot>${h(C.nomDepot(data, m.depotId))}</div>` : ''}</td>
+            <td class="nw">${m.docId ? `<a href="${h(pageDuMouvement(m))}">${h(m.ref) || 'voir'}</a>` : (h(m.ref) || '<span class="muted">—</span>')}${C.depotsDe(data).length > 1 ? `<div class="small muted" data-depot>${h(C.nomDepot(data, m.depotId))}</div>` : ''}</td>
             <td class="r nw ${m.qty < 0 ? 'warn-text' : 'ok-text'}"><strong>${qteSignee(m.qty)}</strong></td>
             ${voitCouts() ? `<td class="r nw">${C.money(m.unitApplied, cur)}</td>` : ''}
             <td class="r nw ${m.qtyAfter < 0 ? 'warn-text' : ''}">${pct(m.qtyAfter)}</td>
@@ -1260,21 +1287,46 @@
   }
 
   // Sortie : attribuer des unités à un client, avec la garantie qui démarre ce jour-là.
-  function serialAssignForm(doc, done) {
-    const lines = (doc.lines || []).map(l => ({ l, item: C.itemOfLine(l, data) }))
-      .filter(x => x.item && x.item.serialized);
+  // (1.390.397) Une pièce supprimée rend les numéros qu'elle tenait : ils restaient « chez le client », d'une pièce qui n'existe plus.
+  // (1.390.398) Sauf un bon de livraison déjà facturé : l'appareil est chez le client, le numéro passe à la facture (`suite`).
+  function rendreLesSeries(docId, suite) {
+    const siens = (data.serials || []).filter(x => x.outDocId === docId && x.status === 'vendu');
+    if (!siens.length) return;
+    if (enLecture('serials')) {
+      const noms = siens.map(x => x.serial).slice(0, 3).join(', ');
+      setTimeout(() => toast(`${siens.length > 1 ? `Les numéros ${noms} restent réservés` : `Le numéro ${noms} reste réservé`} : demande au propriétaire ou au magasinier de ${siens.length > 1 ? 'les' : 'le'} remettre en stock.`, true), 0);
+      return;
+    }
+    siens.forEach(x => { if (suite) x.outDocId = suite.id; else { x.status = 'stock'; x.outDate = ''; x.outDocId = ''; x.clientId = ''; } });
+  }
+  // (1.390.398) Le numéro suit sa pièce : son client ou sa date changés après le choix laissaient l'appareil et sa garantie à l'ancien
+  // client, à l'ancienne date.
+  function suivreLesSeries(doc) {
+    if (enLecture('serials')) return;
+    (data.serials || []).forEach(x => { if (x.outDocId === doc.id && x.status === 'vendu') { x.outDate = doc.date; x.clientId = doc.clientId || ''; } });
+  }
+
+  // `avant` : ce que la page doit enregistrer d'abord ; faux, elle a dit ce qui manque, et rien n'est attribué.
+  function serialAssignForm(doc, done, avant) {
+    // Un article, une seule fois, toutes ses lignes réunies ; ce que le bon de livraison a déjà pris ne se redemande pas.
+    const parArticle = new Map();
+    (doc.lines || []).filter(l => !l.noDiscount).forEach(l => {
+      const item = C.itemOfLine(l, data);
+      if (item && item.serialized) parArticle.set(item.id, { item, qty: C.round3(((parArticle.get(item.id) || {}).qty || 0) + (Number(l.qty) || 0)) });
+    });
+    const lines = [...parArticle.values()].map(x => ({ ...x, duBon: (data.serials || []).filter(y => y.itemId === x.item.id && y.outDocId !== doc.id && C.numeroDeLaVente(doc, y)) }));
     if (!lines.length) return toast('Aucune ligne de ce document ne porte un article suivi par numéro de série.', true);
     const chosen = {};                       // itemId → Set d'identifiants
     const draw = dansUnLot((root) => {
       const body = $('#sa-body', root);
-      body.innerHTML = lines.map(({ l, item }) => {
-        const need = Number(l.qty) || 0;
+      body.innerHTML = lines.map(({ qty, item, duBon }) => {
+        const need = Math.max(0, C.round3(qty - duBon.length));
         const avail = C.availableSerials(data, item.id);
         const already = data.serials.filter(x => x.outDocId === doc.id && x.itemId === item.id);
         const picked = chosen[item.id] || new Set(already.map(x => x.id));
         chosen[item.id] = picked;
         return `<div class="panel"><h2>${h(item.label)}</h2>
-          <p class="small muted mb">${pct(need)} unité${sPl(need)} sur ce document.</p>
+          <p class="small muted mb">${pct(qty)} unité${sPl(qty)} sur ce document.${duBon.length ? ` Déjà choisi${sPl(duBon.length)} sur le bon de livraison : ${h(duBon.map(x => x.serial).join(', '))}.` : ''}</p>
           ${avail.length || already.length ? `<div class="scroll-x"><table class="list compact"><thead><tr><th></th><th>Numéro</th><th>Entré le</th><th>État</th></tr></thead><tbody>
             ${already.concat(avail).map(x => `<tr>
               <td><input type="checkbox" data-pick="${h(x.id)}" data-item="${h(item.id)}" ${picked.has(x.id) ? 'checked' : ''}></td>
@@ -1298,6 +1350,7 @@
       (root, close) => {
         draw(root);
         $('#ok', root).onclick = () => {
+          if (avant && !avant()) { close(); return; }
           const keep = new Set();
           Object.keys(chosen).forEach(k => chosen[k].forEach(id => keep.add(id)));
           // Ce qui était attribué à ce document et ne l'est plus revient en stock.
@@ -3062,8 +3115,8 @@
         ${f.fiscal.length ? `<h3 class="tr-h">Échéances fiscales sur la période ${info('compta.fiscal')}</h3>
           <ul class="tr-fisc">${f.fiscal.map(x => {
             const e = f.events.find(ev => ev.kind === 'fiscal' && (ev.id === x.filingId || (x.socialId && ev.id === x.socialId)));
-            return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.label)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : '<span class="muted">montant inconnu</span>'}</li>`; }).join('')}</ul>
-          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort. Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
+            return `<li><b>${C.fmtDate(x.date)}</b><span>${h(x.label)}</span>${e ? `<span class="m">${moneySigne(e.amount, cur)} <small class="mg-pas ambre">estimé</small></span>` : `<span class="muted">${x.rienAVerser ? 'rien à verser, d\'après ce qui est saisi' : 'montant inconnu'}</span>`}</li>`; }).join('')}</ul>
+          <p class="small muted tr-note">La déclaration du mois (TVA, retenues sur les achats et sur les salaires) et la CNSS du trimestre sont estimées sur ce qui est saisi à ce jour et comptées dans la courbe ; marquée déposée, une déclaration en sort.${f.depuisUnDepot ? ' La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas encore comptée.' : ''} Les autres n'ont que leur date : pense à les provisionner. Les montants : À VÉRIFIER avec ton comptable.</p>` : ''}
         <h3 class="tr-h">Le détail, dans l'ordre ${info('tre.events')}</h3>
         ${f.events.length ? `<div id="t-prev"><div class="scroll-x"><table class="list compact"><thead><tr><th>Date</th><th>Origine</th><th>Pièce</th><th class="r">Mouvement</th><th class="r">Solde après</th><th class="row-actions-h"></th></tr></thead><tbody>
           ${prevPage.rows.map(i => { const p = f.points[i + 1], e = f.events[i]; return `<tr class="clickable ${p.balance < f.seuil ? 'row-warn' : ''}" data-ev="${i}">
@@ -3619,7 +3672,7 @@
     const fiscEst = new Set(f.events.filter(e => e.kind === 'fiscal').map(e => e.date));
     const fanions = (f.fiscal || []).filter(fi => fi.date >= f.today && fi.date <= f.horizon).map(fi => {
       const xx = x(fi.date).toFixed(1);
-      return `<g class="tr-fanion${fiscEst.has(fi.date) ? ' plein' : ''}"><line x1="${xx}" x2="${xx}" y1="${top - 12}" y2="${H - bottom}"/><path d="M${xx},${top - 12} l9,3.5 -9,3.5 Z"/><title>${h(`${fi.label} — ${C.fmtDate(fi.date)}${fiscEst.has(fi.date) ? ' (montant estimé dans la courbe)' : ' (montant inconnu)'}`)}</title></g>`;
+      return `<g class="tr-fanion${fiscEst.has(fi.date) ? ' plein' : ''}"><line x1="${xx}" x2="${xx}" y1="${top - 12}" y2="${H - bottom}"/><path d="M${xx},${top - 12} l9,3.5 -9,3.5 Z"/><title>${h(`${fi.label} — ${C.fmtDate(fi.date)}${fiscEst.has(fi.date) ? ' (montant estimé dans la courbe)' : fi.rienAVerser ? ' (rien à verser, d\'après ce qui est saisi)' : ' (montant inconnu)'}`)}</title></g>`;
     }).join('');
     const ySeuil = y(seuil).toFixed(1);
     const svg = `<svg class="mg-graphe tr-graphe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h(`Solde prévu jusqu'au ${C.fmtDate(f.horizon)} : au plus bas ${C.money(bas.balance, cur)} le ${C.fmtDate(bas.date)}`)}">
@@ -4856,7 +4909,9 @@
     // ---------- onglet TVA : la soustraction qui manquait ----------
     function drawVat() {
       const year = comptaState.year;
-      const chain = C.vatChain(data, company(), year, 12);
+      // (1.390.397) Un mois déposé par le cabinet reporte SON crédit : lu, l'onglet se redessine.
+      const creditDepose = creditsDuCabinet(() => { if (routeOf(location.hash) === 'compta' && comptaState.tab === 'tva' && !$('#modal-root .modal')) draw(); });
+      const chain = C.vatChain(data, company(), year, 12, creditDepose);
       // Le montant de la déclaration d'un mois, comme l'écriture le porte au 4365 et comme la prévision le paie (CHIFFRE-1).
       const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));
       // (1.357.9, bout en bout 17 ; règle U-12) La TVA d'un mois se déclare et se paie le mois SUIVANT : tant qu'on n'a pas choisi
@@ -4885,15 +4940,15 @@
       // d'avant — c'est le crédit que décembre reporte —, saisi à la main pour la première seulement.
       // Le bouton « Reporter un crédit… » s'offrait sur toutes les années, et le chiffre calculé,
       // lui, n'existait pas : le crédit de décembre se perdait chaque 1er janvier.
-      const rep = C.reportTvaDebut(data, company(), year);
+      const rep = C.reportTvaDebut(data, company(), year, creditDepose);
       const carryIn = rep.saisi;
-      const ligneReport = rep.source === 'calcule'
+      const ligneReport = rep.source !== 'saisi'
         ? `<p class="small mt">${rep.montant
-            ? `Crédit de TVA venu de décembre ${h(rep.depuis)} : <b class="nw">${C.money(rep.montant, cur)}</b> — calculé sur tes pièces de ${h(rep.depuis)}, il vient en déduction de janvier.`
+            ? `Crédit de TVA venu de décembre ${h(rep.depuis)} : <b class="nw">${C.money(rep.montant, cur)}</b> — ${rep.source === 'depose' ? 'celui de la déclaration déposée par ton cabinet' : `calculé sur tes pièces de ${h(rep.depuis)}`}, il vient en déduction de janvier.`
             // Un crédit nul ne « vient en déduction » de rien : on dit qu'il n'y en a pas.
             : `Aucun crédit de TVA venu de décembre ${h(rep.depuis)} : sa déclaration ne reporte rien sur janvier.`} ${info('compta.carryIn')}</p>
            <div class="inline"><button class="btn btn-sm" id="carry-voir">Voir la déclaration de décembre ${h(rep.depuis)}</button>${carryIn && carryIn !== rep.montant ? `<button class="btn btn-sm" id="carry-oublier">Oublier le ${C.money(carryIn, cur)} saisi à la main</button>` : ''}</div>
-           ${carryIn && carryIn !== rep.montant ? `<p class="small muted">Un crédit de ${C.money(carryIn, cur)} avait été saisi à la main pour ${h(year)} : il n'est plus repris, SkanFact connaît ${h(rep.depuis)} et en calcule le report.</p>` : ''}`
+           ${carryIn && carryIn !== rep.montant ? `<p class="small muted">Un crédit de ${C.money(carryIn, cur)} avait été saisi à la main pour ${h(year)} : il n'est plus repris, ${rep.source === 'depose' ? 'la déclaration déposée par ton cabinet dit le sien' : `SkanFact connaît ${h(rep.depuis)} et en calcule le report`}.</p>` : ''}`
         : `<div class="inline mt"><button class="btn btn-sm" id="set-carry">${carryIn ? `Crédit de TVA venu de ${Number(year) - 1} : ${C.money(carryIn, cur)} — corriger…` : `Reporter un crédit de TVA de ${Number(year) - 1}…`}</button>${info('compta.carryIn')}</div>`;
       // (1.301.0) La déclaration du mois chez le cabinet : déposée le…, et ce que les pièces du mois disent depuis. Un achat de
       // septembre saisi après le dépôt changeait la TVA de septembre ici sans un mot, alors que le cabinet en avait déclaré une
@@ -4977,18 +5032,19 @@
             : cur1 ? `${(() => {
               // (1.390.103, revue du 30/11, UXE-6) Combien et pour quand, en une phrase en tête : la TVA, les timbres, les
               // retenues et la part paie font ce qu'on verse ; la date vient du calendrier fiscal (réglable).
-              const vv = C.versementDuMois(data, company(), year, upTo);
+              const vv = C.versementDuMois(data, company(), year, upTo, creditDepose);
               if (!(vv.total > 0.0005)) return '';
               const parts = [['TVA', vv.tva], ['timbres', vv.timbres], ['retenues opérées', vv.retenues], ['FODEC', vv.fodec], ['part paie', vv.paie]].filter(([, x]) => x > 0.0005);
               return `<p class="vat-tete" id="vat-a-verser">Pour ${h(MONTHS[upTo - 1])}, tu verses <b>${C.money(vv.total, cur)}</b>${parts.length > 1 ? ` (${parts.map(([l, x]) => `${l} ${C.money(x, cur)}`).join(' + ')})` : ''}${vv.date ? `, avant le <b>${C.fmtDate(vv.date)}</b>` : ''}. <em>À VÉRIFIER avec ton comptable.</em></p>`;
             })()}<div class="vat-box">
             <div class="vat-line"><span>TVA collectée sur tes ventes</span><span class="num">${C.money(cur1.collected, cur)}</span></div>
             <div class="vat-line minus"><span>− TVA déductible sur tes achats</span><span class="num">${C.money(cur1.deductible, cur)}</span></div>
-            ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}
+            ${cur1.carryIn ? `<div class="vat-line minus"><span>− Crédit de TVA reporté ${info('compta.carry')}${cur1.creditDuDepot ? ' <small class="muted">celui de la déclaration déposée par ton cabinet</small>' : ''}</span><span class="num">${C.money(cur1.carryIn, cur)}</span></div>` : ''}
             <div class="vat-line total ${cur1.toPay ? 'due' : 'ok'}">
               <span>${cur1.toPay ? 'TVA à reverser' : 'Crédit de TVA reportable sur la période suivante'}</span>
               <span class="num">${C.money(cur1.toPay || cur1.carryOut, cur)}</span></div>
           </div>
+          ${cur1.creditDuDepot && cur1.creditDepose === undefined ? '<p class="small muted mt" id="vat-depot">Ce calcul part de la dernière déclaration déposée par ton cabinet. Une pièce arrivée depuis sur un mois déjà déclaré n\'y est pas : ton cabinet la reprend dans la prochaine, et la somme à verser changera d\'autant.</p>' : ''}
           ${(() => {
             // (1.390.396) La page comptait cette TVA sans un mot, quand la fiche de l'achat la disait à prouver.
             const sp = bridge.piecesJointes === false ? null : C.tvaSansPiece(data, company(), C.packPeriod(year, upTo));
@@ -5010,7 +5066,7 @@
               <td class="r nw">${m.carryIn ? montantCompta(m.carryIn) : '<span class="muted">—</span>'}</td>
               <td class="r nw">${m.toPay ? `<strong>${montantCompta(m.toPay)}</strong>` : '<span class="muted">—</span>'}</td>
               ${/* (1.388.60, issue 23, CHIFFRE-1) Un seul montant de la déclaration : TVA, timbres, retenues opérées. */''}<td class="r nw" data-vm-declarer>${aDeclarer(m) ? montantCompta(aDeclarer(m)) : '<span class="muted">—</span>'}</td>
-              <td class="r nw">${m.carryOut ? montantCompta(m.carryOut) : '<span class="muted">—</span>'}</td></tr>`).join('')}
+              <td class="r nw">${(m.creditDepose ?? m.carryOut) ? montantCompta(m.creditDepose ?? m.carryOut) : '<span class="muted">—</span>'}</td></tr>`).join('')}
             <tr class="total-row"><td><strong>Total à reverser</strong></td><td class="r">${montantCompta(chain.reduce((s, m) => s + m.collected, 0))}</td>
               <td class="r">${montantCompta(chain.reduce((s, m) => s + m.deductible, 0))}</td><td></td>
               <td class="r"><strong>${montantCompta(chain.reduce((s, m) => s + m.toPay, 0))}</strong></td><td class="r"><strong>${montantCompta(chain.reduce((s, m) => s + aDeclarer(m), 0))}</strong></td><td></td></tr>

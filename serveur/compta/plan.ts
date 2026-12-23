@@ -5,6 +5,7 @@
 
 import { planAvecLeCabinet, planDeLEntreprise, type Plan } from '../../moteur/comptes.ts';
 import { requetes, type Transaction } from '../base.ts';
+import { ECART } from '../reglements.ts';
 import { estJour, estObjet } from '../v10/lecture.ts';
 
 // `depart` : le jour du solde de départ du compte (`openingDate`), s'il en a un (1.357.7).
@@ -143,8 +144,10 @@ export const compteAEcrire = (p: Pick<PlanDuDossier, 'tresorerie'>, mode: string
 // (1.358.0, bout en bout 18) « De ma poche » (`POCHE`, core.js) : un règlement d'achat payé avec l'argent personnel du gérant.
 // Rien ne sort de la banque ni de la caisse : une opération diverse contre son compte courant d'associé.
 export const POCHE = '@poche';
-export function journalDeCompte(p: PlanDuDossier, compte: string | null, mode: string, jour = ''): { journal: 'BQ' | 'CA' | 'OD'; compte: string } {
+// (1.390.394, M52) L'écart qui solde une facture (`ECART`) : une petite charge, ou un petit produit selon son signe, sans argent.
+export function journalDeCompte(p: PlanDuDossier, compte: string | null, mode: string, jour = '', montant = 0n): { journal: 'BQ' | 'CA' | 'OD'; compte: string } {
   if (compte === POCHE) return { journal: 'OD', compte: p.plan.associes };
+  if (compte === ECART) return { journal: 'OD', compte: montant < 0n ? p.plan.ecartsGain : p.plan.ecartsPerte };
   const t = compteDeTresorerie(p, compte, mode);
   if (jour && t?.depart && jour < t.depart) return { journal: 'OD', compte: p.plan.attente };
   const caisse = t ? t.caisse : ESPECES.includes(mode);

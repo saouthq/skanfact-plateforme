@@ -934,7 +934,7 @@
     devis: ['brouillon', 'envoyé', 'expiré', 'accepté', 'refusé'],
     facture: ['brouillon', 'envoyée', 'partielle', 'retard', 'payée', 'annulée'],
     avoir: STATUSES.avoir,
-    proforma: STATUSES.proforma, commande: ['brouillon', 'reçue', 'partielle', 'livrée', 'annulée'], livraison: STATUSES.livraison, contrat: STATUSES.contrat
+    proforma: ['brouillon', 'envoyée', 'facturée', 'annulée'], commande: ['brouillon', 'reçue', 'partielle', 'livrée', 'annulée'], livraison: STATUSES.livraison, contrat: STATUSES.contrat
   };
   const STATUS_LABELS = { partielle: 'partiellement payée', retard: 'en retard', expiré: 'expiré' };
 
@@ -1080,6 +1080,20 @@
   // quel sur l'article ou sur la ligne d'une liste (`prixEtiquette`). Le HT au millime ne suffit pas à le redonner : à 19 %, un
   // prix sur six n'en a aucun (49,000 : 41,176 donne 48,999, 41,177 donne 49,001). La caisse le vend par un HT à six décimales.
   const htDeTtc = (ttc, taux) => Math.round((Number(ttc) || 0) / (1 + (Number(taux) || 0) / 100) * 1e6) / 1e6;
+  // (1.390.394, M15) Le prix TTC tapé qu'une ligne de facture ne tient pas : 650 à 19 % fait 649,999, aucun hors taxe au millime n'en
+  // redonne 650. Ce que la ligne fait vraiment et, pour une unité sans remise, les deux prix voisins qui tombent juste ; `null` :
+  // le prix tient. Un prix retapé hors taxe, une TVA changée par un autre chemin, une FODEC ou une vente à l'exportation : rien à dire.
+  function ttcNonTenu(l, doc, company) {
+    if (!l || !(Number(l.puTtc) > 0) || l.fodec || (doc && (doc.export || doc.prixTtc))) return null;
+    const cur = (doc && doc.currency) || (company || {}).currency, rd = arrondiDevise(cur), taux = Number(l.vatRate) || 0;
+    if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;
+    const x = computeTotals({ ...doc, ...SANS_REMISE, lines: [l] }, company).lines[0], remise = Number(l.discount) || 0;
+    const brut = rd((Number(l.qty) || 0) * Number(l.puTtc)), voulu = rd(brut - rd(brut * remise / 100));
+    if (x.ttc === voulu) return null;
+    if (Number(l.qty) !== 1 || remise > 0) return { voulu, fait: x.ttc };
+    const pas = 1 / Math.pow(10, decimalsFor(cur)), voisins = [-1, 0, 1].map(k => { const ht = rd(x.ht + k * pas); return rd(ht + rd(ht * taux / 100)); });
+    return { voulu, fait: x.ttc, bas: Math.max(...voisins.filter(v => v < voulu)), haut: Math.min(...voisins.filter(v => v > voulu)) };
+  }
   // L'étiquette ne vaut que si le HT écrit à côté en est l'arrondi : un prix changé par un autre chemin (le HT retapé, la TVA
   // corrigée, une page d'avant) la fait taire, et l'article se vend à son HT. Jamais pour un produit fabriqué chez une entreprise
   // qui doit la FODEC : sa facture la compte, un ticket jamais (À VÉRIFIER, docs/a-decider.md). 0 : pas d'étiquette.
@@ -1088,6 +1102,15 @@
     if (!(e > 0) || !item || (item.fodec === true && (company || {}).fodec === true)) return 0;
     const ht = Number(porteur === item ? item.unitPrice : porteur.prix) || 0;
     return ht > 0 && Math.abs(htDeTtc(e, item.vatRate) - ht) <= 0.5 / Math.pow(10, decimalsFor((company || {}).currency)) + 1e-6 ? e : 0;
+  }
+  // (1.390.399, essai S1) Un article d'avant que ce TTC ne se garde : la caisse le vend 189,001, et son hors taxe est l'arrondi de 189,000 tout
+  // rond. Ce prix rond (à dix millimes, la plus petite pièce), à PROPOSER : un hors taxe choisi tombe là lui aussi, une fois sur cinquante.
+  // 0 : rien à demander, ou la question a déjà eu sa réponse (`sansEtiquette`).
+  function etiquetteProbable(item, company) {
+    if (!item || item.sansEtiquette || !assujettiTVA(company) || decimalsFor((company || {}).currency) !== 3 || etiquetteDe(item, item, company)) return 0;
+    const ttc = round3((Number(item.unitPrice) || 0) * (1 + (Number(item.vatRate) || 0) / 100)), rond = Math.round(ttc * 100) / 100;
+    const x = Object.assign({}, item, { prixEtiquette: rond });
+    return Math.abs(rond - ttc) > 0.0005 ? etiquetteDe(x, x, company) : 0;
   }
   // Le prix d'un article pour ce client, à cette date et cette quantité, en dinars, et d'où il vient. `etiquette` : son prix TTC
   // tapé, quand il en a un ; `prix` reste le HT au millime, celui d'une facture.
@@ -1160,7 +1183,7 @@
   // palier de sa quantité, converti dans la devise de la pièce). La plus forte, en %, à deux décimales, et la ligne
   // qui la fait ('' : la remise globale). Une ligne sans article du catalogue, ou hors remise, ne compte pas.
   function remiseEffective(data, doc, company) {
-    const globale = Number(doc && doc.discountRate) || 0;
+    const globale = tauxDeRemise(doc);
     let plus = { taux: Math.round(globale * 100) / 100, ligne: '' };
     for (const l of (doc && doc.lines) || []) {
       const item = (data.catalog || []).find(x => x.id === l.itemId);
@@ -1547,6 +1570,46 @@
   // Une facture sans numéro, ou une proforma. Un avoir se juge sur la facture qu'il corrige (l'éditeur le fait).
   const seuilDuJour = doc => (doc.type === 'facture' && !doc.number) || doc.type === 'proforma' ? reglesDuJour.seuilRetenue : 0;
   const fodecDuJour = doc => (doc.type === 'facture' || doc.type === 'avoir') && !doc.number ? reglesDuJour.tauxFodec : 0;
+
+  // ── La remise de toute la pièce ──
+  // (1.390.397, M58) « Fais-moi 600 tout rond » : un pour cent n'y mène qu'à tâtons (5,03 % donne 599,976), et passé 1 000 DT ses
+  // quatre décimales sautent des millimes. La remise se garde alors en MONTANT (`discountAmount`), avec la base sur laquelle il a
+  // été donné (`discountOn`) : sur elle, il vaut au millime ; sur une autre (un avoir partiel, une ligne retirée), sa part, comme
+  // un pour cent. Présente, elle remplace `discountRate`.
+  const SANS_REMISE = { discountRate: 0, discountAmount: 0, discountOn: 0 };
+  function remiseEnMontant(doc) {
+    const montant = Number((doc || {}).discountAmount) || 0, sur = Number((doc || {}).discountOn) || 0;
+    return montant && sur ? { montant, sur } : null;
+  }
+  // Le pour cent d'une remise, tapé ou équivalent (à quatre décimales) : le seuil d'accord, le fichier El Fatoora, les phrases.
+  function tauxDeRemise(doc) {
+    const m = remiseEnMontant(doc);
+    return m ? Math.round(m.montant / m.sur * 1e6) / 1e4 : Number((doc || {}).discountRate) || 0;
+  }
+  // Ce qui passe d'une pièce à celle qu'on en tire.
+  const remiseDe = doc => { const m = remiseEnMontant(doc); return m ? { ...SANS_REMISE, discountAmount: m.montant, discountOn: m.sur } : { discountRate: Number((doc || {}).discountRate) || 0 }; };
+  // La remise qui amène le total TTC de la pièce (timbre compris) à `voulu`, à la place de celle qu'elle porte. `total` : celui
+  // qu'elle fait vraiment. À 19 %, un total rond sur six n'a aucun hors taxe qui le redonne : c'est alors le plus proche, le plus
+  // bas des deux, et jamais le total voulu. `null` : rien à remiser ; `trop` : le total voulu dépasse celui des lignes.
+  function totalVoulu(doc, voulu, company) {
+    const cur = doc.currency || (company || {}).currency, rd = arrondiDevise(cur), f = Math.pow(10, decimalsFor(cur));
+    const plein = computeTotals({ ...doc, ...SANS_REMISE }, company), but = rd(Number(voulu) || 0), sur = plein.discountBase;
+    if (!(but > 0) || !(sur > 0)) return null;
+    if (but > plein.totalTTC + 0.0005) return { trop: true, plein: plein.totalTTC };
+    const avec = k => computeTotals({ ...doc, discountRate: 0, discountAmount: k / f, discountOn: sur }, company).totalTTC;
+    let bas = 0, haut = Math.round(sur * f);
+    if (avec(haut) > but + 0.0005) return { trop: false, plancher: avec(haut) };
+    // Plus la remise est forte, plus le total descend : par moitiés, puis les voisines une à une (l'arrondi de la TVA y danse).
+    while (haut - bas > 1) { const k = Math.floor((bas + haut) / 2); if (avec(k) > but) bas = k; else haut = k; }
+    let mieux = null;
+    for (let k = Math.max(0, haut - 4); k <= haut + 4; k++) {
+      if (k / f > sur + 1e-9) break;
+      const total = avec(k), ecart = Math.abs(rd(total - but));
+      if (!mieux || ecart < mieux.ecart - 1e-9 || (Math.abs(ecart - mieux.ecart) < 1e-9 && total < mieux.total)) mieux = { total, ecart, montant: rd(k / f) };
+    }
+    return { voulu: but, total: mieux.total, juste: mieux.ecart < 0.0005, remise: mieux.montant ? { ...SANS_REMISE, discountAmount: mieux.montant, discountOn: sur } : { ...SANS_REMISE } };
+  }
+
   function computeTotals(doc, company) {
     // 10.14.1 — une pièce se calcule aux décimales de SA devise : au millime pour le dinar, au
     // centime pour l'euro ou le dollar. Calculée au millime, une facture en euros imprimait
@@ -1590,10 +1653,13 @@
     if (prixTtc) lines.forEach(l => { if (!l.titre) brutParTaux[l.vatRate] = rd((brutParTaux[l.vatRate] || 0) + l.ttc); });
     const totalHT = prixTtc ? rd(Object.keys(brutParTaux).reduce((s, k) => s + brutParTaux[k] - rd(brutParTaux[k] * Number(k) / (100 + Number(k))), 0))
       : rd(lines.reduce((s, l) => s + l.ht, 0));
-    const discountRate = Number(doc.discountRate) || 0;
     // La remise globale ne porte pas sur les lignes « noDiscount » (déduction d'un acompte déjà facturé).
     const discountable = rd(lines.filter(l => !l.noDiscount).reduce((s, l) => s + (prixTtc ? l.ttc : l.ht), 0));
-    const remiseCalculee = rd(discountable * discountRate / 100);
+    // (1.390.397, M58) La remise en montant d'un « Total voulu » : son montant sur la base qui l'a donnée, sa part sur une autre
+    // (un avoir partiel). La même règle que le serveur (moteur/piece.ts, `remiseGlobale`). Le taux rendu est alors son équivalent.
+    const enMontant = remiseEnMontant(doc);
+    const remiseCalculee = rd(enMontant ? discountable * enMontant.montant / enMontant.sur : discountable * (Number(doc.discountRate) || 0) / 100);
+    const discountRate = tauxDeRemise(doc);
     // TVA par taux, appliquée après remise globale (remise répartie proportionnellement)
     // (1.390.176) Une base NÉGATIVE (une ligne de retour sur un brouillon) se remise aussi : `> 0` retirait la remise du
     // HT mais pas de la base de la TVA (« Net HT − 475,000 », « TVA 19 % sur − 500,000 »). La même règle que le serveur.
@@ -1695,7 +1761,7 @@
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
     // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
-    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
+    return { lines, totalHT, discountRate, discount, ...(enMontant ? { discountEnMontant: true } : {}), discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------
@@ -1757,13 +1823,29 @@
   function estRejet(p) { return !!(p && p.rejetDe); }
   // Le nom du rejet, dans les mots de la banque (le serveur nomme son écriture de la même façon).
   function libelleImpaye(method) { return method === 'cheque' ? 'Chèque impayé' : method === 'traite' ? 'Effet impayé' : 'Impayé'; }
-  function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p); }
-  // Les paiements que la banque a vraiment gardés : ni un rejet, ni un paiement rejeté.
+  // (1.390.394, M52) L'ÉCART DE RÈGLEMENT. La TVA arrondie laisse un millime : 85 tapé fait 86,001 avec le timbre, le client donne
+  // 86, et il « devait 0,001 DT » pour toujours. Ce qui reste se solde par un règlement de plus, sans argent : son compte est
+  // `ECART` (ni banque, ni caisse), il désigne le paiement qu'il complète (`ecartDe`) et part avec lui. Positif, l'entreprise y
+  // perd (63) ; négatif, elle garde ce que le client a donné de trop (73). La facture, sa TVA et son fichier ne bougent pas.
+  // La limite vit ICI et nulle part ailleurs (le serveur la lit d'ici) : 10 millimes par facture, À VÉRIFIER (docs/a-decider.md).
+  const ECART = '@ecart', LIMITE_ECART = 0.01;
+  const estEcart = p => !!(p && p.accountId === ECART);
+  // Ce qui peut se solder ainsi de ce reste (signé), 0 sinon : en dinars, sur une facture, dans la limite, écarts déjà notés compris.
+  function ecartASolder(inv, reste, company) {
+    const r = round3(reste), deja = ((inv && inv.payments) || []).filter(estEcart).reduce((s, p) => s + Math.abs(Number(p.amount) || 0), 0);
+    if (!r || !inv || inv.type !== 'facture' || estTicket(inv) || normCurrency(inv.currency || (company || {}).currency) !== 'DT') return 0;
+    return round3(Math.abs(r) + deja) <= LIMITE_ECART ? r : 0;
+  }
+  const reglementEcart = (paiement, montant, date) => ({ id: uid(), date, amount: round3(montant), method: 'ecart', accountId: ECART, reference: '', note: '', ecartDe: paiement.id });
+  function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }
+  // Les paiements que la banque a vraiment gardés : ni un rejet, ni un paiement rejeté, ni un écart (aucun argent n'a bougé).
   function paiementsTenus(inv) {
     const ps = (inv && inv.payments) || [];
     const rejetes = new Set(ps.filter(estRejet).map(p => String(p.rejetDe)));
-    return ps.filter(p => !estRejet(p) && !rejetes.has(String(p.id)));
+    return ps.filter(p => !estRejet(p) && !estEcart(p) && !rejetes.has(String(p.id)));
   }
+  // L'argent reçu sur une pièce, dans la devise de l'entreprise : ses règlements, sans l'écart qui la solde.
+  const argentRegle = (d, company) => (d.payments || []).reduce((s, p) => s + (estEcart(p) ? 0 : montantRegle(d, p, company)), 0);
   // Le rejet d'un paiement, s'il y en a un.
   function rejetDuPaiement(inv, p) { return ((inv && inv.payments) || []).find(x => estRejet(x) && String(x.rejetDe) === String(p && p.id)) || null; }
   function dateDernierReglement(inv) {
@@ -2074,6 +2156,13 @@
     return item.tracked === true || (Array.isArray(item.composants) && item.composants.length > 0) ? 'marchandises' : '';
   }
 
+  // (1.390.398, Skander) Un coffret suit ce qu'il contient : deux marchandises se revendent au 707, deux produits de l'atelier au 701 ;
+  // mélangés, il se revend comme une marchandise. Il restait « une prestation », au 706.
+  function natureDuKit(data, kit) {
+    const n = ((kit && kit.composants) || []).map(k => (data.catalog || []).find(c => c.id === k.itemId)).filter(Boolean).map(natureDeLArticle);
+    return !n.length ? '' : n.every(x => x === 'produits') ? 'produits' : n.every(Boolean) ? 'marchandises' : '';
+  }
+
   function salesJournal(data, company, period) {
     period = period || {};
     const docs = (data.documents || [])
@@ -2152,19 +2241,20 @@
     return { byRate, ...sum, count: rows.length };
   }
 
-  function paymentsJournal(data, company, period) {
+  // (1.390.394) L'argent reçu : un écart de règlement n'en est pas. `avecEcarts` le rend aux écritures, et à la retenue qu'il porte.
+  function paymentsJournal(data, company, period, avecEcarts) {
     period = period || {};
     const clientName = id => ((data.clients || []).find(c => c.id === id) || {}).name || '';
     const rows = [];
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => {
-      const pays = (d.payments || []).map((p, i) => ({ p, i })).filter(x => inPeriod(x.p.date, period.from, period.to));
+      const pays = (d.payments || []).map((p, i) => ({ p, i })).filter(x => inPeriod(x.p.date, period.from, period.to) && (avecEcarts || !estEcart(x.p)));
       if (!pays.length) return;
       // La retenue que le client garde sur CET encaissement (10.14.0) : elle naît au paiement, en
       // dinars au taux de la facture — celui auquel le 411 porte le brut.
       const rs = Number(d.withholdingRate) > 0 ? retenueSubie(d, data, company) : null;
       pays.forEach(({ p, i }) => {
         const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
+        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '', ...(estEcart(p) ? { ecart: true } : {}) });
       });
     });
     // (1.390.392) Le timbre de la facture d'un ticket.
@@ -2442,7 +2532,7 @@
         if (d.status !== 'brouillon' && d.status !== 'annulée' && byKey[(d.date || '').slice(0, 7)]) {
           byKey[d.date.slice(0, 7)].invoiced = round3(byKey[d.date.slice(0, 7)].invoiced + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company));
         }
-        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k]) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
+        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k] && !estEcart(p)) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
       }
     });
     return series;
@@ -2485,7 +2575,7 @@
     const issued = docs.filter(d => (d.type === 'facture' || d.type === 'avoir') && d.status !== 'brouillon' && d.status !== 'annulée');
     const ht = round3(issued.reduce((s, d) => s + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company), 0));
     const invoices = docs.filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée');
-    const paid = round3(invoices.reduce((s, d) => s + toBase(d, (d.payments || []).reduce((x, p) => x + (Number(p.amount) || 0), 0), company), 0));
+    const paid = round3(invoices.reduce((s, d) => s + toBase(d, (d.payments || []).reduce((x, p) => x + (estEcart(p) ? 0 : Number(p.amount) || 0), 0), company), 0));
     const due = round3(invoices.reduce((s, d) => s + Math.max(0, toBase(d, invoiceBalance(d, data, company).remaining, company)), 0));
     // Ce qu'on DOIT à ce client (10.14.0) : les trop-perçus de ses factures et ses avoirs libres. Le
     // « reste à payer » de sa fiche ne les retranchait pas — 1 012,500 DT affichés quand il nous doit
@@ -2918,7 +3008,7 @@
   // des avoirs. UNE somme pour la page TVA, les cartes, et le paquet du comptable (6.8.1).
   function retenuesDeLaPeriode(data, company, period, cote) {
     const ventes = cote === 'ventes';
-    const reglements = ventes ? paymentsJournal(data, company, period) : supplierPayments(data, company, period);
+    const reglements = ventes ? paymentsJournal(data, company, period, true) : supplierPayments(data, company, period);
     const regul = ventes ? regularisationsRetenueVentes(data, company, period) : regularisationsRetenueAchats(data, company, period);
     const deReglements = round3(reglements.reduce((s, r) => s + (r.rs || 0), 0));
     const deRegul = round3(regul.reduce((s, r) => s + (r.rs || 0), 0));
@@ -3765,7 +3855,7 @@
       // trop-perçu en moins. « Montant − reste » y ajoutait les avoirs, qui diminuent le reste sans
       // qu'un dinar n'entre : 2 040 annoncés pour 1 700 reçus, et le « rapporté en caisse » avec.
       if (d.type === 'facture') {
-        collected = round3(collected + (d.payments || []).reduce((s, p) => s + montantRegle(d, p, company), 0));
+        collected = round3(collected + argentRegle(d, company));
       }
     });
     // (1.263.0, revue métier du 03/11 : « mets-toi à la place d'une entreprise ») Le coût d'une affaire a trois
@@ -4025,7 +4115,7 @@
     const emises = factures.filter(d => d.status !== 'brouillon' && d.status !== 'annulée');
     const ht = d => toBase(d, computeTotals(d, company).netHT, company);
     const facture = round3(emises.reduce((s, d) => s + ht(d), 0) - avoirs.reduce((s, a) => s + ht(a), 0));
-    const encaisse = round3(emises.reduce((s, d) => s + (d.payments || []).reduce((t, p) => t + montantRegle(d, p, company), 0), 0));
+    const encaisse = round3(emises.reduce((s, d) => s + argentRegle(d, company), 0));
     let restant = 0, tropPercu = 0;
     emises.forEach(d => {
       const r = toBase(d, invoiceBalance(d, data, company).remaining, company);

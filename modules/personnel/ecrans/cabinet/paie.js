@@ -474,11 +474,11 @@
   // Une écriture de bulletin contre-passée et son miroir se tiennent : ni l'un ni l'autre ne compte ici.
   function salairesHorsBulletins(L, annee) {
     const lies = new Set((L.bulletins || []).map(b => b.ecritureId).filter(Boolean));
-    const c = KC.COMPTES_PAIE.salairesBruts, an = String(annee);
+    const lit640 = KC.lecteurDuRole(L, 'salairesBruts').lit, an = String(annee);
     const mois = KC.MOIS_PAIE.map((x, i) => ({ client: 0, journal: 0, ecart: 0, brouillard: 0, aDesBulletins: KC.bulletinsDuMois(L, annee, i + 1).length > 0 }));
     (L.ecritures || []).forEach(e => {
       if (lies.has(e.id) || (e.contrepasseDe && lies.has(e.contrepasseDe)) || String(e.date || '').slice(0, 4) !== an) return;
-      const v = (e.lignes || []).reduce((a, l) => (String(l.compte || '').startsWith(c) ? a + (Number(l.debit) || 0) - (Number(l.credit) || 0) : a), 0);
+      const v = (e.lignes || []).reduce((a, l) => (lit640(l.compte) ? a + (Number(l.debit) || 0) - (Number(l.credit) || 0) : a), 0);
       if (!v) return;
       const m = mois[Number(String(e.date).slice(5, 7)) - 1];
       if (!m) return;
@@ -532,21 +532,21 @@
   // dû : la ligne de la date limite le lit aussi, pour ne plus crier « dépassée » au-dessus de « le trimestre est payé ».
   function cnssPayeeAuLivre(L, annee, t, cnss) {
     if (!L || !cnss || !(cnss.total > 0)) return false;
-    const compte = String((((L.plan || []).find(c => c.role === 'cnss')) || {}).compte || KC.COMPTES_PAIE.cnss);
+    const compte = KC.compteDuDossier(L, 'cnss').compte, lecteur = KC.lecteurDuRole(L, 'cnss');
     const au = finDuMoisPaie(annee, t * 3);
-    const verse = KC.mouvementCompte(L, compte, '', finDuMoisPaie(annee, t * 3 + 3), e => !(e.lignes || []).some(l => /^5/.test(String(l.compte || ''))) || e.date <= au);
+    const verse = KC.mouvementCompte(L, lecteur.debut, '', finDuMoisPaie(annee, t * 3 + 3), e => !(e.lignes || []).some(l => /^5/.test(String(l.compte || ''))) || e.date <= au, lecteur.lit);
     return verse.debit >= cnss.total - 0.0005;
   }
   function paieCnssDuLivre(L, annee, t, cnss) {
-    const compte = String((((L.plan || []).find(c => c.role === 'cnss')) || {}).compte || KC.COMPTES_PAIE.cnss);
+    const compte = KC.compteDuDossier(L, 'cnss').compte, lecteur = KC.lecteurDuRole(L, 'cnss');
     const tresorerie = e => (e.lignes || []).some(l => /^5/.test(String(l.compte || '')));
     const du = `${annee}-${String(t * 3 - 2).padStart(2, '0')}-01`, au = finDuMoisPaie(annee, t * 3);
-    const ne = KC.mouvementCompte(L, compte, du, au, tresorerie);
+    const ne = KC.mouvementCompte(L, lecteur.debut, du, au, tresorerie, lecteur.lit);
     const livre = KC.round3(ne.credit - ne.debit);
     const ecart = KC.round3(livre - cnss.total);
-    const brouillard = (L.ecritures || []).some(e => e.statut === 'brouillard' && e.date >= du && e.date <= au && (e.lignes || []).some(l => String(l.compte || '').startsWith(compte)));
+    const brouillard = (L.ecritures || []).some(e => e.statut === 'brouillard' && e.date >= du && e.date <= au && (e.lignes || []).some(l => lecteur.lit(l.compte)));
     // Versé : un règlement passé le trimestre suivant (la CNSS se paie dans le mois qui suit le trimestre).
-    const verse = KC.mouvementCompte(L, compte, '', finDuMoisPaie(annee, t * 3 + 3), e => !tresorerie(e) || e.date <= au);
+    const verse = KC.mouvementCompte(L, lecteur.debut, '', finDuMoisPaie(annee, t * 3 + 3), e => !tresorerie(e) || e.date <= au, lecteur.lit);
     const egaux = Math.abs(ecart) < 0.0005;
     return `<div class="ctrl-geste mt ${egaux ? 'ok' : 'ko'}" id="pa-cnss-livre"><span class="small">Le compte ${esc(compte)} du livre (écritures validées du trimestre) : <b>${esc(money(livre))}</b> · la déclaration : <b>${esc(money(cnss.total))}</b> · ${egaux
       ? '<span class="ok-text">égaux au millime</span>'
@@ -800,6 +800,7 @@
   // pas encore. Ce que SkanFact ne sait pas encore régler se dit « non réglé », jamais avec une valeur inventée.
   function paieParametrage(dossier, L, P) {
     const bar = reglagesPaie(dossier, L), b = KC.baremesPaie(bar), duClient = !!L.reglagesPaie;
+    const cp = comptesPaie(L), aChoisir = cp.filter(x => x.aDemander), aRetenir = !dossier.manual && cp.some(x => x.source !== 'choisi' && x.compte !== x.defaut);
     const v = n => String(n).replace('.', ',');
     const r = (k) => bar[k] != null && bar[k] !== '';
     const L2 = [
@@ -808,7 +809,9 @@
       ['Congés', r('leaveDaysPerYear') ? `${v(bar.leaveDaysPerYear)} jours ouvrables par an` : `non réglé (${v(b.leaveDaysPerYear)} par défaut, À VÉRIFIER)`, r('leaveDaysPerYear')],
       ['Accident du travail', r('accidentRate') ? `${v(bar.accidentRate)} % (taux de ce dossier)` : `non réglé (${v(b.accidentRate)} % par défaut)`, r('accidentRate')],
       ['TFP · FOPROLOS', r('tfpRate') || r('foprolosRate') ? `${v(b.tfpRate)} % · ${v(b.foprolosRate)} %` : `non réglés (${v(b.tfpRate)} % · ${v(b.foprolosRate)} % par défaut)`, r('tfpRate') || r('foprolosRate')],
-      ['Comptes de la paie', Object.values(KC.COMPTES_PAIE).join(' · '), true],
+      // (1.390.396, N43) « réglé » : là où la paie s'écrit vraiment. La paie faite par le client s'écrit chez lui, et n'y lit que les
+      // comptes retenus : ceux que son plan dit attendent un clic.
+      ['Comptes de la paie', `${cp.map(x => x.compte).join(' · ')}${aChoisir.length ? ` ; à choisir : ${aChoisir.map(x => x.nom).join(', ')}` : aRetenir ? ' ; lus dans ton plan, à enregistrer' : ''}`, !aChoisir.length && !aRetenir],
       // (1.377.2, CABPAIE-12) Ce que SkanFact ne règle pas (5e valeur) ne se compte pas « à régler » : on ne peut pas le
       // régler ici. Il se vérifie dans la convention, et se porte à la main sur le bulletin (une prime).
       ['Convention collective', 'à vérifier dans son texte', false, true, true],
@@ -819,8 +822,16 @@
       <p class="small muted" id="pa-param-qui">${duClient ? `réglé par ${esc(P.client)} dans son SkanFact : le cabinet le lit` : (rg => rg ? `réglé au cabinet par ${esc(prenomCl(rg.par) || rg.par || 'le cabinet')} le ${esc(fmtJour(jourTunisCl(rg.le)))}${rg.copieDe ? `, copié de ${esc(rg.copieDe)}` : ''}` : 'réglé au cabinet, pour ce dossier')((dossier.paie || {}).regle)} · ${regles} réglés · ${aRegler} à régler ici${hors ? ` · ${hors} que SkanFact ne règle pas encore, à vérifier dans la convention` : ''}</p>
       <div class="cp-pa-bandeau ambre" id="pa-param-conv"><b>La convention collective n'est pas réglée.</b> SkanFact ne la connaît pas encore : si elle prévoit une prime d'ancienneté ou un minimum par catégorie, ajoute-les à la main sur les bulletins (une prime). C'est la première chose à vérifier dans son texte.</div>
       <div class="scroll-x"><table class="list compact"><tbody>${L2.map(([k, val, ok, abord, pasIci]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(val)}</td><td class="nw">${ok ? '<span class="badge b-paid">réglé</span>' : abord ? '<span class="badge b-due">à vérifier d\'abord</span>' : pasIci ? '<span class="badge">hors SkanFact</span>' : '<span class="badge">non réglé</span>'}</td></tr>`).join('')}</tbody></table></div>
-      <div class="ctrl-geste">${duClient ? '<span class="small muted">Ces taux se changent dans son SkanFact (Paie › Réglages).</span>' : `<button type="button" class="btn btn-sm" id="pa-regimes">Régler les taux…</button>${dossiersACopier(dossier).length ? '<button type="button" class="btn btn-sm" id="pa-copier-param">Copier le paramétrage d\'un autre dossier…</button>' : ''}`}</div></div>`;
+      <div class="ctrl-geste">${duClient ? '<span class="small muted">Ces taux se changent dans son SkanFact (Paie › Réglages).</span>' : `<button type="button" class="btn btn-sm" id="pa-regimes">Régler les taux…</button>${dossiersACopier(dossier).length ? '<button type="button" class="btn btn-sm" id="pa-copier-param">Copier le paramétrage d\'un autre dossier…</button>' : ''}`}<button type="button" class="btn btn-sm" id="pa-comptes">Choisir les comptes…</button></div></div>`;
   }
+  // (1.390.396, N43) Les comptes où la paie de ce dossier s'écrit. Avant un bulletin, un paiement ou une avance, ceux que le plan
+  // dit se retiennent, les autres se demandent une fois : la paie s'écrivait au 425 et au 4321 d'un dossier qui tient 425000 et
+  // 432100, et le bilan comptait chaque net deux fois.
+  const ROLES_PAIE = KC.ROLES_DU_DOSSIER.filter(r => r[3] === 'paie').map(r => r[0]);
+  const comptesPaie = L => ROLES_PAIE.map(role => KC.compteDuDossier(L, role));
+  const paiePrete = (dossier, tresorerie) => comptesPrets($('#view'), dossier, [...ROLES_PAIE, ...(tresorerie || [])]);
+  // Par où un salaire se verse : la banque, et la caisse quand un salarié est payé en espèces.
+  const tresorerieDePaie = L => ['banque', ...((L.salaries || []).some(x => x.methode === 'especes') ? ['caisse'] : [])];
   // (plateforme) 1.246.0 — « Copier le paramétrage d'un autre dossier » (la maquette, paieparam) : les dossiers du portefeuille
   // dont le cabinet a réglé la paie. Le taux d'accident du travail dépend de l'activité : il ne se copie que si on le coche.
   const TAUX_COPIABLES = ['tfpRate', 'foprolosRate', 'heuresMois', 'hsMaj1', 'hsMaj2', 'hsMaj3', 'leaveDaysPerYear'];
@@ -897,7 +908,7 @@
     const statut = b => (b.ecritureId ? (ecritureDuLivre(L, b.ecritureId) || {}).statut : '');
     const valides = B.filter(b => statut(b) === 'validee'), attente = B.filter(b => statut(b) !== 'validee');
     const brutV = KC.masseSalariale(valides).brut, brutA = KC.masseSalariale(attente).brut;
-    const exo = L.exercice || {}, m = KC.mouvementCompte(L, KC.COMPTES_PAIE.salairesBruts, exo.du || `${annee}-01-01`, exo.au || `${annee}-12-31`);
+    const exo = L.exercice || {}, lecteur = KC.lecteurDuRole(L, 'salairesBruts'), m = KC.mouvementCompte(L, lecteur.debut, exo.du || `${annee}-01-01`, exo.au || `${annee}-12-31`, null, lecteur.lit);
     const livre = KC.round3((m.debit || 0) - (m.credit || 0));
     const H = salairesHorsBulletins(L, annee);
     const egaux = Math.abs(livre - KC.round3(brutV + H.ailleurs)) < 0.0005;
@@ -907,8 +918,8 @@
     const totalReste = KC.round3(reste.reduce((a, y) => a + y.r, 0));
     const vus = new Set(B.map(b => b.salarieId));
     return `<div class="panel mt" id="pa-livre"><h2>Les bulletins et le livre disent le même chiffre</h2>
-      <div class="ctrl-geste ${egaux ? 'ok' : 'ko'}" id="pa-livre-640"><span>Bulletins dont l'écriture est validée : brut <b>${esc(money(brutV))}</b>${H.client ? ` · paie faite par ${esc(client)} dans SkanFact (${esc(H.periodeClient)}) : <b>${esc(money(H.client))}</b>` : ''}${H.journal ? ` · paie passée au journal sans bulletin (${esc(H.periodeJournal)}) : <b>${esc(money(H.journal))}</b>` : ''} · compte ${esc(KC.COMPTES_PAIE.salairesBruts)} du livre (validé) : <b>${esc(money(livre))}</b> · ${egaux ? '<span class="ok-text">égaux au millime</span>' : `<span class="warn-text">écart de ${esc(money(Math.abs(KC.round3(livre - brutV - H.ailleurs))))} dans un mois qui a ses bulletins : une écriture de salaires passée hors de la paie, ou une paie corrigée à la main</span>`}</span></div>
-      ${attente.length ? `<p class="small muted">${esc(pl(attente.length, 'bulletin'))} (${esc(money(brutA))} de brut) au brouillard : ils entreront au ${esc(KC.COMPTES_PAIE.salairesBruts)} à leur validation.</p>` : ''}</div>
+      <div class="ctrl-geste ${egaux ? 'ok' : 'ko'}" id="pa-livre-640"><span>Bulletins dont l'écriture est validée : brut <b>${esc(money(brutV))}</b>${H.client ? ` · paie faite par ${esc(client)} dans SkanFact (${esc(H.periodeClient)}) : <b>${esc(money(H.client))}</b>` : ''}${H.journal ? ` · paie passée au journal sans bulletin (${esc(H.periodeJournal)}) : <b>${esc(money(H.journal))}</b>` : ''} · compte ${esc(KC.compteDuDossier(L, 'salairesBruts').compte)} du livre (validé) : <b>${esc(money(livre))}</b> · ${egaux ? '<span class="ok-text">égaux au millime</span>' : `<span class="warn-text">écart de ${esc(money(Math.abs(KC.round3(livre - brutV - H.ailleurs))))} dans un mois qui a ses bulletins : une écriture de salaires passée hors de la paie, ou une paie corrigée à la main</span>`}</span></div>
+      ${attente.length ? `<p class="small muted">${esc(pl(attente.length, 'bulletin'))} (${esc(money(brutA))} de brut) au brouillard : ils entreront au ${esc(KC.compteDuDossier(L, 'salairesBruts').compte)} à leur validation.</p>` : ''}</div>
       <div class="panel mt" id="pa-fin-annee"><h2>La fin de l'année</h2><p class="small muted">ce que décembre et janvier demandent</p><ul class="cp-pa-liste-fin">
       <li><b>Prime de fin d'année</b> · si la convention collective en prévoit une (<b>À VÉRIFIER</b>) · décembre</li>
       <li><b>Attestations de salaires ${esc(annee)}</b> · une par salarié, pour sa déclaration d'impôt · ${esc(pl(vus.size, 'salarié'))} · janvier</li>
@@ -1372,6 +1383,7 @@
       const r = KC.pointageSurBulletin(data, bulletinPourLePointage(b));
       if (!r) return;
       bt.disabled = true;
+      if (!await paiePrete(dossier)) { bt.disabled = false; return; }
       try {
         await pointageEnCours;
         const v = { id: b.id, salarieId: b.salarieId, annee: b.annee, mois: b.mois, brut: b.brut, joursTravailles: b.joursTravailles,
@@ -1630,7 +1642,8 @@
           // Noté par erreur, il se défait du message : « Annuler » efface le jour du paiement, et son écriture avec lui.
           const ids = B.map(b => b.id), poser = paidDate => api.marquerBulletins({ dossierId: dossier.id, annee: s.annee, ids, champs: { paidDate } });
           noter.disabled = true;
-          poser(le).then(r => {
+          paiePrete(dossier, tresorerieDePaie(s.livre)).then(prete => (prete ? poser(le) : null)).then(r => {
+            if (!r) { noter.disabled = false; return; }
             s.livre = r.livre; redraw();
             toastUndo(`${B.length > 1 ? `${B.length} salaires notés payés` : 'Salaire noté payé'} le ${fmtJour(le)}.${ecritLe !== le ? ` Leur écriture de banque est au ${fmtJour(ecritLe)} : la période est validée jusqu'au ${fmtJour(vj)}.` : ''}`, async () => { s.livre = (await poser('')).livre; redraw(); });
           }, err => { toast(plainError(err), 'error'); noter.disabled = false; });
@@ -1728,6 +1741,8 @@
     brancherResumePointage(el, root, dossier);
     const cpp = $('#pa-copier-param', el);
     if (cpp) cpp.onclick = () => copierParametrageForm(dossier);
+    const pcp = $('#pa-comptes', el);
+    if (pcp) pcp.onclick = () => void fenComptesDossier(root, dossier, 'paie').then(fait => { if (fait) redraw(); });
     const rg = $('#pa-regimes', el);
     if (rg) rg.onclick = () => (s.livre && s.livre.reglagesPaie ? tauxDuSkanFactDuClient(s.livre.reglagesPaie) : regimesForm(root, dossier));
     $$('[data-pa-emp]', el).forEach(b => { b.onclick = () => dossierForm(dossier, { focus: b.dataset.paEmp === 'code' ? '#f-cnss-code' : '#f-cnss' }); });
@@ -2352,6 +2367,7 @@
         if (v.monthly > v.amount + 0.0005) return refus(champ('monthly'), `La retenue mensuelle (${money(v.monthly)}) dépasse l'avance (${money(v.amount)}) : elle ne peut pas retenir plus que ce qui a été avancé.`);
         const ok = $('#ok', layer);
         ok.disabled = true;
+        if (!await paiePrete(dossier, [v.method === 'especes' ? 'caisse' : 'banque'])) { ok.disabled = false; return; }
         try {
           const id = avance ? avance.id : 'av' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
           // Le livre de l'année revient avec : le versement s'écrit (ou change de journal), et le brouillard le compte.
@@ -2982,7 +2998,7 @@
     const n = aServir.length;
     if (!await confirmDialog(n > 1 ? `Préparer les ${n} bulletins ${mo} ?` : `Préparer le bulletin ${mo} ?`,
       `<p>${aServir.map(x => `<b>${esc(x.nom)}</b>`).join(', ')} : chacun part d'un mois complet — le brut de sa fiche (au prorata d'une entrée ou d'une sortie), ses congés, ses primes de chaque mois, l'échéance de ses avances. Chaque bulletin reste modifiable jusqu'à sa validation.</p>`,
-      n > 1 ? `Préparer les ${n} bulletins` : 'Préparer le bulletin')) return;
+      n > 1 ? `Préparer les ${n} bulletins` : 'Préparer le bulletin') || !await paiePrete(dossier)) return;
     const donnees = donneesDuPointage(dossier, L), baremes = KC.baremesDuBulletin(L, null, reglagesPaie(dossier, L));
     const remplie = x => !!(Number(x.amount) || String(x.label || '').trim() || x.parJour || x.hs);
     const refuses = [], prets = [];
@@ -3261,7 +3277,9 @@
         if (!ok.ok) return toast(ok.motif, 'error');
         const btns = ['#ok', '#ok-suivant'].map(x => $(x, rootModal)).filter(Boolean);
         envoi = true; btns.forEach(x => { x.disabled = true; x.setAttribute('aria-busy', 'true'); });
+        const rallumer = () => { envoi = false; btns.forEach(x => { x.disabled = false; x.removeAttribute('aria-busy'); }); };
         try {
+          if (!await paiePrete(dossier)) return rallumer();
           const r = await api.saveBulletin({ dossierId: dossier.id, annee: s.annee, bulletin: v, tauxDuJour: !!(caseDuJour && caseDuJour.checked) });
           s.livre = r.livre; close();
           // (1.390.385, N11) Le dernier bulletin NEUF fait depuis le pointage ramène au mois, où sont les bulletins et l'étape
@@ -3273,7 +3291,7 @@
           drawLivres(root, dossier);
           // « … et passer au suivant » : la fenêtre se rouvre sur le salarié suivant sans bulletin, tant qu'il en reste.
           if (puisSuivant) bulletinForm(root, dossier, null);
-        } catch (err) { toast(plainError(err), 'error'); envoi = false; btns.forEach(x => { x.disabled = false; x.removeAttribute('aria-busy'); }); }
+        } catch (err) { toast(plainError(err), 'error'); rallumer(); }
       };
       $('#ok', rootModal).onclick = () => enregistrerBulletin(false);
       const okSuivant = $('#ok-suivant', rootModal);

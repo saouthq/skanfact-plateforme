@@ -110,9 +110,9 @@ describe('bout en bout 1.356.4 : la facture de l\'hôtel, ses mots et ses retour
     await p.locator('#ed-ajout').click();
     await p.keyboard.type('zzz');
     const tete = p.locator('.aj-pop .aj-tete');
-    // (1.356.5) Le mot suit le métier, comme la fenêtre qui crée : une société sans activité vend des prestations.
-    await expect.poll(async () => net(await tete.innerText().catch(() => ''))).toBe('Aucune prestation de ce nom prix pour Hôtel Les Palmiers SA');
-    expect(net(await p.locator('.aj-pop [data-aj-cr]').innerText())).toBe('Créer la prestation « zzz »…');
+    // (1.356.5) Le mot suit le métier, comme la fenêtre qui crée : une société sans activité vend des articles (1.390.398).
+    await expect.poll(async () => net(await tete.innerText().catch(() => ''))).toBe('Aucun article de ce nom prix pour Hôtel Les Palmiers SA');
+    expect(net(await p.locator('.aj-pop [data-aj-cr]').innerText())).toBe('Créer l\'article « zzz »…');
     // (1.357.1) Rien ne correspond : le choix surligné est celui qu'Entrée fera, la ligne libre (avant : « Créer … » surligné, et
     // Entrée ajoutait la ligne libre). La flèche monte sur « Créer … », et Entrée ouvre la fiche de la prestation, son nom repris.
     expect(await p.locator('.aj-pop .aj-libre.sel').count()).toBe(1);
@@ -129,7 +129,7 @@ describe('bout en bout 1.356.4 : la facture de l\'hôtel, ses mots et ses retour
     // (1.357.1) Un nom déjà au catalogue ne se propose pas à la création : ce serait un double.
     await p.locator('#ed-ajout').click();
     await p.keyboard.type('Panier de viennoiseries');
-    await expect.poll(async () => net(await tete.innerText().catch(() => ''))).toBe('1 prestation prix pour Hôtel Les Palmiers SA');
+    await expect.poll(async () => net(await tete.innerText().catch(() => ''))).toBe('1 article prix pour Hôtel Les Palmiers SA');
     expect(await p.locator('.aj-pop [data-aj-cr]').count()).toBe(0);
     // 3. L'article choisi, six paniers : 1 260 HT, 1 499,400 TTC hors timbre — au-dessus du seuil. La pastille le suit tout de suite.
     await p.locator('#ed-ajout').fill('');

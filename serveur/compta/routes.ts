@@ -25,7 +25,10 @@ import { routesSaisie } from './saisie.ts';
 import './textes.ts';
 
 const LIMITE_MAX = 500;
-const limite = (q: Record<string, string>) => Math.min(Math.max(Number(q.limite ?? 100) || 100, 1), LIMITE_MAX);
+// (1.390.396) Les écritures d'un livre se lisent par 2 000 : le Cabinet relit l'année après chaque geste, et par 500 un dossier
+// de 1 500 écritures attendait quatre allers-retours, l'un après l'autre.
+const LIMITE_LIVRE = 2000;
+const limite = (q: Record<string, string>, max = LIMITE_MAX) => Math.min(Math.max(Number(q.limite ?? 100) || 100, 1), max);
 const uuid = z.string().uuid();
 const JOURNAUX = ['VT', 'AC', 'BQ', 'CA', 'OD', 'PAIE', 'AN'];
 const m = (v: bigint) => versTexte(v, 3);
@@ -76,7 +79,7 @@ export function routesCompta(ctx: Contexte): Route<never>[] {
       if ('statut' in p) return p;
       if (query.journal !== undefined && !JOURNAUX.includes(query.journal)) return champInvalide('journal', t('compta.champ.journal'));
       const entreprise = params.entreprise ?? '';
-      const n = limite(query);
+      const n = limite(query, LIMITE_LIVRE);
       const apres = depuisCurseur(query.apres);
       const db = requetes(tx);
       const ecritures = await db.selectFrom('compta.ecriture').selectAll().where('entreprise', '=', entreprise)

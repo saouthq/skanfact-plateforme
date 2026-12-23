@@ -77,7 +77,7 @@
 .ed-chip b { color: var(--sb-encre); font-weight: 600; }
 .ed-chip.ambre { background: var(--sb-ambre-doux); border-color: transparent; color: var(--sb-ambre-texte); }
 .ed-chip.ambre b { color: inherit; }
-.ed-chip .lien, .ed-avant .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--sb-sarcelle-texte); text-decoration: underline; cursor: pointer; }
+.ed-chip .lien, .ed-avant .lien, .ligne-reperes .lien, .tf-tot .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--sb-sarcelle-texte); text-decoration: underline; cursor: pointer; }
 .ed-ligne3 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: end; }
 .ed-ligne3.sans-echeance { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
 .ed-ligne-avoir { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -335,6 +335,11 @@
 .ed-envois .lp-ligne { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
 .ed-envois dt { color: var(--sb-gris-2); }
 .ed-envois dd { margin: 0; color: var(--sb-encre); }
+/* (1.390.397) « Total voulu… », sous le net à payer : un lien, à la hauteur d'un doigt */
+.ed-totaux .ed-voulu { display: block; width: 100%; min-height: 40px; margin-top: 4px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--sb-sarcelle-texte); text-align: center; cursor: pointer; }
+.ed-totaux .ed-voulu:hover { text-decoration: underline; }
+@media (max-width: 760px) { .ed-totaux .ed-voulu { min-height: 44px; } }
+.modal #tv-dit { margin-top: 12px; }
 .ed-si-facture { margin-top: 12px; padding: 12px 14px; border: 1px dashed var(--sb-trait-fort); border-radius: 12px; display: grid; gap: 6px; }
 .ed-si-facture .k { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sb-gris-2); }
 .ed-si-facture table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
@@ -347,7 +352,7 @@
 .ed-geste .ed-deux > .more > .btn { flex: 1; justify-content: center; height: 40px; }
 .ed-geste .ed-deux > :only-child { grid-column: 1 / -1; }
 .ed-geste > #save:not(.btn-grand) { width: 100%; justify-content: center; height: 40px; }
-.badge.facturé { background: var(--sb-doux); color: var(--sb-doux-texte); }
+.badge.facturé, .badge.facturée { background: var(--sb-doux); color: var(--sb-doux-texte); }
 @media (max-width: 760px) {
   .ed-frise.quatre ol { grid-template-columns: minmax(0, 1fr); }
 }
@@ -539,6 +544,7 @@
 .ed-lignes table.ed-grille td.c-des textarea { min-height: 26px; padding: 3px 6px; font-size: 12.5px; resize: none; overflow: hidden; }
 .ed-lignes table.ed-grille .ligne-reperes { padding: 0 6px; font-size: 11.5px; gap: 2px 8px; }
 .ed-lignes table.ed-grille .ligne-reperes > span { white-space: nowrap; }
+.ed-lignes table.ed-grille .ligne-reperes > .dit { white-space: normal; }   /* (1.390.394) une phrase, pas un repère */
 .ed-lignes table.ed-grille td.total { padding-top: 8px; text-align: end; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sb-encre); }
 .ed-lignes table.ed-grille td.total small { display: block; font-size: 11px; font-weight: 500; color: var(--sb-gris-2); white-space: nowrap; }
 .ed-lignes table.ed-grille td.total.neg { color: var(--sb-rouge-texte); }
@@ -745,6 +751,8 @@
 .ed-paie table.ed-paie-t th { background: none; text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 600; color: var(--sb-gris-2); }
 .ed-paie table.ed-paie-t td { border-top: 1px solid var(--sb-trait); }
 .ed-paie table.ed-paie-t .row-menu-btn.ico { width: 30px; height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--sb-gris-2); }
+/* (1.390.394) Un seul geste (l'écart d'arrondi) : le bouton dit son mot, à sa largeur ; il débordait sur le montant. */
+.ed-paie table.ed-paie-t .row-menu-btn.ico.row-menu-solo { width: auto; padding: 0 8px; }
 /* L'avoir : pourquoi, et ce que la facture laisse après lui */
 .ed-pourquoi { padding: 16px 20px; display: grid; gap: 10px; }
 .ed-pourquoi > h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; }
@@ -762,6 +770,11 @@
 .pf-m input { flex: 1; min-width: 0; border: 0; background: none; box-shadow: none; padding: 0; height: 100%; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: start; color: var(--sb-encre); }
 .pf-m input:focus { outline: none; box-shadow: none; }
 .pf-m > span { font-size: 15px; font-weight: 600; color: var(--sb-gris-2); }
+/* (1.390.394, M52) « Solder les 0,001 DT qui restent » : sa place est gardée quand elle peut paraître. */
+.pf-ecart { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.pf-ecart .check { margin: 0; }
+.pf-ecart-place { min-height: 24px; }
+.pf-ecart:empty:not(.pf-ecart-place) { display: none; }
 .pf-vite, .pf-modes { margin: 0; }
 .pf-vite button, .pf-modes button { min-height: 38px; }
 .pf-deux { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
@@ -923,6 +936,9 @@
 .t-feuille .tf-tot { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; padding-top: 10px; border-top: 1px solid var(--sb-trait); font-variant-numeric: tabular-nums; font-size: 14px; }
 .t-feuille .tf-tot b { font-size: 17px; }
 .t-feuille .tf-tot small { grid-column: 2; text-align: right; color: var(--sb-gris-2); }
+/* (1.390.394, M15) Le prix TTC qui ne tombe pas juste : la phrase sur toute la largeur, son bouton au doigt. */
+.t-feuille .tf-tot #tf-rond { grid-column: 1 / -1; text-align: start; }
+.t-feuille .tf-tot .lien { min-height: 32px; }
 .t-feuille .tf-pied { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
 .t-feuille .tf-pied .btn { height: 48px; justify-content: center; border-radius: 13px; }
 .t-feuille .tf-q { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; border-radius: 11px; border: 1.5px solid var(--sb-sarcelle);

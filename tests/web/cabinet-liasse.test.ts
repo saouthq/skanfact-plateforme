@@ -124,6 +124,17 @@ describe('la liasse et l\'annuel, à la souris', () => {
     await expect.poll(() => p.locator('#view').innerText()).toMatch(/Caisse et banques du café\s+6\s800,500/);
     expect(await p.locator('#li-juste').count()).toBe(1);
     await p.screenshot({ path: path.join(PHOTOS, 'cabinet-liasse-2-modele.png') });
+
+    // ── (1.390.396, N59) Ce qu'on remet : le PDF et le CSV portent les totaux de l'écran, et le résultat fiscal ──
+    const totaux = ['Total actif 6 800,500', 'Total passif 6 800,500', 'Résultat de l\'exercice 6 800,500', 'Résultat fiscal 6 800,500'];
+    const ecran = await p.locator('#view tfoot tr').allInnerTexts();
+    expect(ecran.map((x) => x.replace(/\s+/g, ' ').trim()).filter((x) => /^(Total|Résultat)/.test(x)).slice(0, 3)).toEqual(totaux.slice(0, 3).map((x) => `${x} DT`));
+    const [demande] = await Promise.all([p.waitForRequest((r) => r.url().endsWith('/v1/pdf')), p.locator('#li-pdf').click()]);
+    const lignes = await p.evaluate((html) => [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('tbody tr')].map((tr) => [...tr.children].map((x) => x.textContent ?? '').join(' ').replace(/\s+/g, ' ').trim()), String((demande.postDataJSON() as { html: string }).html));
+    expect(lignes.filter((x) => /^(Total|Résultat (de l'exercice|fiscal)|Impôt)/.test(x))).toEqual([...totaux.map((x) => `${x} DT`), 'Impôt au taux de 25 % 1 700,125 DT']);
+    const [fichier] = await Promise.all([p.waitForEvent('download', { predicate: (d) => d.suggestedFilename().endsWith('.csv') }), p.locator('#li-csv').click()]);
+    const csv = fs.readFileSync(await fichier.path(), 'utf8').split(/\r?\n/);
+    expect(csv.map((x) => x.replace(/"/g, '').split(';')).filter((x) => totaux.some((t) => t.startsWith(`${x[2]} `)) && !x[1]).map((x) => `${x[2]} ${x[3]}`)).toEqual(totaux.map((x) => x.replace('6 800,500', '6800,500')));
     expect(erreurs).toEqual([]);
   }, 180_000);
 });

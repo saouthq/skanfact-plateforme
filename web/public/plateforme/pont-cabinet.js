@@ -248,12 +248,12 @@
     const adresse = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = adresse;
-    a.download = String(lu.nom);
+    a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(lu.nom);
     document.body.append(a);
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
-    return String(lu.nom);
+    return a.download;
   }
 
   // Les gestes enregistrés depuis l'ouverture : la piste d'audit du livre en porte autant (brique 45).
@@ -453,7 +453,7 @@
     /** @type {any[]} */ const toutes = [];
     let suite = null;
     do {
-      const q = new URLSearchParams({ limite: '500' });
+      const q = new URLSearchParams({ limite: '2000' }); // (1.390.396, N12) l'année d'un dossier en une page, le plus souvent
       if (du) q.set('du', du);
       if (au) q.set('au', au);
       if (suite) q.set('apres', suite);
@@ -897,13 +897,13 @@
   // bulletin les fige avec son calcul, et le serveur le recalcule avec ce barème figé.
   /** @param {string} ent */
   const paieDuDossier = (ent) => { const f = fiches.get(ent); return reglagesDuClient(ent) || (f && /** @type {any} */ (depuisFiche(f.contenu)).paie) || {}; };
-  // Sur la plateforme, l'écriture de paie SUIT les bulletins (le serveur la réécrit) : modifier ou
-  // supprimer un bulletin d'un mois déjà écrit n'est plus refusé, comme la v10 le refusait.
-  /** @param {any} livre */
-  const sansEcritures = (livre) => ({ ...livre, bulletins: (livre.bulletins || []).map((/** @type {any} */ b) => ({ ...b, ecritureId: null })) });
+  // (1.390.396, N12) Ce qu'il faut relire pour établir un bulletin ou un salarié : la paie, pas les écritures de l'année (elles se relisaient avant
+  // ET après chaque geste). Sans elles, aucun bulletin n'est « déjà écrit » : sur la plateforme, l'écriture de paie SUIT ses bulletins, le serveur la réécrit.
+  /** @param {string} ent @param {string|number} annee */
+  const paieSeule = async (ent, annee) => poserLaPaie(versLeLivre(ent, Number(annee), []), await paieDe(ent), annee, ent);
   // Les cases d'une déclaration que le serveur garde (compta.cases_declaration, 0024).
-  const CASES_DECLARATION = ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter', 'timbre', 'retenuesOperees',
-    'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes'];
+  const CASES_DECLARATION = ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter', 'timbre', 'retenuesOperees', 'fodec', 'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes',
+    'tvaCollecteeRetard', 'tvaDeductibleRetard', 'timbreRetard', 'fodecRetard', 'retenuesOpereesRetard', 'irppRetard', 'tfpRetard', 'foprolosRetard']; // (1.390.394) la part des mois déjà déposés
   // La déclaration d'un mois, DÉDUITE du livre du serveur par le moteur de la v10 (compta.js), comme le
   // processus principal de la v10 la déduisait : jamais un chiffre saisi à côté du livre.
   /** @param {string} ent @param {string|number} annee @param {string} periode */
@@ -1045,7 +1045,7 @@
   // Un fichier que le navigateur télécharge : la v10 l'enregistrait par sa fenêtre « Enregistrer ».
   /** @param {string} nom @param {string | Blob | Uint8Array} contenu */
   function telecharger(nom, contenu) {
-    const propre = String(nom || 'export.txt').replace(/[\\/:*?"<>|]/g, '_');
+    const propre = /** @type {any} */ (window).SkanCompta.nomDeFichier(nom || 'export.txt');
     const url = URL.createObjectURL(new Blob([/** @type {BlobPart} */ (contenu)], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url; a.download = propre; a.hidden = true;
@@ -2141,11 +2141,11 @@
 
     // ── La paie (brique 43) : les salariés et les bulletins du dossier du client ──
     saveSalarie: async (/** @type {any} */ o) => {
-      const r = /** @type {any} */ (window).SkanCompta.ajouterSalarie(await livreEtPaie(o.dossierId, o.annee), o.salarie, '', Date.now()); if (!r.ok) throw new Error(r.motif);
+      const r = /** @type {any} */ (window).SkanCompta.ajouterSalarie(await paieSeule(o.dossierId, o.annee), o.salarie, '', Date.now()); if (!r.ok) throw new Error(r.motif);
       await ecrirePaieDuDossier(o.dossierId, 'employees', r.salarie.id, employeDe(r.salarie, paieAvant(o.dossierId, 'employees', r.salarie.id)));
       return { ok: true, salarie: r.salarie, livre: await livreEtPaie(o.dossierId, o.annee) };
     }, // (1.390.385, N12) Un tableau collé part en UN envoi : six salariés faisaient 102 demandes. Refusé en bloc, il repart un par un, pour nommer le fautif.
-    saveSalaries: async (/** @type {any} */ o) => { const r = /** @type {any} */ (window).SkanCompta.ajouterSalaries(await livreEtPaie(o.dossierId, o.annee), o.salaries, Date.now()), envoyer = (/** @type {any[]} */ l) => appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements: l.map((s) => ({ collection: 'employees', cle: s.id, rang: null, revision: null, contenu: encoder(employeDe(s, null)) })) });
+    saveSalaries: async (/** @type {any} */ o) => { const r = /** @type {any} */ (window).SkanCompta.ajouterSalaries(await paieSeule(o.dossierId, o.annee), o.salaries, Date.now()), envoyer = (/** @type {any[]} */ l) => appel('POST', `/entreprises/${o.dossierId}/paie/dossier`, { changements: l.map((s) => ({ collection: 'employees', cle: s.id, rang: null, revision: null, contenu: encoder(employeDe(s, null)) })) });
       if (r.faits.length) await envoyer(r.faits).catch(async (/** @type {any} */ e) => { if (!(e && e.statut >= 400 && e.statut < 500)) throw e; for (const s of r.faits.splice(0)) await envoyer([s]).then(() => r.faits.push(s), (/** @type {any} */ x) => r.refuses.push({ nom: s.nom, motif: String((x && x.message) || x) })); });
       return { ok: true, faits: r.faits.length, refuses: r.refuses, livre: await livreEtPaie(o.dossierId, o.annee) }; },
     // 1.69.0 — le pointage d'un salarié pour un mois (`timesheets`, la forme de l'entreprise : ses jours pointés, ses
@@ -2220,7 +2220,7 @@
     },
     saveBulletin: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = sansEcritures(await livreEtPaie(o.dossierId, o.annee));
+      const livre = await paieSeule(o.dossierId, o.annee);
       // 1.235.0 — un bulletin validé ne bouge plus, ni ici ni chez le client : il se régularise sur un mois suivant.
       if (o.bulletin && o.bulletin.id && (paieAvant(o.dossierId, 'payslips', o.bulletin.id) || {}).valideLe) throw new Error('Ce bulletin est validé : il ne change plus. Une correction passe par une régularisation sur un mois suivant.');
       // (1.66.0) La case « Prendre les taux de la paie d'aujourd'hui » d'un bulletin modifié : ceux du dossier, que ce soient
@@ -2236,7 +2236,7 @@
     // perdait le troisième, sans un mot. Ce que le moteur refuse revient nommé ; le reste s'écrit.
     saveBulletins: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = sansEcritures(await livreEtPaie(o.dossierId, o.annee));
+      const livre = await paieSeule(o.dossierId, o.annee);
       const quand = Date.now(), reglages = paieDuDossier(o.dossierId);
       /** @type {string[]} */ const faits = []; /** @type {{ salarieId: string, motif: string }[]} */ const refuses = []; /** @type {any[]} */ const changements = [];
       for (const v of Array.isArray(o.bulletins) ? o.bulletins : []) {
@@ -2251,7 +2251,7 @@
     },
     supprimerBulletin: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = sansEcritures(await livreEtPaie(o.dossierId, o.annee));
+      const livre = await paieSeule(o.dossierId, o.annee);
       if ((paieAvant(o.dossierId, 'payslips', o.id) || {}).valideLe) throw new Error('Ce bulletin est validé : il ne se supprime plus.');
       const r = KC.supprimerBulletin(livre, o.id, '', Date.now());
       if (!r.ok) throw new Error(r.motif);
@@ -2291,12 +2291,11 @@
     // d'un geste si elle l'accepte (1.227.0). Le net projeté vient du même moteur, sur une copie du livre.
     proposerCorrection: async (/** @type {any} */ o) => {
       /** @type {any} */ const KC = /** @type {any} */ (window).SkanCompta;
-      const livre = await livreEtPaie(o.dossierId, o.annee);
+      const livre = await paieSeule(o.dossierId, o.annee);
       const b = livre.bulletins.find((/** @type {any} */ x) => x.id === o.id);
       if (!b) throw new Error('Ce bulletin n\'est plus dans le dossier : recharge la page.');
       if (b.valideLe) throw new Error('Ce bulletin est validé : il ne change plus.');
       const copie = JSON.parse(JSON.stringify(livre));
-      copie.bulletins.forEach((/** @type {any} */ x) => { x.ecritureId = null; });
       const nouveau = { ...b, ...(o.bulletin || {}), id: b.id };
       const r = KC.ajouterBulletin(copie, nouveau, paieDuDossier(o.dossierId), '', Date.now());
       if (!r.ok) throw new Error(r.motif);

@@ -70,6 +70,8 @@
     releveX: async () => (await appel('GET', '/caisse/x')).x,
     // Les Z passés (brique 126), par pages : `avant`, la `suite` de la page précédente.
     listeZ: async (/** @type {string | undefined} */ avant) => appel('GET', `/caisse/z${avant ? `?avant=${encodeURIComponent(avant)}` : ''}`),
+    // (1.390.399) Ceux d'un jour, dans l'ordre où ils se sont faits.
+    zDuJour: async (/** @type {string} */ jour) => (await appel('GET', `/caisse/z?jour=${encodeURIComponent(jour)}`)).z.reverse(),
     responsables: async () => (await appel('GET', '/caisse/responsables')).responsables,
     poserCodeResponsable: async (/** @type {string} */ code) => appel('PUT', '/caisse/code-responsable', { code }),
     caissiers: async () => (await appel('GET', '/caisse/caissiers')).caissiers,
@@ -185,6 +187,18 @@
     const r = await appel('POST', '/caisse/corriger-fond', { fond, ...(responsable ? { responsable } : {}) });
     if (r.mouvement) tenirLesMouvements([r.mouvement]);
     return r;
+  };
+  // (1.390.397) Fermer : les ventes gardées sans réseau partent d'abord, sinon le Z ne les compte pas et accuse un compte juste. Il en reste
+  // de cette session (le serveur en refuse une) : la page dit combien, et ferme sans elles si on le confirme (`sansElles`). Sans réseau, rien
+  // n'a changé : la fermeture le dit.
+  const fermer = w.skanfact.fermerCaisse;
+  w.skanfact.fermerCaisse = async (/** @type {string} */ compte, /** @type {any} */ comptage, /** @type {string | undefined} */ session, /** @type {string | undefined} */ recompte, /** @type {boolean | undefined} */ sansElles) => {
+    const remise = sansElles ? { restent: [], refus: '' } : await w.skanfact.remettreLesVentes(), restent = remise.restent.filter((/** @type {any} */ t) => !session || t.poste.session === session);
+    if (restent.length && await appel('GET', '/caisse').then(() => true, (/** @type {any} */ e) => !e.horsLigne)) {
+      const especes = restent.flatMap((/** @type {any} */ t) => w.Socle.porte('pont').dossier.decoder(t.document).payments || []).filter((/** @type {any} */ p) => p.method === 'especes');
+      return { enAttente: { nombre: restent.length, numero: remise.restent[0].poste.numero, refus: remise.refus.replace(/\.$/, ''), especes: especes.reduce((/** @type {number} */ s, /** @type {any} */ p) => s + (Number(p.amount) || 0), 0) } };
+    }
+    return fermer(compte, comptage, session, recompte);
   };
   // (1.390.397) Le mot de qui a fermé, quand l'écart reste au Z.
   w.skanfact.motifEcart = async (/** @type {string} */ session, /** @type {string} */ mot) => appel('POST', '/caisse/motif-ecart', { session, motif: mot });

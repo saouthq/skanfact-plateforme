@@ -519,7 +519,7 @@
     // rien à marquer. Avec, la phrase dit ce que « lu » change : la nouvelle se tait, la tâche reste à faire.
     const html = `<div class="pop-tete"><b>Nouvelles</b>${l.length ? `<button type="button" data-tout-lu${nonLues.length ? '' : ' disabled'}>Tout marquer comme lu</button>` : ''}</div>`
       + (l.length ? l.map((x, k) => `<button type="button" class="notif" data-notif="${k}"><span class="ic ${x.ton}">${ic(x.ic, 16, 2)}</span><span class="lib">${x.html}<small>${esc(x.sous)}</small></span>${vues.includes(x.cle) ? '' : '<span class="pt-nl" aria-label="non lu"></span>'}</button>`).join('')
-        : '<p class="rien">Rien de neuf : rien n\'attend de toi pour l\'instant.</p>')
+        : `<p class="rien">Rien de neuf. Ce qu'il te reste à faire est sur ${auCabinet() ? 'ton tableau de bord' : 'l\'accueil'}.</p>`)
       + (l.length ? '<div class="trait"></div><span class="note">Lue, une nouvelle ne revient plus ici ; la pastille de la barre, elle, reste tant que la tâche n\'est pas faite.</span>' : '');
     const el = ouvrir('sb-pop sb-notifs', html, bouton, 'Nouvelles', 'dialog');
     const r = bouton.getBoundingClientRect();

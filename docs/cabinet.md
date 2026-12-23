@@ -2291,8 +2291,55 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
 - « Choisir ces comptes… » **refuse ce qu'il ne peut pas dire** (`refusComptesDeclaration`) : deux cases sur un compte, un
   compte qui porte la paie et les retenues, le crédit cherché dans la collectée. Ce crédit-là se range au 4364, au brouillard,
   depuis la page. Un mois sans activité qui porte un crédit ne se dit pas « néant ».
+- (1.390.392) **Le crédit rangé compte pour le mois où on le range**, quel que soit le jour (`creditApporte` : une ouverture, un
+  rangement, son annulation, une OD au 4364), par les deux chemins du crédit reporté. **Un miroir a la nature de son
+  original** ; une déclaration annulée et son miroir ne comptent ni l'un ni l'autre. Un crédit retiré après avoir servi
+  laisse un manque, que le crédit suivant comble ; ce qui en resterait se dit (« le compte est créditeur de… »). Le rangement
+  se date du premier mois ouvert que personne n'a déclaré, et la page d'un mois d'avant dit où et quand il est rangé
+  (`KC.creditsRepris`) au lieu de le proposer encore. Tenu par un tirage (`tests/moteur/credit-range-1390-392.test.ts`) :
+  l'année paie la même somme et finit sur le même crédit que rangé le 1er janvier.
+- (1.390.394) **Un mois déposé ne se réécrit pas** (règle 10.14.0). Ses cases restent celles du dépôt (`chiffresDeposes`) ; une
+  pièce arrivée après, ou corrigée, se déclare dans le **premier mois pas encore déposé**, sur une ligne à part et nommée (« Dont
+  la TVA de janvier à mars, saisie après le dépôt »), et le crédit qu'on y reporte est celui qui a été déposé. La même règle
+  vaut pour la TVA collectée, le timbre, la FODEC, les retenues et les taxes sur les salaires. `suiteDesMois` suit les mois un
+  par un : le crédit, et ce que les dépôts n'ont pas déclaré. La déclaration garde cette part avec ses cases (« …Retard »,
+  migration 0282), pour que le mois d'après ne la reprenne pas. Le mois déposé dit ce qui lui est arrivé et où cela se déclare,
+  puis où cela l'a été (`apresDepot`) ; il ne demande plus de complément pour cela. Un dépôt d'avant cette règle, qui comptait
+  cette TVA dans son crédit reporté, ne la compte pas deux fois. Le délai et la case d'une TVA oubliée : **À VÉRIFIER**
+  (`a-decider.md`). Tenu par un tirage (`tests/moteur/depot-tardif-1390-394.test.ts`).
+- (1.390.397) **Chez l'entreprise**, la page TVA et la prévision de trésorerie suivent la même chaîne (`vatChain`) : la prévision
+  lisait chaque mois seul et faisait sortir une TVA que le crédit reporté couvrait. Quand le cabinet dépose, le mois d'après
+  part du crédit **de sa déclaration déposée** (`creditDuDepot`), qui porte ce que nos pièces n'ont pas : un crédit d'avant
+  SkanFact, rangé au 436400. La page dit d'où il vient. Une pièce arrivée après le dépôt n'est pas dans ce crédit : un achat
+  fera verser moins, une vente plus, à la déclaration suivante. Les deux écrans le disent.
+- (1.390.396) **Les achats sans justificatif se nomment** dans la déclaration (`achatsSansJustif`, lus dans le livre ouvert) : numéro,
+  fournisseur, date, montant et TVA de chacun ; un clic ouvre l'écriture. « Les demander à… » écrit au client la liste, par la
+  fenêtre de demande commune. Le montant et la liste viennent du même calcul.
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
+
+**Un seul compte par rôle** (1.390.396)
+- Un dossier au plan repris tient 425000, 432100, 453100, 541000 ; SkanFact y écrivait 425, 4321, 4531, 54. Les deux
+  restaient face à face, et le bilan comptait la même somme de chaque côté. Tout ce que SkanFact écrit (la paie, l'avance, la
+  déclaration, la banque, les biens, la clôture) suit **une seule règle** (`KC.compteDuDossier`, la liste `KC.ROLES_DU_DOSSIER`) :
+  le compte que le cabinet a choisi ; sinon le compte du plan quand il n'y en a **qu'un** sous la racine (ou son compte général) ;
+  **plusieurs, on demande** une fois et on retient (`rolesCabinet`) ; **aucun, la racine**, sans question. Un compte que son seul
+  nom désigne (437100 « TFP et FOPROLOS à payer », qui n'est pas sous 4335) se propose dans la même question.
+- **La question vient avant l'écriture** (`comptesPrets`), jamais après ; y renoncer n'écrit rien. Les comptes se voient et se
+  changent dans ⋯ « Les comptes du dossier… » et dans le paramétrage de la paie, avec d'où vient chacun. La paie s'écrit au
+  serveur, qui ne lit que les comptes retenus (`ROLES_DU_CABINET`, la même liste) : ceux que le plan dit se retiennent au
+  premier geste. Chez un client relié qui fait sa paie, le paramétrage dit « à enregistrer ».
+- **Lire** un rôle prend aussi ce que SkanFact avait écrit à sa racine (`KC.lecteurDuRole`) : aucun mois déclaré ne change.
+- **Ce qui était déjà écrit** ne se réécrit pas. La clôture nomme les rôles tenus par deux comptes et ce que le bilan compte de
+  trop ; « Les réunir… » pose **une** écriture au brouillard qui ramène chaque solde, datée du premier mois encore à déposer.
+  Elle n'est ni une TVA, ni une retenue, ni un complément. Tenu par un tirage qui joue la même année sur le plan repris et sur
+  celui de SkanFact (`tests/moteur/comptes-du-dossier-1390-396.test.ts`) : mêmes soldes, rôle par rôle, au millime.
+
+**Ce qu'un geste relit** (1.390.396)
+- Établir un bulletin relit **la paie seule** (`paieSeule`), l'écrit, puis relit le livre une fois : il le relisait aussi avant.
+- L'année d'un dossier se lit **en une page** (2 000 écritures au plus, `LIMITE_LIVRE` ; la suite au-delà), après chaque geste du
+  Cabinet : par 500, un dossier de 1 500 écritures attendait quatre allers-retours, l'un après l'autre.
+- Des livres qui arrivent sous une fenêtre ouverte dessinent la page quand elle se ferme (`dessinerFenetreFermee`).
 
 **Une écriture, une seule fois**
 - Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
@@ -2307,6 +2354,19 @@ Il se demande à l'acceptation de **tout** client, même quand ses livres sont d
 
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
+- (1.390.396) **Un mois a un état, le même partout** : le tableau de bord, les Échéances, la fiche et la liste. « À réviser » tant
+  qu'une écriture attend au brouillard, « prêt » une fois tout validé (`productionDuDossier`). La révision arrêtée ou non se lit
+  sur la fiche du mois ; elle ne retient plus un mois au tableau de bord.
+- (1.390.396) **Rien n'est « en retard » tant que les livres ne sont pas lus** : les échéances se demandent en un seul endroit
+  (`echeancesConnues`), vide avant la première lecture. La page dit « Lecture des livres », jamais « Rien d'urgent ».
+- (1.390.396) Au téléphone, un dossier ouvert depuis le tableau de bord arrive **sur sa fiche, en haut** (`enHaut` : la vue sur
+  l'ordinateur, le document entier au téléphone).
+
+**Le compte 28 et le tableau des biens** (1.390.396) : le cumul repris d'un autre logiciel s'arrondit une fois, le tableau année
+par année. Un écart d'un millime au plus par bien repris et par exercice passé se dit, et ne se réclame plus à la clôture.
+
+**La liasse** remise au client, en PDF comme en CSV (`tableauxLiasse`), porte les totaux de l'écran (Total actif, Total passif,
+Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.390.396).
 
 **Les gestes de tous les jours**
 - **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
@@ -2362,5 +2422,5 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zc, V31A à V31ZL pour la relecture (1.390.391), et V35AA à V35BB pour la Banque (1.390.394 ;
-`tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc, V31A à V31ZW pour la relecture (1.390.391 et 392), et V35AA à V35BB pour la Banque
+(1.390.394 ; `tests/preuves.sh`).

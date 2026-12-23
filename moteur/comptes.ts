@@ -53,6 +53,9 @@ export const PLAN_PAR_DEFAUT = {
   repriseSubventions: '739',
   pertesChange: '655',
   gainsChange: '755',
+  // (1.390.394) Le millime qui solde une facture après un paiement. À VÉRIFIER avec le comptable (le sous-compte exact).
+  ecartsPerte: '63',
+  ecartsGain: '73',
   // (1.361.0) La traite reçue d'un client (ou remise à un fournisseur) avant son échéance : la créance quitte le 411 (la
   // dette, le 401) le jour de la traite, et la banque solde le 413 (le 403) à l'échéance. À VÉRIFIER avec le comptable.
   effetsARecevoir: '413',
@@ -77,11 +80,14 @@ export function planDeLEntreprise(regle: Record<string, unknown> | null | undefi
   return plan;
 }
 
-// (1.390.354, essai B n° 1) Les rôles que le cabinet choisit pour un dossier à la reprise (`rolesCabinet`, 1.390.282 ; les
-// mêmes que `ROLES_DU_CABINET` de l'écran du cabinet). Ils l'emportent sur le plan de l'entreprise quand elle lui a confié
-// sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro illisible ne remplace rien. (1.390.391) L'IRPP des
-// salaires se choisit dans « Les comptes de la déclaration » : la paie s'écrit au compte que la case lit.
-export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'rsOperee', 'rsSubie', 'irpp'] as const satisfies readonly RoleCompte[];
+// (1.390.354, essai B n° 1) Les rôles que le cabinet choisit pour un dossier (`rolesCabinet`, 1.390.282). Ils l'emportent sur
+// le plan de l'entreprise quand elle lui a confié sa comptabilité (socle.comptes_du_cabinet) : un rôle inconnu ou un numéro
+// illisible ne remplace rien. (1.390.396, N43) Tous ceux de la liste du dossier (`ROLES_DU_DOSSIER`, compta-1.js : la paie, les
+// biens, l'attente, la clôture), avec le même compte par défaut : un essai compare les deux listes. Le crédit de TVA à reporter
+// n'a pas de rôle ici : seul le Cabinet l'écrit.
+export const ROLES_DU_CABINET = ['clients', 'fournisseurs', 'banque', 'caisse', 'attente', 'tvaDeductible', 'tvaCollectee', 'tvaAPayer', 'timbre', 'fodec', 'rsOperee', 'rsSubie',
+  'personnel', 'cnss', 'irpp', 'tfpFoprolos', 'salairesBruts', 'chargesPatronales', 'taxesSalaires',
+  'immobilisations', 'amortissements', 'dotations', 'vncCedee', 'produitsCession', 'stocks', 'variationStocks', 'resultat', 'reportANouveau'] as const satisfies readonly RoleCompte[];
 export function planAvecLeCabinet(plan: Plan, roles: unknown): Plan {
   if (!roles || typeof roles !== 'object' || Array.isArray(roles)) return plan;
   const sortie: Plan = { ...plan };

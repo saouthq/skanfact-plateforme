@@ -148,6 +148,55 @@ describe('la relecture du cabinet (1.390.391)', () => {
     expect(erreurs).toEqual([]);
   }, 180_000);
 
+  // (1.390.392) Le même crédit, rangé quand janvier est déjà déposé.
+  it('le crédit rangé après le dépôt de janvier se date de février, et la page de janvier ne le propose pas deux fois', async () => {
+    const nejla = await personne('Nejla'), cabinet = await cabinetDe(nejla.jeton), erreurs: string[] = [];
+    const d = await tenir(cabinet, nejla.jeton, 'Épicerie du Port');
+    await d.valider(
+      await d.saisir('2026-01-01', 'AN', 'AN-2026', 'À-nouveaux', [['436700', '846,215', ''], ['101000', '', '846,215']]),
+      await d.saisir('2026-01-15', 'VT', 'FV-1', 'Ventes', [['411000', '3334,305', ''], ['707000', '', '2801,937'], ['436700', '', '532,368']]),
+      await d.saisir('2026-01-20', 'AC', 'FA-1', 'Achats', [['607000', '1949,474', ''], ['436600', '370,400', ''], ['401000', '', '2319,874']]),
+      await d.saisir('2026-01-31', 'OD', 'DECL-2026-01', 'Déclaration de janvier', [['436700', '532,368', ''], ['436600', '', '370,400'], ['436500', '', '161,968']]),
+      await d.saisir('2026-02-15', 'VT', 'FV-2', 'Ventes', [['411000', '3088,875', ''], ['707000', '', '2595,693'], ['436700', '', '493,182']]),
+      await d.saisir('2026-02-20', 'AC', 'FA-2', 'Achats', [['607000', '2030,553', ''], ['436600', '385,805', ''], ['401000', '', '2416,358']]));
+    await ficher(cabinet, d.ent, nejla.jeton, { from: '2026-01' });
+    await deposer(d.ent, '2026-01', nejla.jeton);
+    const p = await ouvrirPage(nejla.jeton, erreurs), autre = await ouvrirPage(nejla.jeton, erreurs);
+    const choisir = async (q: Page, mois: string) => {
+      await aller(q, cabinet, `#/dossier/${d.ent}/comptabilite/declaration/2026`);
+      await q.locator('#dc-mois').waitFor({ timeout: 20_000 });
+      if (await q.locator('#dc-mois').inputValue() !== mois) await q.locator('#dc-mois').selectOption(mois);
+      await expect.poll(async () => (await q.locator('#dc-lecture').count()) === 0 && await q.locator('#dc-mois').inputValue().catch(() => ''), { timeout: 15_000 }).toBe(mois);
+    };
+    const bandeau = (q: Page) => q.locator('[data-credit-repris="436700"]').innerText().then(net).catch(() => '');
+    await choisir(p, '2026-01');
+    await choisir(autre, '2026-01');
+    await p.locator('[data-dc-ranger]').click();
+    await expect.poll(() => fenetre(p).innerText().then(net)).toMatch(/^Ranger 846,215 DT au 436400 \? Une écriture au brouillard, le 01\/02\/2026 : 436400 au débit, 436700 au crédit\. Une fois validée, ce crédit se déduit de la TVA à partir de février\./);
+    await fenetre(p).getByRole('button', { name: 'Écrire au brouillard', exact: true }).click();
+    const rangements = async () => (await d.ecritures()).filter((e) => e.piece === 'CREDIT-TVA');
+    await expect.poll(async () => (await rangements()).map((e) => e.date), { timeout: 15_000 }).toEqual(['2026-02-01']);
+    await d.valider(...(await rangements()).map((e) => e.id));
+    // Une page restée ouverte propose encore de le ranger : relu juste avant d'écrire, il ne s'écrit pas deux fois.
+    await autre.locator('[data-dc-ranger]').click();
+    await fenetre(autre).getByRole('button', { name: 'Écrire au brouillard', exact: true }).click();
+    await expect.poll(() => toast(autre), { timeout: 15_000 }).toBe('Rien n\'a été écrit : ce crédit a changé depuis l\'ouverture de la page, il est rangé au 436400 le 01/02/2026.');
+    expect(await rangements()).toHaveLength(1);
+    const range = 'Crédit de TVA rangé au 436400 le 01/02/2026. Les 846,215 DT repris au 436700 se déduisent à partir de février, pas de ce mois-ci.';
+    await expect.poll(() => bandeau(autre), { timeout: 15_000 }).toBe(range);
+    await choisir(p, '2026-01');
+    await expect.poll(() => bandeau(p), { timeout: 15_000 }).toBe(range);
+    expect(await p.locator('[data-dc-ranger]').count()).toBe(0);
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-12-range.png') });
+    // Février le déduit : rien à payer, 738,838 à reporter.
+    await choisir(p, '2026-02');
+    await expect.poll(() => p.locator('#view').innerText().then(net), { timeout: 15_000 }).toMatch(/738,838/);
+    expect(await p.locator('#view').innerText().then(net)).not.toContain('107,377');
+    expect(await bandeau(p)).toBe('');
+    await p.screenshot({ path: path.join(PHOTOS, 'cabinet-relecture-13-fevrier.png') });
+    expect(erreurs).toEqual([]);
+  }, 180_000);
+
   it('contre-passer : jamais un mois déclaré par le comptable d\'avant ; un dossier sans TVA garde le jour du geste', async () => {
     const nejla = await personne('Nejla'), cabinet = await cabinetDe(nejla.jeton), erreurs: string[] = [];
     const repris = await tenir(cabinet, nejla.jeton, 'Pneus Express'), sansTva = await tenir(cabinet, nejla.jeton, 'Cabinet du Dr Ben Amor');

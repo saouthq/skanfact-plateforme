@@ -162,7 +162,7 @@
     ];
   }
   return {
-    round3, fmtMontant, fmtJour, jourDeLInstant, fmtMois, deMois, phraseEntreSocietes, cleDePiece, csvDangereux, nombreDepuisCsv, nombreStrict, dateDepuisCsv,
+    round3, fmtMontant, fmtJour, jourDeLInstant, nomDeFichier, fmtMois, deMois, phraseEntreSocietes, cleDePiece, csvDangereux, nombreDepuisCsv, nombreStrict, dateDepuisCsv,
     ecritureValide, entreesDepuisCsv,
     entriesBalance, entriesByAccount,
     balanceDepuisLignes, grandLivreDepuisLignes, balanceAuxiliaireDepuisLignes, collectifsDeTiers, COMPTES_TIERS, tiersParNomUnique,
@@ -174,7 +174,7 @@
     natureDeCompte, livreVide, exerciceDeReprise, assurerCompte,
     ajouterEcriture, validerEcriture, contrepasser,
     lettrer, lignesDuTiers, delettrer, prochaineLettre, lignesDuLivre,
-    balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, detailParTiers, planDepuisRangees, poserPlanCabinet, cumulAvantMission, rolesDepuisPlan, ROLES_DU_CABINET, estAuPlan, nommerSousCompte, comptesDeLEcriture,
+    balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, detailParTiers, planDepuisRangees, poserPlanCabinet, cumulAvantMission, rolesDepuisPlan, ROLES_DU_DOSSIER, compteDuDossier, lecteurDuRole, comptesFaceAFace, ecritureDeReclassement, estAuPlan, nommerSousCompte, comptesDeLEcriture,
     // La saisie (9.3.0)
     premierDuMoisSuivant, ajouterMoisIso, sansAccents, soldeDeLignes, comptesQuiCorrespondent, comptesProposables, MOTS_COURANTS, motsCourantsDe,
     modifierEcriture, supprimerEcriture, analyserImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, separateurCsv, validerLot, extourner, chercherEcritures, ceQuePorte,
@@ -187,7 +187,7 @@
     echeancierDepuisLignes, balanceAgeeDepuisLignes,
     // La déclaration mensuelle (9.6.0)
     COMPTES_FISCAUX, compteAuPlan, CASES_A_VERIFIER, mouvementCompte, declarationMensuelle, controlesDeclaration,
-    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, LIBELLES_CASES_DECL, formulaireMensuel, formulaireUneFoisValide, lignesSansEcriture, comptesHorsDeclaration, ROLES_DE_LA_DECLARATION, refusComptesDeclaration, rangementDuCredit, lignesEnAttente, compteAEcrire, RUBRIQUES_FORMULAIRE,
+    ecritureDeclaration, MOTIF_RIEN_A_ECRIRE, ecritureComplementDeclaration, ecartDeclaration, phraseEcartDeclaration, LIBELLES_CASES_DECL, formulaireMensuel, formulaireUneFoisValide, lignesSansEcriture, comptesHorsDeclaration, ROLES_DE_LA_DECLARATION, refusComptesDeclaration, rangementDuCredit, creditsRepris, lignesEnAttente, compteAEcrire, RUBRIQUES_FORMULAIRE,
     poserDeclaration, pointerDeclaration, etatDuMois,
     // Les immobilisations et l'inventaire (9.7.0)
     IMMO_METHODES, COMPTES_IMMO, IMMO_A_VERIFIER,

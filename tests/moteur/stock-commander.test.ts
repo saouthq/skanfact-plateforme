@@ -85,6 +85,6 @@ describe('ce qu\'un article s\'est vendu', () => {
       facture('6', '2026-08-01', [{ label: 'Article a', itemId: 'a', qty: 1, unitPrice: 25, vatRate: 19 }], { type: 'avoir' }),
     ] };
     // 3 × 25 + 2 × 30 × 0,9 − 25 = 75 + 54 − 25 = 104 ; 3 + 2 − 1 = 4 ; trois pièces.
-    expect(core.ventesDeLArticle(data, societe, 'a', '2025-11-05', '2026-11-05')).toEqual({ ht: 104, qty: 4, pieces: 3 });
+    expect(core.ventesDeLArticle(data, societe, 'a', '2025-11-05', '2026-11-05')).toEqual({ ht: 104, qty: 4, pieces: 2, avoirs: 1 });
   });
 });

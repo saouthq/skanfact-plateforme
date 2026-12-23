@@ -103,7 +103,7 @@ describe('le Tableau de bord du Cabinet et le pont (1.338.0)', () => {
     const jour = Number(auj.slice(8, 10)), mm = auj.slice(5, 7);
     const autres = jour === 28 ? '4 ne le seront pas aujourd\'hui' : '4 pas encore prêtes';
     const pp = jour < 15 ? `1 personne physique au 15/${mm}, dans ${15 - jour} jour${15 - jour > 1 ? 's' : ''}` : jour === 15 ? `1 personne physique au 15/${mm}, aujourd'hui` : `1 dossier au 15/${mm} déjà en retard`;
-    expect(net((await p.locator('#tb-campagne .tb-h-pp').innerText()).split('\n')[0] ?? '')).toBe(`aucune prête à déposer · ${autres} · ${pp}`);
+    expect(net((await p.locator('#tb-campagne .tb-h-pp').innerText()).split('\n')[0] ?? '')).toBe(`aucune prête à déclarer · ${autres} · ${pp}`);
     // La date limite : le 28 de ce mois, celle des dossiers mensuels — pas celle du trimestre de l'atelier, en premier dans la liste.
     const semaine = new Date(`${auj.slice(0, 7)}-28T00:00:00Z`).toLocaleDateString('fr-FR', { timeZone: 'UTC', weekday: 'long' });
     const quand = net(await p.locator('#tb-campagne .tb-h-quand').innerText());

@@ -308,6 +308,7 @@ export interface BaseDeDonnees {
     attendu: bigint | null;
     ecart: bigint | null;
     z: ColumnType<Json | null, string | null, string | null>;
+    garde: bigint | null;
   };
   'caisse.sortie': {
     id: Generated<string>;
@@ -342,6 +343,8 @@ export interface BaseDeDonnees {
     approuve_par: string | null;
     cree_le: Generated<Date>;
     mode: string | null;
+    autre: string | null;
+    lie_a: string | null;
   };
   'compta.annuel': {
     entreprise: string;
@@ -2221,6 +2224,8 @@ export interface BaseDeDonnees {
     fodec: bigint | null;
     calcul: Generated<number>;
     reprend: string | null;
+    remise_montant: bigint | null;
+    remise_sur: bigint | null;
   };
   'ventes.prestataire': {
     entreprise: string;

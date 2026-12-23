@@ -32,6 +32,18 @@ describe('1.390.392 : la mention du timbre payé sur déclaration', () => {
     }
   });
 
+  // (1.390.396, relecture) « S.N.C. » donnait la mention que « SNC » ne donnait pas.
+  it('une société de personnes ou un GIE, avec ou sans points, ou en toutes lettres', () => {
+    for (const name of ['Ben Salah et fils S.N.C.', 'S.N.C Ben Salah', 'Ben Salah S.C.S', 'S.C.S., Ben Salah', 'Ben Salah (S.N.C.)', 'S. N. C. Ben Salah', 'G.I.E. des potiers', 'GIE des potiers', 'Groupement d\'intérêt économique des potiers',
+      'GROUPEMENT D’INTERET ECONOMIQUE DES POTIERS', 'Ben Salah, société en nom collectif', 'Ben Salah société en commandite simple']) {
+      for (const formeJuridique of ['morale', '']) expect(imprimer({}, { name, formeJuridique }), `${name} · ${formeJuridique}`).not.toContain(MENTION);
+    }
+    // Une société de capitaux la garde, un sigle pris dans un mot ne trompe personne, et sa forme dite suffit.
+    for (const [name, formeJuridique] of [['Kairos S.A.R.L.', ''], ['Kairos S.U.A.R.L', ''], ['Kairos S.A.', ''], ['Kairos SCA', ''], ['Encens et Cie', 'morale'], ['Magie des potiers', 'morale'], ['S.C.S.I. Informatique', 'morale']]) {
+      expect(imprimer({}, { name, formeJuridique }), `${name} · ${formeJuridique}`).toContain(MENTION);
+    }
+  });
+
   it('rien sans timbre, ni sur un devis, une proforma, un bon, une commande, un contrat ou un ticket', () => {
     for (const plus of [{ applyStamp: false }, { stampFee: 0 }, { export: true }, { type: 'avoir', applyStamp: false }, { type: 'devis' }, { type: 'proforma', applyStamp: true }, { type: 'livraison', hidePrices: false },
       { type: 'commande' }, { type: 'contrat' }, { ticket: { no: 7 } }]) {

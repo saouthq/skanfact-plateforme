@@ -44,7 +44,7 @@ describe('ROB-8 : une remise entre 0 et 100 %', () => {
     expect(i).toBeGreaterThan(0);
     expect(i).toBeLessThan(DOSSIER.indexOf("throw new Refus('ventes.deja_emise')"));
     expect(lire('serveur/v10/textes.ts')).toContain("'v10.remise_hors_bornes':");
-    expect(DOSSIER).toMatch(/if \(!\(tauxR >= 0 && tauxR <= 100\)\) throw new Refus\('v10\.remise_hors_bornes'\)/);
+    expect(DOSSIER).toMatch(/if \(!\(tauxR >= 0 && tauxR <= 100\) \|\| .*\) throw new Refus\('v10\.remise_hors_bornes'\)/);
   });
 });
 

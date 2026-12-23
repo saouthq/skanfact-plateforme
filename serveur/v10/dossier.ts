@@ -57,7 +57,7 @@ export class Conflit extends Perimee {
 // de livraison qu'une facture regroupe (brique 86) s'impriment sur elle et décident que le stock ne
 // sort pas une seconde fois : ils sont scellés avec elle.
 const PIECES_LEGALES = ['facture', 'avoir'];
-const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul', 'factureDuTicket'];
+const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'discountAmount', 'discountOn', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul', 'factureDuTicket'];
 // Le statut d'une pièce émise, tel que la v10 l'écrit (STATUSES de core.js).
 const STATUT_EMISE: Record<string, string> = { facture: 'envoyée', avoir: 'émis' };
 const emise = (d: Json | null) => !!d && typeof d.number === 'string' && d.number !== '' && d.status !== 'brouillon';
@@ -463,6 +463,8 @@ export function natureDeLaLigne(l: LigneV10, article: Json | null): 'marchandise
 // Un nombre de la v10 à `dec` décimales au plus : lu exactement, jamais arrondi en silence (un nombre
 // qui en a trop est refusé par le calcul, sur la pièce).
 const decimal = (v: unknown, dec: number) => { const t = nombreEnTexte(v); depuisTexte(t, dec); return t; };
+// (1.390.397, M58) La pièce porte une remise en montant (`discountAmount`, donnée pour une base de `discountOn`).
+const remiseEnMontant = (doc: Json) => Number(nombreEnTexte(doc.discountAmount ?? 0)) !== 0 && Number(nombreEnTexte(doc.discountOn ?? 0)) !== 0;
 
 // (1.390.96, revue du 30/11, BACK-6) Ce que le poste envoie de travers se refuse en le nommant, AVANT tout geste : une
 // remise ou une TVA de 150 %, un prix à sept décimales, un montant qui fait déborder la base, une devise inconnue ou sans
@@ -482,6 +484,11 @@ async function lirePieceAEmettre(tx: Transaction, doc: Json) {
     const connue = await requetes(tx).selectFrom('socle.devise').select('code').where('code', '=', dev).executeTakeFirst();
     if (!connue) throw new Refus('v10.devise_inconnue', { valeurs: { devise: dev.slice(0, 10) } });
     if (lire(doc.exchangeRate, DECIMALES.cours, t('v10.quoi.cours')) <= 0n) throw new Refus('v10.cours_manquant', { valeurs: { devise: dev } });
+  }
+  if (remiseEnMontant(doc)) {
+    const { decimales } = await requetes(tx).selectFrom('socle.devise').select('decimales').where('code', '=', dev).executeTakeFirstOrThrow();
+    const montant = lire(doc.discountAmount, decimales, t('v10.quoi.remise_piece')), sur = lire(doc.discountOn, decimales, t('v10.quoi.remise_piece'));
+    if (montant < 0n || montant > sur) throw new Refus('v10.remise_hors_bornes');
   }
   const lignes = (Array.isArray(doc.lines) ? doc.lines as LigneV10[] : []).filter((l) => estObjet(l) && l.kind !== 'titre');
   if (!lignes.length) throw new Refus('ventes.sans_ligne');
@@ -564,7 +571,8 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   if (Array.isArray(doc.payments) && doc.payments.length) throw new Refus('v10.reglement_sur_brouillon');
   // (#28, ROB-8) Une remise de 150 % donnait un net à payer négatif, émis et numéroté.
   const tauxR = Number(nombreEnTexte(doc.discountRate ?? 0));
-  if (!(tauxR >= 0 && tauxR <= 100)) throw new Refus('v10.remise_hors_bornes');
+  // (1.390.397, M58) Un ticket se remise en pour cent, que la limite du caissier et la fidélité relisent : jamais en montant.
+  if (!(tauxR >= 0 && tauxR <= 100) || ((ticket || options.retour === true) && remiseEnMontant(doc))) throw new Refus('v10.remise_hors_bornes');
   // (#28, ROB-7) Une date à plus d'un an devant, ou avant 2000, ouvrait une série FAC-2099 légale ; la refuser AVANT le
   // numéro, en la nommant (le timbre « non renseigné au 01/01/1900 » parlait d'autre chose).
   const jourPiece = Date.parse(String(doc.date ?? '') + 'T00:00:00Z');
@@ -647,7 +655,9 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const b: BrouillonSaisi = {
     type, tiers, datePiece: String(doc.date ?? ''), ...(doc.dueDate ? { echeance: String(doc.dueDate) } : {}), ...(corrige ? { corrige } : {}),
     ...(dev === 'TND' ? {} : { devise: dev, cours: decimal(doc.exchangeRate, DECIMALES.cours) }),
-    tauxRemise: decimal(doc.discountRate ?? 0, DECIMALES.taux), tauxRetenue: decimal(doc.withholdingRate ?? 0, DECIMALES.taux),
+    // (1.390.397, M58) La remise en montant d'un « Total voulu » remplace le taux, comme à l'écran (core.js).
+    ...(remiseEnMontant(doc) ? { remiseMontant: { montant: nombreEnTexte(doc.discountAmount), sur: nombreEnTexte(doc.discountOn) } } : { tauxRemise: decimal(doc.discountRate ?? 0, DECIMALES.taux) }),
+    tauxRetenue: decimal(doc.withholdingRate ?? 0, DECIMALES.taux),
     // (1.155.0) Une vente à l'exportation ne paie pas le timbre : le serveur le retire comme l'écran (core.js).
     ...(doc.export === true || sansTimbreImprime ? { appliquerTimbre: false } : doc.applyStamp === undefined ? {} : { appliquerTimbre: doc.applyStamp !== false }),
     // Le prix d'étiquette fait foi (lot caisse 3) : le ticket et l'avoir de son retour se calculent TTC d'abord ;

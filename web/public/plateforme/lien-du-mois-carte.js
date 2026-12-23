@@ -66,7 +66,7 @@
       }
       tableau(`impayes-au-${C.today()}.csv`, C.etatDesImpayes(data, co, undefined, o.auLivre()).lignes, COLS_IMPAYES_LIEN);
       ventes.map((/** @type {any} */ r) => C.pieceParId(data, r.id)).filter(Boolean).forEach((/** @type {any} */ d) => f.push({ sorte: 'pdf',
-        nom: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`,
+        nom: /** @type {any} */ (window).SkanCompta.nomDeFichier(`${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`),
         html: C.documentHtml(d, clientById(d.clientId), co, { stampText: stampFor(d) }) }));
       return f;
     }

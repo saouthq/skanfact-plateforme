@@ -5,7 +5,8 @@
 import { depuisTexte } from '../../moteur/argent.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { Refus } from '../erreurs.ts';
-import type { ReglementSaisi } from '../reglements.ts';
+import { ECART, type ReglementSaisi } from '../reglements.ts';
+import { codeDeLEcran } from './teif.ts';
 import './textes.ts';
 
 export type Json = Record<string, unknown>;
@@ -76,6 +77,23 @@ const DECIMALES_COURS = 6;
 // illisible, et rien n'est enregistré. `numero` nomme la pièce dans le refus ; `refus`, ses phrases
 // (celles d'une facture de vente ou d'un achat).
 export type RefusPaiement = 'v10.reglement' | 'v10.achat_reglement';
+// (1.390.394, M52) L'écart qui solde une facture (`ECART`, moteur de l'écran : la même règle, la même limite, écrites une fois) :
+// en dinars, sur une vente, il désigne un vrai paiement de la même facture, un seul par paiement, et tous ensemble ils ne passent
+// pas la limite. Sans cela, une page « solderait » n'importe quel reste sans argent.
+function verifierEcarts(liste: unknown[], lus: ReglementSaisi[], numero: string, decimales: number, devise: string, refus: RefusPaiement) {
+  if (!lus.some((r) => r.compte === ECART)) return;
+  const { LIMITE_ECART } = codeDeLEcran<{ LIMITE_ECART: number }>('core.js');
+  const abs = (x: bigint) => (x < 0n ? -x : x), pris = new Set<string>();
+  const total = lus.reduce((t, r) => t + (r.compte === ECART ? abs(r.montant) : 0n), 0n);
+  const bon = lus.every((r, i) => {
+    if (r.compte !== ECART) return true;
+    const p = liste[i], de = estObjet(p) ? String(p.ecartDe ?? '') : '';
+    if (pris.has(de) || r.rejetDe || !lus.some((x) => x.ref === de && x.compte !== ECART && !x.rejetDe)) return false;
+    pris.add(de);
+    return true;
+  });
+  if (!bon || refus !== 'v10.reglement' || devise !== 'TND' || total > depuisTexte(String(LIMITE_ECART), decimales)) throw new Refus('v10.reglement_ecart', { valeurs: { numero } });
+}
 export function lirePaiements(paiements: unknown, numero: string, decimales: number, devise: string, refus: RefusPaiement = 'v10.reglement'): ReglementSaisi[] {
   const liste = Array.isArray(paiements) ? paiements : [];
   const vus = new Set<string>();
@@ -115,5 +133,6 @@ export function lirePaiements(paiements: unknown, numero: string, decimales: num
     if (!vise || vise.montant <= 0n || r.montant !== -vise.montant || rejetes.has(r.rejetDe) || r.date < vise.date) throw new Refus(`${refus}_rejet`, { valeurs: { numero } });
     rejetes.add(r.rejetDe);
   }
+  verifierEcarts(liste, lus, numero, decimales, devise, refus);
   return lus;
 }

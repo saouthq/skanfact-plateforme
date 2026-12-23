@@ -609,7 +609,7 @@
   }
   // Remettre les tickets, dans l'ordre, un par un ; chacun remplace à l'écran celui que le poste montrait. Un refus du
   // serveur (autre que le réseau) arrête la remise et se dit : le ticket reste gardé, rien n'est perdu.
-  /** @type {Promise<number> | null} */ let remise = null;
+  /** @type {Promise<number> | null} */ let remise = null; let refusDeRemise = ''; // (1.390.397) ce que le serveur en a dit
   function remettreTickets() {
     if (remise) return remise;
     remise = (async () => {
@@ -618,7 +618,8 @@
       while (fileTickets.length) {
         const t = fileTickets[0];
         try { dernier = await appel('POST', '/dossier-v10/ticket', t); } catch (e) {
-          if (!(/** @type {any} */ (e).horsLigne)) poste.annoncer(`Le ticket ${t.poste.numero}, encaissé sans réseau, n'a pas pu être remis : ${/** @type {any} */ (e).message || e}. Il reste gardé sur ce poste.`, 'Réessayer', () => { void remettreTickets(); });
+          refusDeRemise = /** @type {any} */ (e).horsLigne ? '' : String(/** @type {any} */ (e).message || e);
+          if (refusDeRemise) poste.annoncer(`Le ticket ${t.poste.numero}, encaissé sans réseau, n'a pas pu être remis : ${/** @type {any} */ (e).message || e}. Il reste gardé sur ce poste.`, 'Réessayer', () => { void remettreTickets(); });
           break;
         }
         const k = `documents\u0000${t.document.id}`;
@@ -1566,9 +1567,10 @@
     // Le détail du comptage (la caisse tactile, 05/10/2026) : combien de chaque coupure, s'il a été compté au détail ; le Z le garde.
     fermerCaisse: async (/** @type {string} */ compte, /** @type {{ valeur: string, nombre: number }[] | undefined} */ comptage, /** @type {string | undefined} */ session, /** @type {'demander' | 'fait' | undefined} */ recompte) => {
       const r = await appel('POST', '/caisse/fermer', { compte, ...(session ? { session } : {}), ...(recompte ? { recompte } : {}), ...(comptage && comptage.length ? { comptage } : {}) });
-      await tenirMouvement(r.mouvement);
+      await tenirMouvement(r.ouverture); await tenirMouvement(r.mouvement);
       return r;
     },
+    remettreLesVentes: async () => { if (fileTickets.length) await remettreTickets(); return { restent: fileTickets.slice(), refus: refusDeRemise }; }, // (1.390.397) les ventes gardées sans réseau partent ; celles qui restent (modules/caisse/pont)
     // (1.390.371) Des pièces que le serveur vient de changer (le compte d'un client réglé à la caisse) : l'écran les tient.
     tenirMouvement,
     tenirDocuments: async (/** @type {any[]} */ liste) => {
@@ -1997,12 +1999,10 @@
     const adresse = URL.createObjectURL(new Blob([octets], { type: 'application/pdf' }));
     const a = document.createElement('a');
     a.href = adresse;
-    a.download = String(lu.nom);
-    document.body.append(a);
-    a.click();
-    a.remove();
+    a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(lu.nom);
+    document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(adresse), 60_000);
-    return String(lu.nom);
+    return a.download;
   }
   // « Exporter tous les PDF de la période » (1.93.0) : le bouton annonçait « Génération de N PDF… » et rien ne venait (la
   // v10 les rangeait dans un dossier de l'ordinateur). Chaque PDF est fait par le serveur, deux à la fois (sa file), et
@@ -2155,7 +2155,7 @@
         const url = URL.createObjectURL(new Blob([r.contenu], { type: 'application/json' }));
         const a = document.createElement('a');
         a.href = url;
-        a.download = r.nom;
+        a.download = /** @type {any} */ (window).SkanCompta.nomDeFichier(r.nom);
         document.body.append(a);
         a.click();
         a.remove();
@@ -3033,7 +3033,7 @@
   }
   /** @param {string} nom @param {string | Blob} contenu */
   function telecharger(nom, contenu) {
-    const propre = String(nom || 'export.txt').replace(/[\\/:*?"<>|]/g, '_');
+    const propre = /** @type {any} */ (window).SkanCompta.nomDeFichier(nom || 'export.txt');
     const url = URL.createObjectURL(new Blob([contenu], { type: 'application/octet-stream' }));
     const a = document.createElement('a');
     a.href = url; a.download = propre; a.hidden = true;
