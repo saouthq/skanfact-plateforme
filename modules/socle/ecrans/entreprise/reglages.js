@@ -119,11 +119,11 @@
       case 'sauvegardes': return { t: 'La copie de chaque nuit, et toutes tes données' };
       case 'confidentialite': return { t: 'Le support, la lecture par l\'IA, les services reliés' };
       case 'modules': { const PA = window.__pastilles || { moduleAVenir: () => false }; const ms = C.MODULES.filter(m => !PA.moduleAVenir(m)); return { t: `${ms.filter(m => C.moduleOn(data, m.id)).length} modules affichés sur ${ms.length}` }; }
-      case 'affichage': { const t = themePerso() || c.theme || 'auto'; return { t: `${({ light: 'Clair', dark: 'Sombre' })[t] || 'Comme l\'appareil'} · ${regCompact() ? 'compact' : 'confortable'}` }; }
+      case 'affichage': { const t = themePerso() || c.theme || 'auto'; return { t: `${({ light: 'Clair', dark: 'Sombre' })[t] || 'Comme l\'appareil'} · ${{ grand: 'texte grand', compact: 'compact' }[regTaille()] || 'confortable'}` }; }
       default: return { t: 'Signaler, proposer, découvrir' };
     }
   }
-  const regCompact = () => document.documentElement.classList.contains('compact');
+  const regTaille = () => { const l = document.documentElement.classList; return l.contains('grand') ? 'grand' : l.contains('compact') && l.contains('echelle') ? 'compact' : 'confortable'; };
 
   // Les gestes que la recherche connaît en plus des titres et des libellés (la maquette, « IDX ») : ce qu'on tape quand on
   // VEUT faire quelque chose. Chacun mène au panneau qui le fait ; « objectif » mène hors des réglages, aux Statistiques.
@@ -135,7 +135,7 @@
     ['Céder la propriété, quitter l\'entreprise', 'p-compte', 'ceder propriete quitter'],
     ['Inviter quelqu\'un dans l\'équipe', 'p-equipe', 'inviter equipe collaborateur vendeur caissier personne role'],
     ['Mode sombre', 'p-apparence', 'mode sombre theme clair nuit dark'],
-    ['Taille du texte', 'p-densite', 'compact confortable taille texte densite'],
+    ['Taille du texte', 'p-densite', 'compact confortable grand agrandir gros lunettes lire taille texte densite'],
     ['Revenir en arrière', 'p-mes-sauvegardes', 'revenir arriere restaurer annuler erreur efface'],
     ['Télécharger toutes mes données', 'p-export', 'telecharger donnees export tout partir'],
     ['Signaler un problème', 'p-depannage', 'signaler probleme bug support aide'],
@@ -448,7 +448,8 @@
     return `${rgCarte('p-apparence', info('ap.theme'), 'Sur cet appareil : il se garde ici, sans rien enregistrer. Tes documents restent sur papier blanc.')}
         <div class="tuiles themes" role="radiogroup" aria-label="Thème, sur cet appareil" id="set-theme" style="grid-template-columns:repeat(auto-fit,minmax(min(120px,100%),1fr))">${[['light', 'Clair', ''], ['dark', 'Sombre', 'sombre'], ['auto', 'Comme l\'appareil', 'auto']].map(([v, n, cl]) => `<button type="button" class="tuile" role="radio" aria-checked="${v === t}" data-rg-theme="${v}"><div class="ill ${cl}"><i></i><i></i></div><b>${n}</b></button>`).join('')}</div></div>
       ${rgCarte('p-densite', info('ap.densite'))}
-        <div class="tuiles" role="radiogroup" aria-label="Taille du texte">${[['confortable', 'Confortable', 'Texte de 15 px, plus d\'air. Par défaut.'], ['compact', 'Compact', 'Plus de lignes à l\'écran, rien ne change de place.']].map(([v, n, s]) => `<button type="button" class="tuile" role="radio" aria-checked="${(v === 'compact') === regCompact()}" data-rg-densite="${v}"><b>${n}</b><small>${s}</small></button>`).join('')}</div></div>
+        <div class="tuiles" role="radiogroup" aria-label="Taille du texte">${/* (1.390.389) « Grand », et « Compact » seulement là où il agit : sur un écran qu'on touche, il ne changeait rien. */
+  [['confortable', 'Confortable', 'La taille normale.'], ['grand', 'Grand', 'Tout s\'écrit plus gros, pour lire sans lunettes.'], ...(document.documentElement.classList.contains('echelle') ? [['compact', 'Compact', 'Plus de lignes à l\'écran, rien ne change de place.']] : [])].map(([v, n, s]) => `<button type="button" class="tuile" role="radio" aria-checked="${v === regTaille()}" data-rg-densite="${v}"><b>${n}</b><small>${s}</small></button>`).join('')}</div></div>
       ${rgCarte('p-volontaire')}<div id="volontaire-panel"></div></div>`;
   }
 
@@ -989,9 +990,7 @@
       $$('[data-rg-theme]', rg).forEach(x => x.setAttribute('aria-checked', String(x === b)));
     });
     $$('[data-rg-densite]', rg).forEach(b => b.onclick = () => {
-      const compact = b.dataset.rgDensite === 'compact';
-      if (window.SkanBarre && typeof window.SkanBarre.compact === 'function') window.SkanBarre.compact(compact);
-      else { document.documentElement.classList.toggle('compact', compact); try { localStorage.setItem('skanfact.tres-compact', compact ? '1' : '0'); } catch (_) { /* sans stockage */ } }
+      window.SkanBarre.taille(b.dataset.rgDensite);
       $$('[data-rg-densite]', rg).forEach(x => x.setAttribute('aria-checked', String(x === b)));
     });
 

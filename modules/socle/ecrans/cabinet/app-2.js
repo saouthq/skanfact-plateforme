@@ -9522,11 +9522,13 @@
     // touches qu'un écran tactile n'a pas.
     const palTel = matchMedia('(max-width: 760px)').matches;
     root.innerHTML = `<div class="palette">
+      ${palTel ? '<button type="button" class="pal-fermer" aria-label="Fermer la recherche">✕</button>' : ''}
       <input type="text" id="pal-q" placeholder="${palTel ? 'Un dossier, une pièce, une action…' : 'Chercher un dossier, une pièce reçue, ou taper une action…'}" autocomplete="off" spellcheck="false" aria-label="Chercher un dossier, une pièce reçue, ou une action">
       <div class="results" id="pal-res"></div>
       <div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '↑ ↓ pour choisir · Entrée pour ouvrir · Échap pour fermer'}</div></div>`;
     document.body.appendChild(root);
     const close = () => { root.remove(); document.removeEventListener('keydown', onKey, true); fermerPalette = null; };
+    if (palTel) root.querySelector('.pal-fermer').onclick = close; // (1.390.389) pas de touche Échap sur un téléphone
     let sel = 0, items = [];
     // (1.390.109, revue du 30/11, ENT2-1) Les entreprises de la personne et ses autres cabinets, comme le menu « Le cabinet » :
     // « Ctrl K » et le nom de sa société répondaient « Rien ne correspond ». Lus au serveur à l'ouverture.

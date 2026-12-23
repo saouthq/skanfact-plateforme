@@ -3904,9 +3904,12 @@
   function bandeauOrdinateur(name) {
     if (!PAGES_ORDINATEUR.includes(name) || !window.matchMedia('(max-width: 760px)').matches || $('#bandeau-ordinateur')) return;
     const tete = $('#view .page-head');
-    if (!tete) return;
-    tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensée pour un ordinateur.</b> Sur un téléphone, cette page se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span></div>');
+    if (!tete || avisLu()) return;
+    tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensée pour un ordinateur.</b> Sur un téléphone, cette page se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span><button type="button" class="btn btn-sm" data-avis-lu>J\'ai compris</button></div>');
+    $('#bandeau-ordinateur [data-avis-lu]').onclick = () => { try { localStorage.setItem('skanfact.avis_ordinateur', '1'); } catch (_) { /* il se redira la prochaine fois */ } $('#bandeau-ordinateur').remove(); };
   }
+  // (1.390.389) L'avis se lit une fois : il prenait 115 points en tête de la Comptabilité et des Marges, à chaque visite.
+  const avisLu = () => { try { return localStorage.getItem('skanfact.avis_ordinateur') === '1'; } catch (_) { return false; } };
   function marquerEntree(view) {
     view.classList.remove('entree');
     void view.offsetWidth;
@@ -5481,6 +5484,8 @@
     recherche: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     bas: '<path d="m6 9 6 6 6-6"/>',
     croix: '<path d="M12 5v14M5 12h14"/>',
+    fermer: '<path d="M6 6l12 12M18 6 6 18"/>',
+    appel: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     cadenas: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     carte: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M2.5 10h19"/>',
     plus: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
@@ -12112,7 +12117,7 @@
       <form id="cf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom / Raison sociale', 'cl.name')}<input type="text" name="name" value="${h(c.name)}" required></label>
         ${field(lbl('Matricule fiscal / CIN', 'co.matricule'), 'matricule', c.matricule).replace(/<\/label>$/, '<small class="cf-aide" id="cf-mf-aide" aria-live="polite"></small></label>')}
-        ${field(lbl('Téléphone', 'cl.phone'), 'phone', c.phone)}
+        ${field(lbl('Téléphone', 'cl.phone'), 'phone', c.phone, 'tel')}
         <label class="field">${lbl('Adresse', 'cl.address')}<textarea name="address">${h(c.address)}</textarea></label>
         ${field(lbl('Ville', 'cl.city'), 'city', c.city || '', 'text', 'placeholder="Sfax"')}
         ${/* (plateforme) 1.132.0 — un client neuf, créé depuis une pièce, n'a besoin que de son nom, de son matricule, de son
@@ -12417,6 +12422,11 @@
   // chaque « / » — là où un comptable le coupe aussi —, jamais au milieu d'un groupe.
   const mfCoupable = mf => h(mf || '').replace(/\//g, '/<wbr>');
   const telLisible = tel => String(tel || '').split(/\s*\/\s*/).filter(Boolean).map(x => `<span class="nw">${h(x)}</span>`).join(' / ');
+  // (1.390.389) Sur une fiche, un numéro s'APPELLE : un lien par numéro ; au téléphone, « Appeler » est aussi en tête de la fiche
+  // (il fallait descendre deux mille points pour lire un numéro qui ne se touchait pas).
+  const numerosDe = tel => String(tel || '').split(/\s*\/\s*/).filter(x => /\d/.test(x)).map(x => [x.trim(), 'tel:' + x.replace(/[^\d+]/g, '')]);
+  const telAppeler = tel => numerosDe(tel).map(([x, lien]) => `<a class="nw tel-lien" href="${h(lien)}">${h(x)}</a>`).join(' / ');
+  const boutonAppeler = tel => numerosDe(tel).slice(0, 1).map(([x, lien]) => `<a class="btn tel-seul" data-appeler href="${h(lien)}" aria-label="Appeler le ${h(x)}">${lfIc('appel', 16)} Appeler</a>`).join('');
   const clientState = { q: '', f: '', sort: null, page: 1, cur: -1 };
   const clientDocState = { sort: null, page: 1 };  // liste des documents dans la fiche client
 
@@ -13157,7 +13167,7 @@
       : prochaineC ? `ceux du catalogue<small>la liste ${nomListe(prochaineC)} vaudra pour lui à partir du ${h(C.fmtDate(prochaineC.depuis))}</small>` : 'ceux du catalogue';
     const droite = `<div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Coordonnées</b>${peutEcrire ? '<button type="button" class="btn btn-sm" data-modifier>Modifier</button>' : ''}</div>
         <dl class="cf-dl"><dt>Contact</dt><dd>${c.contact ? h(c.contact) : '<span class="mu">—</span>'}</dd>
-        <dt>Téléphone</dt><dd>${c.phone ? telLisible(c.phone) : '<span class="mu">—</span>'}</dd>
+        <dt>Téléphone</dt><dd>${c.phone ? telAppeler(c.phone) || h(c.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${c.email ? h(c.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer ses pièces et ses relances</small>'}</dd>
         <dt>Adresse</dt><dd>${c.address ? h(c.address).replace(/\n/g, '<br>') : '<span class="mu">—</span>'}${c.city ? `<small>${h(c.city)}</small>` : ''}</dd>
         <dt>${C.numeroFiscalEtranger(c.matricule) ? 'N° fiscal' : 'MF / CIN'}</dt><dd>${c.matricule ? mfCoupable(c.matricule) : etranger ? '<span class="mu">sans matricule tunisien</span>' : '<span class="manque">à renseigner</span><small>ou son CIN pour un particulier</small>'}</dd></dl></div>
@@ -13180,7 +13190,7 @@
      l'État en payant (le 411 est débité du brut, 10.14.0). Sans cette ligne, la fiche disait 7 567,822 DT et la balance du
      cabinet 7 683,022 DT, sans que rien dise d'où venait l'écart. */
   sum.rsASubir > 0.0005 && sum.net > 0.0005 ? `<p class="sous" id="cf-rs">En payant, il gardera aussi ${mo(sum.rsASubir)} de retenue à la source pour l'État : son compte chez ton comptable porte ${mo(C.round3(sum.net + sum.rsASubir))}.</p>` : ''}</div>
-        <div class="actions">${secondaire}${releveSec}<button type="button" class="row-menu-btn btn ico" data-rowmenu="CL:${h(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
+        <div class="actions">${boutonAppeler(c.phone)}${secondaire}${releveSec}<button type="button" class="row-menu-btn btn ico" data-rowmenu="CL:${h(c.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       ${bandeaux.length ? `<div class="cf-bandeaux">${bandeaux.join('')}<div id="cf-ttn"></div></div>` : '<div class="cf-bandeaux"><div id="cf-ttn"></div></div>'}
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
         <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${CF_ONGLETS.filter(([id]) => id !== 'avant' || avant.liste.length).map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'relances' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
@@ -16428,7 +16438,7 @@
     'p-modules': { onglet: 'modules', titre: 'Ce que ton menu affiche', mots: 'modules menu masquer afficher pages barre laterale' },
     'p-compta-livres': { onglet: 'modules', titre: 'Comptabilité complète', mots: 'grand livre balance etats financiers comptabilite complete option' },
     'p-apparence': { onglet: 'affichage', titre: 'Thème', mots: 'theme mode sombre nuit noir clair jour systeme apparence' },
-    'p-densite': { onglet: 'affichage', titre: 'Taille du texte', mots: 'taille texte compact confortable densite lignes' },
+    'p-densite': { onglet: 'affichage', titre: 'Taille du texte', mots: 'taille texte compact confortable grand agrandir gros caracteres lunettes lire densite lignes' },
     'p-volontaire': { onglet: 'affichage', titre: 'Nouveautés', mots: 'nouveautes avant premiere beta essayer volontaire tester nouvelles fonctions pastille' },
     'p-depannage': { onglet: 'aide', titre: 'Quand quelque chose ne va pas', mots: 'journal log erreur bug probleme support aide depannage gel idee suggestion amelioration proposer fonctionnalite demande manque raccourcis clavier' },
     'p-exemple': { onglet: 'aide', titre: 'Découvrir sans risque', mots: 'exemple demo essayer decouvrir jeu donnees fictives assistant demarrage' }
@@ -16556,6 +16566,12 @@
   // présence des MOTS dans ce bloc, pas qu'ils mènent quelque part). Les réglages sont désormais
   // engendrés panneau par panneau — voir `reglagesDePalette`.
   const ALIAS = {
+    // (1.390.389) Les mots d'un artisan. « annuler » ne menait qu'à « Revenir en arrière », qui remet TOUTE l'entreprise à une
+    // autre date : on annule une facture par un avoir.
+    'À encaisser : ce qu\'on te doit': 'me doit doivent devoir reste à payer impayé impayées argent client dû créances non payées',
+    'Factures en retard': 'impayé impayées échues dépassées me doit doivent',
+    'Factures payées': 'payé réglées encaissées soldées',
+    'Nouvel avoir': 'annuler annulation annulée corriger facture erreur trompé rembourser remboursement',
     'Comptabilité → TVA à payer': 'tva déclaration collectée déductible crédit',
     'Comptabilité → Calendrier fiscal': 'échéance acompte déclaration date limite',
     'Comptabilité → Cabinet': 'envoyer comptable mensuel',
@@ -16597,12 +16613,18 @@
     fermerAppelGuide();
     root.hidden = false;
     root.dataset.sur = location.hash;
+    // (1.390.389) Au téléphone, pas de touche Échap : une croix ferme la recherche, et le pied ne parle pas de touches (le
+    // Cabinet le disait déjà ainsi).
+    const palTel = matchMedia('(max-width: 760px)').matches;
     // (maquette barre V3 « la recherche ») Le champ et sa loupe, les résultats rangés par groupe, l'aide du clavier au pied.
-    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher"><kbd>Échap</kbd></div><div class="results" id="pal-res"></div><div class="hint"><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer</div></div>`;
+    root.innerHTML = `<div class="palette pal-v3" role="dialog" aria-label="Rechercher"><div class="pal-champ">${lfIc('recherche', 18)}<input type="text" id="pal-q" placeholder="Une pièce, un client, un montant, un réglage…" autocomplete="off" spellcheck="false" aria-label="Rechercher">${palTel ? `<button type="button" class="pal-fermer" aria-label="Fermer la recherche">${lfIc('fermer', 20, 2)}</button>` : '<kbd>Échap</kbd>'}</div><div class="results" id="pal-res"></div><div class="hint">${palTel ? 'Touche un résultat pour l\'ouvrir' : '<kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>↵</kbd> ouvrir · <kbd>Échap</kbd> fermer'}</div></div>`;
+    if (palTel) $('.pal-fermer', root).onclick = closePalette;
     const cur = company().currency;
     const actions = aLeurRang([
       ['Nouveau devis', () => navigate('#/doc/new/devis')], ['Nouvelle facture', () => navigate('#/doc/new/facture')], ['Nouvel avoir', () => navigate('#/doc/new/avoir')],
       ['Accueil', () => navigate('#/dashboard')], ['Devis', () => navigate('#/devis')], ['Factures', () => navigate('#/factures')], ['Relances', () => navigate('#/relances')],
+      // (1.390.389) « ce qu'on me doit », « les factures payées » : la liste déjà filtrée, telle que l'accueil l'ouvre.
+      ...(pageCachee('factures') ? [] : [['À encaisser : ce qu\'on te doit', vers('#/factures', filtre('facture', 'à encaisser'))], ['Factures en retard', vers('#/factures', filtre('facture', 'retard'))], ['Factures payées', vers('#/factures', filtre('facture', 'payée'))]]),
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
       ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
       ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => render(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => render(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => render(true))],
@@ -16676,7 +16698,7 @@
     // FAIRE, clic par clic — pas seulement l'article qui l'explique. Trois au plus, après ce qu'on
     // ouvre et avant l'Aide. Les mots d'une question (« comment », « je veux ») ne comptent pas : ils
     // ne sont dans aucun titre, et exiger chacun d'eux ne rendrait jamais rien.
-    const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et']);
+    const MOTS_LIEN = new Set(['le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'un', 'une', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'son', 'sa', 'ses', 'a', 'au', 'aux', 'et', 'ce', 'qu', 'que', 'qui', 'on', 'me', 'je', 'j']);
     const MOTS_VIDES = new Set(['comment', 'je', 'j', 'veux', 'voudrais', 'on', 'fait', 'fais', 'un', 'une', 'le', 'la', 'les', 'l', 'de', 'des', 'du', 'd', 'mon', 'ma', 'mes', 'ton', 'ta', 'tes', 'a', 'au', 'aux', 'et', 'pour', 'en', 'est', 'ce', 'que', 'qu', 'faut', 'il', 'guide', 'guider', 'visite', 'me', 'moi']);
     const lesVisitesPal = () => visitesVisibles().filter(v => !visiteManque(v)).map(v => ({
       kind: 'Me guider', main: v.titre, sub: v.resume,
@@ -16747,7 +16769,7 @@
     const draw = dansUnLot(() => {
       // Plié comme le texte (10.12.0) : « delai » trouve « Délai de paiement », « hotel » l'Hôtel.
       const q = C.plier(input.value.trim());
-      const words = q.split(/\s+/).filter(Boolean);
+      const words = q.split(/[\s'’]+/).filter(Boolean);
       const plie = x => x.plie || (x.plie = C.plier(x.text));
       // On CLASSE avant de couper à douze, jamais l'inverse (10.14.0, `C.classerRecherche`) : ce
       // dont le NOM répond à la recherche passe devant ce qu'on n'a trouvé que dans un objet ou un
@@ -16775,13 +16797,13 @@
       const ordre = q ? [...new Set(shown.map(groupeDe))] : GROUPES;
       shown = shown.map((x, i) => [x, i]).sort((a, b) => ordre.indexOf(groupeDe(a[0])) - ordre.indexOf(groupeDe(b[0])) || a[1] - b[1]).map(([x]) => x);
       const pied = $('#palette-root .hint');
-      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser · Entrée pour ouvrir · Échap pour fermer`;
+      if (total > shown.length) pied.textContent = `${shown.length} résultats sur ${total} — ajoute un mot pour préciser${palTel ? '' : ' · Entrée pour ouvrir · Échap pour fermer'}`;
       else pied.innerHTML = HINT;
       sel = Math.min(sel, Math.max(0, shown.length - 1));
       res.innerHTML = shown.length ? shown.map((x, i) => {
         const g = groupeDe(x), titre = i === 0 || groupeDe(shown[i - 1]) !== g ? `<span class="menu-titre">${h(g)}</span>` : '';
         const d = [g === 'Clients et pièces' ? x.kind : '', x.amt].filter(Boolean).join(' · ');
-        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? `<span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel ? '<kbd>↵</kbd>' : ''}</div>`;
+        return `${titre}<div class="res ${i === sel ? 'sel' : ''}" data-i="${i}"><span class="ic">${lfIc(iconeDe(x), 17)}</span><span class="main">${h(x.main)}${x.sub ? `<span class="sub">${h(x.sub)}</span>` : ''}</span>${d ? `<span class="amt">${h(d)}</span>` : ''}${i === sel && !palTel ? '<kbd>↵</kbd>' : ''}</div>`;
       }).join('') : `<div class="pal-vide"><b>Rien ne s'appelle « ${h(input.value.trim())} »</b><span>Ni page, ni client, ni pièce. Vérifie l'orthographe, ou cherche par numéro (FAC-2026-142) ou par matricule.</span></div>`;
       $$('.res[data-i]', res).forEach(el => el.onclick = () => { closePalette(); shown[Number(el.dataset.i)].run(); });
     });
@@ -17059,7 +17081,7 @@
       <form id="sf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom / Raison sociale', 'sup.name')}<input type="text" name="name" value="${h(s.name)}" required></label>
         ${field(lbl('Matricule fiscal', 'co.matricule'), 'matricule', s.matricule || '').replace(/<\/label>$/, '<small class="cf-aide" id="sf-mf-aide" aria-live="polite"></small></label>')}
-        ${field(lbl('Téléphone', 'sup.phone'), 'phone', s.phone || '')}
+        ${field(lbl('Téléphone', 'sup.phone'), 'phone', s.phone || '', 'tel')}
         ${field(lbl('Ville', 'sup.city'), 'city', s.city || '', 'text', 'placeholder="Sfax"')}
         <label class="field span-2">${lbl('Adresse', 'sup.address')}<textarea name="address">${h(s.address || '')}</textarea></label>
         ${/* (plateforme) 1.132.0 — de même pour un fournisseur neuf (revue du mois d'un client, point 15). */''}
@@ -17483,7 +17505,7 @@
       : Number(s.withholdingRate) ? `${pct(s.withholdingRate)} %<small>que tu gardes au règlement, pour l'État</small>` : 'aucune';
     const droite = `<div class="cf-carte cf-bloc"><div class="cf-bloc-t"><b>Coordonnées</b>${peutEcrire ? '<button type="button" class="btn btn-sm" data-modifier>Modifier</button>' : ''}</div>
         <dl class="cf-dl"><dt>Contact</dt><dd>${s.contact ? h(s.contact) : '<span class="mu">—</span>'}</dd>
-        <dt>Téléphone</dt><dd>${s.phone ? telLisible(s.phone) : '<span class="mu">—</span>'}</dd>
+        <dt>Téléphone</dt><dd>${s.phone ? telAppeler(s.phone) || h(s.phone) : '<span class="mu">—</span>'}</dd>
         <dt>E-mail</dt><dd>${s.email ? h(s.email) : '<span class="manque">à renseigner</span><small>pour lui envoyer tes commandes et ses attestations</small>'}</dd>
         <dt>Adresse</dt><dd>${s.address ? `${h(s.address).replace(/\n/g, '<br>')}${s.city ? `<small>${h(s.city)}</small>` : ''}` : s.city ? h(s.city) : '<span class="mu">—</span>'}</dd>
         <dt>Matricule</dt><dd>${s.matricule ? `${mfCoupable(s.matricule)}${efact ? `<small>${pl(efact, 'facture reçue', 'factures reçues')} par El Fatoora</small>` : ''}` : etranger ? '<span class="mu">—</span><small>à l\'étranger : pas de matricule fiscal tunisien</small>' : '<span class="manque">à renseigner</span><small>il s\'écrit sur l\'attestation de retenue</small>'}</dd></dl></div>
@@ -17505,7 +17527,7 @@
      pour l'État en le payant (le 401 est crédité du brut, 10.14.0). Sans cette ligne, la fiche disait 6 785,108 DT et la
      balance du cabinet 6 888,435 DT, sans que rien dise d'où venait l'écart (la règle de la fiche client, 1.309.0). */
   sum.rsAOperer > 0.0005 && sum.remaining > 0.0005 ? `<p class="sous" id="ff-rs-compte">En le payant, tu garderas aussi ${mo(sum.rsAOperer)} de retenue à la source pour l'État : son compte chez ton comptable porte ${mo(C.round3(sum.remaining + sum.rsAOperer))}.</p>` : ''}</div>
-        <div class="actions">${secondaire}<button type="button" class="row-menu-btn btn ico" data-rowmenu="FF:${h(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
+        <div class="actions">${boutonAppeler(s.phone)}${secondaire}<button type="button" class="row-menu-btn btn ico" data-rowmenu="FF:${h(s.id)}" aria-haspopup="menu" aria-expanded="false" aria-label="Actions" title="Les autres gestes">${lfIc('plus', 16)}</button>${principal}</div></div>
       <div class="cf-bandeaux">${bandeaux.join('')}</div>
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
         <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${FF_ONGLETS.map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'retenues' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>

@@ -287,6 +287,13 @@
   .ed-geste .ed-phrase.ac-cab-valide:not([hidden]) { display: flex; }
   .ed-geste .ed-deux { grid-template-columns: minmax(0, 1fr); }
   .ed-geste .btn-grand { height: 48px; }
+  /* (1.390.389) Une pièce qu'on vient de changer n'a qu'une suite, « Enregistrer » : le pied ne montre qu'elle, au lieu de
+     trois rangées qui couvraient la moitié de l'écran. « Envoyer » et « Facturer » reviennent aussitôt enregistrée. */
+  .ed-geste:has(> #save.btn-primary:not([hidden])) > :is(.btn, .ed-deux):not(#save) { display: none; }
+  /* (1.390.389) Une bulle ouverte (échéance, remise, TVA…) et « Facturer ▾ » passent devant le pied et les onglets : leurs
+     dernières lignes se dessinaient dessous, et rien ne les amenait à l'écran. */
+  body > .ed-pop { z-index: 85; }
+  .ed-geste:has(.more-list:not([hidden])) { z-index: 85; }
   /* (1.390.389) Ce que le pied et les onglets couvrent se réserve sous la page : la règle de la barre (104 px pour les
      onglets seuls) l'emportait, et la fin de la pièce restait sous le pied, hors d'atteinte. */
   #view:has(.ed-geste), body.avec-barre #view:has(.ed-geste) { padding-bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
@@ -1065,6 +1072,14 @@
   #pv-full { padding: 0; }
   #pv-full .pv-fen { border-radius: 0; }
   #pv-full .pv-titre, #pv-full .pv-full-bar kbd { display: none; }
+  /* (1.390.389) Deux rangées : le PDF et « Fermer », toujours entiers, puis le zoom et le nombre de pages. Sur une seule,
+     « Fermer » sortait de l'écran, et « − » et « + » faisaient 26 points. */
+  #pv-full .pv-full-bar { flex-wrap: wrap; gap: 6px 8px; padding: 8px 10px; }
+  #pv-full .pv-full-bar .btn { height: 44px; min-width: 44px; padding-inline: 14px; }
+  #pv-full .pv-full-bar #pv-full-close, #pv-full .pv-full-bar #pjg-fermer { margin-inline-start: auto; }
+  #pv-full .pv-full-bar .pv-zoom { order: 3; }
+  #pv-full .pv-full-bar .pv-zoom .btn { height: 44px; min-width: 44px; justify-content: center; }
+  #pv-full .pv-full-bar .pv-pages { order: 4; margin-inline-start: auto; }
   /* Au téléphone, la liste à gauche s'efface : « ‹ 2 sur 3 › » suffit, et « Joindre » garde son icône seule. */
   #pv-full .pjg-rail { display: none; }
   #pv-full.pj-grand .pv-full-bar { gap: 6px; }
@@ -1086,7 +1101,9 @@
 .ed-tete .presence.ecrit .pres-av { background: var(--sb-ambre, #d97706); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ed-tete .presence:not(.ecrit) { color: #b9c2ff; } }
 :root[data-theme="dark"] .ed-tete .presence:not(.ecrit) { color: #b9c2ff; }
-@media (max-width: 760px) { .ed-tete .presence { display: none; } }
+/* (1.390.389) Au téléphone aussi, on voit que l'autre est sur la même pièce : la pastille prend sa rangée au-dessus des boutons
+   (cachée jusqu'ici, un seul des deux savait qu'ils écrivaient ensemble). */
+@media (max-width: 760px) { .ed-tete .presence { order: -1; flex: 0 0 100%; box-sizing: border-box; min-height: 32px; height: auto; border-radius: 12px; white-space: normal; } }
 
 /* (1.155.8) « Le client a accepté ? » (maquette du devis) : le récapitulatif sur fond doux, la date, comment il a répondu. */
 .modal .ed-recap { margin: 4px 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--sb-papier-2); display: grid; gap: 8px; }
@@ -1480,6 +1497,8 @@
   #view:has(> .a-deux) > .a-tete { order: 0; }
   #view:has(> .a-deux) > .a-deux { order: 2; display: block; }
   #view:has(> .a-deux) > .stats.a-ch { order: 3; margin-top: 16px; }
+  /* (1.390.389) Le métier a commencé (une facture est partie) : « Tes premiers pas » est écrit APRÈS les chiffres, et y reste. */
+  #view:has(> .a-deux) > .stats.a-ch ~ .premiers-pas { order: 4; }
   #view .a-deux .a-graph, #view .a-deux .a-d { display: none; }
   /* (1.390.104, revue du 30/11, UXE-15) « Facturé en novembre » reste au téléphone, avant « Tu dois » : c'est ce qu'une
      commerçante vient lire le lendemain de sa première vente. Les autres cartes restent à l'ordinateur. */
@@ -1532,7 +1551,9 @@
   #view .todo-more .tm-t, #view .todo-more.tm-tel-seul { display: inline; }
   #view .todo-more.tm-tel-seul { display: inline-flex; }
 }
-@media (max-width: 700px) { #view .page-head.a-tete { flex-direction: column; align-items: stretch; text-align: start; gap: 4px; } #view .a-tete > div { align-self: stretch; } }
+/* (1.390.389) 760 et non 700 : entre les deux (un iPhone couché), la règle générale mettait l'en-tête en colonne et celle de
+   l'accueil le poussait à droite. */
+@media (max-width: 760px) { #view .page-head.a-tete { flex-direction: column; align-items: stretch; text-align: start; gap: 4px; } #view .a-tete > div { align-self: stretch; } }
 
 /* (1.157.1) L'acompte : sa ligne est une avance (maquette achat « Acompte versé »). */
 .ac-avance { display: inline-block; padding: 3px 9px; border-radius: 99px; background: var(--sb-survol); color: var(--sb-gris); font-size: 12.5px; font-weight: 600; }
@@ -1864,3 +1885,19 @@
 .tr-ligne .trf-dispo { grid-column: 1 / -1; grid-row: 2; }
 .tr-ligne [data-retirer] { grid-column: 3; grid-row: 1; align-self: end; width: 32px; height: 38px; padding: 0; }
 @media (max-width: 560px) { .tr-ligne { grid-template-columns: minmax(0, 1fr) 6.5em 32px; } }
+
+/* (1.390.389) Le téléphone COUCHÉ (750 × 342) : le pied d'une pièce tient sur une rangée, le chiffre à gauche et le geste à
+   droite, au-dessus d'onglets plus bas (barre.css). Empilé, il laissait 22 points d'une facture, et rien d'un devis. Ce
+   qu'il ne montre plus (« Envoyer par… », les phrases) reste dans « ⋯ » et revient en redressant le téléphone.
+   (La largeur minimale : un clavier ouvert réduit aussi la hauteur, téléphone debout.) */
+@media (min-width: 540px) and (max-width: 760px) and (max-height: 480px) {
+  .ed-geste { bottom: calc(48px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 6px 12px; padding: 6px 16px; border-radius: 12px 12px 0 0; }
+  .ed-geste .ed-net-tel { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-start; gap: 0 8px; font-size: 12.5px; }
+  .ed-geste .ed-net-tel b { font-size: 18px; }
+  .ed-geste .ed-net-tel small.dessous, .ed-geste > :is(.ed-deux, .ed-phrase, .ed-tous) { display: none; }
+  .ed-geste.ed-geste-calme .ed-phrase.ed-etat { display: flex; flex: 1 1 0; margin: 0; }
+  .ed-geste > :is(.btn, .ed-facturer) { flex: 0 1 auto; width: auto; height: 44px; min-height: 44px; }
+  .ed-geste > :is(.btn-grand, .ed-facturer) { flex: 1 1 0; padding-block: 0; }
+  #view:has(.ed-geste), body.avec-barre #view:has(.ed-geste) { padding-bottom: calc(130px + env(safe-area-inset-bottom, 0px)); }
+  #ac-lecture .editor.charte .ac-lec-geste { bottom: calc(48px + env(safe-area-inset-bottom, 0px)); }
+}

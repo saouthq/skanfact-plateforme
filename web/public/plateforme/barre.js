@@ -296,7 +296,18 @@
   function poserCompact(oui) {
     document.documentElement.classList.toggle('compact', oui);
     try { localStorage.setItem('skanfact.tres-compact', oui ? '1' : '0'); } catch { /* le choix vaut pour cette fois */ }
+    if (oui) poserGrand(false);
   }
+  // (1.390.389) « Grand » : le texte s'agrandit d'un cinquième au téléphone (`text-size-adjust`, ce que fait le « aA » de
+  // l'iPhone) ; à l'ordinateur, c'est l'échelle de la page qui monte (charte.css). Sur cet appareil, comme le compact.
+  /** @param {boolean} oui */
+  function poserGrand(oui) {
+    document.documentElement.classList.toggle('grand', oui);
+    try { localStorage.setItem('skanfact.texte-grand', oui ? '1' : '0'); } catch { /* le choix vaut pour cette fois */ }
+  }
+  /** @param {string} t */
+  function poserTaille(t) { poserGrand(t === 'grand'); poserCompact(t === 'compact'); }
+  try { if (localStorage.getItem('skanfact.texte-grand') === '1') document.documentElement.classList.add('grand'); } catch { /* rien */ }
   const souris = !window.matchMedia || window.matchMedia('(pointer: fine)').matches;
   if (souris) document.documentElement.classList.add('echelle');
   try { if (souris && localStorage.getItem('skanfact.tres-compact') === '1') document.documentElement.classList.add('compact'); } catch { /* rien */ }
@@ -340,6 +351,7 @@
         + `<button type="button" role="menuitem" data-moi="abonnement"><span class="ic">${ic('carte', 18)}</span><span class="lib">${auCabinet() ? 'Abonnement du cabinet' : 'Ton abonnement'}<small>${esc(abo && abo.show ? abo.texte : aboCalme())}</small></span></button>` : '')
       + `<button type="button" role="menuitem" data-moi="raccourcis"><span class="ic">${ic('clavier', 18)}</span><span class="lib">Raccourcis clavier</span><kbd>?</kbd></button>`
       + `<button type="button" role="menuitem" data-moi="visite"><span class="ic">${ic('boussole', 18)}</span><span class="lib">Découvrir la barre<small>Trois étapes, une minute</small></span></button>`
+      + `<button type="button" role="menuitemcheckbox" aria-checked="${document.documentElement.classList.contains('grand')}" data-moi="grand"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Texte plus grand<small>Sur cet appareil</small></span></button>`
       + `<button type="button" role="menuitemcheckbox" aria-checked="${compact() ? 'true' : 'false'}" data-moi="compact"><span class="ic">${ic('onglets', 18)}</span><span class="lib">Affichage compact<small>${compact() ? 'Activé : plus de contenu à l\'écran' : 'Plus de contenu à l\'écran, rien ne change de place'}</small></span></button>`
       + (typeof w.__theme === 'object' && w.__theme ? `<button type="button" role="menuitem" data-moi="theme"><span class="ic">${ic('oeil', 18)}</span><span class="lib">Apparence<small id="moi-theme">${esc(NOM_THEME[w.__theme.courant()] || NOM_THEME.auto)} · change à chaque clic</small></span></button>` : ''))
       + `<div class="trait"></div><button type="button" role="menuitem" class="danger" data-moi="sortir"><span class="ic">${ic('sortir', 18)}</span><span class="lib">Se déconnecter</span></button>`
@@ -372,6 +384,7 @@
       else if (quoi === 'visite') lancerVisite(1);
       else if (quoi === 'sortir') seDeconnecter();
       else if (quoi === 'compact') poserCompact(!compact());
+      else if (quoi === 'grand') poserTaille(document.documentElement.classList.contains('grand') ? '' : 'grand');
     });
     premierFocus();
   }
@@ -387,6 +400,15 @@
 
   // La puce « Hors ligne · N en attente » : l'état du poste (plateforme/poste.js).
   /** @type {{ hors: boolean, attente: number, texte?: string, garde?: boolean }} */ let poste = { hors: false, attente: 0 };
+  const phraseHors = () => { const n = poste.attente; return poste.texte || (n ? `Hors ligne · ${n} ${n > 1 ? 'changements attendent' : 'changement attend'}` : poste.garde !== false ? 'Hors ligne · ce que tu fais se garde sur ce poste' : 'Hors ligne · rien ne se garde sur ce poste'); };
+  // (1.390.389) Au téléphone, pas de souris pour lire la bulle : la pastille « Hors ligne » se touche, et dit la même phrase.
+  /** @param {HTMLElement} bouton */
+  function direHors(bouton) {
+    if (ouverte && ouverte.classList.contains('sb-hors-dit')) { fermer(true); return; }
+    ouvrir('sb-pop sb-hors-dit', `<p>${ic('nuage', 18, 2)}<span>${esc(phraseHors())}</span></p><button type="button" class="ferme-hors">J'ai compris</button>`, bouton, 'Hors ligne', 'dialog')
+      .querySelector('.ferme-hors')?.addEventListener('click', () => fermer(true));
+    premierFocus();
+  }
   function poserHors() {
     const el = $('b-hors');
     if (!el) return;
@@ -394,7 +416,7 @@
     const n = poste.attente;
     // (1.155.0) La phrase entière du poste (depuis quand, ce qu'on voit, ce qui se garde) : la puce remplace le bandeau.
     const garde = poste.garde !== false;
-    el.dataset.tip = poste.texte || (n ? `Hors ligne · ${n} ${n > 1 ? 'changements attendent' : 'changement attend'}` : garde ? 'Hors ligne · ce que tu fais se garde sur ce poste' : 'Hors ligne · rien ne se garde sur ce poste');
+    el.dataset.tip = phraseHors();
     el.setAttribute('aria-label', el.dataset.tip);
     el.innerHTML = `<span class="ic">${ic('nuage', 16)}</span><span class="lib"><b>Hors ligne</b>${n ? ` · ${n} en attente` : garde ? ' · gardé ici' : ' · consultation'}</span>`;
     poserPastilles();
@@ -695,16 +717,19 @@
   }
   // Les pastilles sous le haut : hors ligne, l'abonnement, la mise à jour (ce que le pied de la barre dit au bureau).
   function poserPastilles() {
-    const zone = document.querySelector('#barre .sb-pastilles');
+    const zone = /** @type {HTMLElement | null} */ (document.querySelector('#barre .sb-pastilles'));
     if (!zone) return;
     const abo = $('lic-banner');
     const t = abo && !abo.hidden ? (abo.querySelector('.abo-t')?.textContent || '').trim() : '';
     const ton = abo ? (abo.classList.contains('alerte') ? 'alerte' : abo.classList.contains('attire') ? 'attire' : '') : '';
     /** @type {keyof typeof IC} */ const icAbo = /Lecture seule/.test(t) ? 'cadenas' : /^(Échéance|S'arrête)/.test(t) ? 'carte' : 'horloge';
-    const html = (poste.hors ? `<span class="sb-puce hors-tel">${ic('nuage', 14, 2)}Hors ligne${poste.attente ? ` · ${poste.attente}` : ''}</span>` : '')
-      + (t ? `<button type="button" class="sb-puce-l" data-puce="abo"><span class="sb-puce ${ton}">${ic(icAbo, 14, 2)}${esc(t)}</span></button>` : '')
+    // (1.390.389) L'abonnement ne prend une rangée de chaque page que s'il y a quelque chose à faire : calme, il se lit dans « Plus ».
+    const html = (poste.hors ? `<button type="button" class="sb-puce-l" data-puce="hors" aria-haspopup="dialog" aria-label="Hors ligne : ce que ça change"><span class="sb-puce hors-tel">${ic('nuage', 14, 2)}Hors ligne${poste.attente ? ` · ${poste.attente}` : ''}</span></button>` : '')
+      + (t && ton ? `<button type="button" class="sb-puce-l" data-puce="abo"><span class="sb-puce ${ton}">${ic(icAbo, 14, 2)}${esc(t)}</span></button>` : '')
       + (majPrete ? `<button type="button" class="sb-puce-l" data-puce="maj"><span class="sb-puce maj-tel">${ic('rafraichir', 14, 2)}Mise à jour</span></button>` : '');
-    if (zone.innerHTML !== html) { zone.innerHTML = html; hautTel(); }
+    // (1.390.389) Comparée à ce qu'on a ÉCRIT, comme les onglets : le navigateur rend les dessins autrement qu'on les écrit, et la
+    // pastille se redessinait sans fin sous le doigt qui la touchait.
+    if (zone.dataset.html !== html) { zone.innerHTML = html; zone.dataset.html = html; hautTel(); }
   }
   const hautTel = () => { const b = $('barre'); if (b) document.documentElement.style.setProperty('--sb-haut-tel', `${Math.round(b.getBoundingClientRect().bottom)}px`); };
   // La feuille « Créer », qui monte du bas : « Photo d'une pièce » d'abord, puis les pièces du métier.
@@ -922,7 +947,7 @@
     return el;
   }
   // `raccourcis` et `compact` : les Réglages de l'entreprise (Aide, Affichage) les posent d'ici, comme le menu du nom au Cabinet.
-  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), compact: (/** @type {boolean} */ oui) => poserCompact(oui) };
+  w.SkanBarre = { apresDessin, apresCompte, lancerVisite, ouvrirPop, fermer: () => fermer(true), telephone, tablette, raccourcis: () => ouvrirRaccourcis(), taille: (/** @type {string} */ t) => poserTaille(t) };
 
   // ── Les gestes communs ──
   document.addEventListener('click', (e) => {
@@ -943,7 +968,7 @@
     if (tel) { if (tel.dataset.tel === 'creer') ouvrirCreer(tel); else if (ecranTel) fermerPlus(); else ouvrirPlus(); return; }
     if (t.closest('.sb-onglets a')) { fermer(); fermerPlus(); return; }
     const puce = /** @type {HTMLElement | null} */ (t.closest('#barre [data-puce]'));
-    if (puce) { if (puce.dataset.puce === 'maj') location.reload(); else $('lic-banner')?.click(); return; }
+    if (puce) { if (puce.dataset.puce === 'maj') location.reload(); else if (puce.dataset.puce === 'hors') direHors(puce); else $('lic-banner')?.click(); return; }
     if (ouverte && !t.closest('.sb') && !(ouvreur && ouvreur.contains(t))) fermer();
     if (t.closest('#barre a[href], #barre [data-route]') && !t.closest('.nav-volet')) fermerTiroir();
   }, true);

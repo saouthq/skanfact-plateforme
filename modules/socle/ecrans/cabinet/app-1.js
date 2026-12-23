@@ -1093,7 +1093,11 @@
       // (1.387.23, CABPAIE-37) La Paie est refaite en cartes au téléphone : l'avis ajoutait un écran de bandeaux avant elle.
       if (/\/comptabilite\/paie(\/|$)/.test(location.hash)) return;
       const tete = $('#view .page-head');
-      if (tete) tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensé pour un ordinateur.</b> Sur un téléphone, cet écran se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span></div>');
+      // (1.390.389) Il se lit une fois, puis se ferme sur cet appareil (la même mémoire que l'entreprise).
+      let lu = false; try { lu = localStorage.getItem('skanfact.avis_ordinateur') === '1'; } catch (_) { /* il se redira */ }
+      if (!tete || lu) return;
+      tete.insertAdjacentHTML('afterend', '<div class="banner info" id="bandeau-ordinateur"><span><b>Pensé pour un ordinateur.</b> Sur un téléphone, cet écran se lit, mais ses tableaux et sa saisie y sont à l\'étroit : pour saisir, préfère un grand écran.</span><button type="button" class="btn btn-sm" data-avis-lu>J\'ai compris</button></div>');
+      $('#bandeau-ordinateur [data-avis-lu]').onclick = () => { try { localStorage.setItem('skanfact.avis_ordinateur', '1'); } catch (_) { /* il se redira */ } $('#bandeau-ordinateur').remove(); };
     };
     obsOrdinateur = new MutationObserver(poser);
     obsOrdinateur.observe($('#view'), { childList: true, subtree: true });
