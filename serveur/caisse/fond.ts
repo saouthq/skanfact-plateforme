@@ -92,6 +92,7 @@ const rangSuivant = async (tx: Transaction, ent: string) => Number((await tx.que
 // À l'ouverture : l'écart entre ce que le tiroir contient et ce que SkanFact gardait pour lui, noté du jour. Aucun écart, rien.
 export async function noterLeFond(tx: Transaction, ent: string, utilisateur: string, o: { session: string; tiroir: string; fond: bigint; origine: string; decimales: number }) {
   const garde = (await soldesDesTiroirs(tx, ent, [o.tiroir], o.decimales)).get(o.tiroir) ?? 0n;
+  await tx.query('update caisse.session set garde = $2 where id = $1', [o.session, garde.toString()]);
   const ecart = o.fond - garde;
   if (ecart === 0n) return null;
   const entree = ecart > 0n;
@@ -133,7 +134,8 @@ async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: 
 // ── Un fond mal tapé (1.390.397, essai S40 ; docs/caisse.md, « Un fond mal tapé se corrige ») ──
 // 1 210 tapés pour 1 120 : le Z du soir annonçait 90 dinars manquants, sortis au 658, et l'ouverture en gardait 90 de trop, sans
 // contrepartie. Rien ne manquait. Ce qu'une ouverture a fait au tiroir : en plus, positif ; en moins, négatif.
-const valeurDuFond = (m: Json, tiroir: string, decimales: number) => (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
+// Retouché dans la Trésorerie et rangé sur un autre compte, il n'y fait plus rien.
+const valeurDuFond = (m: Json, tiroir: string, decimales: number) => m.accountId !== tiroir && m.versAccountId !== tiroir ? 0n : (m.kind === 'virement' ? m.versAccountId === tiroir : ['apport', 'pret', 'autre-entree'].includes(texte(m.kind))) ? enEntier(m.amount, decimales) : -enEntier(m.amount, decimales);
 const mouvementDuFond = async (tx: Transaction, ent: string, session: string, verrou = false) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10
   where entreprise = $1 and collection = 'movements' and cle = 'fond-' || $2${verrou ? ' for update' : ''}`, [ent, session])).rows[0] as LigneDuDossier | undefined;
 const absolu = (n: bigint) => (n < 0n ? -n : n);
@@ -149,11 +151,12 @@ export async function fondDeLaSession(tx: Transaction, ent: string, session: str
   const m = tiroir ? await mouvementDuFond(tx, ent, session) : undefined;
   const corrections = (await tx.query(`select f.avant::text avant, f.apres::text apres, u.nom qui, a.nom approuve, f.cree_le le from caisse.fond_corrige f join socle.utilisateur u on u.id = f.fait_par
     left join socle.utilisateur a on a.id = f.approuve_par where f.session = $1 order by f.cree_le, f.id`, [session])).rows as { avant: string; apres: string; qui: string; approuve: string | null; le: Date }[];
-  return { ecart: m && tiroir && !await autreCaisse(tx, ent, m.contenu, tiroir) ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, corrections };
+  // Un virement (la banque, une autre caisse) dit d'où vient l'argent : il est dans le tiroir, le fond n'était pas mal tapé.
+  return { ecart: m && tiroir && m.contenu.kind !== 'virement' ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, corrections };
 }
 
-type Session = { id: string; fond: string; jour: string; fermee: boolean; ecart: string | null; compte: string | null };
-const lireLaSession = async (tx: Transaction, ent: string, session: string) => (await tx.query(`select s.id, s.fond::text fond, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, s.fermee_le is not null fermee, s.ecart::text ecart, k.compte_v10 compte
+type Session = { id: string; fond: string; garde: string | null; jour: string; fermee: boolean; ecart: string | null; fondEcart: string | null; compte: string | null };
+const lireLaSession = async (tx: Transaction, ent: string, session: string) => (await tx.query(`select s.id, s.fond::text fond, s.garde::text garde, (s.ouverte_le at time zone 'Africa/Tunis')::date::text jour, s.fermee_le is not null fermee, s.ecart::text ecart, s.z->>'fondEcart' "fondEcart", k.compte_v10 compte
     from caisse.session s join caisse.caisse k on k.id = s.caisse where s.entreprise = $1 and s.id = $2 for update of s`, [ent, session])).rows[0] as Session | undefined;
 const refuserLeClos = async (tx: Transaction, ent: string, jours: string[]) => {
   const jusqua = texte((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'closedUntil'`, [ent])).rows[0]?.contenu);
@@ -161,9 +164,27 @@ const refuserLeClos = async (tx: Transaction, ent: string, jours: string[]) => {
   if (clos) throw new Refus('caisse.fond_cloture', { valeurs: { jour: enClair(clos), jusqua: enClair(jusqua) } });
 };
 
+// Ce qui manque à la Trésorerie pour dire ce que le tiroir doit contenir en ce moment, la caisse ouverte. Zéro, tant que personne n'a
+// touché à ce que l'ouverture a noté. Son mouvement supprimé à la main, un versement d'hier noté depuis : l'ouverture le reprend à son
+// compte, sinon la correction sortait du tiroir de l'argent qui y est.
+export type Contenu = (tx: Transaction, session: string, fond: bigint) => Promise<bigint>;
+const ceQuIlManque = async (tx: Transaction, ent: string, s: Session, tiroir: string | undefined, contenu: Contenu, decimales: number) => (tiroir ? await contenu(tx, s.id, BigInt(s.fond)) - ((await soldesDesTiroirs(tx, ent, [tiroir], decimales)).get(tiroir) ?? 0n) : 0n);
+// La réponse du responsable est parfois un mouvement qu'il avait déjà noté (`deja:`) : ce mouvement porte alors la session.
+const ditAilleurs = async (tx: Transaction, ent: string, session: string) => Boolean((await tx.query(`select 1 from socle.dossier_v10 where entreprise = $1 and collection = 'movements' and contenu->>'ouvertureSession' = $2 limit 1`, [ent, session])).rowCount);
+// Ce que l'ouverture laisse à préciser : de l'argent en plus ou en moins, sans contrepartie, daté du jour donné.
+async function resteADire(tx: Transaction, ent: string, session: string, tiroir: string, v: bigint, date: string, decimales: number): Promise<Json> {
+  const contenu: Json = { id: `fond-${session}`, date, method: 'especes', reference: rendre(t('caisse.fond.reference'), 'fr'), ouverture: true, ouvertureDe: tiroir,
+    ...await selonOrigine(tx, ent, tiroir, v > 0n, ''), amount: enNombreV10(versTexte(absolu(v), decimales)) };
+  // Ce qui était noté jusqu'ici est compris dans ce reste, et ne l'explique pas ; sauf ce que la caisse compte comme sorti ou entré dans sa
+  // journée : la recette d'hier, portée à la banque et notée ce matin, est peut-être justement la réponse.
+  const vus = (await tx.query(`select origine from caisse.sortie where session = $1 and origine like 'movements/%'`, [session])).rows.map((r) => String(r.origine));
+  const compris = (await memesSommes(tx, ent, contenu, decimales)).filter((l) => texte(l.contenu.date) <= date && !vus.some((o) => o.startsWith(`movements/${l.cle}#`))).map((l) => l.cle);
+  return compris.length ? { ...contenu, compris } : contenu;
+}
+
 // La caisse est ouverte : son fond change, et la Trésorerie avec lui, d'autant. Le mouvement de l'ouverture suit (il s'en va si
 // l'écart disparaît) ; déjà dit, il garde sa réponse tant que l'argent va dans le même sens.
-async function changerLeFond(tx: Transaction, ent: string, utilisateur: string, s: Session, tiroir: string | undefined, apres: bigint, approuve: string | null, decimales: number) {
+async function changerLeFond(tx: Transaction, ent: string, utilisateur: string, s: Session, tiroir: string | undefined, apres: bigint, manque: bigint, approuve: string | null, decimales: number) {
   const avant = BigInt(s.fond), m = tiroir ? await mouvementDuFond(tx, ent, s.id, true) : undefined;
   const caisse = m && tiroir ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;
   if (caisse) throw new Refus('caisse.fond_entre_caisses', { valeurs: { nom: caisse } });
@@ -172,14 +193,11 @@ async function changerLeFond(tx: Transaction, ent: string, utilisateur: string, 
   if (!tiroir) return null;
   const jour = m ? texte(m.contenu.date) : s.jour;
   await refuserLeClos(tx, ent, [jour]);
-  const v = m ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, neuf = v + apres - avant, entree = neuf > 0n;
-  const garde = m && !aDire(m.contenu) && neuf > 0n === v > 0n ? m.contenu : { id: `fond-${s.id}`, date: jour, method: 'especes', reference: rendre(t('caisse.fond.reference'), 'fr'), ouverture: true, ouvertureDe: tiroir, ...await selonOrigine(tx, ent, tiroir, entree, '') };
-  const contenu: Json | null = neuf === 0n ? null : { ...garde, amount: enNombreV10(versTexte(absolu(neuf), decimales)) };
+  const v = m ? valeurDuFond(m.contenu, tiroir, decimales) : 0n, suite = v + apres - avant;
+  // Une réponse donnée ne change que de ce que la correction change ; ce qui reste à dire, lui, remet la Trésorerie d'accord avec le tiroir.
+  const garde = m && !aDire(m.contenu) && suite !== 0n && v !== 0n && suite > 0n === v > 0n ? m.contenu : null, neuf = garde ? suite : suite + manque;
+  const contenu: Json | null = neuf === 0n ? null : garde ? { ...garde, amount: enNombreV10(versTexte(absolu(neuf), decimales)) } : await resteADire(tx, ent, s.id, tiroir, neuf, jour, decimales);
   if (!m && !contenu) return null;
-  if (contenu && aDire(contenu)) {
-    const compris = (await memesSommes(tx, ent, contenu, decimales)).filter((l) => texte(l.contenu.date) <= jour).map((l) => l.cle);
-    if (compris.length) contenu.compris = compris;
-  }
   const rang = m ? m.rang : await rangSuivant(tx, ent);
   const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle: `fond-${s.id}`, rang, revision: m ? Number(m.revision) : null, contenu }], { serveur: true });
   return { cle: `fond-${s.id}`, rang, revision: ecrit?.revision ?? null, contenu };
@@ -189,31 +207,51 @@ async function changerLeFond(tx: Transaction, ent: string, utilisateur: string, 
 // ne se réécrit pas ; le mouvement de l'ouverture prend la contrepartie de l'écart, dans l'autre sens, et les deux s'annulent. Il ne
 // se dit que si l'écart du Z va dans l'autre sens, et qu'il s'en trouve réduit : sinon l'argent était bien là.
 const malTapeApresZ = (v: bigint, ecart: bigint) => v !== 0n && ecart !== 0n && v > 0n !== ecart > 0n && absolu(v + ecart) < absolu(ecart);
-async function direMalTape(tx: Transaction, ent: string, utilisateur: string, session: string, decimales: number) {
+async function direMalTape(tx: Transaction, ent: string, utilisateur: string, session: string, contenuDuTiroir: Contenu, decimales: number) {
   // La session d'abord : une fermeture en même temps attend, ou son Z est déjà là.
   const s = z.uuid().safeParse(session).success ? await lireLaSession(tx, ent, session) : undefined;
   const m = s && await mouvementDuFond(tx, ent, s.id, true);
+  const tiroir = m ? texte(m.contenu.ouvertureDe) || texte(m.contenu.accountId) : s && await compteDuTiroir(tx, ent, s.compte);
   // Déjà dit autrement (« apportés par le gérant », choisi d'avance à l'ouverture), il se corrige encore ; dit mal tapé, c'est fait.
-  if (!s || !m || m.contenu.malTape) throw new Refus('caisse.fond_deja_dit');
-  const tiroir = texte(m.contenu.ouvertureDe) || texte(m.contenu.accountId), v = valeurDuFond(m.contenu, tiroir, decimales), apres = BigInt(s.fond) - v;
-  const caisse = await autreCaisse(tx, ent, m.contenu, tiroir);
-  if (caisse) throw new Refus('caisse.fond_entre_caisses', { valeurs: { nom: caisse } });
+  if (!s || !tiroir || m?.contenu.malTape) throw new Refus('caisse.fond_deja_dit');
+  const caisse = m ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;
+  if (caisse) throw new Refus(s.fermee ? 'caisse.fond_entre_caisses_z' : 'caisse.fond_entre_caisses', { valeurs: { nom: caisse } });
+  // Le mouvement supprimé dans la Trésorerie n'efface pas ce que l'ouverture avait trouvé : le Z le garde, la caisse ouverte le recompte.
+  const manque = s.fermee ? 0n : await ceQuIlManque(tx, ent, s, tiroir, contenuDuTiroir, decimales);
+  const v = m ? valeurDuFond(m.contenu, tiroir, decimales) : s.fermee ? (await ditAilleurs(tx, ent, s.id) ? 0n : depuisTexte(s.fondEcart ?? '0', decimales)) : manque, apres = BigInt(s.fond) - v;
+  if (!m && v === 0n) throw new Refus('caisse.fond_deja_dit');
   if (s.fermee ? !malTapeApresZ(v, BigInt(s.ecart ?? 0)) : apres < 0n) throw new Refus('caisse.fond_origine');
   await tracer(tx, ent, 'caisse.fond.preciser', { type: 'session_caisse', id: s.id }, { fond: versTexte(BigInt(s.fond), decimales) }, { origine: 'mal-tape', fond: versTexte(apres, decimales) });
-  if (!s.fermee) return [await changerLeFond(tx, ent, utilisateur, s, tiroir, apres, null, decimales)].filter((x) => x !== null);
-  await refuserLeClos(tx, ent, [texte(m.contenu.date)]);
-  const reste = Object.fromEntries(Object.entries(m.contenu).filter(([k]) => !['versAccountId', 'compris'].includes(k)));
+  if (!s.fermee) return [await changerLeFond(tx, ent, utilisateur, s, tiroir, apres, manque, null, decimales)].filter((x) => x !== null);
+  const base = m ? m.contenu : await resteADire(tx, ent, s.id, tiroir, v, s.jour, decimales);
+  await refuserLeClos(tx, ent, [texte(base.date)]);
+  const reste = Object.fromEntries(Object.entries(base).filter(([k]) => !['versAccountId', 'compris'].includes(k)));
   const par = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
-  const contenu: Json = { ...reste, kind: v > 0n ? 'autre-entree' : 'autre-sortie', accountId: tiroir, compte: v > 0n ? '658' : '758', label: rendre(t('caisse.fond.mal_tape'), 'fr'), ecartDe: s.id, malTape: { par, le: aujourdhuiATunis() } };
-  const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle: m.cle, rang: m.rang, revision: Number(m.revision), contenu }], { serveur: true });
-  return [{ cle: m.cle, rang: m.rang, revision: ecrit?.revision ?? null, contenu }];
+  // `ecart` : ce que l'ouverture avait trouvé. Un Z d'avant la 1.390.397 ne le garde pas, et la phrase dite à côté de lui en a besoin.
+  const contenu: Json = { ...reste, kind: v > 0n ? 'autre-entree' : 'autre-sortie', accountId: tiroir, compte: v > 0n ? '658' : '758', label: rendre(t('caisse.fond.mal_tape'), 'fr'), ecartDe: s.id, malTape: { par, le: aujourdhuiATunis(), ecart: versTexte(v, decimales) } };
+  const cle = `fond-${s.id}`, rang = m ? m.rang : await rangSuivant(tx, ent);
+  const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle, rang, revision: m ? Number(m.revision) : null, contenu }], { serveur: true });
+  return [{ cle, rang, revision: ecrit?.revision ?? null, contenu }];
 }
 
-// Corriger le fond au comptoir, la caisse ouverte sur CET appareil : par qui la tient. Se rapprocher de ce que SkanFact gardait ne
-// cache rien ; s'en éloigner ferait passer un manque de la journée pour un manque d'avant : il y faut le code d'un responsable.
+// À la fermeture : l'ouverture avait trouvé un écart, et son mouvement n'est plus là. Le Z compte à partir du fond, la Trésorerie n'en
+// sait plus rien : l'écart partait au 658 ou au 758 pour de l'argent qui n'a pas bougé. Il revient, à préciser, avant que le Z se calcule.
+export async function remettreLOuverture(tx: Transaction, ent: string, utilisateur: string, session: string, contenuDuTiroir: Contenu, decimales: number) {
+  const s = await lireLaSession(tx, ent, session), tiroir = s && await compteDuTiroir(tx, ent, s.compte);
+  if (!s || !tiroir || s.garde === null || s.garde === s.fond || await mouvementDuFond(tx, ent, s.id, true)) return null;
+  const v = await ceQuIlManque(tx, ent, s, tiroir, contenuDuTiroir, decimales);
+  if (v === 0n) return null;
+  const cle = `fond-${s.id}`, rang = await rangSuivant(tx, ent), contenu = await resteADire(tx, ent, s.id, tiroir, v, aujourdhuiATunis(), decimales);
+  const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle, rang, revision: null, contenu }], { serveur: true });
+  return { cle, rang, revision: ecrit?.revision ?? 1, contenu };
+}
+
+// Corriger le fond au comptoir, la caisse ouverte sur CET appareil : par qui la tient. Sans code, entre le fond d'avant et ce que
+// SkanFact gardait (à un dinar près) : ce retour-là ne cache rien. Ailleurs, ou une fois l'ouverture dite par un responsable, un manque
+// de la journée se ferait passer pour un manque d'avant, ou changerait sa réponse : il y faut le code d'un responsable.
 type Tenue = { id: string; appareil: string; appareil_nom: string; qui: string; compte: string | null };
 type OutilsDuComptoir = Outils & { sessionOuverte: (tx: Transaction, entreprise: string, appareil: string | null) => Promise<Tenue | undefined>; lireMontant: (valeur: string, decimales: number) => bigint };
-export function routeCorriger({ deviseDe, sessionOuverte, lireMontant }: OutilsDuComptoir): Route<never> {
+export function routeCorriger({ deviseDe, sessionOuverte, lireMontant, contenuDuTiroir }: OutilsDuComptoir): Route<never> {
   const route: Route<{ fond: string; responsable?: { utilisateur: string; code: string } | undefined }> = {
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/corriger-fond', geste: 'caisse.fond.corriger',
     corps: z.object({ fond: z.string().trim().min(1).max(30), responsable: z.object({ utilisateur: z.uuid(), code: z.string().trim().max(20) }).optional() }),
@@ -228,15 +266,17 @@ export function routeCorriger({ deviseDe, sessionOuverte, lireMontant }: OutilsD
       const { decimales } = await deviseDe(tx, ent), apres = lireMontant(corps.fond, decimales), avant = BigInt(s.fond), roles = await mesRoles(tx, ent);
       if (apres === avant) return { corps: { fond: versTexte(avant, decimales) } };
       const tiroir = await compteDuTiroir(tx, ent, s.compte), m = tiroir ? await mouvementDuFond(tx, ent, s.id) : undefined;
-      const garde = avant - (m && tiroir ? valeurDuFond(m.contenu, tiroir, decimales) : 0n);
+      const manque = await ceQuIlManque(tx, ent, s, tiroir, contenuDuTiroir, decimales);
+      const garde = avant - (m && tiroir ? valeurDuFond(m.contenu, tiroir, decimales) : 0n) - manque, dinar = 10n ** BigInt(decimales);
+      const libre = apres >= (garde <= avant ? garde - dinar : avant) && apres <= (garde >= avant ? garde + dinar : avant), dite = m ? !aDire(m.contenu) : await ditAilleurs(tx, ent, s.id);
       let approuve: { id: string; nom: string } | null = null;
-      if (absolu(apres - garde) > absolu(avant - garde) && !roles.includes('proprietaire') && !roles.includes('administrateur')) {
-        const v = await codeDuResponsable(tx, ent, corps.responsable, qui.appareil, { sans: 'caisse.fond_sans_responsable', inconnu: 'caisse.accord_inconnu', faux: 'caisse.accord_faux' });
+      if ((!libre || dite) && !roles.includes('proprietaire') && !roles.includes('administrateur')) {
+        const v = await codeDuResponsable(tx, ent, corps.responsable, qui.appareil, { sans: dite ? 'caisse.fond_dit_sans_responsable' : 'caisse.fond_sans_responsable', inconnu: 'caisse.accord_inconnu', faux: 'caisse.accord_faux' });
         if ('reponse' in v) return v.reponse;
         approuve = v.approuvePar;
       }
       await tracer(tx, ent, 'caisse.fond.corriger', { type: 'session_caisse', id: s.id }, { fond: versTexte(avant, decimales) }, { fond: versTexte(apres, decimales), ...(approuve ? { approuvePar: approuve.nom } : {}) });
-      const mouvement = await changerLeFond(tx, ent, qui.utilisateur, s, tiroir, apres, approuve?.id ?? null, decimales);
+      const mouvement = await changerLeFond(tx, ent, qui.utilisateur, s, tiroir, apres, manque, approuve?.id ?? null, decimales);
       const lit = mouvement ? filtrer(roles, [{ collection: 'movements', cle: mouvement.cle, contenu: mouvement.contenu ?? {} }]).objets.length > 0 : false;
       return { corps: { fond: versTexte(apres, decimales), aPreciser: Boolean(mouvement?.contenu && aDire(mouvement.contenu)), ...(mouvement && lit ? { mouvement } : {}) } };
     },
@@ -263,8 +303,8 @@ export async function fondsAPreciser(tx: Transaction, ent: string, decimales: nu
   return fonds;
 }
 
-type Outils = { deviseDe: (tx: Transaction, entreprise: string) => Promise<{ devise: string; decimales: number }> };
-export function routeFond({ deviseDe }: Outils): Route<never> {
+type Outils = { deviseDe: (tx: Transaction, entreprise: string) => Promise<{ devise: string; decimales: number }>; contenuDuTiroir: Contenu };
+export function routeFond({ deviseDe, contenuDuTiroir }: Outils): Route<never> {
   const route: Route<{ origine: string }> = {
     methode: 'PUT', chemin: '/entreprises/:entreprise/caisse/fond/:session', geste: 'caisse.fond.preciser',
     corps: z.object({ origine: z.string().trim().min(1).max(250) }),
@@ -273,7 +313,7 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
       const ent = params.entreprise ?? '';
       const lire = async (cle: string) => (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10 where entreprise = $1 and collection = 'movements' and cle = $2 for update`, [ent, cle])).rows[0] as LigneDuDossier | undefined;
       const { decimales } = await deviseDe(tx, ent);
-      if (corps.origine === 'mal-tape') return { corps: { mouvements: await direMalTape(tx, ent, qui.utilisateur, params.session ?? '', decimales) } };
+      if (corps.origine === 'mal-tape') return { corps: { mouvements: await direMalTape(tx, ent, qui.utilisateur, params.session ?? '', contenuDuTiroir, decimales) } };
       const fond = await lire(`fond-${params.session ?? ''}`);
       if (!fond || !aDire(fond.contenu)) throw new Refus('caisse.fond_deja_dit');
       const entree = fond.contenu.kind === 'autre-entree', tiroir = texte(fond.contenu.accountId), montant = enEntier(fond.contenu.amount, decimales);
@@ -304,7 +344,7 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
         // Un virement, et un seul. Il est parti AVANT que ce tiroir se compte (`ouvertureDe`), et l'autre quand son ouverture l'a vu
         // (`ouvertureAutre`) : leurs Z ne le recomptent pas.
         const marques = { ouverture: true, ouvertureDe: tiroir, ...(issue.marque ? { ouvertureAutre: autre } : {}) };
-        if (note) changements.push(changer(note, { ...note.contenu, ...marques }), changer(fond, null));
+        if (note) changements.push(changer(note, { ...note.contenu, ...marques, ouvertureSession: params.session ?? '' }), changer(fond, null));
         else changements.push(changer(fond, { ...reste, ...neuf, ...marques }));
         const jumelle = issue.autre ? lues.get(issue.autre.cle) : undefined;
         if (issue.autre && jumelle) {

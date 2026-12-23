@@ -308,6 +308,7 @@ export interface BaseDeDonnees {
     attendu: bigint | null;
     ecart: bigint | null;
     z: ColumnType<Json | null, string | null, string | null>;
+    garde: bigint | null;
   };
   'caisse.sortie': {
     id: Generated<string>;

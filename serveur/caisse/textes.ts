@@ -119,8 +119,10 @@ declarerTextes({
   'caisse.fond.mal_tape': 'Fond de caisse mal tapé à l\'ouverture : annule l\'écart du Z',
   'caisse.fond_apres_z': 'la caisse est fermée : son Z garde le fond tel qu\'il était. S\'il était mal tapé, le propriétaire ou un administrateur le dit depuis la page Caisse, et l\'écart s\'annule',
   'caisse.fond_ailleurs': 'la caisse est ouverte sur « {appareil} », par {qui} : son fond se corrige là-bas',
-  'caisse.fond_sans_responsable': 'ce fond s\'éloigne de ce que SkanFact gardait pour ce tiroir : il se corrige avec le code d\'un responsable présent',
-  'caisse.fond_entre_caisses': 'cet argent est noté comme passé par la caisse « {nom} », et son tiroir en dépend. Si c\'est faux, supprime d\'abord ce virement dans la Trésorerie. Rien n\'a changé',
+  'caisse.fond_sans_responsable': 'ce fond s\'éloigne de ce que SkanFact gardait pour ce tiroir, ou passe de l\'autre côté : il se corrige avec le code d\'un responsable présent',
+  'caisse.fond_dit_sans_responsable': 'un responsable a déjà dit d\'où vient l\'argent de cette ouverture : son fond se corrige avec le code d\'un responsable présent',
+  'caisse.fond_entre_caisses': 'cet argent est noté comme passé par la caisse « {nom} », et son tiroir en dépend. Si c\'est faux, supprime d\'abord ce virement dans la Trésorerie, puis corrige le fond. Rien n\'a changé',
+  'caisse.fond_entre_caisses_z': 'cet argent est noté comme passé par la caisse « {nom} », son tiroir en dépend, et le Z est fait. Si la somme du virement est fausse, corrige-la dans la Trésorerie, et l\'écart du Z d\'autant. Rien n\'a changé',
   'caisse.timbre_a_relire': 'cette page n\'a pas le bon timbre des tickets : {ecran} à l\'écran, {serveur} au serveur. Recharge la page, ta vente y reste, puis encaisse. Rien n\'a été vendu',
   // (1.390.397) Le mot sur un écart qui reste au Z.
   'caisse.motif_ecart': 'ce mot s\'écrit sur un Z qui a un écart, par qui a fermé la caisse ou par un responsable',

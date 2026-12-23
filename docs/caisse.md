@@ -754,17 +754,29 @@ au 658, dont cinq millimes de vrais, et 90 de trop en attente au 471. Aucune ré
 - **La caisse ouverte, le fond se corrige** (menu « ⋯ », « Corriger le fond de caisse… », `POST /caisse/corriger-fond`), sur le poste qui la
   tient. Le mouvement de l'ouverture suit, d'autant, et disparaît s'il n'a plus de raison d'être. L'ancien montant, le nouveau, qui et
   quand se gardent (`caisse.fond_corrige`, `0294`) et se lisent sur le Z ; la base refuse un fond changé sans cette trace.
-- **S'éloigner de ce que SkanFact gardait demande le code d'un responsable présent** ; s'en rapprocher, non. Sans cela, un manque de la
-  journée se ferait passer pour un manque de la veille.
+- **Sans code, le fond ne va qu'entre l'ancien et ce que SkanFact gardait** (à un dinar près au-delà). S'en éloigner, passer de l'autre côté,
+  ou changer un fond dont un responsable a déjà dit d'où il vient (un retrait de la banque, un apport confirmé, un mouvement déjà noté)
+  demande le code d'un responsable présent. Sans cela, un manque de la journée se ferait passer pour un manque de la veille : ouvrir trop
+  haut suffisait à en cacher autant de l'autre côté.
+- **Une réponse donnée ne change que de ce que la correction change** ; un mouvement encore à préciser, lui, prend tout ce qui sépare la
+  Trésorerie du tiroir (`ceQuIlManque`). Le propriétaire avait supprimé ce mouvement à la main, ou noté depuis un versement de la veille :
+  la correction n'en tire ni une sortie fausse, ni une question dont la réponse est déjà écrite.
+- **Le mouvement de l'ouverture est un fait.** Supprimé dans la Trésorerie et la caisse encore ouverte, il revient à la fermeture, à
+  préciser, avant que le Z se calcule (`remettreLOuverture`, `caisse.session.garde`) : sinon l'écart partait au 658 pour de l'argent qui
+  n'avait pas bougé. Supprimé après le Z, « le fond était mal tapé » se dit encore : le Z garde ce que l'ouverture avait trouvé.
+- **La fermeture relit le fond sous le verrou de la session** : corrigé au même instant sur un autre appareil, le Z compte avec le nouveau.
 - **Après le Z, il ne se réécrit pas.** Le propriétaire ou un administrateur répond « mal tapés à l'ouverture » à « D'où viennent ces
   90 DT ? » : le mouvement de l'ouverture prend la contrepartie de l'écart (658 ou 758), dans l'autre sens, et les deux s'annulent. Ni
   perte, ni attente ; il ne reste que le vrai écart. Le Z garde ses chiffres, et dit à côté qui l'a dit, et quel jour. La réponse ne se
   propose que si l'écart du Z va dans l'autre sens et s'en trouve réduit : sinon, l'argent était bien là.
 - **Le Z rapproche de lui-même**, à un dinar près : « Il ne manque sans doute rien : à l'ouverture, le fond tapé dépassait de 90,000 DT ce
-  que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase.
-- Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend), une période clôturée.
+  que SkanFact gardait. » Personne n'est accusé, et le propriétaire a le bouton sous la phrase. Pas quand un virement dit d'où vient
+  l'argent (la banque, une autre caisse) : il est dans le tiroir, et un billet oublié du même montant se recompte comme un autre.
+- Refusés, avec ce qui débloque : l'argent noté comme passé par une autre caisse (son tiroir en dépend : la caisse ouverte, supprimer le
+  virement puis corriger le fond), une période clôturée.
 
-Tests : `tests/v10/fond-mal-tape-1390-397.test.ts`, `tests/web/fond-mal-tape-1390-397.test.ts` ; preuves V41E à V41O.
+Tests : `tests/v10/fond-mal-tape-1390-397.test.ts`, `tests/v10/fond-relu-1390-397.test.ts`, `tests/web/fond-mal-tape-1390-397.test.ts` ;
+`tests/moteur/fond-relu-1390-397.test.ts` ; preuves V41E à V41O, V41ZN à V41ZZ, V41ZZH, V41ZZI.
 
 ## Un gros écart se recompte (1.390.397, 23/12/2026 ; revue UE2)
 
@@ -788,8 +800,16 @@ dans le compte devenait une perte, sortie au 658.
   l'écran, avec la raison ; il se renvoie au retour du réseau. La réponse perdue en route n'use pas la question : le même compte, renvoyé,
   la reçoit de nouveau ; un autre compte ferme.
 - Un écran d'avant cette version ne sait pas poser la question : il n'envoie pas `recompte`, et ferme comme avant.
+- **Le mot sauté se rattrape.** Échap, ou un toucher à côté, ferme la fenêtre du Z et remet l'écran à jour (il restait sur un comptage mort,
+  la caisse dite « ouverte ») ; un mot commencé demande avant de se perdre. Il s'écrit encore depuis « Les Z », par qui a fermé, sans être
+  réclamé (`motifAttendu`, `GET /caisse/z`).
+- **Les ventes gardées sans réseau partent d'abord.** Le Z ne les connaissait pas, et disait « ton compte ne tombe pas juste » à qui avait bien
+  compté. S'il en reste (le serveur en refuse une), l'écran dit combien et leurs espèces ; « Fermer sans attendre » ferme, sans question ni
+  mot, et la fenêtre du Z le répète. Jamais bloqué : avec un seul poste, un ticket refusé pour de bon aurait empêché toute fermeture. Sans
+  réseau, rien n'a changé.
 
-Tests : `tests/v10/recompter-1390-397.test.ts`, `tests/web/recompter-1390-397.test.ts` ; preuves V41T à V41ZD.
+Tests : `tests/v10/recompter-1390-397.test.ts`, `tests/web/recompter-1390-397.test.ts`, `tests/web/fermer-avec-des-ventes-1390-397.test.ts` ;
+preuves V41T à V41ZD, V41ZZA à V41ZZG.
 
 ## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
 
