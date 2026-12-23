@@ -2477,8 +2477,8 @@ prouver "une écriture contre-passée qui reste liée" $M24 \
 prouver "le lien lu sans savoir s'il vaut encore" $DCS \
   "          case when compta.ecriture_vivante(d.ecriture) then d.ecriture end ecriture" "          d.ecriture ecriture" \
   "$DC3"
-prouver "les déclarations que le livre ne lit pas" $PC \
-  "    livre.declarations = declarations;" "" \
+prouver "les déclarations que le livre ne lit pas" modules/socle/pont/cabinet.js \
+  "      livre.declarations = d.ici;" "" \
   "$WD1"
 prouver "les cases préparées envoyées vides" $PC \
   "        if (c) cases[k] = c.montant == null ? null : signe(c.montant);" "        if (c) cases[k] = null;" \
@@ -27523,7 +27523,7 @@ prouver 'déclaration 1.350.0 i : le mois de la liste ne déplace pas la périod
   'declState.mois = v; declState.ouverte = '\'''\''; s.mode = '\''mois'\''; s.mois = v; s.decl = null; render(); };' 'declState.mois = v; declState.ouverte = '\'''\''; s.decl = null; render(); };' \
   "$DE1350A"
 prouver 'déclaration 1.350.0 j : le vert saute la validation de l'\''écriture du mois' modules/socle/ecrans/cabinet/app-1.js \
-  '((!ecrite && !rien) || aCompleter || auBrouillard) ? '\''ecriture'\''' '((!ecrite && !rien) || aCompleter) ? '\''ecriture'\''' \
+  '|| (aCompleter && !d.toutDepose) || auBrouillard) ? '\''ecriture'\''' '|| (aCompleter && !d.toutDepose)) ? '\''ecriture'\''' \
   "$DE1350A"
 prouver 'déclaration 1.350.0 k : marquer déposé fait sauter l'\''écran au mois suivant' modules/socle/ecrans/cabinet/app-1.js \
   '    if (s.decl.erreur) return;
@@ -32085,10 +32085,10 @@ prouver 'le Cabinet sans la comptabilité qui propose « Réessayer » (1.388.60
   'if (s.data.erreur && Array.isArray(dossier.perimetre) && !dossier.perimetre.includes('\''comptabilite'\'')) {' 'if (false) {' \
   'au Cabinet, un dossier sans la comptabilité dit quoi demander, sans « Réessayer »'
 prouver 'la prévision qui oublie les timbres de la déclaration (1.388.61)' modules/socle/moteur/core-2.js \
-  $'round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' $'round3((v.toPay || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' \
+  $'typeof ailleurs === \'number\' ? ailleurs : true, round3(du.total + sal), sal);' $'typeof ailleurs === \'number\' ? ailleurs : true, round3(du.total - du.timbres + sal), sal);' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi'
 prouver 'la TVA mois par mois sans le montant à déclarer (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  'const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));' 'const aDeclarer = m => C.round3(m.toPay || 0);' \
+  'aDeclarer = m => selon(m).total;' 'aDeclarer = m => selon(m).tva;' \
   'la TVA mois par mois dit « À déclarer »'
 prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
@@ -33482,7 +33482,7 @@ prouver 'v10 1.390.82 b : un mois marqué déposé reste en retard' modules/socl
   "      if (!deposees.has(fiscalFilingId('tva', d))) {" "      if (true) {" \
   "$V10T2"
 prouver 'v10 1.390.82 c : un mois à zéro est crié' modules/socle/moteur/core-2.js \
-  "if (aDeclarer > 0.0005) out.push({ id: 'tva'," "if (aDeclarer > -1) out.push({ id: 'tva'," \
+  "if (tout || aDeclarer > 0.0005) out.push({ id: 'tva'," "if (tout || aDeclarer > -1) out.push({ id: 'tva'," \
   "$V10T2"
 prouver 'v10 1.390.82 d : le calendrier oublie la TVA échue' modules/personnel/moteur/core-paie.js \
   "if (opts && opts.company && opts.tvaEchue !== false) tvaEchue(" "if (false) tvaEchue(" \
@@ -33786,7 +33786,7 @@ prouver 'v10 1.390.103 c : un bulletin payé compté dans Tu dois' modules/socle
   'if (sl.paidDate) return; // déjà payé' 'if (false) return; // déjà payé' \
   "$V10AB3"
 prouver 'v10 1.390.103 d : les timbres oubliés du versement' modules/socle/moteur/core-2.js \
-  'total: round3(tva + timbres + retenues + fodec + paie)' 'total: round3(tva + retenues + fodec + paie)' \
+  'timbres: ou(d.timbres, x.stamps),' 'timbres: 0,' \
   "$V10AB4"
 
 V10AC1='UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour une pièce sans ligne'
@@ -33894,7 +33894,7 @@ prouver 'v10 1.390.108 c : la FODEC laissée au 4369 par l écriture du mois' mo
   '          e.debit(acc.fodec, `FODEC collectée — ${label}`, m.fodec || 0);' '' \
   "$V10AG3"
 prouver 'v10 1.390.108 d : la FODEC hors du versement du mois' modules/socle/moteur/core-2.js \
-  'fodec = round3(v.fodec || 0);' 'fodec = 0;' \
+  'fodec: ou(d.fodec, x.fodec) };' 'fodec: 0 };' \
   "$V10AG3"
 prouver 'v10 1.390.108 e : au Cabinet, la FODEC hors de l écriture du mois' modules/socle/moteur/compta-1.js \
   '    if (fodec) solder(P.fodec, fodec, '"'"'fodec'"'"', '"'"'FODEC collectée du mois'"'"');' '' \
@@ -36635,8 +36635,8 @@ prouver $'V10JD le second montant du guide ne s\'enregistre pas au serveur' web/
   $' solde: !!l.solde,' \
   $'créer un guide, s\'en servir dans la saisie'
 prouver $'V10JE l\'échéance d\'une déclaration redéposée dit la date du second dépôt' serveur/compta/declaration.ts \
-  $'              ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },' \
-  $'              },' \
+  $'          ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },' \
+  $'          },' \
   $'une période a une déclaration'
 prouver $'V10JF les Réglages gardent la barre dépliée à côté de leur colonne' web/public/plateforme/barre.js \
   $'const ici = !auCabinet() && /^#\\/(parametres|reglages)(\\/|$)/.test(location.hash)' \
@@ -39174,7 +39174,7 @@ prouver $'N49A — le crédit reporté se lit sur les comptes, pas sur le dépô
 prouver $'N49B — la TVA arrivée après le dépôt n\'entre dans aucun mois' modules/socle/moteur/compta-1.js $'const deductible = round3(mDed.debit - mDed.credit + enPlus(\'tvaDeductible\'));' $'const deductible = round3(mDed.debit - mDed.credit);' $'avril reporte le crédit déposé en mars, et déduit la TVA des relevés sur sa ligne'
 prouver $'N49C — le formulaire ne nomme pas la TVA des mois déjà déposés' modules/socle/moteur/compta-1.js $'locaux ou importés : ce livre ne porte pas cette catégorie.\' }), ...enRetard(\'tvaDeductible\'),' $'locaux ou importés : ce livre ne porte pas cette catégorie.\' }),' $'avril reporte le crédit déposé en mars, et déduit la TVA des relevés sur sa ligne'
 prouver $'N49D — un mois déposé montre les chiffres recalculés' modules/socle/moteur/compta-1.js $'      if (v !== null) cases[k] = { ...cases[k], montant: round3(v) };\n      else' $'     ' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
-prouver $'N49E — la clôture réclame encore ce qu\'un dépôt a déjà repris' modules/socle/moteur/compta-1.js $'ecart = ad && !ad.reste ? [] : ecartDeclaration(dd, c);' $'ecart = ecartDeclaration(dd, c);' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
+prouver $'N49E — la clôture réclame encore ce qu\'un dépôt a déjà repris' modules/socle/moteur/compta-1.js $'ecart = ad && !ad.reste ? [] : c.ecart;' $'ecart = c.ecart;' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
 prouver $'N49F — une TVA déjà comptée dans un crédit déposé se déduit deux fois' modules/socle/moteur/compta-1.js $'if (ecart < 0 && retard.tvaDeductible > 0) {' $'if (false) {' $'avril déposé par la version d\'avant (la TVA retrouvée comptée dans son crédit)'
 prouver $'N49G — un avoir arrivé après le dépôt fait redemander un complément au mois déposé' modules/socle/moteur/compta-1.js $'.sort().filter(c => !(servis && servis.includes(c)))' $'.sort()' $'un tirage de cent cinquante dossiers'
 prouver $'N49H — un mois déposé sans son écriture s\'impute avec les chiffres d\'aujourd\'hui' modules/socle/moteur/compta-1.js $'if (S) { collectee = S.collectee; imputee = round3(S.collectee - S.net); }' $'' $'un tirage de cent cinquante dossiers'
@@ -39658,7 +39658,7 @@ prouver $'V21ZN — un salaire noté par un mouvement sort deux fois' modules/so
 prouver $'V21ZO — le salaire du mois d\'avant paie le mois' modules/socle/moteur/core-2.js \
   $'const du = `${y}-${pad2(m)}-16`, au =' $'const du = `${y}-${pad2(m)}-01`, au =' $'un salaire noté par un mouvement, sans bulletin, ne sort pas deux fois'
 prouver $'V21ZP — sans bulletin, les retenues disparaissent le lendemain de leur date' modules/socle/moteur/core-2.js \
-  $'tvaEchue(data, company, t, retenuesPrevues, o.creditDepose).forEach' $'tvaEchue(data, company, t).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
+  $'tvaEchue(data, company, t, retenuesPrevues, o.creditDepose, true).forEach' $'tvaEchue(data, company, t, null, o.creditDepose, true).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
 prouver $'V21ZQ — la CNSS d\'un trimestre sans bulletin disparaît le lendemain' modules/personnel/moteur/core-paie.js \
   $'if (c.dueDate < t && !(c.total > 0.0005) && !dus.some' $'if (c.dueDate < t && c.total < 0 && !dus.some' $'un trimestre de CNSS sans aucun bulletin'
 prouver $'V21ZR — « 0,000 DT de CNSS en retard »' modules/socle/moteur/core-2.js \
@@ -39835,7 +39835,7 @@ prouver $'P397B — la prévision ignore le crédit que le cabinet a déposé' m
 prouver $'P397C — décembre pas encore déposé : le dépôt de novembre se perd au 1er janvier' modules/socle/moteur/core-2.js \
   $'(mois.slice(0, 4) === precedente ? creditDepose(mois) : null)' $'null' $'le dépôt de décembre ouvre janvier'
 prouver $'P397D — dans un lot, la chaîne des dépôts prend la place de la nôtre' modules/socle/moteur/core-2.js \
-  $'`tva:chaine:${year}${depots ? `:${lus.join()}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
+  $'`tva:chaine:${year}${depots ? `:${JSON.stringify(lus)}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
 prouver $'P397E — la prévision de l\'écran n\'est pas branchée sur les dépôts' modules/socle/ecrans/entreprise/app-1.js \
   $'creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ' $'' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397G — une déclaration à zéro se dit « montant inconnu »' modules/socle/moteur/core-2.js \
@@ -39843,7 +39843,7 @@ prouver $'P397G — une déclaration à zéro se dit « montant inconnu »' modu
 prouver $'P397H — la prévision tait ce que le crédit déposé ne porte pas' modules/socle/moteur/core-2.js \
   $'if (v.creditDuDepot) depuisUnDepot = true;' $'' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397I — la page TVA tait ce que le crédit déposé ne porte pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'${cur1.creditDuDepot && cur1.creditDepose === undefined ? ' $'${false ? ' $'la page TVA de janvier part du crédit déposé en décembre'
+  $'${cur1.creditDuDepot && !(cur1.depose && cur1.depose.credit !== null) ? ' $'${false ? ' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397F — la page TVA tait d\'où vient le crédit de janvier' modules/socle/ecrans/entreprise/app-2.js \
   $'C.vatChain(data, company(), year, 12, creditDepose)' $'C.vatChain(data, company(), year, 12)' $'la page TVA de janvier part du crédit déposé en décembre'
 
@@ -40170,6 +40170,44 @@ prouver $'V35CL — « Demander » pour des salaires laisse la ligne à traiter'
   $'return demanderLigneBq(root, dossier, R, l, { attendu: \'confirmation\', texte:' $'return fenDemanderCl(dossier, { titre: \'Salaires\', texte:' "$RL3"
 prouver $'V35CM — les salaires notés payés par le client attendent encore sa réponse' "$BQE" \
   $'if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return' $'if (q) return' "$RL3"
+
+# 1.390.399 : ce qui arrive après un dépôt se déclare une fois, d'un exercice à l'autre (relecture de N49 ; docs/cabinet.md).
+MO1=modules/socle/moteur/compta-1.js
+prouver $'V48A — un mois déposé « Néant » passe pour ouvert, et reçoit la TVA que personne ne déclare' "$MO1" \
+  $'if (!d || !d.deposee || !d.deposee.le) return null;\n    const cases' $'if (!d || !d.deposee || !d.deposee.le || !(d.cases || {}).creditAReporter) return null;\n    const cases' $'un mois déposé « Néant » n\'est pas ouvert'
+prouver $'V48B — une pièce arrivée dans un mois « Néant » ne se déclare nulle part' "$MO1" \
+  $'D.neant || (D.total === 0 && du >= 0.0005) ? luNeant(' $'false ? luNeant(' $'une pièce arrivée DANS le mois déposé « Néant »'
+prouver $'V48C — ce que décembre n\'a pas déclaré se perd au 1er janvier' "$MO1" \
+  $'A = livre.avant || {};' $'A = {};' $'une vente de décembre, l\'année déposée en entier'
+prouver $'V48D — la page promet un mois ouvert dans un exercice qui n\'existe pas' "$MO1" \
+  $'|| (livre.suivant && Number(m.slice(0, 4))' $'|| (Number(m.slice(0, 4))' $'une vente de décembre, l\'année déposée en entier'
+prouver $'V48E — l\'année déposée en entier, le complément n\'est plus offert' "$MO1" \
+  $'out.toutDepose = !!depot &&' $'out.toutDepose = false &&' $'l\'année déposée en entier, le complément de décembre écrit'
+prouver $'V48F — la TFP et le FOPROLOS d\'une paie tardive ne se déclarent jamais' "$MO1" \
+  $'else if (a === null && b !== null && lu.vide(k)) a =' $'else if (false) a =' $'une paie faite après le dépôt : la TFP et le FOPROLOS se reprennent'
+prouver $'V48G — un mois sans paie tait la TFP en retard' "$MO1" \
+  $'CASES_EN_RETARD.filter(enPlus).forEach(' $'CASES_EN_RETARD.filter(k => enPlus(k) && cases[k].montant != null).forEach(' $'une paie faite après le dépôt : la TFP et le FOPROLOS se reprennent'
+prouver $'V48H — la TFP et le FOPROLOS ensemble, arrivés après le dépôt, se perdent' "$MO1" \
+  $'lu.vide(k) ? (x && x.ensemble ? x.ensemble.montant : 0) : null;' $'null;' $'un livre venu du client, la TFP et le FOPROLOS ensemble'
+prouver $'V48I — un complément déjà écrit se redéclare le mois suivant' "$MO1" \
+  $'if (!passees.length || !(complement || Object.keys(retard).length)) return' $'if (pm) return' $'un complément déjà écrit, sa rectificative déposée'
+prouver $'V48J — un complément se défait dès qu\'une pièce de sens contraire arrive' "$MO1" \
+  $'x = complement ? v : v * r > 0' $'x = v * r > 0' $'un tirage de soixante dossiers'
+prouver $'V48K — « une fois validé » oublie les mois déposés' "$MO1" \
+  $'const apres = { ...livre, ecritures:' $'const apres = { ...livre, declarations: [], ecritures:' $'« une fois validé » vaut le formulaire obtenu en validant vraiment'
+prouver $'V48L — janvier s\'ouvre sans lire ce que décembre lui laisse' modules/socle/pont/cabinet.js \
+  $'livre.avant = KC.etatEnFinDExercice(lue.livre);' $'livre.avant = null;' $'décembre le dit sans promettre un mois ouvert, et janvier déclare la vente tardive'
+prouver $'V48M — le serveur ne dit pas que l\'année d\'avant a reçu une pièce après son dépôt' serveur/compta/declaration.ts \
+  $'(e.validee_le > d.preparee_le or not (d.cases ? \'creditAReporter\'))' $'false' $'les années voisines en une demande'
+prouver $'V48N — « Néant » ne dit plus zéro : ses chiffres de TVA s\'ignorent' modules/socle/ecrans/cabinet/app-2.js \
+  $'neant: choix === \'neant\', montant:' $'montant:' $'au bureau : la déclaration en retard, relancer un client'
+# Le mois que le cabinet a déposé, chez l'entreprise.
+prouver $'V48O — la TVA déposée et pas payée sort de la prévision le lendemain de l\'échéance' modules/socle/moteur/core-2.js \
+  $'if (tout || aDeclarer > 0.0005) out.push({ id: \'tva\',' $'if (aDeclarer > 0.0005 && v.toPay) out.push({ id: \'tva\',' $'l\'échéance passée, la TVA déposée et pas payée reste dans la prévision'
+prouver $'V48P — un mois déposé en crédit se dit aussi « à payer »' modules/socle/moteur/core-2.js \
+  $'tva: ou(d.net, x.toPay),' $'tva: ou(null, x.toPay),' $'un mois déposé en crédit n\'est pas « à payer »'
+prouver $'V48Q — la ligne du mois mélange nos pièces et le dépôt' modules/socle/ecrans/entreprise/app-2.js \
+  $'${selon(m).tva ? `<strong>${montantCompta(selon(m).tva)}</strong>`' $'${m.toPay ? `<strong>${montantCompta(m.toPay)}</strong>`' $'la page TVA de janvier part du crédit déposé en décembre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
