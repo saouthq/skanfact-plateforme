@@ -1366,7 +1366,7 @@
     const att = KC.lignesEnAttente(livresState.livre);
     const qui = [...new Set(att.map(a => a.ecriture))].filter(e => attenteDe(e, att)).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     if (qui.length === 1) return imputerEcriture(root, dossier, qui[0]);
-    if (!qui.length) { livresState.compte = compteAuPlan(livresState.livre, '471'); livresState.page = 1; toast('Chaque ligne du 471 a déjà son imputation : valide celles qui sont au brouillard, le solde suivra. Voici son grand livre.'); return allerSousOnglet(root, dossier, 'grand-livre'); }
+    if (!qui.length) { livresState.compte = compteRoleCl(livresState.livre, 'attente'); livresState.page = 1; toast('Chaque ligne du 471 a déjà son imputation : valide celles qui sont au brouillard, le solde suivra. Voici son grand livre.'); return allerSousOnglet(root, dossier, 'grand-livre'); }
     modal(`<h2>${pl(qui.length, 'écriture attend', 'écritures attendent')} au compte d'attente</h2><p class="muted pc-m-sous">Dis où va chacune : une écriture au brouillard la sort du 471, sans la modifier.</p>
       <div class="lot-l-w"><table class="list compact" id="att-liste"><tbody>${qui.map(e => `<tr><td class="nw">${esc(fmtJour(e.date))}</td><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(Math.abs(attenteDe(e, att).montant)))}</td><td class="row-actions"><button type="button" class="btn btn-sm" data-imputer="${esc(e.id)}">Imputer…</button></td></tr>`).join('')}</tbody></table></div>
       <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button></div>`,
@@ -4623,7 +4623,7 @@
     let brVente = 0, brBanque = 0, brAttente = 0;
     // (1.385.6 ; issue 11-19) Un solde par compte de banque : deux comptes fondus en un chiffre ne se retrouvaient sur
     // aucun relevé.
-    const parCompteBq = {};
+    const parCompteBq = {}, litAttente = litRoleCl(livre, 'attente');
     for (const e of (livre && livre.ecritures) || []) {
       // (CABSAISIE-19) Une écriture contre-passée garde ses MONTANTS : son miroir (validé, compté) les annule. La sauter
       // laissait le seul miroir — la banque, le CA et le 471 de la fiche portaient l'inverse de l'écriture corrigée, quand
@@ -4639,12 +4639,12 @@
       if (br && (e.lignes || []).some(l => /^532/.test(String(l.compte || '')))) brBanque++;
       // (1.388.82, CE-03) Le compte d'attente aussi : la fiche le comptait brouillard compris sans le dire, quand le contrôle
       // de clôture (les validées) disait « rien à signaler ».
-      if (br && (e.lignes || []).some(l => /^471/.test(String(l.compte || '')))) brAttente++;
+      if (br && (e.lignes || []).some(l => litAttente(l.compte))) brAttente++;
       for (const l of e.lignes || []) {
         const c = String(l.compte || ''), d = Number(l.debit) || 0, k = Number(l.credit) || 0;
         if (/^70/.test(c)) { x.ca += k - d; if (!annulee) lignesVente++; }
         if (/^532/.test(c)) { banque += d - k; if (!annulee) { x.banque++; lignesBanque++; } parCompteBq[c] = (parCompteBq[c] || 0) + d - k; }
-        if (/^471/.test(c)) attente += d - k;
+        if (litAttente(c)) attente += d - k;
       }
     }
     // (1.390.391) Au millime, et les lignes que « Imputer » propose : une addition de nombres à virgule laissait 0,00000000000006
@@ -5189,7 +5189,9 @@
   // (1.390.299 ; dans compta.js depuis la 1.390.385 : l'écriture de déclaration s'en sert aussi) Un compte proposé par défaut
   // prend le FORMAT du plan du dossier : « 4366 » devient « 436600 » dans un plan à six chiffres.
   const compteAuPlan = (livre, compte) => KC.compteAuPlan(livre, compte);
-  const compteRoleCl = (livre, role) => (((livre && livre.plan) || []).find(c => c.role === role) || {}).compte || compteAuPlan(livre, (KC.COMPTES_FISCAUX || {})[role] || '');
+  // (1.390.395, N43) Pour TOUT rôle, une seule règle : le compte de ce dossier (`KC.compteDuDossier`). `litRoleCl` : ce qui s'y lit.
+  const compteRoleCl = (livre, role) => KC.compteAEcrire(livre, role);
+  const litRoleCl = (livre, role) => KC.lecteurDuRole(livre, role).lit;
   // (1.378.3, issue 9 CABDECLARER-9) Un export dit son NOM et où il est : « Fichier enregistré. » laissait chercher
   // lequel, parmi les téléchargements du jour.
   // (1.378.4, issue 9 CABDECLARER-39) « de » s'élide devant une voyelle : « loyer d'octobre », « le classeur d'Exemple ».
@@ -5634,7 +5636,7 @@
       $('.modal', layer).classList.add('tb-fen', 'cd-fen');
       $$('[data-close]', layer).forEach(b => { b.onclick = close; });
       const rub = (CL_RUBS.find(([r]) => r === x.rub) || ['', ''])[1];
-      const tva = (e.lignes || []).filter(l => { const c = compteRoleCl(livre, x.rub === 'ventes' ? 'tvaCollectee' : 'tvaDeductible'); return c && String(l.compte).startsWith(c); }).reduce((t, l) => t + Math.abs((Number(l.debit) || 0) - (Number(l.credit) || 0)), 0);
+      const litTva = litRoleCl(livre, x.rub === 'ventes' ? 'tvaCollectee' : 'tvaDeductible'), tva = (e.lignes || []).filter(l => litTva(l.compte)).reduce((t, l) => t + Math.abs((Number(l.debit) || 0) - (Number(l.credit) || 0)), 0);
       const L = lireLivreFd(livre);
       const maj = () => {
         const j = $('#dpl-j', layer).value, m = String(j).slice(0, 7), avant = String(e.date).slice(0, 7);
@@ -6497,7 +6499,7 @@
     } else if (clState.vue === 'decls') {
       const dc = clState.decl && Lfd.decl[clState.decl];
       // Ce que disent les livres d'un mois (une rubrique, un rôle de compte, un sens), et l'écart de TVA d'une déclaration.
-      const sommeM = (m, rub, role, sens) => { const c = compteRoleCl(livre, role); return items.filter(x => x.mois === m && x.sorte === 'ecr' && (!rub || x.rub === rub)).reduce((t, x) => t + (x.e.lignes || []).filter(y => c && String(y.compte).startsWith(c)).reduce((u, y) => u + (sens === 'c' ? (Number(y.credit) || 0) - (Number(y.debit) || 0) : (Number(y.debit) || 0) - (Number(y.credit) || 0)), 0), 0); };
+      const sommeM = (m, rub, role, sens) => { const lit = litRoleCl(livre, role); return items.filter(x => x.mois === m && x.sorte === 'ecr' && (!rub || x.rub === rub)).reduce((t, x) => t + (x.e.lignes || []).filter(y => lit(y.compte)).reduce((u, y) => u + (sens === 'c' ? (Number(y.credit) || 0) - (Number(y.debit) || 0) : (Number(y.debit) || 0) - (Number(y.credit) || 0)), 0), 0); };
       const ecartsDecl = (m, v) => [['tvaCollectee', 'ventes', 'c'], ['tvaDeductible', 'achats', 'd']].filter(([k]) => v.cases && v.cases[k] !== undefined && v.cases[k] !== null && v.cases[k] !== '').filter(([k, r, sn]) => Math.abs(propreDecl(v.cases, k) - sommeM(m, r, k, sn)) >= 0.0005).length && !dejaDeclare(m);
       // (1.390.394, N49) Ce que la déclaration a pris de SON mois (la part des mois déjà déposés à part), et si ce qui lui est
       // arrivé depuis a déjà été déclaré dans un mois déposé après elle.
@@ -7036,8 +7038,7 @@
   function phraseTvaCl(e, livre) {
     const rub = rubDeJournal(e.journal);
     if (!['ventes', 'achats'].includes(rub)) return '';
-    const c = compteRoleCl(livre, rub === 'ventes' ? 'tvaCollectee' : 'tvaDeductible');
-    const tva = c ? (e.lignes || []).filter(l => String(l.compte).startsWith(c)).reduce((t, l) => t + Math.abs((Number(l.debit) || 0) - (Number(l.credit) || 0)), 0) : 0;
+    const tva = (e.lignes || []).filter(l => litRoleCl(livre, rub === 'ventes' ? 'tvaCollectee' : 'tvaDeductible')(l.compte)).reduce((t, l) => t + Math.abs((Number(l.debit) || 0) - (Number(l.credit) || 0)), 0);
     const m = String(e.date).slice(0, 7);
     return `<small>Elle compte dans la <b>déclaration ${deMois(m)}</b>${tva ? ` : ${esc(dtCd(tva))} DT de TVA ${rub === 'ventes' ? 'collectée' : 'déductible'}` : ''}.</small>`;
   }
@@ -7466,6 +7467,8 @@
             { sep: true }])({ hash: location.hash, nom: `la saisie ${/^[aeiouhéèAEIOUHÉÈ]/.test(dossier.name || '') ? 'd\'' : 'de '}${dossier.name || 'ce dossier'}` }) : []),
           ...(enCompta ? [
             { icon: 'modifier', label: 'Modifier la fiche', hint: 'L\'identité, le contact, la mission', run: () => dossierForm(dossier) },
+            // (1.390.395, N43) Où SkanFact écrit dans CE dossier : la banque, la TVA, la paie, les biens, la clôture.
+            livresState.livre && livresState.livreEtat === 'ouvert' ? { icon: 'texte', label: 'Les comptes du dossier…', hint: 'Où SkanFact écrit la banque, la TVA, la paie, la clôture', run: () => void fenComptesDossier(view, dossier).then(fait => { if (fait) drawLivres($('#view'), dossier); }) } : null,
             row.missingCount ? { icon: 'email', label: 'Relancer le client', hint: pl(row.missingCount, 'mois manquant', 'mois manquants'), run: () => writeRelance(row) } : null,
             // (1.372.0) Un client tenu au cabinet n'envoie rien : ni « mois reçus », ni « paquets reçus » dans son menu.
             { icon: 'horloge', label: 'Le suivi du dossier', hint: dossier.manual ? 'Ses mois, la révision, l\'équipe' : 'Les mois reçus, les relances, l\'équipe', run: () => versOnglet('suivi') },
@@ -8004,7 +8007,7 @@
             const dans = lireRangees().filter(l => r.comptes.some(c => c.compte === String(l.compte || '').trim())).length;
             const html = `<p>« ${esc(r.fichier)} » donne <b>${esc(pl(r.comptes.length, 'compte'))}</b> avec leur intitulé : ${r.comptes.length > 1 ? 'ils entreront' : 'il entrera'} au plan de ce dossier sous ces noms${dans ? `, et ${esc(pl(dans, 'ligne'))} de la balance ci-dessous ${dans > 1 ? 'les prendront' : 'le prendra'}` : ''}.</p>`
               + (r.ignorees.length ? `<p class="small" id="rf-plan-ecartees">${esc(pl(r.ignorees.length, 'ligne écartée', 'lignes écartées'))} : ${esc(r.ignorees.slice(0, 5).map(x => `ligne ${x.ligne} — ${x.motif}`).join(' ; '))}${r.ignorees.length > 5 ? '…' : ''}</p>` : '')
-              + (() => { const pr = KC.rolesDepuisPlan(r.comptes); return Object.keys(pr).length ? `<p class="mt">Les écritures que SkanFact prépare (achats, banque, TVA…) écriront ces comptes à la place des siens, et aussi celles des factures et règlements de ton client s'il te confie sa comptabilité :</p><table class="list compact" id="rf-roles"><tbody>${KC.ROLES_DU_CABINET.filter(([role]) => pr[role]).map(([role, defaut, nom]) => `<tr><td>${esc(nom)}</td><td class="muted">au lieu de <span class="mono">${esc(defaut)}</span></td><td style="width:150px"><input class="mono" data-role="${esc(role)}" value="${esc(pr[role])}" aria-label="${esc(nom)}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</tbody></table>` : ''; })()
+              + (() => { const pr = KC.rolesDepuisPlan(r.comptes); return Object.keys(pr).length ? `<p class="mt">Les écritures que SkanFact prépare (achats, banque, TVA…) écriront ces comptes à la place des siens, et aussi celles des factures et règlements de ton client s'il te confie sa comptabilité :</p><table class="list compact" id="rf-roles"><tbody>${KC.ROLES_DU_DOSSIER.filter(([role]) => pr[role]).map(([role, defaut, nom]) => `<tr><td>${esc(nom)}</td><td class="muted">au lieu de <span class="mono">${esc(defaut)}</span></td><td style="width:150px"><input class="mono" data-role="${esc(role)}" value="${esc(pr[role])}" aria-label="${esc(nom)}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</tbody></table>` : ''; })()
               + '<p class="small muted" id="rf-plan-chez">C\'est le plan du cabinet pour ce dossier. Chez ton client, rien ne change, sauf s\'il te confie sa comptabilité : ses livres, que tu tiens alors, prennent ces comptes (ses écritures déjà validées gardent les leurs).</p>';
             let rolesLus = {};
             if (!(await confirmDialog('Reprendre le plan du cabinet ?', html, `Reprendre ${pl(r.comptes.length, 'compte')}`, false, null, {
@@ -9318,8 +9321,9 @@
     return m.startsWith(an) && m > ouvert.slice(0, 7) ? `${m}-01` : ouvert;
   }
   const rangerCreditTva = (root, dossier, compte) => unSeulGeste('ranger-credit', async () => {
-    const s = livresState, c = creditsReprisDecl(s.decl).find(x => x.compte === compte);
-    if (!c || !creditARanger(c)) return;
+    const s = livresState, vu = creditsReprisDecl(s.decl).find(x => x.compte === compte);
+    if (!vu || !creditARanger(vu) || !await comptesPrets(root, dossier, ['creditTva'])) return;
+    const c = { ...vu, cible: KC.rangementDuCredit(s.livre, vu.compte, vu.montant, '').lignes[0].compte };
     const date = jourDuRangement(dossier);
     if (!await confirmDialog(`Ranger ${money(c.montant)} au ${c.cible} ?`, `<p>Une écriture au brouillard, le ${esc(fmtJour(date))} : ${esc(c.cible)} au débit, ${esc(c.compte)} au crédit. Une fois validée, ce crédit se déduit de la TVA à partir ${esc(deMois(date.slice(0, 7)))}.</p>
       <p class="small muted">À faire seulement si ce solde est bien un crédit de TVA à reporter, tel que la dernière déclaration d'avant le montre. <b>À VÉRIFIER.</b></p>`, 'Écrire au brouillard')) return;
@@ -9334,22 +9338,38 @@
       await chargerDeclaration(root, dossier);
     } catch (e) { toast(plainError(e), 'error'); }
   });
-  function fenComptesDeclaration(root, dossier) {
-    const L = livresState.livre, roles = dossier.rolesCabinet || {};
-    const plan = [...new Map((L.plan || []).filter(c => /^43/.test(c.compte)).map(c => [c.compte, c.libelle || KC.libelleDuPlan(c.compte)]))].sort((a, b) => a[0].localeCompare(b[0]));
-    modal(`<h2>Les comptes de la déclaration</h2>
-      <p class="small">Le compte que chaque case lit dans le livre ${esc(K.de(dossier.name))}, avec tous ses sous-comptes : « 4366 » lit aussi 436610 et 436620. Laisse la case <b>vide</b> pour le compte de SkanFact (en gris).</p>
+  // (1.390.395, N43) Les comptes de ce dossier, rôle par rôle (`KC.ROLES_DU_DOSSIER`) : celui que SkanFact écrit, d'où il vient,
+  // et la case pour le changer. UNE fenêtre pour tout le Cabinet : la déclaration et la paie en ouvrent leur part, et une
+  // écriture qui ne sait pas où aller ne demande que les siens, une fois (`comptesPrets`). Rend une promesse : vrai une fois
+  // les comptes enregistrés.
+  const FAMILLES_COMPTES = [['tiers', 'Clients et fournisseurs'], ['tresorerie', 'Banque, caisse et attente'], ['tva', 'La déclaration du mois'], ['paie', 'La paie'], ['biens', 'Les biens et les stocks'], ['cloture', 'La clôture']];
+  const origineDuCompte = r => (r.source === 'absent' && !r.aDemander ? `le compte de SkanFact : ton plan n'en a pas sous ${esc(r.defaut)}` : ({ choisi: 'retenu pour ce dossier', plan: 'le compte de ton plan', defaut: 'le compte de SkanFact' })[r.source])
+    || (!r.aDemander ? 'celui de chaque pièce' : `<b class="warn-text">à choisir</b> · dans ton plan : ${esc(r.candidats.slice(0, 4).join(', '))}${r.candidats.length > 4 ? '…' : ''}`);
+  function fenComptes(root, dossier, o) {
+    const L = livresState.livre, roles = dossier.rolesCabinet || {}, R = o.roles.map(([role, nom]) => { const r = KC.compteDuDossier(L, role); return { ...r, nom: nom || r.nom, aDemander: r.aDemander || !!o.requis }; });
+    const proche = new Set(R.map(r => r.defaut.slice(0, 2))), nommes = new Set(R.flatMap(r => r.candidats));
+    const plan = [...new Map((L.plan || []).filter(c => proche.has(String(c.compte).slice(0, 2)) || nommes.has(String(c.compte))).map(c => [String(c.compte), c.libelle || KC.libelleDuPlan(c.compte)]))].sort((a, b) => a[0].localeCompare(b[0]));
+    // Ce qu'on propose : le compte choisi, celui du plan ; à choisir, la banque de la fiche, ou le seul que son nom désigne.
+    // Entre plusieurs, rien : on ne devine pas.
+    const banque = String((dossier.banque || {}).compte || '');
+    const propose = r => (r.source === 'choisi' || r.source === 'plan' ? r.compte : r.role === 'banque' && banque ? banque
+      : r.source === 'absent' && r.aDemander && r.candidats.length === 1 ? r.candidats[0] : '');
+    const ligne = r => `<tr><td>${esc(r.nom)}<div class="small muted">${origineDuCompte(r)}</div></td><td style="width:170px"><input class="mono" data-role="${esc(r.role)}" list="dcc-plan" value="${esc(propose(r))}" placeholder="${esc(r.aDemander ? 'le compte' : r.compte)}" aria-label="${esc(r.nom)}" inputmode="numeric" autocomplete="off"></td></tr>`;
+    const groupes = o.groupes ? FAMILLES_COMPTES.map(([f, titre]) => [titre, R.filter(r => r.famille === f)]).filter(([, l]) => l.length) : [['', R]];
+    return new Promise(resolve => modal(`<h2>${esc(o.titre)}</h2>
+      <p class="small">${o.intro}</p>
       <datalist id="dcc-plan">${plan.map(([c, n]) => `<option value="${esc(c)}">${esc(n)}</option>`).join('')}</datalist>
-      <table class="list compact" id="dcc-t"><tbody>${KC.ROLES_DE_LA_DECLARATION.map(([role, nom]) => `<tr><td>${esc(nom)}</td><td style="width:170px"><input class="mono" data-role="${esc(role)}" list="dcc-plan" value="${esc(roles[role] || '')}" placeholder="${esc((KC.COMPTES_FISCAUX || {})[role] || '')}" aria-label="${esc(nom)}" inputmode="numeric" autocomplete="off"></td></tr>`).join('')}</tbody></table>
-      <p class="small muted mt">${dossier.manual ? 'Les écritures que SkanFact prépare pour ce dossier prennent ces comptes ; celles déjà au livre gardent les leurs.' : 'Les écritures des factures et règlements de ton client prennent aussi ces comptes ; celles déjà validées gardent les leurs.'} Ce qui va dans quelle case : <b>À VÉRIFIER</b> dans ton plan et les textes.</p>
+      <div class="lot-l-w"><table class="list compact" id="dcc-t"><tbody>${groupes.map(([titre, l]) => `${titre ? `<tr class="dc-rub"><th colspan="2">${esc(titre)}</th></tr>` : ''}${l.map(ligne).join('')}`).join('')}</tbody></table></div>
+      <p class="small muted mt">${dossier.manual ? 'Les écritures que SkanFact prépare pour ce dossier prennent ces comptes ; celles déjà au livre gardent les leurs.' : 'Les écritures des factures et règlements de ton client prennent aussi ces comptes ; celles déjà validées gardent les leurs.'} ${o.note || ''}</p>
       <div id="dcc-ranger"></div>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Enregistrer</button></div>`, (layer, close) => {
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">${esc(o.ok || 'Enregistrer')}</button></div>`, (layer, close) => {
       const ok = $('#ok', layer);
       ok.onclick = async () => {
         const neuf = { ...roles };
         for (const i of $$('[data-role]', layer)) {
           const v = i.value.replace(/\s+/g, '');
-          if (v && !/^[0-9]{3,20}$/.test(v)) return refus(i, `« ${i.value} » n'est pas un numéro de compte.`);
+          if (v && !/^[0-9]{2,20}$/.test(v)) return refus(i, `« ${i.value} » n'est pas un numéro de compte.`);
+          if (!v && o.requis) return refus(i, 'Dis quel compte de ton plan tient ce rôle : sans lui, l\'écriture ne sait pas où aller.');
           if (v) neuf[i.dataset.role] = v; else delete neuf[i.dataset.role];
         }
         // (1.390.391) Ce que ce choix ne peut pas dire se refuse sur sa case ; pour un crédit resté à la collectée, le geste qui
@@ -9366,11 +9386,72 @@
         }
         ok.disabled = true; ok.setAttribute('aria-busy', 'true');
         try {
-          S = (await api.saveDossier(dossier.id, { rolesCabinet: neuf })).state;
-          dossier.rolesCabinet = neuf; close(); toast('Les comptes de la déclaration sont enregistrés.');
-          livresState.decl = null; await chargerDeclaration(root, dossier);
+          await retenirLesComptes(dossier, neuf);
+          close(); toast(o.fait || 'Les comptes du dossier sont enregistrés.'); resolve(true);
         } catch (e) { toast(plainError(e), 'error'); ok.disabled = false; ok.removeAttribute('aria-busy'); }
       };
+    }, () => resolve(false)));
+  }
+  async function retenirLesComptes(dossier, roles) {
+    const s = livresState;
+    S = (await api.saveDossier(dossier.id, { rolesCabinet: roles })).state;
+    dossier.rolesCabinet = roles;
+    // Le livre ouvert les lit tout de suite : ses écritures au brouillard viennent de les prendre au serveur.
+    if (s.livre && s.livreEtat === 'ouvert') { const r = await api.livre(dossier.id, s.annee); if (r && r.livre) s.livre = r.livre; }
+  }
+  const fenComptesDeclaration = (root, dossier) => fenComptes(root, dossier, { titre: 'Les comptes de la déclaration', roles: KC.ROLES_DE_LA_DECLARATION, fait: 'Les comptes de la déclaration sont enregistrés.',
+    intro: `Le compte que chaque case lit dans le livre ${esc(K.de(dossier.name))}, avec tous ses sous-comptes : « 4366 » lit aussi 436610 et 436620. Laisse la case <b>vide</b> pour le compte de SkanFact (en gris).`,
+    note: 'Ce qui va dans quelle case : <b>À VÉRIFIER</b> dans ton plan et les textes.' }).then(async fait => { if (fait) { livresState.decl = null; await chargerDeclaration(root, dossier); } });
+  const fenComptesDossier = (root, dossier, famille) => fenComptes(root, dossier, { titre: famille === 'paie' ? 'Les comptes de la paie' : 'Les comptes de ce dossier', groupes: !famille,
+    roles: KC.ROLES_DU_DOSSIER.filter(r => !famille || r[3] === famille).map(r => [r[0]]),
+    intro: `Les comptes que SkanFact écrit dans le livre ${esc(K.de(dossier.name))}, et d'où ils viennent. Laisse une case <b>vide</b> pour le compte en gris.`,
+    note: 'Lequel tient quoi : <b>À VÉRIFIER</b> dans ton plan.' });
+  // Avant une écriture que SkanFact propose : ses rôles ont-ils leur compte dans ce dossier ? Ceux qui ne se demandent pas se
+  // retiennent (la paie et la caisse s'écrivent au serveur, qui ne lit que ce que la fiche a retenu) ; plusieurs comptes pour un
+  // rôle, on demande, une fois. Faux : on a renoncé, rien ne s'écrit.
+  async function comptesPrets(root, dossier, roles) {
+    const s = livresState;
+    if (!s.livre || s.dossierId && s.dossierId !== dossier.id) return true;
+    const R = roles.map(role => KC.compteDuDossier(s.livre, role)), aDemander = R.filter(r => r.source === 'plusieurs' || r.aDemander), dits = R.filter(r => !aDemander.includes(r) && r.source !== 'choisi' && r.compte !== r.defaut);
+    try { if (dits.length) await retenirLesComptes(dossier, { ...(dossier.rolesCabinet || {}), ...Object.fromEntries(dits.map(r => [r.role, r.compte])) }); }
+    catch (e) { toast(plainError(e), 'error'); return false; }
+    if (!aDemander.length) return true;
+    return fenComptes(root, dossier, { titre: aDemander.length > 1 ? 'Quels comptes, dans ce dossier ?' : 'Quel compte, dans ce dossier ?', roles: aDemander.map(r => [r.role]), requis: true, ok: 'Retenir et continuer',
+      intro: `Le plan ${esc(K.de(dossier.name))} ne dit pas où écrire ${aDemander.length > 1 ? 'ces rôles' : 'ce rôle'}. Réponds une fois : toutes les écritures suivantes ${aDemander.length > 1 ? 'les' : 'le'} prendront.`,
+      note: 'Dans le doute, demande-le au comptable : <b>À VÉRIFIER</b>.' });
+  }
+  // (1.390.395, N33 et N43) Le contrôle avant clôture : le compte de SkanFact (4366, 425…) et celui du dossier (436600, 425000…)
+  // tiennent le même rôle, face à face. Une OD au brouillard ramène le premier au second ; rien de validé ne se réécrit.
+  async function reunirLesComptes(root, dossier) {
+    const s = livresState, lire = () => KC.comptesFaceAFace(s.livre).filter(p => !p.pose);
+    if (!await comptesPrets(root, dossier, lire().map(p => p.role))) return;
+    const paires = lire();
+    if (!paires.length) { toast('Ces comptes sont réunis, ou leur écriture attend au brouillard : valide-la dans la Saisie.'); return; }
+    // Datée du premier mois encore à déposer, et jamais avant la dernière écriture de l'ancien compte : il n'a plus de solde après.
+    const du = premierJourOuvertSa(), au = String(((s.livre || {}).exercice || {}).au || `${s.annee}-12-31`), propose = [jourDuRangement(dossier), ...paires.map(p => p.dernier)].sort().pop();
+    if (du > au) { toast('L\'exercice est validé jusqu\'à son dernier jour : aucune date n\'y est plus ouverte pour cette écriture.', 'error'); return; }
+    const cote = v => (v ? `${esc(money(Math.abs(v)))} au ${v > 0 ? 'débit' : 'crédit'}` : 'rien');
+    modal(`<h2>Réunir ${paires.length > 1 ? 'ces comptes' : 'ces deux comptes'} ?</h2>
+      <p class="small">Une seule écriture au brouillard ramène chaque solde au compte de ce dossier. Rien de ce qui est validé ne se réécrit, et aucun chiffre déclaré ne change.</p>
+      <div class="scroll-x lot-l-w"><table class="list compact" id="rc-t"><thead><tr><th>Rôle</th><th>Le compte de SkanFact</th><th>Celui du dossier</th><th class="r nw">Une fois réunis</th></tr></thead><tbody>${paires.map(p => `<tr><td>${esc(p.nom)}</td>
+        <td><span class="mono">${esc(p.de)}</span><div class="small muted">${cote(p.solde)}</div></td><td><span class="mono">${esc(p.vers)}</span><div class="small muted">${cote(p.soldeVers)}</div></td><td class="r nw">${cote(KC.round3(p.solde + p.soldeVers))}</td></tr>`).join('')}</tbody></table></div>
+      <label class="field"><span>Le jour de l'écriture</span><input type="date" id="rc-jour" value="${esc(propose)}" min="${esc(du)}" max="${esc(au)}"></label>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Écrire au brouillard</button></div>`, (layer, close) => {
+      const ok = $('#ok', layer);
+      ok.onclick = () => unSeulGeste('reunir-comptes', async () => {
+        const jour = $('#rc-jour', layer).value;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(jour) || jour < du || jour > au) return refus($('#rc-jour', layer), `Choisis un jour ouvert, du ${fmtJour(du)} au ${fmtJour(au)}.`);
+        ok.disabled = true; ok.setAttribute('aria-busy', 'true');
+        try {
+          // Relu juste avant d'écrire : réunis depuis un autre poste, ils ne se réunissent pas deux fois.
+          s.livre = (await api.livre(dossier.id, s.annee)).livre || s.livre;
+          const ec = KC.ecritureDeReclassement(s.livre, lire(), jour);
+          if (ec) s.livre = (await api.saisir(dossier.id, s.annee, ec)).livre;
+          close();
+          toast(ec ? 'L\'écriture qui réunit ces comptes est au brouillard : relis-la, puis valide-la.' : 'Rien n\'a été écrit : ces comptes sont déjà réunis.');
+          s.cloture = null; drawLivres(root, dossier);
+        } catch (e) { toast(plainError(e), 'error'); ok.disabled = false; ok.removeAttribute('aria-busy'); }
+      });
     });
   }
   function vueDeclaration(dossier) {
@@ -9723,6 +9804,9 @@
         } catch (x) { toast(plainError(x), 'error'); ec.disabled = false; }
         return;
       }
+      // (1.390.395, N43) La TVA à payer va au compte de l'année, sinon à celui du plan : quand ni l'un ni l'autre ne le dit, on demande.
+      const aPayer = KC.compteDuDossier(s.livre, 'tvaAPayer');
+      if (aPayer.aDemander && Number((s.decl.cases.aDecaisser || {}).montant) && KC.compteAEcrire(s.livre, 'tvaAPayer') === aPayer.compte && !await comptesPrets(root, dossier, ['tvaAPayer'])) { ec.disabled = false; return; }
       try {
         const r = await api.ecrireDeclaration({ dossierId: dossier.id, annee: s.annee, periode: s.decl.periode });
         s.livre = r.livre;
@@ -9908,13 +9992,13 @@
     brouillard: 'Les pièces encore en brouillard', attente: 'Le compte d\'attente',
     tva: 'Les déclarations de TVA', declarations: 'Les déclarations et le livre d\'aujourd\'hui', tiers: 'La balance des tiers',
     dotations: 'Les dotations aux amortissements', amortissements: 'Le tableau d\'amortissement et le compte 28',
-    equilibre: 'L\'équilibre de la balance'
+    equilibre: 'L\'équilibre de la balance', comptes: 'Un seul compte par rôle'
   };
   // 10.14.1 (joué au guide) — un contrôle « à voir » disait quoi faire (« Valide-les », « Prépare-les
   // dans l'onglet Déclaration ») sans porter le geste : un débutant ne sait pas où est l'écran nommé.
   // Chaque contrôle mène à l'écran où il se règle (7.15.0 : ce qu'un écran nomme, il l'ouvre).
   const GESTE_CONTROLE = {
-    brouillard: ['saisie', 'Voir le brouillard', 'sa-brouillard'], attente: ['', 'Imputer…'],
+    brouillard: ['saisie', 'Voir le brouillard', 'sa-brouillard'], attente: ['', 'Imputer…'], comptes: ['', 'Les réunir…'],
     tva: ['declaration', 'Préparer la déclaration'], declarations: ['declaration', 'Ouvrir la déclaration'],
     tiers: ['balance', 'Ouvrir la balance'], dotations: ['immobilisations', 'Passer les dotations'],
     amortissements: ['immobilisations', 'Ouvrir les biens'], equilibre: ['balance', 'Ouvrir la balance']
@@ -10119,6 +10203,7 @@
     // la grille de saisie, hors de l'écran à l'arrivée.
     $$('[data-ctrl]', el).forEach(b => { b.onclick = () => {
       if (b.dataset.ctrl === 'attente') return imputerLesAttentes(root, dossier);
+      if (b.dataset.ctrl === 'comptes') return reunirLesComptes(root, dossier);
       const [onglet, , panneau] = GESTE_CONTROLE[b.dataset.ctrl];
       if (panneau) pageFocus = panneau;
       allerSousOnglet(root, dossier, onglet);
@@ -10187,6 +10272,7 @@
         `<p id="cl-suivant-avant">L'exercice ${esc(String(s.annee))} n'est pas fini (il va jusqu'au ${esc(fmtJour(finEx))}) : les à-nouveaux posés aujourd'hui reprennent ses soldes <b>d'aujourd'hui</b>. Ils se poseront au brouillard, et seront à refaire une fois ${esc(String(s.annee))} clôturé — le même bouton s'en charge.</p>`,
         `Ouvrir ${Number(s.annee) + 1}`, false, 'Pas maintenant')) return;
       su.disabled = true;
+      if (!await comptesPrets(root, dossier, ['resultat'])) { su.disabled = false; return; }
       try {
         const r = await api.ouvrirSuivant({ dossierId: dossier.id, annee: s.annee });
         exerciceConnu(r.annee);
@@ -10781,7 +10867,7 @@
           { icon: c.revu ? 'non' : 'oui', label: c.revu ? 'Retirer ma signature' : 'Signer ce compte', cle: c.revu ? 'retirer-signature' : 'signer-compte',
             hint: c.revu ? `${['Revu', c.revuPar ? 'par ' + c.revuPar : '', c.revuLe ? 'le ' + fmtJour(KC.jourDeLInstant(c.revuLe)) : ''].filter(Boolean).join(' ')} ; le compte redeviendra « à revoir ».` : 'Je l\'ai revu : il est juste.',
             run: () => signer(id, !c.revu) },
-          ...(/^471/.test(id) && !lectureSeuleLivre() ? [{ icon: 'modifier', label: 'Imputer ce qui attend…', hint: 'Dire où va chaque ligne : une écriture au brouillard la sort du compte d\'attente.', run: () => imputerLesAttentes(root, dossier) }] : []),
+          ...(litRoleCl(livresState.livre, 'attente')(id) && !lectureSeuleLivre() ? [{ icon: 'modifier', label: 'Imputer ce qui attend…', hint: 'Dire où va chaque ligne : une écriture au brouillard la sort du compte d\'attente.', run: () => imputerLesAttentes(root, dossier) }] : []),
           // (1.388.3, issue 9, CABDECLARER-6) De la feuille maîtresse aux lignes du compte : le grand livre de CE compte, sur la
           // période révisée, d'où une ligne ouvre son écriture et sa pièce. `allerSousOnglet` pousse l'adresse : « ← » ramène ici.
           { icon: 'loupe', label: 'Voir son grand livre', cle: 'voir-grand-livre', hint: 'Les lignes de ce compte sur la période révisée ; une ligne ouvre son écriture.',
@@ -11524,9 +11610,9 @@
         let y = { ...x, date: dateEntreeIm(x) };
         // (1.390.112, revue du 30/11, CABPAIE-14) Un bien acquis dans l'exercice, sans facture d'achat saisie : on demande QUI
         // l'a payé, au lieu de créditer le report à nouveau (qui ne l'a jamais payé). L'aperçu suit le choix.
-        const roleIm = r => String(((livresState.livre || {}).plan || []).find(c => c.role === r)?.compte || '');
-        const contreparties = x.aChoisir ? [['404', 'Le fournisseur, pas encore payé (404)'], [roleIm('banque') || '532', `La banque, déjà payé (${roleIm('banque') || '532'})`],
-          [roleIm('caisse') || '54', `La caisse, payé en espèces (${roleIm('caisse') || '54'})`], ['455', 'L\'associé, de sa poche (455)']] : [];
+        const roleIm = r => compteRoleCl(livresState.livre, r), auPlanIm = c => compteAuPlan(livresState.livre, c);
+        const contreparties = x.aChoisir ? [[auPlanIm('404'), `Le fournisseur, pas encore payé (${auPlanIm('404')})`], [roleIm('banque'), `La banque, déjà payé (${roleIm('banque')})`],
+          [roleIm('caisse'), `La caisse, payé en espèces (${roleIm('caisse')})`], [auPlanIm('455'), `L'associé, de sa poche (${auPlanIm('455')})`]] : [];
         const avecContre = c => ({ ...y, lignes: y.lignes.map((l, i) => i === y.lignes.length - 1 && x.aChoisir ? { ...l, compte: c } : l) });
         const question = confirmDialog(`Passer l'entrée de « ${x.bien} » ?`, `${y.date !== x.date ? `<p class="small">Mis en service le ${esc(fmtJour(x.date))} ; la période est validée jusqu'au ${esc(fmtJour(valideIm()))} : l'entrée s'écrit au premier jour ouvert.</p>` : ''}${x.aChoisir ? `<label class="field"><span>Qui l'a payé ? ${info('im.entree.contre')}</span><select id="im-ent-c">${contreparties.map(([c, t]) => `<option value="${esc(c)}">${esc(t)}</option>`).join('')}</select></label>
           <p class="small muted">Acheté dans l'exercice : ce n'est pas une reprise, le report à nouveau ne l'a pas payé.</p>` : ''}<div id="im-ent-ap">${apercuEcrituresIm([y])}</div><p class="small muted">Au brouillard : elle se relit et se valide dans la Saisie.</p>`, 'Passer l\'entrée');
@@ -11546,6 +11632,8 @@
     if (ec) ec.onclick = async () => {
       // (1.387.1, issue 10, CABPAIE-17) Un clic écrivait tout sans rien montrer : la liste d'abord, puis le geste.
       const aPasser = (s.immo.aEcrire || []);
+      const rolesIm = [aPasser.some(e => e.genre === 'dotation') && 'dotations', aPasser.some(e => e.genre === 'cession') && 'vncCedee'].filter(Boolean);
+      if (rolesIm.length && !await comptesPrets(root, dossier, rolesIm)) return;
       if (aPasser.length && !await confirmDialog(`Passer ${pl(aPasser.length, 'écriture', 'écritures')} au brouillard ?`, `${apercuEcrituresIm(aPasser)}<p class="small muted">Au brouillard : elles se relisent et se valident dans la Saisie.</p>`, 'Les passer')) return;
       ec.disabled = true;
       try {
@@ -11643,7 +11731,7 @@
         <label class="field">${lbl('Compte d\'amortissement', 'im.compteAmort')}
           <input name="compteAmort" value="${esc(amortInitial)}" list="im-c1"></label>
         <label class="field">${lbl('Compte de dotation', 'im.compteDotation')}
-          <input name="compteDotation" value="${esc(f.compteDotation || '681')}" list="im-c2"><datalist id="im-c2">${dl('6').map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
+          <input name="compteDotation" value="${esc(f.compteDotation || compteRoleCl(s.livre, 'dotations'))}" list="im-c2"><datalist id="im-c2">${dl('6').map(c => `<option value="${esc(c)}">`).join('')}</datalist></label>
         <label class="field">${lbl('Subvention reçue (DT)', 'im.subvention')}
           <input name="subvention" class="num montant" inputmode="decimal" placeholder="0,000" value="${esc(montantChamp(f.subvention && f.subvention.montant))}">
           <span class="champ-note" id="im-sub-n">${esc(KC.IMMO_A_VERIFIER.subvention)}</span></label>

@@ -2298,6 +2298,23 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
 
+**Un seul compte par rôle** (1.390.396)
+- Un dossier au plan repris tient 425000, 432100, 453100, 541000 ; SkanFact y écrivait 425, 4321, 4531, 54. Les deux
+  restaient face à face, et le bilan comptait la même somme de chaque côté. Tout ce que SkanFact écrit (la paie, l'avance, la
+  déclaration, la banque, les biens, la clôture) suit **une seule règle** (`KC.compteDuDossier`, la liste `KC.ROLES_DU_DOSSIER`) :
+  le compte que le cabinet a choisi ; sinon le compte du plan quand il n'y en a **qu'un** sous la racine (ou son compte général) ;
+  **plusieurs, on demande** une fois et on retient (`rolesCabinet`) ; **aucun, la racine**, sans question. Un compte que son seul
+  nom désigne (437100 « TFP et FOPROLOS à payer », qui n'est pas sous 4335) se propose dans la même question.
+- **La question vient avant l'écriture** (`comptesPrets`), jamais après ; y renoncer n'écrit rien. Les comptes se voient et se
+  changent dans ⋯ « Les comptes du dossier… » et dans le paramétrage de la paie, avec d'où vient chacun. La paie s'écrit au
+  serveur, qui ne lit que les comptes retenus (`ROLES_DU_CABINET`, la même liste) : ceux que le plan dit se retiennent au
+  premier geste. Chez un client relié qui fait sa paie, le paramétrage dit « à enregistrer ».
+- **Lire** un rôle prend aussi ce que SkanFact avait écrit à sa racine (`KC.lecteurDuRole`) : aucun mois déclaré ne change.
+- **Ce qui était déjà écrit** ne se réécrit pas. La clôture nomme les rôles tenus par deux comptes et ce que le bilan compte de
+  trop ; « Les réunir… » pose **une** écriture au brouillard qui ramène chaque solde, datée du premier mois encore à déposer.
+  Elle n'est ni une TVA, ni une retenue, ni un complément. Tenu par un tirage qui joue la même année sur le plan repris et sur
+  celui de SkanFact (`tests/moteur/comptes-du-dossier-1390-396.test.ts`) : mêmes soldes, rôle par rôle, au millime.
+
 **Une écriture, une seule fois**
 - Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
   tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.

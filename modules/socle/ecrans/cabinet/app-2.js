@@ -172,6 +172,7 @@
     const ec = $('#iv-ecrire', el);
     if (ec) ec.onclick = async () => {
       ec.disabled = true;
+      if (!await comptesPrets(root, dossier, ['stocks', 'variationStocks'])) { ec.disabled = false; return; }
       try {
         const r = await api.ecrireVariationStock({ dossierId: dossier.id, annee: s.annee });
         // (1.357.0) Le message vient APRÈS le rechargement : avant, un clic rapide sur « Saisir l'inventaire… » ouvrait une
@@ -1387,6 +1388,12 @@
       const rg = reglementBq(R, sel);
       if (rg) {
         if (rg.ecart) { toast(`Les pièces cochées ne font pas la ligne (écart ${money(rg.ecart)}) : coche ce que la ligne paie.`, 'error'); return; }
+        // (1.390.395, N43) La retenue de ce règlement va au compte de CE dossier : quand son plan ne le dit pas, on le demande.
+        const roleRs = Number(l.montant) > 0 ? 'rsSubie' : 'rsOperee';
+        if (rg.retenue) {
+          if (!await comptesPrets(root, dossier, [roleRs])) return;
+          rg.ec.lignes[rg.ec.lignes.length - 1].compte = compteRoleCl(livresState.livre, roleRs);
+        }
         let fait = null;
         return gesteBanque(root, dossier, R, l.id, async () => { fait = await reglerBq(dossier, R, l, rg, rg.lettrable); return fait.msg; },
           rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));
@@ -1594,12 +1601,14 @@
   // Au compte d'attente : une écriture au brouillard 532 / 471, rapprochée ; elle se régularisera de la réponse. Ce qui
   // part au 471 se DEMANDE avant (un compte d'attente qu'on remplit sans le dire, personne ne le solde).
   async function mettreEnAttenteBq(root, dossier, R, l) {
+    if (!await comptesPrets(root, dossier, ['attente'])) return;
+    const c471 = compteRoleCl(livresState.livre, 'attente');
     const ok = await confirmDialog(`Mettre ${money(l.montant)} au compte d'attente ?`,
-      `« ${l.libelle || 'Ligne du relevé'} » du ${fmtJour(l.date)} s'écrit au brouillard en 471 (compte d'attente), rapprochée du relevé. Elle reste à régulariser quand on saura ce que c'est : la révision la montrera tant que le 471 n'est pas soldé.`,
-      'Mettre au 471');
+      `« ${l.libelle || 'Ligne du relevé'} » du ${fmtJour(l.date)} s'écrit au brouillard en ${esc(c471)} (compte d'attente), rapprochée du relevé. Elle reste à régulariser quand on saura ce que c'est : la révision la montrera tant que le ${esc(c471)} n'est pas soldé.`,
+      `Mettre au ${c471}`);
     if (!ok) return;
     let ecrite = '';
-    return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, '471', `${l.libelle || 'Mouvement bancaire'} · en attente`); return 'Au compte d\'attente (471), au brouillard, et rapprochée.'; },
+    return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, c471, `${l.libelle || 'Mouvement bancaire'} · en attente`); return `Au compte d'attente (${c471}), au brouillard, et rapprochée.`; },
       () => defaireEcriteBq(dossier, R, l.id, ecrite));
   }
   // Les écritures du livre pas encore passées en banque : les chèques émis, les virements en route.
@@ -2813,7 +2822,7 @@
   // garde pas — sinon son libellé ment au livre-journal, au lettrage et à l'export.
   const SUFFIXE_ATTENTE = / · en attente$/;
   const ecritureSaisie = p => {
-    const lignes = lignesReelles(p), reste471 = lignes.some(l => /^471/.test(l.compte));
+    const lignes = lignesReelles(p), reste471 = lignes.some(l => litRoleCl(livresState.livre, 'attente')(l.compte));
     const net = t => (reste471 ? String(t || '') : String(t || '').replace(SUFFIXE_ATTENTE, ''));
     return {
       date: p.date, journal: p.journal, piece: p.piece, libelle: net(p.libelle),
@@ -3852,8 +3861,9 @@
     // (S4) Le même fournisseur, le même numéro : déjà au livre, on le dit avant d'écrire.
     if (!await pasDejaAuLivreSx({ four: f.four, numero: f.numero || f.piece, ttc: E.ttc, date: f.date, avoir: f.avoir })) return;
     if (!await confirmerEcartsSx(fichierSx(x).nom, ecartsLuSx(x.lu, { total: f.devise ? null : E.ttc / 1000, tva: f.devise ? null : E.tva, ...numerosFicheSx(f), noms: f.four || '' }), restesPiedSx(f))) { const c = $('#sx-ttc'); if (c) c.focus(); return; }
-    const ok = el && $$('#sx-ok, #sx-ok-valider', el); if (ok) ok.forEach(b => { b.disabled = true; });
     const banque = !f.devise && !f.avoir && f.paye ? ligneBanqueSx(E.ttc, f.date) : null;
+    if (!banque && f.especes && !f.devise && !f.avoir && !await comptesPrets(root, dossier, ['caisse'])) return;
+    const ok = el && $$('#sx-ok, #sx-ok-valider', el); if (ok) ok.forEach(b => { b.disabled = true; });
     try {
       const res = await api.saisir(dossier.id, s.annee, { date: f.date, journal: f.journal, piece: String(f.piece || '').trim(), libelle: E.lib, source: 'saisie', pieceJointe: null, lignes: versLeLivreSx(E.lignes) });
       s.livre = res.livre;
@@ -4399,7 +4409,7 @@
   // (1.212.0) Une écriture qui passe par le compte d'attente (471) : ce qu'elle est reste à éclaircir.
   // (1.221.0) L'imputation qui SOLDE le 471 d'après la réponse du client (« Imputation : … », 1.180.0) n'y attend rien :
   // elle ne se décrit pas comme une écriture qui reste au compte d'attente.
-  const attenteBl = e => !/^Imputation\b/.test(String(e.libelle || '')) && (e.lignes || []).some(l => /^471/.test(String(l.compte || '')) && (Number(l.debit) || Number(l.credit)));
+  const attenteBl = e => !/^Imputation\b/.test(String(e.libelle || '')) && (e.lignes || []).some(l => litRoleCl(livresState.livre, 'attente')(l.compte) && (Number(l.debit) || Number(l.credit)));
   // Les périmètres qu'un lot peut valider, déduits du brouillard : par journal, puis par mois.
   function lotsDuBrouillard(brouillards) {
     const parJ = {}, parM = {};
@@ -5064,7 +5074,7 @@
   function direCeQueCest(root, dossier, e) {
     if (saisieState.dossierId && saisieState.dossierId !== dossier.id && pieceEnCours(saisieState.piece)) saisieState.enAttente[saisieState.dossierId] = saisieState.piece;
     const p = pieceDepuis(e);
-    const i = p.lignes.findIndex(l => /^471/.test(String(l.compte || '')));
+    const i = p.lignes.findIndex(l => litRoleCl(livresState.livre, 'attente')(l.compte));
     saisieState.dossierId = dossier.id;
     saisieState.piece = p;
     montrerLaGrille();
@@ -6467,7 +6477,7 @@
   // que le plan tient, 681).
   const ficheDuBienColle = x => { const compte = x.compte || KC.compteDeFamille(x.famille) || '22';
     return { libelle: x.libelle, famille: x.famille, dateMiseEnService: x.dateMiseEnService, dateAcquisition: x.dateAcquisition, valeur: x.valeur, residuelle: 0,
-      duree: x.duree, methode: 'lineaire', compte, compteAmort: x.compteAmort || compteAmortDe(livresState.livre, compte), compteDotation: x.compteDotation || '681' }; };
+      duree: x.duree, methode: 'lineaire', compte, compteAmort: x.compteAmort || compteAmortDe(livresState.livre, compte), compteDotation: x.compteDotation || compteRoleCl(livresState.livre, 'dotations') }; };
   function collerDossiersForm(peut) {
     let change = () => false;
     modal(

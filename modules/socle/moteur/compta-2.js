@@ -174,7 +174,7 @@
     natureDeCompte, livreVide, exerciceDeReprise, assurerCompte,
     ajouterEcriture, validerEcriture, contrepasser,
     lettrer, lignesDuTiers, delettrer, prochaineLettre, lignesDuLivre,
-    balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, detailParTiers, planDepuisRangees, poserPlanCabinet, cumulAvantMission, rolesDepuisPlan, ROLES_DU_CABINET, estAuPlan, nommerSousCompte, comptesDeLEcriture,
+    balanceDepuisCsv, ouvertureDepuisBalance, repriseDepuisBalance, detailParTiers, planDepuisRangees, poserPlanCabinet, cumulAvantMission, rolesDepuisPlan, ROLES_DU_DOSSIER, compteDuDossier, lecteurDuRole, comptesFaceAFace, ecritureDeReclassement, estAuPlan, nommerSousCompte, comptesDeLEcriture,
     // La saisie (9.3.0)
     premierDuMoisSuivant, ajouterMoisIso, sansAccents, soldeDeLignes, comptesQuiCorrespondent, comptesProposables, MOTS_COURANTS, motsCourantsDe,
     modifierEcriture, supprimerEcriture, analyserImportEcritures, lireFichierTexte, texteDeClasseur, rangeesDeTexte, separateurCsv, validerLot, extourner, chercherEcritures, ceQuePorte,
