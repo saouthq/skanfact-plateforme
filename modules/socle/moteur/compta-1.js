@@ -2890,7 +2890,12 @@
         // (1.390.289) Une facture rouverte par l'à-nouveau se nomme par SON numéro (« Agence Ulysse — K-2512-131 du 09/12/2025 »),
         // pas par celui de la pièce d'à-nouveaux que portent toutes ses voisines.
         const rouverte = txt(e.journal) === 'AN' ? /—\s*(\S+)\s+du\s+\d\d\/\d\d\/\d{4}$/.exec(txt(l.libelle)) : null;
-        groupes.get(k).push({ ecritureId: e.id, ligne: i, date: txt(e.date), piece: rouverte ? rouverte[1] : txt(e.piece), libelle: txt(l.libelle) || txt(e.libelle), journal: txt(e.journal),
+        // (1.390.394, N45) Un AVOIR n'est pas un règlement : il ne passe pas par la banque, et sa contrepartie est une charge, un
+        // produit ou un bien. Il se coche avec la facture qu'il diminue ; déduit d'office de la plus ancienne, il la disait
+        // « déjà payée en partie », et la ligne qui payait une autre facture moins cet avoir ne trouvait rien.
+        const comptesE = (e.lignes || []).map(x => txt(x.compte)), regle = comptesE.some(c => /^5/.test(c));
+        const avoir = !regle && txt(e.journal) !== 'AN' && Math.sign(m) !== sens && comptesE.some(c => /^[2367]/.test(c));
+        groupes.get(k).push({ avoir, regle, ecritureId: e.id, ligne: i, date: txt(e.date), piece: rouverte ? rouverte[1] : txt(e.piece), libelle: txt(l.libelle) || txt(e.libelle), journal: txt(e.journal),
           statut: e.statut, compte, tiers, montant: m, seule: round3(surCompte[compte] - m) === 0 });
       });
     });
@@ -2908,12 +2913,16 @@
     (livre.ecritures || []).forEach(e => { if ((e.lignes || []).some(l => txt(l.compte).startsWith(prefixe) && Math.sign(num(l.debit) - num(l.credit)) === sens)) connues.add(txt(e.piece)); });
     const nomNu = t => sansAccents(txt(t).toLowerCase());
     groupes.forEach((lignes, groupe) => lignes.forEach(x => {
+      if (x.avoir) return;
+      // Un avoir compté dans un règlement (« lettre AV-12 », de son côté) n'est pas une facture : il est consommé.
+      const rendu = x.regle && Math.sign(x.montant) === sens ? / lettre (\S+)/.exec(x.libelle) : null, av = rendu && lignes.find(y => y.avoir && y.piece === rendu[1] && !y.pris);
+      if (av) { av.pris = true; x.rendu = true; return; }
       if (Math.sign(x.montant) === sens) { parPiece.set(x.piece, (parPiece.get(x.piece) || new Set()).add(nomNu(x.tiers))); return; }
       const m = / lettre (\S+)/.exec(x.libelle);
       if (m) { x.nomme = true; nommes.push({ groupe, piece: m[1], tiers: nomNu(x.tiers), reste: Math.round(Math.abs(x.montant) * 1000) }); }
     }));
     const payeParNom = new Map();
-    const payer = admet => groupes.forEach(lignes => lignes.filter(x => Math.sign(x.montant) === sens)
+    const payer = admet => groupes.forEach(lignes => lignes.filter(x => Math.sign(x.montant) === sens && !x.rendu)
       .sort((a, b) => a.date.localeCompare(b.date)).forEach(f => nommes.filter(n => n.reste && n.piece === f.piece && admet(n, f)).forEach(n => {
         const pris = Math.min(n.reste, Math.round(Math.abs(f.montant) * 1000) - (payeParNom.get(f) || 0));
         n.reste -= pris; payeParNom.set(f, (payeParNom.get(f) || 0) + pris);
@@ -2921,8 +2930,9 @@
     payer((n, f) => n.tiers === nomNu(f.tiers));
     payer((n, f) => !n.tiers || !f.tiers || parPiece.get(f.piece).size === 1);
     groupes.forEach((lignes, groupe) => {
-      const factures = lignes.filter(x => Math.sign(x.montant) === sens).sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
-      let couvert = Math.round(Math.abs(lignes.filter(x => Math.sign(x.montant) !== sens && !x.nomme).reduce((s, x) => s + x.montant, 0)) * 1000);
+      const factures = lignes.filter(x => Math.sign(x.montant) === sens && !x.rendu).sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
+      const avoirs = lignes.filter(x => x.avoir && !x.pris);
+      let couvert = Math.round(Math.abs(lignes.filter(x => Math.sign(x.montant) !== sens && !x.nomme && !x.avoir).reduce((s, x) => s + x.montant, 0)) * 1000);
       if (groupe.split('|')[1]) couvert += nommes.filter(n => n.groupe === groupe && !connues.has(n.piece)).reduce((t, n) => t + n.reste, 0);
       factures.forEach(f => {
         let due = Math.round(Math.abs(f.montant) * 1000);
@@ -2931,8 +2941,13 @@
         const pris = Math.min(due, couvert);
         couvert -= pris;
         if (due - pris <= 0) return;
+        // Annulée par un avoir du même montant, ou payée net de son avoir sans que rien ne le nomme : ce qui lui reste est
+        // l'avoir, au millime. Les deux sont soldés.
+        const av = avoirs.find(a => !a.pris && Math.round(Math.abs(a.montant) * 1000) === due - pris);
+        if (av) { av.pris = true; return; }
         out.push({ ...f, reste: sens * (due - pris) / 1000, entiere: pris === 0 && !parNom });
       });
+      avoirs.filter(a => !a.pris).forEach(a => out.push({ ...a, reste: a.montant, entiere: true }));
     });
     return out.sort((a, b) => b.date.localeCompare(a.date) || a.piece.localeCompare(b.piece));
   }
@@ -3035,10 +3050,24 @@
     const ligne = Math.round(Math.abs(num(montantLigne)) * 1000);
     if (!(pieces || []).length || !(ligne < total)) return null;
     for (const t of T) {
-      const rs = (pieces || []).reduce((s, p) => s + Math.round(Math.abs(num(p.reste)) * 1000 * t / 100), 0);
+      // Un avoir retire sa part de la retenue, comme il retire son montant.
+      const rs = Math.abs((pieces || []).reduce((s, p) => s + Math.sign(num(p.reste)) * Math.round(Math.abs(num(p.reste)) * 1000 * t / 100), 0));
       if (rs && total - rs === ligne) return { taux: t, montant: rs / 1000 };
     }
     return null;
+  }
+
+  // (1.390.394, N45) La ligne paie MOINS que les pièces cochées, sans retenue qui l'explique : un acompte. Les plus anciennes
+  // sont payées en entier, la plus récente en partie, et `du` dit ce qui lui reste. Rien quand la ligne ne va pas jusqu'à elle
+  // (une facture de trop est cochée), ni quand la ligne paie plus que ses pièces.
+  function reglementPartiel(pieces, montantLigne) {
+    const ms = v => Math.round(num(v) * 1000), total = (pieces || []).reduce((s, p) => s + ms(p.reste), 0), m = ms(montantLigne);
+    const manque = Math.abs(total) - Math.abs(m);
+    const factures = (pieces || []).filter(p => !p.avoir).sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
+    const last = factures[factures.length - 1];
+    if (!m || !last || Math.sign(total) !== Math.sign(m) || manque <= 0 || manque >= Math.abs(ms(last.reste))) return null;
+    const sens = Math.sign(m);
+    return { piece: last, du: manque / 1000, pieces: pieces.map(p => (p === last ? { ...p, reste: sens * (Math.abs(ms(p.reste)) - manque) / 1000 } : p)) };
   }
 
   // Ce qui, parmi les pièces ouvertes, répond d'une ligne de relevé, et pourquoi : une pièce du même montant (`meme`),
@@ -3058,9 +3087,10 @@
     // Le TIERS d'une pièce, sinon son libellé : « Facture STEG » partagerait « facture » avec toute ligne qui le dit.
     const nomDe = p => p.tiers || p.libelle;
     const mots = p => motsCommuns(nomDe(p), l.libelle);
-    const meme = ouvertes.filter(p => round3(p.reste - m) === 0);
+    const factures = ouvertes.filter(p => !p.avoir);
+    const meme = factures.filter(p => round3(p.reste - m) === 0);
     const net = [];
-    ouvertes.forEach(p => { const r = retenueDeReglement([p], m, o.taux); if (r) net.push({ ...p, retenue: r }); });
+    factures.forEach(p => { const r = retenueDeReglement([p], m, o.taux); if (r) net.push({ ...p, retenue: r }); });
     // Le tiers que la banque nomme départage deux pièces du même montant (comme le rapprochement : STRICTEMENT plus de
     // mots communs que toutes les autres).
     const departage = liste => {
@@ -3073,7 +3103,7 @@
     let remise = null;
     if (!meme.length && !net.length) {
       // Deux à quatre pièces parmi les vingt plus récentes : au-delà, la combinaison qui tombe juste ne prouve plus rien.
-      const C = ouvertes.slice(0, 20).map(p => ({ p, v: Math.round(Math.abs(p.reste) * 1000) }));
+      const C = factures.slice(0, 20).map(p => ({ p, v: Math.round(Math.abs(p.reste) * 1000) }));
       const cible = Math.round(Math.abs(m) * 1000);
       const trouvees = [];
       const chercher = (debut, pris, somme) => {
@@ -3083,6 +3113,18 @@
         for (let i = debut; i < C.length; i++) { pris.push(C[i].p); chercher(i + 1, pris, somme + C[i].v); pris.pop(); }
       };
       chercher(0, [], 0);
+      // (1.390.394, N45) Des factures moins un avoir du MÊME tiers : un avoir, et une à trois de ses factures.
+      const nu = p => `${p.compte}|${sansAccents(p.tiers.toLowerCase())}`;
+      ouvertes.filter(p => p.avoir).slice(0, 20).forEach(a => {
+        const siennes = factures.filter(p => nu(p) === nu(a)).slice(0, 20), but = cible + Math.round(Math.abs(a.reste) * 1000);
+        const avecLui = (debut, pris, somme) => {
+          if (trouvees.length > 1) return;
+          if (pris.length && somme === but) { trouvees.push([...pris, a]); return; }
+          if (pris.length === 3 || somme >= but) return;
+          for (let i = debut; i < siennes.length; i++) { pris.push(siennes[i]); avecLui(i + 1, pris, somme + Math.round(Math.abs(siennes[i].reste) * 1000)); pris.pop(); }
+        };
+        avecLui(0, [], 0);
+      });
       // Du plus ancien au plus récent : l'ordre où on les lit sur le bordereau de remise.
       if (trouvees.length === 1) remise = trouvees[0].slice().sort((a, b) => a.date.localeCompare(b.date) || a.piece.localeCompare(b.piece));
     }
@@ -3093,7 +3135,7 @@
     const mot = p => { const A = motsDe(l.libelle); const B = motsDe(nomDe(p)); const c = A.find(x => B.includes(x)); return c ? `« ${c.toUpperCase()} »` : ''; };
     const pourquoi = un ? ['même montant', refDans(l.libelle, un.piece) ? `réf. ${un.piece} au libellé` : mot(un), seuleNonReglee && un.tiers ? 'la seule non réglée' : ''].filter(Boolean).join(' · ')
       : unNet ? `net de sa retenue ${fmtMontant(unNet.retenue.montant)}${m > 0 ? ' · certificat à demander' : ' · certificat à remettre'}`
-        : remise ? `${remise.length} pièces : leur somme fait la ligne` : '';
+        : remise ? (remise.some(p => p.avoir) ? 'moins l\'avoir, au millime' : `${remise.length} pièces : leur somme fait la ligne`) : '';
     // `duTiers` : les pièces ouvertes du tiers que la banque nomme, montrées en face même quand rien ne tombe juste.
     const duTiers = ouvertes.filter(p => mots(p) > 0);
     return { ouvertes, meme, net, remise, proposees, pourquoi, retenue: unNet ? unNet.retenue : null, duTiers };
@@ -3112,9 +3154,10 @@
     const rs = o.retenue && num(o.retenue.montant) > 0 ? round3(num(o.retenue.montant)) : 0;
     const lignes = [{ compte: txt(o.compte), libelle: lib, debit: m > 0 ? Math.abs(m) : 0, credit: m < 0 ? Math.abs(m) : 0 }];
     (pieces || []).forEach(p => {
-      const v = round3(Math.abs(num(p.reste)));
+      // (1.390.394, N45) Un avoir compté dans le règlement se solde de l'autre côté.
+      const v = round3(Math.abs(num(p.reste))), auDebit = num(p.reste) < 0;
       lignes.push({ compte: txt(p.compte), tiers: txt(p.tiers), libelle: [txt(p.tiers), p.piece ? `lettre ${txt(p.piece)}` : ''].filter(Boolean).join(' · ') || lib,
-        debit: m < 0 ? v : 0, credit: m > 0 ? v : 0 });
+        debit: auDebit ? v : 0, credit: auDebit ? 0 : v });
     });
     if (rs) {
       // (1.390.385, N24) Aux comptes de retenue du DOSSIER quand on les donne : sinon deux comptes portaient la même chose.

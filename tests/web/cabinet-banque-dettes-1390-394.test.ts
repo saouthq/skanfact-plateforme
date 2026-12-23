@@ -113,13 +113,16 @@ describe('1.390.394 : la Banque du Cabinet reconnaît ce que le livre doit', () 
     await f.locator('.bf-pm').fill('1234,567');
     await f.locator('#ok').click();
     // Une part qui prend tout : la fenêtre refuse, sur sa case, au lieu d'écrire une ligne à zéro.
-    await expect.poll(() => f.innerText().then(net)).toContain('il ne reste rien pour le 162');
+    await expect.poll(() => p.locator('#toast').innerText().then(net)).toContain('il ne reste rien pour le 162');
+    expect(await f.locator('.bf-pm').getAttribute('aria-invalid')).toBe('true');
     await f.locator('.bf-pm').fill('234,117');
     expect(net(await f.locator('#bf-reste').innerText())).toBe('La première contrepartie prend le reste : 1 000,450 DT.');
     expect(await f.locator('[name=tva]').isVisible()).toBe(false);
     await photo(p, 'cab-dette-pret');
     await f.locator('#ok').click();
-    await expect.poll(g.annonce, { timeout: 15_000 }).toMatch(/brouillard créé aux comptes 162, 651 et rapproché/);
+    await expect.poll(() => f.locator('#bf-err').innerText({ timeout: 500 }).then(net, () => 'fermée'), { timeout: 15_000 }).toBe('fermée');
+    // C'était la dernière ligne : le relevé entier est rapproché.
+    await expect.poll(() => p.locator('.bq-fini2').innerText({ timeout: 500 }).then(net, () => ''), { timeout: 15_000 }).toContain('Février 2025 est rapproché');
     expect(await banque()).toEqual([versement, '2025-02-05 | 532 0.000/1234.567 | 162 1000.450/0.000 | 651 234.117/0.000', paiement]);
 
     // ── La Paie de janvier le dit.
@@ -137,13 +140,16 @@ describe('1.390.394 : la Banque du Cabinet reconnaît ce que le livre doit', () 
     const a = await b.artisan([['accounts', { id: 'biat', name: 'BIAT', kind: 'banque', opening: 0, openingDate: jour(-90), isDefault: true }], ...liste.map((x): [string, Record<string, unknown>] => ['employees', x.salarie]), ...liste.map((x): [string, Record<string, unknown>] => ['payslips', x.bulletin])]);
     const cab = await b.comptable(a, true, ['comptabilite', 'paie']);
     const nets = total(liste, (c) => c.net);
+    expect((await b.api('PUT', `/cabinets/${cab.cabinet}/fiches/${a.ent}`, cab.jeton, { contenu: { contact: 'Olfa' }, revision: null })).motif).toBeUndefined();
     expect((await releve(a.ent, cab.jeton, Number(le.slice(0, 4)), [[le, 'VIR MASSE 0099', -nets]])).motif).toBeUndefined();
     const { cx, p, erreurs } = await ouvrir(cab, `#/dossier/${a.ent}/comptabilite/banque/${le.slice(0, 4)}`);
     const g = gestes(p);
     await expect.poll(() => g.groupe('VIR MASSE'), { timeout: 15_000 }).toBe('dec');
     await g.choisir('VIR MASSE');
-    expect(net(await p.locator('#bq-dette-dit').innerText())).toMatch(/^Ce sont les salaires (de |d')\S+ \d{4}, que .+ n'a pas notés payés dans SkanFact\. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois\.$/);
-    expect(await g.principal()).toMatch(/^Demander /);
+    expect(net(await p.locator('#bq-dette-dit').innerText())).toMatch(/^Ce sont les salaires (de |d')\S+ \d{4}, qu'Olfa n'a pas notés payés dans SkanFact\. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois\.$/);
+    expect(await g.principal()).toBe('Demander à Olfa Entrée');
+    // (N47) Devant une voyelle, l'élision : « En attente d'Olfa ».
+    expect(net(await p.locator('.bq-f').innerText())).toContain('En attente d\'Olfa');
     expect(erreurs).toEqual([]);
     await cx.close();
   }, 120_000);

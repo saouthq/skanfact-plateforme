@@ -508,7 +508,7 @@
   const pieceBq = e => (e ? String(e.piece || '').trim() || `${e.journal || ''} du ${fmtJour(e.date || '').slice(0, 5)}`.trim() : '');
   // Qui répond pour le client : le prénom de son contact (« En attente de Sarra »), sinon « du client ».
   const contactBq = dossier => prenomCl((dossier || {}).contact);
-  const deClientBq = dossier => (contactBq(dossier) ? `de ${contactBq(dossier)}` : 'du client');
+  const deClientBq = dossier => (contactBq(dossier) ? K.de(contactBq(dossier)) : 'du client');
   const aClientBq = dossier => (contactBq(dossier) ? `à ${contactBq(dossier)}` : 'au client');
   // D'où vient un relevé, comme on le dit au comptable : « importé ce matin (Excel de la BIAT) ».
   function importeBq(R) {
@@ -614,6 +614,20 @@
       if (memes.length > 1) {
         return { l, g: 'dec', jug, rep, meme: memes, titre: `${memes.length} factures au même montant`, pq: 'rien ne les départage : coche celle que la ligne paie', ton: 'choix' };
       }
+      // (1.390.394, N47) Quatre loyers du même bailleur, dont chacun tombe juste une fois sa retenue ôtée : la ligne disait
+      // « Rien dans le livre en face » au-dessus de ces quatre factures.
+      const nets = rep.net.filter(p => !proposees.has(cleP(p)));
+      if (nets.length > 1) {
+        const seulTiers = new Set(nets.map(p => p.tiers)).size === 1 && nets[0].tiers;
+        return { l, g: 'dec', jug, rep, meme: nets, net: true, titre: `${nets.length} factures${seulTiers ? ` ${K.de(seulTiers)}` : ''} possibles : laquelle ?`, pq: 'chacune fait la ligne, sa retenue ôtée', ton: 'choix' };
+      }
+      // (1.390.394, N45) Un acompte : le libellé nomme UNE facture ouverte, plus grande que la ligne. Elle se montre cochée, avec
+      // ce qui lui resterait ; jamais dans « Valider les proposées », un acompte se décide.
+      const nommees = rep.ouvertes.filter(p => !p.avoir && !proposees.has(cleP(p)) && KC.refDans(l.libelle, p.piece) && KC.reglementPartiel([p], l.montant));
+      if (nommees.length === 1) {
+        const p = nommees[0];
+        return { l, g: 'dec', jug, rep, fact: [p], titre: `${p.piece}${p.tiers ? ` · ${p.tiers}` : ''} en partie`, pq: `il lui resterait ${montant(KC.reglementPartiel([p], l.montant).du)}`, ton: 'sur' };
+      }
       if (rem.possibles.length) {
         return { l, g: 'dec', jug, rep, remisePossibles: rem.possibles, titre: `${rem.combinaisons > 2 ? 'Plusieurs remises' : 'Deux remises'} possibles`, pq: `${pl(rem.possibles.length, 'écriture')} en jeu : coche celles du bordereau`, ton: 'choix' };
       }
@@ -621,6 +635,11 @@
       if (prop.regle) {
         const c2 = prop.lignes[1].compte;
         return { l, g: 'dec', jug, rep, prop, titre: `${c2}${nom(c2) ? ` · ${nom(c2)}` : ''}`, pq: `sa règle « ${prop.regle} »`, ton: 'regle' };
+      }
+      // (N47) Le fournisseur que la banque nomme a des factures ouvertes, d'un autre montant : elles se disent, au lieu de « Rien ».
+      const siennes = rep.duTiers.filter(p => !p.avoir), leurTiers = new Set(siennes.map(p => p.tiers));
+      if (siennes.length && leurTiers.size === 1 && siennes[0].tiers) {
+        return { l, g: 'dec', jug, rep, titre: `${pl(siennes.length, 'facture ouverte', 'factures ouvertes')} ${K.de(siennes[0].tiers)}`, pq: siennes.length > 1 ? 'aucune de ce montant : coche celle que la ligne paie' : 'pas du même montant : coche-la si la ligne la paie', ton: 'choix' };
       }
       return { l, g: 'dec', jug, rep, titre: 'Rien dans le livre en face', pq: dossier.manual ? 'l\'écrire, ou la mettre en attente' : `l'écrire, ou demander ${aClientBq(dossier)}`, ton: 'rien' };
     });
@@ -945,9 +964,9 @@
         const on = !!rg && rg.cles.includes(cleP(p));
         const prop1 = (x.fact || []).some(y => cleP(y) === cleP(p));
         return `<tr class="${on ? 'on' : ''}" data-bq-piece="${esc(cleP(p))}"><td class="bq-c"><input type="checkbox"${on ? ' checked' : ''} aria-label="${esc(p.piece || p.tiers || 'la facture')}"></td>
-        <td><div class="bq-lb"><span class="bqx doc">${svgBq(BQ_IC.doc)}</span><div><span><b class="mono">${esc(p.piece || '—')}</b> <small>du ${esc(fmtJour(p.date))}${p.statut === 'brouillard' ? ' · brouillard' : ''}${p.entiere ? '' : ' · déjà payée en partie'}</small></span>
+        <td><div class="bq-lb"><span class="bqx doc">${svgBq(BQ_IC.doc)}</span><div><span><b class="mono">${esc(p.piece || '—')}</b> <small>${p.avoir ? 'avoir ' : ''}du ${esc(fmtJour(p.date))}${p.statut === 'brouillard' ? ' · brouillard' : ''}${p.entiere ? '' : ' · déjà payée en partie'}</small></span>
           <small class="bq-p">${esc([p.tiers, p.compte].filter(Boolean).join(' · '))}${prop1 && rep.pourquoi ? ` · ${esc(typoBq(rep.pourquoi))}` : ''}</small></div></div></td>
-        <td class="r">${esc(montant(Math.abs(p.reste)))}</td></tr>`;
+        <td class="r">${p.avoir ? '−' : ''}${esc(montant(Math.abs(p.reste)))}</td></tr>`;
       }).join('')}</tbody></table>`
       : (sansRien && rep.ouvertes.length ? `<p class="bq-rien">${pl(rep.ouvertes.length, 'facture', 'factures')} ${deQui} non réglée${rep.ouvertes.length > 1 ? 's' : ''} : cherche un tiers, une pièce ou un montant, ou ${voirToutes || 'les voir toutes'}.</p>` : '');
     // (1.299.0) Une remise : plusieurs écritures du livre qui font la ligne ensemble. Proposée (une seule combinaison), à
@@ -993,17 +1012,19 @@
             ? `<p class="bq-rien">${esc(qui || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %) : la retenue va au <b class="mono">${esc(lr.compte)}</b>, une créance ; son certificat est à lui demander. <b>À VÉRIFIER</b> : le taux et l'assiette.</p>`
             : `<p class="bq-rien">${esc(contactBq(dossier) || 'Le client')} a retenu ${esc(money(rg.retenue.montant))} (${esc(t)} %)${qui ? ` sur ${esc(qui)}` : ''} : la retenue va au <b class="mono">${esc(lr.compte)}</b>, à déclarer ; son certificat est à remettre. <b>À VÉRIFIER</b> : le taux et l'assiette.</p>`);
         }
-        if (rg.lettrable) phrases.push(`<p class="bq-rien">${n > 1 ? `Les ${n} pièces se lettrent` : `${esc(nomP(rg.pieces[0]))} se lettre`} au ${esc(comptes)} avec ce règlement : pour cela, l'écriture est validée (une écriture validée ne se modifie plus, elle se contre-passe).</p>`);
+        if (rg.partiel) {
+          phrases.push(`<p class="bq-rien" id="bq-partiel">${esc(nomP(rg.partiel.piece))} est payée en partie : il lui reste <b class="nw">${esc(money(rg.partiel.du))}</b>. La prochaine ligne qui la paie la retrouvera.${!tauxRetenueBq().length ? ' Une retenue à la source, plutôt ? Ses taux se règlent dans « Les règles de la banque ».' : ''}</p>`);
+        } else if (rg.lettrable) phrases.push(`<p class="bq-rien">${n > 1 ? `Les ${n} pièces se lettrent` : `${esc(nomP(rg.pieces[0]))} se lettre`} au ${esc(comptes)} avec ce règlement : pour cela, l'écriture est validée (une écriture validée ne se modifie plus, elle se contre-passe).</p>`);
         else if (brouillard.length) phrases.push(`<p class="bq-rien">${esc(brouillard.join(', '))} ${brouillard.length > 1 ? 'sont' : 'est'} au brouillard : l'écriture se passe au brouillard et se rapproche ; le lettrage se fera une fois tout validé.</p>`);
         else if (entamees.length) phrases.push(`<p class="bq-rien">${esc(entamees.join(', '))} ${entamees.length > 1 ? 'sont déjà payées' : 'est déjà payée'} en partie : l'écriture se passe et se rapproche ; le lettrage se fera à la main.</p>`);
       }
-      reglementHtml = `<div class="bq-som ${rg.ecart ? 'ko' : 'ok'}"><span>La ligne ${esc(money(l.montant))}</span><span>${n > 1 ? `${n} cochées` : 'cochée'} ${esc(money(rg.somme))}</span><b>${rg.ecart ? `écart ${esc(money(rg.ecart))}` : rg.retenue ? `${svgBq(BQ_IC.ok, 13)} net de sa retenue ${esc(montant(rg.retenue.montant))}` : `${svgBq(BQ_IC.ok, 13)} écart 0`}</b></div>`
+      reglementHtml = `<div class="bq-som ${rg.ecart ? 'ko' : 'ok'}"><span>La ligne ${esc(money(l.montant))}</span><span>${n > 1 ? `${n} cochées` : 'cochée'} ${esc(money(rg.somme))}</span><b>${rg.ecart ? `écart ${esc(money(rg.ecart))}` : rg.partiel ? `en partie · reste ${esc(montant(rg.partiel.du))}` : rg.retenue ? `${svgBq(BQ_IC.ok, 13)} net de sa retenue ${esc(montant(rg.retenue.montant))}` : `${svgBq(BQ_IC.ok, 13)} écart 0`}</b></div>`
         + (rg.ecart ? '' : `<div class="bq-st"><b>L'écriture qui sera passée</b><span class="mu">journal BQ · ${rg.lettrable ? 'validée' : 'au brouillard'}</span></div>${tableEcriture(rg.ec.lignes, -1)}`)
         + phrases.join('');
     }
     if (rg) {
       corps = (liste.length ? pieces : '') + ouvertesHtml + reglementHtml;
-      principal = rg.ecart ? '' : rg.lettrable ? (rg.pieces.length > 1 ? `Rapprocher et lettrer les ${rg.pieces.length}` : 'Rapprocher et lettrer') : 'Écrire et rapprocher';
+      principal = rg.ecart ? '' : rg.partiel ? 'Régler en partie' : rg.lettrable ? (rg.pieces.length > 1 ? `Rapprocher et lettrer les ${rg.pieces.length}` : 'Rapprocher et lettrer') : 'Écrire et rapprocher';
     } else if (rm) {
       corps = remiseHtml + ouvertesHtml;
       principal = rm.faces.length && !rm.ecart ? (rm.faces.length > 1 ? `Rapprocher les ${rm.faces.length}` : 'Rapprocher') : '';
@@ -1022,7 +1043,7 @@
       corps = `<p class="bq-rien">Rien dans le livre pour cette ligne. <b>Sa règle « ${esc(prop.regle)} »</b> propose l'écriture${aussi.length ? ` ; elle sert aussi ${aussi.length > 1 ? `à ${aussi.length} autres lignes` : `à « ${esc(String(aussi[0].libelle || '').slice(0, 30))} »`} du relevé` : ''}.</p>${tableEcriture([...prop.lignes].sort((u, v) => (v.debit > 0) - (u.debit > 0)), -1)}${ouvertesHtml}`;
       principal = 'Écrire et rapprocher';
     } else if ((x.meme || []).length > 1) {
-      corps = `<p class="bq-rien">${x.meme.length} factures non réglées portent ce montant, et ni la référence ni le tiers du libellé ne les départagent : coche celle que la ligne paie.</p>${ouvertesHtml}`;
+      corps = `<p class="bq-rien">${x.meme.length} factures non réglées ${x.net ? 'font ce montant une fois leur retenue à la source ôtée, et rien au libellé ne les départage' : 'portent ce montant, et ni la référence ni le tiers du libellé ne les départagent'} : coche celle que la ligne paie.</p>${ouvertesHtml}`;
       principal = '';
     } else {
       corps = `<p class="bq-rien">Rien dans le livre au même montant${q ? ` ni pour « ${esc(banqueState.cherche)} »` : ''}. L'écrire (au brouillard, rapprochée du même geste), ${dossier.manual ? `ou la mettre au compte d'attente (471) le temps de demander ${esc(aClientBq(dossier))} ce que c'est` : `ou demander ${esc(aClientBq(dossier))} ce que c'est`}.${lect ? '' : ' <button type="button" class="cp-plus" id="bq-remise-oui">Plusieurs écritures font cette ligne ?</button>'}</p>${ouvertesHtml}`;
@@ -1049,12 +1070,14 @@
     const m = KC.round3(Number(l.montant) || 0);
     const somme = KC.round3(pieces.reduce((t, p) => t + p.reste, 0));
     const retenue = KC.round3(m - somme) ? KC.retenueDeReglement(pieces, m, tauxRetenueBq()) : null;
-    const ecart = retenue ? 0 : KC.round3(m - somme);
-    const ec = KC.ecritureDeReglement(l, pieces, { compte: R.compte, journal: 'BQ', retenue, rsSubie: compteRoleCl(livresState.livre, 'rsSubie'), rsOperee: compteRoleCl(livresState.livre, 'rsOperee') });
+    // (1.390.394, N45) Un acompte : la ligne paie moins que la facture, et rien d'autre ne l'explique. Elle se règle en partie.
+    const partiel = retenue ? null : KC.reglementPartiel(pieces, m);
+    const ecart = retenue || partiel ? 0 : KC.round3(m - somme);
+    const ec = KC.ecritureDeReglement(l, partiel ? partiel.pieces : pieces, { compte: R.compte, journal: 'BQ', retenue, rsSubie: compteRoleCl(livresState.livre, 'rsSubie'), rsOperee: compteRoleCl(livresState.livre, 'rsOperee') });
     // (1.390.289) Une facture rouverte par l'à-nouveau (une ligne parmi d'autres de la pièce AN) se lettre aussi : le lettrage
     // ne vise que SA ligne (`seules`).
-    const lettrable = !ecart && pieces.every(p => p.statut !== 'brouillard' && p.entiere && (p.seule || p.journal === 'AN'));
-    return { cles: pieces.map(cleP), pieces, somme, retenue, ecart, ec, lettrable };
+    const lettrable = !ecart && !partiel && pieces.every(p => p.statut !== 'brouillard' && p.entiere && (p.seule || p.journal === 'AN'));
+    return { cles: pieces.map(cleP), pieces, somme, retenue, partiel, ecart, ec, lettrable };
   }
   // (1.390.394, N44) La dette que la ligne choisie paierait (celle qu'on a choisie quand il y en a plusieurs), son écriture, et
   // ce que le geste fait. `mode` : écrire le paiement ; ou, pour des salaires, les NOTER payés (dans un dossier tenu, c'est
@@ -1079,7 +1102,7 @@
     const titre = `<div class="bq-st"><b>${dt.mode === 'ecrire' ? 'L\'écriture qui sera passée' : esc(d.nom.charAt(0).toUpperCase() + d.nom.slice(1))}</b><span class="mu">${dt.mode === 'ecrire' ? 'journal BQ · au brouillard' : pl(dt.n || (d.bulletins || []).length, 'bulletin')}</span></div>`;
     const phrase = dt.mode === 'noter' ? `Ce sont ${esc(d.nom)} : ${dt.n > 1 ? `les ${dt.n} bulletins se notent payés` : 'le bulletin se note payé'} le ${esc(fmtJour(l.date))}, ce qui écrit leur versement, et la ligne s'en rapproche.`
       : dt.mode === 'valider' ? `Ce sont ${esc(d.nom)}. ${dt.n ? `${dt.n > 1 ? 'Leurs bulletins ne sont pas encore validés : valide-les' : 'Le bulletin n\'est pas encore validé : valide-le'} dans la Paie, puis reviens, la Banque ${dt.n > 1 ? 'les' : 'le'} notera payé${dt.n > 1 ? 's' : ''}.` : 'Note-les payés dans la Paie : leur versement s\'écrira, et la ligne se rapprochera.'}`
-        : dt.mode === 'demander' ? `Ce sont ${esc(d.nom)}, que ${esc(client)} n'a pas notés payés dans SkanFact. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois.`
+        : dt.mode === 'demander' ? `Ce sont ${esc(d.nom)}, ${esc(/^[aeiouéèêâîôû]/i.test(client) ? `qu'${client}` : `que ${client}`)} n'a pas notés payés dans SkanFact. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois.`
           : `C'est ${esc(d.nom)}${dt.deposeeLe ? `, déposée le ${esc(fmtJour(dt.deposeeLe))}` : ''}${d.partie ? ' : une partie de ses comptes' : ''}, ce que le livre doit encore.${dt.declaration ? ' Elle sera notée payée du même geste.' : ''}${dossier.manual ? '' : ` Si ${esc(client)} note aussi ce paiement dans SkanFact, il viendra en double : dis-le-lui.`}`;
     return `${choix}${titre}${dt.mode === 'ecrire' ? tableEcriture(dt.ec.lignes, -1) : ''}<p class="bq-rien" id="bq-dette-dit">${phrase}</p>`;
   };
@@ -1231,6 +1254,7 @@
     if (!(r.livre.ecritures || []).some(x => x.id === r.id)) return { id: r.id, msg: `Le règlement de ${dit} est gardé sur ce poste : il part au serveur au retour du réseau, puis se rapproche.` };
     await poserBq(dossier, R, l.id, r.id, 0);
     const rs = rg.retenue ? `, retenue de ${money(rg.retenue.montant)} au ${rg.ec.lignes[rg.ec.lignes.length - 1].compte}` : '';
+    if (rg.partiel) return { id: r.id, msg: `${dit} : ${noms.length > 1 ? 'payées' : 'payée'} en partie, au brouillard, et rapproché ; il reste ${money(rg.partiel.du)}${noms.length > 1 ? ` sur ${rg.partiel.piece.piece || 'la dernière'}` : ''}.` };
     if (!lettrer) return { id: r.id, msg: `Règlement de ${dit} écrit au brouillard${rs}, et rapproché.` };
     try {
       s.livre = (await api.valider(dossier.id, s.annee, r.id)).livre;
@@ -1413,7 +1437,7 @@
           const r = await api.rapprocherPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, choix: lot.map(choixDe) });
           s.livre = r.livre;
         }
-        const reglements = factures.map(x => ({ x, rg: reglementBq(R, { ...x }) || detteBq(dossier, R, x) })).filter(o => o.rg && !o.rg.ecart)
+        const reglements = factures.map(x => ({ x, rg: reglementBq(R, { ...x }) || detteBq(dossier, R, x) })).filter(o => o.rg && !o.rg.ecart && !o.rg.partiel)
           .map(o => {
             const piece = o.rg.d ? pieceDuReleveBq(o.x.l, o.rg.ec.piece, piecesDuLot) : o.rg.ec.piece;
             piecesDuLot.push(piece);
@@ -2133,7 +2157,7 @@
       ${repTexte ? `<div class="ok-box mb" id="bf-reponse"><b>${esc(contactBq(dossier) || 'Le client')} a répondu :</b> «\u00a0${esc(repTexte.trim().slice(0, 300)).replace(/(\w)-(?=\d)/g, '$1\u2011')}\u00a0»${tiersR ? `<br>Le compte de ${esc(tiersR.nom)} (${esc(tiersR.compte)}) est proposé.` : ''}</div>`
       : brouillon.regle
         ? `<div class="ok-box mb">Le libellé contient « ${esc(brouillon.regle)} » : le compte ${esc(contre.compte)} est proposé.</div>`
-        : `<div class="info-box mb">Aucune règle ne reconnaît ce libellé. Choisis le compte : il sera retenu, et le prochain relevé le proposera tout seul.</div>`}
+        : `<div class="info-box mb">Aucune règle ne reconnaît ce libellé : choisis le compte. Pour que le prochain relevé le propose tout seul, coche « Proposer ce compte… ».</div>`}
       <form id="bf" class="grid-2">
         <label class="field">${lbl('Journal', 'bq.eJournal')}<select name="journal">${(() => { const js = ((s.livre && s.livre.journaux && s.livre.journaux.length) ? s.livre.journaux : KC.JOURNAUX_PAR_DEFAUT).filter(j => j.code !== 'AN'); const tous = !brouillon.journal || js.some(j => j.code === brouillon.journal) ? js : [{ code: brouillon.journal, libelle: '' }, ...js]; return tous.map(j => `<option value="${esc(j.code)}"${j.code === brouillon.journal ? ' selected' : ''}>${esc(j.code)}${j.libelle ? ` — ${esc(j.libelle)}` : ''}</option>`).join(''); })()}</select></label>
         <label class="field">${lbl('Date', 'bq.eDate')}<input type="date" name="date" value="${esc(brouillon.date)}"></label>
@@ -2143,6 +2167,8 @@
           <small class="muted bf-nom" id="bf-nom">${esc(nomDeCompte()(contre.compte) || ' ')}</small></label>
         ${/* (1.390.288, essai A) La TVA comprise dans le montant : la règle « STEG » apprise mettait le TTC entier au 606, et
               chaque facture d'électricité était à reventiler à la main dans la grille. */''}${brouillon.regle ? '' : `<label class="field bf-seule">${lbl('TVA comprise', 'bq.eTva')}<span class="bqr-tva"><input name="tva" inputmode="decimal" placeholder="aucune" aria-label="Taux de TVA compris dans le montant, en %" style="width:7em"> %</span></label>`}
+        <label class="field span-2 bf-t" hidden><span class="bf-tq">Quel fournisseur</span><input name="tiers" autocomplete="off" value="${esc(tiersR ? tiersR.nom : '')}" placeholder="Son nom"></label>
+        ${['40', '41'].map(c => `<datalist id="bf-tiers-${c}">${tiersDuLivreSa().filter(t => t.compte.startsWith(c)).map(t => `<option value="${esc(t.nom)}">`).join('')}</datalist>`).join('')}
         ${brouillon.regle ? '' : `<div class="span-2 bf-retenir bf-seule"><label class="check">${/* 1.382.0 (issue 11, constat 16) : une règle est une décision, la case arrive décochée. */''}<input type="checkbox" name="retenir"> <span>Proposer ce compte aux lignes qui contiennent</span></label>
           <input name="motif" class="bf-motif" value="${esc(KC.motifDeLibelle(ligne.libelle))}" placeholder="STEG" aria-label="Mot retenu"></div>`}
         ${/* (1.390.394, N44) Une échéance de prêt (le capital et ses intérêts), une déclaration : la ligne se partage entre plusieurs
@@ -2167,13 +2193,33 @@
         // Le curseur va dans la SEULE case à remplir (26/09) : le journal, la date et le libellé
         // viennent du relevé ; il se posait dans « Journal », et la frappe partait au mauvais endroit.
         if (!contre.compte) setTimeout(() => { try { champC.focus(); } catch (_) { /* rien */ } }, 0);
-        champC.addEventListener('input', () => { $('#bf-nom', rootModal).textContent = nomDe(champC.value.trim()); });
+        // (1.390.394, N45) Un compte de fournisseurs (401) ou de clients (411) demande LEQUEL : écrit sans nom, le paiement ne
+        // soldait la facture de personne, et il fallait repasser par la grille. Le nom que la banque écrit se propose ; un
+        // compte tenu pour un seul tiers porte déjà le sien.
+        const auLivre = (s.livre.ecritures || []).flatMap(e => e.lignes || []), nommeLu = tiersNommeBq(String(ligne.libelle || ''), s.livre.ecritures || []);
+        const nomsSur = compte => [...new Set(auLivre.filter(l => String(l.compte) === compte && String(l.tiers || '').trim()).map(l => String(l.tiers).trim()))];
+        const deTiers = compte => (/^4[01]1\d*$/.test(compte) ? (compte[1] === '0' ? 'fournisseur' : 'client') : '');
+        const demanderTiers = (zone, compte) => {
+          const sorte = deTiers(compte), champ = $('input', zone);
+          zone.hidden = !sorte;
+          if (!sorte) return;
+          $('.bf-tq', zone).textContent = `Quel ${sorte}`;
+          champ.setAttribute('list', `bf-tiers-${compte.slice(0, 2)}`);
+          const noms = nomsSur(compte);
+          if (!champ.value) champ.value = noms.length === 1 && !/^4[01]10*$/.test(compte) ? noms[0] : nommeLu && nommeLu.compte.slice(0, 2) === compte.slice(0, 2) ? nommeLu.nom : '';
+        };
+        const tiersManque = (zone, compte) => (!deTiers(compte) || $('input', zone).value.trim() || !(/^4[01]10*$/.test(compte) || nomsSur(compte).length > 1) ? ''
+          : `Quel ${deTiers(compte)} ? Sans son nom, ce ${sortieBf ? 'paiement' : 'versement'} ne solderait la facture de personne.`);
+        const sortieBf = Number(ligne.montant) < 0, zTiers = $('.bf-t', rootModal);
+        const direCompte = () => { $('#bf-nom', rootModal).textContent = nomDe(champC.value.trim()); demanderTiers(zTiers, champC.value.trim()); };
+        champC.addEventListener('input', direCompte);
+        demanderTiers(zTiers, champC.value.trim());
         const champD = $('[name=date]', rootModal), zDecl = $('#bf-decl', rootModal);
         if (champD && zDecl) champD.addEventListener('input', () => { const avis = avisMoisDeclare(champD.value); zDecl.hidden = !avis; zDecl.innerHTML = avis; });
         // (1.390.92, revue du 30/11, UXC-4) Le compte de banque du relevé n'est jamais sa propre contrepartie : « BIAT » dans
         // le libellé proposait le 532 en tête, et la ligne s'écrivait 532 contre 532, « rapprochée », sans bouger le livre.
         const planSansBanque = () => KC.comptesProposables(s.livre.plan || []).filter(c => String(c.compte) !== String(R.compte));
-        suggererCompte(champC, planSansBanque, c => { $('#bf-nom', rootModal).textContent = nomDe(c.compte); }, () => ligne.libelle);
+        suggererCompte(champC, planSansBanque, direCompte, () => ligne.libelle);
         // (1.390.394, N44) Les autres contreparties. Un montant négatif passe de l'autre côté : la retenue gardée sur un loyer.
         const zParts = $('#bf-parts', rootModal), total = Math.round(Math.abs(Number(ligne.montant) || 0) * 1000);
         const parts = () => $$('.bf-part', zParts).map(el => ({ el, compte: $('.bf-pc', el).value.trim(), millimes: Math.round(lireMontant($('.bf-pm', el).value) * 1000) }));
@@ -2188,9 +2234,10 @@
           const el = document.createElement('div');
           el.className = 'bf-part';
           el.innerHTML = `<label class="field">Autre contrepartie<input class="bf-pc" placeholder="${Number(ligne.montant) < 0 ? '651, ou tape « intérêts »' : '707, ou tape « ventes »'}"><small class="muted bf-pn">&nbsp;</small></label>
-            <label class="field">Son montant<input class="bf-pm num" inputmode="decimal" placeholder="0,000"></label><button type="button" class="btn btn-ghost bf-px" aria-label="Retirer cette contrepartie">Retirer</button>`;
+            <label class="field">Son montant<input class="bf-pm num" inputmode="decimal" placeholder="0,000"></label><button type="button" class="btn btn-ghost bf-px" aria-label="Retirer cette contrepartie">Retirer</button>
+            <label class="field bf-pt" hidden><span class="bf-tq">Quel fournisseur</span><input autocomplete="off" placeholder="Son nom"></label>`;
           zParts.appendChild(el);
-          const c = $('.bf-pc', el), dire = () => { $('.bf-pn', el).textContent = nomDe(c.value.trim()); };
+          const c = $('.bf-pc', el), dire = () => { $('.bf-pn', el).textContent = nomDe(c.value.trim()); demanderTiers($('.bf-pt', el), c.value.trim()); };
           c.addEventListener('input', dire);
           suggererCompte(c, planSansBanque, dire, () => ligne.libelle);
           $('.bf-pm', el).addEventListener('input', direReste);
@@ -2211,7 +2258,16 @@
             if (!/^\d{1,12}$/.test(p.compte)) return refus(cc, p.compte ? `« ${p.compte} » n'est pas un numéro de compte : cherche-le par son nom dans la liste qui s'ouvre sous la case.` : 'Choisis le compte de cette part, ou retire-la.');
             if (p.compte === String(R.compte)) return refus(cc, `Le compte ${p.compte} est la banque de ce relevé : choisis ce que cette part paie ou encaisse.`);
             if (!p.millimes) return refus(cm, `Écris le montant de cette part (par exemple 123,456), ou retire-la.`);
+            const mt = tiersManque($('.bf-pt', p.el), p.compte);
+            if (mt) return refus($('.bf-pt input', p.el), mt);
           }
+          const sansTiers = tiersManque(zTiers, compte);
+          if (sansTiers) return refus($('input', zTiers), sansTiers);
+          // Le nom se pose sur sa ligne, avec la fiche que le livre connaît déjà à ce nom.
+          const leTiers = (zone, c) => {
+            const nom = deTiers(c) ? $('input', zone).value.trim() : '', connu = nom && tiersDuLivreSa().find(t => t.compte.slice(0, 2) === c.slice(0, 2) && sansAccentsCl(t.nom) === sansAccentsCl(nom));
+            return !nom ? {} : { tiers: connu ? connu.nom : nom, ...(connu && connu.tiersId ? { tiersId: connu.tiersId } : {}) };
+          };
           if (P.length && !reste()) return refus($('.bf-pm', P[0].el), `Les autres contreparties prennent toute la ligne : il ne reste rien pour le ${compte}. Corrige un montant, ou retire une part.`);
           const cocheR = P.length ? null : $('[name=retenir]', rootModal);
           if (cocheR && cocheR.checked && v('motif') && !KC.motifDeLibelle(v('motif'))) {
@@ -2219,7 +2275,7 @@
           }
           const ec = {
             ...brouillon, journal: v('journal') || 'BQ', date: v('date'), libelle: v('libelle'),
-            lignes: [{ ...brouillon.lignes[0], libelle: v('libelle') }, (({ tiers, ...c }) => ({ ...c, compte, libelle: v('libelle'), ...(tiers && compte === (tiersR || {}).compte ? { tiers } : {}) }))(contre)]
+            lignes: [{ ...brouillon.lignes[0], libelle: v('libelle') }, (({ tiers, ...c }) => ({ ...c, compte, libelle: v('libelle'), ...(tiers && compte === (tiersR || {}).compte ? { tiers } : {}), ...leTiers(zTiers, compte) }))(contre)]
           };
           // La règle du libellé porte parfois une TVA (une troisième ligne) : elle reste tant que le
           // compte proposé est gardé. Un autre compte choisi à la main reprend le montant entier.
@@ -2240,7 +2296,7 @@
           if (P.length) {
             // Chaque part de son côté (au débit quand l'argent sort) ; négative, de l'autre.
             const cote = x => (sortie === (x > 0) ? { debit: Math.abs(x) / 1000, credit: 0 } : { debit: 0, credit: Math.abs(x) / 1000 });
-            ec.lignes = [ec.lignes[0], { ...ec.lignes[1], ...cote(reste()) }, ...P.map(p => ({ compte: p.compte, libelle: v('libelle'), ...cote(p.millimes) }))];
+            ec.lignes = [ec.lignes[0], { ...ec.lignes[1], ...cote(reste()) }, ...P.map(p => ({ compte: p.compte, libelle: v('libelle'), ...leTiers($('.bf-pt', p.el), p.compte), ...cote(p.millimes) }))];
           } else if (tvaR.length && !tiersR && compte === brouillon.lignes[1].compte) ec.lignes.push(...tvaR);
           else if (tvaR.length) { const bq = ec.lignes[0]; ec.lignes[1] = { ...ec.lignes[1], debit: bq.credit, credit: bq.debit }; }
           delete ec.aChoisir; delete ec.regle;

@@ -5857,7 +5857,7 @@
   function fenDeposerCl(d, moisDefaut, opts = {}) {
     const prenom = prenomCl(d.contact) || 'le client';
     // (1.390.106, revue du 30/11, UXC-12) « WhatsApp de le client » : sans interlocuteur, l'élision se fait.
-    const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : 'du client';
+    const deQui = prenomCl(d.contact) ? K.de(prenomCl(d.contact)) : 'du client';
     const mois = [];
     // (1.390.106, revue du 30/11, UXC-2) Un mois d'avant la mission ne se propose pas : la pièce y partait d'office, et sa
     // saisie tombait hors de l'exercice. La liste commence au début de mission ; le mois proposé y est ramené.
@@ -7047,7 +7047,7 @@
       if (p.achat) ev.push([qui, `${qui} la range dans son achat`, String(p.achat), p.recueLe]);
       // (1.173.2) L'achat du même montant, saisi sans pièce, et la lecture qui l'a repéré (la maquette : « SkanFact repère FA-0919 »).
       if (meme && meme.e) ev.push([meme.e.source === 'skanfact' && !d.manual ? qui : 'Le cabinet', `${meme.e.source === 'skanfact' && !d.manual ? qui : 'Le cabinet'} saisit l'achat ${meme.num || ''}`.trim(), `${meme.titre}, ${dtCd(meme.montant)} DT, sans justificatif`, `${meme.date}T12:00:00Z`]);
-      if (sel.lu && sel.lu.luLe) ev.push(['SF', 'SkanFact lit la pièce', `à la demande de ${prenomCl(sel.lu.luPar) || 'ton cabinet'} : ${[sel.lu.fournisseur, sel.lu.numero ? `n° ${sel.lu.numero}` : '', sel.lu.total ? totalLu(sel.lu) : ''].filter(Boolean).join(' · ')}`, sel.lu.luLe]);
+      if (sel.lu && sel.lu.luLe) ev.push(['SF', 'SkanFact lit la pièce', `à la demande ${K.de(prenomCl(sel.lu.luPar) || 'ton cabinet')} : ${[sel.lu.fournisseur, sel.lu.numero ? `n° ${sel.lu.numero}` : '', sel.lu.total ? totalLu(sel.lu) : ''].filter(Boolean).join(' · ')}`, sel.lu.luLe]);
       if (meme && sel.lu && sel.lu.luLe) ev.push(['SF', `SkanFact repère ${meme.num || meme.titre}`, 'même montant, sans justificatif', sel.lu.luLe]);
       if (p.classeeLe) ev.push([quiCl(p.classeePar), `${quiCl(p.classeePar)} la classe`, ({ saisie: 'saisie', verifiee: 'vérifiée', rien: 'gardée, rien à saisir', double: 'en double', illisible: `illisible${p.note ? ', redemandée' : ''}`, banque: 'rapprochée', client: 'saisie par le client', jointe: 'jointe à son écriture' })[p.raison] || 'classée', p.classeeLe]);
     } else if (x) {

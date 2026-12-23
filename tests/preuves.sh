@@ -33868,7 +33868,7 @@ prouver 'v10 1.390.106 g : l échéance à venir tait le dépôt' modules/socle/
   '      const decl = e.id === '\''tva-m'\'' ? declarationConnue(d.id, e.mois[e.mois.length - 1]) : null;' '      const decl = null;' \
   "$V10AE7"
 prouver 'v10 1.390.106 h : whatsapp de le client' modules/socle/ecrans/cabinet/app-1.js \
-  '    const deQui = prenomCl(d.contact) ? `de ${prenomCl(d.contact)}` : '\''du client'\'';' '    const deQui = `de ${prenom}`;' \
+  '    const deQui = prenomCl(d.contact) ? K.de(prenomCl(d.contact)) : '\''du client'\'';' '    const deQui = `de ${prenom}`;' \
   "$V10AE8"
 prouver 'v10 1.390.106 i : l exercice court ne se dit pas' modules/socle/ecrans/cabinet/app-1.js \
   '          const court = ex.ok && String(ex.du).slice(5) !== '\''01-01'\'';' '          const court = false;' \
@@ -35977,8 +35977,8 @@ prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/
   $'if (m) { x.nomme = true; [].push(' \
   "$V10FQ"
 prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
-  $'x => Math.sign(x.montant) !== sens && !x.nomme).reduce(' \
-  $'x => Math.sign(x.montant) !== sens).reduce(' \
+  $'x => Math.sign(x.montant) !== sens && !x.nomme && !x.avoir).reduce(' \
+  $'x => Math.sign(x.montant) !== sens && !x.avoir).reduce(' \
   "$V10FQ"
 
 # 1.390.255 — l'état du stock envoyé depuis la page Stock répond aussi à la demande du cabinet (essai A du 08/01/2029).
@@ -39109,6 +39109,53 @@ prouver $'V35AJ — la première contrepartie garde tout le montant du prêt' mo
   $'{ ...ec.lignes[1], ...cote(reste()) }' $'ec.lignes[1]' "$N44W"
 prouver $'V35AK — la Banque écrit les salaires d\'un client qui tient sa paie dans SkanFact' modules/socle/ecrans/cabinet/app-2.js \
   $'!dossier.manual ? \'demander\' : bulletins.length &&' $'!dossier.manual ? \'ecrire\' : bulletins.length &&' \
+  $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
+
+# (1.390.394, N45) Un acompte se règle en partie, une facture se paie moins son avoir, le 401 demande lequel.
+N45A=$'l\'avoir se lit à part, ne diminue pas la plus ancienne facture, et la bonne se propose avec lui'
+N45W=$'un acompte se règle en partie, une facture se paie moins son avoir, et le 401 demande quel fournisseur'
+prouver $'V35AL — un avoir se retranche d\'office de la facture la plus ancienne' modules/socle/moteur/compta-1.js \
+  $'const avoir = !regle && txt(e.journal) !== \'AN\'' $'const avoir = false && txt(e.journal) !== \'AN\'' "$N45A"
+prouver $'V35AM — un avoir compté dans un règlement revient comme une facture' modules/socle/moteur/compta-1.js \
+  $'if (av) { av.pris = true; x.rendu = true; return; }' $'if (av) { av.pris = true; }' "$N45A"
+prouver $'V35AN — l\'écriture met l\'avoir du côté de la facture' modules/socle/moteur/compta-1.js \
+  $'const v = round3(Math.abs(num(p.reste))), auDebit = num(p.reste) < 0;' $'const v = round3(Math.abs(num(p.reste))), auDebit = m < 0;' "$N45A"
+prouver $'V35AO — l\'avoir d\'un autre fournisseur se mêle à la facture' modules/socle/moteur/compta-1.js \
+  $'const siennes = factures.filter(p => nu(p) === nu(a))' $'const siennes = factures.filter(p => nu(p))' \
+  $'l\'avoir d\'un autre fournisseur ne se mêle pas ; un avoir du même montant annule sa facture ; un règlement net sans nom solde les deux'
+prouver $'V35AP — une facture annulée par son avoir reste à payer' modules/socle/moteur/compta-1.js \
+  $'if (av) { av.pris = true; return; }\n        out.push({ ...f, reste' $'out.push({ ...f, reste' \
+  $'l\'avoir d\'un autre fournisseur ne se mêle pas ; un avoir du même montant annule sa facture ; un règlement net sans nom solde les deux'
+prouver $'V35AQ — la retenue se compte sur l\'avoir comme sur une facture' modules/socle/moteur/compta-1.js \
+  $'s + Math.sign(num(p.reste)) * Math.round(' $'s + Math.round(' \
+  $'la retenue à la source se compte sur le net de l\'avoir'
+prouver $'V35AR — une facture de trop cochée passe pour un acompte' modules/socle/moteur/compta-1.js \
+  $'manque <= 0 || manque >= Math.abs(ms(last.reste))) return null;' $'manque <= 0) return null;' \
+  $'deux factures cochées : la plus ancienne est payée, la récente en partie ; une de trop, ou une ligne plus grande, rien'
+prouver $'V35AS — l\'acompte se refuse, « écart 4 093,000 »' modules/socle/ecrans/cabinet/app-2.js \
+  $'const partiel = retenue ? null : KC.reglementPartiel(pieces, m);' $'const partiel = null;' "$N45W"
+prouver $'V35AT — l\'acompte que le libellé nomme reste « Rien dans le livre en face »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (nommees.length === 1) {' $'      if (nommees.length === 99) {' "$N45W"
+prouver $'V35AU — « Écrire l\'écriture » au 401 ne demande pas quel fournisseur' modules/socle/ecrans/cabinet/app-2.js \
+  $'          if (sansTiers) return refus(' $'          if (false) return refus(' "$N45W"
+
+# (1.390.394, N46 et N47) Le mois montré est le mois affiché ; trois phrases de la Banque disent ce qui est.
+N46W=$'la Banque s\'ouvre sur un mois arrivé, même quand une pièce est rangée plus loin, et la liste du Lettrage suit le relevé choisi'
+N47W=$'quatre loyers possibles se disent, et la phrase de la fenêtre ne promet que ce que la case fait'
+prouver $'V35AV — une pièce rangée en juillet mène la Banque en juillet, en mai' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (arrive <= K.today().slice(0, 7)) s.mois = arrive;' $'void arrive;' "$N46W"
+prouver $'V35BA — le mois choisi au ruban de la Banque ne se montre pas' modules/socle/ecrans/cabinet/app-1.js \
+  $'{ s.moisBanque = m; const r' $'{ const r' "$N46W"
+prouver $'V35BB — un mois à venir choisi une fois au ruban de la Banque y revient de lui-même' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (change) { s.page = 1; s.moisBanque = \'\'; }' $'if (change) s.page = 1;' "$N46W"
+prouver $'V35AW — la liste du Lettrage garde le mois d\'avant' modules/socle/ecrans/cabinet/app-1.js \
+  $'if (!mo.hidden) mo.value = livresState.mois; }' $'}' "$N46W"
+prouver $'V35AX — quatre loyers au net de leur retenue se lisent « Rien dans le livre en face »' modules/socle/ecrans/cabinet/app-2.js \
+  $'      if (nets.length > 1) {' $'      if (nets.length > 99) {' "$N47W"
+prouver $'V35AY — les factures ouvertes du fournisseur nommé se lisent « Rien »' modules/socle/ecrans/cabinet/app-2.js \
+  $'if (siennes.length && leurTiers.size === 1 && siennes[0].tiers) {' $'if (siennes.length > 99) {' "$N47W"
+prouver $'V35AZ — « en attente de Olfa »' modules/socle/ecrans/cabinet/app-2.js \
+  $'(contactBq(dossier) ? K.de(contactBq(dossier)) : \'du client\')' $'(contactBq(dossier) ? `de ${contactBq(dossier)}` : \'du client\')' \
   $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
