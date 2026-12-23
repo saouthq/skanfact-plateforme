@@ -118,7 +118,7 @@ async function chiffresDeLaSession(tx: Transaction, ent: string, session: string
   const texte = (n: bigint) => versTexte(n, decimales);
   // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
   const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
-    motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
+    motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), ...(g.caisse ? { caisse: g.caisse } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
   // (1.390.397) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
   const { ecart, corrections } = await fondDeLaSession(tx, ent, session, await compteDuTiroir(tx, ent, compte), decimales);
   const ouverture: { fondEcart?: string; fondCorrige?: Record<string, unknown>[] } = { ...(ecart ? { fondEcart: texte(ecart) } : {}),
@@ -386,11 +386,14 @@ export function routesCaisse(): Route<never>[] {
       const ent = params.entreprise ?? '';
       // L'instant de fermeture du dernier Z lu ; illisible, on repart du début.
       const avant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(query.avant ?? '') ? query.avant : null;
+      // (1.390.399, S18) Les Z d'un jour : ouverts ou fermés ce jour-là (une caisse peut se fermer après minuit), dans l'ordre.
+      const jour = /^\d{4}-\d{2}-\d{2}$/.test(query.jour ?? '') ? query.jour : null;
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
       const lignes = (await tx.query(`select s.id, s.z, s.fermee_le, (${MAL_TAPE}) "malTape", u.nom ferme_par, s.fermee_par = socle.moi() a_moi from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
          where s.entreprise = $1 and s.fermee_le is not null and ($2::timestamptz is null or s.fermee_le < $2)
            and ($3 or s.ouverte_par = socle.moi())
-         order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable])).rows as { id: string; z: Record<string, unknown>; fermee_le: Date; malTape: unknown; ferme_par: string; a_moi: boolean }[];
+           and ($4::date is null or $4::date in ((s.ouverte_le at time zone 'Africa/Tunis')::date, (s.fermee_le at time zone 'Africa/Tunis')::date))
+         order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable, jour])).rows as { id: string; z: Record<string, unknown>; fermee_le: Date; malTape: unknown; ferme_par: string; a_moi: boolean }[];
       const page = lignes.slice(0, PAGE_Z);
       const cote = await aCoteDesZ(tx, page.map((l) => l.id), responsable, (await deviseDe(tx, ent)).decimales);
       // (1.390.397) Le mot sur un gros écart, sauté à la fermeture, s'écrit encore ici, par qui a fermé.

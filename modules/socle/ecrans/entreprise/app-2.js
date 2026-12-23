@@ -663,6 +663,25 @@
             : x.attend || peutValiderInv() ? `<button type="button" class="btn btn-sm" data-inv-annuler="${h(x.cle)}">Annuler cet inventaire</button>` : ''}</td></tr>`).join('')}
         </tbody></table></div>${pagerBar(pg.pg, { noun: 'inventaire' })}</div>`;
     };
+    // (1.390.399, S43) Chaque article scanné en rayon ajoute un à son compte, et sa ligne se montre, sur sa page. La douchette trouvait
+    // l'article sans le compter : il fallait taper sa quantité, puis vider la recherche, à chaque article.
+    let invEcoute = false;
+    function compterAuRayon(code) {
+      const lu = articleScanne(code);
+      if (!lu) return toast(`Aucun article ne porte le code « ${code} ».`, true);
+      const { rows } = etatInventaire(), i = rows.findIndex(r => r.itemId === lu.article.id);
+      if (i < 0) return toast(`« ${lu.article.label} » n'est pas suivi en stock : il ne se compte pas ici.`, true);
+      const deja = s.counts[lu.article.id];
+      s.counts[lu.article.id] = C.round3((deja === '' || deja == null ? 0 : Number(deja) || 0) + lu.qty);
+      let champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
+      if (!champ) {
+        s.invQ = ''; s.inv.page = Math.floor(i / (rowsPerPage() || rows.length)) + 1;
+        drawInventory(); champ = $(`.inv-in[data-iid="${CSS.escape(lu.article.id)}"]`);
+      }
+      if (champ) { champ.value = frChiffre(s.counts[lu.article.id]); champ.closest('tr').scrollIntoView({ block: 'nearest' }); }
+      majInventaire();
+      $('#inv-scan').innerHTML = `<b>${h(lu.article.label)}</b> : ${pct(s.counts[lu.article.id])} ${s.counts[lu.article.id] > 1 ? 'comptés' : 'compté'}.`;
+    }
     function drawInventory() {
       const { rows } = etatInventaire();
       // Paginé : le comptage d'un article d'une autre page reste dans `s.counts`, et les écarts se
@@ -683,6 +702,7 @@
             <input type="search" id="inv-q" placeholder="Rechercher un article…" value="${h(s.invQ || '')}" aria-label="Rechercher un article à compter">
             <span class="small muted" id="inv-compte" style="margin-bottom:9px"></span>
           </div>
+          <p class="small muted" id="inv-scan" role="status">À la douchette : scanne chaque article, où que soit le curseur. SkanFact les compte.</p>
           <div class="scroll-x"><table class="list compact"><thead><tr>
             <th>Article</th><th class="r">Stock théorique</th><th class="r">Compté</th><th class="r">Écart</th>${voitCouts() ? '<th class="r">Valeur de l\'écart</th>' : ''}</tr></thead><tbody>
             ${invPage.rows.map(r => `<tr data-ligne="${h(r.itemId)}">
@@ -714,6 +734,7 @@
       $$('#st-body .inv-in').forEach(el => el.oninput = () => { s.counts[el.dataset.iid] = chiffreLisible(el) ? lireMontant(el.value) : ''; majInventaire(); });
       $$('#st-body .inv-lot').forEach(el => { el.onchange = () => { s.lotsInv[el.dataset.iid] = el.value; }; });
       if ($('#inv-q')) $('#inv-q').oninput = e => { s.invQ = e.target.value; s.inv.page = 1; sansPerdreLaFrappe(e.target, drawInventory); };
+      if (!invEcoute) { invEcoute = true; ecouterLaDouchette($('#st-body'), compterAuRayon, () => !!$('#inv-scan')); }
       // (1.387.64, ENTACHATS-15) Effacer un comptage d'une centaine de lignes se faisait d'un toucher, sans retour : il laisse
       // désormais « Annuler » sous la main (ce qui se répare laisse un Annuler, 7.12.0) et dit combien de lignes il efface.
       // (1.390.358, essai C : « 53 pages à saisir à la main ») Le fichier de comptage rempli en rayon (ou la feuille
@@ -797,6 +818,10 @@
         // Le résumé se lit AVANT les mouvements : après eux, le stock compté et le stock théorique sont les mêmes.
         const { gaps, counted, value } = etatInventaire();
         if (!gaps.length) return;
+        // (1.390.399, S38) Un code-barres dans la case du compte : montré ici, ou sur la page où il est.
+        const faux = gaps.find(r => C.quantiteImpossible(r.counted));
+        if (faux && !$(`.inv-in[data-iid="${CSS.escape(faux.itemId)}"]`)) { s.invQ = ''; s.inv.page = Math.floor(etatInventaire().rows.findIndex(r => r.itemId === faux.itemId) / (rowsPerPage() || 1e9)) + 1; drawInventory(); }
+        if (refuserQuantiteImpossible($$('#st-body .inv-in'))) return;
         if (licenceBlock('Créer les mouvements de cet inventaire', 'stock')) return;
         // (1.357.5, bout en bout joué à la souris : la farine comptée en fin de mois) La question dit CE QUI change et COMBIEN,
         // article par article (le dernier écran avant le geste récapitule), et ce que ça fait : ce qui manque a été utilisé

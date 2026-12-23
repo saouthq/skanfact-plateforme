@@ -70,6 +70,8 @@
     releveX: async () => (await appel('GET', '/caisse/x')).x,
     // Les Z passés (brique 126), par pages : `avant`, la `suite` de la page précédente.
     listeZ: async (/** @type {string | undefined} */ avant) => appel('GET', `/caisse/z${avant ? `?avant=${encodeURIComponent(avant)}` : ''}`),
+    // (1.390.399) Ceux d'un jour, dans l'ordre où ils se sont faits.
+    zDuJour: async (/** @type {string} */ jour) => (await appel('GET', `/caisse/z?jour=${encodeURIComponent(jour)}`)).z.reverse(),
     responsables: async () => (await appel('GET', '/caisse/responsables')).responsables,
     poserCodeResponsable: async (/** @type {string} */ code) => appel('PUT', '/caisse/code-responsable', { code }),
     caissiers: async () => (await appel('GET', '/caisse/caissiers')).caissiers,
