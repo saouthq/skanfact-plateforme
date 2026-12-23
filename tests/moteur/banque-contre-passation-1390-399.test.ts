@@ -6,10 +6,15 @@ import { ecranDeLaPlateforme } from './v10.ts';
 
 type Ligne = { compte: string; debit: number; credit: number; tiers?: string; libelle?: string };
 type Ecriture = { id: string; date: string; journal: string; piece: string; libelle: string; statut: string; contrepasseDe?: string; lignes: Ligne[] };
-type LigneReleve = { id: string; date: string; libelle: string; reference: string; montant: number };
+type Face = { ecritureId: string; ligne: number };
+type LigneReleve = { id: string; date: string; libelle: string; reference: string; montant: number; rapprochement?: Face & { niveau: string; autres?: Face[] } };
 type Livre = { ecritures: Ecriture[]; releves: { id: string; compte: string; lignes: LigneReleve[] }[] };
 type Piece = { piece: string; reste: number; entiere: boolean };
+type Candidat = Face & { annulee?: boolean };
 const KC = ecranDeLaPlateforme('compta.js') as {
+  candidatsDeLigne: (livre: Livre, releve: string, ligne: string) => { niveau: string; meilleur: Candidat | null; candidats: Candidat[]; libres: Candidat[] };
+  rapprocherAuto: (livre: Livre, releve: string) => { compte: Record<string, number> };
+  remiseDeLigne: (livre: Livre, releve: string, ligne: string) => { ecritures: Face[]; combinaisons: number };
   piecesOuvertes: (livre: Livre, sens: number) => Piece[];
   reponsesDeLigne: (livre: Livre, releve: string, ligne: string) => { proposees: Piece[] };
   ecritureDeReglement: (ligne: LigneReleve, pieces: Piece[], opts: { compte: string }) => { journal: string; date: string; piece: string; libelle: string; lignes: Ligne[] };
@@ -55,5 +60,58 @@ describe('une écriture contre-passée ne se paie pas', () => {
     an.lignes = an.lignes.map((l, i) => ({ ...l, libelle: ['Medequip — ME-298 du 10/12/2028', 'Medequip — ME-305 du 20/12/2028', ''][i] ?? '' }));
     const miroir = contrepassee(achat('avant', '2028-12-10', 'ME-298', 1000.5), '2029-01-15').slice(1);
     expect(ouvertes([an, ...miroir])).toEqual([['ME-305', -300.25, true]]);
+  });
+});
+
+// La ligne du relevé, en face : une écriture contre-passée ne se propose que si la banque a passé les DEUX mouvements, et jamais d'office.
+describe('la ligne du relevé et l\'écriture contre-passée', () => {
+  const cheque = (id: string, date: string, piece: string, m: number): Ecriture => ({ ...ecr(id, date, 'BQ', piece, m > 0 ? [['532', m, 0], ['411', 0, m, 'Hôtel Ulysse']] : [['401', -m, 0, 'Medequip'], ['532', 0, -m]]), id });
+  const releve = (id: string, ...lignes: [string, string, number][]) => ({ id, compte: '532', lignes: lignes.map(([l, date, montant]) => ({ id: l, date, libelle: 'CHQ', reference: '', montant })) });
+  const dit = (L: Livre, r: string, l: string) => { const x = KC.candidatsDeLigne(L, r, l); return [x.niveau, x.meilleur?.ecritureId ?? '']; };
+  const pose = (L: Livre, l: string) => L.releves.flatMap((r) => r.lignes).find((x) => x.id === l)?.rapprochement?.ecritureId ?? '';
+  const confirmer = (L: Livre, l: string, ...faces: string[]) => { const x = L.releves.flatMap((r) => r.lignes).find((y) => y.id === l) as LigneReleve;
+    const [une, ...autres] = faces.map((ecritureId) => ({ ecritureId, ligne: 0 })) as [Face, ...Face[]]; x.rapprochement = { ...une, niveau: 'manuel', autres }; };
+
+  it('contre-passée par erreur, elle ne répond plus à la ligne : c\'est la facture rouverte qui se propose', () => {
+    const E = [achat('a1', '2029-02-10', 'ME-340', 1200.125)], b = { ...payer(E, -1200.125, 'b1'), date: '2029-03-20' };
+    const L = livre([...E, ...contrepassee(b, '2029-03-21')], -1200.125, 'VIR MEDEQUIP');
+    expect(dit(L, 'r', 'l1')).toEqual(['aucun', '']);
+    expect(KC.reponsesDeLigne(L, 'r', 'l1').proposees.map((p) => p.piece)).toEqual(['ME-340']);
+    // À la main, elle reste là.
+    expect(KC.candidatsDeLigne(L, 'r', 'l1').libres.map((c) => c.ecritureId)).toEqual(['b1', 'cp-b1']);
+    expect(KC.rapprocherAuto(L, 'r').compte).toMatchObject({ certain: 0, probable: 0, aucun: 1 });
+  });
+
+  it('le chèque revenu impayé : chaque ligne trouve la sienne, et attend qu\'on la confirme', () => {
+    const L: Livre = { ecritures: contrepassee(cheque('b1', '2029-01-10', 'CHQ-44', 903.118), '2029-01-15'), releves: [releve('jan', ['depot', '2029-01-11', 903.118], ['impaye', '2029-01-15', -903.118])] };
+    expect([dit(L, 'jan', 'depot'), dit(L, 'jan', 'impaye')]).toEqual([['probable', 'b1'], ['probable', 'cp-b1']]);
+    expect(KC.rapprocherAuto(L, 'jan').compte).toMatchObject({ certain: 0, probable: 2 });
+    expect([pose(L, 'depot'), pose(L, 'impaye')]).toEqual(['', '']);
+    confirmer(L, 'impaye', 'cp-b1');
+    expect(dit(L, 'jan', 'depot')).toEqual(['probable', 'b1']);
+  });
+
+  it('représenté le mois suivant : le nouveau dépôt se pose, l\'ancien et son retour restent à confirmer, d\'un relevé à l\'autre', () => {
+    const L: Livre = { ecritures: [...contrepassee(cheque('b1', '2029-01-30', 'CHQ-44', 903.118), '2029-02-02'), cheque('b2', '2029-02-20', 'CHQ-44', 903.118)],
+      releves: [releve('jan', ['depot', '2029-01-31', 903.118]), releve('fev', ['impaye', '2029-02-02', -903.118], ['encore', '2029-02-21', 903.118])] };
+    expect([dit(L, 'jan', 'depot'), dit(L, 'fev', 'impaye'), dit(L, 'fev', 'encore')]).toEqual([['probable', 'b1'], ['probable', 'cp-b1'], ['certain', 'b2']]);
+    KC.rapprocherAuto(L, 'jan'); KC.rapprocherAuto(L, 'fev');
+    expect([pose(L, 'depot'), pose(L, 'impaye'), pose(L, 'encore')]).toEqual(['', '', 'b2']);
+    // Représenté dès le lendemain, les deux dépôts se ressemblent : rien n'est certain.
+    const vite: Livre = { ecritures: [...contrepassee(cheque('b1', '2029-01-10', 'CHQ-44', 903.118), '2029-01-11'), cheque('b2', '2029-01-12', 'CHQ-44', 903.118)],
+      releves: [releve('jan', ['depot', '2029-01-10', 903.118], ['impaye', '2029-01-11', -903.118], ['encore', '2029-01-12', 903.118])] };
+    expect(KC.rapprocherAuto(vite, 'jan').compte).toMatchObject({ certain: 0 });
+  });
+
+  it('dans une remise de chèques : l\'annulé par erreur n\'y compte pas ; le chèque revenu y compte, et son retour suit', () => {
+    const deux = [cheque('k1', '2029-01-08', 'CHQ-1', 1011.5), cheque('k2', '2029-01-09', 'CHQ-2', 1755.845)], k3 = cheque('k3', '2029-01-09', 'CHQ-3', 728.578);
+    const refait: Livre = { ecritures: [...deux, ...contrepassee(k3, '2029-01-09'), cheque('k4', '2029-01-09', 'CHQ-3', 728.578)], releves: [releve('jan', ['remise', '2029-01-10', 3495.923])] };
+    const r = KC.remiseDeLigne(refait, 'jan', 'remise');
+    expect([r.combinaisons, r.ecritures.map((c) => c.ecritureId)]).toEqual([1, ['k1', 'k2', 'k4']]);
+    const revenu: Livre = { ecritures: [...deux, ...contrepassee(k3, '2029-01-16')], releves: [releve('jan', ['remise', '2029-01-10', 3495.923], ['impaye', '2029-01-16', -728.578])] };
+    expect(KC.remiseDeLigne(revenu, 'jan', 'remise').ecritures.map((c) => c.ecritureId)).toEqual(['k1', 'k2', 'k3']);
+    expect(dit(revenu, 'jan', 'impaye')).toEqual(['aucun', '']);
+    confirmer(revenu, 'remise', 'k1', 'k2', 'k3');
+    expect(dit(revenu, 'jan', 'impaye')).toEqual(['probable', 'cp-k3']);
   });
 });
