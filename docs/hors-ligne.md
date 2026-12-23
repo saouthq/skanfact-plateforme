@@ -400,3 +400,9 @@ Tests : `tests/moteur/fusion-trois-1390-384.test.ts` ; à la souris, deux appare
 attend maintenant dans la page (`photosEnAttente`, app-1.js) et se joint d'elle-même au retour du réseau, que l'achat soit
 encore à l'écran ou déjà enregistré. Elle ne se garde **pas** sur l'appareil : SkanFact fermé avant le retour du réseau, elle
 est à reprendre, et le message le dit.
+
+(1.390.391) Un achat seulement commencé, quitté et gardé sur l'appareil, la reçoit aussi : elle se jetait sans un mot. Elle
+rejoint le brouillon, et la page qui le rouvre la montre (`photosDuBrouillon`). Une photo qui attend compte comme une saisie :
+un achat neuf qui n'a qu'elle se garde en partant, ou se demande. Elle ne s'abandonne que si l'on jette l'achat ; s'il a disparu
+autrement, SkanFact le dit. Et sans l'écran de la lecture (jamais ouvert sur ce téléphone, `docs/leger.md`), la photo prend
+le même chemin qu'une lecture manquée : « Joindre et saisir à la main », ou « Réessayer » avec la même photo.

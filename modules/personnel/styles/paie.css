@@ -210,7 +210,7 @@
   .pa-seg button, .pa-sous button, .pa-reg { min-height: 44px; }
   .pa-doc-c { grid-template-columns: 1fr; }
   .pt-seg button { min-height: 44px; }
-  .pa-fiche { grid-template-columns: minmax(0, 1fr); }
+  .pa-fiche { grid-template-columns: 1fr; }
   .pa-histo li { grid-template-columns: 1fr; gap: 2px; }
   .pa-sous-f { overflow-x: auto; flex-wrap: nowrap; }
   .pa-bandeau { flex-wrap: wrap; }

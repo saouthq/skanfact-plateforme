@@ -14,10 +14,12 @@ describe('la visite et ce qui colle au bas de l\'écran (1.390.67)', () => {
   beforeAll(async () => { navigateur = await chromium.launch(); }, 60_000);
   afterAll(async () => { await navigateur?.close(); });
 
-  const jouer = async (avecPied: boolean, retard: number) => {
-    const p = await navigateur.newPage({ viewport: { width: 390, height: 664 } });
+  // (1.390.389) Au téléphone, la cible se place désormais en face de sa bulle (`viserAuDoigt`) ; un écran large garde le
+  // centrage au-dessus de la bande : les deux se jouent.
+  const jouer = async (avecPied: boolean, retard: number, large = 390) => {
+    const p = await navigateur.newPage({ viewport: { width: large, height: 664 } });
     await p.setContent(`<!doctype html><html><body style="margin:0;height:3000px">
-      <div id="cible" style="position:absolute;top:1500px;left:20px;width:350px;height:178px;background:#eee">Les lignes</div>
+      <div id="cible" style="position:absolute;top:1500px;left:20px;right:20px;height:178px;background:#eee">Les lignes</div>
       <nav style="position:fixed;bottom:0;left:0;right:0;height:84px;background:#fff"><button style="position:absolute;left:170px;top:-20px;width:50px;height:50px">+</button></nav>
     </body></html>`);
     await p.addStyleTag({ content: fs.readFileSync('web/public/v10/style.css', 'utf8') });
@@ -39,15 +41,19 @@ describe('la visite et ce qui colle au bas de l\'écran (1.390.67)', () => {
   };
 
   it('la cible se centre au-dessus d\'un pied collé déjà là', async () => {
-    const m = await jouer(true, 0);
-    expect(m.cible.top).toBeGreaterThanOrEqual(40);
-    expect(m.cible.bottom).toBeLessThanOrEqual(m.pied - 8);
+    for (const large of [390, 1280]) {
+      const m = await jouer(true, 0, large);
+      expect(m.cible.top).toBeGreaterThanOrEqual(40);
+      expect(m.cible.bottom).toBeLessThanOrEqual(m.pied - 8);
+    }
   }, 30_000);
 
   it('et au-dessus d\'un pied qui se pose après le premier défilement', async () => {
-    const m = await jouer(true, 150);
-    expect(m.cible.top).toBeGreaterThanOrEqual(40);
-    expect(m.cible.bottom).toBeLessThanOrEqual(m.pied - 8);
+    for (const large of [390, 1280]) {
+      const m = await jouer(true, 150, large);
+      expect(m.cible.top).toBeGreaterThanOrEqual(40);
+      expect(m.cible.bottom).toBeLessThanOrEqual(m.pied - 8);
+    }
   }, 30_000);
 
   it('sans pied, la cible reste au-dessus de la barre d\'onglets', async () => {

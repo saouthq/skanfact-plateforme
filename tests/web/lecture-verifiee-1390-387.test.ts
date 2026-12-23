@@ -88,10 +88,27 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await dit.waitFor({ timeout: 15_000 });
     await photo(p, '11-pas-chargee');
     expect(parties).toBe(0);
-    await p.locator('#modal-root .modal button').last().click();
+    // (1.390.391) « Réessayer » relit la même photo : elle n'est pas à rechoisir.
     await p.unroute(/\/v10\/lecture\.js/);
-    await lire(p); await comprise(p);
+    await p.locator('#lec-ko-relire').click();
+    await comprise(p);
     expect(parties).toBeGreaterThan(0);
+    await fermer();
+  }, 120_000);
+
+  // (1.390.391) Un téléphone où aucune lecture n'a servi, le réseau tombé : la photo se jetait avec la fenêtre.
+  it('sans réseau avant toute lecture : la photo se joint à la main, attend, et rejoint l\'achat quand le réseau revient', async () => {
+    const n = await nadia();
+    const { p, erreurs, fermer } = await ouvrir(n.jeton, n.ent, { viewport: { width: 390, height: 664 }, sansService: true });
+    await expect.poll(() => p.locator('#photo').isVisible(), { timeout: 10_000 }).toBe(true);
+    await p.context().setOffline(true);
+    await lire(p);
+    await p.locator('#lec-ko-main').click({ timeout: 15_000 });
+    await expect.poll(() => p.locator('#toast').innerText().then(net), { timeout: 15_000 }).toContain('Pas de réseau : la photo se joindra toute seule');
+    await p.context().setOffline(false);
+    await p.evaluate(() => { window.dispatchEvent(new Event('online')); });
+    await expect.poll(() => p.locator('#attachments [data-open]').evaluateAll((l) => new Set(l.map((x) => (x as HTMLElement).dataset.open)).size), { timeout: 25_000 }).toBe(1);
+    expect(erreurs).toEqual([]);
     await fermer();
   }, 120_000);
 

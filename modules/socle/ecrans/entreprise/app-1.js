@@ -5507,7 +5507,7 @@
     const numbered = isQ || C.EXTRA_TYPES.includes(doc.type);   // ces pièces portent un numéro dès l'enregistrement
     const copy = { ...deepCopy(doc), id: C.uid(), number: '', status: 'brouillon', date: C.today(), createdAt: Date.now(), issuedTs: undefined, regimeTva: undefined, exonerationRS: undefined, payments: [], emails: [], reminders: [], attachments: [], withholdingCertificate: false, ticket: undefined, caisse: undefined, fromQuoteId: undefined, fromQuoteNumber: undefined, fromDocId: undefined, fromDocType: undefined, fromDocNumber: undefined, deposit: undefined, settles: undefined, recurringId: undefined, periode: undefined, bonsLivraison: undefined, assetId: undefined };
     // (1.306.0) Le refus (ou l'acceptation) d'un devis et sa marque « modifié après l'envoi » restent au devis d'origine.
-    delete copy.reponse; delete copy.modifieApresEnvoi;
+    delete copy.reponse; delete copy.modifieApresEnvoi; delete copy.delai;
     delete copy.remiseLe;   // (1.390.391) « Remise au client, notée le 03/04 » : c'est l'autre facture qui l'a été
     copy.lines = C.sansTauxAvantExport(copy.lines);
     (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock
@@ -6813,11 +6813,14 @@
     // (1.390.389) Le délai CHOISI dans la liste (« À réception », « 60 jours ») se retient comme celui de la fiche : la pièce
     // n'en gardait que la date, et l'échéance d'une facture « à réception » restait en arrière quand on changeait sa date. Il
     // se relit aussi à l'ouverture d'un brouillon : c'est le mot que la case affiche. Une date précise ne bouge jamais.
+    // (1.390.391) La pièce garde aussi le NOM du délai choisi (`delai`) : du 5 décembre, « 30 » et « 45 jours fin de mois »
+    // tombent tous deux le 31 janvier, et le premier de la liste l'emportait. Il ne vaut que s'il donne encore l'échéance.
     let joursEcheance, dueAuto, delaiChoisi;
     const relireDelai = () => {
       joursEcheance = joursDeLaPiece(); delaiChoisi = false;
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
-      const d = !dueAuto && doc.date && doc.dueDate && !doc.number ? (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).find(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate) : null;
+      const memeDate = !doc.date || !doc.dueDate || doc.number ? [] : (isQ ? VALIDITES_DEVIS : DELAIS_PAIEMENT).filter(x => dateAuDelai(doc.date, delaiChoisiDe(x)) === doc.dueDate);
+      const d = memeDate.find(x => x[0] === doc.delai) || (dueAuto ? null : memeDate[0]);
       if (d) { joursEcheance = delaiChoisiDe(d); dueAuto = doc.dueDate; delaiChoisi = true; }
     };
     relireDelai();
@@ -6827,7 +6830,7 @@
       if (isQ || doc.type !== 'facture' || doc.number) return;
       // Un délai choisi avec le client reste, même si la fiche du suivant en a un ; seul le client de passage paie sur place.
       if (delaiChoisi && !(doc.passage && !doc.clientId)) return;
-      delaiChoisi = false;
+      delaiChoisi = false; delete doc.delai;
       joursEcheance = joursDeLaPiece();
       if (etaitAuto) doc.dueDate = doc.passage && !doc.clientId ? (doc.date || C.today()) : C.echeancePour(doc.date || C.today(), clientById(doc.clientId), company());
       dueAuto = echeanceAuto(doc.date, doc.dueDate, joursEcheance);
@@ -7992,6 +7995,16 @@
     const poserPrix = (l, x) => { l.unitPrice = x.pu; if (x.ttc) l.puTtc = x.ttc; else delete l.puTtc; };
     // La ligne est-elle encore au prix du catalogue ? Au millime : 41,176471 (tapé TTC) et 41,176 sont le même prix.
     const auPrix = (l, x) => x.pu !== null && x.pu !== '' && C.round3(Number(x.pu)) === C.round3(Number(l.unitPrice));
+    // Le prix par quantité (brique 92, docs/prix-quantite.md Q2) : la quantité d'une ligne passe de `avant` à `l.qty`, son prix
+    // suit le palier atteint. Une ligne à un autre prix que celui des règles a été choisie : elle ne bouge pas. (1.390.391) Une
+    // seule règle, pour la grille, la douchette et le téléphone, qui l'ignorait ; un avoir garde le prix de SA facture.
+    const suivrePalier = (l, avant) => {
+      const it = l.itemId && !l.prixManuel && !(isAv && doc.creditOf) ? data.catalog.find(c => c.id === l.itemId) : null;
+      const x = it ? prixCatalogue(it, l.qty) : null;
+      if (!x || x.pu === null || x.pu === '' || auPrix(l, x) || !auPrix(l, prixCatalogue(it, avant))) return false;
+      poserPrix(l, x);
+      return true;
+    };
     const depuisCatalogue = it => {
       const { pu, ttc } = prixCatalogue(it, 1), cu = C.prixDuCatalogue(it.unitCost || '', doc, company());
       if (pu === null) toast(`Saisis d'abord le taux de change de la pièce : les prix du catalogue sont en ${company().currency || 'DT'}.`, true);
@@ -8238,14 +8251,9 @@
             }
             l[el.dataset.k] = Number(el.value);
             if (el.dataset.k === 'unitPrice') { l.prixManuel = true; delete l.puTtc; }
-            if (el.dataset.k === 'qty' && l.itemId && !l.prixManuel) {
-              const it = data.catalog.find(c => c.id === l.itemId);
-              const x = it ? prixCatalogue(it, l.qty) : null;
-              if (x && x.pu !== null && x.pu !== '' && !auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {
-                poserPrix(l, x);
-                const champ = el.closest('tr').querySelector('input[data-k=unitPrice], input[data-k=puTtc]');
-                if (champ) { champ.value = puAffiche(l); vueNum(champ); }
-              }
+            if (el.dataset.k === 'qty' && suivrePalier(l, ancienneQte)) {
+              const champ = el.closest('tr').querySelector('input[data-k=unitPrice], input[data-k=puTtc]');
+              if (champ) { champ.value = puAffiche(l); vueNum(champ); }
             }
             // (1.390.183) Les repères de la ligne suivent la quantité, le prix ET la remise pendant la frappe : « prix négatif »
             // et « remise de 100 % » ne paraissaient qu'au redessin suivant.
@@ -8348,6 +8356,16 @@
       const depart = JSON.stringify(brouillon);
       // Le prix tapé : « ht », « ttc » (et lequel), ou rien. Un prix qu'on n'a pas tapé ne se relit JAMAIS dans sa case.
       let prixTape = '', ttcTape = null;
+      // (1.390.391) La quantité tapée ici suit le prix par quantité, comme dans la grille : 12 boîtes « 4,200 dès 10 » partaient à
+      // 4,900 du téléphone. `duPalier` : la ligne telle que son palier la pose (son prix TTC d'étiquette compris).
+      let duPalier = null;
+      const poserQte = v => {
+        const avant = brouillon.qty, essai = { ...l, ...duPalier, ...brouillon, qty: v };
+        brouillon.qty = v;
+        if (!prixTape && suivrePalier(essai, avant)) { duPalier = { puTtc: essai.puTtc }; brouillon.unitPrice = essai.unitPrice; }
+      };
+      // (1.390.391) À l'exportation, ni TVA ni prix TTC, comme dans la grille : 19 % touché puis 119 tapé faisaient une ligne à 100.
+      const sansTaxe = sansTva || !!doc.export;
       const dec = C.decimalsFor(cur);
       // L'acompte déjà facturé se déduit tout seul (prix négatif) : son prix se lit, il ne se tape pas (le clavier à chiffres
       // d'un téléphone n'a pas de signe moins, et un acompte retapé sans lui s'ajouterait).
@@ -8376,10 +8394,11 @@
           ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
           ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
           ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
-          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
-          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
+          <div class="tf-ch"><span>Prix ${sansTaxe ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
+          ${doc.export ? '<p class="tf-note">Vente à l\'exportation : sans TVA.</p>' : ''}
+          ${sansTaxe ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', ttcUnitaire(), 'Prix TTC', fige)}</div>`}
           ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
-          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
+          ${sansTaxe ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
           <div class="tf-tot"></div>`}
           <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
       const ch = sel => $(sel, voile);
@@ -8398,7 +8417,7 @@
           if (autre) { b.hidden = ouverte; b.textContent = libre ? pct(brouillon.discount) + ' %' : 'Autre…'; }
         });
         $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
-        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
         const note = ch('#tf-reste');
         if (note) {
           const reste = C.round3(facturee.qte - facturee.repris - brouillon.qty), u = n => `${pct(n)} ${C.uniteAccordee(n, l.unit || '')}`.trim();
@@ -8407,24 +8426,26 @@
         }
       };
       // Une case illisible (« 12,,5 ») reste rouge et ne compte pas : l'ancien nombre tient jusqu'à ce qu'elle se relise.
-      const lireCase = (x, prendre) => {
-        const lisible = x.value.trim() === '' || chiffreLisible(x);
-        x.classList.toggle('champ-faute', !lisible);
-        if (lisible) prendre(lireMontant(x.value));
+      // (1.390.391) `faute` : la phrase d'un nombre lisible mais impossible (une remise de 150 %) ; la case rouge aussi.
+      const lireCase = (x, prendre, faute) => {
+        const lisible = x.value.trim() === '' || chiffreLisible(x), v = lireMontant(x.value);
+        x.title = !lisible ? 'Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.' : faute ? faute(v) : '';
+        x.classList.toggle('champ-faute', !!x.title);
+        if (lisible) prendre(v);
         rafraichir(x);
       };
-      const aLaFrappe = (sel, prendre) => {
+      const aLaFrappe = (sel, prendre, faute) => {
         const x = ch(sel); if (!x) return;
-        x.oninput = () => lireCase(x, prendre);
+        x.oninput = () => lireCase(x, prendre, faute);
         x.onchange = () => { if (!x.classList.contains('champ-faute')) rafraichir(); };
       };
       ch('[data-tf-nom]').oninput = e => { brouillon.label = e.target.value; if (brouillon.label.trim()) e.target.classList.remove('champ-faute'); };
       if (ch('[data-tf-desc]')) ch('[data-tf-desc]').oninput = e => { brouillon.description = e.target.value; };
-      aLaFrappe('[data-tf="qty"]', v => { brouillon.qty = v; });
+      aLaFrappe('[data-tf="qty"]', poserQte);
       aLaFrappe('[data-tf="unitPrice"]', v => { brouillon.unitPrice = v; prixTape = 'ht'; ttcTape = null; });
       aLaFrappe('[data-tf-ttc]', v => { brouillon.unitPrice = htDuTtc(v); prixTape = 'ttc'; ttcTape = v; });
-      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); });
-      $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); rafraichir(); });
+      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); }, v => (v < 0 || v > 100 ? 'Une remise va de 0 à 100 %.' : ''));
+      $$('[data-pas]', voile).forEach(b => b.onclick = () => { poserQte(Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas)))); rafraichir(); });
       $$('[data-rem]', voile).forEach(b => b.onclick = () => {
         const rem = ch('[data-tf-rem]');
         rem.hidden = b.dataset.rem !== 'autre';
@@ -8437,7 +8458,7 @@
       const garder = () => {
         const nom = ch('[data-tf-nom]'), faute = ch('input.champ-faute[data-montant]');
         if (!brouillon.label.trim()) { nom.classList.add('champ-faute'); nom.focus(); toast(titre ? 'Écris le titre de la section, ou supprime-le.' : 'Écris ce que tu factures sur cette ligne : c\'est ce que ton client lira.', true); return; }
-        if (faute) { faute.focus(); toast('Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.', true); return; }
+        if (faute) { faute.focus(); toast(faute.title, true); return; }
         brouillon.label = brouillon.label.trim();
         if (titre) l.label = brouillon.label;
         else {
@@ -8445,7 +8466,8 @@
           // plus. Et un ancien prix TTC ne survit pas à un autre prix : la grille en TTC l'aurait repris au changement de TVA.
           const tva = brouillon.vatRate !== (Number(l.vatRate) || 0);
           if (prixTape) l.prixManuel = true;
-          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva) delete l.puTtc;
+          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva || (duPalier && !duPalier.puTtc)) delete l.puTtc;
+          else if (duPalier) l.puTtc = duPalier.puTtc;
           Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount;
         }
         touch(); fermer(); drawLines();
@@ -8470,7 +8492,8 @@
     // L'article du catalogue posé en ligne (une quantité de plus s'il y est déjà, pour le scan).
     const ajouterTel = (it, cumuler) => {
       const deja = cumuler ? doc.lines.find(l => l.itemId === it.id) : null;
-      if (deja) deja.qty = C.round3((Number(deja.qty) || 0) + 1); else doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
+      if (deja) { const avant = Number(deja.qty) || 0; deja.qty = C.round3(avant + 1); suivrePalier(deja, avant); }
+      else doc.lines.push({ qty: 1, ...depuisCatalogue(it) });
       touch();
       return deja;
     };
@@ -8541,7 +8564,7 @@
             else {
               const deja = ajouterTel(it, true); ajoutes++;
               $('.ts-art', vue).textContent = `${it.label} · ${deja ? `quantité ${pct(deja.qty)}` : 'ajouté'}`;
-              $('.ts-sous', vue).textContent = `${prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
+              $('.ts-sous', vue).textContent = `${deja ? enDevise(Number(deja.unitPrice) || 0) : prixAffiche(it)} HT · scanne-le encore : la quantité monte`;
               $('[data-ts-ok]', vue).textContent = `Terminer · ${pl(ajoutes, 'article ajouté', 'articles ajoutés')}`;
             }
           }
@@ -8629,18 +8652,11 @@
             if (vide) return;
             const ancienneQte = doc.lines[i].qty;
             doc.lines[i][el.dataset.k] = lireChiffre(el);
-            // Le prix par quantité (brique 92) : un prix tapé est une décision ; sinon, la quantité choisit le palier.
+            // Un prix tapé est une décision ; sinon, la quantité choisit le palier (`suivrePalier`).
             if (el.dataset.k === 'unitPrice') doc.lines[i].prixManuel = true;
-            if (el.dataset.k === 'qty' && doc.lines[i].itemId && !doc.lines[i].prixManuel) {
-              const it = data.catalog.find(c => c.id === doc.lines[i].itemId);
-              // Le prix que les règles donnent (liste du client, palier, article : brique 93) à une quantité.
-              const x = it ? prixCatalogue(it, doc.lines[i].qty) : null;
-              // Une ligne d'avant ces règles, à un autre prix que le leur, a été choisie : elle ne bouge pas.
-              if (x && x.pu !== null && x.pu !== '' && !auPrix(doc.lines[i], x) && auPrix(doc.lines[i], prixCatalogue(it, ancienneQte))) {
-                poserPrix(doc.lines[i], x);
-                const champ = el.closest('tr').querySelector('input[data-k=unitPrice]');
-                if (champ) champ.value = frMontant(x.pu, cur);
-              }
+            if (el.dataset.k === 'qty' && suivrePalier(doc.lines[i], ancienneQte)) {
+              const champ = el.closest('tr').querySelector('input[data-k=unitPrice]');
+              if (champ) champ.value = frMontant(doc.lines[i].unitPrice, cur);
             }
           } else {
             doc.lines[i][el.dataset.k] = el.value;
@@ -8893,7 +8909,7 @@
         poserDate('dueDate', neuf);
         // « Annuler » rend l'ancienne échéance ET la tient pour choisie : elle ne suit plus la date.
         annoncerEcheance(isQ ? 'Date de validité' : 'Échéance', neuf, joursEcheance, head, () => {
-          doc.dueDate = avant; dueAuto = ''; poserDate('dueDate', avant); touch(); refreshTotals();
+          doc.dueDate = avant; dueAuto = ''; delete doc.delai; poserDate('dueDate', avant); touch(); refreshTotals();
         });
       }
       // L'avoir suit la devise et le taux de sa facture, et ne les laisse plus changer (10.14.0) :
@@ -10755,9 +10771,10 @@
             const poser = (iso, delai) => {
               const garder = $('#pop-garder-dl', pop) && $('#pop-garder-dl', pop).checked;
               fermer();
+              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus. (1.390.391) Il se pose
+              // AVANT la date : la case se redessine avec elle, et nommait l'ancien délai.
+              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) { joursEcheance = delaiChoisiDe(delai); doc.delai = delai[0]; } else delete doc.delai;
               const hid = $('input[name=dueDate]', head); hid.value = iso; hid.dispatchEvent(new Event('change', { bubbles: true }));
-              // (1.390.389) Le délai choisi suit la date de la pièce ; une date précise ne bouge plus.
-              delaiChoisi = !!delai; dueAuto = delai ? iso : ''; if (delai) joursEcheance = delaiChoisiDe(delai);
               if (garder && cl && delai) { cl.paymentTermsDays = delai[2]; cl.paymentTermsEom = !!delai[3]; save(true); toast(`${cl.name} : « ${delai[1]} » est gardé dans sa fiche.`); }
             };
             $$('[data-dl]', pop).forEach(x => x.onclick = () => { const d = LISTE_DL.find(y => y[0] === x.dataset.dl); poser(dateDuDelai(d), d); });
@@ -10845,8 +10862,7 @@
         if (d && d.itemId === it.id && Number.isFinite(Number(d.qty))) {
           const avant = Number(d.qty);
           d.qty = avant + 1;
-          const x = d.prixManuel ? null : prixCatalogue(it, d.qty);
-          if (x && x.pu !== null && x.pu !== '' && !auPrix(d, x) && auPrix(d, prixCatalogue(it, avant))) poserPrix(d, x);
+          suivrePalier(d, avant);
           touch(); drawLines();
         } else {
           const prix = C.prixArticlePour(data, it, doc.clientId, doc.date, 1);
@@ -11800,7 +11816,9 @@
     const sous = rend ? `${h(inv.number)} — trop-perçu à rendre ${C.money(aRendre, cur)}` : `${h(inv.number)} — reste à payer ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
     // (1.155.0, maquette de la facture) La fenêtre d'un paiement : le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
-    const modeur = p0 ? p0.method : modeDuClient(inv.clientId);
+    // (1.390.391) Un règlement que le cabinet a déjà écrit au livre se propose comme il l'a écrit (à la banque, ou à la caisse),
+    // jamais selon l'habitude du client : un virement se rangeait dans la caisse de qui paie d'ordinaire en espèces.
+    const modeur = p0 ? p0.method : auLivreDispo > 0.0005 ? (auLivre.journal === 'CA' ? 'especes' : 'virement') : modeDuClient(inv.clientId);
     // (issue 15 V-13) On ne rend pas de l'argent par une traite : un remboursement propose les autres moyens.
     const modesP = rend ? C.PAYMENT_METHODS.filter(m => m[0] !== 'traite' || m[0] === modeur) : C.PAYMENT_METHODS;
     const charteP = inv.type === 'facture' || inv.type === 'avoir';
@@ -19307,7 +19325,12 @@
 
   // (1.390.389) Les photos prises sans réseau, tant que SkanFact reste ouvert : au retour du réseau, chacune se joint à son
   // achat, qu'il soit encore à l'écran ou déjà enregistré. Le ticket était à photographier une seconde fois.
-  const photosEnAttente = new Map();
+  // (1.390.391) Ou commencé et quitté, gardé sur cet appareil : sa photo se jetait sans un mot. Elle rejoint le brouillon
+  // (`photosDuBrouillon` la rend aussi à la page qui le rouvre d'une lecture plus ancienne) ; un achat qui n'existe plus se dit.
+  const photosEnAttente = new Map(), photosDuBrouillon = new Map();
+  const photosDe = id => [...photosEnAttente.values()].filter(f => f.id === id).length;
+  const oublierPhotos = id => { for (const [chemin, f] of photosEnAttente) if (f.id === id) photosEnAttente.delete(chemin); };
+  const brouillonDeLAchat = async id => { const b = await bridge.brouillonAchat.relire(); return b && b.contenu && b.contenu.p && b.contenu.p.id === id ? b.contenu : null; };
   let photosMinuteur = 0, photosPartent = false, achatOuvert = null; // `achatOuvert` : l'achat à l'écran et son geste « joindre »
   function garderPhoto(id, file) {
     photosEnAttente.set(file.path, { id, nom: file.name });
@@ -19320,14 +19343,23 @@
     try {
       for (const [chemin, f] of [...photosEnAttente]) {
         const alEcran = () => !!achatOuvert && achatOuvert.id === f.id && document.contains(achatOuvert.vue);
-        if (!alEcran() && !purchaseById(f.id)) { photosEnAttente.delete(chemin); continue; } // la saisie a été abandonnée
+        if (!alEcran() && !purchaseById(f.id) && !await brouillonDeLAchat(f.id)) {
+          if (photosEnAttente.delete(chemin)) toast(`« ${f.nom} » n'a pas pu se joindre : son achat n'est plus là.`, true);
+          continue;
+        }
         let a = null;
         try { a = await bridge.attachPath(f.id, chemin); }
         catch (e) { if (e.horsLigne) return; photosEnAttente.delete(chemin); toast(`« ${f.nom} » n'a pas pu se joindre : ${plainError(e)}`, true); continue; }
-        photosEnAttente.delete(chemin);
-        const range = purchaseById(f.id);
+        if (!photosEnAttente.delete(chemin)) { try { bridge.removeAttachment(f.id, a.file); } catch (_) { /* déjà partie */ } continue; } // jeté entre-temps
+        const garde = !alEcran() && !purchaseById(f.id) ? await brouillonDeLAchat(f.id) : null, range = purchaseById(f.id);
         if (alEcran()) await achatOuvert.joindre([a]);
         else if (range) { range.attachments = (range.attachments || []).concat([a]); save(true); toast(`Le réseau est revenu : ${f.nom} est jointe à ${range.number || 'ta dépense'}.`); }
+        else if (garde) {
+          photosDuBrouillon.set(f.id, (photosDuBrouillon.get(f.id) || []).concat([a]));
+          garde.p.attachments = (garde.p.attachments || []).concat([a]);
+          await bridge.brouillonAchat.garder(garde);
+          toast(`Le réseau est revenu : ${f.nom} est jointe à l'achat que tu as commencé, gardé sur cet appareil.`);
+        }
       }
     } finally { photosPartent = false; }
     if (!photosEnAttente.size) { clearInterval(photosMinuteur); photosMinuteur = 0; }
@@ -20310,6 +20342,9 @@
     if (achatReprise && achatReprise.hash === location.hash) {
       p = achatReprise.p; isNew = achatReprise.isNew; repris = true; luParIA = achatReprise.lecture || null; payeeInit = achatReprise.payeeDep != null ? achatReprise.payeeDep : 'especes';
       parAnnuler = !!achatReprise.parAnnuler; repriseSale = !!achatReprise.sale; rempli = achatReprise.rempli || ''; achatReprise = null;
+      const jointes = (photosDuBrouillon.get(p.id) || []).filter(a => !(p.attachments || []).some(x => x.file === a.file));
+      if (jointes.length) p.attachments = (p.attachments || []).concat(jointes);
+      photosDuBrouillon.delete(p.id);
     } else if (parts[0] === 'new') {
       const sup = parts[1] && parts[1] !== '-' ? parts[1] : '';
       p = newPurchase(parts[2] || (parts[1] === 'depense' ? 'depense' : 'facture'), supplierById(sup) ? sup : '');
@@ -20933,7 +20968,7 @@
     // pas pour autant (un achat enregistré compte) ; la pièce se rouvre avec « Reprendre ».
     const brouillonA = brouillonPossible ? bridge.brouillonAchat : null;
     let brouillonTimer = null;
-    const aDuContenu = () => !!p.supplierId || (p.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (p.attachments || []).length > 0;
+    const aDuContenu = () => !!p.supplierId || (p.lines || []).some(l => String(l.label || '').trim() || Number(l.unitPrice)) || (p.attachments || []).length + photosDe(p.id) > 0;
     const garderPlusTard = () => {
       if (!brouillonA) return;
       clearTimeout(brouillonTimer);
@@ -20986,7 +21021,7 @@
       manque: () => lectureOuverte ? 'il reste à vérifier la lecture' : (!p.supplierId && p.kind !== 'depense') ? 'il manque le fournisseur' : !p.date ? 'il manque la date' : '',
       // Quitter une pièce NEUVE sans l'enregistrer : les fichiers déjà copiés pour elle n'appartiennent
       // à personne, on les retire. L'original de l'utilisateur, lui, ne bouge jamais.
-      discard: () => { if (isNew) { oublierBrouillon(); (p.attachments || []).forEach(a => { try { bridge.removeAttachment(p.id, a.file); } catch (_) {} }); } },
+      discard: () => { if (isNew) { oublierBrouillon(); oublierPhotos(p.id); (p.attachments || []).forEach(a => { try { bridge.removeAttachment(p.id, a.file); } catch (_) {} }); } },
       // (1.164.0, maquette achat « Quitter : l'achat est gardé ») Gardé sur cet appareil, l'achat neuf se quitte sans question ;
       // sur un poste qui ne garde rien, la question dit pourquoi elle se pose.
       peutGarder: () => !!brouillonA && isNew && (aDuContenu() || !!lectureOuverte),
@@ -21913,14 +21948,16 @@
       const nom = motsDeNature(d.kind || 'facture').titre.replace(/^Nouvel(le)? /, '').replace(/^./, c => c.toUpperCase());
       const fem = d.kind === 'depense' || d.kind === 'facture' || !d.kind ? 'e' : '';
       const t = C.purchaseTotals(d, company());
-      const pjs = (d.attachments || []).length;
+      const pjs = (d.attachments || []).length + photosDe(d.id);
       g.prepend(bandeauReprise({ id: 'ac-reprendre',
         titre: `${nom}${sup ? ` ${/^[aeiouhéè]/i.test(sup.name) ? 'd\'' : 'de '}${sup.name}` : ''} commencé${fem} ${quandCommence(b.le)}, pas encore enregistré${fem}`,
         texte: `${[nl ? pl(nl, 'ligne') : '', t.netToPay ? C.money(t.netToPay, d.currency || company().currency) : '', pjs ? (pjs > 1 ? `${pjs} justificatifs joints` : 'le justificatif joint') : ''].filter(Boolean).join(' · ') || 'Presque vide'}. Gardé${fem} sur cet appareil seulement : rien ne compte dans tes achats avant « Enregistrer ».`,
         ok: 'Reprendre', non: 'Le jeter',
         surOk: () => { achatReprise = { hash: location.hash, p: d, isNew: true, payeeDep: b.contenu.payeeDep, rempli: b.contenu.rempli || '', ...(b.contenu.lecture ? { lecture: b.contenu.lecture } : {}) }; reprendreDeLaPile(b.contenu.pile); render(true); },
         surNon: el => {
-          (d.attachments || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
+          oublierPhotos(d.id);
+          (d.attachments || []).concat(photosDuBrouillon.get(d.id) || []).forEach(a => { try { bridge.removeAttachment(d.id, a.file); } catch (_) {} });
+          photosDuBrouillon.delete(d.id);
           brouillonA.effacer(); el.remove(); toast('Brouillon jeté : rien n\'avait été enregistré');
         } }));
     });
@@ -22049,13 +22086,15 @@
       toast(`${ajoutes.length > 1 ? `${ajoutes.length} justificatifs joints` : `Justificatif joint : ${ajoutes[0].name || 'le fichier'}`}${n > ajoutes.length ? ` · ${n} fichiers sur la pièce` : ''}`);
       return true;
     };
+    // Une photo qui attend compte comme une saisie (1.390.391) : un achat neuf qui n'a qu'elle se garde en partant.
+    const attendre = f => { garderPhoto(p.id, f); if (isNew) touchSansNoter(); };
     // Choisis à l'instant, ou glissés (`glisses`). (1.390.389) Sans réseau, ce qui n'a pas pu partir attend (`garderPhoto`).
     async function choisirEtJoindre(glisses) {
       try { await joindre(await bridge.addAttachments(p.id, glisses)); }
       catch (e) {
         if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);
         if (e.deposees.length) await joindre(e.deposees);
-        e.aGarder.forEach(f => garderPhoto(p.id, f));
+        e.aGarder.forEach(attendre);
       }
     }
     achatOuvert = { id: p.id, joindre, vue: $('#view .buy-editor') };
@@ -22093,7 +22132,7 @@
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
       catch (e) {
         // (1.390.389) Sans réseau, la photo n'est pas perdue : elle attend ici, et se joint quand il revient (`photosEnAttente`).
-        if (e.horsLigne || navigator.onLine === false) { garderPhoto(p.id, file); return false; }
+        if (e.horsLigne || navigator.onLine === false) { attendre(file); return false; }
         toast(e.message || 'Impossible de joindre la photo', true); return false;
       }
     };
@@ -22237,24 +22276,16 @@
       const prete = await chargerLecture();
       if (!prete || annulee() || !document.contains(head)) {
         if (boutonPhoto) boutonPhoto.disabled = false;
-        if (!prete && document.contains(head)) { fermerLecture(); infoDialog('La lecture ne s\'est pas chargée', 'Vérifie la connexion, puis réessaie.'); }
-        return;
+        if (prete || annulee() || !document.contains(head)) return;
+        // (1.390.391) Sans l'écran qui la montre, la même suite qu'une lecture manquée : la photo se joint (et attend le réseau).
+        fermerLecture();
+        return lectureManquee(file, { horsLigne: true, message: 'La lecture ne s\'est pas chargée : vérifie la connexion, puis réessaie.' }, opts);
       }
       try { read = opts.lu || await bridge.ocrRead(file.path, opts); }
       catch (e) {
         fermerLecture();
         if (annulee() || !document.contains(head)) return;
-        // Sans pièces jointes en ligne (pour l'instant), l'échec se dit sans proposer de joindre la photo. Venue d'un message,
-        // la photo se range quand même : l'achat se saisit à la main, et le message dira où il est rangé.
-        const depuisMessage = rangementDuMessage && rangementDuMessage.lu ? ' Saisis l\'achat à la main, puis « Enregistrer » : ton cabinet lira dans votre fil où la pièce est rangée.' : '';
-        // (plateforme, pièces jointes) Un fichier qui n'est ni une photo ni un PDF (415) ne se joint pas non plus : l'échec
-        // se dit sans proposer de le joindre.
-        if (bridge.piecesJointes === false || e.statut === 415) return infoDialog('La lecture de la facture a échoué', (e.message || 'Erreur inconnue.') + depuisMessage);
-        // (27/10/2026) Plus de lecture de repli : une panne de l'IA se réessaie (503, 504) ; un refus ne se réessaie pas.
-        const choix = await echecLecture(file, e);
-        if (choix === 'relire') lirePhoto(file, { ia: true });
-        else if (choix === 'main') { sortirDuChoix(); if (await joindreFichier(file)) toast(`« ${file.name} » jointe : saisis la pièce à la main`); }
-        return;
+        return lectureManquee(file, e, { ia: true });
       } finally { if (boutonPhoto) boutonPhoto.disabled = false; }
       // La page a changé pendant la lecture (une autre pièce, une autre page) : ce qui a été lu ne se pose pas ailleurs.
       if (annulee() || !document.contains(head)) return;
@@ -22270,6 +22301,20 @@
         appliquerLecture(values, file, undefined, values.lu);
       }, { ...optsRelecture, ...etat }));
     };
+    // La lecture n'a pas eu lieu (l'IA en panne, un refus, ou son écran pas encore sur ce téléphone) : ce qu'il reste à faire de
+    // la photo. `relire` : les réglages de l'essai suivant.
+    async function lectureManquee(file, e, relire) {
+      // Sans pièces jointes en ligne (pour l'instant), l'échec se dit sans proposer de joindre la photo. Venue d'un message,
+      // la photo se range quand même : l'achat se saisit à la main, et le message dira où il est rangé.
+      const depuisMessage = rangementDuMessage && rangementDuMessage.lu ? ' Saisis l\'achat à la main, puis « Enregistrer » : ton cabinet lira dans votre fil où la pièce est rangée.' : '';
+      // (plateforme, pièces jointes) Un fichier qui n'est ni une photo ni un PDF (415) ne se joint pas non plus : l'échec
+      // se dit sans proposer de le joindre.
+      if (bridge.piecesJointes === false || e.statut === 415) return infoDialog('La lecture de la facture a échoué', (e.message || 'Erreur inconnue.') + depuisMessage);
+      // (27/10/2026) Plus de lecture de repli : une panne de l'IA se réessaie (503, 504) ; un refus ne se réessaie pas.
+      const choix = await echecLecture(file, e);
+      if (choix === 'relire') lirePhoto(file, relire);
+      else if (choix === 'main') { sortirDuChoix(); if (await joindreFichier(file)) toast(`« ${file.name} » jointe : saisis la pièce à la main`); }
+    }
     function echecLecture(file, e) {
       return new Promise(resolve => {
         let fait = false;

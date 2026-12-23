@@ -111,7 +111,10 @@ lui-même le « change », ce qui cachait les deux premiers défauts.
 - **Le délai choisi se retient** (« À réception », « 30 jours fin de mois ») : l'échéance suit la date de la pièce, à la
   frappe comme après réouverture d'un brouillon, et ne cède pas à la fiche d'un autre client (seul le client de passage
   paie sur place). Une date précise ne bouge jamais. La case nomme le délai que la pièce suit, pas le premier qui tombe
-  le même jour.
+  le même jour. (1.390.391) La pièce en garde le nom (`delai`), qui ne vaut que s'il donne encore l'échéance : « 45 jours fin
+  de mois » devenait « 30 » à la réouverture quand les deux tombent le même jour.
+- **La feuille d'une ligne suit les règles de la grille** (1.390.391) : le prix par quantité (`docs/prix-quantite.md`, Q2) ;
+  ni TVA ni prix TTC sur une vente à l'exportation ; une remise hors de 0 à 100 % se marque et « Valider » dit la borne.
 - **« Signer d'abord »** n'est proposé que si le geste peut aboutir (`signatureOuverte` : facture électronique ouverte,
   signataire désigné, personne qui a le droit), et l'ouvre d'où qu'on envoie. Le bouton d'envoi compte les adresses.
 - **Une facture reportée ou contestée a du retard** : les tuiles des relances le disent au lieu de « aucune ».
@@ -154,13 +157,14 @@ Un guide neuf s'ajoute à leurs listes.
 - L'accueil montre les chiffres avant « Tes premiers pas » dès qu'une facture est partie ; « Pensée pour un ordinateur » se
   lit une fois ; la pastille de l'abonnement ne prend une rangée que s'il y a quelque chose à faire.
 - **Le mode d'un paiement** reprend celui du dernier paiement de ce client ou de ce fournisseur, sinon le dernier noté
-  (`modePropose`) ; une avance, celui de la fiche du salarié.
+  (`modePropose`) ; une avance, celui de la fiche du salarié. Un règlement que le cabinet a déjà écrit au livre se propose
+  comme il l'a écrit, en virement ou à la caisse, jamais selon cette habitude (1.390.391).
 - **Une photo prise sans réseau** attend tant que SkanFact reste ouvert (`photosEnAttente`), et se joint quand il revient, que
-  l'achat soit encore à l'écran ou déjà quitté.
+  l'achat soit encore à l'écran, enregistré, ou seulement commencé et gardé sur l'appareil (`docs/hors-ligne.md`).
 
 Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeance-choisie-1390-389.test.ts`,
 `envoi-relances-1390-389.test.ts`, `telephone-ecrans-1390-389.test.ts`, `telephone-gestes-1390-389.test.ts`,
-`signature.test.ts`, `entree.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
+`telephone-relecture-1390-391.test.ts`, `signature.test.ts`, `entree.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
 `tests/v10/case-chiffree-1390-389.test.ts`, `bulle-au-doigt-1390-389.test.ts`. **À VÉRIFIER** sur un vrai iPhone : la
 sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »), « Grand » (`text-size-adjust`),
 les marges de l'encoche en mode couché.

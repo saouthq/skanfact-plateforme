@@ -97,6 +97,9 @@ describe('la recherche de l\'Aide, une pour les deux applications', () => {
     expect(premier('ce qu\'on me doit')).toBe('paiements');
     expect(premier('qui me doit de l\'argent')).toBe('paiements');
     expect(premier('ancienne facture')).toBe('facture');
+    // (1.390.391) Une question qui dit autre chose garde ses mots : « qui doit » n'y remplace plus la TVA, la CNSS ni l'avoir.
+    expect([premier('qui doit ?'), premier('combien mes clients me doivent')]).toEqual(['paiements', 'paiements']);
+    expect([premier('qui doit déclarer la TVA'), premier('qui doit payer la CNSS'), premier('qui doit signer la facture'), premier('mon fournisseur me doit un avoir')]).toEqual(['fiscal', 'paie', 'facture', 'series']);
     for (const q of ['installer iphone', 'installer sur android', 'hors ligne', 'sans réseau', 'texte trop petit']) expect(premier(q), q).toBe('telephone');
   });
 

@@ -340,7 +340,8 @@ declarerTextes({
   // (1.390.331) Le matricule est déjà celui d'une entreprise sur SkanFact : la demande d'accès (0267).
   'ecran.porte.acces_texte': 'Un associé, quelqu\'un de ta famille ou ton comptable l\'a peut-être déjà créée. Demande l\'accès : la personne qui la gère reçoit un e-mail, et si elle accepte, tu recevras une invitation à rejoindre la même entreprise. Elle ne saura rien de plus que ton nom et ton adresse, et toi rien d\'elle.',
   'ecran.porte.acces_bouton': 'Demander l\'accès',
-  'ecran.porte.acces_sans': 'Tu peux aussi créer ton entreprise sans le matricule : efface-le, et ajoute-le ensuite dans Réglages.',
+  // (1.390.391) « Ajoute-le ensuite dans Réglages » était faux : Réglages le refuse aussi, tant que l'autre entreprise le porte.
+  'ecran.porte.acces_sans': 'Tu peux aussi commencer sans le matricule : efface-le. Réglages le refusera tant que l\'autre entreprise le porte ; si c\'est bien le tien, écris-nous avec « Besoin d\'aide ? », en haut.',
   'ecran.porte.acces_envoye': 'Ta demande est partie. La personne qui gère cette entreprise l\'a reçue par e-mail ; si elle accepte, une invitation arrivera à ton adresse. Tu n\'as rien d\'autre à faire ici.',
   'ecran.porte.creer': 'créer mon entreprise',
   // Un cabinet comptable qui arrive : son nom, puis le Cabinet.

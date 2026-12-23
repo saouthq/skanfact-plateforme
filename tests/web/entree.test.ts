@@ -823,6 +823,8 @@ describe('l\'entrée refaite, à la souris', () => {
     await p.screenshot({ path: path.join(PHOTOS, 'essai4-matricule-pris.png') });
     expect(await acces.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight ? 'à l\'écran' : `${Math.round(r.top)} à ${Math.round(r.bottom)} sur ${innerHeight}`; })).toBe('à l\'écran');
     expect(await acces.innerText()).toContain(phrase('ecran.porte.acces_sans'));
+    // (1.390.391) Et ne promet pas de l'ajouter ensuite : Réglages le refuse aussi, tant qu'une autre entreprise le porte.
+    expect(await acces.innerText()).toMatch(/Réglages le refusera tant que l.autre entreprise le porte/);
     await p.context().close();
 
     // L'exemple d'abord, sa vraie entreprise ensuite ; puis un téléphone neuf, où rien n'est retenu : la vraie.
