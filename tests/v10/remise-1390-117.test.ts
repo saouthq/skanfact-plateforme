@@ -12,6 +12,6 @@ describe('1.390.117 — la remise hors bornes', () => {
   it('la fenêtre d\'émission redit une remise de 100 % avant le numéro (ROB-8)', () => {
     expect(app).toMatch(/const gratuites = \(doc\.lines \|\| \[\]\)\.filter\(l => !l\.noDiscount && !C\.estTitre\(l\) && \(Number\(l\.discount\) \|\| 0\) >= 100\);/);
     expect(app).toMatch(/if \(gratuites\.length\) w\.push\(/);
-    expect(app).toMatch(/if \(\(Number\(doc\.discountRate\) \|\| 0\) >= 100\) w\.push\('La remise sur toute la pièce est de 100 %/);
+    expect(app).toMatch(/if \(C\.tauxDeRemise\(doc\) >= 100\) w\.push\('La remise sur toute la pièce est de 100 %/);
   });
 });
