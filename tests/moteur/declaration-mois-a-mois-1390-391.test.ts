@@ -232,6 +232,9 @@ describe('1.390.391 — un compte ne nourrit qu\'une case, et l\'à-payer reste 
       e('paye', '2029-02-20', 'BQ', [['4365', 1900, 0], ['532000', 0, 1900]]), vente('2029-02')];
     const compteEcrit = (l: Livre, m: string) => KC.ecritureDeclaration(l, KC.declarationMensuelle(l, m)).lignes.filter((x) => x.credit).map((x) => x.compte);
     expect(compteEcrit(livreAvec(avant), '2029-02')).toEqual(['4365']);
+    // Le plan repris a son 436500, resté vide : l'année continue où elle a commencé.
+    const repris = livreAvec(avant); repris.plan.push({ compte: '436500' });
+    expect(compteEcrit(repris, '2029-02')).toEqual(['4365']);
     // Repris d'une balance au 4365, ou seulement payé cette année : le même compte encore.
     expect(compteEcrit(livreAvec([e('an', '2029-01-01', 'AN', [['101000', 700, 0], ['4365', 0, 700]]), vente('2029-02')]), '2029-02')).toEqual(['4365']);
     expect(compteEcrit(livreAvec([vente('2029-02')]), '2029-02')).toEqual(['436500']);
