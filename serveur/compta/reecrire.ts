@@ -8,6 +8,7 @@ import { reecrireLesAchats } from './achats.ts';
 import { reecrireLesMouvements } from './mouvements.ts';
 import { reecrireLaPaie } from './paie.ts';
 import { reecrireLesVentesAvant } from './avant.ts';
+import { reecrireLesFacturesDeTickets } from './facture-ticket.ts';
 import { reecrireLesOperations } from './operations.ts';
 import { reecrireLesVentes } from './ventes.ts';
 
@@ -19,4 +20,5 @@ export async function reecrireToutLeBrouillard(tx: Transaction, entreprise: stri
   // (1.390.344) Une ligne 411 ou 401 qui nomme son tiers suit ses comptes auxiliaires.
   await reecrireLesOperations(tx, entreprise);
   await reecrireLesVentesAvant(tx, entreprise);
+  await reecrireLesFacturesDeTickets(tx, entreprise);
 }

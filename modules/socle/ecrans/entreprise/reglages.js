@@ -380,7 +380,7 @@
   }
   // Le ticket tel qu'il sortira : le nom, l'adresse, le message du pied, la largeur choisie. Les deux lignes sont un exemple.
   function regTicket(co) {
-    const cur = C.normCurrency(co.currency), t = co.caisseTimbre ? (Number(co.stampFee) || 0) : 0, tot = 17.7;
+    const cur = C.normCurrency(co.currency), t = C.timbreDuTicket(co), tot = 17.7;
     const m = n => C.money(n, null, 3);
     return `<div class="ticket" style="width:${Number(co.caisseLargeur) === 58 ? 184 : 250}px" aria-label="Exemple de ticket"><div class="c"><b>${h(String(co.name || 'Ton entreprise').toUpperCase())}</b>${co.address ? '<br>' + h(String(co.address).split('\n')[0]) : ''}${co.matricule ? '<br>MF ' + h(co.matricule) : ''}</div><hr>
       <div class="l"><span>Article d'exemple x2</span><span>${m(13.5)}</span></div><div class="l"><span>Autre article</span><span>${m(4.2)}</span></div><hr>
@@ -413,7 +413,7 @@
   // (1.390.320, 324) Le lien du mois : chargé à la demande (plateforme/lien-du-mois-carte.js ; docs/leger.md).
   const lienDuMois = () => chargerScript('../plateforme/lien-du-mois-carte.js').then(ok => (ok && window.SkanLienDuMois ? window.SkanLienDuMois({
     $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, save, donnees: () => data,
-    docById, clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
+    clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
   function dessinerLiensDuMois(el) {
     void lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = '<p class="small warn-text">Le lien du mois ne s\'est pas chargé : rouvre cette page.</p>')));
   }

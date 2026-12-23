@@ -15,7 +15,7 @@ import type { Plan } from '../../moteur/comptes.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { aVraimentChange, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
 import { ecrireFamille, libelle, type EcritureAEcrire } from './ecrire.ts';
-import { compteDuTiersV10, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
+import { compteDesSansNom, compteDuTiersV10, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
 import { ficheDuTiersV10 } from './tiers-v10.ts';
 import './textes.ts';
 
@@ -71,7 +71,7 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   let depart = '', vers = '';
   if (kind === 'virement') {
     const existe = (id: string) => id !== '' && p.tresorerie.some((a) => a.id === id);
-    const defaut = p.tresorerie.find((a) => a.parDefaut) ?? p.tresorerie[0];
+    const defaut = compteDesSansNom(p);
     vers = existe(texte(m.versAccountId)) ? texte(m.versAccountId) : '';
     depart = existe(texte(m.accountId)) ? texte(m.accountId) : '';
     if (!depart && (!texte(m.accountId) || !vers)) depart = defaut ? defaut.id : '';
@@ -93,7 +93,9 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   const duTiers = !jVers && choisi ? compteDuTiersV10(p, choisi, texte(m.tiersId)) : { compte: choisi, sorte: null };
   if (duTiers.sorte) tiers = fiche;
   const contrepartie = jVers ? jVers.compte : duTiers.compte || p.plan[role];
-  const entree = texte(m.label) || (vers ? libelle('compta.libelle.mouvement.virement_vers', { compte: nom(vers) }) : nature(kind));
+  // (1.390.394) Un salaire noté à la main porte au livre sa nature, pas le libellé tapé : le livre se lit sous un mandat de
+  // comptabilité, qui ne comprend pas toujours la paie. Une écriture déjà validée ne bouge pas (0018 ne compare pas le libellé).
+  const entree = (kind === 'salaire' ? '' : texte(m.label)) || (vers ? libelle('compta.libelle.mouvement.virement_vers', { compte: nom(vers) }) : nature(kind));
   // (1.357.7, bout en bout 16) Une échéance d'emprunt porte ses intérêts : le capital à la contrepartie, les intérêts en charge
   // (651), une seule pièce (`interetsDeLEcheance`, core.js : bornés au montant, rien pour une autre nature).
   const interets = kind === 'emprunt' ? exact(m.interets ?? 0, 3) : null;

@@ -372,7 +372,7 @@ describe('l\'essai comptable de deux ans, à la souris', () => {
     expect((await p.locator('#modal-root #ar-t').innerText()).replace(/\s+/g, ' ')).toContain('2 attestations · 59,886 DT retenus, 2 fournisseurs');
     await p.screenshot({ path: path.join(PHOTOS, 'essai-t28-attestations.png') });
     await m.locator('[data-ar-pdf="a-loy"]').click();
-    await expect.poll(() => p.locator('body').innerText(), { timeout: 15_000 }).toContain('Attestation LOY-11 prête');
+    await expect.poll(() => p.locator('body').innerText(), { timeout: 15_000 }).toContain('Détail de la retenue LOY-11 prêt');
     await m.locator('[data-ar-remise="a-loy"]').click();
     await expect.poll(lignes).toHaveLength(1);
     const lue = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: { withholdingCertificate?: boolean; withholdingCertificateAmount?: unknown } }[])

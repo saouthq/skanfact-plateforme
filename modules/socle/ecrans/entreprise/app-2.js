@@ -276,6 +276,16 @@
     $('#view').insertAdjacentHTML('afterbegin', `<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet${vu === 'perdue' ? ' ; une saisie pas encore enregistrée n\'a pas été gardée' : ''}.</span><button type="button" class="btn">Compris</button></div>`);
     $('#droits-changes button').onclick = () => $('#droits-changes').remove();
   };
+  // (1.390.392 ; docs/caisse.md, « La facture d'un ticket ») La fenêtre qui fait la facture d'un ticket, et celle qui la montre : la même
+  // au comptoir, au bureau et au téléphone, chargée au premier geste avec sa feuille. `geste` : « ouvrir » (un ticket), « montrer »,
+  // « imprimer » ou « enPdf » (sa facture).
+  let fenetreFactureTicket = null;
+  async function factureDeTicket(geste, piece, opts) {
+    const [script, feuille] = await Promise.all([window.SkanFactureTicket ? true : chargerScript('facture-ticket.js'), chargerFeuille('../plateforme/facture-ticket.css', '../plateforme/telephone.css')]);
+    if (!script || !window.SkanFactureTicket || !feuille) { toast('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.', true); return null; }
+    fenetreFactureTicket = fenetreFactureTicket || window.SkanFactureTicket({ C, company, bridge, toast, plainError, modal, h, $, $$, refus, info, navigate, combo, bindCombo, clientItems, donnees: () => data, rafraichir: () => render(true) });
+    return fenetreFactureTicket[geste](piece, opts);
+  }
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -291,7 +301,7 @@
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
         bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau,
-        inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
+        factureDeTicket, inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
         donnees: () => data, licence: () => licence });
       return !!(ecranCaisse && feuille);
     });
@@ -2313,17 +2323,13 @@
           // après coup déplace tous les soldes, y compris ceux des mois déjà clôturés.
           if (acc && (Number(v.opening) !== Number(acc.opening) || v.openingDate !== acc.openingDate)
               && closedBlock([acc.openingDate, v.openingDate], 'Ce solde de départ')) return;
-          Object.assign(a, v, { opening: Number(v.opening) || 0 });
-          if (a.isDefault) data.accounts.forEach(x => { if (x.id !== a.id) x.isDefault = false; });
-          else if (!data.accounts.some(x => x.isDefault && x.id !== a.id)) a.isDefault = true;   // il en faut toujours un
-          // Une caisse créée la première (10.15.0, H5 : « Créer la caisse » avant tout compte bancaire) est
-          // le compte par défaut faute d'autre : le premier compte BANCAIRE reprend ce rôle, sinon les
-          // virements des clients continueraient d'arriver dans le tiroir.
-          if (!acc && a.kind !== 'caisse' && !a.isDefault) {
-            const d = data.accounts.find(x => x.isDefault);
-            if (d && d.kind === 'caisse') { d.isDefault = false; a.isDefault = true; }
-          }
+          // (1.390.394, M51) Créer un compte ne prend jamais la place « par défaut » d'un autre : la première banque la prenait à
+          // la caisse, et les espèces déjà encaissées partaient avec elle. Un virement n'arrive pas dans le tiroir pour autant
+          // (`compteAEcrire`). Coché à la main, le changement vaut pour la suite : ce qui est passé reste où il est tombé.
+          const parDefaut = v.isDefault || !data.accounts.some(x => x.isDefault && x.id !== a.id);   // il en faut toujours un
+          Object.assign(a, v, { opening: Number(v.opening) || 0, isDefault: !!(acc && acc.isDefault) });
           if (!acc) data.accounts.push(a);
+          if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);
           save(true); close(); if (done) done(a);
         };
         if ($('#del-acc', root)) $('#del-acc', root).onclick = async () => {
@@ -2332,22 +2338,73 @@
           // — c'est ce que son relevé dit —, sa contrepartie passant au compte d'attente.
           const lignes = C.cashMovements(data, company(), {}, a.id);
           const vir = lignes.filter(x => x.virement).length, n = lignes.length - vir;
-          const phraseMv = n ? ` ${pl(n, 'mouvement')} y ${n > 1 ? 'sont rattachés : ils basculeront' : 'est rattaché : il basculera'} sur le compte par défaut.` : '';
+          // (1.390.394) Où ils vont, lu dans la même règle : les espèces à la caisse, le reste à la banque, pas toujours au même.
+          const reste = C.retirerCompte(deepCopy(data.accounts), a.id), ids = new Set(lignes.filter(x => !x.virement).map(x => x.id));
+          const ou = n ? [...new Set(C.cashMovements({ ...data, accounts: reste }, company(), {}, null).filter(x => ids.has(x.id)).map(x => (reste.find(y => y.id === x.accountId) || {}).name).filter(Boolean))] : [];
+          const phraseMv = n ? ` ${pl(n, 'mouvement')} y ${n > 1 ? 'sont rattachés : ils basculeront' : 'est rattaché : il basculera'} sur ${ou.length ? ou.map(x => `« ${x} »`).join(' et ') : 'aucun compte'}.` : '';
           const phraseVir = vir ? ` ${vir > 1 ? `${vir} virements avec tes autres comptes resteront sur ces comptes` : 'Un virement avec un autre de tes comptes restera sur cet autre compte'} : ${vir > 1 ? 'leur' : 'sa'} contrepartie passera au compte d'attente (471), où ton comptable la verra.` : '';
           if (!await confirmDialog(`Supprimer « ${a.name} » ?${phraseMv}${phraseVir}`)) return;
           forget('accounts', a.id, a.name);
-          data.accounts = data.accounts.filter(x => x.id !== a.id);
-          if (data.accounts.length && !data.accounts.some(x => x.isDefault)) data.accounts[0].isDefault = true;
+          data.accounts = C.retirerCompte(data.accounts, a.id);
           save(true); close(); render();
         };
       });
+  }
+
+  // (1.390.394, M51) Les espèces comptées à la banque : chacune, les deux soldes avant et après, et les deux réponses possibles.
+  // Chaque réponse ÉCRIT le compte sur le règlement : la question ne revient plus, et « Annuler » défait tout.
+  async function rangerLesEspeces(x, done) {
+    const cur = company().currency, n = x.lignes.length;
+    await periodeValideeLue();
+    const validee = dateDansLaPeriodeValidee(x.lignes.map(m => m.date));
+    modal(`<h2>Où sont ces espèces ?</h2>
+      <p class="small">${n > 1 ? `${n} mouvements en espèces ont été notés` : 'Un mouvement en espèces a été noté'} sans dire le compte. SkanFact ${n > 1 ? 'les' : 'le'} compte sur « ${h(x.banque.name)} », alors que « ${h(x.caisse.name)} » existait déjà.</p>
+      <table class="list compact" id="esp-soldes"><thead><tr><th>Compte</th><th class="r">Aujourd'hui</th><th class="r">Remis dans la caisse</th></tr></thead><tbody>
+        <tr><td>${h(x.caisse.name)}</td><td class="r nw">${C.money(x.avant.caisse, cur)}</td><td class="r nw"><strong>${C.money(x.apres.caisse, cur)}</strong></td></tr>
+        <tr><td>${h(x.banque.name)}</td><td class="r nw">${C.money(x.avant.banque, cur)}</td><td class="r nw"><strong>${C.money(x.apres.banque, cur)}</strong></td></tr></tbody></table>
+      <p class="small muted mt">Compte ton tiroir et regarde ton relevé : ils te disent quelle colonne est la bonne.</p>
+      <div class="scroll-x esp-liste"><table class="list compact" id="esp-lignes"><tbody>${x.lignes.slice(0, 200).map(m => `<tr><td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}${m.party ? `<div class="small muted">${h(m.party)}</div>` : ''}</td><td class="r nw">${moneySigne(m.amount, cur)}</td></tr>`).join('')}</tbody></table></div>
+      ${n > 200 ? `<p class="small muted">… et ${n - 200} autres, comptés dans les soldes.</p>` : ''}
+      ${x.figes ? `<p class="small muted" id="esp-figes">${pl(x.figes, 'autre')} ${x.figes > 1 ? 'sont' : 'est'} dans un mois clôturé : ${x.figes > 1 ? 'ils ne bougent' : 'il ne bouge'} pas.</p>` : ''}
+      ${validee ? `<p class="cab-valide" id="esp-valide">${lfIc('aide', 15)}<span>Une partie tombe dans la période que ton cabinet a validée (jusqu'au ${h(C.fmtDate(valideCabinet.jusqua))}) : chez lui, la correction s'écrira au ${h(C.fmtDate(premierJourOuvert()))}, le premier jour encore ouvert.</span></p>` : ''}
+      <div class="modal-actions"><button class="btn" data-close style="margin-inline-end:auto">Plus tard</button><button class="btn" id="esp-banque">${n > 1 ? 'Elles sont' : 'Il est'} bien à la banque</button><button class="btn btn-primary" id="esp-caisse">${n > 1 ? 'Les remettre' : 'Le remettre'} dans la caisse</button></div>`,
+    (root, close) => {
+      const ranger = (compte, dit) => {
+        const poser = compteDe => { const par = C.porteursDesMouvements(data); x.lignes.forEach(m => { const p = par.get(m.id); if (p) p.accountId = compteDe(m.id); }); save(true); done(); };
+        const par0 = C.porteursDesMouvements(data), avant = new Map(x.lignes.map(m => [m.id, (par0.get(m.id) || {}).accountId || '']));
+        close(); poser(() => compte.id);
+        toastUndo(dit, () => poser(id => avant.get(id)));
+      };
+      $('#esp-caisse', root).onclick = () => ranger(x.caisse, `${pl(n, 'mouvement')} remis dans « ${x.caisse.name} »`);
+      $('#esp-banque', root).onclick = () => ranger(x.banque, `${pl(n, 'mouvement')} ${n > 1 ? 'gardés' : 'gardé'} sur « ${x.banque.name} »`);
+    });
+  }
+
+  // (1.390.394, Y33) Avant de créer un mouvement depuis une ligne du relevé : ces mouvements-ci font déjà cette somme
+  // (`C.sommesPourLigne`). Une seule réponse se pointe d'un clic ; à plusieurs, la personne dit laquelle ; déjà pointés, la
+  // ligne a peut-être été lue avec un relevé d'avant, et il n'y a alors rien à faire.
+  function dejaDansSkanFact(ligne, q, creer, pointer) {
+    const cur = company().currency, un = q.choix.length === 1, n = un ? q.choix[0].mouvements.length : 0;
+    const groupe = x => `${x.quoi ? `<b class="tr-imp-quoi">${h(x.quoi)}</b>` : ''}${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}`;
+    modal(`<h2>${q.deja ? 'Cette ligne a peut-être déjà été pointée' : 'Cet argent est peut-être déjà dans SkanFact'}</h2>
+      <p class="small">${h(ligne.libelle || 'La ligne du relevé')}, ${C.fmtDate(ligne.date)} : <b class="nw">${moneySigne(ligne.montant, cur)}</b>. ${un ? (n > 1 ? `Ces ${n} mouvements font exactement cette somme` : 'Ce mouvement est du même montant')
+        : 'Plusieurs réponses tombent juste'}${q.deja ? `, et ${un && n === 1 ? 'il est déjà pointé' : 'ils sont déjà pointés'}` : ''}.</p>
+      <div class="esp-liste" id="deja-liste">${q.choix.map((x, i) => (un || q.deja ? `<div class="tr-imp-choix">${groupe(x)}</div>` : `<label class="tr-imp-choix"><input type="radio" name="deja" value="${i}"><span>${groupe(x)}</span></label>`)).join('')}</div>
+      <p class="small muted mt">Un mouvement créé en plus compterait cet argent deux fois.${q.autres ? ' D\'autres sommes tombent juste aussi : tu peux les pointer à la main.' : ''}</p>
+      <div class="modal-actions"><button class="btn" data-close style="margin-inline-end:auto">${q.deja ? 'Fermer' : 'Annuler'}</button><button class="btn" id="deja-creer">${q.deja ? 'Créer quand même' : 'Non, créer le mouvement'}</button>${q.deja ? '' : `<button class="btn btn-primary" id="deja-pointer"${un ? '' : ' disabled'}>${un ? (n > 1 ? `Pointer les ${n}` : 'Le pointer') : 'Les pointer'}</button>`}</div>`,
+    (root, close) => {
+      const p = $('#deja-pointer', root), choisi = () => (un ? 0 : Number(($('[name=deja]:checked', root) || {}).value));
+      $$('[name=deja]', root).forEach(c => c.onchange = () => { p.disabled = false; });
+      $('#deja-creer', root).onclick = () => { close(); creer(); };
+      if (p) p.onclick = () => { const x = q.choix[choisi()]; if (!x) return; close(); pointer(x); };
+    });
   }
 
   // (1.266.0) `preset` : un mouvement neuf qui naît déjà sur un compte (le menu ⋯ d'un compte de la Trésorerie).
   function movementForm(mv, done, preset) {
     // (plateforme) 1.134.0 — le refus arrive à l'ouverture, avant la saisie.
     if (!mv && licenceBlock('Créer un mouvement de trésorerie', 'pilotage')) return;
-    const m = mv || { id: C.uid(), date: C.today(), kind: 'autre-sortie', amount: 0, accountId: (data.accounts.find(a => a.isDefault) || data.accounts[0] || {}).id || '', label: '', reference: '', method: 'virement', ...(preset || {}) };
+    const m = mv || { id: C.uid(), date: C.today(), kind: 'autre-sortie', amount: 0, accountId: C.compteAEcrire(data, '', 'virement') || (data.accounts[0] || {}).id || '', label: '', reference: '', method: 'virement', ...(preset || {}) };
     // Les justificatifs d'un mouvement libre (10.14.1, S-04) : la quittance d'un loyer payé sans
     // facture, l'avis d'imposition, le relevé qui prouve des frais bancaires. Un mouvement sans facture
     // n'a QUE ce fichier pour se justifier — et il part dans le paquet du comptable. Sur un mouvement
@@ -2361,6 +2418,8 @@
       perte: 'Ce que tu viens de saisir dans cette fenêtre ne sera pas enregistré.'
     };
     const paieIci = (data.payslips || []).length > 0;
+    // (1.390.394) Le compte où ce mouvement est tombé : un ancien, sans compte écrit, s'ouvrait sur le premier de la liste.
+    const compteDuMv = x => (x.kind === 'virement' ? (C.virementCotes(data, x) || {}).depart : C.compteTombe(data, x)) || '';
     modal(`<h2>${mv ? 'Modifier le mouvement' : 'Nouveau mouvement'}</h2>
       <p class="small muted">Ce qui n'a ni facture ni achat : salaires, impôts, frais bancaires, apport, retrait${data.accounts.length > 1 ? ', virement entre tes comptes' : ''}. Les encaissements clients et les règlements fournisseurs n'ont <b>pas</b> à être saisis ici — ils remontent tout seuls.</p>
       <form id="mf2" class="grid-2">
@@ -2374,7 +2433,7 @@
           .sort((x, y) => paieIci ? (x[0] === 'salaire' && y[0] !== 'virement') - (y[0] === 'salaire' && x[0] !== 'virement') : 0)
           .map(([v, l, s]) => `<option value="${v}" ${m.kind === v ? 'selected' : ''}>${v === 'virement' ? '⇄' : s > 0 ? '↑' : '↓'} ${l}</option>`).join('')}</select></label>
         ${obligatoire(field(lbl(`Montant (${h(C.normCurrency(company().currency))})`, 'tre.moveAmount'), 'amount', Math.abs(m.amount) || 0, 'number', 'step="0.001" min="0" class="num"'))}
-        <label class="field">${lbl('<span class="mf-compte-t">Compte</span>', 'tre.moveAccount')}<select name="accountId">${data.accounts.map(a => `<option value="${a.id}" ${m.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('<span class="mf-compte-t">Compte</span>', 'tre.moveAccount')}<select name="accountId">${data.accounts.map(a => `<option value="${a.id}" ${compteDuMv(m) === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         ${/* (1.357.7, bout en bout 16) Une échéance d'emprunt porte ses intérêts : une charge, le reste diminue la dette. La
            rangée n'existe que pour cette nature, juste sous le montant qu'elle partage. */''}
         ${field(lbl(`Dont intérêts (${h(C.normCurrency(company().currency))})`, 'tre.moveInterets'), 'interets', Number(m.interets) > 0 ? Number(m.interets) : '', 'number', 'step="0.001" min="0" class="num" placeholder="0,000"').replace('<label class="field"', `<label class="field" id="mf-int" ${m.kind === 'emprunt' ? '' : 'hidden'}`)}
@@ -2474,7 +2533,7 @@
         // (1.304.0) Daté dans la période que le cabinet a validée : la phrase pendant la saisie, comme le paiement d'une facture.
         // Rouvert sans rien changer de ce qui s'écrit chez lui (date, nature, montant, compte, contrepartie, compte qui reçoit),
         // rien : un libellé ou une référence ne change pas ses livres.
-        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, x.accountId || '', x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '', x.kind === 'virement' ? '' : x.tiersId || '']);
+        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, compteDuMv(x), x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '', x.kind === 'virement' ? '' : x.tiersId || '']);
         const valideDuMouvement = (v, quandLu) => (!mv || empreinteMv(v) !== empreinteMv(mv) ? dateDansLaPeriodeValidee([v.date, mv && mv.date], quandLu) : '');
         const majValideM = () => { const v = formValues($('#mf2', root)); majAvertValide($('#mf-valide', root), valideDuMouvement(v, majValideM), v.date, { sujet: 'Ce mouvement', fem: false, neuve: !mv, geste: 'En l\'enregistrant' }); };
         $('#mf2', root).addEventListener('input', majValideM);
@@ -2584,7 +2643,7 @@
           if (!mv) data.movements.push(m);
           enregistre = true;
           save(true); close();
-          if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${m.label || (C.MOVE_KINDS.find(k => k[0] === m.kind) || [])[1] || 'mouvement'}, ${C.money(m.amount, company().currency)})` });
+          if (dvM) direAuComptableApres(mv ? 'Mouvement modifié' : 'Mouvement enregistré', { fait: mv ? 'de modifier' : 'd\'enregistrer', fem: false, quoi: `un mouvement daté du ${C.fmtDate(dvM)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
           if (done) done(m);
         };
         if ($('#del-mv', root)) $('#del-mv', root).onclick = async () => {
@@ -2597,7 +2656,7 @@
           forget('movements', m.id, m.label || '');
           (m.attachments || []).forEach(a => { try { bridge.removeAttachment(m.id, a.file); } catch (_) { /* une copie déjà partie */ } });
           data.movements = data.movements.filter(x => x.id !== m.id); enregistre = true; save(true); close(); render();
-          if (dvSup) direAuComptableApres('Mouvement supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `un mouvement daté du ${C.fmtDate(dvSup)} (${m.label || (C.MOVE_KINDS.find(k => k[0] === m.kind) || [])[1] || 'mouvement'}, ${C.money(m.amount, company().currency)})` });
+          if (dvSup) direAuComptableApres('Mouvement supprimé', { fait: 'de supprimer', fem: false, annule: true, quoi: `un mouvement daté du ${C.fmtDate(dvSup)} (${mouvementPourLeComptable(m)}, ${C.money(m.amount, company().currency)})` });
         };
       },
       // Une fenêtre abandonnée ne laisse pas de copie derrière elle (le jumeau de `discard` des
@@ -2661,6 +2720,10 @@
     const sansCaisse = especesSansCaisse();
     const nbEspBq = sansCaisse ? C.cashMovements(data, company(), { from: `${s.year}-01-01`, to: `${s.year}-12-31` }, null).filter(x => /^esp[eè]ces$/i.test(String(x.method || ''))).length : 0;
     const bandeauEsp = nbEspBq ? `<div class="bandeau ambre" id="tr-sans-caisse" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${h(pl(nbEspBq, 'mouvement'))} en espèces ${nbEspBq > 1 ? 'sont comptés' : 'est compté'} sur « ${h(sansCaisse)} »</b><span>Tu n'as pas de caisse : ce que tu paies ou encaisses en espèces sort de ce compte ou y entre. Crée ta caisse : les espèces suivantes y entreront.</span></span><button class="btn btn-sm" id="tr-creer-caisse">Créer ma caisse</button></div>` : '';
+    // (1.390.394, M51) Des espèces sans compte écrit, comptées à la banque alors qu'une caisse existait (`C.especesALaBanque`) :
+    // la page le dit et montre les deux soldes, avant et après ; la personne décide, rien ne se range tout seul.
+    const espBq = peutComptes() && !enLecture('documents') ? C.especesALaBanque(data, company(), t0) : null;
+    const bandeauRanger = espBq ? `<div class="bandeau ambre" id="tr-especes-banque" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${h(pl(espBq.lignes.length, 'mouvement'))} en espèces ${espBq.lignes.length > 1 ? 'sont comptés' : 'est compté'} sur « ${h(espBq.banque.name)} », pas dans « ${h(espBq.caisse.name)} »</b><span>${espBq.lignes.length > 1 ? 'Leur compte n\'était pas écrit' : 'Son compte n\'était pas écrit'}. Remis dans la caisse, elle passerait de ${h(C.money(espBq.avant.caisse, cur))} à ${h(C.money(espBq.apres.caisse, cur))} ; ton disponible en tout ne change pas.</span></span><button class="btn btn-sm" id="tr-especes-voir">Voir et décider…</button></div>` : '';
     // (1.266.0) UN bouton principal : l'étape suivante, calculée. Voir le trou s'il y en a un ; sinon relancer ce qui est
     // déjà dû ; sinon pointer le relevé ; quand tout est en ordre, noter un mouvement.
     const premierAPointer = (recos.find(x => x.r.moves.some(m => !m.reconciled)) || {}).a;
@@ -2673,7 +2736,7 @@
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Trésorerie</span></div><h1>Trésorerie</h1><p class="sous">Ce que tu as, ce qui va rentrer et sortir, et ton relevé pointé</p></div>
         <div class="actions"><button class="btn" id="new-acc">${lfIc('croix', 15, 2.4)} Compte</button><button class="btn${principalT ? '' : ' btn-primary'}" id="new-move">${lfIc('croix', 15, 2.4)} Mouvement</button>${principalT ? `<button class="btn btn-primary" id="${principalT.id}">${lfIc(principalT.ic, 15, 2.2)} ${h(principalT.l)}</button>` : ''}</div></div>
-      ${bandeauT}${bandeauEsp}${bandeauSansPaie('ces soldes et cette prévision', true)}
+      ${bandeauT}${bandeauEsp}${bandeauRanger}${bandeauSansPaie('ces soldes et cette prévision', true)}
       <div class="lf mg tr">
         <div class="cf-carte mg-resume" id="tr-resume">
           ${chiffreT('Disponible aujourd\'hui', montantU(pos0.total, cur), pl(pos0.accounts.length, 'compte'), pos0.total < seuilT ? 'rouge' : '', 'tre.total')}
@@ -2686,6 +2749,7 @@
         <div class="cf-carte"><div class="cf-onglet" id="t-body"></div></div></div>`;
     if ($('#tr-voir-trou')) $('#tr-voir-trou').onclick = () => { s.tab = 'prevision'; render(true); };
     if ($('#tr-creer-caisse')) $('#tr-creer-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
+    if ($('#tr-especes-voir')) $('#tr-especes-voir').onclick = () => rangerLesEspeces(espBq, () => render(true));
     if ($('#tr-relancer')) $('#tr-relancer').onclick = () => navigate('#/relances');
     if ($('#tr-pointer')) $('#tr-pointer').onclick = () => { if (premierAPointer) s.account = premierAPointer.id; s.tab = 'rapprochement'; render(true); };
 
@@ -2703,7 +2767,7 @@
       if (!src) return;
       const quand = e.occurrence || e.date;
       movementForm(null, () => render(true), {
-        kind: src.kind, amount: Math.abs(Number(src.amount) || 0), accountId: src.accountId, label: src.label || '', method: src.method || 'virement',
+        kind: src.kind, amount: Math.abs(Number(src.amount) || 0), accountId: C.compteTombe(data, src), label: src.label || '', method: src.method || 'virement',
         compte: src.compte || '', ...(Number(src.interets) > 0 ? { interets: src.interets } : {}), date: quand > C.today() ? C.today() : quand, repeteDe: src.id, occurrence: quand });
     };
 
@@ -3224,7 +3288,7 @@
     }
 
     function drawReco() {
-      const accId = s.account || (data.accounts.find(a => a.isDefault) || data.accounts[0]).id;
+      const accId = s.account || C.compteAEcrire(data, '', 'virement') || data.accounts[0].id;
       // (1.357.6) Une caisse se compte : son écran est celui du tiroir.
       { const accC = data.accounts.find(a => a.id === accId); if (C.seCompte(accC)) return drawComptage(accC); }
       const r = C.reconciliation(data, company(), accId, C.today());
@@ -3294,17 +3358,24 @@
       $('#t-depart').onclick = () => accountForm(data.accounts.find(a => a.id === accId), () => render(true), null, { focus: 'opening' });
       if ($('#t-pend')) bindPager($('#t-pend'), s.pending, () => draw(), '#t-pend');
       if ($('#t-vus-l')) bindPager($('#t-vus-l'), s.pointes, () => draw(), '#t-vus-l');
+      // (1.390.394) L'état, tel qu'un comptable le reçoit (le message et le fichier) : sans mandat de paie, les salaires d'un mois
+      // y tiennent en une ligne (`mouvementsPourLeComptable`) ; les totaux et l'écart sont ceux de l'écran.
+      const etatPourLeComptable = () => {
+        const et = C.etatRapprochement(data, company(), accId, C.today());
+        return { ...et, entrees: mouvementsPourLeComptable(et.entrees), sorties: mouvementsPourLeComptable(et.sorties) };
+      };
+      const joursDe = m => (m.au && m.au !== m.date ? `du ${C.fmtDate(m.date)} au ${C.fmtDate(m.au)}` : C.fmtDate(m.date));
       // (1.298.0, revue de la Trésorerie) Le rapprochement fini est ce que le comptable joint au dossier ; un écart qu'on ne
       // trouve pas, c'est à lui qu'on le demande. La conversation s'ouvre avec le résumé prêt (`ecrireAuComptable`).
       if ($('#t-etat-compta')) $('#t-etat-compta').onclick = () => {
-        const et = C.etatRapprochement(data, company(), accId, C.today());
+        const et = etatPourLeComptable();
         const acc = data.accounts.find(a => a.id === accId) || {};
         // (1.357.4, bout en bout joué à la souris) Le message PORTE l'état : il disait « L'état de rapprochement est dans
         // SkanFact (Trésorerie, Rapprochement) », un écran que le comptable n'a pas — sa Banque travaille sur les relevés
         // importés. Les mouvements pas encore passés à la banque, un par ligne (dix au plus), puis le solde de SkanFact et
         // son calcul : le comptable le refait de tête.
         const enCours = et.entrees.concat(et.sorties).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-        const ligneEnCours = m => `- ${C.fmtDate(m.date)} · ${[m.label, m.party, m.reference].filter(Boolean).join(' · ')} : ${moneySigne(m.amount, cur)}`;
+        const ligneEnCours = m => `- ${joursDe(m)} · ${[m.label, m.party, m.reference].filter(Boolean).join(' · ')} : ${moneySigne(m.amount, cur)}`;
         const detail = enCours.length
           ? `\n${enCours.length > 1 ? 'Pas encore passés à la banque' : 'Pas encore passé à la banque'} :\n${enCours.slice(0, 10).map(ligneEnCours).join('\n')}${enCours.length > 10 ? `\n… et ${pl(enCours.length - 10, 'autre mouvement', 'autres mouvements')}.` : ''}`
             + `\nSolde dans SkanFact : ${C.money(et.balance, cur)} (= ${C.money(et.statement, cur)}${et.totalEntrees ? ` + ${C.money(et.totalEntrees, cur)}` : ''}${et.totalSorties ? ` − ${C.money(et.totalSorties, cur)}` : ''}${Math.abs(et.ecart) < 0.0005 ? '' : ` + écart ${moneySigne(et.ecart, cur)}`}).`
@@ -3314,10 +3385,10 @@
           : `Bonjour, je rapproche le compte « ${acc.name} » de son relevé au ${C.fmtDate(C.today())} et il reste un écart de ${C.money(Math.abs(et.ecart), cur)} (${et.ecart > 0 ? 'SkanFact compte plus que la banque' : 'la banque compte plus que SkanFact'}).${detail}\nPeux-tu m'aider à le trouver ?`);
       };
       if ($('#t-etat-csv')) $('#t-etat-csv').onclick = async () => {
-        const et = C.etatRapprochement(data, company(), accId, C.today());
+        const et = etatPourLeComptable(), quoi = m => `${joursDe(m)} ${m.label}${m.party ? ` (${m.party})` : ''}`;
         const rows = [{ poste: 'Solde du relevé bancaire', montant: et.statement }]
-          .concat(et.entrees.map(m => ({ poste: `+ ${C.fmtDate(m.date)} ${m.label} (${m.party || ''}) — non crédité`, montant: m.amount })))
-          .concat(et.sorties.map(m => ({ poste: `− ${C.fmtDate(m.date)} ${m.label} (${m.party || ''}) — non débité`, montant: -m.amount })))
+          .concat(et.entrees.map(m => ({ poste: `+ ${quoi(m)} — non crédité`, montant: m.amount })))
+          .concat(et.sorties.map(m => ({ poste: `− ${quoi(m)} — non débité`, montant: -m.amount })))
           .concat([{ poste: 'Solde que SkanFact devrait porter', montant: et.theorique }, { poste: 'Solde de SkanFact', montant: et.balance }, { poste: 'Écart', montant: et.ecart }]);
         const f = await bridge.saveText(`rapprochement-${C.today()}.csv`, C.toCsv(rows, [{ key: 'poste', label: 'Poste' }, { key: 'montant', label: 'Montant', type: 'money' }]));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
@@ -3337,29 +3408,7 @@
       // Pointer un mouvement : le drapeau vit sur le paiement d'origine, pas sur une copie.
       // La ligne quitte l'écran à l'instant du clic : au moment où on comprend qu'on s'est trompé,
       // il n'y a plus rien sous le doigt. D'où « Annuler » (7.12.0), en plus du panneau du dessous.
-      const porteur = id => {
-        let hit = null;
-        data.documents.forEach(d => (d.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        data.purchases.forEach(pu => (pu.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        data.movements.forEach(m => { if (m.id === id) hit = m; });
-        // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
-        // reçoit : son drapeau est `reconciledVers`, jamais celui du départ — sinon pointer la caisse
-        // pointait aussi la banque, et le relevé de la banque tombait juste sur une ligne jamais vue.
-        if (!hit && id.endsWith('~vers')) {
-          const mv = data.movements.find(m => m.id + '~vers' === id);
-          if (mv) hit = { get reconciled() { return !!mv.reconciledVers; }, set reconciled(x) { mv.reconciledVers = x; } };
-        }
-        // 10.14.0 : un salaire payé (« pay-… ») et une avance versée (« av-… ») portent leur drapeau
-        // sur le bulletin et sur l'avance. Sans ces deux lignes, leur case acceptait le clic et ne
-        // pointait rien : le rapprochement d'un mois de paie ne tombait jamais juste.
-        if (!hit && id.startsWith('pay-')) hit = data.payslips.find(sl => 'pay-' + sl.id === id) || null;
-        if (!hit && id.startsWith('av-')) hit = data.advances.find(a => 'av-' + a.id === id) || null;
-        if (!hit && id.startsWith('soc-')) hit = (data.socialFilings || []).find(f => 'soc-' + f.id === id) || null;
-        // (plateforme) 1.230.0 — le versement d'une saisie sur salaire porte son drapeau sur lui-même.
-        if (!hit && id.startsWith('sai-')) (data.employees || []).forEach(e => (e.saisies || []).forEach(x => (x.versements || []).forEach(v => { if (`sai-${x.id}-${v.id}` === id) hit = v; })));
-        return hit;
-      };
+      const porteur = id => C.porteursDesMouvements(data).get(id) || null;
       $$('[data-rec]').forEach(cb => cb.onchange = () => {
         const id = cb.dataset.rec;
         const hit = porteur(id);
@@ -3389,27 +3438,40 @@
       function revueReleve(rel, nom) {
         const acc = data.accounts.find(a => a.id === accId);
         const ap = C.apparierReleve(rel.lignes, r.moves, 5);
-        const crees = new Set();
+        // (1.390.394, Y33) Les lignes qu'on peut créer en mouvement : les absentes, puis celles qui ont plusieurs réponses.
+        // `retenus` : à la question « cet argent est-il déjà là ? », les mouvements que la personne a choisi de pointer.
+        const aCreer = ap.absentes.concat(ap.aChoisir.map(x => x.ligne)), crees = new Set(), retenus = new Map();
+        const unMv = m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`;
+        // Le mot du groupe (« 5 salaires payés le … »), puis ses mouvements ; au-delà de six, ils se déplient.
+        const groupeHtml = x => `${x.quoi && !/^\d+ (mouvements|chèques)$/.test(x.quoi) ? `<b class="tr-imp-quoi">${h(x.quoi)}</b>` : ''}${x.mouvements.length > 6 ? `<details><summary class="small">Voir les ${x.mouvements.length}</summary>${x.mouvements.map(unMv).join('')}</details>` : x.mouvements.map(unMv).join('')}`;
+        const boutonCreer = k => `<button type="button" class="btn btn-sm" data-absente="${k}">Créer le mouvement</button><div class="small muted" data-retenu="${k}"></div>`;
         modal(`<h2>Le relevé de « ${h(acc.name)} »</h2>
           <p class="small muted">${h(nom)} · ${pl(rel.lignes.length, 'ligne lue', 'lignes lues')}${rel.ignorees.length ? ` · ${pl(rel.ignorees.length, 'ligne ignorée', 'lignes ignorées')} (date ou montant illisible)` : ''}</p>
-          <div class="tr-imp-res"><span><b>${ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length}</b> retrouvée${sPl(ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length)} dans SkanFact</span>${ap.remises.length ? `<span>dont <b>${ap.remises.length}</b> remise${sPl(ap.remises.length)} en plusieurs mouvements</span>` : ''}${(ap.remisesCarte || []).length ? `<span>dont <b>${ap.remisesCarte.length}</b> remise${sPl(ap.remisesCarte.length)} de cartes</span>` : ''}${ap.dejaPointees.length ? `<span><b>${ap.dejaPointees.length}</b> déjà pointée${sPl(ap.dejaPointees.length)}</span>` : ''}<span><b>${ap.absentes.length}</b> absente${sPl(ap.absentes.length)} de SkanFact</span><span><b>${ap.restants.length}</b> mouvement${sPl(ap.restants.length)} de SkanFact pas sur ce relevé</span></div>
+          <div class="tr-imp-res"><span><b>${ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length}</b> retrouvée${sPl(ap.paires.length + ap.remises.length + (ap.remisesCarte || []).length)} dans SkanFact</span>${ap.remises.length ? `<span>dont <b>${ap.remises.length}</b> en plusieurs mouvements</span>` : ''}${(ap.remisesCarte || []).length ? `<span>dont <b>${ap.remisesCarte.length}</b> remise${sPl(ap.remisesCarte.length)} de cartes</span>` : ''}${ap.dejaPointees.length ? `<span><b>${ap.dejaPointees.length}</b> déjà pointée${sPl(ap.dejaPointees.length)}</span>` : ''}${ap.aChoisir.length ? `<span><b>${ap.aChoisir.length}</b> à choisir</span>` : ''}<span><b>${ap.absentes.length}</b> absente${sPl(ap.absentes.length)} de SkanFact</span><span><b>${ap.restants.length}</b> mouvement${sPl(ap.restants.length)} de SkanFact pas sur ce relevé</span></div>
           ${ap.paires.length ? `<h3 class="tr-h">Retrouvées : même montant, à cinq jours près ${info('tre.import')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-paires"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
             ${ap.paires.map((x, i) => `<tr><td><input type="checkbox" data-paire="${i}" checked aria-label="Pointer ce mouvement"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
               <td><span class="nw">${C.fmtDate(x.mouvement.date)}</span>${x.jours ? ` <small class="muted">(${x.jours} j d'écart)</small>` : ''}<div class="small muted">${h(x.mouvement.label)}${x.mouvement.party ? ' — ' + h(x.mouvement.party) : ''}</div></td>
               <td class="r nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>` : ''}
-          ${ap.remises.length ? `<h3 class="tr-h">Une ligne du relevé, plusieurs mouvements : une remise ${info('tre.remise')}</h3>
+          ${ap.remises.length ? `<h3 class="tr-h">Une ligne du relevé, plusieurs mouvements ${info('tre.somme')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-remises"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
-            ${ap.remises.map((x, i) => `<tr><td><input type="checkbox" data-remise="${i}" checked aria-label="Pointer ces ${x.mouvements.length} mouvements"></td>
+            ${ap.remises.map((x, i) => `<tr><td><input type="checkbox" data-remise="${i}" checked aria-label="Pointer les ${x.mouvements.length}"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
-              <td>${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}</td>
+              <td>${groupeHtml(x)}</td>
               <td class="r nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+          ${ap.aChoisir.length ? `<h3 class="tr-h">Plusieurs réponses tombent juste : à toi de choisir ${info('tre.somme')}</h3>
+            <p class="small muted">SkanFact ne pointe rien ici tant que tu n'as pas choisi.</p>
+            <div class="scroll-x"><table class="list compact" id="imp-choix"><thead><tr><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Montant</th></tr></thead><tbody>
+            ${ap.aChoisir.map((x, i) => `<tr><td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
+              <td>${x.choix.map((c, j) => `<label class="tr-imp-choix"><input type="radio" name="imp-choix-${i}" data-choix="${i}" value="${j}"><span>${groupeHtml(c)}</span></label>`).join('')}
+                <label class="tr-imp-choix"><input type="radio" name="imp-choix-${i}" data-choix="${i}" value="" checked><span>Aucun de ceux-là${x.autres ? ' <span class="small muted">(d\'autres sommes tombent juste aussi : pointe-les à la main)</span>' : ''}</span></label></td>
+              <td class="r"><span class="nw m ${x.ligne.montant > 0 ? 'ok-text' : ''}">${moneySigne(x.ligne.montant, cur)}</span><div class="mt">${boutonCreer(ap.absentes.length + i)}</div></td></tr>`).join('')}</tbody></table></div>` : ''}
           ${(ap.remisesCarte || []).length ? `<h3 class="tr-h">Une ligne du relevé, les ventes par carte moins la commission ${info('tre.remiseCarte')}</h3>
             <div class="scroll-x"><table class="list compact" id="imp-cartes"><thead><tr><th style="width:40px"></th><th>Sur le relevé</th><th>Dans SkanFact</th><th class="r">Commission</th><th class="r">Montant</th></tr></thead><tbody>
             ${ap.remisesCarte.map((x, i) => `<tr><td><input type="checkbox" data-carte="${i}" checked aria-label="Pointer ces ${x.mouvements.length} ventes par carte"></td>
               <td><span class="nw">${C.fmtDate(x.ligne.date)}</span><div class="small muted">${h(x.ligne.libelle)}</div></td>
-              <td>${x.mouvements.map(m => `<div class="tr-imp-m"><span class="nw">${C.fmtDate(m.date)}</span> <span class="small muted">${h(m.label)}${m.party ? ' — ' + h(m.party) : ''}</span> <span class="nw m">${moneySigne(m.amount, cur)}</span></div>`).join('')}
+              <td>${x.mouvements.map(unMv).join('')}
                 <div class="small muted">${pl(x.mouvements.length, 'vente par carte', 'ventes par carte')} : ${C.money(x.ventes, cur)}</div></td>
               <td class="r nw m">${x.commission ? moneySigne(-x.commission, cur) : '—'}</td>
               <td class="r nw m ok-text">${moneySigne(x.ligne.montant, cur)}</td></tr>`).join('')}</tbody></table></div>
@@ -3417,7 +3479,7 @@
           ${ap.absentes.length ? `<h3 class="tr-h">Sur le relevé, pas dans SkanFact</h3>
             <p class="small muted">Des frais, un prélèvement, un virement reçu sans facture : crée le mouvement, il naît pointé. Un paiement de client se note plutôt sur sa facture.${paieCachee() ? ' <b id="imp-sans-paie">Un salaire, une avance ou une déclaration sociale payés n\'apparaissent pas pour ton rôle : ne les crée pas ici, la paie les porte déjà.</b>' : ''}</p>
             <div class="scroll-x"><table class="list compact" id="imp-absentes"><tbody>
-            ${ap.absentes.map((l, i) => `<tr><td class="nw">${C.fmtDate(l.date)}</td><td>${h(l.libelle)}</td><td class="r nw m ${l.montant > 0 ? 'ok-text' : ''}">${moneySigne(l.montant, cur)}</td><td class="r"><button type="button" class="btn btn-sm" data-absente="${i}">Créer le mouvement</button></td></tr>`).join('')}</tbody></table></div>` : ''}
+            ${ap.absentes.map((l, i) => `<tr><td class="nw">${C.fmtDate(l.date)}</td><td>${h(l.libelle)}</td><td class="r nw m ${l.montant > 0 ? 'ok-text' : ''}">${moneySigne(l.montant, cur)}</td><td class="r">${boutonCreer(i)}</td></tr>`).join('')}</tbody></table></div>` : ''}
           ${rel.soldes.fin != null ? `<p class="small">Solde final du relevé : <b>${C.money(rel.soldes.fin, cur)}</b>. Il sera recopié comme solde de ton relevé.</p>` : ''}
           <div class="modal-actions"><button class="btn" data-close>Fermer</button><button class="btn btn-primary" id="ok"></button></div>`,
         (root, close) => {
@@ -3427,16 +3489,44 @@
           // un mouvement de frais bancaires qui naît pointé.
           const cartes = () => $$('[data-carte]', root).filter(c => c.checked).map(c => ap.remisesCarte[Number(c.dataset.carte)]);
           const horsCartes = () => [...$$('[data-paire]', root).filter(c => c.checked).map(c => ap.paires[Number(c.dataset.paire)].mouvement),
-            ...$$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements)];
+            ...$$('[data-remise]', root).filter(c => c.checked).flatMap(c => ap.remises[Number(c.dataset.remise)].mouvements),
+            ...$$('[data-choix]', root).filter(c => c.checked).flatMap(offre), ...[...retenus.values()].flat()];
           const coches = () => horsCartes().concat(cartes().flatMap(x => x.mouvements));
           const commissions = () => cartes().filter(x => x.commission > 0);
-          const dire = () => { const n = coches().length, f = commissions().length; ok.textContent = n ? `Pointer ${pl(n, 'mouvement')}${f ? (f > 1 ? ' et noter les commissions' : ' et noter la commission') : ''}` : rel.soldes.fin != null ? 'Recopier le solde' : 'Rien à pointer'; ok.disabled = !n && rel.soldes.fin == null; };
-          $$('[data-paire], [data-remise], [data-carte]', root).forEach(c => c.onchange = dire); dire();
+          // (1.390.394, Y33) Ce que chaque case ou chaque choix pointerait. Un mouvement ne se pointe qu'une fois : ce qu'une ligne
+          // a pris ne se choisit plus sur une autre, tant qu'elle le tient ; et une ligne créée ou retenue n'a plus de choix à faire.
+          const offre = c => c.dataset.paire != null ? [ap.paires[Number(c.dataset.paire)].mouvement] : c.dataset.remise != null ? ap.remises[Number(c.dataset.remise)].mouvements
+            : c.dataset.carte != null ? ap.remisesCarte[Number(c.dataset.carte)].mouvements : c.value === '' ? [] : ap.aChoisir[Number(c.dataset.choix)].choix[Number(c.value)].mouvements;
+          const unSeulPointage = () => {
+            const cases = $$('[data-paire], [data-remise], [data-carte], [data-choix]', root), tient = new Map(), qui = c => c.name || c;
+            cases.filter(c => c.checked).forEach(c => offre(c).forEach(m => tient.set(m.id, qui(c))));
+            retenus.forEach(l => l.forEach(m => tient.set(m.id, retenus)));
+            cases.forEach(c => {
+              const k = c.dataset.choix != null ? String(ap.absentes.length + Number(c.dataset.choix)) : '';
+              c.disabled = !c.checked && (crees.has(k) || retenus.has(k) || offre(c).some(m => tient.has(m.id) && tient.get(m.id) !== qui(c)));
+            });
+          };
+          const dire = () => { unSeulPointage(); const n = coches().length, f = commissions().length; ok.textContent = n ? `Pointer ${pl(n, 'mouvement')}${f ? (f > 1 ? ' et noter les commissions' : ' et noter la commission') : ''}` : rel.soldes.fin != null ? 'Recopier le solde' : 'Rien à pointer'; ok.disabled = !n && rel.soldes.fin == null; };
+          $$('[data-paire], [data-remise], [data-carte], [data-choix]', root).forEach(c => c.onchange = dire); dire();
           $$('[data-absente]', root).forEach(b => b.onclick = () => {
-            const l = ap.absentes[Number(b.dataset.absente)];
-            movementForm(null, () => { crees.add(b.dataset.absente); b.disabled = true; b.textContent = 'Créé, pointé'; }, {
+            const k = b.dataset.absente, l = aCreer[Number(k)], dit = $(`[data-retenu="${k}"]`, root);
+            const choix = $$(`[data-choix="${Number(k) - ap.absentes.length}"]`, root), aucun = choix.find(c => c.value === '');
+            if (retenus.delete(k)) { b.textContent = 'Créer le mouvement'; dit.textContent = ''; return dire(); }
+            if (aucun) { aucun.checked = true; dire(); }
+            const creer = () => movementForm(null, () => { crees.add(k); b.disabled = true; b.textContent = 'Créé, pointé'; dire(); }, {
               date: l.date, amount: Math.abs(l.montant), kind: C.natureDuReleve(l.libelle, l.montant), accountId: accId,
               label: l.libelle || '', reference: l.reference || '', reconciled: true });
+            // (1.390.394, Y33) L'argent est peut-être déjà là : un ordre de virement plus ancien, le même montant à une autre date.
+            // Ce que ce relevé a déjà rapproché d'une autre de ses lignes ne compte pas.
+            const tenus = new Set(coches().concat(ap.dejaPointees.flatMap(x => x.mouvements || [x.mouvement])).map(m => m.id));
+            const q = C.sommesPourLigne(l, r.moves.filter(m => !tenus.has(m.id)));
+            if (!q.choix.length) return creer();
+            dejaDansSkanFact(l, q, creer, x => {
+              retenus.set(k, x.mouvements);
+              b.textContent = 'Ne plus les pointer';
+              dit.textContent = `${x.mouvements.length > 1 ? x.quoi || pl(x.mouvements.length, 'mouvement') : x.mouvements[0].label} : ${x.mouvements.length > 1 ? 'pointés' : 'pointé'} avec le reste`;
+              dire();
+            });
           });
           ok.onclick = () => {
             const l = coches();
@@ -3444,9 +3534,10 @@
             // La commission est un mouvement neuf : les mêmes portes qu'un mouvement saisi à la main, AVANT de pointer quoi que ce soit.
             if (frais.length && licenceBlock('Créer un mouvement de trésorerie', 'pilotage')) return;
             if (frais.length && closedBlock(frais.map(x => x.ligne.date), 'La commission de la banque')) return;
-            const avant = l.map(m => { const hit = porteur(m.id); return hit ? { id: m.id, v: !!hit.reconciled } : null; }).filter(Boolean);
+            const par = C.porteursDesMouvements(data);
+            const avant = l.map(m => { const hit = par.get(m.id); return hit ? { id: m.id, v: !!hit.reconciled } : null; }).filter(Boolean);
             const soldeAvant = acc.statementBalance;
-            avant.forEach(x => { const hit = porteur(x.id); if (hit) hit.reconciled = true; });
+            avant.forEach(x => { par.get(x.id).reconciled = true; });
             const nes = frais.map(x => ({ id: C.uid(), date: x.ligne.date, kind: 'banque', amount: C.round3(x.commission), accountId: accId,
               label: `Commission carte — ${x.ligne.libelle || C.fmtDate(x.ligne.date)}`.slice(0, 200), reference: x.ligne.reference || '', method: 'autre', reconciled: true }));
             data.movements.push(...nes);
@@ -3454,7 +3545,8 @@
             save(true); close(); render(true);   // les compteurs de l'en-tête (« à pointer ») bougent aussi
             const dit = avant.length ? `${pl(avant.length, 'mouvement pointé', 'mouvements pointés')} depuis le relevé` : 'Solde du relevé recopié';
             toastUndo(nes.length ? `${dit}, ${pl(nes.length, 'commission enregistrée', 'commissions enregistrées')} en frais bancaires` : dit, () => {
-              avant.forEach(x => { const hit = porteur(x.id); if (hit) hit.reconciled = x.v; });
+              const la = C.porteursDesMouvements(data);
+              avant.forEach(x => { const hit = la.get(x.id); if (hit) hit.reconciled = x.v; });
               const ids = new Set(nes.map(m => m.id));
               data.movements = data.movements.filter(m => !ids.has(m.id));
               acc.statementBalance = soldeAvant; save(true); render(true);
@@ -3620,7 +3712,7 @@
     const achat = p => `${p.number || p.subject || 'Sans numéro'} · ${p.supplierId ? supplierName(p.supplierId) : 'Sans fournisseur'} · ${C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)}`;
     const ouvrirPiece = (genre, id) => {
       if (genre === 'achat') { if (!purchaseById(id)) return false; navigate('#/achat/' + id); return true; }
-      if (!docById(id)) return false;
+      if (!C.pieceParId(data, id)) return false;
       navigate('#/doc/' + id);
       return true;
     };
@@ -4621,7 +4713,7 @@
       };
       $('#exp-pdfs').onclick = async () => {
         if (!rows.length) return toast('Rien à exporter sur cette période.', true);
-        const files = rows.map(r => { const d = docById(r.id); return { name: `${d.number}_${(r.client || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+        const files = rows.map(r => { const d = C.pieceParId(data, r.id); return { name: `${d.number}_${(r.client || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
         toast(`Génération de ${files.length} PDF…`);
         try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); } }
         catch (e) { toast(plainError(e), true); }
@@ -4647,7 +4739,7 @@
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dm-ok">Télécharger le dossier (.zip)</button></div>`,
           (root, close) => { $('#dm-ok', root).onclick = async () => {
             const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
-            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = docById(f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = C.pieceParId(data, f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
             try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); } }
             catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
           }; });
@@ -5028,6 +5120,7 @@
             <button class="btn" id="ecr-mail" ${bal.lines ? '' : 'disabled'}>${messagerieVue && messagerieVue.cabinet ? 'Envoyer par e-mail…' : 'Envoyer au comptable'}</button>
             <button class="btn btn-ghost" id="ecr-plan">Plan de comptes…</button>
           </div>
+          ${phrasePaieEnTotaux(entries)}
           ${comptaTenueParCabinet() ? `<p class="small muted mt" id="ecr-od-cabinet">Ton cabinet tient ta comptabilité : c'est lui qui passe les opérations diverses et clôture l'exercice. Tu lis tes livres ici ; une opération (un loyer sans facture, une avance du gérant) se demande à lui.</p>` : ''}
           ${/* (1.388.60, issue 23, CHIFFRE-4 ; 1.390.162 : le troisième point, les biens) La balance du cabinet n'est pas tout à fait celle-ci : on le dit. */''}${messagerieVue && messagerieVue.cabinet ? '<p class="small muted mt" id="ecr-cabinet-lit">Ton cabinet lit tes pièces en direct : il n\'y a rien à lui envoyer. Ce bouton sert à les envoyer à quelqu\'un d\'autre, par e-mail. Sa balance peut différer de celle-ci sur trois points : la déclaration du mois n\'y est que lorsqu\'il l\'a passée ; ce que cette page range en soldes de départ (compte 12), il le range lui-même, souvent au compte d\'attente 471 ; et la dotation ou la cession d\'un bien (comptes 28, 681, 675) n\'y est qu\'une fois qu\'il a repris la fiche du bien.</p>' : ''}
         </div>
@@ -5089,8 +5182,10 @@
       bindSort($('#c-body'), key => { ecrState.sort = toggleSort(ecrState.sort, key, cols); ecrState.page = 1; drawEntries(); });
       bindPager($('#c-body'), ecrState, drawEntries);
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
+      // (1.390.394) Ce que le fichier porte suit le mandat (`pourLeComptable`) ; l'écran, lui, garde les noms. Le tri de l'écran suit.
+      const pourFichier = opts => applySort(C.livreJournal(data, company(), p, opts), cols, ecrState.sort);
       $('#ecr-csv').onclick = async () => {
-        const f = await bridge.saveText(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
+        const f = await bridge.saveText(`ecritures-${tag}.csv`, C.toCsv(pourFichier(pourLeComptable()), C.entryCsvColumns()));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       // H3 — le fichier des écritures (FEC) : la période ENTIÈRE, jamais la page ni le tri de l'écran
@@ -5099,7 +5194,7 @@
       $('#ecr-fec').onclick = async () => {
         // (16 § 10.1, point 4) Un FEC se lit comme les livres complets : sans la paie, il ne s'écrit pas (choix par défaut, À VÉRIFIER).
         if (paieCachee()) return infoDialog('Le fichier FEC ne s\'écrit pas sans la paie', `Il n'aurait ni les salaires ni les charges sociales, et un FEC se lit comme les livres complets. Demande-le à ${company().managerName || 'la direction'} ou au cabinet.`);
-        const r = C.fecEntreprise(data, company(), p);
+        const r = C.fecEntreprise(data, company(), p, pourLeComptable());
         if (!r.ok) {
           infoDialog(r.vide ? 'Rien à exporter' : 'Le fichier FEC ne peut pas s\'écrire',
             r.vide ? 'Aucune écriture sur cette période.'
@@ -5116,10 +5211,12 @@
       };
       $('#ecr-mail').onclick = async () => {
         if (await demoBlock('Envoyer les écritures au comptable')) return;
-        const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(sorted, C.entryCsvColumns()));
+        // L'e-mail va à quelqu'un qui n'est pas le cabinet relié : aucun mandat ne lui confie la paie.
+        const lignes = pourFichier({ paieEnTotaux: true }), b = C.entriesBalance(lignes);
+        const att = await bridge.saveTextSilent(`ecritures-${tag}.csv`, C.toCsv(lignes, C.entryCsvColumns()));
         await bridge.composeMail({
           to: messagerieVue && messagerieVue.cabinet ? '' : company().accountantEmail || '', subject: `Écritures ${periodLabel()} — ${company().name || ''}`,
-          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${bal.lines} lignes, ${bal.pieces} pièces, débit = crédit = ${C.money(bal.debit, cur)}.\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
+          body: `Bonjour,\n\nVoici les écritures comptables de ${periodLabel()} : ${b.lines} lignes, ${b.pieces} pièces, débit = crédit = ${C.money(b.debit, cur)}.${lignesDePaie(lignes) ? ' La paie y est en totaux, sans le détail par salarié.' : ''}\n\nLes numéros de compte sont ceux réglés dans SkanFact ; dis-moi s'ils ne correspondent pas aux tiens, je les change.\n\nBien à toi,\n${company().name || ''}`
         });
         toast(messageOuvert(att ? 'le fichier des écritures' : null));
       };
@@ -5282,6 +5379,7 @@
             <button class="btn" id="gl-csv" ${lignes ? '' : 'disabled'}>Exporter en CSV</button>
             <button class="btn btn-ghost" id="gl-plan">Plan de comptes…</button>
           </div>
+          ${phrasePaieEnTotaux(gl.comptes.flatMap(c => c.lignes))}
           <div class="pay-grid mt">
             <div><div class="k-label">Comptes</div><div class="v">${gl.comptes.length}</div></div>
             <div><div class="k-label">Lignes</div><div class="v">${lignes}</div></div>
@@ -5312,7 +5410,9 @@
       bindCombo($('[data-combo=glCompte]'), { items: [{ v: '', label: 'Tous les comptes' }, ...choix], onPick: v => { glState.compte = v || ''; drawGrandLivre(); } });
       const tag = comptaState.month ? `${comptaState.year}-${comptaState.month}` : comptaState.year;
       $('#gl-csv').onclick = async () => {
-        const f = await bridge.saveText(`grand-livre-${tag}${glState.compte ? '-' + glState.compte : ''}.csv`, C.toCsv(C.grandLivreRows(gl), C.grandLivreCsvColumns()));
+        // (1.390.394) Le fichier suit le mandat, comme celui des écritures.
+        const pourLui = C.grandLivre(data, company(), p, { compte: glState.compte, ...pourLeComptable() });
+        const f = await bridge.saveText(`grand-livre-${tag}${glState.compte ? '-' + glState.compte : ''}.csv`, C.toCsv(C.grandLivreRows(pourLui), C.grandLivreCsvColumns()));
         if (f) toast('Exporté : ' + f.split(/[\\/]/).pop());
       };
       $('#gl-plan').onclick = () => chartForm(drawGrandLivre);
@@ -7050,8 +7150,10 @@
         <div class="ocr-voie${!avecIA || coupee ? ' on' : ''}"><span class="vt">${lfIc('ecriture', 16, 2)}Saisir à la main<span class="badge payée">toujours là</span></span><p>La pièce se joint à l'achat, tu remplis les cases. Rien ne sort de Tunisie.</p></div>
       </div>
       ${avecIA ? `<div class="ocr-part"><b>Ce qui part chez Anthropic, quand tu dis oui</b>
-        <div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, et la consigne de lecture de SkanFact</span></div>
-        <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Ni tes clients, ni tes chiffres, ni le nom de ton entreprise</span></div></div>
+        ${/* (1.390.393, essai de l'agence, Y44) « Ni tes chiffres, ni le nom de ton entreprise » : une facture d'achat porte les
+           deux. Ce qui part est l'image ENTIÈRE ; ce qui ne part pas est le reste de SkanFact. */''}<div class="ocr-gl ok">${lfIc('coche', 15, 2.4)}<span>L'image de la pièce, avec tout ce qui y est écrit : le fournisseur, les montants, et souvent le nom et le matricule de ton entreprise</span></div>
+        <div class="ocr-gl non">${lfIc('croix', 15, 2.4)}<span>Rien d'autre de SkanFact : ni ta liste de clients, ni tes comptes, ni tes autres pièces</span></div>
+        <div class="ocr-gl">${lfIc('cadenas', 15, 2)}<span>Anthropic dit effacer ce qu'elle reçoit sous 30 jours (plus longtemps en cas d'abus ou si la loi l'exige) et ne pas s'en servir pour entraîner son IA</span></div></div>
       <div class="ocr-pied"><span class="small muted">${coupee ? 'Coupée pour toute l\'entreprise : les pièces se joignent et se saisissent à la main.' : 'Le réglage vaut pour toute l\'entreprise.'}</span><button class="btn${coupee ? ' btn-primary' : ''}" id="ocr-ia">${coupee ? 'Proposer l\'IA de nouveau' : 'Couper l\'IA'}</button></div>` : ''}`;
     // (27/10/2026, revue des toasts) Un réglage qui se défait d'un clic offre « Annuler » sous la main.
     const poser = v => { data.company.lectureIA = v; save(true); drawOcrPanel(); };

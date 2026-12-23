@@ -243,6 +243,8 @@
     const coTva = C.regimePourPiece(d, co);
     if (!C.assujettiTVA(coTva) && t.totalVAT === 0 && C.mentionTVA(coTva, 'fr')) textes.push(el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, couper(C.mentionTVA(coTva, 'fr'), 500))]));
     // (1.155.0) La vente à l'exportation porte sa mention (code de la TVA, art. 18), comme la facture imprimée.
+    // (1.390.392) La facture d'un ticket dit la vente qu'elle redit, en texte libre : aucun code de la liste ne désigne un ticket de caisse.
+    if (d.duTicket) textes.push(el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, couper(`Vente du ${C.fmtDate(d.duTicket.date)}, ticket ${d.duTicket.number}`, 500))]));
     if (d.export === true) textes.push(el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, 'Vente à l\'exportation')]));
     if (d.type === 'avoir' && String(d.creditReason || '').trim()) textes.push(el('FreeTextDetail', { subjectCode: 'I-48' }, [el('FreeTexts', {}, couper('Motif : ' + d.creditReason, 500))]));
 

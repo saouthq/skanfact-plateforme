@@ -135,7 +135,9 @@
       dossier.tenir('documents', x);
       if (ici >= 0) l[ici] = docs[i]; else l.push(docs[i]);
     });
-    return { docs, qui: r.qui, caisse: r.caisse, siennes };
+    // (1.390.392) Sa facture vient avec lui : dans les siennes, elle se tient comme les autres ; à quelqu'un d'autre, elle se lit d'ici.
+    const facture = !r.facture ? null : siennes ? adopter('facturesDeTickets', r.facture) : dossier.decoder(r.facture.contenu);
+    return { docs, qui: r.qui, caisse: r.caisse, siennes, facture };
   };
   // (1.390.386, S25) Le code d'un responsable présent, vérifié au moment où il approuve ; le geste l'envoie, le serveur le relit.
   w.skanfact.accordDeCaisse = async (/** @type {{ utilisateur: string, code: string }} */ responsable) => appel('POST', '/caisse/accord', { responsable });
@@ -154,6 +156,24 @@
       if (!c || !c.moi) throw e;
       return { nom: String(c.moi), email: '', roles: ['caissier'] };
     }
+  };
+  // (1.390.392 ; docs/caisse.md, « La facture d'un ticket ») Ce que la fenêtre dit avant qu'on tape, puis la facture : le serveur la numérote
+  // et l'écrit, la page tient ce qu'il a écrit (la facture, et la fiche du client créée ou complétée).
+  const adopter = (/** @type {string} */ collection, /** @type {any} */ x) => {
+    const dossier = w.Socle.porte('pont').dossier, d = w.__data, neuf = dossier.decoder(x.contenu);
+    dossier.tenir(collection, { cle: x.cle, rang: x.rang, revision: x.revision, contenu: x.contenu });
+    if (d) { const l = d[collection] = Array.isArray(d[collection]) ? d[collection] : [], i = l.findIndex((/** @type {any} */ y) => y && y.id === x.cle); if (i >= 0) l[i] = neuf; else l.push(neuf); }
+    dossier.garder();
+    return neuf;
+  };
+  w.skanfact.preparerFacture = async (/** @type {string} */ ticket, /** @type {{ client?: string, matricule?: string }} */ o = {}) => {
+    const r = await appel('GET', `/dossier-v10/facturer?ticket=${encodeURIComponent(ticket)}${o.client ? `&client=${encodeURIComponent(o.client)}` : ''}${o.matricule ? `&matricule=${encodeURIComponent(o.matricule)}` : ''}`);
+    return { ...r, ...(r.facture ? { facture: adopter('facturesDeTickets', r.facture) } : {}) };
+  };
+  w.skanfact.facturerTicket = async (/** @type {any} */ o) => {
+    const r = await appel('POST', '/dossier-v10/facturer-ticket', o);
+    for (const c of r.clients || []) adopter('clients', c);
+    return { facture: adopter('facturesDeTickets', r.facture), dejaFaite: r.dejaFaite === true };
   };
   // (1.390.391) Ce que SkanFact garde pour les tiroirs fermés, pour la carte d'ouverture seulement.
   w.skanfact.gardeDesTiroirs = async () => appel('GET', '/caisse/garde');

@@ -86,7 +86,7 @@ describe('1.390.249 — valider dans un mois déjà déposé, une seule règle',
       return p.getByRole('menuitem').filter({ hasText: 'Valider cette écriture' }).count();
     }, { timeout: 20_000 }).toBe(1);
     await p.getByRole('menuitem').filter({ hasText: 'Valider cette écriture' }).click();
-    expect(net(await p.locator('#ecr-mois-depose').innerText())).toBe('Novembre est déjà déposé. Validée, elle entre au livre d\'un mois dont la déclaration est déjà déposée. Ce qui a été déposé ne change pas ; si elle porte de la TVA ou une retenue, la déclaration du mois le dira et proposera son complément.');
+    expect(net(await p.locator('#ecr-mois-depose').innerText())).toBe('Novembre est déjà déposé. Validée, elle entre au livre d\'un mois dont la déclaration est déjà déposée. Ce qui a été déposé ne change pas ; si elle porte de la TVA ou une retenue, elle se déclare dans le premier mois pas encore déposé, sur une ligne à part (À VÉRIFIER).');
     await p.locator('#modal-root #ok').click();
     await expect.poll(() => statut(seule), { timeout: 10_000 }).toBe('validee');
     // L'écran l'a relue : sa ligne a quitté le brouillard (le lot lancé avant comptait encore deux écritures de novembre).

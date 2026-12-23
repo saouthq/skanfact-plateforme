@@ -26,17 +26,17 @@ import { controlerCommandes, controlerEncours, controlerReceptions, controlerRem
 import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
-import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
+import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
 import { planChange } from '../compta/suivre.ts';
 import { suivreMouvements } from '../compta/mouvements.ts';
-import { suivreLeTiroir } from '../caisse/porte.ts';
-import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreOperations, suivreVentesAvant } from '../compta/porte.ts';
+import { factureACiter, suivreLeTiroir } from '../caisse/porte.ts';
+import { garderLaComptaConfiee, reecrireToutLeBrouillard, suivreFacturesDeTickets, suivreOperations, suivreVentesAvant } from '../compta/porte.ts';
 import { ecrireFamilleDeVente } from '../compta/ventes.ts';
 import { verifierDejaAuLivre } from '../ventes/porte.ts';
 import { canonique, deviseV10 as devise, enNombreV10, estJour, estObjet, lirePaiements, nombreEnTexte, PLAFOND_UNITES, type Json } from './lecture.ts';
-import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, manquesAvantNumero } from './teif.ts';
+import { adresseImprimee, commeLaV10, ecartAvecLeServeur, fichierTeif, identiteALEmission, manquesAvantNumero } from './teif.ts';
 import './textes.ts';
 
 export { enNombreV10, nombreEnTexte };
@@ -57,7 +57,7 @@ export class Conflit extends Perimee {
 // de livraison qu'une facture regroupe (brique 86) s'impriment sur elle et décident que le stock ne
 // sort pas une seconde fois : ils sont scellés avec elle.
 const PIECES_LEGALES = ['facture', 'avoir'];
-const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul'];
+const SCELLE = ['type', 'number', 'date', 'clientId', 'currency', 'exchangeRate', 'lines', 'discountRate', 'withholdingRate', 'applyStamp', 'bonsLivraison', 'stampFee', 'creditOf', 'creditReason', 'prixTtc', 'export', 'seuilRetenue', 'passage', 'fodecRate', 'calcul', 'factureDuTicket'];
 // Le statut d'une pièce émise, tel que la v10 l'écrit (STATUSES de core.js).
 const STATUT_EMISE: Record<string, string> = { facture: 'envoyée', avoir: 'émis' };
 const emise = (d: Json | null) => !!d && typeof d.number === 'string' && d.number !== '' && d.status !== 'brouillon';
@@ -111,6 +111,26 @@ function verifierPiece(avant: Json | null, apres: Json | null, serveur: boolean)
   }
   // Un brouillon ne devient émis QUE par le serveur (la numérotation légale, 01 R9).
   if (emise(apres) || (apres && typeof apres.number === 'string' && apres.number !== '')) throw new Refus('v10.emission_par_le_serveur');
+}
+
+// (1.390.392, Y28) L'identité figée d'une pièce émise appartient au serveur : ce qu'un écran envoie ne la pose, ne la change ni ne
+// la retire (une page ouverte avant elle renvoie la pièce sans elle : elle reste, et l'envoi passe).
+function identiteTenue(avant: unknown, apres: unknown): unknown {
+  if (!estObjet(apres)) return apres;
+  const tenue = estObjet(avant) && emise(avant) && PIECES_LEGALES.includes(String(avant.type)) ? avant.identite : undefined;
+  if (tenue === undefined && apres.identite === undefined) return apres;
+  return { ...apres, identite: tenue };
+}
+
+// (1.390.392) La facture d'un ticket (`facturesDeTickets`, serveur/caisse/facturer.ts) : le serveur l'écrit, seul. D'un écran, elle
+// revient telle quelle ; seul le pointage de son encaissement sur le relevé (`reconciled`) y change.
+export const FACTURES_DE_TICKETS = 'facturesDeTickets';
+function verifierFactureDeTicket(avant: Json | null, apres: Json | null) {
+  if (!avant) throw new Refus('v10.emission_par_le_serveur');
+  const numero = { valeurs: { numero: String(avant.number ?? '') } };
+  if (!apres) throw new Refus('v10.emise_ne_s_efface_pas', numero);
+  const sansPointage = (o: Json) => ({ ...o, payments: Array.isArray(o.payments) ? o.payments.map((p) => (estObjet(p) ? Object.fromEntries(Object.entries(p).filter(([k]) => k !== 'reconciled')) : p)) : o.payments });
+  if (canonique(parValeur(sansPointage(avant))) !== canonique(parValeur(sansPointage(apres)))) throw new Refus('v10.emise_ne_se_modifie_plus', numero);
 }
 
 // ── Les règlements d'une facture (0012) ─────────────────────────────────────────────────────────
@@ -280,7 +300,7 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   // (1.273.0, audit G01) Les pièces de vente sont une liste d'objets (`documents/<id>`) : la racine n'en porte que la liste
   // vide que l'écran y écrit. Une liste de pièces écrite là échapperait au contrôle de chacune (une facture émise réécrite).
   for (const c of changements) {
-    if (c.collection === '_racine' && c.cle === 'documents' && c.contenu !== null && !(Array.isArray(c.contenu) && c.contenu.length === 0)) {
+    if (c.collection === '_racine' && (c.cle === 'documents' || c.cle === FACTURES_DE_TICKETS) && c.contenu !== null && !(Array.isArray(c.contenu) && c.contenu.length === 0)) {
       throw new Refus('v10.pieces_a_la_racine');
     }
   }
@@ -322,6 +342,8 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     }
     // (1.390.222) Qui ne voit pas les coûts ne les écrit pas : il les a reçus sans (droits.ts, `sansCouts`), et ce qu'il
     // renvoie garde ceux du serveur.
+    // (1.390.394) Le compte d'un salaire payé, de même : qui ne lit pas les comptes, le serveur l'écrit pour lui.
+    if (!permet(roles, 'tresorerie.comptes.voir', false)) await ecrireLesComptesDeLaPaie(tx, entreprise, changements, actuels);
     if (!voitLesCouts(roles)) for (const c of changements) c.contenu = coutsGardes(c.collection, c.cle, actuels.get(`${c.collection}/${c.cle}`)?.contenu, c.contenu);
   }
   // (1.266.7 ; 16 § 10.1, point 13) Le RIB qu'un cabinet n'a pas lu (il le reçoit masqué), il ne l'écrit pas : la fiche
@@ -357,9 +379,11 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   for (const c of changements) {
     const a = actuels.get(`${c.collection}/${c.cle}`);
     if (c.collection === 'documents') {
+      c.contenu = identiteTenue(a?.contenu, c.contenu);
       verifierPiece(estObjet(a?.contenu) ? a.contenu : null, estObjet(c.contenu) ? c.contenu : null, options.serveur === true);
       await suivreReglements(tx, entreprise, utilisateur, c.cle, estObjet(c.contenu) ? c.contenu : null);
     }
+    if (c.collection === FACTURES_DE_TICKETS && !options.serveur) verifierFactureDeTicket(estObjet(a?.contenu) ? a.contenu : null, estObjet(c.contenu) ? c.contenu : null);
     if (c.contenu === null) {
       await db.deleteFrom('socle.dossier_v10').where('entreprise', '=', entreprise).where('collection', '=', c.collection).where('cle', '=', c.cle).execute();
       resultat.push({ collection: c.collection, cle: c.cle, revision: null });
@@ -390,6 +414,8 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
   await suivreOperations(tx, entreprise, lus);
   // (1.390.344) L'encaissement d'une facture d'avant SkanFact : la banque contre le client, dans les livres du cabinet aussi.
   await suivreVentesAvant(tx, entreprise, lus);
+  // (1.390.392) Le timbre de la facture d'un ticket, et son encaissement.
+  await suivreFacturesDeTickets(tx, entreprise, lus);
   // La raison sociale et le matricule de la fiche société sont ceux de l'entreprise (lot facture, 0071).
   await suivreIdentite(tx, entreprise, lus);
   // Le plan comptable changé (comptes, auxiliaires, trésorerie) : tout le brouillard le suit (D3).
@@ -472,6 +498,37 @@ async function lirePieceAEmettre(tx: Transaction, doc: Json) {
   }
 }
 
+// Le client du dossier, tel qu'il est aujourd'hui : sa fiche du serveur le suit.
+// (#28, ROB-4) Une seule écriture qui crée OU met à jour : deux émissions simultanées pour le même client nouveau lisaient
+// toutes deux « absent », et la seconde tombait sur la contrainte tiers_ref_v10 (une erreur 500 sans un mot).
+export async function tiersDuDossier(tx: Transaction, entreprise: string, client: Json): Promise<string> {
+  const fiche = {
+    raison_sociale: String(client.name ?? '').trim() || '—', identifiant: String(client.matricule ?? '').trim() || null,
+    adresse: adresseImprimee(client) || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
+    devise: devise(client.currency),
+  };
+  return (await requetes(tx).insertInto('socle.tiers').values({ entreprise, nature: 'societe', ...fiche, type_identifiant: fiche.identifiant ? 'matricule' : null, pays: 'TN', roles: ['client'], ref_v10: String(client.id) })
+    .onConflict((oc) => oc.columns(['entreprise', 'ref_v10']).where((eb) => eb.not(eb('ref_v10', 'is', null)))
+      .doUpdateSet({ ...fiche, type_identifiant: fiche.identifiant ? 'matricule' : null }))
+    .returning('id').executeTakeFirstOrThrow()).id;
+}
+// Le client « Vente au comptoir » : une fiche à part, la même pour tous les passants.
+export const auComptoir = (): Json => ({ id: '__comptoir', name: rendre(t('caisse.comptoir'), 'fr') });
+export const societeDuDossier = async (tx: Transaction, entreprise: string): Promise<Json> => commeLaV10((await requetes(tx).selectFrom('socle.dossier_v10').select('contenu')
+  .where('entreprise', '=', entreprise).where('collection', '=', '_racine').where('cle', '=', 'company').executeTakeFirst())?.contenu ?? {}) as Json;
+
+// Le fichier de la facture électronique d'une pièce émise, écrit maintenant et gardé (jamais réécrit) ; ses montants sont ceux que le
+// serveur vient de sceller, sinon rien n'est émis. Une fiche qui ne permet pas le fichier n'en a pas : il s'écrira à la main.
+export async function garderLeTeif(tx: Transaction, entreprise: string, utilisateur: string, piece: string, o: { contenu: unknown; client: Json; societe: Json; origine: unknown; emise: Awaited<ReturnType<typeof emettre>> }) {
+  const f = fichierTeif(commeLaV10(o.contenu) as Json, commeLaV10(o.client) as Json, o.societe, o.origine ? commeLaV10(o.origine) as Json : null);
+  if (!f.ok) return;
+  const dec = o.emise.devise.decimales, x = o.emise.totaux;
+  const ecart = ecartAvecLeServeur(f.xml, { ttc: versTexte(x.totalTTC, dec), tva: versTexte(x.totalTVA, dec), ht: versTexte(x.netHT, dec) });
+  if (ecart) throw new Refus('efacture.ecart', { valeurs: ecart });
+  await tx.query(`insert into ventes.efacture (piece, entreprise, nom, xml, empreinte, version, ecrit_le, ecrit_par)
+    values ($1, $2, $3, $4, $5, $6, now(), $7)`, [piece, entreprise, f.nom, f.xml, createHash('sha256').update(f.xml, 'utf8').digest('hex'), f.version, utilisateur]);
+}
+
 // `type` : la pièce que la route émet (chacune a son geste : un commercial émet une facture, pas un
 // avoir, 03 § 2.1). Une pièce d'un autre type ne passe pas par cette route.
 // `ticket` (brique 115) : un ticket de caisse, par sa route à lui ; il a sa série (TIC, puis TIC2… une par caisse) et peut se vendre à un passant
@@ -479,9 +536,15 @@ async function lirePieceAEmettre(tx: Transaction, doc: Json) {
 export async function emettreDepuisV10(tx: Transaction, entreprise: string, utilisateur: string,
   // `netAPayer` : celui que l'écran a montré ; `null` pour une pièce que le serveur fait seul (brique 129).
   demande: { document: Json; client: Json | null; revision: number | null; rang: number | null; netAPayer: string | null }, type: 'facture' | 'avoir' = 'facture',
-  options: { ticket?: boolean; serieTicket?: string; retour?: boolean } = {}) {
+  // `horsLigne` (1.390.392) : un ticket déjà imprimé.
+  options: { ticket?: boolean; horsLigne?: boolean; serieTicket?: string; retour?: boolean } = {}) {
   const db = requetes(tx);
-  const doc = demande.document;
+  const doc: Json = { ...demande.document };
+  // (1.390.392) Un avoir sur un ticket qui a sa facture la cite, et garde son client : seul le serveur le pose.
+  const citee = type === 'avoir' && typeof doc.creditOf === 'string' && doc.creditOf ? await factureACiter(tx, entreprise, doc.creditOf) : null;
+  const factureDuTicket = citee?.facture;
+  if (factureDuTicket) doc.factureDuTicket = { id: factureDuTicket.id, number: factureDuTicket.number, date: factureDuTicket.date, client: factureDuTicket.client };
+  else delete doc.factureDuTicket;
   const cle = String(doc.id ?? '');
   if (!cle || doc.type !== type) throw new Refus('ventes.seule_facture');
   const ticket = options.ticket === true;
@@ -522,13 +585,12 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   // droit de changer une fiche client). La demande ne sert que si la fiche n'est pas encore rangée.
   const rangee = comptoir || typeof doc.clientId !== 'string' ? undefined : (await db.selectFrom('socle.dossier_v10').select('contenu')
     .where('entreprise', '=', entreprise).where('collection', '=', 'clients').where('cle', '=', doc.clientId).executeTakeFirst())?.contenu;
-  const client: Json | null = comptoir ? { id: '__comptoir', name: rendre(t('caisse.comptoir'), 'fr') } : estObjet(rangee) ? rangee as Json : demande.client;
+  const client: Json | null = comptoir ? auComptoir() : estObjet(rangee) ? rangee as Json : demande.client;
   if (!client || typeof client.id !== 'string' || (!comptoir && client.id !== doc.clientId)) throw new Refus('v10.client_manquant');
   // La facture électronique (brique 80) : la fiche de l'entreprise dit si elle y est soumise. Soumise, une
   // pièce dont le fichier TEIF serait refusé (un matricule, l'identifiant du client) ne s'émet pas : c'est
   // dit AVANT le numéro (un numéro pris ne se reprend pas).
-  const societe = commeLaV10((await db.selectFrom('socle.dossier_v10').select('contenu')
-    .where('entreprise', '=', entreprise).where('collection', '=', '_racine').where('cle', '=', 'company').executeTakeFirst())?.contenu ?? {}) as Json;
+  const societe = await societeDuDossier(tx, entreprise);
   // Les ventes aux particuliers restent hors d'El Fatoora selon plusieurs guides (À VÉRIFIER avec TTN) : le passage aussi.
   if (societe.efacture === true && !doc.ticket && !retour && !passage) {
     const manques = manquesAvantNumero(commeLaV10(doc) as Json, commeLaV10(client) as Json, societe);
@@ -543,17 +605,7 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   const accord = type === 'facture' && !ticket ? await controlerEncours(tx, entreprise, cle, doc) : null;
 
   // 1. Le client, tel qu'il est aujourd'hui dans le dossier : sa fiche du serveur le suit.
-  const fiche = {
-    raison_sociale: String(client.name ?? '').trim() || '—', identifiant: String(client.matricule ?? '').trim() || null,
-    adresse: adresseImprimee(client) || null, email: String(client.email ?? '') || null, telephone: String(client.phone ?? '') || null,
-    devise: devise(client.currency),
-  };
-  // (#28, ROB-4) Une seule écriture qui crée OU met à jour : deux émissions simultanées pour le même client nouveau lisaient
-  // toutes deux « absent », et la seconde tombait sur la contrainte tiers_ref_v10 (une erreur 500 sans un mot).
-  const tiers = (await db.insertInto('socle.tiers').values({ entreprise, nature: 'societe', ...fiche, type_identifiant: fiche.identifiant ? 'matricule' : null, pays: 'TN', roles: ['client'], ref_v10: client.id })
-    .onConflict((oc) => oc.columns(['entreprise', 'ref_v10']).where((eb) => eb.not(eb('ref_v10', 'is', null)))
-      .doUpdateSet({ ...fiche, type_identifiant: fiche.identifiant ? 'matricule' : null }))
-    .returning('id').executeTakeFirstOrThrow()).id;
+  const tiers = await tiersDuDossier(tx, entreprise, client);
 
   // Un avoir : la facture qu'il corrige, émise dans le dossier ET au serveur.
   let corrige: string | undefined;
@@ -620,7 +672,12 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
   if (!ticket && !retour) await reprendreAvantEmission(tx, entreprise, serie, type, String(doc.date ?? ''));
 
   // 4. L'émission : les contrôles, le numéro, les montants en entiers, le maillon.
-  const r = await emettre(tx, utilisateur, entreprise, piece, serie);
+  // (1.390.392) Le timbre d'un ticket a son tarif (`timbre.ticket`). Un ticket encaissé sans réseau avant cette règle portait celui d'une
+  // facture : le client l'a payé, son papier le dit, il le garde.
+  const timbreImprime = ticket && options.horsLigne && doc.applyStamp === true ? depuisTexte(nombreEnTexte(doc.stampFee ?? 0), 3) : 0n;
+  const dejaImprime = timbreImprime > 0n && timbreImprime === BigInt((await regle(tx, entreprise, 'timbre.facture', String(doc.date ?? '')))?.valeur as string | number ?? 0);
+  const r = await emettre(tx, utilisateur, entreprise, piece, serie, { timbreDuTicket: ticket && !dejaImprime,
+    ...(factureDuTicket ? { copie: { factureDuTicket: { numero: factureDuTicket.number, date: factureDuTicket.date, client: factureDuTicket.client } } } : {}) });
   // Deux chemins, un chiffre : le net à payer que l'écran de la v10 a montré doit être celui que le
   // serveur scelle. Sinon rien n'est émis (et aucun numéro n'est pris : tout s'annule).
   const serveur = versTexte(r.totaux.netAPayer, r.devise.decimales);
@@ -659,21 +716,19 @@ export async function emettreDepuisV10(tx: Transaction, entreprise: string, util
     ...(seuilLu ? { seuilRetenue: Number(seuilLu.valeur) / 1000 } : {}),
     ...(fodecLu ? { fodecRate: enNombreV10(versTexte(BigInt(fodecLu.valeur as string | number), 4)) } : {}),
     // La pièce émise avec un accord porte les deux noms (03 D11).
-    ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}) };
+    ...(accord ? { accordEncours: accord } : {}), ...(accordRemise ? { accordRemise } : {}),
+    // (1.390.392, Y28) L'identité du client et de l'entreprise, telle qu'à cet instant dans les fiches du serveur, jamais telle que
+    // l'écran l'envoie : la pièce se réimprime avec elle. Un ticket s'imprime à la caisse, sans elle.
+    identite: ticket ? undefined : identiteALEmission(comptoir ? null : client, societe) };
   // 6. Le fichier de la facture électronique, écrit maintenant et gardé (jamais réécrit) ; ses montants
   //    sont ceux que le serveur vient de sceller, sinon rien n'est émis. Une entreprise non soumise dont
   //    la fiche ne permet pas le fichier émet quand même : il s'écrira à la main, comme dans la v10.
-  if (!doc.ticket && !retour) {
-    const origine = corrige && typeof doc.creditOf === 'string' ? (await db.selectFrom('socle.dossier_v10').select('contenu')
-      .where('entreprise', '=', entreprise).where('collection', '=', 'documents').where('cle', '=', doc.creditOf).executeTakeFirst())?.contenu ?? null : null;
-    const f = fichierTeif(commeLaV10(contenu) as Json, commeLaV10(client) as Json, societe, origine ? commeLaV10(origine) as Json : null);
-    if (f.ok) {
-      const dec = r.devise.decimales;
-      const ecart = ecartAvecLeServeur(f.xml, { ttc: versTexte(r.totaux.totalTTC, dec), tva: versTexte(r.totaux.totalTVA, dec), ht: versTexte(r.totaux.netHT, dec) });
-      if (ecart) throw new Refus('efacture.ecart', { valeurs: ecart });
-      await tx.query(`insert into ventes.efacture (piece, entreprise, nom, xml, empreinte, version, ecrit_le, ecrit_par)
-        values ($1, $2, $3, $4, $5, $6, now(), $7)`, [piece, entreprise, f.nom, f.xml, createHash('sha256').update(f.xml, 'utf8').digest('hex'), f.version, utilisateur]);
-    }
+  // (1.390.392) Le retour d'un ticket facturé : sa facture est partie avec son fichier, l'avoir a le sien, qui la cite.
+  if (citee ? citee.fichier : !doc.ticket && !retour) {
+    const origine = factureDuTicket ?? (corrige && typeof doc.creditOf === 'string' ? (await db.selectFrom('socle.dossier_v10').select('contenu')
+      .where('entreprise', '=', entreprise).where('collection', '=', 'documents').where('cle', '=', doc.creditOf).executeTakeFirst())?.contenu ?? null : null);
+    await garderLeTeif(tx, entreprise, utilisateur, piece, { contenu: factureDuTicket ? { ...contenu, creditOfNumber: factureDuTicket.number } : contenu,
+      client: factureDuTicket && estObjet(factureDuTicket.client) ? factureDuTicket.client : client, societe, origine, emise: r });
   }
 
   if (stocke) {

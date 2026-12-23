@@ -136,7 +136,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
     await choisirPhoto(p);
     // La question, avant tout envoi : ce qui part, où, et « Non ».
     await question(p).waitFor({ timeout: 10_000 });
-    expect(net(await question(p).innerText())).toMatch(/L'image part chez l'IA de Claude \(Anthropic\), hors de Tunisie\. Rien d'autre n'est envoyé : ni tes clients, ni tes chiffres\./);
+    expect(net(await question(p).innerText())).toMatch(/L'image part chez l'IA de Claude \(Anthropic\), hors de Tunisie, avec ce qui y est écrit : le fournisseur, les montants, souvent ton nom et ton matricule\./);
     expect(await question(p).getByRole('button', { name: 'Non : la joindre et saisir à la main' }).count()).toBe(1);
     await p.screenshot({ path: path.join(PHOTOS, 'lecture-ia-1-question.png') });
     expect(envois.length).toBe(avant);
@@ -158,7 +158,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
     expect(envois.at(-1)?.equals(fs.readFileSync(PHOTO))).toBe(true);
     const page = () => p.locator('#ac-lecture').innerText().then(net);
     expect(await page()).toMatch(/Lue par l'IA de Claude \(Anthropic\), hors de Tunisie, avec ton accord/);
-    expect(await page()).toMatch(/Rien d'autre n'est parti : ni tes clients, ni tes chiffres/);
+    expect(await page()).toMatch(/Rien d'autre de SkanFact n'est parti : ni ta liste de clients, ni tes comptes, ni tes autres pièces/);
     expect(await page()).toMatch(/Bureau Plus Sfax reconnu par son matricule 1390022T\/A\/M\/000/);
     // (1.160.0, maquette) Le total que la personne compare avec la facture : le TTC, avec la bonne quantité.
     expect(await page()).toMatch(/avec 6 × « Cartouches d'encre », le total tombe juste : 647,646 TVA ligne par ligne, timbre 1,000 à part/);
@@ -458,7 +458,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
     expect(await p.locator('#toast #toast-undo').isVisible()).toBe(true);
     await expect.poll(() => panneau.innerText().then(net)).toMatch(/Lire avec l'IA de Claude ?hors de Tunisie/);
     expect(await panneau.locator('.ocr-voie.on').innerText().then(net)).toMatch(/^Lire avec l'IA de Claude/);
-    expect(net(await panneau.innerText())).toMatch(/Ce qui part chez Anthropic, quand tu dis oui ?L'image de la pièce, et la consigne de lecture de SkanFact ?Ni tes clients, ni tes chiffres, ni le nom de ton entreprise/);
+    expect(net(await panneau.innerText())).toMatch(/Ce qui part chez Anthropic, quand tu dis oui ?L'image de la pièce, avec tout ce qui y est écrit : .*le nom et le matricule de ton entreprise ?Rien d'autre de SkanFact : ni ta liste de clients, ni tes comptes, ni tes autres pièces/);
     await expect.poll(async () => {
       const o = ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string; cle: string; contenu: Record<string, unknown> }[]).find((x) => x.collection === '_racine' && x.cle === 'company');
       return o?.contenu.lectureIA;

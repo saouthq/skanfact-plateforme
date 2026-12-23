@@ -39,6 +39,12 @@ export function codeDeLEcran<T>(fichier: string): T { return charger(fichier) as
 // (1.390.388) L'adresse d'un tiers telle que la pièce l'imprime (l'adresse, la ville, le pays) : la fiche du serveur, que la
 // copie scellée d'une facture reprend, garde la même.
 export const adresseImprimee = (fiche: Json): string => codeDeLEcran<{ adresseImprimee: (f: Json) => string }>('core.js').adresseImprimee(fiche);
+// (1.390.392, Y28) L'identité qu'une pièce garde de son émission : la règle est dans le moteur, l'imprimé la relit. La fiche de
+// l'entreprise est complétée de ses valeurs par défaut comme l'écran la tient (`migrateData`), sinon ses conditions manqueraient.
+export function identiteALEmission(client: Json | null, societe: Json): Json {
+  const C = codeDeLEcran<{ identiteALEmission: (c: Json | null, s: Json) => Json; migrateData: (d: Json) => { company?: Json } }>('core.js');
+  return C.identiteALEmission(client ? commeLaV10(client) as Json : null, C.migrateData({ company: { ...societe } }).company ?? societe);
+}
 let teif: Teif | null = null;
 const T = () => (teif ??= charger('teif.js') as Teif);
 

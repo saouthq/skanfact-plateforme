@@ -199,7 +199,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator('#toast-undo').click();
     const texteEtablir = await message(p);
     noter('MESSAGE ÉTABLIR', texteEtablir);
-    expect(texteEtablir).toBe(`Bonjour, je viens d'établir les 2 bulletins de septembre 2026 (Amel Jaziri, Sami Ferchichi), datés du 30/09/2026 (net ${net(C.money(netAS, 'DT'))}) : ils tombent dans la période que tu as validée jusqu'au 30/09/2026, ils s'écrivent donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
+    expect(texteEtablir).toBe(`Bonjour, je viens d'établir les 2 bulletins de septembre 2026, datés du 30/09/2026 (net ${net(C.money(netAS, 'DT'))}) : ils tombent dans la période que tu as validée jusqu'au 30/09/2026, ils s'écrivent donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
     await expect.poll(async () => auPremierOctobre(await ecrituresDe(ent, leila, 'PAIE-2026-09')), { timeout: 15_000 })
       .toEqual(['2026-10-01 brouillard contre_passation', '2026-10-01 brouillard paie']);
     septembreIntact(await ecrituresDe(ent, leila, 'PAIE-2026-09'), valideesPaie);
@@ -228,7 +228,8 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator('#toast-undo').click();
     const texteAmel = await message(p);
     noter('MESSAGE AMEL', texteAmel);
-    expect(texteAmel).toBe(`Bonjour, je viens de modifier le bulletin d'Amel Jaziri de septembre 2026, daté du 30/09/2026 (net ${net(C.money(netDe([bulletinA]), 'DT'))}) : il tombe dans la période que tu as validée jusqu'au 30/09/2026, il s'écrit donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
+    // (1.390.394) Le mandat de la comptable ne comprend pas la paie : ni le nom du salarié, ni son net.
+    expect(texteAmel).toBe(`Bonjour, je viens de modifier le bulletin de septembre 2026, daté du 30/09/2026 : il tombe dans la période que tu as validée jusqu'au 30/09/2026, il s'écrit donc chez toi au 01/10/2026. Peux-tu en tenir compte ?`);
     // La paie réécrite au 1er octobre porte le brut des bulletins du mois (Karim, Amel avec sa prime, Sami).
     const brutDuMois = [bulletinK, bulletinA, ...(await bulletinsDe(['s']))].reduce((x, y) => x + nombre((y.computed as Obj).gross), 0).toFixed(3);
     await expect.poll(async () => JSON.stringify((await ecrituresDe(ent, leila, 'PAIE-2026-09')).filter((e) => e.type === 'paie' && e.statut === 'brouillard')), { timeout: 15_000 }).toContain(` ${brutDuMois} `);
@@ -272,7 +273,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
 
     // ── E. Sami n'est jamais venu : son paiement s'annule, puis son bulletin se supprime ; la question le dit, le message après ──
     await septembre();
-    const bulletinS = await menuDuBulletin('s', /Annuler le paiement/);
+    await menuDuBulletin('s', /Annuler le paiement/);
     await p.locator(`${fenetre} #ap`).waitFor({ timeout: 10_000 });
     expect(net(await p.locator(`${fenetre} #ap-valide`).innerText())).toBe(annulation('30/09/2026', 'Il'));
     await p.locator(`${fenetre} #ap select[name=raison]`).selectOption('Payé par erreur');
@@ -282,7 +283,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator('#toast-undo').click();
     const texteAnnule = await message(p);
     noter('MESSAGE ANNULÉ', texteAnnule);
-    expect(texteAnnule).toBe(dit(`le paiement du salaire de Sami Ferchichi de septembre 2026, daté du 30/09/2026 (${net(C.money(netDe([bulletinS]), 'DT'))})`).replace('je viens de supprimer', 'je viens d\'annuler'));
+    expect(texteAnnule).toBe(dit('le paiement du salaire de septembre 2026, daté du 30/09/2026').replace('je viens de supprimer', 'je viens d\'annuler'));
     await expect.poll(async () => (await bulletinsDe(['s']))[0]?.paidDate, { timeout: 15_000 }).toBe('');
     await septembre();
     await menuDuBulletin('s', /Supprimer le bulletin/);
@@ -293,7 +294,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator('#toast-undo').click();
     const texteSami = await message(p);
     noter('MESSAGE SAMI', texteSami);
-    expect(texteSami).toBe(dit('le bulletin de Sami Ferchichi de septembre 2026, daté du 30/09/2026'));
+    expect(texteSami).toBe(dit('le bulletin de septembre 2026, daté du 30/09/2026'));
     await expect.poll(async () => (await bulletinsDe(['s'])).length, { timeout: 15_000 }).toBe(0);
     // Chez la comptable : la paie et les salaires de septembre restent à leur date ; au 1er octobre, ce qu'ils sont devenus.
     await expect.poll(async () => JSON.stringify((await ecrituresDe(ent, leila, 'PAIE-2026-09')).filter((e) => e.type === 'salaires' && e.statut === 'brouillard')), { timeout: 15_000 })
@@ -316,7 +317,7 @@ describe('la paie 1.305.0 : la période validée par le cabinet dite dans la pai
     await p.locator('#toast-undo').click();
     const texteAvance = await message(p);
     noter('MESSAGE AVANCE', texteAvance);
-    expect(texteAvance).toBe(dit(`une avance sur salaire versée le 15/09/2026 à Karim Mansouri (${net(C.money(300, 'DT'))})`, true));
+    expect(texteAvance).toBe(dit(`une avance sur salaire versée le 15/09/2026 à un salarié (${net(C.money(300, 'DT'))})`, true));
     // Chez la comptable : les 600 DT validés restent au 15/09 ; leur contre-passation et les 300 DT qui restent, au 1er octobre.
     await expect.poll(async () => auPremierOctobre(await ecrituresDe(ent, leila, 'AVANCE-2026-09-15')), { timeout: 15_000 })
       .toEqual(['2026-10-01 brouillard avance', '2026-10-01 brouillard contre_passation']);
