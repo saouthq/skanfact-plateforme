@@ -276,6 +276,16 @@
     $('#view').insertAdjacentHTML('afterbegin', `<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet${vu === 'perdue' ? ' ; une saisie pas encore enregistrée n\'a pas été gardée' : ''}.</span><button type="button" class="btn">Compris</button></div>`);
     $('#droits-changes button').onclick = () => $('#droits-changes').remove();
   };
+  // (1.390.392 ; docs/caisse.md, « La facture d'un ticket ») La fenêtre qui fait la facture d'un ticket, et celle qui la montre : la même
+  // au comptoir, au bureau et au téléphone, chargée au premier geste avec sa feuille. `geste` : « ouvrir » (un ticket), « montrer »,
+  // « imprimer » ou « enPdf » (sa facture).
+  let fenetreFactureTicket = null;
+  async function factureDeTicket(geste, piece, opts) {
+    const [script, feuille] = await Promise.all([window.SkanFactureTicket ? true : chargerScript('facture-ticket.js'), chargerFeuille('../plateforme/facture-ticket.css', '../plateforme/telephone.css')]);
+    if (!script || !window.SkanFactureTicket || !feuille) { toast('Le réseau manque, et cette fenêtre n\'est pas encore sur ce poste : réessaie dès qu\'il revient.', true); return null; }
+    fenetreFactureTicket = fenetreFactureTicket || window.SkanFactureTicket({ C, company, bridge, toast, plainError, modal, h, $, $$, refus, info, navigate, combo, bindCombo, clientItems, donnees: () => data, rafraichir: () => render(true) });
+    return fenetreFactureTicket[geste](piece, opts);
+  }
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -291,7 +301,7 @@
         info, render, pl, sPl, etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo,
         clientItems, accountForm, modeleCompte, quiCreeLesComptes, confirmDialog, dateFieldHtml,
         bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau,
-        inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
+        factureDeTicket, inviter: () => appelGuide('caisse', false, true), taireLInvitation: fermerAppelGuide,
         donnees: () => data, licence: () => licence });
       return !!(ecranCaisse && feuille);
     });
@@ -3339,7 +3349,7 @@
       // il n'y a plus rien sous le doigt. D'où « Annuler » (7.12.0), en plus du panneau du dessous.
       const porteur = id => {
         let hit = null;
-        data.documents.forEach(d => (d.payments || []).forEach(p => { if (p.id === id) hit = p; }));
+        data.documents.concat(C.facturesDeTickets(data)).forEach(d => (d.payments || []).forEach(p => { if (p.id === id) hit = p; }));
         data.purchases.forEach(pu => (pu.payments || []).forEach(p => { if (p.id === id) hit = p; }));
         (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => { if (p.id === id) hit = p; }));
         data.movements.forEach(m => { if (m.id === id) hit = m; });
@@ -3620,7 +3630,7 @@
     const achat = p => `${p.number || p.subject || 'Sans numéro'} · ${p.supplierId ? supplierName(p.supplierId) : 'Sans fournisseur'} · ${C.money(C.purchaseTotals(p, company()).netToPay, p.currency || company().currency)}`;
     const ouvrirPiece = (genre, id) => {
       if (genre === 'achat') { if (!purchaseById(id)) return false; navigate('#/achat/' + id); return true; }
-      if (!docById(id)) return false;
+      if (!C.pieceParId(data, id)) return false;
       navigate('#/doc/' + id);
       return true;
     };
@@ -4621,7 +4631,7 @@
       };
       $('#exp-pdfs').onclick = async () => {
         if (!rows.length) return toast('Rien à exporter sur cette période.', true);
-        const files = rows.map(r => { const d = docById(r.id); return { name: `${d.number}_${(r.client || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+        const files = rows.map(r => { const d = C.pieceParId(data, r.id); return { name: `${d.number}_${(r.client || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
         toast(`Génération de ${files.length} PDF…`);
         try { const dir = await bridge.exportPdfMany(files, `SkanFact-${tag}`); if (dir) { toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); } }
         catch (e) { toast(plainError(e), true); }
@@ -4647,7 +4657,7 @@
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="dm-ok">Télécharger le dossier (.zip)</button></div>`,
           (root, close) => { $('#dm-ok', root).onclick = async () => {
             const b = $('#dm-ok', root); b.disabled = true; b.textContent = 'Préparation…';
-            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = docById(f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
+            const files = dm.fichiers.map(f => { if (!f.docId) return f; const d = C.pieceParId(data, f.docId); return { name: f.name, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }; });
             try { const dir = await bridge.exportPdfMany(files, `SkanFact-pieces-${tag}`); close(); if (dir) { toast(`Dossier du mois prêt : ${pl(files.length, 'fichier')} dans ${dir.split(/[\\/]/).pop()}`); } }
             catch (e) { b.disabled = false; b.textContent = 'Télécharger le dossier (.zip)'; toast(plainError(e), true); }
           }; });

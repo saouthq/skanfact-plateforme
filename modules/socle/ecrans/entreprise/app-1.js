@@ -525,6 +525,8 @@
   const migrate = d => { const m = C.migrateData(d); try { window.__data = m; } catch (_) {} return m; };
   const clientById = id => data.clients.find(c => c.id === id) || null;
   const docById = id => data.documents.find(d => d.id === id) || null;
+  // Les pièces d'un client, une facture tirée d'un ticket comprise : ce client-là a une histoire, il ne se supprime pas.
+  const piecesDuClient = id => data.documents.concat(C.facturesDeTickets(data)).filter(d => d.clientId === id).length;
   const company = () => data.company;
   // (plateforme, brique 138) Le point de contact lit la fiche de l'entreprise telle qu'elle est maintenant.
   window.__societe = () => company();
@@ -5519,9 +5521,10 @@
   // Duplication d'un document : nouveau brouillon aux dates du jour, sans paiement ni rattachement
   // (1.362.2) La facture émise qui ressemble à celle qu'on s'apprête à émettre : même client, même devise, même net à payer,
   // datée à moins de soixante jours, et pas annulée par ses avoirs. La plus proche dans le temps.
+  // (1.390.392) La facture tirée d'un ticket en est une aussi : « ma facture » demandée au bureau ne se refait pas.
   function jumelleDe(doc, net) {
     const cur = docCur(doc), dl = C.addDays(doc.date, -60), dh = C.addDays(doc.date, 60);
-    return data.documents.filter(d => d.type === 'facture' && d.number && d.id !== doc.id && d.clientId === doc.clientId && docCur(d) === cur
+    return data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === 'facture' && d.number && d.id !== doc.id && d.clientId === doc.clientId && docCur(d) === cur
       && d.date >= dl && d.date <= dh && C.effectiveStatus(d, data, company()) !== 'annulée'
       // (1.390.286, essai A) La facture d'un contrat revient chaque mois au même montant : celle d'un AUTRE mois du même
       // contrat n'est pas un doublon (« Un doublon ? » à chaque échéance) ; deux du même mois le restent.
@@ -5530,6 +5533,8 @@
       .sort((a, b) => Math.abs(Date.parse(a.date) - Date.parse(doc.date)) - Math.abs(Date.parse(b.date) - Date.parse(doc.date)))[0] || null;
   }
   function duplicateDoc(doc) {
+    // (1.390.392) La copie d'un ticket déjà payé était une seconde vente : le client qui veut une facture a la sienne, tirée du ticket.
+    if (C.estTicket(doc)) { toast('Un ticket ne se duplique pas : sa vente est déjà comptée. Pour ton client, utilise « Faire la facture… » ; pour revendre la même chose, passe par la caisse.', true); return; }
     const isQ = doc.type === 'devis';
     const numbered = isQ || C.EXTRA_TYPES.includes(doc.type);   // ces pièces portent un numéro dès l'enregistrement
     const copy = { ...deepCopy(doc), id: C.uid(), number: '', status: 'brouillon', date: C.today(), createdAt: Date.now(), issuedTs: undefined, regimeTva: undefined, exonerationRS: undefined, payments: [], emails: [], reminders: [], attachments: [], withholdingCertificate: false, ticket: undefined, caisse: undefined, fromQuoteId: undefined, fromQuoteNumber: undefined, fromDocId: undefined, fromDocType: undefined, fromDocNumber: undefined, deposit: undefined, settles: undefined, recurringId: undefined, periode: undefined, bonsLivraison: undefined, assetId: undefined };
@@ -5670,8 +5675,36 @@
       .filter(d => !s.kind || d.type === s.kind)
       .filter(d => !an || (d.date || '').startsWith(an))
       .filter(d => (st === 'retard' ? lfEchue(d) : C.docFiltre(st, lfStatut(d))))
-      .filter(d => !q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, C.nomsJustificatifs(d)].join(' '), q)
+      .filter(d => !q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, (d.duTicket || {}).number, C.nomsJustificatifs(d)].join(' '), q)
         || (parMontant && [C.money(montantDeListe(d), docCur(d)), C.money(Math.abs(lfReste(d)), docCur(d))].some(m => lfChiffres(m).includes(qc))));
+  }
+  // (1.390.392 ; docs/caisse.md, « La facture d'un ticket ») Les factures tirées d'un ticket, à part : leur vente est déjà comptée avec le
+  // ticket, aucune somme de la page ne les reprend. Le même bloc sur la page Factures et sur la fiche d'un client.
+  const fdtState = { page: 1 };
+  function dessinerFacturesDeTickets(el, liste, etat) {
+    if (!el) return;
+    if (!liste.length) { el.innerHTML = ''; return; }
+    const paged = paginate(liste.slice().sort(lfParDefaut), etat);
+    el.innerHTML = `<div class="panel" id="factures-tickets"><h2>Factures de tickets</h2>
+      <p class="small muted">${pl(liste.length, 'facture faite', 'factures faites')} sur un ticket déjà payé à la caisse. La vente est comptée avec le ticket : aucune somme d'ici ne la reprend.</p>
+      <div class="scroll-x"><table class="list compact"><thead><tr><th>Numéro</th><th>Client</th><th>Date</th><th>Ticket</th><th class="r">Montant</th></tr></thead><tbody>${paged.rows.map(f => `<tr class="clickable" data-fdt="${h(f.id)}">
+        <td class="nw"><strong>${h(f.number)}</strong></td><td>${h(nomClientPiece(f))}</td><td class="nw">${C.fmtDate(f.date)}</td><td class="nw">${h((f.duTicket || {}).number || '')}</td><td class="r nw">${C.money(C.computeTotals(f, company()).netToPay, docCur(f))}</td></tr>`).join('')}</tbody></table></div>
+      ${pagerBar(paged.pg, { noun: 'facture' })}</div>`;
+    $$('[data-fdt]', el).forEach(tr => { tr.onclick = () => navigate('#/doc/' + tr.dataset.fdt); });
+    bindPager(el, etat, () => dessinerFacturesDeTickets(el, liste, etat), '#factures-tickets');
+  }
+  // Sa page : elle se lit et s'imprime. Rien ne s'y change, et un article rendu se rend sur le ticket.
+  function pageFactureDeTicket(f) {
+    const dt = f.duTicket || {};
+    $('#view').innerHTML = `<div class="page-head ed-tete">${retourListe('#/factures', 'factures')}<div class="ed-titre">
+        <div class="chemin ed-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><a href="#/factures" class="ed-retour">Factures</a></div>
+        <div class="ed-h1"><h1>Facture ${h(f.number)}</h1></div>
+        <p class="sous">${h(nomClientPiece(f))}</p></div>
+      <div class="actions"><button class="btn" id="fdt-pdf">${lfIc('envoi', 16)}PDF</button><button class="btn btn-primary" id="fdt-imprimer">Imprimer</button></div></div>
+      <div class="panel"><p class="small" id="fdt-dit">Faite le ${C.fmtDate(f.date)} sur le ticket ${docById(dt.id) ? `<a href="#/doc/${h(dt.id)}">${h(dt.number)}</a>` : h(dt.number)}, déjà compté dans tes ventes. Un article rendu se rend sur le ticket, à la caisse.</p><div id="fdt-apercu"></div></div>`;
+    $('#fdt-pdf').onclick = () => factureDeTicket('enPdf', f);
+    $('#fdt-imprimer').onclick = () => factureDeTicket('imprimer', f);
+    void factureDeTicket('apercu', f, $('#fdt-apercu'));
   }
   // Par défaut : les brouillons d'abord, puis la date la plus récente (le tri par numéro mettait tous les avoirs, « AVO »,
   // après les factures « FAC »), puis le numéro.
@@ -5690,8 +5723,8 @@
   }
   function lfDernieres() {
     const r = {};
-    data.documents.forEach(x => {
-      if ((x.type !== 'facture' && x.type !== 'avoir') || !x.number || x.status === 'brouillon') return;
+    data.documents.concat(C.facturesDeTickets(data)).forEach(x => {
+      if ((x.type !== 'facture' && x.type !== 'avoir') || C.estTicket(x) || !x.number || x.status === 'brouillon') return;
       const k = `${x.type}-${(x.date || '').slice(0, 4)}`;
       if (!r[k] || byNumberDesc(x, r[k]) < 0) r[k] = x;
     });
@@ -5791,7 +5824,7 @@
       };
       $('#xf-pdf', root).onclick = async () => {
         const p = periode(), L = lignes(); if (!L || !L.length) return;
-        const files = L.map(r => docById(r.id)).filter(Boolean).map(d => ({ name: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }));
+        const files = L.map(r => C.pieceParId(data, r.id)).filter(Boolean).map(d => ({ name: `${d.number}_${String((clientById(d.clientId) || {}).name || '').replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_')}.pdf`, html: C.documentHtml(d, clientById(d.clientId), company(), { stampText: stampFor(d) }) }));
         toast(`Génération de ${files.length} PDF…`);
         try { const dir = await bridge.exportPdfMany(files, `SkanFact-${p.id}`); if (dir) toast(`${files.length} PDF exportés dans ${dir.split(/[\\/]/).pop()}`); }
         catch (e) { toast(plainError(e), true); }
@@ -5977,7 +6010,7 @@
       <div class="page-head lf-tete" data-nouveau="facture"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>${h(NOM_LF.titre)}</span></div><h1>${h(NOM_LF.titre)}</h1><p class="sous">Ce qu'on te doit, ce qui est payé${ttn ? ', ce qui part à El Fatoora' : ''}</p></div>
         <div class="actions">${mine.length ? `<button class="btn" id="lf-exporter" title="Le journal des ventes ou les PDF d'une période : un trimestre, l'année, ou du… au…">${lfIc('exporter', 15)} Exporter…</button>` : ''}${lecture ? `<button class="btn ${mine.length ? 'btn-primary' : ''}" id="list-abo">Voir l'abonnement</button>`
           : `${avoirPossible ? `<button class="btn" id="new-avoir" title="Choisis la facture qu'il corrige">${lfIc('annuler', 15)} Nouvel avoir</button>` : ''}<button class="btn ${mine.length ? 'btn-primary' : ''}" id="new" aria-keyshortcuts="N F">${lfIc('croix', 15, 2.4)} ${h(NOM_LF.nouvelle)} <kbd aria-hidden="true">N</kbd><kbd aria-hidden="true">F</kbd></button>`}</div></div>
-      ${mine.length ? `<div class="lf" id="lf">${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div>
+      ${mine.length ? `<div class="lf" id="lf">${puces()}<div id="lf-haut"></div><div id="lf-barre"></div><div id="list-wrap"></div><div id="lf-tickets"></div>
         <p class="raccourcis">${lfIc('clavier', 14)} <kbd>/</kbd> chercher · <kbd>↑</kbd> <kbd>↓</kbd> passer d'une pièce à l'autre · <kbd>Entrée</kbd> l'ouvrir · <kbd>X</kbd> la choisir · <kbd>N</kbd> puis <kbd>F</kbd> ${h(NOM_LF.nouvelle.toLowerCase())}</p>
         <div id="lf-choix"></div><div id="lf-feuille" hidden></div></div>`
         : lecture ? etatVide('Réclamer l\'argent du travail fait', [`${NOM_LF.une} est la pièce officielle : elle prend son numéro au moment où tu l'émets, et ne se modifie plus ensuite. Pour corriger après coup, on fait un avoir.`,
@@ -5997,7 +6030,12 @@
     if ($('#new')) $('#new').onclick = () => navigate('#/doc/new/facture');
     if ($('#new-avoir')) $('#new-avoir').onclick = () => navigate('#/doc/new/avoir');
     if ($('#lf-exporter')) $('#lf-exporter').onclick = () => exporterFactures();
-    if (!mine.length) return;
+    // Une boutique qui ne vend qu'au comptoir n'a que celles-là : elles se montrent sous la page qui explique la première facture.
+    if (!mine.length) {
+      $('#view').insertAdjacentHTML('beforeend', '<div id="lf-tickets"></div>');
+      dessinerFacturesDeTickets($('#lf-tickets'), C.facturesDeTickets(data), fdtState);
+      return;
+    }
 
     const resetFilters = () => { Object.assign(s, { q: '', st: '', kind: '', year: '', yearAuto: false, yearTouched: true, page: 1 }); draw(); };
     const redessiner = () => render(true);
@@ -6056,6 +6094,8 @@
       const focus = document.activeElement && document.activeElement.id === 'q' ? $('#q').selectionStart : null;
       $('#lf-barre').innerHTML = filtres(l);
       $('#list-wrap').innerHTML = tableau(l);
+      // Celles d'un ticket suivent la recherche et l'année ; elles sont payées : un filtre sur ce qui reste dû ne les montre pas.
+      dessinerFacturesDeTickets($('#lf-tickets'), s.st && !['payée', 'émis'].includes(s.st) ? [] : lfFiltrer(C.facturesDeTickets(data), s, { st: '' }), fdtState);
       if (focus !== null) { const q = $('#q'); q.focus(); q.setSelectionRange(focus, focus); }
       if ($('#lf-puces')) $('#lf-puces').outerHTML = puces();
       $$('#lf-puces [data-tuile]').forEach(b => b.onclick = () => basculerTuile(b.dataset.tuile));
@@ -6729,6 +6769,8 @@
       }
     } else {
       doc = docById(parts[0]);
+      const deTicket = !doc && C.pieceParId(data, parts[0]);
+      if (deTicket) { pageFactureDeTicket(deTicket); return; }
       // (maquette « pièce introuvable ») Un lien vers une pièce qui n'est plus là : la page le dit, et ramène à la liste.
       if (!doc) {
         $('#view').innerHTML = `<div class="page-head ed-tete"><div class="ed-titre"><div class="chemin ed-chemin"><a href="#/dashboard">Accueil</a><span class="sep">›</span><a href="#/factures">Factures</a></div></div></div>
@@ -7148,11 +7190,11 @@
             <div class="ml-ligne"><button id="wa">Envoyer par WhatsApp…</button>${info('wa.envoi')}</div>
             ${((locked && (isInv || isAv)) || (doc.type === 'devis' && doc.status !== 'brouillon')) && doc.status !== 'annulée' && !C.estTicket(doc) ? '<button id="lien-client">Lien pour le client…</button>' : ''}
             ${convDansPlus ? `<div class="ml-titre">Transformer en…</div>${convBoutons}<div class="ml-sep"></div>` : ''}
-            ${!isAv ? `<button id="dup">Dupliquer</button><button id="as-template">Enregistrer comme modèle…</button>` : ''}
+            ${!isAv && !C.estTicket(doc) ? `<button id="dup">Dupliquer</button><button id="as-template">Enregistrer comme modèle…</button>` : ''}
             ${hasSerials ? `<button id="serials">Numéros de série livrés…</button>` : ''}
-            ${isInv ? `<div class="ml-ligne"><button id="make-recurring">Rendre récurrent (contrat)…</button>${info('ed.recurring')}</div>` : ''}
-            ${locked && isInv && doc.status !== 'annulée' ? `<button id="credit">Créer un avoir…</button>` : ''}
-            ${locked && (isInv || isAv) && doc.status !== 'annulée' ? `<div class="ml-ligne"><button id="teif">Fichier pour El Fatoora (TEIF)…</button>${info('ed.teif')}</div>` : ''}
+            ${isInv && !C.estTicket(doc) ? `<div class="ml-ligne"><button id="make-recurring">Rendre récurrent (contrat)…</button>${info('ed.recurring')}</div>` : ''}
+            ${locked && isInv && doc.status !== 'annulée' && !C.estTicket(doc) ? `<button id="credit">Créer un avoir…</button>` : ''}
+            ${locked && (isInv || isAv) && doc.status !== 'annulée' && !C.estTicket(doc) ? `<div class="ml-ligne"><button id="teif">Fichier pour El Fatoora (TEIF)…</button>${info('ed.teif')}</div>` : ''}
             ${locked && (isInv || isAv) && doc.status !== 'annulée' && !C.estTicket(doc) && !aVenir('efacture') ? `<div class="ml-ligne"><button id="signer">Signer (DigiGo)…</button>${info('ed.signer')}</div>` : ''}
             ${!figee ? `<button id="del" class="danger">Supprimer</button>` : ''}
           </div></div>` : '');
@@ -7201,8 +7243,14 @@
           <button class="btn" id="ed-grand" title="La pièce en grand, telle que le client la recevra (${TOUCHES_APERCU})">${lfIc('oeil', 16)}Aperçu</button>
           ${avecPlus ? `<button class="btn ico tel-seul" id="wa-tel" title="Envoyer par WhatsApp" aria-label="WhatsApp">${lfIc('whatsapp', 18)}</button>` : ''}
           <button class="btn" id="pdf">${lfIc('envoi', 16)}PDF</button>
+          ${boutonFactureTicket()}
           ${menuPlus()}
         </div></div>`;
+    // (1.390.392) Le ticket ouvert au bureau : la facture que son client demande, ou celle qui est déjà faite.
+    const boutonFactureTicket = () => {
+      const f = C.estTicket(doc) ? C.factureDuTicket(data, doc.id) : null;
+      return f ? `<button class="btn" id="ticket-facture">Voir la facture ${h(f.number)}</button>` : C.estTicket(doc) && doc.number && doc.status !== 'annulée' && (bridge.droitsDossier() || {}).caisse ? '<button class="btn" id="ticket-facture">Faire la facture…</button>' : '';
+    };
     // (1.390.389) Le chiffre du pied. Une facture touchée par un règlement ou un avoir (annulée par lui comprise) dit son
     // reste ; un avoir en préparation dit, dessous, ce qu'il laissera à payer sur sa facture (C.apresAvoir, la règle commune).
     const netDuPied = t => {
@@ -7336,7 +7384,8 @@
     };
     // Où en est une facture émise : émise, signée, El Fatoora, envoyée, payée. La signature et El Fatoora se lisent au
     // serveur (`etatsTtnDe`), après le dessin ; un état inconnu laisse l'étape « à faire ».
-    const avecFrise = charte && locked && isInv && doc.status !== 'annulée';
+    // (1.390.392) Un ticket ne se signe pas et ne part pas à El Fatoora : sa frise proposait les deux.
+    const avecFrise = charte && locked && isInv && doc.status !== 'annulée' && !C.estTicket(doc);
     const friseCharte = (ttn) => {
       const e = ttn && ttn.etat;
       const signee = !!e && e !== 'a_signer';
@@ -7661,7 +7710,8 @@
     const hautPiece = `
       ${!locked && isInv && !isNew ? bandeauAccord(doc) : ''}
       ${charte && !figee && conflitPiece && conflitPiece.id === doc.id ? bandeauConflit() : ''}
-      ${!locked ? '' : charte && isInv && doc.status !== 'annulée' && verrou.annulee && bal ? (() => {
+      ${!locked ? '' : C.estTicket(doc) ? `<div class="banner info lock-banner" id="ticket-banner">${lfIc('cadenas', 18)}<span><b>Ticket encaissé : il ne se modifie plus</b> <span class="tel-detail">Un article rendu se rend à la caisse, sur ce ticket.${C.factureDuTicket(data, doc.id) ? ` Sa facture est ${h(C.factureDuTicket(data, doc.id).number)}.` : ' Ton client veut une facture : fais celle de ce ticket, la vente ne compte qu\'une fois.'}</span></span></div>`
+        : charte && isInv && doc.status !== 'annulée' && verrou.annulee && bal ? (() => {
         // (maquette « annulée ») La facture que ses avoirs couvrent en entier : par lequel, quand, et comment refacturer.
         const av = bal.credits.filter(a => a.number).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         const dernier = av[0];
@@ -9279,7 +9329,7 @@
           if (manque) points.push([false, `« ${l.label || it.label} » : ${pl(manque, 'numéro')} de série à choisir`, '']);
         });
         if (isInv && doc.date) {
-          const avant = data.documents.filter(d => d.type === 'facture' && d.number && d.id !== doc.id && d.date > doc.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+          const avant = data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === 'facture' && d.number && !C.estTicket(d) && d.id !== doc.id && d.date > doc.date).sort((a, b) => b.date.localeCompare(a.date))[0];
           if (avant) points.push([false, `La date (${lfJm(doc.date)}) précède ${avant.number} du ${lfJm(avant.date)} : la numérotation ne suivrait plus l'ordre des dates`, '']);
         }
         if (doc.dueDate && doc.date && doc.dueDate < doc.date) points.push([false, 'L\'échéance tombe avant la date de la facture', '']);
@@ -9365,7 +9415,7 @@
       }
       if (isInv && doc.recurringId && doc.date) {
         const r = (data.recurring || []).find(x => x.id === doc.recurringId);
-        const avant = data.documents.filter(d => d.type === 'facture' && d.number && d.id !== doc.id && d.date > doc.date).sort((a, b2) => b2.date.localeCompare(a.date))[0];
+        const avant = data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === 'facture' && d.number && !C.estTicket(d) && d.id !== doc.id && d.date > doc.date).sort((a, b2) => b2.date.localeCompare(a.date))[0];
         poser(avant ? 'ambre' : 'info', 'recurrent', `Préparée le ${lfJm(doc.date)} par le contrat${r && r.number ? ' ' + r.number : ''}${r && r.name ? ' · ' + r.name : ''}`,
           `Elle attend toujours d'être émise.${avant ? ` Sa date (${lfJm(doc.date)}) précède la dernière facture émise, ${avant.number} du ${lfJm(avant.date)} : la numérotation ne serait plus chronologique. Mets la date d'aujourd'hui avant d'émettre.` : ''} Changer le prix ici ne change pas le contrat.`, { id: 'contrat', lib: 'Voir le contrat' });
       }
@@ -9861,7 +9911,7 @@
       // jour encore ouvert. Dit avant d'émettre, sans rien bloquer ; l'émission offre « Le dire à mon comptable ».
       const dv = isInv || isAv ? dateDansLaPeriodeValidee([doc.date]) : '';
       if (dv) w.push(phrasePeriodeValidee(dv, doc.date, { sujet: isAv ? 'Cet avoir' : 'Cette facture', fem: !isAv, neuve: true, geste: 'En l\'émettant' }));
-      const last = data.documents.filter(d => d.type === doc.type && d.id !== doc.id && d.number && d.status !== 'brouillon' && (d.date || '').slice(0, 4) === (doc.date || '').slice(0, 4)).sort(byNumberDesc)[0];
+      const last = data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === doc.type && !C.estTicket(d) && d.id !== doc.id && d.number && d.status !== 'brouillon' && (d.date || '').slice(0, 4) === (doc.date || '').slice(0, 4)).sort(byNumberDesc)[0];
       if (last && last.date > doc.date) w.push(`La date (${C.fmtDate(doc.date)}) est antérieure à la dernière ${isInv ? 'facture' : 'pièce'} émise, ${last.number} du ${C.fmtDate(last.date)} : la numérotation ne serait plus chronologique.`);
       // Vendre ce qu'on n'a pas : la pièce reste émissible (une commande peut partir avant la livraison
       // du fournisseur), mais on le dit — un stock négatif est presque toujours une saisie manquante.
@@ -10406,6 +10456,7 @@
     if ($('#wa-tel')) $('#wa-tel').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
     if ($('#lien-client')) $('#lien-client').onclick = () => bridge.lienClient(docById(doc.id) || doc, modal);
     if ($('#as-template')) $('#as-template').onclick = () => saveAsTemplate(doc);
+    if ($('#ticket-facture')) $('#ticket-facture').onclick = () => { const f = C.factureDuTicket(data, doc.id); if (f) navigate('#/doc/' + f.id); else void factureDeTicket('ouvrir', docById(doc.id) || doc); };
     if (company().efacture && !aVenir('efacture') && ['facture', 'avoir'].includes(doc.type)) chargerTeif();
     if ($('#teif')) $('#teif').onclick = () => exporterTeif(docById(doc.id) || doc);
     if ($('#signer')) $('#signer').onclick = () => bridge.signerPiece(docById(doc.id) || doc, modal, () => exporterTeif(docById(doc.id) || doc));
@@ -10466,12 +10517,13 @@
         if ($('#lien-client')) a.push({ icon: 'client', label: 'Lien pour le client', hint: 'il la lit en ligne', run: parBouton('lien-client') });
         // (1.308.0) Une facture échue se relance même remise de la main à la main : la page Relances la compte déjà.
         if (isInv && bal && bal.remaining > 0.0005 && (envois.length || C.overdueInvoices(data, company()).some(x => x.doc.id === st.id))) a.push({ icon: 'cloche', label: 'Relancer', hint: 'le rappel courtois, prêt à partir', run: () => relancerPiece(st) });
-        a.push({ titre: 'Légal' });
+        if ($('#signer') || $('#teif')) a.push({ titre: 'Légal' });
         if ($('#signer')) a.push({ icon: 'modifier', label: 'Signer par DigiGo', hint: ttnConnu && ttnConnu.etat && ttnConnu.etat !== 'a_signer' ? 'signée' : estResponsable() ? 'à faire' : 'le propriétaire signe', off: !estResponsable(), run: parBouton('signer') });
         if ($('#teif')) a.push({ icon: 'facture', label: 'El Fatoora', hint: ttnConnu ? ({ acceptee: 'acceptée', refusee: 'refusée : voir le motif', retenue: 'retenue : à reprendre', deposee: 'déposée, en attente', a_envoyer: 'en route', signee: 'en route', a_signer: 'après la signature' })[ttnConnu.etat] || 'après la signature' : 'après la signature', run: parBouton('teif') });
         if ($('#teif')) a.push({ icon: 'pdf', label: 'Fichier El Fatoora (TEIF)', hint: 'le fichier signé', run: parBouton('teif') });
         if (isInv) {
-          a.push({ titre: 'Suite' });
+          if (!C.estTicket(doc) || $('#ticket-facture')) a.push({ titre: 'Suite' });
+          if ($('#ticket-facture')) a.push({ icon: 'facture', label: $('#ticket-facture').textContent.trim(), hint: C.factureDuTicket(data, doc.id) ? 'faite sur ce ticket' : 'au nom de ton client, sans recompter la vente', run: parBouton('ticket-facture') });
           const bl = $('#more-list [data-conv=livraison]');
           if (bl) a.push({ icon: 'stock', label: 'Bon de livraison', hint: 'tiré de la facture', run: () => bl.click() });
           if ($('#make-recurring')) a.push({ icon: 'contrat', label: 'Rendre récurrente', hint: 'un contrat qui la refait chaque mois', run: parBouton('make-recurring') });
@@ -10493,7 +10545,7 @@
         // Le devis garde ses autres gestes (transformer, envoyer…), tels que sa liste les propose.
         $$('#more-list > button:not(.i), #more-list .ml-ligne > button:not(.i)').filter(b => !['dup', 'as-template', 'del', 'serials'].includes(b.id) && b.textContent.trim().length > 1 && !b.hidden).forEach(b => a.push({ icon: b.id === 'email' ? 'email' : b.id === 'wa' ? 'message' : b.dataset.conv ? 'facture' : 'ouvrir', label: b.textContent.trim().replace(/…$/, '…'), run: () => b.click() }));
       }
-      if (emise && isInv && !annulee) {
+      if (emise && isInv && !annulee && !C.estTicket(doc)) {
         a.push({ titre: 'Corriger' });
         a.push({ icon: 'facture', cle: 'avoir', label: 'Créer un avoir', hint: peutCorriger ? 'corrige une partie' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
         a.push({ icon: 'non', label: 'Avoir total', hint: peutCorriger ? 'neutralise toute la facture' : 'propriétaire ou administrateur', off: !peutCorriger, run: () => peutCorriger ? avoirSur(doc, true) : toast('Un avoir se fait par le propriétaire ou un administrateur : demande-le-lui.', true) });
@@ -12363,7 +12415,7 @@
     const c = client || C.clientVierge(preset);
     // (1.387.73, issue 15 V-17) « Supprimer ce client » en rouge, toujours offert, répondait « Impossible : 16 documents
     // sont liés ». Un client qui a une histoire s'archive : la fenêtre offre ce geste-là, comme le menu de sa fiche.
-    const nDocsLies = client ? data.documents.filter(d => d.clientId === c.id).length : 0;
+    const nDocsLies = client ? piecesDuClient(c.id) : 0;
     modal(`<h2>${client ? 'Modifier le client' : 'Nouveau client'}</h2>
       <form id="cf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom / Raison sociale', 'cl.name')}<input type="text" name="name" value="${h(c.name)}" required></label>
@@ -12445,7 +12497,7 @@
         if ($('#arch-client', root)) $('#arch-client', root).onclick = () => { close(); archiverClient(c, () => { if (done) done(c); }); };
         if ($('#del-client', root)) $('#del-client', root).onclick = async () => {
           if (enLecture('clients')) { toast(refusLecture('clients', 'supprimé'), true); return; }
-          const n = data.documents.filter(d => d.clientId === c.id).length;
+          const n = piecesDuClient(c.id);
           if (n) return toast(`Impossible : ${pl(n, 'document')} ${n > 1 ? 'sont liés' : 'est lié'} à ce client. Un client qui a une histoire ne se supprime pas.`, true);
           if (!await confirmDialog(`Supprimer ${c.name} ?`)) return;
           forget('clients', c.id, c.name);
@@ -13300,7 +13352,7 @@
   // Supprimer un client sans histoire ; celui qui a des documents s'archive (« Supprimer » le dit, grisé).
   async function supprimerClient(c) {
     if (enLecture('clients')) { toast(refusLecture('clients', 'supprimé'), true); return; }
-    const n = data.documents.filter(d => d.clientId === c.id).length;
+    const n = piecesDuClient(c.id);
     if (n) { toast(`Impossible : ${pl(n, 'document')} ${n > 1 ? 'sont liés' : 'est lié'} à ce client. Un client qui a une histoire ne se supprime pas : archive-le.`, true); return; }
     if (!await confirmDialog(`Supprimer ${c.name} ?`)) return;
     forget('clients', c.id, c.name);
@@ -13477,7 +13529,7 @@
       ${bandeaux.length ? `<div class="cf-bandeaux">${bandeaux.join('')}<div id="cf-ttn"></div></div>` : '<div class="cf-bandeaux"><div id="cf-ttn"></div></div>'}
       <div class="cf-fiche"><div class="cf-gauche"><div class="cf-carte">
         <div class="cf-onglets" role="tablist" aria-label="Sa fiche">${CF_ONGLETS.filter(([id]) => id !== 'avant' || avant.liste.length).map(([id, n]) => `<button type="button" role="tab" data-onglet="${id}" aria-selected="${st.onglet === id}">${n}${nbOnglet[id] ? ` <small${id === 'relances' ? ' class="r"' : ''}>${nbOnglet[id]}</small>` : ''}</button>`).join('')}</div>
-        <div class="cf-onglet" id="cf-onglet">${st.onglet === 'pieces' ? `<div id="cl-docs"></div>` : { paiements: ongletPaiements, relances: ongletRelances, affaires: ongletAffaires, materiel: ongletMateriel, avant: ongletAvant }[st.onglet]()}</div>
+        <div class="cf-onglet" id="cf-onglet">${st.onglet === 'pieces' ? `<div id="cl-docs"></div><div id="cl-tickets"></div>` : { paiements: ongletPaiements, relances: ongletRelances, affaires: ongletAffaires, materiel: ongletMateriel, avant: ongletAvant }[st.onglet]()}</div>
       </div></div><div class="cf-droite">${droite}</div></div>`;
 
     const refaire = () => render(true);
@@ -13492,6 +13544,7 @@
         bindDocTable(drawDocs, clientDocState, '#cl-docs');
       };
       drawDocs();
+      dessinerFacturesDeTickets($('#cl-tickets'), C.facturesDeTickets(data).filter(f => f.clientId === c.id), { page: 1 });
     }
     $$('#view [data-onglet]').forEach(b => b.onclick = () => { st.onglet = b.dataset.onglet; refaire(); });
     brancherFeuillets($('#view'), refaire);
@@ -13521,7 +13574,7 @@
       if (id !== 'CL:' + c.id) return [];
       const rv = C.releveClient(data, c.id, co, { natif: true });
       const groupe = (titre, l) => (l.length ? [{ titre }, ...l] : []);
-      const docsLies = data.documents.filter(d => d.clientId === c.id).length;
+      const docsLies = piecesDuClient(c.id);
       const aEncaisserC = facturesAEncaisser(c.id);
       return [
         ...(peutEcrire ? [{ icon: 'modifier', label: 'Modifier la fiche', hint: 'Coordonnées, conditions, retenue', run: () => clientForm(c, refaire) }] : []),
@@ -14985,7 +15038,7 @@
   // bloque pas, on le MARQUE.
   function stampFor(doc) {
     if (C.estDemo(data)) return 'EXEMPLE';
-    const st = doc.type === 'facture' && doc.status !== 'brouillon' ? effStatus(doc) : null;
+    const st = doc.type === 'facture' && doc.status !== 'brouillon' && !doc.duTicket ? effStatus(doc) : null; // (1.390.392) la facture d'un ticket dit elle-même ce qui est réglé
     return st === 'payée' ? 'Payée' : st === 'annulée' ? 'Annulée' : undefined;
   }
 
@@ -16390,7 +16443,7 @@
   // vente d'abord (les deux applications nomment ses pièces pareil), puis un achat par son numéro.
   function lienPiece(numero) {
     const n = String(numero || '').trim();
-    const d = n && (data.documents || []).find(x => x.number === n);
+    const d = n && (data.documents || []).concat(C.facturesDeTickets(data)).find(x => x.number === n);
     if (d) return `<a href="#/doc/${h(d.id)}">${h(n)}</a>`;
     const a = n && (data.purchases || []).find(x => x.number === n);
     if (a) return `<a href="#/achat/${h(a.id)}">${h(n)}</a>`;
@@ -17153,7 +17206,7 @@
     };
     // (1.390.386, S19) Les copies réduites qu'un caissier ou un magasinier reçoit pour le stock ne sont pas des pièces à ouvrir :
     // la palette montrait d'office « Brouillon · Facture · 1,000 » et « Sans numéro · Achat ».
-    const ventesLues = pageCachee('factures') ? [] : data.documents, achatsLus = pageCachee('achats') ? [] : data.purchases || [];
+    const ventesLues = pageCachee('factures') ? [] : data.documents.concat(C.facturesDeTickets(data)), achatsLus = pageCachee('achats') ? [] : data.purchases || [];
     const docs = ventesLues.map(d => { const cn = nomClientPiece(d); return { kind: KIND_PIECE[d.type] || C.TITLES[d.type], main: d.number || 'Brouillon', sub: `${cn}${d.subject ? ' — ' + d.subject : ''}`, amt: montantTexte(montantDeListe(d), docCur(d)), text: `${d.number} ${cn} ${d.subject || ''} ${d.type} ${C.docLabel(d.type, company())} ${montantCherche(montantDeListe(d), docCur(d))} ${lfReste(d) > 0.0005 ? montantCherche(lfReste(d), docCur(d)) : ''}`.toLowerCase(), run: () => navigate('#/doc/' + d.id), ts: d.createdAt || 0, piece: true }; });
     const clients = data.clients.map(c => ({ kind: 'Client', main: c.name, sub: [c.contact, c.email, c.phone].filter(Boolean).join(' · '), text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''}`.toLowerCase(), run: () => navigate('#/client/' + c.id) }));
     const items = data.catalog.map(c => ({ kind: 'Prestation', main: c.label, sub: `${C.money(c.unitPrice, cur)} HT${c.archived ? ' · archivé' : ''}`, text: `${c.label} ${c.description || ''} ${c.code || ''} ${c.famille || ''}`.toLowerCase(), run: () => navigate('#/catalogue') }));

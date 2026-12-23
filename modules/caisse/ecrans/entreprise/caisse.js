@@ -106,14 +106,30 @@ window.SkanCaisse = function (o) {
       poserLaVente(v); s.attente = v.attente || [];
     } catch (_) { /* illisible : on repart d'un ticket vide */ }
   }
+  // (1.390.392 ; docs/caisse.md, « La facture d'un ticket ») La facture faite sur ce ticket, d'ici ou d'un autre poste ; le ticket revu ou
+  // réimprimé la nomme, sans rien changer à ce qu'il disait.
+  const factureDe = doc => C.factureDuTicket(data, doc.id) || (ailleurs.get(doc.id) || {}).facture || null;
+  const ticketEnHtml = doc => C.ticketHtml(doc, company(), { clientName: doc.clientId ? nomDuClient(doc.clientId) : '', exemple: C.estDemo(data), facture: factureDe(doc) });
+  function facturer(doc) {
+    const f = factureDe(doc);
+    if (f) return o.factureDeTicket('montrer', f);
+    return lireClients().then(() => o.factureDeTicket('ouvrir', doc, {
+      dessinerResponsable, clients: clientsIci, voirLeTicket: () => ticketApercu(doc),
+      ouvrirLaCaisse: () => { Object.assign(caisseState, { tab: 'vendre', ecran: 'vente' }); vers('#/caisse')(); },
+      relire: d => data.documents.find(x => x.id === d.id) || d,
+      tiroir: () => ouvrirLeTiroir({ siReglee: true }),
+      // La page derrière montre la facture à la place du bouton ; l'argent du timbre, lui, est au serveur : la session se relit.
+      apres: fa => { const a = ailleurs.get(doc.id); if (a) a.facture = fa; if (clientsLus) void lireClients(true); if ($('#cs-facture')) $('#cs-facture').textContent = 'Voir la facture'; void dessinerSession(); }
+    }));
+  }
   function imprimerTicketDe(doc) {
-    const html = C.ticketHtml(doc, company(), { clientName: doc.clientId ? nomDuClient(doc.clientId) : '', exemple: C.estDemo(data) });
+    const html = ticketEnHtml(doc);
     return Promise.resolve(bridge.imprimerTicket(html, company().caisseLargeur)).then(r => {
       if (r && !r.ok && !r.annule && r.raison) toast('L\'impression n\'a pas pu partir : ' + r.raison, true);
     }).catch(e => toast(plainError(e), true));
   }
   function ticketEnPdf(doc) {
-    const html = C.ticketHtml(doc, company(), { clientName: doc.clientId ? nomDuClient(doc.clientId) : '', exemple: C.estDemo(data) });
+    const html = ticketEnHtml(doc);
     return Promise.resolve(bridge.exportPdf(html, `${doc.number}.pdf`))
       .then(p => { if (p) toast('Ticket enregistré : ' + p); }).catch(e => toast(plainError(e), true));
   }
@@ -152,16 +168,18 @@ window.SkanCaisse = function (o) {
   }
   function ticketApercu(doc) {
     const reste = C.resteARendre(dataDe(doc), doc);
-    const peutRendre = reste.some(r => r.reste > 0);
+    const peutRendre = reste.some(r => r.reste > 0), facture = factureDe(doc);
     modal(`<h2>Ticket ${h(doc.number)}</h2>
       <iframe class="cs-apercu" title="Aperçu du ticket ${h(doc.number)}" sandbox></iframe>
       <div class="modal-actions">
-        ${peutRendre ? '<button class="btn" id="tk-rendre" style="margin-inline-end:auto">Rendre un article…</button>' : ''}
+        ${facture || peutRendre ? `<button class="btn" id="tk-facture" style="margin-inline-end:auto">${facture ? `Voir la facture ${h(facture.number)}` : 'Faire la facture…'}</button>` : ''}
+        ${peutRendre ? `<button class="btn" id="tk-rendre">Rendre un article…</button>` : ''}
         <button class="btn" data-close>Fermer</button>
         <button class="btn" id="tk-pdf">Enregistrer en PDF</button>
         <button class="btn btn-primary" id="tk-print">Imprimer le ticket</button></div>`,
     (root, close) => {
-      $('iframe', root).srcdoc = C.ticketHtml(doc, company(), { clientName: doc.clientId ? nomDuClient(doc.clientId) : '', exemple: C.estDemo(data) });
+      $('iframe', root).srcdoc = ticketEnHtml(doc);
+      if ($('#tk-facture', root)) $('#tk-facture', root).onclick = () => { close(); void facturer(doc); };
       $('#tk-print', root).onclick = () => imprimerTicketDe(doc);
       $('#tk-pdf', root).onclick = () => ticketEnPdf(doc);
       if ($('#tk-rendre', root)) $('#tk-rendre', root).onclick = () => { close(); rendreForm(doc); };
@@ -318,6 +336,9 @@ window.SkanCaisse = function (o) {
       const i = data.documents.findIndex(d => d.id === doc.id), autre = ailleurs.get(doc.id);
       if (autre) autre.docs[0] = x.ticket; else if (i >= 0) data.documents[i] = x.ticket;
       close();
+      // (1.390.392) Le ticket a sa facture : l'avoir la cite, et le client repart avec, imprimé et signé.
+      const facturee = factureDe(doc);
+      const donnerLAvoir = suite => { if (facturee) void o.factureDeTicket('montrer', x.avoir, `${r.argent && !x.bon && !echanger ? `${C.money(r.argent, company().currency)} à rendre au client. ` : ''}Cet avoir cite la facture ${facturee.number} : donne-le au client${suite || '.'}`); };
       if (echanger) {
         const s = caisseState;
         // La vente en cours laisse sa place : elle attend, comme avec « pause ».
@@ -326,14 +347,14 @@ window.SkanCaisse = function (o) {
         Object.assign(s, { tab: 'vendre', ecran: 'vente', famille: 'tout', q: '', clientId: doc.clientId || '', echange: { avoir: x.numero, montant: r.argent } });
         garderLaVente();
         toast(`Avoir ${x.numero} : l'article est repris. Choisis ce que le client prend à la place.`);
-        vers('#/caisse')();
+        vers('#/caisse')(); donnerLAvoir(', puis choisis ce qu\'il prend à la place.');
         return;
       }
-      if (x.bon) { vers('#/caisse')(); montrerLeBon({ code: x.bon.code, reste: x.bon.montant, montant: x.bon.montant, avoir: x.numero, le: Date.now() }, true); return; }
+      if (x.bon) { vers('#/caisse')(); donnerLAvoir(' avec son bon.'); montrerLeBon({ code: x.bon.code, reste: x.bon.montant, montant: x.bon.montant, avoir: x.numero, le: Date.now() }, true); return; }
       // Des espèces à rendre : le tiroir électrique s'ouvre, comme à une vente.
       if (r.paiement && r.paiement.method === 'especes') ouvrirLeTiroir({ siReglee: true });
       toast(r.argent ? `Avoir ${x.numero} : ${C.money(r.argent, company().currency)} rendus.` : `Avoir ${x.numero} : ${C.money(r.montant, company().currency)} de moins sur son compte.`);
-      vers('#/caisse')();
+      vers('#/caisse')(); donnerLAvoir();
     } catch (e) {
       b.disabled = false; if (be) be.disabled = false;
       if ($('#rd-code', root)) $('#rd-code', root).value = '';
@@ -350,6 +371,7 @@ window.SkanCaisse = function (o) {
     const echangePossible = !!(caisseEtat && caisseEtat.session && caisseEtat.session.ici && C.comptesDeCaisse(data).especes);
     modal(`<h2>Rendre sur le ticket ${h(doc.number)}</h2>
       <p class="small muted">Un avoir est établi sur le ticket, l'article revient au stock, et l'argent rendu sort du compte du mode choisi.</p>
+      ${factureDe(doc) ? `<p class="small" id="rd-facture">Ce ticket a sa facture ${h(factureDe(doc).number)} : l'avoir la citera. Donne-le au client avec son argent.</p>` : ''}
       <table class="list compact" id="rd-t"><thead><tr><th>Article</th><th class="r">Vendu</th><th class="r">Déjà rendu</th><th class="r" style="width:110px">À rendre</th></tr></thead><tbody>
         ${reste.map(r => `<tr><td>${h(r.label)}</td><td class="r">${pct(r.vendu)}</td><td class="r">${pct(r.rendu)}</td>
           <td class="r"><input type="number" class="num" data-rd="${r.i}" min="0" max="${r.reste}" step="1" value="0" aria-label="Quantité rendue : ${h(r.label)}"></td></tr>`).join('')}
@@ -1708,12 +1730,14 @@ window.SkanCaisse = function (o) {
         <div class="ct-rendu-gestes">
           <button type="button" class="ct-bouton" id="cs-print-last">${ICONES.imprimante} ${bridge.ticketEncaisse ? 'Réimprimer le ticket' : 'Imprimer le ticket'}</button>
           <button type="button" class="ct-bouton" id="cs-voir-ticket">Voir le ticket</button>
+          <button type="button" class="ct-bouton" id="cs-facture">${factureDe(d) ? 'Voir la facture' : 'Faire la facture'}</button>
         </div>
         <button type="button" class="ct-principal" id="cs-nouvelle">Nouvelle vente</button>
         <p class="ct-aide">Scanner l'article suivant commence aussi la vente suivante.</p>
       </div></div>`;
       $('#cs-print-last').onclick = () => imprimerTicketDe(d);
       $('#cs-voir-ticket').onclick = () => ticketApercu(d);
+      $('#cs-facture').onclick = () => void facturer(d);
       $('#cs-nouvelle').onclick = () => { s.ecran = 'vente'; drawVendre(); scan(); suivre(); };
       $('#cs-nouvelle').focus();
       ecranClient('merci', { total: C.money(tt.netToPay, cur), recu: especes && ca.recu != null ? C.money(ca.recu, cur) : '', rendu: rendu ? C.money(rendu, cur) : '', numero: d.number, mode: modeNom });

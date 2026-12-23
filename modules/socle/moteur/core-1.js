@@ -1782,6 +1782,9 @@
     // 633,370 DT » en orange — la seule des cinq à dire le contraire. Elle ne se marque annulée que
     // sans paiement ni avoir, donc il n'y a rien d'autre à solder.
     const annulee = doc.status === 'annulée';
+    // (1.390.392) La facture tirée d'un ticket ne réclame rien : la vente, ses paiements, ses retours et ce qui reste dû vivent sur le
+    // ticket. Lue ici comme une facture ordinaire, elle ne montrait que le timbre payé, et le reste de la vente « à encaisser » deux fois.
+    if (estFactureDeTicket(doc)) return { totals, credits, credited: 0, paid: totals.netToPay, remaining: 0, annulee };
     // Le reste se lit aux décimales de la DEVISE de la pièce (10.14.1) : un règlement saisi au
     // millime avant la 10.14.1 (« 938,014 € ») sur une facture qui vaut 938,01 € ne laisse ni un
     // reste ni un trop-perçu de 0,004 € — une fraction de centime n'existe pas sur un virement.
