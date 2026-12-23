@@ -76,11 +76,12 @@ describe('1.390.396 — six chiffres de la prévision', () => {
     expect(reste({ compte: '4531', label: 'Règlement' })).toEqual([nA, nK]);
     expect(reste({ compte: '4321' })).toEqual([nA, nK]);
     expect(reste({ compte: '6470', label: 'Charges du trimestre' })).toEqual([nA, nK]);
-    for (const label of ['CNSS 1er trimestre', 'Impôts sur salaires', 'Retenue à la source mars', 'TFP et FOPROLOS', 'Cotisations T1']) expect(reste({ label }), label).toEqual([nA, nK]);
+    expect(reste({ compte: '471', label: 'CNSS 1er trimestre' })).toEqual([nA, nK]);
+    for (const label of ['CNSS 1er trimestre', 'Impôts sur salaires', 'Retenue à la source mars', 'TFP et FOPROLOS', 'Cotisations T1', 'Charges sociales T1', 'C.N.S.S. T1', 'I.R.P.P. mars', 'CNSS_T1', 'Sécurité sociale T1', 'Part patronale T1', 'RS sur salaires mars', 'Déclaration mensuelle mars', 'Salaires et charges : CNSS']) expect(reste({ label }), label).toEqual([nA, nK]);
     // Un vrai salaire, dit par sa contrepartie ou par rien : il ne sort toujours qu'une fois.
     const verse = C.round3(nK - (2112.785 - nA));
     expect(verse).toBeGreaterThan(0);
-    for (const plus of [{ compte: '425', label: 'CNSS' }, { compte: '421' }, { compte: '640' }, { label: 'Salaires avril' }, { label: 'Règlement cassette' }, {}]) expect(reste(plus), JSON.stringify(plus)).toEqual([verse]);
+    for (const plus of [{ compte: '425', label: 'CNSS' }, { compte: '421' }, { compte: '640' }, { label: 'Salaires avril' }, { label: 'Règlement cassette' }, { label: 'Salaire avril, retenues déduites' }, { label: 'Virement salaires avril hors CNSS' }, { compte: '471', label: 'Extra du 16' }, {}]) expect(reste(plus), JSON.stringify(plus)).toEqual([verse]);
   });
 
   it('sans bulletin d\'avril : les retenues restent dues le 29 mai comme le 28', () => {

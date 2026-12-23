@@ -39294,11 +39294,11 @@ prouver $'V42B — la fiche recopiée sur la facture d\'un ticket sort entière 
 prouver $'V42C — la CNSS notée à la main paie les salaires du mois' modules/socle/moteur/core-2.js \
   $'&& x.date <= au && paieUnSalarie(x))' $'&& x.date <= au)' $'la CNSS ou l\'impôt notés à la main sous'
 prouver $'V42D — sans contrepartie, le libellé « CNSS » ne se lit pas' modules/socle/moteur/core-2.js \
-  $'!/\\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?)\\b/' $'!/\\b(aucun mot)\\b/' $'la CNSS ou l\'impôt notés à la main sous'
+  $'!/\\b(cnss|irpp|css|tfp|foprolos|impots?|retenues?|cotisations?|charges? sociales?|securite sociale|patronales?|declarations?|rs)\\b/' $'!/\\b(aucun mot)\\b/' $'la CNSS ou l\'impôt notés à la main sous'
 prouver $'V42E — un lot de cartes fermé en cours de journée passe pour absent' modules/socle/moteur/core-2.js \
   $'Number(l.montant) > 0 ? parCartes(l) : [];' $'[];' $'deux ventes sur trois font la ligne, au millime'
 prouver $'V42F — avant de créer un mouvement, la question tait les cartes' modules/socle/moteur/core-2.js \
-  $'avant, apres, true, \'aussi\'); };' $'avant, apres, true); };' $'deux lots possibles : la personne choisit'
+  $'return s.length ? s : sommesDuReleve(ligne, p, new Map(), 7, 0, true, \'seules\'); };' $'return s; };' $'deux lots possibles : la personne choisit'
 prouver $'V42G — la référence d\'un salaire noté à la main nomme le salarié au livre' serveur/compta/mouvements.ts \
   $'(kind === \'salaire\' ? \'\' : texte(m.reference).trim())' $'texte(m.reference).trim()' $'ni son libellé ni sa référence ; la 0299'
 prouver $'V42H — la 0299 réécrit une écriture validée' base/migrations/0299_salaires_sans_nom_au_brouillard.sql \
@@ -39320,7 +39320,7 @@ prouver $'V42O — le dossier du mois tait que la facture redit un ticket' web/p
 prouver $'V42P — la relance d\'un ticket facturé tait sa facture' modules/socle/moteur/core-2.js \
   $'(relance ? numeroPourLeClient(doc, data) : doc.number)' $'doc.number' $'la relance d\'un ticket à crédit dit le numéro de sa facture'
 prouver $'V42Q — un achat sans TVA déductible compte parmi ceux à prouver' modules/socle/moteur/core-2.js \
-  $'sans.has(r.id) && r.deductible > 0.0005' $'sans.has(r.id)' $'ceux de la période, sans pièce ni justificatif du cabinet'
+  $'sansJustificatif(p) && r.deductible > 0.0005) reste.set||| v > 0.0005).map(' $'sansJustificatif(p)) reste.set||| v > -1).map(' $'ceux de la période, sans pièce ni justificatif du cabinet'
 prouver $'V42R — « TVA à payer » compte la TVA sans pièce sans un mot' modules/socle/ecrans/entreprise/app-2.js \
   $'return sp && sp.nb ?' $'return sp && sp.nb < 0 ?' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V42S — le brouillon d\'un contrat ouvre un contrat qui n\'existe pas' modules/socle/ecrans/entreprise/app-2.js \
@@ -39328,9 +39328,31 @@ prouver $'V42S — le brouillon d\'un contrat ouvre un contrat qui n\'existe pas
 prouver $'V42T — la fiche d\'une dépense promet la TVA une fois le ticket joint' modules/socle/ecrans/entreprise/app-1.js \
   $'TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\\u00a0Déduct.\\u00a0» (À\\u00a0VÉRIFIER)' $'TVA récupérable une fois le ticket joint : ${C.money(t.deductibleVAT, cur)}' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V42U — la Paie neuve se dessine dans une page dont le moteur est ancien' modules/personnel/ecrans/entreprise/paie.js \
-  $'skanfact.version_paie\', \'1\'); } catch (_) { /* sans stockage : elle le dit */ }\n    if (!deja) { location.reload(); return null; }' $'skanfact.version_paie\', \'1\'); } catch (_) { /* sans stockage : elle le dit */ }\n    if (!deja) { return null; }' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+  $'sessionStorage.setItem(\'skanfact.version_paie\', \'1\'); } catch (_) { deja = true; }\n    if (!deja) { location.reload(); return' $'sessionStorage.setItem(\'skanfact.version_paie\', \'1\'); } catch (_) { deja = true; }\n    if (!deja) { return' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
 prouver $'V42V — la page se recharge sans fin' modules/personnel/ecrans/entreprise/paie.js \
-  $'sessionStorage.setItem(\'skanfact.version_paie\', \'1\');' $'' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+  $'if (!deja) sessionStorage.setItem(\'skanfact.version_paie\', \'1\');' $'' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+prouver $'V43A — une commission inventée passe avant le lot exact au millime' modules/socle/moteur/core-2.js \
+  $'      if (t.somme !== cible && parCartes(l).length) return true;\n' $'' $'la vente laissée au lendemain pèse moins de 5 %'
+prouver $'V43B — avant de créer, les ventes par carte noient les virements' modules/socle/moteur/core-2.js \
+  $'dedans(x) && x.v * cible > 0 && (x.v > 0 && x.m.method === \'carte\') === (cartes === \'seules\'));' $'dedans(x) && x.v * cible > 0 && (seul || (x.v > 0 && x.m.method === \'carte\') === (cartes === \'seules\')));' $'avant de créer, deux virements d\'il y a un mois'
+prouver $'V43C — un salaire noté contre le compte d\'attente sort deux fois' modules/socle/moteur/core-2.js \
+  $'if (compte && !compte.startsWith(\'471\')) return' $'if (compte) return' $'la CNSS ou l\'impôt notés à la main sous'
+prouver $'V43D — un achat annulé par son avoir compte encore sans pièce' modules/socle/moteur/core-2.js \
+  $'if (p && p.kind === \'avoir\' && reste.has(p.achatLie))' $'if (false)' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43E — la part sans pièce dépasse la TVA déductible du mois' modules/socle/moteur/core-2.js \
+  $'Math.min(round3(ids.reduce((s, id) => s + reste.get(id), 0)), round3(rows.reduce((s, r) => s + r.deductible, 0)))' $'round3(ids.reduce((s, id) => s + reste.get(id), 0))' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43F — la garde de version recharge une saisie en cours' modules/personnel/ecrans/entreprise/paie.js \
+  $'let deja = !!window.onbeforeunload;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_paie\')' $'let deja = false;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_paie\')' $'une page ouverte avant la mise en ligne : la Paie la recharge une fois'
+prouver $'V43G — « Voir cet achat » ouvre toute la liste' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (ids.length === 1) navigate(\'#/achat/\' + ids[0]); else CHECK_ACTIONS' $'CHECK_ACTIONS' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
+prouver $'V43H — la ligne au kilomètre suit chez le client suivant' modules/socle/ecrans/cabinet/app-2.js \
+  $'return { jm: jmParDossier.get(id) || null, jmTente: false }; };' $'return {}; };' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
+prouver $'V43I — le contrôle de clôture parle de TVA à qui n\'en déduit pas' modules/socle/moteur/core-2.js \
+  $'tvaNoProof && tvaNoProof.nb ?' $'tvaNoProof ?' $'ceux de la période, sans pièce ni justificatif du cabinet'
+prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant' web/public/plateforme/lien-du-mois-carte.js \
+  $'if (!C.pieceParId) return {' $'if (false) return {' $'la carte du lien du mois, dans une page d\'avant la mise en ligne'
+prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/plateforme/pont.js \
+  $'roles: [...mesRoles], mission: [...mission] } });' $'roles: [...mesRoles] } });' $'le pont transmet les rôles et les arrivées'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \

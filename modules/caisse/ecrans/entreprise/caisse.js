@@ -7,9 +7,10 @@ window.SkanCaisse = function (o) {
   // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
   // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit.
   if (typeof o.C.factureDuTicket !== 'function') {
-    let deja = true;
-    try { deja = sessionStorage.getItem('skanfact.version_caisse') === '1'; sessionStorage.setItem('skanfact.version_caisse', '1'); } catch (_) { /* sans stockage : elle le dit */ }
-    if (!deja) { location.reload(); return null; }
+    // Une saisie en cours (`onbeforeunload`, posé par le pont) ne se recharge pas dans le dos de la personne : la phrase, et on continue.
+    let deja = !!window.onbeforeunload;
+    try { deja = deja || sessionStorage.getItem('skanfact.version_caisse') === '1'; if (!deja) sessionStorage.setItem('skanfact.version_caisse', '1'); } catch (_) { deja = true; }
+    if (!deja) { location.reload(); return new Proxy({}, { get: () => () => undefined }); }
     o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
   }
   const {

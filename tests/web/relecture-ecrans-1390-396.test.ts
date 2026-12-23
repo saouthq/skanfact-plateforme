@@ -39,10 +39,7 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     await ligne.scrollIntoViewIfNeeded();
     await photo('2-tva');
     await p.locator('#vat-sans-piece-voir').click();
-    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/achats');
-    const liste = p.locator('#view table tbody');
-    await expect.poll(async () => net(await liste.innerText()), { timeout: 15_000 }).toContain('Fournitures');
-    expect(net(await liste.innerText())).not.toContain('Câbles');
+    await expect.poll(() => p.evaluate(() => location.hash)).toBe('#/achat/d1');
 
     // Le contrat n'a plus rien à générer ce mois-ci : c'est un brouillon qui attend, et on y va.
     await aller('#/tresorerie');
@@ -72,6 +69,14 @@ describe('1.390.396 : la relecture, à l\'écran', () => {
     await expect.poll(async () => net(await p.locator('#view h1').first().innerText().catch(() => '')), { timeout: 20_000 }).toBe('Paie');
     expect(await p.evaluate(() => location.hash)).toBe('#/paie');
     expect(await p.evaluate(() => typeof (window as unknown as { SkanCore: Obj }).SkanCore.compteAEcrire)).toBe('function');
+    // Une saisie en cours, dans une autre session : rien ne se recharge, la phrase se dit.
+    const q = await p.context().newPage();
+    await q.goto(p.url().replace('#/paie', '#/'));
+    await q.locator('#view h1').first().waitFor({ timeout: 20_000 });
+    await q.evaluate(() => { sessionStorage.removeItem('skanfact.version_paie'); (window as unknown as Obj).__ici = true; delete (window as unknown as { SkanCore: Obj }).SkanCore.compteAEcrire; window.onbeforeunload = () => ''; location.hash = '#/paie'; });
+    await expect.poll(async () => net(await q.locator('#toast').innerText().catch(() => '')), { timeout: 20_000 }).toContain('recharge la page avant de continuer');
+    expect(await q.evaluate(() => (window as unknown as Obj).__ici)).toBe(true);
+    await q.close({ runBeforeUnload: false });
     // Le même ancien moteur après le rechargement (une copie gardée sur le poste) : un seul rechargement, et la phrase.
     await p.addInitScript(() => { let c: Obj | undefined; Object.defineProperty(window, 'SkanCore', { configurable: true, get: () => c, set: (v: Obj) => { delete v.compteAEcrire; c = v; } }); });
     await p.reload();
