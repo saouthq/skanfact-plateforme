@@ -515,6 +515,11 @@ body.mode-caisse .sb-rail, body.mode-caisse .sb-onglets { display: none !importa
   .sb-feuille { max-height: calc(100dvh - 8px); overflow-y: auto; padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: 64px; }
   .sb-feuille .grille-creer { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* (1.390.393) « SkanFact a été mis à jour : recharge pour ouvrir la caisse » (plateforme/version-ecrans.js) : en haut, au-dessus
+   des fenêtres et de la caisse en plein écran, sans rien pousser. */
+.banner.maj-ecran { position: fixed; z-index: 1001; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); margin: 0; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+.banner.maj-ecran .btn { flex: none; }
+@media (max-width: 760px) { .banner.maj-ecran { flex-wrap: wrap; width: calc(100vw - 24px); } }
 /* (1.387.3) Le volet « Tout le dossier » : les écrans de la comptabilité, par groupe, sur deux colonnes — tout tient
    sans défiler, et chaque écran porte le nom de son onglet. */
 .sb-panneau .pl-groupe { margin: 10px 0 4px; padding: 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--sb-gris-2); }

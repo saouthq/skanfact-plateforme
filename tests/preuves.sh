@@ -35207,7 +35207,7 @@ prouver $'V16Y : la page de l abonnement repart avec la première ouverture' web
   $'  <script src="../plateforme/abonnement.js"></script>' $'  <script src="../plateforme/abonnement.js"></script>\n  <script src="../plateforme/abonnement-page.js"></script>' \
   $'S1 et S2 : la première ouverture et la suivante'
 prouver $'V16Z : la page de l abonnement ne se charge plus' web/public/plateforme/abonnement.js \
-  $"    s.src = new URL('abonnement-page.js', ICI).href;" $"    s.src = new URL('abonnement-page-absente.js', ICI).href;" \
+  $"w.SkanEcrans.charger(new URL('abonnement-page.js', ICI).href)" $"w.SkanEcrans.charger(new URL('abonnement-page-absente.js', ICI).href)" \
   $'Walid voit la facture de son abonnement'
 
 # 1.390.214 — le refus effacé (la question du code devenue celle du code de secours) revenait en message passager.
@@ -37477,7 +37477,7 @@ prouver $'V15N la feuille de l équipe jamais chargée avec l onglet' modules/so
   $"chargerFeuille('../plateforme/equipe.css', '../plateforme/compte.css')" $'true' \
   $'inviter, rejoindre par le lien sans compte, changer les rôles'
 prouver $'V15O la feuille de la page du support jamais chargée' web/public/plateforme/support.js \
-  $"poserFichier('link', 'support-page.css')" $'Promise.resolve(true)' \
+  $", poserFeuille()])" $', true])' \
   $'la personne écrit depuis l\'Aide, et arrive sur sa demande'
 prouver $'V15P le stock pas redessiné quand le cabinet s apprend après lui' modules/socle/ecrans/entreprise/app-1.js \
   $'else if (/^#\\/stock(\\/|$)/.test(location.hash)' $'else if (false' \
@@ -38734,13 +38734,54 @@ prouver $'V34I — une fenêtre de la paie écrit dans les données d\'avant la 
   $'' \
   $'l\'écran de la paie se charge au premier geste'
 prouver $'V34J — « Nouveau salarié », depuis l\'accueil, n\'attend pas l\'écran de la paie' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true)))' \
+  $'chargerPaie().then(ok => (ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE)))' \
   $'geste(ecranPaie)' \
   $'l\'écran de la paie se charge au premier geste'
 prouver $'V34K — sans réseau, un geste de la paie ne dit rien' modules/personnel/ecrans/entreprise/arrivee.js \
-  $'(ok ? geste(ecranPaie) : toast(SANS_RESEAU_PAIE, true))' \
+  $'(ok ? geste(ecranPaie) : direPasCharge(SANS_RESEAU_PAIE))' \
   $'(ok ? geste(ecranPaie) : null)' \
   $'l\'écran de la paie se charge au premier geste'
+# 1.390.393 — une page ouverte avant une mise en ligne ne joue pas un écran d'après (docs/leger.md).
+prouver $'V34L — un écran d\'une autre version se joue dans la page d\'avant' web/public/plateforme/version-ecrans.js \
+  $'    if (attendue) s.integrity = `sha256-${attendue}`;\n' \
+  $'' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34M — la page dit de recharger au lieu de le faire, alors que rien n\'est en saisie' web/public/plateforme/version-ecrans.js \
+  $'(!deSuite && await libre() && ' \
+  $'(false && ' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34N — un geste qui recharge la page ne dit pas de le refaire' web/public/plateforme/version-ecrans.js \
+  $'document.addEventListener(\'DOMContentLoaded\', redire); else redire();' \
+  $'void 0; else void redire;' \
+  $'sans saisie, la page se recharge d\'elle-même une fois'
+prouver $'V34O — la page se recharge sur une pièce en cours de saisie' modules/socle/ecrans/entreprise/app-1.js \
+  $'  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours' \
+  $'  const enSaisie = () => !!lotEnCours' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34P — « Recharger » part sans la question de toute sortie' web/public/plateforme/version-ecrans.js \
+  $'      if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger())) return;\n' \
+  $'' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34Q — la mise à jour accuse le réseau' web/public/plateforme/version-ecrans.js \
+  $'  const pourquoi = (phrase) => (autre ? ' \
+  $'  const pourquoi = (phrase) => (false ? ' \
+  $'avec une saisie en cours, elle le dit avec le bouton'
+prouver $'V34R — deux rechargements de suite, sans fin' web/public/plateforme/version-ecrans.js \
+  $'(!deSuite && await libre() && ' \
+  $'(await libre() && ' \
+  $'jamais deux rechargements de suite'
+prouver $'V34S — sans réseau, l\'écran gardé d\'avant ne sert plus' web/public/plateforme/version-ecrans.js \
+  $'    if (!servie) return (await garde(chemin)) && poser(url);' \
+  $'    if (!servie) return false;' \
+  $'sans réseau, l\'écran gardé sert'
+prouver $'V34T — le serveur ne dit pas à la page les écrans qu\'elle attend' serveur/ecrans.ts \
+  $'Buffer.from(aLaDemande(fichier, versionner(fichier, fs.readFileSync(fichier, \'utf8\'))))' \
+  $'Buffer.from(versionner(fichier, fs.readFileSync(fichier, \'utf8\')))' \
+  $'chaque page porte l\'empreinte de tous les écrans qu\'elle peut demander'
+prouver $'V34U — un écran à la demande se charge par une autre porte' web/public/plateforme/abonnement.js \
+  $'    || w.SkanEcrans.charger(' \
+  $'    || (() => document.createElement(\'script\'))() && w.SkanEcrans.charger(' \
+  $'tous les écrans à la demande passent par la même porte'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \

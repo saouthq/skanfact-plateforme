@@ -9,7 +9,11 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="../plateforme/telephone.css">
   <link rel="stylesheet" href="../plateforme/ecrans.css">
+  <!-- (1.390.393) Les dossiers des écrans chargés à la demande : le serveur y met l'empreinte de chacun, et version-ecrans.js ne
+       joue que ceux de cette page (docs/leger.md, « Une page d'avant, un écran d'après »). -->
+  <meta name="skanfact-ecrans" content="./ ../plateforme/">
   <script src="../plateforme/registres.js"></script>
+  <script src="../plateforme/version-ecrans.js"></script>
   <script src="../plateforme/horloge.js"></script>
   <script src="../plateforme/qr.js"></script>
   <script src="../plateforme/virgule.js"></script>

@@ -409,17 +409,17 @@
   }
 
   // (1.390.320, 324) Le lien du mois : chargé à la demande (plateforme/lien-du-mois-carte.js ; docs/leger.md).
-  const lienDuMois = () => chargerScript('../plateforme/lien-du-mois-carte.js').then(ok => (ok && window.SkanLienDuMois ? window.SkanLienDuMois({
+  const lienDuMois = fond => chargerScript('../plateforme/lien-du-mois-carte.js', fond).then(ok => (ok && window.SkanLienDuMois ? window.SkanLienDuMois({
     $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, save, donnees: () => data,
     docById, clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
   function dessinerLiensDuMois(el) {
-    void lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = '<p class="small warn-text">Le lien du mois ne s\'est pas chargé : rouvre cette page.</p>')));
+    void lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = `<p class="small warn-text">${pasCharge('Le lien du mois ne s\'est pas chargé : rouvre cette page.')}</p>`)));
   }
   let lienDuMoisAutoVu = false;
   function lienDuMoisAuto() {
     if (lienDuMoisAutoVu || !company().lienMoisAuto || !exportVisible()) return;
     lienDuMoisAutoVu = true;
-    setTimeout(() => { void lienDuMois().then(L => L && L.auto()); }, 4000);
+    setTimeout(() => { void lienDuMois(true).then(L => L && L.auto()); }, 4000);
   }
 
   function regPageModules() {

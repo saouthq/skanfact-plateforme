@@ -14,9 +14,10 @@ import path from 'node:path';
 import { compresser, type Encodage } from './compression.ts';
 import { NUMERO } from './console/versions.ts';
 
-type Fichier = { chemin: string; mtime: number; taille: number; contenu: Buffer; empreinte: string; variantes: Map<Encodage, Buffer> };
+type Fichier = { chemin: string; mtime: number; taille: number; contenu: Buffer; empreinte: string; integrite: string; variantes: Map<Encodage, Buffer> };
 
-const empreinte = (b: Buffer) => createHash('sha256').update(b).digest('hex').slice(0, 16);
+const sha256 = (b: Buffer) => createHash('sha256').update(b).digest();
+const empreinte = (b: Buffer) => sha256(b).toString('hex').slice(0, 16);
 
 // La version du code qui sert les écrans : le numéro que son envoi déclare (« version » de son package.json, « 1.1.0 »,
 // le nom que la console donne à la version en service) et le début de son empreinte : « 1.1.0 · 879fcb2 », lue une fois
@@ -43,22 +44,25 @@ export function fichiersDesEcrans(racine: string, version = 'dev') {
   function lire(fichier: string): Fichier {
     const st = fs.statSync(fichier);
     if (fichier.endsWith('.html')) {
-      const contenu = Buffer.from(versionner(fichier, fs.readFileSync(fichier, 'utf8')));
-      return { chemin: fichier, mtime: st.mtimeMs, taille: st.size, contenu, empreinte: empreinte(contenu), variantes: new Map() };
+      const contenu = Buffer.from(aLaDemande(fichier, versionner(fichier, fs.readFileSync(fichier, 'utf8'))));
+      return { chemin: fichier, mtime: st.mtimeMs, taille: st.size, contenu, empreinte: empreinte(contenu), integrite: '', variantes: new Map() };
     }
     const connu = memoire.get(fichier);
     if (connu && connu.mtime === st.mtimeMs && connu.taille === st.size) return connu;
     const contenu = fs.readFileSync(fichier);
-    const f = { chemin: fichier, mtime: st.mtimeMs, taille: st.size, contenu, empreinte: empreinte(contenu), variantes: new Map<Encodage, Buffer>() };
+    const f = { chemin: fichier, mtime: st.mtimeMs, taille: st.size, contenu, empreinte: empreinte(contenu), integrite: sha256(contenu).toString('base64'), variantes: new Map<Encodage, Buffer>() };
     memoire.set(fichier, f);
     return f;
   }
 
+  const adresseDuDossier = (fichier: string) => {
+    const relatif = path.relative(racine, path.dirname(fichier)).split(path.sep).filter(Boolean).join('/');
+    return `http://x/${relatif ? `${relatif}/` : ''}`;
+  };
   // Chaque fichier du dossier que la page charge (src="…", href="…", relatif à la page ou depuis la racine) reçoit
   // son empreinte. Une adresse ailleurs (« https: », « data: »), une ancre ou une adresse qui porte déjà « ? » : telle quelle.
   function versionner(fichier: string, html: string): string {
-    const relatif = path.relative(racine, path.dirname(fichier)).split(path.sep).filter(Boolean).join('/');
-    const base = `http://x/${relatif ? `${relatif}/` : ''}`;
+    const base = adresseDuDossier(fichier);
     const versionnee = html.replace(/\b(src|href)="([^"#?:]+)"/g, (tout, attribut: string, adresse: string) => {
       if (adresse.startsWith('//')) return tout;
       const cible = path.resolve(racine, `.${decodeURIComponent(new URL(adresse, base).pathname)}`);
@@ -77,6 +81,23 @@ export function fichiersDesEcrans(racine: string, version = 'dev') {
     const marque = `\n  ${['<meta', 'name="skanfact-code"', `content="${version.replace(/[&<>"]/g, '')}">`].join(' ')}`;
     const apres = tete.index + tete[0].length;
     return versionnee.slice(0, apres) + marque + annonces + versionnee.slice(apres);
+  }
+
+  // (1.390.393 ; docs/leger.md) Les écrans que la page ne charge qu'à la demande : elle nomme leurs dossiers
+  // (<meta name="skanfact-ecrans" content="./ ../plateforme/">) et reçoit l'empreinte entière de chacun de leurs scripts. Un
+  // écran d'une autre version que la page ne se joue pas (web/public/plateforme/version-ecrans.js).
+  function aLaDemande(fichier: string, html: string): string {
+    const base = adresseDuDossier(fichier);
+    return html.replace(/(<meta name="skanfact-ecrans" content=")([^"]*)(">)/, (_tout, avant: string, dossiers: string, fin: string) => {
+      const dejaLa = new Set([...html.matchAll(/<script src="([^"?]+)/g)].map((m) => new URL(m[1] ?? '', base).pathname));
+      const entrees = dossiers.split(' ').filter(Boolean).flatMap((d) => {
+        const chemin = new URL(d, base).pathname, dossier = path.resolve(racine, `.${chemin}`);
+        if (!`${dossier}${path.sep}`.startsWith(racine + path.sep) || !fs.existsSync(dossier)) return [];
+        return fs.readdirSync(dossier).filter((n) => n.endsWith('.js') && !dejaLa.has(chemin + n)).sort()
+          .map((n) => `${chemin}${n}:${lire(path.join(dossier, n)).integrite}`);
+      });
+      return avant + entrees.join(' ') + fin;
+    });
   }
 
   // Le contenu compressé, fait une fois (une page HTML : à chaque fois, elle est petite). Brotli : celui que la
