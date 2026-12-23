@@ -47,7 +47,9 @@ describe('1.390.397 : le total voulu', () => {
     expect(await p.locator('#ed-remise').inputValue()).toBe('5,0262');
     await photo('editeur');
 
-    // Un pour cent tapé remplace le montant ; « Annuler » rend le total convenu.
+    // Un pour cent tapé remplace le montant ; « Annuler » rend le total convenu (deux gestes que moins de 700 ms séparent n'en
+    // font qu'un pour lui).
+    await p.waitForTimeout(1_200);
     await p.locator('#ed-remise').fill('10');
     await expect.poll(() => lu(p, '#totals .ed-tot')).toMatch(/Remise 10 % − 53,000/);
     await p.waitForTimeout(1_200);
