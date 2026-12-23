@@ -225,7 +225,7 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
         }
       }
       for (const x of aEcrire) ecrire(l, x);
-      expect([solde(l, '4367'), solde(l, '4368'), solde(l, '4366') + solde(l, '4364'), -solde(l, '4365')], `dossier ${k}`).toEqual([mille(repris), 0, credit, paye]);
+      expect([solde(l, '4367'), solde(l, '4368'), solde(l, '4366') + solde(l, '4364'), 0 - solde(l, '4365')], `dossier ${k}`).toEqual([mille(repris), 0, credit, paye]);
     }
   });
 });
