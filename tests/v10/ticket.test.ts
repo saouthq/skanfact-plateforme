@@ -192,6 +192,20 @@ describe('le ticket de caisse encaissé en ligne', () => {
       { ref: 't1', prix_ttc: true, ht: '2017', tva: '383', ttc: '2400', net: '2400' },
       { ref: 't2', prix_ttc: false, ht: '2016', tva: '383', ttc: '2399', net: '2399' },
     ]);
+
+    // (1.390.386, S1) Trois ceintures à 49 DT : la ligne porte un hors taxe à six décimales, seul à redonner 49,000. Le serveur
+    // scelle 147,000 ; au millime, 41,176 en ferait 146,997, et cet écran-là se fait refuser. Une rendue vaut 49,000.
+    const ceintures = { label: 'Ceinture', qty: 3, pu: '41.176471', tva: 19 };
+    expect((await encaisser(ticket('t3', [ceintures], '146.997', { prixTtc: true }), '146.997')).statut).toBe(403);
+    const t3 = await encaisser(ticket('t3', [ceintures], '147', { prixTtc: true }), '147.000');
+    expect(t3.statut, JSON.stringify(t3.corps)).toBe(200);
+    const une = { ...avoir, id: 'a3', creditOf: 't3', lines: [{ itemId: '', label: 'Ceinture', unit: '', qty: 1, unitPrice: { '~n': '41.176471' }, vatRate: 19, ligneTicket: 0 }] };
+    const rendue = await appeler('POST', `/entreprises/${ent}/dossier-v10/rendre`, nadia.jeton, { ticket: 't3', rang: null, netAPayer: '49.000', avoir: une,
+      paiement: { id: 'p-a3', date: aujourdhui, amount: -49, method: 'especes', accountId: 'k-caisse', reference: '', note: 'Rendu sur le ticket' } });
+    expect(rendue.statut, JSON.stringify(rendue.corps)).toBe(200);
+    expect(await enTantQue(pool, nadia.id, async (tx) => (await tx.query(`select ref_v10 ref, total_ht::text ht, total_tva::text tva, net_a_payer::text net
+      from ventes.piece where entreprise = $1 and ref_v10 in ('t3', 'a3') order by ref_v10`, [ent])).rows)).toEqual([
+      { ref: 'a3', ht: '41176', tva: '7824', net: '49000' }, { ref: 't3', ht: '123529', tva: '23471', net: '147000' }]);
   });
 
   it('1.155.0 : le client de passage a sa facture (au comptoir, son nom scellé) ; la remise d\'une ligne se garde au serveur', async () => {

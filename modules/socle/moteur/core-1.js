@@ -1065,7 +1065,21 @@
       .filter(l => !l.pourTous && (!l.depuis || l.depuis <= d) && (!l.jusquau || d <= l.jusquau) && (nomme(l) || (cat && normCategorie(l.categorie) === cat)))
       .sort((a, b) => (nomme(b) ? 1 : 0) - (nomme(a) ? 1 : 0) || String(b.depuis || '').localeCompare(String(a.depuis || '')));
   }
-  // Le prix d'un article pour ce client, à cette date et cette quantité, en dinars, et d'où il vient.
+  // (1.390.386, docs/caisse.md « Le prix tapé est le prix payé ») Le prix d'ÉTIQUETTE : le TTC que le commerçant a tapé, gardé tel
+  // quel sur l'article ou sur la ligne d'une liste (`prixEtiquette`). Le HT au millime ne suffit pas à le redonner : à 19 %, un
+  // prix sur six n'en a aucun (49,000 : 41,176 donne 48,999, 41,177 donne 49,001). La caisse le vend par un HT à six décimales.
+  const htDeTtc = (ttc, taux) => Math.round((Number(ttc) || 0) / (1 + (Number(taux) || 0) / 100) * 1e6) / 1e6;
+  // L'étiquette ne vaut que si le HT écrit à côté en est l'arrondi : un prix changé par un autre chemin (le HT retapé, la TVA
+  // corrigée, une page d'avant) la fait taire, et l'article se vend à son HT. Jamais pour un produit fabriqué chez une entreprise
+  // qui doit la FODEC : sa facture la compte, un ticket jamais (À VÉRIFIER, docs/a-decider.md). 0 : pas d'étiquette.
+  function etiquetteDe(porteur, item, company) {
+    const e = Number(porteur && porteur.prixEtiquette) || 0;
+    if (!(e > 0) || !item || (item.fodec === true && (company || {}).fodec === true)) return 0;
+    const ht = Number(porteur === item ? item.unitPrice : porteur.prix) || 0;
+    return ht > 0 && Math.abs(htDeTtc(e, item.vatRate) - ht) <= 0.5 / Math.pow(10, decimalsFor((company || {}).currency)) + 1e-6 ? e : 0;
+  }
+  // Le prix d'un article pour ce client, à cette date et cette quantité, en dinars, et d'où il vient. `etiquette` : son prix TTC
+  // tapé, quand il en a un ; `prix` reste le HT au millime, celui d'une facture.
   // (1.317.0, la droguerie jouée) Le client d'une liste ne paie jamais plus cher qu'un passant : quand la quantité atteint
   // un palier de l'article plus bas que le prix de sa liste (12 boîtes de vis à 4,200 pour tous, 4,600 sur la liste des
   // artisans), c'est le palier (décidé par délégation le 07/11/2026).
@@ -1077,20 +1091,21 @@
     for (const l of (data.priceLists || [])) {
       if (!l.pourTous || (l.depuis && l.depuis > d) || (l.jusquau && d > l.jusquau)) continue;
       const x = (l.lignes || []).find(y => y.itemId === (item && item.id) && Number(y.prix) > 0);
-      if (x && Number(x.prix) < (promo ? promo.prix : base.prix)) promo = { prix: Number(x.prix), source: 'promo', liste: l.nom || '', avant: base.prix };
+      if (x && Number(x.prix) < (promo ? promo.prix : base.prix)) promo = { prix: Number(x.prix), source: 'promo', liste: l.nom || '', avant: base.prix, ...avecEtiquette(data, x, item), ...(base.etiquette ? { avantEtiquette: base.etiquette } : {}) };
     }
     return promo || base;
   }
+  const avecEtiquette = (data, porteur, item) => { const e = etiquetteDe(porteur, item, (data || {}).company); return e ? { etiquette: e } : {}; };
   function prixDuClientPour(data, item, clientId, dateIso, qty) {
     for (const l of listesPrixApplicables(data, clientId, dateIso)) {
       const x = (l.lignes || []).find(y => y.itemId === (item && item.id) && Number(y.prix) > 0);
       if (!x) continue;
       const palier = prixCataloguePourQuantite(item, qty);
       if (palier !== (Number(item && item.unitPrice) || 0) && palier < Number(x.prix)) return { prix: palier, source: 'palier', liste: '' };
-      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '' };
+      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '', ...avecEtiquette(data, x, item) };
     }
-    const p = prixCataloguePourQuantite(item, qty);
-    return { prix: p, source: p !== (Number(item && item.unitPrice) || 0) ? 'palier' : 'article', liste: '' };
+    const p = prixCataloguePourQuantite(item, qty), palier = p !== (Number(item && item.unitPrice) || 0);
+    return { prix: p, source: palier ? 'palier' : 'article', liste: '', ...(palier ? {} : avecEtiquette(data, item, item)) };
   }
   // Le prix par quantité (plateforme, brique 92) : le palier le plus haut que la quantité atteint ; sous le premier,
   // le prix de l'article. Un palier sans quantité ou sans prix positifs ne compte pas.
@@ -3356,8 +3371,9 @@
     if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) {
       return round3((Number(line.unitCost) || 0) * (Number(line.qty) || 0));
     }
-    const label = (line.label || '').trim().toLowerCase();
-    const item = (data.catalog || []).find(c => (c.label || '').trim().toLowerCase() === label);
+    // (1.390.386, S4) L'article de la ligne, par son identifiant d'abord : cherché par son seul nom, une robe à 60 DT de coût
+    // recevait les 52,300 DT de la première du même nom.
+    const item = itemOfLine(line, data);
     const coutItem = item ? coutDeLArticle(data, item).cout : 0;
     if (item && coutItem > 0) {
       const cu = doc && company ? prixDuCatalogue(coutItem, doc, company) : coutItem;
@@ -3459,7 +3475,7 @@
     // un arrondi ne rogne jamais la marge qu'on a demandée. Le HT se retrouve ensuite de sorte que
     // HT × (1 + TVA) retombe EXACTEMENT sur le prix d'étiquette, quand un tel HT existe.
     const pret = x => Math.ceil(x - 1e-6);
-    let htU, ttcU, exact = true;
+    let htU, ttcU, vise = null, exact = true;
     const ttcDe = h => Math.round(h * t);
     if (pasU > 0 || mode === 'ttc') {
       let cible = mode === 'ttc' ? Math.round(v * u) : pret(brut * t);
@@ -3468,7 +3484,7 @@
       // forcément round(cible / t). Un seul essai suffit — vérifié sur 530 000 prix aux trois taux.
       htU = Math.round(cible / t);
       ttcU = ttcDe(htU);
-      exact = ttcU === cible;
+      exact = ttcU === cible; vise = cible;
     } else {
       htU = pret(brut);
       ttcU = ttcDe(htU);
@@ -3478,7 +3494,8 @@
     return {
       ok: true, mode, decimales: dec,
       cout, frais: fraisU / u, coutComplet: cout,
-      ht, ttc, tva, exact,
+      // `cible` : le prix TTC visé, que la caisse vend tel quel (`prixEtiquette`) même quand aucun HT ne le donne.
+      ht, ttc, tva, exact, cible: vise == null ? null : vise / u,
       marge: margeU / u,
       tauxMarge: completU > 0 ? Math.round(margeU / completU * 1000) / 10 : null,
       tauxMarque: htU > 0 ? Math.round(margeU / htU * 1000) / 10 : null,

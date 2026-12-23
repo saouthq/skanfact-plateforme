@@ -91,7 +91,7 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     expect(await p.locator('#cs-valider').isDisabled()).toBe(true);
     await p.locator('#cs-choisir-client').click();
     await p.locator('#modal-root [data-client=hedi]').click();
-    await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Il ne doit rien, pour un encours autorisé de 5,000 DT. Avec cette vente : 3,852 DT.');
+    await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Rien sur son compte, pour un encours autorisé de 5,000 DT. Avec cette vente : 3,852 DT.');
     expect(net(await p.locator('#cs-valider').innerText())).toBe('Mettre 3,852 DT sur son compte');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'compte-1-payer.png') });
     await p.locator('#cs-valider').click();
@@ -108,7 +108,7 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     await p.locator('[data-mode=compte]').click();
     await p.locator('#cs-choisir-client').click();
     await p.locator('#modal-root [data-client=hedi]').click();
-    await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Il doit déjà 3,852 DT, pour un encours autorisé de 5,000 DT. Avec cette vente : 6,704 DT. Un responsable présent');
+    await expect.poll(async () => net(await p.locator('#cs-compte-client').innerText()), { timeout: 10_000 }).toContain('Déjà 3,852 DT sur son compte, pour un encours autorisé de 5,000 DT. Avec cette vente : 6,704 DT. Un responsable présent');
     await p.locator('#cs-valider').click();
     await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
     expect(net(await p.locator('#modal-root .modal').innerText())).toContain('Hédi Trabelsi devra 6,704 DT, au-delà de son encours autorisé.');
@@ -124,17 +124,17 @@ describe('la vente sur le compte du client, à l\'écran', () => {
     await p.locator('#modal-root [data-client=hedi]').click();
     await expect.poll(async () => net(await p.locator('#modal-root #dt-compte').innerText().catch(() => '')), { timeout: 10_000 }).toContain('Hédi Trabelsi doit 6,704 DT');
     await p.locator('#modal-root #dt-montant').fill('60');
-    expect(net(await p.locator('#modal-root #dt-refus').innerText())).toBe('Il ne doit que 6,704 DT.');
+    expect(net(await p.locator('#modal-root #dt-refus').innerText())).toBe('Son compte n\'est que de 6,704 DT.');
     expect(await p.locator('#modal-root #dt-ok').isDisabled()).toBe(true);
     await p.locator('#modal-root #dt-montant').fill('4');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'compte-3-dette.png') });
     await p.locator('#modal-root #dt-ok').click();
-    await expect.poll(async () => net(await p.locator('#modal-root .modal').innerText().catch(() => '')), { timeout: 10_000 }).toContain('4,000 DT en espèces. Il doit encore 2,704 DT.');
+    await expect.poll(async () => net(await p.locator('#modal-root .modal').innerText().catch(() => '')), { timeout: 10_000 }).toContain('4,000 DT en espèces. Reste à payer : 2,704 DT.');
     await p.locator('#modal-root [data-close]').click();
 
     // Il rend un pain du second ticket, encore dû : son compte diminue, rien ne sort du tiroir.
     await p.locator('#cs-tabs [data-tab=tickets]').click();
-    expect(net(await p.locator('#cs-ventes').innerText())).toContain('sur le compte des clients : 6,704 DT');
+    expect(net(await p.locator('#cs-resume').innerText())).toContain('Les totaux se lisent au Z');
     await p.locator('#cs-liste [data-tk]', { hasText: `TIC-${annee}-002` }).click();
     await p.locator('#modal-root #tk-rendre').click();
     await p.locator('#modal-root [data-rd]').first().fill('1');

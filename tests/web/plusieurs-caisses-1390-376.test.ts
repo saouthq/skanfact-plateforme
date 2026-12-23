@@ -94,7 +94,7 @@ describe('plusieurs caisses, à l\'écran', () => {
     await expect.poll(() => lire('#cs-ailleurs'), { timeout: 20_000 }).toContain('ouverte sur un autre appareil');
     await plusTard(p);
     await p.locator('#cs-menu-bouton').click(); await p.locator('#cs-caisses-menu').click();
-    await expect.poll(() => lire('#modal-root #cs-les-caisses'), { timeout: 10_000 }).toContain('Caisse 1');
+    await expect.poll(() => lire('#modal-root #cs-les-caisses'), { timeout: 10_000 }).toContain('Caisse');
     expect(await lire('#modal-root #cs-caisse-prix')).toMatch(/Essentiel comprend une caisse, Complet en comprend deux ; chacune au-delà s'ajoute à l'abonnement, 120 DT hors taxes par an\./);
     await p.locator('#modal-root #cs-ajouter').click();
     expect(await lire('#modal-root #cs-caisse-refus')).toContain('Donne un nom à la caisse');
@@ -132,7 +132,7 @@ describe('plusieurs caisses, à l\'écran', () => {
     expect(await lire('#cs-fermee')).toContain('Quelle caisse ouvrir ici ?');
     await p.locator('[data-fermer-caisse]').click();
     await p.locator('#cs-tape summary').click(); await p.locator('#cs-compte').fill('63'); await p.locator('#cs-z').click();
-    await expect.poll(() => lire('#modal-root h2'), { timeout: 10_000 }).toBe('Z de caisse · Caisse 1');
+    await expect.poll(() => lire('#modal-root h2'), { timeout: 10_000 }).toBe('Z de caisse · Caisse');
     expect(await lire('#modal-root #cs-z-table')).toContain('Écart 0,000 DT');
     await p.locator('#modal-root #cs-z-ok').click();
     await expect.poll(() => p.locator('[data-caisse]:not([disabled])').count(), { timeout: 10_000 }).toBe(2);
@@ -144,6 +144,10 @@ describe('plusieurs caisses, à l\'écran', () => {
     await p.locator('[data-caisse]').nth(1).click();
     expect(await lire('#cs-fond-z')).toContain('28,000 DT');
     expect(await p.locator('#cs-fond').inputValue()).toBe('28,000');
+    // (1.390.386, S18) Le soir, chaque tiroir se dit, nommé, avec ce que SON Z attendait (« devait contenir 0,000 DT »).
+    await p.locator('#cs-tabs [data-tab=tickets]').click();
+    await expect.poll(() => lire('#cs-tiroir'), { timeout: 10_000 }).toBe('Au Z de « Caisse », le tiroir devait contenir 63,000 DT ; compté : 63,000 DT. Au Z de « Terrasse », le tiroir devait contenir 28,000 DT ; compté : 28,000 DT.');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caisses-4-tickets.png') });
     await s1.cx.close(); await n1.cx.close();
     expect([...s1.erreurs, ...n1.erreurs]).toEqual([]);
   }, 180_000);

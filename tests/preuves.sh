@@ -4895,10 +4895,10 @@ prouver "une catégorie écrite autrement qui ne se reconnaît pas" modules/socl
   "  const normCategorie = s => String(s || '').trim().toLowerCase();" "  const normCategorie = s => String(s || '');" \
   "$LP1"
 prouver "le prix de la liste ignoré au profit du catalogue" modules/socle/moteur/core-1.js \
-  "      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '' };" "" \
+  "      return { prix: Number(x.prix), source: 'liste', liste: l.nom || '', ...avecEtiquette(data, x, item) };" "" \
   "$LP2"
 prouver "un article choisi au prix du catalogue malgré la liste du client" modules/socle/ecrans/entreprise/app-1.js \
-  "const pu = C.prixDuCatalogue(C.prixArticlePour(data, it, doc.clientId, doc.date, 1).prix, doc, company())" "const pu = C.prixDuCatalogue(it.unitPrice, doc, company())" \
+  "p = C.prixArticlePour(data, it, d.clientId, doc.date, qty), t" "p = { prix: it.unitPrice, source: 'article' }, t" \
   "$LPW"
 prouver "la catégorie de prix absente de la fiche du client" modules/socle/ecrans/entreprise/app-1.js \
   "<input type=\"text\" name=\"categorieTarif\"" "<input type=\"text\" name=\"categorieTarifAbsente\"" \
@@ -4907,7 +4907,7 @@ prouver "les listes de prix absentes du menu" modules/socle/moteur/core-1.js \
   "    { id: 'listesprix', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," "    { id: 'listesprix-absente', titre: 'Listes de prix', module: 'fichiers', famille: 'Articles et stock'," \
   "$LPW"
 prouver 'une ancienne ligne à un prix choisi que la quantité écrase' modules/socle/ecrans/entreprise/app-1.js \
-  " && Number(auto(ancienneQte)) === Number(l.unitPrice)) {" ") {" \
+  "!auPrix(l, x) && auPrix(l, prixCatalogue(it, ancienneQte))) {" "!auPrix(l, x)) {" \
   "Nadia donne au ciment des prix dégressifs, et la ligne de sa facture les suit, jusqu'au prix qu'elle tape"
 
 # ── Brique 94 : le stock par dépôt, et les transferts (docs/depots.md) ──
@@ -5531,10 +5531,8 @@ prouver "un passant vendu sans le client du comptoir" serveur/v10/dossier.ts \
   "  const comptoir = (ticket || retour || passage) && !doc.clientId;" "  const comptoir = (retour || passage) && !doc.clientId;" \
   "$TK"
 prouver "la caisse qui refuse encore d'encaisser en ligne" modules/caisse/ecrans/entreprise/caisse.js \
-  '      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
-      delete b.dataset.code;' '      if (bridge.emettre) { toast('\''La caisse n\'\''est pas encore dans la version en ligne de SkanFact : rien n\'\''a été vendu.'\'', true); return; }
-      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
-      delete b.dataset.code;' \
+  '      const code = accord ? { utilisateur' '      if (bridge.emettre) { toast('\''La caisse n\'\''est pas encore dans la version en ligne de SkanFact : rien n\'\''a été vendu.'\'', true); return; }
+      const code = accord ? { utilisateur' \
   "$TKW"
 prouver "le numéro du poste gardé au lieu de celui du serveur" modules/caisse/ecrans/entreprise/caisse.js \
   '      bridge.encaisser(t, C.computeTotals(t, company()).netToPay, code ? { responsable: code } : undefined).then(e => {
@@ -5735,7 +5733,7 @@ prouver "une copie d'une autre base complétée quand même" serveur/v10/routes.
   "      const profil = \`\${base}/\${qui.utilisateur}/\${[...roles].sort().join(',')}/\${EMPREINTE_REGLES}\`;" "      const profil = \`00000000-0000-0000-0000-000000000000/\${qui.utilisateur}/\${[...roles].sort().join(',')}/\${EMPREINTE_REGLES}\`;" \
   "$RL"
 prouver "un numéro d'une autre base dans une différence" serveur/v10/dossier.ts \
-  "and xid >= \$2::xid8 and xid < \$3::xid8\`" "and xid >= \$2::xid8 and \$3::text is not null\`" \
+  "and xid >= \$2::xid8 and xid < \$3::xid8 and (" "and xid >= \$2::xid8 and \$3::text is not null and (" \
   "$RL"
 prouver "la différence qui montre ce que le rôle ne voit pas" serveur/v10/routes.ts \
   "        const f = filtrer(roles, d.objets);" "        const f = { ...filtrer(roles, d.objets), objets: d.objets };" \
@@ -5853,7 +5851,7 @@ prouver "le poste qui oublie qu'il tient une caisse" web/public/plateforme/pont.
 prouver "le bilan qui dit le tiroir pendant la session (le compte n'est plus à l'aveugle)" modules/caisse/ecrans/entreprise/caisse.js \
   "      if (!caisseEtat || caisseEtat.session) return 'Le tiroir se compte à la fermeture (Z), sans voir ce qu\\'il devrait contenir.';
 " "" \
-  "$CW"
+  "$TKW"
 prouver "sans réseau, le bilan qui redit le tiroir au poste qui tient la caisse" modules/caisse/ecrans/entreprise/caisse.js \
   '(caisseEtat || (bridge.caisseSansReseau()))' 'caisseEtat' \
   "$CHW"
@@ -5862,11 +5860,11 @@ prouver "le bilan après le Z qui ne dit pas le même tiroir que le Z" modules/c
   "$CW"
 prouver "le bilan imprimé qui dit le tiroir pendant la session" modules/caisse/ecrans/entreprise/caisse.js \
   "C.bilanCaisseHtml(bilanAImprimer(C.bilanCaisse(data, company(), s.jour)), company())" "C.bilanCaisseHtml(C.bilanCaisse(data, company(), s.jour), company())" \
-  "$CW"
+  "$TKW"
 prouver "le bilan dessiné avant la session lue, jamais redit" modules/caisse/ecrans/entreprise/caisse.js \
   "    if (\$('#cs-tiroir') && dernierBilan) \$('#cs-tiroir').innerHTML = sousTiroir(dernierBilan.b, dernierBilan.cur);
 " "" \
-  "$CW"
+  "$TKW"
 
 # ── Changer de caissier (brique 123, 01/10/2026 ; docs/caisse.md, R1 à R5) ──
 CR="Leila prend la caisse de Sami avec son code ; sa session ne sert qu'à la caisse ; un code faux attend, sans bloquer"
@@ -5990,7 +5988,7 @@ prouver "un caissier qui remise au-delà du plafond sans responsable" serveur/v1
   "      if (remise && !(await estResponsable(tx, ent))) {" "      if (false) {" \
   "$CM"
 prouver "le ticket remisé qui ne porte pas le nom du responsable" serveur/v10/routes.ts \
-  "{ ...doc, payments: [], ...(remiseCaisse ? { remiseCaisse } : {})," "{ ...doc, payments: []," \
+  ", ...(remiseCaisse ? { remiseCaisse } : {})," "," \
   "$CM"
 prouver "le ticket remisé sans réseau qui ne s'enregistre pas" serveur/v10/routes.ts \
   "        if (p?.horsLigne) remiseSansAccord = true;
@@ -6014,7 +6012,7 @@ prouver "le ticket qui part sans sa remise" modules/socle/moteur/core-2.js \
   "discountRate: tauxRemise(o.remise) || 0," "discountRate: 0," \
   "$CMW"
 prouver "« Encaisser » qui ne demande pas le code avant le geste" modules/caisse/ecrans/entreprise/caisse.js \
-  '      if ((remise > plafond || cr.accord) && !responsable && !b.dataset.code) {' '      if (false) {' \
+  "        demanderResponsable(\`Remise de \${dit(taux)}\`," "        return; demanderResponsable(\`Remise de \${dit(taux)}\`," \
   "$CMW"
 prouver "le code du responsable qui ne part pas avec le ticket" web/public/plateforme/pont.js \
   "...(fait ? { poste: fait.poste } : {}), ...(responsable ? { responsable } : {}) });" "...(fait ? { poste: fait.poste } : {}) });" \
@@ -6060,7 +6058,7 @@ prouver "l'avoir d'un retour qui oublie la remise du ticket (écran)" modules/so
   "lines: lignes, discountRate: Number(ticket.discountRate) || 0, applyStamp: false" "lines: lignes, discountRate: 0, applyStamp: false" \
   "$CMW"
 prouver "l'annonce du retour qui oublie la remise du ticket" modules/caisse/ecrans/entreprise/caisse.js \
-  "lines: lignes, discountRate: Number(doc.discountRate) || 0, applyStamp: false, currency: doc.currency" "lines: lignes, applyStamp: false, currency: doc.currency" \
+  "C.montantDuRetour(dataDe(doc), company(), doc, lignes)" "C.montantDuRetour(data, company(), { ...doc, discountRate: 0 }, lignes)" \
   "$CMW"
 
 # Vu à la main le 01/10/2026 : « Prendre la caisse » renvoyait la caisse à la connexion (l'ancien jeton relu).
@@ -7321,7 +7319,7 @@ prouver "la caisse qui s'ouvre à 0 alors que le tiroir a son fond" modules/cais
   'id="cs-fond" placeholder="0" value="${h(fondPropose)}"' 'id="cs-fond" placeholder="0"' \
   "$CZF"
 prouver "le fond proposé qui ne lit pas le compte de caisse" modules/caisse/ecrans/entreprise/caisse.js \
-  "const dansLeTiroir = idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const dansLeTiroir = 0;" \
+  "const repere = garde != null && isFinite(Number(garde)) ? C.round3(Number(garde)) : idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const repere = 0;" \
   "compter le tiroir au clavier tout de suite ; 9 millimes d'écart ne sont pas un manque ; les tickets dans la DA"
 
 # Le premier article créé depuis une caisse vide (vu sur le vrai serveur le 05/10/2026 : « Nouvelle prestation »).
@@ -7374,13 +7372,13 @@ prouver "le prix de l'étiquette qui bouge quand la TVA change" modules/socle/ec
   "champTva.addEventListener('change', () => { if (tapeTtc && champTtc.value !== '') majHt(true); else majTtc(); });" "champTva.addEventListener('change', () => { majTtc(); });" \
   "$TTC"
 prouver "un prix TTC inatteignable arrondi sans un mot" modules/socle/ecrans/entreprise/app-1.js \
-  "          if (dire && !r.exact) {" "          if (false) {" \
+  "          if (!r.exact && comptoir && !f) ecartTtc = prixDesDeuxCotes(r.cible, r.ttc, r.ht);" "          if (!r.exact && comptoir && !f) ecartTtc = '';" \
   "$TTC"
 prouver "le TTC qui ne suit pas le HT tapé" modules/socle/ecrans/entreprise/app-1.js \
   "champTtc.value = ht > 0 ? enChamp(" "champTtc.value = ht < 0 ? enChamp(" \
   "$TTC"
-prouver "le prix TTC enregistré sur l'article, en plus de son HT et de sa TVA" modules/socle/ecrans/entreprise/app-1.js \
-  'data-montant autocomplete="off" id="cat-ttc"' 'data-montant autocomplete="off" name="prixTtc" id="cat-ttc"' \
+prouver "le prix TTC tapé que l'article ne garde pas" modules/socle/ecrans/entreprise/app-1.js \
+  "lireMontant(champTtc.value) > 0) it.prixEtiquette = lireMontant(champTtc.value);" "lireMontant(champTtc.value) > 0) delete it.prixEtiquette;" \
   "$TTC"
 prouver "la marge d'une « prestation » chez qui vend des marchandises" modules/socle/ecrans/entreprise/app-1.js \
   "la marge ne pourra pas se calculer." "la marge de cette prestation ne sera pas calculable." \
@@ -7433,8 +7431,8 @@ prouver "les familles du Catalogue absentes de la caisse" modules/caisse/ecrans/
 prouver "la douchette qui n'ajoute pas l'article scanné" modules/caisse/ecrans/entreprise/caisse.js \
   "        if (liste.length === 1) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" "        if (false) { scanIn.value = ''; s.q = ''; ajouter(liste[0], m.sans ? 0 : m.qty); drawFamilles(); drawArticles(); }" \
   "$TAC"
-prouver "l'article libre au prix arrondi sans un mot" modules/caisse/ecrans/entreprise/caisse.js \
-  "            if (!r.exact) toast(\`Aucun prix HT ne donne exactement" "            if (false) toast(\`Aucun prix HT ne donne exactement" \
+prouver "l'article libre vendu à un autre prix que celui qu'on a tapé" modules/caisse/ecrans/entreprise/caisse.js \
+  "unitPrice: C.htDeTtc(r.cible, taux), vatRate: taux" "unitPrice: r.ht, vatRate: taux" \
   "$TAC"
 prouver "la vente mise en attente, perdue" modules/caisse/ecrans/entreprise/caisse.js \
   "        s.attente = (s.attente || []).concat([Object.assign(laVente(), { le: Date.now() })]);
@@ -7583,8 +7581,7 @@ prouver "« Recevoir » refusé : la commande qui part dans le même envoi n'est
   "    const dansLEnvoi = lus.find((x) => x.collection === 'supplierOrders' && x.cle === id);" "    const dansLEnvoi = undefined as { apres: unknown } | undefined;" \
   "$ACS1"
 prouver "l'invitation posée sur le premier champ de la page" modules/socle/ecrans/entreprise/app-2.js \
-  "      if (!document.body.classList.contains('mode-caisse')) { el.classList.add('ga-coin'); bouton.classList.add('guide-moi-signale'); return; }
-" "" \
+  "el.classList.add(auComptoir ? 'ga-gauche' : 'ga-coin'); bouton.classList.add('guide-moi-signale');" "" \
   "$ACW1"
 prouver "l'invitation qui ne va pas dans le coin" web/public/plateforme/ecrans.css \
   ".guide-appel.ga-coin { right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }" "" \
@@ -8251,7 +8248,7 @@ prouver "la pastille de la caisse tranchée à 1 180 points" web/public/platefor
   "  .ct-puce-qui, .ct-nom small { display: none; }" "  .ct-nom small { display: none; }" \
   "$TL6"
 prouver "la pastille de la caisse sans forme courte" modules/caisse/ecrans/entreprise/caisse.js \
-  " : 'Ouverte'}<span class=\"ct-puce-qui\"> par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))}</span> · fond" " : 'Ouverte'} par \${h(ss.qui)} le \${h(heureCaisse(ss.ouverteLe))} · fond" \
+  "<span class=\"ct-puce-qui\"> par \${h(ss.qui)} le" "<span> par \${h(ss.qui)} le" \
   "$TL6"
 prouver "« billets » tranché par la case du nombre" web/public/plateforme/caisse.css \
   "@container (max-width: 400px) { .ct-coupure-sorte { display: none; } }" "" \
@@ -24627,7 +24624,7 @@ prouver 'caisse 1.294 c : un vrai manque n'"'"'est plus en alerte dans la liste 
   "Number(z.ecart) && !ecartDArrondi(z.ecart) ? ' warn-text' : ''" "''" \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 d : les tickets du jour gardent les tuiles d'"'"'avant' modules/caisse/ecrans/entreprise/caisse.js \
-  '<div class="cf-carte mg-resume" id="cs-resume">' '<div class="stats" id="cs-resume">' \
+  ': `<div class="cf-carte mg-resume" id="cs-resume">' ': `<div class="stats" id="cs-resume">' \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 # 1.295.0 — les garanties jouées comme un installateur (docs/revue-modules.md, « Les garanties »).
 prouver 'garanties 1.295 a : une garantie déjà proposée reste à proposer' modules/socle/moteur/core-2.js \
@@ -25651,20 +25648,20 @@ APP1=modules/socle/ecrans/entreprise/app-1.js
 APP2=modules/socle/ecrans/entreprise/app-2.js
 CORE1=modules/socle/moteur/core-1.js
 T313="l'épicerie de Sfax tient sa caisse un samedi : trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout"
-prouver 'le fond tapé à l'\''ouverture n'\''entre pas dans la Trésorerie' modules/caisse/ecrans/entreprise/caisse.js \
-  "const m = Math.abs(d) >= 0.0005 ? noterEcartDuFond(d) : null;" "const m = null;" \
+prouver 'le fond tapé à l'\''ouverture n'\''entre pas dans la Trésorerie' serveur/caisse/fond.ts \
+  "  if (ecart === 0n) return null;" "  if (ecart !== undefined) return null;" \
   "$T313"
 prouver 'l'\''ouverture tait l'\''écart du fond jusqu'\''au geste' modules/caisse/ecrans/entreprise/caisse.js \
   "\$('#cs-fond').addEventListener('input', dessinerEcart);" "void 0;" \
   "$T313"
 prouver 'l'\''ouverture ne propose pas l'\''apport du gérant' modules/caisse/ecrans/entreprise/caisse.js \
-  "? [['apport', 'apportés par le gérant'], ...autres.map(" "? [...autres.map(" \
+  "? [['apport', 'apportés par le gérant'], ...banques.map(" "? [...banques.map(" \
   "$T313"
 prouver 'le gérant qui garde des espèces du tiroir n'\''a pas de choix' modules/caisse/ecrans/entreprise/caisse.js \
   "['retrait', 'pris par le gérant'], ['manque'," "['manque'," \
   "$T313"
-prouver 'les espèces prises par le gérant sortent comme un manque' modules/caisse/ecrans/entreprise/caisse.js \
-  "else if (o === 'retrait') Object.assign(m, { kind: 'retrait', accountId: idCaisse" "else if (false) Object.assign(m, { kind: 'retrait', accountId: idCaisse" \
+prouver 'les espèces prises par le gérant sortent sans que rien ne le dise' serveur/caisse/fond.ts \
+  "if (origine === 'retrait' && !entree) return" "if (origine === 'jamais') return" \
   "$T313"
 prouver 'le retour d'\''un article de caisse se nomme « — » à l'\''écran' "$APP1" \
   ": d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" ": d && !d.clientId && C.estTicket(d) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);" \
@@ -25861,13 +25858,13 @@ prouver 'le client d'\''une liste paie plus qu'\''un passant au-delà du palier'
   "      if (palier !== (Number(item && item.unitPrice) || 0) && palier < Number(x.prix)) return { prix: palier, source: 'palier', liste: '' };" "" \
   "$TP317a"
 prouver 'le panier de la caisse garde le prix du catalogue' "$CORE2" \
-  "l.unitPrice = p.prix; l.prixSource" "l.prixSource" \
+  "      l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;" "" \
   "$TP317b"
 prouver 'la caisse ne reprend pas les prix du client' modules/caisse/ecrans/entreprise/caisse.js \
   "        C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());" "" \
   "$T317"
 prouver 'la tuile de la caisse dit le prix du catalogue' modules/caisse/ecrans/entreprise/caisse.js \
-  "lines: C.prixDuPanier(avecClients(), [C.ligneDePanier(it, company())], s.clientId, C.today()) }" "lines: [C.ligneDePanier(it, company())] }" \
+  "C.prixAuComptoir(avecClients(), a, company(), s.clientId, C.today())" "C.prixAuComptoir(avecClients(), a, company(), '', C.today())" \
   "$T317"
 prouver 'la ligne du ticket ne dit pas d'\''où vient son prix' modules/caisse/ecrans/entreprise/caisse.js \
   ": l.prixSource === 'liste' ? \` · prix «" ": false ? \` · prix «" \
@@ -25882,7 +25879,7 @@ prouver 'le choix d'\''un article tait son palier' "$APP1" \
   "'prestation', palierDuChoix(c), v ?" "'prestation', v ?" \
   "$T317"
 prouver 'changer de client garde les prix de l'\''ancien' "$APP1" \
-  "          l.unitPrice = apres; delete l.puTtc; reprises++;" "" \
+  "          poserPrix(l, apres); reprises++;" "" \
   "$T317"
 prouver 'changer de client reprend les prix sans le dire' "$APP1" \
   "        if (reprises) toast(" "        if (false) toast(" \
@@ -25894,7 +25891,7 @@ prouver 'la facture d'\''un devis tait la liste moins chère' "$APP1" \
   "          if (x) points.push([false, \`\${prixAReprendre.length > 1" "          if (false) points.push([false, \`\${prixAReprendre.length > 1" \
   "$T317"
 prouver 'reprendre ses prix ne pose rien' "$APP1" \
-  "        prixAReprendre.forEach(({ l, pu }) => { l.unitPrice = pu; delete l.puTtc; });" "" \
+  "        prixAReprendre.forEach(({ l }) => poserPrix(l, prixCatalogue(data.catalog.find(c => c.id === l.itemId), l.qty)));" "" \
   "$T317"
 
 # (1.317.1) Le rouge de 1.314.0 : une restauration à une minute que les journaux archivés n'atteignent pas arrête
@@ -25981,7 +25978,7 @@ prouver 'catalogue 1.318 s : l'\''article archivé reste dans la liste du catalo
   '() => data.catalog.filter(c => !c.archived === !catalogState.archives), {' '() => data.catalog.slice(), {' \
   "$CW1"
 prouver 'catalogue 1.318 t : l'\''article archivé garde sa tuile à la caisse' modules/caisse/ecrans/entreprise/caisse.js \
-  '    const articles = (data.catalog || []).filter(c => !c.archived).sort(' '    const articles = (data.catalog || []).slice().sort(' \
+  '    const lireArticles = () => (data.catalog || []).filter(c => !c.archived).sort(' '    const lireArticles = () => (data.catalog || []).slice().sort(' \
   "$CW1"
 prouver 'catalogue 1.318 u : la liste des archivés ne dit pas qu'\''il est archivé' modules/socle/ecrans/entreprise/app-1.js \
   '${c.archived ? ` <span class="badge" title="Archivé le ${h(C.fmtDate(c.archived))} : il ne se vend plus">archivé</span>` : '\'''\''}' '' \
@@ -28439,7 +28436,7 @@ prouver 'tiroir 1.357.6 f : une pièce changée garde ce qu'"'"'elle avait noté
 ' '' \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 g : le fond de l'"'"'ouverture compte comme une entrée' serveur/caisse/sortie.ts \
-  'if (o.ouverture === true || c.cle' 'if (c.cle' \
+  ' || (o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir || o.ouvertureAutre === tiroir))) return [];' ') return [];' \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 h : un mouvement d'"'"'avant la session compte' serveur/caisse/sortie.ts \
   'if (f.montant === 0n || !f.jour || f.jour < s.jour || f.jour > auj) continue;' 'if (f.montant === 0n || !f.jour || f.jour > auj) continue;' \
@@ -28526,7 +28523,7 @@ prouver 'rouge 1.357.6 a : le retour d'"'"'un ticket garde le numéro d'"'"'avoi
         // Le refus montre' '        // Le refus montre' \
   'l'"'"'épicerie de Sfax tient sa caisse un samedi : trois tickets, un pain rendu, le tiroir compté, et la journée se retrouve partout'
 prouver 'rouge 1.357.6 b : le serveur reconnaît l'"'"'ouverture de la caisse à sa phrase' serveur/caisse/sortie.ts \
-  '    if (o.ouverture === true || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' '    if (o.ouverture === true || texte(o.reference) === '"'"'Ouverture de la caisse'"'"' || c.cle.startsWith('"'"'ecart-z-'"'"')) return [];' \
+  '    if (c.cle.startsWith('"'"'ecart-z-'"'"') || (o.ouverture' '    if (texte(o.reference) === '"'"'Ouverture de la caisse'"'"' || c.cle.startsWith('"'"'ecart-z-'"'"') || (o.ouverture' \
   'aucune phrase n'"'"'est écrite en dur dans le code du serveur'
 prouver 'emprunt 1.357.7 q : l'"'"'avance d'"'"'hier s'"'"'écrit à la caisse ouverte aujourd'"'"'hui (serveur)' serveur/compta/plan.ts \
   '  if (jour && t?.depart && jour < t.depart) return { journal: '"'"'OD'"'"', compte: p.plan.attente };
@@ -28746,8 +28743,8 @@ prouver $'chèque impayé 1.359.0 b : le paiement rejeté compte encore comme te
   $'return ps.filter(p => !estRejet(p));' \
   'la facture redevient due ; le paiement rejeté et son rejet ne sont ni « tenus » ni un dernier règlement'
 prouver $'chèque impayé 1.359.0 c : la Trésorerie appelle le rejet « Remboursement »' modules/socle/moteur/core-2.js \
-  $'label: `${estRejet(p) ? libelleImpaye(p.method) : rend ? \'Remboursement\' : \'Encaissement\'}' \
-  $'label: `${rend ? \'Remboursement\' : \'Encaissement\'}' \
+  $': `${estRejet(p) ? libelleImpaye(p.method) : rend ? \'Remboursement\' : \'Encaissement\'}' \
+  $': `${rend ? \'Remboursement\' : \'Encaissement\'}' \
   'la Trésorerie l'"'"'appelle par son nom, et un remboursement garde le sien'
 prouver $'chèque impayé 1.359.0 d : la relance ne dit pas que le chèque est revenu impayé' modules/socle/moteur/core-2.js \
   $'body: relance ? avecImpaye(corps, doc, cur, en) : corps };' \
@@ -30755,7 +30752,7 @@ prouver $'compta : le journal centralisateur replié reste bord à bord' web/pub
   $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]), .lf.mg.cpt .cf-onglet .panel > details > .scroll-x { margin-inline: -16px; }' $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: -16px; }' \
   $'le grossiste lit chaque onglet dans la DA, au bureau et au téléphone, puis saisit l\'achat de septembre oublié'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
-  $'    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0 || (data.ventesAvant || []).length > 0;' $'    const duGrain = data.documents.length > 0 || (data.ventesAvant || []).length > 0;' \
+  $' || (voitAchats && (data.purchases || []).length > 0);' $';' \
   $'(1.387.62, ENTACHATS-13) une entreprise qui commence par acheter lit ce qu\'elle doit sur l\'accueil, dès son premier achat'
 prouver $'fournisseur-telephone-refuse' modules/socle/ecrans/entreprise/app-1.js \
   $"          if (telephoneRefuse(v.phone)) return refus('#sf input[name=phone]', telephoneRefuse(v.phone));" "" \
@@ -30968,8 +30965,8 @@ prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/reglages.js \
 prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' $'' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie, dits);' $'poste.envoye(n, conflits, false, dits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
-prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const repere = livresVus || zCompte == null ? dansLeTiroir : zCompte;' $'const repere = dansLeTiroir;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
-prouver $'caissier-n-ecrit-pas-la-tresorerie' modules/caisse/ecrans/entreprise/caisse.js $'if (!livresVus || !peutEcrireDossier(\'movements\')) return null;' $'void 0;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
+prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const garde = moi ? moi.garde : caisseEtat.garde;' $'const garde = null;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
+prouver $'caissier-ne-lit-pas-le-mouvement-du-fond' serveur/caisse/routes.ts $'...(note && lit ? { mouvement' $'...(note ? { mouvement' $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'cabpaie1-absences-a-venir' modules/personnel/ecrans/cabinet/paie.js $'effetAbsenceNonPayee(dossier, L, l, \'retirée du salaire, au prorata\')' $'\'retirée du salaire, au prorata\'' $'une absence sans solde posée après la validation : dite avant, à régulariser, retenue sur le bulletin du mois suivant'
 prouver $'cabpaie2-annuler-le-paiement' modules/personnel/ecrans/cabinet/paie.js $'if (dossier.manual && b.valideLe && b.payeLe && !(s.livre.exercice || {}).clos) a.push(' $'if (false) a.push(' $'le mois d\'un dossier tenu : établir, valider, remettre, sans accord ni envoi au client'
 prouver $'cabdecl4-index-dit-son-format' modules/socle/ecrans/cabinet/app-1.js $'indexFait = pdf ? \'pdf\' : \'html\';' $'void 0;' $'(1.350.0) marquer déposé le mois proposé ne fait pas sauter l\'écran au suivant : il reste à le marquer payé'
@@ -31804,7 +31801,7 @@ prouver $'l6-ea15-annuler-un-inventaire' modules/socle/ecrans/entreprise/app-2.j
   $'      void inventairesPassesHtml;' \
   $'commander au dernier fournisseur et jusqu\'au stock à atteindre, un bon par fournisseur ; la fiche dit d\'où il vient et combien il se vend'
 prouver $'l6-ea13-premier-article' web/public/plateforme/premiers-pas.js \
-  $'    if ([\'commerce\', \'restauration\', \'artisanat\'].includes(txt(c.activity))) {' \
+  $'    if (metierDArticles || comptoir) {' \
   $'    if (false) {' \
   $'(1.388.29, ENTACHATS-13) un commerce voit « Ton premier article » et « Ton premier achat » ; un article créé coche le premier'
 
@@ -31976,7 +31973,7 @@ prouver "un bon en préparation se dit à facturer" modules/socle/ecrans/entrepr
   "livraison: () => aFacturer.length || !brouillons" "livraison: () => true" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la feuille du téléphone sans prix TTC" modules/socle/ecrans/entreprise/app-1.js \
-  "if (r.ok) brouillon.unitPrice = r.ht;" "if (false) brouillon.unitPrice = r.ht;" \
+  "if (v > 0) brouillon.unitPrice = C.htDeTtc(v, " "if (false) brouillon.unitPrice = C.htDeTtc(v, " \
   'MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC'
 prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
   "    boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel" "" \
@@ -34866,7 +34863,7 @@ prouver "v10 1.390.198 : la porte promet encore le matricule pour plus tard" web
   "pas encore de matricule ? Commence sans : tes premiers pas te le redemanderont" "pas encore de matricule ? Tu le mets plus tard" \
   "$V10DP1"
 prouver "v10 1.390.198 : l'accueil parle encore de chemins" modules/socle/ecrans/entreprise/app-1.js \
-  "est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture." "est prête. Commence par l'un de ces chemins." \
+  "est prête. Tes premiers pas, juste en dessous, te mènent à \${premierBut}." "est prête. Commence par l'un de ces chemins." \
   "$V10DP2"
 
 V10DQ1=$'la fenêtre d\'un bien dit « À VÉRIFIER » une fois par sujet'
@@ -36923,7 +36920,7 @@ prouver $'V10MA « Annuler » qui ne remet pas le reste' modules/socle/moteur/co
   $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));' $'v.reste = round3(Number(v.reste) || 0);' \
   $'« Annuler » remet le reste'
 prouver $'V10MB l accueil muet sur les factures d avant tant qu aucune pièce n est émise' modules/socle/ecrans/entreprise/app-1.js \
-  $'|| (data.ventesAvant || []).length > 0;' $';' \
+  $'(voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0))' $'(voitFactures && data.documents.length > 0)' \
   $'Hela encaisse en partie'
 prouver $'V10MC le refus de l encaissement qui reste affiché après correction' modules/socle/ecrans/entreprise/app-1.js \
   $'root.addEventListener(\'input\', () => { $(\'#va-refus\', root).hidden = true; });' $'void 0;' \
@@ -37043,7 +37040,7 @@ prouver $'V10NF la photo d une autre entreprise confiée au lecteur' serveur/ach
   $"      if (!p || corps.fiche.file !== corps.piece) return" $"      if (false) return" \
   $'sans l\'accord de la personne, pour une pièce d\'une autre entreprise'
 prouver $'V10NG les factures lues par le serveur qui n entrent dans la pile qu au rechargement' web/public/plateforme/pont.js \
-  $'.catch(() => null); pileDuServeur(r); const n =' $'.catch(() => null); void pileDuServeur; const n =' \
+  $'.catch(() => null); pileDuServeur(r); if (!r' $'.catch(() => null); void pileDuServeur; if (!r' \
   $'le dossier « jolene »'
 prouver $'V10NH la pile pas redessinée une fois la fenêtre du suivi fermée' modules/socle/ecrans/entreprise/app-1.js \
   $'    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);' $'    void 0;' \
@@ -37518,7 +37515,7 @@ prouver $'V17D : un prix d achat proposé comme prix de vente' modules/socle/mot
   $'/(achat|cout|revient|fournisseur|marge|remise)/.test(t) ? 0 : ' $'' \
   $'prend la colonne qui nomme les clients de la liste'
 prouver $'V17E : un prix TTC pris pour un HT' modules/socle/moteur/core-2.js \
-  $'round3(colonne && colonne.ttc ? v /' $'round3(colonne && false ? v /' \
+  $'round3(colonne && colonne.ttc ? htDeTtc' $'round3(colonne && false ? htDeTtc' \
   $'une autre colonne se choisit'
 prouver $'V17F : le bon mélange deux transferts du même jour' modules/socle/moteur/core-1.js \
   $'Number(a.qty) < 0 && a.createdAt === x.s.createdAt && ' $'Number(a.qty) < 0 && ' \
@@ -37527,7 +37524,7 @@ prouver $'V17G : le bon ne porte que le premier article du transfert' modules/so
   $'qty: l.qty, date, note, createdAt });' $'qty: l.qty, date, note, createdAt: createdAt + l.i });' \
   $'Walid transfère deux articles d\'un coup'
 prouver $'V17H : le fichier efface les prix qu il ne connaît pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'return p == null ? x : { itemId: x.itemId, prix: p }; })' $'return { itemId: x.itemId, prix: p == null ? \'\' : p }; })' \
+  $'return p == null ? x : ligneLue(x.itemId, p); })' $'return ligneLue(x.itemId, p == null ? \'\' : p); })' \
   $'fin proche, liste qui passe avant'
 
 # (1.390.364, décision de Skander) La caisse qui « arrive bientôt » n'est plus vendue par les offres.
@@ -37644,7 +37641,7 @@ prouver $'V18O : le caissier reçoit toute la fiche du client' serveur/caisse/co
   $'const GARDES = [\'name\', \'phone\',' $'const GARDES = [\'notes\', \'email\', \'name\', \'phone\',' \
   $'Hédi prend à crédit, dépasse, puis paie un autre jour'
 prouver $'V18P : la caisse du caissier sans aucun client' modules/caisse/ecrans/entreprise/caisse.js \
-  $'if (clientsLus || !clientsCaches() || !bridge.clientsDeCaisse) return' $'if (true) return' \
+  $'if ((clientsLus && !encore) || !clientsCaches() || !bridge.clientsDeCaisse) return' $'if (true) return' \
   $'trois pains sur le compte de Hédi'
 prouver $'V18Q : le ticket réimprimé montre un règlement d\'un autre jour' modules/socle/moteur/core-2.js \
   $'const pris = round3(comptant + x.montant) <= Number(ca.comptant || 0) + 0.0005;' $'const pris = true;' \
@@ -38191,6 +38188,256 @@ prouver $'V28ZN — le catalogue d\'un contrat coupé par sa fenêtre' web/publi
   $'.modal:not(.defile):has(.sugg-pop:not([hidden])) { overflow: visible; }\n' \
   $'' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+
+# ── 1.390.386 : la caisse et le catalogue, après les deux journées de Salma (docs/caisse.md) ──
+# Le prix TTC tapé est le prix payé.
+prouver $'V24A : la caisse vend le hors taxe au millime, pas le prix tapé' modules/socle/moteur/core-2.js \
+  $'l.unitPrice = p.etiquette && auTaux ? htDeTtc(p.etiquette, l.vatRate) : p.prix;' $'l.unitPrice = p.prix;' \
+  $'chaque prix tapé se vend à ce prix, pour toute quantité'
+prouver $'V24B : la tuile compte hors taxe d\'abord' modules/socle/moteur/core-2.js \
+  $'const ttc = unitPrice => computeTotals({ type: \'facture\', prixTtc: true, applyStamp' $'const ttc = unitPrice => computeTotals({ type: \'facture\', applyStamp' \
+  $'une promotion tapée 35 TTC se vend 35'
+prouver $'V24C : une étiquette périmée fait encore le prix' modules/socle/moteur/core-1.js \
+  $'return ht > 0 && Math.abs(' $'return ht > 0 || Math.abs(' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24D : l\'étiquette d\'un article vendu sans TVA' modules/socle/moteur/core-2.js \
+  $'const auTaux = (Number(l.vatRate) || 0) === (Number(it.vatRate) || 0);' $'const auTaux = true;' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24E : un produit fabriqué garde une étiquette' modules/socle/moteur/core-1.js \
+  $'if (!(e > 0) || !item || (item.fodec === true && (company || {}).fodec === true)) return 0;' $'if (!(e > 0) || !item) return 0;' \
+  $'un article d\'avant, un hors taxe changé, une autre TVA'
+prouver $'V24F : le retour s\'annonce hors taxe d\'abord' modules/socle/moteur/core-2.js \
+  $'const net = computeTotals({ type: \'avoir\', ...(ticket.prixTtc === true ? { prixTtc: true } : {}),' $'const net = computeTotals({ type: \'avoir\',' \
+  $'trois paquets à 1,200 rendent 3,600'
+prouver $'V24G : l\'import jette le prix TTC du tableur' modules/socle/moteur/core-2.js \
+  $'      if (etiquette) obj.prixEtiquette = etiquette;' $'' \
+  $'la colonne TTC seule : l\'étiquette et son hors taxe'
+prouver $'V24H : l\'import accorde deux prix qui ne vont pas ensemble' modules/socle/moteur/core-2.js \
+  $'<= 0.5 / Math.pow(10, dec) + 1e-6) {' $'<= 0.010) {' \
+  $'les deux colonnes : elles vont ensemble quand'
+prouver $'V24I : réimporter annonce des articles qui ne changent pas' modules/socle/moteur/core-2.js \
+  $' && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]' $']' \
+  $'réimporter le fichier rend son étiquette à un article d\'avant'
+prouver $'V24J : la fiche rouverte dit 48,999 au lieu de 49' modules/socle/ecrans/entreprise/app-1.js \
+  $'const e = comptoir ? C.etiquetteDe(it, it, company()) : 0;' $'const e = 0;' \
+  $'un article tapé 49 DT TTC se rouvre à 49'
+prouver $'V24K : une ligne « P.U. TTC » prend le hors taxe du catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ttc = saisieTtc && p.etiquette && ' $'const ttc = false && p.etiquette && ' \
+  $'un article tapé 49 DT TTC se rouvre à 49'
+prouver $'V24L : une promotion se tape hors taxe' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!saisieChoisie && enTtc !== (assujetti && mode === \'tous\'))' $'if (false)' \
+  $'Nadia met le pain en promotion ; chez Sami la tuile barre'
+prouver $'V24M : un produit fabriqué ne dit qu\'un prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'const e = ecartTtc || deuxPrix();' $'const e = ecartTtc;' \
+  $'Hédi chiffre dix poutrelles'
+# S18 : ce que chaque tiroir devait contenir ; S14 et S19 : l'accueil d'un rôle qui ne lit pas les ventes.
+prouver $'V24N : l\'état des caisses tait ce que le Z attendait' serveur/caisse/caisses.ts \
+  $'...(k.lit_le_z ? { attendu: k.z.attendu ?? null } : {}), ' $'' \
+  $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V24O : un caissier lit l\'attendu du Z d\'un autre' serveur/caisse/caisses.ts \
+  $'...(k.lit_le_z ? { attendu' $'...(k.z ? { attendu' \
+  $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V24P : « le tiroir devait contenir » sans dire de quelle caisse' modules/caisse/ecrans/entreprise/caisse.js \
+  $'      if (caisseEtat && plusieurs()) {\n        return lesCaisses()' $'      if (false) {\n        return lesCaisses()' \
+  $'Nadia ajoute la Terrasse ; Sami et elle encaissent'
+prouver $'V24Q : l\'accueil du caissier en fait des factures' modules/socle/ecrans/entreprise/app-1.js \
+  $'const duGrain = (voitFactures && (|||${!derniers.length || !voitFactures ?' $'const duGrain = data.documents.length > 0 || (voitFactures && (|||${!derniers.length ?' \
+  $'Sami ouvre la caisse, vend, voit son ticket'
+prouver $'V24R : Ctrl K montre au caissier les copies du stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ventesLues = pageCachee(\'factures\') ? [] : data.documents' $'const ventesLues = data.documents' \
+  $'Sami ouvre la caisse, vend, voit son ticket'
+prouver $'V24S : l\'accueil affirme à une caissière que tout est payé' modules/socle/ecrans/entreprise/app-1.js \
+  $'${voitFactures && voitAchats ? \' Tout ce qui devait partir' $'${true ? \' Tout ce qui devait partir' \
+  $'seulement des choses « quand tu peux » : elles se comptent'
+# S3 et S20 : une caisse ouverte suit le catalogue.
+prouver $'V24T : la caisse lit les prix neufs et ne redessine rien' modules/caisse/ecrans/entreprise/caisse.js \
+  $'    if (caisseRafraichir) caisseRafraichir();\n' $'' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24U : un code inconnu dit non sans rien demander' modules/caisse/ecrans/entreprise/caisse.js \
+  $'const r = await suivreLeCatalogue(true).catch(() => null);' $'const r = {};' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24V : un prix changé au bureau change le ticket en cours' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (neuf[i].unitPrice !== l.unitPrice) l.gele = v.clientId || \'\';' $'void neuf;' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24W : la ligne gardée reprend le prix neuf au premier geste' modules/socle/moteur/core-2.js \
+  $'      if (l.gele === (clientId || \'\')) return;\n' $'' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24X : les fiches des clients partent au comptoir avec les prix' serveur/caisse/nouveautes.ts \
+  $'objets: filtrer(roles, d.objets).objets' $'objets: d.objets' \
+  $'arrivent au comptoir, sans les fiches des clients'
+prouver $'V24Y : le ticket d\'une autre caisse se dit « une pièce faite ailleurs »' web/public/plateforme/pont.js \
+  $'=> autreRev(o) && !suivi(o)), de =' $'=> autreRev(o)), de =' \
+  $'Inès vend sans recharger : le sac créé au bureau'
+prouver $'V24Z : au téléphone, le bandeau « Hors ligne » cache le message' web/public/plateforme/charte.css \
+  $'top: calc(max(env(safe-area-inset-top, 0px), var(--poste-bandeau-h, 0px)) + 10px);' $'top: calc(env(safe-area-inset-top, 0px) + 10px);' \
+  $'sans réseau, un code inconnu dit que le poste ne peut pas le demander'
+# S2 : le fond d'une ouverture entre dans la Trésorerie.
+prouver $'V25A : une caissière ne sait pas ce que SkanFact garde pour son tiroir' serveur/caisse/routes.ts \
+  $'...(k.session ? {} : garde(k.compte))' $'' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25B : la question du fond se pose à une caissière' serveur/caisse/routes.ts \
+  $'const fonds = responsable ? await' $'const fonds = true ? await' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25C : quarante dinars retirés deux fois du Z de l\'étage' serveur/caisse/sortie.ts \
+  $' || o.ouvertureAutre === tiroir' $'' \
+  $'quarante dinars passés de l\'étage au rez-de-chaussée'
+prouver $'V25D : la caisse qui a donné cent dinars les cherche au Z' serveur/caisse/sortie.ts \
+  $'(o.ouverture === true && (!texte(' $'(o.ouverture === true && (true || !texte(' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25E : le versement tapé le lendemain sort encore du tiroir ouvert' serveur/caisse/fond.ts \
+  $'{ ...autre.contenu, ouverture: true, ouvertureDe: tiroir }' $'autre.contenu' \
+  $'la recette portée à la banque le soir, tapée le lendemain'
+prouver $'V25F : la même somme notée aux deux ouvertures compte deux fois' serveur/caisse/fond.ts \
+  $'        if (meme) changements.push(changer(meme, null));\n' $'' \
+  $'quarante dinars passés de l\'étage au rez-de-chaussée'
+prouver $'V25G : un choix impossible efface la question' serveur/caisse/fond.ts \
+  $'if (aDire({ ...neuf, ouverture: true })) throw' $'if (false) throw' \
+  $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
+prouver $'V25H : une caisse ouverte après rend un argent qu\'elle n\'a jamais compté' serveur/caisse/sortie.ts \
+  $' and s.ouverte_le <= x.ouverte_le' $'' \
+  $'le rez-de-chaussée ouvert APRÈS l\'étage a compté son fond'
+prouver $'V25I : l\'accueil tait l\'argent qui attend une réponse' modules/socle/moteur/core-2.js \
+  $'if (fondsMuets.length) out.push' $'if (false) out.push' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
+prouver $'V25J : le versement tapé s\'ajoute à la sortie de l\'ouverture' modules/socle/ecrans/entreprise/app-2.js \
+  $'const fond = mv ? null : C.fondDejaSorti(data, v);' $'const fond = null;' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
+prouver $'V25K : la Trésorerie garde l\'ancien solde après la réponse' modules/caisse/pont/entreprise.js \
+  $'for (const m of r.mouvements) {' $'for (const m of r.mouvements.slice(9)) {' \
+  $'le versement tapé le lendemain ne sort pas deux fois'
+
+# 1.390.386 — le comptoir de deux caisses (S6 à S10, S21 à S30, S35, S37 ; docs/caisse.md) et le catalogue qui le nourrit
+# (S4, S5, S10, S11, S13, S34, S36 ; docs/achats.md, docs/reprise-fiches.md, docs/entree.md).
+CSE='modules/caisse/ecrans/entreprise/caisse.js'
+V25N='la caisse naît : le catalogue s'\''importe d'\''ici'
+V25E='une sandale achetée en bas se rend à l'\''étage'
+V25C='Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia'
+V25B='un bon de 25 DT donné, 18 dépensés chez un autre caissier'
+V25D='les codes se lisent à la suite, l'\''inconnu se crée avec son code'
+V25G='la droguerie range ce qu'\''elle vend, facture l'\''hôtel'
+prouver $'V25L : la caissière lit la recette du jour avant de compter son tiroir' "$CSE" \
+  $'return jour === C.today() && !!d.caisse && !d.responsable' $'return false && !!d.caisse && !d.responsable' \
+  "$V25C"
+prouver $'V25M : la première caisse s\'appelle « Caisse 1 » quoi qu\'on lui ait donné' serveur/caisse/caisses.ts \
+  $'return pris ? rendre(t(\'caisse.nom_par_defaut\'), \'fr\') : nom;' $'return pris || nom ? rendre(t(\'caisse.nom_par_defaut\'), \'fr\') : nom;' \
+  $'avant sa première ouverture elle se montre, se compte et se renomme'
+prouver $'V25N : renommer une caisse écrase le nom choisi pour son compte' serveur/caisse/caisses.ts \
+  $'if (k && nomDuCompte(k) === c.nom && c.nom !== corps.nom) {' $'if (k && c.nom !== corps.nom) {' \
+  $'un compte nommé autrement que sa caisse garde son nom'
+prouver $'V25O : la carte d\'ouverture garde un geste de retard' "$CSE" \
+  $'if (signatureDeVue() !== s.vueDessinee) {' $'if (!s.vueDessinee) {' \
+  "$V25N"
+prouver $'V25P : la fin d\'un numéro suffit à lire le ticket d\'un collègue' serveur/caisse/retrouver.ts \
+  $'(upper(p.numero_texte) = $2 or upper(c.numero_poste) = $2)' $'upper(p.numero_texte) like \'%\' || $2' \
+  $'le numéro entier le donne, avec ses retours'
+prouver $'V25Q : le ticket d\'une autre caisse entre dans les ventes de qui le cherche' "$CSE" \
+  $'if (!r.siennes) ailleurs.set(d.id, r);' $'if (!r.siennes) data.documents.push(...r.docs);' \
+  "$V25E"
+prouver $'V25R : la session s\'ouvre au jour vrai quand l\'horloge de l\'essai a avancé' base/migrations/0284_horloge_essai_caisse.sql \
+  $'column_default = \'now()\'' $'column_default = \'jamais\'' \
+  $'aucune fonction de la base ne relit le jour sans l\'horloge'
+prouver $'V25S : la pastille coupe le fond de caisse' web/public/plateforme/caisse.css \
+  $'.ct-puce-fond { flex: none; }' $'.ct-puce-fond { flex: 0 1000 auto; min-width: 0; overflow: hidden; }' \
+  "$V25E"
+prouver $'V25T : après une vente, la caisse ne montre plus qu\'un article' "$CSE" \
+  $'favoris.length >= Math.min(10, articles.length)' $'favoris.length' \
+  "$V25N"
+prouver $'V25U : la banque créée, la carte la réclame encore' "$CSE" \
+  $'else if ($(\'#cs-sans-banque\') && comptes.banque) $(\'#cs-sans-banque\').remove();' $'' \
+  "$V25N"
+prouver $'V25V : un caissier sans code cède la main sans le savoir' "$CSE" \
+  $'sansCode = d.caisse' $'sansCode = false && d.caisse' \
+  $'Leila pose son code, puis prend la caisse de Sami'
+prouver $'V25W : l\'accueil ne salue personne après un relais' modules/caisse/pont/entreprise.js \
+  $'if (!c || !c.moi) throw e;' $'throw e;' \
+  $'Leila pose son code, puis prend la caisse de Sami'
+prouver $'V25X : un code faux accepté quand la remise se fait' "$CSE" \
+  $'try { await bridge.accordDeCaisse({ utilisateur: qui.value, code: code.value }); }' $'try { await null; }' \
+  $'Sami remise 10 % avec le code de Nadia'
+prouver $'V25Y : le ticket ne dit pas qui a vendu' serveur/v10/routes.ts \
+  $' vendu: await venduPar(tx, ent, session.id),' $'' \
+  $'le numéro entier le donne, avec ses retours'
+prouver $'V25Z : le bouton du bon d\'achat reste allumé sans réseau' "$CSE" \
+  $'if (!b || b.disabled === sans) return;' $'return;' \
+  "$V25B"
+prouver $'V25ZA : un chiffre tapé au paiement se perd' "$CSE" \
+  $'else if ($(\'#cs-recu\') && /[\\d.,]/.test(e.key)) $(\'#cs-recu\').focus();' $'' \
+  "$V25B"
+prouver $'V25ZB : la caisse vide n\'offre pas l\'import' "$CSE" \
+  $', [\'cs-imp-art\', \'Importer depuis un tableur\']' $'' \
+  "$V25N"
+prouver $'V25ZC : « Annuler » un retour demande s\'il faut perdre ce que personne n\'a tapé' "$CSE" \
+  $'}, null, { garde: () => tape() });' $'});' \
+  "$V25E"
+prouver $'V25ZD : une broche part en prestations de services' "$CSE" \
+  $'...(v.nature === \'services\' ? {} : { nature: v.nature })' $'' \
+  "$V25N"
+prouver $'V25ZE : l\'invitation de la visite couvre le ticket' modules/socle/ecrans/entreprise/app-2.js \
+  $'\'ga-gauche\' : \'ga-coin\'' $'\'ga-coin\' : \'ga-coin\'' \
+  "$V25E"
+prouver $'V25ZF : un article scanné ne ferme pas l\'invitation' modules/socle/ecrans/entreprise/app-2.js \
+  $' else if (auComptoir && !el.contains(e.target)) fermer();' $'' \
+  "$V25E"
+prouver $'V25ZG : « Sans réseau » reste après le retour du serveur' "$CSE" \
+  $'if (etatPerdu) dessinerSession();' $'' \
+  "$V25E"
+prouver $'V25ZH : après un code, la douchette tape dans le vide' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (o.douchette && parCode) open();' $'' \
+  "$V25D"
+prouver $'V25ZI : un article archivé se propose dans un achat' modules/socle/ecrans/entreprise/app-1.js \
+  $'filter(c => o.archives || !c.archived)' $'filter(() => true)' \
+  "$V25D"
+prouver $'V25ZJ : le code scanné devient le nom de l\'article' modules/socle/ecrans/entreprise/app-1.js \
+  $'return /^\\d{8,14}$/.test(k) ? { code: k } : { label: saisi };' $'return { label: k && saisi };' \
+  "$V25D"
+prouver $'V25ZK : l\'article créé reste inconnu de la liste' modules/socle/ecrans/entreprise/app-1.js \
+  $'catAchat.setItems(choixAchat()); ajouterArticleAchat(it);' $'ajouterArticleAchat(it);' \
+  "$V25D"
+prouver $'V25ZL : le Stock ne cherche pas par le code' modules/socle/ecrans/entreprise/app-2.js \
+  $'${codes.get(r.itemId)}`, q)' $'`, q)' \
+  "$V25D"
+prouver $'V25ZM : douze articles portent le même nom' modules/socle/moteur/core-2.js \
+  $'if (!base || !axes.length ||' $'if (base || !axes.length ||' \
+  $'elles s\'ajoutent au nom, se gardent à part, et ne se redisent pas'
+prouver $'V25ZN : un article nommé « Désignation »' modules/socle/moteur/core-2.js \
+  $' || (exacts >= 2 && sansNombre)' $'' \
+  $'un petit tableur aux titres à moitié connus garde ses titres et ses prix'
+prouver $'V25ZO : les homonymes entrent sans un mot' modules/socle/moteur/core-2.js \
+  $'parNom.get(cleNom(l.objet.label)) > 1' $'parNom.get(cleNom(l.objet.label)) > 9' \
+  $'deux codes et un seul nom : l\'import le dit'
+prouver $'V25ZP : trois robes comptées sur une seule' modules/socle/moteur/core-2.js \
+  $'if (l.length > 1) homonymes = l.length; return l.length === 1 ? l[0] : null;' $'return l[l.length - 1] || null;' \
+  $'le même fichier compte les mêmes articles ; un nom porté par trois robes'
+prouver $'V25ZQ : la robe à 60 coûte celle à 52' modules/socle/moteur/core-1.js \
+  $'const item = itemOfLine(line, data);' $'const item = itemOfLine({ label: line.label }, data);' \
+  $'le coût d\'une ligne est celui de son article, pas du premier du même nom'
+prouver $'V25ZR : l\'article d\'une boutique naît sans stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.natureProposee(company(), false) === \'marchandises\';' $'false;' \
+  "$V25G"
+prouver $'V25ZS : un kit refusé pour une case que personne n\'a cochée' modules/socle/ecrans/entreprise/app-1.js \
+  $'drawKit(); plusSuivi(); };' $'drawKit(); };' \
+  "$V25G"
+prouver $'V25ZT : une prestation suivie en stock d\'office' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (choixNature.value === \'services\') plusSuivi();' $'' \
+  "$V25G"
+prouver $'V25ZU : une boutique s\'ouvre sur ses chantiers' modules/socle/ecrans/entreprise/app-1.js \
+  $'s.tab = boutique ? \'analyse\' : \'affaires\';' $'s.tab = \'affaires\';' \
+  "$V25G"
+prouver $'V25ZV : le grossiste mené à une vente au comptoir' web/public/plateforme/premiers-pas.js \
+  $'const comptoir = !!e.caisse && COMPTOIRS.includes(txt(c.activity));' $'const comptoir = !!e.caisse;' \
+  $'une boutique qui a la caisse commence par ses articles et une vente au comptoir'
+prouver $'V25ZW : « ne lui dois rien »' modules/socle/ecrans/entreprise/app-1.js \
+  $'ed-chip ok">tu ne lui dois rien' $'ed-chip ok">ne lui dois rien' \
+  $'la carte du fournisseur, les règlements, le remboursement, la frise et la demande du cabinet'
+prouver $'V25ZX : « + Promotion » ouvre une liste de revendeurs' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(parts[1] === \'promotion\' ? { pourTous: true } : {})' $'...{}' \
+  $'Nadia met le pain en promotion ; chez Sami la tuile barre l\'ancien prix'
+prouver $'V25ZY : un bon dépensé se lit « Remboursement »' modules/socle/moteur/core-2.js \
+  $'label: p.method === \'bon\' ? (rend' $'label: p.method === \'jamais\' ? (rend' \
+  $'rien ne sort au retour ; payé par un bon, le ticket le nomme'
+prouver $'V25ZZ : un Z sans TVA annonce « TVA des retours − 0,000 DT »' "$CSE" \
+  $'!(Number(z.tva) || Number(z.tvaNette))' $'false' \
+  "$V25E"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

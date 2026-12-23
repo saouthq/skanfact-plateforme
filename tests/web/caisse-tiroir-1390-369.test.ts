@@ -131,7 +131,8 @@ describe('le tiroir de la caisse, à l\'écran', () => {
     const releve = net(await p.locator('#modal-root .modal').innerText());
     expect(releve).toContain('Dépense : Café');
     expect(releve).toContain('Tiroir ouvert sans vente : 1 fois.');
-    expect(releve).not.toMatch(/doit contenir \d|Écart|comptées|NaN|undefined/);
+    expect(releve).toContain('Les totaux se lisent au Z, une fois le tiroir compté');
+    expect(releve).not.toMatch(/doit contenir \d|Écart|comptées|Ventes TTC|Espèces|NaN|undefined/);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tiroir-2-releve.png') });
     await p.locator('#modal-root #cs-z-ok').click();
 

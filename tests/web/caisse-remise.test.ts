@@ -97,23 +97,19 @@ describe('la remise à la caisse, à l\'écran', () => {
     await remise('120');
     await expect.poll(async () => net(await p.locator('#cs-motif').innerText()), { timeout: 5_000 }).toBe('La remise est un pourcentage entre 0 et 100 : tape-la comme 10 ou 7,5.');
     expect(await p.locator('#cs-encaisser').isDisabled()).toBe(true);
-    // 10 % : la remise se lit en TTC, comme les lignes (3,852 − 0,385 = 3,467 TTC, dont 0,227 de TVA), « Encaisser » n'a
-    // pas bougé.
+    await remise('');
+    // (1.390.386, S25) 10 %, au-delà de 0 % : le code d'un responsable présent se demande tout de suite, avant que le prix remisé
+    // ne s'affiche. Aucun n'a posé le sien : la fenêtre le dit, « Approuver » reste gris, et le prix ne change pas.
     await remise('10');
-    await expect.poll(pied, { timeout: 5_000 }).toBe('Remise 10 % − 0,385 DT | 3 articles dont TVA 0,227 DT | 3,467 DT');
-    expect((await p.locator('#cs-encaisser').boundingBox())?.y).toBe(avant?.y);
-    expect(net(await p.locator('#cs-remise-bouton').innerText())).toBe('Remise 10 %');
-    // « Encaisser », puis « Valider » : au-delà de 0 %, le code d'un responsable présent, demandé AVANT que le ticket
-    // naisse. Aucun n'a posé le sien : la fenêtre le dit, « Approuver » reste gris.
-    await p.locator('#cs-encaisser').click();
-    await p.locator('#cs-valider').click();
     await expect.poll(async () => net(await p.locator('#modal-root #rd-sans-responsable').innerText().catch(() => '')), { timeout: 10_000 })
       .toBe('Une remise au-delà de celle permise sans code se fait avec le code d\'un responsable présent, et aucun n\'a encore posé le sien : le propriétaire ou un administrateur le pose depuis la page Caisse, avec « Mon code de responsable… ».');
     expect(await p.locator('#modal-root #rs-ok').isDisabled()).toBe(true);
     await p.locator('#modal-root [data-close]').click();
+    expect(net(await p.locator('#cs-total').innerText())).toBe('3,852 DT');
+    expect(net(await p.locator('#cs-remise-bouton').innerText())).toBe('% Remise');
     // Nadia pose son code : seule responsable, elle est déjà choisie.
     expect((await api('PUT', `/entreprises/${ent}/caisse/code-responsable`, nadia, { code: '1357' })).statut).toBe(200);
-    await p.locator('#cs-valider').click();
+    await remise('10');
     await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
     expect(net(await p.locator('#modal-root h2').innerText())).toBe('Remise de 10 %');
     expect(await p.locator('#modal-root #rd-resp option:checked').innerText()).toBe('Nadia');
@@ -122,12 +118,18 @@ describe('la remise à la caisse, à l\'écran', () => {
     await p.keyboard.type('1358');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'remise-1-responsable.png') });
     await p.locator('#modal-root #rs-ok').click();
-    await expect.poll(toast, { timeout: 10_000 }).toBe('Ce code de responsable ne correspond pas : rien n\'a été vendu.');
-    // Le paiement attend ; avec le bon code, le ticket part.
+    await expect.poll(toast, { timeout: 10_000 }).toBe('Ce code de responsable ne correspond pas : retape-le.');
+    // La fenêtre est restée : le bon code, Entrée, et la remise s'affiche. Elle se lit en TTC, comme les lignes (3,852 − 0,385 =
+    // 3,467 TTC, dont 0,227 de TVA) ; « Encaisser » n'a pas bougé.
+    await p.keyboard.type('1357');
+    await p.keyboard.press('Enter');
+    await expect.poll(toast, { timeout: 10_000 }).toBe('Remise de 10 % accordée par Nadia.');
+    await expect.poll(pied, { timeout: 5_000 }).toBe('Remise 10 % − 0,385 DT | 3 articles dont TVA 0,227 DT | 3,467 DT');
+    expect((await p.locator('#cs-encaisser').boundingBox())?.y).toBe(avant?.y);
+    expect(net(await p.locator('#cs-remise-bouton').innerText())).toBe('Remise 10 %');
+    // À l'encaissement, l'accord est donné : plus rien ne se demande devant le client.
+    await p.locator('#cs-encaisser').click();
     await p.locator('#cs-valider').click();
-    await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
-    await p.locator('#modal-root #rd-code').fill('1357');
-    await p.locator('#modal-root #rs-ok').click();
     await expect.poll(toast, { timeout: 10_000 }).toBe(`Ticket TIC-${annee}-001 encaissé`);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'remise-2-encaisse.png') });
     const tickets = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, nadia)).corps.objets as { collection: string; contenu: Record<string, unknown> }[])
@@ -137,7 +139,8 @@ describe('la remise à la caisse, à l\'écran', () => {
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     await p.locator('#cs-liste [data-tk]', { hasText: `TIC-${annee}-001` }).click();
     await expect.poll(async () => net(await p.frameLocator('#modal-root iframe.cs-apercu').locator('body').innerText().catch(() => '')), { timeout: 10_000 })
-      .toMatch(/Pain de mie 3 × 1,284 DT 3,852 DT Remise 10 % − 0,385 DT Total HT 3,240 DT TVA 7 % sur 3,240 DT 0,227 DT TOTAL TTC 3,467 DT/);
+      // (1.390.386, S26) Et qui a servi, qui a accordé la remise : la fenêtre du code le promettait.
+      .toMatch(/Servi par Sami Pain de mie 3 × 1,284 DT 3,852 DT Remise 10 % − 0,385 DT Remise de 10 % accordée par Nadia Total HT 3,240 DT TVA 7 % sur 3,240 DT 0,227 DT TOTAL TTC 3,467 DT/);
     // Un pain rapporté : on rend ce que le client a payé, remise comprise (1,156), pas le prix plein (1,284).
     await p.locator('#modal-root #tk-rendre').click();
     await p.locator('#modal-root [data-rd]').first().fill('1');

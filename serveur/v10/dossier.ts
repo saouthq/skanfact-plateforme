@@ -226,11 +226,12 @@ export async function marqueDeLecture(tx: Transaction): Promise<{ marque: string
 // Ce qui a changé depuis une marque : les objets écrits par une transaction au moins aussi récente, et ce qui a été
 // retiré. Un numéro « de l'avenir » (une entreprise restaurée d'une autre base) n'entre pas dans une différence : le
 // poste l'a reçu à sa lecture entière.
-export async function lireDepuis(tx: Transaction, entreprise: string, depuis: string, avenir: string) {
+// `parties` : ces listes-là seulement (la caisse, 1.390.386) ; sans elles, tout le dossier.
+export async function lireDepuis(tx: Transaction, entreprise: string, depuis: string, avenir: string, parties: string[] | null = null) {
   const objets = (await tx.query(`select collection, cle, rang, contenu, revision from socle.dossier_v10
-     where entreprise = $1 and xid >= $2::xid8 and xid < $3::xid8`, [entreprise, depuis, avenir])).rows
+     where entreprise = $1 and xid >= $2::xid8 and xid < $3::xid8 and ($4::text[] is null or collection = any($4))`, [entreprise, depuis, avenir, parties])).rows
     .map((l) => ({ collection: String(l.collection), cle: String(l.cle), rang: l.rang === null ? null : Number(l.rang), contenu: l.contenu as unknown, revision: Number(l.revision) }));
-  const retires = (await tx.query(`select collection, cle from socle.dossier_v10_retire where entreprise = $1 and xid >= $2::xid8`, [entreprise, depuis])).rows
+  const retires = (await tx.query(`select collection, cle from socle.dossier_v10_retire where entreprise = $1 and xid >= $2::xid8 and ($3::text[] is null or collection = any($3))`, [entreprise, depuis, parties])).rows
     .map((l) => ({ collection: String(l.collection), cle: String(l.cle) }));
   return { objets, retires };
 }

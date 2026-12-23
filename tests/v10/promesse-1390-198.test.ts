@@ -20,6 +20,8 @@ describe('(1.390.198) la porte et l\'accueil tiennent leur promesse', () => {
   it('l\'accueil désigne le panneau des premiers pas au lieu de parler de chemins', () => {
     const app = sansCommentaires(lire('modules/socle/ecrans/entreprise/app-1.js'));
     expect(app).not.toContain("Commence par l'un de ces chemins");
-    expect(app).toContain("est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`");
+    // (1.390.386, S10) … et dit où il mène : une boutique qui a la caisse, à sa première vente.
+    expect(app).toContain('est prête. Tes premiers pas, juste en dessous, te mènent à ${premierBut}.`');
+    expect(app).toContain("premierePasEstUneVente() ? 'ta première vente' : 'ta première facture'");
   });
 });

@@ -48,10 +48,17 @@ d'achat n'est jamais proposé ; un TTC revient au HT à la TVA de l'article ; tr
 Ce que le fichier ne dit pas ne change pas, et « Annuler le remplissage » rend l'avant. Tests :
 `tests/moteur/prix-et-transfert-1390-363.test.ts`, `tests/web/listeprix-fiche.test.ts` ; preuves V17D, V17E, V17H.
 
+## Le prix se tape hors taxe, ou TTC (1.390.386)
+
+Salma calculait 29,412 à la main pour vendre à 35 DT en promotion. « HT | TTC », en tête des prix, dit comment on les tape :
+une promotion pour tout le monde s'ouvre en TTC, une liste de revendeurs en hors taxe. Un prix tapé TTC se garde tel quel sur
+la ligne (`prixEtiquette`), et la caisse vend exactement ce prix ; un devis ou une facture en prend le hors taxe au millime. « Tout
+le catalogue à … % de remise » baisse le prix qu'on voit. Une colonne TTC d'un fichier se garde aussi.
+
+**« + Promotion »** (1.390.386, S34) ouvre une liste pour tout le monde, prix TTC ; la page en parle, et « promotion » tapé dans la
+recherche générale y mène. Elle vivait dans « S'applique à » d'une liste neuve, et la recherche n'ouvrait que « Le vocabulaire ».
+
 ## Reste connu
 
-- Changer le **client** d'une pièce en cours ne reprend pas les prix de ses lignes (elles gardent le leur) :
-  **À VÉRIFIER** avec des commerçants s'il faut le proposer (« Appliquer les prix de ce client »).
-- La caisse ne suit pas encore les listes de prix.
 - Une liste ne porte que des prix fixes : pas encore de **remise en pourcentage** sur tout le catalogue pour une
   catégorie.

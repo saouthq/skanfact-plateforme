@@ -129,7 +129,7 @@ describe('(1.390.222) ce que coûte la marchandise, à qui le voit, à la souris
     await p.reload();
     await p.locator('#a-bonjour').waitFor({ timeout: 20_000 });
     const accueil = net(await p.locator('#view').innerText());
-    expect(accueil).not.toMatch(/On te doit|Facturé en|Tu dois/);
+    expect(accueil).not.toMatch(/On te doit|Facturé en|Tu dois|Meilleurs clients|Dernières pièces|échu est payé/);
     await p.screenshot({ path: path.join(PHOTOS, 'couts-1390-284-accueil-magasinier.png') });
 
     // B. Nadia, propriétaire : ses colonnes sont là, et l'écart compté sans les coûts vaut 6 sacs au coût moyen (83,226).
