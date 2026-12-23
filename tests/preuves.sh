@@ -34456,7 +34456,7 @@ prouver 'v10 1.390.149 : Inviter reste propose apres l invitation' modules/socle
   $"        const attend = !!\$('#rejoindre-renvoyer', rj);" $'        const attend = false;' \
   "$V10BV1"
 # (1.390.150) CP-27 : l'export des écritures porte le fil du cabinet
-V10BW1=$'ses deux vues (vide et pleine) commencent par le fil'
+V10BW1=$'ses trois vues (vide, pleine, et fermée à qui ne valide pas) commencent par le fil'
 prouver 'v10 1.390.150 : l export sans fil' modules/socle/ecrans/cabinet/app-2.js \
   $'    view.innerHTML = `${ctxCabinet({ sansPortee: true })}\n' $'    view.innerHTML = `\n' \
   "$V10BW1"
@@ -38673,7 +38673,7 @@ prouver $'V33L : on clôture un mois sans savoir qu\'une ouverture attend' modul
   $'const aDire = fondsADire(data).filter(m => inRange(m.date));' $'const aDire = [];' \
   $'avant de clôturer, les ouvertures de caisse encore à préciser se disent'
 prouver $'V33M : l\'accueil du comptable lui demande ce qu\'il ne peut pas dire' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (!(bridge.droitsDossier() || {}).responsable) items = items.filter(x => x.id !== \'fonds-caisse\');' $'' "$V33P3"
+  $'if (!bridge.droitsDossier().responsable) items = items.filter(x => x.id !== \'fonds-caisse\');' $'' "$V33P3"
 prouver $'V33N : le code d\'un article archivé n\'est à personne' modules/socle/ecrans/entreprise/app-1.js \
   $'return k ? data.catalog.find(c => c.archived && C.normCode(c.code) === k) || null : null; };' $'return k ? null : null; };' \
   "$V25D"

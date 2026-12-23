@@ -16576,7 +16576,7 @@
     if (premiersPasVisibles()) items = items.filter(x => x.id !== 'societe');
     // (1.390.391) « Une ouverture de caisse à préciser » : la page Caisse ne la montre qu'au propriétaire et à l'administrateur, qui y
     // répondent. Chez les autres, le bouton menait à une page qui n'en parlait pas.
-    if (!(bridge.droitsDossier() || {}).responsable) items = items.filter(x => x.id !== 'fonds-caisse');
+    if (!bridge.droitsDossier().responsable) items = items.filter(x => x.id !== 'fonds-caisse');
     // (COLLAB-17) Le calendrier fiscal est le travail de qui lit la Comptabilité. Un rôle qui ne la lit pas ne garde, de la
     // ligne des échéances, que les déclarations sociales s'il tient la paie (la CNSS) ; sinon la ligne s'en va.
     if (pageCachee('compta')) items = items.flatMap(x => {

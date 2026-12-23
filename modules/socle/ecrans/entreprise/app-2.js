@@ -2554,7 +2554,7 @@
               // le sortirait deux fois. Le serveur le sait : c'est le geste de « Dire d'où ils viennent », un seul chemin pour les deux.
               const autre = !vir ? '' : v.accountId === fond.accountId ? v.versAccountId : v.accountId;
               if ((data.accounts.find(x => x.id === autre) || {}).kind === 'caisse') {
-                if (!(bridge.droitsDossier() || {}).responsable) { await infoDialog('Le propriétaire le dit depuis la Caisse', `Cet argent est passé d'une caisse à l'autre, et chaque tiroir a pu le compter à son ouverture ou à son Z. ${h(company().managerName || 'Le propriétaire')} répond sur la page Caisse, d'un geste, et les deux tiroirs tombent juste. Rien n'est enregistré ici.`); return; }
+                if (!bridge.droitsDossier().responsable) { await infoDialog('Le propriétaire le dit depuis la Caisse', `Cet argent est passé d'une caisse à l'autre, et chaque tiroir a pu le compter à son ouverture ou à son Z. ${h(company().managerName || 'Le propriétaire')} répond sur la page Caisse, d'un geste, et les deux tiroirs tombent juste. Rien n'est enregistré ici.`); return; }
                 try { await bridge.direLeFond(String(fond.id).replace(/^fond-/, ''), `compte:${autre}`); } catch (e) { toast(plainError(e), true); return; }
                 close(); toast(`Noté à la date de l'ouverture, ${C.fmtDate(fond.date)} : les deux tiroirs tombent juste.`); if (done) done(null); return;
               }

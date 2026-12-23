@@ -58,7 +58,8 @@ describe('PONT-12 : les déclarations hors du mandat', () => {
     const bloc = CAB.slice(i, i + 2600);
     expect(bloc).toContain('Les déclarations ne sont pas confiées au cabinet');
     expect(bloc.indexOf("!dossier.perimetre.includes('declarations')")).toBeLessThan(bloc.indexOf('Lecture de la déclaration'));
-    expect(CAB).toContain("const sansTva = sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));");
+    expect(CAB).toContain("const sansDeclarationIci = d => sansTvaCd(d) || (!d.manual && Array.isArray(d.perimetre) && !d.perimetre.includes('declarations'));");
+    expect(CAB).toContain('const sansTva = sansDeclarationIci(d);');
   });
 });
 
