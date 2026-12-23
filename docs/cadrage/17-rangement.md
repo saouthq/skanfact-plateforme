@@ -403,7 +403,9 @@ posée autour du morceau sans en réindenter le code (les motifs des preuves res
 plus du socle, et il pose ses entrées en bas de la boîte, une fois ses noms définis. Le rang d'une entrée est sa place
 dans la liste que le socle écrivait en dur ce matin : le socle insère les entrées des modules à leur rang, puis retire
 celles qui disent ne pas se voir (`visible`, pour les gestes du mois qui demandent un salarié) ; l'ordre affiché ne
-bouge pas. Une page porte sa route, ce qui la dessine et, si la palette lit ses onglets, leur liste et leur rang
+bouge pas. (Depuis L23, 1.390.391, la boîte est `arrivee.js`, à côté : les entrées et le chargement de l'écran ; `paie.js`,
+servi à part, ne se charge qu'à la première page ou au premier geste de la paie, et suit l'événement `donnees-remplacees`
+du socle ; `docs/leger.md`.) Une page porte sa route, ce qui la dessine et, si la palette lit ses onglets, leur liste et leur rang
 (`pages`) ; le routeur cherche une route inconnue de lui parmi les pages des modules avant de renvoyer à l'accueil. Une
 ligne de « À faire » peut porter aussi son geste des contrôles avant clôture (`controle`). Les points d'un module encore
 au socle (la Trésorerie, les Déclarations) sont déclarés par le code du socle, au nom de leur module : ils le suivront

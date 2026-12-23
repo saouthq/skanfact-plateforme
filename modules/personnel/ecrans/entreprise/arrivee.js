@@ -2,7 +2,7 @@
   // (plateforme, 17 § 3.2, lot P1b) La boîte du Personnel : rien de ce qui suit ne se voit plus du reste de la page. Le
   // Personnel voit encore ce qui est commun (le socle) ; il ne parle aux autres que par les registres du socle : ses
   // pages, ses lignes de « À faire », de la palette et de « Créer », et les points qu'il remplit.
-  // (1.390.391, L22 ; docs/leger.md) Son écran (paie.js, la plus grosse part d'app.js) ne part plus avec la première ouverture :
+  // (1.390.391, L23 ; docs/leger.md) Son écran (paie.js, la plus grosse part d'app.js) ne part plus avec la première ouverture :
   // il se charge à la première page de la paie, ou au premier geste qui en a besoin. Ici, ce que l'accueil, la palette, la
   // Trésorerie et la Comptabilité lisent sans l'attendre.
   (function () {
@@ -24,7 +24,7 @@
   Object.assign(LF_IC, { argent: '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>' });
   Object.assign(LF_IC, { modifier: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>' });
 
-  // (1.334.1, L10 ; docs/leger.md) La maquette de la paie (`plateforme/paie-maquette.css`, toute sous `.pm`) et (L22) son écran
+  // (1.334.1, L10 ; docs/leger.md) La maquette de la paie (`plateforme/paie-maquette.css`, toute sous `.pm`) et (L23) son écran
   // (paie.js) ne partent pas avec la première ouverture : les deux pages du Personnel les attendent (« Un instant… », puis la
   // page), une fois. Sans réseau et jamais chargés, la page le dit et se redessine seule au retour du réseau ; chargés, le
   // service des écrans les garde pour le hors-ligne. Une fenêtre demandée d'ailleurs (la palette, la Trésorerie) les attend aussi.

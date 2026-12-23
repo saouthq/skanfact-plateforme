@@ -86,7 +86,7 @@ describe('l\'assemblage des écrans', () => {
       expect(table[f]?.length && table[f]?.every((m) => m.startsWith('modules/')), f).toBe(true);
       expect(fs.existsSync(path.join(RACINE_DU_DEPOT, 'web/public', f)), f).toBe(false);
     }
-    // Le Personnel : un morceau dans les deux écrans et les deux moteurs, son écran à la demande (L22), et ses trois feuilles de style.
+    // Le Personnel : un morceau dans les deux écrans et les deux moteurs, son écran à la demande (L23), et ses trois feuilles de style.
     expect(morceauxDuModule('personnel').map((m) => m.servi).sort()).toEqual(['plateforme/paie-cabinet.css', 'plateforme/paie-maquette.css',
       'plateforme/paie.css', 'v10/app.js', 'v10/cabinet/app.js', 'v10/compta.js', 'v10/core.js', 'v10/paie.js']);
   });
