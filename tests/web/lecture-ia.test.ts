@@ -173,11 +173,11 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
 
     // 8 cartouches : les lignes ne tombent plus sur le hors-taxes lu, la page le dit et nomme la bonne.
     await ligneLue(p, 'Cartouches').getByRole('button', { name: '8', exact: true }).click();
-    await expect.poll(page).toMatch(/avec 8, les lignes font 641,200 HT, la pièce dit 543,400 ce n'est donc pas 8 : choisis 6/);
+    await expect.poll(page).toMatch(/avec 8, l'achat fait 764,028, la pièce dit 647,646 ce n'est donc pas 8 : choisis 6/);
     expect(await ligneLue(p, 'Cartouches').getByRole('button', { name: '8', exact: true }).getAttribute('aria-pressed')).toBe('true');
     await p.screenshot({ path: path.join(PHOTOS, 'lecture-ia-3-mauvaise-quantite.png') });
     await ligneLue(p, 'Cartouches').getByRole('button', { name: '6', exact: true }).click();
-    await expect.poll(page).toMatch(/recalculé 543,400 = total lu 543,400 HT, au millime/);
+    await expect.poll(page).toMatch(/recalculé 647,646 = net à payer de la pièce, au millime HT 543,400 · TVA 103,246 · timbre 1,000/);
     expect(await ligneLue(p, 'Cartouches').evaluate((x) => x.classList.contains('sur'))).toBe(true);
     await ligneLue(p, 'Numéro').getByRole('button', { name: 'BP-8812', exact: true }).click();
     await expect.poll(() => p.locator('.ed-tete .ed-pill').innerText().then(net)).toBe('Vérifiée');
@@ -186,7 +186,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
 
     await p.locator('#lec-remplir').click();
     await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 });
-    expect(net(await p.locator('#ac-lu-ia').innerText())).toBe('Lue par l\'IA, et tout a été vérifié Les cases douteuses ont été tranchées à la lecture ; les totaux tombent juste au millime.');
+    expect(net(await p.locator('#ac-lu-ia').innerText())).toBe('Lue par l\'IA, et tout a été vérifié Les cases douteuses ont été tranchées ; les totaux tombent juste au millime, net à payer compris.');
     expect(await p.locator('input[data-k=label]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value))).toEqual(['Ramettes A4', 'Cartouches d\'encre']);
     expect(await p.locator('input[data-k=qty]').evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value))).toEqual(['20', '6']);
     // L'article suivi part au stock ; la cartouche, qui n'est pas au catalogue, reste en charge.
@@ -238,7 +238,7 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
       await fen.locator('#ok').click();
       await p.locator('#ac-lu-ia').waitFor({ timeout: 15_000 }).catch(async (e) => { await p.screenshot({ path: path.join(PHOTOS, 'lecture-ia-euros-echec.png') }); throw e; });
       // Ce que la fenêtre laissait « en ambre sur la pièce » s'y lit : le destinataire, seul resté à revoir.
-      expect(net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier La lecture n'est pas sûre du destinataire de la facture\./);
+      expect(net(await p.locator('#ac-lu-ia').innerText())).toMatch(/^Lue par l'IA : 1 case à vérifier Elle est adressée au matricule FR29983374398, pas à celui de ton entreprise\. Compare avec la photo avant d'enregistrer\./);
       // La pièce remplie est en euros, au taux saisi : rien ne se convertit à 1 € = 1 DT.
       await expect.poll(() => p.evaluate(() => [(document.querySelector('[name=currency]') as HTMLSelectElement | null)?.value, (document.querySelector('[name=exchangeRate]') as HTMLInputElement | null)?.value])).toEqual(['EUR', '3,412']);
       expect(net(await p.locator('#b-totals').innerText())).not.toContain('le taux de change manque');

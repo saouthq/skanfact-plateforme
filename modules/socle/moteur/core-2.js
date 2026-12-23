@@ -31,14 +31,20 @@
     const supplier = (data.suppliers || []).find(s2 => r.matricule && mf(s2.matricule) && mf(s2.matricule) === mf(r.matricule))
       || (data.suppliers || []).find(s2 => r.supplier && norm(s2.name) === norm(r.supplier))
       || null;
-    let lines = (Array.isArray(r.lines) ? r.lines : []).map(l => ({
+    // (1.390.387) Une pièce lue par l'IA se RECALCULE d'abord (`calculLecture` : prix hors taxes ou TTC, remise en pied, FODEC,
+    // arrondis) : ses lignes en sortent hors taxes, avec le TTC qui fait foi quand il le faut (`ttcTicket`).
+    const calcul = r.moteur === 'ia' ? calculLecture(brutDeLecture(r)) : null;
+    let lines = (calcul ? calcul.lignes : Array.isArray(r.lines) ? r.lines : []).map(l => ({
       label: String(l.label || '').trim(),
       qty: ocrNumber(l.qty) || 1,
       unit: '',
       unitPrice: ocrNumber(l.unitPrice),
       vatRate: l.vatRate != null && l.vatRate !== '' && VAT_RATES.includes(ocrNumber(l.vatRate)) ? ocrNumber(l.vatRate) : 19,
+      ...(l.ttc != null ? { ttcTicket: ocrNumber(l.ttc) } : {}), ...(l.ttcLu ? { ttcLu: true } : {}),
       destination: 'charge', deductible: true
-    })).filter(l => l.label || l.unitPrice);
+    })).filter(l => calcul || l.label || l.unitPrice);
+    // Un taux que SkanFact ne propose pas passe à 19 % : sur une pièce en TTC, le total payé reste le sien.
+    if (calcul) lines = lines.map((l, i) => (l.ttcLu && l.vatRate !== ocrNumber(calcul.lignes[i].vatRate) && calcul.lignes[i].vatRate != null ? lignePourTaux(l, l.vatRate, r.currency) : l));
     if (!lines.length) {
       lines = [{ label: r.subject || 'À compléter', qty: 1, unit: '', unitPrice: ocrNumber(r.totalHT),
         vatRate: 19, destination: 'charge', deductible: true }];
@@ -64,7 +70,7 @@
         date,
         dueDate: parseDateInput(r.dueDate || '') || '',
         subject: r.subject || '',
-        fees: ocrNumber(r.fees),
+        fees: ocrNumber(calcul && calcul.frais != null ? calcul.frais : r.fees),
         // Ce qu'une facture électronique dit de plus qu'une photo (H1) : la devise, la nature (un avoir),
         // la facture qu'un avoir diminue et la référence de validation de la TTN.
         currency: r.currency ? normCurrency(r.currency) : '',
@@ -72,7 +78,7 @@
         refFacture: r.refFacture || '',
         refTtn: r.refTtn || ''
       },
-      lines, computedHT, readHT, warnings
+      lines, computedHT, readHT, warnings, calcul
     };
   }
 
@@ -8414,7 +8420,7 @@
     cappedCumulated,
     moisDePaie, anneesDePaie, paieDuMois, paieATraiter, controlesDuMois, montantSocial, initialesDe, couleurDe, MOVE_SOURCES, SOURCES_SORTIE, qteMouvement, moveSourceLabel, trackedItems, itemOfLine, stockParLot, lotConseille, lotsAPerimer, lotsDeLaPiece, stockMovements, runningStock, stockOf, estKit, composantsDe, lignesDeStock, kitsPossibles, coutDuKit,
     stockList, stockTotals, etatDuStock, receptionsSansFactureAu, stockJournal, inventoryDiff, stockAlerts, quantiteACommander, fournisseurDeLArticle, ventesDeLArticle, commandesEnCoursDeLArticle, stockDeLaPiece, stockImpact, effetsDesAjustements, sortieAuBon, costOfGoodsSold, inventaireComptable, coutAchat,
-    ocrNumber, ocrToPurchase, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
+    ocrNumber, ocrToPurchase, brutDeLecture, calculLecture, controleLecture, lignePourTaux, lectureTranchee, examenLecture, planImportAchats, appliquerImportAchats, planImportVentesAvant, appliquerImportVentesAvant, trierDossier, moisDuChemin, ventesAvantDuClient, ventesAvantOuvertes, encaisserVenteAvant, annulerEncaissementVenteAvant, ajouterVenteAvant,
     CONTRACT_TYPES, contractLabel, REGIME_TAUX: Compta.REGIME_TAUX, regimeDuContrat: Compta.regimeDuContrat, normaliserRegimes: Compta.normaliserRegimes, libelleRegime: Compta.libelleRegime,
     DEFAULT_PAYROLL, payrollSettings, irppAnnual, computePayslip, saisiePaieValide, primesDuMois, saisieDeLaFiche, tauxAvant2026,
     cssPoseePour: Compta.cssPoseePour, baremesNonRelus: Compta.baremesNonRelus, CSS_JUSQU_AU: Compta.CSS_JUSQU_AU,
