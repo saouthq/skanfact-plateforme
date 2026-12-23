@@ -4965,7 +4965,7 @@ prouver "l'achat sans choix de dépôt" modules/socle/ecrans/entreprise/app-1.js
   "\${C.depotsDe(data).length > 1 ? \`<label class=\"puce-champ\"><span>Dépôt</span><select name=\"depotId\" \${clos" "\${false ? \`<label class=\"puce-champ\"><span>Dépôt</span><select name=\"depotId\" \${clos" \
   "$DPW2"
 prouver "l'avoir tiré d'une facture qui oublie son dépôt" modules/socle/ecrans/entreprise/app-1.js \
-  "      depotId: inv.depotId || ''          //" "      depotId: ''          //" \
+  "      depotId: inv.depotId || '',         //" "      depotId: '',         //" \
   "$DPW2"
 prouver "l'avoir qui ne suit pas le dépôt de la facture choisie" modules/socle/ecrans/entreprise/app-1.js \
   "        if (inv && !figee && \$('select[name=depotId]', head)) { doc.depotId = inv.depotId || C.DEPOT_PRINCIPAL;" "        if (false) { doc.depotId = inv.depotId || C.DEPOT_PRINCIPAL;" \
@@ -15628,8 +15628,8 @@ prouver 'la banque et le RIB jamais lus' modules/socle/moteur/core-2.js \
   '' \
   'une liste de fournisseurs : banque et RIB, doublon, fiche complétée sans rien changer de rempli, ligne sans nom refusée'
 prouver 'une fiche de fournisseur complétée sans sa banque' modules/socle/moteur/core-2.js \
-  '.concat(fournisseur ? ['"'"'bank'"'"', '"'"'rib'"'"'] : ['"'"'city'"'"', '"'"'categorieTarif'"'"'])' \
-  '.concat(fournisseur ? [] : ['"'"'city'"'"', '"'"'categorieTarif'"'"'])' \
+  '.concat(fournisseur ? ['"'"'bank'"'"', '"'"'rib'"'"'] : ['"'"'city'"'"', '"'"'country'"'"', '"'"'categorieTarif'"'"'])' \
+  '.concat(fournisseur ? [] : ['"'"'city'"'"', '"'"'country'"'"', '"'"'categorieTarif'"'"'])' \
   'une liste de fournisseurs : banque et RIB, doublon, fiche complétée sans rien changer de rempli, ligne sans nom refusée'
 prouver 'un RIB court accepté sans un mot' modules/socle/moteur/core-2.js \
   '        if (obj.rib && !/^\d{20}$/.test(obj.rib.replace(/[\s.-]/g, '"'"''"'"'))) ligne.avert.push(' \
@@ -19459,7 +19459,7 @@ prouver 'abo 119 : le module ouvert au nom de SkanFact' base/migrations/0250_mod
   "    values (p_entreprise, 'module_ouvert', 'abonne', 'dans l''application'," "    values (p_entreprise, 'module_ouvert', 'exploitation', 'dans l''application'," \
   "$T119M"
 prouver 'abo 119 : le TTC qui dit le HT' $AR119 \
-  "? { net: netDUneOffre(societe, p.offre, p.periodicite, BigInt(p.montantHt), jour).net } : {})" "? { net: netDUneOffre(societe, p.offre, p.periodicite, BigInt(p.montantHt), jour).ht } : {})" \
+  "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).net;" "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).ht;" \
   "$T119T"
 prouver 'abo 119 : le TTC qui ne se lit pas' web/public/plateforme/abonnement-page.js \
   "        <p class=\"abo-ttc\">\${esc(ttcDe(k))}</p>" "        <p class=\"abo-ttc\"></p>" \
@@ -19602,7 +19602,7 @@ T121J="créer son compte : la jauge dit pendant la frappe ce qui manque, « Affi
 T121E="créer son compte : « Vérifie ton e-mail » tient au rechargement ; une adresse mal tapée se corrige, et le code part à la bonne"
 W121="Walid : en lecture seule, « Nouveau dossier client » refuse en le disant et mène à « Ton abonnement » d'un bouton"
 prouver 'abo 121 : le récapitulatif qui tait le total à régler' web/public/plateforme/abonnement-page.js \
-  "        const ttc = infos.netDe(offre, periodicite);" "        const ttc = undefined;" \
+  "ttc = apresRemise || infos.netDe(offre, periodicite);" "ttc = undefined;" \
   "$T121N"
 prouver 'abo 121 : l'\''essai qui ne dit pas ce qui vient ensuite' $AJ121 \
   "\${suite.aFaire === 'payer' && suite.periode" "\${false && suite.periode" \
@@ -21589,7 +21589,7 @@ prouver 'fiche client 4 : l'"'"'encours dépassé se tait' modules/socle/ecrans/
 prouver 'fiche client 5 : le trop-payé se tait' modules/socle/ecrans/entreprise/app-1.js \
   "if (enTrop) bandeaux.push(" "if (false) bandeaux.push(" "$FC2"
 prouver 'fiche client 6 : le matricule manquant se tait' modules/socle/ecrans/entreprise/app-1.js \
-  "if (!c.matricule && !etranger) bandeaux.push(" "if (false) bandeaux.push(" "$FC2"
+  "if (!c.matricule && !ailleurs) bandeaux.push(" "if (false) bandeaux.push(" "$FC2"
 prouver 'fiche client 7 : un client archivé reste dans la liste' modules/socle/ecrans/entreprise/app-1.js \
   "r.c.archived ? false : !f ? true" "!f ? true" "$FC2"
 prouver 'fiche client 8 : la facture neuve oublie le délai du client' modules/socle/ecrans/entreprise/app-1.js \
@@ -23391,7 +23391,7 @@ prouver 'R0a h : un gros fichier qui ne passe plus par l'"'"'assemblage' modules
 # (1.302.0) Le rouge GitHub de 1.301.0 : ce test exigeait l'unique morceau d'un pont ; il dit maintenant la règle (le pont
 # d'abord, puis les morceaux des modules, chacun dans son dossier pont/).
 prouver 'R0a h2 : un morceau de module assemblé avant le pont qu'"'"'il ouvre' modules/assemblage.json \
-  '"plateforme/pont.js": ["web/public/plateforme/pont.js", "modules/declarations/pont/entreprise.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js", "modules/caisse/pont/entreprise.js"],' '"plateforme/pont.js": ["modules/declarations/pont/entreprise.js", "web/public/plateforme/pont.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js", "modules/caisse/pont/entreprise.js"],' \
+  '"plateforme/pont.js": ["web/public/plateforme/pont.js", "modules/socle/pont/entreprise.js", "modules/declarations/pont/entreprise.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js", "modules/caisse/pont/entreprise.js"],' '"plateforme/pont.js": ["modules/declarations/pont/entreprise.js", "web/public/plateforme/pont.js", "modules/socle/pont/entreprise.js", "modules/ventes/pont/entreprise.js", "modules/achats/pont/entreprise.js", "modules/caisse/pont/entreprise.js"],' \
   "$RA3"
 prouver 'R0a i : la construction qui n'"'"'écrit pas les fichiers assemblés' web/vite.config.ts \
   '      ecrireLesAssembles(sortie.dir);
@@ -28881,7 +28881,7 @@ prouver $'export 1.360.1 g : un client à l\'étranger se voit réclamer un matr
   $'' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'export 1.360.1 h : la carte du client dit « sans matricule » d\'un client à l\'étranger' modules/socle/ecrans/entreprise/app-1.js \
-  $'c.currency && C.normCurrency(c.currency) !== C.normCurrency(base) ? \'à l\\\'étranger\' : \'sans matricule\', h(ville' \
+  $'C.paysEtranger(c) || (c.currency && C.normCurrency(c.currency) !== C.normCurrency(base)) ? \'à l\\\'étranger\' : \'sans matricule\', h(ville' \
   $'\'sans matricule\', h(ville' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'export 1.360.1 i : « Avant d\'émettre » ne dit pas que la vente est à l\'export' modules/socle/ecrans/entreprise/app-1.js \
@@ -29049,8 +29049,8 @@ prouver $'contrat 1.362.0 l : la fenêtre qui défile déborde quand une liste s
   $'.modal:has(.combo-pop:not([hidden])) { overflow: visible; }' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 m : la liste ne mesure pas si la fenêtre défile' modules/socle/ecrans/entreprise/app-1.js \
-  $'      if (mo) mo.classList.toggle(\'defile\', mo.scrollHeight > mo.clientHeight + 1);\n' \
-  $'' \
+  $'      if (mo) mo.classList.toggle(\'defile\', mo.scrollHeight > mo.clientHeight + 1);\n      pop.hidden = false; btn' \
+  $'      pop.hidden = false; btn' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 n : la facture émise ne dit pas son contrat' modules/socle/ecrans/entreprise/app-1.js \
   $'        ${charte && !doc.fromQuoteId && doc.recurringId && (data.recurring' \
@@ -29069,8 +29069,8 @@ prouver $'contrat 1.362.0 q : la case de l\'export n\'est pas proposée d\'aprè
   $'$(\'input[name=export]\', root).checked = false;' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 r : cocher l\'export laisse les lignes à 19 %' modules/socle/ecrans/entreprise/app-1.js \
-  $'          if (r.export) r.lines.forEach(l => { if (l.kind !== \'titre\') l.vatRate = 0; });\n' \
-  $'' \
+  $'{ r.export = true; r.lines.forEach(l => { if (l.kind !== \'titre\') l.vatRate = 0; }); }' \
+  $'{ r.export = true; }' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 s : le résumé écrit le taux « 3,4 »' modules/socle/ecrans/entreprise/app-1.js \
   $'`1 ${h(symboleDevise(cur))} = ${h(tauxLu(doc.exchangeRate))}' \
@@ -30827,8 +30827,8 @@ prouver $'devis-le-vendeur' modules/socle/moteur/core-2.js \
   $'isQuote && [].includes(company.activity)' \
   $'le devis d\'un commerce est signé « Le vendeur » ; celui d\'un métier de service reste « Le prestataire »'
 prouver $'etranger-export-avant-emettre' modules/socle/ecrans/entreprise/app-1.js \
-  $'        if (isInv && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency)' \
-  $'        if (false && isInv && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency)' \
+  $'      if (exportPossible() && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency)' \
+  $'      if (false && exportPossible() && !doc.export && !figee && C.normCurrency(docCur(doc)) !== C.normCurrency(co.currency)' \
   $'une facture en euros avec TVA propose l\'exportation avant d\'émettre ; un numéro fiscal étranger ne se reproche pas'
 prouver $'etranger-numero-fiscal-tel-quel' modules/socle/ecrans/entreprise/app-1.js \
   $'          const mal = !ailleurs && v.trim()' \
@@ -31731,7 +31731,7 @@ prouver $'l4-v3-l-acompte-hors-des-sections' modules/socle/moteur/core-1.js \
   $'      if (titre >= 0) out[titre] = round3(out[titre] + l.ht);' \
   $'la déduction d\'un acompte n\'entre dans le sous-total d\'aucune section (1.388.27, issue 15 V-3)'
 prouver $'l4-v10-numero-fiscal-etranger' modules/socle/moteur/core-2.js \
-  $'cl.matricule ? ((cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || \'DT\') && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin)' \
+  $'cl.matricule ? (((paysEtranger(cl) || (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || \'DT\'))) && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin)' \
   $'cl.matricule ? (L.mfCin)' \
   $'chaque pièce imprimée porte les matricules sous leur forme lisible, en tête comme au pied ; une carte d\'identité, telle quelle'
 prouver $'l4-v12-le-trop-se-dit' modules/socle/ecrans/entreprise/app-1.js \
@@ -36395,8 +36395,8 @@ prouver $'V10GX un fournisseur d\'une liste de tiers mêlés devient un client' 
   $'if (false && genre && genre !== type) {' \
   $'dans les clients : les fournisseurs sont laissés de côté'
 prouver $'V10GY « Type » d\'une liste Sage devient la catégorie de prix du client' modules/socle/moteur/core-2.js \
-  $'const cat = typeEnCategorie ? \'\' : lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
-  $'const cat = lire(r, \'categorieTarif\'), ville = lire(r, \'city\');' \
+  $'const cat = typeEnCategorie ? \'\' : lire(r, \'categorieTarif\'), ville = lire(r, \'city\'), pays' \
+  $'const cat = lire(r, \'categorieTarif\'), ville = lire(r, \'city\'), pays' \
   $'dans les clients : les fournisseurs sont laissés de côté'
 prouver $'V10GZ l\'import ne dit pas où va l\'autre moitié d\'une liste de tiers' modules/socle/ecrans/entreprise/app-1.js \
   $'if (p.autres) morceaux.push(' \
@@ -37040,7 +37040,7 @@ prouver $'V10NF la photo d une autre entreprise confiée au lecteur' serveur/ach
   $"      if (!p || corps.fiche.file !== corps.piece) return" $"      if (false) return" \
   $'sans l\'accord de la personne, pour une pièce d\'une autre entreprise'
 prouver $'V10NG les factures lues par le serveur qui n entrent dans la pile qu au rechargement' web/public/plateforme/pont.js \
-  $'.catch(() => null); pileDuServeur(r); if (!r' $'.catch(() => null); void pileDuServeur; if (!r' \
+  $'r.droits })); pileDuServeur(r); if (!r' $'r.droits })); void pileDuServeur; if (!r' \
   $'le dossier « jolene »'
 prouver $'V10NH la pile pas redessinée une fois la fenêtre du suivi fermée' modules/socle/ecrans/entreprise/app-1.js \
   $'    pileARedessiner = setTimeout(() => { pileARedessiner = null; redessinerLaPile(); }, 1500);' $'    void 0;' \
