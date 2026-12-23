@@ -3861,7 +3861,7 @@ prouver "les règlements d'une facture oubliés par l'espace" base/migrations/00
   "where r.entreprise = p.entreprise and r.piece = p.id" "where false" \
   "$EC1"
 prouver "le prix de revient d'une ligne envoyé au client" serveur/ventes/espace.ts \
-  "'noDiscount', 'discount', 'fodec', 'kind'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'unitCost'] as const;" \
+  "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket'] as const;" "'noDiscount', 'discount', 'fodec', 'kind', 'ligneTicket', 'unitCost'] as const;" \
   "$EC1"
 prouver "les paiements envoyés au client" serveur/ventes/espace.ts \
   "'fodecRate', 'prixTtc', 'export', 'seuilRetenue'," \
@@ -24045,7 +24045,7 @@ prouver 'audit G03 : l'"'"'espace client sans la FODEC, le TTC, l'"'"'export ni 
 ' '' \
   'une pièce réduite à ce qu'"'"'elle imprime'
 prouver 'audit G03 : l'"'"'espace client sans la remise d'"'"'une ligne, sa FODEC ni ses titres' serveur/ventes/espace.ts \
-  ''"'"'noDiscount'"'"', '"'"'discount'"'"', '"'"'fodec'"'"', '"'"'kind'"'"'] as const;' ''"'"'noDiscount'"'"'] as const;' \
+  ''"'"'noDiscount'"'"', '"'"'discount'"'"', '"'"'fodec'"'"', '"'"'kind'"'"', '"'"'ligneTicket'"'"'] as const;' ''"'"'noDiscount'"'"'] as const;' \
   'une pièce réduite à ce qu'"'"'elle imprime'
 prouver 'L9 a : les visites reparties avec la page' web/public/v10/index.html \
   'comme le texte de l'"'"'aide (guide-textes.js). -->
@@ -39486,6 +39486,12 @@ prouver $'V21ZX — l\'état CNSS compte le mois entier d\'un salarié entré le
   $'e.days = round3(e.days + joursPayesDuBulletin(p));' $'e.days = round3(e.days + Math.max(0, (Number(c.workedDays) || 0) - (Number(c.absentDays) || 0)));' $'l\'état CNSS du trimestre compte les jours payés'
 prouver $'V21ZY — sans la messagerie, la paie croit que l\'entreprise dépose elle-même' modules/socle/ecrans/entreprise/app-1.js \
   $'(bridge.droitsDossier().mission || []).includes(\'declarations\'))' $'(bridge.droitsDossier().missions || []).includes(\'declarations\'))' $'une déclaration passée se lit dans « Ce que tu verses »'
+prouver $'V21ZZ — l\'écran ne reçoit pas la mission du cabinet que dit le serveur' web/public/plateforme/pont.js \
+  $'arrivees: [...arrivees], mission: [...mission] }),' $'arrivees: [...arrivees] }),' $'une déclaration passée se lit dans « Ce que tu verses »'
+prouver $'V42A — l\'espace du client tait la facture que cite l\'avoir d\'un ticket' serveur/ventes/espace.ts \
+  $'  \'factureDuTicket\',\n' $'' $'une pièce réduite à ce qu\'elle imprime'
+prouver $'V42B — la fiche recopiée sur la facture d\'un ticket sort entière dans l\'espace du client' serveur/ventes/espace.ts \
+  $'{ client: nettoyerClient(d.factureDuTicket.client) }' $'{ client: d.factureDuTicket.client }' $'une pièce réduite à ce qu\'elle imprime'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \

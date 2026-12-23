@@ -15,7 +15,7 @@ window.SkanCaisse = function (o) {
   // (1.390.371) Un caissier ne lit pas les fiches des clients : « Le client » de sa caisse n'en montrait aucun. Le serveur lui
   // donne de quoi en choisir un et lui vendre à son prix ; qui lit les fiches garde les siennes.
   let clientsLus = null;
-  const clientsCaches = () => ((bridge.droitsDossier() || {}).cachees || []).includes('clients');
+  const clientsCaches = () => (bridge.droitsDossier().cachees || []).includes('clients');
   function lireClients(encore) {
     if ((clientsLus && !encore) || !clientsCaches() || !bridge.clientsDeCaisse) return Promise.resolve();
     return bridge.clientsDeCaisse().then(r => { clientsLus = r; }, () => { /* sans réseau : la vente au comptoir reste */ });
@@ -520,7 +520,7 @@ window.SkanCaisse = function (o) {
       const lu = await bridge.caisse();
       // (1.390.391) Ce que SkanFact garde pour les tiroirs fermés ne se demande que pour la carte d'ouverture : il additionne toute
       // l'histoire de l'entreprise, et la page relit son état à chaque geste.
-      if (!(lu.session && lu.session.ici) && (bridge.droitsDossier() || {}).caisse && (!(lu.caisses || []).length || lu.caisses.some(k => !k.session))) {
+      if (!(lu.session && lu.session.ici) && bridge.droitsDossier().caisse && (!(lu.caisses || []).length || lu.caisses.some(k => !k.session))) {
         const g = await bridge.gardeDesTiroirs();
         lu.garde = g.garde;
         lu.caisses.forEach(k => { k.garde = (g.caisses.find(x => x.id === k.id) || {}).garde; });
@@ -584,7 +584,7 @@ window.SkanCaisse = function (o) {
   // (1.390.386, S6 ; docs/caisse.md, S3) Le caissier compte son tiroir sans voir ce qu'il devrait contenir. La phrase se taisait, mais
   // « Espèces du jour », le bilan imprimé et le relevé donnaient les chiffres qui la font : pendant SA session, aucun total du jour.
   // Tant que l'état n'est pas lu, ou sans réseau, on les tait aussi. Qui lit la caisse sans la tenir (le comptable, l'associé) garde tout.
-  const aLAveugle = jour => { const d = bridge.droitsDossier() || {}; return jour === C.today() && !!d.caisse && !d.responsable && !(caisseEtat && !caisseEtat.session); };
+  const aLAveugle = jour => { const d = bridge.droitsDossier(); return jour === C.today() && !!d.caisse && !d.responsable && !(caisseEtat && !caisseEtat.session); };
   const bilanAImprimer = b => (caisseDuJour(b.jour) ? Object.assign({}, b, { tiroir: null }) : b);
   // (brique 120) Les tickets gardés sans réseau sont partis : la page Caisse redit l'état de sa session.
   window.addEventListener('skanfact-tickets-remis', () => { if ($('#cs-session')) dessinerSession(); });
