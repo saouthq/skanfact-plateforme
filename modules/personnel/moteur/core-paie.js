@@ -654,7 +654,7 @@
         return { gross: i.gross, workedDays: i.workedDays, bonuses: i.bonuses, prorata: i.prorata, year: mois.year, month: mois.month };
       }
     }
-    return { bonuses: primesDuMois(employee, t, t), year: an, month: m };
+    return Compta.moisPleinDeLaFiche(employee, t, an, m);
   };
   // Les taux livrés AVANT la 1.59.0, encore gardés dans les barèmes de l'entreprise : « Enregistrer les
   // barèmes » écrit chaque taux, et une entreprise qui l'a fait garde les anciens. On le lui dit (l'onglet

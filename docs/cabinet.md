@@ -2304,4 +2304,4 @@ Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « pr�
 par session ») allégerait le livre d'une boutique ; elle est à décider avec un comptable (**À VÉRIFIER** : par session ou par
 jour).
 
-**Les preuves** : V22A à V23Zb (`tests/preuves.sh`).
+**Les preuves** : V22A à V23Zc (`tests/preuves.sh`).

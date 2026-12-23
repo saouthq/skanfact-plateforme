@@ -16308,9 +16308,9 @@ prouver 'des jours payés sans borne' modules/personnel/moteur/compta-paie.js \
   'Math.max(0, Math.min(t, round3(p)))' \
   'round3(p)' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
-prouver 'une fiche estimée sans ses primes' modules/personnel/moteur/core-paie.js \
-  'return { bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
-  'return { bonuses: [], year: an, month: m };' \
+prouver 'une fiche estimée sans ses primes' modules/personnel/moteur/compta-paie.js \
+  '({ bonuses: primesDuMois(employee, jours, jours), year: Number(an), month: Number(mois) });' \
+  '({ bonuses: [], year: Number(an), month: Number(mois) });' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
 prouver 'le bulletin du mois sans les primes de la fiche' modules/personnel/moteur/core-paie.js \
   'bonuses: [...primesDuMois(employee, total - hors - absentDays, total), ...Compta.primeAncienneteDuMois(' \
@@ -19060,7 +19060,7 @@ prouver 'le client traité qui disparaît sous le curseur' $MJ \
   "        : ds.filter((d) => filtre === 'tout' || d.etat === filtre || d.entreprise === choisi);" "        : ds.filter((d) => filtre === 'tout' || d.etat === filtre);" \
   "$MW115"
 prouver 'la pastille de non-lus répétée en « À traiter »' web/public/plateforme/messagerie.js \
-  '${x.nonLus || x.etat !== '"'"'attend_client'"'"' || (x.promesse && !x.promesse.echue) ? '"'"''"'"' :' '${false ? '"'"''"'"' :' \
+  '[x.nonLus || x.etat !== '"'"'attend_client'"'"' || (x.promesse && !x.promesse.echue) ? '"'"''"'"' :' '[false ? '"'"''"'"' :' \
   '(1.115.0) la boîte de deux clients : le clavier, le client traité qui reste, une pastille sans écho, « Ouvrir en grand », la pièce demandée répondue par un achat saisi'
 prouver 'les flèches du clavier qui ne passent pas au client suivant' web/public/plateforme/messagerie.js \
   'const v = e.key === '"'"'ArrowDown'"'"' ? lignes[i + 1] : e.key === '"'"'ArrowUp'"'"' ? lignes[i - 1] : null;' 'const v = null;' \
@@ -23220,7 +23220,7 @@ prouver 'paie 10.1-10 c : le contrôle d'"'"'une avance sans les primes de la fi
   'net = emp ? C.computePayslip(emp, C.saisieDeLaFiche(emp, st), st).net : 0;' 'net = emp ? C.computePayslip(emp, {}, st).net : 0;' \
   "$WPAV"
 prouver 'paie 10.1-10 d : l'"'"'avance du Cabinet sans les primes de la fiche' modules/personnel/ecrans/cabinet/paie.js \
-  '{ bonuses: KC.primesDuMois({ primes: sal.primes }) }' '{}' \
+  'KC.moisPleinDeLaFiche({ primes: sal.primes }, ' 'KC.moisPleinDeLaFiche({}, ' \
   "$CPAV"
 
 # 16 § 10.1, point 4 : qui ne voit pas la paie (la comptabilité interne, la lecture) sait que ses chiffres sont sans elle ;
@@ -37908,6 +37908,7 @@ prouver $'V23Z7 — « déjà déclaré jusqu\'à » est coché d\'office' modul
 prouver $'V23Za — « Attend le client » à côté du nom ne laisse que « M… »' web/public/plateforme/messagerie.js $'const puces = [x.nonLus || x.etat !== \'attend_client\'' $'const puces = [true || x.etat !== \'attend_client\'' $'la boîte à trois colonnes : la phrase, la portée, le mois de chaque client'
 prouver $'V23Z9 — « tout est saisi » étire sa coche et son bouton' web/public/plateforme/saisie.css $'.sx-fini > span:not(.sx-vide-ic, .cp-gestes) {' $'.sx-fini > span {' $'« Une écriture » ouvre la grille sur un mois fini'
 prouver $'V23Zb — « Une écriture » sur un mois fini rend le curseur au bouton « Déclarer »' modules/socle/ecrans/cabinet/app-2.js $'if (!d || d.closest(\'[hidden]\')) { try { b.focus(); }' $'if (true) { try { b.focus(); }' $'« Une écriture » ouvre la grille sur un mois fini'
+prouver $'V23Zc — le net habituel d\'une avance au Cabinet oublie son mois' modules/personnel/ecrans/cabinet/paie.js $'{ primes: sal.primes }, taux.workedDays, an, mo)' $'{ primes: sal.primes }, taux.workedDays)' $'une avance de 2027 au Cabinet : le net habituel est celui du bulletin du mois'
 prouver $'V23Z8 — l\'écran du code parle d\'une entreprise au comptable' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois code />' $'devant le code reçu par e-mail, la page parle encore de son cabinet'
 
 # 1.390.388 : les mêmes chiffres partout (Y9, Y14, Y17, Y19, Y20, Y21, M38).
@@ -37967,9 +37968,9 @@ prouver $'V27N — la case du montant payé reste marquée DT sur une dépense e
   $'      $(\'#b-ttc-dev\').textContent = cur;\n' \
   $'' \
   $'(Y14) une dépense en euros se tape en euros'
-prouver $'V27O — une estimation de salaire n\'a pas de mois' modules/personnel/moteur/core-paie.js \
-  $'bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
-  $'bonuses: primesDuMois(employee, t, t) };' \
+prouver $'V27O — une estimation de salaire n\'a pas de mois' modules/personnel/moteur/compta-paie.js \
+  $'({ bonuses: primesDuMois(employee, jours, jours), year: Number(an), month: Number(mois) });' \
+  $'({ bonuses: primesDuMois(employee, jours, jours) });' \
   $'le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour'
 prouver $'V27P — un achat copié ou rangé sans l\'éditeur naît sans le seuil' modules/socle/ecrans/entreprise/app-1.js \
   $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ?' \

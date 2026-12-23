@@ -2321,8 +2321,10 @@
         const sal = salaries.find(x => x.id === v.employeeId) || {};
         // (plateforme, 03/11/2026 — 16 § 10.1, point 10) Le net habituel compte les primes de la fiche, un mois plein : sans elles,
         // une retenue raisonnable se disait « lourde » (le même défaut que la fenêtre de l'entreprise).
-        const net = KC.computePayslip({ grossSalary: sal.brut, headOfFamily: sal.chefDeFamille, children: sal.enfants, contrat: sal.contrat }, { bonuses: KC.primesDuMois({ primes: sal.primes }) },
-          KC.baremesPaie(reglagesPaie(dossier, L))).net;
+        // (1.390.385) Au mois de l'avance, celui du premier bulletin qui la retient : la solidarité s'arrête avec sa règle.
+        const taux = KC.baremesPaie(reglagesPaie(dossier, L)), [an, mo] = (v.date || a.date).split('-');
+        const net = KC.computePayslip({ grossSalary: sal.brut, headOfFamily: sal.chefDeFamille, children: sal.enfants, contrat: sal.contrat },
+          KC.moisPleinDeLaFiche({ primes: sal.primes }, taux.workedDays, an, mo), taux).net;
         const reste = KC.round3(Math.max(0, v.amount - deja));
         const lourde = net > 0 && v.monthly > net * 0.3;
         // Trois lignes au plus, la place que l'annonce garde : plus longue, elle poussait « Enregistrer » sous le curseur (vu au

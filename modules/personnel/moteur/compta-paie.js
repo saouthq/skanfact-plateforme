@@ -345,6 +345,10 @@
           : { label, amount: mensuel, taxable: x.taxable !== false };
       });
   }
+  // (1.390.385) Le mois plein d'une fiche, ses primes et TOUJOURS son mois : la solidarité est datée, une estimation sans
+  // mois la retenait encore. La fiche de l'entreprise (`saisieDeLaFiche`) et l'avance au Cabinet passent par ici.
+  const moisPleinDeLaFiche = (employee, jours, an, mois) => ({ bonuses: primesDuMois(employee, jours, jours), year: Number(an), month: Number(mois) });
+  Object.assign(ajoutsDesModules, { moisPleinDeLaFiche });
 
   // (plateforme) 1.69.0 — pour le pointage, que le Cabinet tient aussi : les natures de congé (5.1.0) et celles qui sont
   // payées (core.js les reprend : une seule liste), le nombre de jours d'un mois (en UTC pur, règle 5.2.3) et

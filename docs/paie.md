@@ -964,7 +964,7 @@ mode disait déjà le contraire).
   ce qui a été retenu, ce qui reste (« soldée »), la note ; combien sont en cours et ce qui reste à retenir. Pour un dossier
   tenu, « + Avance sur salaire… » ouvre la fenêtre de l'entreprise (le salarié, versée le, le mode, le montant, la retenue
   mensuelle, la note), qui dit **avant** d'enregistrer en combien de mois elle se rembourse et la part du net habituel du
-  salarié (au-delà de 30 % : « c'est beaucoup », À VÉRIFIER) ; une ligne s'ouvre au clic ou au clavier pour se corriger
+  salarié (celui du bulletin du mois de l'avance, 1.390.385 ; au-delà de 30 % : « c'est beaucoup », À VÉRIFIER) ; une ligne s'ouvre au clic ou au clavier pour se corriger
   ou se supprimer (la fenêtre demande, et dit ce qui reste sur les bulletins). Pour un client sur SkanFact, tout se lit,
   sans geste pour le changer.
 - **Le bulletin nouveau** du Cabinet propose l'échéance de chaque avance en cours du salarié (« Remboursement d'avance du
