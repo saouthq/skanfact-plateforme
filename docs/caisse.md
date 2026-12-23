@@ -766,7 +766,7 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
   « Remboursement TIC-… », une fois par morceau. Les deux lignes s'annulent, le tiroir ne bouge pas.
 
 Tests : `tests/v10/caisse-comptoir-1390-386.test.ts`, `tests/web/caisse-comptoir-1390-386.test.ts`, `caissier`, `caisse-remise`,
-`caisse-relais`, `caisse-bon`, `caisse-tiroir`, `tests/socle/horloge-essai.test.ts` ; preuves V25L à V25ZG.
+`caisse-relais`, `caisse-bon`, `caisse-tiroir`, `tests/socle/horloge-essai.test.ts` ; preuves V25L à V25ZG et V25ZZ.
 
 ## La fidélité (1.390.378, 22/12/2026)
 

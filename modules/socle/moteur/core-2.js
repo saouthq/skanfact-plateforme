@@ -7511,7 +7511,7 @@
         ${ligne('Tickets', z.nombre ? `${z.nombre} (${escapeHtml(z.premier || '')} à ${escapeHtml(z.dernier || '')})` : '0')}
         ${/* (1.390.386, S6) Le relevé d'un caissier, pendant sa session, ne porte aucun total : il compte son tiroir sans le voir. */''}${z.total == null ? '' : ligne('Dont TVA', m(z.tva)) + ligne('Ventes TTC', m(z.total), 'tot')}
         ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => escapeHtml(a.numero)).join(', ')}`, `− ${m(z.retoursTtc)}`) + ligne('Net des ventes', m(z.net), 'tot')
-          + (z.tvaNette == null ? '' : ligne('TVA des retours', `− ${m(round3(z.tva - z.tvaNette))}`) + ligne('TVA nette, retours déduits', m(z.tvaNette))) : ''}
+          + (z.tvaNette == null || !(Number(z.tva) || Number(z.tvaNette)) ? '' : ligne('TVA des retours', `− ${m(round3(z.tva - z.tvaNette))}`) + ligne('TVA nette, retours déduits', m(z.tvaNette))) : ''}
       </table>
       <hr>
       <table>
@@ -7560,7 +7560,7 @@
         <tr><td>Articles vendus</td><td class="r">${String(bilan.articles).replace('.', ',')}</td></tr>
         <tr><td>Dont TVA</td><td class="r">${m(bilan.tva)}</td></tr>
         <tr class="tot"><td>Ventes TTC</td><td class="r">${m(bilan.total)}</td></tr>
-        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr><tr><td>TVA des retours</td><td class="r">− ${m(round3(bilan.tva - bilan.tvaNette))}</td></tr><tr><td>TVA nette, retours déduits</td><td class="r">${m(bilan.tvaNette)}</td></tr>` : ''}
+        ${bilan.retours ? `<tr><td>Retours (${escapeHtml(bilan.avoirs.join(', '))})</td><td class="r">− ${m(bilan.retoursTtc)}</td></tr><tr class="tot"><td>Net du jour</td><td class="r">${m(bilan.net)}</td></tr>${bilan.tva || bilan.tvaNette ? `<tr><td>TVA des retours</td><td class="r">− ${m(round3(bilan.tva - bilan.tvaNette))}</td></tr><tr><td>TVA nette, retours déduits</td><td class="r">${m(bilan.tvaNette)}</td></tr>` : ''}` : ''}
       </table>
       <hr>
       <table>${MODES_CAISSE.map(([k, l]) => `<tr><td>${l}</td><td class="r">${m(bilan.parMode[k] || 0)}</td></tr>`).join('')}

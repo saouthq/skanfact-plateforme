@@ -251,6 +251,8 @@ describe('le comptoir, à l\'écran', () => {
     await p.locator('#cs-menu-bouton').click(); await p.locator('#cs-fermer').click();
     await p.locator('#cs-tape summary').click(); await p.locator('#cs-compte').fill('65'); await p.locator('#cs-z').click();
     await expect.poll(() => lire('#modal-root #cs-z-table'), { timeout: 10_000 }).toContain('Écart 0,000 DT');
+    // Sans TVA à rendre, le Z n'en parle pas (« − 0,000 DT » ne disait rien).
+    expect(await lire('#modal-root #cs-z-table')).not.toContain('TVA des retours');
     await photo(p, '8-z-etage');
     // (S37) En bas, le serveur ne répond plus puis revient, sans que le navigateur le sache : la caisse le voit seule, sans un clic.
     await bas.p.route('**/v1/**', (x) => x.abort());

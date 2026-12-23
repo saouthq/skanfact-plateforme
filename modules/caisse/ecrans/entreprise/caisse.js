@@ -903,7 +903,7 @@ window.SkanCaisse = function (o) {
         ${z.total == null ? '' : ligne('Ventes TTC', h(argentCaisse(z.total))) + ligne('dont TVA', h(argentCaisse(z.tva)))}
         ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => `${h(a.numero)} (ticket ${h(a.ticket)})`).join(', ')}`, `− ${h(argentCaisse(z.retoursTtc))}`)
           + ligne('<b>Net des ventes</b>', `<b>${h(argentCaisse(z.net))}</b>`)
-          + (z.tvaNette == null ? '' : ligne('TVA des retours', `− ${h(argentCaisse(C.round3(z.tva - z.tvaNette)))}`) + ligne('TVA nette, retours déduits', h(argentCaisse(z.tvaNette)))) : ''}
+          + (z.tvaNette == null || !(Number(z.tva) || Number(z.tvaNette)) ? '' : ligne('TVA des retours', `− ${h(argentCaisse(C.round3(z.tva - z.tvaNette)))}`) + ligne('TVA nette, retours déduits', h(argentCaisse(z.tvaNette)))) : ''}
         ${Object.entries(z.parMode || {}).map(([k, v]) => ligne(h(MODES_Z[k] || k), h(argentCaisse(v)))).join('')}
         ${Number(z.surCompte) ? ligne('Sur le compte des clients (non payé)', h(argentCaisse(z.surCompte))) : ''}
         ${tiroir.reglements.map(g => ligne(petit(`${h(g.texte)} (${h(g.qui)})`), petit(h(argentCaisse(g.montant))))).join('')}

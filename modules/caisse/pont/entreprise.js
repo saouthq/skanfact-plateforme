@@ -142,7 +142,7 @@
   // (1.390.386, S10) « Invite ceux qui vendent avec toi » : les premiers pas d'une boutique disent si quelqu'un est déjà là, ou invité.
   const demarrage = w.skanfact.etatDuDemarrage;
   w.skanfact.etatDuDemarrage = async () => {
-    const [e, q] = await Promise.all([demarrage(), appel('GET', '/equipe').catch(() => null)]);
+    const [e, q] = await Promise.all([demarrage(), (async () => appel('GET', '/equipe'))().catch(() => null)]);
     return q ? { ...e, equipe: (q.membres || []).length + (q.invitations || []).length - 1 } : e;
   };
   // (1.390.386, S24) Qui a pris la caisse avec son code n'a pas ouvert son compte ici : le serveur ne donne pas « Mon compte » à ce

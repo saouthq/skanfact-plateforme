@@ -38044,6 +38044,9 @@ prouver $'V25ZX : « + Promotion » ouvre une liste de revendeurs' modules/socle
 prouver $'V25ZY : un bon dépensé se lit « Remboursement »' modules/socle/moteur/core-2.js \
   $'label: p.method === \'bon\' ? (rend' $'label: p.method === \'jamais\' ? (rend' \
   $'rien ne sort au retour ; payé par un bon, le ticket le nomme'
+prouver $'V25ZZ : un Z sans TVA annonce « TVA des retours − 0,000 DT »' "$CSE" \
+  $'!(Number(z.tva) || Number(z.tvaNette))' $'false' \
+  "$V25E"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
