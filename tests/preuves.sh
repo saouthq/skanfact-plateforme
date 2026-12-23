@@ -5841,8 +5841,7 @@ prouver "la caisse dite « en lecture seule » à qui la tient" modules/socle/ec
 ' '' \
   "$CW"
 prouver "le poste qui oublie qu'il tient une caisse" web/public/plateforme/pont.js \
-  "    tientCaisse = !!(d && d.caisse === true);
-" "" \
+  "    tientCaisse = !!(d && d.caisse === true); factureTicket" "    factureTicket" \
   "$CW"
 
 # ── Un seul tiroir, compté à l'aveugle (brique 122, 01/10/2026 ; docs/caisse.md) ──
@@ -23248,7 +23247,7 @@ prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public
   'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'caisse: tientCaisse, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
+  'caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -24620,7 +24619,7 @@ prouver 'caisse 1.294 b : le Z crie au manque pour 9 millimes' modules/caisse/ec
   'const ecartDArrondi = e => Math.abs(Number(e) || 0) > 0.0005 && Math.abs(Number(e)) < 0.0095;' 'const ecartDArrondi = () => false;' \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 c : un vrai manque n'"'"'est plus en alerte dans la liste des Z' modules/caisse/ecrans/entreprise/caisse.js \
-  "Number(z.ecart) && !ecartDArrondi(z.ecart) ? ' warn-text' : ''" "''" \
+  "Number(z.ecart) && !ecartDArrondi(z.ecart) && !C.phraseDuFond(z, company()) ? ' warn-text' : ''" "''" \
   'compter le tiroir au clavier tout de suite ; 9 millimes d'"'"'écart ne sont pas un manque ; les tickets dans la DA'
 prouver 'caisse 1.294 d : les tickets du jour gardent les tuiles d'"'"'avant' modules/caisse/ecrans/entreprise/caisse.js \
   ': `<div class="cf-carte mg-resume" id="cs-resume">' ': `<div class="stats" id="cs-resume">' \
@@ -38328,7 +38327,7 @@ prouver $'V25J : le versement tapé s\'ajoute à la sortie de l\'ouverture' modu
   $'const fond = mv ? null : C.fondDejaSorti(data, v);' $'const fond = null;' \
   $'le versement tapé le lendemain ne sort pas deux fois'
 prouver $'V25K : la Trésorerie garde l\'ancien solde après la réponse' modules/caisse/pont/entreprise.js \
-  $'for (const m of r.mouvements) {' $'for (const m of r.mouvements.slice(9)) {' \
+  $'    for (const m of mouvements) {' $'    for (const m of mouvements.slice(9)) {' \
   $'le versement tapé le lendemain ne sort pas deux fois'
 
 # 1.390.386 — le comptoir de deux caisses (S6 à S10, S21 à S30, S35, S37 ; docs/caisse.md) et le catalogue qui le nourrit
@@ -38471,7 +38470,7 @@ prouver $'V25AB : un ticket vidé ligne par ligne laisse son accord au client su
   $'if (!s.panier.length && accordRemise) { accordRemise = null; s.remise = \'\'; }' $'' \
   $'Sami remise 10 % avec le code de Nadia'
 prouver $'V25AC : le dernier Z d\'un collègue part entier à tout caissier' serveur/caisse/routes.ts \
-  $'...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null })' $'...dernier.z' \
+  $'...(responsable || dernier.a_moi ? {' $'...(dernier ? {' \
   $'deux caisses ouvertes en même temps : chacune sa série'
 prouver $'V25AD : une ligne au prix gardé perd son prix par quantité' modules/socle/moteur/core-2.js \
   $'      if (!fige) delete l.gele;' $'      if (fige) return;\n      delete l.gele;' \
@@ -38905,7 +38904,7 @@ prouver $'V36J : le timbre d\'un ticket prend le tarif d\'une facture' serveur/v
 prouver $'V36K : le timbre du ticket remplace celui de la facture' serveur/ventes/pieces.ts \
   $'return r && !r.code && (p.totaux' $'return r && (p.totaux' "$V36M3"
 prouver $'V36L : un ticket imprimé sans réseau avant la règle se refuse' serveur/v10/dossier.ts \
-  $'{ timbreDuTicket: ticket && !dejaImprime,' $'{ timbreDuTicket: ticket,' "$V36M3"
+  $'{ timbreDuTicket: ticket && !imprime?.dUneFacture, timbreImprime: imprime?.regle,' $'{ timbreDuTicket: ticket,' "$V36M3"
 prouver $'V36M : la facture du ticket d\'un client à crédit au nom d\'un autre' "$FACT" \
   $'if (surLeCompte && d.client !== surLeCompte) throw' $'if (false) throw' "$V36M3"
 prouver $'V36N : une facture sans l\'adresse du client' "$FACT" \
@@ -39319,11 +39318,99 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
 
+# 1.390.397 — les tuiles et « Changer de caissier » (revue UE23 et UE27 ; docs/caisse.md).
+V41P1='les mots des tuiles restent entiers et le stock tient dedans'
+prouver $'V41A : un mot du nom se coupe en deux sur sa tuile' web/public/plateforme/caisse.css \
+  $'  overflow-wrap: break-word; flex: 1 1 min-content; min-width: 0;' $'  overflow-wrap: anywhere; flex: 1 1 0; min-width: 0;' "$V41P1"
+prouver $'V41B : la tuile ne grandit pas, son stock ou la fin de son nom disparaît' web/public/plateforme/caisse.css \
+  $'  grid-auto-rows: minmax(122px, auto); gap: 12px;|||position: relative; min-height: 122px; height: auto;' $'  grid-auto-rows: 122px; gap: 12px;|||position: relative; min-height: 0; height: 122px;' "$V41P1"
+prouver $'V41C : toucher une tuile change ses lignes' web/public/plateforme/caisse.css \
+  $'.ct-tuiles .cs-art:active { transform: scale(.98); }' $'.ct-tuiles .cs-art.dans .cs-art-nom { padding-inline-end: 34px; }' "$V41P1"
+prouver $'V41D : sans caissier, le propriétaire n\'a aucun chemin vers l\'équipe' modules/caisse/ecrans/entreprise/caisse.js \
+  $': fermerDIci() ? \'<button class="btn btn-primary" id="cs-vers-equipe">' $': false ? \'<button class="btn btn-primary" id="cs-vers-equipe">' "$V41P1"
+
+# 1.390.397 — un fond mal tapé se corrige (essai S40 ; docs/caisse.md).
+V41P2='la caisse ouverte : Ines corrige sa faute de frappe, sans code'
+V41P3='pris à l'\''autre caisse, ou dans un mois clôturé'
+V41P4='le Z d'\''Ines dit qu'\''il ne manque sans doute rien'
+prouver $'V41E : la base laisse changer un fond sans trace' base/migrations/0294_fond_mal_tape.sql \
+  $'if new.fond is distinct from old.fond and not exists (' $'if false and not exists (' "$V41P2"
+prouver $'V41F : s\'éloigner de ce que SkanFact gardait ne demande personne' serveur/caisse/fond.ts \
+  $'if (absolu(apres - garde) > absolu(avant - garde) && ' $'if (false && ' $'s\'éloigner de ce que SkanFact gardait demande un responsable'
+prouver $'V41G : « mal tapé » s\'accepte quand l\'argent était bien là' serveur/caisse/fond.ts \
+  $'=> v !== 0n && ecart !== 0n && v > 0n !== ecart > 0n && absolu(v + ecart) < absolu(ecart);' $'=> v !== 0n;' $'l\'argent était bien là : le Z tombe juste'
+prouver $'V41H : un fond tapé trop bas, dit mal tapé, sort au mauvais compte' serveur/caisse/fond.ts \
+  $'compte: v > 0n ? \'658\' : \'758\', label: rendre(t(\'caisse.fond.mal_tape\')' $'compte: \'658\', label: rendre(t(\'caisse.fond.mal_tape\')' $'tapé trop bas : le gain s\'annule de même'
+prouver $'V41I : le fond se corrige, la Trésorerie garde le mouvement d\'avant' serveur/caisse/fond.ts \
+  $'neuf = v + apres - avant, entree' $'neuf = v, entree' "$V41P2"
+prouver $'V41J : le Z ne dit pas que son fond a été corrigé' serveur/caisse/routes.ts \
+  $'...(corrections.length ? { fondCorrige: ' $'...(corrections.length > 99 ? { fondCorrige: ' "$V41P2"
+prouver $'V41K : la correction défait l\'argent passé d\'une caisse à l\'autre' serveur/caisse/fond.ts \
+  $'const caisse = m && tiroir ? await autreCaisse(tx, ent, m.contenu, tiroir) : null;' $'const caisse = null as string | null;' "$V41P3"
+prouver $'V41L : « mal tapé » change un mois clôturé' serveur/caisse/fond.ts \
+  $'  await refuserLeClos(tx, ent, [texte(m.contenu.date)]);\n' $'' "$V41P3"
+prouver $'V41M : le Z accuse d\'un manque que l\'ouverture explique' modules/socle/moteur/core-2.js \
+  $'&& Math.abs(reste) < Math.min(1, Math.abs(v) / 2) ? {' $'&& Math.abs(reste) < 0 ? {' "$V41P4"
+prouver $'V41N : le comptoir ne demande pas le code qu\'il faut' modules/caisse/ecrans/entreprise/caisse.js \
+  $'await dessinerResponsable($(\'#rd-responsable\', root), \'Cette correction\');' $'await null;' "$V41P4"
+prouver $'V41O : corrigé, le fond d\'avant reste dans la Trésorerie de la page' modules/caisse/pont/entreprise.js \
+  $'    if (r.mouvement) tenirLesMouvements([r.mouvement]);\n' $'' "$V41P4"
+
+# 1.390.397 — un gros écart se recompte avant de fermer (revue UE2 ; docs/caisse.md).
+V41P6='demandé une fois, sans montant ni sens ; recompté juste'
+V41P7='la question ne revient pas : un autre compte ferme, même faux'
+V41P8='on lui propose de recompter, une fois ; Salma lit le premier compte'
+prouver $'V41T : la question revient à chaque compte, et dit s\'il est juste' serveur/caisse/recompte.ts \
+  $'if (deja) return BigInt(deja.compte) === compte;' $'if (deja) return grosEcart(tx, ent, chiffres);' "$V41P7"
+prouver $'V41U : la question dit de combien' serveur/caisse/routes.ts \
+  $'return { corps: { aRecompter: true } };' $'return { corps: { aRecompter: true, ecart: juge.ecart } };' "$V41P6"
+prouver $'V41V : le premier compte se perd' serveur/caisse/recompte.ts \
+  $'  await tx.query(\'insert into caisse.recompte (session, entreprise, compte, compte_par) values ($1, $2, $3, socle.moi())\', [session, ent, compte.toString()]);\n  return true;' $'  return true;' "$V41P6"
+prouver $'V41W : qui a compté lit le premier compte de chacun' serveur/caisse/recompte.ts \
+  $'  if (responsable) {\n' $'  if (sessions.length) {\n' "$V41P6"
+prouver $'V41X : un autre caissier explique l\'écart' serveur/caisse/recompte.ts \
+  $'and ($3 or fermee_par = socle.moi()) for update' $'and ($3 or true) for update' "$V41P7"
+prouver $'V41Y : recompter un écart que l\'ouverture explique' modules/socle/moteur/core-2.js \
+  $'>= des && !fondSansDouteMalTape(z);' $'>= des;' $'le fond tapé 90 de trop, et 90 de moins au Z'
+prouver $'V41Z : cinq dinars, une coupure entière, ne se recomptent pas' modules/socle/moteur/core-2.js \
+  $'Math.abs(Number(z.ecart) || 0) >= des &&' $'Math.abs(Number(z.ecart) || 0) > des &&' $'« Fermer quand même » ferme avec le même compte'
+prouver $'V41ZA : l\'écart qui fait recompter se change par qui tient la caisse' base/migrations/0295_recompter_un_gros_ecart.sql \
+  $'  if coalesce(nullif(new.contenu -> \'caisseRecompterDes\'' $'  if false and coalesce(nullif(new.contenu -> \'caisseRecompterDes\'' $'l\'écart se règle par le propriétaire ou un administrateur ; zéro : jamais'
+prouver $'V41ZB : Entrée ferme la caisse depuis « Fermer quand même »' modules/caisse/ecrans/entreprise/caisse.js \
+  $'        $(\'#rz-fermer\', root).onkeydown = e => { if (e.key === \'Enter\') e.preventDefault(); };\n' $'' "$V41P8"
+prouver $'V41ZC : l\'écart reste, et personne ne demande pourquoi' modules/caisse/ecrans/entreprise/caisse.js \
+  $'const aExpliquer = !!z.motifAttendu && ' $'const aExpliquer = false && ' "$V41P8"
+prouver $'V41ZD : « Fermer quand même » repose la question' modules/caisse/ecrans/entreprise/caisse.js \
+  $'          c.recompte = { session };\n' $'' "$V41P8"
+
+# 1.390.397 — la relecture de la version : le timbre autour d'une mise à jour, le bon nom, le bouton du commercial (docs/caisse.md).
+V41P9='imprimé sans réseau, un ticket passe avec le timbre de son papier'
+V41P10='un client exonéré laisse la place à un autre nom, qui doit le timbre'
+prouver $'V41ZE : un ticket imprimé sans timbre se refuse au retour, et retient les suivants' serveur/v10/dossier.ts \
+  $'doc.export === true || sansTimbreImprime ? {' $'doc.export === true ? {' "$V41P9"
+prouver $'V41ZF : un ticket imprimé au tarif d\'avant se refuse' serveur/v10/dossier.ts \
+  $'  return avant ? { regle: avant } : null;' $'  return avant ? null : null;' "$V41P9"
+prouver $'V41ZG : une page qui n\'a pas le bon timbre ne sait pas quoi faire' serveur/v10/dossier.ts \
+  $'  if (ticket && !options.horsLigne && demande.netAPayer !== null && serveur !== demande.netAPayer && r.devise' $'  if (false && demande.netAPayer !== null && r.devise' "$V41P9"
+prouver $'V41ZH : tout écart au comptoir passe pour un timbre à relire' serveur/v10/dossier.ts \
+  $'surLePapier !== r.totaux.timbre\n    && demande.netAPayer === versTexte(r.totaux.netAPayer - r.totaux.timbre + surLePapier, 3))' $'true)' "$V41P9"
+prouver $'V41ZI : l\'exonération du client d\'avant reste au nom du suivant' modules/caisse/ecrans/entreprise/facture-ticket.js \
+  $'({ ...p, client: null, ...p.sansFiche })' $'({ ...p, client: null })' "$V41P10"
+prouver $'V41ZJ : une fiche à carte d\'identité disparaît sous « Une entreprise »' modules/caisse/ecrans/entreprise/facture-ticket.js \
+  $'if (r.client && !r.surLeCompte) sorte = ' $'if (false) sorte = ' "$V41P10"
+prouver $'V41ZK : le bouton de la facture suit le droit d\'encaisser' modules/socle/ecrans/entreprise/app-1.js \
+  $'bridge.droitsDossier().facturerTicket ?' $'bridge.droitsDossier().caisse ?' "$V41P10"
+prouver $'V41ZL : le serveur ne dit pas qui fait la facture d\'un ticket' serveur/v10/droits.ts \
+  $'permet(roles, \'caisse.ticket.facturer\', true),' $'permet(roles, \'caisse.ticket.encaisser\', true),' $'un commercial fait la facture sans tenir de caisse'
+
 # 1.390.396 — « Au kilomètre » : le total d'une pièce enregistrée passait à la suivante (docs/cabinet.md).
 prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total du précédent' modules/socle/ecrans/cabinet/app-2.js \
   $'c.addEventListener(\'input\', () => { ligneJm[k] = c.value; if (!c.isConnected) return;' \
   $'c.addEventListener(\'input\', () => { jmSx()[k] = c.value;' \
   $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
+prouver $'V41ZM : une page d\'avant ferme la caisse sur un moteur qui ne connaît pas le nouveau Z' modules/caisse/ecrans/entreprise/caisse.js \
+  $'if (typeof o.C.grosEcart !== \'function\') {' $'if (typeof o.C.factureDuTicket !== \'function\') {' $'le nouvel écran de la caisse sur un moteur d\'avant'
+
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

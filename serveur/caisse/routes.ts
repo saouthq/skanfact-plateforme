@@ -23,7 +23,8 @@ import { codeDuResponsable, routeRetour } from './retour.ts';
 import { routeRetrouver } from './retrouver.ts';
 import { routePhotos } from './photos.ts';
 import { routeNouveautes } from './nouveautes.ts';
-import { fondsAPreciser, noterLeFond, routeFond, soldesDesTiroirs } from './fond.ts';
+import { fondDeLaSession, fondsAPreciser, noterLeFond, routeCorriger, routeFond, soldesDesTiroirs } from './fond.ts';
+import { aCoteDesZ, aRecompter, grosEcart, routeMotifEcart } from './recompte.ts';
 import { routesCompte } from './compte.ts';
 import { routesBon } from './bon.ts';
 import { routesFidelite } from './fidelite.ts';
@@ -36,6 +37,8 @@ import { motif, rendre, t } from '../../textes/index.ts';
 import './textes.ts';
 
 const montant = z.string().trim().min(1).max(30);
+// (1.390.397) Un Z ne se réécrit pas : que son fond était mal tapé, dit après lui, se lit à côté (qui, et quel jour).
+const MAL_TAPE = `select d.contenu->'malTape' from socle.dossier_v10 d where d.entreprise = s.entreprise and d.collection = 'movements' and d.cle = 'fond-' || s.id`;
 
 // La devise de l'entreprise et ses décimales : la caisse compte dans la devise de l'entreprise.
 async function deviseDe(tx: Transaction, entreprise: string) {
@@ -107,19 +110,23 @@ async function calculerZ(tx: Transaction, session: string, fond: bigint) {
 }
 
 // Les chiffres d'une session en texte, comme le Z les garde et comme le relevé en cours de journée (X) les montre.
-async function chiffresDeLaSession(tx: Transaction, session: string, fond: bigint, devise: string, decimales: number) {
+async function chiffresDeLaSession(tx: Transaction, ent: string, session: string, compte: string | null, fond: bigint, devise: string, decimales: number) {
   const z0 = await calculerZ(tx, session, fond);
   const texte = (n: bigint) => versTexte(n, decimales);
   // (1.390.369) Les gestes du tiroir, un par un : la somme des mouvements ne disait ni quoi, ni qui, ni les ouvertures sans vente.
   const gestes = (await gestesDuTiroir(tx, session)).map((g) => ({ nature: g.nature, ...(g.montant === null ? {} : { montant: texte(BigInt(g.montant)) }),
     motif: g.motif, ...(g.mode ? { mode: g.mode } : {}), qui: g.qui, ...(g.approuve ? { approuvePar: g.approuve } : {}), le: g.le }));
+  // (1.390.397) Le fond : ce que l'ouverture avait trouvé de plus ou de moins (le Z y reconnaît un fond mal tapé), et ses corrections.
+  const { ecart, corrections } = await fondDeLaSession(tx, ent, session, await compteDuTiroir(tx, ent, compte), decimales);
+  const ouverture: { fondEcart?: string; fondCorrige?: Record<string, unknown>[] } = { ...(ecart ? { fondEcart: texte(ecart) } : {}),
+    ...(corrections.length ? { fondCorrige: corrections.map((c) => ({ avant: texte(BigInt(c.avant)), apres: texte(BigInt(c.apres)), qui: c.qui, ...(c.approuve ? { approuvePar: c.approuve } : {}), le: c.le })) } : {}) };
   return { attendu: z0.attendu, chiffres: { devise, nombre: z0.nombre, premier: z0.premier, dernier: z0.dernier, total: texte(z0.total), tva: texte(z0.tva),
     parMode: Object.fromEntries(Object.entries(z0.parMode).map(([k, v]) => [k, texte(v)])),
     rendu: Object.fromEntries(Object.entries(z0.rendu).map(([k, v]) => [k, texte(v)])), retours: z0.retours,
     avoirs: z0.avoirs.map((a) => ({ numero: a.numero, ticket: a.ticket, montant: texte(a.montant) })),
     retoursTtc: texte(z0.retoursTtc), net: texte(z0.net), tvaNette: texte(z0.tvaNette), sorties: texte(z0.sorties),
     ...(z0.autresSorties ? { autresSorties: texte(z0.autresSorties) } : {}), ...(z0.autresEntrees ? { autresEntrees: texte(z0.autresEntrees) } : {}),
-    ...(z0.bons.nombre ? { bons: { nombre: z0.bons.nombre, montant: texte(BigInt(z0.bons.montant)) } } : {}), ...(z0.credit ? { surCompte: texte(z0.credit) } : {}), ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond) } };
+    ...(z0.bons.nombre ? { bons: { nombre: z0.bons.nombre, montant: texte(BigInt(z0.bons.montant)) } } : {}), ...(z0.credit ? { surCompte: texte(z0.credit) } : {}), ...(gestes.length ? { tiroir: gestes } : {}), fond: texte(fond), ...ouverture } };
 }
 
 // Ce que le poste qui tient la caisse doit savoir pour numéroter et chaîner sans réseau (brique 120 ; docs/caisse.md,
@@ -170,8 +177,8 @@ export function routesCaisse(): Route<never>[] {
       const { devise, decimales } = await deviseDe(tx, ent);
       const s = await sessionOuverte(tx, ent, qui.appareil);
       const caisses = await lesCaisses(tx, ent, qui.appareil, decimales);
-      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi from caisse.session where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
-        { z: { compte?: string }; fermee_le: Date; a_moi: boolean } | undefined;
+      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi, (${MAL_TAPE}) "malTape" from caisse.session s where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
+        { z: { compte?: string }; fermee_le: Date; a_moi: boolean; malTape: unknown } | undefined;
       // Les alertes de caisse (brique 120) : pour le propriétaire et l'administrateur, les plus récentes d'abord.
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
       const alertes = responsable ? (await tx.query(`select nature, numero_poste "numeroPoste", numero_serie "numeroSerie", detail, cree_le "le"
@@ -183,7 +190,7 @@ export function routesCaisse(): Route<never>[] {
       return { corps: { devise, decimales, posteDeCaisse, moi, caisses, ...(fonds.length ? { fonds } : {}),
         session: s ? { id: s.id, caisse: s.caisse, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
         // (1.390.390) Le Z entier à qui le lit (`GET /caisse/z`) : le sien, ou un responsable. Aux autres, ce qui a été compté, et quand.
-        dernierZ: dernier ? { ...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null }), fermeeLe: dernier.fermee_le } : null,
+        dernierZ: dernier ? { ...(responsable || dernier.a_moi ? { ...dernier.z, ...(dernier.malTape ? { fondMalTape: dernier.malTape } : {}) } : { compte: dernier.z.compte ?? null }), fermeeLe: dernier.fermee_le } : null,
         numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent, qui.appareil) : null, alertes } };
     },
   });
@@ -282,7 +289,8 @@ export function routesCaisse(): Route<never>[] {
   // doit tomber sur le total compté, et le Z le garde.
   ajouter({
     methode: 'POST', chemin: '/entreprises/:entreprise/caisse/fermer', geste: 'caisse.session.fermer',
-    corps: z.object({ session: z.uuid().optional(), compte: montant, comptage: z.array(z.object({ valeur: montant, nombre: z.number().int().min(1).max(99_999) })).max(30).optional() }),
+    // (1.390.397) `recompte` : « demander » d'un écran qui sait poser la question, « fait » une fois posée. Un écran d'avant ferme sans elle.
+    corps: z.object({ session: z.uuid().optional(), compte: montant, comptage: z.array(z.object({ valeur: montant, nombre: z.number().int().min(1).max(99_999) })).max(30).optional(), recompte: z.enum(['demander', 'fait']).optional() }),
     traiter: async ({ params, corps, qui }, tx) => {
       if (!tx || !qui) throw new Error('transaction attendue');
       const ent = params.entreprise ?? '';
@@ -303,20 +311,24 @@ export function routesCaisse(): Route<never>[] {
       if (s.appareil !== qui.appareil && !responsable) throw new Refus('caisse.fermer_ailleurs', { valeurs: { appareil: s.appareil_nom } });
       await tx.query(`select 1 from caisse.session where id = $1 for update`, [s.id]);
       const fond = BigInt(s.fond);
-      const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, fond, devise, decimales);
+      const { attendu, chiffres } = await chiffresDeLaSession(tx, ent, s.id, s.compte, fond, devise, decimales);
       const texte = (n: bigint) => versTexte(n, decimales);
+      // (1.390.397, UE2) Un gros écart se recompte avant de fermer : une fois, et rien n'en dit le montant ni le sens.
+      const juge = { ecart: texte(compte - attendu), ...(chiffres.fondEcart ? { fondEcart: chiffres.fondEcart } : {}) };
+      if (corps.recompte === 'demander' && await aRecompter(tx, ent, s.id, compte, juge)) return { corps: { aRecompter: true } };
       // (Brique 126) Le Z dit aussi qui l'a fermé, et quand : relu ou imprimé plus tard, il se suffit.
       const fermeeLe = new Date();
       const fermePar = String((await tx.query('select nom from socle.utilisateur where id = socle.moi()')).rows[0]?.nom ?? '');
       const toutes = await caissesActives(tx, ent);
-      const z = { ...chiffres, ...(toutes.length > 1 ? { caisse: toutes.find((k) => k.id === s.caisse)?.nom ?? '' } : {}), attendu: texte(attendu), compte: texte(compte), ecart: texte(compte - attendu),
+      const z = { ...chiffres, ...(toutes.length > 1 ? { caisse: toutes.find((k) => k.id === s.caisse)?.nom ?? '' } : {}), attendu: texte(attendu), compte: texte(compte), ecart: juge.ecart,
         ...(comptage.length ? { comptage: comptage.map((c) => ({ valeur: texte(c.valeur), nombre: c.nombre, total: texte(c.total) })) } : {}),
         ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, fermeeLe, fermePar };
       await tx.query(`update caisse.session set fermee_par = socle.moi(), fermee_le = $6, compte = $2, attendu = $3, ecart = $4, z = $5 where id = $1`,
         [s.id, compte.toString(), attendu.toString(), (compte - attendu).toString(), JSON.stringify(z), fermeeLe]);
       await tracer(tx, ent, 'caisse.session.fermer', { type: 'session_caisse', id: s.id }, null, { compte: z.compte, attendu: z.attendu, ecart: z.ecart, nombre: z.nombre });
       const mouvement = await noterEcartDuZ(tx, ent, qui.utilisateur, s.id, s.compte, compte - attendu, decimales);
-      return { corps: { z, ...(mouvement ? { mouvement } : {}) } };
+      const cote = (await aCoteDesZ(tx, [s.id], responsable, decimales)).get(s.id);
+      return { corps: { z: { ...z, ...cote }, ...(mouvement ? { mouvement } : {}), ...(await grosEcart(tx, ent, juge) ? { motifAttendu: true } : {}) } };
     },
   });
 
@@ -330,13 +342,13 @@ export function routesCaisse(): Route<never>[] {
       const s = await sessionOuverte(tx, ent, qui.appareil);
       if (!s) throw new Refus('caisse.x_fermee');
       const { devise, decimales } = await deviseDe(tx, ent);
-      const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, BigInt(s.fond), devise, decimales);
+      const { attendu, chiffres } = await chiffresDeLaSession(tx, ent, s.id, s.compte, BigInt(s.fond), devise, decimales);
       const roles = await mesRoles(tx, ent);
       const responsable = roles.includes('proprietaire') || roles.includes('administrateur');
       // (1.390.386, S6) Qui tient la caisse compte son tiroir sans voir ce qu'il devrait contenir : son relevé dit ses tickets et ses
       // gestes, aucun total (le fond et les espèces donnaient la somme). La comptabilité et la lecture, qui ne comptent rien, gardent tout.
-      const { nombre, premier, dernier, fond, tiroir } = chiffres;
-      const vus = responsable || !roles.includes('caissier') ? chiffres : { devise, nombre, premier, dernier, fond, ...(tiroir ? { tiroir } : {}) };
+      const { nombre, premier, dernier, fond, fondCorrige, tiroir } = chiffres;
+      const vus = responsable || !roles.includes('caissier') ? chiffres : { devise, nombre, premier, dernier, fond, ...(fondCorrige ? { fondCorrige } : {}), ...(tiroir ? { tiroir } : {}) };
       return { corps: { x: { ...vus, enCours: true, ...(responsable ? { attendu: versTexte(attendu, decimales) } : {}),
         ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, releveLe: new Date() } } };
     },
@@ -369,12 +381,13 @@ export function routesCaisse(): Route<never>[] {
       // L'instant de fermeture du dernier Z lu ; illisible, on repart du début.
       const avant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/.test(query.avant ?? '') ? query.avant : null;
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
-      const lignes = (await tx.query(`select s.z, s.fermee_le, u.nom ferme_par from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
+      const lignes = (await tx.query(`select s.id, s.z, s.fermee_le, (${MAL_TAPE}) "malTape", u.nom ferme_par from caisse.session s join socle.utilisateur u on u.id = s.fermee_par
          where s.entreprise = $1 and s.fermee_le is not null and ($2::timestamptz is null or s.fermee_le < $2)
            and ($3 or s.ouverte_par = socle.moi())
-         order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable])).rows as { z: Record<string, unknown>; fermee_le: Date; ferme_par: string }[];
+         order by s.fermee_le desc limit ${PAGE_Z + 1}`, [ent, avant, responsable])).rows as { id: string; z: Record<string, unknown>; fermee_le: Date; malTape: unknown; ferme_par: string }[];
       const page = lignes.slice(0, PAGE_Z);
-      return { corps: { z: page.map((l) => ({ ...l.z, fermeeLe: l.fermee_le, fermePar: l.ferme_par })),
+      const cote = await aCoteDesZ(tx, page.map((l) => l.id), responsable, (await deviseDe(tx, ent)).decimales);
+      return { corps: { z: page.map((l) => ({ ...l.z, ...cote.get(l.id), session: l.id, ...(l.malTape ? { fondMalTape: l.malTape } : {}), fermeeLe: l.fermee_le, fermePar: l.ferme_par })),
         suite: lignes.length > PAGE_Z ? page[page.length - 1]?.fermee_le.toISOString() ?? null : null } };
     },
   });
@@ -475,7 +488,7 @@ export function routesCaisse(): Route<never>[] {
   routes.push(routeRetrouver());
   routes.push(routePhotos());
   routes.push(routeNouveautes());
-  routes.push(routeFond({ deviseDe }));
+  routes.push(routeFond({ deviseDe }), routeCorriger({ deviseDe, sessionOuverte, lireMontant }), routeMotifEcart());
   routes.push(...routesCaisses());
   routes.push(...routesFidelite());
   routes.push(...routesBon({ deviseDe, estResponsable: async (tx, ent) => Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r) }));

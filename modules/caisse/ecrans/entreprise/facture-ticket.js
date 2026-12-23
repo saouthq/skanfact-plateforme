@@ -111,13 +111,13 @@ window.SkanFactureTicket = function (o) {
             ${manque.length ? `<p class="small ft-manque">Il manque ${manque.includes('matricule') && manque.includes('adresse') ? 'son matricule et son adresse' : manque.includes('matricule') ? 'son matricule' : 'son adresse'}. Tape-${manque.length > 1 ? 'les : ils seront gardés' : manque[0] === 'adresse' ? 'la : elle sera gardée' : 'le : il sera gardé'} sur sa fiche.</p><div class="grid-2">${manque.includes('matricule') ? champ('matricule', 'Matricule fiscal', garde.matricule, 'obligatoire') : ''}${manque.includes('adresse') ? champ('adresse', 'Adresse', garde.adresse, 'obligatoire large') : ''}</div>` : ''}`
           : sorte === 'entreprise' && !neuve ? ''
             : `<div class="grid-2">${champ('nom', sorte === 'entreprise' ? 'Raison sociale' : 'Son nom', garde.nom, 'obligatoire')}${sorte === 'entreprise' ? champ('matricule', 'Matricule fiscal', garde.matricule, 'obligatoire') : champ('cin', 'CIN (facultatif)', '')}${champ('adresse', 'Adresse', garde.adresse, 'obligatoire large')}</div>`}`;
-        if (sorte === 'entreprise' && !p.surLeCompte) bindCombo($('.combo', $('#ft-client', root)), { items: items(), onPick: v => { neuve = false; if (v) void relire({ client: v }); }, onAdd: () => { neuve = true; p = { ...p, client: null }; dessinerClient(); const n = $('#ft-client [name=nom]', root); if (n) n.focus(); } });
+        if (sorte === 'entreprise' && !p.surLeCompte) bindCombo($('.combo', $('#ft-client', root)), { items: items(), onPick: v => { neuve = false; if (v) void relire({ client: v }); }, onAdd: () => { neuve = true; p = aUnAutreNom(); dessiner(); const n = $('#ft-client [name=nom]', root); if (n) n.focus(); } });
         // Un matricule déjà connu : c'est sa fiche, sous son nom, qu'on prend ; dit avant la facture, qui ne changera plus.
         const mf = $('#ft-client [name=matricule]', root);
         if (mf && neuve) mf.onchange = async () => {
           if (!mf.value.trim()) return;
           const r = await bridge.preparerFacture(doc.id, { matricule: mf.value.trim() }).catch(() => null);
-          if (r && r.client && neuve) { neuve = false; p = r; dessiner(); dire(''); toast(`Ce matricule est celui de « ${r.client.nom} », déjà dans tes clients : la facture est à ce nom.`); }
+          if (r && r.client && neuve) { prendre(r); dire(''); toast(`Ce matricule est celui de « ${r.client.nom} », déjà dans tes clients : la facture est à ce nom.`); }
         };
       };
       const mode = () => { const x = $('input[name="ft-mode"]:checked', root); return x ? x.value : ''; };
@@ -138,10 +138,23 @@ window.SkanFactureTicket = function (o) {
         $('#ft-ok', root).textContent = du ? `Encaisser ${argent(p.aEncaisser)} et faire la facture` : 'Faire la facture';
       };
       const dessiner = () => { dessinerClient(); dessinerTimbre(); dessinerRecap(); };
-      const relire = async x => { try { const r = await bridge.preparerFacture(doc.id, x); if (r.facture) { close(); montrer(r.facture); return; } p = r; pris = x.client || ''; dire(''); dessiner(); } catch (e) { dire(majuscule(plainError(e))); } };
+      // (1.390.397) Le nom change : l'exonération du client d'avant ne reste pas (« Rien à encaisser », et le serveur refusait).
+      const aUnAutreNom = () => ({ ...p, client: null, ...p.sansFiche });
+      // La fiche choisie, dans la case où elle se lit : une carte d'identité est celle d'un particulier. Elle disparaissait sous « Une entreprise ».
+      const prendre = r => {
+        const change = sorte === 'entreprise' && !!r.client && r.client.personne && !r.surLeCompte;
+        p = r; neuve = false; pris = r.client ? r.client.cle : '';
+        if (r.client && !r.surLeCompte) sorte = r.client.personne ? 'particulier' : 'entreprise';
+        $$('input[name="ft-sorte"]', root).forEach(x => { x.checked = x.value === sorte; });
+        dessiner();
+        if (!change) return;
+        toast(`« ${r.client.nom} » a une carte d'identité : sa facture est celle d'un particulier.`);
+        ($('#ft-client input, #ft-client textarea', root) || $('#ft-ok', root)).focus(); // la liste vient de partir, le curseur avec
+      };
+      const relire = async x => { try { const r = await bridge.preparerFacture(doc.id, x); if (r.facture) { close(); montrer(r.facture); return; } dire(''); prendre(r); } catch (e) { dire(majuscule(plainError(e))); } };
       $$('input[name="ft-sorte"]', root).forEach(x => {
         x.checked = x.value === sorte;
-        x.onchange = () => { sorte = x.value; neuve = false; if (p.client && p.client.personne !== (sorte === 'particulier') && pris !== p.client.cle) p = { ...p, client: null }; dire(''); dessiner(); const n = $(sorte === 'entreprise' ? '#ft-client .combo-btn' : '#ft-client [name=nom]', root); if (n) n.focus(); };
+        x.onchange = () => { sorte = x.value; neuve = false; if (p.client && (sorte === 'entreprise' ? p.client.personne : !p.client.personne && pris !== p.client.cle)) p = aUnAutreNom(); dire(''); dessiner(); const n = $(sorte === 'entreprise' ? '#ft-client .combo-btn' : '#ft-client [name=nom]', root); if (n) n.focus(); };
       });
       $('[data-close]', root).onclick = close;
       dessiner();
@@ -183,7 +196,7 @@ window.SkanFactureTicket = function (o) {
           dire(e && e.horsLigne ? 'Sans réseau, la facture ne peut pas prendre son numéro. Le ticket suffit en attendant : fais-la dès le retour du réseau.' : majuscule(plainError(e)));
           const bouton = String((e && e.bouton) || '');
           if (bouton.startsWith('champ:')) montrerChamp(bouton.slice(6));
-          if (bouton.startsWith('client:')) void relire({ client: bouton.slice(7) }).then(() => { neuve = false; sorte = 'entreprise'; dessiner(); });
+          if (bouton.startsWith('client:')) void relire({ client: bouton.slice(7) });
         }
       };
     });

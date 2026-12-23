@@ -81,6 +81,7 @@ export const POLITIQUE_LECTURE_SEULE: Record<string, Politique> = {
   'caisse.tiroir': 'ouvert',
   'caisse.caisses.gerer': 'ouvert',
   'caisse.fond.preciser': 'ouvert',
+  'caisse.fond.corriger': 'ouvert',
   'caisse.accord.demander': 'ouvert',
   'caisse.client.creer': 'ouvert',
   // Encaisser ce qu'un client doit déjà : comme noter un paiement sur une facture.

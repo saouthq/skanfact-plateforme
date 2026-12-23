@@ -170,7 +170,7 @@ type Calcul = { devise: Devise; totaux: TotauxPiece; timbre: RegleLue | null; ti
 // date se dit « non renseigné » : il n'est jamais inventé (R12).
 // (1.390.392) `ticket` : un ticket de caisse a son propre tarif (`timbre.ticket`), et seulement si l'entreprise l'a allumé ; inconnu,
 // il vaut zéro et la vente se fait.
-async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[], ticket = false): Promise<Calcul> {
+async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[], ticket = false, imprime?: RegleLue): Promise<Calcul> {
   const devise = await deviseDe(tx, p.devise);
   const piece: Piece = {
     type: p.type, devise, cours: p.cours ?? undefined, tauxRemise: p.taux_remise, tauxRetenue: p.taux_retenue,
@@ -183,7 +183,7 @@ async function calculer(tx: Transaction, p: PieceLue, lignes: LignePieceLue[], t
       ...(estNature(l.nature) ? { nature: l.nature } : {}) })),
   };
   const applique = timbreApplique(piece);
-  const timbre = !applique ? null : ticket ? await regle(tx, p.entreprise, 'timbre.ticket', p.date_piece)
+  const timbre = !applique ? null : imprime ? imprime : ticket ? await regle(tx, p.entreprise, 'timbre.ticket', p.date_piece)
     : (p.reprend ? await timbreDeFactureSurLeTicket(tx, p.entreprise, p.reprend) : null) ?? await regle(tx, p.entreprise, 'timbre.facture', p.date_piece);
   if (timbre) piece.timbre = BigInt(timbre.valeur as string | number);
   // (1.155.0) Le seuil de la retenue, à la date de la pièce ; inconnu, il n'y a pas de seuil (la règle qui ne fait rien).
@@ -263,7 +263,8 @@ export async function relirePourChaine(tx: Transaction, entreprise: string, id: 
 // `serieVoulue` : la série où numéroter (celle de la v10, « FAC ») ; sans elle, la première série légale.
 // (1.390.392) `options` : un ticket de caisse prend son timbre à lui (`timbreDuTicket`) ; la facture d'un ticket au nom d'un particulier
 // sans fiche scelle le nom et l'adresse tapés (`client`) ; `copie`, ce que la pièce scelle en plus (le ticket, sa facture).
-type OptionsEmission = { timbreDuTicket?: boolean; client?: { raisonSociale: string; identifiant: string | null; typeIdentifiant: string | null; adresse: string | null; pays: string }; copie?: Record<string, unknown> };
+// (1.390.397) `timbreImprime` : la règle du timbre qu'un ticket déjà imprimé porte, quand celle du jour n'est plus la sienne.
+type OptionsEmission = { timbreDuTicket?: boolean; timbreImprime?: RegleLue | undefined; client?: { raisonSociale: string; identifiant: string | null; typeIdentifiant: string | null; adresse: string | null; pays: string }; copie?: Record<string, unknown> };
 export async function emettre(tx: Transaction, utilisateur: string, entreprise: string, id: string, serieVoulue?: string, options: OptionsEmission = {}) {
   const db = requetes(tx);
   // 1. Les contrôles, tous, avant de prendre quoi que ce soit.
@@ -287,7 +288,7 @@ export async function emettre(tx: Transaction, utilisateur: string, entreprise: 
     throw new Refus('ventes.taux_tva_inconnu', { valeurs: { taux: enPourcent(inconnue.taux_tva), ligne: inconnue.designation, admis: TAUX_TVA_ADMIS.map(enPourcent).join(', ') } });
   }
   if (p.taux_retenue > TAUX_RETENUE_MAX) throw new Refus('ventes.taux_retenue_inconnu', { valeurs: { taux: enPourcent(p.taux_retenue), max: enPourcent(TAUX_RETENUE_MAX) } });
-  const calcul = await calculer(tx, p, lignes, options.timbreDuTicket === true);
+  const calcul = await calculer(tx, p, lignes, options.timbreDuTicket === true, options.timbreImprime);
   const t = calcul.totaux;
   // Un montant négatif ne se scelle pas (1.80.0, recette du 20/10/2026) : un avoir de « −16,660 DT » — la ligne de l'acompte
   // déduit plus que la ligne corrigée — AUGMENTAIT la dette du client sous le nom d'un avoir ; une facture négative est un

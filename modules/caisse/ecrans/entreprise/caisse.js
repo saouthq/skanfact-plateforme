@@ -5,11 +5,12 @@
 window.SkanCaisse = function (o) {
   'use strict';
   // (1.390.396) Cet écran est plus neuf que la page restée ouverte pendant une mise en ligne : ses gestes appelleraient un moteur qui
-  // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit.
-  if (typeof o.C.factureDuTicket !== 'function') {
+  // ne les connaît pas, et rien ne bougerait. La page se recharge une fois, là où l'on allait ; déjà fait, elle le dit. (1.390.397) On regarde
+  // la dernière fonction du moteur que cet écran appelle.
+  if (typeof o.C.grosEcart !== 'function') {
     // Une saisie en cours (`onbeforeunload`, posé par le pont) ne se recharge pas dans le dos de la personne : la phrase, et on continue.
     let deja = !!window.onbeforeunload;
-    try { deja = deja || sessionStorage.getItem('skanfact.version_caisse') === '1'; if (!deja) sessionStorage.setItem('skanfact.version_caisse', '1'); } catch (_) { deja = true; }
+    try { deja = deja || sessionStorage.getItem('skanfact.version_caisse') === '1.390.397'; if (!deja) sessionStorage.setItem('skanfact.version_caisse', '1.390.397'); } catch (_) { deja = true; }
     if (!deja) { location.reload(); return new Proxy({}, { get: () => () => undefined }); }
     o.toast('Une version neuve de SkanFact est en ligne : recharge la page avant de continuer.', true);
   }
@@ -627,9 +628,13 @@ window.SkanCaisse = function (o) {
     const nom = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
     // Déjà noté dans la Trésorerie (la recette portée à la banque hier soir, tapée ce matin) : ce mouvement-là, pas un second.
     const deja = f.deja.map(d => [`deja:${d.cle}`, `déjà notés le ${C.fmtDate(d.date)} : ${d.nature === 'virement' ? `${f.entree ? 'virement depuis' : 'versement à'} « ${nom(d.autre)} »` : d.nature === 'apport' ? 'apport du gérant' : 'retrait du gérant'}`]);
+    // (1.390.397, essai S40) 1 210 tapés pour 1 120 : la réponse qui manquait. Le Z a trouvé l'inverse : elle vient en premier.
+    const malTape = f.malTape ? [['mal-tape', `mal tapés à l\'ouverture : le tiroir ${Number(f.garde) ? `contenait ${argentCaisse(f.garde)}` : 'était vide'}`]] : [], origines = originesDuFond(f.entree, f.compte);
+    const rapproche = f.ecartZ ? C.fondSansDouteMalTape({ fondEcart: f.entree ? f.montant : -Number(f.montant), ecart: f.ecartZ }) : null;
     modal(`<h2>${f.entree ? 'D\'où viennent' : 'Où sont allés'} ces ${h(argentCaisse(f.montant))} ?</h2>
       <p class="small">${f.qui === caisseEtat.moi ? 'Tu as' : `${h(f.qui)} a`} ouvert ${plusieurs() ? `« ${h(f.caisse)} »` : 'la caisse'} le ${h(heureCaisse(f.le))} avec ${h(argentCaisse(f.montant))} de ${f.entree ? 'plus' : 'moins'} que ce que SkanFact gardait. Ils sont dans la Trésorerie, sans contrepartie : ta réponse complète ce même mouvement. ${info('cs.fondOuverture')}</p>
-      <label class="field">Ces ${h(argentCaisse(f.montant))} ont été<select id="cs-fond-dit"><option value="">Choisis…</option>${[...deja, ...originesDuFond(f.entree, f.compte)].map(([k, l]) => `<option value="${h(k)}">${h(l)}</option>`).join('')}</select></label>
+      ${f.ecartZ ? `<p class="small" id="cs-fond-au-z"><b>Le Z a trouvé ${h(argentCaisse(Math.abs(Number(f.ecartZ))))} de ${Number(f.ecartZ) < 0 ? 'moins' : 'plus'} que prévu dans le tiroir${rapproche ? '</b> : le fond a sans doute été mal tapé.' : '.</b>'}</p>` : ''}
+      <label class="field">Ces ${h(argentCaisse(f.montant))} ont été<select id="cs-fond-dit"><option value="">Choisis…</option>${[...(f.ecartZ ? malTape : []), ...deja, ...origines, ...(f.ecartZ ? [] : malTape)].map(([k, l]) => `<option value="${h(k)}">${h(l)}</option>`).join('')}</select></label>
       <p class="cs-motif" role="alert" id="cs-fond-refus"></p>
       <div class="modal-actions"><button class="btn" data-close>Plus tard</button><button class="btn btn-primary" id="cs-fond-ok">Enregistrer</button></div>`,
     (root, close) => {
@@ -640,7 +645,7 @@ window.SkanCaisse = function (o) {
         if (!v) { $('#cs-fond-refus', root).textContent = f.entree ? 'Choisis d\'où vient cet argent.' : 'Choisis où cet argent est allé.'; $('#cs-fond-dit', root).focus(); return; }
         b.disabled = true;
         try { await bridge.direLeFond(f.session, v); } catch (e) { b.disabled = false; $('#cs-fond-refus', root).textContent = plainError(e); return; }
-        close(); toast('Noté dans la Trésorerie.'); dessinerSession();
+        close(); toast(v !== 'mal-tape' ? 'Noté dans la Trésorerie.' : f.ecartZ ? 'Noté : la Trésorerie et la comptabilité ne comptent plus cet écart. Le Z garde ses chiffres.' : `Fond corrigé : ${argentCaisse(f.garde)}. Le Z le dira.`); dessinerSession();
       };
     });
   }
@@ -660,6 +665,7 @@ window.SkanCaisse = function (o) {
     $('#cs-menu').innerHTML = [
       ss && (ss.ici || fermerDIci()) ? `<button type="button" role="menuitem" id="cs-fermer">${ss.ici ? 'Fermer la caisse (Z)…' : 'Fermer d\'ici la caisse de cet appareil (Z)…'}</button>` : '',
       ss && ss.ici ? '<button type="button" role="menuitem" id="cs-tiroir-argent">Argent mis ou pris dans le tiroir…</button>' : '',
+      ss && ss.ici ? '<button type="button" role="menuitem" id="cs-fond-corriger">Corriger le fond de caisse…</button>' : '',
       // Sans l'application de bureau, aucun bouton n'ouvre un tiroir : il s'ouvre à la clé, et rien ne se propose.
       ss && ss.ici && bridge.ouvrirTiroir ? '<button type="button" role="menuitem" id="cs-tiroir-ouvrir">Ouvrir le tiroir sans vente…</button>' : '',
       ss && ss.ici && bridge.compteClient ? '<button type="button" role="menuitem" id="cs-dette">Encaisser ce qu\'un client doit…</button>' : '',
@@ -673,6 +679,7 @@ window.SkanCaisse = function (o) {
       '<hr>', '<button type="button" role="menuitem" id="cs-quitter">Quitter la caisse</button>'].filter(Boolean).join('');
     if ($('#cs-fermer')) $('#cs-fermer').onclick = fermerCaisse;
     if ($('#cs-tiroir-argent')) $('#cs-tiroir-argent').onclick = () => argentDuTiroir();
+    if ($('#cs-fond-corriger')) $('#cs-fond-corriger').onclick = corrigerLeFond;
     if ($('#cs-tiroir-ouvrir')) $('#cs-tiroir-ouvrir').onclick = ouvrirSansVente;
     if ($('#cs-dette')) $('#cs-dette').onclick = encaisserUneDette;
     if ($('#cs-bons-menu')) $('#cs-bons-menu').onclick = lesBons;
@@ -713,6 +720,39 @@ window.SkanCaisse = function (o) {
     if (!qui.value) { refus(qui, 'Choisis le responsable présent : c\'est lui qui tape son code.'); return false; }
     if (!/^[0-9]{4}$/.test(code.value)) { refus(code, 'Le code de responsable a 4 chiffres.'); return false; }
     return { utilisateur: qui.value, code: code.value };
+  }
+  // (1.390.397, essai S40) Le fond tapé de travers à l'ouverture, corrigé la caisse ouverte. Le serveur dit s'il y faut un code : s'éloigner
+  // de ce que SkanFact gardait ferait passer un manque du jour pour un manque d'hier.
+  function corrigerLeFond() {
+    const ss = caisseEtat.session;
+    modal(`<h2>Corriger le fond de caisse</h2>
+      <p>${ss.qui === caisseEtat.moi ? 'Tu as' : `${h(ss.qui)} a`} ouvert ${plusieurs() ? `« ${h((laCaisse() || {}).nom)} »` : 'la caisse'} avec <b>${h(argentCaisse(ss.fond))}</b>. Tape ce que le tiroir contenait vraiment à ce moment-là, sans les ventes ni l'argent mis ou pris depuis.</p>
+      <label class="field">${lbl(`Fond à l'ouverture (${h(C.normCurrency(company().currency))})`, 'cs.fondCorriger')}<input type="text" inputmode="decimal" class="num" id="fc-fond" autocomplete="off"></label>
+      <div class="grid-2 mt" id="rd-responsable"></div>
+      <p class="small muted">Le Z gardera l'ancien montant, le nouveau, l'heure et ton nom.</p>
+      <p class="small warn-text" role="alert" id="fc-refus"></p>
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="fc-ok">Corriger le fond</button></div>`,
+      (root, close) => {
+        $('[data-close]', root).onclick = close;
+        const corriger = async () => {
+          const champ = $('#fc-fond', root), b = $('#fc-ok', root), dire = t => { $('#fc-refus', root).textContent = t; };
+          if (!champ.value.trim()) return refus(champ, 'Tape ce que le tiroir contenait à l\'ouverture.');
+          const responsable = $('#rd-responsable', root).children.length ? accordTape(root) : undefined;
+          if (responsable === false) return;
+          b.disabled = true; dire('');
+          try {
+            const r = await bridge.corrigerLeFond(champ.value.trim(), responsable);
+            close(); toast(`Fond corrigé : ${argentCaisse(r.fond)}. Le Z le dira.`); dessinerSession();
+          } catch (e) {
+            b.disabled = false; dire(plainError(e));
+            if (String((e && e.bouton) || '') === 'caisse.responsable') await dessinerResponsable($('#rd-responsable', root), 'Cette correction');
+            if ($('#rd-code', root)) { $('#rd-code', root).value = ''; $('#rd-code', root).focus(); }
+          }
+        };
+        $('#fc-ok', root).onclick = corriger;
+        $('#fc-fond', root).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void corriger(); } };
+        $('#fc-fond', root).focus();
+      });
   }
   function argentDuTiroir() {
     const seul = fermerDIci();
@@ -872,11 +912,14 @@ window.SkanCaisse = function (o) {
       ${sansCode ? `<div class="banner warn" id="cs-sans-code"><span><b>${h((caisseEtat || {}).moi || 'Attention')}, tu n'as pas de code de caisse :</b> sans lui, tu ne pourras pas reprendre la main ici. <button type="button" class="btn btn-sm" id="cs-poser-code">Choisir mon code</button></span></div>` : ''}
       ${liste.length ? `<div class="field" id="cs-caissiers" role="radiogroup" aria-label="Qui prend la caisse">${liste.map((c, i) => `<label class="check"><input type="radio" name="cs-caissier" value="${h(c.id)}"${i === 0 && liste.length === 1 ? ' checked' : ''}> <span>${h(c.nom)}</span></label>`).join('')}</div>
         <label class="field">Ton code de caisse (4 chiffres)<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" class="num" id="cs-code"></label>`
+        // (1.390.397, revue UE23) Le propriétaire lisait comment poser un code qu'il n'a pas à poser : il lui faut quelqu'un à qui passer la main.
+        : fermerDIci() ? '<p class="small warn-text" id="cs-aucun">Personne ne peut encore prendre la main sur ce poste. Invite un caissier dans ton équipe. S\'il y est déjà, demande-lui de choisir son code : connecté avec son mot de passe, page Caisse, menu « ⋯ », « Mon code de caisse… ».</p>'
         : '<p class="small warn-text" id="cs-aucun">Aucun autre caissier n\'a encore posé son code de caisse : chacun le pose depuis la page Caisse, avec « Mon code de caisse… », connecté avec son mot de passe. Pour reprendre la main sans code : quitte la caisse, déconnecte-toi, puis connecte-toi avec ton mot de passe ; la caisse reste ouverte sur ce poste.</p>'}
       <p class="small warn-text" role="alert" id="cs-relais-refus"></p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button>${liste.length ? '<button class="btn btn-primary" id="cs-prendre">Prendre la caisse</button>' : ''}</div>`,
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button>${liste.length ? '<button class="btn btn-primary" id="cs-prendre">Prendre la caisse</button>' : fermerDIci() ? '<button class="btn btn-primary" id="cs-vers-equipe">Ouvrir l\'équipe</button>' : ''}</div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
+        if ($('#cs-vers-equipe', root)) $('#cs-vers-equipe', root).onclick = () => { close(); vers('#/parametres/equipe')(); };
         if ($('#cs-poser-code', root)) $('#cs-poser-code', root).onclick = () => { close(); monCodeDeCaisse(false, changerDeCaissier); };
         if (!liste.length) return;
         const refus = t => { $('#cs-relais-refus', root).textContent = t; };
@@ -930,6 +973,23 @@ window.SkanCaisse = function (o) {
     caisseState.tab = 'vendre'; caisseState.ecran = 'fermeture';
     vers('#/caisse')();
   }
+  // (1.390.397, revue UE2) Un gros écart : « Tu recomptes ? », sans dire ni combien ni dans quel sens. Rend vrai s'il faut recompter. Échap
+  // recompte, et Entrée ne ferme pas la caisse (UE1) : seuls le clic et Espace le font.
+  function demanderDeRecompter() {
+    return new Promise(repondre => {
+      modal(`<h2>Ton compte ne tombe pas juste. Tu recomptes ?</h2>
+        <p>Une coupure oubliée, ou comptée deux fois, cela arrive. SkanFact ne dit ni de combien, ni dans quel sens : compte comme si c'était la première fois. ${info('cs.recompter')}</p>
+        <p class="small muted">La question ne se pose qu'une fois. Ton premier compte est gardé : ${fermerDIci() ? 'tu le liras sur le Z' : `${h(company().managerName || 'la direction')} le lira sur le Z`}.</p>
+        <div class="modal-actions"><button class="btn" id="rz-fermer">Fermer quand même</button><button class="btn btn-primary" id="rz-recompter">Recompter</button></div>`,
+      (root, close) => {
+        const dire = v => { repondre(v); close(); };
+        $('#rz-recompter', root).onclick = () => dire(true);
+        $('#rz-fermer', root).onclick = () => dire(false);
+        $('#rz-fermer', root).onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+        $('#rz-recompter', root).focus();
+      }, () => repondre(true));
+    });
+  }
   // (plateforme, brique 126) Les Z passés, les plus récents d'abord, 20 par page (« Plus de Z… » lit la suivante).
   async function dessinerLesZ(el, avant, deja) {
     let r;
@@ -937,7 +997,7 @@ window.SkanCaisse = function (o) {
     const tous = (deja || []).concat(r.z);
     el.innerHTML = `<h2>Les Z</h2>${tous.length ? `<div class="scroll-x"><table class="list compact" id="cs-z-liste"><thead><tr><th>Fermée le</th><th>Ouverte par</th><th>Fermée par</th><th class="r">Tickets</th><th class="r">Ventes TTC</th><th class="r">Écart</th></tr></thead><tbody>
       ${tous.map((z, i) => `<tr class="clickable" data-z="${i}"><td class="nw">${h(heureCaisse(z.fermeeLe))}${z.caisse ? `<div class="small muted">${h(z.caisse)}</div>` : ''}</td><td>${h(z.ouvertePar)}</td><td>${h(z.fermePar)}</td>
-        <td class="r">${z.nombre}</td><td class="r nw">${h(argentCaisse(z.total))}</td><td class="r nw${Number(z.ecart) && !ecartDArrondi(z.ecart) ? ' warn-text' : ''}">${h(argentCaisse(z.ecart))}</td></tr>`).join('')}
+        <td class="r">${z.nombre}</td><td class="r nw">${h(argentCaisse(z.total))}</td><td class="r nw${Number(z.ecart) && !ecartDArrondi(z.ecart) && !C.phraseDuFond(z, company()) ? ' warn-text' : ''}">${h(argentCaisse(z.ecart))}</td></tr>`).join('')}
       </tbody></table></div>` : '<p class="small muted">Aucun Z pour l\'instant : le premier s\'écrit à la fermeture de la caisse.</p>'}
       ${r.suite ? '<button type="button" class="btn btn-sm mt" id="cs-z-plus">Plus de Z…</button>' : ''}`;
     $$('[data-z]', el).forEach(tr => { tr.onclick = () => montrerZ(tous[Number(tr.dataset.z)]); });
@@ -955,6 +1015,12 @@ window.SkanCaisse = function (o) {
     const x = Boolean(z.enCours);
     const tiroir = C.gestesDuTiroir(z);
     const petit = t => `<span class="small muted">${t}</span>`;
+    // (1.390.397, essai S40) Un fond mal tapé se reconnaît, ou il a déjà été dit : personne n'est accusé d'un manque qui n'en est pas un.
+    const fondDit = x ? '' : C.phraseDuFond(z, company()), aDire = !!fondDit && !z.fondMalTape && !!z.session && fermerDIci();
+    const alarme = ecart && !ecartDArrondi(ecart) && !fondDit;
+    const suiteDuFond = !fondDit || z.fondMalTape || fermerDIci() ? '' : ` Dis-le à ${h(company().managerName || 'la direction')} : « le fond était mal tapé » remet les comptes justes.`;
+    // (1.390.397, revue UE2) L'écart est resté après le second compte : qui a fermé dit ce qu'il en sait. Le Z ne change pas, le mot se lit à côté.
+    const aExpliquer = !!z.motifAttendu && !!z.session && !z.motifEcart;
     modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}${z.caisse ? ` · ${h(z.caisse)}` : ''}</h2>
       <p class="small muted" id="cs-z-qui">Ouverte par ${h(z.ouvertePar)} le ${h(heureCaisse(z.ouverteLe))} sur « ${h(z.appareil)} »${z.fermePar ? `, fermée par ${h(z.fermePar)} le ${h(heureCaisse(z.fermeeLe))}` : ''} ; ${z.nombre ? `${z.nombre} ticket${z.nombre > 1 ? 's' : ''}, du ${h(z.premier)} au ${h(z.dernier)}` : 'aucun ticket'}.</p>
       <table class="list compact" id="cs-z-table"><tbody>
@@ -971,16 +1037,38 @@ window.SkanCaisse = function (o) {
         ${/* (1.357.6, 0209) Ce que la Trésorerie, les achats et les factures ont fait entrer ou sortir du tiroir pendant la journée. */''}${Number(z.autresSorties) ? ligne('Sorti du tiroir hors ventes (versements à la banque, achats, mouvements)', `− ${h(argentCaisse(z.autresSorties))}`) : ''}
         ${Number(z.autresEntrees) ? ligne('Entré dans le tiroir hors ventes (factures payées en espèces, apports)', `+ ${h(argentCaisse(z.autresEntrees))}`) : ''}
         ${tiroir.argent.map(g => ligne(petit(`${h(g.texte)} (${h(g.qui)})`), petit(`${g.entre ? '+' : '−'} ${h(argentCaisse(g.montant))}`))).join('')}
-        ${ligne('Fond de caisse', h(argentCaisse(z.fond)))}${z.attendu == null ? '' : ligne(`<b>Le tiroir ${x ? 'doit' : 'devait'} contenir</b>`, `<b>${h(argentCaisse(z.attendu))}</b>`)}
+        ${ligne('Fond de caisse', h(argentCaisse(z.fond)))}${(z.fondCorrige || []).map(c => ligne(petit(`corrigé le ${h(heureCaisse(c.le))} par ${h(c.qui)}${c.approuvePar ? `, avec l'accord de ${h(c.approuvePar)}` : ''} ; avant`), petit(h(argentCaisse(c.avant))))).join('')}${z.attendu == null ? '' : ligne(`<b>Le tiroir ${x ? 'doit' : 'devait'} contenir</b>`, `<b>${h(argentCaisse(z.attendu))}</b>`)}
         ${x ? '' : ligne('Espèces comptées', h(argentCaisse(z.compte)))}
         ${(z.comptage || []).map(x => ligne(`<span class="small muted">${x.nombre} × ${Number(x.valeur) >= 1 ? `${Number(x.valeur)} DT` : `${Math.round(Number(x.valeur) * 1000)} millimes`}</span>`, `<span class="small muted">${h(argentCaisse(x.total))}</span>`)).join('')}
-        ${x ? '' : ligne('<b>Écart</b>', `<b>${h(argentCaisse(z.ecart))}</b>`, ecart && !ecartDArrondi(ecart) ? 'warn-text' : '')}
+        ${z.premierCompte ? ligne(petit(`premier compte, le ${h(heureCaisse(z.premierCompte.le))} par ${h(z.premierCompte.par)} : SkanFact a demandé de recompter`), petit(h(argentCaisse(z.premierCompte.compte)))) : ''}
+        ${x ? '' : ligne('<b>Écart</b>', `<b>${h(argentCaisse(z.ecart))}</b>`, alarme ? 'warn-text' : '')}
       </tbody></table>
       ${tiroir.ouvertures.length ? `<p class="small" id="cs-z-ouvertures"><b>Tiroir ouvert sans vente : ${tiroir.ouvertures.length} fois.</b> ${tiroir.ouvertures.map(g => `${h(g.texte)} (${h(g.qui)})`).join(' · ')}</p>` : ''}
-      ${x ? `<p class="small muted" id="cs-x-suite">La caisse reste ouverte : ces chiffres bougent jusqu'au Z.${z.total == null ? ' Les totaux se lisent au Z, une fois le tiroir compté : on le compte sans les voir.' : z.attendu == null ? ' Ce que le tiroir doit contenir ne se dit qu\'à un responsable.' : ''}</p>` : `<p class="small ${ecart && !ecartDArrondi(ecart) ? 'warn-text' : 'muted'}" id="cs-z-ecart">${ecartDArrondi(ecart) ? `Écart de ${h(argentCaisse(Math.abs(ecart)))}, moins que la plus petite pièce (10 millimes) : l'arrondi de la monnaie rendue suffit à l'expliquer.` : ecart < 0 ? 'Il manque de l\'argent dans le tiroir.' : ecart > 0 ? 'Il y a plus d\'argent que prévu dans le tiroir.' : 'Le tiroir tombe juste.'} Le Z est figé : il garde ces chiffres.</p>`}
-      <div class="modal-actions"><button class="btn" id="cs-z-imprimer">Imprimer le ${x ? 'relevé' : 'Z'}</button><button class="btn btn-primary" id="cs-z-ok">Terminé</button></div>`,
+      ${x ? `<p class="small muted" id="cs-x-suite">La caisse reste ouverte : ces chiffres bougent jusqu'au Z.${z.total == null ? ' Les totaux se lisent au Z, une fois le tiroir compté : on le compte sans les voir.' : z.attendu == null ? ' Ce que le tiroir doit contenir ne se dit qu\'à un responsable.' : ''}</p>` : `<p class="small ${alarme ? 'warn-text' : 'muted'}" id="cs-z-ecart">${fondDit ? h(fondDit) + suiteDuFond : ecartDArrondi(ecart) ? `Écart de ${h(argentCaisse(Math.abs(ecart)))}, moins que la plus petite pièce (10 millimes) : l'arrondi de la monnaie rendue suffit à l'expliquer.` : ecart < 0 ? 'Il manque de l\'argent dans le tiroir.' : ecart > 0 ? 'Il y a plus d\'argent que prévu dans le tiroir.' : 'Le tiroir tombe juste.'} Le Z est figé : il garde ces chiffres.</p>`}
+      ${z.motifEcart ? `<p class="small" id="cs-z-mot-dit"><b>${h(z.motifEcart.par)} :</b> « ${h(z.motifEcart.motif)} »</p>` : ''}
+      ${aExpliquer ? `<label class="field mt">Un mot sur cet écart${fermerDIci() ? '' : `, pour ${h(company().managerName || 'la direction')}`}<input type="text" id="cs-z-mot" maxlength="300" autocomplete="off" placeholder="Une erreur de monnaie, je ne sais pas…"></label>
+      <p class="small warn-text" role="alert" id="cs-z-mot-refus"></p>` : ''}
+      <div class="modal-actions">${aDire ? '<button class="btn" id="cs-z-mal-tape" style="margin-inline-end:auto">Le fond était mal tapé</button>' : ''}<button class="btn" id="cs-z-imprimer">Imprimer le ${x ? 'relevé' : 'Z'}</button><button class="btn btn-primary" id="cs-z-ok">Terminé</button></div>`,
       (root, close) => {
-        $('#cs-z-ok', root).onclick = () => { close(); if (!x) vers('#/caisse')(); };
+        if (aDire) $('#cs-z-mal-tape', root).onclick = async () => {
+          const b = $('#cs-z-mal-tape', root); b.disabled = true;
+          try { await bridge.direLeFond(z.session, 'mal-tape'); } catch (e) { b.disabled = false; toast(plainError(e), true); return; }
+          close(); toast('Noté : la Trésorerie et la comptabilité ne comptent plus cet écart. Le Z garde ses chiffres.'); vers('#/caisse')();
+        };
+        let sansMot = false;
+        const terminer = async () => {
+          const champ = $('#cs-z-mot', root), b = $('#cs-z-ok', root), dire = t => { $('#cs-z-mot-refus', root).textContent = t; };
+          if (champ && !sansMot) {
+            const mot = champ.value.trim();
+            if (!mot) { dire('Écris ce que tu sais de cet écart, ou « je ne sais pas ».'); champ.focus(); return; }
+            b.disabled = true;
+            try { await bridge.motifEcart(z.session, mot); }
+            catch (e) { b.disabled = false; sansMot = true; dire(`${plainError(e)} Le Z est fait : « Terminé » ferme sans ce mot.`); return; }
+          }
+          close(); if (!x) vers('#/caisse')();
+        };
+        $('#cs-z-ok', root).onclick = () => void terminer();
+        if ($('#cs-z-mot', root)) $('#cs-z-mot', root).onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); void terminer(); } };
         $('#cs-z-imprimer', root).onclick = () => Promise.resolve(bridge.imprimerTicket(C.zHtml(z, company()), company().caisseLargeur)).catch(e => toast(plainError(e), true));
       });
   }
@@ -2027,15 +2115,24 @@ window.SkanCaisse = function (o) {
         }
         const compte = tape || (tot / 1000).toFixed(3);
         const comptage = tape ? [] : coupures.map(([v], i) => ({ valeur: (v / 1000).toFixed(3), nombre: Number(c.nombres[i]) || 0 })).filter(x => x.nombre > 0);
+        // (1.390.397, revue UE2) Le serveur peut demander de recompter, une fois par session. Ensuite, la caisse se ferme avec le compte envoyé.
+        const session = caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined;
+        const envoyer = async () => {
+          const r = await bridge.fermerCaisse(compte, comptage, session, c.recompte && c.recompte.session === session ? 'fait' : 'demander');
+          if (!r || !r.aRecompter) return r;
+          c.recompte = { session };
+          return await demanderDeRecompter() ? null : envoyer();
+        };
         b.disabled = true; dire('');
         try {
-          const r = await bridge.fermerCaisse(compte, comptage, caisseEtat && caisseEtat.session ? caisseEtat.session.id : undefined);
+          const r = await envoyer();
+          if (!r) { b.disabled = false; c.frais = true; dire('Recompte les espèces, puis ferme : cette fois, la caisse se ferme avec le compte que tu donnes.'); auComptage(); return; }
           // (1.357.6) Le Z est un COMPTAGE du tiroir : la caisse de la Trésorerie le retient (« Comptée le … »), sinon elle se
           // disait « pas encore comptée » le soir même d'un Z tombé juste.
           const idT = C.comptesDeCaisse(data).especes, accT = idT && data.accounts.find(a => a.id === idT);
           if (accT && r && r.z && r.z.compte != null && isFinite(Number(r.z.compte))) { accT.statementBalance = C.round3(Number(r.z.compte)); accT.statementDate = C.today(); save(true); }
           s.comptage = null; s.ecran = 'vente';
-          montrerZ(r.z);
+          montrerZ({ ...r.z, session, motifAttendu: r.motifAttendu });
         } catch (e) { b.disabled = false; dire(plainError(e)); auComptage(); }
       };
       maj();

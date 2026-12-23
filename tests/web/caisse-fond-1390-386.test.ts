@@ -101,7 +101,7 @@ describe('le fond d\'une ouverture, à l\'écran', () => {
     await b.p.locator('#cs-fonds [data-fond]').click();
     await b.p.locator('#modal-root #cs-fond-ok').click();
     expect(await b.texte('#modal-root #cs-fond-refus')).toBe('Choisis d\'où vient cet argent.');
-    expect((await b.p.locator('#modal-root #cs-fond-dit option').allInnerTexts()).map(net)).toEqual(['Choisis…', 'apportés par le gérant', 'retirés de « BIAT »', 'pris à la caisse « Rez-de-chaussée »']);
+    expect((await b.p.locator('#modal-root #cs-fond-dit option').allInnerTexts()).map(net)).toEqual(['Choisis…', 'apportés par le gérant', 'retirés de « BIAT »', 'pris à la caisse « Rez-de-chaussée »', 'mal tapés à l\'ouverture : le tiroir était vide']);
     await b.p.locator('#modal-root #cs-fond-dit').selectOption('compte:k-bas');
     await b.p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'fond-3-dire.png') });
     await b.p.locator('#modal-root #cs-fond-ok').click();

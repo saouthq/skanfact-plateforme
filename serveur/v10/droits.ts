@@ -274,6 +274,8 @@ export function filtrer<O extends { collection: string; cle: string }>(roles: st
     tout: permet(roles, TOUT.ecrire, true), responsable: permet(roles, 'ventes.accord.donner', true),
     // Il tient une caisse (brique 121) : la page Caisse s'ouvre, même sans lire les pièces de vente.
     caisse: permet(roles, 'caisse.ticket.encaisser', true),
+    // (1.390.397) Il fait la facture d'un ticket : un commercial en a le droit sans tenir de caisse.
+    facturerTicket: permet(roles, 'caisse.ticket.facturer', true),
     // (1.388.95) Il valide les écarts d'inventaire : l'écran enregistre les siens validés et lui propose ceux qui attendent.
     validerInventaire: permet(roles, 'stock.inventaire.valider', true),
     // (1.390.222) Il voit ce que coûte la marchandise : sinon l'écran ne montre ni coût, ni marge, ni valeur du stock.
