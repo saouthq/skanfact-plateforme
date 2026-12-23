@@ -128,6 +128,9 @@ dans les alertes). 27 preuves (dont 7 reciblées).
 il vend par la route des tickets.
 **K2. Ses tickets** (« voir les sessions : la sienne ») : la lecture du dossier lui rend les tickets qu'il a encaissés,
 jamais ceux d'un autre ni les factures ; « Tickets et bilan du jour » les compte.
+**K2 bis. Son accueil** (1.390.386) : les tickets et les achats des autres lui arrivent sans montant, pour que le stock soit
+juste. L'accueil et Ctrl K les prenaient pour des pièces (« Facture sans numéro · 1,000 · Émise », un meilleur client « — ») :
+un rôle qui ne lit pas les ventes n'en voit plus rien, le magasinier non plus.
 **K3. La liste des comptes** : il la lit (`tresorerie.comptes.voir`), pour que les espèces aillent au compte de caisse et
 la carte à la banque ; ni les mouvements ni la page Trésorerie.
 
@@ -666,6 +669,8 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
 - **Chaque caisse a ses Z**, qui portent son nom. Le bilan du jour et les chiffres du comptoir additionnent toutes les caisses.
 - **Le prix se dit avant** : comprise dans l'offre (une en Essentiel, deux en Complet), ou en plus, au prix du jour (07).
 - Une caisse ouverte ne se retire pas, ni la dernière. Retirée, elle garde ses tickets, ses Z et son compte.
+- **Le soir, chaque tiroir se dit** (1.390.386) : « Au Z de « Terrasse », le tiroir devait contenir … ; compté : … », une phrase
+  par caisse. L'écran disait « 0,000 DT » : l'état des caisses ne portait que le compté. L'attendu d'un Z ne va qu'à qui lit ce Z.
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
 

@@ -4455,7 +4455,11 @@
     // (1.387.62, ENTACHATS-13) Une entreprise qui commence par ACHETER a du grain aussi : sa première dette se lit
     // dans « Tu dois » dès le premier achat, pas après sa première facture de vente.
     // (1.390.302) Des factures d'avant SkanFact importées comptent : leurs impayés se lisent dans « On te doit » dès le premier jour.
-    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0 || (data.ventesAvant || []).length > 0;
+    // (1.390.284, essai A du 30/11/2028) Un rôle qui ne lit pas les factures (le magasinier) les reçoit sans montant, pour le
+    // stock : l'accueil en faisait « On te doit 50,000 DT · 50 factures » (le timbre de chacune). Ce qu'il ne lit pas, il ne le voit pas.
+    // (1.390.386, S14 et S19) Ni comme cartes, ni comme « Dernières pièces » (« Facture sans numéro · 1,000 »), ni comme grain.
+    const voitFactures = !pageCachee('factures'), voitAchats = !pageCachee('achats');
+    const duGrain = (voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0)) || (voitAchats && (data.purchases || []).length > 0);
     const duGraphique = series.some(x => x.invoiced || x.collected);
 
     // UN seul vert (U-11) : tant que « Tes premiers pas » porte l'étape suivante en vert (« + Créer un
@@ -4490,7 +4494,8 @@
     // (1.390.198, issue 4 ENTREE-8) « Commence par l'un de ces chemins » au-dessus d'un panneau « Dans l'ordre où ils
     // servent » : deux façons de lire la même liste. La phrase désigne le panneau.
     const phrase = bienvenue ? `${h(company().name || 'Ton entreprise')} est prête. Tes premiers pas, juste en dessous, te mènent à ta première facture.`
-      : !quandItems.length ? 'Rien ne t\'attend aujourd\'hui. Tout ce qui devait partir est parti, tout ce qui est échu est payé.'
+      // (S14) « Tout ce qui est échu est payé » ne se dit qu'à qui lit les ventes et les achats.
+      : !quandItems.length ? `Rien ne t'attend aujourd'hui.${voitFactures && voitAchats ? ' Tout ce qui devait partir est parti, tout ce qui est échu est payé.' : ''}`
       // (1.390.33, issue 4 ENTREE-19) La liste d'abord, le repli quand elle est vide : « '' + '.' » n'était jamais vide, et
       // l'Accueil d'une entreprise qui n'a que des choses « quand tu peux » disait « . ».
       : ([coute ? `${pl(coute, 'chose coûte', 'choses coûtent')} maintenant` : '', attend ? pl(attend, 'geste t\'attend', 'gestes t\'attendent') : ''].filter(Boolean).join(', ') || `${pl(quandItems.length, 'chose')} quand tu peux`) + '.';
@@ -4498,9 +4503,6 @@
     // au propriétaire et aux administrateurs). SkanFact ne sait pas encore qui a fait chaque pièce : les chiffres sont ceux
     // des pièces de l'entreprise, sans « mes » (une phrase que rien ne tient serait un bug).
     const commercial = roleBarre() === 'commercial';
-    // (1.390.284, essai A du 30/11/2028) Un rôle qui ne lit pas les factures (le magasinier) les reçoit sans montant, pour le
-    // stock : l'accueil en faisait « On te doit 50,000 DT · 50 factures » (le timbre de chacune). Ce qu'il ne lit pas, il ne le voit pas.
-    const voitFactures = !pageCachee('factures'), voitAchats = !pageCachee('achats');
     // (1.390.284, essai A, n° 3) Ce que le cabinet a déjà encaissé à son livre et que la gérante n'a pas noté : « On te doit »
     // le dit (la page Factures offre de les noter payées d'un geste). Lu à l'ouverture, au plus une fois par minute.
     if (voitFactures && messagerieVue && messagerieVue.cabinet && bridge.reglementsAuLivre && Date.now() - accueilAuLivreLu > 60000) {
@@ -4550,7 +4552,7 @@
         ${commercial || !voitFactures ? '' : carteDevis()}
       </div>
       ${metierCommence() && !commercial ? pas : ''}
-      <div class="a-deux"><div class="a-g">
+      <div${voitFactures ? ' class="a-deux"' : ''}><div class="a-g">
         ${todoPanel(pasEnCours)}
         ${commercial || !voitFactures ? '' : `<div class="panel a-graph"><div class="a-bloc-t"><h2>Facturé et encaissé, 12 mois ${info('dash.chart')}</h2><span class="small muted">${year} : ${nb(sumHT(ofYear))} ${h(cur)} HT · ${nb(sumTTC(ofYear))} TTC, avoirs déduits</span></div>
           ${duGraphique ? `<div class="legend"><span><i class="cl-fac"></i>Facturé HT, avoirs déduits</span><span><i class="cl-enc"></i>Encaissé</span><span class="unite">en ${h(cur === 'TND' || cur === 'DT' ? 'dinars' : cur)}</span></div><div class="a-g-zone">${barChart(series, true)}<div class="bulle-g" id="a-bulle" hidden></div></div>`
@@ -4561,10 +4563,10 @@
           </div>
         </div>`}
       </div><aside class="a-d">
-        ${commercial ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${year} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
+        ${commercial || !voitFactures ? '' : `<div class="panel a-top"><div class="a-bloc-t"><h2>Meilleurs clients ${year} ${info('dash.top')}</h2><span class="small muted">HT facturé</span></div>
           ${top.length ? `<ul class="rank">${top.map(x => `<li><a class="top-l" href="${x.clientId ? '#/client/' + h(x.clientId) : '#/caisse'}" title="${x.clientId ? 'Ouvrir la fiche de ' + h(x.name) : 'Ouvrir la caisse'}">${pastilleClient(x.clientId || x.name, x.name)}<span class="top-n"><b class="name">${h(x.name)}</b><i style="width:${largeurRang(x.ht, topMax)}%"></i></span><span class="amt">${nb(x.ht)}</span></a></li>`).join('')}</ul>` : '<p class="small muted">Aucune facture émise cette année. Ton premier devis accepté la remplira.</p>'}
         </div>`}
-        ${!derniers.length ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
+        ${!derniers.length || !voitFactures ? '' : `<div class="panel a-der"><div class="a-bloc-t"><h2>Dernières pièces</h2><span class="small muted">ventes</span></div>${derniers.map(ligneDerniere).join('')}
           <div class="der-g"><a class="btn btn-sm" href="#/factures">Toutes les ${h(lesFactures().toLowerCase())}</a><a class="btn btn-sm" href="#/devis">Tous les devis</a></div></div>`}
       </aside></div>`}
       ${duGrain || !data.clients.length || pas ? '' : `
@@ -16062,6 +16064,8 @@
       // annoncer « rien à faire » juste en dessous de « étape 1 sur 7 » se contredit à dix
       // centimètres d'intervalle.
       if (premiersPasVisibles() || (!data.documents.length && !data.clients.length)) return '';
+      // (S14) Qui ne lit ni les ventes ni les achats (le caissier, le magasinier) n'a pas à lire « aucune facture en retard ».
+      if (pageCachee('factures') && pageCachee('achats')) return '';
       const tre = !pageCachee('tresorerie') && (data.accounts || []).length > 0;
       return `<div class="panel todo-ok a-ok">${lfIc('coche', 22, 2.4)}<span><b>Rien à faire aujourd'hui</b><small>Aucune facture en retard, aucun devis sans réponse, aucune pièce que ton cabinet attend.${tre ? ' Ce qui doit rentrer et sortir se lit dans la trésorerie.' : ''}</small></span>${tre ? '<button type="button" class="btn btn-sm" id="a-tresorerie">Voir la trésorerie</button>' : ''}</div>`;
     }
@@ -16554,7 +16558,10 @@
       if (!utiles.length) return words.some(w => /^(guid|visit)/.test(w)) ? visitesPal.slice(0, 3) : [];
       return visitesPal.filter(x => utiles.every(w => x.text.includes(w))).slice(0, 3);
     };
-    const docs = data.documents.map(d => { const cn = nomClientPiece(d); return { kind: KIND_PIECE[d.type] || C.TITLES[d.type], main: d.number || 'Brouillon', sub: `${cn}${d.subject ? ' — ' + d.subject : ''}`, amt: montantTexte(montantDeListe(d), docCur(d)), text: `${d.number} ${cn} ${d.subject || ''} ${d.type} ${C.docLabel(d.type, company())} ${montantCherche(montantDeListe(d), docCur(d))} ${lfReste(d) > 0.0005 ? montantCherche(lfReste(d), docCur(d)) : ''}`.toLowerCase(), run: () => navigate('#/doc/' + d.id), ts: d.createdAt || 0, piece: true }; });
+    // (1.390.386, S19) Les copies réduites qu'un caissier ou un magasinier reçoit pour le stock ne sont pas des pièces à ouvrir :
+    // la palette montrait d'office « Brouillon · Facture · 1,000 » et « Sans numéro · Achat ».
+    const ventesLues = pageCachee('factures') ? [] : data.documents, achatsLus = pageCachee('achats') ? [] : data.purchases || [];
+    const docs = ventesLues.map(d => { const cn = nomClientPiece(d); return { kind: KIND_PIECE[d.type] || C.TITLES[d.type], main: d.number || 'Brouillon', sub: `${cn}${d.subject ? ' — ' + d.subject : ''}`, amt: montantTexte(montantDeListe(d), docCur(d)), text: `${d.number} ${cn} ${d.subject || ''} ${d.type} ${C.docLabel(d.type, company())} ${montantCherche(montantDeListe(d), docCur(d))} ${lfReste(d) > 0.0005 ? montantCherche(lfReste(d), docCur(d)) : ''}`.toLowerCase(), run: () => navigate('#/doc/' + d.id), ts: d.createdAt || 0, piece: true }; });
     const clients = data.clients.map(c => ({ kind: 'Client', main: c.name, sub: [c.contact, c.email, c.phone].filter(Boolean).join(' · '), text: `${c.name} ${c.contact || ''} ${c.email || ''} ${c.phone || ''} ${c.matricule || ''}`.toLowerCase(), run: () => navigate('#/client/' + c.id) }));
     const items = data.catalog.map(c => ({ kind: 'Prestation', main: c.label, sub: C.money(c.unitPrice, cur) + ' HT', text: `${c.label} ${c.description || ''}`.toLowerCase(), run: () => navigate('#/catalogue') }));
     // Les ACHATS et les FOURNISSEURS (10.14.1, S-04). La palette ne connaissait que les pièces de
@@ -16562,7 +16569,7 @@
     // réclame — ne se trouvait pas par Ctrl K. Une catégorie en un mot, comme les pièces de vente.
     const KIND_ACHAT = { facture: 'Achat', depense: 'Dépense', avoir: 'Avoir', acompte: 'Acompte' };
     // Dans un lot : la référence d'une pièce sans numéro (« SN-20260914 ») se calcule une fois pour toutes.
-    const achats = C.enLot(() => (data.purchases || []).map(p => {
+    const achats = C.enLot(() => achatsLus.map(p => {
       const sn = p.supplierId ? supplierName(p.supplierId) : '';
       const quoi = contenuAchat(p);
       return { kind: KIND_ACHAT[p.kind] || 'Achat', main: p.number || 'Sans numéro', sub: [sn, quoi].filter(Boolean).join(' — '),
@@ -16586,9 +16593,9 @@
       // le bord, 77,9 px mesurés pour 78). Le mot « justificatif » reste cherchable.
       kind: 'Fichier', main: a.name || a.file, sub: quoi,
       text: `${a.name || ''} ${quoi} justificatif`.toLowerCase(), run: ouvrir, ts: x.createdAt || 0 }));
-    data.documents.forEach(d => joindre(d, `${C.docLabel(d.type, company())} ${d.number || '(brouillon)'} — ${nomClientPiece(d)}`,
+    ventesLues.forEach(d => joindre(d, `${C.docLabel(d.type, company())} ${d.number || '(brouillon)'} — ${nomClientPiece(d)}`,
       () => { pageFocus = 'p-pj'; navigate('#/doc/' + d.id); }));
-    (data.purchases || []).forEach(p => joindre(p, `Achat ${C.referenceAchat(p, data)}${p.supplierId ? ' — ' + supplierName(p.supplierId) : ''}`,
+    achatsLus.forEach(p => joindre(p, `Achat ${C.referenceAchat(p, data)}${p.supplierId ? ' — ' + supplierName(p.supplierId) : ''}`,
       () => { pageFocus = 'p-pj'; navigate('#/achat/' + p.id); }));
     (data.movements || []).forEach(m => joindre(m, `Mouvement du ${C.fmtDate(m.date)}${m.label ? ' — ' + m.label : ''}`,
       () => { vers('#/tresorerie', () => { tresoState.tab = 'mouvements'; tresoState.year = (m.date || '').slice(0, 4); })(); movementForm(m, () => render()); }));

@@ -30752,7 +30752,7 @@ prouver $'compta : le journal centralisateur replié reste bord à bord' web/pub
   $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]), .lf.mg.cpt .cf-onglet .panel > details > .scroll-x { margin-inline: -16px; }' $'.lf.mg.cpt .cf-onglet .panel > :is(table.list, .scroll-x, [id$="-wrap"]) { margin-inline: -16px; }' \
   $'le grossiste lit chaque onglet dans la DA, au bureau et au téléphone, puis saisit l\'achat de septembre oublié'
 prouver $'accueil-dette-des-le-premier-achat' modules/socle/ecrans/entreprise/app-1.js \
-  $'    const duGrain = data.documents.length > 0 || (data.purchases || []).length > 0 || (data.ventesAvant || []).length > 0;' $'    const duGrain = data.documents.length > 0 || (data.ventesAvant || []).length > 0;' \
+  $' || (voitAchats && (data.purchases || []).length > 0);' $';' \
   $'(1.387.62, ENTACHATS-13) une entreprise qui commence par acheter lit ce qu\'elle doit sur l\'accueil, dès son premier achat'
 prouver $'fournisseur-telephone-refuse' modules/socle/ecrans/entreprise/app-1.js \
   $"          if (telephoneRefuse(v.phone)) return refus('#sf input[name=phone]', telephoneRefuse(v.phone));" "" \
@@ -36920,7 +36920,7 @@ prouver $'V10MA « Annuler » qui ne remet pas le reste' modules/socle/moteur/co
   $'v.reste = round3((Number(v.reste) || 0) + (Number(p.amount) || 0));' $'v.reste = round3(Number(v.reste) || 0);' \
   $'« Annuler » remet le reste'
 prouver $'V10MB l accueil muet sur les factures d avant tant qu aucune pièce n est émise' modules/socle/ecrans/entreprise/app-1.js \
-  $'|| (data.ventesAvant || []).length > 0;' $';' \
+  $'(voitFactures && (data.documents.length > 0 || (data.ventesAvant || []).length > 0))' $'(voitFactures && data.documents.length > 0)' \
   $'Hela encaisse en partie'
 prouver $'V10MC le refus de l encaissement qui reste affiché après correction' modules/socle/ecrans/entreprise/app-1.js \
   $'root.addEventListener(\'input\', () => { $(\'#va-refus\', root).hidden = true; });' $'void 0;' \
@@ -37842,6 +37842,25 @@ prouver $'V24L : une promotion se tape hors taxe' modules/socle/ecrans/entrepris
 prouver $'V24M : un produit fabriqué ne dit qu\'un prix' modules/socle/ecrans/entreprise/app-1.js \
   $'const e = ecartTtc || deuxPrix();' $'const e = ecartTtc;' \
   $'Hédi chiffre dix poutrelles'
+# S18 : ce que chaque tiroir devait contenir ; S14 et S19 : l'accueil d'un rôle qui ne lit pas les ventes.
+prouver $'V24N : l\'état des caisses tait ce que le Z attendait' serveur/caisse/caisses.ts \
+  $'...(k.lit_le_z ? { attendu: k.z.attendu ?? null } : {}), ' $'' \
+  $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V24O : un caissier lit l\'attendu du Z d\'un autre' serveur/caisse/caisses.ts \
+  $'...(k.lit_le_z ? { attendu' $'...(k.z ? { attendu' \
+  $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V24P : « le tiroir devait contenir » sans dire de quelle caisse' modules/caisse/ecrans/entreprise/caisse.js \
+  $'      if (caisseEtat && plusieurs()) {\n        return lesCaisses()' $'      if (false) {\n        return lesCaisses()' \
+  $'Nadia ajoute la Terrasse ; Sami et elle encaissent'
+prouver $'V24Q : l\'accueil du caissier en fait des factures' modules/socle/ecrans/entreprise/app-1.js \
+  $'const duGrain = (voitFactures && (|||${!derniers.length || !voitFactures ?' $'const duGrain = data.documents.length > 0 || (voitFactures && (|||${!derniers.length ?' \
+  $'Sami ouvre la caisse, vend, voit son ticket'
+prouver $'V24R : Ctrl K montre au caissier les copies du stock' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ventesLues = pageCachee(\'factures\') ? [] : data.documents' $'const ventesLues = data.documents' \
+  $'Sami ouvre la caisse, vend, voit son ticket'
+prouver $'V24S : l\'accueil affirme à une caissière que tout est payé' modules/socle/ecrans/entreprise/app-1.js \
+  $'${voitFactures && voitAchats ? \' Tout ce qui devait partir' $'${true ? \' Tout ce qui devait partir' \
+  $'seulement des choses « quand tu peux » : elles se comptent'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

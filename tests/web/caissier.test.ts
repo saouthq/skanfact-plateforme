@@ -52,6 +52,8 @@ describe('le caissier à l\'écran', () => {
       { collection: 'accounts', cle: 'k-caisse', rang: 0, revision: null, contenu: { id: 'k-caisse', name: 'Caisse', kind: 'caisse', bank: '', rib: '', opening: 100, openingDate: '2026-01-01', isDefault: false, statementBalance: '', notes: '' } },
       { collection: 'catalog', cle: 'lait', rang: 0, revision: null, contenu: { id: 'lait', label: 'Lait demi-écrémé 1 L', unit: 'u', unitPrice: { '~n': '2.35' }, vatRate: 19 } },
       { collection: 'catalog', cle: 'huile', rang: 1, revision: null, contenu: { id: 'huile', label: 'Huile d\'olive 1 L', unit: 'u', unitPrice: { '~n': '12.5' }, vatRate: 19 } },
+      // Un achat de Nadia : Sami en reçoit une copie sans montant, pour le stock.
+      { collection: 'purchases', cle: 'ach1', rang: 0, revision: null, contenu: { id: 'ach1', kind: 'facture', date: jour, supplierId: '', number: '', lines: [{ itemId: 'lait', label: 'Lait demi-écrémé 1 L', qty: 12, unitPrice: 2, vatRate: 19 }] } },
     ] })).statut).toBe(200);
     // Nadia avait encaissé un lait sur son bureau (une session à elle, fermée).
     const ticket = (id: string, pu: string, paye: string) => ({ id, type: 'facture', ticket: true, number: '', date: jour, clientId: '',
@@ -82,6 +84,18 @@ describe('le caissier à l\'écran', () => {
     // Son menu propose la Caisse ; pas les Factures.
     await expect.poll(() => p.locator('#nav a[data-route="caisse"]').count(), { timeout: 10_000 }).toBe(1);
     expect(await p.locator('#nav a[data-route="factures"]').count()).toBe(0);
+    // (1.390.386, S14 et S19) Le ticket de Nadia et son achat lui arrivent sans montant, pour le stock : l'accueil en faisait une
+    // « Facture sans numéro · 1,000 · Émise » et un meilleur client « — ». Ce qu'il ne lit pas ne s'y montre pas, ni par Ctrl K.
+    const accueil = net(await p.locator('#view').innerText());
+    expect(accueil).toContain('Rien ne t\'attend aujourd\'hui.');
+    expect(accueil).not.toMatch(/Meilleurs clients|Dernières pièces|sans numéro|échu est payé|Toutes les factures|Aucune facture en retard|HT facturé/);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caissier-0-accueil.png') });
+    await p.keyboard.press('Control+k');
+    await p.locator('#palette-root #pal-q').waitFor({ timeout: 5_000 });
+    expect(net(await p.locator('#palette-root').innerText())).not.toMatch(/Brouillon|Sans numéro|1,000/);
+    await p.locator('#palette-root #pal-q').fill('facture');
+    expect(net(await p.locator('#palette-root').innerText())).not.toMatch(/Brouillon|Sans numéro|1,000/);
+    await p.keyboard.press('Escape');
     await p.locator('#nav a[data-route="caisse"]').click();
     await expect.poll(() => p.locator('#cs-puce, #cs-ouverte').count(), { timeout: 20_000 }).toBe(1);
     // Il vend : la page ne lui dit pas « Lecture seule ».

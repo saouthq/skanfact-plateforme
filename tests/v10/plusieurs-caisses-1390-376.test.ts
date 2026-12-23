@@ -108,6 +108,10 @@ describe('plusieurs caisses, au serveur', () => {
     const z = await fermer(nadia.jeton, '20', session.id);
     expect(z.z).toMatchObject({ caisse: 'Terrasse', nombre: 1, attendu: '22.000', ecart: '-2.000' });
     expect((z.mouvement as { contenu: { accountId: string } }).contenu.accountId).toBe(compteTerrasse);
+    // (1.390.386, S18) L'état des caisses dit ce que chaque dernier Z attendait, à qui lit ce Z : Nadia les deux, Sami le sien.
+    const attendus = async (jeton: string) => (await etat(jeton)).caisses.map((k) => (k as unknown as { dernierZ: { compte: string; attendu?: string } }).dernierZ).map((d) => [d.compte, d.attendu ?? null]);
+    expect(await attendus(nadia.jeton)).toEqual([['50.000', '50.000'], ['20.000', '22.000']]);
+    expect(await attendus(sami.jeton)).toEqual([['50.000', '50.000'], ['20.000', null]]);
   });
 
   it('une caisse se renomme et se retire : jamais ouverte, jamais la dernière ; une facture ne prend pas sa série', async () => {

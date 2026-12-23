@@ -448,6 +448,12 @@ window.SkanCaisse = function (o) {
   function sousTiroir(b, cur) {
     dernierBilan = { b, cur };
     if (caisseDuJour(b.jour)) {
+      // (1.390.386, S18) Plusieurs caisses : chacune son tiroir, nommé ; celles qui sont ouvertes se comptent encore. Un caissier
+      // n'a l'attendu que des Z qu'il lit (le serveur ne le donne pas) : il ne se devine pas, il manque.
+      if (caisseEtat && plusieurs()) {
+        return lesCaisses().map(k => (k.session ? `« ${h(k.nom)} » est ouverte : son tiroir se compte à la fermeture (Z).`
+          : k.dernierZ && k.dernierZ.attendu != null && jourTunis(k.dernierZ.fermeeLe) === b.jour ? `Au Z de « ${h(k.nom)} », le tiroir devait contenir <b>${h(argentCaisse(k.dernierZ.attendu))}</b> ; compté : ${h(argentCaisse(k.dernierZ.compte))}.` : '')).filter(Boolean).join('<br>') || 'Aucun Z aujourd\'hui sur tes caisses.';
+      }
       // Sans réseau, le poste qui tient la caisse : sa session est ouverte.
       if (!caisseEtat || caisseEtat.session) return 'Le tiroir se compte à la fermeture (Z), sans voir ce qu\'il devrait contenir.';
       const z = caisseEtat.dernierZ;

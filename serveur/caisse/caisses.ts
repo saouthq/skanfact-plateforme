@@ -32,19 +32,22 @@ export async function premiereCaisse(tx: Transaction, ent: string): Promise<Cais
     [ent, rendre(t('caisse.nom_par_defaut'), 'fr')])).rows[0] as Caisse;
 }
 
-// Ce que l'écran montre des caisses : qui tient laquelle, et ce que son dernier Z a compté.
+// Ce que l'écran montre des caisses : qui tient laquelle, ce que son dernier Z a compté, et ce que ce Z attendait (1.390.386 :
+// l'écran disait « devait contenir 0,000 DT »). L'attendu suit la règle des Z passés : au propriétaire et à l'administrateur, et à
+// qui avait ouvert la session.
 export async function lesCaisses(tx: Transaction, ent: string, appareil: string | null, decimales: number) {
-  const l = (await tx.query(`select k.id, k.nom, k.compte_v10, k.prefixe, k.appareil, s.id session, s.appareil tenue, s.appareil_nom, s.ouverte_le, u.nom qui, s.fond, z.z, z.fermee_le
+  const l = (await tx.query(`select k.id, k.nom, k.compte_v10, k.prefixe, k.appareil, s.id session, s.appareil tenue, s.appareil_nom, s.ouverte_le, u.nom qui, s.fond, z.z, z.fermee_le,
+        (z.ouverte_par = socle.moi() or socle.mes_roles($1) && array['proprietaire', 'administrateur']) lit_le_z
       from caisse.caisse k
       left join caisse.session s on s.caisse = k.id and s.fermee_le is null
       left join socle.utilisateur u on u.id = s.ouverte_par
-      left join lateral (select z, fermee_le from caisse.session x where x.caisse = k.id and x.fermee_le is not null order by x.fermee_le desc limit 1) z on true
+      left join lateral (select z, fermee_le, ouverte_par from caisse.session x where x.caisse = k.id and x.fermee_le is not null order by x.fermee_le desc limit 1) z on true
      where k.entreprise = $1 and k.active order by k.cree_le, k.id`, [ent])).rows as
-    { id: string; nom: string; compte_v10: string | null; appareil: string | null; session: string | null; tenue: string | null; appareil_nom: string; ouverte_le: Date; qui: string; fond: string; z: { compte?: string } | null; fermee_le: Date | null }[];
+    { id: string; nom: string; compte_v10: string | null; appareil: string | null; session: string | null; tenue: string | null; appareil_nom: string; ouverte_le: Date; qui: string; fond: string; z: { compte?: string; attendu?: string } | null; fermee_le: Date | null; lit_le_z: boolean | null }[];
   const comptes = await Promise.all(l.map((k) => compteDuTiroir(tx, ent, k.compte_v10)));
   return l.map((k, i) => ({ id: k.id, nom: k.nom, compte: comptes[i] ?? null, mienne: appareil !== null && k.appareil === appareil,
     session: k.session ? { id: k.session, fond: versTexte(BigInt(k.fond), decimales), ouverteLe: k.ouverte_le, qui: k.qui, appareil: k.appareil_nom, ici: k.tenue === appareil } : null,
-    dernierZ: k.z && k.fermee_le ? { compte: k.z.compte ?? null, fermeeLe: k.fermee_le } : null }));
+    dernierZ: k.z && k.fermee_le ? { compte: k.z.compte ?? null, ...(k.lit_le_z ? { attendu: k.z.attendu ?? null } : {}), fermeeLe: k.fermee_le } : null }));
 }
 
 export function routesCaisses(): Route<never>[] {

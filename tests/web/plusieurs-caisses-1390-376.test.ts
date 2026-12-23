@@ -144,6 +144,10 @@ describe('plusieurs caisses, à l\'écran', () => {
     await p.locator('[data-caisse]').nth(1).click();
     expect(await lire('#cs-fond-z')).toContain('28,000 DT');
     expect(await p.locator('#cs-fond').inputValue()).toBe('28,000');
+    // (1.390.386, S18) Le soir, chaque tiroir se dit, nommé, avec ce que SON Z attendait (« devait contenir 0,000 DT »).
+    await p.locator('#cs-tabs [data-tab=tickets]').click();
+    await expect.poll(() => lire('#cs-tiroir'), { timeout: 10_000 }).toBe('Au Z de « Caisse 1 », le tiroir devait contenir 63,000 DT ; compté : 63,000 DT. Au Z de « Terrasse », le tiroir devait contenir 28,000 DT ; compté : 28,000 DT.');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caisses-4-tickets.png') });
     await s1.cx.close(); await n1.cx.close();
     expect([...s1.erreurs, ...n1.erreurs]).toEqual([]);
   }, 180_000);
