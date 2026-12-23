@@ -100,7 +100,7 @@ describe('encaisser une facture d\'avant SkanFact, à la souris', () => {
     const fen = p.locator('#modal-root .modal').filter({ has: p.locator('#va-ok') });
     await expect.poll(() => fen.isVisible(), { timeout: 10_000 }).toBe(true);
     expect(net(await fen.locator('h2').innerText())).toBe('Encaisser F-2025-120');
-    expect(await fen.locator('#va-montant').inputValue()).toBe('1191,000');
+    expect(await fen.locator('#va-montant').inputValue().then(net)).toBe('1 191,000');
     await fen.locator('#va-montant').fill('1191,001');
     await fen.locator('#va-ok').click();
     await expect.poll(async () => net(await fen.locator('#va-refus').innerText())).toMatch(/^Le montant reçu \(1 191,001.*\) dépasse ce qui reste à encaisser \(1 191,000.*\)\.$/);

@@ -78,3 +78,25 @@ chaque case porte son titre juste au-dessus d'elle. Ses bulles « i » (l'unité
 déductible) partaient avec lui. Elles se rangent maintenant au-dessus des lignes, une seule fois, chacune avec ce qu'elle
 explique (« Les colonnes : Unité ⓘ TVA ⓘ ») : ce sont les mêmes bulles, qui s'ouvrent au doigt (`telephone.js`, 6 ;
 `.aide-colonnes` dans `telephone.css`). À l'ordinateur, rien ne s'ajoute. Test : `tests/web/telephone-commercant.test.ts`.
+
+## Le plombier (1.390.389)
+
+Le quatrième essai : un plombier de 56 ans, tout sur un iPhone (390 × 664 points utiles). Ses essais se jouent avec de
+vrais touchers et un vrai clavier (`tests/web/outils-telephone.ts`) : `fill` efface la case et `dispatchEvent` envoie
+lui-même le « change », ce qui cachait les deux premiers défauts.
+
+- **Une case où l'on tape un nombre se remplace, elle ne se complète pas.** La règle (`estNombre`, un exemplaire dans
+  chaque application) reconnaît désormais le clavier que la case demande (`inputmode="decimal"`) : « Prix HT » avait
+  oublié son étiquette, et 500 y donnait 5 000. Une LISTE de nombres (les taux d'une banque) ne porte pas ce clavier.
+- **Une case se lit propre** : les lettres et le signe moins interdits se retirent avant que l'écran lise la case. Après
+  lui, une remise « 5a » s'affichait 5 et se comptait 0.
+- **Rien ne se redessine sous le doigt.** Quitter une case en touchant un bouton envoie son « change » entre l'appui et le
+  relâchement : si la page se refait à cet instant, le bouton n'est plus là, et le toucher est perdu. La feuille d'une
+  ligne se dessine une fois, puis se met à jour en place, à la frappe ; ailleurs, `apresLeDoigt` attend la fin du toucher.
+- **La feuille d'une ligne** corrige aussi la désignation, la description et le titre d'une section. Un acompte déduit se
+  lit, il ne se tape pas (pas de signe moins au clavier d'un téléphone). Toucher à côté range le clavier, puis ferme en
+  gardant ce qui est tapé. Sur un avoir : « Quantité à retirer », et ce qui restera sur la facture, les avoirs déjà émis
+  comptés.
+
+Tests : `tests/web/telephone-saisie.test.ts`, `tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
+iPhone : la sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »).

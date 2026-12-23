@@ -870,7 +870,8 @@
 .ed-tel-l .t-l b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .ed-tel-l .t-l small { color: var(--sb-gris-2); font-size: 12px; grid-column: 1; }
 .ed-tel-l .t-l .m { text-align: right; font-weight: 700; white-space: nowrap; }
-.ed-tel-l .t-titre { padding: 9px 12px; background: var(--sb-survol); font-weight: 650; font-size: 13px; border-top: 1px solid var(--sb-trait); }
+.ed-tel-l .t-titre { display: block; width: 100%; min-height: 44px; padding: 9px 12px; background: var(--sb-survol); color: inherit; font: inherit; font-weight: 650; font-size: 13px; text-align: left;
+  border: 0; border-top: 1px solid var(--sb-trait); cursor: pointer; }
 .ed-tel-l .t-titre:first-child { border-top: 0; }
 .ed-tel-l .t-ajout { display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--sb-trait); }
 .ed-tel-l .t-ajout:first-child { border-top: 0; }
@@ -880,15 +881,20 @@
   padding: 8px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 12px; box-shadow: var(--sb-ombre-pop, 0 -8px 30px rgba(0, 0, 0, .18)); font-family: var(--sb-police); }
 .t-feuille.haute { min-height: 80dvh; align-content: start; gap: 8px; }
 .t-feuille .poignee { width: 40px; height: 5px; border-radius: 99px; background: var(--sb-trait-fort); justify-self: center; margin-bottom: 4px; }
-.t-feuille .tf-t { display: grid; gap: 2px; }
-.t-feuille .tf-t b { font-size: 16px; }
-.t-feuille .tf-t small { color: var(--sb-sarcelle-texte); font-size: 12.5px; }
 .t-feuille .tf-ch { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
 .t-feuille .tf-ch.col { display: grid; justify-content: stretch; gap: 6px; }
 .t-feuille .tf-ch > span:first-child { color: var(--sb-gris); }
 .t-feuille .tf-ch > input, .t-feuille .tf-autre { width: 130px; height: 44px; border: 1px solid var(--sb-trait-fort); border-radius: 11px; padding-inline: 12px; text-align: right;
   font: inherit; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--sb-papier); color: inherit; }
 .t-feuille .tf-autre { flex: 1; width: auto; min-width: 70px; }
+/* (1.390.389) La désignation se corrige au téléphone, sur toute la largeur ; dessous, ce qu'un avoir laisse sur la facture. */
+.t-feuille .tf-ch .tf-nom { width: 100%; min-height: 44px; border: 1px solid var(--sb-trait-fort); border-radius: 11px; padding: 9px 12px; text-align: left; font: inherit; font-size: 16px; font-weight: 600; resize: vertical;
+  background: var(--sb-papier); color: inherit; }
+.t-feuille .tf-ch textarea.tf-nom { font-weight: 400; }
+.t-feuille .tf-ch .tf-st { color: var(--sb-sarcelle-texte); font-size: 12.5px; }
+.t-feuille .tf-note { margin: -6px 0 0; font-size: 12.5px; color: var(--sb-gris); }
+.t-feuille .tf-note.alerte { color: var(--sb-rouge-texte, #b3261e); font-weight: 600; }
+.t-feuille input[readonly] { background: var(--sb-survol); }
 .t-feuille .pas { display: flex; align-items: center; gap: 4px; }
 .t-feuille .pas button { width: 44px; height: 44px; border-radius: 11px; border: 1px solid var(--sb-trait-fort); background: var(--sb-papier); font-size: 20px; color: inherit; cursor: pointer; }
 .t-feuille .pas input { width: 60px; height: 44px; border: 0; background: none; text-align: center; font: inherit; font-size: 18px; font-weight: 700; color: inherit; -moz-appearance: textfield; }

@@ -1672,6 +1672,12 @@
   };
   const nombreFr = s => lectureFr(s).n;
   const lireMontant = s => nombreFr(s) || 0;
+  // (1.390.389) Quitter une case en touchant un bouton envoie son « change » entre l'appui et le relâchement : redessiner la
+  // page à cet instant retire le bouton sous le doigt, et le toucher est perdu. Le dessin attend donc la fin du toucher.
+  let appuiEnCours = false;
+  document.addEventListener('mousedown', () => { appuiEnCours = true; }, true);
+  document.addEventListener('mouseup', () => { appuiEnCours = false; }, true);
+  const apresLeDoigt = dessin => { if (!appuiEnCours) dessin(); else document.addEventListener('mouseup', () => setTimeout(dessin, 0), { once: true, capture: true }); };
   // (1.356.9) Un nombre à virgule s'écrit en français dans sa case, quelle que soit la langue du navigateur. Une case
   // `type=number` montre la valeur à la façon du NAVIGATEUR : réglé en anglais, il écrivait « 2.500 » pour 2,5 DT — qu'un
   // lecteur tunisien lit deux mille cinq cents (la règle H-1 du Cabinet, ici dans l'app entreprise). Les montants, les taux,
@@ -1719,7 +1725,9 @@
       delete x.dataset.retire; delete x.dataset.retireRevu;
     }
     if (propre !== x.value) x.value = propre;
-  });
+    // (1.390.389) En capture : la case est propre AVANT que son écran la lise. Après lui, « 12a » s'affichait 12 et se
+    // comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).
+  }, true);
   document.addEventListener('focusin', e => {
     const x = e.target;
     if (x instanceof HTMLInputElement && x.dataset.retire) x.dataset.retireRevu = '1';
@@ -2282,12 +2290,11 @@
     const cl = (data.clients || []).find(c => c.id === v.clientId) || {};
     const cur = company().currency || 'TND';
     const comptes = data.accounts || [];
-    const enCase = n => C.round3(n).toFixed(3).replace('.', ',');
     modal(`<h2>Encaisser ${h(v.number || 'une facture d\'avant SkanFact')}</h2>
       <p class="small muted" id="va-qui">${h(cl.name || '—')} · facture du ${C.fmtDate(v.date)} · reste à encaisser <b>${C.money(Number(v.reste) || 0, cur)}</b></p>
       <div class="grid-2">
         <label class="field">${lbl('Reçu le')}<input type="date" id="va-date" value="${C.today()}" max="${C.today()}"></label>
-        <label class="field">${lbl('Montant reçu')}<input id="va-montant" inputmode="decimal" value="${enCase(Number(v.reste) || 0)}"></label>
+        <label class="field">${lbl('Montant reçu')}<input id="va-montant" class="num montant" inputmode="decimal" data-montant autocomplete="off" value="${h(frMontant(C.round3(Number(v.reste) || 0), cur))}"></label>
         <label class="field">${lbl('Moyen')}<select id="va-mode">${C.PAYMENT_METHODS.filter(([k]) => k !== 'en_ligne').map(([k, l]) => `<option value="${k}">${h(l)}</option>`).join('')}</select></label>
         ${comptes.length > 1 ? `<label class="field">${lbl('Sur le compte')}<select id="va-compte"><option value="">Selon le moyen</option>${comptes.map(a => `<option value="${h(a.id)}">${h(a.name)}</option>`).join('')}</select></label>` : ''}
         <label class="field span-2">${lbl('Référence')}<input id="va-ref" placeholder="N° du chèque, du virement…"></label>
@@ -2364,8 +2371,8 @@
       <div class="grid-2">
         <label class="field">${lbl('Son numéro')}<input id="fa-num" placeholder="Celui qu'elle portait, ex. F-2026-118"></label>
         <label class="field">${lbl('Datée du')}<input type="date" id="fa-date" max="${C.today()}"></label>
-        <label class="field">${lbl('Montant TTC')}<input id="fa-ttc" inputmode="decimal" placeholder="0,000"></label>
-        <label class="field">${lbl('Reste à encaisser')}<input id="fa-reste" inputmode="decimal" placeholder="tout le montant"></label>
+        <label class="field">${lbl('Montant TTC')}<input id="fa-ttc" class="num montant" inputmode="decimal" data-montant autocomplete="off" placeholder="0,000"></label>
+        <label class="field">${lbl('Reste à encaisser')}<input id="fa-reste" class="num montant" inputmode="decimal" data-montant autocomplete="off" placeholder="tout le montant"></label>
         <label class="field">${lbl('Échéance')}<input type="date" id="fa-ech"></label>
         <label class="field">${lbl('Objet')}<input id="fa-objet" placeholder="facultatif"></label>
       </div>
@@ -8088,7 +8095,7 @@
       let tl = $('#ed-tel-l');
       if (!tl) { tb.insertAdjacentHTML('afterend', '<div id="ed-tel-l" class="ed-tel-l"></div>'); tl = $('#ed-tel-l'); }
       const t = C.computeTotals(doc, company()), dec = C.decimalsFor(cur);
-      tl.innerHTML = doc.lines.map((l, i) => l.kind === 'titre' ? `<div class="t-titre">${h(l.label || 'Section')}</div>`
+      tl.innerHTML = doc.lines.map((l, i) => l.kind === 'titre' ? `<button type="button" class="t-titre" data-tel-l="${i}"${figee ? ' disabled' : ''}>${h(l.label || 'Section')}</button>`
         : `<button type="button" class="t-l" data-tel-l="${i}"${figee ? ' disabled' : ''}><b>${h(l.label || 'Ligne sans désignation')}</b><span class="m">${C.money((t.lines[i] || {}).ht || 0, null, dec)}</span>
           <small>${pct(Number(l.qty) || 0)} ${h(C.uniteAccordee ? C.uniteAccordee(Number(l.qty) || 0, l.unit || '') : (l.unit || ''))} × ${C.money(Number(l.unitPrice) || 0, null, dec)}${Number(l.discount) ? ` · remise ${pct(Number(l.discount))} %` : ''}</small></button>`).join('')
         + (figee ? '' : `<div class="t-ajout"><button type="button" class="btn" id="ed-tel-ajout">${lfIc('ajout', 15)}Ajouter une ligne</button>${'BarcodeDetector' in window && navigator.mediaDevices ? `<button type="button" class="btn" id="ed-tel-scan">${lfIc('loupe', 15)}Scanner</button>` : ''}</div>`);
@@ -8096,11 +8103,24 @@
       const aj = $('#ed-tel-ajout', tl); if (aj) aj.onclick = () => feuilleAjoutTel();
       const sc = $('#ed-tel-scan', tl); if (sc) sc.onclick = () => scannerCode();
     }
+    // (1.390.389) La feuille se dessine UNE fois ; ce qu'on tape met à jour le total, l'autre prix et les boutons EN PLACE.
+    // Elle se redessinait au « change » d'une case : le doigt posé sur « Valider » le provoquait, le bouton disparaissait
+    // sous lui, et il fallait toucher deux fois. On lit donc à la frappe (`oninput`), jamais à la sortie de la case.
     function feuilleLigne(i) {
       const l = doc.lines[i]; if (!l || figee) return;
-      const it = C.itemOfLine(l, data);
+      const titre = l.kind === 'titre';
+      const it = titre ? null : C.itemOfLine(l, data);
       const st = it && it.tracked ? C.stockOf(data, it.id).qty : null;
-      const brouillon = { qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, discount: Number(l.discount) || 0, vatRate: Number(l.vatRate) || 0 };
+      const brouillon = { label: String(l.label || ''), ...(String(l.description || '').trim() ? { description: l.description } : {}),
+        qty: Number(l.qty) || 0, unitPrice: Number(l.unitPrice) || 0, discount: Number(l.discount) || 0, vatRate: Number(l.vatRate) || 0 };
+      const depart = JSON.stringify(brouillon);
+      // Le prix tapé : « ht », « ttc » (et lequel), ou rien. Un prix qu'on n'a pas tapé ne se relit JAMAIS dans sa case.
+      let prixTape = '', ttcTape = null;
+      const dec = C.decimalsFor(cur);
+      // L'acompte déjà facturé se déduit tout seul (prix négatif) : son prix se lit, il ne se tape pas (le clavier à chiffres
+      // d'un téléphone n'a pas de signe moins, et un acompte retapé sans lui s'ajouterait).
+      const fige = l.noDiscount ? ' readonly' : '';
+      const facturee = isAv && !titre && !l.noDiscount ? lignePorteeParLaFacture(docById(doc.creditOf), l) : null;
       const voile = document.createElement('div');
       voile.className = 't-voile';
       const fermer = () => { voile.remove(); document.removeEventListener('keydown', echap); };
@@ -8109,48 +8129,106 @@
       // (MET1-7) Le prix du rayon est TTC : la feuille le montre sous le HT et le laisse taper, comme la grille de
       // l'ordinateur (« HT | TTC ») — le commerçant debout ne connaissait pas son prix hors taxes.
       const ttcUnitaire = () => (C.computeTotals({ ...doc, lines: [{ ...l, ...brouillon, qty: 1, discount: 0 }] }, company()).lines[0] || {}).ttc || 0;
-      const remises = [0, 5, 10];
-      // (1.155.12) Redessiner retire le champ qu'on vient de quitter : son « change » repart à la perte du focus, pendant le
-      // dessin même, et le navigateur refuse le second dessin (vu au téléphone : le prix tapé, puis « OK »). Un seul à la fois.
-      let enDessin = false;
-      const dessiner = () => { if (enDessin) return; enDessin = true; try { dessinerFeuille(); } finally { enDessin = false; } };
-      const dessinerFeuille = () => {
-        const tt = total(), dec = C.decimalsFor(cur);
-        const autre = brouillon.discount && !remises.includes(brouillon.discount);
-        voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="Modifier la ligne"><span class="poignee"></span>
-          <div class="tf-t"><b>${h(l.label || 'Ligne')}</b>${st !== null ? `<small>en stock : ${pct(st)}</small>` : ''}</div>
-          <div class="tf-ch"><span>Quantité</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button><input type="text" inputmode="decimal" data-montant autocomplete="off" data-tf="qty" value="${h(frChiffre(brouillon.qty))}" aria-label="Quantité"><button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
-          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span><input type="text" inputmode="decimal" data-tf="unitPrice" value="${h(C.money(brouillon.unitPrice, null, dec))}" aria-label="Prix"></div>
-          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span><input type="text" inputmode="decimal" data-montant autocomplete="off" data-tf-ttc value="${h(C.money(ttcUnitaire(), null, dec))}" aria-label="Prix TTC"></div>`}
-          <div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}" class="${!autre && brouillon.discount === r ? 'on' : ''}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre" class="${autre ? 'on' : ''}">${autre ? pct(brouillon.discount) + ' %' : 'Autre…'}</button></div></div>
-          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}" class="${brouillon.vatRate === r ? 'on' : ''}">${r} %</button>`).join('')}</div></div>`}
-          <div class="tf-tot"><span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}</div>
-          <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
-        $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); dessiner(); });
-        $$('[data-tf]', voile).forEach(x => x.onchange = () => { brouillon[x.dataset.tf] = lireMontant(x.value); dessiner(); });
-        const champTtc = $('[data-tf-ttc]', voile);
-        if (champTtc) champTtc.onchange = () => {
-          const r = C.calculPrix({ mode: 'ttc', valeur: lireMontant(champTtc.value), tva: C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate, decimales: dec });
-          if (r.ok) brouillon.unitPrice = r.ht;
-          dessiner();
-        };
-        $$('[data-rem]', voile).forEach(b => b.onclick = () => {
-          if (b.dataset.rem === 'autre') {
-            // La remise libre se tape à la place du bouton.
-            const champ = document.createElement('input'); champ.type = 'text'; champ.inputMode = 'decimal'; champ.dataset.montant = ''; champ.className = 'tf-autre'; champ.setAttribute('aria-label', 'Remise en %'); champ.value = frChiffre(brouillon.discount || '');
-            b.replaceWith(champ); champ.focus(); champ.onchange = () => { brouillon.discount = Math.min(100, Math.max(0, lireMontant(champ.value))); dessiner(); };
-            return;
-          }
-          brouillon.discount = Number(b.dataset.rem); dessiner();
-        });
-        $$('[data-tva]', voile).forEach(b => b.onclick = () => { brouillon.vatRate = Number(b.dataset.tva); dessiner(); });
-        $('[data-tf-ok]', voile).onclick = () => { Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount; touch(); fermer(); drawLines(); };
-        $('[data-tf-suppr]', voile).onclick = () => { doc.lines.splice(i, 1); touch(); fermer(); drawLines(); toast('Ligne retirée'); };
+      const htDuTtc = v => {
+        if (v < 0) return -htDuTtc(-v);
+        const r = C.calculPrix({ mode: 'ttc', valeur: v, tva: C.ligneDePanier({ vatRate: brouillon.vatRate }, company()).vatRate, decimales: dec });
+        return r.ok ? r.ht : v > 0 ? brouillon.unitPrice : 0;
       };
-      voile.addEventListener('click', e => { if (e.target === voile) fermer(); });
+      const remises = [0, 5, 10];
+      const caseMontant = (attr, valeur, nom, plus) => `<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr} value="${h(valeur)}" aria-label="${nom}"${plus || ''}>`;
+      voile.innerHTML = `<div class="t-feuille" role="dialog" aria-modal="true" aria-label="${titre ? 'Modifier le titre' : 'Modifier la ligne'}"><span class="poignee"></span>
+          <label class="tf-ch col"><span>${titre ? 'Titre de la section' : `Désignation${st !== null ? ` <small class="tf-st">en stock : ${pct(st)}</small>` : ''}`}</span><input type="text" class="tf-nom" data-tf-nom value="${h(brouillon.label)}" autocomplete="off" enterkeyhint="done" placeholder="${titre ? 'Le titre de la section' : 'Ce que tu factures'}"></label>
+          ${brouillon.description === undefined ? '' : `<label class="tf-ch col"><span>Description</span><textarea class="tf-nom" data-tf-desc rows="2">${h(brouillon.description)}</textarea></label>`}
+          ${titre ? '' : `<div class="tf-ch"><span>${facturee ? 'Quantité à retirer' : 'Quantité'}</span><span class="pas"><button type="button" data-pas="-1" aria-label="Un de moins">−</button>${caseMontant('data-tf="qty"', frChiffre(brouillon.qty), facturee ? 'Quantité à retirer' : 'Quantité')}<button type="button" data-pas="1" aria-label="Un de plus">+</button></span></div>
+          ${facturee ? '<p class="tf-note" id="tf-reste" aria-live="polite"></p>' : ''}
+          <div class="tf-ch"><span>Prix ${sansTva ? '' : 'HT '}· par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf="unitPrice"', frMontant(brouillon.unitPrice, cur), 'Prix', fige)}</div>
+          ${sansTva ? '' : `<div class="tf-ch"><span>Prix TTC · par ${h(l.unit || 'unité')}</span>${caseMontant('data-signe class="montant" data-tf-ttc', frMontant(ttcUnitaire(), cur), 'Prix TTC', fige)}</div>`}
+          ${l.noDiscount ? '' : `<div class="tf-ch col"><span>Remise</span><div class="choix-t">${remises.map(r => `<button type="button" data-rem="${r}">${r ? r + ' %' : 'Aucune'}</button>`).join('')}<button type="button" data-rem="autre">Autre…</button>${caseMontant('class="tf-autre" data-tf-rem hidden', '', 'Remise en %')}</div></div>`}
+          ${sansTva ? '' : `<div class="tf-ch col"><span>TVA</span><div class="choix-t">${C.VAT_RATES.map(r => `<button type="button" data-tva="${r}">${r} %</button>`).join('')}</div></div>`}
+          <div class="tf-tot"></div>`}
+          <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
+      const ch = sel => $(sel, voile);
+      // Ce que la feuille calcule, réécrit autour de la case qu'on tape (`tapee`), jamais dedans.
+      const rafraichir = tapee => {
+        if (titre) return;
+        const tt = total(), libre = !remises.includes(brouillon.discount), rem = ch('[data-tf-rem]');
+        const ecrire = (sel, v) => { const x = ch(sel); if (x && x !== tapee) { x.value = v; x.classList.remove('champ-faute'); } };
+        ecrire('[data-tf="qty"]', frChiffre(brouillon.qty));
+        ecrire('[data-tf="unitPrice"]', frMontant(brouillon.unitPrice, cur));
+        ecrire('[data-tf-ttc]', frMontant(ttcUnitaire(), cur));
+        const ouverte = !!rem && !rem.hidden;
+        $$('[data-rem]', voile).forEach(b => {
+          const autre = b.dataset.rem === 'autre';
+          b.classList.toggle('on', autre ? libre : !ouverte && brouillon.discount === Number(b.dataset.rem));
+          if (autre) { b.hidden = ouverte; b.textContent = libre ? pct(brouillon.discount) + ' %' : 'Autre…'; }
+        });
+        $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
+        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTva ? '' : ' HT'}</b>${sansTva ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        const note = ch('#tf-reste');
+        if (note) {
+          const reste = C.round3(facturee.qte - facturee.repris - brouillon.qty), u = n => `${pct(n)} ${C.uniteAccordee(n, l.unit || '')}`.trim();
+          note.classList.toggle('alerte', reste < -0.0005);
+          note.textContent = `Sur la facture : ${u(facturee.qte)}${facturee.repris > 0.0005 ? ` (un avoir en a déjà retiré ${pct(facturee.repris)})` : ''}. ${reste < -0.0005 ? `C'est plus que ce qu'elle porte encore : ${pct(C.round3(facturee.qte - facturee.repris))}.` : reste > 0.0005 ? `Il en restera ${pct(reste)}.` : 'Il n\'en restera rien.'}`;
+        }
+      };
+      // Une case illisible (« 12,,5 ») reste rouge et ne compte pas : l'ancien nombre tient jusqu'à ce qu'elle se relise.
+      const lireCase = (x, prendre) => {
+        const lisible = x.value.trim() === '' || chiffreLisible(x);
+        x.classList.toggle('champ-faute', !lisible);
+        if (lisible) prendre(lireMontant(x.value));
+        rafraichir(x);
+      };
+      const aLaFrappe = (sel, prendre) => {
+        const x = ch(sel); if (!x) return;
+        x.oninput = () => lireCase(x, prendre);
+        x.onchange = () => { if (!x.classList.contains('champ-faute')) rafraichir(); };
+      };
+      ch('[data-tf-nom]').oninput = e => { brouillon.label = e.target.value; if (brouillon.label.trim()) e.target.classList.remove('champ-faute'); };
+      if (ch('[data-tf-desc]')) ch('[data-tf-desc]').oninput = e => { brouillon.description = e.target.value; };
+      aLaFrappe('[data-tf="qty"]', v => { brouillon.qty = v; });
+      aLaFrappe('[data-tf="unitPrice"]', v => { brouillon.unitPrice = v; prixTape = 'ht'; ttcTape = null; });
+      aLaFrappe('[data-tf-ttc]', v => { brouillon.unitPrice = htDuTtc(v); prixTape = 'ttc'; ttcTape = v; });
+      aLaFrappe('[data-tf-rem]', v => { brouillon.discount = Math.min(100, Math.max(0, v)); });
+      $$('[data-pas]', voile).forEach(b => b.onclick = () => { brouillon.qty = Math.max(0, C.round3(brouillon.qty + Number(b.dataset.pas))); rafraichir(); });
+      $$('[data-rem]', voile).forEach(b => b.onclick = () => {
+        const rem = ch('[data-tf-rem]');
+        rem.hidden = b.dataset.rem !== 'autre';
+        // La remise libre se tape à la place du bouton.
+        if (rem.hidden) { rem.classList.remove('champ-faute'); brouillon.discount = Number(b.dataset.rem); rafraichir(); }
+        else { rem.value = frChiffre(brouillon.discount || ''); rafraichir(); rem.focus(); rem.select(); }
+      });
+      // Le dernier prix tapé fait foi : un prix TTC tapé puis une autre TVA, c'est le hors-taxes qui change (comme la grille).
+      $$('[data-tva]', voile).forEach(b => b.onclick = () => { brouillon.vatRate = Number(b.dataset.tva); if (prixTape === 'ttc') brouillon.unitPrice = htDuTtc(ttcTape); rafraichir(); });
+      const garder = () => {
+        const nom = ch('[data-tf-nom]'), faute = ch('input.champ-faute[data-montant]');
+        if (!brouillon.label.trim()) { nom.classList.add('champ-faute'); nom.focus(); toast(titre ? 'Écris le titre de la section, ou supprime-le.' : 'Écris ce que tu factures sur cette ligne : c\'est ce que ton client lira.', true); return; }
+        if (faute) { faute.focus(); toast('Ce nombre ne se lit pas. Écris-le avec une seule virgule : 1 250,500.', true); return; }
+        brouillon.label = brouillon.label.trim();
+        if (titre) l.label = brouillon.label;
+        else {
+          // (1.390.389) Le prix tapé ici est tapé, comme dans la grille : une quantité ou un client qui change ne le remplace
+          // plus. Et un ancien prix TTC ne survit pas à un autre prix : la grille en TTC l'aurait repris au changement de TVA.
+          const tva = brouillon.vatRate !== (Number(l.vatRate) || 0);
+          if (prixTape) l.prixManuel = true;
+          if (prixTape === 'ttc') l.puTtc = ttcTape; else if (prixTape || tva) delete l.puTtc;
+          Object.assign(l, brouillon); if (!brouillon.discount) delete l.discount;
+        }
+        touch(); fermer(); drawLines();
+      };
+      ch('[data-tf-ok]').onclick = garder;
+      ch('[data-tf-suppr]').onclick = () => { doc.lines.splice(i, 1); touch(); fermer(); drawLines(); toast(titre ? 'Titre retiré' : 'Ligne retirée'); };
+      // Toucher à côté, au téléphone, c'est d'abord ranger le clavier : la feuille reste. Ensuite elle se ferme, et ce qui a
+      // été tapé est gardé (il était jeté sans un mot) ; Échap, au clavier, abandonne.
+      let clavier = false;
+      voile.addEventListener('pointerdown', e => { clavier = e.target === voile && voile.contains(document.activeElement) && document.activeElement.matches('input, textarea'); });
+      voile.addEventListener('click', e => {
+        if (e.target !== voile) return;
+        if (clavier) { clavier = false; if (voile.contains(document.activeElement)) document.activeElement.blur(); return; }
+        if (JSON.stringify(brouillon) === depart) fermer(); else garder();
+      });
       document.addEventListener('keydown', echap);
       document.body.appendChild(voile);
-      dessiner();
+      rafraichir();
     }
     // (maquette « téléphone : code-barres ») La caméra lit le code ; l'article du catalogue qui le porte s'ajoute, une
     // quantité de plus s'il est déjà sur la pièce. Un code inconnu se dit, sans rien ajouter.
@@ -11161,8 +11239,17 @@
   // (DIR-11, issue 8) Un avoir tiré d'une facture ne repropose pas ce que ses avoirs ÉMIS ont déjà repris. Une ligne d'avoir
   // reprend une ligne de la facture quand elle désigne le même article (ou le même libellé) AU MÊME PRIX ; une remise (autre
   // prix) ne retire aucune quantité. Les déductions et les titres restent ; une facture entièrement reprise repart d'une ligne vide.
+  const cleLigneAvoir = l => (l.itemId ? 'i:' + l.itemId : 'l:' + String(l.label || '').trim().toLowerCase()) + '@' + C.round3(Number(l.unitPrice) || 0);
+  // (1.390.389) Ce que la facture porte de cette ligne d'avoir, et ce que ses avoirs émis en ont déjà retiré ; rien pour une
+  // ligne ajoutée à la main ou une remise (un autre prix) : il n'y a alors aucune quantité à comparer.
+  function lignePorteeParLaFacture(inv, l) {
+    if (!inv) return null;
+    const k = cleLigneAvoir(l), somme = lignes => (lignes || []).reduce((a, x) => a + (!x.noDiscount && !C.estTitre(x) && cleLigneAvoir(x) === k ? Number(x.qty) || 0 : 0), 0);
+    const qte = C.round3(somme(inv.lines));
+    return qte > 0.0005 ? { qte, repris: C.round3(Math.min(qte, C.creditsFor(data, inv.id).reduce((a, x) => a + somme(x.lines), 0))) } : null;
+  }
   function lignesRestantAAvoiser(inv) {
-    const cle = l => (l.itemId ? 'i:' + l.itemId : 'l:' + String(l.label || '').trim().toLowerCase()) + '@' + C.round3(Number(l.unitPrice) || 0);
+    const cle = cleLigneAvoir;
     const repris = new Map();
     C.creditsFor(data, inv.id).forEach(a => (a.lines || []).forEach(x => {
       if (x.noDiscount || C.estTitre(x)) return;
@@ -16726,13 +16813,15 @@
   // redessine à chaque chiffre et y remet le curseur ; sélectionner à ce moment-là faisait remplacer
   // le « 2 » de « 28 » par le « 8 » — 8 planches comptées au lieu de 28, et un écart de −22 prêt à
   // être enregistré en mouvements (10.12.0). Un focus rendu par le code n'est pas une entrée.
-  let nombreJusteEntre = null, entreeVoulue = false;
+  let nombreJusteEntre = null, entreeVoulue = false, auDoigtEntre = false;
   // (1.330.0) Et les montants écrits en français (`data-montant`, `.num` : des cases de TEXTE depuis la 1.155.0) : la règle ne
   // visait que `type=number`, et le brut d'un salarié, prérempli à 0,000, devenait 12 500 DT pour « 1250 » tapé après un clic
   // (joué à la souris, la boulangerie). Le Cabinet la portait depuis la 10.14.1 ; c'est son jumeau.
+  // (1.390.389) Et toute case au clavier à chiffres (`inputmode="decimal"`) : « Prix HT », au téléphone, avait oublié son
+  // étiquette, et 500 tapé sur « 0,000 » donnait 5 000. Une case de montant neuve est couverte d'office.
   const estNombre = el => !!el && el.tagName === 'INPUT' && !el.readOnly && !el.disabled
-    && (el.type === 'number' || (el.type === 'text' && (el.classList.contains('num') || el.hasAttribute('data-montant'))));
-  document.addEventListener('pointerdown', () => { entreeVoulue = true; }, true);
+    && (el.type === 'number' || (el.type === 'text' && (el.classList.contains('num') || el.hasAttribute('data-montant') || el.inputMode === 'decimal')));
+  document.addEventListener('pointerdown', e => { entreeVoulue = true; auDoigtEntre = e.pointerType === 'touch'; }, true);
   document.addEventListener('keydown', e => { entreeVoulue = e.key === 'Tab'; }, true);
   document.addEventListener('focusin', e => {
     if (!estNombre(e.target) || e.target.value === '' || !entreeVoulue) return;
@@ -16741,8 +16830,14 @@
   });
   document.addEventListener('mouseup', e => {
     if (nombreJusteEntre && e.target === nombreJusteEntre) e.preventDefault();
-    nombreJusteEntre = null;
+    else nombreJusteEntre = null;
   });
+  // (1.390.389) Au doigt, le téléphone pose son curseur APRÈS le toucher : on resélectionne au « click », pour ce toucher-là
+  // seulement (à la souris, une sélection tirée du curseur dans la case reste celle qu'on a faite).
+  document.addEventListener('click', e => {
+    if (auDoigtEntre && nombreJusteEntre && e.target === nombreJusteEntre && document.activeElement === e.target) { try { e.target.select(); } catch (_) { /* sans sélection possible */ } }
+    nombreJusteEntre = null;
+  }, true);
 
   // ---------- Paramètres ----------
 
@@ -18600,7 +18695,11 @@
     $$('[data-vs-marque]').forEach(b => { b.onclick = ev => { ev.stopPropagation(); viserZone(b.dataset.vsMarque, null); const l = $(`[data-vs-ligne="${CSS.escape(b.dataset.vsMarque)}"]`); if (l) l.scrollIntoView({ block: 'nearest' }); }; });
     if ($('#vs-four')) $('#vs-four').onchange = ev => { c.supplierId = ev.target.value; if (c.category == null) delete c.category; redessiner(); };
     if ($('#vs-creer')) $('#vs-creer').onclick = () => fournisseurDuLu({ name: e.prep.head.supplierName, matricule: e.prep.head.matricule || '' }, s => { c.supplierId = s ? s.id : ''; redessiner(); });
-    if ($('#vs-num')) $('#vs-num').onchange = ev => { c.number = ev.target.value.trim(); redessiner(); };
+    if ($('#vs-num')) {
+      const num = $('#vs-num');
+      num.oninput = () => { c.number = num.value.trim(); };
+      num.onchange = () => apresLeDoigt(() => { if (num.isConnected && !($('#vs-ok') || {}).disabled) redessiner(); });
+    }
     if ($('#vs-date')) $('#vs-date').onchange = ev => { c.date = ev.target.value; redessiner(); };
     if ($('#vs-autre')) $('#vs-autre').onchange = ev => { c.autreOk = ev.target.checked; redessiner(); };
     if ($('#vs-cat')) $('#vs-cat').onchange = ev => { c.category = ev.target.value; };
@@ -22074,7 +22173,7 @@
         if (cree) cree.onclick = () => fournisseurDuLu({ name: tete.supplierName, matricule: tete.matricule || '' }, x => { tete.supplierId = x ? x.id : ''; creeIci = x ? x.id : ''; dessiner(); });
         const cc = $('[data-combo=lecCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#lec-num', z); if (num) num.onchange = () => { tete.number = num.value.trim(); dessiner(); };
+        const num = $('#lec-num', z); if (num) { num.oninput = () => { tete.number = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
         $$('[data-doute]', z).forEach(b => b.onclick = () => { const d = doutesIA[Number(b.dataset.doute)]; if (d) { trancher(d, b.dataset.v); dessiner(); } });
         $('#lec-relire', z).onclick = () => { fermerLecture(); lirePhoto(file); };
         if ($('#lec-cabinet', z)) $('#lec-cabinet', z).onclick = async () => {
@@ -22221,7 +22320,7 @@
             { address: four.adresse || '', phone: four.telephone || '', email: four.email || '' })) });
         const cc = $('[data-combo=tfCat]', z);
         if (cc) bindCombo(cc, { items: C.expenseCategories(data).map(c => ({ v: c, label: c })), placeholder: '— À choisir —', onPick: v => { categorie = v; dessiner(); } });
-        const num = $('#tf-num', z); if (num) num.onchange = () => { tete.number = num.value.trim(); dessiner(); };
+        const num = $('#tf-num', z); if (num) { num.oninput = () => { tete.number = num.value.trim(); }; num.onchange = () => apresLeDoigt(() => { if (num.isConnected) dessiner(); }); }
         const valeurs = () => ({ head: { supplierId: tete.supplierId, number: tete.number || '', date: tete.date || C.today(), dueDate: tete.dueDate || '',
           subject: tete.subject || '', category: cat || '', fees: Number(tete.fees) || 0, kind: tete.kind, achatLie: lie ? lie.id : '',
           ...(etrangere ? { currency: tete.currency } : {}), ...(tete.refTtn ? { notes: `Référence TTN : ${tete.refTtn}` } : {}) }, lines: lignes });

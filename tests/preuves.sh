@@ -26715,7 +26715,7 @@ PAIE1330W='la frise du mois, le brut tapé après un clic, l'\''absence du mois 
 PAIE1330C='lu sans être écrit : la version validée compte chacun pointé, la paie de mes dossiers le dit ; rouvert, plus rien'
 PAIE1330E='octobre validé, payé et remis par le client : le Cabinet dit « validé par », nomme chaque salarié sans n° CNSS, et « payé, remis »'
 prouver 'paie 1.330.0 a : le brut prérempli se complète au clic (« 1250 » devenu 12 500)' modules/socle/ecrans/entreprise/app-1.js \
-  '&& (el.type === '\''number'\'' || (el.type === '\''text'\'' && (el.classList.contains('\''num'\'') || el.hasAttribute('\''data-montant'\''))));' '&& el.type === '\''number'\'';' \
+  '&& (el.type === '\''number'\'' || (el.type === '\''text'\'' && (el.classList.contains('\''num'\'') || el.hasAttribute('\''data-montant'\'') || el.inputMode === '\''decimal'\'')));' '&& el.type === '\''number'\'';' \
   "$PAIE1330W"
 prouver 'paie 1.330.0 b : « Pointer » se dit facultatif quand ses journées retiennent les bulletins' modules/personnel/ecrans/entreprise/paie.js \
   ': nRetient && !pt0.fait ? { ...pt0, dit:' ': false && !pt0.fait ? { ...pt0, dit:' \
@@ -31973,7 +31973,7 @@ prouver "un bon en préparation se dit à facturer" modules/socle/ecrans/entrepr
   "livraison: () => aFacturer.length || !brouillons" "livraison: () => true" \
   'Hichem retrouve ses quinze Karim, ses boissons par famille, son chantier par Ctrl K, et le statut du bon se dit bien'
 prouver "la feuille du téléphone sans prix TTC" modules/socle/ecrans/entreprise/app-1.js \
-  "if (r.ok) brouillon.unitPrice = r.ht;" "if (false) brouillon.unitPrice = r.ht;" \
+  "return r.ok ? r.ht : v > 0 ? brouillon.unitPrice : 0;" "return brouillon.unitPrice;" \
   'MET1-7 : au téléphone, la ligne se tape au prix du rayon (TTC) et dit son total TTC'
 prouver "la boulangère sans son métier" modules/socle/moteur/core-1.js \
   "    boulangerie: ['achats', 'stock', 'pieces', 'paie', 'caisse'], // revendeurs livrés, et du personnel" "" \
@@ -37800,6 +37800,17 @@ prouver $'V21B — qui valide un dossier passe derrière son associé dans « su
 
 prouver $'V21C — une hausse de rôle abaisse un dossier ouvert plus largement' base/migrations/0280_role_suivi_par_les_dossiers.sql $'socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and ' $'' $'vaut tout de suite sur les dossiers déjà confiés'
 prouver $'V21D — deux invitations attendent ensemble à la même adresse' base/migrations/0280_role_suivi_par_les_dossiers.sql $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (new.organisation is not null)' $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (false)' $'vaut tout de suite sur les dossiers déjà confiés'
+
+# 1.390.389 : ce qu'un plombier tape au doigt, sur son iPhone (docs/telephone.md, « Le plombier »).
+prouver $'V29A — une case au clavier à chiffres se complète au toucher (500 donne 5 000), côté entreprise' modules/socle/ecrans/entreprise/app-1.js $' || el.hasAttribute(\'data-montant\') || el.inputMode === \'decimal\')));' $' || el.hasAttribute(\'data-montant\'))));' $'le clavier à chiffres suffit à la reconnaître'
+prouver $'V29B — une case au clavier à chiffres se complète au toucher, côté cabinet' modules/socle/ecrans/cabinet/app-1.js $'(el.classList.contains(\'num\') || el.inputMode === \'decimal\')' $'(el.classList.contains(\'num\') || false)' $'le clavier à chiffres suffit à la reconnaître'
+prouver $'V29C — la feuille d\'une ligne refait « Valider » sous le doigt : le premier toucher est perdu' modules/socle/ecrans/entreprise/app-1.js $'x.onchange = () => { if (!x.classList.contains(\'champ-faute\')) rafraichir(); };' $'x.onchange = () => { const f = ch(\'.tf-pied\'); f.replaceWith(f.cloneNode(true)); };' $'un prix tapé dans sa case la remplace'
+prouver $'V29D — les cases de la feuille ne disent plus qu\'elles portent un nombre' modules/socle/ecrans/entreprise/app-1.js $'<input type="text" inputmode="decimal" data-montant autocomplete="off" ${attr}' $'<input type="text" autocomplete="off" ${attr}' $'un prix tapé dans sa case la remplace'
+prouver $'V29E — une remise « 5a » s\'affiche 5 et se compte 0' modules/socle/ecrans/entreprise/app-1.js $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  }, true);' $'comptait 0 (illisible au moment de la lecture, et aucune autre frappe pour se corriger).\n  });' $'une lettre ou un nombre illisible ne se compte pas'
+prouver $'V29F — le nom corrigé d\'une ligne ne se garde pas' modules/socle/ecrans/entreprise/app-1.js $'{ brouillon.label = e.target.value; if (brouillon.label.trim())' $'{ if (e.target.value.trim())' $'la désignation et un titre de section se corrigent au téléphone'
+prouver $'V29G — l\'acompte déduit se retape au téléphone, sans son signe moins' modules/socle/ecrans/entreprise/app-1.js $'const fige = l.noDiscount ? \' readonly\' : \'\';' $'const fige = \'\';' $'l\'acompte déduit d\'une facture de solde reste négatif'
+prouver $'V29H — un avoir oublie ce que les avoirs déjà émis ont retiré' modules/socle/ecrans/entreprise/app-1.js $'C.round3(facturee.qte - facturee.repris - brouillon.qty), u' $'C.round3(facturee.qte - brouillon.qty), u' $'un avoir demande la quantité à RETIRER'
+prouver $'V29I — le numéro tapé redessine la page sous le doigt : « Remplir la pièce » à toucher deux fois' modules/socle/ecrans/entreprise/app-1.js $'const apresLeDoigt = dessin => { if (!appuiEnCours) dessin();' $'const apresLeDoigt = dessin => { if (appuiEnCours || !appuiEnCours) dessin();' $'le numéro tapé sur une photo lue'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
