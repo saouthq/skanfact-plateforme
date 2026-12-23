@@ -342,6 +342,38 @@ Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprim
 `tests/v10/identite-figee-1390-392`, `tests/web/identite-figee-1390-392` (les quatre chemins, avant et après),
 `tests/v10/espace-client`, `tests/moteur/adresse-imprimee-1390-388`. Preuves : `V38A` à `V38P`.
 
+## 1.390.394 : le millime qui reste après un paiement (M52), et le prix rond qui ne tombe pas juste (M15)
+
+Le hors taxe et la TVA s'arrondissent chacun au millime. À 19 %, un prix TTC rond sur six n'a aucun hors taxe qui le redonne : 85
+fait 86,001 avec le timbre, le client donne 86, et il « devait 0,001 DT » pour toujours. Les calculs sont justes ; ce qui
+manquait, c'est de le dire et de pouvoir le solder.
+
+**L'écart de règlement.** À l'encaissement (une facture, ou un paiement pour plusieurs), quand ce qui reste tient dans dix
+millimes, une case « Solder les 0,001 DT qui restent » paraît, cochée d'avance ; « Garder les 0,001 DT donnés en trop » dans
+l'autre sens. Au-delà, elle ne paraît jamais : c'est une remise, donc un avoir. Sa place est gardée quand le reste finit par un
+millime, pour que rien ne bouge sous le doigt.
+
+- **C'est un règlement de plus, sans argent** (`reglementEcart`, `core-1.js`) : son compte est `ECART`, il désigne le paiement
+  qu'il complète (`ecartDe`) et part avec lui, qu'on le retire, qu'on le corrige ou que la banque rende le chèque. La facture, sa
+  TVA, son empreinte et son fichier El Fatoora ne bougent pas.
+- **Ce qui le compte** : le reste dû (à l'écran, au serveur, dans l'espace du client). **Ce qui ne le compte pas** : la caisse, la
+  banque, « Encaissé », ce que la fiche du client dit reçu, le jour où il a payé, l'avis `reglement.enregistre` de l'API.
+- **L'écriture** : une opération diverse, 63 au débit (ce qu'on n'aura pas) ou 73 au crédit (ce qu'on garde), contre le client ; le
+  résultat simplifié le compte comme les écritures, et la retenue du client reste entière.
+- **Une facture déjà restée à un millime** porte le geste à la place de « Relancer… », et dans « Paiements et situation ».
+- **Le serveur vérifie** (`verifierEcarts`, `serveur/v10/lecture.ts`) : sur une facture en dinars, un écart par vrai paiement, dix
+  millimes au plus par facture, tous écarts ensemble. Ni sur un achat, ni en devise, ni sur un ticket.
+- **La limite et les comptes** sont À VÉRIFIER (`docs/a-decider.md`) et se changent chacun à un seul endroit : `LIMITE_ECART`
+  (`core-1.js`, que le serveur lit), et les rôles « Écarts de règlement » du plan de comptes (`ecartsPerte`, `ecartsGain`).
+
+**Le prix TTC qui ne tombe pas juste** (`ttcNonTenu`). Taper 650 laissait « 650,000 » au-dessus d'une ligne à 649,999, sans un mot.
+Sous la ligne (et dans la feuille du téléphone) : « 650,000 TTC ne tombe pas juste hors taxe : la ligne fait 649,999 », et « Prendre
+650,001 », l'autre prix voisin, qui tombe juste. Rien ne change tout seul : deux à 650 font bien 1 300,000, et le millime d'une
+seule se solde à l'encaissement. Extraire la TVA du TTC, comme la caisse, attend la réponse de la TTN (`docs/a-decider.md`).
+
+Essais : `tests/moteur/ecart-reglement-1390-394`, `tests/v10/ecart-reglement-1390-394`, `tests/web/ecart-reglement-1390-394`.
+Preuves : `V39A` à `V39Q`.
+
 ## Ce qui reste (À FAIRE)
 
 - **Les matricules gardés tels qu'écrits avant E4** (sur le serveur d'essai seulement : des entreprises fictives

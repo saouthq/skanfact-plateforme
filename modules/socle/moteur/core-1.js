@@ -1080,6 +1080,20 @@
   // quel sur l'article ou sur la ligne d'une liste (`prixEtiquette`). Le HT au millime ne suffit pas à le redonner : à 19 %, un
   // prix sur six n'en a aucun (49,000 : 41,176 donne 48,999, 41,177 donne 49,001). La caisse le vend par un HT à six décimales.
   const htDeTtc = (ttc, taux) => Math.round((Number(ttc) || 0) / (1 + (Number(taux) || 0) / 100) * 1e6) / 1e6;
+  // (1.390.394, M15) Le prix TTC tapé qu'une ligne de facture ne tient pas : 650 à 19 % fait 649,999, aucun hors taxe au millime n'en
+  // redonne 650. Ce que la ligne fait vraiment et, pour une unité sans remise, les deux prix voisins qui tombent juste ; `null` :
+  // le prix tient. Un prix retapé hors taxe, une TVA changée par un autre chemin, une FODEC ou une vente à l'exportation : rien à dire.
+  function ttcNonTenu(l, doc, company) {
+    if (!l || !(Number(l.puTtc) > 0) || l.fodec || (doc && (doc.export || doc.prixTtc))) return null;
+    const cur = (doc && doc.currency) || (company || {}).currency, rd = arrondiDevise(cur), taux = Number(l.vatRate) || 0;
+    if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;
+    const x = computeTotals({ ...doc, discountRate: 0, lines: [l] }, company).lines[0], remise = Number(l.discount) || 0;
+    const brut = rd((Number(l.qty) || 0) * Number(l.puTtc)), voulu = rd(brut - rd(brut * remise / 100));
+    if (x.ttc === voulu) return null;
+    if (Number(l.qty) !== 1 || remise > 0) return { voulu, fait: x.ttc };
+    const pas = 1 / Math.pow(10, decimalsFor(cur)), voisins = [-1, 0, 1].map(k => { const ht = rd(x.ht + k * pas); return rd(ht + rd(ht * taux / 100)); });
+    return { voulu, fait: x.ttc, bas: Math.max(...voisins.filter(v => v < voulu)), haut: Math.min(...voisins.filter(v => v > voulu)) };
+  }
   // L'étiquette ne vaut que si le HT écrit à côté en est l'arrondi : un prix changé par un autre chemin (le HT retapé, la TVA
   // corrigée, une page d'avant) la fait taire, et l'article se vend à son HT. Jamais pour un produit fabriqué chez une entreprise
   // qui doit la FODEC : sa facture la compte, un ticket jamais (À VÉRIFIER, docs/a-decider.md). 0 : pas d'étiquette.
@@ -1750,13 +1764,29 @@
   function estRejet(p) { return !!(p && p.rejetDe); }
   // Le nom du rejet, dans les mots de la banque (le serveur nomme son écriture de la même façon).
   function libelleImpaye(method) { return method === 'cheque' ? 'Chèque impayé' : method === 'traite' ? 'Effet impayé' : 'Impayé'; }
-  function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p); }
-  // Les paiements que la banque a vraiment gardés : ni un rejet, ni un paiement rejeté.
+  // (1.390.394, M52) L'ÉCART DE RÈGLEMENT. La TVA arrondie laisse un millime : 85 tapé fait 86,001 avec le timbre, le client donne
+  // 86, et il « devait 0,001 DT » pour toujours. Ce qui reste se solde par un règlement de plus, sans argent : son compte est
+  // `ECART` (ni banque, ni caisse), il désigne le paiement qu'il complète (`ecartDe`) et part avec lui. Positif, l'entreprise y
+  // perd (63) ; négatif, elle garde ce que le client a donné de trop (73). La facture, sa TVA et son fichier ne bougent pas.
+  // La limite vit ICI et nulle part ailleurs (le serveur la lit d'ici) : 10 millimes par facture, À VÉRIFIER (docs/a-decider.md).
+  const ECART = '@ecart', LIMITE_ECART = 0.01;
+  const estEcart = p => !!(p && p.accountId === ECART);
+  // Ce qui peut se solder ainsi de ce reste (signé), 0 sinon : en dinars, sur une facture, dans la limite, écarts déjà notés compris.
+  function ecartASolder(inv, reste, company) {
+    const r = round3(reste), deja = ((inv && inv.payments) || []).filter(estEcart).reduce((s, p) => s + Math.abs(Number(p.amount) || 0), 0);
+    if (!r || !inv || inv.type !== 'facture' || estTicket(inv) || normCurrency(inv.currency || (company || {}).currency) !== 'DT') return 0;
+    return round3(Math.abs(r) + deja) <= LIMITE_ECART ? r : 0;
+  }
+  const reglementEcart = (paiement, montant, date) => ({ id: uid(), date, amount: round3(montant), method: 'ecart', accountId: ECART, reference: '', note: '', ecartDe: paiement.id });
+  function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }
+  // Les paiements que la banque a vraiment gardés : ni un rejet, ni un paiement rejeté, ni un écart (aucun argent n'a bougé).
   function paiementsTenus(inv) {
     const ps = (inv && inv.payments) || [];
     const rejetes = new Set(ps.filter(estRejet).map(p => String(p.rejetDe)));
-    return ps.filter(p => !estRejet(p) && !rejetes.has(String(p.id)));
+    return ps.filter(p => !estRejet(p) && !estEcart(p) && !rejetes.has(String(p.id)));
   }
+  // L'argent reçu sur une pièce, dans la devise de l'entreprise : ses règlements, sans l'écart qui la solde.
+  const argentRegle = (d, company) => (d.payments || []).reduce((s, p) => s + (estEcart(p) ? 0 : montantRegle(d, p, company)), 0);
   // Le rejet d'un paiement, s'il y en a un.
   function rejetDuPaiement(inv, p) { return ((inv && inv.payments) || []).find(x => estRejet(x) && String(x.rejetDe) === String(p && p.id)) || null; }
   function dateDernierReglement(inv) {
@@ -2130,19 +2160,20 @@
     return { byRate, ...sum, count: rows.length };
   }
 
-  function paymentsJournal(data, company, period) {
+  // (1.390.394) L'argent reçu : un écart de règlement n'en est pas. `avecEcarts` le rend aux écritures, et à la retenue qu'il porte.
+  function paymentsJournal(data, company, period, avecEcarts) {
     period = period || {};
     const clientName = id => ((data.clients || []).find(c => c.id === id) || {}).name || '';
     const rows = [];
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => {
-      const pays = (d.payments || []).map((p, i) => ({ p, i })).filter(x => inPeriod(x.p.date, period.from, period.to));
+      const pays = (d.payments || []).map((p, i) => ({ p, i })).filter(x => inPeriod(x.p.date, period.from, period.to) && (avecEcarts || !estEcart(x.p)));
       if (!pays.length) return;
       // La retenue que le client garde sur CET encaissement (10.14.0) : elle naît au paiement, en
       // dinars au taux de la facture — celui auquel le 411 porte le brut.
       const rs = Number(d.withholdingRate) > 0 ? retenueSubie(d, data, company) : null;
       pays.forEach(({ p, i }) => {
         const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '' });
+        rows.push({ id: p.id, date: p.date, number: d.number, client: nomClientDe(d, data, clientName), clientId: d.clientId || '', amount: montantRegle(d, p, company), amountTiers: toBase(d, Number(p.amount) || 0, company), rs: rs ? round3(toBase(d, rs.parts[cleReglement(p, i)] || 0, company)) : 0, remboursement: estRemboursement(p), method: m ? m[1] : (p.method || ''), reference: p.reference || '', note: p.note || '', docId: d.id, currency: d.currency || company.currency, accountId: p.accountId || '', ...(estEcart(p) ? { ecart: true } : {}) });
       });
     });
     // (1.390.302) Le règlement d'une facture d'avant SkanFact solde le client (411) comme un autre : la facture, elle, est
@@ -2415,7 +2446,7 @@
         if (d.status !== 'brouillon' && d.status !== 'annulée' && byKey[(d.date || '').slice(0, 7)]) {
           byKey[d.date.slice(0, 7)].invoiced = round3(byKey[d.date.slice(0, 7)].invoiced + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company));
         }
-        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k]) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
+        if (d.type === 'facture') (d.payments || []).forEach(p => { const k = (p.date || '').slice(0, 7); if (byKey[k] && !estEcart(p)) byKey[k].collected = round3(byKey[k].collected + montantRegle(d, p, company)); });
       }
     });
     return series;
@@ -2458,7 +2489,7 @@
     const issued = docs.filter(d => (d.type === 'facture' || d.type === 'avoir') && d.status !== 'brouillon' && d.status !== 'annulée');
     const ht = round3(issued.reduce((s, d) => s + (d.type === 'avoir' ? -1 : 1) * toBase(d, computeTotals(d, company).netHT, company), 0));
     const invoices = docs.filter(d => d.type === 'facture' && d.status !== 'brouillon' && d.status !== 'annulée');
-    const paid = round3(invoices.reduce((s, d) => s + toBase(d, (d.payments || []).reduce((x, p) => x + (Number(p.amount) || 0), 0), company), 0));
+    const paid = round3(invoices.reduce((s, d) => s + toBase(d, (d.payments || []).reduce((x, p) => x + (estEcart(p) ? 0 : Number(p.amount) || 0), 0), company), 0));
     const due = round3(invoices.reduce((s, d) => s + Math.max(0, toBase(d, invoiceBalance(d, data, company).remaining, company)), 0));
     // Ce qu'on DOIT à ce client (10.14.0) : les trop-perçus de ses factures et ses avoirs libres. Le
     // « reste à payer » de sa fiche ne les retranchait pas — 1 012,500 DT affichés quand il nous doit
@@ -2891,7 +2922,7 @@
   // des avoirs. UNE somme pour la page TVA, les cartes, et le paquet du comptable (6.8.1).
   function retenuesDeLaPeriode(data, company, period, cote) {
     const ventes = cote === 'ventes';
-    const reglements = ventes ? paymentsJournal(data, company, period) : supplierPayments(data, company, period);
+    const reglements = ventes ? paymentsJournal(data, company, period, true) : supplierPayments(data, company, period);
     const regul = ventes ? regularisationsRetenueVentes(data, company, period) : regularisationsRetenueAchats(data, company, period);
     const deReglements = round3(reglements.reduce((s, r) => s + (r.rs || 0), 0));
     const deRegul = round3(regul.reduce((s, r) => s + (r.rs || 0), 0));
@@ -3738,7 +3769,7 @@
       // trop-perçu en moins. « Montant − reste » y ajoutait les avoirs, qui diminuent le reste sans
       // qu'un dinar n'entre : 2 040 annoncés pour 1 700 reçus, et le « rapporté en caisse » avec.
       if (d.type === 'facture') {
-        collected = round3(collected + (d.payments || []).reduce((s, p) => s + montantRegle(d, p, company), 0));
+        collected = round3(collected + argentRegle(d, company));
       }
     });
     // (1.263.0, revue métier du 03/11 : « mets-toi à la place d'une entreprise ») Le coût d'une affaire a trois
@@ -3998,7 +4029,7 @@
     const emises = factures.filter(d => d.status !== 'brouillon' && d.status !== 'annulée');
     const ht = d => toBase(d, computeTotals(d, company).netHT, company);
     const facture = round3(emises.reduce((s, d) => s + ht(d), 0) - avoirs.reduce((s, a) => s + ht(a), 0));
-    const encaisse = round3(emises.reduce((s, d) => s + (d.payments || []).reduce((t, p) => t + montantRegle(d, p, company), 0), 0));
+    const encaisse = round3(emises.reduce((s, d) => s + argentRegle(d, company), 0));
     let restant = 0, tropPercu = 0;
     emises.forEach(d => {
       const r = toBase(d, invoiceBalance(d, data, company).remaining, company);

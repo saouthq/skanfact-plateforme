@@ -20641,9 +20641,9 @@ prouver 'écarts facture 6 : l'"'"'unité d'"'"'une pièce émise dans une liste
 prouver 'écarts facture 7 : l'"'"'unité lue en code (« j »)' modules/socle/ecrans/entreprise/app-1.js \
   '      return C.uniteAccordee(Number(l.qty) || 0, lib);
     };
-    const reperesCharte' '      return u;
+    // (1.390.394, M15)' '      return u;
     };
-    const reperesCharte' \
+    // (1.390.394, M15)' \
   'la liste et la facture parlent comme leurs maquettes : montants, devises, retard du client, timbre, unité'
 prouver 'écarts facture 8 : le timbre imprimé sur une pièce sans ligne' modules/socle/ecrans/entreprise/app-1.js \
   '!isQ ? { ...doc, applyStamp: false } : doc);' '!isQ ? doc : doc);' \
@@ -28733,12 +28733,12 @@ prouver $'tiers de janvier 1.358.2 l : « Quitter sans enregistrer ? » juste ap
   $'      return supprimerPiece(doc, () => navigate(backTo));\n' \
   'Nour facture en décembre, l'"'"'hôtel règle en janvier : un seul tiers au lettrage de 2026, la grille dans son exercice, le brouillard compté en entier'
 prouver $'chèque impayé 1.359.0 a : un rejet compté comme un remboursement (son jour devient « le dernier règlement »)' modules/socle/moteur/core-1.js \
-  $'return (Number(p && p.amount) || 0) < 0 && !estRejet(p); }' \
-  $'return (Number(p && p.amount) || 0) < 0; }' \
+  $'return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }' \
+  $'return (Number(p && p.amount) || 0) < 0 && !estEcart(p); }' \
   'la facture redevient due ; le paiement rejeté et son rejet ne sont ni « tenus » ni un dernier règlement'
 prouver $'chèque impayé 1.359.0 b : le paiement rejeté compte encore comme tenu' modules/socle/moteur/core-1.js \
-  $'return ps.filter(p => !estRejet(p) && !rejetes.has(String(p.id)));' \
-  $'return ps.filter(p => !estRejet(p));' \
+  $'return ps.filter(p => !estRejet(p) && !estEcart(p) && !rejetes.has(String(p.id)));' \
+  $'return ps.filter(p => !estRejet(p) && !estEcart(p));' \
   'la facture redevient due ; le paiement rejeté et son rejet ne sont ni « tenus » ni un dernier règlement'
 prouver $'chèque impayé 1.359.0 c : la Trésorerie appelle le rejet « Remboursement »' modules/socle/moteur/core-2.js \
   $': `${estRejet(p) ? libelleImpaye(p.method) : rend ? \'Remboursement\' : \'Encaissement\'}' \
@@ -28757,16 +28757,16 @@ prouver $'chèque impayé 1.359.0 f : le serveur ne garde pas le paiement que le
   $'note: r.note,' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 g : l\'écriture du comptable s\'appelle « Remboursement »' serveur/compta/ventes.ts \
-  $'const cle = r.rejet_de ? (' \
-  $'const cle = false ? (' \
+  $'\'compta.libelle.ecart_reglement\' : r.rejet_de ? (' \
+  $'\'compta.libelle.ecart_reglement\' : false ? (' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 h : le menu d\'un chèque reçu n\'offre pas « revenu impayé »' modules/socle/ecrans/entreprise/app-1.js \
   $'...(rejetable ? [{ icon: \'non\',' \
   $'...(false ? [{ icon: \'non\',' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 i : supprimer le chèque laisse son rejet orphelin' modules/socle/ecrans/entreprise/app-1.js \
-  $'s.payments = s.payments.filter(x => x.id !== p.id && x.rejetDe !== p.id); save(true); render();' \
-  $'s.payments = s.payments.filter(x => x.id !== p.id); save(true); render();' \
+  $'filter(x => x.id !== p.id && x.rejetDe !== p.id && ' \
+  $'filter(x => x.id !== p.id && ' \
   'le chèque de l'"'"'hôtel revient impayé : la facture redevient due, « Chèque impayé » partout, la relance le dit, le rejet se retire'
 prouver $'chèque impayé 1.359.0 j : « Le dernière relance est prêt »' modules/socle/ecrans/entreprise/app-1.js \
   $'${pretG(echueG.level)} à partir' \
@@ -28815,7 +28815,7 @@ prouver $'paiement groupé 1.360.0 c : la facture d\'où l\'on vient se décoche
 # (1.390.212) Le bouton s'éteint aussi depuis la 1.390.111 (V-12) : sans lui le défaut restait invisible au clic. Le
 # défaut retire les deux gardes, le refus et le bouton éteint.
 prouver $'paiement groupé 1.360.0 d : un montant au-dessus des factures cochées passe' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (montant > tc + 0.0005) return refus(mE,|||const trop = montant > tc + 0.0005;' \
+  $'if (!solde && montant > tc + 0.0005) return refus(mE,|||const trop = montant > tc + 0.0005;' \
   $'if (false) return refus(mE,|||const trop = false;' \
   $'le virement de l\'hôtel règle deux factures : la plus ancienne d\'abord, un règlement par facture, et le lettrage du Cabinet'
 prouver $'paiement groupé 1.360.0 e : la note ne nomme pas les factures réglées' modules/socle/ecrans/entreprise/app-1.js \
@@ -39027,6 +39027,76 @@ prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du su
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+
+# 1.390.394 — le millime qui reste après un paiement, et le prix rond qui ne tombe pas juste (docs/facture-details.md).
+prouver $'V39A — un écart de règlement solde un dinar' modules/socle/moteur/core-1.js \
+  $'LIMITE_ECART = 0.01;' \
+  $'LIMITE_ECART = 1;' \
+  $'se solde jusqu\'à dix millimes par facture, en dinars, sur une facture seulement'
+prouver $'V39B — l\'écart de règlement entre en caisse' modules/socle/moteur/core-2.js \
+  $'      if (estEcart(p) || !inPeriod(' \
+  $'      if (!inPeriod(' \
+  $'la facture est payée, l\'argent reçu reste celui que le client a donné'
+prouver $'V39C — « Encaissé » compte l\'écart de règlement' modules/socle/moteur/core-1.js \
+  $' && (avecEcarts || !estEcart(x.p))' \
+  $'' \
+  $'la facture est payée, l\'argent reçu reste celui que le client a donné'
+prouver $'V39D — le millime donné en trop passe en charge' modules/socle/moteur/core-2.js \
+  $'compte: montant < 0 ? acc.ecartsGain : acc.ecartsPerte' \
+  $'compte: acc.ecartsPerte' \
+  $'les écritures : le client soldé, la caisse à 86, une charge ou un produit d\'un millime ; le résultat le compte'
+prouver $'V39E — le résultat simplifié oublie l\'écart de règlement' modules/socle/moteur/core-2.js \
+  $'(r.ecart ? r.amount : 0), 0));' \
+  $'0, 0));' \
+  $'les écritures : le client soldé, la caisse à 86, une charge ou un produit d\'un millime ; le résultat le compte'
+prouver $'V39F — la retenue de l\'écart se perd' modules/socle/moteur/core-1.js \
+  $'paymentsJournal(data, company, period, true) : supplierPayments' \
+  $'paymentsJournal(data, company, period) : supplierPayments' \
+  $'la retenue que le client garde reste entière quand le paiement est court d\'un écart'
+prouver $'V39G — le serveur prend un écart sans limite ni paiement' serveur/v10/lecture.ts \
+  $'  verifierEcarts(liste, lus, numero, decimales, devise, refus);\n' \
+  $'' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39H — l\'écart de règlement va à la banque au livre du serveur' serveur/compta/plan.ts \
+  $'  if (compte === ECART) return { journal: \'OD\', compte: montant < 0n ? p.plan.ecartsGain : p.plan.ecartsPerte };\n' \
+  $'' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39I — un écart s\'annonce comme de l\'argent reçu' serveur/ventes/annonces.ts \
+  $'    if (r.saisi.compte === ECART) continue;' \
+  $'    ' \
+  $'soldé, il paie la facture sans argent ; hors limite, sans son paiement ou sur un achat, il est refusé en entier'
+prouver $'V39J — la case de l\'écart décochée d\'avance' modules/socle/ecrans/entreprise/app-1.js \
+  $'<input type="checkbox" checked> ${libelleSolder(ecart, cur)}' \
+  $'<input type="checkbox"> ${libelleSolder(ecart, cur)}' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39K — le paiement retiré laisse son écart' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !(C.estEcart(x) && x.ecartDe === p.id)); save(true); render();' \
+  $'); save(true); render();' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39L — on relance un client pour un millime' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (ecG) return `' \
+  $'        if (false) return `' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39M — la case de l\'écart pousse la date' modules/socle/ecrans/entreprise/app-1.js \
+  $'\' pf-ecart-place\' : \'\'}" id="pf-ecart"' \
+  $'\'\' : \'\'}" id="pf-ecart"' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39N — le millime d\'un paiement pour deux factures reste dû' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (solde && d === parts[parts.length - 1][0])' \
+  $'if (false)' \
+  $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
+prouver $'V39O — 650 tapé au-dessus de 649,999 sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (rond) r.push(`<span class="dit">${rond}</span>`);\n' \
+  $'' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39P — la feuille du téléphone se tait sur 649,999' modules/socle/ecrans/entreprise/app-1.js \
+  $'${rond ? `<small id="tf-rond">${rond}</small>` : \'\'}' \
+  $'' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39Q — un prix retapé hors taxe se dit encore « pas juste »' modules/socle/moteur/core-1.js \
+  $'    if (Math.abs(htDeTtc(l.puTtc, taux) - (Number(l.unitPrice) || 0)) > 1e-5) return null;\n' \
+  $'' \
+  $'un prix TTC tapé qu\'aucun hors taxe ne redonne se dit, avec les deux prix voisins qui, eux, se tiennent'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

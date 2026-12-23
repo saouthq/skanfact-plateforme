@@ -6,7 +6,7 @@
 import { sql } from 'kysely';
 import { versTexte } from '../../moteur/argent.ts';
 import { requetes, type Transaction } from '../base.ts';
-import { aujourdhuiATunis } from '../reglements.ts';
+import { aujourdhuiATunis, ECART } from '../reglements.ts';
 import { soldesDeFactures } from './reglements.ts';
 
 // L'écran de SkanFact qui montre une facture ou un client : une adresse RELATIVE au serveur de SkanFact (la
@@ -48,6 +48,7 @@ export async function situationClient(tx: Transaction, entreprise: string, clien
   const dernier = await db.selectFrom('ventes.reglement as r').innerJoin('ventes.piece as p', 'p.id', 'r.piece').innerJoin('socle.devise as d', 'd.code', 'p.devise')
     .select(['r.date_reglement', 'r.montant', 'p.devise', 'd.decimales', 'p.numero_texte'])
     .where('r.entreprise', '=', entreprise).where('p.tiers', '=', client)
+    .where((eb) => eb.or([eb('r.compte', 'is', null), eb('r.compte', '<>', ECART)]))   // (1.390.394) un écart n'est pas un règlement reçu
     .orderBy('r.date_reglement', 'desc').orderBy('r.id', 'desc').limit(1).executeTakeFirst();
   return {
     client: { id: fiche.id, raisonSociale: fiche.raison_sociale, identifiant: fiche.identifiant, ecran: lienEcran(entreprise, 'client', fiche.ref_v10) },

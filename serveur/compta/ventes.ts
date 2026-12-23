@@ -11,6 +11,7 @@ import { ecritureDEffetRecu, ecritureDEncaissement, retenueAuFil, type PieceLiee
 import { requetes, type Transaction } from '../base.ts';
 import { lirePieceBrute, type PieceLue } from '../ventes/pieces.ts';
 import { ecrireFamille, jourEcrit, libelle, type EcritureAEcrire, type LigneAEcrire } from './ecrire.ts';
+import { ECART } from '../reglements.ts';
 import { compteClient, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
 // Un taux à six décimales (19 % = 190 000), dit comme la v10 l'écrit : « 19 », « 13,5 ».
 const tauxEnTexte = (taux: bigint) => versTexte(taux, 4).replace(/\.?0+$/, '');
@@ -117,7 +118,7 @@ export async function ecrituresDeLaFamille(tx: Transaction, entreprise: string, 
     // (1.390.232, 0254) Un règlement déjà au livre du cabinet : son écriture de banque est l'encaissement ; on n'en écrit pas
     // un second.
     if (r.deja_au_livre) continue;
-    const j = journalDeCompte(plan, r.compte, r.mode, r.date_reglement);
+    const j = journalDeCompte(plan, r.compte, r.mode, r.date_reglement, r.montant);
     const reglement: Reglement = { cle: r.id, date: r.date_reglement, montant: r.montant, cours: r.cours ?? undefined };
     // (1.361.0) Une traite reçue avant son échéance (0212) : le jour où on la reçoit, la créance passe du client aux effets à
     // recevoir ; l'encaissement, à l'échéance, solde ce compte-là. Sans cette écriture, le comptable voyait le client devoir
@@ -128,7 +129,7 @@ export async function ecrituresDeLaFamille(tx: Transaction, entreprise: string, 
       const a = ecritureDEffetRecu(enDevise(f), reglement, TND, { clients: client, effets: plan.plan.effetsARecevoir });
       ecritures.push({ journal: 'OD', date: effet, origineType: 'effet', origine: r.id, piece: numeroF, tiers: f.tiers, libelle: entreeE, lignes: lignesDEncaissement(a.lignes, entreeE, numeroF) });
     }
-    const cle = r.rejet_de ? (r.mode === 'cheque' ? 'compta.libelle.cheque_impaye' : r.mode === 'traite' ? 'compta.libelle.effet_impaye' : 'compta.libelle.impaye')
+    const cle = r.compte === ECART ? 'compta.libelle.ecart_reglement' : r.rejet_de ? (r.mode === 'cheque' ? 'compta.libelle.cheque_impaye' : r.mode === 'traite' ? 'compta.libelle.effet_impaye' : 'compta.libelle.impaye')
       : r.montant < 0n ? 'compta.libelle.remboursement' : effet ? 'compta.libelle.effet_encaisse' : 'compta.libelle.reglement';
     const entree = libelle(cle, { numero: numeroF, client: nomF });
     const e = ecritureDEncaissement(enDevise(f), reglement, fil.parts.get(r.id) ?? 0n, TND,

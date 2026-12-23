@@ -9,7 +9,7 @@
 import { versTexte } from '../../moteur/argent.ts';
 import { emettreAvis } from '../avis.ts';
 import { requetes, type Transaction } from '../base.ts';
-import type { ReglementSaisi } from '../reglements.ts';
+import { ECART, type ReglementSaisi } from '../reglements.ts';
 import { soldesDeFactures } from './reglements.ts';
 import { lienEcran } from './situation.ts';
 
@@ -34,6 +34,7 @@ export async function annoncerReglements(tx: Transaction, entreprise: string, pi
   const facture = { id: f.id, numero: f.numero_texte, ecran: lienEcran(entreprise, 'doc', f.ref_v10) };
   const client = { id: f.tiers, raisonSociale: f.raison_sociale };
   for (const r of nouveaux) {
+    if (r.saisi.compte === ECART) continue;   // (1.390.394) un écart d'arrondi n'est pas de l'argent reçu ; la facture réglée, si
     await emettreAvis(tx, entreprise, 'reglement.enregistre', {
       id: r.id, date: r.saisi.date, montant: m(r.saisi.montant), mode: r.saisi.mode, reference: r.saisi.reference, devise: f.devise, facture, client, reste: m(f.reste),
     });

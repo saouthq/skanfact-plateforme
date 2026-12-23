@@ -954,7 +954,7 @@
     const supplierName = id => ((data.suppliers || []).find(s => s.id === id) || {}).name || '—';
 
     (data.documents || []).filter(d => d.type === 'facture').forEach(d => (d.payments || []).forEach(p => {
-      if (!inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
+      if (estEcart(p) || !inPeriod(p.date, period && period.from, period && period.to) || !keep(p.accountId, p.method)) return;
       const rend = Number(p.amount) < 0;
       out.push({
         id: p.id, kind: rend ? 'decaissement' : 'encaissement', date: p.date, accountId: compteDe(p.accountId, p.method),
@@ -2327,7 +2327,9 @@
     // ignorer ce que les écritures comptent (10.14.0 — sur l'exemple, 144 DT de frais par an).
     const autres = round3(journalEntries(data, company, period, { sections: ['tresorerie', 'od', 'amortissements'] })
       .filter(e => e.source !== 'amortissement' && compteDeGestion(e.account))
-      .reduce((s2, e) => s2 + e.debit - e.credit, 0));
+      .reduce((s2, e) => s2 + e.debit - e.credit, 0)
+      // (1.390.394) Et les écarts de règlement : le millime qu'on n'aura pas est une perte, celui qu'on garde un gain.
+      + paymentsJournal(data, company, period, true).reduce((s2, r) => s2 + (r.ecart ? r.amount : 0), 0));
     // L'achat d'une immobilisation n'est pas une charge, mais son AMORTISSEMENT en est une : sans lui,
     // le résultat de l'année d'un gros investissement serait artificiellement bon (3.5.0).
     const t = todayIso || today();
@@ -2691,6 +2693,10 @@
     // facture ; la différence est un gain ou une perte de change (À VÉRIFIER).
     pertesChange: '655',         // Pertes de change
     gainsChange: '755',          // Gains de change
+    // (1.390.394) Le millime qui solde une facture (`ECART`) : une charge, ou un produit, divers ordinaire. Le sous-compte exact
+    // est À VÉRIFIER avec le comptable (docs/a-decider.md) ; il se change ici, au plan de comptes.
+    ecartsPerte: '63',           // Écarts de règlement : ce qu'on n'aura pas
+    ecartsGain: '73',            // Écarts de règlement : ce que le client a donné de trop
     // (1.361.0) La traite reçue d'un client, ou remise à un fournisseur, avant son échéance : la créance (la dette)
     // quitte le 411 (le 401) le jour de la traite ; la banque solde le 413 (le 403) à l'échéance — À VÉRIFIER.
     effetsARecevoir: '413',      // Clients — effets à recevoir
@@ -2715,6 +2721,7 @@
     stocks: 'Stocks', variationStocks: 'Variation des stocks',
     subventions: 'Subventions d\'investissement', repriseSubventions: 'Quote-part de subvention reprise',
     pertesChange: 'Pertes de change', gainsChange: 'Gains de change',
+    ecartsPerte: 'Écarts de règlement (perte)', ecartsGain: 'Écarts de règlement (gain)',
     effetsARecevoir: 'Clients — effets à recevoir', effetsAPayer: 'Fournisseurs — effets à payer'
   };
   // Un mouvement libre de trésorerie (3.3.0) porte une NATURE ; la 8.9.0 lui donne sa contrepartie.
@@ -2843,9 +2850,11 @@
   // La règle est CELLE de la Trésorerie (`cashMovements`) : le compte affecté, sinon le compte par
   // défaut — le même argent ne peut pas être à la banque sur une page et en caisse sur l'autre.
   // Sans aucun compte de trésorerie, le mode de paiement décide.
-  function journalDeCompte(data, acc, accountId, method, date) {
+  function journalDeCompte(data, acc, accountId, method, date, montant) {
     // (1.358.0) Payé de la poche du gérant : une opération diverse contre son compte courant (`POCHE`).
     if (accountId === POCHE) return { journal: 'OD', compte: acc.associes, poche: true };
+    // (1.390.394) L'écart qui solde une facture (`ECART`) : une petite perte, ou un petit gain, sans argent.
+    if (accountId === ECART) return { journal: 'OD', compte: montant < 0 ? acc.ecartsGain : acc.ecartsPerte };
     const comptes = (data && data.accounts) || [];
     // (1.353.0) Sans compte nommé : `compteSansNom` — un virement ne tombe jamais dans une caisse par défaut.
     const compte = (accountId && comptes.find(a => a.id === accountId)) || compteSansNom(comptes, method);
@@ -3070,10 +3079,10 @@
 
     // --- encaissements clients
     if (want('encaissements')) {
-      paymentsJournal(data, company, period).forEach(r => {
-        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date);
+      paymentsJournal(data, company, period, true).forEach(r => {
+        const j = journalDeCompte(data, acc, r.accountId, r.method, r.date, r.amount);
         const e = entrySet({ date: r.date, journal: j.journal, piece: r.number || '', tiers: r.client, tiersId: r.clientId || '', source: 'encaissement', docId: r.docId, currency: cur, lettre: lettreDoc(r.docId) });
-        const label = `${r.remboursement ? 'Remboursement' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
+        const label = `${r.ecart ? 'Écart de règlement' : r.remboursement ? 'Remboursement' : 'Règlement'} ${r.number || ''}${r.client ? ' — ' + r.client : ''}${r.reference ? ' (' + r.reference + ')' : ''}`;
         e.debit(j.compte, label, r.amount);
         // Le client est soldé de ce qu'il verse ET de la retenue qu'il garde pour l'État : c'est ici,
         // à l'encaissement, que la retenue subie naît (10.14.0).
@@ -6041,7 +6050,7 @@
     }));
     (doc.payments || []).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-      ev.push({ date: p.date, kind: 'paiement', label: estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : p.method, p.reference].filter(Boolean).join(' · ') });
+      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} soldé` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · ') });
     });
     if (doc.remindAfter) ev.push({ date: doc.remindAfter, kind: 'report', label: 'Ne pas relancer avant cette date' });
     if (doc.type === 'facture') creditsFor(data, doc.id).forEach(a => ev.push({ date: a.date, kind: 'avoir', label: `Avoir ${a.number}`, detail: a.creditReason || '', id: a.id }));
@@ -8720,7 +8729,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, reglementEcart,paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

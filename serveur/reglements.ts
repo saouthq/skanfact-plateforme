@@ -21,6 +21,9 @@ export type ReglementSaisi = {
   dejaAuLivre?: boolean;
 };
 
+// (1.390.394, M52) Le « compte » d'un écart d'arrondi qui solde une facture (`ECART`, moteur de l'écran) : ni banque, ni caisse.
+export const ECART = '@ecart';
+
 // Chaque côté a sa table et ses gestes (la trace dit lequel).
 export type CoteReglements = { table: 'ventes.reglement' | 'achats.reglement'; trace: string; ailleurs: string };
 export const REGLEMENTS_VENTES: CoteReglements = { table: 'ventes.reglement', trace: 'ventes.reglement', ailleurs: 'v10.reglement_ailleurs' };
