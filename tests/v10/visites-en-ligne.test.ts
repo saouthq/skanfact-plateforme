@@ -91,7 +91,7 @@ describe('les visites de l\'entreprise, en ligne', () => {
   // panneau absent (les sauvegardes, les mises à jour, la licence…). (1.390.75) Ces visites et ces panneaux sont retirés
   // du code : une visite ne vise plus aucun panneau des Paramètres qui n'existe pas dans l'application.
   it('aucune visite ne vise un panneau des Paramètres que l\'application ne pose pas', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     const poses = new Set([...app.matchAll(/'(p-[a-z0-9-]+)': \{ onglet:/g)].map((m) => m[1]));
     for (const m of app.matchAll(/id="(p-[a-z0-9-]+)"/g)) poses.add(m[1]);
     // (1.390.212) La cible ET ce que l'étape éclaire à côté : une étape posée sur une case existante qui éclaire un

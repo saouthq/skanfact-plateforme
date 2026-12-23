@@ -43,7 +43,7 @@ describe('1.390.87 — la revue de la paie', () => {
   });
 
   it('« Un bulletin » saute les mois qui ont déjà le leur, et un refus « recharge la page » propose de recharger', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain('while (aSonBulletin(ym) && ym < fin) ym = C.addMonths(ym + \'-01\', 1, 1).slice(0, 7);');
     expect(app).toContain('const recharger = /Recharge la page/.test(plainError(e));');
   });
@@ -58,7 +58,7 @@ describe('1.390.87 — la revue de la paie', () => {
   });
 
   it('le bulletin à l\'écran : l\'absence a sa ligne, et la CNSS dit sa base cotisable ; le Cabinet sert les salariés du mois ; les mois payés se disent', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain("l(`Absence (${nbJours(Number(c.absentDays) || 0)} sans solde)`, `− ${f(Math.abs(Number(c.absenceCut)))}`)");
     expect(app).not.toContain("moins ${nbJours(Number(c.absentDays) || 0)} sans solde");
     expect((app.match(/% de \$\{f\(c\.cnssBase\)\}, le brut cotisable/g) || []).length).toBe(2);
@@ -69,7 +69,7 @@ describe('1.390.87 — la revue de la paie', () => {
   });
 
   it('dans une fenêtre, « -500 » reste écrit dans une case de montant, et le bouton principal refuse sur la case', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).toContain("const garderSigne = x.hasAttribute('data-signe') || !!x.closest('.modal');");
     expect(app).toMatch(/if \(montantFaux\) \{ e\.preventDefault\(\); e\.stopImmediatePropagation\(\); refus\(montantFaux,/);
   });

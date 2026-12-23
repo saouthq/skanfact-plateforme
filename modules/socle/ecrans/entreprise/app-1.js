@@ -287,6 +287,7 @@
       data = m.data;
       if (ecranCaisse) ecranCaisse.relire();
       if (ecranLecture) ecranLecture.relire();
+      Socle.annoncer('donnees-remplacees'); // les écrans des modules chargés à la demande relisent (la paie : arrivee.js)
       const w = await bridge.saveData(data, true);
       if (w && w.conflict) { toast('Enregistrement impossible : le dossier partagé bouge en permanence. Attends que l\'autre poste ait fini.', true); return; }
       try { window.__data = data; window.__lastMerge = m; } catch (_) {}

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { lireEcran } from '../../commun/assemblage.ts';
 
-const app = () => lireEcran('v10/app.js');
+const app = () => lireEcran('v10/app.js') + lireEcran('v10/paie.js');
 const lire = (f: string) => readFileSync(f, 'utf8');
 
 describe('1.390.104 — les finitions de la revue (UXE)', () => {

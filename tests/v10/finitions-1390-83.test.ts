@@ -22,7 +22,7 @@ describe('1.390.83 — trois finitions de la revue', () => {
     expect(C.money(2.9876, null, 4)).toBe('2,9876');
     expect(C.money(1234567.891, 'DT')).toBe('1 234 567,891 DT');
     expect(C.money(1234.5, 'EUR', 2, 'en')).toBe('1,234.50 EUR');
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     expect(app).not.toMatch(/au taux \$\{Number\(C\.rateOf\(d, company\(\)\)\)\.toFixed\(3\)/);
     expect(app).not.toContain('C.money(doc.exchangeRate, null, 3)');
   });
@@ -37,7 +37,7 @@ describe('1.390.83 — trois finitions de la revue', () => {
   });
 
   it('« Un produit que je fabrique » coche la FODEC de l\'article, une autre nature la décoche', () => {
-    const app = lireEcran('v10/app.js');
+    const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
     const debut = app.indexOf('choixNature.onchange = () => {');
     const corps = app.slice(debut, app.indexOf('\n        };', debut));
     expect(debut).toBeGreaterThan(0);

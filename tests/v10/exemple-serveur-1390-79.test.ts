@@ -6,7 +6,7 @@ import { lireEcran } from '../../commun/assemblage.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
 
 describe('1.390.79 — l\'exemple vient du serveur, sans repli local', () => {
-  const app = lireEcran('v10/app.js');
+  const app = lireEcran('v10/app.js') + lireEcran('v10/paie.js');
 
   it('charger l\'exemple ne fait qu\'appeler le serveur', () => {
     const f = app.slice(app.indexOf('async function loadDemo(visite) {'), app.indexOf('async function loadDemo(visite) {') + 400);

@@ -81,7 +81,9 @@
   },
   "emplacements": [],
   "evenements": {
-    "annonce": [],
+    "annonce": [
+      "donnees-remplacees"
+    ],
     "ecoute": []
   }
 }

@@ -78,14 +78,21 @@ describe('les registres du socle', () => {
   });
 
   it('la boîte du Personnel (lot P1b) : son morceau des écrans de l\'entreprise ne pose aucun nom chez le socle ; il pose ses entrées une fois ses noms définis', () => {
-    const t = lireTexte('modules/personnel/ecrans/entreprise/paie.js');
+    type Ast = { body: { type: string; expression?: { type: string; callee?: { type: string }; right?: { type: string } } }[] };
+    const lireAst = (f: string) => acorn.parse(lireTexte(f), { ecmaVersion: 'latest', sourceType: 'script' }) as unknown as Ast;
+    // (1.390.391, L22) Ce que l'arrivée montre de la paie : sa boîte.
+    const t = lireTexte('modules/personnel/ecrans/entreprise/arrivee.js');
     // Le morceau se lit seul : une seule instruction, la fonction appelée sur-le-champ qui le contient (sa boîte).
-    const ast = acorn.parse(t, { ecmaVersion: 'latest', sourceType: 'script' }) as unknown as { body: { type: string; expression?: { type: string; callee?: { type: string } } }[] };
+    const ast = lireAst('modules/personnel/ecrans/entreprise/arrivee.js');
     expect(ast.body.map((s) => s.type)).toEqual(['ExpressionStatement']);
     expect(ast.body[0]?.expression?.callee?.type).toBe('FunctionExpression');
+    // Son écran, chargé à la demande : une seule fonction, qui ne pose rien chez le socle.
+    const ecran = lireAst('modules/personnel/ecrans/entreprise/paie.js');
+    expect(ecran.body.map((s) => [s.type, s.expression?.type, s.expression?.right?.type])).toEqual([['ExpressionStatement', 'AssignmentExpression', 'FunctionExpression']]);
+    expect(lireTexte('modules/personnel/ecrans/entreprise/paie.js')).not.toMatch(/\bSocle\./);
     // Ce qu'il met dans les registres se pose en bas de la boîte : ses pages, ses onglets et ses gestes y sont définis.
     expect(t.indexOf('Socle.poser(')).toBeGreaterThan(t.lastIndexOf('const PAIE_TABS'));
-    expect(t.indexOf('Socle.poser(')).toBeGreaterThan(t.lastIndexOf('const ficheDuSalarie'));
+    expect(t.indexOf('Socle.poser(')).toBeGreaterThan(t.lastIndexOf('const pagePersonnel'));
   });
 
   it('la porte d\'un module : déclarée une fois, figée, lue par les autres ; une porte absente ou un nom mal formé sont refusés et dits', () => {

@@ -22530,7 +22530,7 @@ WP255='la sortie d'\''un salarié, son motif et son ancienneté ; la saisie dès
 prouver "paie 1.255 a : la sortie s'enregistre sans motif" modules/personnel/ecrans/entreprise/paie.js \
   "if (!v.motif) return refus('Le motif manque" "if (false) return refus('Le motif manque" \
   "$WP255"
-prouver "paie 1.255 b : le bouton « Modifier sa sortie » sans dessin" modules/personnel/ecrans/entreprise/paie.js \
+prouver "paie 1.255 b : le bouton « Modifier sa sortie » sans dessin" modules/personnel/ecrans/entreprise/arrivee.js \
   "Object.assign(LF_IC, { modifier:" "Object.assign(LF_IC, { modifier_retire:" \
   "$WP255"
 prouver "paie 1.255 c : « Régulariser le bulletin de octobre »" modules/personnel/ecrans/entreprise/paie.js \
@@ -23792,14 +23792,14 @@ prouver 'P1b c : un geste de la palette montré même quand il ne doit pas l'"'"
 prouver 'P1b d : la fiche du Personnel qui tait un emplacement où il pose' modules/personnel/module.json \
   '"creer",' '' \
   "$RG1"
-prouver 'P1b e : une entrée posée au nom d'"'"'un module sans fiche' modules/personnel/ecrans/entreprise/paie.js \
+prouver 'P1b e : une entrée posée au nom d'"'"'un module sans fiche' modules/personnel/ecrans/entreprise/arrivee.js \
   "Socle.poser('creer', 'personnel', { rang: 9" "Socle.poser('creer', 'paie', { rang: 9" \
   "$RG1"
-prouver 'P1b f : la boîte du Personnel ouverte (son code redevient visible du socle)' modules/personnel/ecrans/entreprise/paie.js \
+prouver 'P1b f : la boîte du Personnel ouverte (son code redevient visible du socle)' modules/personnel/ecrans/entreprise/arrivee.js \
   '  (function () {|||  })(); // la boîte du Personnel se ferme ici' '  {|||  } // la boîte du Personnel se ferme ici' \
   "$PB1"
-prouver 'P1b g : la page de la Paie posée avant que ses onglets soient définis' modules/personnel/ecrans/entreprise/paie.js \
-  "  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: avecMaquette('Paie', pagePaie), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } });|||  const PAIE_TABS = " "|||  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: avecMaquette('Paie', pagePaie), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } }); const PAIE_TABS = " \
+prouver 'P1b g : la page de la Paie posée avant que ses onglets soient définis' modules/personnel/ecrans/entreprise/arrivee.js \
+  "  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: pagePersonnel('Paie', E => E.pagePaie()), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } });|||  const PAIE_TABS = " "|||  Socle.poser('pages', 'personnel', { rang: 38, route: 'paie', libelle: 'Paie', ouvrir: pagePersonnel('Paie', E => E.pagePaie()), onglets: { rang: 1, liste: PAIE_TABS, ouvrir: v => { paieState.tab = v; } } }); const PAIE_TABS = " \
   "$PB1"
 prouver 'P1b h : l'"'"'outil qui ne voit pas une constante qui nomme la fenêtre' outils/rangement/frontieres.ts \
   '.init ?? undefined)) alias.add(v);' '.init ?? undefined)) void v;' \
@@ -27033,11 +27033,11 @@ PM1334='la première ouverture n'\''emporte pas la maquette ; la Paie et la fich
 prouver 'paie 1.334.1 a : la maquette de la paie repart avec la première ouverture' web/public/v10/index.html \
   '  <link rel="stylesheet" href="../plateforme/paie.css">'$'\n''' '  <link rel="stylesheet" href="../plateforme/paie.css">'$'\n''  <link rel="stylesheet" href="../plateforme/paie-maquette.css">'$'\n''' \
   "$PM1334"
-prouver 'paie 1.334.1 b : la Paie se dessine sans attendre sa maquette' modules/personnel/ecrans/entreprise/paie.js \
-  'ouvrir: avecMaquette('\''Paie'\'', pagePaie)' 'ouvrir: pagePaie' \
+prouver 'paie 1.334.1 b : la Paie se dessine sans attendre sa maquette' modules/personnel/ecrans/entreprise/arrivee.js \
+  'attendreAvant(() => !!ecranPaie && feuillePrete(MAQUETTE_PAIE)|||return !!(ecranPaie && feuille);' 'attendreAvant(() => !!ecranPaie|||return !!ecranPaie;' \
   "$PM1334"
-prouver 'paie 1.334.1 c : la fiche d'\''un salarié s'\''ouvre sans la maquette de ses fenêtres' modules/personnel/ecrans/entreprise/paie.js \
-  'ouvrir: avecMaquette('\''Un salarié'\'', ficheDuSalarie)' 'ouvrir: ficheDuSalarie' \
+prouver 'paie 1.334.1 c : la fiche d'\''un salarié s'\''ouvre sans la maquette de ses fenêtres' modules/personnel/ecrans/entreprise/arrivee.js \
+  'ouvrir: pagePersonnel('\''Un salarié'\'', (E, parts) => E.ficheDuSalarie(parts))' 'ouvrir: parts => ecranPaie && ecranPaie.ficheDuSalarie(parts)' \
   "$PM1334"
 prouver 'paie 1.334.1 d : la maquette se pose en fin de page, hors de sa place dans la cascade' modules/socle/ecrans/entreprise/app-1.js \
   'if (voisine) voisine.after(l); else document.head.appendChild(l);' 'document.head.appendChild(l);' \
@@ -27898,7 +27898,7 @@ prouver 'paie du Cabinet 1.355.8 b : « Les déclarer » reste à faire sous une
 prouver 'paie du Cabinet 1.355.8 c : l'\''étape ne dit pas quand la déclaration a été déposée' 'modules/personnel/ecrans/cabinet/paie.js' \
   'const retenue = dep ? `déposée le' 'const retenue = false ? `déposée le' \
   "$PS13556W"
-prouver 'paie 1.355.9 a : la TVA d'\''un mois sans bulletin parle quand même de la part paie' 'modules/personnel/ecrans/entreprise/paie.js' \
+prouver 'paie 1.355.9 a : la TVA d'\''un mois sans bulletin parle quand même de la part paie' 'modules/personnel/ecrans/entreprise/arrivee.js' \
   'if (!C.payslipsOf(data, y, m).length) return null;' 'if (false) return null;' \
   "$PS13556X"
 prouver 'paie 1.355.9 b : la TVA ne dit pas que la part paie est payée, ni quand' 'modules/socle/ecrans/entreprise/app-2.js' \
@@ -27907,7 +27907,7 @@ prouver 'paie 1.355.9 b : la TVA ne dit pas que la part paie est payée, ni quan
 prouver 'paie 1.355.9 c : « Voir la part paie » ouvre la Paie sur « Aujourd'\''hui »' 'modules/socle/ecrans/entreprise/app-2.js' \
   'onclick = () => pointMensuel.ouvrirMois(ymTva);' 'onclick = () => navigate('\''#/paie'\'');' \
   "$PS13556X"
-prouver 'paie 1.355.9 d : « Voir la part paie » ouvre un autre mois que celui de la TVA' 'modules/personnel/ecrans/entreprise/paie.js' \
+prouver 'paie 1.355.9 d : « Voir la part paie » ouvre un autre mois que celui de la TVA' 'modules/personnel/ecrans/entreprise/arrivee.js' \
   'paieState.month = String(Number(ym.slice(5, 7)));' 'paieState.month = '\''1'\'';' \
   "$PS13556X"
 PS13560M='la nature proposée à une fiche neuve (1.356.0) : le métier d'\''abord, puis le comptoir ; une prestation sinon'
@@ -37425,7 +37425,7 @@ prouver $'V14W la déclaration annuelle sans Voir l état' modules/personnel/ecr
 prouver $'V14X Voir l état laisse le panneau hors de l écran' modules/personnel/ecrans/entreprise/paie.js \
   $"if (pan) pan.scrollIntoView({ block: 'start' });" $'if (pan) void 0;' \
   $'T42/T50 (1.390.349)'
-prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/paie.js \
+prouver $'V14Y Préparer du calendrier ouvre l année en cours' modules/personnel/ecrans/entreprise/arrivee.js \
   $'paieState.year = String(Number(echeance.slice(0, 4)) - 1);' $'paieState.year = String(Number(echeance.slice(0, 4)));' \
   $'T42/T50 (1.390.349)'
 prouver $'V14Z Les remettre ouvre les achats du mois' modules/socle/ecrans/entreprise/app-1.js \
