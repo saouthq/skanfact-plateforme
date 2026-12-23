@@ -1230,15 +1230,13 @@
         /** @type {any} */ let c = null;
         let arretee = false;
         // Sans réseau, la page dit ce que dit la messagerie elle-même (même titre, mêmes mots), et se rouvre seule au retour
-        // du réseau : le charger plus tard ne change rien pour la personne.
+        // du réseau. (1.390.397) Rechargée pour elle, la page se rouvre seule ; ouverte avec une pièce ou un texte prêt, le geste est à refaire.
         const essayer = () => {
-          // (1.390.397) Rechargée pour la messagerie, la page se rouvre seule ; ouverte avec une pièce ou un texte prêt, le geste est à refaire.
           el.innerHTML = `<p class="muted"${o.pieceDepart || o.prepare || o.questionDepart ? '' : ' data-attente-page'}>Ouverture de la conversation…</p>`;
           laMessagerie().then((/** @type {any} */ M) => { if (!arretee) c = M.conversation(el, { ...o, appel, cote: 'entreprise' }); })
             .catch(() => {
               if (arretee) return;
-              const maj = w.SkanEcrans.pourquoi(''); // une mise à jour : le réseau n'y est pour rien
-              el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec>${maj ? `<b>${maj}</b>` : '<b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span>'} <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>`;
+              el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec>${w.SkanEcrans.pourquoi('') ? `<b>${w.SkanEcrans.pourquoi('')}</b>` :'<b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span>'} <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>`;
               const relire = () => { window.removeEventListener('online', relire); if (!arretee) essayer(); };
               window.addEventListener('online', relire);
               const b = /** @type {HTMLElement | null} */ (el.querySelector('[data-msg-relire]'));
