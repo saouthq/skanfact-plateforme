@@ -301,7 +301,11 @@ describe('au Cabinet, la fiche part de ce que la pièce dit', () => {
     await p.locator('[data-sx-mode="km"]').click();
     await p.locator('#sx-km-prendre').click();
     const cases = (k: string) => p.locator(`#sa-lignes input[data-k="${k}"]`).evaluateAll((xs) => xs.map((x) => (x as HTMLInputElement).value.replace(/\s/g, '')).filter(Boolean));
-    if (await p.locator('#sx-lu-remplir').count()) await p.locator('#sx-lu-remplir').click();
+    // Les montants effacés, « La reporter dans la grille » les repose depuis la pièce, sur la même règle.
+    await expect.poll(() => cases('debit')).toEqual(['120,000']);
+    for (const k of ['debit', 'credit']) for (const c of await p.locator(`#sa-lignes input[data-k="${k}"]`).all()) { await c.fill(''); await c.press('Tab'); }
+    await expect.poll(async () => [...await cases('debit'), ...await cases('credit')]).toEqual([]);
+    await p.locator('#sx-lu-remplir').click();
     await expect.poll(() => cases('debit')).toEqual(['120,000']);
     expect(await cases('credit')).toEqual(['120,000']);
     expect(erreurs).toEqual([]);
