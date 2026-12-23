@@ -148,7 +148,7 @@ describe('la caisse 1.313.0 : la journée d\'une épicerie, vue de partout', () 
     await expect.poll(() => toast(p), { timeout: 10_000 }).toBe(`Avoir AVO-${an}-001 : 1,284 DT rendus.`);
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     const ventes = p.locator('#cs-ventes');
-    await expect.poll(async () => net(await ventes.innerText().catch(() => '')), { timeout: 10_000 }).toBe(`Ventes du jour, retours déduits i 54,300 DT 55,584 DT vendus en 3 tickets − 1,284 DT en 1 retour (AVO-${an}-001)`);
+    await expect.poll(async () => net(await ventes.innerText().catch(() => '')), { timeout: 10_000 }).toBe(`Ventes du jour, retours déduits i 54,300 DT 55,584 DT vendus en 3 tickets − 1,284 DT en 1 retour (AVO-${an}-001) · TVA nette 8,549 DT`);
     await photo('b-tickets');
     // D. Le soir : 66 DT dans le tiroir (un billet de 50, un de 10, une pièce de 5, une de 1) ; il manque 159 millimes.
     await p.locator('#cs-tabs [data-tab=vendre]').click();

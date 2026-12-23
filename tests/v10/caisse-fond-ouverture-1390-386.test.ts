@@ -86,7 +86,7 @@ describe('le fond d\'une ouverture, dans la Trésorerie', () => {
     expect((await mouvements()).find((m) => m.cle === `fond-${String(r.id)}`)?.contenu).toMatchObject({ kind: 'autre-entree', amount: 100, accountId: compte, compte: '', ouverture: true, ouvertureDe: compte, date: aujourdhui });
     const [f, bas] = (await etat(salma)).fonds ?? [];
     expect(f).toMatchObject({ caisse: 'Étage', qui: 'Rania', entree: true, montant: '100.000', compte, deja: [] });
-    expect(bas).toMatchObject({ caisse: 'Caisse 1', qui: 'Ines', montant: '150.000' });
+    expect(bas).toMatchObject({ caisse: 'Rez-de-chaussée', qui: 'Ines', montant: '150.000' });
     expect(await etat(rania)).not.toHaveProperty('fonds');
     expect((await dire(rania, String(r.id), 'apport')).statut).toBe(403);
 
@@ -136,7 +136,7 @@ describe('le fond d\'une ouverture, dans la Trésorerie', () => {
     expect((await dire(salma, String(haut?.session), 'compte:k-biat')).statut).toBe(200);
     await ouvrir(rania, '60', 'a_preciser', etage);
     const bas = await ouvrir(ines, '40', 'a_preciser');
-    expect((await etat(salma)).fonds?.map((f) => [f.caisse, f.entree, f.montant])).toEqual([['Caisse 1', true, '40.000'], ['Étage', false, '40.000']]);
+    expect((await etat(salma)).fonds?.map((f) => [f.caisse, f.entree, f.montant])).toEqual([['Rez-de-chaussée', true, '40.000'], ['Étage', false, '40.000']]);
     expect((await dire(salma, String(bas.id), `compte:caisse-${etage}`)).statut).toBe(200);
     expect(await etat(salma)).not.toHaveProperty('fonds');
     expect((await mouvements()).map((m) => m.contenu.kind)).toEqual(['virement', 'virement']);

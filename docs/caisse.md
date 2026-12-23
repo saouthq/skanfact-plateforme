@@ -45,7 +45,7 @@ l'encaissement se refuse avec sa phrase (la caisse hors ligne vient ensuite).
 caissier) sur l'appareil connecté, avec le **fond de caisse** (les espèces déjà dans le tiroir). Elle est alors tenue
 par **cet appareil seul** jusqu'à sa fermeture : personne ne la rouvre, et aucun ticket ne s'encaisse d'un autre appareil
 (« ouverte sur un autre appareil (Caisse du comptoir, par Sami) : ferme-la là-bas »). Changer d'appareil se fait après
-la fermeture. La caisse (« Caisse 1 ») naît à la première ouverture. Le nom de l'appareil est gardé dans la session :
+la fermeture. La caisse naît à la première ouverture, sous le nom de son compte (1.390.386). Le nom de l'appareil est gardé dans la session :
 les autres membres ne lisent pas les appareils d'une personne.
 
 **S1 bis. Le fond proposé** (05/10/2026, vu sur le serveur d'essai : la caisse créée avec 50 DT s'ouvrait à 0, et le Z
@@ -263,8 +263,8 @@ elle, font le total avant timbre), avec la même fonction à l'écran et sur le 
 - **M1. Le plafond de la caisse.** « Remise permise sans code à la caisse (%) », dans Paramètres → Caisse, réglé par le
   propriétaire ou un administrateur, jusque dans la base (0064). **Décidé** (`03` § 2.1) : **vide, il vaut 0 %** —
   toute remise d'un caissier demande alors un responsable. Le propriétaire et l'administrateur remisent sans code.
-- **M2. Au-delà, le code d'un responsable présent, demandé AVANT le geste** : « Encaisser » ouvre la fenêtre « Remise de
-  10 % » (le responsable, son code) ; le serveur vérifie (le même code de responsable que le retour, brique 124 ; 5
+- **M2. Au-delà, le code d'un responsable présent, demandé AVANT le geste** : la remise tapée (1.390.386 ; c'était « Encaisser »)
+  ouvre la fenêtre « Remise de 10 % » (le responsable, son code) ; le serveur vérifie (le même code de responsable que le retour, brique 124 ; 5
   erreurs, une attente) ; un code faux ne vend rien, le panier attend. Le ticket porte le taux et le nom du responsable
   (`remiseCaisse`).
 - **M3. Le serveur lit la remise sur le ticket**, jamais ce que l'écran en dit ; une remise illisible compte comme la
@@ -298,8 +298,8 @@ retour qui ne la garde pas, ou qui rendrait le timbre (`caisse.retour_remise`). 
 caisse à la page de connexion** sur un vrai poste : la connexion garde le jeton à deux endroits du navigateur (la session,
 lue en premier, et la mémoire du poste) ; le relais ne remplaçait que le second, la page relisait l'ancien jeton (fermé
 par le relais). Corrigé : remplacé aux deux endroits ; le test d'écran garde maintenant le jeton comme une vraie
-connexion, et rouvre la caisse dans un nouvel onglet. Vu aussi, à reprendre : la bulle « Première fois sur cette page ? »
-recouvre la fin du bandeau orange de la caisse. **À VÉRIFIER** (avec un comptable) : un ticket rendu en plusieurs fois
+connexion, et rouvre la caisse dans un nouvel onglet. Vu aussi, réglé à la 1.390.386 (S16) : la bulle « Première fois sur cette page ? »
+recouvrait la fin du bandeau orange de la caisse. **À VÉRIFIER** (avec un comptable) : un ticket rendu en plusieurs fois
 peut s'écarter d'un millime de ce qui a été payé, par l'arrondi de la TVA de chaque avoir (comme la v10).
 
 ## Ce que fait la brique 126 : le Z imprimé et relu (01/10/2026, par délégation)
@@ -368,11 +368,13 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   dans le ticket). À droite, le ticket : le client (une liste à toucher), mettre la vente en attente et la reprendre
   (l'horloge dit combien attendent), les lignes avec − / quantité / +, « % Remise » (au pavé), « Annuler le ticket »
   (qui se répare : « Annuler » sur le bandeau), le total et « Encaisser ».
-- **L'article libre** : une désignation, un prix TTC, une TVA ; il se vend à ce prix, exactement (1.390.386). Il ne crée rien au Catalogue et ne sort rien du stock.
+- **L'article libre** : une désignation, un prix TTC, une TVA ; il se vend à ce prix, exactement (1.390.386). Il ne crée rien au Catalogue et ne sort rien du stock. La fenêtre
+  demande ce que c'est (une marchandise, un produit fabriqué, un service) et propose ce que proposerait la fiche d'un article créé à
+  la caisse (1.390.386, S29) : une broche partait en « prestations de services » sans un mot. **À VÉRIFIER** avec un comptable.
 - **Les ventes en attente** restent en mémoire sur ce poste, comme le panier : un panier n'est pas une pièce, rien ne
   part au serveur.
-- **Encaisser** ouvre un écran à part : à payer, en grand ; le mode (Espèces, Carte, Chèque) ; le reçu (les billets
-  proposés : le montant exact et les sommes rondes au-dessus ; le pavé ; un chiffre tapé après un billet le remplace) ;
+- **Encaisser** ouvre un écran à part : à payer, en grand ; le mode (Espèces, Carte, Chèque) ; le reçu (les sommes
+  proposées : le montant exact et les rondes au-dessus, 90 DT = 50 + 20 + 20 ; le pavé ; un chiffre tapé ensuite la remplace) ;
   « À rendre » ou « Il manque », pendant la frappe. « Valider » dit ce qu'il fait (« Valider · rendre 2,702 DT »). Un
   compte qui manque se crée de là (la banque pour la carte, la caisse pour les espèces).
 - **La monnaie**, en grand, avec le ticket, « Imprimer », « Voir » et « Nouvelle vente » ; scanner l'article suivant
@@ -719,6 +721,53 @@ COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous 
 
 Tests : `tests/v10/caisse-fond-ouverture-1390-386.test.ts`, `tests/web/caisse-fond-1390-386.test.ts` ; preuves V25A à V25K.
 
+## Le comptoir, après une journée de deux caisses (1.390.386, 23/12/2026)
+
+Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacune ne trouvait pas, ou lisait mal :
+
+- **Le caissier compte vraiment sans voir (S3).** La phrase du tiroir se taisait, mais « Espèces du jour », le total des ventes, le
+  bilan imprimé et le relevé donnaient les chiffres qui la font. Tant que SA session est ouverte (l'état pas encore lu, ou sans
+  réseau : aussi), il lit le nombre de ses tickets ; après le Z, tout. Le relevé d'un caissier dit ses tickets et ses gestes, sans
+  total ; le serveur ne les lui envoie pas. Qui lit la caisse sans la tenir garde tout.
+- **La TVA des retours** se lit au Z, à l'écran et sur la bande (« TVA des retours », « TVA nette, retours déduits »), et sur la carte
+  du jour. Pas de ventilation par taux : le Z ne l'a jamais figée, la déduire après coup serait l'inventer. **À VÉRIFIER** avec un
+  comptable : faut-il la figer dans les Z à venir ?
+- **Trois chiffres d'espèces, chacun dit ce qu'il compte** : la carte du jour (rendu déduit), le Z (fond compris), les chiffres du
+  comptoir (au moment de la vente). Ils étaient justes tous les trois, et rien ne le disait.
+- **Retrouver le ticket d'une autre caisse** : la sandale achetée en bas se rapporte à l'étage. Le numéro **entier**, tel qu'imprimé, le
+  demande au serveur (`GET /caisse/ticket?numero=`, `serveur/caisse/retrouver.ts`), avec ses retours déjà faits. Rien d'autre ne se
+  cherche chez un collègue, ni un article, ni un montant. L'argent rendu sort du tiroir de qui rend, avec le code d'un responsable ;
+  le ticket n'entre ni dans ses ventes du jour ni dans ses totaux.
+- **L'accord d'une remise se demande quand elle se fait** (M2), avant que le prix ne s'affiche ; il se demandait à « Valider », le prix
+  annoncé et l'argent reçu. Un code faux se retape dans la même fenêtre (`POST /caisse/accord`, qui n'ouvre rien : la vente le renvoie
+  et le serveur le relit). Il vaut pour cette vente, jusqu'à ce taux.
+- **Le ticket nomme ses gens** : « Servi par », avec la caisse quand il y en a plusieurs, « Remise accordée par », « Crédit accordé
+  par ». Le serveur l'écrit dans le ticket : réimprimé un mois après, il le dit encore.
+- **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.
+- **Sans réseau**, le bouton « Bon d'achat » s'éteint et la demande d'un code dit ce qui attend. Au paiement, un chiffre tapé va
+  toujours au montant reçu : après un bouton touché, il se perdait et la vente passait sans dire la monnaie à rendre.
+- **La première caisse porte le nom qu'on lui a donné**, celui de son compte ; elle s'appelait « Caisse 1 ». La renommer renomme son
+  compte, s'ils portaient le même nom. Avant sa première ouverture, « Les caisses… » la montre et annonce le prix de la suivante. La
+  carte d'ouverture suit tout de suite une caisse ajoutée ou renommée, sans effacer le fond tapé.
+- **La pastille de la barre** coupe qui a ouvert et quand, jamais le nom de la caisse ni le fond.
+- **Les favoris** s'ouvrent seuls à partir de dix articles vendus (ou de tout le catalogue) : après une vente, la caisse n'en montrait
+  plus qu'un. L'onglet est là dès le premier.
+- **Une caisse vide** propose d'importer la liste d'un tableur, à côté de « Nouvel article » ; à qui n'écrit pas le Catalogue, elle dit
+  qui le remplit.
+- **La banque se demande à la naissance de la caisse** (facultatif) ; sans elle, la carte d'ouverture le dit avant la première cliente
+  qui sort sa carte, et le compte se crée de là.
+- **L'horloge de l'essai** vaut aussi pour les instants que la base écrit à la caisse (0284). Rien ne change en production.
+- **La visite de la page** se propose sur l'écran de vente, le ticket vide, avant la première vente, en bas à gauche ; la première frappe la
+  ferme (un article scanné n'est jamais dessous). Pas sur la carte d'ouverture, ni sous 1 100 points : « Guide-moi » reste là.
+- **« Annuler » d'un retour** ne demande plus s'il faut perdre une saisie que personne n'a faite.
+- **« Sans réseau » s'en va seul** quand le serveur répond de nouveau (vingt secondes au plus), même si le navigateur n'a rien signalé.
+- **Le compte d'un client** se dit sans « il » : « Déjà 3,852 DT sur son compte », « Reste à payer : 2,704 DT ».
+- **Dans la Trésorerie**, un bon d'achat dépensé se lit « Bon d'achat AVO-… dépensé » et « Bon d'achat reçu pour TIC-… » : c'était
+  « Remboursement TIC-… », une fois par morceau. Les deux lignes s'annulent, le tiroir ne bouge pas.
+
+Tests : `tests/v10/caisse-comptoir-1390-386.test.ts`, `tests/web/caisse-comptoir-1390-386.test.ts`, `caissier`, `caisse-remise`,
+`caisse-relais`, `caisse-bon`, `caisse-tiroir`, `tests/socle/horloge-essai.test.ts` ; preuves V25L à V25ZG.
+
 ## La fidélité (1.390.378, 22/12/2026)
 
 Règle approuvée par Skander le 22/12/2026 : **un point par dinar payé, 100 points font 5 DT** sur une vente suivante. **Éteinte au
@@ -750,6 +799,7 @@ Pour la photo d'un article (1.390.370) : l'image réduite, quand on l'enregistre
 Pour un client créé au comptoir (1.390.378) : son nom et son téléphone ; pour une récompense, les points qu'elle prend.
 À l'ouverture (1.390.386), d'où vient l'argent du fond s'il diffère de ce que la Trésorerie garde (« apport », un de ses
 comptes, « à préciser »…), et plus tard la réponse du responsable.
+Le numéro d'un ticket cherché ailleurs (1.390.386), et le code d'un responsable quand il approuve une remise.
 Pour un geste du tiroir (1.390.369) : sa nature, son montant, sa raison, la banque choisie et le code du responsable.
 
 ## Les tests

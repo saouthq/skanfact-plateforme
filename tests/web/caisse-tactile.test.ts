@@ -207,7 +207,7 @@ describe('la caisse tactile, à l\'écran', () => {
 
     // 3. Un article libre, 4,500 TTC à 19 % : aucun HT au millime n'y tombe ; il se vend 4,500 (1.390.386).
     await p.locator('#cs-libre').click();
-    await p.locator('#modal-root [name=label]').fill('Réparation de sac');
+    await p.locator('#modal-root [name=label]').fill('Réparation de sac'); await p.locator('#modal-root [name=nature]').selectOption('services');
     await p.locator('#modal-root [name=ttc]').fill('4,5');
     await p.locator('#modal-root #al-ok').click();
     await expect.poll(async () => (await lignes())[1]).toBe('Réparation de sac 4,500 DT l\'unité − 1 + 4,500 DT');

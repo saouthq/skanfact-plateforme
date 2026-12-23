@@ -8,7 +8,7 @@ window.SkanCaisse = function (o) {
     C, company, clientName, bridge, toast, plainError, peutComptes, modal, lbl, field, h, refusComptes, $,
     formValues, refus, save, vers, pct, $$, closedBlock, licenceBlock, motifDuRole, info, render, pl, sPl,
     etatVide, catalogForm, peutEcrireDossier, articleNeuf, toastUndo, clientItems, accountForm, modeleCompte,
-    quiCreeLesComptes, confirmDialog, dateFieldHtml, bindDateFields, nomClientPiece, caisseState, CAISSE_TABS
+    quiCreeLesComptes, confirmDialog, dateFieldHtml, bindDateFields, nomClientPiece, caisseState, CAISSE_TABS, importerTableau
   } = o;
   let data = o.donnees();
 
@@ -26,10 +26,13 @@ window.SkanCaisse = function (o) {
   // vente et devant un code inconnu, et l'adopte sans se recharger. Une ligne déjà posée garde le prix que le client a vu
   // (`gele` : le client de la vente ce jour-là ; un autre client choisi reprend ses prix à lui), dans la vente en cours comme dans
   // celles qui attendent. Une fenêtre ouverte (une fiche en cours) attend sa fin.
-  let caisseRafraichir = null;
+  let caisseRafraichir = null, etatPerdu = false;
   async function suivreLeCatalogue(neuve) {
     if (!bridge.nouveautesDeCaisse) return null;
     const r = await bridge.nouveautesDeCaisse(neuve);
+    // (1.390.386, S37) Le serveur répond de nouveau : « Sans réseau » s'en va seul. Quand c'est lui qui manquait, et pas le réseau du
+    // poste, le navigateur ne signale rien, et l'écran attendait qu'on touche un bouton.
+    if (etatPerdu) dessinerSession();
     if ($('#modal-root') && $('#modal-root').children.length) return r;
     let n = r.adopter();
     // Le ticket précédent s'enregistre encore : devant un code scanné, on l'attend (trois secondes au plus).
@@ -52,6 +55,10 @@ window.SkanCaisse = function (o) {
   // (1.390.378) Un téléphone se tape sans espaces, au comptoir : « 22333444 » trouve « 22 333 444 » et « +216 22 333 444 ».
   const clientCorrespond = (c, q) => { const t = c.text || c.label, n = q.replace(/[\s.()+-]/g, ''); return C.correspondRecherche(t, q) || (/^\d{4,}$/.test(n) && t.replace(/[\s.()+-]/g, '').includes(n.slice(-8))); };
   const nomDuClient = id => (clientsLus ? (clientsLus.clients.find(c => c.id === id) || {}).name || '—' : clientName(id));
+  // (1.390.386, S23) Un ticket encaissé par quelqu'un d'autre, retrouvé par son numéro : il se lit et se rend comme les siens, mais il
+  // n'entre ni dans ses tickets du jour ni dans ses totaux. Ses retours déjà faits viennent avec lui.
+  const ailleurs = new Map();
+  const dataDe = doc => { const a = ailleurs.get(doc.id); return a ? Object.assign({}, data, { documents: (data.documents || []).filter(d => !a.docs.some(x => x.id === d.id)).concat(a.docs) }) : data; };
   const nomDeLaPiece = d => (clientsLus && d.clientId ? nomDuClient(d.clientId) : nomClientPiece(d));
 
   // ---------- la caisse (10.15.0, H5 de l'étude Hesabi) ----------
@@ -73,7 +80,8 @@ window.SkanCaisse = function (o) {
   }
   // Ce qui fait UNE vente en cours : mise en attente, annulée ou reprise, elle bouge d'un bloc.
   const laVente = () => { const s = caisseState; return { panier: s.panier, remise: s.remise, clientId: s.clientId, verses: s.verses, echange: s.echange || null, recompenses: s.recompenses || 0 }; };
-  const viderLaVente = () => Object.assign(caisseState, { panier: [], remise: '', clientId: '', verses: [], echange: null, recompenses: 0 });
+  const viderLaVente = () => { accordRemise = null; return poserVide(); };
+  const poserVide = () => Object.assign(caisseState, { panier: [], remise: '', clientId: '', verses: [], echange: null, recompenses: 0 });
   // ── La fidélité (1.390.378) ── Les points du client de la vente, lus au serveur ; et la remise de la vente, récompenses
   // comprises : c'est ELLE que tous les calculs du ticket prennent.
   function lireFidelite(apres) {
@@ -116,26 +124,37 @@ window.SkanCaisse = function (o) {
   // caisse est l'argent déjà dans le tiroir au premier jour — c'est de lui que partira le compte.
   function creerCaisse(done) {
     if (!peutComptes()) { toast(refusComptes(false), true); return; }
+    // (1.390.386, S21) La carte et le chèque vont à la banque : sans compte bancaire, la première cliente qui sort sa carte est
+    // refusée devant tout le monde. La caisse le demande en naissant ; laissé vide, il se crée plus tard.
+    const sansBanque = !C.comptesDeCaisse(data).banque;
     modal(`<h2>Créer la caisse</h2>
       <p class="small">Les espèces encaissées au comptoir vont dans ce compte, pas à la banque : c'est ce qui permet à SkanFact de dire, le soir, combien le tiroir doit contenir.</p>
       <form id="ccf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Nom', 'cs.nomCaisse')}<input type="text" name="name" value="Caisse"></label>
         ${field(lbl(`Fond de caisse au départ (${h(C.normCurrency(company().currency))})`, 'cs.fond'), 'opening', 0, 'number', 'step="0.001" min="0" class="num"')}
+        ${sansBanque ? `<label class="field">${lbl('Ta banque (carte, chèques)', 'cs.banqueCaisse')}<input type="text" name="banque" value="${h((modeleCompte() || {}).bank || '')}" placeholder="BIAT, Attijari…" autocomplete="off"></label>` : ''}
       </form>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="ok">Créer la caisse</button></div>`,
     (root, close) => {
       $('#ok', root).onclick = () => {
         const v = formValues($('#ccf', root));
         if (!String(v.name || '').trim()) return refus($('[name=name]', root), 'Donne un nom à ce compte.');
+        const banque = String(v.banque || '').trim();
         const a = { id: C.uid(), name: v.name.trim(), kind: 'caisse', bank: '', rib: '', opening: Number(v.opening) || 0, openingDate: C.today(),
-          isDefault: !data.accounts.length, statementBalance: '', notes: '' };
+          isDefault: !data.accounts.length && !banque, statementBalance: '', notes: '' };
         data.accounts.push(a);
-        save(true); close(); toast('Caisse créée : les espèces y arrivent désormais.'); if (done) done(a);
+        if (banque) {
+          const m = modeleCompte() || {};
+          data.accounts.push(Object.assign({}, m, { id: C.uid(), name: banque, kind: 'banque', bank: banque, rib: m.bank === banque ? m.rib || '' : '', opening: 0, openingDate: C.today(), isDefault: !data.accounts.some(x => x.isDefault), statementBalance: '', notes: '' }));
+        }
+        save(true); close();
+        toast(banque ? `Caisse et compte « ${banque} » créés. Le solde de ta banque se complète dans la Trésorerie.` : 'Caisse créée : les espèces y arrivent désormais.');
+        if (done) done(a);
       };
     });
   }
   function ticketApercu(doc) {
-    const reste = C.resteARendre(data, doc);
+    const reste = C.resteARendre(dataDe(doc), doc);
     const peutRendre = reste.some(r => r.reste > 0);
     modal(`<h2>Ticket ${h(doc.number)}</h2>
       <iframe class="cs-apercu" title="Aperçu du ticket ${h(doc.number)}" sandbox></iframe>
@@ -158,14 +177,18 @@ window.SkanCaisse = function (o) {
   // Un seul responsable : il est déjà choisi, on tape son code.
   async function dessinerResponsable(el, quoi = 'Un retour') {
     let liste;
-    try { liste = await bridge.responsables(); } catch (e) { el.innerHTML = `<p class="small warn-text" style="grid-column:1/-1">${h(plainError(e))}</p>`; return 0; }
+    // (1.390.386, S27) Sans réseau, un code ne se vérifie pas : « Pas de réseau pour lire cette page » ne disait ni quoi ni que faire.
+    try { liste = await bridge.responsables(); } catch (e) { el.innerHTML = `<p class="small warn-text" id="rd-sans-reseau" style="grid-column:1/-1">${e && e.horsLigne ? `Sans réseau, le code d'un responsable ne se vérifie pas : ${h(quoi.charAt(0).toLowerCase() + quoi.slice(1))} attend le retour du réseau.` : h(plainError(e))}</p>`; return 0; }
     el.innerHTML = liste.length
       ? `<label class="field">${lbl('Responsable présent', 'cs.responsable')}<select id="rd-resp">${liste.length > 1 ? '<option value="">Choisis…</option>' : ''}${liste.map(x => `<option value="${h(x.id)}">${h(x.nom)}</option>`).join('')}</select></label>
         <label class="field">Son code de responsable<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" class="num" id="rd-code"></label>`
       : `<p class="small warn-text" id="rd-sans-responsable" style="grid-column:1/-1">${h(quoi)} se fait avec le code d'un responsable présent, et aucun n'a encore posé le sien : le propriétaire ou un administrateur le pose depuis la page Caisse, avec « Mon code de responsable… ».</p>`;
     return liste.length;
   }
-  // (plateforme, brique 125) Demander le code d'un responsable présent avant un geste ; `ok` reçoit { utilisateur, code }.
+  // (plateforme, brique 125) Demander le code d'un responsable présent avant un geste ; `ok` reçoit { utilisateur, code, nom }.
+  // (1.390.386, S25) Le serveur vérifie le code ici : faux, la fenêtre reste et le dit (elle se fermait, et il fallait revalider).
+  // L'accord d'une remise se garde le temps de la vente, en mémoire seulement ; le ticket l'envoie, et le serveur le revérifie.
+  let accordRemise = null;
   function demanderResponsable(titre, texte, ok) {
     modal(`<h2>${h(titre)}</h2><p>${h(texte)}</p><div class="grid-2 mt" id="rd-responsable"></div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="rs-ok" disabled>Approuver</button></div>`,
@@ -177,12 +200,16 @@ window.SkanCaisse = function (o) {
           if (n) $('#rd-code', root).focus();
         });
         $('[data-close]', root).onclick = close;
-        $('#rs-ok', root).onclick = () => {
-          const qui = $('#rd-resp', root), code = $('#rd-code', root);
+        root.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'rd-code') { e.preventDefault(); $('#rs-ok', root).click(); } });
+        $('#rs-ok', root).onclick = async () => {
+          const qui = $('#rd-resp', root), code = $('#rd-code', root), b = $('#rs-ok', root);
           if (!qui.value) return refus(qui, 'Choisis le responsable présent : c\'est lui qui tape son code.');
           if (!/^[0-9]{4}$/.test(code.value)) return refus(code, 'Le code de responsable a 4 chiffres.');
+          b.disabled = true;
+          try { await bridge.accordDeCaisse({ utilisateur: qui.value, code: code.value }); } catch (e) { b.disabled = false; code.value = ''; refus(code, plainError(e)); return; }
+          const nom = qui.selectedOptions[0] ? qui.selectedOptions[0].textContent : '';
           close();
-          ok({ utilisateur: qui.value, code: code.value });
+          ok({ utilisateur: qui.value, code: code.value, nom });
         };
       });
   }
@@ -290,8 +317,8 @@ window.SkanCaisse = function (o) {
     try {
       const x = await bridge.rendreTicket(doc, Object.assign({}, r.avoir, { number: '' }), r.paiement, r.montant, responsable, r.argent > 0 && !r.paiement);
       data.documents.push(x.avoir);
-      const i = data.documents.findIndex(d => d.id === doc.id);
-      if (i >= 0) data.documents[i] = x.ticket;
+      const i = data.documents.findIndex(d => d.id === doc.id), autre = ailleurs.get(doc.id);
+      if (autre) autre.docs[0] = x.ticket; else if (i >= 0) data.documents[i] = x.ticket;
       close();
       if (echanger) {
         const s = caisseState;
@@ -316,11 +343,12 @@ window.SkanCaisse = function (o) {
     }
   }
   function rendreForm(doc) {
-    const reste = C.resteARendre(data, doc).filter(r => r.reste > 0);
+    const reste = C.resteARendre(dataDe(doc), doc).filter(r => r.reste > 0);
     const cur = company().currency;
     // Un ticket payé en plusieurs fois se rend d'abord en espèces s'il en a eu, sinon par son premier paiement.
     const modeOrig = C.enEspeces(doc) ? 'especes' : C.paiementsDuTicket(doc)[0].mode === 'bon' ? 'bon' : C.MODES_CAISSE.some(m => m[0] === C.paiementsDuTicket(doc)[0].mode) ? C.paiementsDuTicket(doc)[0].mode : 'especes';
     // (1.390.374) L'échange finit au comptoir, par une vente : il faut la caisse ouverte sur cet appareil, et son tiroir.
+    let tape = () => false;
     const echangePossible = !!(caisseEtat && caisseEtat.session && caisseEtat.session.ici && C.comptesDeCaisse(data).especes);
     modal(`<h2>Rendre sur le ticket ${h(doc.number)}</h2>
       <p class="small muted">Un avoir est établi sur le ticket, l'article revient au stock, et l'argent rendu sort du compte du mode choisi.</p>
@@ -341,7 +369,7 @@ window.SkanCaisse = function (o) {
         const q = qtes();
         const lignes = reste.filter(r => q[r.i] > 0).map(r => ({ ...doc.lines[r.i], qty: q[r.i] }));
         // (1.390.371) Un ticket encore dû : l'avoir diminue d'abord sa dette, seul le reste se rend. Le calcul est celui de l'avoir.
-        const { net, argent } = C.montantDuRetour(data, company(), doc, lignes), enBon = $('[name=mode]', root).value === 'bon';
+        const { net, argent } = C.montantDuRetour(dataDe(doc), company(), doc, lignes), enBon = $('[name=mode]', root).value === 'bon';
         $('#rd-annonce', root).innerHTML = lignes.length
           ? `${net - argent > 0.0005 ? `Son compte diminue de <b>${C.money(C.round3(net - argent), cur)}</b>. ` : ''}${argent && enBon ? `Le client repart avec un bon d'achat de <b>${C.money(argent, cur)}</b> : rien ne sort du tiroir.` : argent || net - argent < 0.0005 ? `À rendre au client : <b>${C.money(argent, cur)}</b>.` : 'Rien à rendre : il ne l\'avait pas encore payé.'}`
           : '<span class="muted">Indique la quantité rendue sur la ligne de l\'article.</span>';
@@ -363,7 +391,7 @@ window.SkanCaisse = function (o) {
         // (`encaisser`) : gardé, le compteur d'avoirs bougé partait au prochain enregistrement — le comptage du tiroir avant le Z
         // (1.357.6) — et le serveur le refusait (« SkanFact a déjà donné AVO-2026-001 »), le Z restait sous la question.
         const compteurs = JSON.stringify(data.counters || {});
-        const r = C.remboursementDeTicket(data, company(), doc, qtes(), { mode: v.mode, motif: v.motif });
+        const r = C.remboursementDeTicket(dataDe(doc), company(), doc, qtes(), { mode: v.mode, motif: v.motif });
         data.counters = JSON.parse(compteurs);
         // Le refus montre la case qui le règle : le mode quand c'est le compte qui manque, sinon la quantité.
         if (!r.ok) return refus(C.compteDuMode(data, v.mode) ? $('[data-rd]', root) : $('[name=mode]', root), motifDuRole(r.motif));
@@ -372,7 +400,10 @@ window.SkanCaisse = function (o) {
       };
       $('#ok', root).onclick = () => rendre(false);
       if ($('#rd-echanger', root)) $('#rd-echanger', root).onclick = () => rendre(true);
-    });
+      // (1.390.386) Les cases du responsable arrivent après l'ouverture : la fenêtre les prenait pour une saisie, et « Annuler »
+      // demandait s'il fallait perdre ce qu'on n'avait pas tapé.
+      tape = () => $$('[data-rd]', root).some(i => Number(i.value) > 0) || $$('[name=motif], #rd-code', root).some(i => i.value.trim() !== '');
+    }, null, { garde: () => tape() });
   }
 
   // (plateforme, brique 116) La session de caisse, telle que le serveur l'a dite la dernière fois.
@@ -413,7 +444,18 @@ window.SkanCaisse = function (o) {
     if ($('#modal-root') && $('#modal-root').children.length) return;
     if ($('#cs-rendu-ecran') && $('#cs-nouvelle')) $('#cs-nouvelle').click();
     if ($('#cs-scan')) $('#cs-scan').focus();
+    // (1.390.386, S28) Au paiement, un chiffre va au montant reçu : après un bouton touché, « 10 » ne s'écrivait nulle part, et la
+    // vente passait sans dire la monnaie à rendre.
+    else if ($('#cs-recu') && /[\d.,]/.test(e.key)) $('#cs-recu').focus();
   }, true);
+  // (1.390.386, S27) Un bon d'achat se vérifie au serveur : sans réseau, son bouton s'éteint au lieu de refuser après les huit chiffres.
+  const accorderLeBon = () => {
+    const b = $('#cs-bon'), sans = !navigator.onLine;
+    if (!b || b.disabled === sans) return;
+    b.disabled = sans; b.textContent = sans ? 'Bon d\'achat (réseau)' : 'Bon d\'achat…';
+    b.title = sans ? 'Sans réseau, un bon d\'achat ne se vérifie pas : il se prend au retour du réseau.' : '';
+  };
+  ['online', 'offline'].forEach(x => window.addEventListener(x, accorderLeBon));
   const argentCaisse = v => C.money(Number(v), caisseEtat && caisseEtat.devise !== 'TND' ? caisseEtat.devise : 'DT');
   const heureCaisse = x => new Date(x).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Ce qui empêche d'encaisser du côté de la session (la même règle que le serveur) ; vide si rien.
@@ -437,7 +479,8 @@ window.SkanCaisse = function (o) {
     if (plusieurs() && k) caisseEtat.dernierZ = k.dernierZ;
   }
   async function dessinerSession() {
-    try { caisseEtat = await bridge.caisse(); } catch (e) {
+    try { caisseEtat = await bridge.caisse(); etatPerdu = false; } catch (e) {
+      etatPerdu = !!(e && e.horsLigne);
       // (brique 120) Sans réseau, le poste qui tient la caisse encaisse quand même : il le dit, avec le prochain numéro.
       const hl = e && e.horsLigne ? bridge.caisseSansReseau() : null;
       if ($('#cs-session')) $('#cs-session').innerHTML = hl
@@ -454,7 +497,7 @@ window.SkanCaisse = function (o) {
     // grand, et l'ouvre.
     $('#cs-etat').innerHTML = !ss ? `<span class="ct-puce fermee" id="cs-puce">${plusieurs() ? 'Aucune caisse ouverte ici' : 'Caisse fermée'}</span>`
       : !ss.ici ? `<span class="ct-puce ailleurs" id="cs-puce">Ouverte sur « ${h(ss.appareil)} »</span>`
-      : `<span class="ct-puce ouverte" id="cs-ouverte" title="Ouverte par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}. Fond de caisse : les espèces du tiroir à l'ouverture"><span class="ct-puce-texte">${plusieurs() ? `${h((laCaisse() || {}).nom)}, ouverte` : 'Ouverte'}<span class="ct-puce-qui"> par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}</span> · fond ${h(argentCaisse(ss.fond))}</span></span>`;
+      : `<span class="ct-puce ouverte" id="cs-ouverte" title="Ouverte par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}. Fond de caisse : les espèces du tiroir à l'ouverture"><span class="ct-puce-texte"><span class="ct-puce-nom">${plusieurs() ? `${h((laCaisse() || {}).nom)}, ouverte` : 'Ouverte'}</span><span class="ct-puce-qui"> par ${h(ss.qui)} le ${h(heureCaisse(ss.ouverteLe))}</span><span class="ct-puce-fond"> · fond ${h(argentCaisse(ss.fond))}</span></span></span>`;
     el.innerHTML = '';
     // (brique 123) Qui est au poste, et les gestes de la session (fermer, son code…).
     gestesCaisse();
@@ -491,6 +534,10 @@ window.SkanCaisse = function (o) {
     if (b.tiroir != null && Math.abs(Number(b.tiroir) || 0) < 0.0005) return 'Le tiroir doit être vide ce soir';
     return b.tiroir != null ? `Le tiroir doit contenir <b>${C.money(b.tiroir, cur)}</b> ce soir, fond de caisse compris` : 'aucun compte de caisse';
   }
+  // (1.390.386, S6 ; docs/caisse.md, S3) Le caissier compte son tiroir sans voir ce qu'il devrait contenir. La phrase se taisait, mais
+  // « Espèces du jour », le bilan imprimé et le relevé donnaient les chiffres qui la font : pendant SA session, aucun total du jour.
+  // Tant que l'état n'est pas lu, ou sans réseau, on les tait aussi. Qui lit la caisse sans la tenir (le comptable, l'associé) garde tout.
+  const aLAveugle = jour => { const d = bridge.droitsDossier() || {}; return jour === C.today() && !!d.caisse && !d.responsable && !(caisseEtat && !caisseEtat.session); };
   const bilanAImprimer = b => (caisseDuJour(b.jour) ? Object.assign({}, b, { tiroir: null }) : b);
   // (brique 120) Les tickets gardés sans réseau sont partis : la page Caisse redit l'état de sa session.
   window.addEventListener('skanfact-tickets-remis', () => { if ($('#cs-session')) dessinerSession(); });
@@ -681,7 +728,7 @@ window.SkanCaisse = function (o) {
           const n = lu(), trop = compte && n > Number(compte.du) + 0.0005;
           $('#dt-ok', root).disabled = !(n > 0) || trop;
           $('#dt-ok', root).textContent = n > 0 && !trop ? `Encaisser ${C.money(n, cur)}` : 'Encaisser';
-          $('#dt-refus', root).textContent = trop ? `Il ne doit que ${C.money(Number(compte.du), cur)}.` : '';
+          $('#dt-refus', root).textContent = trop ? `Son compte n'est que de ${C.money(Number(compte.du), cur)}.` : '';
         };
         const dessiner = () => {
           const corps = $('#dt-corps', root), q = $('#dt-q', root).value.trim();
@@ -713,7 +760,7 @@ window.SkanCaisse = function (o) {
           try {
             const r = await bridge.reglerCompte(client, { id, montant: n.toFixed(C.decimalsFor(cur)), mode });
             close();
-            toast(`${C.money(n, cur)} reçus de ${compte.nom}${Number(r.du) ? ` : il doit encore ${C.money(Number(r.du), cur)}` : ' : il ne doit plus rien'}.`);
+            toast(`${C.money(n, cur)} reçus de ${compte.nom}${Number(r.du) ? ` : reste ${C.money(Number(r.du), cur)} à payer` : ' : son compte est soldé'}.`);
             if (mode === 'especes') ouvrirLeTiroir({ siReglee: true });
             recuDuCompte({ nom: compte.nom, date: C.today(), montant: n, mode, pieces: r.pieces, reste: r.du });
           } catch (e) { b.disabled = false; $('#dt-refus', root).textContent = plainError(e); }
@@ -723,7 +770,7 @@ window.SkanCaisse = function (o) {
       });
   }
   function recuDuCompte(r) {
-    modal(`<h2>Reçu de ${h(r.nom)}</h2><p>${C.money(r.montant, company().currency)} ${r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque'}. ${Number(r.reste) ? `Il doit encore <b>${C.money(Number(r.reste), company().currency)}</b>.` : 'Il ne doit plus rien.'}</p>
+    modal(`<h2>Reçu de ${h(r.nom)}</h2><p>${C.money(r.montant, company().currency)} ${r.mode === 'especes' ? 'en espèces' : r.mode === 'carte' ? 'par carte' : 'par chèque'}. ${Number(r.reste) ? `Reste à payer : <b>${C.money(Number(r.reste), company().currency)}</b>.` : 'Son compte est soldé.'}</p>
       <div class="modal-actions"><button class="btn" id="rc-imprimer">Imprimer le reçu</button><button class="btn btn-primary" data-close>Terminé</button></div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
@@ -759,17 +806,20 @@ window.SkanCaisse = function (o) {
       });
   }
   async function changerDeCaissier() {
-    let liste;
-    try { liste = (await bridge.caissiers()).filter(c => !c.moi); } catch (e) { toast(plainError(e), true); return; }
+    let liste, sansCode;
+    // (1.390.386, S24) Un caissier sans code de caisse cède la main et ne peut plus la reprendre : le dire avant, et poser le code d'ici.
+    try { const tous = await bridge.caissiers(), d = bridge.droitsDossier(); liste = tous.filter(c => !c.moi); sansCode = d.caisse && !d.responsable && !tous.some(c => c.moi); } catch (e) { toast(plainError(e), true); return; }
     modal(`<h2>Changer de caissier</h2>
       <p>La caisse reste ouverte sur ce poste, avec son tiroir : les tickets suivants porteront le nom de qui prend la main. Choisis ton nom, puis tape ton code de caisse.</p>
+      ${sansCode ? `<div class="banner warn" id="cs-sans-code"><span><b>${h((caisseEtat || {}).moi || 'Attention')}, tu n'as pas de code de caisse :</b> sans lui, tu ne pourras pas reprendre la main ici. <button type="button" class="btn btn-sm" id="cs-poser-code">Choisir mon code</button></span></div>` : ''}
       ${liste.length ? `<div class="field" id="cs-caissiers" role="radiogroup" aria-label="Qui prend la caisse">${liste.map((c, i) => `<label class="check"><input type="radio" name="cs-caissier" value="${h(c.id)}"${i === 0 && liste.length === 1 ? ' checked' : ''}> <span>${h(c.nom)}</span></label>`).join('')}</div>
         <label class="field">Ton code de caisse (4 chiffres)<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" class="num" id="cs-code"></label>`
-        : '<p class="small warn-text" id="cs-aucun">Aucun autre caissier n\'a encore posé son code de caisse : chacun le pose depuis la page Caisse, avec « Mon code de caisse… », connecté avec son mot de passe.</p>'}
+        : '<p class="small warn-text" id="cs-aucun">Aucun autre caissier n\'a encore posé son code de caisse : chacun le pose depuis la page Caisse, avec « Mon code de caisse… », connecté avec son mot de passe. Pour reprendre la main sans code : quitte la caisse, déconnecte-toi, puis connecte-toi avec ton mot de passe ; la caisse reste ouverte sur ce poste.</p>'}
       <p class="small warn-text" role="alert" id="cs-relais-refus"></p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>${liste.length ? '<button class="btn btn-primary" id="cs-prendre">Prendre la caisse</button>' : ''}</div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
+        if ($('#cs-poser-code', root)) $('#cs-poser-code', root).onclick = () => { close(); monCodeDeCaisse(false, changerDeCaissier); };
         if (!liste.length) return;
         const refus = t => { $('#cs-relais-refus', root).textContent = t; };
         $('#cs-prendre', root).onclick = async () => {
@@ -789,7 +839,7 @@ window.SkanCaisse = function (o) {
         ($('input[name="cs-caissier"]:checked', root) ? code : $('input[name="cs-caissier"]', root)).focus();
       });
   }
-  function monCodeDeCaisse(responsable) {
+  function monCodeDeCaisse(responsable, ensuite) {
     modal(`<h2>${responsable ? 'Mon code de responsable' : 'Mon code de caisse'}</h2>
       <p>${responsable ? 'Quatre chiffres, à toi seul. À la caisse, un retour, ou une remise au-delà de celle permise sans code, se fait avec le code d\'un responsable présent : tu le tapes sur le poste de la caisse, et l\'avoir ou le ticket porte ton nom. Il n\'ouvre rien d\'autre. Ne le donne à personne.'
         : 'Quatre chiffres, à toi seul. Sur le poste de la caisse, « Changer de caissier… », ton nom, ton code : la caisse est à toi, sans mot de passe. Ne le donne à personne : les tickets que tu encaisses portent ton nom.'}</p>
@@ -804,7 +854,7 @@ window.SkanCaisse = function (o) {
           const a = $('#cs-nouveau', root), b = $('#cs-nouveau-bis', root);
           if (!/^[0-9]{4}$/.test(a.value)) { refus('Le code de caisse a 4 chiffres, ni plus ni moins.', a); return; }
           if (a.value !== b.value) { refus('Les deux codes ne sont pas les mêmes : retape-le.', b); return; }
-          try { await (responsable ? bridge.poserCodeResponsable(a.value) : bridge.poserCodeCaisse(a.value)); close(); toast(responsable ? 'Ton code de responsable est enregistré.' : 'Ton code de caisse est enregistré.'); }
+          try { await (responsable ? bridge.poserCodeResponsable(a.value) : bridge.poserCodeCaisse(a.value)); close(); toast(responsable ? 'Ton code de responsable est enregistré.' : 'Ton code de caisse est enregistré.'); if (ensuite) ensuite(); }
           catch (e) { a.value = ''; b.value = ''; refus(plainError(e), a); }
         };
         $('#cs-nouveau', root).focus();
@@ -850,10 +900,11 @@ window.SkanCaisse = function (o) {
     modal(`<h2>${x ? 'Relevé en cours de journée (X)' : 'Z de caisse'}${z.caisse ? ` · ${h(z.caisse)}` : ''}</h2>
       <p class="small muted" id="cs-z-qui">Ouverte par ${h(z.ouvertePar)} le ${h(heureCaisse(z.ouverteLe))} sur « ${h(z.appareil)} »${z.fermePar ? `, fermée par ${h(z.fermePar)} le ${h(heureCaisse(z.fermeeLe))}` : ''} ; ${z.nombre ? `${z.nombre} ticket${z.nombre > 1 ? 's' : ''}, du ${h(z.premier)} au ${h(z.dernier)}` : 'aucun ticket'}.</p>
       <table class="list compact" id="cs-z-table"><tbody>
-        ${ligne('Ventes TTC', h(argentCaisse(z.total)))}${ligne('dont TVA', h(argentCaisse(z.tva)))}
+        ${z.total == null ? '' : ligne('Ventes TTC', h(argentCaisse(z.total))) + ligne('dont TVA', h(argentCaisse(z.tva)))}
         ${(z.avoirs || []).length ? ligne(`Retours : ${z.avoirs.map(a => `${h(a.numero)} (ticket ${h(a.ticket)})`).join(', ')}`, `− ${h(argentCaisse(z.retoursTtc))}`)
-          + ligne('<b>Net des ventes</b>', `<b>${h(argentCaisse(z.net))}</b>`) : ''}
-        ${Object.entries(z.parMode).map(([k, v]) => ligne(h(MODES_Z[k] || k), h(argentCaisse(v)))).join('')}
+          + ligne('<b>Net des ventes</b>', `<b>${h(argentCaisse(z.net))}</b>`)
+          + (z.tvaNette == null ? '' : ligne('TVA des retours', `− ${h(argentCaisse(C.round3(z.tva - z.tvaNette)))}`) + ligne('TVA nette, retours déduits', h(argentCaisse(z.tvaNette)))) : ''}
+        ${Object.entries(z.parMode || {}).map(([k, v]) => ligne(h(MODES_Z[k] || k), h(argentCaisse(v)))).join('')}
         ${Number(z.surCompte) ? ligne('Sur le compte des clients (non payé)', h(argentCaisse(z.surCompte))) : ''}
         ${tiroir.reglements.map(g => ligne(petit(`${h(g.texte)} (${h(g.qui)})`), petit(h(argentCaisse(g.montant))))).join('')}
         ${z.bons ? ligne(`Rendu en bons d'achat (${z.bons.nombre}), rien n'est sorti du tiroir`, h(argentCaisse(z.bons.montant))) : ''}
@@ -868,7 +919,7 @@ window.SkanCaisse = function (o) {
         ${x ? '' : ligne('<b>Écart</b>', `<b>${h(argentCaisse(z.ecart))}</b>`, ecart && !ecartDArrondi(ecart) ? 'warn-text' : '')}
       </tbody></table>
       ${tiroir.ouvertures.length ? `<p class="small" id="cs-z-ouvertures"><b>Tiroir ouvert sans vente : ${tiroir.ouvertures.length} fois.</b> ${tiroir.ouvertures.map(g => `${h(g.texte)} (${h(g.qui)})`).join(' · ')}</p>` : ''}
-      ${x ? `<p class="small muted" id="cs-x-suite">La caisse reste ouverte : ces chiffres bougent jusqu'au Z.${z.attendu == null ? ' Ce que le tiroir doit contenir ne se dit qu\'à un responsable.' : ''}</p>` : `<p class="small ${ecart && !ecartDArrondi(ecart) ? 'warn-text' : 'muted'}" id="cs-z-ecart">${ecartDArrondi(ecart) ? `Écart de ${h(argentCaisse(Math.abs(ecart)))}, moins que la plus petite pièce (10 millimes) : l'arrondi de la monnaie rendue suffit à l'expliquer.` : ecart < 0 ? 'Il manque de l\'argent dans le tiroir.' : ecart > 0 ? 'Il y a plus d\'argent que prévu dans le tiroir.' : 'Le tiroir tombe juste.'} Le Z est figé : il garde ces chiffres.</p>`}
+      ${x ? `<p class="small muted" id="cs-x-suite">La caisse reste ouverte : ces chiffres bougent jusqu'au Z.${z.total == null ? ' Les totaux se lisent au Z, une fois le tiroir compté : on le compte sans les voir.' : z.attendu == null ? ' Ce que le tiroir doit contenir ne se dit qu\'à un responsable.' : ''}</p>` : `<p class="small ${ecart && !ecartDArrondi(ecart) ? 'warn-text' : 'muted'}" id="cs-z-ecart">${ecartDArrondi(ecart) ? `Écart de ${h(argentCaisse(Math.abs(ecart)))}, moins que la plus petite pièce (10 millimes) : l'arrondi de la monnaie rendue suffit à l'expliquer.` : ecart < 0 ? 'Il manque de l\'argent dans le tiroir.' : ecart > 0 ? 'Il y a plus d\'argent que prévu dans le tiroir.' : 'Le tiroir tombe juste.'} Le Z est figé : il garde ces chiffres.</p>`}
       <div class="modal-actions"><button class="btn" id="cs-z-imprimer">Imprimer le ${x ? 'relevé' : 'Z'}</button><button class="btn btn-primary" id="cs-z-ok">Terminé</button></div>`,
       (root, close) => {
         $('#cs-z-ok', root).onclick = () => { close(); if (!x) vers('#/caisse')(); };
@@ -969,6 +1020,9 @@ window.SkanCaisse = function (o) {
     };
     // Ce que l'écran de vente montre selon la session lue au serveur : fermée, tenue ailleurs, ou la vente.
     const vueDeSession = () => (caisseEtat && !caisseEtat.session ? 'fermee' : caisseEtat && !caisseEtat.session.ici ? 'ailleurs' : 'vente');
+    // (1.390.386, S7) Fermée, la carte montre aussi les caisses : ajoutée, renommée ou prise par quelqu'un, elle se redessine (elle
+    // gardait toujours un geste de retard).
+    const signatureDeVue = () => { const v = vueDeSession(); return v === 'vente' ? v : v + JSON.stringify([caisseEtat.garde, lesCaisses().map(k => [k.id, k.nom, k.garde, k.session && [k.session.qui, k.session.appareil]])]); };
     // (1.390.378) Un client créé au comptoir : son nom, son téléphone. Le téléphone déjà connu rend le client qui l'a.
     const nouveauClient = (q, choisi) => {
       const tel = /^[\d\s+().-]{6,}$/.test(q);
@@ -1020,21 +1074,25 @@ window.SkanCaisse = function (o) {
     };
     let rafraichirLaVente = null;
     const drawVendre = () => {
-      rafraichirLaVente = null;
+      rafraichirLaVente = null; o.taireLInvitation();
       reprendreLaVente();
       if (!s.ecran) s.ecran = 'vente';
       // Un nouvel écran (paiement, monnaie, comptage) se montre par le haut : sur téléphone, la page défile.
       if (s.ecran !== s.ecranVu) { s.ecranVu = s.ecran; window.scrollTo(0, 0); }
       $('#cs-actions').innerHTML = '';
       $('#cs-body').className = 'ct-corps';
-      s.vueDessinee = vueDeSession();
-      // Sans article, rien ne se vend : le premier se crée ici, la caisse ouverte ou non.
+      s.vueDessinee = signatureDeVue();
+      // Sans article, rien ne se vend : le premier se crée ici, la caisse ouverte ou non. (1.390.386, S10) Ou tous d'un coup, depuis
+      // un tableur ; et qui n'écrit pas le catalogue apprend qui le remplit, au lieu d'un bouton que l'enregistrement refuse.
       if (!articles.length) {
+        const ecrit = peutEcrireDossier('catalog');
         $('#cs-body').className = 'ct-corps ct-defile';
         $('#cs-body').innerHTML = etatVide('Ce que tu vends au comptoir', [
           'La caisse vend les articles de ton <b>Catalogue</b> : chacun avec son prix et, pour la douchette, son <b>code-barres</b>.',
-          'Crée ton premier article — il arrive tout de suite dans la caisse.'], [['cs-new-art', '+ Nouvel article', true]]);
-        $('#cs-new-art').onclick = () => catalogForm(null, () => vers('#/caisse')(), { titre: 'Nouvel article', comptoir: true });
+          ecrit ? 'Crée ton premier article, ou reprends la liste de ton tableur : ils arrivent tout de suite dans la caisse.' : `Le Catalogue est encore vide, et ton rôle ne le remplit pas : ${h(company().managerName || 'le propriétaire')} le fait. Les articles arrivent ici tout seuls.`],
+        ecrit ? [['cs-new-art', '+ Nouvel article', true], ['cs-imp-art', 'Importer depuis un tableur']] : []);
+        if ($('#cs-new-art')) $('#cs-new-art').onclick = () => catalogForm(null, () => vers('#/caisse')(), { titre: 'Nouvel article', comptoir: true });
+        if ($('#cs-imp-art')) $('#cs-imp-art').onclick = () => importerTableau('catalogue', () => vers('#/caisse')());
         ecranClient('repos');
         return;
       }
@@ -1072,7 +1130,9 @@ window.SkanCaisse = function (o) {
         favoris = articles.filter(a => vendus[a.id] > 0).sort((a, b) => vendus[b.id] - vendus[a.id]).slice(0, 15);
         const familles = [...new Set(articles.map(a => String(a.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
         onglets = [...(favoris.length ? [['fav', 'Favoris']] : []), ['tout', 'Tout'], ...familles.map(f => [`f:${f}`, f])];
-        if (!onglets.some(o => o[0] === s.famille)) s.famille = onglets[0][0];
+        // (1.390.386, S9) La caisse s'ouvre sur « Favoris » quand il y en a assez pour travailler : après une seule vente, elle ne
+        // montrait plus qu'un article. En dessous de dix (ou de tout le catalogue), « Tout » ; l'onglet reste proposé.
+        if (!onglets.some(o => o[0] === s.famille)) s.famille = favoris.length >= Math.min(10, articles.length) ? onglets[0][0] : 'tout';
       };
       rangerLesArticles();
       const drawFamilles = () => {
@@ -1150,6 +1210,20 @@ window.SkanCaisse = function (o) {
         const m = motifSession() || C.motifEncaissement(data, company(), s.panier, o('especes'));
         return m && !C.comptesDeCaisse(data).especes && !motifSession() && !C.motifEncaissement(data, company(), s.panier, o('carte')) ? '' : m;
       };
+      // (1.390.386, S25) Une remise au-delà de celle permise demande l'accord d'un responsable quand on la fait, avant que le prix ne
+      // s'affiche : le code n'était demandé qu'à « Valider », le prix annoncé et l'argent déjà reçu. Sans accord, rien ne change.
+      const poserLaRemise = (poser, remettre) => {
+        poser();
+        const taux = C.remiseLaPlusForte(s.panier, s.remise), plafond = Number(company().remiseCaisseAuDela) || 0, dit = x => `${String(x).replace('.', ',')} %`;
+        // (Au-delà de 100 %, la phrase sous le ticket le refuse déjà : rien à approuver.)
+        if (!(taux > plafond) || taux > 100 || bridge.droitsDossier().responsable || (accordRemise && taux <= accordRemise.taux)) { drawTicket(); return; }
+        remettre(); drawTicket();
+        demanderResponsable(`Remise de ${dit(taux)}`, `Au-delà de ${dit(plafond)}, une remise se fait avec l'accord d'un responsable présent. Il tape son code sur ce poste, et le ticket portera son nom.`, a => {
+          accordRemise = Object.assign(a, { taux });
+          poser(); drawTicket(); scan();
+          toast(`Remise de ${dit(taux)} accordée par ${a.nom}.`);
+        });
+      };
       const drawTicket = () => {
         // (1.317.0) Chaque ligne prend le prix d'une facture au même client : sa liste de prix, le palier de sa quantité.
         C.prixDuPanier(avecClients(), s.panier, s.clientId, C.today());
@@ -1217,12 +1291,13 @@ window.SkanCaisse = function (o) {
           pave(`Remise sur ${l.label} (%)`, l.discount || '', { aide: 'Un pourcentage sur cette ligne seulement : 50, ou 7,5. Vide ou 0 : aucune remise.' }, v => {
             const r = Number(String(v || '0').replace(/\s/g, '').replace(',', '.'));
             if (!(r >= 0 && r <= 100)) { toast('La remise d\'une ligne est un pourcentage entre 0 et 100.', true); return; }
-            if (r) l.discount = r; else delete l.discount;
-            drawTicket();
+            const avant = l.discount, poser = x => { if (x) l.discount = x; else delete l.discount; };
+            poserLaRemise(() => poser(r), () => poser(avant));
           });
         }; });
         $('#cs-remise-bouton').onclick = () => pave('Remise sur le ticket (%)', s.remise, { aide: 'Un pourcentage du ticket entier : 10, ou 7,5. Vide ou 0 : aucune remise.' }, v => {
-          s.remise = v === '0' ? '' : v; drawTicket();
+          const avant = s.remise;
+          poserLaRemise(() => { s.remise = v === '0' ? '' : v; }, () => { s.remise = avant; });
         });
         // Annuler le ticket se répare : « Annuler » sur le bandeau remet le panier tel qu'il était.
         $('#cs-vider').onclick = () => {
@@ -1303,11 +1378,15 @@ window.SkanCaisse = function (o) {
       // le ticket comme une ligne libre ; il ne crée rien au Catalogue et ne sort rien du stock.
       const articleLibre = () => {
         const assujetti = C.assujettiTVA(company());
+        // (1.390.386, S29) La broche ancienne partait en « prestations de services », sans un mot : une ligne sans fiche ne dit pas ce
+        // qu'elle est. La caisse le demande, et propose ce que la fiche d'un article créé ici propose (1.356.0). À VÉRIFIER.
+        const nature = C.natureProposee(company(), true);
         modal(`<h2>Article libre</h2>
           <form id="al" class="grid-2">
             <label class="field span-2">${lbl('Désignation', 'cs.libre')}<input type="text" name="label" placeholder="Article divers" autocomplete="off"></label>
             <label class="field obligatoire"><span>Prix TTC (${h(C.normCurrency(cur))})</span><input type="text" inputmode="decimal" class="num" name="ttc" autocomplete="off"></label>
             <label class="field"${assujetti ? '' : ' hidden'}>TVA<select name="tva">${C.VAT_RATES.map(r => `<option value="${r}" ${r === 19 ? 'selected' : ''}>${r}%</option>`).join('')}</select></label>
+            <label class="field span-2">${lbl('C\'est', 'cat.nature')}<select name="nature">${[['marchandises', 'Une marchandise'], ['produits', 'Un produit que tu fabriques'], ['services', 'Un service (une retouche, une réparation)']].map(([k, l]) => `<option value="${k}" ${k === nature ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           </form>
           <p class="small warn-text" role="alert" id="al-refus"></p>
           <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="al-ok">Ajouter au ticket</button></div>`,
@@ -1318,7 +1397,7 @@ window.SkanCaisse = function (o) {
             // Le prix TTC tapé est celui que le client paie (1.390.386) : la ligne en porte le HT à six décimales.
             const r = C.calculPrix({ mode: 'ttc', valeur: v.ttc, tva: taux, decimales: C.decimalsFor(cur) });
             if (!r.ok) { $('#al-refus', root).textContent = 'Tape le prix TTC, comme 12 ou 12,500.'; $('[name=ttc]', root).focus(); return; }
-            s.panier.push({ itemId: '', label: String(v.label || '').trim() || 'Article divers', unit: '', qty: 1, unitPrice: C.htDeTtc(r.cible, taux), vatRate: taux });
+            s.panier.push({ itemId: '', label: String(v.label || '').trim() || 'Article divers', unit: '', qty: 1, unitPrice: C.htDeTtc(r.cible, taux), vatRate: taux, ...(v.nature === 'services' ? {} : { nature: v.nature }) });
             s.vise = s.panier.length - 1;
             close(); drawTicket(); drawArticles();
           };
@@ -1372,7 +1451,11 @@ window.SkanCaisse = function (o) {
       rafraichirLaVente = () => { articles = lireArticles(); rangerLesArticles(); drawFamilles(); drawArticles(); drawTicket(); };
       drawFamilles(); drawArticles(); drawTicket(); direMultiple();
       if (window.matchMedia('(pointer: fine)').matches) scan();
+      proposerLaVisite();
     };
+    // (1.390.386, S16) La visite de la caisse se propose sur l'écran de vente, le ticket vide, avant la première vente : jamais sur
+    // un ticket en cours, ni sur la carte d'ouverture, dont elle ne dirait rien.
+    const proposerLaVisite = () => { if (caisseEtat && vueDeSession() === 'vente' && $('#cs-articles') && !s.panier.length && !s.echange && !s.dernierId) o.inviter(); };
     // ---- Encaisser : le mode, ce que le client donne, la monnaie ----
     // (1.390.367) En plusieurs fois : une part en espèces, le reste par carte… Chaque part donnée se lit et se retire ;
     // « À payer » devient ce qui reste. Rien n'est encaissé avant « Valider » : le ticket part entier, avec ses paiements.
@@ -1434,7 +1517,7 @@ window.SkanCaisse = function (o) {
             <p>${!s.clientId ? 'Choisis le client : la vente part à son nom, et il la paiera plus tard.'
               : (s.compte || {}).refus ? h(s.compte.refus)
                 : cr.du == null ? 'Lecture de son compte…'
-                  : `${cr.du ? `Il doit déjà <b>${C.money(cr.du, cur)}</b>` : 'Il ne doit rien'}${cr.plafond == null ? ', et sa fiche ne dit pas jusqu\'où lui faire crédit' : `, pour un encours autorisé de ${C.money(cr.plafond, cur)}`}. Avec cette vente : ${C.money(cr.apres, cur)}.${cr.accord ? ' Un responsable présent l\'approuve avec son code.' : ''}`}</p>
+                  : `${cr.du ? `Déjà <b>${C.money(cr.du, cur)}</b> sur son compte` : 'Rien sur son compte'}${cr.plafond == null ? ', et sa fiche ne dit pas jusqu\'où lui faire crédit' : `, pour un encours autorisé de ${C.money(cr.plafond, cur)}`}. Avec cette vente : ${C.money(cr.apres, cur)}.${cr.accord ? ' Un responsable présent l\'approuve avec son code.' : ''}`}</p>
             <button type="button" class="ct-bouton" id="cs-choisir-client">${s.clientId ? 'Changer de client' : 'Choisir le client'}</button></div></div>` : `<div class="ct-especes">
             <div class="ct-especes-gauche">
               <div class="ct-montants">
@@ -1442,7 +1525,7 @@ window.SkanCaisse = function (o) {
                 <div class="ct-rendre rien" id="cs-rendre-boite" aria-live="polite"><span id="cs-rendre-libelle">À rendre</span><b id="cs-rendu">—</b></div>
               </div>
               ${especes ? '<div class="ct-billets" id="cs-billets"></div>' : ''}
-              <p class="ct-aide">${especes ? `Touche le billet que le client donne, ou tape le montant.${bridge.ticketEncaisse ? ' Le tiroir s\'ouvre à la validation.' : ''}`
+              <p class="ct-aide">${especes ? `Touche la somme que le client donne, ou tape-la.${bridge.ticketEncaisse ? ' Le tiroir s\'ouvre à la validation.' : ''}`
                 : s.mode === 'carte' ? 'Passe la carte sur le terminal de paiement, puis valide ici quand il a accepté. Une partie seulement ? Tape son montant.'
                   : 'Le chèque se remet ensuite en banque : il ne va pas dans le tiroir. Une partie seulement ? Tape son montant.'} ${info('cs.recu')}</p>
             </div>
@@ -1482,6 +1565,7 @@ window.SkanCaisse = function (o) {
         $('#cs-recu').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); encaisser(); } };
       }
       if ($('#cs-bon')) $('#cs-bon').onclick = prendreUnBon;
+      accorderLeBon();
       $$('#cs-paiement [data-mode]').forEach(b => { b.onclick = () => { if (s.mode !== b.dataset.mode) s.recu = ''; s.mode = b.dataset.mode; drawPaiement(); }; });
       $$('#cs-verses [data-verse]').forEach(b => { b.onclick = () => { s.verses = s.verses.filter((_, i) => i !== Number(b.dataset.verse)); s.recu = ''; garderLaVente(); drawPaiement(); }; });
       // La part tapée se note, et l'écran repasse sur l'autre moyen pour le reste.
@@ -1500,10 +1584,12 @@ window.SkanCaisse = function (o) {
     // Le bon scanné (ou tapé) paie ce qu'il peut du ticket ; ce qui dépasse reste dessus, pour une autre fois.
     const prendreUnBon = () => pave('Le bon d\'achat du client', '', { entier: true, bouton: 'Prendre le bon', aide: 'Scanne son code-barres, ou tape les huit chiffres imprimés dessous.' }, async v => {
       const code = String(v || '').replace(/\s/g, '');
-      if (!/^\d{8}$/.test(code)) { toast('Le numéro d\'un bon d\'achat a huit chiffres : scanne-le, ou relis-les sous le code-barres.', true); return; }
-      if (s.verses.some(x => x.bon === code)) { toast('Ce bon est déjà sur le ticket.', true); return; }
+      // (1.390.386, S28) Un bon refusé rend la main au montant reçu : les chiffres tapés ensuite se perdaient.
+      const refuse = t => { toast(t, true); if ($('#cs-recu')) $('#cs-recu').focus(); };
+      if (!/^\d{8}$/.test(code)) { refuse('Le numéro d\'un bon d\'achat a huit chiffres : scanne-le, ou relis-les sous le code-barres.'); return; }
+      if (s.verses.some(x => x.bon === code)) { refuse('Ce bon est déjà sur le ticket.'); return; }
       let b;
-      try { b = await bridge.bonDeCaisse(code); } catch (e) { toast(plainError(e), true); return; }
+      try { b = await bridge.bonDeCaisse(code); } catch (e) { refuse(plainError(e)); return; }
       if (s.ecran !== 'paiement') return;
       const reste = C.totauxDuPanier(s.panier, company(), { recu: '', remise: remiseIci(), verses: partsIci().verses }).reste;
       const pris = C.round3(Math.min(Number(b.reste), reste));
@@ -1592,14 +1678,16 @@ window.SkanCaisse = function (o) {
       const aCrediter = s.mode === 'compte' ? C.totauxDuPanier(s.panier, company(), optionsPaiement()).reste : 0;
       if (aCrediter && !(s.compte && s.compte.du != null)) { toast((s.compte || {}).refus || 'Le compte du client se lit encore : réessaie dans un instant.', true); s.compte = null; lireCompte(); return; }
       const cr = aCrediter ? creditDe(aCrediter) : {};
-      if ((remise > plafond || cr.accord) && !responsable && !b.dataset.code) {
+      const accordee = accordRemise && remise <= accordRemise.taux ? accordRemise : null;
+      if (((remise > plafond && !accordee) || cr.accord) && !responsable && !b.dataset.code) {
         const raisons = [remise > plafond ? `Au-delà de ${String(plafond).replace('.', ',')} %, une remise se fait avec l'accord d'un responsable présent.` : '',
           cr.accord ? `${nomDuClient(s.clientId)} devra ${C.money(cr.apres, cur)}${cr.plafond == null ? ', sans encours autorisé sur sa fiche' : ', au-delà de son encours autorisé'}.` : ''].filter(Boolean).join(' ');
         demanderResponsable(cr.accord ? 'Laisser sur son compte' : `Remise de ${String(remise).replace('.', ',')} %`, `${raisons} Le responsable tape son code sur ce poste. Le ticket portera son nom.`,
           code => { b.dataset.code = JSON.stringify(code); encaisser(); });
         return;
       }
-      const code = b.dataset.code ? JSON.parse(b.dataset.code) : null;
+      const accord = b.dataset.code ? JSON.parse(b.dataset.code) : remise > plafond && !responsable ? accordee : null;
+      const code = accord ? { utilisateur: accord.utilisateur, code: accord.code } : null;
       delete b.dataset.code;
       b.dataset.busy = '1'; b.disabled = true;
       // Le numéro vient du serveur : celui que le moteur vient de prendre sur ce poste se rend.
@@ -1611,7 +1699,7 @@ window.SkanCaisse = function (o) {
         data.documents.push(e);
         // (plateforme, brique 138) L'application de bureau imprime le ticket encaissé, et ouvre le tiroir pour des espèces.
         if (bridge.ticketEncaisse) {
-          Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? nomDuClient(e.clientId) : '', exemple: C.estDemo(data) }),
+          Promise.resolve(bridge.ticketEncaisse(C.ticketHtml(e, company(), { clientName: e.clientId ? nomDuClient(e.clientId) : '', exemple: C.estDemo(data), vendu: { par: (caisseEtat || {}).moi, caisse: plusieurs() ? (laCaisse() || {}).nom : '' } }),
             company().caisseLargeur, C.tiroirALaVente(e))).then(r => { if (r && !r.ok && r.raison) toast(r.raison, true); }, x => toast(plainError(x), true));
         }
         viderLaVente(); s.fid = null; s.recu = ''; s.dernierId = e.id; garderLaVente();
@@ -1619,7 +1707,7 @@ window.SkanCaisse = function (o) {
         s.ecran = 'rendu'; s.mode = 'especes';
         const rendu = e.caisse && e.caisse.rendu ? ` — à rendre ${C.money(e.caisse.rendu, cur)}` : '';
         toast(e.caisse && e.caisse.surCompte ? `Ticket ${e.number} : ${C.money(e.caisse.surCompte, cur)} sur le compte de ${nomDuClient(e.clientId)}` : `Ticket ${e.number} encaissé${e.caisseHorsLigne ? ' sans réseau (il partira au serveur au retour du réseau)' : ''}${rendu}`);
-      }, x => toast(plainError(x), true)).finally(() => { delete b.dataset.busy; drawVendre(); });
+      }, x => { accordRemise = null; toast(plainError(x), true); }).finally(() => { delete b.dataset.busy; drawVendre(); });
     };
     // La caisse fermée (ou tenue sur un autre appareil) : on l'ouvre ici, avec le fond de caisse.
     const drawFermee = () => {
@@ -1661,7 +1749,9 @@ window.SkanCaisse = function (o) {
         <label class="field">Fond de caisse (${h(caisseEtat.devise === 'TND' ? 'DT' : caisseEtat.devise)})<input type="text" inputmode="decimal" class="num" id="cs-fond" placeholder="0" value="${h(fondPropose)}"></label>
         ${zCompte != null ? `<p class="muted" id="cs-fond-z">Compté au dernier Z (${h(heureCaisse(zDernier.fermeeLe))}) : ${h(argentCaisse(zCompte))}.${Math.abs(zCompte - repere) < 0.0005 ? '' : ` SkanFact y garde aujourd'hui ${h(argentCaisse(repere))}.`}</p>` : ''}
         <div class="ct-fond-ecart" id="cs-fond-ecart" aria-live="polite"></div>
+        ${comptes.banque ? '' : `<p class="small muted" id="cs-sans-banque">Aucun compte bancaire : cette caisse n'encaissera qu'en espèces, la carte et le chèque vont à la banque. ${peutComptes() ? '<button type="button" class="btn btn-sm" id="cs-banque-avant">Créer mon compte bancaire</button>' : `${h(quiCreeLesComptes())} le crée dans la Trésorerie.`}</p>`}
         <button type="button" class="ct-principal" id="cs-ouvrir">Ouvrir la caisse</button></div></div>`;
+      if ($('#cs-banque-avant')) $('#cs-banque-avant').onclick = () => accountForm(null, () => { if (caisseRafraichir) caisseRafraichir(); }, modeleCompte());
       // (COLLAB-15) Qui lit la caisse sans la tenir (la comptabilité interne, la lecture) ne se voit pas proposer de l'ouvrir.
       if (dd && !dd.caisse) { $('#cs-fermee').innerHTML = '<h2>La caisse est fermée.</h2><p>Ton rôle lit la caisse, ses tickets et ses Z ; l\'ouvrir est le geste d\'un caissier, du propriétaire ou d\'un administrateur.</p>'; return; }
       // (1.313.0) Un fond qui n'est pas ce que la Trésorerie garde pour la caisse : la différence est de l'argent qui entre
@@ -1847,8 +1937,20 @@ window.SkanCaisse = function (o) {
     // L'écran de vente suit la session lue au serveur (la page a pu se dessiner avant sa réponse) : il se redessine si elle
     // change ce qu'il montre (fermée, tenue ailleurs, la vente) ; sinon seul « Encaisser » suit.
     caisseRedessiner = () => {
+      if (s.tab === 'tickets' && $('#cs-resume') && ticketsAveugles !== aLAveugle(s.jour)) { drawTickets(); return; }
       if (s.tab !== 'vendre' || !location.hash.startsWith('#/caisse') || !$('#cs-body')) return;
-      if (vueDeSession() !== s.vueDessinee) { drawVendre(); return; }
+      if (signatureDeVue() !== s.vueDessinee) {
+        // Le fond déjà tapé, et d'où il vient, restent : la carte se redessine sous le doigt.
+        const fond = $('#cs-fond'), tape = fond && fond.value !== fond.defaultValue ? { v: fond.value, o: ($('#cs-fond-origine') || {}).value, ici: document.activeElement === fond } : null;
+        drawVendre();
+        if (tape && $('#cs-fond')) {
+          $('#cs-fond').value = tape.v; $('#cs-fond').dispatchEvent(new Event('input'));
+          if (tape.o && $('#cs-fond-origine')) $('#cs-fond-origine').value = tape.o;
+          if (tape.ici) $('#cs-fond').focus();
+        }
+        return;
+      }
+      proposerLaVisite();
       const mm = motifSession();
       if (mm && $('#cs-motif') && $('#cs-encaisser')) { $('#cs-motif').textContent = motifDuRole(mm); $('#cs-encaisser').disabled = true; }
     };
@@ -1862,24 +1964,27 @@ window.SkanCaisse = function (o) {
       if ($('#cs-articles') && rafraichirLaVente) rafraichirLaVente();
       else if ($('#cs-paiement')) majPaiement();
       else if ($('#cs-sans-caisse') || vide) drawVendre();
+      else if ($('#cs-sans-banque') && comptes.banque) $('#cs-sans-banque').remove();
     };
 
     // ---- Tickets et bilan du jour ----
+    let ticketsAveugles = null, chercheAilleurs = 0;
     const drawTickets = () => {
-      const b = C.bilanCaisse(data, company(), s.jour);
-      $('#cs-actions').innerHTML = b.nombre || b.rembourse ? '<button class="btn" id="cs-bilan-print">Imprimer le bilan du jour</button>' : '';
+      const b = C.bilanCaisse(data, company(), s.jour), aveugle = aLAveugle(s.jour);
+      ticketsAveugles = aveugle;
+      $('#cs-actions').innerHTML = !aveugle && (b.nombre || b.rembourse) ? '<button class="btn" id="cs-bilan-print">Imprimer le bilan du jour</button>' : '';
       // (1.294.0) Les tickets du jour dans la DA des listes (relances, catalogue) : quatre chiffres dans une carte, la
       // liste et les Z chacun dans la sienne.
       const chiffreT = (id, l, v, sous) => `<div class="mg-chiffre"${id ? ` id="${id}"` : ''}><span class="mu lbl">${l}</span><b class="val">${v}</b><small class="sub">${sous}</small></div>`;
       $('#cs-body').innerHTML = `<div class="lf mg ca cs-tk">
-        <div class="cf-carte mg-resume" id="cs-resume">
+        ${aveugle ? `<div class="cf-carte mg-resume" id="cs-resume">${chiffreT('cs-ventes', `Tickets du jour ${info('cs.bilan')}`, String(b.nombre), 'Les totaux se lisent au Z, une fois ton tiroir compté : on le compte sans les voir.')}</div>` : `<div class="cf-carte mg-resume" id="cs-resume">
           ${chiffreT('cs-ventes', `${b.retours ? 'Ventes du jour, retours déduits' : 'Ventes TTC'} ${info('cs.bilan')}`, C.money(b.retours ? b.net : b.total, cur), b.retours
-            ? `${C.money(b.total, cur)} vendus en ${pl(b.nombre, 'ticket')} − ${C.money(b.retoursTtc, cur)} en ${pl(b.retours, 'retour')} (${h(b.avoirs.join(', '))})`
+            ? `${C.money(b.total, cur)} vendus en ${pl(b.nombre, 'ticket')} − ${C.money(b.retoursTtc, cur)} en ${pl(b.retours, 'retour')} (${h(b.avoirs.join(', '))}) · TVA nette ${C.money(b.tvaNette, cur)}`
             : `${pl(b.nombre, 'ticket')}${b.nombre ? ' · dont TVA ' + C.money(b.tva, cur) : ''}${b.bons ? ' · payés par bon d\'achat : ' + C.money(b.bons, cur) : ''}${b.surCompte ? ' · sur le compte des clients : ' + C.money(b.surCompte, cur) : ''}${b.rembourse ? ' · rendu aux clients : ' + C.money(b.rembourse, cur) : ''}`)}
-          ${chiffreT('', 'Espèces du jour', C.money(b.parMode.especes, cur), `<span id="cs-tiroir">${sousTiroir(b, cur)}</span>`)}
+          ${/* (1.390.386, S30) Trois chiffres d'espèces pour le même jour, justes tous les trois : chacun dit ce qu'il compte. */''}${chiffreT('', `Espèces du jour${b.renduEspeces ? ', rendu déduit' : ''} ${info('cs.especesDuJour')}`, C.money(b.parMode.especes, cur), `<span id="cs-tiroir">${sousTiroir(b, cur)}</span>`)}
           ${chiffreT('', 'Carte', C.money(b.parMode.carte, cur), b.parMode.carte < 0 ? 'rendu aux clients par carte' : 'versé par ta banque, moins sa commission')}
           ${chiffreT('', 'Chèques', C.money(b.parMode.cheque, cur), b.parMode.cheque < 0 ? 'rendu aux clients par chèque' : 'à remettre en banque')}
-        </div>
+        </div>`}
         <div class="cf-carte"><div class="cf-onglet">
           <div class="cs-tk-tete"><h2 id="cs-tk-titre">Les tickets du ${h(C.fmtDate(s.jour))}</h2>${dateFieldHtml(lbl('Jour', 'cs.jour'), 'csJour', s.jour, {})}</div>
           <label class="field cs-chercher">${lbl('Retrouver un ticket', 'cs.cherche')}<input type="search" id="cs-cherche" value="${h(s.cherche || '')}" autocomplete="off" placeholder="Son numéro, un article, un client ou le montant payé"></label>
@@ -1914,14 +2019,31 @@ window.SkanCaisse = function (o) {
         el.hidden = !texte;
         if (!texte) { el.innerHTML = ''; return; }
         const tous = C.chercherTickets(avecClients(), company(), texte);
-        el.innerHTML = tous.length ? `<p class="small muted">${pl(tous.length, 'ticket trouvé', 'tickets trouvés')}, le plus récent d'abord. Touche un ticket pour le revoir, le réimprimer ou rendre un article.</p>
-          <div class="scroll-x"><table class="list compact"><thead><tr><th>Ticket</th><th>Le</th><th>Articles</th><th>Paiement</th><th class="r">Total TTC</th></tr></thead><tbody>${tous.slice(0, combien).map(d => `<tr class="clickable" data-trouve="${h(d.id)}">
+        const liste = l => `<div class="scroll-x"><table class="list compact"><thead><tr><th>Ticket</th><th>Le</th><th>Articles</th><th>Paiement</th><th class="r">Total TTC</th></tr></thead><tbody>${l.map(d => `<tr class="clickable" data-trouve="${h(d.id)}">
             <td><strong>${h(d.number)}</strong></td><td class="nw">${h(C.fmtDate(d.date))}${C.heureDuTicket(d) ? ` ${h(C.heureDuTicket(d))}` : ''}</td>
             <td class="tronq">${h((d.lines || []).map(l => (l.qty !== 1 ? pct(l.qty) + ' × ' : '') + l.label).join(', '))}</td>
             <td>${h(C.nomDuPaiement(d) || '—')}${d.clientId ? `<div class="small muted">${h(nomDeLaPiece(d))}</div>` : ''}</td>
-            <td class="r nw">${C.money(C.computeTotals(d, company()).netToPay, cur)}</td></tr>`).join('')}</tbody></table></div>
+            <td class="r nw">${C.money(C.computeTotals(d, company()).netToPay, cur)}</td></tr>`).join('')}</tbody></table></div>`;
+        const siens = (bridge.droitsDossier().cachees || []).includes('documents');
+        const rien = `<div class="mg-vide"><b>Aucun ticket ne correspond à « ${h(texte)} »</b><span>${siens ? 'On cherche ici dans les tickets que tu as encaissés. Celui d\'une autre caisse ou d\'un collègue se retrouve par son numéro entier, imprimé en haut du ticket.' : 'Essaie la fin de son numéro, un seul mot de l\'article, ou le montant payé.'}</span></div>`;
+        clearTimeout(chercheAilleurs);
+        const numeroEntier = !tous.length && bridge.ticketParNumero && /^[a-z0-9]+[-/]\S*\d$/i.test(texte);
+        el.innerHTML = tous.length ? `<p class="small muted">${pl(tous.length, 'ticket trouvé', 'tickets trouvés')}, le plus récent d'abord. Touche un ticket pour le revoir, le réimprimer ou rendre un article.</p>
+          ${liste(tous.slice(0, combien))}
           ${tous.length > combien ? '<button type="button" class="btn btn-sm mt" id="cs-trouves-plus">Plus de tickets…</button>' : ''}`
-          : `<div class="mg-vide"><b>Aucun ticket ne correspond à « ${h(texte)} »</b><span>Essaie la fin de son numéro, un seul mot de l'article, ou le montant payé.</span></div>`;
+          : numeroEntier ? `<p class="small muted" id="cs-cherche-ailleurs">Recherche du ticket « ${h(texte)} » dans toutes les caisses…</p>` : rien;
+        // (1.390.386, S23) Un numéro entier, tapé du ticket du client : la caisse le demande au serveur, s'il est à quelqu'un d'autre.
+        if (numeroEntier) chercheAilleurs = setTimeout(async () => {
+          const encore = () => $('#cs-trouves') === el && $('#cs-cherche') && $('#cs-cherche').value.trim() === texte;
+          try {
+            const r = await bridge.ticketParNumero(texte);
+            if (!encore()) return;
+            const d = r.docs[0];
+            if (!r.siennes) ailleurs.set(d.id, r);
+            el.innerHTML = `<p class="small muted" id="cs-ticket-ailleurs">Encaissé par ${h(r.qui || 'quelqu\'un d\'autre')}${r.caisse ? `, à la caisse « ${h(r.caisse)} »` : ''}. Touche-le pour le revoir, le réimprimer ou rendre un article ici.</p>${liste([d])}`;
+            $('[data-trouve]', el).onclick = () => ticketApercu(ailleurs.has(d.id) ? ailleurs.get(d.id).docs[0] : d);
+          } catch (e) { if (encore()) el.innerHTML = e && e.horsLigne ? `<div class="mg-vide"><b>Ce ticket n'est pas sur ce poste</b><span>Sans réseau, un ticket d'une autre caisse ne se cherche pas : réessaie au retour du réseau.</span></div>` : rien; }
+        }, 400);
         $$('[data-trouve]', el).forEach(tr => { tr.onclick = () => { const d = data.documents.find(x => x.id === tr.dataset.trouve); if (d) ticketApercu(d); }; });
         if ($('#cs-trouves-plus')) $('#cs-trouves-plus').onclick = () => drawTrouves(combien + 20);
       };
@@ -1966,7 +2088,7 @@ window.SkanCaisse = function (o) {
         <div class="cf-carte"><div class="cf-onglet"><h2>Par article</h2><div class="scroll-x"><table class="list compact" id="cs-par-article"><thead><tr><th>Article</th><th class="r">Quantité</th><th class="r">Ventes</th><th class="cs-part">Part</th></tr></thead><tbody>
           ${x.articles.slice(0, combien).map(y => `<tr><td>${h(y.label)}</td><td class="r nw">${pct(y.qte)}${y.unit && y.unit !== 'u' ? ' ' + h(y.unit) : ''}</td><td class="r nw">${m(y.total)}</td><td class="cs-part">${barre(y.total, x.net)}</td></tr>`).join('')}</tbody></table></div>
           ${x.articles.length > combien ? `<button type="button" class="btn btn-sm mt" id="cs-plus-articles">Les ${Math.min(20, x.articles.length - combien)} suivants…</button>` : ''}</div></div>
-        <div class="cf-carte"><div class="cf-onglet"><h2>Comment on t'a payé</h2><table class="list compact"><tbody>${x.modes.map(y => `<tr><td>${h(y.nom)}</td><td class="r nw">${m(y.total)}</td><td class="cs-part">${barre(y.total, x.total)}</td></tr>`).join('')}</tbody></table></div></div>`}
+        <div class="cf-carte"><div class="cf-onglet"><h2>Comment on t'a payé ${info('cs.especesDuJour')}</h2><p class="small muted" id="cs-modes-dit">Au moment de la vente${x.retours ? `, sans retirer les retours (${m(x.retoursTtc)})` : ''}.</p><table class="list compact"><tbody>${x.modes.map(y => `<tr><td>${h(y.nom)}</td><td class="r nw">${m(y.total)}</td><td class="cs-part">${barre(y.total, x.total)}</td></tr>`).join('')}</tbody></table></div></div>`}
       </div>`;
       $$('[data-periode]').forEach(b => { b.onclick = () => { s.periode = b.dataset.periode; s.combienArticles = 10; drawChiffres(); }; });
       if ($('#cs-plus-articles')) $('#cs-plus-articles').onclick = () => { s.combienArticles = combien + 20; drawChiffres(); };

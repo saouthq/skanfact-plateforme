@@ -17,7 +17,8 @@ import { tracer } from '../trace.ts';
 import { aujourdhuiATunis } from '../reglements.ts';
 import { PREMIERE } from './chaine.ts';
 import { autresFluxDeLaSession, compteDuTiroir, sortiesDeLaSession } from './sortie.ts';
-import { routeRetour } from './retour.ts';
+import { codeDuResponsable, routeRetour } from './retour.ts';
+import { routeRetrouver } from './retrouver.ts';
 import { routePhotos } from './photos.ts';
 import { routeNouveautes } from './nouveautes.ts';
 import { fondsAPreciser, noterLeFond, routeFond, soldesDesTiroirs } from './fond.ts';
@@ -312,8 +313,13 @@ export function routesCaisse(): Route<never>[] {
       if (!s) throw new Refus('caisse.x_fermee');
       const { devise, decimales } = await deviseDe(tx, ent);
       const { attendu, chiffres } = await chiffresDeLaSession(tx, s.id, BigInt(s.fond), devise, decimales);
-      const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
-      return { corps: { x: { ...chiffres, enCours: true, ...(responsable ? { attendu: versTexte(attendu, decimales) } : {}),
+      const roles = await mesRoles(tx, ent);
+      const responsable = roles.includes('proprietaire') || roles.includes('administrateur');
+      // (1.390.386, S6) Qui tient la caisse compte son tiroir sans voir ce qu'il devrait contenir : son relevé dit ses tickets et ses
+      // gestes, aucun total (le fond et les espèces donnaient la somme). La comptabilité et la lecture, qui ne comptent rien, gardent tout.
+      const { nombre, premier, dernier, fond, tiroir } = chiffres;
+      const vus = responsable || !roles.includes('caissier') ? chiffres : { devise, nombre, premier, dernier, fond, ...(tiroir ? { tiroir } : {}) };
+      return { corps: { x: { ...vus, enCours: true, ...(responsable ? { attendu: versTexte(attendu, decimales) } : {}),
         ouverteLe: s.ouverte_le, ouvertePar: s.qui, appareil: s.appareil_nom, releveLe: new Date() } } };
     },
   });
@@ -435,7 +441,19 @@ export function routesCaisse(): Route<never>[] {
       return { corps: { responsables: (await tx.query('select utilisateur id, nom from caisse.responsables($1)', [params.entreprise ?? ''])).rows } };
     },
   });
+  // (1.390.386, S25) L'accord d'un responsable présent, vérifié quand la remise se fait et pas à l'encaissement : un code faux se
+  // retape devant la fenêtre. Il n'ouvre rien et ne se retient nulle part : le ticket le renvoie, et le serveur le relit.
+  ajouter({
+    methode: 'POST', chemin: '/entreprises/:entreprise/caisse/accord', geste: 'caisse.accord.demander',
+    corps: z.object({ responsable: z.object({ utilisateur: z.uuid(), code: z.string().trim().max(20) }) }),
+    traiter: async ({ params, corps, qui }, tx) => {
+      if (!tx || !qui) throw new Error('transaction attendue');
+      const v = await codeDuResponsable(tx, params.entreprise ?? '', corps.responsable, qui.appareil, { sans: 'caisse.accord_inconnu', inconnu: 'caisse.accord_inconnu', faux: 'caisse.accord_faux' });
+      return 'reponse' in v ? v.reponse : { corps: { nom: v.approuvePar.nom } };
+    },
+  });
   routes.push(routeRetour(sessionOuverte));
+  routes.push(routeRetrouver());
   routes.push(routePhotos());
   routes.push(routeNouveautes());
   routes.push(routeFond({ deviseDe }));

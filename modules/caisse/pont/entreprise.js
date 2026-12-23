@@ -124,6 +124,37 @@
     if (!lectureDuComptoir) lectureDuComptoir = lireNouveautes().finally(() => { lectureDuComptoir = null; });
     return lectureDuComptoir;
   };
+  // (1.390.386, S23) Un ticket encaissé par quelqu'un d'autre, par son numéro entier. Qui lit les ventes le reçoit dans ses pièces (il
+  // venait d'une autre caisse, depuis son ouverture) ; un caissier, à part : ce n'est pas une de ses ventes.
+  w.skanfact.ticketParNumero = async (/** @type {string} */ numero) => {
+    const r = await appel('GET', `/caisse/ticket?numero=${encodeURIComponent(numero)}`), dossier = w.Socle.porte('pont').dossier;
+    const pieces = [r.ticket, ...r.avoirs], docs = pieces.map((/** @type {any} */ x) => dossier.decoder(x.contenu)), l = (w.__data || {}).documents;
+    const siennes = !(w.skanfact.droitsDossier().cachees || []).includes('documents') && Array.isArray(l);
+    if (siennes) pieces.forEach((/** @type {any} */ x, /** @type {number} */ i) => {
+      const ici = l.findIndex((/** @type {any} */ y) => y && y.id === x.cle);
+      dossier.tenir('documents', x);
+      if (ici >= 0) l[ici] = docs[i]; else l.push(docs[i]);
+    });
+    return { docs, qui: r.qui, caisse: r.caisse, siennes };
+  };
+  // (1.390.386, S25) Le code d'un responsable présent, vérifié au moment où il approuve ; le geste l'envoie, le serveur le relit.
+  w.skanfact.accordDeCaisse = async (/** @type {{ utilisateur: string, code: string }} */ responsable) => appel('POST', '/caisse/accord', { responsable });
+  // (1.390.386, S10) « Invite ceux qui vendent avec toi » : les premiers pas d'une boutique disent si quelqu'un est déjà là, ou invité.
+  const demarrage = w.skanfact.etatDuDemarrage;
+  w.skanfact.etatDuDemarrage = async () => {
+    const [e, q] = await Promise.all([demarrage(), appel('GET', '/equipe').catch(() => null)]);
+    return q ? { ...e, equipe: (q.membres || []).length + (q.invitations || []).length - 1 } : e;
+  };
+  // (1.390.386, S24) Qui a pris la caisse avec son code n'a pas ouvert son compte ici : le serveur ne donne pas « Mon compte » à ce
+  // poste, et l'accueil disait « Bonjour » à personne. La caisse, elle, sait qui la tient.
+  const profilDuCompte = w.skanfact.profil;
+  w.skanfact.profil = async () => {
+    try { return await profilDuCompte(); } catch (e) {
+      const c = await appel('GET', '/caisse').catch(() => null);
+      if (!c || !c.moi) throw e;
+      return { nom: String(c.moi), email: '', roles: ['caissier'] };
+    }
+  };
   // (1.390.386, S2) D'où vient l'argent d'une ouverture : le serveur complète son mouvement (ou l'efface, s'il était déjà noté) ;
   // la page tient ce qu'il a écrit.
   w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => {
@@ -152,7 +183,17 @@
   // (1.390.376) Les caisses de l'entreprise : en ajouter une (son compte rejoint la Trésorerie), la renommer, la retirer.
   w.skanfact.lesCaisses = async () => appel('GET', '/caisse/caisses');
   w.skanfact.ajouterCaisse = async (/** @type {string} */ nom) => { const r = await appel('POST', '/caisse/caisses', { nom }); await w.skanfact.tenirMouvement(r.compte, 'accounts'); return r; };
-  w.skanfact.changerCaisse = async (/** @type {string} */ id, /** @type {{ nom?: string, retirer?: boolean }} */ o) => appel('PUT', `/caisse/caisses/${encodeURIComponent(id)}`, o);
+  w.skanfact.changerCaisse = async (/** @type {string} */ id, /** @type {{ nom?: string, retirer?: boolean }} */ o) => {
+    const r = await appel('PUT', `/caisse/caisses/${encodeURIComponent(id)}`, o), l = (w.__data || {}).accounts;
+    // (1.390.386, S7) Son compte renommé avec elle : la page le tient à sa révision, sinon le Z suivant le disait « changé ailleurs ».
+    if (r.compte && Array.isArray(l)) {
+      const dossier = w.Socle.porte('pont').dossier, i = l.findIndex((/** @type {any} */ x) => x && x.id === r.compte.cle);
+      dossier.tenir('accounts', r.compte);
+      if (i >= 0) l[i] = dossier.decoder(r.compte.contenu);
+      dossier.garder();
+    }
+    return r;
+  };
   w.skanfact.reglerCompte = async (/** @type {string} */ client, /** @type {{ id: string, montant: string, mode: string }} */ o) => {
     const r = await appel('POST', `/caisse/compte/${encodeURIComponent(client)}/regler`, o);
     await w.skanfact.tenirDocuments(r.documents);

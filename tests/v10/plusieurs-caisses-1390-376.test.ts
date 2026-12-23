@@ -91,7 +91,7 @@ describe('plusieurs caisses, au serveur', () => {
     // La Terrasse est libre : rien d'ouvert chez Mouna, qui l'ouvre. La sienne, pas celle de Sami.
     const e = await etat(mouna.jeton);
     expect(e.session).toBeNull();
-    expect(e.caisses.map((k) => [k.nom, k.compte, Boolean(k.session)])).toEqual([['Caisse 1', 'k-caisse', true], ['Terrasse', compteTerrasse, false]]);
+    expect(e.caisses.map((k) => [k.nom, k.compte, Boolean(k.session)])).toEqual([['Caisse', 'k-caisse', true], ['Terrasse', compteTerrasse, false]]);
     expect((await ouvrir(mouna.jeton, '10', e.caisses[0]?.id)).corps.motif).toContain('Comptoir');
     expect((await ouvrir(mouna.jeton, '10', e.caisses[1]?.id)).statut).toBe(200);
     expect((await etat(mouna.jeton)).numerotation?.serie.prefixe).toBe('TIC2');
@@ -101,7 +101,7 @@ describe('plusieurs caisses, au serveur', () => {
     expect([comptesDe(a), comptesDe(b)]).toEqual([['k-caisse'], [compteTerrasse]]);
     // 5 DT mis dans le tiroir de la Terrasse : le Z de Sami ne les compte pas.
     expect((await appeler('POST', `/entreprises/${ent}/caisse/tiroir`, mouna.jeton, { id: randomUUID(), nature: 'apport', montant: '5' })).statut).toBe(200);
-    expect((await fermer(sami.jeton, '50')).z).toMatchObject({ caisse: 'Caisse 1', nombre: 1, attendu: '50.000', ecart: '0.000' });
+    expect((await fermer(sami.jeton, '50')).z).toMatchObject({ caisse: 'Caisse', nombre: 1, attendu: '50.000', ecart: '0.000' });
 
     // La tablette de Mouna est perdue : Nadia ferme SA session d'ici, bien que la première caisse soit libre. Il manque 2 DT.
     const session = (await etat(nadia.jeton)).caisses.find((k) => k.nom === 'Terrasse')?.session as { id: string };
@@ -123,7 +123,7 @@ describe('plusieurs caisses, au serveur', () => {
     await fermer(sami.jeton, '3');
     expect((await appeler('PUT', `${caisses}/${id}`, nadia.jeton, { nom: 'Premier étage', retirer: true })).statut).toBe(200);
     const reste = (await etat(nadia.jeton)).caisses;
-    expect(reste.map((k) => k.nom)).toEqual(['Caisse 1']);
+    expect(reste.map((k) => k.nom)).toEqual(['Caisse']);
     expect((await appeler('PUT', `${caisses}/${reste[0]?.id}`, nadia.jeton, { retirer: true })).corps.motif).toContain('seule caisse');
     // La suivante ne reprend pas la série de la caisse retirée.
     expect((await appeler('POST', caisses, nadia.jeton, { nom: 'Cour' })).statut).toBe(200);

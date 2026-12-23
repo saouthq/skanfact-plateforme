@@ -140,18 +140,11 @@ describe('le caissier à l\'écran', () => {
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     await expect.poll(async () => net(await p.locator('#cs-body').innerText()), { timeout: 10_000 }).toContain(`TIC-${annee}-002`);
     expect(net(await p.locator('#cs-body').innerText())).not.toContain(`TIC-${annee}-001`);
-    expect(net(await p.locator('#cs-ventes').innerText())).toContain('1 ticket');
-    // La session est ouverte : le bilan ne dit pas ce que le tiroir devrait contenir (il se compte à l'aveugle au Z).
-    await expect.poll(async () => net(await p.locator('#cs-tiroir').innerText()), { timeout: 10_000 })
-      .toBe('Le tiroir se compte à la fermeture (Z), sans voir ce qu\'il devrait contenir.');
-    // Le bilan imprimé non plus.
-    // (La bande s'imprime par une fenêtre du navigateur : on la lit au lieu de l'imprimer.)
-    await p.evaluate(() => { const w = window as unknown as { __imprime?: string; open: unknown };
-      w.open = () => ({ document: { write: (html: string) => { w.__imprime = html; }, close: () => undefined }, print: () => undefined }); });
-    await p.locator('#cs-bilan-print').click();
-    const imprime = await p.evaluate(() => (window as unknown as { __imprime?: string }).__imprime ?? '');
-    expect(imprime).toContain('Espèces du jour');
-    expect(imprime).not.toContain('Le tiroir doit contenir');
+    // (1.390.386, S6) Sa session est ouverte : il compte son tiroir sans voir. Ni « Espèces du jour », ni le total des ventes (qui les
+    // donne), ni le bilan à imprimer : seulement le nombre de ses tickets, et où lire le reste.
+    await expect.poll(async () => net(await p.locator('#cs-resume').innerText()), { timeout: 10_000 })
+      .toMatch(/^Tickets du jour i 1 Les totaux se lisent au Z, une fois ton tiroir compté : on le compte sans les voir\.$/i);
+    expect(await p.locator('#cs-bilan-print, #cs-tiroir').count()).toBe(0);
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'caissier-1-ses-tickets.png') });
     // Rechargée, la page garde son ticket (il vient du serveur).
     await p.reload();

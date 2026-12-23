@@ -123,14 +123,15 @@ describe('le retour à la caisse, à l\'écran', () => {
     // restait brut après un retour).
     const ventes = p.locator('#cs-ventes');
     const bilan = async () => `${net((await ventes.locator('.lbl').textContent().catch(() => '')) ?? '')} | ${net(await ventes.locator('.val').innerText().catch(() => ''))} | ${net(await ventes.locator('.sub').innerText().catch(() => ''))}`;
-    const attendu = `Ventes du jour, retours déduits i | 2,568 DT | 3,852 DT vendus en 1 ticket − 1,284 DT en 1 retour (AVO-${annee}-001)`;
-    await expect.poll(bilan, { timeout: 10_000 }).toBe(attendu);
-    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'retour-2-bilan.png') });
+    // (1.390.386, S33) La TVA du jour aussi : 0,252 vendue − 0,084 rendue.
+    const attendu = `Ventes du jour, retours déduits i | 2,568 DT | 3,852 DT vendus en 1 ticket − 1,284 DT en 1 retour (AVO-${annee}-001) · TVA nette 0,168 DT`;
+    // Pendant sa session, Sami n'a que le nombre de ses tickets (1.390.386, S6) ; le bilan se lit après son Z, plus bas.
+    await expect.poll(bilan, { timeout: 10_000 }).toBe('Tickets du jour i | 1 | Les totaux se lisent au Z, une fois ton tiroir compté : on le compte sans les voir.');
     // Rouverte, la page a toujours le retour (Sami voit les retours faits sur ses tickets).
     await p.reload();
     await plusTard(p);
     await p.locator('#cs-tabs [data-tab=tickets]').click();
-    await expect.poll(bilan, { timeout: 15_000 }).toBe(attendu);
+    await expect.poll(async () => net(await p.locator('#cs-liste').innerText().catch(() => '')), { timeout: 15_000 }).toContain('article rendu');
     // Le bilan imprimé le dit aussi. (La bande s'imprime par une fenêtre du navigateur : on la lit.)
     const lireBande = async (bouton: string) => {
       await p.evaluate(() => { const w = window as unknown as { __imprime?: string; open: unknown };
@@ -139,8 +140,6 @@ describe('le retour à la caisse, à l\'écran', () => {
       await expect.poll(() => p.evaluate(() => (window as unknown as { __imprime?: string }).__imprime ?? ''), { timeout: 5_000 }).not.toBe('');
       return net((await p.evaluate(() => (window as unknown as { __imprime?: string }).__imprime ?? '')).replace(/<[^>]+>/g, ' '));
     };
-    expect(await lireBande('#cs-bilan-print')).toContain(`Ventes TTC 3,852 DT Retours (AVO-${annee}-001) − 1,284 DT Net du jour 2,568 DT`);
-
     // Le soir, le Z : 20 + 3,852 encaissés − 1,284 rendus = 22,568 dans le tiroir. Il cite le retour et dit le net.
     await p.locator('#cs-menu-bouton').click();
     await p.locator('#cs-fermer').click();
@@ -151,7 +150,16 @@ describe('le retour à la caisse, à l\'écran', () => {
     expect(net(await p.locator('#modal-root #cs-z-table').innerText())).toContain(`Retours : AVO-${annee}-001 (ticket TIC-${annee}-001) − 1,284 DT Net des ventes 2,568 DT`);
     expect(net(await p.locator('#modal-root #cs-z-table').innerText())).toContain('Écart 0,000 DT');
     await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'retour-3-z.png') });
-    expect(await lireBande('#modal-root #cs-z-imprimer')).toContain(`Ventes TTC 3,852 DT Retours : AVO-${annee}-001 − 1,284 DT Net des ventes 2,568 DT`);
+    const tva = 'TVA des retours − 0,084 DT TVA nette, retours déduits 0,168 DT';
+    expect(net(await p.locator('#modal-root #cs-z-table').innerText())).toContain(`Net des ventes 2,568 DT ${tva}`);
+    expect(await lireBande('#modal-root #cs-z-imprimer')).toContain(`Ventes TTC 3,852 DT Retours : AVO-${annee}-001 − 1,284 DT Net des ventes 2,568 DT ${tva}`);
+    // Le tiroir compté, le bilan du jour se lit : le net, le retour qui le fait, et la même chose sur la bande.
+    await p.locator('#modal-root #cs-z-ok').click();
+    await p.locator('#cs-tabs [data-tab=tickets]').click();
+    await expect.poll(bilan, { timeout: 15_000 }).toBe(attendu);
+    expect(net(await p.locator('#cs-resume').innerText())).toMatch(/Espèces du jour, rendu déduit/i);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'retour-2-bilan.png') });
+    expect(await lireBande('#cs-bilan-print')).toContain(`Ventes TTC 3,852 DT Retours (AVO-${annee}-001) − 1,284 DT Net du jour 2,568 DT ${tva}`);
     await comptoir.cx.close();
     expect(comptoir.erreurs).toEqual([]);
   }, 180_000);
