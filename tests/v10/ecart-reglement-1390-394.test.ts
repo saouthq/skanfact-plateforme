@@ -98,6 +98,13 @@ describe('1.390.394 : le millime d\'arrondi d\'une facture, au serveur', () => {
     expect((await payer('f1', [])).statut).toBe(200);
     expect(await reste('f1')).toBe('86.001');
 
+    // (1.390.399) L'argent rendu : l'écart du remboursement défait celui de l'encaissement, la limite se compte avec les signes ;
+    // mais chacun s'y tient, sinon deux écarts d'un dinar passeraient en se compensant.
+    const rendre = (e: number) => payer('f1', [paiement('p1', 86), ecart('e1', e, 'p1'), paiement('r1', -86), ecart('e2', -e, 'r1')]);
+    expect((await rendre(0.006)).statut).toBe(200);
+    expect(await reste('f1')).toBe('86.001');
+    expect((await rendre(1)).statut).toBe(403);
+
     // Ni en euros, ni sur un achat.
     await emettre('f2', { currency: 'EUR', exchangeRate: dec(3.4), applyStamp: false, lines: [{ label: 'Site', description: '', qty: 1, unit: '', unitPrice: 100, vatRate: 19 }] }, '119.00');
     expect((await payer('f2', [paiement('p5', 118.99, { exchangeRate: dec(3.4) }), ecart('e5', 0.01, 'p5')])).statut).toBe(403);

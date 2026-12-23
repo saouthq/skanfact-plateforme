@@ -1831,14 +1831,29 @@
   // La limite vit ICI et nulle part ailleurs (le serveur la lit d'ici) : 10 millimes par facture, À VÉRIFIER (docs/a-decider.md).
   const ECART = '@ecart', LIMITE_ECART = 0.01;
   const estEcart = p => !!(p && p.accountId === ECART);
-  // Ce qui peut se solder ainsi de ce reste (signé), 0 sinon : en dinars, sur une facture, dans la limite, écarts déjà notés compris.
+  const sommeEcarts = inv => round3(((inv && inv.payments) || []).reduce((s, p) => s + (estEcart(p) ? Number(p.amount) || 0 : 0), 0));
+  // Ce qui peut se solder ainsi de ce reste (signé), 0 sinon : en dinars, sur une facture, dans la limite, écarts déjà notés compris
+  // (1.390.399 : avec leur signe, pour que celui d'un remboursement puisse défaire celui de l'encaissement).
   function ecartASolder(inv, reste, company) {
-    const r = round3(reste), deja = ((inv && inv.payments) || []).filter(estEcart).reduce((s, p) => s + Math.abs(Number(p.amount) || 0), 0);
+    const r = round3(reste);
     if (!r || !inv || inv.type !== 'facture' || estTicket(inv) || normCurrency(inv.currency || (company || {}).currency) !== 'DT') return 0;
-    return round3(Math.abs(r) + deja) <= LIMITE_ECART ? r : 0;
+    return Math.max(Math.abs(r), Math.abs(round3(r + sommeEcarts(inv)))) <= LIMITE_ECART ? r : 0;
+  }
+  // (1.390.399) L'écart qui n'a plus d'objet (signé), 0 sinon. `brut` : le total moins les avoirs, moins tout ce qui est noté. Un
+  // avoir vient après un paiement de 86 et son écart de 0,001 : on ne rend pas 86,001 à un client qui a donné 86. L'écart tombe
+  // quand il ferait rendre plus que l'argent reçu, quand il laisserait des millimes à rendre, ou quand il ne reste plus que lui.
+  function ecartSansObjet(inv, brut) {
+    const e = brut ? sommeEcarts(inv) : 0;
+    if (!e) return 0;
+    const sans = round3(brut + e), millimes = x => Math.round(Math.abs(x) * 1000) % 10;
+    if (!sans) return e;
+    const recu = round3(((inv && inv.payments) || []).reduce((s, p) => s + (estEcart(p) ? 0 : Number(p.amount) || 0), 0));
+    return brut < 0 && (-brut > recu + 0.0005 || (millimes(brut) && !millimes(sans))) ? e : 0;
   }
   const reglementEcart = (paiement, montant, date) => ({ id: uid(), date, amount: round3(montant), method: 'ecart', accountId: ECART, reference: '', note: '', ecartDe: paiement.id });
   function estRemboursement(p) { return (Number(p && p.amount) || 0) < 0 && !estRejet(p) && !estEcart(p); }
+  // (1.390.399) L'écart que porte un remboursement défait celui de l'encaissement : ni perdu, ni gardé.
+  const ecartDefaisant = (inv, p) => estEcart(p) && ((inv && inv.payments) || []).some(x => x.id === p.ecartDe && estRemboursement(x));
   // Les paiements que la banque a vraiment gardés : ni un rejet, ni un paiement rejeté, ni un écart (aucun argent n'a bougé).
   function paiementsTenus(inv) {
     const ps = (inv && inv.payments) || [];
@@ -1867,12 +1882,29 @@
     const annulee = doc.status === 'annulée';
     // (1.390.392) La facture tirée d'un ticket ne réclame rien : la vente, ses paiements, ses retours et ce qui reste dû vivent sur le
     // ticket. Lue ici comme une facture ordinaire, elle ne montrait que le timbre payé, et le reste de la vente « à encaisser » deux fois.
-    if (estFactureDeTicket(doc)) return { totals, credits, credited: 0, paid: totals.netToPay, remaining: 0, annulee };
+    if (estFactureDeTicket(doc)) return { totals, credits, credited: 0, paid: totals.netToPay, remaining: 0, annulee, ecartDefait: 0 };
     // Le reste se lit aux décimales de la DEVISE de la pièce (10.14.1) : un règlement saisi au
     // millime avant la 10.14.1 (« 938,014 € ») sur une facture qui vaut 938,01 € ne laisse ni un
     // reste ni un trop-perçu de 0,004 € — une fraction de centime n'existe pas sur un virement.
-    const remaining = annulee ? 0 : arrondiDevise(doc.currency || (company || {}).currency)(totals.netToPay - credited - paid);
-    return { totals, credits, credited, paid, remaining, annulee };
+    const brut = annulee ? 0 : arrondiDevise(doc.currency || (company || {}).currency)(totals.netToPay - credited - paid);
+    const ecartDefait = ecartSansObjet(doc, brut);
+    return { totals, credits, credited, paid, remaining: round3(brut + ecartDefait), annulee, ecartDefait };
+  }
+
+  // Le paiement reçu qui peut encore porter un écart d'arrondi : le dernier qui n'en porte pas (un par paiement, le serveur y tient).
+  const porteurEcart = inv => paiementsTenus(inv).filter(x => !estRemboursement(x) && !inv.payments.some(y => estEcart(y) && y.ecartDe === x.id))
+    .sort((a, x) => String(a.date).localeCompare(String(x.date))).pop() || null;
+  // (1.390.399) Un paiement pour plusieurs factures (dans l'ordre donné) : ce que chacune reçoit, et l'arrondi qui la solde, jugé sur
+  // ELLE. Posé sur la dernière cochée, il mettait une facture en trop-perçu et laissait l'autre due d'un millime. Une facture qui ne
+  // reçoit rien accroche le sien à son paiement d'avant (`porteur`). Rien ne se solde (`ecart` à 0) si l'une d'elles resterait due.
+  function repartirEnsemble(factures, montant, data, company, solder) {
+    let x = round3(Math.max(0, Number(montant) || 0));
+    const parts = factures.map(d => { const reste = round3(Math.max(0, invoiceBalance(d, data, company).remaining)), recu = Math.min(reste, x); x = round3(x - recu); return { d, montant: recu, manque: round3(reste - recu), ecart: 0, porteur: null }; });
+    const derniere = parts.filter(p => p.montant > 0).pop();
+    if (derniere && x > 0) derniere.manque = -x;   // tout est couvert : ce qui dépasse est un arrondi de trop
+    const courtes = parts.filter(p => p.manque), bon = !!derniere && courtes.every(p => ecartASolder(p.d, p.manque, company) && (p.montant > 0 || porteurEcart(p.d)));
+    if (bon && solder) courtes.forEach(p => { p.ecart = p.manque; if (p.manque < 0) p.montant = round3(p.montant - p.manque); if (!(p.montant > 0)) p.porteur = porteurEcart(p.d); });
+    return { parts: parts.map(({ d, montant: m, ecart, porteur }) => ({ d, montant: m, ecart, porteur })), ecart: bon ? round3(courtes.reduce((s, p) => s + p.manque, 0)) : 0 };
   }
 
   // Ce qu'un avoir laisse sur la facture qu'il corrige (1.362.2, bout en bout 26). UNE règle pour le bandeau de l'éditeur
@@ -1884,9 +1916,11 @@
     const b = invoiceBalance(inv, data, company);
     const n = round3(Number(net) || 0);
     const portee = b.annulee ? 0 : round3(b.totals.netToPay - b.credited);
+    // (1.390.399) L'écart d'arrondi que cet avoir défait n'a jamais été donné : il ne se rend pas.
+    const brut = round3(b.remaining - b.ecartDefait - n), ecart = ecartSansObjet(inv, brut);
     return {
-      reste: round3(b.remaining - n), paid: b.paid, credits: b.credits,
-      aRendre: round3(Math.max(0, b.paid - Math.max(0, portee - n))),
+      reste: round3(brut + ecart), paid: b.paid, credits: b.credits,
+      aRendre: round3(Math.max(0, b.paid - ecart - Math.max(0, portee - n))),
       depasse: round3(Math.max(0, n - portee))
     };
   }

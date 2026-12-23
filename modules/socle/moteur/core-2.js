@@ -4957,8 +4957,10 @@
   function clausesDuContrat(doc, company) {
     const ecrites = (doc && doc.clauses) || {}, parti = !!(doc && doc.status) && doc.status !== 'brouillon';
     if (parti) return { ...DEFAULT_CLAUSES, ...ecrites };
-    const out = clausesProposees(doc, company);
-    CLAUSE_LABELS.forEach(([k]) => { if (ecrites[k] != null && !estClauseProposee(k, ecrites[k])) out[k] = ecrites[k]; });
+    // (1.390.399) Celles qu'elle a tapées se retiennent (`clausesTapees`) : écrite de sa main, « facturées annuellement » est la
+    // phrase de SkanFact mot pour mot, et repartait en « mensuellement ». Un brouillon d'avant n'a pas la marque : le texte décide.
+    const out = clausesProposees(doc, company), tapees = (doc && doc.clausesTapees) || [];
+    CLAUSE_LABELS.forEach(([k]) => { if (ecrites[k] != null && (tapees.includes(k) || !estClauseProposee(k, ecrites[k]))) out[k] = ecrites[k]; });
     return out;
   }
   // Un texte resté en français sur une pièce en anglais : deux mots que l'anglais n'a pas suffisent.
@@ -6479,7 +6481,7 @@
     }));
     (doc.payments || []).forEach(p => {
       const m = PAYMENT_METHODS.find(x => x[0] === p.method);
-      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} soldé` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · ') });
+      ev.push({ date: p.date, kind: 'paiement', label: estEcart(p) ? `Écart d'arrondi de ${money(Math.abs(p.amount), doc.currency || company.currency)} ${ecartDefaisant(doc, p) ? 'défait' : 'soldé'}` : estRejet(p) ? `${libelleImpaye(p.method)} : ${money(-p.amount, doc.currency || company.currency)} redeviennent dus` : estRemboursement(p) ? `Remboursement au client de ${money(-p.amount, doc.currency || company.currency)}` : `Paiement de ${money(p.amount, doc.currency || company.currency)}`, detail: [m ? m[1] : estEcart(p) ? '' : p.method, p.reference].filter(Boolean).join(' · ') });
     });
     if (doc.remindAfter) ev.push({ date: doc.remindAfter, kind: 'report', label: 'Ne pas relancer avant cette date' });
     if (doc.type === 'facture') creditsFor(data, doc.id).forEach(a => ev.push({ date: a.date, kind: 'avoir', label: `Avoir ${a.number}`, detail: a.creditReason || '', id: a.id }));
@@ -9325,7 +9327,7 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, reglementEcart,paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, SANS_REMISE, remiseEnMontant, tauxDeRemise, remiseDe, totalVoulu, poserReglesDuJour, poserTimbreDuTicket, timbreDuTicket, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, ttcNonTenu, ECART, LIMITE_ECART, estEcart, ecartASolder, ecartDefaisant, reglementEcart, porteurEcart, repartirEnsemble, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,

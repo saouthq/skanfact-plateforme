@@ -253,8 +253,8 @@ repropose pour les suivantes.
 - Brancher la vraie TTN quand l'accès de test est là (T7) ; l'archivage dix ans de la facture validée (`05`
   § 3.8 : elle est gardée ; la durée et l'effacement au bout, à écrire).
 - **Les fichiers gardés avant la 1.390.399** que le schéma refuserait (une ligne à FODEC ; un pour cent de remise de six signes) :
-  un fichier gardé ne se réécrit jamais. Aucun n'est encore signé ni parti en production (la facture électronique y est « à
-  venir »). Avant de l'ouvrir, décider s'ils se refont tant qu'ils ne sont pas signés.
+  un fichier gardé ne se réécrit jamais. La facture électronique est « à venir » en production (son réglage par défaut,
+  `serveur/a-venir.ts`). Avant de l'ouvrir, compter ces fichiers et décider s'ils se refont tant qu'ils ne sont pas signés.
 - « Tes premiers pas » : l'adhésion à El Fatoora expliquée pas à pas, avec le lien.
 - **À VÉRIFIER** avec la TTN (`05` § 3.1) : la version du schéma en vigueur, les tickets de caisse,
   l'acompte, la note d'honoraires (I-13), ce que devient une facture refusée ; le code de pays d'un client à l'étranger

@@ -368,7 +368,7 @@ millime, pour que rien ne bouge sous le doigt.
   résultat simplifié le compte comme les écritures, et la retenue du client reste entière.
 - **Une facture déjà restée à un millime** porte le geste à la place de « Relancer… », et dans « Paiements et situation ».
 - **Le serveur vérifie** (`verifierEcarts`, `serveur/v10/lecture.ts`) : sur une facture en dinars, un écart par vrai paiement, dix
-  millimes au plus par facture, tous écarts ensemble. Ni sur un achat, ni en devise, ni sur un ticket.
+  millimes au plus par facture, tous écarts ensemble (avec leurs signes, 1.390.399). Ni sur un achat, ni en devise, ni sur un ticket.
 - **La limite et les comptes** sont À VÉRIFIER (`docs/a-decider.md`) et se changent chacun à un seul endroit : `LIMITE_ECART`
   (`core-1.js`, que le serveur lit), et les rôles « Écarts de règlement » du plan de comptes (`ecartsPerte`, `ecartsGain`).
 
@@ -439,6 +439,31 @@ en brouillon, prend le total TTC convenu et trouve la remise.
 
 Essais : `tests/moteur/total-voulu-1390-397`, `tests/v10/total-voulu-1390-397`, `tests/web/total-voulu-1390-397`. Preuves : `V41A` à
 `V41S`.
+
+## 1.390.399 : ce qui suit un total convenu, un arrondi soldé, un contrat retouché
+
+- **Le fichier El Fatoora** d'une remise de 10 % et plus passe le schéma, celui d'une ligne à FODEC aussi
+  (`docs/facture-electronique.md`, F2).
+- **Un avoir neuf qui choisit une facture en devise** garde sa remise en montant : elle est déjà dans cette devise. Un montant ne
+  redevient un pour cent que s'il vient d'une autre.
+- **On ne rend que ce que le client a donné.** 86 reçus pour 86,001, l'arrondi soldé, puis un avoir de tout : 86,000 à rendre, partout
+  (la facture, la fenêtre d'émission de l'avoir, la fiche, le relevé). `invoiceBalance` laisse tomber l'écart (`ecartSansObjet`,
+  `core-1.js`) quand il ferait rendre plus que l'argent reçu, quand il laisserait des millimes à rendre (un avoir sans le timbre :
+  85,000, pas 85,001), ou quand il ne reste plus que lui ; un avoir partiel de 10,000 rend 10,000. Le remboursement qui vide la
+  facture porte l'**écart inverse** : le compte du client retombe à zéro, sans toucher au mois de l'encaissement ; retiré, il
+  l'emporte. La limite de dix millimes se compte donc avec les signes, et chaque écart s'y tient, à l'écran comme au serveur.
+  L'espace du client, lui, relit les règlements tels quels : entre l'avoir et le remboursement, il dit encore 86,001.
+- **Une clause de contrat tapée à la main reste** (`clausesTapees`), même quand elle redit mot pour mot une autre variante de SkanFact
+  (« annuellement » sur un contrat au mois). Retapée comme le texte proposé, ou après « Revenir aux textes proposés », elle le suit
+  de nouveau. Un brouillon enregistré avant n'a pas cette marque : son texte continue de décider.
+- **« Total voulu » sur une proforma** qui ne porte pas le timbre dit ce que la facture fera : « Sur la facture, ton client paiera
+  601,000 DT, avec le timbre (1,000 DT) ».
+- **Un paiement pour plusieurs factures** solde l'arrondi de chacune (`repartirEnsemble`, `core-1.js`), jamais tout sur la dernière
+  cochée. Une facture qui ne reçoit rien de ce paiement accroche le sien à son paiement d'avant ; si l'une d'elles resterait due
+  pour de bon, la case ne se propose pas.
+
+Essais : `tests/moteur/total-convenu-partout-1390-399`, `tests/moteur/ecart-rendu-1390-399`,
+`tests/web/total-convenu-suites-1390-399`, `tests/v10/ecart-reglement-1390-394`. Preuves : `V49A` à `V49N`.
 
 ## Ce qui reste (À FAIRE)
 
