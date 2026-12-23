@@ -235,7 +235,7 @@ describe('la paie tenue par le cabinet, à la souris', () => {
       await p.locator(`[data-rowmenu="PAIE:${bulletin.id}"]`).first().click();
       await p.getByRole('menuitem').filter({ hasText: 'Imprimer le bulletin' }).first().click();
     });
-    expect([imprime.nom, imprime.pages]).toEqual(['Bulletin_Salarié_Numéro_Un_2026-09.pdf', 1]);
+    expect([imprime.nom, imprime.pages]).toEqual(['Bulletin_Salarie_Numero_Un_2026-09.pdf', 1]);
     expect(imprime.texte).toContain('Bulletin de paie');
     expect(imprime.texte).toContain('Café des Arts');
     expect(imprime.texte).toContain('Salarié Numéro Un');
@@ -246,7 +246,7 @@ describe('la paie tenue par le cabinet, à la souris', () => {
     expect(imprime.texte).toContain(`${net} DT`);
     // C'est le comptable qui l'imprime : pas d'« À faire valider par votre comptable ».
     expect(imprime.texte).not.toContain('À faire valider par votre comptable');
-    await expect.poll(() => p.locator('#toast').innerText()).toBe('PDF enregistré : Bulletin_Salarié_Numéro_Un_2026-09.pdf');
+    await expect.poll(() => p.locator('#toast').innerText()).toBe('PDF enregistré : Bulletin_Salarie_Numero_Un_2026-09.pdf');
     const journal = await pdfTelecharge(p, () => p.locator('#pa-journal').click());
     expect(journal.nom).toBe('Journal_de_paie_2026-09.pdf');
     expect(journal.texte).toContain('Journal de paie');

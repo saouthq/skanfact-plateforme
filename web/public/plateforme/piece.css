@@ -347,7 +347,7 @@
 .ed-geste .ed-deux > .more > .btn { flex: 1; justify-content: center; height: 40px; }
 .ed-geste .ed-deux > :only-child { grid-column: 1 / -1; }
 .ed-geste > #save:not(.btn-grand) { width: 100%; justify-content: center; height: 40px; }
-.badge.facturé { background: var(--sb-doux); color: var(--sb-doux-texte); }
+.badge.facturé, .badge.facturée { background: var(--sb-doux); color: var(--sb-doux-texte); }
 @media (max-width: 760px) {
   .ed-frise.quatre ol { grid-template-columns: minmax(0, 1fr); }
 }

@@ -530,7 +530,7 @@
   window.__societe = () => company();
   const clientName = id => (clientById(id) || {}).name || '—';
   // (maquette de l'avoir) Les motifs proposés ; « Autre motif… » laisse taper le sien.
-  const MOTIFS_AVOIR = ['Prestation non faite', 'Remise accordée', 'Retour de marchandise', 'Erreur de prix', 'Annulation totale'];
+  const MOTIFS_AVOIR = C.MOTIFS_AVOIR.map(([fr]) => fr);
   // Le nom du client d'une pièce ; une facture « de passage » n'a pas de fiche : le nom tapé sur la pièce.
   // (1.313.0) Un ticket, ou le retour d'un article de caisse, sans client : « Vente au comptoir », jamais « — ».
   // (1.390.389) La règle vit dans le moteur (`nomClientDe`) : les journaux et les statistiques la lisent aussi.
@@ -2372,6 +2372,8 @@
   // affiché qui suit la facture, comme la commande fournisseur « reçue et facturée » (1.357.2).
   function etatAffichePiece(doc) {
     const st = effStatus(doc);
+    // (1.390.395, Y41) Une proforma dont la facture est émise est « facturée » : elle restait « à finir et envoyer ».
+    if (doc && doc.type === 'proforma' && st !== 'annulée') return C.factureDeLaProforma(data, doc) ? 'facturée' : st;
     if (!doc || doc.type !== 'livraison' || !C.BON_LIVRE.includes(st)) return st;
     const f = C.factureDuBon(data, doc);
     // (1.390.84, CALCV-4) Facturé pour une partie seulement : il le dit, et il reste à facturer.
@@ -6549,7 +6551,7 @@
       // taux sur sa base entière) ; une pièce d'avant, sans ce champ, garde la sienne (core.js, `computeTotals`).
       calcul: 2
     };
-    if (type === 'contrat') d.clauses = { ...C.DEFAULT_CLAUSES };
+    if (type === 'contrat') d.clauses = C.clausesDuContrat(d, company());
     if (type === 'livraison') d.hidePrices = true;
     return d;
   }
@@ -6898,7 +6900,9 @@
     const title = titreHistoire ? titreHistoire : (isInv || isAv) && doc.number && !isNew ? doc.number : isNew || ((isInv || isAv) && !doc.number) ? (isQ ? 'Nouveau devis' : isInv ? (C.estLiberal(company()) ? 'Nouvelle note d\'honoraires' : 'Nouvelle facture') : isAv ? 'Nouvel avoir' : NEW_TITLES[doc.type]) : docLabel(doc);
     // (1.357.3) La case Statut d'un bon facturé dit « Signé · facturé » : la pastille dit « Facturé », la case disait
     // « Signé » à côté. La VALEUR ne change pas (on ne choisit pas « facturé » : la facture le dit).
-    const optionStatutPiece = st => `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
+    // (1.390.395, Y41) Une proforma facturée aussi ; restée en brouillon, elle dit seulement « Facturée ».
+    const proformaFacturee = isProforma && !!stored && etatAffichePiece(stored) === 'facturée';
+    const optionStatutPiece = st => proformaFacturee && st === doc.status ? (st === 'brouillon' ? 'Facturée' : `${optionStatut(st, doc.type)} · facturée`) : `${optionStatut(st, doc.type)}${isDelivery && stored && st === doc.status && etatAffichePiece(stored) !== doc.status && /^facturé/.test(etatAffichePiece(stored)) ? ' · ' + etatAffichePiece(stored) : ''}`;
     const statusCell = isQ || isExtra
       ? `<label class="field">${lbl('Statut', isQ ? 'ed.statusQuote' : 'ed.statusExtra')}<select name="status">${C.STATUSES[doc.type].map(st => `<option value="${h(st)}" ${st === doc.status ? 'selected' : ''}>${h(optionStatutPiece(st))}</option>`).join('')}</select></label>`
       : `<div class="field">${lbl('Statut', isInv ? 'ed.statusInvoice' : '')}<div class="status-cell">${isNew || doc.status === 'brouillon' ? `${badge('brouillon')}<span class="small muted">numéro attribué à l'émission</span> ${info('ed.draftNumber')}` : (isInv ? statusBadge(stored) : badge(doc.status, doc.type))}</div></div>`;
@@ -6941,7 +6945,7 @@
     // quelque chose à enregistrer, quand l'étape suivante est de l'ENVOYER. « Enregistrer » redevient
     // principal dès qu'on modifie (`touch`), et l'envoi cède alors la place.
     const envoiSuivant = !isNew && !figee && !devisFacturable && doc.status === 'brouillon' && !!doc.number
-      && (isQ || doc.type === 'proforma' || doc.type === 'contrat');
+      && (isQ || (doc.type === 'proforma' && !proformaFacturee) || doc.type === 'contrat');
     const facturerMenu = !isNew && isQ
       ? (devisFacturable
         ? `<div class="colle-bouton"><button class="btn btn-primary" id="convert">Facturer ce devis</button>${info('ed.convert')}
@@ -7122,7 +7126,7 @@
       // (1.291.0) Une autre pièce prend son numéro à l'enregistrement ; ensuite la pastille dit son statut.
       if (isExtra) {
         if (!doc.number) return `<span class="badge brouillon ed-pill">Brouillon · numéro à l'enregistrement</span>`;
-        const st = stored && doc.type === 'livraison' ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || 'brouillon';
+        const st = stored && (isDelivery || isProforma) ? etatAffichePiece(stored) : (stored && stored.status) || doc.status || 'brouillon';
         return `<span class="badge ${h(st)} ed-pill">${h(C.statusLabel(st, doc.type).replace(/^./, c => c.toUpperCase()))}</span>`;
       }
       return !stored || doc.status === 'brouillon'
@@ -7526,7 +7530,7 @@
         factureEtape,
       ] : [
         { t: 'Créée', fait: true, d: lfJm(doc.date) },
-        { t: 'Envoyée', fait: !!envois.length || st === 'envoyée', d: envois.length ? lfJm(envois[envois.length - 1].date) : st === 'envoyée' ? 'marquée envoyée' : 'pas encore' },
+        { t: 'Envoyée', fait: !!envois.length || st === 'envoyée' || proformaFacturee, d: envois.length ? lfJm(envois[envois.length - 1].date) : st === 'envoyée' ? 'marquée envoyée' : proformaFacturee ? 'sans envoi noté' : 'pas encore' },
         ...(liv.length ? [{ t: 'Livrée', fait: true, d: liv.map(x => `<a href="#/doc/${h(x.id)}">${h(x.number || 'bon en brouillon')}</a>`).join(', ') }] : []),
         factureEtape,
       ];
@@ -7762,7 +7766,7 @@
           ${isContract ? `<div class="panel"><h2>Clauses du contrat ${info('ed.clauses')}</h2>
             <p class="small muted mb">Ces textes s'impriment sur le contrat, numérotés dans l'ordre. Vide un champ pour retirer la clause. Ce sont des formulations courantes, pas un conseil juridique : <em>à faire relire par un juriste ou ton comptable</em> avant la première signature.</p>
             <form id="f-clauses">${C.CLAUSE_LABELS.map(([k, label]) =>
-              `<label class="field mb">${h(label)}<textarea name="${k}" rows="2" ${ro}>${h((doc.clauses || {})[k] || '')}</textarea></label>`).join('')}
+              `<label class="field mb"><span class="fl">${h(label)}<span class="rib-note" data-clause-fr="${k}"></span></span><textarea name="${k}" rows="2" ${ro}>${h(C.clausesDuContrat(doc, company())[k] || '')}</textarea></label>`).join('')}
             <button type="button" class="btn btn-sm" id="reset-clauses">Revenir aux textes proposés</button></form></div>` : ''}
           <!-- Une pièce jointe se joint AVANT l'enregistrement (8.5.1) : la pièce neuve a déjà son
                identifiant. La liste vit dans la pièce en cours jusqu'à l'enregistrement, et part
@@ -9121,11 +9125,23 @@
     };
     const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();
     let previewTimer = null;
-    function schedulePreview() { clearTimeout(previewTimer); previewTimer = setTimeout(drawPreview, 250); }
+    function schedulePreview() { majClauses(); clearTimeout(previewTimer); previewTimer = setTimeout(drawPreview, 250); }
+    // (1.390.395, Y43) Les clauses proposées suivent la langue du contrat et ce qu'il vend, tant qu'il est en brouillon ; la
+    // clause réécrite reste, et dit qu'elle est restée en français. La case où l'on tape ne change pas sous les doigts.
+    function majClauses() {
+      const f = $('#f-clauses'); if (!f || !isContract) return;
+      doc.clauses = C.clausesDuContrat(doc, company());
+      const enFrancais = C.clausesEnFrancais(doc, company()).map(([k]) => k);
+      C.CLAUSE_LABELS.forEach(([k]) => {
+        const ta = $(`textarea[name=${k}]`, f), note = $(`[data-clause-fr=${k}]`, f), v = doc.clauses[k] || '';
+        if (ta && ta !== document.activeElement && ta.value !== v) ta.value = v;
+        if (note) note.textContent = enFrancais.includes(k) ? 'Restée en français : le contrat est en anglais.' : '';
+      });
+    }
     previewRedraw = schedulePreview;
     // Une pièce sans ligne ne doit rien (le panneau des totaux le dit, refreshTotals) : son aperçu ne compte pas non plus le
     // timbre, sinon deux endroits de la même page disaient deux montants (0,000 et 1,000).
-    const pieceApercue = () => (!doc.lines.some(l => !C.estTitre(l) && (String(l.label || '').trim() || Number(l.unitPrice))) && !isQ ? { ...doc, applyStamp: false } : doc);
+    const pieceApercue = () => (proformaFacturee && doc.status === 'brouillon' ? { ...doc, status: 'envoyée' } : !doc.lines.some(l => !C.estTitre(l) && (String(l.label || '').trim() || Number(l.unitPrice))) && !isQ ? { ...doc, applyStamp: false } : doc);
     function drawPreview() {
       const pv = $('#preview'); if (!pv || previewHidden) return; // masqué, ou l'utilisateur a quitté l'éditeur
       const html = C.documentHtml(pieceApercue(), clientById(doc.clientId), company(), { preview: true, stampText: stampFor(doc), zoom: Math.max(0.3, Math.floor((pv.clientWidth - 2) / 794 * 100) / 100) });
@@ -9330,6 +9346,8 @@
         if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC : pas de retenue sur l\'avoir${doc.creditOf ? ', comme sur sa facture' : ''}`, '']);
         else if (t.sousLeSeuil && Number(t.withholdingRate) > 0 && !isAv) points.push([true, `Sous ${C.money(t.seuil, co.currency)} TTC hors timbre (${C.money(C.round3((t.totalTTC || 0) - (t.stamp || 0)), doc.currency || co.currency)}) : pas de retenue sur la facture. Réglée avec d\'autres d\'un seul paiement de ce montant ou plus, la retenue peut s\'appliquer : À VÉRIFIER avec ton comptable, SkanFact ne la calcule pas sur un paiement groupé`, '']);
       }
+      const clausesFr = figee ? [] : C.clausesEnFrancais(doc, co);
+      if (clausesFr.length) points.push([false, `Contrat en anglais : ${clausesFr.length > 1 ? 'des clauses restent' : 'une clause reste'} en français (${C.liste(clausesFr.map(([, l]) => l))})`, '<button type="button" class="lien" data-avant="clauses">Voir</button>']);
       if (isQ) {
         const tf = C.computeTotals(invoiceFromQuote(doc, doc.lines, doc.discountRate), co);
         points.push([!!String(doc.subject || '').trim(), String(doc.subject || '').trim() ? 'L\'objet dit ce que couvre le devis' : 'L\'objet est vide : le client lira d\'abord une ligne qui dit ce que couvre le devis', '']);
@@ -9338,6 +9356,8 @@
       el.innerHTML = `<h3>${isQ || (isExtra && envoiSuivant) ? 'Avant d\'envoyer' : isExtra ? 'Avant d\'enregistrer' : 'Avant d\'émettre'}</h3><ul>${points.map(([ok, txt, g]) => `<li class="${ok ? 'ok' : 'alerte'}">${lfIc(ok ? 'coche' : 'aide', 15, 2.4)}<span>${numerosInsecables(h(txt))}</span>${g}</li>`).join('')}</ul>`;
       const f = $('[data-avant=fiche]', el); if (f) f.onclick = () => allerParametres('entreprise', 'p-identite');
       const c = $('[data-avant=client]', el); if (c) c.onclick = ouvrirFicheClient;
+      const cf = $('[data-avant=clauses]', el);
+      if (cf) cf.onclick = () => { const ta = $(`#f-clauses textarea[name=${clausesFr[0][0]}]`); if (ta) { ta.scrollIntoView({ block: 'center' }); ta.focus(); } };
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
       const ex = $('[data-avant=export]', el);
       if (ex) ex.onclick = () => { passerEnExport(doc); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
@@ -10156,7 +10176,8 @@
         return;
       }
       if (!persist()) return;
-      exportPdf(docById(doc.id));
+      const export_ = exportPdf(docById(doc.id));
+      if (isExtra) await export_;   // sa question se lit avant que la page se redessine
       // Le seul moment où l'application SAIT qu'un devis part. Un devis reste « brouillon » tant
       // qu'on ne l'envoie pas par le bouton Email — le seul endroit du code qui fasse avancer son
       // statut. Envoyé par WhatsApp, imprimé, remis en main propre, il reste brouillon à vie : ni
@@ -10551,10 +10572,10 @@
       clausesForm.oninput = () => { doc.clauses = formValues(clausesForm); touch(); schedulePreview(); };
       $('#reset-clauses').onclick = async () => {
         if (!await confirmDialog('Remplacer toutes les clauses par les textes proposés ?', 'Remplacer', false)) return;
-        doc.clauses = { ...C.DEFAULT_CLAUSES };
-        C.CLAUSE_LABELS.forEach(([k]) => { const ta = $(`textarea[name=${k}]`, clausesForm); if (ta) ta.value = doc.clauses[k]; });
+        doc.clauses = C.clausesProposees(doc, company());
         touch(); schedulePreview();
       };
+      majClauses();
     }
 
     // --- pièces jointes : copiées à côté du fichier de données, jamais dans le JSON
@@ -12238,7 +12259,22 @@
       });
   }
 
-  async function exportPdf(doc) {
+  // (1.390.395, Y41) Une proforma ou un bon en brouillon s'imprime « BROUILLON » en travers, et c'est ce PDF-là qu'on joignait au
+  // message prêt à partir. On demande d'abord s'il part ; son statut, lui, change avec l'envoi. Facturée, elle est partie.
+  async function pieceAExporter(doc) {
+    if (doc.status !== 'brouillon' || !['proforma', 'commande', 'livraison'].includes(doc.type) || !doc.number || C.estDemo(data)) return doc;
+    const partie = { ...doc, status: C.STATUT_ENVOI[doc.type] };
+    if (etatAffichePiece(doc) === 'facturée') return partie;
+    const f = doc.type === 'proforma', pret = f ? 'prête' : 'prêt';
+    const c = await choiceDialog(`${f ? 'Cette proforma est' : `Ce ${C.docLabel(doc.type, company()).toLowerCase()} est`} ${pret} à partir ?`,
+      `${f ? 'Prête' : 'Prêt'}, son PDF est celui que ton client reçoit. Sinon, il porte « BROUILLON » en travers, pour une relecture.`,
+      `Oui, ${pret} à partir`, 'Pas encore', null, { id: 'pdf-pret' });
+    return c === 'a' ? partie : c === 'b' ? doc : null;
+  }
+
+  async function exportPdf(piece) {
+    const doc = await pieceAExporter(piece);
+    if (!doc) return;
     const html = C.documentHtml(doc, clientById(doc.clientId), company(), { stampText: stampFor(doc) });
     const client = (clientById(doc.clientId) || {}).name || '';
     const safe = s => String(s).replace(/[^\w\-àâäéèêëïîôöùûüç ]/gi, '').trim().replace(/\s+/g, '_');
@@ -15067,6 +15103,14 @@
     const st = doc.type === 'facture' && doc.status !== 'brouillon' ? effStatus(doc) : null;
     return st === 'payée' ? 'Payée' : st === 'annulée' ? 'Annulée' : undefined;
   }
+  // (1.390.395, Y43) La pièce part : de brouillon à envoyée. Un contrat garde alors les clauses qu'il imprimait ; plus rien ne
+  // les fait suivre la langue ou les lignes.
+  function marquerPartie(stored, doc, statut) {
+    if (stored.status !== 'brouillon') return;
+    if (stored.type === 'contrat') stored.clauses = C.clausesDuContrat(stored, company());
+    stored.status = statut;
+    if (doc !== stored) { doc.status = statut; if (stored.clauses) doc.clauses = { ...stored.clauses }; }
+  }
 
   // La mise en page d'un aperçu, dans le même ordre que la fenêtre PDF de main.js : on resserre s'il
   // le faut, PUIS on découpe en vraies pages. Le resserrement final se lit sur le document une fois
@@ -15249,7 +15293,7 @@
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: v.to, subject: v.subject, kind, pdf: false, lien: !!(lien && v.lien) });
             // (1.306.0) Reparti : le client sait ce qui a changé.
             delete stored.modifieApresEnvoi; // reparti par e-mail
-            if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
+            if (passe) marquerPartie(stored, doc, envoi);
             if (afterSend) afterSend(stored, kind, 'email');
             save(true); close();
             toast(`Envoi noté sur ${stored.number || 'la pièce'}.`);
@@ -15318,7 +15362,7 @@
             const stored = docById(doc.id) || doc;
             stored.emails = stored.emails || []; stored.emails.push({ date: C.today(), to: '+' + n.numero, kind, canal: 'whatsapp' });
             delete stored.modifieApresEnvoi; // reparti par WhatsApp
-            if (passe && stored.status === 'brouillon') { stored.status = envoi; if (doc !== stored) doc.status = envoi; }
+            if (passe) marquerPartie(stored, doc, envoi);
             if (afterSend) afterSend(stored, kind, 'whatsapp');
             save(true); close();
             toast(corps !== v.body ? 'WhatsApp s\'ouvre sur la conversation, avec le lien de la pièce' : 'WhatsApp s\'ouvre sur la conversation');
@@ -23014,10 +23058,13 @@
     // chiffres sur toutes les pièces de cet onglet (pas la sélection filtrée), dont celui qui attend la suite.
     const chiffreA = (lbl2, val, sous, ton, aller) => `<div class="mg-chiffre"${aller ? ` data-aller="${aller}" role="button" tabindex="0"` : ''}><span class="mu">${lbl2}</span><b class="${ton || ''}">${val}</b><small>${sous}</small></div>`;
     const annee = C.today().slice(0, 4);
-    const nStatut = (...sts) => mine.filter(d => sts.includes(effStatus(d))).length;
+    // (1.390.395, Y41) Les tuiles, le filtre et la liste lisent le même état : facturée, une proforma n'est plus un brouillon.
+    const etats = C.enLot(() => new Map(mine.map(d => [d.id, type === 'proforma' ? etatAffichePiece(d) : effStatus(d)])));
+    const etatDe = d => etats.get(d.id);
+    const nStatut = (...sts) => mine.filter(d => sts.includes(etatDe(d))).length;
     const brouillons = nStatut('brouillon');
     const ANNULE = ['annulée', 'annulé'];
-    const htAnnee = C.round3(mine.filter(d => (d.date || '').startsWith(annee) && !ANNULE.includes(effStatus(d)) && effStatus(d) !== 'brouillon')
+    const htAnnee = C.round3(mine.filter(d => (d.date || '').startsWith(annee) && !ANNULE.includes(etatDe(d)) && etatDe(d) !== 'brouillon')
       .reduce((a2, d) => a2 + C.toBase({ currency: d.currency, exchangeRate: d.exchangeRate }, C.computeTotals(d, company()).netHT, company()), 0));
     // Ce qui attend la suite, selon la pièce : le client (proforma), la livraison (commande), la facture (bon), la signature (contrat).
     const attente = {
@@ -23057,7 +23104,7 @@
       if (typeof sortKey === 'string' && sortKey) { s.sort = toggleSort(s.sort, sortKey, cols); s.page = 1; }
       const list = mine
         .filter(d => !s.year || (d.date || '').startsWith(s.year))
-        .filter(d => !s.st || effStatus(d) === s.st)
+        .filter(d => !s.st || etatDe(d) === s.st)
         .filter(d => !s.q || C.correspondRecherche([d.number, nomClientPiece(d), d.subject, d.reference, C.nomsJustificatifs(d)].join(' '), s.q))
         .sort(byNumberDesc);
       const filtered = !!(s.q || s.st || s.year);
