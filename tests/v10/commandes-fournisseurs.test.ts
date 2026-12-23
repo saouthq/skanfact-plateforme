@@ -222,7 +222,7 @@ describe('les commandes fournisseurs et leurs réceptions, dans la v10', () => {
       ['receptions-a-facturer', '1 réception attend la facture du fournisseur', '#/commandesf/receptions'],
     ]);
     expect(lignes[0]?.detail.replace(/\s/g, ' ')).toMatch(/^860,000 DT HT livrés, pas encore facturés/);
-    expect(lignes[2]?.detail).toMatch(/^Ciments de Bizerte : la marchandise est en stock/);
+    expect(lignes[2]?.detail).toMatch(/^Ciments de Bizerte : la marchandise est arrivée, sa facture n'est pas saisie/);
     expect(lignes[1]?.detail).toContain('La plus ancienne : BCF-2026-001 (Ciments de Bizerte), attendue le 08/10/2026');
     // Toute la commande reçue : elle n'est plus en retard ; la réception facturée ne s'annonce plus.
     data.receptions.push(valider(C.receptionDeCommande(data, cf, '2026-10-21'), 'r2', 'BR-2026-002'));

@@ -20848,7 +20848,7 @@ prouver 'retard 2 : une date à venir compte déjà en retard' web/public/v10/ca
   'if (!e.passee || e.toutDepose) continue;' 'if (e.toutDepose) continue;' \
   'une date passée sans dépôt compte'
 prouver 'échéances 1 : la première lecture, vide, laisse la page en squelette' modules/socle/ecrans/cabinet/app-2.js \
-  '((premiere && location.hash.startsWith('"'"'#/echeances'"'"')) || JSON.stringify(questionsAttente) !== avant)' '(JSON.stringify(questionsAttente) !== avant)' \
+  '((premiere && PAGE_QUI_LIT_LE_RESUME.test(location.hash)) || JSON.stringify(questionsAttente) !== avant)' '(JSON.stringify(questionsAttente) !== avant)' \
   'des clients sans aucune écriture'
 prouver 'échéances 2 : la relance part sans ses demandes datées' web/public/plateforme/pont-cabinet.js \
   '{ cote: '"'"'cabinet'"'"', texte, ...(demandes.length ? { demandes } : {}),' '{ cote: '"'"'cabinet'"'"', texte,' \
