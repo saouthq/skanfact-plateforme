@@ -1,7 +1,8 @@
 // (1.390.299) Trois défauts remontés au Cabinet, joués ici sur un dossier au plan à six chiffres (le plan de Sage) :
 //   - l'écriture proposée face à la pièce écrivait 4366 et 401 dans un plan de 436600 et 401000 : elle prend le format du plan ;
 //   - pour un nouveau fournisseur, la pièce proposée était « EN-2026-0419 », la suite de la facture du fournisseur d'avant :
-//     le numéro d'une facture tapé comme pièce n'a pas de suite chez un autre, la case reste vide ;
+//     le numéro d'une facture tapé comme pièce n'a pas de suite chez un autre. Lue, la pièce porte son propre numéro
+//     (1.390.387) ; pas lue, la case reste vide (cabinet-lecture-1390-387) ;
 //   - le classeur d'un dossier sans contact disait « de le client », « à le client » : « du client », « au client ».
 import fs from 'node:fs';
 import os from 'node:os';
@@ -88,9 +89,10 @@ describe('le Cabinet sur un plan à six chiffres : les comptes proposés, la pi�
     await p.locator('[data-cp-mois="2026-09"]').click();
     await p.locator('#sx-four').waitFor({ timeout: 20_000 });
     await expect.poll(() => p.locator('#sx-four').inputValue()).toBe('Sotupa');
-    // Le fournisseur nouveau prend le compte fournisseurs du plan (401000), et sa pièce reste à taper.
+    // Le fournisseur nouveau prend le compte fournisseurs du plan (401000), et sa pièce porte SON numéro, celui que la
+    // facture porte (1.390.387) : ni la suite de celle d'Ennakl, ni une case vide quand la pièce est lue.
     expect(await p.locator('#sx-c40').innerText()).toBe('401000');
-    expect(await p.locator('#sx-piece').inputValue()).toBe('');
+    expect(await p.locator('#sx-piece').inputValue()).toBe('SO-2611');
     // Sans relevé, le règlement en espèces se dit au compte de caisse du plan (540000), pas « 54 ».
     expect(net(await p.locator('#sx-especes').locator('xpath=..').innerText())).toContain('en caisse (540000)');
     await p.locator('#sx-tva').selectOption({ label: '19 % de TVA' });

@@ -5579,9 +5579,9 @@
   // règle que la lecture de ses achats (Skander, 29/10/2026). Confirmé pour CE fichier.
   function fenLireCl(d, x, apres) {
     const qui = prenomCl(d.contact) || 'Le client';
-    modal(`<div class="tb-rel-t"><span class="cd-ic cl-ia-fond">${CL_IC.ia}</span><span><h2 id="lu-t">Lire ${esc(nomFichierCl(x))} avec l'IA</h2><small>${esc(d.name)} · le fournisseur, le numéro, la date et le total</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
+    modal(`<div class="tb-rel-t"><span class="cd-ic cl-ia-fond">${CL_IC.ia}</span><span><h2 id="lu-t">Lire ${esc(nomFichierCl(x))} avec l'IA</h2><small>${esc(d.name)} · le fournisseur, le numéro, la date et les montants</small></span><button type="button" class="tb-mc-x" data-close aria-label="Fermer">${CL_IC.croix}</button></div>
       <ul class="cl-dep-l"><li>${CL_IC.ok}<span><b>Ce qui part :</b> le fichier, rien d'autre, chez l'IA de Claude (Anthropic), <b>hors de Tunisie</b>. Ni le nom ${esc(deFr(d.name))}, ni celui du cabinet.</span></li>
-        <li>${CL_IC.ok}<span><b>Ce qui revient :</b> le fournisseur, le numéro, la date et le total, gardés pour le cabinet. Rien ne se saisit sans toi : tu vérifies sur la pièce.</span></li>
+        <li>${CL_IC.ok}<span><b>Ce qui revient :</b> le fournisseur, le numéro, la date, le total, le timbre et la TVA de chaque taux, gardés pour le cabinet. Rien ne se saisit sans toi : tu vérifies sur la pièce.</span></li>
         <li>${CL_IC.ok}<span>${esc(qui)} a laissé la lecture de ses pièces ouverte dans ses réglages, et peut la couper à tout moment.</span></li></ul>
       <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary cl-ia-btn" id="ok">${CL_IC.ia}Lire la pièce</button></div>`,
     (layer, close) => {

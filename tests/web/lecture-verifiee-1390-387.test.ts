@@ -329,6 +329,9 @@ describe('la lecture de l\'IA, vérifiée jusqu\'à l\'enregistrement', () => {
     await choisir(p, 'IMG_0001.JPG');
     expect(net(await caseSerie(p, 'ligne:1').innerText())).toMatch(/Ramettes .*le 0 ou le 6 : 26 20/);
     expect(net(await caseSerie(p, 'ligne:2').innerText())).toMatch(/Cartouches .*quantité tachée : 8 6/);
+    // Le compte dit ce qui se voit en orange : les deux lignes et le total.
+    expect(net(await p.locator('.vs-lu-t .badge').innerText())).toBe('3 points à revoir');
+    expect(await p.locator('.vs-case.revoir').count()).toBe(3);
     await photo(p, '7-serie-doutes');
     await caseSerie(p, 'ligne:2').getByRole('button', { name: /^6/ }).click();
     await expect.poll(() => caseSerie(p, 'ligne:2').innerText().then(net)).toMatch(/Cartouches 6 × 48,900/);

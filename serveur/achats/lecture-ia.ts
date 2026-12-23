@@ -42,7 +42,7 @@ export type Lecture = {
 };
 // Ce que le calcul rend (lecture-piece.js) : ce qui s'en sert ici et au Cabinet.
 export type EcartLu = { quoi: 'total' | 'net' | 'ht' | 'tva' | 'taux'; taux?: string; lu: number; calcule: number };
-export type PiedLu = { ht: string | null; tva: string | null; timbre: string | null; fodec: string | null; remise: string | null; retenue: string | null; ttc: string | null; net: string | null; total: string | null; tvas: { taux: string | null; base: string | null; montant: string | null }[] };
+export type PiedLu = { devise: string; ht: string | null; tva: string | null; timbre: string | null; fodec: string | null; remise: string | null; retenue: string | null; ttc: string | null; net: string | null; total: string | null; tvas: { taux: string | null; base: string | null; montant: string | null }[] };
 type LigneCalculee = { label: string | Texte; qty: string; unitPrice: string; vatRate: string | null; ttc?: string; ttcLu?: true; tauxSrc: string };
 export type Calcul = { base: 'HT' | 'TTC' | null; lignes: LigneCalculee[]; frais: string; remise: boolean; fodec: string; lu: PiedLu; taux: { lignes: number[]; parLigne: boolean; nulle: boolean } | null; juste: boolean | null; ecarts: EcartLu[] };
 type DoutePese = { cle: string; valeurs: { valeur: string; juste: boolean | null }[] };
