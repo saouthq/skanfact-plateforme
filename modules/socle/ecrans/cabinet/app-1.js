@@ -10217,9 +10217,9 @@
       const e = s.cloture.etats, cols = [['compte', 'Compte'], ['libelle', 'Rubrique'], ['montant', 'Montant']];
       const lignes = groupes => [].concat(...groupes.map(g => [{ compte: '', libelle: g.titre, montant: g.total }, ...g.lignes]));
       const tableaux = [
-        { titre: 'Bilan — actif', cols, montants: ['montant'], rows: [...lignes(e.actif), { compte: '', libelle: 'Total actif', montant: e.totalActif }] },
-        { titre: 'Bilan — passif', cols, montants: ['montant'], rows: [...lignes(e.passif), { compte: '', libelle: 'Résultat de l\'exercice', montant: e.resultat }, { compte: '', libelle: 'Total passif', montant: e.totalPassif }] },
-        { titre: 'État de résultat', cols, montants: ['montant'], rows: [...lignes([e.produits, e.charges]), { compte: '', libelle: 'Résultat de l\'exercice', montant: e.resultat }] },
+        { titre: 'Bilan — actif', cols, montants: ['montant'], rows: [...lignes(e.actif), { compte: '', libelle: 'Total actif', montant: e.totalActif, total: true }] },
+        { titre: 'Bilan — passif', cols, montants: ['montant'], rows: [...lignes(e.passif), { compte: '', libelle: 'Résultat de l\'exercice', montant: e.resultat }, { compte: '', libelle: 'Total passif', montant: e.totalPassif, total: true }] },
+        { titre: 'État de résultat', cols, montants: ['montant'], rows: [...lignes([e.produits, e.charges]), { compte: '', libelle: 'Résultat de l\'exercice', montant: e.resultat, total: true }] },
       ];
       const html = pageLivresPdf(`États financiers ${s.annee}`, `${dossier.name}${dossier.matricule ? ` · ${dossier.matricule}` : ''} · déduits de la balance — À VÉRIFIER : la présentation exacte n'est validée par personne ici`, tableaux);
       try { const f = await api.exportPdf(html, `etats-financiers-${s.annee}-${dossier.matricule || dossier.name}.pdf`); if (f) toast(`PDF enregistré : ${f}`); }
@@ -10374,6 +10374,15 @@
     payslips: ((L && L.bulletins) || []).map(b => ({ employeeId: b.salarieId, year: Number(b.annee), month: Number(b.mois), computed: b.calcul || {} }))
   }, annee);
 
+  // (1.390.396, N59) La liasse qu'on remet, la même en PDF et en CSV : chaque état avec son total, comme à l'écran, puis le
+  // résultat fiscal, que la page annonçait dans les deux fichiers et qu'aucun ne portait. Un bilan sans total ne se remet pas.
+  const totalDeLEtat = e => ({ 'bilan-actif': 'Total actif', 'bilan-passif': 'Total passif' })[e.id] || 'Résultat de l\'exercice';
+  function tableauxLiasse(L) {
+    const f = L.fiscal, ligne = (label, montant, sens, total) => ({ id: '', label, montant, sens: sens || '', total: !!total });
+    return [...L.liasse.etats.map(e => ({ titre: e.label, rows: [...e.lignes.map(x => ({ id: x.id, label: x.label, montant: x.montant, sens: x.deduit || x.charge ? 'en moins' : '' })), ligne(totalDeLEtat(e), e.total, '', true)] })),
+      { titre: 'Résultat fiscal et impôt', rows: [ligne('Résultat comptable', f.resultatComptable), ligne('Réintégrations', f.reintegrations), ligne('Déductions et reports', f.deductions, 'en moins'),
+        ligne('Résultat fiscal', f.base, '', true), ligne(f.taux == null ? 'Impôt : aucun taux saisi, à vérifier' : `Impôt au taux de ${taux(f.taux)} %`, f.impot)] }];
+  }
   function vueLiasse(dossier) {
     const s = livresState;
     const L = s.liasse;
@@ -10435,7 +10444,7 @@
     ${li.etats.map(e => `<div class="panel"><h2>${esc(e.label)}</h2>
       <div class="scroll-x"><table class="list compact"><thead><tr><th class="nw">Code</th><th>Rubrique</th><th class="r">Montant</th></tr></thead>
       <tbody>${montrees(e).map(ligne).join('') || '<tr><td colspan="3" class="small muted">Aucune rubrique de cet état ne porte de montant.</td></tr>'}</tbody>
-      <tfoot><tr><th colspan="2">${esc(e.id === 'resultat' ? 'Résultat de l\'exercice' : 'Total')}</th><th class="r nw">${money0(e.total)}</th></tr></tfoot></table></div></div>`).join('')}
+      <tfoot><tr><th colspan="2">${esc(totalDeLEtat(e))}</th><th class="r nw">${money0(e.total)}</th></tr></tfoot></table></div></div>`).join('')}
 
     <div class="panel"><h2>Résultat fiscal et impôt ${info('li.fiscal')}</h2>
       <table class="list compact"><tbody>
@@ -10542,8 +10551,7 @@
     const pdfLi = $('#li-pdf', el);
     if (pdfLi) pdfLi.onclick = async () => {
       const cols = [['id', 'Code'], ['label', 'Rubrique'], ['montant', 'Montant'], ['sens', 'Sens']];
-      const tableaux = s.liasse.liasse.etats.map(e => ({ titre: e.label, cols, montants: ['montant'],
-        rows: e.lignes.map(x => ({ id: x.id, label: x.label, montant: x.montant === null ? '—' : x.montant, sens: (x.deduit || x.charge) ? 'en moins' : '' })) }));
+      const tableaux = tableauxLiasse(s.liasse).map(t => ({ titre: t.titre, cols, montants: ['montant'], rows: t.rows.map(x => ({ ...x, montant: x.montant === null ? '—' : x.montant })) }));
       const html = pageLivresPdf(`Liasse ${s.annee}`, `${dossier.name}${dossier.matricule ? ` · ${dossier.matricule}` : ''} · À VÉRIFIER avec ton client et l'administration`, tableaux);
       try { const f = await api.exportPdf(html, `liasse-${s.annee}-${dossier.matricule || dossier.name}.pdf`); if (f) toast(`PDF enregistré : ${f}`); }
       catch (e) { toast(plainError(e), 'error'); }
@@ -10553,10 +10561,7 @@
       // `K.toCsvLine` échappe comme le reste du Cabinet : un libellé de rubrique qui commence par
       // « = » serait exécuté par un tableur (9.1.1).
       const texte = [K.toCsvLine(['État', 'Code', 'Rubrique', 'Montant', 'Sens'])]
-        .concat(s.liasse.liasse.etats.flatMap(e => e.lignes.map(x => K.toCsvLine([
-          e.label, x.id, x.label, K.csvMontant(x.montant),
-          (x.deduit || x.charge) ? 'en moins' : ''
-        ])))).join('\r\n') + '\r\n';
+        .concat(tableauxLiasse(s.liasse).flatMap(t => t.rows.map(x => K.toCsvLine([t.titre, x.id, x.label, K.csvMontant(x.montant), x.sens])))).join('\r\n') + '\r\n';
       try {
         const r = await api.exportCsv(texte, `liasse-${s.annee}-${dossier.matricule || dossier.name}`);
         if (r) toast(fichierDit(r));

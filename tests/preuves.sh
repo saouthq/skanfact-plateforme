@@ -39011,6 +39011,9 @@ prouver $'N43L — la paie s\'écrit sans demander le compte qui manque' modules
 prouver $'N43M — le compte lu dans le plan ne se retient pas : la paie écrit au 425' modules/socle/ecrans/cabinet/app-1.js $'try { if (dits.length) await retenirLesComptes(' $'try { if (dits.length < 0) await retenirLesComptes(' $'la paie demande le compte qui manque, une fois'
 prouver $'N43N — le reclassement se date d\'avant la dernière écriture du compte' modules/socle/ecrans/cabinet/app-1.js $'propose = [jourDuRangement(dossier), ...paires.map(p => p.dernier)].sort().pop();' $'propose = du;' $'la paie demande le compte qui manque, une fois'
 prouver $'N43O — le paramétrage de la paie dit « réglé » quand un compte reste à choisir' modules/personnel/ecrans/cabinet/paie.js $', !aChoisir.length && !aRetenir],' $', true],' $'la paie demande le compte qui manque, une fois'
+# 1.390.396 : la liasse remise au client porte ses totaux (N59 ; docs/cabinet.md).
+prouver $'N59A — la liasse en PDF et en CSV sans total' modules/socle/ecrans/cabinet/app-1.js $', ligne(totalDeLEtat(e), e.total, \'\', true)] }))' $'] }))' $'le résultat des livres du serveur ; le taux et un retraitement'
+prouver $'N59B — le résultat fiscal annoncé dans les fichiers de la liasse n\'y est pas' modules/socle/ecrans/cabinet/app-1.js $'ligne(\'Résultat fiscal\', f.base, \'\', true), ' $'' $'le résultat des livres du serveur ; le taux et un retraitement'
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

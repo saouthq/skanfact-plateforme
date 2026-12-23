@@ -2329,6 +2329,9 @@ Il se demande à l'acceptation de **tout** client, même quand ses livres sont d
 **Les échéances** comptent les déclarations à faire par dossier (« 9 déclarations en retard »), et les dates passées à côté.
 Un mois tenu au cabinet dont une écriture attend au brouillard n'est pas « prêt ».
 
+**La liasse** remise au client, en PDF comme en CSV (`tableauxLiasse`), porte les totaux de l'écran (Total actif, Total passif,
+Résultat de l'exercice), puis le résultat fiscal et l'impôt au taux saisi (1.390.396).
+
 **Les gestes de tous les jours**
 - **La grille demande le tiers** : sur un compte de fournisseurs (40) ou de clients (41), la colonne de l'intitulé devient
   « Fournisseur : lequel ? ». Facultative ; elle propose les noms du livre et reprend l'écriture qu'il en a déjà.
