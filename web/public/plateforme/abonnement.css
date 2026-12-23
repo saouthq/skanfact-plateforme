@@ -96,7 +96,7 @@ body.dark .abo-tete { box-shadow: inset 0 0 0 1px rgba(127, 224, 211, .12); }
 .abo-dialogue { width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; border: 0; border-radius: 18px; padding: 26px 26px 22px; background: var(--panel); color: var(--text); box-shadow: 0 28px 72px rgba(4, 28, 24, .32); }
 .abo-dialogue::backdrop { background: rgba(4, 24, 21, .48); backdrop-filter: blur(2px); }
 .abo-dialogue h3 { margin: 0 0 16px; font-size: 20px; line-height: 1.25; color: var(--abo-titre, var(--text)); }
-.abo-recap { margin: 0 0 18px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.abo-recap { margin: 14px 0 18px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
 .abo-recap > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 13px 16px; font-size: 14px; }
 .abo-recap > div + div { border-top: 1px solid var(--border); }
 .abo-recap dt, .abo-recap dd { margin: 0; }
