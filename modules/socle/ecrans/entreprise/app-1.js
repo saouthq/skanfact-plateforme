@@ -5236,7 +5236,11 @@
     // pied additionnait un devis DÉJÀ facturé avec sa facture — compté deux fois, sous « Net à payer »
     // (10.12.0, H-E24). Quand la liste mêle les factures à d'autres pièces, les totaux ne portent que
     // sur les factures et les avoirs, et le pied le DIT.
-    const comptent = sorted.filter(d => d.type === 'facture' || d.type === 'avoir');
+    // (1.390.388) Émis seulement, comme « Facturé » en haut de la fiche (`clientSummary`) et comme la liste des clients : un
+    // brouillon s'ajoutait au total (294,117 au lieu de 285,714). Aucune pièce émise : le total des brouillons, comme avant.
+    const ventes = sorted.filter(d => d.type === 'facture' || d.type === 'avoir');
+    const emises = ventes.filter(d => d.status !== 'brouillon' && d.status !== 'annulée');
+    const comptent = emises.length ? emises : ventes;
     const melange = comptent.length > 0 && comptent.length < sorted.length;
     const base = melange ? comptent : sorted;
     const mixed = base.some(d => docCur(d) !== cur);
@@ -5251,7 +5255,7 @@
         ${cols.map(c => `<td class="${c.r ? 'r nw' : ''}${c.cls ? ' ' + c.cls : ''}">${c.get(d)}</td>`).join('')}
         ${rowMenuCell(d.id)}</tr>`).join('')}
     </tbody>${opts.noFoot ? '' : `<tfoot><tr>
-      <td colspan="${Math.max(1, cols.length - (opts.quotes ? 1 : 2))}">${pl(sorted.length, 'document')} · ${melange ? 'factures et avoirs : ' : ''}${C.money(totalHT, cur)} HT${mixed ? ` <span class="muted">(devises étrangères converties en ${h(cur)})</span>` : ''}</td>
+      <td colspan="${Math.max(1, cols.length - (opts.quotes ? 1 : 2))}">${pl(sorted.length, 'document')} · ${melange ? (emises.length ? 'factures et avoirs émis : ' : 'factures et avoirs : ') : ''}${C.money(totalHT, cur)} HT${mixed ? ` <span class="muted">(devises étrangères converties en ${h(cur)})</span>` : ''}</td>
       <td class="r nw">${lfMontant(totalAmount, cur)} <small class="dv">${h(symboleDevise(cur))}</small></td>
       ${opts.quotes ? '' : `<td class="r nw">${totalRest > 0.0005 ? lfMontant(totalRest, cur) : '<span class="muted">—</span>'}</td>`}
       <td></td></tr></tfoot>`}</table>
