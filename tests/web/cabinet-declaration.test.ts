@@ -198,7 +198,7 @@ describe('la déclaration du mois, à la souris', () => {
     // (1.221.0) Un mois déposé ne bouge plus : tant que le complément est au brouillard, « déposée » ne pointe rien.
     // (1.390.246, essai B n°99) Il le dit AVANT le clic : éteint, et la ligne grise dit ce qu'il attend.
     await expect.poll(() => p.locator('#dc-deposee').isDisabled()).toBe(true);
-    expect((await p.locator('.dc-motif').innerText()).replace(/\s+/g, ' ')).toContain('« Marquer déposée » attend que l\'écriture du mois soit validée : un mois déposé ne bouge plus, elle ne pourrait plus l\'être.');
+    expect((await p.locator('.dc-motif').innerText()).replace(/\s+/g, ' ')).toContain('« Marquer déposée » attend que l\'écriture du mois soit validée : après le dépôt, elle n\'entrerait plus dans ce qui est déclaré.');
     expect((await declarations(cafe, associe))[0]?.deposee.le).toBe('');
     // Et le geste lui-même se garde (1.221.0) : rallumé de force, le bouton ne pointe toujours rien, il mène au brouillard.
     await p.locator('#dc-deposee').evaluate((x) => { (x as HTMLButtonElement).disabled = false; (x as HTMLButtonElement).click(); (x as HTMLButtonElement).disabled = true; });

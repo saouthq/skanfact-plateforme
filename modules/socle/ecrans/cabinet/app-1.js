@@ -1253,7 +1253,6 @@
     const im = q.imputation;
     if (!im) return;
     const d = (S.dossiers || []).find(x => x.id === id);
-    const somme = money(Number(im.montant));
     // (1.221.0, l'épreuve d'un mois) Le compte d'attente se solde DANS le mois de la ligne : l'imputation datée d'aujourd'hui
     // (01/11) laissait le 471 ouvert au 30/09, et la déclaration de septembre le signalait encore. Le dernier jour du mois
     // de la question, s'il est passé ; sinon aujourd'hui.
@@ -1263,27 +1262,36 @@
     // Le plan du dossier, pour proposer et nommer les comptes (le plan de référence en attendant).
     let plan = [];
     api.livre(id, K.today().slice(0, 4)).then(r => { plan = (r && r.livre && r.livre.plan) || []; }, () => { /* le plan de référence suffit */ });
+    fenImputer({ im, texte: q.reponse, date: dateImp, plan: () => plan, dapres: 'D\'après la réponse', apres,
+      intro: `${esc(d ? d.name : 'Le client')} a répondu : « ${esc(q.reponse)} »`,
+      envoyer: v => api.imputerQuestion(id, q.id, { contrepartie: v.compte, date: v.date, journal: v.journal, libelle: v.libelle }) });
+  }
+  // La fenêtre « Imputer » : une ligne du compte d'attente, le compte où elle va, et l'écriture qui l'en sort, au brouillard.
+  // Pour la réponse d'un client (la conversation) et, depuis la 1.390.385 (N31), pour toute écriture validée du livre.
+  function fenImputer({ im, texte, date, plan, intro, dapres, tiersDe, envoyer, apres }) {
+    const somme = money(Number(im.montant));
+    let tiers = null; // un fournisseur ou un client choisi par son nom
     const nomDe = c => !c ? ' ' : !/^\d{1,12}$/.test(c) ? 'un compte est un numéro : choisis-le dans la liste, par son nom ou son numéro'
-      : ((plan.find(x => x.compte === c) || {}).libelle || KC.libelleDuPlan(c) || 'ni dans le plan du dossier ni dans le plan de référence : vérifie le numéro');
+      : ((plan().find(x => x.compte === c) || {}).libelle || KC.libelleDuPlan(c) || 'ni dans le plan du dossier ni dans le plan de référence : vérifie le numéro');
     const sortie = im.sens === 'credit' ? 'débité' : 'crédité', entree = im.sens === 'credit' ? 'crédité' : 'débité';
-    const libelle = `Imputation : ${q.reponse}`.slice(0, 120);
+    const libelle = `Imputation : ${texte}`.slice(0, 120);
     // Les comptes que la réponse désigne d'ordinaire, proposés (pas imposés) : un acompte ou une avance va au compte des
     // avances (419 reçues d'un client, 409 versées à un fournisseur), un associé à son compte courant (442) ; sinon le
     // compte des clients (argent reçu) ou des fournisseurs (argent sorti). Jamais le compte de la question, jamais la
     // banque : l'argent y est déjà.
     const recu = im.sens === 'credit';
     const proposes = [...new Set([
-      ...(/acompte|avance|arrhes/i.test(q.reponse) ? [recu ? '419' : '409'] : []),
-      ...(/associ|g[ée]rant|apport|compte courant/i.test(q.reponse) ? ['442'] : []),
+      ...(/acompte|avance|arrhes/i.test(texte) ? [recu ? '419' : '409'] : []),
+      ...(/associ|g[ée]rant|apport|compte courant/i.test(texte) ? ['442'] : []),
       recu ? (compteRoleCl(livresState.livre, 'clients') || compteAuPlan(livresState.livre, '411')) : (compteRoleCl(livresState.livre, 'fournisseurs') || compteAuPlan(livresState.livre, '401'))])].filter(c => c !== im.compte).slice(0, 3);
     modal(`<h2>Imputer ${im.banque ? 'le virement' : 'le montant'} · ${esc(somme)}</h2>
-      <p class="muted pc-m-sous">${esc(d ? d.name : 'Le client')} a répondu : « ${esc(q.reponse)} »</p>
+      <p class="muted pc-m-sous mb">${intro}</p>
       <div class="info-box mb">Le compte ${esc(im.compte)} est ${sortie} de ${esc(somme)} ; le compte que tu choisis est ${entree} d'autant. L'écriture va au brouillard : tu la relis et la valides dans la saisie.</div>
       <form id="msg-imputer" class="grid-2">
         <label class="field obligatoire span-2">${lbl('Le compte qui reçoit le montant', 'msg.imputer')}<input name="compte" value="${esc(proposes[0] || '')}" placeholder="411, ou tape « client »" autocomplete="off">
           <small class="muted bf-nom" id="msg-imp-nom">${esc(nomDe(proposes[0] || ''))}</small></label>
-        <div class="span-2 msg-imp-props"><span class="muted">D'après la réponse${proposes.length > 1 ? ', au choix' : ''} :</span>${proposes.map(c => `<button type="button" class="msg-imp-p${c === proposes[0] ? ' on' : ''}" data-imp-prop="${esc(c)}">${esc(c)} · ${esc(nomDe(c))}</button>`).join('')}</div>
-        <label class="field">Date<input type="date" name="date" value="${esc(dateImp)}"></label>
+        <div class="span-2 msg-imp-props"><span class="muted">${esc(dapres)}${proposes.length > 1 ? ', au choix' : ''} :</span>${proposes.map(c => `<button type="button" class="msg-imp-p${c === proposes[0] ? ' on' : ''}" data-imp-prop="${esc(c)}">${esc(c)} · ${esc(nomDe(c))}</button>`).join('')}</div>
+        <label class="field">Date<input type="date" name="date" value="${esc(date)}"></label>
         <label class="field">Journal<select name="journal"><option value="OD">OD · opérations diverses</option><option value="BQ">BQ · banque</option></select></label>
         <label class="field span-2">Libellé<input name="libelle" maxlength="500" value="${esc(libelle)}"></label>
       </form>
@@ -1294,10 +1302,10 @@
         // si l'on va dans la case (ouverte d'emblée, elle couvrait la fenêtre).
         if (proposes.length) $('#ok', root).focus();
         const marquer = () => { $$('[data-imp-prop]', root).forEach(x => x.classList.toggle('on', x.dataset.impProp === champ.value.trim())); };
-        champ.addEventListener('input', () => { $('#msg-imp-nom', root).textContent = nomDe(champ.value.trim()); marquer(); });
-        $$('[data-imp-prop]', root).forEach(x => { x.onclick = () => { champ.value = x.dataset.impProp; $('#msg-imp-nom', root).textContent = nomDe(champ.value); marquer(); }; });
-        suggererCompte(champ, () => KC.comptesProposables(plan).filter(c => c.compte !== im.compte && !(im.banque && /^5/.test(c.compte))),
-          c => { $('#msg-imp-nom', root).textContent = nomDe(c.compte); marquer(); }, () => q.reponse);
+        champ.addEventListener('input', () => { tiers = null; $('#msg-imp-nom', root).textContent = nomDe(champ.value.trim()); marquer(); });
+        $$('[data-imp-prop]', root).forEach(x => { x.onclick = () => { tiers = null; champ.value = x.dataset.impProp; $('#msg-imp-nom', root).textContent = nomDe(champ.value); marquer(); }; });
+        suggererCompte(champ, () => KC.comptesProposables(plan()).filter(c => c.compte !== im.compte && !(im.banque && /^5/.test(c.compte))),
+          c => { tiers = c.estTiers ? c : null; $('#msg-imp-nom', root).textContent = tiers ? `${nomDe(c.compte)} · ${c.tiers}` : nomDe(c.compte); marquer(); }, () => texte, tiersDe);
         $('#ok', root).onclick = async () => {
           const v = n => (($(`[name=${n}]`, root) || {}).value || '').trim();
           const compte = v('compte');
@@ -1306,7 +1314,7 @@
           if (compte === im.compte) return refus(champ, `Le montant sort du compte ${im.compte} : choisis le compte où il va.`);
           const b = $('#ok', root); b.disabled = true;
           try {
-            await api.imputerQuestion(id, q.id, { contrepartie: compte, date: v('date'), journal: v('journal') || 'OD', libelle: v('libelle') });
+            await envoyer({ compte, tiers, date: v('date'), journal: v('journal') || 'OD', libelle: v('libelle') });
             comptaLueLe = 0; // (1.221.0) le livre a changé ailleurs : la Saisie et la Banque le relisent en y revenant
             close();
             toast(`Imputé au brouillard : ${somme} sortis du ${im.compte} vers le ${compte}. L'écriture se valide dans la saisie.`);
@@ -1314,6 +1322,42 @@
           } catch (x) { b.disabled = false; toast(plainError(x), 'error'); }
         };
       });
+  }
+  // (1.390.385, N31) La validation annonce « Imputer la corrigera par une écriture » : le geste n'existait que sous la réponse
+  // d'un client. Il est au menu de toute écriture VALIDÉE qui attend encore au 471, et sous l'alerte de la déclaration et de
+  // la clôture. Attend encore : une ligne du 471 ni lettrée, ni suivie de son « Imputation » (même pièce, même montant, sens
+  // contraire).
+  const lignes471Cl = e => (e.lignes || []).filter(l => /^471/.test(String(l.compte || ''))).map(l => [l, KC.round3((Number(l.debit) || 0) - (Number(l.credit) || 0))]).filter(([, m]) => m);
+  function attenteDe(e) {
+    if (!e || e.statut !== 'validee' || e.contrepasseDe || /^Imputation\b/.test(String(e.libelle || ''))) return null;
+    const [l, m] = lignes471Cl(e).find(([x]) => !x.lettre) || [];
+    const repris = l && ((livresState.livre || {}).ecritures || []).some(x => x.id !== e.id && x.statut !== 'contrepassee' && /^Imputation\b/.test(String(x.libelle || ''))
+      && String(x.piece || '') === String(e.piece || '') && lignes471Cl(x).some(([, n]) => n === -m));
+    return l && !repris ? { compte: String(l.compte), montant: m, autres: (e.lignes || []).filter(x => x !== l) } : null;
+  }
+  function imputerEcriture(root, dossier, e) {
+    const at = attenteDe(e), s = livresState;
+    if (!at) return;
+    const texte = String(e.libelle || e.piece || '').replace(/ · en attente$/, '');
+    fenImputer({ im: { compte: at.compte, montant: Math.abs(at.montant), sens: at.montant < 0 ? 'credit' : 'debit', banque: at.autres.some(l => /^53/.test(String(l.compte || ''))) },
+      texte, date: jourMiroirPropose(dossier, e, K.today()), plan: () => (s.livre || {}).plan || [], dapres: 'D\'ordinaire', tiersDe: tiersDuLivreSa,
+      intro: `${esc(e.piece || '(sans pièce)')} du ${esc(fmtJour(e.date))} : « ${esc(texte)} »`,
+      envoyer: async v => {
+        const m = Math.abs(at.montant), recu = at.montant < 0, l = (compte, debit, x) => ({ compte, libelle: v.libelle, debit: debit ? m : 0, credit: debit ? 0 : m, ...x });
+        s.livre = (await api.saisir(dossier.id, s.annee, { date: v.date, journal: v.journal, piece: e.piece || '', libelle: v.libelle, source: 'saisie', pieceJointe: null,
+          lignes: [l(at.compte, recu, {}), l(v.compte, !recu, v.tiers ? { tiers: v.tiers.tiers, tiersId: v.tiers.tiersId, lettre: '' } : {})] })).livre;
+      },
+      apres: () => drawLivres(root, dossier) });
+  }
+  // Sous l'alerte « Le compte d'attente porte encore… » : l'écriture qui attend s'impute ; plusieurs, on choisit laquelle.
+  function imputerLesAttentes(root, dossier) {
+    const qui = ((livresState.livre || {}).ecritures || []).filter(attenteDe).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (qui.length === 1) return imputerEcriture(root, dossier, qui[0]);
+    if (!qui.length) { livresState.compte = compteAuPlan(livresState.livre, '471'); livresState.page = 1; toast('Chaque ligne du 471 a déjà son imputation : valide celles qui sont au brouillard, le solde suivra. Voici son grand livre.'); return allerSousOnglet(root, dossier, 'grand-livre'); }
+    modal(`<h2>${pl(qui.length, 'écriture attend', 'écritures attendent')} au compte d'attente</h2><p class="muted pc-m-sous">Dis où va chacune : une écriture au brouillard la sort du 471, sans la modifier.</p>
+      <div class="lot-l-w"><table class="list compact" id="att-liste"><tbody>${qui.map(e => `<tr><td class="nw">${esc(fmtJour(e.date))}</td><td class="nw mono">${esc(e.piece || '—')}</td><td>${esc(e.libelle || '')}</td><td class="r nw">${esc(montant(Math.abs(attenteDe(e).montant)))}</td><td class="row-actions"><button type="button" class="btn btn-sm" data-imputer="${esc(e.id)}">Imputer…</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Fermer</button></div>`,
+    (layer, close) => { $$('[data-imputer]', layer).forEach(b => { b.onclick = () => { close(); imputerEcriture(root, dossier, qui.find(e => e.id === b.dataset.imputer)); }; }); });
   }
   function confierMsg(id) {
     const d = (S.dossiers || []).find(x => x.id === id);
@@ -8013,45 +8057,57 @@
     return `<p>Ce qu'${pronom === 'il' ? 'il' : 'elle'} porte redeviendra « à passer » : <b>${esc(liste)}</b>.</p>`;
   }
 
-  // Le jour où tombera le miroir, dit AVANT le geste, et par la fonction même qui le posera
-  // (`KC.dateDuMiroir`) : aujourd'hui ; le dernier jour d'un exercice passé ; le 1er janvier pour des
-  // à-nouveaux. Une phrase qui promettait « la date d'aujourd'hui » pendant que le miroir se posait
-  // ailleurs mentirait sur le seul chiffre qu'elle annonce (10.14.0).
-  function phraseMiroir(e, jour) {
-    const L = livresState.livre || {};
-    const dm = KC.dateDuMiroir(L, e, jour);
-    const ex = L.exercice || {};
+  // Le jour où tombera le miroir, dit AVANT le geste (10.14.0), et bordé par la fonction même qui le posera
+  // (`KC.dateDuMiroir`) : jamais hors de l'exercice, ni avant l'écriture ; le 1er janvier pour des à-nouveaux.
+  // (1.390.385, N29) Il se CHOISIT, et part du dernier jour du premier mois que le cabinet n'a pas encore déposé : posé
+  // d'office au 6 avril, le miroir d'une TVA prise en trop attendait la déclaration d'avril, quand mars restait à déposer.
+  const moisDeclareCp = (dossier, m) => avantMission(dossier, m) || !!(lireLivreFd(livresState.livre).decl[m] || {}).deposee;
+  function jourMiroirPropose(dossier, e, jour) {
+    let m = String(e.date).slice(0, 7);
+    while (m < jour.slice(0, 7) && moisDeclareCp(dossier, m)) m = moisSuivant(m);
+    const fin = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).toISOString().slice(0, 10);
+    return KC.dateDuMiroir(livresState.livre, e, fin < jour ? fin : jour);
+  }
+  function phraseMiroir(dossier, e, dm) {
+    const ex = (livresState.livre || {}).exercice || {}, m = dm.slice(0, 7);
     if (e.source === 'an') {
       return `Une écriture miroir sera enregistrée <b>au ${esc(fmtJour(dm))}</b>, le jour des à-nouveaux : une ouverture
        ne se corrige qu'au jour où elle s'ouvre. Pour un simple écart avec la clôture de ${esc(String(Number(ex.annee) - 1))}, son
        onglet Exercice le pose en à-nouveaux complémentaires, sans rien contre-passer.`;
     }
-    if (dm === jour) {
-      return `Une écriture miroir sera enregistrée <b>à la date d'aujourd'hui</b> (${esc(fmtJour(jour))}),
-       pas à celle de l'écriture d'origine : corriger aujourd'hui une écriture d'un mois déjà déclaré
-       changerait ce mois-là sans que personne le voie. Les deux resteront dans le journal.`;
-    }
-    if (dm === ex.au) {
-      return `Une écriture miroir sera enregistrée <b>au dernier jour de l'exercice</b> (${esc(fmtJour(dm))}) : l'exercice
-       ${esc(String(ex.annee))} est terminé, et un miroir daté d'aujourd'hui tomberait hors de son livre. Les deux resteront dans le journal.`;
-    }
-    return `Une écriture miroir sera enregistrée <b>au ${esc(fmtJour(dm))}</b> : un miroir ne se date jamais hors de son
-     exercice, ni avant l'écriture qu'il corrige. Les deux resteront dans le journal.`;
+    return moisDeclareCp(dossier, m) ? `<b>${esc(cap(moisLong(m)))} est déjà déposé.</b> La correction entrerait au livre sans changer ce qui a été déclaré : date-la d'un mois à déposer, si tu peux.`
+      : `La correction entre dans la déclaration ${esc(deMois(m))}, pas encore déposée. L'écriture d'origine garde sa date, et les deux restent dans le journal.`;
   }
 
   async function contrepasserEcriture(root, dossier, e) {
-    const jour = K.today();
-    const ok = await confirmDialog('Contre-passer cette écriture ?',
-      `<p><b>n° ${esc(String(e.numero))} — ${esc(e.journal)} ${esc(e.piece)}</b></p>
-       ${ceQuellePorte(e, 'elle')}
-       <p class="small muted">${phraseMiroir(e, jour)}</p>`, 'Contre-passer');
-    if (!ok) return;
-    try {
-      const r = await api.contrepasser(dossier.id, livresState.annee, e.id, jour);
-      livresState.livre = r.livre;
-      drawLivres(root, dossier);
-      toast(r.date && r.date !== jour ? `Écriture contre-passée au ${fmtJour(r.date)}, sous le n° ${r.numero}.` : `Écriture contre-passée sous le n° ${r.numero}.`);
-    } catch (err) { await infoDialog('Contre-passation impossible', plainError(err)); }
+    const jour = K.today(), an = e.source === 'an', propose = jourMiroirPropose(dossier, e, jour);
+    // Les bords de la date, demandés à la même fonction : le plus tôt et le plus tard qu'elle laisse passer.
+    const min = KC.dateDuMiroir(livresState.livre, e, '0000-01-01'), max = KC.dateDuMiroir(livresState.livre, e, jour);
+    modal(`<h2>Contre-passer cette écriture ?</h2>
+      <p><b>n° ${esc(String(e.numero))} — ${esc(e.journal)} ${esc(e.piece)}</b> du ${esc(fmtJour(e.date))}</p>
+      ${ceQuellePorte(e, 'elle')}
+      <p>Une écriture miroir l'annule, ligne à ligne.</p>
+      ${an ? '' : `<label class="field narrow">${lbl('Date du miroir', 'sa.cpDate')}<input type="date" id="cp-date" value="${esc(propose)}" min="${esc(min)}" max="${esc(max)}"></label>`}
+      <p class="small muted" id="cp-dit">${phraseMiroir(dossier, e, propose)}</p>
+      <div class="modal-actions"><button type="button" class="btn" data-close>Annuler</button><button type="button" class="btn btn-primary" id="ok">Contre-passer</button></div>`,
+    (layer, close) => {
+      const champ = $('#cp-date', layer), ok = $('#ok', layer);
+      const juste = () => !champ || (champ.value >= min && champ.value <= max);
+      if (champ) champ.oninput = () => { if (juste()) $('#cp-dit', layer).innerHTML = phraseMiroir(dossier, e, champ.value); };
+      ok.onclick = async () => {
+        if (!juste()) return refus(champ, `La date va du ${fmtJour(min)} au ${fmtJour(max)} : jamais avant l'écriture, ni dans l'avenir, ni hors de l'exercice.`);
+        ok.disabled = true;
+        const voulu = champ ? champ.value : propose;
+        try {
+          const r = await api.contrepasser(dossier.id, livresState.annee, e.id, voulu);
+          livresState.livre = r.livre;
+          close();
+          drawLivres(root, dossier);
+          // Un mois validé repousse le miroir au premier jour ouvert : le serveur le dit, l'écran aussi.
+          toast(`Écriture contre-passée au ${fmtJour(r.date || voulu)}, sous le n° ${r.numero}.${r.date && r.date !== voulu ? ` Le ${fmtJour(voulu)} est dans une période validée.` : ''}`);
+        } catch (err) { close(); await infoDialog('Contre-passation impossible', plainError(err)); }
+      };
+    });
   }
 
   // Les onglets qui n'existent QU'AVEC un livre. 10.10.0 (C-02) : la phrase qui les annonce en
@@ -9280,14 +9336,15 @@
     // en reste, aucune étape n'est verte — le geste suivant est de les valider, et l'avertissement se lit AU-DESSUS des étapes.
     const brAvant = deposee ? [] : ((s.livre && s.livre.ecritures) || []).filter(e => e.statut === 'brouillard' && String(e.date || '').slice(0, 7) === d.periode
       && !/^DECL-/.test(String(e.piece || '')) && e.id !== d.ecritureExistante && e.id !== d.ecritureAuBrouillard && e.piece !== d.ecritureExistante && e.piece !== d.ecritureAuBrouillard);
-    // (1.390.246, essai B n°99) Ce qui attend au brouillard dans le mois, l'écriture du mois comprise : un mois déposé ne
-    // bouge plus, ils ne pourraient plus être validés. « Marquer déposée » s'éteint et la ligne grise le dit AVANT le clic
-    // (le bouton avait l'air actif et ne le disait qu'après).
+    // (1.390.246, essai B n°99) Ce qui attend au brouillard dans le mois, l'écriture du mois comprise : « Marquer déposée »
+    // s'éteint et la ligne grise le dit AVANT le clic (le bouton avait l'air actif et ne le disait qu'après). (1.390.385, N29)
+    // Elle disait qu'une écriture « ne pourrait plus être validée » ; la Saisie la valide, en prévenant : ce qui est vrai,
+    // c'est qu'elle n'entrerait plus dans ce qui est déclaré.
     const brDepot = deposee ? [] : ((s.livre && s.livre.ecritures) || []).filter(e => e.statut === 'brouillard' && String(e.date || '').slice(0, 7) === d.periode);
     const seuleLeMois = brDepot.length === 1 && /^DECL-/.test(String(brDepot[0].piece || ''));
     const motifBrDepot = !brDepot.length ? '' : seuleLeMois
-      ? '« Marquer déposée » attend que l\'écriture du mois soit validée : un mois déposé ne bouge plus, elle ne pourrait plus l\'être.'
-      : `« Marquer déposée » attend ${brDepot.length > 1 ? `les ${brDepot.length} écritures` : 'l\'écriture'} ${K.de(K.monthLabel(d.periode))} au brouillard : un mois déposé ne bouge plus, ${brDepot.length > 1 ? 'elles ne pourraient plus être validées' : 'elle ne pourrait plus être validée'}. Valide d'abord, puis marque le mois déposé.`;
+      ? '« Marquer déposée » attend que l\'écriture du mois soit validée : après le dépôt, elle n\'entrerait plus dans ce qui est déclaré.'
+      : `« Marquer déposée » attend ${brDepot.length > 1 ? `les ${brDepot.length} écritures` : 'l\'écriture'} ${K.de(K.monthLabel(d.periode))} au brouillard : après le dépôt, ${brDepot.length > 1 ? 'elles n\'entreraient' : 'elle n\'entrerait'} plus dans ce qui est déclaré. Valide d'abord, puis marque le mois déposé.`;
     // (1.388.0, issue 6, CAB-9) Qui n'a que la saisie sur ce dossier LIT la déclaration : la préparer, en écrire l'écriture,
     // la marquer déposée ou payée reviennent à qui valide (le serveur les refuse : compta.declarations.preparer). La page le
     // dit AVANT le clic — aucun vert, les quatre boutons éteints (brancherDeclaration) —, au lieu d'un refus après.
@@ -9376,7 +9433,7 @@
           ? ' <button type="button" class="btn btn-sm" data-vers-saisie>Voir le brouillard</button>'
           // (1.221.0, l'épreuve d'un mois) Le compte d'attente se solde depuis la réponse du client (« Imputer le virement »,
           // dans la conversation) : la déclaration y mène, au lieu d'un avertissement sans geste.
-          : c.id === 'attente' && !dossier.manual ? ' <button type="button" class="btn btn-sm" data-vers-attente>L\'imputer depuis la conversation</button>' : ''}</div>`).join('')}</div>`
+          : c.id === 'attente' ? ` <button type="button" class="btn btn-sm" data-imputer-ici>Imputer…</button>${dossier.manual ? '' : ' <button type="button" class="btn btn-sm" data-vers-attente>Depuis la réponse du client</button>'}` : ''}</div>`).join('')}</div>`
         : ''
       : enCours && !posee ? `<p class="small muted mt" id="dc-controles-attente">Aucun brouillard ni compte d'attente ouvert pour l'instant ; la TVA se solde par l'écriture du mois, une fois ${esc(K.monthLabel(d.periode))} terminé.</p>`
       : vide || `<p class="small ligne-ok mt"><span aria-hidden="true">✓</span> Les contrôles passent : aucun brouillard sur le mois, aucun compte d'attente ouvert, la TVA du mois soldée par son écriture, aucun crédit imputé en trop.</p>`; })()}
@@ -9506,6 +9563,7 @@
     $$('[data-vers-saisie]', el).forEach(b => { b.onclick = () => { pageFocus = 'sa-brouillard'; allerSousOnglet(root, dossier, 'saisie'); }; });
     $$('[data-vers-banque]', el).forEach(b => { b.onclick = () => { s.mode = 'mois'; s.mois = s.decl.periode; allerSousOnglet(root, dossier, 'banque'); }; });
     $$('[data-dc-comptes]', el).forEach(b => { b.onclick = () => fenComptesDeclaration(root, dossier); });
+    $$('[data-imputer-ici]', el).forEach(b => { b.onclick = () => imputerLesAttentes(root, dossier); });
     $$('[data-vers-attente]', el).forEach(b => { b.onclick = () => { location.hash = `#/messages/${encodeURIComponent(dossier.id)}`; }; });
     // UN bouton « Préparer » (U-11) : il était répété sous « Ce qui suit » (T-17) parce que les
     // gestes qu'il débloque vivaient deux écrans plus bas ; ils sont maintenant sur la même rangée.
@@ -9598,7 +9656,7 @@
         }
         // (1.390.385, N28) Déposer un mois vide se confirme : une déclaration « néant » sur un mois oublié se dépose en silence.
         if (quoi === 'deposee' && !actif && moisSansEcriture(s.livre, s.decl.periode) && !(await confirmDialog(`Déposer ${K.monthLabel(s.decl.periode)} « néant » ?`,
-          `<p>Le livre n'a aucune écriture ${esc(K.de(K.monthLabel(s.decl.periode)))} : ni vente, ni achat, ni banque. La déclaration notée déposée est à zéro.</p><p>Il reste des pièces de ce mois à saisir ? Saisis-les d'abord : un mois déposé ne bouge plus.</p>`,
+          `<p>Le livre n'a aucune écriture ${esc(K.de(K.monthLabel(s.decl.periode)))} : ni vente, ni achat, ni banque. La déclaration notée déposée est à zéro.</p><p>Il reste des pièces de ce mois à saisir ? Saisis-les d'abord : après le dépôt, elles n'entreraient plus dans ce qui est déclaré.</p>`,
           'Déposer néant', false, 'Garder', { prudent: true }))) return;
         // (1.378.2, issue 9 CABDECLARER-11) Annuler un dépôt se confirme : un clic l'effaçait, et le paiement noté avec lui.
         const lePaiement = quoi === 'deposee' && posee && posee.payee && posee.payee.le;
@@ -9747,7 +9805,7 @@
   // dans l'onglet Déclaration ») sans porter le geste : un débutant ne sait pas où est l'écran nommé.
   // Chaque contrôle mène à l'écran où il se règle (7.15.0 : ce qu'un écran nomme, il l'ouvre).
   const GESTE_CONTROLE = {
-    brouillard: ['saisie', 'Voir le brouillard', 'sa-brouillard'], attente: ['grand-livre', 'Ouvrir le grand livre'],
+    brouillard: ['saisie', 'Voir le brouillard', 'sa-brouillard'], attente: ['', 'Imputer…'],
     tva: ['declaration', 'Préparer la déclaration'], declarations: ['declaration', 'Ouvrir la déclaration'],
     tiers: ['balance', 'Ouvrir la balance'], dotations: ['immobilisations', 'Passer les dotations'],
     amortissements: ['immobilisations', 'Ouvrir les biens'], equilibre: ['balance', 'Ouvrir la balance']
@@ -9951,6 +10009,7 @@
     // Le geste amène à l'écran, et au PANNEAU quand il en nomme un (7.18.0) : le brouillard vit sous
     // la grille de saisie, hors de l'écran à l'arrivée.
     $$('[data-ctrl]', el).forEach(b => { b.onclick = () => {
+      if (b.dataset.ctrl === 'attente') return imputerLesAttentes(root, dossier);
       const [onglet, , panneau] = GESTE_CONTROLE[b.dataset.ctrl];
       if (panneau) pageFocus = panneau;
       allerSousOnglet(root, dossier, onglet);
@@ -10613,6 +10672,7 @@
           { icon: c.revu ? 'non' : 'oui', label: c.revu ? 'Retirer ma signature' : 'Signer ce compte', cle: c.revu ? 'retirer-signature' : 'signer-compte',
             hint: c.revu ? `${['Revu', c.revuPar ? 'par ' + c.revuPar : '', c.revuLe ? 'le ' + fmtJour(KC.jourDeLInstant(c.revuLe)) : ''].filter(Boolean).join(' ')} ; le compte redeviendra « à revoir ».` : 'Je l\'ai revu : il est juste.',
             run: () => signer(id, !c.revu) },
+          ...(/^471/.test(id) && !lectureSeuleLivre() ? [{ icon: 'modifier', label: 'Imputer ce qui attend…', hint: 'Dire où va chaque ligne : une écriture au brouillard la sort du compte d\'attente.', run: () => imputerLesAttentes(root, dossier) }] : []),
           // (1.388.3, issue 9, CABDECLARER-6) De la feuille maîtresse aux lignes du compte : le grand livre de CE compte, sur la
           // période révisée, d'où une ligne ouvre son écriture et sa pièce. `allerSousOnglet` pousse l'adresse : « ← » ramène ici.
           { icon: 'loupe', label: 'Voir son grand livre', cle: 'voir-grand-livre', hint: 'Les lignes de ce compte sur la période révisée ; une ligne ouvre son écriture.',

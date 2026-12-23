@@ -133,6 +133,7 @@
     // — la saisie (9.3.0) —
     'sa.journal': { t: 'Le journal', d: 'Où ranger cette pièce : ventes, achats, banque, caisse, paie, opérations diverses. C\'est lui qui décide dans quel journal l\'écriture apparaîtra et, plus tard, ce que le centralisateur totalise. Tu modifies la liste des journaux dans le plan du dossier — aucun n\'est imposé.' },
     'sa.date': { t: 'La date', d: 'Tape vite : « 4 » (le 4 du mois déjà écrit dans la case — attention, au début c\'est le mois d\'aujourd\'hui), « 4/3 », « 04/03/26 », « 04/03/2026 », ou même « 040326 » au pavé numérique. Une date qui n\'existe pas — un 30 février — laisse le champ en rouge plutôt que de choisir un jour voisin à ta place. C\'est la date de la pièce, pas celle du jour où tu la saisis.' },
+    'sa.cpDate': { t: 'La date du miroir', d: 'Le jour où l\'écriture miroir entre au livre. SkanFact propose le dernier jour du <b>premier mois que tu n\'as pas encore déposé</b> : une TVA prise en trop se corrige dans la prochaine déclaration, pas dans celle d\'après. Jamais avant l\'écriture d\'origine, ni dans l\'avenir, ni hors de l\'exercice. Un mois que tu as validé reste fermé : le miroir passe alors au premier jour ouvert, et le message le dit.' },
     'sa.piece': { t: 'Le numéro de pièce', d: 'La référence du document que tu as sous les yeux : le numéro de la facture, du reçu, du bordereau. Ce n\'est <b>pas</b> le numéro d\'écriture — celui-là est attribué tout seul à la validation, et il est continu. Une pièce peut rester vide, mais tu t\'en mordras les doigts au premier contrôle.' },
     'sa.libelle': { t: 'Le libellé', d: 'Ce que tu liras dans six mois en cherchant cette pièce. « Facture Trabelsi » vaut mieux que « facture ». Chaque ligne peut porter le sien ; sans ça, elle reprend celui de la pièce.' },
     'sa.brouillard': { t: 'Le brouillard', d: 'Tout ce que tu saisis arrive ici : sans numéro, modifiable, supprimable. Un brouillard <b>n\'entre ni dans la balance ni dans le grand livre</b> — ce n\'est pas encore de la comptabilité. Valider, c\'est lui donner son numéro et renoncer à le modifier : après, il se contre-passe.' },
@@ -603,8 +604,8 @@
       contre-passé. Une contre-passation d'à-nouveaux, si tu en fais une, se date au 1er janvier : une ouverture ne se
       corrige qu'au jour où elle s'ouvre.</p>
       <p class="small">Corriger un exercice <b>passé</b> (rouvert en février pour une pièce oubliée) : une contre-passation s'y
-      date du <b>dernier jour de l'exercice</b>, jamais d'aujourd'hui — datée de 2026 dans le livre de 2025, elle tomberait
-      hors de ses balances. La question le dit avant le geste.</p>
+      date <b>dans l'exercice</b>, au plus tard son dernier jour, jamais d'aujourd'hui — datée de 2026 dans le livre de 2025, elle
+      tomberait hors de ses balances. La fenêtre propose le jour et borne le choix.</p>
       <p class="small">L'écran porte aussi les <b>états financiers</b>, les soldes intermédiaires — chacun avec sa
       formule, pour que tu puisses le refaire — et les ratios, qui valent « — » quand ils n'ont pas de dénominateur.</p>
       <h3>Le dossier pour le client</h3>

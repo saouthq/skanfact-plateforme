@@ -5583,12 +5583,10 @@
       if (e.source !== 'skanfact') detruire = { icon: 'supprimer', label: 'Supprimer ce brouillard', hint: 'Il n\'a pas de numéro : rien ne restera', danger: true,
         run: () => supprimerBrouillard(root, dossier, e) };
     }
+    { const at = attenteDe(e); if (at && !lectureSeuleLivre()) a.push({ icon: 'modifier', label: 'Imputer le compte d\'attente…', hint: `${money(Math.abs(at.montant))} au ${at.compte} : une écriture au brouillard les en sort`, run: () => imputerEcriture(root, dossier, e) }); }
     if (e.statut === 'validee' && e.source !== 'skanfact' && !e.contrepasseDe) {
-      // Le jour du miroir se dit dès le menu, par la fonction qui le posera : « à la date du jour »
-      // sur un exercice passé était faux — le miroir tombe au dernier jour de l'exercice.
-      const jour = K.today();
-      const dm = KC.dateDuMiroir(livresState.livre, e, jour);
-      a.push({ icon: 'contrat', label: 'Contre-passer cette écriture', hint: dm === jour ? 'Une écriture miroir, à la date du jour' : `Une écriture miroir, au ${fmtJour(dm)}`,
+      // Le jour du miroir se dit dès le menu, par la fonction qui le propose (il se change dans la fenêtre, 1.390.385).
+      a.push({ icon: 'contrat', label: 'Contre-passer cette écriture', hint: `Une écriture miroir, au ${fmtJour(jourMiroirPropose(dossier, e, K.today()))}${e.source === 'an' ? '' : ' : la date se choisit'}`,
         run: () => contrepasserEcriture(root, dossier, e) });
       // Ni des à-nouveaux (ils ouvrent l'exercice : rien à défaire au 1er février), ni un MIROIR
       // (l'extourne d'une contre-passation rétablirait l'erreur un mois plus tard) : l'extourne est
