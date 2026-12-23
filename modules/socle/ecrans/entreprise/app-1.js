@@ -5502,6 +5502,7 @@
     const copy = { ...deepCopy(doc), id: C.uid(), number: '', status: 'brouillon', date: C.today(), createdAt: Date.now(), issuedTs: undefined, regimeTva: undefined, exonerationRS: undefined, payments: [], emails: [], reminders: [], attachments: [], withholdingCertificate: false, ticket: undefined, caisse: undefined, fromQuoteId: undefined, fromQuoteNumber: undefined, fromDocId: undefined, fromDocType: undefined, fromDocNumber: undefined, deposit: undefined, settles: undefined, recurringId: undefined, periode: undefined, bonsLivraison: undefined, assetId: undefined };
     // (1.306.0) Le refus (ou l'acceptation) d'un devis et sa marque « modifié après l'envoi » restent au devis d'origine.
     delete copy.reponse; delete copy.modifieApresEnvoi;
+    copy.lines = C.sansTauxAvantExport(copy.lines);
     (copy.lines || []).forEach(l => { if (l) delete l.fromBon; });   // (1.316.0) une copie est une autre vente : elle sort le stock
     // (1.362.0) Une facture dupliquée suit le délai de la fiche du client, comme une facture neuve (`echeancePour`).
     if (copy.dueDate) copy.dueDate = isQ || copy.type !== 'facture' ? C.addDays(copy.date, C.delaiJours(isQ ? company().quoteValidityDays : company().paymentTermsDays, 30))
@@ -6578,15 +6579,35 @@
   // (1.390.388, Y10) Une pièce qui cesse d'être une vente à l'exportation (un client d'ici, le retour au dinar, la case décochée)
   // reprend la TVA de l'article, sinon celle de l'entreprise. Rien ne la retirait : la pièce repassée à un client de Tunis
   // restait à 0 %, avec la mention. Un acompte déduit (`noDiscount`) garde le taux qu'il a facturé.
-  function quitterExport(doc) {
-    if (doc.export !== true) return false;
-    delete doc.export;
+  // (1.390.391) Chaque ligne reprend LE SIEN, gardé en entrant : une ligne tapée à 7 % revenait à 19 %. L'article ou l'entreprise
+  // ne servent que si la ligne n'en a pas gardé, et la phrase, que l'écran dit, compte celles à vérifier.
+  let finExport = '';
+  function passerEnExport(doc) {
+    const deja = doc.export === true;
+    doc.export = true;
+    // Redit à chaque dessin : une ligne ajoutée pendant l'export garde le taux qu'elle apportait.
     (doc.lines || []).forEach(l => {
-      if (C.estTitre(l) || l.noDiscount) return;
-      const it = C.itemOfLine(l, data);
-      l.vatRate = C.tauxPourRegime(company(), it && it.vatRate != null && it.vatRate !== '' ? it.vatRate : C.defaultVat(company()));
+      if (C.estTitre(l)) return;
+      if (!deja || Number(l.vatRate) > 0) l.vatAvantExport = Number(l.vatRate) || 0;
+      l.vatRate = 0;
     });
-    return true;
+  }
+  function quitterExport(doc) {
+    if (doc.export !== true) return '';
+    delete doc.export;
+    let aVerifier = 0;
+    (doc.lines || []).forEach(l => {
+      if (C.estTitre(l)) return;
+      const garde = l.vatAvantExport;
+      delete l.vatAvantExport;
+      if (garde !== undefined) { l.vatRate = l.noDiscount ? garde : C.tauxPourRegime(company(), garde); return; }
+      if (l.noDiscount) return;
+      const it = C.itemOfLine(l, data), sien = it && it.vatRate != null && it.vatRate !== '';
+      if (!sien && String(l.label || '').trim()) aVerifier++;
+      l.vatRate = C.tauxPourRegime(company(), sien ? it.vatRate : C.defaultVat(company()));
+    });
+    finExport = `Ce n'est plus une vente à l'exportation : ses lignes reprennent leur TVA.${aVerifier ? ` ${pl(aVerifier, 'ligne prend', 'lignes prennent')} le taux ordinaire de ton entreprise : vérifie-${aVerifier > 1 ? 'les' : 'la'}.` : ''}`;
+    return finExport;
   }
   function clientWithholding(clientId) {
     return C.retenueDuClient(clientById(clientId), company());
@@ -7990,7 +8011,7 @@
       const l = doc.lines[i]; if (!l) return;
       // (1.390.390) Le coût en dinars de l'article d'avant s'en va avec lui : la pièce revenue au dinar, `depuisCatalogue` n'en
       // rend pas, et un article à 200,000 DT de coût gardait les 1 900,000 du précédent (« tu vends à perte »).
-      delete l.coutBase;
+      delete l.coutBase; delete l.vatAvantExport;
       Object.assign(l, depuisCatalogue(it));
       // Le prix par quantité (brique 92) et la liste de prix du client (brique 93) : la quantité déjà saisie
       // choisit le palier ; le prix n'est plus « tapé ».
@@ -8564,7 +8585,7 @@
     function drawLines() {
       // (1.360.1) Une ligne ajoutée après « Vente à l'exportation » prend le taux par défaut : la case grisée disait 19 %
       // d'une facture sans TVA. Le calcul l'ignore déjà ; la ligne le dit aussi.
-      if (doc.export && !figee) doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; });
+      if (doc.export && !figee) passerEnExport(doc);
       if (charte) { dessinerLignesCharte(); return; }
       const n = doc.lines.length;
       // Unités déjà employées ailleurs dans les données, plus celles du document en cours :
@@ -8755,7 +8776,7 @@
       const avantDevise = cur;
       const enExport = doc.export === true;
       const direDevise = () => {
-        const tva = enExport && doc.export !== true ? ' Ce n\'est plus une vente à l\'exportation : ses lignes reprennent leur TVA.' : '';
+        const tva = enExport && doc.export !== true ? ' ' + finExport : '';
         if (cur !== avantDevise && doc.lines.some(l => Number(l.unitPrice))) toast(`La pièce passe en ${cur} : les prix déjà saisis se lisent maintenant en ${cur}. Vérifie-les.${tva}`);
         if (cur !== avantDevise && catCombo) catCombo.setItems(itemsCatalogue());
       };
@@ -9253,7 +9274,7 @@
       const c = $('[data-avant=client]', el); if (c) c.onclick = ouvrirFicheClient;
       const jm = $('[data-avant=jumelle]', el); if (jm) jm.onclick = () => navigate('#/doc/' + jm.dataset.id);
       const ex = $('[data-avant=export]', el);
-      if (ex) ex.onclick = () => { doc.export = true; doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
+      if (ex) ex.onclick = () => { passerEnExport(doc); touch(); drawLines(); if (majEtiquettesApres) majEtiquettesApres(); toast(`Vente à l'exportation : sans TVA${isQ ? '' : ', sans droit de timbre'}. La mention s'imprime sur ${isQ ? 'le devis, et la facture la reprendra' : isInv ? 'la facture' : 'la proforma'}.`); };
       const px = $('[data-avant=prix]', el);
       if (px) px.onclick = () => {
         const n = prixAReprendre.length;
@@ -10688,8 +10709,9 @@
       }
       // La vente à l'exportation (1.155.0) : sans TVA (toutes les lignes à 0 %) et sans timbre ; la mention s'imprime.
       function poserExport(oui) {
-        if (oui) { doc.export = true; doc.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); } else quitterExport(doc);
+        const dit = oui ? passerEnExport(doc) : quitterExport(doc);
         touch(); drawLines(); majEtiquettes();
+        if (dit) toast(dit);
       }
       // ── L'échéance : « à 30 jours · 23/11/2026 » ; son clic propose les délais d'usage, leurs dates calculées ─────
       const dateDuDelai = x => dateAuDelai(doc.date || C.today(), delaiChoisiDe(x));
@@ -11427,7 +11449,7 @@
     // affichait 0 facturé et 0 encaissé pendant que les achats rattachés, eux, étaient comptés :
     // l'affaire paraissait perdre de l'argent. Et `core.convertDoc` (« Transformer ▾ ») recopie le
     // document en entier, donc il la gardait — deux conversions, deux comportements.
-    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines, discountRate: discountRate || 0, notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
+    Object.assign(inv, { clientId: quote.clientId, subject: quote.subject, reference: quote.reference || '', lines: C.sansTauxAvantExport(lines), discountRate: discountRate || 0, notes: quote.notes || '', projectId: quote.projectId || '', withholdingRate: clientWithholding(quote.clientId), lang: quote.lang || 'fr', currency: quote.currency || company().currency, exchangeRate: quote.exchangeRate || '' });
     // L'exonération de timbre du client (9.1.1) se copie ICI aussi : elle ne se posait qu'en
     // choisissant le client dans l'éditeur, et les trois factures tirées d'un devis — la totale,
     // l'acompte, le solde — portaient un timbre à un client qui en est exonéré (trouvé en corrigeant
@@ -11512,7 +11534,7 @@
   function creditDraftFrom(inv) {
     return {
       creditOf: inv.id, creditOfNumber: inv.number, clientId: inv.clientId, subject: `Avoir sur facture ${inv.number}${inv.subject ? ' — ' + inv.subject : ''}`,
-      lines: lignesRestantAAvoiser(inv), discountRate: inv.discountRate || 0, withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
+      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate: inv.discountRate || 0, withholdingRate: inv.withholdingRate || 0, applyStamp: false, creditReason: '',
       projectId: inv.projectId || '',     // un avoir se retranche de l'affaire de la facture qu'il annule
       lang: inv.lang || 'fr', currency: inv.currency || company().currency, exchangeRate: inv.exchangeRate || '',
       depotId: inv.depotId || '',         // la marchandise rentre là d'où elle était sortie
@@ -14894,7 +14916,7 @@
   }
   function saveAsTemplate(doc) {
     promptDialog('Enregistrer comme modèle', 'Nom du modèle', doc.subject || '', name => {
-      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: deepCopy(doc.lines || []).filter(l => !l.noDiscount), discountRate: doc.discountRate || 0, notes: doc.notes || '' });
+      data.templates.push({ id: C.uid(), name, type: doc.type === 'avoir' ? 'facture' : doc.type, subject: doc.subject || '', lines: C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), discountRate: doc.discountRate || 0, notes: doc.notes || '' });
       save(true); toast('Modèle « ' + name + ' » enregistré (Catalogue → Modèles)');
     }, 'text', { info: 'cat.tplName' });
   }
@@ -15179,7 +15201,7 @@
   function recurrenceFromInvoice(doc) {
     const day = Number(doc.date.slice(8, 10)) || 1;
     // (1.390.391) Une ligne vendue au prix d'une promotion revient au prix de ce client : la promotion a une fin, pas le contrat.
-    const lines = deepCopy(doc.lines || []).filter(l => !l.noDiscount), promos = new Set();
+    const lines = C.sansTauxAvantExport(deepCopy(doc.lines || [])).filter(l => !l.noDiscount), promos = new Set();
     lines.forEach(l => {
       const it = l.itemId && !l.prixManuel ? data.catalog.find(c => c.id === l.itemId) : null, p = it && C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty);
       if (!p || p.source !== 'promo') return;
@@ -15254,14 +15276,15 @@
           poserDevise($('#rl', root), cur);   // les prix s'écrivent avec les décimales de la devise
           if (!enDevise()) txTaux.value = '';
           $('#rf-export', root).hidden = !enDevise();
-          appliquerExport();
+          return appliquerExport();
         };
         // Cochée, chaque ligne passe à 0 % (comme sur la facture, 1.360.1) ; la colonne TVA se grise.
         const appliquerExport = () => {
           // (1.390.388) Décochée, ou revenue au dinar, chaque ligne reprend sa TVA, comme sur la facture : elles restaient à 0 %.
-          if (enDevise() && $('input[name=export]', root).checked) { r.export = true; r.lines.forEach(l => { if (l.kind !== 'titre') l.vatRate = 0; }); }
-          else quitterExport(r);
+          // Rend ce que l'écran en dit, quand le contrat cesse d'être une vente à l'exportation.
+          const dit = enDevise() && $('input[name=export]', root).checked ? passerEnExport(r) : quitterExport(r);
           drawL();   // appelée seulement après le premier dessin (un geste de l'utilisateur)
+          return dit || '';
         };
         // (1.390.388, Y11) La désignation cherche dans le catalogue, comme sur une facture : la case de texte seule faisait retaper
         // le prix, l'unité, la description et la TVA, et le serveur ne savait pas de quel article il s'agit. Le prix est celui de
@@ -15295,9 +15318,9 @@
           const l = r.lines[i]; if (!l) return;
           const pu = prixPour(it, l.qty), cu = C.prixDuCatalogue(it.unitCost || '', tauxDuContrat(), co0);
           if (pu === null) toast(DIRE_TAUX, true);
-          delete l.prixManuel; delete l.puTtc;
+          delete l.prixManuel; delete l.puTtc; delete l.vatAvantExport;
           Object.assign(l, { label: it.label, description: it.description || '', unit: it.unit || '', itemId: it.id, unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu,
-            vatRate: exportOn() ? 0 : C.tauxPourRegime(co0, it.vatRate), fodec: it.fodec === true && co0.fodec === true, coutBase: enDevise() && Number(it.unitCost) > 0 ? Number(it.unitCost) : '' });
+            vatRate: C.tauxPourRegime(co0, it.vatRate), fodec: it.fodec === true && co0.fodec === true, coutBase: enDevise() && Number(it.unitCost) > 0 ? Number(it.unitCost) : '' });
           if (!l.fodec) delete l.fodec;
           if (l.coutBase === '') delete l.coutBase;
           if (it.description) openRl.add(i); else openRl.delete(i);
@@ -15312,14 +15335,15 @@
           if (neuf) z.scrollIntoView({ block: 'nearest' });   // la fenêtre pleine le laissait sous son pied
         };
         $('input[name=emettreSeul]', root).addEventListener('change', direSeries);
-        $('input[name=export]', root).onchange = () => { exportTouche = true; appliquerExport(); };
+        $('input[name=export]', root).onchange = () => { exportTouche = true; const dit = appliquerExport(); if (dit) toast(dit); };
         const poserClient = id => {
           const c = clientById(id); if (!c) return;
           const avant = cadre();
           clientVu = id;
           if (c.lang) r.lang = c.lang;
           const dev = C.normCurrency(c.currency || co0.currency);
-          if (dev !== cur) { selCur.value = dev; majDevise(); }
+          let dit = '';
+          if (dev !== cur) { selCur.value = dev; dit = majDevise(); }
           if (!retenueTouchee) {
             const sel = $('select[name=withholdingRate]', root);
             const tx = clientWithholding(id);
@@ -15330,18 +15354,22 @@
             const derniere = data.documents.filter(d => d.clientId === id && d.type === 'facture' && d.number)
               .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
             $('input[name=export]', root).checked = !!(derniere && derniere.export === true);
-            appliquerExport();
+            dit = appliquerExport() || dit;
           }
           const reprises = suivreLesPrix(avant);
-          if (reprises && attendTaux()) toast(DIRE_TAUX, true);
-          else if (reprises) toast(`${pl(reprises, 'ligne')} ${reprises > 1 ? 'prennent' : 'prend'} le prix convenu avec ${clientName(id)} ; un prix que tu as tapé ne change pas.`);
+          if (reprises && attendTaux()) return toast(DIRE_TAUX, true);
+          if (reprises) dit = `${pl(reprises, 'ligne')} ${reprises > 1 ? 'prennent' : 'prend'} le prix convenu avec ${clientName(id)} ; un prix que tu as tapé ne change pas.${dit ? ' ' + dit : ''}`;
+          if (dit) toast(dit);
         };
         const cliCombo = bindCombo($('[data-combo=clientId]', root), {
           items: clientItems(r.clientId), placeholder: '— Choisir un client —',
           onPick: id => poserClient(id),
           onAdd: saisi => clientForm(null, c => { cliCombo.setItems(clientItems(r.clientId)); cliCombo.setValue(c.id); poserClient(c.id); }, { name: saisi })
         });
-        selCur.onchange = () => { const avant = cadre(); majDevise(); if (suivreLesPrix(avant) && attendTaux()) toast(DIRE_TAUX, true); };
+        selCur.onchange = () => {
+          const avant = cadre(), dit = majDevise();
+          if (suivreLesPrix(avant) && attendTaux()) toast(DIRE_TAUX, true); else if (dit) toast(dit);
+        };
         $('select[name=withholdingRate]', root).addEventListener('change', () => { retenueTouchee = true; });
         // La suppression vit ici, comme pour les clients, les prestations et les textes : c'est la
         // fenêtre où l'on voit ce qu'on supprime (audit — elle était sur la ligne de la liste).
@@ -15356,6 +15384,7 @@
         const openRl = new Set();                    // lignes dont la description est dépliée
         r.lines.forEach((l, i) => { if (l.description) openRl.add(i); });
         const drawL = () => {
+          if (exportOn()) passerEnExport(r);   // une ligne ajoutée pendant l'export garde son taux, et montre 0 %
           const extraUnits = C.usedUnits(data, r.lines.map(l => l.unit));
           body.innerHTML = r.lines.map((l, i) => l.kind === 'titre' ? `<tr data-i="${i}" class="rl-titre"><td colspan="5"><input type="text" data-k="label" value="${h(l.label)}" placeholder="Titre de la section" aria-label="Titre de la section"></td><td><button type="button" class="btn btn-ghost btn-sm" data-rm="${i}" aria-label="Retirer le titre">✕</button></td></tr>` : `<tr data-i="${i}"><td><input type="text" data-k="label" value="${h(l.label)}" placeholder="Désignation">
               ${openRl.has(i) ? `<textarea data-k="description" rows="2" placeholder="Description reprise sur chaque facture">${h(l.description || '')}</textarea>` : `<button type="button" class="link-add" tabindex="-1" data-rdesc="${i}">+ description</button>`}</td>

@@ -3993,6 +3993,7 @@
     const PORTE_RETENUE = ['facture', 'avoir', 'proforma'];
     const copy = JSON.parse(JSON.stringify(doc));
     NOT_COPIED.forEach(k => { delete copy[k]; });
+    if (copy.lines) copy.lines = sansTauxAvantExport(copy.lines);
     delete copy.fromQuoteId; delete copy.fromQuoteNumber;
     const days = delaiJours(targetType === 'devis' ? company.quoteValidityDays : company.paymentTermsDays, 30);
     const out = {
@@ -8640,7 +8641,7 @@
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
     numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
-    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
+    CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, prixDuClientPour, sansTauxAvantExport, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,

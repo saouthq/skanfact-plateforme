@@ -4028,15 +4028,15 @@ prouver "le montant entier demandé au lieu du reste" serveur/v10/paiement.ts \
   "const reste = soldeFacture(BigInt(a.piece.net), a.piece.avoirs.map(BigInt), a.piece.reglements.map(BigInt)).reste;" "const reste = BigInt(a.piece.net);" \
   "$PA3"
 prouver "une facture en devise payée en ligne" serveur/v10/paiement.ts \
-  "  if (a.piece.devise !== 'TND') return { refus: motif('paiement.devise'), statut: 409 };
+  "  if (a.piece.devise !== 'TND') return { refus: motif('paiement.devise'), code: 'devise', statut: 409 };
 " "" \
   "$PA4"
 prouver "une facture soldée payée encore" serveur/v10/paiement.ts \
-  "  if (reste <= 0n) return { refus: motif('paiement.rien_a_payer'), statut: 409 };
+  "  if (reste <= 0n) return { refus: motif('paiement.rien_a_payer'), code: 'rien_a_payer', statut: 409 };
 " "" \
   "$PA3"
 prouver "une demande déjà payée redonnée" serveur/v10/paiement.ts \
-  "    if (e?.etat === 'encaisse') return { refus: motif('paiement.rien_a_payer'), statut: 409 };
+  "    if (e?.etat === 'encaisse') return { refus: motif('paiement.rien_a_payer'), code: 'rien_a_payer', statut: 409 };
 " "" \
   "$PA5"
 prouver "une demande refusée redonnée telle quelle" serveur/v10/paiement.ts \
@@ -19460,7 +19460,7 @@ prouver 'abo 119 : le module ouvert au nom de SkanFact' base/migrations/0250_mod
   "    values (p_entreprise, 'module_ouvert', 'abonne', 'dans l''application'," "    values (p_entreprise, 'module_ouvert', 'exploitation', 'dans l''application'," \
   "$T119M"
 prouver 'abo 119 : le TTC qui dit le HT' $AR119 \
-  "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).net;" "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour, r).ht;" \
+  "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour).net," "netDUneOffre(societe ?? {}, offre, periodicite, ht, jour).ht," \
   "$T119T"
 prouver 'abo 119 : le TTC qui ne se lit pas' web/public/plateforme/abonnement-page.js \
   "        <p class=\"abo-ttc\">\${esc(ttcDe(k))}</p>" "        <p class=\"abo-ttc\"></p>" \
@@ -28873,7 +28873,7 @@ prouver $'export 1.360.1 e : le dossier garde le taux de 19 % sur une pièce d\'
   $'return figee;' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'export 1.360.1 f : une ligne ajoutée après la case garde son taux' modules/socle/ecrans/entreprise/app-1.js \
-  $'if (doc.export && !figee) doc.lines.forEach(l => { if (l.kind !== \'titre\') l.vatRate = 0; });' \
+  $'if (doc.export && !figee) passerEnExport(doc);' \
   $'' \
   $'la facture d\'export ne porte aucune TVA, au serveur comme à l\'écran ; le règlement à un autre taux passe au change'
 prouver $'export 1.360.1 g : un client à l\'étranger se voit réclamer un matricule tunisien' modules/socle/ecrans/entreprise/app-1.js \
@@ -29069,8 +29069,8 @@ prouver $'contrat 1.362.0 q : la case de l\'export n\'est pas proposée d\'aprè
   $'$(\'input[name=export]\', root).checked = false;' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 r : cocher l\'export laisse les lignes à 19 %' modules/socle/ecrans/entreprise/app-1.js \
-  $'{ r.export = true; r.lines.forEach(l => { if (l.kind !== \'titre\') l.vatRate = 0; }); }' \
-  $'{ r.export = true; }' \
+  $'.checked ? passerEnExport(r) :|||          if (exportOn()) passerEnExport(r);' \
+  $'.checked ? (r.export = true, \'\') :|||' \
   $'l\'hôtel et la maison de Lyon : deux contrats, deux brouillons, la bonne échéance, l\'export, et le comptable lit les mêmes ventes'
 prouver $'contrat 1.362.0 s : le résumé écrit le taux « 3,4 »' modules/socle/ecrans/entreprise/app-1.js \
   $'`1 ${h(symboleDevise(cur))} = ${h(tauxLu(doc.exchangeRate))}' \
@@ -31679,7 +31679,7 @@ prouver $'l3-dir11-precedent-ne-rouvre-pas-l-avoir-neuf' modules/socle/ecrans/en
   $'  function remplacerPage(hash) { pageRemplacee = currentHash; navigate(hash); }' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir11-un-second-avoir-ne-propose-que-le-reste' modules/socle/ecrans/entreprise/app-1.js \
-  $'      lines: lignesRestantAAvoiser(inv), discountRate:' \
+  $'      lines: C.sansTauxAvantExport(lignesRestantAAvoiser(inv)), discountRate:' \
   $'      lines: deepCopy(inv.lines || []), discountRate:' \
   $'le motif dit si la marchandise revient, chaque ligne se change, et la fenêtre d\'émission le dit'
 prouver $'l3-dir12-la-remise-negative-s-ecrit-plus' modules/socle/ecrans/entreprise/app-1.js \
@@ -38010,8 +38010,8 @@ prouver $'V27S — le bouton « Voir » d\'un devis une lettre par ligne au tél
   $'  table.pieces td.s { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }|||' \
   $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
 prouver $'V27T — un serveur en peine tutoie le client' web/public/espace/espace.js \
-  $'(r.status === 429 ? L.trop : r.status >= 500 || langue === \'en\' || typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
-  $'(typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
+  $': r.status >= 500 || langue === \'en\' || typeof lu.motif !== \'string\' ? sinon : lu.motif);|||(r.status === 429 ? L.trop : typeof' \
+  $': typeof lu.motif !== \'string\' ? sinon : lu.motif);|||(typeof' \
   $'un lien mort, un lien coupé et un serveur en peine parlent au client, dans sa langue'
 prouver $'V27U — l\'espace du client dit « ton lien »' web/public/espace/mots.js \
   $'incompletSuite: \'Ouvrez-le tel qu\\\'il vous a été envoyé, en entier.\'' \
@@ -38196,12 +38196,12 @@ prouver $'V28ZJ — un contrat ne propose pas le catalogue' modules/socle/ecrans
   $'          [].forEach(el => suggererCatalogue(el, {' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
 prouver $'V28ZK — le contrat oublie la liste de prix de son client' modules/socle/ecrans/entreprise/app-1.js \
-  $'C.prixArticlePour(data, it, clientVu, formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
-  $'C.prixArticlePour(data, it, \'\', formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'C.prixDuClientPour(data, it, client, formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'C.prixDuClientPour(data, it, \'\', formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
 prouver $'V28ZL — l\'export décoché laisse les lignes du contrat à 0 %' modules/socle/ecrans/entreprise/app-1.js \
-  $'          else quitterExport(r);\n' \
-  $'          else r.export = false;\n' \
+  $'passerEnExport(r) : quitterExport(r);' \
+  $'passerEnExport(r) : (r.export = false, \'\');' \
   $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
 prouver $'V28ZM — un article à numéros de série dans un contrat émis seul, sans un mot' modules/socle/ecrans/entreprise/app-1.js \
   $'          if (neuf) z.scrollIntoView({ block: \'nearest\' });' \
@@ -38536,8 +38536,8 @@ prouver $'V28ZQ — un avoir rattaché après coup garde le seuil du jour' modul
   $'' \
   $'un avoir fournisseur suit la retenue de sa facture, créé depuis elle ou rattaché après coup'
 prouver $'V28ZR — le coût en dinars de l\'article d\'avant reste sur la ligne' modules/socle/ecrans/entreprise/app-1.js \
-  $'      delete l.coutBase;\n      Object.assign(l, depuisCatalogue(it));' \
-  $'      Object.assign(l, depuisCatalogue(it));' \
+  $'      delete l.coutBase; delete l.vatAvantExport;\n' \
+  $'      delete l.vatAvantExport;\n' \
   $'un article choisi à la place d\'un autre apporte son coût : celui d\'avant, en dinars, ne reste pas'
 prouver $'V28ZS — le seuil par mois compte le mois à peine commencé' modules/socle/ecrans/entreprise/app-1.js \
   $'moisFinis = enCours ? Number(C.today().slice(5, 7)) - 1 : 12;' \
@@ -38687,6 +38687,26 @@ prouver $'V32L — la facture déjà payée garde son bouton « Pay online »' w
   $'      if (lu.code === \'rien_a_payer\') void ouvrir();\n' \
   $'' \
   $'(1.390.391) en anglais aussi, un refus dit le vrai : déjà payée, son avis perdu, la facture s\'affiche payée ; le paiement arrêté se dit'
+prouver $'V32M — décocher l\'export remet 19 % sur une ligne à 7 %' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!deja || Number(l.vatRate) > 0) l.vatAvantExport = Number(l.vatRate) || 0;\n' \
+  $'' \
+  $'décocher « Vente à l\'exportation » rend à chaque ligne son taux, sur un devis et dans un contrat, et l\'écran le dit'
+prouver $'V32N — la TVA revient sans que l\'écran le dise' modules/socle/ecrans/entreprise/app-1.js \
+  $'touch(); drawLines(); majEtiquettes();\n        if (dit) toast(dit);' \
+  $'touch(); drawLines(); majEtiquettes();' \
+  $'décocher « Vente à l\'exportation » rend à chaque ligne son taux, sur un devis et dans un contrat, et l\'écran le dit'
+prouver $'V32O — une ligne à 0 % avant l\'export prend 19 % en sortant' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!deja || Number(l.vatRate) > 0) l.vatAvantExport' \
+  $'if (Number(l.vatRate) > 0) l.vatAvantExport' \
+  $'décocher « Vente à l\'exportation » rend à chaque ligne son taux, sur un devis et dans un contrat, et l\'écran le dit'
+prouver $'V32P — la pièce tirée d\'une autre emporte le taux d\'avant l\'export' modules/socle/moteur/core-2.js \
+  $'    if (copy.lines) copy.lines = sansTauxAvantExport(copy.lines);\n' \
+  $'' \
+  $'n\'emporte pas le taux gardé en passant en vente à l\'exportation ; la pièce d\'origine le garde'
+prouver $'V32Q — la facture émise seule emporte le taux d\'avant l\'export' serveur/v10/contrats.ts \
+  $'({ ...l, vatAvantExport: undefined, ...(rec.export' \
+  $'({ ...l, ...(rec.export' \
+  $'n\'emporte pas le taux gardé en passant en vente à l\'exportation ; la pièce d\'origine le garde'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

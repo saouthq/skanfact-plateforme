@@ -137,4 +137,55 @@ describe('1.390.391 : la relecture des ventes', () => {
     await expect.poll(async () => (await contrat())?.lines?.map((l: Obj) => Number(l.unitPrice)), { timeout: 15_000 }).toEqual([420, 50]);
     expect(erreurs).toEqual([]);
   }, 150_000);
+
+  it('décocher « Vente à l\'exportation » rend à chaque ligne son taux, sur un devis et dans un contrat, et l\'écran le dit', async () => {
+    const lyon: Obj = { id: 'c-lyon', name: 'Maison Olivier', city: 'Lyon', country: 'France', currency: 'EUR' };
+    const ligne = (label: string, unitPrice: number, vatRate: number): Obj => ({ label, description: '', qty: 1, unit: '', unitPrice, vatRate });
+    const enEuros: Obj = { clientId: 'c-lyon', currency: 'EUR', exchangeRate: 3.4 };
+    const { jeton } = await a.personne('youssef');
+    const { ent, lire, emettre } = await a.entreprise(jeton, { objets: [['clients', lyon],
+      ['documents', devis('d2', { ...enEuros, number: 'DEV-2026-002', lines: [ligne('Hébergement groupe', 1000, 7), ligne('Débours', 100, 0)] })],
+      ['documents', devis('f2', { ...enEuros, type: 'facture', applyStamp: true, lines: [ligne('Hébergement', 1000, 7)] })]] });
+    await emettre('f2', '1070.29');
+    const { p, erreurs, toast, aller, photo } = await a.ouvrir(jeton, ent, '#/doc/d2');
+    const total = async () => net(await p.locator('#totals').innerText());
+    const taux = () => p.locator('#lines select[data-k=vatRate]').evaluateAll((l) => l.map((x) => Number((x as HTMLSelectElement).value)));
+    const garde = async (id: string) => (await lire()).find((o) => o.cle === id)?.contenu.lines.map((l: Obj) => [Number(l.vatRate), l.vatAvantExport]);
+    await expect.poll(total, { timeout: 20_000 }).toContain('Total du devis TTC 1 170,00 EUR');
+    await p.locator('#ed-avant [data-avant=export]').click();
+    await expect.poll(total).toContain('Total du devis TTC 1 100,00 EUR');
+    // Enregistré en export, fermé, rouvert : chaque ligne a gardé son taux. Une copie ne l'emporte pas.
+    await p.locator('#save').click();
+    await expect.poll(() => garde('d2'), { timeout: 15_000 }).toEqual([[0, 7], [0, 0]]);
+    await p.reload();
+    await p.locator('[data-etq=devise]').click({ timeout: 20_000 });
+    await p.locator('#pop-export').uncheck();
+    await expect.poll(total).toContain('Total du devis TTC 1 170,00 EUR');
+    expect(await taux()).toEqual([7, 0]);
+    expect(await toast()).toBe('Ce n\'est plus une vente à l\'exportation : ses lignes reprennent leur TVA.');
+    await photo('export-decoche');
+    // Une ligne ajoutée pendant l'export garde le taux qu'elle apportait, celui de l'entreprise.
+    await p.locator('#pop-export').check();
+    await p.keyboard.press('Escape');
+    await p.locator('#ed-ajout').press('Enter');
+    await p.locator('#lines tr').last().locator('input[data-k=label]').fill('Réunion');
+    await p.locator('[data-etq=devise]').click();
+    await p.locator('#pop-export').uncheck();
+    await expect.poll(taux).toEqual([7, 0, 19]);
+    await p.keyboard.press('Escape');
+    await p.locator('#save').click();
+    await expect.poll(() => garde('d2'), { timeout: 15_000 }).toEqual([[7, undefined], [0, undefined], [19, undefined]]);
+
+    // Le contrat tiré de la facture à 7 % : coché puis décoché, il revient à 7 %.
+    await aller('#/contrats');
+    await p.locator('#rec-depuis').click();
+    await p.locator('#rec-depuis-ok').click();
+    const f = p.locator('#modal-root .modal').last(), tva = f.locator('#rl select[data-k=vatRate]');
+    await f.locator('input[name=export]').check();
+    expect(await tva.inputValue()).toBe('0');
+    await f.locator('input[name=export]').uncheck();
+    expect(await tva.inputValue()).toBe('7');
+    expect(await toast()).toBe('Ce n\'est plus une vente à l\'exportation : ses lignes reprennent leur TVA.');
+    expect(erreurs).toEqual([]);
+  }, 150_000);
 });
