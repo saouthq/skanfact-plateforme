@@ -11456,6 +11456,24 @@
     };
   }
 
+  // (1.390.389) Le mode proposé pour un paiement NEUF : celui du dernier paiement de ce client (de ce fournisseur), sinon le
+  // dernier noté dans l'entreprise, sinon le premier de la liste. « Virement » revenait à chaque fois chez un artisan payé en
+  // espèces depuis toujours. Un ticket de caisse ne dit rien d'une facture ; une traite ou un paiement en ligne non plus.
+  function modePropose(pieces, duTiers) {
+    let mieux = null;
+    for (const d of pieces) {
+      if (C.estTicket(d)) continue;
+      for (const p of d.payments || []) {
+        if (!['virement', 'cheque', 'especes', 'carte'].includes(p.method) || C.estRejet(p)) continue;
+        const q = { mode: p.method, moi: duTiers(d) ? 1 : 0, le: p.date || '' };
+        if (!mieux || q.moi > mieux.moi || (q.moi === mieux.moi && q.le >= mieux.le)) mieux = q;
+      }
+    }
+    return mieux ? mieux.mode : (C.PAYMENT_METHODS[0] || [''])[0];
+  }
+  const modeDuClient = clientId => modePropose(data.documents, d => !!clientId && d.clientId === clientId);
+  const modeDuFournisseur = supplierId => modePropose(data.purchases || [], p => !!supplierId && p.supplierId === supplierId);
+
   // `pay` : le paiement à modifier. Un paiement ne se modifiait pas — la seule action de sa ligne
   // était « ✕ » — donc une erreur de compte, de date ou de mode obligeait à supprimer et resaisir.
   // `rembourser` (10.14.0) : la même fenêtre rend de l'argent au client. Le montant se TAPE en
@@ -11596,7 +11614,7 @@
     const sous = rend ? `${h(inv.number)} — trop-perçu à rendre ${C.money(aRendre, cur)}` : `${h(inv.number)} — reste à payer ${C.money(p0 ? Math.max(0, b.remaining) : reste, cur)}`;
     // (1.155.0, maquette de la facture) La fenêtre d'un paiement : le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la référence ; la retenue gardée par le client dite avant ; le bouton dit ce qui suivra.
-    const modeur = p0 ? p0.method : (C.PAYMENT_METHODS[0] || [''])[0];
+    const modeur = p0 ? p0.method : modeDuClient(inv.clientId);
     // (issue 15 V-13) On ne rend pas de l'argent par une traite : un remboursement propose les autres moyens.
     const modesP = rend ? C.PAYMENT_METHODS.filter(m => m[0] !== 'traite' || m[0] === modeur) : C.PAYMENT_METHODS;
     const charteP = inv.type === 'facture' || inv.type === 'avoir';
@@ -11656,6 +11674,7 @@
           const f = $('#pf2', root), m = $('[name=amount]', root), ok = $('#ok', root);
           const suivreP = compteSuitLeMode(f, p0);
           $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', f).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreP(b.dataset.mode); });
+          if (!p0) suivreP(modeur);
           $$('[data-vite]', root).forEach(b => b.onclick = () => {
             $$('[data-vite]', root).forEach(x => x.classList.toggle('on', x === b));
             if (b.dataset.vite === 'tout') m.value = C.money(reste, null, C.decimalsFor(cur)); else { m.value = ''; m.focus(); }
@@ -11783,7 +11802,7 @@
     // (1.387.71, issue 15 V-13) Les mêmes moyens et les mêmes champs que la fenêtre d'UNE facture : la traite, et
     // l'échéance d'un effet (un chèque ou une traite remis pour plusieurs factures compte à la banque à son échéance).
     const modes = C.PAYMENT_METHODS;
-    const modeur = modes.some(m => m[0] === o.method) ? o.method : 'virement';
+    const modeur = modes.some(m => m[0] === o.method) ? o.method : modeDuClient(clientId);
     const echeance = d => !d.dueDate ? '<span class="muted">—</span>' : d.dueDate < C.today() ? `${C.fmtDate(d.dueDate)}<div class="small warn-text">${pl(C.daysBetween(d.dueDate, C.today()), 'jour')} de retard</div>` : C.fmtDate(d.dueDate);
     const total0 = C.round3(l.reduce((a, d) => a + reste(d), 0));
     modal(`<h2>${h(nom)} règle plusieurs factures en un paiement</h2>
@@ -11811,6 +11830,7 @@
       const totalC = () => C.round3(cochees().reduce((a, d) => a + reste(d), 0));
       const repartir = v => { let x = C.round3(v); return cochees().map(d => { const m = C.round3(Math.min(reste(d), Math.max(0, x))); x = C.round3(x - m); return [d, m]; }); };
       $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', fE).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreE(b.dataset.mode); annoncer(); });
+      if (!o.accountId) suivreE(modeur);
       function annoncer() {
         const v = formValues(fE), montant = lireMontant(mE.value), parts = repartir(montant), d0 = v.date || C.today();
         const part = new Map(parts);
@@ -14499,9 +14519,11 @@
     // il sert ; les gestes de l'onglet à droite.
     const SOUS = { presta: 'Ce que tu vends, avec son prix, sa TVA et son unité : tes devis et tes factures le reprennent d\'un clic',
       modeles: 'Des devis et des factures prêts à reprendre, enregistrés depuis une pièce', textes: 'Des phrases que tu ajoutes aux notes d\'une pièce en un clic' };
+    // (1.390.389) La page porte le nom que le menu lui donne, comme toutes les autres ; l'onglet ouvert dit « Prestations ». Au
+    // téléphone, où le chemin ne montre qu'« Accueil », on touchait « Catalogue » et on arrivait sur « Prestations ».
     const head = () => {
       const t = TABS.find(x => x[0] === catalogTab);
-      return `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Catalogue</span></div><h1>${t[1]} ${info(t[2])}</h1><p class="sous">${h(SOUS[catalogTab] || '')}</p></div><div class="actions">
+      return `<div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Catalogue</span></div><h1>Catalogue ${info(t[2])}</h1><p class="sous">${h(SOUS[catalogTab] || '')}</p></div><div class="actions">
         ${catalogTab === 'presta' && (catalogState.archives || data.catalog.some(c => c.archived)) ? `<button class="btn btn-ghost" id="cat-archives" aria-pressed="${!!catalogState.archives}">${catalogState.archives ? 'Retour au catalogue' : `Archivés (${data.catalog.filter(c => c.archived).length})`}</button>` : ''}
         ${catalogTab === 'presta' && peutEcrireDossier('catalog') ? `<button class="btn" id="imp-catalogue">Importer…</button><button class="btn${data.catalog.length ? ' btn-primary' : ''}" id="new">+ ${motsCatalogue().nouveau}</button>` : ''}
         ${catalogTab === 'textes' ? '<button class="btn btn-primary" id="new-snip">+ Nouveau texte</button>' : ''}
@@ -19213,6 +19235,35 @@
   };
 
 
+  // (1.390.389) Les photos prises sans réseau, tant que SkanFact reste ouvert : au retour du réseau, chacune se joint à son
+  // achat, qu'il soit encore à l'écran ou déjà enregistré. Le ticket était à photographier une seconde fois.
+  const photosEnAttente = new Map();
+  let photosMinuteur = 0, photosPartent = false, achatOuvert = null; // `achatOuvert` : l'achat à l'écran et son geste « joindre »
+  function garderPhoto(id, file) {
+    photosEnAttente.set(file.path, { id, nom: file.name });
+    toast('Pas de réseau : la photo se joindra toute seule dès qu\'il revient. D\'ici là, laisse SkanFact ouvert.');
+    if (!photosMinuteur) photosMinuteur = setInterval(joindreEnAttente, 15_000);
+  }
+  async function joindreEnAttente() {
+    if (navigator.onLine === false || photosPartent) return;
+    photosPartent = true;
+    try {
+      for (const [chemin, f] of [...photosEnAttente]) {
+        const alEcran = () => !!achatOuvert && achatOuvert.id === f.id && document.contains(achatOuvert.vue);
+        if (!alEcran() && !purchaseById(f.id)) { photosEnAttente.delete(chemin); continue; } // la saisie a été abandonnée
+        let a = null;
+        try { a = await bridge.attachPath(f.id, chemin); }
+        catch (e) { if (e.horsLigne) return; photosEnAttente.delete(chemin); toast(`« ${f.nom} » n'a pas pu se joindre : ${plainError(e)}`, true); continue; }
+        photosEnAttente.delete(chemin);
+        const range = purchaseById(f.id);
+        if (alEcran()) await achatOuvert.joindre([a]);
+        else if (range) { range.attachments = (range.attachments || []).concat([a]); save(true); toast(`Le réseau est revenu : ${f.nom} est jointe à ${range.number || 'ta dépense'}.`); }
+      }
+    } finally { photosPartent = false; }
+    if (!photosEnAttente.size) { clearInterval(photosMinuteur); photosMinuteur = 0; }
+  }
+  window.addEventListener('online', () => { if (photosEnAttente.size) setTimeout(joindreEnAttente, 1_500); });
+
   // L'achat en cours de saisie, quand l'éditeur doit se redessiner SANS le perdre (8.5.1). La lecture
   // d'une photo remplit `p` puis redessine ; sans ce relais, `render()` repartait de la pièce
   // enregistrée — ou d'une pièce neuve et vide — et jetait ce qu'on venait de lire et de joindre.
@@ -19879,7 +19930,7 @@
     const avecExo = !!(supRs && C.derniereAttestationRS(supRs));
     // (1.155.13, maquette achat « Enregistrer un règlement ») Le montant en grand avec « Tout le reste », la date et le
     // compte, le mode en boutons, la retenue dite avant, et le bouton qui dit ce que la pièce deviendra.
-    const modeur = r0 ? r0.method : (C.PAYMENT_METHODS[0] || [''])[0];
+    const modeur = r0 ? r0.method : modeDuFournisseur(p.supplierId);
     // (1.303.0) Le règlement daté dans la période que le cabinet a validée : la même règle que le paiement d'une facture.
     const valideDuReglement = (v, quandLu) => {
       const nouvelle = (rend ? '' : echeanceEffet(v)) || v.date;
@@ -19917,6 +19968,7 @@
       const cible0 = C.round3(rend ? aRecuperer : reste);
       const suivreS = compteSuitLeMode(fS, r0);
       $$('[data-mode]', root).forEach(b => b.onclick = () => { $('[name=method]', fS).value = b.dataset.mode; $$('[data-mode]', root).forEach(x => x.classList.toggle('on', x === b)); suivreS(b.dataset.mode); });
+      if (!r0) suivreS(modeur);
       $$('[data-vite]', root).forEach(b => b.onclick = () => {
         $$('[data-vite]', root).forEach(x => x.classList.toggle('on', x === b));
         if (b.dataset.vite === 'tout') mS.value = C.money(cible0, null, C.decimalsFor(cur)); else { mS.value = ''; mS.focus(); }
@@ -21810,6 +21862,16 @@
       toast(`${ajoutes.length > 1 ? `${ajoutes.length} justificatifs joints` : `Justificatif joint : ${ajoutes[0].name || 'le fichier'}`}${n > ajoutes.length ? ` · ${n} fichiers sur la pièce` : ''}`);
       return true;
     };
+    // Choisis à l'instant, ou glissés (`glisses`). (1.390.389) Sans réseau, ce qui n'a pas pu partir attend (`garderPhoto`).
+    async function choisirEtJoindre(glisses) {
+      try { await joindre(await bridge.addAttachments(p.id, glisses)); }
+      catch (e) {
+        if (!e.horsLigne || !e.aGarder) return toast(plainError(e), true);
+        if (e.deposees.length) await joindre(e.deposees);
+        e.aGarder.forEach(f => garderPhoto(p.id, f));
+      }
+    }
+    achatOuvert = { id: p.id, joindre, vue: $('#view .buy-editor') };
     brancherQuestions();
     // (1.163.0, maquette achat) « Justificatif » montre celui de la pièce, en grand ; sans justificatif, il le fait joindre.
     // (28/10/2026) Celui qu'on regarde dans le panneau, avec tous les autres à côté (« ← → ») et « Joindre un fichier ».
@@ -21817,8 +21879,7 @@
       const pjs = p.attachments || [];
       const deja = pjs.find(x => x.file === etatJustifs.choisi) || pjs[pjs.length - 1];
       if (deja) return ouvrirJustificatif(p.id, deja, etatJustifs);
-      try { await joindre(await bridge.addAttachments(p.id)); }
-      catch (e) { toast(plainError(e), true); }
+      await choisirEtJoindre();
     };
 
     // --- lecture d'une photo de facture (4.2.0)
@@ -21843,7 +21904,11 @@
       // (1.390.304) Une facture de la pile « À vérifier » a son justificatif déjà déposé : il se joint tel quel.
       if (file.pieceJointe) return joindre([file.pieceJointe]);
       try { return await joindre([await bridge.attachPath(p.id, file.path)]); }
-      catch (e) { toast(e.message || 'Impossible de joindre la photo', true); return false; }
+      catch (e) {
+        // (1.390.389) Sans réseau, la photo n'est pas perdue : elle attend ici, et se joint quand il revient (`photosEnAttente`).
+        if (e.horsLigne || navigator.onLine === false) { garderPhoto(p.id, file); return false; }
+        toast(e.message || 'Impossible de joindre la photo', true); return false;
+      }
     };
     // Ce que la relecture a validé entre dans la pièce EN COURS, puis la page se redessine avec
     // elle : `render()` repartirait de la pièce enregistrée (ou d'une pièce neuve et vide) et
@@ -22235,7 +22300,8 @@
         const kLigne = doutesIA.findIndex(d => d.choisi == null && CHAMPS_LIGNE.includes(d.champ));
         const bonne = d => (d.valeurs.find(v => v.juste === true) || {}).valeur;
         const tranchee = doutesIA.find(d => d.choisi != null && CHAMPS_LIGNE.includes(d.champ) && (d.valeurs.find(v => v.valeur === d.choisi) || {}).juste === false && bonne(d));
-        const doutes = [!sup, !tete.number || ouvert(kNum), futur || ouvert(kDate), enDevise, !!autreAcheteur, ecart != null && Math.abs(ecart) > 0.005, ...lignes.map((l, i) => (horsListe.length && read.lines && read.lines[i] && horsListe.includes(read.lines[i].vatRate)) || ouvert(doute(CHAMPS_LIGNE, i)))].filter(Boolean).length
+        // (1.390.389) « Déjà saisie ? oui » compte aussi : la page montrait deux alertes et le bouton en annonçait une.
+        const doutes = [!sup, !tete.number || ouvert(kNum), !!jumeau, futur || ouvert(kDate), enDevise, !!autreAcheteur, ecart != null && Math.abs(ecart) > 0.005, ...lignes.map((l, i) => (horsListe.length && read.lines && read.lines[i] && horsListe.includes(read.lines[i].vatRate)) || ouvert(doute(CHAMPS_LIGNE, i)))].filter(Boolean).length
           + doutesIA.filter(d => d.choisi == null && !['numero', 'date'].includes(d.champ) && !CHAMPS_LIGNE.includes(d.champ)).length;
         const z = pageLecture(doutes ? `${pl(doutes, 'case')} à vérifier` : 'Vérifiée', doutes ? 'partielle' : 'payée', file, { geste: gesteEnGrand(file), titre: M.titre });
         if (!z) return;
@@ -22598,7 +22664,7 @@
         ownerId: p.id, list, etat: etatJustifs, titres: ['Justificatif', 'Justificatifs'],
         vide: `<button type="button" class="ac-vide-j" id="add-att">${lfIc('photo', 26, 1.6)}<b>Pas de justificatif</b><span>Photographie la pièce, ou glisse-la ici : sans elle, ni la charge ni la TVA ne sont récupérables.</span></button>`,
         zones: a => (luParIA && a.name === luParIA.photo ? zonesLues : []),
-        joindre: async f => { try { await joindre(await bridge.addAttachments(p.id, f)); } catch (e) { toast(plainError(e), true); } },
+        joindre: choisirEtJoindre,
         retirer: async a => {
           if (!await retirerJustificatif(p.id, a)) return;
           p.attachments = (p.attachments || []).filter(x => x.file !== a.file);

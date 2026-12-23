@@ -1610,6 +1610,9 @@
     if (!emps.length) return toast('Crée d\'abord la fiche d\'un salarié.', true);
     const a = advance || { id: C.uid(), employeeId: employeeId || emps[0].id, date: C.today(), amount: 0, monthly: 0, note: '' };
     const cur = company().currency;
+    // (1.390.389) Une avance neuve se donne comme on le paie : le mode de sa fiche, pas « Virement » d'office.
+    const modeDe = id => { const m = (employeeById(id) || {}).method; return modesSalaire('').some(([v]) => v === m) ? m : 'virement'; };
+    const mode0 = advance ? a.method || 'virement' : modeDe(a.employeeId);
     // (1.256.0) La fenêtre de la maquette : avance ou prêt en tête (deux boutons), les champs, la règle en bas.
     modal(`<h2>${advance ? (a.kind === 'pret' ? 'Modifier le prêt' : 'Modifier l\'avance') : 'Une avance ou un prêt'}</h2>
       <div class="segment petit" role="group" aria-label="Avance ou prêt" id="af2-sorte"><button type="button" data-sorte="avance" aria-pressed="${a.kind !== 'pret'}">Avance · rendue en quelques mois</button><button type="button" data-sorte="pret" aria-pressed="${a.kind === 'pret'}">Prêt · avec son échéancier</button></div>
@@ -1623,8 +1626,8 @@
              le disent avant qu'on appuie sur Enregistrer (7.20.0). */''}
         ${dateFieldHtml(lbl('Date de l\'avance', 'hr.advanceDate'), 'date', a.date, { obligatoire: true })}
         ${field(lbl(`Montant avancé (${h(C.normCurrency(company().currency))})`, 'hr.advanceAmount'), 'amount', a.amount ? C.money(a.amount, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Ce que tu lui prêtes"').replace('class="field"', 'class="field obligatoire"')}
-        ${field(lbl(`Retenue mensuelle (${h(C.normCurrency(company().currency))})`, 'hr.monthly'), 'monthly', a.monthly ? C.money(a.monthly, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Retenue sur chaque bulletin"').replace('class="field"', 'class="field obligatoire"')}
-        <label class="field">${lbl('Mode', 'hr.advanceMethod')}<select name="method">${modesSalaire(a.method).map(m => `<option value="${m[0]}" ${(a.method || 'virement') === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></label>
+        ${field(lbl(`Retenue mensuelle (${h(C.normCurrency(company().currency))})`, 'hr.monthly'), 'monthly', a.monthly ? C.money(a.monthly, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Vide : tout, en une fois"')}
+        <label class="field">${lbl('Mode', 'hr.advanceMethod')}<select name="method">${modesSalaire(a.method).map(m => `<option value="${m[0]}" ${mode0 === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></label>
         ${accountFieldHtml(a.accountId)}
         <label class="field">${lbl('Note', 'hr.advanceNote')}<input type="text" name="note" value="${h(a.note || '')}" placeholder="Pourquoi, et ce qui a été convenu"></label>
         ${/* (plateforme) 1.226.0 — un prêt (la maquette) : plus long qu'une avance, son échéancier commence au mois convenu. */''}
@@ -1647,10 +1650,14 @@
       (root, close) => {
         bindCombo($('[data-combo=employeeId]', root), { items: emps.map(e => ({ v: e.id, label: e.name, text: e.name })), placeholder: '— Choisir —' });
         // (1.357.6) Une avance donnée en espèces sort de la caisse (`compteSuitLeMode`, la règle des règlements).
-        { const fA = $('#af2', root), mA = $('[name=method]', fA), suivreA = compteSuitLeMode(fA, !!advance && !!a.accountId); mA.addEventListener('change', () => suivreA(mA.value)); }
+        { const fA = $('#af2', root), mA = $('[name=method]', fA), suivreA = compteSuitLeMode(fA, !!advance && !!a.accountId); let choisiA = !!advance;
+          mA.addEventListener('change', () => { choisiA = true; suivreA(mA.value); });
+          if (!advance) suivreA(mA.value);
+          // Un autre salarié, un autre mode : tant qu'on ne l'a pas choisi soi-même, il suit la fiche.
+          fA.addEventListener('change', () => { const id = $('[name=employeeId]', fA).value; if (!choisiA && id && mA.value !== modeDe(id)) { mA.value = modeDe(id); suivreA(mA.value); } }); }
         const hint = () => {
           const v = formValues($('#af2', root));
-          const amt = Number(v.amount) || 0, m = Number(v.monthly) || 0;
+          const amt = Number(v.amount) || 0, m = Number(v.monthly) || amt;
           const emp = employeeById(v.employeeId);
           const st = C.payrollSettings(data), net = emp ? C.computePayslip(emp, C.saisieDeLaFiche(emp, st), st).net : 0;
           $('#af2-hint', root).innerHTML = !amt || !m
@@ -1669,8 +1676,12 @@
         $('#af2', root).addEventListener('input', majValideAv);
         $('#af2', root).addEventListener('change', majValideAv);
         majValideAv();
+        // Un prêt a son échéancier : sa retenue est obligatoire, et la case le dit avant qu'on enregistre.
+        const retenueDe = sorte => { const c = $('#af2 [name=monthly]', root); c.placeholder = sorte === 'pret' ? 'Retenue sur chaque bulletin' : 'Vide : tout, en une fois'; c.closest('.field').classList.toggle('obligatoire', sorte === 'pret'); };
+        retenueDe(a.kind);
         $$('#af2-sorte [data-sorte]', root).forEach(b => b.onclick = () => {
           $$('#af2-sorte [data-sorte]', root).forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+          retenueDe(b.dataset.sorte);
           $('#af2 [name=kind]', root).value = b.dataset.sorte;
           $('#af2-ok', root).textContent = b.dataset.sorte === 'pret' ? 'Enregistrer le prêt' : 'Enregistrer l\'avance';
         });
@@ -1679,7 +1690,9 @@
           const champ = n => $(`#af2 [name=${n}]`, root);
           if (!v.employeeId) return refus($('[data-combo=employeeId] .combo-btn', root), 'Choisis le salarié.');
           if (!(Number(v.amount) > 0)) return refus(champ('amount'), 'Indique le montant avancé.');
-          if (!(Number(v.monthly) > 0)) return refus(champ('monthly'), 'Indique la retenue mensuelle : c\'est elle qui rembourse l\'avance, bulletin après bulletin.');
+          // (1.390.389) Un acompte se reprend souvent en une fois : la case vide le dit. Un prêt, lui, a son échéancier.
+          if (v.kind === 'pret' && !(Number(v.monthly) > 0)) return refus(champ('monthly'), 'Indique la retenue mensuelle : c\'est elle qui rembourse le prêt, bulletin après bulletin.');
+          if (!(Number(v.monthly) > 0)) v.monthly = Number(v.amount);
           // (1.387.35, issue 16, constat 10) Une retenue plus grande que le net du salarié ferait un bulletin négatif : la
           // fenêtre l'annonçait (« 207,8 % ») et enregistrait quand même. Elle se refuse, et propose d'étaler.
           { const empR = employeeById(v.employeeId), stR = C.payrollSettings(data), netR = empR ? C.computePayslip(empR, C.saisieDeLaFiche(empR, stR), stR).net : 0;

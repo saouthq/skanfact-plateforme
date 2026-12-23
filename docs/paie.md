@@ -2630,3 +2630,9 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
   majoration.
 - **Un congé à cheval sur deux années** (G10) compte, dans chaque année, les jours qui y tombent (`joursAnnee`). La liste
   montre toujours le congé entier.
+
+## Une avance se donne comme on paie (1.390.389)
+
+Le mode d'une avance neuve est celui de la fiche du salarié (« Virement » se proposait à qui paie en espèces), et le compte le
+suit. Une retenue mensuelle laissée vide reprend l'avance **en une fois**, sur le prochain bulletin ; la case le dit. Un
+**prêt**, lui, demande toujours son échéancier. La même règle vaut au Cabinet, dont la fenêtre ne distingue pas les deux.

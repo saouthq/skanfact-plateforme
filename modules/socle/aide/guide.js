@@ -1418,6 +1418,47 @@
 <h3>Garde un comptable</h3>
 <p>SkanFact prépare, organise et exporte. Il ne remplace pas un professionnel qui connaît ta situation et la réglementation en vigueur. Les mentions « À VÉRIFIER » de cette aide sont là pour ça.</p>`
     },
+    // (1.390.389) Personne n'expliquait comment poser SkanFact sur un téléphone, ni ce qui marche sans réseau : « installer »,
+    // « iPhone », « hors ligne » ne rendaient aucun article.
+    {
+      id: 'telephone', title: 'SkanFact sur ton téléphone, et sans réseau', sub: 'L\'installer sur l\'écran d\'accueil d\'un iPhone ou d\'un Android, et ce qui marche hors ligne',
+      body: `
+<p>Il n'y a rien à télécharger dans une boutique d'applications : SkanFact s'ouvre dans le navigateur de ton téléphone, à la même adresse que sur l'ordinateur, avec la même adresse e-mail et le même mot de passe. Tu retrouves tes pièces telles que tu les as laissées.</p>
+<h3>L'installer sur un iPhone</h3>
+<ol>
+  <li>Ouvre SkanFact dans <b>Safari</b> et connecte-toi.</li>
+  <li>Touche le bouton <b>Partager</b>, le carré avec une flèche vers le haut.</li>
+  <li>Descends dans la liste, touche <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li>
+</ol>
+<p>L'icône SkanFact se pose à côté de tes autres applications et s'ouvre en plein écran. La première fois, elle te redemande de te connecter : c'est normal, l'iPhone la tient à part de Safari.</p>
+<h3>L'installer sur un Android</h3>
+<ol>
+  <li>Ouvre SkanFact dans <b>Chrome</b> et connecte-toi.</li>
+  <li>Touche le menu <b>⋮</b>, en haut à droite.</li>
+  <li>Touche <b>Ajouter à l'écran d'accueil</b>, ou <b>Installer l'application</b>, puis confirme.</li>
+</ol>
+<p>Les noms de ces boutons changent un peu d'un téléphone à l'autre. Sur un ordinateur, Chrome et Edge proposent la même chose dans leur menu : <b>Installer SkanFact</b>.</p>
+<h3>Ce qui marche sans réseau</h3>
+<p>Dans une cave, sur un chantier, pendant une coupure : une entreprise que tu as déjà ouverte sur ce téléphone, avec ta session gardée (« mon appareil »), continue de s'ouvrir. La pastille <b>Hors ligne</b> paraît en haut de l'écran ; touche-la, elle dit où tu en es.</p>
+<ul>
+  <li><b>Lire</b> : tes clients, tes devis, tes factures, tes achats, ton catalogue, tels qu'ils étaient à la dernière connexion.</li>
+  <li><b>Écrire</b> : un client, un devis, un brouillon de facture, un paiement reçu, un achat, une dépense. C'est enregistré <b>sur ce téléphone</b>, et ça part tout seul quand le réseau revient. Le nombre à côté de « Hors ligne » dit combien de changements attendent.</li>
+</ul>
+<h3>Ce qui attend le réseau</h3>
+<ul>
+  <li><b>Émettre une facture ou un avoir</b> : son numéro se donne au serveur, pour que deux factures n'aient jamais le même. Prépare le brouillon, tu l'émettras en retrouvant le réseau.</li>
+  <li><b>Envoyer</b> un e-mail ou un message WhatsApp, <b>faire lire</b> une photo par l'IA, <b>signer</b>, écrire à ton comptable.</li>
+  <li><b>Joindre une photo</b> : prise sans réseau, elle se joint d'elle-même quand il revient, à condition de laisser SkanFact ouvert. Garde le ticket jusque-là.</li>
+</ul>
+<h3>Trois réflexes</h3>
+<ul>
+  <li><b>Ne te déconnecte pas</b> tant que des changements attendent : se déconnecter efface ce que le téléphone gardait. SkanFact te prévient avant.</li>
+  <li><b>Rouvre-le avec du réseau</b> au moins une fois tous les trois jours : au-delà, tu peux encore lire, mais rien de neuf ne s'enregistre tant que le serveur n'a pas revu tes droits.</li>
+  <li>Deux personnes ont changé <b>la même pièce</b>, l'une sans réseau ? SkanFact te le dit, et te laisse choisir la version à garder.</li>
+</ul>
+<h3>Le texte est trop petit ?</h3>
+<p><b>Réglages → Affichage → Taille du texte</b> : choisis <b>Grand</b>. Ça ne vaut que pour cet appareil.</p>`
+    },
     {
       id: 'deux', title: 'Travailler à plusieurs', sub: 'Ton équipe, ses rôles, et plusieurs entreprises',
       body: `
@@ -1654,7 +1695,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
       articles: ['paie', 'conges'] },
     { id: 'piloter', label: 'Piloter et protéger', sub: 'Gagnes-tu de l\'argent, et que se passe-t-il si l\'ordinateur lâche.',
       icon: '<path d="M3 17l5-5 4 3 8-8"/><path d="M15 7h5v5"/><path d="M3 21h18"/>',
-      articles: ['marges', 'statistiques', 'donnees', 'deux', 'partager', 'licence', 'support'] }
+      articles: ['marges', 'statistiques', 'telephone', 'donnees', 'deux', 'partager', 'licence', 'support'] }
   ];
 
   // Le geste qui suit la lecture. Six liens vers l'application dans 99 Ko de texte : chaque article
@@ -1692,6 +1733,7 @@ rencontres. Si un mot affiché dans l'application manque ici, c'est un défaut :
     // (1.331.0) Un geste peut viser un panneau des Paramètres (`reglage` : l'onglet, puis le panneau) ou un onglet de la
     // Comptabilité (`compta`) : « Ouvrir les Paramètres » déposait en haut de « Ton compte ».
     donnees: { label: 'Voir tes sauvegardes', hash: '#/parametres', reglage: 'sauvegardes:p-mes-sauvegardes' },
+    telephone: { label: 'Régler la taille du texte', hash: '#/parametres', reglage: 'affichage:p-densite' },
     deux: { label: 'Inviter quelqu\'un', hash: '#/parametres', reglage: 'equipe:p-equipe' },
     partager: { label: 'Voir ton équipe', hash: '#/parametres', reglage: 'equipe:p-equipe' },
     licence: { label: 'Voir ton abonnement', hash: '#/parametres', reglage: 'abonnement:p-abonnement' }

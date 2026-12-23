@@ -371,3 +371,10 @@ en avait (`ancetre`, lu avant de relire). La fusion du pointage (`fusionnerPoint
 une case effacée d'une case jamais posée ; une même case changée des deux côtés garde la version du serveur, l'autre est
 mise de côté et dite. Au retour du réseau, le pointage fusionné repart dans la révision du serveur (sinon il se faisait
 refuser de nouveau). Détail : `docs/paie.md`, « Les corrections urgentes du Personnel ».
+
+## 1.390.389 : une photo prise sans réseau attend
+
+« Joindre et saisir à la main », sans réseau, perdait la photo : le ticket était à photographier une seconde fois. Elle
+attend maintenant dans la page (`photosEnAttente`, app-1.js) et se joint d'elle-même au retour du réseau, que l'achat soit
+encore à l'écran ou déjà enregistré. Elle ne se garde **pas** sur l'appareil : SkanFact fermé avant le retour du réseau, elle
+est à reprendre, et le message le dit.

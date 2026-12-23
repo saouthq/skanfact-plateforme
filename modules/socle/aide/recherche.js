@@ -25,6 +25,11 @@
   const mots = (q) => {
     const tous = plier(q || '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const pleins = tous.filter((m) => !MOTS_VIDES.has(m));
+    // (1.390.389) « ce qu'on me doit » n'est fait que de petits mots, que presque tous les articles contiennent : quand une
+    // expression courante y répond, ce sont SES mots qu'on cherche.
+    const mieux = EXPRESSIONS.find(([re, , remplace]) => remplace && re.test(plier(q || '')));
+    if (mieux) return mieux[1];
+    if (!pleins.length && ajoutes(q).length) return ajoutes(q);
     return [...new Set((pleins.length ? pleins : tous).map(racine))];
   };
   // Plier sans changer la LONGUEUR (10.12.0) : le surlignage retrouve le mot par sa position dans le texte plié.
@@ -34,11 +39,14 @@
   // Une question en langage courant (1.389.9, ENTSOCLE-23) : « mon client ne paie pas » ne porte aucun mot du métier.
   // Ces expressions AJOUTENT les mots de l'article qui y répond — elles ne comptent que dans le poids, jamais dans
   // « tous les mots », pour qu'un article qui a ce qu'on a tapé reste devant un article qui a seulement ce qu'on a voulu dire.
-  /** @type {[RegExp, string[]][]} */
+  /** @type {[RegExp, string[], boolean?][]} */
   const EXPRESSIONS = [
     [/\b(paie|paye|paient|payent|regle|reglent)\s+(toujours\s+|jamais\s+|plus\s+)?pas\b|\bimpaye|\bpas\s+(encore\s+)?(ete\s+)?(paye|regle)/, ['impay', 'relanc', 'retard', 'encaiss']],
     [/\b(perdu|efface|supprime)/, ['sauvegard', 'restaur', 'revenir']],
     [/\b(la|ma|une|leur) paie\b/, ['bulletin', 'salari', 'cotis']],
+    // Celles-ci REMPLACENT les mots tapés (`true`) : « argent » menait aux marges, « ancienne » à l'ancienneté des congés.
+    [/\b(me|nous) (doit|doivent)\b|\bqui (me |nous )?doit\b/, ['encaiss', 'relanc', 'retard'], true],
+    [/\banciennes? factures?\b|\bfactures? d.avant\b/, ['avant skanfact', 'numerot'], true],
   ];
   /** @param {string} q @returns {string[]} */
   const ajoutes = (q) => { const t = plier(q || ''); return [...new Set(EXPRESSIONS.filter(([re]) => re.test(t)).flatMap(([, ms]) => ms))]; };

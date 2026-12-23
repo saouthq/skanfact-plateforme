@@ -469,4 +469,27 @@ describe('la lecture d\'une facture d\'achat par l\'IA, à la souris', () => {
     expect(erreurs).toEqual([]);
     await fermer();
   }, 180_000);
+
+  // (1.390.389, le quatrième essai) Un ticket passé deux fois : la page montrait deux alertes, et le bouton en annonçait une.
+  it('« Déjà saisie ? oui » compte parmi les cases à revoir', async () => {
+    const { jeton, ent } = await nadia();
+    const lire = async () => {
+      const o = await ouvrir(jeton, ent);
+      await choisirPhoto(o.p);
+      await question(o.p).getByRole('button', { name: 'Lire avec l\'IA' }).click();
+      await o.p.locator('#ac-lecture').getByText('Ce que SkanFact a compris').waitFor({ timeout: 30_000 });
+      const lu = { bouton: net(await o.p.locator('#lec-remplir').innerText()), deja: net(await ligneLue(o.p, 'Déjà saisie ?').innerText()), entete: net(await o.p.locator('#ac-lecture .ac-lec-t .small').first().innerText()) };
+      expect(o.erreurs).toEqual([]);
+      await o.fermer();
+      return lu;
+    };
+    const neuve = await lire();
+    expect(neuve).toMatchObject({ bouton: 'Remplir la pièce · 2 à revoir', entete: '2 cases à trancher' });
+    expect(neuve.deja).toContain('non : aucune BP-8812');
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [{ collection: 'purchases', cle: 'deja', rang: 0, revision: null, contenu: { id: 'deja', kind: 'facture', supplierId: 'bureau', number: 'BP-8812', date: '2026-10-23',
+      currency: 'DT', exchangeRate: 1, fees: 0, withholdingRate: 0, tvaRecuperable: true, payments: [], lines: [{ label: 'Ramettes', qty: 1, unitPrice: 100, vatRate: 19, destination: 'charge', deductible: true }] } }] })).statut).toBe(200);
+    const relue = await lire();
+    expect(relue).toMatchObject({ bouton: 'Remplir la pièce · 3 à revoir', entete: '3 cases à trancher' });
+    expect(relue.deja).toContain('oui : BP-8812 est déjà saisie, du 23/10/2026');
+  }, 120_000);
 });

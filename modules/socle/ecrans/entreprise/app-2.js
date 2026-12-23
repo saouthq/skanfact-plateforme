@@ -3751,7 +3751,16 @@
         const net = x => String(x || '').toLowerCase().replace(/\s+/g, '');
         const t = net(texte);
         const vus = data.purchases.filter(p => net(p.number).length >= 3 && t.includes(net(p.number)));
-        return vus.length === 1 ? { id: vus[0].id, libelle: achat(vus[0]) } : null;
+        if (vus.length) return vus.length === 1 ? { id: vus[0].id, libelle: achat(vus[0]) } : null;
+        // (1.390.389) Un ticket n'a pas de numéro : « Ticket de la dépense de 50,000 du 06/04 » désigne la dépense par son
+        // montant ET son jour. Une seule, encore sans justificatif : la photo s'y joint. Le fil annonçait au contraire qu'elle
+        // « arriverait dans tes achats », où la dépense était déjà : comptée deux fois.
+        const JOUR = /\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?\b/g, dit = String(texte || '').replace(/[\u202f\u00a0]/g, ' ');
+        const jours = [...dit.matchAll(JOUR)].map(m => [m[3] || '', m[2].padStart(2, '0'), m[1].padStart(2, '0')]);
+        const montants = [...dit.replace(JOUR, ' ').matchAll(/\d+(?: \d{3})*(?:[.,]\d{1,3})?/g)].map(m => lireMontant(m[0]));
+        const duJour = d => jours.some(([a, m, j]) => String(d || '').endsWith(`-${m}-${j}`) && (!a || String(d).startsWith(a)));
+        const sans = !jours.length ? [] : data.purchases.filter(p => C.sansJustificatif(p) && duJour(p.date) && montants.some(x => Math.abs(x - C.purchaseTotals(p, company()).totalTTC) < 0.0005));
+        return sans.length === 1 ? { id: sans[0].id, libelle: achat(sans[0]) } : null;
       },
       joindreAchat: async (m, id) => {
         const p = purchaseById(id);

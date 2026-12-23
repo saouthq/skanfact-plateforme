@@ -159,6 +159,8 @@ Un guide neuf s'ajoute à leurs listes.
   l'achat soit encore à l'écran ou déjà quitté.
 
 Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `echeance-choisie-1390-389.test.ts`,
-`envoi-relances-1390-389.test.ts`, `signature.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
-`tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
-iPhone : la sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »).
+`envoi-relances-1390-389.test.ts`, `telephone-ecrans-1390-389.test.ts`, `telephone-gestes-1390-389.test.ts`,
+`signature.test.ts`, `entree.test.ts`, `tests/moteur/client-de-passage-1390-389.test.ts`,
+`tests/v10/case-chiffree-1390-389.test.ts`, `bulle-au-doigt-1390-389.test.ts`. **À VÉRIFIER** sur un vrai iPhone : la
+sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »), « Grand » (`text-size-adjust`),
+les marges de l'encoche en mode couché.
