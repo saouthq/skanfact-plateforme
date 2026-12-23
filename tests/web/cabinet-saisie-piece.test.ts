@@ -459,6 +459,10 @@ describe('la Saisie du Cabinet face à la pièce, à la souris', () => {
     await p.keyboard.press('Enter');
     await expect.poll(() => p.locator('#sx-jm-refus').isVisible(), { timeout: 10_000 }).toBe(true);
     expect(net(await p.locator('#sx-jm').innerText())).not.toContain('107,000');
+    // (1.390.397) Elle ne vit que dans la page : d'ici non plus, une mise à jour ne se recharge pas dessus, et fermer l'onglet demande.
+    await p.locator('#sx-jm-four').fill('Minoterie');
+    await p.locator('#sx-jm-four').fill('');
+    expect(await p.evaluate(async () => [await (window as unknown as { __rechargeable: () => Promise<boolean> }).__rechargeable(), typeof window.onbeforeunload])).toEqual([false, 'function']);
     // Rien n'est perdu : la ligne attend chez son client.
     await chez(ent, 'Boulangerie El Amal', 'FA-0914');
     expect(await cases()).toEqual(['12', 'Minoterie du Cap Bon', '107,000']);

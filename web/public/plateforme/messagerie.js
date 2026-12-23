@@ -518,6 +518,8 @@
     // depuis le bandeau d'une pièce (« Répondre »), la conversation l'éclaire, le curseur dans sa réponse.
     /** @type {Map<string, File>} */ const fichiersQ = new Map();
     let questionDepart = entreprise && o.questionDepart ? o.questionDepart : null;
+    // (1.390.397) Une réponse commencée, un fichier choisi et pas envoyé : ils ne vivent que dans cette conversation.
+    w.SkanEcrans.enMemoire('messages', () => el.isConnected && (!!fichier || fichiersQ.size > 0 || [...reponses.values()].some((t) => !!t.trim())) && 'ta réponse commencée, pas encore envoyée');
     let signature = '';
     let enCours = false;
     // (1.390.216) Une relecture demandée pendant qu'une autre attend sa réponse (le réseau revenu pendant une relecture

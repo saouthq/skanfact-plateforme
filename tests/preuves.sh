@@ -32294,7 +32294,7 @@ prouver "le refus d'un écran trop ancien dit « Rien n'a été enregistré » e
   "if (e && e.versionTropAncienne) { versionTropAncienne(e); return; }" "" \
   "1.388.76 : la version minimale — imposée dans la console, un onglet resté sur l'ancien code voit le bandeau, son enregistrement est refusé avec « Recharger la page », puis retirée"
 prouver "« Recharger la page » du bandeau ne recharge rien" web/public/plateforme/message.js \
-  "if (recharger) recharger.onclick = () => location.reload();" "" \
+  "if (recharger) recharger.onclick = () => /** @type {any} */ (window).SkanEcrans.recharger(true);" "" \
   "1.388.76 : la version minimale — imposée dans la console, un onglet resté sur l'ancien code voit le bandeau, son enregistrement est refusé avec « Recharger la page », puis retirée"
 
 # 1.388.77 — Les réglages à distance (pilotage, point 7 ; base 0232).
@@ -38750,7 +38750,7 @@ prouver $'V34O — la page se recharge sur une pièce en cours de saisie' module
   $'  const enSaisie = () => !!lotEnCours' \
   $'avec une saisie en cours, elle le dit avec le bouton'
 prouver $'V34P — « Recharger » part sans la question de toute sortie' web/public/plateforme/version-ecrans.js \
-  $'      if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger())) return;\n' \
+  $'    if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger(!!imposee))) return;\n' \
   $'' \
   $'avec une saisie en cours, elle le dit avec le bouton'
 prouver $'V34Q — la mise à jour accuse le réseau' web/public/plateforme/version-ecrans.js \
@@ -38774,9 +38774,82 @@ prouver $'V34U — un écran à la demande se charge par une autre porte' web/pu
   $'    || (() => document.createElement(\'script\'))() && w.SkanEcrans.charger(' \
   $'tous les écrans à la demande passent par la même porte'
 prouver $'V34V — la page se recharge sur un enregistrement encore en route' modules/socle/ecrans/entreprise/app-1.js \
-  $'    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
+  $'    for (let i = 0; i < essais && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
   $'    return true;' \
   $'avec une saisie en cours, elle le dit avec le bouton'
+# 1.390.397 — ce qui ne vit que dans la page, une mise à jour ne se recharge pas dessus (docs/leger.md). (V34W à V34ZZC : le lot des noms.)
+prouver $'V34ZZD — la page se recharge sur un inventaire à moitié compté' modules/socle/ecrans/entreprise/app-1.js \
+  $'[[\'inventaire\', () => [' \
+  $'[[\'inventaire\', () => false && [' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZE — la page se recharge sur le tiroir qu\'on compte' modules/socle/ecrans/entreprise/app-1.js \
+  $'return !!c && (!!c.tape || ' \
+  $'return false && (!!c.tape || ' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZF — la page se recharge sur des factures cochées' modules/socle/ecrans/entreprise/app-1.js \
+  $'some(s => s.sel && s.sel.size) && \'les pièces' \
+  $'some(s => false) && \'les pièces' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZG — la page se recharge sur une case qu\'on vient d\'écrire' web/public/plateforme/version-ecrans.js \
+  $'![...document.querySelectorAll(\'input, textarea, select\')].some(ecrite) ? l' \
+  $'!ecrite(document.body) ? l' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZH — « Recharger » efface un inventaire sans demander' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (q && !await demander(q)) return false;\n' \
+  $'' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZI — « Mise à jour prête », dans la barre, recharge sans demander' web/public/plateforme/barre.js \
+  $'$(\'b-maj\')?.addEventListener(\'click\', () => w.SkanEcrans.recharger());' \
+  $'$(\'b-maj\')?.addEventListener(\'click\', () => location.reload());' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZJ — les corrections d\'une série de factures lues partent avec la page' modules/socle/ecrans/entreprise/lecture.js \
+  $'some(it => Object.keys(serie.choix[it.id] || {}).length)' \
+  $'some(it => false)' \
+  $'les corrections des factures lues en série attendent aussi'
+prouver $'V34ZZK — un enregistrement qui ne part pas ferme la seule sortie' modules/socle/ecrans/entreprise/app-1.js \
+  $'await toutEstParti(16) || demander(\'Ce que' \
+  $'await toutEstParti(16) || false && demander(\'Ce que' \
+  $'les corrections des factures lues en série attendent aussi'
+prouver $'V34ZZL — un écran inchangé efface la marque : la page se recharge sans fin' web/public/plateforme/version-ecrans.js \
+  $'if (!enRoute && marque()?.chemin === chemin) marquer(null);' \
+  $'if (!enRoute) marquer(null);' \
+  $'un seul rechargement, même quand un autre écran'
+prouver $'V34ZZM — un écran inchangé, venu après le refus, fait accuser le réseau' web/public/plateforme/version-ecrans.js \
+  $'      if (autre === chemin) autre = \'\';\n' \
+  $'      autre = \'\';\n' \
+  $'un seul rechargement, même quand un autre écran'
+prouver $'V34ZZN — un clic pendant un chargement de fond refusé reste muet' modules/socle/ecrans/entreprise/app-1.js \
+  $'    } else if (!fond && deFond.has(nom)) return ' \
+  $'    } else if (false) return ' \
+  $'un geste fait pendant un chargement de fond refusé a sa réponse'
+prouver $'V34ZZO — « Refais ton geste » sur les demandes au support, déjà rouvertes' web/public/plateforme/support.js \
+  $'role="status" data-attente-page>' \
+  $'role="status">' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZP — « Refais ton geste » sur l\'abonnement, déjà rouvert' web/public/plateforme/abonnement.js \
+  $'role="status" data-attente-page>' \
+  $'role="status">' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZQ — une page des Réglages demande de refaire un geste que personne n\'a fait' modules/socle/ecrans/entreprise/reglages.js \
+  $'      el.dataset.attentePage = \'\';\n' \
+  $'' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZR — « Refais ton geste » sur la conversation avec le cabinet, déjà rouverte' web/public/plateforme/pont.js \
+  $'? \'\' : \' data-attente-page\'}>Ouverture de la conversation' \
+  $'? \'\' : \'\'}>Ouverture de la conversation' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZS — au Cabinet, la page se recharge sur des relances cochées' modules/socle/ecrans/cabinet/app-2.js \
+  $'() => relState.coches.size > 0 && ' \
+  $'() => false && ' \
+  $'au Cabinet : les clients cochés pour la relance'
+prouver $'V34ZZT — au Cabinet, « Recharger » ne demande rien' modules/socle/ecrans/cabinet/app-2.js \
+  $'    return !q || confirmDialog(\'Recharger maintenant ?\'' \
+  $'    return true || confirmDialog(\'Recharger maintenant ?\'' \
+  $'au Cabinet : les clients cochés pour la relance'
+prouver $'V34ZZU — la ligne laissée au kilomètre chez un client part avec la page' modules/socle/ecrans/cabinet/app-2.js \
+  $'    ids.push(...[...jmParDossier].filter(([, L]) => ligneJmTapee(L)).map(([id]) => id));' \
+  $'' \
+  $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \
@@ -39425,7 +39498,7 @@ prouver $'V43F — la garde de version recharge une saisie en cours' modules/per
 prouver $'V43G — « Voir cet achat » ouvre toute la liste' modules/socle/ecrans/entreprise/app-2.js \
   $'if (ids.length === 1) navigate(\'#/achat/\' + ids[0]); else CHECK_ACTIONS' $'CHECK_ACTIONS' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V43H — la ligne au kilomètre suit chez le client suivant' modules/socle/ecrans/cabinet/app-2.js \
-  $'return { jm: jmParDossier.get(id) || null, jmTente: false }; };' $'return {}; };' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
+  $'    return { jm, jmTente: false };\n' $'    return {};\n' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
 prouver $'V43I — le contrôle de clôture parle de TVA à qui n\'en déduit pas' modules/socle/moteur/core-2.js \
   $'tvaNoProof && tvaNoProof.nb ?' $'tvaNoProof ?' $'ceux de la période, sans pièce ni justificatif du cabinet'
 prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant' web/public/plateforme/lien-du-mois-carte.js \

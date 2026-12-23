@@ -85,7 +85,8 @@
     if (w.SkanSupportPage) return w.SkanSupportPage(el, o);
     /** @type {{ arreter: () => void } | null} */ let ouverte = null;
     let arretee = false;
-    el.innerHTML = '<div class="sup-page"><p class="small muted" role="status">Ouverture de tes demandes…</p></div>';
+    // `data-attente-page` (1.390.397) : rechargée pour son écran, la page se rouvre seule ; il n'y a pas de geste à refaire.
+    el.innerHTML = '<div class="sup-page"><p class="small muted" role="status" data-attente-page>Ouverture de tes demandes…</p></div>';
     void charger().then((ok) => {
       if (arretee || !el.isConnected) return;
       if (ok) { ouverte = w.SkanSupportPage(el, o); return; }

@@ -11,7 +11,9 @@
 //   - elle en attend un autre : SkanFact a été mis à jour. Rien en saisie, la page se recharge d'elle-même, une fois, et revient
 //     où l'on était ; sinon elle le dit, avec le bouton, et rien ne se perd. Un chargement que personne n'a demandé (`fond`) ne
 //     recharge rien et ne dit rien.
-// Jamais deux rechargements de suite : un serveur qui rendrait la même page d'avant tournerait en rond.
+// Jamais deux rechargements de suite pour un même écran : un serveur qui rendrait la même page d'avant tournerait en rond.
+// (1.390.397) Et jamais sur ce que la personne a tapé, compté ou coché (`enMemoire`, plus bas) : la page le dit, avec le bouton, et
+// le bouton demande.
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
@@ -29,9 +31,11 @@
   const MARQUE = 'skanfact.ecran_recharge';
   // Au-delà, un nouveau rechargement vient d'une autre mise en ligne, pas de la même.
   const DE_SUITE = 10 * 60_000;
-  /** @returns {{ t: number, geste: string } | null} */
+  // `chemin` : l'écran refusé. Lui seul, une fois venu, efface la marque : un autre, inchangé, l'effaçait, et la page se rechargeait
+  // sans fin (1.390.397).
+  /** @returns {{ t: number, geste: string, chemin: string } | null} */
   const marque = () => { try { return JSON.parse(sessionStorage.getItem(MARQUE) || 'null'); } catch { return null; } };
-  /** @param {{ t: number, geste: string } | null} m @returns {boolean} */
+  /** @param {{ t: number, geste: string, chemin: string } | null} m @returns {boolean} */
   const marquer = (m) => { try { if (m) sessionStorage.setItem(MARQUE, JSON.stringify(m)); else sessionStorage.removeItem(MARQUE); return true; } catch { return false; } };
 
   /** @param {string} adresse @param {string} [attendue] @returns {Promise<boolean>} */
@@ -55,42 +59,74 @@
   /** @param {string} chemin */
   const garde = async (chemin) => { try { return !!(await caches.match(chemin)); } catch { return false; } };
 
-  let autre = false; // le dernier refus vient d'une mise à jour
+  let autre = ''; // l'écran que la mise à jour a fait refuser en dernier ('' : le réseau, ou rien)
   let enRoute = false; // la page se recharge
   /** @param {string} adresse @param {{ fond?: boolean }} [o] @returns {Promise<boolean>} */
   async function charger(adresse, o) {
     const url = new URL(adresse, document.baseURI).href;
     const chemin = new URL(url).pathname;
     const attendue = DE_LA_PAGE.get(chemin);
-    if (await poser(url, attendue)) { autre = false; if (attendue && !enRoute) marquer(null); return true; }
+    if (await poser(url, attendue)) {
+      if (autre === chemin) autre = '';
+      if (!enRoute && marque()?.chemin === chemin) marquer(null);
+      return true;
+    }
     if (!attendue) return false;
     const servie = await pageServie();
-    autre = !!servie && servie.get(chemin) !== attendue;
+    autre = servie && servie.get(chemin) !== attendue ? chemin : '';
     if (!servie) return (await garde(chemin)) && poser(url);
     if (!autre || (o && o.fond)) return false;
-    return recharger(POUR[chemin.replace(/^.*\//, '')] || 'continuer');
+    return recharger(POUR[chemin.replace(/^.*\//, '')] || 'continuer', chemin);
   }
+  // (1.390.397) Ce qu'un rechargement effacerait. Un inventaire qu'on compte, un tiroir, des lignes cochées ne vivent que dans la
+  // page, même quand on en change : l'écran qui les tient le dit ici (sa phrase, « le comptage de ton tiroir », ou rien). Une case
+  // où l'on vient d'écrire se voit toute seule, tant qu'elle est à l'écran ; une recherche ne compte pas.
+  /** @type {Map<string, () => string | false>} */ const tenus = new Map();
+  /** @param {string} nom @param {() => string | false} lire */
+  const enMemoire = (nom, lire) => { tenus.set(nom, lire); };
+  /** @type {WeakSet<EventTarget>} */ const touchees = new WeakSet();
+  for (const quand of ['input', 'change']) document.addEventListener(quand, (e) => { if (e.target) touchees.add(e.target); }, true);
+  /** @param {Element} c */
+  const ecrite = (c) => (c instanceof HTMLTextAreaElement ? c.value !== c.defaultValue
+    : !touchees.has(c) ? false
+      : c instanceof HTMLSelectElement ? [...c.options].some((x) => x.selected !== x.defaultSelected)
+        : c instanceof HTMLInputElement && (/^(checkbox|radio)$/.test(c.type) ? c.checked !== c.defaultChecked : c.type !== 'search' && c.value !== c.defaultValue));
+  // `sansCases` : la question de l'application a déjà parlé des cases à l'écran. Ce qui a son nom passe avant « ce que tu viens d'écrire ».
+  /** @param {boolean} [sansCases] @returns {string[]} */
+  const aPerdre = (sansCases) => {
+    const l = [...tenus.values()].map((lire) => lire() || '').filter(Boolean);
+    return l.length || sansCases || ![...document.querySelectorAll('input, textarea, select')].some(ecrite) ? l : ['ce que tu viens d\'écrire dans cette page'];
+  };
+  /** La question d'avant un rechargement demandé, vide quand rien ne se perd. @param {boolean} [sansCases] */
+  const question = (sansCases) => {
+    const l = aPerdre(sansCases), fin = l.pop();
+    return fin ? `Recharger maintenant efface ${l.length ? `${l.join(', ')} et ${fin}` : fin}. Enregistre ou termine d'abord, puis recharge.` : '';
+  };
   // Une fenêtre ouverte, une saisie que l'application n'a pas gardée, une case active où l'on a écrit ; l'application ajoute ce
   // qu'elle seule connaît (`__rechargeable`) : sa pièce en cours, ce qui part encore au serveur.
   const enSaisie = () => {
     const a = /** @type {HTMLInputElement | null} */ (document.activeElement);
-    return !!document.querySelector('#modal-root .modal') || !!window.onbeforeunload
+    return !!document.querySelector('#modal-root .modal') || !!window.onbeforeunload || aPerdre().length > 0
       || !!(a && a.matches('input:not([type=checkbox]):not([type=radio]), textarea') && a.value);
   };
   const libre = async () => !enSaisie() && typeof w.__rechargeable === 'function' && await w.__rechargeable() && !enSaisie();
-  /** @param {string} pour @returns {Promise<boolean>} */
-  async function recharger(pour) {
+  // Le bouton « Recharger », ici et partout où SkanFact le propose (la barre, le message d'une nouvelle version) : la question d'abord.
+  // `imposee` : le serveur ne prend plus rien de cette page, il n'y a pas d'envoi à attendre.
+  /** @param {boolean} [imposee] */
+  const rechargerSurDemande = async (imposee) => {
+    if (typeof w.__avantDeRecharger === 'function' && !(await w.__avantDeRecharger(!!imposee))) return;
+    location.reload();
+  };
+  /** @param {string} pour @param {string} chemin @returns {Promise<boolean>} */
+  async function recharger(pour, chemin) {
     const m = marque();
     const deSuite = !!m && Date.now() - m.t < DE_SUITE;
     // Une page qui attend son écran se rouvre seule ; un geste, lui, est à refaire : la page rechargée le dit (`redire`).
-    if (enRoute || (!deSuite && await libre() && marquer({ t: Date.now(), geste: document.querySelector('[data-attente-page]') ? '' : pour }))) {
+    if (enRoute || (!deSuite && await libre() && marquer({ t: Date.now(), chemin, geste: document.querySelector('[data-attente-page]') ? '' : pour }))) {
       if (!enRoute) { enRoute = true; location.reload(); }
       return new Promise(() => {}); // la page s'en va : personne n'a de phrase à dire
     }
-    dire(`<b>SkanFact a été mis à jour</b> : recharge pour ${pour}.`, async () => {
-      if (typeof w.__avantDeRecharger === 'function' && !(await w.__avantDeRecharger())) return;
-      location.reload();
-    });
+    dire(`<b>SkanFact a été mis à jour</b> : recharge pour ${pour}.`, () => { void rechargerSurDemande(); });
     return false;
   }
   /** @param {string} html @param {(() => void) | null} geste */
@@ -110,7 +146,7 @@
   const redire = () => {
     const m = marque();
     if (!m || !m.geste) return;
-    marquer({ t: m.t, geste: '' });
+    marquer({ ...m, geste: '' });
     dire(`<b>SkanFact vient d'être mis à jour.</b> Refais ton geste pour ${m.geste}.`, null);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', redire); else redire();
@@ -118,5 +154,5 @@
   // Un écran qui n'est pas venu : la phrase de qui l'attendait, sauf quand c'est la mise à jour (le réseau n'y est pour rien).
   /** @param {string} phrase */
   const pourquoi = (phrase) => (autre ? 'SkanFact a été mis à jour : recharge la page, puis réessaie.' : phrase);
-  w.SkanEcrans = { charger, pourquoi };
+  w.SkanEcrans = { charger, pourquoi, enMemoire, question, recharger: rechargerSurDemande };
 })();
