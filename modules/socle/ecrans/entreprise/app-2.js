@@ -2313,17 +2313,13 @@
           // après coup déplace tous les soldes, y compris ceux des mois déjà clôturés.
           if (acc && (Number(v.opening) !== Number(acc.opening) || v.openingDate !== acc.openingDate)
               && closedBlock([acc.openingDate, v.openingDate], 'Ce solde de départ')) return;
-          Object.assign(a, v, { opening: Number(v.opening) || 0 });
-          if (a.isDefault) data.accounts.forEach(x => { if (x.id !== a.id) x.isDefault = false; });
-          else if (!data.accounts.some(x => x.isDefault && x.id !== a.id)) a.isDefault = true;   // il en faut toujours un
-          // Une caisse créée la première (10.15.0, H5 : « Créer la caisse » avant tout compte bancaire) est
-          // le compte par défaut faute d'autre : le premier compte BANCAIRE reprend ce rôle, sinon les
-          // virements des clients continueraient d'arriver dans le tiroir.
-          if (!acc && a.kind !== 'caisse' && !a.isDefault) {
-            const d = data.accounts.find(x => x.isDefault);
-            if (d && d.kind === 'caisse') { d.isDefault = false; a.isDefault = true; }
-          }
+          // (1.390.394, M51) Créer un compte ne prend jamais la place « par défaut » d'un autre : la première banque la prenait à
+          // la caisse, et les espèces déjà encaissées partaient avec elle. Un virement n'arrive pas dans le tiroir pour autant
+          // (`compteAEcrire`). Coché à la main, le changement vaut pour la suite : ce qui est passé reste où il est tombé.
+          const parDefaut = v.isDefault || !data.accounts.some(x => x.isDefault && x.id !== a.id);   // il en faut toujours un
+          Object.assign(a, v, { opening: Number(v.opening) || 0, isDefault: !!(acc && acc.isDefault) });
           if (!acc) data.accounts.push(a);
+          if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);
           save(true); close(); if (done) done(a);
         };
         if ($('#del-acc', root)) $('#del-acc', root).onclick = async () => {
@@ -2332,22 +2328,53 @@
           // — c'est ce que son relevé dit —, sa contrepartie passant au compte d'attente.
           const lignes = C.cashMovements(data, company(), {}, a.id);
           const vir = lignes.filter(x => x.virement).length, n = lignes.length - vir;
-          const phraseMv = n ? ` ${pl(n, 'mouvement')} y ${n > 1 ? 'sont rattachés : ils basculeront' : 'est rattaché : il basculera'} sur le compte par défaut.` : '';
+          // (1.390.394) Où ils vont, lu dans la même règle : les espèces à la caisse, le reste à la banque, pas toujours au même.
+          const reste = C.retirerCompte(deepCopy(data.accounts), a.id), ids = new Set(lignes.filter(x => !x.virement).map(x => x.id));
+          const ou = n ? [...new Set(C.cashMovements({ ...data, accounts: reste }, company(), {}, null).filter(x => ids.has(x.id)).map(x => (reste.find(y => y.id === x.accountId) || {}).name).filter(Boolean))] : [];
+          const phraseMv = n ? ` ${pl(n, 'mouvement')} y ${n > 1 ? 'sont rattachés : ils basculeront' : 'est rattaché : il basculera'} sur ${ou.length ? ou.map(x => `« ${x} »`).join(' et ') : 'aucun compte'}.` : '';
           const phraseVir = vir ? ` ${vir > 1 ? `${vir} virements avec tes autres comptes resteront sur ces comptes` : 'Un virement avec un autre de tes comptes restera sur cet autre compte'} : ${vir > 1 ? 'leur' : 'sa'} contrepartie passera au compte d'attente (471), où ton comptable la verra.` : '';
           if (!await confirmDialog(`Supprimer « ${a.name} » ?${phraseMv}${phraseVir}`)) return;
           forget('accounts', a.id, a.name);
-          data.accounts = data.accounts.filter(x => x.id !== a.id);
-          if (data.accounts.length && !data.accounts.some(x => x.isDefault)) data.accounts[0].isDefault = true;
+          data.accounts = C.retirerCompte(data.accounts, a.id);
           save(true); close(); render();
         };
       });
+  }
+
+  // (1.390.394, M51) Les espèces comptées à la banque : chacune, les deux soldes avant et après, et les deux réponses possibles.
+  // Chaque réponse ÉCRIT le compte sur le règlement : la question ne revient plus, et « Annuler » défait tout.
+  async function rangerLesEspeces(x, done) {
+    const cur = company().currency, n = x.lignes.length;
+    await periodeValideeLue();
+    const validee = dateDansLaPeriodeValidee(x.lignes.map(m => m.date));
+    modal(`<h2>Où sont ces espèces ?</h2>
+      <p class="small">${n > 1 ? `${n} mouvements en espèces ont été notés` : 'Un mouvement en espèces a été noté'} sans dire le compte. SkanFact ${n > 1 ? 'les' : 'le'} compte sur « ${h(x.banque.name)} », alors que « ${h(x.caisse.name)} » existait déjà.</p>
+      <table class="list compact" id="esp-soldes"><thead><tr><th>Compte</th><th class="r">Aujourd'hui</th><th class="r">Remis dans la caisse</th></tr></thead><tbody>
+        <tr><td>${h(x.caisse.name)}</td><td class="r nw">${C.money(x.avant.caisse, cur)}</td><td class="r nw"><strong>${C.money(x.apres.caisse, cur)}</strong></td></tr>
+        <tr><td>${h(x.banque.name)}</td><td class="r nw">${C.money(x.avant.banque, cur)}</td><td class="r nw"><strong>${C.money(x.apres.banque, cur)}</strong></td></tr></tbody></table>
+      <p class="small muted mt">Compte ton tiroir et regarde ton relevé : ils te disent quelle colonne est la bonne.</p>
+      <div class="scroll-x esp-liste"><table class="list compact" id="esp-lignes"><tbody>${x.lignes.slice(0, 200).map(m => `<tr><td class="nw">${C.fmtDate(m.date)}</td><td>${h(m.label)}${m.party ? `<div class="small muted">${h(m.party)}</div>` : ''}</td><td class="r nw">${moneySigne(m.amount, cur)}</td></tr>`).join('')}</tbody></table></div>
+      ${n > 200 ? `<p class="small muted">… et ${n - 200} autres, comptés dans les soldes.</p>` : ''}
+      ${x.figes ? `<p class="small muted" id="esp-figes">${pl(x.figes, 'autre')} ${x.figes > 1 ? 'sont' : 'est'} dans un mois clôturé : ${x.figes > 1 ? 'ils ne bougent' : 'il ne bouge'} pas.</p>` : ''}
+      ${validee ? `<p class="cab-valide" id="esp-valide">${lfIc('aide', 15)}<span>Une partie tombe dans la période que ton cabinet a validée (jusqu'au ${h(C.fmtDate(valideCabinet.jusqua))}) : chez lui, la correction s'écrira au ${h(C.fmtDate(premierJourOuvert()))}, le premier jour encore ouvert.</span></p>` : ''}
+      <div class="modal-actions"><button class="btn" data-close style="margin-inline-end:auto">Plus tard</button><button class="btn" id="esp-banque">${n > 1 ? 'Elles sont' : 'Il est'} bien à la banque</button><button class="btn btn-primary" id="esp-caisse">${n > 1 ? 'Les remettre' : 'Le remettre'} dans la caisse</button></div>`,
+    (root, close) => {
+      const ranger = (compte, dit) => {
+        const poser = compteDe => { const par = C.porteursDesMouvements(data); x.lignes.forEach(m => { const p = par.get(m.id); if (p) p.accountId = compteDe(m.id); }); save(true); done(); };
+        const par0 = C.porteursDesMouvements(data), avant = new Map(x.lignes.map(m => [m.id, (par0.get(m.id) || {}).accountId || '']));
+        close(); poser(() => compte.id);
+        toastUndo(dit, () => poser(id => avant.get(id)));
+      };
+      $('#esp-caisse', root).onclick = () => ranger(x.caisse, `${pl(n, 'mouvement')} remis dans « ${x.caisse.name} »`);
+      $('#esp-banque', root).onclick = () => ranger(x.banque, `${pl(n, 'mouvement')} ${n > 1 ? 'gardés' : 'gardé'} sur « ${x.banque.name} »`);
+    });
   }
 
   // (1.266.0) `preset` : un mouvement neuf qui naît déjà sur un compte (le menu ⋯ d'un compte de la Trésorerie).
   function movementForm(mv, done, preset) {
     // (plateforme) 1.134.0 — le refus arrive à l'ouverture, avant la saisie.
     if (!mv && licenceBlock('Créer un mouvement de trésorerie', 'pilotage')) return;
-    const m = mv || { id: C.uid(), date: C.today(), kind: 'autre-sortie', amount: 0, accountId: (data.accounts.find(a => a.isDefault) || data.accounts[0] || {}).id || '', label: '', reference: '', method: 'virement', ...(preset || {}) };
+    const m = mv || { id: C.uid(), date: C.today(), kind: 'autre-sortie', amount: 0, accountId: C.compteAEcrire(data, '', 'virement') || (data.accounts[0] || {}).id || '', label: '', reference: '', method: 'virement', ...(preset || {}) };
     // Les justificatifs d'un mouvement libre (10.14.1, S-04) : la quittance d'un loyer payé sans
     // facture, l'avis d'imposition, le relevé qui prouve des frais bancaires. Un mouvement sans facture
     // n'a QUE ce fichier pour se justifier — et il part dans le paquet du comptable. Sur un mouvement
@@ -2361,6 +2388,8 @@
       perte: 'Ce que tu viens de saisir dans cette fenêtre ne sera pas enregistré.'
     };
     const paieIci = (data.payslips || []).length > 0;
+    // (1.390.394) Le compte où ce mouvement est tombé : un ancien, sans compte écrit, s'ouvrait sur le premier de la liste.
+    const compteDuMv = x => (x.kind === 'virement' ? (C.virementCotes(data, x) || {}).depart : C.compteTombe(data, x)) || '';
     modal(`<h2>${mv ? 'Modifier le mouvement' : 'Nouveau mouvement'}</h2>
       <p class="small muted">Ce qui n'a ni facture ni achat : salaires, impôts, frais bancaires, apport, retrait${data.accounts.length > 1 ? ', virement entre tes comptes' : ''}. Les encaissements clients et les règlements fournisseurs n'ont <b>pas</b> à être saisis ici — ils remontent tout seuls.</p>
       <form id="mf2" class="grid-2">
@@ -2374,7 +2403,7 @@
           .sort((x, y) => paieIci ? (x[0] === 'salaire' && y[0] !== 'virement') - (y[0] === 'salaire' && x[0] !== 'virement') : 0)
           .map(([v, l, s]) => `<option value="${v}" ${m.kind === v ? 'selected' : ''}>${v === 'virement' ? '⇄' : s > 0 ? '↑' : '↓'} ${l}</option>`).join('')}</select></label>
         ${obligatoire(field(lbl(`Montant (${h(C.normCurrency(company().currency))})`, 'tre.moveAmount'), 'amount', Math.abs(m.amount) || 0, 'number', 'step="0.001" min="0" class="num"'))}
-        <label class="field">${lbl('<span class="mf-compte-t">Compte</span>', 'tre.moveAccount')}<select name="accountId">${data.accounts.map(a => `<option value="${a.id}" ${m.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('<span class="mf-compte-t">Compte</span>', 'tre.moveAccount')}<select name="accountId">${data.accounts.map(a => `<option value="${a.id}" ${compteDuMv(m) === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         ${/* (1.357.7, bout en bout 16) Une échéance d'emprunt porte ses intérêts : une charge, le reste diminue la dette. La
            rangée n'existe que pour cette nature, juste sous le montant qu'elle partage. */''}
         ${field(lbl(`Dont intérêts (${h(C.normCurrency(company().currency))})`, 'tre.moveInterets'), 'interets', Number(m.interets) > 0 ? Number(m.interets) : '', 'number', 'step="0.001" min="0" class="num" placeholder="0,000"').replace('<label class="field"', `<label class="field" id="mf-int" ${m.kind === 'emprunt' ? '' : 'hidden'}`)}
@@ -2474,7 +2503,7 @@
         // (1.304.0) Daté dans la période que le cabinet a validée : la phrase pendant la saisie, comme le paiement d'une facture.
         // Rouvert sans rien changer de ce qui s'écrit chez lui (date, nature, montant, compte, contrepartie, compte qui reçoit),
         // rien : un libellé ou une référence ne change pas ses livres.
-        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, x.accountId || '', x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '', x.kind === 'virement' ? '' : x.tiersId || '']);
+        const empreinteMv = x => JSON.stringify([x.date, x.kind, Math.abs(Number(x.amount)) || 0, compteDuMv(x), x.kind === 'virement' ? '' : String(x.compte || '').trim(), x.kind === 'virement' ? x.versAccountId || '' : '', x.kind === 'virement' ? '' : x.tiersId || '']);
         const valideDuMouvement = (v, quandLu) => (!mv || empreinteMv(v) !== empreinteMv(mv) ? dateDansLaPeriodeValidee([v.date, mv && mv.date], quandLu) : '');
         const majValideM = () => { const v = formValues($('#mf2', root)); majAvertValide($('#mf-valide', root), valideDuMouvement(v, majValideM), v.date, { sujet: 'Ce mouvement', fem: false, neuve: !mv, geste: 'En l\'enregistrant' }); };
         $('#mf2', root).addEventListener('input', majValideM);
@@ -2661,6 +2690,10 @@
     const sansCaisse = especesSansCaisse();
     const nbEspBq = sansCaisse ? C.cashMovements(data, company(), { from: `${s.year}-01-01`, to: `${s.year}-12-31` }, null).filter(x => /^esp[eè]ces$/i.test(String(x.method || ''))).length : 0;
     const bandeauEsp = nbEspBq ? `<div class="bandeau ambre" id="tr-sans-caisse" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${h(pl(nbEspBq, 'mouvement'))} en espèces ${nbEspBq > 1 ? 'sont comptés' : 'est compté'} sur « ${h(sansCaisse)} »</b><span>Tu n'as pas de caisse : ce que tu paies ou encaisses en espèces sort de ce compte ou y entre. Crée ta caisse : les espèces suivantes y entreront.</span></span><button class="btn btn-sm" id="tr-creer-caisse">Créer ma caisse</button></div>` : '';
+    // (1.390.394, M51) Des espèces sans compte écrit, comptées à la banque alors qu'une caisse existait (`C.especesALaBanque`) :
+    // la page le dit et montre les deux soldes, avant et après ; la personne décide, rien ne se range tout seul.
+    const espBq = peutComptes() && !enLecture('documents') ? C.especesALaBanque(data, company(), t0) : null;
+    const bandeauRanger = espBq ? `<div class="bandeau ambre" id="tr-especes-banque" role="status">${lfIc('alerte', 18, 2)}<span class="txt"><b>${h(pl(espBq.lignes.length, 'mouvement'))} en espèces ${espBq.lignes.length > 1 ? 'sont comptés' : 'est compté'} sur « ${h(espBq.banque.name)} », pas dans « ${h(espBq.caisse.name)} »</b><span>${espBq.lignes.length > 1 ? 'Leur compte n\'était pas écrit' : 'Son compte n\'était pas écrit'}. Remis dans la caisse, elle passerait de ${h(C.money(espBq.avant.caisse, cur))} à ${h(C.money(espBq.apres.caisse, cur))} ; ton disponible en tout ne change pas.</span></span><button class="btn btn-sm" id="tr-especes-voir">Voir et décider…</button></div>` : '';
     // (1.266.0) UN bouton principal : l'étape suivante, calculée. Voir le trou s'il y en a un ; sinon relancer ce qui est
     // déjà dû ; sinon pointer le relevé ; quand tout est en ordre, noter un mouvement.
     const premierAPointer = (recos.find(x => x.r.moves.some(m => !m.reconciled)) || {}).a;
@@ -2673,7 +2706,7 @@
     $('#view').innerHTML = `
       <div class="page-head lf-tete"><div class="titre"><div class="chemin"><a href="#/dashboard">Accueil</a>${ICONE_CHEVRON}<span>Trésorerie</span></div><h1>Trésorerie</h1><p class="sous">Ce que tu as, ce qui va rentrer et sortir, et ton relevé pointé</p></div>
         <div class="actions"><button class="btn" id="new-acc">${lfIc('croix', 15, 2.4)} Compte</button><button class="btn${principalT ? '' : ' btn-primary'}" id="new-move">${lfIc('croix', 15, 2.4)} Mouvement</button>${principalT ? `<button class="btn btn-primary" id="${principalT.id}">${lfIc(principalT.ic, 15, 2.2)} ${h(principalT.l)}</button>` : ''}</div></div>
-      ${bandeauT}${bandeauEsp}${bandeauSansPaie('ces soldes et cette prévision', true)}
+      ${bandeauT}${bandeauEsp}${bandeauRanger}${bandeauSansPaie('ces soldes et cette prévision', true)}
       <div class="lf mg tr">
         <div class="cf-carte mg-resume" id="tr-resume">
           ${chiffreT('Disponible aujourd\'hui', montantU(pos0.total, cur), pl(pos0.accounts.length, 'compte'), pos0.total < seuilT ? 'rouge' : '', 'tre.total')}
@@ -2686,6 +2719,7 @@
         <div class="cf-carte"><div class="cf-onglet" id="t-body"></div></div></div>`;
     if ($('#tr-voir-trou')) $('#tr-voir-trou').onclick = () => { s.tab = 'prevision'; render(true); };
     if ($('#tr-creer-caisse')) $('#tr-creer-caisse').onclick = () => accountForm(null, () => render(), CAISSE_NEUVE());
+    if ($('#tr-especes-voir')) $('#tr-especes-voir').onclick = () => rangerLesEspeces(espBq, () => render(true));
     if ($('#tr-relancer')) $('#tr-relancer').onclick = () => navigate('#/relances');
     if ($('#tr-pointer')) $('#tr-pointer').onclick = () => { if (premierAPointer) s.account = premierAPointer.id; s.tab = 'rapprochement'; render(true); };
 
@@ -2703,7 +2737,7 @@
       if (!src) return;
       const quand = e.occurrence || e.date;
       movementForm(null, () => render(true), {
-        kind: src.kind, amount: Math.abs(Number(src.amount) || 0), accountId: src.accountId, label: src.label || '', method: src.method || 'virement',
+        kind: src.kind, amount: Math.abs(Number(src.amount) || 0), accountId: C.compteTombe(data, src), label: src.label || '', method: src.method || 'virement',
         compte: src.compte || '', ...(Number(src.interets) > 0 ? { interets: src.interets } : {}), date: quand > C.today() ? C.today() : quand, repeteDe: src.id, occurrence: quand });
     };
 
@@ -3224,7 +3258,7 @@
     }
 
     function drawReco() {
-      const accId = s.account || (data.accounts.find(a => a.isDefault) || data.accounts[0]).id;
+      const accId = s.account || C.compteAEcrire(data, '', 'virement') || data.accounts[0].id;
       // (1.357.6) Une caisse se compte : son écran est celui du tiroir.
       { const accC = data.accounts.find(a => a.id === accId); if (C.seCompte(accC)) return drawComptage(accC); }
       const r = C.reconciliation(data, company(), accId, C.today());
@@ -3344,29 +3378,7 @@
       // Pointer un mouvement : le drapeau vit sur le paiement d'origine, pas sur une copie.
       // La ligne quitte l'écran à l'instant du clic : au moment où on comprend qu'on s'est trompé,
       // il n'y a plus rien sous le doigt. D'où « Annuler » (7.12.0), en plus du panneau du dessous.
-      const porteur = id => {
-        let hit = null;
-        data.documents.forEach(d => (d.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        data.purchases.forEach(pu => (pu.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        (data.ventesAvant || []).forEach(v => (v.payments || []).forEach(p => { if (p.id === id) hit = p; }));
-        data.movements.forEach(m => { if (m.id === id) hit = m; });
-        // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
-        // reçoit : son drapeau est `reconciledVers`, jamais celui du départ — sinon pointer la caisse
-        // pointait aussi la banque, et le relevé de la banque tombait juste sur une ligne jamais vue.
-        if (!hit && id.endsWith('~vers')) {
-          const mv = data.movements.find(m => m.id + '~vers' === id);
-          if (mv) hit = { get reconciled() { return !!mv.reconciledVers; }, set reconciled(x) { mv.reconciledVers = x; } };
-        }
-        // 10.14.0 : un salaire payé (« pay-… ») et une avance versée (« av-… ») portent leur drapeau
-        // sur le bulletin et sur l'avance. Sans ces deux lignes, leur case acceptait le clic et ne
-        // pointait rien : le rapprochement d'un mois de paie ne tombait jamais juste.
-        if (!hit && id.startsWith('pay-')) hit = data.payslips.find(sl => 'pay-' + sl.id === id) || null;
-        if (!hit && id.startsWith('av-')) hit = data.advances.find(a => 'av-' + a.id === id) || null;
-        if (!hit && id.startsWith('soc-')) hit = (data.socialFilings || []).find(f => 'soc-' + f.id === id) || null;
-        // (plateforme) 1.230.0 — le versement d'une saisie sur salaire porte son drapeau sur lui-même.
-        if (!hit && id.startsWith('sai-')) (data.employees || []).forEach(e => (e.saisies || []).forEach(x => (x.versements || []).forEach(v => { if (`sai-${x.id}-${v.id}` === id) hit = v; })));
-        return hit;
-      };
+      const porteur = id => C.porteursDesMouvements(data).get(id) || null;
       $$('[data-rec]').forEach(cb => cb.onchange = () => {
         const id = cb.dataset.rec;
         const hit = porteur(id);
@@ -3451,9 +3463,10 @@
             // La commission est un mouvement neuf : les mêmes portes qu'un mouvement saisi à la main, AVANT de pointer quoi que ce soit.
             if (frais.length && licenceBlock('Créer un mouvement de trésorerie', 'pilotage')) return;
             if (frais.length && closedBlock(frais.map(x => x.ligne.date), 'La commission de la banque')) return;
-            const avant = l.map(m => { const hit = porteur(m.id); return hit ? { id: m.id, v: !!hit.reconciled } : null; }).filter(Boolean);
+            const par = C.porteursDesMouvements(data);
+            const avant = l.map(m => { const hit = par.get(m.id); return hit ? { id: m.id, v: !!hit.reconciled } : null; }).filter(Boolean);
             const soldeAvant = acc.statementBalance;
-            avant.forEach(x => { const hit = porteur(x.id); if (hit) hit.reconciled = true; });
+            avant.forEach(x => { par.get(x.id).reconciled = true; });
             const nes = frais.map(x => ({ id: C.uid(), date: x.ligne.date, kind: 'banque', amount: C.round3(x.commission), accountId: accId,
               label: `Commission carte — ${x.ligne.libelle || C.fmtDate(x.ligne.date)}`.slice(0, 200), reference: x.ligne.reference || '', method: 'autre', reconciled: true }));
             data.movements.push(...nes);
@@ -3461,7 +3474,8 @@
             save(true); close(); render(true);   // les compteurs de l'en-tête (« à pointer ») bougent aussi
             const dit = avant.length ? `${pl(avant.length, 'mouvement pointé', 'mouvements pointés')} depuis le relevé` : 'Solde du relevé recopié';
             toastUndo(nes.length ? `${dit}, ${pl(nes.length, 'commission enregistrée', 'commissions enregistrées')} en frais bancaires` : dit, () => {
-              avant.forEach(x => { const hit = porteur(x.id); if (hit) hit.reconciled = x.v; });
+              const la = C.porteursDesMouvements(data);
+              avant.forEach(x => { const hit = la.get(x.id); if (hit) hit.reconciled = x.v; });
               const ids = new Set(nes.map(m => m.id));
               data.movements = data.movements.filter(m => !ids.has(m.id));
               acc.statementBalance = soldeAvant; save(true); render(true);

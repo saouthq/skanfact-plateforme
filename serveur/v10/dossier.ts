@@ -26,7 +26,7 @@ import { controlerCommandes, controlerEncours, controlerReceptions, controlerRem
 import { archiveVisible, coutsGardes, marqueEcrivable, mesRoles, permet, verifierEcriture, voitLesCouts } from './droits.ts';
 import { suivreAchats } from './achats.ts';
 import { suivreIdentite } from './identite.ts';
-import { garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
+import { ecrireLesComptesDeLaPaie, garderLaCloture, garderLesBulletins, suivrePaie } from './paie.ts';
 import { garderLaNumerotation, reprendreAvantEmission, SERIE_V10 } from './numerotation.ts';
 import { archiveSansIdentite, ribGarde } from '../paie/identite.ts';
 import { planChange } from '../compta/suivre.ts';
@@ -322,6 +322,8 @@ export async function appliquer(tx: Transaction, entreprise: string, utilisateur
     }
     // (1.390.222) Qui ne voit pas les coûts ne les écrit pas : il les a reçus sans (droits.ts, `sansCouts`), et ce qu'il
     // renvoie garde ceux du serveur.
+    // (1.390.394) Le compte d'un salaire payé, de même : qui ne lit pas les comptes, le serveur l'écrit pour lui.
+    if (!permet(roles, 'tresorerie.comptes.voir', false)) await ecrireLesComptesDeLaPaie(tx, entreprise, changements, actuels);
     if (!voitLesCouts(roles)) for (const c of changements) c.contenu = coutsGardes(c.collection, c.cle, actuels.get(`${c.collection}/${c.cle}`)?.contenu, c.contenu);
   }
   // (1.266.7 ; 16 § 10.1, point 13) Le RIB qu'un cabinet n'a pas lu (il le reçoit masqué), il ne l'écrit pas : la fiche

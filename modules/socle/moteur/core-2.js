@@ -368,7 +368,7 @@
     if (montant > reste + 0.0005) return { refus: `Le montant reçu (${money(montant)}) dépasse ce qui reste à encaisser (${money(reste)}).` };
     if (date > (todayIso || today())) return { refus: 'La date du règlement est à venir : un encaissement se note le jour où l\'argent arrive.' };
     if (v.date && date < v.date) return { refus: `La date du règlement est avant celle de la facture (${fmtDate(v.date)}).` };
-    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: (r && r.accountId) || '' };
+    const p = { id: uid(), date, amount: montant, method: String((r && r.method) || 'especes'), reference: String((r && r.reference) || '').trim(), accountId: compteAEcrire(data, r && r.accountId, (r && r.method) || 'especes') };
     v.payments = (v.payments || []).concat([p]);
     v.reste = round3(reste - montant);
     if (v.reste <= 0.0005) { v.reste = 0; v.paye = true; v.payeLe = date; }
@@ -881,7 +881,7 @@
     if (!m || m.kind !== 'virement') return null;
     const comptes = (data && data.accounts) || [];
     const existe = id => !!id && comptes.some(a => a.id === id);
-    const defaut = comptes.find(a => a.isDefault) || comptes[0];
+    const defaut = compteDesSansNom(comptes);
     const vers = existe(String(m.versAccountId || '')) ? String(m.versAccountId) : '';
     let depart = existe(m.accountId) ? m.accountId : '';
     // Sans départ connu : le compte par défaut quand le départ n'a jamais été choisi, ou quand
@@ -924,10 +924,93 @@
   // une caisse, et sans un tel compte ils restent sans compte (à la banque dans les écritures, le mode décide). Sans mode
   // connu, rien ne change. La MÊME règle sert la Trésorerie, les écritures et le serveur (`compteDeTresorerie`, plan.ts).
   const modeEspeces = m => m === 'espèces' || m === 'especes' || m === 'Espèces';
+  // (1.390.394, M51) Un flux sans compte reste où il est tombé : le compte par défaut du moment décidait, et le changer (ou
+  // créer une banque, qui prenait la place de la caisse) déplaçait d'un coup les espèces des mois passés, et leurs écritures.
+  // `sansCompte` marque le compte qui portait ces flux quand un autre est devenu le compte par défaut
+  // (`poserCompteParDefaut`) : c'est lui qui les garde. Le serveur suit la même règle (`compteDesSansNom`, plan.ts).
+  const compteDesSansNom = comptes => comptes.find(a => a.sansCompte) || comptes.find(a => a.isDefault) || comptes[0];
   function compteSansNom(comptes, method) {
-    const defaut = comptes.find(a => a.isDefault) || comptes[0];
+    const defaut = compteDesSansNom(comptes);
     if (!defaut || defaut.kind !== 'caisse' || !method || modeEspeces(method)) return defaut;
     return comptes.find(a => a.kind !== 'caisse');
+  }
+  function poserCompteParDefaut(comptes, id) {
+    const porteur = compteDesSansNom(comptes);
+    if (porteur && porteur.id !== id) porteur.sansCompte = true;
+    comptes.forEach(a => { a.isDefault = a.id === id; });
+  }
+  // La liste sans un compte supprimé. Il en faut toujours un par défaut ; et si celui qui s'en va était la caisse qui portait
+  // les flux sans compte, leurs virements (déjà au premier compte qui n'est pas une caisse) y restent.
+  function retirerCompte(comptes, id) {
+    const reste = comptes.filter(a => a.id !== id), porteur = compteDesSansNom(comptes);
+    if (reste.length && !reste.some(a => a.isDefault)) reste[0].isDefault = true;
+    if (porteur && porteur.id === id && porteur.kind === 'caisse') {
+      const banque = reste.find(a => a.kind !== 'caisse');
+      if (banque && !banque.isDefault) banque.sansCompte = true;
+    }
+    return reste;
+  }
+  // Le compte qu'un règlement ENREGISTRÉ écrit : celui qu'on a choisi, sinon celui où son mode le fait tomber aujourd'hui (des
+  // espèces dans la caisse quand il y en a une, jamais à la banque toutes seules ; le reste à la banque). '' quand aucun compte
+  // ne peut le recevoir (un virement noté avant d'avoir une banque).
+  function compteAEcrire(data, accountId, method) {
+    const comptes = (data && data.accounts) || [];
+    if (accountId && (accountId === POCHE || comptes.some(a => a.id === accountId))) return accountId;
+    const defaut = comptes.find(a => a.isDefault) || comptes[0] || {};
+    if (!method) return defaut.id || '';
+    const c = comptesDeCaisse(data);
+    return modeEspeces(method) ? c.especes || defaut.id || '' : c.banque || '';
+  }
+  // Celui où un règlement déjà rangé est tombé : le compte écrit, sinon la règle de la Trésorerie.
+  function compteTombe(data, p) {
+    const comptes = (data && data.accounts) || [], id = (p && p.accountId) || '';
+    if (id && (id === POCHE || comptes.some(a => a.id === id))) return id;
+    return (compteSansNom(comptes, p && p.method) || {}).id || '';
+  }
+  // Ce qui porte chaque ligne de la Trésorerie, par l'identifiant que `cashMovements` lui donne : le règlement, le bulletin,
+  // l'avance… Son compte et son pointage (`reconciled`) s'écrivent là. Une seule lecture du dossier pour toutes les lignes.
+  function porteursDesMouvements(data) {
+    const par = new Map(), regle = l => (l || []).forEach(d => (d.payments || []).forEach(p => par.set(p.id, p)));
+    // 10.14.0 : un salaire payé (« pay-… ») et une avance versée (« av-… ») portent leur drapeau
+    // sur le bulletin et sur l'avance. Sans ces deux lignes, leur case acceptait le clic et ne
+    // pointait rien : le rapprochement d'un mois de paie ne tombait jamais juste.
+    (data.payslips || []).forEach(sl => par.set('pay-' + sl.id, sl));
+    (data.advances || []).forEach(a => par.set('av-' + a.id, a));
+    (data.socialFilings || []).forEach(f => par.set('soc-' + f.id, f));
+    // (plateforme) 1.230.0 — le versement d'une saisie sur salaire porte son drapeau sur lui-même.
+    (data.employees || []).forEach(e => (Array.isArray(e.saisies) ? e.saisies : []).forEach(x => (x.versements || []).forEach(v => par.set(`sai-${x.id}-${v.id}`, v))));
+    regle(data.documents); regle(data.purchases); regle(data.ventesAvant);
+    (data.movements || []).forEach(m => {
+      par.set(m.id, m);
+      // L'ARRIVÉE d'un virement entre deux comptes (10.14.0) se pointe sur le relevé du compte qui
+      // reçoit : son drapeau est `reconciledVers`, jamais celui du départ — sinon pointer la caisse
+      // pointait aussi la banque, et le relevé de la banque tombait juste sur une ligne jamais vue.
+      if (m.kind === 'virement') par.set(m.id + '~vers', { get reconciled() { return !!m.reconciledVers; }, set reconciled(x) { m.reconciledVers = x; } });
+    });
+    return par;
+  }
+  // (1.390.394, M51) Les espèces sans compte écrit que la Trésorerie range à la banque alors qu'une caisse existait déjà ce
+  // jour-là (la caisse avait son solde de départ), avec les deux soldes d'aujourd'hui et ce qu'ils seraient, remises dans la
+  // caisse. Ce qui est clôturé ne bouge pas (`figes`, comptés à part) ; ce qui est pointé sur le relevé est bien à la banque.
+  // null quand il n'y a rien à dire. Rien ne se corrige ici : la page le propose, la personne décide.
+  function especesALaBanque(data, company, todayIso) {
+    const t = todayIso || today(), comptes = (data && data.accounts) || [], clos = closedUntil(data);
+    const caisse = comptes.find(a => a.id === comptesDeCaisse(data).especes);
+    if (!caisse) return null;
+    const par = porteursDesMouvements(data);
+    const lignes = cashMovements(data, company, { from: caisse.openingDate || '', to: '9999-12-31' }, null).filter(m => {
+      if (!modeEspeces(m.method) || m.reconciled || m.virement) return false;
+      const ou = comptes.find(a => a.id === m.accountId), p = ou && ou.kind !== 'caisse' ? par.get(m.id) : null;
+      return !!p && !(p.accountId && comptes.some(a => a.id === p.accountId));
+    });
+    const deplacees = lignes.filter(m => !(clos && m.date <= clos));
+    if (!deplacees.length) return null;
+    const banque = comptes.find(a => a.id === deplacees[0].accountId), parmi = deplacees.filter(m => m.accountId === banque.id);
+    const somme = de => round3(parmi.filter(m => m.date <= t && (!de.openingDate || m.date >= de.openingDate)).reduce((s, m) => s + m.amount, 0));
+    const solde = a => accountBalance(data, company, a.id, t).balance;
+    return { lignes: parmi, figes: lignes.length - deplacees.length, caisse, banque,
+      avant: { caisse: solde(caisse), banque: solde(banque) },
+      apres: { caisse: round3(solde(caisse) + somme(caisse)), banque: round3(solde(banque) - somme(banque)) } };
   }
   // (1.357.7, bout en bout 16) Le compte de trésorerie d'un flux daté AVANT son solde de départ : ce flux y est déjà compris.
   // La Trésorerie ne le compte pas (`accountBalance` part du solde de départ), les écritures non plus (`journalDeCompte`) ;
@@ -8717,7 +8800,7 @@
     STATUTS_COMMANDE_FOURNISSEUR, numeroSuivant, suiviCommandeFournisseur, montantResteCommandeFournisseur, statutCommandeFournisseur, receptionDeCommande, receptionsAFacturer, lignesAchatDeReceptions, copieLigneAchat, ecartsAchatReceptions, demandesDuGroupe, comparerDemandes, commandesFournisseurEnRetard, montantCommandeFournisseur, encoursClient, depassementEncours,
     PURCHASE_KINDS, PURCHASE_LIES, piecesLieesAchat, LINE_DESTINATIONS, DEFAULT_EXPENSE_CATEGORIES, PURCHASE_STATUSES, expenseCategories,
     vatReturn, vatChain, declarationsDuCabinet, paiementTvaDe, POCHE, estPoche, avancesDuGerant, reportTvaDebut, DEFAULT_FISCAL_DEADLINES, fiscalDeadlines, nextDeadline, upcomingFiscal, tvaEchue, versementDuMois, salairesDus, calendrierFiscal, dateLimiteSociale, dateLimiteDeclarationSociale, fiscalFilingId, fiscalDone, echeanceSociale, socialesDeposees, simpleResult,
-    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
+    ACCOUNT_KINDS, MOVE_KINDS, interetsDeLEcheance, virementCotes, tauxDuReglement, montantRegle, ecartDuReglement, compteDepuisFiche, compteSansNom, poserCompteParDefaut, retirerCompte, compteAEcrire, compteTombe, porteursDesMouvements, especesALaBanque, compteAvantDepart, cashMovements, mouvementsSansNoms, accountBalance, cashPosition, cashForecast, semainesTreso, delaiClient, portefeuilleEffets, natureDuReleve, apparierReleve, reconciliation,
     lineCost, figerCouts, documentMargin, MODES_PRIX, ARRONDIS_PRIX, calculPrix, marginBy, PROJECT_STATUSES, projectMargin, projectList, avancementAffaire, etatDesChantiers, suiviAffaire, quantitesSortiesPourAffaire, achatDansAffaire, affaireDeLigne, partageEntreAffaires, coutAchatPourAffaire, coutHoraire, heuresDeLAffaire, margeMoisParMois, affaireHtml, recurringProfitability, piecesDuContrat, contratSuivi,
     DEFAULT_FIXED_CATEGORIES, isFixedCategory, breakEven,
     DEFAULT_ASSET_CLASSES, assetClassLabel, assetClassYears, days360, assetSchedule, assetYear,

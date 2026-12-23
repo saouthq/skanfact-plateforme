@@ -2553,7 +2553,8 @@
     if (a) return a.name || 'Compte';
     // (1.353.0) Le compte que la Trésorerie retient (`C.compteSansNom`) : un virement sans compte n'est pas « Caisse (par défaut) ».
     const d = C.compteSansNom(cptes, method);
-    return d ? (d.name || 'Compte') + ' (par défaut)' : '—';
+    // (1.390.394) Il l'a gardé quand un autre est devenu le compte par défaut : il ne porte plus ce mot.
+    return d ? (d.name || 'Compte') + (d.isDefault ? ' (par défaut)' : '') : '—';
   }
   // Numéro que recevrait le document à l'émission, sans consommer le compteur
   function peekNumber(type, date) { return C.nextNumber({ documents: data.documents, counters: { ...data.counters } }, type, date); }
@@ -2992,7 +2993,7 @@
   const especesSansCaisse = () => {
     const cptes = (data.accounts || []).filter(a => !a.archived);
     if (!cptes.length || cptes.some(a => a.kind === 'caisse')) return '';
-    const d = C.compteSansNom(cptes, 'especes');
+    const d = cptes.find(a => a.id === C.compteAEcrire(data, '', 'especes'));
     return d ? (d.name || 'ton compte') : '';
   };
   // (1.390.284) Une échéance de TVA dont le cabinet a déposé la période (le mois d'avant l'échéance) : l'accueil ne la
@@ -11606,7 +11607,8 @@
     const cptes = data.accounts || [];
     const poche = !!(opts && opts.poche);
     if (cptes.length < 2 && !poche) return '';
-    const defaut = (cptes.find(a => a.isDefault) || cptes[0] || {}).id || '';
+    // (1.390.394) Une caisse peut être le compte par défaut : le champ part de la banque, le mode choisit ensuite.
+    const defaut = C.compteAEcrire(data, '', 'virement') || (cptes[0] || {}).id || '';
     const sel = valeur || defaut;
     const lesComptes = cptes.length ? cptes.map(a => `<option value="${h(a.id)}" ${a.id === sel ? 'selected' : ''}>${h(a.name || 'Compte')}</option>`).join('')
       : '<option value="">La banque ou la caisse</option>';
@@ -11675,7 +11677,7 @@
       especes(mode);
       if (touche) return;
       const id = C.compteDuMode(data, mode);
-      // « — le compte par défaut — » (le bulletin, l'avance) dit déjà la banque : on ne le remplace pas par son nom.
+      // « — selon le mode — » (le bulletin) dit déjà la banque : on ne le remplace pas par son nom.
       if (sel.value === '' && id === C.comptesDeCaisse(data).banque) return;
       if (id && [...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; form.dispatchEvent(new Event('change', { bubbles: true })); }
     };
@@ -11850,7 +11852,7 @@
     // paiement rouvert qu'on ne change pas (date, montant, mode, compte) ne dit rien.
     const valideDuPaiement = (v, quandLu) => {
       const nouvelle = (rend ? '' : echeanceEffet(v)) || v.date;
-      const change = !p0 || nouvelle !== p0.date || Math.abs((Number(v.amount) || 0) - Math.abs(Number(p0.amount) || 0)) > 0.0005 || v.method !== p0.method || (v.accountId || '') !== (p0.accountId || '');
+      const change = !p0 || nouvelle !== p0.date || Math.abs((Number(v.amount) || 0) - Math.abs(Number(p0.amount) || 0)) > 0.0005 || v.method !== p0.method || C.compteTombe(data, v) !== C.compteTombe(data, p0);
       return { nouvelle, d: change ? dateDansLaPeriodeValidee([nouvelle, p0 && p0.date], quandLu) : '' };
     };
     const sujetPaiement = { sujet: rend ? 'Ce remboursement' : 'Ce paiement', fem: false, neuve: !p0, geste: 'En l\'enregistrant' };
@@ -11859,7 +11861,7 @@
       <form id="pf2" class="pf-charte" data-devise="${h(cur)}">
         <div class="pf-montant"><label class="field">${lbl(rend ? 'Montant rendu' : 'Montant reçu', 'ed.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(p0 ? Math.abs(Number(p0.amount) || 0) : (rend ? aRendre : montantPropose), null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span>${h(cur)}</span></span></label>
           ${!rend && !p0 ? '<span class="choix-t pf-vite"><button type="button" data-vite="tout" class="on">Tout le reste</button><button type="button" data-vite="partie">Une partie…</button></span>' : ''}</div>
-        ${rangeeDateCompteTaux(inv, p0, 'ed.payRate', dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', p0 ? (p0.effet && p0.effet.recuLe) || p0.date : jourPropose, { obligatoire: true }), accountFieldHtml(p0 && p0.accountId))}
+        ${rangeeDateCompteTaux(inv, p0, 'ed.payRate', dateFieldHtml(lbl('<span data-mot-date>Date</span>', 'ed.payDate'), 'date', p0 ? (p0.effet && p0.effet.recuLe) || p0.date : jourPropose, { obligatoire: true }), accountFieldHtml(p0 && C.compteTombe(data, p0)))}
         <div class="choix-t pf-modes" role="group" aria-label="Mode de paiement">${modesP.map(m => `<button type="button" data-mode="${h(m[0])}" class="${m[0] === modeur ? 'on' : ''}">${h(m[1])}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
         <div class="pf-deux"><label class="field">${lbl('Référence', 'ed.payReference')}<input type="text" name="reference" value="${h(p0 ? p0.reference || '' : '')}" placeholder="n° du virement, du chèque…"></label>${rend ? '' : champEffetHtml(p0)}</div>
@@ -11873,7 +11875,7 @@
         ${obligatoire(field(lbl(`${rend ? 'Montant rendu' : 'Montant'} (${h(cur)})`, 'ed.payAmount'), 'amount', p0 ? Math.abs(Number(p0.amount) || 0) : (rend ? aRendre : reste), 'number', 'step="0.001" min="0" class="num"'))}
         ${champTauxReglement(inv, p0, 'ed.payRate')}
         <label class="field">${lbl('Mode', 'ed.payMethod')}<select name="method">${modesP.map(m => `<option value="${m[0]}" ${p0 && p0.method === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></label>
-        ${accountFieldHtml(p0 && p0.accountId)}
+        ${accountFieldHtml(p0 && C.compteTombe(data, p0))}
         ${field(lbl('Référence (n° chèque, virement…)', 'ed.payReference'), 'reference', p0 ? p0.reference || '' : '')}
         ${rend ? '' : champEffetHtml(p0)}
         <label class="field span-2">${lbl('Note', 'ed.payNote')}<input type="text" name="note" value="${h(p0 ? p0.note || '' : '')}"></label>
@@ -11940,7 +11942,9 @@
         }
         const rattache = a => {
           const z = $('#pf-sans-compte', root);
-          if (a && z) z.textContent = `Ce paiement sera rattaché au compte « ${a.name} ».`;
+          // (1.390.394) Le compte que ce paiement écrira : une banque créée ici ne prend pas des espèces à la caisse.
+          const ou = a && (data.accounts || []).find(x => x.id === C.compteAEcrire(data, '', ($('[name=method]', root) || {}).value || ''));
+          if (ou && z) z.textContent = `Ce paiement sera rattaché au compte « ${ou.name} ».`;
         };
         if ($('#pf-compte', root)) $('#pf-compte', root).onclick = () => accountForm(null, rattache, modeleCompte());
         // (1.390.103, revue du 30/11, UXE-1) Des espèces sans aucun compte : la caisse naît d'un geste, et la phrase suit le mode.
@@ -11980,7 +11984,7 @@
         const dvP = valideDuPaiement(v).d;
         inv.payments = inv.payments || [];
         const cible = p0 ? inv.payments.find(x => x.id === p0.id) : null;
-        const champs = { date: ech || v.date, amount: C.round3(rend ? -v.amount : v.amount), method: v.method, accountId: v.accountId || (p0 ? p0.accountId || '' : ''), reference: v.reference || '', note: v.note || '' };
+        const champs = { date: ech || v.date, amount: C.round3(rend ? -v.amount : v.amount), method: v.method, accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || '' : ''), v.method), reference: v.reference || '', note: v.note || '' };
         // 1.390.232 — « déjà au livre » : pas plus que ce que le livre du cabinet porte encore (le serveur le vérifie aussi).
         const caseAuLivre = $('[name=dejaAuLivre]', root);
         if (caseAuLivre && caseAuLivre.checked) {
@@ -12098,7 +12102,7 @@
         const note = `${v.method === 'cheque' ? 'Un chèque' : v.method === 'traite' ? 'Une traite' : v.method === 'virement' ? 'Un virement' : 'Un paiement'} de ${C.money(montant, cur)} pour ${pl(parts.length, 'facture')} : ${parts.map(([d]) => d.number).join(', ')}`;
         for (const [d, m] of parts) {
           const stored = docById(d.id) || d;
-          stored.payments = (stored.payments || []).concat([{ id: C.uid(), date: echE || v.date, amount: m, method: v.method, accountId: v.accountId || '', reference: v.reference || '', note, ...(echE ? { effet: { recuLe: v.date } } : {}) }]);
+          stored.payments = (stored.payments || []).concat([{ id: C.uid(), date: echE || v.date, amount: m, method: v.method, accountId: C.compteAEcrire(data, v.accountId, v.method), reference: v.reference || '', note, ...(echE ? { effet: { recuLe: v.date } } : {}) }]);
         }
         const dvE = dateDansLaPeriodeValidee([v.date]);
         save(true); close();
@@ -12121,7 +12125,7 @@
     const r0 = C.rejetDuPaiement(inv, pay);
     const quoi = pay.method === 'traite' ? 'L\'effet' : pay.method === 'cheque' ? 'Le chèque' : 'Le paiement';
     const reste = C.round3(balance(inv).remaining + (r0 ? 0 : Number(pay.amount) || 0));
-    const compteDuPaiement = () => pay.accountId || (C.cashMovements(data, company()).find(x => x.id === pay.id) || {}).accountId || '';
+    const compteDuPaiement = () => C.compteTombe(data, pay);
     modal(`<h2>${r0 ? `Modifier le rejet · ${h(inv.number)}` : `${h(quoi)} est revenu impayé · ${h(inv.number)}`}</h2>
       <p class="small">${h(methodLabel(pay.method))}${pay.reference ? ` ${h(pay.reference)}` : ''} du ${C.fmtDate(pay.date)} · ${C.money(pay.amount, cur)}</p>
       <form id="rj" class="grid-2">
@@ -12142,7 +12146,7 @@
           if (closedBlock(r0 ? [r0.date, v.date] : v.date, 'Ce rejet')) return;
           if (r0) r0.date = v.date;
           else {
-            inv.payments.push({ id: C.uid(), date: v.date, amount: C.round3(-(Number(pay.amount) || 0)), method: pay.method, accountId: pay.accountId || '',
+            inv.payments.push({ id: C.uid(), date: v.date, amount: C.round3(-(Number(pay.amount) || 0)), method: pay.method, accountId: C.compteTombe(data, pay),
               reference: `Rejet${pay.reference ? ` ${pay.reference}` : ''}`, note: '', rejetDe: pay.id, ...(pay.exchangeRate ? { exchangeRate: pay.exchangeRate } : {}) });
             if (frais > 0.0005) {
               data.movements = data.movements || [];
@@ -20083,7 +20087,7 @@
     // (1.303.0) Le règlement daté dans la période que le cabinet a validée : la même règle que le paiement d'une facture.
     const valideDuReglement = (v, quandLu) => {
       const nouvelle = (rend ? '' : echeanceEffet(v)) || v.date;
-      const change = !r0 || nouvelle !== r0.date || Math.abs((Number(v.amount) || 0) - Math.abs(Number(r0.amount) || 0)) > 0.0005 || v.method !== r0.method || (v.accountId || '') !== (r0.accountId || '');
+      const change = !r0 || nouvelle !== r0.date || Math.abs((Number(v.amount) || 0) - Math.abs(Number(r0.amount) || 0)) > 0.0005 || v.method !== r0.method || C.compteTombe(data, v) !== C.compteTombe(data, r0);
       return { nouvelle, d: change ? dateDansLaPeriodeValidee([nouvelle, r0 && r0.date], quandLu) : '' };
     };
     const sujetReglement = { sujet: rend ? 'Ce remboursement' : 'Ce règlement', fem: false, neuve: !r0, geste: 'En l\'enregistrant' };
@@ -20096,7 +20100,7 @@
       <form id="spf" class="pf-charte" data-devise="${h(cur)}">
         <div class="pf-montant"><label class="field obligatoire">${lbl(rend ? 'Montant reçu' : 'Montant payé', 'buy.payAmount')}<span class="pf-m"><input type="text" inputmode="decimal" data-montant name="amount" value="${h(C.money(r0 ? Math.abs(Number(r0.amount) || 0) : C.round3(rend ? aRecuperer : reste), null, C.decimalsFor(cur)))}" class="num" autocomplete="off"><span>${h(cur)}</span></span></label>
           ${r0 ? '' : '<span class="choix-t pf-vite"><button type="button" data-vite="tout" class="on">Tout le reste</button><button type="button" data-vite="partie">Une partie…</button></span>'}</div>
-        ${rangeeDateCompteTaux(p, r0, 'buy.payRate', dateFieldHtml(lbl(rend ? 'Date du remboursement' : '<span data-mot-date>Date</span>', 'buy.payDate'), 'date', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? r0.accountId || '' : '', { poche: !rend }))}
+        ${rangeeDateCompteTaux(p, r0, 'buy.payRate', dateFieldHtml(lbl(rend ? 'Date du remboursement' : '<span data-mot-date>Date</span>', 'buy.payDate'), 'date', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? C.compteTombe(data, r0) : '', { poche: !rend }))}
         <div class="choix-t pf-modes" role="group" aria-label="Mode de règlement">${C.PAYMENT_METHODS.map(([v, l]) => `<button type="button" data-mode="${h(v)}" class="${v === modeur ? 'on' : ''}">${h(l)}</button>`).join('')}</div>
         <input type="hidden" name="method" value="${h(modeur)}">
         <div class="pf-deux"><label class="field">${lbl('Référence', 'buy.payReference')}<input type="text" name="reference" value="${h(r0 ? r0.reference || '' : '')}" placeholder="${rend ? 'VIR reçu, n° de chèque…' : 'n° du virement, du chèque…'}"></label>
@@ -20171,21 +20175,21 @@
         const stored = purchaseById(p.id) || p;
         const signe = rend && p.kind !== 'avoir' ? -1 : 1;
         // (DIR-5) Payer en espèces plus que ce que la caisse porte : on demande (une caisse ne descend pas sous zéro — le plus
-        // souvent, c'est payé de ta poche ou d'un autre compte). Le compte se résout comme le moteur (compteSansNom), au jour
+        // souvent, c'est payé de ta poche ou d'un autre compte). Le compte est celui que le règlement écrira, au jour
         // où l'argent sort (l'échéance d'un effet), et le règlement qu'on corrige est rendu au compte avant de comparer.
+        const compteS = C.compteAEcrire(data, v.accountId || (r0 ? r0.accountId || '' : ''), v.method);
         if (!rend && p.kind !== 'avoir' && v.accountId !== C.POCHE) {
-          const resoudre = (id, mode) => (id && (data.accounts || []).find(a => a.id === id)) || C.compteSansNom(data.accounts || [], mode);
-          const cpt = resoudre(v.accountId || (r0 ? r0.accountId || '' : ''), v.method);
+          const cpt = (data.accounts || []).find(a => a.id === compteS);
           if (cpt && cpt.kind === 'caisse') {
             const sortie = ech || v.date;
-            const deja = r0 && r0.accountId !== C.POCHE && resoudre(r0.accountId, r0.method) === cpt && String(r0.date) <= String(sortie) ? Math.abs(C.montantRegle(p, r0, company())) : 0;
+            const deja = r0 && C.compteTombe(data, r0) === cpt.id && String(r0.date) <= String(sortie) ? Math.abs(C.montantRegle(p, r0, company())) : 0;
             const porte = C.round3(C.accountBalance(data, company(), cpt.id, sortie).balance + deja);
             const sort = Math.abs(C.montantRegle(p, { amount: Number(v.amount), exchangeRate: $('[name=exchangeRate]', root) ? Number(v.exchangeRate) : undefined }, company()));
             const apres = C.round3(porte - sort);
             if (apres < -0.0005 && !await confirmDialog(`« ${cpt.name || 'La caisse'} » porte ${C.money(porte, company().currency)} au ${C.fmtDate(sortie)} : après ce règlement, elle serait à ${C.money(apres, company().currency)}. Si tu as payé de ta poche ou depuis un autre compte, choisis-le dans « Compte ». Enregistrer quand même ?`, 'Enregistrer quand même', undefined, { titre: 'La caisse passerait sous zéro' })) return;
           }
         }
-        const champs = { date: ech || v.date, amount: C.round3(signe * Number(v.amount)), method: v.method, accountId: v.accountId || (r0 ? r0.accountId || '' : ''), reference: v.reference || '', note: v.note || '' };
+        const champs = { date: ech || v.date, amount: C.round3(signe * Number(v.amount)), method: v.method, accountId: compteS, reference: v.reference || '', note: v.note || '' };
         if ($('[name=exchangeRate]', root)) champs.exchangeRate = Number(v.exchangeRate);
         if (ech) champs.effet = { recuLe: v.date };
         const cible = r0 ? (stored.payments || []).find(x => x.id === r0.id) : null;
@@ -20263,7 +20267,7 @@
         const note = `Un virement de ${C.money(montant, cur)} pour ${pl(parts.length, 'pièce')}`;
         for (const [p, m] of parts) {
           const stored = purchaseById(p.id) || p;
-          stored.payments = (stored.payments || []).concat([{ id: C.uid(), date: v.date, amount: m, method: v.method, accountId: v.accountId || '', reference: v.reference || '', note }]);
+          stored.payments = (stored.payments || []).concat([{ id: C.uid(), date: v.date, amount: m, method: v.method, accountId: C.compteAEcrire(data, v.accountId, v.method), reference: v.reference || '', note }]);
         }
         const dvR = dateDansLaPeriodeValidee([v.date]);
         save(true); close();
@@ -22723,7 +22727,7 @@
       const duJour = idx < 0 && p.kind === 'depense' && payeeDep ? C.purchaseTotals(clean, company()).netToPay : 0;
       if (duJour > 0.0005) {
         // (1.358.0) « de ta poche » : ni la caisse ni la banque — l'entreprise le doit au gérant (`C.POCHE`).
-        const r = { id: C.uid(), date: clean.date, amount: duJour, method: payeeDep, accountId: payeeDep === 'poche' ? C.POCHE : (C.compteDuMode(data, payeeDep) || ''), reference: String(clean.number || '').trim(), note: payeeDep === 'poche' ? 'payée de ta poche' : 'payée le jour même' };
+        const r = { id: C.uid(), date: clean.date, amount: duJour, method: payeeDep, accountId: payeeDep === 'poche' ? C.POCHE : C.compteAEcrire(data, '', payeeDep), reference: String(clean.number || '').trim(), note: payeeDep === 'poche' ? 'payée de ta poche' : 'payée le jour même' };
         if ((clean.currency || company().currency) !== company().currency) r.exchangeRate = Number(clean.exchangeRate) || 0;
         clean.payments = (clean.payments || []).concat([r]);
       }

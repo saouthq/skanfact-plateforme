@@ -17571,7 +17571,7 @@ prouver 'le RIB d'"'"'un salarié qui ne se contrôle pas à la saisie' modules/
   '    $$('"'"'input[name=rib]'"'"', root || document).forEach(input => {' \
   'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
 prouver '« Marquer payés » qui ne pose pas le compte' modules/personnel/ecrans/entreprise/paie.js \
-  'x.paidDate = v.date; x.accountId = v.accountId || '"'"''"'"'; });' \
+  'x.paidDate = v.date; x.accountId = compteDuSalaire(lignes.find(l => l.id === id) || {}, v.accountId); });' \
   'x.paidDate = v.date; });' \
   'les manques dits avant le geste, le RIB renseigné depuis la fenêtre, l'"'"'ordre de virement, marquer payés puis annuler'
 prouver '« Marquer payés » qui paie aussi les lignes décochées' modules/personnel/ecrans/entreprise/paie.js \
@@ -27658,9 +27658,9 @@ prouver 'bout en bout 1.353.0 f : le virement tombe dans le tiroir (Trésorerie 
 prouver 'bout en bout 1.353.0 g : le virement sans compte ignore le compte bancaire' modules/socle/moteur/core-2.js \
   '    return comptes.find(a => a.kind !== '\''caisse'\'');
   }
-  // (1.357.7, bout en bout 16) Le compte' '    return undefined;
+  function poserCompteParDefaut' '    return undefined;
   }
-  // (1.357.7, bout en bout 16) Le compte' \
+  function poserCompteParDefaut' \
   "$BB1353M3"
 prouver 'bout en bout 1.353.0 h : les écritures gardent l'\''ancienne règle' modules/socle/moteur/core-2.js \
   '|| compteSansNom(comptes, method);
@@ -28614,8 +28614,8 @@ prouver 'poche 1.358.0 g : la dépense ne propose pas la poche' modules/socle/ec
   $'' \
   'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l'"'"'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver 'poche 1.358.0 h : la dépense « de ta poche » sort de la banque' modules/socle/ecrans/entreprise/app-1.js \
-  $'accountId: payeeDep === \'poche\' ? C.POCHE : (C.compteDuMode(data, payeeDep) || \'\')' \
-  $'accountId: C.compteDuMode(data, payeeDep) || \'\'' \
+  $'accountId: payeeDep === \'poche\' ? C.POCHE : C.compteAEcrire(data, \'\', payeeDep)' \
+  $'accountId: C.compteAEcrire(data, \'\', payeeDep)' \
   'Sarra paie une dépense puis une facture de sa poche : rien ne sort de la BIAT, l'"'"'entreprise lui doit, elle se rembourse ; au Cabinet, D 401 / C 4421 puis D 4421 / C banque'
 prouver 'poche 1.358.0 i : le règlement d'"'"'une facture ne propose pas la poche' modules/socle/ecrans/entreprise/app-1.js \
   $'{ poche: !rend }' \
@@ -28654,7 +28654,7 @@ prouver $'achat en euros 1.358.1 f : « Passer à 0 % » ne fait rien' modules/s
   $'        if (false) t0.onclick = () => {' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 g : le règlement d\'un achat en devise reprend l\'ancienne grille (montant écrasé)' modules/socle/ecrans/entreprise/app-1.js \
-  $'        ${rangeeDateCompteTaux(p, r0, \'buy.payRate\', dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? r0.accountId || \'\' : \'\', { poche: !rend }))}\n' \
+  $'        ${rangeeDateCompteTaux(p, r0, \'buy.payRate\', dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true }), accountFieldHtml(r0 ? C.compteTombe(data, r0) : \'\', { poche: !rend }))}\n' \
   $'        <div class="pf-deux">${dateFieldHtml(lbl(rend ? \'Date du remboursement\' : \'<span data-mot-date>Date</span>\', \'buy.payDate\'), \'date\', r0 ? (r0.effet && r0.effet.recuLe) || r0.date : C.today(), { obligatoire: true })}${accountFieldHtml(r0 ? r0.accountId || \'\' : \'\', { poche: !rend })}</div>\n        ${champTauxReglement(p, r0, \'buy.payRate\')}\n' \
   'Sarra achète des moules en France : la ligne part à 0 %, l'"'"'avertissement dit la TVA de trop, le règlement se lit en entier ; au Cabinet, la perte de change au 655'
 prouver $'achat en euros 1.358.1 h : le taux garde le nom « pour 1 DT » après le choix de l\'euro' modules/socle/ecrans/entreprise/app-1.js \
@@ -35736,8 +35736,8 @@ prouver $'v10 1.390.238 : l onglet prevision garde l ancienne option' modules/so
   $'{ encaissement: s.mode, decalages: dec, tvaEchue: !tvaChezCabinet() }' \
   $'la prévision ne compte plus'
 prouver $'v10 1.390.238 : les especes sans caisse ne se disent pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'${bandeauT}${bandeauEsp}${bandeauSansPaie' \
-  $'${bandeauT}${bandeauSansPaie' \
+  $'${bandeauT}${bandeauEsp}${bandeauRanger}' \
+  $'${bandeauT}${bandeauRanger}' \
   $'la prévision ne compte plus'
 prouver $'v10 1.390.238 : les especes sans caisse ne se comptent pas' modules/socle/ecrans/entreprise/app-2.js \
   $'const nbEspBq = sansCaisse ?' \
@@ -38951,6 +38951,37 @@ prouver $'V35X — un cabinet qui a la paie ne reçoit plus le détail' modules/
 prouver $'V35Y — une correction de bulletin se demande à un cabinet sans la paie' modules/personnel/ecrans/entreprise/paie.js \
   $'const demander = paieConfieeAuCabinet() && peutEcrireAuCabinet() ?' $'const demander = peutEcrireAuCabinet() ?' \
   $'« Demander une correction… » porte un nom et un net'
+# 1.390.394 — un flux sans compte écrit ne change jamais de compte (M51).
+prouver $'V35Z — changer le compte par défaut déplace les flux sans compte' modules/socle/moteur/core-2.js \
+  $'if (porteur && porteur.id !== id) porteur.sansCompte = true;' $'' \
+  $'créer un compte, changer le compte par défaut, supprimer un compte vide'
+prouver $'V35ZA — le serveur suit encore le compte par défaut du moment' serveur/compta/plan.ts \
+  $'p.tresorerie.find((a) => a.sansNom) ??' $'' $'créer un compte, changer le compte par défaut, supprimer un compte vide'
+prouver $'V35ZB — la caisse vide supprimée emmène les virements sans compte' modules/socle/moteur/core-2.js \
+  $'if (banque && !banque.isDefault) banque.sansCompte = true;' $'' $'supprimer la caisse vide qui portait les flux sans compte'
+prouver $'V35ZC — des espèces écrites à la banque alors qu\'une caisse existe' modules/socle/moteur/core-2.js \
+  $'return modeEspeces(method) ? c.especes || defaut.id || \'\' : c.banque || \'\';' $'return modeEspeces(method) ? defaut.id || \'\' : c.banque || \'\';' \
+  $'un règlement enregistré écrit son compte'
+prouver $'V35ZD — les espèces clôturées se remettraient dans la caisse' modules/socle/moteur/core-2.js \
+  $'const deplacees = lignes.filter(m => !(clos && m.date <= clos));' $'const deplacees = lignes;' $'un dossier déjà touché : la Trésorerie dit les espèces'
+prouver $'V35ZE — les espèces pointées sur le relevé se remettraient dans la caisse' modules/socle/moteur/core-2.js \
+  $'if (!modeEspeces(m.method) || m.reconciled || m.virement) return false;' $'if (!modeEspeces(m.method) || m.virement) return false;' \
+  $'un dossier déjà touché : la Trésorerie dit les espèces'
+prouver $'V35ZF — la banque créée depuis un paiement prend la place « par défaut » de la caisse' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (parDefaut) C.poserCompteParDefaut(data.accounts, a.id);' $'if (parDefaut || !acc) data.accounts.forEach(x => { x.isDefault = x.id === a.id; });' \
+  $'la banque créée depuis un paiement, puis le compte par défaut changé'
+prouver $'V35ZG — un paiement noté n\'écrit pas son compte' modules/socle/ecrans/entreprise/app-1.js \
+  $'accountId: C.compteAEcrire(data, v.accountId || (p0 ? p0.accountId || \'\' : \'\'), v.method)' $'accountId: v.accountId || (p0 ? p0.accountId || \'\' : \'\')' \
+  $'la banque créée depuis un paiement, puis le compte par défaut changé'
+prouver $'V35ZH — les espèces comptées à la banque se rangent sans qu\'on décide' modules/socle/ecrans/entreprise/app-2.js \
+  $'if ($(\'#tr-especes-voir\')) $(\'#tr-especes-voir\').onclick = () => rangerLesEspeces(espBq, () => render(true));' \
+  $'if (espBq) { const par = C.porteursDesMouvements(data); espBq.lignes.forEach(m => { par.get(m.id).accountId = espBq.caisse.id; }); save(true); }' \
+  $'un dossier déjà touché : la Trésorerie le dit avec les deux soldes'
+prouver $'V35ZI — un salaire noté payé par le cabinet n\'a pas de compte' serveur/v10/paie.ts \
+  $'if (compte) f.apres.accountId = compte;' $'void compte;' $'un salaire noté payé par le cabinet, qui ne voit pas les comptes'
+prouver $'V35ZJ — le paiement d\'une commande en ligne n\'a pas de compte' serveur/v10/boutique.ts \
+  $'const accountId = compteAEcrire(await lirePlan(tx, entreprise), p.mode);' $'const accountId = \'\'; void compteAEcrire; void lirePlan;' \
+  $'une commande devient une facture payée, au millime'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

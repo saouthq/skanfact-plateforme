@@ -588,7 +588,7 @@
     modal(`<h2>Verser au créancier</h2><p class="small muted">${h(String(etat.creancier || ''))} reçoit ce que les bulletins ont retenu à ${h(emp.name)}. L'argent sort de la trésorerie ce jour-là.</p>
       <form id="vs" class="grid-2">
         ${dateFieldHtml(lbl('Versé le', 'pay.saisieVerseLe'), 'date', C.today(), { obligatoire: true })}
-        <label class="field">${lbl('Compte', 'soc.compte')}<select name="accountId"><option value="">— compte par défaut —</option>${data.accounts.map(a => `<option value="${a.id}">${h(a.name)}</option>`).join('')}</select></label>
+        ${accountFieldHtml('')}
         <label class="field">${lbl('Mode', 'soc.mode')}<select name="method">${C.PAYMENT_METHODS.map(([v2, l]) => `<option value="${v2}">${l}</option>`).join('')}</select></label>
         <div class="field"><span class="fl">Montant</span><b class="num">${h(C.money(etat.aVerser, cur))}</b></div>
       </form>
@@ -599,12 +599,13 @@
       $('#vs', root).addEventListener('input', majValideVs);
       $('#vs', root).addEventListener('change', majValideVs);
       majValideVs();
+      { const fV = $('#vs', root), mV = $('[name=method]', fV), suivreV = compteSuitLeMode(fV, false); mV.addEventListener('change', () => suivreV(mV.value)); suivreV(mV.value); }
       $('#vs-ok', root).onclick = () => {
         const v = formValues($('#vs', root));
         if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v.date || ''))) return;
         if (closedBlock(v.date, 'Ce versement')) return;
         const e2 = employeeById(emp.id), s2 = e2 && (e2.saisies || []).find(z => z.id === saisie.id); if (!s2) return;
-        const vt = { id: C.uid(), date: v.date, amount: etat.aVerser, accountId: v.accountId || '', method: v.method || 'virement' };
+        const vt = { id: C.uid(), date: v.date, amount: etat.aVerser, accountId: C.compteAEcrire(data, v.accountId, v.method || 'virement'), method: v.method || 'virement' };
         const dvVs = dateDansLaPeriodeValidee([v.date]);
         s2.versements = [...(s2.versements || []), vt];
         save(true); fermer(); if (done) done();
@@ -918,7 +919,7 @@
       <section class="bf-s"><div class="bf-s-t"><b>Retenues</b> ${info('pay.deduction')}<button type="button" class="btn btn-sm btn-ghost" id="add-ded">${lfIc('croix', 13, 2.4)} Retenue</button></div><div id="bf-ded"></div></section>
       <fieldset class="bf-s"><legend>Le paiement</legend><div class="bf-3" id="bf-pay">
         ${dateFieldHtml(lbl('Payé le', 'pay.paid'), 'paidDate', p.paidDate || '', { clearable: true })}
-        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— le compte par défaut —' : sansCompte()}</option>${data.accounts.map(a => `<option value="${a.id}" ${p.accountId === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
+        <label class="field">${lbl('Compte', 'pay.account')}<select name="accountId"><option value="">${data.accounts.length ? '— selon le mode —' : sansCompte()}</option>${data.accounts.map(a => `<option value="${a.id}" ${(p.paidDate ? C.compteTombe(data, p) : p.accountId) === a.id ? 'selected' : ''}>${h(a.name)}</option>`).join('')}</select></label>
         <label class="field">${lbl('Mode', 'pay.slipMethod')}<select name="method">${modesSalaire(p.method).map(([v, l]) => `<option value="${v}" ${p.method === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
       </fieldset>
       </div><aside class="bf-d"><div class="bf-resume" id="bf-resume" role="status" aria-live="polite"></div><div id="bf-calc"></div></aside></div>
@@ -1036,6 +1037,8 @@
           // Lu AVANT de ranger : `p` est le bulletin rangé lui-même quand on le modifie.
           const dvB = valideDuBulletin();
           Object.assign(p, v, i, { gross: i.gross, computed: C.computePayslip(emp, i, s), issuedAt: p.issuedAt || C.today() });
+          // (1.390.394) Payé, il écrit le compte d'où l'argent est sorti ; changer le compte par défaut ne le déplacera pas.
+          if (p.paidDate) p.accountId = C.compteAEcrire(data, p.accountId, p.method || 'virement');
           // (plateforme) 1.227.0 — un bulletin changé après ton bon à payer se réapprouve : l'accord portait sur l'ancien.
           if (slip && p.bonAPayerLe) delete p.bonAPayerLe;
           // Un brut retouché à la main n'est plus « proratisé » : le bulletin ne doit pas le prétendre.
@@ -1133,8 +1136,11 @@
     const coches = new Set(g.coches || lignes.map(l => l.id));
     const cur = company().currency;
     const comptes = data.accounts || [];
-    const parDefaut = comptes.find(a => a.isDefault) || comptes[0] || null;
-    const compteVu = g.accountId || (parDefaut && parDefaut.id) || '';
+    // (1.390.394) Le compte proposé est une banque (l'ordre de virement en part), même quand la caisse est le compte par défaut ;
+    // un salaire en espèces sort de la caisse, s'il y en a une, et la règle du bas le dit.
+    const compteVu = g.accountId || C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id || '';
+    const caisseId = C.comptesDeCaisse(data).especes, laCaisse = comptes.find(a => a.id === caisseId) || null;
+    const compteDuSalaire = (l, choisi) => (l.mode === 'especes' && laCaisse && (comptes.find(a => a.id === choisi) || {}).kind !== 'caisse' ? laCaisse.id : C.compteAEcrire(data, choisi, l.mode));
     const periode = `${MONTHS_LONG[month - 1]} ${year}`;
     const modeDe = v => (C.PAYMENT_METHODS.find(x => x[0] === v) || [, v])[1];
     const ribNu = l => String(l.rib || '').replace(/\s/g, '');
@@ -1163,7 +1169,7 @@
         return nv ? `<div class="bandeau ambre pa-bandeau" id="ps-pas-verifie" role="status">${lfIc('comptable', 18)}<span class="txt"><b>Ton cabinet n'a pas encore vérifié ${nv > 1 ? `${nv} de ces bulletins` : 'un de ces bulletins'}</b><span>Tu peux payer quand même. S'il trouve une erreur, elle se corrige sur le bulletin suivant.</span></span></div>` : ''; })()}
       <div id="ps-avert"></div>
       ${avertValideHtml('ps-valide')}
-      <p class="regle">${lfIc('aide', 13, 2)} SkanFact ne fait aucun virement : l'ordre de virement se remet à ta banque (ou se téléverse sur son site). « Marquer payés » sort l'argent de la trésorerie au jour choisi ; la Banque le reconnaîtra sur ton relevé. Ne saisis pas en plus un mouvement « Salaires » : il compterait deux fois.${especesL.length ? ` Payé en espèces, chacun signe son reçu : ta caisse se justifie par lui.` : ''}</p>
+      <p class="regle">${lfIc('aide', 13, 2)} SkanFact ne fait aucun virement : l'ordre de virement se remet à ta banque (ou se téléverse sur son site). « Marquer payés » sort l'argent de la trésorerie au jour choisi ; la Banque le reconnaîtra sur ton relevé. Ne saisis pas en plus un mouvement « Salaires » : il compterait deux fois.${especesL.length ? ` Payé en espèces, chacun signe son reçu : ta caisse se justifie par lui.${laCaisse && comptes.length > 1 ? ` Ces espèces sortent de « ${h(laCaisse.name)} », pas de la banque.` : ''}` : ''}</p>
       <div class="modal-actions"><button type="button" class="btn" data-close style="margin-inline-end:auto">Annuler</button><button type="button" class="btn" id="ps-ordre">${lfIc('oeil', 15)} Ordre de virement</button>${especesL.length ? `<button type="button" class="btn" id="ps-recu">${lfIc('oeil', 15)} ${especesL.length > 1 ? 'Reçus des espèces' : `Reçu ${deNomP(h(prenom(especesL[0].name)))}`}</button>` : ''}<button type="button" class="btn btn-primary" id="ps-payer"></button></div>`,
     (root, close) => {
       const choisies = () => lignes.filter(l => $(`[data-ps-c="${l.id}"]`, root).checked);
@@ -1265,7 +1271,7 @@
         if (!ids.length) return;
         const avant = ids.map(id => { const x = data.payslips.find(p => p.id === id); return { id, paidDate: x.paidDate || '', accountId: x.accountId || '' }; });
         const dvPs = dateDansLaPeriodeValidee([v.date]);
-        ids.forEach(id => { const x = data.payslips.find(p => p.id === id); x.paidDate = v.date; x.accountId = v.accountId || ''; });
+        ids.forEach(id => { const x = data.payslips.find(p => p.id === id); x.paidDate = v.date; x.accountId = compteDuSalaire(lignes.find(l => l.id === id) || {}, v.accountId); });
         save(true); close(); if (done) done();
         // (1.390.285, essai B n° 106) Tous les salaires du mois payés : la demande du cabinet qui les attendait est répondue.
         const tousPayes = (data.payslips || []).filter(x => Number(x.year) === Number(year) && Number(x.month) === Number(month)).every(x => x.paidDate);
@@ -1650,7 +1656,7 @@
         ${field(lbl(`Montant avancé (${h(C.normCurrency(company().currency))})`, 'hr.advanceAmount'), 'amount', a.amount ? C.money(a.amount, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Ce que tu lui prêtes"').replace('class="field"', 'class="field obligatoire"')}
         ${field(lbl(`Retenue mensuelle (${h(C.normCurrency(company().currency))})`, 'hr.monthly'), 'monthly', a.monthly ? C.money(a.monthly, null, 3) : '', 'text', 'inputmode="decimal" data-montant autocomplete="off" class="num" placeholder="Vide : tout, en une fois"')}
         <label class="field">${lbl('Mode', 'hr.advanceMethod')}<select name="method">${modesSalaire(a.method).map(m => `<option value="${m[0]}" ${mode0 === m[0] ? 'selected' : ''}>${m[1]}</option>`).join('')}</select></label>
-        ${accountFieldHtml(a.accountId)}
+        ${accountFieldHtml(advance ? C.compteTombe(data, a) : a.accountId)}
         <label class="field">${lbl('Note', 'hr.advanceNote')}<input type="text" name="note" value="${h(a.note || '')}" placeholder="Pourquoi, et ce qui a été convenu"></label>
         ${/* (plateforme) 1.226.0 — un prêt (la maquette) : plus long qu'une avance, son échéancier commence au mois convenu. */''}
         <input type="hidden" name="kind" value="${a.kind === 'pret' ? 'pret' : 'avance'}">
@@ -1691,7 +1697,7 @@
         $('#af2', root).oninput = $('#af2', root).onchange = hint; hint();
         // (1.305.0) Versée à une date de la période que le cabinet a validée : la phrase pendant la saisie. Rouverte sans rien
         // changer de ce qui s'écrit chez lui (la date, le montant, le compte, le mode), rien : la retenue ne touche que les bulletins.
-        const empreinteAv = x => JSON.stringify([x.date, C.round3(Number(x.amount) || 0), x.accountId || '', x.method || 'virement']);
+        const empreinteAv = x => JSON.stringify([x.date, C.round3(Number(x.amount) || 0), C.compteTombe(data, x), x.method || 'virement']);
         // Une case que la fenêtre ne montre pas (le compte, quand il n'y en a qu'un) garde la valeur de l'avance, comme à l'enregistrement.
         const valideDeLAvance = (v, quandLu) => (!advance || empreinteAv({ ...advance, ...v }) !== empreinteAv(advance) ? dateDansLaPeriodeValidee([v.date, advance && advance.date], quandLu) : '');
         const majValideAv = () => { const v = formValues($('#af2', root)); majAvertValide($('#af2-valide', root), valideDeLAvance(v, majValideAv), v.date, { sujet: v.kind === 'pret' ? 'Ce prêt' : 'Cette avance', fem: v.kind !== 'pret', neuve: !advance, geste: 'En l\'enregistrant' }); };
@@ -1734,7 +1740,7 @@
           if (!advance && faitBloque('Créer une avance sur salaire')) return;
           // Lu AVANT de ranger : `a` est l'avance rangée elle-même quand on la modifie.
           const dvAv = valideDeLAvance(v);
-          Object.assign(a, v, { amount: Number(v.amount), monthly: Number(v.monthly) });
+          Object.assign(a, v, { amount: Number(v.amount), monthly: Number(v.monthly), accountId: C.compteAEcrire(data, v.accountId || a.accountId, v.method || a.method || 'virement') });
           if (!a.debut) delete a.debut;
           if (a.kind !== 'pret') delete a.kind;
           if (!advance) data.advances.push(a);
@@ -2635,7 +2641,7 @@
       if (enLecture('socialFilings')) { toast(refusLecture('socialFilings'), true); return; }
       if (!(m.montant > 0)) { toast('Cette déclaration ne fait rien payer : aucun bulletin n’y entre.', true); return; }
       const comptes = data.accounts || [];
-      const parDefaut = comptes.find(a => a.isDefault) || comptes[0] || null;
+      const propose = C.compteAEcrire(data, '', 'virement') || (comptes[0] || {}).id;
       // (1.258.0, la maquette O17) La déclaration du mois montre ce qu'elle reporte, ligne par ligne (les montants des
       // bulletins, la base de chacun), et son tableur ; le geste reste « Noter déposée et payée ».
       const dmYm = /^dm-(\d{4})-(\d{2})$/.exec(id), dmD = dmYm ? C.declarationMensuelleSalaires(data, Number(dmYm[1]), Number(dmYm[2])) : null;
@@ -2650,7 +2656,7 @@
           : `<div class="pa-kv"><span>Montant</span><b id="pd-montant">${h(C.money(m.montant, cur))}</b></div>`}
         <p class="small muted">Le montant de la déclaration, calculé sur les bulletins : il ne se retape pas. Une pénalité de retard se note à part, en mouvement de trésorerie.</p>
         <form id="pd">${dateFieldHtml(lbl('Payée le', 'soc.payeLe'), 'paidDate', C.today(), { obligatoire: true })}
-          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${parDefaut && a.id === parDefaut.id ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
+          <label class="field">${lbl('Depuis le compte', 'soc.compte')}<select name="accountId">${comptes.map(a => `<option value="${h(a.id)}" ${a.id === propose ? 'selected' : ''}>${h(a.name)}</option>`).join('') || `<option value="">${sansCompte()}</option>`}</select></label>
           <label class="field">${lbl('Mode', 'soc.mode')}<select name="method"><option value="virement">Virement</option><option value="cheque">Chèque</option><option value="especes">Espèces</option></select></label>
           <label class="field">${lbl('Référence', 'soc.ref')}<input name="reference" maxlength="80" placeholder="n° de quittance, de virement"></label></form>
         ${avertValideHtml('pd-valide')}
@@ -2673,7 +2679,7 @@
           const dvPd = dateDansLaPeriodeValidee([v.paidDate]);
           if (!Array.isArray(data.socialFilings)) data.socialFilings = [];
           data.socialFilings = data.socialFilings.filter(x => x.id !== id);
-          data.socialFilings.push({ id, filedAt: dep ? dep.le : C.today(), ...(dep ? { parCabinet: true } : {}), label, paidDate: v.paidDate, amount: m.montant, parts: m.parts, accountId: v.accountId || '', method: v.method || 'virement', reference: String(v.reference || '').trim() });
+          data.socialFilings.push({ id, filedAt: dep ? dep.le : C.today(), ...(dep ? { parCabinet: true } : {}), label, paidDate: v.paidDate, amount: m.montant, parts: m.parts, accountId: C.compteAEcrire(data, v.accountId, v.method || 'virement'), method: v.method || 'virement', reference: String(v.reference || '').trim() });
           save(true); fermer(); draw();
           if (dvPd) { direAuComptableApres('Déclaration notée payée', { fait: 'de noter', fem: false, quoi: `un paiement daté du ${C.fmtDate(dvPd)} (${label}, ${C.money(m.montant, cur)})` }); return; }
           toastUndo(`Noté : ${label} ${dep ? 'payée' : 'déposée et payée'} · ${C.money(m.montant, cur)} sortis de la trésorerie`, () => { data.socialFilings = (data.socialFilings || []).filter(x => x.id !== id); save(true); draw(); });
@@ -2821,10 +2827,11 @@
         const x = payslipById(id); if (!x) return;
         const jour = C.today();
         if (closedBlock(jour, 'Ce paiement de salaire')) return;
-        x.paidDate = jour;
+        const compteAvant = x.accountId || '';
+        x.paidDate = jour; x.accountId = C.compteAEcrire(data, compteAvant, x.method || 'virement');
         save(true); draw();
         const emp = employeeById(x.employeeId) || {};
-        toastUndo(`Salaire ${deNomP(emp.name || 'ce salarié')} marqué payé aujourd'hui`, () => { const y2 = payslipById(x.id); if (y2) { y2.paidDate = ''; save(true); draw(); } });
+        toastUndo(`Salaire ${deNomP(emp.name || 'ce salarié')} marqué payé aujourd'hui`, () => { const y2 = payslipById(x.id); if (y2) { y2.paidDate = ''; y2.accountId = compteAvant; save(true); draw(); } });
       };
       // (plateforme) 1.232.0 — en lecture, les gestes d'écriture du mois ne s'offrent pas ; sans réseau, ils attendent.
       const lectureP = enLecture('payslips'), horsLigneP = navigator.onLine === false;
@@ -3006,7 +3013,7 @@
       const L = C.payslipsOf(data, y, m).filter(x => (x.method || (x.employee || {}).method || 'virement') === 'virement');
       const lignes = L.map(x => ({ name: x.employeeName, rib: String((x.employee || {}).iban || '').trim(), net: C.round3(Number((x.c || {}).net) || 0) })).filter(l => l.rib && C.verifRib(l.rib).ok);
       if (!lignes.length) { toast('Aucun salaire de ce mois ne part par virement à un RIB valable.', true); return; }
-      const compte = (data.accounts || []).find(a => a.isDefault) || (data.accounts || [])[0] || {};
+      const compte = (data.accounts || []).find(a => a.id === C.compteAEcrire(data, '', 'virement')) || {};
       const html = C.ordreDeVirementHtml(company(), { year: y, month: m, date: C.today(), compte: { bank: compte.bank || company().bank || '', rib: compte.rib || company().rib || '' }, lignes });
       apercuDocument({ titre: `Ordre de virement · salaires ${deNomP(MONTHS_LONG[m - 1])} ${y}`, html, fichier: `Ordre_de_virement_salaires_${y}-${String(m).padStart(2, '0')}.pdf`,
         cote: `<div class="pa-doc-i"><b>${pl(lignes.length, 'bénéficiaire')}</b><span>les salariés payés par virement à un RIB valable</span></div><div class="pa-doc-i"><b>À VÉRIFIER</b><span>certaines banques demandent leur propre formulaire, ou un fichier.</span></div>` });

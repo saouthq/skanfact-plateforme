@@ -911,6 +911,8 @@ table.cf-mini tr.clic:hover td { background: var(--sb-survol); }
 #imp-remises .tr-imp-m { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; }
 #imp-remises .tr-imp-m + .tr-imp-m { margin-top: 3px; }
 #imp-remises .tr-imp-m .m { text-align: right; font-variant-numeric: tabular-nums; }
+/* (1.390.394) Les espèces à ranger : la liste défile dans la fenêtre, les deux soldes et les boutons restent à la vue. */
+.esp-liste { max-height: min(34vh, 280px); overflow: auto; margin-top: 8px; }
 .pf-effet-off { visibility: hidden; }
 .mf-jusqu > .field { margin: 0; }
 @media (max-width: 760px) {

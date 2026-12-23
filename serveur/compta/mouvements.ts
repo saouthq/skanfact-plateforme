@@ -15,7 +15,7 @@ import type { Plan } from '../../moteur/comptes.ts';
 import { requetes, type Transaction } from '../base.ts';
 import { aVraimentChange, estJour, estObjet, exact, type ChangementLu } from '../v10/lecture.ts';
 import { ecrireFamille, libelle, type EcritureAEcrire } from './ecrire.ts';
-import { compteDuTiersV10, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
+import { compteDesSansNom, compteDuTiersV10, journalDeCompte, lirePlan, type PlanDuDossier } from './plan.ts';
 import { ficheDuTiersV10 } from './tiers-v10.ts';
 import './textes.ts';
 
@@ -71,7 +71,7 @@ export function ecrituresDuMouvement(famille: string, m: unknown, p: PlanDuDossi
   let depart = '', vers = '';
   if (kind === 'virement') {
     const existe = (id: string) => id !== '' && p.tresorerie.some((a) => a.id === id);
-    const defaut = p.tresorerie.find((a) => a.parDefaut) ?? p.tresorerie[0];
+    const defaut = compteDesSansNom(p);
     vers = existe(texte(m.versAccountId)) ? texte(m.versAccountId) : '';
     depart = existe(texte(m.accountId)) ? texte(m.accountId) : '';
     if (!depart && (!texte(m.accountId) || !vers)) depart = defaut ? defaut.id : '';

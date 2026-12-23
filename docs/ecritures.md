@@ -72,6 +72,17 @@ que le geste. Jamais une écriture validée (brique 35 : la contre-passation).
   auxiliaires (411 + le code du client) quand elle les a demandés (`auxiliaires`).
 - Le journal d'un encaissement : celui du compte de trésorerie choisi, sinon du compte par défaut,
   sinon du premier ; sans aucun compte, les espèces vont à la caisse (`journalDeCompte`).
+- (1.390.394, M51) **Un flux sans compte écrit ne change jamais de compte.** « Par défaut » voulait dire « celui du moment » :
+  créer une banque, ou cocher un autre compte, déplaçait les espèces des mois passés et leurs écritures. Trois règles, les
+  mêmes à l'écran, dans les écritures et au serveur (`tests/moteur/compte-par-defaut-1390-394.test.ts` compare les trois) :
+  - créer un compte ne prend jamais la place « par défaut » d'un autre ; en cocher un autre à la main laisse les anciens flux
+    à celui qui les portait (`sansCompte` sur sa fiche, `poserCompteParDefaut` ; `compteDesSansNom` au serveur). Aucune pièce
+    n'est réécrite : ce qui est clôturé, scellé ou validé par le cabinet ne bouge pas ;
+  - un règlement qu'on enregistre **écrit son compte** (`compteAEcrire`, core.js et plan.ts) : des espèces à la caisse quand il
+    y en a une, le reste à la banque. Le serveur le fait pour ce qu'il écrit (la boutique en ligne) et pour qui ne voit pas
+    les comptes (un salaire noté payé par la paie ou par le cabinet : `ecrireLesComptesDeLaPaie`) ;
+  - un dossier déjà touché se dit : « 14 mouvements en espèces sont comptés sur « BIAT », pas dans « Caisse » », les deux
+    soldes avant et après, et la personne décide (`especesALaBanque`). Clôturé ou pointé sur un relevé : on n'y touche pas.
 - Changer le plan, les comptes auxiliaires ou un compte de trésorerie **réécrit toutes les
   écritures en brouillard** de l'entreprise, dans le même enregistrement (elles suivent le plan tant
   qu'elles ne sont pas validées ; une écriture validée garde ses comptes).
