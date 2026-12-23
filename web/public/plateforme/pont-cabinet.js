@@ -902,8 +902,8 @@
   /** @param {any} livre */
   const sansEcritures = (livre) => ({ ...livre, bulletins: (livre.bulletins || []).map((/** @type {any} */ b) => ({ ...b, ecritureId: null })) });
   // Les cases d'une déclaration que le serveur garde (compta.cases_declaration, 0024).
-  const CASES_DECLARATION = ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter', 'timbre', 'retenuesOperees',
-    'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes'];
+  const CASES_DECLARATION = ['tvaCollectee', 'tvaDeductible', 'creditReporte', 'netAPayer', 'creditAReporter', 'timbre', 'retenuesOperees', 'fodec', 'retenuesSubies', 'irpp', 'aDecaisser', 'tfp', 'foprolos', 'tcl', 'acomptes',
+    'tvaCollecteeRetard', 'tvaDeductibleRetard', 'timbreRetard', 'fodecRetard', 'retenuesOpereesRetard', 'irppRetard', 'tfpRetard', 'foprolosRetard']; // (1.390.394) la part des mois déjà déposés
   // La déclaration d'un mois, DÉDUITE du livre du serveur par le moteur de la v10 (compta.js), comme le
   // processus principal de la v10 la déduisait : jamais un chiffre saisi à côté du livre.
   /** @param {string} ent @param {string|number} annee @param {string} periode */

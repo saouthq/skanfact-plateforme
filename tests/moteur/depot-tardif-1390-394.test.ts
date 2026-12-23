@@ -161,6 +161,14 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
     expect([lire(l, M(4)), KC.declarationMensuelle(l, M(4)).ecart, lire(l, M(5))]).toEqual([[546.238, 411.218, 419.013, 0, 283.993], [], [0, 0, 283.993, 0, 283.993]]);
   });
 
+  it('l\'entreprise compare ses pièces à ce que le cabinet a déclaré de CE mois, sans la part des mois d\'avant', () => {
+    const C = ecranDeLaPlateforme('core.js') as { DEFAULT_DATA: object; DEFAULT_COMPANY: object; declarationsDuCabinet: (d: object, c: object, a: string, l: unknown[], j: string) => { periode: string; ecarts: { cle: string; ecart: number }[] }[] };
+    const data = { ...C.DEFAULT_DATA, movements: [], fiscalDeadlines: [] }, avril = (cases: object) => C.declarationsDuCabinet(data, { ...C.DEFAULT_COMPANY, vatRegime: 'reel' }, '2029',
+      [{ type: 'mensuelle', periode: '2029-04', cases, deposee: { le: '2029-05-14', reference: '' }, payee: { le: '' } }], '2029-06-02').find((x) => x.periode === '2029-04')?.ecarts.map((x) => [x.cle, x.ecart]);
+    expect(avril({ tvaCollectee: '0.000', tvaDeductible: '8.550', tvaDeductibleRetard: '8.550' })).toEqual([]);
+    expect(avril({ tvaCollectee: '0.000', tvaDeductible: '8.550' })).toEqual([['tvaDeductible', -8.55]]);
+  });
+
   it('un dépôt noté sans déclaration préparée ici ne change rien au calcul', () => {
     const l = livreAvec([vente(M(1), 532.368), achat(M(1), 370.4), vente(M(2), 493.182), achat(M(2), 585.805)]);
     const avant = [lire(l, M(1)), lire(l, M(2)), lire(l, M(3))];
@@ -177,6 +185,9 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
     const de = (max: number) => (1 + alea(max)) / 1000;
     for (let k = 0; k < (Number(process.env.TIRAGES) || 150); k += 1) {
       const depart = alea(3) ? 0 : de(400000), l = livreAvec(depart ? [ouverture(depart)] : []);
+      // Un crédit repris au 436700, rangé un jour ou l'autre, dans un mois déposé ou non : il compte dès le premier mois ouvert.
+      let repris = alea(2) ? de(400000) : 0;
+      if (repris) l.ecritures.push(e('2029-01-01', 'AN', [['436700', repris, 0], ['101000', 0, repris]]));
       const vu = Array.from({ length: 6 }, () => ({ coll: 0, ded: 0, timbre: 0 })); // ce que le livre porte, en millimes
       const piece = (m: number) => {
         const v = vu[m] as { coll: number; ded: number; timbre: number }, t = de(300000), sens = alea(6) ? 1 : -1;
@@ -189,6 +200,10 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
       for (let m = 1; m <= 5; m += 1) {
         for (let i = alea(4); i > 0; i -= 1) piece(m);
         for (let i = alea(3); i > 0; i -= 1) piece(1 + alea(m)); // et en retard, dans n'importe quel mois commencé
+        if (repris && alea(3) === 0) {
+          l.ecritures.push(e(`${M(1 + alea(m))}-${['01', '15', '28'][alea(3)]}`, 'OD', [['436400', repris, 0], ['436700', 0, repris]]));
+          credit += mille(repris); repris = 0;
+        }
         // L'attendu : tout ce que le livre porte jusqu'ici, moins ce que les dépôts d'avant ont pris.
         const jusque = (c: 'coll' | 'ded' | 'timbre') => vu.slice(0, m + 1).reduce((t, x) => t + x[c], 0) - pris[c];
         const [coll, ded, tb] = [jusque('coll'), jusque('ded'), jusque('timbre')], net = coll - ded - credit;
@@ -210,7 +225,7 @@ describe('1.390.394 — une pièce arrivée après le dépôt de son mois', () =
         }
       }
       for (const x of aEcrire) ecrire(l, x);
-      expect([solde(l, '4367'), solde(l, '4368'), solde(l, '4366') + solde(l, '4364'), -solde(l, '4365')], `dossier ${k}`).toEqual([0, 0, credit, paye]);
+      expect([solde(l, '4367'), solde(l, '4368'), solde(l, '4366') + solde(l, '4364'), -solde(l, '4365')], `dossier ${k}`).toEqual([mille(repris), 0, credit, paye]);
     }
   });
 });

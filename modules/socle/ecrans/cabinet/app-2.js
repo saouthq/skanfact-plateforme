@@ -2784,7 +2784,7 @@
     const m = String(date || '').slice(0, 7);
     const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
     if (!(dc && dc.deposee)) return '';
-    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date, et sa TVA se récupère sur une déclaration suivante (À VÉRIFIER : le délai et la façon de la reporter). Une vente oubliée, elle, ajoute de la TVA à payer à ce mois : une déclaration rectificative est à déposer (À VÉRIFIER avec le client), le contrôle de clôture la nommera.</span></span>`;
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent dans le premier mois pas encore déposé, sur une ligne à part (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {

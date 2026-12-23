@@ -2003,7 +2003,8 @@
       const ecarts = [];
       if (deposee) {
         [['tvaCollectee', 'collectée', m.collected], ['tvaDeductible', 'déductible', m.deductible]].forEach(([cle, nom, maintenant]) => {
-          const declare = lu(d.cases && d.cases[cle]);
+          // (1.390.394) Sans la part des mois déjà déposés, que le cabinet déclare à part dans celui-ci.
+          const total = lu(d.cases && d.cases[cle]), declare = total === null ? null : round3(total - (lu(d.cases[cle + 'Retard']) || 0));
           if (declare === null || !Number.isFinite(declare)) return;
           const ecart = round3(maintenant - declare);
           if (Math.abs(ecart) > 0.0005) ecarts.push({ cle, nom, declare: round3(declare), maintenant: round3(maintenant), ecart });

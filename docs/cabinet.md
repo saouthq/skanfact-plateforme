@@ -2286,6 +2286,15 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   se date du premier mois ouvert que personne n'a déclaré, et la page d'un mois d'avant dit où et quand il est rangé
   (`KC.creditsRepris`) au lieu de le proposer encore. Tenu par un tirage (`tests/moteur/credit-range-1390-392.test.ts`) :
   l'année paie la même somme et finit sur le même crédit que rangé le 1er janvier.
+- (1.390.394) **Un mois déposé ne se réécrit pas** (règle 10.14.0). Ses cases restent celles du dépôt (`chiffresDeposes`) ; une
+  pièce arrivée après, ou corrigée, se déclare dans le **premier mois pas encore déposé**, sur une ligne à part et nommée (« Dont
+  la TVA de janvier à mars, saisie après le dépôt »), et le crédit qu'on y reporte est celui qui a été déposé. La même règle
+  vaut pour la TVA collectée, le timbre, la FODEC, les retenues et les taxes sur les salaires. `suiteDesMois` suit les mois un
+  par un : le crédit, et ce que les dépôts n'ont pas déclaré. La déclaration garde cette part avec ses cases (« …Retard »,
+  migration 0282), pour que le mois d'après ne la reprenne pas. Le mois déposé dit ce qui lui est arrivé et où cela se déclare,
+  puis où cela l'a été (`apresDepot`) ; il ne demande plus de complément pour cela. Un dépôt d'avant cette règle, qui comptait
+  cette TVA dans son crédit reporté, ne la compte pas deux fois. Le délai et la case d'une TVA oubliée : **À VÉRIFIER**
+  (`a-decider.md`). Tenu par un tirage (`tests/moteur/depot-tardif-1390-394.test.ts`).
 - **Le compte d'attente** : ce qui attend est compté ligne par ligne (`KC.lignesEnAttente`), le même à la fiche, au menu et à la
   clôture ; une imputation en sort une, celle que sa pièce nomme. Un mois déposé montre ses brouillards sur la fiche.
 
