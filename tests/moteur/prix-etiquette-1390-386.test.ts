@@ -11,6 +11,7 @@ type Prix = { prix: number; source: string; liste: string; etiquette?: number; a
 type Plan = { lignes: { statut: string; objet: Fiche; avert: string[]; complete: string[] }[] };
 const C = ecranDeLaPlateforme('core.js') as {
   computeTotals(d: unknown, c: unknown): { netToPay: number; totalHT: number };
+  figerLArticle(d: Fiche, id: string, client: string): Fiche | null;
   ligneDePanier(it: Fiche, c: Fiche): Fiche; prixDuPanier(d: Fiche, p: Fiche[], client: string, jour: string): Fiche[];
   prixArticlePour(d: Fiche, it: Fiche, client: string, jour: string, q: number): Prix;
   prixAuComptoir(d: Fiche, it: Fiche, c: Fiche, client: string, jour: string): { ttc: number; avant: number | null; source: string };
@@ -95,6 +96,30 @@ describe('le prix d\'étiquette à la caisse', () => {
     expect(C.prixArticlePour(l, it, 'c', JOUR, 1).prix).toBe(38.655);
   });
 
+  it('un prix changé pendant la vente : la ligne garde le sien, et son prix par quantité', () => {
+    // Vis à 4,900 hors taxe, 4,200 à partir de dix. Une boîte est sur le ticket ; au bureau, 4,900 devient 5,000.
+    const vis: Fiche = { id: 'vis', label: 'Vis', vatRate: 19, unitPrice: 4.9, paliers: [{ min: 10, prix: 4.2 }] };
+    const d = dossier([vis], { clients: [{ id: 'z', categorieTarif: 'Artisans' }], priceLists: [{ id: 'l', nom: 'Artisans', categorie: 'Artisans', lignes: [{ itemId: 'vis', prix: 4.6 }, { itemId: 'x', prix: 1 }] }] });
+    const l: Fiche = { ...panier(d, vis, 1)[0], gele: C.figerLArticle(d, 'vis', '') };
+    const apres = dossier([{ ...vis, unitPrice: 5, paliers: [{ min: 10, prix: 4.3 }] }], { clients: d.clients, priceLists: d.priceLists });
+    const a = (client: string, qty: number) => { l.qty = qty; C.prixDuPanier(apres, [l], client, JOUR); return [l.unitPrice, m3(C.totauxDuPanier([l], societe, { recu: '' }).netToPay)]; };
+    expect(a('', 1)).toEqual([4.9, 5.831]);
+    expect(a('', 12)).toEqual([4.2, 59.976]);
+    expect(a('', 1)).toEqual([4.9, 5.831]);
+    // Un autre client : ses prix à lui, ceux du jour, et ils le restent.
+    expect(a('z', 1)[0]).toBe(4.6);
+    expect(l).not.toHaveProperty('gele');
+    expect(a('', 1)[0]).toBe(5);
+    // Le client d'une liste, dont le prix passe de 4,600 à 4,500 : la ligne garde 4,600, et le palier de tout le monde à douze.
+    const z: Fiche = { ...C.prixDuPanier(d, [{ ...C.ligneDePanier(vis, societe), qty: 1 }], 'z', JOUR)[0], gele: C.figerLArticle(d, 'vis', 'z') };
+    const liste = dossier([vis], { clients: d.clients, priceLists: [{ id: 'l', nom: 'Artisans', categorie: 'Artisans', lignes: [{ itemId: 'vis', prix: 4.5 }] }] });
+    expect(C.prixDuPanier(liste, [z], 'z', JOUR)[0]?.unitPrice).toBe(4.6);
+    expect(C.prixDuPanier(liste, [{ ...z, qty: 12 }], 'z', JOUR)[0]?.unitPrice).toBe(4.2);
+    // Ce que la ligne porte : l'article et les listes qui en parlent, rien du reste.
+    expect(C.figerLArticle(d, 'vis', 'z')).toEqual({ client: 'z', article: { id: 'vis', unitPrice: 4.9, vatRate: 19, paliers: [{ min: 10, prix: 4.2 }] },
+      clients: [{ id: 'z', categorieTarif: 'Artisans' }], listes: [{ nom: 'Artisans', categorie: 'Artisans', clientIds: [], lignes: [{ itemId: 'vis', prix: 4.6 }] }] });
+    expect(C.figerLArticle(d, 'disparu', '')).toBeNull();
+  });
   it('le calculateur dit le prix visé, même quand aucun hors taxe ne le redonne', () => {
     expect(C.calculPrix({ mode: 'ttc', valeur: 49, tva: 19 })).toMatchObject({ ht: 41.176, ttc: 48.999, exact: false, cible: 49 });
     expect(C.calculPrix({ mode: 'coef', valeur: 1.6, cout: 10, tva: 19 }).cible).toBeNull();
@@ -126,6 +151,12 @@ describe('l\'import d\'un tableur garde le prix TTC', () => {
     const l = lire('Désignation;Prix HT;Prix TTC;TVA\nA;71,43;85;19\nB;71,429;85;19\nC;0,050;0,055;19\nD;60;85;19\nE;41,18;49;19');
     expect(l.map((x) => [x.objet.unitPrice, x.objet.prixEtiquette ?? null, x.avert.length])).toEqual([[71.429, 85, 1], [71.429, 85, 0], [0.05, null, 1], [60, null, 1], [41.176, 49, 1]]);
     expect(String(l[3]?.avert[0]).replace(/\s+/g, ' ')).toBe('son prix HT (60,000 DT) et son prix TTC (85,000 DT) ne vont pas ensemble à 19 % de TVA : le HT est gardé, et il se vendra 71,400 DT TTC.');
+  });
+  it('un hors taxe écrit sans ses zéros, par un tableur : à plus de 1 % du TTC, il reste, et la ligne le dit', () => {
+    // Le lait est à 7 %, le fichier ne le dit pas : à 19 %, 4 et 4,280 ne vont pas ensemble, et c'est ce qui montre la TVA manquante.
+    const l = lire('Désignation;Prix HT;Prix TTC\nLait;4;4,280\nStylo;2;2,5\nVis;0,05;0,055\nPantalon;71,43;85\nCeinture;41;49\nClou;0,004;0,005');
+    expect(l.map((x) => [x.objet.unitPrice, x.objet.prixEtiquette ?? null])).toEqual([[4, null], [2, null], [0.05, null], [71.429, 85], [41.176, 49], [0.004, 0.005]]);
+    expect(l.slice(0, 3).map((x) => String(x.avert[0]).includes('ne vont pas ensemble à 19 % de TVA : le HT est gardé'))).toEqual([true, true, true]);
   });
   it('réimporter le fichier rend son étiquette à un article d\'avant, sans annoncer les autres', () => {
     const catalog = [{ id: 'p', label: 'Pantalon', unitPrice: 71.429, vatRate: 19 }, { id: 'r', label: 'Rond', unitPrice: 4.202, vatRate: 19 }, { id: 'c', label: 'Changé', unitPrice: 70, vatRate: 19 }];

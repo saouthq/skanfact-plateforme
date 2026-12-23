@@ -119,7 +119,7 @@ describe('la caisse en ligne, à la souris', () => {
     expect(imprime).toContain('Espèces du jour');
     expect(imprime).not.toContain('Le tiroir doit contenir');
     // Sur une connexion lente, le bilan se dessine avant que l'état de la caisse n'arrive : il se redit ensuite.
-    await p.route('**/v1/entreprises/*/caisse', async (route) => { await new Promise((ok) => setTimeout(ok, 1_500)); await route.continue(); });
+    await p.route('**/v1/entreprises/*/caisse', async (route) => { await new Promise((ok) => setTimeout(ok, 1_500)); await route.continue().catch(() => undefined); });
     await p.reload();
     await p.locator('#cs-tabs [data-tab=tickets]').click();
     await expect.poll(async () => net(await p.locator('#cs-tiroir').innerText().catch(() => '')), { timeout: 15_000 }).toBe(aveugle);

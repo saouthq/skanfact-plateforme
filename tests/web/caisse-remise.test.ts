@@ -151,6 +151,43 @@ describe('la remise à la caisse, à l\'écran', () => {
     await expect.poll(toast, { timeout: 10_000 }).toBe(`Avoir AVO-${annee}-001 : 1,156 DT rendus.`);
     await p.locator('#cs-tabs [data-tab=vendre]').click();
 
+    await p.locator('#cs-nouvelle').click();
+    // (1.390.390) L'accord vaut pour UNE vente. Un pain attend ; Nadia accorde 30 % à la vente suivante ; Sami reprend la première :
+    // 30 % y redemandent un code, et le prix ne bouge pas.
+    const pain = p.locator('#cs-articles .cs-art', { hasText: 'Pain de mie' });
+    const total = async () => net(await p.locator('#cs-total').innerText());
+    const accorder = async (taux: string) => {
+      await remise(taux);
+      await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
+      await p.locator('#modal-root #rd-code').fill('1357');
+      await p.locator('#modal-root #rs-ok').click();
+      await expect.poll(toast, { timeout: 10_000 }).toBe(`Remise de ${taux} % accordée par Nadia.`);
+    };
+    const redemande = async (taux: string) => {
+      await remise(taux);
+      await expect.poll(() => p.locator('#modal-root #rd-resp option').count(), { timeout: 10_000 }).toBe(1);
+      expect(net(await p.locator('#modal-root h2').innerText())).toBe(`Remise de ${taux} %`);
+      await p.locator('#modal-root [data-close]').click();
+    };
+    await pain.click();
+    await p.locator('#cs-attente').click();
+    await pain.click(); await pain.click();
+    await accorder('30');
+    await expect.poll(total, { timeout: 5_000 }).toBe('1,798 DT');
+    await p.locator('#cs-reprendre').click();
+    await p.locator('#modal-root [data-reprendre="0"]').click();
+    await expect.poll(total, { timeout: 5_000 }).toBe('1,284 DT');
+    await redemande('30');
+    expect(await total()).toBe('1,284 DT');
+    // Vidée ligne par ligne, une vente approuvée est finie : le client suivant n'a ni la remise, ni l'accord.
+    await accorder('20');
+    await expect.poll(total, { timeout: 5_000 }).toBe('1,027 DT');
+    await p.locator('#cs-zone [data-moins="0"]').click();
+    await pain.click();
+    await expect.poll(total, { timeout: 5_000 }).toBe('1,284 DT');
+    await redemande('20');
+    await p.locator('#cs-vider').click();
+
     // Nadia règle 15 % sans code, dans Réglages → Caisse.
     const bureau = await ouvrir(nadia, ent);
     const b = bureau.p;

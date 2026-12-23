@@ -7316,7 +7316,7 @@ prouver "un numéro qui n'en est pas un, au pied du menu" serveur/ecrans.ts \
 # caisse créée avec 50 DT s'ouvrait à 0).
 CZF="Sami ferme la caisse : le Z dit qu'il l'a fermée, s'imprime, et se relit parmi les Z passés"
 prouver "la caisse qui s'ouvre à 0 alors que le tiroir a son fond" modules/caisse/ecrans/entreprise/caisse.js \
-  'id="cs-fond" placeholder="0" value="${h(fondPropose)}"' 'id="cs-fond" placeholder="0"' \
+  ' value="${h(fondPropose)}"' '' \
   "$CZF"
 prouver "le fond proposé qui ne lit pas le compte de caisse" modules/caisse/ecrans/entreprise/caisse.js \
   "const repere = garde != null && isFinite(Number(garde)) ? C.round3(Number(garde)) : idCaisse ? C.accountBalance(data, company(), idCaisse, C.today()).balance : 0;" "const repere = 0;" \
@@ -7444,7 +7444,7 @@ prouver "la vente reprise qui efface le ticket en cours" modules/caisse/ecrans/e
 " "" \
   "$TAC"
 prouver "le ticket annulé sans retour en arrière" modules/caisse/ecrans/entreprise/caisse.js \
-  " : 'Ticket annulé.', () => { Object.assign(s, avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');" " : 'Ticket annulé.', () => {}, 'Reprendre le ticket');" \
+  " : 'Ticket annulé.', () => { poserLaVente(avant); drawTicket(); drawArticles(); }, 'Reprendre le ticket');" " : 'Ticket annulé.', () => {}, 'Reprendre le ticket');" \
   "$TAC"
 prouver "l'écran du client qui, ouvert, ne sait pas ce que la caisse montre" modules/caisse/ecrans/entreprise/caisse.js \
   "canalClient.onmessage = m => { if (m.data && m.data.demande && pourLeClient) canalClient.postMessage(pourLeClient); };" "canalClient.onmessage = null;" \
@@ -28432,8 +28432,7 @@ prouver 'tiroir 1.357.6 e : les espèces d'"'"'un ticket comptent deux fois' ser
   "if (c.collection === 'documents' && ((estObjet(c.apres)" "if (c.collection === 'aucune' && ((estObjet(c.apres)" \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 f : une pièce changée garde ce qu'"'"'elle avait noté' serveur/caisse/sortie.ts \
-  '    await tx.query('"'"'delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2'"'"', [s.id, prefixe]);
-' '' \
+  'delete from caisse.sortie where session = $1 and left(origine, length($2)) = $2 returning origine' 'select origine from caisse.sortie where session = $1 and left(origine, length($2)) = $2' \
   'le versement à la BIAT, la farine payée à la caisse, la facture de l'"'"'hôtel encaissée : le Z tombe juste'
 prouver 'tiroir 1.357.6 g : le fond de l'"'"'ouverture compte comme une entrée' serveur/caisse/sortie.ts \
   ' || (o.ouverture === true && (!texte(o.ouvertureDe) || o.ouvertureDe === tiroir || o.ouvertureAutre === tiroir))) return [];' ') return [];' \
@@ -38217,13 +38216,13 @@ prouver $'V24G : l\'import jette le prix TTC du tableur' modules/socle/moteur/co
   $'      if (etiquette) obj.prixEtiquette = etiquette;' $'' \
   $'la colonne TTC seule : l\'étiquette et son hors taxe'
 prouver $'V24H : l\'import accorde deux prix qui ne vont pas ensemble' modules/socle/moteur/core-2.js \
-  $'<= 0.5 / Math.pow(10, dec) + 1e-6) {' $'<= 0.010) {' \
+  $'const proche = Math.abs(exact - prix) <= 0.5 / Math.pow(10, dec) + 1e-6 && ' $'const proche = Math.abs(exact - prix) <= 0.010 && ' \
   $'les deux colonnes : elles vont ensemble quand'
 prouver $'V24I : réimporter annonce des articles qui ne changent pas' modules/socle/moteur/core-2.js \
   $' && round3(Number(ex.unitPrice) * (1 + vat / 100)) !== etiquette]' $']' \
   $'réimporter le fichier rend son étiquette à un article d\'avant'
 prouver $'V24J : la fiche rouverte dit 48,999 au lieu de 49' modules/socle/ecrans/entreprise/app-1.js \
-  $'const e = comptoir ? C.etiquetteDe(it, it, company()) : 0;' $'const e = 0;' \
+  $'const etiquetteLue = comptoir ? C.etiquetteDe(it, it, company()) : 0;' $'const etiquetteLue = 0;' \
   $'un article tapé 49 DT TTC se rouvre à 49'
 prouver $'V24K : une ligne « P.U. TTC » prend le hors taxe du catalogue' modules/socle/ecrans/entreprise/app-1.js \
   $'const ttc = saisieTtc && p.etiquette && ' $'const ttc = false && p.etiquette && ' \
@@ -38261,10 +38260,10 @@ prouver $'V24U : un code inconnu dit non sans rien demander' modules/caisse/ecra
   $'const r = await suivreLeCatalogue(true).catch(() => null);' $'const r = {};' \
   $'Inès vend sans recharger : le sac créé au bureau'
 prouver $'V24V : un prix changé au bureau change le ticket en cours' modules/caisse/ecrans/entreprise/caisse.js \
-  $'if (neuf[i].unitPrice !== l.unitPrice) l.gele = v.clientId || \'\';' $'void neuf;' \
+  $'if (l.itemId && !l.gele) l.gele = C.figerLArticle(avecClients(), l.itemId, s.clientId);' $'void l;' \
   $'Inès vend sans recharger : le sac créé au bureau'
 prouver $'V24W : la ligne gardée reprend le prix neuf au premier geste' modules/socle/moteur/core-2.js \
-  $'      if (l.gele === (clientId || \'\')) return;\n' $'' \
+  $'const fige = l.gele && l.gele.article && l.gele.client === (clientId || \'\') ? l.gele : null;' $'const fige = null;' \
   $'Inès vend sans recharger : le sac créé au bureau'
 prouver $'V24X : les fiches des clients partent au comptoir avec les prix' serveur/caisse/nouveautes.ts \
   $'objets: filtrer(roles, d.objets).objets' $'objets: d.objets' \
@@ -38442,6 +38441,55 @@ prouver $'V25ZY : un bon dépensé se lit « Remboursement »' modules/socle/mot
 prouver $'V25ZZ : un Z sans TVA annonce « TVA des retours − 0,000 DT »' "$CSE" \
   $'!(Number(z.tva) || Number(z.tvaNette))' $'false' \
   "$V25E"
+# 1.390.390 — la caisse et les prix, relus (docs/caisse.md).
+prouver $'V25AA : l\'accord d\'une remise passe à la vente reprise' "$CSE" \
+  $'            poserLaVente(a);' $'            { const x = accordRemise; poserLaVente(a); accordRemise = x; }' \
+  $'Sami remise 10 % avec le code de Nadia'
+prouver $'V25AB : un ticket vidé ligne par ligne laisse son accord au client suivant' "$CSE" \
+  $'if (!s.panier.length && accordRemise) { accordRemise = null; s.remise = \'\'; }' $'' \
+  $'Sami remise 10 % avec le code de Nadia'
+prouver $'V25AC : le dernier Z d\'un collègue part entier à tout caissier' serveur/caisse/routes.ts \
+  $'...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null })' $'...dernier.z' \
+  $'deux caisses ouvertes en même temps : chacune sa série'
+prouver $'V25AD : une ligne au prix gardé perd son prix par quantité' modules/socle/moteur/core-2.js \
+  $'      if (!fige) delete l.gele;' $'      if (fige) return;\n      delete l.gele;' \
+  $'un prix changé pendant la vente : la ligne garde le sien, et son prix par quantité'
+prouver $'V25AE : une ligne au prix gardé prend la liste changée' modules/socle/moteur/core-2.js \
+  $'fige ? { ...data, clients: fige.clients, priceLists: fige.listes } : data' $'data' \
+  $'un prix changé pendant la vente : la ligne garde le sien, et son prix par quantité'
+prouver $'V25AF : une caissière se voit proposer un solde que le dernier comptage contredit' "$CSE" \
+  $'const fondPropose = repere > 0 && !aCompter ?' $'const fondPropose = repere > 0 ?' \
+  $'Salma dit d\'où ils viennent ; le versement tapé le lendemain ne sort pas deux fois'
+prouver $'V25AG : un mouvement déjà compté se propose pour expliquer l\'écart' serveur/caisse/fond.ts \
+  $'.filter((l) => !compris.has(l.cle))' $'' \
+  $'un apport noté AVANT l\'ouverture est déjà compté'
+prouver $'V25AP : un mouvement noté avant l\'ouverture, retouché dans la journée, se recompte au Z' serveur/caisse/sortie.ts \
+  $'if (a && a.montant === f.montant && a.jour === f.jour && !comptes.has(prefixe + f.cle)) continue;' $'void a; void comptes;' \
+  $'un apport noté AVANT l\'ouverture est déjà compté'
+prouver $'V25AH : le solde d\'un tiroir dépend de l\'ordre de la base' serveur/caisse/fond.ts \
+  $'\n      order by collection collate "C", rang, cle collate "C"`' $'`' \
+  $'un tiroir se compte pareil quel que soit l\'ordre des comptes dans la base'
+prouver $'V25AI : cocher « Produit fabriqué » baisse le prix hors taxe' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (relue && tauxFabrique()) { tapeTtc = false; ecartTtc = \'\'; majTtc(); } else if (relue) { if (!tapeTtc) relire(); } else ' $'' \
+  $'cocher « Produit fabriqué » garde le hors taxe'
+prouver $'V25AJ : une promotion sur un produit fabriqué tait le prix de la caisse' modules/socle/ecrans/entreprise/app-1.js \
+  $'${caisseDit(x, it)}</td>' $'</td>' \
+  $'cocher « Produit fabriqué » garde le hors taxe'
+prouver $'V25AK : au téléphone, un centime de trop en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'const ttcUnitaire = () => brouillon.unitPrice * (1 + brouillon.vatRate / 100);' $'const ttcUnitaire = () => C.round3(brouillon.unitPrice * (1 + brouillon.vatRate / 100));' \
+  $'au téléphone, une ligne en euros dit le même prix TTC'
+prouver $'V25AL : « 4 » et 4,280 vont ensemble à 19 %' modules/socle/moteur/core-2.js \
+  $' && (dec >= 3 || Math.abs(exact - prix) <= 0.01 * exact)' $'' \
+  $'un hors taxe écrit sans ses zéros, par un tableur'
+prouver $'V25AM : « HT 41,176 » sous un prix qui en garde six décimales' modules/socle/ecrans/entreprise/app-1.js \
+  $'Math.abs(n - Number(n.toFixed(d))) > 1e-9 ? 6 : d' $'d' \
+  $'un devis tapé TTC : le hors taxe gardé se lit en entier'
+prouver $'V25AN : un prix TTC visé perd un millime' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (r.cible) { l.unitPrice = C.htDeTtc(r.cible, r.tva); l.puTtc = r.cible; } else ' $'' \
+  $'un devis tapé TTC : le hors taxe gardé se lit en entier'
+prouver $'V25AO : « Appliquer » réécrit des lignes que personne n\'a changées' modules/socle/ecrans/entreprise/app-1.js \
+  $' && (!ttc || changees.has(c.i) || arrondi)' $'' \
+  $'un devis tapé TTC : le hors taxe gardé se lit en entier'
 
 # 1.390.390 — la relecture du lot des ventes : l'avoir fournisseur, le coût d'un article, le seuil par mois, la dotation, le 411, la 0290, la retenue en euros.
 prouver $'V28ZO — un avoir fournisseur prend le seuil du jour au lieu de suivre sa facture' modules/socle/ecrans/entreprise/app-1.js \

@@ -36,7 +36,8 @@ export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: st
   const lignes = (await tx.query(`select collection, case when collection in ('documents', 'purchases') then contenu - 'lines' - 'attachments' - 'notes' else contenu end contenu
       from socle.dossier_v10 where entreprise = $1 and ((collection = '_racine' and cle = 'company')
         or (collection = any($2) and (collection not in ('documents', 'purchases', 'ventesAvant') or coalesce(contenu->'payments', '[]'::jsonb) <> '[]'::jsonb)
-          and (collection <> 'payslips' or coalesce(contenu->>'paidDate', '') <> '')))`, [ent, PARTIES])).rows as { collection: string; contenu: Json }[];
+          and (collection <> 'payslips' or coalesce(contenu->>'paidDate', '') <> '')))
+      order by collection collate "C", rang, cle collate "C"`, [ent, PARTIES])).rows as { collection: string; contenu: Json }[];
   const data: Json = Object.fromEntries(PARTIES.map((p) => [p, lignes.filter((l) => l.collection === p).map((l) => commeLaV10(l.contenu))]));
   const societe = commeLaV10(lignes.find((l) => l.collection === '_racine')?.contenu ?? {}) as Json;
   const jour = aujourdhuiATunis();
@@ -75,6 +76,12 @@ export async function noterLeFond(tx: Transaction, ent: string, utilisateur: str
   const cle = `fond-${o.session}`;
   const contenu: Json = { id: cle, date: aujourdhuiATunis(), amount: enNombreV10(versTexte(entree ? ecart : -ecart, o.decimales)), method: 'especes', reference: rendre(t('caisse.fond.reference'), 'fr'),
     ouverture: true, ouvertureDe: o.tiroir, ...await selonOrigine(tx, ent, o.tiroir, entree, o.origine) };
+  // (1.390.390) Ce qui était déjà noté à l'ouverture est dans ce que SkanFact gardait : cela n'explique pas l'écart. Le mouvement à
+  // préciser s'en souvient (`compris`), sans comparer d'heures : l'essai a son horloge, et une ligne retouchée change de date.
+  if (aDire(contenu)) {
+    const compris = (await memesSommes(tx, ent, contenu, o.decimales)).filter((l) => texte(l.contenu.date) <= aujourdhuiATunis()).map((l) => l.cle);
+    if (compris.length) contenu.compris = compris;
+  }
   const rang = await rangSuivant(tx, ent);
   const [ecrit] = await appliquer(tx, ent, utilisateur, [{ collection: 'movements', cle, rang, revision: null, contenu }], { serveur: true });
   return { cle, rang, revision: ecrit?.revision ?? 1, contenu, aPreciser: aDire(contenu) };
@@ -82,8 +89,13 @@ export async function noterLeFond(tx: Transaction, ent: string, utilisateur: str
 
 type LigneDuDossier = { cle: string; rang: number | null; revision: string; contenu: Json };
 // Le responsable a peut-être déjà noté cet argent dans la Trésorerie (la recette portée à la banque hier soir, tapée ce matin) :
-// même tiroir, même sens, même somme, à une semaine près. Ce que le Z d'une session fermée a déjà compté n'en est pas.
+// même tiroir, même sens, même somme, à une semaine près. Ce que le Z d'une session fermée a déjà compté n'en est pas, ni ce qui
+// était noté avant cette ouverture (`compris`) : le choisir remettrait l'écart dans la Trésorerie.
 async function dejaNotes(tx: Transaction, ent: string, fond: Json, decimales: number): Promise<LigneDuDossier[]> {
+  const compris = new Set(Array.isArray(fond.compris) ? fond.compris : []);
+  return (await memesSommes(tx, ent, fond, decimales)).filter((l) => !compris.has(l.cle)).slice(0, 3);
+}
+async function memesSommes(tx: Transaction, ent: string, fond: Json, decimales: number): Promise<LigneDuDossier[]> {
   const tiroir = texte(fond.accountId), entree = fond.kind === 'autre-entree', montant = enEntier(fond.amount, decimales);
   const lignes = (await tx.query(`select d.cle, d.rang, d.revision, d.contenu from socle.dossier_v10 d
      where d.entreprise = $1 and d.collection = 'movements' and d.contenu->>'date' between ($2::date - 7)::text and ($2::date + 7)::text
@@ -93,7 +105,7 @@ async function dejaNotes(tx: Transaction, ent: string, fond: Json, decimales: nu
        and not exists (select 1 from caisse.sortie x join caisse.session s on s.id = x.session where x.entreprise = $1 and s.fermee_le is not null
          and left(x.origine, length('movements/' || d.cle || '#')) = 'movements/' || d.cle || '#')
      order by d.contenu->>'date' desc, d.rang desc limit 50`, [ent, texte(fond.date), tiroir, entree])).rows as LigneDuDossier[];
-  return lignes.filter((l) => enEntier(l.contenu.amount, decimales) === montant).slice(0, 3);
+  return lignes.filter((l) => enEntier(l.contenu.amount, decimales) === montant);
 }
 
 // Ce que le responsable a encore à dire : les ouvertures dont l'argent n'a pas de contrepartie, la plus récente d'abord.
@@ -137,7 +149,7 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
       } else {
         const neuf = await selonOrigine(tx, ent, tiroir, entree, corps.origine);
         if (aDire({ ...neuf, ouverture: true })) throw new Refus('caisse.fond_origine');
-        const reste = Object.fromEntries(Object.entries(fond.contenu).filter(([k]) => !['kind', 'accountId', 'versAccountId', 'compte', 'label'].includes(k)));
+        const reste = Object.fromEntries(Object.entries(fond.contenu).filter(([k]) => !['kind', 'accountId', 'versAccountId', 'compte', 'label', 'compris'].includes(k)));
         // Passé d'une caisse à l'autre : l'autre ouverture a pu noter la même somme, dans l'autre sens. Un seul virement les dit, et
         // le Z d'aucune des deux ne le recompte (`ouvertureAutre`, sortie.ts) : chacune a compté son fond après.
         const jumeau = neuf.kind === 'virement' ? (await tx.query(`select d.cle, d.rang, d.revision, d.contenu from socle.dossier_v10 d where d.entreprise = $1 and d.collection = 'movements' and left(d.cle, 5) = 'fond-'

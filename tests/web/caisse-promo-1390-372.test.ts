@@ -88,6 +88,11 @@ describe('les promotions, à la caisse', () => {
     expect(await p.locator('#lp-head [name=mode]').inputValue()).toBe('tous');
     expect(await p.locator('#lp-cat').isVisible()).toBe(false);
     expect(await p.locator('#lp-fin-opt').isVisible()).toBe(false);
+    // Une liste de revendeurs se tape hors taxe, une promotion TTC : la colonne suit le choix, tant qu'on ne l'a pas réglée soi-même.
+    const colonne = async () => net(String(await p.locator('#lp-th-prix').textContent()));
+    await p.locator('#lp-head [name=mode]').selectOption('categorie');
+    await expect.poll(colonne, { timeout: 5_000 }).toBe('Prix de la liste HT (DT)');
+    await p.locator('#lp-head [name=mode]').selectOption('tous');
     await p.locator('#lp-lignes [data-lk=itemId]').first().selectOption('pain');
     // (1.390.386, S34) Le prix d'une promotion se tape TTC : 1,200, qu'aucun hors taxe au millime ne donne à 7 % (1,199 ou 1,201).
     expect(net(String(await p.locator('#lp-th-prix').textContent()))).toBe('Prix de la liste TTC (DT)');

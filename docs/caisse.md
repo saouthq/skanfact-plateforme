@@ -53,7 +53,8 @@ du soir aurait annoncé 50 DT de trop). Le champ du fond de caisse propose ce qu
 compte de caisse ce jour-là, par la même fonction que la Trésorerie et le bilan du jour (fond de départ, jours
 précédents, dépôts en banque compris). La caissière recompte et corrige si le tiroir dit autre chose.
 Un rôle qui ne lit pas les mouvements (le caissier, qui ne reçoit que ses tickets) part de ce que le serveur garde pour le
-tiroir (1.390.386), que « Compté au dernier Z » rappelle sous le champ ; un écart se confirme avant d'ouvrir (1.387.82, issue
+tiroir (1.390.386), que « Compté au dernier Z » rappelle sous le champ. Quand les deux diffèrent, rien ne se propose (1.390.390) : il
+compte le tiroir et tape ce qu'il contient ; un écart se confirme avant d'ouvrir (1.387.82, issue
 7, COLLAB-1), et l'ouverture le note (« Le fond de l'ouverture entre dans la Trésorerie » plus bas).
 
 **S2. Caisse fermée, rien ne s'encaisse** : le refus dit pourquoi et porte le geste qui débloque. À l'écran, un bandeau
@@ -473,13 +474,16 @@ format ne suffisait pas, les calculs étaient justes.
 - **Partout où un prix TTC se tape** : la fiche, le calculateur (« Prix TTC visé », « Arrondir le prix affiché »), l'article
   libre, l'import d'un tableur, une promotion ou une liste (« HT | TTC » ; une promotion s'ouvre en TTC), son remplissage par un
   fichier. Dans un tableur qui porte le HT **et** le TTC, ils vont ensemble quand le HT est l'arrondi du TTC à ses propres
-  décimales ; sinon le HT reste et la ligne le dit.
+  décimales ; sinon le HT reste et la ligne le dit. (1.390.390) Un tableur perd ses zéros : écrit à moins de trois décimales, le HT doit
+  aussi tomber à 1 % près, sinon « 4 » et 4,280 cachaient une TVA manquante.
 - **La fenêtre d'un retour** annonce le montant de l'avoir (`montantDuRetour`, une seule fonction) : trois paquets à 1,200 DT
   s'annonçaient 3,599 et se rendaient 3,600.
 - **Une facture ne change pas de calcul** : une ceinture y fait 48,999 DT, et la fiche le dit quand la caisse est ouverte. En
-  « P.U. TTC », et au téléphone, la ligne garde un hors taxe à six décimales : deux robinets à 650 font 1 300,000 des deux côtés.
+  « P.U. TTC », au téléphone, et par « Prix TTC visé » de « Calculer les prix » (1.390.390, qui ne rend que les lignes changées), la
+  ligne garde un hors taxe à six décimales, et l'écrit : deux robinets à 650 font 1 300,000 partout.
 - **Un régime sans TVA** vend au prix hors taxe, comme avant. **Un produit fabriqué** chez qui doit la FODEC n'a pas d'étiquette :
-  sa facture porte la FODEC, un ticket jamais ; la fiche dit les deux prix. **À VÉRIFIER** (docs/a-decider.md).
+  sa facture porte la FODEC, un ticket jamais ; la fiche dit les deux prix, et une promotion TTC, celui que la caisse vendra. Cocher la
+  case ne change que le TTC, jamais le hors taxe que personne n'a retapé (1.390.390). **À VÉRIFIER** (docs/a-decider.md).
 
 Tests : `tests/moteur/prix-etiquette-1390-386.test.ts` (23 100 ventes, écran et serveur), `tests/v10/ticket.test.ts`,
 `tests/web/caisse-premier-article.test.ts`, `tests/web/caisse-promo-1390-372.test.ts`, `tests/web/telephone-commercant.test.ts` ;
@@ -670,7 +674,9 @@ propriétaire et l'administrateur ajoutent une caisse depuis le menu de la caiss
 - **Le prix se dit avant** : comprise dans l'offre (une en Essentiel, deux en Complet), ou en plus, au prix du jour (07).
 - Une caisse ouverte ne se retire pas, ni la dernière. Retirée, elle garde ses tickets, ses Z et son compte.
 - **Le soir, chaque tiroir se dit** (1.390.386) : « Au Z de « Terrasse », le tiroir devait contenir … ; compté : … », une phrase
-  par caisse. L'écran disait « 0,000 DT » : l'état des caisses ne portait que le compté. L'attendu d'un Z ne va qu'à qui lit ce Z.
+  par caisse. L'écran disait « 0,000 DT » : l'état des caisses ne portait que le compté. L'attendu d'un Z ne va qu'à qui lit ce Z :
+  le propriétaire, l'administrateur, et qui avait ouvert la session. Aux autres, l'état de la caisse (`GET /caisse`, partout où il parle
+  d'un Z ; 1.390.390) ne dit que ce qui a été compté, et quand.
 
 Tests : `tests/v10/plusieurs-caisses-1390-376.test.ts`, `tests/web/plusieurs-caisses-1390-376.test.ts` ; preuves V19K à V19P.
 
@@ -689,6 +695,8 @@ Une caisse vendait sur la copie lue à l'ouverture de sa page : la ceinture pass
 - **Une ligne déjà posée garde son prix**, celui que le client a vu ; elle le dit (« prix gardé, il vient de changer »). La tuile et la
   vente suivante prennent le prix neuf. Une vente en attente garde aussi les siens. Choisir un autre client reprend ses prix à lui.
   Pour le prix neuf sur la vente en cours : enlever la ligne et rescanner.
+  (1.390.390) Dès qu'elle est posée, elle garde ce qui a FAIT ce prix (`figerLArticle` : la fiche, les listes qui en parlent, la catégorie du client), pas
+  le chiffre seul : douze boîtes prises après un changement ont toujours leur prix par quantité.
 - Une fiche ouverte (un client, un article) n'est jamais dérangée : la caisse attend qu'elle se ferme.
 - Ce qui est adopté entre dans la copie du poste : une page rouverte sans réseau le garde.
 
@@ -704,14 +712,15 @@ COLLAB-1, « rien n'est écrit à sa place ») : l'ouverture l'écrit pour tous 
 - **Après l'ouverture, ce que SkanFact garde pour le tiroir est son fond.** L'écart s'écrit dans un mouvement du jour, un seul par
   ouverture (`fond-<session>`, `serveur/caisse/fond.ts`) ; aucun écart, aucun mouvement. Le serveur dit à tous les rôles ce qu'il
   garde pour un tiroir fermé : c'est ce que l'ouverture propose. « Compté au dernier Z » se lit à côté, et les deux se disent quand
-  ils diffèrent.
+  ils diffèrent ; à qui ne lit pas la Trésorerie, le champ reste alors vide (1.390.390) : il compte.
 - **Qui ouvre dit d'où vient l'argent, s'il le sait** : le gérant, une banque, une autre caisse, un manque. Une caissière ne le dit pas
   (elle ne lit pas la Trésorerie) : le mouvement reste **à préciser**, une entrée ou une sortie sans contrepartie, en attente chez le
   comptable, jamais un produit ni une perte inventés. Avec plusieurs caisses, rien n'est choisi d'avance.
 - **« À préciser » se déduit du mouvement**, ce n'est pas une alerte à éteindre. Le propriétaire et l'administrateur le lisent à l'accueil
   (« À faire ») et sur la page Caisse ; leur réponse complète CE mouvement, jamais un second.
 - **Le même argent ne se compte pas deux fois.** La recette portée à la banque le soir et tapée le lendemain, après l'ouverture : en
-  la tapant, l'écran demande si c'est le même argent ; déjà tapée, elle se propose dans la réponse. Une somme passée d'une caisse à
+  la tapant, l'écran demande si c'est le même argent ; déjà tapée, elle se propose dans la réponse. Jamais ce qui était noté AVANT
+  l'ouverture (1.390.390, `compris`) : SkanFact l'avait déjà compté, cela n'explique pas l'écart. Une somme passée d'une caisse à
   l'autre, notée aux deux ouvertures, devient un seul virement.
 - **Le Z de l'autre caisse compte ce qu'elle a donné**, si elle était ouverte à ce moment-là. Celui de la caisse qui s'ouvre, jamais.
 - Un écran d'avant (sans origine) n'écrit rien au serveur : il notait son mouvement lui-même. Un dossier déjà faux se répare à
@@ -740,7 +749,10 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
   le ticket n'entre ni dans ses ventes du jour ni dans ses totaux.
 - **L'accord d'une remise se demande quand elle se fait** (M2), avant que le prix ne s'affiche ; il se demandait à « Valider », le prix
   annoncé et l'argent reçu. Un code faux se retape dans la même fenêtre (`POST /caisse/accord`, qui n'ouvre rien : la vente le renvoie
-  et le serveur le relit). Il vaut pour cette vente, jusqu'à ce taux.
+  et le serveur le relit). Il vaut pour cette vente, jusqu'à ce taux. (1.390.390) Mise en attente, reprise, annulée ou vidée ligne par
+  ligne, elle le perd : reprise plus tard, sa remise redemande le code à l'encaissement. L'accord ne quitte pas la mémoire de l'écran.
+  Le serveur vérifie le code, pas la vente à laquelle il a été donné : un accord attaché à un ticket demanderait de le numéroter avant
+  de l'encaisser.
 - **Le ticket nomme ses gens** : « Servi par », avec la caisse quand il y en a plusieurs, « Remise accordée par », « Crédit accordé
   par ». Le serveur l'écrit dans le ticket : réimprimé un mois après, il le dit encore.
 - **Changer de caissier** prévient qui n'a pas posé son code (il ne reprendrait pas la main), et le pose d'ici.

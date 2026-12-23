@@ -165,8 +165,8 @@ export function routesCaisse(): Route<never>[] {
       const { devise, decimales } = await deviseDe(tx, ent);
       const s = await sessionOuverte(tx, ent, qui.appareil);
       const caisses = await lesCaisses(tx, ent, qui.appareil, decimales);
-      const dernier = (await tx.query(`select z, fermee_le from caisse.session where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
-        { z: unknown; fermee_le: Date } | undefined;
+      const dernier = (await tx.query(`select z, fermee_le, ouverte_par = socle.moi() a_moi from caisse.session where entreprise = $1 and fermee_le is not null order by fermee_le desc limit 1`, [ent])).rows[0] as
+        { z: { compte?: string }; fermee_le: Date; a_moi: boolean } | undefined;
       // Les alertes de caisse (brique 120) : pour le propriétaire et l'administrateur, les plus récentes d'abord.
       const responsable = Boolean((await tx.query(`select socle.mes_roles($1) && array['proprietaire', 'administrateur'] r`, [ent])).rows[0]?.r);
       const alertes = responsable ? (await tx.query(`select nature, numero_poste "numeroPoste", numero_serie "numeroSerie", detail, cree_le "le"
@@ -183,7 +183,8 @@ export function routesCaisse(): Route<never>[] {
       const fonds = responsable ? await fondsAPreciser(tx, ent, decimales) : [];
       return { corps: { devise, decimales, posteDeCaisse, moi, caisses: caisses.map((k) => ({ ...k, ...(k.session ? {} : garde(k.compte)) })), ...garde(premier), ...(fonds.length ? { fonds } : {}),
         session: s ? { id: s.id, caisse: s.caisse, fond: versTexte(BigInt(s.fond), decimales), ouverteLe: s.ouverte_le, qui: s.qui, appareil: s.appareil_nom, ici: s.appareil === qui.appareil } : null,
-        dernierZ: dernier ? { ...(dernier.z as object), fermeeLe: dernier.fermee_le } : null,
+        // (1.390.390) Le Z entier à qui le lit (`GET /caisse/z`) : le sien, ou un responsable. Aux autres, ce qui a été compté, et quand.
+        dernierZ: dernier ? { ...(responsable || dernier.a_moi ? dernier.z : { compte: dernier.z.compte ?? null }), fermeeLe: dernier.fermee_le } : null,
         numerotation: s && s.appareil === qui.appareil ? await etatDeNumerotation(tx, ent, qui.appareil) : null, alertes } };
     },
   });
