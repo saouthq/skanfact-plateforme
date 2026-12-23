@@ -26490,9 +26490,11 @@ prouver 'efacture 1.325 f : la Saisie écrit la facture électronique à un seul
 prouver 'efacture 1.325 g : l'\''avoir du fichier s'\''écrit comme une facture' modules/socle/ecrans/cabinet/app-2.js \
   'const sens = (m, l) => (f.avoir ?' 'const sens = (m, l) => (false ?' \
   "$EFW2"
-prouver 'efacture 1.325 h : une écriture à deux taux propose « TVA 18,6 % »' modules/socle/ecrans/cabinet/app-2.js \
+# (1.390.387) Un rapport comme « 18,6 % » ne se propose plus par aucun chemin (V26O, V26P) : cette ligne garde la suite, une
+# facture à deux taux qui passerait pour une facture à 19 %.
+prouver 'efacture 1.325 h : une écriture à deux taux passe pour une facture à un seul' modules/socle/ecrans/cabinet/app-2.js \
   'if (lignesTvaSx(e).length > 1) return '\''mixte'\''; ' '' \
-  "$EFW2"
+  'la facture à trois taux : une ligne de TVA par taux'
 prouver 'efacture 1.325 i : un total changé s'\''écrit, qui n'\''est plus celui du fichier' modules/socle/ecrans/cabinet/app-2.js \
   '            : fichier && ttc !== fichier ? ['\''ttc'\'',' '            : false ? ['\''ttc'\'',' \
   "$EFW2"
