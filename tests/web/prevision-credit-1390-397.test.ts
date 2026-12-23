@@ -51,6 +51,8 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-1-tva.png' });
     const prevision = await tresorerie(apres.p);
     await expect.poll(prevision, { timeout: 20_000 }).not.toMatch(/234,555/);
+    // Zéro se sait : la date ne dit pas « montant inconnu ».
+    expect(await prevision()).toMatch(/28\/02\/2026 Déclaration mensuelle de TVA rien à verser, d'après ce qui est saisi/);
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-2-tresorerie.png' });
     expect([...avant.erreurs, ...apres.erreurs]).toEqual([]);
   }, 180_000);

@@ -39335,6 +39335,8 @@ prouver $'P397D — dans un lot, la chaîne des dépôts prend la place de la n�
   $'`tva:chaine:${year}${depots ? `:${lus.join()}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
 prouver $'P397E — la prévision de l\'écran n\'est pas branchée sur les dépôts' modules/socle/ecrans/entreprise/app-1.js \
   $'creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ' $'' $'la page TVA de janvier part du crédit déposé en décembre'
+prouver $'P397G — une déclaration à zéro se dit « montant inconnu »' modules/socle/moteur/core-2.js \
+  $'            else rienAVerser.add(fiscalFilingId(\'tva\', d));\n' $'' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397F — la page TVA tait d\'où vient le crédit de janvier' modules/socle/ecrans/entreprise/app-2.js \
   $'C.vatChain(data, company(), year, 12, creditDepose)' $'C.vatChain(data, company(), year, 12)' $'la page TVA de janvier part du crédit déposé en décembre'
 

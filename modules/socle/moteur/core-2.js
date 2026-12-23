@@ -1667,6 +1667,7 @@
     // (1.266.0) Les impôts dont on connaît la date ET dont on sait estimer le montant : la déclaration mensuelle (la TVA du
     // mois écoulé, les retenues opérées sur les achats et sur les salaires) et la CNSS du trimestre — sur ce qui est saisi à
     // ce jour, donc « estimé ». L'acompte provisionnel et le bilan gardent leur date seule : leur montant ne se devine pas.
+    const rienAVerser = new Set(); // (1.390.397) une déclaration estimée à zéro n'a pas un « montant inconnu »
     if (o.impots !== false) {
       const regles = fiscalDeadlines(data).filter(r => r.active !== false);
       const done = fiscalDone(data), sociales = socialesDeposees(data);
@@ -1704,6 +1705,7 @@
             const montant = selonLeCabinet(typeof ailleurs === 'number' ? ailleurs : true, round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);
             if (montant > 0.0005) events.push({ date: d, amount: -montant, kind: 'fiscal', estime: true, label: `${tva.label} — ${MONTHS_FR[mois - 1]} ${yy}`, id: fiscalFilingId('tva', d),
               detail: { tva: round3(v.toPay || 0), timbres: round3(v.stamps || 0), retenues: round3(v.withheldOnBuys || 0), fodec: round3(v.fodec || 0), salaires: sal } });
+            else rienAVerser.add(fiscalFilingId('tva', d));
           }
           d = nextDeadline(tva, addDays(d, 1));
         }
@@ -1775,7 +1777,7 @@
       }
     });
     // Les échéances fiscales : la date de toutes, pour la liste ; les montants estimés sont dans la courbe ci-dessus.
-    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90));
+    const fiscal = upcomingFiscal(data, t, Math.max(1, Number(days) || 90)).map(x => (rienAVerser.has(x.filingId) ? { ...x, rienAVerser: true } : x));
     // (1.266.0) L'essai « et si je décale ? » : une échéance déplacée à une autre date, rien n'est enregistré.
     const dec = o.decalages || {};
     for (let i = events.length - 1; i >= 0; i--) {
