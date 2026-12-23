@@ -16830,7 +16830,7 @@
     'p-colonnes': { onglet: 'modele', titre: 'Colonnes', mots: 'colonnes remise tva cacher masquer tableau lignes' },
     'p-cachet': { onglet: 'modele', titre: 'Cachet ou signature', mots: 'cachet signature tampon image case bas' },
     'p-textes': { onglet: 'modele', titre: 'Textes et langue', mots: 'slogan pied de page footer conditions paiement devis mentions anglais english langue etrangers' },
-    'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal validite devis delai paiement echeance retenue source' },
+    'p-facturation': { onglet: 'regles', titre: 'Sur chaque facture', mots: 'timbre fiscal declaration autorisation validite devis delai paiement echeance retenue source' },
     'p-numerotation': { onglet: 'regles', titre: 'Numérotation', mots: 'numero numerotation suite continuer ancien logiciel carnet facture devis avoir compteur 001 derniere prochaine' },
     'p-avance': { onglet: 'regles', titre: 'Réglages avancés', mots: 'devise euro dollar seuil retenue accord proprietaire administrateur encours remise commande fournisseur' },
     'p-efacture': { onglet: 'efacture', titre: 'Ton obligation', mots: 'facture electronique el fatoora ttn teif xml signature digigo signataire soumis obligation matricule', visible: () => !aVenir('efacture') },
