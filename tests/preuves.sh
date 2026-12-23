@@ -21788,7 +21788,7 @@ prouver 'règlements 8 : « Rapprocher et lettrer » ne lettre pas' modules/socl
   "    if (!lettrer) return { id: r.id, msg:" "    if (lettrer || !lettrer) return { id: r.id, msg:" \
   "$WB2"
 prouver 'règlements 9 : un règlement écrit au brouillard ne s'"'"'annule pas' modules/socle/ecrans/cabinet/app-2.js \
-  "rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));" "null);" \
+  "rg.lettrable ? null : () => defaireLigneBq(dossier, R, l.id, fait));" "null);" \
   "$WB2"
 prouver 'règlements 10 : « Valider les proposées » laisse de côté celles qui paient une facture' modules/socle/ecrans/cabinet/app-2.js \
   "const factures = choisies.filter(x => !x.c && !x.remise && (x.fact || x.dettes)), piecesDuLot = [];" "const factures = [], piecesDuLot = [];" \
@@ -39162,7 +39162,7 @@ prouver $'V35AI — les salaires reconnus s\'écrivent à la main, et la Paie di
 prouver $'V35AJ — la première contrepartie garde tout le montant du prêt' modules/socle/ecrans/cabinet/app-2.js \
   $'{ ...ec.lignes[1], ...cote(reste()) }' $'ec.lignes[1]' "$N44W"
 prouver $'V35AK — la Banque écrit les salaires d\'un client qui tient sa paie dans SkanFact' modules/socle/ecrans/cabinet/app-2.js \
-  $'!dossier.manual ? \'demander\' : bulletins.length &&' $'!dossier.manual ? \'ecrire\' : bulletins.length &&' \
+  $'!dossier.manual ? \'demander\' : !bulletins.length' $'!dossier.manual ? \'ecrire\' : !bulletins.length' \
   $'le client tient sa paie dans SkanFact : la Banque dit que ce sont ses salaires et le lui demande, sans rien écrire'
 
 # (1.390.394, N45) Un acompte se règle en partie, une facture se paie moins son avoir, le 401 demande lequel.
@@ -39452,6 +39452,48 @@ prouver $'V35BT — la saisie versée au tribunal se dit « les salaires de janv
   $'if (siens.length) return;' $'if (bulletins.length) return;' "$V35BT"
 prouver $'V35BU — les bulletins de décembre ne se lisent pas dans l\'ouverture' "$KM" \
   $'(livre && livre.bulletinsDecembreAvant) || []' $'[]' "$V35BT"
+
+# 1.390.397 — la même relecture, à l'écran : tests/web/cabinet-banque-relecture-1390-397.test.ts.
+BQE=modules/socle/ecrans/cabinet/app-2.js
+RL1=$'le même paiement ne s\'écrit jamais deux fois ; une facture ou une dette, la personne choisit'
+RL2=$'décembre payé en janvier se note payé, une seule fois'
+RL3=$'chez un client relié, le double se lit avant d\'écrire, une question met la ligne en attente'
+prouver $'V35BV — une facture du même montant cache la déclaration' "$BQE" \
+  $'const dues = f0Nommee ? [] :' $'const dues = f0 ? [] :' "$RL1"
+prouver $'V35BW — une dette douteuse entre dans « Rapprocher les N »' "$BQE" \
+  $'dt.mode === \'ecrire\' && !dt.doute;' $'dt.mode === \'ecrire\';' "$RL1"
+prouver $'V35BX — sans réseau, l\'écriture gardée passe pour un refus, et chaque Entrée en garde une de plus' "$BQE" \
+  $'    if (r.attente) return { id: r.id, gardee: true };\n' $'' "$RL1"
+prouver $'V35BY — après un rapprochement raté, l\'écran garde le même bouton vert' "$BQE" \
+  $'catch (e) { toast(plainError(e), \'error\'); drawLivres(root, dossier); }\n  }\n  // `autres` (1.299.0)' $'catch (e) { toast(plainError(e), \'error\'); }\n  }\n  // `autres` (1.299.0)' "$RL1"
+prouver $'V35BZ — la facture déjà proposée se dit « pas du même montant »' "$BQE" \
+  $'      if (deja) return {' $'      if (deja && !deja) return {' "$RL1"
+prouver $'V35CA — une partie de la déclaration se lit « La déclaration de février »' "$BQE" \
+  $'const nomDetteBq = d => `${d.partie ? \'une partie de \' : \'\'}${d.nom}`;' $'const nomDetteBq = d => d.nom;' "$RL1"
+prouver $'V35CB — une règle vers le 401 écrit sans demander lequel' "$BQE" \
+  $'const regleDeTiersBq = prop => /^4[01]1/' $'const regleDeTiersBq = prop => /^zz/' "$RL1"
+prouver $'V35CC — le nom proposé reste quand on corrige le compte' "$BQE" \
+  $'if (!champ.value || champ.value === champ.dataset.pose)' $'if (!champ.value)' "$RL1"
+prouver $'V35CD — partager une ligne perd la TVA de la règle sans le dire' "$BQE" \
+  $'brouillon.lignes.length > 2 ? \' La TVA' $'brouillon.lignes.length > 9 ? \' La TVA' "$RL1"
+prouver $'V35CE — le versement de décembre se cherche au nom de l\'ouverture' "$BQE" \
+  $'c.piece === `PAIE-${dt.mois}`' $'c.piece === `PAIE-${dt.d.periode}`' "$RL2"
+prouver $'V35CF — sans la paie, la Banque envoie vers une page fermée' "$BQE" \
+  $'!bulletins.length ? \'ferme\'' $'!bulletins.length ? \'valider\'' "$RL2"
+prouver $'V35CG — « Ouvrir la Paie » ouvre le dernier mois, pas celui des bulletins' "$BQE" \
+  $'s.paieMois = Number(dt.mois.slice(5, 7)); s.paieMoisAnnee' $'s.paieMoisAnnee' "$RL2"
+prouver $'V35CH — « Rapprocher les N » paie chez un client relié sans rien dire du double' "$BQE" \
+  $'      if (aDoubler.length) {' $'      if (aDoubler.length > 99) {' "$RL3"
+prouver $'V35CI — la ligne d\'un client relié ne dit pas le double' "$BQE" \
+  $'${dossier.manual ? \'\' : ` · en double si ${client} ${seule.sorte === \'salaires\' ? \'les\' : \'la\'} note aussi`}' $'' "$RL3"
+prouver $'V35CJ — « Elle sera notée payée du même geste », promis à qui n\'en a pas le droit' "$BQE" \
+  $'declaration: duePayee && peutLaNoter ?' $'declaration: duePayee ?' "$RL3"
+prouver $'V35CK — le lot tait qu\'une déclaration reste à noter payée' "$BQE" \
+  $'pasNotees.add(' $'[].push(' "$RL3"
+prouver $'V35CL — « Demander » pour des salaires laisse la ligne à traiter' "$BQE" \
+  $'return demanderLigneBq(root, dossier, R, l, { attendu: \'confirmation\', texte:' $'return fenDemanderCl(dossier, { titre: \'Salaires\', texte:' "$RL3"
+prouver $'V35CM — les salaires notés payés par le client attendent encore sa réponse' "$BQE" \
+  $'if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return' $'if (q) return' "$RL3"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

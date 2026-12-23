@@ -554,7 +554,7 @@
     // (1.208.0) Les pièces encore ouvertes, lues une fois pour tout le relevé ; une pièce proposée à une ligne ne se propose
     // plus à une autre (deux virements du même client du même montant ne paient pas deux fois la même facture).
     const ouvertes = { 1: KC.piecesOuvertes(L, 1), [-1]: KC.piecesOuvertes(L, -1) };
-    const proposees = new Set();
+    const proposees = new Map();
     // (1.299.0) Les écritures proposées en remise à une ligne ne se proposent plus à une autre (le même chèque ne fait pas
     // deux remises).
     const enRemise = new Set();
@@ -570,7 +570,10 @@
         && KC.round3(Math.abs(Number(x.montant) || 0) - Math.abs(Number(l.montant) || 0)) === 0);
       // (1.390.284, essai A de novembre 2028) « Partager entre plusieurs pièces » sur une ligne dont le client a répondu (« 3 factures
       // de Corail ») : le panneau restait celui de la question, rien ne s'ouvrait. Demandé, il montre les pièces en face.
-      if (q) return { l, g: 'att', q, titre: q.statut === 'repondue' ? `${contactBq(dossier) || 'Le client'} a répondu` : `Question ${aClientBq(dossier)}`,
+      // (1.390.397) Les salaires demandés au client sont notés payés : leur versement est au livre. La ligne s'en rapproche, au lieu
+      // d'attendre encore, ou de s'écrire « d'après sa réponse » une seconde fois.
+      const verses = c => !!c && /^PAIE-\d{4}-\d\d$/.test(String((ecritureDuLivre(L, c.ecritureId) || {}).piece || ''));
+      if (q && !verses(KC.candidatsDeLigne(L, R.id, l.id, { jours }).meilleur)) return { l, g: 'att', q, titre: q.statut === 'repondue' ? `${contactBq(dossier) || 'Le client'} a répondu` : `Question ${aClientBq(dossier)}`,
         pq: q.statut === 'repondue' ? 'à écrire d\'après sa réponse' : `posée le ${fmtJour(KC.jourDeLInstant(q.creeLe || 0))}`, ton: 'q',
         ...(banqueState.toutes === l.id ? { jug: KC.candidatsDeLigne(L, R.id, l.id, { jours }), rep: KC.reponsesDeLigne(L, R.id, l.id, { taux, ouvertes }) } : {}) };
       const jug = KC.candidatsDeLigne(L, R.id, l.id, { jours });
@@ -592,18 +595,24 @@
       // retenue, ou plusieurs qui font une remise de chèques). Une réponse unique se propose, comme une écriture trouvée.
       const rep = KC.reponsesDeLigne(L, R.id, l.id, { taux, ouvertes });
       const cleP = p => p.ecritureId + '#' + p.ligne;
-      // (1.390.394, N44) La ligne paie-t-elle ce que SkanFact vient de calculer ? Une seule facture du même montant passe avant.
-      const dues = rep.proposees.length === 1 ? [] : KC.dettesDeLigne(L, l, { dettes, prises: dettesPrises });
+      // (1.390.394, N44) La ligne paie-t-elle ce que SkanFact vient de calculer ? (1.390.397) Une facture du même montant, encore
+      // libre, passe avant quand le libellé la nomme (son numéro, son tiers) ; la dette passe avant quand il nomme sa période ;
+      // sinon la personne choisit entre les deux. Une dette ne se réserve que sûre : douteuse, elle ne cache rien à la bonne ligne.
+      const f0 = rep.proposees.length === 1 && !proposees.has(cleP(rep.proposees[0])) ? rep.proposees[0] : null;
+      const f0Nommee = !!f0 && (KC.refDans(l.libelle, f0.piece) || rep.duTiers.some(p => cleP(p) === cleP(f0)));
+      const dues = f0Nommee ? [] : KC.dettesDeLigne(L, l, { dettes, prises: dettesPrises }).filter(d => !f0 || d.sur || d.nommee);
       if (dues.length) {
-        const seule = dues.length === 1 ? dues[0] : null, dt = seule && detteBq(dossier, R, { l, dettes: dues });
-        if (seule) dettesPrises.add(seule.cle);
-        const majuscule = t => t.charAt(0).toUpperCase() + t.slice(1);
-        return { l, g: dt && dt.mode === 'ecrire' ? 'prop' : 'dec', jug, rep, dettes: dues, ton: seule ? 'sur' : 'choix', titre: seule ? majuscule(seule.nom) : dues.map(d => d.nom).join(' ou '),
-          pq: !seule ? 'au même montant : à toi de choisir' : dt.mode !== 'ecrire' ? { noter: 'à noter payés', valider: 'leurs bulletins sont à valider', demander: `pas notés payés par ${contactBq(dossier) || 'le client'}` }[dt.mode]
-            : seule.lignes.length > 1 ? seule.lignes.map(x => montant(x.montant)).join(' + ') : 'ce que le livre doit, au millime' };
+        const facture = f0 && !(dues.length === 1 && dues[0].nommee) ? f0 : null, seule = dues.length === 1 && !facture ? dues[0] : null;
+        const dt = seule && detteBq(dossier, R, { l, dettes: dues }), sure = !!seule && dt.mode === 'ecrire' && !dt.doute;
+        if (sure || (seule && dt.mode !== 'ecrire')) dettesPrises.add(seule.cle);
+        const client = contactBq(dossier) || 'le client';
+        return { l, g: sure ? 'prop' : 'dec', jug, rep, dettes: dues, facture, ton: seule && !dt.doute ? 'sur' : 'choix',
+          titre: cap([...dues.map(nomDetteBq), ...(facture ? [`${facture.piece || 'une facture'}${facture.tiers ? ` · ${facture.tiers}` : ''}`] : [])].join(' ou ')),
+          pq: !seule ? 'au même montant : à toi de choisir' : dt.mode !== 'ecrire' ? { noter: 'à noter payés', valider: dt.d.autreNet ? 'leurs bulletins font un autre net' : 'leurs bulletins sont à valider', demander: `pas notés payés par ${client}`, ferme: 'à noter payés par qui fait la paie' }[dt.mode]
+            : `${dt.doute ? DOUTES_BQ[dt.doute](seule) : seule.lignes.length > 1 ? seule.lignes.map(x => montant(x.montant)).join(' + ') : 'ce que le livre doit, au millime'}${dossier.manual ? '' : ` · en double si ${client} ${seule.sorte === 'salaires' ? 'les' : 'la'} note aussi`}` };
       }
       if (rep.proposees.length && !rep.proposees.some(p => proposees.has(cleP(p)))) {
-        rep.proposees.forEach(p => proposees.add(cleP(p)));
+        rep.proposees.forEach(p => proposees.set(cleP(p), l));
         const p0 = rep.proposees[0];
         const titre = rep.proposees.length > 1 ? `${rep.proposees.map(p => p.piece || p.tiers).join(' · ')}` : `${p0.piece || 'Une facture'}${p0.tiers ? ` · ${p0.tiers}` : ''}`;
         return { l, g: 'prop', jug, rep, fact: rep.proposees, titre, pq: rep.pourquoi, ton: 'sur' };
@@ -637,7 +646,10 @@
         return { l, g: 'dec', jug, rep, prop, titre: `${c2}${nom(c2) ? ` · ${nom(c2)}` : ''}`, pq: `sa règle « ${prop.regle} »`, ton: 'regle' };
       }
       // (N47) Le fournisseur que la banque nomme a des factures ouvertes, d'un autre montant : elles se disent, au lieu de « Rien ».
-      const siennes = rep.duTiers.filter(p => !p.avoir), leurTiers = new Set(siennes.map(p => p.tiers));
+      // (1.390.397) Celle du même montant est déjà proposée à une autre ligne : c'est peut-être un paiement fait deux fois.
+      const deja = rep.duTiers.find(p => proposees.has(cleP(p)) && KC.round3(p.reste - Number(l.montant)) === 0);
+      if (deja) return { l, g: 'dec', jug, rep, titre: `${deja.piece || 'Sa facture'}${deja.tiers ? ` · ${deja.tiers}` : ''}`, pq: `du même montant, déjà proposée à la ligne du ${fmtJour(proposees.get(cleP(deja)).date)} : payée deux fois ?`, ton: 'choix' };
+      const siennes = rep.duTiers.filter(p => !p.avoir && !proposees.has(cleP(p))), leurTiers = new Set(siennes.map(p => p.tiers));
       if (siennes.length && leurTiers.size === 1 && siennes[0].tiers) {
         return { l, g: 'dec', jug, rep, titre: `${pl(siennes.length, 'facture ouverte', 'factures ouvertes')} ${K.de(siennes[0].tiers)}`, pq: siennes.length > 1 ? 'aucune de ce montant : coche celle que la ligne paie' : 'pas du même montant : coche-la si la ligne la paie', ton: 'choix' };
       }
@@ -863,7 +875,7 @@
     if (sur('54')) return 'versement de la caisse';
     const tiers = lignes.filter(z => /^4[01]1/.test(String(z.compte || '')));
     if (tiers.length) {
-      const noms = tiers.map(z => (/lettre (\S+)/.exec(String(z.libelle || '')) || [])[1] || z.tiers || '').filter(Boolean);
+      const noms = tiers.map(z => (/(?:^|· )lettre (.+)$/.exec(String(z.libelle || '')) || [])[1] || z.tiers || '').filter(Boolean);
       const quoi = Number(l.montant) >= 0 ? 'encaissement' : 'paiement';
       return noms.length ? `${quoi} de ${noms.length > 3 ? pl(noms.length, 'facture') : noms.join(', ')}` : '';
     }
@@ -950,6 +962,7 @@
     (rg ? rg.pieces : []).forEach(ajoute);
     (x.fact || []).forEach(ajoute);
     (x.meme || []).forEach(ajoute);
+    ajoute(x.facture);
     // Les autres factures du tiers nommé : trois quand une pièce est déjà cochée (l'écriture qui sera passée reste en vue),
     // six sinon ; « les voir toutes » montre le reste.
     if (sansRien || rg) (rep.duTiers || []).slice(0, rg ? 3 : 6).forEach(ajoute);
@@ -1037,11 +1050,11 @@
       principal = cc && !ecart ? 'Rapprocher' : '';
     } else if (dt) {
       corps = detteEnFaceBq(dossier, x, dt) + ouvertesHtml;
-      principal = !dt.d ? '' : { ecrire: 'Écrire et rapprocher', noter: dt.n > 1 ? `Noter les ${dt.n} salaires payés` : 'Noter le salaire payé', valider: 'Ouvrir la Paie', demander: `Demander ${aClientBq(dossier)}` }[dt.mode];
+      principal = !dt.d ? '' : { ecrire: 'Écrire et rapprocher', noter: dt.n > 1 ? `Noter les ${dt.n} salaires payés` : 'Noter le salaire payé', valider: 'Ouvrir la Paie', demander: `Demander ${aClientBq(dossier)}`, ferme: '' }[dt.mode];
     } else if (prop) {
       const aussi = (R.lignes || []).filter(z => z.id !== l.id && !(z.rapprochement && z.rapprochement.ecritureId) && KC.ecritureProposee(z, Array.isArray(S.libelles) ? S.libelles : [], { compte: R.compte, journal: 'BQ' }).regle === prop.regle);
-      corps = `<p class="bq-rien">Rien dans le livre pour cette ligne. <b>Sa règle « ${esc(prop.regle)} »</b> propose l'écriture${aussi.length ? ` ; elle sert aussi ${aussi.length > 1 ? `à ${aussi.length} autres lignes` : `à « ${esc(String(aussi[0].libelle || '').slice(0, 30))} »`} du relevé` : ''}.</p>${tableEcriture([...prop.lignes].sort((u, v) => (v.debit > 0) - (u.debit > 0)), -1)}${ouvertesHtml}`;
-      principal = 'Écrire et rapprocher';
+      corps = `<p class="bq-rien">Rien dans le livre pour cette ligne. <b>Sa règle « ${esc(prop.regle)} »</b> propose l'écriture${aussi.length ? ` ; elle sert aussi ${aussi.length > 1 ? `à ${aussi.length} autres lignes` : `à « ${esc(String(aussi[0].libelle || '').slice(0, 30))} »`} du relevé` : ''}.${regleDeTiersBq(prop) ? ` Le ${esc(prop.lignes[1].compte)} demande quel ${prop.lignes[1].compte[1] === '0' ? 'fournisseur' : 'client'} : la fenêtre le propose.` : ''}</p>${tableEcriture([...prop.lignes].sort((u, v) => (v.debit > 0) - (u.debit > 0)), -1)}${ouvertesHtml}`;
+      principal = regleDeTiersBq(prop) ? 'Écrire l\'écriture…' : 'Écrire et rapprocher';
     } else if ((x.meme || []).length > 1) {
       corps = `<p class="bq-rien">${x.meme.length} factures non réglées ${x.net ? 'font ce montant une fois leur retenue à la source ôtée, et rien au libellé ne les départage' : 'portent ce montant, et ni la référence ni le tiers du libellé ne les départagent'} : coche celle que la ligne paie.</p>${ouvertesHtml}`;
       principal = '';
@@ -1082,29 +1095,51 @@
   // (1.390.394, N44) La dette que la ligne choisie paierait (celle qu'on a choisie quand il y en a plusieurs), son écriture, et
   // ce que le geste fait. `mode` : écrire le paiement ; ou, pour des salaires, les NOTER payés (dans un dossier tenu, c'est
   // cette marque qui écrit leur versement : l'écrire à la main le compterait deux fois), valider d'abord leurs bulletins, ou le
-  // demander au client qui tient sa paie dans SkanFact. `declaration` : le mois déposé que ce paiement solde en entier.
+  // demander au client qui tient sa paie dans SkanFact. (1.390.397) Sans la paie (son rôle, le mandat), les bulletins ne se lisent
+  // pas : `ferme`, la personne lit qui peut les noter payés, au lieu d'une page qui ne s'ouvre pas. `declaration` : le mois déposé
+  // que ce paiement solde en entier, promis à qui peut le noter payé ; `aNoter` : à qui ne le peut pas. `doute` : pourquoi la
+  // dette ne se propose pas sûre (le moteur), ou une ouverture dont on ne voit pas les bulletins.
   function detteBq(dossier, R, x) {
-    const l = x.l, liste = x.dettes || [], d = liste.length > 1 ? liste.find(z => z.cle === banqueState.dette[l.id]) : liste[0];
+    const l = x.l, liste = x.dettes || [], d = liste.length > 1 || x.facture ? liste.find(z => z.cle === banqueState.dette[l.id]) : liste[0];
     if (!liste.length) return null;
     if (!d) return { liste, d: null };
-    const L = livresState.livre, bulletins = (L.bulletins || []).filter(b => (d.bulletins || []).includes(b.id));
-    const tenue = d.sorte === 'salaires' && (bulletins.length > 0 || (L.ecritures || []).some(e => e.piece === `PAIE-${d.periode}`));
-    const mode = !tenue ? 'ecrire' : !dossier.manual ? 'demander' : bulletins.length && bulletins.every(b => b.valideLe) ? 'noter' : 'valider';
+    const L = livresState.livre, ouverture = d.periode === 'ouverture', bulletins = [...(L.bulletins || []), ...(L.bulletinsDecembreAvant || [])].filter(b => (d.bulletins || []).includes(b.id));
+    const paieFermee = d.sorte === 'salaires' && (!!api.paieRefusee(dossier.id) || (!dossier.manual && Array.isArray(dossier.perimetre) && !dossier.perimetre.includes('paie')));
+    const tenue = bulletins.length > 0 || (paieFermee && (L.ecritures || []).some(e => (ouverture ? /^PAIE-\d{4}-\d\d$/.test(e.piece) : e.piece === `PAIE-${d.periode}`)));
+    const mode = !tenue ? 'ecrire' : !dossier.manual ? 'demander' : !bulletins.length ? 'ferme' : !d.autreNet && bulletins.every(b => b.valideLe) ? 'noter' : 'valider';
     const decl = d.sorte === 'declaration' && !d.partie ? (L.declarations || []).find(z => z.periode === d.periode) : null;
-    const deposeeLe = decl && decl.deposee && decl.deposee.le ? decl.deposee.le : '';
-    return { liste, d, mode, n: bulletins.length, ec: KC.ecritureDeDette(l, d, { compte: R.compte, journal: 'BQ' }), deposeeLe, declaration: deposeeLe && !(decl.payee && decl.payee.le) ? d.periode : '' };
+    const deposeeLe = decl && decl.deposee && decl.deposee.le ? decl.deposee.le : '', duePayee = !!deposeeLe && !(decl.payee && decl.payee.le);
+    const confiees = dossier.manual || !Array.isArray(dossier.perimetre) || dossier.perimetre.includes('declarations'), peutLaNoter = peutValiderCl(dossier) && confiees;
+    return { liste, d, mode, n: bulletins.length, ec: KC.ecritureDeDette(l, d, { compte: R.compte, journal: 'BQ' }), deposeeLe, declaration: duePayee && peutLaNoter ? d.periode : '',
+      aNoter: !duePayee || peutLaNoter ? '' : confiees ? `${cap(reviseurCl(dossier))} la notera payée : ton rôle ne le permet pas.` : `${cap(contactBq(dossier) || 'le client')} la notera payée : ses déclarations ne te sont pas confiées.`,
+      doute: mode === 'ecrire' && paieFermee && ouverture ? 'ferme' : d.doute === 'bulletins' ? '' : d.doute || '', mois: ouverture ? `${Number(livresState.annee) - 1}-12` : d.periode };
   }
+  const nomDetteBq = d => `${d.partie ? 'une partie de ' : ''}${d.nom}`;
+  // (1.390.397) Une règle retenue vers un 401 ou un 411 dit le compte, pas le tiers : écrite d'un geste, elle ne soldait la facture
+  // de personne. Elle passe par la fenêtre, qui propose le nom lu au libellé et le demande.
+  const regleDeTiersBq = prop => /^4[01]1/.test(prop.lignes[1].compte);
+  // Pourquoi une dette ne se propose pas sûre : en un mot sur la ligne, en une phrase avant le geste.
+  const DOUTES_BQ = { date: () => 'le livre ne le doit qu\'après ce jour', paye: () => 'un autre versement du mois le paie peut-être déjà', avance: () => 'une avance en a déjà été versée',
+    partie: d => `il en resterait ${montant(d.reste)}`, mois: () => 'le libellé nomme une autre période', ferme: () => 'à vérifier : sa paie ne t\'est pas ouverte' };
+  const DOUTES_LONGS_BQ = { date: 'Le livre ne le doit qu\'après ce jour : la ligne paie-t-elle bien cela ?', paye: 'Un autre versement du même mois le paie peut-être déjà.',
+    avance: 'Une avance en a déjà été versée : le montant entier paierait trop.', partie: '', mois: 'Le libellé nomme une autre période : la ligne paie-t-elle bien celle-ci ?',
+    ferme: 'La paie de ce dossier ne t\'est pas ouverte : si elle se tient dans SkanFact, ces salaires se notent payés dans la Paie, et les écrire ici les compterait deux fois.' };
   const detteEnFaceBq = (dossier, x, dt) => {
     const l = x.l, client = contactBq(dossier) || 'le client', d = dt.d;
-    const choix = dt.liste.length > 1 ? `<p class="bq-rien">Le livre doit ${esc(money(Math.abs(l.montant)))} pour ${dt.liste.length} raisons, et le libellé ne dit pas laquelle : choisis.</p>
-      <table class="list compact bq-pc"><tbody>${dt.liste.map(z => `<tr class="${d === z ? 'on' : ''}" data-bq-dette="${esc(z.cle)}"><td class="bq-c"><input type="radio" name="bq-dette"${d === z ? ' checked' : ''} aria-label="${esc(z.nom)}"></td><td>${esc(z.nom.charAt(0).toUpperCase() + z.nom.slice(1))}</td><td class="r">${esc(montant(Math.abs(l.montant)))}</td></tr>`).join('')}</tbody></table>` : '';
+    const doitBq = `Le livre doit ${esc(money(Math.abs(l.montant)))}${dt.liste.length > 1 ? ` pour ${dt.liste.length} raisons` : ''}`;
+    const choix = dt.liste.length > 1 || x.facture ? `<p class="bq-rien">${x.facture ? `${doitBq}, et une facture porte aussi ce montant ; le libellé ne dit pas ce que la ligne paie : choisis, ou coche la facture plus bas` : `${doitBq}, et le libellé ne dit pas laquelle : choisis`}.</p>
+      <table class="list compact bq-pc"><tbody>${dt.liste.map(z => `<tr class="${d === z ? 'on' : ''}" data-bq-dette="${esc(z.cle)}"><td class="bq-c"><input type="radio" name="bq-dette"${d === z ? ' checked' : ''} aria-label="${esc(nomDetteBq(z))}"></td><td>${esc(cap(nomDetteBq(z)))}</td><td class="r">${esc(montant(Math.abs(l.montant)))}</td></tr>`).join('')}</tbody></table>` : '';
     if (!d) return choix;
-    const titre = `<div class="bq-st"><b>${dt.mode === 'ecrire' ? 'L\'écriture qui sera passée' : esc(d.nom.charAt(0).toUpperCase() + d.nom.slice(1))}</b><span class="mu">${dt.mode === 'ecrire' ? 'journal BQ · au brouillard' : pl(dt.n || (d.bulletins || []).length, 'bulletin')}</span></div>`;
-    const phrase = dt.mode === 'noter' ? `Ce sont ${esc(d.nom)} : ${dt.n > 1 ? `les ${dt.n} bulletins se notent payés` : 'le bulletin se note payé'} le ${esc(fmtJour(l.date))}, ce qui écrit leur versement, et la ligne s'en rapproche.`
-      : dt.mode === 'valider' ? `Ce sont ${esc(d.nom)}. ${dt.n ? `${dt.n > 1 ? 'Leurs bulletins ne sont pas encore validés : valide-les' : 'Le bulletin n\'est pas encore validé : valide-le'} dans la Paie, puis reviens, la Banque ${dt.n > 1 ? 'les' : 'le'} notera payé${dt.n > 1 ? 's' : ''}.` : 'Note-les payés dans la Paie : leur versement s\'écrira, et la ligne se rapprochera.'}`
-        : dt.mode === 'demander' ? `Ce sont ${esc(d.nom)}, ${esc(/^[aeiouéèêâîôû]/i.test(client) ? `qu'${client}` : `que ${client}`)} n'a pas notés payés dans SkanFact. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois.`
-          : `C'est ${esc(d.nom)}${dt.deposeeLe ? `, déposée le ${esc(fmtJour(dt.deposeeLe))}` : ''}${d.partie ? ' : une partie de ses comptes' : ''}, ce que le livre doit encore.${dt.declaration ? ' Elle sera notée payée du même geste.' : ''}${dossier.manual ? '' : ` Si ${esc(client)} note aussi ce paiement dans SkanFact, il viendra en double : dis-le-lui.`}`;
-    return `${choix}${titre}${dt.mode === 'ecrire' ? tableEcriture(dt.ec.lignes, -1) : ''}<p class="bq-rien" id="bq-dette-dit">${phrase}</p>`;
+    const titre = `<div class="bq-st"><b>${dt.mode === 'ecrire' ? 'L\'écriture qui sera passée' : esc(cap(d.nom))}</b><span class="mu">${dt.mode === 'ecrire' ? 'journal BQ · au brouillard' : dt.n ? pl(dt.n, 'bulletin') : ''}</span></div>`;
+    const deLeurMois = d.periode === 'ouverture' ? ` ${deMois(dt.mois)} ${dt.mois.slice(0, 4)}` : '';
+    const phrase = dt.mode === 'noter' ? `Ce sont ${esc(d.nom)} : ${dt.n > 1 ? `les ${dt.n} bulletins${esc(deLeurMois)} se notent payés` : `le bulletin${esc(deLeurMois)} se note payé`} le ${esc(fmtJour(l.date))}, ce qui écrit leur versement, et la ligne s'en rapproche.`
+      : dt.mode === 'valider' && d.autreNet ? `Le livre doit ${esc(money(Math.abs(l.montant)))} à l'ouverture, et ${dt.n > 1 ? `les ${dt.n} bulletins${esc(deLeurMois)} pas encore notés payés font` : `le bulletin${esc(deLeurMois)} pas encore noté payé fait`} ${esc(money(d.autreNet))}. Note payés dans la Paie ceux que cette ligne paie : leur versement s'écrira. L'écrire ici le compterait deux fois.`
+        : dt.mode === 'valider' ? `Ce sont ${esc(d.nom)}. ${dt.n > 1 ? 'Leurs bulletins ne sont pas encore validés : valide-les' : 'Le bulletin n\'est pas encore validé : valide-le'} dans la Paie, puis reviens, la Banque ${dt.n > 1 ? 'les' : 'le'} notera payé${dt.n > 1 ? 's' : ''}.`
+          : dt.mode === 'ferme' ? `Ce sont ${esc(d.nom)}, et la paie de ce dossier ne t'est pas ouverte. Demande à qui la fait de les noter payés au ${esc(fmtJour(l.date))} : leur versement s'écrira, et la ligne se rapprochera. L'écrire ici le compterait deux fois.`
+            : dt.mode === 'demander' ? `Ce sont ${esc(d.nom)}, ${esc(/^[aeiouéèêâîôû]/i.test(client) ? `qu'${client}` : `que ${client}`)} n'a pas notés payés dans SkanFact. Quand ce sera fait, leur versement arrivera au livre et la ligne se rapprochera : l'écrire ici le compterait deux fois.`
+              : `${d.sorte === 'salaires' ? 'Ce sont' : 'C\'est'} ${esc(nomDetteBq(d))}${dt.deposeeLe ? `, déposée le ${esc(fmtJour(dt.deposeeLe))}` : ''}, ce que le livre doit encore${d.partie ? ` ; il en restera ${esc(money(d.reste))}` : ''}.${dt.declaration ? ' Elle sera notée payée du même geste.' : dt.aNoter ? ` ${esc(dt.aNoter)}` : ''}${dossier.manual ? '' : ` Si ${esc(client)} note aussi ce paiement dans SkanFact, il viendra en double : dis-le-lui.`}`;
+    const doute = ['ecrire', 'noter'].includes(dt.mode) && dt.doute ? DOUTES_LONGS_BQ[dt.doute] : '';
+    return `${choix}${titre}${dt.mode === 'ecrire' ? tableEcriture(dt.ec.lignes, -1) : ''}<p class="bq-rien" id="bq-dette-dit">${phrase}</p>${doute ? `<p class="bq-rien" id="bq-dette-doute"><b>À vérifier.</b> ${esc(doute)}</p>` : ''}`;
   };
   // (1.299.0) La remise que la ligne choisie rapprocherait : les écritures cochées (celles qu'on a cochées, sinon la
   // proposée), leur somme, l'écart. `voisines` : les écritures du même sens des vingt jours d'avant la ligne, à cocher
@@ -1224,7 +1259,8 @@
       banqueState.annonce = { sel: suivante, msg: `${l.libelle ? `« ${String(l.libelle).slice(0, 40)} » : ` : ''}${msg.replace(/\.$/, '')}${suivante && suivante !== id ? ' ; la ligne suivante est choisie.' : '.'}`,
         defaire: defaire ? async () => { await defaire(); banqueState.sel = id; } : null };
       drawLivres(root, dossier);
-    } catch (e) { toast(plainError(e), 'error'); }
+    // (1.390.397) L'écran se relit aussi après un refus : l'écriture entrée avant lui se montre en face, au lieu du même bouton vert.
+    } catch (e) { toast(plainError(e), 'error'); drawLivres(root, dossier); }
   }
   // `autres` (1.299.0) : les autres écritures d'une remise ({ ecritureId, ligne }).
   const poserBq = async (dossier, R, ligneId, ecritureId, rang, autres) => {
@@ -1242,17 +1278,33 @@
     await defaireBq(dossier, R, ligneId);
     if (ecritureId) livresState.livre = (await api.supprimerEcriture(dossier.id, livresState.annee, ecritureId)).livre;
   };
+  // (1.390.397) Écrire la ligne, puis la rapprocher : un seul chemin pour une facture, une dette, une règle, le 471. Sans réseau,
+  // l'écriture est gardée sur ce poste (`gardee`), et ne se rapproche qu'une fois au serveur. Un rapprochement raté laisse
+  // l'écriture au livre et le dit : refaire le geste écrivait le même paiement une seconde fois.
+  async function ecrireLigneBq(dossier, R, l, ec) {
+    const s = livresState, r = await api.saisir(dossier.id, s.annee, ec);
+    s.livre = r.livre;
+    if (r.attente) return { id: r.id, gardee: true };
+    await poserEcriteBq(dossier, R, l.id, r.id, 0, 'L\'écriture est au brouillard');
+    return { id: r.id };
+  }
+  const poserEcriteBq = async (dossier, R, ligneId, ecritureId, rang, fait) => {
+    try { await poserBq(dossier, R, ligneId, ecritureId, rang); } catch (e) { throw new Error(`${fait}, mais la ligne n'est pas rapprochée (${e && e.horsLigne ? 'le réseau a manqué' : plainError(e).replace(/\.$/, '')}). Rapproche-la de cette écriture : rien n'est à écrire de nouveau.`); }
+  };
+  const GARDEE_BQ = 'gardée sur ce poste ; elle part au serveur au retour du réseau, puis se rapproche.';
+  const defaireLigneBq = async (dossier, R, ligneId, faite) => {
+    if (!faite) return;
+    if (faite.gardee) livresState.livre = (await api.supprimerEcriture(dossier.id, livresState.annee, faite.id)).livre;
+    else await defaireEcriteBq(dossier, R, ligneId, faite.id);
+  };
   // (1.208.0) Écrire le RÈGLEMENT de factures depuis une ligne : l'écriture (la banque, chaque facture, la retenue), son
   // rapprochement, puis — quand on l'a dit avant le geste — sa validation et le lettrage de chaque compte de tiers. Un
   // lettrage refusé par le serveur ne défait rien : l'écriture reste rapprochée, et le message le dit.
   async function reglerBq(dossier, R, l, rg, lettrer) {
-    const s = livresState;
-    const r = await api.saisir(dossier.id, s.annee, rg.ec);
-    s.livre = r.livre;
+    const s = livresState, r = await ecrireLigneBq(dossier, R, l, rg.ec);
     const noms = rg.pieces.map(p => p.piece || p.tiers).filter(Boolean);
     const dit = noms.length > 2 ? `${noms.length} factures` : noms.join(' et ') || 'la facture';
-    if (!(r.livre.ecritures || []).some(x => x.id === r.id)) return { id: r.id, msg: `Le règlement de ${dit} est gardé sur ce poste : il part au serveur au retour du réseau, puis se rapproche.` };
-    await poserBq(dossier, R, l.id, r.id, 0);
+    if (r.gardee) return { ...r, msg: `Le règlement de ${dit} est gardé sur ce poste : il part au serveur au retour du réseau, puis se rapproche.` };
     const rs = rg.retenue ? `, retenue de ${money(rg.retenue.montant)} au ${rg.ec.lignes[rg.ec.lignes.length - 1].compte}` : '';
     if (rg.partiel) return { id: r.id, msg: `${dit} : ${noms.length > 1 ? 'payées' : 'payée'} en partie, au brouillard, et rapproché ; il reste ${money(rg.partiel.du)}${noms.length > 1 ? ` sur ${rg.partiel.piece.piece || 'la dernière'}` : ''}.` };
     if (!lettrer) return { id: r.id, msg: `Règlement de ${dit} écrit au brouillard${rs}, et rapproché.` };
@@ -1284,23 +1336,22 @@
   // qu'elle solde se note payée à la date de la banque. Des salaires tenus ici se notent payés : le serveur écrit leur
   // versement, et la ligne s'en rapproche. Rend ce qui s'est fait, et de quoi le défaire ; null, la personne a renoncé.
   async function payerDetteBq(dossier, R, l, dt) {
-    const s = livresState, nom = dt.d.nom.charAt(0).toUpperCase() + dt.d.nom.slice(1);
+    const s = livresState, nom = cap(nomDetteBq(dt.d));
     if (dt.mode === 'noter') {
       if (typeof paiePrete === 'function' && !await paiePrete(dossier, ['banque'])) return null;
       const noter = async paidDate => { s.livre = (await api.marquerBulletins({ dossierId: dossier.id, annee: s.annee, ids: dt.d.bulletins, champs: { paidDate } })).livre; };
       await noter(l.date);
-      const face = KC.candidatsDeLigne(s.livre, R.id, l.id, { jours: 366 }).candidats.find(c => c.piece === `PAIE-${dt.d.periode}`);
+      const face = KC.candidatsDeLigne(s.livre, R.id, l.id, { jours: 366 }).candidats.find(c => c.piece === `PAIE-${dt.mois}`);
       // Un dossier a UN compte de banque pour sa paie : le relevé d'un autre compte n'a pas l'écriture en face.
       if (!face) { await noter(''); throw new Error(`Le versement des salaires s'écrit sur un autre compte que le ${R.compte} de ce relevé : rien n'a été noté. Écris la ligne, ou choisis le compte de banque du dossier.`); }
-      await poserBq(dossier, R, l.id, face.ecritureId, face.ligne);
+      await poserEcriteBq(dossier, R, l.id, face.ecritureId, face.ligne, 'Les salaires sont notés payés, leur versement est au livre');
       return { msg: `${nom} : ${dt.n > 1 ? `${dt.n} bulletins notés payés` : 'bulletin noté payé'} le ${fmtJour(l.date)}, et la ligne est rapprochée de leur versement.`, defaire: async () => { await defaireBq(dossier, R, l.id); await noter(''); } };
     }
-    const r = await api.saisir(dossier.id, s.annee, { ...dt.ec, piece: pieceDuReleveBq(l, dt.ec.piece) });
-    s.livre = r.livre;
-    if (!(r.livre.ecritures || []).some(x => x.id === r.id)) return { msg: `${nom} : l'écriture est gardée sur ce poste ; elle part au serveur au retour du réseau, puis se rapproche.` };
-    await poserBq(dossier, R, l.id, r.id, 0);
+    const r = await ecrireLigneBq(dossier, R, l, { ...dt.ec, piece: pieceDuReleveBq(l, dt.ec.piece) });
+    if (r.gardee) return { msg: `${nom} : l'écriture est ${GARDEE_BQ}`, defaire: () => defaireLigneBq(dossier, R, l.id, r) };
     const payee = dt.declaration ? await noterDeclarationPayeeBq(dossier, dt.declaration, l.date) : '';
-    return { msg: `${nom} : payée au brouillard et rapprochée${payee}.`, defaire: async () => { if (payee === NOTEE_PAYEE_BQ) await noterDeclarationPayeeBq(dossier, dt.declaration, ''); await defaireEcriteBq(dossier, R, l.id, r.id); } };
+    return { msg: `${nom} : ${dt.d.sorte === 'salaires' ? 'payés au brouillard et rapprochés' : 'payée au brouillard et rapprochée'}${dt.d.partie ? ` ; il en reste ${money(dt.d.reste)}` : ''}${payee || (dt.aNoter ? ` ; ${dt.aNoter.replace(/\.$/, '')}` : '')}.`,
+      defaire: async () => { if (payee === NOTEE_PAYEE_BQ) await noterDeclarationPayeeBq(dossier, dt.declaration, ''); await defaireLigneBq(dossier, R, l.id, r); } };
   }
   // Le pense-bête de la déclaration : refusé (elle a été annulée entre-temps), l'écriture reste, et le message le dit.
   const NOTEE_PAYEE_BQ = ' ; la déclaration est notée payée';
@@ -1310,7 +1361,6 @@
   }
   // Écrire la ligne au brouillard d'après une contrepartie (la règle, le 471), et la rapprocher du même geste.
   async function ecrireEtRapprocher(dossier, R, l, compte, libelle) {
-    const s = livresState;
     const b = KC.ecritureProposee(l, Array.isArray(S.libelles) ? S.libelles : [], { compte: R.compte, journal: 'BQ' });
     const lib = libelle || b.libelle;
     const pieceBq = pieceDuReleveBq(l, b.piece);
@@ -1324,10 +1374,7 @@
       ? [banqueL, { ...contre[0], libelle: lib }, ...contre.slice(1)]
       : [banqueL, { compte, libelle: lib, debit: banqueL.credit, credit: banqueL.debit }] };
     delete ec.aChoisir; delete ec.regle;
-    const r = await api.saisir(dossier.id, s.annee, ec);
-    s.livre = r.livre;
-    if ((r.livre.ecritures || []).some(x => x.id === r.id)) await poserBq(dossier, R, l.id, r.id, 0);
-    return r.id;
+    return ecrireLigneBq(dossier, R, l, ec);
   }
 
   function brancherBanque(el, root, dossier) {
@@ -1425,13 +1472,22 @@
       // (1.390.394, N44) Une dette (la déclaration, la CNSS) aussi ; la déclaration qu'elle solde se note payée après.
       const factures = choisies.filter(x => !x.c && !x.remise && (x.fact || x.dettes)), piecesDuLot = [];
       if (!lot.length && !factures.length) return;
+      // (1.390.397) Chez un client relié, le paiement d'une déclaration ou de la CNSS vient en double s'il le note aussi : la phrase se
+      // lisait en face d'une ligne, jamais avant d'en payer plusieurs d'un coup.
+      const aDoubler = dossier.manual ? [] : factures.filter(x => x.dettes);
+      if (aDoubler.length) {
+        const client = contactBq(dossier) || 'le client';
+        const ok = await confirmDialog(`Écrire ${pl(aDoubler.length, 'paiement', 'paiements')} ${deClientBq(dossier)} ?`,
+          `<p>${aDoubler.map(x => esc(`${cap(nomDetteBq(x.dettes[0]))} : ${money(Math.abs(x.l.montant))}`)).join('<br>')}</p><p>Si ${esc(client)} ${aDoubler.length > 1 ? 'les note aussi payés dans SkanFact, ils viendront' : 'le note aussi payé dans SkanFact, il viendra'} en double : dis-le-lui.</p>`, 'Rapprocher');
+        if (!ok) return;
+      }
       // (1.390.240, essai B point 88) Un geste à la fois : le bouton dit qu'il travaille et ne se reclique pas (un second
       // clic pendant le premier écrivait le règlement d'une facture deux fois).
       if (banqueState.validation) return;
       banqueState.validation = true;
       $$('[data-bq-valider]', el).forEach(b => { b.disabled = true; b.textContent = `Rapprochement de ${pl(choisies.length, 'ligne', 'lignes')}…`; });
       let ecrites = [], gardees = [];
-      const payees = [];
+      const payees = [], pasNotees = new Set();
       try {
         if (lot.length) {
           const r = await api.rapprocherPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, choix: lot.map(choixDe) });
@@ -1441,12 +1497,16 @@
           .map(o => {
             const piece = o.rg.d ? pieceDuReleveBq(o.x.l, o.rg.ec.piece, piecesDuLot) : o.rg.ec.piece;
             piecesDuLot.push(piece);
-            return { ligneId: o.x.l.id, ec: { ...o.rg.ec, piece }, declaration: o.rg.declaration || '', le: o.x.l.date };
+            return { ligneId: o.x.l.id, ec: { ...o.rg.ec, piece }, declaration: o.rg.declaration || '', aNoter: o.rg.aNoter || '', le: o.x.l.date };
           });
         if (reglements.length) {
           const r = await api.reglerPlusieurs({ dossierId: dossier.id, annee: s.annee, releveId: R.id, reglements });
           s.livre = r.livre; ecrites = r.ecrites; gardees = r.gardees;
-          for (const x of reglements.filter(z => z.declaration && ecrites.some(e => e.ligneId === z.ligneId))) if (await noterDeclarationPayeeBq(dossier, x.declaration, x.le) === NOTEE_PAYEE_BQ) payees.push(x.declaration);
+          for (const x of reglements.filter(z => ecrites.some(e => e.ligneId === z.ligneId))) {
+            const dit = x.declaration ? await noterDeclarationPayeeBq(dossier, x.declaration, x.le) : '';
+            if (dit === NOTEE_PAYEE_BQ) payees.push(x.declaration);
+            else if (dit || x.aNoter) pasNotees.add((dit || x.aNoter).replace(/^ ; |\.$/g, ''));
+          }
         }
         banqueState.validation = false;
         banqueState.coches.clear();
@@ -1462,7 +1522,7 @@
         // fait pas la facture (elle reste « proposée », à ouvrir).
         const restees = factures.length - ecrites.length - gardees.length;
         const reste = [gardees.length ? `${pl(gardees.length, 'règlement gardé', 'règlements gardés')} sur ce poste : ${gardees.length > 1 ? 'ils partent' : 'il part'} au serveur au retour du réseau, puis se rapproche${gardees.length > 1 ? 'nt' : ''}` : '',
-          restees > 0 ? `${pl(restees, 'ligne reste', 'lignes restent')} à ouvrir : la somme ne fait pas la facture` : ''].filter(Boolean);
+          restees > 0 ? `${pl(restees, 'ligne reste', 'lignes restent')} à ouvrir : la somme ne fait pas la facture` : '', ...[...pasNotees].map(cap)].filter(Boolean);
         toastUndo(`${pl(n, 'ligne rapprochée', 'lignes rapprochées')}${parts.length ? ` : ${parts.join(', ')}` : ''}.${reste.length ? ` ${reste.join(' ; ')}.` : ''}`, async () => {
           try {
             for (const p of payees) await noterDeclarationPayeeBq(dossier, p, '');
@@ -1496,7 +1556,7 @@
         if (rg.ecart) { toast(`Les pièces cochées ne font pas la ligne (écart ${money(rg.ecart)}) : coche ce que la ligne paie.`, 'error'); return; }
         let fait = null;
         return gesteBanque(root, dossier, R, l.id, async () => { fait = await reglerBq(dossier, R, l, rg, rg.lettrable); return fait.msg; },
-          rg.lettrable ? null : () => defaireEcriteBq(dossier, R, l.id, fait && fait.id));
+          rg.lettrable ? null : () => defaireLigneBq(dossier, R, l.id, fait));
       }
       const rm = remiseBq(dossier, R, sel);
       if (rm) {
@@ -1522,16 +1582,26 @@
       const dt = detteBq(dossier, R, sel);
       if (dt) {
         if (!dt.d) { toast('Choisis ce que la ligne paie.', 'error'); return; }
-        if (dt.mode === 'valider') return allerSousOnglet(root, dossier, 'paie');
-        if (dt.mode === 'demander') return fenDemanderCl(dossier, { titre: dt.d.nom.charAt(0).toUpperCase() + dt.d.nom.slice(1), texte: `Bonjour${contactBq(dossier) ? ` ${contactBq(dossier)}` : ''}, ta banque montre ${money(Math.abs(l.montant))} sortis le ${fmtJour(l.date)} : ce sont ${dt.d.nom} ? Note-les payés dans SkanFact (Personnel, Paie) : leur versement arrivera dans tes livres.` });
+        // (1.390.397) La Paie s'ouvre sur LE mois de ces bulletins (celui de décembre, dans son exercice), pas sur le dernier regardé.
+        if (dt.mode === 'valider') {
+          s.paieMois = Number(dt.mois.slice(5, 7)); s.paieMoisAnnee = dt.mois.slice(0, 4); s.paieMoisDossier = dossier.id; s.paieBul = null; s.paieVue = 'mois';
+          if (dt.mois.slice(0, 4) === String(s.annee)) return allerSousOnglet(root, dossier, 'paie');
+          location.hash = `#/dossier/${encodeURIComponent(dossier.id)}/comptabilite/paie/${dt.mois.slice(0, 4)}`;
+          return;
+        }
+        if (dt.mode === 'ferme') { toast('La paie de ce dossier ne t\'est pas ouverte : demande à qui la fait de noter ces salaires payés.', 'error'); return; }
+        // (1.390.397) Une question de la ligne, comme « Demander » : la ligne attend le client, la suivante est choisie. La demande de
+        // pièce parlait d'un trou à combler et d'une photo, et laissait la ligne et son bouton vert où ils étaient.
+        if (dt.mode === 'demander') return demanderLigneBq(root, dossier, R, l, { attendu: 'confirmation', texte: `Ta banque montre ${money(Math.abs(l.montant))} sortis le ${fmtJour(l.date)} : ce sont ${dt.d.periode === 'ouverture' ? `les salaires ${deMois(dt.mois)} ${dt.mois.slice(0, 4)}` : dt.d.nom} ? Si oui, note-les payés dans SkanFact (Personnel, Paie) : leur versement arrivera dans tes livres.` });
         let faite = null;
         return gesteBanque(root, dossier, R, l.id, async () => { faite = await payerDetteBq(dossier, R, l, dt); return faite ? faite.msg : null; }, () => faite && faite.defaire && faite.defaire());
       }
       if (sel.prop && !jug.candidats.length) {
+        if (regleDeTiersBq(sel.prop)) return ecrireDepuisBanque(root, dossier, R, l);
         const compte = sel.prop.lignes[1].compte;
-        let ecrite = '';
-        return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, compte); return `Écrite au brouillard (${compte}, d'après la règle « ${sel.prop.regle} ») et rapprochée.`; },
-          () => defaireEcriteBq(dossier, R, l.id, ecrite));
+        let ecrite = null;
+        return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, compte); return `Écrite au brouillard (${compte}, d'après la règle « ${sel.prop.regle} »)${ecrite.gardee ? `, ${GARDEE_BQ}` : ' et rapprochée.'}`; },
+          () => defaireLigneBq(dossier, R, l.id, ecrite));
       }
       return ecrireDepuisBanque(root, dossier, R, l);
     };
@@ -1687,7 +1757,7 @@
     });
   }
 
-  function demanderLigneBq(root, dossier, R, l) {
+  function demanderLigneBq(root, dossier, R, l, plus) {
     const m = Math.abs(Number(l.montant) || 0);
     const sens = Number(l.montant) < 0 ? 'sorti' : 'entré';
     questionForm(root, dossier, {
@@ -1695,7 +1765,7 @@
       icone: 'banque', titre: `${l.libelle || 'Ligne du relevé'}`, sous: `relevé${R.banque ? ` ${R.banque}` : ''} · ${fmtJour(l.date)} · ${money(m)} ${sens}`,
       objet: `Relevé du ${fmtJour(l.date)} : ${l.libelle || ''}`.slice(0, 200),
       quoi: `ce mouvement de ${money(m)} ${sens} le ${fmtJour(l.date)} sur ton relevé${l.libelle ? ` (« ${l.libelle} »)` : ''}`,
-      attendu: 'explication',
+      attendu: 'explication', ...(plus || {}),
       // (1.221.0, l'épreuve d'un mois) La question partie, la ligne attend le client : on passe à la suivante, comme après
       // tout geste (un Entrée de plus n'ouvre pas la conversation à la place du travail qui reste).
       apres: () => {
@@ -1713,9 +1783,9 @@
       `« ${l.libelle || 'Ligne du relevé'} » du ${fmtJour(l.date)} s'écrit au brouillard en 471 (compte d'attente), rapprochée du relevé. Elle reste à régulariser quand on saura ce que c'est : la révision la montrera tant que le 471 n'est pas soldé.`,
       'Mettre au 471');
     if (!ok) return;
-    let ecrite = '';
-    return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, '471', `${l.libelle || 'Mouvement bancaire'} · en attente`); return 'Au compte d\'attente (471), au brouillard, et rapprochée.'; },
-      () => defaireEcriteBq(dossier, R, l.id, ecrite));
+    let ecrite = null;
+    return gesteBanque(root, dossier, R, l.id, async () => { ecrite = await ecrireEtRapprocher(dossier, R, l, '471', `${l.libelle || 'Mouvement bancaire'} · en attente`); return `Au compte d'attente (471), au brouillard, ${ecrite.gardee ? GARDEE_BQ : 'et rapprochée.'}`; },
+      () => defaireLigneBq(dossier, R, l.id, ecrite));
   }
   // Les écritures du livre pas encore passées en banque : les chèques émis, les virements en route.
   function suspensLivreDialog(R) {
@@ -2177,7 +2247,7 @@
       </form>
       ${/* 10.14.1 — la TVA d'une facture payée par la banque se ventile APRÈS : la pièce arrive en
             brouillard, « Reprendre dans la grille » l'ouvre, et la ligne de banque reste rapprochée. */''}
-      <p class="small muted">Une TVA à récupérer ? Tape son taux dans <b>TVA comprise</b> : le hors taxe va à la contrepartie, la TVA à son compte, et la règle retenue la garde. Pour une ventilation plus fine, <b>Reprendre dans la grille</b> (onglet Saisie) : la ligne ${esc(R.compte)} reste rapprochée.</p>
+      <p class="small muted">${brouillon.regle ? '' : 'Une TVA à récupérer ? Tape son taux dans <b>TVA comprise</b> : le hors taxe va à la contrepartie, la TVA à son compte, et la règle retenue la garde. '}Pour une ventilation plus fine, <b>Reprendre dans la grille</b> (onglet Saisie) : la ligne ${esc(R.compte)} reste rapprochée.</p>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button>
         <button class="btn btn-primary" id="ok">Créer le brouillard</button></div>`,
       (rootModal, close) => {
@@ -2206,7 +2276,9 @@
           $('.bf-tq', zone).textContent = `Quel ${sorte}`;
           champ.setAttribute('list', `bf-tiers-${compte.slice(0, 2)}`);
           const noms = nomsSur(compte);
-          if (!champ.value) champ.value = noms.length === 1 && !/^4[01]10*$/.test(compte) ? noms[0] : nommeLu && nommeLu.compte.slice(0, 2) === compte.slice(0, 2) ? nommeLu.nom : '';
+          // (1.390.397) Le nom posé ici suit le compte tant que la personne ne l'a pas tapé : corrigé de 4011001 en 4011002, le
+          // paiement de BETA partait au nom d'ALPHA.
+          if (!champ.value || champ.value === champ.dataset.pose) champ.dataset.pose = champ.value = noms.length === 1 && !/^4[01]10*$/.test(compte) ? noms[0] : nommeLu && nommeLu.compte.slice(0, 2) === compte.slice(0, 2) ? nommeLu.nom : '';
         };
         const tiersManque = (zone, compte) => (!deTiers(compte) || $('input', zone).value.trim() || !(/^4[01]10*$/.test(compte) || nomsSur(compte).length > 1) ? ''
           : `Quel ${deTiers(compte)} ? Sans son nom, ce ${sortieBf ? 'paiement' : 'versement'} ne solderait la facture de personne.`);
@@ -2226,7 +2298,7 @@
         const reste = () => total - parts().reduce((t, p) => t + p.millimes, 0);
         const direReste = () => {
           const n = parts().length;
-          $('#bf-reste', rootModal).textContent = n ? `La première contrepartie prend le reste : ${money(reste() / 1000)}.` : '';
+          $('#bf-reste', rootModal).textContent = n ? `La première contrepartie prend le reste : ${money(reste() / 1000)}.${brouillon.lignes.length > 2 ? ' La TVA de la règle n\'est plus comptée : ajoute-la comme une part si elle se récupère.' : ''}` : '';
           // La TVA comprise et la règle retenue ne valent que pour une contrepartie seule.
           $$('.bf-seule', rootModal).forEach(z => { z.hidden = n > 0; });
         };
