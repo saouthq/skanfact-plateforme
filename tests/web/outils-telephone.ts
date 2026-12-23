@@ -65,18 +65,28 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
   // Une facture (ou un avoir) émise par le serveur : elle prend son vrai numéro.
   const emettre = async (a: Artisan, document: Record<string, unknown>, client: Record<string, unknown> | null, netAPayer: string) => {
     const e = await api('POST', `/entreprises/${a.ent}/dossier-v10/${document.type === 'avoir' ? 'emettre-avoir' : 'emettre'}`, a.jeton, { document: exact({ number: '', status: 'brouillon', createdAt: 100 + ++n, discountRate: 0, withholdingRate: 0, applyStamp: false, currency: 'DT', payments: [], ...document }), client, revision: null, rang: 50 + n, netAPayer });
-    const numero = (e.contenu as Record<string, unknown> | undefined)?.number;
-    if (!numero) throw new Error(String(e.motif ?? 'non émise'));
-    return String(numero);
+    const contenu = e.contenu as Record<string, unknown> | undefined;
+    if (!contenu?.number) throw new Error(String(e.motif ?? 'non émise'));
+    emises.set(a.ent + String(document.id), { contenu, revision: Number(e.revision), rang: 50 + n });
+    return String(contenu.number);
+  };
+  // Un règlement noté sur une pièce que cet essai vient d'émettre.
+  const emises = new Map<string, { contenu: Record<string, unknown>; revision: number; rang: number }>();
+  const regler = async (a: Artisan, id: string, amount: number) => {
+    const p = emises.get(a.ent + id);
+    if (!p) throw new Error(`${id} n'est pas émise ici`);
+    const r = await api('POST', `/entreprises/${a.ent}/dossier-v10`, a.jeton, { changements: [{ collection: 'documents', cle: id, rang: p.rang, revision: p.revision, contenu: { ...p.contenu, payments: [exact({ id: `p-${id}`, date: jour(), amount, method: 'especes', reference: '' })] } }] });
+    if (r.motif) throw new Error(String(r.motif));
   };
 
   const plusTard = async (p: Page) => {
     await p.waitForTimeout(300);
     for (let i = 0; i < 3 && await p.getByRole('button', { name: 'Plus tard', exact: true }).count(); i++) await p.getByRole('button', { name: 'Plus tard', exact: true }).first().click().catch(() => undefined);
   };
-  const ouvrir = async (a: Artisan, hash: string, e: Ecran = IPHONE, sombre = false): Promise<{ cx: BrowserContext; p: Page; erreurs: string[] }> => {
+  // `garde` : la session gardée sur l'appareil (« mon ordinateur »), qui garde donc aussi une saisie commencée.
+  const ouvrir = async (a: Artisan, hash: string, e: Ecran = IPHONE, { sombre = false, garde = false } = {}): Promise<{ cx: BrowserContext; p: Page; erreurs: string[] }> => {
     const cx = await navigateur.newContext({ viewport: { width: e.largeur, height: e.hauteur }, deviceScaleFactor: 1, locale: 'fr-FR', timezoneId: 'Africa/Tunis', isMobile: e.doigt, hasTouch: e.doigt, colorScheme: sombre ? 'dark' : 'light' });
-    await cx.addInitScript((j) => { if (location.protocol.startsWith('http') && !sessionStorage.getItem('skanfact.jeton')) sessionStorage.setItem('skanfact.jeton', j); }, a.jeton);
+    await cx.addInitScript(([j, g]) => { const ou = location.protocol.startsWith('http') ? (g ? localStorage : sessionStorage) : null; if (ou && !ou.getItem('skanfact.jeton')) ou.setItem('skanfact.jeton', String(j)); }, [a.jeton, garde] as const);
     await cx.addInitScript(() => { const x = new URLSearchParams(location.search).get('e'); if (x) sessionStorage.setItem('skanfact.essai_tel_quel', x); });
     const p = await cx.newPage();
     const erreurs: string[] = [];
@@ -93,7 +103,7 @@ export async function monterTelephone(nom: string, dependances?: Options, reglag
   const fermer = async () => {
     await navigateur.close(); await serveur.arreter(); await admin.end(); fs.rmSync(dossier, { recursive: true, force: true });
   };
-  return { serveur, navigateur, admin, api, artisan, ecrire, emettre, ouvrir, aller, plusTard, fermer };
+  return { serveur, navigateur, admin, api, artisan, ecrire, emettre, regler, ouvrir, aller, plusTard, fermer };
 }
 
 export const photo = (p: Page, nom: string) => p.screenshot({ path: path.join(PHOTOS, `essai4-${nom}.png`) });

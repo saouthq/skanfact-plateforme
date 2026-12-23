@@ -98,5 +98,15 @@ lui-même le « change », ce qui cachait les deux premiers défauts.
   gardant ce qui est tapé. Sur un avoir : « Quantité à retirer », et ce qui restera sur la facture, les avoirs déjà émis
   comptés.
 
-Tests : `tests/web/telephone-saisie.test.ts`, `tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
+- **Le pied d'une pièce dit ce qui RESTE à payer** (et « sur » combien) dès qu'un règlement ou un avoir y a touché, vente
+  ou achat ; zéro pour une facture soldée ou annulée. Une seule phrase (`netTelHtml`), pour le dessin ET la mise à jour.
+  Sur un avoir : ce qu'il laisse à payer. La place que le pied et les onglets couvrent est réservée sous la page.
+- **Un avertissement se lit avant le geste** : sous 1 120 points, les bandeaux d'une pièce qu'on écrit passent AU-DESSUS du
+  formulaire (le taux de change qui manque, l'encours, la facture d'un avoir, « Reprendre », la version d'un autre
+  appareil, qui vient d'elle-même à l'écran). Ils tombaient sous les lignes et les totaux.
+- **Une facture se quitte sans question** dès qu'elle a son client et une ligne : elle se gardait toute seule au bout d'une
+  seconde et demie, donc PENDANT la question, et « Quitter sans enregistrer » la laissait dans les brouillons. Partir la
+  garde tout de suite ; « Ne pas la garder », dans le message, la retire.
+
+Tests : `tests/web/telephone-saisie.test.ts`, `telephone-pied.test.ts`, `tests/v10/case-chiffree-1390-389.test.ts`. **À VÉRIFIER** sur un vrai
 iPhone : la sélection au toucher (Safari pose son curseur après coup ; on resélectionne au « click »).

@@ -525,6 +525,11 @@
     : d && !d.clientId && (C.estTicket(d) || C.estRetourDeTicket(d, data)) ? C.CLIENT_COMPTOIR : clientName(d && d.clientId);
   const effStatus = doc => C.effectiveStatus(doc, data, data.company);
   const balance = doc => C.invoiceBalance(doc, data, data.company);
+  // (1.390.389) Le chiffre du pied d'une pièce, au téléphone : ce qui RESTE à payer dès qu'un règlement ou un avoir y a
+  // touché (« Net à payer 341,000 » d'une facture dont 170 étaient reçus faisait réclamer trop), le total d'origine à côté.
+  // Le dessin et la mise à jour à la frappe passent par la même phrase : l'un sans l'autre remettait l'ancien chiffre.
+  const netTelHtml = (n, cur) => `<div class="ed-net-tel"><span>${h(n.mot)}${n.sous ? ` <small${n.dessous ? ' class="dessous"' : ''}>${h(n.sous)}</small>` : ''}</span><b id="ed-net-tel">${C.money(n.montant, cur)}</b></div>`;
+  const poserNetTel = (n, cur) => { const x = $('#view .ed-geste .ed-net-tel'); if (x) x.outerHTML = netTelHtml(n, cur); };
   // Le nom d'une pièce À L'ÉCRAN est celui qu'elle imprime (10.14.1, MR-09) : une profession libérale
   // émet une note d'honoraires, et l'éditeur, le retour et la fenêtre disaient « Facture FAC-… ».
   const docLabel = doc => `${C.titreDePiece(doc, company())} ${doc.number || '(brouillon)'}`;
@@ -1396,6 +1401,7 @@
           ${ligne('Date', C.fmtDate(doc.date))}
           ${!isAv && doc.dueDate ? ligne('Échéance', doc.dueDate === doc.date ? 'À réception' : C.fmtDate(doc.dueDate)) : ''}
           ${ligne(isAv ? 'Montant de l\'avoir' : 'Net à payer', `<strong>${C.money(t.netToPay, cur)}</strong>`)}
+          ${a && a.reste > 0.0005 ? ligne(`Reste à payer sur ${inv.number || 'la facture'}`, `<strong>${C.money(a.reste, cur)}</strong>`) : ''}
           ${stockDeLAvoir(doc) ? ligne('Stock', stockDeLAvoir(doc)) : ''}
           ${C.normCurrency(cur) !== C.normCurrency(company().currency) && !C.missingRate(doc, company())
             ? ligne('Taux de change', `1 ${h(cur)} = ${tauxLu(C.rateOf(doc, company()))} ${h(company().currency)} · soit ${C.money(C.toBase(doc, t.netToPay, company()), company().currency)} à ce taux`) : ''}
@@ -2607,6 +2613,8 @@
       setTimeout(() => toastUndo(g.gardeTexte(), () => rouvrir && rouvrir(), 'Rouvrir'), 0);
       return true;
     }
+    // (1.390.389) Un brouillon qui se garde tout seul parmi les pièces se garde aussi en partant : il n'y a rien à demander.
+    if (typeof g.garderEnPartant === 'function' && g.garderEnPartant()) { clearGuard(); return true; }
     // (1.164.0, maquettes « Quitter : rien ne se garde ici ») Une pièce neuve sur un poste qui ne garde rien : la question
     // dit pourquoi elle se pose, et ce que « quitter » perd.
     const partage = !!(g.posteSansGarde && g.posteSansGarde());
@@ -7010,6 +7018,14 @@
           <button class="btn" id="pdf">${lfIc('envoi', 16)}PDF</button>
           ${menuPlus()}
         </div></div>`;
+    // (1.390.389) Le chiffre du pied. Une facture touchée par un règlement ou un avoir (annulée par lui comprise) dit son
+    // reste ; un avoir en préparation dit, dessous, ce qu'il laissera à payer sur sa facture (C.apresAvoir, la règle commune).
+    const netDuPied = t => {
+      if (bal && (bal.annulee || bal.paid > 0.0005 || bal.credited > 0.0005)) return { mot: 'Reste à payer', sous: `sur ${C.money(t.netToPay, null, C.decimalsFor(cur))}`, montant: Math.max(0, bal.remaining) };
+      const fiN = isAv && !figee && doc.creditOf ? docById(doc.creditOf) : null;
+      const apresN = fiN ? C.apresAvoir(fiN, t.netToPay, data, company()).reste : 0;
+      return { mot: isAv ? 'Montant de l\'avoir' : 'Net à payer', dessous: true, sous: !fiN ? '' : apresN > 0.0005 ? `laisse ${C.money(apresN, docCur(fiN))} à payer` : 'ne laisse rien à payer', montant: t.netToPay };
+    };
     // Le geste suivant, seul en vert, et sa phrase (la colonne de droite ; au téléphone, la barre du bas avec le net à payer).
     const gesteCharte = () => {
       // (1.155.12) Un devis neuf en lecture seule : le renouvellement est l'étape suivante, comme sur la facture.
@@ -7023,7 +7039,7 @@
       if (isQ) return gesteDevis();
       if (isExtra) return gesteAutre();
       const t = (bal && bal.totals) || C.computeTotals(doc, company());
-      const net = `<div class="ed-net-tel"><span>${isAv ? 'Montant de l\'avoir' : 'Net à payer'}</span><b id="ed-net-tel">${C.money(t.netToPay, cur)}</b></div>`;
+      const net = netTelHtml(netDuPied(t), cur);
       // (1.155.1) La maquette ne le redit pas : le ⋯ est en haut, à sa place, sur chaque pièce.
       const tous = '';
       // (maquette « lecture seule · abonnement ») La création attend le renouvellement : c'est lui, l'étape suivante.
@@ -7668,18 +7684,38 @@
     function programmerGarde() {
       clearTimeout(gardeTimer);
       if (!charte || !(isInv || isAv) || figee) return;
-      gardeTimer = setTimeout(() => {
-        if (!dirty || !gardable() || !$('#f-head') || !document.contains(head)) return;
-        if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
-        const idx = data.documents.findIndex(d => d.id === doc.id);
-        const clean = deepCopy(doc);
-        if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-        save(true); untouch(); gardeLe = Date.now(); majEnreg();
-        // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
-        if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
-        // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
-        if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
-      }, 1500);
+      gardeTimer = setTimeout(garderBrouillonSeul, 1500);
+    }
+    // Range le brouillon parmi les pièces, comme il est ; faux quand il n'y a rien à garder, ou rien qui se garde encore.
+    function garderBrouillonSeul() {
+      clearTimeout(gardeTimer);
+      if (!dirty || !gardable() || !$('#f-head') || !document.contains(head)) return false;
+      if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
+      const idx = data.documents.findIndex(d => d.id === doc.id);
+      const clean = deepCopy(doc);
+      if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
+      save(true); untouch(); gardeLe = Date.now(); majEnreg();
+      // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
+      if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
+      // Commencée ici : « Nouvelle facture » la proposera tant qu'elle reste un brouillon (pas les brouillons des autres).
+      if (isNew && bridge.brouillon(doc.type).garde()) brouillonsCommences.noter(doc.id);
+      return true;
+    }
+    // (1.390.389) Une facture se garde seule, 1,5 s après la dernière frappe : la quitter avant ce délai demandait « Quitter
+    // sans enregistrer ? », et la garde passait PENDANT la question — on répondait non, et le brouillon était là. Partir la
+    // range donc tout de suite, sans question ; le message dit où elle est, et une pièce neuve s'y retire d'un geste.
+    function garderEnPartant() {
+      if (!garderBrouillonSeul()) return false;
+      const id = doc.id, f = isInv ? 'e' : '', nom = isInv ? laPiece().replace(/^la /, '').replace(/^./, c => c.toUpperCase()) : 'Avoir';
+      setTimeout(() => {
+        if (!isNew) return toast(`Tes modifications sont gardées dans le brouillon${nomClientPiece(doc) !== '—' ? ` pour ${nomClientPiece(doc)}` : ''}.`);
+        toastUndo(`${nom} gardé${f} dans tes brouillons`, () => {
+          const d = docById(id); if (!d || d.number || d.status !== 'brouillon') return;
+          forget('documents', id, docLabel(d)); data.documents = data.documents.filter(x => x.id !== id); save(true); render();
+          toast(`Brouillon retiré : ${isInv ? 'cette pièce' : 'cet avoir'} n'est gardé${f} nulle part.`);
+        }, isInv ? 'Ne pas la garder' : 'Ne pas le garder');
+      }, 0);
+      return true;
     }
     const enregTimer = setInterval(() => { if (!document.contains(head)) clearInterval(enregTimer); else majEnreg(); }, 30000);
     // (1.164.0, maquettes facture et devis « … commencée à reprendre ») Une pièce neuve se garde sur cet appareil (« mon
@@ -7736,6 +7772,7 @@
       peutGarder: () => gardeLocale() && docADuContenu(),
       estGarde: () => gardeLocale() && etatGardeLocal === JSON.stringify(doc),
       avantSortie: () => garderDocMaintenant(),
+      garderEnPartant,
       gardeTexte: () => { const f = ['facture', 'proforma'].includes(doc.type); return `${C.TITLES[doc.type] || 'Pièce'} gardé${f ? 'e' : ''} sur cet appareil : « ${title} » te proposera de l${f ? 'a' : 'e'} reprendre`; },
       rouvrir: () => { const cible = `#/doc/new/${doc.type}`, copie = deepCopy(doc); docReprise = { hash: cible, doc: copie }; navigate(cible); },
       posteSansGarde: () => isNew && charte && !bridge.brouillon(doc.type).garde() && docADuContenu() && !data.documents.some(d => d.id === doc.id)
@@ -9117,7 +9154,7 @@
         sur.hidden = !fi;
         if (fi) {
           const bf = balance(fi);
-          const html = `${lfIc('annuler', 18)}<span class="txt"><b>Avoir sur ${h(fi.number)} · ${h(nomClientPiece(fi))}</b><span>Dans la devise et au taux de la facture. Il diminue ce qu'elle laisse à payer : ${C.money(Math.max(0, bf.remaining), docCur(fi))} aujourd'hui.</span></span><button type="button" class="btn btn-sm" id="ed-voir-facture">Voir la facture</button>`;
+          const html = `${lfIc('annuler', 18)}<span class="txt"><b>Avoir sur ${h(fi.number)} · ${h(nomClientPiece(fi))}</b><span>Écris ce que tu ENLÈVES de la facture, pas le bon nombre : 5 heures facturées au lieu de 2, tu mets 3. L'avoir diminue ce qu'elle laisse à payer : ${C.money(Math.max(0, bf.remaining), docCur(fi))} aujourd'hui.</span></span><button type="button" class="btn btn-sm" id="ed-voir-facture">Voir la facture</button>`;
           if (sur.dataset.sig !== html) { sur.dataset.sig = html; sur.innerHTML = html; $('#ed-voir-facture', sur).onclick = () => navigate('#/doc/' + fi.id); }
         }
       }
@@ -9254,7 +9291,8 @@
           ? (Number(doc.exchangeRate) > 0 ? `soit ${C.money(C.round3(net * Number(doc.exchangeRate)), company().currency)} au taux du ${lfJm(doc.date)}` : 'le taux manque : rien ne se convertit en dinars')
           : `le montant en lettres est écrit sur ${isAv ? 'l\'avoir' : isExtra ? h(leAutre) : laPiece()}`}</span></div>`}`;
         // (1.390.104, UXE-3) Le pied du téléphone dit le montant de la carte : une pièce sans ligne ne doit rien, pas le timbre.
-        const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || (isExtra && !isProforma) ? t.totalTTC : net, cur);
+        if (isInv || isAv) poserNetTel(netDuPied(sansLigne ? { ...t, netToPay: 0 } : t), cur);
+        else { const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(sansLigne && !isQ ? 0 : isQ || !isProforma ? t.totalTTC : net, cur); }
         const rs = $('#rs-du-client');
         if (rs) {
           const duClient = doc.clientId && Number(doc.withholdingRate) > 0 && Number(doc.withholdingRate) === Number(clientWithholding(doc.clientId));
@@ -10012,6 +10050,12 @@
     // qu'il faut changer.
     if ($('#clos-dup')) $('#clos-dup').onclick = () => duplicateDoc(stored);
     if ($('#lock-dup')) $('#lock-dup').onclick = () => duplicateDoc(stored);
+    // (1.390.389) Le bandeau de conflit vient à l'écran la première fois : au téléphone on enregistre du pied de la page, et la
+    // question restait deux écrans plus haut, pendant que la page montrait déjà la version de l'autre.
+    if ($('#ed-conflit') && conflitPiece && !conflitPiece.montre) {
+      conflitPiece.montre = true;
+      requestAnimationFrame(() => { const x = $('#ed-conflit'); if (x) x.scrollIntoView({ block: 'center' }); });
+    }
     $$('[data-conflit]').forEach(b => b.onclick = () => {
       if (!conflitPiece) return;
       const choisie = JSON.parse(JSON.stringify(b.dataset.conflit === 'mienne' ? conflitPiece.mienne : conflitPiece.autre));
@@ -20367,9 +20411,16 @@
       el.innerHTML = d ? `${lfIc('aide', 15)}<span>${h(phrasePeriodeValidee(d, p.date, { sujet: 'Cette pièce', fem: true, neuve: isNew, geste: 'En l\'enregistrant' }))}</span>` : '';
     }
     const avertValide = clos ? '' : '<p class="ed-phrase ac-cab-valide" id="ac-cab-valide" role="status" hidden></p>';
+    // (1.390.389) Le jumeau des ventes. Le reste se recalcule sur la pièce EN COURS (un achat réglé en partie se rouvre et se
+    // modifie) ; un avoir, un acompte et une dépense réglée gardent leur mot.
+    const netDuPiedAchat = t => {
+      const b = stored && !C.PURCHASE_LIES.includes(p.kind) ? C.purchaseBalance(p, company(), data) : null;
+      if (b && (b.paid > 0.0005 || b.impute > 0.0005) && !(p.kind === 'depense' && b.remaining <= 0.0005)) return { mot: 'Reste à payer', sous: `sur ${C.money(t.netToPay, null, C.decimalsFor(cur))}`, montant: Math.max(0, b.remaining) };
+      return { mot: motNetAchat() || 'Net à payer', montant: t.netToPay };
+    };
     const gesteAchat = () => {
       const t = C.purchaseTotals(p, company());
-      const net = `<div class="ed-net-tel"><span>${motNetAchat() || 'Net à payer'}</span><b id="ed-net-tel">${C.money(t.netToPay, cur)}</b></div>`;
+      const net = netTelHtml(netDuPiedAchat(t), cur);
       const sauver = clos ? '' : isNew
         ? `<button class="btn${aboBloque(isNew) ? '' : ' btn-primary'} btn-grand" id="save">${libelleSauver()}</button>`
         : '<button class="btn" id="save" hidden>Enregistrer les modifications</button>';
@@ -21053,7 +21104,7 @@
       }
       // (1.157.0) La maquette de l'achat : le net sous le pouce au téléphone, la retenue « de sa fiche », le nombre de lignes,
       // le stock que chaque ligne fait bouger, et ce qui se vérifie avant d'enregistrer.
-      const nt = $('#ed-net-tel'); if (nt) nt.textContent = C.money(t.netToPay, cur);
+      poserNetTel(netDuPiedAchat(t), cur);
       const supR = supplierById(p.supplierId);
       const rsFiche = $('#ac-rs-fiche');
       if (rsFiche) {
@@ -21217,7 +21268,7 @@
       const paye = $('#ac-dep-paye-f', head); if (paye) paye.hidden = p.kind !== 'depense';
       noteEcheance();
     };
-    if ($('#ac-dep-paye', head)) $('#ac-dep-paye', head).onchange = e => { e.stopPropagation(); payeeDep = e.target.value; touch(); $$('#view .ed-net .k, #view .ed-net-tel span').forEach(k => { k.textContent = motNetAchat(); }); };
+    if ($('#ac-dep-paye', head)) $('#ac-dep-paye', head).onchange = e => { e.stopPropagation(); payeeDep = e.target.value; touch(); $$('#view .ed-net .k').forEach(k => { k.textContent = motNetAchat(); }); poserNetTel(netDuPiedAchat(C.purchaseTotals(p, company())), cur); };
     // (1.155.13) Comme la maquette : « Facture concernée » prend la place de l'échéance ; un avoir ou un acompte n'en a pas.
     if (isNew && C.PURCHASE_LIES.includes(p.kind) && p.dueDate) { p.dueDate = ''; dueAuto = ''; poserDateField(head, 'dueDate', ''); }
     montrerEcheance();
@@ -21264,7 +21315,7 @@
         if ($('#b-titre')) { $('#b-titre').textContent = mots.titre; setWindowTitle('achat', []); }
         if ($('#b-chemin')) $('#b-chemin').textContent = mots.titre;
         const sv = $('#save'); if (sv && isNew) sv.innerHTML = libelleSauver();
-        const nl = $('#view .ed-net-tel span'); if (nl) nl.textContent = motNetAchat() || 'Net à payer';
+        poserNetTel(netDuPiedAchat(C.purchaseTotals(p, company())), cur);
         const lf = $('#b-lie-field', head);
         const lie = C.PURCHASE_LIES.includes(p.kind);
         if (lf) lf.hidden = !lie;
