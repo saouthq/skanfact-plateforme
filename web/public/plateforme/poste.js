@@ -96,11 +96,14 @@
   }
   /** @param {string} id */
   const lireCopie = async (id) => (garde() ? relire('copies', id) : null);
+  // (1.390.391) Une recherche dans les livres de tous les dossiers ne se garde pas : sa réponse mêle des clients, et resterait
+  // après le retrait de l'un d'eux. Sans réseau, la palette ne prétend pas avoir cherché dans les livres.
+  const RECHERCHE = /^\/cabinets\/[^/]+\/recherche\?/;
   // (1.104.0) Le Cabinet (04 § 2 : les dossiers qu'on emporte) : ce qu'il a lu du serveur, chemin par chemin, gardé
   // chiffré comme la copie d'une entreprise ; sans réseau, il se relit. « c:<cabinet> » est ce que l'entrée rouvre.
   /** @param {string} cabinet @param {string} chemin @param {unknown} contenu */
   async function garderLecture(cabinet, chemin, contenu) {
-    if (!garde()) return;
+    if (!garde() || RECHERCHE.test(chemin)) return;
     await garder('copies', `c:${cabinet}:${chemin}`, contenu);
     if (!garde()) return;
     try { localStorage.setItem(DERNIERE, `c:${cabinet}`); } catch { /* sans mémoire : l'entrée ne saura pas quoi ouvrir hors ligne */ }
@@ -116,7 +119,9 @@
     const prefixe = `c:${cabinet}:`;
     /** @type {IDBValidKey[]} */ const cles = (await faire('copies', 'readonly', (s) => s.getAllKeys())) || [];
     const dossierDe = (/** @type {string} */ chemin) => (/^\/entreprises\/([0-9a-f-]{36})/.exec(chemin) || /^\/cabinets\/[^/]+\/[a-z-]+\/([0-9a-f-]{36})/.exec(chemin) || [])[1];
-    const parties = cles.map(String).filter((k) => k.startsWith(prefixe)).filter((k) => { const d = dossierDe(k.slice(prefixe.length)); return !!d && !garder.has(d); });
+    const chemins = cles.map(String).filter((k) => k.startsWith(prefixe)), dUn = chemins.filter((k) => { const d = dossierDe(k.slice(prefixe.length)); return !!d && !garder.has(d); });
+    // (1.390.391) Les recherches gardées avant cette version ; et, quand un dossier part, les salaires de tous (« /paie?mois »).
+    const parties = [...dUn, ...chemins.filter((k) => { const c = k.slice(prefixe.length); return RECHERCHE.test(c) || (dUn.length > 0 && /^\/cabinets\/[^/]+\/paie\?/.test(c)); })];
     if (parties.length) await faire('copies', 'readwrite', (s) => { for (const k of parties) s.delete(k); return s.count(); });
   }
   // (27/10/2026, maquette achat « brouillon gardé à chaque frappe ») Un achat commencé, pas encore enregistré : gardé sur

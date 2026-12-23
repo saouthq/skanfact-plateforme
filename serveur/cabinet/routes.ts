@@ -384,7 +384,12 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
   // (1.390.385, essai du cabinet, N40) « J'ai reçu un chèque de 10 408,264, c'est qui ? » : un montant, un numéro de pièce ou
   // le nom d'un tiers, cherché dans les livres de tous les dossiers que la personne tient, la plus récente d'abord. `montant`
   // en millimes ; `entier` : tapé sans décimales, il vaut pour toute sa partie entière (la règle de la recherche d'un livre).
+  // (1.390.391) La réponse est la LIGNE trouvée, son tiers et son montant : une balance d'ouverture à trois clients répondait
+  // « 8 000 » par le premier nom de l'alphabet et le total de l'écriture. Le total ne se rend que pour une pièce, ou le tiers
+  // de l'écriture entière. Sans accents, et chaque mot séparément, comme la recherche d'un livre (compta-1.js).
   const TROUVEES = 12;
+  const plie = (x: string) => `replace(replace(translate(lower(${x}), 'àâäáãåçéèêëíìîïñóòôöõúùûüýÿÀÂÄÁÃÅÇÉÈÊËÍÌÎÏÑÓÒÔÖÕÚÙÛÜÝŸ', 'aaaaaaceeeeiiiinooooouuuuyyaaaaaaceeeeiiiinooooouuuuyy'), 'œ', 'oe'), 'æ', 'ae')`;
+  const plier = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae');
   ajouter({
     methode: 'GET', chemin: '/cabinets/:cabinet/recherche', geste: 'compte.cabinets.voir',
     traiter: async ({ params, query }, tx) => {
@@ -392,21 +397,35 @@ export function routesCabinet(ctx: Contexte): Route<never>[] {
       const q = (query.q ?? '').trim().replace(/\s+/g, ' '), montant = query.montant ?? '';
       if (q.length < 3 || q.length > 80) return champInvalide('q', t('cabinet.champ.recherche'));
       if (montant && !/^[1-9]\d{0,14}$/.test(montant)) return champInvalide('montant', t('cabinet.champ.montant_cherche'));
-      const comme = `%${q.replace(/[\\%_]/g, '\\$&')}%`, bas = montant || null, haut = montant && query.entier === '1' ? String(BigInt(montant) + 999n) : bas;
+      // Un montant tapé avec son espace (« 8 000 ») reste d'un seul tenant : ses deux bouts se trouvent dans trop de pièces.
+      const mots = (montant ? [plier(q)] : plier(q).split(' ')).map((m) => `%${m.replace(/[\\%_]/g, '\\$&')}%`);
+      const bas = montant || null, haut = montant && query.entier === '1' ? String(BigInt(montant) + 999n) : bas;
       const r = await tx.query(`with p as materialized (
           select f.entreprise, f.raison_sociale from socle.portefeuille($1) f where f.statut = 'actif'
              and socle.mes_roles(f.entreprise) && array['saisie', 'revision', 'supervision']),
-        parmi as (
-          select l.ecriture id from compta.ligne l where l.entreprise in (select entreprise from p)
-             and (l.debit between $3::bigint and $4::bigint or l.credit between $3::bigint and $4::bigint or l.tiers_libelle ilike $2)
-          union
-          select e.id from compta.ecriture e where e.entreprise in (select entreprise from p)
-             and (e.piece ilike $2 or e.tiers in (select i.id from socle.tiers i where i.entreprise in (select entreprise from p) and i.raison_sociale ilike $2)))
+        noms as materialized (
+          select n from (select distinct l.tiers_libelle n from compta.ligne l where l.entreprise in (select entreprise from p) and l.tiers_libelle is not null) d
+           where ${plie('n')} like all ($2::text[])),
+        trouve as (
+          select l.ecriture id, l.tiers_libelle tiers, case when l.tiers_libelle is null then 2 else 1 end rang,
+                 coalesce(max(greatest(l.debit, l.credit)) filter (where greatest(l.debit, l.credit) between $3::bigint and $4::bigint), sum(greatest(l.debit, l.credit))) montant
+            from compta.ligne l where l.entreprise in (select entreprise from p)
+             and (l.debit between $3::bigint and $4::bigint or l.credit between $3::bigint and $4::bigint or l.tiers_libelle in (select n from noms))
+           group by l.ecriture, l.tiers_libelle
+          union all
+          select e.id, null, 3, null from compta.ecriture e where e.entreprise in (select entreprise from p)
+             and (${plie('e.piece')} like all ($2::text[])
+               or e.tiers in (select i.id from socle.tiers i where i.entreprise in (select entreprise from p) and ${plie('i.raison_sociale')} like all ($2::text[])))),
+        -- D'une écriture trouvée de plusieurs façons, la plus précise : la ligne d'un tiers, sinon la ligne, sinon l'écriture.
+        juste as (select x.*, min(x.rang) over (partition by x.id) mieux from trouve x)
         select e.id, e.entreprise, p.raison_sociale dossier, to_char(e.date_ecriture, 'YYYY-MM-DD') "date", e.journal, e.piece, e.libelle, e.statut,
-          (select sum(l.debit)::text from compta.ligne l where l.ecriture = e.id) total,
-          coalesce((select min(l.tiers_libelle) from compta.ligne l where l.ecriture = e.id), (select i.raison_sociale from socle.tiers i where i.id = e.tiers)) tiers
-          from parmi join compta.ecriture e on e.id = parmi.id join p on p.entreprise = e.entreprise
-         order by e.date_ecriture desc, e.id desc limit ${TROUVEES + 1}`, [params.cabinet, comme, bas, haut]);
+          coalesce(j.montant, (select sum(l.debit) from compta.ligne l where l.ecriture = e.id))::text total,
+          -- Le tiers de l'écriture entière, quand elle n'en a qu'un.
+          coalesce(j.tiers, (select case count(distinct l.tiers_libelle) when 0 then (select i.raison_sociale from socle.tiers i where i.id = e.tiers) when 1 then min(l.tiers_libelle) end
+            from compta.ligne l where l.ecriture = e.id)) tiers
+          from juste j join compta.ecriture e on e.id = j.id join p on p.entreprise = e.entreprise
+         where j.rang = j.mieux
+         order by e.date_ecriture desc, e.id desc, j.montant desc, j.tiers limit ${TROUVEES + 1}`, [params.cabinet, mots, bas, haut]);
       return { corps: { ecritures: r.rows.slice(0, TROUVEES), plus: r.rows.length > TROUVEES } };
     },
   });
