@@ -189,7 +189,11 @@
       $('#recharger-version', root).onclick = () => location.reload();
     }, () => { echecOuvert = false; });
   }
+  const tairLeSucces = () => { const t = $('#toast'); if (t && /\bshow\b/.test(t.className) && !/\berror\b/.test(t.className)) { clearTimeout(t._timer); t.className = ''; t.textContent = ''; } };
   function echecEnregistrement(e) {
+    // (1.390.384) Le geste a déjà dit « Enregistré » (il n'attend pas le serveur) : l'échec le retire, sinon l'écran disait à la
+    // fois « ✓ payée intégralement » et « Rien n'a été enregistré ».
+    tairLeSucces();
     // Une pièce ouverte dit le refus dans sa page ; en lecture seule, l'enregistrement repart en plus de lui-même.
     if (e && e.lectureSeule && e.lectureSeule.fin) { attendreLectureSeule(e, !!(echecDansLaPage && echecDansLaPage(e))); return; }
     if (e && e.versionTropAncienne) { versionTropAncienne(e); return; }
@@ -299,25 +303,31 @@
 
   // Ce qu'on dit à l'utilisateur après une fusion. Silencieux quand il n'y a rien à signaler,
   // insistant quand deux numéros de facture se retrouvent en double — ça, il doit le corriger.
+  // (1.390.384) « Ton travail a été conservé » était écrit au-dessus d'un paiement perdu : la fenêtre nomme ce qui n'est pas
+  // entré (le paiement et son montant, le devis qui change de numéro) et ne dit gardé que ce qui l'est.
   function reportMerge(m, disk) {
     const who = (disk && disk.syncDeviceName) || 'l\'autre poste';
-    if (m.counts.duplicates || m.counts.conflicts) {
-      modal(`<h2>${m.counts.duplicates ? 'Attention : numéros en double' : 'Modifications des deux côtés'}</h2>
-        <p class="small">Les modifications de <strong>${h(who)}</strong> ont été reprises et ton travail a été conservé.
-        ${m.counts.added ? `${pl(m.counts.added, 'pièce')} ${m.counts.added > 1 ? 'venaient' : 'venait'} de l'autre poste.` : ''}</p>
+    const aSavoir = C.phrasesDeFusion(m, company().currency), fiscaux = (m.duplicates || []).filter(d => C.SALES_TYPES.includes(d.type)).length;
+    if (m.counts.duplicates || m.counts.conflicts || m.counts.renumerotes) {
+      tairLeSucces();
+      modal(`<h2>${m.counts.duplicates ? 'Attention : numéros en double' : m.counts.conflicts ? 'Modifications des deux côtés' : 'Un numéro a changé'}</h2>
+        <p class="small">Les modifications de <strong>${h(who)}</strong> ont été reprises, et ce que tu étais seul à changer est gardé.</p>
+        ${aSavoir.length ? `<div class="panel" id="fusion-a-savoir" style="margin:12px 0">${aSavoir.map(p => `<p class="small"><strong>${h(p)}</strong></p>`).join('')}</div>` : ''}
         ${m.counts.duplicates ? `<div class="panel" style="margin:12px 0;border-color:var(--danger)">
           <h2 style="color:var(--danger)">${pl(m.counts.duplicates, 'numéro')} attribué${sPl(m.counts.duplicates)} deux fois</h2>
-          <p class="small">Vous avez émis ces pièces chacun de votre côté, sans voir le travail de l'autre. Deux documents ne peuvent pas porter le même numéro : il faut en annuler un par un avoir et le réémettre.</p>
+          <p class="small">Vous avez ${fiscaux ? 'émis' : 'envoyé'} ces pièces chacun de votre côté, sans voir le travail de l'autre. ${fiscaux ? 'Deux documents ne peuvent pas porter le même numéro : il faut en annuler un par un avoir et le réémettre.' : 'Dis à ton client laquelle des deux il doit garder, ou refais-en une : elle prendra un numéro neuf.'}</p>
           <ul class="small">${m.duplicates.map(d => `<li><strong>${h(d.label)}</strong></li>`).join('')}</ul>
           <p class="small muted">Pour que ça n'arrive plus : n'émettez pas de factures en même temps, ou mettez-vous d'accord sur qui émet.</p>
         </div>` : ''}
         ${m.counts.conflicts ? `<div class="panel" style="margin:12px 0">
           <h2>${pl(m.counts.conflicts, 'pièce')} modifiée${sPl(m.counts.conflicts)} des deux côtés</h2>
-          <p class="small">La version du fichier enregistré en dernier (<strong>${h(m.keptFrom)}</strong>) a été gardée. L'autre version n'est pas détruite : elle est conservée dans tes données et ton comptable peut la retrouver si besoin.</p>
+          <p class="small">Ce que vous avez changé tous les deux au même endroit garde la version enregistrée en dernier (<strong>${h(m.keptFrom)}</strong>). L'autre n'est pas détruite : elle est conservée dans tes données et ton comptable peut la retrouver si besoin.</p>
           <ul class="small">${m.conflicts.slice(0, 12).map(c => `<li>${h(c.label)} <span class="muted">(${h(c.kind === 'catalog' ? 'article du catalogue' : C.LIST_LABELS[c.kind] || c.kind)})</span></li>`).join('')}</ul>
         </div>` : ''}
         <div class="modal-actions"><button class="btn btn-primary" data-close>J'ai compris</button></div>`);
-    } else if (m.counts.added) {
+    } else if (m.counts.fusions) {
+      toast(`${C.liste((m.fusions || []).slice(0, 3).map(f => f.label))} : changé${m.counts.fusions > 1 ? 's' : ''} aussi sur l'autre poste, les deux changements sont gardés.`);
+    } else if (m.counts.added && m.keptFrom === 'ce poste') {   // (1.390.384) sinon, ces nouveautés sont les tiennes : rien n'est « repris »
       toast(`${pl(m.counts.added, 'nouveauté')} reprise${sPl(m.counts.added)} de ${who}`);
     }
   }

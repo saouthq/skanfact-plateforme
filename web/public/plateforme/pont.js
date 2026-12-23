@@ -373,8 +373,8 @@
         // Comme dans la v10, la version enregistrée gagne (`syncWrittenAt` plus récent) : ce qui se
         // contredit est mis de côté (`conflictArchive`) et dit, jamais écrit par-dessus le serveur.
         // (16 § 10.1, urgence 2) Avec ce que la page avait du serveur (`ancetre`, lu AVANT de relire) : la fusion du pointage
-        // y distingue une case effacée d'une case jamais posée.
-        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus()), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
+        // y distingue une case effacée d'une case jamais posée. (1.390.384) Et seulement ce que la PAGE avait vraiment (`base`).
+        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
         // Le réseau manque : sur « mon ordinateur », l'enregistrement se garde et partira seul.
         if (gardableHorsLigne(e)) return await mettreEnAttente(data);
         // Le matricule de la fiche, seul refusé : la fiche reprend le sien, et le reste repart.
@@ -534,12 +534,12 @@
     annoncerAttente();
     return { horsLigne: true };
   }
-  /** @param {number} conflits @param {boolean} [sortie] */
-  async function finirAttente(conflits, sortie = false) {
+  /** @param {number} conflits @param {boolean} [sortie] @param {string[]} [dits] */
+  async function finirAttente(conflits, sortie = false, dits = []) {
     const n = attenteN;
     attenteGardee = false; attenteN = 0;
     await poste.effacerAttente(ent);
-    poste.envoye(n, conflits, sortie);
+    poste.envoye(n, conflits, sortie, dits);
   }
   // ── La caisse sans réseau (brique 120 ; docs/caisse.md, H1 à H4) ────────────────────────────────────────────
   // Le poste qui tient la caisse sait, depuis son dernier contact, la forme de la série, le prochain numéro et la fin de
@@ -673,8 +673,6 @@
   // À l'ouverture, avec le réseau : ce qui attendait part d'abord, par rapport à la copie ; ce qui
   // avait changé ailleurs se fusionne comme la v10 le fait (version du serveur gardée, l'autre mise de
   // côté), puis le dossier se relit.
-  // Les parties du pointage, que la fusion rassemble case par case (16 § 10.1, urgence 2).
-  const PARTIES_POINTAGE = new Set(['timesheets', 'joursValides', 'pointageVersions', 'badgeImports', 'pointageOuverts']);
   /** @param {Record<string, unknown>} data */
   async function rejouer(data, sortie = false) {
     const c = await poste.lireCopie(ent);
@@ -689,16 +687,16 @@
       attenteN = compter(changementsDe(data));
       /** @type {any} */ let r = await envoyer(data);
       if (r && r.horsLigne) { const x = new Error('hors ligne'); /** @type {any} */ (x).horsLigne = true; throw x; }
-      let conflits = 0;
+      let conflits = 0, /** @type {string[]} */ dits = [];
       if (r !== true) {
-        const m = /** @type {any} */ (window).SkanCore.mergeData(data, r.disk, r.ancetre);
-        conflits = m.counts.conflicts || 0;
-        // (16 § 10.1, urgence 2) Le pointage fusionné contient déjà la version relue : il repart dans la révision du serveur
-        // (sinon le serveur le refusait encore, et ce que le poste avait noté sans réseau se perdait).
-        for (const [k, v] of vu) { const [col = '', cle = ''] = k.split('\u0000'); if (PARTIES_POINTAGE.has(col === '_racine' ? cle : col)) base.set(k, v.revision); }
+        const C = /** @type {any} */ (window).SkanCore, m = C.mergeData(data, r.disk, r.ancetre);
+        conflits = m.counts.conflicts || 0; dits = C.phrasesDeFusion(m, m.data.company.currency);
+        // Le dossier fusionné contient déjà la version relue : chaque objet repart dans la révision du serveur, comme quand la page
+        // est ouverte (`apresFusion`). (1.390.384) Le pointage seul le faisait ; un paiement ajouté à celui d'un autre était refusé.
+        adopter();
         r = await envoyer(m.data);
       }
-      if (r === true) await finirAttente(conflits, sortie);
+      if (r === true) await finirAttente(conflits, sortie, dits);
     } else await poste.effacerAttente(ent);
     return await relire();
   }

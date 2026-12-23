@@ -26,7 +26,8 @@ trap 'rm -f "$liste" "$syntaxe" "$rangement"' EXIT
 # par défaut qui la casse. Pour aller vite, seule la plus petite fonction qui contient le défaut est relue (une
 # déclaration telle quelle, une expression entre parenthèses), si elle se lit seule avant lui ; sinon une plus
 # grande, et au pire le fichier entier.
-(cd "$ICI" && node --input-type=module - "$liste" > "$syntaxe" <<'EOF'
+# (1.390.384) Une mémoire bornée : V8 gardait tout ce qu'il compilait, jusqu'à 7 Go, sans aller plus vite.
+(cd "$ICI" && node --max-old-space-size=1200 --input-type=module - "$liste" > "$syntaxe" <<'EOF'
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { parseSync } from 'rolldown/utils';
@@ -91,7 +92,7 @@ EOF
 # Les pièges du rangement (outils/rangement/preuves.ts, 17 § 6) : un motif présent dans plusieurs fichiers de sa famille,
 # un morceau que la table ignore, un défaut qui casse la syntaxe du fichier assemblé, une preuve d'un outil du rangement
 # qui vise un autre test que les siens. Une ligne JSON [genre, nom, détail] par faute.
-(cd "$ICI" && node outils/rangement/preuves.ts --controler "$liste" > "$rangement") \
+(cd "$ICI" && node --max-old-space-size=1200 outils/rangement/preuves.ts --controler "$liste" > "$rangement") \
   || { echo "Les pièges du rangement n'ont pas pu être lus (les dépendances sont-elles installées ? npm ci)." >&2; exit 2; }
 RANGEMENT="$rangement" python3 - "$ICI" "$liste" "$syntaxe" ${DETAIL:+detail} <<'EOF'
 import json, os, pathlib, re, sys

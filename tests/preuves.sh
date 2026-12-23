@@ -1174,7 +1174,7 @@ prouver "« Se déconnecter » qui ne ferme rien" $PONT \
     location.replace('/');" "    void 0;" \
   "$PA"
 prouver "un conflit d'enregistrement qui finit en « Rien n'a été enregistré »" $PONT \
-  "        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus()), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };" "" \
+  "        if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(\`\${o.collection}\\u0000\${o.cle}\`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };" "" \
   "$CO"
 prouver "un conflit tranché contre le serveur (l'onglet en retard écrase)" $PONT \
   "disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };" "disk: await relire() };" \
@@ -3565,7 +3565,7 @@ prouver "ce qui attend le réseau jamais gardé sur le poste" $PONT \
   "$HE1"
 prouver "ce qui est parti, encore gardé sur le poste" $PONT \
   "    await poste.effacerAttente(ent);
-    poste.envoye(n, conflits, sortie);" "    poste.envoye(n, conflits, sortie);" \
+    poste.envoye(n, conflits, sortie, dits);" "    poste.envoye(n, conflits, sortie, dits);" \
   "$HE1"
 prouver "le retour du réseau qui ne relance rien" $PONT \
   "  poste.auRetour(relancer);
@@ -3586,8 +3586,7 @@ prouver "rouverte, une pièce changée ailleurs qui écrase la mienne sans la ga
   "        r = await envoyer(m.data);" "        r = await envoyer(r.disk);" \
   "$HE3"
 prouver "rouverte, le conflit passé sous silence" $PONT \
-  "        conflits = m.counts.conflicts || 0;
-" "" \
+  "conflits = m.counts.conflicts || 0; dits =" "dits =" \
   "$HE3"
 prouver "se déconnecter sans demander, des changements en attente" $PONT \
   "    if ((attenteGardee || nonEnregistre) && !(await poste.demander(" "    if (false && !(await poste.demander(" \
@@ -3602,7 +3601,7 @@ prouver "l'écran qui ne réenregistre pas au retour du réseau" modules/socle/e
   "  window.__enregistrerMaintenant = () => save(true);" "  window.__enregistrerMaintenant = () => {};" \
   "$HE1"
 prouver "le bandeau qui tait ce qui attend" web/public/plateforme/poste.js \
-  "      : attend ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : ''}\`" "      : false ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : ''}\`" \
+  "      : attend ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : fragile}\`" "      : false ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : fragile}\`" \
   "$HE1"
 
 prouver "une session finie qui efface ce qui attendait le réseau" web/src/api.ts \
@@ -3737,14 +3736,16 @@ prouver "un client ajouté dit modifié" $PONT \
   "$AW2"
 
 # ── Brique 75 : les limites du hors-ligne (docs/hors-ligne.md, H11 et H12) ──
-HP1="un navigateur qui ne promet pas de garder : sans réseau, on consulte, rien ne s'enregistre, et l'écran dit pourquoi"
+HP1="un navigateur qui ne promet pas de garder : sans réseau, ce qu'on enregistre se garde quand même, et l'écran dit de ne pas vider ses données"
 HP2="plus de 72 heures sans le serveur : ce qui attendait partira, mais rien de neuf ne s'enregistre ; à 71 heures, si"
 POSTE=web/public/plateforme/poste.js
-prouver "un navigateur qui peut tout vider, et le poste qui enregistre quand même" $POSTE \
-  "    if (persistant !== true) return PERSISTANT;
+prouver "un navigateur qui ne promet rien, et le poste qui refuse d'enregistrer (1.390.384)" $POSTE \
+  "    if (!garde()) return null;
     let c = 0;
     try { c = Number(localStorage.getItem(CONTACT)) || 0; } catch { /* sans mémoire : pas de limite de durée */ }
-    return c && Date.now() - c > DROITS_MS" "    let c = 0;
+    return c && Date.now() - c > DROITS_MS" "    if (!garde()) return null;
+    if (persistant !== true) return FRAGILE;
+    let c = 0;
     try { c = Number(localStorage.getItem(CONTACT)) || 0; } catch { /* sans mémoire : pas de limite de durée */ }
     return c && Date.now() - c > DROITS_MS" \
   "$HP1"
@@ -3767,18 +3768,18 @@ prouver "le dernier contact jamais noté" $POSTE \
 prouver "le réseau revenu sans le serveur pris pour un contact" $POSTE \
   "    if (serveur) try { localStorage.setItem(CONTACT, String(Date.now())); }" "    try { localStorage.setItem(CONTACT, String(Date.now())); }" \
   "$HP2"
-prouver "le bandeau qui promet de garder ce qui peut disparaître" $POSTE \
-  "        : l || 'Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau.';" "        : 'Ce que tu enregistres se garde sur ce poste, et partira seul au retour du réseau.';" \
+prouver "le bandeau qui tait ce qui peut effacer ce qui attend" $POSTE \
+  "    const l = limite(), fragile = persistant === true ? '' : \` \${FRAGILE}\`;" "    const l = limite(), fragile = '';" \
   "$HP1"
 prouver "le bandeau qui tait la limite des 72 heures quand quelque chose attend" $POSTE \
-  "      : attend ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : ''}\`" "      : attend ? attendent(enAttente)" \
+  "      : attend ? \`\${attendent(enAttente)}\${l ? \` \${l}\` : fragile}\`" "      : attend ? attendent(enAttente)" \
   "$HP2"
 prouver "hors limite, l'enregistrement gardé quand même" $PONT \
   "  const gardableHorsLigne = (e) => !!(e && /** @type {any} */ (e).horsLigne) && poste.garde() && !poste.limite();" "  const gardableHorsLigne = (e) => !!(e && /** @type {any} */ (e).horsLigne) && poste.garde();" \
-  "$HP1"
+  "$HP2"
 prouver "le refus hors limite qui ne dit pas pourquoi" $PONT \
   "    return l ? Object.assign(new Error(l), { horsLigne: true }) : e;" "    return e;" \
-  "$HP1"
+  "$HP2"
 
 # ── Brique 76 : un membre retiré (docs/hors-ligne.md, H13) ──
 AQ3="un membre retiré remet par sa session valable ; encore membre, ou jamais membre, rien n'est reçu"
@@ -18182,11 +18183,11 @@ prouver 'une comptable remplit toute la fiche d'\''un dossier avant d'\''apprend
 
 prouver 'un client refusé sans réseau, resté à l'\''écran, qui ne repart pas au retour du réseau' web/public/plateforme/pont.js \
   '(attenteGardee || nonEnregistre) && !enCours' 'attenteGardee && !enCours' \
-  'un navigateur qui ne promet pas de garder : la page restée ouverte enregistre seule au retour du réseau, et le dit'
+  'plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit'
 
 prouver '« Rien n'\''a été enregistré » qui reste ouvert après l'\''enregistrement' modules/socle/ecrans/entreprise/app-1.js \
   '.then(r => { if (fermerEchec) fermerEchec(); if (r && r.matriculeRefuse)' '.then(r => { if (r && r.matriculeRefuse)' \
-  'un navigateur qui ne promet pas de garder : la page restée ouverte enregistre seule au retour du réseau, et le dit'
+  'plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit'
 
 prouver 'la saisie du Cabinet qui s'\''ouvre sans curseur' modules/socle/ecrans/cabinet/app-2.js \
   "const pc = \$('#sa-piece', el); if (pc) pc.focus({ preventScroll: true });" "const pc = \$('#sa-piece', el); void pc;" \
@@ -18687,10 +18688,10 @@ prouver 'la saisie sans réseau refusée comme avant' 'web/public/plateforme/pon
   '        await garderSansReseau(id, choisi, ecriture);' \
   '        throw e;' \
   'sans réseau, la saisie au brouillard se garde, chiffrée, et se dit ; au retour, elle part une fois ; refusée, elle garde sa raison'
-prouver 'la saisie gardée sur un navigateur qui peut tout vider' 'web/public/plateforme/pont-cabinet.js' \
+prouver 'la saisie gardée plus de 72 heures sans le serveur' 'web/public/plateforme/pont-cabinet.js' \
   ': poste.limite();' \
   ': null;' \
-  'un navigateur qui ne promet pas de garder : sans réseau, la saisie est refusée, et dit pourquoi'
+  'plus de 72 heures sans le serveur : la saisie est refusée, et dit pourquoi'
 prouver 'l'\''écriture gardée absente du livre' 'web/public/plateforme/pont-cabinet.js' \
   '    if (!gardees.length) return toutes;' \
   '    return toutes;' \
@@ -22949,7 +22950,7 @@ PTF7='un rôle qui ne voit pas le pointage : la fusion n'\''invente aucune parti
 PTW1='un poste note pendant qu'\''un autre change un client : la journée notée et la case effacée tiennent, seul le client est en conflit'
 PTW2='rouverte avec le réseau : le pointage noté sans réseau et celui d'\''un autre poste, le même mois, restent tous les deux ; la case effacée ne revient pas'
 prouver 'urgence 2 a : la fusion oublie le pointage' modules/socle/moteur/core-2.js \
-  "    fusionnerPointage(anc, winner, loser, out, conflicts, archive, theirsWins ? 'autre poste' : 'ce poste');
+  "    fusionnerPointage(anc, winner, loser, out, conflicts, archive, garde);
 " "" \
   "$PTF1"
 prouver 'urgence 2 b : une case effacée revient (l'\''ancêtre ignoré)' modules/socle/moteur/core-2.js \
@@ -22986,16 +22987,16 @@ prouver 'urgence 2 k : des passages de la pointeuse perdus' modules/socle/moteur
 " "" \
   "$PTF4"
 prouver 'urgence 2 l : le conflit rendu sans ce que la page avait du serveur' $PONT \
-  'return { conflict: true, ancetre: assembler(objetsVus()), disk:' 'return { conflict: true, disk:' \
+  'return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk:' 'return { conflict: true, disk:' \
   "$PTW1"
 prouver 'urgence 2 m : la page fusionne sans l'\''ancêtre' modules/socle/ecrans/entreprise/app-1.js \
   '      const m = C.mergeData(data, r.disk, r.ancetre);' '      const m = C.mergeData(data, r.disk);' \
   "$PTW1"
 prouver 'urgence 2 n : rouverte, le pointage fusionné repart dans une révision périmée' $PONT \
-  "if (PARTIES_POINTAGE.has(col === '_racine' ? cle : col)) base.set(k, v.revision);" 'void 0;' \
+  $'        adopter();\n        r = await envoyer(m.data);' $'        r = await envoyer(m.data);' \
   "$PTW2"
 prouver 'urgence 2 o : rouverte, la fusion sans l'\''ancêtre' $PONT \
-  '(window).SkanCore.mergeData(data, r.disk, r.ancetre);' '(window).SkanCore.mergeData(data, r.disk);' \
+  '(window).SkanCore, m = C.mergeData(data, r.disk, r.ancetre);' '(window).SkanCore, m = C.mergeData(data, r.disk);' \
   "$PTW2"
 
 # 16 § 10.1, point 6 : « Retirer déposée » d'une déclaration payée effaçait son paiement sans le dire (Paie et calendrier).
@@ -23647,7 +23648,7 @@ prouver 'R0b q : le déplacement qui oublie les preuves de l'"'"'ancien fichier'
   'servis.flatMap((s) => [...(avant[s] ?? [`${PUBLIC}/${s}`]), ...(apres[s] ?? [`${PUBLIC}/${s}`])])' 'servis.flatMap((s) => [...(apres[s] ?? [`${PUBLIC}/${s}`])])' \
   "$RB5"
 prouver 'R0b r : le contrôle éclair qui ne lit pas les pièges du rangement' tests/verif-preuves.sh \
-  '(cd "$ICI" && node outils/rangement/preuves.ts --controler "$liste" > "$rangement")' '(cd "$ICI" && : > "$rangement")' \
+  '(cd "$ICI" && node --max-old-space-size=1200 outils/rangement/preuves.ts --controler "$liste" > "$rangement")' '(cd "$ICI" && : > "$rangement")' \
   "$RB5"
 prouver 'R0b s : le choix des preuves qui ignore les fichiers réassemblés' tests/preuves-nouvelles.sh \
   '(cd "$ICI" && node outils/rangement/preuves.ts --choisir "$tmp/table-base.json" "$tmp/ici.lst") >> "$tmp/noms.txt" || exit 2' ': >> "$tmp/noms.txt" || exit 2' \
@@ -30963,7 +30964,7 @@ prouver $'parametres-a-son-chemin' modules/socle/ecrans/entreprise/reglages.js \
   $'' \
   $'Skander, sur un compte neuf : l\'exemple se remplit, la découverte va au bout, puis sa vraie entreprise et sa première facture, guidée jusqu\'au brouillon'
 prouver $'session-finie-garde-l-enregistre' web/public/plateforme/pont.js $' try { const w = /** @type {any} */ (window); if (vu.size && w.__data && changementsDe(w.__data).length) { if (poste.garde()) { await poste.ecrireCopie(ent, contenuDeLaCopie()); await poste.ecrireAttente(ent, { data: w.__data, sortie: true }); } else sessionStorage.setItem(\'skanfact.sortie\', \'perdu\'); } } catch { /* rien de gardé : la sortie continue (1.387.82, issue 4, ENTREE-2) */ }' $'' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
-prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie);' $'poste.envoye(n, conflits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
+prouver $'session-finie-le-dit-au-retour' web/public/plateforme/pont.js $'poste.envoye(n, conflits, sortie, dits);' $'poste.envoye(n, conflits, false, dits);' $'la session fermée pendant la saisie : « Enregistrer » ne perd rien, ce qui était enregistré part à la reconnexion'
 prouver $'session-finie-dit-le-perdu' web/src/ecrans/Connexion.tsx $'{sortie === \'perdu\' ? <> {phrase(\'ecran.connexion.session_perdu\')}</> : null}' $'' $'« Besoin d\'aide ? » montre l\'adresse de SkanFact sans quitter la page ; une session fermée dit pourquoi on est dehors'
 prouver $'caissier-part-du-dernier-z' modules/caisse/ecrans/entreprise/caisse.js $'const repere = livresVus || zCompte == null ? dansLeTiroir : zCompte;' $'const repere = dansLeTiroir;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
 prouver $'caissier-n-ecrit-pas-la-tresorerie' modules/caisse/ecrans/entreprise/caisse.js $'if (!livresVus || !peutEcrireDossier(\'movements\')) return null;' $'void 0;' $'Sami ouvre la caisse, vend, voit son ticket et pas ceux de Nadia, et ferme la caisse'
@@ -32008,7 +32009,7 @@ prouver "le commercial demande le support" web/public/plateforme/pont.js \
   'inviter, rejoindre par le lien sans compte, changer les rôles, retirer, annuler une invitation'
 prouver "la déconnexion hors ligne efface sans demander" web/public/plateforme/pont.js \
   "if ((attenteGardee || nonEnregistre) && !(await poste.demander(" "if ((attenteGardee) && !(await poste.demander(" \
-  "un navigateur qui ne promet pas de garder : la page restée ouverte enregistre seule au retour du réseau, et le dit"
+  "plus de 72 heures : la page restée ouverte enregistre seule au retour du réseau, et le dit"
 prouver "Ton entreprise perdu au rechargement" web/src/ecrans/Porte.tsx \
   "const [lu] = useState(() => lireBrouillon(personne));" "const [lu] = useState(() => lireBrouillon(undefined));" \
   "ton entreprise : la forme du matricule se dit pendant la frappe, et le haut de la facture se dessine avec ce qui est tapé"
@@ -37800,6 +37801,19 @@ prouver $'V21B — qui valide un dossier passe derrière son associé dans « su
 
 prouver $'V21C — une hausse de rôle abaisse un dossier ouvert plus largement' base/migrations/0280_role_suivi_par_les_dossiers.sql $'socle.rang_de_role(p_role) < socle.rang_de_role(v_avant) and ' $'' $'vaut tout de suite sur les dossiers déjà confiés'
 prouver $'V21D — deux invitations attendent ensemble à la même adresse' base/migrations/0280_role_suivi_par_les_dossiers.sql $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (new.organisation is not null)' $'create trigger une_seule_invitation after insert on socle.invitation\n  for each row when (false)' $'vaut tout de suite sur les dossiers déjà confiés'
+
+# 1.390.384 : la fusion part de ce que les deux postes avaient en commun (docs/hors-ligne.md, H16).
+prouver $'V21E — ce que ce poste seul a changé reprend la version du serveur' modules/socle/moteur/core-2.js $'if (x && sameJson(x, cur)) return r;' $'' $'un paiement noté sans réseau reste quand l\'autre poste'
+prouver $'V21F — deux paiements sur la même facture, un seul reste' modules/socle/moteur/core-2.js $'if (!plus.length || reste === null ||' $'if (!plus.length || reste === null) return l; if (false &&' $'deux paiements sur la même facture s\'ajoutent'
+prouver $'V21G — la facture payée deux fois en entier, les deux paiements entrent' modules/socle/moteur/core-2.js $'<= reste + 0.0005) return l;' $'<= reste + 1e9) return l;' $'deux paiements sur la même facture s\'ajoutent'
+prouver $'V21H — le paiement qui n\'entre pas ne se dit pas' modules/socle/moteur/core-2.js $'perdus.push({ champ: k, paiements: plus });' $'perdus.push({ champ: k });' $'deux paiements sur la même facture s\'ajoutent'
+prouver $'V21I — un brouillon changé des deux côtés se mélange' modules/socle/moteur/core-2.js $"!(kind === 'documents' && [cur, r].some(d => d.status === 'brouillon'))" $'true' $'un brouillon changé des deux côtés reste'
+prouver $'V21J — une commande au fournisseur se perd à la fusion' modules/socle/moteur/core-2.js $'if (A) new Set([...Object.keys(winner)' $'if (false) new Set([...Object.keys(winner)' $'ce qui n\'était pas dans la fusion reste'
+prouver $'V21K — un client retiré par l\'autre poste revient' modules/socle/moteur/core-2.js $'if (x && sameJson(x, r)) return;   // retirée' $'// retirée' $'une pièce retirée par l\'autre, intacte ici'
+prouver $'V21L — deux devis gardent le même numéro' modules/socle/moteur/core-2.js $'neuf.number = nextNumber(out, d.type, d.date);' $'neuf.number = avant;' $'deux devis nés chacun sur son poste'
+prouver $'V21M — la page rouverte refuse le paiement ajouté à celui de l\'autre' web/public/plateforme/pont.js $'        adopter();\n        r = await envoyer(m.data);' $'        r = await envoyer(m.data);' $'sans réseau, dans un navigateur ordinaire'
+prouver $'V21N — la page compare avec ce que le serveur avait, pas avec ce qu\'elle avait' web/public/plateforme/pont.js $'ancetre: assembler(objetsVus()' $'ancetre: null && assembler(objetsVus()' $'en ligne : deux paiements au même moment'
+prouver $'V21O — « enregistré » reste affiché à côté de « Rien n\'a été enregistré »' modules/socle/ecrans/entreprise/app-1.js $'    tairLeSucces();\n    // Une pièce ouverte dit le refus' $'    // Une pièce ouverte dit le refus' $'sans réseau depuis plus de 72 heures : l\'enregistrement échoue'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

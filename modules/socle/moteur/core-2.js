@@ -1554,9 +1554,10 @@
   // fichier à son tour. Le danger n'est pas la panne : c'est le silence. Sans garde-fou, le dernier
   // qui enregistre écrase le travail de l'autre sans que personne ne le sache jamais.
   //
-  // Le principe retenu : on ne fusionne JAMAIS deux versions d'une même pièce en une troisième.
-  // On garde celle du fichier écrit le plus récemment, on signale le désaccord, et on archive
-  // l'autre version pour qu'elle reste consultable. Rien n'est détruit sans trace.
+  // Le principe retenu : un brouillon changé des deux côtés ne se mélange pas — on garde celui du fichier
+  // écrit le plus récemment, on signale le désaccord, et on archive l'autre version. Rien n'est détruit sans
+  // trace. (1.390.384) Le reste part de ce que les deux avaient en COMMUN (`anc`) : ce qu'un seul a changé
+  // n'est pas un désaccord, et des faits (deux paiements) s'ajoutent, ils ne se remplacent pas.
 
   // Les listes du fichier qui se fusionnent pièce par pièce, grâce à leur identifiant.
   const MERGE_LISTS = ['clients', 'catalog', 'documents', 'recurring', 'templates', 'snippets', 'suppliers', 'purchases', 'accounts', 'movements', 'projects', 'assets', 'stockAdjustments', 'serials', 'employees', 'payslips', 'leaves', 'advances', 'socialFilings', 'fiscalFilings', 'packs', 'ecrituresOD'];
@@ -1668,14 +1669,73 @@
     }
   }
 
+  // Une liste tenue DANS une fiche (les paiements, les relances, les contacts), changée des deux côtés : ce que chacun a ajouté
+  // reste, ce que l'un a retiré part ; le même élément changé des deux côtés : celui du gagnant.
+  function fusionListe(x, y, z) {
+    const cle = e => (plat(e) && e.id ? `id:${e.id}` : canon(e));
+    const table = l => Object.fromEntries((Array.isArray(l) ? l : []).map(e => [cle(e), e]));
+    const t = fusion3(table(x), table(y), table(z), (k, u) => u), vus = new Set(), out = [];
+    [...(y || []), ...(z || [])].forEach(e => { const k = cle(e); if (vus.has(k) || !(k in t)) return; vus.add(k); out.push(t[k]); });
+    return out;
+  }
+  // (1.390.384, essai du 23/12/2026) Deux personnes encaissent la même facture, l'une change le téléphone d'un client et l'autre
+  // sa ville : la version du serveur remplaçait l'autre en entier, et un paiement se perdait. Champ par champ, à partir de ce que
+  // les deux avaient (`x`) : `y` le gagnant, `z` l'autre ; ce qui se contredit vraiment garde `y` et se dit (`perdus`). `reste` : ce
+  // qu'il reste dû sur la version gagnante ; un paiement de plus qui le dépasse est sans doute le même noté deux fois, il se dit.
+  const EN_BLOC = new Set(['lines']);   // les lignes vont avec leurs remises et leurs totaux : jamais mélangées
+  function fusionnerFiche(x, y, z, reste) {
+    const perdus = [], X = x || {};
+    const rec = fusion3(X, y, z, (k, u, v) => {
+      if (k === 'payments' && Array.isArray(u) && Array.isArray(v)) {
+        const l = fusionListe(X[k], u, v), plus = l.filter(p => !u.some(q => q.id === p.id));
+        if (!plus.length || reste === null || round3(plus.reduce((s, p) => s + (Number(p.amount) || 0), 0)) <= reste + 0.0005) return l;
+        perdus.push({ champ: k, paiements: plus });
+        return u;
+      }
+      if (!EN_BLOC.has(k) && [u, v].every(l => Array.isArray(l) && l.every(plat))) return fusionListe(X[k], u, v);
+      if (plat(u) && plat(v)) return fusion3(X[k], u, v, (c, m, n) => { perdus.push({ champ: `${k}.${c}`, valeur: n === undefined ? null : n }); return m; });
+      perdus.push({ champ: k, valeur: v === undefined ? null : v });
+      return u;
+    });
+    return { rec, perdus };
+  }
+  // Les listes dont une fiche se fusionne champ par champ. Un bulletin, une déclaration, un inventaire ou une écriture se calculent
+  // d'un bloc : changés des deux côtés, ils restent un désaccord entier. Un brouillon aussi (la page fait choisir, 1.155.0).
+  const PAR_CHAMP = new Set(['clients', 'catalog', 'suppliers', 'accounts', 'projects', 'employees', 'assets', 'serials', 'recurring', 'templates', 'snippets', 'documents', 'purchases']);
+  const LISTES_POINTAGE = ['timesheets', 'joursValides', 'pointageVersions', 'badgeImports', 'pointageOuverts'];
+  const HORS_FUSION = new Set(['company', 'counters', 'deleted', 'conflictArchive', 'syncWrittenAt', 'syncDeviceName', 'version', 'demo', 'exemple', ...LISTES_POINTAGE]);
+
   function mergeData(mine, theirs, anc) {
-    const a = migrateData(mine), b = migrateData(theirs);
+    const a = migrateData(mine), b = migrateData(theirs), A = anc ? migrateData(anc) : null;
     // Quel fichier a été écrit en dernier : c'est lui qui tranche en cas de désaccord sur une pièce.
     const aTime = Number(a.syncWrittenAt) || 0, bTime = Number(b.syncWrittenAt) || 0;
     const theirsWins = bTime > aTime;
     const out = JSON.parse(JSON.stringify(theirsWins ? b : a));
     const winner = theirsWins ? b : a, loser = theirsWins ? a : b;
-    const conflicts = [], added = [], archive = (out.conflictArchive || []).slice();
+    const conflicts = [], added = [], fusions = [], archive = (out.conflictArchive || []).slice();
+    const garde = theirsWins ? 'autre poste' : 'ce poste';
+    // Une même pièce, tenue par les deux : rend celle à garder. `x` : ce qu'ils avaient en commun (absent : on ne sait pas).
+    const trancher = (kind, x, cur, r) => {
+      if (sameJson(cur, r)) return cur;
+      if (x && sameJson(x, r)) return cur;   // l'autre seul l'a changée
+      if (x && sameJson(x, cur)) return r;   // le perdant seul l'a changée : son travail reste
+      const label = recordLabel(kind, r);
+      if (x && PAR_CHAMP.has(kind) && !(kind === 'documents' && [cur, r].some(d => d.status === 'brouillon'))) {
+        const reste = kind === 'documents' && cur.type === 'facture' ? invoiceBalance(cur, winner, out.company).remaining
+          : kind === 'purchases' && cur.kind !== 'avoir' ? purchaseBalance(cur, out.company, winner).remaining : null;
+        const f = fusionnerFiche(x, cur, r, reste);
+        if (!f.perdus.length) { fusions.push({ kind, id: r.id, label }); return f.rec; }
+        conflicts.push({ kind, id: r.id, label, kept: garde, champs: f.perdus.map(p => p.champ), paiements: f.perdus.flatMap(p => p.paiements || []) });
+        archive.push({ at: new Date().toISOString(), kind, id: r.id, label, record: r });
+        return f.rec;
+      }
+      // Les deux postes ont touché la même pièce : on garde celle du fichier le plus récent,
+      // on le dit, et on met l'autre de côté au lieu de la jeter.
+      conflicts.push({ kind, id: r.id, label, kept: garde });
+      archive.push({ at: new Date().toISOString(), kind, id: r.id, label, record: r });
+      return cur;
+    };
+    const parIdentifiant = l => new Map((Array.isArray(l) ? l : []).filter(r => r && r.id).map(r => [r.id, r]));
 
     // Suppressions : sans trace, une pièce supprimée ici réapparaîtrait à la fusion, venue de l'autre poste.
     const tombstones = {};
@@ -1683,21 +1743,35 @@
     out.deleted = Object.values(tombstones).sort((x, y) => (x.at || '').localeCompare(y.at || ''));
 
     MERGE_LISTS.forEach(kind => {
-      const byId = {};
-      (winner[kind] || []).forEach(r => { if (r && r.id) byId[r.id] = { rec: r, from: 'winner' }; });
+      const communs = parIdentifiant(A && A[kind]), byId = new Map();
+      (winner[kind] || []).forEach(r => { if (r && r.id) byId.set(r.id, r); });
       (loser[kind] || []).forEach(r => {
         if (!r || !r.id) return;
-        const cur = byId[r.id];
-        if (!cur) { byId[r.id] = { rec: r, from: 'loser' }; added.push({ kind, label: recordLabel(kind, r) }); return; }
-        if (sameJson(cur.rec, r)) return;
-        // Les deux postes ont touché la même pièce : on garde celle du fichier le plus récent,
-        // on le dit, et on met l'autre de côté au lieu de la jeter.
-        conflicts.push({ kind, id: r.id, label: recordLabel(kind, r), kept: theirsWins ? 'autre poste' : 'ce poste' });
-        archive.push({ at: new Date().toISOString(), kind, id: r.id, label: recordLabel(kind, r), record: r });
+        const x = communs.get(r.id);
+        if (byId.has(r.id)) { byId.set(r.id, trancher(kind, x, byId.get(r.id), r)); return; }
+        if (x && sameJson(x, r)) return;   // retirée par l'autre, intacte ici : elle ne revient pas
+        byId.set(r.id, r); added.push({ kind, id: r.id, label: recordLabel(kind, r) });
       });
-      out[kind] = Object.values(byId).map(x => x.rec).filter(r => !tombstones[r.id]);
+      out[kind] = [...byId.values()].filter(r => !tombstones[r.id]);
     });
-    fusionnerPointage(anc, winner, loser, out, conflicts, archive, theirsWins ? 'autre poste' : 'ce poste');
+    fusionnerPointage(anc, winner, loser, out, conflicts, archive, garde);
+    // (1.390.384) Tout le reste du dossier (les commandes aux fournisseurs, les listes de prix, les ventes d'avant, les réglages de la
+    // paie, la clôture…) n'était pas dans la fusion : le perdant y laissait son travail sans un mot. Même règle, quand on sait ce
+    // que les deux avaient : ce qu'un seul a changé reste ; sinon, élément par élément.
+    if (A) new Set([...Object.keys(winner), ...Object.keys(loser)]).forEach(k => {
+      if (HORS_FUSION.has(k) || MERGE_LISTS.includes(k)) return;
+      const x = A[k], y = winner[k], z = loser[k];
+      if (sameJson(y, z) || sameJson(x, z)) return;
+      if (sameJson(x, y)) { out[k] = z; return; }
+      if ([y, z].every(l => Array.isArray(l) && l.every(e => plat(e) && e.id))) {
+        const communs = parIdentifiant(x), siens = parIdentifiant(z), l = [];
+        y.forEach(e => { if (siens.has(e.id)) l.push(trancher(k, communs.get(e.id), e, siens.get(e.id))); else if (!(communs.has(e.id) && sameJson(communs.get(e.id), e))) l.push(e); });
+        const eus = parIdentifiant(y);
+        z.forEach(e => { if (!eus.has(e.id) && !(communs.has(e.id) && sameJson(communs.get(e.id), e))) l.push(e); });
+        out[k] = l.filter(e => !tombstones[e.id]);
+      } else if (Array.isArray(y) && Array.isArray(z)) out[k] = fusionListe(x, y, z);
+      else if (plat(y) && plat(z)) out[k] = fusion3(x, y, z, (c, u) => u);
+    });
 
     // Compteurs de numérotation : on prend toujours le plus haut. Un numéro déjà attribué quelque part
     // ne doit jamais être réutilisé, même si l'autre poste ne l'a pas encore vu.
@@ -1706,11 +1780,26 @@
       out.counters[k] = Math.max(Number(out.counters[k]) || 0, Number(winner.counters[k]) || 0);
     });
 
-    // Fiche société : elle ne se fusionne pas champ par champ. Celle du fichier le plus récent gagne.
-    if (!sameJson(a.company, b.company)) conflicts.push({ kind: 'company', id: 'company', label: 'Fiche société', kept: theirsWins ? 'autre poste' : 'ce poste' });
+    // Fiche société : ce qu'un seul a changé reste (1.390.384) ; un champ changé des deux côtés garde la valeur la plus récente et
+    // se dit. Sans l'ancêtre, celle du fichier le plus récent gagne en entier.
+    if (!sameJson(a.company, b.company)) {
+      const f = A ? fusionnerFiche(A.company, winner.company, loser.company, null) : null;
+      if (f) out.company = f.rec;
+      if (!f || f.perdus.length) conflicts.push({ kind: 'company', id: 'company', label: 'Fiche société', kept: garde, ...(f ? { champs: f.perdus.map(p => p.champ) } : {}) });
+    }
 
     // Deux personnes hors ligne peuvent avoir émis la même facture sous le même numéro. C'est le seul
     // désaccord que SkanFact ne peut pas trancher : il se signale fort, il se corrige à la main.
+    // (1.390.384) Un devis (ou une autre pièce sans valeur fiscale) prend son numéro dès le brouillon : deux postes qui en font un
+    // chacun lui donnaient le même. Celui qui n'est pas encore parti prend le numéro suivant, et l'écran le dit.
+    const renumerotes = [], neufs = new Set(added.filter(x => x.kind === 'documents').map(x => x.id));
+    (out.documents || []).filter(d => neufs.has(d.id) && d.number && d.status === 'brouillon' && !SALES_TYPES.includes(d.type)).forEach(d => {
+      if (!out.documents.some(o => o.id !== d.id && o.type === d.type && o.number === d.number)) return;
+      const avant = d.number, neuf = { ...d, number: '' };
+      out.documents = out.documents.map(o => (o.id === d.id ? neuf : o));
+      neuf.number = nextNumber(out, d.type, d.date);
+      renumerotes.push({ type: d.type, id: d.id, avant, apres: neuf.number, label: `${TITLES[d.type] || 'Document'} ${avant}` });
+    });
     const seen = {}, duplicates = [];
     (out.documents || []).forEach(d => {
       if (!d.number || d.status === 'brouillon') return;
@@ -1721,10 +1810,18 @@
 
     out.conflictArchive = archive.slice(-200);   // on ne garde pas l'historique des conflits à l'infini
     return {
-      data: out, conflicts, duplicates, added,
-      keptFrom: theirsWins ? 'autre poste' : 'ce poste',
-      counts: { conflicts: conflicts.length, duplicates: duplicates.length, added: added.length }
+      data: out, conflicts, duplicates, added, fusions, renumerotes,
+      keptFrom: garde,
+      counts: { conflicts: conflicts.length, duplicates: duplicates.length, added: added.length, fusions: fusions.length, renumerotes: renumerotes.length }
     };
+  }
+  // Ce qu'une fusion a changé et que la personne doit savoir, en phrases (la fenêtre de la page et le bandeau d'une page rouverte
+  // disent la même chose) : un paiement qui n'est pas entré, un devis qui change de numéro.
+  function phrasesDeFusion(m, currency) {
+    const l = [];
+    ((m && m.conflicts) || []).forEach(c => (c.paiements || []).forEach(p => l.push(`Ton paiement de ${money(p.amount, currency)} du ${fmtDate(p.date)} sur ${c.label} n'est pas entré : l'autre poste avait déjà noté de quoi régler cette pièce. S'il est bien en plus, note-le de nouveau.`)));
+    ((m && m.renumerotes) || []).forEach(r => l.push(`${r.label} devient ${r.apres} : l'autre poste avait pris le même numéro entre-temps.`));
+    return l;
   }
 
   // Enregistre la suppression d'une pièce, pour qu'elle ne revienne pas à la fusion suivante.
@@ -8335,7 +8432,7 @@
     SERIAL_STATUSES, serialStatusLabel, WARRANTY_CHOICES, serializedItems, warrantyEnd, serialView,
     serialList, availableSerials, clientFleet, warrantiesEnding, serialGap, serialGaps,
     propositionsDeGarantie, garantiesAProposer, garantiesParClient, ligneDeMaintenance, etatDesGaranties,
-    mergeData, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
+    mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
     periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,

@@ -59,9 +59,9 @@ objet, avec la révision qu'il en connaît (01 R15). Sans réseau, sur « mon or
 état qui se garde (chiffré comme la copie), et la copie reste la base : ses révisions disent au
 serveur ce que le poste avait vu. Les garanties du cadrage tiennent : **rien ne se perd** (gardé avant
 que l'écran ne continue, relu si la page se recharge ou se rouvre sans réseau), **rien ne se double**
-(un objet enregistré ne diffère plus de ce que le serveur a), **jamais deux versions d'une même pièce
-fusionnées en une troisième** (ce qui a changé ailleurs revient en conflit, et la v10 fusionne comme
-elle l'a toujours fait : la version du serveur gardée, l'autre mise de côté dans le dossier et dite).
+(un objet enregistré ne diffère plus de ce que le serveur a), **jamais deux versions d'un même brouillon
+fusionnées en une troisième** (la version du serveur gardée, l'autre mise de côté dans le dossier et dite ; une pièce
+émise et une fiche se fusionnent depuis la 1.390.384, voir H16).
 Sur l'ordinateur d'un autre, rien ne se garde : un enregistrement sans réseau est refusé, et la v10 le
 dit (« Rien n'a été enregistré »).
 
@@ -168,18 +168,16 @@ client arrivé.
 
 ## Brique 75 : les limites du hors-ligne (fait le 30/09/2026)
 
-**H11. On n'enregistre sans réseau que si le navigateur promet de garder** (par délégation ; 04 § 4 :
-« si le navigateur le refuse, l'écran le dit, et le hors-ligne est limité à la consultation »). Le
-navigateur peut vider ce qu'un site garde (Safari après sept jours sans visite, Chromium quand le
-disque se remplit) : sur « mon ordinateur », le poste lui demande le **stockage persistant**. Accordé
-(l'application installée, en général), on enregistre sans réseau comme avant. Refusé, le poste garde
-sa copie pour qu'on **consulte**, mais **rien ne s'enregistre** sans réseau : on ne promet pas de
-garder ce qui peut disparaître. Le bandeau le dit dès la coupure (« Ce navigateur peut vider ce que
-ce poste garde : sans réseau, tu consultes, mais rien ne s'enregistre. Pour enregistrer sans réseau,
-installe l'application (menu du navigateur, « Installer SkanFact »). »), et la fenêtre « Rien n'a été
-enregistré » répète pourquoi. **À VÉRIFIER** (04 § 11.2) : ce que chaque navigateur accorde (Chromium
-ne l'accorde pas à une page non installée et peu visitée ; Safari et Firefox restent à mesurer) ; le
-nom exact du geste d'installation dans chaque navigateur.
+**H11. On garde ce qu'on enregistre sans réseau, même si le navigateur ne promet rien** (décidé par délégation le
+23/12/2026, 1.390.384 ; le contraire de la première règle, 04 § 4). Le navigateur peut vider ce qu'un site garde (Safari
+après sept jours sans visite, Chromium quand le disque se remplit) : sur « mon ordinateur », le poste lui demande le
+**stockage persistant**, accordé en général à l'application installée. Refusé, la première règle ne laissait que
+**consulter** : dans l'essai du 23/12, un plombier au téléphone et une boutique en pleine vente perdaient à coup sûr, à la
+page fermée, ce que le navigateur aurait gardé presque toujours. Désormais le poste **garde** dans les deux cas, et le bandeau
+dit ce qui pourrait l'effacer d'ici le retour du réseau (« D'ici là, ne vide pas les données de ce navigateur : elles y
+sont. »). La caisse sans réseau suit la même règle. **À VÉRIFIER** (04 § 11.2) : ce que chaque navigateur accorde (Chromium
+ne l'accorde pas à une page non installée et peu visitée ; Safari et Firefox restent à mesurer), et ce que le cahier des
+charges NACEF demande à une caisse qui vend sans réseau dans un navigateur.
 
 **H12. Les droits gardés hors ligne valent 72 heures** (par délégation ; 04 § 7, 03 D8). Le poste
 note le dernier contact avec le serveur (une réponse, pas le simple retour du réseau : un portail
@@ -190,9 +188,8 @@ avec le serveur : rien de neuf ne s'enregistre sur ce poste tant qu'il n'a pas r
 consultes. »). Le serveur revenu, le compte repart. (La caisse aura 7 jours, avec la caisse.)
 
 **Les tests** (`tests/web/hors-ligne-limites.test.ts`, à la souris, le serveur arrêté pour de vrai) :
-un navigateur qui ne promet pas de garder — le bandeau le dit, un client créé sans réseau est refusé
-et la fenêtre dit pourquoi, rien n'attend sur le poste, et la copie se consulte encore après un
-rechargement ; l'application qui demande à garder (un premier lancement) — accordé, elle enregistre ;
+un navigateur qui ne promet pas de garder — un client créé sans réseau se garde quand même, le bandeau
+dit de ne pas vider les données, la page rechargée le montre encore, et il part au retour (1.390.384) ; l'application qui demande à garder (un premier lancement) — accordé, elle enregistre ;
 à 71 heures on enregistre encore, à 72 heures et 5 minutes non, et le bandeau dit à la fois ce qui
 attend et la limite ; le réseau revenu sans le serveur ne remet pas le compte à zéro ; le serveur
 revenu, ce qui attendait part (avec ce qui était resté à l'écran), et le compte repart. Les parcours
@@ -371,3 +368,28 @@ en avait (`ancetre`, lu avant de relire). La fusion du pointage (`fusionnerPoint
 une case effacée d'une case jamais posée ; une même case changée des deux côtés garde la version du serveur, l'autre est
 mise de côté et dite. Au retour du réseau, le pointage fusionné repart dans la révision du serveur (sinon il se faisait
 refuser de nouveau). Détail : `docs/paie.md`, « Les corrections urgentes du Personnel ».
+
+## 1.390.384 : la fusion part de ce que les deux avaient en commun (fait le 23/12/2026)
+
+**H16. Ce qu'un seul poste a changé n'est pas un désaccord, et deux paiements s'ajoutent** (par délégation, essai du
+23/12/2026 : Mongi au téléphone, Emna au bureau). Dès qu'un enregistrement revenait en conflit, `mergeData` (core.js)
+comparait la version du poste à celle du serveur **sans regarder celle de départ** : tout ce qui différait reprenait la
+version du serveur. Un paiement noté sans réseau se perdait parce qu'un autre appareil avait créé un client ; deux paiements
+notés au même moment sur la même facture, même en ligne, n'en laissaient qu'un ; et la fenêtre disait « ton travail a été
+conservé ». Désormais `ancetre` (ce que la page avait vraiment du serveur, 1.266.4) sert à tout le dossier :
+
+- changé d'un seul côté : ce changement reste, rien ne s'annonce ; retiré par l'autre et intact ici : la pièce ne revient pas ;
+- une fiche (client, article, fournisseur, salarié…), la fiche société, une facture émise ou un achat changés des deux côtés :
+  champ par champ. Le même champ des deux côtés garde la version du serveur, l'autre est mise de côté et dite ;
+- les **paiements**, les relances, les contacts sont des faits : ils s'ajoutent. Un paiement qui dépasserait ce qui reste dû
+  (le même, noté par les deux) n'entre pas, et la fenêtre le **nomme** avec son montant et sa date ;
+- un **brouillon** reste entier (la page fait choisir, 1.155.0), comme un bulletin, une déclaration ou une écriture ;
+- les parties qui n'étaient pas dans la fusion (commandes aux fournisseurs, listes de prix, ventes d'avant, réglages de la
+  paie, clôture…) se perdaient sans un mot : elles suivent la même règle ;
+- un devis (ou une autre pièce sans valeur fiscale) fait sans réseau au numéro qu'un autre a pris : celui qui n'est pas parti
+  prend le numéro suivant, et l'écran le dit. Déjà envoyé, son numéro ne bouge pas : le doublon se signale.
+
+Page ouverte ou rouverte plus tard, la même règle. **Un échec retire le message de succès** : le geste disait « ✓ payée
+intégralement » (il n'attend pas le serveur) à côté de « Rien n'a été enregistré ».
+
+Tests : `tests/moteur/fusion-trois-1390-384.test.ts` ; à la souris, deux appareils, `tests/web/deux-postes-1390-384.test.ts`.

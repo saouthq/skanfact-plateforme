@@ -200,7 +200,7 @@ describe('les preuves qui suivent le code', () => {
     expect(preuvesAChoisir(lirePreuves(r), PLAN_TABLE, PLAN_TABLE)).toEqual([]);
     // Le contrôle éclair et le choix des preuves nouvelles appellent l'outil (le code, pas un commentaire).
     const code = (f: string) => fs.readFileSync(path.join(RACINE_DU_DEPOT, f), 'utf8').replace(/^\s*#.*$/gm, '');
-    expect(code('tests/verif-preuves.sh')).toContain('node outils/rangement/preuves.ts --controler "$liste"');
+    expect(code('tests/verif-preuves.sh')).toContain('node --max-old-space-size=1200 outils/rangement/preuves.ts --controler "$liste"');
     expect(code('tests/preuves-nouvelles.sh')).toContain('node outils/rangement/preuves.ts --choisir "$tmp/table-base.json" "$tmp/ici.lst"');
   });
 
