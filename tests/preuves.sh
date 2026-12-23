@@ -37939,7 +37939,7 @@ prouver $'V27B — une facture émise sans seuil perd la retenue qu\'elle a scel
   $'doc.type === \'facture\' || doc.type === \'proforma\'' \
   $'une pièce émise garde ce qu\'elle a scellé, un avoir se juge sur sa facture'
 prouver $'V27C — la page lit le seuil et ne le donne pas au moteur' web/public/plateforme/pont.js \
-  $'.SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec });' \
+  $'.SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec, timbreTicket });' \
   $'.SkanCore.poserReglesDuJour({});' \
   $'(Y9) le brouillon d\'un contrat dit le même net dans la liste, à l\'accueil et à l\'émission'
 prouver $'V27D — la règle arrivée après le premier dessin ne redessine rien' modules/socle/ecrans/entreprise/app-2.js \
