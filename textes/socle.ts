@@ -293,6 +293,7 @@ declarerTextes({
   'geste.ventes.prix.modifier': 'modifier les prix du catalogue et les listes de prix',
   'geste.stock.voir': 'voir le stock',
   'geste.stock.modifier': 'enregistrer des mouvements de stock, des dépôts et des numéros de série',
+  'geste.stock.series.vendre': 'choisir les numéros de série des articles qu\'on vend',
   'geste.stock.inventaire.valider': 'valider ou refuser un inventaire compté par un autre',
   'geste.stock.couts.voir': 'voir ce que coûte la marchandise : coût d\'achat, coût moyen, marge et valeur du stock',
   'geste.stock.etat.envoyer': 'envoyer au comptable l\'état du stock, avec sa valeur',

@@ -6510,7 +6510,7 @@
       // (1.390.394, N49) Ce que la déclaration a pris de SON mois (la part des mois déjà déposés à part), et si ce qui lui est
       // arrivé depuis a déjà été déclaré dans un mois déposé après elle.
       const propreDecl = (cs, k) => KC.round3((montantDe(cs[k]) || 0) - (montantDe(cs[k + 'Retard']) || 0));
-      const dejaDeclare = m => { try { const a = KC.declarationMensuelle(livre, m).apresDepot; return !!a && !a.reste; } catch (_) { return false; } };
+      const dejaDeclare = m => { try { const a = KC.declarationMensuelle(livre, m).apresDepot; return a && !a.reste ? a : null; } catch (_) { return null; } };
       if (dc) {
         const m = clState.decl, l = items.filter(x => x.mois === m && x.sorte === 'ecr');
         const somme = (rub, role, sens) => sommeM(m, rub, role, sens);
@@ -6537,7 +6537,7 @@
             const deja = dc.deposee && L.some(x => x[3]) && dejaDeclare(clState.decl);
             if (deja) L.forEach(x => { if (x[3]) x[4] = true; });
             const ko = L.filter(x => x[3] && !x[4]);
-            return `<section class="cl-sec"><h3>Déclarée, et d'après ses livres<span>${L.length}</span><small>${ko.length ? `<b class="ambre">${dc.deposee ? `${pl(ko.length, 'écart')} : la différence se déclare dans le premier mois pas encore déposé (À VÉRIFIER)` : `${pl(ko.length, 'écart')} à revoir avant de la déposer`}</b>` : deja ? 'la différence est déjà déclarée dans un mois déposé depuis' : 'les livres du mois donnent les mêmes montants'}</small></h3><ul class="cl-ls">${L.map(([n, dv, lv, ec, dit]) => [n, dv, lv, ec && !dit, dit]).map(([n, dv, lv, e, dit]) => `<li class="cl-l${e ? ' a-faire' : ''}"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>${esc(n)}</b><small>déclarée ${esc(dtCd(dv))} DT · d'après les livres ${esc(dtCd(lv))} DT${e ? ` · <em>écart ${esc(dtCd(Math.abs(dv - lv)))} DT</em>` : ''}</small></span><span class="cl-l-d"></span><span class="cl-l-m">${esc(dtCd(dv))} <i>DT</i></span><span class="cl-l-e"><span class="cl-st ${e ? 'ambre' : 'ok'}">${e ? 'écart' : dit ? `${CL_IC.ok}déclaré depuis` : `${CL_IC.ok}concorde`}</span></span></li>`).join('')}</ul></section>`;
+            return `<section class="cl-sec"><h3>Déclarée, et d'après ses livres<span>${L.length}</span><small>${ko.length ? `<b class="ambre">${dc.deposee ? `${pl(ko.length, 'écart')} : la différence se déclare ${esc(KC.moisQuiDeclarera(livre, clState.decl))} (À VÉRIFIER)` : `${pl(ko.length, 'écart')} à revoir avant de la déposer`}</b>` : deja ? `la différence ${esc(KC.phraseDejaDeclaree(deja))}` : 'les livres du mois donnent les mêmes montants'}</small></h3><ul class="cl-ls">${L.map(([n, dv, lv, ec, dit]) => [n, dv, lv, ec && !dit, dit]).map(([n, dv, lv, e, dit]) => `<li class="cl-l${e ? ' a-faire' : ''}"><span class="cl-l-i decl">${CL_IC.decl}</span><span class="cl-l-t"><b>${esc(n)}</b><small>déclarée ${esc(dtCd(dv))} DT · d'après les livres ${esc(dtCd(lv))} DT${e ? ` · <em>écart ${esc(dtCd(Math.abs(dv - lv)))} DT</em>` : ''}</small></span><span class="cl-l-d"></span><span class="cl-l-m">${esc(dtCd(dv))} <i>DT</i></span><span class="cl-l-e"><span class="cl-st ${e ? 'ambre' : 'ok'}">${e ? 'écart' : dit ? `${CL_IC.ok}déclaré depuis` : `${CL_IC.ok}concorde`}</span></span></li>`).join('')}</ul></section>`;
           })()}
           <section class="cl-sec"><h3>Ce qui la compose<span>${compo.length}</span><small>chaque montant remonte à ses pièces, en un clic · ce qui entre dans la déclaration, et ses taux, sont À VÉRIFIER avec un comptable</small></h3><ul class="cl-ls">
             ${compo.map(([r, n, t]) => `<li class="cl-l"><span class="cl-l-i classeur">${CL_IC.classeur}</span><span class="cl-l-t"><b>${esc(n)}</b><small>${pl(r === 'retenues' ? l.filter(x => x.rs).length : l.filter(x => x.rub === r).length, 'pièce')}${t ? ` · ${esc(t)}` : ''}</small></span><span class="cl-l-d"></span><span class="cl-l-m"></span><span class="cl-l-e"><span class="cl-st ok">${CL_IC.ok}saisie</span><a href="#" class="cl-ecr" data-cl-aller="${m}" data-cl-arub="${r}">les pièces</a></span></li>`).join('') || `<li class="cl-l"><span class="cl-l-t"><small>${dc.montant ? `<b class="ambre">Aucune écriture dans ses livres ce mois-là : les ${esc(dtCd(dc.montant))} DT de la déclaration ne remontent à aucune pièce.</b> À revoir avant de la déposer.` : 'Aucune écriture dans ses livres ce mois-là.'}</small></span></li>`}
@@ -8076,7 +8076,9 @@
   // dans le journal que personne ne pourra effacer.
   // (1.390.249) Ce que valider dans un mois DÉJÀ DÉPOSÉ veut dire, dit avant le geste, par une phrase pour l'écriture
   // seule et pour le lot (app-2, validerLe lot).
-  const phraseMoisDepose = plusieurs => `${plusieurs ? 'validées, elles entrent' : 'validée, elle entre'} au livre d'un mois dont la déclaration est déjà déposée. Ce qui a été déposé ne change pas ; si ${plusieurs ? 'l\'une porte' : 'elle porte'} de la TVA ou une retenue, elle se déclare dans le premier mois pas encore déposé, sur une ligne à part (À VÉRIFIER).`;
+  // (1.390.399) Le mois qui la déclarera se NOMME, calculé : l'année déposée en entier, « le premier mois pas encore déposé » n'existait pas.
+  const phraseMoisDepose = E => { const plusieurs = E.length > 1, ou = [...new Set(E.map(e => KC.moisQuiDeclarera(livresState.livre, String(e.date).slice(0, 7))))];
+    return `${plusieurs ? 'validées, elles entrent' : 'validée, elle entre'} au livre d'un mois dont la déclaration est déjà déposée. Ce qui a été déposé ne change pas ; si ${plusieurs ? 'l\'une porte' : 'elle porte'} de la TVA ou une retenue, elle se déclare ${ou.length > 1 ? 'dans le premier mois pas encore déposé après le sien, sur une ligne à part' : esc(ou[0])} (À VÉRIFIER).`; };
   const moisDeposeDe = e => { const d = lireLivreFd(livresState.livre).decl[String(e.date || '').slice(0, 7)]; return !!(d && d.deposee); };
   async function validerEcriture(root, dossier, e) {
     // Ce qu'on valide se NOMME (T-51). La fenêtre écrivait « AC — » sur une pièce sans référence ni
@@ -8088,7 +8090,7 @@
       `<p><b>${quoi}</b>${e.libelle ? ' — ' + esc(e.libelle) : ''}</p>
        <p class="small muted">Elle prendra son numéro dans le livre-journal et <b>ne pourra plus être modifiée</b> :
        on corrige une écriture validée en la contre-passant, jamais en la réécrivant. C'est ce qui fait qu'un
-       livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${moisDeposeDe(e) ? `<p class="small" id="ecr-mois-depose"><b>${esc(cap(moisLong(String(e.date || '').slice(0, 7))))} est déjà déposé.</b> ${cap(phraseMoisDepose(false))}</p>` : ''}${e.justifClient === false ? `<p class="small" id="ecr-sans-justif"><b>Cet achat du client n'a pas de justificatif.</b> Tu peux valider quand même, ou le lui demander d'abord (le menu de la ligne, « Demander le justificatif »).</p>` : ''}`, 'Valider');
+       livre relu dans deux ans dit la vérité de ce qui a été fait.</p>${moisDeposeDe(e) ? `<p class="small" id="ecr-mois-depose"><b>${esc(cap(moisLong(String(e.date || '').slice(0, 7))))} est déjà déposé.</b> ${cap(phraseMoisDepose([e]))}</p>` : ''}${e.justifClient === false ? `<p class="small" id="ecr-sans-justif"><b>Cet achat du client n'a pas de justificatif.</b> Tu peux valider quand même, ou le lui demander d'abord (le menu de la ligne, « Demander le justificatif »).</p>` : ''}`, 'Valider');
     if (!ok) return;
     try {
       const r = await api.valider(dossier.id, livresState.annee, e.id);
@@ -9576,7 +9578,7 @@
     const nonLus = (d.comptesNonLus || []).filter(x => !x.ouverture);
     // (1.390.385, N28) Un mois sans aucune écriture n'est ni juste ni faux : il se dit vide, et se dépose « néant » en le sachant.
     const moisVide = moisSansEcriture(s.livre, d.periode);
-    const suivante = lecture ? '' : brAvant.length ? 'brouillard' : banqueAEcrire && !posee && !enCours ? 'banque' : enCours && !posee ? 'mois' : !posee || (perime && !deposee) ? 'preparer' : ((!ecrite && !rien) || aCompleter || auBrouillard) ? 'ecriture' : !deposee ? 'deposee' : !payee ? 'payee' : '';
+    const suivante = lecture ? '' : brAvant.length ? 'brouillard' : banqueAEcrire && !posee && !enCours ? 'banque' : enCours && !posee ? 'mois' : !posee || (perime && !deposee) ? 'preparer' : ((!ecrite && !rien) || (aCompleter && !d.toutDepose) || auBrouillard) ? 'ecriture' : !deposee ? 'deposee' : !payee ? 'payee' : '';
     const motifPerime = perime && !deposee ? `Les chiffres ont changé depuis la préparation (${KC.phraseEcartDeclaration(ecart)}) : recalcule-la avant de la déposer.` : '';
     const cls = pas => 'btn btn-sm' + (pas === suivante ? ' btn-primary' : '');
     const fait = ok => ok ? '<span class="dc-coche" aria-hidden="true">✓</span>' : '';
@@ -9629,7 +9631,7 @@
         ${/* (1.378.2, issue 9 CABDECLARER-37) Un mois déposé ne se recalcule pas : le bouton le dit AVANT le clic, au lieu de refuser après. */''}
         <button class="${cls('preparer')}" id="dc-preparer"${deposee ? ' disabled title="Une déclaration déposée ne se recalcule pas. Si elle était fausse, annule d\'abord le dépôt."' : ''}>${posee ? fait(true) + (deposee ? 'Préparée' : 'Préparée — recalculer') : 'Préparer la déclaration'}</button>${fleche}
         <button class="${cls('ecriture')}" id="dc-ecriture" ${!posee || rien || (ecrite && !aCompleter && !auBrouillard) ? 'disabled' : ''}
-          title="${!posee ? 'Prépare la déclaration d\'abord.' : rien ? esc(KC.MOTIF_RIEN_A_ECRIRE) : aCompleter ? 'L\'écriture du mois ne couvre plus tout : le complément pose ce qui lui manque, en brouillard.' : ecrite ? 'Elle existe déjà : la refaire compterait la TVA du mois deux fois.' : ''}">${
+          title="${!posee ? 'Prépare la déclaration d\'abord.' : rien ? esc(KC.MOTIF_RIEN_A_ECRIRE) : d.toutDepose && aCompleter ? 'Seulement avec une déclaration rectificative : sinon, la différence se déclare dans l\'exercice suivant.' : aCompleter ? 'L\'écriture du mois ne couvre plus tout : le complément pose ce qui lui manque, en brouillard.' : ecrite ? 'Elle existe déjà : la refaire compterait la TVA du mois deux fois.' : ''}">${
           rien ? 'Aucune écriture à passer' : aCompleter ? 'Écrire le complément' : auBrouillard ? (complementAuBrouillard ? 'Valider le complément' : 'Valider l\'écriture du mois') : ecrite ? fait(true) + 'Écriture du mois passée' : 'Écrire l\'écriture du mois'}</button>${fleche}
         <button class="${cls('deposee')}" id="dc-deposee" ${!posee || motifPerime || motifBrDepot ? 'disabled' : ''} title="${!posee ? 'Prépare la déclaration d\'abord.' : esc(motifPerime || motifBrDepot)}">${
           deposee ? fait(true) + 'Déposée le ' + esc(fmtJour(posee.deposee.le)) + ' — annuler' : 'Marquer déposée'}</button>${fleche}
@@ -9641,7 +9643,7 @@
       </div>
       ${deposee ? ligneAccuseDeclaration(dossier, d.periode) : ''}
       ${/* (1.390.394, N49) Une pièce arrivée après le dépôt, et déjà reprise par un dépôt suivant : rien à faire, et ça se dit. */''}
-      ${d.apresDepot && !d.apresDepot.reste ? `<p class="small mt" id="dc-depuis">Depuis le dépôt, ce mois a changé dans le livre (${esc(KC.phraseEcartDeclaration(ecart))}) : la différence ${d.apresDepot.dans ? `a été déclarée en ${esc(K.monthLabel(d.apresDepot.dans))}` : 'est déjà comptée dans une déclaration déposée depuis'}. Le formulaire garde les chiffres déposés.</p>` : ''}
+      ${d.apresDepot && !d.apresDepot.reste ? `<p class="small mt" id="dc-depuis">Depuis le dépôt, ce mois a changé dans le livre (${esc(KC.phraseEcartDeclaration(ecart))}) : la différence ${esc(KC.phraseDejaDeclaree(d.apresDepot))}. Le formulaire garde les chiffres déposés.</p>` : ''}
       ${versesTva.length ? `<p class="small mt" id="dc-client-tva">${esc(prenomCl(dossier.contact) || 'Le client')} a versé la TVA du mois le ${esc(fmtJour(dernierVerse))} : ${esc(money(montantVerse))}${aDecaisserDecl !== null && Number.isFinite(aDecaisserDecl) && Math.abs(montantVerse - aDecaisserDecl) > 0.0005 ? ` pour ${esc(money(aDecaisserDecl))} à décaisser` : ''} — ${versesTva.some(e => e.statut === 'brouillard') ? 'son versement attend au brouillard de la banque' : 'son versement est validé'}. « Marquer payée » le note à cette date.</p>` : ''}
       ${payeeClient ? `<p class="small mt" id="dc-client-paye">${esc(prenomCl(dossier.contact) || 'Le client')} a payé la part paie le ${esc(fmtJour(payeeClient.date))} : ${esc(money(KC.round3((payeeClient.lignes || []).reduce((t, l) => t + (Number(l.debit) || 0), 0))))} — ${payeeClient.statut === 'brouillard' ? 'son paiement attend au brouillard de la banque' : 'son paiement est validé'}. « Marquer payée » le note à cette date.</p>` : ''}
       <p class="small muted mt">Ces chiffres se <b>recopient</b> sur le portail : SkanFact ne dépose rien et ne se connecte à aucune

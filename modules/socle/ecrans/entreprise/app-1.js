@@ -732,12 +732,18 @@
   // script qui ne vient pas (sans réseau, jamais gardé) rend « false », et le prochain geste réessaie.
   // (1.390.393) Par la porte commune (plateforme/version-ecrans.js) : un écran d'une autre version que la page ne se joue pas. `fond` :
   // personne ne l'a demandé (une invitation, un contrôle d'avance) ; il ne recharge rien. `pasCharge` : la phrase juste d'un refus.
-  const scriptsCharges = new Map();
+  // (1.390.397) Un geste qui tombe sur un chargement de fond attend sa fin et, refusé, repart pour lui-même : le refus du fond est
+  // muet, et le clic restait sans fichier, sans phrase et sans bandeau.
+  const scriptsCharges = new Map(), deFond = new Set();
   function chargerScript(nom, fond) {
-    if (!scriptsCharges.has(nom)) scriptsCharges.set(nom, window.SkanEcrans.charger(nom, { fond: !!fond }).then(ok => {
-      if (!ok) scriptsCharges.delete(nom);
-      return ok;
-    }));
+    if (!scriptsCharges.has(nom)) {
+      if (fond) deFond.add(nom);
+      scriptsCharges.set(nom, window.SkanEcrans.charger(nom, { fond: !!fond }).then(ok => {
+        deFond.delete(nom);
+        if (!ok) scriptsCharges.delete(nom);
+        return ok;
+      }));
+    } else if (!fond && deFond.has(nom)) return scriptsCharges.get(nom).then(ok => ok || chargerScript(nom));
     return scriptsCharges.get(nom);
   }
   const pasCharge = phrase => window.SkanEcrans.pourquoi(phrase);
@@ -2709,19 +2715,32 @@
   // (1.390.393) Avant qu'une mise à jour recharge la page (plateforme/version-ecrans.js, qui regarde déjà les fenêtres et la case
   // active) : d'elle-même, seulement sans pièce en saisie, ni lot que l'IA lit, ni photo qui attend le réseau, et si tout ce qui est
   // fait est parti ; par le bouton, après la question de toute sortie.
-  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours || photosEnAttente.size > 0;
-  const toutEstParti = async () => {
+  const enSaisie = () => !!(guard && guard.dirty()) || !!lotEnCours;
+  // (1.390.397) Ce qui se compte, se coche ou s'essaie ne passe par aucun garde-fou et ne vit que dans la page : elle ne se recharge
+  // pas dessus d'elle-même, et le bouton demande. L'inventaire et le tiroir se recomptaient à zéro, sans un mot.
+  [['inventaire', () => [stockState.counts, ...Object.values(stockState.comptesParDepot || {})].some(c => Object.values(c).some(v => v !== '' && v != null)) && 'les quantités que tu as comptées à l\'inventaire'],
+    ['tiroir', () => { const c = caisseState.comptage; return !!c && (!!c.tape || Object.values(c.nombres).some(Number)) && 'le comptage de ton tiroir'; }],
+    ['recu', () => caisseState.ecran === 'paiement' && !!caisseState.recu && 'le montant reçu de ton client'],
+    ['cochees', () => [listState.devis, listState.facture, buyState].some(s => s.sel && s.sel.size) && 'les pièces que tu as cochées'],
+    ['essai', () => Object.keys(tresoState.decalages).length > 0 && 'les dates que tu essaies dans la prévision'],
+    ['photos', () => photosEnAttente.size > 0 && 'les photos qui attendent le réseau'],
+    ['dossier', () => { const d = dossierEnCours; return !!d && (d.docs.some(x => !x.ouvert) || ((d.etat || {}).echecs || []).length > 0) && `ce qui reste à importer du dossier « ${d.nom} »`; }]
+  ].forEach(([nom, lire]) => window.SkanEcrans.enMemoire(nom, lire));
+  const toutEstParti = async (essais = 40) => {
     if (saveTimer) await save(true);
     const occupe = () => window.Socle.porte('pont').dossier.etat().occupe;
-    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));
+    for (let i = 0; i < essais && occupe(); i++) await new Promise(r => setTimeout(r, 250));
     return !occupe();
   };
   window.__rechargeable = async () => !enSaisie() && await toutEstParti() && !enSaisie();
-  window.__avantDeRecharger = async () => {
+  window.__avantDeRecharger = async imposee => {
+    const gardee = !!guard; // une page qui a son garde-fou répond déjà de ses cases : elle a gardé la pièce, ou posé sa question
     if (!await leaveOk()) return false;
-    if (await toutEstParti()) return true;
-    toast('Ce que tu viens de faire part encore au serveur : recharge dans un instant.', true);
-    return false;
+    const demander = q => confirmDialog(q, 'Recharger quand même', true, { titre: 'Recharger maintenant ?', annuler: 'Rester ici', prudent: true });
+    const q = window.SkanEcrans.question(gardee);
+    if (q && !await demander(q)) return false;
+    // Sans réseau, il ne partira pas « dans un instant » : la phrase fermait la seule sortie. La personne choisit.
+    return imposee || await toutEstParti(16) || demander('Ce que tu viens de faire n\'est pas encore parti au serveur : recharger maintenant peut le perdre.');
   };
   // Demande à l'utilisateur avant de perdre son travail. Résout true si on peut continuer.
   async function leaveOk() {
@@ -3061,10 +3080,10 @@
     return reste !== null ? reste : !(C.paiementTvaDe(data, mois).montant > 0.0005);
   };
   // (1.390.397) Le crédit de TVA que reporte la déclaration d'un mois déposée par le cabinet : le mois d'après part de lui, dans la
-  // prévision comme sur la page TVA. Sans cabinet, ou tant qu'un mois n'est ni déposé ni lu : nos pièces.
+  // prévision comme sur la page TVA ; (1.390.399) et ce qu'elle fait payer. Sans cabinet, ou tant qu'un mois n'est ni déposé ni lu : nos pièces.
   const creditsDuCabinet = quandLu => (!tvaChezCabinet() ? null : mois => {
     if (!(mois < C.today().slice(0, 7)) || !depotDuCabinet(mois, quandLu)) return null;
-    return C.creditDuDepot((livresDuCabinetLus(mois) || {}).declarations, mois);
+    return C.tvaDuDepot((livresDuCabinetLus(mois) || {}).declarations, mois);
   });
   const optsTreso = (plus) => ({ tvaEchue: tvaChezCabinet() ? tvaDueAuCabinet : true, creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ...plus,
     tvaPayeeAilleurs: p => {
@@ -8016,8 +8035,9 @@
       if (isAv) { const inv = docById(doc.creditOf); doc.creditOfNumber = inv ? inv.number : ''; }
       const idx = data.documents.findIndex(d => d.id === doc.id);
       const clean = deepCopy(doc);
+      const avantElle = data.documents[idx];
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-      suivreLesSeries(clean);
+      suivreLesSeries(clean, avantElle);
       save(true); untouch(); gardeLe = Date.now(); majEnreg();
       // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
       if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
@@ -8332,14 +8352,14 @@
     // numéros, et le geste qui choisit ceux qui manquent (la même fenêtre que « Numéros de série livrés… »).
     // (1.390.398) Ceux que le bon de livraison a déjà pris comptent : la facture tirée du bon en réclamait un second. Et le compte est
     // celui de l'article, toutes ses lignes réunies.
-    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && C.numeroDeLaVente(doc, x));
+    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && (figee || x.status === 'vendu') && C.numeroDeLaVente(doc, x)); // (1.390.399) retournée ou hors service, l'unité ne part plus avec ce brouillon
     const unitesDe = it => Math.round((doc.lines || []).filter(l => !l.noDiscount && (C.itemOfLine(l, data) || {}).id === it.id).reduce((s, l) => s + (Number(l.qty) || 0), 0));
     const seriesLigne = it => {
       const pris = seriesDe(it), siens = pris.filter(x => x.outDocId === doc.id).length, q = unitesDe(it);
       const n = siens + Math.min(pris.length - siens, Math.max(0, q - siens)), manque = Math.max(0, q - n);
       return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${n} choisi${sPl(n)} sur ${q}${pris.length > siens ? ', avec le bon de livraison' : ''}</b>
         ${pris.length ? `<span class="ed-series-l">${pris.slice(0, 12).map(x => `<span>${h(x.serial)}</span>`).join('')}${pris.length > 12 ? `<span>+${pris.length - 12}</span>` : ''}</span>` : ''}
-        ${figee || enLecture('serials') || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
+        ${figee || !peutChoisirSeries() || /^annul/.test(doc.status || '') || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
     };
     // La ligne vide d'une pièce neuve (celle du modèle de départ) se retire au premier dessin seulement : une ligne libre
     // posée ensuite par « Entrée » dans la barre d'ajout est vide aussi, et disparaissait aussitôt.
@@ -9502,7 +9522,7 @@
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
         new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
           const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(x => x.outDocId === doc.id).length, duBon = pris.length - n;
-          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${enLecture('serials') ? ', par le propriétaire ou le magasinier' : ''}`, '']);
+          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${peutChoisirSeries() ? '' : ', par le propriétaire, un administrateur ou un commercial'}`, '']);
           // (1.390.398) Un numéro de trop (une quantité baissée après le choix) sortait du stock avec la facture, sans un mot.
           else if (n > Math.max(0, q - duBon)) points.push([false, `« ${it.label} » : ${pl(n + Math.min(duBon, q), 'numéro')} de série choisis pour ${pl(q, 'unité')}, retire ce qui est de trop`, '']);
         });
@@ -10186,8 +10206,9 @@
       // (1.306.0) Déjà parti chez le client, et changé : personne ne le lui a dit, jusqu'au prochain envoi.
       changeApresEnvoi = isQ && idx >= 0 && devisChezLeClient(data.documents[idx]) && empreinteDevis(data.documents[idx]) !== empreinteDevis(clean);
       if (changeApresEnvoi) clean.modifieApresEnvoi = C.today();
+      const avantElle = data.documents[idx];
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
-      suivreLesSeries(clean);
+      suivreLesSeries(clean, avantElle);
       save(true);
       untouch();
       return true;
@@ -10350,12 +10371,19 @@
     // jamais rouverte, la page se redessinait à l'adresse « nouvelle facture » : vide, avec « … t'attend en brouillon » au-dessus.
     // Sans client ni ligne, elle ne pourrait pas s'enregistrer : on le dit avant de choisir.
     const choisirLesSeries = () => {
-      if (enLecture('serials')) { toast(refusLecture('serials', 'attribué'), true); return; }
+      if (!peutChoisirSeries()) { toast(refusLecture('serials', 'attribué'), true); return; }
+      if (/^annul/.test(doc.status || '')) { toast('Cette pièce est annulée : aucun appareil ne part avec elle.', true); return; }
       if (!figee && !docById(doc.id) && !validate()) return;
       serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
         () => figee || (!dirty && !!docById(doc.id)) || persist());
     };
     if ($('#serials')) $('#serials').onclick = choisirLesSeries;
+    // (1.390.399) Un numéro que le serveur n'a pas pris (series.ts) quitte la ligne tout de suite, sans toucher à ce qui se tape.
+    const seriesRendues = () => {
+      if (!document.contains(head)) { window.removeEventListener('skanfact-remis', seriesRendues); return; }
+      $$('#lines .ed-series').forEach(el => { const m = el.previousElementSibling, l = m && doc.lines[Number(m.dataset.marge)], it = l && C.itemOfLine(l, data); if (it && it.serialized) el.outerHTML = seriesLigne(it); });
+    };
+    window.addEventListener('skanfact-remis', seriesRendues);
     // Le geste des numéros de série sous une ligne (les lignes se redessinent : on écoute le tableau, qui reste).
     if ($('#lines')) $('#lines').addEventListener('click', e => {
       if (e.target.closest('[data-series]')) choisirLesSeries();
@@ -10581,6 +10609,7 @@
       const choisie = JSON.parse(JSON.stringify(b.dataset.conflit === 'mienne' ? conflitPiece.mienne : conflitPiece.autre));
       const i = data.documents.findIndex(d => d.id === choisie.id);
       if (i >= 0) data.documents[i] = choisie; else data.documents.push(choisie);
+      suivreLesSeries(choisie, b.dataset.conflit === 'mienne' ? conflitPiece.autre : conflitPiece.mienne);
       conflitPiece = null; save(true); render(true);
       toast(b.dataset.conflit === 'mienne' ? 'Ta version est gardée.' : 'La version de l\'autre poste est gardée.');
     });
@@ -10768,8 +10797,9 @@
       // ouverte avec elle nommée dans le message.
       if (peutEcrireAuCabinet() && stored && (stored.number || stored.status !== 'brouillon')) a.push({ icon: 'message', label: 'Écrire au cabinet sur cette pièce', hint: 'la question arrive dans votre fil', run: () => ecrireAuCabinetSur(stored) });
       if (isQ && $('#more-list')) {
-        // Le devis garde ses autres gestes (transformer, envoyer…), tels que sa liste les propose.
-        $$('#more-list > button:not(.i), #more-list .ml-ligne > button:not(.i)').filter(b => !['dup', 'as-template', 'del', 'serials'].includes(b.id) && b.textContent.trim().length > 1 && !b.hidden).forEach(b => a.push({ icon: b.id === 'email' ? 'email' : b.id === 'wa' ? 'message' : b.dataset.conv ? 'facture' : 'ouvrir', label: b.textContent.trim().replace(/…$/, '…'), run: () => b.click() }));
+        // Le devis garde ses autres gestes (transformer, envoyer…), tels que sa liste les propose. (1.390.399) « Envoyer par e-mail… »
+        // porte sa clé : le guide de l'envoi, sur un devis déjà envoyé, disait « Clique sur le bouton éclairé » sans rien éclairer.
+        $$('#more-list > button:not(.i), #more-list .ml-ligne > button:not(.i)').filter(b => !['dup', 'as-template', 'del', 'serials'].includes(b.id) && b.textContent.trim().length > 1 && !b.hidden).forEach(b => a.push({ cle: b.id === 'email' ? 'email' : '', icon: b.id === 'email' ? 'email' : b.id === 'wa' ? 'message' : b.dataset.conv ? 'facture' : 'ouvrir', label: b.textContent.trim().replace(/…$/, '…'), run: () => b.click() }));
       }
       if (emise && isInv && !annulee && !C.estTicket(doc)) {
         a.push({ titre: 'Corriger' });
@@ -12662,6 +12692,8 @@
   const NOMS_EN_LECTURE = { documents: 'les pièces de vente', serials: 'les numéros de série', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
+  // (1.390.399, Skander) Qui vend choisit les numéros de série de ses pièces, même sans tenir le stock (`stock.series.vendre`).
+  const peutChoisirSeries = () => peutEcrireDossier('serials') || bridge.droitsDossier().choisirSeries === true;
   // (1.390.222) Ce que coûte la marchandise (coût d'achat, coût moyen, marge, valeur du stock) : le serveur ne l'envoie pas à
   // qui ne le voit pas (le magasinier) ; l'écran n'en montre ni la colonne ni le chiffre, plutôt que des zéros.
   const voitCouts = () => bridge.droitsDossier().couts !== false;

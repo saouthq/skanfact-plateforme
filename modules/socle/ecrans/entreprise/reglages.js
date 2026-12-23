@@ -416,7 +416,7 @@
     $, $$, h, pl, lbl, C, bridge, toast, modal, confirmDialog, copierTexte, plainError, company, save, donnees: () => data,
     clientById, stampFor, pageCachee, paieCachee, auLivre: () => auLivreImpayes }) : null));
   function dessinerLiensDuMois(el) {
-    void lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = `<p class="small warn-text">${pasCharge('Le lien du mois ne s\'est pas chargé : rouvre cette page.')}</p>`)));
+    return lienDuMois().then(L => (L ? L.dessiner(el) : (el.innerHTML = `<p class="small warn-text">${pasCharge('Le lien du mois ne s\'est pas chargé : rouvre cette page.')}</p>`)));
   }
   let lienDuMoisAutoVu = false;
   function lienDuMoisAuto() {
@@ -1057,14 +1057,22 @@
     // (1.390.179, DIR-10) Le mandat du cabinet ne se dessine qu'une fois, dans Comptabilité › Cabinet : ici, le chemin.
     $('#go-cabinet').onclick = () => { comptaState.tab = 'cabinet'; navigate('#/compta'); };
     if ($('#quarantaine-panel')) bridge.dessinerQuarantaine($('#quarantaine-panel'));
-    if ($('#compte-panel')) void bridge.dessinerCompte($('#compte-panel'), { modal, toast });
-    if ($('#equipe-panel')) void bridge.dessinerEquipe($('#equipe-panel'), { modal, toast, confirmDialog, nom: company().name });
+    // (1.390.397) Ceux dont l'écran se charge à la demande attendent la page, pas un geste : rechargée pour l'un d'eux, elle les
+    // redessine seule (plateforme/version-ecrans.js), sans demander de refaire ce que personne n'a fait.
+    const aLOuverture = (id, dessiner) => {
+      const el = $(id);
+      if (!el) return;
+      el.dataset.attentePage = '';
+      void Promise.resolve(dessiner(el)).finally(() => { delete el.dataset.attentePage; });
+    };
+    aLOuverture('#compte-panel', el => bridge.dessinerCompte(el, { modal, toast }));
+    aLOuverture('#equipe-panel', el => bridge.dessinerEquipe(el, { modal, toast, confirmDialog, nom: company().name }));
     if (bridge.accesSupport && $('#acces-panel')) bridge.accesSupport.dessiner($('#acces-panel'), { toast: (t, erreur) => toast(t, erreur), nomDePage: p => PAGE_LABELS[p] || p });
     if ($('#abonnement-panel')) void Promise.resolve(bridge.dessinerAbonnement($('#abonnement-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question') : null })).then(() => regOffreConseillee($('#abonnement-panel')), () => {});
     if ($('#appareils-panel')) void bridge.dessinerAppareils($('#appareils-panel'));
     if ($('#export-panel')) bridge.dessinerExport($('#export-panel'), { ecrire: bridge.support ? () => ecrireAuSupport('question', { sujet: 'Remettre en place ou effacer les données de l\'entreprise' }) : null });
-    if ($('#mes-sauvegardes-panel')) void bridge.dessinerSauvegardes($('#mes-sauvegardes-panel'), { modal, toast });
-    if ($('#lien-mois-panel')) dessinerLiensDuMois($('#lien-mois-panel'));
+    aLOuverture('#mes-sauvegardes-panel', el => bridge.dessinerSauvegardes(el, { modal, toast }));
+    aLOuverture('#lien-mois-panel', dessinerLiensDuMois);
     if ($('#services-panel')) void bridge.dessinerServices($('#services-panel'));
     if ($('#volontaire-panel')) void bridge.dessinerVolontaire($('#volontaire-panel'));
     if ($('#paiement-panel')) void bridge.dessinerPaiement($('#paiement-panel'));

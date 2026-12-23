@@ -58,6 +58,18 @@ describe('1.390.397 : le crédit de TVA déposé par le cabinet', () => {
     expect(await prevision()).toMatch(/28\/02\/2026 Déclaration mensuelle de TVA rien à verser, d'après ce qui est saisi/);
     expect(await prevision()).toMatch(/La TVA part de la dernière déclaration déposée par ton cabinet : une pièce arrivée depuis sur un mois déjà déclaré n'y est pas encore comptée\./);
     await apres.p.screenshot({ path: 'dist/photos/prevision-credit-2-tresorerie.png' });
-    expect([...avant.erreurs, ...apres.erreurs]).toEqual([]);
+
+    // (1.390.399) Janvier déposé à son tour, avec 12,000 à payer quand nos pièces laissent un crédit : la page dit ce que le
+    // cabinet a déclaré, dans la phrase, le solde et la ligne du mois, jamais « à payer » et « en crédit » du même mois.
+    expect((await a.api('PUT', `/entreprises/${ent}/compta/declarations/2026-01`, leila.jeton, { cases: { tvaCollectee: '493,250', tvaDeductible: '0,000', creditReporte: '481,250', netAPayer: '12,000', creditAReporter: '0,000', timbre: '0,000', aDecaisser: '12,000' } })).statut).toBeLessThan(300);
+    expect((await a.api('POST', `/entreprises/${ent}/compta/declarations/2026-01/pointer`, leila.jeton, { quoi: 'deposee', le: '2026-02-08' })).statut).toBeLessThan(300);
+    const depose = await lesDeux();
+    await expect.poll(() => depose.p.locator('#vat-a-verser').innerText().then(net).catch(() => ''), { timeout: 20_000 }).toMatch(/^Pour janvier, tu verses 12,000 DT, avant le 28\/02\/2026/);
+    expect(await depose.p.locator('.vat-line.total').innerText().then(net)).toBe('TVA à reverser d\'après la déclaration déposée par ton cabinet 12,000 DT');
+    expect(await depose.p.locator('#vat-selon').innerText().then(net)).toMatch(/^Tes pièces seules donnent 246,695 DT de crédit : ton cabinet déclare d'après ses livres/);
+    expect((await depose.p.locator('[data-vm="01"] td').allInnerTexts()).map(net).slice(3)).toEqual(['481,250', '12,000', '12,000', '—']);
+    expect((await depose.p.locator('.total-row td').allInnerTexts()).map(net).slice(4, 6)).toEqual(['12,000', '12,000']);
+    await depose.p.screenshot({ path: 'dist/photos/prevision-credit-3-depose.png' });
+    expect([...avant.erreurs, ...apres.erreurs, ...depose.erreurs]).toEqual([]);
   }, 180_000);
 });

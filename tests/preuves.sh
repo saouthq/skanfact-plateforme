@@ -2477,8 +2477,8 @@ prouver "une écriture contre-passée qui reste liée" $M24 \
 prouver "le lien lu sans savoir s'il vaut encore" $DCS \
   "          case when compta.ecriture_vivante(d.ecriture) then d.ecriture end ecriture" "          d.ecriture ecriture" \
   "$DC3"
-prouver "les déclarations que le livre ne lit pas" $PC \
-  "    livre.declarations = declarations;" "" \
+prouver "les déclarations que le livre ne lit pas" modules/socle/pont/cabinet.js \
+  "      livre.declarations = d.ici;" "" \
   "$WD1"
 prouver "les cases préparées envoyées vides" $PC \
   "        if (c) cases[k] = c.montant == null ? null : signe(c.montant);" "        if (c) cases[k] = null;" \
@@ -5155,7 +5155,7 @@ prouver "une liste vide sans la règle de sa liste" serveur/v10/droits.ts \
   "RACINE[cle] ?? LISTES[cle] : LISTES[collection]" "RACINE[cle] : LISTES[collection]" \
   "$DDW"
 prouver "l'écran qui renvoie ce qu'il ne peut pas écrire" web/public/plateforme/pont.js \
-  "      if (!repart(champ)) continue;" "      if (false) continue;" \
+  "      if (!repart(champ)) { if (champ === 'serials'" "      if (false) { if (champ === 'serials'" \
   "$DDW"
 prouver "une partie non renvoyée prise pour une partie supprimée" web/public/plateforme/pont.js \
   "        if (!repart(collection === '_racine' ? cle : collection)) continue;" "        if (false) continue;" \
@@ -23245,7 +23245,7 @@ prouver 'paie 10.1-4 k : la copie du poste oublie « sans la paie »' web/public
   'paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' 'validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });' \
   "$SPP1"
 prouver 'paie 10.1-4 l : la page ne reçoit pas « sans la paie »' web/public/plateforme/pont.js \
-  'caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
+  'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees:' 'caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, validerInventaire, couts, roles: [...mesRoles], arrivees:' \
   "$SPP1"
 prouver 'paie 10.1-4 m : la trésorerie se tait sur la paie' modules/socle/ecrans/entreprise/app-2.js \
   '${bandeauSansPaie('"'"'ces soldes et cette prévision'"'"', true)}' '' \
@@ -27523,7 +27523,7 @@ prouver 'déclaration 1.350.0 i : le mois de la liste ne déplace pas la périod
   'declState.mois = v; declState.ouverte = '\'''\''; s.mode = '\''mois'\''; s.mois = v; s.decl = null; render(); };' 'declState.mois = v; declState.ouverte = '\'''\''; s.decl = null; render(); };' \
   "$DE1350A"
 prouver 'déclaration 1.350.0 j : le vert saute la validation de l'\''écriture du mois' modules/socle/ecrans/cabinet/app-1.js \
-  '((!ecrite && !rien) || aCompleter || auBrouillard) ? '\''ecriture'\''' '((!ecrite && !rien) || aCompleter) ? '\''ecriture'\''' \
+  '|| (aCompleter && !d.toutDepose) || auBrouillard) ? '\''ecriture'\''' '|| (aCompleter && !d.toutDepose)) ? '\''ecriture'\''' \
   "$DE1350A"
 prouver 'déclaration 1.350.0 k : marquer déposé fait sauter l'\''écran au mois suivant' modules/socle/ecrans/cabinet/app-1.js \
   '    if (s.decl.erreur) return;
@@ -28069,9 +28069,11 @@ prouver 'hotel 1.356.4 m : la fiche complétée depuis l'\''émission, « Avant 
   "$PS13564"
 # (1.356.5) Bout en bout 8 : le devis de l'hôtel, son acompte et son solde.
 PS13565='le devis respecte le seuil, l'\''acompte s'\''annonce comme il naîtra, et le message dit le montant de la facture'
-prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js' \
+# Depuis la 1.390.388, le moteur pose lui-même le seuil du jour sur une facture pas encore émise : l'une ou l'autre des deux
+# gardes suffit, et la preuve retire les deux.
+prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js|||modules/socle/moteur/core-1.js' \
   '    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
-' '' \
+|||.seuilRetenue) || seuilDuJour(doc);' '|||.seuilRetenue) || 0;' \
   "$PS13565"
 prouver 'acompte 1.356.5 b : la fenêtre d'\''acompte ajoute le timbre une seconde fois au TTC' 'modules/socle/ecrans/entreprise/app-1.js' \
   '\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0' '\u00a0TTC${Number(t.stamp) > 0 ? ` +\u00a0timbre\u00a0' \
@@ -32085,10 +32087,10 @@ prouver 'le Cabinet sans la comptabilité qui propose « Réessayer » (1.388.60
   'if (s.data.erreur && Array.isArray(dossier.perimetre) && !dossier.perimetre.includes('\''comptabilite'\'')) {' 'if (false) {' \
   'au Cabinet, un dossier sans la comptabilité dit quoi demander, sans « Réessayer »'
 prouver 'la prévision qui oublie les timbres de la déclaration (1.388.61)' modules/socle/moteur/core-2.js \
-  $'round3((v.toPay || 0) + (v.stamps || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' $'round3((v.toPay || 0) + (v.withheldOnBuys || 0) + (v.fodec || 0) + sal), sal);' \
+  $'typeof ailleurs === \'number\' ? ailleurs : true, round3(du.total + sal), sal);' $'typeof ailleurs === \'number\' ? ailleurs : true, round3(du.total - du.timbres + sal), sal);' \
   'la TVA du mois écoulé sort le 28, estimée sur ce qui est saisi'
 prouver 'la TVA mois par mois sans le montant à déclarer (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  'const aDeclarer = m => C.round3((m.toPay || 0) + (m.stamps || 0) + (m.withheldOnBuys || 0) + (m.fodec || 0));' 'const aDeclarer = m => C.round3(m.toPay || 0);' \
+  'aDeclarer = m => selon(m).total;' 'aDeclarer = m => selon(m).tva;' \
   'la TVA mois par mois dit « À déclarer »'
 prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
@@ -32292,7 +32294,7 @@ prouver "le refus d'un écran trop ancien dit « Rien n'a été enregistré » e
   "if (e && e.versionTropAncienne) { versionTropAncienne(e); return; }" "" \
   "1.388.76 : la version minimale — imposée dans la console, un onglet resté sur l'ancien code voit le bandeau, son enregistrement est refusé avec « Recharger la page », puis retirée"
 prouver "« Recharger la page » du bandeau ne recharge rien" web/public/plateforme/message.js \
-  "if (recharger) recharger.onclick = () => location.reload();" "" \
+  "if (recharger) recharger.onclick = () => /** @type {any} */ (window).SkanEcrans.recharger(true);" "" \
   "1.388.76 : la version minimale — imposée dans la console, un onglet resté sur l'ancien code voit le bandeau, son enregistrement est refusé avec « Recharger la page », puis retirée"
 
 # 1.388.77 — Les réglages à distance (pilotage, point 7 ; base 0232).
@@ -33482,7 +33484,7 @@ prouver 'v10 1.390.82 b : un mois marqué déposé reste en retard' modules/socl
   "      if (!deposees.has(fiscalFilingId('tva', d))) {" "      if (true) {" \
   "$V10T2"
 prouver 'v10 1.390.82 c : un mois à zéro est crié' modules/socle/moteur/core-2.js \
-  "if (aDeclarer > 0.0005) out.push({ id: 'tva'," "if (aDeclarer > -1) out.push({ id: 'tva'," \
+  "if (tout || aDeclarer > 0.0005) out.push({ id: 'tva'," "if (tout || aDeclarer > -1) out.push({ id: 'tva'," \
   "$V10T2"
 prouver 'v10 1.390.82 d : le calendrier oublie la TVA échue' modules/personnel/moteur/core-paie.js \
   "if (opts && opts.company && opts.tvaEchue !== false) tvaEchue(" "if (false) tvaEchue(" \
@@ -33786,7 +33788,7 @@ prouver 'v10 1.390.103 c : un bulletin payé compté dans Tu dois' modules/socle
   'if (sl.paidDate) return; // déjà payé' 'if (false) return; // déjà payé' \
   "$V10AB3"
 prouver 'v10 1.390.103 d : les timbres oubliés du versement' modules/socle/moteur/core-2.js \
-  'total: round3(tva + timbres + retenues + fodec + paie)' 'total: round3(tva + retenues + fodec + paie)' \
+  'timbres: ou(d.timbres, x.stamps),' 'timbres: 0,' \
   "$V10AB4"
 
 V10AC1='UXE-3 : le pied du téléphone dit le montant de la carte, zéro pour une pièce sans ligne'
@@ -33894,7 +33896,7 @@ prouver 'v10 1.390.108 c : la FODEC laissée au 4369 par l écriture du mois' mo
   '          e.debit(acc.fodec, `FODEC collectée — ${label}`, m.fodec || 0);' '' \
   "$V10AG3"
 prouver 'v10 1.390.108 d : la FODEC hors du versement du mois' modules/socle/moteur/core-2.js \
-  'fodec = round3(v.fodec || 0);' 'fodec = 0;' \
+  'fodec: ou(d.fodec, x.fodec) };' 'fodec: 0 };' \
   "$V10AG3"
 prouver 'v10 1.390.108 e : au Cabinet, la FODEC hors de l écriture du mois' modules/socle/moteur/compta-1.js \
   '    if (fodec) solder(P.fodec, fodec, '"'"'fodec'"'"', '"'"'FODEC collectée du mois'"'"');' '' \
@@ -36280,6 +36282,14 @@ prouver $'V10YO les premiers pas d\'un commerce réclament un RIB' modules/socle
   $'Les textes : « ton entreprise »'
 
 prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' modules/socle/visites/visites.js \
+  $'TROIS_POINTS : \'Clique sur {bouton}.\'), fait: () => !aucuneFenetre()' \
+  $'TROIS_POINTS : \'Clique sur <b>« E-mail »</b>.\'), fait: () => !aucuneFenetre()' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YR le guide de l\'envoi n\'éclaire rien sur un devis déjà envoyé' modules/socle/ecrans/entreprise/app-1.js \
+  $'a.push({ cle: b.id === \'email\' ? \'email\' : \'\', icon:' \
+  $'a.push({ icon:' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YQ le guide de l\'envoi nomme « E-mail » au lieu de la ligne du menu' modules/socle/visites/visites.js \
   $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'
@@ -36635,8 +36645,8 @@ prouver $'V10JD le second montant du guide ne s\'enregistre pas au serveur' web/
   $' solde: !!l.solde,' \
   $'créer un guide, s\'en servir dans la saisie'
 prouver $'V10JE l\'échéance d\'une déclaration redéposée dit la date du second dépôt' serveur/compta/declaration.ts \
-  $'              ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },' \
-  $'              },' \
+  $'          ...(d.deposee_le && d.premier_depot_le && d.premier_depot_le < d.deposee_le ? { premierLe: d.premier_depot_le } : {}) },' \
+  $'          },' \
   $'une période a une déclaration'
 prouver $'V10JF les Réglages gardent la barre dépliée à côté de leur colonne' web/public/plateforme/barre.js \
   $'const ici = !auCabinet() && /^#\\/(parametres|reglages)(\\/|$)/.test(location.hash)' \
@@ -38748,7 +38758,7 @@ prouver $'V34O — la page se recharge sur une pièce en cours de saisie' module
   $'  const enSaisie = () => !!lotEnCours' \
   $'avec une saisie en cours, elle le dit avec le bouton'
 prouver $'V34P — « Recharger » part sans la question de toute sortie' web/public/plateforme/version-ecrans.js \
-  $'      if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger())) return;\n' \
+  $'    if (typeof w.__avantDeRecharger === \'function\' && !(await w.__avantDeRecharger(!!imposee))) return;\n' \
   $'' \
   $'avec une saisie en cours, elle le dit avec le bouton'
 prouver $'V34Q — la mise à jour accuse le réseau' web/public/plateforme/version-ecrans.js \
@@ -38772,9 +38782,82 @@ prouver $'V34U — un écran à la demande se charge par une autre porte' web/pu
   $'    || (() => document.createElement(\'script\'))() && w.SkanEcrans.charger(' \
   $'tous les écrans à la demande passent par la même porte'
 prouver $'V34V — la page se recharge sur un enregistrement encore en route' modules/socle/ecrans/entreprise/app-1.js \
-  $'    for (let i = 0; i < 40 && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
+  $'    for (let i = 0; i < essais && occupe(); i++) await new Promise(r => setTimeout(r, 250));\n    return !occupe();' \
   $'    return true;' \
   $'avec une saisie en cours, elle le dit avec le bouton'
+# 1.390.397 — ce qui ne vit que dans la page, une mise à jour ne se recharge pas dessus (docs/leger.md). (V34W à V34ZZC : le lot des noms.)
+prouver $'V34ZZD — la page se recharge sur un inventaire à moitié compté' modules/socle/ecrans/entreprise/app-1.js \
+  $'[[\'inventaire\', () => [' \
+  $'[[\'inventaire\', () => false && [' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZE — la page se recharge sur le tiroir qu\'on compte' modules/socle/ecrans/entreprise/app-1.js \
+  $'return !!c && (!!c.tape || ' \
+  $'return false && (!!c.tape || ' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZF — la page se recharge sur des factures cochées' modules/socle/ecrans/entreprise/app-1.js \
+  $'some(s => s.sel && s.sel.size) && \'les pièces' \
+  $'some(s => false) && \'les pièces' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZG — la page se recharge sur une case qu\'on vient d\'écrire' web/public/plateforme/version-ecrans.js \
+  $'![...document.querySelectorAll(\'input, textarea, select\')].some(ecrite) ? l' \
+  $'!ecrite(document.body) ? l' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZH — « Recharger » efface un inventaire sans demander' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (q && !await demander(q)) return false;\n' \
+  $'' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZI — « Mise à jour prête », dans la barre, recharge sans demander' web/public/plateforme/barre.js \
+  $'$(\'b-maj\')?.addEventListener(\'click\', () => w.SkanEcrans.recharger());' \
+  $'$(\'b-maj\')?.addEventListener(\'click\', () => location.reload());' \
+  $'l\'inventaire qu\'on compte, le tiroir, les factures cochées'
+prouver $'V34ZZJ — les corrections d\'une série de factures lues partent avec la page' modules/socle/ecrans/entreprise/lecture.js \
+  $'some(it => Object.keys(serie.choix[it.id] || {}).length)' \
+  $'some(it => false)' \
+  $'les corrections des factures lues en série attendent aussi'
+prouver $'V34ZZK — un enregistrement qui ne part pas ferme la seule sortie' modules/socle/ecrans/entreprise/app-1.js \
+  $'await toutEstParti(16) || demander(\'Ce que' \
+  $'await toutEstParti(16) || false && demander(\'Ce que' \
+  $'les corrections des factures lues en série attendent aussi'
+prouver $'V34ZZL — un écran inchangé efface la marque : la page se recharge sans fin' web/public/plateforme/version-ecrans.js \
+  $'if (!enRoute && marque()?.chemin === chemin) marquer(null);' \
+  $'if (!enRoute) marquer(null);' \
+  $'un seul rechargement, même quand un autre écran'
+prouver $'V34ZZM — un écran inchangé, venu après le refus, fait accuser le réseau' web/public/plateforme/version-ecrans.js \
+  $'      if (autre === chemin) autre = \'\';\n' \
+  $'      autre = \'\';\n' \
+  $'un seul rechargement, même quand un autre écran'
+prouver $'V34ZZN — un clic pendant un chargement de fond refusé reste muet' modules/socle/ecrans/entreprise/app-1.js \
+  $'    } else if (!fond && deFond.has(nom)) return ' \
+  $'    } else if (false) return ' \
+  $'un geste fait pendant un chargement de fond refusé a sa réponse'
+prouver $'V34ZZO — « Refais ton geste » sur les demandes au support, déjà rouvertes' web/public/plateforme/support.js \
+  $'role="status" data-attente-page>' \
+  $'role="status">' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZP — « Refais ton geste » sur l\'abonnement, déjà rouvert' web/public/plateforme/abonnement.js \
+  $'role="status" data-attente-page>' \
+  $'role="status">' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZQ — une page des Réglages demande de refaire un geste que personne n\'a fait' modules/socle/ecrans/entreprise/reglages.js \
+  $'      el.dataset.attentePage = \'\';\n' \
+  $'' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZR — « Refais ton geste » sur la conversation avec le cabinet, déjà rouverte' web/public/plateforme/pont.js \
+  $'? \'\' : \' data-attente-page\'}>Ouverture de la conversation' \
+  $'? \'\' : \'\'}>Ouverture de la conversation' \
+  $'une page qui se rouvre seule après le rechargement'
+prouver $'V34ZZS — au Cabinet, la page se recharge sur des relances cochées' modules/socle/ecrans/cabinet/app-2.js \
+  $'() => relState.coches.size > 0 && ' \
+  $'() => false && ' \
+  $'au Cabinet : les clients cochés pour la relance'
+prouver $'V34ZZT — au Cabinet, « Recharger » ne demande rien' modules/socle/ecrans/cabinet/app-2.js \
+  $'    return !q || confirmDialog(\'Recharger maintenant ?\'' \
+  $'    return true || confirmDialog(\'Recharger maintenant ?\'' \
+  $'au Cabinet : les clients cochés pour la relance'
+prouver $'V34ZZU — la ligne laissée au kilomètre chez un client part avec la page' modules/socle/ecrans/cabinet/app-2.js \
+  $'    ids.push(...[...jmParDossier].filter(([, L]) => ligneJmTapee(L)).map(([id]) => id));' \
+  $'' \
+  $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
 
 # 1.390.391 — la relecture des ventes : le devis tel qu'envoyé, le total à régler, le prix d'un contrat, le taux d'une ligne, le refus en anglais, la ville.
 prouver $'V32A — un devis en brouillon, retouché après le départ du lien, se lit chez le client' base/migrations/0292_devis_tel_qu_envoye.sql \
@@ -39174,7 +39257,7 @@ prouver $'N49A — le crédit reporté se lit sur les comptes, pas sur le dépô
 prouver $'N49B — la TVA arrivée après le dépôt n\'entre dans aucun mois' modules/socle/moteur/compta-1.js $'const deductible = round3(mDed.debit - mDed.credit + enPlus(\'tvaDeductible\'));' $'const deductible = round3(mDed.debit - mDed.credit);' $'avril reporte le crédit déposé en mars, et déduit la TVA des relevés sur sa ligne'
 prouver $'N49C — le formulaire ne nomme pas la TVA des mois déjà déposés' modules/socle/moteur/compta-1.js $'locaux ou importés : ce livre ne porte pas cette catégorie.\' }), ...enRetard(\'tvaDeductible\'),' $'locaux ou importés : ce livre ne porte pas cette catégorie.\' }),' $'avril reporte le crédit déposé en mars, et déduit la TVA des relevés sur sa ligne'
 prouver $'N49D — un mois déposé montre les chiffres recalculés' modules/socle/moteur/compta-1.js $'      if (v !== null) cases[k] = { ...cases[k], montant: round3(v) };\n      else' $'     ' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
-prouver $'N49E — la clôture réclame encore ce qu\'un dépôt a déjà repris' modules/socle/moteur/compta-1.js $'ecart = ad && !ad.reste ? [] : ecartDeclaration(dd, c);' $'ecart = ecartDeclaration(dd, c);' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
+prouver $'N49E — la clôture réclame encore ce qu\'un dépôt a déjà repris' modules/socle/moteur/compta-1.js $'ecart = ad && !ad.reste ? [] : c.ecart;' $'ecart = c.ecart;' $'le mois déposé montre ce qui a été déposé, dit ce qui lui est arrivé'
 prouver $'N49F — une TVA déjà comptée dans un crédit déposé se déduit deux fois' modules/socle/moteur/compta-1.js $'if (ecart < 0 && retard.tvaDeductible > 0) {' $'if (false) {' $'avril déposé par la version d\'avant (la TVA retrouvée comptée dans son crédit)'
 prouver $'N49G — un avoir arrivé après le dépôt fait redemander un complément au mois déposé' modules/socle/moteur/compta-1.js $'.sort().filter(c => !(servis && servis.includes(c)))' $'.sort()' $'un tirage de cent cinquante dossiers'
 prouver $'N49H — un mois déposé sans son écriture s\'impute avec les chiffres d\'aujourd\'hui' modules/socle/moteur/compta-1.js $'if (S) { collectee = S.collectee; imputee = round3(S.collectee - S.net); }' $'' $'un tirage de cent cinquante dossiers'
@@ -39648,6 +39731,8 @@ prouver $'V36Y : une vente sur le compte du client, sans dire où la verser' mod
   $'${rt.reste ? `<div class="row"><span>Sur le compte du client' $'${false ? `<div class="row"><span>Sur le compte du client' $'sur le compte du client : la facture dit ce qui reste dû'
 prouver $'V36Z : le comptoir propose une seconde facture au lieu de montrer la première' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (f) return o.factureDeTicket(\'montrer\', f);' $'if (false) return o.factureDeTicket(\'montrer\', f);' $'le comptoir la fait en trois gestes'
+prouver $'V40Q — au téléphone, les factures de tickets passent avant les factures' web/public/plateforme/liste.css \
+  $'  .lf #lf-tickets { order: 4; }' $'  .lf #lf-tickets { order: 0; }' $'le comptoir la fait en trois gestes'
 prouver $'V36ZA : le timbre du ticket ne se dit pas, le client ne retrouve pas ce qu\'il a payé' modules/socle/moteur/core-2.js \
   $'${rt.timbreDuTicket ? `<div class="terms">' $'${false ? `<div class="terms">' $'imprimée : les lignes s\'additionnent'
 
@@ -39658,7 +39743,7 @@ prouver $'V21ZN — un salaire noté par un mouvement sort deux fois' modules/so
 prouver $'V21ZO — le salaire du mois d\'avant paie le mois' modules/socle/moteur/core-2.js \
   $'const du = `${y}-${pad2(m)}-16`, au =' $'const du = `${y}-${pad2(m)}-01`, au =' $'un salaire noté par un mouvement, sans bulletin, ne sort pas deux fois'
 prouver $'V21ZP — sans bulletin, les retenues disparaissent le lendemain de leur date' modules/socle/moteur/core-2.js \
-  $'tvaEchue(data, company, t, retenuesPrevues, o.creditDepose).forEach' $'tvaEchue(data, company, t).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
+  $'tvaEchue(data, company, t, retenuesPrevues, o.creditDepose, true).forEach' $'tvaEchue(data, company, t, null, o.creditDepose, true).forEach' $'sans bulletin d\'avril : les retenues restent dues le 29 mai'
 prouver $'V21ZQ — la CNSS d\'un trimestre sans bulletin disparaît le lendemain' modules/personnel/moteur/core-paie.js \
   $'if (c.dueDate < t && !(c.total > 0.0005) && !dus.some' $'if (c.dueDate < t && c.total < 0 && !dus.some' $'un trimestre de CNSS sans aucun bulletin'
 prouver $'V21ZR — « 0,000 DT de CNSS en retard »' modules/socle/moteur/core-2.js \
@@ -39738,7 +39823,7 @@ prouver $'V43F — la garde de version recharge une saisie en cours' modules/per
 prouver $'V43G — « Voir cet achat » ouvre toute la liste' modules/socle/ecrans/entreprise/app-2.js \
   $'if (ids.length === 1) navigate(\'#/achat/\' + ids[0]); else CHECK_ACTIONS' $'CHECK_ACTIONS' $'une dépense sans pièce : la fiche et « TVA à payer » disent la même chose'
 prouver $'V43H — la ligne au kilomètre suit chez le client suivant' modules/socle/ecrans/cabinet/app-2.js \
-  $'return { jm: jmParDossier.get(id) || null, jmTente: false }; };' $'return {}; };' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
+  $'    return { jm, jmTente: false };\n' $'    return {};\n' $'au kilomètre, une ligne commencée chez un client ne suit pas chez le suivant'
 prouver $'V43I — le contrôle de clôture parle de TVA à qui n\'en déduit pas' modules/socle/moteur/core-2.js \
   $'tvaNoProof && tvaNoProof.nb ?' $'tvaNoProof ?' $'ceux de la période, sans pièce ni justificatif du cabinet'
 prouver $'V43J — la carte du lien du mois reste muette dans une page d\'avant' web/public/plateforme/lien-du-mois-carte.js \
@@ -39748,7 +39833,7 @@ prouver $'V43K — la copie du poste oublie la mission du cabinet' web/public/pl
 prouver $'V43L — la liste des dossiers reste sur « … » après la question du début de mission' modules/socle/ecrans/cabinet/app-2.js \
   $'if (dessinSousFenetre || !PAGE_QUI_LIT_LE_RESUME.test(location.hash)) return;' $'return;' $'Dossiers relu au retour, le client dit'
 prouver $'V43M — la garde de version de la caisse recharge une saisie en cours' modules/caisse/ecrans/entreprise/caisse.js \
-  $'let deja = !!window.onbeforeunload;' $'let deja = false;' $'le nouvel écran de la caisse sur un moteur d\'avant'
+  $'let deja = !!window.onbeforeunload;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_caisse\')' $'let deja = false;\n    try { deja = deja || sessionStorage.getItem(\'skanfact.version_caisse\')' $'le nouvel écran de la caisse sur un moteur d\'avant'
 
 # 1.390.397 — les numéros de série choisis sur une facture jamais rouverte.
 prouver $'V44A — « Attribuer » ramène à une facture neuve et vide' modules/socle/ecrans/entreprise/app-1.js \
@@ -39781,8 +39866,6 @@ prouver $'V44M — un devis neuf part par WhatsApp sans être enregistré' modul
   $'if (!figee && (dirty || !docById(doc.id))) { if (!persist()) return; }\n' $'\n' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
 prouver $'V44N — un devis neuf envoyé laisse la page à « nouveau devis »' modules/socle/ecrans/entreprise/app-1.js \
   $'      if (isNew) await allerALaPiece();\n' $'' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
-prouver $'V44O — un commercial choisit un numéro que le serveur ne reçoit pas' modules/socle/ecrans/entreprise/app-1.js \
-  $'${figee || enLecture(\'serials\') || (!manque && !siens) ? \'\'' $'${figee || (!manque && !siens) ? \'\'' $'un commercial lit qui choisit le numéro'
 prouver $'V44P — un appareil seulement réservé compte au parc du client' modules/socle/moteur/core-2.js \
   $'{ clientId, status: \'vendu\' }, todayIso).filter(x => !pris.has(x.id))' $'{ clientId, status: \'vendu\' }, todayIso)' $'réservé, l\'appareil n\'est ni chez le client ni sous garantie'
 prouver $'V44Q — un appareil seulement réservé court sous garantie' modules/socle/moteur/core-2.js \
@@ -39835,7 +39918,7 @@ prouver $'P397B — la prévision ignore le crédit que le cabinet a déposé' m
 prouver $'P397C — décembre pas encore déposé : le dépôt de novembre se perd au 1er janvier' modules/socle/moteur/core-2.js \
   $'(mois.slice(0, 4) === precedente ? creditDepose(mois) : null)' $'null' $'le dépôt de décembre ouvre janvier'
 prouver $'P397D — dans un lot, la chaîne des dépôts prend la place de la nôtre' modules/socle/moteur/core-2.js \
-  $'`tva:chaine:${year}${depots ? `:${lus.join()}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
+  $'`tva:chaine:${year}${depots ? `:${JSON.stringify(lus)}` : \'\'}`' $'`tva:chaine:${year}`' $'le dépôt de décembre ouvre janvier'
 prouver $'P397E — la prévision de l\'écran n\'est pas branchée sur les dépôts' modules/socle/ecrans/entreprise/app-1.js \
   $'creditDepose: creditsDuCabinet(prevoirAvecLesLivres), ' $'' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397G — une déclaration à zéro se dit « montant inconnu »' modules/socle/moteur/core-2.js \
@@ -39843,7 +39926,7 @@ prouver $'P397G — une déclaration à zéro se dit « montant inconnu »' modu
 prouver $'P397H — la prévision tait ce que le crédit déposé ne porte pas' modules/socle/moteur/core-2.js \
   $'if (v.creditDuDepot) depuisUnDepot = true;' $'' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397I — la page TVA tait ce que le crédit déposé ne porte pas' modules/socle/ecrans/entreprise/app-2.js \
-  $'${cur1.creditDuDepot && cur1.creditDepose === undefined ? ' $'${false ? ' $'la page TVA de janvier part du crédit déposé en décembre'
+  $'${cur1.creditDuDepot && !(cur1.depose && cur1.depose.credit !== null) ? ' $'${false ? ' $'la page TVA de janvier part du crédit déposé en décembre'
 prouver $'P397F — la page TVA tait d\'où vient le crédit de janvier' modules/socle/ecrans/entreprise/app-2.js \
   $'C.vatChain(data, company(), year, 12, creditDepose)' $'C.vatChain(data, company(), year, 12)' $'la page TVA de janvier part du crédit déposé en décembre'
 
@@ -40022,6 +40105,76 @@ prouver $'V45ZG : sans caisse, le catalogue parle quand même d\'étiquettes' mo
   $'const l = aLaCaisse() && peutEcrireDossier(' $'const l = peutEcrireDossier(' "$V45P8"
 prouver $'V45ZH : la fiche se tait sur le millime' modules/socle/ecrans/entreprise/app-1.js \
   $'ecartTtc || deuxPrix() || proche();' $'ecartTtc || deuxPrix();' "$V45P8"
+
+# 1.390.399 — un commercial choisit les numéros de série de ce qu'il vend, et l'unité suit sa pièce au serveur (Skander, 23/12/2026).
+prouver $'V50A — le commercial ne choisit toujours pas les numéros de ses ventes' serveur/v10/droits.ts \
+  $'magasinier: P, commercial: P } },' $'magasinier: P } },' $'il attribue une unité à sa facture'
+prouver $'V50B — une unité se renomme ou change d\'article par qui vend' serveur/v10/series.ts \
+  $' || fiche(avant) !== fiche(apres)) {' $') {' $'l\'unité elle-même reste au stock'
+prouver $'V50C — une unité se dit hors service par qui vend' serveur/v10/series.ts \
+  $'if (de === undefined || vers === undefined) return { refus:' $'if (false) return { refus:' $'l\'unité elle-même reste au stock'
+prouver $'V50D — une unité se crée ou se supprime par qui vend' serveur/v10/series.ts \
+  $'      if (o.vend) throw new Refus(\'v10.partie_interdite\'' $'      if (false) throw new Refus(\'v10.partie_interdite\'' $'l\'unité elle-même reste au stock'
+prouver $'V50E — le client et la date de l\'unité viennent de l\'écran' serveur/v10/series.ts \
+  $'outDate: date, clientId: texte(r.piece?.clientId),' $'' $'il attribue une unité à sa facture'
+prouver $'V50F — la garantie de l\'unité vient de l\'écran' serveur/v10/series.ts \
+  $'.filter(([k]) => k !== \'warrantyMonths\')), outDate: date, clientId: texte(r.piece?.clientId), ...(garantie === undefined ? {} : { warrantyMonths: garantie }) };' $'), outDate: date, clientId: texte(r.piece?.clientId) };' $'il attribue une unité à sa facture'
+prouver $'V50G — une unité part avec un devis, ou une pièce annulée' serveur/v10/series.ts \
+  $'if (!p || !faitSortir(p) || annulee(p)) return' $'if (!p) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50H — une unité part avec une facture qui ne vend pas cet article' serveur/v10/series.ts \
+  $'if (!(place > 0)) return' $'if (false) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50I — une facture émise rend son numéro de série à qui vend' serveur/v10/series.ts \
+  $'if (facture && facture.id !== vers) return' $'if (false && facture) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50J — les numéros du bon d\'une facture émise se retirent par le bon' serveur/v10/series.ts \
+  $'quittee && emise(quittee) ? quittee : await factureDuBon(tx, entreprise, de, true);' $'quittee && emise(quittee) ? quittee : null;' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50K — une facture émise reçoit un numéro de trop' serveur/v10/series.ts \
+  $'if (tenues.length + ici.size + 1 > place + 0.0005) return' $'if (false) return' $'une unité ne part qu\'avec une facture ou un bon qui la vend'
+prouver $'V50L — une pièce supprimée dans l\'envoi se cherche encore en base' serveur/v10/series.ts \
+  $'estObjet(c.contenu) ? c.contenu : null;\n  };' $'estObjet(c.contenu) ? c.contenu : estObjet(a) ? a : null;\n  };' $'deux vendeurs prennent la même unité'
+prouver $'V50M — la page ignore ce que le serveur a écrit d\'autre' serveur/v10/series.ts \
+  $'    if (canonique(juste) !== canonique(arrivee)) o.remis?.push(' $'    if (false) o.remis?.push(' $'il attribue une unité à sa facture'
+prouver $'V50N — l\'unité garde l\'ancien client de sa pièce' serveur/v10/series.ts \
+  $'[\'clientId\', \'date\', \'lines\', \'type\'].every(' $'[\'lines\', \'type\'].every(' $'l\'unité suit sa pièce au serveur'
+prouver $'V50O — une ligne retirée laisse l\'appareil chez le client' serveur/v10/series.ts \
+  $'vendues(apres, await articleDe(tx, entreprise, u.contenu)) > 0;' $'true;' $'l\'unité suit sa pièce au serveur'
+prouver $'V50P — un brouillon supprimé garde ses appareils vendus' serveur/v10/series.ts \
+  $'if (c.collection !== \'documents\' || !estObjet(c.avant)' $'if (c.collection !== \'documents\' || c.apres === null || !estObjet(c.avant)' $'l\'unité suit sa pièce au serveur'
+prouver $'V50Q — un bon facturé qu\'on supprime remet l\'appareil en stock' serveur/v10/series.ts \
+  $'const suite = apres || avant.type !== \'livraison\' || !unites.length ? null :' $'const suite = true ? null :' $'l\'unité suit sa pièce au serveur'
+prouver $'V50R — la garantie d\'un appareil livré repart du jour de sa facture' serveur/v10/series.ts \
+  $'const date = !r.piece ? \'\' : duBon ||' $'const date = !r.piece ? \'\' : false ||' $'l\'unité suit sa pièce au serveur'
+prouver $'V50S — la remise d\'un poste retiré défait une facture émise' serveur/v10/routes.ts \
+  $'[c], { remise: true });' $'[c]);' $'ce qu\'un vendeur retiré a remis'
+prouver $'V50T — l\'écran du vendeur n\'envoie pas le numéro choisi' web/public/plateforme/pont.js \
+  $'if (champ === \'serials\' && choisitSeries && listeAIdentifiants(brut))' $'if (false)' $'un commercial choisit le numéro de ce qu'
+prouver $'V50U — le numéro gardé par le serveur reste choisi à l\'écran' web/public/plateforme/pont.js \
+  $'=== su.json) l[i] = decoder(x.contenu);' $'=== su.json) {}' $'un numéro que le serveur garde se dit'
+prouver $'V50V — un numéro refusé hors ligne ne se dit pas à la réouverture' web/public/plateforme/pont.js \
+  $'finirAttente(conflits, sortie, [...dits, ...rendus]);' $'finirAttente(conflits, sortie, dits);' $'changé sans réseau, la facture émise entre-temps'
+prouver $'V50W — un seul numéro refusé bloque tout l\'enregistrement' serveur/v10/series.ts \
+  $'      if (!o.vend) throw r.refus;' $'      throw r.refus;' $'changé sans réseau, la facture émise entre-temps'
+prouver $'V50X — le vendeur ne voit pas « Choisir celui qui manque… »' modules/socle/ecrans/entreprise/app-1.js \
+  $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\') || bridge.droitsDossier().choisirSeries === true;' $'const peutChoisirSeries = () => peutEcrireDossier(\'serials\');' $'un commercial choisit le numéro de ce qu'
+prouver $'V50Y — la ligne montre encore le numéro que le serveur n\'a pas pris' modules/socle/ecrans/entreprise/app-1.js \
+  $'window.addEventListener(\'skanfact-remis\', seriesRendues);' $'' $'un numéro que le serveur garde se dit'
+prouver $'V50ZA — le vendeur coche pour rien le numéro d\'une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'const gardes = enLecture(\'serials\') && (C.isLocked(doc) ||' $'const gardes = enLecture(\'serials\') && (false ||' $'un commercial choisit le numéro de ce qu'
+prouver $'V50ZB — le bon d\'une facture émise laisse décocher ses numéros' modules/socle/ecrans/entreprise/app-2.js \
+  $' || data.documents.some(d => C.isLocked(d) && !/^annul/.test(d.status || \'\') && C.numeroDeLaVente(d, { outDocId: doc.id })));' $');' $'la ligne retirée rend son numéro'
+prouver $'V50ZC — un numéro de trop se choisit sur une facture émise' modules/socle/ecrans/entreprise/app-2.js \
+  $'          if (trop) return toast(' $'          if (false) return toast(' $'la ligne retirée rend son numéro'
+prouver $'V50ZD — une ligne retirée garde son numéro à l\'écran' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (!articles.has(x.itemId)) { x.status' $'      if (false) { x.status' $'la ligne retirée rend son numéro'
+prouver $'V50ZE — une unité retournée se compte encore sur la pièce' modules/socle/ecrans/entreprise/app-1.js \
+  $'x.itemId === it.id && (figee || x.status === \'vendu\') && C.numeroDeLaVente(doc, x)' $'x.itemId === it.id && C.numeroDeLaVente(doc, x)' $'la ligne retirée rend son numéro'
+prouver $'V50ZF — la fiche d\'une unité s\'enregistre à l\'écran sans arriver au serveur' modules/socle/ecrans/entreprise/app-2.js \
+  $'    if (enLecture(\'serials\')) return toast(peutChoisirSeries()' $'    if (false) return toast(peutChoisirSeries()' $'un commercial choisit le numéro de ce qu'
+prouver $'V50ZG — un champ que l\'écran a retouché part avec le numéro' modules/socle/moteur/core-2.js \
+  $'JSON.stringify({ ...a, ...Object.fromEntries(change.map(k => [k, b[k]])) }) : avant;' $'JSON.stringify(b) : avant;' $'la pièce qui fait sortir l\'unité part'
+prouver $'V50ZH — l\'état de l\'un et la pièce de l\'autre font un appareil hors service vendu' modules/socle/moteur/core-2.js \
+  $'if (kind === \'serials\' && bouge(cur) && bouge(r) &&' $'if (false &&' $'deux personnes changent la même unité'
+prouver $'V50ZI — la fenêtre de fusion nomme un identifiant interne' modules/socle/moteur/core-2.js \
+  $'    if (kind === \'serials\') return rec.serial || rec.id || \'\';\n' $'' $'deux personnes changent la même unité'
 
 # 1.390.397 — la relecture du fond mal tapé et de la fermeture (docs/caisse.md, « Un fond mal tapé se corrige », « Un gros écart se recompte »).
 V41R1=$'le virement supprimé, comme le refus le demande'
@@ -40222,6 +40375,44 @@ prouver $'V45ZZE : qui ferme après un relais ne lit pas son Z' serveur/caisse/r
   $'and ($3 or socle.moi() in (s.ouverte_par, s.fermee_par))' $'and ($3 or s.ouverte_par = socle.moi())' "$V45Q6"
 prouver $'V45ZZF : à la comptable, « Tu n\'as fermé aucune caisse »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (d.caisse && !d.responsable) return \'Tu' $'if (!d.responsable) return \'Tu' "$V45Q6"
+
+# 1.390.399 : ce qui arrive après un dépôt se déclare une fois, d'un exercice à l'autre (relecture de N49 ; docs/cabinet.md).
+MO1=modules/socle/moteur/compta-1.js
+prouver $'V48A — un mois déposé « Néant » passe pour ouvert, et reçoit la TVA que personne ne déclare' "$MO1" \
+  $'if (!d || !d.deposee || !d.deposee.le) return null;\n    const cases' $'if (!d || !d.deposee || !d.deposee.le || !(d.cases || {}).creditAReporter) return null;\n    const cases' $'un mois déposé « Néant » n\'est pas ouvert'
+prouver $'V48B — une pièce arrivée dans un mois « Néant » ne se déclare nulle part' "$MO1" \
+  $'D.neant || (D.total === 0 && du >= 0.0005) ? luNeant(' $'false ? luNeant(' $'une pièce arrivée DANS le mois déposé « Néant »'
+prouver $'V48C — ce que décembre n\'a pas déclaré se perd au 1er janvier' "$MO1" \
+  $'A = livre.avant || {};' $'A = {};' $'une vente de décembre, l\'année déposée en entier'
+prouver $'V48D — la page promet un mois ouvert dans un exercice qui n\'existe pas' "$MO1" \
+  $'|| (livre.suivant && Number(m.slice(0, 4))' $'|| (Number(m.slice(0, 4))' $'une vente de décembre, l\'année déposée en entier'
+prouver $'V48E — l\'année déposée en entier, le complément n\'est plus offert' "$MO1" \
+  $'out.toutDepose = !!depot &&' $'out.toutDepose = false &&' $'l\'année déposée en entier, le complément de décembre écrit'
+prouver $'V48F — la TFP et le FOPROLOS d\'une paie tardive ne se déclarent jamais' "$MO1" \
+  $'else if (a === null && b !== null && lu.vide(k)) a =' $'else if (false) a =' $'une paie faite après le dépôt : la TFP et le FOPROLOS se reprennent'
+prouver $'V48G — un mois sans paie tait la TFP en retard' "$MO1" \
+  $'CASES_EN_RETARD.filter(enPlus).forEach(' $'CASES_EN_RETARD.filter(k => enPlus(k) && cases[k].montant != null).forEach(' $'une paie faite après le dépôt : la TFP et le FOPROLOS se reprennent'
+prouver $'V48H — la TFP et le FOPROLOS ensemble, arrivés après le dépôt, se perdent' "$MO1" \
+  $'lu.vide(k) ? (x && x.ensemble ? x.ensemble.montant : 0) : null;' $'null;' $'un livre venu du client, la TFP et le FOPROLOS ensemble'
+prouver $'V48I — un complément déjà écrit se redéclare le mois suivant' "$MO1" \
+  $'if (!passees.length || !(complement || Object.keys(retard).length)) return' $'if (pm) return' $'un complément déjà écrit, sa rectificative déposée'
+prouver $'V48J — un complément se défait dès qu\'une pièce de sens contraire arrive' "$MO1" \
+  $'x = complement ? v : v * r > 0' $'x = v * r > 0' $'un tirage de soixante dossiers'
+prouver $'V48K — « une fois validé » oublie les mois déposés' "$MO1" \
+  $'const apres = { ...livre, ecritures:' $'const apres = { ...livre, declarations: [], ecritures:' $'« une fois validé » vaut le formulaire obtenu en validant vraiment'
+prouver $'V48L — janvier s\'ouvre sans lire ce que décembre lui laisse' modules/socle/pont/cabinet.js \
+  $'livre.avant = KC.etatEnFinDExercice(lue.livre);' $'livre.avant = null;' $'décembre le dit sans promettre un mois ouvert, et janvier déclare la vente tardive'
+prouver $'V48M — le serveur ne dit pas que l\'année d\'avant a reçu une pièce après son dépôt' serveur/compta/declaration.ts \
+  $'(e.validee_le > d.preparee_le or not (d.cases ? \'creditAReporter\'))' $'false' $'les années voisines en une demande'
+prouver $'V48N — « Néant » ne dit plus zéro : ses chiffres de TVA s\'ignorent' modules/socle/ecrans/cabinet/app-2.js \
+  $'neant: choix === \'neant\', montant:' $'montant:' $'au bureau : la déclaration en retard, relancer un client'
+# Le mois que le cabinet a déposé, chez l'entreprise.
+prouver $'V48O — la TVA déposée et pas payée sort de la prévision le lendemain de l\'échéance' modules/socle/moteur/core-2.js \
+  $'if (tout || aDeclarer > 0.0005) out.push({ id: \'tva\',' $'if (aDeclarer > 0.0005 && v.toPay) out.push({ id: \'tva\',' $'l\'échéance passée, la TVA déposée et pas payée reste dans la prévision'
+prouver $'V48P — un mois déposé en crédit se dit aussi « à payer »' modules/socle/moteur/core-2.js \
+  $'tva: ou(d.net, x.toPay),' $'tva: ou(null, x.toPay),' $'un mois déposé en crédit n\'est pas « à payer »'
+prouver $'V48Q — la ligne du mois mélange nos pièces et le dépôt' modules/socle/ecrans/entreprise/app-2.js \
+  $'${selon(m).tva ? `<strong>${montantCompta(selon(m).tva)}</strong>`' $'${m.toPay ? `<strong>${montantCompta(m.toPay)}</strong>`' $'la page TVA de janvier part du crédit déposé en décembre'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

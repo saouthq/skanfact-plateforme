@@ -228,7 +228,7 @@
   // Le propriétaire ou un administrateur : il règle les seuils et décide des accords (brique 100).
   let responsable = false, messagerie = false, proprio = false;
   // Il tient une caisse (brique 121) : la page Caisse s'ouvre, même sans lire les pièces de vente.
-  let tientCaisse = false, factureTicket = false; // (1.390.397) la facture d'un ticket : un commercial la fait sans tenir de caisse
+  let tientCaisse = false, factureTicket = false, choisitSeries = false; // (1.390.397) la facture d'un ticket, (1.390.399) les numéros de série d'une vente : un commercial les fait, sans caisse ni stock
   // (1.266.7 ; 16 § 10.1, point 4) Le rôle ne lit pas la paie d'une entreprise qui en a une : l'écran le dit.
   let paieCachee = false;
   // (1.388.95) Il valide les écarts d'inventaire (le propriétaire, un administrateur, la comptabilité interne).
@@ -241,7 +241,7 @@
     lectureSeule = new Set((d && d.lectureSeule) || []);
     ecrivables = !d || d.tout !== false ? null : new Set(d.ecrivables || []);
     responsable = !!(d && d.responsable === true); messagerie = d && typeof d.messagerie === 'boolean' ? d.messagerie : responsable; proprio = d && typeof d.proprietaire === 'boolean' ? d.proprietaire : responsable;
-    tientCaisse = !!(d && d.caisse === true); factureTicket = !!(d && d.facturerTicket === true);
+    tientCaisse = !!(d && d.caisse === true); factureTicket = !!(d && d.facturerTicket === true); choisitSeries = !!(d && d.choisirSeries === true);
     paieCachee = !!(d && d.paieCachee === true);
     validerInventaire = !d || d.validerInventaire !== false; couts = !d || d.couts !== false; mesRoles = d && Array.isArray(d.roles) ? d.roles.map(String) : []; arrivees = d && Array.isArray(d.arrivees) ? d.arrivees : []; mission = d && Array.isArray(d.mission) ? d.mission.map(String) : []; droitsLus = !!d;
   };
@@ -251,7 +251,7 @@
     const m = new Map();
     for (const [champ, brut] of Object.entries(data)) {
       if (brut === undefined || typeof brut === 'function') continue;
-      if (!repart(champ)) continue;
+      if (!repart(champ)) { if (champ === 'serials' && choisitSeries && listeAIdentifiants(brut)) for (const x of /** @type {any[]} */ (brut)) { const k = `serials\u0000${x.id}`, avant = vu.get(k), json = avant ? /** @type {any} */ (window).SkanCore.serieVendue(avant.json, JSON.stringify(encoder(x))) : ''; if (avant) m.set(k, { collection: 'serials', cle: x.id, rang: avant.rang, json }); } continue; } // (1.390.399) d'une unité au stock, un vendeur ne renvoie que la pièce qui la fait sortir
       // Les questions du cabinet vivent dans les livres, au serveur (brique 44 bis) : jamais dans le dossier.
       const v = champ === 'questionsCabinet' ? [] : brut;
       if (COLLECTION.test(champ) && listeAIdentifiants(v)) {
@@ -353,6 +353,8 @@
     fiche.matricule = garde;
     return true;
   }
+  // (1.390.399) Ce que le serveur a écrit ou gardé d'autre que ce qu'on lui envoyait (un numéro de série : serveur/v10/series.ts) : la page le prend, et dit pourquoi. Avant, un seul numéro refusé bloquait tous les enregistrements suivants.
+  /** @type {string[]} */ let rendus = []; const rendre = (/** @type {any[]} */ remis, /** @type {any} */ data) => { const C = /** @type {any} */ (window).SkanCore; for (const x of remis) { const k = `${x.collection}\u0000${x.cle}`, l = data[x.collection], i = Array.isArray(l) ? l.findIndex((y) => y && y.id === x.cle) : -1, su = vu.get(k); if (i < 0 || !su) continue; if (C.serieVendue(su.json, JSON.stringify(encoder(l[i]))) === su.json) l[i] = decoder(x.contenu); vu.set(k, { json: JSON.stringify(x.contenu), rang: su.rang, revision: x.revision }); base.set(k, x.revision); } const motifs = remis.map((x) => x.motif).filter(Boolean); rendus.push(...motifs); window.dispatchEvent(new CustomEvent('skanfact-remis', { detail: motifs })); };
   // Envoyer le dossier : `true` quand le serveur a tout ; `{ conflict, disk }` quand un objet a changé
   // ailleurs ; `{ horsLigne }` quand le réseau manque et que ce poste a gardé l'enregistrement (brique 73).
   // `matriculeRepris` : le matricule de la fiche a déjà été repris une fois dans cet envoi (un seul nouvel essai).
@@ -367,13 +369,10 @@
       try {
         r = await appel('POST', '/dossier-v10', { changements: lot }, true);
       } catch (e) {
-        // Un objet a changé ailleurs (un autre membre de l'équipe, un autre onglet) : le serveur n'a
-        // RIEN écrit de ce lot. On relit le dossier et on le rend à la v10 comme elle l'attend
-        // (`conflict`, `disk`) : elle fusionne pièce par pièce (`mergeData`), le dit, puis réenregistre.
-        // Comme dans la v10, la version enregistrée gagne (`syncWrittenAt` plus récent) : ce qui se
-        // contredit est mis de côté (`conflictArchive`) et dit, jamais écrit par-dessus le serveur.
-        // (16 § 10.1, urgence 2) Avec ce que la page avait du serveur (`ancetre`, lu AVANT de relire) : la fusion du pointage
-        // y distingue une case effacée d'une case jamais posée. (1.390.384) Et seulement ce que la PAGE avait vraiment (`base`).
+        // Un objet a changé ailleurs (un autre membre de l'équipe, un autre onglet) : le serveur n'a RIEN écrit de ce lot. On relit le dossier et on
+        // le rend à la v10 comme elle l'attend (`conflict`, `disk`) : elle fusionne pièce par pièce (`mergeData`), le dit, puis réenregistre. Comme dans la v10,
+        // la version enregistrée gagne (`syncWrittenAt` plus récent) : ce qui se contredit est mis de côté (`conflictArchive`) et dit, jamais écrit par-dessus le serveur.
+        // (16 § 10.1, urgence 2) Avec ce que la page avait du serveur (`ancetre`, lu AVANT de relire) : la fusion du pointage y distingue une case effacée d'une case jamais posée. (1.390.384) Et seulement ce que la PAGE avait vraiment (`base`).
         if (/** @type {any} */ (e).statut === 409) return { conflict: true, ancetre: assembler(objetsVus().filter((o) => base.get(`${o.collection}\u0000${o.cle}`) === o.revision)), disk: Object.assign(await relire(), { syncWrittenAt: Date.now() }) };
         // Le réseau manque : sur « mon ordinateur », l'enregistrement se garde et partira seul.
         if (gardableHorsLigne(e)) return await mettreEnAttente(data);
@@ -386,6 +385,7 @@
         const rev = r.revisions[j] && r.revisions[j].revision;
         if (c.contenu === null) { vu.delete(k); base.delete(k); } else { vu.set(k, { json: JSON.stringify(c.contenu), rang: c.rang, revision: rev }); base.set(k, rev); }
       } if (r.suite) /** @type {any} */ (window).skanfact.suiteDesMouvements(r.suite); // (1.390.399) ce que le serveur en a repris (modules/caisse/pont)
+      if (Array.isArray(r.remis)) rendre(r.remis, data);
     }
     garderLaCopie();
     return true;
@@ -476,7 +476,7 @@
   }).sort((a, b) => (a.collection < b.collection ? -1 : a.collection > b.collection ? 1 : (a.rang ?? 0) - (b.rang ?? 0)));
   // La copie : les objets et leurs révisions, les questions, les droits, et la marque de la lecture qu'elle reflète.
   const contenuDeLaCopie = () => ({ objets: objetsVus(), questions: questionsLues, marque: marqueLue, profil: profilLu,
-    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
+    droits: { cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : [], tout: !ecrivables, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], mission: [...mission] } });
   function garderLaCopie() {
     if (!poste.garde()) return;
     if (copieAFaire) clearTimeout(copieAFaire);
@@ -684,7 +684,7 @@
       adopter();
       questionsLues = c.contenu.questions || [];
       poserDroits(c.contenu.droits);
-      attenteGardee = true;
+      attenteGardee = true; rendus = [];
       attenteN = compter(changementsDe(data));
       /** @type {any} */ let r = await envoyer(data);
       if (r && r.horsLigne) { const x = new Error('hors ligne'); /** @type {any} */ (x).horsLigne = true; throw x; }
@@ -697,7 +697,7 @@
         adopter();
         r = await envoyer(m.data);
       }
-      if (r === true) await finirAttente(conflits, sortie, dits);
+      if (r === true) await finirAttente(conflits, sortie, [...dits, ...rendus]);
     } else await poste.effacerAttente(ent);
     return await relire();
   }
@@ -1230,13 +1230,13 @@
         /** @type {any} */ let c = null;
         let arretee = false;
         // Sans réseau, la page dit ce que dit la messagerie elle-même (même titre, mêmes mots), et se rouvre seule au retour
-        // du réseau : le charger plus tard ne change rien pour la personne.
+        // du réseau. (1.390.397) Rechargée pour elle, la page se rouvre seule ; ouverte avec une pièce ou un texte prêt, le geste est à refaire.
         const essayer = () => {
-          el.innerHTML = '<p class="muted">Ouverture de la conversation…</p>';
+          el.innerHTML = `<p class="muted"${o.pieceDepart || o.prepare || o.questionDepart ? '' : ' data-attente-page'}>Ouverture de la conversation…</p>`;
           laMessagerie().then((/** @type {any} */ M) => { if (!arretee) c = M.conversation(el, { ...o, appel, cote: 'entreprise' }); })
             .catch(() => {
               if (arretee) return;
-              el.innerHTML = '<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec><b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span> <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>';
+              el.innerHTML = `<div class="msg-page"><header class="msg-tete"><span class="msg-tete-txt"><span class="chemin msg-chemin" role="navigation" aria-label="Chemin"><a href="#/dashboard">Accueil</a><span class="sep" aria-hidden="true">›</span><span>Mon comptable</span></span><h1>Mon comptable</h1></span></header><div class="msg-zone"><div class="msg-vide" data-msg-echec>${w.SkanEcrans.pourquoi('') ? `<b>${w.SkanEcrans.pourquoi('')}</b>` :'<b>Pas de réseau : la messagerie attend la connexion.</b><span>Elle s\'ouvre toute seule dès que le réseau revient.</span>'} <button type="button" class="btn" data-msg-relire>Réessayer</button></div></div></div>`;
               const relire = () => { window.removeEventListener('online', relire); if (!arretee) essayer(); };
               window.addEventListener('online', relire);
               const b = /** @type {HTMLElement | null} */ (el.querySelector('[data-msg-relire]'));
@@ -1446,7 +1446,7 @@
     // L'émission d'une facture ou d'un avoir (adaptation de `issue()` dans app.js) : le serveur prend la pièce telle
     // que l'écran la montre, la numérote, la scelle, et vérifie qu'il trouve le même net à payer.
     // Ce que la personne peut écrire dans le dossier (brique 99) : l'écran refuse avant le geste ce qui ne repartirait pas.
-    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
+    droitsDossier: () => ({ cachees: [...cachees], lectureSeule: [...lectureSeule], ecrivables: ecrivables ? [...ecrivables] : null, responsable, messagerie, proprietaire: proprio, caisse: tientCaisse, facturerTicket: factureTicket, choisirSeries: choisitSeries, paieCachee, validerInventaire, couts, roles: [...mesRoles], arrivees: [...arrivees], mission: [...mission] }),
     // (1.388.95, 03 § 2.1) Valider ou refuser l'inventaire qu'un magasinier a compté : un geste du serveur, que le dossier
     // retient tel qu'il le renvoie (sinon le prochain enregistrement renverrait l'ancienne version).
     deciderInventaire: async (/** @type {string} */ inventaire, /** @type {string} */ decision) => {
@@ -2874,13 +2874,13 @@
   // Ce qu'est un changement, en clair : « Client « Café des Arts » ajouté ».
   /** @type {Record<string, string>} */
   const NOMS = {
-    clients: 'Client', suppliers: 'Fournisseur', catalog: 'Article', documents: 'Pièce', purchases: 'Achat', employees: 'Salarié',
+    clients: 'Client', suppliers: 'Fournisseur', catalog: 'Article', serials: 'Numéro de série', documents: 'Pièce', purchases: 'Achat', employees: 'Salarié',
     payslips: 'Bulletin', projects: 'Projet', assets: 'Immobilisation', movements: 'Mouvement de banque', ecrituresOD: 'Écriture', recurring: 'Facturation récurrente',
   };
   /** @param {any} c */
   const decrire = (c) => {
     const o = c.contenu || {};
-    const nom = o.name || o.number || o.label || o.designation || o.ref || '';
+    const nom = o.name || o.number || o.serial || o.label || o.designation || o.ref || '';
     const fait = c.contenu === null ? 'supprimé' : c.revision === null ? 'ajouté' : 'modifié';
     return `${NOMS[c.collection] || 'Élément'}${nom ? ` « ${nom} »` : ''} ${fait}`;
   };

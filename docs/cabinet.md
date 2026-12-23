@@ -2298,7 +2298,7 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   se date du premier mois ouvert que personne n'a déclaré, et la page d'un mois d'avant dit où et quand il est rangé
   (`KC.creditsRepris`) au lieu de le proposer encore. Tenu par un tirage (`tests/moteur/credit-range-1390-392.test.ts`) :
   l'année paie la même somme et finit sur le même crédit que rangé le 1er janvier.
-- (1.390.394) **Un mois déposé ne se réécrit pas** (règle 10.14.0). Ses cases restent celles du dépôt (`chiffresDeposes`) ; une
+- (1.390.394) **Un mois déposé ne se réécrit pas** (règle 10.14.0). Ses cases restent celles du dépôt (`depotDuMois`) ; une
   pièce arrivée après, ou corrigée, se déclare dans le **premier mois pas encore déposé**, sur une ligne à part et nommée (« Dont
   la TVA de janvier à mars, saisie après le dépôt »), et le crédit qu'on y reporte est celui qui a été déposé. La même règle
   vaut pour la TVA collectée, le timbre, la FODEC, les retenues et les taxes sur les salaires. `suiteDesMois` suit les mois un
@@ -2307,6 +2307,23 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   puis où cela l'a été (`apresDepot`) ; il ne demande plus de complément pour cela. Un dépôt d'avant cette règle, qui comptait
   cette TVA dans son crédit reporté, ne la compte pas deux fois. Le délai et la case d'une TVA oubliée : **À VÉRIFIER**
   (`a-decider.md`). Tenu par un tirage (`tests/moteur/depot-tardif-1390-394.test.ts`).
+- (1.390.399) **Déposé, ou chiffres connus : deux questions** (`depotDuMois`). Un mois marqué déposé depuis les Échéances est déposé.
+  « Néant » y écrit zéro dans toutes les cases (`KC.CASES_NEANT`) : ce qui y arrive ensuite se déclare plus loin, comme pour les
+  autres. « Pièces reçues ailleurs » n'en dit que le total : ses pièces sont supposées déclarées, l'écart se voit sur la page,
+  et ce qui attendait des mois d'avant le traverse jusqu'au premier mois ouvert.
+- **D'un exercice à l'autre** : ce qui arrive après le dépôt de décembre se déclare en janvier, sur sa ligne (« Dont la TVA de
+  décembre 2029… »), et janvier part du crédit déposé. Le livre d'une année porte `avant` (`etatEnFinDExercice` de l'année
+  d'avant) et `suivant` (les déclarations de l'année d'après) ; `modules/socle/pont/cabinet.js` (`SkanExercices`) les pose. Les
+  déclarations des trois années viennent en une demande (`?voisins=1`), et les écritures de l'année d'avant ne se lisent que si
+  une pièce d'un compte 43 y est arrivée après un dépôt (`tardives`), ou si le cabinet a choisi des comptes.
+- **Aucune phrase ne promet un mois ouvert qui n'existe pas** (`KC.moisQuiDeclarera`, `KC.phraseOuSeDeclare`) : l'année déposée en
+  entier et la suivante pas ouverte, la page le dit, et le complément de décembre reste offert, pour une rectificative.
+- **Un complément posé après le dépôt vaut déclaration** (`priseParComplement`), au brouillard ou validé : le mois suivant ne le
+  reprend pas, la page nomme la pièce, et rien ne propose de le défaire. Si aucune rectificative n'a été déposée, il se
+  contre-passe. Limite : la paie d'une rectificative (IRPP, TFP, FOPROLOS) n'est dans aucune écriture ; elle se redéclare.
+- **Une case vide au dépôt** (la TFP d'un mois sans paie) n'a rien déclaré : ce qui la remplit ensuite se reprend, seule ou
+  ensemble avec le FOPROLOS. « Une fois validé » se calcule avec les mois déposés. Le filet : `tests/moteur/depot-complet-1390-399.test.ts`,
+  dix-huit mois au hasard, où chaque millime se déclare une fois et une seule.
 - (1.390.397) **Chez l'entreprise**, la page TVA et la prévision de trésorerie suivent la même chaîne (`vatChain`) : la prévision
   lisait chaque mois seul et faisait sortir une TVA que le crédit reporté couvrait. Quand le cabinet dépose, le mois d'après
   part du crédit **de sa déclaration déposée** (`creditDuDepot`), qui porte ce que nos pièces n'ont pas : un crédit d'avant

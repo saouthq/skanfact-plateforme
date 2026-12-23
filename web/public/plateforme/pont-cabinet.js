@@ -566,16 +566,13 @@
     if (ex) {
       livre.exercice.du = ex.du; livre.exercice.au = ex.au;
       // La clôture (brique 45) : qui, quand, et chaque réouverture avec son motif.
-      livre.exercice.clos = !!ex.closLe;
-      livre.exercice.closLe = ex.closLe ? Date.parse(ex.closLe) : null;
-      livre.exercice.closPar = ex.closPar || '';
+      livre.exercice.clos = !!ex.closLe; livre.exercice.closLe = ex.closLe ? Date.parse(ex.closLe) : null; livre.exercice.closPar = ex.closPar || '';
       livre.exercice.reouvertures = (ex.reouvertures || []).map((/** @type {any} */ x) => ({ le: Date.parse(x.le) || 0, par: x.par || '', motif: x.motif, closLe: Date.parse(x.closLe) || 0 }));
     }
     livre.releves = releves; livre.biensClient = biensClient.get(ent) || [];
-    livre.declarations = declarations;
-    // Un bien mis en service avant l'exercice y est « reporté » (la v10 le notait à « Ouvrir N+1 ») : sa
-    // valeur arrive par les à-nouveaux, qui ne sont pas une acquisition à créer (C-10 de la v10). Sur la
-    // plateforme, la fiche vaut pour toute la vie de l'entreprise : c'est sa date qui le dit (brique 67).
+    await lierLesExercices(ent, livre, Number(annee), declarations);
+    // Un bien mis en service avant l'exercice y est « reporté » (la v10 le notait à « Ouvrir N+1 ») : sa valeur arrive par les à-nouveaux, qui ne sont pas une
+    // acquisition à créer (C-10 de la v10). Sur la plateforme, la fiche vaut pour toute la vie de l'entreprise : c'est sa date qui le dit (brique 67).
     livre.immobilisations = biens.map((/** @type {any} */ b) => (String(b.dateMiseEnService || b.dateAcquisition || '') < livre.exercice.du ? { ...b, reporteDe: Number(annee) - 1 } : b));
     livre.inventaires = inventaire ? [inventaire] : [];
     livre.revisions = revisionsLues;
@@ -704,18 +701,21 @@
     cession: f.cession && f.cession.date ? { date: String(f.cession.date), prix: signe(f.cession.prix), motif: f.cession.motif === 'rebut' ? 'rebut' : 'cession' } : null,
     origine: { source: String((f.origine || {}).source || 'saisie').slice(0, 20), docId: String((f.origine || {}).docId || '').slice(0, 100), mois: String((f.origine || {}).mois || '').slice(0, 7) },
   });
-  // Les déclarations préparées d'une année (brique 41), dans la forme de la v10 : chaque case porte son
-  // montant (ou null : elle ne se savait pas) ; l'écriture liée, tant qu'elle existe et n'est pas
-  // contre-passée.
+  // Les déclarations préparées d'une année (brique 41), dans la forme de la v10 : chaque case porte son montant (ou null : elle
+  // ne se savait pas) ; l'écriture liée, tant qu'elle existe et n'est pas contre-passée.
   /** @param {string} ent @param {string|number} annee */
   async function declarationsDe(ent, annee) {
-    const r = await appel('GET', `/entreprises/${ent}/compta/declarations?annee=${Number(annee)}`);
-    return (r.declarations || []).map((/** @type {any} */ d) => ({
+    const r = await appel('GET', `/entreprises/${ent}/compta/declarations?annee=${Number(annee)}&voisins=1`), lues = (/** @type {any[]} */ l) => (l || []).map((d) => ({
       id: d.id, type: d.type, periode: d.periode, prepareeLe: Date.parse(d.prepareeLe) || 0, par: d.par || '',
       cases: Object.fromEntries(Object.entries(d.cases || {}).map(([k, v]) => [k, { montant: v === null ? null : nombre(/** @type {string} */ (v)) }])),
       controles: [], deposee: d.deposee, payee: d.payee, ecritureId: d.ecriture || '',
     }));
+    return { ici: lues(r.declarations), avant: lues(r.avant), apres: lues(r.apres), tardives: !!r.tardives };
   }
+  // (1.390.399) Les déclarations d'une année et ce qui passe d'un exercice à l'autre (modules/socle/pont/cabinet.js, SkanExercices).
+  const lierLesExercices = (/** @type {string} */ ent, /** @type {any} */ livre, /** @type {number} */ annee, /** @type {any} */ d) => { const w = /** @type {any} */ (window); return w.SkanExercices.lier(w.SkanCompta, { cle: ent, livre, annee, d,
+    suivantOuvert: !!exerciceDe(ent, annee + 1), comptesChoisis: Object.keys(((fiches.get(ent) || {}).contenu || {}).rolesCabinet || {}).length > 0, gestes: () => gestesFaits, lire: async (/** @type {number} */ a) => {
+      const [ecritures, x] = await Promise.all([ecrituresDe(ent, `${a}-01-01`, `${a}-12-31`), declarationsDe(ent, a)]), l = versLeLivre(ent, a, ecritures), ex = exerciceDe(ent, a), paie = paieLue.get(ent); if (ex) Object.assign(l.exercice, { du: ex.du, au: ex.au }); return { livre: paie ? poserLaPaie(l, [...paie.values()], a, ent) : l, d: x }; } }); };
   // Les retraitements et le taux d'impôt d'une année (brique 41 ter), dans la forme de la v10 : les
   // montants en dinars, le taux en pourcentage (null : pas saisi).
   /** @param {string} ent @param {string|number} annee */
@@ -1974,7 +1974,7 @@
     declarerHorsLivre: async (/** @type {any} */ o) => {
       const montant = String(o.montant || '0').replace(/\s/g, '').replace('.', ',');
       if (!/^\d+(,\d{1,3})?$/.test(montant)) throw new Error('Le montant s\'écrit en dinars, comme 412,500.');
-      await appel('PUT', `/entreprises/${encodeURIComponent(o.dossierId)}/compta/declarations/${o.periode}`, { cases: { aDecaisser: montant } });
+      await appel('PUT', `/entreprises/${encodeURIComponent(o.dossierId)}/compta/declarations/${o.periode}`, { cases: o.neant ? Object.fromEntries(/** @type {any} */ (window).SkanCompta.CASES_NEANT.map((/** @type {string} */ k) => [k, '0'])) : { aDecaisser: montant } }); // (1.390.399) « Néant » dit zéro partout
       await appel('POST', `/entreprises/${encodeURIComponent(o.dossierId)}/compta/declarations/${o.periode}/pointer`, { quoi: 'deposee', le: o.le });
     },
     pointerDeclaration: async (/** @type {any} */ o) => {

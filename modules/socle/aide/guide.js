@@ -1483,7 +1483,7 @@
 <ul>
   <li><b>Propriétaire</b> — tout, dont l'abonnement, le comptable et la propriété.</li>
   <li><b>Administrateur</b> — tout, sauf l'abonnement, le choix du comptable et la propriété ; il gère aussi l'équipe.</li>
-  <li><b>Commercial</b> — vendre : devis, factures, clients, relances.</li>
+  <li><b>Commercial</b> — vendre : devis, factures, clients, relances. Il choisit aussi les numéros de série des articles qu'il vend ; leur fiche reste au magasinier.</li>
   <li><b>Caissier</b> — la caisse.</li>
   <li><b>Magasinier</b> — le stock : mouvements, transferts entre dépôts, inventaires, numéros de série. Les articles à suivre et les réceptions de marchandise se font par le propriétaire ou un administrateur.</li>
   <li><b>Comptabilité interne</b> — achats, banque, déclarations, écritures ; pas la paie.</li>

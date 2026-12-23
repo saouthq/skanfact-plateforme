@@ -2848,10 +2848,24 @@
     const ids = Object.keys(saisieState.enAttente).filter(id => pieceEnCours(saisieState.enAttente[id]));
     if (pieceEnCours(saisieState.piece) && saisieState.dossierId) ids.unshift(saisieState.dossierId);
     if (saisieSxEnCours()) ids.push(sxState.dossier);
+    ids.push(...[...jmParDossier].filter(([, L]) => ligneJmTapee(L)).map(([id]) => id)); // (1.390.397) et la ligne laissée chez un autre client
     return [...new Set(ids)].map(id => ((S.dossiers || []).find(d => d.id === id) || {}).name).filter(Boolean);
   }
   // (1.390.393) Une mise à jour ne recharge la page d'elle-même que si rien n'est en cours ici (plateforme/version-ecrans.js).
   window.__rechargeable = async () => !nomsDesSaisies().length && !$('[aria-busy="true"]');
+  // (1.390.397) Ni sur ce qu'on a coché, choisi ou commencé sans l'enregistrer : cela ne vit que dans la page, et le bouton « Recharger »
+  // demande. Pour une pièce commencée, le poste la garde, ou le navigateur demande (`signalerSaisies`).
+  [['relances', () => relState.coches.size > 0 && 'les clients que tu as cochés pour la relance'],
+    ['dossiers', () => dosState.choix.size > 0 && 'les dossiers que tu as cochés'],
+    ['recues', () => pieceState.choix.size > 0 && 'les pièces que tu as cochées'],
+    ['releve', () => !!$('#bqi #rv-apercu > *') && 'le relevé que tu importes'],
+    ['banque', () => { const b = banqueState, l = b.sel; return (b.coches.size > 0 || !!(b.pieces[l] || []).length || !!(b.remise[l] || []).length) && 'ce que tu as coché à la banque'; }],
+    ['reglages', () => [cyclesBrouillon, questBrouillon, regBrouillon].some(x => x !== null) && 'les réglages que tu as changés']
+  ].forEach(([nom, lire]) => window.SkanEcrans.enMemoire(nom, lire));
+  window.__avantDeRecharger = async () => {
+    const q = window.SkanEcrans.question(nomsDesSaisies().length > 0);
+    return !q || confirmDialog('Recharger maintenant ?', `<p>${esc(q)}</p>`, 'Recharger quand même', true, 'Rester ici', { prudent: true });
+  };
   // `null` et pas '' : une interface qui (re)démarre DIT qu'elle n'a rien en cours, même si c'est
   // aussi ce qu'elle disait avant. Sinon, après un rechargement, le processus principal garde la
   // liste de l'interface précédente et demande pour une pièce qui n'existe plus (7.28.0 : un
@@ -2883,10 +2897,10 @@
   // sur le poste, donc tant qu'on y a tapé, la fermeture et le rechargement DEMANDENT (« quitter la page ? »).
   function saisieSxEnCours() {
     if (!sxState.dossier) return false;
-    const L = sxState.jm || {};
-    return !!(String(L.four || '').trim() || String(L.ttc || '').trim()) || [...sxState.fiches.values()].some(f => f && f.touchee);
+    return ligneJmTapee(sxState.jm) || [...sxState.fiches.values()].some(f => f && f.touchee);
   }
-  const saisiesGardees = () => !!brouillonE && !saisieSxEnCours() && piecesAGarder().every(([id, x]) => gardeesE.get(id) === JSON.stringify(x));
+  const ligneJmTapee = L => !!L && !!(String(L.four || '').trim() || String(L.ttc || '').trim());
+  const saisiesGardees = () => !!brouillonE && !saisieSxEnCours() && ![...jmParDossier.values()].some(ligneJmTapee) && piecesAGarder().every(([id, x]) => gardeesE.get(id) === JSON.stringify(x));
   async function garderSaisies() {
     if (!brouillonE) return;
     const l = piecesAGarder();
@@ -3053,7 +3067,7 @@
     const m = String(date || '').slice(0, 7);
     const dc = /^\d{4}-\d{2}$/.test(m) && !motifPeriodeValidee(date) ? lireLivreFd(livresState.livre).decl[m] : null;
     if (!(dc && dc.deposee)) return '';
-    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent dans le premier mois pas encore déposé, sur une ligne à part (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
+    return `<span class="txt"><b>${esc(cap(moisLong(m)))} ${esc(m.slice(0, 4))} est déjà déclaré${dc.deposeeLe ? ` (déposée le ${esc(fmtJourCourt(KC.jourDeLInstant(dc.deposeeLe)).slice(0, 5))})` : ''}.</b><span>Cette écriture change ses livres après la déclaration : ils ne diront plus ce qui a été déposé. Une facture arrivée en retard garde sa date ; sa TVA, à récupérer ou à payer, et sa retenue se déclarent ${esc(KC.moisQuiDeclarera(livresState.livre, m))} (À VÉRIFIER : le délai, et une déclaration rectificative à la place pour une vente oubliée).</span></span>`;
   };
   // (CABSAISIE-10) Hors des bornes de l'exercice ouvert, une écriture tomberait dans un livre que l'écran ne montre pas.
   const motifHorsExercice = date => {
@@ -3168,7 +3182,12 @@
   // (1.390.396) La ligne commencée « Au kilomètre » reste chez son client, et l'y attend : elle suivait au dossier suivant, déjà
   // remplie, et Entrée enregistrait l'achat de l'un dans les livres de l'autre.
   const jmParDossier = new Map();
-  const ligneJmDe = id => { if (sxState.dossier && sxState.jm) jmParDossier.set(sxState.dossier, sxState.jm); return { jm: jmParDossier.get(id) || null, jmTente: false }; };
+  const ligneJmDe = id => {
+    if (sxState.dossier && sxState.jm) jmParDossier.set(sxState.dossier, sxState.jm);
+    const jm = jmParDossier.get(id) || null;
+    jmParDossier.delete(id); // reprise, elle ne vit plus que dans `sxState` : la copie d'ici resterait « en cours » une fois enregistrée
+    return { jm, jmTente: false };
+  };
   const SX_IC = {
     clavier: svgBq('<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>', 14),
     lien: svgBq('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>', 16),
@@ -5477,7 +5496,7 @@
     // plus. Le lot DEMANDE : validées, elles entrent au livre de leur mois (le complément de la déclaration les reprend
     // si elles portent de la TVA) ; laissées, elles restent au brouillard et se nomment.
     const aussi = deposes.length ? await confirmDialog(deposes.length > 1 ? `${deposes.length} écritures tombent sur un mois déjà déposé` : 'Une écriture tombe sur un mois déjà déposé',
-      `<div id="lot-deposes"><p>${esc([...new Set(deposes.map(e => cap(moisLong(String(e.date || '').slice(0, 7)))))].join(', '))} : ${phraseMoisDepose(deposes.length > 1)}</p>
+      `<div id="lot-deposes"><p>${esc([...new Set(deposes.map(e => cap(moisLong(String(e.date || '').slice(0, 7)))))].join(', '))} : ${phraseMoisDepose(deposes)}</p>
        <p class="small muted">${esc(deposes.slice(0, 6).map(e => e.piece || e.libelle || '—').join(', '))}${deposes.length > 6 ? '…' : ''}</p></div>`,
       deposes.length > 1 ? 'Les valider aussi' : 'La valider aussi', false, 'Laisser au brouillard') : false;
     const aValider = aussi ? cibles : cibles.filter(e => !deposes.includes(e));
@@ -7851,7 +7870,7 @@
       $('#ok', layer).onclick = async () => {
         $('#ok', layer).disabled = true;
         try {
-          await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
+          await api.declarerHorsLivre({ dossierId: D.id, periode, le: $('#ec-le', layer).value || K.today(), neant: choix === 'neant', montant: choix === 'neant' ? '0' : $('#ec-montant', layer).value });
           close();
           toast(`${x.t.court} ${deFr(D.name)} : marquée déposée${choix === 'neant' ? ' (néant)' : ''}.`);
           apres();

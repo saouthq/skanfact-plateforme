@@ -79,6 +79,8 @@
     let fini = false;
     // Le texte d'une réponse en cours se garde quand la page se relit, par demande.
     /** @type {Map<string, string>} */ const brouillons = new Map();
+    // (1.390.397) Un rechargement les effacerait : la page le dit, au lieu de se recharger dessus.
+    w.SkanEcrans.enMemoire('support', () => el.isConnected && [...brouillons.values()].some((t) => !!t.trim()) && 'ta réponse au support, pas encore envoyée');
     /** @type {Set<string>} */ const luesIci = new Set();
 
     // (1.331.0, revue de l'Aide) L'en-tête des autres pages : le chemin (Accueil › Aide › Tes demandes), le titre et sa

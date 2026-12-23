@@ -183,6 +183,8 @@ describe('l\'assistant de démarrage, à la souris', () => {
     expect(await assistant(p).locator('textarea[name=address]').inputValue()).toBe('12 rue de Marseille\n1000 Tunis');
     expect(await assistant(p).locator('#as-tel').inputValue()).toBe('55 123 456');
     expect(await assistant(p).locator('#as-indicatif').isVisible()).toBe(true);
+    // (1.390.399) « Retour » a fini d'écrire l'étape 0 : sinon le 1 attendu plus bas est celui d'avant, et le 0 arrive après lui (GitHub, 23/12/2026).
+    await expect.poll(async () => (await fiche(jeton, ent))?.contenu.setupStep, { timeout: 20_000 }).toBe(0);
     await suite(p).click();
     await ecran(p, 'Que fais-tu ?');
     // L'étape 1 de nouveau écrite au serveur (« Retour » avait écrit l'étape 0) avant de juger qu'elle n'avance pas : lue

@@ -236,6 +236,7 @@ mandat, la validation est à l'entreprise.
 |---|---|---|---|---|---|---|---|---|
 | Voir les quantités disponibles | ✓ | ✓ | voir | voir | ✓ | voir | — | voir |
 | Mouvements (dont les **réceptions** de marchandise), transferts, lots et numéros de série | ✓ | ✓ | — | — | ✓ | — | — | — |
+| Choisir le numéro de série d'un article qu'on vend (facture, bon de livraison) | ✓ | ✓ | ✓ | — | *par la fiche de l'unité* | — | — | — |
 | **Recettes et kits** : créer, modifier une nomenclature (ce qu'un article composé sort du stock) | ✓ | ✓ | — | — | ✓ | — | — | — |
 | Compter un inventaire | ✓ | ✓ | — | — | ✓ | — | — | — |
 | **Valider** un inventaire (l'écart devient une écriture) | ✓ | ✓ | — | — | — | ✓ | — | — |
@@ -652,3 +653,4 @@ Détail de la reprise : document 08.
 | 30/09/2026 (par délégation, étape 2, brique 99) | Le dossier de l'application s'ouvre pour chaque membre, qui n'en lit et n'en écrit que les parties que ses rôles permettent (la règle par partie : `docs/droits-dossier.md` de la plateforme) ; une partie sans règle reste au propriétaire et à l'administrateur ; l'écran ne renvoie jamais ce que la personne ne peut pas écrire et le lui refuse avant le geste ; la série de numéros d'une facture ou d'un avoir naît avec la première pièce, même émise par un commercial (créer une autre série reste à P et A) |
 | 16/12/2026 (1.390.320, `00` § 4 ter) | Le geste « lien du mois » au tableau du socle (P et A, qui prévient P), jamais donné à une clé de l'API : une personne donne à un tiers, 30 jours, l'accès à des exports du mois. Ouvert en lecture seule (jamais de données en otage). |
 | 23/12/2026 (par délégation, 1.390.385) | Au cabinet, **la paie s'ajoute au rôle, par personne** (« Fait aussi la paie »), jamais par dossier : décochée au départ, sur les dossiers confiés dont le mandat comprend la paie |
+| 23/12/2026 (Skander, 1.390.399) | **Le commercial choisit les numéros de série** des articles qu'il vend ; la fiche de l'unité (la créer, la corriger, la supprimer) reste au magasinier, et une facture émise garde ses numéros |
