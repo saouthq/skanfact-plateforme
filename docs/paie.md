@@ -2630,3 +2630,17 @@ Le suivi : `docs/audit-global-suivi.md`. Chaque règle a sa recette et ses preuv
   majoration.
 - **Un congé à cheval sur deux années** (G10) compte, dans chaque année, les jours qui y tombent (`joursAnnee`). La liste
   montre toujours le congé entier.
+
+## La paie tenue au cabinet : ce que l'écran affirme (1.390.385)
+
+- **Après la dernière loi de finances relue**, la contribution sociale de solidarité se dit « non retenue, sa règle s'arrête
+  le 31/12/2026 » : au Cabinet, sur le bulletin imprimé et dans les Réglages, jamais « 0 % » ni « réglé ». Une seule phrase
+  (`Compta.phraseCss`, `phraseBaremes`), déduite du **mois** : un bulletin modifié la garde. **Aucun taux n'est posé pour les
+  années suivantes** : la règle est **À VÉRIFIER** dans leur loi de finances.
+- Un salarié sans bulletin le mois d'avant dit **pourquoi** : il est entré ce mois-ci (sa date d'embauche), c'est son premier
+  bulletin fait ici (un dossier repris), ou il lui manque celui du mois d'avant.
+- Les contrôles du mois ont **trois états** : juste, à savoir, et « à vérifier toi-même » (ce que SkanFact ne connaît pas :
+  le SMIG de l'année, la méthode du prorata, le plafond des heures sup). Ces derniers n'ont pas de coche et ne se comptent
+  pas « justes ».
+- Depuis le pointage, le dernier bulletin du mois **ramène au mois** et dit l'étape suivante ; « pointé » se compte de la
+  même façon sur les deux pages.
