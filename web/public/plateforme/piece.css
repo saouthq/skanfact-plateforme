@@ -746,6 +746,8 @@
 .ed-paie table.ed-paie-t th { background: none; text-transform: none; letter-spacing: 0; font-size: 11.5px; font-weight: 600; color: var(--sb-gris-2); }
 .ed-paie table.ed-paie-t td { border-top: 1px solid var(--sb-trait); }
 .ed-paie table.ed-paie-t .row-menu-btn.ico { width: 30px; height: 30px; padding: 0; border-color: transparent; background: transparent; color: var(--sb-gris-2); }
+/* (1.390.394) Un seul geste (l'écart d'arrondi) : le bouton dit son mot, à sa largeur ; il débordait sur le montant. */
+.ed-paie table.ed-paie-t .row-menu-btn.ico.row-menu-solo { width: auto; padding: 0 8px; }
 /* L'avoir : pourquoi, et ce que la facture laisse après lui */
 .ed-pourquoi { padding: 16px 20px; display: grid; gap: 10px; }
 .ed-pourquoi > h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; }

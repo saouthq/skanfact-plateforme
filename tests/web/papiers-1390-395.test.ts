@@ -82,7 +82,12 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
       ['documents', piece('p2', 'proforma', { number: 'PRO-2026-002', clientId: 'c-pn', lang: 'fr' })],
       ['documents', piece('f2', 'facture', { clientId: 'c-pn', lang: 'fr', fromDocId: 'p2', fromDocType: 'proforma', fromDocNumber: 'PRO-2026-002' })]] });
     const { p, photo, aller, erreurs } = await a.ouvrir(jeton, ent, '#/doc/p1');
-    const pdf = async (reponse: string) => pdfTelecharge(p, async () => {
+    // Le tampon est écrit de travers : `pdftotext` le rend lettre par lettre. On le lit sur la page que le serveur imprime.
+    const imprimer = async (page: Page, geste: () => Promise<unknown>) => {
+      const [demande, { nom }] = await Promise.all([page.waitForRequest((r) => r.url().endsWith('/v1/pdf')), pdfTelecharge(page, geste)]);
+      return { nom, tampon: /class="stamp[^"]*">([^<]*)</.exec(String((JSON.parse(demande.postData() ?? '{}') as Obj).html))?.[1] ?? '' };
+    };
+    const pdf = (reponse: string) => imprimer(p, async () => {
       await p.locator('#pdf').click();
       const q = fenetre(p);
       await expect.poll(async () => net(await q.innerText())).toContain('Cette proforma est prête à partir ?');
@@ -91,10 +96,9 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     await p.locator('#pdf').click();
     await photo('proforma-question');
     await fenetre(p).locator('[data-close]').click();
-    const pasEncore = await pdf('Pas encore');
-    expect(pasEncore.texte).toMatch(/brouillon/i);
+    expect((await pdf('Pas encore')).tampon).toBe('Brouillon');
     const prete = await pdf('Oui, prête à partir');
-    expect(prete.texte).not.toMatch(/brouillon/i);
+    expect(prete.tampon).toBe('');
     expect(prete.nom).toBe('PRO-2026-001_Patisserie_Nesrine.pdf');
     // Prête n'est pas envoyée : son envoi reste l'étape suivante.
     expect(((await objet('documents', 'p1')) as Obj).contenu.status).toBe('brouillon');
@@ -120,8 +124,7 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     expect(await q.locator('#ed-geste .btn-primary').count()).toBe(0);
     await photoQ('proforma-facturee');
     // Son PDF ne demande plus rien, et ne porte aucun tampon.
-    const finie = await pdfTelecharge(q, () => q.locator('#pdf').click());
-    expect(finie.texte).not.toMatch(/brouillon/i);
+    expect((await imprimer(q, () => q.locator('#pdf').click())).tampon).toBe('');
     expect([...erreurs, ...erreursQ]).toEqual([]);
   }, 240_000);
 
@@ -155,7 +158,7 @@ describe('1.390.395 : les papiers d\'un client à l\'étranger', () => {
     // L'avoir encore en brouillon ne se montre pas : on l'émet d'abord.
     const objets = (await a.api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as Obj[];
     const av = objets.find((x) => x.cle === 'av1') as Obj, cl = objets.find((x) => x.cle === 'c-nw') as Obj;
-    const emis = await a.api('POST', `/entreprises/${ent}/dossier-v10/emettre`, jeton, { document: av.contenu, client: cl.contenu, revision: av.revision, rang: av.rang, netAPayer: '238.000' });
+    const emis = await a.api('POST', `/entreprises/${ent}/dossier-v10/emettre-avoir`, jeton, { document: av.contenu, client: cl.contenu, revision: av.revision, rang: av.rang, netAPayer: '238.000' });
     expect(emis.corps).toMatchObject({ contenu: { type: 'avoir' } });
     const p = await a.visiteur();
     await p.goto(`${a.adresse()}${String(lien.corps.adresse)}`);

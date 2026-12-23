@@ -372,7 +372,7 @@ Sous la ligne (et dans la feuille du téléphone) : « 650,000 TTC ne tombe pas 
 seule se solde à l'encaissement. Extraire la TVA du TTC, comme la caisse, attend la réponse de la TTN (`docs/a-decider.md`).
 
 Essais : `tests/moteur/ecart-reglement-1390-394`, `tests/v10/ecart-reglement-1390-394`, `tests/web/ecart-reglement-1390-394`.
-Preuves : `V39A` à `V39Q`.
+Preuves : `V39A` à `V39T`.
 
 ## 1.390.395 : des papiers irréprochables chez le client (Youssef : Y8, Y41, Y43, Y48)
 
@@ -404,7 +404,7 @@ tout nom accentué par « download », sans numéro ni « .pdf » : reproduit, p
 fichiers que SkanFact nomme passent par `nomDeFichier` (`compta-1.js`) : `FAC-2026-001_Patisserie_Nesrine.pdf`. Une pièce jointe
 garde le nom que son auteur lui a donné.
 
-Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40P`.
+Essais : `tests/moteur/papiers-en-anglais-1390-395`, `tests/web/papiers-1390-395`. Preuves : `V40A` à `V40Q`.
 
 ## Ce qui reste (À FAIRE)
 

@@ -57,6 +57,10 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     expect(panneau).toMatch(/REÇU 86,000/i);
     expect(panneau).toContain('Écart d\'arrondi');
     expect(panneau).toContain('soldé, sans argent');
+    // Son geste tient à côté du montant, sans le recouvrir.
+    const retirer = await p.locator('#pay-panel .row-menu-solo').boundingBox(), montant = await p.locator('#pay-panel tbody tr').last().locator('td.r').boundingBox(), cadre = await p.locator('#pay-panel').boundingBox();
+    expect(retirer?.x).toBeGreaterThanOrEqual((montant?.x ?? 0) + (montant?.width ?? 0) - 1);
+    expect((retirer?.x ?? 0) + (retirer?.width ?? 0)).toBeLessThanOrEqual((cadre?.x ?? 0) + (cadre?.width ?? 0));
     await photo('soldee');
     await aller('#/client/c-lot');
     await expect.poll(vue, { timeout: 15_000 }).toContain('ne te doit rien');
@@ -92,6 +96,8 @@ describe('1.390.394 : solder le millime d\'arrondi', () => {
     await f.locator('[name=amount]').fill('172');
     expect(net(await f.locator('#ee-ecart').innerText())).toMatch(/^Solder les 0,002 DT qui restent/);
     expect(net(await f.locator('#ok').innerText())).toBe('Enregistrer sur 2 factures · toutes soldées');
+    // La case peut être sous le pli de la fenêtre : la facture qui reçoit l'arrondi le dit aussi.
+    expect(net(await f.locator('#ee-l tr[data-id="f2"] [data-part]').innerText())).toBe('85,999 DT et 0,002 DT d\'arrondi');
     await photo('telephone-deux-factures');
     await f.locator('#ok').click();
     const lus = async (cle: string) => ((await objet('documents', cle))?.contenu.payments ?? []).map((x: Obj) => (typeof x.amount === 'object' ? Number(x.amount['~n']) : x.amount));

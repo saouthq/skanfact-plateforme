@@ -8446,6 +8446,7 @@
           <div class="tf-pied"><button type="button" class="btn danger" data-tf-suppr>${lfIc('annuler', 15)}Supprimer</button><button type="button" class="btn btn-primary" data-tf-ok>Valider</button></div></div>`;
       const ch = sel => $(sel, voile);
       // Ce que la feuille calcule, réécrit autour de la case qu'on tape (`tapee`), jamais dedans.
+      let totEcrit = '';
       const rafraichir = tapee => {
         if (titre) return;
         const tt = total(), libre = !remises.includes(brouillon.discount), rem = ch('[data-tf-rem]');
@@ -8462,7 +8463,9 @@
         $$('[data-tva]', voile).forEach(b => b.classList.toggle('on', brouillon.vatRate === Number(b.dataset.tva)));
         // Un prix TTC tapé ici, ou celui que la ligne portait déjà et qu'on n'a pas touché.
         const rond = ditTtcNonTenu({ ...l, ...brouillon, puTtc: prixTape ? ttcTape : l.puTtc });
-        ch('.tf-tot').innerHTML = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${rond ? `<small id="tf-rond">${rond}</small>` : ''}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        // Récrit seulement s'il change : la case quittée se relit, et « Prendre 650,001 » disparaissait sous le doigt qui l'appuyait.
+        const tot = `<span>Total de la ligne</span><b>${C.money(tt.ht || 0, null, dec)}${sansTaxe ? '' : ' HT'}</b>${sansTaxe ? '' : `<small id="tf-ttc-tot">soit ${C.money(tt.ttc || 0, null, dec)} TTC</small>`}${rond ? `<small id="tf-rond">${rond}</small>` : ''}${brouillon.discount ? `<small>avant remise ${C.money(C.round3(brouillon.qty * brouillon.unitPrice), null, dec)}</small>` : ''}`;
+        if (tot !== totEcrit) { ch('.tf-tot').innerHTML = tot; totEcrit = tot; }
         const voisin = ch('[data-ttc-voisin]');
         if (voisin) voisin.onclick = () => { ttcTape = Number(voisin.dataset.ttcVoisin); prixTape = 'ttc'; brouillon.unitPrice = htDuTtc(ttcTape); rafraichir(); };
         const note = ch('#tf-reste');
@@ -9137,6 +9140,7 @@
         if (ta && ta !== document.activeElement && ta.value !== v) ta.value = v;
         if (note) note.textContent = enFrancais.includes(k) ? 'Restée en français : le contrat est en anglais.' : '';
       });
+      dessinerAvant();
     }
     previewRedraw = schedulePreview;
     // Une pièce sans ligne ne doit rien (le panneau des totaux le dit, refreshTotals) : son aperçu ne compte pas non plus le
@@ -9732,7 +9736,7 @@
           } },
         ];
         // (1.390.394, M52) L'écart d'arrondi se retire seul (la facture redevient due de ce millime), ou avec son paiement.
-        if (C.estEcart(p)) return [{ icon: 'supprimer', label: 'Retirer cet écart', hint: p.amount > 0 ? `${s.number} redeviendra due de ${C.money(p.amount, cur)}` : `${C.money(-p.amount, cur)} redeviendront à rendre`, danger: true, run: () => {
+        if (C.estEcart(p)) return [{ icon: 'supprimer', label: 'Retirer cet écart', court: 'Retirer', hint: p.amount > 0 ? `${s.number} redeviendra due de ${C.money(p.amount, cur)}` : `${C.money(-p.amount, cur)} redeviendront à rendre`, danger: true, run: () => {
           if (closedBlock(p.date, 'Cet écart')) return;
           s.payments = s.payments.filter(x => x.id !== p.id); save(true); render(); toast('Écart d\'arrondi retiré');
         } }];
@@ -12161,7 +12165,7 @@
         majCaseEcart($('#ee-ecart', root), ecartE(), cur, annoncer);
         const v = formValues(fE), solde = soldeE(), montant = lireMontant(mE.value), parts = repartir(montant), d0 = v.date || C.today();
         const part = new Map(parts);
-        l.forEach(d => { const td = $(`#ee-l tr[data-id="${d.id}"] [data-part]`, root); if (!td) return; const m = part.get(d); td.innerHTML = m > 0.0005 ? `<b>${C.money(m, cur)}</b>${m < reste(d) - 0.0005 && !solde ? '<div class="small muted">en partie</div>' : ''}` : '<span class="muted">—</span>'; });
+        l.forEach(d => { const td = $(`#ee-l tr[data-id="${d.id}"] [data-part]`, root); if (!td) return; const m = part.get(d); td.innerHTML = m > 0.0005 ? `<b>${C.money(m, cur)}</b>${solde && d === parts[parts.length - 1][0] ? `<div class="small muted">${solde > 0 ? 'et' : 'dont'} ${C.money(Math.abs(solde), cur)} d'arrondi</div>` : m < reste(d) - 0.0005 && !solde ? '<div class="small muted">en partie</div>' : ''}` : '<span class="muted">—</span>'; });
         const rs = parts.reduce((a, [d, m]) => {
           if (!(m > 0.0005) || !(Number(d.withholdingRate) > 0)) return a;
           const essai = { ...d, payments: (d.payments || []).concat([{ id: '__essai', date: d0, amount: m }]) };

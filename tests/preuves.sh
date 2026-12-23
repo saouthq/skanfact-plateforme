@@ -39164,6 +39164,24 @@ prouver $'V40P — un nom accentué devient « download »' modules/socle/moteur
   $'' \
   $'dans un Chrome qui n\'est pas en UTF-8, le PDF garde son numéro et son extension'
 
+# 1.390.395 — ce que les photos des deux lots ont montré (docs/facture-details.md).
+prouver $'V39R — « Prendre 650,001 » disparaît sous le doigt qui l\'appuie' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (tot !== totEcrit) { ch(\'.tf-tot\')' \
+  $'{ ch(\'.tf-tot\')' \
+  $'650 TTC tapés : la ligne dit qu\'elle fait 649,999 et propose 650,001 ; à l\'ordinateur et au téléphone'
+prouver $'V39S — « Retirer » déborde sur le montant de l\'écart' web/public/plateforme/piece.css \
+  $'.ed-paie table.ed-paie-t .row-menu-btn.ico.row-menu-solo { width: auto; padding: 0 8px; }\n' \
+  $'' \
+  $'86 sur 86,001 : la case solde le millime, la facture est payée, la caisse n\'a que 86 ; décochée, il reste dû et se solde ensuite'
+prouver $'V39T — la facture qui reçoit l\'arrondi ne le dit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'${solde && d === parts[parts.length - 1][0] ? `<div' \
+  $'${false ? `<div' \
+  $'au téléphone, et un paiement pour deux factures : le millime se solde sur la dernière'
+prouver $'V40Q — « Avant d\'envoyer » tait la clause restée en français' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (clausesFr.length) points.push(' \
+  $'      if (false) points.push(' \
+  $'un contrat en anglais a ses clauses en anglais ; la clause réécrite reste, et l\'écran dit qu\'elle est en français'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."

@@ -69,7 +69,7 @@ describe('1.390.394 : le millime d\'arrondi d\'une facture, au serveur', () => {
       'un écart d\'écart': [p1, ecart('e1', 0.001, 'p1'), ecart('e2', 0.001, 'e1')],
     })) {
       const r = await payer('f1', payments);
-      expect([r.statut, r.corps.motif], quoi).toEqual([409, 'l\'écart d\'arrondi qui solde la facture FAC-2026-001 dépasse la limite, ou ne va avec aucun de ses paiements : recharge la page ; rien n\'a été enregistré']);
+      expect([r.statut, r.corps.motif], quoi).toEqual([403, 'L\'écart d\'arrondi qui solde la facture FAC-2026-001 dépasse la limite, ou ne va avec aucun de ses paiements : recharge la page ; rien n\'a été enregistré.']);
     }
     expect(await reste('f1')).toBe('86.001');
 
@@ -94,15 +94,15 @@ describe('1.390.394 : le millime d\'arrondi d\'une facture, au serveur', () => {
     // Donné en trop : un produit. Le paiement retiré sans son écart : refusé ; avec lui : la facture redevient due en entier.
     expect((await payer('f1', [paiement('p1', 86.002), ecart('e1', -0.001, 'p1')])).statut).toBe(200);
     expect((await ecritures()).find((x) => x.journal === 'OD')?.lignes).toEqual([['73', '0', '1'], ['411', '1', '0']]);
-    expect((await payer('f1', [ecart('e1', 0.001, 'p1')])).statut).toBe(409);
+    expect((await payer('f1', [ecart('e1', 0.001, 'p1')])).statut).toBe(403);
     expect((await payer('f1', [])).statut).toBe(200);
     expect(await reste('f1')).toBe('86.001');
 
     // Ni en euros, ni sur un achat.
     await emettre('f2', { currency: 'EUR', exchangeRate: dec(3.4), applyStamp: false, lines: [{ label: 'Site', description: '', qty: 1, unit: '', unitPrice: 100, vatRate: 19 }] }, '119.00');
-    expect((await payer('f2', [paiement('p5', 118.99, { exchangeRate: dec(3.4) }), ecart('e5', 0.01, 'p5')])).statut).toBe(409);
+    expect((await payer('f2', [paiement('p5', 118.99, { exchangeRate: dec(3.4) }), ecart('e5', 0.01, 'p5')])).statut).toBe(403);
     const achat = await ecrire([{ collection: 'purchases', cle: 'a-1', rang: 0, revision: null, contenu: { id: 'a-1', kind: 'facture', number: 'STEG-1', date: '2026-10-02', supplierId: 's-1', currency: 'DT', fees: 0, withholdingRate: 0,
       lines: [{ label: 'Électricité', qty: 1, unitPrice: 100, vatRate: 19, destination: 'charge' }], payments: [paiement('p6', 118.999), ecart('e6', 0.001, 'p6')] } }]);
-    expect([achat.statut, String(achat.corps.motif)]).toEqual([409, expect.stringContaining('l\'écart d\'arrondi')]);
+    expect([achat.statut, String(achat.corps.motif)]).toEqual([403, expect.stringContaining('L\'écart d\'arrondi')]);
   });
 });
