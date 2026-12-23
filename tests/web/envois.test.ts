@@ -230,15 +230,15 @@ describe('les envois, à la souris', () => {
     expect(net(await clientDevis.frameLocator('iframe.piece').locator('body').innerText())).toContain('Pour accepter ce devis, retournez-le daté et signé avec la mention « Bon pour accord ».');
     // (1.155.x, l'espace dans la maquette) La carte dit le devis et son montant, puis son état et sa validité.
     await expect.poll(() => clientDevis.locator('.reste-carte').evaluate((c) => { const t = (s: string) => (c.querySelector(s) as HTMLElement | null)?.innerText.trim() ?? ''; return `${t('.k')} : ${t('.reste-mt')} · ${t('.aide')}`; }))
-      .toMatch(/^Devis DEV-2026-001 : 1\s072,190\sDT · En attente de ta réponse · valable jusqu'au 31\/12\/2099\./);
+      .toMatch(/^Devis DEV-2026-001 : 1\s072,190\sDT · En attente de votre réponse · valable jusqu'au 31\/12\/2099\./);
     expect(await clientDevis.locator('#payer').count()).toBe(0);
     await clientDevis.screenshot({ path: path.join(PHOTOS, 'envois-5-devis-client.png') });
     // Le lien de son compte : ses devis à part de ses factures ; « Tu dois » ne compte que la facture.
     const duCompte = await api('POST', `/entreprises/${ent}/espace/liens`, jeton, { client: menuiserie.cle });
     const compte = await cc.newPage();
     await compte.goto(`${serveur.adresse}${String(duCompte.corps.adresse)}`);
-    await expect.poll(() => compte.locator('.du').innerText(), { timeout: 15_000 }).toMatch(/^Tu dois\s+1\s073,190\sDT/);
-    await expect.poll(() => compte.locator('.devis-l tbody tr').allInnerTexts()).toEqual([expect.stringMatching(/^DEV-2026-001\s+01\/10\/2026\s+(jusqu'au )?31\/12\/2099\s+1\s072,190\sDT\s+En attente de ta réponse\s+Voir$/)]);
+    await expect.poll(() => compte.locator('.du').innerText(), { timeout: 15_000 }).toMatch(/^Vous devez\s+1\s073,190\sDT/);
+    await expect.poll(() => compte.locator('.devis-l tbody tr').allInnerTexts()).toEqual([expect.stringMatching(/^DEV-2026-001\s+01\/10\/2026\s+(jusqu'au )?31\/12\/2099\s+1\s072,190\sDT\s+En attente de votre réponse\s+Voir$/)]);
     await compte.locator('[data-devis="0"]').click();
     await expect.poll(() => compte.frameLocator('iframe.piece').locator('body').innerText(), { timeout: 15_000 }).toContain('DEV-2026-001');
     // « Lien pour le client… » sur le devis envoyé : le lien de son compte, et celui du devis, parti par WhatsApp.

@@ -236,6 +236,23 @@
     v.insertAdjacentHTML('afterbegin', `<div class="banner info" id="maj-ailleurs" role="status"><span><b>${h(quoi)} depuis ton ouverture.</b> Cette page ne ${d.n > 1 ? 'les' : 'le'} montre pas encore : ses listes et ses totaux datent de ton ouverture.</span><button type="button" class="btn" id="maj-ailleurs-ok">Mettre à jour</button></div>`);
     $('#maj-ailleurs-ok').onclick = () => location.reload();
   });
+  // (1.390.388, Y18) Un rôle retiré pendant que la page est ouverte (modules/socle/pont/entreprise.js) : elle se vide tout de
+  // suite de ce qu'elle montrait, dit pourquoi, et se relit avec les droits du jour. Le refus seul laissait la page d'avant,
+  // ses listes et ses PDF, jusqu'au rechargement ; et la case refusée gardait un chiffre que personne n'avait enregistré.
+  const DROITS_CHANGES = 'skanfact.droits_changes';
+  window.addEventListener('skanfact-droits', e => {
+    const sorti = !!(e.detail && e.detail.sorti);
+    bridge.setDirty(false);
+    $('#modal-root').innerHTML = ''; $('#nav').hidden = true;
+    $('#view').innerHTML = `<div class="banner" role="alert"><span><b>${sorti ? 'Tu n\'as plus accès à cette entreprise.' : 'Tes droits dans cette entreprise ont changé.'}</b> La page se met à jour.</span></div>`;
+    try { if (!sorti) sessionStorage.setItem(DROITS_CHANGES, '1'); } catch (_) { /* la page se relit sans le redire */ }
+    if (sorti) location.replace('/'); else location.reload();
+  });
+  const direDroitsChanges = () => {
+    try { if (!sessionStorage.getItem(DROITS_CHANGES)) return; sessionStorage.removeItem(DROITS_CHANGES); } catch (_) { return; }
+    $('#view').insertAdjacentHTML('afterbegin', '<div class="banner info" id="droits-changes" role="status"><span><b>Tes droits dans cette entreprise ont changé.</b> La page montre maintenant ce que ton rôle permet ; une saisie pas encore enregistrée n\'a pas été gardée.</span><button type="button" class="btn">Compris</button></div>');
+    $('#droits-changes button').onclick = () => $('#droits-changes').remove();
+  };
   // (1.357.9, L11 ; 1.390.369, L20 ; docs/leger.md) Ni la feuille de la caisse tactile (`plateforme/caisse.css`, toute sous
   // `body.mode-caisse`, `.ct-*` et `.cs-*`), ni son écran (`caisse.js`, 126 Ko) ne partent avec la première ouverture : la
   // caisse les attend (« Un instant… », puis la caisse), une fois. Sans réseau et jamais chargés, la caisse le dit et
@@ -4531,7 +4548,11 @@
       // à une facture en dinars (7.16.0).
       const openAmount = open.reduce((s, d) => s + C.toBase(d, balance(d).remaining, company()), 0);
       // (1.388.60, issue 23, CHIFFRE-5) Le reste dû est le net ; le 411 porte aussi la retenue que les clients garderont.
-      const rsOpen = C.round3(open.reduce((s, d) => s + (C.retenueASubir(d, data, company()) || 0), 0));
+      // (1.390.388) Et il se diminue de ce qu'on leur doit : la phrase se recompte avec la balance (C.compteClients).
+      const c411 = C.compteClients(data, company());
+      const dit411 = Math.abs(c411.ecart) < 0.0005 ? '' : ` · pour ces pièces, le compte 411 porte ${C.money(Math.abs(c411.ecart), cur)} de ${c411.ecart > 0 ? 'plus' : 'moins'} : ${[
+        c411.retenue > 0.0005 ? `${c411.enLeurFaveur > 0.0005 ? `${C.money(c411.retenue, cur)} de` : 'la'} retenue que tes clients garderont en payant` : '',
+        c411.enLeurFaveur > 0.0005 ? `${c411.retenue > 0.0005 ? `moins ${C.money(c411.enLeurFaveur, cur)}` : 'ce qui est'} en leur faveur (trop-perçus, avoirs)` : ''].filter(Boolean).join(', ')}`;
       // Les attestations à recevoir : ce que les clients ont DÉJÀ retenu en payant (10.14.0), en
       // dinars. La liste comptait les factures impayées, et additionnait les retenues en devise sans
       // les convertir — la faute de la 7.16.0, un panneau plus bas.
@@ -4581,7 +4602,7 @@
           <div class="stat"><div class="lbl">Chiffre d'affaires HT — ${h(periodLabel())} ${info('dash.caMonth')}</div><div class="val">${C.money(sum.ht, cur)}</div><div class="sub">${pl(sum.count, 'document')}, avoirs déduits</div></div>
           <div class="stat"><div class="lbl">TVA collectée ${info('compta.vat')}</div><div class="val">${C.money(sum.tva, cur)}</div><div class="sub">+ timbres ${C.money(sum.timbre, cur)}${sum.fodec ? ` · FODEC ${C.money(sum.fodec, cur)}` : ''}</div></div>
           <div class="stat"><div class="lbl">Encaissé sur la période ${info('compta.payments')}</div><div class="val">${C.money(paidTotal, cur)}</div><div class="sub">${pl(pays.length, 'paiement')}</div></div>
-          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser (total) ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${pl(open.length, 'facture ouverte', 'factures ouvertes')}${rsOpen > 0.0005 ? ` · le compte 411 porte ${C.money(rsOpen, cur)} de plus : la retenue que tes clients garderont en payant` : ''}</div></div>
+          <div class="stat" data-cstat="encaisser" role="button" tabindex="0" title="Voir les factures qui restent à encaisser"><div class="lbl">Reste à encaisser (total) ${info('dash.open')}</div><div class="val">${C.money(openAmount, cur)}</div><div class="sub">${pl(open.length, 'facture ouverte', 'factures ouvertes')}${dit411}</div></div>
         </div>
         <div class="panel"><h2>TVA par taux — ${h(periodLabel())} ${info('compta.vat')}</h2>
           ${/* (1.388.42, FISC-2) La FODEC entre dans la base de la TVA de son taux : le tableau la dit, et la base imposable la compte. */''}
@@ -4996,7 +5017,7 @@
             <div class="stat"><div class="lbl">Résultat avant impôt</div><div class="val ${res.resultat >= 0 ? 'ok' : 'due'}">${C.money(res.resultat, cur)}</div><div class="sub">${res.marge == null ? '' : `${pct(res.marge).replace('-', '−')} % du chiffre d'affaires`}</div></div>
             <div class="stat"><div class="lbl">Non comptés en charges</div><div class="val">${C.money(C.round3(res.stock - res.horsSuivi + res.immo), cur)}</div><div class="sub">${C.money(C.round3(res.stock - res.horsSuivi), cur)} en stock · ${C.money(res.immo, cur)} en immobilisations</div></div>
           </div>
-          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
+          <p class="small muted mt">Sur un exercice terminé, ce résultat est celui des écritures, au millime. En cours d'année, les amortissements y sont comptés jour par jour, jusqu'à aujourd'hui (<a href="#/immos">Immobilisations</a>) et le stock par ses sorties (<a href="#/stock">Stock</a>), alors que les écritures ne les passent qu'au 31 décembre. Il n'y manque que les provisions et l'impôt. <em>À VÉRIFIER avec ton comptable.</em></p>
         </div>`;
       // Cinq chiffres sur lesquels tout repose, et aucun ne menait à la pièce qui le fabrique : il
       // fallait retenir le mois, changer d'onglet, refaire le filtre. Les douze lignes du tableau
@@ -7700,7 +7721,20 @@
     });
     $('#lic-banner').onclick = () => allerAbonnement();
     if (!location.hash) location.hash = '#/dashboard';
-    render();
+    render(); direDroitsChanges();
+    // (1.390.388) Le seuil de la retenue et le taux de la FODEC arrivent parfois après ce premier dessin, ou au retour du
+    // réseau : les pages qui additionnent des brouillons et des contrats se redessinent alors, si l'une de ces pièces en dépend.
+    let reglesDessinees = '';
+    const reglesDuDessin = () => `${bridge.seuilRetenue()}|${bridge.tauxFodec()}`;
+    const reprendreLesRegles = () => bridge.reglesLues().then(() => {
+      if (reglesDuDessin() === reglesDessinees) return;
+      const enDepend = x => Number(x.withholdingRate) > 0 || (x.lines || []).some(l => l && l.fodec === true);
+      if ($('#modal-root .modal') || !/^#\/(dashboard|factures|contrats?|autres|tresorerie|client)(\/|$)/.test(location.hash)) return;
+      reglesDessinees = reglesDuDessin();
+      if (data.documents.some(d => ((d.type === 'facture' && !d.number) || d.type === 'proforma') && enDepend(d)) || (data.recurring || []).some(enDepend)) render(true);
+    }, () => null);
+    reglesDessinees = reglesDuDessin();
+    void reprendreLesRegles(); window.addEventListener('online', () => { void reprendreLesRegles(); });
     if (decouvrirDabord) decouvrirDepuisLaPorte();
     // (plateforme) La visite demandée avant d'arriver ici — la porte « Découvrir », « Voir un exemple » d'une autre
     // entreprise, « Quitter l'exemple » — démarre une fois le dossier chargé : la découverte verse d'abord l'exemple s'il

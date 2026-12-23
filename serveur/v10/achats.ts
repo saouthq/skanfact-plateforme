@@ -18,6 +18,7 @@ import { regle } from '../regles.ts';
 import { REGLEMENTS_ACHATS, tenirReglements } from '../reglements.ts';
 import { tracer } from '../trace.ts';
 import { aVraimentChange, deviseV10, estJour, estObjet, exact, jourPlausible, lirePaiements, objetDuDossier, PLAFOND_UNITES, texteOuNul, type ChangementLu, type Json } from './lecture.ts';
+import { adresseImprimee } from './teif.ts';
 import './textes.ts';
 
 const NATURES: NatureAchat[] = ['facture', 'depense', 'avoir', 'acompte'];
@@ -39,7 +40,7 @@ async function ficheFournisseur(tx: Transaction, entreprise: string, ref: string
   const identifiant = String(s.matricule ?? '').trim().slice(0, 40) || null;
   const fiche = {
     raison_sociale: String(s.name ?? '').trim().slice(0, 300) || '—', identifiant, type_identifiant: identifiant ? 'matricule' : null,
-    adresse: texteOuNul(s.address, 1000), email: texteOuNul(s.email, 300), telephone: texteOuNul(s.phone, 40),
+    adresse: texteOuNul(adresseImprimee(s), 1000), email: texteOuNul(s.email, 300), telephone: texteOuNul(s.phone, 40),
   };
   const deja = await db.selectFrom('socle.tiers').select(['id', 'roles']).where('entreprise', '=', entreprise).where('ref_v10', '=', ref).executeTakeFirst();
   if (deja) {

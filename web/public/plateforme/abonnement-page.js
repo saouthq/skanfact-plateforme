@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const w = /** @type {any} */ (window);
-  const { DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
+  const { A_VENIR, DOIT, EN_PLUS, ETATS_FACTURE, ICONE_COCHE, ICONE_MAIL, MODULES, NATURES, OFFRES, apresEnClair, avecMillimes, caisseAVenir, ceQuiNEstPasDansLOffre, changementEnClair, core, decoder, enListe, enMots, esc, etatEnClair, inclusDe, jour, jourIso, joursEntre, jourDeTunis, majuscule, montant, nomOffre, pl, quandCommence, relancesEnMots, somme } = w.SkanAbonnement._;
   // Les types que la page partage avec abonnement.js (un script ne voit pas ceux d'un autre) : recopiés, sans effet au chargement.
   /** @typedef {{ aujourdhui?: string, etat: 'essai' | 'actif' | 'en_retard' | 'lecture_seule' | 'hors', jusquAu?: string, jours?: number,
    *   offre?: string, periodicite?: string, resilie?: boolean, echeance?: string, lectureSeuleLe?: string, apresEssai?: boolean,
@@ -185,7 +185,7 @@
   // récapitulatif (1.121.0 : le prix, la remise, le total à régler, ce qui se passe ensuite) avec « Annuler » et la
   // confirmation : rien ne part au premier clic. Envoyé, l'onglet se redessine et dit ce qui a été choisi. Un refus se dit
   // dans le récapitulatif.
-  /** @typedef {{ prixDe: (offre: string, periodicite: string) => string | undefined, netDe: (offre: string, periodicite: string) => string | undefined, remise: Remise | null, etat: Etat, enLigne: boolean, auto: boolean }} InfosChoix */
+  /** @typedef {{ prixDe: (offre: string, periodicite: string) => string | undefined, netDe: (offre: string, periodicite: string) => string | undefined, netRemiseDe: (offre: string, periodicite: string) => string | undefined, estime: boolean, remise: Remise | null, etat: Etat, enLigne: boolean, auto: boolean }} InfosChoix */
   /** @param {HTMLElement} el @param {Outils} o @param {InfosChoix} infos */
   function brancherChoix(el, o, infos) {
     const offres = /** @type {HTMLElement | null} */ (el.querySelector('.abo-offres'));
@@ -216,15 +216,17 @@
         const nom = (OFFRES[offre] || { nom: offre }).nom, dit = periodicite === 'annuel' ? 'à l\'année' : 'au mois';
         const par = periodicite === 'annuel' ? 'par an' : 'par mois';
         const actif = infos.etat.etat === 'actif';
-        const ttc = infos.netDe(offre, periodicite);
+        // (1.390.388, Y23) Le total que la facture demandera : la remise déduite quand il y en a une (« avant la remise »
+        // laissait le calcul à faire), et aux taux ordinaires tant que l'entreprise SkanFact n'est pas désignée.
+        const apresRemise = infos.netRemiseDe(offre, periodicite), ttc = apresRemise || infos.netDe(offre, periodicite);
         // (1.122.0) Le renouvellement de l'état (« Renouveler maintenant ») se dit comme tel, dans le même récapitulatif.
         const renouvelle = b.dataset.verbe === 'renouveler';
         const d = dialogue(el, {
           titre: renouvelle ? `Renouveler ${esc(nom)}, ${dit}` : `${esc(nom)}, ${dit}`,
           corps: `<dl class="abo-recap">
               <div><dt>Abonnement ${esc(nom)}</dt><dd>${esc(montant(ht))} HT ${par}</dd></div>
-              ${infos.remise ? `<div><dt>Remise de ${esc(String(infos.remise.taux))} %</dt><dd>déduite sur la facture</dd></div>` : ''}
-              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler${infos.remise ? ', avant la remise' : ''}<span>TVA et timbre fiscal compris</span></dt><dd>${esc(montant(ttc, true))} ${par}</dd></div>`
+              ${infos.remise ? `<div><dt>Remise de ${esc(String(infos.remise.taux))} %</dt><dd>${apresRemise ? 'déduite du total' : 'déduite sur la facture'}</dd></div>` : ''}
+              ${ttc ? `<div class="abo-recap-total"><dt>Total à régler${infos.remise && !apresRemise ? ', avant la remise' : ''}<span>TVA et timbre fiscal compris${infos.estime ? ', aux taux ordinaires' : ''}</span></dt><dd>${esc(montant(ttc, true))} ${par}</dd></div>`
                 // (1.390.34, issue 4 ENTREE-25) Sans le total connu, la ligne le dit au lieu de disparaître : on ne paie pas un HT.
                 : '<div class="abo-recap-total"><dt>Total à régler<span>TVA et timbre fiscal compris</span></dt><dd>précisé sur la facture</dd></div>'}
             </dl>
@@ -355,7 +357,7 @@
 
   /** @param {HTMLElement} el @param {Outils} o */
   async function dessiner(el, o) {
-    /** @type {{ aujourdhui: string, etat: Etat, prix: { offre: string, periodicite: string, montantHt: string, net?: string | null }[], options?: { option: string, periodicite: string, montantHt: string }[], aVenir?: { quoi: string, periodicite: string, aPartirDu: string, montantHt: string }[], compte?: { offre: string, comptes: Record<string, number>, inclus: Record<string, number | null> } | null, historique: { le: string, nature: string, apres: any }[], factures: FacturesAbo | null, enLigne?: boolean, modules?: string[], regles?: { essai?: number | null, grace?: number | null, relances?: number[] }, contenu?: { duJour?: Contenus, aVenir?: { offre: string, quoi: string, nombre: number, aPartirDu: string }[] }, fermes?: string[], remise?: Remise | null, choix?: { offre: string, periodicite: string, le: string, par: string | null, refuse?: boolean } | null, peutChoisir?: boolean, auto?: boolean, prochaine?: { debut: string, offre: string, periodicite: string, montantHt: string, remise: number | null } | null, rappels?: { rang: string, le: string }[] }} */
+    /** @type {{ aujourdhui: string, etat: Etat, prix: { offre: string, periodicite: string, montantHt: string, net?: string | null, netRemise?: string, netEstime?: boolean }[], options?: { option: string, periodicite: string, montantHt: string }[], aVenir?: { quoi: string, periodicite: string, aPartirDu: string, montantHt: string }[], compte?: { offre: string, comptes: Record<string, number>, inclus: Record<string, number | null> } | null, historique: { le: string, nature: string, apres: any }[], factures: FacturesAbo | null, enLigne?: boolean, modules?: string[], regles?: { essai?: number | null, grace?: number | null, relances?: number[] }, contenu?: { duJour?: Contenus, aVenir?: { offre: string, quoi: string, nombre: number, aPartirDu: string }[] }, fermes?: string[], remise?: Remise | null, choix?: { offre: string, periodicite: string, le: string, par: string | null, refuse?: boolean } | null, peutChoisir?: boolean, auto?: boolean, prochaine?: { debut: string, offre: string, periodicite: string, montantHt: string, remise: number | null } | null, rappels?: { rang: string, le: string }[] }} */
     let a;
     try { a = await o.appel('GET', '/abonnement'); } catch (x) {
       el.innerHTML = `<p class="small" role="alert">${esc(x instanceof Error ? x.message : x)}</p><button type="button" class="btn btn-sm" id="abo-relire">Réessayer</button>`;
@@ -432,7 +434,7 @@
         ${avecAnnonces ? `<div class="abo-avenir-bloc">${aVenir.length ? aVenir.map((t) => `<p class="abo-avenir">${esc(t)}</p>`).join('')
           : '<p class="abo-avenir-rien">Aucun changement annoncé.</p>'}</div>` : ''}
         <div class="abo-offre-gestes">${boutons ? `<div class="abo-offre-boutons">${boutons}</div>` : ''}</div>
-        <div class="abo-offre-corps"><ul class="abo-inclus">${inclusDe(k, contenus[/** @type {'essentiel' | 'complet'} */ (k)] || {}, contenus.essentiel).map((/** @type {string} */ i) => `<li>${ICONE_COCHE}<span>${esc(i)}</span></li>`).join('')}</ul>
+        <div class="abo-offre-corps"><ul class="abo-inclus">${inclusDe(k, contenus[/** @type {'essentiel' | 'complet'} */ (k)] || {}, contenus.essentiel).map((/** @type {string} */ i) => (i.endsWith(A_VENIR) ? `<li class="abo-pas-encore">${ICONE_COCHE}<span>${esc(i.slice(0, -A_VENIR.length))} <em class="abo-tag">à venir</em></span></li>` : `<li>${ICONE_COCHE}<span>${esc(i)}</span></li>`)).join('')}</ul>
         ${pas ? `<p class="abo-pas">${esc(pas)}</p>` : ''}</div>
       </article>`;
     }).join('');
@@ -557,7 +559,8 @@
       ${histoire ? `<div class="abo-section"><div class="abo-section-tete"><h3>L'histoire de l'abonnement</h3></div><ul class="abo-histoire">${histoire}</ul></div>` : ''}
       ${arret}
     </div>`;
-    brancherChoix(el, o, { prixDe, netDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).net || undefined, remise: a.remise || null, etat: a.etat, enLigne: !!a.enLigne, auto: !!a.auto });
+    brancherChoix(el, o, { prixDe, netDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).net || undefined,
+      netRemiseDe: (/** @type {string} */ k, /** @type {string} */ p) => (a.prix.find((x) => x.offre === k && x.periodicite === p) || {}).netRemise || undefined, estime: a.prix.some((x) => x.netEstime === true), remise: a.remise || null, etat: a.etat, enLigne: !!a.enLigne, auto: !!a.auto });
     brancherRenouvellement(el, o, a.etat);
     brancherModules(el, o);
     const ecrire = /** @type {HTMLElement | null} */ (el.querySelector('#abo-ecrire'));

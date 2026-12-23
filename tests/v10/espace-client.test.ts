@@ -24,7 +24,7 @@ import type { Contexte } from '../../serveur/connexion.ts';
 import { listeDepuisFichier } from '../../serveur/mot-de-passe.ts';
 import { routesSocle } from '../../serveur/routes/socle.ts';
 import { routesV10 } from '../../serveur/v10/routes.ts';
-import { CHAMPS_SOCIETE, nettoyerClient, nettoyerPiece, nettoyerSociete } from '../../serveur/ventes/espace.ts';
+import { CHAMPS_CLIENT, CHAMPS_LIGNE, CHAMPS_PIECE, CHAMPS_SOCIETE, nettoyerClient, nettoyerPiece, nettoyerSociete } from '../../serveur/ventes/espace.ts';
 import { declarerGestesVentes } from '../../serveur/ventes/gestes.ts';
 import { routesVentes } from '../../serveur/ventes/routes.ts';
 import { ecranDeLaPlateforme } from '../moteur/v10.ts';
@@ -157,13 +157,13 @@ describe('l\'espace client', () => {
     expect(compte.entreprise).toMatchObject({ rib: '08 000 0001234567890 12' });
     expect(Object.keys(compte.entreprise).filter((k) => !(CHAMPS_SOCIETE as readonly string[]).includes(k))).toEqual([]);
     expect(compte.client).toMatchObject({ name: menuiserie.contenu.name });
-    expect(Object.keys(compte.client).filter((k) => !['name', 'matricule', 'address', 'email', 'phone', 'contact'].includes(k))).toEqual([]);
+    expect(Object.keys(compte.client).filter((k) => !(CHAMPS_CLIENT as readonly string[]).includes(k))).toEqual([]);
 
     // Chaque ouverture se compte ; un lien retiré ne s'ouvre plus.
     const liens = async () => (await appeler('GET', `/entreprises/${e.ent}/espace/liens?client=${menuiserie.cle}`, e.jeton)).corps.liens as { id: string; piece: string | null; vues: number; vuLe: string | null; retireLe: string | null }[];
     expect((await liens()).map((l) => [l.piece, l.vues, !!l.vuLe])).toEqual([[null, 1, true], ['f1', 1, true]]);
     expect((await appeler('DELETE', `/entreprises/${e.ent}/espace/liens/${String(dePiece.corps.id)}`, e.jeton)).statut).toBe(200);
-    expect(await ouvrir(dePiece.corps.jeton)).toEqual({ statut: 404, corps: { motif: 'Ce lien n\'est plus valable : demande un nouveau lien à l\'entreprise qui te l\'a envoyé.' } });
+    expect(await ouvrir(dePiece.corps.jeton)).toEqual({ statut: 404, corps: { motif: 'Ce lien n\'est plus valable : demandez un nouveau lien à l\'entreprise qui vous l\'a envoyé.' } });
     expect((await liens()).find((l) => l.piece === 'f1')?.retireLe).not.toBe(null);
     expect((await ouvrir(duCompte.corps.jeton)).statut).toBe(200);
     // Donner et retirer un lien s'inscrivent dans l'historique de l'entreprise.
@@ -219,7 +219,7 @@ describe('l\'espace client', () => {
   });
 
   // Le devis par son lien (06/10/2026) : un devis envoyé par WhatsApp disait « ci-joint » sans rien de joint.
-  it('le devis par son lien : un devis envoyé de CE client, à part des factures, jamais en brouillon ; il ne compte pas dans ce que le client doit', async () => {
+  it('le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit', async () => {
     const e = await essai();
     const objets = await e.lire();
     const clients = objets.filter((o) => o.collection === 'clients');
@@ -260,15 +260,31 @@ describe('l\'espace client', () => {
     expect(Object.keys((vue.devis[0]?.document.lines as Record<string, unknown>[])[0] ?? {}).sort()).toEqual(['description', 'label', 'qty', 'unit', 'unitPrice', 'vatRate']);
     // Ses conditions (« Pour accepter ce devis… ») partent avec la fiche société.
     expect(vue.entreprise).toMatchObject({ quoteTerms: 'Bon pour accord, daté et signé' });
-    // Un brouillon, par un envoi : le lien se donne (l'envoi le fait passer à « envoyé »), mais l'espace ne le
-    // montre qu'envoyé.
+    // Un brouillon, par un envoi : le message part de la messagerie AVANT que la personne dise « Je l'ai envoyé »
+    // (1.390.388, Y7). Le lien de ce message montre le devis, « envoyé » ; le lien du compte, pas encore.
+    const changerD2 = async (plus: Record<string, unknown>) => {
+      const lu = (await e.lire()).find((o) => o.collection === 'documents' && o.cle === 'd2');
+      if (!lu) throw new Error('devis absent');
+      await e.envoyer([{ collection: 'documents', cle: 'd2', rang: 1, revision: lu.revision, contenu: { ...lu.contenu, ...plus } }]);
+    };
+    const vues = async (id: unknown) => ((await appeler('GET', `/entreprises/${e.ent}/espace/liens?client=${menuiserie.cle}`, e.jeton)).corps.liens as { id: string; vues: number }[]).find((l) => l.id === id)?.vues;
+    await changerD2({ emails: [] });
     const d2 = await donner({ client: menuiserie.cle, piece: 'd2', canal: 'email' });
     expect(d2.statut).toBe(201);
-    expect((await ouvrir(d2.corps.jeton)).devis).toEqual([]);
-    const d2lu = (await e.lire()).find((o) => o.collection === 'documents' && o.cle === 'd2');
-    if (!d2lu) throw new Error('devis absent');
-    await e.envoyer([{ collection: 'documents', cle: 'd2', rang: 1, revision: d2lu.revision, contenu: { ...d2lu.contenu, status: 'envoyé' } }]);
+    const lu2 = (await ouvrir(d2.corps.jeton)).devis;
+    expect(lu2.map((d) => [d.numero, d.statut, d.document.status])).toEqual([['DEV-2026-002', 'en_attente', 'envoyé']]);
+    expect(await vues(d2.corps.id)).toBe(1);
+    const duCompte = await donner({ client: menuiserie.cle });
+    expect((await ouvrir(duCompte.corps.jeton)).devis.map((d) => d.numero)).not.toContain('DEV-2026-002');
+    // L'envoi noté : le devis est envoyé, partout.
+    await changerD2({ status: 'envoyé', emails: [{ date: '2026-10-02', to: 'achats@menuiserie.tn', kind: 'devis', lien: true }] });
     expect((await ouvrir(d2.corps.jeton)).devis.map((d) => d.numero)).toEqual(['DEV-2026-002']);
+    expect((await ouvrir(duCompte.corps.jeton)).devis.map((d) => d.numero)).toContain('DEV-2026-002');
+    // Repris en brouillon pour être refait : le client ne le lit pas pendant qu'on le retouche, et « Vu » ne monte pas.
+    await changerD2({ status: 'brouillon' });
+    expect((await ouvrir(d2.corps.jeton)).devis).toEqual([]);
+    expect(await vues(d2.corps.id)).toBe(2);
+    await changerD2({ status: 'envoyé' });
     // Le lien du compte : ses devis envoyés (jamais celui de l'Atelier), chacun avec son état ; rien de dû.
     const compte = await ouvrir((await donner({ client: menuiserie.cle })).corps.jeton);
     expect(compte.devis.map((d) => [d.numero, d.statut]).sort()).toEqual([['DEV-2026-001', 'en_attente'], ['DEV-2026-002', 'en_attente'], ['DEV-2026-004', 'accepte'], ['DEV-2026-005', 'expire']]);
@@ -286,11 +302,11 @@ describe('l\'espace client', () => {
       logo: 'data:image/png;base64,iVBORw0KGgo=', footer: 'Merci de votre confiance', tagline: 'Mobilier sur mesure', stampImage: 'data:image/png;base64,AAAA',
       stampFee: 1.2, primaryColor: '#123456', accentColor: '#b3541e', currency: 'DT', defaultLang: 'en', paymentTerms: 'Paiement à 30 jours',
       paymentTermsEn: 'Payment within 30 days', activity: 'artisanat', taxRegime: 'forfaitaire',
-      quoteTerms: 'Bon pour accord, daté et signé', quoteTermsEn: 'Approved, dated and signed',
+      quoteTerms: 'Bon pour accord, daté et signé', quoteTermsEn: 'Approved, dated and signed', taglineEn: 'Custom furniture', footerEn: 'Thank you for your trust',
       // Ce que la fiche garde pour elle.
       accountantEmail: 'comptable@cabinet.tn', revenueTarget: 500000, counters: { 'facture-2026': 12 }, exonerationsRS: [{ id: 'x', numero: 'EXO-9', du: '2026-01-01', au: '2026-12-31' }],
     };
-    const client = { id: 'c1', name: 'Menuiserie du Lac', matricule: '7654321/B/M/000', rc: 'C77', address: 'Route de la Marsa\n2078 La Marsa', email: 'achats@menuiserie.tn',
+    const client = { id: 'c1', name: 'Menuiserie du Lac', matricule: '7654321/B/M/000', rc: 'C77', address: 'Route de la Marsa', city: '2078 La Marsa', country: 'Libye', email: 'achats@menuiserie.tn',
       phone: '+216 98 000 000', contact: 'Mme Trabelsi', lang: 'fr', currency: 'DT', notes: 'paie toujours en retard', creditLimit: 2000 };
     const secrets = {
       id: 'f1', clientId: 'c1', projectId: 'affaire', attachments: [{ id: 'pj' }], reminders: [{ date: '2026-10-20' }], emails: [{ a: 'x@y.tn' }],
@@ -334,11 +350,20 @@ describe('l\'espace client', () => {
       ] },
       { ...facture, prixTtc: true, discountRate: 5, lines: [{ ...lignes[0], discount: 10 }, lignes[1]] },
       { ...facture, export: true, applyStamp: false, lines: lignes.map((l) => ({ ...l, vatRate: 0 })) },
+      // (1.390.388, Y9-c) La règle d'arrondi « 2 » (par taux) et une facture qui regroupe deux bons de livraison.
+      { ...facture, discountRate: 0, calcul: 2, deposit: undefined, bonsLivraison: [{ id: 'b1', number: 'BL-2026-031', date: '2026-09-12' }, { id: 'b2', number: 'BL-2026-034', date: '2026-09-20' }],
+        lines: [10.013, 20.013, 30.013].map((unitPrice, i) => ({ label: `Article ${i + 1}`, description: '', qty: 1, unit: '', unitPrice, vatRate: 19 })) },
     ];
+    // Trois allures : celle par défaut, une profession libérale, et une société qui a tout choisi dans « Factures et devis »
+    // (le modèle, l'écriture, le logo à droite qui porte le nom, la colonne des remises cachée).
+    const societes: Record<string, unknown>[] = [societe, { ...societe, activity: 'juridique' },
+      { ...societe, modeleFacture: 'classique', policeFacture: 'elegante', logoPosition: 'droite', logoPorteNom: true, masquerColonneRemise: true }];
+    // Un client étranger, facturé dans sa devise : son numéro se dit « N° fiscal », pas « MF / CIN ».
+    const etranger = { ...client, name: 'Atelier Rhône', matricule: '552 100 554', currency: 'EUR' };
     let compares = 0;
     // Le code QR se dessine par le point d'extension du moteur : ici, un dessin qui écrit ce qu'il reçoit.
     C.qrImage = (texte: string) => `<svg data-qr="${texte}"></svg>`;
-    for (const s of [societe, { ...societe, activity: 'juridique' }]) {
+    for (const s of societes) {
       for (const p of pieces) {
         for (const o of [{ preview: true, zoom: 0.8 }, { stampText: 'Payée' }, {}]) {
           expect(C.documentHtml(nettoyerPiece(p), nettoyerClient(client), nettoyerSociete(s), o)).toBe(C.documentHtml(p, client, s, o));
@@ -346,7 +371,30 @@ describe('l\'espace client', () => {
         }
       }
     }
-    expect(compares).toBe(60);
+    expect(compares).toBe(99);
+    expect(C.documentHtml(facture, etranger, societe, {})).toContain('N° fiscal 552 100 554');
+    expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(etranger), nettoyerSociete(societe), {})).toBe(C.documentHtml(facture, etranger, societe, {}));
+
+    // (1.390.388) Le garde de demain : tout champ que le gabarit ou le calcul LIT est dans une liste, ou dit ici pourquoi il
+    // n'y est pas. Un champ neuf que personne n'a ajouté fait tomber l'essai, même s'il ne change rien à ces pièces-ci.
+    const lus = { piece: new Set<string>(), ligne: new Set<string>(), client: new Set<string>(), societe: new Set<string>() };
+    const noter = (o: Record<string, unknown>, ou: Set<string>): Record<string, unknown> => new Proxy(o, { get: (cible, k) => { if (typeof k === 'string') ou.add(k); return Reflect.get(cible, k) as unknown; } });
+    for (const s of societes) {
+      for (const p of pieces as unknown as Record<string, unknown>[]) {
+        const copie = { ...p, lines: (p.lines as Record<string, unknown>[]).map((l) => noter(l, lus.ligne)) };
+        C.documentHtml(noter(copie, lus.piece), noter({ ...client }, lus.client), noter({ ...s }, lus.societe), {});
+      }
+    }
+    const absents = (vus: Set<string>, liste: readonly string[], dits: string[]) => [...vus].filter((k) => !liste.includes(k) && !dits.includes(k)).sort();
+    // Ce que lit le calcul et qui n'imprime rien : le coût et l'article d'une ligne ; ce que seules lisent d'autres pièces (un
+    // bon, une proforma, un client de passage, un ticket).
+    expect(absents(lus.ligne, CHAMPS_LIGNE, ['itemId', 'unitCost', 'coutBase'])).toEqual([]);
+    expect(absents(lus.piece, CHAMPS_PIECE, [])).toEqual([]);
+    expect(absents(lus.client, CHAMPS_CLIENT, [])).toEqual([]);
+    // La fiche société se copie entière dans le gabarit (`{ ...societe }`) : ses secrets y passent sans être lus. Et son seuil
+    // de retenue ne sert qu'à une pièce qui n'en a pas à elle : l'écran ne l'écrit jamais, la pièce le porte.
+    expect(absents(lus.societe, CHAMPS_SOCIETE, ['accountantEmail', 'revenueTarget', 'counters', 'exonerationsRS', 'seuilRetenue'])).toEqual([]);
+    expect([lus.piece.size, lus.ligne.size, lus.client.size, lus.societe.size].every((x) => x > 5)).toBe(true);
     // Le montant que l'espace imprime est celui de la pièce, au millime, pour chacune.
     // Le coût d'une ligne et son article restent dans l'entreprise : ils ne comptent dans aucun montant.
     type Totaux = { lines: Record<string, unknown>[] } & Record<string, unknown>;
@@ -360,6 +408,6 @@ describe('l\'espace client', () => {
     expect(nettoyerPiece(facture).deposit).toEqual({ percent: 30, quoteNumber: 'DEV-2026-004' });
     expect(Object.keys((nettoyerPiece(facture).lines as Record<string, unknown>[])[0] ?? {}).sort()).toEqual(['description', 'label', 'qty', 'unit', 'unitPrice', 'vatRate']);
     for (const cle of ['accountantEmail', 'revenueTarget', 'counters', 'exonerationsRS']) expect(nettoyerSociete(societe)).not.toHaveProperty(cle);
-    for (const cle of ['id', 'rc', 'lang', 'currency', 'notes', 'creditLimit']) expect(nettoyerClient(client)).not.toHaveProperty(cle);
+    for (const cle of ['id', 'rc', 'lang', 'notes', 'creditLimit']) expect(nettoyerClient(client)).not.toHaveProperty(cle);
   });
 });

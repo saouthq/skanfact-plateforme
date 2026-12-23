@@ -346,7 +346,8 @@
   }
   function docLabel(type, company, lang) {
     if (type === 'facture' && estLiberal(company)) return lang === 'en' ? 'Fee note' : 'Note d\'honoraires';
-    return TITLES[type] || 'Document';
+    // (1.390.388) En anglais, le mot du gabarit : un avoir anglais imprimait « Cancels / corrects Facture FAC-… ».
+    return (lang === 'en' ? I18N.en[type] : TITLES[type]) || 'Document';
   }
 
   // Le RIB n'est réclamé que si on attend un virement. Un restaurant, un salon de coiffure ou un
@@ -997,6 +998,8 @@
     if (decimalsFor(currency) === 3) return round3;
     return n => { const x = Number(n) || 0, r = Math.round(Math.abs(x) * 100 * (1 + 4 * Number.EPSILON)) / 100; return x < 0 && r ? -r : r; };
   }
+  // (1.390.388, Y8) Hors de Tunisie, « DT » ne dit rien : un document en anglais écrit le code du dinar, « TND ».
+  const deviseEcrite = (currency, lang) => (lang === 'en' && currency === 'DT' ? 'TND' : currency);
   function money(n, currency, decimals, lang) {
     // Un seul arrondi, à la précision de la devise : arrondir au millime PUIS au centime ferait
     // 2,67465 → 2,675 → 2,68 au lieu de 2,67 (le double arrondi).
@@ -1016,7 +1019,7 @@
     const [ent, frac] = a.toFixed(dec).split('.');
     const s = ent.replace(/\B(?=(\d{3})+(?!\d))/g, en ? ',' : '\u00a0') + (frac ? (en ? '.' : ',') + frac : '');
     const out = (neg && a ? '−\u00a0' : '') + s;
-    return currency ? `${out}\u00a0${currency}` : out;
+    return currency ? `${out}\u00a0${deviseEcrite(currency, lang)}` : out;
   }
   // Montant d'un document ramené à la devise de la société (taux saisi sur le document : 1 devise = x DT)
   // Le taux d'un document : « 1 devise = x DT ». Vaut 1 quand le document est dans la devise de
@@ -1500,6 +1503,17 @@
     });
     return out;
   }
+  // (1.390.388) Les règles du jour que la page a lues au serveur : le seuil de la retenue (`retenue.seuil`, en dinars) et le
+  // taux de la FODEC (`fodec.taux`, en %). L'éditeur seul les posait, sur SA copie : une facture née ailleurs (un contrat, des
+  // bons, une commande transformée) annonçait 485,806 dans la liste et dans son PDF pour 500,800 à l'émission. Le calcul les
+  // prend pour ce qui n'est pas encore émis et n'en porte pas ; une pièce émise garde ce qu'elle a scellé. Le serveur ne les
+  // pose jamais (il lit la règle à la date de la pièce) : zéro, elles ne font rien.
+  let reglesDuJour = { seuilRetenue: 0, tauxFodec: 0 };
+  function poserReglesDuJour(r) { reglesDuJour = { seuilRetenue: Number((r || {}).seuilRetenue) || 0, tauxFodec: Number((r || {}).tauxFodec) || 0 }; }
+  const nonDit = v => v === undefined || v === null || v === '';
+  // Une facture sans numéro, ou une proforma. Un avoir se juge sur la facture qu'il corrige (l'éditeur le fait).
+  const seuilDuJour = doc => (doc.type === 'facture' && !doc.number) || doc.type === 'proforma' ? reglesDuJour.seuilRetenue : 0;
+  const fodecDuJour = doc => (doc.type === 'facture' || doc.type === 'avoir') && !doc.number ? reglesDuJour.tauxFodec : 0;
   function computeTotals(doc, company) {
     // 10.14.1 — une pièce se calcule aux décimales de SA devise : au millime pour le dinar, au
     // centime pour l'euro ou le dollar. Calculée au millime, une facture en euros imprimait
@@ -1552,7 +1566,7 @@
     // HT mais pas de la base de la TVA (« Net HT − 475,000 », « TVA 19 % sur − 500,000 »). La même règle que le serveur.
     const factor = discountable !== 0 ? (discountable - remiseCalculee) / discountable : 1;
     const vatByRate = {};
-    let fodec = 0, fodecBase = 0;   // fodecBase (FISC-8) : la base remisée des lignes qui portent la FODEC, que l'imprimé dit
+    let fodec = 0, fodecBase = 0, fodecRate = 0;   // fodecRate : le taux qui a servi ; fodecBase (FISC-8) : la base remisée des lignes qui portent la FODEC, que l'imprimé dit
     // (plateforme, 1.275.0, audit du 04/11/2026, G04) La règle de calcul de la pièce (`calcul`, gardée avec elle, la même
     // que le serveur : moteur/piece.ts, `repartir`). Absente : celle de la v10 (la remise arrondie ligne à ligne, la TVA
     // d'un taux arrondie à chaque ligne ajoutée), pour qu'une pièce d'avant se relise au millime où elle a été émise. 2 :
@@ -1584,7 +1598,8 @@
       // `fodec.taux` du serveur et gelé à l'émission) sur sa base remisée, arrondi à la ligne, ajouté à la base de son
       // taux de TVA. La même règle que le serveur (moteur/piece.ts). Une pièce « prix TTC » n'en porte jamais.
       // À VÉRIFIER avec un comptable : l'assiette et l'entrée dans la base de la TVA.
-      const tauxFodec = Number(doc.fodecRate) || 0;
+      const tauxFodec = nonDit(doc.fodecRate) ? fodecDuJour(doc) : Number(doc.fodecRate) || 0;
+      fodecRate = tauxFodec;
       lines.forEach(l => {
         if (l.titre) return;
         const remisee = rd(l.noDiscount || discountable === 0 ? l.ht : regle2 ? partRepartie(l.ht) : l.ht * factor);
@@ -1635,8 +1650,9 @@
     // ne porte pas de retenue (réglée avec d'autres d'un seul paiement, elle peut s'appliquer : À VÉRIFIER, rien ne la calcule). Comparé en
     // dinars, au millime, comme le serveur. Sans seuil connu, rien ne change.
     // Le seuil est gardé SUR la pièce (`seuilRetenue`, posé par l'écran au brouillon, scellé à l'émission) : une loi qui
-    // le change ne réécrit pas une facture déjà faite. Une pièce d'avant n'en a pas : celui de l'entreprise, sinon aucun.
-    const seuil = doc.seuilRetenue != null && doc.seuilRetenue !== '' ? Number(doc.seuilRetenue) || 0 : Number((company || {}).seuilRetenue) || 0;
+    // le change ne réécrit pas une facture déjà faite. Une pièce d'avant n'en a pas : celui de l'entreprise, sinon la règle
+    // du jour si rien n'est encore émis (1.390.388), sinon aucun.
+    const seuil = !nonDit(doc.seuilRetenue) ? Number(doc.seuilRetenue) || 0 : Number((company || {}).seuilRetenue) || seuilDuJour(doc);
     // La retenue et son seuil portent sur le TTC hors timbre, FODEC comprise (comme le serveur).
     const horsTimbre = rd(netHT + fodec + totalVAT);
     const sousLeSeuil = seuil > 0 && round3(horsTimbre * rateOf(doc, company)) < seuil;
@@ -1646,7 +1662,7 @@
     // aller-retour par la devise (1 / 3,35 = 0,30 € ; 0,30 × 3,35 = 1,005), il était déclaré 1,002 DT.
     const stampBase = stampApplies ? round3(timbreDu) : 0;
     // (1.390.83, CALCV-5) La base de la retenue se dit comme celle de la TVA et de la FODEC : le TTC hors timbre.
-    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil };
+    return { lines, totalHT, discountRate, discount, discountBase: discountable, discountPartiel: lines.some(l => l.noDiscount), netHT, vatByRate, totalVAT, fodec, fodecBase, fodecRate, stamp, stampBase, totalTTC, withholdingRate, withholding, withholdingBase: withholding ? horsTimbre : 0, netToPay, sousLeSeuil, seuil };
   }
 
   // ---------- le lot de calcul (10.14.0, saturation) ----------
@@ -2347,7 +2363,9 @@
       // (1.362.0) La vente à l'exportation du contrat passe à chaque facture : sans TVA (lignes à 0 %) et sans timbre.
       ...(rec.export === true ? { export: true } : {}),
       lines: (rec.lines || []).map(l => ({ ...l, ...(rec.export === true && l.kind !== 'titre' ? { vatRate: 0 } : {}), label: fillTemplate(l.label, vars), description: fillTemplate(l.description || '', vars) })),
-      discountRate: rec.discountRate || 0, applyStamp: !(client && client.stampExempt), notes: fillTemplate(rec.notes || '', vars), payments: [],
+      // (1.390.388) La règle de calcul des pièces neuves (1.275.0), comme la facture que le serveur émet seul : le même contrat
+      // donnait 72,445 en brouillon et 72,446 émis.
+      calcul: 2, discountRate: rec.discountRate || 0, applyStamp: !(client && client.stampExempt), notes: fillTemplate(rec.notes || '', vars), payments: [],
       withholdingRate: Number(rec.withholdingRate) || 0, recurringId: rec.id, lang: rec.lang || company.defaultLang || 'fr', currency: rec.currency || company.currency, exchangeRate: rec.exchangeRate || ''
     };
   }
@@ -3319,7 +3337,22 @@
     }
     return { cout: fiche, source: fiche > 0 ? 'fiche' : '', fiche };
   }
+  // (1.390.388) Le coût d'une prestation se tient en DINARS : vendue en euros, sa ligne le garde tel quel (`coutBase`, posé
+  // avec l'article). `unitCost`, lui, est dans la devise de la pièce, au centime et au taux du jour où la ligne est née :
+  // 1 900,000 DT de coût devenaient 561,30 € au taux du devis (3,385), puis 1 903,930 DT au taux de la facture (3,392).
+  const coutEnBase = line => (line.coutBase !== '' && line.coutBase != null && Number.isFinite(Number(line.coutBase)) ? Number(line.coutBase) : null);
+  // Le même coût, dans la devise de l'entreprise : ce que lisent les marges, les affaires et les contrats.
+  function lineCostBase(line, data, doc, company) {
+    const propre = coutEnBase(line), q = Number(line.qty) || 0;
+    if (propre !== null) return round3(propre * q);
+    if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) return toBase(doc, lineCost(line, data, doc, company), company);
+    return lineCost(line, data);   // le coût de l'article, tenu dans la devise de l'entreprise
+  }
   function lineCost(line, data, doc, company) {
+    if (coutEnBase(line) !== null && doc && company) {
+      const cu = prixDuCatalogue(coutEnBase(line), doc, company);
+      return cu == null ? 0 : round3(cu * (Number(line.qty) || 0));
+    }
     if (line.unitCost !== '' && line.unitCost != null && Number.isFinite(Number(line.unitCost))) {
       return round3((Number(line.unitCost) || 0) * (Number(line.qty) || 0));
     }
@@ -3344,7 +3377,10 @@
       const q = Number(l.qty) || 0;
       if (!q) continue;
       const c = lineCost(l, data, doc, company);
-      if (c > 0) l.unitCost = round3(c / q);
+      if (!(c > 0)) continue;
+      const enBase = lineCostBase(l, data, doc, company);
+      l.unitCost = round3(c / q);
+      if (normCurrency(doc.currency || (company || {}).currency) !== normCurrency((company || {}).currency)) l.coutBase = round3(enBase / q);
     }
     return doc;
   }
@@ -3364,7 +3400,7 @@
   function documentMargin(doc, data, company) {
     const t = computeTotals(doc, company);
     const sign = doc.type === 'avoir' ? -1 : 1;
-    let revenue = 0, cost = 0, known = 0, total = 0;
+    let revenue = 0, cost = 0, costBase = 0, known = 0, total = 0;
     const factor = facteurRemise(t);   // la remise globale ampute le prix, pas le coût
     t.lines.forEach(l => {
       if (l.noDiscount) return;
@@ -3373,10 +3409,11 @@
       if (c > 0) known++;
       revenue = round3(revenue + sign * round3(l.ht * factor));
       cost = round3(cost + sign * c);
+      costBase = round3(costBase + sign * lineCostBase(l, data, doc, company));
     });
     const margin = round3(revenue - cost);
     return {
-      revenue, cost, margin,
+      revenue, cost, costBase, margin,
       rate: revenue !== 0 ? Math.round(margin / revenue * 1000) / 10 : null,
       // Combien de lignes ont un coût connu : sans ça, une marge de 100 % voudrait juste dire « on ne sait pas »
       lines: total, costed: known, complete: total > 0 && known === total
@@ -3488,7 +3525,7 @@
         });
         const c = lineCost(l, data, d, company);
         a.revenue = round3(a.revenue + sign * toBase(d, round3(l.ht * factor), company));
-        a.cost = round3(a.cost + sign * toBase(d, c, company));
+        a.cost = round3(a.cost + sign * lineCostBase(l, data, d, company));
         a.lines++; if (c > 0) a.costed++;
       });
     });
@@ -3638,7 +3675,7 @@
       const coutMois = round3(bulletins.reduce((a, b) => a + (payslipView(b, data).c.employerCost || 0), 0));
       return { coutMois, heuresMois, estime: false, inconnu: !(coutMois > 0) };
     }
-    const coutMois = round3(computePayslip(emp, saisieDeLaFiche(emp, s), s).employerCost || 0);
+    const coutMois = round3(computePayslip(emp, saisieDeLaFiche(emp, s, { year, month }), s).employerCost || 0);
     return { coutMois, heuresMois, estime: true, inconnu: !(coutMois > 0) };
   }
   // Les heures notées sur une affaire, chacune avec son coût (1.263.0). `data.projectTime` :
@@ -3715,7 +3752,7 @@
       prevus.forEach(q => {
         const m = documentMargin(q, data, company);
         pr = round3(pr + toBase(q, m.revenue, company));
-        pc = round3(pc + toBase(q, m.cost, company));
+        pc = round3(pc + m.costBase);
         lignes += m.lines; chiffrees += m.costed;
       });
       planned = { revenue: pr, cost: pc, margin: round3(pr - pc), rate: pr !== 0 ? Math.round((pr - pc) / pr * 1000) / 10 : null,
@@ -3950,12 +3987,12 @@
     piecesDuContrat(data, recurringId).avoirs.forEach(a => {
       const m = documentMargin(a, data, company);
       revenue = round3(revenue + toBase(a, m.revenue, company));
-      cost = round3(cost + toBase(a, m.cost, company));
+      cost = round3(cost + m.costBase);
     });
     invoices.forEach(d => {
       const m = documentMargin(d, data, company);
       revenue = round3(revenue + toBase(d, m.revenue, company));
-      cost = round3(cost + toBase(d, m.cost, company));
+      cost = round3(cost + m.costBase);
     });
     // Les achats rattachés au même client ET à la même affaire, s'il y en a une.
     const linked = (data.purchases || []).filter(p => rec && p.projectId && p.projectId === rec.projectId);
@@ -3994,8 +4031,8 @@
   // marchandise d'un article non suivi. Chaque morceau est rangé fixe ou variable ; la cession d'un
   // bien (sa valeur au 675, son prix au 775) n'est ni l'un ni l'autre : elle ne se répète pas, elle
   // entre dans le résultat sans déplacer le seuil.
-  function breakEven(data, company, period) {
-    const r = simpleResult(data, company, period);
+  function breakEven(data, company, period, todayIso) {
+    const r = simpleResult(data, company, period, todayIso);
     const revenue = r.produits;
     let fixedAchats = 0, variableAchats = 0;
     (data.purchases || []).filter(p => inPeriod(p.date, period && period.from, period && period.to)).forEach(p => {
@@ -4043,12 +4080,12 @@
   function margeMoisParMois(data, company, year, todayIso) {
     const y = Number(year), t = todayIso || today();
     const pad = n => String(n).padStart(2, '0');
-    const annee = breakEven(data, company, { from: `${y}-01-01`, to: `${y}-12-31` });
+    const annee = breakEven(data, company, { from: `${y}-01-01`, to: `${y}-12-31` }, t);
     let cumul = 0;
     const mois = [];
     for (let m = 1; m <= 12; m++) {
       const from = `${y}-${pad(m)}-01`, to = addDays(from, daysInMonth(y, m) - 1);
-      const b = breakEven(data, company, { from, to });
+      const b = breakEven(data, company, { from, to }, t);
       cumul = round3(cumul + b.result);
       mois.push({ mois: m, from, to, label: MONTHS_FR[m - 1], commence: from <= t,
         revenue: b.revenue, marginOnVariable: b.marginOnVariable, fixed: round3(b.fixed + b.exceptionnel - b.change), result: b.result, cumul });

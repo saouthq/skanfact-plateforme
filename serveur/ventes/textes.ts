@@ -19,11 +19,13 @@ declarerTextes({
 
   'geste.ventes.paiement.regler': 'brancher ou débrancher le paiement en ligne',
 
-  'paiement.pas_en_ligne': 'cette entreprise ne propose pas le paiement en ligne : écris-lui pour régler autrement',
-  'paiement.devise': 'le paiement en ligne se fait en dinars : cette facture est dans une autre devise, écris à l\'entreprise pour la régler',
+  // (1.390.388, E11) Ces textes, et ceux de l'espace plus bas, le CLIENT de l'entreprise les lit : au « vous ». Les deux que
+  // l'abonné de SkanFact lit aussi (la page de retour sert les deux) ne s'adressent à personne.
+  'paiement.pas_en_ligne': 'cette entreprise ne propose pas le paiement en ligne : écrivez-lui pour régler autrement',
+  'paiement.devise': 'le paiement en ligne se fait en dinars : cette facture est dans une autre devise, écrivez à l\'entreprise pour la régler',
   'paiement.rien_a_payer': 'il ne reste rien à payer sur cette facture',
-  'paiement.prestataire_indisponible': 'le paiement en ligne ne répond pas pour le moment : réessaie dans un instant, ou règle autrement',
-  'paiement.retour_inconnu': 'ce paiement est inconnu : reviens à ton espace par le lien que l\'entreprise t\'a donné',
+  'paiement.prestataire_indisponible': 'le paiement en ligne ne répond pas pour le moment : il faut réessayer dans un instant, ou régler autrement',
+  'paiement.retour_inconnu': 'ce paiement est inconnu : le lien donné par l\'entreprise ramène à l\'espace',
   'paiement.description': 'Facture {numero}',
   'paiement.compte_nom': 'Konnect — paiement en ligne',
   'paiement.non_enregistre': 'le paiement est reçu, mais il n\'a pas pu s\'ajouter à la facture : ajoute-le à la main',
@@ -34,7 +36,7 @@ declarerTextes({
   'paiement.konnect_autre_commande': 'Konnect a confirmé le paiement d\'une autre commande : il n\'est pas enregistré',
   'paiement.konnect_autre_montant': 'Konnect a confirmé {recu} millimes au lieu de {attendu} : le paiement n\'est pas enregistré',
 
-  'espace.lien_invalide': 'ce lien n\'est plus valable : demande un nouveau lien à l\'entreprise qui te l\'a envoyé',
+  'espace.lien_invalide': 'ce lien n\'est plus valable : demandez un nouveau lien à l\'entreprise qui vous l\'a envoyé',
   'espace.piece_non_emise': 'seuls une facture ou un avoir émis, et un devis envoyé, se partagent avec le client : émets ou envoie la pièce d\'abord',
   'espace.efacture_absente': 'cette pièce n\'a pas (encore) de facture électronique validée par la TTN',
 

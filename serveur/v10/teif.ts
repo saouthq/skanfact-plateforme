@@ -36,6 +36,9 @@ function charger(fichier: string): unknown {
 }
 // Un autre fichier de l'écran, chargé de la même façon (le moteur `core.js` : l'encours d'un client, brique 98).
 export function codeDeLEcran<T>(fichier: string): T { return charger(fichier) as T; }
+// (1.390.388) L'adresse d'un tiers telle que la pièce l'imprime (l'adresse, la ville, le pays) : la fiche du serveur, que la
+// copie scellée d'une facture reprend, garde la même.
+export const adresseImprimee = (fiche: Json): string => codeDeLEcran<{ adresseImprimee: (f: Json) => string }>('core.js').adresseImprimee(fiche);
 let teif: Teif | null = null;
 const T = () => (teif ??= charger('teif.js') as Teif);
 

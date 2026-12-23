@@ -143,7 +143,7 @@ describe('le paiement en ligne', () => {
     // Pas encore branché : rien à payer en ligne.
     expect((await espace()).pieces[0]).toMatchObject({ numero: 'FAC-2026-001', reste: '873.190', payable: false });
     expect(await appeler('POST', '/espace/payer', undefined, { jeton: e.lien, numero: 'FAC-2026-001' }))
-      .toMatchObject({ statut: 409, corps: { motif: 'Cette entreprise ne propose pas le paiement en ligne : écris-lui pour régler autrement.' } });
+      .toMatchObject({ statut: 409, corps: { motif: 'Cette entreprise ne propose pas le paiement en ligne : écrivez-lui pour régler autrement.' } });
     await brancher(e);
     expect((await espace()).pieces[0]?.payable).toBe(true);
 
@@ -200,7 +200,7 @@ describe('le paiement en ligne', () => {
     await brancher(e);
     konnect.refuser(401, 'Invalid API key');
     expect(await appeler('POST', '/espace/payer', undefined, { jeton: e.lien, numero: 'FAC-2026-001' }))
-      .toMatchObject({ statut: 502, corps: { motif: 'Le paiement en ligne ne répond pas pour le moment : réessaie dans un instant, ou règle autrement.' } });
+      .toMatchObject({ statut: 502, corps: { motif: 'Le paiement en ligne ne répond pas pour le moment : il faut réessayer dans un instant, ou régler autrement.' } });
     konnect.accepter();
     const vu = (await appeler('GET', `/entreprises/${e.ent}/paiement-en-ligne`, e.jeton)).corps as { branche: { dernierRefus: string }; demandes: { statut: string }[] };
     expect(vu.branche.dernierRefus).toBe('Konnect a refusé la demande (réponse 401) : Invalid API key');
@@ -252,7 +252,7 @@ describe('le paiement en ligne', () => {
     const numero = String(euros.corps.numero);
     const vue = (await appeler('POST', '/espace', undefined, { jeton: e.lien })).corps as { pieces: { numero: string; devise: string; reste: string; payable: boolean }[] };
     expect(vue.pieces.find((p) => p.numero === numero)).toMatchObject({ devise: 'EUR', reste: '1072.49', payable: false });
-    expect(await e.payer(numero)).toMatchObject({ statut: 409, corps: { motif: 'Le paiement en ligne se fait en dinars : cette facture est dans une autre devise, écris à l\'entreprise pour la régler.' } });
+    expect(await e.payer(numero)).toMatchObject({ statut: 409, corps: { motif: 'Le paiement en ligne se fait en dinars : cette facture est dans une autre devise, écrivez à l\'entreprise pour la régler.' } });
 
     // Débranché : plus de « Payer en ligne ».
     expect((await appeler('DELETE', `/entreprises/${e.ent}/paiement-en-ligne`, e.jeton)).statut).toBe(200);

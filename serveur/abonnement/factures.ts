@@ -125,8 +125,10 @@ export function ceQueDiraLaFacture(piece: Json, societe: Json) {
 // telle que la préparation la fabriquerait (la ligne de l'offre au prix du jour, la TVA de l'entreprise SkanFact, le
 // timbre d'une fiche de client qui n'en est pas exemptée), calculée par le moteur de la v10 — le calcul de la facture.
 // Avant la remise et ce qui s'ajoute : l'écran le dit.
-export function netDUneOffre(societe: Json, offre: Offre, periodicite: Periodicite, prixHt: bigint, jour: string) {
-  const piece = pieceDAbonnement({ cle: 'apercu', client: { id: 'apercu' }, offre, periodicite, debut: jour, fin: jour, echeance: jour, jour, prixHt, societe });
+// (1.390.388) `remise` : celle de sa prochaine période, pour dire ce que la facture demandera vraiment. Une fiche vide est complétée
+// des valeurs par défaut de toute entreprise (`migrateData`) : la TVA et le timbre ordinaires.
+export function netDUneOffre(societe: Json, offre: Offre, periodicite: Periodicite, prixHt: bigint, jour: string, remise: Remise | null = null) {
+  const piece = pieceDAbonnement({ cle: 'apercu', client: { id: 'apercu' }, offre, periodicite, debut: jour, fin: jour, echeance: jour, jour, prixHt, societe, remise });
   return ceQueDiraLaFacture(piece, societe);
 }
 

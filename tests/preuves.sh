@@ -3850,8 +3850,8 @@ prouver "un lien retiré qui s'ouvre encore" base/migrations/0047_paiement_en_li
 " "where jeton_empreinte = p_jeton_empreinte
 " \
   "$EC1"
-prouver "l'ouverture d'un lien jamais notée" base/migrations/0073_devis_par_son_lien.sql \
-  "  update ventes.lien set vu_le = p_maintenant, vues = vues + 1 where id = l.id;
+prouver "l'ouverture d'un lien jamais notée" base/migrations/0289_devis_par_un_envoi.sql \
+  "    update ventes.lien set vu_le = p_maintenant, vues = vues + 1 where id = l.id;
 " "" \
   "$EC1"
 prouver "les avoirs d'une facture oubliés par l'espace" base/migrations/0047_paiement_en_ligne.sql \
@@ -3962,7 +3962,7 @@ prouver "ce qu'une facture a déjà reçu tu au client" web/public/espace/espace
   "\${recu(p) ? \`<div class=\"recu\">\${recu(p)}</div>\` : ''}" "" \
   "$EC3"
 prouver "les avoirs d'une facture tus dans le relevé" web/public/espace/espace.js \
-  "    Number(p.credite) > 0 ? \`Avoirs : \${esc(montant(p.credite, p.devise))}\` : '',
+  "    Number(p.credite) > 0 ? esc(L.avoirs + L.deuxPoints + montant(p.credite, p.devise)) : '',
 " "" \
   "$EC3"
 
@@ -4015,7 +4015,7 @@ prouver "la clé scellée lisible par le compte du serveur" base/migrations/0047
   "grant select (entreprise, prestataire, portefeuille, cle_fin, compte_v10, pose_le, pose_par, dernier_refus, dernier_refus_le)
   on ventes.prestataire to skanfact_app;" "grant select on ventes.prestataire to skanfact_app;" \
   "$PA2"
-prouver "l'espace qui tait le paiement en ligne" base/migrations/0073_devis_par_son_lien.sql \
+prouver "l'espace qui tait le paiement en ligne" base/migrations/0289_devis_par_un_envoi.sql \
   "'paiement', exists (select 1 from ventes.prestataire pr where pr.entreprise = l.entreprise)," "'paiement', false," \
   "$PA3"
 prouver "« Payer en ligne » chez une entreprise qui ne l'accepte pas" serveur/ventes/espace.ts \
@@ -6760,13 +6760,13 @@ prouver "la facture électronique téléchargée sans son nom" web/public/espace
   "    a.download = lu.nom;" "    a.download = '';" \
   "$EP"
 prouver "un refus du serveur téléchargé comme un fichier" web/public/espace/espace.js \
-  "    if (!r.ok) { dire(typeof lu.motif === 'string' ? lu.motif : 'Le fichier ne vient pas : réessaie dans un instant.'); return; }
+  "    if (!r.ok) { dire(motifDuRefus(r, lu, L.fichierRefus)); return; }
     b.disabled = false;" "    b.disabled = false;" \
   "$EP"
 prouver "une coupure du réseau sans un mot" web/public/espace/espace.js \
   "      r = await fetch('/v1/espace/efacture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, type: p.type, numero: p.numero }) });
     } catch {
-      dire('Le serveur ne répond pas : vérifie ta connexion, puis réessaie.');
+      dire(L.coupure);
       return;
     }" "      r = await fetch('/v1/espace/efacture', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jeton, type: p.type, numero: p.numero }) });
     } catch {
@@ -8264,23 +8264,24 @@ prouver "« glisse-le » : un geste qu'un téléphone ne fait pas" modules/socle
   "$ENV9"
 
 # ── Le devis par son lien (06/10/2026 ; docs/espace-client.md, E9) ──
-DV1='le devis par son lien : un devis envoyé de CE client, à part des factures, jamais en brouillon ; il ne compte pas dans ce que le client doit'
+DV1='le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l'\''envoi qui le porte ; il ne compte pas dans ce que le client doit'
 DV2='une pièce réduite à ce qu'\''elle imprime s'\''imprime exactement comme la pièce entière'
 DV3='la facture part avec son lien, par e-mail puis par WhatsApp ; le devis aussi ; le relevé part sans rien de joint'
-prouver "l'espace qui montre le devis d'un autre client" base/migrations/0073_devis_par_son_lien.sql \
+prouver "l'espace qui montre le devis d'un autre client" base/migrations/0289_devis_par_un_envoi.sql \
   "     and d.contenu ->> 'clientId' = l.client_v10
 " "" \
   "$DV1"
-prouver "l'espace qui montre un devis en brouillon" base/migrations/0073_devis_par_son_lien.sql \
-  "     and coalesce(d.contenu ->> 'status', 'brouillon') <> 'brouillon'
-" "" \
+prouver "l'espace qui montre un devis en brouillon" base/migrations/0289_devis_par_un_envoi.sql \
+  "       or (l.piece_v10 = d.cle and l.canal is not null
+" "       or (true
+" \
   "$DV1"
-prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0073_devis_par_son_lien.sql \
+prouver "le lien d'un devis qui montre tous les devis du client" base/migrations/0289_devis_par_un_envoi.sql \
   "     and (l.piece_v10 is null or d.cle = l.piece_v10)
 " "" \
   "$DV1"
-prouver "l'espace qui ne rend pas les devis" base/migrations/0073_devis_par_son_lien.sql \
-  "    'devis', ventes.devis_du_lien(l.id));" "    'devis', '[]'::jsonb);" \
+prouver "l'espace qui ne rend pas les devis" base/migrations/0289_devis_par_un_envoi.sql \
+  "    'devis', v_devis);" "    'devis', '[]'::jsonb);" \
   "$DV1"
 prouver "le lien donné pour le devis d'un autre client" serveur/ventes/routes.ts \
   "and contenu ->> 'clientId' = \$3\`," "and \$3::text is not null\`," \
@@ -16311,8 +16312,8 @@ prouver 'des jours payés sans borne' modules/personnel/moteur/compta-paie.js \
   'round3(p)' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
 prouver 'une fiche estimée sans ses primes' modules/personnel/moteur/core-paie.js \
-  'return { bonuses: primesDuMois(employee, t, t) };' \
-  'return { bonuses: [] };' \
+  'return { bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
+  'return { bonuses: [], year: an, month: m };' \
   'une prime au jour suit les jours payés, arrondie au millime ; une prime fixe passe entière ; une prime vide ne compte pas'
 prouver 'le bulletin du mois sans les primes de la fiche' modules/personnel/moteur/core-paie.js \
   'bonuses: [...primesDuMois(employee, total - hors - absentDays, total), ...Compta.primeAncienneteDuMois(' \
@@ -18096,7 +18097,7 @@ prouver 'le pied « état lu auprès du prestataire » sur un lien que rien n'"'
   '</section>${recu ? `' '</section>${true ? `' \
   "$PW"
 prouver 'le montant absent du reçu de retour' web/public/espace/retour.js \
-  '<div class="r-montant"><span>Montant</span><b>${esc(recu.montant)}</b></div>' '<div class="r-montant"><span>Montant</span><b></b></div>' \
+  '<div class="r-montant"><span>${L.montant}</span><b>${esc(recu.montant)}</b></div>' '<div class="r-montant"><span>${L.montant}</span><b></b></div>' \
   "$MFW"
 
 # 1.86.0 — l'espace du client dans la DA : ce qui est dû se lit en premier, le plus grand texte de la page.
@@ -19073,7 +19074,7 @@ prouver 'la boîte plus haute que l'\''écran' 'web/public/plateforme/messagerie
   '  height: calc(100dvh - var(--msg-haut-boite, 210px)); min-height: 520px;|||.msg-boite-conv, .msg-boite-conv > div { min-width: 0; min-height: 0; height: 100%; }|||      if (c) caler(el, () => jusquEnBas(c, 520));' '  min-height: 520px;|||.msg-boite-conv, .msg-boite-conv > div { min-width: 0; height: 100%; }|||      if (c) void c;' \
   "$MW115"
 prouver 'la pièce du dossier choisie, mais pas envoyée' $MJ \
-  "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA: m.id });" "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: null, repondA: m.id });" \
+  "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: dejaLa, repondA });" "            await o.appel('POST', '/messages', { cote: o.cote, texte, piece: null, repondA });" \
   "$MW115"
 prouver 'la pièce demandée qui part dès le fichier choisi' $MJ \
   "          choisi = f; apercu = String(f.type).startsWith('image/') ? URL.createObjectURL(f) : null; refus.textContent = '';
@@ -22791,7 +22792,7 @@ prouver 'marges 1.263 g : un devis refusé compte dans le prévu' modules/socle/
   "    const prevus = quotes.filter(q => q.status !== 'refusé');" "    const prevus = quotes;" \
   'le prévu vient des devis non refusés ; sans devis, il n'\''y a pas de prévu'
 prouver 'marges 1.263 h : un mois compte aussi le premier jour du suivant' modules/socle/moteur/core-1.js \
-  "      const b = breakEven(data, company, { from, to });" "      const b = breakEven(data, company, { from, to: addDays(to, 1) });" \
+  "      const b = breakEven(data, company, { from, to }, t);" "      const b = breakEven(data, company, { from, to: addDays(to, 1) }, t);" \
   'l'\''année mois par mois : la somme des douze résultats est le résultat de l'\''année (exemple de cinq ans)'
 prouver 'marges 1.263 i : les heures ne comptent pas dans le coût de l'\''affaire' modules/socle/moteur/core-1.js \
   "    const cost = round3(achats + stockSorti + mainOeuvre);" "    const cost = round3(achats + stockSorti);" \
@@ -23216,7 +23217,7 @@ prouver 'paie 10.1-10 a : le salaire prévu sans les primes de la fiche' modules
   'return computePayslip(e, saisieDeLaFiche(e, sPaie, { data, year: y, month: m }), sPaie) || {};' 'return computePayslip(e, {}, sPaie) || {};' \
   "$PTR3"
 prouver 'paie 10.1-10 b : le coût d'"'"'une heure sans les primes de la fiche' modules/socle/moteur/core-1.js \
-  'computePayslip(emp, saisieDeLaFiche(emp, s), s).employerCost' 'computePayslip(emp, {}, s).employerCost' \
+  'computePayslip(emp, saisieDeLaFiche(emp, s, { year, month }), s).employerCost' 'computePayslip(emp, {}, s).employerCost' \
   "$PTR3"
 prouver 'paie 10.1-10 c : le contrôle d'"'"'une avance sans les primes de la fiche' modules/personnel/ecrans/entreprise/paie.js \
   'net = emp ? C.computePayslip(emp, C.saisieDeLaFiche(emp, st), st).net : 0;' 'net = emp ? C.computePayslip(emp, {}, st).net : 0;' \
@@ -27725,7 +27726,7 @@ prouver 'premier salarié 1.355.0 h : « Voir ses écritures dans Saisie » ne m
 ' '' \
   "$PS1355C"
 prouver 'premier salarié 1.355.0 i : « Compte principal » sans aucun compte' modules/personnel/ecrans/entreprise/paie.js \
-  '${comptes.length ? '\'''\'' : '\''<option value="">Aucun compte créé : la banque</option>'\''}' '${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
+  '${comptes.length ? '\'''\'' : `<option value="">${sansCompte()}</option>`}' '${comptes.length ? '\'''\'' : '\''<option value="">Compte principal</option>'\''}' \
   "$PS1355W"
 
 # 1.355.1 : l'absence d'un salarié — le bouton nommé, la fenêtre qui garde sa hauteur, le brut retenu dit avant ; la paie du mois pas finie.
@@ -32102,7 +32103,7 @@ prouver 'les Statistiques qui disent « à reverser » de la TVA collectée (1.3
   '</b>, avoirs déduits${Math.abs(cur1.cession.tva)' '</b>, à reverser, avoirs déduits${Math.abs(cur1.cession.tva)' \
   'les Statistiques disent la TVA collectée sans « à reverser »'
 prouver 'Reste à encaisser sans la retenue du 411 (1.388.61)' modules/socle/ecrans/entreprise/app-2.js \
-  '${rsOpen > 0.0005 ? ` · le compte 411 porte ${C.money(rsOpen, cur)} de plus : la retenue que tes clients garderont en payant` : '\'''\''}' '' \
+  "'facture ouverte', 'factures ouvertes')}\${dit411}" "'facture ouverte', 'factures ouvertes')}" \
   '« Reste à encaisser » et « Tu dois » disent l'\''écart avec les comptes 411 et 401'
 prouver 'Tu dois sans la retenue gardée (1.388.61)' modules/socle/ecrans/entreprise/app-1.js \
   '${rsAGarderTout > 0.0005 && dettes.length ? `, retenue de ${nb(rsAGarderTout)} déduite` : '\'''\''}' '' \
@@ -34053,7 +34054,7 @@ prouver 'v10 1.390.114 a : l emission ne fige pas le cout' modules/socle/ecrans/
   $'if (doc.type === \'facture\' || doc.type === \'avoir\') C.figerCouts(doc, data, company());' $'if (false) C.figerCouts(doc, data, company());' \
   "$V10AM1"
 prouver 'v10 1.390.114 b : le cout fige suit le cout du jour' modules/socle/moteur/core-1.js \
-  $'      if (c > 0) l.unitCost = round3(c / q);' $'      void c;' \
+  $'      l.unitCost = round3(c / q);\n' $'' \
   "$V10AM2"
 prouver 'v10 1.390.114 c : la ligne hors d echelle se tait' modules/socle/ecrans/entreprise/app-1.js \
   $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e9) r.push(' $'Math.abs((Number(l.qty) || 0) * (Number(l.unitPrice) || 0)) > 1e99) r.push(' \
@@ -34939,11 +34940,11 @@ prouver "v10 1.390.203 : un inventaire futur s'enregistre sans un mot" modules/s
   "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > K.today()" "if (/^\\d{4}-\\d{2}-\\d{2}\$/.test(inv.date) && inv.date > '9999'" \
   "$V10DU1"
 
-V10DV1=$'le bon de commande imprimé accorde ses unités en français, pas en anglais ni les abréviations'
+V10DV1=$'le bon de commande imprimé accorde ses unités, en français comme en anglais, et laisse les abréviations'
 V10DV2=$'« Solder la commande ? » accorde l\'unité et cite la désignation'
 V10DV3=$'une pièce sans ligne remplie le dit, et un achat d\'une destination ne parle pas de « chaque »'
 prouver "v10 1.390.204 : « 12 paquet » sur la pièce imprimée" modules/socle/moteur/core-2.js \
-  "escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
+  "escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))" "escapeHtml(l.unit)" \
   "$V10DV1"
 prouver "v10 1.390.204 : « 8 paquet » dans la question" modules/socle/ecrans/entreprise/app-1.js \
   "\${x.unit ? C.uniteAccordee(x.reste, x.unit) : ''} \${x.label ? \`« \${x.label} »\` : ''}" "\${x.unit || ''} \${x.label || ''}" \
@@ -37908,6 +37909,288 @@ prouver $'V23Z5 — la Saisie exporte le FEC' modules/socle/ecrans/cabinet/app-2
 prouver $'V23Z6 — Échap laisse « Confier à… » ouvert' modules/socle/ecrans/cabinet/app-1.js $'(fermerMenusCd() || fermerMenusFd())) e.preventDefault();' $'false) e.preventDefault();' $'« Confier à… » prend le rôle de la base'
 prouver $'V23Z7 — « déjà déclaré jusqu\'à » est coché d\'office' modules/socle/ecrans/cabinet/app-2.js $'const garde = possibles.includes(avantSel.value) ? avantSel.value : \'\';' $'const garde = possibles[possibles.length - 1] || \'\';' $'demande jusqu\'où le comptable d\'avant a déclaré'
 prouver $'V23Z8 — l\'écran du code parle d\'une entreprise au comptable' web/src/ecrans/CodeCourriel.tsx $'<VitrinePremiereFois {...venue} code />' $'<VitrinePremiereFois code />' $'devant le code reçu par e-mail, la page parle encore de son cabinet'
+
+# 1.390.388 : les mêmes chiffres partout (Y9, Y14, Y17, Y19, Y20, Y21, M38).
+prouver $'V27A — un brouillon né hors de l\'éditeur calcule sans le seuil du jour' modules/socle/moteur/core-1.js \
+  $'|| seuilDuJour(doc);' \
+  $'|| 0;' \
+  $'le brouillon d\'un contrat sous le seuil ne retient rien ; au-dessus, il retient'
+prouver $'V27B — une facture émise sans seuil perd la retenue qu\'elle a scellée' modules/socle/moteur/core-1.js \
+  $'(doc.type === \'facture\' && !doc.number) || doc.type === \'proforma\'' \
+  $'doc.type === \'facture\' || doc.type === \'proforma\'' \
+  $'une pièce émise garde ce qu\'elle a scellé, un avoir se juge sur sa facture'
+prouver $'V27C — la page lit le seuil et ne le donne pas au moteur' web/public/plateforme/pont.js \
+  $'.SkanCore.poserReglesDuJour({ seuilRetenue, tauxFodec });' \
+  $'.SkanCore.poserReglesDuJour({});' \
+  $'(Y9) le brouillon d\'un contrat dit le même net dans la liste, à l\'accueil et à l\'émission'
+prouver $'V27D — la règle arrivée après le premier dessin ne redessine rien' modules/socle/ecrans/entreprise/app-2.js \
+  $'      if (reglesDuDessin() === reglesDessinees) return;\n' \
+  $'      if (reglesDuDessin()) return;\n' \
+  $'(Y9) le brouillon d\'un contrat dit le même net dans la liste, à l\'accueil et à l\'émission'
+prouver $'V27E — la facture d\'un contrat émis seul perd son taux de FODEC' serveur/v10/dossier.ts \
+  $'const fodecLu = sansTauxFodec && r.totaux.fodec !== 0n ?' \
+  $'const fodecLu = sansTauxFodec && r.totaux.fodec === 1n ?' \
+  $'la facture d\'un contrat qui porte la FODEC dit la même somme partout'
+prouver $'V27F — la migration 0288 donne un taux à une pièce sans FODEC' base/migrations/0288_fodec_factures_des_contrats.sql \
+  $'   and coalesce(v.fodec, 0) <> 0\n' \
+  $'' \
+  $'la facture d\'un contrat qui porte la FODEC dit la même somme partout'
+prouver $'V27G — le brouillon d\'un contrat garde l\'ancienne règle d\'arrondi' modules/socle/moteur/core-1.js \
+  $'      calcul: 2, discountRate: rec.discountRate || 0,' \
+  $'      discountRate: rec.discountRate || 0,' \
+  $'(Y9-c) le brouillon de l\'écran et la facture émise seule, au même millime'
+prouver $'V27H — la prévision attend la facture d\'un contrat au délai des réglages' modules/socle/moteur/core-2.js \
+  $'          const due = inv.dueDate;\n' \
+  $'          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
+  $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
+prouver $'V27I — la prévision facture un contrat après sa fin' modules/socle/moteur/core-2.js \
+  $' && !(r.endDate && d > r.endDate); i++) {\n        if (d >= t) {' \
+  $'; i++) {\n        if (d >= t) {' \
+  $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
+prouver $'V27J — le total de la fiche client compte un brouillon' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const comptent = emises.length ? emises : ventes;' \
+  $'    const comptent = ventes;' \
+  $'(M38) le total de la fiche client ne compte que les pièces émises'
+prouver $'V27K — l\'année en cours retire l\'amortissement jusqu\'au 31 décembre' modules/socle/moteur/core-2.js \
+  $'period && period.to > t ? { ...period, to: t } : period' \
+  $'period' \
+  $'le haut de la page, le cumul des mois et la Comptabilité disent le même résultat'
+prouver $'V27L — le coût d\'une vente en euros passe par l\'euro' modules/socle/moteur/core-1.js \
+  $'sign * lineCostBase(l, data, d, company)' \
+  $'sign * toBase(d, c, company)' \
+  $'la marge par client compte le coût en dinars, quel que soit le taux de la facture'
+prouver $'V27M — le 411 oublie ce qu\'on doit aux clients' modules/socle/moteur/core-2.js \
+  $'ecart: round3(retenue - enLeurFaveur)' \
+  $'ecart: retenue' \
+  $'la retenue à venir en plus, le trop-perçu et l\'avoir libre en moins'
+prouver $'V27N — la case du montant payé reste marquée DT sur une dépense en euros' modules/socle/ecrans/entreprise/app-1.js \
+  $'      $(\'#b-ttc-dev\').textContent = cur;\n' \
+  $'' \
+  $'(Y14) une dépense en euros se tape en euros'
+prouver $'V27O — une estimation de salaire n\'a pas de mois' modules/personnel/moteur/core-paie.js \
+  $'bonuses: primesDuMois(employee, t, t), year: an, month: m };' \
+  $'bonuses: primesDuMois(employee, t, t) };' \
+  $'le net estimé de la fiche et la prévision suivent la même règle que le bulletin, au mois du jour'
+prouver $'V27P — un achat copié ou rangé sans l\'éditeur naît sans le seuil' modules/socle/ecrans/entreprise/app-1.js \
+  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr > 0 ?' \
+  $'const seuilDuJourAchat = () => { const sr = Number(bridge.seuilRetenue()) || 0; return sr < 0 ?' \
+  $'(Y9) un achat copié d\'une pièce ancienne prend le seuil du jour'
+
+# 1.390.388 — l'espace du client, au « vous » et dans la langue de sa pièce (E11).
+prouver $'V27Q — la page du client reste en français devant un devis anglais' web/public/espace/espace.js \
+  $'(d.lang || vue.entreprise.defaultLang) === \'en\') ? \'en\' : \'fr\');' \
+  $'(d.lang || vue.entreprise.defaultLang) === \'en\') ? \'fr\' : \'fr\');' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27R — « Aucune pièce émise » au-dessus d\'un devis' web/public/espace/espace.js \
+  $'    const avecListe = vue.pieces.length > 0 || (!seule && !vue.devis.length);' \
+  $'    const avecListe = true;' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27S — le bouton « Voir » d\'un devis une lettre par ligne au téléphone' web/public/espace/espace.css \
+  $'  table.pieces td.s, table.pieces td.g { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }|||  table.pieces td.g button { min-height: 40px; white-space: nowrap; }' \
+  $'  table.pieces td.s { width: auto; padding: 0; text-align: right; overflow-wrap: normal; }|||' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+prouver $'V27T — un serveur en peine tutoie le client' web/public/espace/espace.js \
+  $'(r.status === 429 ? L.trop : r.status >= 500 || langue === \'en\' || typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
+  $'(typeof lu.motif !== \'string\' ? sinon : lu.motif);' \
+  $'un lien mort, un lien coupé et un serveur en peine parlent au client, dans sa langue'
+prouver $'V27U — l\'espace du client dit « ton lien »' web/public/espace/mots.js \
+  $'incompletSuite: \'Ouvrez-le tel qu\\\'il vous a été envoyé, en entier.\'' \
+  $'incompletSuite: \'Ouvre-le tel que tu l\\\'as reçu, en entier.\'' \
+  $'les mots français et anglais ont les mêmes clés, et aucun mot français ne tutoie'
+prouver $'V27V — une pièce en anglais garde son titre français' modules/socle/moteur/core-1.js \
+  $'    return (lang === \'en\' ? I18N.en[type] : TITLES[type]) || \'Document\';' \
+  $'    return TITLES[type] || \'Document\';' \
+  $'le lien d\'un devis se lit au « vous », en anglais quand le devis est en anglais, et le compte mêlé en français'
+
+# 1.390.388 — le lien montre la pièce comme elle s'imprime, et le devis dès que son message est parti (Y6-b, Y7).
+prouver $'V27W — l\'espace du client recalcule la facture sans sa règle d\'arrondi' serveur/ventes/espace.ts \
+  $'  \'calcul\', \'bonsLivraison\',\n' \
+  $'  \'bonsLivraison\',\n' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27X — l\'allure choisie ne suit pas la pièce chez le client' serveur/ventes/espace.ts \
+  $'  \'modeleFacture\', \'policeFacture\', \'logoPosition\', \'logoPorteNom\', \'masquerColonneRemise\',\n' \
+  $'' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27Y — un numéro fiscal étranger devient « MF / CIN » chez le client' serveur/ventes/espace.ts \
+  $'\'phone\', \'contact\', \'currency\'] as const;' \
+  $'\'phone\', \'contact\'] as const;' \
+  $'une pièce réduite à ce qu\'elle imprime s\'imprime exactement comme la pièce entière'
+prouver $'V27Z — le devis de l\'e-mail parti dit « pas encore envoyée »' base/migrations/0289_devis_par_un_envoi.sql \
+  $'       or (l.piece_v10 = d.cle and l.canal is not null\n' \
+  $'       or (false\n' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+prouver $'V28A — un devis repris en brouillon se lit chez le client pendant qu\'on le retouche' base/migrations/0289_devis_par_un_envoi.sql \
+  $'then jsonb_array_length(d.contenu -> \'emails\') else 0 end = 0))' \
+  $'then 0 else 0 end = 0))' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+prouver $'V28B — « Vu » compte une page qui n\'a rien montré' base/migrations/0289_devis_par_un_envoi.sql \
+  $'  if l.piece_v10 is null or v_pieces <> \'[]\'::jsonb or v_devis <> \'[]\'::jsonb then' \
+  $'  if true then' \
+  $'le devis par son lien : un devis de CE client, à part des factures, en brouillon seulement par l\'envoi qui le porte ; il ne compte pas dans ce que le client doit'
+
+# 1.390.388 — une pièce pour un client à l'étranger : la ville, le pays, les mots anglais (Y1, Y8).
+prouver $'V28C — la ville de la fiche ne s\'imprime pas' modules/socle/moteur/core-2.js \
+  $'        ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : \'\'}' \
+  $'        ${cl.address ? `<div class="addr">${nl2br(cl.address)}</div>` : \'\'}' \
+  $'la pièce et le fichier El Fatoora la disent ; un client étranger attend le code de son pays'
+prouver $'V28D — la ville déjà dans l\'adresse s\'imprime deux fois' modules/socle/moteur/core-2.js \
+  $'    if (ville && !(y(ville) && adresse.includes(codeVille))) {' \
+  $'    if (ville) {' \
+  $'l\'adresse, puis la ville et le pays, chacun une seule fois'
+prouver $'V28E — le code postal d\'un tableur reste seul sur sa ligne' modules/socle/moteur/core-2.js \
+  $'      adresse += (adresse ? (code ? \' \' : \'\\n\') : \'\') + ville;' \
+  $'      adresse += (adresse ? \'\\n\' : \'\') + ville;' \
+  $'un tableur de clients range la ville et le pays dans leurs cases, et la pièce les remet dans l\'ordre'
+prouver $'V28F — le fichier El Fatoora écrit une adresse sans la ville' web/public/v10/teif.js \
+  $'        adresse(C.adresseImprimee(cl))])]);' \
+  $'        adresse(cl.address)])]);' \
+  $'la pièce et le fichier El Fatoora la disent ; un client étranger attend le code de son pays'
+prouver $'V28G — l\'unité d\'une pièce anglaise reste en français' modules/socle/moteur/core-2.js \
+  $'lang === \'en\' ? uniteAnglaise(l.qty, l.unit) :' \
+  $'lang === \'en\' ? l.unit :' \
+  $'ses unités, son cours, son pied et son slogan'
+prouver $'V28H — un document anglais écrit « DT »' modules/socle/moteur/core-1.js \
+  $'(lang === \'en\' && currency === \'DT\' ? \'TND\' : currency)' \
+  $'(lang === \'en\' && currency === \'jamais\' ? \'TND\' : currency)' \
+  $'le total en dinars, l\'avoir et le relevé aussi'
+prouver $'V28I — le pied en anglais jamais imprimé' modules/socle/moteur/core-2.js \
+  $'enAnglais(company.footerEn, company.footer)' \
+  $'company.footer' \
+  $'(Y1, Y8) la ville et le pays tapés sur la fiche s\'impriment, le slogan et le pied anglais aussi'
+
+# 1.390.388 — le devis en vente à l'exportation, et ce qui l'en sort (Y10).
+prouver $'V28J — la facture d\'un devis d\'export retrouve son timbre' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (quote.export === true && !lines.some(l => l.noDiscount && Number(l.vatRate) > 0)) inv.export = true;\n' \
+  $'' \
+  $'(Y10) un devis en euros passe en vente à l\'exportation, et sa facture comme son acompte le restent'
+prouver $'V28K — la question de l\'export ne se pose pas sur un devis' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();' \
+  $'    const exportPossible = () => isInv && !acompteTaxe();' \
+  $'(Y10) un devis en euros passe en vente à l\'exportation, et sa facture comme son acompte le restent'
+prouver $'V28L — l\'export proposé sur un devis dont l\'acompte porte la TVA' modules/socle/ecrans/entreprise/app-1.js \
+  $'    const exportPossible = () => (isInv || isQ || isProforma) && !acompteTaxe();' \
+  $'    const exportPossible = () => (isInv || isQ || isProforma);' \
+  $'(Y10) un acompte déjà facturé avec sa TVA garde le devis comme il est, et l\'écran dit pourquoi'
+prouver $'V28M — un devis d\'export repassé à un client de Tunis reste sans TVA' modules/socle/ecrans/entreprise/app-1.js \
+  $'    if (C.normCurrency(devise) === C.normCurrency(company().currency)) quitterExport(doc);\n' \
+  $'' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+prouver $'V28N — l\'avoir d\'une facture d\'export perd sa mention' modules/socle/ecrans/entreprise/app-1.js \
+  $'      calcul: inv.calcul, export: inv.export === true ? true : undefined\n' \
+  $'      calcul: inv.calcul\n' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+prouver $'V28O — le contrat tiré d\'une facture d\'export reprend le timbre' modules/socle/ecrans/entreprise/app-1.js \
+  $' exchangeRate: doc.exchangeRate || \'\', ...(doc.export === true ? { export: true } : {}) };' \
+  $' exchangeRate: doc.exchangeRate || \'\' };' \
+  $'(Y10) un client d\'ici, ou la case décochée, rend la TVA ; un avoir et un contrat gardent l\'exportation'
+
+# 1.390.388 — les droits du jour, pendant que la page est ouverte (Y18).
+prouver $'V28P — un refus du serveur ne relit pas les droits' web/public/plateforme/pont.js \
+  $'if (r.status === 403 || r.status === 404) window.dispatchEvent(new CustomEvent(\'skanfact-refus\', { detail: methode }));' \
+  $'' \
+  $'au premier refus, la page se vide, le dit et se relit ; le chiffre refusé et la paie n\'y sont plus'
+prouver $'V28Q — la relecture de la page ne regarde pas les droits' web/public/plateforme/pont.js \
+  $'if (r) window.dispatchEvent(new CustomEvent(\'skanfact-relu\', { detail: r.droits }));' \
+  $'' \
+  $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
+prouver $'V28R — un rôle ajouté recharge la page en plein travail' modules/socle/pont/entreprise.js \
+  $'avant.some((r) => !maintenant.includes(r))' \
+  $'avant.join() !== maintenant.join()' \
+  $'sans rien faire, la relecture de la page suffit ; un rôle en plus ne coupe personne'
+prouver $'V28S — sortie de l\'entreprise, la page reste' modules/socle/pont/entreprise.js \
+  $'      if ([403, 404].includes(/** @type {any} */ (x).statut)) fermer({ sorti: true });\n' \
+  $'' \
+  $'sortie de l\'entreprise, la personne revient à l\'entrée ; une coupure du réseau ne ferme rien'
+
+# 1.390.388 — la facture émise seule attend son envoi (Y26), l'avoir (Y13), ce que les offres promettent (Y23).
+prouver $'V28T — la facture émise seule ne prévient personne' modules/socle/moteur/core-2.js \
+  $'    if (seules.length) {\n' \
+  $'    if (false) {\n' \
+  $'le contrat l\'a émise, personne ne l\'a envoyée : « À faire » la nomme et y mène'
+prouver $'V28U — une facture émise à la main se dit émise toute seule' modules/socle/moteur/core-2.js \
+  $'d.recurringId && /^contrat-/.test(String(d.id))\n' \
+  $'true\n' \
+  $'un envoi, un paiement, un avoir, « déjà remise » ou deux mois la retirent ; un brouillon et une facture émise à la main n\'y sont pas'
+prouver $'V28V — la page d\'une facture émise seule ne propose pas de l\'envoyer' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (locked && isInv && stored && C.facturesSeulesAEnvoyer(data, company()).some(d => d.id === stored.id)) {' \
+  $'      if (false) {' \
+  $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
+prouver $'V28W — un avoir « part à El Fatoora » en s\'émettant' modules/socle/ecrans/entreprise/app-1.js \
+  $' : \'SkanFact donne le numéro ; l\\\'avoir ne se modifie plus.\';' \
+  $' : \'L\\\'avoir prend son numéro et part à El Fatoora.\';' \
+  $'l\'accueil la nomme, sa page propose de l\'envoyer, et « déjà remise » la range'
+prouver $'V28X — l\'offre coche une fonction à venir' web/public/plateforme/abonnement.js \
+  $'      ...(plusTard(\'efacture\') ? ' \
+  $'      ...(false ? ' \
+  $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
+prouver $'V28Y — le total d\'une offre se tait tant que SkanFact n\'est pas désignée' serveur/abonnement/routes.ts \
+  $'          return { ...lu, net: net(null),' \
+  $'          return { ...lu, ...(societe ? { net: net(null) } : {}),' \
+  $'« à venir » sur la facture électronique et le paiement en ligne tant qu\'ils ne sont pas ouverts, et le total avant le bouton'
+prouver $'V28Z — la remise reste hors du total' serveur/abonnement/factures.ts \
+  $'jour, jour, prixHt, societe, remise });' \
+  $'jour, jour, prixHt, societe });' \
+  $'(Y23) sans l\'entreprise SkanFact désignée, le total se compte aux taux ordinaires d\'une entreprise'
+
+# 1.390.388 — des phrases qui disent vrai : l'aperçu du modèle (Y2 à Y5), payer sans lire les comptes (Y16), la pièce en partie (Y25).
+prouver $'V28ZA — l\'aperçu du modèle reste dans la langue enregistrée' modules/socle/ecrans/entreprise/app-1.js \
+  $'    doc.lang = co.defaultLang === \'en\' ? \'en\' : \'fr\'; doc.currency = C.normCurrency(co.currency);\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZB — « Voir en grand » plus étroit que l\'aperçu de la page' modules/socle/styles/reglages.css \
+  $'.modal:has(#rg-apercu-grand) { width: min(920px, 100%); max-width: 100%; }\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZC — les titres d\'un tableau des Réglages restent collés sur ses lignes' modules/socle/styles/reglages.css \
+  $'#view .rg table.list thead th { position: static; }\n' \
+  $'' \
+  $'(Y2 à Y5) l\'aperçu du modèle parle la langue choisie avant d\'enregistrer, s\'ouvre plus grand, et les titres ne se posent pas sur les lignes'
+prouver $'V28ZD — « Aucun compte de banque n\'est créé » à qui ne lit pas les comptes' modules/personnel/ecrans/entreprise/paie.js \
+  $'        if (!comptes.length && comptesCaches()) motifs.push(' \
+  $'        if (false) motifs.push(' \
+  $'(Y16) qui n\'a que la paie lit que l\'argent sort du compte par défaut, pas qu\'aucun compte n\'existe'
+prouver $'V28ZE — une pièce envoyée en partie ferme la demande du cabinet' web/public/plateforme/messagerie.js \
+  $'          const repondA = partiel ? null : m && m.id;' \
+  $'          const repondA = m && m.id;' \
+  $'(Y25) une pièce envoyée en partie laisse la demande du cabinet ouverte ; sous son propre envoi, la phrase ne présume pas un achat'
+
+# 1.390.388 — le catalogue et le taux de change (Y11, Y12).
+prouver $'V28ZF — la ligne posée avant le taux reste sans prix' modules/socle/ecrans/entreprise/app-1.js \
+  $'          }, { label: \'Devise et taux\', onClose: servirPrixDuTaux });' \
+  $'          }, { label: \'Devise et taux\' });' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZG — le taux change un prix déjà posé ou tapé' modules/socle/ecrans/entreprise/app-1.js \
+  $' && !l.prixManuel && (l.unitPrice === \'\' || l.unitPrice == null) ? data.catalog.find(' \
+  $' ? data.catalog.find(' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZH — le dernier taux se pose tout seul' modules/socle/ecrans/entreprise/app-1.js \
+  $'            if (reprendre) reprendre.onclick = () => {' \
+  $'            if (reprendre) mettre(\'exchangeRate\', tx.value = tauxLu(vieuxTaux.exchangeRate)); if (reprendre) reprendre.onclick = () => {' \
+  $'(Y12) le devis en euros : la ligne posée sans taux prend son prix quand la bulle se ferme, sans déranger le prix tapé ni le curseur'
+prouver $'V28ZI — une commande en euros recopie le coût en dinars' modules/socle/ecrans/entreprise/app-1.js \
+  $'return v ? C.prixDuCatalogue(v, o, company()) : 0; };' \
+  $'return v; };' \
+  $'(Y12) l\'achat et la commande fournisseur en euros : le coût en dinars se convertit, il ne se recopie pas'
+prouver $'V28ZJ — un contrat ne propose pas le catalogue' modules/socle/ecrans/entreprise/app-1.js \
+  $'          $$(\'tr:not(.rl-titre) input[data-k=label]\', body).forEach(el => suggererCatalogue(el, {' \
+  $'          [].forEach(el => suggererCatalogue(el, {' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZK — le contrat oublie la liste de prix de son client' modules/socle/ecrans/entreprise/app-1.js \
+  $'C.prixArticlePour(data, it, clientVu, formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'C.prixArticlePour(data, it, \'\', formValues($(\'#rf\', root)).nextDate || C.today(), qte)' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZL — l\'export décoché laisse les lignes du contrat à 0 %' modules/socle/ecrans/entreprise/app-1.js \
+  $'          else quitterExport(r);\n' \
+  $'          else r.export = false;\n' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZM — un article à numéros de série dans un contrat émis seul, sans un mot' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (neuf) z.scrollIntoView({ block: \'nearest\' });' \
+  $'          if (neuf) z.hidden = true;' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
+prouver $'V28ZN — le catalogue d\'un contrat coupé par sa fenêtre' web/public/v10/style.css \
+  $'.modal:not(.defile):has(.sugg-pop:not([hidden])) { overflow: visible; }\n' \
+  $'' \
+  $'(Y11) un contrat propose le catalogue au prix de son client, garde l\'article, et dit ce qu\'une facture émise seule ne choisira pas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.

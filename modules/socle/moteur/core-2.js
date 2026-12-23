@@ -1357,10 +1357,12 @@
     // Ce qui revient tout seul : les contrats récurrents déjà programmés.
     (data.recurring || []).filter(r => r.active !== false).forEach(r => {
       let d = r.nextDate;
-      for (let i = 0; i < 24 && d && d <= horizon; i++) {
+      // (1.390.388) Jusqu'à la fin du contrat s'il en a une, et à l'échéance que SA facture portera (`echeancePour` : le délai
+      // de la fiche du client) : l'hôtel à soixante jours était attendu à trente.
+      for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {
         if (d >= t) {
           const inv = buildRecurringInvoice(r, d, company, (data.clients || []).find(c => c.id === r.clientId));
-          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));
+          const due = inv.dueDate;
           // `toBase`, comme la branche des factures clients dix-neuf lignes plus haut : un contrat
           // porte sa devise et `buildRecurringInvoice` la reporte sur chaque facture. Sans la
           // conversion, un abonnement de 800 € entrait dans la prévision pour 800 DT — la courbe
@@ -2252,7 +2254,9 @@
   // Résultat simple de la période : ce que tu as facturé moins ce que tu as dépensé, hors taxes.
   // Ce n'est PAS le résultat comptable : il manque les amortissements, les stocks, les salaires et
   // les provisions. À VÉRIFIER avec le comptable — c'est un ordre de grandeur, pas un bilan.
-  function simpleResult(data, company, period) {
+  // (1.390.388) L'amortissement s'arrête à AUJOURD'HUI, jour par jour, comme tout le reste du résultat : l'année en cours en
+  // retirait déjà les huit mois à venir (18 940,138 en haut des Marges, 19 873,471 au cumul du mois, plus bas).
+  function simpleResult(data, company, period, todayIso) {
     const sales = salesJournal(data, company, period);
     const buys = purchaseJournal(data, company, period);
     const produits = round3(sales.reduce((s, r) => s + r.ht, 0));
@@ -2286,7 +2290,8 @@
       .reduce((s2, e) => s2 + e.debit - e.credit, 0));
     // L'achat d'une immobilisation n'est pas une charge, mais son AMORTISSEMENT en est une : sans lui,
     // le résultat de l'année d'un gros investissement serait artificiellement bon (3.5.0).
-    const depreciation = depreciationFor(data, period);
+    const t = todayIso || today();
+    const depreciation = depreciationFor(data, period && period.to > t ? { ...period, to: t } : period);
     // La paie n'est pas un achat : elle a sa propre page, mais c'est bien une charge de la période,
     // et la plus lourde de toutes dès qu'il y a un salarié (5.0.0). On compte le COÛT EMPLOYEUR.
     const payroll = payrollCost(data, period);
@@ -4697,6 +4702,20 @@
   // devise, le relevé est dans cette devise ; quand elles en mêlent plusieurs, il reste dans celle de
   // la société et chaque pièce étrangère rappelle son montant d'origine. Sans `natif` (la fiche, le
   // menu), tout reste en devise de la société — c'est là qu'on additionne.
+  // (1.390.388) Ce que les factures et avoirs émis laissent au compte 411, morceau par morceau : le reste à encaisser (le net),
+  // plus la retenue que les clients garderont en payant, moins ce qu'on leur doit (trop-perçus, avoirs libres). Un trop-perçu
+  // oublié faisait annoncer 194,593 DT de plus au 411 quand la balance en portait 191,599.
+  function compteClients(data, company) {
+    let ouvert = 0, enLeurFaveur = 0, retenue = 0;
+    (data.documents || []).forEach(d => {
+      if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
+      retenue = round3(retenue + retenueASubir(d, data, company));
+      const reste = d.type === 'facture' ? invoiceBalance(d, data, company).remaining : d.creditOf ? 0 : -computeTotals(d, company).netToPay;
+      const enBase = round3(toBase(d, reste, company));
+      if (enBase > 0) ouvert = round3(ouvert + enBase); else enLeurFaveur = round3(enLeurFaveur - enBase);
+    });
+    return { ouvert, retenue, enLeurFaveur, ecart: round3(retenue - enLeurFaveur), solde: round3(ouvert + retenue - enLeurFaveur) };
+  }
   function releveClient(data, clientId, company, opts) {
     opts = opts || {};
     const t = opts.date || today();
@@ -4864,7 +4883,7 @@
   <h1>${W.titre}</h1>
   <p class="asof">${W.asof} ${dt(r.date)}${opts.stampText ? ' — ' + escapeHtml(opts.stampText) : ''}</p>
   <div class="who"><b>${escapeHtml(c.name || '')}</b>${c.matricule ? `<br>${W.mf} : ${escapeHtml(matriculeLisible(c.matricule))}` : ''}
-    ${c.address ? '<br>' + escapeHtml(c.address).replace(/\n/g, '<br>') : ''}</div>
+    ${adresseImprimee(c) ? '<br>' + escapeHtml(adresseImprimee(c)).replace(/\n/g, '<br>') : ''}</div>
   ${r.lignes.length ? `<table class="l">
     <thead><tr><th>${W.date}</th><th>${W.piece}</th><th>${W.objet}</th><th>${W.echeance}</th><th class="n">${W.montant}</th><th class="n">${W.regle}</th><th class="n">${W.reste}</th></tr></thead>
     <tbody>
@@ -4877,11 +4896,11 @@
         <td class="n">${l.regle ? fmt(l.regle) : '—'}</td>
         <td class="n">${fmt(l.reste)}</td></tr>`).join('')}
       ${/* Un compte qui penche en faveur du client le DIT (10.14.0) : « Total dû : −505,560 » se lit
-         comme une faute de frappe, et c'est le client qui la lit. */''}<tr class="tot"><td colspan="6">${r.total < -0.0005 ? W.faveur : W.total} ${dt(r.date)}</td><td class="n">${fmt(Math.abs(r.total))} ${escapeHtml(cur)}</td></tr>
+         comme une faute de frappe, et c'est le client qui la lit. */''}<tr class="tot"><td colspan="6">${r.total < -0.0005 ? W.faveur : W.total} ${dt(r.date)}</td><td class="n">${fmt(Math.abs(r.total))} ${escapeHtml(deviseEcrite(cur, lang))}</td></tr>
     </tbody></table>
   ${r.total < -0.0005 ? '' : `<div class="recap">
-    <div><div class="k">${W.echu}</div><div class="v">${fmt(r.echu)} ${escapeHtml(cur)}</div></div>
-    <div><div class="k">${W.aVenir}</div><div class="v">${fmt(r.aVenir)} ${escapeHtml(cur)}</div></div>
+    <div><div class="k">${W.echu}</div><div class="v">${fmt(r.echu)} ${escapeHtml(deviseEcrite(cur, lang))}</div></div>
+    <div><div class="k">${W.aVenir}</div><div class="v">${fmt(r.aVenir)} ${escapeHtml(deviseEcrite(cur, lang))}</div></div>
   </div>`}`
     : `<p>${W.solde}</p>`}
   ${r.total > 0.0005 && company.rib ? `<p class="pay">${W.virement} <b>${lignesDuCompte(company, lang === 'en' || normCurrency(cur) !== normCurrency(company.currency || 'DT'), '').map(([k, v]) => escapeHtml([k, v].filter(x => x && x !== 'RIB').join(' '))).join(' · ')}</b>${company.bank ? ' — ' + escapeHtml(company.bank) : ''}</p>` : ''}
@@ -5199,6 +5218,16 @@
 
   // Le panneau « À faire » de l'accueil. Renvoie des groupes ordonnés du plus urgent au moins urgent.
   // Chaque groupe : { id, level (danger|warn|info), label, detail, count, amount, route, docs }
+  // (1.390.388, Y26) Les factures qu'un contrat a émises SEULES et que le client n'a pas encore reçues. Le serveur les numérote à
+  // leur date (leur identifiant dit le contrat, serveur/v10/contrats.ts), il ne les envoie pas : rien ne le disait, et
+  // l'échéance courait. Un envoi noté, un paiement, un avoir ou « Je l'ai déjà remise » la retire ; après deux mois, c'est une
+  // relance, plus un envoi oublié.
+  function facturesSeulesAEnvoyer(data, company, todayIso) {
+    const t = todayIso || today();
+    return (data.documents || []).filter(d => d.type === 'facture' && d.number && d.recurringId && /^contrat-/.test(String(d.id))
+      && d.status !== 'annulée' && !d.remiseLe && !(d.emails || []).length && !(d.payments || []).length && daysBetween(d.date, t) <= 60
+      && invoiceBalance(d, data, company).remaining > 0.0005).sort((a, b) => a.date.localeCompare(b.date) || a.number.localeCompare(b.number));
+  }
   function todoList(data, company, todayIso, opts) {
     const t = todayIso || today();
     const out = [];
@@ -5266,6 +5295,16 @@
       });
     }
 
+    const seules = facturesSeulesAEnvoyer(data, company, t);
+    if (seules.length) {
+      const nom = d => ((data.clients || []).find(c => c.id === d.clientId) || {}).name || 'le client';
+      out.push({
+        id: 'emises-seules', level: 'warn', label: seules.length > 1 ? `${seules.length} factures émises toutes seules, à envoyer` : '1 facture émise toute seule, à envoyer',
+        detail: seules.length > 1 ? `${seules.slice(0, 3).map(d => `${d.number} (${nom(d)})`).join(', ')}${seules.length > 3 ? '…' : ''} : tes contrats les ont émises, tes clients ne les ont pas encore reçues.`
+          : `${seules[0].number} pour ${nom(seules[0])}, émise le ${fmtDate(seules[0].date)} par son contrat : il ne l'a pas encore reçue.`,
+        count: seules.length, route: `#/doc/${seules[0].id}`, docs: seules
+      });
+    }
     const due = dueRecurrences(data, t);
     if (due.length) out.push({
       id: 'contrats', level: 'warn', label: `${due.length} facture${due.length > 1 ? 's' : ''} de contrat à générer`,
@@ -5674,6 +5713,29 @@
   // huit : la forme seule suffit à ne pas les confondre, même sur une fiche en dinars. « CIN… » et « PASS… » ne sont pas un pays.
   function numeroFiscalEtranger(v) { const c = mfCompact(v); return /^[A-Z]{2}[0-9A-Z]{4,}$/.test(c) && /\d/.test(c) && !/^(CIN|PASS)/.test(c); }
   function matriculeLisible(v) { const c = mfCompact(v); return MF_FORME.test(c) ? `${c.slice(0, 8)}/${c[8]}/${c[9]}/${c.slice(10)}` : String(v == null ? '' : v).trim(); }
+  // (1.390.388, Y1) L'adresse d'un client ou d'un fournisseur telle qu'elle s'imprime : la case « Adresse », puis la ville et le
+  // pays de leurs cases, s'ils n'y sont pas déjà (beaucoup écrivent « 1000 Tunis » dans l'adresse ET « Tunis » dans la ville).
+  // Un code postal au bout de l'adresse prend la ville sur sa ligne : l'import d'un tableur les range ainsi. La Tunisie ne
+  // s'écrit pas. UNE fonction pour la pièce, le relevé, l'attestation, le fichier El Fatoora et la copie scellée du serveur.
+  function paysEtranger(fiche) {
+    const p = String((fiche || {}).country || '').trim();
+    return /^(tunisie|tunisia|tn|tun)?$/.test(plier(p).trim()) ? '' : p;
+  }
+  function adresseImprimee(fiche) {
+    const f = fiche || {}, ville = String(f.city || '').trim(), pays = paysEtranger(f);
+    let adresse = String(f.address || '').trim();
+    const cp = /\b\d{4,5}\b/, cle = t => plier(t).replace(cp, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    // Un morceau de l'adresse EST ce mot (« Tunis », « 1000 Tunis »), ou la ligne finit par lui après son code postal. « 12
+    // avenue de Sfax » ne dit pas Sfax.
+    const y = mot => adresse.split(/[\n,;]|\s-\s/).some(m => cle(m) === cle(mot) || (cp.test(m) && cle(m.slice(m.search(cp))) === cle(mot)));
+    const codeVille = (cp.exec(ville) || [''])[0];
+    if (ville && !(y(ville) && adresse.includes(codeVille))) {
+      const code = /(^|[\s,;])([A-Za-z]{1,2}-)?\d{4,5}$/.test(adresse) && !codeVille;
+      adresse += (adresse ? (code ? ' ' : '\n') : '') + ville;
+    }
+    if (pays && !y(pays)) adresse += (adresse ? '\n' : '') + pays;
+    return adresse;
+  }
   function companyGaps(company) {
     const c = company || {};
     const out = [];
@@ -6259,7 +6321,7 @@
           <div class="lbl">${escapeHtml(l.label)}${fodecPartielle && l.fodec === true ? ' <span class="dim">· FODEC</span>' : ''}</div>
           ${l.description ? `<div class="desc">${nl2br(l.description)}</div>` : ''}${remiseDesLignes && remiseCachee && Number(l.discount) > 0 ? `<div class="desc">${L.lineDiscount} ${pct(Number(l.discount))}${pc}</div>` : ''}
         </td>
-        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? l.unit : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
+        <td class="r num">${escapeHtml(String(l.qty).replace('.', lang === 'en' ? '.' : ','))}${l.unit ? `<span class="unit"> ${escapeHtml(lang === 'en' ? uniteAnglaise(l.qty, l.unit) : uniteAccordee(l.qty, l.unit))}</span>` : ''}</td>
         ${noPrices ? '' : `<td class="r num">${fmtPu(l.unitPrice)}</td>
         ${remiseLigne ? `<td class="r num dim">${Number(l.discount) > 0 ? pct(Number(l.discount)) + '%' : '—'}</td>` : ''}
         ${showVat ? `<td class="r num dim">${l.vatRate}${pc}</td>` : ''}
@@ -6313,7 +6375,7 @@
     ];
     // 10.12.0 — le taux s'écrivait à la française (« 3,350 DT ») au milieu d'un document anglais qui
     // écrit « 1,200.00 » : c'était le seul montant du modèle à oublier la langue de la pièce.
-    if (foreign) metaItems.push([L.rate, `1 ${cur} = ${money(doc.exchangeRate, company.currency, null, lang)}`]);
+    if (foreign) metaItems.push([L.rate, `1 ${deviseEcrite(cur, lang)} = ${money(doc.exchangeRate, company.currency, null, lang)}`]);
     const meta = metaItems.filter(Boolean).map(([k, v, sous]) => `<div class="chip"><span class="ck">${escapeHtml(k)}</span><span class="cv">${escapeHtml(v)}</span>${sous ? `<span class="cs">${escapeHtml(sous)}</span>` : ''}</div>`).join('');
 
     // Sans TVA, la mention légale prend la PLACE de la ligne de TVA, là où le lecteur la cherche.
@@ -6329,9 +6391,11 @@
 
     const contact = [company.phone, company.email, company.website].filter(Boolean).map(escapeHtml).join('<br>');
     // (issue 15 V-10) Un client à l'étranger a un numéro fiscal, pas un « MF / CIN » : il s'écrit tel quel.
-    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? ((cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT') && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
+    const clientContact = [cl.contact ? escapeHtml(cl.contact) : '', cl.matricule ? (((paysEtranger(cl) || (cl.currency && normCurrency(cl.currency) !== normCurrency(company.currency || 'DT'))) && !matriculeBienForme(cl.matricule)) || numeroFiscalEtranger(cl.matricule) ? L.taxId : L.mfCin) + ' ' + escapeHtml(matriculeLisible(cl.matricule)) : '', cl.phone ? escapeHtml(cl.phone) : '', cl.email ? escapeHtml(cl.email) : ''].filter(Boolean).join('<br>');
     // Pied de page légal : le texte libre s'il est rempli, sinon composé du nom et du matricule
-    const footerBase = company.footer || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
+    // (1.390.388, Y8) Le slogan et le pied ont leur version anglaise ; vide, celle des pièces en français s'imprime.
+    const enAnglais = (en, fr) => (lang === 'en' && String(en || '').trim()) || fr;
+    const footerBase = enAnglais(company.footerEn, company.footer) || [company.name, company.matricule ? (lang === 'en' ? 'Tax ID ' : 'Matricule fiscal ') + matriculeLisible(company.matricule) : ''].filter(Boolean).join(' — ');
     // (1.387.74, issue 15 V-16) « Capital 1 000 DT » se coupait en deux lignes au pied : ses espaces ne se coupent plus.
     const legal = [footerBase, company.rc ? 'RC ' + company.rc : '', company.capital ? ((lang === 'en' ? 'Share capital ' : 'Capital ') + capitalAffiche(company.capital, company.currency, lang)).replace(/ /g, '\u00a0') : ''].filter(Boolean).join(' — ');
     const grandLabel = isInvoice || isProforma ? L.netToPay : isCredit ? L.creditAmount : L.totalTTC;
@@ -6551,7 +6615,7 @@
       <div class="brand">
         ${company.logo && logoPos === 'gauche' ? `<img class="logo" src="${company.logo}" alt="">` : ''}
         <div class="name">${escapeHtml(company.name)}</div>
-        ${company.tagline ? `<div class="tag">${escapeHtml(company.tagline)}</div>` : ''}
+        ${enAnglais(company.taglineEn, company.tagline) ? `<div class="tag">${escapeHtml(enAnglais(company.taglineEn, company.tagline))}</div>` : ''}
         <div class="addr">${[company.address ? nl2br(company.address) : '', String(company.matricule || '').trim() ? `${L.mf} ${escapeHtml(matriculeLisible(company.matricule))}` : '', contact].filter(Boolean).join('<br>')}</div>
       </div>
       <div class="title">
@@ -6568,7 +6632,7 @@
       <div class="party">
         <span class="k">${isSupplierOrder ? L.supplier : isInvoice || isProforma ? L.billedTo : isCredit || isDelivery || isContract ? L.client : L.preparedFor}</span>
         <div class="pname">${escapeHtml(cl.name || '')}</div>
-        ${cl.address ? `<div class="addr">${nl2br(cl.address)}</div>` : ''}
+        ${adresseImprimee(cl) ? `<div class="addr">${nl2br(adresseImprimee(cl))}</div>` : ''}
         ${clientContact ? `<div class="more">${clientContact}</div>` : ''}
       </div>
       ${doc.subject ? `<div class="party"><span class="k">${L.subject}</span><div class="pname" style="font-weight:600;font-size:10.5pt">${escapeHtml(doc.subject)}</div></div>` : ''}
@@ -6619,12 +6683,12 @@
         <table class="totals">
           <tr><td>${L.subtotal}</td><td class="r num">${fmt(t.totalHT)}</td></tr>
           ${t.discount ? `<tr><td>${L.discount} ${pct(t.discountRate)}${pc}${t.discountPartiel ? ` <span class="dim">${L.on} ${fmt(t.discountBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.discount)}</td></tr><tr><td>${L.netHT}</td><td class="r num">${fmt(t.netHT)}</td></tr>` : ''}
-          ${t.fodec ? `<tr><td>FODEC ${pct(Number(doc.fodecRate) || 0)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
+          ${t.fodec ? `<tr><td>FODEC ${pct(t.fodecRate)}${pc}${t.fodecBase ? ` <span class="dim">${L.on} ${fmt(t.fodecBase)}</span>` : ''}</td><td class="r num">${fmt(t.fodec)}</td></tr>` : ''}
           ${vatRows}
           ${t.stamp ? `<tr><td>${L.stamp}</td><td class="r num">${fmt(t.stamp)}</td></tr>` : ''}
           ${t.withholding ? `<tr class="sub"><td>${L.totalTTC}</td><td class="r num">${fmt(t.totalTTC)}</td></tr><tr><td>${L.withholding} ${pct(t.withholdingRate)}${pc}${t.withholdingBase ? ` <span class="dim">${L.on} ${fmt(t.withholdingBase)}</span>` : ''}</td><td class="r num">− ${fmt(t.withholding)}</td></tr>` : ''}
         </table>
-        <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(cur)}</small></span></div>
+        <div class="grand"><span class="gl">${grandLabel}</span><span class="gv num">${fmt(grandValue)}<small>${escapeHtml(deviseEcrite(cur, lang))}</small></span></div>
         ${showWords ? `<div class="words">${wordsIntro} <strong>${escapeHtml(amountToWords(grandValue, cur, lang).toLowerCase())}</strong>.</div>` : ''}
       </div>`}
     </div>
@@ -6897,6 +6961,16 @@
         : /al$/.test(p) && !/^(bal|cal|carnaval|chacal|festival|récital|régal|cérémonial|choral|narval|pal)$/.test(p) ? p.slice(0, -2) + 'aux'
           : p + 's';
     return u.split('-').map(pluriel).join('-');
+  }
+  // (1.390.388, Y8) L'unité d'une ligne dans un document en anglais : celles de la liste, et leur mot entier. Elle se garde en
+  // français dans le dossier (les listes, le fichier El Fatoora) ; une unité qu'on ne connaît pas s'imprime telle qu'écrite.
+  const UNITES_EN = { u: 'unit', unite: 'unit', heure: 'hour', j: 'day', jour: 'day', 'demi-journee': 'half day', semaine: 'week', mois: 'month', an: 'year', annee: 'year',
+    forfait: 'flat fee', intervention: 'service call', licence: 'licence', abonnement: 'subscription', poste: 'workstation', lot: 'lot', personne: 'person', seance: 'session',
+    piece: 'piece', carton: 'carton', paquet: 'pack', sac: 'bag', boite: 'box', bouteille: 'bottle', ml: 'linear m', page: 'page' };
+  function uniteAnglaise(n, unite) {
+    const u = String(unite == null ? '' : unite).trim(), cle = plier(u), mot = UNITES_EN[cle] || UNITES_EN[cle.replace(/s$/, '')];
+    if (!mot || Number(n) === 1 || / m$/.test(mot)) return mot || u;
+    return mot === 'person' ? 'people' : mot === 'box' ? 'boxes' : mot + 's';
   }
   function usedUnits(data, extra) {
     const known = new Set(LINE_UNITS.map(u => u[0]));
@@ -7717,13 +7791,15 @@
     { k: 'creditLimit', label: 'Plafond de crédit', nombre: true, noms: ['plafond', 'plafond de credit', 'plafond credit', 'encours', 'encours autorise', 'encours maximum', 'credit autorise', 'credit maximum', 'limite de credit', 'credit limit'] },
     { k: 'categorieTarif', label: 'Catégorie de prix', joint: ' ', noms: ['categorie', 'categorie client', 'categorie de prix', 'categorie tarif', 'categorie tarifaire', 'type', 'type de client', 'type client', 'famille client', 'tarif client'] }
   ];
-  const VILLES = ['ville', 'localite', 'city', 'cite'];
+  const VILLES = ['ville', 'localite', 'city', 'cite'], PAYS = ['pays', 'country'];
   // (1.390.273, l'essai du comptable qui garde Sage, n° 10) Un ancien logiciel exporte SES tiers en une liste, clients et
   // fournisseurs mêlés, avec une colonne qui dit lequel. Cette colonne se lit : un fournisseur collé dans les clients est
   // laissé de côté, et le dit (« il va dans tes fournisseurs ») ; il devenait un client.
   const TYPE_TIERS = { k: 'tiersType', label: 'Client ou fournisseur', joint: ' ', noms: ['type de tiers', 'type tiers', 'nature du tiers', 'nature tiers', 'nature', 'genre de tiers', 'categorie de tiers', 'client fournisseur', 'client ou fournisseur', 'type de compte'] };
   IMPORT_CHAMPS.clients = IMPORT_CHAMPS.clients.flatMap(c => {
-    if (c.k === 'complement') return [{ ...c, label: 'Code postal, pays', noms: c.noms.filter(n => !VILLES.includes(n)) }, { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }];
+    // (1.390.388) Le pays aussi a sa case : collé au code postal (« 10969 Allemagne »), il s'imprimait avant la ville.
+    if (c.k === 'complement') return [{ ...c, label: 'Code postal, région', noms: c.noms.filter(n => !VILLES.includes(n) && !PAYS.includes(n)) },
+      { k: 'city', label: 'Ville', joint: ' ', noms: VILLES.slice() }, { k: 'country', label: 'Pays', joint: ' ', noms: PAYS.slice() }];
     if (c.k === 'notes') return [...CONDITIONS_IMPORT, ...SEULEMENT_FICHE_CLIENT, TYPE_TIERS, c];
     return [c];
   });
@@ -7754,7 +7830,7 @@
   // catégorie, pas un nom) ; la ville d'un client va dans sa case, celle d'un fournisseur reste dans son adresse.
   const MOTS_CONDITIONS = [['withholdingRate', /\b(retenue|rs|ras)\b/], ['paymentTermsDays', /\b(delai|echeance)\b/]];
   IMPORT_MOTS.clients = [...IMPORT_MOTS.clients.slice(0, 3), ...MOTS_CONDITIONS, ['creditLimit', /\b(plafond|encours|credit)\b/],
-    ['categorieTarif', /\b(categorie|type)\b/], ['city', /\b(ville|localite|city)\b/], ...IMPORT_MOTS.clients.slice(3)];
+    ['categorieTarif', /\b(categorie|type)\b/], ['city', /\b(ville|localite|city)\b/], ['country', /\b(pays|country)\b/], ...IMPORT_MOTS.clients.slice(3)];
   IMPORT_MOTS.fournisseurs = [...IMPORT_MOTS.fournisseurs.slice(0, 3), ...MOTS_CONDITIONS, ...IMPORT_MOTS.fournisseurs.slice(3)];
   // (plateforme) 1.231.0 — les SALARIÉS par tableur (docs/revue-paie.md, M8) : une entreprise de vingt salariés qui arrive
   // ne retape pas vingt fiches. Les colonnes de la fiche, et ce qu'en écrivent les tableaux de paie (« Matricule CNSS »,
@@ -8188,9 +8264,10 @@
         });
         if (!fournisseur) {
           condition('creditLimit', 'le plafond de crédit', b => { const v = nombreImport(b); return v === null || Number.isNaN(v) || v < 0 ? null : v; });
-          const cat = typeEnCategorie ? '' : lire(r, 'categorieTarif'), ville = lire(r, 'city');
+          const cat = typeEnCategorie ? '' : lire(r, 'categorieTarif'), ville = lire(r, 'city'), pays = lire(r, 'country');
           if (cat) obj.categorieTarif = cat;
           if (ville) obj.city = ville;
+          if (pays) obj.country = pays;
         }
         ligne.objet = obj;
         if (genre && genre !== type) {
@@ -8212,7 +8289,7 @@
           ligne.statut = 'existe'; ligne.existant = ex.id;
           // Une condition posée (même 0 : « à réception ») comble une case vide, jamais une case remplie.
           const pose = k => obj[k] != null && obj[k] !== '';
-          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
+          ligne.complete = ['contact', 'matricule', 'phone', 'email', 'address', 'notes'].concat(fournisseur ? ['bank', 'rib'] : ['city', 'country', 'categorieTarif']).filter(k => obj[k] && !String(ex[k] || '').trim())
             .concat(['withholdingRate', 'paymentTermsDays'].concat(fournisseur ? [] : ['creditLimit']).filter(k => pose(k) && (ex[k] == null || ex[k] === '')));
         }
         vus.push(ligne);
@@ -8390,7 +8467,7 @@
     VAT_RATES, WITHHOLDING_RATES, PAYMENT_METHODS, PREFIX, TITLES, DEFAULT_DATA, DEFAULT_COMPANY, ACTIVITIES, STATUSES, STATUT_ENVOI, DISPLAY_STATUSES, STATUS_LABELS,
     REGIMES, regimeOf, regimeSuggere, tfpSuggere, assujettiTVA, mentionTVA, estLiberal, docLabel, ribAttendu,
     DOC_FILTRES, docFiltre,
-    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteAccordee, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
+    pageInfo, compareValues, LINE_UNITS, UNITES_MARCHANDISE, usedUnits, uniteAccordee, uniteAnglaise, usedWithholdingRates, parseDateInput, fmtDateInput, monthMatrix,
     uid, round3, money, fmtDate, addDays, daysInMonth, today, jourDeLInstant, escapeHtml, nl2br, capitalAffiche, statusLabel,
     // (plateforme) 1.60.0 — le pointage.
     CODES_POINTAGE, CODES_REPOS, libellePointage, pointageEnregistre, pointageDuMois, poserPointage, poserHeuresSup, heuresSupDuJour: Compta.heuresSupDuJour, poserHeuresSupDuJour: Compta.poserHeuresSupDuJour, poserRetard: Compta.poserRetard, equipeDe: Compta.equipeDe, joursReposDe: Compta.joursReposDe, ferieDu: Compta.ferieDu, lireBadges: Compta.lireBadges, importerBadges: Compta.importerBadges, journeeBadges: Compta.journeeBadges, anomaliesPointage: Compta.anomaliesPointage, poserSortie: Compta.poserSortie, majorationsHs, heuresDuMoisDe: Compta.heuresDuMoisDe, ecartDeRappel: Compta.ecartDeRappel, heuresSupDuMois, retardsDuMois, heuresDeNuitDuMois, reprisePointage, pointageSurBulletin,
@@ -8410,11 +8487,11 @@
     debutExercice, soldesOuverture, balanceGenerale, grandLivre, grandLivreRows, balanceAuxiliaire,
     balanceCsvColumns, balanceAuxCsvColumns, grandLivreCsvColumns,
     salesCsvColumns, buyCsvColumns, payCsvColumns, supplierPayCsvColumns,
-    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
+    estRemboursementAchat, avoirRembourse, aRattacherAchat, nextNumber, isLocked, isIssued, computeTotals, poserReglesDuJour, creditsFor, invoiceBalance, apresAvoir, estRemboursement, estRejet, paiementsTenus, rejetDuPaiement, libelleImpaye, titreQuestion, gesteQuestion, dateDernierReglement, motifVerrou, delaisContradictoires, effectiveStatus,
     depositLines, depositLinesMontant, acompteDit, settlementLines, baseRestanteParTaux, acompteRestantTtc, pieceDefaite, salesJournal, vatSummary, paymentsJournal, toCsv, migrateData,
     PERIODS, MONTHS_FR, MONTHS_SHORT, monthLabel, deLibelle, addMonths, nextRecurrenceDate, dueRecurrences, periodesDues, contratTermine, catchUpRecurrence, fillTemplate, buildRecurringInvoice, echeancePour,
     estTitre, sousTotauxDeSections,
-    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
+    numeroFiscalEtranger, reminderLevel, REMINDER_LABELS, daysBetween, factureEnRetard, overdueInvoices, facturesSeulesAEnvoyer, relancesAvant, RELANCE_ATTENTE, aRelancer, litigeDe, etatDesImpayes, relancesParClient, relanceGroupee, facturesAVenir, todoList, companyGaps, matriculeBienForme, matriculeLisible, adresseImprimee, paysEtranger, verifRib, ibanDe, bicBienForme, pieceALEtranger, documentHistory, DEFAULT_EMAIL_TEMPLATES, DEFAULT_EMAIL_TEMPLATES_EN, emailFor, numeroWhatsApp,
     CURRENCIES, DEVISES_NOMS, libelleDevise, nomDeDevise, exempleFamilles, TYPES_NUMEROTES, etatNumerotation, poserNumerotation, premiereNumerotation, normCurrency, DEPOT_PRINCIPAL, depotsDe, nomDepot, stockParDepot, coutDeLArticle, transfertStock, bonDeTransfert, bonTransfertHtml, decimalsFor, listesPrixApplicables, prixArticlePour, arrondiDevise, prixDuCatalogue, prixCataloguePourQuantite, lirePaliers, paliersEnTexte, toBase, rateOf, missingRate, monthKeys, monthlySeries, topClients, quoteStats, avgPaymentDelay, clientSummary, I18N,
     EXTRA_TYPES, SALES_TYPES, CONVERSIONS, CONVERSION_LABELS, convertDoc, retenueDuClient, derivedDocs, chaineDePieces, DEFAULT_CLAUSES, CLAUSE_LABELS,
     tvaEchueDuMois, BON_LIVRE, suiviCommande, resteALivrerDit, livraisonDeCommande, bonsDeFacture, factureDuBon, resteDuBon, resteAFacturerDit, bonsAFacturer, factureDeBons,
@@ -8450,7 +8527,7 @@
     mergeData, phrasesDeFusion, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
-    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
+    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,

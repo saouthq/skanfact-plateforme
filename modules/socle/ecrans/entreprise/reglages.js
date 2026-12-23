@@ -169,7 +169,7 @@
     const ex = factureDApercu(co);
     if (type === 'devis') {
       const d = newDocument('devis');
-      d.lines = ex.doc.lines; d.clientId = ex.doc.clientId; d.status = 'envoyé';
+      d.lines = ex.doc.lines; d.clientId = ex.doc.clientId; d.status = 'envoyé'; d.lang = ex.doc.lang; d.currency = ex.doc.currency;
       d.number = C.etatNumerotation(data, 'devis', C.today().slice(0, 4)).prochaine;
       return { doc: d, client: ex.client };
     }
@@ -240,7 +240,7 @@
     const encre = (c.primaryColor || C.DEFAULT_COMPANY.primaryColor).toLowerCase();
     const mini = m => `<div class="mini-tpl" style="${m === 'moderne' ? `background:linear-gradient(${accent}22 0 34%,#fff 0)` : ''}"><i style="width:${m === 'sobre' ? 60 : 40}%;height:${m === 'sobre' ? 9 : 6}px;background:${m === 'sobre' ? '#333' : accent};${m === 'classique' ? `outline:1.5px solid ${accent};background:none;` : ''}"></i><i style="width:70%"></i><i style="width:85%;${m === 'classique' ? 'outline:1px solid #ccd' : ''}"></i><i style="width:85%"></i></div>`;
     const tva = C.assujettiTVA(c);
-    const etrangers = !!(String(c.paymentTermsEn || '').trim() && String(c.paymentTermsEn).trim() !== C.DEFAULT_COMPANY.paymentTermsEn) || !!String(c.quoteTermsEn || '').trim() || c.defaultLang === 'en';
+    const etrangers = !!(String(c.paymentTermsEn || '').trim() && String(c.paymentTermsEn).trim() !== C.DEFAULT_COMPANY.paymentTermsEn) || !!String(c.quoteTermsEn || c.taglineEn || c.footerEn || '').trim() || c.defaultLang === 'en';
     return `<div class="mod-grid"><div>
         <div id="rg-tete-modele"></div>
         ${rgCarte('p-modele', info('mq.modele'))}
@@ -282,8 +282,10 @@
           <div class="champ mt"><div class="etiq">Langue des nouvelles pièces ${info('ap.defaultLang')}</div>${rgPuces('defaultLang', [['fr', 'Français'], ['en', 'English']], c.defaultLang === 'en' ? 'en' : 'fr')}</div>
           <div class="mt">${rgOpt({ id: 'rg-etrangers', t: 'J\'ai des clients étrangers', d: 'Montre les textes en anglais à remplir.', data: ' data-rg-etrangers', on: etrangers })}</div>
           <div class="grid-2" id="rg-textes-en"${etrangers ? '' : ' hidden'}>
+            <label class="field span-2">${lbl('Slogan, en anglais', 'doc.en')}<input type="text" name="taglineEn" value="${h(c.taglineEn || '')}" placeholder="${h(c.tagline || '')}"></label>
             <label class="field span-2">${lbl('Conditions de paiement, en anglais', 'doc.en')}<textarea name="paymentTermsEn" rows="2">${h(c.paymentTermsEn || '')}</textarea></label>
             <label class="field span-2">${lbl('Conditions des devis, en anglais', 'doc.en')}<textarea name="quoteTermsEn" rows="2">${h(c.quoteTermsEn || '')}</textarea></label>
+            <label class="field span-2">${lbl('Pied de page, en anglais', 'doc.en')}<textarea name="footerEn" rows="2" placeholder="${h(c.footer || '')}">${h(c.footerEn || '')}</textarea></label>
           </div></div>
       </div>
       <div class="ap-col">
@@ -832,7 +834,7 @@
     const coChoisie = () => {
       const v = formValues($('#pf'));
       const co = { ...company() };
-      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
+      ['name', 'address', 'phone', 'email', 'website', 'matricule', 'rc', 'capital', 'tagline', 'bank', 'rib', 'bic', 'paymentTerms', 'paymentTermsEn', 'quoteTerms', 'quoteTermsEn', 'footer', 'taglineEn', 'footerEn', 'defaultLang', 'logo', 'stampImage', 'accentColor', 'primaryColor', 'modeleFacture', 'policeFacture', 'logoPosition', 'taxRegime', 'currency'].forEach(k => { if (v[k] !== undefined) co[k] = v[k]; });
       if (v.logoPorteNom !== undefined) co.logoPorteNom = v.logoPorteNom === true;
       if (v.masquerColonneRemise !== undefined) co.masquerColonneRemise = v.masquerColonneRemise === '1';
       if (v.defaultVatRate !== undefined) co.defaultVatRate = String(v.defaultVatRate);
@@ -948,7 +950,7 @@
     $$('[data-rg-type]', rg).forEach(b => b.onclick = () => { typeApercu = b.dataset.rgType; $$('[data-rg-type]', rg).forEach(x => x.setAttribute('aria-pressed', String(x === b))); apercu(); });
     const enGrand = () => {
       const co = coChoisie(), ex = regPieceApercu(co, typeApercu);
-      modal(`<h2>${typeApercu === 'devis' ? 'Ton prochain devis' : 'Ta prochaine facture'}</h2><p class="small muted">Telle que ton client la verra, avec les choix pas encore enregistrés.</p><iframe id="rg-apercu-grand" title="Aperçu en grand" style="width:100%;height:70vh;border:0;border-radius:8px;background:#e9edf1"></iframe><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, layer => {
+      modal(`<h2>${typeApercu === 'devis' ? 'Ton prochain devis' : 'Ta prochaine facture'}</h2><p class="small muted">Sa mise en page, avec les choix pas encore enregistrés. Dans le PDF, le dessin des lettres peut changer un peu.</p><iframe id="rg-apercu-grand" title="Aperçu en grand" style="width:100%;height:70vh;border:0;border-radius:8px;background:#e9edf1"></iframe><div class="modal-actions"><button class="btn btn-primary" data-close>Fermer</button></div>`, layer => {
         const f = $('#rg-apercu-grand', layer);
         setTimeout(() => poserApercu(f, co, ex), 30);
       });
