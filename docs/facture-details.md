@@ -406,4 +406,11 @@ Essais : `tests/moteur/identite-figee-1390-392` (dont un garde : un champ imprim
 - Un numéro choisi sur un brouillon est **réservé** : il ne se propose plus ailleurs, mais rien n'a quitté l'entrepôt. L'accueil, la
   page Stock et le contrôle de clôture ne parlent d'écart qu'une fois la pièce émise (`numerosReserves`, `core-2.js`).
 - Un brouillon supprimé, ou « Ne pas la garder », rend ses numéros au stock (`rendreLesSeries`).
-- `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts` ; preuves V44A à V44G.
+- (1.390.398) Le numéro suit sa pièce : le client et la date changés jusqu'à l'émission changent les siens. Réservé, il n'est ni au parc
+  du client ni sous garantie. La facture tirée d'un bon tient les numéros du bon ; un bon facturé qu'on supprime les lui laisse.
+- (1.390.398) Trop de numéros pour les unités vendues, ou un numéro pas choisi, se disent avant d'émettre et dans la fenêtre d'émission.
+- (1.390.398) Une fiche créée par « Créer » pendant une pièce ouverte ne redessine plus la page (`redessinerSansPerdre`) ; ce qu'on envoie
+  s'enregistre d'abord, et une pièce neuve prend son adresse avant de partir.
+- Un commercial ne choisit pas les numéros (droit « stock.modifier ») : l'écran le lui dit. À décider : l'y autoriser ?
+- `tests/moteur/numeros-reserves-1390-397.test.ts`, `tests/web/series-facture-neuve-1390-397.test.ts`,
+  `tests/web/stock-remarques-1390-398.test.ts` (les quatorze remarques de Skander sur le Stock) ; preuves V44A à V44ZC.

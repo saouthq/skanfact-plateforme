@@ -2673,6 +2673,12 @@
   let guard = null;                       // { dirty: () => bool, save: () => bool|Promise, what: 'ce devis' }
   function setGuard(g) { guard = g; reportDirty(); }
   function clearGuard(g) { if (!g || guard === g) guard = null; reportDirty(); }
+  // (1.390.398) Une fiche créée par « Créer » ou par la recherche pendant qu'une pièce est ouverte : redessiner la page refaisait une
+  // pièce neuve et vide, ou jetait ce qui n'était pas enregistré. L'éditeur garde sa saisie ; sa liste de clients se relit.
+  function redessinerSansPerdre(garderLaPlace) {
+    if (!guard && !/^#\/(doc|achat|commandef)\/new(\/|$)/.test(location.hash)) { render(garderLaPlace); return; }
+    const q = $('#ed-pq-q'); if (q) q.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   // Enregistrer ce qui est en cours de saisie AVANT un geste qui redessine la page.
   //
   // La règle vient de l'audit de la 5.2.1 : choisir un logo dans les Paramètres redessinait tout et
@@ -3661,12 +3667,12 @@
       devis: ['devis', 'Devis', 'Il devient facture d’un clic', 'D', () => navigate('#/doc/new/devis')],
       photo: ['achats', 'Photo d’un achat', avecCabinet ? 'Ton comptable la saisit' : 'Jointe à l’achat, tu saisis', 'P', photo],
       depense: ['achats', 'Dépense', met === 'restauration' ? 'Marché, gaz, réparation' : met === 'sante' ? 'Produits, matériel' : 'Logiciel, déplacement', met === 'services' ? 'E' : 'D', () => navigate('#/achat/new/-/depense')],
-      article: ['catalogue', 'Article', 'Au catalogue, avec son prix', 'A', () => catalogForm(null, () => render(), { titre: 'Nouvel article' })],
-      client: ['clients', 'Client', met === 'batiment' ? 'Nom, matricule, chantier' : 'Nom, matricule, contact', 'C', () => clientForm(null, () => render())],
+      article: ['catalogue', 'Article', 'Au catalogue, avec son prix', 'A', () => catalogForm(null, () => redessinerSansPerdre(), { titre: 'Nouvel article' })],
+      client: ['clients', 'Client', met === 'batiment' ? 'Nom, matricule, chantier' : 'Nom, matricule, contact', 'C', () => clientForm(null, () => redessinerSansPerdre())],
       // (1.387.86, issue 7, COLLAB-2) Les gestes du magasinier : un mouvement, un inventaire (stockAdjustments). Seulement
       // quand un article est suivi : sans lui, la fenêtre du mouvement renvoie au Catalogue.
       ...(C.trackedItems(data).length ? {
-        mouvement: ['stock', 'Mouvement de stock', 'Casse, matière utilisée, correction', 'M', () => adjustForm(null, () => render())],
+        mouvement: ['stock', 'Mouvement de stock', 'Casse, matière utilisée, correction', 'M', () => adjustForm(null, () => redessinerSansPerdre())],
         inventaire: ['stock', 'Inventaire', 'Compter le rayon', 'I', () => vers('#/stock', () => { stockState.tab = 'inventaire'; })()],
       } : {}),
     };
@@ -5544,7 +5550,8 @@
     const nomP = doc.number ? `la pièce ${doc.number}` : `ce brouillon ${deNom(titreP.charAt(0).toLowerCase() + titreP.slice(1))}`;
     if (!await confirmDialog(`Supprimer ${nomP} ?${doc.number ? ' Le numéro ne sera pas réutilisé.' : ''}${doc.type === 'devis' && doc.number && doc.status !== 'brouillon' ? ' Le client l\'a déjà reçu.' : ''}${quoi}`, 'Supprimer', true)) return;
     forget('documents', doc.id, docLabel(doc));
-    data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id); save(true); apres();
+    const suite = doc.type === 'livraison' ? C.factureDuBon(data, doc) : null;
+    data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id, suite); save(true); apres();
   }
 
   // Duplication d'un document : nouveau brouillon aux dates du jour, sans paiement ni rattachement
@@ -7967,6 +7974,7 @@
       const idx = data.documents.findIndex(d => d.id === doc.id);
       const clean = deepCopy(doc);
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
+      suivreLesSeries(clean);
       save(true); untouch(); gardeLe = Date.now(); majEnreg();
       // Au serveur, elle n'a plus besoin de sa copie sur l'appareil : elle est dans la liste, en brouillon.
       if (brouillonD) { clearTimeout(brouillonDTimer); brouillonD.effacer(); etatGardeLocal = ''; const g = $('#ed-garde'); if (g) g.hidden = true; }
@@ -8259,16 +8267,20 @@
           if (q > C.round3(vendus - rendus) + 0.0005) r.push(`<span class="alerte">${h(fa.number || 'la facture')} en a vendu ${pct(vendus)}${rendus ? `, dont ${pct(rendus)} déjà remis en stock` : ''}</span>`);
         }
       }
-      return `${r.join('')}<span class="ligne-marge" data-marge="${i}"></span>${it && it.serialized && (isInv || doc.type === 'livraison') ? seriesLigne(it, l) : ''}`;
+      return `${r.join('')}<span class="ligne-marge" data-marge="${i}"></span>${it && it.serialized && (isInv || doc.type === 'livraison') ? seriesLigne(it) : ''}`;
     };
     // (maquette « numéros de série ») Sous une ligne d'un article suivi par numéro : combien sont choisis sur combien, les
     // numéros, et le geste qui choisit ceux qui manquent (la même fenêtre que « Numéros de série livrés… »).
-    const seriesDe = it => (data.serials || []).filter(x => x.outDocId === doc.id && x.itemId === it.id);
-    const seriesLigne = (it, l) => {
-      const pris = seriesDe(it), q = Math.round(Number(l.qty) || 0), manque = Math.max(0, q - pris.length);
-      return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${pris.length} choisi${pris.length > 1 ? 's' : ''} sur ${q}</b>
+    // (1.390.398) Ceux que le bon de livraison a déjà pris comptent : la facture tirée du bon en réclamait un second. Et le compte est
+    // celui de l'article, toutes ses lignes réunies.
+    const seriesDe = it => (data.serials || []).filter(x => x.itemId === it.id && C.numeroDeLaVente(doc, x));
+    const unitesDe = it => Math.round((doc.lines || []).filter(l => !l.noDiscount && (C.itemOfLine(l, data) || {}).id === it.id).reduce((s, l) => s + (Number(l.qty) || 0), 0));
+    const seriesLigne = it => {
+      const pris = seriesDe(it), siens = pris.filter(x => x.outDocId === doc.id).length, q = unitesDe(it);
+      const n = siens + Math.min(pris.length - siens, Math.max(0, q - siens)), manque = Math.max(0, q - n);
+      return `<span class="ed-series${manque ? ' manque' : ''}"><b>Numéros de série · ${n} choisi${sPl(n)} sur ${q}${pris.length > siens ? ', avec le bon de livraison' : ''}</b>
         ${pris.length ? `<span class="ed-series-l">${pris.slice(0, 12).map(x => `<span>${h(x.serial)}</span>`).join('')}${pris.length > 12 ? `<span>+${pris.length - 12}</span>` : ''}</span>` : ''}
-        ${figee ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
+        ${figee || enLecture('serials') || (!manque && !siens) ? '' : `<button type="button" class="lien-fl" data-series>${manque ? `Choisir ${manque > 1 ? `les ${manque} qui manquent` : 'celui qui manque'}…` : 'Changer…'}</button>`}</span>`;
     };
     // La ligne vide d'une pièce neuve (celle du modèle de départ) se retire au premier dessin seulement : une ligne libre
     // posée ensuite par « Entrée » dans la barre d'ajout est vide aussi, et disparaissait aussitôt.
@@ -9353,10 +9365,11 @@
         // (1.315.0) Le brouillon d'un contrat en devise reprend le taux noté au contrat, parfois vieux de plusieurs mois.
         const rcT = doc.recurringId && cur !== co.currency && (data.recurring || []).find(x => x.id === doc.recurringId);
         if (rcT && Number(rcT.exchangeRate) > 0 && Number(rcT.exchangeRate) === Number(doc.exchangeRate)) points.push([false, `Le taux est celui du contrat (1 ${cur} = ${tauxLu(doc.exchangeRate)} ${co.currency}) : vérifie celui du jour`, '']);
-        doc.lines.forEach(l => {
-          const it = C.itemOfLine(l, data); if (!it || !it.serialized) return;
-          const manque = Math.max(0, Math.round(Number(l.qty) || 0) - (data.serials || []).filter(x => x.outDocId === doc.id && x.itemId === it.id).length);
-          if (manque) points.push([false, `« ${l.label || it.label} » : ${pl(manque, 'numéro')} de série à choisir`, '']);
+        new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
+          const q = unitesDe(it), pris = seriesDe(it), n = pris.filter(x => x.outDocId === doc.id).length, duBon = pris.length - n;
+          if (n + duBon < q) points.push([false, `« ${it.label} » : ${pl(q - n - duBon, 'numéro')} de série à choisir${enLecture('serials') ? ', par le propriétaire ou le magasinier' : ''}`, '']);
+          // (1.390.398) Un numéro de trop (une quantité baissée après le choix) sortait du stock avec la facture, sans un mot.
+          else if (n > Math.max(0, q - duBon)) points.push([false, `« ${it.label} » : ${pl(n + Math.min(duBon, q), 'numéro')} de série choisis pour ${pl(q, 'unité')}, retire ce qui est de trop`, '']);
         });
         if (isInv && doc.date) {
           const avant = data.documents.concat(C.facturesDeTickets(data)).filter(d => d.type === 'facture' && d.number && !C.estTicket(d) && d.id !== doc.id && d.date > doc.date).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -9440,7 +9453,7 @@
         const manque = C.stockImpact(doc, data).map(x => ({ it: { label: x.label }, st: x.have, q: x.need }))[0];
         if (manque) {
           const dn = (C.depotsDe(data).find(d => d.id === (doc.depotId || C.DEPOT_PRINCIPAL)) || {}).nom || 'principal';
-          poser('ambre', 'etiquette', `Stock insuffisant sur « ${manque.it.label} » dans le dépôt ${dn.replace(/^d[ée]p[ôo]t\s+/i, '')}`, `Il en reste ${pct(manque.st)} et cette facture en sort ${pct(manque.q)} : le stock passerait à ${pct(C.round3(manque.st - manque.q)).replace('-', '−')}. Vérifie le stock, ou émets quand même.`, { id: 'stock', lib: 'Voir le stock', item: manque.it.id });
+          poser('ambre', 'etiquette', `Stock insuffisant sur « ${manque.it.label} »${C.depotsDe(data).length > 1 ? ` dans le dépôt ${dn.replace(/^d[ée]p[ôo]t\s+/i, '')}` : ''}`, `Il en reste ${pct(manque.st)} et cette facture en sort ${pct(manque.q)} : le stock passerait à ${pct(C.round3(manque.st - manque.q)).replace('-', '−')}. Vérifie le stock, ou émets quand même.`, { id: 'stock', lib: 'Voir le stock', item: manque.it.id });
         }
       }
       if (isInv && doc.recurringId && doc.date) {
@@ -9951,6 +9964,11 @@
             ? `Stock insuffisant sur « ${x.label} » dans ${x.depot} : il en reste ${pct(x.have)}${x.unit ? ' ' + C.uniteAccordee(x.have, x.unit) : ''} et cette pièce en sort ${pct(x.need)}. ${x.total >= x.need ? `Les autres dépôts en ont assez (${pct(x.total)} en tout) : choisis le bon dépôt, ou transfère d'abord (page de l'article → « Transférer… »).` : `Le stock de ce dépôt passerait à ${pct(x.after)}. Vérifie qu'une facture d'achat n'a pas été oubliée.`}`
             : `Stock insuffisant sur « ${x.label} » : il en reste ${pct(x.have)}${x.unit ? ' ' + C.uniteAccordee(x.have, x.unit) : ''} et cette pièce en sort ${pct(x.need)}. Le stock passerait à ${pct(x.after)}. Vérifie qu'une facture d'achat n'a pas été oubliée.`));
       }
+      // (1.390.398, Skander) Un numéro de série pas choisi se disait sous la ligne et dans « Avant d'émettre », jamais au moment de confirmer.
+      if (isInv || doc.type === 'livraison') new Map((doc.lines || []).map(l => C.itemOfLine(l, data)).filter(it => it && it.serialized).map(it => [it.id, it])).forEach(it => {
+        const n = unitesDe(it) - seriesDe(it).length;
+        if (n > 0) w.push(`« ${it.label} » : ${pl(n, 'numéro')} de série ${n > 1 ? 'ne sont pas choisis' : 'n\'est pas choisi'}. Sans ${n > 1 ? 'eux' : 'lui'}, tu ne sauras pas quel appareil est parti, et sa garantie ne démarre pas.`);
+      });
       // Les lots (brique 97) : une ligne sans lot, un lot périmé, un lot qui n'en a pas assez se disent avant.
       if ((isInv && doc.fromDocType !== 'livraison') || isAv) C.lotsDeLaPiece(doc, data).forEach(x => w.push(
         x.genre === 'sans' ? `La ligne « ${x.label} » ne dit pas de quel lot elle sort${x.conseil ? ` : le plus ancien est le lot ${x.conseil.lot}${x.conseil.peremption ? `, qui périme le ${C.fmtDate(x.conseil.peremption)}` : ''}` : ''}. Choisis-le sous la ligne, sinon elle sortira « sans lot ».`
@@ -10014,6 +10032,7 @@
       changeApresEnvoi = isQ && idx >= 0 && devisChezLeClient(data.documents[idx]) && empreinteDevis(data.documents[idx]) !== empreinteDevis(clean);
       if (changeApresEnvoi) clean.modifieApresEnvoi = C.today();
       if (idx >= 0) data.documents[idx] = clean; else data.documents.push(clean);
+      suivreLesSeries(clean);
       save(true);
       untouch();
       return true;
@@ -10176,6 +10195,7 @@
     // jamais rouverte, la page se redessinait à l'adresse « nouvelle facture » : vide, avec « … t'attend en brouillon » au-dessus.
     // Sans client ni ligne, elle ne pourrait pas s'enregistrer : on le dit avant de choisir.
     const choisirLesSeries = () => {
+      if (enLecture('serials')) { toast(refusLecture('serials', 'attribué'), true); return; }
       if (!figee && !docById(doc.id) && !validate()) return;
       serialAssignForm(figee ? docById(doc.id) || doc : doc, () => { if (isNew) remplacerPage('#/doc/' + doc.id); else render(true); },
         () => figee || (!dirty && !!docById(doc.id)) || persist());
@@ -10454,6 +10474,7 @@
       clearInterval(veilleAccord); veilleAccord = null;
       if (avait === 'demande') {
         const page = location.hash;
+        veilleAccordPage = page;
         veilleAccord = setInterval(() => { if (location.hash !== page) { clearInterval(veilleAccord); veilleAccord = null; return; } if (!document.hidden) relire(); }, 30000);
       }
     }
@@ -10462,6 +10483,13 @@
     if ($('#abo-renouveler')) $('#abo-renouveler').onclick = () => allerAbonnement();
     brancherQuestions();
     // Email et WhatsApp partent par la MÊME porte : un brouillon sans numéro ne part par aucun des deux.
+    // La pièce, à son adresse : une pièce neuve quitte « nouvelle … » (redessinée là, elle serait vide), et on attend qu'elle y soit.
+    const allerALaPiece = async () => {
+      const ici = '#/doc/' + doc.id;
+      if (!isNew) { render(); return; }
+      remplacerPage(ici);
+      for (let n = 0; currentHash !== ici && n < 80; n++) await new Promise(ok => { setTimeout(ok, 25); });
+    };
     const envoyerPar = (envoi, geste) => async () => {
       // La porte de l'exemple AVANT tout le reste : sinon on explique d'abord comment émettre une
       // facture de démonstration, ce qui n'a pas de sens, et on refuse seulement à la fin.
@@ -10482,12 +10510,16 @@
             $('#em-issue', root).onclick = async () => {
               close();
               if (!(await issue())) return;
-              render();
+              await allerALaPiece();
               envoi(docById(doc.id) || doc, null, null, null, { exempleAccepte: true });
             };
           });
       }
-      envoi(d, null, null, null, { exempleAccepte: true });
+      // (1.390.398) Ce qui part est ce qui est enregistré : un devis neuf partait sans l'être et la page se vidait ; un devis changé
+      // partait dans sa version d'avant.
+      if (!figee && (dirty || !docById(doc.id))) { if (!persist()) return; }
+      if (isNew) await allerALaPiece();
+      envoi(docById(doc.id) || doc, null, null, null, { exempleAccepte: true });
     };
     if ($('#email')) $('#email').onclick = envoyerPar(sendByEmail, 'Envoyer un e-mail');
     if ($('#wa')) $('#wa').onclick = envoyerPar(sendByWhatsApp, 'Envoyer par WhatsApp');
@@ -12404,7 +12436,7 @@
 
   // Les parties qu'une personne lit sans pouvoir les écrire (plateforme, brique 102) : le geste est refusé AVANT,
   // en le disant ; jamais un « Enregistré » que le serveur n'aura pas reçu.
-  const NOMS_EN_LECTURE = { documents: 'les pièces de vente', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
+  const NOMS_EN_LECTURE = { documents: 'les pièces de vente', serials: 'les numéros de série', clients: 'les fiches clients', suppliers: 'les fiches fournisseurs', projects: 'les affaires',
     employees: 'les salariés', stockAdjustments: 'les mouvements de stock', purchases: 'les achats', catalog: 'le catalogue', accounts: 'les comptes de trésorerie', movements: 'les mouvements de trésorerie' };
   const enLecture = partie => !peutEcrireDossier(partie);
   // (1.390.222) Ce que coûte la marchandise (coût d'achat, coût moyen, marge, valeur du stock) : le serveur ne l'envoie pas à
@@ -13718,17 +13750,17 @@
       .sort((a, b) => (a.label || '').localeCompare(b.label || '', 'fr'))
       .map(c => ({ v: c.id, label: c.label || '(sans désignation)', sub: c.unit || '' }));
     if (!items.length) return catalogForm(articleNeuf({ tracked: true, serialized: true }), it => { if (it && done) done(it); }, { creation: true, titre: 'Nouvel article suivi par numéro' });
-    modal(`<h2>Quelle prestation suivre par numéro ?</h2>
+    modal(`<h2>Quel article suivre par numéro ?</h2>
       <p class="small muted">Sa fiche s'ouvre avec le suivi par numéro de série coché : tu choisis la garantie, puis tu enregistres. Les ventes passées ne reçoivent pas de numéro après coup.</p>
-      <div class="field">${lbl('Prestation du catalogue', 'stk.tracked')}${combo({ name: 'asuivre', items, value: items[0].v, placeholder: '— Choisis une prestation —', search: 'Rechercher une prestation…' })}</div>
+      <div class="field">${lbl('Article du catalogue', 'stk.tracked')}${combo({ name: 'asuivre', items, value: items[0].v, placeholder: '— Choisis un article —', search: 'Rechercher un article…' })}</div>
       <div class="modal-actions"><button class="btn" data-close>Annuler</button><button class="btn btn-primary" id="asuivre-ok">Ouvrir sa fiche</button></div>`,
     (layer, close) => {
-      bindCombo($('[data-combo=asuivre]', layer), { items, placeholder: '— Choisis une prestation —' });
+      bindCombo($('[data-combo=asuivre]', layer), { items, placeholder: '— Choisis un article —' });
       $('#asuivre-ok', layer).onclick = () => {
         const it = data.catalog.find(c => c.id === $('input[name=asuivre]', layer).value);
-        if (!it) return toast('Choisis la prestation à suivre par numéro.');
+        if (!it) return toast('Choisis l\'article à suivre par numéro.');
         close();
-        catalogForm(it, x => { if (x && done) done(x); }, { suivre: true, titre: 'Suivre « ' + (it.label || 'la prestation') + ' » par numéro' });
+        catalogForm(it, x => { if (x && done) done(x); }, { suivre: true, titre: 'Suivre « ' + (it.label || 'l\'article') + ' » par numéro' });
       };
     });
   }
@@ -13984,7 +14016,7 @@
       <form id="kf" class="grid-2">
         <label class="field span-2 obligatoire">${lbl('Désignation', 'cat.catalog')}<input type="text" name="label" value="${h(it.label)}"></label>
         <label class="field span-2">${lbl('Description', 'cat.description')}<textarea name="description">${h(it.description || '')}</textarea></label>
-        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne l'étiquette, ou tape la référence"></label>
+        <label class="field">${lbl('Code-barres ou référence', 'cat.code')}<input type="text" name="code" id="cat-code" value="${h(it.code || '')}" autocomplete="off" spellcheck="false" placeholder="Scanne ou tape la référence"></label>
         ${/* (plateforme, 05/10/2026) La famille : les onglets de la caisse tactile ; celles déjà données sont proposées. */''}
         <label class="field">${lbl('Famille', 'cat.famille')}<input type="text" name="famille" id="cat-famille" value="${h(it.famille || '')}" list="cat-familles" autocomplete="off" placeholder="${h(C.exempleFamilles(company().activity))}"><datalist id="cat-familles">${[...new Set((data.catalog || []).map(c => String(c.famille || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr')).map(f => `<option value="${h(f)}">`).join('')}</datalist></label>
         ${/* (1.390.370) La photo de la tuile, à la caisse : seulement là où la caisse s'ouvre. */''}${bridge.choisirPhotoArticle && !pageCachee('caisse')
@@ -14021,6 +14053,7 @@
           ${lbl('Composé de (kit)', 'kit.composants')}
           <div id="kit-rows" class="kit-rows"></div>
           <div class="inline"><button type="button" class="btn btn-sm" id="kit-add">+ Composant</button><span class="small muted" id="kit-hint"></span></div>
+          <p class="small warn-text" id="kit-nature" role="status"></p>
         </div>
         <div class="field span-2" id="stock-block" ${suit.tracked ? '' : 'hidden'}>
           <div class="grid-2">
@@ -14080,14 +14113,14 @@
           $('#cat-photo-rm', root).onclick = () => { photo = ''; void montrerPhoto(); };
           void montrerPhoto();
         }
-        let plusSuivi = () => {};
+        let plusSuivi = () => {}, suivreLesComposants = () => {};
         // Les composants d'un kit (brique 96) : des articles suivis en stock, chacun avec sa quantité par kit.
         const composants = (it.composants || []).map(k => ({ itemId: k.itemId, qty: k.qty }));
         const suivis = data.catalog.filter(c => c.tracked && c.id !== it.id).sort((a, b) => String(a.label || '').localeCompare(String(b.label || ''), 'fr'));
         // Le coût de revient d'un kit est celui de ses composants : posé tant qu'on n'en a pas tapé un autre.
         let coutAuto = '';
         const drawKit = () => {
-          $('#kit-rows', root).innerHTML = composants.map((k, i) => `<div class="inline kit-row" data-kit="${i}">
+          $('#kit-rows', root).innerHTML = composants.map((k, i) => `<div class="inline kit-row" data-kit="${i}" style="margin-bottom:6px">
             <select data-kit-art aria-label="Composant ${i + 1}"><option value="">— Choisir un article suivi —</option>${suivis.map(c => `<option value="${h(c.id)}" ${c.id === k.itemId ? 'selected' : ''}>${h(c.label)}</option>`).join('')}</select>
             <input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-kit-qte value="${h(frChiffre(k.qty ?? 1))}" aria-label="Quantité par kit, composant ${i + 1}" style="width:96px">
             <button type="button" class="btn btn-sm btn-ghost" data-kit-rm aria-label="Retirer le composant ${i + 1}">✕</button></div>`).join('');
@@ -14096,6 +14129,7 @@
           $('#kit-hint', root).textContent = !suivis.length ? 'Il faut d\'abord des articles suivis en stock pour composer un kit.'
             : !composants.length ? 'Un pack, un coffret, un lot : le vendre sortira ses composants du stock.'
               : C.estKit(lu) ? `Les composants coûtent aujourd'hui ${C.money(C.coutDuKit(data, lu), company().currency)} ; il y a de quoi en faire ${pct(C.kitsPossibles(data, lu))}.` : '';
+          suivreLesComposants(lu);
           const champCout = $('input[name=unitCost]', root);
           if (C.estKit(lu) && (!(lireMontant(champCout.value) > 0) || champCout.value === coutAuto)) {
             coutAuto = frMontant(C.coutDuKit(data, lu)); champCout.value = coutAuto;
@@ -14108,7 +14142,8 @@
             $('[data-kit-rm]', r).onclick = () => { composants.splice(i, 1); drawKit(); };
           });
         };
-        $('#kit-add', root).onclick = () => { composants.push({ itemId: '', qty: 1 }); drawKit(); plusSuivi(); };
+        // (1.390.398, Skander) Le composant ajouté poussait « + Composant » et la phrase du coût sous le pied de la fenêtre.
+        $('#kit-add', root).onclick = () => { composants.push({ itemId: '', qty: 1 }); drawKit(); plusSuivi(); $('#kit-nature', root).scrollIntoView({ block: 'center' }); };
         drawKit();
         // Une douchette tape le code PUIS Entrée : dans une fenêtre, Entrée enregistrerait une fiche à
         // moitié remplie. Ici Entrée passe au champ suivant, comme on l'attend d'un scan.
@@ -14241,6 +14276,14 @@
         // stock » propose la marchandise ; une fois choisi, il ne bouge plus.
         const choixNature = $('#cat-nature', root);
         let natureChoisie = !!it.nature;
+        // (1.390.398, Skander) Un coffret de marchandises se propose en marchandise tant qu'on n'a rien choisi ; sur une fiche déjà
+        // enregistrée en prestation, on le dit sans rien changer.
+        suivreLesComposants = kit => {
+          const n = C.natureDuKit(data, kit), z = $('#kit-nature', root);
+          if (n && !natureChoisie) choixNature.value = n;
+          if (z) z.textContent = n && choixNature.value === 'services' ? `Ses composants sont des ${n === 'produits' ? 'produits que tu fabriques' : 'marchandises'} : choisis « ${n === 'produits' ? 'Un produit que je fabrique' : 'Une marchandise'} » dans « Ce que tu vends », sinon ses ventes iront au compte des prestations.` : '';
+        };
+        suivreLesComposants({ composants: composants.filter(k => k.itemId) });
         // (1.390.386, S11) La case cochée d'office se retire seule devant une prestation ou un kit, tant qu'on n'y a pas touché : un
         // coffret aurait été refusé à « Enregistrer ».
         let suiviDOffice = suiviPropose;
@@ -14251,6 +14294,7 @@
         // restée décochée juste sous la nature. Une autre nature la décoche : la FODEC ne porte que sur ce qu'on fabrique.
         choixNature.onchange = () => {
           natureChoisie = true;
+          suivreLesComposants({ composants: composants.filter(k => k.itemId) });
           if (choixNature.value === 'services') plusSuivi();
           const caseFodec = $('input[name=fodec]', root);
           const fabrique = choixNature.value === 'produits';
@@ -14333,10 +14377,10 @@
   // attendre, puis les relisent.
   let accordsVus = null;
   // (1.328.0) La relecture des demandes sur la page d'une facture qui attend son accord (une seule à la fois).
-  let veilleAccord = null;
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && veilleAccord && /^#\/doc\//.test(location.hash)) {
+  let veilleAccord = null, veilleAccordPage = '';
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && veilleAccord && location.hash === veilleAccordPage) {
     const avant = JSON.stringify(accordsVus && accordsVus.accords.map(a => [a.id, a.statut]));
-    lireAccords().then(() => { if (JSON.stringify(accordsVus.accords.map(a => [a.id, a.statut])) !== avant && !$('#modal-root').children.length) render(true); }, () => {});
+    lireAccords().then(() => { if (JSON.stringify(accordsVus.accords.map(a => [a.id, a.statut])) !== avant && location.hash === veilleAccordPage && !(guard && guard.dirty()) && !$('#modal-root').children.length) render(true); }, () => {});
   } });
   // L'entreprise demande-t-elle un accord (au-delà de l'encours, d'une remise, ou d'une commande fournisseur) ?
   const accordRegle = () => company().encoursAccord === true || Number(company().remiseAccordAuDela) > 0 || Number(company().commandeAccordAuDela) > 0;
@@ -14770,7 +14814,7 @@
     delete copie.initialQty; delete copie.initialCost;
     // (1.390.386, S4) Ni son code-barres : deux articles qui le portent, et la douchette n'en trouve qu'un.
     delete copie.code;
-    catalogForm(copie, done, { creation: true, titre: 'Dupliquer la prestation' });
+    catalogForm(copie, done, { creation: true, titre: 'Dupliquer ' + motsCatalogue().le });
   }
 
   routes.catalogue = () => {
@@ -16897,8 +16941,11 @@
   // dans l'assistant change le mot.
   // (1.390.113, revue du 30/11, MET1-10) L'épicier et le boulanger vendent des articles, comme le commerçant.
   const METIERS_ARTICLES = ['commerce', 'gros', 'alimentation', 'boulangerie', 'restauration', 'artisanat'];
+  // (1.390.398, Skander) « Un carnet, un savon ou un écran sont des prestations » : on dit « article » partout, sauf chez un métier de
+  // service (choisi) qui n'a aucune marchandise à son catalogue.
   function motsCatalogue() {
-    return METIERS_ARTICLES.includes(company().activity)
+    const metier = company().activity;
+    return !metier || metier === 'autre' || METIERS_ARTICLES.includes(metier) || (data.catalog || []).some(c => !c.archived && (c.tracked || C.natureDeLArticle(c)))
       ? { un: 'article', des: 'Articles', nouveau: 'Nouvel article', le: 'l\'article', unNom: 'un article', suivi: 'suivi' }
       : { un: 'prestation', des: 'Prestations', nouveau: 'Nouvelle prestation', le: 'la prestation', unNom: 'une prestation', suivi: 'suivie' };
   }
@@ -17168,8 +17215,8 @@
       ...(pageCachee('factures') ? [] : [['À encaisser : ce qu\'on te doit', vers('#/factures', filtre('facture', 'à encaisser'))], ['Factures en retard', vers('#/factures', filtre('facture', 'retard'))], ['Factures payées', vers('#/factures', filtre('facture', 'payée'))]]),
       ['Facturation récurrente (contrats qui refacturent)', () => navigate('#/contrats')], ['Achats et dépenses', () => navigate('#/achats')], ['Nouvelle facture d\'achat', () => navigate('#/achat/new')], ['Nouvelle dépense', () => navigate('#/achat/new/-/depense')], ['Fournisseurs', () => navigate('#/fournisseurs')], ['Trésorerie', () => navigate('#/tresorerie')], ['Marges et rentabilité', () => navigate('#/marges')], ['Paie', () => navigate('#/paie')], [aVenir('caisse') ? 'Caisse (à venir)' : 'Caisse', () => navigate('#/caisse')], ['Stock', () => navigate('#/stock')], ['Garanties', () => navigate('#/garanties')], ['Entrée de numéros de série', () => serialIntakeForm(null, () => render())], ['Mouvement de stock', () => adjustForm(null, () => render())], ['Immobilisations', () => navigate('#/immos')], ['Nouvelle immobilisation', () => assetForm(null, a => navigate('#/immo/' + a.id))], ['Nouvelle affaire', () => projectForm(null, p => navigate('#/affaire/' + p.id))], ['Nouveau fournisseur', () => supplierForm(null, () => render())], ['Proformas', () => navigate('#/autres/proforma')], ['Bons de commande', () => navigate('#/autres/commande')], ['Bons de livraison', () => navigate('#/autres/livraison')], ['Contrats à signer', () => navigate('#/autres/contrat')], ['Clients', () => navigate('#/clients')], ['Catalogue', () => navigate('#/catalogue')], ['Statistiques', () => navigate('#/stats')], ['Comptabilité', () => navigate('#/compta')], ['Réglages', () => navigate('#/parametres')],
       ...(pageCachee('listesprix') ? [] : [['Nouvelle promotion', () => navigate('#/listeprix/new/promotion')], ['Listes de prix et promotions', () => navigate('#/listesprix')]]),
-      ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => render())],
-      ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => render(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => render(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => render(true))],
+      ['Aide et guide', () => navigate('#/aide')], ['Me guider (visites guidées)', () => navigate('#/guide')], ['Nouveau client', () => clientForm(null, () => redessinerSansPerdre())],
+      ['Importer mes clients depuis un tableur', () => importerTableau('clients', () => redessinerSansPerdre(true))], ['Importer mon catalogue depuis un tableur', () => importerTableau('catalogue', () => redessinerSansPerdre(true))], ['Importer mes fournisseurs depuis un tableur', () => importerTableau('fournisseurs', () => redessinerSansPerdre(true))],
       ['Ta facture à ton image (logo, cachet, couleurs)', () => allerParametres('modele', 'p-marque')],
       // (1.390.105, UXE-16) « exporter mes factures » rendait d'abord « Facturer à l'étranger » : le geste a sa ligne.
       ['Exporter mes factures (trimestre, année, du… au…)', () => exporterFactures()],
@@ -21547,17 +21594,19 @@
         return `tu reverses ${C.money(due, cur)} de retenue au fisc${lieesR.length ? ` · ${C.money(C.round3(t.withholding - due), cur)} de moins avec ${lieesR.map(x => h(x.number || (x.kind === 'acompte' ? 'l\'acompte' : 'l\'avoir'))).join(' et ')}` : ''}`;
       };
       const recup = C.tvaRecuperable(p, company());
+      // (1.390.398, Skander) Sans la pièce, la page disait « rien n'est récupérable sans elle » et cochait « toute déductible » à côté.
+      const sansPiece = C.sansJustificatif({ ...p, justifCabinet: stored && stored.justifCabinet });
       const sousNet = cur !== company().currency ? (C.missingRate(p, company()) ? '<span class="warn-text">le taux de change manque : saisis-le dans les étiquettes</span>' : `soit ${C.money(t.base.netToPay, company().currency)} en comptabilité · 1 ${h(cur)} = ${pct(t.rate)} ${h(company().currency)}`)
         : p.kind === 'avoir' ? (lie ? `il vient en moins de ${h(lie.number || 'la facture rattachée')}` : avoirRendu ? 'le fournisseur te l\'a remboursé : plus rien à déduire' : 'à rattacher à une facture, ou à te faire rembourser')
         : p.kind === 'acompte' ? (lie ? `une avance : elle se solde sur ${h(lie.number || 'sa facture')}` : 'une avance : elle se soldera sur sa facture')
         : !recup && t.totalVAT ? 'sa TVA est dans son coût : rien à récupérer'
         : t.withholding ? phraseReverse()
-        : t.deductibleVAT > 0.0005 ? (p.kind === 'depense' && C.sansJustificatif({ ...p, justifCabinet: stored && stored.justifCabinet }) ? `TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\u00a0Déduct.\u00a0» (À\u00a0VÉRIFIER)` : `TVA récupérable : ${C.money(t.deductibleVAT, cur)}`) : '';
+        : t.deductibleVAT > 0.0005 ? (!sansPiece ? `TVA récupérable : ${C.money(t.deductibleVAT, cur)}` : p.kind === 'depense' ? `TVA déduite : ${C.money(t.deductibleVAT, cur)}. Il faut une facture à ton nom : avec un simple ticket, décoche «\u00a0Déduct.\u00a0» (À\u00a0VÉRIFIER)` : `TVA déduite : ${C.money(t.deductibleVAT, cur)}, à justifier`) : '';
       $('#b-totals').innerHTML = `<table>
         <tr><td>Total HT</td><td>${mt(t.totalHT)}</td></tr>
         <tr><td>TVA</td><td>${mt(t.totalVAT)}</td></tr>
         ${!recup && t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(0)}</td></tr>`
-          : t.deductibleVAT !== t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(t.deductibleVAT)}</td></tr>` : t.totalVAT > 0.0005 ? `<tr class="ac-sous ok"><td>toute déductible</td><td>${lfIc('coche', 13, 2.6)}</td></tr>` : '<tr class="ac-sous ac-reserve" aria-hidden="true"><td>\u00a0</td><td></td></tr>'}
+          : t.deductibleVAT !== t.totalVAT ? `<tr class="ac-sous"><td>dont déductible</td><td>${mt(t.deductibleVAT)}</td></tr>` : t.totalVAT > 0.0005 ? (sansPiece ? '<tr class="ac-sous"><td>toute déductible, à justifier</td><td></td></tr>' : `<tr class="ac-sous ok"><td>toute déductible</td><td>${lfIc('coche', 13, 2.6)}</td></tr>`) : '<tr class="ac-sous ac-reserve" aria-hidden="true"><td>\u00a0</td><td></td></tr>'}
         ${t.fees ? `<tr><td>Timbre et frais</td><td>${mt(t.fees)}</td></tr>` : ''}
         <tr class="ac-sep"><td>Total TTC</td><td>${mt(t.totalTTC)}</td></tr>
         ${t.withholding ? `<tr class="ac-neg"><td>Retenue opérée ${pct(t.withholdingRate)} %</td><td>−\u00a0${mt(t.withholding)}</td></tr>` : noteRs && noteRs.ton === 'ok' ? `<tr class="ac-sous" id="b-exo" title="${h(noteRs.texte)}"><td>Retenue · fournisseur exonéré</td><td>aucune</td></tr>` : ''}
@@ -21619,8 +21668,9 @@
           // (1.311.0) Un fournisseur à l'étranger n'a pas de matricule tunisien : la liste ne le lui reproche plus (sa fiche, 1.310.0).
           [!!(supR && String(supR.matricule || '').trim()) || (!supR && p.kind === 'depense') || supEtranger, !supR ? (p.kind === 'depense' ? `Sans fournisseur : rangée sous « ${h(NOM_DIVERS)} »` : 'Le fournisseur est à choisir') : String(supR.matricule || '').trim() ? 'Le fournisseur a son matricule' : supEtranger ? 'Fournisseur à l\'étranger : pas de matricule tunisien' : 'Le fournisseur n\'a pas de matricule', supR && !String(supR.matricule || '').trim() && !supEtranger ? '<button type="button" class="lien" data-avant="fiche">Sa fiche</button>' : ''],
           [pj > 0, pj ? `Justificatif joint : ${h((p.attachments[0] || {}).name || 'fichier')}${pj > 1 ? ` (+${pj - 1})` : ''}` : 'Aucun justificatif : joins la photo ou le PDF de la pièce', !pj && bridge.piecesJointes !== false ? '<button type="button" class="lien" data-avant="joindre">Joindre</button>' : ''],
-          [!dejaSaisi, dejaSaisi ? `${h(p.number)} est déjà saisie, du ${lfJm(dejaSaisi.date)}` : 'Ce numéro n\'est pas déjà saisi', dejaSaisi ? `<a class="lien" href="#/achat/${h(dejaSaisi.id)}">Voir</a>` : '', 'aide'],
-          [!sansTva, 'Chaque ligne a sa TVA et sa destination', ''],
+          // (1.390.398, Skander) Rien d'écrit, rien de coché : un numéro vide et aucune ligne se lisaient déjà en vert.
+          ...(!dejaSaisi && !String(p.number || '').trim() ? [] : [[!dejaSaisi, dejaSaisi ? `${h(p.number)} est déjà saisie, du ${lfJm(dejaSaisi.date)}` : 'Ce numéro n\'est pas déjà saisi', dejaSaisi ? `<a class="lien" href="#/achat/${h(dejaSaisi.id)}">Voir</a>` : '', 'aide']]),
+          ...(p.lines.some(l => String(l.label || '').trim()) ? [[!sansTva, 'Chaque ligne a sa TVA et sa destination', '']] : []),
           ...(tvaEtrangere ? [[false, `TVA sur ${tvaEtrangere > 1 ? `${tvaEtrangere} lignes` : '1 ligne'} : un fournisseur à l'étranger n'en facture pas`, '<button type="button" class="lien" data-avant="tva0">Passer à 0 %</button>']] : []),
           // (1.160.0, maquette) Ce que l'IA n'a pas lu avec sûreté, compté comme les cases en ambre de la pièce.
           // (1.390.387) Et ce que le calcul ne peut pas affirmer : le total de la pièce, un taux qu'elle n'écrit pas, un avoir.
@@ -23430,7 +23480,7 @@
           <tfoot><tr><td><span class="pied-t"><b>Année ${h(s.year)}</b><span>${pl(rows.length, parClient ? 'client' : motsCatalogue().un)} · coût des ventes ${C.money(C.round3(totalRev - totalMar), cur)}${info('mg.total')}</span></span></td>
             <td class="r m">${lfMontant(totalRev, cur)}</td><td></td><td class="r m${totalMar < 0 ? ' rouge' : ''}">${lfMontant(totalMar, cur)}</td><td class="r">${totalRev ? `${pct(Math.round(totalMar / totalRev * 1000) / 10)} %` : ''}</td><td></td></tr></tfoot></table>
           ${pagerBar(vue.pg, { noun: parClient ? 'client' : motsCatalogue().un })}</div>
-          ${incomplete ? '<p class="small mu mg-note">Le repère « ≈ » signale les lignes dont toutes les prestations n\'ont pas de coût de revient : leur marge est optimiste. Renseigne le coût dans le catalogue pour la rendre juste.</p>' : ''}`
+          ${incomplete ? '<p class="small mu mg-note">Le repère « ≈ » signale les lignes dont tous les articles n\'ont pas de coût de revient : leur marge est optimiste. Renseigne le coût dans le catalogue pour la rendre juste.</p>' : ''}`
           : `<div class="mg-vide">${lfIc('recherche', 24, 1.6)}<b>Aucune vente en ${h(s.year)}</b><span>La marge se lit dès la première facture émise de l'année.</span></div>`}`;
       $$('#mg-dim [data-dim]').forEach(b => b.onclick = () => { s.dim = b.dataset.dim; s.page = 1; draw(); });
       $$('#mg-body tr[data-cl]').forEach(tr => tr.onclick = () => navigate('#/client/' + tr.dataset.cl));

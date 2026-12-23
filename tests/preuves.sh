@@ -29611,8 +29611,8 @@ prouver $'import 1.369.0 a : la balance d\'un autre logiciel est lue par ses mou
   $'const soldes = false;\n    const signe = ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 b : « Intitulé du compte » n\'est pas reconnu, le nom du compte est perdu' modules/socle/moteur/compta-1.js \
-  $'\'designation\', \'intituleducompte\', ' \
-  $'\'designation\', ' \
+  $'\'designation\', \'intituleducompte\', \'libelleducompte\', \'intitulecompte\', ' \
+  $'\'designation\', \'libelleducompte\', ' \
   $'une balance de fin d\'année se reprend par ses soldes, le résultat au compte 13, les sous-comptes gardent leur nom, l\'année d\'avant s\'ouvre, et un journal importé se valide d\'un geste'
 prouver $'import 1.369.0 c : les charges et les produits d\'une balance de fin d\'année ouvrent l\'exercice suivant sans leur résultat' modules/socle/moteur/compta-1.js \
   $'gestion = round3(gestion + solde); nb++;' \
@@ -38440,7 +38440,7 @@ prouver $'V25ZR : l\'article d\'une boutique naît sans stock' modules/socle/ecr
   $'C.natureProposee(company(), false) === \'marchandises\';' $'false;' \
   "$V25G"
 prouver $'V25ZS : un kit refusé pour une case que personne n\'a cochée' modules/socle/ecrans/entreprise/app-1.js \
-  $'drawKit(); plusSuivi(); };' $'drawKit(); };' \
+  $'drawKit(); plusSuivi(); $(\'#kit-nature\'' $'drawKit(); $(\'#kit-nature\'' \
   "$V25G"
 prouver $'V25ZT : une prestation suivie en stock d\'office' modules/socle/ecrans/entreprise/app-1.js \
   $'if (choixNature.value === \'services\') plusSuivi();' $'' \
@@ -39319,11 +39319,57 @@ prouver $'V44C — la quantité changée juste avant de choisir se perd' modules
 prouver $'V44D — les numéros s\'attribuent sans enregistrer la pièce' modules/socle/ecrans/entreprise/app-2.js \
   $'if (avant && !avant()) { close(); return; }' $'' $'Inès choisit le numéro d\'un portable sur une facture neuve'
 prouver $'V44E — un brouillon supprimé garde ses numéros « chez le client »' modules/socle/ecrans/entreprise/app-1.js \
-  $'data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id); save(true); apres();' $'data.documents = data.documents.filter(d => d.id !== doc.id); save(true); apres();' $'Inès choisit le numéro d\'un portable sur une facture neuve'
+  $'data.documents = data.documents.filter(d => d.id !== doc.id); rendreLesSeries(doc.id, suite); save(true); apres();' $'data.documents = data.documents.filter(d => d.id !== doc.id); save(true); apres();' $'Inès choisit le numéro d\'un portable sur une facture neuve'
 prouver $'V44F — l\'accueil annonce un écart pour un numéro choisi sur un brouillon' modules/socle/moteur/core-2.js \
   $'(x.status === \'stock\' || pris.has(x.id))' $'x.status === \'stock\'' $'un numéro choisi sur un brouillon est réservé'
 prouver $'V44G — un numéro parti avec son bon de livraison compte encore en stock' modules/socle/moteur/core-2.js \
-  $'!l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId' $'!l.noDiscount && (itemOfLine(l, data) || {}).id === x.itemId' $'les vrais écarts se disent toujours'
+  $'!l.noDiscount && !sortieAuBon(d, l) && (itemOfLine(l, data) || {}).id === x.itemId).reduce' $'!l.noDiscount && (itemOfLine(l, data) || {}).id === x.itemId).reduce' $'les vrais écarts se disent toujours'
+
+# 1.390.398 — les numéros de série suivent leur pièce, et les quatorze remarques de Skander sur le Stock (23/12/2026).
+prouver $'V44H — un bon facturé qu\'on supprime rend un appareil livré' modules/socle/ecrans/entreprise/app-2.js \
+  $'if (suite) x.outDocId = suite.id; else {' $'if (false) x.outDocId = suite.id; else {' $'la facture tirée d\'un bon tient son numéro, et le bon supprimé'
+prouver $'V44I — le numéro reste à l\'ancien client quand la facture en change' modules/socle/ecrans/entreprise/app-1.js \
+  $'      suivreLesSeries(clean);\n      save(true); untouch(); gardeLe' $'      save(true); untouch(); gardeLe' $'une fiche créée pendant une facture neuve ne la vide pas'
+prouver $'V44J — « Créer › Client » vide la facture neuve' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!guard && !/^#\\/(doc|achat|commandef)\\/new(\\/|$)/.test(location.hash)) { render(garderLaPlace); return; }' $'render(garderLaPlace); return;' $'une fiche créée pendant une facture neuve ne la vide pas'
+prouver $'V44K — un numéro de trop ne se dit pas avant l\'émission' modules/socle/ecrans/entreprise/app-1.js \
+  $'else if (n > Math.max(0, q - duBon))' $'else if (false)' $'une fiche créée pendant une facture neuve ne la vide pas'
+prouver $'V44L — la facture tirée d\'un bon réclame un second numéro' modules/socle/moteur/core-2.js \
+  $'(x.outDocId === doc.id || bonsDeFacture(doc).some(b => b.id === x.outDocId))' $'x.outDocId === doc.id' $'la facture tirée d\'un bon tient les numéros du bon'
+prouver $'V44M — un devis neuf part par WhatsApp sans être enregistré' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (!figee && (dirty || !docById(doc.id))) { if (!persist()) return; }\n' $'\n' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
+prouver $'V44N — un devis neuf envoyé laisse la page à « nouveau devis »' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (isNew) await allerALaPiece();\n' $'' $'un devis neuf envoyé par WhatsApp s\'enregistre d\'abord'
+prouver $'V44O — un commercial choisit un numéro que le serveur ne reçoit pas' modules/socle/ecrans/entreprise/app-1.js \
+  $'${figee || enLecture(\'serials\') || (!manque && !siens) ? \'\'' $'${figee || (!manque && !siens) ? \'\'' $'un commercial lit qui choisit le numéro'
+prouver $'V44P — un appareil seulement réservé compte au parc du client' modules/socle/moteur/core-2.js \
+  $'{ clientId, status: \'vendu\' }, todayIso).filter(x => !pris.has(x.id))' $'{ clientId, status: \'vendu\' }, todayIso)' $'réservé, l\'appareil n\'est ni chez le client ni sous garantie'
+prouver $'V44Q — un appareil seulement réservé court sous garantie' modules/socle/moteur/core-2.js \
+  $'      if (pris.has(x.id)) continue;\n' $'' $'réservé, l\'appareil n\'est ni chez le client ni sous garantie'
+prouver $'V44R — deux numéros réservés pour une unité passent pour justes' modules/socle/moteur/core-2.js \
+  $'if (reste.get(k) > 0) { reste.set(k, reste.get(k) - 1); out.add(x.id); }' $'if (reste.get(k) > 0) out.add(x.id);' $'un numéro de trop est un écart'
+prouver $'V44S — un coffret de marchandises reste une prestation' modules/socle/ecrans/entreprise/app-1.js \
+  $'          if (n && !natureChoisie) choixNature.value = n;\n' $'' $'Skander refait le tour du Stock'
+prouver $'V44T — un avoir compte comme une facture sur la fiche de l\'article' modules/socle/moteur/core-2.js \
+  $'if (vu) { if (sign < 0) avoirs++; else pieces++; }' $'if (vu) pieces++;' $'Skander refait le tour du Stock'
+prouver $'V44U — un achat sans sa pièce coche « toute déductible »' modules/socle/ecrans/entreprise/app-1.js \
+  $'t.totalVAT > 0.0005 ? (sansPiece ? ' $'t.totalVAT > 0.0005 ? (false ? ' $'Skander refait le tour du Stock'
+prouver $'V44V — des menus écrits à la main sont annoncés en stock' modules/socle/moteur/core-2.js \
+  $'return c && c.tracked; })) ? \'en stock\' : \'arrivée\'}' $'return true; })) ? \'en stock\' : \'arrivée\'}' $'Skander refait le tour du Stock'
+prouver $'V44W — la cloche dit que rien n\'attend' web/public/plateforme/barre.js \
+  $'Rien de neuf. Ce qu\'il te reste à faire est sur' $'Rien de neuf : rien n\'attend de toi, voir' $'Skander refait le tour du Stock'
+prouver $'V44X — un achat vide coche déjà son numéro' modules/socle/ecrans/entreprise/app-1.js \
+  $'...(!dejaSaisi && !String(p.number || \'\').trim() ? [] :' $'...(false ? [] :' $'Skander refait le tour du Stock'
+prouver $'V44Y — un dépôt unique se nomme quand même' modules/socle/ecrans/entreprise/app-1.js \
+  $'${C.depotsDe(data).length > 1 ? ` dans le dépôt' $'${true ? ` dans le dépôt' $'Skander refait le tour du Stock'
+prouver $'V44Z — le numéro de série manquant se tait au moment d\'émettre' modules/socle/ecrans/entreprise/app-1.js \
+  $'        if (n > 0) w.push(`« ${it.label} » : ${pl(n, \'numéro\')} de série' $'        if (false) w.push(`« ${it.label} » : ${pl(n, \'numéro\')} de série' $'Skander refait le tour du Stock'
+prouver $'V44ZA — une réception s\'ouvre sur une page vide depuis les mouvements' modules/socle/ecrans/entreprise/app-2.js \
+  $'m.source === \'reception\' ? \'#/reception/\' : \'#/doc/\'}${m.docId}`' $'\'#/doc/\'}${m.docId}`' $'Skander refait le tour du Stock'
+prouver $'V44ZB — un carnet se crée en « Nouvelle prestation »' modules/socle/ecrans/entreprise/app-1.js \
+  $'return !metier || metier === \'autre\' || METIERS_ARTICLES.includes(metier) || (data.catalog || []).some(c => !c.archived && (c.tracked || C.natureDeLArticle(c)))' $'return METIERS_ARTICLES.includes(metier)' $'Skander refait le tour du Stock'
+prouver $'V44ZC — le composant ajouté passe sous le pied de la fenêtre' modules/socle/ecrans/entreprise/app-1.js \
+  $' $(\'#kit-nature\', root).scrollIntoView({ block: \'center\' });' $'' $'Skander refait le tour du Stock'
 
 # 1.390.396 — le Z ne se défait pas : Entrée ne ferme jamais la caisse (docs/caisse.md, « Compter le tiroir »).
 prouver $'V38A : après « Annuler », le curseur reste sur le bouton du Z' modules/caisse/ecrans/entreprise/caisse.js \

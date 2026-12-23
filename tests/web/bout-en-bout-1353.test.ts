@@ -296,7 +296,7 @@ describe('bout en bout 1.353.0 : la première facture d\'une épicerie neuve, so
     await p.locator('#b-lines input[data-k=qty]').first().fill('40');
     await p.locator('#b-lines input[data-k=unitPrice]').first().fill('18');
     await expect.poll(async () => net(await p.locator('#b-totals').innerText())).toContain('toute déductible');
-    expect(net(await p.locator('#b-totals').innerText())).toContain('TVA récupérable : 136,800');
+    expect(net(await p.locator('#b-totals').innerText())).toContain('TVA déduite : 136,800 DT, à justifier');
     expect(await yEnregistrer()).toBe(avant);
 
     // 3. En stock, sans article au catalogue : « Créer l'article… » ouvre la fiche, préremplie, sans liste d'une entrée.
