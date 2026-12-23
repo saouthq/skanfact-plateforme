@@ -15178,7 +15178,17 @@
   // ---------- contrats récurrents ----------
   function recurrenceFromInvoice(doc) {
     const day = Number(doc.date.slice(8, 10)) || 1;
-    return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines: deepCopy(doc.lines || []).filter(l => !l.noDiscount),
+    // (1.390.391) Une ligne vendue au prix d'une promotion revient au prix de ce client : la promotion a une fin, pas le contrat.
+    const lines = deepCopy(doc.lines || []).filter(l => !l.noDiscount), promos = new Set();
+    lines.forEach(l => {
+      const it = l.itemId && !l.prixManuel ? data.catalog.find(c => c.id === l.itemId) : null, p = it && C.prixArticlePour(data, it, doc.clientId, doc.date, l.qty);
+      if (!p || p.source !== 'promo') return;
+      const promo = C.prixDuCatalogue(p.prix, doc, company()), sans = C.prixDuCatalogue(C.prixDuClientPour(data, it, doc.clientId, doc.date, l.qty).prix, doc, company());
+      if (promo === null || C.round3(promo) !== C.round3(Number(l.unitPrice))) return;
+      l.unitPrice = sans; delete l.puTtc; promos.add(p.liste || 'du moment');
+    });
+    if (promos.size) toast(`La promotion « ${[...promos].join(' », « ')} » a une fin : le contrat prend le prix de ce client.`);
+    return { id: C.uid(), clientId: doc.clientId, subject: (b => b ? b + ' — {mois}' : '')((doc.subject || '').replace(/\s+—.*$/, '').trim()), reference: '', lines,
       discountRate: doc.discountRate || 0, withholdingRate: doc.withholdingRate || 0, notes: doc.notes || '', every: 'month', day, nextDate: C.addMonths(doc.date, 1, day), active: true, createdAt: Date.now(),
       lang: doc.lang || 'fr', currency: doc.currency || company().currency, exchangeRate: doc.exchangeRate || '', ...(doc.export === true ? { export: true } : {}) };
   }
@@ -15259,11 +15269,33 @@
         // complète son nom (« Hébergement — {mois} »).
         let clientVu = r.clientId;
         const tauxDuContrat = () => ({ currency: cur, exchangeRate: lireChiffre(txTaux) || '' });
-        const prixPour = (it, qte) => C.prixDuCatalogue(C.prixArticlePour(data, it, clientVu, formValues($('#rf', root)).nextDate || C.today(), qte).prix, tauxDuContrat(), co0);
+        // (1.390.391) Sans la promotion du moment : le contrat recopie son prix à chaque échéance, et celui d'avril partait encore
+        // en décembre. `de` : le client et la devise d'avant un changement.
+        const cadre = () => ({ client: clientVu, ...tauxDuContrat() });
+        const prixEnDinars = (it, qte, client) => C.prixDuClientPour(data, it, client, formValues($('#rf', root)).nextDate || C.today(), qte).prix;
+        const prixPour = (it, qte, de) => { const x = de || cadre(); return C.prixDuCatalogue(prixEnDinars(it, qte, x.client), x, co0); };
+        // (1.390.391) Comme sur une facture : la ligne d'un article encore au prix du catalogue suit la quantité, le client et la
+        // devise (sans taux, elle l'attend) ; un prix tapé ne bouge pas. La case s'écrit sur place, le curseur reste où il est.
+        const suivrePrix = (i, de, qteDe) => {
+          const l = r.lines[i], it = l && l.itemId && l.kind !== 'titre' && !l.prixManuel ? data.catalog.find(c => c.id === l.itemId) : null; if (!it) return false;
+          const avant = prixPour(it, qteDe, de), pu = prixPour(it, l.qty);
+          if (avant === null || avant === '' || C.round3(avant) !== C.round3(Number(l.unitPrice)) || (pu !== null && C.round3(pu) === C.round3(avant))) return false;
+          l.unitPrice = pu === null ? '' : pu; delete l.puTtc;
+          const champ = $(`tr[data-i="${i}"] input[data-k=unitPrice]`, body); if (champ) champ.value = frChiffre(l.unitPrice);
+          return true;
+        };
+        const suivreLesPrix = de => {
+          const n = r.lines.filter((l, i) => suivrePrix(i, de, l.qty)).length;
+          if (n) tot();
+          return n;
+        };
+        const DIRE_TAUX = `Indique d'abord le taux de change du contrat : les prix du catalogue sont en ${co0.currency || 'DT'}.`;
+        const attendTaux = () => enDevise() && !(lireChiffre(txTaux) > 0);
         const poserArticleRl = (i, it) => {
           const l = r.lines[i]; if (!l) return;
           const pu = prixPour(it, l.qty), cu = C.prixDuCatalogue(it.unitCost || '', tauxDuContrat(), co0);
-          if (pu === null) toast(`Indique d'abord le taux de change du contrat : les prix du catalogue sont en ${co0.currency || 'DT'}.`, true);
+          if (pu === null) toast(DIRE_TAUX, true);
+          delete l.prixManuel; delete l.puTtc;
           Object.assign(l, { label: it.label, description: it.description || '', unit: it.unit || '', itemId: it.id, unitPrice: pu === null ? '' : pu, unitCost: cu === null ? '' : cu,
             vatRate: exportOn() ? 0 : C.tauxPourRegime(co0, it.vatRate), fodec: it.fodec === true && co0.fodec === true, coutBase: enDevise() && Number(it.unitCost) > 0 ? Number(it.unitCost) : '' });
           if (!l.fodec) delete l.fodec;
@@ -15283,6 +15315,7 @@
         $('input[name=export]', root).onchange = () => { exportTouche = true; appliquerExport(); };
         const poserClient = id => {
           const c = clientById(id); if (!c) return;
+          const avant = cadre();
           clientVu = id;
           if (c.lang) r.lang = c.lang;
           const dev = C.normCurrency(c.currency || co0.currency);
@@ -15299,13 +15332,16 @@
             $('input[name=export]', root).checked = !!(derniere && derniere.export === true);
             appliquerExport();
           }
+          const reprises = suivreLesPrix(avant);
+          if (reprises && attendTaux()) toast(DIRE_TAUX, true);
+          else if (reprises) toast(`${pl(reprises, 'ligne')} ${reprises > 1 ? 'prennent' : 'prend'} le prix convenu avec ${clientName(id)} ; un prix que tu as tapé ne change pas.`);
         };
         const cliCombo = bindCombo($('[data-combo=clientId]', root), {
           items: clientItems(r.clientId), placeholder: '— Choisir un client —',
           onPick: id => poserClient(id),
           onAdd: saisi => clientForm(null, c => { cliCombo.setItems(clientItems(r.clientId)); cliCombo.setValue(c.id); poserClient(c.id); }, { name: saisi })
         });
-        selCur.onchange = majDevise;
+        selCur.onchange = () => { const avant = cadre(); majDevise(); if (suivreLesPrix(avant) && attendTaux()) toast(DIRE_TAUX, true); };
         $('select[name=withholdingRate]', root).addEventListener('change', () => { retenueTouchee = true; });
         // La suppression vit ici, comme pour les clients, les prestations et les textes : c'est la
         // fenêtre où l'on voit ce qu'on supprime (audit — elle était sur la ligne de la liste).
@@ -15326,7 +15362,13 @@
             <td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num" data-k="qty" value="${h(frChiffre(l.qty))}"></td><td><select data-k="unit">${unitOptions(l.unit, extraUnits)}</select></td><td><input type="text" inputmode="decimal" data-montant autocomplete="off" class="num montant" data-k="unitPrice" value="${h(frChiffre(l.unitPrice))}"></td><td><select data-k="vatRate" ${exportOn() ? 'disabled title="Vente à l\'exportation : sans TVA."' : ''}>${C.VAT_RATES.map(v => `<option value="${v}" ${Number(l.vatRate) === v ? 'selected' : ''}>${v}%</option>`).join('')}</select></td><td><button type="button" class="btn btn-ghost btn-sm" data-rm="${i}">✕</button></td></tr>`).join('');
           $$('[data-k]', body).forEach(el => {
             if (el.dataset.k === 'unit') return;
-            el.oninput = () => { const i = Number(el.closest('tr').dataset.i); r.lines[i][el.dataset.k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value; tot(); };
+            el.oninput = () => {
+              const i = Number(el.closest('tr').dataset.i), l = r.lines[i], k = el.dataset.k, qteAvant = l.qty;
+              l[k] = el.type === 'number' || el.dataset.montant !== undefined ? lireChiffre(el) : el.value;
+              if (k === 'unitPrice') { delete l.puTtc; if (chiffreLisible(el)) l.prixManuel = true; else { delete l.prixManuel; l.unitPrice = ''; } }
+              if (k === 'qty') suivrePrix(i, null, qteAvant);
+              tot();
+            };
           });
           $$('select[data-k=unit]', body).forEach(sel => {
             const i = Number(sel.closest('tr').dataset.i);
@@ -15334,7 +15376,7 @@
           });
           $$('tr:not(.rl-titre) input[data-k=label]', body).forEach(el => suggererCatalogue(el, {
             items: () => data.catalog,
-            right: c => { const v = prixPour(c, 1); return (v === null ? C.money(C.prixArticlePour(data, c, clientVu, C.today(), 1).prix, co0.currency) : C.money(v, cur)) + ' HT'; },
+            right: c => { const v = prixPour(c, 1); return (v === null ? C.money(prixEnDinars(c, 1, clientVu), co0.currency) : C.money(v, cur)) + ' HT'; },
             onPick: c => poserArticleRl(Number(el.closest('tr').dataset.i), c),
           }));
           direSeries();

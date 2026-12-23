@@ -240,9 +240,13 @@ Essais : `tests/moteur/adresse-imprimee-1390-388`, `tests/moteur/piece-en-anglai
 - **Une ligne posée avant le taux de change prend son prix quand il arrive** (`prixApresTaux`) : à la fermeture de la bulle
   « Devise », ou quand on quitte la case du taux (achat, commande fournisseur, contrat). Un prix tapé, recopié ou déjà posé ne
   bouge pas. La bulle propose le taux de la dernière pièce de vente dans cette devise, avec sa pièce et son jour ; elle ne le
-  pose jamais seule. SkanFact ne va chercher aucun cours. Une commande fournisseur en euros recopiait le coût en dinars : elle
-  le convertit.
-- **Un contrat récurrent propose le catalogue** sous la désignation, au prix de son client et au palier de la quantité ; la
+  pose jamais seule. SkanFact ne va chercher aucun cours. Une commande fournisseur passée en euros **avant** de choisir
+  l'article convertit son coût en dinars ; passée en euros après, elle garde le nombre déjà posé (220 DT se lit 220 €) : à
+  relire, ce cas-là n'est pas encore corrigé.
+- **Un contrat récurrent propose le catalogue** sous la désignation, au prix de son client et au palier de la quantité.
+  (1.390.391) Comme sur une facture, la ligne encore au prix du catalogue suit ensuite la quantité, le client et la devise
+  (sans taux, elle l'attend) ; un prix tapé ne bouge plus. La promotion du moment n'y entre pas (`prixDuClientPour`), même
+  quand le contrat part d'une facture qui l'avait : elle a une fin, le contrat la recopierait à chaque échéance. La
   ligne garde son article (sa nature, son coût, sa FODEC, son stock) quand on complète son nom (« — {mois} »). Un article à
   numéros de série se dit avant « Émise seule ». L'export décoché rend la TVA des lignes.
 

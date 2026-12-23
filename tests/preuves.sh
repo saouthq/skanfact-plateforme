@@ -38659,6 +38659,26 @@ prouver $'V32E — « Conseillée pour toi » pousse la liste par-dessus le bout
   $'pour.insertAdjacentHTML(\'beforeend\', ` <span class="rg-conseil-raison">${h(raison)}</span>`);' \
   $'pour.insertAdjacentHTML(\'afterend\', `<p class="abo-pour rg-conseil-raison">${h(raison)}</p>`);' \
   $'« Total à régler » compte ce qui s\'ajoute à l\'offre, comme la facture'
+prouver $'V32F — dans un contrat, le prix ne suit pas la quantité' modules/socle/ecrans/entreprise/app-1.js \
+  $'              if (k === \'qty\') suivrePrix(i, null, qteAvant);\n' \
+  $'' \
+  $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
+prouver $'V32G — dans un contrat, le prix ne suit pas le client' modules/socle/ecrans/entreprise/app-1.js \
+  $'          const reprises = suivreLesPrix(avant);' \
+  $'          const reprises = 0;' \
+  $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
+prouver $'V32H — un prix tapé dans un contrat bouge avec la quantité' modules/socle/ecrans/entreprise/app-1.js \
+  $'if (chiffreLisible(el)) l.prixManuel = true;' \
+  $'if (chiffreLisible(el)) l.prixManuel = false;' \
+  $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
+prouver $'V32I — un contrat prend la promotion du moment' modules/socle/ecrans/entreprise/app-1.js \
+  $'const prixEnDinars = (it, qte, client) => C.prixDuClientPour(' \
+  $'const prixEnDinars = (it, qte, client) => C.prixArticlePour(' \
+  $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
+prouver $'V32J — le contrat tiré d\'une facture garde sa promotion' modules/socle/ecrans/entreprise/app-1.js \
+  $'      if (!p || p.source !== \'promo\') return;\n' \
+  $'      if (p || !p) return;\n' \
+  $'un contrat : le prix de l\'article suit la quantité et le client, un prix tapé ne bouge pas, et la promotion du moment n\'y entre pas'
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
