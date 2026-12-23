@@ -28072,9 +28072,11 @@ prouver 'hotel 1.356.4 m : la fiche complétée depuis l'\''émission, « Avant 
   "$PS13564"
 # (1.356.5) Bout en bout 8 : le devis de l'hôtel, son acompte et son solde.
 PS13565='le devis respecte le seuil, l'\''acompte s'\''annonce comme il naîtra, et le message dit le montant de la facture'
-prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js' \
+# Depuis la 1.390.388, le moteur pose lui-même le seuil du jour sur une facture pas encore émise : l'une ou l'autre des deux
+# gardes suffit, et la preuve retire les deux.
+prouver 'acompte 1.356.5 a : le devis annonce une retenue sous le seuil' 'modules/socle/ecrans/entreprise/app-1.js|||modules/socle/moteur/core-1.js' \
   '    { const sr = Number(bridge.seuilRetenue()) || 0; if (sr > 0) inv.seuilRetenue = sr; }
-' '' \
+|||.seuilRetenue) || seuilDuJour(doc);' '|||.seuilRetenue) || 0;' \
   "$PS13565"
 prouver 'acompte 1.356.5 b : la fenêtre d'\''acompte ajoute le timbre une seconde fois au TTC' 'modules/socle/ecrans/entreprise/app-1.js' \
   '\u00a0TTC${Number(t.stamp) > 0 ? `, dont\u00a0timbre\u00a0' '\u00a0TTC${Number(t.stamp) > 0 ? ` +\u00a0timbre\u00a0' \
@@ -36283,6 +36285,14 @@ prouver $'V10YO les premiers pas d\'un commerce réclament un RIB' modules/socle
   $'Les textes : « ton entreprise »'
 
 prouver $'V10YP le guide de l\'envoi nomme « E-mail » au lieu du vrai bouton' modules/socle/visites/visites.js \
+  $'TROIS_POINTS : \'Clique sur {bouton}.\'), fait: () => !aucuneFenetre()' \
+  $'TROIS_POINTS : \'Clique sur <b>« E-mail »</b>.\'), fait: () => !aucuneFenetre()' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YR le guide de l\'envoi n\'éclaire rien sur un devis déjà envoyé' modules/socle/ecrans/entreprise/app-1.js \
+  $'a.push({ cle: b.id === \'email\' ? \'email\' : \'\', icon:' \
+  $'a.push({ icon:' \
+  $'Les textes : « ton entreprise »'
+prouver $'V10YQ le guide de l\'envoi nomme « E-mail » au lieu de la ligne du menu' modules/socle/visites/visites.js \
   $'action: \'Clique sur {bouton}.\', fait: () => !aucuneFenetre()' \
   $'action: \'Clique sur <b>« E-mail »</b>.\', fait: () => !aucuneFenetre()' \
   $'Les textes : « ton entreprise »'

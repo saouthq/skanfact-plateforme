@@ -15,17 +15,26 @@ describe('1.390.391 : la relecture des ventes', () => {
     const { jeton } = await a.personne('youssef');
     const { ent } = await a.entreprise(jeton, { objets: [['clients', olive], ['documents', devis('d1', { number: 'DEV-2026-001', lines: [{ label: 'Logo', description: '', qty: 1, unit: '', unitPrice: 300, vatRate: 19 }] })]] });
     const { p, erreurs, toast } = await a.ouvrir(jeton, ent, '#/doc/d1');
-    // Une liaison lente : l'enregistrement est encore en route quand le lien se demande.
+    // Une liaison lente : l'enregistrement est encore en route quand le lien se demande. On le retient jusqu'à ce que le lien
+    // parti trop tôt ait sa réponse (cinq secondes au plus) : retenu une seconde et demie, il avait fini avant le lien sur une
+    // machine lente, et l'essai restait vert sur son défaut.
+    let laisserPartir = () => {};
+    const retenu = new Promise<void>((ok) => { laisserPartir = ok; });
     await p.route('**/dossier-v10', async (route) => {
-      if (route.request().method() === 'POST') await new Promise((ok) => { setTimeout(ok, 1500); });
+      if (route.request().method() === 'POST') await retenu;
       await route.continue();
     });
+    const enregistre = p.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/dossier-v10'), { timeout: 60_000 });
     await p.locator('#lines input[data-k=unitPrice]').first().fill('250');
     await p.locator('#save').click();
     await expect.poll(toast, { timeout: 15_000 }).toMatch(/enregistré/i);
-    const lien = await p.evaluate(() => (window as unknown as { skanfact: { ajouterLien: (...x: unknown[]) => Promise<string> } }).skanfact
+    const tropTot = p.waitForResponse((r) => r.url().endsWith('/espace/liens'), { timeout: 5_000 }).catch(() => null);
+    const demande = p.evaluate(() => (window as unknown as { skanfact: { ajouterLien: (...x: unknown[]) => Promise<string> } }).skanfact
       .ajouterLien({ id: 'd1', type: 'devis', clientId: 'c-olive' }, 'email', '', false, false));
-    await p.waitForTimeout(2500);   // l'enregistrement retardé a fini, même parti après le lien
+    await tropTot;
+    laisserPartir();
+    await enregistre;
+    const lien = await demande;
     const vu = (await a.api('POST', '/espace', undefined, { jeton: lien.split('#')[1] })).corps;
     expect((vu.devis as Obj[]).map((d) => [d.numero, Number(d.document.lines[0].unitPrice?.['~n'] ?? d.document.lines[0].unitPrice)])).toEqual([['DEV-2026-001', 250]]);
     expect(erreurs).toEqual([]);
