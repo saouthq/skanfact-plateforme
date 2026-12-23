@@ -39297,6 +39297,12 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
 
+# 1.390.396 — « Au kilomètre » : le total d'une pièce enregistrée passait à la suivante (docs/cabinet.md).
+prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total du précédent' modules/socle/ecrans/cabinet/app-2.js \
+  $'c.addEventListener(\'input\', () => { ligneJm[k] = c.value; if (!c.isConnected) return;' \
+  $'c.addEventListener(\'input\', () => { jmSx()[k] = c.value;' \
+  $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
