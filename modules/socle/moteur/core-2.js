@@ -4590,6 +4590,20 @@
   // menu), tout reste en devise de la société — c'est là qu'on additionne.
   function releveClient(data, clientId, company, opts) {
     opts = opts || {};
+  // (1.390.388) Ce que les factures et avoirs émis laissent au compte 411, morceau par morceau : le reste à encaisser (le net),
+  // plus la retenue que les clients garderont en payant, moins ce qu'on leur doit (trop-perçus, avoirs libres). Un trop-perçu
+  // oublié faisait annoncer 194,593 DT de plus au 411 quand la balance en portait 191,599.
+  function compteClients(data, company) {
+    let ouvert = 0, enLeurFaveur = 0, retenue = 0;
+    (data.documents || []).forEach(d => {
+      if ((d.type !== 'facture' && d.type !== 'avoir') || d.status === 'brouillon' || d.status === 'annulée' || !d.number) return;
+      retenue = round3(retenue + retenueASubir(d, data, company));
+      const reste = d.type === 'facture' ? invoiceBalance(d, data, company).remaining : d.creditOf ? 0 : -computeTotals(d, company).netToPay;
+      const enBase = round3(toBase(d, reste, company));
+      if (enBase > 0) ouvert = round3(ouvert + enBase); else enLeurFaveur = round3(enLeurFaveur - enBase);
+    });
+    return { ouvert, retenue, enLeurFaveur, ecart: round3(retenue - enLeurFaveur), solde: round3(ouvert + retenue - enLeurFaveur) };
+  }
     const t = opts.date || today();
     const client = (data.clients || []).find(c => c.id === clientId) || {};
     const lignes = [];
@@ -8341,7 +8355,7 @@
     mergeData, trackDeletion, MERGE_LISTS, LIST_LABELS, LIST_PLURIELS, compteListe, piecesLiees,
     purchaseTotals, fraisDApproche, repartitionApproche, purchaseBalance, retenueDesReglements, retenueAOperer, retenueChrono, regularisationsRetenueAchats, retenueSubie, retenueASubir, regularisationsRetenueVentes, retenuesDeLaPeriode, attestationsARecevoir, purchaseStatus, achatEnRetard, achatDoublon, facturesDuDevis, payablesList, detteFournisseurs, purchaseJournal, purchaseSummary, supplierSummary, withholdingsToIssue, attestationCorrigee, assietteRetenueAchat, attestationsRS, exonerationRS, derniereAttestationRS, tauxRetenueFournisseur, etatExonerationRS, exonerationsAFaire, noteExonerationRS, masqueDate, appliquerAttestationRS, mentionExonerationRS, supplierPayments,
     remiseEffective,
-    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
+    periodBounds, issuedIn, ventesDuMetier, cessionsSur, salesTotals, revenueByMonth, topItems, clientMovement, AGING_BUCKETS, agedReceivables, compteClients, releveClient, releveHtml, mailReleve, payerRanking, quoteFunnel, objectiveProgress, ventesParCanal, encaisseSur, achatsRepartis, motifsDeRefus,
     amountToWords, intToWords, intToWordsEn, documentHtml, fitToPage, paginate,
     MODULES, PAGES, moduleById, pageById, pageTitle, moduleCount, moduleCounts, modulesRevenus, moduleOn, moduleWhy, navPages, pageDuMetier, FAMILLES_DU_MENU, vuesDePage,
     sousModuleOn, sousModuleById, sousModules,
