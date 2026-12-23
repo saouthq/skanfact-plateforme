@@ -17,9 +17,11 @@ declarerTextes({
   'achats.lecture.trop_lourd': 'le fichier « {nom} » fait {taille} Mo : au-delà de {limite} Mo, il ne se lit pas. Prends une photo moins lourde',
   // … et ce que la relecture dit (deux chemins, un chiffre).
   'achats.lecture.total_juste': 'recompté depuis les montants lus, le total fait {total} : c\'est celui de la pièce',
+  'achats.lecture.total_juste_timbre': 'recompté depuis les montants lus, le total fait {total} : le total TTC de la pièce, {ttc}, plus son timbre de {timbre}',
   // (1.390.387) Ce que la pièce imprime face à ce que ses lignes donnent (lecture-piece.js, `controleLecture`).
   'achats.lecture.total_ecart': 'recompté ligne par ligne, {detail}. SkanFact ne choisit pas : vérifie ces montants sur la pièce',
   'achats.lecture.ecart_total': 'le total à payer fait {calcule} et la pièce annonce {lu}',
+  'achats.lecture.ecart_total_timbre': 'le total à payer fait {calcule} et la pièce annonce {lu} : la différence est le timbre, peut-être déjà compté dans une ligne',
   'achats.lecture.ecart_net': 'le net à payer fait {calcule} et la pièce annonce {lu}',
   'achats.lecture.ecart_ht': 'le hors taxes fait {calcule} et la pièce annonce {lu}',
   'achats.lecture.ecart_tva': 'la TVA fait {calcule} et la pièce annonce {lu}',
@@ -28,8 +30,10 @@ declarerTextes({
   'achats.lecture.prix_ttc': 'les prix de la pièce sont TTC : {ttc} = {ht} hors taxes + {tva} de TVA',
   'achats.lecture.taux_absent_un': 'la pièce n\'écrit pas le taux de TVA d\'une ligne : choisis-le avant de valider',
   'achats.lecture.taux_absent': 'la pièce n\'écrit pas le taux de TVA de {n} lignes : choisis-le avant de valider',
+  'achats.lecture.taux_au_pied': 'la pièce écrit sa TVA au pied, pas sur chaque ligne : choisis le taux des lignes qui ne le portent pas avant de valider',
   'achats.lecture.remise': 'la remise de {montant} en pied de pièce est répartie sur les lignes',
   'achats.lecture.avoir': 'la pièce se lit comme un avoir : confirme-le, il diminue ce que tu dois au fournisseur',
+  'achats.lecture.avoir_negatif': 'les montants de la pièce sont négatifs, elle se compte en avoir : confirme-le, il diminue ce que tu dois au fournisseur',
   'achats.lecture.autre_acheteur': 'la pièce porte le matricule {matricule}, et pas celui de ta société : vérifie qu\'elle t\'est bien adressée',
   'achats.lecture.fodec': 'la pièce porte un FODEC de {montant} : il est compté avec le timbre, dans « Timbre et frais ». À VÉRIFIER avec ton comptable',
   'achats.lecture.fodec_ligne': 'la pièce porte un FODEC de {montant} compris dans la base de sa TVA : il devient une ligne, au taux de la marchandise. À VÉRIFIER avec ton comptable',

@@ -24,11 +24,14 @@ window.SkanLecture = function (o) {
   const ecartsADire = ecarts => { const p = (ecarts || []).filter(e => e.quoi === 'total' || e.quoi === 'net'); return p.length ? p : (ecarts || []); };
   function phraseEcart(e, cur) {
     const m = x => argentLu(x, cur);
-    return e.quoi === 'total' ? `le total fait ${m(e.calcule)}, la pièce dit ${m(e.lu)}`
+    return e.quoi === 'total' ? `le total fait ${m(e.calcule)}, la pièce dit ${m(e.lu)}${e.timbre ? ' : la différence est le timbre (déjà compté dans une ligne\u00a0? vide « Timbre et frais »)' : ''}`
       : e.quoi === 'net' ? `le net à payer écrit sur la pièce est ${m(e.lu)}, l'achat fait ${m(e.calcule)}`
         : e.quoi === 'ht' ? `le hors taxes fait ${m(e.calcule)}, la pièce dit ${m(e.lu)}`
           : `la TVA${e.quoi === 'taux' ? ` à ${pct(e.taux)} %` : ''} fait ${m(e.calcule)}, la pièce dit ${m(e.lu)}`;
   }
+  // (1.390.390) Des montants négatifs font un avoir ; dite « facture », la pièce garde sa case ouverte, et dit pourquoi.
+  const phraseNature = d => (d.choisi === 'facture' ? 'ses montants sont négatifs : en facture, elle augmente ce que tu dois au fournisseur au lieu de le diminuer'
+    : d.negatif && !d.lueAvoir ? 'ses montants sont négatifs, elle se compte en avoir : il diminue ce que tu dois au fournisseur' : 'elle se lit comme un avoir : il diminue ce que tu dois au fournisseur');
   const horsListeLu = X => X.calcul.lignes.map((l, i) => (l.vatRate != null && !C.VAT_RATES.includes(Number(l.vatRate)) ? { ligne: i, taux: l.vatRate } : null)).filter(Boolean);
   // Le prix d'une ligne tel que la pièce l'écrit, quand il est TTC : « 3 × 5,900 = 17,700 TTC sur la pièce ».
   const ecritTtc = (l, qty, nb) => (l && l.ecrit ? `${l.ecrit.prix && Number(qty) !== 1 ? `${pct(qty)} × ${nb(Number(l.ecrit.prix))} = ` : ''}${nb(Number(l.ecrit.total))} TTC sur la pièce` : '');
@@ -41,8 +44,9 @@ window.SkanLecture = function (o) {
     const nom = i => `« ${(L[i] || {}).label || `ligne ${i + 1}`} »`;
     if (autre) out.push({ type: 'autre', phrase: `elle est adressée au matricule ${autre}, pas à celui de ton entreprise`, marques: [] });
     X.doutes.filter(d => d.ouvert).forEach(d => {
-      if (d.source === 'taux') { out.push({ type: 'taux', propose: d.propose, phrase: `la pièce n'écrit ${d.nulle ? 'aucune TVA' : d.lignes.length === 1 && L.length > 1 ? `pas le taux de ${nom(d.lignes[0])}` : 'pas le taux de TVA'} : ${pct((L[d.lignes[0]] || {}).vatRate)} % est proposé, pas lu`, marques: d.lignes.map(i => ({ ligne: i, k: 'vatRate' })) }); return; }
-      if (d.source === 'nature') { out.push({ type: 'nature', phrase: 'elle se lit comme un avoir : il diminue ce que tu dois au fournisseur', marques: [] }); return; }
+      // (1.390.390) Un taux écrit au pied, et pas sur la ligne, ne se dit pas « pas écrit ».
+      if (d.source === 'taux') { out.push({ type: 'taux', propose: d.propose, phrase: `${(d.auPied || []).length ? `la pièce écrit sa TVA au pied, pas ${d.lignes.length === 1 && L.length > 1 ? `sur la ligne ${nom(d.lignes[0])}` : 'sur ses lignes'}` : `la pièce n'écrit ${d.nulle ? 'aucune TVA' : d.lignes.length === 1 && L.length > 1 ? `pas le taux de ${nom(d.lignes[0])}` : 'pas le taux de TVA'}`} : ${pct((L[d.lignes[0]] || {}).vatRate)} % est proposé, pas lu`, marques: d.lignes.map(i => ({ ligne: i, k: 'vatRate' })) }); return; }
+      if (d.source === 'nature') { out.push({ type: 'nature', phrase: phraseNature(d), marques: [] }); return; }
       if (d.source === 'ligne') { out.push({ type: 'ligne', phrase: `le prix lu pour ${nom(d.ligne)} (${pct(d.recalculee.prix)}) ne donne pas le total de sa ligne (${pct(d.recalculee.total)}) : il est recalculé de ce total`, marques: [{ ligne: d.ligne, k: 'unitPrice' }] }); return; }
       const quoi = d.champ === 'numero' ? 'du numéro de facture' : d.champ === 'date' ? 'de la date' : d.champ === 'echeance' ? 'de l\'échéance' : d.champ === 'fournisseur' ? 'du fournisseur' : d.champ === 'matricule' ? 'de son matricule'
         : d.ligne != null && L[d.ligne] ? `${d.champ === 'prixUnitaire' ? 'du prix' : d.champ === 'tauxTva' ? 'du taux de TVA' : d.champ === 'totalLigne' ? 'du montant' : 'de la quantité'} de ${nom(d.ligne)}`
@@ -277,14 +281,14 @@ window.SkanLecture = function (o) {
       const X = e.X, doutes = X.doutes, nb = x => C.money(x, null, C.decimalsFor(cur));
       const doutesDe = champs => doutes.filter(d => d.source === 'ia' && champs.includes(d.champ));
       const ouvert = L => L.some(d => d.ouvert);
-      const puces = (list, dire) => list.map(d => `<div class="vs-doute"><span>${h(d.raison || (d.source === 'taux' ? 'taux non écrit, à trancher' : d.source === 'nature' ? 'à confirmer' : 'à vérifier'))} :</span>${d.valeurs.map((v, k) => `<button type="button" class="btn btn-sm${d.choisi === v.valeur ? ' btn-primary' : ''}" data-vs-doute="${h(d.cle)}" data-v="${h(v.valeur)}">${h(dire ? dire(v.valeur) : valeursLues(d)[k])}${v.juste ? ' ✓' : ''}</button>`).join('')}</div>`).join('');
+      const puces = (list, dire) => list.map(d => `<div class="vs-doute"><span>${h(d.raison || (d.source === 'taux' ? `${(d.auPied || []).length ? 'taux écrit au pied, pas ici' : 'taux non écrit'}, à trancher` : d.source === 'nature' ? 'à confirmer' : 'à vérifier'))} :</span>${d.valeurs.map((v, k) => `<button type="button" class="btn btn-sm${d.choisi === v.valeur ? ' btn-primary' : ''}" data-vs-doute="${h(d.cle)}" data-v="${h(v.valeur)}">${h(dire ? dire(v.valeur) : valeursLues(d)[k])}${v.juste ? ' ✓' : ''}</button>`).join('')}</div>`).join('');
       const enPct = v => `${pct(v)} %`;
       const fourn = e.p.supplierId ? `<b>${h(supplierName(e.p.supplierId))}</b><small>${c.supplierId ? 'choisi' : 'reconnu'}${e.prep.head.matricule ? ` · MF ${h(e.prep.head.matricule)} lu` : ''}</small>`
         : `<b>${h(e.prep.head.supplierName || 'aucun lu')}</b><small>pas dans tes fournisseurs</small>${e.prep.head.supplierName ? `<button type="button" class="btn btn-sm btn-primary" id="vs-creer">Créer « ${h(e.prep.head.supplierName)} »</button>` : ''}`;
       const dF = doutesDe(['fournisseur', 'matricule']), dN = doutesDe(['numero']), dD = doutesDe(['date', 'echeance']), dT = doutesDe(['totalHT', 'totalTVA', 'totalTTC']);
       ajouter('supplier', 'Fournisseur', `${fourn}<select id="vs-four" aria-label="Choisir le fournisseur"><option value="">ou choisir…</option>${(data.suppliers || []).filter(s => !s.archived).map(s => `<option value="${h(s.id)}"${s.id === e.p.supplierId ? ' selected' : ''}>${h(s.name)}</option>`).join('')}</select>${puces(dF)}`, !e.p.supplierId || ouvert(dF));
       const nature = doutes.filter(d => d.source === 'nature');
-      if (nature.length) ajouter('nature', 'Nature', `<b>${e.p.kind === 'avoir' ? 'Avoir fournisseur' : 'Facture'}</b><small>${e.p.kind === 'avoir' ? `il diminue ce que tu dois au fournisseur${e.p.achatLie ? ` · il corrige ${h(e.prep.head.refFacture)}` : ''}` : 'choisi par toi'}</small>${puces(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))}`, ouvert(nature));
+      if (nature.length) ajouter('nature', 'Nature', `<b>${e.p.kind === 'avoir' ? 'Avoir fournisseur' : 'Facture'}</b><small>${e.p.kind === 'avoir' ? `il diminue ce que tu dois au fournisseur${e.p.achatLie ? ` · il corrige ${h(e.prep.head.refFacture)}` : ''}` : nature[0].ouvert ? h(phraseNature(nature[0])) : 'choisi par toi'}</small>${puces(nature, v => (v === 'avoir' ? 'C\'est un avoir' : 'C\'est une facture'))}`, ouvert(nature));
       ajouter('number', 'N° de facture', `<input id="vs-num" value="${h(e.p.number || '')}" aria-label="Numéro de la facture">${it.lecture.ou && it.lecture.ou.number ? `<small>lu : « ${h(it.lecture.ou.number)} »</small>` : ''}${puces(dN)}`, !e.p.number || ouvert(dN));
       ajouter('date', 'Date', `<input id="vs-date" type="date" value="${h(e.p.date || '')}" aria-label="Date de la facture">${puces(dD)}`, C.isClosedDate(data, e.p.date) || e.p.date > C.today() || ouvert(dD));
       const hors = horsListeLu(X);
@@ -294,7 +298,7 @@ window.SkanLecture = function (o) {
         ajouter(`ligne:${i + 1}`, `Ligne ${i + 1}`, `<b>${h(l.label)}</b><small>${pct(C.round3(l.qty))} × ${C.money(l.unitPrice, cur)} = ${C.money((e.t.lines[i] || {}).ht || 0, cur)} · ${sansT ? 'TVA à trancher' : `TVA ${pct(l.vatRate)} %`}${l.destination === 'stock' ? ' · en stock' : ''}</small>${ttc ? `<small>${ttc}, hors taxes ici</small>` : ''}${h2 ? `<small>taux ${h(pct(h2.taux))} % lu : pas un taux proposé, mis à 19 %</small>` : ''}${puces(dl)}${puces(dt, enPct)}`, ouvert(dl) || ouvert(dt) || !!h2);
       });
       const toute = doutes.filter(d => d.cle === 'taux');
-      if (toute.length) ajouter('taux', 'Taux de TVA', `<b>${toute[0].choisi != null ? `${h(pct(toute[0].choisi))} %` : `${h(pct((e.p.lines[toute[0].lignes[0]] || {}).vatRate))} % proposé`}</b><small>${toute[0].nulle ? 'la pièce n\'écrit aucune TVA' : 'la pièce ne l\'écrit pas'}${toute[0].choisi != null ? ' : choisi par toi' : ''}</small>${puces(toute, enPct)}`, ouvert(toute));
+      if (toute.length) ajouter('taux', 'Taux de TVA', `<b>${toute[0].choisi != null ? `${h(pct(toute[0].choisi))} %` : `${h(pct((e.p.lines[toute[0].lignes[0]] || {}).vatRate))} % proposé`}</b><small>${toute[0].nulle ? 'la pièce n\'écrit aucune TVA' : (toute[0].auPied || []).length ? 'la pièce l\'écrit au pied, pas sur ses lignes' : 'la pièce ne l\'écrit pas'}${toute[0].choisi != null ? ' : choisi par toi' : ''}</small>${puces(toute, enPct)}`, ouvert(toute));
       const ecartsT = e.reste.filter(x => x.type === 'ecart'), arrondi = Math.abs((e.controle && e.controle.arrondi) || 0);
       ajouter('totalTTC', 'Total', `<b>${C.money(e.t.totalTTC, cur)}</b><small>${e.juste === true ? `recalculé = ${X.calcul.lu.net != null ? 'net à payer' : 'total'} de la pièce, ${arrondi ? `à ${nb(arrondi)} près (l'arrondi des lignes)` : `au ${C.decimalsFor(cur) === 3 ? 'millime' : 'centime'}`}` : e.juste === false ? `${h(ecartsT.map(x => x.phrase).join(' ; '))} : vérifie les lignes, ou ouvre la saisie complète` : 'aucun total à payer lu : compare avec la photo'}</small><small>HT ${nb(e.t.totalHT)} · TVA ${nb(e.t.totalVAT)}${e.t.fees ? ` · timbre ${nb(e.t.fees)}` : ''}</small>${puces(dT)}`, e.juste !== true || ouvert(dT));
       if (e.autre) ajouter('matricule', 'Adressée à', `<b>au matricule ${h(e.autre)}</b><small>pas celui de ton entreprise : vérifie qu'elle est bien à toi</small><label class="vs-ok"><input type="checkbox" id="vs-autre"${c.autreOk ? ' checked' : ''}> C'est bien ma facture</label>`, !c.autreOk);
@@ -610,7 +614,7 @@ window.SkanLecture = function (o) {
   const relire = () => { data = o.donnees(); };
   const rendus = {
     autreAcheteurDe, casesDeLecture, ecritTtc, horsListeLu, lectureOk, ligneRetiree, majLu, ocrReviewForm,
-    ouvrirSerie, resteDeLecture, texteBandeauLu, valeursLues, vueVerifierSerie
+    ouvrirSerie, phraseNature, resteDeLecture, texteBandeauLu, valeursLues, vueVerifierSerie
   };
   return Object.assign({ relire }, Object.fromEntries(Object.entries(rendus).map(([n, f]) => [n, (...a) => { relire(); return f(...a); }])));
 };
