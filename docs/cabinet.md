@@ -2325,6 +2325,12 @@ Un cabinet de trois personnes joué sur un trimestre, avec un dossier repris d'u
   Elle n'est ni une TVA, ni une retenue, ni un complément. Tenu par un tirage qui joue la même année sur le plan repris et sur
   celui de SkanFact (`tests/moteur/comptes-du-dossier-1390-396.test.ts`) : mêmes soldes, rôle par rôle, au millime.
 
+**Ce qu'un geste relit** (1.390.396)
+- Établir un bulletin relit **la paie seule** (`paieSeule`), l'écrit, puis relit le livre une fois : il le relisait aussi avant.
+- L'année d'un dossier se lit **en une page** (2 000 écritures au plus, `LIMITE_LIVRE` ; la suite au-delà), après chaque geste du
+  Cabinet : par 500, un dossier de 1 500 écritures attendait quatre allers-retours, l'un après l'autre.
+- Des livres qui arrivent sous une fenêtre ouverte dessinent la page quand elle se ferme (`redessinerLu`).
+
 **Une écriture, une seule fois**
 - Un bouton reste retenu **jusqu'à la fin du geste entier** (écrire, puis rapprocher), et un geste du clavier ne repart pas
   tant qu'il court (`unSeulGeste`). Si l'écriture est entrée et pas son rapprochement, la fenêtre se ferme et le dit.
