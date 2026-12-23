@@ -3421,7 +3421,8 @@
     return jugee('virement', ecriture, comptes, aLaFormeDuVirement);
   }
   function aLaFormeDuVirement(ecriture, comptes) {
-    const c = comptes || {}, coll = txt(c.collectee), ded = txt(c.deductible), cred = txt(c.credit), e = aJuger(ecriture, comptes);
+    // Un miroir a les comptes de son original : la forme se lit sur lui.
+    const c = comptes || {}, coll = txt(c.collectee), ded = txt(c.deductible), cred = txt(c.credit), e = ecriture;
     const L = ((e && e.lignes) || []).map(l => txt(l.compte)).filter(Boolean);
     if (!L.length || !ded) return false;
     const sur = p => !!p && L.some(x => x.startsWith(p));

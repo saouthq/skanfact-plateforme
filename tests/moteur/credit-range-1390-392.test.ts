@@ -123,6 +123,15 @@ describe('1.390.392 — un miroir a la nature de son original', () => {
     expect(lire(l, '2029-01')).toEqual([846.215, 0, 684.247]);
   });
 
+  // Janvier s'en est servi (161,968) : retiré le 1er février, il laisse un manque ; remis en mars, il n'en reste que 684,247.
+  it('un crédit retiré après avoir servi, puis remis : ce que janvier a pris ne revient pas', () => {
+    const l = epicerie(), r = poser(l, KC.rangementDuCredit(l, '436700', 846.215, '2029-01-01'));
+    contrepasser(l, r, '2029-02-01');
+    expect([lire(l, '2029-01'), lire(l, '2029-02')]).toEqual([[846.215, 0, 684.247], [0, 107.377, 0]]);
+    poser(l, KC.rangementDuCredit(l, '436700', 846.215, '2029-03-01'));
+    expect(lire(l, '2029-03')).toEqual([684.247, 0, 517.84]);
+  });
+
   it('un mois sans achat, déclaré, contre-passé le 31 janvier et refait : 746,215 à reporter, avant comme après', () => {
     const l = livreAvec([ouverture('436400'), vente('2029-01', 100), vente('2029-02', 50)]);
     contrepasser(l, ecrire(l, '2029-01') as Ecriture, '2029-01-31');
