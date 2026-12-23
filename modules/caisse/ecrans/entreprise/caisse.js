@@ -902,11 +902,14 @@ window.SkanCaisse = function (o) {
       ${sansCode ? `<div class="banner warn" id="cs-sans-code"><span><b>${h((caisseEtat || {}).moi || 'Attention')}, tu n'as pas de code de caisse :</b> sans lui, tu ne pourras pas reprendre la main ici. <button type="button" class="btn btn-sm" id="cs-poser-code">Choisir mon code</button></span></div>` : ''}
       ${liste.length ? `<div class="field" id="cs-caissiers" role="radiogroup" aria-label="Qui prend la caisse">${liste.map((c, i) => `<label class="check"><input type="radio" name="cs-caissier" value="${h(c.id)}"${i === 0 && liste.length === 1 ? ' checked' : ''}> <span>${h(c.nom)}</span></label>`).join('')}</div>
         <label class="field">Ton code de caisse (4 chiffres)<input type="password" inputmode="numeric" maxlength="4" autocomplete="off" class="num" id="cs-code"></label>`
+        // (1.390.396, revue UE23) Le propriétaire lisait comment poser un code qu'il n'a pas à poser : il lui faut quelqu'un à qui passer la main.
+        : fermerDIci() ? '<p class="small warn-text" id="cs-aucun">Personne ne peut encore prendre la main sur ce poste. Invite un caissier dans ton équipe. S\'il y est déjà, demande-lui de choisir son code : connecté avec son mot de passe, page Caisse, menu « ⋯ », « Mon code de caisse… ».</p>'
         : '<p class="small warn-text" id="cs-aucun">Aucun autre caissier n\'a encore posé son code de caisse : chacun le pose depuis la page Caisse, avec « Mon code de caisse… », connecté avec son mot de passe. Pour reprendre la main sans code : quitte la caisse, déconnecte-toi, puis connecte-toi avec ton mot de passe ; la caisse reste ouverte sur ce poste.</p>'}
       <p class="small warn-text" role="alert" id="cs-relais-refus"></p>
-      <div class="modal-actions"><button class="btn" data-close>Annuler</button>${liste.length ? '<button class="btn btn-primary" id="cs-prendre">Prendre la caisse</button>' : ''}</div>`,
+      <div class="modal-actions"><button class="btn" data-close>Annuler</button>${liste.length ? '<button class="btn btn-primary" id="cs-prendre">Prendre la caisse</button>' : fermerDIci() ? '<button class="btn btn-primary" id="cs-vers-equipe">Ouvrir l\'équipe</button>' : ''}</div>`,
       (root, close) => {
         $('[data-close]', root).onclick = close;
+        if ($('#cs-vers-equipe', root)) $('#cs-vers-equipe', root).onclick = () => { close(); vers('#/parametres/equipe')(); };
         if ($('#cs-poser-code', root)) $('#cs-poser-code', root).onclick = () => { close(); monCodeDeCaisse(false, changerDeCaissier); };
         if (!liste.length) return;
         const refus = t => { $('#cs-relais-refus', root).textContent = t; };

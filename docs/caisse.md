@@ -369,6 +369,8 @@ le 05/10/2026 (« oui je valide »). Le code : `web/v10/caisse-tactile.txt` (les
   dans le ticket). À droite, le ticket : le client (une liste à toucher), mettre la vente en attente et la reprendre
   (l'horloge dit combien attendent), les lignes avec − / quantité / +, « % Remise » (au pavé), « Annuler le ticket »
   (qui se répare : « Annuler » sur le bandeau), le total et « Encaisser ».
+  (1.390.396, revue UE27) Un mot du nom ne se coupe plus en deux sur une tuile : trop long pour tenir à côté des initiales, il prend toute la
+  largeur. Le stock reste dans le cadre, et toucher une tuile ne change pas ses lignes : la suivante reste sous le doigt.
 - **L'article libre** : une désignation, un prix TTC, une TVA ; il se vend à ce prix, exactement (1.390.386). Il ne crée rien au Catalogue et ne sort rien du stock. La fenêtre
   demande ce que c'est (une marchandise, un produit fabriqué, un service) et propose ce que proposerait la fiche d'un article créé à
   la caisse (1.390.386, S29) : une broche partait en « prestations de services » sans un mot. **À VÉRIFIER** avec un comptable.
@@ -789,6 +791,8 @@ Une boutique d'essai tenue par quatre personnes, sur deux niveaux. Ce que chacun
   ferme (un article scanné n'est jamais dessous). Pas sur la carte d'ouverture, ni sous 1 100 points : « Guide-moi » reste là.
 - **« Annuler » d'un retour** ne demande plus s'il faut perdre une saisie que personne n'a faite.
 - **« Sans réseau » s'en va seul** quand le serveur répond de nouveau (vingt secondes au plus), même si le navigateur n'a rien signalé.
+  (1.390.396, revue UE23) Personne d'autre n'a de code : le propriétaire et l'administrateur lisent qu'il leur faut un caissier dans l'équipe, et
+  « Ouvrir l'équipe » y mène. Une caissière lit toujours comment chacun pose le sien, et comment reprendre la main avec son mot de passe.
 - **Le compte d'un client** se dit sans « il » : « Déjà 3,852 DT sur son compte », « Reste à payer : 2,704 DT ».
 - **Dans la Trésorerie**, un bon d'achat dépensé se lit « Bon d'achat AVO-… dépensé » et « Bon d'achat reçu pour TIC-… » : c'était
   « Remboursement TIC-… », une fois par morceau. Les deux lignes s'annulent, le tiroir ne bouge pas.

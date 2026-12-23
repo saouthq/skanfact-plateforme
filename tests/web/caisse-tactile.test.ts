@@ -138,8 +138,17 @@ describe('la caisse tactile, à l\'écran', () => {
     expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);
     const { cx, p, erreurs } = await ouvrirPage(jeton, ent, { largeur: 1180, hauteur: 820, doigt: true });
     const lignes = async () => (await p.locator('#cs-zone .ct-ligne').allInnerTexts()).map((t) => net(t).split(' DT')[0]);
-    // La douchette : toutes ses touches d'un coup, puis Entrée.
-    const scanner = async (code: string) => { await p.keyboard.type(code); await p.keyboard.press('Enter'); };
+    // La douchette : une touche toutes les quatre millisecondes, puis Entrée. L'heure de chaque touche est donnée au navigateur : sur une
+    // machine chargée, celles de l'essai arrivaient au rythme d'une main, et la caisse n'y voyait plus un code.
+    const cdp = await cx.newCDPSession(p);
+    const scanner = async (code: string) => {
+      const debut = Date.now() / 1000;
+      for (const [i, c] of [...code, 'Enter'].entries()) {
+        const touche = { key: c, timestamp: debut + i * 0.004, ...(c === 'Enter' ? { code: 'Enter', windowsVirtualKeyCode: 13 } : {}) };
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', ...touche, text: c === 'Enter' ? '\r' : c });
+        await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', ...touche });
+      }
+    };
     const tickets = async () => ((await api('GET', `/entreprises/${ent}/dossier-v10`, jeton)).corps.objets as { collection: string }[]).filter((o) => o.collection === 'documents').length;
     await p.locator('#cs-articles .cs-art', { hasText: 'Pain' }).click();
     await p.locator('#cs-encaisser').click();
@@ -392,6 +401,52 @@ describe('la caisse tactile, à l\'écran', () => {
     await cx.close();
     expect(erreurs).toEqual([]);
   }, 180_000);
+
+  // (1.390.396, revue UE23 et UE27) Deux finitions du comptoir.
+  it('les mots des tuiles restent entiers et le stock tient dedans ; sans caissier, « Changer de caissier » mène le propriétaire à l\'équipe', async () => {
+    const { jeton, ent } = await epicerie();
+    const article = (id: string, label: string, ht: string, plus: Record<string, unknown> = {}) => ({ collection: 'catalog', cle: id, rang: 10, revision: null, contenu: { id, label, unit: 'u', unitPrice: { '~n': ht }, vatRate: 19, ...plus } });
+    expect((await api('POST', `/entreprises/${ent}/dossier-v10`, jeton, { changements: [
+      article('t1', 'Formation sensibilisation sécurité', '134.873949'), article('t2', 'Sauvegarde externalisée', '90'), article('t3', 'Déplacement hors Grand Tunis', '60'),
+      article('t4', 'Antivirus / EDR (licence 1 an)', '95', { tracked: true, stockInitial: 31, initialQty: 31 }), article('t5', 'Débroussailleuse thermique', '900', { photo: 'absente' }),
+    ] })).statut).toBe(200);
+    expect((await api('POST', `/entreprises/${ent}/caisse/ouvrir`, jeton, { fond: '50' })).statut).toBe(200);
+    const { cx, p, erreurs } = await ouvrirPage(jeton, ent, { largeur: 1440, hauteur: 900 });
+    // Un mot coupé occupe deux lignes ; ce qui dépasse de la tuile se lit à moitié.
+    const defauts = () => p.evaluate(() => [...document.querySelectorAll<HTMLElement>('#cs-articles .cs-art')].flatMap((tuile) => {
+      const nom = tuile.querySelector('.cs-art-nom') as HTMLElement, t = nom.firstChild as Text, cadre = tuile.getBoundingClientRect(), trouves: string[] = [];
+      for (const m of t.data.matchAll(/[\p{L}\d]+/gu)) {
+        const r = document.createRange(); r.setStart(t, m.index); r.setEnd(t, m.index + m[0].length);
+        if (new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size > 1) trouves.push(`coupé : ${m[0]}`);
+      }
+      for (const x of tuile.querySelectorAll('.cs-art-prix, .cs-art-stock')) if (x.getBoundingClientRect().bottom > cadre.bottom - 8 || x.getBoundingClientRect().right > cadre.right - 8) trouves.push(`dehors : ${x.textContent}`);
+      return trouves;
+    }));
+    const tailles = () => p.evaluate(() => [...document.querySelectorAll('#cs-articles .cs-art, #cs-articles .cs-art-nom')].map((x) => { const r = x.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join(' '); }));
+    await expect.poll(() => p.locator('#cs-articles .cs-art').count()).toBe(8);
+    expect(await defauts()).toEqual([]);
+    // Toucher une tuile pose sa pastille, sans changer une ligne : la suivante reste sous le doigt.
+    const avant = await tailles();
+    for (const nom of ['Sauvegarde', 'Déplacement', 'Antivirus']) await p.locator('#cs-articles .cs-art', { hasText: nom }).click();
+    await expect.poll(() => p.locator('#cs-articles .ct-badge').count()).toBe(3);
+    expect(await tailles()).toEqual(avant);
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-tuiles.png') });
+    for (const [largeur, hauteur] of [[1366, 768], [1024, 768], [390, 844]] as const) { await p.setViewportSize({ width: largeur, height: hauteur }); await p.waitForTimeout(150); expect(await defauts(), `${largeur} px`).toEqual([]); }
+    await p.evaluate(() => document.body.classList.add('dark'));
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-tuiles-telephone.png') });
+    await p.evaluate(() => document.body.classList.remove('dark'));
+    await p.setViewportSize({ width: 1440, height: 900 });
+
+    // Personne à qui passer la main : le propriétaire lit quoi faire, et le bouton y mène.
+    await p.locator('#cs-menu-bouton').click(); await p.locator('#cs-relais-menu').click();
+    await expect.poll(() => texte(p, '#cs-aucun'), { timeout: 10_000 }).toBe('Personne ne peut encore prendre la main sur ce poste. Invite un caissier dans ton équipe. S\'il y est déjà, demande-lui de choisir son code : connecté avec son mot de passe, page Caisse, menu « ⋯ », « Mon code de caisse… ».');
+    await p.screenshot({ animations: 'disabled', path: path.join(PHOTOS, 'tactile-sans-caissier.png') });
+    await p.locator('#cs-vers-equipe').click();
+    await expect.poll(() => p.locator('#p-equipe').isVisible(), { timeout: 15_000 }).toBe(true);
+    expect(await p.evaluate(() => location.hash)).toBe('#/parametres/equipe');
+    await cx.close();
+    expect(erreurs).toEqual([]);
+  }, 120_000);
 
   it('au téléphone : le ticket se replie sous les tuiles, et le tiroir se compte par un pavé dans une fenêtre', async () => {
     const { jeton, ent } = await epicerie();

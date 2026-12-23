@@ -39039,6 +39039,17 @@ prouver $'V38C : après un refus du serveur, le curseur ne revient pas au compta
 prouver $'V38D : Entrée répond « oui » à « Le tiroir est vide ? »' modules/caisse/ecrans/entreprise/caisse.js \
   $'if (oui) oui.onkeydown = ' $'if (false) oui.onkeydown = ' $'au comptoir : familles, douchette, article libre, attente'
 
+# 1.390.396 — les tuiles et « Changer de caissier » (revue UE23 et UE27 ; docs/caisse.md).
+V41P1='les mots des tuiles restent entiers et le stock tient dedans'
+prouver $'V41A : un mot du nom se coupe en deux sur sa tuile' web/public/plateforme/caisse.css \
+  $'  overflow-wrap: break-word; flex: 1 1 min-content; min-width: 0;' $'  overflow-wrap: anywhere; flex: 1 1 0; min-width: 0;' "$V41P1"
+prouver $'V41B : le stock déborde de sa tuile' web/public/plateforme/caisse.css \
+  $'  grid-auto-rows: minmax(122px, auto); gap: 12px;|||position: relative; min-height: 122px; height: auto;' $'  grid-auto-rows: 122px; gap: 12px;|||position: relative; min-height: 0; height: 122px;' "$V41P1"
+prouver $'V41C : toucher une tuile change ses lignes' web/public/plateforme/caisse.css \
+  $'.ct-tuiles .cs-art:active { transform: scale(.98); }' $'.ct-tuiles .cs-art.dans .cs-art-nom { padding-inline-end: 34px; }' "$V41P1"
+prouver $'V41D : sans caissier, le propriétaire n\'a aucun chemin vers l\'équipe' modules/caisse/ecrans/entreprise/caisse.js \
+  $': fermerDIci() ? \'<button class="btn btn-primary" id="cs-vers-equipe">' $': false ? \'<button class="btn btn-primary" id="cs-vers-equipe">' "$V41P1"
+
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
 echo; echo "$ok preuves faites, $ko non prouvées${PARTIE:+ (groupe $PARTIE)}."
