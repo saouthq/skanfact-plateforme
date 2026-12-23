@@ -420,7 +420,7 @@ describe('l\'espace client', () => {
     expect(JSON.stringify(nettoyerPiece(avoirFacture))).not.toMatch(/paie toujours en retard|creditLimit|f32/);
     expect(nettoyerPiece(pieces.at(-1))).toMatchObject({ identite: { societe: { name: 'Atelier du Port' }, client: { name: 'Menuiserie du Port', adresseFigee: '1 quai du Port' } } });
     expect(JSON.stringify(nettoyerPiece(pieces.at(-1)))).not.toMatch(/comptable@|paie en retard|reste/);
-    expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(client), nettoyerSociete(societes[3] ?? {}), {})).toContain('Droit de timbre payé sur déclaration, autorisation n° 1234 du 12/03/2024');
+    expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(client), nettoyerSociete(societes[3] ?? {}), {})).toContain('Droit de timbre payé sur déclaration,<br>autorisation n° 1234 du 12/03/2024');
     expect(C.documentHtml(facture, etranger, societe, {})).toContain('N° fiscal 552 100 554');
     expect(C.documentHtml(nettoyerPiece(facture), nettoyerClient(etranger), nettoyerSociete(societe), {})).toBe(C.documentHtml(facture, etranger, societe, {}));
 
