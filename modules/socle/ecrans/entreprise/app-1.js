@@ -3007,8 +3007,14 @@
   };
   // (1.390.392, essai de l'agence, Y27) Un mois échu dont les livres du cabinet, LUS, disent qu'il n'est pas payé, et que
   // l'entreprise n'a pas payé elle-même. Pas lus (pas de réseau, pas le droit) : rien ne s'affirme.
+  // Lus, l'écran qui en dépend se redessine : la Trésorerie, et l'accueil, qui calcule la même prévision avant ses échéances
+  // (il gardait sinon une déclaration déposée et payée par le cabinet tant qu'on ne changeait pas de page).
+  const prevoirAvecLesLivres = () => {
+    const vue = routeOf(location.hash);
+    if ((vue === 'dashboard' || vue === 'tresorerie') && !document.querySelector('#modal-root .modal')) render(true);
+  };
   const tvaDueAuCabinet = mois => {
-    const depot = depotDuCabinet(mois, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); });
+    const depot = depotDuCabinet(mois, prevoirAvecLesLivres);
     const lu = depotsParAnnee.get(Number(String(mois).slice(0, 4)));
     if (!lu || lu.illisible || (lu.enCours && !lu.garde)) return false;
     return !(depot && depot.payeeLe) && !(C.paiementTvaDe(data, mois).montant > 0.0005);
@@ -3018,7 +3024,7 @@
       // Seul un mois terminé peut être déposé ; et les livres du cabinet se lisent une année à la fois : demander l'année
       // suivante pour un mois à venir relisait l'autre, et la page se redessinait sans fin.
       if (!(String(p) < C.today().slice(0, 7))) return false;
-      const d = tvaChezCabinet() ? depotDuCabinet(p, () => { if (/^#\/tresorerie/.test(location.hash) && !document.querySelector('#modal-root .modal')) render(true); }) : null;
+      const d = tvaChezCabinet() ? depotDuCabinet(p, prevoirAvecLesLivres) : null;
       return !!(d && d.payeeLe);
     } });
   // (DIR-10) La carte « Confier au cabinet » d'un achat neuf, sans cabinet relié : elle mène à « Mon comptable » et le dit.
@@ -4014,6 +4020,16 @@
     return C.enLot(() => {
     const view = $('#view');
     const scroll = keepScroll ? view.scrollTop : 0;
+    // (1.390.393) Un redessin de la même page (les livres du cabinet lus, une donnée arrivée) rend le clavier là où il était :
+    // Entrée, tapée sur « corriger », tombait dans le vide.
+    const tenu = keepScroll && location.hash === currentHash && view.contains(document.activeElement) && document.activeElement.id
+      ? { id: document.activeElement.id, de: document.activeElement.selectionStart, a: document.activeElement.selectionEnd } : null;
+    const rendreLeClavier = () => {
+      const n = tenu && (!document.activeElement || document.activeElement === document.body) ? document.getElementById(tenu.id) : null;
+      if (!n || !view.contains(n)) return;
+      n.focus({ preventScroll: true });
+      try { if (tenu.de != null) n.setSelectionRange(tenu.de, tenu.a); } catch (_) { /* une case sans sélection (nombre, date) */ }
+    };
     const parts = (location.hash.replace(/^#\/?/, '') || 'dashboard').split('/');
     const name = parts[0];
     // (plateforme, lot messagerie) La photo d'un message à ranger appartient à l'achat qu'elle ouvre : ailleurs, elle s'oublie.
@@ -4130,6 +4146,7 @@
       dessine.then(() => { bindDateFields(view); bindWithholdingFields(view); bindRibFields(view); bindVerifFields(view); }, () => {});
     }
     view.scrollTop = scroll;
+    rendreLeClavier(); if (tenu) Promise.resolve(dessine).then(rendreLeClavier, () => {});
     // (1.387.68, ENTACHATS-16) Au téléphone c'est le document qui défile, pas `#view` : une page neuve s'ouvrait là où
     // la précédente avait été laissée, titre coupé. Une page neuve commence en haut.
     // Seulement quand la PAGE change : un redessin de la même page ne ramène pas le lecteur en haut.
@@ -12405,9 +12422,15 @@
     if (await demoBlock('Fabriquer un fichier El Fatoora')) return;
     const chemin = await bridge.saveText(r.nom, r.xml);
     if (!chemin) return;
+    // (1.390.394, Skander) Tant que la facture électronique est « à venir », la fenêtre dit la même chose que la frise de la
+    // facture : ni la signature ni le dépôt ne sont ouverts. Elle promettait « SkanFact le dépose lui-même à la TTN ».
+    const pasOuvert = '<span class="pastille-avenir">À venir</span>';
     modal(`<h2>Le fichier El Fatoora est prêt</h2>
       <p><b>${h(r.nom)}</b> est dans tes Téléchargements. ${duServeur && duServeur.signe ? `Il est signé${duServeur.titulaire ? ` par ${h(duServeur.titulaire)}` : ''} (DigiGo).` : 'Il reste deux gestes :'}</p>
-      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : `<ol class="teif-suite">
+      ${duServeur && duServeur.signe ? '<div id="teif-ttn"></div>' : aVenir('efacture') ? `<ol class="teif-suite" id="teif-avenir">
+        <li><b>Le signer</b> ${pasOuvert}<br>SkanFact ne signe pas encore les factures.</li>
+        <li><b>Le déposer à la TTN</b> ${pasOuvert}<br>SkanFact ne les dépose pas encore non plus. Si tu es déjà tenu à la facture électronique, ces deux gestes se font pour l'instant hors de SkanFact : vois avec ton comptable.</li>
+      </ol>` : `<ol class="teif-suite">
         <li><b>Le signer</b> avec « Signer (DigiGo)… », dans le menu « Plus » de la pièce (ou avec ta clé TunTrust).</li>
         <li><b>Le déposer</b> : une fois signé, SkanFact le dépose lui-même à la TTN, et te dit ce qu'elle en fait.</li>
       </ol>`}

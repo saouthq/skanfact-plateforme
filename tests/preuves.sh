@@ -37958,12 +37958,12 @@ prouver $'V27G — le brouillon d\'un contrat garde l\'ancienne règle d\'arrond
   $'      discountRate: rec.discountRate || 0,' \
   $'(Y9-c) le brouillon de l\'écran et la facture émise seule, au même millime'
 prouver $'V27H — la prévision attend la facture d\'un contrat au délai des réglages' modules/socle/moteur/core-2.js \
-  $'          const due = inv.dueDate;\n' \
-  $'          const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
+  $'        const due = inv.dueDate > t ? inv.dueDate : t;\n' \
+  $'        const due = addDays(d, delaiJours(company.paymentTermsDays, 30));\n' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27I — la prévision facture un contrat après sa fin' modules/socle/moteur/core-2.js \
-  $' && !(r.endDate && d > r.endDate); i++) {\n        if (d >= t) {' \
-  $'; i++) {\n        if (d >= t) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon && !(r.endDate && d > r.endDate); i++) {' \
+  $'for (let i = 0; i < 24 && d && d <= horizon; i++) {' \
   $'la prévision de trésorerie compte la facture d\'un contrat à sa vraie somme, à son échéance, jusqu\'à sa fin'
 prouver $'V27J — le total de la fiche client compte un brouillon' modules/socle/ecrans/entreprise/app-1.js \
   $'    const comptent = emises.length ? emises : ventes;' \
@@ -39009,6 +39009,8 @@ prouver $'V21ZC — une facture de contrat due et pas générée quitte la prév
   $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
 prouver $'V21ZD — l\'accueil compte les contrats, pas leurs factures' modules/socle/moteur/core-2.js \
   $'const nbDues = due.reduce((n, r) => n + periodesDues(r, t), 0);' $'const nbDues = due.length;' $'une facture de contrat due et pas générée se compte comme si elle partait aujourd\'hui'
+prouver $'V21ZE — une page redessinée perd le clavier' modules/socle/ecrans/entreprise/app-1.js \
+  $'      n.focus({ preventScroll: true });\n      try { if (tenu.de' $'      try { if (tenu.de' $'la boulangerie corrige son solde de départ sous le chiffre, envoie l\'état'
 prouver $'V21ZB — le journal des achats dit « retard » avant l\'échéance' modules/socle/moteur/core-1.js \
   $'status: purchaseStatus(p, company, today(), data), subject' $'status: purchaseStatus(p, company, \'9999-12-31\', data), subject' \
   $'le journal des achats dit « à payer » avant l\'échéance, « retard » après'
@@ -39027,6 +39029,11 @@ prouver $'V21ZA — l\'écran des factures lues prend le nom de la lecture du su
 prouver $'V21W — un devis déjà accepté dit encore comment l\'accepter' web/public/espace/espace.js \
   $'const suite = d.statut === \'en_attente\' ? L.accepter :' $'const suite = d.statut ? L.accepter :' \
   $'accepté, refusé ou expiré, un devis ne dit plus comment l\'accepter'
+
+prouver $'V21ZK — l\'accueil garde une déclaration que le cabinet a déposée et payée' modules/socle/ecrans/entreprise/app-1.js \
+  $'if ((vue === \'dashboard\' || vue === \'tresorerie\')' $'if ((vue === \'tresorerie\')' $'la ligne, le panneau, la pastille et l\'étape disent'
+prouver $'V21ZL — la fenêtre El Fatoora promet un dépôt qui n\'est pas ouvert' modules/socle/ecrans/entreprise/app-1.js \
+  $': aVenir(\'efacture\') ? `<ol class="teif-suite" id="teif-avenir">' $': false ? `<ol class="teif-suite" id="teif-avenir">' $'soumise, Nadia voit avant le numéro ce qui empêcherait le fichier'
 
 # 1.390.394 — le millime qui reste après un paiement, et le prix rond qui ne tombe pas juste (docs/facture-details.md).
 prouver $'V39A — un écart de règlement solde un dinar' modules/socle/moteur/core-1.js \
