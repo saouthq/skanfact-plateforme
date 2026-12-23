@@ -35965,8 +35965,8 @@ prouver $'V10FP une seule année de dépôts du cabinet gardée' modules/socle/e
 # 1.390.254 — la banque ne repropose plus une facture que son règlement nomme (« · lettre FAC-048 »), essai A du 05/01/2029.
 V10FQ=$'un règlement qui nomme sa pièce (« · lettre FAC-048 ») la paie'
 prouver $'V10FQ le règlement qui nomme sa pièce ne la paie pas' modules/socle/moteur/compta-1.js \
-  $'if (m) { x.nomme = true; nommes.push(' \
-  $'if (m) { x.nomme = true; [].push(' \
+  $'if (lettree) { x.nomme = true; nommes.push(' \
+  $'if (lettree) { x.nomme = true; [].push(' \
   "$V10FQ"
 prouver $'V10FQ le règlement nommé couvre aussi les autres pièces du tiers' modules/socle/moteur/compta-1.js \
   $'x => Math.sign(x.montant) !== sens && !x.nomme && !x.avoir).reduce(' \
@@ -39138,16 +39138,16 @@ prouver $'V35AA — la CNSS d\'un trimestre se cherche mois par mois' modules/so
   $'    trimestres.forEach((r, periode) => { if (r.n > 1)' $'    trimestres.forEach((r, periode) => { if (r.n > 9)' \
   $'la CNSS du trimestre et le net des salaires d\'un mois'
 prouver $'V35AB — une dette payée se propose encore' modules/socle/moteur/compta-1.js \
-  $'p.reste -= pris; d.reste.set(p.compte, d.reste.get(p.compte) - pris); });' $'p.reste -= pris; });' \
+  $'p.reste -= pris; if (pris) d.reste.set(p.compte, du(d, p.compte) - pris); };' $'p.reste -= pris; };' \
   $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
 prouver $'V35AC — un paiement solde le mois le plus ancien, pas celui de son montant' modules/socle/moteur/compta-1.js \
-  $'(juste ? [juste] : dues).forEach(d => {' $'dues.forEach(d => {' \
+  $'(juste ? [juste] : trimestre || dettes).forEach(d => {' $'dettes.forEach(d => {' \
   $'ce qui est payé ne se propose plus ; un paiement solde le mois de son montant, pas le plus ancien'
 prouver $'V35AD — le libellé ne départage pas deux mois au même montant' modules/socle/moteur/compta-1.js \
-  $'    return nommees.length === 1 ? nommees : out;' $'    return out;' \
+  $'    return nommees.length === 1 ? nommees : R;' $'    return R;' \
   $'deux mois au même montant : les deux réponses se rendent, le libellé départage, et ce qu\'une autre ligne paie ne revient pas'
 prouver $'V35AE — une avance versée plus tôt cache les salaires du mois' modules/socle/moteur/compta-1.js \
-  $'[somme(d.lignes), somme(d.brut)].includes(cible)' $'somme(d.lignes) === cible' \
+  $'        else if (d.avance && somme(d.brut) === cible) pose(d.brut, { doute: \'avance\' });\n' $'' \
   $'une avance versée plus tôt ne cache pas les salaires du mois ; la paie tenue ici se lit sur ses bulletins pas encore payés'
 prouver $'V35AF — la TVA du mois et l\'impôt sur les bénéfices passent pour des dettes de la déclaration' modules/socle/moteur/compta-1.js \
   $': /^43/.test(c) && !/^431/.test(c) && !horsDette.some(f => f(c)) ?' $': /^43/.test(c) ?' \
@@ -39404,6 +39404,54 @@ prouver $'V39L — « Au kilomètre » : l\'achat suivant s\'enregistre au total
   $'c.addEventListener(\'input\', () => { ligneJm[k] = c.value; if (!c.isConnected) return;' \
   $'c.addEventListener(\'input\', () => { jmSx()[k] = c.value;' \
   $'au kilomètre, le total d\'une pièce enregistrée ne passe pas à la suivante'
+
+# 1.390.397 — la relecture de la Banque du Cabinet, au moteur (docs/cabinet.md) : tests/moteur/banque-relecture-1390-397.test.ts.
+KM=modules/socle/moteur/compta-1.js
+prouver $'V35BC — une facture moins son avoir, payée au net de la retenue, ne se reconnaît plus' "$KM" \
+  $'(somme === but || (somme > but && retenueDeReglement([...pris, a], m, o.taux)))' $'somme === but' $'une facture moins son avoir se reconnaît au net de sa retenue'
+V35BD=$'un acompte se retranche de sa facture, sans nom de tiers et avec une espace dans le numéro'
+prouver $'V35BD — l\'acompte d\'une facture sans nom de tiers se retranche de la plus ancienne' "$KM" \
+  $'/^(?:.* )?lettre (.+)$/.exec(lib)' $'/ lettre (.+)$/.exec(lib)' "$V35BD"
+prouver $'V35BE — un numéro à espace (« FA 13 ») se lit « FA »' "$KM" \
+  $'numeros.has(m[1]) ? m[1] : m[1].split(' $'m[1].split(' "$V35BD"
+prouver $'V35BF — le net des salaires part tout entier sur le premier compte 425' "$KM" \
+  $'        if (somme(d.lignes) === cible) pose(d.lignes);\n' $'        if (somme(d.lignes) === cible) pose([{ compte: d.lignes[0].compte, montant: cible / 1000 }]);\n' $'plusieurs comptes de personnel : l\'écriture débite chacun de ce qu\'il doit'
+V35BG=$'un paiement éteint la dette quelle que soit sa contrepartie'
+prouver $'V35BG — le 471 imputé et l\'associé ne paient pas la dette' "$KM" \
+  $'(banque || (!duMois && !corrige(c)))' $'banque' "$V35BG"
+prouver $'V35BH — une correction de février paie janvier' "$KM" \
+  $'(banque || (!duMois && !corrige(c)))' $'(banque || !duMois)' "$V35BG"
+prouver $'V35BI — décembre payé en janvier efface janvier, né après' "$KM" \
+  $'const admise = d => du(d, c) > 0 && (d.periode ===' $'const admise = d => du(d, c) > 0 && (d || d.periode ===' $'un paiement ne solde pas ce qui est né après lui'
+V35BJ=$'un paiement va à la période qu\'il nomme'
+prouver $'V35BJ — un paiement de février solde janvier, du même montant' "$KM" \
+  $'if (siennes.length || avantLExercice(p.nommee)) {' $'if (!siennes) {' "$V35BJ"
+prouver $'V35BK — le 2e trimestre payé d\'abord solde le 1er' "$KM" \
+  $'(juste ? [juste] : trimestre || dettes)' $'(juste ? [juste] : dettes)' "$V35BJ"
+prouver $'V35BL — un mois payé à 0,261 près se repropose en entier' "$KM" \
+  $'else if (d.avance && somme(d.brut)' $'else if (d.lignes.length && somme(d.brut)' $'un mois presque payé ne se repropose pas pour son montant entier'
+V35BM=$'une date d\'opération, « LA MARSA » ne nomment pas un mois'
+prouver $'V35BM — « DU 03/02/2029 » désigne février' "$KM" \
+  $'\\2(?:20\\d\\d|\\d\\d)(?!\\d)/g, \'$1 \')' $'\\2(?:20\\d\\d|\\d\\d)(?!\\d)/g, \'$&\')' "$V35BM"
+prouver $'V35BN — « LA MARSA » désigne mars' "$KM" \
+  $'(?:${m})(?![a-z])' $'(?:${m})' "$V35BM"
+prouver $'V35BO — le libellé nomme un autre mois, et la dette reste sûre' "$KM" \
+  $') d.doute = \'mois\';' $') void d;' "$V35BM"
+V35BP=$'une dette pas encore née à la date de la ligne n\'est pas sûre'
+prouver $'V35BP — une dette née après la ligne est sûre' "$KM" \
+  $'doute: d.derniere > txt(l.date) ? \'date\' : d.doute' $'doute: d.doute' "$V35BP"
+prouver $'V35BQ — une partie de la déclaration est sûre' "$KM" \
+  $', doute: \'partie\' }' $' }' "$V35BP"
+V35BR=$'un seul mois de CNSS dû se dit une fois'
+prouver $'V35BR — le dernier mois dû d\'un trimestre se propose deux fois' "$KM" \
+  $'d.periode !== \'ouverture\' && lignes(d.reste).length)' $'d.periode !== \'ouverture\')' "$V35BR"
+prouver $'V35BS — un trimestre pris par une ligne laisse ses mois à une autre' "$KM" \
+  $'(d.sorte === \'cnss\' && [...prises].some(' $'(!d && [...prises].some(' "$V35BR"
+V35BT=$'tous les bulletins payés, ce qui reste au 425 n\'est pas un salaire'
+prouver $'V35BT — la saisie versée au tribunal se dit « les salaires de janvier »' "$KM" \
+  $'if (siens.length) return;' $'if (bulletins.length) return;' "$V35BT"
+prouver $'V35BU — les bulletins de décembre ne se lisent pas dans l\'ouverture' "$KM" \
+  $'(livre && livre.bulletinsDecembreAvant) || []' $'[]' "$V35BT"
 
 # Le bilan, remis à la fin le 31/10/2026 (1.206.0) : depuis la 1.167.0, près de 350 lignes de preuves avaient été
 # écrites après lui, et leurs échecs ne faisaient plus échouer le lot.
