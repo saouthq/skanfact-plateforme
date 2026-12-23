@@ -38306,7 +38306,7 @@ prouver $'V24Z : au téléphone, le bandeau « Hors ligne » cache le message' w
   $'sans réseau, un code inconnu dit que le poste ne peut pas le demander'
 # S2 : le fond d'une ouverture entre dans la Trésorerie.
 prouver $'V25A : une caissière ne sait pas ce que SkanFact garde pour son tiroir' serveur/caisse/routes.ts \
-  $'...(k.session ? {} : garde(k.compte))' $'' \
+  $'({ id: k.id, ...garde(k.compte) })' $'({ id: k.id })' \
   $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'V25B : la question du fond se pose à une caissière' serveur/caisse/routes.ts \
   $'const fonds = responsable ? await' $'const fonds = true ? await' \
@@ -38318,13 +38318,13 @@ prouver $'V25D : la caisse qui a donné cent dinars les cherche au Z' serveur/ca
   $'(o.ouverture === true && (!texte(' $'(o.ouverture === true && (true || !texte(' \
   $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'V25E : le versement tapé le lendemain sort encore du tiroir ouvert' serveur/caisse/fond.ts \
-  $'{ ...autre.contenu, ouverture: true, ouvertureDe: tiroir }' $'autre.contenu' \
+  $'changer(note, { ...note.contenu, ...marques })' $'changer(note, note.contenu)' \
   $'la recette portée à la banque le soir, tapée le lendemain'
 prouver $'V25F : la même somme notée aux deux ouvertures compte deux fois' serveur/caisse/fond.ts \
-  $'        if (meme) changements.push(changer(meme, null));\n' $'' \
+  $'if (issue.autre && jumelle) {' $'if (false) {' \
   $'quarante dinars passés de l\'étage au rez-de-chaussée'
 prouver $'V25G : un choix impossible efface la question' serveur/caisse/fond.ts \
-  $'if (aDire({ ...neuf, ouverture: true })) throw' $'if (false) throw' \
+  $'if (!note && aDire({ ...neuf, ouverture: true })) throw' $'if (false) throw' \
   $'la Trésorerie les a, Salma dit qu\'ils viennent du rez-de-chaussée'
 prouver $'V25H : une caisse ouverte après rend un argent qu\'elle n\'a jamais compté' serveur/caisse/sortie.ts \
   $' and s.ouverte_le <= x.ouverte_le' $'' \

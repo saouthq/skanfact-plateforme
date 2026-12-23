@@ -16443,6 +16443,7 @@
     // achats » ouvrait la liste entière, et il fallait chercher lesquels n'avaient pas leur pièce.
     justificatifs: { label: 'Voir les achats sans justificatif', run: c => vers('#/achats', () => filtreAchats(SANS_JUSTIF, c && c.du, c && c.au))() },
     pointage: { label: 'Pointer les mouvements', run: vers('#/tresorerie', () => { tresoState.tab = 'rapprochement'; }) },
+    'fonds-caisse': { label: 'Voir les mouvements', run: vers('#/tresorerie', () => { tresoState.tab = 'mouvements'; }) },
     // (17 lot P1b) « bulletins » est posé par le Personnel (sa ligne de « À faire », avec son `controle`).
     stock: { label: 'Voir les alertes', run: vers('#/stock', () => { stockState.tab = 'alertes'; }) },
     series: { label: 'Voir les numéros', run: vers('#/stock', () => { stockState.tab = 'series'; }) },
@@ -16474,6 +16475,9 @@
     // libellé « Fiche société incomplète », c'est dire deux fois la même chose, dont une fois comme
     // un reproche, à quelqu'un qui vient de finir l'assistant.
     if (premiersPasVisibles()) items = items.filter(x => x.id !== 'societe');
+    // (1.390.391) « Une ouverture de caisse à préciser » : la page Caisse ne la montre qu'au propriétaire et à l'administrateur, qui y
+    // répondent. Chez les autres, le bouton menait à une page qui n'en parlait pas.
+    if (!(bridge.droitsDossier() || {}).responsable) items = items.filter(x => x.id !== 'fonds-caisse');
     // (COLLAB-17) Le calendrier fiscal est le travail de qui lit la Comptabilité. Un rôle qui ne la lit pas ne garde, de la
     // ligne des échéances, que les déclarations sociales s'il tient la paie (la CNSS) ; sinon la ligne s'en va.
     if (pageCachee('compta')) items = items.flatMap(x => {

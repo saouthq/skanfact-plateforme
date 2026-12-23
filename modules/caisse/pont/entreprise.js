@@ -155,6 +155,8 @@
       return { nom: String(c.moi), email: '', roles: ['caissier'] };
     }
   };
+  // (1.390.391) Ce que SkanFact garde pour les tiroirs fermés, pour la carte d'ouverture seulement.
+  w.skanfact.gardeDesTiroirs = async () => appel('GET', '/caisse/garde');
   // (1.390.386, S2) D'où vient l'argent d'une ouverture : le serveur complète son mouvement (ou l'efface, s'il était déjà noté) ;
   // la page tient ce qu'il a écrit.
   w.skanfact.direLeFond = async (/** @type {string} */ session, /** @type {string} */ origine) => {

@@ -2422,6 +2422,11 @@
     add('pointage', 'warn', `${plFr(unticked.length, 'mouvement')} non pointé${sAccord(unticked.length)}`,
       'Pointer les mouvements contre le relevé bancaire, c\'est ce qui prouve que la trésorerie est juste.', unticked.length);
 
+    // (1.390.391) L'argent d'une ouverture de caisse, encore sans contrepartie : clôturé, il ne se précise plus sans rouvrir le mois.
+    const aDire = fondsADire(data).filter(m => inRange(m.date));
+    add('fonds-caisse', 'warn', `${plFr(aDire.length, 'ouverture')} de caisse à préciser`,
+      'Un tiroir s\'est ouvert avec plus ou moins d\'argent que prévu, et personne n\'a dit d\'où il vient ou où il est allé. Après la clôture, il faudra rouvrir la période pour le dire.', aDire.length);
+
     // Bulletins manquants : un salarié actif sans bulletin sur un mois travaillé.
     // 10.14.1 — TOUS les mois de la période. La boucle s'arrêtait à 24 : « Clôturer jusqu'à… » propose
     // jusqu'à dix ans d'un coup, et annonçait « 24 bulletins de paie à établir » pour quatre-vingts

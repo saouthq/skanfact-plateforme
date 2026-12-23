@@ -495,7 +495,17 @@ window.SkanCaisse = function (o) {
     if (plusieurs() && k) caisseEtat.dernierZ = k.dernierZ;
   }
   async function dessinerSession() {
-    try { caisseEtat = await bridge.caisse(); etatPerdu = false; } catch (e) {
+    try {
+      const lu = await bridge.caisse();
+      // (1.390.391) Ce que SkanFact garde pour les tiroirs fermés ne se demande que pour la carte d'ouverture : il additionne toute
+      // l'histoire de l'entreprise, et la page relit son état à chaque geste.
+      if (!(lu.session && lu.session.ici) && (bridge.droitsDossier() || {}).caisse && (!(lu.caisses || []).length || lu.caisses.some(k => !k.session))) {
+        const g = await bridge.gardeDesTiroirs();
+        lu.garde = g.garde;
+        lu.caisses.forEach(k => { k.garde = (g.caisses.find(x => x.id === k.id) || {}).garde; });
+      }
+      caisseEtat = lu; etatPerdu = false;
+    } catch (e) {
       etatPerdu = !!(e && e.horsLigne);
       // (brique 120) Sans réseau, le poste qui tient la caisse encaisse quand même : il le dit, avec le prochain numéro.
       const hl = e && e.horsLigne ? bridge.caisseSansReseau() : null;
@@ -582,6 +592,8 @@ window.SkanCaisse = function (o) {
     return `<div class="banner info" id="cs-fonds"><ul class="cs-fonds">${fonds.map((f, i) => `<li>${phrase(f)} <button type="button" class="btn btn-sm" data-fond="${i}">${f.entree ? 'Dire d\'où ils viennent' : 'Dire où ils sont allés'}</button></li>`).join('')}</ul></div>`;
   }
   function direLeFond(f) {
+    // (1.390.391) La réponse change le mouvement du jour de l'ouverture : dans une période clôturée, la Trésorerie le refuse, ici aussi.
+    if (closedBlock(f.date, 'Ce mouvement')) return;
     const nom = id => ((data.accounts || []).find(a => a.id === id) || {}).name || '';
     // Déjà noté dans la Trésorerie (la recette portée à la banque hier soir, tapée ce matin) : ce mouvement-là, pas un second.
     const deja = f.deja.map(d => [`deja:${d.cle}`, `déjà notés le ${C.fmtDate(d.date)} : ${d.nature === 'virement' ? `${f.entree ? 'virement depuis' : 'versement à'} « ${nom(d.autre)} »` : d.nature === 'apport' ? 'apport du gérant' : 'retrait du gérant'}`]);

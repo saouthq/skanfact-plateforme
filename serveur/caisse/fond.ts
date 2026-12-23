@@ -21,25 +21,41 @@ import { appliquer } from '../v10/dossier.ts';
 import { enNombreV10, nombreEnTexte } from '../v10/lecture.ts';
 import { codeDeLEcran, commeLaV10 } from '../v10/teif.ts';
 import { rendre, t } from '../../textes/index.ts';
+import { argentEntreCaisses } from './entre-caisses.ts';
 import './textes.ts';
 
 type Json = Record<string, unknown>;
 type Core = { accountBalance: (data: Json, company: Json, compte: string, jour: string) => { balance: number } };
 const texte = (v: unknown) => (typeof v === 'string' ? v : '');
+const enClair = (jour: string) => jour.split('-').reverse().join('/');
 const enEntier = (v: unknown, decimales: number) => { const n = Math.abs(Number(nombreEnTexte(v))); return Number.isFinite(n) ? depuisTexte(n.toFixed(decimales), decimales) : 0n; };
 
 // Ce que SkanFact garde aujourd'hui pour ces comptes : le calcul de l'écran (`accountBalance`), sur tout ce qui passe par un
 // compte. Les pièces sans paiement et leurs lignes n'y sont pour rien : elles ne se lisent pas.
+// (1.390.391) Et les tickets s'additionnent dans la base, par jour, compte et mode : soixante mille tickets faisaient lire quarante
+// mégaoctets, et le serveur ne répondait à personne pendant ce temps. Des autres pièces, seulement ce que ce calcul lit. L'essai
+// compare ce solde à celui de l'écran sur le dossier entier.
 const PARTIES = ['accounts', 'documents', 'ventesAvant', 'purchases', 'payslips', 'advances', 'socialFilings', 'employees', 'movements'];
 export async function soldesDesTiroirs(tx: Transaction, ent: string, comptes: string[], decimales: number): Promise<Map<string, bigint>> {
   if (!comptes.length) return new Map();
-  const lignes = (await tx.query(`select collection, case when collection in ('documents', 'purchases') then contenu - 'lines' - 'attachments' - 'notes' else contenu end contenu
-      from socle.dossier_v10 where entreprise = $1 and ((collection = '_racine' and cle = 'company')
-        or (collection = any($2) and (collection not in ('documents', 'purchases', 'ventesAvant') or coalesce(contenu->'payments', '[]'::jsonb) <> '[]'::jsonb)
-          and (collection <> 'payslips' or coalesce(contenu->>'paidDate', '') <> '')))
-      order by collection collate "C", rang, cle collate "C"`, [ent, PARTIES])).rows as { collection: string; contenu: Json }[];
-  const data: Json = Object.fromEntries(PARTIES.map((p) => [p, lignes.filter((l) => l.collection === p).map((l) => commeLaV10(l.contenu))]));
-  const societe = commeLaV10(lignes.find((l) => l.collection === '_racine')?.contenu ?? {}) as Json;
+  const societe = commeLaV10((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'company'`, [ent])).rows[0]?.contenu ?? {}) as Json;
+  // `au_comptoir` : un ticket dans la devise de l'entreprise (tous, à la caisse). Jugé une fois, pour les deux moitiés.
+  const lignes = (await tx.query(`with d as not materialized (
+      select collection, rang, cle, contenu, collection = 'documents' and contenu->>'type' = 'facture' and coalesce(contenu->>'ticket', '') = 'true' and coalesce(contenu->>'currency', '') in ('', $3)
+          and jsonb_typeof(contenu->'payments') = 'array' au_comptoir
+        from socle.dossier_v10 where entreprise = $1 and collection = any($2)), l as (
+    select collection, rang, cle, case when collection in ('documents', 'purchases')
+          then jsonb_build_object('type', contenu->'type', 'kind', contenu->'kind', 'currency', contenu->'currency', 'exchangeRate', contenu->'exchangeRate', 'payments', contenu->'payments')
+        when collection = 'payslips' then (contenu - 'computed') || jsonb_build_object('computed', jsonb_build_object('net', contenu->'computed'->'net')) else contenu end contenu
+      from d where not coalesce(au_comptoir, false) and (collection not in ('documents', 'purchases', 'ventesAvant') or coalesce(contenu->'payments', '[]'::jsonb) <> '[]'::jsonb)
+        and (collection <> 'documents' or contenu->>'type' = 'facture') and (collection <> 'payslips' or coalesce(contenu->>'paidDate', '') <> '')
+    union all
+    select 'tickets', null, null, jsonb_build_object('date', p->'date', 'accountId', p->'accountId', 'method', p->'method', 'amount', jsonb_build_object('~n', sum(round(coalesce(p->'amount'->>'~n', p->>'amount')::numeric, 3))::text))
+      from d, jsonb_array_elements(contenu->'payments') p where au_comptoir group by p->'date', p->'accountId', p->'method')
+    select collection, contenu from l
+      order by collection collate "C", rang, cle collate "C"`, [ent, PARTIES, texte(societe.currency)])).rows as { collection: string; contenu: Json }[];
+  const partie = (nom: string) => lignes.filter((l) => l.collection === nom).map((l) => commeLaV10(l.contenu));
+  const data: Json = { ...Object.fromEntries(PARTIES.map((p) => [p, partie(p)])), documents: [...partie('documents'), { type: 'facture', payments: partie('tickets') }] };
   const jour = aujourdhuiATunis();
   return new Map(comptes.map((c) => [c, BigInt(Math.round(codeDeLEcran<Core>('core.js').accountBalance(data, societe, c, jour).balance * 10 ** decimales))]));
 }
@@ -118,7 +134,7 @@ export async function fondsAPreciser(tx: Transaction, ent: string, decimales: nu
   const fonds = [];
   for (const f of l) {
     if (!aDire(f.contenu)) continue;
-    fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId),
+    fonds.push({ session: f.session, caisse: f.caisse, qui: f.qui, le: f.le, entree: f.contenu.kind === 'autre-entree', montant: versTexte(enEntier(f.contenu.amount, decimales), decimales), compte: texte(f.contenu.accountId), date: texte(f.contenu.date),
       deja: (await dejaNotes(tx, ent, f.contenu, decimales)).map((d) => ({ cle: d.cle, date: texte(d.contenu.date), nature: texte(d.contenu.kind), libelle: texte(d.contenu.label), autre: texte(d.contenu.accountId) === texte(f.contenu.accountId) ? texte(d.contenu.versAccountId) : texte(d.contenu.accountId) })) });
   }
   return fonds;
@@ -136,29 +152,47 @@ export function routeFond({ deviseDe }: Outils): Route<never> {
       const fond = await lire(`fond-${params.session ?? ''}`);
       if (!fond || !aDire(fond.contenu)) throw new Refus('caisse.fond_deja_dit');
       const { decimales } = await deviseDe(tx, ent);
-      const entree = fond.contenu.kind === 'autre-entree', tiroir = texte(fond.contenu.accountId);
+      const entree = fond.contenu.kind === 'autre-entree', tiroir = texte(fond.contenu.accountId), montant = enEntier(fond.contenu.amount, decimales);
       const changer = (l: LigneDuDossier, contenu: Json | null) => ({ collection: 'movements', cle: l.cle, rang: l.rang, revision: Number(l.revision), contenu });
-      const changements = [];
-      if (corps.origine.startsWith('deja:')) {
-        // L'argent était déjà noté : ce mouvement-là reste, celui de l'ouverture s'en va. Il est parti AVANT que le tiroir se
-        // compte : le Z de la session ouverte ne le retire pas une seconde fois.
-        const cle = corps.origine.slice('deja:'.length);
-        const autre = (await dejaNotes(tx, ent, fond.contenu, decimales)).some((d) => d.cle === cle) ? await lire(cle) : undefined;
-        if (!autre) throw new Refus('caisse.fond_origine');
-        changements.push(changer(autre, { ...autre.contenu, ouverture: true, ouvertureDe: tiroir }), changer(fond, null));
+      const dit = (code: string, valeurs?: Record<string, string>) => rendre(t(code, valeurs), 'fr');
+      // L'argent était déjà noté dans la Trésorerie (`deja:`) : ce mouvement-là, pas un second. Sinon, d'où il vient.
+      const cleDite = corps.origine.startsWith('deja:') ? corps.origine.slice('deja:'.length) : '';
+      const note = cleDite && (await dejaNotes(tx, ent, fond.contenu, decimales)).some((d) => d.cle === cleDite) ? await lire(cleDite) : undefined;
+      if (cleDite && !note) throw new Refus('caisse.fond_origine');
+      const neuf = note ? note.contenu : await selonOrigine(tx, ent, tiroir, entree, corps.origine);
+      if (!note && aDire({ ...neuf, ouverture: true })) throw new Refus('caisse.fond_origine');
+      const reste = Object.fromEntries(Object.entries(fond.contenu).filter(([k]) => !['kind', 'accountId', 'versAccountId', 'compte', 'label', 'compris'].includes(k)));
+      // Passé d'une caisse à l'autre : l'autre tiroir l'a peut-être déjà vu partir, à son ouverture ou à son Z (entre-caisses.ts).
+      const autre = neuf.kind === 'virement' ? texte(texte(neuf.accountId) === tiroir ? neuf.versAccountId : neuf.accountId) : '';
+      const lues = new Map<string, LigneDuDossier>();
+      const issue = autre ? await argentEntreCaisses(tx, ent, { session: params.session ?? '', autre, montant: entree ? montant : -montant, decimales, ...(note ? { tape: note.cle } : {}),
+        aDire: async (cles) => {
+          for (const l of (await tx.query(`select cle, rang, revision, contenu from socle.dossier_v10 where entreprise = $1 and collection = 'movements' and cle = any($2) and contenu->>'accountId' = $3 for update`, [ent, cles, autre])).rows as LigneDuDossier[]) if (aDire(l.contenu)) lues.set(l.cle, l);
+          return [...lues.values()].map((l) => ({ cle: l.cle, valeur: (l.contenu.kind === 'autre-entree' ? 1n : -1n) * enEntier(l.contenu.amount, decimales), compris: Array.isArray(l.contenu.compris) ? l.contenu.compris.map(String) : [] }));
+        } }) : { virement: true as const, marque: false };
+      const changements: ReturnType<typeof changer>[] = [];
+      if (!issue.virement) {
+        // Le Z de l'autre caisse l'a déjà passé en perte (ou en gain) : la même contrepartie, dans l'autre sens, l'annule.
+        const nom = String((await tx.query(`select contenu->>'name' nom from socle.dossier_v10 where entreprise = $1 and collection = 'accounts' and cle = $2`, [ent, autre])).rows[0]?.nom ?? '');
+        changements.push(changer(fond, { ...reste, kind: entree ? 'autre-entree' : 'autre-sortie', accountId: tiroir, compte: entree ? '658' : '758', label: dit(entree ? 'caisse.fond.pris_deja_compte' : 'caisse.fond.passe_deja_compte', { nom }), ...(issue.ecartDe ? { ecartDe: issue.ecartDe } : {}) }));
+        if (note) changements.push(changer(note, null));
       } else {
-        const neuf = await selonOrigine(tx, ent, tiroir, entree, corps.origine);
-        if (aDire({ ...neuf, ouverture: true })) throw new Refus('caisse.fond_origine');
-        const reste = Object.fromEntries(Object.entries(fond.contenu).filter(([k]) => !['kind', 'accountId', 'versAccountId', 'compte', 'label', 'compris'].includes(k)));
-        // Passé d'une caisse à l'autre : l'autre ouverture a pu noter la même somme, dans l'autre sens. Un seul virement les dit, et
-        // le Z d'aucune des deux ne le recompte (`ouvertureAutre`, sortie.ts) : chacune a compté son fond après.
-        const jumeau = neuf.kind === 'virement' ? (await tx.query(`select d.cle, d.rang, d.revision, d.contenu from socle.dossier_v10 d where d.entreprise = $1 and d.collection = 'movements' and left(d.cle, 5) = 'fond-'
-            and d.contenu->>'accountId' = $2 and d.contenu->>'kind' = $3 and coalesce(d.contenu->>'compte', '') = '' and d.contenu->>'date' between ($4::date - 1)::text and ($4::date + 1)::text for update`,
-          [ent, corps.origine.slice('compte:'.length), entree ? 'autre-sortie' : 'autre-entree', texte(fond.contenu.date)])).rows as LigneDuDossier[] : [];
-        const meme = jumeau.find((j) => aDire(j.contenu) && enEntier(j.contenu.amount, decimales) === enEntier(fond.contenu.amount, decimales));
-        changements.push(changer(fond, { ...reste, ...neuf, ...(meme ? { ouvertureAutre: corps.origine.slice('compte:'.length) } : {}) }));
-        if (meme) changements.push(changer(meme, null));
+        // Un virement, et un seul. Il est parti AVANT que ce tiroir se compte (`ouvertureDe`), et l'autre quand son ouverture l'a vu
+        // (`ouvertureAutre`) : leurs Z ne le recomptent pas.
+        const marques = { ouverture: true, ouvertureDe: tiroir, ...(issue.marque ? { ouvertureAutre: autre } : {}) };
+        if (note) changements.push(changer(note, { ...note.contenu, ...marques }), changer(fond, null));
+        else changements.push(changer(fond, { ...reste, ...neuf, ...marques }));
+        const jumelle = issue.autre ? lues.get(issue.autre.cle) : undefined;
+        if (issue.autre && jumelle) {
+          const r = issue.autre.reste;
+          changements.push(changer(jumelle, r === 0n ? null : { ...jumelle.contenu, kind: r > 0n ? 'autre-entree' : 'autre-sortie', amount: enNombreV10(versTexte(r > 0n ? r : -r, decimales)), label: dit(r > 0n ? 'caisse.fond.entree_a_preciser' : 'caisse.fond.sortie_a_preciser') }));
+        }
       }
+      // Ce qui est clôturé a été transmis au comptable et ne bouge plus (la règle de la Trésorerie). Marquer un mouvement déjà noté ne
+      // change ni sa somme ni son compte : il passe.
+      const jusqua = texte((await tx.query(`select contenu from socle.dossier_v10 where entreprise = $1 and collection = '_racine' and cle = 'closedUntil'`, [ent])).rows[0]?.contenu);
+      const clos = [fond, ...lues.values(), ...(note ? [note] : [])].filter((l) => changements.some((c) => c.cle === l.cle) && !(l === note && issue.virement)).map((l) => texte(l.contenu.date)).filter((j) => jusqua && j <= jusqua).sort()[0];
+      if (clos) throw new Refus('caisse.fond_cloture', { valeurs: { jour: enClair(clos), jusqua: enClair(jusqua) } });
       const ecrits = await appliquer(tx, ent, qui.utilisateur, changements, { serveur: true });
       await tracer(tx, ent, 'caisse.fond.preciser', { type: 'session_caisse', id: params.session ?? '' }, { nature: texte(fond.contenu.kind) }, { origine: corps.origine });
       return { corps: { mouvements: changements.map((c, i) => ({ cle: c.cle, rang: c.rang, revision: ecrits[i]?.revision ?? null, contenu: c.contenu })) } };
